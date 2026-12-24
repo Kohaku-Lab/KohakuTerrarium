@@ -5,7 +5,6 @@ Shared state types remain dependency-light to avoid router/mixin import cycles.
 
 from dataclasses import dataclass, field
 from datetime import datetime
-from enum import Enum, auto
 
 
 @dataclass
@@ -32,13 +31,3 @@ class CompletedOutput:
             preview = preview.replace("\n", "\\n")
             return f'- [{self.target}] ({time_str}): "{preview}"'
         return f"- [{self.target}] ({time_str}): FAILED - {self.error}"
-
-
-class OutputState(Enum):
-    """Represent parser context that controls raw-text visibility."""
-
-    NORMAL = auto()
-    TOOL_BLOCK = auto()
-    SUBAGENT_BLOCK = auto()
-    COMMAND_BLOCK = auto()
-    OUTPUT_BLOCK = auto()

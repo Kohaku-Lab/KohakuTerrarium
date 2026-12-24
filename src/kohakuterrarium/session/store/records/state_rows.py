@@ -24,8 +24,10 @@ _OF_THE_LOG = frozenset(
 )
 # The text of an answer that has no event yet.
 _OPEN_TEXT = re.compile(r":open_text(:\d+)?\Z")
+# The model a session is searched with: its provider, address and key name.
+EMBEDDING_KEY = "embedding_config"
 # Rows of a machine about its file, which another one makes for its own.
-_OF_THE_MACHINE = frozenset({"embedding_config", "summary:turns"})
+_OF_THE_MACHINE = frozenset({EMBEDDING_KEY, "summary:turns"})
 # Rows ``<creature>:<name>``: the choices, which go in order with the events, and what
 # describes the conversations and the damage of one file.
 _NAMES_OF_ELSEWHERE = frozenset(
@@ -103,6 +105,7 @@ class StateRowsMixin:
 
 
 __all__ = [
+    "EMBEDDING_KEY",
     "StateRowsMixin",
     "belongs_to_copy",
     "is_of_one_file",

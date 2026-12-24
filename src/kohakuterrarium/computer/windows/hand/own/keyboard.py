@@ -2,9 +2,11 @@
 
 import ctypes
 import time
+from collections.abc import Callable
 from ctypes import wintypes
 
 from kohakuterrarium.computer.windows.hand.entrance.keys import key_event
+from kohakuterrarium.computer.windows.seat.hand.letters import Letters, Stroke
 
 _DOWN, _UP, _CHARACTER = 0x100, 0x101, 0x102
 _DOWN_WITH_ALT, _UP_WITH_ALT, _ALT_IS_HELD = 0x104, 0x105, 0x20000000
@@ -21,7 +23,14 @@ _FORGETS = "Windows.UI.Input.InputSite.WindowClass"
 # A menu of such a program: the window below it gets the keys meanwhile.
 _MENU = "Xaml_WindowedPopupClass"
 _NOTHING, _IF_NOT_HUNG, _ANSWER_MS = 0x0, 0x2, 3000
-_KEY_S, _CHOSEN_S, _AT_ONCE = 0.04, 0.6, 200
+_KEY_S, _CHOSEN_S, _AT_ONCE = 0.04, 0.6, 50
+# The number both sides of a held key share, by that of the side.
+_BOTH_SIDES = {0xA0: 0x10, 0xA2: 0x11, 0xA5: 0x12}
+# What a program takes from its queue for one character: down, the character and up,
+# each of which it may look at once before. Then it still has to do the last one.
+_LOOKS, _DONE_S = 6, 0.02
+# So long a busy program may leave everything without an answer.
+_BUSY_S = 10.0
 
 
 class Keyboard:
@@ -38,6 +47,7 @@ class Keyboard:
             ctypes.c_void_p,
         ]
         user.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.c_void_p]
+        self._letters = Letters()
 
     def shared_with(self, window: int) -> int:
         """The front window when it shares its keys with this one, as two windows of one
@@ -45,11 +55,6 @@ class Keyboard:
         front = self._api.front()
         shares = front and self._thread(front) == self._thread(window)
         return front if shares else 0
-
-    def is_needed(self, window: int) -> bool:
-        """Whether the part that listens loses the keys of the driver."""
-        part = self._api.listens(self._with_keys(window))
-        return self._api.class_of(part) == _FORGETS
 
     def press(self, window: int, held: list[str], key: str) -> bool:
         event = key_event(held, key)
@@ -60,6 +65,14 @@ class Keyboard:
         if not held:
             self._tap(part, number)
             return True
+        numbers = [one for name in held for one in _HELD[name]]
+        with_alt = "alt" in held and "ctrl" not in held
+        return self._holding(
+            part, numbers, lambda: self._tap(part, number, with_alt=with_alt)
+        )
+
+    def _holding(self, part: int, numbers: list[int], tap: Callable[[], None]) -> bool:
+        """Do ``tap`` while the program believes that these keys are held."""
         own, thread = self._kernel.GetCurrentThreadId(), self._thread(part)
         before = (ctypes.c_ubyte * 256)()
         if not self._user.AttachThreadInput(own, thread, True):
@@ -67,35 +80,81 @@ class Keyboard:
         try:
             self._user.GetKeyboardState(before)
             during = (ctypes.c_ubyte * 256)(*before)
-            for name in held:
-                for one in _HELD[name]:
-                    during[one] = _PRESSED
+            for one in numbers:
+                during[one] = _PRESSED
             self._user.SetKeyboardState(during)
-            self._tap(part, number, "alt" in held and "ctrl" not in held)
+            tap()
             self._user.SetKeyboardState(before)
         finally:
             self._user.AttachThreadInput(own, thread, False)
         return True
 
     def type(self, window: int, text: str, ms: float = 0) -> bool:
+        """Type with keys, and what has no key as a character without one.
+
+        An input method makes no words of keys that are sent to a window.
+        """
         part = self._listener(window)
         if not part:
             return False
-        for number, sign in enumerate(text):
+        waiting, before = 0, None
+        for sign in text:
+            stroke = None if sign in _AS_KEYS else self._letters.stroke_in(part, sign)
+            # a character would overtake keys, and keys meet what the next one holds
+            alone = sign in _AS_KEYS or bool(stroke and stroke.held)
+            kind = alone or stroke is None
+            if ms or alone or kind != before or waiting == _AT_ONCE:
+                waiting = self._took_all(part, waiting)
+            before = kind
             if sign in _AS_KEYS:
                 self.press(window, [], _AS_KEYS[sign])
-            else:
-                units = sign.encode("utf-16-le")
-                for at in range(0, len(units), 2):
-                    unit = int.from_bytes(units[at : at + 2], "little")
-                    self._user.PostMessageW(part, _CHARACTER, unit, 1)
-            if ms:
-                time.sleep(ms / 1000)
-            elif number % _AT_ONCE == _AT_ONCE - 1:
-                # only so many can wait in the queue of a program
-                self._took_it(part)
-        self._took_it(part)
+                part = self._listener(window) or part
+            elif stroke is not None and not stroke.held:
+                self._post(part, stroke.code, stroke.place)
+                waiting += 1
+            elif stroke is None or not self._stroke_holding(part, stroke):
+                self._send(part, sign)
+                waiting += 1
+            time.sleep(ms / 1000)
+        self._took_all(part, waiting)
         return True
+
+    def _stroke_holding(self, part: int, stroke: Stroke) -> bool:
+        def tap() -> None:
+            self._post(part, stroke.code, stroke.place)
+            self._took_all(part, 1)
+
+        numbers = [one for key in stroke.held for one in (key, _BOTH_SIDES[key])]
+        return self._holding(part, numbers, tap)
+
+    def _send(self, part: int, sign: str) -> None:
+        """Give the program a character without a key."""
+        units = sign.encode("utf-16-le")
+        for at in range(0, len(units), 2):
+            unit = int.from_bytes(units[at : at + 2], "little")
+            self._user.PostMessageW(part, _CHARACTER, unit, 1)
+
+    def _post(self, part: int, number: int, place: int) -> None:
+        """Press and release a key without waiting for the program."""
+        about = 1 | (place & 0xFF) << 16
+        self._user.PostMessageW(part, _DOWN, number, about)
+        about_it = ctypes.c_long(about | _RELEASED).value
+        self._user.PostMessageW(part, _UP, number, about_it)
+
+    def _took_all(self, part: int, characters: int) -> int:
+        """Wait until the program took this many characters; how many are left, none.
+
+        It answers between two of the things that wait for it.
+        """
+        until, left = time.monotonic() + _BUSY_S, characters * _LOOKS
+        while left and time.monotonic() < until:
+            if self._took_it(part):
+                left -= 1
+                until = time.monotonic() + _BUSY_S
+        if characters:
+            time.sleep(_DONE_S)
+            self._took_it(part)
+        return 0
 
     def _tap(self, part: int, number: int, with_alt: bool = False) -> None:
         """Press and release, and wait until the program has seen both."""

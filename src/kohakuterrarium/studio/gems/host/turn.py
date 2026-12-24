@@ -25,7 +25,7 @@ SAID_CHARS = 2000
 CHANGING = frozenset({"write", "edit", "multi_edit", "notebook_edit"})
 # Tools of which only their commands tell whether they change something.
 COMMANDS = frozenset({"bash", "python"})
-# Events that say what a turn, its sub-agents, its helpers and a compaction used.
+# Events that say what a turn, its sub-agents, helpers and pictures and a compaction used.
 _USED = frozenset({"turn_token_usage"}) | CHILD_TOKEN_TYPES | COMPACTION_ENDS
 
 

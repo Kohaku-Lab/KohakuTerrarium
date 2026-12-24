@@ -46,6 +46,8 @@ what the sub-agent had said so far. When the model does not answer, a sub-agent
 waits and tries again like its creature, and goes on with the creature's new model
 when you choose another one. After KT was killed, the session holds what a
 sub-agent had done until at most 15 seconds before; the run counts as stopped.
+However you open the session again, in the app or with `kt resume`, the creature
+is told which tools and sub-agents were cut off.
 
 ## Builtin task helpers
 
@@ -259,7 +261,7 @@ budgets, context hooks and lifecycle hooks are not shared.
 With `permgate` on the parent:
 
 - The question appears where the parent's own questions appear and names the
-  sub-agent: `Allow tool: write? (sub-agent worker)`.
+  sub-agent: `Allow it to write notes.md? (sub-agent worker)`.
 - "Always allow" holds for the whole session: a tool allowed on the parent's question
   is not asked about in a sub-agent, and the other way round.
 - A background sub-agent waits for the answer while the parent goes on. Without

@@ -437,6 +437,7 @@ class LivingGem:
                 news=news,
                 items=self.folder.work,
                 states=await self._session_states(),
+                held=self.places.tell_held(),
                 unopened=self.folder.results.unopened(),
             )
             if replaced:

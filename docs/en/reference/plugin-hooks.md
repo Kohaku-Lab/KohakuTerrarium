@@ -29,7 +29,9 @@ For task-oriented walkthroughs, see
 
 A hook that raises, or returns another type than its table names, counts as
 failed: its result is dropped, the turn goes on, and the session says once which
-hook of which plugin failed and why (an `Activity` of kind `file_note`).
+hook of which plugin failed and why (an `Activity` of kind `file_note`). A failure in a
+sub-agent is said in the session of its parent. An `async def` where the table has a plain
+`def` counts as failed too.
 
 ## Blocking
 
@@ -51,6 +53,8 @@ hooks cannot block.
 | `contribute_commands` | `def contribute_commands() -> dict[str, BaseCommand]` | After load, during controller wiring. | Mapping of controller command names. |
 | `contribute_termination_check` | `def contribute_termination_check() -> Callable[[TerminationContext], TerminationDecision \| None] \| None` | During termination wiring. | Checker function or `None`. |
 
+`context.working_dir`, `context.model` and `context.session_id` are those of this moment,
+also after a switch.
 `PluginContext` gives the plugin access to the host agent, session store,
 memory (`context.scratchpad`), registry, controller, subagent manager, and helper methods like
 `switch_model(...)`, `inject_event(...)`, and `inject_message_before_llm(...)`.
@@ -224,6 +228,11 @@ If the applicable parent policy identities or options change while an async
 approval is pending, the invocation is blocked with a retry error rather than
 executed under stale approval. Parent budget accounting, context hooks, and
 lifecycle hooks are not inherited.
+
+A guard with `guards_calls = True`, as `sandbox` and `permgate` have it, is told of when it
+fails: a call of the creature itself goes on when `pre_tool_execute` raises anything but
+`PluginBlockError`, and the user reads for each such call that it was not checked. A call of
+a sub-agent is refused then.
 
 The builtin `sandbox` and `permgate` opt in. `permgate` honors live parent policy,
 and "Always allow" counts for the whole session: parent, sub-agents and the other

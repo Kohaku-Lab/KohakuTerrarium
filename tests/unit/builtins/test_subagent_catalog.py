@@ -124,7 +124,7 @@ async def test_a_long_investigation_is_reminded_and_never_stopped(name, tmp_path
         reminded = [
             number
             for number, call in enumerate(child.llm.call_log, start=1)
-            if any("[budget soft]" in str(message["content"]) for message in call)
+            if any("[budget] " in str(message["content"]) for message in call)
         ]
         assert reminded == [13, 25]
     finally:

@@ -4,7 +4,7 @@ from contextlib import closing
 from pathlib import Path
 from typing import Any
 
-from kohakuvault import KVault
+from kohakuterrarium.session.vault.library import KVault
 
 from kohakuterrarium.session.building import building_name, discard, discard_abandoned
 from kohakuterrarium.session.migrations.v4.copying import copy_database

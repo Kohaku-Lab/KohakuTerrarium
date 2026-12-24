@@ -5,11 +5,11 @@ from typing import Any
 
 from kohakuterrarium.core.controller.controller import Controller
 from kohakuterrarium.core.events import EventType, TriggerEvent
+from kohakuterrarium.core.jobs.ending import Ending
 from kohakuterrarium.core.jobs.label import make_job_label
 from kohakuterrarium.core.tools.results import call_end
 from kohakuterrarium.modules.plugin.calls import CallEnd, StopTurn
 
-_OWN_WORK = frozenset({EventType.TOOL_COMPLETE, EventType.SUBAGENT_OUTPUT})
 # How much of a call's first text argument names its job.
 _ASKED_CHARS = 60
 
@@ -63,18 +63,18 @@ class AgentCallEndsMixin:
             lines.append(f"{label} ({asked})" if asked else label)
         return lines
 
-    def _end_call(self, job_id: str, result: Any) -> None:
-        """Note the result of a job for the plugins."""
-        call = self._forget_call(job_id)
+    def _end_call(self, ending: Ending) -> None:
+        """Note the end of a call for the plugins."""
+        call = self._forget_call(ending.job_id)
         if call is None:
             return
         kind, name, args = call
-        if (ended := call_end(kind, name, args, result)) is not None:
+        if (ended := call_end(kind, name, args, ending)) is not None:
             self._ended_calls.append(ended)
 
     def _note_turn_events(self, events: list[TriggerEvent]) -> None:
         """Remember that something from outside waits for the model's answer."""
-        if any(event.type not in _OWN_WORK for event in events):
+        if any(event.type != EventType.TOOL_COMPLETE for event in events):
             self._outside_input = True
 
     async def _stopped_by_plugin(self, controller: Controller) -> bool:

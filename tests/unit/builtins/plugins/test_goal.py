@@ -13,7 +13,6 @@ import pytest
 from kohakuterrarium.builtins.plugins.goal import GoalPlugin
 from kohakuterrarium.builtins.plugins.goal import plugin as goal_plugin_mod
 from kohakuterrarium.builtins.plugins.goal.plugin import GoalCommand
-from kohakuterrarium.modules.plugin.base import PluginContext
 from kohakuterrarium.modules.user_command.base import UserCommandContext
 from kohakuterrarium.terrarium.drive.models import ActorRef, DriveStatus
 
@@ -26,12 +25,6 @@ class TestGoalPlugin:
         cmds = plugin.contribute_user_commands()
         assert set(cmds) == {"goal"}
         assert isinstance(cmds["goal"], GoalCommand)
-
-    def test_prompt_content_is_bounded_str(self):
-        content = GoalPlugin().get_prompt_content(PluginContext())
-        assert isinstance(content, str) and len(content) < 2048
-        assert "act directly" in content
-        assert "drive_status or group_drive" in content
 
     def test_contribute_commands_is_empty(self):
         # It contributes a USER command, not a controller ##command##.

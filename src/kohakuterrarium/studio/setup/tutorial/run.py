@@ -65,16 +65,22 @@ def finish(name: str) -> None:
     """Remember that the lesson ``name`` is done."""
     if lesson(name) is None:
         raise InvalidRequestError(f"Unknown lesson: {name}")
-    state.update(
-        lambda old: replace(
-            old, lessons_done=tuple(dict.fromkeys((*old.lessons_done, name)))
-        )
-    )
+    state.update(lambda old: replace(old, lessons_done=_with(old, name)))
+
+
+def _with(old: state.SetupState, name: str) -> tuple[str, ...]:
+    return tuple(dict.fromkeys((*old.lessons_done, name)))
 
 
 def go_on() -> str:
     """Go to the next lesson, done or not; returns it, empty after the last one."""
-    return state.update(lambda old: replace(old, lesson=following(old.lesson))).lesson
+
+    def ahead(old: state.SetupState) -> state.SetupState:
+        later = following(old.lesson)
+        done = old.lessons_done if later or not old.lesson else _with(old, old.lesson)
+        return replace(old, lesson=later, lessons_done=done)
+
+    return state.update(ahead).lesson
 
 
 def leave() -> None:
@@ -185,6 +191,28 @@ class Tutorial:
             case "resume":
                 done["session_id"] = await self._come_back(guide)
         return done
+
+    async def put_away(self) -> str:
+        """End the practice session once its lessons are over; its id.
+
+        Called when the user has begun something of their own. It stays in History; one
+        that is at work or has got other creatures goes on.
+        """
+        known, guide = await asyncio.to_thread(state.load), self.guide()
+        if known.lesson or guide is None:
+            return ""
+        homes = [
+            practice.creature_folder(n) for n in (practice.GUIDE, practice.REVIEWER)
+        ]
+        engine = host_engine_or_none(self._service)
+        there = [c for c in engine.list_creatures() if c.graph_id == guide.graph_id]
+        if any(
+            c.agent.is_processing or not any(is_at(c, home) for home in homes)
+            for c in there
+        ):
+            return ""
+        await lifecycle.end_session(self._service, guide.graph_id)
+        return guide.graph_id
 
     async def remove(self) -> None:
         """Delete the practice folder, once its session is closed; the user asked for it."""

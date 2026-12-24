@@ -13,7 +13,6 @@ from dataclasses import replace
 from typing import Any
 
 from kohakuterrarium.core.conversation.elide import TOOL_FEEDBACK_KIND
-from kohakuterrarium.core.conversation.snapshot import is_summary
 from kohakuterrarium.modules.output.questions.model import without_address
 from kohakuterrarium.session.history.speaker import (
     DIRECT,
@@ -28,10 +27,7 @@ from kohakuterrarium.stickers.marks import without_marks
 QUOTE_LIMIT = 400
 # The source of a summary that a person wrote.
 _WRITTEN = "user"
-EMPTY_EXCHANGE = {"last_user": "", "last_reply": "", "turn_count": 0, "said": ""}
-# What a terminal finds a session by: so much of each prompt's start and end, of a summary,
-# of all.
-_SAID_START, _SAID_END, _SAID_SUMMARY, _SAID_ALL = 220, 140, 1500, 4000
+EMPTY_EXCHANGE = {"last_user": "", "last_reply": "", "turn_count": 0}
 
 
 def flatten_text(content: Any, limit: int = 200) -> str:
@@ -208,31 +204,9 @@ def recent_exchanges(
     return out
 
 
-def words_said(messages: list | None) -> str:
-    """What the user said and what a compaction kept, the newest first, for a list to
-    be filtered by."""
-    said, room = [], _SAID_ALL
-    for message in reversed(messages or ()):
-        if not isinstance(message, dict):
-            continue
-        if is_summary(message):
-            text = flatten_text(message.get("content"), _SAID_SUMMARY)
-        elif is_prompt(message) and (words := said_by(message)).by_user:
-            text = words.text[:_SAID_START]
-            if behind := words.text[_SAID_START:][-_SAID_END:]:
-                text = f"{text} {behind}"
-        else:
-            continue
-        said.append(text[:room])
-        room -= len(text) + 1
-        if room <= 0:
-            break
-    return "\n".join(filter(None, said))
-
-
 def latest_exchange(messages: list | None, limit: int = QUOTE_LIMIT) -> dict:
-    """``{last_user, last_reply, turn_count, said}`` of a message list; ``last_user`` is
-    "" when the user said nothing in it, ``said`` is :func:`words_said`."""
+    """``{last_user, last_reply, turn_count}`` of a message list; ``last_user`` is ""
+    when the user said nothing in it."""
     messages = messages or []
     latest, typed = None, ""
     for at in range(len(messages) - 1, -1, -1):
@@ -249,5 +223,4 @@ def latest_exchange(messages: list | None, limit: int = QUOTE_LIMIT) -> dict:
         "last_user": typed,
         "last_reply": _reply_after(messages, latest + 1, len(messages), limit),
         "turn_count": turn or recent_exchanges(messages, 1, limit)[-1]["turn"],
-        "said": words_said(messages),
     }

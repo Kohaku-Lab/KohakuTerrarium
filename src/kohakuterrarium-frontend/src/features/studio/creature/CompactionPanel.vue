@@ -50,7 +50,8 @@ const props = defineProps({
 
 const emit = defineEmits(["patch"])
 
-const enabled = computed(() => props.compact != null)
+// Compaction is on unless the config switches it off.
+const enabled = computed(() => props.compact?.enabled !== false)
 const active = computed(() => props.compact && Object.keys(props.compact).length > 0)
 
 const modelOptions = computed(() => [
@@ -69,12 +70,7 @@ function numStr(v) {
 }
 
 function onEnableToggle(checked) {
-  if (!checked) {
-    emit("patch", undefined, undefined) // clear whole compact section
-  } else {
-    // Seed with an empty object — the runtime default will fill in.
-    emit("patch", "", {})
-  }
+  emit("patch", "enabled", checked ? undefined : false)
 }
 
 function onNum(key, value) {

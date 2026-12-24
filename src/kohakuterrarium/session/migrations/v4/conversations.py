@@ -2,8 +2,6 @@
 
 from typing import Any
 
-from kohakuvault import KohakuVaultError
-
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.records.segments import Segments
 from kohakuterrarium.session.store.records.snapshot import (
@@ -14,6 +12,7 @@ from kohakuterrarium.session.store.records.snapshot import (
 )
 from kohakuterrarium.session.vault.io import key_text, scan_keys
 from kohakuterrarium.session.vault.lenient import is_damage
+from kohakuterrarium.session.vault.library import KohakuVaultError
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.progress import report_progress
 

@@ -1961,6 +1961,11 @@ export const registryAPI = {
     )
     return data
   },
+  /** The packages that an update of all brings forward, `{name, version}` each. */
+  async newer() {
+    const { data } = await api.get("/registry/newer")
+    return data
+  },
   /** Install a package of this KT on the machine `onNode`, as it is here. */
   async bring(name, onNode) {
     const body = { name, on_node: onNode }
@@ -2113,6 +2118,12 @@ export const statsAPI = {
   /** @returns {Promise<{count, session_bytes, old_bytes, search_bytes, artifacts_bytes, total_bytes, oldest_at, newest_at, session_dir}>} */
   async diskUsage() {
     const { data } = await api.get("/sessions/disk-usage")
+    return data
+  },
+
+  /** Tokens and cost from `since` (ISO) on: in total and by session, the largest first. */
+  async usage(since) {
+    const { data } = await api.get("/usage", { params: { since } })
     return data
   },
 

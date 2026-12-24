@@ -204,23 +204,33 @@ export const useInstancesStore = defineStore("instances", {
     async create(mode, configPath, pwd, name = null, opts = {}) {
       const { onNode = "_host", nameSuggested = false } = opts
       if (mode === "terrarium") {
-        const { terrarium_id } = await terrariumAPI.create(configPath, pwd, name, {
+        const { terrarium_id, put_away } = await terrariumAPI.create(configPath, pwd, name, {
           onNode,
           nameSuggested,
         })
+        await this.leavePractice(put_away)
         await this.fetchAll()
         return terrarium_id
       }
-      const { agent_id, session_id } = await agentAPI.create(configPath, pwd, name, {
+      const { agent_id, session_id, put_away } = await agentAPI.create(configPath, pwd, name, {
         onNode,
         nameSuggested,
       })
+      await this.leavePractice(put_away)
       await this.fetchAll()
       // Prefer the canonical session_id when the backend surfaces it
       // (newer paths do), otherwise fall back to the historical
       // agent_id key — both resolve to the same session via
       // ``sessionAPI.getActive`` so the caller can route from either.
       return session_id || agent_id
+    },
+
+    /** Close the tabs of the practice session `id`, which the server ended for a real one. */
+    async leavePractice(id) {
+      if (!id) return
+      this.markRuntimeStopped(id)
+      const { useTabsStore } = await import("@/features/shell/tabs/store/tabs")
+      await useTabsStore().detach(id)
     },
 
     markRuntimeStopped(id) {
@@ -300,6 +310,7 @@ function _mapSession(data) {
     creature_id: c.creature_id || c.agent_id || "",
     status: absenceOf(c) ? "away" : c.running ? "running" : "idle",
     running: !!c.running,
+    running_since: c.running_since || null,
     ...absenceOf(c),
     // Its last turn ended with its process and waits to be continued.
     turn_cut_off: !!c.turn?.cut_off,
@@ -340,6 +351,7 @@ function _mapSession(data) {
     type: ch.type || "broadcast",
     description: ch.description || "",
     direct: ch.direct,
+    former_names: ch.former_names || [],
     // Who joined and left it, oldest first.
     attendance: ch.attendance || [],
     message_count: ch.qsize || ch.message_count || 0,

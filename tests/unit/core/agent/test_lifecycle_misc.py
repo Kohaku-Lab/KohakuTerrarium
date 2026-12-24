@@ -19,8 +19,16 @@ from kohakuterrarium.errors import (
 )
 from kohakuterrarium.core.agent.lifecycle import AgentLifecycleMixin
 from kohakuterrarium.core.agent.tools.dispatch import AgentToolsMixin
+from kohakuterrarium.core.agent.turn.call_ends import AgentCallEndsMixin
 from kohakuterrarium.core.agent.turn.interrupt import AgentInterruptMixin
-from kohakuterrarium.core.jobs.job import JobState, JobStatus, JobStore, JobType
+from kohakuterrarium.core.jobs.ending import goes_on
+from kohakuterrarium.core.jobs.job import (
+    AGENT_STOPPED,
+    JobState,
+    JobStatus,
+    JobStore,
+    JobType,
+)
 from kohakuterrarium.core.conversation.conversation import (
     Conversation,
     ConversationConfig,
@@ -35,10 +43,11 @@ from tests.helpers.waiting import wait_until
 def _build_lifecycle_agent(*, has_mcp=False, has_compact=True, compact_llm=None):
     """Build a duck-typed agent that satisfies the lifecycle mixin's surface."""
 
-    class _Agent(AgentLifecycleMixin):
+    class _Agent(AgentLifecycleMixin, AgentToolsMixin, AgentCallEndsMixin):
         pass
 
     a = _Agent()
+    a._init_call_ends_state()
     a.plugins = AsyncMock()
     a.plugins.notify = AsyncMock()
     a.plugins.unload_all = AsyncMock()
@@ -53,13 +62,17 @@ def _build_lifecycle_agent(*, has_mcp=False, has_compact=True, compact_llm=None)
     a.llm = AsyncMock()
     a.llm.close = AsyncMock()
     a.output_router = types.SimpleNamespace(stop=AsyncMock())
-    a.subagent_manager = types.SimpleNamespace(cancel_all=AsyncMock())
+    jobs = JobStore()
+    lookups = {"get_status": jobs.get_status, "get_result": jobs.get_result}
+    a.subagent_manager = types.SimpleNamespace(cancel_all=AsyncMock(), **lookups)
     a.trigger_manager = types.SimpleNamespace(stop_all=AsyncMock())
     a.input = types.SimpleNamespace(stop=AsyncMock())
     a.config = types.SimpleNamespace(name="alice")
     a._running = True
     a._shutdown_event = asyncio.Event()
-    a.executor = types.SimpleNamespace(_tasks={}, waits_for_user=lambda job_id: False)
+    a.executor = types.SimpleNamespace(
+        _tasks={}, waits_for_user=lambda job_id: False, job_store=jobs, **lookups
+    )
     if has_mcp:
         a._mcp_manager = types.SimpleNamespace(shutdown=AsyncMock())
     return a
@@ -140,6 +153,7 @@ class TestAgentLifecycle:
         a.output_router.notify_activity = MagicMock()
         manager = a.executor if job_type == JobType.TOOL else a.subagent_manager
         manager.job_store = store
+        manager.get_status, manager.get_result = store.get_status, store.get_result
         manager.get_running_jobs = lambda: [status] if status.is_running else []
         a._active_handles = {"promoted": types.SimpleNamespace(promoted=True)}
         conversation = Conversation()
@@ -246,17 +260,11 @@ class TestAgentLifecycle:
         # stale owner, promotion still closes the slot (stale_owner → ack
         # in both orders).
         if slot == "stale_owner":
-            expected.append(
-                "[job running in background as job job. "
-                "The result will arrive as a separate message when it ends.]"
-            )
+            expected.append(goes_on("work", "job"))
         elif first == "collector" and slot == "open":
-            expected.append(
-                "[job running in background as job job. "
-                "The result will arrive as a separate message when it ends.]"
-            )
+            expected.append(goes_on("work", "job"))
         elif first == "stop" and slot == "open":
-            expected.append("Agent stopped while this job was still running.")
+            expected.append(f"Interrupted: {AGENT_STOPPED}")
         assert replies == expected
 
 

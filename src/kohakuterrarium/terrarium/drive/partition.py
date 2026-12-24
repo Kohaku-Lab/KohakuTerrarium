@@ -17,6 +17,7 @@ from datetime import datetime
 from typing import Any
 from weakref import WeakValueDictionary
 
+from kohakuterrarium.terrarium.creature.naming import record_key
 from kohakuterrarium.terrarium.drive.config import DriveRuntimeConfig
 from kohakuterrarium.terrarium.drive.manager.manager import DriveManager
 from kohakuterrarium.terrarium.drive.memory import MemoryDriveRepository
@@ -300,7 +301,25 @@ class GraphDriveRegistry:
             rng=self._rng,
             id_factory=self._id_factory,
             topology_validator=self._make_topology_validator(graph_id),
+            on_stopped=lambda rows: self._note_stopped(graph_id, rows),
         )
+
+    def _note_stopped(self, graph_id: str, rows: list[dict[str, Any]]) -> None:
+        """Tell each creature of a graph, and its session file, which of its Drives
+        need the user."""
+        graph = self._engine._topology.graphs.get(graph_id)
+        kept: dict[str, list[dict[str, Any]]] = {}
+        for creature_id in graph.creature_ids if graph is not None else ():
+            creature = self._engine._creatures.get(creature_id)
+            if creature is None:
+                continue
+            own = [row for row in rows if row["creature_id"] == creature_id]
+            creature.stopped_drives = own
+            if own:
+                kept[record_key(creature)] = own
+        store = self._bound_stores.get(graph_id)
+        if store is not None:
+            store.submit(store.note_stopped_drives, kept)
 
     def _make_topology_validator(self, graph_id: str) -> Callable[[Any], bool]:
         """Build a membership validator that tolerates incomplete topology state."""
