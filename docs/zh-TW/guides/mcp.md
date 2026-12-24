@@ -21,8 +21,8 @@ MCP 是一種 client-server 協定，可透過 stdio 或 HTTP 暴露工具（以
 
 | 要做的事 | 網頁、桌面應用程式 | ktui | 命令列 |
 |---|---|---|---|
-| 為每隻生物加入伺服器 | 設定 → **MCP 伺服器** | `ctrl+k` → **MCP servers** | `kt config mcp add` |
-| 修改或移除 | 設定 → **MCP 伺服器** → 該伺服器 | `ctrl+k` → **MCP servers** | `kt config mcp edit <name>`、`kt config mcp delete <name>` |
+| 為每隻生物加入伺服器 | 設定 → **MCP 伺服器** | `ctrl+k` → **MCP 伺服器** | `kt config mcp add` |
+| 修改或移除 | 設定 → **MCP 伺服器** → 該伺服器 | `ctrl+k` → **MCP 伺服器** | `kt config mcp edit <name>`、`kt config mcp delete <name>` |
 | 只給一隻生物 | **Studio** → 該生物 | | 生物設定的 `mcp_servers:` |
 | 看一隻生物有哪些伺服器 | | | `kt mcp list --agent <path>` |
 

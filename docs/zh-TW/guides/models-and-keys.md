@@ -16,12 +16,12 @@ tags:
 | 要做的事 | 網頁、桌面應用程式 | ktui | 命令列 |
 |---|---|---|---|
 | 連接第一個模型 | 設定 → **設定與導覽** | `/setup` | `kt setup` |
-| 輸入金鑰 | 設定 → **供應商** | `ctrl+k` → **API keys** | `kt config key set <provider>` |
+| 輸入金鑰 | 設定 → **供應商** | `ctrl+k` → **API 金鑰** | `kt config key set <provider>` |
 | 用訂閱登入 | 設定 → **供應商** | `/login <provider>` | `kt login codex` |
-| 加入供應商，或自己的模型伺服器 | 設定 → **供應商** | `ctrl+k` → **Providers** | `kt config provider add` |
-| 刪除供應商；每個地方都會問要不要連它的 preset 一起刪 | 設定 → **供應商** | `ctrl+k` → **Providers** | `kt config provider delete <name>` |
-| 把模型存成 preset | 設定 → **自訂模型** | `ctrl+k` → **Your models** | `kt config llm add` |
-| 選擇預設模型 | 設定 → **自訂模型** → 那個 preset → **設為預設** | `ctrl+k` → **Default model** | `kt model default <name>` |
+| 加入供應商，或自己的模型伺服器 | 設定 → **供應商** | `ctrl+k` → **供應商** | `kt config provider add` |
+| 刪除供應商；每個地方都會問要不要連它的 preset 一起刪 | 設定 → **供應商** | `ctrl+k` → **供應商** | `kt config provider delete <name>` |
+| 把模型存成 preset | 設定 → **自訂模型** | `ctrl+k` → **你的模型** | `kt config llm add` |
+| 選擇預設模型 | 設定 → **自訂模型** → 那個 preset → **設為預設** | `ctrl+k` → **預設模型** | `kt model default <name>` |
 | 更換執行中生物的模型 | 聊天裡的模型名稱 | `/model` | |
 | 只這一次用別的模型啟動 | | | `kt-ui`、`kt run` 或 `kt resume` 加上 `--llm <name>` |
 | 檢查能不能用 | | | `kt doctor`；`kt doctor --ping` 會送出一次真正的請求 |

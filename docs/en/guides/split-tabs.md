@@ -8,10 +8,10 @@ tags:
 
 # Splitting tabs side-by-side
 
-The desktop dashboard's main area can be split into multiple
+The main area of the page can be split into multiple
 **tab-groups**, VSCode-style. Each group is a full tab strip with its
 own active tab, and groups can host *any* kind of tab, so you can put
-a chat next to a code editor next to the dashboard, all visible at once.
+a session next to another one next to the Lab, all visible at once.
 
 Splitting is **always available**; there is no flag or toggle. If you
 never split, you see exactly one group with one tab strip; the gestures
@@ -54,7 +54,7 @@ ratio is clamped so neither side drops below 10 %.
   the group collapses.
 - `Ctrl+Shift+W` closes the whole focused group (only when more than
   one group exists; you can never end up with zero groups). The
-  dashboard is never closed; if it lived in the closed group it
+  Lab is never closed; if it lived in the closed group it
   relocates to a surviving group.
 
 ## Keyboard shortcuts
