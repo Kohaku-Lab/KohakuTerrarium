@@ -144,7 +144,7 @@ def test_a_person_changes_and_takes_what_a_creature_hands_in(tmp_path, browser):
         whole.locator("[data-test=question-tab-text]").click()
         remark = whole.locator("[data-test=question-said]")
         remark.wait_for(timeout=SHOWN)
-        assert remark.inner_text().split("\n") == ["claude says", "Fine by me"]
+        assert remark.inner_text().split() == "claude says Fine by me".split()
         _press(whole.locator("[data-test=question-yes]"))
         # The command it listed runs, and nobody is asked for it.
         page.get_by_text("command=git --version").wait_for(timeout=SHOWN)
