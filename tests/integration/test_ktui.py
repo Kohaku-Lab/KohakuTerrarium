@@ -65,6 +65,7 @@ from kohakuterrarium.modules.tool.base import (
     ExecutionMode,
     ToolResult,
 )
+from kohakuterrarium.session import typed_inputs
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.terrarium.creature.host import Creature
 from kohakuterrarium.terrarium.engine.cli import ktui as ktui_launch
@@ -2898,6 +2899,15 @@ async def test_a_long_session_opens_at_its_end_and_loads_what_is_older(
         "get_events",
         lambda name, **k: whole.append(name) or read(name, **k),
     )
+    store, written_down = solo.agent.session_store, asyncio.Event()
+    on_disk = store.run
+
+    async def slow_disk(act, *args, **options):
+        if act is typed_inputs.settle:
+            await written_down.wait()
+        return await on_disk(act, *args, **options)
+
+    monkeypatch.setattr(store, "run", slow_disk)
     app = App(
         backend="test",
         size=(100, 30),
@@ -2942,7 +2952,9 @@ async def test_a_long_session_opens_at_its_end_and_loads_what_is_older(
         assert "no channels" in screen(), "it was loaded away"
         assert await _up_to(app, "Question 0.") == list(range(130))
 
+        # The answer is there, but that its message had a turn is not written down yet.
         await _edit(app, shell, "Question 60.", " Or not?")
+        written_down.set()
         await _until(lambda: "Another way." in screen(), "the new answer")
         await _until(lambda: "version 2/2" in screen(), "the mark of the new version")
         assert "Question 60. Or not?" in screen() and "Question 61." not in screen()
