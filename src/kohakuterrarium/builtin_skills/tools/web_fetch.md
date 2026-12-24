@@ -14,7 +14,8 @@ Fetches a page and converts it to markdown.
 | Arg | Type | Req | Description |
 | --- | --- | --- | --- |
 | url | string | yes | Absolute URL |
-| max_length | integer | no | Maximum output characters, 1–100000; default 100000, including truncation marker |
+| max_length | integer | no | Maximum characters of the page, 1–100000; default 100000 |
+| offset | integer | no | Character to start at; a cut page names the one that goes on |
 | run_in_background | boolean | no | Return immediately; the result arrives in a later turn |
 
 ## Behavior

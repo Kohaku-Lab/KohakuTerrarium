@@ -1102,7 +1102,11 @@ def _accounts_share_nothing(client, host, door, alice_id, config):
     assert refused.headers["X-Auth-Required"] == "admin"
     made = client.post(f"{rotate}?account={alice_id}", headers=people["operator"])
     token = made.json()["token"]
-    with pytest.raises(Exception, match="(?i)token"):
+    # What the page of the operator puts into the command for alice's machine.
+    of_alice = f"/api/lab/joining/token?account={alice_id}"
+    assert get("operator", of_alice)["token"] == token
+    assert client.get(of_alice, headers=people["carol"]).status_code == 401
+    with pytest.raises(Exception, match="(?i)pass code"):
         client.portal.call(join, door, "w9", "a guess")
     worker = client.portal.call(join, door, "w2", token)
     engine, attacher = client.portal.call(_run_creatures_on, worker, config / "w2")
@@ -1341,8 +1345,18 @@ def _a_phone_uses_this_computer(app, folder):
             assert phone.post("/api/settings/keys", json=key).status_code == 200
             assert "openai" in computer.get("/api/settings/keys").text
             assert len(phone.get(base).json()["devices"]) == 1
-            kept = phone.post(f"{base}/requests/x", json=answer)
-            assert kept.json()["detail"]["error"] == "only_at_computer"
+            # The phone lets a tablet in, while nobody is at the computer.
+            shown = phone.post(f"{base}/code").json()["code"]["link"]
+            with httpx.Client(base_url=address, trust_env=False) as tablet:
+                code = {"code": shown.partition("#pair=")[2]}
+                started = tablet.post("/pair/start", json=code).json()
+                asked = phone.get(base).json()["request"]
+                assert asked["number"] == started["number"]
+                phone.post(f"{base}/requests/{asked['id']}", json=answer)
+                ticket = {"ticket": started["ticket"]}
+                paired = tablet.post("/pair/wait", json=ticket).json()
+                assert paired == {"state": "allowed"}
+                assert tablet.post(f"{base}/self/leave").json() == {"left": True}
 
             name, secret = next(iter(phone.cookies.items()))
             cookie = {"Cookie": f"{name}={secret}"}

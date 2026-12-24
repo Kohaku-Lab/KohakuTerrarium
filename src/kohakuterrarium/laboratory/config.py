@@ -37,5 +37,5 @@ class ClientConfig:
     capabilities: tuple[str, ...] = field(default_factory=tuple)
     heartbeat_interval_seconds: float = 5.0
     reconnect_initial_delay_seconds: float = 1.0
-    reconnect_max_delay_seconds: float = 30.0
+    reconnect_max_delay_seconds: float = 10.0
     backpressure_buffer_size: int = 1000

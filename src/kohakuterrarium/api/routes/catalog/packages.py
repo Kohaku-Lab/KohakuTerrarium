@@ -6,7 +6,7 @@ The same router serves both ``/api/catalog/packages`` and the compatible
 
 import hashlib
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
 from fastapi import Depends, HTTPException
 from pydantic import BaseModel
@@ -16,7 +16,15 @@ from kohakuterrarium.api.auth import verify_admin_token
 from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.api.auth.dependencies import get_auth_config
 from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
+from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.routes.catalog._deps import about_package
+from kohakuterrarium.api.routes.catalog.elsewhere import (
+    HOST_NODE,
+    INSTALL_SECONDS,
+    ask_catalog,
+    package_answer,
+)
+from kohakuterrarium.api.routes.catalog.bring import bring_package
 from kohakuterrarium.api.routes.catalog.install_flight import (
     InstallConflictError,
     install_flight,
@@ -65,6 +73,14 @@ class UninstallRequest(BaseModel):
     """Request body for uninstalling a package."""
 
     name: str
+    on_node: str = HOST_NODE
+
+
+class BringRequest(BaseModel):
+    """Request body for installing a package of this computer on another machine."""
+
+    name: str
+    on_node: str
 
 
 class FileEntry(BaseModel):
@@ -139,37 +155,56 @@ async def install(req: InstallRequest):
 
 
 def installed_answer(done: Installed) -> dict:
-    """What the page gets for an installed package; ``complete`` is false while Python
-    libraries are missing."""
-    return {
-        "status": "installed",
-        "name": done.name,
-        "complete": done.complete,
-        "notes": done.told(running=True),
-    }
+    """What the page gets for a package installed on this machine."""
+    told = {"complete": done.complete, "notes": done.told(running=True)}
+    return package_answer(done.name, told)
 
 
 @router.post("/uninstall", dependencies=[Depends(verify_admin_token)])
-async def uninstall(req: UninstallRequest):
-    """Uninstall a package by name; ``notes`` say where changed files of it are kept."""
-    report = Report()
-    removed = await run_in_io_executor(uninstall_package_op, req.name, report=report)
+async def uninstall(req: UninstallRequest, service: Any = Depends(get_service)):
+    """Uninstall a package by name, from this machine or ``on_node``; ``notes`` say
+    where changed files of it are kept."""
+    if req.on_node != HOST_NODE:
+        body = {"name": req.name}
+        done = await ask_catalog(service, req.on_node, "uninstall", body, 60.0)
+        removed, answer = done.get("removed"), package_answer(req.name, done)
+    else:
+        report = Report()
+        removed = await run_in_io_executor(
+            uninstall_package_op, req.name, report=report
+        )
+        answer = installed_answer(Installed(req.name, report.notes))
     if not removed:
         raise HTTPException(404, f"Package not found: {req.name}")
-    notes = Installed(req.name, report.notes).told(running=True)
-    return {"status": "uninstalled", "name": req.name, "notes": notes}
+    return {**answer, "status": "uninstalled"}
+
+
+@router.post("/bring", dependencies=[Depends(verify_admin_token)])
+async def bring(req: BringRequest, service: Any = Depends(get_service)):
+    """Install a package of this computer on ``on_node``, as it is here."""
+    await bring_package(service, req.on_node, req.name)
+    return {"status": "installed", "name": req.name, "on_node": req.on_node}
 
 
 @router.post("/{name}/update", dependencies=[Depends(verify_admin_token)])
-async def update_one(name: str):
-    """Update one installed package and surface updater failures."""
-    rc, message, done = await run_in_io_executor(update_and_tell, name)
-    if rc and done.complete:
+async def update_one(
+    name: str, on_node: str = HOST_NODE, service: Any = Depends(get_service)
+):
+    """Update a package of this machine or ``on_node`` and surface updater failures."""
+    if on_node != HOST_NODE:
+        done = await ask_catalog(
+            service, on_node, "update", {"name": name}, INSTALL_SECONDS
+        )
+        rc, message, answer = done["code"], done["message"], package_answer(name, done)
+    else:
+        rc, message, updated = await run_in_io_executor(update_and_tell, name)
+        answer = installed_answer(updated)
+    if rc and answer["complete"]:
         raise HTTPException(500, message)
     status = "newest" if message.startswith(NEWEST) else "ok"
     if message.startswith(SKIPPED):
         status = "skipped"
-    return {**installed_answer(done), "status": status, "message": message}
+    return {**answer, "status": status, "message": message}
 
 
 @router.post("/update-all", dependencies=[Depends(verify_admin_token)])

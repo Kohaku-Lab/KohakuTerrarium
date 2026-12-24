@@ -24,7 +24,7 @@
       <p class="mb-2 kt-text-caption text-warm-500">
         {{ t("workspaceResume.remotePathHint", { node: onNode }) }}
       </p>
-      <input v-model="selectedPath" data-testid="remote-workspace-path" class="w-full rounded border border-warm-300 bg-white px-3 py-2 font-mono kt-text-body text-warm-800 outline-none focus:border-iolite dark:border-warm-700 dark:bg-warm-900 dark:text-warm-100" :placeholder="t('workspaceResume.remotePathPlaceholder')" @keyup.enter="pick(selectedPath)" />
+      <input v-model="selectedPath" data-testid="remote-workspace-path" class="w-full rounded border border-warm-300 bg-white px-3 py-2 font-mono kt-text-body text-warm-800 outline-none focus:border-iolite dark:border-warm-700 dark:bg-warm-900 dark:text-warm-100" :placeholder="t('workspaceResume.remotePathPlaceholder')" @keydown.enter="pick(selectedPath)" />
     </div>
 
     <div v-if="error" class="mb-3 px-3 py-2 rounded bg-coral/10 text-coral-shadow dark:text-coral-light kt-text-caption border border-coral/20">

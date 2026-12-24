@@ -5,7 +5,7 @@
 
       <div>
         <label class="block kt-text-micro uppercase tracking-wider text-warm-500 mb-1">{{ t("library.source.label") }}</label>
-        <el-input v-model="source" data-control="source.address" size="small" placeholder="@kt-biome  •  https://github.com/owner/repo.git  •  /path/to/pack" :disabled="phase === 'installing'" @input="file = null" @keyup.enter="onInstall" />
+        <el-input v-model="source" data-control="source.address" size="small" placeholder="@kt-biome  •  https://github.com/owner/repo.git  •  /path/to/pack" :disabled="phase === 'installing'" @input="file = null" @keydown.enter="onInstall" />
         <div class="flex flex-wrap gap-2 mt-2">
           <button type="button" class="btn-secondary !py-1 !px-2 !kt-text-body" :disabled="phase === 'installing'" data-test="source-folder" @click="pickingFolder = true"><span class="i-carbon-folder kt-text-body mr-1" />{{ t("library.source.pickFolder") }}</button>
           <button type="button" class="btn-secondary !py-1 !px-2 !kt-text-body" :disabled="phase === 'installing'" data-test="source-zip" @click="fileInput.click()"><span class="i-carbon-document kt-text-body mr-1" />{{ t("library.source.pickZip") }}</button>
@@ -51,7 +51,7 @@
         </el-button>
       </template>
     </template>
-    <DirectoryPickerDialog v-model="pickingFolder" on-node="_host" @pick="onFolder" />
+    <DirectoryPickerDialog v-model="pickingFolder" :on-node="onNode" @pick="onFolder" />
   </el-dialog>
 </template>
 
@@ -66,6 +66,8 @@ import { marketplaceAPI } from "@/features/catalog/store/marketplaceApi"
 
 const props = defineProps({
   open: { type: Boolean, default: false },
+  /** The machine that gets the package; a path is one of its folders. */
+  onNode: { type: String, default: "_host" },
 })
 const emit = defineEmits(["close", "installed"])
 
@@ -142,10 +144,11 @@ async function onInstall() {
     // Editable is honored only on local paths (backend rejects
     // editable on marketplace specs with a clear error message).
     const data = file.value
-      ? await marketplaceAPI.installFile(file.value)
+      ? await marketplaceAPI.installFile(file.value, { onNode: props.onNode })
       : await marketplaceAPI.install({
           spec,
           name: nameOverride.value.trim() || null,
+          onNode: props.onNode,
           editable: editable.value && detectedKind.value === "path",
         })
     installedName.value = data.name || spec

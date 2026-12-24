@@ -1,5 +1,6 @@
 """``kt`` alone: the terminal UI, with setup in front of the first session."""
 
+import sys
 from collections.abc import Callable
 
 from kohakuterrarium.cli.entry.ui import main as open_ui
@@ -20,10 +21,11 @@ def main(print_help: Callable[[], None]) -> int:
     if not in_terminal():
         print_help()
         return 0
-    if not ktui_unavailable():
+    if not (missing := ktui_unavailable()):
         return open_ui([])
     if SetupFlow().needed():
         return guided_setup()
+    print(missing, file=sys.stderr)
     return resolve_then_run(None, io_mode="cli")
 
 

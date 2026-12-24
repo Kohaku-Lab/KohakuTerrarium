@@ -75,6 +75,7 @@ class GemSession:
         reach: Reach,
         home: Path,
         clock: Any,
+        loading: asyncio.Semaphore,
     ):
         self._service = service
         self._engine = as_engine(service)
@@ -83,6 +84,8 @@ class GemSession:
         self._reach = reach
         self._home = home
         self._clock = clock
+        # Held while its file is resumed, by a few Gems at a time.
+        self._loading = loading
         self._lock = asyncio.Lock()
         self._replaced = ""
 
@@ -222,17 +225,19 @@ class GemSession:
         await asyncio.to_thread(keep, path, self.keeper)
         await self._fetch(saved)
         try:
-            return await resume_session(self._service, saved, restore_runs=False)
+            async with self._loading:
+                return await resume_session(self._service, saved, restore_runs=False)
         except WorkspaceResumeError as exc:
             if not exc.creature_ids or self._gem.state.lost < TRIES:
                 raise
             folder = await asyncio.to_thread(self._folder)
-            return await resume_session(
-                self._service,
-                saved,
-                restore_runs=False,
-                workspace_overrides=dict.fromkeys(exc.creature_ids, folder),
-            )
+            async with self._loading:
+                return await resume_session(
+                    self._service,
+                    saved,
+                    restore_runs=False,
+                    workspace_overrides=dict.fromkeys(exc.creature_ids, folder),
+                )
 
     async def _fetch(self, saved: Path) -> None:
         """Have its session come back from another machine that the user put it on."""

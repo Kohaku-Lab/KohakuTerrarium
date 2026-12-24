@@ -17,7 +17,7 @@
       <textarea ref="field" v-model="draft" :rows="rows" :aria-label="note.name" class="kt-memory-field mt-1" @keydown.ctrl.enter.prevent="save()" @keydown.meta.enter.prevent="save()" @keydown.esc.stop.prevent="stop" />
       <MemoryConflict v-if="newer" :note="newer" @mine="save(newer)" @theirs="stop" />
       <div v-else class="mt-1 flex justify-end gap-1">
-        <button class="h-6 px-2 rounded kt-text-body text-warm-600 dark:text-warm-300 hover:bg-warm-100 dark:hover:bg-warm-800" @click="stop">{{ t("memory.cancel") }}</button>
+        <button class="h-6 px-2 rounded kt-text-body text-warm-600 dark:text-warm-300 hover:bg-warm-200/60 dark:hover:bg-warm-800" @click="stop">{{ t("memory.cancel") }}</button>
         <button class="h-6 px-2 rounded kt-text-body text-iolite dark:text-iolite-light hover:bg-iolite/10 disabled:opacity-40" :disabled="!draft.trim()" data-test="memory-save" @click="save()">{{ t("memory.save") }}</button>
       </div>
     </template>

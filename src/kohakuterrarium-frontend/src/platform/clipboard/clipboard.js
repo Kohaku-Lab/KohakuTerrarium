@@ -2,12 +2,22 @@
 // only on HTTPS and localhost, not on a plain-HTTP LAN address.
 
 /**
- * Copy `text` to the clipboard. Call it from a click or key handler. Throws
- * when the browser refuses.
+ * Copy `text`, or what a promise of it gives, to the clipboard. Call it from a click or key
+ * handler. Throws when the browser refuses.
  */
 export async function copyText(text) {
-  const value = String(text ?? "")
   const clipboard = globalThis.navigator?.clipboard
+  if (typeof text?.then === "function" && clipboard?.write && globalThis.ClipboardItem) {
+    // Safari takes a write only within the click, so it starts before the text is there.
+    const plain = text.then((value) => new Blob([value], { type: "text/plain" }))
+    try {
+      await clipboard.write([new ClipboardItem({ "text/plain": plain })])
+      return
+    } catch {
+      /* refused here; the ways below may still be allowed */
+    }
+  }
+  const value = String((await text) ?? "")
   if (clipboard?.writeText) {
     try {
       await clipboard.writeText(value)

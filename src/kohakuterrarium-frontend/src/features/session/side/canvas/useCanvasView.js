@@ -293,7 +293,7 @@ export function useCanvasView() {
   async function copy() {
     const { pearl, local } = active.value
     if (pearl?.kind === "image") return copyImage(pearlBlob())
-    if (pearl) return copyText(await (await pearlBlob()).text())
+    if (pearl) return copyText(pearlBlob().then((blob) => blob.text()))
     if (local.type === "image")
       return copyImage(fetch(canvasPicture(ctx, local)).then((response) => response.blob()))
     return copyText(local.content)

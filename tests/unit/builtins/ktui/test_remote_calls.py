@@ -188,7 +188,8 @@ async def test_a_channel_message_names_the_machines_that_do_not_have_it():
         {"message_id": "m1", "held_for": ["desk"], "not_delivered_to": ["lab"]},
         {"message_id": "m2"},
     ]
-    session = SimpleNamespace(session_id="s1", post=AsyncMock(side_effect=answers))
+    session = RemoteSession("http://kt", "s1")
+    session.post = AsyncMock(side_effect=answers)
     channel, notify = RemoteChannel(session, "news", []), Mock()
     view = SimpleNamespace(
         _channel=lambda: channel,
@@ -196,9 +197,9 @@ async def test_a_channel_message_names_the_machines_that_do_not_have_it():
         shell=SimpleNamespace(app=Mock(notify=notify)),
     )
     await ChannelView.send(view, "hello")
-    path, body = session.post.await_args.args
+    path, body = session.post.await_args_list[0].args[:2]
     assert path == "/api/sessions/topology/s1/channels/news/send"
-    assert body == {"content": "hello", "sender": "human"}
+    assert (body["content"], body["sender"]) == ("hello", "human")
     [(said, level)] = [call.args for call in notify.call_args_list]
     assert "not on desk yet" in said and "not delivered to lab" in said
     assert level == "warning"

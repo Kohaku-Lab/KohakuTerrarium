@@ -121,7 +121,7 @@ Here is the split:
 </ui>
 ```
 
-### 工作目錄裡的檔案
+### 生物的檔案
 
 `image`、`gallery`、`table` 與 `chart` 可以用路徑指定檔案：
 
@@ -133,7 +133,7 @@ Here is the split:
 </ui>
 ```
 
-- `src` 是相對於生物工作目錄的路徑，或在工作目錄裡的絕對路徑。同一個工作階段的 artifact 網址也可以。
+- `src` 是相對於生物工作目錄的路徑，或絕對路徑。同一個工作階段的 artifact 網址也可以。
 - `table` 與 `chart` 讀取 CSV、TSV、JSON（物件或清單組成的清單、`{columns, rows}` 物件，或由清單組成的物件）與
   JSON Lines。`columns` 以名稱選擇欄位並設定格式；`x` 與 `y` 指定圖表的標籤欄與數值欄。不寫時，表格顯示所有欄位，圖表用
   第一欄當標籤，其他數值欄各成一個數列。
@@ -141,7 +141,7 @@ Here is the split:
 - 網頁介面在畫出區塊時才讀檔，所以重新整理或恢復的工作階段會顯示檔案現在的內容。檔案不存在或不能讀取時，原位會顯示
   訊息。
 - 檔案內容只留在瀏覽器的元件裡，不會進入 `state` 或運算式，所以 `send` 帶不走它。
-- 遠端網址、`file:` 網址、網路共用、工作目錄以外的檔案（透過 `..` 或符號連結也一樣）與其他工作階段的檔案都會被拒絕。
+- 遠端網址、`file:` 網址、工作目錄以外的網路共用與其他工作階段的 artifact 都會被拒絕；只能用自己資料夾的帳號看不到那以外的檔案。
   區塊無法載入遠端的追蹤像素。
 - 檔案在執行這隻生物的機器上讀取。
 - 終端機會畫出圖片；`table` 與 `chart` 的檔案只印出檔名。
@@ -210,12 +210,15 @@ plugins:
 | `kt.data` | 工具以 `data` 傳入的 JSON |
 | `kt.state.get()` / `kt.state.set(patch)` | 和應用一起保存的狀態，重新整理與恢復後仍在 |
 | `kt.send(name, data)` | 送訊息給生物；使用者必須剛在應用裡點過 |
-| `kt.openLink(url)` | 使用者確認後打開連結 |
+| `kt.openLink(url)` | 在瀏覽器打開連結 |
 | `kt.on("theme" \| "data" \| "state", fn)` | 由宿主推送的變化 |
 
 應用的樣式請用介面的變數：`--kt-bg`、`--kt-fg`、`--kt-muted`、`--kt-card`、`--kt-border`、`--kt-accent`（配白字的按鈕）、
 `--kt-accent-text`（強調色的文字）、`--kt-font`、`--kt-mono`。
 核取方塊、輸入欄與捲軸會配合頁面自己畫的底色：淺色底就用淺色，深色主題下也一樣。頁面自己設定 `color-scheme` 時由頁面決定。
+
+一個頁面放多少才夠、該長什麼樣子，寫在給生物看的 `canvas` 說明裡（對 `canvas` 使用 `info`）：每個頁面、表格和圖表各回答一個問題，
+同一件事只寫在一個地方，不寫口號。
 
 工具沒有在等的訊息，會以一般的 `widget_event` 觸發送到生物那裡，並標為不可信的內容。使用 `wait_for` 時，工具呼叫會直接
 返回第一則符合的訊息，或應用在等待期間發生的腳本錯誤。
@@ -225,18 +228,20 @@ plugins:
 
 ### Sandbox 與網路
 
-- 框架是 `sandbox="allow-scripts allow-forms"`，來源不透明：沒有 cookie、沒有介面的儲存空間、碰不到外層頁面，也不能帶著
+- 框架是 `sandbox="allow-scripts allow-forms allow-downloads"`，來源不透明：沒有 cookie、沒有介面的儲存空間、碰不到外層頁面，也不能帶著
   憑證呼叫 API。
 - 頁面裡的 `localStorage` 是替代品：最多 48 KB，和 `kt.state` 一樣跟著頁面保留；`sessionStorage` 只到頁面重新載入為止。
   連到網路的連結與 `window.open` 會經過 `kt.openLink`；`navigator.clipboard.writeText` 在點擊之後可用。`alert`、`confirm`
   和 `prompt` 不會顯示任何東西。
-- `<img src="photos/lake.png">` 會顯示生物工作資料夾裡的圖片，條件是檔名出現在頁面或它的 `data` 裡。頁面只拿到那張圖片，
+- `<img src="photos/lake.png">` 會依照從生物工作資料夾算起的路徑顯示圖片，條件是檔名出現在頁面或它的 `data` 裡。頁面只拿到那張圖片，
   不能讀取或列出檔案。
 - Content-Security-Policy 放在應用自己的標記之前。`connect-src` 永遠是 `'none'`：應用不能 fetch、不能打開 WebSocket，也
   不能送 beacon。應用自己宣告的政策只能讓它更嚴格。
 - `allowed_hosts` 開放從列出的主機載入腳本、樣式、字型與圖片。預設集有 `common`（jsDelivr、cdnjs、unpkg、esm.sh、
   Google Fonts、Tailwind Play CDN）、`fonts`、`tailwind`。清單可以混合預設集與主機名稱：`[common, cdn.example.org]`。
-  這些主機幾乎提供任何公開套件，所以清單放寬的是能執行哪些程式碼，而不是資料能送到哪裡。
+  這些主機幾乎提供任何公開套件，所以清單放寬的是能執行哪些程式碼，而不是資料該送到哪裡。使用者可以在頁面
+  上方再允許其他主機，只給這個頁面或給所有頁面；從一台主機載入東西時，網址本身就能告訴它一些內容。
+- 頁面沒有指定顏色、或用了 `--kt-*` 名稱的文字，在元素自己的底色上看不清楚時，淺底上會變深，深底上會變淺。
 
 ### 修改珍珠
 

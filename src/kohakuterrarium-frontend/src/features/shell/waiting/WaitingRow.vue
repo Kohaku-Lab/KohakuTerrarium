@@ -3,7 +3,8 @@
     <span class="kt-text-title shrink-0" :class="isPatient(item) ? 'i-carbon-help text-warm-500' : 'i-carbon-warning-alt text-amber'" />
     <span class="flex-1 min-w-0">
       <span class="block kt-text-emphasis leading-[21px] text-warm-800 dark:text-warm-100"><PromptTitle :item="item" wrap /></span>
-      <span v-if="line" class="block truncate kt-text-body leading-[18px] text-warm-600 dark:text-warm-400" :class="ask?.tool ? 'font-mono !kt-text-body' : ''">{{ line }}</span>
+      <PathText v-if="isPath" class="font-mono kt-text-body leading-[18px] text-warm-600 dark:text-warm-400" :path="line" />
+      <span v-else-if="line" class="block truncate kt-text-body leading-[18px] text-warm-600 dark:text-warm-400" :class="ask?.tool ? 'font-mono !kt-text-body' : ''">{{ line }}</span>
     </span>
     <span v-if="more" class="shrink-0 kt-text-body font-semibold text-amber-shadow dark:text-amber-light" :aria-label="t('touch.waiting.open', { n: more + 1 })" data-test="waiting-more">+{{ more }}</span>
     <span class="i-carbon-chevron-right text-warm-400 shrink-0" />
@@ -13,6 +14,8 @@
 <script setup>
 import { computed } from "vue"
 
+import PathText from "@/design/PathText.vue"
+import { parseLocalPath } from "@/features/chat/markdown/localPaths"
 import PromptTitle from "@/features/shell/waiting/PromptTitle.vue"
 import { askOf } from "@/features/shell/waiting/approval"
 import { isPatient, openCount } from "@/features/shell/waiting/model"
@@ -24,4 +27,6 @@ const { t } = useI18n()
 const more = computed(() => openCount([props.item]) - 1)
 const ask = computed(() => askOf(props.item))
 const line = computed(() => ask.value?.text || (props.session === props.item.who ? "" : props.session))
+// A command is never taken for one: its beginning is what counts.
+const isPath = computed(() => Boolean(ask.value?.tool && !/\s/.test(line.value) && parseLocalPath(line.value)))
 </script>

@@ -28,7 +28,7 @@ def _worker_options(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--log-level",
         choices=["DEBUG", "INFO", "WARNING", "ERROR"],
-        default="INFO",
+        help="Default: WARNING in a terminal, else INFO",
     )
     parser.add_argument(
         "--heartbeat-interval",

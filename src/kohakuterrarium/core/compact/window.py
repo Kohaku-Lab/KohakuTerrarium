@@ -47,6 +47,13 @@ def request_tokens(host: Any) -> int:
     return estimate_messages_tokens(messages) + _pinned_tokens(host)
 
 
+def unreported_tokens(host: Any) -> int:
+    """Size of ``host``'s next request when its service never counts tokens, else 0."""
+    if host is None or getattr(host, "_measured_prompt", None) is not None:
+        return 0
+    return request_tokens(host)
+
+
 def _pinned_tokens(host: Any) -> int:
     pins = getattr(host, "pinned", None)
     return int(pins.text_length() / CHARS_PER_TOKEN) if pins is not None else 0
@@ -64,6 +71,9 @@ def mandatory_tokens(host: Any) -> int:
 
 async def rescue_overflow(manager: Any, host: Any) -> list[dict[str, Any]] | None:
     """Compact, joining a running round, and return the request to retry with."""
+    told = getattr(getattr(host, "llm", None), "told_window", 0)
+    if 0 < told < manager.config.max_tokens:
+        manager.config.max_tokens = told
     # An overflowing request carries no usage, so usage-driven auto-compact
     # never starts; the rescue itself must.
     if not manager.is_compacting:

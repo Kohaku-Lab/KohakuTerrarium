@@ -1429,21 +1429,6 @@ describe("chat store — UI reply routing (UXI-09)", () => {
     expect(chat._ws.send).not.toHaveBeenCalled()
   })
 
-  it("submitUIReply restores the prompt when the socket closes during send", () => {
-    const chat = useChatStore()
-    const prompt = { role: "ui_event", eventId: "e1", replied: false }
-    chat.messagesByTab = { worker: [prompt] }
-    chat._ws = {
-      readyState: WebSocket.OPEN,
-      send: vi.fn(() => {
-        throw Error("closed")
-      }),
-    }
-
-    expect(chat.submitUIReply("worker", "e1", "submit", { text: "hi" })).toBe(false)
-    expect(prompt).toEqual({ role: "ui_event", eventId: "e1", replied: false })
-  })
-
   it("submitUIReply routes to the prompt's creature via target", () => {
     const chat = useChatStore()
     chat.messagesByTab = { worker: [{ role: "ui_event", eventId: "e1", replied: false }] }

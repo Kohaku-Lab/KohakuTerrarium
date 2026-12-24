@@ -45,11 +45,11 @@
 
           <div v-if="auth.mayChangeHost" class="flex items-center gap-1 shrink-0" :class="pkg.editable ? '' : 'tight:w-full tight:pl-7'" @click.stop>
             <el-switch v-if="uiRecord(pkg)" size="small" data-test="ui-toggle" :model-value="uiRecord(pkg).enabled" :loading="uiBusy.has(pkg.name)" :disabled="Boolean(uiRecord(pkg).error)" :title="t('library.ui.allow', { name: pkg.name })" @change="(value) => toggleUi(pkg, value)" />
-            <button v-if="pkg.editable && !pkg.missing && !compact" type="button" class="btn-ghost !kt-text-body" data-test="open-studio" @click="$emit('open-studio', pkg)">
+            <button v-if="pkg.editable && !pkg.missing && !compact && !elsewhere" type="button" class="btn-ghost !kt-text-body" data-test="open-studio" @click="$emit('open-studio', pkg)">
               <span class="i-carbon-tool-box kt-text-body mr-1" />
               {{ t("library.openStudio") }}
             </button>
-            <button v-if="!pkg.editable" type="button" class="btn-ghost !kt-text-body" data-test="edit-files" :title="t('library.editFiles', { name: pkg.name })" @click="$emit('edit-files', pkg)">
+            <button v-if="!pkg.editable && !elsewhere" type="button" class="btn-ghost !kt-text-body" data-test="edit-files" :title="t('library.editFiles', { name: pkg.name })" @click="$emit('edit-files', pkg)">
               <span class="i-carbon-edit kt-text-body" />
             </button>
             <button v-if="canUpdate(pkg)" type="button" class="kt-tap-around btn-primary !min-h-7 !py-0.5 !px-1.5 !kt-text-body" :disabled="updatingSet.has(pkg.name)" :title="updateTitle(pkg)" data-test="update" @click="$emit('update', pkg)">
@@ -117,6 +117,8 @@ const props = defineProps({
   // Marketplace store for "update available" badge resolution.
   marketplaceByName: { type: Function, required: true },
   updatingSet: { type: Object, required: true }, // Set<string>
+  /** They are on another machine: nothing of them is opened or shown in this page. */
+  elsewhere: { type: Boolean, default: false },
 })
 
 defineEmits(["update", "uninstall", "edit-files", "open-studio"])
@@ -189,7 +191,9 @@ function latestFor(pkg) {
 }
 /** Whether there is a newer version to ask for, or a library to fetch. */
 function canUpdate(pkg) {
-  return Boolean(pkg.updates || pkg.lacks?.length || (!pkg.editable && latestFor(pkg)))
+  // A machine with an older KT does not say whether it `updates`.
+  const updates = pkg.updates ?? !pkg.editable
+  return Boolean(updates || pkg.lacks?.length || (!pkg.editable && latestFor(pkg)))
 }
 function updateTitle(pkg) {
   if (pkg.lacks?.length) return t("library.lacks", { names: pkg.lacks.join(", ") })
@@ -202,7 +206,7 @@ const uiBusy = reactive(new Set())
 
 /** The host's UI-extension record for an installed package, or ``null``. */
 function uiRecord(pkg) {
-  return findPackage(pkg.name)
+  return props.elsewhere ? null : findPackage(pkg.name)
 }
 function uiTitle(record) {
   const kinds = (record.contributes || []).map((c) => `${c.kind}: ${c.label}`)

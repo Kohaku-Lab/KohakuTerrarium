@@ -1,8 +1,9 @@
 /**
  * Applies an add plan (see addPlan.js) against a running session, step by
  * step, stopping at the first failure. Returns {done, createdId,
- * createdIds}. On failure throws {step, index, error, createdId}; passing
- * `steps.slice(index)` and that `createdId` back resumes where it stopped.
+ * createdIds}. On failure throws {step, index, error, createdId, startedIn}; passing
+ * `steps.slice(index)` and those two back resumes where it stopped. `startedIn` is the
+ * session of a creature that started on another machine and has not joined yet.
  */
 
 import api, { detached } from "@/platform/api/api"
@@ -26,6 +27,18 @@ export const addApi = {
       ...body,
       watched: true,
     })
+    return data
+  },
+  async startThere(body) {
+    const { data } = await detached.post("/sessions/active/creature", { ...body, watched: true })
+    return data
+  },
+  async join(sid, from, creature, channel, direction) {
+    const { data } = await api.post(
+      `/sessions/topology/${enc(sid)}/merge/${enc(from)}`,
+      undefined,
+      { params: { creature, channel, direction } },
+    )
     return data
   },
   async addOutput(sid, from, to) {
@@ -58,9 +71,10 @@ export async function runAddPlan(
   sessionId,
   steps,
   client = addApi,
-  { createdId: resumeId = null } = {},
+  { createdId: resumeId = null, startedIn: resumeIn = null } = {},
 ) {
   let createdId = resumeId
+  let startedIn = resumeIn
   let createdIds = resumeId ? [resumeId] : []
   const who = (ref) => (ref === NEW ? createdId : ref)
   for (const [index, step] of steps.entries()) {
@@ -75,6 +89,16 @@ export async function runAddPlan(
           createdIds = [createdId]
           break
         }
+        case "startThere": {
+          const res = await client.startThere(step.body)
+          startedIn = res.session_id
+          createdId = res.creatures[0].creature_id
+          createdIds = [createdId]
+          break
+        }
+        case "join":
+          await client.join(sessionId, startedIn, who(step.creature), step.channel, step.direction)
+          break
         case "wire":
           await client.wire(sessionId, who(step.creature), step.channel, step.direction)
           break
@@ -90,7 +114,7 @@ export async function runAddPlan(
           throw new Error(`unknown step ${step.op}`)
       }
     } catch (error) {
-      throw { step, index, error, createdId }
+      throw { step, index, error, createdId, startedIn }
     }
   }
   return { done: steps.length, createdId, createdIds }

@@ -30,6 +30,7 @@ python packaging/icons/make_icons.py
 | `src/kohakuterrarium/app_icons/app.png` | the window of `kt app` on Linux and macOS |
 | `src/kohakuterrarium/app_icons/app-*.png` | Briefcase's Android targets: launcher, round launcher, adaptive foreground, splash |
 | `favicon.ico`, `favicon.png` | the web page and the documentation |
+| `favicon-tile-*.png` | the web page on a home screen: 180 pixels on an iPhone or iPad, the others through `manifest.webmanifest` on Android and for an installed page of Chrome or Edge |
 
 Notes on single formats:
 

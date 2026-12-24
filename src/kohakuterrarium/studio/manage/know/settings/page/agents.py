@@ -146,7 +146,7 @@ ENTRIES = (
     setting(
         "runtime",
         "drives",
-        "What keeps a creature at a task over many turns, such as goals.",
+        "What keeps a creature at a task over many turns, until its goal is reached.",
         _drives,
         "goal",
         more=system.drive_lines,

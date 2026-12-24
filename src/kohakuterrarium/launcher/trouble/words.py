@@ -31,6 +31,7 @@ BUSY = (
 ONLY_MANAGER = "KohakuTerrarium was installed by {manager}. Use: {command}"
 UNPACKING = "Unpacking {version}, once. This may take a minute or two."
 TRYING = "Trying it out"
+INSTALLED = "KohakuTerrarium {version} is installed"
 FIRST_START = "Starting. The first time takes a little longer."
 
 WORDS: dict[str, tuple[str, ...]] = {
@@ -115,6 +116,13 @@ WORDS: dict[str, tuple[str, ...]] = {
         "動作を確認しています",
         "동작을 확인하는 중",
         "Wird ausprobiert",
+    ),
+    INSTALLED: (
+        "KohakuTerrarium {version} 已安裝",
+        "KohakuTerrarium {version} 已安装",
+        "KohakuTerrarium {version} をインストールしました",
+        "KohakuTerrarium {version} 설치 완료",
+        "KohakuTerrarium {version} ist installiert",
     ),
     FIRST_START: (
         "正在啟動，第一次會久一點。",

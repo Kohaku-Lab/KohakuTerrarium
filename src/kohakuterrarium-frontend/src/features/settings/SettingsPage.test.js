@@ -13,6 +13,7 @@ vi.mock("@/platform/api/api", () => {
     getGrokStatus: vi.fn(),
     getBackends: vi.fn(),
     saveBackend: vi.fn(),
+    lookAtBackend: vi.fn(async () => null),
     deleteBackend: vi.fn(),
     getProfiles: vi.fn(),
     getNativeTools: vi.fn(),
@@ -41,6 +42,7 @@ vi.mock("@/platform/i18n/i18n", () => ({
 }))
 
 import BackendForm from "./providers/BackendForm.vue"
+import ProviderLook from "./providers/ProviderLook.vue"
 import SettingsPage from "./SettingsPage.vue"
 import SettingsTab from "@/features/shell/tabs/kinds/SettingsTab.vue"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
@@ -224,6 +226,27 @@ describe("SettingsPage model presets", () => {
     wrapper.unmount()
   })
 
+  it("says under a provider just saved whether it can be used, and shows its completed address", async () => {
+    const typed = { name: "gateway", backend_type: "openai", base_url: "https://a.test" }
+    settingsAPI.getBackends.mockResolvedValue({ backends: [typed] })
+    const answer = Promise.withResolvers()
+    settingsAPI.lookAtBackend.mockReturnValueOnce(answer.promise)
+    const wrapper = mountSettingsPage()
+    await flushPromises()
+    wrapper.vm.startEditBackend(typed)
+    await wrapper.vm.saveBackend()
+    await flushPromises()
+    const shown = () => wrapper.findAllComponents(ProviderLook).at(-1).props("look")
+    expect(shown()).toEqual({ busy: true })
+    const found = { ok: true, title: "a.test answers", base_url: "https://a.test/v1" }
+    settingsAPI.getBackends.mockResolvedValue({ backends: [{ ...typed, ...found, ok: undefined }] })
+    answer.resolve(found)
+    await flushPromises()
+    expect(shown()).toEqual(found)
+    expect(wrapper.vm.backends[0].base_url).toBe("https://a.test/v1")
+    wrapper.unmount()
+  })
+
   it("separates OAuth identities from API keys without reclassifying a custom Codex endpoint", async () => {
     configAPI.getModels.mockResolvedValue([])
     settingsAPI.getBackends.mockResolvedValue({
@@ -346,7 +369,7 @@ describe("SettingsPage model presets", () => {
     settingsAPI.getKeys.mockResolvedValue({
       providers: [{ provider: "openai", has_key: true, available: true }],
     })
-    await keys.get("input").trigger("keyup", { key: "Enter" })
+    await keys.get("input").trigger("keydown", { key: "Enter" })
     await flushPromises()
     expect(settingsAPI.saveKey).toHaveBeenCalledWith("openai", "test-only-key", "_host")
     expect(keys.text()).toContain("settings.oauth.configured")
@@ -438,8 +461,8 @@ describe("SettingsPage model presets", () => {
       providers: [{ provider: "gemini", has_key: true, available: true }],
     })
     // A second Enter while the reload is pending must not save again.
-    await keys.get("input").trigger("keyup", { key: "Enter" })
-    await keys.get("input").trigger("keyup", { key: "Enter" })
+    await keys.get("input").trigger("keydown", { key: "Enter" })
+    await keys.get("input").trigger("keydown", { key: "Enter" })
     await flushPromises()
     expect(settingsAPI.saveKey).toHaveBeenCalledTimes(1)
     expect(keys.find("input").exists()).toBe(false)

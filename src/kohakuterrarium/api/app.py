@@ -38,6 +38,7 @@ from kohakuterrarium.api.auth.socket_ticket import (
 from kohakuterrarium.api.auth.switch_routes import router as switch_router
 from kohakuterrarium.api.caller_limits import CallerLimitsMiddleware
 from kohakuterrarium.api.compression import JsonCompressionMiddleware
+from kohakuterrarium.api.cut_requests import CutRequestMiddleware
 from kohakuterrarium.api.errors import add_error_handlers
 from kohakuterrarium.api.ext import owner_routes as ext_owner_routes
 from kohakuterrarium.api.ext import routes as ext_ui_routes
@@ -359,6 +360,8 @@ def create_app(
 
     # `kt serve tunnel` proves itself with a key file.
     app.add_middleware(ControlMiddleware, remote_access=app.state.remote_access)
+
+    app.add_middleware(CutRequestMiddleware)
 
     # Configure config discovery directories on the new catalog scan routers.
     app.state.config_roots = [

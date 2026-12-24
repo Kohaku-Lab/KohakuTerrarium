@@ -375,7 +375,7 @@ class DriveOverlay:
         return True
 
     async def _submit_create(self) -> None:
-        """Create a manual goal for the scoped creature from the typed objective."""
+        """Create a manual drive for the scoped creature from the typed objective."""
         objective = self._create_text.strip()
         self.mode = "list"
         self._create_text = ""
@@ -582,9 +582,9 @@ def _error_text(exc: DriveError) -> str:
     if isinstance(
         exc, (DriveRegistrationDisabledError, DriveRegistrationNotFoundError)
     ):
-        return "the goal registration is not enabled; enable it in Drive settings"
+        return "drives with a goal are not enabled; enable them in Drive settings"
     if isinstance(exc, DriveBackpressureError):
-        return f"at the goal limit: {exc}; pause or cancel a live goal first"
+        return f"at the drive limit: {exc}; pause or cancel a live drive first"
     if isinstance(exc, (DriveConflictError, DriveIdempotencyConflictError)):
         return f"conflict: {exc}; refreshing"
     if isinstance(exc, DrivePermissionError):

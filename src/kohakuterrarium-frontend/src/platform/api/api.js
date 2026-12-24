@@ -60,10 +60,12 @@ import { PAGE_NOT_ALLOWED } from "@/platform/hosts/probe"
 import { withBranchPaths } from "@/platform/api/historyPagePaths"
 import { useLocaleStore } from "@/platform/i18n/locale"
 import { noteSaved } from "@/platform/pageVersion/unsavedWork"
+import { keepPrefsOn } from "@/platform/prefs/uiPrefs"
 import { sayWhyRequestsFail } from "@/platform/api/readableErrors"
 import { readRefusal } from "@/platform/api/refusals"
 import { clearResumeProgress, setResumeProgress } from "@/platform/api/resumeProgress"
 import { invalidateProviderModels } from "@/platform/api/providerModels"
+import { doubtServer, heardServer } from "@/platform/ws/serverSilent"
 import { openSocket } from "@/platform/ws/wsUrl"
 
 function encodeTarget(target) {
@@ -176,6 +178,29 @@ const api = axios.create({
   baseURL: "",
   timeout: 30000,
 })
+
+/** A request without an answer after this lets the page look whether the server is there. */
+const LATE_MS = 6000
+const LATE_KEY = "__kt_late"
+
+api.interceptors.request.use((config) => {
+  config[LATE_KEY] = setTimeout(doubtServer, LATE_MS)
+  return config
+})
+const settled = (config, answer) => {
+  clearTimeout(config?.[LATE_KEY])
+  if (answer) heardServer()
+}
+api.interceptors.response.use(
+  (answer) => {
+    settled(answer.config, answer)
+    return answer
+  },
+  (error) => {
+    settled(error.config, error.response)
+    return Promise.reject(error)
+  },
+)
 
 /** The path a request was asked for, which a retry starts from again. */
 const PATH_KEY = "__kt_path"
@@ -1646,6 +1671,16 @@ export const settingsAPI = {
     invalidateProviderModels(backend?.name)
     return data
   },
+  /** Whether the address and key of a provider, and its `model`, are right; null when it has no address. */
+  async lookAtBackend(name, model = "") {
+    const url = `/settings/backends/${encodeURIComponent(name)}/look`
+    const { data } = await api.post(
+      url,
+      { model },
+      { params: { lang: useLocaleStore().locale }, timeout: LLM_CALL_TIMEOUT_MS },
+    )
+    return data.look
+  },
   /** Delete a user's provider, with `presets` its presets too; the answer says what lost its model. */
   async deleteBackend(name, { presets = false } = {}) {
     const { data } = await api.delete(`/settings/backends/${encodeURIComponent(name)}`, {
@@ -1812,6 +1847,9 @@ export const settingsAPI = {
 const DEPENDENCY_INSTALL = { timeout: 0 }
 
 /** Registry browser */
+/** `on_node` of a machine that is not the one KT runs on. */
+const elsewhere = (node) => (node && node !== "_host" ? { on_node: node } : {})
+
 export const registryAPI = {
   async listLocal() {
     const { data } = await api.get("/registry")
@@ -1821,21 +1859,26 @@ export const registryAPI = {
     const { data } = await api.post("/registry/install", { url, name }, DEPENDENCY_INSTALL)
     return data
   },
-  async uninstall(name) {
+  async uninstall(name, { onNode } = {}) {
     const { data } = await api.post(
       "/registry/uninstall",
-      { name },
+      { name, ...elsewhere(onNode) },
       { timeout: SLOW_READ_TIMEOUT_MS },
     )
     return data
   },
+  /** Install a package of this KT on the machine `onNode`, as it is here. */
+  async bring(name, onNode) {
+    const body = { name, on_node: onNode }
+    const { data } = await api.post("/registry/bring", body, DEPENDENCY_INSTALL)
+    return data
+  },
   /** Update a single git-backed installed package. */
-  async update(name) {
-    const { data } = await api.post(
-      `/registry/${encodeURIComponent(name)}/update`,
-      undefined,
-      DEPENDENCY_INSTALL,
-    )
+  async update(name, { onNode } = {}) {
+    const { data } = await api.post(`/registry/${encodeURIComponent(name)}/update`, undefined, {
+      ...DEPENDENCY_INSTALL,
+      params: elsewhere(onNode),
+    })
     return data
   },
   /** Aggregated list of plugin / tool / trigger / etc. extensions
@@ -1905,9 +1948,10 @@ export const registryAPI = {
  *  Backend: ``/api/studio/packages`` (wraps ``packages.walk.list_packages``).
  */
 export const packagesAPI = {
-  /** With the linked packages whose folder is not there, marked ``missing``. */
-  async list() {
-    const { data } = await api.get("/studio/packages", { params: { with_missing: true } })
+  /** The packages of this machine, or of `onNode`, with the linked ones whose folder is not there, marked ``missing``. */
+  async list({ onNode } = {}) {
+    const params = { with_missing: true, ...elsewhere(onNode) }
+    const { data } = await api.get("/studio/packages", { params })
     return data
   },
   async summary(name) {
@@ -2125,5 +2169,7 @@ export const nodesAPI = {
     return data
   },
 }
+
+keepPrefsOn(settingsAPI)
 
 export default api

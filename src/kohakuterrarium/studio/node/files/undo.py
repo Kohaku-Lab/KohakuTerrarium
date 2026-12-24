@@ -18,6 +18,7 @@ from kohakuterrarium.terrarium.service.open_folders import CallerPlaces
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.utils.file.atomic import write_atomic
 from kohakuterrarium.utils.file.change import CannotTakeBack, hunk_count, take_back
+from kohakuterrarium.utils.file.encoding import Encoding, load_text
 from kohakuterrarium.utils.file.look import file_key
 
 
@@ -65,13 +66,12 @@ class _File:
         self.path = path
         self.unsaved = unsaved
         self.saved: str | None = None
+        self._encoding = Encoding()
         self.changed = False
         try:
-            self.saved = path.read_bytes().decode("utf-8")
+            self.saved, self._encoding = load_text(path)
         except FileNotFoundError:
             pass
-        except UnicodeDecodeError:
-            raise CannotTakeBack("changed") from None
 
     def take_back(self, change: dict[str, Any], number: int, again: bool) -> None:
         saved = take_back(self.saved, change, number, again=again)
@@ -87,7 +87,7 @@ class _File:
         if self.saved is None:
             self.path.unlink()
         else:
-            data = self.saved.encode("utf-8")
+            data = self._encoding.encode(self.saved)
             write_atomic(self.path, data, keep_access=self.path.exists())
 
 
@@ -132,7 +132,7 @@ class _Work:
         for name, places in waiting.items():
             try:
                 self._files[name].write()
-            except OSError:
+            except (OSError, UnicodeEncodeError):
                 self._files[name].changed = False
                 for place in places:
                     self._refuse(place.key, place.path, "denied")

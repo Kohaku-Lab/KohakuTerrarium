@@ -31,7 +31,7 @@ of the sandbox plugin, see
 | [`ui.view`](#uiview) | 50 | `contribute_tools` | Adds `adjust_view`: the agent proposes view changes the user applies (renderer `kt.view`). Off by default. |
 | [`browser`](#browser) | 0 | `contribute_tools`, `runtime_services`, `pre_tool_execute`, `get_prompt_content`, `on_disable` | An interactive Chromium driven by six `browser_*` tools. |
 | [`computer`](#computer) | 0 | `contribute_tools`, `runtime_services`, `pre_llm_call`, `get_prompt_content`, `get_tool_visibility` | A desktop of its own for a creature, driven by `computer_look` and `computer_do`. |
-| `goal` | 50 | `contribute_user_commands`, `get_prompt_content` | `/goal`: a piece of work the creature keeps at over many turns. See [Goal](../guides/goal.md). |
+| `goal` | 50 | `contribute_user_commands`, `get_prompt_content` | `/goal`: a piece of work the creature keeps at over many turns. See [Drives and /goal](../guides/goal.md). |
 | `gems` | 40 | `contribute_tools`, `get_prompt_content`, `get_tool_visibility` | The tools (`kt_*`) and the prompt text of a [Gems](../guides/gems.md). The KT server switches it on for a Gems; in any other creature it adds nothing. |
 
 Lower priority runs earlier on `pre_*` hooks. The order above is the
@@ -429,7 +429,7 @@ the creature that received the command, and it is saved with the session.
 - **Interrupt**: interrupting the agent pauses the mode, and so does a turn that a
   plugin ended (see [`repeat_guard`](#repeat_guard)). Pending wakes are
   kept and nothing fires until the user's next message, which resumes it. This
-  is the same rule a [goal](../guides/goal.md) follows.
+  is the same rule a [Drive](../guides/goal.md) follows.
 - **Resume**: on a resumed session the mode comes back as it was. A wake that
   became due while the session was closed fires once the agent is running, and
   its message says by how much it is overdue.
@@ -720,7 +720,7 @@ the runtime is `src/kohakuterrarium/browser/`.
 | `block_hosts` | list[str] | `[]` | Hosts pages may never reach; checked first. An IP address here also blocks names that resolve to it. |
 | `allow_loopback` | bool | true | Allow loopback addresses (local dev servers). |
 | `allow_private` | bool | true | Allow private, carrier-grade NAT and IPv6 unique-local addresses. |
-| `allow_host_api` | bool | false | Allow the KohakuTerrarium servers on this machine (API, multi-node, MCP). |
+| `allow_host_api` | bool | true | Allow the KohakuTerrarium servers on this machine (API, multi-node, MCP). |
 | `secrets` | dict | `{}` | Secret names, each to `{env: VAR_NAME, origins: [...]}` (a non-empty list of `scheme://host[:port]`), for `type` actions; typed only into those origins, values redacted from results. |
 | `nav_timeout_s` | float | 30 | Navigation timeout in seconds. |
 | `action_timeout_s` | float | 5 | Per-action timeout in seconds; an action of `browser_act` counts as hanging after 60 s, or three times (this + 10 s) when longer. |
@@ -741,8 +741,8 @@ Unknown option names are rejected.
 - **Network.** All traffic goes through a filtering proxy owned by the
   session, which judges every hop, subresource, popup and WebSocket. Loopback
   and private addresses are open unless turned off; the ports of
-  KohakuTerrarium's own servers on this machine are refused unless
-  `allow_host_api`; link-local addresses (cloud metadata included) are always
+  KohakuTerrarium's own servers on this machine are open unless `allow_host_api`
+  is off or a sandbox without `host_api: allow` is on; link-local addresses (cloud metadata included) are always
   refused.
 - **sandbox.** The proxy consults the sandbox's `network_policy` service as
   the host publishes it at that moment, for every new connection, and judges

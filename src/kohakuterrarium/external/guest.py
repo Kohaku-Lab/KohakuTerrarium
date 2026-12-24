@@ -12,9 +12,12 @@ from typing import Any
 from kohakuterrarium.core.events import TriggerEvent
 from kohakuterrarium.external.assembly import ExternalCreature
 from kohakuterrarium.external.types import ExternalInput
+from kohakuterrarium.modules.output.event import OutputEvent
 
 #: Event type of what the outside agent says through its seat.
 GUEST_SAYS = "guest_says"
+#: Event type of a question it puts to the user; ``context["question"]`` is its id.
+GUEST_ASKS = "guest_asks"
 #: ``context["to"]`` of a message addressed to the person in the session.
 TO_USER = "user"
 
@@ -41,6 +44,7 @@ class GuestCreature(ExternalCreature):
         self.left = False
         self._arrived = asyncio.Event()
         self._waiting = 0
+        self._to_ask: dict[str, OutputEvent] = {}
         self.last_seen = time.time()
         super().__init__(*args, **kwargs)
 
@@ -48,9 +52,24 @@ class GuestCreature(ExternalCreature):
         for item in inputs:
             if item.kind == GUEST_SAYS:
                 await self.host.emit_text(item.text)
+            elif item.kind == GUEST_ASKS:
+                question = self._to_ask.pop(item.metadata["question"])
+                await self.output_router.emit(question)
             elif self.on_direct is not None:
                 self.on_direct(item)
         self.announce()
+
+    async def put_question(self, question: OutputEvent) -> None:
+        """Show a question of the outside agent in a turn of its own."""
+        self._to_ask[question.id] = question
+        await self._process_event(
+            TriggerEvent(
+                type=GUEST_ASKS,
+                content=question.payload["title"],
+                context={"to": TO_USER, "question": question.id},
+                stackable=False,
+            )
+        )
 
     async def _emit_output_wiring(
         self,

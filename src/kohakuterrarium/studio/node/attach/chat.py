@@ -22,6 +22,7 @@ from kohakuterrarium.studio.node.attach.event_stream import (
 from kohakuterrarium.studio.node.attach.input_ops import (
     CONFIRMS_INPUT,
     INPUT_TAKEN,
+    KNOWS_CONTENT,
     _handle_pending_op,
     _normalize_input_content,
     _process_input,
@@ -340,7 +341,9 @@ class ChatConnection:
         for still arrive.
         """
         while True:
-            self.handle(await self._port.receive())
+            frame = await self._port.receive()
+            await self._engine.until_restored(self._creature)
+            self.handle(frame)
 
     def handle(self, data: dict[str, Any]) -> None:
         """Act on one frame of the client."""
@@ -474,6 +477,8 @@ class ChatConnection:
         if len(self._own_inputs) >= MAX_OWN_INPUTS:
             self._own_inputs.clear()
         self._own_inputs.add(pending_id)
+        if data.get(KNOWS_CONTENT) and isinstance(content, list):
+            shown = {key: shown[key] for key in shown if key != "content"}
         self._sink.put_nowait(shown)
         viewing = data.get("viewing")
         viewing = viewing if isinstance(viewing, dict) else None
@@ -565,7 +570,11 @@ async def take_input(
     authority: dict[str, Any],
     frame: dict[str, Any],
 ) -> None:
-    """Take an input whose client or connection is gone, unless it is here already."""
+    """Take an input whose client or connection is gone, unless it is here already.
+
+    One for a session that is being resumed waits until its file takes it.
+    """
+    await service.engine.until_restored(creature_id)
     connection = ChatConnection(
         service,
         NoClient(),

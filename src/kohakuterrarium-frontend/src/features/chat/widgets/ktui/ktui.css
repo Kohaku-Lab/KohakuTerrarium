@@ -274,7 +274,6 @@
 .ktui-file-path {
   display: block;
   margin-top: 0.15rem;
-  opacity: 0.8;
   overflow-wrap: anywhere;
 }
 .ktui-field {
@@ -446,7 +445,7 @@
 .ktui-step-date,
 .ktui-step-detail {
   font-size: 0.75rem;
-  opacity: 0.75;
+  opacity: 0.9;
 }
 .ktui-progress-head {
   display: flex;
@@ -771,7 +770,7 @@
   background: none;
   padding: 0.1rem;
   font-size: 1.1rem;
-  color: rgba(160, 160, 160, 0.7);
+  color: var(--kg-mark-off);
   cursor: pointer;
 }
 .ktui-star-on {

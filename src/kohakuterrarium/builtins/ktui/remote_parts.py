@@ -4,9 +4,13 @@ and state, ``<ui>`` block state, a channel, and the modules routes.
 """
 
 from datetime import datetime
+from functools import partial
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any
+from urllib.parse import quote
 
+from kohakuterrarium.builtins.ktui.remote_line import TRY_SECONDS
+from kohakuterrarium.core.channel import generate_message_id
 from kohakuterrarium.terrarium.service.dto import SentToChannel
 
 if TYPE_CHECKING:
@@ -115,10 +119,18 @@ class RemoteChannel:
 
     async def send(self, message: Any) -> SentToChannel:
         """Send a message; the answer names the machines that do not have it."""
-        answer = await self.session.post(
-            f"/api/sessions/topology/{self.session.session_id}/channels/{self.name}/send",
-            {"content": message.content, "sender": message.sender},
-        )
+        session, name = self.session, quote(self.name, safe="")
+        path = f"/api/sessions/topology/{session.session_id}/channels/{name}/send"
+        body = {
+            "content": message.content,
+            "sender": message.sender,
+            "message_id": generate_message_id(),
+        }
+        with session.outbox.beside(str(message.content)):
+            async with session.posting:
+                answer = await session.surely(
+                    partial(session.post, path, body, TRY_SECONDS)
+                )
         return SentToChannel.from_dict(answer or {})
 
 

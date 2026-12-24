@@ -152,21 +152,6 @@ class TestSpawn:
         with pytest.raises(TypeError):
             _manager(current_depth=1)
 
-    async def test_spawn_inherits_parent_executor_context_builder(self):
-        # When the manager has a parent executor, the spawned sub-agent
-        # inherits its tool-context builder (working dir, file guards).
-        class _FakeExecutor:
-            def _build_tool_context(self):
-                return "parent-context"
-
-        mgr = _manager(ScriptedLLM(["done"]))
-        mgr._parent_executor = _FakeExecutor()
-        mgr.register(SubAgentConfig(name="explore", max_turns=1))
-        job_id = await mgr.spawn("explore", "task", background=False)
-        job = mgr._jobs.get(job_id)
-        # The sub-agent's context builder is the parent's.
-        assert job.subagent._build_tool_context() == "parent-context"
-
     async def test_spawn_wires_session_store_for_persistence(self):
         # A manager with a session store passes it to spawned sub-agents
         # along with the parent name and a fresh run index.

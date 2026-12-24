@@ -14,6 +14,7 @@ from kohakuterrarium.packages.locations import (
 )
 from kohakuterrarium.packages.manifest import _load_manifest
 from kohakuterrarium.packages.marketplace import marketplace
+from kohakuterrarium.utils.file.atomic import write_json
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.secrets import hide_logins
 
@@ -52,7 +53,7 @@ def write_record(
         "files": file_digests(root),
     }
     try:
-        (root / INFO_NAME).write_text(json.dumps(record, indent=2), encoding="utf-8")
+        write_json(root / INFO_NAME, record)
     except OSError as error:
         # The package works without it.
         logger.warning(

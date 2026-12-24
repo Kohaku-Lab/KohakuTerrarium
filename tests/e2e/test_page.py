@@ -43,6 +43,20 @@ SHOWN = 30_000
 SOON = 10_000
 
 
+# The open chats of the page, and those among them that are closed but still in memory.
+OPEN_CHATS = """[...document.querySelector("#app").__vue_app__.config
+  .globalProperties.$pinia._s].filter(([id]) => id.startsWith("chat:"))"""
+REMEMBER_CHATS = f"""() => {{
+  window.rememberedChats ??= []
+  for (const [id, chat] of {OPEN_CHATS}) window.rememberedChats.push(new WeakRef(chat))
+}}"""
+CLOSED_CHATS = f"""() => {{
+  const open = new Set({OPEN_CHATS}.map(([id, chat]) => chat))
+  const kept = new Set(window.rememberedChats.map((one) => one.deref()).filter(Boolean))
+  return [...kept].filter((chat) => !open.has(chat)).length
+}}"""
+
+
 def _writes(name: str) -> str:
     return f"[/write]\n@@path={name}\nwritten by the creature\n[write/]"
 
@@ -581,6 +595,8 @@ def test_a_person_works_in_the_page(tmp_path, browser):
         page.locator("[data-test=rail-nav-pearls]").click()
         search.fill("minutes first")
         plan.locator("mark", has_text="Minutes").wait_for(timeout=SHOWN)
+        looks = plan.locator(".pearl-look .md-document")
+        looks.get_by_text("Minutes first.").wait_for(timeout=SHOWN)
         search.fill("plan of")
         plan.click(timeout=SHOWN)
         drawn.get_by_text("Minutes first.").wait_for(timeout=SHOWN)
@@ -667,6 +683,16 @@ def test_a_person_works_in_the_page(tmp_path, browser):
         page.locator("[data-test=rail-new-session]").click()
         page.locator("[data-test=new-config-path-input]").fill(str(creature))
         page.locator("[data-test=new-submit]").click()
+        # In a new chat the message box stands in the middle; the stickers over it are whole.
+        page.locator("[data-test=stickers-open]:visible").click(timeout=SHOWN)
+        stickers = page.locator("[data-test=stickers]")
+        stickers.wait_for(timeout=SHOWN)
+        assert stickers.evaluate(
+            """one => { const { left, top, width } = one.getBoundingClientRect()
+            return one.contains(document.elementFromPoint(left + width / 2, top + 3)) }"""
+        ), "the panel of the stickers is cut at the top"
+        page.keyboard.press("Escape")
+        stickers.wait_for(state="detached", timeout=SOON)
         Image.new("RGB", (40, 30), "orange").save(tmp_path / "plan.png")
         attach = page.locator("input[type=file][accept='image/*']").last
         attach.set_input_files(tmp_path / "plan.png")
@@ -765,6 +791,7 @@ def test_a_person_works_in_the_page(tmp_path, browser):
         shows(KEPT[1])
         page.reload()
         shows(KEPT[1])
+        shows(WORDS[0])
         assert not unsent.count()
         assert talk() == [*WORDS, *CUT, *CUT_AT_WORK, *LATER, *KEPT]
         a_window_lies_over_the_text()
@@ -903,6 +930,23 @@ def test_a_person_works_in_the_page(tmp_path, browser):
         over.click(timeout=SHOWN)
         clerks.first.wait_for(timeout=SHOWN)
         page.locator("[data-test=overlay-close]").first.click()
+
+        # Closed and opened again and again, a page that stays open all day does not
+        # gather the chats that were closed.
+        tab = page.locator(f"[data-tab-id*='{made['session_id']}']")
+        for _ in range(4):
+            page.evaluate(REMEMBER_CHATS)
+            tab.click(button="middle")
+            tab.wait_for(state="detached", timeout=SHOWN)
+            row.get_by_role("button", name="Open chat").click()
+            clerks.first.wait_for(timeout=SHOWN)
+        memory = page.context.new_cdp_session(page)
+
+        def given_back():
+            memory.send("HeapProfiler.collectGarbage")
+            return page.evaluate(CLOSED_CHATS) <= 1
+
+        wait_until_sync(given_back, what="the closed chats to leave the memory")
 
         # Both sessions become one while their tabs are in the background: one is left.
         page.locator("[data-test=rail-nav-lab]").click()

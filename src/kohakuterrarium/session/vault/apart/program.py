@@ -99,12 +99,13 @@ class Work:
         with closing(self._reader(path)) as db:
             return db.execute("PRAGMA quick_check(1)").fetchone()[0]
 
-    def copy(self, source: str, target: str) -> None:
+    def copy(self, source: str, target: str, immutable: bool = False) -> None:
         """Copy a database as it is at one moment, write-ahead data included.
 
         SQLite looks through the finished copy; one that is damaged is an error.
+        ``immutable`` is as in :meth:`read`.
         """
-        with closing(self._reader(source)) as reader:
+        with closing(self._reader(source, immutable)) as reader:
             with closing(sqlite3.connect(target)) as writer:
                 reader.backup(writer)
                 report = writer.execute("PRAGMA quick_check(1)").fetchone()[0]

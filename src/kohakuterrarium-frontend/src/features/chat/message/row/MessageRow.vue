@@ -96,7 +96,7 @@
         <div class="flex flex-wrap items-center gap-2 kt-text-caption">
           <span v-if="awayAt" class="text-warm-500 mr-auto" data-test="edit-away">{{ t("machine.rerunThen", { machine: awayAt }) }}</span>
           <span v-else class="text-warm-400 dark:text-warm-500 mr-auto">{{ t("chat.row.editHint") }}</span>
-          <button class="px-2.5 py-1 rounded hover:bg-warm-100 dark:hover:bg-warm-800 disabled:opacity-50" :disabled="editSaving" @click="cancelEdit">{{ t("common.cancel") }}</button>
+          <button class="px-2.5 py-1 rounded hover:bg-warm-200/60 dark:hover:bg-warm-800 disabled:opacity-50" :disabled="editSaving" @click="cancelEdit">{{ t("common.cancel") }}</button>
           <button class="px-2.5 py-1 rounded bg-sapphire text-white hover:bg-sapphire-shadow disabled:opacity-60" :aria-label="t('chat.row.saveRerunLabel')" :disabled="!canSaveEdit || branchOperationBusy || !!awayAt" @click="confirmEdit">
             {{ editSaving ? t("chat.row.starting") : t("chat.row.saveRerun") }}
           </button>
@@ -156,7 +156,7 @@
        in-progress batch doesn't reshuffle ``expandedTools`` state. -->
   <div v-else-if="message.role === 'error' || (message.role === 'assistant' && message.parts)" class="kt-answer-width max-w-[90%] group relative">
     <div v-if="message.role === 'error'" class="kt-conversation-banner overflow-hidden chat-cv" :class="message.stopped ? 'is-stopped' : 'is-error'">
-      <NoModelRow v-if="noModel !== null" :reason="noModel" />
+      <NoModelRow v-if="noModel !== null" :reason="noModel" :machine="chat.machineOfTab?.(messageTab) || ''" />
       <RefusedRow v-else-if="refused" :message="message" />
       <div v-else-if="!errorHasMore" class="flex items-baseline gap-2 py-2 px-3" data-test="error-row">
         <span v-if="message.stopped" class="i-carbon-stop-outline kt-text-body shrink-0 self-center" />

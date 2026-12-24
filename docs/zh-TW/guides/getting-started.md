@@ -183,6 +183,9 @@ kt serve stop
 
 ## 疑難排解
 
+- **KT 說安裝的檔案缺了一部分，或彼此不相容。** 更新中斷了，或其他套件改了 KT 的函式庫。執行它寫出的指令即可，工作階段和設定都會保留。`kt doctor` 會列出所有問題。
+- **資料夾搬動後或更新中斷後，找不到 `kt`，或它說找不到自己的 Python。** 這時 KT 完全無法執行，請用原來的方式重新安裝，例如 `<資料夾>/bin/python -m pip install --force-reinstall --no-deps kohakuterrarium`（Windows 為 `<資料夾>\Scripts\python.exe`）。
+- **更新後沒有變化：`kt --version` 仍是舊版本。** `PATH` 上有另一個 KT 排在前面，例如 app 的排在 pip 的前面。`kt --version` 會列出全部，以及各自的移除指令。
 - **`kt login codex` 沒有開啟瀏覽器。** 在同一台電腦的瀏覽器中開啟 CLI 印出的網址，或用 `kt login codex --device-auth`，在任何裝置上輸入代碼。瀏覽器會回到這台電腦的 1455 或 1457 埠；兩個都被占用時，KT 會自動改用代碼。
 - **`kt web` 說找不到 `web_dist`。** 網頁還沒有建置。執行 `npm install --prefix src/kohakuterrarium-frontend && npm run build --prefix src/kohakuterrarium-frontend`。從 PyPI 安裝時通常已內建建置好的資產。
 - **寫入 `~/.kohakuterrarium/` 時出現 `Permission denied`。** 框架會在首次執行時建立該目錄。若它已存在但屬於其他使用者（常見於 `sudo pip install` 之後），請修正權限：`chown -R $USER ~/.kohakuterrarium`。

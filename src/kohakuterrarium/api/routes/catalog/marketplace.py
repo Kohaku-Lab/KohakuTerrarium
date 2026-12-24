@@ -5,6 +5,7 @@ configured admin token because they mutate local state or perform outbound work.
 """
 
 import tempfile
+from collections.abc import Awaitable, Callable
 from pathlib import Path
 from typing import Any
 
@@ -13,6 +14,9 @@ from pydantic import BaseModel
 
 from kohakuterrarium.api._io_executor import run_in_io_executor
 from kohakuterrarium.api.auth import verify_admin_token
+from kohakuterrarium.api.deps import get_service
+from kohakuterrarium.api.routes.catalog.bring import send_package
+from kohakuterrarium.api.routes.catalog.elsewhere import HOST_NODE, install_there
 from kohakuterrarium.api.routes.catalog.install_flight import (
     InstallConflictError,
     install_flight,
@@ -21,6 +25,7 @@ from kohakuterrarium.api.routes.catalog.install_flight import (
 from kohakuterrarium.api.routes.catalog.packages import installed_answer
 from kohakuterrarium.api.routing import Router
 from kohakuterrarium.packages.locations import is_package_name
+from kohakuterrarium.packages.manifest import _load_manifest
 from kohakuterrarium.packages.marketplace import marketplace
 from kohakuterrarium.packages.marketplace.types import (
     IncompatibleFrameworkError,
@@ -29,8 +34,8 @@ from kohakuterrarium.packages.marketplace.types import (
     MarketplaceNotFoundError,
     MarketplaceUnavailableError,
 )
+from kohakuterrarium.packages.sources import unpacked
 from kohakuterrarium.studio.catalog.packages.packages import (
-    Installed,
     install_failed,
     install_and_tell,
 )
@@ -52,6 +57,7 @@ class InstallSpecRequest(BaseModel):
     name: str | None = None
     # Marketplace specs cannot be editable because they resolve to git clones.
     editable: bool = False
+    on_node: str = HOST_NODE
 
 
 def _entry_to_dict(entry: MarketplaceEntry) -> dict[str, Any]:
@@ -174,21 +180,38 @@ async def remove_source(target: str) -> dict[str, Any]:
 
 
 @router.post("/install", dependencies=[Depends(verify_admin_token)])
-async def install_by_spec(req: InstallSpecRequest) -> dict[str, Any]:
+async def install_by_spec(
+    req: InstallSpecRequest, service: Any = Depends(get_service)
+) -> dict[str, Any]:
     """Resolve and install a package spec, blocking until completion.
 
+    With ``on_node`` that machine gets the package, from the libraries it knows.
     ``notes`` are what there is to tell about the package, each ``text`` and ``said``.
     """
     spec = req.spec.strip()
     if not spec:
         raise HTTPException(400, "spec is required")
-    done = await _install(spec, req.name, req.editable)
-    return {**installed_answer(done), "spec": hide_logins(spec)}
+
+    async def install() -> dict[str, Any]:
+        if req.on_node != HOST_NODE:
+            return await install_there(
+                service, req.on_node, spec, req.name, req.editable
+            )
+        return await _install_here(spec, req.name, req.editable)
+
+    done = await _once(install, req.on_node, spec, req.name)
+    return {**done, "spec": hide_logins(spec)}
 
 
 @router.post("/install-file", dependencies=[Depends(verify_admin_token)])
-async def install_file(request: Request, filename: str) -> dict[str, Any]:
-    """Install the package in a zip file, which is the body of the request."""
+async def install_file(
+    request: Request,
+    filename: str,
+    on_node: str = HOST_NODE,
+    service: Any = Depends(get_service),
+) -> dict[str, Any]:
+    """Install the package in a zip file, which is the body of the request, on this
+    machine or ``on_node``."""
     # The name of the file is that of a package without a manifest.
     name = Path(filename.replace("\\", "/")).name
     if not name.lower().endswith(".zip") or not is_package_name(name):
@@ -198,18 +221,50 @@ async def install_file(request: Request, filename: str) -> dict[str, Any]:
         with file.open("wb") as stream:
             async for part in request.stream():
                 await run_in_io_executor(stream.write, part)
-        return installed_answer(await _install(str(file), None, False))
+
+        async def install() -> dict[str, Any]:
+            if on_node != HOST_NODE:
+                return await _send_zip(service, on_node, str(file))
+            return await _install_here(str(file), None, False)
+
+        return await _once(install, on_node, str(file), None)
 
 
-async def _install(spec: str, name: str | None, editable: bool) -> Installed:
-    try:
-        return await install_flight.run(
-            install_identity(spec, name),
-            spec,
-            lambda: run_in_io_executor(
-                install_and_tell, source=spec, name=name, editable=editable
-            ),
+async def _install_here(spec: str, name: str | None, editable: bool) -> dict[str, Any]:
+    return installed_answer(
+        await run_in_io_executor(
+            install_and_tell, source=spec, name=name, editable=editable
         )
+    )
+
+
+async def _send_zip(service: Any, node: str, file: str) -> dict[str, Any]:
+    """Send the package in a zip file of this computer to ``node`` and install it."""
+    opened = unpacked(file)
+    root = await run_in_io_executor(opened.__enter__)
+    try:
+        manifest = await run_in_io_executor(_load_manifest, root)
+        name = str(manifest.get("name") or root.name)
+        there = await send_package(service, node, name, root)
+        return await install_there(service, node, there, name)
+    finally:
+        await run_in_io_executor(opened.__exit__, None, None, None)
+
+
+async def _once(
+    install: Callable[[], Awaitable[dict[str, Any]]],
+    node: str,
+    spec: str,
+    name: str | None,
+) -> dict[str, Any]:
+    """Run ``install`` or join the same one, with the status code of each failure."""
+    identity = install_identity(spec, name)
+    if node != HOST_NODE:
+        identity = f"{node}:{identity}"
+    try:
+        return await install_flight.run(identity, spec, install)
+    except HTTPException:
+        raise
     except InstallConflictError as exc:
         raise HTTPException(409, str(exc)) from exc
     except (MarketplaceNotFoundError, InvalidSpecError) as exc:

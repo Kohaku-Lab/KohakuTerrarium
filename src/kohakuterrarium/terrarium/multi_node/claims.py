@@ -28,6 +28,8 @@ class IdClaim:
         self.ended: set[str] = set()
         # The saved sessions it brings back; none of their copies is stopped meanwhile.
         self.resumes: set[str] = set()
+        # Those of them that a worker is starting, each with that worker.
+        self.adopting: set[tuple[str, str]] = set()
         self._service = service
         self._running = running
 
@@ -40,6 +42,8 @@ class IdClaim:
         """
         if resumes:
             self.resumes.add(resumes)
+            self.adopting.add((node_id, resumes))
+            record_of(self._service).adopting.add((node_id, resumes))
         taken = await ids_elsewhere(self._service, node_id)
         taken -= graph_members(self._service, resumes)
         taken |= record_of(self._service).ids_away(without=(resumes,))
@@ -68,6 +72,7 @@ def claim_ids(service: object) -> Iterator[IdClaim]:
         yield claim
     finally:
         running.remove(claim)
+        record_of(service).adopting -= claim.adopting
         for other in running:
             other.ended |= claim.ids
 

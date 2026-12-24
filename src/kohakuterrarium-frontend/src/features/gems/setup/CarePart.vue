@@ -13,14 +13,14 @@
       <span v-if="open" :class="HINT">{{ t("gems.setup.attentionHint") }}</span>
       <ul v-if="open" class="kt-v2-card m-0 p-0 list-none overflow-hidden">
         <li v-for="place in places" :key="place.path" class="kt-v2-line border-b">
-          <label class="min-h-10 max-md:min-h-12 px-3 py-1.5 flex items-center gap-2.5 cursor-pointer hover:bg-warm-100/60 dark:hover:bg-warm-800/40">
+          <label class="min-h-10 max-md:min-h-12 px-3 py-1.5 flex items-center gap-2.5 cursor-pointer hover:bg-warm-200/60 dark:hover:bg-warm-800/40">
             <input type="checkbox" class="accent-iolite dark:[color-scheme:dark] w-4 h-4 shrink-0" :checked="draft.looks_after.includes(place.path)" :data-test="`gem-place-${place.name}`" @change="toggle(place.path)" />
             <span class="shrink-0 kt-text-body text-warm-800 dark:text-warm-100">{{ place.name }}</span>
             <PathText class="flex-1 !text-right font-mono kt-text-caption text-warm-500" :path="place.path" />
           </label>
         </li>
         <li>
-          <button type="button" class="w-full min-h-10 max-md:min-h-12 px-3 flex items-center gap-2.5 kt-text-body text-iolite hover:bg-warm-100/60 dark:hover:bg-warm-800/40" data-test="gem-add-folder" @click="picking = true"><span class="i-carbon-add w-4 shrink-0" />{{ t("gems.setup.addFolder") }}</button>
+          <button type="button" class="w-full min-h-10 max-md:min-h-12 px-3 flex items-center gap-2.5 kt-text-body text-iolite hover:bg-warm-200/60 dark:hover:bg-warm-800/40" data-test="gem-add-folder" @click="picking = true"><span class="i-carbon-add w-4 shrink-0" />{{ t("gems.setup.addFolder") }}</button>
         </li>
       </ul>
     </div>
@@ -39,7 +39,7 @@ import { computed, ref } from "vue"
 
 import PathText from "@/design/PathText.vue"
 import DirectoryPickerDialog from "@/design/folders/DirectoryPickerDialog.vue"
-import { FolderSheet } from "@/features/shell/touch/lazyParts"
+import { FolderSheet } from "@/features/shell/newSession/lazySheets"
 import { useDensity } from "@/platform/device/useDensity"
 import { nameOf } from "@/features/gems/model/diary"
 import { branchOf } from "@/features/gems/model/draft"

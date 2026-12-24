@@ -2,9 +2,12 @@ import { flushPromises, mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
-vi.mock("@/platform/api/api", () => ({ default: { get: vi.fn() } }))
+vi.mock("@/platform/api/api", () => ({
+  default: { get: vi.fn() },
+  settingsAPI: { getUIPrefs: vi.fn(), updateUIPrefs: vi.fn() },
+}))
 
-import api from "@/platform/api/api"
+import api, { settingsAPI } from "@/platform/api/api"
 
 import AppFrame from "./AppFrame.vue"
 
@@ -22,10 +25,12 @@ const widget = (spec, extra = {}) => ({
 beforeEach(() => {
   setActivePinia(createPinia())
   api.get.mockReset()
+  settingsAPI.getUIPrefs.mockReset().mockResolvedValue({ values: {} })
+  settingsAPI.updateUIPrefs.mockReset()
 })
 
 describe("AppFrame", () => {
-  it("runs an inline document in a scripts-and-forms-only sandbox with the CSP first", async () => {
+  it("runs an inline document in a sandbox without an origin, with the CSP first", async () => {
     const w = mount(AppFrame, {
       props: {
         widget: widget({
@@ -38,7 +43,7 @@ describe("AppFrame", () => {
     })
     await flushPromises()
     const frame = w.find('[data-test="app-frame-iframe"]')
-    expect(frame.attributes("sandbox")).toBe("allow-scripts allow-forms")
+    expect(frame.attributes("sandbox")).toBe("allow-scripts allow-forms allow-downloads")
     const srcdoc = frame.attributes("srcdoc")
     expect(srcdoc.startsWith('<meta http-equiv="Content-Security-Policy"')).toBe(true)
     expect(srcdoc).toContain("https://esm.sh")
@@ -133,6 +138,42 @@ describe("AppFrame", () => {
     expect(h.send).toHaveBeenCalledWith("done", {}, "app")
     expect(w.find('[data-test="app-frame-error"]').text()).toContain("x is undefined")
     expect(w.text()).not.toContain("spoofed")
+    w.unmount()
+  })
+
+  it.each([
+    ["app-frame-allow", { always: ["old.example"], pages: { w_1: ["tiles.example"] } }],
+    ["app-frame-allow-always", { always: ["old.example", "tiles.example"], pages: {} }],
+  ])("loads again with the hosts that the user allows by %s", async (button, kept) => {
+    const known = { "kt.page.hosts": { always: ["old.example"] } }
+    settingsAPI.getUIPrefs.mockResolvedValue({ values: known })
+    const w = mount(AppFrame, {
+      props: { widget: widget({ html: "<p>map</p>" }), host: host() },
+      attachTo: document.body,
+    })
+    await flushPromises()
+    const srcdoc = () => w.get("iframe").attributes("srcdoc")
+    expect(srcdoc()).toContain("https://old.example")
+    const blocked = async (params) => {
+      const data = {
+        jsonrpc: "2.0",
+        method: "kt/error",
+        params: { message: `no ${params.host}`, ...params },
+      }
+      const source = w.get("iframe").element.contentWindow
+      window.dispatchEvent(new MessageEvent("message", { source, data }))
+      await flushPromises()
+    }
+    await blocked({ host: "data.example", closed: true })
+    await blocked({ host: "bad host'", closed: false })
+    expect(w.find(`[data-test="${button}"]`).exists()).toBe(false)
+    await blocked({ host: "tiles.example", closed: false })
+    await w.get(`[data-test="${button}"]`).trigger("click")
+    await flushPromises()
+    expect(settingsAPI.updateUIPrefs).toHaveBeenCalledWith({ "kt.page.hosts": kept })
+    expect(srcdoc()).toContain("https://tiles.example")
+    expect(srcdoc()).not.toContain("https://data.example")
+    expect(w.find('[data-test="app-frame-error"]').exists()).toBe(false)
     w.unmount()
   })
 
@@ -315,7 +356,7 @@ describe("AppFrame full screen, toolbar and viewport", () => {
     await w.find('[data-test="app-frame-tab"]').trigger("click")
     expect(open).toHaveBeenCalledWith("blob:tab", "_blank", "noopener")
     const page = await blobs[0].text()
-    expect(page).toContain('sandbox="allow-scripts allow-forms"')
+    expect(page).toContain('sandbox="allow-scripts allow-forms allow-downloads"')
     expect(page).toContain("Content-Security-Policy")
     expect(page).toContain("&quot;mode&quot;:&quot;tab&quot;")
     expect(page).not.toContain("allow-same-origin")

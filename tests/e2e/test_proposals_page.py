@@ -147,7 +147,8 @@ def test_a_person_changes_and_takes_what_a_creature_hands_in(tmp_path, browser):
         assert remark.inner_text().split() == "claude says Fine by me".split()
         _press(whole.locator("[data-test=question-yes]"))
         # The command it listed runs, and nobody is asked for it.
-        page.get_by_text("command=git --version").wait_for(timeout=SHOWN)
+        ran = page.get_by_role("button").filter(has_text="bash")
+        ran.filter(has_text="git --version").first.wait_for(timeout=SHOWN)
         page.get_by_text("I am ready.").last.wait_for(timeout=SHOWN)
         assert page.locator("[data-test=rail-nav-waiting]").count() == 0
 

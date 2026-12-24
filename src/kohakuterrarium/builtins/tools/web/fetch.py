@@ -11,7 +11,6 @@ from kohakuterrarium.builtins.tools.web.deepseek import (
     DeepSeekWebClient,
     DeepSeekWebError,
     DeepSeekWebTransientError,
-    bounded_text,
     integer_argument,
     validate_url,
 )
@@ -43,6 +42,7 @@ _BY_STATUS = {
     451: "blocked",
 }
 MAX_CONTENT_SIZE = 100_000  # Bound fetched pages before adding them to context.
+_MAX_BYTES = 250 * 1024
 
 
 @register_builtin("web_fetch")
@@ -114,6 +114,10 @@ class WebFetchTool(BaseTool):
             limit = integer_argument(
                 args.get("max_length", MAX_CONTENT_SIZE), "max_length", MAX_CONTENT_SIZE
             )
+            offset = args.get("offset") or 0
+            if str(offset) != "0":
+                offset = integer_argument(offset, "offset")
+            offset = int(offset)
         except DeepSeekWebError as exc:
             return ToolResult(error=str(exc))
         if "://" not in url:
@@ -145,10 +149,10 @@ class WebFetchTool(BaseTool):
         content = result.get_text_output()
         metadata.update(
             content_chars=len(content),
-            truncated=len(content) > limit,
+            truncated=len(content) > offset + limit,
             duration_ms=round((time.monotonic() - started) * 1000, 1),
         )
-        result.output = bounded_text(content, limit)
+        result.output = _part_of(content, offset, limit)
         result.metadata = {**metadata, "session_metadata": dict(metadata)}
         return result
 
@@ -178,6 +182,18 @@ class WebFetchTool(BaseTool):
             if text := whole_page(answer.text):
                 return reading.done("httpx", text)
         return ToolResult(error=reading.why())
+
+
+def _part_of(page: str, offset: int, limit: int) -> str:
+    """``limit`` characters of ``page`` from ``offset`` on, and how to get the rest."""
+    if offset and offset >= len(page):
+        return f"[The page has {len(page)} characters, none from offset {offset} on.]"
+    part = page[offset : offset + limit]
+    part = part.encode("utf-8", "replace")[:_MAX_BYTES].decode("utf-8", "ignore")
+    end = offset + len(part)
+    if end < len(page):
+        part += f"\n[Characters {offset}-{end} of {len(page)}; offset={end} goes on.]"
+    return part
 
 
 class _Reading:

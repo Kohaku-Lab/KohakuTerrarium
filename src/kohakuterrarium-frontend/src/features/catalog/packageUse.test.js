@@ -10,6 +10,8 @@ it("finds the creatures and packages that use one, under either of its names", (
     { creatures: [creature("bob", "@plants/creatures/bob"), creature("own", "@/creatures/own")] },
     { creatures: [creature("ann", "@plant-shop/creatures/ann"), creature("made", null)] },
     { creatures: [creature("other", "@plants-two/creatures/bob")] },
+    { node_id: "desk", creatures: [creature("far", "@plants/creatures/bob")] },
   ]
   expect(usersOf(pkg, packages, graphs)).toEqual({ running: ["bob", "ann"], needing: ["garden"] })
+  expect(usersOf(pkg, [pkg], graphs, "desk")).toEqual({ running: ["far"], needing: [] })
 })

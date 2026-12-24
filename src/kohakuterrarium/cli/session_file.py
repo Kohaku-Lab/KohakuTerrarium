@@ -11,6 +11,7 @@ from kohakuterrarium.utils.config_dir import config_dir
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.file.path import coerce_fs_path
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.math_threads import import_numpy
 
 if TYPE_CHECKING:
     from kohakuterrarium.studio.persistence.listed.rows import Row
@@ -29,6 +30,10 @@ saved_files = deferred(f"{ROWS_OF}:saved_files")
 files_here = deferred(f"{ROWS_OF}:files_here")
 read_entry_from_disk = deferred(
     "kohakuterrarium.studio.persistence.session_index:read_entry_from_disk"
+)
+
+CurrentEntries = deferred(
+    "kohakuterrarium.studio.persistence.session_index.current:CurrentEntries"
 )
 
 logger = get_logger(__name__)
@@ -60,6 +65,7 @@ def resolve_session(
     if not session_root.exists():
         return None
 
+    import_numpy()
     sessions = (saved_files if elsewhere else files_here)(session_root)
 
     if not sessions:
@@ -124,16 +130,20 @@ def _meant(query: str, sessions: list[Path]) -> list[Path]:
     names = {file: normalize_session_stem(file) for file in sessions}
     if called := [file for file in sessions if names[file] == query]:
         return called
-    wanted = query.strip().casefold()
-    titles = {file: str(_meta(file).get("name") or "") for file in sessions}
+    wanted, entries = query.strip().casefold(), CurrentEntries(session_dir())
+    found = {file: entries.of(file) for file in sessions}
+    titles = {file: entry.title if entry else "" for file, entry in found.items()}
     if called := [f for f in sessions if titles[f].strip().casefold() == wanted]:
         return called
-    if found := [
+    if part := [
         f for f in sessions if query in names[f] or wanted in titles[f].casefold()
     ]:
-        return found
+        return part
     wanted = wanted.removesuffix("…")
-    shown = {file: shown_title(file).casefold() for file in sessions}
+    shown = {
+        file: " ".join(entry.shown.split()).casefold() if entry else ""
+        for file, entry in found.items()
+    }
     called = [file for file in sessions if shown[file] == wanted]
     return called or [file for file in sessions if wanted in shown[file]]
 

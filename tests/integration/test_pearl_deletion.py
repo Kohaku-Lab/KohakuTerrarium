@@ -201,6 +201,12 @@ def test_the_copies_of_a_fork_are_one_card_until_one_is_changed(client, tmp_path
     assert cards(search="wren") == [("Board", 1), ("Novel", 1)]
     assert listed["pearls"][0]["excerpt"] == "One wren flew"
     assert (cards(search="zebra"), listed["cut"]) == ([], 0)
+    # The title counts before the text, and a word before a part of one.
+    for title, content in (("Wren", "x"), ("Notes", "wrens"), ("Bird", "awren")):
+        asked = {"kind": "doc", "title": title, "content": content}
+        assert client.post(f"{base}/pearls", json=asked).status_code == 200
+    nearest = ["Wren", "Notes", "Board", "Novel", "Bird"]
+    assert [title for title, _ in cards(refresh=True, search="wren")] == nearest
     # What stands behind the bound is not found, and the answer says that it may be there.
     log = {"kind": "code", "title": "Log", "content": "tick " * 50_000 + "magpie"}
     assert client.post(f"{base}/pearls", json=log).status_code == 200

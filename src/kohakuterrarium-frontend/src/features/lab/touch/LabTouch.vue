@@ -38,7 +38,7 @@
 
       <AwayRows :rows="recent.rows.value" />
 
-      <LabProjects @open="openHistory($event.id)" @new="$emit('new', { pwd: $event.path })" />
+      <LabProjects @open="openHistory($event.id)" @new="$emit('new', { pwd: $event.path })"><slot name="projects" /></LabProjects>
 
       <LabCap v-if="!settled || saved.length || !recent.rows.value.length" :title="t('lab.recent')" />
       <p v-if="!settled || (!saved.length && !recent.rows.value.length)" class="m-0 px-4 pb-4 text-[13px] text-warm-500 tabular-nums [text-wrap:balance]">{{ recent.loading.value || !settled ? line : t(recent.error.value ? "sessions.failedTitle" : "sessions.noSaved") }}</p>
@@ -165,7 +165,12 @@ const sessions = useUsedOrder(
 const digests = computed(() => props.bench.digests.value)
 const more = computed(() => sessions.value.find((s) => s.id === moreId.value) || null)
 // A session that runs, or whose machine is away, is in the lists above.
-const saved = computed(() => props.recent.rows.value.filter((r) => !r.live && !cluster.awayOf(r.key)).slice(0, SAVED_SHOWN))
+/** Whether the session is listed under its machine, which is away. */
+function isUnderItsMachine(row) {
+  const machine = cluster.awayOf(row.key)
+  return Boolean(machine && !machine.returning)
+}
+const saved = computed(() => props.recent.rows.value.filter((r) => !r.live && !isUnderItsMachine(r)).slice(0, SAVED_SHOWN))
 const extensionGroups = computed(() => [...railGroups.entries()].map(([id, group]) => ({ id, ...group })).sort((a, b) => a.order - b.order))
 
 /** Every saved session, or those of one project. */

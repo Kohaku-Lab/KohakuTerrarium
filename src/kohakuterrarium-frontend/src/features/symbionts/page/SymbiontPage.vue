@@ -6,7 +6,7 @@
         <h1 v-if="!isCompact" class="m-0 truncate kt-text-emphasis leading-[22px] font-semibold text-warm-800 dark:text-warm-100">{{ name }}</h1>
         <p class="m-0 kt-text-body text-warm-600 dark:text-warm-400" data-test="symbiont-state">{{ stateText }}</p>
       </div>
-      <button v-if="symbiont?.here && !symbiont.left" type="button" class="shrink-0 h-9 px-3 rounded-lg kt-text-body text-warm-700 dark:text-warm-200 hover:bg-warm-100 dark:hover:bg-warm-800" :title="t('guests.elsewhere')" data-test="symbiont-stop" @click="act(symbiontsAPI.say(id, t('guests.stopText')))">{{ t("guests.stop") }}</button>
+      <button v-if="symbiont?.here && !symbiont.left" type="button" class="shrink-0 h-9 px-3 rounded-lg kt-text-body text-warm-700 dark:text-warm-200 hover:bg-warm-200/60 dark:hover:bg-warm-800" :title="t('guests.elsewhere')" data-test="symbiont-stop" @click="act(symbiontsAPI.say(id, t('guests.stopText')))">{{ t("guests.stop") }}</button>
       <button v-if="symbiont" type="button" class="shrink-0 h-9 px-3 rounded-lg kt-text-body text-coral-shadow dark:text-coral-light hover:bg-coral/10 disabled:opacity-40" :disabled="ending" data-test="symbiont-end" @click="end">{{ t(symbiont.left ? "symbionts.forget" : "guests.remove") }}</button>
     </header>
     <div class="flex-1 min-h-0 flex">
@@ -21,7 +21,7 @@
             <ul class="m-0 p-0 list-none">
               <template v-for="(entry, i) in entries" :key="entry.seq">
                 <li v-if="i === 0 || dayOf(entry) !== dayOf(entries[i - 1])" class="pt-3 pb-1 kt-text-caption font-medium text-warm-600 dark:text-warm-400">{{ dayOf(entry) }}</li>
-                <TimelineRow :entry="entry" :titles="titles" @open="openSession" />
+                <TimelineRow :entry="entry" :titles="titles" :question="messages[entry.id]" @open="openSession" @answer="answer" />
               </template>
             </ul>
             <p v-if="loaded && !entries.length" class="m-0 py-3 kt-text-body text-warm-600 dark:text-warm-400">{{ t("symbionts.empty") }}</p>
@@ -35,7 +35,8 @@
           </div>
         </form>
       </div>
-      <aside v-if="!isCompact && work.length" class="kt-v2-panel kt-v2-edge w-72 shrink-0 border-l overflow-y-auto px-4 py-5"><WorkList :items="work" /></aside>
+      <QuestionPane v-if="whole" :key="whole.message.payload.question_id" v-bind="whole" :compact="isCompact" @answer="answer" @close="closeWhole" />
+      <aside v-else-if="!isCompact && work.length" class="kt-v2-panel kt-v2-edge w-72 shrink-0 border-l overflow-y-auto px-4 py-5"><WorkList :items="work" /></aside>
     </div>
   </div>
 </template>
@@ -47,8 +48,10 @@ import GuestMark from "@/design/GuestMark.vue"
 import { useDensity } from "@/platform/device/useDensity"
 import { symbiontsAPI } from "@/features/symbionts/api"
 import { presenceText } from "@/features/symbionts/model/presence"
+import QuestionPane from "@/features/symbionts/page/QuestionPane.vue"
 import TimelineRow from "@/features/symbionts/page/TimelineRow.vue"
 import WorkList from "@/features/symbionts/page/WorkList.vue"
+import { useQuestions } from "@/features/symbionts/page/useQuestions"
 import { useForget } from "@/features/symbionts/store/useForget"
 import { useSymbiont } from "@/features/symbionts/store/useSymbiont"
 import { useConversationsStore } from "@/features/shell/store/conversations"
@@ -64,7 +67,8 @@ const { t } = useI18n()
 const { isCompact, byFinger } = useDensity()
 const tabs = useTabsStore()
 const conversations = useConversationsStore()
-const { symbiont, entries, more, work, loaded, error, older, act } = useSymbiont(props.id)
+const { symbiont, entries: known, more, work, loaded, error, look, older, act } = useSymbiont(props.id)
+const { entries, messages, whole, close: closeWhole, answer } = useQuestions(props.id, { symbiont, entries: known, look })
 const forget = useForget()
 
 const name = computed(() => symbiont.value?.name || "")

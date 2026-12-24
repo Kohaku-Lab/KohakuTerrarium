@@ -100,7 +100,8 @@ class LegacyWidgetsMixin:
 
     def _init_legacy(self) -> None:
         self.pending_replies: dict[str, asyncio.Future[UIReply]] = {}
-        self.closed_interactions: dict[str, None] = {}
+        # Each closed one with the reply that closed it, if one did.
+        self.closed_interactions: dict[str, UIReply | None] = {}
         self.questions = QuestionDesk(self)
 
     async def emit_legacy(self, event: OutputEvent) -> None:
@@ -221,12 +222,19 @@ class LegacyWidgetsMixin:
                 self.pending_replies.pop(event.id, None)
 
     def submit_legacy_reply(self, reply: UIReply) -> tuple[bool, str]:
-        """Deliver a reply with ``accepted``, ``unknown`` or ``superseded`` status."""
+        """Deliver a reply with ``accepted``, ``unknown`` or ``superseded`` status.
+
+        The reply that was accepted is so again when its client sends it once more.
+        """
+        if reply.timestamp and self.closed_interactions.get(reply.event_id) == reply:
+            return (True, "accepted")
         future = self.pending_replies.get(reply.event_id)
         asked = split_version_id(reply.event_id) is not None
         if future is None and asked:
             self._router.note_answer()
             status = self.questions.answer(reply)
+            if status == "accepted":
+                self.closed_interactions[reply.event_id] = reply
             return (status == "accepted", status)
         if future is None:
             self.close_abandoned(reply.event_id)
@@ -250,6 +258,7 @@ class LegacyWidgetsMixin:
             values=reply.values,
             by=reply.user,
         )
+        self.closed_interactions[reply.event_id] = reply
         if question is not None:
             self.questions.note_answer(question, reply)
         return (True, "accepted")

@@ -25,7 +25,7 @@
           </thead>
           <tbody>
             <template v-for="site in cluster.sites" :key="site.nodeId">
-              <tr :class="line(site.nodeId)" class="hover:bg-warm-100/50 dark:hover:bg-warm-800/30">
+              <tr :class="line(site.nodeId)" class="hover:bg-warm-200/60 dark:hover:bg-warm-800/30">
                 <td class="py-2 px-3">
                   <SiteChip :node-id="site.nodeId" always-show />
                 </td>
@@ -68,6 +68,7 @@
       <div v-if="cluster.error" class="text-coral kt-text-caption">{{ cluster.error }}</div>
     </div>
     <p v-else-if="joining.address || !auth.mayChangeHost" class="kt-text-caption text-warm-500" data-test="no-machines">{{ t("joining.none") }}</p>
+    <p v-if="!auth.mayChangeHost" class="kt-text-caption text-warm-500" data-test="machines-ask">{{ t("joining.none.ask") }}</p>
   </div>
 </template>
 
@@ -91,6 +92,7 @@ import { useAuthStore } from "@/platform/hosts/auth"
 import { useDensity } from "@/platform/device/useDensity"
 import { labAPI } from "@/platform/api/api"
 import { useClusterStore } from "@/features/cluster/store/cluster"
+import { someoneWorks } from "@/features/graph/model/working"
 import { useI18n } from "@/platform/i18n/i18n"
 
 const cluster = useClusterStore()
@@ -168,14 +170,16 @@ async function refresh() {
 
 async function onRowCommand(cmd, site) {
   if (cmd === "disconnect") {
-    try {
-      await ElMessageBox.confirm(t("cluster.settings.disconnectConfirm", { node: site.nodeId }), {
-        confirmButtonText: t("cluster.settings.disconnect"),
-        cancelButtonText: t("common.cancel"),
-        type: "warning",
-      })
-    } catch {
-      return
+    if (await someoneWorks({ node: site.nodeId })) {
+      try {
+        await ElMessageBox.confirm(t("cluster.settings.disconnectConfirm", { node: site.nodeId }), {
+          confirmButtonText: t("cluster.settings.disconnect"),
+          cancelButtonText: t("common.cancel"),
+          type: "warning",
+        })
+      } catch {
+        return
+      }
     }
     try {
       await labAPI.disconnectClient(site.nodeId)
@@ -185,15 +189,6 @@ async function onRowCommand(cmd, site) {
       ElMessage.error(e?.response?.data?.detail || e.message || "disconnect failed")
     }
   } else if (cmd === "block") {
-    try {
-      await ElMessageBox.confirm(t("cluster.settings.blockConfirm", { node: site.nodeId }), {
-        confirmButtonText: t("cluster.settings.block"),
-        cancelButtonText: t("common.cancel"),
-        type: "warning",
-      })
-    } catch {
-      return
-    }
     try {
       await labAPI.blockClient(site.nodeId, "operator-block")
       ElMessage.success(t("cluster.settings.blocked", { node: site.nodeId }))

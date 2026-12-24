@@ -44,6 +44,9 @@ class TypedInputs:
     The client hears when an input waits for a silent machine. An input that is not
     confirmed when the client or the machine leaves is sent on without the client,
     by the next server process if need be; the machine takes it once.
+
+    A client that puts ``confirm`` in an input gets the frame ``input_taken`` with
+    that id once it need not keep the input itself.
     """
 
     def __init__(
@@ -54,16 +57,21 @@ class TypedInputs:
         self._say = say
         self._messages = getattr(service, "messages", None)
         self._open: dict[str, _Open] = {}
+        # The ids that the machine confirms and the client waits for.
+        self._asked: set[str] = set()
         self._watching: asyncio.Task | None = None
 
     async def send(
         self, stream: NodeStream, place: ChatPlace, frame: dict[str, Any]
     ) -> None:
         """Pass on a frame of the client to the machine of ``stream``."""
+        kind = frame.get("type")
+        asked = frame.get(CONFIRMS_INPUT) if kind == "input" else None
         if self._messages is None or not stream.setup.get(CONFIRMS_INPUT):
+            if asked:
+                self._asked.add(asked)
             await stream.send(frame)
             return
-        kind = frame.get("type")
         if kind == "input":
             # Under the client's own id one that is sent again is known everywhere.
             frame = confirmed_as(frame, _id_of_client(frame))
@@ -71,6 +79,7 @@ class TypedInputs:
             message = input_message(self._authority, place, stream.node, frame)
             if self._messages.has_waiting(place.creature_id):
                 self._send_on(message)
+                await self._confirm(asked)
                 return
             self._messages.keep(message)
             one = _Open(stream, message)
@@ -80,6 +89,11 @@ class TypedInputs:
         elif kind in ("input_cancel", "input_edit") and frame.get("event_id"):
             self._change(kind, frame)
         await stream.send(frame)
+        await self._confirm(asked)
+
+    async def _confirm(self, asked: str | None) -> None:
+        if asked:
+            await self._say({"type": INPUT_TAKEN, "id": asked})
 
     def _change(self, kind: str, change: dict[str, Any]) -> None:
         """Apply the edit or cancellation of an input that is not confirmed."""
@@ -97,9 +111,13 @@ class TypedInputs:
         """Look at a frame of a machine; True when it is not for the client."""
         if frame.get("type") != INPUT_TAKEN:
             return False
-        one = self._open.pop(frame.get("id"), None)
+        taken = frame.get("id")
+        one = self._open.pop(taken, None)
         if one is not None:
             self._messages.settle(one.message)
+        if taken in self._asked:
+            self._asked.remove(taken)
+            return False
         return True
 
     async def _watch(self) -> None:

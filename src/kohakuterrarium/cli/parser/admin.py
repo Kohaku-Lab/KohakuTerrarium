@@ -23,13 +23,9 @@ def add_admin_subparser(subparsers: argparse._SubParsersAction) -> None:
     )
     show = admin_sub.add_parser(
         "show-host-token",
-        help="Print the current host_token to stdout (requires --yes)",
+        help="Print the current host_token to stdout",
     )
-    show.add_argument(
-        "--yes",
-        action="store_true",
-        help="Confirm you want to see the token in cleartext",
-    )
+    show.add_argument("--yes", action="store_true", help=argparse.SUPPRESS)
     admin_sub.add_parser(
         "rotate-host-token",
         help="Generate + save a new host_token; existing clients lose access",
@@ -53,11 +49,7 @@ def add_admin_subparser(subparsers: argparse._SubParsersAction) -> None:
             "hosts — pass --url explicitly if so."
         ),
     )
-    qr.add_argument(
-        "--yes",
-        action="store_true",
-        help="Confirm you want to print the host_token in plaintext via QR",
-    )
+    qr.add_argument("--yes", action="store_true", help=argparse.SUPPRESS)
 
     users = admin_sub.add_parser("users", help="User account management")
     users_sub = users.add_subparsers(dest="users_command", required=True)

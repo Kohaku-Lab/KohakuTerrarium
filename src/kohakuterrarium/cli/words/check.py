@@ -36,6 +36,13 @@ WORDS: dict[str, tuple[str, ...]] = {
         "패키지가 쓰는 라이브러리",
         "Bibliotheken der Pakete",
     ),
+    "libraries of KT": (
+        "KT 的函式庫",
+        "KT 的库",
+        "KT のライブラリ",
+        "KT의 라이브러리",
+        "Bibliotheken von KT",
+    ),
     "compiled packages": (
         "編譯過的函式庫",
         "编译过的库",
@@ -345,6 +352,13 @@ WORDS: dict[str, tuple[str, ...]] = {
         "KT が複数入っています。ターミナルで動くのは一番上のものです:",
         "KT가 둘 이상 설치되어 있습니다. 터미널은 첫 번째 것을 실행합니다:",
         "Mehr als ein KT ist installiert. Ein Terminal startet das erste davon:",
+    ),
+    "no longer starts: the Python it was made for is gone": (
+        "已經無法啟動：它所用的 Python 不在了",
+        "已经无法启动：它所用的 Python 不在了",
+        "もう起動しません: 使っていた Python がなくなっています",
+        "더 이상 시작되지 않음: 사용하던 Python이 없어짐",
+        "startet nicht mehr: das Python, für das es gemacht wurde, ist weg",
     ),
     "remove it with": (
         "移除方式",

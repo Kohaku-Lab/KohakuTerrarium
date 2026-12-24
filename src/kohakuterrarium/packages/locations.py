@@ -14,6 +14,7 @@ from pathlib import Path
 import yaml
 
 from kohakuterrarium.utils.config_dir import config_dir
+from kohakuterrarium.utils.file.atomic import write_atomic
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.moved import now_at
 
@@ -106,7 +107,7 @@ def _link_target(name: str) -> str | None:
     link_file = _packages_dir() / f"{name}{LINK_SUFFIX}"
     if not link_file.exists():
         return None
-    return link_file.read_text(encoding="utf-8").strip()
+    return link_file.read_text(encoding="utf-8").strip() or None
 
 
 def read_link(name: str) -> Path | None:
@@ -146,7 +147,7 @@ def linked_folders() -> list[Path]:
 def write_link(name: str, target: Path) -> None:
     """Write a package ``.link`` pointer file."""
     link_file = _packages_dir() / f"{name}{LINK_SUFFIX}"
-    link_file.write_text(str(target.resolve()), encoding="utf-8")
+    write_atomic(link_file, str(target.resolve()).encode("utf-8"))
 
 
 def remove_link(name: str) -> bool:

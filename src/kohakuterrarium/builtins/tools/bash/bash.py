@@ -7,15 +7,18 @@ import subprocess
 import time
 import sys
 import tempfile
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.builtins.tools.bash.windows import windows_git_bash_candidates
 from kohakuterrarium.builtins.tools.registry import register_builtin
+from kohakuterrarium.builtins.tools.subprocess.output_text import output_text
 from kohakuterrarium.builtins.tools.subprocess.shell_utils import (
+    command_env,
     start_process_tree,
     terminate_process_tree,
-    with_input_note,
+    with_note_on_failure,
 )
 from kohakuterrarium.modules.tool.base import (
     BaseTool,
@@ -139,8 +142,22 @@ def _create_output_file() -> tuple[Path, Any]:
     return Path(handle.name), handle
 
 
-def _read_output_file(path: Path) -> str:
-    return path.read_text(encoding="utf-8", errors="replace")
+async def _open_output_file() -> tuple[Path, Any]:
+    """A new output file, made in a thread; one that nobody waits for any more goes away."""
+    making = asyncio.ensure_future(asyncio.to_thread(_create_output_file))
+    try:
+        return await asyncio.shield(making)
+    except asyncio.CancelledError:
+        making.add_done_callback(_give_up_output_file)
+        raise
+
+
+def _give_up_output_file(making: asyncio.Future) -> None:
+    if making.cancelled() or making.exception() is not None:
+        return
+    path, handle = making.result()
+    handle.close()
+    _remove_output_file(path)
 
 
 def _has_output(path: Path | None) -> bool:
@@ -228,6 +245,65 @@ def _shell_metadata(
     if output_path is not None:
         metadata["raw_output_path"] = str(output_path)
     return metadata
+
+
+@dataclass
+class Ran:
+    """A command that has ended: what it wrote, and the file with all of it."""
+
+    output: str
+    exit_code: int
+    timed_out: bool = False
+    path: Path | None = None
+
+
+async def run_recorded(
+    argv: list[str], *, context: Any, timeout: float, **options: Any
+) -> Ran:
+    """Run a program that writes to a file, which can be read meanwhile.
+
+    The file is gone when the program is stopped, unless its job knows it.
+    """
+    path, handle = await _open_output_file()
+    report = getattr(context, "report_output_file", None)
+    if report is not None:
+        report(path)
+    process = None
+    late = False
+    try:
+        with handle:
+            process = await start_process_tree(
+                *argv, stdout=handle, stderr=subprocess.STDOUT, **options
+            )
+        if (tell := getattr(context, "report_process", None)) is not None:
+            tell(process)
+        try:
+            await asyncio.wait_for(process.wait(), timeout=_wait_timeout(timeout))
+        except asyncio.TimeoutError:
+            await terminate_process_tree(process)
+            late = True
+        text = await asyncio.to_thread(lambda: output_text(path.read_bytes()))
+        return Ran(text, -1 if late else process.returncode or 0, late, path)
+    except BaseException as error:
+        if process is not None:
+            await terminate_process_tree(process)
+        stopped = isinstance(error, asyncio.CancelledError)
+        if not (stopped and report is not None and _has_output(path)):
+            _remove_output_file(path)
+        raise
+
+
+async def run_confined(
+    runner: Any, argv: list[str], *, timeout: float, **options: Any
+) -> Ran:
+    """Run a program through the runner of a plugin, which gives its output at the end."""
+    result = await runner.run_subprocess_exec(
+        argv, timeout=_wait_timeout(timeout), **options
+    )
+    raw = result.get("stdout", b"") + result.get("stderr", b"")
+    late = bool(result.get("timed_out"))
+    code = -1 if late else int(result.get("returncode") or 0)
+    return Ran(output_text(raw), code, late)
 
 
 def _subprocess_runner(context: Any) -> Any:
@@ -343,9 +419,7 @@ class ShellTool(BaseTool):
 
         logger.debug("Executing command", shell=shell_type, command=command[:100])
 
-        env = os.environ.copy()
-        if self.config.env:
-            env.update(self.config.env)
+        env = command_env(self.config.env)
         # System tool directories precede the bundled fallback so Android uses
         # executable platform binaries whenever they are available.
         if is_mobile_profile():
@@ -366,136 +440,54 @@ class ShellTool(BaseTool):
         if not Path(cwd).is_dir():
             return ToolResult(error=f"The folder to run in is not there: {cwd}")
 
-        process = None
-        output_path = None
-        output_handle = None
-        report = getattr(context, "report_output_file", None)
         began = time.monotonic()
+
+        def metadata(path: Path | None = None) -> dict[str, Any]:
+            return _shell_metadata(path, shell_type, resolved_exe, env, timeout)
+
         try:
             runner = _subprocess_runner(context)
             if runner is not None and hasattr(runner, "run_subprocess_exec"):
-                result = await runner.run_subprocess_exec(
+                ran = await run_confined(
+                    runner, full_command, cwd=cwd, env=env, timeout=timeout, **place
+                )
+            else:
+                # BusyBox chooses its program by argv[0], not by its own name.
+                busybox = _is_bundled_busybox(resolved_exe)
+                ran = await run_recorded(
                     full_command,
+                    context=context,
+                    timeout=timeout,
                     cwd=cwd,
                     env=env,
-                    timeout=_wait_timeout(timeout),
-                    max_output_bytes=self.config.max_output or None,
-                    **place,
+                    **({"executable": resolved_exe} if busybox else {}),
                 )
-                output = (result.get("stdout", b"") + result.get("stderr", b"")).decode(
-                    "utf-8", errors="replace"
-                )
-                exit_code = int(result.get("returncode") or 0)
-                if result.get("timed_out"):
-                    return ToolResult(
-                        output=output,
-                        error=timed_out("Command", timeout, began),
-                        exit_code=-1,
-                        metadata=_shell_metadata(
-                            None, shell_type, resolved_exe, env, timeout
-                        ),
-                    )
-            else:
-                output_path, output_handle = _create_output_file()
-                if report is not None:
-                    report(output_path)
-
-                popen_kwargs: dict[str, Any] = {
-                    "stdout": output_handle,
-                    "stderr": subprocess.STDOUT,
-                    "cwd": cwd,
-                    "env": env,
-                }
-                # BusyBox chooses its program by argv[0], not by its own name.
-                if _is_bundled_busybox(resolved_exe):
-                    popen_kwargs["executable"] = resolved_exe
-                process = await start_process_tree(
-                    *full_command,
-                    **popen_kwargs,
-                )
-
-                if output_handle is not None:
-                    output_handle.close()
-                    output_handle = None
-
-                try:
-                    await asyncio.wait_for(
-                        process.wait(), timeout=_wait_timeout(timeout)
-                    )
-                except asyncio.TimeoutError:
-                    await terminate_process_tree(process)
-                    output = _read_output_file(output_path)
-                    return ToolResult(
-                        output=output,
-                        error=timed_out("Command", timeout, began),
-                        exit_code=-1,
-                        metadata=_shell_metadata(
-                            output_path, shell_type, resolved_exe, env, timeout
-                        ),
-                    )
-                except asyncio.CancelledError:
-                    await terminate_process_tree(process)
-                    raise
-
-                output = _read_output_file(output_path)
-                exit_code = process.returncode or 0
-
-            logger.debug(
-                "Command completed",
-                exit_code=exit_code,
-                output_length=len(output),
-            )
-
-            return ToolResult(
-                output=with_input_note(command, output, exit_code),
-                exit_code=exit_code,
-                error=(
-                    None if exit_code == 0 else f"Command exited with code {exit_code}"
-                ),
-                metadata=_shell_metadata(
-                    output_path, shell_type, resolved_exe, env, timeout
-                ),
-            )
-
-        except (FileNotFoundError, PermissionError) as e:
-            if output_handle is not None:
-                output_handle.close()
-                output_handle = None
-            _remove_output_file(output_path)
-            output_path = None
-            if isinstance(e, FileNotFoundError):
-                return ToolResult(error=f"Shell not found: {resolved_exe or spec_exe}")
+        except FileNotFoundError:
+            return ToolResult(error=f"Shell not found: {resolved_exe or spec_exe}")
+        except PermissionError:
             return ToolResult(error="Permission denied")
         except asyncio.CancelledError:
-            if output_handle is not None:
-                output_handle.close()
-                output_handle = None
-            # what a stopped command had written stays readable through its job
-            if report is None or not _has_output(output_path):
-                _remove_output_file(output_path)
-            output_path = None
             logger.info("Command cancelled", shell=shell_type, command=command[:100])
             raise
         except Exception as e:
             logger.error("Command execution failed", error=str(e))
-            if process is not None:
-                await terminate_process_tree(process)
-            error_output = (
-                _read_output_file(output_path)
-                if output_path and output_path.exists()
-                else ""
-            )
+            return ToolResult(error=str(e), metadata=metadata() | refusal_metadata(e))
+
+        if ran.timed_out:
             return ToolResult(
-                output=error_output,
-                error=str(e),
-                metadata=_shell_metadata(
-                    output_path, shell_type, resolved_exe, env, timeout
-                )
-                | refusal_metadata(e),
+                output=ran.output,
+                error=timed_out("Command", timeout, began),
+                exit_code=-1,
+                metadata=metadata(ran.path),
             )
-        finally:
-            if output_handle is not None:
-                output_handle.close()
+        code = ran.exit_code
+        logger.debug("Command completed", exit_code=code, output_length=len(ran.output))
+        return ToolResult(
+            output=with_note_on_failure(command, ran.output, code),
+            exit_code=code,
+            error=None if code == 0 else f"Command exited with code {code}",
+            metadata=metadata(ran.path),
+        )
 
 
 # Preserve the public class name used by existing configurations.

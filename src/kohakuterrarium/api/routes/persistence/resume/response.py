@@ -48,6 +48,7 @@ def build_single_remote_response(
             "name": name,
             "config_path": meta.get("config_path", ""),
             "pwd": meta.get("pwd", ""),
+            "created_at": meta.get("created_at"),
             "on_node": on_node,
             "resumed_from": str(path),
             "remote_session_path": remote_session_path,

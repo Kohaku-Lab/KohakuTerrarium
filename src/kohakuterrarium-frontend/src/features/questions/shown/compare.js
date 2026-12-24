@@ -1,7 +1,7 @@
 /** What is new in a shown file since the version of the question before. Pure functions. */
 
 import { parsePatch } from "@/design/diff/diffLines"
-import { lineDiff } from "@/features/session/model/debug/debugModel"
+import { lineDiff } from "@/design/diff/lineDiff"
 
 const CONTEXT = 3
 

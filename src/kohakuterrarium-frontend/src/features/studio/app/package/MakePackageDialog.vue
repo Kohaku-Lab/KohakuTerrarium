@@ -29,7 +29,7 @@
 
       <footer class="kt-v2-line shrink-0 border-t px-5 py-3 flex items-center gap-2">
         <span class="flex-1 min-w-0 kt-text-caption text-coral break-words" role="alert" data-test="package-error">{{ error }}</span>
-        <button type="button" class="h-8 px-4 rounded-lg kt-text-body text-warm-600 dark:text-warm-300 hover:bg-warm-100 dark:hover:bg-warm-800 disabled:opacity-50" :disabled="making" data-test="package-close" @click="close">{{ made ? t("studio.common.close") : t("lab.new.cancel") }}</button>
+        <button type="button" class="h-8 px-4 rounded-lg kt-text-body text-warm-600 dark:text-warm-300 hover:bg-warm-200/60 dark:hover:bg-warm-800 disabled:opacity-50" :disabled="making" data-test="package-close" @click="close">{{ made ? t("studio.common.close") : t("lab.new.cancel") }}</button>
         <button v-if="made" type="button" :class="PRIMARY" data-test="package-open" @click="open">{{ t("studioApp.away.open") }}</button>
         <button v-else type="button" :class="PRIMARY" :disabled="!canMake" data-test="package-submit" @click="submit">{{ t("studioApp.away.submit") }}</button>
       </footer>

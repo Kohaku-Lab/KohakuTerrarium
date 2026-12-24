@@ -3,7 +3,7 @@
  * answered yet. A connection that ends may take them along, so they are sent
  * again over the next one; the server takes a message in once, by its
  * `event_id`. One that never gets through stands in the queue as not sent.
- * What is said before a session's first connection is open waits here for it.
+ * What is said while there is no connection waits here for the next one.
  * This device keeps each until it is answered: one whose page was closed
  * before that stands as not sent when the session is opened again.
  *
@@ -13,6 +13,7 @@
 import { markRaw } from "vue"
 
 import { keepWork, readKept } from "@/platform/prefs/keptWork"
+import { serverSilent } from "@/platform/ws/serverSilent"
 
 // A server that starts again needs a while until its sessions are back.
 const MOST_TRIES = 20
@@ -40,17 +41,19 @@ export const unansweredActions = {
     this._unanswered ??= markRaw(new Map())
     const entry = { tab, payload, at: Date.now(), socket: null, tries: 0 }
     const waits = [...this._unanswered.values()].some(
-      (one) => !one.unsent && one.socket !== this._ws,
+      (one) => !one.unsent && !one.held && one.socket !== this._ws,
     )
     this._unanswered.set(payload.event_id, entry)
     keep(unsentKeyFor(this._instanceId), entry)
-    if (!waits && this._ws?.readyState === WebSocket.OPEN) this._try(entry)
+    if (!waits && !serverSilent.value && this._ws?.readyState === WebSocket.OPEN) this._try(entry)
   },
 
   _try(entry) {
     entry.socket = this._ws
     entry.tries += 1
-    this._ws.send(JSON.stringify(entry.payload))
+    const frame = JSON.stringify(entry.payload)
+    this._ws.send(frame)
+    this._socketWatch?.sent(frame.length)
   },
 
   /** Forget a message: the server has it, or the user took it back. */
@@ -76,7 +79,10 @@ export const unansweredActions = {
       ...(this.waitingByTab[tab] || []).map((item) => item.id),
     ])
     for (const [eventId, entry] of [...this._unanswered])
-      if (entry.tab === tab && arrived.has(eventId)) this._settle(eventId)
+      if (entry.tab === tab && arrived.has(eventId)) {
+        this._settle(eventId)
+        if (this._queuedRow(tab, eventId)?.awaitsLink) this._dropQueued(tab, eventId)
+      }
   },
 
   /** Over a new connection whose history is loaded: send what no server answered. */
@@ -86,7 +92,7 @@ export const unansweredActions = {
       this._settleArrived(tab)
     for (const [eventId, entry] of [...(this._unanswered || [])]) {
       if (entry.unsent) this._leaveUnsent(eventId, entry)
-      else if (entry.socket === this._ws) continue
+      else if (entry.held || entry.socket === this._ws) continue
       else if (entry.tries < MOST_TRIES) this._try(entry)
       else this._leaveUnsent(eventId, entry)
     }
@@ -114,6 +120,17 @@ export const unansweredActions = {
       if (entry.socket === this._ws) this._leaveUnsent(eventId, entry)
   },
 
+  /** The server is silent: what it did not answer shows that it waits for the connection. */
+  _holdUnanswered() {
+    for (const [eventId, entry] of this._unanswered || []) {
+      if (entry.unsent) continue
+      const row = this._queuedRow(entry.tab, eventId)
+      if (row) row.awaitsLink = true
+      else if (this._moveToQueue(eventId, entry, { awaitsLink: true }))
+        this.processingByTab[entry.tab] = false
+    }
+  },
+
   /** Show a message as not sent; the user sends it again or takes it back. */
   _leaveUnsent(eventId, entry) {
     entry.unsent = true
@@ -124,14 +141,22 @@ export const unansweredActions = {
       left.cancelling = false
       return
     }
+    this._moveToQueue(eventId, entry, { unsent: true, awaitsLink: false })
+  },
+
+  /** Put the message above the composer, marked with `mark`; true when it stood in the conversation. */
+  _moveToQueue(eventId, entry, mark) {
+    const own = (row) => row.eventId === eventId
+    const queue = this.queuedMessagesByTab[entry.tab] || []
     const row = queue.find(own) || (this.messagesByTab[entry.tab] || []).find(own)
-    this._removeUnacceptedInput(entry.tab, eventId)
+    const stood = this._removeUnacceptedInput(entry.tab, eventId)
     const typed = { typed_at: entry.at / 1000, content: entry.payload.content }
     const shown = row || this._waitingRow(entry.tab, { ...typed, event_id: eventId })
     this.queuedMessagesByTab[entry.tab] = [
       ...queue.filter((one) => !own(one)),
-      { ...shown, queued: true, queuedTab: entry.tab, unsent: true },
+      { ...shown, queued: true, queuedTab: entry.tab, ...mark },
     ]
+    return stood
   },
 
   /** Send a message this page kept as not sent; false when it kept none with this id. */
@@ -145,6 +170,14 @@ export const unansweredActions = {
     return true
   },
 
+  /** Keep a message from being sent while the user changes it. */
+  holdUnsent(eventId, held) {
+    const entry = this._unanswered?.get(eventId)
+    if (!entry) return
+    entry.held = held
+    if (!held && this._historyLoaded && !serverSilent.value) this._sendUnanswered()
+  },
+
   /** Give a message another content; true when it is kept as not sent. */
   _changeKept(eventId, content) {
     const entry = this._unanswered?.get(eventId)
@@ -152,7 +185,7 @@ export const unansweredActions = {
       entry.payload.content = content
       keep(unsentKeyFor(this._instanceId), entry)
     }
-    return !!entry?.unsent
+    return !!entry && (entry.unsent || !entry.tries)
   },
 
   /** Send a message no more; true when no server can have it. */
@@ -165,6 +198,8 @@ export const unansweredActions = {
   _forgetSentInputs() {
     this._sentInputIds?.clear()
     this._unanswered?.clear()
+    this._answers?.clear()
+    this.answersOut = {}
     this._forgetQueueChanges()
   },
 }

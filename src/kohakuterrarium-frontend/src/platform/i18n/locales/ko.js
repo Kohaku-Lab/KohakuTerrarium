@@ -199,6 +199,7 @@ export default {
   "settings.prefs.notificationPermission.granted": "허용됨",
   "settings.prefs.notificationPermission.denied": "차단됨",
   "settings.prefs.notificationPermission.unsupported": "사용 불가",
+  "settings.prefs.notificationPermission.homescreen": "홈 화면에 추가 필요",
   "settings.prefs.notificationPermission.desktop": "데스크톱 앱",
   "settings.prefs.notificationPermissionHint.default":
     "시스템 알림을 보내려면 브라우저의 명시적 허용이 필요합니다.",
@@ -207,6 +208,8 @@ export default {
     "알림이 차단되었습니다. 브라우저 사이트 설정에서 허용하세요.",
   "settings.prefs.notificationPermissionHint.unsupported":
     "이 환경에서는 시스템 알림을 사용할 수 없습니다.",
+  "settings.prefs.notificationPermissionHint.homescreen":
+    "iPhone과 iPad의 Safari에서는 홈 화면에 추가한 페이지만 알림을 표시합니다. 공유를 누르고 ‘홈 화면에 추가’를 선택한 뒤 거기서 KT를 여세요.",
   "settings.prefs.notificationPermissionHint.desktop":
     "kt app에서는 브라우저 시스템 알림을 사용할 수 없습니다. 아래의 데스크톱 창 알림을 사용하세요.",
   "settings.prefs.dynamicTitle": "동적 창 제목",
@@ -442,9 +445,6 @@ export default {
 
   "chat.inlineUi.copy": "복사",
   "chat.inlineUi.copied": "복사됨",
-  "chat.inlineUi.openLink": "이 링크를 열까요?",
-  "chat.inlineUi.open": "열기",
-  "chat.inlineUi.cancel": "취소",
   "chat.inlineUi.check": "확인",
   "chat.inlineUi.correct": "정답",
   "chat.inlineUi.wrong": "아쉬워요. 정답은 {answer}입니다.",
@@ -480,6 +480,8 @@ export default {
   "chat.processingRecoveryBg": "KohakUwUing... (모델 연결 복구 중… + 백그라운드 {n}개)",
   "chat.processingRetry": "KohakUwUing... (재시도 대기 중…)",
   "chat.processingRetryBg": "KohakUwUing... (재시도 대기 중… + 백그라운드 {n}개)",
+  "chat.processingLoading": "KohakUwUing... (서버가 모델을 불러오는 중…)",
+  "chat.processingLoadingBg": "KohakUwUing... (서버가 모델을 불러오는 중… + 백그라운드 {n}개)",
   "chat.processingStreaming": "KohakUwUing... (스트리밍 중)",
   "chat.processingStreamingBg": "KohakUwUing... (스트리밍 중 + 백그라운드 {n}개)",
   "chat.writingCanvas": "캔버스에 쓰는 중… {size}",
@@ -518,12 +520,25 @@ export default {
   "app.notLoaded":
     "{host}에서 불러올 수 없습니다. 페이지는 네트워크가 없고 정해진 호스트만 쓸 수 있습니다.",
   "app.errorTold": "크리처도 이 오류를 봅니다.",
+  "app.notAllowed": "{hosts}은(는) 허용된 호스트가 아니어서 불러오지 않았습니다.",
+  "app.allowHere": "여기서 허용",
+  "app.allowAlways": "항상 허용",
+  "app.allowHint": "이 페이지는 {hosts}에서 그림, 스타일, 글꼴, 스크립트를 불러올 수 있습니다",
+  "app.allowAlwaysHint":
+    "모든 페이지가 {hosts}에서 그림, 스타일, 글꼴, 스크립트를 불러올 수 있습니다",
+  "app.hosts": "모든 페이지가 불러올 수 있는 호스트",
+  "app.hostsHint":
+    "페이지 위에서 허용한 호스트입니다. 페이지는 여기에서 그림, 스타일, 글꼴, 스크립트를 불러올 수 있습니다.",
+  "app.hostRemove": "제거",
   "app.dismiss": "닫기",
-  "app.openLinkTitle": "앱의 링크를 열까요?",
-  "app.open": "열기",
-  "app.cancel": "취소",
   "chat.processingWaitingBg": "KohakUwUing... (백그라운드 {n}개 대기 중)",
   "chat.row.serverRestarted": "서버가 다시 시작되었습니다. 크리처가 이어서 진행합니다.",
+  "chat.answerEnded": "질문이 끝나 보내지 않음",
+  "chat.answerEndedHint": "답변을 보내지 않았습니다. KT에 연결할 수 없는 동안 질문이 끝났습니다.",
+  "question.takeBack": "답변 취소",
+  "remote.silentUnsent": "전송 대기 {n}건.",
+  "chat.awaitsLink": "연결되면 보냄",
+  "chat.awaitsLinkHint": "KT가 지금 응답하지 않습니다. 응답하는 대로 자동으로 보냅니다.",
   "chat.unsent": "보내지 않음",
   "chat.unsentHint": "이 메시지는 크리처에게 전달되지 않았습니다. 보내거나 거둬들이세요.",
   "chat.unsentSend": "이 메시지 보내기",
@@ -698,7 +713,7 @@ export default {
     "크리처 {n}개가 {name}에서 분리됩니다. 기록은 세션 파일에 남습니다.",
   "graph.confirm.stopSession": "{name} 세션을 중지할까요?",
   "graph.confirm.stopSessionBody":
-    "크리처 {n}개가 모두 중지됩니다. 세션은 나중에 재개할 수 있습니다.",
+    "아직 작업 중인 크리처가 있습니다. {n}개가 모두 중지됩니다. 세션은 나중에 재개할 수 있습니다.",
   "graph.action.remove": "제거",
   "graph.action.stopSession": "세션 중지",
   "graph.action.cancel": "취소",
@@ -958,11 +973,6 @@ export default {
   "studio.newModule.create": "생성",
   "studio.newModule.creating": "생성 중…",
   "studio.newModule.created": "{kind}/{name} 스캐폴드를 생성했습니다",
-  "studio.newModule.manifestSyncTitle": "kohaku.yaml에 추가할까요?",
-  "studio.newModule.manifestSyncBody": ({ kind, name }) =>
-    `${kind}/${name}을(를) 워크스페이스의 kohaku.yaml에 추가해 다른 크리처와 카탈로그에서 찾을 수 있게 할까요? 기존 항목과 주석은 보존됩니다.`,
-  "studio.newModule.manifestSyncConfirm": "kohaku.yaml에 추가",
-  "studio.newModule.manifestSyncCancel": "건너뛰기",
   "studio.newModule.manifestSyncAdded": ({ name }) => `${name}을(를) kohaku.yaml에 추가했습니다`,
   "studio.newModule.manifestSyncAlready": ({ name }) => `${name}은(는) 이미 kohaku.yaml에 있습니다`,
 
@@ -1325,11 +1335,10 @@ export default {
   "cluster.settings.headers.actions": "작업",
   "cluster.settings.disconnect": "연결 끊기",
   "cluster.settings.disconnectConfirm":
-    "{node}의 연결을 끊을까요? 그 컴퓨터는 유효한 토큰으로 다시 연결할 수 있습니다.",
+    "{node}에서 아직 작업 중인 크리처가 있습니다. 그래도 연결을 끊을까요? 그 컴퓨터는 유효한 토큰으로 다시 연결할 수 있습니다.",
   "cluster.settings.disconnected": "{node} 연결을 끊었습니다",
   "cluster.settings.block": "차단",
-  "cluster.settings.blockConfirm":
-    "{node}을(를) 차단할까요? 차단을 풀기 전에는 이 컴퓨터가 다른 이름으로도 참여할 수 없습니다.",
+  "cluster.settings.blockNote": "차단을 풀기 전에는 다른 이름으로도 참여할 수 없습니다.",
   "cluster.settings.blocked": "{node}을(를) 차단했습니다",
   "cluster.settings.isBlocked": "차단됨",
   "cluster.settings.unblock": "차단 해제",
@@ -1481,7 +1490,8 @@ export default {
   "shell.rail.closeInspector": "인스펙터 닫기",
   "shell.rail.detachAll": "이 세션의 탭 닫기",
   "shell.rail.endConversation": "세션 종료",
-  "shell.rail.endConfirm": "이 세션을 종료할까요? 나중에 기록에서 이어서 할 수 있습니다.",
+  "shell.rail.endConfirm":
+    "아직 작업 중인 크리처가 있습니다. 그래도 이 세션을 종료할까요? 나중에 기록에서 이어서 할 수 있습니다.",
   "shell.rail.endError": "세션을 종료하지 못했습니다",
   "shell.rail.commandPalette": "검색과 명령 (Cmd/Ctrl+K)",
   "shell.rail.themeToLight": "밝은 모드로 전환",

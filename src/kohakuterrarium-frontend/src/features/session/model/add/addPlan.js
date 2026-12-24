@@ -40,9 +40,22 @@ export function emptyAddForm(kind = "creature") {
     newChannels: [],
     outputTo: "",
     inputsFrom: [],
+    // Another machine than that of the session, and its folder to work in.
+    machine: "",
+    pwd: "",
     listeners: [],
     senders: [],
   }
+}
+
+/** The channel that brings a creature of another machine into a session without one. */
+const TEAM = "team"
+
+/** The channels a creature on another machine starts with: those chosen, else one of the session, else a new one. */
+export function joinedChannels(form, channels = []) {
+  if (form.listen.length || form.send.length) return {}
+  if (channels.length) return { listen: [channels[0]], send: [channels[0]] }
+  return { newChannels: [TEAM], listen: [TEAM], send: [TEAM] }
 }
 
 const isCreatureKind = (kind) => kind === "creature" || kind === "inline"
@@ -79,6 +92,9 @@ export function validateAddForm(form, ctx = {}) {
     ) {
       errors.newChannels = "add.err.unknownChannel"
     }
+    if (form.machine && !form.pwd.trim()) errors.pwd = "add.err.pwdRequired"
+    if (form.machine && !form.listen.length && !form.send.length)
+      errors.newChannels = "add.err.joinsByChannel"
     if (form.outputTo && !creatures.has(form.outputTo)) errors.outputTo = "add.err.unknownTarget"
     if (form.inputsFrom.some((c) => !creatures.has(c))) errors.inputsFrom = "add.err.unknownTarget"
   } else if (form.kind === "terrarium") {
@@ -102,6 +118,8 @@ export function validateAddForm(form, ctx = {}) {
  * first, so a config the server rejects leaves nothing behind; channel
  * membership is wired after the add so every session kind takes it. The
  * `creatures` of the session join a channel that comes with the creature.
+ * One on another machine starts there (startThere {body}) and comes into the
+ * session by its first channel (join {channel, direction}).
  */
 export function buildAddPlan(form, creatures = []) {
   const steps = []
@@ -110,7 +128,11 @@ export function buildAddPlan(form, creatures = []) {
     const body = { name }
     if (form.kind === "creature") body.config_path = form.configPath.trim()
     else body.config_yaml = form.configYaml
-    steps.push({ op: "addCreature", body })
+    steps.push(
+      form.machine
+        ? { op: "startThere", body: { ...body, pwd: form.pwd.trim(), on_node: form.machine } }
+        : { op: "addCreature", body },
+    )
     for (const ch of usedNewChannels(form))
       steps.push(
         { op: "addChannel", name: ch, description: "" },
@@ -118,10 +140,11 @@ export function buildAddPlan(form, creatures = []) {
           creatures.map((creature) => ({ op: "wire", creature, channel: ch, direction })),
         ),
       )
-    for (const ch of form.listen)
-      steps.push({ op: "wire", creature: NEW, channel: ch, direction: "listen" })
-    for (const ch of form.send)
-      steps.push({ op: "wire", creature: NEW, channel: ch, direction: "send" })
+    const own = DIRECTIONS.flatMap((direction) =>
+      form[direction].map((channel) => ({ op: "wire", creature: NEW, channel, direction })),
+    )
+    if (form.machine && own.length) own[0] = { ...own[0], op: "join" }
+    steps.push(...own)
     if (form.outputTo) steps.push({ op: "addOutput", from: NEW, to: form.outputTo })
     for (const src of form.inputsFrom) steps.push({ op: "addOutput", from: src, to: NEW })
   } else if (form.kind === "terrarium") {
@@ -142,11 +165,11 @@ export function toldSteps(steps) {
   const told = []
   for (const step of steps) {
     const { creature, ...wire } = step
-    const same = (one) =>
-      step.op === "wire" && one.channel === step.channel && one.direction === step.direction
+    const wires = ["wire", "join"].includes(step.op)
+    const same = (one) => wires && one.channel === step.channel && one.direction === step.direction
     const earlier = told.find(same)
     if (earlier) earlier.creatures.push(creature)
-    else told.push(step.op === "wire" ? { ...wire, creatures: [creature] } : step)
+    else told.push(wires ? { ...wire, op: "wire", creatures: [creature] } : step)
   }
   return told
 }

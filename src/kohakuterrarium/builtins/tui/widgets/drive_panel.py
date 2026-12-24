@@ -199,7 +199,7 @@ class DriveScreen(ModalScreen[None]):
         Binding("f", "cycle_filter", "Filter", show=True),
         Binding("v", "cycle_scope", "Scope", show=True),
         Binding("m", "cycle_creature", "Creature", show=True),
-        Binding("n", "new_goal", "New goal", show=True),
+        Binding("n", "new_goal", "New Drive", show=True),
     ]
 
     def __init__(
@@ -238,7 +238,7 @@ class DriveScreen(ModalScreen[None]):
                 with TabPane("Settings", id="drive-settings"):
                     yield DriveSettingsPane(get_engine=lambda: self._engine)
             yield Static(
-                "↑↓ select · f filter · v scope · m creature · n new goal · "
+                "↑↓ select · f filter · v scope · m creature · n new drive · "
                 "f5 reload · esc close",
                 classes="drive-hint",
             )
@@ -502,7 +502,7 @@ class DriveScreen(ModalScreen[None]):
             self.run_worker(self._create_goal(text), exclusive=False)
 
     async def _create_goal(self, objective: str) -> None:
-        """Create a manual goal assigned to the scoped creature."""
+        """Create a manual drive assigned to the scoped creature."""
         if self._service is None:
             return
         status = self.query_one("#drive-status-line", Static)
@@ -533,7 +533,7 @@ class DriveScreen(ModalScreen[None]):
             )
             await self._reload()
             status.update(
-                f"goal created: {escape(view.record.drive_id)} (manual autonomy)"
+                f"drive created: {escape(view.record.drive_id)} (manual autonomy)"
             )
         except DriveError as exc:
             status.update(f"[red]{escape(str(exc))}[/red]")

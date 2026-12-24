@@ -27,6 +27,7 @@ class SetupFlow:
 
     def __init__(self) -> None:
         self._sources: Sources | None = None
+        self._beginning = asyncio.Lock()
 
     def needed(self) -> bool:
         """Whether setup should open by itself."""
@@ -64,8 +65,9 @@ class SetupFlow:
     ) -> dict[str, Any]:
         """The current state for a screen; ``search`` looks for sources again."""
         if search:
-            if await asyncio.to_thread(self.begin):
-                await asyncio.to_thread(self._bring_creatures)
+            async with self._beginning:
+                if await asyncio.to_thread(self.begin):
+                    await asyncio.to_thread(self._bring_creatures)
             self._sources = await find_sources()
         return await asyncio.to_thread(
             lambda: view.build(state.load(), self._sources, lang=lang, here=here)

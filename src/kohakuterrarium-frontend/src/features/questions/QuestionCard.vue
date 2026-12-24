@@ -1,8 +1,9 @@
 <template>
   <button v-if="ending && !unfolded" type="button" class="kt-question-line kt-v2-line" :title="t('chat.widget.expand')" data-test="question-line" @click="unfolded = true">
     <span class="shrink-0" :class="mark" />
-    <span class="min-w-0 truncate">{{ spec.title }}</span>
+    <span class="min-w-0 max-w-1/2 truncate">{{ spec.title }}</span>
     <span class="min-w-0 flex-1 truncate text-warm-800 dark:text-warm-100" data-test="question-end">→ {{ ending }}</span>
+    <span v-if="resolution.waits" class="shrink-0 kt-text-caption text-warm-500" data-test="question-unsent">{{ t("chat.awaitsLink") }}</span>
     <span class="i-carbon-chevron-down shrink-0" />
   </button>
   <article v-else class="kt-question kt-v2-card" :class="{ 'is-waiting': !ending && spec.wait !== false, 'is-over': ending }" :data-test="`question-${widget.id}`">
@@ -10,12 +11,12 @@
       <span class="shrink-0 mt-[3px]" :class="mark" />
       <h4 class="m-0 min-w-0 flex-1 kt-text-emphasis font-semibold text-warm-800 dark:text-warm-100">{{ spec.title }}</h4>
       <span v-if="spec.number > 1" class="shrink-0 kt-text-caption text-warm-500" data-test="question-number">{{ t("pearl.version", { n: spec.number }) }}</span>
-      <button v-if="host?.open && canOpen" type="button" class="kt-question-tool" :title="t('question.openWhole')" :aria-label="t('question.openWhole')" data-test="question-open" @click="host.open(widget.id, '')"><span class="i-carbon-side-panel-open" /></button>
+      <button v-if="page?.open && canOpen" type="button" class="kt-question-tool" :title="t('question.openWhole')" :aria-label="t('question.openWhole')" data-test="question-open" @click="page.open(widget.id, '')"><span class="i-carbon-side-panel-open" /></button>
       <button v-if="ending" type="button" class="kt-question-tool" :title="t('chat.widget.minimize')" :aria-label="t('chat.widget.minimize')" @click="unfolded = false"><span class="i-carbon-chevron-up" /></button>
     </header>
     <p class="m-0 mt-0.5 mb-2 ml-6 kt-text-caption" :class="!ending && spec.wait !== false ? 'text-amber-shadow dark:text-amber-light' : 'text-warm-500'" data-test="question-state">{{ state }}</p>
     <QuestionText :spec="spec"><ShownList :items="ending ? shown : shown.filter((item) => !item.option)" @open="open" /></QuestionText>
-    <QuestionAnswer v-if="!ending && !away && !host?.reading" :id="widget.id" class="mt-3" pictures :spec="spec" @open="open" @answer="(action, values) => props.host.send(action, values)" />
+    <QuestionAnswer v-if="!ending && !away && !page?.reading" :id="widget.id" class="mt-3" pictures :spec="spec" @open="open" @answer="(action, values) => props.host.send(action, values)" />
     <AnswerGiven v-else-if="ending" class="mt-3" :spec="spec" :resolution="resolution" />
   </article>
 </template>
@@ -38,7 +39,7 @@ import { useI18n } from "@/platform/i18n/i18n"
 const props = defineProps({ widget: { type: Object, required: true }, host: { type: Object, required: true } })
 
 const { t } = useI18n()
-const host = useQuestionHost()
+const page = useQuestionHost()
 const unfolded = ref(false)
 const spec = computed(() => props.widget.spec || {})
 const resolution = computed(() => props.widget.resolution || {})
@@ -47,21 +48,21 @@ const ending = computed(() => endOf(spec.value, resolution.value, t))
 const shown = computed(() => allShown(spec.value))
 const canOpen = computed(() => shown.value.some((item) => item.kind === "file"))
 const mark = computed(() => {
-  const { repliedActionId, ended } = resolution.value
+  const { repliedActionId, ended, waits } = resolution.value
   if (!ending.value) return spec.value.wait === false ? "i-carbon-document-view text-iolite dark:text-iolite-light" : "i-carbon-help text-amber"
-  if (!repliedActionId || ended === "replaced") return "i-carbon-time"
+  if (!repliedActionId || ended === "replaced" || waits) return "i-carbon-time"
   return repliedActionId === "no" ? "i-carbon-close text-warm-500" : "i-carbon-checkmark text-sage"
 })
 const state = computed(() => {
-  if (ending.value) return t("interaction.answered")
+  if (ending.value) return t(resolution.value.waits ? "chat.awaitsLink" : "interaction.answered")
   if (away.value) return t("interaction.whenBack", { machine: away.value })
-  if (host?.reading) return t("question.reading")
+  if (page?.reading) return t("question.reading")
   return t(spec.value.wait === false ? "question.goesOn" : "question.waits")
 })
 
 function open(item) {
-  if (item.kind === "pearl" && host?.openPearl) host.openPearl(item)
-  else if (host?.open) host.open(props.widget.id, item.key)
+  if (item.kind === "pearl" && page?.openPearl) page.openPearl(item)
+  else if (page?.open) page.open(props.widget.id, item.key)
   else if (item.url) window.open(item.url, "_blank", "noopener")
 }
 </script>

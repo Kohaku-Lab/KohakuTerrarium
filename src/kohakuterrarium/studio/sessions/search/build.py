@@ -41,7 +41,7 @@ def index_status(path: Path) -> dict[str, Any]:
     - ``vec_blocks``     — vector-index block count
     - ``agents``         — list of agent names that have events to index
     """
-    store = SessionStore(path)
+    store = SessionStore.open_to_read(path)
     try:
         return index_status_of(store)
     finally:
@@ -73,27 +73,6 @@ def index_status_of(store: SessionStore) -> dict[str, Any]:
         }
     finally:
         history.close()
-
-
-def index_status_quick(path: Path) -> bool:
-    """Cheap probe — does ``path`` have a vector index?
-
-    Used by the saved-session listing so the row shows a "Build /
-    Rebuild" affordance without paying for a full meta read per row.
-    Opens the store, reads only the ``vec_dimensions`` state key,
-    closes.
-    """
-    store = SessionStore(path)
-    try:
-        history = HistoryIndex(str(path), embedder=None)
-        try:
-            return (
-                history.has_vectors and (history.get_stats().get("vec_blocks") or 0) > 0
-            )
-        finally:
-            history.close()
-    finally:
-        store.close(update_status=False)
 
 
 def _report_agent(
@@ -252,4 +231,4 @@ def build_index(
         store.close(update_status=False)
 
 
-__all__ = ["index_status", "index_status_quick", "build_index"]
+__all__ = ["index_status", "build_index"]

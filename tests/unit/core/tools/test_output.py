@@ -650,3 +650,10 @@ class TestTruncateRemainingFitsWithinBudget:
 
 
 # ── _render_image_placeholder no-URL description-only (line 320) ──
+
+
+@pytest.mark.parametrize(("tool", "end_kept"), [("bash", True), ("read", False)])
+def test_the_end_of_a_long_command_output_is_kept(tool, end_kept):
+    text = "first line\n" + "progress\n" * 5000 + "3 failed: test_box\n"
+    output = normalize_tool_output(text, max_output=2000, tool_name=tool).output
+    assert "first line" in output and ("3 failed: test_box" in output) is end_kept

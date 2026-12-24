@@ -105,6 +105,15 @@ class TestPrepare:
         err = capsys.readouterr().err
         assert "100.0%" in err and "9.9.9 is installed" in err
 
+        damaged = _paths.site_packages_dir(_paths.version_dir("9.9.9"))
+        (damaged / "kohakuterrarium" / "__init__.py").unlink()
+        monkeypatch.setenv("KT_LAUNCHER_TERMINAL", "1")
+        again = bootloader.prepare(["--reset-runtime"])
+        assert again.done is True and again.exit_code == 0
+        assert (damaged / "kohakuterrarium" / "__init__.py").is_file()
+        err = capsys.readouterr().err
+        assert "100.0%" in err and "9.9.9 is installed" in err
+
         refused = bootloader.prepare(["--install", "--feed-url", "http://example.com"])
         assert refused.done is True and refused.exit_code == 2
         # loopback over http is a local mirror: taken

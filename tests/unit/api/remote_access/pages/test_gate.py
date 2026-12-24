@@ -116,7 +116,7 @@ def test_the_refusal_can_be_read_and_says_what_to_do(make):
         assert client.options("/api/settings/keys", headers=asks).status_code == 200
 
 
-def test_a_paired_page_does_everything_but_let_others_in(make):
+def test_a_paired_page_does_everything_and_lets_others_in(make):
     with make() as client:
         page = _pair(client)
         assert client.get("/api/settings/keys", headers=page).status_code == 200
@@ -126,14 +126,15 @@ def test_a_paired_page_does_everything_but_let_others_in(make):
         assert asked["page"] == SITE and not asked["at_computer"]
         assert asked["device"]["name"] == "Windows, Chrome"
 
-        # It may show a code; the answer stays at the computer.
+        # It may show a code and answer who brings it.
         code = client.post(f"{BASE}/pages/code", json={}, headers=page).json()
         code = code["pages"]["code"]["text"]
         other = {"Origin": "https://other.example"}
         client.post(f"{BASE}/pages/start", json={"code": code}, headers=other)
         request = client.get(BASE, headers=page).json()["request"]
         path = f"{BASE}/requests/{request['id']}"
-        assert client.post(path, json={"allow": True}, headers=page).status_code == 403
+        assert _refused(client.post(path, json={"allow": True}, headers=other))
+        assert client.post(path, json={"allow": True}, headers=page).status_code == 200
 
 
 def test_a_key_is_good_for_its_website_only_and_until_it_is_removed(make):

@@ -31,7 +31,11 @@ from kohakuterrarium.core.compact.text import (
     summary_input,
     what_follows,
 )
-from kohakuterrarium.core.compact.window import mandatory_tokens, request_tokens
+from kohakuterrarium.core.compact.window import (
+    mandatory_tokens,
+    request_tokens,
+    unreported_tokens,
+)
 from kohakuterrarium.core.compact.writing import SummaryWriting
 from kohakuterrarium.core.compact.arguments import after_compact
 from kohakuterrarium.core.config.check.limits import compact_mistakes
@@ -170,9 +174,11 @@ class CompactManager:
     def should_compact(self, prompt_tokens: int = 0) -> bool:
         """Check if compaction should be triggered.
 
-        Uses prompt_tokens from the last LLM call. Token-based only,
-        no character estimation fallback.
+        Uses prompt_tokens from the last LLM call; the size is estimated only
+        for a service that never tells it.
         """
+        if prompt_tokens <= 0:
+            prompt_tokens = unreported_tokens(self._controller)
         if prompt_tokens > 0:
             self._smallest = min(self._smallest, prompt_tokens)
         if not self.config.enabled or self.is_compacting:

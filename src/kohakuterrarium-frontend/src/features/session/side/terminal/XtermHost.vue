@@ -18,6 +18,7 @@ import "@xterm/xterm/css/xterm.css"
 import { useThemeStore } from "@/platform/theme/theme"
 import { useShellKind } from "@/platform/device/useShellKind"
 import { terminalTheme } from "@/features/session/side/terminal/terminalTheme"
+import { useDensity } from "@/platform/device/useDensity"
 import { openSocket } from "@/platform/ws/wsUrl"
 
 /**
@@ -46,6 +47,7 @@ const KEYS = [
 ]
 
 const theme = useThemeStore()
+const { isCompact } = useDensity()
 const { byFinger } = useShellKind()
 const termEl = ref(null)
 let term = null
@@ -53,6 +55,9 @@ let fit = null
 let ws = null
 let observer = null
 let disposed = false
+
+/** Whether keys go into `el` now, which a terminal that opens leaves alone. */
+const writes = (el) => Boolean(el?.matches?.("input, textarea, [contenteditable=true]"))
 
 function send(msg) {
   if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(msg))
@@ -121,6 +126,7 @@ onMounted(async () => {
     observer.observe(termEl.value)
   }
   connect()
+  if (!isCompact.value && !writes(document.activeElement)) term.focus()
 })
 
 watch(

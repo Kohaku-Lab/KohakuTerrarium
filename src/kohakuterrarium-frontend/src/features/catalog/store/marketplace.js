@@ -97,8 +97,8 @@ export const useMarketplaceStore = defineStore("marketplace", {
      * surface once that wiring lands.  Returns the answer, with the
      * package's name and notes; throws otherwise (caller handles toast).
      */
-    async install(spec) {
-      return await marketplaceAPI.install({ spec })
+    async install(spec, { onNode } = {}) {
+      return await marketplaceAPI.install({ spec, onNode })
     },
 
     async addSource({ url, alias = null }) {

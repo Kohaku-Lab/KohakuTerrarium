@@ -120,15 +120,15 @@ def test_open_ask_about_the_phone_and_close(served, monkeypatch, answer, paired)
 
 
 @pytest.mark.parametrize(
-    "answers, fails, said",
+    "terminal, fails, said",
     [
-        ([""], None, "Not downloaded."),
-        (["y"], "fingerprint_wrong", "not the published one"),
-        (["y"], None, "the tunnel gave no address"),
+        (True, "fingerprint_wrong", "not the published one"),
+        (True, None, "the tunnel gave no address"),
+        (False, None, "the tunnel gave no address"),
     ],
 )
-def test_the_program_of_a_way_is_downloaded_only_after_a_yes(
-    served, monkeypatch, capsys, answers, fails, said
+def test_the_program_of_a_way_is_named_and_downloaded(
+    served, monkeypatch, capsys, terminal, fails, said
 ):
     url, remote = served
     program = _Program(fails)
@@ -138,12 +138,11 @@ def test_the_program_of_a_way_is_downloaded_only_after_a_yes(
     program.place = launcher(remote.folder / "fake", "cloudflared")
     way.download.on_change = remote._note_change
     remote._ways[way.id] = way
-    monkeypatch.setattr(sys.stdin, "isatty", lambda: True, raising=False)
-    monkeypatch.setattr(builtins, "input", lambda _: answers.pop(0))
+    monkeypatch.setattr(sys.stdin, "isatty", lambda: terminal, raising=False)
     assert _run(url, "--way", "cloudflare-quick") == 1
-    assert said in capsys.readouterr().out and answers == []
-    assert program.present == (said == "the tunnel gave no address")
-    assert program.asked == (said != "Not downloaded.")
+    shown = capsys.readouterr().out
+    assert "56 MB" in shown and "cloudflare.com/website-terms" in shown
+    assert said in shown and program.asked and program.present == (fails is None)
 
 
 def test_a_fixed_address_is_set_up_by_answering(served, monkeypatch, capsys):
@@ -223,17 +222,6 @@ def test_public_requests_are_allowed_and_refused_again(served, capsys):
     assert "without a login (allow-public)" in capsys.readouterr().out
     assert _run(url, "refuse-public") == 0
     assert httpx.get(page, headers=public).status_code == 403
-
-
-def test_a_script_is_never_taken_for_a_yes(served, monkeypatch, capsys):
-    url, remote = served
-    program = _Program(None)
-    way = CloudflareQuickWay(remote.folder, ProgramDownload(program))
-    remote._ways[way.id] = way
-    monkeypatch.setattr(sys.stdin, "isatty", lambda: False, raising=False)
-    assert _run(url, "--way", "cloudflare-quick") == 1
-    assert "run this in a terminal" in capsys.readouterr().out
-    assert not program.asked
 
 
 def test_it_says_what_is_wrong(served, tmp_path, monkeypatch, capsys):

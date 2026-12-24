@@ -134,7 +134,7 @@ describe("DirectoryPickerDialog on another machine", () => {
     const input = wrapper.get('[data-testid="remote-workspace-path"]')
     expect(input.element.value).toBe("/worker/old")
     await input.setValue("/worker/new")
-    if (by === "enter") await input.trigger("keyup.enter")
+    if (by === "enter") await input.trigger("keydown.enter")
     else await button(wrapper, "selectHighlighted").trigger("click")
     expect(wrapper.emitted("pick")).toEqual([["/worker/new"]])
   })

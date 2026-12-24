@@ -105,9 +105,21 @@ def passage(text: str, words: list[str]) -> str:
 
 
 def _closest(text: str, words: list[str]) -> int:
-    """Where the first place begins that has the most different ``words``."""
-    longest_first = sorted(set(words), key=len, reverse=True)
-    found = re.compile("|".join(map(re.escape, longest_first)), re.IGNORECASE)
+    """Where the first place begins that has the most different ``words``.
+
+    A place with parts of words counts only when it has more of them.
+    """
+    any_word = "|".join(map(re.escape, sorted(set(words), key=len, reverse=True)))
+    whole, at = _densest(text, rf"(?<![a-z0-9])(?:{any_word})")
+    if whole == len(set(words)):
+        return at
+    parts, at_part = _densest(text, any_word)
+    return at_part if parts > whole else at
+
+
+def _densest(text: str, words: str) -> tuple[int, int]:
+    """How many different ``words``, a pattern, stand together at most, and where first."""
+    found = re.compile(words, re.IGNORECASE)
     near: deque[tuple[int, str]] = deque()
     held: Counter[str] = Counter()
     best, at = 0, 0
@@ -119,9 +131,7 @@ def _closest(text: str, words: list[str]) -> int:
             held[near.popleft()[1]] -= 1
         if (count := sum(map(bool, held.values()))) > best:
             best, at = count, near[0][0]
-        if best == len(longest_first):
-            break
-    return at
+    return best, at
 
 
 __all__ = ["MAX_CHARS", "passage", "read_words", "seen_text"]

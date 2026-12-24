@@ -50,7 +50,7 @@
 
         <div v-if="!readonly" class="flex items-center gap-2 flex-wrap">
           <KButton size="sm" @click="group.options.push({ name: '', patches: [] })"><span class="i-carbon-add" />{{ t("settings.models.variations.addOption") }}</KButton>
-          <el-input v-model="scaleText" size="small" class="!w-56" :placeholder="t('settings.models.variations.scalePlaceholder')" data-knob-scale @keyup.enter="applyScale" />
+          <el-input v-model="scaleText" size="small" class="!w-56" :placeholder="t('settings.models.variations.scalePlaceholder')" data-knob-scale @keydown.enter="applyScale" />
           <KButton size="sm" variant="ghost" :disabled="!scaleText.trim()" @click="applyScale">{{ t("settings.models.variations.addScale") }}</KButton>
         </div>
       </div>

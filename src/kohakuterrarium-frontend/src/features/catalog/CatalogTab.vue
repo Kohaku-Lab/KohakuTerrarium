@@ -13,7 +13,9 @@
         <span class="i-carbon-renew kt-text-body" :class="{ 'kohaku-pulse': loading }" />
       </button>
 
-      <button v-if="auth.mayChangeHost && activeTab === 'installed'" type="button" class="btn-secondary tight:order-2 !py-1 !px-2 !kt-text-body" :disabled="updatingAll || gitInstalled.length === 0" :title="gitInstalled.length === 0 ? t('library.updateAll.none') : t('library.updateAll.hint', { n: gitInstalled.length })" @click="onUpdateAll">
+      <SitePicker v-if="activeTab !== 'modules'" v-model="machine" :label="t('library.machine')" execution-target data-test="library-machine" />
+
+      <button v-if="auth.mayChangeHost && activeTab === 'installed' && !elsewhere" type="button" class="btn-secondary tight:order-2 !py-1 !px-2 !kt-text-body" :disabled="updatingAll || gitInstalled.length === 0" :title="gitInstalled.length === 0 ? t('library.updateAll.none') : t('library.updateAll.hint', { n: gitInstalled.length })" @click="onUpdateAll">
         <span class="i-carbon-renew kt-text-body mr-1" :class="{ 'kohaku-pulse': updatingAll }" />
         {{ t("library.updateAll") }}
       </button>
@@ -85,7 +87,7 @@
           {{ t("library.installedTitle") }}
           <span class="kt-text-caption font-normal text-warm-500"> ({{ currentList.length }}) </span>
         </h2>
-        <InstalledPackagesAccordion :packages="currentList" :marketplace-by-name="marketplaceByName" :updating-set="updatingSet" @update="onUpdate" @uninstall="onUninstall" @edit-files="onEditFiles" @open-studio="onOpenStudio" />
+        <InstalledPackagesAccordion :packages="currentList" :marketplace-by-name="marketplaceByName" :updating-set="updatingSet" :elsewhere="elsewhere" @update="onUpdate" @uninstall="onUninstall" @edit-files="onEditFiles" @open-studio="onOpenStudio" />
       </div>
     </div>
 
@@ -97,8 +99,8 @@
       <span v-if="marketplace.lastFetched">{{ t("library.refreshed", { time: relativeTime(marketplace.lastFetched, locale) }) }}</span>
     </div>
 
-    <InstallConfirmModal :open="installOpen" :pkg="pendingInstall" @close="installOpen = false" @installed="onInstalled" />
-    <InstallFromSourceModal :open="installFromSourceOpen" @close="installFromSourceOpen = false" @installed="onSourceInstalled" />
+    <InstallConfirmModal :open="installOpen" :pkg="pendingInstall" :on-node="target" @close="installOpen = false" @installed="onInstalled" />
+    <InstallFromSourceModal :open="installFromSourceOpen" :on-node="target" @close="installFromSourceOpen = false" @installed="onSourceInstalled" />
     <SourceListSettings :open="sourcesOpen" @close="sourcesOpen = false" />
     <PackageFilesDrawer v-model="filesOpen" :package-name="filesTarget" />
   </div>
@@ -117,6 +119,7 @@ import InstalledPackagesAccordion from "@/features/catalog/InstalledPackagesAcco
 import LibraryModules from "@/features/catalog/LibraryModules.vue"
 import SourceListSettings from "@/features/catalog/SourceListSettings.vue"
 import PackageFilesDrawer from "@/features/catalog/PackageFilesDrawer.vue"
+import SitePicker from "@/features/cluster/SitePicker.vue"
 import { packageName } from "@/features/catalog/packageName"
 import { usersOf } from "@/features/catalog/packageUse"
 import { useAuthStore } from "@/platform/hosts/auth"
@@ -132,7 +135,8 @@ import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
 import { relativeTime } from "@/platform/time/relativeTime"
 
 // ``tabRequest`` counts how often ``initialTab`` was asked for again.
-const props = defineProps({ initialTab: { type: String, default: "browse" }, tabRequest: { type: Number, default: 0 } })
+// ``initialMachine`` is the machine whose packages are shown first, this one without.
+const props = defineProps({ initialTab: { type: String, default: "browse" }, initialMachine: { type: String, default: "" }, tabRequest: { type: Number, default: 0 } })
 
 const emit = defineEmits(["view"])
 
@@ -141,10 +145,18 @@ const auth = useAuthStore()
 const marketplace = useMarketplaceStore()
 const { openWorkspace } = useStudioWorkspace()
 
+// The machine that the packages are on. The picker says "" when it left.
+const THIS_MACHINE = "_host"
+const machine = ref(props.initialMachine || THIS_MACHINE)
+const target = computed(() => machine.value || THIS_MACHINE)
+const elsewhere = computed(() => target.value !== THIS_MACHINE)
 const activeTab = ref(["browse", "installed", "modules"].includes(props.initialTab) ? props.initialTab : "browse")
 watch(
   () => props.tabRequest,
-  () => (activeTab.value = props.initialTab),
+  () => {
+    activeTab.value = props.initialTab
+    machine.value = props.initialMachine || THIS_MACHINE
+  },
 )
 watch(activeTab, (view) => emit("view", view))
 const modulesEl = ref(null)
@@ -252,10 +264,12 @@ const marketplaceByName = (name) => marketplace.byName(name)
 const listedAs = (pkg) => marketplaceByName(pkg.name) || marketplaceByName(pkg.manifest_name)
 
 async function loadInstalled() {
+  const onNode = target.value
   installedLoading.value = true
   installedError.value = ""
   try {
-    const data = await packagesAPI.list()
+    const data = await packagesAPI.list({ onNode })
+    if (onNode !== target.value) return
     if (Array.isArray(data)) {
       installed.value = data
     } else if (data && typeof data === "object") {
@@ -268,10 +282,11 @@ async function loadInstalled() {
       installed.value = []
     }
   } catch (err) {
+    if (onNode !== target.value) return
     installedError.value = err?.response?.data?.detail || err?.message || String(err)
     installed.value = []
   } finally {
-    installedLoading.value = false
+    if (onNode === target.value) installedLoading.value = false
   }
 }
 
@@ -308,7 +323,7 @@ async function onSourceInstalled({ notes = [] }) {
 
 async function onUninstall(pkg) {
   const { graphs = [] } = await runtimeGraphAPI.snapshot().catch(() => ({}))
-  const { running, needing } = usersOf(pkg, installed.value, graphs)
+  const { running, needing } = usersOf(pkg, installed.value, graphs, target.value)
   const lines = [t("library.uninstall.ask", { name: pkg.name })]
   if (running.length) lines.push(t("library.uninstall.running", { names: running.join(", ") }))
   if (needing.length) lines.push(t("library.uninstall.needed", { names: needing.join(", ") }))
@@ -323,7 +338,7 @@ async function onUninstall(pkg) {
     return
   }
   try {
-    const { notes } = await registryAPI.uninstall(pkg.name)
+    const { notes } = await registryAPI.uninstall(pkg.name, { onNode: target.value })
     await loadInstalled()
     tell(t("library.uninstall.done", { name: pkg.name }), notes)
   } catch (err) {
@@ -343,9 +358,10 @@ async function onUpdate(pkg) {
   next.add(pkg.name)
   updatingSet.value = next
   try {
+    const onNode = target.value
     // A copied one has no address to ask, but the marketplace may have it.
-    const listed = pkg.updates || pkg.lacks?.length ? null : listedAs(pkg)
-    const r = listed ? await marketplaceAPI.install({ spec: `@${listed.name}`, name: pkg.name }) : await registryAPI.update(pkg.name)
+    const listed = pkg.updates === false && !pkg.lacks?.length ? listedAs(pkg) : null
+    const r = listed ? await marketplaceAPI.install({ spec: `@${listed.name}`, name: pkg.name, onNode }) : await registryAPI.update(pkg.name, { onNode })
     await loadInstalled()
     if (r?.status === "newest") ElMessage.info(t("library.update.newest", { name: pkg.name }))
     else if (r?.status === "skipped") ElMessage.info(t("library.update.none", { name: pkg.name }))
@@ -409,6 +425,10 @@ watch(
 
 onMounted(() => {
   marketplace.fetch().catch(() => {})
+  loadInstalled()
+})
+watch(target, () => {
+  installed.value = []
   loadInstalled()
 })
 useServerChanged(["packages"], loadInstalled)

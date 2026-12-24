@@ -8,21 +8,14 @@ from typing import Any
 from kohakuterrarium.llm.discovery import is_chat_model
 from kohakuterrarium.llm.profiles import companies as providers
 from kohakuterrarium.studio.setup.detect.source import Source
+from kohakuterrarium.studio.setup.known_servers import PORTS
 from kohakuterrarium.utils.deferred import deferred_module
 
 httpx = deferred_module("httpx")
 
 _CONNECT_SECONDS = 0.3
 _ANSWER_SECONDS = 0.6
-# Where servers listen by default, and whose port it is. Several share the
-# others: 8000 vLLM and Rapid-MLX, 8080 MLX LM and older llama.cpp, 9931 llama.cpp.
-_ADDRESSES = {
-    "http://127.0.0.1:11434/v1": "ollama",
-    "http://127.0.0.1:1234/v1": "lmstudio",
-    "http://127.0.0.1:8000/v1": "",
-    "http://127.0.0.1:8080/v1": "",
-    "http://127.0.0.1:9931/v1": "",
-}
+_ADDRESSES = {f"http://127.0.0.1:{port}/v1": name for port, name in PORTS.items()}
 # ``owned_by`` of the model lists, in lower case.
 _OWNERS = (
     "rapid-mlx",

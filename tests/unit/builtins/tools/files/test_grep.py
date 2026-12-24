@@ -114,7 +114,9 @@ async def test_line_numbers_unicode_crlf_and_long_lines_across_batches(tmp_path)
 
     assert result.success
     assert result.output.startswith("20001: 你好 needle\n")
-    assert f"\n20002: {'x' * 2000} ... (truncated)" in result.output
+    shown = result.output.splitlines()[1]
+    assert shown.startswith("20002: ... x") and "xNEEDLE ... " in shown
+    assert len(shown) < 600
     assert "\n20003: needle" in result.output
     assert result.output.endswith("(3 matches in text.txt)")
 
@@ -178,7 +180,7 @@ async def test_empty_and_decoding_error_files(tmp_path):
     text = tmp_path / "encoding.txt"
     text.write_bytes(b"first\n\xffMATCH")
     matches = await _search_single_file(text, re.compile("MATCH"), tmp_path, 5)
-    assert matches == [{"file": "encoding.txt", "line": 2, "content": "\ufffdMATCH"}]
+    assert matches == [{"file": "encoding.txt", "line": 2, "content": "\u00ffMATCH"}]
     assert (
         await _search_single_file(tmp_path / "missing", re.compile("x"), tmp_path, 5)
         == []

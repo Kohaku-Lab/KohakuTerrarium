@@ -10,8 +10,11 @@
           {{ t("cluster.settings.disconnect") }}
         </el-dropdown-item>
         <el-dropdown-item command="block" data-control="machine.block" class="text-coral">
-          <span class="i-carbon-block-storage mr-1" />
-          {{ t("cluster.settings.block") }}
+          <span class="i-carbon-block-storage mr-1 mt-1.5 self-start shrink-0" />
+          <span class="w-52 whitespace-normal">
+            {{ t("cluster.settings.block") }}
+            <span class="block mb-1 kt-text-caption leading-snug text-warm-500" data-test="block-note">{{ t("cluster.settings.blockNote") }}</span>
+          </span>
         </el-dropdown-item>
       </el-dropdown-menu>
     </template>

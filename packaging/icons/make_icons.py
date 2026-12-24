@@ -22,6 +22,8 @@ DOCS_ASSETS = REPO / "docs" / "docs-assets"
 HICOLOR_SIZES = (16, 22, 24, 32, 48, 64, 128, 256, 512)
 ICO_SIZES = (16, 20, 24, 32, 40, 48, 64, 128, 256)
 FAVICON_SIZES = (16, 32, 48)
+# The page on the home screen: an iPhone or iPad, then Android.
+HOME_SCREEN_SIZES = (180, 192, 512)
 TRAY_SIZES = (16, 20, 24, 32, 40, 48, 64)
 # The entry types of an icns file: (type, pixels). The first two hold raw channels, the rest PNG.
 ICNS_ARGB = (("ic04", 16), ("ic05", 32))
@@ -58,6 +60,10 @@ MAC_TILE: str | None = "#b5dced"
 ADAPTIVE_SAFE = 66 / 108
 ADAPTIVE_BOTTOM = 94 / 108
 SPLASH_PART = 0.6
+# A system cuts its own shape out of a full tile; the head stays inside the circle of 80 %, the
+# lower end stands on the edge.
+HOME_SCREEN_TILE = MAC_TILE or "#b5dced"
+HOME_SCREEN_SAFE = 0.8
 
 
 def _source(name: str) -> Image.Image:
@@ -156,6 +162,13 @@ def round_icon(size: int) -> Image.Image:
 def adaptive_icon(size: int) -> Image.Image:
     """The foreground of an adaptive icon; its lower end lies outside every mask."""
     return in_circle(FIGURE, size, ADAPTIVE_SAFE, ADAPTIVE_BOTTOM)
+
+
+def home_screen_icon(size: int) -> Image.Image:
+    """The icon of the page on a home screen: a full tile, for the system to cut."""
+    out = Image.new("RGBA", (size, size), HOME_SCREEN_TILE)
+    out.alpha_composite(in_circle(FIGURE, size, HOME_SCREEN_SAFE, 1.0))
+    return out.convert("RGB")
 
 
 def mac_icon(size: int, tile: str | None = MAC_TILE) -> Image.Image:
@@ -273,6 +286,9 @@ def icon_files() -> dict[Path, bytes]:
     )
     favicon = png_bytes(within(BUST, 192, 0))
     files[WEB_PUBLIC / "favicon.png"] = files[DOCS_ASSETS / "favicon.png"] = favicon
+    for size in HOME_SCREEN_SIZES:
+        tile = png_bytes(home_screen_icon(size))
+        files[WEB_PUBLIC / f"favicon-tile-{size}.png"] = tile
     for size in LAUNCHER_SIZES:
         files[WHEEL_ICONS / f"app-round-{size}.png"] = png_bytes(round_icon(size))
         files[WHEEL_ICONS / f"app-square-{size}.png"] = png_bytes(plain_icon(size))

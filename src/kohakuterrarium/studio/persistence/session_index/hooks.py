@@ -8,6 +8,7 @@ from functools import cache, partial
 from pathlib import Path
 
 from kohakuterrarium.session.readonly.conversation import said_with
+from kohakuterrarium.session.readonly.view import SessionReadView
 from kohakuterrarium.session.run_state import read_run
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.persistence.session_index.entry import SessionIndexEntry
@@ -28,11 +29,13 @@ def _snapshot_entry(store: SessionStore) -> SessionIndexEntry:
     meta = store.load_meta()
     # The preview and the exchange come from the same conversation.
     conversation = cache(partial(said_with, store))
+    with SessionReadView(store._path) as reader:
+        vectors = _has_vector_index(reader)
     return SessionIndexEntry.from_meta(
         path=Path(store._path),
         meta=meta,
         preview=first_said_in(store, meta, conversation),
-        has_vector_index=_has_vector_index(store),
+        has_vector_index=vectors,
         exchange=_listing_exchange(conversation, meta),
         run=read_run(store, primary_agent(meta)),
     )

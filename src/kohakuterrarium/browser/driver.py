@@ -8,9 +8,11 @@ of ``browser.errors`` with a short reason; call logs never leave this module.
 import asyncio
 import functools
 import re
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
+from contextlib import asynccontextmanager
 from typing import Any
 
+from kohakuterrarium.browser.drop import drop_on, element_at
 from kohakuterrarium.browser.errors import (
     BrowserLaunchError,
     BrowserUnavailableError,
@@ -39,6 +41,7 @@ from kohakuterrarium.browser.protocol import (
     ProbeFrames,
 )
 from kohakuterrarium.browser.proxy import BLOCKED_HEADER
+from kohakuterrarium.browser.secrets import without_login
 from kohakuterrarium.browser.tasks import outlast
 from kohakuterrarium.utils.logging import get_logger
 
@@ -48,6 +51,7 @@ GET_IT = "the user can get one with the button in Settings > Computer and browse
 CLEANUP_TIMEOUT_S = 10.0
 WINDOW_POLL_S = 0.05
 ABANDON_TIMEOUT_S = 60.0
+RELEASE_TIMEOUT_S = 2.0
 PROCESS_READ_TIMEOUT_S = 5.0
 REASON_CHARS = 200
 DETAIL_MAX_CHARS = 10_000
@@ -71,6 +75,13 @@ _TIMEOUT_HINTS = (
 _CALL_PREFIX = re.compile(r"^(?:Error: )?(?:[A-Za-z]+\.[A-Za-z_]+: )?(?:Error: )?")
 _TIMEOUT_MS = re.compile(r"Timeout (\d+)ms exceeded")
 _NET_ERROR = re.compile(r"\bnet::ERR_[A-Z_]{1,60}")
+# What Edge opens over the window at a download: a page for Playwright, no tab.
+_DOWNLOADS_PANEL = "edge://downloads-hub"
+_IS_EMPTY_JS = "(el) => !(el.value ?? el.textContent)"
+# Without these a page saves and opens files the way every browser can.
+_NO_PICKERS_JS = """for (const name of [
+  "showSaveFilePicker", "showOpenFilePicker", "showDirectoryPicker",
+]) delete window[name];"""
 _SCROLL_JS = "() => [window.scrollX, window.scrollY]"
 _CONTENT_JS = """(limit) => {
   const doctype = document.doctype
@@ -184,7 +195,7 @@ class _Download:
     def __init__(self, download: Any) -> None:
         self._download = download
         self.suggested_filename = download.suggested_filename
-        self.url = download.url
+        self.url = without_login(download.url)
 
     async def save_as(self, path: str) -> None:
         await self._download.save_as(path)
@@ -204,7 +215,8 @@ class PlaywrightPage:
 
     @property
     def url(self) -> str:
-        return self._page.url
+        """The page's address without a login that it was opened with."""
+        return without_login(self._page.url)
 
     def is_closed(self) -> bool:
         return self._page.is_closed()
@@ -265,15 +277,15 @@ class PlaywrightPage:
             )
         except DriverError as exc:
             if "Download is starting" in exc.detail:
-                return NavResponse(self._page.url, download=True)
+                return NavResponse(self.url, download=True)
             raise
         return self._response(response)
 
     def _response(self, response: Any) -> NavResponse:
         if response is None:
-            return NavResponse(self._page.url)
+            return NavResponse(self.url)
         blocked = response.headers.get(BLOCKED_HEADER.lower())
-        return NavResponse(self._page.url, response.status, blocked)
+        return NavResponse(self.url, response.status, blocked)
 
     async def history(self, step: str, timeout: float) -> NavResponse | None:
         options = {"timeout": timeout * 1000, "wait_until": "domcontentloaded"}
@@ -327,7 +339,7 @@ class PlaywrightPage:
                     doc = await frame.evaluate(DOCUMENT_ID_JS)
                 except self._owner.api.Error:
                     doc = None
-                return FrameView(frame.url, doc)
+                return FrameView(without_login(frame.url), doc)
             finally:
                 for handle in handles:
                     await handle.dispose()
@@ -419,9 +431,20 @@ class PlaywrightPage:
         await self._run(lambda: asyncio.wait_for(click(), timeout))
 
     async def fill(self, ref: str, text: str, timeout: float) -> None:
-        await self._run(lambda: self._ref(ref).fill(text, timeout=timeout * 1000))
+        ms = timeout * 1000
 
-    async def type_text(self, ref: str, text: str, timeout: float) -> None:
+        async def fill() -> None:
+            # a key that empties a field takes something else away in an empty one
+            if text or not await self._ref(ref).evaluate(_IS_EMPTY_JS, timeout=ms):
+                await self._ref(ref).fill(text, timeout=ms)
+
+        await self._run(fill)
+
+    async def type_text(self, ref: str | None, text: str, timeout: float) -> None:
+        if ref is None:
+            keyboard = self._page.keyboard
+            await self._run(lambda: asyncio.wait_for(keyboard.type(text), timeout))
+            return
         await self._run(
             lambda: self._ref(ref).press_sequentially(text, timeout=timeout * 1000)
         )
@@ -446,7 +469,7 @@ class PlaywrightPage:
             handle = await self._ref(ref).element_handle(timeout=ms)
             try:
                 frame = await handle.owner_frame()
-                url = frame.url if frame is not None else ""
+                url = without_login(frame.url) if frame is not None else ""
                 if not allow(url):
                     return url
                 outcome = await handle.evaluate(_PLACE_JS, [text, url])
@@ -497,20 +520,38 @@ class PlaywrightPage:
             lambda: self._ref(ref).scroll_into_view_if_needed(timeout=timeout * 1000)
         )
 
-    async def wheel(self, dx: float, dy: float, timeout: float) -> None:
+    async def wheel(
+        self,
+        dx: float,
+        dy: float,
+        timeout: float,
+        at: tuple[float, float] | None = None,
+    ) -> None:
         size = self._page.viewport_size or {"width": 800, "height": 600}
+        x, y = at or (size["width"] / 2, size["height"] / 2)
         mouse = self._page.mouse
 
         async def wheel() -> None:
-            await mouse.move(size["width"] / 2, size["height"] / 2)
+            await mouse.move(x, y)
             await mouse.wheel(dx, dy)
 
         await self._run(lambda: asyncio.wait_for(wheel(), timeout))
 
     async def drag(self, ref: str, to_ref: str, timeout: float) -> None:
-        await self._run(
-            lambda: self._ref(ref).drag_to(self._ref(to_ref), timeout=timeout * 1000)
-        )
+        async def drag() -> None:
+            async with self._letting_go():
+                await self._ref(ref).drag_to(self._ref(to_ref), timeout=timeout * 1000)
+
+        await self._run(drag)
+
+    @asynccontextmanager
+    async def _letting_go(self) -> AsyncIterator[None]:
+        """Release the mouse button when a drag inside ends before its end."""
+        try:
+            yield
+        except BaseException:
+            await outlast(_quietly(self._page.mouse.up()), RELEASE_TIMEOUT_S)
+            raise
 
     async def _point(
         self, target: str | tuple[float, float], timeout: float
@@ -535,10 +576,11 @@ class PlaywrightPage:
         async def drag() -> None:
             sx, sy = await self._point(start, timeout)
             await mouse.move(sx, sy)
-            await mouse.down()
-            ex, ey = await self._point(end, timeout)
-            await mouse.move(ex, ey, steps=DRAG_STEPS)
-            await mouse.up()
+            async with self._letting_go():
+                await mouse.down()
+                ex, ey = await self._point(end, timeout)
+                await mouse.move(ex, ey, steps=DRAG_STEPS)
+                await mouse.up()
 
         await self._run(lambda: asyncio.wait_for(drag(), timeout))
 
@@ -569,6 +611,24 @@ class PlaywrightPage:
             await chooser.set_files(list(files), timeout=timeout * 1000)
 
         await self._run(choose)
+
+    async def drop_files(
+        self,
+        target: str | tuple[float, float],
+        files: Sequence[str],
+        timeout: float,
+    ) -> None:
+        ms = timeout * 1000
+
+        async def drop() -> bool:
+            if isinstance(target, str):
+                element = await self._ref(target).element_handle(timeout=ms)
+            else:
+                element = await element_at(self._page, *target)
+            return await drop_on(element, files, ms)
+
+        if not await self._run(lambda: asyncio.wait_for(drop(), timeout)):
+            raise NotFileInputError("the page takes no files there")
 
     async def wait_for_text(self, text: str, *, gone: bool, timeout: float) -> None:
         state = "hidden" if gone else "visible"
@@ -699,19 +759,21 @@ class PlaywrightBrowser:
         page.on(
             "request",
             lambda r: (
-                sink.navigation_started(wrapped, r.url)
+                sink.navigation_started(wrapped, without_login(r.url))
                 if r.is_navigation_request() and r.frame == page.main_frame
                 else None
             ),
         )
-        page.on(
-            "framenavigated",
-            lambda f: (
-                sink.navigation_started(wrapped, f.url)
-                if f == page.main_frame
-                else None
-            ),
-        )
+
+        def navigated(frame: Any) -> None:
+            if frame != page.main_frame:
+                return
+            if frame.url.startswith(_DOWNLOADS_PANEL):
+                sink.page_closed(wrapped)
+            else:
+                sink.navigation_started(wrapped, without_login(frame.url))
+
+        page.on("framenavigated", navigated)
         sink.page_opened(wrapped)
         task = asyncio.get_running_loop().create_task(
             self._watch_windows(page, wrapped)
@@ -998,6 +1060,7 @@ class PlaywrightDriver:
             handle._browser, handle._context = browser, context
             if plan.persistent:
                 await handle.record_processes(PROCESS_READ_TIMEOUT_S)
+            await context.add_init_script(_NO_PICKERS_JS)
             handle.attach(sink)
             opened = not context.pages
             if opened:

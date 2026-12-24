@@ -31,7 +31,7 @@ async def test_with_nothing_to_start_it_says_so_after_the_screen_is_given_back(
 
 def test_only_a_server_on_this_machine_must_take_the_connection_at_once():
     waits = {
-        url: servers._client(url).timeout.connect
+        url: servers.client_of(url).timeout.connect
         for url in ("http://127.0.0.1:1", "http://localhost:1", "https://kt.example")
     }
     assert waits["http://127.0.0.1:1"] == waits["http://localhost:1"] < 1

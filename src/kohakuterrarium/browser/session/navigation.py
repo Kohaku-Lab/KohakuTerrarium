@@ -5,6 +5,8 @@ blocked decision during it for a host on its redirect chain; response
 headers never decide it.
 """
 
+from urllib.parse import urldefrag
+
 from kohakuterrarium.browser import snapshot as snap
 from kohakuterrarium.browser.errors import (
     ActionFailedError,
@@ -25,17 +27,21 @@ from kohakuterrarium.browser.egress import (
     hop_note,
     unreachable,
 )
+from kohakuterrarium.browser.observe import Observation
 from kohakuterrarium.browser.options import BrowserOptions
 from kohakuterrarium.browser.policy import NetworkPolicy
 from kohakuterrarium.browser.protocol import NavResponse
 from kohakuterrarium.browser.proxy import EgressRecord
 from kohakuterrarium.browser.session.types import (
     HISTORY_STEPS,
+    NO_CONTENT,
     BrowserResult,
     Op,
     Stack,
 )
+from kohakuterrarium.browser.secrets import SecretStore, without_login
 from kohakuterrarium.browser.settle import settle
+from kohakuterrarium.browser.shown.tidy import Tidy
 from kohakuterrarium.browser.tabs import Tab, TabRegistry
 
 _NONE_LEFT = {"back": "earlier", "forward": "later"}
@@ -53,6 +59,8 @@ class SessionNavigationMixin:
     _nav_urls: dict[str, list[str]]
     # owned by SessionObserveMixin
     _blocked: list[EgressRecord]
+    _last: dict[str, Observation]
+    _secrets: SecretStore
 
     async def navigate(
         self,
@@ -103,8 +111,8 @@ class SessionNavigationMixin:
             return self._dialog_result(tab, op)
         except PageNavigatingError as exc:
             return self._error_result(tab, op, f"Page not read: {exc}.", "")
-        rendered, full = await self._page_view(obs, op)
-        return await self._page_result(tab, obs, op, rendered, full)
+        rendered = await self._page_view(obs, op)
+        return await self._page_result(tab, obs, op, rendered)
 
     async def _open_in(self, tab: Tab, url: str) -> str:
         """Open ``url`` as one action of a list; what is to be said about it."""
@@ -112,6 +120,17 @@ class SessionNavigationMixin:
         self._nav_urls[tab.id] = []
         response = await self._load(tab, url, None)
         return "it is a download; the page stays" if response.download else ""
+
+    def _stays_in_pdf(self, tab: Tab, url: str) -> bool:
+        """Whether ``url`` is another place in the PDF that ``tab`` shows."""
+        last = self._last.get(tab.id)
+        url = without_login(url)
+        return (
+            last is not None
+            and last.pdf
+            and url != tab.page.url
+            and urldefrag(url).url == urldefrag(tab.page.url).url
+        )
 
     async def _load(self, tab: Tab, url: str | None, action: str | None) -> NavResponse:
         """Load ``url``, or run the history ``action``, in ``tab``.
@@ -124,9 +143,18 @@ class SessionNavigationMixin:
         mark = self._stack.proxy.mark()
         try:
             if url is not None:
+                again = self._stays_in_pdf(tab, url)
                 response = await self._call(
                     tab, lambda: tab.page.goto(url, timeout), timeout, f"loading {url}"
                 )
+                if again:
+                    # the PDF viewer goes to a page only when it starts
+                    await self._call(
+                        tab,
+                        lambda: tab.page.history("reload", timeout),
+                        timeout,
+                        f"loading {url}",
+                    )
             else:
                 response = await self._call(
                     tab, lambda: tab.page.history(action, timeout), timeout, target
@@ -156,8 +184,9 @@ class SessionNavigationMixin:
     def _check_url(self, url: str) -> str:
         """The stripped URL, or ``NavigationBlockedError`` when the policy refuses it outright."""
         if not isinstance(url, str) or not url.strip():
-            raise ActionSpecError("url must be a non-empty http or https URL")
+            raise ActionSpecError("url must be a non-empty URL")
         url = url.strip()
+        self._secrets.learn_login(url)
         decision = self.policy.check_url(url)
         if not decision:
             raise NavigationBlockedError(
@@ -228,17 +257,22 @@ class SessionNavigationMixin:
         depth: int | None = None,
         query: str | None = None,
         interactive: bool = False,
+        start: int = 1,
         boxes: bool = False,
         tab_id: str | None = None,
     ) -> BrowserResult:
         """The current page as a filtered snapshot capped at ``snapshot_max_chars``.
 
-        ``boxes`` adds each element's ``[box=x,y,w,h]`` in viewport CSS pixels.
+        ``start`` is the line to begin at. ``boxes`` adds each element's
+        ``[box=x,y,w,h]`` in viewport CSS pixels.
         """
         if depth is not None and (
             isinstance(depth, bool) or not isinstance(depth, int) or depth < 1
         ):
             raise ActionSpecError("depth must be a whole number of at least 1")
+        how = Tidy(
+            whole=bool(ref or query or interactive), inline=not (ref or interactive)
+        )
         async with self._operation() as op:
             if self._dialogs.pending is not None:
                 return self._pending_result(op)
@@ -249,11 +283,13 @@ class SessionNavigationMixin:
                 return self._error_result(tab, op, f"Snapshot not taken: {exc}.", "")
             try:
                 rendered = await self._render(
-                    snap.add_boxes(obs.nodes, obs.boxes),
+                    snap.add_boxes(obs.nodes, obs.boxes) if boxes else obs.nodes,
+                    how=None if boxes else how,
                     ref=ref,
                     depth=depth,
                     query=query,
                     interactive=interactive,
+                    start=start,
                     max_chars=self.options.snapshot_max_chars,
                 )
             except snap.UnknownRefError:
@@ -263,4 +299,8 @@ class SessionNavigationMixin:
                 ) from None
             if not rendered.text and query:
                 rendered = snap.Rendered(f"(nothing matches {query!r})", 0, 0, 0, {})
-            return await self._page_result(tab, obs, op, rendered, not interactive)
+            elif not rendered.text and rendered.total_lines:
+                said = f"(there are {rendered.total_lines} lines; none at {start})"
+                rendered = snap.Rendered(said, 0, 0, 0, {})
+            empty = "(no interactive elements)" if interactive else NO_CONTENT
+            return await self._page_result(tab, obs, op, rendered, empty)

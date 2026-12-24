@@ -12,6 +12,7 @@ import sys
 import tempfile
 import threading
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 
 import yaml
@@ -24,6 +25,7 @@ from kohakuterrarium.launcher.migration import is_launcher_install
 from kohakuterrarium.launcher.paths import config_home, package_deps_prefix
 from kohakuterrarium.packages.libraries.state import follow
 from kohakuterrarium.utils.deferred import deferred
+from kohakuterrarium.utils.file.parsed import ParsedFile
 from kohakuterrarium.utils.interpreter import python_command
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.near_words import close_to
@@ -49,6 +51,11 @@ def _force_rmtree(path: Path) -> None:
         shutil.rmtree(path, onerror=_on_error)
 
 
+@lru_cache(maxsize=512)
+def _manifest_at(path: str) -> ParsedFile:
+    return ParsedFile(yaml.safe_load)
+
+
 def _load_manifest(pkg_dir: Path) -> dict:
     """Load kohaku.yaml manifest from a package directory.
 
@@ -62,7 +69,7 @@ def _load_manifest(pkg_dir: Path) -> dict:
 
     try:
         manifest = parsed(
-            "YAML", lambda: yaml.safe_load(manifest_file.read_text(encoding="utf-8"))
+            "YAML", lambda: _manifest_at(str(manifest_file)).read(manifest_file)
         )
     except ConfigError as error:
         raise PackageError(f"{manifest_file}: {error}") from error

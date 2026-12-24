@@ -3,7 +3,7 @@
     <section class="kt-tap kt-v2-float kt-v2-edge w-[min(900px,100%)] h-[min(680px,100%)] max-sm:h-full rounded-2xl max-sm:rounded-none border shadow-2xl grid grid-cols-[210px_minmax(0,1fr)] max-sm:grid-cols-1 max-sm:grid-rows-[auto_minmax(0,1fr)] overflow-hidden" role="dialog" aria-modal="true" :aria-label="t('add.title')">
       <nav ref="kindsEl" class="kt-v2-panel kt-v2-edge border-r max-sm:border-r-0 max-sm:border-b flex flex-col max-sm:flex-row max-sm:overflow-x-auto scrollbar-none gap-1 p-3 max-sm:p-2" @wheel="wheelAlong">
         <h2 class="px-2 pb-2 kt-text-body font-semibold text-warm-800 dark:text-warm-100 max-sm:hidden">{{ t("add.title") }}</h2>
-        <button v-for="k in ADD_KINDS" :key="k.id" type="button" class="text-left px-2.5 py-2 max-sm:min-h-11 max-sm:shrink-0 rounded-lg flex items-start max-sm:items-center gap-2.5 disabled:cursor-not-allowed" :class="form.kind === k.id ? 'bg-iolite/12 text-iolite dark:text-iolite-light' : 'text-warm-700 dark:text-warm-200 hover:bg-warm-100 dark:hover:bg-warm-800'" :disabled="busy || !!resume" :data-test="`add-kind-${k.id}`" @click="setKind(k.id)">
+        <button v-for="k in ADD_KINDS" :key="k.id" type="button" class="text-left px-2.5 py-2 max-sm:min-h-11 max-sm:shrink-0 rounded-lg flex items-start max-sm:items-center gap-2.5 disabled:cursor-not-allowed" :class="form.kind === k.id ? 'bg-iolite/12 text-iolite dark:text-iolite-light' : 'text-warm-700 dark:text-warm-200 hover:bg-warm-200/60 dark:hover:bg-warm-800'" :disabled="busy || !!resume" :data-test="`add-kind-${k.id}`" @click="setKind(k.id)">
           <span :class="k.icon" class="mt-0.5 shrink-0" />
           <span class="min-w-0">
             <span class="block kt-text-body font-medium">{{ t(`add.kind.${k.id}`) }}</span>
@@ -23,11 +23,16 @@
             </label>
 
             <template v-if="form.kind === 'creature'">
+              <SitePicker :model-value="form.machine || home" :label="t('add.machine')" execution-target data-test="add-machine" @update:model-value="setMachine" />
+              <div v-if="form.machine" class="flex flex-col gap-1">
+                <LocalPathField v-model="form.pwd" :label="t('add.pwd')" :browse-label="t('add.browse')" :on-node="form.machine" test-id="add-pwd" />
+                <span v-if="shown.pwd" class="kt-text-caption text-coral">{{ t(errors.pwd) }}</span>
+              </div>
               <div class="flex flex-col gap-1 h-56">
                 <span class="kt-text-body font-medium text-warm-600 dark:text-warm-300">{{ t("add.config") }}</span>
-                <ConfigPicker v-model="form.configPath" kind="creature" :on-node="machine" class="flex-1" @left="close" @picked="(row) => suggestFrom(row.name)" />
+                <ConfigPicker v-model="form.configPath" kind="creature" :on-node="form.machine || home" class="flex-1" @left="close" @picked="(row) => suggestFrom(row.name)" />
               </div>
-              <LocalPathField v-model="form.configPath" :on-node="machine" :label="t('add.localPath')" :placeholder="t('add.localPathPlaceholder')" :browse-label="t('add.browse')" test-id="add-path" @picked="suggestFrom" />
+              <LocalPathField v-model="form.configPath" :label="t('add.localPath')" :placeholder="t('add.localPathPlaceholder')" :browse-label="t('add.browse')" :on-node="form.machine || home" test-id="add-path" @picked="suggestFrom" />
               <span v-if="shown.config" class="-mt-3 kt-text-caption text-coral">{{ t(errors.config) }}</span>
             </template>
 
@@ -53,7 +58,7 @@
               <span class="kt-text-body font-medium text-warm-600 dark:text-warm-300">{{ t("add.recipe") }}</span>
               <ConfigPicker v-model="form.recipePath" kind="terrarium" class="flex-1" @left="close" />
             </div>
-            <LocalPathField v-model="form.recipePath" :on-node="machine" :label="t('add.localRecipe')" :placeholder="t('add.localRecipePlaceholder')" :browse-label="t('add.browse')" test-id="add-recipe-path" />
+            <LocalPathField v-model="form.recipePath" :on-node="home" :label="t('add.localRecipe')" :placeholder="t('add.localRecipePlaceholder')" :browse-label="t('add.browse')" test-id="add-recipe-path" />
             <span v-if="shown.config" class="-mt-3 kt-text-caption text-coral">{{ t(errors.config) }}</span>
           </template>
 
@@ -84,7 +89,7 @@
           </div>
           <div v-if="failure" class="kt-text-caption text-coral" role="alert" data-test="add-failure">{{ failure }}</div>
           <div class="flex items-center justify-end gap-2">
-            <button type="button" class="h-8 px-4 rounded-lg kt-text-body text-warm-600 dark:text-warm-300 hover:bg-warm-100 dark:hover:bg-warm-800 disabled:opacity-50" :disabled="busy" @click="close">{{ resume || form.kind === "guest" ? t("add.done") : t("add.cancel") }}</button>
+            <button type="button" class="h-8 px-4 rounded-lg kt-text-body text-warm-600 dark:text-warm-300 hover:bg-warm-200/60 dark:hover:bg-warm-800 disabled:opacity-50" :disabled="busy" @click="close">{{ resume || form.kind === "guest" ? t("add.done") : t("add.cancel") }}</button>
             <button v-if="form.kind !== 'guest'" type="button" class="h-8 px-4 rounded-lg kt-text-body bg-iolite text-white hover:bg-iolite-shadow disabled:opacity-50" :disabled="busy" data-test="add-submit" @click="submit">{{ busy ? t("add.working") : resume ? t("add.retry") : t("add.submit") }}</button>
           </div>
         </footer>
@@ -97,18 +102,23 @@
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from "vue"
 
 import { wheelAlong } from "@/design/dom/wheelAlong"
+import SitePicker from "@/features/cluster/SitePicker.vue"
+import { machineName } from "@/features/cluster/machineName"
 import InvitePanel from "@/features/guests/InvitePanel.vue"
 import ChipToggles from "@/features/session/add/ChipToggles.vue"
 import ConfigPicker from "@/features/session/add/ConfigPicker.vue"
 import LocalPathField from "@/features/session/add/LocalPathField.vue"
 import WiringPart from "@/features/session/add/WiringPart.vue"
-import { ADD_KINDS, NEW, buildAddPlan, emptyAddForm, suggestName, toldSteps, validateAddForm } from "@/features/session/model/add/addPlan"
+import { ADD_KINDS, NEW, buildAddPlan, emptyAddForm, joinedChannels, suggestName, toldSteps, validateAddForm } from "@/features/session/model/add/addPlan"
 import { popupOpen } from "@/design/openPopup"
+import { lastWorkdir, rememberWorkdir } from "@/features/shell/newSession/lastWorkdir"
+import { configAPI } from "@/platform/api/api"
 import { errorText, runAddPlan } from "@/features/session/model/add/runAddPlan"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { visibleChannels } from "@/features/session/model/sessionChannels"
 import { useV2T } from "@/features/session/model/v2Strings"
 import { unansweredFrom } from "@/platform/api/refusals"
+import { useI18n } from "@/platform/i18n/i18n"
 import { useBackClose } from "@/platform/navigation/useBackClose"
 
 /**
@@ -116,7 +126,8 @@ import { useBackClose } from "@/platform/navigation/useBackClose"
  * a creature from a catalog config, a local path or an inline/imported
  * document (with its channel and output wiring), a terrarium recipe merged
  * in, a channel with members, or an invitation for an agent outside KT. Shows the steps it will run, applies them
- * in order, and on a failed step offers to retry the remaining ones.
+ * in order, and on a failed step offers to retry the remaining ones. A creature
+ * may run on another machine than the session; it joins by its first channel.
  */
 const props = defineProps({
   kind: { type: String, default: "creature" },
@@ -127,13 +138,11 @@ const props = defineProps({
 const INPUT = "kt-v2-edge kt-v2-panel px-3 rounded-lg border text-warm-800 dark:text-warm-100 placeholder:text-warm-500 focus:outline-none focus:border-iolite"
 const BUTTON = "kt-v2-edge kt-v2-panel h-8 px-3 rounded-lg border kt-text-body text-warm-700 dark:text-warm-200 hover:border-iolite/50 flex items-center gap-1.5 disabled:cursor-not-allowed"
 const YAML_SAMPLE = 'system_prompt: "You review diffs and report risks."\ncontroller:\n  llm: codex/gpt-5.6-sol\ntools:\n  - read\n  - grep'
-const MAX_IMPORT_BYTES = 512 * 1024
 
 const ctx = useSessionV2()
 const t = useV2T()
+const { t: it } = useI18n()
 
-// A new creature runs where the session does; empty for this server.
-const machine = computed(() => (ctx.instance.value?.home_node || "_host").replace(/^_host$/, ""))
 const creatures = computed(() => (ctx.instance.value?.creatures || []).map((c) => c.name))
 // Everybody in the session talks in a new channel, and a creature in the channel it is added from.
 const joining = () => ({
@@ -150,6 +159,7 @@ const busy = ref(false)
 const failure = ref("")
 const resume = ref(null)
 
+const home = computed(() => ctx.instance.value?.home_node || "_host")
 const existingChannels = computed(() => visibleChannels(ctx.instance.value).map((c) => c.name))
 const errors = computed(() => validateAddForm(form, { creatures: creatures.value, channels: existingChannels.value }))
 const valid = computed(() => Object.keys(errors.value).length === 0)
@@ -177,6 +187,22 @@ function setKind(kind) {
   failure.value = ""
 }
 
+/** Add it on this machine; "" when the chosen one has left. */
+async function setMachine(node) {
+  const machine = node === home.value ? "" : node
+  if (!node || machine === form.machine) return
+  Object.assign(form, { machine, configPath: "", pwd: machine && lastWorkdir(machine) })
+  if (!machine) return
+  Object.assign(form, joinedChannels(form, existingChannels.value))
+  if (form.pwd) return
+  try {
+    const info = await configAPI.getServerInfo({ onNode: machine })
+    if (form.machine === machine && !form.pwd) form.pwd = info?.workdir || info?.cwd || ""
+  } catch {
+    /* the field stays editable */
+  }
+}
+
 function suggestFrom(source) {
   if (!form.name.trim() && source) form.name = suggestName(source, creatures.value)
 }
@@ -186,10 +212,6 @@ async function importFile(event) {
   event.target.value = ""
   if (!file) return
   importError.value = ""
-  if (file.size > MAX_IMPORT_BYTES) {
-    importError.value = t("add.importTooLarge")
-    return
-  }
   try {
     form.configYaml = await file.text()
     importedFrom.value = file.name
@@ -204,6 +226,8 @@ function stepLabel(s) {
   switch (s.op) {
     case "addChannel":
       return t("add.step.addChannel", { name: s.name })
+    case "startThere":
+      return t("add.step.startThere", { name: s.body.name, machine: machineName(s.body.on_node, it) })
     case "addCreature":
       return t("add.step.addCreature", { name: s.body.name })
     case "addOutput":
@@ -238,12 +262,12 @@ async function submit() {
   const before = resume.value ? total - steps.length : 0
   busy.value = true
   try {
-    await runAddPlan(ctx.sessionId.value, steps, undefined, { createdId: resume.value?.createdId })
+    await runAddPlan(ctx.sessionId.value, steps, undefined, { createdId: resume.value?.createdId, startedIn: resume.value?.startedIn })
   } catch (err) {
     const index = err?.index ?? 0
     const done = before + index
     // Nothing applied yet: the form stays editable so the input can be fixed.
-    resume.value = done > 0 ? { steps: steps.slice(index), createdId: err?.createdId ?? null, total } : null
+    resume.value = done > 0 ? { steps: steps.slice(index), createdId: err?.createdId ?? null, startedIn: err?.startedIn ?? null, total } : null
     const cause = err?.error ?? err
     const said = unansweredFrom(cause) || !done ? errorText(cause) : t("add.failed", { n: done + 1, error: errorText(cause) })
     failure.value = done > 0 ? `${said} ${t("add.applied", { done, total })}` : said
@@ -252,6 +276,7 @@ async function submit() {
     return
   }
   busy.value = false
+  if (form.machine) rememberWorkdir(form.machine, form.pwd.trim())
   await ctx.refresh()
   const open = conversationToOpen()
   if (open && !(props.channel && form.listen.includes(props.channel))) {

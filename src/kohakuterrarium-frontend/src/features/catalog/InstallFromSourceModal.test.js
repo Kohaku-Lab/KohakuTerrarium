@@ -58,7 +58,7 @@ it("sends a zip file of this device, and an address that is typed after it", asy
   await input.trigger("change")
   api.installFile.mockResolvedValue({ name: "plants", notes: [{ text: "needs pots", said: {} }] })
   await install(w)
-  expect(api.installFile).toHaveBeenCalledWith(file)
+  expect(api.installFile).toHaveBeenCalledWith(file, { onNode: "_host" })
   expect(w.find("[data-test=install-notes]").text()).toBe("needs pots")
 
   const other = open()

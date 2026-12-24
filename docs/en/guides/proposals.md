@@ -10,7 +10,8 @@ tags:
 
 A creature asks you with one tool, `ask`: a question, a choice between things you can look at, or finished
 work it hands in for your yes. All of them are one card in the chat, the same in the page, in ktui and in
-the plain terminal.
+the plain terminal. An agent outside KT asks you with the same card, through
+[`kt-link ask user`](symbionts.md#what-it-puts-to-you).
 
 ## Answer
 
@@ -31,7 +32,7 @@ always yours to decide: what they say to it stands on the card under their name,
 | To do | Web page, desktop app | ktui, terminal |
 |---|---|---|
 | See all that waits for you, in every session | **For you to decide** in the left column | |
-| Answer one | The card in the chat, beside it or in that list | The card in the chat |
+| Answer one | The card in the chat, beside it or in that list; that of an agent managing KT also on its page | The card in the chat; that of an agent managing KT beside any session opened with `kt attach` |
 | Say whether creatures ask before they change something | See [Asking before changes](asking-before-changes.md) | The same page |
 
 ## Look and talk to a place

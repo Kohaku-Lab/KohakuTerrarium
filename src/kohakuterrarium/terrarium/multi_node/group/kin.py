@@ -177,7 +177,7 @@ class KinAcrossMachines:
         waiting = record.links
         for link in links:
             connected = all(
-                end[0] in listed and end not in record.awaited for end in link
+                end[0] in listed and end not in record.not_whole for end in link
             )
             new = link not in self._links or link not in service._cluster_links
             if connected and new and link not in waiting:

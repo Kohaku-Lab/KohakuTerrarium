@@ -61,8 +61,21 @@ def _build_command_aliases(commands: dict) -> dict[str, str]:
     return aliases
 
 
+def _creature_of_tab(engine: Terrarium, focus_creature_id: str, tab: str) -> Any:
+    """The creature of a tab while it is in the focus's graph, else None.
+
+    A merge or a split gives creatures another graph, so it is asked each time.
+    """
+    try:
+        creature = engine.get_creature(tab)
+        focus = engine.get_creature(focus_creature_id)
+    except KeyError:
+        return None
+    return creature if creature.graph_id == focus.graph_id else None
+
+
 def _active_command_target(
-    tui: Any, engine: Terrarium, focus: Any, focus_creature_id: str, graph_id: str
+    tui: Any, engine: Terrarium, focus: Any, focus_creature_id: str
 ) -> tuple[str, Any]:
     """Resolve the active creature targeted by the next engine-aware command.
 
@@ -72,11 +85,8 @@ def _active_command_target(
     getter = getattr(tui, "get_active_tab", None)
     active = getter() if callable(getter) else None
     if active and not active.startswith("#"):
-        try:
-            creature = engine.get_creature(active)
-        except KeyError:
-            creature = None
-        if creature is not None and creature.graph_id == graph_id:
+        creature = _creature_of_tab(engine, focus_creature_id, active)
+        if creature is not None:
             return active, creature.agent
     return focus_creature_id, focus
 
@@ -101,7 +111,6 @@ async def _dispatch_active_engine_command(
     engine: Terrarium,
     focus: Any,
     focus_creature_id: str,
-    graph_id: str,
     fallback_commands: dict,
 ) -> bool:
     """Dispatch an engine-aware command against the active creature tab.
@@ -109,9 +118,7 @@ async def _dispatch_active_engine_command(
     The selected agent supplies the live command registry, and the same creature
     target governs both service execution and notice rendering.
     """
-    creature_id, agent = _active_command_target(
-        tui, engine, focus, focus_creature_id, graph_id
-    )
+    creature_id, agent = _active_command_target(tui, engine, focus, focus_creature_id)
     commands = _live_command_registry(agent, fallback_commands)
     aliases = _build_command_aliases(commands)
     ctx = _engine_command_context(agent, engine, creature_id, commands)
@@ -160,6 +167,7 @@ async def _dispatch_engine_command(
 
 __all__ = [
     "_build_command_aliases",
+    "_creature_of_tab",
     "_dispatch_active_engine_command",
     "_dispatch_engine_command",
     "_engine_command_context",

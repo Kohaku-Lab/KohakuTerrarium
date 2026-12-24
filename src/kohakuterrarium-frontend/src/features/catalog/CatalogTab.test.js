@@ -77,7 +77,7 @@ it("updates a package on its card, marks a withdrawn one, and names the source t
   })
   await biome.find("[data-test=card-update]").trigger("click")
   await flushPromises()
-  expect(installed.update).toHaveBeenCalledWith("my-biome")
+  expect(installed.update).toHaveBeenCalledWith("my-biome", { onNode: "_host" })
   expect(biome.find("[data-test=card-update]").exists()).toBe(false)
   expect(biome.find("[data-test=card-installed]").text()).toContain("2.0.0")
 
@@ -138,7 +138,11 @@ it("gives a copied package the version of the marketplace, and names who uses on
   const box = vi.spyOn(ElMessageBox, "alert").mockResolvedValue()
   install.mockResolvedValue({ name: "plant-shop", notes: [{ text: "your own changes stay" }] })
   await onUpdate(mine)
-  expect(install).toHaveBeenCalledWith({ spec: "@plants", name: "plant-shop" })
+  expect(install).toHaveBeenCalledWith({
+    spec: "@plants",
+    name: "plant-shop",
+    onNode: "_host",
+  })
   expect(box.mock.calls[0][0]).toBe("your own changes stay")
 
   snapshot.mockResolvedValue({
@@ -149,4 +153,20 @@ it("gives a copied package the version of the marketplace, and names who uses on
   expect(ask.mock.calls[0][0]).toContain("bob")
   expect(ask.mock.calls[0][0]).toContain("garden")
   installed.list.mockResolvedValue([])
+})
+
+it("shows and updates the packages of the machine that was asked for", async () => {
+  const biome = { name: "biome", description: "", versions: [{ tag: "v2.0.0", fits: true }] }
+  listPackages.mockResolvedValue({ packages: [biome], sources: [] })
+  const there = { name: "biome", manifest_name: "biome", version: "1.4.0" }
+  installed.list.mockImplementation(async ({ onNode }) => (onNode === "desk" ? [there] : []))
+  installed.update.mockReset().mockResolvedValue({ message: "ok" })
+  const w = shallowMount(CatalogTab, {
+    props: { initialMachine: "desk" },
+    global: { stubs: { CatalogCard: false } },
+  })
+  await flushPromises()
+  await w.find("[data-test=card-update]").trigger("click")
+  await flushPromises()
+  expect(installed.update).toHaveBeenCalledWith("biome", { onNode: "desk" })
 })

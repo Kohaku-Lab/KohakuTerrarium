@@ -377,7 +377,7 @@ class TestPromptIntegration:
             live = agent.get_system_prompt()
             assert "- `canvas`: Put a page (HTML app), document, code or image" in live
             assert "load only from esm.sh" in live
-            guidance = live.index("call `kt.send(name, data)`")
+            guidance = live.index("`kt.send(name, data)`")
             assert live.index("## Available Functions") < guidance
             assert "PERSONALITY-MARKER" in live and "SAFETY-BANNER" in live
 

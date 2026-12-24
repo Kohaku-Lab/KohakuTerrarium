@@ -19,7 +19,7 @@ from kohakuterrarium.llm.codex.auth import (
 from kohakuterrarium.llm.codex.claims import account_id_from_id_token
 from kohakuterrarium.llm.codex.effort import CODEX_CLIENT_MODES
 from kohakuterrarium.llm.codex.image.budget import CODEX_BASE_URL
-from kohakuterrarium.llm.endpoint import is_local_endpoint
+from kohakuterrarium.llm.endpoint import is_local_endpoint, is_near, listens
 from kohakuterrarium.llm.grok.auth import GrokTokens
 from kohakuterrarium.llm.model_registry import (
     _BACKGROUND_TASKS,
@@ -50,6 +50,15 @@ class ModelDiscoveryError(ValueError):
     def __init__(self, message: str, status: int = 502):
         super().__init__(message)
         self.status = status
+
+
+class NothingAnswers(ModelDiscoveryError):
+    """No server listens at an address on this computer or in its network."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            "Nothing answers at the address of this provider. Start its model server, then try again."
+        )
 
 
 class _CatalogUnauthorized(ModelDiscoveryError):
@@ -341,9 +350,12 @@ async def _fetch_catalog(client, kind, base_url):
         DiscoveredModel(
             id=_model_id(row),
             name=row.get("name") or row["id"],
-            max_context=_positive(row.get("context_window")),
+            max_context=next(
+                filter(None, (_positive(row.get(name)) for name in _CONTEXT_FIELDS)),
+                None,
+            ),
             max_output=_positive(row.get("max_output_tokens")),
-            input_modalities=_strings(row.get("input_modalities")),
+            input_modalities=_taken_in(row),
             output_modalities=_strings(row.get("output_modalities")),
             reasoning_levels=_strings(
                 _object(row.get("effort")).get("supported_levels")
@@ -354,6 +366,30 @@ async def _fetch_catalog(client, kind, base_url):
         )
         for row in rows
     ]
+
+
+# The context size by OpenAI-style services, Kimi, Mistral and vLLM.
+_CONTEXT_FIELDS = (
+    "context_window",
+    "context_length",
+    "max_context_length",
+    "max_model_len",
+)
+
+
+def _taken_in(row: dict) -> tuple[str, ...]:
+    """What a model reads, in the words of its service; empty when it says nothing."""
+    architecture = _object(row.get("architecture"))
+    told = _strings(row.get("input_modalities") or architecture.get("input_modalities"))
+    if told:
+        return told
+    for sees in (
+        row.get("supports_image_in"),
+        _object(row.get("capabilities")).get("vision"),
+    ):
+        if isinstance(sees, bool):
+            return ("text", "image") if sees else ("text",)
+    return ()
 
 
 # Efforts OpenRouter accepts for a reasoning model whose own it does not list.
@@ -407,6 +443,8 @@ def is_chat_model(row: dict[str, Any]) -> bool:
     outputs = _strings(row.get("output_modalities"))
     if outputs:
         return "text" in outputs
+    if _object(row.get("capabilities")).get("completion_chat") is False:
+        return False
     capabilities = _strings(row.get("capabilities"))
     if _CHAT_CAPABILITIES.intersection(capabilities):
         return True
@@ -683,6 +721,8 @@ async def discover_models(
         base_url, headers = await _catalog_connection(
             backend, kind, base_url.rstrip("/")
         )
+        if transport is None and is_near(base_url) and not await listens(base_url):
+            raise NothingAnswers()
         # Start the models.dev download concurrently with the catalog read
         # so the ~3 s cold registry fetch overlaps the provider round trip
         # instead of running after it. The flag threads a user-initiated

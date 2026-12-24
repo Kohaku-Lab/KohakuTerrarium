@@ -19,7 +19,7 @@ Executes a Python snippet in a subprocess and returns whatever it prints.
 
 ## Behavior
 
-- Only stdout comes back, so a value you want to see must be printed.
+- What is printed and errors come back, so a value you want to see must be printed.
 - Without `timeout`, code still running after 60 seconds goes on in the
   background and its result arrives in a later turn.
 - There is no input: `input()` raises `EOFError`.

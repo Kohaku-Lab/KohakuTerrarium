@@ -9,7 +9,12 @@ from kohakuterrarium.terrarium.creature.naming import graph_members
 from kohakuterrarium.terrarium.creature.ops import wire_creature_on_engine
 from kohakuterrarium.terrarium.guest.record import next_messages
 from kohakuterrarium.terrarium.guest.seat import hear_channels, leave, record_of
-from kohakuterrarium.terrarium.guest.talk import find_channel, may_join, send
+from kohakuterrarium.terrarium.guest.talk import (
+    ask_user,
+    find_channel,
+    may_join,
+    send,
+)
 
 if TYPE_CHECKING:
     from kohakuterrarium.terrarium.creature.host import Creature
@@ -74,6 +79,12 @@ async def _send(engine: "Terrarium", guest: "Creature", body: dict) -> dict[str,
         ask=bool(body.get("ask")),
         reply_to=str(body.get("reply_to") or ""),
     )
+
+
+async def _ask_user(
+    engine: "Terrarium", guest: "Creature", body: dict
+) -> dict[str, Any]:
+    return await ask_user(guest, body)
 
 
 async def _wait(engine: "Terrarium", guest: "Creature", body: dict) -> dict[str, Any]:
@@ -142,6 +153,7 @@ def _follow_folder(engine: "Terrarium", guest: "Creature") -> None:
 
 
 async def _leave(engine: "Terrarium", guest: "Creature", body: dict) -> dict[str, Any]:
+    guest.agent.output_router.widgets.questions.cancel_all()
     await leave(engine, guest)
     return {"left": True}
 
@@ -151,6 +163,7 @@ _Handler = Callable[["Terrarium", "Creature", dict], Awaitable[dict[str, Any]]]
 GUEST_VERBS: dict[str, _Handler] = {
     "who": _who,
     "send": _send,
+    "ask_user": _ask_user,
     "wait": _wait,
     "read": _read,
     "listen": _listen,

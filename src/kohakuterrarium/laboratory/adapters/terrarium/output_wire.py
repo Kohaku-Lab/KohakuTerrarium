@@ -362,7 +362,7 @@ class TerrariumOutputWireAdapter:
             return {"delivered": False, "error": "target not running"}
         event = _event_from_dict(dict(body.get("event", {})))
         event.notice = inbound_notice(
-            source=source_id,
+            source=str(event.context.get("source_name") or source_id),
             to=target_name,
             content=event.get_text_content(),
             with_content=bool(event.context.get("with_content", True)),

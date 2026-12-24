@@ -26,7 +26,7 @@ describe("provider key editing", () => {
     expect(wrapper.get("input").attributes("type")).toBe("password")
     await wrapper.get("input").setValue("test-new-key")
     expect(wrapper.emitted("update:modelValue").at(-1)).toEqual(["test-new-key"])
-    await wrapper.get("input").trigger("keyup", { key: "Enter" })
+    await wrapper.get("input").trigger("keydown", { key: "Enter" })
     expect(wrapper.emitted("save")).toHaveLength(1)
     const cancel = wrapper.findAll("button").find((button) => button.text() === "common.cancel")
     await cancel.trigger("click")

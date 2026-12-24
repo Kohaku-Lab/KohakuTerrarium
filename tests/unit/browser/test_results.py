@@ -186,7 +186,10 @@ class TestDiff:
         after = snap.clean(snap.parse("- main [ref=e1]:\n  - paragraph [ref=e9]: a"))
         result = res.diff_snapshots(before, after)
         assert (result.added, result.changed, result.removed) == (1, 0, 1)
-        assert result.text.splitlines()[1:] == ["+ - paragraph: a"]
+        assert result.text.splitlines()[1:] == [
+            "+ - paragraph: a",
+            "Gone: paragraph: a",
+        ]
 
     def test_identical_ref_less_lines_insert_without_shifting(self):
         before = snap.parse("- main [ref=e1]:\n  - text: a\n  - text: b")
@@ -249,17 +252,26 @@ class TestDiff:
             "e5": ("dialog", "Confirm"),
             "e6": ("button", "Yes"),
         }
-        capped = res.diff_snapshots(before, after, max_lines=2)
+        capped = res.diff_snapshots(before, after, max_chars=60)
         assert set(capped.fingerprints) == {"e1", "e2"}
 
-    def test_removed_lines_are_counted_not_listed(self):
+    def test_what_is_gone_is_named_by_its_first_line(self):
         before = tree(
             '- main [ref=e1]:\n  - button "Gone" [ref=e2]:\n    - /url: /x\n  - button "Stay" [ref=e3]'
         )
         after = tree('- main [ref=e1]:\n  - button "Stay" [ref=e3]')
         result = res.diff_snapshots(before, after)
-        assert result.removed == 2 and "Gone" not in result.text
-        assert result.text.endswith("0 added, 0 changed, 2 lines removed")
+        assert (result.removed, result.gone) == (2, 1)
+        assert result.text.endswith('Gone: button "Gone" [ref=e2] (2 lines)')
+
+    def test_many_parts_that_are_gone_are_counted(self):
+        rows = "".join(f'\n  - button "B{n}" [ref=e{n + 2}]' for n in range(9))
+        result = res.diff_snapshots(
+            tree("- main [ref=e1]:" + rows), tree("- main [ref=e1]")
+        )
+        assert result.gone == 9
+        assert "B4" in result.text and "B5" not in result.text
+        assert result.text.endswith("4 more")
 
     def test_opaque_lines_diff_verbatim(self):
         result = res.diff_snapshots(tree("~~one~~"), tree("~~two~~"))
@@ -281,11 +293,11 @@ class TestDiff:
         result = res.diff_snapshots(tree("- paragraph: a"), tree("- heading: a"))
         assert (result.added, result.changed, result.removed) == (1, 0, 1)
 
-    def test_cap_by_lines_marks_substantial_change(self):
+    def test_cap_marks_substantial_change(self):
         after = "\n".join(f'- button "B{i}" [ref=e{i}]' for i in range(100))
-        result = res.diff_snapshots([], tree(after), max_lines=10)
+        result = res.diff_snapshots([], tree(after), max_chars=250)
         lines = result.text.splitlines()
-        assert len(lines) == 12
+        assert len(lines) == 12, lines
         assert result.truncated
         assert (
             lines[-1]
@@ -304,7 +316,7 @@ class TestDiff:
         assert result.truncated
 
     def test_navigation_scale_change(self):
-        result = res.diff_snapshots(cleaned("controls"), cleaned("edge"), max_lines=5)
+        result = res.diff_snapshots(cleaned("controls"), cleaned("edge"), max_chars=200)
         assert result.truncated and "take a snapshot" in result.text
 
 
@@ -468,6 +480,23 @@ class TestMoves:
         result = res.diff_snapshots(before, after)
         assert result.moved == 0 and result.changed == 0
 
+    @pytest.mark.parametrize("wrapped", ["before", "after"])
+    def test_a_wrapper_around_the_page_moves_nothing(self, wrapped):
+        inside = (
+            '- main [ref=e1]:\n  - button "Go" [ref=e2]\n  - button "No" [ref=e3]\n'
+        )
+        deeper = "- generic [ref=e9]:\n" + "".join(
+            f"  {line}\n" for line in inside.splitlines()
+        )
+        note = "- paragraph [ref=e8]: Sent\n"
+        pages = [deeper + "  - text: x\n", inside]
+        old, new = pages if wrapped == "before" else pages[::-1]
+        result = res.diff_snapshots(
+            snap.clean(snap.parse(old)), snap.clean(snap.parse(new + note))
+        )
+        assert result.moved == 0
+        assert "+ - paragraph: Sent" in result.text and '"Go"' not in result.text
+
     def test_a_real_move_out_of_a_folded_wrapper_is_still_a_move(self):
         before = snap.clean(
             snap.parse(
@@ -498,4 +527,4 @@ class TestMoves:
         shuffled = order[::-1]
         many = res.diff_snapshots(playlist(order, names), playlist(shuffled, names))
         assert many.moved == size - 1 and many.truncated
-        assert len(many.text.splitlines()) <= res.DIFF_MAX_LINES + 2
+        assert len(many.text) <= res.DIFF_MAX_CHARS + 500

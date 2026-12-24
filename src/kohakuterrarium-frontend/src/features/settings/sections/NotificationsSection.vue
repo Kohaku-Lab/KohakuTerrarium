@@ -75,7 +75,7 @@ const permissionHint = computed(() => {
   return t("settings.prefs.notificationEnabledHint")
 })
 
-const permissionTone = computed(() => ({ granted: "ok", default: "warn", denied: "error", unsupported: "error" })[notificationPermission.value] || "muted")
+const permissionTone = computed(() => ({ granted: "ok", default: "warn", denied: "error", unsupported: "error", homescreen: "warn" })[notificationPermission.value] || "muted")
 
 function setAttentionPreference(key, value) {
   attentionPrefs.set(key, value)

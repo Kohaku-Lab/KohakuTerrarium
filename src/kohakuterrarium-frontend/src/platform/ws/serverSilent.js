@@ -8,21 +8,39 @@ import { isReachable } from "@/platform/hosts/probe"
 /** A server that only lost one socket is back before this. */
 export const FIRST_LOOK_MS = 1500
 export const NEXT_LOOK_MS = 5000
+const ANSWER_MS = 5000
 
 export const serverSilent = ref(false)
+/** Goes up when the way to the server may be another one than before: each open socket shows that it still works. */
+export const linkChecks = ref(0)
 
 let timer = null
+let heardAt = 0
+
+export const checkLinks = () => void (linkChecks.value += 1)
+
+/** Something of the server arrived. */
+export const heardServer = () => void (heardAt = Date.now())
 
 /** A connection or the network was lost: look whether the server still answers, until it does. */
-export function doubtServer() {
-  timer ??= setTimeout(look, FIRST_LOOK_MS)
+export function doubtServer({ now = false } = {}) {
+  if (document.visibilityState === "hidden") return
+  if (now && !serverSilent.value) lookAgain()
+  timer ??= setTimeout(look, now ? 0 : FIRST_LOOK_MS)
 }
 
-/** It answered, or nobody looks at the page. */
-export function trustServer() {
+/** Nobody looks at the page: ask no more. */
+export function restServer() {
   clearTimeout(timer)
   timer = null
   serverSilent.value = false
+}
+
+/** It answered. */
+export function trustServer() {
+  const doubted = timer !== null
+  restServer()
+  if (doubted) checkLinks()
 }
 
 /** The device has a network again: look now instead of at the next time. */
@@ -34,9 +52,11 @@ export function lookAgain() {
 
 async function look() {
   const mine = timer
-  const answers = await isReachable(useHostsStore().activeHost?.url)
+  const begun = Date.now()
+  const answers = await isReachable(useHostsStore().activeHost?.url, ANSWER_MS)
   if (mine !== timer) return
-  if (answers) return trustServer()
+  // A slow network may bring other things first.
+  if (answers || heardAt > begun) return trustServer()
   serverSilent.value = true
   timer = setTimeout(look, NEXT_LOOK_MS)
 }

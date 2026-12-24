@@ -144,4 +144,4 @@ WebView 自带的右键菜单（返回、刷新、另存为、打印）不会在
 
 ## Linux 上的 `kt app`
 
-`kt app` 需要 webview 后端：带 WebKit2GTK 的 GTK，或 Qt WebEngine。没有时，它会改用默认浏览器打开界面，`kt doctor` 会列出缺少的系统软件包。
+`kt app` 需要 webview 后端：带 WebKit2GTK 的 GTK，或 Qt WebEngine。没有时，它会改用默认浏览器打开界面，`kt doctor` 会列出缺少的系统软件包。已安装的应用所带的 `kt` 则会直接打开那个应用。

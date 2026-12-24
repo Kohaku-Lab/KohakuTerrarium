@@ -61,7 +61,7 @@ def describe_waiting(env: EventEnvelope) -> dict[str, Any]:
     pending_id = pending_id_of(event)
     sender = ""
     if kind in ("message", "wire", "channel"):
-        sender = ctx.get("source") or ctx.get("sender") or ""
+        sender = ctx.get("source_name") or ctx.get("source") or ctx.get("sender") or ""
     elif kind == "trigger" and event.notice is not None:
         told = event.notice.metadata
         sender = told.get("trigger_id") or told.get("page") or ""

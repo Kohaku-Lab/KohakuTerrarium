@@ -198,3 +198,37 @@ def test_already_running_target_must_have_same_conversation_identity(tmp_path):
         assert active_resume_graph(engine, Path(target.path)) == "graph"
     finally:
         target.close(update_status=False)
+
+
+@pytest.mark.parametrize("kind", ["merge", "split"])
+@pytest.mark.parametrize("saved_there", [True, False])
+def test_a_merge_that_was_stopped_leaves_the_session_in_one_place(
+    tmp_path, kind, saved_there
+):
+    """KT was killed before the mark was ready, before or after the graph was saved."""
+    a, b = (saved(tmp_path / f"{name}.kohakutr") for name in ("a", "b"))
+    others = [{"name": "bob"}]
+    if kind == "merge":
+        b.meta["live_graph_manifest"] = {"creatures": others}
+    successor(a, b, state="pending", kind=kind)
+    with pytest.raises(SessionNotResumableError, match="pending"):
+        resolve_resume_path(a.path)
+    if saved_there:
+        b.meta["live_graph_manifest"] = {"creatures": [{"name": "alice"}, *others]}
+    for store in (a, b):
+        store.close(update_status=False)
+
+    if not saved_there:
+        assert resolve_resume_path(a.path) == Path(a.path)
+        open_store_with_migration(a.path, writer_lock=True).close(update_status=False)
+        assert "resume_successor" not in read_session_meta(a.path)
+        return
+    if kind == "merge":
+        assert resolve_resume_path(a.path) == Path(b.path)
+    else:
+        with pytest.raises(SessionNotResumableError, match="divided"):
+            resolve_resume_path(a.path)
+    # The list of sessions knows it from now on too.
+    assert read_session_meta(a.path)["resume_successor"]["state"] == "ready"
+    with pytest.raises(SessionNotResumableError, match="superseded"):
+        open_store_with_migration(a.path, writer_lock=True)
