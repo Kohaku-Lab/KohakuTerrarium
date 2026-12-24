@@ -859,13 +859,14 @@ export default {
   "studio.creature.validation.title": ({ count }) =>
     `${count} validation ${count === 1 ? "error" : "errors"} — fix before saving`,
 
-  "studio.picker.title": "Pick workspace folder",
+  "studio.picker.title": "Choose a folder",
   "studio.picker.up": "Up",
   "studio.picker.open": "Open {name}",
   "studio.picker.roots": "Places",
   "studio.picker.chooseRoot": "Choose where to look",
   "studio.picker.allowedRoots": "Start from",
   "studio.picker.selectHighlighted": "Select highlighted folder",
+  "studio.picker.use": "Use {name}",
   "studio.picker.loading": "Loading folders…",
   "studio.picker.noRoots": "There is no folder to start from.",
   "studio.picker.noSubdirs": "There are no folders in here.",

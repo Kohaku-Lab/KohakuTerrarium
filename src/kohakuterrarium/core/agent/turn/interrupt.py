@@ -137,17 +137,8 @@ class AgentInterruptMixin:
                 request_cancellation(task)
                 cancelled = True
 
-            # Try sub-agent manager. Use cooperative cancellation so
-            # any tokens accumulated before cancellation are preserved in
-            # the final SubAgentResult and session trace.
             if not cancelled:
-                sa_task = self.subagent_manager._tasks.get(job_id)
-                if sa_task and not sa_task.done():
-                    job = self.subagent_manager._jobs.get(job_id)
-                    if job and hasattr(job, "subagent"):
-                        job.subagent.cancel()
-                    request_cancellation(sa_task)
-                    cancelled = True
+                cancelled = self.subagent_manager.request_cancel(job_id)
 
         if cancelled:
             logger.info(

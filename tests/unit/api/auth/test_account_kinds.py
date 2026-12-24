@@ -1040,7 +1040,7 @@ def test_a_message_that_waited_has_the_rights_of_now(host):
         set_kind(conn, BOSS, "limited")
         set_folders(conn, BOSS, [f"laptop: {host.open}"])
     now = rights_now(app, BOSS, admin)
-    assert (now.principal, now.is_operator) == ("user:3", False)
+    assert (now.principal, now.is_operator) == ("user:3", True)
     assert now.folders["laptop"] == OpenFolders((str(host.open),))
     # Nobody sends in the name of an account that is off or gone.
     with connection() as conn:

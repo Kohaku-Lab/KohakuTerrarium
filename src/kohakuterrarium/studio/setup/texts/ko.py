@@ -40,7 +40,7 @@ TEXTS: dict[str, str] = {
     "api.responses": "OpenAI Responses",
     "api.anthropic": "Anthropic 호환",
     # Notice
-    "notice.request": "모델이 정말 답하는지 보기 위해 KT가 이제 {provider}에 짧은 요청을 한 번 보냅니다.",
+    "notice.request": "모델이 정말 답하는지 보기 위해 KT가 {provider}에 짧은 요청을 한 번 보냅니다.",
     # Checks
     "check.credentials": "로그인 정보 읽음",
     "check.service": "{provider}에 연결됨",

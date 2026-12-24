@@ -10,12 +10,15 @@ from kohakuterrarium.builtins.prompt_line import prompt_line
 from kohakuterrarium.core.spoken import SpokenText
 from kohakuterrarium.llm.message import content_display_text
 from kohakuterrarium.modules.output.base import BaseOutputModule
+from kohakuterrarium.modules.output.event import OutputEvent
+from kohakuterrarium.modules.output.widgets.legacy import legacy_fallback
 from kohakuterrarium.session.file_note import FILE_NOTE, file_note_text
 from kohakuterrarium.session.history.inbound import as_shown
 from kohakuterrarium.session.history.replay import (
     dedupe_adjacent_duplicate_events,
     select_live_event_ids,
 )
+from kohakuterrarium.utils.console import is_terminal
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
 
@@ -109,7 +112,12 @@ def _group_resume_events(events: list[dict]) -> list[dict]:
 
 
 class StdoutOutput(BaseOutputModule):
-    """Write complete and streamed assistant output to stdout."""
+    """Write complete and streamed assistant output to stdout.
+
+    It shows a question of ``ask``, whose answer is the next line typed.
+    """
+
+    supports_interactive: bool = False
 
     def __init__(
         self,
@@ -180,6 +188,17 @@ class StdoutOutput(BaseOutputModule):
 
         self._streaming = True
         self._has_output = True
+
+    async def emit(self, event: OutputEvent) -> None:
+        """Write a question as text where somebody sits at the terminal."""
+        asked = event.interactive and (event.payload or {}).get("question_id")
+        if not (asked and is_terminal(sys.stdin)):
+            await super().emit(event)
+            return
+        await self.flush()
+        self._begin()
+        _write_safe(sys.stdout, f"\n? {legacy_fallback(event.type, event.payload)}\n")
+        _flush_safe(sys.stdout)
 
     async def flush(self) -> None:
         """Flush stdout and add suffix if streaming."""

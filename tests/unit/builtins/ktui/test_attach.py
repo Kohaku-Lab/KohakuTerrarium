@@ -2,11 +2,14 @@
 
 import base64
 import io
+import os
 from types import SimpleNamespace
 
+import pytest
 from PIL import Image
 
 from kohakuterrarium.builtins.ktui import attach
+from kohakuterrarium.builtins.ktui.dropped import dropped_images
 from kohakuterrarium.core.pointing import is_pointing, pointing_text
 from tests.helpers.type_registry import written_types  # noqa: F401
 
@@ -73,3 +76,50 @@ def test_a_named_file_sends_its_place_and_an_attached_one_its_text(tmp_path):
         f"[file] The user points at {elsewhere.as_posix()}",
     ]
     assert helper.content("hello @none.py", entry) == "hello @none.py"
+
+
+@pytest.fixture
+def pictures(tmp_path):
+    """The path of a picture, of one with a space in its name, and of a text."""
+    paths = tmp_path / "one.png", tmp_path / "a shot.png", tmp_path / "note.txt"
+    for path in paths:
+        path.write_bytes(b"x")
+    return paths
+
+
+def test_the_path_of_a_picture_becomes_the_picture(pictures):
+    one, shot, _note = pictures
+    for written, found in (
+        (str(one), [one]),
+        (str(shot), [shot]),
+        (f'"{shot}"', [shot]),
+        (f"'{shot}' ", [shot]),
+        (shot.as_uri(), [shot]),
+        (f'"{shot}" {one}', [shot, one]),
+        (f"{one}\n'{shot}'", [one, shot]),
+    ):
+        assert dropped_images("", written) == (found, ""), written
+    assert dropped_images("look here", f"look {one}here") == ([one], "look here")
+    assert dropped_images("look ", f"look {one}") == ([one], "look")
+
+
+@pytest.mark.skipif(os.name == "nt", reason="a backslash is part of a path there")
+def test_a_terminal_that_escapes_a_space(pictures):
+    shot = pictures[1]
+    written = str(shot).replace(" ", "\\ ")
+    assert dropped_images("", written) == ([shot], "")
+
+
+def test_other_text_with_a_path_in_it_stays_text(pictures, tmp_path):
+    one, _shot, note = pictures
+    for written in (
+        str(note),
+        "one.png",
+        str(tmp_path / "gone.png"),
+        f"open {one}",
+        f"{one} {note}",
+        str(tmp_path),
+        "'",
+    ):
+        assert dropped_images("", written) == ([], written)
+    assert dropped_images(f"{one}", f"{one}!") == ([], f"{one}!")

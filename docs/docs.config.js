@@ -61,6 +61,7 @@ const sidebarStructure = {
     "guides/chat-widgets.md",
     "guides/ui-extensions.md",
     "guides/packages.md",
+    "guides/from-2-to-3.md",
     "guides/serving.md",
     "guides/use-from-outside.md",
     "guides/laboratory.md",

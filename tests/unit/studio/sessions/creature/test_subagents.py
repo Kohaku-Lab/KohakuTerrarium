@@ -268,7 +268,6 @@ class TestLiveTaskMessaging:
             await manager.wait_for(job_id)
 
         joined = " ".join(
-            str(m.get("content", ""))
-            for m in manager._jobs[job_id].subagent.conversation.to_messages()
+            str(m.get("content", "")) for m in manager.get_subagent_conversation(job_id)
         )
         assert "handle this too" in joined
