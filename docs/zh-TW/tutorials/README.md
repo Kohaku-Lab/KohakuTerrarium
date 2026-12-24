@@ -14,8 +14,11 @@ tags:
 
 ## 可用的教學
 
+- [從這裡開始](start-here.md)：直接使用、自己組一隻，或放進你的程式，選一條路。
+- [從零組一隻生物](creature-from-scratch.md)：從一個只有名字和說明的檔案開始，每次加一樣。
+- [行為該放在哪裡](thinking-in-modules.md)：分清楚聽到、決定要不要說、說出去了沒有，以及每次都要發生的事。
+- [第一個 Trigger](first-trigger.md)：有新檔案時叫醒生物。
 - [第一隻生物](first-creature.md)：拿一隻現成的生物來執行，再改成自己的。
-- [它收到了訊息，為什麼群組裡沒有回音？](thinking-in-modules.md)：分清楚聽到、決定要不要說、說出去了沒有。
 - [第一個自訂工具](first-custom-tool.md)：寫一個 Python 工具、註冊它、接上生物的設定。
 - [第一個外掛](first-plugin.md)：建立 lifecycle 外掛，攔截工具執行的前後兩端。
 - [第一個生態瓶](first-terrarium.md)：用頻道與 output_wiring 把兩隻生物串起來，再加一個 root 提供對話介面。

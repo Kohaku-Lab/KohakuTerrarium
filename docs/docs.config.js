@@ -197,7 +197,14 @@ const zhTWSidebar = [
   { text: "總覽", items: sidebarStructure.overview },
   {
     text: "教學",
-    items: sidebarStructure.tutorials.toSpliced(2, 0, "tutorials/thinking-in-modules.md"),
+    items: sidebarStructure.tutorials.toSpliced(
+      1,
+      0,
+      "tutorials/start-here.md",
+      "tutorials/creature-from-scratch.md",
+      "tutorials/thinking-in-modules.md",
+      "tutorials/first-trigger.md",
+    ),
   },
   { text: "使用指南", items: sidebarStructure.guides },
   {
