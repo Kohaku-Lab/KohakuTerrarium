@@ -10,6 +10,10 @@ import { fileKind } from "@/features/session/model/files/fileKind"
 /** Whether `message` was put with `ask`. */
 export const isAsked = (message) => !!message?.payload?.question_id
 
+/** Whether the question `spec` hands in something for a yes, which only the user gives. */
+export const isProposal = (spec) =>
+  !!(spec?.yes || spec?.then?.length || spec?.show?.length) && !spec.options?.length
+
 /** Whether its creature goes on and does not stand still for the answer. */
 export const goesOn = (message) => isAsked(message) && message.payload.wait === false
 

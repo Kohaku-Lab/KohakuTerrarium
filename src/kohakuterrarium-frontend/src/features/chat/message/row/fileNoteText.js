@@ -29,6 +29,10 @@ export function fileNoteText(t, note) {
     const missing = t("chat.fileNote.mcpMissing", { server: note.server })
     return [missing, saidOfService(t, note.error) || note.error].join("\n")
   }
+  if (note.kind === "key_missing") {
+    const where = note.options ? "Options" : note.file ? "File" : "Command"
+    return t(`chat.fileNote.keyMissing${where}`, note)
+  }
   if (note.kind === "plugin_failed") {
     const failed = t("chat.fileNote.pluginFailed", { plugin: note.plugin, hook: note.hook })
     return [failed, note.error].join("\n")

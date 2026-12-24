@@ -220,7 +220,7 @@ export default {
   "settings.desc.providers": "模型从哪里来：你的订阅和 API 密钥，以及用掉了多少。",
   "settings.desc.models": "生物使用的模型，以及其他可以选择的模型。",
   "settings.desc.mcp":
-    "MCP 服务器让生物多一些工具，例如你的日历或数据库。新加的从下一个会话开始能用。",
+    "MCP 服务器让生物多一些工具，例如你的日历或数据库。新加的从下一条消息开始能用。",
   "settings.desc.runtime": "生物什么时候先问你、知不知道你在看什么，以及能派生多少生物。",
   "settings.desc.account": "谁能登录这个 KohakuTerrarium。",
   "settings.desc.sites": "其他电脑，上面的生物和这里的一起工作。",
@@ -631,9 +631,6 @@ export default {
   "chat.queueEdit": "编辑排队中的消息",
   "chat.queueCancel": "取消排队中的消息",
 
-  "chat.cumulativeInputTokens": "累计输入 Token",
-  "chat.cachedInputTokens": "缓存输入 Token",
-  "chat.cumulativeOutputTokens": "累计输出 Token",
   "chat.contextTitle": "上下文：{current} / {limit}",
 
   "modelSwitcher.metadataUnconfirmed": "模型已切换，但无法确认更新后的配置：{message}",
@@ -916,7 +913,7 @@ export default {
   "studio.module.doc.headTitle": ({ name }) => `文档编辑 — ${name}`,
   "studio.module.doc.confirmClose": "文档还没保存。不保存就关闭吗？",
 
-  // ─── 子智能体表单 ─────────────────────────────────────────
+  // ─── 子代理表单 ─────────────────────────────────────────
   "studio.module.form.subagentName": "子代理名称",
   "studio.module.form.subagentNameHint": "snake_case。生物用这个名称把工作交给这个子代理。",
   "studio.module.form.subagentModel": "模型",

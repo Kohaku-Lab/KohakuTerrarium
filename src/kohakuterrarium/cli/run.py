@@ -253,7 +253,7 @@ async def _run_task(
 
     if background_wait == 0:
         result = await agent.run(
-            task, timeout=timeout, source="task", raise_on_error=False
+            task, timeout=timeout, source="task", raise_on_error=False, commands=True
         )
     else:
         result = await agent.run_until_settled(
@@ -269,9 +269,11 @@ async def _run_task(
             ),
             source="task",
             raise_on_error=False,
+            commands=True,
         )
-    if result.text:
-        print(result.text)
+    told = [one.detail for one in result.activities if one.kind == "command_result"]
+    if answer := result.text or "\n".join(told):
+        print(answer)
     if result.ok:
         return 0
     if result.status == "timeout":
@@ -499,7 +501,7 @@ async def _run(
                 read_lines(focus.agent)
                 open_engine_commands(engine, focus)
                 wait_only_if_set(c.agent.outage for c in engine.list_creatures())
-                piped_run = PipedRun(engine, focus)
+                piped_run = PipedRun(engine, focus, takes_task=True)
             for member in waiting_members:
                 await engine.start(member)
 

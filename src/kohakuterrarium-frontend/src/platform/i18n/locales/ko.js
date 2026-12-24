@@ -544,9 +544,6 @@ export default {
   "chat.toolBatchExpand": "도구 호출 펼치기",
   "chat.toolBatchCollapse": "도구 호출 접기",
 
-  "chat.cumulativeInputTokens": "누적 입력 토큰",
-  "chat.cachedInputTokens": "캐시된 입력 토큰",
-  "chat.cumulativeOutputTokens": "누적 출력 토큰",
   "chat.contextTitle": "컨텍스트: {current} / {limit}",
   "chat.skillInstructions": "스킬 지침",
 
@@ -1244,7 +1241,7 @@ export default {
   "settings.desc.providers": "모델이 어디서 오는지: 구독과 API 키, 그리고 사용량.",
   "settings.desc.models": "크리처가 사용하는 모델과 선택할 수 있는 다른 모델.",
   "settings.desc.mcp":
-    "MCP 서버는 캘린더나 데이터베이스 같은 도구를 크리처에게 더해 줍니다. 새로 추가한 서버는 다음 세션부터 쓸 수 있습니다.",
+    "MCP 서버는 캘린더나 데이터베이스 같은 도구를 크리처에게 더해 줍니다. 새로 추가한 서버는 다음 메시지부터 쓸 수 있습니다.",
   "settings.desc.runtime":
     "크리처가 언제 물어볼지, 화면에 대해 무엇을 알지, 팀이 얼마나 커질 수 있는지.",
   "settings.desc.account": "이 KohakuTerrarium에 누가 로그인할 수 있는지.",

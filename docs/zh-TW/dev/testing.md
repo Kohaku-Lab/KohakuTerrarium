@@ -39,11 +39,11 @@ tags:
 - **行為斷言，不是形狀斷言。** 每個 mutation 測試都觀察 side
   effect，不只是回傳的形狀。
 - **真實協作者，不是 mock。** 唯一的接縫是 LLM：
-  使用 `kohakuterrarium.testing.llm.ScriptedLLM`，在
-  **兩處** `bootstrap.llm.create_llm_provider` 與
-  `bootstrap.agent_init.create_llm_provider` 都做 monkeypatch。
-  其他一切都是真的（真的工作階段儲存、真的引擎、真的 lab
-  client）。
+  `tests/conftest.py` 對每個測試套用 `kohakuterrarium.testing.llm_seam`，
+  所有取得供應商的途徑（`LLM_FACTORY_TARGETS`）都給出 `ScriptedLLM`。
+  能傳 `llm=` 就傳；測試供應商類別本身的測試標上
+  `@pytest.mark.real_llm_provider`。其他一切都是真的（工作階段儲存、
+  引擎、lab client）。
 - **同一個故事的下一步，加進它的 journey。** 不同的故事就寫成另一個
   測試，這樣一處失敗不會蓋住其他的。
 - **三個層級都在 CI 上執行**：unit 與 integration 在 Linux、Windows 與
@@ -51,33 +51,9 @@ tags:
 
 ## Audit loop（多步驟實作必做）
 
-對任何大於一個檔案變更的任務，**不要**停在「測試通過」。執行
-這個迴圈直到收斂：
-
-1. **實作**該切片。
-2. **把用到這次改動的 journey 往下寫。** journey 到不了的情況才加
-   單元測試，並說明每個測試能抓到哪一種錯誤。
-3. **執行受影響層級的完整測試套件**（unit/integration/e2e +
-   前端 vitest）。也跑 lint（`black`、`ruff`、`prettier`）。
-4. **以批判眼光稽核** diff，分三個類別：
-   - **明顯 bug：** 拼錯、欄位名錯、off-by-one、async 呼叫
-     漏 `await`、死分支。
-   - **完整性 bug：** 你打破的不變式：本來應該同步的狀態
-     現在會漂移、兩個 writer 競爭同一個 dict、cache 的壽命
-     超過它快取的對象。
-   - **行為 bug：** 程式碼做了字面上寫的事，但對規格而言是
-     錯事：預設值錯、錯誤被悄悄吃掉、條件 gate 到錯的
-     分支。
-5. **如果發現任何測試沒抓到的 bug：** 先增強測試讓它*本來
-   應該*抓到，確認增強後的測試在未修復的程式碼上失敗，再修
-   bug。漏掉真 bug 的測試是測試套件本身就是 bug 的證據；
-   先修測試可避免下一次出現同樣的盲點。
-6. **回到步驟 3 重新繞**。直到稽核找不到東西**且**每個測試都
-   綠才停。
-
-這個迴圈就是「我寫了程式碼且測試通過」與「我交付了能運作的
-程式碼」的差別。把這個迴圈當成 definition-of-done 的一部分，
-不是選用的拋光。
+任何大於一個檔案的變更，測試通過都還不是結束：把 journey 往下寫、跑受影響的
+測試、讀完整份 diff 找錯；找到一個錯，就先讓一個測試因它失敗，再修。反覆進行，
+直到讀不出錯為止。步驟寫在 [CLAUDE.md](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/CLAUDE.md)。
 
 ## 跑測試
 
@@ -91,8 +67,8 @@ pytest -x                                 # 第一個失敗就停
 pytest --no-header -q                     # 安靜一點
 ```
 
-測試要用 full asyncio 跑。async 測試函式請加 `pytest-asyncio` 的
-`@pytest.mark.asyncio`。別在測試裡自己呼叫 `asyncio.run()`，
+`async def test_…` 不需要標記：`pyproject.toml` 設了
+`asyncio_mode = "auto"`。別在測試裡自己呼叫 `asyncio.run()`，
 讓外掛管 event loop。
 
 ## 需要瀏覽器的測試
@@ -164,7 +140,7 @@ llm = ScriptedLLM([
 ])
 ```
 
-`ScriptEntry` (`testing/llm.py:12`) 的欄位：
+`ScriptEntry` (`testing/llm.py`) 的欄位：
 
 - `response: str`：完整文字，可以放框架格式的工具呼叫。
 - `match: str | None`：有設的話，只有最後一則 user message
@@ -172,6 +148,11 @@ llm = ScriptedLLM([
 - `delay_per_chunk: float`：每個 chunk 之間的延遲秒數。
 - `breaks: bool`：說完這段回答後連線中斷。
 - `chunk_size: int`：每次 yield 的字元數（預設 10）。
+- `calls`：模型呼叫的工具，`("name", {"argument": value})`；給使用原生工具呼叫的
+  agent。
+- `usage: dict | None`：這次呼叫回報的 token 數。
+- `find: str | None`：一個 pattern；它的 group 在最後一則使用者訊息裡找到的內容，
+  會取代回覆裡的 `{found}`。
 
 跑完後可以檢查：
 
@@ -216,7 +197,7 @@ assert "hi" in next(iter(results.values())).get_text_output()
 `Agent.build(config, llm=ScriptedLLM([...]))`。要用原始事件就用
 `env.inject_event(TriggerEvent(...))`。
 
-Builder 方法（見 `testing/agent.py:19`）：
+Builder 方法（見 `testing/agent.py`）：
 
 - `with_llm_script(list)` / `with_llm(ScriptedLLM)`
 - `with_output(OutputRecorder)`
@@ -284,11 +265,8 @@ er.assert_before("tool_complete", "channel_message")
   module-level registry；如果測試間會漏 session key，請用
   不同的 `with_session(...)` key，或在 `yield` 風格的 fixture
   裡清掉。
-- **不碰真的網路。** 若某段程式想打 HTTP，就在 transport 層
-  mock 掉、或乾脆跳過這個測試。
-- **Async mark。** async 測試要裝飾 `@pytest.mark.asyncio`；
-  想要自動標記的話，在 `pyproject.toml` 設
-  `asyncio_mode = "auto"`。
+- **不碰真的網路。** `tests/conftest.py` 會擋住這台電腦以外的所有位址。
+  HTTP 請求請用 loopback 上的伺服器，或用戶端的 transport 來回答。
 
 ## 測試放在哪
 
@@ -331,26 +309,23 @@ er.assert_before("tool_complete", "channel_message")
 
 要測 worker 側 adapter 或 `IdentityCache` 時，用實作了
 `LabSender` / `LabRegistrar` 的小 fake。範例：
-`tests/unit/laboratory/test_worker_session.py` 建一個
-`_FakeEngine` + `_RecordingNode` 並直接驅動 attacher。完全
-不啟動 Lab transport，跑起來在毫秒以下。
+`tests/unit/laboratory/test_worker_session_snapshot.py` 用 `_RecordingNode`
+代替連到 host 的線路，直接驅動真正引擎的 attacher。
 
 ### Integration：`InProcTransport`
 
 對於橫跨實際 Lab dispatch 邏輯的工作流程（handshake → APP
 request → response），用 `laboratory/_internal/transport/inproc.py`
 的 `InProcTransport`。它實作和 WebSocket transport 同一個
-`LabTransport` Protocol，但所有東西都留在同一個 event loop
+`Transport` Protocol，但所有東西都留在同一個 event loop
 裡。標準設定 helper 見
 `tests/unit/laboratory/test_client_host.py::_start_host`。
 
 ### E2E：`RealLabWorker`
 
-Journey 層級使用 `tests/e2e/_lab_harness.RealLabWorker`，
-對著真正的 `HostEngine` 在真正的 WebSocket transport 上
-拉起一個真實的 `ClientConnector`，搭配完整的十個 adapter
-（runtime、events、attach、pty、broadcast、output-wire、
-files、deploy、session、identity-cache、catalog、identity）。
+Journey 層級使用 `tests/e2e/_lab_harness.RealLabWorker`。它就是
+`kt lab-client` 的 worker，帶著全部的 adapter，透過真正的 WebSocket
+transport 連到真正的 `HostEngine`。
 雖說「真的 lab」，但它共用測試的 event loop，所以 breakpoint
 仍然會中。
 
@@ -376,8 +351,8 @@ process 邊界與 signal handling。
 - **Integration tests** 同時跑兩個以上的子系統，例如控制器
   的回饋迴圈配上真的 executor 與真的工具。可以碰檔案系統、用
   真的工作階段儲存，但還是該在個位數秒內跑完。
-- **手動 / 慢測試**（真的打 LLM、跑很久的 agent）不該放進預設
-  套件。請標 `@pytest.mark.slow` 或放到 `tests/manual/`。
+- **測量**與打真實服務的執行不屬於測試套件，它們是 `tests/manual/`
+  裡的腳本。
 
 ## Lint 與格式化
 

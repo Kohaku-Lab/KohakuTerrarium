@@ -39,6 +39,8 @@
         </div>
       </div>
 
+      <div v-if="goesOn" class="kt-text-caption text-warm-600 dark:text-warm-300" data-test="drive-goes-on">{{ goesOn }}</div>
+
       <!-- Identity / readiness -->
       <section>
         <div class="drive-section-title">{{ t("section.identity") }}</div>
@@ -203,6 +205,7 @@ const words = useDriveText()
 const { t } = words
 const now = useNow(10000)
 const ago = (time) => words.ago(time, now.value)
+const goesOn = computed(() => words.goesOn(props.record, now.value))
 const showSpec = ref(false)
 const progressText = ref("")
 

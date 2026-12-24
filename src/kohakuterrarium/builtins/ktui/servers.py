@@ -338,14 +338,21 @@ async def _rows(url: str, path: str) -> list[dict]:
 
 
 async def _with_names(url: str) -> list[dict]:
-    """The running sessions, each with the name of its file as ``saved_name``."""
+    """The running sessions, each with the name of its file as ``saved_name`` and how many
+    of its questions wait for the user as ``to_decide``."""
     running, opened = await asyncio.gather(
         running_sessions(url), _rows(url, "/api/sessions/open")
     )
-    names = {row.get("runtime_id"): row.get("saved_name") for row in opened}
+    rows = {row.get("runtime_id"): row for row in opened}
     return [
-        {**one, "url": url, "saved_name": names.get(one["session_id"]) or ""}
+        {
+            **one,
+            "url": url,
+            "saved_name": row.get("saved_name") or "",
+            "to_decide": len(row.get("questions") or ()),
+        }
         for one in running
+        for row in [rows.get(one["session_id"]) or {}]
     ]
 
 

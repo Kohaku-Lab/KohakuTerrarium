@@ -19,10 +19,7 @@ defineProps({ name: { type: String, required: true }, identifier: { type: String
   display: flex;
   align-items: flex-start;
   gap: 1rem;
-  padding: 1rem 0;
-}
-.provider-row + .provider-row {
-  border-top: 1px solid var(--el-border-color-lighter);
+  padding: 0.75rem 1rem;
 }
 .provider-row-main {
   flex: 1;
@@ -40,7 +37,7 @@ defineProps({ name: { type: String, required: true }, identifier: { type: String
   color: var(--el-text-color-primary);
 }
 .provider-row-subtitle {
-  margin: 0.4rem 0 0;
+  margin: 0.125rem 0 0;
   font-size: var(--kt-fs-caption);
   line-height: 1.5;
   color: var(--el-text-color-secondary);

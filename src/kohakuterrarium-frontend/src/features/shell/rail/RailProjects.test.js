@@ -351,14 +351,16 @@ describe("RailProjects: a saved session's context menu", () => {
     await flushPromises()
     expect(api.sessions.delete).toHaveBeenCalledExactlyOnceWith("old_s", { artifacts: false })
     expect(messages.confirm).toHaveBeenCalledWith(
-      expect.objectContaining({ props: expect.objectContaining({ name: "old_s" }) }),
+      expect.objectContaining({
+        props: expect.objectContaining({ sessions: [expect.objectContaining({ name: "old_s" })] }),
+      }),
       "common.delete",
       expect.objectContaining({ type: "warning" }),
     )
     expect(messages.success).toHaveBeenCalledWith("sessions.deleted")
     expect(useProjectsStore().sessions.busy.rows).toHaveLength(before - 1)
     expect(useProjectsStore().byId("busy").session_count).toBe(1)
-    expect(useSessionDeleteStore().completed).toEqual({ name: "old_s" })
+    expect(useSessionDeleteStore().completed).toEqual({ names: ["old_s"] })
     expect(sessionRow(w, "old_s").exists()).toBe(false)
     w.unmount()
   })

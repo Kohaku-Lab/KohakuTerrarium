@@ -1,9 +1,9 @@
 <template>
   <SettingsGroup data-place="spawn" :title="t('settings.spawn.title')" :description="t('settings.spawn.hint')" data-test="spawn-settings">
-    <div v-if="limits">
-      <div :class="isCompact ? '' : 'px-4 pt-3 flex flex-col gap-3'"><SpawnRule :limits="limits" :labels="labels" :change="save" :touch="isCompact" /></div>
+    <template v-if="limits">
+      <SpawnRule :limits="limits" :labels="labels" :change="save" :touch="isCompact" rows />
       <div v-if="series" class="px-4 py-3 kt-text-caption text-warm-500" data-test="spawn-series">{{ t("settings.spawn.series", { list: series }) }}</div>
-    </div>
+    </template>
   </SettingsGroup>
 </template>
 

@@ -1,6 +1,7 @@
 """Select compatible conversation checkpoints and reconstruct their live suffix."""
 
 import re
+from collections.abc import Collection
 from copy import deepcopy
 from typing import Any, Callable, NamedTuple
 
@@ -14,6 +15,7 @@ from kohakuterrarium.session.history.replay import (
     compact_covered_event_ids,
     select_live_event_ids,
 )
+from kohakuterrarium.session.history.told import ended_jobs, running_words
 from kohakuterrarium.session.store.events.digest import STUB_FLAG
 from kohakuterrarium.session.store.records.snapshot import load_records
 
@@ -747,6 +749,22 @@ def _called_later(event: dict, before_turn: int | None) -> bool:
     )
 
 
+def _holds_result(
+    messages: list[dict], jobs: Collection[str], events: list[dict]
+) -> bool:
+    """Whether ``messages`` already give the result of one of ``jobs``."""
+    if not jobs:
+        return False
+    words = running_words(events)
+    results = [
+        message
+        for message in messages
+        if message.get("role") != "tool"
+        or (message.get("tool_call_id"), message.get("content")) not in words
+    ]
+    return not delivered_jobs(results).isdisjoint(jobs)
+
+
 def prepare_snapshot(
     store: Any,
     namespace: str,
@@ -922,7 +940,12 @@ def prepare_snapshot(
                 record["watermark"],
                 replay,
             )
+        told = ended_jobs(tail)
+        if _holds_result(messages, told, events):
+            # The tail would give the model a result a second time.
+            continue
         delivered = delivered_jobs(messages) if keep_delivered_pending else set()
+        delivered |= told
         pending = {
             str(job)
             for message in messages

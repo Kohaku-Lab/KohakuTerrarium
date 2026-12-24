@@ -142,6 +142,8 @@ describe("at the computer", () => {
     await flushPromises()
     expect(server.asked).toContainEqual(["open", "home"])
     expect(section.get("[data-qr] path").attributes("d")).toBe(OPEN.code.qr.path)
+    const above = section.findAll("[data-place=pairing], [data-place=ways]")
+    expect(above[0].find("[data-qr]").exists()).toBe(true)
     expect(section.get("[data-link]").text()).toBe(OPEN.code.link)
     expect(section.get("[data-left]").text()).toContain("1:30")
     await vi.advanceTimersByTimeAsync(60000)

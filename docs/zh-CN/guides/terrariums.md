@@ -221,8 +221,9 @@ async with Terrarium() as engine:
 ```python
 from kohakuterrarium import EventFilter, EventKind
 
-async for ev in engine.subscribe(EventFilter(kinds={EventKind.CHANNEL_MESSAGE})):
-    print(f"[{ev.channel}] {ev.creature_id}: {ev.payload}")
+async def watch(engine):
+    async for ev in engine.subscribe(EventFilter(kinds={EventKind.CHANNEL_MESSAGE})):
+        print(f"[{ev.channel}] {ev.creature_id}: {ev.payload}")
 ```
 
 在网页和 ktui 里，打开频道就看得到。
@@ -297,6 +298,10 @@ asyncio.run(main())
 ### 收到接线的输出时
 
 对方正在忙的时候，会在下一次用完工具时读到；空闲的时候，会马上开始一轮。画面上看起来和一般的一轮一样。对方的插件可以在 `on_event` 里看到这个事件。
+
+### 接成一圈的生物
+
+两只互相接线的生物，每做完一轮就会叫醒对方。从第三圈开始，KT 会告诉收到的生物（也告诉你）这是一个圈、现在是第几圈。没有事要做的生物不写回答就结束这一轮，输出不会再传下去，圈就停了。什么都没做、只重复上一次的回答时也一样。你发下一条消息时会重新开始算。
 
 <a id="如实定位"></a>
 

@@ -14,7 +14,11 @@ appropriate prefix.
 | `sessions_v2/`     | Engine-backed active sessions: `creatures/` (per-creature chat / command / ctl / model / modules / plugins / state / sub-agents), topology, wiring, history search |
 | `persistence/`     | Saved `.kohakutr` sessions: list / delete, `resume/` (single, cluster, remote, coordinator, request / response, compensation), fork, history, viewer, artifacts, search index, `projects` (`/api/projects`) |
 | `attach/`          | Workspace files + attach policy hints                                                   |
-| `app_update.py`    | App-update API for the Vue `Admin → Updates` tab                                        |
+| `app_*.py` | This KT as a program: updates, start at login, files to open, where keys are kept, the `kt` command |
+| `gems.py`, `gem_chat.py`, `symbionts.py` | Gems and their chat apps; agents outside KT that manage it |
+| `looks.py`, `stickers.py` | Looks an account has made; sticker packs |
+| `jobs.py` | Long work by its number: how far, what came out, stop |
+| `own_node.py` | The process that runs the caller's creatures |
 | `health.py`        | Liveness + readiness endpoints                                                          |
 | `metrics.py`       | Process-wide metrics REST snapshot                                                      |
 | `setup.py`         | Connecting a model and starting (`studio/setup`), with who may do it                     |

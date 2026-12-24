@@ -123,6 +123,7 @@ import PackageFilesDrawer from "@/features/catalog/PackageFilesDrawer.vue"
 import SitePicker from "@/features/cluster/SitePicker.vue"
 import { packageName } from "@/features/catalog/packageName"
 import { usersOf } from "@/features/catalog/packageUse"
+import { updateFor } from "@/features/catalog/updates"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { useMarketplaceStore } from "@/features/catalog/store/marketplace"
 import { marketplaceAPI } from "@/features/catalog/store/marketplaceApi"
@@ -363,8 +364,10 @@ async function onUpdate(pkg) {
   updatingSet.value = next
   try {
     const onNode = target.value
-    // A copied one has no address to ask, but the marketplace may have it.
-    const listed = pkg.updates === false && !pkg.lacks?.length ? listedAs(pkg) : null
+    // A copied one has no address to ask, but the marketplace may have it. One that was
+    // asked for by its version stays at it until it is installed without.
+    const asks = pkg.updates === false || (pkg.pinned && updateFor(pkg, listedAs(pkg)))
+    const listed = asks && !pkg.lacks?.length ? listedAs(pkg) : null
     const r = listed ? await marketplaceAPI.install({ spec: `@${listed.name}`, name: pkg.name, onNode }) : await registryAPI.update(pkg.name, { onNode })
     await loadInstalled()
     if (r?.status === "newest") ElMessage.info(t("library.update.newest", { name: pkg.name }))

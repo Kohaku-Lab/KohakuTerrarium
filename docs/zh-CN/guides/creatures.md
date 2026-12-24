@@ -177,6 +177,8 @@ prompt_context_files:
 
 生物也可以先找再用：`skill()` 列出打开的技能，`skill(query="...")` 找名称或说明里有这些字的，每个字都要出现，不分大小写。每个一行，用 `offset`（默认 0）和 `limit`（默认 10，最多 50）翻页。隐藏和没打开的不会列出。写上 `name` 就是使用它，还可以加 `arguments`。列表太长、提示词放不下时，会提示生物用这个方法找。
 
+技能里的 `$ARGUMENTS` 是全部的参数，`$0` 是第一个，`$name` 是开头用 `arguments: [name, ...]` 取了名称的那一个；都没写时，参数会接在说明后面。`disable-model-invocation: true` 表示只有用户能用，`user-invocable: false` 表示不列在 `/` 菜单里。
+
 技能写了 `paths`，而工作文件夹符合时，会在你的消息旁边加一小段提示。同样的提示还在对话里时，不会再加一次。
 
 ### 技能的按语言描述
@@ -376,10 +378,10 @@ output:
 
 ```yaml
 mcp_servers:
-  - name: sqlite
+  - name: git
     transport: stdio
-    command: mcp-server-sqlite
-    args: ["/var/db/my.db"]
+    command: uvx
+    args: ["mcp-server-git"]
   - name: docs_api
     transport: streamable_http
     url: https://mcp.example.com/mcp
@@ -404,6 +406,7 @@ compact:
 
 只给这只生物加上插件：
 
+<!-- kt-docs: not run: a package of your own -->
 ```yaml
 plugins:
   - name: tool_timer

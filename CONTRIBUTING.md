@@ -171,7 +171,7 @@ The full conventions live in **[CLAUDE.md](CLAUDE.md)**. Read it before submitti
 - **Within each group**: `import` statements before `from` imports, shorter dotted paths first, then alphabetical.
 - **No imports inside functions.** The only exceptions are optional dependencies and lazy imports specifically used to avoid long startup time. Circular-import workarounds are not an excuse; restructure instead.
 - **No naive `print()` in library code.** Use the structured logger (built on `stdlib logging`, not loguru). Format `[HH:MM:SS] [module.name] [LEVEL] message`. Avoid reserved `LogRecord` attribute names in `extra=` kwargs (`name`, `msg`, `args`, `levelname`, `module`, `lineno`, etc.; full list in CLAUDE.md).
-- **Max 600 lines per file** (hard cap 1000, enforced by `tests/unit/test_file_sizes.py`). Split modules before they grow.
+- **At most 500 statements per file** (imports and docstrings not counted). Above that needs one large coherent unit as its reason; above 1000 `tests/unit/test_file_sizes.py` fails. Split modules before they grow.
 - **Full asyncio.** Mark sync modules as "requires blocking" or "can be `to_thread`".
 - **Prefer `match-case`** over deeply nested `if-elif-else`.
 - **Never use `sys.path` hacks** in examples or tests. Always import from the installed package.
@@ -186,15 +186,15 @@ These are the rules that get most-violated by drive-by PRs. Read CLAUDE.md "Core
 
 - **Creature**: a self-contained agent. Has its own LLM, tools, sub-agents, memory, I/O. Does **not** know it is in a terrarium.
 - **Terrarium**: pure wiring. **No LLM, no intelligence, no decisions.** Loads creatures, creates channels, manages lifecycle. Graphs are connected components: connect merges, disconnect/remove may split. That bookkeeping is load-bearing; never remove it.
-- **Privileged node**: a creature *inside* a graph that has been granted the `group_*` graph-editor tools (spawn/remove creatures, channels, start/stop). The recipe `root:` keyword is just one way to promote a node. There is no "root agent outside the terrarium".
+- **Privileged node**: every creature has the `group_*` tools and acts with them on the creatures it spawned; a privileged one acts on the whole graph. A creature the user adds is privileged, one spawned by a creature is not. `root:` in a recipe makes a privileged node, nothing more.
 - **Channels are broadcast-only**: every listener receives every send. No queue kind exists at the graph layer.
 - **Sub-agents inside a creature** are vertical (private internal delegation). **Creatures connected by a terrarium** are horizontal (peer, opaque). Never mix the two compositions.
 - **Controller is an orchestrator.** Its outputs should be short: tool calls, sub-agent dispatches, status updates.
-- **Tool execution is async, non-blocking, parallel.** Start tools the moment `##tool##` is detected during streaming. Never queue them, never run sequentially, never block LLM output to wait for them.
+- **Tool execution is async, non-blocking, parallel.** A tool starts the moment its call is complete in the stream; the model writes on meanwhile. Never collect calls until the model has finished.
 
 ### Post-implementation checklist
 
-For anything larger than a one-file change, run the **audit loop** from CLAUDE.md until it converges: implement → write negative-case tests → run the affected tiers + lint → audit the diff (clear / integrity / behavior bugs) → if a bug slipped past the tests, fix the test first, then the bug → loop. "Tests pass" is not the same as "done".
+For anything larger than a one-file change, run the **audit loop** from CLAUDE.md until it converges: implement → extend the journey that uses it → run the affected tests + lint → audit the diff (clear / integrity / behavior bugs) → if a bug slipped past the tests, fix the test first, then the bug → loop. "Tests pass" is not the same as "done".
 
 Before opening the PR:
 
@@ -208,36 +208,16 @@ Before opening the PR:
 
 ---
 
-## Project Structure (abbreviated)
+## Project Structure
 
-```
-src/kohakuterrarium/
-  core/             # Runtime engine (agent, controller, executor, events, channels)
-  bootstrap/        # Agent initialization factories
-  cli/              # `kt` entry point and subcommands
-  modules/          # Plugin protocols (input, trigger, tool, output, subagent, plugin, user_command)
-  builtins/         # Built-in implementations (tools, sub-agents, inputs, outputs, TUI, slash commands)
-  builtin_skills/   # On-demand markdown docs for tools/sub-agents
-  llm/              # LLM provider abstraction + presets + profile resolution
-  prompt/           # Prompt aggregation and templating
-  parsing/          # Stream parser (state machine for tool-call detection)
-  commands/         # Framework commands (##info##, ##read##)
-  session/          # Session persistence (.kohakutr files via KohakuVault)
-  serving/          # Transport-agnostic agent/terrarium serving layer
-  terrarium/        # Multi-agent runtime
-  api/              # FastAPI HTTP API + WebSocket
-  testing/          # Test infrastructure (ScriptedLLM, recorders, harness)
-  utils/            # Shared utilities (logging, async, file/guard)
-
-src/kohakuterrarium-frontend/   # Vue 3 web dashboard
-creatures/                       # Creature config templates
-terrariums/                      # Terrarium config templates
-examples/                        # Example agent apps, terrariums, code samples
-docs/                            # Documentation (en, zh)
-tests/                           # Test suites
-```
-
-For the full annotated tree, see CLAUDE.md.
+| Folder | What is in it |
+| --- | --- |
+| [`src/kohakuterrarium/`](src/kohakuterrarium/README.md) | the Python package; its README says what each package is for, and each has a README of its own |
+| [`src/kohakuterrarium-frontend/`](src/kohakuterrarium-frontend/README.md) | the web page (Vue 3) |
+| `packaging/`, `extensions/` | desktop app and installers; VS Code extension |
+| `examples/` | agents, terrariums, plugins and Python code to copy from |
+| `docs/` | documentation in English, Traditional and Simplified Chinese |
+| [`tests/`](tests/README.md) | the three test tiers |
 
 ---
 
@@ -245,8 +225,8 @@ For the full annotated tree, see CLAUDE.md.
 
 We removed the inline code snippets from this document on purpose; they drift from reality every release. Use the existing implementations as the source of truth:
 
-- **A built-in tool**: read [`src/kohakuterrarium/builtins/tools/README.md`](src/kohakuterrarium/builtins/tools/README.md) and copy the pattern from a small existing tool such as `glob.py` or `grep.py`. Add the matching skill doc under [`src/kohakuterrarium/builtin_skills/tools/`](src/kohakuterrarium/builtin_skills/tools/).
-- **A built-in sub-agent**: read [`src/kohakuterrarium/builtins/subagents/README.md`](src/kohakuterrarium/builtins/subagents/README.md) and use an existing config such as `explore.py` or `research.py` as the template. Add the matching skill doc under [`src/kohakuterrarium/builtin_skills/subagents/`](src/kohakuterrarium/builtin_skills/subagents/).
+- **A built-in tool**: read [`src/kohakuterrarium/builtins/tools/README.md`](src/kohakuterrarium/builtins/tools/README.md) and copy the pattern from a small existing tool such as `files/glob.py` or `files/grep.py`. Add the matching skill doc under [`src/kohakuterrarium/builtin_skills/tools/`](src/kohakuterrarium/builtin_skills/tools/).
+- **A built-in sub-agent**: read [`src/kohakuterrarium/builtins/subagents/README.md`](src/kohakuterrarium/builtins/subagents/README.md) and use an existing config such as `explore.py` or `summarize.py` as the template. Add the matching skill doc under [`src/kohakuterrarium/builtin_skills/subagents/`](src/kohakuterrarium/builtin_skills/subagents/).
 - **An LLM preset**: see `src/kohakuterrarium/llm/presets/README.md`, or use `kt config llm add` to register a user preset.
 - **An example agent or terrarium**: copy an existing folder under `examples/agent-apps/` or `examples/terrariums/` and adapt the config + system prompt.
 - **A package (shareable creature/terrarium bundle)**: see the package system documented under `kt install --help` and `kt info`.
