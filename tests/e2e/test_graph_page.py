@@ -588,10 +588,18 @@ def test_a_person_connects_creatures_on_the_graph(tmp_path, browser):
         assert words_px > 11, "the chat is too small to read"
         node("Otto").locator("[data-test=graph-opened-close]").tap()
         zoom_buttons.wait_for(timeout=SHOWN)
-        # Two fingers zoom the graph, also when both come down on creatures.
+        # A finger takes a creature by its place on the card, and it stays there.
         page.get_by_title("Fit to view").tap()
         page.wait_for_timeout(400)
         before = node("Otto").bounding_box()
+        x, y = _middle(before)
+        fingers([(x + 5 * i, y + 5 * i) for i in range(9)])
+        page.wait_for_timeout(300)
+        after = node("Otto").bounding_box()
+        gone = (after["x"] - before["x"], after["y"] - before["y"])
+        assert all(abs(way - 40) < 3 for way in gone), f"it trails the finger: {gone}"
+        # Two fingers zoom the graph, also when both come down on creatures.
+        before = after
         (ax, ay), (bx, by) = _middle(before), _middle(node("Mika").bounding_box())
         dx, dy = (ax - bx) / 6, (ay - by) / 6
         apart = [(ax + dx * i, ay + dy * i) for i in range(3)]
