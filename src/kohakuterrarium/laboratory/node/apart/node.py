@@ -19,7 +19,9 @@ from kohakuterrarium.laboratory.node.apart.keeper import (
     AtWork,
     NodeKeeper,
     NodeStatus,
+    WasDoing,
     nobody_at_work,
+    nothing_known,
 )
 from kohakuterrarium.laboratory.node.apart.order import FRESH, NodeOrder, Rights
 from kohakuterrarium.laboratory.node.directory import DirectoryEar
@@ -49,7 +51,7 @@ class ApartNode(HostNode):
 
     The process starts with :meth:`begin`, or when something needs it; requests wait
     until it is there. ``order`` has what stays the same for every start; ``at_work``
-    is the one of :class:`NodeKeeper`.
+    and ``was_doing`` are those of :class:`NodeKeeper`.
     """
 
     def __init__(
@@ -58,6 +60,7 @@ class ApartNode(HostNode):
         order: NodeOrder,
         *,
         at_work: AtWork = nobody_at_work,
+        was_doing: WasDoing = nothing_known,
         version: str = "",
         on_join: OnJoin | None = None,
     ) -> None:
@@ -75,7 +78,9 @@ class ApartNode(HostNode):
         self._boot = ""
         self._door = NodeDoor(LoopbackTransport(), self._host_of)
         self._opening = asyncio.Lock()
-        self.keeper = NodeKeeper(self.laboratory, self._order, at_work=at_work)
+        self.keeper = NodeKeeper(
+            self.laboratory, self._order, at_work=at_work, was_doing=was_doing
+        )
         self.keeper.on_change.append(self._state_changed)
         self.directory.on_change.append(self._sessions_changed)
         self._hearing: asyncio.Task | None = None

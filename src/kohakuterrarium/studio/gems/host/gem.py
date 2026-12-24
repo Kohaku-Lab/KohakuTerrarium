@@ -3,6 +3,7 @@
 import asyncio
 from typing import Any, Callable
 
+import kohakuterrarium.session.run_state as run_state
 from kohakuterrarium.studio._runtime import as_engine
 from kohakuterrarium.studio.gems.host.desk import Desk
 from kohakuterrarium.studio.gems.host.session import GemSession
@@ -34,9 +35,9 @@ from kohakuterrarium.studio.manage.look import creature_state
 from kohakuterrarium.studio.manage.manage import Manage
 from kohakuterrarium.studio.manage.record.work import WorkItem
 from kohakuterrarium.studio.manage.targets import members, session_path
-from kohakuterrarium.studio.manage.watch.clock import Clock
 from kohakuterrarium.studio.manage.watch.watcher import Watcher
 from kohakuterrarium.terrarium.service.direct import send_direct
+from kohakuterrarium.utils.clock import Clock
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -88,6 +89,7 @@ class LivingGem:
     def start(self) -> None:
         """Begin to live; a wake that a restart cut off is tried again."""
         cut = self.gem.state.open_wake
+        self.gem.state.boot_id = run_state.BOOT_ID
         if cut is not None:
             self._note(cut["at"], cut["reasons"], TurnReport("failed", CUT), [])
             self._failed(CUT, cut["reasons"])
@@ -122,12 +124,17 @@ class LivingGem:
 
     async def _load(self) -> None:
         """Have its session loaded, so the user can write to it at any time."""
+        self.gem.state.loads = True
+        self.save()
         try:
             await self.session.ready()
         except Exception as exc:  # noqa: BLE001 - the next wake tries it again
             logger.warning(
                 "The session of a Gem is not loaded", gem=self.name, error=str(exc)
             )
+        finally:
+            self.gem.state.loads = False
+            self.save()
 
     async def _round(self) -> float:
         """Do what is due now; the time to look again at the latest."""

@@ -3,13 +3,15 @@
 from typing import Any
 
 from kohakuterrarium.cli.gem.words import connect, lines, refusals
+from kohakuterrarium.laboratory.node.apart import words as node_words
 from kohakuterrarium.studio.gems.talk import kinds
 from kohakuterrarium.studio.gems.talk.kinds import LINKED, TROUBLE
 from kohakuterrarium.utils.language import system_language
 from kohakuterrarium.utils.template import values_of
 
 _LANGUAGES = ("zh-TW", "zh-CN", "ja", "ko", "de")
-WORDS = connect.WORDS | kinds.WORDS | lines.WORDS | refusals.WORDS
+REFUSALS = refusals.WORDS | node_words.WORDS
+WORDS = connect.WORDS | kinds.WORDS | lines.WORDS | REFUSALS
 
 
 def say(text: str, /, **values: Any) -> str:
@@ -21,7 +23,7 @@ def say(text: str, /, **values: Any) -> str:
 
 def refused(reason: str) -> str:
     """A reason that the server or its start gave, said to the user when it is known."""
-    for known in refusals.WORDS:
+    for known in REFUSALS:
         if (values := values_of(known, reason)) is not None:
             return say(known, **values)
     return reason

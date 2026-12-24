@@ -3,6 +3,8 @@ export default {
   en: {
     "node.stopped":
       "The process that runs your creatures kept ending, so it waits now. Your sessions are saved.",
+    "node.stoppedUntil":
+      "The process that runs your creatures kept ending, so it is stopped. It tries again at {time}. Your sessions are saved.",
     "node.start": "Start again",
     "node.restarting": "The process of the creatures ended and is starting again.",
     "node.busy": "The creatures are busy with one long step; messages are read after it.",
@@ -25,6 +27,8 @@ export default {
   },
   "zh-TW": {
     "node.stopped": "執行生物的程序一再結束，現在停下來等你。工作階段都已保存。",
+    "node.stoppedUntil":
+      "執行生物的程序一再結束，所以先停下，{time} 會再試一次。工作階段都已保存。",
     "node.start": "重新啟動",
     "node.restarting": "執行生物的程序結束了，正在重新啟動。",
     "node.busy": "生物正忙著一個很長的步驟，做完才會讀訊息。",
@@ -46,6 +50,7 @@ export default {
   },
   "zh-CN": {
     "node.stopped": "运行生物的进程一再结束，现在停下来等你。会话都已保存。",
+    "node.stoppedUntil": "运行生物的进程一再结束，所以先停下，{time} 会再试一次。会话都已保存。",
     "node.start": "重新启动",
     "node.restarting": "运行生物的进程结束了，正在重新启动。",
     "node.busy": "生物正忙着一个很长的步骤，做完才会读消息。",
@@ -68,6 +73,8 @@ export default {
   ja: {
     "node.stopped":
       "クリーチャーを動かすプロセスが何度も終了したため、いまは待機しています。セッションは保存されています。",
+    "node.stoppedUntil":
+      "クリーチャーを動かすプロセスが何度も終了したため、停止しています。{time} にもう一度試します。セッションは保存されています。",
     "node.start": "もう一度起動",
     "node.restarting": "クリーチャーのプロセスが終了し、再起動しています。",
     "node.busy": "クリーチャーは長い処理の途中です。終わってからメッセージを読みます。",
@@ -91,6 +98,8 @@ export default {
   ko: {
     "node.stopped":
       "크리처를 실행하는 프로세스가 계속 종료되어 지금은 기다리고 있습니다. 세션은 저장되어 있습니다.",
+    "node.stoppedUntil":
+      "크리처를 실행하는 프로세스가 계속 종료되어 멈춰 있습니다. {time}에 다시 시도합니다. 세션은 저장되어 있습니다.",
     "node.start": "다시 시작",
     "node.restarting": "크리처 프로세스가 종료되어 다시 시작하는 중입니다.",
     "node.busy": "크리처가 긴 작업을 하는 중입니다. 끝난 뒤에 메시지를 읽습니다.",
@@ -114,6 +123,8 @@ export default {
   de: {
     "node.stopped":
       "Der Prozess, in dem deine Kreaturen laufen, endete immer wieder und wartet jetzt. Deine Sitzungen sind gespeichert.",
+    "node.stoppedUntil":
+      "Der Prozess, in dem deine Kreaturen laufen, endete immer wieder und ist gestoppt. Neuer Versuch um {time}. Deine Sitzungen sind gespeichert.",
     "node.start": "Neu starten",
     "node.restarting": "Der Prozess der Kreaturen ist beendet und startet neu.",
     "node.busy":

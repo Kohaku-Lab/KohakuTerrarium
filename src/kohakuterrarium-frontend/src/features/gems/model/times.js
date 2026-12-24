@@ -1,5 +1,6 @@
 /** Times of a Gem as people say them. Server times are seconds since 1970. */
 
+import { clockTime } from "@/platform/time/clockTime"
 import { dateText } from "@/platform/time/dateText"
 
 const DAY_MS = 86400000
@@ -8,12 +9,6 @@ const dayStart = (date) => new Date(date.getFullYear(), date.getMonth(), date.ge
 /** Whole days from the day of `now` to that of `date`; also right when the clocks change. */
 export const daysAway = (date, now) =>
   Math.round((dayStart(date).getTime() - dayStart(now).getTime()) / DAY_MS)
-
-/** `9:05` */
-export function clockTime(seconds) {
-  const date = new Date(seconds * 1000)
-  return `${date.getHours()}:${String(date.getMinutes()).padStart(2, "0")}`
-}
 
 /** The day alone: today, yesterday, tomorrow, a weekday near by, else the date. */
 export function dayName(seconds, t, locale, now = new Date()) {

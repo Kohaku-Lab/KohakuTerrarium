@@ -27,7 +27,7 @@ from kohakuterrarium.studio.gems.record.settings import GemSettings
 from kohakuterrarium.studio.gems.saved import gems_folder, saved_gems
 from kohakuterrarium.studio.manage import letters
 from kohakuterrarium.studio.manage.caller import Reach
-from kohakuterrarium.studio.manage.watch.clock import Clock
+from kohakuterrarium.utils.clock import Clock
 from kohakuterrarium.utils.file.lock import FileLockBusy
 from kohakuterrarium.utils.logging import get_logger
 

@@ -19,6 +19,7 @@ from kohakuterrarium.laboratory.node.host import HostNode
 from kohakuterrarium.laboratory.node.settings import runs_separate
 from kohakuterrarium.studio.hooks import register_group_hooks
 from kohakuterrarium.studio.node import operations
+from kohakuterrarium.studio.node.ended import was_doing
 from kohakuterrarium.studio.node.sessions.known import keep_facts
 from kohakuterrarium.studio.sessions.cluster.known_machines import KnownMachines
 from kohakuterrarium.studio.sessions.cluster.saved_teams import SavedTeams
@@ -69,6 +70,7 @@ def make_node(
                 log_level=get_level_name(),
             ),
             at_work=partial(at_work, session_dir),
+            was_doing=partial(was_doing, session_dir),
             version=__version__,
             on_join=take_in,
         )

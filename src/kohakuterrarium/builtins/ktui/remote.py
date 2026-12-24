@@ -38,7 +38,7 @@ from kohakuterrarium.builtins.ktui.remote_proxies import (
 )
 from kohakuterrarium.builtins.ktui.servers import server_token
 from kohakuterrarium.builtins.ktui.splits import Moved
-from kohakuterrarium.builtins.ktui.words import say
+from kohakuterrarium.builtins.ktui.words import said_by_server, say
 from kohakuterrarium.core.conversation.continuation import normalize_branch_view
 from kohakuterrarium.terrarium.events import EngineEvent, EventKind
 from kohakuterrarium.utils.logging import get_logger
@@ -130,7 +130,7 @@ class RemoteSession(FrameDispatch):
                 detail = response.text
             if isinstance(detail, dict):
                 detail = detail.get("message") or detail
-            raise RemoteError(str(detail), response.status_code)
+            raise RemoteError(said_by_server(str(detail)), response.status_code)
         return response
 
     async def get(self, path: str, **params: Any) -> Any:
