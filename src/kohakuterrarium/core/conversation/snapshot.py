@@ -263,12 +263,13 @@ def _lacks_turns(record: dict, events: list[dict]) -> bool:
         default=0,
     )
     cutoff = max(cutoff, record.get("context_cutoff_event_id", 0))
+    gone = path - held
     missing = {
         pair
         for event in events
         if event.get("type") == "user_message"
         and cutoff < event.get("event_id", 0) <= record["watermark"]
-        and (pair := (event.get("turn_index"), event.get("branch_id"))) in path - held
+        and (pair := (event.get("turn_index"), event.get("branch_id"))) in gone
     }
     return bool(missing) and _began_mid_answer(events, *min(missing))
 
