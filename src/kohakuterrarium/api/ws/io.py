@@ -49,7 +49,10 @@ class _Door:
 
     async def open_late(self) -> None:
         await asyncio.sleep(OPEN_SECONDS)
-        await self.open()
+        try:
+            await self.open()
+        except Exception as exc:
+            logger.debug("the client left before it was attached", error=str(exc))
 
     async def attached(self) -> None:
         if not await self.open():
@@ -97,4 +100,4 @@ async def session_creature_chat(
         await websocket.close()
     finally:
         late.cancel()
-        await asyncio.gather(late, return_exceptions=True)
+        await asyncio.wait({late})

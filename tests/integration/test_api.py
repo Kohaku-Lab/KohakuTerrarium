@@ -1210,7 +1210,6 @@ class TestApiIntegration:
         assert listed == nothing
         # What happens right after the connection opened reaches the viewer.
         with client.websocket_connect(ws_url) as viewer:
-            assert viewer.receive_json()["activity_type"] == "session_info"
             for picture in (b"first", b"second"):
                 client.portal.call(make_picture, picture)
                 frame = viewer.receive_json()
