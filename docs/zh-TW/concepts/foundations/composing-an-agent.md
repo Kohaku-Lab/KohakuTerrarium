@@ -7,7 +7,7 @@ tags:
   - runtime
 ---
 
-# 組合一個 agent
+# 組合 agent
 
 [什麼是 agent](what-is-an-agent.md) 介紹了六個模組。本頁要說明它們實際上如何拼成一隻正在運作的生物。
 

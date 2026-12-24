@@ -293,7 +293,7 @@ termination:
 session_key: shared_workspace
 ```
 
-沒有寫時各用各的。用 `kt run`、網頁或應用程式執行的生物，不管怎麼寫都是各用各的。在生態瓶裡，每隻生物有自己的 `Session`，大家共用一個 `Environment`；見[概念：Session 與 Environment](../concepts/modules/session-and-environment.md)。
+沒有寫時各用各的。用 `kt run`、網頁或應用程式執行的生物，不管怎麼寫都是各用各的。在生態瓶裡，每隻生物有自己的 `Session`，大家共用一個 `Environment`；見[概念：工作階段與 Environment](../concepts/modules/session-and-environment.md)。
 
 ## 模型可以用的指令
 

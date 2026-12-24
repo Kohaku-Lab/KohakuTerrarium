@@ -1,5 +1,5 @@
 ---
-title: Laboratory（多节点）
+title: 使用多台机器
 summary: 一个 KT 用好几台机器：让别台机器加入、在上面运行生物、每台机器自己的登录、跨机器的生态瓶，以及机器离线时会怎样。
 tags:
   - guides
@@ -8,7 +8,7 @@ tags:
   - serving
 ---
 
-# Laboratory（多节点）
+# 使用多台机器
 
 Laboratory 让一台**主机**管理在其他机器（**worker**）上运行的生物。这一页说明怎么用；为什么这样设计，看[概念：Laboratory](../concepts/laboratory.md)。
 

@@ -7,7 +7,7 @@ tags:
   - runtime
 ---
 
-# 组合一个 Agent
+# 组合 Agent
 
 [什么是 Agent](what-is-an-agent.md) 介绍了六个模块。本页要说明它们实际上如何拼成一只正在运作的生物。
 

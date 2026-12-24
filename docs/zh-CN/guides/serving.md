@@ -139,7 +139,7 @@ Event loop is not responding [loop_stack=... > my_tools/scan.py:31:_execute, sta
 
 一直没有恢复时，每 10 秒再写一笔；恢复时写 `Event loop responds again` 和总共停了多久。`Event loop did not respond for a while` 表示连负责看的线程也停住了：可能是垃圾回收、一直不放手的 C 代码，或电脑睡眠过。这时造成停顿的代码可能已经运行完了。
 
-里面只有文件名、行号、函数名称、线程名称和时间，没有消息、参数或密钥。回报服务器卡住的问题时，请附上这些纪录。
+里面只有文件名、行号、函数名称、线程名称和时间，没有消息、参数或密钥。回报服务器卡住的问题时，请附上这些记录。
 
 `KT_LOOP_STALL_MS` 设置超过多久才算（`0` 是关闭），`KT_LOOP_STALL_LOG_SECONDS` 设置两笔之间至少隔多久。这项检查大约用掉一个 CPU 核心的 0.2%。
 

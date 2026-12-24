@@ -1,6 +1,6 @@
 ---
 title: 参考
-summary: 完整规格：每一个字段、命令、端点、hook、Python 入口点。
+summary: 每一个字段、命令、API、hook 和 Python 方法的确切写法。
 tags:
   - reference
   - overview
@@ -8,17 +8,17 @@ tags:
 
 # 参考
 
-参考文档面向“我知道自己要找什么，只需要准确格式”的读者。这里不解释原因，也不演示用法；这些内容请分别参见 [使用指南](../guides/README.md) 和 [核心概念](../concepts/README.md)。
+知道自己要找什么、只需要确切写法时，来这里查。怎么做看[使用指南](../guides/README.md)，为什么看[核心概念](../concepts/README.md)。
 
-## 章节
+## 有哪些
 
-- [CLI 参考](cli.md)：`kt` 的所有子命令 (run、恢复、login、install、list、info、model、embedding、search、生态瓶、serve、app…)。
-- [配置参考](configuration.md)：生物、生态瓶、LLM 配置、MCP 服务器、上下文压缩、插件、输出接线的所有字段。
-- [内置模块参考](builtins.md)：内置的工具、子代理、触发器、输入、输出的参数、行为与默认值。
-- [内建插件参考](builtin-plugins.md)：sandbox、budget、repeat_guard、permgate、compact.auto 的 hook、options、行为。
-- [Python API 参考](python.md)：`kohakuterrarium` 包的公开接口：`Terrarium`、`Creature`、`Studio`、底层 `Agent`、`compose`、测试辅助工具。
-- [插件 Hook 参考](plugin-hooks.md)：插件可注册的全部生命周期 Hook、触发时机和 payload 内容。
-- [HTTP API 参考](http.md)：`kt serve` 的 REST 端点与 WebSocket 通道，以及 request / response 结构。
-- [HTTP 路由](http-routes.md)：所有路由的清单，以及各自接受的字段。
-- [2.2 的模块位置](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/docs/en/reference/module-layout-2.2.md)（英文）：哪些模块搬到哪里，插件、工具与包的 import 怎么改。
-- [v1.3.0 发布说明](release-notes-1.3.0.md)：最终 changelog、兼容性说明、发布流程与验证摘要。
+- [命令行](cli.md)：每一个 `kt` 命令和选项。
+- [配置文件](configuration.md)：生物、生态瓶、模型、MCP 服务器、压缩、插件和输出接线的所有字段。
+- [内置功能](builtins.md)：内置的工具、子代理、触发器、输入和输出，它们的参数和默认值。
+- [内置插件](builtin-plugins.md)：sandbox、budget、repeat_guard、permgate、compact.auto 做什么、有哪些选项。
+- [Python API](python.md)：`Terrarium`、`Creature`、`Studio`、`Agent`、`compose` 和测试用的工具。
+- [插件 hook](plugin-hooks.md)：每个 hook 什么时候运行、收到什么。
+- [HTTP API](http.md)：`kt serve` 的 REST 和 WebSocket，请求和回应长什么样子。
+- [HTTP 路由](http-routes.md)：所有路由，以及各自接受的字段。
+- [2.2 的模块位置](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/docs/en/reference/module-layout-2.2.md)（英文）：哪些模块搬到哪里，插件、工具和包的 import 要怎么改。
+- [v1.3.0 发布说明](release-notes-1.3.0.md)：这一版改了什么、兼容性。

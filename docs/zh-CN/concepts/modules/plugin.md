@@ -7,7 +7,7 @@ tags:
   - plugin
 ---
 
-# Plugin
+# 插件
 
 ## 它是什么
 

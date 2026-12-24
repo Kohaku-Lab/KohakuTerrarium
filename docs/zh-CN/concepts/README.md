@@ -1,6 +1,6 @@
 ---
 title: 核心概念
-summary: 生物、生态瓶、频道、触发器、插件与 compose 代数的心智模型。
+summary: 生物、生态瓶、频道、触发器和插件是什么，为什么这样设计。
 tags:
   - concepts
   - overview
@@ -8,100 +8,99 @@ tags:
 
 # 核心概念
 
-概念文件教的是心智模型。它不是参考：字段名称、函数签名和指令都放在 [参考](../reference/README.md)里。
-它也不是使用指南：分步骤的操作说明放在 [使用指南](../guides/README.md)里。
+这里说明 KT 的各个部分是什么、为什么**是这个样子**。要查字段和命令，看[参考](../reference/README.md)；要照着步骤做，看[使用指南](../guides/README.md)。
 
-概念文件的目的是让你理解 **这个框架为何会设计成现在这样**。读完之后，你应该能够看着一份从来没看过的配置文件，大致猜到它想做什么，而不必先回头查所有字段。
+读完之后，你看到一份没见过的配置文件，也能大致猜到它要做什么。
 
-## 读的顺序
+## 先看哪些
 
-这些文档不必依序读。挑一条符合你来意的路。
+不用从头读到尾，选一条适合你的。
 
-### 评估的人（20 分钟）
+### 想知道这是什么（20 分钟）
 
-你想知道这个框架是什么、适不适合你。
+KT 是什么，适不适合你。
 
 1. [为什么是 KohakuTerrarium](foundations/why-kohakuterrarium.md)
 2. [什么是 Agent](foundations/what-is-an-agent.md)
-3. [组合一个 Agent](foundations/composing-an-agent.md)
-4. [边界](boundaries.md)
+3. [组合 Agent](foundations/composing-an-agent.md)
+4. [适用范围](boundaries.md)
 
-### 建造的人（1 小时）
+### 想自己做一只生物（1 小时）
 
-你想做一只 `kt-biome` 里没有的生物。
+`kt-biome` 里没有你要的。
 
-1. 上面那条路
-2. [模块总览](modules/README.md)，再视需要读各模块的文档
+1. 上面那几篇
+2. [模块](modules/README.md)，用到哪个再看哪个
 3. [Agent 作为 Python 对象](python-native/agent-as-python-object.md)
-4. [模式](patterns.md)
+4. [用法模式](patterns.md)
 5. [组合代数](python-native/composition-algebra.md)（想用程序把 Agent 串起来时）
 
-### 使用多只生物的人
+### 想让好几只生物一起工作
 
-你想让一组生物一起工作。
+让一组生物合作。
 
-1. 从建造的那条路开始。
-2. [多代理总览](multi-agent/README.md)
+1. 先看上面“想自己做一只生物”的几篇。
+2. [多代理系统](multi-agent/README.md)
 3. [生态瓶](multi-agent/terrarium.md)
 4. [特权节点](multi-agent/privileged-node.md)
-5. [动态图](multi-agent/dynamic-graph.md)（团队的形状在运行中会变时）
-6. [频道](modules/channel.md)（它们所依靠的基本组件）
-7. [Drive](multi-agent/drive.md)（选用的持久承诺，由引擎以事件送达）
+5. [动态图](multi-agent/dynamic-graph.md)（运行中会增加或减少成员时）
+6. [频道](modules/channel.md)（它们怎么互相说话）
+7. [驱力](multi-agent/drive.md)（要做好几轮的事）
 
-### 嵌入或做界面的人
+### 想放进自己的程序或界面
 
-你想在自己的 Python 进程、服务或界面里托管 KohakuTerrarium。
+在自己的 Python 程序、服务或界面里运行 KT。
 
-1. [生态瓶](multi-agent/terrarium.md)：运行时引擎与图模型。
-2. [Studio](studio.md)：引擎之上的管理层。
-3. [Agent 作为 Python 对象](python-native/agent-as-python-object.md)：较底层的生物内部。
-4. [会话与环境](modules/session-and-environment.md)：生物的私有状态与图共享的状态。
+1. [生态瓶](multi-agent/terrarium.md)：运行生物的引擎。
+2. [Studio](studio.md)：引擎上面的管理层。
+3. [Agent 作为 Python 对象](python-native/agent-as-python-object.md)：一只生物在程序里是什么。
+4. [会话与环境](modules/session-and-environment.md)：哪些是自己的，哪些是大家共用的。
 
-### 跨机器部署
+### 想用好几台机器
 
-你想让生物运行在和网页界面不同的机器上（GPU 服务器、sandbox VM、云端节点）。
+网页在一台，生物在另一台（GPU 服务器、虚拟机、云端）。
 
-1. [生态瓶](multi-agent/terrarium.md)：Lab 包覆的引擎。
-2. [Studio](studio.md)：Lab 在单机与多节点之间保持一致的管理表面。
-3. [Laboratory](laboratory.md)：线路协议、会话同步、恢复、identity 模型。
-4. 操作手册：[guides/laboratory.md](../guides/laboratory.md)。
+1. [生态瓶](multi-agent/terrarium.md)：每台机器上运行生物的引擎。
+2. [Studio](studio.md)：一台或好几台，管理方式都一样。
+3. [Laboratory](laboratory.md)：机器之间怎么连接、怎么同步和恢复会话。
+4. 怎么设置：[使用多台机器](../guides/laboratory.md)。
 
-### 贡献者 / 深入阅读
+### 想改 KT 本身
 
-你想改框架本身。
+或想知道得更深。
 
-1. 基础里的全部文档。
+1. “基础”里的全部文档。
 2. 每一份模块文档。
 3. [实现笔记](impl-notes/README.md)里的每一篇。
-4. 接着是开发区的 [`dev/internals.md`](../dev/internals.md)。
+4. 再看开发文档的[内部结构](../dev/internals.md)。
 
-## 章节结构
+## 有哪些文档
 
 ```
 concepts/
-├── foundations/         为什么存在；什么是 Agent；如何组合一个。
-├── modules/             每个 Creature 模块一篇。
-├── python-native/       Agent 作为 Python 值；compose 代数。
-├── multi-agent/         Terrarium 引擎 + 特权节点 + 动态图。
-├── studio.md            Terrarium 之上的管理层。
-├── laboratory.md        跨多台机器的网络层。
-├── impl-notes/          值得专门讲的特定实现选择。
-├── patterns.md          组合模块所产生的典型用法。
-├── boundaries.md        抽象是默认值，不是铁律。
-└── glossary.md          白话定义。
+├── foundations/         为什么有这个框架；什么是 Agent；怎么组成一只。
+├── modules/             每个部分一篇。
+├── python-native/       Agent 就是 Python 对象；组合代数。
+├── multi-agent/         生态瓶、特权节点、会变动的图。
+├── studio.md            引擎上面的管理层。
+├── laboratory.md        怎么用好几台机器。
+├── impl-notes/          某些部分是怎么写出来的。
+├── patterns.md          把各部分组合起来的常见用法。
+├── boundaries.md        什么时候不必照这套做法。
+└── glossary.md          每个词用一段话说明。
 ```
 
-读到一半被某个词卡住时，[词汇表](glossary.md)查得最快。
+遇到不懂的词，查[词汇表](glossary.md)最快。
 
-## 概念文档尽量做到的事
+## 这些文档怎么写
 
-- **推导，而不是列清单。** 每个模块都有它存在的理由。
-- **没有哪个模块是必要的。** 每份文档最后都有“不要被它框住”。
-- **对粗糙的地方诚实。** 框架还在实验的地方，文档会说明并连到 [ROADMAP](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/ROADMAP.md)。
-- **教学，而不是编目。** 目录见[参考](../reference/README.md)。
+- **说明理由。** 每个部分为什么需要，都会说清楚。
+- **没有哪个部分是一定要的。** 每篇最后都说明什么时候可以不用它。
+- **还不成熟的地方直接说。** 并连到 [ROADMAP](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/ROADMAP.md)。
+- **不列列表。** 列表在[参考](../reference/README.md)。
 
-## 另见
+## 延伸阅读
 
-- [使用指南](../guides/README.md)：任务导向的做法。
-- [参考](../reference/README.md)：命令、API、字段的完整查询。
-- [开发](../dev/README.md)：给贡献者的内部说明。
+- [使用指南](../guides/README.md)：怎么完成某件事。
+- [参考](../reference/README.md)：命令、API 和字段。
+- [开发](../dev/README.md)：给一起开发的人。

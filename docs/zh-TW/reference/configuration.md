@@ -6,7 +6,7 @@ tags:
   - config
 ---
 
-# 設定
+# 設定檔參考
 
 生物、生態瓶、LLM profile、MCP server、套件 manifest 的所有欄位。檔案格式：YAML (建議)、JSON、TOML；生態瓶的配方只用 YAML。
 

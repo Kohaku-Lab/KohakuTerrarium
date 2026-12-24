@@ -1,22 +1,22 @@
 ---
-title: KohakuTerrarium 文件說明
-summary: 概念模型、指南、教學、參考資料與開發說明的首頁。
+title: KohakuTerrarium 文件
+summary: 從這裡找到教學、指南、概念說明、參考和開發文件。
 tags:
   - overview
   - docs
 ---
 
-# KohakuTerrarium 文件說明
+# KohakuTerrarium 文件
 
 KohakuTerrarium 是用來打造 agent 的框架：agent 會自己決定下一步、呼叫工具、記得做過的事，而不只是把模型包一層。
 
-基本單位是**生物**：一隻能獨立運作的 agent，有自己的控制器、工具、子代理、觸發器、提示詞與輸入輸出。生物可以單獨執行、繼承另一隻生物，或隨套件一起發布。**生態瓶**是承載生物的執行引擎：只有一隻生物時，就是只有一個節點的圖；一隊生物，是用頻道連起來的圖。引擎記住誰連著誰、有哪些工作階段，生物中途加入或離開也由它處理。**Studio** 是引擎上面的管理層：套件、模型與金鑰、進行中與存下來的工作階段。網頁介面、桌面應用程式與 `kt` 指令都透過它做事。只用一隻生物時，你不必直接碰引擎。全部都是 Python，任何一層都能放進你自己的程式。
+基本單位是**生物**：一隻能獨立運作的 agent，有自己的模型、工具、子代理、觸發器、提示詞和輸入輸出。它可以單獨執行，可以從另一隻改起，也可以放進套件給別人。**生態瓶**讓生物活著、一起工作：它記住誰連著誰、有哪些工作階段，生物中途加入或離開也由它處理。**Studio** 在它上面，管理套件、模型和金鑰、進行中和存下的工作階段；網頁介面、桌面應用程式和 `kt` 指令都透過它做事。只用一隻生物時，這些你都不用管。全部都是 Python，任何一層都能放進你自己的程式。
 
-文件分成四種：教學帶你一步一步做，指南回答「我要怎麼完成某件事」，概念說明為什麼是這樣，參考列出每個欄位、指令與方法。
+文件分成四種：教學帶你一步一步做，指南回答「我要怎麼做某件事」，概念說明為什麼是這樣，參考列出每個欄位、指令和方法。
 
-## 選擇你的路徑
+## 從哪裡開始
 
-| 你現在是... | 從這裡開始 |
+| 你想…… | 看這些 |
 |---|---|
 | **想先了解這個專案** | [快速開始](guides/getting-started.md) · [什麼是 agent](concepts/foundations/what-is-an-agent.md) · [`kt-biome`](https://github.com/Kohaku-Lab/kt-biome) |
 | **使用指令或網頁介面** | [快速開始](guides/getting-started.md) · [用伺服器提供 KT](guides/serving.md) · [CLI 參考](reference/cli.md) |
@@ -24,7 +24,7 @@ KohakuTerrarium 是用來打造 agent 的框架：agent 會自己決定下一步
 | **放進自己的 Python 程式** | [從 Python 使用](guides/programmatic-usage.md) · [組合代數](guides/composition.md) · [Python API](reference/python.md) |
 | **幫忙開發框架本身** | [開發](dev/README.md) · [框架內部](dev/internals.md) · [測試](dev/testing.md) |
 
-## 文件結構
+## 有哪些文件
 
 ### Tutorials
 
@@ -32,7 +32,7 @@ KohakuTerrarium 是用來打造 agent 的框架：agent 會自己決定下一步
 
 - [第一隻生物](tutorials/first-creature.md)
 - [第一個生態瓶](tutorials/first-terrarium.md)
-- [第一次 Python 嵌入](tutorials/first-python-embedding.md)
+- [第一次從 Python 使用](tutorials/first-python-embedding.md)
 - [第一個自訂工具](tutorials/first-custom-tool.md)
 - [第一個外掛](tutorials/first-plugin.md)
 - [第一個套件](tutorials/first-package.md)
@@ -42,7 +42,7 @@ KohakuTerrarium 是用來打造 agent 的框架：agent 會自己決定下一步
 
 ### Guides
 
-「我要怎麼完成某件事」。完整清單在[使用指南](guides/README.md)。
+「我要怎麼做某件事」。這裡列出常用的，全部在[使用指南](guides/README.md)。
 
 **第一步**
 
@@ -60,71 +60,71 @@ KohakuTerrarium 是用來打造 agent 的框架：agent 會自己決定下一步
 - [提案](guides/proposals.md)：回答生物的問題，看它交出來的東西，指出要改的地方。
 - [貼圖](guides/stickers.md)：傳送貼圖、讓 Gems 用貼圖回答，以及製作自己的貼圖包。
 - [工作階段與恢復](guides/sessions.md)：`.kohakutr` 檔案裡有什麼、怎麼恢復生物、怎麼回看對話。
-- [歷史搜尋](guides/history-search.md)：用關鍵字或語意搜尋以前的工作階段，以及 embedding 供應商。
+- [歷史搜尋](guides/history-search.md)：用關鍵字或意思搜尋以前的對話。
 
 **自己工作的生物**
 
 - [Gems](guides/gems.md)：照看你整個 KT、會自己醒來的生物。
-- [驅力與 /goal](guides/goal.md)：生物會跨越許多輪持續進行、直到達成目標的事。
+- [驅力與 /goal](guides/goal.md)：交給生物一件要做好幾輪、做到達成目標為止的事。
 - [電腦操作](guides/computer-use.md)：生物自己的螢幕，在 Docker、WSL 裡，或 Linux 上你的螢幕旁邊。
-- [瀏覽器](guides/browser.md)：`browser` 外掛：真正的 Chromium、六個工具，以及能連到哪些網站。
+- [瀏覽器](guides/browser.md)：讓生物用真正的瀏覽器，以及它能連到哪些網站。
 - [共生者](guides/symbionts.md)：用 `kt-link` 邀請 Claude Code、Codex 或其他 KT 外面的 agent 進入工作階段，或讓它管理整個 KT。
-- [外部生物](guides/external-creatures.md)：把 KT 外面的 agent 程式當成生物執行：介面、KT 提供給它的服務、與後端的連接。
+- [外部生物](guides/external-creatures.md)：把別的 agent 程式當成 KT 的生物。
 
-**從其他裝置與在伺服器上**
+**從其他裝置使用，或放在伺服器上**
 
-- [在外面使用](guides/use-from-outside.md)：用手機使用你的 KT，以 QR code 配對。
-- [用伺服器提供 KT](guides/serving.md)：`kt serve` 提供 HTTP API、WebSocket 與網頁介面，`kt app` 開啟桌面版。
-- [登入與權杖](guides/authentication.md)：主機權杖、管理員權杖與使用者帳號。
-- [Laboratory](guides/laboratory.md)：一個 KT 用好幾台機器：`kt serve start --mode lab-host` 與 `kt lab-client`、每台機器的憑證、分散在多台機器的生態瓶與恢復。
-- [Docker 部署](guides/deployment-docker.md)：三種 compose 設定（全部在一起、host 加 worker、分散式），都用 GHCR 上的官方映像。
-- [systemd 部署](guides/deployment-systemd.md)：用 `kt service install` 裝成權限收緊的 systemd 服務。
-- [反向代理部署](guides/deployment-reverse-proxy.md)：由 nginx 或 Cloudflare Tunnel 處理 TLS 的設定。
+- [在外面使用](guides/use-from-outside.md)：用手機掃 QR code，使用你的 KT。
+- [用伺服器提供 KT](guides/serving.md)：用 `kt web`、`kt app` 或 `kt serve` 打開網頁介面和 API。
+- [登入與權杖](guides/authentication.md)：誰能用、誰能改設定：主機權杖、管理員權杖和使用者帳號。
+- [使用多台機器](guides/laboratory.md)：讓一個 KT 用好幾台機器，生物可以在不同的機器上一起工作。
+- [用 Docker 部署](guides/deployment-docker.md)：三種現成的 compose 設定，用官方的映像。
+- [用 systemd 部署](guides/deployment-systemd.md)：用 `kt service install` 裝成系統服務。
+- [反向代理與 TLS](guides/deployment-reverse-proxy.md)：用 nginx 或 Cloudflare Tunnel 加上 HTTPS。
 
-**打造自己的**
+**自己動手做**
 
-- [撰寫生物](guides/creatures.md)：寫提示詞、挑選工具與子代理、選擇模型，以及發布給別人用。
-- [生態瓶](guides/terrariums.md)：讓好幾隻生物一起工作：頻道、輸出接線、特權節點、執行中增減成員、觀察。
-- [設定檔](guides/configuration.md)：生物設定檔的結構、繼承、提示詞怎麼串接、日常會用到的欄位。
-- [自訂模組](guides/custom-modules.md)：寫自己的輸入、觸發器、工具、輸出與子代理，並接到生物上。
-- [外掛](guides/plugins.md)：有哪些 hook、怎麼在提示詞裡加內容、什麼時候該用外掛。
-- [子代理](guides/sub-agents.md)：內建的與寫在設定檔裡的子代理、它們的額度與自動壓縮。
-- [MCP](guides/mcp.md)：連接 Model Context Protocol 伺服器，讓生物使用它們的工具。
-- [套件](guides/packages.md)：用 `kt install` 安裝、`kohaku.yaml` 怎麼寫、`@pkg/` 參照、發布自己的套件。
-- [UI 擴充](guides/ui-extensions.md)：在網頁介面加入自己的分頁、面板與渲染器。
+- [做一隻生物](guides/creatures.md)：寫提示詞、選工具、子代理和模型，再分享給別人。
+- [生態瓶](guides/terrariums.md)：讓好幾隻生物一起工作：頻道、輸出接線，以及在執行中增加或減少成員。
+- [設定檔](guides/configuration.md)：依你想做的事，說明生物的設定檔怎麼寫。
+- [自訂模組](guides/custom-modules.md)：自己寫工具、觸發器、輸入、輸出和子代理。
+- [外掛](guides/plugins.md)：不改工具，就能在呼叫前後加上自己的規則，或在提示詞裡加內容。
+- [子代理](guides/sub-agents.md)：內建的和自己寫的子代理、它們的額度和壓縮。
+- [MCP](guides/mcp.md)：把 MCP 伺服器接到生物，使用它們的工具。
+- [套件](guides/packages.md)：安裝套件，以及發布自己的。
+- [UI 擴充](guides/ui-extensions.md)：在網頁介面加入自己的分頁和面板。
 
 **從 Python 使用**
 
-- [從 Python 使用](guides/programmatic-usage.md)：在自己的程式裡使用 `Terrarium`、`Creature`、`Studio` 與底層的 `Agent`。
-- [組合代數](guides/composition.md)：用 Python 的 `>>`、`&`、`|`、`*` 把 agent 和 async 函式串起來。
-- [Studio](guides/studio.md)：管理套件、模型與金鑰、工作階段、存檔與編輯器的那一層。
-- [從 Python 使用驅力](guides/programmatic-drive.md)：建立與管理驅力、提議完成、它們怎麼存下來，以及恢復之後會怎樣。
-- [範例](guides/examples.md)：附帶的生物、生態瓶與程式碼範例，先看哪個、為什麼。
+- [從 Python 使用](guides/programmatic-usage.md)：在自己的程式裡執行生物。
+- [組合代數](guides/composition.md)：用 `>>`、`&`、`|`、`*` 把 agent 和函式串起來。
+- [Studio](guides/studio.md)：在程式裡管理套件、模型、金鑰和工作階段。
+- [從 Python 使用驅力](guides/programmatic-drive.md)：建立和管理驅力，以及恢復之後會怎樣。
+- [範例](guides/examples.md)：附帶的生物、生態瓶和程式，先看哪個、為什麼。
 
 ### Concepts
 
-說明事情為什麼是這樣。這裡講的是想法，不是欄位清單；想弄懂原理時再來看。
+說明為什麼是這樣，想弄懂原理時再來看。
 
 - [總覽](concepts/README.md)
 - [基礎](concepts/foundations/README.md)
-- [模組](concepts/modules/README.md)：控制器、輸入、觸發器、工具、子代理、輸出、頻道、外掛、記憶、工作階段。
-- [多隻生物](concepts/multi-agent/README.md)：生態瓶、特權節點、會變動的圖、頻道怎麼連。
-- [Python 原生](concepts/python-native/README.md)：agent 就是 Python 物件，以及組合代數。
+- [模組](concepts/modules/README.md)：生物由哪些部分組成。
+- [多隻生物](concepts/multi-agent/README.md)：什麼時候用子代理，什麼時候用好幾隻生物。
+- [Python 原生](concepts/python-native/README.md)：agent 就是 Python 物件，可以組合起來。
 - [用法模式](concepts/patterns.md)：把 agent 放進外掛、放進工具，以及類似的用法。
-- [適用範圍](concepts/boundaries.md)：什麼時候可以不理會這套想法，什麼時候不適合用這個框架。
-- [實作說明](concepts/impl-notes/README.md)：怎麼解析串流、怎麼組成提示詞，以及其他內部細節。
+- [適用範圍](concepts/boundaries.md)：什麼時候不必照這套做法，什麼時候不適合用這個框架。
+- [實作筆記](concepts/impl-notes/README.md)：怎麼解析模型的輸出、怎麼組成提示詞，以及其他內部細節。
 
 ### Reference
 
-每一項都列出來，用來查。
+需要確切的寫法時來查。
 
-- [CLI 參考](reference/cli.md)：每一個 `kt` 指令與選項。
-- [設定檔參考](reference/configuration.md)：每一個欄位、型別與預設值。
-- [HTTP API](reference/http.md)：REST 與 WebSocket 端點。
-- [Python API](reference/python.md)：類別、方法與協定。
-- [內建項目](reference/builtins.md)：所有內建工具、子代理與輸入輸出模組。
+- [命令列](reference/cli.md)：每一個 `kt` 指令和選項。
+- [設定檔](reference/configuration.md)：每一個欄位、類型和預設值。
+- [HTTP API](reference/http.md)：REST 和 WebSocket。
+- [Python API](reference/python.md)：類別和方法。
+- [內建功能](reference/builtins.md)：所有內建的工具、子代理、觸發器、輸入和輸出。
 - [內建外掛](reference/builtin-plugins.md)：sandbox、budget、permgate、compact.auto 等外掛的選項。
-- [外掛 hook](reference/plugin-hooks.md)：每個 hook 的簽章。
+- [外掛 hook](reference/plugin-hooks.md)：每個 hook 什麼時候執行、收到什麼。
 
 ### Development
 
@@ -135,9 +135,9 @@ KohakuTerrarium 是用來打造 agent 的框架：agent 會自己決定下一步
 - [框架內部](dev/internals.md)
 - [前端架構](dev/frontend.md)
 
-## 程式碼庫地圖
+## 原始碼在哪裡
 
-原始碼按執行時的子系統分資料夾，不照讀者的目的分。每個子套件裡的 `README.md` 說明它負責什麼、依賴誰。
+每個資料夾裡的 `README.md` 說明它負責什麼、依賴誰。
 
 ```
 src/kohakuterrarium/
@@ -164,9 +164,9 @@ examples/                       可執行範例
 docs/                           這份文件
 ```
 
-## 這份文件的承諾
+## 每種文件該做到的事
 
-- **教學**帶你從零做出第一個能用的東西。
+- **教學**帶你從零做出一個能用的東西。
 - **指南**告訴你怎麼完成一件事。
 - **概念**告訴你它為什麼是這樣。
 - **參考**告訴你有哪些東西。

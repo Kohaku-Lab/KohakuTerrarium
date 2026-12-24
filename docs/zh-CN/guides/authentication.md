@@ -76,7 +76,7 @@ refuse_public_without_login = true  # 见“来自互联网的请求”
 | ``KT_AUTH_BCRYPT_ROUNDS`` | 密码哈希的强度 |
 | ``KT_AUTH_DB`` | 账号数据库的路径，取代 ``<config_dir>/auth.db`` |
 
-用 ``*_FILE`` 时，可以透过 Docker 的 ``secrets:`` 或 systemd 的 ``LoadCredential=`` 提供令牌，它就不会出现在 ``/proc/<pid>/environ`` 里。
+用 ``*_FILE`` 时，可以通过 Docker 的 ``secrets:`` 或 systemd 的 ``LoadCredential=`` 提供令牌，它就不会出现在 ``/proc/<pid>/environ`` 里。
 
 ## 来自互联网的请求
 

@@ -6,7 +6,7 @@ tags:
   - builtins
 ---
 
-# 內建模組
+# 內建功能參考
 
 KohakuTerrarium 隨附的所有內建工具、子代理、輸入、輸出、使用者指令、框架指令、LLM provider 與 LLM preset，都整理在這裡。
 
