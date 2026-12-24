@@ -29,6 +29,10 @@ _SIZE = "Send less at once; smaller pictures help most."
 _ADDRESS = (
     "Check the address with {command}. It is the one of the API, often ending in /v1."
 )
+_TOOLS = (
+    "Choose another model with {choose}. A server of your own may only have to be "
+    "started with tools: llama.cpp with --jinja, vLLM with --enable-auto-tool-choice."
+)
 _LATER = "Try again a little later, or choose another model with {choose}."
 _RUNS = "Check that it runs and that its address is right: {command}."
 _KEPT = "Your message is kept: write anything after that, and the creature goes on."
@@ -43,6 +47,7 @@ _HELP = {
     "limit": _LIMIT,
     "model": _MODEL,
     "region": _MODEL,
+    "tools": _TOOLS,
     "context": _CONTEXT,
     "content": _CONTENT,
     "picture": _PICTURE,
@@ -133,25 +138,45 @@ _WORDS = {
         "Deine Anmeldung bei {service} ist abgelaufen",
     ),
     TITLES["credit"]: (
-        "{service} 的帳戶沒有餘額了",
-        "{service} 的账户没有余额了",
+        "{service} 的帳號沒有餘額了",
+        "{service} 的账号没有余额了",
         "{service} のアカウントに残高がありません",
         "{service} 계정에 잔액이 없습니다",
         "Das Konto bei {service} hat kein Guthaben mehr",
     ),
     TITLES["limit"]: (
-        "{service} 帳戶的用量已經用完",
-        "{service} 账户的用量已经用完",
+        "{service} 帳號的用量已經用完",
+        "{service} 账号的用量已经用完",
         "{service} のアカウントは利用上限に達しました",
         "{service} 계정의 사용 한도를 다 썼습니다",
         "Das Limit des Kontos bei {service} ist aufgebraucht",
     ),
     TITLES["model"]: (
-        "{service} 不讓這個帳戶使用 {model}",
-        "{service} 不让这个账户使用 {model}",
+        "{service} 不讓這個帳號使用 {model}",
+        "{service} 不让这个账号使用 {model}",
         "{service} ではこのアカウントで {model} を使えません",
         "{service}에서 이 계정으로는 {model}을(를) 쓸 수 없습니다",
         "{service} bietet diesem Konto {model} nicht an",
+    ),
+    TITLES["tools"]: (
+        "{service} 上的 {model} 不能呼叫工具",
+        "{service} 上的 {model} 不能调用工具",
+        "{service} の {model} はツールを呼び出せません",
+        "{service}의 {model}은(는) 도구를 호출할 수 없습니다",
+        "{model} bei {service} kann keine Werkzeuge aufrufen",
+    ),
+    _TOOLS: (
+        "用 {choose} 換一個模型。如果是自己的伺服器，可能只要在啟動時開啟工具："
+        "llama.cpp 加上 --jinja，vLLM 加上 --enable-auto-tool-choice。",
+        "用 {choose} 换一个模型。如果是自己的服务器，可能只要在启动时打开工具："
+        "llama.cpp 加上 --jinja，vLLM 加上 --enable-auto-tool-choice。",
+        "{choose} で別のモデルを選んでください。自分のサーバーなら、ツールを有効にして起動するだけで"
+        "済むことがあります。llama.cpp は --jinja、vLLM は --enable-auto-tool-choice です。",
+        "{choose}(으)로 다른 모델을 고르세요. 직접 돌리는 서버라면 도구를 켜고 시작하기만 하면 될 수 "
+        "있습니다. llama.cpp는 --jinja, vLLM은 --enable-auto-tool-choice입니다.",
+        "Wähle mit {choose} ein anderes Modell. Ein eigener Server muss vielleicht nur mit "
+        "Werkzeugen gestartet werden: llama.cpp mit --jinja, vLLM mit "
+        "--enable-auto-tool-choice.",
     ),
     TITLES["region"]: (
         "{service} 不在這個國家或地區提供服務",
@@ -266,8 +291,8 @@ _WORDS = {
         "Lade es dort auf, oder wähle mit {choose} ein anderes Modell.",
     ),
     _LIMIT: (
-        "之後會恢復，你也可以在帳戶裡提高上限。在那之前用 {choose} 換一個模型。",
-        "之后会恢复，你也可以在账户里提高上限。在那之前用 {choose} 换一个模型。",
+        "之後會恢復，你也可以在帳號裡提高上限。在那之前用 {choose} 換一個模型。",
+        "之后会恢复，你也可以在账号里提高上限。在那之前用 {choose} 换一个模型。",
         "あとで戻ります。アカウントで上限を上げることもできます。それまでは {choose} で別のモデルを選べます。",
         "나중에 회복되며, 계정에서 한도를 올릴 수도 있습니다. 그때까지는 {choose}(으)로 다른 모델을 고를 수 있습니다.",
         "Es kommt später wieder, oder du erhöhst es in deinem Konto. Bis dahin wählt {choose} ein anderes Modell.",

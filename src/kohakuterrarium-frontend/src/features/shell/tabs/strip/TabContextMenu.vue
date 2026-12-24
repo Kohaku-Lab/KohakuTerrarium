@@ -5,17 +5,17 @@
         {{ tab.id }}
       </div>
 
-      <button class="w-full text-left px-3 py-1.5 flex items-center gap-2 hover:bg-warm-100 dark:hover:bg-warm-800" @click="emitAndClose('refresh')"><span class="i-carbon-renew text-iolite" /> {{ t("shell.tab.refresh") }}</button>
+      <button class="w-full text-left px-3 py-1.5 flex items-center gap-2 hover:bg-warm-200/60 dark:hover:bg-warm-800" @click="emitAndClose('refresh')"><span class="i-carbon-renew text-iolite" /> {{ t("shell.tab.refresh") }}</button>
 
-      <button v-if="canPopOut" class="w-full text-left px-3 py-1.5 flex items-center gap-2 hover:bg-warm-100 dark:hover:bg-warm-800" data-test="tab-move-to-window" @click="moveToWindow"><span class="i-carbon-launch text-iolite" /> {{ t("shell.tab.moveToWindow") }}</button>
+      <button v-if="canPopOut" class="w-full text-left px-3 py-1.5 flex items-center gap-2 hover:bg-warm-200/60 dark:hover:bg-warm-800" data-test="tab-move-to-window" @click="moveToWindow"><span class="i-carbon-launch text-iolite" /> {{ t("shell.tab.moveToWindow") }}</button>
 
       <div class="my-1 border-t border-warm-200 dark:border-warm-700" />
 
-      <button class="w-full text-left px-3 py-1.5 flex items-center gap-2" :class="isDashboard ? 'opacity-40 cursor-not-allowed' : 'hover:bg-warm-100 dark:hover:bg-warm-800'" :title="isDashboard ? t('shell.tab.dashboardLocked') : ''" :disabled="isDashboard" @click="!isDashboard && emitAndClose('closeTab')"><span class="i-carbon-close" /> {{ t("shell.tab.close") }}</button>
-      <button class="w-full text-left px-3 py-1.5 flex items-center gap-2" :class="hasLeft ? 'hover:bg-warm-100 dark:hover:bg-warm-800' : 'opacity-40 cursor-not-allowed'" :disabled="!hasLeft" @click="hasLeft && emitAndClose('closeLeft')"><span class="i-carbon-arrow-left" /> {{ t("shell.tab.closeLeft") }}</button>
-      <button class="w-full text-left px-3 py-1.5 flex items-center gap-2" :class="hasRight ? 'hover:bg-warm-100 dark:hover:bg-warm-800' : 'opacity-40 cursor-not-allowed'" :disabled="!hasRight" @click="hasRight && emitAndClose('closeRight')"><span class="i-carbon-arrow-right" /> {{ t("shell.tab.closeRight") }}</button>
-      <button class="w-full text-left px-3 py-1.5 flex items-center gap-2" :class="hasOthers ? 'hover:bg-warm-100 dark:hover:bg-warm-800' : 'opacity-40 cursor-not-allowed'" :disabled="!hasOthers" @click="hasOthers && emitAndClose('closeOthers')"><span class="i-carbon-close-large" /> {{ t("shell.tab.closeOthers") }}</button>
-      <button class="w-full text-left px-3 py-1.5 flex items-center gap-2 hover:bg-warm-100 dark:hover:bg-warm-800" @click="emitAndClose('closeAll')"><span class="i-carbon-erase" /> {{ t("shell.tab.closeAll") }}</button>
+      <button class="w-full text-left px-3 py-1.5 flex items-center gap-2" :class="isDashboard ? 'opacity-40 cursor-not-allowed' : 'hover:bg-warm-200/60 dark:hover:bg-warm-800'" :title="isDashboard ? t('shell.tab.dashboardLocked') : ''" :disabled="isDashboard" @click="!isDashboard && emitAndClose('closeTab')"><span class="i-carbon-close" /> {{ t("shell.tab.close") }}</button>
+      <button class="w-full text-left px-3 py-1.5 flex items-center gap-2" :class="hasLeft ? 'hover:bg-warm-200/60 dark:hover:bg-warm-800' : 'opacity-40 cursor-not-allowed'" :disabled="!hasLeft" @click="hasLeft && emitAndClose('closeLeft')"><span class="i-carbon-arrow-left" /> {{ t("shell.tab.closeLeft") }}</button>
+      <button class="w-full text-left px-3 py-1.5 flex items-center gap-2" :class="hasRight ? 'hover:bg-warm-200/60 dark:hover:bg-warm-800' : 'opacity-40 cursor-not-allowed'" :disabled="!hasRight" @click="hasRight && emitAndClose('closeRight')"><span class="i-carbon-arrow-right" /> {{ t("shell.tab.closeRight") }}</button>
+      <button class="w-full text-left px-3 py-1.5 flex items-center gap-2" :class="hasOthers ? 'hover:bg-warm-200/60 dark:hover:bg-warm-800' : 'opacity-40 cursor-not-allowed'" :disabled="!hasOthers" @click="hasOthers && emitAndClose('closeOthers')"><span class="i-carbon-close-large" /> {{ t("shell.tab.closeOthers") }}</button>
+      <button class="w-full text-left px-3 py-1.5 flex items-center gap-2 hover:bg-warm-200/60 dark:hover:bg-warm-800" @click="emitAndClose('closeAll')"><span class="i-carbon-erase" /> {{ t("shell.tab.closeAll") }}</button>
 
       <template v-if="hasActions">
         <div class="my-1 border-t border-warm-200 dark:border-warm-700" />

@@ -70,7 +70,7 @@ every command:
 
 ```bash
 kt model list
-kt model default codex/gpt-6-sol
+kt model default codex/gpt-6.2-sol
 ```
 
 ## Step 3: Run an out-of-the-box creature

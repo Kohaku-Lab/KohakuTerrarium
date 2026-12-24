@@ -31,7 +31,12 @@ from kohakuterrarium.core.compact.text import (
     summary_input,
     what_follows,
 )
-from kohakuterrarium.core.compact.window import mandatory_tokens, request_tokens
+from kohakuterrarium.core.compact.window import (
+    mandatory_tokens,
+    request_tokens,
+    unreported_tokens,
+)
+from kohakuterrarium.core.compact.words import with_words, words_in
 from kohakuterrarium.core.compact.writing import SummaryWriting
 from kohakuterrarium.core.compact.arguments import after_compact
 from kohakuterrarium.core.config.check.limits import compact_mistakes
@@ -56,7 +61,7 @@ logger = get_logger(__name__)
 
 # Defaults for auto-compaction.
 # max_tokens is the model's context window size. Set this to match
-# the model you are using (e.g. 272000 for gpt-5.4, 1000000 for Gemini 3).
+# the model you are using (e.g. 1050000 for gpt-6.2-sol, 200000 for Claude Haiku 4.5).
 # threshold triggers compaction when prompt_tokens reaches this fraction
 # of max_tokens. If context somehow exceeds max_tokens, emergency truncation.
 DEFAULT_MAX_TOKENS = 256_000
@@ -170,9 +175,11 @@ class CompactManager:
     def should_compact(self, prompt_tokens: int = 0) -> bool:
         """Check if compaction should be triggered.
 
-        Uses prompt_tokens from the last LLM call. Token-based only,
-        no character estimation fallback.
+        Uses prompt_tokens from the last LLM call; the size is estimated only
+        for a service that never tells it.
         """
+        if prompt_tokens <= 0:
+            prompt_tokens = unreported_tokens(self._controller)
         if prompt_tokens > 0:
             self._smallest = min(self._smallest, prompt_tokens)
         if not self.config.enabled or self.is_compacting:
@@ -524,6 +531,17 @@ class CompactManager:
             summary = await asyncio.to_thread(
                 carry_over, earlier_summary(captured), summary, self._carried_tokens()
             )
+            keeps_user = (
+                boundary > preferred_boundary
+                or (latest_user_index(messages) or boundary) < boundary
+            )
+            summarized = list(captured)
+            if keeps_user and (kept := latest_user_index(messages[:boundary])):
+                del summarized[kept - 1 : kept]
+            words = await asyncio.to_thread(words_in, summarized)
+            summary = await asyncio.to_thread(
+                with_words, summary, words, self._carried_tokens()
+            )
 
             # The summarizer ran for a while — /clear, attach, or an
             # edit flow may have REPLACED the controller's conversation
@@ -561,8 +579,7 @@ class CompactManager:
                 noted.text,
                 expected_last=compact_messages[-1],
                 expected_content=captured,
-                retain_latest_user=boundary > preferred_boundary
-                or (latest_user_index(messages) or boundary) < boundary,
+                retain_latest_user=keeps_user,
                 source_path=source_path,
                 result_event_ids=set(metadata["compact_result_event_ids"]),
                 notes_chars=noted.added,
@@ -718,7 +735,7 @@ class CompactManager:
             target_tokens=self.config.aims_at,
             prompt_tokens=self._prompt_tokens(),
             summary_tokens=self._summary_max_tokens()
-            + self._carried_tokens()
+            + 2 * self._carried_tokens()
             + notes_reserve(self._agent, self.config.max_tokens),
         )
 
@@ -732,7 +749,10 @@ class CompactManager:
         return max(512, min(16_384, max_context // 16))
 
     def _carried_tokens(self) -> int:
-        """The most that facts of the summary before may add behind a new one."""
+        """The most that facts of the summary before may add behind a new one.
+
+        The user's own messages behind it may take as much again.
+        """
         return self._summary_max_tokens() // 4
 
     async def _summarize(self, text: str) -> str:

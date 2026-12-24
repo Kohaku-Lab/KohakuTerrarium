@@ -3,8 +3,8 @@
 WORDS = {
     "Chat app": ("聊天軟體", "聊天软件", "チャットアプリ", "채팅 앱", "Chat-App"),
     "Token (it is not shown): ": (
-        "Token（不會顯示）：",
-        "Token（不会显示）：",
+        "權杖（token，不會顯示）：",
+        "令牌（token，不会显示）：",
         "トークン（表示されません）: ",
         "토큰(표시되지 않음): ",
         "Token (wird nicht angezeigt): ",

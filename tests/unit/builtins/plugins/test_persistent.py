@@ -13,6 +13,7 @@ from kohakuterrarium.builtins.plugins.persistent.hint import (
     status_text,
     wake_message,
 )
+from kohakuterrarium.builtins.plugins.persistent import plugin as plugin_module
 from kohakuterrarium.builtins.plugins.persistent.plugin import (
     PIN_KEY,
     STATE_KEY,
@@ -111,6 +112,21 @@ async def _turn(plugin, event, *, tools: int = 0, interrupted: bool = False) -> 
     for _ in range(tools):
         await plugin.pre_tool_execute({}, tool_name="bash")
     await plugin.on_turn_end(event, interrupted)
+
+
+async def test_a_wake_comes_soon_after_a_sleep(monkeypatch):
+    monkeypatch.setattr(plugin_module, "LOOK_AGAIN_S", 0.01)
+    agent, clock = _Agent(), _Clock()
+    plugin = await _loaded(agent, clock)
+    try:
+        plugin.set_mode(True)
+        (tool,) = plugin.contribute_tools()
+        await tool.execute({"seconds": 3600, "note": "look at it"})
+        await _quiet(agent)
+        clock.now += 3 * 3600
+        assert "look at it" in str((await _next_wake(agent)).content)
+    finally:
+        await plugin.on_unload()
 
 
 class TestState:

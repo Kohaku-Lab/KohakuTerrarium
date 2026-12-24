@@ -30,6 +30,7 @@ from kohakuterrarium.serving.interpreter import (
     end_loading,
     tune_server_interpreter,
 )
+from kohakuterrarium.serving.page_socket import PageSocket
 from kohakuterrarium.serving.running_server import RunningServer, start_options
 from kohakuterrarium.utils.config_dir import config_path
 from kohakuterrarium.utils.fd_limit import raise_fd_limit
@@ -180,6 +181,7 @@ def start_uvicorn_with_port_fallback(
             host=host,
             port=port,
             log_level=log_level,
+            ws=PageSocket,
             timeout_graceful_shutdown=requests_seconds,
         )
         server = uvicorn.Server(config)
@@ -503,6 +505,7 @@ def run_web_server(
                 activity or app,
                 host=host,
                 port=port,
+                ws=PageSocket,
                 timeout_graceful_shutdown=REQUESTS_SECONDS,
             ),
             lambda: _publish_actual_port(

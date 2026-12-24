@@ -38,6 +38,9 @@ from kohakuterrarium.studio.identity.llm.profiles import (
     remove_profile,
     save_profile_record,
 )
+from kohakuterrarium.utils.deferred import deferred
+
+look = deferred("kohakuterrarium.studio.setup.connect.look:look")
 
 router = Router()
 
@@ -95,6 +98,12 @@ class ProfileRequest(BaseModel):
     )
 
 
+class LookRequest(BaseModel):
+    """What to look for at a provider: the id of a model, or nothing special."""
+
+    model: str = ""
+
+
 class DefaultModelRequest(BaseModel):
     """Select the profile used as the default model.
 
@@ -132,6 +141,18 @@ async def discover_backend_models(
         return await provider_models(name, refresh=refresh, revalidate=revalidate)
     except ModelDiscoveryError as exc:
         raise HTTPException(exc.status, str(exc)) from None
+
+
+@router.post("/backends/{name}/look", dependencies=[Depends(verify_admin_token)])
+async def look_at_backend(name: str, req: LookRequest, lang: str = "en"):
+    """Say whether the address, the key and a model of a provider are right.
+
+    Only the model list is read, no model is asked. ``look`` is null for a provider
+    that has no address of its own.
+    """
+    if get_backend(name) is None:
+        raise HTTPException(404, f"Provider not found: {name}")
+    return {"look": await look(name, req.model.strip(), lang)}
 
 
 @router.get("/backend-types")

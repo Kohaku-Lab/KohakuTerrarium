@@ -13,7 +13,6 @@ from typing import Any
 
 from kohakuterrarium.builtins.tools.bash.windows import windows_git_bash_candidates
 from kohakuterrarium.builtins.tools.registry import register_builtin
-from kohakuterrarium.builtins.tools.subprocess.output_text import output_text
 from kohakuterrarium.builtins.tools.subprocess.shell_utils import (
     command_env,
     start_process_tree,
@@ -28,6 +27,7 @@ from kohakuterrarium.modules.tool.base import (
     refusal_metadata,
 )
 from kohakuterrarium.modules.tool.folder import command_place
+from kohakuterrarium.utils.command_output import output_text
 from kohakuterrarium.utils.file.atomic import remove_file
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.mobile_sandbox import (
@@ -142,6 +142,24 @@ def _create_output_file() -> tuple[Path, Any]:
     return Path(handle.name), handle
 
 
+async def _open_output_file() -> tuple[Path, Any]:
+    """A new output file, made in a thread; one that nobody waits for any more goes away."""
+    making = asyncio.ensure_future(asyncio.to_thread(_create_output_file))
+    try:
+        return await asyncio.shield(making)
+    except asyncio.CancelledError:
+        making.add_done_callback(_give_up_output_file)
+        raise
+
+
+def _give_up_output_file(making: asyncio.Future) -> None:
+    if making.cancelled() or making.exception() is not None:
+        return
+    path, handle = making.result()
+    handle.close()
+    _remove_output_file(path)
+
+
 def _has_output(path: Path | None) -> bool:
     return path is not None and path.exists() and path.stat().st_size > 0
 
@@ -246,7 +264,7 @@ async def run_recorded(
 
     The file is gone when the program is stopped, unless its job knows it.
     """
-    path, handle = _create_output_file()
+    path, handle = await _open_output_file()
     report = getattr(context, "report_output_file", None)
     if report is not None:
         report(path)
@@ -305,6 +323,7 @@ class ShellTool(BaseTool):
     is_concurrency_safe = False
     supports_background = True
     moves_to_background = True
+    printed_limit = 32 * 1024
 
     def __init__(self, config: ToolConfig | None = None):
         super().__init__(config)
@@ -330,8 +349,9 @@ class ShellTool(BaseTool):
         return (
             "Use `read` not cat/head/tail, `glob` not find/ls, `grep` not "
             "grep/rg, `write` and `multi_edit` not sed/awk/heredocs. "
-            "Calls of one answer run in their order; what runs in the background "
-            "holds back no other call."
+            "Start a server with `run_in_background=true` and go on beside it. Calls "
+            "of one answer run in their order; what runs in the background holds "
+            "back no other call."
         )
 
     def get_parameters_schema(self) -> dict:

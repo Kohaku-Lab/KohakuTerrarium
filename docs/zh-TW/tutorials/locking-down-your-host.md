@@ -87,7 +87,7 @@ curl http://你的區網IP:8001/api/sessions/active
 帶上正確權杖:
 
 ```bash
-TOKEN=$(kt admin show-host-token --yes)
+TOKEN=$(kt admin show-host-token)
 curl -H "Authorization: Bearer $TOKEN" http://你的區網IP:8001/api/sessions/active
 # → 200 OK
 ```
@@ -150,7 +150,7 @@ kt admin set-admin-token
 ### 步驟 3：驗證
 
 ```bash
-HOST=$(kt admin show-host-token --yes)
+HOST=$(kt admin show-host-token)
 ADMIN="..."   # ~/.kohakuterrarium/config.toml 裡的 admin_token
 
 # 朋友嘗試改 key → 401
@@ -450,7 +450,7 @@ curl http://你的主機:8001/api/auth/capabilities
 
 | 現象 | 原因 | 修復 |
 |---|---|---|
-| 所有呼叫都 `401 unauthorized` | 主機權杖錯 / 缺 | 重跑 `kt admin show-host-token --yes`,仔細核對 header |
+| 所有呼叫都 `401 unauthorized` | 主機權杖錯 / 缺 | 重跑 `kt admin show-host-token`,仔細核對 header |
 | 儲存設定時 `401 admin_required` | L3 啟用,沒帶 `X-Admin-Token` | 加上管理員權杖 header |
 | 切換認證後瀏覽器一直在重連 | localStorage 裡的權杖與新設定不匹配 | 清瀏覽器儲存 / 重貼權杖 |
 | `/me` 回 `multi_user_disabled` | L4 沒開；`/me` 沒意義 | 要麼開 L4,要麼別呼叫 `/me` |

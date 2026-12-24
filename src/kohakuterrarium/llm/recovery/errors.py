@@ -27,6 +27,27 @@ _TITLE = re.compile(r"<title[^>]*>(.*?)</title>", re.IGNORECASE | re.DOTALL)
 _HIDDEN = re.compile(r"<(script|style)\b.*?</\1>", re.IGNORECASE | re.DOTALL)
 _TAG = re.compile(r"</?[A-Za-z!][^<>]*>")
 _CODE = re.compile(r"^Error code: \d{3}(?: - |$)")
+_PART = re.compile(r"(\d+(?:\.\d+)?)\s*(ms|h|m|s)", re.IGNORECASE)
+_UNIT_S = {"ms": 0.001, "s": 1.0, "m": 60.0, "h": 3600.0}
+# A server that is there while its model is still being read from the disk.
+_LOADING = re.compile(
+    r"loading (?:the )?model|model (?:\S+ )?is (?:currently |still )?"
+    r"(?:loading|being loaded)"
+)
+# How many tokens a model has room for, in the words of the services.
+_ROOM = re.compile(
+    r"context length (?:is|of)(?: only)? (\d+)"
+    r"|max_seq_len \((\d+)"
+    r"|(\d+) maximum context length"
+    r"|context size (?:of )?\(?(\d+)"
+    r"|input length should be \[\d+, ?(\d+)\]"
+    r"|\bn_ctx\W{1,4}(\d+)"
+)
+_USED = re.compile(
+    r"\((\d+) in the messages"
+    r"|(?:has|contains|least) (\d+) input tokens"
+    r"|\((\d+) of text input"
+)
 
 
 class ErrorClass(Enum):
@@ -107,6 +128,11 @@ NO_CREDIT = (
     "credit_balance",
     "requires more credits",
     "payment required",
+    "exceeded_current_quota",
+    "balance is insufficient",
+    "balance is not enough",
+    "arrearage",
+    "account is in good standing",
 )
 # An allowance is used up: it comes back later, or the user raises it.
 SPENT = (
@@ -132,6 +158,14 @@ _OVERFLOW_MARKERS = (
     "token_limit_exceeded",
     "input token count",
     "exceeds the maximum number of tokens",
+    # Kimi, GLM, DashScope, SiliconFlow and llama.cpp.
+    "input token length too long",
+    "prompt too long",
+    "range of input length",
+    "max_seq_len",
+    "context size",
+    "exceed_context_size",
+    "loaded with context length",
 )
 _CONTENT_MARKERS = (
     # Media the provider could not accept.
@@ -155,6 +189,15 @@ _CONTENT_MARKERS = (
     "maximum number of images",
     "too many images",
     "invalid base64",
+    # A model or a server that takes no pictures at all.
+    "image_url",
+    "image url",
+    "image input",
+    "support image",
+    "images are not supported",
+    "at most 0 image",
+    "multimodal model",
+    "support vision",
     # A single field over a schema length limit.
     "string too long",
     "string_too_long",
@@ -312,6 +355,7 @@ def own_words(exc: BaseException) -> str:
             value
             for value in (
                 payload.get("message"),
+                _field_faults(payload),
                 payload.get("detail"),
                 payload.get("error"),
                 body,
@@ -384,6 +428,43 @@ def _error_fragments(exc: BaseException, body: dict[str, Any]) -> list[str]:
     return pieces
 
 
+def _field_faults(body: dict[str, Any]) -> str:
+    """What a list of faults says, each with the place in the request that it means."""
+    detail = body.get("detail")
+    if isinstance(detail, dict):
+        detail = detail.get("detail")
+    faults = [f for f in detail if isinstance(f, dict)] if detail else []
+    return "; ".join(
+        f"{'.'.join(str(at) for at in fault.get('loc') or ())}: {fault.get('msg')}"
+        for fault in faults
+        if fault.get("msg")
+    )
+
+
+def complaint_of(exc: BaseException) -> str:
+    """What a refusal says is wrong with the request, without what it repeats of it."""
+    body = error_payload(exc)
+    return _field_faults(body) or provider_error_text(exc)
+
+
+def is_loading(exc: BaseException) -> bool:
+    """Whether the server is there and still loads its model."""
+    status = getattr(exc, "status_code", None)
+    if status is None:
+        status = getattr(getattr(exc, "response", None), "status_code", None)
+    said = provider_error_text(exc).lower()
+    return status in (425, 500, 503) and bool(_LOADING.search(said))
+
+
+def told_room(said: str) -> tuple[int, int | None]:
+    """The tokens a model has room for and those that the prompt takes, if told."""
+    said = said.lower().replace(",", "")
+    room, used = _ROOM.search(said), _USED.search(said)
+    limit = next((int(n) for n in room.groups() if n), 0) if room else 0
+    taken = next((int(n) for n in used.groups() if n), None) if used else None
+    return limit, taken
+
+
 def backoff_delay(attempt: int, policy: RetryPolicy) -> float:
     """Return capped exponential backoff with optional jitter."""
     base = min(policy.max_delay, policy.base_delay * (2 ** max(attempt - 1, 0)))
@@ -412,7 +493,20 @@ def retry_after(exc: BaseException, now: float | None = None) -> float | None:
             return mktime_tz(date) - (time.time() if now is None else now)
     except (TypeError, ValueError, OverflowError):
         pass
-    return None
+    waits = [
+        duration(str(headers.get(f"x-ratelimit-reset-{kind}") or ""))
+        for kind in ("requests", "tokens")
+        if headers.get(f"x-ratelimit-remaining-{kind}") == "0"
+    ]
+    return max(filter(None, waits), default=None)
+
+
+def duration(text: str) -> float | None:
+    """Seconds in ``6m0s``, ``1.5s`` or ``20ms``."""
+    parts = _PART.findall(text)
+    if not parts:
+        return None
+    return sum(float(number) * _UNIT_S[unit.lower()] for number, unit in parts)
 
 
 def retry_delay(exc: BaseException, attempt: int, policy: RetryPolicy) -> float:

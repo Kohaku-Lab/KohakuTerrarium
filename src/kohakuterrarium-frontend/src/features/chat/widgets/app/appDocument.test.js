@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 
 import {
   bootstrapScript,
@@ -10,6 +10,9 @@ import {
   scriptJson,
   themeCss,
 } from "./appDocument.js"
+
+/** A window with what every window has, no observer of sizes, and `own`. */
+const windowWith = (own) => ({ __proto__: globalThis, ResizeObserver: undefined, ...own })
 
 describe("kt.app frame document", () => {
   it("CSP blocks the network and opens only listed bare hosts for loading", () => {
@@ -23,6 +26,10 @@ describe("kt.app frame document", () => {
     expect(listed).toContain("script-src 'unsafe-inline' https://esm.sh https://fonts.gstatic.com")
     expect(listed).toContain("connect-src 'none'")
     expect(listed).toContain("form-action 'none'")
+
+    const allowed = buildCsp(["esm.sh"], ["data.example", "bad host", "*"])
+    expect(allowed).toContain("script-src 'unsafe-inline' https://data.example https://esm.sh;")
+    expect(allowed).toContain("connect-src https://data.example wss://data.example;")
   })
 
   it("drops anything that is not a bare host so the policy cannot be widened", () => {
@@ -75,12 +82,13 @@ describe("kt.app frame document", () => {
       expect(lineno).toBeGreaterThan(3)
       const posted = []
       const listeners = {}
-      const win = { addEventListener: (name, fn) => (listeners[name] = fn) }
+      const parent = { postMessage: (message) => posted.push(message) }
+      const win = windowWith({ parent, addEventListener: (name, fn) => (listeners[name] = fn) })
       const script = doc.split("<script>").at(-3).split("</script>")[0]
       const page = { documentElement: { style: { setProperty() {} } } }
       new Function("window", "parent", "document", "ResizeObserver", script)(
         win,
-        { postMessage: (message) => posted.push(message) },
+        parent,
         page,
         undefined,
       )
@@ -120,12 +128,13 @@ describe("kt.app frame document", () => {
       }
     }
     const body = { scrollHeight: 120, getBoundingClientRect: () => ({ height: 118 }) }
-    const win = {
+    const win = windowWith({
       parent: fakeParent,
       addEventListener: (name, fn) => (listeners[name] = fn),
+      ResizeObserver: FakeObserver,
       getComputedStyle: () => ({ marginTop: "0px", marginBottom: "0px" }),
       document: { documentElement: { scrollHeight: 600 }, body },
-    }
+    })
     const run = new Function(
       "window",
       "parent",
@@ -144,11 +153,11 @@ describe("kt.app frame document", () => {
     const posted = []
     const fakeParent = { postMessage: (m) => posted.push(m) }
     const listeners = {}
-    const win = {
+    const win = windowWith({
       parent: fakeParent,
       addEventListener: (name, fn) => (listeners[name] = fn),
       document: { documentElement: { scrollHeight: 120 } },
-    }
+    })
     const run = new Function(
       "window",
       "parent",
@@ -191,12 +200,12 @@ describe("kt.app frame document", () => {
     const viaTransport = []
     const fakeParent = { postMessage: (m) => viaParent.push(m) }
     const listeners = {}
-    const win = {
+    const win = windowWith({
       parent: fakeParent,
       addEventListener: (name, fn) => (listeners[name] = fn),
       document: { documentElement: { scrollHeight: 120 } },
       __ktTransport: { post: (m) => viaTransport.push(m), accept: (e) => e.trusted === true },
-    }
+    })
     const run = new Function(
       "window",
       "parent",
@@ -224,11 +233,11 @@ describe("kt.app frame document", () => {
     const posted = []
     const listeners = {}
     const fakeParent = { postMessage: (m) => posted.push(m) }
-    const win = {
+    const win = windowWith({
       parent: fakeParent,
       addEventListener: (name, fn) => (listeners[name] = fn),
       document: { documentElement: { scrollHeight: 10 } },
-    }
+    })
     const run = new Function(
       "window",
       "parent",
@@ -271,8 +280,8 @@ describe("kt.app frame document", () => {
     const frame = { contentWindow: appWindow, clientWidth: 900, clientHeight: 700 }
     const handlers = {}
     const doc = { getElementById: () => frame }
-    const win = { addEventListener: (name, fn) => (handlers[name] = fn), open: () => {} }
-    new Function("document", "window", "confirm", script)(doc, win, () => false)
+    const win = { addEventListener: (name, fn) => (handlers[name] = fn), open: vi.fn() }
+    new Function("document", "window", script)(doc, win)
     handlers.message({
       source: appWindow,
       data: { jsonrpc: "2.0", id: 1, method: "ui/initialize" },
@@ -291,6 +300,10 @@ describe("kt.app frame document", () => {
       data: { jsonrpc: "2.0", id: 2, method: "kt/send", params: { name: "x" } },
     })
     expect(replies[1].error.message).toContain("read-only")
+    const link = (url) => ({ jsonrpc: "2.0", method: "kt/openLink", params: { url } })
+    for (const url of ["javascript:alert(1)", "https://example.org/"])
+      handlers.message({ source: appWindow, data: link(url) })
+    expect(win.open.mock.calls.map(([url]) => url)).toEqual(["https://example.org/"])
     handlers.message({ source: {}, data: { jsonrpc: "2.0", id: 3, method: "ui/initialize" } })
     expect(replies).toHaveLength(2)
     handlers.resize()
@@ -315,19 +328,18 @@ describe("kt.app frame document", () => {
 
     const scripts = [...page.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((found) => found[1])
     const listeners = {}
-    const win = {
+    const win = windowWith({
       innerWidth: 800,
       innerHeight: 600,
       addEventListener: (name, fn) => (listeners[name] ||= []).push(fn),
-    }
+    })
     const deliver = (source, data) => listeners.message.forEach((fn) => fn({ source, data }))
     win.postMessage = (data) => queueMicrotask(() => deliver(win, data))
     for (const script of scripts.slice(0, 2))
-      new Function("window", "document", "ResizeObserver", "confirm", script)(
+      new Function("window", "document", "ResizeObserver", script)(
         win,
         { documentElement: { scrollHeight: 1, style: {} } },
         undefined,
-        () => false,
       )
     await win.kt.ready
     expect(win.kt.viewport).toEqual({ width: 800, height: 600, mode: "tab" })

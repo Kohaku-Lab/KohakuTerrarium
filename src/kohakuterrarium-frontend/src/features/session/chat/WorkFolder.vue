@@ -15,7 +15,7 @@
 import { computed, ref, watch } from "vue"
 
 import SiteChip from "@/features/cluster/SiteChip.vue"
-import { creatureOfTab, otherMachine } from "@/features/session/model/sessionModel"
+import { creatureOfTab, otherMachine } from "@/features/session/model/creatures"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { errorText } from "@/features/session/model/settings/settingsModel"
 import { useV2T } from "@/features/session/model/v2Strings"

@@ -7,6 +7,7 @@ export default {
     "chat.refused.title.credit": "The account at {service} has no credit left",
     "chat.refused.title.limit": "The limit of the account at {service} is used up",
     "chat.refused.title.model": "{service} does not offer {model} to this account",
+    "chat.refused.title.tools": "{model} at {service} cannot call any tools",
     "chat.refused.title.region": "{service} does not serve this country",
     "chat.refused.title.context": "The conversation is too long for {model}",
     "chat.refused.title.content": "{service} refuses to answer this",
@@ -38,6 +39,8 @@ export default {
     "chat.refused.help.limit":
       "It comes back later, or you raise it in your account. Until then another model can go on.",
     "chat.refused.help.model": "Choose another model.",
+    "chat.refused.help.tools":
+      "Choose another model. A server of your own may only have to be started with tools: llama.cpp with --jinja, vLLM with --enable-auto-tool-choice.",
     "chat.refused.help.context": "Compact it, or choose a model with more room.",
     "chat.refused.help.content": "Edit your message, or choose another model.",
     "chat.refused.help.picture": "Send it smaller or as PNG or JPEG, or choose another model.",
@@ -60,9 +63,10 @@ export default {
     "chat.refused.title.key": "{service} 不接受這把金鑰",
     "chat.refused.title.sign_in": "{service} 需要登入",
     "chat.refused.title.expired": "你在 {service} 的登入已經過期",
-    "chat.refused.title.credit": "{service} 的帳戶沒有餘額了",
-    "chat.refused.title.limit": "{service} 帳戶的用量已經用完",
-    "chat.refused.title.model": "{service} 不讓這個帳戶使用 {model}",
+    "chat.refused.title.credit": "{service} 的帳號沒有餘額了",
+    "chat.refused.title.limit": "{service} 帳號的用量已經用完",
+    "chat.refused.title.model": "{service} 不讓這個帳號使用 {model}",
+    "chat.refused.title.tools": "{service} 上的 {model} 不能呼叫工具",
     "chat.refused.title.region": "{service} 不在這個國家或地區提供服務",
     "chat.refused.title.context": "對話對 {model} 來說太長了",
     "chat.refused.title.content": "{service} 拒絕回答這個內容",
@@ -90,8 +94,10 @@ export default {
     "chat.refused.help.program": "在生物所在的電腦上安裝或更新它，或換一個模型。",
     "chat.refused.help.credit": "到那裡儲值，或換一個模型。",
     "chat.refused.help.limit":
-      "之後會恢復，你也可以在帳戶裡提高上限。在那之前可以換一個模型接著做。",
+      "之後會恢復，你也可以在帳號裡提高上限。在那之前可以換一個模型接著做。",
     "chat.refused.help.model": "換一個模型。",
+    "chat.refused.help.tools":
+      "換一個模型。如果是自己的伺服器，可能只要在啟動時開啟工具：llama.cpp 加上 --jinja，vLLM 加上 --enable-auto-tool-choice。",
     "chat.refused.help.context": "壓縮對話，或換一個容量更大的模型。",
     "chat.refused.help.content": "修改你的訊息，或換一個模型。",
     "chat.refused.help.picture": "把圖片縮小或改成 PNG、JPEG 再送，或換一個模型。",
@@ -104,7 +110,7 @@ export default {
     "chat.refused.again": "這則訊息沒有送到：能用之後請再送一次。",
     "chat.refused.said": "{service} 的原話：{said}",
     "chat.refused.open": "打開它的設定",
-    "chat.refused.pay": "打開帳戶頁面",
+    "chat.refused.pay": "打開帳號頁面",
     "chat.refused.model": "更換模型",
     "chat.refused.compact": "壓縮",
   },
@@ -112,9 +118,10 @@ export default {
     "chat.refused.title.key": "{service} 不接受这把密钥",
     "chat.refused.title.sign_in": "{service} 需要登录",
     "chat.refused.title.expired": "你在 {service} 的登录已经过期",
-    "chat.refused.title.credit": "{service} 的账户没有余额了",
-    "chat.refused.title.limit": "{service} 账户的用量已经用完",
-    "chat.refused.title.model": "{service} 不让这个账户使用 {model}",
+    "chat.refused.title.credit": "{service} 的账号没有余额了",
+    "chat.refused.title.limit": "{service} 账号的用量已经用完",
+    "chat.refused.title.model": "{service} 不让这个账号使用 {model}",
+    "chat.refused.title.tools": "{service} 上的 {model} 不能调用工具",
     "chat.refused.title.region": "{service} 不在这个国家或地区提供服务",
     "chat.refused.title.context": "对话对 {model} 来说太长了",
     "chat.refused.title.content": "{service} 拒绝回答这个内容",
@@ -142,8 +149,10 @@ export default {
     "chat.refused.help.program": "在生物所在的电脑上安装或更新它，或换一个模型。",
     "chat.refused.help.credit": "到那里充值，或换一个模型。",
     "chat.refused.help.limit":
-      "之后会恢复，你也可以在账户里提高上限。在那之前可以换一个模型接着做。",
+      "之后会恢复，你也可以在账号里提高上限。在那之前可以换一个模型接着做。",
     "chat.refused.help.model": "换一个模型。",
+    "chat.refused.help.tools":
+      "换一个模型。如果是自己的服务器，可能只要在启动时打开工具：llama.cpp 加上 --jinja，vLLM 加上 --enable-auto-tool-choice。",
     "chat.refused.help.context": "压缩对话，或换一个容量更大的模型。",
     "chat.refused.help.content": "修改你的消息，或换一个模型。",
     "chat.refused.help.picture": "把图片缩小或改成 PNG、JPEG 再发，或换一个模型。",
@@ -156,7 +165,7 @@ export default {
     "chat.refused.again": "这条消息没有送到：能用之后请再发一次。",
     "chat.refused.said": "{service} 的原话：{said}",
     "chat.refused.open": "打开它的设置",
-    "chat.refused.pay": "打开账户页面",
+    "chat.refused.pay": "打开账号页面",
     "chat.refused.model": "更换模型",
     "chat.refused.compact": "压缩",
   },
@@ -167,6 +176,7 @@ export default {
     "chat.refused.title.credit": "{service} のアカウントに残高がありません",
     "chat.refused.title.limit": "{service} のアカウントは利用上限に達しました",
     "chat.refused.title.model": "{service} ではこのアカウントで {model} を使えません",
+    "chat.refused.title.tools": "{service} の {model} はツールを呼び出せません",
     "chat.refused.title.region": "{service} はこの国ではサービスを提供していません",
     "chat.refused.title.context": "会話が {model} には長すぎます",
     "chat.refused.title.content": "{service} がこの内容への回答を拒否しました",
@@ -199,6 +209,8 @@ export default {
     "chat.refused.help.limit":
       "あとで戻ります。アカウントで上限を上げることもできます。それまでは別のモデルで続けられます。",
     "chat.refused.help.model": "別のモデルを選んでください。",
+    "chat.refused.help.tools":
+      "別のモデルを選んでください。自分のサーバーなら、ツールを有効にして起動するだけで済むことがあります。llama.cpp は --jinja、vLLM は --enable-auto-tool-choice です。",
     "chat.refused.help.context": "圧縮するか、もっと長い会話を扱えるモデルを選んでください。",
     "chat.refused.help.content": "メッセージを編集するか、別のモデルを選んでください。",
     "chat.refused.help.picture":
@@ -226,6 +238,7 @@ export default {
     "chat.refused.title.credit": "{service} 계정에 잔액이 없습니다",
     "chat.refused.title.limit": "{service} 계정의 사용 한도를 다 썼습니다",
     "chat.refused.title.model": "{service}에서 이 계정으로는 {model}을(를) 쓸 수 없습니다",
+    "chat.refused.title.tools": "{service}의 {model}은(는) 도구를 호출할 수 없습니다",
     "chat.refused.title.region": "{service}은(는) 이 국가에서 서비스를 제공하지 않습니다",
     "chat.refused.title.context": "대화가 {model}에게 너무 깁니다",
     "chat.refused.title.content": "{service}에서 이 내용에 답하기를 거부했습니다",
@@ -256,6 +269,8 @@ export default {
     "chat.refused.help.limit":
       "나중에 회복되며, 계정에서 한도를 올릴 수도 있습니다. 그때까지는 다른 모델로 계속할 수 있습니다.",
     "chat.refused.help.model": "다른 모델을 고르세요.",
+    "chat.refused.help.tools":
+      "다른 모델을 고르세요. 직접 돌리는 서버라면 도구를 켜고 시작하기만 하면 될 수 있습니다. llama.cpp는 --jinja, vLLM은 --enable-auto-tool-choice입니다.",
     "chat.refused.help.context": "압축하거나 더 긴 대화를 다루는 모델을 고르세요.",
     "chat.refused.help.content": "메시지를 고치거나 다른 모델을 고르세요.",
     "chat.refused.help.picture": "더 작게 하거나 PNG 또는 JPEG로 보내거나, 다른 모델을 고르세요.",
@@ -282,6 +297,7 @@ export default {
     "chat.refused.title.credit": "Das Konto bei {service} hat kein Guthaben mehr",
     "chat.refused.title.limit": "Das Limit des Kontos bei {service} ist aufgebraucht",
     "chat.refused.title.model": "{service} bietet diesem Konto {model} nicht an",
+    "chat.refused.title.tools": "{model} bei {service} kann keine Werkzeuge aufrufen",
     "chat.refused.title.region": "{service} bedient dieses Land nicht",
     "chat.refused.title.context": "Das Gespräch ist zu lang für {model}",
     "chat.refused.title.content": "{service} lehnt eine Antwort darauf ab",
@@ -315,6 +331,8 @@ export default {
     "chat.refused.help.limit":
       "Es kommt später wieder, oder du erhöhst es in deinem Konto. Bis dahin kann ein anderes Modell weitermachen.",
     "chat.refused.help.model": "Wähle ein anderes Modell.",
+    "chat.refused.help.tools":
+      "Wähle ein anderes Modell. Ein eigener Server muss vielleicht nur mit Werkzeugen gestartet werden: llama.cpp mit --jinja, vLLM mit --enable-auto-tool-choice.",
     "chat.refused.help.context": "Fasse es zusammen, oder wähle ein Modell mit mehr Platz.",
     "chat.refused.help.content": "Ändere deine Nachricht, oder wähle ein anderes Modell.",
     "chat.refused.help.picture":

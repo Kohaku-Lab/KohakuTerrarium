@@ -1,9 +1,11 @@
 """What the address of a model server says about it."""
 
+import asyncio
 import ipaddress
 from urllib.parse import urlsplit
 
 _NEAR_NAMES = (".local", ".lan", ".internal", ".home.arpa")
+_KNOCK_SECONDS = 2.0
 
 
 def is_local_endpoint(base_url: str) -> bool:
@@ -31,6 +33,35 @@ def is_local_endpoint(base_url: str) -> bool:
         or address.is_link_local
         or address.is_unspecified
     )
+
+
+def is_this_computer(base_url: str) -> bool:
+    """Whether a base URL names the computer KT runs on."""
+    try:
+        host = urlsplit(base_url or "").hostname or ""
+    except ValueError:
+        return False
+    if host == "localhost" or host.endswith(".localhost"):
+        return True
+    try:
+        address = ipaddress.ip_address(host)
+    except ValueError:
+        return False
+    return address.is_loopback or address.is_unspecified
+
+
+async def listens(base_url: str) -> bool:
+    """Whether something accepts connections at ``base_url``, known in two seconds."""
+    url = urlsplit(base_url)
+    port = url.port or (443 if url.scheme == "https" else 80)
+    # a name with several addresses is tried at all of them, not one after the other
+    opening = asyncio.open_connection(url.hostname, port, happy_eyeballs_delay=0.1)
+    try:
+        _, writer = await asyncio.wait_for(opening, _KNOCK_SECONDS)
+    except (OSError, asyncio.TimeoutError):
+        return False
+    writer.close()
+    return True
 
 
 def is_near(address: str) -> bool:

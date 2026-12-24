@@ -16,7 +16,7 @@ store/
 ├── assembly.py          class SessionStore(<mixins>) + __init__ ordering
 ├── meta.py              StoreMetaMixin          meta table: identity, status
 ├── derived.py           StoreDerivedMixin       token usage, fork entry points
-├── fork.py              perform_fork            fork implementation
+├── fork.py              perform_fork            fork implementation; the file has its name once it is complete
 ├── protocol.py          SessionStoreLike        structural type for helpers
 ├── identity.py          stable identities for persisted conversations
 ├── token_views.py       token usage for agents and session trees
@@ -102,6 +102,11 @@ Enrolment precedes any native open; a failed open discards partial handles.
 Writable construction consumes a previous clean continuation record after counter
 restoration; read-only construction does not consume it.
 
+The next event id is known from the last clean close without reading the events. The
+last event of each name is read all the same: events are committed before the counters
+that cover them, so after a kill the counters can be those of an earlier close, and
+then all events are read for their ids.
+
 ## One file, one writer
 
 A session file has one writable store at a time. A store that writes keeps in
@@ -141,10 +146,22 @@ for SQLite's five seconds. Reads through the store see these rows; a second hand
 the file does not. `HeldWrites` tries again every second and writes the tables in one
 order: branch paths, events, then the rest, so that a checkpoint is never ahead of its
 events. Rows put together with `put_many` are committed together. One table keeps at
-most 256 MB; what goes beyond it is lost. `store.flush()` makes an attempt of its own and raises when it fails;
-`store.flush_or_hold()` and every read leave the rows waiting. The chat shows one line
+most 256 MB; what goes beyond it is lost. `store.flush()` makes an attempt of its own
+and raises when it fails; `store.flush_or_hold()` and every read leave the rows waiting. The chat shows one line
 (`session/output/saving.py`). What waits is lost when the store is closed
 or the process ends before that.
+
+A file that is not there (its drive was pulled out, its folder renamed) is held in the
+same way, and reads of what is not in memory fail at once with the sentence of
+`utils/file/computer.py`. Open handles on a drive that went away stay dead when it is
+back: SQLite then says "disk I/O error" or "locking protocol" for ever. So when an
+attempt fails at a file that is there again, `HeldWrites` takes the rows that wait out
+of the old tables, lets all of them go and opens them anew (`_open_anew`), with the
+writer lock and what `register_companion_closer(..., in_file=True)` named. Meanwhile
+`vault/unopened.py` stands for each table. All of them must go first: connections of one
+process share SQLite's shared memory, and a dead one keeps the new ones out.
+The databases beside a session (Drives, session index, waiting messages) let go of a
+dead connection themselves and open the file that is there at the next use.
 
 ## What a commit costs
 

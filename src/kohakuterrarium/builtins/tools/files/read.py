@@ -112,10 +112,10 @@ def _remarks(lines: _Lines, first: int, count: int) -> str:
     return f"({' '.join(said)})" if said else ""
 
 
-def _whole_number(args: dict[str, Any], name: str) -> int:
-    """The argument ``name``; 0 when it is not given."""
+def _whole_number(given: Any, name: str) -> int:
+    """What was given as the argument ``name``; 0 for nothing."""
     try:
-        return max(int(args.get(name) or 0), 0)
+        return max(int(given or 0), 0)
     except (TypeError, ValueError):
         raise ValueError(f"{name} must be a whole number") from None
 
@@ -167,8 +167,8 @@ class ReadTool(BaseTool):
             return await self._read_image(file_path, path)
 
         try:
-            offset = _whole_number(args, "offset")
-            limit = _whole_number(args, "limit")
+            offset = _whole_number(args.get("offset"), "offset")
+            limit = _whole_number(args.get("limit"), "limit")
         except ValueError as e:
             return ToolResult(error=str(e))
 

@@ -1,26 +1,58 @@
-"""``!command``: a shell line of the user, in the creature's folder. It runs until it ends or
-the user stops it, and is one of the creature's jobs meanwhile."""
+"""``!command``: a shell line of the user, in the creature's folder and on its computer. It
+runs until it ends or the user stops it, and is one of the creature's jobs meanwhile."""
 
 import asyncio
 import uuid
-from typing import TYPE_CHECKING, Any
+from collections.abc import Awaitable, Callable
+from typing import TYPE_CHECKING, Any, Protocol
 
 from kohakuterrarium.builtins.ktui.attach import working_dir
 from kohakuterrarium.builtins.ktui.format import clock, one_line
 from kohakuterrarium.builtins.ktui.plain import Plain
 from kohakuterrarium.builtins.ktui.view_state import Job
-from kohakuterrarium.builtins.ktui.words import say
-from kohakuterrarium.builtins.tools.subprocess.newest_output import NewestOutput
-from kohakuterrarium.builtins.tools.subprocess.terminal import TerminalCommand
+from kohakuterrarium.builtins.ktui.words import said_by_server, say
+from kohakuterrarium.builtins.tools.subprocess.newest_output import NewestText
+from kohakuterrarium.builtins.tools.subprocess.user_line import UserLine
 
 if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.shell import Entry, KtuiShell
 
-EVERY = 0.1
-# a command that writes more than is kept is read again at once
-IN_A_HURRY = 0.01
-# how often the file of a program that a finished command left behind is looked at
-LEFT_BEHIND_EVERY = 5.0
+# how often what is shown of its time is looked at
+EVERY = 0.5
+
+
+class Running(Protocol):
+    """A line that runs, here or in a server."""
+
+    async def start(self) -> str:
+        """Starts it; the name of its computer when that is another one."""
+
+    async def news(self, after: int) -> dict[str, Any]:
+        """As :meth:`UserLine.news` gives it."""
+
+    def stop(self) -> None: ...
+
+    def leave(self) -> None:
+        """ktui goes: the line ends."""
+
+
+class _Here:
+    def __init__(
+        self, line: str, folder: str, spawn: Callable[[Awaitable], Any]
+    ) -> None:
+        self._line = UserLine(line, folder)
+        self._spawn = spawn
+        self.stop = self._line.stop
+
+    async def start(self) -> str:
+        self._spawn(self._line.run())
+        return ""
+
+    async def news(self, after: int) -> dict[str, Any]:
+        return await self._line.news(after, EVERY)
+
+    def leave(self) -> None:
+        """What runs it is stopped with all that ktui does."""
 
 
 class UserCommand:
@@ -34,10 +66,16 @@ class UserCommand:
             args={"command": line},
             by_user=self,
         )
-        self._output: NewestOutput | None = None
+        agent = entry.agent
+        in_server = getattr(agent, "shell_line", None)
+        self._runs: Running = (
+            _Here(line, str(working_dir(agent)), shell.spawn)
+            if in_server is None
+            else in_server(line)
+        )
+        self._output = NewestText()
         self._plain = Plain()
-        self._read = 0
-        self._stopping = asyncio.Event()
+        self._stops = False
 
     @property
     def title(self) -> str:
@@ -45,11 +83,12 @@ class UserCommand:
         return f"!{one_line(self.line, 30)}"
 
     def stop(self) -> None:
-        self._stopping.set()
+        self._stops = True
+        self._runs.stop()
 
     def output(self, after: int | None) -> dict[str, Any]:
         """The output from character ``after`` on, as ``job_output`` gives that of a call."""
-        start, text = self._output.since(after) if self._output else (0, "")
+        start, text = self._output.since(after)
         return {
             "text": text,
             "start": start,
@@ -67,8 +106,11 @@ class UserCommand:
         status, error = "error", ""
         try:
             status, error = await self._run()
-        except OSError as exc:
+        except (OSError, RuntimeError) as exc:
             error = str(exc)
+        except asyncio.CancelledError:
+            self._runs.leave()
+            raise
         finally:
             view.end_job(job.job_id, status)
         whole = self.output(None)["text"]
@@ -77,88 +119,49 @@ class UserCommand:
 
     async def _run(self) -> tuple[str, str]:
         """How it ended, and what there is to say about that."""
-        agent = self.entry.agent
-        cwd = working_dir(agent)
-        if not cwd.is_dir():
-            raise OSError(
-                say(
-                    "the folder {folder} is not on this computer, where ! runs",
-                    # as its own machine writes it
-                    folder=getattr(agent, "pwd", "") or cwd,
+        if machine := await self._runs.start():
+            self.entry.view.render("command_on", self.job.job_id, machine)
+        while True:
+            part = await self._next()
+            self._show(part)
+            if part["running"]:
+                continue
+            if part.get("error"):
+                return "error", said_by_server(part["error"])
+            if part.get("stopped"):
+                left = ", ".join(part.get("left") or ())
+                return "interrupted", (
+                    say("still running: {names}", names=left) if left else ""
                 )
-            )
-        output = self._output = NewestOutput()
-        try:
-            try:
-                command = await TerminalCommand.start(
-                    self.line,
-                    cwd=str(cwd),
-                    stdout=output.writer,
-                    stderr=asyncio.subprocess.STDOUT,
-                )
-            finally:
-                output.started()
-            try:
-                stopped = await self._follow(command)
-                left = await command.end() if stopped else []
-            except asyncio.CancelledError:
-                await command.end()
-                raise
-            self._show()
-        except BaseException:
-            output.close()
-            raise
-        if command.runs():
-            self.shell.spawn(_look_after(command, output))
-        else:
-            output.close()
-        if stopped:
-            names = say("still running: {names}", names=", ".join(left))
-            return "interrupted", names if left else ""
-        code = command.process.returncode
-        return ("error", say("exit {code}", code=code)) if code else ("ok", "")
+            code = part.get("code")
+            return ("error", say("exit {code}", code=code)) if code else ("ok", "")
 
-    async def _follow(self, command: TerminalCommand) -> bool:
-        """Shows what it writes until it ends; whether the user stopped it."""
-        ends = asyncio.ensure_future(command.process.wait())
-        stops = asyncio.ensure_future(self._stopping.wait())
+    async def _next(self) -> dict[str, Any]:
+        """What is new; the time that is shown goes on while that is waited for."""
+        asked = asyncio.ensure_future(self._runs.news(self._output.end))
         try:
-            pause = EVERY
-            while not (ends.done() or stops.done()):
-                await asyncio.wait(
-                    {ends, stops}, timeout=pause, return_when=asyncio.FIRST_COMPLETED
-                )
-                pause = IN_A_HURRY if self._show() else EVERY
-            return not ends.done()
+            while not (await asyncio.wait({asked}, timeout=EVERY))[0]:
+                self._show(None)
+            return asked.result()
         finally:
-            ends.cancel()
-            stops.cancel()
+            asked.cancel()
 
-    def _show(self) -> bool:
-        """What is new, in the cell; whether more came than is kept."""
-        cut = self._output.read()
-        start, text = self._output.since(self._read)
-        gap = start > self._read
-        self._read = start + len(text)
+    def _show(self, part: dict[str, Any] | None) -> None:
+        """What is new, in the cell."""
+        gap, text = False, ""
+        if part is not None:
+            gap, text = part["start"] > self._output.end, part["text"]
+            if gap:
+                self._output.skip(part["start"] - self._output.end)
+            self._output.add(text)
         self.entry.view.render(
             "command_output", self.job.job_id, self._plain(text), gap, self._about()
         )
-        return cut
 
     def _about(self) -> str:
         """That it runs, and what stops it."""
-        if self._stopping.is_set():
+        if self._stops:
             return say("stopping {name}", name=self.title)
         last = self.shell.last_command(self.entry) is self
         how = say("{keys} stops it", keys="esc esc" if last else "ctrl+b")
         return f"{say('running {time}', time=clock(self.job.took()))} · {how}"
-
-
-async def _look_after(command: TerminalCommand, output: NewestOutput) -> None:
-    """Keeps the file of what a command left behind small, as long as ktui is open."""
-    try:
-        while command.runs():
-            output.read()
-            await asyncio.sleep(LEFT_BEHIND_EVERY)
-    finally:
-        output.close()

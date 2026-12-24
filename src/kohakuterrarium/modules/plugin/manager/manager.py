@@ -10,6 +10,7 @@ import inspect
 import time
 from typing import Any, Callable
 
+from kohakuterrarium.errors import ComputerRefusedError
 from kohakuterrarium.modules.plugin.base import (
     BasePlugin,
     PluginBlockError,
@@ -29,6 +30,7 @@ from kohakuterrarium.modules.plugin.manager.commands import (
 from kohakuterrarium.modules.plugin.tool_visibility import (
     ToolVisibilityCollectorMixin,
 )
+from kohakuterrarium.utils.file.computer import GONE, NO_DRIVE
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -100,6 +102,12 @@ class PluginManager(
             error=said,
             exc_info=error,
         )
+        if isinstance(error, ComputerRefusedError) and error.code in (
+            GONE,
+            NO_DRIVE,
+        ):
+            # Whoever saves the session already says that its file is out of reach.
+            return
         self._failures.setdefault((name, hook), said)
         self._tell_failures()
 

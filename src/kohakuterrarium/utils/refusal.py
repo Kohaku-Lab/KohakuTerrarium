@@ -17,6 +17,7 @@ TITLES = {
     "limit": "The limit of the account at {service} is used up",
     "model": "{service} does not offer {model} to this account",
     "region": "{service} does not serve this country",
+    "tools": "{model} at {service} cannot call any tools",
     "context": "The conversation is too long for {model}",
     "content": "{service} refuses to answer this",
     "picture": "{service} cannot use a picture in this conversation",
@@ -41,7 +42,17 @@ TITLES = {
 # What a turn can end with; the others are only met by tools, packages and searches.
 OF_A_MODEL = (
     *("key", "sign_in", "expired", "program", "credit", "limit", "model", "region"),
-    *("context", "content", "picture", "size", "address", "busy", "away", "refused"),
+    *(
+        "tools",
+        "context",
+        "content",
+        "picture",
+        "size",
+        "address",
+        "busy",
+        "away",
+        "refused",
+    ),
 )
 # Kinds that this computer noticed: the reason is not the words of the service.
 NOTICED_HERE = ("unreached", "program", "ended")

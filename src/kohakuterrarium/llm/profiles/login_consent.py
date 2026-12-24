@@ -168,6 +168,8 @@ def _store(answers: dict[str, str]) -> None:
         try:
             with os.fdopen(fd, "w", encoding="utf-8") as stream:
                 json.dump({"version": 1, "allowed": answers}, stream, indent=2)
+                stream.flush()
+                os.fsync(stream.fileno())
             os.replace(staging, path)
         finally:
             Path(staging).unlink(missing_ok=True)

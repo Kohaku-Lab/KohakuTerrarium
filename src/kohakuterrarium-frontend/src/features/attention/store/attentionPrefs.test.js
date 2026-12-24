@@ -8,8 +8,10 @@ vi.mock("@/platform/api/api", () => ({
 }))
 
 import { settingsAPI } from "@/platform/api/api"
-import { _resetUIPrefsForTests, ensureUIPrefsLoaded } from "@/platform/prefs/uiPrefs"
+import { _resetUIPrefsForTests, ensureUIPrefsLoaded, keepPrefsOn } from "@/platform/prefs/uiPrefs"
 import { initializeAttentionPrefs, useAttentionPrefs } from "./attentionPrefs"
+
+keepPrefsOn(settingsAPI)
 
 function createStorage() {
   const values = new Map()

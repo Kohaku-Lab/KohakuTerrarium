@@ -24,6 +24,7 @@ from kohakuterrarium.packages.locations import (
     project_dir,
 )
 from kohakuterrarium.packages.walk import list_packages
+from kohakuterrarium.utils.file.look import once
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.moved import found_at
 
@@ -32,12 +33,11 @@ logger = get_logger(__name__)
 
 def package_root_map() -> dict[str, str]:
     """Map each resolved package root to its package name."""
-    mapping: dict[str, str] = {}
-    for pkg in list_packages():
-        root = get_package_root(pkg["name"])
-        if root is not None:
-            mapping[str(root.resolve())] = pkg["name"]
-    return mapping
+    return dict(once("roots of the packages", _roots))
+
+
+def _roots() -> dict[str, str]:
+    return {str(Path(pkg["path"]).resolve()): pkg["name"] for pkg in list_packages()}
 
 
 def package_ref(path: Path, roots: dict[str, str] | None = None) -> str | None:

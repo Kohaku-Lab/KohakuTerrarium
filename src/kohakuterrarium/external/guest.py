@@ -20,6 +20,8 @@ GUEST_SAYS = "guest_says"
 GUEST_ASKS = "guest_asks"
 #: ``context["to"]`` of a message addressed to the person in the session.
 TO_USER = "user"
+#: So much of what it did last is told.
+LAST_LETTERS = 200
 
 
 def guest_says(text: str, to: str = TO_USER) -> TriggerEvent:
@@ -46,6 +48,8 @@ class GuestCreature(ExternalCreature):
         self._waiting = 0
         self._to_ask: dict[str, OutputEvent] = {}
         self.last_seen = time.time()
+        # What it did last: ``{at, what, to, text}``.
+        self.last: dict[str, Any] | None = None
         super().__init__(*args, **kwargs)
 
     async def run_turn(self, inputs: list[ExternalInput]) -> None:
@@ -99,6 +103,11 @@ class GuestCreature(ExternalCreature):
         """Record contact from the outside agent."""
         self.last_seen = time.time()
 
+    def did(self, what: str, to: str, text: str) -> None:
+        """Note what it did last, for lists of the agents outside KT."""
+        text = " ".join(text.split())[:LAST_LETTERS]
+        self.last = {"at": time.time(), "what": what, "to": to, "text": text}
+
     def begin_wait(self) -> None:
         self._waiting += 1
         self.seen()
@@ -113,5 +122,10 @@ class GuestCreature(ExternalCreature):
         return 0.0 if self._waiting else max(0.0, time.time() - self.last_seen)
 
     def presence(self) -> dict[str, Any]:
-        """What is known about the outside agent: last contact, and if it waits."""
-        return {"last_seen": self.last_seen, "waiting": self._waiting > 0}
+        """What is known about the outside agent: last contact, if it waits, and what it
+        did last here."""
+        return {
+            "last_seen": self.last_seen,
+            "waiting": self._waiting > 0,
+            "last": self.last,
+        }

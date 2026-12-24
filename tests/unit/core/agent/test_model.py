@@ -366,7 +366,7 @@ class TestContextSelectionRoundTrip:
                 "codex/gpt-6-astra@context=272k",
                 272_000,
             ),
-            ("codex/gpt-5.6-sol@1m", "codex/gpt-5.6-sol@context=1m", 1_000_000),
+            ("codex/gpt-6-sol@1m", "codex/gpt-6-sol@context=1m", 1_000_000),
         ],
     )
     def test_switch_persist_and_restore_keep_the_number(

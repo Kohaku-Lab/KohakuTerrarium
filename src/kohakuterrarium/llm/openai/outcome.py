@@ -10,6 +10,13 @@ from kohakuterrarium.llm.recovery.outcome import (
     provider_declined,
 )
 
+# How GLM and DeepSeek name an ending; the others use the words of OpenAI.
+_ENDINGS = {
+    "sensitive": "content_filter",
+    "network_error": "error",
+    "insufficient_system_resource": "error",
+}
+
 
 class ReportedStreamError(LLMError):
     """An error that a provider reported inside an answer it had started."""
@@ -44,13 +51,22 @@ class ChatOutcome:
         """Read one choice and its ``message`` or ``delta``."""
         finish = delta_field(choice, "finish_reason")
         if isinstance(finish, str) and finish and self._finish != "content_filter":
-            self._finish = finish
+            self._finish = _ENDINGS.get(finish, finish)
             self._native = _native_reason(choice)
+            if finish == "model_context_window_exceeded":
+                self._finish, self._native = "length", finish
             self._error = delta_field(choice, "error")
+            if self._finish == "error" and self._error is None:
+                said = f"The service ended the answer: {finish}"
+                self._error = {"message": said, "code": "service_unavailable"}
         refusal = delta_field(message, "refusal")
         if isinstance(refusal, str):
             self._refusal += refusal
         content = delta_field(message, "content")
+        if isinstance(content, list):
+            content = "".join(
+                str(p.get("text") or "") for p in content if isinstance(p, dict)
+            )
         text = content.strip() if isinstance(content, str) else content
         if text or delta_field(message, "tool_calls"):
             self._answered = True

@@ -16,6 +16,7 @@ class DesktopScreen:
 
     note = ""
     away = False
+    slow = False
 
     def __init__(self, connection: HandConnection, size: tuple[int, int]) -> None:
         self._hand = connection
