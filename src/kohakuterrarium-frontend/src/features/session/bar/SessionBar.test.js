@@ -3,6 +3,7 @@ import { nextTick } from "vue"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 
 import SessionBar from "./SessionBar.vue"
+import { useClusterStore } from "@/features/cluster/store/cluster"
 import { awayInstance } from "@/features/session/model/sessionModel"
 import { PHONE_INSTANCE, mountInSession, phoneChat } from "@/features/session/testing/phoneHost"
 import { clearStatusItems, registerStatusItem } from "@/ext/kinds/statusItems"
@@ -102,6 +103,8 @@ it.each([
     home_node,
   }))
   const instance = { ...PHONE_INSTANCE, home_node: homes[0], creatures }
+  const sites = ["_host", "desk"].map((nodeId) => ({ nodeId, isHost: nodeId === "_host" }))
+  useClusterStore().$patch({ mode: "lab-host", sites })
   const { wrapper } = mountInSession(SessionBar, { instance })
   await nextTick()
   const chip = wrapper.find("[data-test=session-machine]")
