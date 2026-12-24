@@ -8,6 +8,8 @@ from typing import Any
 
 from kohakuterrarium.core.channel import plain_text, short_id
 from kohakuterrarium.errors import NotFoundError
+from kohakuterrarium.session.repair.damage import damage_told
+from kohakuterrarium.session.repair.words import ROWS
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio._runtime import as_engine
 from kohakuterrarium.studio.manage.caller import Book, Caller, Outcome, Reach
@@ -220,12 +222,15 @@ def _channel_line(row: dict[str, Any]) -> str:
 
 
 def _file(path: Path, rest: str, last: int) -> str:
-    store = SessionStore.open_readonly(path)
-    try:
-        name = normalize_session_stem(path)
-        payload = build_exchanges_payload(store, name, agent=rest or None, limit=last)
-    finally:
-        store.close(update_status=False)
+    name = normalize_session_stem(path)
+    with damage_told(path):
+        store = SessionStore.open_readonly(path)
+        try:
+            payload = build_exchanges_payload(
+                store, name, agent=rest or None, limit=last
+            )
+        finally:
+            store.close(update_status=False)
     lines = [f'{name} "{payload["title"]}" (saved, not running), {payload["agent"]}']
     if payload["summary"]:
         lines.append(cut(payload["summary"], EXCHANGE))
@@ -252,6 +257,8 @@ def _saved(reach: Reach, search: str, project: str | None, own: str) -> str:
             continue
         title = cut(row.get("title") or row.get("preview"), 60)
         about = cut(row.get("summary") or row.get("last_user"))
+        if damage := row.get("damage"):
+            about = f"{ROWS[damage]}. {about}".rstrip()
         place = view.ref_for(row.get("node_id"), row.get("pwd")) or {}
         where = f" [{place['name']}]" if place.get("name") else ""
         when = _local_minute(str(row.get("last_active") or ""))

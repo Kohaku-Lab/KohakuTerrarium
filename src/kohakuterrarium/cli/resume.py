@@ -17,7 +17,7 @@ from typing import TYPE_CHECKING, Literal
 from kohakuterrarium.cli.piped_input import PipedRun, stdin_is_piped
 from kohakuterrarium.cli.resume_progress import progress_line
 from kohakuterrarium.cli.session_file import resolve_session, session_dir, shown_title
-from kohakuterrarium.cli.words import say
+from kohakuterrarium.cli.words import DAMAGE, say, told
 from kohakuterrarium.studio.hooks import register_group_hooks
 from kohakuterrarium.utils.deferred import deferred, deferred_module
 from kohakuterrarium.utils.fd_limit import raise_fd_limit
@@ -53,6 +53,8 @@ read_waiting_inputs = deferred(
     "kohakuterrarium.studio.sessions.live.run_classes:read_waiting_inputs"
 )
 record_key = deferred("kohakuterrarium.terrarium.creature.naming:record_key")
+damaged_error = deferred("kohakuterrarium.session.repair.damage:damaged_error")
+is_empty_file = deferred("kohakuterrarium.session.repair.damage:is_empty_file")
 resolve_resume_path = deferred(
     "kohakuterrarium.session.resume.target:resolve_resume_path"
 )
@@ -119,8 +121,10 @@ def resume_cli(
 
     try:
         path = resolve_resume_path(path)
+        if is_empty_file(path):
+            raise damaged_error(path)
     except Exception as exc:
-        print(say("Error: {error}", error=exc))
+        print(say("Error: {error}", error=told(str(exc), DAMAGE, say)))
         return 1
     if io_mode is None and not _reads_lines(None):
         io_mode = "tui" if ktui_unavailable() else "ktui"

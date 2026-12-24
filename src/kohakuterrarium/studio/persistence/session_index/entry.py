@@ -7,7 +7,8 @@ columns without a separate document model.
 """
 
 import os
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -132,6 +133,8 @@ class SessionIndexEntry:
     started_by: str = ""
     # Name and mark of the older file this one was converted from.
     converted_from: dict = field(default_factory=dict)
+    # How the file is damaged (``session.repair.damage``); empty for a readable one.
+    damage: str = ""
 
     _search_rowid: int = 0
 
@@ -226,6 +229,33 @@ class SessionIndexEntry:
             converted_from=_older_files_of(meta),
         )
 
+    @classmethod
+    def of_damaged(
+        cls, path: Path, damage: str, *, file_mtime: float, file_size: int
+    ) -> "SessionIndexEntry":
+        """The entry of a file that cannot be read: its name, and when it last changed."""
+        changed = datetime.fromtimestamp(file_mtime, timezone.utc).isoformat()
+        entry = cls.from_meta(
+            path=path,
+            meta={"last_active": changed},
+            preview="",
+            has_vector_index=False,
+            file_mtime=file_mtime,
+            file_size=file_size,
+        )
+        return replace(entry, damage=damage)
+
+    def with_known(self, known: dict[str, Any] | None) -> "SessionIndexEntry":
+        """This entry; of a damaged file with all that ``known`` says of the session."""
+        if not self.damage or not known:
+            return self
+        return replace(
+            self.from_dict(known),
+            file_mtime=self.file_mtime,
+            file_size=self.file_size,
+            damage=self.damage,
+        )
+
     @property
     def shown(self) -> str:
         """What a list calls the session: its title, else what it is about; "" when new."""
@@ -283,6 +313,7 @@ class SessionIndexEntry:
             "owners",
             "started_by",
             "converted_from",
+            "damage",
             "_search_rowid",
         ):
             if f in d:

@@ -115,6 +115,14 @@ Old writers do not maintain this new continuation contract; cross-version
 writable workflows are outside the fast-path guarantee. Bulk/raw history edits
 must restore store counters and invalidate derived event indexes before reuse.
 
+### A damaged session file
+
+A session whose file is damaged stays in every list with its name, and says so. When
+something of it can still be read, resuming it recovers that; the damaged file is kept
+beside the new one. When nothing can, it cannot be opened. In **History** either one can
+be downloaded as it is (**Download the file**) and deleted. KohakuTerrarium removes no
+damaged session by itself.
+
 ### Older session formats
 
 Opening a session of an older format to continue it writes a new file beside it,

@@ -60,8 +60,10 @@ def open_store_tables(
             )
         else:
             table = KVault(path, table=name, page_size=PAGE_SIZE, **options)
-            table.enable_auto_pack()
         setattr(store, name, table)
+        if not read_only:
+            # The first read; one that fails must leave the table to its store.
+            table.enable_auto_pack()
     if not read_only:
         for name in sorted(TABLE_NAMES, key=lambda name: name not in _WRITTEN_FIRST):
             table = getattr(store, name)

@@ -18,6 +18,7 @@ from kohakuterrarium.cli.words import (
     tunnel,
 )
 from kohakuterrarium.cli.words.help import commands, daily, gem, running, server
+from kohakuterrarium.session.repair import words as damage
 from kohakuterrarium.utils.language import system_language
 from kohakuterrarium.utils.template import values_of
 
@@ -51,6 +52,7 @@ WORDS: Table = (
     HELP
     | audit.WORDS
     | check.WORDS
+    | damage.WORDS
     | errors.WORDS
     | link.WORDS
     | packages.WORDS
@@ -60,4 +62,6 @@ WORDS: Table = (
 )
 say = speaker(WORDS)
 
-__all__ = ["HELP", "LANGUAGES", "WORDS", "say", "speaker", "told"]
+DAMAGE: Table = damage.WORDS
+
+__all__ = ["DAMAGE", "HELP", "LANGUAGES", "WORDS", "say", "speaker", "told"]

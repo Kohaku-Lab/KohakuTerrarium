@@ -12,6 +12,7 @@ from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.routes.persistence.saved_parts import (
     member_files_or_404,
     read_part,
+    read_whole,
 )
 from kohakuterrarium.api.routes.persistence.viewer import session_view
 from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
@@ -109,8 +110,9 @@ async def get_session_subagent_conversation(
         read = partial(read_view, path, view, args)
         asked = {"view": view, "args": args}
         if (there := written_elsewhere(service, path)) is None:
-            return await read_part(service, name, "sessions.view", asked, read)
-        found = await _of_machine(service, there, asked, read)
+            return await read_part(service, name, "sessions.view", asked, path, read)
+        whole = partial(read_whole, [path], read)
+        found = await _of_machine(service, there, asked, whole)
         return {**found, "session_name": name}
 
     try:

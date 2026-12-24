@@ -18,10 +18,11 @@ from functools import partial
 from pathlib import Path
 from typing import Any, Literal
 
-from fastapi import APIRouter, Depends
-from fastapi.responses import Response
+from fastapi import APIRouter, Depends, HTTPException
+from fastapi.responses import FileResponse, Response
 
 import kohakuterrarium.studio.persistence.viewer.diff as _diff
+from kohakuterrarium.api.content_headers import untrusted_content_headers
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.routes.persistence._executor import (
     run_in_persistence_executor,
@@ -75,7 +76,7 @@ async def session_view(
     def ask(name: str, path: Path) -> Any:
         read = partial(read_view, path, view, asked)
         return read_part(
-            service, name, "sessions.view", {"view": view, "args": asked}, read
+            service, name, "sessions.view", {"view": view, "args": asked}, path, read
         )
 
     if alone:
@@ -244,6 +245,23 @@ async def get_session_export(
     )
 
 
+@router.get("/{session_name}/file")
+async def get_session_file(
+    session_name: str, folders: SessionFolders = Depends(get_session_folders)
+) -> FileResponse:
+    """The bytes of the session file as they are, also when it is damaged."""
+    path = await run_in_persistence_executor(folders.find, session_name)
+    if path is None:
+        raise HTTPException(404, f"Session not found: {session_name}")
+    kind = "application/octet-stream"
+    return FileResponse(
+        path,
+        media_type=kind,
+        filename=path.name,
+        headers=untrusted_content_headers(kind),
+    )
+
+
 async def _messages(
     service: TerrariumService,
     folders: SessionFolders,
@@ -260,6 +278,7 @@ async def _messages(
                 name if len(members) > 1 else session_name,
                 "sessions.messages",
                 {"agent": agent},
+                path,
                 partial(_diff._load_messages, path, agent),
             )
             for name, path in members

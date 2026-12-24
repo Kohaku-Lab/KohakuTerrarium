@@ -16,9 +16,11 @@ from contextlib import closing, contextmanager
 from functools import partial
 
 import pytest
+from fastapi.testclient import TestClient
 
 from kohakuterrarium import Terrarium
-from kohakuterrarium.errors import SessionLockedError
+from kohakuterrarium.errors import SessionDamagedError, SessionLockedError
+from kohakuterrarium.api.app import create_app
 from kohakuterrarium.api.routes.persistence.resume.opening import when_open
 from kohakuterrarium.session.migrations import ensure_latest_version
 import kohakuterrarium.session.migrations.v4.migrate as migrate_module
@@ -32,6 +34,7 @@ from kohakuterrarium.session.typed_inputs import left_waiting, take
 from kohakuterrarium.studio.node.attach.event_stream import StreamOutput
 from kohakuterrarium.studio.persistence.import_file import import_session_file
 from kohakuterrarium.studio.persistence.resume import resume_session
+from kohakuterrarium.studio.persistence.session_index.reconcile import reconcile
 from kohakuterrarium.studio.persistence.session_index.refresh import reconcile_guarded
 from kohakuterrarium.studio.persistence.session_index.store import SessionIndex
 from kohakuterrarium.studio.persistence.store import delete_session_files
@@ -588,3 +591,54 @@ async def test_a_message_that_waited_in_the_old_file_gets_its_turn_once(tmp_path
 
     had, _ = await _write(path, "the last question")
     assert had == [*FIRST, "never sent"]
+
+
+async def test_a_damaged_session_stays_listed_until_its_user_decides(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path))
+    old = await _new_session(tmp_path, 3)
+    path = ensure_latest_version(old)
+    old.unlink()
+    index = SessionIndex(tmp_path / ".index.kvault")
+    try:
+        whole = _listed(index, tmp_path)[path.name]
+        assert whole["damage"] == ""
+
+        # A part is lost: the rest is still shown, which leaves the file free to be mended.
+        _destroy_page(path, "state")
+        assert _listed(index, tmp_path)[path.name]["damage"] == ""
+        with TestClient(create_app()) as client:
+            assert client.get("/api/sessions/s/tree").status_code == 200
+        had, _ = await _write(path, "the third question")
+        assert had == FIRST
+        assert _listed(index, tmp_path)[path.name]["last_user"] == "the third question"
+
+        # A view cannot do without this part: from then on the list tells of it too, still
+        # knows what the session was, and resuming mends it.
+        _destroy_page(path, "sqlite_autoindex_channels_1")
+        assert _listed(index, tmp_path)[path.name]["damage"] == ""
+        with TestClient(create_app()) as client:
+            assert client.get("/api/sessions/s/tree").status_code == 409
+        row = _listed(index, tmp_path)[path.name]
+        assert row["damage"] == "repairable"
+        assert row["last_user"] == "the third question"
+        assert reconcile(index, tmp_path).read == 0
+        had, _ = await _write(path, "the fourth question")
+        assert had == [*FIRST, "the third question"]
+        row = _listed(index, tmp_path)[path.name]
+        assert row["damage"] == "" and row["last_user"] == "the fourth question"
+
+        # Nothing is left: it cannot be resumed, and only its user deletes it.
+        rubbish = b"\x07" * path.stat().st_size
+        path.write_bytes(rubbish)
+        row = _listed(index, tmp_path)[path.name]
+        assert row["damage"] == "unreadable"
+        assert row["last_user"] == "the fourth question"
+        with pytest.raises(SessionDamagedError, match=path.name):
+            await _write(path, "nobody hears this")
+        assert path.read_bytes() == rubbish
+        delete_session_files("s", tmp_path)
+        assert not _listed(index, tmp_path)
+    finally:
+        index.close()

@@ -478,6 +478,24 @@ describe("HistoryPage: what each session is", () => {
     expect(r.find('[data-test="history-failed"]').exists()).toBe(false)
   })
 
+  it("offers for a damaged session what still works", async () => {
+    api.list.mockResolvedValue({
+      sessions: [
+        { name: "lost", damage: "unreadable" },
+        { name: "torn", damage: "repairable" },
+      ],
+      total: 2,
+    })
+    const w = mountPage()
+    await flushPromises()
+    const offered = (key) =>
+      ["view", "download", "resume", "delete"].filter((action) =>
+        row(w, key).find(`[data-test="history-${action}"]`).exists(),
+      )
+    expect(offered("lost")).toEqual(["download", "delete"])
+    expect(offered("torn")).toEqual(["download", "resume", "delete"])
+  })
+
   it("says only in an opened row that a session came from an older version", async () => {
     api.list.mockResolvedValue({
       sessions: [{ name: "saved", migrated_from_version: 2 }],
