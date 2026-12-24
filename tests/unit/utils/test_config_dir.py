@@ -5,8 +5,6 @@ filesystem effects observed (directory creation is the only side
 effect, so the test asserts the directory exists after each call).
 """
 
-import os
-
 import pytest
 
 from kohakuterrarium.utils.config_dir import (
@@ -29,104 +27,26 @@ def _isolate_env(monkeypatch, tmp_path):
     yield
 
 
-class TestConfigDir:
-    def test_default_resolves_under_home_and_creates(self, tmp_path):
-        out = config_dir()
-        assert out == tmp_path / ".kohakuterrarium"
-        # Side effect — directory MUST exist after the call.
-        assert out.is_dir()
-
-    def test_env_override_takes_priority(self, monkeypatch, tmp_path):
-        override = tmp_path / "elsewhere"
-        monkeypatch.setenv("KT_CONFIG_DIR", str(override))
-        out = config_dir()
-        assert out == override
-        assert out.is_dir()
-
-    def test_file_uri_env_creates_the_named_directory(self, monkeypatch, tmp_path):
-        cwd = tmp_path / "cwd"
-        cwd.mkdir()
-        monkeypatch.chdir(cwd)
-        named = tmp_path / "elsewhere"
-        monkeypatch.setenv("KT_CONFIG_DIR", named.resolve().as_uri())
-        out = config_dir()
-        assert out == named.resolve()
-        assert named.is_dir()
-        assert not (cwd / "file:").exists()
-
-    def test_env_override_with_user_expansion(self, monkeypatch, tmp_path):
-        # ``~/foo`` should expand to ``<home>/foo``.
-        monkeypatch.setenv("KT_CONFIG_DIR", os.path.join("~", "kt-test-cd"))
-        out = config_dir()
-        assert out == tmp_path / "kt-test-cd"
-        assert out.is_dir()
-
-    def test_relative_env_override_is_made_absolute(self, monkeypatch, tmp_path):
-        # The docstring promises an absolute path; a relative override must
-        # not be created under the working directory as-is.
-        cwd = tmp_path / "cwd"
-        cwd.mkdir()
-        monkeypatch.chdir(cwd)
-        monkeypatch.setenv("KT_CONFIG_DIR", "rel-config")
-        out = config_dir()
-        assert out.is_absolute()
-        assert out == cwd / "rel-config"
-        assert out.is_dir()
-
-    def test_idempotent_creation(self, tmp_path):
-        a = config_dir()
-        b = config_dir()
-        assert a == b
-        # Calling twice must not raise even though the dir exists.
-
-    def test_empty_env_var_falls_back_to_default(self, monkeypatch, tmp_path):
-        # ``setenv`` with empty string — the implementation treats
-        # empty as "fall back to default" via ``os.environ.get(...) or _DEFAULT``.
-        monkeypatch.setenv("KT_CONFIG_DIR", "")
-        out = config_dir()
-        assert out == tmp_path / ".kohakuterrarium"
+@pytest.mark.parametrize("own", ["", "{tmp}/own", "{uri}/own", "~/own", "own"])
+def test_the_config_directory(tmp_path, monkeypatch, own):
+    monkeypatch.chdir(tmp_path)
+    text = own.format(tmp=tmp_path, uri=tmp_path.resolve().as_uri())
+    monkeypatch.setenv("KT_CONFIG_DIR", text)
+    folder = tmp_path / ("own" if own else ".kohakuterrarium")
+    assert config_path() == folder
+    assert not folder.exists(), "naming it does not make it"
+    assert config_dir() == config_subdir() == config_dir() == folder
+    assert config_subdir("a", "b") == folder / "a" / "b"
+    assert (folder / "a" / "b").is_dir()
+    assert [path.name for path in tmp_path.iterdir()] == [folder.name]
 
 
-class TestConfigSubdir:
-    def test_creates_nested_path(self, tmp_path):
-        out = config_subdir("logs")
-        assert out == tmp_path / ".kohakuterrarium" / "logs"
-        assert out.is_dir()
-
-    def test_multiple_parts_joined(self, tmp_path):
-        out = config_subdir("a", "b", "c")
-        assert out == tmp_path / ".kohakuterrarium" / "a" / "b" / "c"
-        assert out.is_dir()
-
-    def test_zero_parts_returns_root(self, tmp_path):
-        out = config_subdir()
-        assert out == tmp_path / ".kohakuterrarium"
-        assert out.is_dir()
-
-    def test_idempotent(self, tmp_path):
-        # Second call when path already exists must not raise.
-        a = config_subdir("data")
-        b = config_subdir("data")
-        assert a == b == tmp_path / ".kohakuterrarium" / "data"
-
-
-class TestConfigPath:
-    def test_names_the_directory_without_creating_it(self, tmp_path, monkeypatch):
-        target = tmp_path / "not-yet"
-        monkeypatch.setenv("KT_CONFIG_DIR", str(target))
-        assert config_path() == target
-        assert not target.exists()
-        assert config_dir() == target
-        assert target.is_dir()
-
-
-class TestSavedSessionsDir:
-    def test_lies_in_the_config_directory_unless_named(self, tmp_path, monkeypatch):
-        monkeypatch.delenv("KT_SESSION_DIR", raising=False)
-        assert saved_sessions_dir() == tmp_path / ".kohakuterrarium" / "sessions"
-        for named in (str(tmp_path / "s"), (tmp_path / "s").as_uri()):
-            monkeypatch.setenv("KT_SESSION_DIR", named)
-            assert saved_sessions_dir() == tmp_path / "s"
+def test_saved_sessions_lie_in_the_config_directory_unless_named(tmp_path, monkeypatch):
+    monkeypatch.delenv("KT_SESSION_DIR", raising=False)
+    assert saved_sessions_dir() == tmp_path / ".kohakuterrarium" / "sessions"
+    for named in (str(tmp_path / "s"), (tmp_path / "s").as_uri()):
+        monkeypatch.setenv("KT_SESSION_DIR", named)
+        assert saved_sessions_dir() == tmp_path / "s"
 
 
 @pytest.mark.parametrize(
