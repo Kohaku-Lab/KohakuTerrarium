@@ -286,7 +286,7 @@ class TestCallTool:
         [
             ([{"text": "one"}, {"text": "two"}], False, "one\ntwo"),
             (
-                [{"text": "head"}, {"data": b"12345"}],
+                [{"text": "head"}, {"data": "MTIzNDU="}],
                 False,
                 "head\n[binary data: 5 bytes]",
             ),
