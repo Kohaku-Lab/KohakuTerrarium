@@ -122,13 +122,13 @@ describe("ChatColumn jump to latest", () => {
     state.ctx.chat.viewsRunningBranch = () => true
     state.viewport.processing.value = true
     const section = () => wrapper.findComponent({ name: "ChatTranscriptSection" })
-    const row = (message) => section().props("renderMessage")(message, {})
+    const row = (at) => section().props("renderMessage")(section().props("messages")[at], {})
     await flushPromises()
-    expect([row(second).type.__name, row(second).props.count]).toEqual(["WaitsBelow", 2])
-    expect(row(approval).props).toEqual({ hidden: true })
+    expect([row(1).type.__name, row(1).props.count]).toEqual(["WaitsBelow", 2])
+    expect(row(0).props).toEqual({ hidden: true })
     state.ctx.chat.awayName = "desk"
     await flushPromises()
-    expect(row(approval).type.__name).toBe("ChatMessage")
+    expect(row(0).type.__name).toBe("ChatMessage")
     expect(section().props("processingLabel")).not.toBe("chat.processingAsk")
   })
 

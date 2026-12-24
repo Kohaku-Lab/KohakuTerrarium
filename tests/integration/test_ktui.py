@@ -495,10 +495,10 @@ async def _speak_another_language(shell: KtuiShell, app: App) -> None:
             "Arbeit",
             "Nachricht an",
             "esc zurück",
-            "Werkzeug bash erlauben?",
+            "Darf sie einen Befehl ausführen?",
             "Ablehnen",
         ),
-        ("語言", "auto", "工作", "傳訊息給", "esc 返回", "允許工具 bash？", "拒絕"),
+        ("語言", "auto", "工作", "傳訊息給", "esc 返回", "允許它執行指令？", "拒絕"),
     ):
         for number, page in enumerate(("graph", "work", "debug", "settings"), 2):
             app.inject({"key": f"alt+{number}"})
@@ -1561,7 +1561,7 @@ class TestKtuiWorkflow:
                 "ask-1b", "Allow tool: edit?", tool="edit", args=shown_args(change)
             )
             await _until(lambda: "! 2 waiting" in screen(), "both waiting")
-            assert "Allow it to run a command?" in screen() and "1 of 2" in screen()
+            assert "Allow tool: bash?" in screen() and "1 of 2" in screen()
             app.inject({"key": "alt+j"}, {"text": "1"}, {"key": "alt+j"})
             await _until(lambda: "fix 2 files y1221" in screen(), "still the input's")
             app.inject({"key": "f2"})

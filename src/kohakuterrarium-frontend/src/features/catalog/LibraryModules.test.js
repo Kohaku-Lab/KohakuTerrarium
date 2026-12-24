@@ -3,7 +3,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 
 const list = vi.hoisted(() => vi.fn())
 vi.mock("@/platform/api/api", () => ({ extensionsAPI: { list } }))
-vi.mock("@/platform/i18n/i18n", () => ({ useI18n: () => ({ t: (key) => key }) }))
+vi.mock("@/platform/i18n/i18n", () => ({
+  useI18n: () => ({ t: (key) => key, describe: (entry) => entry.description || "" }),
+}))
 
 import LibraryModules from "./LibraryModules.vue"
 
