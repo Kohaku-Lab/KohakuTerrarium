@@ -14,6 +14,7 @@ import { copyText } from "../../../platform/clipboard/clipboard.js"
 import { codeLanguages, highlightCode } from "./codeHighlight.js"
 import { useCodePin } from "./codePin.js"
 import { applyExternalLinkRule, resolvePlatformLink } from "../../../platform/links/externalLinks.js"
+import { openDrawing, openImageLightbox } from "../../../platform/links/imageLightbox.js"
 import { applyFileLinkRule, fileLinkTarget, useFileLinks } from "./fileLinks.js"
 import { IncrementalMarkdownRenderer } from "./markdownIncremental.js"
 import { createMarkdownMediaResolver, useMediaResolver } from "./mediaResolver.js"
@@ -227,7 +228,12 @@ function onClick(e) {
   // replacing the page.
   if (e.defaultPrevented) return
   const anchor = e.target.closest?.("a[href]")
-  if (!anchor) return
+  if (!anchor) {
+    const drawing = e.target.closest?.('.kt-mermaid[data-state="done"]')?.querySelector("svg")
+    if (drawing) openDrawing(drawing)
+    else if (e.target.matches?.("img:not(.kt-symbol)")) openImageLightbox(e.target.src)
+    return
+  }
   const href = anchor.getAttribute("href")
   if (resolvePlatformLink(href, props.origin).unavailable) {
     e.preventDefault()
@@ -548,6 +554,12 @@ html.dark .md-content code {
 .md-content .kt-mermaid svg {
   max-width: 100%;
   height: auto;
+}
+.md-content :is(.kt-mermaid[data-state="done"], img:not(.kt-symbol)) {
+  cursor: zoom-in;
+}
+.md-content a img {
+  cursor: inherit;
 }
 .md-content .code-block {
   margin: 0.6em 0;
