@@ -14,7 +14,7 @@
     <div class="flex-1 min-h-0 overflow-y-auto pb-2">
       <div v-if="!searched" class="px-3 py-4 text-center text-xs text-warm-400">{{ t("widget.search.hint") }}</div>
       <div v-else-if="!results.length && !loading" class="px-3 py-4 text-center text-xs text-warm-400">{{ t("widget.search.empty") }}</div>
-      <button v-for="(r, i) in results" :key="i" class="w-full text-left px-3 py-2 hover:bg-warm-100 dark:hover:bg-warm-800/60" @click="open(r)">
+      <button v-for="(r, i) in results" :key="i" class="w-full text-left px-3 py-2 enabled:hover:bg-warm-100 dark:enabled:hover:bg-warm-800/60" :disabled="!conversationOf(r)" @click="open(r)">
         <div class="flex items-center gap-1.5 text-[10px] text-warm-400">
           <span class="i-carbon-bot" /><span class="font-medium text-warm-600 dark:text-warm-300">{{ r.agent || "—" }}</span>
           <span v-if="r.block_type">· {{ r.block_type }}</span>
@@ -84,14 +84,16 @@ async function run() {
   }
 }
 
-function open(r) {
-  if (!r.agent) return
+/** The conversation a result was found in, or "" when the session shows none for it. */
+function conversationOf(r) {
+  if (!r.agent) return ""
   const inst = ctx.instance.value
-  const rootName = ctx.chat._rootSourceName
-  const known = (inst?.creatures || []).some((c) => c.name === r.agent)
-  const tab = known ? tabKeyFor(r.agent, rootName) : inst?.has_root ? "root" : ""
-  if (!tab) return
-  ctx.chat.openTab(tab)
+  if ((inst?.creatures || []).some((c) => c.name === r.agent)) return tabKeyFor(r.agent, ctx.chat._rootSourceName)
+  return inst?.has_root ? "root" : ""
+}
+
+function open(r) {
+  ctx.chat.openTab(conversationOf(r))
   ctx.setTab("chat")
   ctx.closeWidget()
 }
