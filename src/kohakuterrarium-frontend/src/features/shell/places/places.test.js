@@ -80,6 +80,19 @@ describe("openPlace", () => {
     expect(useTabsStore().tabs.map((tab) => tab.id)).toEqual(["pearls"])
   })
 
+  it("goes to the session that is open, else to the one opened last", () => {
+    const tabs = useTabsStore()
+    openPlace(["session"])
+    expect(tabs.activeId).toBeFalsy()
+    for (const id of ["one", "two"]) tabs.openTab({ kind: "attach", id, target: id })
+    tabs.activateTab("one")
+    openPlace(["session"])
+    expect(tabs.activeId).toBe("one")
+    openPlace(["pearls"])
+    openPlace(["session"])
+    expect(tabs.activeId).toBe("two")
+  })
+
   it("opens the first Gem, or the setup of one, also before the page knows them", async () => {
     const list = vi.spyOn(gemsAPI, "list").mockResolvedValue([])
     const tabs = useTabsStore()

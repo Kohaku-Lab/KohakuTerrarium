@@ -19,7 +19,7 @@ MCP 服务器让外部 MCP 客户端使用本机上已注册工作区中的 KT �
 
 ## 在哪里设置
 
-反过来，让生物调用 MCP 服务器的工具，见 [MCP](mcp.md)。
+网页上用按钮就能做到同样的事，而且每个 agent 各自登录：[让 agent 使用这台电脑](use-from-outside.md#让-agent-使用这台电脑)。反过来，让生物调用 MCP 服务器的工具，见 [MCP](mcp.md)。
 
 | 要做的事 | 网页、桌面应用 | ktui | 命令行 |
 |---|---|---|---|
@@ -651,7 +651,7 @@ kt mcp-serve url
 | 所有子命令 | `--home-dir PATH`，选择配置环境；默认使用 `KT_CONFIG_DIR` 或 `~/.kohakuterrarium` |
 | 除 `url` 外的所有子命令 | `--json`，输出不含 MCP 密钥的 JSON |
 
-没有已保存的配置时，`start` 会提示先运行 `setup`。脚本中可显式选择一种接入模式；以下两条是替代方案，不需要连续执行：
+没有已保存的配置时，`start` 使用临时网址。脚本中可显式选择一种接入模式；以下两条是替代方案，不需要连续执行：
 
 ```powershell
 kt mcp-serve setup --non-interactive --mode ngrok --origin https://your-fixed-domain.example

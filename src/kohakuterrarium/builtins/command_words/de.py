@@ -470,6 +470,10 @@ WORDS = {
     "Failed to list triggers: {error}": "Trigger nicht lesbar: {error}",
     "No active triggers.": "Keine aktiven Trigger.",
     "Active triggers ({n}):": "Aktive Trigger ({n}):",
+    "timer": "Timer",
+    "schedule": "Zeitplan",
+    "channel": "Kanal",
+    "context change": "Kontextänderung",
     # /unsent
     "{n} message was not sent: {first}": "{n} Nachricht wurde nicht gesendet: {first}",
     "{n} messages were not sent: {first}, …": "{n} Nachrichten wurden nicht gesendet: {first}, …",

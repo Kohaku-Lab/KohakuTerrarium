@@ -48,10 +48,10 @@ Source Anchor 用于定位确切物理事件。
 
 | Provider | 需要什么 | 说明 |
 |---|---|---|
-| `model2vec`（默认） | 不需要 torch、纯 NumPy | 极快，安装最精简。对接近关键字的检索品质不错，但长文本语意搜索较弱。 |
+| `model2vec` | 不需要 torch、纯 NumPy | 极快，安装最精简。对接近关键字的检索品质不错，但长文本语意搜索较弱。 |
 | `sentence-transformer` | `torch` | 较慢，但语意品质强很多。也适合 GPU。 |
-| `api` | 网路 + API key | 远端 embedder（OpenAI、Jina、Gemini）。品质最好，但按次计费。 |
-| `auto` | （无） | 若可用 API，优先用 `jina-v5-nano`，否则退回 `model2vec`。 |
+| `api` | 网路 + API key | 兼容 OpenAI 的远端 embedder。品质最好，但按次计费。 |
+| `auto`（默认） | （无） | `model2vec`，它随 KT 一起安装；没有它就用 `sentence-transformer`，两者都没有就只用关键字。不会用到付费服务。 |
 
 预设模型名称（可跨 provider 使用）：
 
@@ -225,7 +225,7 @@ store.close()
 
 - **`No vectors in index`**。 你用了 `--mode semantic`，但还没先执行 `kt embedding`。请先建立索引，或改用 `--mode fts`。
 - **`kt embedding` 很慢**。 `sentence-transformer` 默认是 CPU-bound。请安装支持 CUDA 的 torch，或改用 `model2vec`。
-- **Provider 安装失败**。 `kt embedding --provider model2vec` 没有 native 依赖，在哪里都能跑。`sentence-transformer` 需要 `torch`；`api` 需要对应 provider 的 SDK（`openai`、`google-generativeai` 等）。
+- **Provider 安装失败**。 `kt embedding --provider model2vec` 没有 native 依赖，在哪里都能跑。`sentence-transformer` 需要 `torch`；`api` 只需要兼容 OpenAI 的地址与密钥（`base_url`、`api_key_env`）。
 - **Hybrid 模式结果噪声很多**。 把 `-k` 调低；如果查询很多改写语句，偏向用 `semantic` 而不是 `hybrid`；如果查的是精确片语，偏向用 `fts`。
 - **缺少命中**。查看是否提示索引尚未完成，并检查选中的分支：不会搜索其他分支。工具结果只搜索前 50,000 个字符。
 

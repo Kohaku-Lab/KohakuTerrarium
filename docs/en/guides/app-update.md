@@ -215,8 +215,8 @@ support. `.tar.gz` is the fallback path; everything works without
 
 If you run the framework from a git checkout (`pip install -e .` in
 your own Python), the launcher is irrelevant. `kt self-update` will
-detect you're outside a launcher install and refuse with a one-line
-"use git pull" hint rather than try to manage your dev environment.
+detect you're outside a launcher install, change nothing and print the ways to
+update such an install: `pip`, `pipx`, or `git pull` in your checkout.
 
 ## Failure recovery
 

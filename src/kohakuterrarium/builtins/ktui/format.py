@@ -5,6 +5,7 @@ import re
 from typing import Any
 
 import kohakuterrarium.studio.setup.texts as texts
+from kohakuterrarium.builtins.command_words.trigger import trigger_name
 from kohakuterrarium.builtins.ktui.words import many, say
 from kohakuterrarium.core.constants import NO_MODEL
 from kohakuterrarium.core.jobs.label import (
@@ -134,7 +135,7 @@ def waiting_line(item: dict) -> tuple[str, str]:
         case "job":
             return say("  queued · result of {said}", said=said), "faint"
         case kind:
-            source = sender or say(str(kind or "event"))
+            source = trigger_name(sender) or say(str(kind or "event"))
     return say("  queued · {source}: {said}", source=source, said=said), "faint"
 
 
@@ -151,7 +152,9 @@ def trigger_line(data: dict, name: str = "") -> str:
         said = " · ".join(reason(why, say) for why in whys)
         return f"⚡ {say('woke up: {why}', why=one_line(said, 100))}"
     said = one_line(content_display_text(data.get("content", "")), 100)
-    return f"⚡ {name or say('trigger')}: {said}"
+    kind = str(data.get("event_type") or "")
+    name = trigger_name(str(data.get("trigger_id") or name), kind)
+    return f"⚡ {name or say('trigger')}" + (f": {said}" if said else "")
 
 
 def page_line(data: dict) -> str:

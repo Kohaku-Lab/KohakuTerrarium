@@ -117,7 +117,7 @@ describe("ModelEditor", () => {
     }
     const wrapper = await mountEditor({ preset, mode: "edit" }, true)
     await wrapper.get('input[placeholder="default / priority / flex"]').setValue("flex")
-    await wrapper.get('[data-usual="reasoning"] [data-usual-option="high"]').trigger("click")
+    await wrapper.get('[data-usual="reasoning"] [data-option="high"]').trigger("click")
     const [kept] = wrapper.emitted("save")[0]
     expect(kept).toMatchObject({
       name: BUILTIN.name,
@@ -181,7 +181,7 @@ describe("ModelEditor", () => {
   it("previews the request of the chosen option and the selector to type", async () => {
     const wrapper = await mountEditor({ preset: USER, mode: "edit" }, true)
 
-    const fast = wrapper.findAll("[data-option-chip]").find((chip) => chip.text() === "fast")
+    const fast = wrapper.get('[data-variation-preview] [data-option="fast"]')
     await fast.trigger("click")
 
     expect(wrapper.find("[data-selector]").text()).toBe("anthropic/fast@speed=fast")

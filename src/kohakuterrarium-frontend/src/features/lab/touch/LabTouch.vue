@@ -38,9 +38,13 @@
 
       <AwayRows :rows="recent.rows.value" />
 
-      <LabCap v-if="saved.length || !recent.rows.value.length" :title="t('lab.recent')" :count="saved.length ? recent.total.value - shownAbove : null">
-        <button type="button" :class="LINK" data-test="lab-all" @click="recent.openHistory()">{{ t("lab.history.openAll") }}</button>
-      </LabCap>
+      <button type="button" class="kt-v2-line w-full min-h-14 flex items-center gap-3 px-4 border-x-0 border-t-0 border-b text-left active:bg-warm-200/60 dark:active:bg-warm-800" data-test="lab-projects" @click="projectsOpen = true">
+        <span class="i-carbon-folder text-[17px] text-warm-500 shrink-0" />
+        <span class="flex-1 min-w-0 text-[15.5px] text-warm-800 dark:text-warm-100">{{ t("touch.lab.projects") }}</span>
+        <span class="i-carbon-chevron-right text-warm-400 shrink-0" />
+      </button>
+
+      <LabCap v-if="saved.length || !recent.rows.value.length" :title="t('lab.recent')" />
       <p v-if="!saved.length && !recent.rows.value.length" class="m-0 px-4 pb-4 text-[13px] text-warm-500 tabular-nums [text-wrap:balance]">{{ recent.loading.value ? line : t("sessions.noSaved") }}</p>
       <div v-for="r in saved" :key="r.key" class="kt-v2-line min-h-14 flex items-center border-b" :data-test="`lab-saved-${r.key}`">
         <button type="button" class="flex-1 min-w-0 min-h-14 pl-4 pr-2 py-2 text-left active:bg-warm-200/60 dark:active:bg-warm-800" @click="recent.view(r)">
@@ -51,19 +55,20 @@
         </button>
         <button type="button" class="shrink-0 min-h-11 px-4 text-sm whitespace-nowrap text-iolite dark:text-iolite-light" :class="recent.resuming.value && recent.resuming.value !== r.key ? 'opacity-50' : ''" :disabled="!!recent.resuming.value" data-test="lab-resume" @click="recent.resume(r)">{{ recent.resuming.value === r.key ? resumeLabel(t, recent.resuming.value) : t("common.resume") }}</button>
       </div>
-
-      <LabCap :title="t('touch.lab.more')" />
-      <button type="button" class="kt-v2-line w-full min-h-14 flex items-center gap-3 px-4 border-x-0 border-t-0 border-b text-left active:bg-warm-200/60 dark:active:bg-warm-800" data-test="lab-projects" @click="projectsOpen = true">
-        <span class="i-carbon-folder text-[17px] text-warm-500 shrink-0" />
-        <span class="flex-1 min-w-0 text-[15.5px] text-warm-800 dark:text-warm-100">{{ t("touch.lab.projects") }}</span>
+      <button v-if="recent.rows.value.length" type="button" class="kt-v2-line w-full min-h-14 flex items-center gap-3 px-4 border-x-0 border-t-0 border-b text-left active:bg-warm-200/60 dark:active:bg-warm-800" data-test="lab-all" @click="recent.openHistory()">
+        <span class="i-carbon-recently-viewed text-[17px] text-warm-500 shrink-0" />
+        <span class="flex-1 min-w-0 text-[15.5px] text-warm-800 dark:text-warm-100">{{ t("lab.history.openAll") }}</span>
+        <span class="font-mono text-[13px] text-warm-500">{{ recent.total.value }}</span>
         <span class="i-carbon-chevron-right text-warm-400 shrink-0" />
       </button>
+
+      <LabCap v-if="extensionGroups.length" :title="t('touch.lab.more')" />
       <component :is="group.component" v-for="group in extensionGroups" :key="group.id" :data-rail-group="group.id" />
       <div class="h-3" />
     </div>
 
     <footer class="kt-v2-chrome kt-v2-edge shrink-0 border-t px-3 py-2">
-      <button type="button" class="kt-v2-edge kt-v2-card w-full h-[50px] !rounded-[14px] border pl-4 pr-1 flex items-center gap-2.5 text-left text-[15.5px] text-warm-600 dark:text-warm-400" data-test="lab-new" @click="$emit('new', null)">
+      <button type="button" class="kt-v2-edge kt-v2-card w-full h-[50px] !rounded-[14px] border pl-4 pr-1 flex items-center gap-2.5 text-left text-[15.5px] text-warm-600 dark:text-warm-400" data-test="lab-new" data-control="session.new" @click="$emit('new', null)">
         <span class="flex-1 min-w-0 leading-snug line-clamp-2">{{ t("touch.lab.start") }}</span>
         <span class="w-10 h-10 shrink-0 rounded-[10px] bg-iolite text-white flex items-center justify-center"><span class="i-carbon-add-large" /></span>
       </button>
@@ -113,8 +118,9 @@ import { resumeLabel, resumeNote } from "@/platform/api/resumeProgress"
 
 /**
  * The Lab on a phone, one column in the order things need the user: what waits
- * for a decision, what runs, the machines that are away, what was saved lately, then projects and package
- * groups. A running row opens its conversation and, held, its details; the bar
+ * for a decision, what runs, the machines that are away, the projects, a few sessions saved lately
+ * with the way to all of them, then package groups. A running row opens its conversation and,
+ * held, its details; the bar
  * at the bottom starts a session. The name in the title bar shows whole or not at all.
  */
 const props = defineProps({
@@ -125,6 +131,8 @@ const props = defineProps({
 defineEmits(["new"])
 
 const LINK = "ml-auto shrink-0 h-11 px-2 rounded-lg flex items-center gap-1 text-[13px] font-medium whitespace-nowrap text-iolite dark:text-iolite-light"
+
+const SAVED_SHOWN = 5
 
 const { t } = useI18n()
 const { columns } = useShellKind()
@@ -147,8 +155,7 @@ const sessions = computed(() => props.bench.sessions.value)
 const digests = computed(() => props.bench.digests.value)
 const more = computed(() => sessions.value.find((s) => s.id === moreId.value) || null)
 // A session that runs, or whose machine is away, is in the lists above.
-const saved = computed(() => props.recent.rows.value.filter((r) => !r.live && !cluster.awayOf(r.key)))
-const shownAbove = computed(() => props.recent.rows.value.length - saved.value.length)
+const saved = computed(() => props.recent.rows.value.filter((r) => !r.live && !cluster.awayOf(r.key)).slice(0, SAVED_SHOWN))
 const extensionGroups = computed(() => [...railGroups.entries()].map(([id, group]) => ({ id, ...group })).sort((a, b) => a.order - b.order))
 
 const rowOf = (id) => conversations.liveRows.find((row) => row.runtime_id === id) || null

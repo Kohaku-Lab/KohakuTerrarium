@@ -69,7 +69,8 @@ A key you stored counts before one in the environment, such as `OPENAI_API_KEY` 
   **Continue** goes on from there. Whether it waits, how often and how soon is set per provider
   under **When a service does not answer** in Settings → **Providers**, or with
   `kt config provider outage`; for one creature in
-  [its config](../reference/configuration.md#while-a-service-does-not-answer).
+  [its config](../reference/configuration.md#while-a-service-does-not-answer). `kt run --task` and input from a
+  pipe end with the error at once, unless one of these settings is set.
 - **No credit or quota left.** Nothing is tried again, unless the provider says that it returns within 6
   hours. When it names a later time, such as that of a weekly limit, the error says so.
 - **Not sure what is wrong.** `kt doctor` checks the credentials, `kt doctor --ping` makes one real

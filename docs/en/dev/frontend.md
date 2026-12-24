@@ -103,6 +103,18 @@ A text takes its size from what it is, with a class of the scale (`uno.config.js
 
 `src/style.text-scale.test.js` fails for a size written by hand and lists the places that have sizes of their own.
 
+## Choosing one of several
+
+The form says how long the list is. Both are in `design/choice/`, scroll sideways when they do not fit, and tell what
+is chosen by `aria-pressed`.
+
+| Form | For |
+| --- | --- |
+| `Segments` | one of a few fixed kinds: a filter by kind, the options of a model |
+| `ChoiceRow`, or a button with the class `kt-choice` | an open list, or several at once: tags, creatures, folders |
+
+A round pill (`chip-warm`, `gem-badge`) is a label that nobody presses.
+
 ## WebSocket protocols
 
 ### Chat (`/ws/sessions/{session_id}/creatures/{creature_id}/chat`)

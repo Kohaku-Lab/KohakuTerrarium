@@ -11,14 +11,14 @@
         <div class="flex items-center gap-2" role="search">
           <label class="kt-v2-edge kt-v2-card flex-1 min-w-0 flex items-center gap-2 px-3" :class="isCompact ? '!rounded-xl h-11' : '!rounded-lg h-9'">
             <span class="i-carbon-search shrink-0 text-warm-400" />
-            <input v-model="query" type="text" enterkeyhint="search" autocomplete="off" spellcheck="false" class="flex-1 min-w-0 h-full text-ellipsis bg-transparent border-none outline-none text-warm-800 dark:text-warm-100 placeholder:text-warm-500" :class="isCompact ? 'kt-text-emphasis' : 'kt-text-body'" :placeholder="t('pearl.list.search')" :aria-label="t('pearl.list.search')" data-test="pearls-search" @keydown.escape="query = ''" />
+            <input v-model="query" type="text" enterkeyhint="search" autocomplete="off" spellcheck="false" class="flex-1 min-w-0 h-full text-ellipsis bg-transparent border-none outline-none text-warm-800 dark:text-warm-100 placeholder:text-warm-500" :class="isCompact ? 'kt-text-emphasis' : 'kt-text-body'" :placeholder="t('pearl.list.search')" :aria-label="t('pearl.list.search')" data-test="pearls-search" data-control="pearls.search" @keydown.escape="query = ''" />
             <button v-if="query" type="button" class="kt-tap-around shrink-0 flex text-warm-500" :aria-label="t('common.clear')" @click="query = ''"><span class="i-carbon-close" /></button>
           </label>
           <button v-if="byProject && isCompact" type="button" class="shrink-0 w-11 h-11 rounded-xl border-0 flex items-center justify-center kt-text-title" :class="project ? 'bg-iolite text-white active:bg-iolite-shadow' : 'bg-transparent text-warm-600 dark:text-warm-400 active:bg-warm-200/60 dark:active:bg-warm-800'" :aria-label="[t('lab.history.project'), project && nameOf(project)].filter(Boolean).join(': ')" aria-haspopup="dialog" data-test="pearls-project" @click="choosing = true"><span class="i-carbon-settings-adjust" /></button>
           <button v-if="isCompact" type="button" :class="AGAIN" :disabled="busy" :aria-label="t('common.refresh')" data-test="pearls-refresh" @click="load(true)"><span class="i-carbon-renew" :class="busy ? 'animate-spin' : ''" /></button>
         </div>
         <div class="flex flex-wrap items-center gap-1">
-          <button v-for="k in ['', ...KINDS]" :key="k" type="button" class="chip" :class="kind === k ? 'chip-iolite' : 'chip-warm hover:bg-warm-200 dark:hover:bg-warm-700'" :aria-pressed="kind === k" :data-test="`pearl-kind-${k || 'all'}`" @click="kind = k">{{ t(`pearl.kind.${k || "all"}`) }}</button>
+          <Segments v-model="kind" :options="['', ...KINDS].map((k) => ({ id: k, label: t(`pearl.kind.${k || 'all'}`) }))" test-id="pearl-kind" />
           <el-select v-if="byProject && !isCompact" v-model="project" :placeholder="t('lab.history.allProjects')" size="small" class="!w-44 ml-auto" :aria-label="t('lab.history.project')" data-test="pearls-project">
             <el-option value="" :label="t('lab.history.allProjects')" />
             <el-option v-for="p in projects" :key="p.id" :value="p.id" :label="nameOf(p.id)" />
@@ -79,6 +79,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue"
 import { ElMessage } from "element-plus"
 
+import Segments from "@/design/choice/Segments.vue"
 import AppSheet from "@/design/sheet/AppSheet.vue"
 import { settleDeletions } from "@/features/attention/deleteWithUndo"
 import { pearlTab } from "@/features/canvas/alone/pearlTab"

@@ -29,6 +29,13 @@ def _seconds_between(start: str, end: str) -> float:
     return max(0.0, passed.total_seconds())
 
 
+def _why_stopped(metadata: dict, detail: str) -> str:
+    """The reason of the stop, and what the calls that led to it were told."""
+    reason = str(metadata.get("error") or detail)
+    told = (metadata.get("stop_parts") or {}).get("why")
+    return f"{reason}; each was told: {told}" if told else reason
+
+
 class TurnObserver(BaseOutputModule):
     """Track existing processing markers without emitting output.
 
@@ -48,6 +55,8 @@ class TurnObserver(BaseOutputModule):
     # Seconds of the turn in which a model's service was waited for, and since when.
     waited_s: float = 0.0
     waits_since: str | None = None
+    # What a failed or stopped turn said about it.
+    why: str = ""
 
     def __init__(self, on_change: Callable[[], None] | None = None) -> None:
         super().__init__()
@@ -73,6 +82,7 @@ class TurnObserver(BaseOutputModule):
         self.waited_s = 0.0
         if self.waits_since is not None:
             self.waits_since = self.started_at
+        self.why = ""
         self._tell()
 
     async def on_processing_end(self) -> None:
@@ -104,9 +114,11 @@ class TurnObserver(BaseOutputModule):
         if fails_turn(activity_type, metadata):
             self.outcome = "failed"
             self.service_failed = bool(metadata.get("passing"))
+            self.why = str(metadata.get("error") or detail)
         elif activity_type in ("processing_error", "turn_error"):
             if metadata.get("stopped") and self.outcome != "failed":
                 self.outcome = "stopped"
+                self.why = _why_stopped(metadata, detail)
         elif activity_type == "interrupt" and self.outcome == "completed":
             self.outcome = "interrupted"
 
