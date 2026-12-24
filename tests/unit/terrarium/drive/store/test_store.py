@@ -23,6 +23,7 @@ from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.terrarium.drive.store import migration as store_migration
 from kohakuterrarium.terrarium.drive.errors import (
     DriveConflictError,
+    DriveError,
     DriveSchemaVersionError,
     DriveStorageError,
 )
@@ -68,9 +69,6 @@ def _req(**over) -> CreateDriveRequest:
     )
     base.update(over)
     return CreateDriveRequest(**base)
-
-
-# ── fail-first: op after close is a typed error, not a leaked RuntimeError ──
 
 
 # ── close / reopen recovery ───────────────────────────────────────
@@ -125,6 +123,20 @@ class TestReopen:
             assert len(await repo2.list_drives(DriveQuery())) == 1
         finally:
             repo2.close_blocking()
+
+    async def test_schema_version_recorded(self, tmp_path):
+        path = tmp_path / "d.sqlite"
+        repo = _open(path)
+        await repo.create_drive(_req(), actor=WORKER, graph_id="g1")
+        repo.close_blocking()
+        conn = sqlite3.connect(str(path))
+        try:
+            row = conn.execute(
+                "SELECT value FROM drive_meta WHERE key = 'schema_version'"
+            ).fetchone()
+            assert int(row[0]) == DRIVE_SCHEMA_VERSION
+        finally:
+            conn.close()
 
 
 # ── schema-version enforcement (R1-14) ────────────────────────────
@@ -444,6 +456,38 @@ class TestAttachToSessionStore:
         finally:
             repo.close_blocking()
             store.close()
+
+    async def test_attach_opens_and_closes_with_store(self, tmp_path):
+        # Terrarium opens the Drive repo over a dedicated sidecar file paired
+        # with the session and registers its closer; store.close() drains BOTH
+        # so each file is movable (WinError 32 regression). A session move must
+        # carry its sidecar for the Drive rows to survive.
+        path = tmp_path / "s.kohakutr"
+        sidecar = str(path) + ".drives"
+        store = SessionStore(path, writer_lock=True)
+        store.init_meta("sid", "agent", "cfg.yaml", str(tmp_path), ["worker"])
+        store.append_event("worker", "user_message", {"content": "hello there world"})
+        repo = open_session_drive_repository(store)
+        rec = await repo.create_drive(_req(), actor=WORKER, graph_id="g1")
+        store.close()
+
+        # The Drive rows live in a SEPARATE sidecar file, not the .kohakutr.
+        assert os.path.exists(sidecar)
+
+        moved = str(path) + ".moved"
+        moved_sidecar = moved + ".drives"
+        os.replace(str(path), moved)  # WinError 32 if the .kohakutr handle leaked
+        os.replace(sidecar, moved_sidecar)  # ...or the sidecar handle leaked
+        assert os.path.exists(moved) and os.path.exists(moved_sidecar)
+
+        store2 = SessionStore(moved)
+        try:
+            repo2 = open_session_drive_repository(store2)
+            got = await repo2.get(rec.drive_id)
+            assert got is not None and got.title == "watch"
+            assert len(store2.get_events("worker")) == 1  # KVault side intact
+        finally:
+            store2.close()
 
 
 # ── concurrent legacy-migration race (R1-14) ──────────────────────
@@ -845,3 +889,30 @@ class TestCancellationSafety:
         with pytest.raises(DriveStorageError):
             await repo.list_drives(DriveQuery())
         await repo.close()
+
+
+class TestFileHandleRelease:
+    async def test_file_movable_after_close(self, tmp_path):
+        path = tmp_path / "d.sqlite"
+        repo = _open(path)
+        await repo.create_drive(_req(), actor=WORKER, graph_id="g1")
+        repo.close_blocking()
+        # an open Drive connection would keep the file locked on Windows.
+        moved = str(path) + ".moved"
+        os.replace(str(path), moved)
+        assert os.path.exists(moved)
+
+
+class TestClosedRepositoryFailsTyped:
+    async def test_op_after_close_raises_typed_drive_error(self, tmp_path):
+        # A late dispatcher/reconcile call after close_blocking() must surface a
+        # typed DriveError, never a bare ``RuntimeError: cannot schedule new
+        # futures after shutdown`` leaking from the executor.
+        repo = _open(tmp_path / "d.kohakutr")
+        await repo.create_drive(_req(), actor=WORKER, graph_id="g1")
+        repo.close_blocking()
+        with pytest.raises(DriveError):
+            await repo.get("id00001")
+        with pytest.raises(DriveError):
+            async with repo.transaction() as txn:
+                await txn.all_drives()

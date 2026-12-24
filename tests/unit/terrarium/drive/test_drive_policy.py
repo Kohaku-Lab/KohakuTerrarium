@@ -90,42 +90,35 @@ def make_delivery(**overrides):
     return DriveDelivery(**base)
 
 
-def test_terminal_reopen_rejected_by_default():
-    for terminal in (S.COMPLETED, S.FAILED):
-        with pytest.raises(DriveTransitionError):
-            dp.validate_transition(terminal, S.ACTIVE)
-    with pytest.raises(DriveTransitionError):
-        dp.validate_transition(S.RETIRED, S.ACTIVE)
+# What a status may become without the leave of a registration.
+NEXT = {
+    S.DRAFT: {S.ACTIVE, S.CANCELLED},
+    S.ACTIVE: {
+        S.WAITING,
+        S.BLOCKED,
+        S.PAUSED,
+        S.COMPLETED,
+        S.FAILED,
+        S.CANCELLED,
+    },
+    S.WAITING: {S.ACTIVE, S.PAUSED, S.BLOCKED, S.CANCELLED},
+    S.PAUSED: {S.ACTIVE, S.BLOCKED, S.CANCELLED},
+    S.BLOCKED: {S.ACTIVE, S.PAUSED, S.CANCELLED},
+    S.COMPLETED: {S.RETIRED},
+    S.FAILED: {S.RETIRED},
+    S.CANCELLED: {S.ACTIVE, S.RETIRED},
+    S.RETIRED: set(),
+}
 
 
-def test_no_op_transition_rejected():
-    with pytest.raises(DriveTransitionError):
-        dp.validate_transition(S.ACTIVE, S.ACTIVE)
-
-
-@pytest.mark.parametrize(
-    "current,target",
-    [
-        # completed/failed reachable only from active; keeps the graph closed
-        # around the newly-generic suspended exits
-        (S.WAITING, S.COMPLETED),
-        (S.BLOCKED, S.COMPLETED),
-        (S.WAITING, S.FAILED),
-        (S.PAUSED, S.COMPLETED),
-        # paused/draft have no generic edge into waiting/blocked/paused
-        (S.PAUSED, S.WAITING),
-        (S.DRAFT, S.PAUSED),
-        (S.DRAFT, S.BLOCKED),
-        (S.DRAFT, S.COMPLETED),
-        (S.DRAFT, S.WAITING),
-        # retired is fully terminal
-        (S.RETIRED, S.RETIRED),
-        (S.RETIRED, S.CANCELLED),
-    ],
-)
-def test_illegal_edges_rejected(current, target):
-    with pytest.raises(DriveTransitionError):
-        dp.validate_transition(current, target)
+@pytest.mark.parametrize("current", list(S))
+def test_a_status_becomes_these_and_no_others(current):
+    for target in S:
+        if target in NEXT[current]:
+            dp.validate_transition(current, target)
+        else:
+            with pytest.raises(DriveTransitionError):
+                dp.validate_transition(current, target)
 
 
 def test_extra_transitions_allow_non_generic_edge():
@@ -155,6 +148,8 @@ def test_is_ready_for_delivery_requires_active_and_conditions():
     assert not dp.is_ready_for_delivery(make_record(not_before=FUTURE), NOW, {})
     assert not dp.is_ready_for_delivery(make_record(expires_at=PAST), NOW, {})
     assert not dp.is_ready_for_delivery(rec, NOW, {"d2": S.ACTIVE})
+    for ended in (S.COMPLETED, S.FAILED, S.CANCELLED, S.RETIRED):
+        assert dp.is_ready_for_delivery(rec, NOW, {"d2": ended})
 
 
 # ---------------------------------------------------------------------------
@@ -295,12 +290,31 @@ def sched(drive_id, *, available_at=NOW, priority=0, created_at=NOW, last=None):
     )
 
 
-def test_scheduler_orders_by_all_five_keys():
-    a = sched("a", available_at=PAST)  # earliest available => first
-    b = sched("b", priority=5)  # higher priority
-    c = sched("c", priority=1)
-    ordered = dp.order_schedule([c, b, a])
-    assert [x.drive_id for x in ordered] == ["a", "b", "c"]
+@pytest.mark.parametrize(
+    "first, second",
+    [
+        # Each key decides although every later one says the opposite.
+        (
+            sched("z", available_at=PAST, priority=0, created_at=NOW, last=NOW),
+            sched("a", available_at=NOW, priority=9, created_at=PAST),
+        ),
+        (
+            sched("z", priority=5, created_at=NOW, last=NOW),
+            sched("a", priority=1, created_at=PAST),
+        ),
+        (sched("z", created_at=NOW), sched("a", created_at=PAST, last=PAST)),
+        (
+            sched("z", created_at=NOW, last=PAST),
+            sched("a", created_at=PAST, last=NOW),
+        ),
+        (sched("z", created_at=PAST), sched("a", created_at=NOW)),
+        (sched("a"), sched("z")),
+    ],
+    ids=["due", "priority", "never served", "longest unserved", "older", "id"],
+)
+def test_the_order_of_serving(first, second):
+    for given in ([first, second], [second, first]):
+        assert dp.order_schedule(given) == [first, second]
 
 
 # ---------------------------------------------------------------------------

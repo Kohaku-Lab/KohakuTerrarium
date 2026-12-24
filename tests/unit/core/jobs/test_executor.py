@@ -304,6 +304,11 @@ class TestSubmitWaitFor:
             "inline_fallback": False,
         }
 
+    async def test_unknown_tool_raises(self):
+        ex = Executor()
+        with pytest.raises(ValueError, match="not registered"):
+            await ex.submit("nope", {})
+
 
 # ── error paths ──────────────────────────────────────────────────
 
@@ -824,6 +829,22 @@ class TestWaitTimeouts:
         assert completed is not None
         assert completed.output == "done"
 
+    async def test_wait_for_returns_cached_result(self):
+        ex = Executor()
+        ex.register_tool(_EchoTool())
+        jid = await ex.submit("echo", {"msg": "x"})
+        await ex.wait_for(jid)
+        await asyncio.sleep(0)
+        assert ex.get_task(jid) is None
+        cached = await ex.wait_for(jid)
+        assert cached is not None
+        assert cached.output == "x"
+
+    async def test_waiting_for_what_never_comes_ends(self):
+        ex = Executor()
+        assert await ex.wait_for("ghost") is None
+        assert await ex.get_next_event(timeout=0.01) is None
+
 
 # ── output normalisation hook ────────────────────────────────────
 
@@ -1037,6 +1058,24 @@ class TestToolContextBuild:
         jid = await ex.submit("needs", {})
         await ex.wait_for(jid)
         assert captured["services"] == {"db": "sqlite-conn"}
+
+    async def test_emit_tool_wait_through_router(self):
+        ex = Executor()
+        ex.register_tool(_UnsafeTool(hold_seconds=0.03))
+        notes: list[tuple] = []
+
+        class _Router:
+            def notify_activity(self, kind, msg, metadata=None):
+                notes.append((kind, msg, metadata))
+
+        ex._agent = types.SimpleNamespace(output_router=_Router())
+        # Two concurrent unsafe calls — second one waits on the serial lock.
+        await asyncio.gather(
+            ex.submit("unsafe", {}),
+            ex.submit("unsafe", {}),
+        )
+        await ex.wait_all(timeout=5.0)
+        assert any(n[0] == "tool_wait" for n in notes)
 
 
 class TestCompletionQueuePolicy:

@@ -81,6 +81,30 @@ def test_duplicate_model_key_after_trimming(tmp_path, field):
         )
 
 
+@pytest.mark.parametrize(
+    "file, text",
+    [
+        ("config.yaml", "name: x\nsystem_prompt_file: p.md\n"),
+        ("config.yml", "name: x\nsystem_prompt_file: p.md\n"),
+        ("config.json", '{"name": "x", "system_prompt_file": "p.md"}'),
+        ("config.toml", 'name = "x"\nsystem_prompt_file = "p.md"\n'),
+    ],
+)
+def test_a_creature_is_read_from_its_folder_or_its_file(
+    tmp_path, monkeypatch, file, text
+):
+    folder = tmp_path / "home" / "x"
+    folder.mkdir(parents=True)
+    (folder / file).write_text(text)
+    (folder / "p.md").write_text("Beside the config.")
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path / "home"))
+    for given in (folder, folder / file, "~/x"):
+        config = load_agent_config(given)
+        assert (config.name, config.agent_path) == ("x", folder)
+        assert config.system_prompt == "Beside the config."
+
+
 class TestFindConfigFile:
 
     def test_yaml_wins_priority(self, tmp_path):
@@ -545,6 +569,7 @@ class TestBuildAgentConfig:
         )
         assert cfg.name == "inline"
         assert cfg.system_prompt == "hi"
+        assert build_agent_config({"system_prompt": "hi"}).name == "agent"
 
 
 # ── global mcp_servers bridge ────────────────────────────────────

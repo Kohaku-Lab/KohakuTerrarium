@@ -33,8 +33,23 @@ class TestAssignRootTo:
         )
         try:
             alice = t.get_creature("alice")
+            assert not alice.is_privileged
             out = await root_mod.assign_root_to(t, alice)
+            assert alice.is_privileged
             # Existing channel — no creation.
             assert out.channels_created == []
+        finally:
+            await t.shutdown()
+
+    async def test_reports_go_to_the_channel_that_is_named(self):
+        t = await (
+            TestTerrariumBuilder().with_creature("alice").with_creature("bob").build()
+        )
+        try:
+            alice, bob = t.get_creature("alice"), t.get_creature("bob")
+            out = await root_mod.assign_root_to(t, alice, report_channel="status")
+            assert out.report_channel == "status"
+            assert alice.listen_channels == ["status"]
+            assert bob.send_channels == ["status"]
         finally:
             await t.shutdown()

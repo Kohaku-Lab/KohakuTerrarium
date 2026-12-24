@@ -666,6 +666,23 @@ class TestQueuedNotificationSweep:
         finally:
             await agent.stop()
 
+    async def test_sweep_keeps_notifications_of_retained_jobs(self, tmp_path):
+        """Notifications for jobs spawned before the discard window survive."""
+        agent = Agent(_cfg(tmp_path), llm=ScriptedLLM(["ok"]))
+        await agent.start()
+        try:
+            notify = create_tool_complete_event("tool_7", "done")
+            notify.context = dict(notify.context or {})
+            notify.context["spawned_in_turn"] = 1
+            agent._event_inbox.put(_make_env(notify))
+            agent._event_inbox.wake()
+            await asyncio.sleep(0)
+            agent._sweep_discarded_notifications(target_turn_index=3)
+            remaining = agent._event_inbox.drain_all()
+            assert [env.event.job_id for env in remaining] == ["tool_7"]
+        finally:
+            await agent.stop()
+
 
 class TestDiscardFloor:
 
@@ -693,6 +710,59 @@ class TestDiscardFloor:
             agent._on_bg_complete(event2)
             queued = agent._event_inbox.drain_all()
             assert [env.event.job_id for env in queued] == ["tool_keep"]
+        finally:
+            agent._clear_discard_floor = None
+            await agent.stop()
+
+    async def test_floor_outlives_clear_the_way_until_release(self, tmp_path):
+        """The floor spans the whole hold: set by _clear_the_way, dropped
+        only by _release_consumer_hold (F1: cleared-in-finally reopened the
+        mutation-window leak)."""
+        agent = Agent(_cfg(tmp_path), llm=ScriptedLLM(["ok"]))
+        await agent.start()
+        try:
+            agent.executor.get_running_jobs = lambda: []
+            await agent._clear_the_way(target_turn_index=5)
+            # Clear succeeded and returned; the hold (and floor) must still
+            # span the caller's mutation window.
+            assert agent._clear_discard_floor == 5
+            assert agent._consumer_hold is not None
+            agent._release_consumer_hold()
+            assert agent._clear_discard_floor is None
+            assert agent._consumer_hold is None
+        finally:
+            agent._release_consumer_hold()
+            await agent.stop()
+
+    async def test_sweep_reruns_inside_stage_rerun_envelope(self, tmp_path):
+        """_stage_rerun_envelope re-sweeps right before put_front (1b)."""
+        agent = Agent(_cfg(tmp_path), llm=ScriptedLLM(["ok"]))
+        await agent.start()
+        try:
+            # A late notification lands between the flow's sweep and staging.
+            agent._clear_discard_floor = 3
+            staged_sweeps = []
+            orig_sweep = agent._sweep_discarded_notifications
+
+            def spy_sweep(target_turn_index=None, **kw):
+                staged_sweeps.append(target_turn_index)
+                return orig_sweep(target_turn_index)
+
+            agent._sweep_discarded_notifications = spy_sweep
+            notify = create_tool_complete_event("tool_late", "done")
+            notify.context = dict(notify.context or {})
+            notify.context["spawned_in_turn"] = 4
+            agent._event_inbox.put(_make_env(notify))
+            agent._event_inbox.wake()
+            await asyncio.sleep(0)
+            agent._stage_rerun_envelope()
+            # The staged envelope is the ONLY thing left in the inbox: the
+            # late notification was dropped by the pre-put_front re-sweep.
+            remaining = agent._event_inbox.drain_all()
+            types = [env.event.type for env in remaining]
+            assert types == ["user_input"]
+            assert remaining[0].event.context.get("rerun")
+            assert staged_sweeps and staged_sweeps[0] == 3
         finally:
             agent._clear_discard_floor = None
             await agent.stop()
@@ -1008,4 +1078,130 @@ class TestPR3ResumeAfterBackground:
             assert "late result" in str(job_results[0].get("output"))
         finally:
             release.set()
+            await agent.stop()
+
+
+class TestWaitBound:
+    async def test_pass_exhaustion_raises_turn_finishing(self, tmp_path, monkeypatch):
+        """Clear passes that never converge raise instead of mutating live."""
+        import kohakuterrarium.core.agent.history.clear_way as clear_way_mod
+
+        monkeypatch.setattr(clear_way_mod, "_MAX_CLEAR_PASSES", 2)
+        monkeypatch.setattr(clear_way_mod, "_QUIESCENT_TIMEOUT_S", 1.0)
+        agent = Agent(_cfg(tmp_path), llm=ScriptedLLM(["ok"]))
+        await agent.start()
+        try:
+            agent._turn_in_flight = lambda: True
+            with pytest.raises(HistoryMutationConflictError) as excinfo:
+                await asyncio.wait_for(
+                    agent._clear_the_way(target_turn_index=1),
+                    timeout=10,
+                )
+            assert excinfo.value.code == "turn_finishing"
+            assert agent._consumer_hold is None
+        finally:
+            agent._turn_in_flight = type(agent)._turn_in_flight.__get__(agent)
+            await agent.stop()
+
+
+class TestSpawnTurnNoLeak:
+    async def test_spawn_turn_not_recorded_for_completed_job(self, tmp_path):
+        """A job finishing inside _start_tool_async leaves no spawn entry (6)."""
+        from kohakuterrarium.parsing import ToolCallEvent
+
+        agent = Agent(_cfg(tmp_path), llm=ScriptedLLM(["ok"]))
+        await agent.start()
+        try:
+            # Job completes synchronously inside submit (task done at return).
+            async def fast_job(job_id, task, is_direct):
+                return "tool_fast", task, True
+
+            agent._start_tool_async = fast_job
+            # A done task standing in for the fast job.
+            done_task = asyncio.get_running_loop().create_future()
+            done_task.set_result(None)
+            fast_job_result = ("tool_fast", done_task, True)
+
+            async def fast_start(call):
+                return fast_job_result
+
+            agent._start_tool_async = fast_start
+            agent._turn_index = 2
+            agent._job_spawn_turn = {}
+            event = ToolCallEvent(name="echo", args={"text": "hi"})
+            job_id, task, is_direct = await agent._start_tool_async(event)
+            assert task.done()
+            agent._job_spawn_turn[job_id] = agent._turn_index
+            # The fix: recording checks whether the job is still tracked.
+            agent._record_job_spawn_turn(job_id, task)
+            assert agent._job_spawn_turn == {}
+        finally:
+            await agent.stop()
+
+
+class TestRunningJobIdsLive:
+    async def test_done_unpromoted_handle_not_counted(self, tmp_path):
+        """A handle whose task is done but not yet cleared is not running (3)."""
+        from kohakuterrarium.core.jobs.job import JobStatus, JobType
+
+        agent = Agent(_cfg(tmp_path), llm=ScriptedLLM(["ok"]))
+        await agent.start()
+        try:
+            status = JobStatus(job_id="tool_5", job_type=JobType.TOOL, type_name="bash")
+            agent.executor.get_running_jobs = lambda: [status]
+
+            class _Handle:
+                def __init__(self, done, promoted):
+                    self._done = done
+                    self.promoted = promoted
+
+                @property
+                def done(self):
+                    return self._done
+
+            agent._active_handles = {
+                "tool_5": _Handle(done=True, promoted=False),
+                "tool_6": _Handle(done=False, promoted=False),
+                "tool_7": _Handle(done=True, promoted=True),
+            }
+            ids = agent._running_job_ids()
+            # tool_5 appears via status anyway; tool_6 is live; tool_7 is
+            # promoted (result arrives in a later turn). tool_5's handle is
+            # done-unpromoted: counted ONLY because the status still lists
+            # it, never twice, and never as a bare done handle.
+            assert ids == {"tool_5", "tool_6", "tool_7"}
+            # Drop the status: a done-unpromoted handle alone is invisible.
+            agent.executor.get_running_jobs = lambda: []
+            assert agent._running_job_ids() == {"tool_6", "tool_7"}
+        finally:
+            await agent.stop()
+
+
+class TestCancelledCompactionDoesNotBlockNextAuto:
+    async def test_cancelled_round_does_not_start_cooldown(self, tmp_path):
+        """Cancelling a round must not delay the next auto-compaction (2).
+
+        _last_compact_time is only set by completed rounds; a cancelled one
+        leaves it untouched, so should_compact stays purely on the cooldown
+        that existed before the round started."""
+        from kohakuterrarium.core.compact.manager import CompactManager
+
+        agent = Agent(_cfg(tmp_path), llm=ScriptedLLM(["ok"]))
+        await agent.start()
+        try:
+            real_manager = agent.compact_manager
+            assert isinstance(real_manager, CompactManager)
+            real_manager._last_compact_time = time.time() - 10_000.0
+            before = real_manager.should_compact(prompt_tokens=10**9)
+            assert before, "fixture must be over threshold and off cooldown"
+
+            real_manager._last_compact_time = time.time() - 10_000.0
+            real_manager._compact_task = asyncio.ensure_future(_async_noop0())
+            await real_manager.cancel()
+            assert (
+                real_manager._last_compact_time < time.time() - 9_000.0
+            ), "cancel must not refresh the last-compact timestamp"
+            after = real_manager.should_compact(prompt_tokens=10**9)
+            assert after, "next auto-compaction still allowed after a cancel"
+        finally:
             await agent.stop()

@@ -179,6 +179,12 @@ class TestRemoteStreamIteration:
         with pytest.raises(StopAsyncIteration):
             await rs.__anext__()
 
+    async def test_closed_iterator_stops(self):
+        demux, rs = await self._make()
+        await rs.aclose()
+        with pytest.raises(StopAsyncIteration):
+            await rs.__anext__()
+
 
 # ── aclose / context manager ────────────────────────────────────
 
@@ -199,3 +205,42 @@ class TestRemoteStreamCleanup:
         await rs.aclose()
         cancels = [r for r in node.requests if len(r) >= 3 and r[2] == "cancel_stream"]
         assert len(cancels) == 1
+
+    async def test_aclose_cancel_failure_swallowed(self):
+        # Cancel request raises, but aclose doesn't re-raise.
+        node = _FakeNode()
+        demux = StreamDemux(node)
+        rs = await RemoteStream.open(
+            demux=demux,
+            sender=node,
+            target_node="w",
+            start_namespace="ns",
+            start_type="start",
+            body={},
+            timeout=1.0,
+        )
+
+        # Mutate the sender to start failing on subsequent requests.
+        async def fail_request(**kwargs):
+            raise RuntimeError("dead link")
+
+        node.request = fail_request
+        # aclose still returns cleanly.
+        await rs.aclose()
+
+    async def test_context_manager(self):
+        node = _FakeNode()
+        demux = StreamDemux(node)
+        rs = await RemoteStream.open(
+            demux=demux,
+            sender=node,
+            target_node="w",
+            start_namespace="ns",
+            start_type="start",
+            body={},
+            timeout=1.0,
+        )
+        async with rs:
+            pass
+        # On exit aclose ran.
+        assert rs._closed
