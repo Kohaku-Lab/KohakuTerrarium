@@ -134,6 +134,10 @@ my-pack/
     user_commands/deploy.py
 ```
 
+A plugin that your package had and has no more stays in the manifest for the configs that
+name it: `replaced_by: <the plugin to use now>` on its entry. Such a creature starts, the
+user reads what to use, and no list offers the old one.
+
 Python modules resolve by dotted path (`my_pack.tools.my_tool:MyTool`). Configs resolve via `@my-pack/creatures/researcher`.
 
 A creature, of this package or of another one, uses what the manifest lists by its `name`

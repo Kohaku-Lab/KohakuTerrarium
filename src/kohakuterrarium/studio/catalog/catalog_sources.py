@@ -98,7 +98,7 @@ def package_entries(kind: str) -> list[dict]:
         items = pkg.get(key) or []
         pkg_name = pkg.get("name", "?")
         for item in items:
-            if not isinstance(item, dict):
+            if not isinstance(item, dict) or item.get("replaced_by"):
                 continue
             if kind in ("inputs", "outputs"):
                 want = "input" if kind == "inputs" else "output"

@@ -209,9 +209,16 @@ def ensure_module_importable(module_path: str) -> bool:
 
 
 def declared_names(kind: str) -> list[str]:
-    """The names that installed packages list under ``kind`` of their manifests."""
+    """The names that installed packages list under ``kind`` of their manifests.
+
+    One that is only there to say what has replaced it is left out.
+    """
     entries = (one for pkg in list_packages() for one in pkg.get(kind) or ())
-    return [one["name"] for one in entries if isinstance(one, dict) and "name" in one]
+    return [
+        one["name"]
+        for one in entries
+        if isinstance(one, dict) and "name" in one and not one.get("replaced_by")
+    ]
 
 
 def declared_by(kind: str, name: str) -> tuple[str, dict] | None:
