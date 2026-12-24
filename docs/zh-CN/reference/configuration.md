@@ -731,6 +731,7 @@ terrarium:
     - name: str
       base_config: str   # 旧别名：`config:`
       privileged: bool   # 默认 false
+      parent: str        # 创建它的成员
       channels:
         listen: [str]
         can_send: [str]
@@ -740,6 +741,8 @@ terrarium:
   channels:
     <name>:
       description: str
+      creator: str       # 它属于哪个成员
+      closed: bool       # 默认 false
     # 或简写，字符串就是 description：
     # <name>: "description"
 ```
@@ -772,19 +775,23 @@ terrarium:
 | `name` | str |（无）| 生物名称。 |
 | `base_config` (或 `config`) | str |（无）| Config 路径 (Agent config)。 |
 | `privileged` | bool | `false` | 让这个成员成为[特权节点](../concepts/multi-agent/privileged-node.md)。没有它，成员只能管理自己派生的生物。 |
+| `parent` | str |（无）| 这个成员属于谁，就像是由对方派生的一样：对方能管理它和它下面的生物。`root` 指的是 root。`spawn` 没写的部分沿用对方的上限。 |
+| `generation` | int | 从 `parent` 算出 | 在创建者这条线上的第几代，下面能有几只生物由它算出：没有 `parent`，或 `parent` 是特权生物时是 1。 |
 | `channels.listen` | list[str] | `[]` | 生物消费的频道。 |
 | `channels.can_send` | list[str] | `[]` | 生物能发布的频道。特权生物能发布到每一条频道。 |
 | `output_log` | bool | `false` | 把生物最近说的和做的留在内存里，给把 KT 当成库使用的程序读：[`creature.get_log_entries()` 与 `creature.get_log_text()`](python.md)。记录留在生物运行的地方，恢复之后从空的开始。 |
 | `output_log_size` | int | `100` | 记录保留几条，超过时最旧的先丢掉。一条是一段文字或一个活动，例如一次工具调用。 |
 | `output_wiring` | list | `[]` | 框架层级把这只生物轮次结束的输出自动送给其他生物。条目形状见 [输出接线](#输出接线)。 |
 
-配方写了团队里没有的东西时仍然会运行：`listen` 或 `can_send` 里的频道既没有声明、也不是成员的名称，或 `output_wiring` 的目标不是任何生物的名称。对话上方的一行字、`kt run`、`kt ui` 和 `kt doctor <recipe>` 都会说出来；看起来写错的键，以及 `root:` 底下的 `name`（root 永远叫做 `root`）也一样。
+配方写了团队里没有的东西时仍然会运行：`listen` 或 `can_send` 里的频道既没有声明、也不是成员的名称，`output_wiring` 的目标不是任何生物的名称，或 `parent`、`creator` 写的不是成员。对话上方的一行字、`kt run`、`kt ui` 和 `kt doctor <recipe>` 都会说出来；看起来写错的键，以及 `root:` 底下的 `name`（root 永远叫做 `root`）也一样。
 
 频道条目字段：
 
 | 字段 | 类型 | 默认 | 说明 |
 |---|---|---|---|
 | `description` | str | `""` | 会写在频道拓扑提示词里。 |
+| `creator` | str |（无）| 频道属于哪个成员。这个成员和它上面的生物可以修改、关闭、删除它。没写时属于特权生物。 |
+| `closed` | bool | `false` | 只有创建者、它上面的生物和特权生物能加入成员。 |
 
 所有图频道都是广播：每个监听者都收到每一次 send。
 旧的 `type:` 字段仍会被解析，但引擎层直接忽略；新设置请省略它。
