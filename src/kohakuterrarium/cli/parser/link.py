@@ -19,7 +19,7 @@ def add_link_subparser(subparsers: argparse._SubParsersAction) -> None:
     remove.add_argument("guest", help="its name")
     for command in (invite, listing, remove):
         command.add_argument(
-            "--session", default="", help="id or name; not needed when one is open"
+            "--session", default="", help="id or name; `invite` needs it when several are open"
         )
         command.add_argument(
             "--kt",

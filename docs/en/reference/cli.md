@@ -302,11 +302,11 @@ kt link remove NAME [--session NAME | --kt] [--url URL]
 ```
 
 - `invite`: print the line to give to the agent. The code works once, for 10 minutes.
-- `list`: who was invited, and when each was last seen.
+- `list`: who was invited, into which session or to manage the whole KT, and when each was last seen.
 - `remove`: take an agent out; its key stops working.
 - `--privileged`: the agent may change the whole graph, like a creature you add.
 - `--at`: the address the agent reaches this server at, when it is on another machine.
-- `--session`: id or name of the session; not needed when only one is open.
+- `--session`: id or name of the session; `invite` needs it when several are open.
 - `--kt`: the whole KT instead of a session: the agent manages it, as a Gem does.
 - `--url`: the KT server to ask; default: the one `kt serve` started here.
 

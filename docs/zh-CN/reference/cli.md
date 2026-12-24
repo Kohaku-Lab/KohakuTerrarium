@@ -252,11 +252,11 @@ kt link remove NAME [--session NAME | --kt] [--url URL]
 ```
 
 - `invite`：打印要交给 Agent 的那一行。代码只能用一次，10 分钟内有效。
-- `list`：邀请了谁，以及最后一次看到的时间。
+- `list`：邀请了谁、在哪个会话或管理整个 KT，以及最后一次看到的时间。
 - `remove`：请 Agent 离开；它的密钥随即失效。
 - `--privileged`：Agent 可以改动整张图，和你自己加入的生物相同。
 - `--at`：Agent 在另一台机器时，它连到这个服务器的地址。
-- `--session`：会话的 id 或名称；只开着一个时不必写。
+- `--session`：会话的 id 或名称；开着好几个时，`invite` 需要它。
 - `--kt`：不是一个会话，而是整个 KT：Agent 和 Gem 一样管理它。
 - `--url`：要询问的 KT 服务器；默认是这台机器上 `kt serve` 启动的那个。
 

@@ -11,6 +11,7 @@ from kohakuterrarium.cli.words import (
     audit,
     check,
     errors,
+    link,
     packages,
     serve,
     session,
@@ -51,6 +52,7 @@ WORDS: Table = (
     | audit.WORDS
     | check.WORDS
     | errors.WORDS
+    | link.WORDS
     | packages.WORDS
     | serve.WORDS
     | session.WORDS
