@@ -15,7 +15,7 @@
 
     <div v-if="!expanded && mediaParts.length" class="flex flex-col gap-2 p-2 border-t border-sapphire/15 dark:border-sapphire/20 bg-sapphire/4 dark:bg-sapphire/6">
       <template v-for="(part, i) in mediaParts" :key="i">
-        <img v-if="part.type === 'image_url'" :src="part.image_url.url" class="tool-inline-image" @dragstart="dragToolImageOut($event, part.image_url.url)" />
+        <MediaImage v-if="part.type === 'image_url'" :src="part.image_url.url" image-class="tool-inline-image" @dragstart="dragToolImageOut($event, part.image_url.url)" />
         <VideoFilePreview v-else :file="part.file" />
       </template>
     </div>
@@ -37,6 +37,7 @@ import ToolCallBlock from "./ToolCallBlock.vue"
 import { usePearlHost } from "@/features/canvas/cards/pearlHost"
 import { isMediaPinned } from "./pinnedMedia.js"
 import { dragToolImageOut } from "./toolImageDrag.js"
+import { MediaImage } from "@/features/chat/markdown/MediaPreview.js"
 import VideoFilePreview from "../message/VideoFilePreview.vue"
 
 const { t } = useI18n()

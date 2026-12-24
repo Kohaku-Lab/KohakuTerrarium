@@ -5,7 +5,8 @@ is the model (``KT_TEST_LLM_SCRIPT``). The worker is in the middle of a long ans
 the cable is pulled. It ends the answer alone, while the user resumes the conversation on
 the host and says something else. Then the line is there again, with the same process or
 with one that was started anew. The user sees one conversation: their own part as before,
-one line about the other one, and that one whole on the branch the line names. If nothing
+one line about the other one, and that one whole on the branch the line names. A picture
+that the worker still had to send is "away" until then and there afterwards. If nothing
 was said on the host, the conversation goes on with the whole answer. Until something is
 said, a line tells who was answering.
 """
@@ -22,12 +23,14 @@ from kohakuterrarium.session.history.replay import (
     select_live_event_ids,
 )
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.store.records.artifacts import artifacts_folder
 from tests.e2e._kt import Kt, Server, free_port
 from tests.helpers.waiting import wait_until_sync
 
 pytestmark = pytest.mark.timeout(300)
 
 TOKEN = "for-this-test"
+PICTURE = b"drawn on the desk"
 STEPS = [f"step {n:02}, " for n in range(1, 31)]
 ASKED = ["Hi", "Hello.", "Do all the steps"]
 
@@ -166,11 +169,23 @@ class Machines:
         wait_until_sync(lambda: chat.shown() == ASKED, what="the question")
         self.cable.pull()
         wait_until_sync(lambda: not self.connected(), what="the desk to be away")
+        [path] = self.desk.sessions(".kohakutr")
+        artifacts_folder(path).mkdir(exist_ok=True)
+        (artifacts_folder(path) / "cat.png").write_bytes(PICTURE)
+
+    def picture(self, name: str = "cat.png") -> bytes | str:
+        """What the page gets for a picture: its bytes, or why there are none."""
+        path = f"/api/sessions/{self.chat.session_id}/artifacts/{name}"
+        answer = self.server.http.get(path)
+        if answer.status_code == 200:
+            return answer.content
+        return answer.json().get("code") or "missing"
 
     def resume_here(self, node: str = "_host") -> None:
         path = f"/api/sessions/{self.chat.session_id}/resume"
+        assert self.picture() == "away"
         self.server.post(path, {"on_node": node})
-        assert self.chat.shown() == ASKED
+        assert (self.picture(), self.chat.shown()) == ("away", ASKED)
         assert self.chat.left_by() == [("desk", True)]
 
     def come_back(self, *, restarted: bool = False) -> dict:
@@ -180,8 +195,11 @@ class Machines:
             self.worker.kill()
             self.worker = self.desk.start(*self._join)
         self.cable.plugged = True
+        wait_until_sync(self.connected, what="the desk", timeout=90)
+        wait_until_sync(lambda: self.picture() == PICTURE, what="the picture")
         wait_until_sync(self.chat.lines, what="the line", timeout=90)
         [line] = self.chat.lines()
+        assert (self.picture(), self.picture("dog.png")) == (PICTURE, "missing")
         return line
 
 

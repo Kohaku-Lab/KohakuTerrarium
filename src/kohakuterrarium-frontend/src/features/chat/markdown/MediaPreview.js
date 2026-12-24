@@ -16,6 +16,7 @@ export const MediaImage = defineComponent({
     src: { type: String, default: "" },
     alt: { type: String, default: "" },
     name: { type: String, default: "" },
+    imageClass: { type: String, default: "kt-conversation-image" },
     // Optional per-instance overrides; the default resolves through the shared
     // ``chat.media.*`` dictionary so BOTH hosts show genuine localized status.
     labels: { type: Object, default: () => ({}) },
@@ -28,7 +29,13 @@ export const MediaImage = defineComponent({
       const unavailable = props.labels?.unavailable || t("chat.media.unavailable")
       if (media.state.value === "error") return status(media.error.value || unavailable, "is-error")
       if (!media.url.value) return media.state.value === "loading" ? status(loading) : null
-      return h("img", { class: "kt-conversation-image", src: media.url.value, alt: props.alt })
+      const { url, failed } = media
+      return h("img", {
+        class: props.imageClass,
+        src: url.value,
+        alt: props.alt,
+        onError: failed,
+      })
     }
   },
 })

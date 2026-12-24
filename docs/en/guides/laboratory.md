@@ -503,6 +503,8 @@ over the connection the worker opened. No port has to be opened on a worker.
 
 - Pictures and other files a session keeps (`<session>.artifacts/`) are copied to
   the host with the session's record. They stay visible while the worker is away.
+  One that had not been copied yet says that its machine is not connected, and
+  appears once the machine is back.
 - A picture that a message names by its path is read on the machine of its
   conversation, never from the host's disk. While that machine is away it says so.
 - When a session goes on on another machine, its pictures are there before its
