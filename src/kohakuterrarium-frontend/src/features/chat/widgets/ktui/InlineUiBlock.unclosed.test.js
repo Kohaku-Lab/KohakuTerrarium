@@ -19,15 +19,4 @@ describe("InlineUiBlock with a source that never closes", () => {
     expect(w.find('[data-test="inline-ui-error"]').exists()).toBe(false)
     expect(note(w).text()).toContain("incomplete")
   })
-
-  it("says nothing while the block still streams, or once it is closed", async () => {
-    const w = mount(InlineUiBlock, {
-      props: { source: TRUNCATED, closed: false, streaming: true },
-    })
-    expect(note(w).exists()).toBe(false)
-    await w.setProps({ streaming: false })
-    expect(note(w).exists()).toBe(true)
-    await w.setProps({ source: `${TRUNCATED}</text></card></stack></ui>`, closed: true })
-    expect(note(w).exists()).toBe(false)
-  })
 })

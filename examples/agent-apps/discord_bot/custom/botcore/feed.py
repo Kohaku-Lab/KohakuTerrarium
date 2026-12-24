@@ -204,6 +204,8 @@ class DiscordChannelPlugin(BasePlugin):
     ):
         super().__init__()
         self.channel_id = int(channel_id)
+        if not self.channel_id:
+            logger.error("No Discord channel: set DISCORD_CHANNEL_ID")
         self.token_env = token_env
         self.timezone = timezone
         self.readonly = readonly

@@ -17,10 +17,11 @@ from kohakuterrarium.builtins.command_words.turn_error import (
 )
 from kohakuterrarium.builtins.ktui.call_ends import plain_end
 from kohakuterrarium.builtins.ktui.drawn import Recorded
-from kohakuterrarium.builtins.ktui.file_note import file_note_line
+from kohakuterrarium.builtins.ktui.file_note import file_note_line, note_tone
 from kohakuterrarium.builtins.ktui.format import (
     args_preview,
     delivered_line,
+    headed,
     model_shown,
     one_line,
     parse_detail,
@@ -107,6 +108,7 @@ class KtuiOutput(BaseOutputModule):
         self._take_held(self._held.keys() - self.view.waiting_ids)
         self.view.processing = True
         self.view.turn_began = time.monotonic()
+        self.view.turn_starts()
         self.view.render("status_on")
         self.shell.refresh()
 
@@ -115,6 +117,7 @@ class KtuiOutput(BaseOutputModule):
         self.view.render("status_off")
         # direct calls finish inside the turn, so a cell still open now never will
         self.view.render("close_open", say("no result"))
+        self.view.turn_ends()
         self.shell.refresh()
         self.shell.turn_finished(self.view)
 
@@ -448,8 +451,9 @@ class KtuiOutput(BaseOutputModule):
                     None,
                 )
             case "file_note":
-                note = file_note_line(md["note"]) if md.get("note") else detail
-                view.render("notice", note, "attention", None)
+                note = md.get("note") or {}
+                line = file_note_line(note) if note else detail
+                view.render("notice", line, note_tone(note), None)
             case "session_saved":
                 view.render(
                     "notice", say("This session is saved again."), "muted", None
@@ -463,7 +467,7 @@ class KtuiOutput(BaseOutputModule):
                     md.get("returns_at"),
                     md.get("refusal"),
                 )
-                view.render("error", ": ".join(said))
+                view.render("error", headed(*said))
             case "interrupt":
                 view.traces.interrupted()
                 view.render("close_open", "interrupted")

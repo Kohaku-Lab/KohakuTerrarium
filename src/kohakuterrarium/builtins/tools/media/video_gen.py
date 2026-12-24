@@ -12,8 +12,10 @@ from urllib.parse import urlparse
 from kohakuterrarium.builtins.tools.files.read import MAX_IMAGE_BYTES, ReadTool
 from kohakuterrarium.builtins.tools.registry import register_builtin
 from kohakuterrarium.core.tools.output import artifact_served_url
+from kohakuterrarium.errors import LLMNotConfiguredError
 from kohakuterrarium.llm.media.artifacts import resolve_artifact_url
-from kohakuterrarium.llm.grok.auth import XAI_HOST
+from kohakuterrarium.llm.grok.auth import XAI_HOST, GrokAuthError
+from kohakuterrarium.llm.grok.media import GrokMediaError, said_no
 from kohakuterrarium.llm.grok.video import (
     DEFAULT_GROK_VIDEO_MODEL,
     GROK_VIDEO_MODEL_SUGGESTIONS,
@@ -106,7 +108,10 @@ class VideoGenTool(BaseTool):
             effective["input_image"] = await _resolve_input_image(
                 str(effective["input_image"]), context
             )
-        result = await self.client.generate(effective)
+        try:
+            result = await self.client.generate(effective)
+        except (GrokMediaError, GrokAuthError, LLMNotConfiguredError) as exc:
+            return ToolResult(error=said_no(exc))
         filename = f"generated_videos/grok_{uuid.uuid4().hex}.mp4"
         served_path, disk_path = _write_video_artifact(
             context, filename, result.content

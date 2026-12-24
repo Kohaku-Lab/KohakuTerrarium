@@ -11,10 +11,10 @@ use serde_json::{json, Value};
 use tauri::{AppHandle, Manager, State, Theme, UserAttentionType, WebviewWindow};
 use tauri_plugin_autostart::ManagerExt as AutostartExt;
 use tauri_plugin_notification::NotificationExt;
-use tauri_plugin_opener::OpenerExt;
 
 use crate::backend::Backend;
 use crate::navigation::is_openable;
+use crate::os::image;
 
 pub const PROTOCOL: u32 = 1;
 
@@ -102,7 +102,7 @@ pub fn request_desktop_attention(window: WebviewWindow) -> bool {
 #[tauri::command]
 pub fn open_external(app: AppHandle, args: Args) -> bool {
     match string_arg(&args, 0) {
-        Some(url) if is_openable(url) => app.opener().open_url(url, None::<&str>).is_ok(),
+        Some(url) if is_openable(url) => image::open(&app, url),
         _ => false,
     }
 }
@@ -138,10 +138,7 @@ fn sandbox_file(root: &Path, relative: &str) -> Option<PathBuf> {
 pub fn open_sandbox_file(app: AppHandle, args: Args) -> bool {
     string_arg(&args, 0)
         .and_then(|relative| sandbox_file(Path::new(SANDBOX_ROOT), relative))
-        .is_some_and(|path| {
-            path.to_str()
-                .is_some_and(|path| app.opener().open_path(path, None::<&str>).is_ok())
-        })
+        .is_some_and(|path| path.to_str().is_some_and(|path| image::open(&app, path)))
 }
 
 #[tauri::command]

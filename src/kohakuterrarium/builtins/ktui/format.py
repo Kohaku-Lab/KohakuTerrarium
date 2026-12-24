@@ -8,6 +8,7 @@ from rich.cells import cell_len, set_cell_size
 
 import kohakuterrarium.studio.setup.texts as texts
 from kohakuterrarium.builtins.command_words.trigger import trigger_name
+from kohakuterrarium.builtins.command_words.turn_error import said_in_short
 from kohakuterrarium.builtins.ktui.words import many, say
 from kohakuterrarium.core.constants import NO_MODEL
 from kohakuterrarium.core.jobs.label import (
@@ -98,7 +99,9 @@ def duration(seconds: float) -> str:
     if seconds < 60:
         return f"{seconds:.1f}s"
     minutes, secs = divmod(int(seconds), 60)
-    return f"{minutes}m{secs:02d}s"
+    if minutes < 60:
+        return f"{minutes}m{secs:02d}s"
+    return f"{minutes // 60}h{minutes % 60:02d}m"
 
 
 def clock(seconds: float) -> str:
@@ -198,7 +201,13 @@ def written_by(data: dict) -> str:
     if not isinstance(failed := data.get("failed_model"), dict):
         return say("by {name}", name=name) if name else ""
     said = say("{model} failed ({why})") + (", so {name} wrote it" if name else "")
-    return say(said, model=failed.get("model"), why=failed.get("error"), name=name)
+    why = said_in_short(str(failed.get("error") or ""))
+    return say(said, model=failed.get("model"), why=why, name=name)
+
+
+def headed(title: str, text: str) -> str:
+    """A heading and its text; a longer text stands below it."""
+    return f"{title}\n{text}" if "\n" in text else f"{title}: {text}"
 
 
 def model_shown(data: dict) -> str:

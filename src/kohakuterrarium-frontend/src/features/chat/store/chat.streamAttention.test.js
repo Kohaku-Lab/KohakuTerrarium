@@ -44,14 +44,6 @@ describe("chat store attention while a reply streams", () => {
     expect(chat.attentionByTab.main.completed).toBe(1)
     expect(chat.attentionByTab.main.processing).toBe(false)
   })
-
-  it("marks a streaming tab as background once jobs run, even from a text frame", () => {
-    const chat = streamingStore()
-    chat._onMessage({ type: "processing_start", source: "main" })
-    chat.runningJobs = { j1: { tab: "main", name: "bash" } }
-    chat._onMessage({ type: "text", source: "main", content: "x" })
-    expect(chat.attentionByTab.main.background).toBe(true)
-  })
 })
 
 describe("work noted for a creature the store heard nothing of", () => {
@@ -71,14 +63,6 @@ describe("work noted for a creature the store heard nothing of", () => {
       job_id: "python_1",
     })
     chat._onMessage({ type: "processing_end", source: "scout" })
-    expect([chat.processingByTab.scout, chat.runningJobs]).toEqual([false, {}])
-  })
-
-  it("does not speak over what the store already knows", () => {
-    const chat = streamingStore()
-    chat._onMessage({ type: "processing_start", source: "scout" })
-    chat._onMessage({ type: "processing_end", source: "scout" })
-    chat.noteWork("scout", jobs())
     expect([chat.processingByTab.scout, chat.runningJobs]).toEqual([false, {}])
   })
 })

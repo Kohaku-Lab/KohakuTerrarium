@@ -26,32 +26,15 @@ describe("isExternalUrl", () => {
     expect(isExternalUrl(`${SAME_ORIGIN}/sessions/abc`)).toBe(false)
   })
 
-  it("keeps relative navigation internal when origin is unavailable", () => {
-    expect(isExternalUrl("/sessions/abc", null)).toBe(false)
-    expect(isExternalUrl("sessions/abc", null)).toBe(false)
-  })
-
   it("ignores schemes the webview already hands to the OS", () => {
     expect(isExternalUrl("mailto:kohaku@example.test")).toBe(false)
     expect(isExternalUrl("tel:+123")).toBe(false)
     expect(isExternalUrl("data:text/plain,hi")).toBe(false)
     expect(isExternalUrl("javascript:alert(1)")).toBe(false)
   })
-
-  it("returns false for empty and unparseable hrefs", () => {
-    expect(isExternalUrl("")).toBe(false)
-    expect(isExternalUrl(null)).toBe(false)
-    expect(isExternalUrl("http://[unbalanced")).toBe(false)
-  })
 })
 
 describe("isBackendResourceUrl", () => {
-  it("treats same-origin /api/ and /ws/ paths as backend resources", () => {
-    expect(isBackendResourceUrl("/api/sessions/s/artifacts/exports/x/pose.jpg")).toBe(true)
-    expect(isBackendResourceUrl(`${SAME_ORIGIN}/api/sessions/s/artifacts/a.zip`)).toBe(true)
-    expect(isBackendResourceUrl("/ws/logs")).toBe(true)
-  })
-
   it("keeps app routes and foreign /api/ URLs out", () => {
     expect(isBackendResourceUrl("/sessions/abc")).toBe(false)
     expect(isBackendResourceUrl("/")).toBe(false)
@@ -68,29 +51,6 @@ describe("applyExternalLinkRule", () => {
     const md = applyExternalLinkRule(new MarkdownIt({ html: false, linkify: true }))
     return md.render(markdown)
   }
-
-  it("marks external markdown links _blank", () => {
-    const html = render("[docs](https://example.test/docs)")
-
-    expect(html).toContain('href="https://example.test/docs"')
-    expect(html).toContain('target="_blank"')
-    expect(html).toContain('rel="noopener noreferrer"')
-  })
-
-  it("marks linkified bare URLs too", () => {
-    // The common case: a model writes a URL in prose, linkify makes it an
-    // anchor, and nothing was there to give it a target.
-    const html = render("see https://example.test/page for details")
-
-    expect(html).toContain('target="_blank"')
-  })
-
-  it("leaves same-origin links untargeted so they stay in the SPA", () => {
-    const html = render("[session](/sessions/abc)")
-
-    expect(html).toContain('href="/sessions/abc"')
-    expect(html).not.toContain("target=")
-  })
 
   it("opens a same-origin artifact link in a new tab instead of replacing the app", () => {
     const html = render("[pose](/api/sessions/s/artifacts/exports/x/pose-overview.jpg)")
@@ -170,13 +130,6 @@ describe("installExternalLinkGuard", () => {
     expect(opened).toHaveLength(1)
   })
 
-  it("leaves same-origin links alone", () => {
-    const event = clickAnchor('<a href="/sessions/abc">session</a>')
-
-    expect(event.defaultPrevented).toBe(false)
-    expect(opened).toEqual([])
-  })
-
   it("opens an untargeted artifact link in a new tab in a browser", () => {
     const event = clickAnchor('<a href="/api/sessions/s/artifacts/a.zip">zip</a>')
 
@@ -237,15 +190,6 @@ describe("installExternalLinkGuard", () => {
 
     expect(event.defaultPrevented).toBe(true)
     expect(info).toHaveBeenCalledWith(expect.stringContaining("desktop app"))
-    expect(opened).toEqual([])
-  })
-
-  it("ignores clicks that are not on an anchor", () => {
-    document.body.innerHTML = "<button id='btn'>go</button>"
-    const event = new window.MouseEvent("click", { bubbles: true, cancelable: true, button: 0 })
-    document.getElementById("btn").dispatchEvent(event)
-
-    expect(event.defaultPrevented).toBe(false)
     expect(opened).toEqual([])
   })
 

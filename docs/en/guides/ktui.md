@@ -49,10 +49,15 @@ The width of the terminal decides what stands beside the chat:
 | --- | --- |
 | below 100 | Nothing. The other conversations are a row of tabs above the input. |
 | from 100 | On the left, the creatures and channels with their unread messages, and what runs. |
-| from 160 | On the right too, what runs with its last calls. |
+| from 160 | On the right what runs, with its last calls; on the left then only what the creature on screen does now. |
 
 `alt+r` and `alt+s` hide and show the two panels, `F6` moves the keys from one area to the next.
 Drag a divider to change a width; ktui remembers it.
+
+In the conversation, tool calls in a row fold into one line that names the files they changed, such as
+`5 tool calls  app.py +12 -3, 2 more files`; `ctrl+o` opens them. A turn that took longer than 30 seconds
+says so at its end, and a message says when it came if it is the first of a day or follows a pause of more
+than 15 minutes.
 
 ## Write and stop
 
@@ -91,7 +96,12 @@ opens it, whichever creature it comes from, and `alt+j` shows the next one. The 
 and `esc` keeps the question waiting. A change of a file is shown as the lines that go (`-`) and come (`+`).
 The Work page shows the whole question, such as a long command.
 
-Only at the very first start does a question open by itself: how to connect a model. `esc` leaves it
+After your answer the oldest question that still waits opens by itself, again on declining, and says which
+one it is, such as `2 of 3`. What you press in its first 0.3 seconds counts for nothing. A question
+that arrives within 2 seconds of your answer opens in the same way, unless you pressed something since.
+If you have begun a message, the question is only announced.
+
+At the very first start one opens by itself as well: how to connect a model. `esc` leaves it
 waiting like the others. Leaving a way to connect one leads back to the list, and in the tutorial a
 lesson you go on to opens as well.
 

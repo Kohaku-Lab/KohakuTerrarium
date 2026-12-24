@@ -32,9 +32,14 @@ class PromptLine:
         sys.stdout.flush()
         self._standing, self._pushed = "", self._standing
 
+    def end(self) -> None:
+        """Nobody is asked for a line any more."""
+        self.leave()
+        self._standing = self._pushed = ""
+
     def again(self) -> None:
         """Show the prompt that output has pushed up."""
-        if self._pushed:
+        if self._pushed and sys.stdout is self._screen:
             self.show(self._pushed)
 
 

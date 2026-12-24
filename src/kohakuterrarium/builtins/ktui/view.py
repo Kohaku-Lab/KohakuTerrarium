@@ -28,6 +28,7 @@ from rich.cells import cell_len
 
 from kohakuterrarium.builtins.kt_ui.spec import SpecError, validate_spec
 from kohakuterrarium.builtins.command_words.outage import outage_line
+from kohakuterrarium.builtins.command_words.turn_error import said_service_error
 from kohakuterrarium.builtins.ktui.above import Above, PlaceAbove
 from kohakuterrarium.builtins.ktui.call_ends import plain_end
 from kohakuterrarium.builtins.ktui.drawn import Drawn
@@ -53,6 +54,7 @@ from kohakuterrarium.builtins.ktui.view_state import (
     Message,
     named,
 )
+from kohakuterrarium.builtins.ktui.view_times import TimeLines
 from kohakuterrarium.builtins.ktui.runs import BATCH_SIZE, ToolRuns, output_box
 from kohakuterrarium.builtins.ktui.trace import Traces
 from kohakuterrarium.builtins.ktui.transcript import Transcript
@@ -83,7 +85,7 @@ FREEZE_ON = {
 }  # fmt: skip
 
 
-class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells):
+class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells, TimeLines):
     """Draws one creature into its own document and, while focused, the live region."""
 
     def __init__(
@@ -150,6 +152,7 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells):
         self._queued: dict[str, tuple[str, Node | None]] = {}
         self._init_inbound()
         self._init_commands()
+        self._init_times()
         # cells that finished while a reply was being written: they follow it
         self._after_reply: list[Any] = []
         self._runs = ToolRuns(self.doc, batch_size)
@@ -207,6 +210,7 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells):
             self._commands_to_background()
         if method in FREEZE_ON:
             self._question_passed(method, args, self._inline())
+        self._tell_time(method, args)
         self.drawn.note(method, args)
         getattr(self, "_" + method)(*args)
 
@@ -327,6 +331,7 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells):
         self.messages.clear()
         self.artifacts.clear()
         self.drawn = Drawn()
+        self._at(None, None)
         self.begins = None
         self._turn = None
 
@@ -648,7 +653,7 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells):
             return
         cell = self._cells.pop(job_id, None)
         plain = plain_end(error)
-        error = plain or error
+        error = plain or said_service_error(error, name)
         status = "error" if error else "ok"
         if plain:
             status = "interrupted"
@@ -684,6 +689,8 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells):
             cell.add(output_box(output))
         cell.update(status=status, summary=summary, trailer=duration(took))
         cell.seal()
+        if status == "ok":
+            self._runs.succeeded(job_id, name, args)
         self._runs.done(job_id)
 
     def _promote(self, job_id: str, name: str) -> None:

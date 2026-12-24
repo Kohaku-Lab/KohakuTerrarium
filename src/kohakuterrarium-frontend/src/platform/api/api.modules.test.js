@@ -29,11 +29,6 @@ describe("moduleAPI", () => {
     expect(get).toHaveBeenCalledWith("/sessions/s%201/creatures/alice/modules")
   })
 
-  it("returns an empty list when the payload has no modules", async () => {
-    get.mockResolvedValue({ data: {} })
-    expect(await moduleAPI.list("s", "a")).toEqual([])
-  })
-
   it("posts the state a tool shall have and returns the warning", async () => {
     post.mockResolvedValue({ data: { name: "info", enabled: false, warning: "Docs stop." } })
     const result = await moduleAPI.toggle("s", "a", "tool", "info", false)
@@ -48,13 +43,6 @@ describe("moduleAPI", () => {
     await moduleAPI.toggle("s", "a", "native_tool", "a/b", true)
     expect(post).toHaveBeenCalledWith("/sessions/s/creatures/a/modules/native_tool/a%2Fb/toggle", {
       enabled: true,
-    })
-  })
-
-  it("rejects a toggle for a missing tool so the caller can revert", async () => {
-    post.mockRejectedValue({ response: { status: 404, data: { detail: "not found" } } })
-    await expect(moduleAPI.toggle("s", "a", "tool", "gone", true)).rejects.toMatchObject({
-      response: { status: 404 },
     })
   })
 

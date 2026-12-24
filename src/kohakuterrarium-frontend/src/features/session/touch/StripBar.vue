@@ -1,11 +1,11 @@
 <template>
   <div class="kt-tap kt-v2-chrome shrink-0 flex items-stretch min-w-0" :class="top ? 'h-11 flex-[1.8] mr-1.5' : 'h-[46px]'" data-bottom-bar data-test="strip" @mousedown.prevent>
-    <button type="button" class="kt-strip-jar relative shrink-0 min-w-[58px] flex items-center gap-1.5 pl-3.5 pr-2.5 text-warm-600 dark:text-warm-400 active:bg-warm-200/60 dark:active:bg-warm-800" :aria-label="t('touch.session.inside')" data-test="strip-jar" @click="ctx.openSheet('inside')">
+    <button type="button" class="kt-strip-jar relative shrink-0 min-w-[58px] flex items-center gap-1.5 pl-4 pr-2.5 text-warm-600 dark:text-warm-400 active:bg-warm-200/60 dark:active:bg-warm-800" :aria-label="t('touch.session.inside')" data-test="strip-jar" @click="ctx.openSheet('inside')">
       <SessionJar small :creatures="creatures" :waiting="waiting" />
       <span v-if="jobCount" class="font-mono text-[13px] text-aquamarine-shadow dark:text-aquamarine-light" data-test="strip-jobs">{{ jobCount }}</span>
       <span v-else class="i-carbon-chevron-down text-xs text-warm-400" />
     </button>
-    <button v-if="tabs.length < 2" type="button" class="flex-1 min-w-0 flex items-center gap-2 pl-3 pr-3.5 text-left text-[13.5px] text-warm-600 dark:text-warm-400 active:bg-warm-200/60 dark:active:bg-warm-800" data-test="strip-now" @click="job ? ctx.openWidget('jobs') : ctx.openSheet('inside')">
+    <button v-if="tabs.length < 2" type="button" class="flex-1 min-w-0 flex items-center gap-2 pl-3 pr-4 text-left text-[13.5px] text-warm-600 dark:text-warm-400 active:bg-warm-200/60 dark:active:bg-warm-800" data-test="strip-now" @click="job ? ctx.openWidget('jobs') : ctx.openSheet('inside')">
       <template v-if="job">
         <span class="i-carbon-circle-dash animate-spin text-aquamarine shrink-0" /><span class="flex-1 min-w-0 truncate font-mono text-[12.5px]">{{ toolName(job.name) || job.id }}</span
         ><span class="shrink-0 font-mono text-[12.5px]">{{ elapsed }}</span>

@@ -500,7 +500,7 @@ plugins:
 
 | 选项 | 默认 | 说明 |
 | --- | --- | --- |
-| `places` | `[]` | 只给这只生物的地方：`linux.docker`、`linux.wsl`、`linux.direct`、`android`、`windows.background`。空的就用设置里的。 |
+| `places` | `[]` | 只给这只生物的地方：`linux.docker`、`linux.wsl`、`linux.direct`、`android`、`windows.background`、`windows.seat`。空的就用设置里的。 |
 
 slash 命令 `/computer` 列出保留的桌面，`/computer reset` 让这只生物的桌面重新开始，
 `/computer delete <id>` 删除一个。请见[指南](../guides/computer-use.md)。

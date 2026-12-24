@@ -120,9 +120,15 @@ the launcher.
 Releases carry a `.deb`, an `.rpm` and an `.AppImage` for x64 and arm64 (the arm64 ones are
 built on Arm runners). They need WebKitGTK 4.1, so Ubuntu 22.04, Debian 12, Fedora 36 or later.
 
+The start script of the AppImage points `PYTHONHOME`, `LD_LIBRARY_PATH`, `PATH` and the GTK paths into
+the image. `src/os/image.rs` takes them back for everything the shell starts, and runs Python from a
+copy in `~/.kohakuterrarium/runtime/image`, which `kt` in a terminal and servers use after the app
+ended. An image is not installed, so it registers no menu entry, `kt://` or session files.
+
 The AppImage updates itself like the Windows and macOS builds. The `.deb` that Tauri writes is
 not released: `../linux/build_packages.py` makes the `.deb` and the `.rpm` from it, with the
-release unpacked, and apt or dnf updates them as a whole ([`../linux/README.md`](../linux/README.md)).
+release unpacked and the type of the session files, and apt or dnf updates them as a whole
+([`../linux/README.md`](../linux/README.md)).
 
 Those two carry `installed-by.json` beside `python/`: the launcher then runs the release of the
 package and leaves the versions of the home folder alone (`launcher/package_install.py`). The app

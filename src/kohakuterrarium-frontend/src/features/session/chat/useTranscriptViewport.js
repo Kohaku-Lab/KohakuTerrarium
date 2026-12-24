@@ -31,11 +31,10 @@ import {
   EMPTY_BATCH,
 } from "@/features/chat/transcript/chatHistoryExpand"
 import {
-  CHAT_RENDER_EXPAND_MESSAGE_LIMIT,
-  CHAT_RENDER_EXPAND_UNIT_BUDGET,
   CHAT_RENDER_MESSAGE_LIMIT,
   CHAT_RENDER_UNIT_BUDGET,
   chatViewState,
+  findRenderWindowStart,
   isTailRenderBudgetFull,
   useChatRenderWindow,
 } from "@/features/chat/transcript/chatRenderWindow"
@@ -59,6 +58,16 @@ const LOOKAHEAD_VIEWS = 2
 const LOOKAHEAD_MIN_PX = 800
 // The first fill leaves at least this many view heights of conversation, when there are that many.
 const FILL_VIEWS = 3
+// What is mounted when a conversation opens.
+const FIRST_ROWS = { unitBudget: 80, messageLimit: 12 }
+// What is mounted between two frames while the reader scrolls up.
+const SCROLL_ROWS = { unitBudget: 30, messageLimit: 4 }
+// Rows added at a time to a view at the end, while nothing else happens.
+const GROW_ROWS = 5
+// A computer that takes longer than this for them, twice, stops at `SLOW_ROWS`: the others are
+// mounted only when they are read.
+const GROW_MS = 25
+const SLOW_ROWS = { unitBudget: 250, messageLimit: 40 }
 // How often in a row an older page may be refused before a search for a message gives up.
 const READ_BACK_RETRIES = 3
 
@@ -110,7 +119,7 @@ export function useTranscriptViewport({
     restoreHistory,
     windowMessages,
     windowStart,
-  } = useChatRenderWindow(messages, () => scrollKey(), chatViewState(chat).windowStarts)
+  } = useChatRenderWindow(messages, () => scrollKey(), chatViewState(chat).windowStarts, FIRST_ROWS)
 
   const hasOlderHistory = computed(() =>
     tabKey.value ? !!chat.historyPageByTab?.[tabKey.value]?.hasOlder : false,
@@ -138,6 +147,34 @@ export function useTranscriptViewport({
   function isShort() {
     const el = viewportEl.value
     return !!el && shown && el.clientHeight > 0 && textEnd(el) < FILL_VIEWS * el.clientHeight
+  }
+
+  let slowSteps = 0
+  const isSlow = () => slowSteps > 1
+  /** How many rows above a view at the end can be mounted ahead of the reader. */
+  const canGrow = () => {
+    const list = messages.value
+    const ahead = findRenderWindowStart(list, list.length, isSlow() ? SLOW_ROWS : {})
+    return Math.max(0, windowStart.value - ahead)
+  }
+
+  function grow() {
+    const began = performance.now()
+    growTail(Math.min(GROW_ROWS, canGrow() || GROW_ROWS))
+    nextTick(() => {
+      // Reading the height has the new rows laid out.
+      if (viewportEl.value?.scrollHeight && performance.now() - began > GROW_MS) slowSteps += 1
+    })
+  }
+
+  /** Mount rows until a view at the end is full, before it is drawn. */
+  async function fillView() {
+    const el = viewportEl.value
+    const full = () => !shown || isHistoryMode.value || textEnd(el) >= el.clientHeight
+    while (el && viewportEl.value === el && windowStart.value > 0 && !full()) {
+      growTail(GROW_ROWS)
+      await nextTick()
+    }
   }
 
   // The view as last seen: its offset, the largest it could have, its size, and the first mounted row.
@@ -184,6 +221,7 @@ export function useTranscriptViewport({
           state?.hasOlder &&
           !state.pending &&
           !state.hasNewer &&
+          !isSlow() &&
           (processing.value || chat._controllerForTab(tabKey.value)?.isCurrent()) &&
           !isTailRenderBudgetFull(messages.value)
         )
@@ -192,10 +230,12 @@ export function useTranscriptViewport({
         !earlierFailed.value &&
         hasEarlier.value &&
         !chat.historyPageByTab?.[tabKey.value]?.hasNewer &&
-        (isShort() || (processing.value && !chat.historyHoldsNewestTurn(tabKey.value))),
+        (canGrow() > 0 ||
+          isShort() ||
+          (processing.value && !chat.historyHoldsNewestTurn(tabKey.value))),
       mountMore: () => {
-        if (!isShort() || windowStart.value === 0) return false
-        growTail()
+        if (windowStart.value === 0 || !(canGrow() || isShort())) return false
+        grow()
         return true
       },
       prefetch: () => chat.prefetchOlderHistory(tabKey.value),
@@ -209,6 +249,7 @@ export function useTranscriptViewport({
     canExpand: () => shown && isHistoryMode.value && !earlierFailed.value && hasEarlier.value,
     topDistance: lookahead,
     continuous: true,
+    between: (next) => requestAnimationFrame(next),
     captureAnchor: () => capturePrependAnchor(viewportEl.value),
     restoreAnchor: (anchor) => restorePrependAnchor(viewportEl.value, anchor),
     onBusy: (busy) => {
@@ -246,10 +287,7 @@ export function useTranscriptViewport({
     getViewportEl: () => viewportEl.value,
     getMessages: () => messages.value,
     getContext: () => `${scrollKey()}:${readingEpoch}`,
-    autoStep: {
-      unitBudget: CHAT_RENDER_EXPAND_UNIT_BUDGET,
-      messageLimit: CHAT_RENDER_EXPAND_MESSAGE_LIMIT,
-    },
+    autoStep: SCROLL_ROWS,
     manualStep: { unitBudget: CHAT_RENDER_UNIT_BUDGET, messageLimit: CHAT_RENDER_MESSAGE_LIMIT },
   })
 
@@ -547,6 +585,7 @@ export function useTranscriptViewport({
       nextTick(() => {
         if (viewportEl.value !== viewport) return
         forceScrollOnNextUpdate.value = !restorePosition()
+        fillView()
       })
     },
   }
@@ -627,6 +666,7 @@ export function useTranscriptViewport({
       nextTick(() => {
         if (next !== scope.value) return
         forceScrollOnNextUpdate.value = !restorePosition(next.instanceId, next.tab)
+        fillView()
       })
     },
     { immediate: true },

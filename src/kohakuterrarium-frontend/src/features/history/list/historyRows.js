@@ -85,6 +85,14 @@ export function machineOf(row) {
   return node === HOST ? "" : node
 }
 
+/** Where a session is besides this computer, in words of `t`: "on X", or "also on X" for a team with a part here; "". */
+export function machineText(row, t) {
+  const node = machineOf(row)
+  if (!node) return ""
+  const here = row.parts?.some((part) => !part.node_id || part.node_id === HOST)
+  return t(here ? "lab.rail.projects.alsoOnNode" : "lab.rail.projects.onNode", { node })
+}
+
 /** The machines a `historyRow` waits for or runs without, or "" when there is none or it does not say. */
 export function awayOn({ status, node, parts }) {
   if (status !== "away" && status !== "running") return ""

@@ -9,7 +9,7 @@
       <Segments :model-value="mode_" :options="MODES.map((m) => ({ id: m, label: t(`widget.search.mode.${m}`) }))" test-id="search-mode" @update:model-value="setMode" />
     </form>
     <div v-if="error" class="px-3 py-1 kt-text-caption text-coral">{{ error }}</div>
-    <SearchReading :reading="reading" :meaning="meaning" :found="!!results.length" class="shrink-0 px-3 py-1" />
+    <SearchReading :reading="reading" :meaning="meaning" :words-only="wordsOnly" :found="!!results.length" class="shrink-0 px-3 py-1" />
     <div class="flex-1 min-h-0 overflow-y-auto pb-2">
       <div v-if="!searched" class="px-3 py-4 text-center kt-text-caption text-warm-400">{{ t("widget.search.hint") }}</div>
       <div v-else-if="!results.length && !loading" class="px-3 py-4 text-center kt-text-caption text-warm-400">{{ t("widget.search.empty") }}</div>
@@ -48,7 +48,7 @@ const query = ref("")
 const mode_ = ref("auto")
 const inputEl = ref(null)
 const search = useHistorySearch(() => savedSessionName(ctx))
-const { results, loading, error, searched, reading, meaning } = search
+const { results, loading, error, searched, reading, meaning, wordsOnly } = search
 
 function formatScore(score) {
   return typeof score === "number" ? score.toFixed(2) : String(score)

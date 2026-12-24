@@ -4,9 +4,11 @@ from collections.abc import Callable
 from datetime import datetime, timezone
 from typing import Any
 
-from kohakuterrarium.llm.recovery.refusal import Refusal
 from kohakuterrarium.modules.output.base import BaseOutputModule
 from kohakuterrarium.modules.output.event import OutputEvent
+from kohakuterrarium.utils.deferred import deferred
+
+refusal_from = deferred("kohakuterrarium.utils.refusal:Refusal.of")
 
 # Its ``outage`` tells which service a creature waits for, None when it does not.
 OUTAGE_ACTIVITY = "service_outage"
@@ -107,8 +109,10 @@ class TurnObserver(BaseOutputModule):
             return
         if fails_turn(activity_type, metadata):
             self.outcome = "failed"
-            refusal = Refusal.of(metadata.get("refusal") or {})
-            self.service_failed = bool(metadata.get("passing") or refusal)
+            refusal = refusal_from(metadata.get("refusal") or {})
+            self.service_failed = bool(
+                metadata.get("passing") or refusal and not refusal.again
+            )
             self.why = (
                 refusal.plain() if refusal else str(metadata.get("error") or detail)
             )

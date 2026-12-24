@@ -37,7 +37,7 @@ from typing import Any, Protocol, runtime_checkable
 from kohakuterrarium.core.channel import ChannelMessage as _ChannelMessage
 from kohakuterrarium.core.jobs.job import running_jobs
 from kohakuterrarium.session.history.raw import UserMessageSelector
-from kohakuterrarium.terrarium.creature.model_names import model_names_read
+from kohakuterrarium.terrarium.creature.status_read import status_read
 from kohakuterrarium.terrarium.creature.naming import record_key
 from kohakuterrarium.terrarium.drive.service.service import DriveServiceMixin
 from kohakuterrarium.terrarium.drive.service.protocol import DriveServiceProtocol
@@ -636,7 +636,7 @@ class LocalTerrariumService(
     # === Topology / status reads ===
 
     async def list_creatures(self) -> tuple[CreatureInfo, ...]:
-        async with model_names_read(self._engine.list_creatures()):
+        async with status_read(self._engine.list_creatures()):
             return tuple(creature_to_info(c) for c in self._engine.list_creatures())
 
     async def get_creature_info(self, creature_id: str) -> CreatureInfo | None:
@@ -644,7 +644,7 @@ class LocalTerrariumService(
             creature = self._engine.get_creature(creature_id)
         except KeyError:
             return None
-        async with model_names_read([creature]):
+        async with status_read([creature]):
             return creature_to_info(creature)
 
     async def list_graphs(self) -> tuple[GraphTopology, ...]:
@@ -665,13 +665,13 @@ class LocalTerrariumService(
 
     async def creature_status(self, creature_id: str) -> dict[str, Any] | None:
         try:
-            async with model_names_read([self._engine.get_creature(creature_id)]):
+            async with status_read([self._engine.get_creature(creature_id)]):
                 return self._engine.status(creature_id)
         except KeyError:
             return None
 
     async def status_snapshot(self) -> dict[str, Any]:
-        async with model_names_read(self._engine.list_creatures()):
+        async with status_read(self._engine.list_creatures()):
             return self._engine.status()
 
     # === Lifecycle ===
@@ -711,7 +711,7 @@ class LocalTerrariumService(
         )
         if enroll:
             await self._engine.enroll_members(creature.graph_id)
-        async with model_names_read([creature]):
+        async with status_read([creature]):
             return creature_to_info(creature)
 
     async def remove_creature(
@@ -1185,7 +1185,7 @@ class LocalTerrariumService(
         # doesn't import studio.  Absent on remote services and tests
         # — the snapshot still works with default fields.
         meta_fn = getattr(self, "_meta_lookup", None)
-        async with model_names_read(self._engine.list_creatures()):
+        async with status_read(self._engine.list_creatures()):
             snap = _build_runtime_graph_snapshot_for(self._engine, meta_lookup=meta_fn)
         for graph in snap.get("graphs", []):
             graph.setdefault("node_id", self._node_id)

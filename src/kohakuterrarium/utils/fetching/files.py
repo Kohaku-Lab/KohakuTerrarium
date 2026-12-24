@@ -9,11 +9,12 @@ import zipfile
 from collections.abc import Callable
 from pathlib import Path
 
-import httpx
-
+from kohakuterrarium.utils.deferred import deferred_module
 from kohakuterrarium.utils.fetching.errors import FetchError
 
-TIMEOUT = httpx.Timeout(60.0, connect=20.0)
+httpx = deferred_module("httpx")
+
+WAIT_S, CONNECT_S = 60.0, 20.0
 # Seconds before each new try of a file that may be continued.
 PAUSES = (1.0, 2.0, 5.0, 10.0, 20.0)
 # Called with the bytes that are there.
@@ -22,7 +23,7 @@ Progress = Callable[[int], None]
 
 async def fetch_text(url: str) -> str:
     try:
-        async with httpx.AsyncClient(timeout=TIMEOUT, follow_redirects=True) as client:
+        async with _client() as client:
             answer = await client.get(url)
             answer.raise_for_status()
             return answer.text
@@ -87,7 +88,7 @@ async def _receive(url: str, part: Path, progress: Progress) -> None:
     if done:
         headers["Range"] = f"bytes={done}-"
     async with (
-        httpx.AsyncClient(timeout=TIMEOUT, follow_redirects=True) as client,
+        _client() as client,
         client.stream("GET", url, headers=headers) as answer,
     ):
         if answer.status_code == httpx.codes.REQUESTED_RANGE_NOT_SATISFIABLE:
@@ -156,5 +157,10 @@ def _link(root: Path, name: str, target: str) -> None:
         shutil.copy(place.parent / target, place)
 
 
-def _failed(url: str, exc: httpx.HTTPError) -> FetchError:
+def _client() -> "httpx.AsyncClient":
+    timeout = httpx.Timeout(WAIT_S, connect=CONNECT_S)
+    return httpx.AsyncClient(timeout=timeout, follow_redirects=True)
+
+
+def _failed(url: str, exc: Exception) -> FetchError:
     return FetchError(f"could not get {url}: {str(exc) or type(exc).__name__}")

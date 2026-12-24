@@ -243,7 +243,7 @@ export default {
   "settings.prefs.desktopAttentionHint": "비활성 kt app 창을 깜박이거나 강조합니다.",
   "settings.desktop.terminalTitle": "터미널 명령",
   "settings.desktop.terminalHint":
-    "이 앱의 런타임으로 어떤 터미널에서든 kt, kt-cli, kt-tui를 실행합니다.",
+    "이 앱의 런타임으로 어떤 터미널에서든 kt, kt-ui, kt-cli, kt-tui를 실행합니다.",
   "settings.desktop.terminalLocation": "{dir}에 설치됨",
   "settings.desktop.terminalReopen": "변경 사항을 적용하려면 새 터미널을 여세요.",
   "settings.desktop.terminalFailed": "터미널 명령을 변경할 수 없습니다.",
@@ -1362,7 +1362,8 @@ export default {
   "workspaceResume.viewHistory": "기록 보기",
   "workspaceResume.cancel": "취소",
   "workspaceResume.chooseFolder": "폴더 선택",
-  "workspaceResume.remotePathHint": "{node}에 있는 폴더를 입력하세요. 재개하기 전에 확인합니다.",
+  "workspaceResume.remotePathHint":
+    "{node}의 폴더를 나열할 수 없습니다. 거기에 있는 폴더의 경로를 입력하세요.",
   "workspaceResume.remotePathPlaceholder": "그 컴퓨터의 절대 폴더 경로",
 
   "common.clear": "지우기",
@@ -1695,6 +1696,7 @@ export default {
   "lab.rail.projects.loadFailed": "세션을 불러오지 못했습니다.",
   "lab.rail.projects.missing": "폴더를 찾을 수 없음",
   "lab.rail.projects.onNode": "{node}에 있음",
+  "lab.rail.projects.alsoOnNode": "{node}에도 있음",
   "lab.rail.projects.running": "{n}개 실행 중",
   "lab.rail.projects.sessions": "세션 {n}개",
   "lab.new.title": "새 세션",
@@ -1747,6 +1749,7 @@ export default {
   "lab.history.editSummary": "요약 편집…",
   "lab.history.summaryPrompt": "한 줄 요약 (비워 두면 자동으로 작성)",
   "lab.history.regenerate": "요약 다시 만들기",
+  "lab.history.summaryRefused": "모델이 요약을 쓰지 못해 KT가 대화에서 가져왔습니다.",
   "lab.history.saved": "저장됨",
   "lab.history.summary.user": "직접 작성",
   "lab.history.summary.llm": "모델이 작성",

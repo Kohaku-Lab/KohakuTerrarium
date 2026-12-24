@@ -1,5 +1,5 @@
 <template>
-  <section class="max-w-4xl mx-auto w-full px-8 py-6 tight:px-3 tight:py-3 flex flex-col gap-5 tight:gap-3">
+  <section class="max-w-4xl mx-auto w-full px-8 py-6 tight:px-4 tight:py-3 flex flex-col gap-5 tight:gap-3">
     <header class="flex items-start gap-4 tight:flex-col tight:gap-2">
       <div class="flex-1 min-w-0">
         <h2 class="kt-section-title kt-text-title font-semibold text-warm-800 dark:text-warm-100 tight:hidden">{{ title }}</h2>

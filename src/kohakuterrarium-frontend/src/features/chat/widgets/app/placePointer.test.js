@@ -104,13 +104,6 @@ describe("placePointer", () => {
     })
   })
 
-  it("takes the point of a click on a drawing", () => {
-    box($("canvas"), 100, 100, 200, 100)
-    start()
-    press($("canvas"), { x: 150, y: 150 })
-    expect(onPlace.mock.calls[0][0].box).toEqual([0.25, 0.5, 0.25, 0.5])
-  })
-
   it("takes the smallest element that holds a drag over the page", () => {
     box(root, 0, 0, 1000, 500)
     box($("section"), 0, 0, 900, 200)

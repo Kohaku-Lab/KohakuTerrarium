@@ -2,6 +2,7 @@
 the widgets that are one line beside the conversation."""
 
 import time
+from datetime import datetime, timedelta
 from types import SimpleNamespace
 
 import pytest
@@ -369,6 +370,50 @@ def test_a_told_line_stays_in_the_chat_and_never_cuts_a_running_reply(app):
     shown = "\n".join(app.screen())
     order = [shown.index(part) for part in ("ann left", "one two", "bob left")]
     assert order == sorted(order), shown
+
+
+def test_a_time_stands_only_where_the_conversation_paused_and_after_a_long_turn(app):
+    """The same for what is read from the history and for what is said now."""
+    app.inject({"resize": (80, 60)})
+    lines = Lines(app, inline=False)
+    noon = datetime.now().replace(hour=12, minute=0, second=0, microsecond=0)
+    noon -= timedelta(days=2)
+    turns = [
+        (noon, 95, "first"),
+        (noon + timedelta(minutes=3), 10, "soon"),
+        (noon + timedelta(minutes=40), 10, "paused"),
+        (noon + timedelta(days=1), 29, "next-day"),
+    ]
+    events = []
+    for number, (at, seconds, said) in enumerate(turns, 1):
+        for kind, after in (
+            ("user_input", 0),
+            ("processing_start", 0),
+            ("text", seconds),
+            ("processing_end", seconds),
+        ):
+            events.append(
+                {
+                    "type": kind,
+                    "event_id": len(events) + 1,
+                    "turn_index": number,
+                    "ts": at.timestamp() + after,
+                    "content": f"{said}{'-reply' if kind == 'text' else ''}",
+                }
+            )
+    replay(lines.view, events, dividers=False)
+    lines.view.render("user_message", "/status")
+    lines.view.render("user_message", "now")
+    lines.view.render("user_message", "and-now")
+    shown = " ".join(line for line in lines.screen().split("\n")).split()
+    days = [f"{at:%Y-%m-%d}" for at in (noon, noon + timedelta(days=1), datetime.now())]
+    words = [word for word in shown if word not in ("›", "●", "·", "│")]
+    assert words[:16] == [
+        *(days[0], "12:00", "first", "first-reply", "took", "1m35s"),
+        *("soon", "soon-reply", "12:40", "paused", "paused-reply"),
+        *(days[1], "12:00", "next-day", "next-day-reply", "/status"),
+    ]
+    assert words[16] == days[2] and words[18:20] == ["now", "and-now"]
 
 
 def test_a_rerun_shows_the_last_turns_before_its_message(app):

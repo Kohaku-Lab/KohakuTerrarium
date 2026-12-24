@@ -3,7 +3,8 @@
 ``kt run --task`` and the page both say what is wrong and what helps. The page leads
 to the provider in Settings, where the person enters the right key; back in the
 conversation the creature goes on with the message it has. Then the credit is used up:
-the box offers another model, and still says so after a reload.
+the box offers another model, and still says so after a reload. A web search without a
+key says so in its row, and its button leads to the place where the key is entered.
 
 The provider is a server of the test on this machine. Needs the built page, Playwright
 and a Chromium, as ``test_page.py``.
@@ -46,6 +47,8 @@ def test_a_person_goes_on_after_their_provider_said_no(tmp_path, browser):
         assert said.returncode == 1 and "Incorrect API key" in said.stderr
         assert re.search(r"kt(\.exe)?\b.* login acme", said.stderr), said.stderr
         assert "Error code" not in said.stderr
+        with (creature / "config.yaml").open("a", encoding="utf-8") as config:
+            config.write("tools: [{name: web_search, options: {backend: deepseek}}]\n")
 
         page = browser.new_page(viewport={"width": 1280, "height": 860}, locale="en-US")
         page.on("pageerror", lambda error: errors.append(str(error)))
@@ -85,6 +88,18 @@ def test_a_person_goes_on_after_their_provider_said_no(tmp_path, browser):
             for chat in provider.chats
         ]
         assert max(sum("Write the plan." in m for m in said) for said in users) == 1
+
+        provider.script.extend(
+            [Answer(call=("web_search", {"query": "vue"})), Answer("No search today.")]
+        )
+        composer.fill("What is new in Vue?")
+        composer.press("Enter")
+        page.get_by_text("No search today.").first.wait_for(timeout=SHOWN)
+        page.get_by_text("No key for DeepSeek is saved").first.click()
+        refused.locator("[data-action=refused-open]").last.click()
+        deepseek = page.locator("[data-place='provider:deepseek']")
+        deepseek.locator("[data-control^='key.edit']").wait_for(timeout=SHOWN)
+        page.go_back()
 
         provider.script.append(
             Answer(status=402, error={"message": "Insufficient Balance"})

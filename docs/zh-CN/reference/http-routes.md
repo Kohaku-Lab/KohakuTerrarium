@@ -271,7 +271,7 @@ tags:
 
 | Route | Purpose | Takes |
 |---|---|---|
-| `GET /api/files/browse` | Return browsable directories, with the caller's own folder first among the roots. | `?path` |
+| `GET /api/files/browse` | Return browsable directories, on this server with the caller's own folder first. | `?path, node` |
 | `POST /api/files/delete` | Delete a file, or a directory with all it holds. | `?node` `{path*}` |
 | `GET /api/files/find` | Find files below a folder by a part of their name, the best match first. | `?root*, query, node` |
 | `POST /api/files/mkdir` | Create a directory, including parent directories. | `?node` `{path*}` |
@@ -413,6 +413,7 @@ tags:
 | `GET /api/settings/computer/desks` |  | `?node` |
 | `DELETE /api/settings/computer/desks/{place}/{desk}` |  | `?node` |
 | `DELETE /api/settings/computer/places/{place}` | Delete all desks of a place and what was set up for it. | `?node` |
+| `POST /api/settings/computer/places/{place}/control` | Use a control that only this place has. | `?node` `{name*, value*}` |
 | `GET /api/settings/computer/places/{place}/licences` | The licences of others that have to be accepted before the place is set up. | `?node` |
 | `POST /api/settings/computer/places/{place}/set-up` | Begin to set a place up; `GET` tells its stage and how it ended. | `?node` `{accepted}` |
 | `GET /api/settings/config-files` | List whitelisted configuration files without blocking the event loop. |  |

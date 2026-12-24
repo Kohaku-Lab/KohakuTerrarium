@@ -644,6 +644,12 @@ WORDS = {
     "/computer [list] shows the desktops that are kept, /computer reset starts this creature's desktop over, /computer delete <id> removes one": (
         "/computer [list] zeigt die behaltenen Desktops, /computer reset beginnt den Desktop dieser Kreatur neu, /computer delete <id> entfernt einen"
     ),
+    (
+        "This desktop is yours and is not started over; sign it out in "
+        "Settings > Computer and browser."
+    ): (
+        "Dieser Desktop gehört dir und beginnt nicht von vorn; melde ihn in den Einstellungen unter „Computer und Browser“ ab."
+    ),
     "The next use starts a new desktop.": (
         "Beim nächsten Mal beginnt ein neuer Desktop."
     ),
@@ -666,5 +672,6 @@ WORDS = {
     "The service of {service} does not answer {who}.": "Der Dienst von {service} antwortet {who} nicht.",
     "Trying again at {time} ({nth} of {of}).": "Nächster Versuch um {time} ({nth} von {of}).",
     "Trying again at {time} (try {nth}).": "Nächster Versuch um {time} (Versuch {nth}).",
+    "The conversation could not be compacted; it is unchanged": "Das Gespräch ließ sich nicht verdichten; es ist unverändert",
     "The service answers again at {time}.": "Der Dienst antwortet wieder ab {time}.",
 }

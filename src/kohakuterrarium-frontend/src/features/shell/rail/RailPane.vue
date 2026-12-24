@@ -33,17 +33,17 @@
       </div>
       <RailAppSwitch class="shrink-0" />
 
-      <div class="flex-1 min-h-0 overflow-y-auto flex flex-col mr-[12px]">
+      <div class="flex-1 min-h-0 overflow-y-auto flex flex-col mr-3">
         <StudioRailNav v-if="inStudio" class="shrink-0" />
         <template v-else>
           <RailNav class="shrink-0" />
 
-          <div class="flex shrink-0 items-center gap-1 mx-2 mt-1" data-test="rail-view-switch">
+          <div class="flex shrink-0 items-center gap-1 ml-3 mt-1" data-test="rail-view-switch">
             <button type="button" class="flex-1 px-2 py-1 rounded kt-text-body font-medium" :class="railView === 'projects' ? 'bg-warm-300/60 dark:bg-warm-700 text-warm-800 dark:text-warm-200' : 'text-warm-600 dark:text-warm-400 hover:bg-warm-300/40 dark:hover:bg-warm-700/40'" :aria-pressed="railView === 'projects'" data-test="rail-view-projects" @click="setRailView('projects')">{{ t("lab.rail.view.projects") }}</button>
             <button type="button" class="flex-1 px-2 py-1 rounded kt-text-body font-medium" :class="railView === 'running' ? 'bg-warm-300/60 dark:bg-warm-700 text-warm-800 dark:text-warm-200' : 'text-warm-600 dark:text-warm-400 hover:bg-warm-300/40 dark:hover:bg-warm-700/40'" :aria-pressed="railView === 'running'" data-test="rail-view-running" @click="setRailView('running')">{{ t("lab.rail.view.running") }}<span v-if="railView !== 'running' && waiting.items.value.length" class="i-carbon-warning-alt inline-block align-[-2px] ml-1 text-amber" role="img" :aria-label="t('touch.lab.waiting')" data-test="rail-running-waits" /></button>
           </div>
 
-          <div class="shrink-0 mx-2 mt-1 border-t border-warm-200 dark:border-warm-700" />
+          <div class="shrink-0 ml-3 mt-1 border-t border-warm-200 dark:border-warm-700" />
 
           <UpdateLine class="shrink-0 mx-2 mt-1 rounded" />
           <RailProjects v-if="railView === 'projects'" />
@@ -54,8 +54,8 @@
       </div>
 
       <!-- Footer -->
-      <div class="mx-2 shrink-0 border-t border-warm-200 dark:border-warm-700" />
-      <div class="flex shrink-0 items-center gap-1 px-2 pt-1.5">
+      <div class="mx-3 shrink-0 border-t border-warm-200 dark:border-warm-700" />
+      <div class="flex shrink-0 items-center gap-1 px-1.5 pt-1.5">
         <button class="flex-1 min-w-0 flex items-center gap-2 px-1.5 py-1 rounded-md kt-text-body text-left hover:bg-warm-300/50 dark:hover:bg-warm-700/50" :class="tabs.activeId === 'settings' && !inStudio ? 'text-warm-800 dark:text-warm-200 font-medium' : 'text-warm-600 dark:text-warm-400'" data-test="rail-settings" @click="openShellTab({ kind: 'settings', id: 'settings' })"><span class="i-carbon-settings shrink-0" />{{ t("shell.quick.settings") }}<AuditCount class="ml-auto" /></button>
         <DesktopStatusChip icon-only class="w-7 h-7 rounded-md text-warm-600 dark:text-warm-400 hover:bg-warm-300/50 dark:hover:bg-warm-700/50" />
         <button v-if="auth.isAdmin" class="w-7 h-7 flex items-center justify-center rounded-md text-warm-600 dark:text-warm-400 hover:bg-warm-300/50 dark:hover:bg-warm-700/50" :title="t('shell.quick.admin')" data-test="rail-admin" @click="openShellTab({ kind: 'admin', id: 'admin' })"><span class="i-carbon-user-admin" /></button>
@@ -66,7 +66,7 @@
       </div>
       <div class="flex shrink-0 items-center justify-between gap-2 px-3 py-2">
         <button class="w-9 h-9 sm:w-5 sm:h-5 flex items-center justify-center text-warm-600 dark:text-warm-400 hover:text-warm-800 dark:hover:text-warm-200 rounded sm:rounded-none" :class="theme.dark ? 'i-carbon-sun' : 'i-carbon-moon'" :title="theme.dark ? t('shell.rail.themeToLight') : t('shell.rail.themeToDark')" @click="theme.toggle()" />
-        <button class="kt-text-micro uppercase tracking-wider text-warm-600 dark:text-warm-400 hover:text-warm-800 dark:hover:text-warm-200 px-2 py-1 rounded" :title="t('shell.rail.cycleLocale')" @click="cycleLocale">
+        <button class="kt-text-micro uppercase tracking-wider text-warm-600 dark:text-warm-400 hover:text-warm-800 dark:hover:text-warm-200 px-2 -mr-2 py-1 rounded" :title="t('shell.rail.cycleLocale')" @click="cycleLocale">
           {{ locale.current ?? "en" }}
         </button>
       </div>

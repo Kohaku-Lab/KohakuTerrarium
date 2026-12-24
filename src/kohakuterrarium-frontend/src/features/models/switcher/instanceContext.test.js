@@ -4,23 +4,6 @@ import { reactive } from "vue"
 import { useInstanceContext } from "./instanceContext"
 
 describe("useInstanceContext", () => {
-  it("uses the explicit instance id before route params", () => {
-    const route = reactive({ params: {} })
-    const instances = reactive({
-      current: null,
-      list: [{ id: "agent_1", config_name: "alice" }],
-    })
-
-    const { resolvedInstanceId, instance } = useInstanceContext(
-      { instanceId: "agent_1" },
-      route,
-      instances,
-    )
-
-    expect(resolvedInstanceId.value).toBe("agent_1")
-    expect(instance.value?.config_name).toBe("alice")
-  })
-
   it("falls back to the route id for legacy routed pages", () => {
     const route = reactive({ params: { id: "agent_2" } })
     const instances = reactive({

@@ -5,6 +5,8 @@ tags:
   - guides
   - deployment
   - mobile
+  - phone
+  - remote
 ---
 
 # Use from outside

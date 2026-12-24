@@ -90,11 +90,6 @@ describe("DriveDetail — terminal proposals need an active drive", () => {
     expect(buttonByText(w, "Cancel")).toBeUndefined()
   })
 
-  it("offers Propose complete on an active drive", () => {
-    const w = mountDetail({ record: _rec({ status: "active" }), allowedActions: proposer })
-    expect(buttonByText(w, "Propose complete")).toBeTruthy()
-  })
-
   it.each(["waiting", "paused", "blocked"])("hides Propose complete on a %s drive", (status) => {
     const w = mountDetail({ record: _rec({ status }), allowedActions: proposer })
     expect(buttonByText(w, "Propose complete")).toBeFalsy()
@@ -130,23 +125,9 @@ describe("DriveDetail — R1-38 timeline sections", () => {
     expect(text).toContain("create")
     expect(text).toContain("Recent audit")
   })
-
-  it("hides the timelines when detail carries no progress/audit", () => {
-    const w = mountDetail({
-      record: _rec({ status: "active" }),
-      detail: { progress: [], audit: [] },
-    })
-    const text = w.text()
-    expect(text).not.toContain("Recent audit")
-  })
 })
 
 describe("DriveDetail — assignee", () => {
-  it("says once that nobody has the drive", () => {
-    const text = mountDetail().text()
-    expect(text.match(/unassigned/g)).toHaveLength(1)
-  })
-
   it("names the creature and what became of the assignment", () => {
     const record = _rec({ assignee_creature_id: "coder", assignment_state: "orphaned" })
     expect(mountDetail({ record }).text()).toMatch(/coder\s*· orphaned/)

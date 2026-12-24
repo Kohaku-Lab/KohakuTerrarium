@@ -100,6 +100,16 @@ src/kohakuterrarium-frontend/src/
 `useNarrow(element, rem)`；会自己收起的侧栏用 `useSidePanel`。带 `kt-pane` 的页面把对话框和菜单放到 `body`：较旧的浏览器会把
 `position: fixed` 放在窗格里面。
 
+## 页面的对齐线
+
+对齐看的是画出来的东西，不是按钮看不见的空白：图标的笔画对齐上面文字的第一个字。手机上每个页面左右各有一条 16 px 的线。
+`scripts/page_lines/measure.py` 用 Chromium 打开页面，列出相差 2 到 12 px 的边缘，以及同一行里中线不一致的东西，
+并画在截图上。列出来的是值得看一眼的地方，不一定是错。
+
+```bash
+python scripts/page_lines/measure.py http://127.0.0.1:8001 --size 390 --click "[data-test=rail-settings]" --out page-lines
+```
+
 ## 几个里选一个
 
 用哪种样式，看清单会不会变长。两种都在 `design/choice/`，放不下时可以横向滑动，选中的用 `aria-pressed` 表示。
