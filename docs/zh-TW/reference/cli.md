@@ -908,7 +908,7 @@ Web server 的存取 token、使用者帳號與邀請。見[驗證](../guides/au
 
 ### `kt self-update`
 
-更新由 launcher 管理的安裝（安裝腳本或桌面 app）。用 pip 安裝的請用 pip 更新。見 [App update](../guides/app-update.md)。
+更新由 launcher 管理的安裝（安裝腳本或桌面 app）。用 pip 安裝的請用 pip 更新。用[套件管理工具](../guides/package-managers.md)安裝的，它會列出該執行的指令，並以 2 結束。見 [App update](../guides/app-update.md)。
 
 ```
 kt self-update [flags]

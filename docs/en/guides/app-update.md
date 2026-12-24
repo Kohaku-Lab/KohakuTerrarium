@@ -12,7 +12,7 @@ tags:
 The desktop app and the [one-line install](terminal-commands.md) update KohakuTerrarium by themselves:
 the launcher downloads a ready-made release for your system, checks it, puts it beside the version you
 have, and switches over at the next start. An install made with `pip`, `pipx` or `git` is updated with
-that tool instead.
+that tool instead, and one made with apt, dnf, winget or Homebrew by [that package manager](package-managers.md).
 
 An update runs no `pip`, `venv` or `git` on your machine.
 

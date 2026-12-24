@@ -35,6 +35,10 @@ At the end it opens `kt setup`, which connects a model and starts your first ses
 
 Builds exist for Linux x64 / arm64 (glibc 2.28 or newer: Debian 10, Ubuntu 20.04, RHEL 8 or later; not Alpine), macOS on Apple silicon, and Windows x64. On anything else, use pip.
 
+### With a package manager
+
+apt, dnf, winget and Homebrew work too: [Package managers](package-managers.md).
+
 ### With pip (to use KT from your own Python code)
 
 Using KohakuTerrarium as a Python library, or already managing your own environment? Install it with pip (only Python 3.12 and newer is tested):
