@@ -316,8 +316,8 @@ function minimapColor(node) {
 const REVEAL_PAD = 24
 const REVEAL_ZOOM = 0.85
 
-/** Bring the box `boxOf()` gives into view, large enough to read, with the smallest move. */
-async function reveal(boxOf) {
+/** Bring the box `boxOf()` gives into view, large enough to read, with the smallest move; up to `beside` more at its sides where it fits. */
+async function reveal(boxOf, beside = 0) {
   await nextTick()
   const box = boxOf()
   const canvas = rootEl.value?.getBoundingClientRect()
@@ -330,7 +330,8 @@ async function reveal(boxOf) {
     const at = start * now.zoom + offset + (span * (now.zoom - zoom)) / 2
     return Math.max(REVEAL_PAD, Math.min(at, size - REVEAL_PAD - span * zoom)) - start * zoom
   }
-  setViewport({ x: along(box.x, box.width, now.x, canvas.width), y: along(box.y, box.height, now.y, canvas.height), zoom }, { duration: 200 })
+  const more = Math.max(0, Math.min(beside, ((canvas.width - 2 * REVEAL_PAD) / zoom - box.width) / 2))
+  setViewport({ x: along(box.x - more, box.width + 2 * more, now.x, canvas.width), y: along(box.y, box.height, now.y, canvas.height), zoom }, { duration: 200 })
 }
 
 const size = () => ({ width: rootEl.value?.clientWidth || 0, height: rootEl.value?.clientHeight || 0 })

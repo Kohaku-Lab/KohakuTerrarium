@@ -1,7 +1,7 @@
 <template>
   <footer class="kt-tap kt-v2 kt-v2-chrome kt-v2-line shrink-0 px-4 py-2.5" :class="{ 'border-t': line }" data-test="viewer-resume-bar">
     <p v-if="resuming && resumeNote(t, name)" class="m-0 mb-2 text-center text-[13px] leading-[18px] text-warm-600 dark:text-warm-400" role="status" data-test="viewer-resume-note">{{ resumeNote(t, name) }}</p>
-    <button type="button" class="w-full min-h-12 px-4 rounded-xl border-0 bg-iolite text-white active:bg-iolite-shadow flex items-center justify-center gap-2 text-[15.5px] font-semibold disabled:opacity-60" :disabled="!meta || !!resuming" data-test="viewer-resume" @click="resume(row)"><span :class="resuming ? 'i-carbon-circle-dash animate-spin' : live ? 'i-carbon-chat' : 'i-carbon-play'" />{{ resuming ? resumeLabel(t, name) : t(live ? "common.open" : "common.resume") }}</button>
+    <button type="button" class="w-full min-h-12 px-4 rounded-xl border-0 bg-iolite text-white active:bg-iolite-shadow flex items-center justify-center gap-2 text-[15.5px] font-semibold" :class="meta ? '' : 'opacity-60'" :disabled="!meta || !!resuming" data-test="viewer-resume" @click="resume(row)"><span :class="resuming ? 'i-carbon-circle-dash animate-spin' : live ? 'i-carbon-chat' : 'i-carbon-play'" />{{ resuming ? resumeLabel(t, name) : t(live ? "common.open" : "common.resume") }}</button>
   </footer>
 </template>
 

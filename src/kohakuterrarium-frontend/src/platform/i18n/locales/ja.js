@@ -736,7 +736,6 @@ export default {
   "graph.section.members": "メンバー",
   "graph.summary.counts":
     "クリーチャー {creatures} · 作業中 {busy} · チャンネル {channels} · 配線 {wires}",
-  "graph.summary.hosts": "ホスト {n} 台",
   "graph.summary.sample": "サンプルデータ",
   "graph.summary.sampleData": "サンプル",
   "graph.summary.keys":
@@ -772,7 +771,7 @@ export default {
   "graph.toolbar.add": "追加",
   "graph.groupBy.auto": "グループ: 自動",
   "graph.groupBy.none": "グループ: なし",
-  "graph.groupBy.host": "グループ: ホスト",
+  "graph.groupBy.host": "グループ: マシン",
   "graph.groupBy.session": "グループ: セッション",
   "graph.layer.channels": "チャンネル",
   "graph.layer.wires": "配線",

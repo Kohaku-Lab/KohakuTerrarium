@@ -162,11 +162,11 @@ def _build_cluster_entry(
 ) -> dict[str, Any]:
     """Build the cluster graph entry from its member engine-graphs.
 
-    ``graph_id`` is the lexicographically-smallest member's id so the
-    same cluster keeps a stable identity across snapshots; members whose
-    machine is away or silent come after the others.
+    ``graph_id`` is the lexicographically-smallest member's id, the one
+    :func:`groups_of` names the cluster by, on whichever machine it is; members
+    whose machine is away or silent come after the others.
     """
-    present.sort(key=lambda member: (is_absent(index[member]), member))
+    present.sort(key=lambda member: (is_absent(index[member]), member[::-1]))
     primary_node, primary_gid = present[0]
     seen_creatures: set[str] = set()
     creature_ids: list[str] = []
@@ -203,6 +203,7 @@ def _build_cluster_entry(
                 # creature↔channel edge render (#150).
                 cdict = dict(cdict)
                 cdict["graph_id"] = primary_gid
+                cdict["home_node"] = cdict.get("home_node") or node_id
                 creature_dicts.append(cdict)
         for ch in g.get("channels", []) or []:
             name = ch.get("name") if isinstance(ch, dict) else str(ch)

@@ -354,6 +354,7 @@ onUnmounted(unlisten)
 }
 .kt-v2-transcript--narrow :deep(.kt-conversation-list) {
   max-width: none;
+  padding-inline: 0;
 }
 /* The rows of a channel set their own distances. */
 .kt-v2-transcript--room :deep(.kt-conversation-list) {

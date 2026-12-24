@@ -85,7 +85,7 @@ export default {
   "sessions.resumePhase.copying": "Sitzung wird kopiert",
   "sessions.resumePhase.migrating": "Sitzung wird umgestellt",
   "sessions.resumePhase.compacting": "Sitzung wird verdichtet",
-  "sessions.resumePhase.loading": "Kreaturen werden wiederhergestellt",
+  "sessions.resumePhase.loading": "Kreaturen werden geladen",
 
   "sessions.total": ({ count }) => `${count} ${count === 1 ? "Sitzung" : "Sitzungen"} insgesamt`,
   "sessions.prev": "Zurück",
@@ -1545,7 +1545,6 @@ export default {
   "graph.section.members": "Mitglieder",
   "graph.summary.counts": ({ creatures, busy, channels, wires }) =>
     `${creatures === 1 ? "1 Kreatur" : `${creatures} Kreaturen`} · ${busy} ${busy === 1 ? "arbeitet" : "arbeiten"} · ${channels === 1 ? "1 Kanal" : `${channels} Kanäle`} · ${wires === 1 ? "1 Verbindung" : `${wires} Verbindungen`}`,
-  "graph.summary.hosts": ({ n }) => (n === 1 ? "1 Host" : `${n} Hosts`),
   "graph.summary.sample": "Beispieldaten",
   "graph.summary.sampleData": "Beispiel",
   "graph.summary.keys":
@@ -1582,7 +1581,7 @@ export default {
   "graph.toolbar.add": "Hinzufügen",
   "graph.groupBy.auto": "Gruppe: automatisch",
   "graph.groupBy.none": "Gruppe: keine",
-  "graph.groupBy.host": "Gruppe: Host",
+  "graph.groupBy.host": "Gruppe: Maschine",
   "graph.groupBy.session": "Gruppe: Sitzung",
   "graph.layer.channels": "Kanäle",
   "graph.layer.wires": "Ausgaben",

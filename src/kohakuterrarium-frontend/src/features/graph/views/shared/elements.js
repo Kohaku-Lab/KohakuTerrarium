@@ -74,6 +74,8 @@ export function edgeElement(
     source,
     target,
     selected,
+    // A line never rises above the labels, whatever its nodes do.
+    zIndex: 0,
     markerEnd: e.layoutReverse && !both ? undefined : arrow,
     markerStart: both || e.layoutReverse ? arrow : undefined,
     data: {

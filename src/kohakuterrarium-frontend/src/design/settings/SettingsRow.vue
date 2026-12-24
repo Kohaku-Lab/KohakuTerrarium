@@ -6,7 +6,7 @@
       <slot name="detail" />
       <div v-if="status" class="kt-text-caption mt-1" :class="TONES[tone]" data-row-status>{{ status }}</div>
     </div>
-    <div v-if="$slots.default" class="shrink-0 flex items-center gap-2 max-md:flex-wrap"><slot /></div>
+    <div v-if="$slots.default" class="shrink-0 flex items-center gap-2 max-md:flex-wrap empty:hidden"><slot /></div>
   </div>
 </template>
 
