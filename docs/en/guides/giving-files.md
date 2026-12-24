@@ -29,7 +29,7 @@ Text you paste stays text, however long it is.
 | A picture (PNG, JPEG, GIF, WebP) | The picture, its name and place. One over 5 MB is made smaller first. Other kinds are turned into JPEG when the browser can draw them, and are named with their place otherwise. |
 | A picture, to a model that sees none | Its name and place. When you change to a model that sees pictures, that one gets the picture. |
 | A text, a table, code | The whole text up to 96 KB or 2,000 lines; of a longer one the beginning, and the creature reads on. |
-| A PDF of up to 20 pages | Its pages |
+| A PDF of up to 20 pages | The text of its pages, with the rows and columns of tables kept, and a picture of each page for a model that sees pictures |
 | A longer PDF | Its name, place and number of pages; the creature reads the pages it needs. |
 | A video, a sound | Its name, place and size. No model hears or watches it by itself; a creature with commands can work on the file. |
 | An archive, a program, any file over 10 MB | Its name, place and size |
