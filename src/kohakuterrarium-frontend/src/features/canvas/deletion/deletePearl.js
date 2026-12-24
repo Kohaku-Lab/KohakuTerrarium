@@ -1,43 +1,29 @@
-/** Delete one pearl after asking, with every version. */
+/** Delete one pearl with every version; the notice about it can take that back. */
 
-import { h } from "vue"
-import { ElMessage, ElMessageBox } from "element-plus"
-
-import DeletePearlQuestion from "@/features/canvas/deletion/DeletePearlQuestion.vue"
+import { deleteWithUndo } from "@/features/attention/deleteWithUndo"
+import { useNotificationsStore } from "@/features/attention/store/notifications"
 import "@/platform/i18n/deletionTexts"
 
 /**
- * Ask, then call `remove`. Resolves to whether the pearl is gone; says itself how it went.
- * `session` is what the user knows its session by, unless it is on screen.
+ * `remove` deletes it on the server; it, `back` and `onUndo` are called as `deleteWithUndo`
+ * says, and the caller hides the pearl before. `sessions` is how many it is deleted from.
  */
-export async function deletePearl(t, pearl, { session = "", remove }) {
-  const { title, creature, in_chat: inChat } = pearl
-  try {
-    await ElMessageBox.confirm(
-      h(DeletePearlQuestion, { title, creature, session, inChat }),
-      t("common.delete"),
-      {
-        type: "warning",
-        confirmButtonText: t("common.delete"),
-        cancelButtonText: t("common.cancel"),
-      },
-    )
-  } catch {
-    return false
-  }
-  let done
-  try {
-    done = await remove()
-  } catch (error) {
-    const { status, data } = error?.response || {}
-    // Somebody deleted it, or its session, meanwhile.
-    if (status === 404) return true
-    const text = data?.detail || error?.message || String(error)
-    ElMessage.error(t("pearl.delete.failed", { error: text }))
-    return false
-  }
-  const said = [t("pearl.delete.done")]
-  if (done?.node_waits) said.push(t("sessionDelete.machineWaits", { machine: done.node }))
-  ElMessage.success(said.join(" · "))
-  return true
+export function deletePearl(t, { title, in_chat: inChat }, { sessions = 1, remove, ...calls }) {
+  const name = title || t("pearl.name")
+  const about = [
+    sessions > 1 && t("pearl.delete.sessions", { n: sessions }),
+    inChat && t("pearl.delete.inChat"),
+  ]
+  deleteWithUndo({
+    name,
+    title: t("pearl.delete.done", { name }),
+    body: about.filter(Boolean).join("\n"),
+    ...calls,
+    async remove() {
+      const done = await remove()
+      if (!done?.node_waits) return
+      const body = t("sessionDelete.machineWaits", { machine: done.node })
+      useNotificationsStore().push({ level: "info", title: name, body })
+    },
+  })
 }
