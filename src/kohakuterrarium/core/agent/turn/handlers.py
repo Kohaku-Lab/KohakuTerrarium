@@ -4,6 +4,10 @@ import asyncio
 import json
 
 from kohakuterrarium.errors import AgentNotRunningError
+from kohakuterrarium.core.agent.model_room import (
+    follow_model_server,
+    tell_calls_as_text,
+)
 from kohakuterrarium.core.agent.turn.mid_turn import AgentMidTurnMixin
 from kohakuterrarium.core.agent.turn.output_wiring import (
     AgentOutputWiringMixin,
@@ -286,6 +290,7 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
         """Inner loop: run LLM → dispatch tools → collect feedback → repeat."""
         if self._mcp_start is not None and not self._interrupt_requested:
             await self._mcp_start.wait()
+        await follow_model_server(self)
         tries = self.outage.tries()
         # The text of an answer that broke off, while the next one goes on from it.
         begun: list[str] = []
@@ -310,6 +315,7 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
                 begun = [*begun, *round_result.text_output] if goes_on else []
                 continue
             tries.answered()
+            tell_calls_as_text(self)
             _add_round(said, round_result, goes_on=bool(begun))
             # Track the final round's text separately for output-wiring
             # emission (REPLACE each iteration — we want only the last round).

@@ -35,7 +35,9 @@ from kohakuterrarium.llm.recovery.request_budget import (
     effective_target,
     fit_request,
 )
+from kohakuterrarium.llm.room import room_of
 from kohakuterrarium.llm.scripted_model import refuse_real_provider
+from kohakuterrarium.llm.served import Served
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -226,8 +228,12 @@ class BaseLLMProvider:
     # A fork uses its origin's SDK client; closing the fork leaves it open.
     _borrowed_client: bool = False
 
-    # The context size that a refusal for length named; 0 until one did.
+    # The context size that a refusal for length named, or that the server of the
+    # model tells; 0 until one did.
     told_window: int = 0
+
+    # Whether the model takes no tools and writes its calls as text.
+    calls_in_text: bool = False
 
     # Configured whole-request byte target for inline images; ``None`` disables it.
     _request_max_bytes: int | None = None
@@ -280,6 +286,10 @@ class BaseLLMProvider:
         ]
         return plain, [*(tools or ()), *added]
 
+    async def learn_room(self) -> Served | None:
+        """Ask the server of the model how much context it gives; None for others."""
+        return None
+
     async def close(self) -> None:
         """No-op cleanup for providers without persistent resources."""
 
@@ -323,7 +333,9 @@ class BaseLLMProvider:
             return None
         if not rescued:
             return None
-        if current is not None and len(rescued) >= len(current):
+        # With a small context the system prompt became shorter instead.
+        shorter = room_of(self).small and current and rescued[0] != current[0]
+        if current is not None and len(rescued) >= len(current) and not shorter:
             logger.warning(
                 "overflow rescue did not shrink the conversation; ignoring",
                 rescued_messages=len(rescued),

@@ -67,6 +67,7 @@ class AgentToolsMixin(AgentRuntimeToolsMixin):
         """
         if (refusal := self._call_refusal(tool_call.name)) is not None:
             return failed_tool_task(tool_call.name, refusal)
+        self.registry.ask_for(tool_call.name)
         return await start_tool_task(
             self.executor,
             tool_call,

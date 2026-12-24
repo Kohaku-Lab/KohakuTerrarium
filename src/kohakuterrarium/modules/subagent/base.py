@@ -22,6 +22,7 @@ from kohakuterrarium.core.compact.window import (
 )
 from kohakuterrarium.core.conversation.conversation import Conversation
 from kohakuterrarium.core.conversation.context_snapshot import ContextSnapshot
+from kohakuterrarium.core.conversation.text_size import closer_tokens
 from kohakuterrarium.llm.media.reference import session_media_scope, store_media_scope
 from kohakuterrarium.core.jobs.executor import Executor
 from kohakuterrarium.core.jobs.job import USER_STOPPED
@@ -44,6 +45,7 @@ from kohakuterrarium.llm.cost import add_cost, call_cost, no_cost
 from kohakuterrarium.llm.message import ContentPart, ImagePart, TextPart
 from kohakuterrarium.llm.recovery.context_repair import ContextRepair
 from kohakuterrarium.llm.recovery.outage import passing_fault
+from kohakuterrarium.llm.room import enter_room, room_of
 from kohakuterrarium.llm.stream.closing import closed_after
 from kohakuterrarium.llm.tools.build import build_tool_schemas
 from kohakuterrarium.modules.plugin.base import (
@@ -116,13 +118,10 @@ class SubAgent:
         self.tool_format = tool_format
         self.plugins = plugin_manager
         self._plugin_manager = plugin_manager
-        self.compact_manager = compact_manager
-        if self.compact_manager is not None:
-            self.compact_manager._controller = self
-            self.compact_manager.on_used = self._count_tokens
-            self.compact_manager._llm = self.compact_manager._llm or self.llm
-            self.compact_manager._agent_name = config.name
-            self.compact_manager._plugins = plugin_manager
+        self.compact_manager: Any = None
+        # Makes one for a model that turns out to have a small context.
+        self.new_compact_manager: Callable[[LLMProvider], Any] = lambda llm: None
+        self._use_compact_manager(compact_manager)
 
         self.on_tool_activity: Any = None
         self.on_checkpoint: Any = None
@@ -158,6 +157,7 @@ class SubAgent:
         self.conversation = Conversation()
 
         self._measured_prompt: Any = None
+        self._sent_tools: Any = None
         self._wire_recovery()
 
         # Messages are admitted between turns without changing task completion semantics.
@@ -198,6 +198,26 @@ class SubAgent:
             tools=config.tools,
             tool_format=tool_format or "bracket",
         )
+
+    def _use_compact_manager(self, manager: Any) -> None:
+        self.compact_manager = manager
+        if manager is None:
+            return
+        manager._controller = self
+        manager.on_used = self._count_tokens
+        manager._llm = manager._llm or self.llm
+        manager._agent_name = self.config.name
+        manager._plugins = self._plugin_manager
+
+    async def _learn_room(self) -> None:
+        """Work for the context that the server of the model gives it now."""
+        if callable(learn := getattr(self.llm, "learn_room", None)):
+            await learn()
+        if self.compact_manager is not None:
+            self.compact_manager.follow_room(self.llm)
+        elif (manager := self.new_compact_manager(self.llm)) is not None:
+            self._use_compact_manager(manager)
+            self._wire_recovery()
 
     def _wire_recovery(self) -> None:
         """Keep the conversation in step with what the provider changes in a refused request."""
@@ -357,12 +377,14 @@ class SubAgent:
         self._setup_conversation(task)
         if self.on_checkpoint:
             self.on_checkpoint()
+        await self._learn_room()
 
         native_tool_schemas = None
         if self._is_native:
             native_tool_schemas = self._apply_tool_visibility(
                 build_tool_schemas(self.registry)
             )
+            self._sent_tools = native_tool_schemas
 
         while self.config.max_turns == 0 or self._turns < self.config.max_turns:
             if self._cancelled:
@@ -501,6 +523,7 @@ class SubAgent:
             if manager._llm is not old:
                 await release_forked_llm(manager._llm)
             manager.use_model(fork_llm(new), getattr(new, "_profile_max_context", 0))
+        await self._learn_room()
         if self._snapshot is not None:
             await old.close()
         else:
@@ -895,16 +918,22 @@ class SubAgent:
         They run at the same time, those that change shared state one after another.
         Each is reported as it ends: a stop later in the round loses none of them.
         """
-        in_order = asyncio.Lock()
+        in_order, room = asyncio.Lock(), room_of(self.llm).shared()
 
         async def run(call: ToolCallEvent) -> str | list[ContentPart]:
+            # Each call runs in a task of its own.
+            enter_room(room)
             tool = self.registry.get_tool(call.name)
             ordered = isinstance(tool, BaseTool) and not tool.is_concurrency_safe
             async with in_order if ordered else nullcontext():
                 content, change = await self._execute_tool(call)
             self._report_ended(call, content, change)
+            if room.round is not None:
+                room.round.end(closer_tokens(render_content_text(content)))
             return content
 
+        for _ in tool_calls if room.round is not None else ():
+            room.round.begin()
         return await asyncio.gather(*(run(call) for call in tool_calls))
 
     async def _execute_tool(

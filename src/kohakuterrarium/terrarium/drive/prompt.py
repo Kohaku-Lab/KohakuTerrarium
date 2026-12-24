@@ -8,8 +8,10 @@ prompt and arrive through event projections or status tools instead.
 from collections.abc import Awaitable, Callable
 from typing import Any
 
+from kohakuterrarium.core.tools.gate import all_put_aside
 from kohakuterrarium.modules.plugin.base import BasePlugin, PluginContext
 from kohakuterrarium.terrarium.drive.snapshot.snapshot import EnabledRegistrySnapshot
+from kohakuterrarium.terrarium.drive.tools.self_service import SELF_SERVICE_TOOL_NAMES
 
 # This contract stays kind-agnostic and bounded because registration-specific
 # guidance is appended separately.
@@ -67,6 +69,8 @@ class DriveRuntimePromptPlugin(BasePlugin):
         self._snapshot = snapshot
 
     def get_prompt_content(self, context: PluginContext) -> str | None:
+        if all_put_aside(context.host_agent, SELF_SERVICE_TOOL_NAMES):
+            return None
         parts: list[str] = [_GENERIC_CONTRACT]
         snapshot = self._snapshot
         if snapshot is not None:

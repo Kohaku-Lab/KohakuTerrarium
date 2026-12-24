@@ -46,8 +46,15 @@ MCP_MISSING = "mcp_missing"
 # The hook ``hook`` of the plugin ``plugin`` failed with ``error`` and did nothing.
 PLUGIN_FAILED = "plugin_failed"
 
+# The server ``program`` gives ``model`` only ``room`` tokens of context, where it could have
+# ``most``, 0 when it does not say. ``setting`` is what gives it more there.
+LITTLE_ROOM = "little_room"
+
+# ``model`` takes no tools where it runs, so KT has it write its calls as text.
+CALLS_AS_TEXT = "calls_as_text"
+
 # What each start of the creature may tell of again.
-AT_EACH_START = frozenset({MCP_MISSING, PLUGIN_FAILED})
+AT_EACH_START = frozenset({MCP_MISSING, PLUGIN_FAILED, LITTLE_ROOM, CALLS_AS_TEXT})
 
 # The working folder ``folder`` of the creature is not there.
 FOLDER_GONE = "folder_gone"
@@ -92,7 +99,8 @@ def _without_settled(events: list[dict]) -> list[dict]:
             if settled or (event["turn"], event["branch"]) not in asked:
                 continue
         if event.get("type") == FILE_NOTE and event.get("kind") in AT_EACH_START:
-            what = tuple(event.get(key) for key in ("server", "plugin", "hook"))
+            keys = ("kind", "server", "plugin", "hook")
+            what = tuple(event.get(key) for key in keys)
             if what in told:
                 continue
             told.add(what)
@@ -194,6 +202,18 @@ def file_note_text(note: dict) -> str:
             return (
                 f"The plugin {note['plugin']} failed in {note['hook']}, so it did "
                 f"nothing there: {why}"
+            )
+        case "little_room":
+            most = f" of the {note['most']:,} it can have" if note["most"] else ""
+            return (
+                f"{note['program']} gives {note['model']} only {note['room']:,} tokens "
+                f"of context{most}. KT leaves out what does not fit, so the creature "
+                f"knows less at a time. This gives it more: {note['setting']}"
+            )
+        case "calls_as_text":
+            return (
+                f"{note['model']} takes no tool calls where it runs, so KT has it write "
+                "them as text. That works less well than with a model that takes them."
             )
         case "folder_gone":
             return (

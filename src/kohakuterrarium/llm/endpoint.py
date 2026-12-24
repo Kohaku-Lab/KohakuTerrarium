@@ -6,6 +6,8 @@ from urllib.parse import urlsplit
 
 _NEAR_NAMES = (".local", ".lan", ".internal", ".home.arpa")
 _KNOCK_SECONDS = 2.0
+# Addresses that a network among one's own computers, such as Tailscale, gives out.
+_SHARED = ipaddress.ip_network("100.64.0.0/10")
 
 
 def is_local_endpoint(base_url: str) -> bool:
@@ -32,6 +34,7 @@ def is_local_endpoint(base_url: str) -> bool:
         or address.is_private
         or address.is_link_local
         or address.is_unspecified
+        or address in _SHARED
     )
 
 

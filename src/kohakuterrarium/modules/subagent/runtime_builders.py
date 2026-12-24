@@ -9,6 +9,7 @@ from kohakuterrarium.core.compact.config import CompactConfig, compact_config
 from kohakuterrarium.core.compact.manager import CompactManager
 from kohakuterrarium.core.loader import ModuleLoader
 from kohakuterrarium.llm.base import LLMProvider, fork_llm
+from kohakuterrarium.llm.room import room_of
 from kohakuterrarium.modules.plugin.base import PluginContext
 from kohakuterrarium.modules.subagent.base import SubAgent
 from kohakuterrarium.modules.subagent.config import SubAgentConfig
@@ -100,10 +101,11 @@ _COMPACT_DEFAULTS = {
 def build_compact_manager(
     config: SubAgentConfig, llm: LLMProvider
 ) -> CompactManager | None:
-    """Create a CompactManager for sub-agents that opt into compaction."""
-    if not config.compact:
+    """Create a CompactManager for a sub-agent that opts in, or has little context."""
+    room = room_of(llm)
+    if not config.compact and not room.small:
         return None
-    window = getattr(llm, "_profile_max_context", CompactConfig.max_tokens)
+    window = room.tokens or CompactConfig.max_tokens
     cm = CompactManager(compact_config(config.compact, window, **_COMPACT_DEFAULTS))
     # Beside the turns of the sub-agent, which reads the usage of its own provider.
     cm._llm = fork_llm(llm)

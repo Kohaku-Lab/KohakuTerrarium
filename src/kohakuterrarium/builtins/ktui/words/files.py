@@ -155,6 +155,27 @@ WORDS = {
         "이 크리처는 MCP 서버 ‘{server}’ 없이 작동합니다.",
         "Diese Kreatur arbeitet ohne den MCP-Server „{server}“.",
     ),
+    "{program} gives {model} only {room} tokens of context. KT leaves out what does not fit, so the creature knows less at a time. This gives it more: {setting}": (
+        "{program} 只給 {model} {room} Token 的上下文。放不下的 KT 會省略，所以這隻生物一次知道得比較少。這樣可以給它更多：{setting}",
+        "{program} 只给 {model} {room} Token 的上下文。放不下的 KT 会省略，所以这只生物一次知道得比较少。这样可以给它更多：{setting}",
+        "{program} は {model} に {room} トークンのコンテキストしか与えていません。入りきらないものは KT が省くため、このクリーチャーが一度に把握できることは少なくなります。増やす設定：{setting}",
+        "{program}이(가) {model}에 주는 컨텍스트는 {room} 토큰뿐입니다. 들어가지 않는 것은 KT가 빼므로 이 크리처가 한 번에 아는 것이 줄어듭니다. 늘리는 설정: {setting}",
+        "{program} gibt {model} nur {room} Token Kontext. Was nicht hineinpasst, lässt KT weg; die Kreatur weiß also weniger auf einmal. Damit bekommt es mehr: {setting}",
+    ),
+    "{program} gives {model} only {room} of the {most} tokens of context it can have. KT leaves out what does not fit, so the creature knows less at a time. This gives it more: {setting}": (
+        "{model} 最多可以有 {most} Token 的上下文，{program} 只給它 {room}。放不下的 KT 會省略，所以這隻生物一次知道得比較少。這樣可以給它更多：{setting}",
+        "{model} 最多可以有 {most} Token 的上下文，{program} 只给它 {room}。放不下的 KT 会省略，所以这只生物一次知道得比较少。这样可以给它更多：{setting}",
+        "{model} は {most} トークンのコンテキストを持てますが、{program} は {room} しか与えていません。入りきらないものは KT が省くため、このクリーチャーが一度に把握できることは少なくなります。増やす設定：{setting}",
+        "{model}은(는) 컨텍스트를 {most} 토큰까지 가질 수 있지만 {program}이(가) 주는 것은 {room}뿐입니다. 들어가지 않는 것은 KT가 빼므로 이 크리처가 한 번에 아는 것이 줄어듭니다. 늘리는 설정: {setting}",
+        "{program} gibt {model} nur {room} der {most} Token Kontext, die es haben kann. Was nicht hineinpasst, lässt KT weg; die Kreatur weiß also weniger auf einmal. Damit bekommt es mehr: {setting}",
+    ),
+    "{model} takes no tool calls where it runs, so KT has it write them as text. That works less well than with a model that takes them.": (
+        "{model} 在它執行的地方不接受工具呼叫，所以 KT 讓它用文字寫出呼叫。效果比不上能直接呼叫工具的模型。",
+        "{model} 在它运行的地方不接受工具调用，所以 KT 让它用文字写出调用。效果比不上能直接调用工具的模型。",
+        "{model} は今の実行環境ではツール呼び出しを受け付けないため、KT は呼び出しをテキストで書かせます。ツールに対応したモデルほどうまくは動きません。",
+        "{model}은(는) 실행되는 곳에서 도구 호출을 받지 않아 KT가 호출을 텍스트로 쓰게 합니다. 도구 호출을 받는 모델보다는 잘 작동하지 않습니다.",
+        "{model} nimmt dort, wo es läuft, keine Werkzeugaufrufe an. KT lässt es sie deshalb als Text schreiben. Das geht weniger gut als mit einem Modell, das sie annimmt.",
+    ),
     "The plugin “{plugin}” failed in {hook}, so it did nothing there.": (
         "外掛「{plugin}」在 {hook} 出錯，所以沒有起作用。",
         "插件“{plugin}”在 {hook} 出错，所以没有起作用。",

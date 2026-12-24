@@ -3,6 +3,7 @@
 import asyncio
 from collections.abc import Collection
 from copy import deepcopy
+from functools import partial
 from pathlib import Path
 from typing import Any, Callable
 
@@ -19,6 +20,7 @@ from kohakuterrarium.core.loader import ModuleLoader
 from kohakuterrarium.core.registry import Registry
 from kohakuterrarium.core.tools.output import truncate_text_utf8
 from kohakuterrarium.llm.base import LLMProvider
+from kohakuterrarium.llm.room import room_of
 from kohakuterrarium.modules.subagent.base import SubAgent, SubAgentJob, SubAgentResult
 from kohakuterrarium.modules.subagent.config import SubAgentConfig, SubAgentInfo
 from kohakuterrarium.modules.subagent.fork_policy import ForkToolPolicy
@@ -306,6 +308,7 @@ class SubAgentManager(SideConversationMixin, LiveChildrenMixin):
             subagent.on_tool_activity = _forward_activity
 
         subagent.on_note = self.on_note
+        subagent.new_compact_manager = partial(build_compact_manager, config)
 
         known = getattr(self._host_agent, "known_files", None)
         if snapshot is None:
@@ -485,7 +488,7 @@ class SubAgentManager(SideConversationMixin, LiveChildrenMixin):
             if job.subagent._audience == "controller" and result.output:
                 result.output, _ = truncate_text_utf8(
                     result.output,
-                    DEFAULT_MAX_OUTPUT,
+                    DEFAULT_MAX_OUTPUT.fitted(room_of(self.llm)),
                     tool_name=job.subagent.config.name,
                 )
             self._results[job_id] = result

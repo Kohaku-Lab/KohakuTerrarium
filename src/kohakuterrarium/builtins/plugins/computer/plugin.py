@@ -21,6 +21,7 @@ from kohakuterrarium.computer.access import COMPUTER_SERVICE
 from kohakuterrarium.computer.errors import PlaceUnavailableError
 from kohakuterrarium.computer.places.protocol import Desk, Place, steps_of, usual_key
 from kohakuterrarium.computer.settings import load_settings
+from kohakuterrarium.core.tools.gate import all_put_aside
 from kohakuterrarium.llm.model_registry import sees_pictures
 from kohakuterrarium.modules.plugin.base import (
     BasePlugin,
@@ -169,7 +170,7 @@ class ComputerPlugin(BasePlugin):
 
     def get_prompt_content(self, context: PluginContext) -> str | None:
         places = self.places()
-        if not places:
+        if not places or all_put_aside(context.host_agent, TOOL_NAMES):
             return None
         known = self.known()
         kinds = (f"- `{place}`: {known[place].features.about}" for place in places)

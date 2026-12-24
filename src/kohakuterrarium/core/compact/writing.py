@@ -5,6 +5,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
+from kohakuterrarium.llm.base import BaseLLMProvider
 from kohakuterrarium.llm.create import create_llm_from_profile_name
 from kohakuterrarium.core.compact.carry import carry_over
 from kohakuterrarium.core.compact.text import (
@@ -20,6 +21,7 @@ from kohakuterrarium.errors import LLMError
 from kohakuterrarium.llm.cost import add_cost, call_cost, identity
 from kohakuterrarium.llm.profiles.compact_model import compact_model_for
 from kohakuterrarium.llm.recovery.errors import ErrorClass, classify_openai_error
+from kohakuterrarium.llm.room import room_of
 from kohakuterrarium.utils.deferred import deferred, deferred_module
 from kohakuterrarium.utils.logging import get_logger
 
@@ -65,10 +67,12 @@ def own_writer(llm: Any, answer: int, window: int) -> Writer:
     chosen = getattr(llm, "_model_identity", None)
     name = getattr(chosen, "preset", None) or model
     name = f"{provider}/{name}" if provider and name else name
-    return Writer(llm, name, answer, window=window)
+    # One that refuses nothing would silently leave out what is too long.
+    room = summary_input_tokens(window, answer) if room_of(llm).small else 0
+    return Writer(llm, name, answer, room, window)
 
 
-def chosen_writer(name: str, answer: int, window: int, own: Any) -> Writer:
+async def chosen_writer(name: str, answer: int, window: int, own: Any) -> Writer:
     """The model ``name``, for a creature with ``window`` tokens of context.
 
     A summary it breaks off is refused unless ``own``, the creature's model, is the same.
@@ -77,7 +81,9 @@ def chosen_writer(name: str, answer: int, window: int, own: Any) -> Writer:
     """
     llm = create_llm_from_profile_name(name)
     whole = identity(llm) != identity(own)
-    own_window = _count(llm, "_profile_max_context")
+    if isinstance(llm, BaseLLMProvider):
+        await llm.learn_room()
+    own_window = room_of(llm).tokens
     limit = _count(getattr(llm, "config", None), "max_tokens")
     answer = min(answer, limit) if limit else answer
     if not own_window or own_window >= window:
@@ -136,7 +142,7 @@ class SummaryWriting:
         return await self._by(own, text)
 
     async def _by_chosen(self, name: str, text: str) -> str:
-        writer = chosen_writer(name, self._answer, self._window, self._own)
+        writer = await chosen_writer(name, self._answer, self._window, self._own)
         self._chosen, self._tried = writer.llm, identity(writer.llm)
         try:
             summary = await self._by(writer, text)

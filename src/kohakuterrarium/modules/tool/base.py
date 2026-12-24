@@ -10,6 +10,7 @@ from typing import Any, ClassVar, Protocol, runtime_checkable
 
 from kohakuterrarium.builtin_skills import get_builtin_tool_doc
 from kohakuterrarium.llm.message import ContentPart, TextPart
+from kohakuterrarium.llm.room import Room, current_room
 from kohakuterrarium.modules.ui_owner import UIOwnerMixin
 from kohakuterrarium.modules.tool.identity import own_schema, takes_builtin_doc
 from kohakuterrarium.modules.tool.media_policy import MediaPolicy
@@ -40,8 +41,18 @@ class DefaultMaxOutput(int):
     An asked-for limit is an ordinary number.
     """
 
+    def fitted(self, room: Room | None = None) -> "DefaultMaxOutput":
+        """This limit for ``room``, else for that of the model that runs the tool now."""
+        room = room or current_room()
+        limit = room.of(self)
+        if room.round is not None:
+            share = room.round.share * int(DEFAULT_MAX_OUTPUT) // OUTPUT_TOKENS
+            limit = min(limit, share)
+        return DefaultMaxOutput(limit)
 
-# About 25,000 tokens of English.
+
+# The tokens that :data:`DEFAULT_MAX_OUTPUT` holds for.
+OUTPUT_TOKENS = 25_000
 DEFAULT_MAX_OUTPUT = DefaultMaxOutput(96 * 1024)
 
 
@@ -403,8 +414,8 @@ class BaseTool(UIOwnerMixin):
     def output_limit(self) -> int:
         """Bytes of text that a result may hold; 0 for any number."""
         limit = self.config.max_output
-        if self.printed_limit and isinstance(limit, DefaultMaxOutput):
-            return DefaultMaxOutput(self.printed_limit)
+        if isinstance(limit, DefaultMaxOutput):
+            return DefaultMaxOutput(self.printed_limit or limit).fitted()
         return limit
 
     def only_reads(self, args: dict[str, Any]) -> bool:
