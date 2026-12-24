@@ -6,10 +6,10 @@ from typing import Any
 from mcp.types import CallToolResult, TextContent, Tool
 from starlette.types import Scope
 
-from kohakuterrarium.api.remote_access.agents.paths import AGENT_SCOPE_KEY
 from kohakuterrarium.api.remote_access.agents.store import Agent
 from kohakuterrarium.api.remote_access.agents.tools.manager import Managers
 from kohakuterrarium.api.remote_access.agents.tools.screen import AgentScreen
+from kohakuterrarium.mcp_server.records import CALLER_SCOPE_KEY
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -29,7 +29,7 @@ class Extras:
         return self._screens[agent.id]
 
     async def list(self, scope: Scope) -> list[Tool]:
-        agent = self._find(scope[AGENT_SCOPE_KEY])
+        agent = self._find(scope[CALLER_SCOPE_KEY])
         if agent is None:
             return []
         tools = self._screen(agent).tools() if agent.screen else []
@@ -45,7 +45,7 @@ class Extras:
     async def call(
         self, scope: Scope, name: str, arguments: dict[str, Any]
     ) -> CallToolResult | None:
-        agent = self._find(scope[AGENT_SCOPE_KEY])
+        agent = self._find(scope[CALLER_SCOPE_KEY])
         if agent is None:
             return None
         if name.startswith("computer_"):

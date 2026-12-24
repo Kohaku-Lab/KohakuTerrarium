@@ -14,7 +14,7 @@
         </button>
         <button class="nodrag kt-graph-more" :title="t('graph.menu.more')" @click.stop="openMenu($event, id)"><span class="i-carbon-overflow-menu-horizontal" /></button>
       </div>
-      <div class="text-[11px] font-mono text-warm-500">{{ t("graph.group.counts", { n: g.creatureIds.length, busy: g.busy }) }}</div>
+      <div class="kt-graph-text-line font-mono text-warm-500">{{ t("graph.group.counts", { n: g.creatureIds.length, busy: g.busy }) }}</div>
       <div class="flex gap-0.5 overflow-hidden">
         <span v-for="s in statusDots" :key="s.key" class="w-1.5 h-1.5 rounded-full shrink-0" :class="s.dot" :title="t(statusKey(s.status))" />
       </div>

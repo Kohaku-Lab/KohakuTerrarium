@@ -32,6 +32,7 @@ from tests.helpers import fake_tunnel_client
 from tests.helpers.fake_computer import FakePlace
 from tests.helpers.fake_internet import FakeInternet, name_known
 from tests.helpers.fake_tunnel_programs import about, launcher
+from tests.helpers.waiting import wait_until
 
 pytestmark = pytest.mark.timeout(240)
 
@@ -175,6 +176,44 @@ async def _reads(session, name="notes.txt", folder="project"):
     return answer.content[0].text
 
 
+async def _starts_beating(session, folder, name):
+    """Leave a command behind that lengthens a file all the time; returns the file."""
+    code = f"""import time
+while True:
+    with open({name!r}, "a") as beats:
+        beats.write(".")
+    time.sleep(0.02)
+"""
+    asked = {"code": code, "run_in_background": True, "workspace_id": "project"}
+    assert not (await session.call_tool("python", asked)).isError
+    file = folder / name
+    await wait_until(file.exists)
+    return file
+
+
+async def _job(session, tool, **arguments):
+    """What a job tool answers; asking about a job is never a failure here."""
+    asked = {**arguments, "workspace_id": "project"}
+    answer = await session.call_tool(tool, asked)
+    assert not answer.isError, answer.content
+    return answer.structuredContent
+
+
+async def _sees_only_that_others_work(session, others):
+    """One agent beside another whose first job runs and whose second one is over."""
+    runs, over = others
+    listed = await _job(session, "job_status")
+    assert not {job["job_id"] for job in listed["jobs"]} & {runs, over}
+    (line,) = listed["jobs_of_others"]
+    assert runs in line and line.startswith("python") and "of another agent" in line
+    for tool in ("job_status", "job_wait", "job_promote"):
+        for job_id in others:
+            told = await _job(session, tool, job_id=job_id)
+            assert "of another agent" in told["message"]
+            assert not {"output", "error", "promoted"} & set(told)
+            assert "the answer" not in str(told)
+
+
 async def _is_out(computer, address, sign_in=None):
     """Whether an agent gets nowhere; a sign-in is sent back without a code."""
     with pytest.raises(BaseException) as failed:
@@ -273,14 +312,45 @@ async def test_agents_come_in_work_are_removed_and_find_kt_again(tmp_path, monke
             assert "by Claude" in await _reads(script, "new.txt")
         assert computer.asked == 0
 
-        # Removed: out at once, and in again only through a new answer.
+        # Removed: out at once with the command it left running, and in again only
+        # through a new answer. What another agent started goes on.
+        async with computer.agent(address, computer.signs_in(address, claude)) as one:
+            its = await _starts_beating(one, project, "claude.txt")
+            says = {"code": "print('the answer')", "workspace_id": "project"}
+            await one.call_tool("python", says)
+            jobs = (await _job(one, "job_status"))["jobs"][-2:]
+            assert [job["state"] for job in jobs] == ["running", "done"]
+            assert "the answer" in jobs[1]["output"]
+            jobs = [job["job_id"] for job in jobs]
+        async with computer.agent(key["address"]) as script:
+            await _sees_only_that_others_work(script, jobs)
+            other = await _starts_beating(script, project, "script.txt")
         rows = {a["name"]: a for a in (await computer.agents())["agents"]}
         await computer.ask("DELETE", f"/agents/{rows['Claude']['id']}")
+        ended, goes_on = its.stat().st_size, other.stat().st_size
+        await wait_until(lambda: other.stat().st_size > goes_on + 20)
+        assert its.stat().st_size == ended
         refused = computer.signs_in(address, claude, allow=False)
         assert await _is_out(computer, address, refused)
         assert computer.asked == 1
         async with computer.agent(key["address"]) as script:
             assert "by Claude" in await _reads(script, "new.txt")
+            # Nothing is left of the other one's jobs, and its own are all there.
+            listed = await _job(script, "job_status")
+            assert "jobs_of_others" not in listed
+            assert "running" in [job["state"] for job in listed["jobs"]]
+            for job_id in jobs:
+                asked = {"job_id": job_id, "workspace_id": "project"}
+                assert (await script.call_tool("job_status", asked)).isError
+            # What is in the way may be stopped by whoever it stands in the way of.
+            (busy,) = [j["job_id"] for j in listed["jobs"] if j["state"] == "running"]
+            new = await computer.ask("POST", "/agents/keys", {"name": "Helper"})
+            async with computer.agent(new["address"]) as helper:
+                await _job(helper, "job_cancel", job_id=busy)
+            await _job(script, "job_wait", job_id=busy)
+            stopped = await _job(script, "job_status", job_id=busy)
+            assert stopped["state"] == "cancelled"
+            await computer.ask("DELETE", f"/agents/{new['id']}")
         await computer.ask("DELETE", f"/agents/{key['id']}")
         assert await _is_out(computer, key["address"])
 

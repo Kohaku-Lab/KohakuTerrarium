@@ -48,6 +48,7 @@ import { useClusterStore } from "@/features/cluster/store/cluster"
 import { useNodeProcessStore } from "@/features/cluster/store/nodeProcess"
 import { useConversationsStore } from "@/features/shell/store/conversations"
 import { useInstancesStore } from "@/features/shell/store/instances"
+import { useShellKind } from "@/platform/device/useShellKind"
 import { useHostsStore } from "@/platform/hosts/hosts"
 import { getRuntimeScope } from "@/platform/scope/runtimeScope"
 import { useLocaleStore } from "@/platform/i18n/locale"
@@ -3304,6 +3305,8 @@ const _chatStoreOptions = {
     _addTab(key) {
       if (!this.tabs.includes(key)) {
         this.tabs.push(key)
+        // A new tab starts empty and unread: showing it reads its history.
+        this._dropHistoryController(key)
         this._setMessages(key, [])
       }
       // When groups are active, also drop the tab into the focused
@@ -3582,6 +3585,8 @@ const _chatStoreOptions = {
       if (this._browsedBranchByTab[tab] && branchView && Object.keys(branchView).length)
         payload.branch_view = { ...branchView }
       if (viewing) payload.viewing = viewing
+      // Which side of KT it came from, for its record.
+      payload.by = useShellKind().byFinger.value ? "phone" : "page"
       // The server answers a command that has no route of its own from here.
       if (slashCommand) payload.language = useLocaleStore().locale
       if ((!connected && !held) || away) return this._sendWithoutChat(tab, msg, payload)

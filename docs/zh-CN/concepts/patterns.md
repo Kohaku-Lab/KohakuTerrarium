@@ -15,25 +15,34 @@ tags:
 
 ## 1. 用 tool + trigger 做群聊
 
-**怎么组成：** 一只生物有 `send_message` tool。另一只生物有 `ChannelTrigger`，监听同一个 channel 名称。当前者送出消息时，后者就会用 `channel_message` event 被唤醒。
+**怎么组成：** 同一张[图](glossary.md#graph--图)里的生物都监听同一个频道，可以发言的在 `can_send` 里列出它。其中一只调用 `send_channel` 时，其他每个监听者都会被一个 `channel_message` event 唤醒。
 
-**为什么能这样用：** channel 本质上就是具名队列。tool 往里写；trigger 从里读。两个模块彼此都不知道对方的存在。
+**为什么能这样用：** 频道是广播：每个监听者都收到每一条消息，谁也不会把消息从别人那里拿走。tool 负责送出，每个监听者身上的 `ChannelTrigger` 负责接收，两边都不知道对方的存在。`listen:` 会放好那个 trigger，而引擎里的每只生物本来就有 `send_channel`。
 
-**什么时候适合用：** 你想要横向多 agent 系统，但又不想引入 `terrarium.yaml` 那套机制；或者发送端是否要送出消息，本身就是条件式决策（批准 vs. 修改、保留 vs. 丢弃）。
+**什么时候适合用：** 要不要发言是条件式的决定（批准 vs. 修改、回答 vs. 沉默），或者同一条消息要让不止一只生物听到。
 
 **最小示例：**
 
 ```yaml
-# creature_a
-tools:
-  - name: send_message
-
-# creature_b
-triggers:
-  - type: channel
-    options:
-      channel: chat
+# terrarium.yaml
+terrarium:
+  name: chat_room
+  creatures:
+    - name: writer
+      base_config: "@kt-biome/creatures/general"
+      channels:
+        listen:   [chat]
+        can_send: [chat]
+    - name: reviewer
+      base_config: "@kt-biome/creatures/general"
+      channels:
+        listen:   [chat]
+        can_send: [chat]
+  channels:
+    chat: "大家说话的地方"
 ```
+
+生物写在自己回答里的字只留在它自己的对话。只有 `send_channel` 会把消息放进频道。
 
 ## 1b. 用 output wiring 做确定性的 pipeline 边
 

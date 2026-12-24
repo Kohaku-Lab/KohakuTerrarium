@@ -814,7 +814,7 @@ kt web [flags]
 |---|---|---|---|
 | `--host` | str | `127.0.0.1` | Bind host. |
 | `--port` | int | `8001` | Bind port. Auto-increments if busy. |
-| `--dev` | flag | (none) | API-only (serve frontend separately via `vite dev`). |
+| `--dev` | flag | (none) | Start without a built page (run `vite dev` separately). |
 | `--log-level` | as `kt run` | | |
 
 ### `kt app`
@@ -849,7 +849,7 @@ kt serve start [flags]
 |---|---|---|---|
 | `--host` | str | `127.0.0.1` | Bind host. |
 | `--port` | int | `8001` | Bind port. |
-| `--dev` | flag | (none) | API only, as `kt web`. |
+| `--dev` | flag | (none) | As `kt web`. |
 | `--log-level` | as `kt run` | | |
 | `-f`, `--foreground` | flag | (none) | Run in this terminal instead of detaching. `status` and `stop` find it there too. |
 | `--no-resume` | flag | (none) | Do not restore the sessions that were running when the server last stopped. |

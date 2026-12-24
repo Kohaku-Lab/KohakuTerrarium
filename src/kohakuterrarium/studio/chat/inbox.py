@@ -121,6 +121,13 @@ class Inbox:
             if heard.key == key:
                 heard.handed = heard.begun = True
 
+    def read(self) -> None:
+        """The creature has read all that its session has."""
+        for heard in self._record.heard:
+            place = self._record.place(heard.place)
+            if heard.begun and place is not None:
+                place.has_read(heard.messages[-1]["id"])
+
     def ended(self, *, failed: bool, with_user: bool = True) -> None:
         """A turn is over; one ``with_user`` answered everything that had begun."""
         for heard in [h for h in self._record.heard if h.begun and h.handed]:

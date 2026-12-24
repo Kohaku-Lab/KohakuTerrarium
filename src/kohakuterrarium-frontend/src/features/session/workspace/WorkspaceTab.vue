@@ -1,6 +1,6 @@
 <template>
   <div class="kt-v2-canvas h-full flex min-h-0" data-test="v2-workspace">
-    <div v-if="filesOpen" class="relative shrink-0 flex min-h-0" :style="{ width: `${files.width.value}px` }" data-test="v2-ws-files">
+    <div v-if="filesOpen" class="relative min-w-40 flex min-h-0" :style="{ width: `${files.width.value}px` }" data-test="v2-ws-files">
       <FileColumn class="kt-v2-panel kt-v2-edge flex-1 min-w-0 border-r" @collapse="setFiles(false)" @open-file="onOpenFile" @open-diff="onOpenDiff" />
       <div class="kt-v2-grip -right-[5px]" :class="{ 'is-dragging': files.dragging.value }" :title="t('ws.resize')" data-test="v2-ws-files-grip" @pointerdown="files.startDrag" @dblclick="files.reset" />
     </div>
@@ -9,9 +9,9 @@
       <span class="i-carbon-folder" />
     </button>
 
-    <EditorColumn ref="editorEl" class="kt-v2-canvas flex-1" @ask="setChat(true)" />
+    <EditorColumn ref="editorEl" class="kt-v2-canvas flex-1 !min-w-48" @ask="setChat(true)" />
 
-    <section v-if="chatOpen" class="kt-v2-canvas kt-v2-edge relative shrink-0 min-h-0 flex flex-col border-l" :style="{ width: `${chat.width.value}px` }" data-test="v2-ws-chat">
+    <section v-if="chatOpen" class="kt-v2-canvas kt-v2-edge relative min-w-60 min-h-0 flex flex-col border-l" :style="{ width: `${chat.width.value}px` }" data-test="v2-ws-chat">
       <div class="kt-v2-grip -left-[5px]" :class="{ 'is-dragging': chat.dragging.value }" :title="t('ws.resize')" data-test="v2-ws-chat-grip" @pointerdown="chat.startDrag" @dblclick="chat.reset" />
       <header class="kt-v2-panel kt-v2-line h-10 shrink-0 flex items-center gap-2 px-3 border-b kt-text-body font-medium text-warm-700 dark:text-warm-200">
         <span class="i-carbon-chat" />

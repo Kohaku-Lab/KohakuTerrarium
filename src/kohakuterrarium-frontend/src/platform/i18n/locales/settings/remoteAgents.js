@@ -88,6 +88,8 @@ export default {
       "It sees every session, starts and stops creatures, writes to them and answers their questions.",
     "remote.agents.refresh":
       "After a change here, refresh the tools of KT in ChatGPT or Claude, otherwise it does not see it.",
+    "remote.agents.chatgpt.plans":
+      "Certain on ChatGPT Business, Enterprise and Edu. On other plans, press + and look: without “Add custom MCP server” your account cannot do it yet, and no setting has to be searched for.",
     "remote.agents.chatgpt.1":
       "Open chatgpt.com/plugins, press + and choose “Add custom MCP server”.",
     "remote.agents.chatgpt.2":
@@ -180,6 +182,8 @@ export default {
     "remote.agents.manage.hint":
       "看得到所有工作階段，能啟動和停止生物、傳訊息給它們、回答它們的問題。",
     "remote.agents.refresh": "改了之後，要在 ChatGPT 或 Claude 裡重新整理 KT 的工具，它才看得到。",
+    "remote.agents.chatgpt.plans":
+      "ChatGPT 商務、企業和教育方案確定能用。其他方案按 + 看看：沒有「Add custom MCP server」，就是你的帳號還不能用，不用到設定裡找。",
     "remote.agents.chatgpt.1": "打開 chatgpt.com/plugins，按 +，選「Add custom MCP server」。",
     "remote.agents.chatgpt.2": "填一個名稱，例如 KT，把上面的網址貼到「Server URL」。",
     "remote.agents.chatgpt.3":
@@ -269,6 +273,8 @@ export default {
     "remote.agents.manage": "管理 KT",
     "remote.agents.manage.hint": "看得到所有会话，能启动和停止生物、给它们发消息、回答它们的问题。",
     "remote.agents.refresh": "改了之后，要在 ChatGPT 或 Claude 里刷新 KT 的工具，它才看得到。",
+    "remote.agents.chatgpt.plans":
+      "ChatGPT 商务、企业和教育方案确定能用。其他方案按 + 看看：没有「Add custom MCP server」，就是你的账号还不能用，不用到设置里找。",
     "remote.agents.chatgpt.1": "打开 chatgpt.com/plugins，按 +，选「Add custom MCP server」。",
     "remote.agents.chatgpt.2": "填一个名称，例如 KT，把上面的网址贴到「Server URL」。",
     "remote.agents.chatgpt.3":
@@ -370,6 +376,8 @@ export default {
       "すべてのセッションを見て、クリーチャーを起動・停止し、メッセージを送り、質問に答えます。",
     "remote.agents.refresh":
       "変更したら、ChatGPT や Claude で KT のツールを更新してください。更新するまで反映されません。",
+    "remote.agents.chatgpt.plans":
+      "ChatGPT の Business、Enterprise、Edu プランでは確実に使えます。ほかのプランでは + を押して確かめてください。「Add custom MCP server」がなければ、そのアカウントではまだ使えません。設定を探す必要はありません。",
     "remote.agents.chatgpt.1":
       "chatgpt.com/plugins を開き、+ を押して「Add custom MCP server」を選びます。",
     "remote.agents.chatgpt.2":
@@ -473,6 +481,8 @@ export default {
     "remote.agents.manage.hint":
       "모든 세션을 보고 크리처를 시작하고 멈추며 메시지를 보내고 질문에 답합니다.",
     "remote.agents.refresh": "바꾼 뒤에는 ChatGPT나 Claude에서 KT의 도구를 새로 고쳐야 반영됩니다.",
+    "remote.agents.chatgpt.plans":
+      "ChatGPT Business, Enterprise, Edu 요금제에서는 확실히 됩니다. 다른 요금제에서는 +를 눌러 보세요. ‘Add custom MCP server’가 없으면 그 계정에서는 아직 안 되며, 설정에서 찾을 필요는 없습니다.",
     "remote.agents.chatgpt.1":
       "chatgpt.com/plugins 를 열고 +를 눌러 ‘Add custom MCP server’를 고릅니다.",
     "remote.agents.chatgpt.2": "이름(예: KT)을 적고 위 주소를 ‘Server URL’에 붙여넣습니다.",
@@ -580,6 +590,8 @@ export default {
       "Er sieht jede Sitzung, startet und stoppt Kreaturen, schreibt ihnen und beantwortet ihre Fragen.",
     "remote.agents.refresh":
       "Lade nach einer Änderung die Werkzeuge von KT in ChatGPT oder Claude neu, sonst sieht er sie nicht.",
+    "remote.agents.chatgpt.plans":
+      "Sicher mit ChatGPT Business, Enterprise und Edu. Bei anderen Tarifen drücke + und sieh nach: Ohne „Add custom MCP server“ kann dein Konto es noch nicht; in den Einstellungen musst du nicht suchen.",
     "remote.agents.chatgpt.1":
       "Öffne chatgpt.com/plugins, drücke + und wähle „Add custom MCP server“.",
     "remote.agents.chatgpt.2":

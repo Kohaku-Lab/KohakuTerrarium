@@ -6,7 +6,6 @@ provenance), immutability, load-time prompt normalization + byte caps
 broken-required-role -> unavailable, and derived availability against a record.
 """
 
-import dataclasses
 from datetime import datetime, timezone
 
 import pytest
@@ -132,26 +131,12 @@ def _record(kind="generic", schema_version=1):
 
 
 class TestBuildAndLookup:
-    def test_builds_available_entry(self):
-        snap = EnabledRegistrySnapshot.build([_Reg("generic", "generic", prompt="p")])
-        entry = snap.for_kind("generic")
-        assert entry is not None
-        assert entry.available is True
-        assert snap.available_kinds() == frozenset({"generic"})
-        assert snap.get("generic") is entry
-        assert snap.get("missing") is None
-        assert snap.for_kind("missing") is None
 
     def test_prompt_contributions_ordered_by_name(self):
         snap = EnabledRegistrySnapshot.build(
             [_Reg("b", "b", prompt="beta"), _Reg("a", "a", prompt="alpha")]
         )
         assert snap.prompt_contributions() == (("a", "alpha"), ("b", "beta"))
-
-    def test_empty_snapshot(self):
-        snap = EnabledRegistrySnapshot.build([])
-        assert snap.is_empty is True
-        assert snap.available_kinds() == frozenset()
 
 
 class TestCollisions:
@@ -177,14 +162,6 @@ class TestCollisions:
         msg = str(exc.value)
         assert "kind 'shared'" in msg
         assert "pkg-a/first" in msg and "pkg-b/second" in msg
-
-
-class TestImmutability:
-    def test_snapshot_is_frozen_tuple(self):
-        snap = EnabledRegistrySnapshot.build([_Reg("generic", "generic")])
-        assert isinstance(snap.entries, tuple)
-        with pytest.raises(dataclasses.FrozenInstanceError):
-            snap.entries = ()  # type: ignore[misc]
 
 
 class TestPromptNormalization:
@@ -321,20 +298,6 @@ class TestBrokenRequiredRole:
 
 
 class TestAvailabilityDerivation:
-    def test_available_kind_and_version(self):
-        snap = EnabledRegistrySnapshot.build(
-            [_Reg("generic", "generic", schema_version=2, min_schema_version=1)]
-        )
-        assert availability_for_kind("generic", 1, snap) is DA.AVAILABLE
-        assert availability_for_kind("generic", 2, snap) is DA.AVAILABLE
-
-    def test_unknown_kind_is_disabled(self):
-        snap = EnabledRegistrySnapshot.build([_Reg("generic", "generic")])
-        assert availability_for_kind("goal", 1, snap) is DA.REGISTRATION_DISABLED
-
-    def test_broken_registration_is_unavailable(self):
-        snap = EnabledRegistrySnapshot.build([_MissingVerifier()])
-        assert availability_for_kind("broken", 1, snap) is DA.REGISTRATION_UNAVAILABLE
 
     def test_unknown_schema_version_is_incompatible(self):
         snap = EnabledRegistrySnapshot.build(

@@ -58,6 +58,7 @@ import ChatMessage from "@/features/chat/message/ChatMessage.vue"
 import { SENDER_SCOPE_KEY } from "@/features/chat/message/row/senderScope"
 import { usePearlHost } from "@/features/canvas/cards/pearlHost"
 import { provideScreenLink } from "@/features/chat/tools/screenLink"
+import { recoveryLabel } from "@/features/chat/store/recovery"
 import { toolArgsProgressLabel } from "@/features/chat/tools/toolArgsProgress"
 import ChatComposerBar from "@/features/session/chat/ChatComposerBar.vue"
 import ChatEmptyHero from "@/features/session/chat/ChatEmptyHero.vue"
@@ -217,10 +218,7 @@ const processingLabel = computed(() => {
   if (room.channel.value) return room.workingLine.value
   if (outage.line.value) return outage.line.value
   const n = runningJobs.value
-  if (recovery.value) {
-    const key = recovery.value === "waiting" ? "chat.processingRetry" : "chat.processingRecovery"
-    return it(n ? `${key}Bg` : key, { n })
-  }
+  if (recovery.value) return recoveryLabel(recovery.value, n, it)
   if (asked.value) return it("chat.processingAsk")
   const writing = toolArgsProgressLabel(toolArgs.value, it)
   if (writing) return writing

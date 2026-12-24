@@ -11,6 +11,7 @@ from datetime import datetime, timezone
 from typing import Any
 
 import kohakuterrarium.terrarium.drive.wire as drive_wire
+from kohakuterrarium.session.drives import changes
 from kohakuterrarium.terrarium.drive.errors import (
     DriveIdempotencyConflictError,
     DriveNotFoundError,
@@ -21,7 +22,6 @@ from kohakuterrarium.terrarium.drive.models import (
     DriveRecord,
     DriveStatus,
 )
-from kohakuterrarium.terrarium.drive.repository import changes
 from kohakuterrarium.terrarium.drive.repository.repository import (
     SUPERSEDABLE_DELIVERY_STATES,
     DriveTransaction,
@@ -85,7 +85,7 @@ class BaseDriveRepository(DeliveryOpsMixin):
                 if not committed:
                     await txn.rollback()
         if txn.changed:
-            changes.tell(self._storage())
+            changes.tell(self._storage(), txn.written)
 
     def _storage(self) -> Hashable:
         """What repositories over the same rows have in common."""

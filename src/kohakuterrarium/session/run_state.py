@@ -143,6 +143,11 @@ def leave_to_user(store: Any, agent: str) -> None:
         store.state[f"{RUN_PREFIX}{agent}"] = {**record, "left_to_user": True}
 
 
+def is_open(record: Any) -> bool:
+    """Whether a run record says that a turn is under way."""
+    return isinstance(record, dict) and record.get("state") in (STARTED, ACTIVE)
+
+
 def note_cut_off(store: Any, agent: str) -> bool:
     """Whether the turn of ``agent`` was cut off and nobody noted it; it is noted now."""
     record = read_run(store, agent)
@@ -164,7 +169,7 @@ def classify(record: dict | None, boot_id: str | None = None) -> str:
     state = record.get("state")
     if state == STOPPED:
         return STOPPED
-    if state in (STARTED, ACTIVE) and record.get("boot_id") != (boot_id or BOOT_ID):
+    if is_open(record) and record.get("boot_id") != (boot_id or BOOT_ID):
         return "interrupted"
     return IDLE
 

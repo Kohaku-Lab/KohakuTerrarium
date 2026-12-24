@@ -21,7 +21,9 @@ from kohakuterrarium.api.routes.persistence.resume.absent import (
     expect_members,
     one_team_at_a_time,
     rejoins_teams,
+    stays_away,
     who_returns,
+    without_ended,
 )
 from kohakuterrarium.api.routes.persistence.resume.artifacts import bringing_pictures
 from kohakuterrarium.api.routes.persistence.resume.cluster_compensation import (
@@ -91,6 +93,7 @@ from kohakuterrarium.api.routes.persistence.resume.response import (
 from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
 from kohakuterrarium.api.work_folders import WorkFolders, get_work_folders
 from kohakuterrarium.errors import error_text
+from kohakuterrarium.session.files import same_session
 from kohakuterrarium.session.readonly.ends import saved_event_ends
 from kohakuterrarium.session.readonly.models import saved_models
 from kohakuterrarium.session.unanswered import cut_short
@@ -101,10 +104,12 @@ from kohakuterrarium.terrarium.multi_node.claims import (
     claim_ids,
 )
 from kohakuterrarium.terrarium.multi_node.record import (
+    cut_off_on,
     record_of,
     resumed_on,
     teams_changed,
 )
+from kohakuterrarium.studio.persistence.one_resume import one_resume
 from kohakuterrarium.studio.persistence.store import resolve_session_path_in
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 from kohakuterrarium.terrarium.service.service import TerrariumService
@@ -313,9 +318,10 @@ async def resume_session(
     present: TerrariumService | None = Depends(get_present_service),
     work: WorkFolders = Depends(get_work_folders),
 ):
-    """Share one canonical in-flight resume and reject conflicting intents.
+    """Resume a session once, for all who ask for it.
 
-    A session that runs already is the answer as it is, with ``already_running``.
+    A session that runs already is the answer as it is, with ``already_running``, and
+    so it is for who asks for it differently while it is being resumed.
 
     With ``wait=false`` the resume runs on after the response: a 202 carries
     the operation id and its progress, and the same request with
@@ -347,6 +353,7 @@ async def resume_session(
                 )
             ),
             intent=intent,
+            in_turn=True,
         )
     except RuntimeError as exc:
         if "conflicting resume request" in str(exc):
@@ -388,12 +395,7 @@ async def _resume_session(
     session here are checked before ``service_factory`` is called, so an invalid
     resume starts no engine. ``present`` is the service that exists without it.
     """
-    current = await asyncio.to_thread(canonical_resume_path, path, session_dir)
-    if current != path:
-        raise HTTPException(
-            status_code=409, detail="Session successor changed; retry resume"
-        )
-
+    path = await _file_in_use(path, session_dir)
     chosen = _chosen_node(req)
     requested, saved, primary_sid = await _team_of(path, req, chosen, session_dir)
     members = members_to_resume(
@@ -401,20 +403,24 @@ async def _resume_session(
     )
     on_node = chosen or home_of(members, primary_sid) or HOST_NODE
     if len(members or ()) < 2:
-        return await _resume_present(
-            session_name,
-            request,
-            req,
-            path,
-            session_dir,
-            service_factory,
-            work,
-            present,
-            members,
-            primary_sid,
-            on_node,
-            {},
-        )
+        async with one_resume(path):
+            path = await _file_in_use(path, session_dir)
+            if by_itself and not await _still_returns(present, path, on_node):
+                return {}
+            return await _resume_present(
+                session_name,
+                request,
+                req,
+                path,
+                session_dir,
+                service_factory,
+                work,
+                present,
+                members,
+                primary_sid,
+                on_node,
+                {},
+            )
     service = service_factory()
     # A team that comes back by itself is not resumed again by who asks for it.
     async with one_team_at_a_time(service):
@@ -436,6 +442,26 @@ async def _resume_session(
             )
 
 
+async def _file_in_use(path: Path, session_dir: Path) -> Path:
+    """The file a session is in now, which a resume may have converted meanwhile.
+
+    Raises 409 when it goes on as another session.
+    """
+    current = await asyncio.to_thread(canonical_resume_path, path, session_dir)
+    if not same_session(current, path):
+        raise HTTPException(
+            status_code=409, detail="Session successor changed; retry resume"
+        )
+    return current
+
+
+async def _still_returns(service: Any, path: Path, node: str) -> bool:
+    """Whether nobody resumed, stopped or ended a session that is to come back alone."""
+    if cut_off_on(service, normalize_session_stem(path)) != node:
+        return False
+    return not await stays_away(service, path, node)
+
+
 async def _resume_team(
     session_name: str,
     request: Any,
@@ -451,11 +477,54 @@ async def _resume_team(
     chosen: str | None,
     by_itself: bool,
 ) -> dict[str, Any]:
-    """Resume those of a team whose machine is connected; the others are expected."""
+    """Resume those of a team whose machine is connected; the others are expected.
+
+    A member that is being resumed on its own is waited for.
+    """
 
     def file_of(member: ClusterMember) -> Path | None:
         return resolve_session_path_in(member.file or member.sid, session_dir)
 
+    def files() -> list[Path]:
+        return [path for one in members if (path := file_of(one)) is not None]
+
+    async with one_resume(path, *await asyncio.to_thread(files)):
+        path = await _file_in_use(path, session_dir)
+        return await _resume_who_is_there(
+            session_name,
+            request,
+            req,
+            path,
+            session_dir,
+            service,
+            work,
+            members,
+            saved,
+            primary_sid,
+            on_node,
+            chosen,
+            by_itself,
+            file_of,
+        )
+
+
+async def _resume_who_is_there(
+    session_name: str,
+    request: Any,
+    req: ResumeRequest,
+    path: Path,
+    session_dir: Path,
+    service: TerrariumService,
+    work: WorkFolders,
+    members: list[ClusterMember],
+    saved: list[ClusterMember] | None,
+    primary_sid: str,
+    on_node: str,
+    chosen: str | None,
+    by_itself: bool,
+    file_of: Callable[[ClusterMember], Path | None],
+) -> dict[str, Any]:
+    """The part of :func:`_resume_team` while nobody else resumes one of its members."""
     running = await running_members(service, members, session_dir)
     there, absent = by_presence(
         members,
@@ -469,7 +538,9 @@ async def _resume_team(
         there, absent = await who_returns(service, there, absent, running, file_of)
         if not there:
             return {}
-    elif not running:
+    elif running:
+        there = await without_ended(there, running, path, file_of)
+    else:
         notes.withdraw_sessions({graph_of(one) for one in absent})
     if there and home_of(there, primary_sid) is None:
         # It is away, or stays so: the others resume, led by the first of them.
@@ -537,16 +608,23 @@ def _without(
 async def _rejoin_team(
     service: TerrariumService, path: Path, work: WorkFolders
 ) -> None:
-    """Bring a saved session and those of its team that run or can together again."""
+    """Bring a saved session and those of its team that run or can together again.
+
+    One without a team comes back when its machine went down together with this host.
+    """
     session_dir = service.mirror.folder.parent
     path = await asyncio.to_thread(canonical_resume_path, path, session_dir)
+    request = ResumeRequest()
     if len(await asyncio.to_thread(_read_saved_cluster_members, path) or ()) < 2:
-        return
+        node = cut_off_on(service, normalize_session_stem(path))
+        if node is None:
+            return
+        request = ResumeRequest(on_node=node)
     await when_open(
         lambda: _resume_session(
             normalize_session_stem(path),
             object(),
-            ResumeRequest(),
+            request,
             path,
             session_dir,
             lambda: service,
@@ -765,6 +843,7 @@ async def _resume_with_workers(
         models=models,
         mirror=service.mirror,
         cut=cut,
+        goes_on=cut_off_on(service, normalize_session_stem(path)) == on_node,
         bring=bringing_pictures(service, service.mirror, work, path, on_node),
     )
     try:

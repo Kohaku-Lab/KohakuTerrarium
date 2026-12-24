@@ -1,8 +1,8 @@
 /**
  * What the search field of the shell shows: with nothing typed the few things one goes to, on
  * a KT where nothing has happened yet the first steps, and otherwise all that answers, in
- * groups. A leading sign asks for one kind only: `>` commands, `#` sessions, `@` Gems, `/`
- * settings and pages.
+ * groups, sessions and pearls last. A leading sign asks for one kind only: `>` commands,
+ * `#` sessions, `@` Gems, `/` settings and pages.
  */
 
 import { computed, watch } from "vue"
@@ -13,6 +13,7 @@ import { connectModel, loadSetup, setup, wasFine } from "@/features/setup/state"
 import { answers } from "@/features/shell/palette/find/match"
 import { usePlaces } from "@/features/shell/palette/find/places"
 import { sectionEntries } from "@/features/shell/palette/find/sections"
+import { useFoundPearls } from "@/features/shell/palette/find/useFoundPearls"
 import { useFoundSessions } from "@/features/shell/palette/find/useFoundSessions"
 import { usePaletteStore } from "@/features/shell/palette/palette"
 import { setAppMode } from "@/features/shell/rail/useAppMode"
@@ -43,6 +44,10 @@ export function useFinds(startSession) {
   const sessions = useFoundSessions(
     () => palette.open,
     () => (wants("sessions") ? asked.value.text : ""),
+  )
+  const pearls = useFoundPearls(
+    () => palette.open,
+    () => (asked.value.kinds ? "" : asked.value.text),
   )
 
   watch(
@@ -144,15 +149,21 @@ export function useFinds(startSession) {
       ? [group("first", t("find.group.first"), connect.value)]
       : []
     const found = wants("sessions") ? sessions.found.value : []
-    return [
+    // They stand below the sessions, which would push them down when they come later.
+    const made = sessions.looking.value ? [] : pearls.found.value
+    const all = [
       ...answers([...connects, ...here.map((kind) => titled[kind]())], text),
-      ...(found.length ? [group("sessions", t("find.group.sessions"), found)] : []),
+      group("sessions", t("find.group.sessions"), found),
+      group("pearls", t("pearl.list.title"), made),
     ]
+    return all.filter((one) => one.entries.length)
   })
 
   return {
     groups,
-    looking: computed(() => (asked.value.text ? sessions.looking.value : !sessions.known.value)),
-    failed: sessions.failed,
+    looking: computed(() =>
+      asked.value.text ? sessions.looking.value || pearls.looking.value : !sessions.known.value,
+    ),
+    failed: computed(() => sessions.failed.value || pearls.failed.value),
   }
 }

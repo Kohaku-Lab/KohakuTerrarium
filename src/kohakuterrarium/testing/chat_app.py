@@ -5,6 +5,7 @@ from collections.abc import AsyncIterator
 from dataclasses import replace
 from typing import Any
 
+from kohakuterrarium.modules.chat_app.abilities import FILES, REACT, REPLY
 from kohakuterrarium.modules.chat_app.base import (
     ChatAccount,
     ChatApp,
@@ -169,6 +170,7 @@ class FakeChatApp(ChatApp):
     """The bot side; ``chat`` is the server all instances talk to."""
 
     chat = FakeChat()
+    can = frozenset({FILES, REACT, REPLY})
     text_limit = 200
     steps = ("Make a bot.", "Copy its token.")
     steps_i18n = {"zh-TW": ("建立機器人。", "複製它的 token。")}
@@ -218,6 +220,9 @@ class FakeChatApp(ChatApp):
 
     async def fetch(self, file: ChatFile) -> bytes:
         return file.ref
+
+    async def portrait(self) -> bytes:
+        return self.chat.pictures.get("portrait", b"")
 
     async def picture(self, symbol: ChatSymbol) -> bytes:
         return self.chat.pictures[symbol.ref]

@@ -2,7 +2,15 @@
 
 import pytest
 
-from kohakuterrarium.modules.chat_app import ChatApp, ChatFile, ChatRefused, NotNow
+from kohakuterrarium.modules.chat_app import (
+    FILES,
+    REACT,
+    REPLY,
+    ChatApp,
+    ChatFile,
+    ChatRefused,
+    NotNow,
+)
 
 
 class Small(ChatApp):
@@ -25,6 +33,20 @@ async def test_what_a_class_need_not_bring():
         await app.fetch(ChatFile("a.txt"))
     await app.typing("p1")
     await app.close()
+
+
+def test_an_app_that_declares_nothing_keeps_what_it_has():
+    """Classes written before ``can`` go on sending files and reactions."""
+
+    class Reacting(Small):
+        async def react(self, place, message, emoji): ...
+
+    class Declared(Reacting):
+        can = frozenset({REPLY})
+
+    assert Small.can == {FILES} and Small.actions == ()
+    assert Reacting.can == {FILES, REACT}
+    assert Declared.can == {REPLY}, "what is declared counts"
 
 
 def test_errors_say_what_to_do():

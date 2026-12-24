@@ -1,10 +1,11 @@
 """KT tries to get in at its own public address without being paired.
 
 The gate signs its refusal. An answer that lets the caller in, or that somebody else
-gave, means the address does not lead to a guarded entrance. The login of Cloudflare
-Access, which a user can put in front of their own domain, keeps the caller out as well.
+gave, means the address does not lead to a guarded entrance. Cloudflare Access, which a
+user can put in front of their own domain, keeps the caller out as well.
 """
 
+import re
 import secrets
 from collections.abc import Callable
 from typing import Literal
@@ -24,13 +25,18 @@ _HANDSHAKE = {
     "Sec-WebSocket-Version": "13",
 }
 # One page, two API calls and one socket; what a visitor would claim about itself
-# must not help either.
+# must not help either. The last two lie where a login in front of the address may be off,
+# because agents cannot pass it.
 _ATTEMPTS: tuple[tuple[str, dict[str, str]], ...] = (
     ("/", {"Accept": "text/html"}),
     ("/api/sessions/active", {"Accept": "application/json"}),
     ("/api/settings/keys", {"X-Forwarded-For": "127.0.0.1"}),
     ("/ws/runtime/graph", _HANDSHAKE),
+    ("/agents/entrance-check", {"Accept": "application/json"}),
+    ("/.well-known/entrance-check", {"Accept": "application/json"}),
 )
+# Where Access says how to log in, on the host it protects.
+_ACCESS_FACTS = "/.well-known/cloudflare-access-protected-resource/"
 _VISITOR = {
     "User-Agent": "kt-entrance-check",
     # ngrok puts a notice in front of the first visit; this asks for the page itself.
@@ -62,14 +68,22 @@ def _is_access_login(location: str) -> bool:
     """Whether a redirect leads to the login page of Cloudflare Access."""
     try:
         to = urlsplit(location)
+        host = to.hostname or ""
     except ValueError:
         return False
-    at_access = (to.hostname or "").endswith(".cloudflareaccess.com")
     return (
         to.scheme == "https"
-        and at_access
+        and host.endswith(".cloudflareaccess.com")
         and to.path.startswith("/cdn-cgi/access/login")
     )
+
+
+def _is_access_refusal(challenge: str, url: str) -> bool:
+    """Whether a 401 is the one of Access with "Managed OAuth", for this very address."""
+    here = urlsplit(url)
+    named = f"{here.scheme}://{here.netloc}{_ACCESS_FACTS}"
+    found = re.search(r'\bresource_metadata="([^"]*)"', challenge)
+    return found is not None and found.group(1).startswith(named)
 
 
 async def _attempt(
@@ -84,13 +98,15 @@ async def _attempt(
         sent["Sec-WebSocket-Key"] = "a3Qtb3V0c2lkZS1jaGVjaw=="
     try:
         async with client.stream("GET", url, headers=sent) as answer:
-            status, signed = answer.status_code, answer.headers.get(PROOF_HEADER, "")
-            location = answer.headers.get("location", "")
+            status, said = answer.status_code, answer.headers
     except (httpx.HTTPError, httpx.InvalidURL):
         return "unreachable"
+    signed = said.get(PROOF_HEADER, "")
     if status == 401 and secrets.compare_digest(signed.encode(), proof(check).encode()):
         return "blocked"
-    if 300 <= status < 400 and _is_access_login(location):
+    if status in (302, 303, 307) and _is_access_login(said.get("location", "")):
+        return "blocked"
+    if status == 401 and _is_access_refusal(said.get("www-authenticate", ""), url):
         return "blocked"
     # An error page of the tunnel company lets nobody in and proves nothing.
     return "open" if status < 400 else "unreachable"

@@ -43,6 +43,7 @@ from kohakuterrarium.builtins.ktui import sign_in as ktui_sign_in
 from kohakuterrarium.builtins.ktui import view as ktui_view
 from kohakuterrarium.builtins.ktui.pages.work import output as output_page
 from kohakuterrarium.builtins.ktui import remote as ktui_remote
+from kohakuterrarium.builtins.ktui.notices import KEYED
 from kohakuterrarium.builtins.ktui.remote import RemoteSession
 from kohakuterrarium.builtins.ktui.setup import lessons
 from kohakuterrarium.builtins.ktui.words import WORDS, say
@@ -65,6 +66,7 @@ from kohakuterrarium.modules.tool.base import (
     ExecutionMode,
     ToolResult,
 )
+from kohakuterrarium.session import typed_inputs
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.terrarium.creature.host import Creature
 from kohakuterrarium.terrarium.engine.cli import ktui as ktui_launch
@@ -2838,6 +2840,7 @@ async def _load_older(app: App, shell: KtuiShell) -> None:
 
 async def _edit(app: App, shell: KtuiShell, asked: str, more: str) -> None:
     """The message ``asked`` is asked again with ``more`` behind it."""
+    await _until(lambda: not shell.is_busy(shell.focused), "the end of the turn")
     messages = shell.focused.view.messages
     node = next(i for i, m in messages.items() if m.text == asked)
     shell.messages.handle("msg:edit", node)
@@ -2923,6 +2926,15 @@ async def test_a_long_session_opens_at_its_end_and_loads_what_is_older(
         "get_events",
         lambda name, **k: whole.append(name) or read(name, **k),
     )
+    store, written_down = solo.agent.session_store, asyncio.Event()
+    on_disk = store.run
+
+    async def slow_disk(act, *args, **options):
+        if act is typed_inputs.settle:
+            await written_down.wait()
+        return await on_disk(act, *args, **options)
+
+    monkeypatch.setattr(store, "run", slow_disk)
     app = App(
         backend="test",
         size=(100, 30),
@@ -2967,7 +2979,9 @@ async def test_a_long_session_opens_at_its_end_and_loads_what_is_older(
         assert "no channels" in screen(), "it was loaded away"
         assert await _up_to(app, "Question 0.") == list(range(130))
 
+        # The answer is there, but that its message had a turn is not written down yet.
         await _edit(app, shell, "Question 60.", " Or not?")
+        written_down.set()
         await _until(lambda: "Another way." in screen(), "the new answer")
         await _until(lambda: "version 2/2" in screen(), "the mark of the new version")
         assert "Question 60. Or not?" in screen() and "Question 61." not in screen()
@@ -3118,6 +3132,8 @@ async def _read_back(url: str, session_id: str, monkeypatch) -> None:
         first = (await _up_to(app, "older turns not shown"))[0]
         assert first > 0
         await session.drop()
+        await _until(lambda: "reconnected" in screen(), "that the link is back")
+        assert not KEYED or "connection lost" not in screen()
         await _until(lambda: len(drawn) == 2, "the link again")
         while "older turns not shown" in screen():
             await _load_older(app, shell)

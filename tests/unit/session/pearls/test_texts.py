@@ -9,7 +9,44 @@ from kohakuterrarium.session.pearls.texts import (
     changes_between,
     keep_text,
 )
+from kohakuterrarium.session.pearls.words import passage, seen_text
 from kohakuterrarium.session.store import SessionStore
+
+
+@pytest.mark.parametrize(
+    "html, seen",
+    [
+        ("<h1>A</h1><p>b <i>c</i>d</p>e", "A\nb cd\ne"),
+        ("<p>1 &lt; 2 &amp; 3</p>", "1 < 2 & 3"),
+        ("<script>if (a < b) '</p>'</script><td>x</td><td>y</td>", "x\ny"),
+        ("<svg><title>t</title><text>u</text></svg>", "u"),
+        ("a</script><br/>b<!-- c -->", "a\nb"),
+        ("a <![x[ b", "a"),
+        ("<img src='data:image/png;base64,AAAA' alt='c'>d", "d"),
+    ],
+)
+def test_a_page_counts_with_the_words_its_reader_sees(html, seen):
+    assert seen_text(html) == seen
+
+
+@pytest.mark.parametrize(
+    "text, words, shown",
+    [
+        ("the\n" * 200 + "the wren sang", ["the", "wren", "sang"], "the wren sang"),
+        ("wren wren\n" + "x" * 200 + "\na wren sang", ["wren", "sang"], "a wren"),
+        ("words before it " * 9 + "wren", ["wren"], "…words before it wren"),
+        ("字" * 90 + "鳥", ["鳥"], "…" + "字" * 12 + "鳥"),
+        ("Straße", ["strasse"], "Straße"),
+        (
+            "if a:\n" + " " * 30 + "wren()\n" + " " * 32 + "x\ny",
+            ["wren"],
+            "wren()\n  x\ny",
+        ),
+        ("a+b (c", ["(c", "a+b"], "a+b (c"),
+    ],
+)
+def test_the_passage_is_where_the_words_stand_together(text, words, shown):
+    assert passage(text, words).startswith(shown)
 
 
 class TestEdits:

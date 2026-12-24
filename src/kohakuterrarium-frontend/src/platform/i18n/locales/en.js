@@ -563,6 +563,8 @@ export default {
   "chat.bgResultSubagent": "background sub-agent result delivered: {label}",
   "chat.bgResultMany": ({ count }) =>
     `${count} background result${count === 1 ? "" : "s"} delivered`,
+  "chat.processingMcp": "KohakUwUing... (connecting MCP servers…)",
+  "chat.processingMcpBg": "KohakUwUing... (connecting MCP servers… + background jobs: {n})",
   "chat.processingRecovery": "KohakUwUing... (recovering model connection…)",
   "chat.processingRecoveryBg":
     "KohakUwUing... (recovering model connection… + background jobs: {n})",
@@ -1519,6 +1521,7 @@ export default {
   "graph.toolbar.channelHubs": "Channel hubs",
   "graph.toolbar.channelInline": "Channels inline",
   "graph.toolbar.search": "Find creature or channel",
+  "graph.toolbar.searchShort": "Search",
   "graph.toolbar.focusHint": "Fade everything outside the selection's neighbourhood",
   "graph.toolbar.focus": "Focus",
   "graph.toolbar.sampleHint": "Preview the graph with generated sample data",

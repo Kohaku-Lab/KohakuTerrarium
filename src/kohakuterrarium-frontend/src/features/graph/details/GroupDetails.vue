@@ -2,11 +2,11 @@
   <div class="flex flex-col gap-4">
     <header class="flex flex-col gap-1">
       <div class="flex items-center gap-2 min-w-0">
-        <span :class="[groupIcon(group.kind), group.kind === 'control' ? 'text-iolite' : 'text-warm-500']" class="text-base" />
+        <span :class="[groupIcon(group.kind), group.kind === 'control' ? 'text-iolite' : 'text-warm-500']" class="kt-text-body" />
         <SiteChip v-if="group.kind === 'host'" :node-id="group.key" always-show />
-        <span v-else class="text-base font-semibold text-warm-800 dark:text-warm-100 truncate">{{ groupTitle(group, t) }}</span>
+        <span v-else class="kt-text-body font-semibold text-warm-800 dark:text-warm-100 truncate">{{ groupTitle(group, t) }}</span>
       </div>
-      <div class="text-xs text-warm-500">{{ t("graph.group.counts", { n: group.creatureIds.length, busy: group.busy }) }}</div>
+      <div class="kt-text-caption text-warm-500">{{ t("graph.group.counts", { n: group.creatureIds.length, busy: group.busy }) }}</div>
     </header>
 
     <div class="flex flex-wrap gap-1.5">
@@ -19,7 +19,7 @@
 
     <section class="flex flex-col gap-1">
       <h4 class="kt-graph-section">{{ t("graph.section.members") }}</h4>
-      <button v-for="m in members" :key="m.id" class="flex items-center gap-2 text-xs text-left hover:underline" @click="view.select('creature', m.id)">
+      <button v-for="m in members" :key="m.id" class="flex items-center gap-2 kt-text-caption text-left hover:underline" @click="view.select('creature', m.id)">
         <span :class="statusStyle(shownStatus(m)).text" :title="statusText(m)">{{ statusStyle(shownStatus(m)).glyph }}</span>
         <span class="truncate">{{ m.name }}</span>
       </button>

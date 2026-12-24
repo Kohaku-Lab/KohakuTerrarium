@@ -848,7 +848,7 @@ export default {
     "settings.models.usual.cache": "Cache",
     "settings.models.price": "${input} Eingabe, ${output} Ausgabe je Million Token",
     "settings.models.bySubscription": "Teil eines Abos",
-    "settings.models.search": "Nach Name, Modell oder Anbieter suchen",
+    "settings.models.search": "Name, Modell, Anbieter",
     "settings.models.noKey": "kein Schlüssel",
     "settings.models.actions": "Mehr",
     "settings.models.clone": "Duplizieren",

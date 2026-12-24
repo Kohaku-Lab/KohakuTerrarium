@@ -5,8 +5,8 @@
     <div class="kt-graph-backdrop-head flex items-center gap-2 h-9 px-3 min-w-0">
       <span :class="[groupIcon(g.kind), g.kind === 'control' ? 'text-iolite' : 'text-warm-500']" class="text-sm shrink-0" />
       <SiteChip v-if="g.kind === 'host'" :node-id="g.key" always-show />
-      <span v-else data-words class="text-sm font-semibold text-warm-700 dark:text-warm-200 truncate shrink-0 max-w-[60%]">{{ groupTitle(g, t) }}</span>
-      <span class="flex-1 min-w-0 flex items-center gap-1 text-[11px] font-mono text-warm-500" :title="t('graph.group.counts', { n: g.creatureIds.length, busy: g.busy })">
+      <span v-else data-words class="text-sm font-semibold text-warm-700 dark:text-warm-200 truncate" :title="groupTitle(g, t)">{{ groupTitle(g, t) }}</span>
+      <span class="grow shrink-0 flex items-center gap-1 kt-graph-text-line font-mono text-warm-500" :title="t('graph.group.counts', { n: g.creatureIds.length, busy: g.busy })">
         <span class="i-carbon-bot text-xs shrink-0" />{{ g.creatureIds.length }}
         <span v-if="g.busy" class="inline-flex items-center gap-0.5 text-aquamarine"><span class="w-1.5 h-1.5 rounded-full bg-aquamarine" />{{ g.busy }}</span>
       </span>

@@ -30,6 +30,7 @@ from kohakuterrarium.core.outage import OutageDesk
 from kohakuterrarium.core.pending_input import pending_id_of
 from kohakuterrarium.core.turn import ReplyCapture
 from kohakuterrarium.core.trigger_manager import TriggerManager
+from kohakuterrarium.core.ways import way_said
 from kohakuterrarium.errors import ResponseStreamError, UnusableResponseError
 from kohakuterrarium.session.history.raw import append_user_event_pair
 from kohakuterrarium.llm.message import content_parts_to_dicts
@@ -477,6 +478,8 @@ class AgentEventLoopMixin:
             payload["pending_id"] = pending_id
         if source := message_source(event):
             payload["source"] = source
+        if way := way_said(event):
+            payload["way"] = way
         await self.session_store.run(
             append_user_event_pair,
             self.session_store,

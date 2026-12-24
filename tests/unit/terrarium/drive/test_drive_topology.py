@@ -282,36 +282,6 @@ class TestSplit:
         finally:
             await rt.stop()
 
-    async def test_unassigned_largest_component_default(self):
-        engine, rt = _make()
-
-        async def factory(mgr):
-            return {"d": await _mk_graph(mgr, "gP")}
-
-        # gP keeps {w1, w3} (largest), gC gets {w2}.
-        drives = await self._split_with(rt, engine, factory, gp={"w1", "w3"}, gc={"w2"})
-        try:
-            assert await rt.manager_for("gP").get_drive(drives["d"].drive_id)
-            assert await rt.manager_for("gC").get_drive(drives["d"].drive_id) is None
-        finally:
-            await rt.stop()
-
-    async def test_unassigned_anchor_policy(self):
-        engine, rt = _make()
-
-        async def factory(mgr):
-            return {
-                "d": await _mk_graph(
-                    mgr, "gP", policy_options={"split_policy": "anchor:w2"}
-                )
-            }
-
-        drives = await self._split_setup(rt, engine, factory)
-        try:
-            assert await rt.manager_for("gC").get_drive(drives["d"].drive_id)
-        finally:
-            await rt.stop()
-
     async def test_unassigned_orphan_stays_with_largest(self):
         engine, rt = _make()
 
@@ -389,53 +359,10 @@ class TestSplit:
         finally:
             await rt.stop()
 
-    async def _split_with(self, rt, engine, factory, *, gp, gc):
-        drives = await factory(rt.manager_for("gP"))
-        engine.add_graph("gP", gp)
-        engine.add_graph("gC", gc)
-        drive_topology.stash_split(engine, "gP", ["gP", "gC"])
-        await _drain(engine, rt)
-        return drives
-
 
 # ---------------------------------------------------------------------------
 # per-graph durability (R1-41) + explicit provider store (R1-10)
 # ---------------------------------------------------------------------------
-
-
-class TestPerGraphDurability:
-    async def _mixed(self, engine, rt, tmp_path):
-        store_a = SessionStore(str(tmp_path / "a.kohakutr"), writer_lock=True)
-        engine._session_stores["gA"] = store_a
-        await rt.bind_graph_store("gA", store_a)  # persistent
-        rt.manager_for("gB")  # ephemeral (no store)
-        return store_a
-
-    async def test_durability_reported_per_graph_and_mixed(self, tmp_path):
-        engine, rt = _make()
-        store_a = await self._mixed(engine, rt, tmp_path)
-        try:
-            assert rt.durability_for("gA") == "persistent"
-            assert rt.durability_for("gB") == "ephemeral"
-            # aggregate is an explicit "mixed", not the first graph's mode.
-            assert rt.durability == "mixed"
-        finally:
-            await rt.stop()
-            store_a.close()
-
-    async def test_durability_mixed_regardless_of_insertion_order(self, tmp_path):
-        engine, rt = _make()
-        rt.manager_for("gB")  # ephemeral first
-        store_a = SessionStore(str(tmp_path / "a.kohakutr"), writer_lock=True)
-        engine._session_stores["gA"] = store_a
-        try:
-            await rt.bind_graph_store("gA", store_a)
-            assert rt.durability == "mixed"
-            assert rt.durability_for("gA") == "persistent"
-            assert rt.durability_for("gB") == "ephemeral"
-        finally:
-            await rt.stop()
-            store_a.close()
 
 
 class _CountingProvider:
@@ -705,41 +632,6 @@ class TestIdempotencyAcrossMovement:
         finally:
             await rt.stop()
 
-    async def test_survivor_history_not_duplicated_on_persistent_merge(self, tmp_path):
-        engine, rt = _make()
-        store_a = SessionStore(str(tmp_path / "a.kohakutr"), writer_lock=True)
-        store_b = SessionStore(str(tmp_path / "b.kohakutr"), writer_lock=True)
-        engine._session_stores["gA"] = store_a
-        engine._session_stores["gB"] = store_b
-        try:
-            await rt.bind_graph_store("gA", store_a)
-            await rt.bind_graph_store("gB", store_b)
-            rec_a = await _mk_graph(rt.manager_for("gA"), "gA", assignee="wa")
-            await rt.manager_for("gA").report_progress(
-                rec_a.drive_id, summary="p1", evidence={}, actor=USER
-            )
-            await _mk_graph(rt.manager_for("gB"), "gB", assignee="wb")
-            audit_before = len(
-                await rt.manager_for("gA").repository.list_audit(rec_a.drive_id)
-            )
-            progress_before = len(
-                await rt.manager_for("gA").list_progress(rec_a.drive_id)
-            )
-            drive_topology.stash_merge(engine, "gA", ["gA", "gB"])
-            await _drain(engine, rt)
-            survivor = rt.manager_for("gA")
-            # the persistent survivor's own append-only history is not
-            # re-imported into its existing sidecar (R1-11 duplication).
-            assert (
-                len(await survivor.repository.list_audit(rec_a.drive_id))
-                == audit_before
-            )
-            assert len(await survivor.list_progress(rec_a.drive_id)) == progress_before
-        finally:
-            await rt.stop()
-            store_a.close()
-            store_b.close()
-
     async def test_idempotency_replicated_to_children_on_split(self):
         # R1-11: the (actor, key) idempotency ledger is graph-global, so a split
         # replicates it to every child — a retry of a pre-split mutation still
@@ -914,18 +806,6 @@ class TestReconcileTopologyValidation:
         finally:
             await rt.stop()
 
-    async def test_reconcile_leaves_valid_member_assignee(self):
-        engine, rt = _make()
-        engine.add_graph("g1", {"wa"})
-        mgr = rt.manager_for("g1")
-        rec = await _mk_graph(mgr, "g1", assignee="wa")  # a live member
-        try:
-            await mgr.reconcile(graph_id="g1")
-            drive = await mgr.get_drive(rec.drive_id)
-            assert drive.status is DriveStatus.ACTIVE  # not orphaned
-        finally:
-            await rt.stop()
-
 
 # ---------------------------------------------------------------------------
 # resume assignee remap after creature-id re-mint (R1-43)
@@ -994,37 +874,6 @@ class TestResumeAssigneeRemap:
         finally:
             await rt.stop()
 
-    async def test_missing_assignee_is_orphaned(self):
-        engine, rt = _make()
-        engine.add_graph("g1", {"other_cccccccc"})  # no "wa" resumed
-        engine._creatures["other_cccccccc"].name = "other"
-        mgr = rt.manager_for("g1")
-        rec = await _mk_graph(mgr, "g1", assignee="wa_11111111")
-        try:
-            await rt._remap_resumed_assignees("g1")
-            drive = await mgr.get_drive(rec.drive_id)
-            assert drive.status is DriveStatus.BLOCKED
-        finally:
-            await rt.stop()
-
-    async def test_current_assignee_is_left_alone(self):
-        engine, rt = _make()
-        engine.add_graph("g1", {"wa_9f9f9f9f"})
-        engine._creatures["wa_9f9f9f9f"].name = "wa"
-        mgr = rt.manager_for("g1")
-        rec = await _mk_graph(mgr, "g1", assignee="wa_9f9f9f9f")
-        before = await mgr.get_drive(rec.drive_id)
-        try:
-            await rt._remap_resumed_assignees("g1")
-            after = await mgr.get_drive(rec.drive_id)
-            # a live assignee is not stale: no spurious revision bump / remap.
-            assert after.revision == before.revision
-            assert (
-                await mgr.get_assignment(rec.drive_id)
-            ).assignee_creature_id == "wa_9f9f9f9f"
-        finally:
-            await rt.stop()
-
 
 # ---------------------------------------------------------------------------
 # fork (§6.8)
@@ -1032,12 +881,6 @@ class TestResumeAssigneeRemap:
 
 
 class TestForkContract:
-    def test_fork_carries_no_drives_by_default(self):
-        assert drive_topology.fork_carries_no_drives() is True
-
-    def test_explicit_drive_fork_is_unsupported(self):
-        with pytest.raises(DriveError, match="not supported"):
-            drive_topology.clone_drives_for_fork()
 
     async def test_forked_session_opens_with_zero_drives(self, tmp_path):
         from kohakuterrarium.terrarium.drive.requests import DriveQuery

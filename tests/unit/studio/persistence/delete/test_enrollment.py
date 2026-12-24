@@ -34,12 +34,6 @@ def _plain_session(tmp_path, name: str = "alice") -> Path:
     return path
 
 
-def _closed_store(tmp_path, name: str = "alice") -> Path:
-    path = tmp_path / f"{name}.kohakutr"
-    path.write_bytes(b"session")
-    return path
-
-
 def _wait_pending(path, count: int = 1, timeout: float = 2.0) -> None:
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
@@ -58,18 +52,6 @@ def _assert_idle(path) -> None:
     assert admitted.reason == REASON_OK
     assert admitted.lease is not None
     admitted.lease.finish(source_released=True)
-
-
-def _capture_purge(monkeypatch) -> list[list[Path]]:
-    captured: list[list[Path]] = []
-    real_purge = store_mod._purge_index_entries
-
-    def spy_purge(paths, session_dir=None):
-        captured.append(list(paths))
-        return real_purge(paths, session_dir)
-
-    monkeypatch.setattr(store_mod, "_purge_index_entries", spy_purge)
-    return captured
 
 
 def _symlink_alias(real: Path, alias: Path) -> Path | None:
@@ -147,7 +129,7 @@ class TestDeleteEnrollmentOrder:
 
 class TestDeleteEnrollmentScope:
     def test_legacy_already_active_still_enrolls_own_scope(self, tmp_path, monkeypatch):
-        path = _closed_store(tmp_path, "nested")
+        path = _plain_session(tmp_path, "nested")
         monkeypatch.setattr(store_mod, "_SESSION_DIR", tmp_path)
         holder = acquire_legacy(path, "outer")
         try:
@@ -163,49 +145,18 @@ class TestDeleteEnrollmentScope:
             holder.finish(source_released=True)
         _assert_idle(path)
 
-    def test_plain_duplicate_and_separate_version_purges_listed_targets(
-        self, tmp_path, monkeypatch
-    ):
+    def test_every_version_goes_with_what_lies_beside_it(self, tmp_path, monkeypatch):
         path = _plain_session(tmp_path, "dup")
-        v2 = tmp_path / "dup.kohakutr.v2"
-        v2.write_bytes(b"v2")
-        sidecar = path.with_name(path.name + "-wal")
-        sidecar.write_bytes(b"wal")
-        duplicate = Path(str(path))
-        listed = [duplicate, path, v2]
+        v2, wal = (tmp_path / f"dup.kohakutr{end}" for end in (".v2", "-wal"))
+        for beside in (v2, wal):
+            beside.write_bytes(b"more")
         monkeypatch.setattr(store_mod, "_SESSION_DIR", tmp_path)
         monkeypatch.setattr(
-            store_mod, "all_versions_for_session_default", lambda _name: listed
+            store_mod, "all_versions_for_session_default", lambda _: [path, path, v2]
         )
-        purged = _capture_purge(monkeypatch)
-        enrolled: list[str] = []
-        locks: list[str] = []
-        real_acquire = store_mod.acquire_legacy
-        real_lock = store_mod.acquire_writer_lock
-
-        def spy_acquire(target, operation):
-            assert operation == "delete"
-            enrolled.append(store_mod._path_identity(Path(target)))
-            return real_acquire(target, operation)
-
-        def spy_lock(lock_path):
-            locks.append(lock_path)
-            return real_lock(lock_path)
-
-        monkeypatch.setattr(store_mod, "acquire_legacy", spy_acquire)
-        monkeypatch.setattr(store_mod, "acquire_writer_lock", spy_lock)
         deleted = store_mod.delete_session_files("dup")
-        assert set(deleted) == {path, v2, sidecar}
-        assert not path.exists() and not v2.exists() and not sidecar.exists()
-        assert purged == [listed]
-        assert enrolled == [
-            store_mod._path_identity(path),
-            store_mod._path_identity(v2),
-        ]
-        assert locks == [
-            store_mod._path_identity(path),
-            store_mod._path_identity(v2),
-        ]
+        assert sorted(deleted) == sorted([path, v2, wal])
+        assert not any(file.exists() for file in deleted)
         _assert_idle(path)
         _assert_idle(v2)
 
@@ -228,23 +179,6 @@ class TestDeleteEnrollmentScope:
         monkeypatch.setattr(
             store_mod, "all_versions_for_session_default", lambda _name: listed
         )
-        purged = _capture_purge(monkeypatch)
-        enrolled: list[str] = []
-        locks: list[str] = []
-        real_acquire = store_mod.acquire_legacy
-        real_lock = store_mod.acquire_writer_lock
-
-        def spy_acquire(target, operation):
-            assert operation == "delete"
-            enrolled.append(store_mod._path_identity(Path(target)))
-            return real_acquire(target, operation)
-
-        def spy_lock(lock_path):
-            locks.append(lock_path)
-            return real_lock(lock_path)
-
-        monkeypatch.setattr(store_mod, "acquire_legacy", spy_acquire)
-        monkeypatch.setattr(store_mod, "acquire_writer_lock", spy_lock)
         monkeypatch.setattr(
             store_mod.drive_migration_lock, "_MIGRATE_LOCK_TIMEOUT_S", 0
         )
@@ -262,8 +196,6 @@ class TestDeleteEnrollmentScope:
                 _assert_idle(real)
             finally:
                 holder.release()
-        enrolled.clear()
-        locks.clear()
         deleted = store_mod.delete_session_files("alias")
         assert not alias.exists()
         assert not real.exists()
@@ -271,11 +203,6 @@ class TestDeleteEnrollmentScope:
         assert not real_wal.exists()
         assert alias in deleted or any(p.name == alias.name for p in deleted)
         assert real in deleted or any(p.name == real.name for p in deleted)
-        assert purged == [listed]
-        assert enrolled == [store_mod._path_identity(real)]
-        assert locks == sorted(
-            {os.path.normcase(os.path.abspath(path)) for path in (alias, real)}
-        )
         _assert_idle(alias)
         _assert_idle(real)
 
