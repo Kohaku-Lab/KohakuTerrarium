@@ -552,6 +552,11 @@ class RemoteCreature:
     async def inline_media(self, url: str) -> str:
         return await self._session.inline_media(url)
 
+    async def questions_since(self) -> dict[str, dict[str, str]]:
+        """What became of the work that the open proposals of the session hand in."""
+        path = f"/api/sessions/{self._session.session_id}/questions/since"
+        return (await self._session.get(path))["since"]
+
     def media_place(self) -> MediaPlace:
         """Where the pictures of this creature are, seen from this computer."""
         server = self._session.base_url

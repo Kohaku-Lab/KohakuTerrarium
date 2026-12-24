@@ -77,6 +77,8 @@ class QuestionDesk:
         # What a list of all sessions shows of the open ones, as last looked at.
         self.listed: list[dict[str, Any]] = []
         self._noted: Any = None
+        # Whether its last question came back to it, to be asked better.
+        self.sent_back = False
         # Gives the creature a message under an id; set by who hosts it.
         self.deliver: Callable[[str, str], Any] = self._inject
         # Whether the asker sits outside KT and reads messages only, no slips.

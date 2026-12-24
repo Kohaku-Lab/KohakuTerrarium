@@ -42,6 +42,9 @@ export default {
     "question.notCopied": "Too large for a copy. The file: {path}",
     "question.download": "Download",
     "question.notHere": "This proposal is not in the conversation that is shown.",
+    "question.nowIn": "Already in {branch}",
+    "question.nowGone": "{name} is gone",
+    "question.notNeeded": "Not needed",
   },
   "zh-TW": {
     "question.list": "等你決定",
@@ -85,6 +88,9 @@ export default {
     "question.notCopied": "檔案太大，沒有留副本。檔案在：{path}",
     "question.download": "下載",
     "question.notHere": "目前顯示的對話裡沒有這個提案。",
+    "question.nowIn": "已經在 {branch} 裡了",
+    "question.nowGone": "{name} 已經不在了",
+    "question.notNeeded": "不用了",
   },
   "zh-CN": {
     "question.list": "等你决定",
@@ -128,6 +134,9 @@ export default {
     "question.notCopied": "文件太大，没有留副本。文件在：{path}",
     "question.download": "下载",
     "question.notHere": "当前显示的对话里没有这个提案。",
+    "question.nowIn": "已经在 {branch} 里了",
+    "question.nowGone": "{name} 已经不在了",
+    "question.notNeeded": "不用了",
   },
   ja: {
     "question.list": "あなたの判断待ち",
@@ -171,6 +180,9 @@ export default {
     "question.notCopied": "大きすぎるためコピーはありません。ファイル：{path}",
     "question.download": "ダウンロード",
     "question.notHere": "表示中の会話にこの提案はありません。",
+    "question.nowIn": "もう {branch} に入っています",
+    "question.nowGone": "{name} はもうありません",
+    "question.notNeeded": "不要",
   },
   ko: {
     "question.list": "결정을 기다리는 일",
@@ -214,6 +226,9 @@ export default {
     "question.notCopied": "너무 커서 사본이 없습니다. 파일: {path}",
     "question.download": "다운로드",
     "question.notHere": "표시된 대화에 이 제안이 없습니다.",
+    "question.nowIn": "이미 {branch}에 들어 있습니다",
+    "question.nowGone": "{name}이(가) 이제 없습니다",
+    "question.notNeeded": "필요 없음",
   },
   de: {
     "question.list": "Deine Entscheidungen",
@@ -257,5 +272,8 @@ export default {
     "question.notCopied": "Zu groß für eine Kopie. Die Datei: {path}",
     "question.download": "Herunterladen",
     "question.notHere": "Dieser Vorschlag steht nicht im angezeigten Gespräch.",
+    "question.nowIn": "Schon in {branch}",
+    "question.nowGone": "{name} gibt es nicht mehr",
+    "question.notNeeded": "Nicht nötig",
   },
 }

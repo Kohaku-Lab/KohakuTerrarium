@@ -228,13 +228,14 @@ async def _work_handed_in(shell: KtuiShell, app: App, folder: Path, url: str) ->
     await _type(app, "mend it")
     await _until(lambda: "mended, and I go on" in screen(), "it goes on")
     await _until(lambda: "it goes on without the answer" in screen(), "its notice")
-    (folder / "lamp.diff").write_text("changed since", encoding="utf-8")
+    (folder / "lamp.diff").unlink()
     await _settled()
     app.inject({"key": "f2"})
     await _until(lambda: "2 In my own words" in screen(), "the answers by key")
     app.inject({"key": "esc"}, {"key": "alt+3"})
     await _until(lambda: "bright light" in screen(), "the file as it was handed in")
     assert "echo lamp" in screen() and "Take the new lamp?" in screen()
+    assert "lamp.diff is gone" in screen()
     # What a manager says to it stands there, and it stays open for the user.
 
     async def remark() -> None:

@@ -8,7 +8,12 @@ from typing import TYPE_CHECKING, Any
 
 from kohakutui.ui import Cell, Code, Markdown, Node, Stack, Text
 
-from kohakuterrarium.builtins.ktui.asked.card import answers, said_lines, whole
+from kohakuterrarium.builtins.ktui.asked.card import (
+    answers,
+    said_lines,
+    since_asked,
+    whole,
+)
 from kohakuterrarium.builtins.ktui.call_ends import plain_end
 from kohakuterrarium.builtins.ktui.change import drawn
 from kohakuterrarium.builtins.ktui.format import clock
@@ -103,6 +108,9 @@ class Question(Detail):
         return " · ".join(parts)
 
     async def _fill(self, spec: dict[str, Any]) -> None:
+        now = await since_asked(self.pending.id, self.pending.view, self.shell)
+        if now is not None:
+            self.doc.add(now)
         for part in await whole(
             spec, self.pending.view, self.shell, self.pending.former
         ):

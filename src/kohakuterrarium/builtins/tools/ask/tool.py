@@ -5,7 +5,11 @@ import sys
 from typing import Any
 
 from kohakuterrarium.builtins.tools.ask.shown import shelf_of
-from kohakuterrarium.builtins.tools.ask.spec import question_event, title_of
+from kohakuterrarium.builtins.tools.ask.spec import (
+    left_out,
+    question_event,
+    title_of,
+)
 from kohakuterrarium.builtins.tools.registry import register_builtin
 from kohakuterrarium.modules.output.event import OutputEvent, UIReply
 from kohakuterrarium.modules.output.questions.model import (
@@ -89,10 +93,17 @@ class AskTool(BaseTool):
         if router is None:
             return await self._stdin_fallback(title)
 
+        if desk is not None and not desk.sent_back and (said := left_out(args)):
+            desk.sent_back = True
+            return ToolResult(output=said, exit_code=0)
         try:
             event = await question_event(args, former, shelf_of(agent, context))
         except ValueError as error:
+            if desk is not None:
+                desk.sent_back = True
             return ToolResult(error=str(error))
+        if desk is not None:
+            desk.sent_back = False
         spec = event.payload
         if former is not None:
             desk.replaced(former)

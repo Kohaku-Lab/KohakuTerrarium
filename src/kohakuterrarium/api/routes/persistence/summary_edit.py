@@ -41,30 +41,34 @@ class TitleBody(BaseModel):
     title: str = ""
 
 
-async def _edit(
+async def change_session(
     service: TerrariumService,
     folders: SessionFolders,
     session_name: str,
-    live: Callable[[], Awaitable[dict]],
-    saved: Callable[[Any], Awaitable[dict]],
-) -> dict:
+    live: Callable[[], Awaitable[Any]],
+    saved: Callable[[Any], Awaitable[Any]],
+    *,
+    reads: bool = False,
+) -> Any:
     """Change a session through its open store, or its file when it does not run.
 
-    One that is just being resumed is changed once it runs.
+    One that is just being resumed is changed once it runs. ``saved`` that only
+    ``reads`` leaves the lists as they are.
     """
     path = await asyncio.to_thread(folders.exact, session_name)
     async with one_resume(*(() if path is None else (path,))):
         try:
             return await live()
         except SessionNotLiveError:
-            return await _edit_saved(folders, session_name, saved)
+            return await _edit_saved(folders, session_name, saved, reads)
 
 
 async def _edit_saved(
     folders: SessionFolders,
     session_name: str,
-    action: Callable[[Any], Awaitable[dict]],
-) -> dict:
+    action: Callable[[Any], Awaitable[Any]],
+    reads: bool,
+) -> Any:
     """Run ``action`` on the store of a saved session and refresh its index row."""
     path = await asyncio.to_thread(folders.exact, session_name)
     if path is None:
@@ -72,7 +76,8 @@ async def _edit_saved(
     store = await asyncio.to_thread(SessionStore, path)
     try:
         record = await action(store)
-        await reindex(store)
+        if not reads:
+            await reindex(store)
         return record
     finally:
         await asyncio.to_thread(store.close, update_status=False)
@@ -85,7 +90,7 @@ async def put_summary_text(
     service: TerrariumService = Depends(get_service),
     folders: SessionFolders = Depends(get_session_folders),
 ) -> dict[str, Any]:
-    record = await _edit(
+    record = await change_session(
         service,
         folders,
         session_name,
@@ -111,7 +116,7 @@ async def put_title(
             show_remote_session_as(service, session_name, title)
         return answer
 
-    return await _edit(
+    return await change_session(
         service,
         folders,
         session_name,
@@ -126,7 +131,7 @@ async def post_summary_refresh(
     service: TerrariumService = Depends(get_service),
     folders: SessionFolders = Depends(get_session_folders),
 ) -> dict[str, Any]:
-    record = await _edit(
+    record = await change_session(
         service,
         folders,
         session_name,

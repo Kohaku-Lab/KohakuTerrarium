@@ -8,6 +8,7 @@ the shell, and the launcher (``terrarium/engine/cli/ktui.py``) resumes it in a n
 import asyncio
 import os
 import time
+from collections.abc import Iterable
 from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -92,7 +93,7 @@ def _entry(row: Row, seconds: float, known: CurrentEntries) -> Entry:
     agents = [name for one in parts for name in one.creatures or one.agents]
     who = saved.terrarium_name or ", ".join(agents[:3])
     turns = many(saved.turn_count, "{n} turn", "{n} turns")
-    said = (who, turns if about else say("nothing said yet"), where)
+    said = (to_decide(parts), who, turns if about else say("nothing said yet"), where)
     if saved.damage:
         said = (say(ROWS[saved.damage]), who, where)
     return Entry(
@@ -101,6 +102,17 @@ def _entry(row: Row, seconds: float, known: CurrentEntries) -> Entry:
         kind=_age(seconds),
         action=str(path),
         words=_words(saved),
+    )
+
+
+def to_decide(sessions: Iterable[SessionIndexEntry]) -> str:
+    """How many questions of ``sessions``, a team, wait for the user, in words; "" for none."""
+    return count_to_decide(sum(len(one.questions) for one in sessions))
+
+
+def count_to_decide(count: int) -> str:
+    return (
+        many(count, "{n} for you to decide", "{n} for you to decide") if count else ""
     )
 
 
