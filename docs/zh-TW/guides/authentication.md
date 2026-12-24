@@ -307,7 +307,8 @@ lab 主機的使用者能看到並開啟自己啟動的共用工作階段，不�
 
 **帳戶的 worker。** 在接受 worker 的主機上（設定 → **機器**，或 ``kt serve start --mode lab-host``），
 每個 worker 屬於一個帳戶，只有該帳戶能看到它、它的生物和它的工作階段。由 worker 出示的
-權杖決定：主權杖（``--lab-token``）屬於第一個啟用的管理員。管理員用
+權杖決定：主權杖（``--lab-token``）屬於第一個啟用的管理員。管理員在設定 → **機器** 的
+**名稱與啟動…** 裡為其他帳戶複製指令，或用
 ``POST /api/lab/pairing-tokens/rotate?account=<user_id>`` 為其他帳戶建立權杖，它存放在
 ``users/<user_id>/worker-token``。新權杖不會中斷已連線的 worker。
 ``GET /api/lab/status`` 和 ``/api/lab/clients/…`` 也接受 ``?account=<user_id>``，管理員可以檢視、

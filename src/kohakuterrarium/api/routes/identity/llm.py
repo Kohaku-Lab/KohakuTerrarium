@@ -3,12 +3,13 @@
 import asyncio
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from kohakuterrarium.api.auth import verify_admin_token
 from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
 from kohakuterrarium.api.deps import all_session_dirs
+from kohakuterrarium.api.routing import Router
 from kohakuterrarium.errors import ConfigError
 from kohakuterrarium.llm.discovery import ModelDiscoveryError
 from kohakuterrarium.llm.profiles.compact_model import get_compact_model
@@ -41,7 +42,7 @@ from kohakuterrarium.utils.deferred import deferred
 
 look = deferred("kohakuterrarium.studio.setup.connect.look:look")
 
-router = APIRouter()
+router = Router()
 
 
 class OutageRequest(BaseModel):

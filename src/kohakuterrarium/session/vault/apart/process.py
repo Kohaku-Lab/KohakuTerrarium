@@ -81,9 +81,12 @@ def _plain(value: Any) -> Any:
     return os.fspath(value) if isinstance(value, Path) else value
 
 
-def database_copy(source: Path, target: Path) -> None:
-    """Copy a database as it is at one moment, write-ahead data included."""
-    run_apart("copy", source, target)
+def database_copy(source: Path, target: Path, immutable: bool = False) -> None:
+    """Copy a database as it is at one moment, write-ahead data included.
+
+    ``immutable`` makes no files beside ``source``; it is for one nobody writes to.
+    """
+    run_apart("copy", source, target, immutable)
 
 
 @contextmanager

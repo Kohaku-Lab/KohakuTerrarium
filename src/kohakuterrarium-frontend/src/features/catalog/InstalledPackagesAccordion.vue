@@ -37,11 +37,11 @@
 
           <div v-if="auth.mayChangeHost" class="flex items-center gap-1 shrink-0" :class="pkg.editable ? '' : 'tight:w-full tight:pl-7'" @click.stop>
             <el-switch v-if="uiRecord(pkg)" size="small" data-test="ui-toggle" :model-value="uiRecord(pkg).enabled" :loading="uiBusy.has(pkg.name)" :disabled="Boolean(uiRecord(pkg).error)" :title="t('library.ui.allow', { name: pkg.name })" @change="(value) => toggleUi(pkg, value)" />
-            <button v-if="pkg.editable && !pkg.missing && !compact" type="button" class="btn-ghost !kt-text-body" data-test="open-studio" @click="$emit('open-studio', pkg)">
+            <button v-if="pkg.editable && !pkg.missing && !compact && !elsewhere" type="button" class="btn-ghost !kt-text-body" data-test="open-studio" @click="$emit('open-studio', pkg)">
               <span class="i-carbon-tool-box kt-text-body mr-1" />
               {{ t("library.openStudio") }}
             </button>
-            <button v-if="!pkg.editable" type="button" class="btn-ghost !kt-text-body" data-test="edit-files" :title="t('library.editFiles', { name: pkg.name })" @click="$emit('edit-files', pkg)">
+            <button v-if="!pkg.editable && !elsewhere" type="button" class="btn-ghost !kt-text-body" data-test="edit-files" :title="t('library.editFiles', { name: pkg.name })" @click="$emit('edit-files', pkg)">
               <span class="i-carbon-edit kt-text-body" />
             </button>
             <button v-if="canUpdate(pkg)" type="button" class="kt-tap-around btn-primary !min-h-7 !py-0.5 !px-1.5 !kt-text-body" :disabled="updatingSet.has(pkg.name)" :title="latestFor(pkg) ? t('library.update.toDo', { version: latestFor(pkg) }) : t('library.update.pull')" @click="$emit('update', pkg)">
@@ -62,10 +62,7 @@
           {{ pkg.description }}
         </p>
 
-        <div class="kt-text-caption font-mono text-warm-500 truncate" :title="pkg.path">
-          <span class="i-carbon-folder kt-text-body mr-0.5" />
-          {{ pkg.path }}
-        </div>
+        <div class="flex items-center gap-1 kt-text-caption font-mono text-warm-500"><span class="i-carbon-folder kt-text-body shrink-0" /><PathText :path="pkg.path" /></div>
         <p v-if="pkg.missing" class="text-warm-600 dark:text-warm-400 leading-snug break-words">
           {{ t("library.link.missing.hint", { command: `kt config moved "${pkg.path}" …` }) }}
         </p>
@@ -77,7 +74,7 @@
             <span class="text-warm-400 dark:text-warm-500 normal-case tracking-normal">({{ slot.items.length }})</span>
           </div>
           <ul class="flex flex-col gap-0.5 pl-5">
-            <li v-for="(item, i) in slot.items" :key="`${slot.key}:${itemName(item) || i}`" class="kt-text-body text-warm-700 dark:text-warm-300">
+            <li v-for="(item, i) in slot.items" :key="`${slot.key}:${itemName(item) || i}`" class="kt-text-body text-warm-700 dark:text-warm-300 [overflow-wrap:anywhere]">
               <span class="font-medium">{{ itemName(item) || "?" }}</span>
               <span v-if="itemSubtitle(item)" class="text-warm-500 font-mono ml-2">
                 {{ itemSubtitle(item) }}
@@ -97,6 +94,7 @@
 import { reactive, ref } from "vue"
 import { ElMessage } from "element-plus"
 
+import PathText from "@/design/PathText.vue"
 import { setUiExtensionEnabled } from "@/ext/host/loader"
 import { findPackage } from "@/ext/host/state"
 import { packageName } from "@/features/catalog/packageName"
@@ -110,6 +108,8 @@ const props = defineProps({
   // Marketplace store for "update available" badge resolution.
   marketplaceByName: { type: Function, required: true },
   updatingSet: { type: Object, required: true }, // Set<string>
+  /** They are on another machine: nothing of them is opened or shown in this page. */
+  elsewhere: { type: Boolean, default: false },
 })
 
 defineEmits(["update", "uninstall", "edit-files", "open-studio"])
@@ -192,7 +192,7 @@ const uiBusy = reactive(new Set())
 
 /** The host's UI-extension record for an installed package, or ``null``. */
 function uiRecord(pkg) {
-  return findPackage(pkg.name)
+  return props.elsewhere ? null : findPackage(pkg.name)
 }
 function uiTitle(record) {
   const kinds = (record.contributes || []).map((c) => `${c.kind}: ${c.label}`)
@@ -230,6 +230,9 @@ function gradientFor(pkg) {
   padding: 0.4rem 0.6rem;
   line-height: 1.3;
   font-size: var(--kt-fs-caption);
+}
+.installed-pkg-collapse :deep(.el-collapse-item__title) {
+  min-width: 0;
 }
 .installed-pkg-collapse :deep(.el-collapse-item__content) {
   padding: 0.5rem 1rem 0.75rem 2.5rem;

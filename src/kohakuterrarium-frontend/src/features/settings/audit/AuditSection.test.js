@@ -114,7 +114,10 @@ describe("AuditSection", () => {
       finding("accounts.open_registration", { fix: "invite_only", level: "others" }),
       finding("approvals.remembered", {
         fix: "forget",
-        items: [{ label: "bash", detail: "alice", tool: "bash", creature: "c1", session: "g1" }],
+        items: [
+          { label: "bash", detail: "alice", tool: "bash", creature: "c1", session: "g1" },
+          { label: "browser_*", tool: "browser_*", creature: "c1", session: "g1" },
+        ],
       }),
     ])
     const check = vi.spyOn(useAuthStore(), "check").mockResolvedValue({})
@@ -127,6 +130,7 @@ describe("AuditSection", () => {
     await press("accounts.open_registration")
     expect(auditAPI.inviteOnly).toHaveBeenCalled()
     expect(check).toHaveBeenCalled()
+    expect(row(page, "approvals.remembered").text()).not.toContain("browser_*")
     await press("approvals.remembered")
     expect(auditAPI.forget).toHaveBeenCalledWith({ node: "", creature: "c1", tool: "bash" })
     expect(auditAPI.read).toHaveBeenCalledTimes(4)

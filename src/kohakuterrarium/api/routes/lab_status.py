@@ -8,15 +8,16 @@ no other may join.
 
 from typing import Any
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import Depends, Request
 
 from kohakuterrarium import __version__
 from kohakuterrarium.api.machines.workers import has_workers
 from kohakuterrarium.api.routes.lab_clients import workers_service
+from kohakuterrarium.api.routing import Router
 from kohakuterrarium.laboratory._internal.protocol import LAB_PROTOCOL_VERSION
 from kohakuterrarium.terrarium.multi_node.record import record_of
 
-router = APIRouter()
+router = Router()
 
 
 @router.get("/status")
@@ -34,8 +35,9 @@ async def lab_status(
     since the epoch), its sessions, as ``removed`` those whose creatures it removes once it is back, and its other
     ``creatures`` with what it does to each then (``stop``, ``kill``, ``pause`` or "").
 
-    ``newer`` lists the machines that could not join because their laboratory is newer
-    than the one of this host, which has to be updated first.
+    ``returning`` lists the connected workers with sessions that ran there and are still
+    being brought back. ``newer`` lists the machines that could not join because their
+    laboratory is newer than the one of this host, which has to be updated first.
 
     The route performs no worker round trips, so it is safe for frequent
     deployment-dashboard polling.
@@ -49,6 +51,7 @@ async def lab_status(
         "kt_version": __version__,
         "clients": [],
         "away": [],
+        "returning": [],
         "newer": [],
     }
     if not has_workers(state, service):
@@ -70,6 +73,11 @@ async def lab_status(
         one
         for one in record_of(service).absent_workers()
         if one["node_id"] not in connected
+    ]
+    out["returning"] = [
+        {"node_id": node_id, "sessions": sessions}
+        for node_id in sorted(connected)
+        if (sessions := record_of(service).returning(service, node_id))
     ]
     out["newer"] = [
         {"node_id": name, "kt_version": version}

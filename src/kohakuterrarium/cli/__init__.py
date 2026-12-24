@@ -16,6 +16,7 @@ from kohakuterrarium.utils.fd_limit import raise_fd_limit
 from kohakuterrarium.utils.file.computer import computer_refusal
 from kohakuterrarium.utils.interpreter import executable_is_stub
 from kohakuterrarium.utils.logging import configure_utf8_stdio, get_logger
+from kohakuterrarium.utils.math_threads import import_numpy
 from kohakuterrarium.utils.moved import note_place
 from kohakuterrarium.utils.startup_trace import mark as mark_startup
 
@@ -34,6 +35,9 @@ PROMPTING_COMMANDS = frozenset(
 
 # Commands that run creatures or look at the models and modules of packages
 USES_PACKAGES = frozenset({"run", "resume", "model", *TERMINAL_DOORS})
+
+# Commands that run creatures themselves; ``kt resume`` first looks for its session.
+RUNS_CREATURES = frozenset({"run", *TERMINAL_DOORS})
 
 # Commands that work in the folder of ``--home-dir``. Others look for a server with it.
 WORKS_IN_HOME_DIR = frozenset({"admin", "config", "doctor", "login", "setup"})
@@ -59,6 +63,7 @@ def _start() -> int:
     """``kt`` alone."""
     trust_as_windows_does()
     mark_startup("dispatch_selected", surface="ktui", command="start")
+    import_numpy()
     ready_libraries()
     return _told(lambda: start_cli(lambda: build_parser().print_help()))
 
@@ -92,6 +97,8 @@ def _run(args: argparse.Namespace) -> int:
 
 def _run_ready(args: argparse.Namespace) -> int:
     note_place()
+    if args.command in RUNS_CREATURES:
+        import_numpy()
     if args.command in USES_PACKAGES:
         ready_libraries()
     return COMMANDS[args.command](args)

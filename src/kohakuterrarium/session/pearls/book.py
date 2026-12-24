@@ -26,6 +26,7 @@ class KeptVersion:
     ids: tuple[str, ...]
     creature: str
     made_by: str = "creature"
+    by: str = ""
     artifact: str = ""
     media_type: str = ""
     surface: str = "canvas"
@@ -35,6 +36,11 @@ class KeptVersion:
     @property
     def text(self) -> str:
         return self.content.decode("utf-8", errors="replace")
+
+    @property
+    def who(self) -> str:
+        """Who made this version, as a creature reads it."""
+        return "the user" if self.made_by == "user" else self.by or self.creature
 
 
 class PearlBook:
@@ -120,6 +126,7 @@ class PearlBook:
             ids=(version["version_id"],),
             creature=self.creature,
             made_by=version["made_by"],
+            by=version.get("by") or "",
             artifact=version["artifact"],
             media_type=version["media_type"],
             surface=version.get("surface") or "canvas",
@@ -166,6 +173,7 @@ def _kept(
         ids=tuple(version["ids"]),
         creature=creature,
         made_by=version["made_by"],
+        by=version.get("by") or "",
         artifact=version["artifact"],
         media_type=version["media_type"],
         surface=pearl["surface"],

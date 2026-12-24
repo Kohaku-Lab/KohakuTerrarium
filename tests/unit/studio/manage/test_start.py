@@ -1,5 +1,6 @@
 """``studio/manage/start.py`` and ``unattended.py``."""
 
+from kohakuterrarium.studio.manage.catalog import find_folder
 from kohakuterrarium.studio.manage.unattended import ungate
 
 
@@ -78,6 +79,16 @@ async def test_mistakes_are_said_and_start_nothing(desk, tmp_path):
     for args in ({"project": str(tmp_path)}, {"with": str(tmp_path / "jewel")}):
         assert (await desk("kt_start", task="x", title="x", **args)).failed
     assert desk.life.engine._session_stores == {}
+
+
+async def test_a_project_that_only_runs_elsewhere_finds_its_machine(desk, tmp_path):
+    here, there = tmp_path / "proj", "/home/ada/proj"
+    here.mkdir()
+    await desk("kt_start", task="x", title="X", project=str(here))
+    known = {"reach": desk.manage.reach, "live": [("w1", there)]}
+    assert find_folder("proj", **known) == (str(here), "_host")
+    assert find_folder("proj", machine="w1", **known) == (there, "w1")
+    assert find_folder(there, **known) == (there, "w1")
 
 
 async def test_an_argument_it_does_not_have_starts_nothing(desk):

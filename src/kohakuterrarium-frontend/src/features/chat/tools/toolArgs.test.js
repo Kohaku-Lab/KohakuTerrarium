@@ -118,6 +118,12 @@ describe("a call at a creature's screen", () => {
   it("says what the steps do, and shows other lists as JSON", () => {
     expect(text(call).trim()).toBe("steps=click, type")
     expect(text({ ...call, args: JSON.stringify({ steps }) }).trim()).toBe("steps=click, type")
+    const actions = [{ kind: "click", ref: "e5" }, { kind: "press" }]
+    // some models send the list as text
+    for (const list of [actions, JSON.stringify(actions)])
+      expect(text({ name: "browser_act[a1b2c3]", args: { actions: list } }).trim()).toBe(
+        "actions=click, press",
+      )
     expect(text({ name: "other", args: { region: [0, 60] } }).trim()).toBe("region=[0,60]")
   })
 

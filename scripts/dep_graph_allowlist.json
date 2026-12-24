@@ -288,12 +288,6 @@
     "reason": "Read tool implementation is loaded only for inline file-part fallback."
   },
   {
-    "file": "src/kohakuterrarium/serving/desktop/server.py",
-    "function": "create_app",
-    "target": "kohakuterrarium.api.app",
-    "reason": "Desktop child defers the complete API route graph until server startup."
-  },
-  {
     "file": "src/kohakuterrarium/serving/web.py",
     "function": "create_app",
     "target": "kohakuterrarium.api.app",

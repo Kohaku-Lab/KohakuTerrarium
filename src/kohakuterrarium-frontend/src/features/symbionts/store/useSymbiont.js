@@ -71,5 +71,5 @@ export function useSymbiont(id) {
     interval.stop()
     stopWatching()
   })
-  return { symbiont, entries, more, work, loaded, error, older, act }
+  return { symbiont, entries, more, work, loaded, error, look, older, act }
 }

@@ -410,7 +410,7 @@ def test_a_disk_that_is_full_leaves_only_the_source(tmp_path, monkeypatch):
     _build(source, 2, turns=2)
     before = source.read_bytes()
 
-    def full(_, building):
+    def full(_, building, *_options):
         for name in ("", "-journal"):
             Path(f"{building}{name}").write_bytes(b"partial")
         raise sqlite3.OperationalError("database or disk is full")

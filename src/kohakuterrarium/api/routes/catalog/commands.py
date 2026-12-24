@@ -1,7 +1,6 @@
 """Expose builtin user slash commands to catalog clients."""
 
-from fastapi import APIRouter
-
+from kohakuterrarium.api.routing import Router
 from kohakuterrarium.utils.deferred import deferred
 
 get_builtin_user_command = deferred(
@@ -12,7 +11,7 @@ list_builtin_user_commands = deferred(
 )
 
 
-router = APIRouter()
+router = Router()
 
 
 @router.get("")

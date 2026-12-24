@@ -28,6 +28,7 @@ from kohakuterrarium.modules.plugin.base import BasePlugin, PluginContext
 from kohakuterrarium.modules.tool.base import ToolContext
 from kohakuterrarium.parsing import ToolCallEvent
 from kohakuterrarium.utils.file.guard import FileReadState, PathBoundaryGuard
+from kohakuterrarium.utils.text import says_yes
 
 _EXECUTION_OPTIONS = {"max_output"}
 # Where a job keeps who asked for it.
@@ -299,7 +300,7 @@ class ToolRuntime(ToolCatalog):
             )
         except ToolDispatchBlocked as block:
             return JobResult(job_id="", error=f"[{block.plugin_name}] {block}")
-        run_background = event.args.pop("run_in_background", False)
+        run_background = says_yes(event.args.pop("run_in_background", False))
         job_id, task, direct = await start_tool_task(self.executor, event, asker=caller)
         handle = tool_background_handle(task, job_id, direct, run_background)
         self._handles[job_id] = handle

@@ -63,8 +63,7 @@ async def test_http_cancel_keeps_source_until_worker_close(tmp_path, monkeypatch
             assert await asyncio.to_thread(entered.wait, 10)
             assert GATE.snapshot(path).new_active == 1
             request.cancel()
-            with pytest.raises(asyncio.CancelledError):
-                await request
+            assert (await request).status_code == 503
             ticks = 0
             for _ in range(5):
                 await asyncio.sleep(0.005)

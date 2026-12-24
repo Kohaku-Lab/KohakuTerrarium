@@ -88,12 +88,19 @@ pub fn refresh_tray_line(app: &AppHandle) {
     );
 }
 
-/// Keep the tray's backend summary current while the app runs.
+/// Bring the tray's backend summary up to date once the backend had time to start.
+///
+/// Later the pointer over the tray icon does it: a look at every process of the computer
+/// is too much for a line nobody reads. Linux does not tell of the pointer, so there it
+/// goes on.
 pub fn watch_tray_line(app: AppHandle) {
     thread::spawn(move || {
         thread::sleep(LINE_FIRST_DELAY);
         while !app.state::<Backend>().is_stopping() {
             refresh_tray_line(&app);
+            if !cfg!(target_os = "linux") {
+                break;
+            }
             thread::sleep(LINE_REFRESH);
         }
     });

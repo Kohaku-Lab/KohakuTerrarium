@@ -88,7 +88,7 @@ export default {
   "sessions.loading": "正在載入工作階段...",
   "sessions.failedTitle": "載入工作階段失敗",
   "sessions.noSaved": "沒有已儲存的工作階段",
-  "sessions.noSavedHint": "實例執行時會自動儲存工作階段。",
+  "sessions.noSavedHint": "KT 會自動儲存每個工作階段。用「新工作階段」開始一個。",
   "sessions.searchPlaceholder": "依名稱、設定、生物、預覽內容搜尋工作階段...",
   "sessions.noMatch": '找不到符合 "{query}" 的工作階段',
   "sessions.agentCount": ({ count }) => `${count} 個生物`,
@@ -305,12 +305,15 @@ export default {
   "settings.prefs.notificationPermission.granted": "已允許",
   "settings.prefs.notificationPermission.denied": "已封鎖",
   "settings.prefs.notificationPermission.unsupported": "不可用",
+  "settings.prefs.notificationPermission.homescreen": "需加入主畫面",
   "settings.prefs.notificationPermission.desktop": "桌面應用程式",
   "settings.prefs.notificationPermissionHint.default": "瀏覽器需要你的明確許可才能傳送系統通知。",
   "settings.prefs.notificationPermissionHint.granted": "瀏覽器已允許系統通知。",
   "settings.prefs.notificationPermissionHint.denied":
     "通知已被封鎖，請在瀏覽器的網站設定中重新允許。",
   "settings.prefs.notificationPermissionHint.unsupported": "目前環境不支援系統通知。",
+  "settings.prefs.notificationPermissionHint.homescreen":
+    "iPhone 和 iPad 的 Safari 只讓主畫面上的網頁傳送通知：按「分享」，選「加入主畫面」，再從那裡打開 KT。",
   "settings.prefs.notificationPermissionHint.desktop":
     "kt app 內不支援瀏覽器系統通知，請使用下方的桌面視窗提醒。",
   "settings.prefs.dynamicTitle": "動態視窗標題",

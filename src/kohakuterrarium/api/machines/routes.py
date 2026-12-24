@@ -3,7 +3,7 @@
 import asyncio
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from kohakuterrarium.api.auth.dependencies import (
@@ -15,9 +15,10 @@ from kohakuterrarium.api.auth.models import User
 from kohakuterrarium.api.auth.worker_tokens import WorkerTokens
 from kohakuterrarium.api.machines.choice import Place
 from kohakuterrarium.api.machines.joining import Joining, JoiningError
+from kohakuterrarium.api.routing import Router
 from kohakuterrarium.errors import error_text
 
-router = APIRouter()
+router = Router()
 
 
 def the_switch(request: Request) -> Joining:

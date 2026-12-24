@@ -271,7 +271,7 @@ async def _resume_reserved_manifest(
             # Their turns are still held.
             for creature in created:
                 await engine.settle(creature)
-        engine._restoring_stores.pop(manifest.graph_id, None)
+        engine._restoring_stores.end(manifest.graph_id)
         engine._owned_sessions.add(manifest.graph_id)
         for creature in created:
             schedule_drive_reconcile(engine, creature)
@@ -316,7 +316,6 @@ async def _resume_reserved_manifest(
                     "Workspace resume checkpoint failed and rollback was incomplete",
                     extra={"session_path": str(path)},
                 )
-        engine._restoring_stores.pop(manifest.graph_id, None)
         environment = engine._environments.get(manifest.graph_id)
         for creature in reversed(created):
             try:
@@ -345,6 +344,7 @@ async def _resume_reserved_manifest(
                 pass
         engine._environments.pop(manifest.graph_id, None)
         engine._topology.graphs.pop(manifest.graph_id, None)
+        engine._restoring_stores.end(manifest.graph_id)
         try:
             store.close(update_status=False)
         except Exception:

@@ -2,7 +2,7 @@
 
 import asyncio
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
@@ -11,6 +11,7 @@ from kohakuterrarium.api.routes.catalog._deps import (
     get_workspace_to_read,
     not_written,
 )
+from kohakuterrarium.api.routing import Router
 from kohakuterrarium.studio.editors.codegen.contract import (
     NotPythonError,
     RoundTripError,
@@ -24,7 +25,7 @@ _open_workspace = deferred(
     "kohakuterrarium.studio.editors.workspace.fs:LocalWorkspace.open"
 )
 
-router = APIRouter()
+router = Router()
 
 
 class ScaffoldBody(BaseModel):
