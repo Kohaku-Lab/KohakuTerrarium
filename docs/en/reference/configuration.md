@@ -267,6 +267,14 @@ are shown as paragraphs of one text. To the ChatGPT subscription, OpenAI and Azu
 OpenAI each goes back as its own message with its `phase` (`commentary` or
 `final_answer`); other endpoints get the text without it.
 
+The same three hand over the reasoning of an answer encrypted
+(`reasoning.encrypted_content`). KT saves it with the answer and sends it back in its
+place, so that a request that tells everything again, after a restart, on a new
+connection or in a fork, has the same conversation as the one the service held. A
+service that cannot read it, because it was made with another account, gets the
+conversation without it. What hosted tools of the provider put out, such as a web
+search, is not sent again.
+
 This setting does not enable model thinking, reconstruct missing reasoning,
 or convert reasoning summaries or encrypted state into plaintext. It is
 removed before sending a request and does not change Chat Completions
@@ -279,6 +287,12 @@ OpenAI does not cache the top-level `instructions` of a Responses request from G
 on. For these models KT sends the system prompt as the first `developer` message of the
 input, where it is cached like the rest. With a ChatGPT subscription (`codex` without an
 API key) it stays in `instructions`.
+
+A session that goes on after a restart, in another process, from an imported file or in a
+fork sends the same bytes from the beginning as before, under the same
+`prompt_cache_key`; a creature that joins or leaves a graph keeps its key too. Whether the
+provider still has them cached is up to the provider: it forgets them after a time, and
+another of its machines may not have them.
 
 ### Responses WebSocket transport
 

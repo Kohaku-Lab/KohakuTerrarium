@@ -3,6 +3,8 @@
 from collections.abc import Mapping
 from typing import Any
 
+from kohakuterrarium.session.store.identity import CACHE_KEY
+
 # The end of the key ``<creature>:<setting>`` in the state of a session.
 SETTINGS = (
     "model_selection",
@@ -14,6 +16,7 @@ SETTINGS = (
     "native_tool_options",
     "tool_options",
     "plugin_options",
+    CACHE_KEY,
 )
 
 
