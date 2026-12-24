@@ -1,6 +1,7 @@
 """What the keys of a terminal do in the composer, and how they are decoded."""
 
 import asyncio
+from types import SimpleNamespace
 
 import pytest
 from prompt_toolkit.application import Application, create_app_session
@@ -12,6 +13,7 @@ from prompt_toolkit.layout import Layout
 from prompt_toolkit.output import DummyOutput
 
 import kohakuterrarium.builtins.cli_rich.composer as composer
+import kohakuterrarium.builtins.cli_rich.pasting as pasting
 
 
 def _decode(sequence: str) -> list:
@@ -34,6 +36,9 @@ MARKED = "\x1b[200~a\rb\x1b[201~"
         (["if a:\r\tb\tc\r"], [], "if a:\n\tb\tc\n"),
         (["one\rtwo\r"], [], "one\ntwo\n"),
         (["one\rtw", "o\r"], [], "one\ntwo\n"),
+        ([("one\r", "two\rthree")], [], "one\ntwo\nthree"),
+        ([("one\r", "\r")], ["one"], ""),
+        (["hel", "lo\r"], ["hello"], ""),
         ([MARKED], [], "a\nb"),
         ([MARKED + "\rtwo\rthree\r"], ["a\nb", "two", "three"], ""),
         ([MARKED + "\r", "one\rtwo\r"], ["a\nb", "one", "two"], ""),
@@ -45,23 +50,40 @@ MARKED = "\x1b[200~a\rb\x1b[201~"
         "tabs in a paste",
         "its last line ends too",
         "it comes in pieces",
+        "a piece ends with a line",
+        "enter held down",
+        "the end of a word came late",
         "marked paste",
         "typed behind a marked paste",
         "typed after one",
     ],
 )
-async def test_enter_sends_unless_it_is_a_line_of_a_paste(reads, sent, draft):
+async def test_enter_sends_unless_it_is_a_line_of_a_paste(
+    reads, sent, draft, monkeypatch
+):
+    """Of a tuple, the second piece arrives while the box waits for it."""
     said: list[str] = []
+    later: list[str] = []
     box = composer.Composer(
         on_submit=said.append, on_focus_next=lambda: said.append("focus") or True
     )
     with create_pipe_input() as pipe, create_app_session(pipe, DummyOutput()):
         app = Application(layout=Layout(box.text_area), key_bindings=box.key_bindings)
         keys, taken = app.key_processor, asyncio.Event()
+
+        def wait(_seconds: float) -> None:
+            if later:
+                pipe.send_text(later.pop())
+
+        clock = SimpleNamespace(monotonic=lambda: 0.0, sleep=wait)
+        monkeypatch.setattr(pasting, "time", clock)
         keys.after_key_press += lambda _: keys.input_queue or taken.set()
         running = asyncio.create_task(app.run_async())
         for piece in reads:
             taken.clear()
+            if isinstance(piece, tuple):
+                piece, behind = piece
+                later.append(behind)
             pipe.send_text(piece)
             await asyncio.wait_for(taken.wait(), 10)
         app.exit()
