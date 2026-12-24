@@ -40,6 +40,7 @@ from kohakuterrarium.laboratory._internal.auth import TokenAuth
 from kohakuterrarium.laboratory._internal.client import (
     RequestAbortedError,
     RequestTimeoutError,
+    ServiceNotAvailableError,
     checked_reply,
 )
 from kohakuterrarium.laboratory._internal.backpressure import (
@@ -69,6 +70,7 @@ from kohakuterrarium.laboratory._internal.protocol import (
     WelcomePayload,
     build_welcome,
     is_node_name,
+    may_answer,
 )
 from kohakuterrarium.laboratory._internal.transport.base import (
     Connection,
@@ -467,6 +469,11 @@ class HostEngine:
             await self._own_node_is_there(timeout)
         if to_node not in self._clients:
             raise KeyError(f"unknown client {to_node!r}")
+        if not may_answer(self.lab_version_of(to_node), namespace):
+            raise ServiceNotAvailableError(
+                f"{to_node!r} runs an older KohakuTerrarium that cannot do this yet;"
+                " update KohakuTerrarium on that machine"
+            )
         request_id = new_request_id()
         loop = asyncio.get_event_loop()
         future: asyncio.Future = loop.create_future()
