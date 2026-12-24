@@ -190,9 +190,10 @@ class GivenFiles:
 
     def _allow(self, path: str) -> None:
         guard = self._guard()
+        # What the creature opened before stays open when a fork of it ends.
         if guard is not None and path not in self._allowed:
-            guard.allow_session_path(path)
-            self._allowed.add(path)
+            if guard.allow_session_path(path):
+                self._allowed.add(path)
 
     def _place(self, part: FilePart) -> str | None:
         """The path of a file on this machine (blocking)."""

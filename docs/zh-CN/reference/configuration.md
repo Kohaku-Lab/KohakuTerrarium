@@ -43,7 +43,7 @@ tags:
 | `system_prompt` | str | `"You are a helpful assistant."` | 否 | 行内系统提示词。 |
 | `system_prompt_file` | str | `null` | 否 | Markdown prompt 文件路径，相对于 Agent 文件夹。会沿继承链串接。 |
 | `prompt_context_files` | dict[str,str] | `{}` | 否 | Jinja 变量 → 文件路径；提示词渲染时读进来插入。 |
-| `tool_doc_mode` | str | `"standard"` | 否 | `brief` (只有名称与描述，首次使用前需 `info`)、`standard` (再加完整参数 schema) 或 `full` (内联使用层文档)。单一工具可用 `tools:` 项目的 `doc_mode` 覆盖。 |
+| `tool_doc_mode` | str | `"standard"` | 否 | `brief` (只有名称与描述，首次使用前需 `info`)、`standard` (再加完整参数 schema) 或 `full` (内联使用层文档)。单一工具可用 `tools:` 项目的 `doc_mode` 覆盖。对它的子代理同样有效；没有 `info` 的子代理以 `standard` 代替 `brief`。 |
 | `background_jobs` | bool | `true` | 否 | `false` 时所有工具与子代理调用都在前景运行：工具 schema 不再提供 `run_in_background`，传入也会被忽略，提示词也不再提及后台工作。由用户移到后台的调用（从界面操作，或在调用运行时间发送消息）不受影响。 |
 | `mcp_tool_listing` | str | `"compact"` | 否 | MCP 启动提示词列表：`compact`（有界服务器名称 + instructions 第一个非空行摘要 + 探索指引；细节用 `mcp_list`）或 `full`（旧版完整列出 server / 工具 / 参数）。与 `tool_doc_mode` 独立。 |
 | `include_tools_in_prompt` | bool | `true` | 否 | 是否纳入自动生成的工具栏表。 |
@@ -435,24 +435,25 @@ subagents:
 
 | 字段 | 类型 | 默认 | 说明 |
 |---|---|---|---|
-| `type` | str |（无）| `timer`、`context`、`channel`、`custom`、`package`。 |
+| `type` | str |（无）| `timer`、`schedule`、`context`、`channel`、`custom`、`package`。 |
 | `name` | str |（无）| 触发器的名称，也是它的 id。子层 config 依它取代继承来的触发器。没有 `module` 的 `type: package` 用已安装包里这个名称的触发器。同一份列表里的名称不能重复。 |
 | `module` | str |（无）| 给 `custom`/`package` 用。 |
 | `class` | str |（无）| 要使用的类。在 Python 里，这个字段叫 `class_name`。 |
 | `prompt` | str |（无）| 触发器触发时注入的默认提示词。 |
 | `options` | dict | `{}` | 触发器专属选项。 |
 
-条目可以只写名称：`triggers: [timer]`，已安装的包提供的触发器也可以。`channel`、`custom` 和 `package` 只写名称不够。
+条目可以只写名称：`triggers: [timer]`，已安装的包提供的触发器也可以。`schedule`、`channel`、`custom` 和 `package` 只写名称不够。
 
 没有写 `name` 时，KT 用类型和类组成 id：`timer_builtin`，第二个是 `timer_builtin_2`。列表里有两个条目的 `name` 相同时，只有最后一个会运作；`kt doctor`、对话上方的一行字和日志都会说出来。
 
 各类型常见选项：
 
 - `timer`：`interval` (秒，默认 `60`)、`immediate` (bool，默认 `false`)。
+- `schedule`：`daily_at`（`"HH:MM"`，24 小时制）、`hourly_at`（第几分，`0` 到 `59`）、`every_minutes`（`1` 到 `1440`，从午夜算起）三者择一。
 - `context`：上下文改变时触发，会等 `debounce_ms`（int，默认 `100`）毫秒没有新的变化才触发。
 - `channel`：`channel` (名称)、`filter_sender` (选用)。
 
-要在固定的钟点运行，请在 `tools` 条目里用 `type: trigger, name: add_schedule` 让生物有这个工具 (见 [工具](#工具))，不要写在 `triggers:` list 里。
+要让生物自己定时间，在 `tools` 条目里用 `type: trigger, name: add_schedule` 给它这个工具 (见 [工具](#工具))。
 
 ### 压缩
 

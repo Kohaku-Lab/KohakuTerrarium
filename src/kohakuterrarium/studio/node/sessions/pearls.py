@@ -8,7 +8,7 @@ from typing import Any
 
 from kohakuterrarium.errors import InvalidRequestError, NotFoundError
 from kohakuterrarium.modules.output.widgets.service import WidgetMessage
-from kohakuterrarium.session.pearls.begun import write_out
+from kohakuterrarium.session.pearls.written import write_out
 from kohakuterrarium.session.pearls.deletion import delete_saved_pearl, deletion_made
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.resume.target import SUCCESSOR_KEY, noted_file

@@ -25,6 +25,7 @@ from kohakuterrarium.llm.base import (
     added_schemas,
 )
 from kohakuterrarium.llm.client_slot import ClientSlot, SdkClientMixin
+from kohakuterrarium.llm.endpoint import is_near
 from kohakuterrarium.llm.media.artifacts import (
     resolve_message_image_urls,
     resolve_message_sounds,
@@ -45,19 +46,21 @@ from kohakuterrarium.llm.openai.helpers import (
     tool_call_from_pending,
     tool_calls_from_message,
 )
-from kohakuterrarium.llm.openai.manners import manners_of
+from kohakuterrarium.llm.openai.manners import CALLS_IN_TEXT, manners_of
 from kohakuterrarium.llm.openai.outcome import ChatOutcome, ensure_answered
 from kohakuterrarium.llm.openai.sanitize import (
     log_request_shape,
     strip_internal_message_fields,
     strip_kt_extras,
 )
+from kohakuterrarium.llm.openai.text_calls import TextCalls
 from kohakuterrarium.llm.openai.thinking import (
     AnswerReader,
     kept_thinking,
     restore_thinking,
 )
 from kohakuterrarium.llm.openai.tool_calls import ToolCallAccumulator
+from kohakuterrarium.llm.served import Served, ask_server
 from kohakuterrarium.llm.stream.replay import ReplayFilter
 from kohakuterrarium.llm.stream.tool_progress import ToolCallProgress
 from kohakuterrarium.llm.stream.segments import TurnSegmentsBuilder
@@ -85,12 +88,17 @@ from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
 
 AsyncOpenAI = deferred("openai:AsyncOpenAI")
+Timeout = deferred("openai:Timeout")
 
 logger = get_logger(__name__)
 
 # Canonical endpoints used by built-in profiles.
 OPENAI_BASE_URL = "https://api.openai.com/v1"
 OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
+
+# Seconds without a word from a server on this network, and to reach it.
+NEAR_PATIENCE_S = 3600.0
+NEAR_CONNECT_S = 30.0
 
 
 class OpenAIProvider(SdkClientMixin, BaseLLMProvider):
@@ -194,10 +202,19 @@ class OpenAIProvider(SdkClientMixin, BaseLLMProvider):
         return AsyncOpenAI(
             api_key=self._api_key,
             base_url=self._base_url_input,
-            timeout=self._timeout,
+            timeout=self._patience(),
             max_retries=self._max_retries,
             default_headers=self._extra_headers,
         )
+
+    def _patience(self) -> Any:
+        """How long the client waits for the next words of an answer.
+
+        A model of one's own may read a long prompt for many minutes before the first.
+        """
+        if self._websocket_mode or not is_near(self.base_url):
+            return self._timeout
+        return Timeout(max(self._timeout, NEAR_PATIENCE_S), connect=NEAR_CONNECT_S)
 
     def prepare_client(self) -> None:
         """Also import the part of the SDK that the first request goes through."""
@@ -270,6 +287,7 @@ class OpenAIProvider(SdkClientMixin, BaseLLMProvider):
             clone._credential_provider = credential_provider
             if hasattr(self, "_credential_env"):
                 clone._credential_env = self._credential_env
+        clone.told_window = self.told_window
         if hasattr(self, "_profile_max_context"):
             clone._profile_max_context = self._profile_max_context
         return clone
@@ -375,6 +393,32 @@ class OpenAIProvider(SdkClientMixin, BaseLLMProvider):
         if not self.prompt_cache_key or self.api_dialect == "gemini":
             return {}
         return {"prompt_cache_key": self.prompt_cache_key}
+
+    async def learn_room(self) -> Served | None:
+        if self._websocket_mode or not is_near(self.base_url):
+            return None
+        model = self.config.model
+        served = await ask_server(self.base_url, model, self._api_key or "", load=True)
+        if served is not None:
+            self.told_window = served.room
+            if not served.calls_tools:
+                manners_of(self.base_url, model).traits.add(CALLS_IN_TEXT)
+        return served
+
+    @property
+    def calls_in_text(self) -> bool:
+        """Whether the service refused tools for this model, so KT puts them into the text."""
+        return CALLS_IN_TEXT in manners_of(self.base_url, self.config.model).traits
+
+    def _find_calls(self, request: dict[str, Any]) -> TextCalls | None:
+        """What finds calls in the text of the answer to ``request``, where it may have some.
+
+        A server on this network may take tools and not know how its model writes calls.
+        """
+        if not (tools := request.get("tools")):
+            return None
+        told = CALLS_IN_TEXT in manners_of(self.base_url, request["model"]).traits
+        return TextCalls(tools, bare=told) if told or is_near(self.base_url) else None
 
     async def _ask(self, request: dict[str, Any]) -> Any:
         """Send ``request`` in the way its service takes it, once its model is loaded."""
@@ -592,6 +636,7 @@ class OpenAIProvider(SdkClientMixin, BaseLLMProvider):
         if recovery is not None:
             recovery.record_submission()
         stream = await self._ask(create_kwargs)
+        in_text = self._find_calls(create_kwargs)
         first, came = FirstWords(stream), False
         async with closed_after(stream):
             async for chunk in stream:
@@ -657,18 +702,34 @@ class OpenAIProvider(SdkClientMixin, BaseLLMProvider):
                             segments.append_reasoning(r_piece, source="reasoning")
 
                 for thought, piece in reader.feed(delta.content):
+                    if not thought and in_text is not None:
+                        piece = in_text.feed(piece)
+                        slot = len(pending_calls) + len(in_text.calls)
+                        await progress.update(
+                            slot, in_text.writing, in_text.size, in_text.written
+                        )
                     if thought:
                         segments.append_reasoning(piece, source="content")
-                    else:
+                    elif piece:
                         segments.append_text(piece)
                         yield piece
 
         for thought, piece in reader.rest():
+            if not thought and in_text is not None:
+                piece = in_text.feed(piece)
             if thought:
                 segments.append_reasoning(piece, source="content")
-            else:
+            elif piece:
                 segments.append_text(piece)
                 yield piece
+        if in_text is not None:
+            if piece := in_text.rest():
+                segments.append_text(piece)
+                yield piece
+            for call in in_text.calls:
+                slot = len(pending_calls)
+                pending_calls[slot] = call
+                segments.append_tool_call_ref(call["id"], slot)
         if not came:
             first.check()
         self._answer_cut = outcome.cut

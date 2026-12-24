@@ -16,7 +16,12 @@ from pathlib import Path
 import pytest
 from PIL import Image
 
-from kohakuterrarium.core.config.types import AgentConfig, InputConfig, OutputConfig
+from kohakuterrarium.core.config.types import (
+    AgentConfig,
+    InputConfig,
+    OutputConfig,
+    ToolConfigItem,
+)
 from kohakuterrarium.core.given import unseen
 from kohakuterrarium.llm.media import sounds
 from kohakuterrarium.llm.openai.provider import OpenAIProvider
@@ -30,7 +35,7 @@ from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.terrarium.creature.authority import CommandAuthority
 from kohakuterrarium.terrarium.creature.kept_inputs import drop_unsent
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
-from kohakuterrarium.testing.llm import ScriptedLLM
+from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 from kohakuterrarium.testing.llm_seam import real_llm_providers
 from tests.helpers.fake_model_server import Answer, fake_model_server
 from tests.helpers.host_and_worker import host_and_worker
@@ -276,6 +281,29 @@ class HeldLLM(ScriptedLLM):
             await self.go.wait()
         async for chunk in super().chat(messages, **kwargs):
             yield chunk
+
+
+async def test_a_side_conversation_leaves_the_given_files_to_the_creature(tmp_path):
+    class Forks(ScriptedLLM):
+        def fork(self):
+            return ScriptedLLM(["It is about birds."])
+
+    llm = Forks(["Birds."])
+    work = tmp_path / "work"
+    work.mkdir()
+    config = _config("asked")
+    config.pwd_guard, config.tools = "block", [ToolConfigItem(name="read")]
+    async with Terrarium(session_dir=str(tmp_path / "sessions")) as engine:
+        one = await engine.add_creature(config, llm=llm, pwd=str(work))
+        await one.agent.run([*_given("What are these?", _picture(1)), _file("birds")])
+        side = await one.agent.subagent_manager.start_side("What is it about?")
+        ended = await asyncio.wait_for(one.agent.subagent_manager.get_task(side), 20)
+        assert ended.output == "It is about birds."
+        [listed] = (tmp_path / "sessions").rglob("list.txt")
+        call = f"[/read]\n@@path={listed}\n[read/]"
+        llm.script += [ScriptEntry(call), ScriptEntry("Done.")]
+        await one.agent.run("Read it again.")
+        assert "birds" in json.dumps(llm.last_messages[-1])
 
 
 async def test_a_message_taken_back_takes_its_picture_along(tmp_path):

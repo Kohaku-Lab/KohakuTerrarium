@@ -167,12 +167,13 @@ class AgentEventLoopMixin:
         active.append(capture)
         self.output_router.add_secondary(capture)
 
-    def _attach_folded_capture(self, capture: Any) -> None:
+    def _attach_folded_capture(self, capture: Any, *, joins: bool = True) -> None:
         if not isinstance(capture, ReplyCapture):
             return
         self._track_reply_capture(capture)
         capture.mark_queued()
-        self._join_active_turn(capture)
+        if joins:
+            self._join_active_turn(capture)
 
     def _attach_claimed_capture(self, capture: Any) -> None:
         if not isinstance(capture, ReplyCapture):
@@ -234,6 +235,7 @@ class AgentEventLoopMixin:
                 except Exception as e:
                     logger.error("Turn crashed in event consumer", exc_info=True)
                     self._record_rerun_execution_error(run[0].event, e)
+                    self._resolve_run(run, status="error")
                     self._reject_run(run, status="error")
                 turn_ended = True
         except asyncio.CancelledError:
@@ -534,16 +536,12 @@ class AgentEventLoopMixin:
         labels: list[str] = []
         kinds: set[str] = set()
         for evt in events:
-            if evt.type not in ("tool_complete", "subagent_output"):
+            if evt.type != "tool_complete":
                 continue
             job_id = getattr(evt, "job_id", "") or ""
             if not job_id:
                 continue
-            kind = (
-                "subagent"
-                if evt.type == "subagent_output" or job_id.startswith("agent_")
-                else "tool"
-            )
+            kind = "subagent" if job_id.startswith("agent_") else "tool"
             _, label = _make_job_label(job_id)
             jobs.append({"job_id": job_id, "kind": kind, "label": label})
             labels.append(label)
@@ -609,8 +607,7 @@ class AgentEventLoopMixin:
             getattr(evt, "type", None) == "tool_complete" for evt in events
         )
         carries_results = any(
-            getattr(evt, "type", None) in {"tool_complete", "subagent_output"}
-            for evt in events
+            getattr(evt, "type", None) == "tool_complete" for evt in events
         )
         return {
             "turn_index": turn_index,

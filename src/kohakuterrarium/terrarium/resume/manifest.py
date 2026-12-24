@@ -12,7 +12,7 @@ import kohakuterrarium.terrarium.graph.checkpoint as _checkpoint
 import kohakuterrarium.terrarium.graph.manifest as _manifest
 import kohakuterrarium.terrarium.graph.topology as _topology
 import kohakuterrarium.terrarium.resume.workspace as _workspace
-from kohakuterrarium.core.config.serde import unpack_agent_config
+from kohakuterrarium.core.config.saved import saved_agent_config
 from kohakuterrarium.errors import SessionNotResumableError
 from kohakuterrarium.session.resume.resume import _open_store_with_migration
 from kohakuterrarium.session.resume.async_flow import inject_saved_state_async
@@ -31,7 +31,7 @@ from kohakuterrarium.terrarium.creature.naming import (
     saved_first_name,
     show_name,
 )
-from kohakuterrarium.terrarium.creature.pearls import catch_up_pearls
+from kohakuterrarium.terrarium.creature.pearls import delete_hidden_pearls
 from kohakuterrarium.terrarium.resume.not_restored import tell_not_restored
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.progress import reporter
@@ -172,7 +172,7 @@ async def _resume_reserved_manifest(
         for item in manifest.creatures:
             config, missing = await asyncio.to_thread(item.filled_config)
             creature = await engine.add_creature(
-                unpack_agent_config(config),
+                saved_agent_config(config),
                 llm=llm,
                 pwd=item.pwd,
                 io=io,
@@ -292,7 +292,7 @@ async def _resume_reserved_manifest(
             setter(True)
         store.update_status("running")
         store.checkpoint()
-        await catch_up_pearls(created, store)
+        await delete_hidden_pearls(created, store)
         for creature in created:
             release_turns = getattr(creature.agent, "release_turns", None)
             if release_turns is not None:

@@ -19,6 +19,7 @@ what was spent, knowing what spends it, and setting limits.
 | Tokens and estimated cost of an open session | The session's Settings → **Cost**, or **Status** → **Usage** | In full screen (`ctrl+t`): Settings (`alt+5`) → **Cost** | |
 | Tokens and estimated cost by model, since KT started | **Lab** → **Open stats** → **Tokens** | | |
 | Tokens per turn of a saved session | **History** → **View** → **Cost** | | |
+| What was used since you were last here, by session | The line at the foot of the **Lab** | | |
 | What all sessions used in the last days | | | `kt usage`, `kt usage 30` |
 | What a [Gems](gems.md) used, with the sessions it started | Its page, below its name | | |
 | What is left of a Codex or Grok subscription | Settings → **Providers** | | `kt usage` |

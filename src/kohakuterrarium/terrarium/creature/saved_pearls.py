@@ -10,11 +10,6 @@ from weakref import WeakKeyDictionary
 from kohakuterrarium.builtins.tools.canvas.page import page_fallback, page_spec
 from kohakuterrarium.errors import InvalidRequestError, NotFoundError
 from kohakuterrarium.modules.output.widgets.service import state_fits
-from kohakuterrarium.session.pearls.begun import (
-    begin_change,
-    end_change,
-    write_out,
-)
 from kohakuterrarium.session.pearls.book import KeptVersion, saved_version
 from kohakuterrarium.session.pearls.own import (
     OwnVersion,
@@ -28,6 +23,7 @@ from kohakuterrarium.session.pearls.read import (
 )
 from kohakuterrarium.session.pearls.record import EVENT_TYPE
 from kohakuterrarium.session.pearls.told import USER, leave_change
+from kohakuterrarium.session.pearls.written import write_out
 
 _LOCKS: WeakKeyDictionary[Any, asyncio.Lock] = WeakKeyDictionary()
 
@@ -92,13 +88,11 @@ def change_saved_pearl(
 
 def _add(store: Any, agent: str, newest: KeptVersion | None, made: OwnVersion) -> None:
     pearl_id = made.record["pearl_id"]
-    begin_change(store, agent, newest, made.record)
     _record(store, agent, made)
     write_out(store)
     now = saved_version(store, agent, pearl_id)
     if newest is not None and now is not None:
         _leave(store, agent, newest, now)
-    end_change(store, agent, pearl_id)
 
 
 def _leave(

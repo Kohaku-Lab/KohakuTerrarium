@@ -10,6 +10,7 @@ from kohakuterrarium.llm.media.reference import (
     artifact_reference,
     current_media_session_path,
     prepare_image_urls,
+    open_file_path,
     resolve_media_url,
     session_media_path,
 )
@@ -26,7 +27,7 @@ from kohakuterrarium.utils.config_dir import saved_sessions_dir
 
 def _local_media_path(url: str) -> Path | None:
     """Locate a file reference or an artifact of a saved session."""
-    file_path = file_reference_path(url)
+    file_path = open_file_path(url)
     if file_path is not None:
         return file_path
     reference = artifact_reference(url)

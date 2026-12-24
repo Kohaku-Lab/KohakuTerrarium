@@ -150,6 +150,8 @@ tags:
 | `POST /api/sessions/{session_id}/drives/{drive_id}/assign` | Assign or reassign a Drive to a graph member. | `{assignee_creature_id*, assignee_graph_id, expected_revision*, idempotency_key}` |
 | `GET /api/sessions/{session_id}/drives/{drive_id}/audit` | Return the ACL-gated canonical mutation history. |  |
 | `GET /api/sessions/{session_id}/drives/{drive_id}/deliveries` | Return ACL-gated retry, recovery, and dead-letter history. |  |
+| `POST /api/sessions/{session_id}/drives/{drive_id}/finish` | End a Drive as done, also one that waits for this approval. |  |
+| `POST /api/sessions/{session_id}/drives/{drive_id}/go-on` | Give a Drive that stopped its next turn, with `more` of a used-up budget. | `{more}` |
 | `POST /api/sessions/{session_id}/drives/{drive_id}/owner` | Transfer Drive ownership through an explicit audited mutation. | `{new_owner*, expected_revision*, idempotency_key}` |
 | `GET /api/sessions/{session_id}/drives/{drive_id}/progress` | Return ACL-gated, append-only progress observations. |  |
 | `POST /api/sessions/{session_id}/drives/{drive_id}/progress` | Append a progress observation without requiring a revision. | `{summary*, evidence, idempotency_key}` |
@@ -280,7 +282,7 @@ tags:
 
 | Route | Purpose | Takes |
 |---|---|---|
-| `GET /api/symbionts` | Those with a key, those that left, and the invitations still open. |  |
+| `GET /api/symbionts` |  |  |
 | `POST /api/symbionts/invitations` | Create a one-time code, shown only in this answer; `text` is for the agent. | `{at}` |
 | `DELETE /api/symbionts/{symbiont_id}` | Take back an invitation or a key; its timeline is kept. |  |
 | `GET /api/symbionts/{symbiont_id}/files/{path}` | The copy of a file it showed with a question. |  |
@@ -323,7 +325,7 @@ tags:
 | `GET /api/catalog/builtins/models` | List configured LLM profiles. |  |
 | `GET /api/catalog/builtins/outputs` |  |  |
 | `GET /api/catalog/builtins/plugin_hooks` |  |  |
-| `GET /api/catalog/builtins/plugins` | Plugins declared in workspace / installed packages. |  |
+| `GET /api/catalog/builtins/plugins` | Builtin + workspace + installed-package plugins. |  |
 | `GET /api/catalog/builtins/subagents` |  |  |
 | `GET /api/catalog/builtins/subagents/{name}/doc` |  |  |
 | `GET /api/catalog/builtins/tools` | Builtin + workspace + installed-package tools. |  |
@@ -716,7 +718,7 @@ tags:
 | `GET /api/studio/catalog/models` | List configured LLM profiles. |  |
 | `GET /api/studio/catalog/outputs` |  |  |
 | `GET /api/studio/catalog/plugin_hooks` |  |  |
-| `GET /api/studio/catalog/plugins` | Plugins declared in workspace / installed packages. |  |
+| `GET /api/studio/catalog/plugins` | Builtin + workspace + installed-package plugins. |  |
 | `GET /api/studio/catalog/subagents` |  |  |
 | `GET /api/studio/catalog/subagents/{name}/doc` |  |  |
 | `GET /api/studio/catalog/tools` | Builtin + workspace + installed-package tools. |  |
@@ -745,6 +747,17 @@ tags:
 | `POST /api/studio/modules/{kind}/{name}/unplug` | Remove the module from the named workspace creatures. | `{creatures*}` |
 | `POST /api/studio/modules/{kind}/{name}/view` | Unsaved edits as source and as form: what a save would write, not written. | `{mode, form, execute_body, raw_source}` |
 | `GET /api/studio/modules/{kind}/{name}/wiring` | How a creature config loads this module, and which creatures do. |  |
+| `POST /api/studio/raise/creatures` | Make an empty creature under a name that is free, for the keeper to fill. |  |
+| `GET /api/studio/raise/creatures/{name}` | Both conversations of a creature; `moved_to` alone when it has another name. |  |
+| `GET /api/studio/raise/creatures/{name}/before` | The creature as it was when the user last asked the keeper for something. |  |
+| `POST /api/studio/raise/creatures/{name}/name` | Give the creature another name; its conversations go along. | `{name*, description}` |
+| `POST /api/studio/raise/creatures/{name}/open` |  | `{kind*}` |
+| `POST /api/studio/raise/creatures/{name}/restore` | Make files of the creature what they were then. | `{files*}` |
+| `POST /api/studio/raise/creatures/{name}/start-over` |  | `{kind*}` |
+| `POST /api/studio/raise/creatures/{name}/works-in` | Have the trial work in another folder. | `{folder*}` |
+| `GET /api/studio/raise/sessions/{session_id}` | The name its team would be saved under, and whether that is taken. |  |
+| `POST /api/studio/raise/sessions/{session_id}/creature` | Make a creature of one in the session, with a file of what was said. | `{creature_id*}` |
+| `POST /api/studio/raise/sessions/{session_id}/team` | Save the team as a recipe; 409 for a name that has one, without `replace`. | `{name*, replace}` |
 | `GET /api/studio/skills` | List skills discoverable from the workspace context with persisted state. |  |
 | `POST /api/studio/skills/{name}/toggle` | Flip and persist the enabled state of a discoverable skill. |  |
 | `GET /api/studio/templates` |  |  |
@@ -777,3 +790,9 @@ tags:
 | Route | Purpose | Takes |
 |---|---|---|
 | `GET /api/sidebar` | `{open, projects, recent}`. | `?recent` |
+
+## `/api/usage`
+
+| Route | Purpose | Takes |
+|---|---|---|
+| `GET /api/usage` | Return tokens and cost since a moment, in total and by session, largest first. | `?since*` |

@@ -69,6 +69,7 @@ tags:
 - [提案](proposals.md)：回答生物的問題，看它交出來的東西，指出要改的地方。
 - [貼圖](stickers.md)：傳送貼圖、讓 Gems 用貼圖回答，以及製作自己的貼圖包。
 - [聊天小工具](chat-widgets.md)：回答裡的圖表和按鈕、生物怎麼使用 `canvas`，以及套件自己的小工具。
+- [從 2.2 到 3.0](from-2-to-3.md)：為 2.2 寫的套件、生物或程式要改什麼。
 - [UI 擴充](ui-extensions.md)：在網頁介面加入自己的分頁和面板。
 - [套件](packages.md)：安裝套件，以及發布自己的。
 - [用伺服器提供 KT](serving.md)：用 `kt web`、`kt app` 或 `kt serve` 打開網頁介面和 API。

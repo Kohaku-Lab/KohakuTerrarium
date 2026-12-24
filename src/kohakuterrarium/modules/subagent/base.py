@@ -34,6 +34,7 @@ from kohakuterrarium.llm.base import LLMProvider, fork_llm
 from kohakuterrarium.llm.cost import add_cost, call_cost, identity, no_cost
 from kohakuterrarium.llm.recovery.context_repair import ContextRepair
 from kohakuterrarium.llm.recovery.outage import passing_fault
+from kohakuterrarium.llm.room import room_of
 from kohakuterrarium.llm.usage import take_lost_usage
 from kohakuterrarium.modules.plugin.base import PluginContext
 from kohakuterrarium.modules.plugin.manager.manager import PluginManager
@@ -43,6 +44,7 @@ from kohakuterrarium.modules.subagent.executor import ChildExecutor
 from kohakuterrarium.modules.subagent.fork_policy import ForkToolPolicy
 from kohakuterrarium.modules.subagent.result import SubAgentResult
 from kohakuterrarium.modules.subagent.side import Side
+from kohakuterrarium.modules.tool.doc_mode import DEFAULT_DOC_MODE, DOC_MODE_BRIEF
 from kohakuterrarium.parsing import (
     AssistantImageEvent,
     CommandResultEvent,
@@ -97,7 +99,9 @@ class SubAgent:
         self.llm = llm
         self.agent_path = agent_path
         self.plugins = plugin_manager
-        self.compact_manager = compact_manager
+        self.compact_manager: Any = None
+        # Makes one for a model that turns out to have a small context.
+        self.new_compact_manager: Callable[[LLMProvider], Any] = lambda llm: None
         self.snapshot = snapshot
         self.side = side
         self.task_text = ""
@@ -134,6 +138,7 @@ class SubAgent:
             self.executor.register_tool(self.registry.get_tool(name))
         self._host_agent = getattr(host, "_agent", None)
         self.controller = self._make_controller(tool_format or "bracket")
+        self._use_compact_manager(compact_manager)
         self.calls = ChildCalls(
             self.controller,
             self.executor,
@@ -181,6 +186,7 @@ class SubAgent:
                 include_tools_list=False,
                 max_messages=0,
                 tool_format=tool_format,
+                tool_doc_mode=self._tool_doc_mode(),
                 background_jobs=False,
             ),
             self.executor,
@@ -198,13 +204,27 @@ class SubAgent:
         if self.snapshot is not None:
             source = self.snapshot.provenance.get("session_path")
             controller.media_session_path = source
-        if (manager := self.compact_manager) is not None:
-            manager._controller = controller
-            manager._agent_name = self.config.name
-            manager._plugins = self.plugins
-            manager.on_used = self._add_spent
-            controller.fit_context = manager.ensure_fits
         return controller
+
+    def _use_compact_manager(self, manager: Any) -> None:
+        self.compact_manager = manager
+        if manager is None:
+            return
+        manager._controller = self.controller
+        manager._agent_name = self.config.name
+        manager._plugins = self.plugins
+        manager.on_used = self._add_spent
+        self.controller.fit_context = manager.ensure_fits
+
+    async def _learn_room(self) -> None:
+        """Work for the context that the server of the model gives it now."""
+        if callable(learn := getattr(self.llm, "learn_room", None)):
+            await learn()
+        if self.compact_manager is not None:
+            self.compact_manager.follow_room(self.llm)
+        elif (manager := self.new_compact_manager(self.llm)) is not None:
+            self._use_compact_manager(manager)
+            self._wire_recovery()
 
     @property
     def conversation(self) -> Conversation:
@@ -327,6 +347,7 @@ class SubAgent:
         """The rounds; a stop or a fault in them leaves no call open."""
         try:
             self._begin(task)
+            await self._learn_room()
             return await self._rounds()
         except asyncio.CancelledError:
             self.controller.keep_stopped_answer()
@@ -367,11 +388,21 @@ class SubAgent:
         self.controller.request_tools = lambda: tools
         self._checkpoint()
 
+    def _tool_doc_mode(self) -> str:
+        """How much is said of each tool: as for the creature, but never with a word to
+        look up what the sub-agent has no ``info`` for."""
+        config = getattr(self._host_agent, "config", None)
+        mode = getattr(config, "tool_doc_mode", DEFAULT_DOC_MODE)
+        if mode == DOC_MODE_BRIEF and self.registry.get_tool("info") is None:
+            return DEFAULT_DOC_MODE
+        return mode
+
     def _system_prompt(self) -> str:
         prompt = aggregate_system_prompt(
             self.config.load_prompt(self.agent_path),
             self.registry,
             tool_format=self.controller.config.tool_format,
+            tool_doc_mode=self.controller.config.tool_doc_mode,
             runtime_plugins=self.plugins,
             plugin_context=self.plugin_context(),
             visibility=self.controller.tool_visibility(),
@@ -484,6 +515,7 @@ class SubAgent:
         controller.session_store = self._store()
         # A request is only made for an event; this one says nothing.
         controller.push_event_sync(TriggerEvent(type="tool_complete", content=""))
+        self.executor.answer_room = room_of(self.llm).shared()
         self.executor.begin_answer()
         # The words of the answer; None stands for a call between them.
         words: list[str | None] = []
@@ -527,6 +559,7 @@ class SubAgent:
             await manager.cancel()
             manager.use_model(fork_llm(new), getattr(new, "_profile_max_context", 0))
         self._wire_recovery()
+        await self._learn_room()
 
     def _wire_recovery(self) -> None:
         """Keep the conversation in step with what the provider changes in a refused request."""

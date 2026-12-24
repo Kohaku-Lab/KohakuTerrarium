@@ -43,6 +43,7 @@ import GraphInvite from "@/features/graph/toolbar/GraphInvite.vue"
 import GraphQuickAdd from "@/features/graph/toolbar/GraphQuickAdd.vue"
 import GraphToolbar from "@/features/graph/toolbar/GraphToolbar.vue"
 import NewSession from "@/features/shell/newSession/NewSession.vue"
+import { useLeaving } from "@/features/shell/leaving/useLeaving"
 import { asksUser } from "@/features/session/model/creatureStatus"
 import { useGraphActions } from "@/features/graph/live/useGraphActions"
 import { askForLook } from "@/features/looks/choose/asked"
@@ -64,6 +65,7 @@ const { isCompact } = useDensity()
 const live = useGraphLiveStore()
 const view = useGraphViewStore(props.storeKey)
 const actions = useGraphActions(view)
+const { saveTeam, makeCreature } = useLeaving()
 provide("ktGraphSpawnBudget", actions.setSpawnBudget)
 
 const flowId = `kt-graph-${props.storeKey}`
@@ -200,7 +202,8 @@ const shownSession = computed(() => {
 
 function openMenu({ target: clicked, ...anchor }) {
   const target = clicked.kind === "pane" ? { ...clicked, item: shownSession.value } : clicked
-  const own = menuItemsFor(target, view, t)
+  // Phones have no Studio.
+  const own = menuItemsFor(target, view, t).filter((item) => !(isCompact.value && item.id === "make-creature"))
   const extra = actionTarget(target) ? actionMenuItems(actionTarget(target)) : []
   const items = extra.length && own.length ? [...own, { id: "ext-divider", divider: true }, ...extra] : [...own, ...extra]
   if (items.length) menu.value = { ...anchor, target, items, title: menuTitle(target) }
@@ -237,6 +240,10 @@ function onMenuPick(id) {
       return openTabFor(target)
     case "inspect":
       return actions.openInspector(target.kind === "group" ? item.key : target.kind === "pane" ? item.id : item.sessionId)
+    case "make-creature":
+      return makeCreature(item.sessionId, item.id)
+    case "save-team":
+      return saveTeam(target.kind === "group" ? item.key : item.id)
     case "interrupt":
     case "start":
     case "stop":

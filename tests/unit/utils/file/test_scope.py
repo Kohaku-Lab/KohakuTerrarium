@@ -1,5 +1,8 @@
 """Which paths a set of open folders covers."""
 
+import os
+from pathlib import Path
+
 import pytest
 
 from kohakuterrarium.utils.file.scope import FolderScope
@@ -57,3 +60,24 @@ def test_a_named_private_folder_is_left_out(tree, scope):
 def test_relative_paths_start_at_the_base(tree, scope):
     assert scope.refusal("deep", base=tree / "code") == ""
     assert scope.refusal("../elsewhere", base=tree / "code") == "outside"
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows signs in to network folders")
+def test_a_network_folder_nobody_opened_is_not_looked_at(tmp_path, monkeypatch):
+    looked, resolve = [], Path.resolve
+    monkeypatch.setattr(
+        Path,
+        "resolve",
+        lambda path, **more: looked.append(path) or resolve(path, **more),
+    )
+    scope = FolderScope([tmp_path])
+    looked.clear()
+    for far in (
+        r"\\far\share\a",
+        "//far/share/a",
+        r"\\?\UNC\far\share\a",
+        "file://far/s/a",
+    ):
+        assert scope.refusal(far) == "outside"
+    assert looked == []
+    assert scope.refusal(tmp_path / "a") == ""

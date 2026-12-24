@@ -18,6 +18,7 @@ from kohakuterrarium.llm.cost import (
     no_cost,
 )
 from kohakuterrarium.llm.profiles.backends import is_subscription
+from kohakuterrarium.llm.room import room_of
 
 TOKEN_FIELDS = ("prompt", "completion", "cached", "total")
 
@@ -191,7 +192,7 @@ def context_window(agent: Any) -> tuple[int, int]:
     cfg = getattr(getattr(agent, "compact_manager", None), "config", None)
     compact_max = _as_int(getattr(cfg, "max_tokens", 0))
     llm = getattr(agent, "llm", None)
-    max_context = _as_int(getattr(llm, "_profile_max_context", 0)) or compact_max
+    max_context = room_of(llm).tokens or compact_max
     compact_at = _as_int(getattr(cfg, "starts_at", 0)) if compact_max else 0
     return max_context, compact_at
 

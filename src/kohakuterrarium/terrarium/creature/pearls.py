@@ -15,20 +15,12 @@ from kohakuterrarium.builtins.tools.canvas.page import (
 from kohakuterrarium.builtins.tools.canvas.picture import load_picture
 from kohakuterrarium.core.conversation.continuation import selected_branch_view
 from kohakuterrarium.errors import InvalidRequestError, NotFoundError
-from kohakuterrarium.session.pearls.begun import (
-    begin_change,
-    end_change,
-    untold_changes,
-    write_out,
-)
 from kohakuterrarium.session.pearls.book import KeptVersion, PearlBook, pearl_book
 from kohakuterrarium.session.pearls.deletion import (
     delete_files,
     deletion_in,
     hidden_record,
-    leave_untold,
     record_hidden,
-    untold_deletions,
 )
 from kohakuterrarium.session.pearls.failed import tell_failure
 from kohakuterrarium.session.pearls.own import (
@@ -51,7 +43,9 @@ from kohakuterrarium.session.pearls.record import (
     publish_version,
 )
 from kohakuterrarium.session.pearls.texts import TEXT_TYPES, keep_text
-from kohakuterrarium.session.pearls.told import tell_change, tell_deletion
+from kohakuterrarium.session.pearls.told import add_note, tell_change, tell_deletion
+from kohakuterrarium.session.pearls.untold import leave_untold, untold
+from kohakuterrarium.session.pearls.written import write_out
 from kohakuterrarium.session.store.records.artifacts import resolve_artifact_file
 from kohakuterrarium.terrarium.creature.naming import record_key
 
@@ -137,16 +131,13 @@ async def _add_own(
     made: OwnVersion,
 ) -> None:
     """Record the user's version, show it where the pearl is open, tell the creature."""
-    record, name = made.record, book.creature
-    pearl_id = record["pearl_id"]
-    await store.run(begin_change, store, name, newest, record)
+    record = made.record
     kept = await book.add(record, made.content)
     await store.run(write_out, store)
     if record["kind"] == "page":
-        await _show_page(agent, store, pearl_id, record, made.content)
+        await _show_page(agent, store, record["pearl_id"], record, made.content)
     if newest is not None:
         await tell_change(agent, book, newest, kept)
-        await store.run(end_change, store, name, pearl_id)
 
 
 @asynccontextmanager
@@ -182,11 +173,11 @@ async def delete_pearl(
     return await creature_pearls(creature, store)
 
 
-async def catch_up_pearls(creatures: Iterable[Any], store: Any) -> None:
+async def delete_hidden_pearls(creatures: Iterable[Any], store: Any) -> None:
     """Delete what was hidden in a copy of a session that goes on from here.
 
     ``creatures`` are the running ones of it; each reads of it with its next message,
-    and of what the user deleted or changed before without a word to it.
+    and of what was deleted or changed before without a word to it.
     """
     agents = {record_key(creature): creature.agent for creature in creatures}
     for row in await store.run(hidden_pearls, store):
@@ -195,11 +186,8 @@ async def catch_up_pearls(creatures: Iterable[Any], store: Any) -> None:
                 await _record_deletion(agent, hidden_record(row))
     await store.run(record_hidden, store)
     for name, agent in agents.items():
-        for record in await store.run(untold_deletions, store, name):
-            tell_deletion(agent, record)
-        for before, now in await store.run(untold_changes, store, name):
-            await tell_change(agent, pearl_book(agent), before, now)
-            await store.run(end_change, store, name, now.pearl_id)
+        for slip in await store.run(untold, store, name):
+            add_note(agent, slip)
     everyone = await store.run(session_agents, store, next(iter(agents), ""))
     await store.run(leave_untold, store, [n for n in everyone if n and n not in agents])
 

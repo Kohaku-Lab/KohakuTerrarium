@@ -71,6 +71,15 @@ _GENERIC_PROMPT = (
 
 
 @dataclass(frozen=True)
+class SpentBudget:
+    """A budget of a Drive that is used up: ``turns``, ``tool_calls`` or ``time``."""
+
+    what: str
+    used: float
+    limit: float
+
+
+@dataclass(frozen=True)
 class Readiness:
     """Deterministic readiness verdict for a Drive (design §4.4).
 
@@ -87,6 +96,7 @@ class Readiness:
     a plain ``Readiness(ready=False)`` is unambiguously "never deliver".
     ``next_check_at`` says when to ask again after a refusal; without it the
     drive is asked about every few seconds, unless ``drive_only`` marks the role.
+    ``spent`` names the budget whose end is the reason of a refusal.
     """
 
     ready: bool
@@ -94,6 +104,7 @@ class Readiness:
     next_check_at: datetime | None = None
     re_arm: bool = False
     initial: bool = False
+    spent: SpentBudget | None = None
 
 
 @dataclass(frozen=True)

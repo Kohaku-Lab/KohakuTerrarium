@@ -11,7 +11,7 @@ from collections.abc import Callable, Iterable
 from typing import Any
 
 from kohakuterrarium.modules.output.widgets.service import WidgetMessage
-from kohakuterrarium.session.pearls.begun import write_out
+from kohakuterrarium.session.pearls.written import write_out
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
