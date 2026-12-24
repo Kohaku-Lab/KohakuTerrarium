@@ -35,6 +35,8 @@ logger = get_logger(__name__)
 
 # Seconds a stopped tool or sub-agent has to end before its call is answered without it.
 STOP_WAIT_S = 5.0
+# Seconds that calls of one answer keep their order once a message moved all of them on.
+ORDER_AFTER_MESSAGE_S = 60.0
 # How often a call that nobody has stopped yet is looked at again.
 _LOOK_S = 0.5
 
@@ -93,7 +95,7 @@ class AgentToolsMixin(AgentRuntimeToolsMixin):
                 for jid, handle in pending.items():
                     if not handle.promoted and handle.promote():
                         # `git add` still ends before the `git commit` behind it.
-                        self.executor.let_go_later(jid)
+                        self.executor.let_go_later(jid, ORDER_AFTER_MESSAGE_S)
             arrival = asyncio.create_task(self._event_inbox.wait_put())
             try:
                 try:
@@ -227,6 +229,7 @@ class AgentToolsMixin(AgentRuntimeToolsMixin):
                 job.subagent.cancel()
         self._note_stop_asked(job_id)
         request_cancellation(handle.task)
+        self.executor.let_go_later(job_id, STOP_WAIT_S)
         if needs_finalizer:
             self._start_interrupt_finalizer(job_id)
         return True

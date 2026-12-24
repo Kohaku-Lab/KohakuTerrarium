@@ -41,20 +41,12 @@ from kohakuterrarium.utils.file.guard import noting_outside_paths
 from kohakuterrarium.utils.limits import current_limits, runs_code, under
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.mobile_sandbox import default_workdir
-from kohakuterrarium.utils.text import fault_text
+from kohakuterrarium.utils.text import fault_text, says_yes
 from kohakuterrarium.utils.timeouts import resolve_timeout_arg
 from kohakuterrarium.utils.tool_names import REMOVED_TOOLS
 from kohakuterrarium.utils.work_clock import WorkClock, counting, within
 
 logger = get_logger(__name__)
-
-# Seconds that calls of one answer keep their order once the user moved all of them on.
-ORDER_AFTER_MESSAGE = 60.0
-
-
-def _runs_beside(args: dict[str, Any]) -> bool:
-    """Whether the call asks to have no order, as calls of older sessions may."""
-    return str(args.get("allow_concurrent", "")).strip().lower() == "true"
 
 
 class Executor(ExecutorContextMixin):
@@ -160,7 +152,8 @@ class Executor(ExecutorContextMixin):
         call = None
         # Only tools that declare unsafe shared-state access have an order.
         ordered = isinstance(tool, BaseTool) and not tool.is_concurrency_safe
-        if ordered and not _runs_beside(args):
+        # Calls of older sessions may ask to have no order.
+        if ordered and not says_yes(args.get("allow_concurrent")):
             call = OrderedCall(job_id, tool_name, call_subject(args), asker)
             self._order.enter(call)
             if not is_direct:
@@ -196,9 +189,9 @@ class Executor(ExecutorContextMixin):
         """Let the calls behind this one start: it goes on in the background."""
         self._order.let_go(job_id)
 
-    def let_go_later(self, job_id: str) -> None:
-        """Let the calls behind this one start soon, also if it never ends."""
-        asyncio.get_running_loop().call_later(ORDER_AFTER_MESSAGE, self.let_go, job_id)
+    def let_go_later(self, job_id: str, seconds: float) -> None:
+        """Let the calls behind this one start in ``seconds``, also if it never ends."""
+        asyncio.get_running_loop().call_later(seconds, self.let_go, job_id)
 
     def _set_output_file(self, job_id: str, path: Path) -> None:
         status = self.job_store.get_status(job_id)
