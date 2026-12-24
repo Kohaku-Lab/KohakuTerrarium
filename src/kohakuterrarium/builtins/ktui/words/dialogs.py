@@ -188,7 +188,7 @@ WORDS = {
         "bei einem Anbieter anmelden: /login <Anbieter>",
     ),
     "an agent outside KT (Claude Code, Codex, …) into this session; who was": (
-        "邀請 KT 外的代理（Claude Code、Codex…）加入這個工作階段；看邀請過誰",
+        "邀請 KT 外的 agent（Claude Code、Codex…）加入這個工作階段；看邀請過誰",
         "邀请 KT 外的 Agent（Claude Code、Codex…）加入这个会话；看邀请过谁",
         "KT の外のエージェント（Claude Code、Codex など）をこのセッションに招待。招待した相手",
         "KT 밖의 에이전트(Claude Code, Codex 등)를 이 세션에 초대, 초대한 목록",
@@ -282,9 +282,16 @@ WORDS = {
         "  ←→ 선택 · enter",
         "  ←→ wählen · enter",
     ),
+    "start something new": (
+        "啟動新的",
+        "启动新的",
+        "新しく始める",
+        "새로 시작",
+        "neu starten",
+    ),
     # agents outside KT
     "invite an agent": (
-        "邀請代理",
+        "邀請 agent",
         "邀请 Agent",
         "エージェントを招待",
         "에이전트 초대",
@@ -298,7 +305,7 @@ WORDS = {
         "eingeladen (enter: entfernen)",
     ),
     "An agent outside KT joins through a KT server, and this session runs in ktui itself.\n\nStart one there with `kt ui --daemon <creature>`. A saved session can be opened in the web page of `kt serve`; `kt attach` then shows it here.": (
-        "KT 外的代理要透過 KT 伺服器加入，而這個工作階段直接在 ktui 裡執行。\n\n"
+        "KT 外的 agent 要透過 KT 伺服器加入，而這個工作階段直接在 ktui 裡執行。\n\n"
         "用 `kt ui --daemon <生物>` 在伺服器裡啟動一個。儲存的工作階段可以在 `kt serve` 的網頁裡開啟，再用 `kt attach` 顯示在這裡。",
         "KT 外的 Agent 要通过 KT 服务器加入，而这个会话直接在 ktui 里运行。\n\n"
         "用 `kt ui --daemon <生物>` 在服务器里启动一个。保存的会话可以在 `kt serve` 的网页里打开，再用 `kt attach` 显示在这里。",
@@ -355,14 +362,14 @@ WORDS = {
         "gerade eben gesehen",
     ),
     "Invite an agent outside KT": (
-        "邀請 KT 外的代理",
+        "邀請 KT 外的 agent",
         "邀请 KT 外的 Agent",
         "KT の外のエージェントを招待",
         "KT 밖의 에이전트 초대",
         "Einen Agenten außerhalb von KT einladen",
     ),
     "Agents outside KT (Claude Code, Codex, …)": (
-        "KT 外的代理（Claude Code、Codex…）",
+        "KT 外的 agent（Claude Code、Codex…）",
         "KT 外的 Agent（Claude Code、Codex…）",
         "KT の外のエージェント（Claude Code、Codex など）",
         "KT 밖의 에이전트(Claude Code, Codex 등)",
@@ -400,14 +407,14 @@ WORDS = {
     "privileged": ("特權", "特权", "特権", "특권", "privilegiert"),
     "normal": ("一般", "普通", "通常", "일반", "normal"),
     "Paste this into your chat with the agent ({kind})": (
-        "把這段貼到你和代理的對話裡（{kind}）",
+        "把這段貼到你和 agent 的對話裡（{kind}）",
         "把这段粘贴到你和 Agent 的对话里（{kind}）",
         "これをエージェントとの会話に貼り付けてください（{kind}）",
         "이것을 에이전트와의 대화에 붙여 넣으세요({kind})",
         "Füge das in dein Gespräch mit dem Agenten ein ({kind})",
     ),
     "```\n{text}```\n\nAdd what you want from it. Works once, until {until}. This closes when the agent has joined.": (
-        "```\n{text}```\n\n再補上你要它做的事。只能用一次，到 {until} 為止。代理加入後，這裡會自己關閉。",
+        "```\n{text}```\n\n再補上你要它做的事。只能用一次，到 {until} 為止。agent 加入後，這裡會自己關閉。",
         "```\n{text}```\n\n再补上你要它做的事。只能用一次，到 {until} 为止。Agent 加入后，这里会自己关闭。",
         "```\n{text}```\n\nしてほしいことを書き添えてください。使えるのは一度だけ、{until} までです。エージェントが参加すると閉じます。",
         "```\n{text}```\n\n원하는 일을 덧붙이세요. {until}까지 한 번만 쓸 수 있습니다. 에이전트가 들어오면 닫힙니다.",

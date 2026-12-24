@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
-from kohakutui.ui import Card, Picker
+from kohakutui.ui import Card, Picker, Picker
 
 from kohakuterrarium.builtins.ktui.setup.lessons import Lessons
 from kohakuterrarium.builtins.ktui.setup.steps import DEMO, Steps
@@ -84,7 +84,7 @@ class Setup:
     async def first_run(self) -> None:
         """Offer setup while the focused creature has no model."""
         if self._shell.draft:
-            self._shell.composing.set_text(self._shell.draft)
+            self._put(self._shell.draft)
             self._shell.draft = ""
         if await self._lessons.lead():
             return
@@ -222,20 +222,20 @@ class Setup:
             await shell.settings.use_model(entry, model, quiet=True)
 
     async def _pick(self, question: dict[str, Any]) -> str:
-        """The id of the picked option, each explained in full, or an empty string."""
-        options = question["options"]
-        card = Card(
+        """The id of the picked option, or an empty string."""
+        picker = Picker(
             title=question["title"]["text"],
-            body="\n\n".join(
-                f"**{option['title']['text']}**\n{option['detail']['text']}"
-                for option in options
-            ),
-            actions=[
-                {"id": option["id"], "label": option["title"]["text"]}
-                for option in options
+            placeholder=" ",
+            items=[
+                {
+                    "label": option["title"]["text"],
+                    "detail": option["detail"]["text"],
+                    "value": option["id"],
+                }
+                for option in question["options"]
             ],
         )
-        return str(await self._shell.panel(card) or "")
+        return str(await self._shell.panel(picker) or "")
 
     async def _choose_approvals(self) -> None:
         """Ask once whether creatures ask before changes; esc keeps that they do."""
@@ -276,7 +276,13 @@ class Setup:
         if not self._runs(creature):
             await self._start(creature, first)
         elif not self._shell.composing.has_draft:
-            self._shell.composing.set_text(first)
+            self._put(first)
+
+    def _put(self, draft: str) -> None:
+        """A message into the input; the first question of a new user is only a suggestion."""
+        composing = self._shell.composing
+        first = self._text("view.first_message")
+        (composing.suggest if draft == first else composing.set_text)(draft)
 
     async def _prepare(self, choice: str, start: dict[str, Any]) -> str:
         """The creature of a way to begin, fetched if need be; empty leads back."""
