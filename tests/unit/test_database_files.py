@@ -29,6 +29,7 @@ SQLITE = {
 VAULT = {
     "session/readonly/metadata.py",
     "session/repair/mend.py",
+    "session/run_sync/leave_out.py",
     "session/search/index.py",
     "session/search/tables/inside.py",
     "session/search/tables/previous.py",

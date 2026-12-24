@@ -65,7 +65,8 @@ export default {
   "zh-TW": {
     "switcher.older": "{package} 已經有 {version}。",
     "switcher.older.state": "{package} 已經有更新的內容。",
-    "switcher.older.noList": "已安裝 {package} {installed}，現在有 {version}；新版可能會帶來模型清單。",
+    "switcher.older.noList":
+      "已安裝 {package} {installed}，現在有 {version}；新版可能會帶來模型清單。",
     "switcher.older.stateNoList": "{package} 有更新的內容；可能會帶來模型清單。",
     "switcher.older.linked": "{package} 的 {version} 已發布；這個是指向你自己資料夾的連結。",
     "switcher.older.library": "前往資源庫",
@@ -123,7 +124,8 @@ export default {
   "zh-CN": {
     "switcher.older": "{package} 已经有 {version}。",
     "switcher.older.state": "{package} 已经有更新的内容。",
-    "switcher.older.noList": "已安装 {package} {installed}，现在有 {version}；新版可能会带来模型列表。",
+    "switcher.older.noList":
+      "已安装 {package} {installed}，现在有 {version}；新版可能会带来模型列表。",
     "switcher.older.stateNoList": "{package} 有更新的内容；可能会带来模型列表。",
     "switcher.older.linked": "{package} 的 {version} 已发布；这个是指向你自己文件夹的链接。",
     "switcher.older.library": "前往资源库",
