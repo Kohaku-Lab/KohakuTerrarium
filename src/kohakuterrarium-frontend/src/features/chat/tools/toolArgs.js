@@ -48,7 +48,10 @@ const isList = (value) => Array.isArray(value) && value.length > 0
 
 /** What a step names beside its kind; of what is typed nothing. */
 function targetOf(step, kind) {
-  if (kind === "run") return String(step.code ?? "").trim().split("\n")[0]
+  if (kind === "run")
+    return String(step.code ?? "")
+      .trim()
+      .split("\n")[0]
   if (kind === "open" || kind === "menu") return step.text
   if (kind === "click" && step.text) return `“${step.text}”`
   return kind === "key" || kind === "press" ? step.keys || step.key : ""
