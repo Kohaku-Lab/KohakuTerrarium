@@ -126,7 +126,7 @@ async def test_stopped_move_updates_listing_and_persists_notice(env):
     store = SessionStore.open_readonly(sessions / "saved.kohakutr")
     try:
         assert store.meta["pwd"] == str(b)
-        notice = f"[system] 工作目录已从 {a / 'nested'} 改为 {b}"
+        notice = workspace_notice(str(a / "nested"), str(b))
         assert "workspace_move_notice" not in store.meta
         moves = [
             event
@@ -512,7 +512,7 @@ async def test_pending_move_survives_shutdown_and_resume(env):
         notices = [
             m.content
             for m in restored.agent.controller.conversation.get_messages()
-            if m.role == "user" and str(m.content).startswith("[system] 工作目录已从 ")
+            if m.role == "user" and str(m.content).startswith("[system] ")
         ]
         assert len(notices) == 1
         assert notices[0].endswith(str(b))

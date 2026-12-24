@@ -53,7 +53,7 @@ def _path_key(path: str) -> str:
 
 
 def workspace_notice(old_pwd: str, pwd: str) -> str:
-    return f"[system] 工作目录已从 {old_pwd or '(未设置)'} 改为 {pwd}"
+    return f"[system] The working folder changed from {old_pwd or '(none)'} to {pwd}"
 
 
 def _move_manifest(manifest, pwd: str, *, revision: int):
