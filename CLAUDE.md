@@ -646,7 +646,8 @@ src/kohakuterrarium/
 │   └── terrarium.py          # Engine test helpers (+ subprocess_seam.py)
 │
 ├── utils/                    # Shared utilities (logging, async helpers, config_dir,
-│                             #   mobile_sandbox) + file/ (guard, ignore, lock, walk, path)
+│                             #   mobile_sandbox) + file/ (guard, ignore, lock, walk, path),
+│                             #   install/ (what a KT says that is not whole)
 │
 ├── packages/                 # Package install / resolve / git-backend / marketplace
 │   ├── __init__.py           # Lazy public façade (PEP 562): packages.ensure(),
@@ -670,6 +671,7 @@ src/kohakuterrarium/
 │                             #   dep graph (imports nothing from kohakuterrarium)
 ├── validate.py               # kt.validate.config/llm/creature/ping: pre-flight checks
 │                             #   that raise typed errors; `kt doctor` wraps these
+├── doors.py                  # Console commands; an install that is not whole is told here
 ├── __briefcase__.py          # Briefcase desktop entry: delegates to launcher.main
 ├── app_icons/                # Icons of the apps, made by packaging/icons/make_icons.py
 └── web_dist/                 # Built Vue frontend (output of `npm run build`)
