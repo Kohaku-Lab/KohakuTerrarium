@@ -1,5 +1,6 @@
 import { createPinia, setActivePinia } from "pinia"
 import { beforeEach, describe, expect, it, vi } from "vitest"
+import { nextTick } from "vue"
 
 vi.mock("@/platform/api/api", () => ({ runtimeGraphAPI: { snapshot: vi.fn() } }))
 vi.mock("@/platform/prefs/uiPrefs", () => ({
@@ -180,6 +181,35 @@ describe("graph view store", () => {
     expect(ids().some((id) => id.startsWith("direct:"))).toBe(false)
     view.toggleLayer("direct")
     expect(ids()).toContain("direct:boss:w/")
+  })
+
+  it("has the nodes open again that were open, without those that are gone", async () => {
+    const prefs = await import("@/platform/prefs/uiPrefs")
+    const kept = {}
+    prefs.readLocalJsonPref.mockImplementation((name, none) => kept[name] ?? none)
+    prefs.writeLocalJsonPref.mockImplementation((name, value) => (kept[name] = value))
+    const load = () => {
+      setActivePinia(createPinia())
+      const live = useGraphLiveStore()
+      const { opened } = useGraphViewStore(`t${key}`)
+      live.snapshot = snapshot
+      return { live, opened, view: useGraphViewStore(`t${key}`) }
+    }
+    const first = load()
+    first.view.openNode("a", "creature", "details")
+    first.view.openNode("b", "creature")
+    first.view.sizeNode("b", { width: 700, height: 400 })
+    await nextTick()
+    expect(useGraphViewStore(`t${key}-other`).opened).toEqual({})
+
+    const then = load()
+    expect(then.opened).toEqual(first.view.opened)
+    then.live.snapshot = { graphs: [{ graph_id: "g", creatures: [creature("b")] }] }
+    then.view.sizeNode("b", { width: 500, height: 400 })
+    await nextTick()
+    expect(load().opened).toEqual({ b: { width: 500, height: 400, tab: "chat" } })
+    prefs.readLocalJsonPref.mockImplementation(() => ({}))
+    prefs.writeLocalJsonPref.mockImplementation(() => {})
   })
 
   it("lets live drag positions win over stored ones and stores only on remember", () => {

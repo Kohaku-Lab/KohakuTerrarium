@@ -2,6 +2,7 @@ import { expect, it } from "vitest"
 
 import {
   INDENT,
+  edgeAbove,
   freePlace,
   isUnder,
   lineEnds,
@@ -33,6 +34,16 @@ it.each([
 ])("a dragged card comes under her or not: %s", (_, at, dragged, under) => {
   const other = { x: 0, width: 90, height: 60, ...dragged }
   expect(isUnder([other], card, { ...figure, out: 0, ...at })).toBe(under)
+})
+
+it("stands on the edge of a group, above its head, over a card of the first row only", () => {
+  const group = { x: -20, y: 156, width: 260, height: 320 }
+  const head = { x: group.x, y: group.y + 2, width: group.width, height: 36 }
+  expect(freePlace(card, figure, [head])).toBe(null)
+  const lift = edgeAbove(card, [{ ...group, x: 400 }, group])
+  expect(freePlace({ ...card, y: card.y - lift }, figure, [head])).toEqual({ side: "left", out: 0 })
+  expect(edgeAbove({ ...card, y: card.y + 120 }, [group])).toBe(0)
+  expect(edgeAbove(card, [{ ...group, x: 400 }])).toBe(0)
 })
 
 it.each([
