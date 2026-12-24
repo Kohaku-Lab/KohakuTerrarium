@@ -339,16 +339,13 @@ Resume 按保存会话执行 singleflight：两个浏览器同时请求时只执
 ## 中断与恢复工作流
 
 ```bash
-kt run @kt-biome/creatures/swe
-# work... then Ctrl+C twice while idle (or Ctrl+D / /exit)
-# later:
+kt-ui @kt-biome/creatures/swe
+# 工作中... 然后输入 /exit，或在没有东西运行时按两次 Ctrl+C
+# 之后：
 kt resume --last
 ```
 
-在 Rich CLI 模式下，Ctrl+C 中断当前轮次；空闲时按两次 Ctrl+C
-（或 Ctrl+D / `/exit`）会优雅退出、落盘会话存储并打印恢复提示。
-强制杀死（SIGKILL）会跳过最后的落盘，但得益于追加式写入，最近的
-状态大多已经在磁盘上了。
+在 [ktui](ktui.md) 里，按两次 Esc 会停止正在运行的这一轮，按一次 Ctrl+C 也会。离开时会保存会话，并打印恢复它的命令。被强制结束（SIGKILL）时会跳过最后一次保存，但事件是发生时就写入的，几乎都已经在磁盘上。
 
 ## 复制或归档会话
 

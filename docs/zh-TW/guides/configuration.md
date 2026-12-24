@@ -21,7 +21,7 @@ tags:
 
 連接供應商、金鑰與預設模型見[模型與金鑰](models-and-keys.md)。在生物的設定裡：
 
-從 `~/.kohakuterrarium/llm_profiles.yaml` 挑一個 preset (或用 `kt config llm add` 新增)：
+寫上 `kt model list` 列出的模型（用 `kt config llm add` 新增）：
 
 ```yaml
 controller:
@@ -29,7 +29,7 @@ controller:
   reasoning_effort: high
 ```
 
-你也可以釘住 preset 的某個 **variation**：內建 preset 會暴露 `reasoning`、`speed`、`thinking` 這類 group (見 [reference/builtins：Variation groups](../reference/builtins.md#variation-groups))：
+你也可以釘住模型的某個 **variation**：內建模型有 `reasoning`、`speed`、`thinking` 這類 group (見 [reference/builtins：Variation groups](../reference/builtins.md#variation-groups))：
 
 ```yaml
 controller:
@@ -181,7 +181,7 @@ tools:
 
 全域預設值不會改變已存在、恢復或複製的工作階段。工作階段的修改只更新所選生物與寫出的欄位。預設值只設定已有的元件，不會加入工具或安裝外掛。全域目錄列出可設定的內建工具與找到的外掛；工作階段設定還包含已載入的可設定自訂工具。
 
-預設值存在 `~/.kohakuterrarium/module-defaults.json`（設定了 `KT_CONFIG_DIR` 時在該目錄下）。啟用管理權杖時，儲存全域設定需要它。Textual TUI 按 **F2 → Tools**，選工具後按 **Save**。Rich CLI 也可以用 `/module edit web_search` 與 `/module edit web_fetch`。
+預設值存在 `~/.kohakuterrarium/module-defaults.json`（設定了 `KT_CONFIG_DIR` 時在該目錄下）。啟用管理權杖時，儲存全域設定需要它。ktui 的 `/settings` → **工具**列出生物的工具，在其中一個上按 `enter` 打開它的選項；`/module edit web_search` 則用你的編輯器打開。
 
 搜尋接受 `max_results`（1–50）、`need_content` 與選用的 `ori_question`（1–128 個字元）；選用的 `localization` 是 IP 位址，不是地區碼。擷取接受 `max_length`（1–100000），預設 backend 是 `auto`（一串擷取器）。設定 `fallback: auto` 時，DeepSeek 暫時失敗後會改用這一串；政策拒絕與找不到頁面不會觸發。
 
@@ -526,7 +526,7 @@ kt run /path/to/creature
 
 - **環境變數沒展開。** 用 `${VAR}` (有大括號)。`$VAR` 會被當字面字串。
 - **子 config「搞丟」了父層的某個工具。** 因為你寫了 `no_inherit: [tools]`。拿掉就會改成延伸。
-- **Config 載入成功但工具不見。** 簡寫名稱會去查內建工具目錄，拼錯會靜靜 fall through。跑 `kt info path/to/creature` 檢查。
+- **Config 載入成功但工具不見。** KT 不認識的工具會略過，並在記錄裡寫一筆警告。`kt doctor path/to/creature` 會指出是哪一個。
 - **供應商原生的工具沒出現。** 確認 backend 在 `provider_native_tools` 裡列出它，而且你沒有用 `disable_provider_tools` 關掉。
 - **換模型時不確定會換到哪一個。** 用完整的 `provider/name`（`/model codex/gpt-6-sol`、`/model openai/gpt-5.4`）。
 - **兩個設定互相打架。** CLI 覆寫 (`--llm`) > config > `llm_profiles.yaml` 的 `default_model`。

@@ -15,7 +15,7 @@ between them.
 
 | | Installed app | `kt app` |
 |---|---|---|
-| Get it | `.msi` / `.exe` (Windows), `.dmg` (macOS), `.AppImage` / `.deb` / `.rpm` (Linux) from the release page | `pip install kohakuterrarium` |
+| Get it | `.msi` / `.exe` (Windows), `.dmg` (macOS), `.AppImage` / `.deb` / `.rpm` (Linux) from the release page | `pip install "kohakuterrarium[desktop]"` |
 | Window | Tauri (system webview) | pywebview |
 | Python | bundled with the app | your interpreter |
 | Updates | new releases install through the launcher's update flow, without reinstalling ([App update](app-update.md)) | `pip install -U` |
