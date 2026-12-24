@@ -13,6 +13,7 @@ from weakref import WeakValueDictionary
 
 from kohakuterrarium.errors import ConflictError, SessionNotFoundError
 from kohakuterrarium.session.files import session_key
+from kohakuterrarium.session.last_run import leave_open_turns
 from kohakuterrarium.session.machines import is_of_worker, take_from_worker
 from kohakuterrarium.session.migrations import discover_versions
 from kohakuterrarium.session.readonly.ends import saved_event_ends
@@ -183,6 +184,8 @@ async def _resume(
     """
     engine = as_engine(service)
     file = Path(path)
+    if cut:
+        await asyncio.to_thread(leave_open_turns, file)
     classes, inputs = (
         await asyncio.to_thread(_read_runs, file) if restore_runs else ({}, {})
     )
