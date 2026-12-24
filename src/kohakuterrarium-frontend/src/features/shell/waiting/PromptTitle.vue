@@ -1,5 +1,5 @@
 <template>
-  <span class="flex min-w-0 gap-x-[0.3em]" data-test="prompt-title"
+  <span class="flex min-w-0 gap-x-[0.3em]" :class="{ 'flex-wrap': wrap }" data-test="prompt-title"
     ><span class="min-w-0 truncate"
       ><b class="font-semibold">{{ item.who }}</b
       ><template v-if="ask?.subagent"> ({{ ask.subagent }})</template></span
@@ -16,8 +16,11 @@ import { computed } from "vue"
 import { askOf } from "@/features/shell/waiting/approval"
 import { useI18n } from "@/platform/i18n/i18n"
 
-/** Who waits and for what, on one line. Where it is too long, the name of the creature is cut, not the tool. */
-const props = defineProps({ item: { type: Object, required: true } })
+/**
+ * Who waits and for what. Where one line is too short, `wrap` lets it take a second one;
+ * otherwise the name of the creature is cut, not the tool.
+ */
+const props = defineProps({ item: { type: Object, required: true }, wrap: Boolean })
 const { t } = useI18n()
 const ask = computed(() => askOf(props.item))
 </script>

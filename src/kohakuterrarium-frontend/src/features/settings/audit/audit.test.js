@@ -68,6 +68,7 @@ describe("what counts as newly opened", () => {
   })
 
   it("is each package the user installed, and none that KohakuTerrarium brought itself", async () => {
+    useAuthStore().capabilitiesByHost = { _same_origin: {} }
     const packages = (...items) => ({ ...lasting("packages.full_access"), items })
     const brought = { label: "kt-biome", brought: true }
     const audit = await looked()
