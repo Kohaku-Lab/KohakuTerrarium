@@ -88,7 +88,7 @@ def test_a_built_in_command_is_described_in_the_languages_of_the_page():
 
     goal, goals = build_command_inventory(agent).to_dict()["commands"]
 
-    assert goal["description_i18n"]["zh-TW"].startswith("管理持久化目標驅動")
+    assert goal["description_i18n"]["zh-TW"].startswith("管理持久化目標驅力")
     assert set(goal["description_i18n"]) == {"zh-TW", "zh-CN", "ja", "de", "ko"}
     assert goals["description_i18n"] == {}
 

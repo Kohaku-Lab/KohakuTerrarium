@@ -919,6 +919,10 @@ export default {
   "studio.picker.loading": "Loading folders…",
   "studio.picker.noRoots": "There is no folder to start from.",
   "studio.picker.noSubdirs": "There are no folders in here.",
+  "studio.picker.typePath": "Type or paste a path",
+  "studio.picker.newFolder": "New folder",
+  "studio.picker.folderName": "Name of the new folder",
+  "studio.picker.makeFolder": "Create",
 
   // ─── Module editor (Phase 5) ────────────────────────────────
   "studio.module.mode.simple": "Simple",
@@ -1411,8 +1415,6 @@ export default {
   "graph.edgeStyle.orthogonal": "Edges: right-angle",
   "graph.edgeStyle.straight": "Edges: straight",
   "graph.edgeStyle.curved": "Edges: curved",
-  "graph.summary.layout": ({ name, crossings, hits, labels }) =>
-    `layout ${name} · ${crossings} crossings · ${hits} through nodes · ${labels} label collisions`,
   "graph.menu.more": "More actions",
   "graph.menu.newChannelFrom": "New channel from here…",
   "graph.menu.newCreatureWired": "New creature wired from here…",

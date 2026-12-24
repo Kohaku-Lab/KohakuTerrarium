@@ -656,8 +656,6 @@ export default {
   "graph.edgeStyle.orthogonal": "線: 直角",
   "graph.edgeStyle.straight": "線: 直線",
   "graph.edgeStyle.curved": "線: 曲線",
-  "graph.summary.layout":
-    "配置 {name} · 交差 {crossings} · ノード通過 {hits} · ラベルの重なり {labels}",
   "graph.menu.more": "その他の操作",
   "graph.menu.newChannelFrom": "ここから新しいチャンネル…",
   "graph.menu.newCreatureWired": "ここから配線した新しいクリーチャー…",
@@ -1161,6 +1159,10 @@ export default {
   "studio.picker.loading": "フォルダーを読み込み中…",
   "studio.picker.noRoots": "開始できるフォルダーがありません。",
   "studio.picker.noSubdirs": "この中にフォルダーはありません。",
+  "studio.picker.typePath": "パスを入力または貼り付け",
+  "studio.picker.newFolder": "新しいフォルダー",
+  "studio.picker.folderName": "新しいフォルダーの名前",
+  "studio.picker.makeFolder": "作成",
 
   // ─── Module editor (Phase 5) ────────────────────────────────
   "studio.module.mode.simple": "Simple",

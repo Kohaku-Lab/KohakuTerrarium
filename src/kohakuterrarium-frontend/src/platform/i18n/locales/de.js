@@ -716,6 +716,10 @@ export default {
   "studio.picker.loading": "Ordner werden geladen…",
   "studio.picker.noRoots": "Es gibt keinen Ordner, um zu beginnen.",
   "studio.picker.noSubdirs": "Hier sind keine Ordner.",
+  "studio.picker.typePath": "Pfad eingeben oder einfügen",
+  "studio.picker.newFolder": "Neuer Ordner",
+  "studio.picker.folderName": "Name des neuen Ordners",
+  "studio.picker.makeFolder": "Anlegen",
 
   // ─── Module editor (Phase 5) ────────────────────────────────
   "studio.module.mode.simple": "Formular",
@@ -1452,8 +1456,6 @@ export default {
   "graph.edgeStyle.orthogonal": "Linien: rechtwinklig",
   "graph.edgeStyle.straight": "Linien: gerade",
   "graph.edgeStyle.curved": "Linien: gebogen",
-  "graph.summary.layout":
-    "Anordnung {name} · {crossings} Kreuzungen · {hits} durch Knoten · {labels} überlappende Beschriftungen",
   "graph.menu.more": "Weitere Aktionen",
   "graph.menu.newChannelFrom": "Neuer Kanal von hier…",
   "graph.menu.newCreatureWired": "Neue Kreatur, von hier verbunden…",

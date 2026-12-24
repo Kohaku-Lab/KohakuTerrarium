@@ -644,8 +644,6 @@ export default {
   "graph.edgeStyle.orthogonal": "선: 직각",
   "graph.edgeStyle.straight": "선: 직선",
   "graph.edgeStyle.curved": "선: 곡선",
-  "graph.summary.layout": "배치 {name} · 교차 {crossings} · 노드 통과 {hits} · 라벨 겹침 {labels}",
-  "graph.menu.more": "추가 작업",
   "graph.menu.newChannelFrom": "여기서 새 채널…",
   "graph.menu.newCreatureWired": "여기에 연결된 새 크리처…",
   "graph.menu.focus": "여기에 집중",
@@ -1139,6 +1137,10 @@ export default {
   "studio.picker.loading": "폴더 불러오는 중…",
   "studio.picker.noRoots": "시작할 폴더가 없습니다.",
   "studio.picker.noSubdirs": "이 안에는 폴더가 없습니다.",
+  "studio.picker.typePath": "경로를 입력하거나 붙여넣기",
+  "studio.picker.newFolder": "새 폴더",
+  "studio.picker.folderName": "새 폴더 이름",
+  "studio.picker.makeFolder": "만들기",
 
   // ─── Module editor (Phase 5) ────────────────────────────────
   "studio.module.mode.simple": "Simple",
