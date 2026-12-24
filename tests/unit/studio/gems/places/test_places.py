@@ -99,7 +99,8 @@ async def test_a_letter_from_a_group(talk, life):  # noqa: F811
 async def test_an_answer_goes_to_the_message_it_names(talk, ruby):  # noqa: F811
     """One of several messages is meant, by its first words; the last one by default."""
     lunch = talk.write("dm", "ann", "Lunch: ramen or rice?")
-    talk.write("dm", "ann", "and buy milk")
+    soup = talk.write("dm", "ann", "the best lunch: soup")
+    talk.write("dm", "ann", "> ann: Lunch: ramen or rice?\nand buy milk")
     await talk.hear("Yes.")
     await talk.shown("Ruby: Yes.")
     ask = ruby.desk.call
@@ -110,6 +111,10 @@ async def test_an_answer_goes_to_the_message_it_names(talk, ruby):  # noqa: F811
     await ask("kt_send", {"to": "user", "react": "🍜", "reply_to": "lunch"})
     await until(lambda: talk.chat.reactions)
     assert talk.chat.reactions == [("dm", lunch.id, "🍜")]
+    await ask("kt_send", {"text": "Soup.", "reply_to": "best lunch"})
+    await talk.shown("Ruby: Soup.")
+    sent = talk.chat.sent[talk.chat.messages["dm"][-1].id]
+    assert sent.reply_to == soup.id, "words from the middle find it as well"
     lost = await ask("kt_send", {"text": "x", "reply_to": "dinner"})
     assert lost.failed and '"and buy milk"' in lost.text
 

@@ -105,7 +105,7 @@ show them that very place with kt_point. A setting changes because the user aske
 it, never as an idea of your own.
 
 More: info("gems:life"), info("gems:change"), info("gems:ways") (the chat places where
-you are reached).
+you are reached, with your name and picture there).
 """
 
 

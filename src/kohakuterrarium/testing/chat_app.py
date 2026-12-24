@@ -221,6 +221,9 @@ class FakeChatApp(ChatApp):
     async def fetch(self, file: ChatFile) -> bytes:
         return file.ref
 
+    async def portrait(self) -> bytes:
+        return self.chat.pictures.get("portrait", b"")
+
     async def picture(self, symbol: ChatSymbol) -> bytes:
         return self.chat.pictures[symbol.ref]
 

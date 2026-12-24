@@ -32,7 +32,6 @@ pwd_guard: "off"
 input: {{type: none}}
 output: {{type: stdout}}
 tools:
-  - {{name: info, type: builtin}}
   - {{name: ask_user, type: builtin}}
 plugins:
   - {{name: permgate}}

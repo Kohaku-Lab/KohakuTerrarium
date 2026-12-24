@@ -87,6 +87,7 @@ class Wire:
         self._texts: dict[str, str] = {}
         # From where a place is still to be read, as reading it failed.
         self._unread: dict[str, str] = {}
+        self._looking: asyncio.Task | None = None
         self._connection: Connection = join(kind, token, self._take)
         self._task = asyncio.create_task(self._run(), name=f"chat_wire_{link.id}")
         for place in record.places:
@@ -127,12 +128,25 @@ class Wire:
                 self.deliveries[key].look()
 
     async def stop(self) -> None:
-        self._task.cancel()
-        await asyncio.gather(self._task, return_exceptions=True)
+        tasks = [task for task in (self._task, self._looking) if task]
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
         await leave(self._connection, self._take)
         self._shelf.forget(self.app)
         for delivery in self.deliveries.values():
             await delivery.stop()
+
+    async def _look(self) -> None:
+        """Learn once per process what the bot looks like."""
+        try:
+            found = await self._shelf.portrait(self.link.id, self.app)
+        except Exception as exc:  # noqa: BLE001 - the one before stays
+            logger.warning("The picture of a bot was not loaded", error=str(exc))
+            return
+        if found != self.link.portrait:
+            self.link.portrait = found
+            self._record.save()
 
     # The first words
 
@@ -193,6 +207,7 @@ class Wire:
     async def _deal_with(self, event: ChatEvent | _Meeting) -> None:
         match event:
             case Connected():
+                self._looking = self._looking or asyncio.create_task(self._look())
                 await self._catch_up()
                 await self._learn_symbols()
             case _Meeting():

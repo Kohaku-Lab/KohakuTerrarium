@@ -500,7 +500,10 @@ class TestGemsIntegration:
         chat.write("dm", "ann", "how are you?", at=clock.now())
         await quiet()
         await until(lambda: line("dm", "Ruby: Hello Ann."))
-        first = '[Fake, you are "Ruby" there: +react +reply -inline UI]'
+        first = (
+            '[Fake, you are "Ruby" there: +react +reply -inline UI. '
+            'More: info("gems:ways")]'
+        )
         assert said == [f"{first}\n\nhi\nhow are you?"], "two messages are one turn"
         assert "dm" in chat.typed
         assert life.wakes(start + 1) == [], "the words of the user are not a wake"
@@ -653,9 +656,10 @@ class TestGemsIntegration:
         """An app that KT knows nothing of says itself what is possible there."""
         hill.bot("secret-2", "Boom", "ann")
         hill.place("hut", alone=True)
+        hill.pictures["portrait"] = picture_bytes()
         prompt, clock = minds.prompts[-1], life.clock
         link = await life.ruby.places.add_link("drum", "secret-2")
-        await until(lambda: hill.online)
+        await until(lambda: hill.online and link.portrait)
 
         async def hears(text: str, *answers: Any) -> list[str]:
             """Write there; what the Gem read since."""
@@ -686,6 +690,8 @@ class TestGemsIntegration:
         )
         _, page, react, dance, colour, pink, smoke, *_ = read
         assert "colour: green or red; puffs (may be left out): how many" in page
+        assert f"Your picture there: {link.portrait}" in page
+        assert Path(link.portrait).read_bytes() == picture_bytes()
         assert "\n## Fake\n" in page and "\n## #work\n" in page
         possible = "Possible there: text, reply, smoke."
         assert f"Drums has no react. {possible}" in react

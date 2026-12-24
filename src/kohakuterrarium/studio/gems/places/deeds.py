@@ -6,7 +6,7 @@ import time
 
 from kohakuterrarium.modules.chat_app.abilities import FILES, REACT, REPLY
 from kohakuterrarium.studio.chat.door import ChatDoor
-from kohakuterrarium.studio.chat.record import Place
+from kohakuterrarium.studio.chat.record import MINE, Place
 from kohakuterrarium.studio.gems.talk.ways import possible_there, usage, way_name
 from kohakuterrarium.studio.manage.caller import Outcome, Post
 from kohakuterrarium.utils.logging import get_logger
@@ -26,10 +26,7 @@ async def carry_out(door: ChatDoor, place: Place, post: Post) -> Outcome:
     said, did = [], []
     if post.react:
         door.react(place, post.react, message)
-        said.append(
-            f"{post.react} is on the message. When that says it all, end your turn "
-            "without a word."
-        )
+        said.append(f"{post.react} is on the message.")
     for name, arguments in post.act.items():
         try:
             came = await door.act(place, name, arguments)
@@ -52,6 +49,8 @@ async def carry_out(door: ChatDoor, place: Place, post: Post) -> Outcome:
         waits = door.problem_of(place)
         said.append(f"It waits: {waits.text}" if waits else f"{place.address} gets it.")
         did.append(post.text)
+    if place.kind == MINE:
+        said.append("When that says it all, end your turn without a word.")
     entry = {"do": "wrote", "session": place.address, "text": "\n".join(did)}
     return Outcome(" ".join(said), did=entry if did else None)
 

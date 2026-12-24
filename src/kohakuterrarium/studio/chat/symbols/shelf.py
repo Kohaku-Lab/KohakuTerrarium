@@ -52,6 +52,17 @@ class SymbolShelf:
         view = str(self._folder / row["view"]) if row["view"] else ""
         return {"key": key, "token": symbol.token, "view": view, "about": row["about"]}
 
+    async def portrait(self, name: str, app: ChatApp) -> str:
+        """The file with the picture of a bot; empty when it has none."""
+        content = await asyncio.wait_for(app.portrait(), FETCH_S)
+        if not content:
+            return ""
+        small = await asyncio.to_thread(make_small, content)
+        path = self._folder / f"portrait_{name}.{small.ending}"
+        await asyncio.to_thread(path.parent.mkdir, parents=True, exist_ok=True)
+        await asyncio.to_thread(write_atomic, path, content)
+        return str(path)
+
     async def picture(self, key: str) -> tuple[bytes, str]:
         """The original and its kind of file; empty when there is none."""
         row = self._rows.get(key)

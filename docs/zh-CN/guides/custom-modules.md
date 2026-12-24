@@ -473,7 +473,7 @@ raise ChatRefused("The token is wrong.", "Copy it again.", key="token", values={
 - `private_place(owner_id)` 打开只有所有者的聊天，用于机器人可以先开口的应用。机器人连上时
   KT 会在那里打招呼。
 - 可选：`describe(place)`（名称；只有所有者能读到时 `alone=True`）、`fetch(file)`、
-  `typing(place)`、`file_limit`、`files_limit`、`upload_limit`，以及 `caption_limit`
+  `portrait()`（机器人的头像，让生物看得到自己在那里的样子）、`typing(place)`、`file_limit`、`files_limit`、`upload_limit`，以及 `caption_limit`
   （带文件的消息里文字最长多少）。
 - token 存在 KT 的密钥库里。不要写进日志或文件。
 

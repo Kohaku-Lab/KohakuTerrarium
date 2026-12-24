@@ -33,6 +33,8 @@ class Link:
     language: str = ""
     # The name of the app, as people know it.
     title: str = ""
+    # The file with the picture that people see beside the name.
+    portrait: str = ""
 
     @property
     def token_name(self) -> str:
@@ -117,26 +119,33 @@ class Place:
     def has_heard(self, message_id: str, text: str, *, at: float) -> None:
         """Somebody who is heard has written."""
         self.heard, self.heard_at = message_id, at
-        _remember(self.wrote, message_id, text)
+        _remember(self.wrote, message_id, _own_words(text))
 
     def has_read(self, message_id: str) -> None:
         """The creature has this message now; a corrected one keeps its id."""
         self.read = message_id.partition("~")[0]
 
     def message_with(self, words: str) -> str:
-        """The id of the newest message that has these words near its beginning.
+        """The id of the newest message that begins with these words, or has them.
 
         Those of others are looked at first; ``words`` may be an id as well.
         """
         if words in self.wrote or words in self.said:
             return words
         wanted = _plain(words)
+        if not wanted:
+            return ""
         for known in (self.wrote, self.said):
+            holding = ""
             for message_id, text in reversed(known.items()):
                 begins = _plain(text)
                 cut = len(text) >= SAID_CHARS and wanted.startswith(begins)
-                if wanted in begins or cut:
+                if begins.startswith(wanted) or cut:
                     return message_id
+                if wanted in begins:
+                    holding = holding or message_id
+            if holding:
+                return holding
         return ""
 
     def reacted(self, reaction: dict[str, str], *, taken_away: bool) -> None:
@@ -159,6 +168,14 @@ def _remember(known: dict[str, str], message_id: str, text: str) -> None:
     known[message_id] = " ".join(text.split())[:SAID_CHARS]
     for old in list(known)[:-SAID]:
         del known[old]
+
+
+def _own_words(text: str) -> str:
+    """A message without the one it quotes above its own words."""
+    lines = text.split("\n")
+    while lines and lines[0].startswith("> "):
+        lines.pop(0)
+    return "\n".join(lines).strip() or text
 
 
 def _plain(text: str) -> str:

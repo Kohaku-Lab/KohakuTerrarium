@@ -74,7 +74,7 @@ TOOL_SPECS: tuple[dict[str, Any], ...] = (
                 ),
                 "text": _TEXT,
                 "reply_to": _text(
-                    "Id of a channel message; in a chat its first words."
+                    "First words of a chat message, or id of a channel one."
                 ),
                 "files": {
                     "type": "array",

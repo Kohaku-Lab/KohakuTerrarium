@@ -533,7 +533,8 @@ raise ChatRefused("The token is wrong.", "Copy it again.", key="token", values={
 - `private_place(owner_id)` opens the chat with the owner alone, for an app in which a
   bot may write first. KT greets the owner there when the bot is linked.
 - Optional: `describe(place)` (its name, and `alone=True` when only the owner reads
-  it), `fetch(file)`, `typing(place)`, `file_limit`, `files_limit`, `upload_limit`, and
+  it), `fetch(file)`, `portrait()` (the bot's picture, so that the creature can see how it
+  looks there), `typing(place)`, `file_limit`, `files_limit`, `upload_limit`, and
   `caption_limit`, the longest text in one message with files.
 - The token is in KT's key store. Never write it to a log or a file.
 

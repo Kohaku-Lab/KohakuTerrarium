@@ -41,10 +41,9 @@ def way_of(door: ChatDoor, place: Place) -> dict[str, Any]:
     said = [f'{here}you are "{link.name}" there: {_possible(door, place)}.']
     if named := place.names[:EMOJI_NAMED]:
         said.append(f"Emoji: {' '.join(named)}.")
-    if door.app_of(place).actions or len(place.names) > EMOJI_NAMED:
-        said.append(f'More: info("{TOPIC}")')
+    said.append(f'More: info("{TOPIC}")')
     between = ", " if place.kind == MINE else ": "
-    says = {name: f"[{name}{between}{' '.join(said).removesuffix('.')}]"}
+    says = {name: f"[{name}{between}{' '.join(said)}]"}
     if place.kind != MINE:
         says["others"] = OTHERS
     return {"name": name, "says": says}
@@ -74,8 +73,10 @@ def ways_page(door: ChatDoor) -> str:
             who = "everybody there" if place.everybody else ""
             who = who or ", ".join(place.people.values()) or "nobody yet"
             about = f"A place in {_where(link, place)}. You hear {who}."
+        looks = f" Your picture there: {link.portrait}" if link.portrait else ""
         lines = [
-            f'\n## {way_name(door, place)}\n\n{about} Your name there is "{link.name}".'
+            f"\n## {way_name(door, place)}\n\n{about} "
+            f'Your name there is "{link.name}".{looks}'
         ]
         lines += [
             f"- {words.format(to=to)}"

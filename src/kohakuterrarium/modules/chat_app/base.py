@@ -285,6 +285,10 @@ class ChatApp(ABC):
         """The picture of a symbol, from the servers of the app alone."""
         return await self.fetch(ChatFile(symbol.token, ref=symbol.ref))
 
+    async def portrait(self) -> bytes:
+        """The picture people see beside the bot's name; empty without one."""
+        return b""
+
     async def explain(self, symbol: ChatSymbol) -> str:
         """What a symbol shows, in words; asked for when its picture is not seen."""
         return symbol.about
