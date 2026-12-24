@@ -15,6 +15,8 @@ function eventRow(item) {
     from: item.from || "",
     channel: item.channel || "",
     preview: item.preview || "",
+    replyTo: item.reply_to || "",
+    quote: item.quote || null,
   }
 }
 

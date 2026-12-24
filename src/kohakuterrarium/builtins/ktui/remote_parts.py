@@ -107,6 +107,7 @@ class RemoteChannel:
                 content=m.get("content", ""),
                 message_id=str(m.get("message_id", "") or ""),
                 timestamp=m.get("timestamp"),
+                quote=m.get("quote"),
             )
             for m in history
             if isinstance(m, dict)

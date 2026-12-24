@@ -84,6 +84,13 @@ watch(
   { immediate: true },
 )
 
+// A conversation opened from elsewhere is shown where conversations are.
+watch(
+  () => chat.landing,
+  (landing) => landing && !["chat", "workspace"].includes(ctx.tab.value) && ctx.setTab("chat"),
+  { immediate: true },
+)
+
 // A message left for this session is sent, and answered, in its chat.
 watch(
   () => firstMessageOf(chat),

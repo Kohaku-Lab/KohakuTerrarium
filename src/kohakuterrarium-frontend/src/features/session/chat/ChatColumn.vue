@@ -132,7 +132,7 @@ const pictures = useGemSymbols({
 })
 provideSymbols(pictures)
 
-const room = provideRoom({ ctx, tabKey, touch: useDensity().isCompact })
+const room = provideRoom({ ctx, tabKey, touch: useDensity().isCompact, lands: !props.tab })
 const viewport = useTranscriptViewport({ chat, tabKey, instanceId, positions: column.scrollPositions, roomBelow: toRef(props, "roomBelow") })
 const movePending = computed(() => chat.isWorkspaceMovePending?.(instanceId.value) ?? false)
 const composer = useComposerSend({ chat, tabKey, instance: ctx.instance, attachments: column.attachments, movePending, pages: commandPages(ctx, tabKey), answering: room.answering, viewing: ctx.viewing, named: useNamedFiles(ctx, tabKey), onSent: () => viewport.followAfterSend() })

@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING, Any
 from kohakutui.ui import Cell, Markdown, Text
 
 from kohakuterrarium.builtins.ktui.transcript import Transcript
+from kohakuterrarium.builtins.ktui.view_inbound import answered_line
 from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.core.channel import ChannelMessage
 from kohakuterrarium.terrarium.events import EventFilter, EventKind
@@ -98,7 +99,7 @@ class ChannelView:
         channel = self._channel()
         history = list(getattr(channel, "history", []) or [])[-REPLAY:]
         for msg in history:
-            self._add(msg.sender, msg.content, msg.message_id, msg.timestamp)
+            self._add(msg.sender, msg.content, msg.message_id, msg.timestamp, msg.quote)
         if not history:
             self.doc.add(
                 Cell(role="system", children=[Markdown(source=self._empty())])
@@ -147,13 +148,22 @@ class ChannelView:
         return "\n\n".join(lines)
 
     def _add(
-        self, sender: str, content: Any, message_id: str = "", when: Any = None
+        self,
+        sender: str,
+        content: Any,
+        message_id: str = "",
+        when: Any = None,
+        quote: dict | None = None,
     ) -> None:
         if message_id:
             if message_id in self._seen:
                 return
             self._seen.add(message_id)
         role = "user" if sender == HUMAN else "assistant"
+        said: list[Any] = [Markdown(source=_text(content))]
+        if quote:
+            line = answered_line(quote["sender"], quote["text"])
+            said.insert(0, Text(line, tone="muted"))
         cell = Cell(
             role=role,
             title=(
@@ -161,7 +171,7 @@ class ChannelView:
                 if role == "user"
                 else " · ".join(filter(None, (sender, _clock(when))))
             ),
-            children=[Markdown(source=_text(content))],
+            children=said,
         )
         self.doc.add(cell).seal()
 
@@ -173,6 +183,7 @@ class ChannelView:
                 payload.get("content", ""),
                 str(payload.get("message_id", "")),
                 payload.get("timestamp"),
+                payload.get("quote"),
             )
             if not self.focused:
                 self.unread += 1

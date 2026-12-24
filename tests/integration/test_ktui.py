@@ -48,6 +48,7 @@ from kohakuterrarium.builtins.ktui.words import WORDS, say
 from kohakuterrarium.builtins.tools.bash.bash import BashTool
 from kohakuterrarium.builtins.tools.subprocess import terminal
 from kohakuterrarium.core.agent import Agent
+from kohakuterrarium.core.channel import ChannelMessage
 from kohakuterrarium.core.config.types import AgentConfig, InputConfig, OutputConfig
 from kohakuterrarium.core.jobs.job import JobState
 from kohakuterrarium.llm.codex.sign_in import flow as codex_flow
@@ -1928,6 +1929,12 @@ class TestKtuiWorkflow:
             )
             await _until(
                 lambda: "please look" in "\n".join(app.screen()), "it in the chat"
+            )
+            asked = channel.history[-1].message_id
+            await channel.send(ChannelMessage("kimi", "I do", reply_to=asked))
+            await _until(
+                lambda: "↳ human: please look" in "\n".join(app.screen()),
+                "whom the answer in the channel answers",
             )
 
             # every tab on a page or a form shows the control that has the keys now
