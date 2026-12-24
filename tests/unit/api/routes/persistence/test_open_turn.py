@@ -214,7 +214,8 @@ async def test_timed_out_worker_leaves_live_turn_unknown():
 
     async def local_roster():
         idle = {"state": "idle", "started_at": None, "ended_at": None}
-        return (SimpleNamespace(graph_id="one", name="one", turn=idle),)
+        one = SimpleNamespace(graph_id="one", name="one", turn=idle, stopped_drives=())
+        return (one,)
 
     local = SimpleNamespace(list_creatures=local_roster)
     second = {**row, "runtime_id": "two"}
