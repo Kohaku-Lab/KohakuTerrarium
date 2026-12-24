@@ -25,7 +25,10 @@ from kohakuterrarium.studio.persistence.session_index.joined import (
     JoinedIndex,
     as_one_index,
 )
-from kohakuterrarium.studio.persistence.viewer.paths import resolve_session_path
+from kohakuterrarium.studio.persistence.viewer.paths import (
+    listing_folder,
+    resolve_session_path,
+)
 
 
 class SessionFolders:
@@ -49,6 +52,17 @@ class SessionFolders:
         listed: list[tuple[Path, str | None]] = [(path, None) for path in self._folders]
         listed[-1] = (self.widest, self._shared_owner)
         return listed
+
+    def whole(self) -> list[Path]:
+        """The folders of which the caller's list shows every session."""
+        return [folder for folder, owner in self.listed() if owner is None]
+
+    def holds(self, path: str | Path) -> bool:
+        """Whether one of the folders lists the session file at ``path``."""
+        home = os.path.normcase(os.path.abspath(listing_folder(path)))
+        return any(
+            home == os.path.normcase(os.path.abspath(one)) for one in self._folders
+        )
 
     @property
     def own(self) -> Path:

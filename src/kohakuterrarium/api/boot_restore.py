@@ -39,6 +39,7 @@ from kohakuterrarium.api.routes.persistence.resume.absent import bring_back
 from kohakuterrarium.laboratory.node.settings import runs_separate
 from kohakuterrarium.studio.node.sessions.here import ask_here
 from kohakuterrarium.studio.persistence.saved_folders import saved_folders
+from kohakuterrarium.studio.persistence.viewer.paths import listing_folder
 from kohakuterrarium.studio.sessions.live import live_sessions, path_key
 from kohakuterrarium.studio.sessions.live.restore import (
     drop_merged,
@@ -76,12 +77,6 @@ def service_resolver(app: Any):
     return resolve
 
 
-def _folder_with(path: str | Path) -> Path:
-    """The session folder of a file, also of one in its copies of other machines."""
-    folder = Path(path).parent
-    return folder.parent if folder.name == "mirror" else folder
-
-
 def _new_home(app: Any) -> Callable[[dict], Path | None]:
     """The session folder a row of the shared folder changes to; None keeps its own."""
     shared = Path(_session_dir())
@@ -90,7 +85,7 @@ def _new_home(app: Any) -> Callable[[dict], Path | None]:
         return path_key(folder) == path_key(shared)
 
     if not has_accounts(app.state):
-        return lambda row: shared if is_shared(_folder_with(row["path"])) else None
+        return lambda row: shared if is_shared(listing_folder(row["path"])) else None
     first = first_admin() if needs_login(app.state) else None
     if first is None:
         return lambda row: None
@@ -172,7 +167,7 @@ async def _rejoin_teams(resolve: Callable[[str], Any], restored: list[dict]) -> 
     for outcome in restored:
         path = Path(outcome["path"])
         row = live_sessions().get(path) or {}
-        session_dir = row.get("session_dir") or str(_folder_with(path))
+        session_dir = row.get("session_dir") or str(listing_folder(path))
         service = await asyncio.to_thread(resolve, session_dir)
         if service is not None:
             await bring_back(service, path)
