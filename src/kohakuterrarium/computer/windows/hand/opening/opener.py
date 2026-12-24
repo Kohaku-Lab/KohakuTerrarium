@@ -14,7 +14,6 @@ from kohakuterrarium.computer.windows.hand.entrance.entrances import Entrances
 from kohakuterrarium.computer.windows.hand.entrance.pipe import EntranceError
 from kohakuterrarium.computer.windows.hand.opening.find import (
     APPS,
-    BROWSERS,
     Found,
     find,
     has_entrance,
@@ -31,15 +30,12 @@ NOT_FOUND = (
     "there is no program, file or address {text!r} here; give the whole path, or look "
     "with a `run` step for what is installed"
 )
-_LIMITED = "clicks arrive, but typing, shortcuts and often the wheel do not"
 RAN_ALREADY = (
-    "{name} was already running, so that one opened it. In it "
-    + _LIMITED
-    + "; ask the user to close {name} and open it again with this step, or change its "
-    "files with a script. computer_look with `window` shows its window"
+    "{name} was already running, so that one opened it, maybe in a window of the user: "
+    "computer_look with `window` shows it. The mouse wheel may not reach it; keys such "
+    "as pagedown do"
 )
 OPENED_AGAIN = "{name} was open here already and took it over"
-BROWSER = "{name}: " + _LIMITED + "; for work on websites use browser tools"
 NO_WINDOW = (
     "no new window came within {seconds:g} s; it may be a program without one, slow, "
     "or in a window the user has open"
@@ -104,8 +100,6 @@ class Opener:
             str(folder),
             SHOW_NOT_ACTIVE,
         )
-        if program and program.name.lower() in BROWSERS:
-            return BROWSER.format(name=found.name), WINDOW_S
         return "", WINDOW_S
 
     async def _window_came(self, known: set[int], seconds: float) -> bool:

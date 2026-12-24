@@ -24,6 +24,10 @@ from kohakuterrarium.computer.windows.hand.hand import (
 from kohakuterrarium.computer.windows.hand.leaving import close_programs
 from kohakuterrarium.computer.windows.hand.menus import Menus, WindowsMenus
 from kohakuterrarium.computer.windows.hand.opening.opener import Opener
+from kohakuterrarium.computer.windows.hand.own.keyboard import Keyboard
+from kohakuterrarium.computer.windows.hand.own.mouse import Mouse
+from kohakuterrarium.computer.windows.hand.own.pages import ScrolledPages
+from kohakuterrarium.computer.windows.hand.own.popups import Popups
 from kohakuterrarium.computer.windows.hand.scripts import run_script
 from kohakuterrarium.computer.windows.hand.scrolling import Scrolling
 from kohakuterrarium.computer.windows.hand.tabs import WindowTabs
@@ -81,6 +85,8 @@ async def main() -> None:
     script = partial(run_script, api)
     entrances = Entrances(api)
     quiet = {"menus": Menus(WindowsMenus()), "scrolling": Scrolling(api)}
+    quiet |= {"keyboard": Keyboard(api), "mouse": Mouse(api)}
+    quiet |= {"popups": Popups(api), "pages": ScrolledPages(api)}
     quiet |= {"entrances": entrances}
     quiet |= {"opener": Opener(desk, arrivals, entrances, stop)}
     hand = Hand(desk, user, driver, script, stop, arrivals, read, **quiet)

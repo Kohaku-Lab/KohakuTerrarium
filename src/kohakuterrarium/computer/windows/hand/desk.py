@@ -64,6 +64,9 @@ class WindowsDesk:
     def main_of(self, window: DeskWindow) -> int:
         return self._api.main_of(window.id)
 
+    def title_of(self, window: int) -> str:
+        return self._api.title(window)
+
     def is_own(self, window: int) -> bool:
         """Whether it came with the work of the creature."""
         return self._arrivals.kind(window) != USERS
