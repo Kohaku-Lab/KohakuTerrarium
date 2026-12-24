@@ -1,5 +1,6 @@
 import { nextTick } from "vue"
 import { indexOfSemanticKey, semanticKey } from "./chatRenderWindow"
+import { cssZoom } from "@/platform/textSize/cssZoom"
 
 // Distance (px) from the top of the viewport at which continuous
 // upward scrolling expands the render window without a click on
@@ -61,7 +62,8 @@ export function restoreSemanticAnchor(getViewportEl, getMessages, anchor) {
   const el = getViewportEl()
   if (!el) return
   const viewportTop = el.getBoundingClientRect().top
-  el.scrollTop += element.getBoundingClientRect().top - viewportTop - anchor.offset
+  const moved = element.getBoundingClientRect().top - viewportTop - anchor.offset
+  el.scrollTop += moved / cssZoom(el)
 }
 
 function defaultScheduleIdle(callback) {

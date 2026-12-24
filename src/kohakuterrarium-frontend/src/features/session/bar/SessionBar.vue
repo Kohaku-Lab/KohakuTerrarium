@@ -1,12 +1,13 @@
 <template>
   <header ref="barEl" class="kt-v2-chrome shrink-0 h-11 flex items-end gap-3 px-3">
     <div class="self-center flex items-center gap-2 min-w-0 max-w-56">
-      <span class="w-3.5 shrink-0 flex justify-center text-sm"><CreatureMark :state="state" /></span>
-      <InlineName ref="nameEl" class="text-sm font-semibold text-warm-800 dark:text-warm-100 truncate" :title="name" :value="name" :disabled="!sessionTitle.canRename.value" :rename="sessionTitle.rename" />
-      <span v-if="config" class="shrink-[2] truncate text-xs text-warm-500" :title="config" data-test="session-config">{{ config }}</span>
+      <span class="w-3.5 shrink-0 flex justify-center kt-text-body"><CreatureMark :state="state" /></span>
+      <InlineName ref="nameEl" class="kt-text-body font-semibold text-warm-800 dark:text-warm-100 truncate" :title="name" :value="name" :disabled="!sessionTitle.canRename.value" :rename="sessionTitle.rename" />
+      <span v-if="config" class="shrink-[2] truncate kt-text-caption text-warm-500" :title="config" data-test="session-config">{{ config }}</span>
     </div>
     <TabSwitcher ref="tabsEl" :labels="roomy" />
-    <div class="self-center flex-1 min-w-0 flex items-center gap-3 overflow-hidden text-xs text-warm-500" data-test="session-bar-items"><WaitingLine v-if="ctx.tab.value !== 'chat'" :asks="asks" class="max-w-80" @pick="answer" /><StatusItems side="left" /><span class="flex-1" /><StatusItems side="right" /></div>
+    <div class="self-center flex-1 min-w-0 flex items-center gap-3 overflow-hidden kt-text-caption text-warm-500" data-test="session-bar-items"><WaitingLine v-if="ctx.tab.value !== 'chat'" :asks="asks" class="max-w-80" @pick="answer" /><StatusItems side="left" /><span class="flex-1" /><StatusItems side="right" /></div>
+    <TextSizeButton v-if="ctx.tab.value === 'chat'" place="chat" class="self-center w-7 h-7 rounded-md text-warm-500 hover:text-warm-800 dark:hover:text-warm-200 hover:bg-warm-500/10" />
     <button v-if="!away" class="self-center w-7 h-7 flex items-center justify-center rounded-md text-warm-500 hover:text-coral hover:bg-coral/10" :title="t('stop')" data-test="v2-stop" @click="$emit('stop')"><span class="i-carbon-stop-filled-alt" /></button>
   </header>
 </template>
@@ -16,6 +17,7 @@ import { computed, ref } from "vue"
 
 import CreatureMark from "@/design/CreatureMark.vue"
 import InlineName from "@/design/InlineName.vue"
+import TextSizeButton from "@/design/textSize/TextSizeButton.vue"
 import { useSessionTitle } from "@/features/shell/store/useSessionTitle"
 import TabSwitcher from "@/features/session/bar/TabSwitcher.vue"
 import { useTabRoom } from "@/features/session/bar/useTabRoom"

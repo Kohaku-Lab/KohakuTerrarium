@@ -1,5 +1,5 @@
 <template>
-  <button type="button" class="w-full flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-warm-500 text-left hover:text-warm-700 dark:hover:text-warm-300" :title="t('lab.stats.open')" data-test="lab-stats" @click="tabs.openTab({ kind: 'stats', id: 'stats' })">
+  <button type="button" class="w-full flex flex-wrap items-center gap-x-3 gap-y-1 kt-text-caption text-warm-500 text-left hover:text-warm-700 dark:hover:text-warm-300" :title="t('lab.stats.open')" data-test="lab-stats" @click="tabs.openTab({ kind: 'stats', id: 'stats' })">
     <span v-for="s in items" :key="s.id" class="flex items-center gap-1" :data-test="`lab-stat-${s.id}`">
       <span v-if="s.before">{{ s.before }}</span>
       <span class="font-mono text-warm-700 dark:text-warm-200">{{ s.value }}</span>

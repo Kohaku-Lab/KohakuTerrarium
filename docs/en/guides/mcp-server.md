@@ -15,7 +15,7 @@ The MCP server lets an external MCP client use KT capabilities in workspaces reg
 
 > **Confirm the permission scope before exposing the server.** The default tools include file writes and command execution. A workspace is the default execution directory, **not a sandbox**. The full connection URL contains an access secret that grants access to **every registered workspace** on the endpoint, so keep it like a credential. See [Access and isolation boundaries](#access-and-isolation-boundaries).
 
-First-time users start at [First-time setup](#first-time-setup). If you are already connected, go straight to [Registering and managing workspaces](#registering-and-managing-workspaces), [Calling tools and managing jobs](#calling-tools-and-managing-jobs), [Custom direct tools and plugins](#custom-direct-tools-and-plugins), or [Delegating to a local Creature or subagent](#delegating-to-a-local-creature-or-subagent). If you are upgrading from the earlier "one endpoint per workspace" design, see [Migrating from legacy per-workspace endpoints](#migrating-from-legacy-per-workspace-endpoints). For connection or runtime problems, see [Troubleshooting](#troubleshooting).
+To use this computer from ChatGPT on the web, follow [Connect ChatGPT](#connect-chatgpt). Other first-time users start at [First-time setup](#first-time-setup). If you are already connected, go straight to [Registering and managing workspaces](#registering-and-managing-workspaces), [Calling tools and managing jobs](#calling-tools-and-managing-jobs), [Custom direct tools and plugins](#custom-direct-tools-and-plugins), or [Delegating to a local Creature or subagent](#delegating-to-a-local-creature-or-subagent). If you are upgrading from the earlier "one endpoint per workspace" design, see [Migrating from legacy per-workspace endpoints](#migrating-from-legacy-per-workspace-endpoints). For connection or runtime problems, see [Troubleshooting](#troubleshooting).
 
 ## Where to set it
 
@@ -27,6 +27,49 @@ The other direction, a creature that calls tools of an MCP server, is on [MCP](m
 | Start, stop, see its state | | | `kt mcp-serve start`, `stop`, `restart`, `status` |
 | Get the connection URL, replace its secret | | | `kt mcp-serve url`, `rotate` |
 | Add or remove a workspace | | | `kt mcp-serve workspace` |
+
+## Connect ChatGPT
+
+ChatGPT on the web reaches this computer through a public HTTPS address. The steps below use ngrok, whose free plan gives every account one fixed address; for another way in, see [Prerequisites and ingress modes](#prerequisites-and-ingress-modes).
+
+**On this computer**
+
+1. [Install ngrok](https://ngrok.com/download), create an account, and save [your authtoken](https://dashboard.ngrok.com/get-started/your-authtoken) on this computer:
+
+   ```powershell
+   ngrok config add-authtoken YOUR_AUTHTOKEN
+   ```
+
+2. Look up your fixed address under [Domains](https://dashboard.ngrok.com/domains). It looks like `your-name.ngrok-free.dev`.
+3. Tell KT the way in. The mode is `ngrok`, and the origin is that address with `https://` in front and nothing behind it. KT starts ngrok itself, so do not run `ngrok http`:
+
+   ```powershell
+   kt mcp-serve setup --non-interactive --mode ngrok --origin https://your-name.ngrok-free.dev
+   ```
+
+   If the answer is `ngrok executable not found`, add `--ngrok-bin` with the full path of the program.
+
+4. In the folder ChatGPT is to work in, register it, start, and show the connection URL:
+
+   ```powershell
+   cd ./my-project
+   kt mcp-serve workspace add myproject .
+   kt mcp-serve start
+   kt mcp-serve url
+   ```
+
+   `start` is ready when it prints `public=True`; otherwise see [Troubleshooting](#troubleshooting). The URL looks like `https://your-name.ngrok-free.dev/mcp/<secret>`.
+
+**In ChatGPT**
+
+5. Open [Plugins](https://chatgpt.com/plugins), select the plus button, then **Add custom MCP server**.
+6. Enter a name. Under **Connection**, paste the whole URL from step 4 as **Server URL**. For authentication choose **No authentication**: the secret is in the URL.
+7. Read the warning, select **I understand and want to continue**, then **Create as a plugin**, and install the plugin.
+8. In a conversation, type `@` in the prompt box, choose the plugin, and ask for example: "Call `workspaces`, then show me the `tree` of `myproject`."
+
+OpenAI changes these menus from time to time; [their page](https://developers.openai.com/api/docs/guides/custom-mcp-server) describes the current ones. In a ChatGPT workspace of a company, its administrator decides whether you may add a server.
+
+Anyone who has the URL can read and write files and run commands on this computer, also outside the registered folder, so keep it like a password. By default ChatGPT asks before it uses a tool that can change something. The connection works while the computer is on and the server runs: after a restart of the computer, run `kt mcp-serve start` again; the URL stays the same. If KT is already open [from outside](use-from-outside.md) through the same ngrok address, only one of the two can use it.
 
 ## First-time setup
 

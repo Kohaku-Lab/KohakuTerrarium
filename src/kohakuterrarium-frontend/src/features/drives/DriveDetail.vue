@@ -3,26 +3,26 @@
     <!-- Header -->
     <div class="px-3 py-2 border-b border-warm-200 dark:border-warm-700 shrink-0">
       <div class="flex items-center gap-2">
-        <span :class="[status.icon, TONE_TEXT[status.tone], 'text-base shrink-0']" />
-        <span class="font-semibold text-sm text-warm-800 dark:text-warm-100 truncate flex-1">{{ record.title || record.drive_id }}</span>
+        <span :class="[status.icon, TONE_TEXT[status.tone], 'kt-text-emphasis shrink-0']" />
+        <span class="font-semibold kt-text-body text-warm-800 dark:text-warm-100 truncate flex-1">{{ record.title || record.drive_id }}</span>
         <el-tag size="small" effect="plain">{{ record.kind }}</el-tag>
         <button v-if="closable" type="button" class="text-warm-400 hover:text-coral" :title="t('close')" @click="$emit('close')">
           <span class="i-carbon-close" />
         </button>
       </div>
-      <div class="flex items-center gap-2 mt-1 text-[11px] text-warm-500">
+      <div class="flex items-center gap-2 mt-1 kt-text-caption text-warm-500">
         <span class="inline-flex items-center gap-1" :class="TONE_TEXT[status.tone]">{{ words.status(record.status) }}</span>
         <span class="font-mono text-warm-400">{{ record.drive_id }}</span>
         <span class="text-warm-400">· {{ t("rev", { n: record.revision }) }}</span>
       </div>
-      <div v-if="change" class="mt-1 text-[11px] text-warm-600 dark:text-warm-300" data-test="drive-change">{{ change }}</div>
+      <div v-if="change" class="mt-1 kt-text-caption text-warm-600 dark:text-warm-300" data-test="drive-change">{{ change }}</div>
     </div>
 
-    <div class="flex-1 min-h-0 overflow-y-auto px-3 py-2 flex flex-col gap-3 text-[12px]">
+    <div class="flex-1 min-h-0 overflow-y-auto px-3 py-2 flex flex-col gap-3 kt-text-caption">
       <!-- Attention banner — blocked / failed / orphaned / dead-letter / unavailable -->
       <div v-if="attention" class="rounded border-l-3 border-l-coral bg-coral/10 px-2 py-1.5 flex items-start gap-1.5">
         <span class="i-carbon-warning-alt text-coral mt-0.5 shrink-0" />
-        <div class="text-[11px] text-warm-700 dark:text-warm-300">
+        <div class="kt-text-caption text-warm-700 dark:text-warm-300">
           <div v-if="record.status === 'blocked'">{{ record.status_reason ? t("why.blockedBy", { reason: record.status_reason }) : t("why.blocked") }}</div>
           <div v-else-if="record.status === 'failed'">{{ record.status_reason ? t("why.failedBy", { reason: record.status_reason }) : t("why.failed") }}</div>
           <div v-if="record.assignment_state === 'orphaned'">{{ t("why.orphaned") }}</div>
@@ -34,7 +34,7 @@
       <!-- Pending terminal proposal awaiting verification (off-record state) -->
       <div v-if="pendingProposal" class="rounded border-l-3 border-l-sapphire bg-sapphire/10 px-2 py-1.5 flex items-start gap-1.5">
         <span class="i-carbon-task-view text-sapphire dark:text-sapphire-light mt-0.5 shrink-0" />
-        <div class="text-[11px] text-warm-700 dark:text-warm-300">
+        <div class="kt-text-caption text-warm-700 dark:text-warm-300">
           {{ t("proposed") }}<span v-if="has('verify_terminal')"> {{ t("proposedAct") }}</span>
         </div>
       </div>
@@ -90,13 +90,13 @@
       <section>
         <div class="drive-section-title">
           {{ t("section.spec") }}
-          <button type="button" class="ml-2 text-[10px] text-warm-500 hover:text-iolite normal-case" @click="showSpec = !showSpec">
+          <button type="button" class="ml-2 kt-text-micro text-warm-500 hover:text-iolite normal-case" @click="showSpec = !showSpec">
             {{ showSpec ? t("spec.hide") : t("spec.reveal") }}
           </button>
         </div>
-        <div v-if="!showSpec" class="text-[11px] text-warm-400 italic">{{ t("spec.collapsed") }}</div>
+        <div v-if="!showSpec" class="kt-text-caption text-warm-400 italic">{{ t("spec.collapsed") }}</div>
         <DriveJsonBlock v-else-if="hasContent(record.spec)" :value="record.spec" />
-        <div v-else class="text-[11px] text-warm-400 italic">{{ t("spec.none") }}</div>
+        <div v-else class="kt-text-caption text-warm-400 italic">{{ t("spec.none") }}</div>
       </section>
 
       <!-- Terminal proposal / verification -->
@@ -113,7 +113,7 @@
             <span class="i-carbon-dot-mark text-iolite mt-0.5 shrink-0" />
             <div>
               <div class="text-warm-700 dark:text-warm-300">{{ p.summary }}</div>
-              <div class="text-[10px] text-warm-400">{{ words.who(p.actor, names) }} · {{ ago(p.created_at) }}</div>
+              <div class="kt-text-micro text-warm-400">{{ words.who(p.actor, names) }} · {{ ago(p.created_at) }}</div>
             </div>
           </li>
         </ol>
@@ -128,7 +128,7 @@
       <!-- Audit summary -->
       <section v-if="audit.length">
         <div class="drive-section-title">{{ t("section.audit") }}</div>
-        <ul class="flex flex-col gap-1 text-[11px]">
+        <ul class="flex flex-col gap-1 kt-text-caption">
           <li v-for="a in audit" :key="a.audit_id || a.created_at" class="flex items-center gap-2">
             <span class="font-mono text-warm-500">{{ a.operation }}</span>
             <span v-if="a.before_status || a.after_status" class="text-warm-400">{{ words.status(a.before_status) }} → {{ words.status(a.after_status) }}</span>
@@ -241,7 +241,7 @@ function submitProgress() {
 
 <style scoped>
 .drive-section-title {
-  font-size: 10px;
+  font-size: var(--kt-fs-micro);
   text-transform: uppercase;
   letter-spacing: 0.05em;
   color: var(--kg-faint);

@@ -135,7 +135,8 @@ def test_a_new_user_sets_up_a_gem_with_a_chat_app(tmp_path, browser):
                 ("hello", "Hellobot")
             ]
 
-            # The first page shows it with the face that was chosen.
+            # Opened again, its row on the first page has the face that was chosen.
             page.goto(server.url)
+            part("touch-back").tap()
             part(f"gem-row-{gem['id']}").locator("[data-look=jade] img").wait_for()
             assert not errors

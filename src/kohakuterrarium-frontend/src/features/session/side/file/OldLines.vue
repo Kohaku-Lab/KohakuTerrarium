@@ -1,6 +1,6 @@
 <template>
   <div class="kt-old-lines shrink-0 border-b kt-v2-line" role="status" data-test="old-lines">
-    <div class="flex items-center gap-2 pl-3 pr-1.5 min-h-8 text-xs">
+    <div class="flex items-center gap-2 pl-3 pr-1.5 min-h-8 kt-text-caption">
       <span class="i-carbon-time shrink-0" aria-hidden="true" />
       <span class="flex-1 min-w-0 py-1.5">{{ t("reference.changed") }}</span>
       <button type="button" class="kt-old-lines__close shrink-0" :title="t('common.close')" :aria-label="t('common.close')" data-test="old-lines-close" @click="$emit('close')"><span class="i-carbon-close" /></button>
@@ -40,7 +40,7 @@ const { t } = useI18n()
   color: var(--kg-text);
   background: none;
   font-family: var(--font-mono, ui-monospace, "Cascadia Mono", Consolas, monospace);
-  font-size: 12px;
+  font-size: var(--kt-fs-code);
   line-height: 1.25rem;
   white-space: pre-wrap;
   overflow-wrap: anywhere;

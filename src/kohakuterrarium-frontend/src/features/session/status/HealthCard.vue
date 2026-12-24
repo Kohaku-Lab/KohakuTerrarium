@@ -2,9 +2,9 @@
   <div class="kt-v2-card p-4 flex flex-col gap-2" data-test="status-health-card">
     <div class="flex items-center gap-2">
       <span class="i-carbon-activity text-aquamarine" />
-      <h3 class="text-sm font-semibold text-warm-700 dark:text-warm-200">{{ t("status.health") }}</h3>
+      <h3 class="kt-text-body font-semibold text-warm-700 dark:text-warm-200">{{ t("status.health") }}</h3>
     </div>
-    <dl class="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1.5 text-xs">
+    <dl class="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1.5 kt-text-caption">
       <dt class="text-warm-400">{{ t("status.connection") }}</dt>
       <dd class="flex items-center gap-1.5 justify-end">
         <span class="w-1.5 h-1.5 rounded-full" :class="connectionDot" />

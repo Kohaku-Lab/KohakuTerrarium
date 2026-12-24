@@ -6,22 +6,22 @@
       <span class="shrink-0" :class="[icon, project.exists === false ? 'text-coral' : 'text-warm-600 dark:text-warm-400']" />
       <InlineName defer-click class="flex-1 min-w-0 truncate kt-text-body" :class="project.hidden ? 'text-warm-500 italic' : 'text-warm-800 dark:text-warm-200'" data-test="project-name" :value="project.name" :rename="(name) => projects.rename(project.id, name)" @activate="projects.toggleExpanded(project.id)" @editing="editingName = $event" />
       <span v-if="isRemoteProject(project)" class="max-w-[45%] truncate kt-text-caption text-warm-500" data-test="project-machine">{{ project.node }}</span>
-      <span v-if="project.pinned" class="i-carbon-pin-filled shrink-0 text-[10px] text-warm-500" data-test="project-pinned" />
-      <span v-if="project.running_count" class="shrink-0 flex items-center gap-1 text-[10px] text-aquamarine-shadow dark:text-aquamarine-light" :title="t('lab.rail.projects.running', { n: project.running_count })" role="img" :aria-label="t('lab.rail.projects.running', { n: project.running_count })" data-test="project-running"><span class="w-1.5 h-1.5 rounded-full bg-aquamarine" />{{ project.running_count }}</span>
+      <span v-if="project.pinned" class="i-carbon-pin-filled shrink-0 kt-text-micro text-warm-500" data-test="project-pinned" />
+      <span v-if="project.running_count" class="shrink-0 flex items-center gap-1 kt-text-micro text-aquamarine-shadow dark:text-aquamarine-light" :title="t('lab.rail.projects.running', { n: project.running_count })" role="img" :aria-label="t('lab.rail.projects.running', { n: project.running_count })" data-test="project-running"><span class="w-1.5 h-1.5 rounded-full bg-aquamarine" />{{ project.running_count }}</span>
       <span v-if="project.session_count !== project.running_count" class="shrink-0 kt-text-caption text-warm-500 tabular-nums group-hover:hidden group-focus-within:hidden" :title="t('lab.rail.projects.sessions', { n: project.session_count })" role="img" :aria-label="t('lab.rail.projects.sessions', { n: project.session_count })" data-test="project-count">{{ project.session_count }}</span>
-      <button v-if="project.hidden" type="button" class="shrink-0 text-[10px] px-1 rounded text-iolite hover:bg-iolite/10" data-test="project-unhide" @click.stop="projects.unhide(project.id)">{{ t("lab.rail.projects.unhide") }}</button>
+      <button v-if="project.hidden" type="button" class="shrink-0 kt-text-micro px-1 rounded text-iolite hover:bg-iolite/10" data-test="project-unhide" @click.stop="projects.unhide(project.id)">{{ t("lab.rail.projects.unhide") }}</button>
       <button type="button" class="shrink-0 w-4 h-4 project-more flex items-center justify-center rounded text-warm-500 hover:text-warm-800 dark:hover:text-warm-200" :title="t('lab.rail.projects.more')" data-test="project-more" @click.stop="openMenu(buttonMenuAnchor($event))"><span class="i-carbon-overflow-menu-horizontal" /></button>
     </div>
 
-    <WaitingLine v-if="!expanded" :asks="asks" class="max-w-full pl-8 pr-3 pb-1 text-[10px]" @pick="waiting.show" />
+    <WaitingLine v-if="!expanded" :asks="asks" class="max-w-full pl-8 pr-3 pb-1 kt-text-micro" @pick="waiting.show" />
 
     <div v-if="expanded" class="ml-5 flex flex-col border-l border-warm-300 dark:border-warm-700 pb-1" data-test="project-sessions">
-      <div v-if="entry?.error" class="pl-3 pr-3 py-1 text-[11px] text-coral" data-test="project-sessions-error">
+      <div v-if="entry?.error" class="pl-3 pr-3 py-1 kt-text-caption text-coral" data-test="project-sessions-error">
         {{ t("lab.rail.projects.loadFailed") }}
         <button type="button" class="underline" @click="projects.loadSessions(project.id, { force: true })">{{ t("common.retry") }}</button>
       </div>
-      <div v-else-if="!entry?.loaded && !sessionRows.length" class="pl-3 pr-3 py-1 text-[11px] text-warm-500 italic">{{ t("sessions.loading") }}</div>
-      <div v-else-if="!sessionRows.length" class="pl-3 pr-3 py-1 text-[11px] text-warm-500 italic" data-test="project-sessions-empty">{{ t("lab.rail.projects.noSessions") }}</div>
+      <div v-else-if="!entry?.loaded && !sessionRows.length" class="pl-3 pr-3 py-1 kt-text-caption text-warm-500 italic">{{ t("sessions.loading") }}</div>
+      <div v-else-if="!sessionRows.length" class="pl-3 pr-3 py-1 kt-text-caption text-warm-500 italic" data-test="project-sessions-empty">{{ t("lab.rail.projects.noSessions") }}</div>
       <div v-for="row in sessionRows" :key="row.key" class="relative" @dragover.stop="emit('drag-over', $event, 'session', row)" @dragleave.stop="emit('drag-leave', $event, 'session', row)" @drop.stop="emit('drop-on', $event, 'session', row)">
         <span v-if="lineTarget?.key === row.key" :class="lineClass" :data-placement="lineTarget.placement" data-test="project-insertion-line" aria-hidden="true" />
         <RailItem v-if="row.live" :instance="row.open" :label="row.label" :data-test="`project-session-${sessionSavedName(row) || row.open.id}`" @dragstart="emit('drag-session', $event, row)" />
@@ -31,8 +31,8 @@
 
     <Teleport to="body">
       <div v-if="menuAt" ref="backdropEl" class="fixed inset-0 z-[60]" @click.stop="menuAt = null" @contextmenu.prevent.stop="menuAt = null">
-        <div ref="menuEl" class="absolute box-border max-w-[calc(100%-8px)] max-h-[calc(100%-8px)] overflow-auto w-52 bg-warm-50 dark:bg-warm-900 border border-solid border-warm-200 dark:border-warm-700 rounded shadow-lg py-1 text-xs" data-test="project-menu" @click.stop @contextmenu.prevent.stop>
-          <div class="px-3 py-1 text-warm-400 truncate text-[10px] uppercase tracking-wider border-b border-warm-200 dark:border-warm-700 mb-1">{{ project.name }}</div>
+        <div ref="menuEl" class="absolute box-border max-w-[calc(100%-8px)] max-h-[calc(100%-8px)] overflow-auto w-52 bg-warm-50 dark:bg-warm-900 border border-solid border-warm-200 dark:border-warm-700 rounded shadow-lg py-1 kt-text-body" data-test="project-menu" @click.stop @contextmenu.prevent.stop>
+          <div class="px-3 py-1 text-warm-400 truncate kt-text-micro uppercase tracking-wider border-b border-warm-200 dark:border-warm-700 mb-1">{{ project.name }}</div>
           <template v-for="(item, i) in menuItems" :key="item.id || `sep-${i}`">
             <div v-if="item.separator" class="border-t border-warm-200 dark:border-warm-700 my-1" />
             <button v-else type="button" class="w-full text-left px-3 py-1.5 flex items-center gap-2 hover:bg-warm-100 dark:hover:bg-warm-800 disabled:opacity-50 disabled:cursor-not-allowed" :class="item.id === 'forget' ? 'text-coral' : ''" :disabled="item.enabled === false" :title="item.hint || ''" :data-test="`project-action-${item.id}`" @click="choose(item.id)"><span :class="MENU_ICONS[item.id]" />{{ item.label }}</button>

@@ -38,7 +38,7 @@ const shown = computed(() => {
   padding: 0 0.875rem;
   transform: translateX(-50%);
   font: inherit;
-  font-size: 0.8125rem;
+  font-size: var(--kt-fs-body);
   cursor: pointer;
 }
 @media (pointer: coarse) {

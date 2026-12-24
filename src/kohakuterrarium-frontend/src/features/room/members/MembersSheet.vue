@@ -1,13 +1,13 @@
 <template>
   <AppSheet :title="picked || `# ${channel}`" :close-label="t('close')" test-id="room-members-sheet" :depth="picked ? 2 : ctx.sheetDepth.value" @close="ctx.closeSheet()" @back="back">
     <template v-if="picked">
-      <button v-for="action in actions" :key="action.id" type="button" class="kt-v2-line w-full min-h-[50px] flex items-center gap-3 px-4 border-0 bg-transparent text-left text-[15.5px] active:bg-warm-200/60 dark:active:bg-warm-800" :class="[action.danger ? 'text-coral-shadow dark:text-coral-light' : 'text-warm-800 dark:text-warm-100', action.line ? '!border-t' : '']" :data-test="`member-act-${action.id}`" @click="run(action)">
+      <button v-for="action in actions" :key="action.id" type="button" class="kt-v2-line w-full min-h-[50px] flex items-center gap-3 px-4 border-0 bg-transparent text-left kt-text-emphasis active:bg-warm-200/60 dark:active:bg-warm-800" :class="[action.danger ? 'text-coral-shadow dark:text-coral-light' : 'text-warm-800 dark:text-warm-100', action.line ? '!border-t' : '']" :data-test="`member-act-${action.id}`" @click="run(action)">
         <span class="flex-1 min-w-0 truncate">{{ action.label }}</span
-        ><span v-if="action.on" class="i-carbon-checkmark text-lg text-iolite dark:text-iolite-light" />
+        ><span v-if="action.on" class="i-carbon-checkmark kt-text-title text-iolite dark:text-iolite-light" />
       </button>
     </template>
     <template v-else>
-      <p v-if="people.about.value" class="px-4 pt-3 text-[13.5px] leading-normal text-warm-600 dark:text-warm-400">{{ people.about.value }}</p>
+      <p v-if="people.about.value" class="px-4 pt-3 kt-text-body leading-normal text-warm-600 dark:text-warm-400">{{ people.about.value }}</p>
       <MemberList :channel="channel" :people="people" touch @options="(name) => (picked = name)" @opened="ctx.closeSheet()" />
     </template>
   </AppSheet>

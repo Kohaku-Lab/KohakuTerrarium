@@ -2,8 +2,8 @@
   <div class="h-full flex items-center justify-center text-secondary">
     <div class="text-center">
       <div class="i-carbon-cube-view text-4xl mb-3 opacity-50" />
-      <div class="text-sm">{{ tab ? t("shell.tab.unavailable") : t("shell.tab.none") }}</div>
-      <div class="text-xs text-warm-400 mt-1 font-mono">{{ tab?.id ?? "" }}</div>
+      <div class="kt-text-body">{{ tab ? t("shell.tab.unavailable") : t("shell.tab.none") }}</div>
+      <div class="kt-text-caption text-warm-400 mt-1 font-mono">{{ tab?.id ?? "" }}</div>
     </div>
   </div>
 </template>

@@ -3,50 +3,50 @@
     <!-- Header row: tab toggle + search + actions -->
     <div class="flex items-center gap-2 px-3 pt-3 shrink-0 flex-wrap">
       <div class="flex items-center gap-0.5 rounded bg-warm-100 dark:bg-warm-800 p-0.5 min-w-0 overflow-x-auto scrollbar-none" @wheel="wheelAlong">
-        <button v-for="tab in tabs" :key="tab.id" type="button" :aria-pressed="activeTab === tab.id" :data-test="`library-${tab.id}`" class="px-2.5 max-sm:px-2 py-1 rounded text-[12px] font-medium whitespace-nowrap transition-colors" :class="activeTab === tab.id ? 'bg-white dark:bg-warm-900 text-iolite dark:text-iolite-light shadow-sm' : 'text-warm-600 dark:text-warm-300 hover:text-warm-800 dark:hover:text-warm-200'" @click="activeTab = tab.id">
+        <button v-for="tab in tabs" :key="tab.id" type="button" :aria-pressed="activeTab === tab.id" :data-test="`library-${tab.id}`" class="px-2.5 max-sm:px-2 py-1 rounded kt-text-body font-medium whitespace-nowrap transition-colors" :class="activeTab === tab.id ? 'bg-white dark:bg-warm-900 text-iolite dark:text-iolite-light shadow-sm' : 'text-warm-600 dark:text-warm-300 hover:text-warm-800 dark:hover:text-warm-200'" @click="activeTab = tab.id">
           {{ tab.label }}
-          <span v-if="tab.count != null" class="ml-1 text-[12px] text-warm-500 font-normal">({{ tab.count }})</span>
+          <span v-if="tab.count != null" class="ml-1 kt-text-caption text-warm-500 font-normal">({{ tab.count }})</span>
         </button>
       </div>
 
       <div class="relative flex-1 min-w-[12rem]" :class="activeTab === 'pearls' ? '' : 'max-sm:basis-[calc(100%-6.5rem)]'">
-        <span class="absolute left-2 top-1/2 -translate-y-1/2 i-carbon-search text-[12px] text-warm-400 pointer-events-none" aria-hidden="true" />
-        <input v-model="query" type="search" data-control="library.search" class="input-field !pl-7 !py-1 !text-[12px]" :placeholder="searchPlaceholder" />
+        <span class="absolute left-2 top-1/2 -translate-y-1/2 i-carbon-search kt-text-body text-warm-400 pointer-events-none" aria-hidden="true" />
+        <input v-model="query" type="search" data-control="library.search" class="input-field !pl-7 !py-1 !kt-text-body" :placeholder="searchPlaceholder" />
       </div>
 
       <button type="button" class="btn-icon !w-7 !h-7" :title="t('library.refresh')" :disabled="loading" @click="onRefresh">
-        <span class="i-carbon-renew text-[13px]" :class="{ 'kohaku-pulse': loading }" />
+        <span class="i-carbon-renew kt-text-body" :class="{ 'kohaku-pulse': loading }" />
       </button>
 
-      <button v-if="auth.mayChangeHost && activeTab === 'installed'" type="button" class="btn-secondary max-sm:order-1 !py-1 !px-2 !text-[12px]" :disabled="updatingAll || gitInstalled.length === 0" :title="gitInstalled.length === 0 ? t('library.updateAll.none') : t('library.updateAll.hint', { n: gitInstalled.length })" @click="onUpdateAll">
-        <span class="i-carbon-renew text-[12px] mr-1" :class="{ 'kohaku-pulse': updatingAll }" />
+      <button v-if="auth.mayChangeHost && activeTab === 'installed'" type="button" class="btn-secondary max-sm:order-1 !py-1 !px-2 !kt-text-body" :disabled="updatingAll || gitInstalled.length === 0" :title="gitInstalled.length === 0 ? t('library.updateAll.none') : t('library.updateAll.hint', { n: gitInstalled.length })" @click="onUpdateAll">
+        <span class="i-carbon-renew kt-text-body mr-1" :class="{ 'kohaku-pulse': updatingAll }" />
         {{ t("library.updateAll") }}
       </button>
 
-      <button v-if="auth.mayChangeHost && activeTab !== 'pearls'" type="button" class="btn-secondary max-sm:order-1 !py-1 !px-2 !text-[12px]" :title="t('library.fromSource.hint')" data-control="library.from-source" @click="installFromSourceOpen = true">
-        <span class="i-carbon-add text-[12px] mr-1" />
+      <button v-if="auth.mayChangeHost && activeTab !== 'pearls'" type="button" class="btn-secondary max-sm:order-1 !py-1 !px-2 !kt-text-body" :title="t('library.fromSource.hint')" data-control="library.from-source" @click="installFromSourceOpen = true">
+        <span class="i-carbon-add kt-text-body mr-1" />
         {{ t("library.fromSource") }}
       </button>
 
       <button v-if="auth.mayChangeHost && activeTab !== 'pearls'" type="button" class="btn-icon !w-7 !h-7" :title="t('library.sources')" @click="sourcesOpen = true">
-        <span class="i-carbon-settings text-[13px]" />
+        <span class="i-carbon-settings kt-text-body" />
       </button>
     </div>
 
     <!-- Tag chips (browse-tab only) -->
     <div v-if="activeTab === 'browse' && allTags.length" class="flex flex-wrap gap-1 shrink-0 px-3 pt-2 [@media(pointer:coarse)]:flex-nowrap [@media(pointer:coarse)]:overflow-x-auto scrollbar-none">
-      <button type="button" class="chip !text-[12px] shrink-0 justify-center" :class="!activeTag ? 'chip-iolite' : 'chip-warm hover:bg-warm-200 dark:hover:bg-warm-700'" @click="activeTag = null">{{ t("library.allTags") }}</button>
-      <button v-for="tag in allTags" :key="tag" type="button" class="chip !text-[12px] shrink-0 justify-center" :class="activeTag === tag ? 'chip-iolite' : 'chip-warm hover:bg-warm-200 dark:hover:bg-warm-700'" @click="activeTag = activeTag === tag ? null : tag">
+      <button type="button" class="chip !kt-text-body shrink-0 justify-center" :class="!activeTag ? 'chip-iolite' : 'chip-warm hover:bg-warm-200 dark:hover:bg-warm-700'" @click="activeTag = null">{{ t("library.allTags") }}</button>
+      <button v-for="tag in allTags" :key="tag" type="button" class="chip !kt-text-body shrink-0 justify-center" :class="activeTag === tag ? 'chip-iolite' : 'chip-warm hover:bg-warm-200 dark:hover:bg-warm-700'" @click="activeTag = activeTag === tag ? null : tag">
         {{ tag }}
       </button>
     </div>
 
     <!-- Status / error banner -->
-    <div v-if="errorText" class="mx-3 mt-2 rounded border border-coral/40 px-3 py-2 text-[12px] text-coral shrink-0 flex items-center gap-3">
+    <div v-if="errorText" class="mx-3 mt-2 rounded border border-coral/40 px-3 py-2 kt-text-caption text-coral shrink-0 flex items-center gap-3">
       <span class="flex-1 min-w-0">{{ errorText }}</span>
       <button type="button" class="kt-tap-around shrink-0 font-medium hover:underline disabled:opacity-50" :disabled="loading" data-test="library-retry" @click="onRefresh">{{ t("common.retry") }}</button>
     </div>
-    <div v-else-if="activeTab === 'browse' && marketplace.unanswered.length" class="mx-3 mt-2 rounded border border-amber/40 bg-amber/10 px-3 py-1.5 text-[12px] text-amber-shadow dark:text-amber-light shrink-0 flex items-center gap-3" data-test="library-unanswered">
+    <div v-else-if="activeTab === 'browse' && marketplace.unanswered.length" class="mx-3 mt-2 rounded border border-amber/40 bg-amber/10 px-3 py-1.5 kt-text-caption text-amber-shadow dark:text-amber-light shrink-0 flex items-center gap-3" data-test="library-unanswered">
       <span class="flex-1 min-w-0 [overflow-wrap:anywhere]" :title="marketplace.unanswered.map((source) => source.error).join('\n')">{{ silentText }}</span>
       <button type="button" class="kt-tap-around shrink-0 font-medium hover:underline disabled:opacity-50" :disabled="loading" data-test="library-retry" @click="onRefresh">{{ t("common.retry") }}</button>
     </div>
@@ -74,12 +74,12 @@
 
       <!-- Empty state -->
       <div v-else-if="currentList.length === 0" v-show="!errorText" class="flex flex-col items-center text-center gap-2 py-12">
-        <span class="i-carbon-search-locate text-[36px] text-warm-400 dark:text-warm-600" aria-hidden="true" />
-        <h3 class="text-[12px] font-semibold text-warm-700 dark:text-warm-300">
+        <span class="i-carbon-search-locate kt-text-h2 text-warm-400 dark:text-warm-600" aria-hidden="true" />
+        <h3 class="kt-text-body font-semibold text-warm-700 dark:text-warm-300">
           {{ emptyTitle }}
         </h3>
-        <p class="text-[12px] text-warm-500 max-w-xs">{{ emptyHint }}</p>
-        <button v-if="query || activeTag" class="btn-secondary !py-1 !px-2.5 !text-[12px] mt-1" @click="clearFilters">{{ t("library.clearFilters") }}</button>
+        <p class="kt-text-caption text-warm-500 max-w-xs">{{ emptyHint }}</p>
+        <button v-if="query || activeTag" class="btn-secondary !py-1 !px-2.5 !kt-text-body mt-1" @click="clearFilters">{{ t("library.clearFilters") }}</button>
       </div>
 
       <!-- Browse: card grid -->
@@ -92,16 +92,16 @@
            plugins / llm_presets / io / triggers / skills / commands /
            user_commands / prompts). -->
       <div v-else class="flex flex-col gap-2">
-        <h2 class="text-[12px] font-semibold text-warm-700 dark:text-warm-300 px-1">
+        <h2 class="kt-text-body font-semibold text-warm-700 dark:text-warm-300 px-1">
           {{ t("library.installedTitle") }}
-          <span class="text-[12px] font-normal text-warm-500"> ({{ currentList.length }}) </span>
+          <span class="kt-text-caption font-normal text-warm-500"> ({{ currentList.length }}) </span>
         </h2>
         <InstalledPackagesAccordion :packages="currentList" :marketplace-by-name="marketplaceByName" :updating-set="updatingSet" @update="onUpdate" @uninstall="onUninstall" @edit-files="onEditFiles" @open-studio="onOpenStudio" />
       </div>
     </div>
 
     <!-- Status footer -->
-    <div v-if="activeTab === 'browse' || activeTab === 'installed'" class="flex items-center justify-between text-[12px] text-warm-500 px-3 py-2 shrink-0 border-t border-warm-200 dark:border-warm-700">
+    <div v-if="activeTab === 'browse' || activeTab === 'installed'" class="flex items-center justify-between kt-text-caption text-warm-500 px-3 py-2 shrink-0 border-t border-warm-200 dark:border-warm-700">
       <span>
         {{ activeTab === "browse" ? t("library.shown.browse", { shown: currentList.length, total: marketplace.packages.length }) : t("library.shown.installed", { shown: currentList.length, total: installed.length }) }}
       </span>

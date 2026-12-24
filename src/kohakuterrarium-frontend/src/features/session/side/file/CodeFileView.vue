@@ -21,6 +21,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from "vue"
 
 import { countLines, highlightFile, htmlLines } from "@/features/session/model/files/codeLines"
+import { cssZoom } from "@/platform/textSize/cssZoom"
 import "@/features/chat/message/code-theme.css"
 
 /** A read-only text file with line numbers; `line`..`endLine` is marked and scrolled to. `wrap` breaks long lines, unless the file has too many. While `picking`, a click or drag takes lines and emits `pick` with `{from, to}`. With `asks` "mark", selected text emits `mark` with its lines, which stay marked with the slot `mark` beside them until a press in the text, then null; with "tap" a tapped line emits `tap`. `chosen` marks the lines the caller took. */
@@ -60,7 +61,7 @@ function lineAt(event) {
   const row = event.target.closest?.("[data-line]")
   if (row) return Number(row.dataset.line)
   const { top } = scroller.value.getBoundingClientRect()
-  const line = Math.floor((event.clientY - top + scroller.value.scrollTop - PAD_PX) / ROW_PX) + 1
+  const line = Math.floor(((event.clientY - top) / cssZoom(scroller.value) + scroller.value.scrollTop - PAD_PX) / ROW_PX) + 1
   return Math.min(lines.value, Math.max(1, line))
 }
 function mark(event) {
@@ -164,11 +165,11 @@ watch(
 <style scoped>
 .kt-file-code {
   position: relative;
-  --row: 20px;
+  --row: 21px;
   --pad: 10px;
   background: var(--kg-code);
   color: var(--kg-text);
-  font-size: 12px;
+  font-size: var(--kt-fs-code);
 }
 .kt-file-code--picking {
   cursor: crosshair;

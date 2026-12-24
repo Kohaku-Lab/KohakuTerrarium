@@ -1,5 +1,5 @@
 <template>
-  <p v-if="machines" class="m-0 shrink-0 px-3 py-1.5 text-[11px] leading-relaxed text-warm-500" role="status" data-test="drives-away">{{ t("widget.drives.away", { machine: machines }) }}</p>
+  <p v-if="machines" class="m-0 shrink-0 px-3 py-1.5 kt-text-caption leading-relaxed text-warm-500" role="status" data-test="drives-away">{{ t("widget.drives.away", { machine: machines }) }}</p>
 </template>
 
 <script setup>

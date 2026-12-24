@@ -1,6 +1,6 @@
 <template>
   <div class="flex flex-col gap-2">
-    <div v-if="!params.length" class="text-xs text-warm-500 italic px-1">
+    <div v-if="!params.length" class="kt-text-caption text-warm-500 italic px-1">
       {{ t("studio.module.params.empty") }}
     </div>
     <div v-for="(p, i) in params" :key="i" class="kt-v2-card flex flex-col gap-1 px-2 py-2">
@@ -9,24 +9,24 @@
         <KSelect :model-value="p.type_hint || types[0].value" :options="types" @update:model-value="update(i, 'type_hint', $event)" />
         <KCheckbox :model-value="!!p.required" :label="t('studio.module.params.required')" @update:model-value="update(i, 'required', $event)" />
         <button class="w-7 h-7 inline-flex items-center justify-center rounded text-warm-500 hover:text-coral hover:bg-coral/10" :title="t('studio.module.params.remove')" @click="remove(i)">
-          <div class="i-carbon-trash-can text-sm" />
+          <div class="i-carbon-trash-can kt-text-body" />
         </button>
       </div>
       <div class="flex items-center gap-2">
         <KInput :model-value="defaultAsString(p.default)" class="flex-1" :placeholder="t('studio.module.params.defaultPlaceholder')" :disabled="p.required" @update:model-value="updateDefault(i, $event)" />
         <div class="flex items-center gap-0.5">
           <button class="w-6 h-6 inline-flex items-center justify-center rounded text-warm-500 hover:bg-warm-200 dark:hover:bg-warm-800 disabled:opacity-30 disabled:cursor-not-allowed" :disabled="i === 0" :title="t('studio.module.params.moveUp')" @click="move(i, -1)">
-            <div class="i-carbon-chevron-up text-xs" />
+            <div class="i-carbon-chevron-up kt-text-caption" />
           </button>
           <button class="w-6 h-6 inline-flex items-center justify-center rounded text-warm-500 hover:bg-warm-200 dark:hover:bg-warm-800 disabled:opacity-30 disabled:cursor-not-allowed" :disabled="i === params.length - 1" :title="t('studio.module.params.moveDown')" @click="move(i, 1)">
-            <div class="i-carbon-chevron-down text-xs" />
+            <div class="i-carbon-chevron-down kt-text-caption" />
           </button>
         </div>
       </div>
-      <input :value="p.description || ''" class="w-full px-2 py-1 rounded text-[11px] bg-transparent border-0 focus:outline-none text-warm-600 dark:text-warm-400 focus:bg-warm-100/60 dark:focus:bg-warm-900/60" :placeholder="t('studio.module.params.descriptionPlaceholder')" @input="update(i, 'description', $event.target.value)" />
+      <input :value="p.description || ''" class="w-full px-2 py-1 rounded kt-text-body bg-transparent border-0 focus:outline-none text-warm-600 dark:text-warm-400 focus:bg-warm-100/60 dark:focus:bg-warm-900/60" :placeholder="t('studio.module.params.descriptionPlaceholder')" @input="update(i, 'description', $event.target.value)" />
     </div>
-    <button class="self-start inline-flex items-center gap-1 text-xs text-iolite hover:underline px-1 py-1" @click="add">
-      <div class="i-carbon-add text-sm" />
+    <button class="self-start inline-flex items-center gap-1 kt-text-body text-iolite hover:underline px-1 py-1" @click="add">
+      <div class="i-carbon-add kt-text-body" />
       {{ t("studio.module.params.add") }}
     </button>
   </div>

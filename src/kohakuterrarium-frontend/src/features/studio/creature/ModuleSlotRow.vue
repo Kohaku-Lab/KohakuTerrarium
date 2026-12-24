@@ -3,28 +3,28 @@
     <!-- Compact row -->
     <div :class="['group flex items-center gap-2 px-2 py-1.5 rounded cursor-default', expanded && !inherited ? 'bg-warm-100/60 dark:bg-warm-800/60' : 'hover:bg-warm-100/60 dark:hover:bg-warm-800/60']" @mouseenter="$emit('hover')" @mouseleave="$emit('leave')">
       <button v-if="!inherited" class="shrink-0 w-4 h-4 inline-flex items-center justify-center text-warm-500 hover:text-warm-700 dark:hover:text-warm-300" :title="expanded ? t('studio.creature.modules.collapse') : t('studio.creature.modules.expand')" @click.stop="expanded = !expanded">
-        <div :class="[expanded ? 'i-carbon-chevron-down' : 'i-carbon-chevron-right', 'text-xs']" />
+        <div :class="[expanded ? 'i-carbon-chevron-down' : 'i-carbon-chevron-right', 'kt-text-caption']" />
       </button>
       <span v-else class="shrink-0 w-4" aria-hidden="true" />
 
-      <span :class="['shrink-0 text-[10px] font-mono uppercase tracking-wider px-1.5 py-0.5 rounded', kindBadgeClass]">
+      <span :class="['shrink-0 kt-text-micro font-mono uppercase tracking-wider px-1.5 py-0.5 rounded', kindBadgeClass]">
         {{ kind }}
       </span>
-      <div :class="[kindIcon, 'text-sm text-warm-500 shrink-0']" />
-      <span class="flex-1 text-sm font-mono text-warm-800 dark:text-warm-200 truncate">
+      <div :class="[kindIcon, 'kt-text-body text-warm-500 shrink-0']" />
+      <span class="flex-1 kt-text-body font-mono text-warm-800 dark:text-warm-200 truncate">
         {{ name }}
       </span>
 
-      <span v-if="inherited" class="text-[10px] font-medium px-1.5 py-0.5 rounded bg-warm-200/60 dark:bg-warm-800/60 text-warm-500" :title="t('studio.creature.modules.inheritedFrom')">{{ t("studio.creature.modules.inherited") }}</span>
-      <span v-else-if="type !== 'builtin' && type !== 'trigger'" class="text-[10px] font-medium px-1.5 py-0.5 rounded bg-amber/20 text-[var(--kg-ink-amber)]">
+      <span v-if="inherited" class="kt-text-micro font-medium px-1.5 py-0.5 rounded bg-warm-200/60 dark:bg-warm-800/60 text-warm-500" :title="t('studio.creature.modules.inheritedFrom')">{{ t("studio.creature.modules.inherited") }}</span>
+      <span v-else-if="type !== 'builtin' && type !== 'trigger'" class="kt-text-micro font-medium px-1.5 py-0.5 rounded bg-amber/20 text-[var(--kg-ink-amber)]">
         {{ type }}
       </span>
 
       <button v-if="!inherited" class="w-9 h-9 sm:w-6 sm:h-6 inline-flex items-center justify-center rounded text-warm-500 hover:bg-coral/20 hover:text-coral hover-only-action" :title="t('studio.creature.modules.remove')" @click.stop="$emit('remove')">
-        <div class="i-carbon-close text-base sm:text-sm" />
+        <div class="i-carbon-close kt-text-emphasis sm:kt-text-body" />
       </button>
       <button v-else class="w-9 h-9 sm:w-6 sm:h-6 inline-flex items-center justify-center rounded text-warm-500 hover:bg-iolite/15 hover:text-iolite hover-only-action" :title="t('studio.creature.modules.convertOverride')" data-test="slot-override" @click.stop="$emit('override')">
-        <div class="i-carbon-edit text-base sm:text-sm" />
+        <div class="i-carbon-edit kt-text-emphasis sm:kt-text-body" />
       </button>
     </div>
 
@@ -44,30 +44,30 @@
            editor that writes to entry.options wholesale. -->
       <template v-if="isPluginOptionsBlob">
         <KField :label="t('studio.plugin.optionsLabel')" :hint="t('studio.plugin.optionsHint')">
-          <textarea :value="optionsBlobText" rows="5" class="w-full px-2.5 py-1.5 rounded-md text-xs font-mono bg-warm-50 dark:bg-warm-950 border border-warm-200 dark:border-warm-700 focus:outline-none focus:border-iolite resize-y" :placeholder="`{\n  &quot;budget_usd&quot;: 5.0\n}`" @change="onOptionsBlobChange" />
+          <textarea :value="optionsBlobText" rows="5" class="w-full px-2.5 py-1.5 rounded-md kt-text-code font-mono bg-warm-50 dark:bg-warm-950 border border-warm-200 dark:border-warm-700 focus:outline-none focus:border-iolite resize-y" :placeholder="`{\n  &quot;budget_usd&quot;: 5.0\n}`" @change="onOptionsBlobChange" />
         </KField>
-        <div v-if="optionsBlobError" class="text-[11px] text-coral -mt-1">
+        <div v-if="optionsBlobError" class="kt-text-caption text-coral -mt-1">
           {{ optionsBlobError }}
         </div>
       </template>
 
       <!-- Regular schema-driven form -->
       <template v-else>
-        <div v-if="schemaLoading" class="text-[11px] text-warm-500">
+        <div v-if="schemaLoading" class="kt-text-caption text-warm-500">
           {{ t("studio.common.loading") }}
         </div>
-        <div v-else-if="schemaError" class="text-[11px] text-coral">
+        <div v-else-if="schemaError" class="kt-text-caption text-coral">
           {{ schemaError }}
         </div>
-        <div v-else-if="!params.length" class="text-[11px] text-warm-500 italic">
+        <div v-else-if="!params.length" class="kt-text-caption text-warm-500 italic">
           {{ t("studio.schema.noOptions") }}
         </div>
 
         <SchemaFormField v-for="p in params" :key="p.name" :param="p" :model-value="readField(p.name)" @change="emitField(p.name, $event)" />
       </template>
 
-      <div v-for="w in schemaWarnings" :key="w.code" class="text-[11px] text-warm-500 italic flex items-center gap-1">
-        <div class="i-carbon-information text-xs" />
+      <div v-for="w in schemaWarnings" :key="w.code" class="kt-text-caption text-warm-500 italic flex items-center gap-1">
+        <div class="i-carbon-information kt-text-caption" />
         {{ w.message }}
       </div>
     </div>

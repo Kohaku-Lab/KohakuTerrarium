@@ -5,21 +5,21 @@
       <div class="flex flex-col items-center gap-1 py-2">
         <button type="button" class="w-8 h-8 rounded-md flex items-center justify-center text-warm-500 hover:text-warm-800 dark:hover:text-warm-200 hover:bg-warm-200/60 dark:hover:bg-warm-700/50" :title="t('lab.recentPanel.expand')" data-test="lab-recent-collapse" @click="toggle"><span class="i-carbon-side-panel-open" /></button>
         <button type="button" class="w-8 h-8 rounded-md flex flex-col items-center justify-center text-warm-500 hover:text-iolite hover:bg-warm-200/60 dark:hover:bg-warm-700/50" :title="t('lab.recent')" @click="toggle">
-          <span class="i-carbon-recently-viewed" /><span v-if="recent.total.value" class="text-[9px] font-mono leading-none mt-0.5">{{ recent.total.value }}</span>
+          <span class="i-carbon-recently-viewed" /><span v-if="recent.total.value" class="kt-text-micro font-mono leading-none mt-0.5">{{ recent.total.value }}</span>
         </button>
       </div>
     </template>
     <template v-else>
       <header class="h-10 shrink-0 flex items-center gap-2 pl-3.5 pr-1.5">
-        <h2 class="flex-1 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-warm-500">
+        <h2 class="flex-1 flex items-center gap-1.5 kt-text-micro font-semibold uppercase tracking-wider text-warm-500">
           {{ t("lab.recent") }}<span v-if="recent.total.value" class="font-mono font-normal tracking-normal text-warm-400">{{ recent.total.value }}</span>
         </h2>
-        <button type="button" class="text-xs text-iolite dark:text-iolite-light hover:underline" data-test="lab-recent-all" @click="recent.openHistory()">{{ t("lab.history.openAll") }}</button>
+        <button type="button" class="kt-text-body text-iolite dark:text-iolite-light hover:underline" data-test="lab-recent-all" @click="recent.openHistory()">{{ t("lab.history.openAll") }}</button>
         <button type="button" class="w-7 h-7 rounded-md flex items-center justify-center text-warm-400 hover:text-warm-700 dark:hover:text-warm-200 hover:bg-warm-200/60 dark:hover:bg-warm-700/50" :title="t('lab.recentPanel.collapse')" data-test="lab-recent-collapse" @click="toggle"><span class="i-carbon-side-panel-close" /></button>
       </header>
       <div class="flex-1 min-h-0 overflow-y-auto">
-        <div v-if="recent.error.value" class="kt-v2-line border-t px-3.5 py-3 text-[11px] text-coral" role="alert">{{ recent.error.value }}</div>
-        <div v-else-if="!recent.rows.value.length" class="kt-v2-line border-t px-3.5 py-3 text-[11px] text-warm-500 tabular-nums [text-wrap:balance]">{{ recent.loading.value ? line : t("sessions.noSaved") }}</div>
+        <div v-if="recent.error.value" class="kt-v2-line border-t px-3.5 py-3 kt-text-caption text-coral" role="alert">{{ recent.error.value }}</div>
+        <div v-else-if="!recent.rows.value.length" class="kt-v2-line border-t px-3.5 py-3 kt-text-caption text-warm-500 tabular-nums [text-wrap:balance]">{{ recent.loading.value ? line : t("sessions.noSaved") }}</div>
         <template v-else>
           <LabRecentRow v-for="r in recent.rows.value" :key="r.key" :row="r" :open="openKey === r.key" :resuming="recent.resuming.value" @toggle="openKey = openKey === $event ? null : $event" @view="recent.view" @resume="recent.resume" />
         </template>

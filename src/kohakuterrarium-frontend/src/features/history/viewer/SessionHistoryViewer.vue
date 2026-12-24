@@ -1,17 +1,17 @@
 <template>
   <div v-if="isCompact" class="kt-v2 kt-v2-canvas h-full min-h-0 flex flex-col overflow-hidden">
-    <p v-if="loading" class="flex-1 m-0 flex items-center justify-center text-sm text-warm-600 dark:text-warm-400">{{ t("sessionViewer.conv.loading") }}</p>
+    <p v-if="loading" class="flex-1 m-0 flex items-center justify-center kt-text-body text-warm-600 dark:text-warm-400">{{ t("sessionViewer.conv.loading") }}</p>
     <div v-else-if="error" class="flex-1 flex flex-col items-center justify-center gap-2 px-6 text-center" role="alert">
-      <span class="text-[15px] text-warm-800 dark:text-warm-100">{{ t("sessionViewer.conv.failed") }}</span>
-      <span class="text-sm text-warm-600 dark:text-warm-400 [overflow-wrap:anywhere]">{{ error }}</span>
-      <button type="button" class="min-h-11 px-4 border-0 bg-transparent text-[15px] font-medium text-iolite dark:text-iolite-light" @click="loadSession">{{ t("common.retry") }}</button>
+      <span class="kt-text-emphasis text-warm-800 dark:text-warm-100">{{ t("sessionViewer.conv.failed") }}</span>
+      <span class="kt-text-body text-warm-600 dark:text-warm-400 [overflow-wrap:anywhere]">{{ error }}</span>
+      <button type="button" class="min-h-11 px-4 border-0 bg-transparent kt-text-emphasis font-medium text-iolite dark:text-iolite-light" @click="loadSession">{{ t("common.retry") }}</button>
     </div>
     <template v-else>
-      <button v-if="activeReasoningEntries.length" type="button" class="kt-v2-line shrink-0 min-h-11 px-4 border-0 border-b bg-transparent flex items-center gap-2 text-left text-sm text-iolite dark:text-iolite-light" :aria-expanded="showReasoning" @click="showReasoning = !showReasoning"><span class="i-carbon-chevron-down shrink-0 transition-transform" :class="{ 'rotate-180': showReasoning }" />{{ t(showReasoning ? "sessionViewer.conv.hideReasoning" : "sessionViewer.conv.showReasoning", { n: activeReasoningEntries.length }) }}</button>
+      <button v-if="activeReasoningEntries.length" type="button" class="kt-v2-line shrink-0 min-h-11 px-4 border-0 border-b bg-transparent flex items-center gap-2 text-left kt-text-body text-iolite dark:text-iolite-light" :aria-expanded="showReasoning" @click="showReasoning = !showReasoning"><span class="i-carbon-chevron-down shrink-0 transition-transform" :class="{ 'rotate-180': showReasoning }" />{{ t(showReasoning ? "sessionViewer.conv.hideReasoning" : "sessionViewer.conv.showReasoning", { n: activeReasoningEntries.length }) }}</button>
       <div v-if="showReasoning && activeReasoningEntries.length" class="kt-v2-line shrink-0 max-h-[50%] overflow-y-auto border-b">
         <details v-for="(entry, i) in activeReasoningEntries" :key="i" class="px-4">
-          <summary class="py-3 text-sm select-none">[{{ t("sessionViewer.conv.message", { n: entry.messageIndex }) }}] {{ entry.label }}</summary>
-          <pre class="m-0 pb-3 text-[13px] whitespace-pre-wrap break-words font-mono">{{ entry.text }}</pre>
+          <summary class="py-3 kt-text-body select-none">[{{ t("sessionViewer.conv.message", { n: entry.messageIndex }) }}] {{ entry.label }}</summary>
+          <pre class="m-0 pb-3 kt-text-code whitespace-pre-wrap break-words font-mono">{{ entry.text }}</pre>
         </details>
       </div>
       <ReadingChat :key="viewerInstance.id" :scope="viewerInstance.id" class="flex-1" />
@@ -23,12 +23,12 @@
         <div class="flex items-center gap-3 shrink-0">
           <div class="min-w-0">
             <div class="font-medium text-warm-800 dark:text-warm-200 truncate">{{ title || sessionName }}</div>
-            <div class="text-secondary text-xs">{{ t("sessionViewer.conv.title") }}</div>
+            <div class="text-secondary kt-text-caption">{{ t("sessionViewer.conv.title") }}</div>
           </div>
         </div>
 
         <div class="shrink-0 card p-2.5 lg:p-3">
-          <div class="text-xs uppercase tracking-wider text-warm-400 mb-2 px-1">{{ t("sessionViewer.conv.targets") }}</div>
+          <div class="kt-text-micro uppercase tracking-wider text-warm-400 mb-2 px-1">{{ t("sessionViewer.conv.targets") }}</div>
           <div class="flex gap-2 overflow-x-auto lg:grid lg:grid-cols-1 lg:gap-1 lg:overflow-visible">
             <button v-for="tab in chat.tabs" :key="tab" class="text-left px-3 py-2 rounded-lg border transition-colors whitespace-nowrap lg:w-full" :class="chat.activeTab === tab ? 'border-iolite bg-iolite/10 dark:bg-iolite/15' : 'border-warm-200 dark:border-warm-700 hover:border-iolite hover:bg-warm-50 dark:hover:bg-warm-800'" @click="selectTab(tab)">
               <span class="font-medium text-warm-800 dark:text-warm-200">{{ tabLabel(tab) }}</span>
@@ -37,14 +37,14 @@
         </div>
 
         <div v-if="activeReasoningEntries.length" class="shrink-0 card p-3">
-          <button class="flex items-center gap-2 text-xs font-medium text-iolite dark:text-iolite-light" @click="showReasoning = !showReasoning">
+          <button class="flex items-center gap-2 kt-text-body font-medium text-iolite dark:text-iolite-light" @click="showReasoning = !showReasoning">
             <span class="i-carbon-chevron-down transition-transform" :class="{ 'rotate-180': showReasoning }" />
             {{ t(showReasoning ? "sessionViewer.conv.hideReasoning" : "sessionViewer.conv.showReasoning", { n: activeReasoningEntries.length }) }}
           </button>
           <div v-if="showReasoning" class="mt-2 max-h-80 overflow-y-auto flex flex-col gap-2">
             <details v-for="(entry, i) in activeReasoningEntries" :key="i" class="rounded-lg border border-warm-200 dark:border-warm-700 p-2">
-              <summary class="text-xs cursor-pointer select-none">[{{ t("sessionViewer.conv.message", { n: entry.messageIndex }) }}] {{ entry.label }}</summary>
-              <pre class="mt-2 text-xs whitespace-pre-wrap font-mono">{{ entry.text }}</pre>
+              <summary class="kt-text-caption cursor-pointer select-none">[{{ t("sessionViewer.conv.message", { n: entry.messageIndex }) }}] {{ entry.label }}</summary>
+              <pre class="mt-2 kt-text-code whitespace-pre-wrap font-mono">{{ entry.text }}</pre>
             </details>
           </div>
         </div>
@@ -54,7 +54,7 @@
           <div v-else-if="error" class="card h-full flex flex-col items-center justify-center text-center p-6">
             <div class="i-carbon-warning-alt text-2xl text-coral mb-3" />
             <div class="text-warm-700 dark:text-warm-300 mb-2">{{ t("sessionViewer.conv.failed") }}</div>
-            <div class="text-secondary text-xs mb-4">{{ error }}</div>
+            <div class="text-secondary kt-text-caption mb-4">{{ error }}</div>
             <button class="btn-secondary" @click="loadSession">{{ t("common.retry") }}</button>
           </div>
           <div v-else class="h-full min-h-0 overflow-hidden">

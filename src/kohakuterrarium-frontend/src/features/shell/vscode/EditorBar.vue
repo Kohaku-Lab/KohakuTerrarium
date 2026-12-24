@@ -1,5 +1,5 @@
 <template>
-  <div v-if="text" ref="bar" class="kt-editor-bar kt-tap fixed top-0 inset-x-0 z-40 flex items-center gap-2 pl-3 pr-1.5 py-1 text-xs border-b border-amber/40 text-warm-800 dark:text-warm-100" role="status" data-test="editor-bar">
+  <div v-if="text" ref="bar" class="kt-editor-bar kt-tap fixed top-0 inset-x-0 z-40 flex items-center gap-2 pl-3 pr-1.5 py-1 kt-text-body border-b border-amber/40 text-warm-800 dark:text-warm-100" role="status" data-test="editor-bar">
     <span class="flex-1 min-w-0 break-words">{{ text }}</span>
     <button v-if="offersStart" type="button" class="shrink-0 h-6 px-2 rounded-md font-medium hover:bg-amber/15" data-test="editor-bar-start" @click="startBeside">{{ t("vscode.away.start") }}</button>
     <button type="button" class="shrink-0 inline-flex items-center justify-center w-6 h-6 rounded-md hover:bg-amber/15" :title="t('common.close')" :aria-label="t('common.close')" data-test="editor-bar-close" @click="close"><span class="i-carbon-close" /></button>

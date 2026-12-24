@@ -24,9 +24,9 @@ const props = defineProps({
 
 defineEmits(["click"])
 
-const sizeClasses = computed(() => (props.size === "sm" ? "px-2 py-1 text-xs h-7" : "px-3 py-1.5 text-sm h-8"))
+const sizeClasses = computed(() => (props.size === "sm" ? "px-2 py-1 kt-text-body h-7" : "px-3 py-1.5 kt-text-body h-8"))
 
-const iconSizeClass = computed(() => (props.size === "sm" ? "text-sm" : "text-base"))
+const iconSizeClass = computed(() => (props.size === "sm" ? "kt-text-body" : "kt-text-emphasis"))
 
 const variantClasses = computed(() => {
   switch (props.variant) {

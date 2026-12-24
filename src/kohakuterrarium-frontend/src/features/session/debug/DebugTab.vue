@@ -6,7 +6,7 @@
     <template v-else>
       <div class="kt-v2-line shrink-0 flex flex-col gap-2 px-3 py-2 border-b">
         <nav class="flex gap-1 overflow-x-auto scrollbar-none" role="tablist" @wheel="wheelAlong">
-          <button v-for="v in views" :key="v.id" role="tab" :aria-selected="view === v.id" class="h-9 px-3 shrink-0 rounded-lg text-sm flex items-center gap-1.5" :class="view === v.id ? 'bg-iolite/12 text-iolite dark:text-iolite-light font-medium' : 'text-warm-600 dark:text-warm-300 active:bg-warm-200/60 dark:active:bg-warm-800'" :data-test="`v2-debug-view-${v.id}`" @click="setView(v.id)"><span :class="v.icon" />{{ t(`debug.${v.id}`) }}</button>
+          <button v-for="v in views" :key="v.id" role="tab" :aria-selected="view === v.id" class="h-9 px-3 shrink-0 rounded-lg kt-text-body flex items-center gap-1.5" :class="view === v.id ? 'bg-iolite/12 text-iolite dark:text-iolite-light font-medium' : 'text-warm-600 dark:text-warm-300 active:bg-warm-200/60 dark:active:bg-warm-800'" :data-test="`v2-debug-view-${v.id}`" @click="setView(v.id)"><span :class="v.icon" />{{ t(`debug.${v.id}`) }}</button>
         </nav>
         <div class="flex items-center gap-1">
           <template v-if="view !== 'prompt'">
@@ -16,10 +16,10 @@
             </el-select>
             <button class="w-10 h-10 shrink-0 rounded-lg flex items-center justify-center" :class="paused ? 'bg-amber/15 text-amber-shadow dark:text-amber-light' : 'text-warm-500'" :aria-label="paused ? t('debug.resume') : t('debug.pause')" data-test="v2-debug-pause" @click="togglePause"><span :class="paused ? 'i-carbon-play' : 'i-carbon-pause'" /></button>
           </template>
-          <span v-else class="flex-1 min-w-0 truncate text-xs text-warm-500">{{ promptTarget }}</span>
+          <span v-else class="flex-1 min-w-0 truncate kt-text-caption text-warm-500">{{ promptTarget }}</span>
           <button class="w-10 h-10 shrink-0 rounded-lg flex items-center justify-center text-warm-500" :aria-label="t('debug.download')" data-test="v2-debug-download" @click="download"><span class="i-carbon-download" /></button>
         </div>
-        <div v-if="view !== 'prompt'" class="flex items-center gap-2 text-[11px] text-warm-400">
+        <div v-if="view !== 'prompt'" class="flex items-center gap-2 kt-text-caption text-warm-400">
           <span class="font-mono">{{ t("debug.count", { shown: filtered.length, total: sourceRows.length }) }}</span>
           <span v-if="view === 'logs'" class="flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full" :class="logs.connected.value ? 'bg-aquamarine' : 'bg-warm-400'" />{{ logs.connected.value ? t("debug.connected") : t("debug.connecting") }}</span>
           <el-select v-if="sources.length > 1" v-model="source" size="small" class="!w-32 shrink-0" :placeholder="t('debug.allSources')" clearable data-test="v2-debug-source">
@@ -30,7 +30,7 @@
         </div>
       </div>
       <div v-if="view === 'prompt'" class="flex-1 min-h-0">
-        <div v-if="!promptTarget" class="h-full flex items-center justify-center text-xs text-warm-400">{{ t("debug.promptUnavailable") }}</div>
+        <div v-if="!promptTarget" class="h-full flex items-center justify-center kt-text-caption text-warm-400">{{ t("debug.promptUnavailable") }}</div>
         <EventDetail v-else mode="prompt" :prompt-text="promptFor === promptTarget ? promptText : ''" :previous-text="promptFor === promptTarget ? previousPrompt : ''" :prompt-target="promptTarget" :prompt-fetched-at="promptFetchedAt" :prompt-loading="promptLoading" :prompt-error="promptError" @refresh="loadPrompt" />
       </div>
       <div v-else class="kt-v2-panel flex-1 min-h-0">
@@ -42,7 +42,7 @@
   <div v-else class="kt-v2-canvas h-full flex flex-col min-h-0" data-test="v2-debug-tab">
     <div class="kt-v2-line h-11 shrink-0 flex items-center gap-2 px-4 border-b">
       <nav class="flex items-center rounded-lg bg-warm-200/60 dark:bg-warm-800/70 p-0.5" role="tablist">
-        <button v-for="v in views" :key="v.id" role="tab" :aria-selected="view === v.id" class="h-7 px-3 rounded-md text-xs flex items-center gap-1.5" :class="view === v.id ? 'bg-white dark:bg-warm-950 text-warm-800 dark:text-warm-100 shadow-sm' : 'text-warm-500 hover:text-warm-800 dark:hover:text-warm-200'" :data-test="`v2-debug-view-${v.id}`" @click="setView(v.id)"><span :class="v.icon" />{{ t(`debug.${v.id}`) }}</button>
+        <button v-for="v in views" :key="v.id" role="tab" :aria-selected="view === v.id" class="h-7 px-3 rounded-md kt-text-body flex items-center gap-1.5" :class="view === v.id ? 'bg-white dark:bg-warm-950 text-warm-800 dark:text-warm-100 shadow-sm' : 'text-warm-500 hover:text-warm-800 dark:hover:text-warm-200'" :data-test="`v2-debug-view-${v.id}`" @click="setView(v.id)"><span :class="v.icon" />{{ t(`debug.${v.id}`) }}</button>
       </nav>
       <template v-if="view !== 'prompt'">
         <el-input v-model="query" size="small" class="!w-64 min-w-24" clearable :placeholder="t('debug.filter')" data-test="v2-debug-filter" />
@@ -52,20 +52,20 @@
         <el-select v-if="sources.length > 1" v-model="source" size="small" class="!w-40" :placeholder="t('debug.allSources')" clearable data-test="v2-debug-source">
           <el-option v-for="s in sources" :key="s" :label="t(`debug.source.${s}`)" :value="s" />
         </el-select>
-        <span class="shrink-0 whitespace-nowrap text-[11px] font-mono text-warm-400">{{ t("debug.count", { shown: filtered.length, total: sourceRows.length }) }}</span>
-        <span v-if="view === 'logs'" class="shrink-0 whitespace-nowrap flex items-center gap-1 text-[11px] text-warm-400"> <span class="w-1.5 h-1.5 rounded-full" :class="logs.connected.value ? 'bg-aquamarine' : 'bg-warm-400'" />{{ logs.connected.value ? t("debug.connected") : t("debug.connecting") }} </span>
-        <span v-if="view === 'trace'" class="text-[11px] text-warm-500 truncate">{{ t("debug.traceScope", { name: chat.activeTab ? tabLabel(chat.activeTab, chat._rootSourceName) : "—" }) }}</span>
+        <span class="shrink-0 whitespace-nowrap kt-text-caption font-mono text-warm-400">{{ t("debug.count", { shown: filtered.length, total: sourceRows.length }) }}</span>
+        <span v-if="view === 'logs'" class="shrink-0 whitespace-nowrap flex items-center gap-1 kt-text-caption text-warm-400"> <span class="w-1.5 h-1.5 rounded-full" :class="logs.connected.value ? 'bg-aquamarine' : 'bg-warm-400'" />{{ logs.connected.value ? t("debug.connected") : t("debug.connecting") }} </span>
+        <span v-if="view === 'trace'" class="kt-text-caption text-warm-500 truncate">{{ t("debug.traceScope", { name: chat.activeTab ? tabLabel(chat.activeTab, chat._rootSourceName) : "—" }) }}</span>
       </template>
       <span class="flex-1" />
       <template v-if="view !== 'prompt'">
-        <button class="h-7 px-2 rounded-md text-xs flex items-center gap-1" :class="paused ? 'bg-amber/15 text-amber-shadow dark:text-amber-light' : 'text-warm-500 hover:text-warm-800 dark:hover:text-warm-200'" data-test="v2-debug-pause" @click="togglePause"><span :class="paused ? 'i-carbon-play' : 'i-carbon-pause'" />{{ paused ? t("debug.resume") : t("debug.pause") }}</button>
-        <button v-if="view === 'logs'" class="h-7 px-2 rounded-md text-xs text-warm-500 hover:text-warm-800 dark:hover:text-warm-200" @click="logs.clear()">{{ t("debug.clear") }}</button>
+        <button class="h-7 px-2 rounded-md kt-text-body flex items-center gap-1" :class="paused ? 'bg-amber/15 text-amber-shadow dark:text-amber-light' : 'text-warm-500 hover:text-warm-800 dark:hover:text-warm-200'" data-test="v2-debug-pause" @click="togglePause"><span :class="paused ? 'i-carbon-play' : 'i-carbon-pause'" />{{ paused ? t("debug.resume") : t("debug.pause") }}</button>
+        <button v-if="view === 'logs'" class="h-7 px-2 rounded-md kt-text-body text-warm-500 hover:text-warm-800 dark:hover:text-warm-200" @click="logs.clear()">{{ t("debug.clear") }}</button>
       </template>
-      <button class="h-7 px-2 rounded-md text-xs flex items-center gap-1 text-warm-500 hover:text-warm-800 dark:hover:text-warm-200" data-test="v2-debug-download" @click="download"><span class="i-carbon-download" />{{ t("debug.download") }}</button>
+      <button class="h-7 px-2 rounded-md kt-text-body flex items-center gap-1 text-warm-500 hover:text-warm-800 dark:hover:text-warm-200" data-test="v2-debug-download" @click="download"><span class="i-carbon-download" />{{ t("debug.download") }}</button>
     </div>
 
     <div v-if="view === 'prompt'" class="flex-1 min-h-0">
-      <div v-if="!promptTarget" class="h-full flex items-center justify-center text-xs text-warm-400">{{ t("debug.promptUnavailable") }}</div>
+      <div v-if="!promptTarget" class="h-full flex items-center justify-center kt-text-caption text-warm-400">{{ t("debug.promptUnavailable") }}</div>
       <EventDetail v-else mode="prompt" :prompt-text="promptFor === promptTarget ? promptText : ''" :previous-text="promptFor === promptTarget ? previousPrompt : ''" :prompt-target="promptTarget" :prompt-fetched-at="promptFetchedAt" :prompt-loading="promptLoading" :prompt-error="promptError" @refresh="loadPrompt" />
     </div>
     <div v-else class="flex-1 min-h-0 flex">

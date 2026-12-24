@@ -1,10 +1,10 @@
 <template>
   <div class="shrink-0">
-    <div v-for="split in splits" :key="split.id" class="kt-v2 kt-v2-line kt-v2-panel border-b px-4 py-2 flex items-start gap-3 text-[13px] leading-5" role="status" data-test="split-notice">
+    <div v-for="split in splits" :key="split.id" class="kt-v2 kt-v2-line kt-v2-panel border-b px-4 py-2 flex items-start gap-3 kt-text-body leading-5" role="status" data-test="split-notice">
       <span class="i-carbon-branch shrink-0 mt-0.5 text-warm-500" />
       <p class="m-0 min-w-0 flex-1 break-words text-warm-700 dark:text-warm-200">{{ sentence(split) }}</p>
-      <button type="button" class="kt-tap-around shrink-0 border-none bg-transparent p-0 font-medium text-[13px] text-iolite dark:text-iolite-light hover:underline" data-test="split-open" @click="open(split)">{{ t("split.open") }}</button>
-      <button type="button" class="kt-tap-around shrink-0 border-none bg-transparent p-0 mt-0.5 text-warm-500 hover:text-warm-700 dark:hover:text-warm-300" :title="t('split.close')" :aria-label="t('split.close')" data-test="split-close" @click="drop(split.id)"><span class="i-carbon-close block text-base" /></button>
+      <button type="button" class="kt-tap-around shrink-0 border-none bg-transparent p-0 font-medium kt-text-body text-iolite dark:text-iolite-light hover:underline" data-test="split-open" @click="open(split)">{{ t("split.open") }}</button>
+      <button type="button" class="kt-tap-around shrink-0 border-none bg-transparent p-0 mt-0.5 text-warm-500 hover:text-warm-700 dark:hover:text-warm-300" :title="t('split.close')" :aria-label="t('split.close')" data-test="split-close" @click="drop(split.id)"><span class="i-carbon-close block kt-text-emphasis" /></button>
     </div>
   </div>
 </template>

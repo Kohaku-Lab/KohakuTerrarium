@@ -1,16 +1,16 @@
 <template>
   <div class="rounded-lg overflow-hidden min-w-0 border border-sapphire/20 dark:border-sapphire/25">
     <!-- Header: total + per-tool breakdown + status counters -->
-    <div role="button" tabindex="0" :aria-expanded="expanded" :aria-label="expanded ? t('chat.toolBatchCollapse') : t('chat.toolBatchExpand')" class="flex items-center gap-2 text-xs px-3 py-1.5 cursor-pointer select-none min-w-0 bg-sapphire/8 dark:bg-sapphire/12" @click="$emit('toggle')" @keydown.enter="$emit('toggle')" @keydown.space.prevent="$emit('toggle')">
+    <div role="button" tabindex="0" :aria-expanded="expanded" :aria-label="expanded ? t('chat.toolBatchCollapse') : t('chat.toolBatchExpand')" class="flex items-center gap-2 kt-text-caption px-3 py-1.5 cursor-pointer select-none min-w-0 bg-sapphire/8 dark:bg-sapphire/12" @click="$emit('toggle')" @keydown.enter="$emit('toggle')" @keydown.space.prevent="$emit('toggle')">
       <span :class="statusIcon.class">{{ statusIcon.icon }}</span>
       <span class="font-semibold font-mono shrink-0 text-iolite dark:text-iolite-light">
         {{ t("chat.toolBatchHeader", { count: summary.total }) }}
       </span>
       <span class="text-warm-400 dark:text-warm-500 truncate flex-1 font-mono min-w-0">{{ nameSummary }}</span>
-      <span v-if="summary.counts.running > 0" class="shrink-0 px-1.5 py-px rounded text-[10px] font-mono bg-amber/15 text-amber-shadow dark:text-amber-light"> {{ summary.counts.running }} {{ "⚙" }} </span>
-      <span v-if="summary.counts.error > 0" class="shrink-0 px-1.5 py-px rounded text-[10px] font-mono bg-coral/15 text-coral-shadow dark:text-coral-light"> {{ summary.counts.error }} {{ "✗" }} </span>
-      <span v-if="summary.counts.interrupted > 0" class="shrink-0 px-1.5 py-px rounded text-[10px] font-mono bg-amber/15 text-amber-shadow dark:text-amber-light"> {{ summary.counts.interrupted }} {{ "○" }} </span>
-      <span class="i-carbon-chevron-down text-warm-400 transition-transform text-[10px] shrink-0" :class="{ 'rotate-180': expanded }" />
+      <span v-if="summary.counts.running > 0" class="shrink-0 px-1.5 py-px rounded kt-text-micro font-mono bg-amber/15 text-amber-shadow dark:text-amber-light"> {{ summary.counts.running }} {{ "⚙" }} </span>
+      <span v-if="summary.counts.error > 0" class="shrink-0 px-1.5 py-px rounded kt-text-micro font-mono bg-coral/15 text-coral-shadow dark:text-coral-light"> {{ summary.counts.error }} {{ "✗" }} </span>
+      <span v-if="summary.counts.interrupted > 0" class="shrink-0 px-1.5 py-px rounded kt-text-micro font-mono bg-amber/15 text-amber-shadow dark:text-amber-light"> {{ summary.counts.interrupted }} {{ "○" }} </span>
+      <span class="i-carbon-chevron-down text-warm-400 transition-transform kt-text-micro shrink-0" :class="{ 'rotate-180': expanded }" />
     </div>
 
     <div v-if="!expanded && mediaParts.length" class="flex flex-col gap-2 p-2 border-t border-sapphire/15 dark:border-sapphire/20 bg-sapphire/4 dark:bg-sapphire/6">
