@@ -18,7 +18,7 @@ from typing import Any
 from kohakuterrarium.core.conversation.slips import without_slips
 from kohakuterrarium.session.repair.mend import damaged_files
 from kohakuterrarium.session.occupancy.gate import acquire_legacy
-from kohakuterrarium.session.search.saved_files import index_files
+from kohakuterrarium.session.search.index_files import index_files
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.joined.names import MANIFEST_KEY
 from kohakuterrarium.session.store.lifecycle.lock import (

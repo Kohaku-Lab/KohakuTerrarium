@@ -637,7 +637,7 @@ kt embedding <session> [--provider ...] [--model ...] [--dimensions N]
 
 ### `kt history rebuild`、`kt memory rebuild`
 
-离线重建整个会话的搜索索引，并压缩文件。旧名 `kt memory rebuild` 仍可使用。
+离线重建整个会话的搜索索引（在旁边的 `.kt-search` 里），并压缩会话文件，去掉旧版写在里面的索引。旧名 `kt memory rebuild` 仍可使用。
 
 ```bash
 kt history rebuild <session> [--dry-run] [--vectors auto|drop|rebuild]
