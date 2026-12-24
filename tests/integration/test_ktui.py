@@ -24,7 +24,7 @@ import httpx
 import psutil
 import pytest
 import uvicorn
-from kohakutui import App
+from kohakutui import App as KohakuApp
 from rich.cells import cell_len
 
 from kohakuterrarium.api.app import create_app
@@ -106,6 +106,16 @@ KEPT_IN_SERVER = {
     kept.PROCESS: {"process": "separate"},
     kept.LOGS: {"keep_days": 21},
 }
+
+
+class App(KohakuApp):
+    """A terminal; the newest one says in a timeout what stood on it."""
+
+    newest: "App | None" = None
+
+    def __init__(self, **given) -> None:
+        super().__init__(**given)
+        App.newest = self
 
 
 class _EchoTool(BaseTool):
@@ -755,7 +765,8 @@ async def _until(
     deadline = time.monotonic() + budget
     while not predicate():
         if time.monotonic() > deadline:
-            raise AssertionError(f"timed out waiting for {what}")
+            shown = App.newest.history()[-60:] if App.newest else []
+            raise AssertionError("\n".join([f"timed out waiting for {what}", *shown]))
         await asyncio.sleep(0.02)
 
 
@@ -1255,6 +1266,8 @@ class TestKtuiWorkflow:
                 '<steps items={["Pick", "Ship"]} current={1}/>\n'
                 "</ui>\n\nThat's all.",
                 match="ui please",
+                chunk_size=10,
+                delay_per_chunk=0.03,
             ),
             ScriptEntry(
                 'Pick a size.\n\n<ui title="Plan">\n<state seats={8}/>\n'
@@ -1508,10 +1521,10 @@ class TestKtuiWorkflow:
             picture = tmp_path / "a shot.png"
             picture.write_bytes(b"an image")
             app.inject({"paste": f'"{picture}"'})
-            await _until(lambda: "a shot.png]" in screen(), "the image")
+            await _until(lambda: "[⎘ a shot.png · 8 B]" in screen(), "the image")
             assert str(tmp_path) not in "".join(screen().split())
             app.inject({"key": "backspace"})
-            await _until(lambda: "a shot.png]" not in screen(), "no image")
+            await _until(lambda: "a shot.png" not in screen(), "no image")
 
             # F2 opens one that only just came up too; what is pressed with it is lost
             monkeypatch.setattr(interactions, "SETTLE_SECONDS", 600)
