@@ -182,7 +182,7 @@ const entries = computed(() => {
 
 /** The config unless the label says it, the size of a team, the turns, the machines it is on. */
 function factsOf(row) {
-  const machine = machineOf(row)
+  const machine = machineOf(row, machineName("_host", t))
   return [
     { id: "config", text: row.config === row.label ? "" : row.config },
     { id: "members", text: row.agents > 1 ? t("sessions.agentCount", { count: row.agents }) : "" },

@@ -90,3 +90,20 @@ it("shows a session whose machine is away as such, with nothing to stop", () => 
   expect(away.find("[class~='i-carbon-cloud-offline']").exists()).toBe(true)
   expect(away.findAll("button")).toHaveLength(stops - 1)
 })
+
+it.each([
+  ["on another machine", ["desk", "desk"], "desk"],
+  ["on this one", ["_host"], null],
+  ["across machines, which is on none", ["desk", "_host"], null],
+])("names the machine of a session %s", async (_, homes, named) => {
+  const creatures = homes.map((home_node, i) => ({
+    name: `c${i}`,
+    creature_id: `c${i}`,
+    home_node,
+  }))
+  const instance = { ...PHONE_INSTANCE, home_node: homes[0], creatures }
+  const { wrapper } = mountInSession(SessionBar, { instance })
+  await nextTick()
+  const chip = wrapper.find("[data-test=session-machine]")
+  expect(chip.exists() ? chip.text() : null).toBe(named)
+})

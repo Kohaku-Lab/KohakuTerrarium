@@ -1,0 +1,168 @@
+"""E2E journey: a person works on another computer that joined, from the page of this one.
+
+Both ends are real ``kt`` processes with homes of their own; the only seam is the model
+(``KT_TEST_LLM_SCRIPT``). Nothing of the other computer is known here: its folders are
+looked at there, a package is installed there and one of its creatures starts there. It
+comes into a session of this computer by a channel, and is known to the others by its
+name. The worker ends with a creature in the middle of an answer and is started again:
+the session is there again with what was answered so far, and the rest waits for the
+person.
+"""
+
+import json
+import signal
+import sys
+
+import pytest
+
+from tests.e2e._kt import Kt, free_port
+from tests.e2e.test_multinode_comes_back import (
+    ASKED,
+    STEPS,
+    Chat,
+    _two_machines,
+)
+from tests.helpers.waiting import wait_until_sync
+
+pytestmark = pytest.mark.timeout(300)
+
+
+def _config(folder, name: str) -> str:
+    folder.mkdir(parents=True)
+    text = f"name: {name}\nsystem_prompt: You help.\n"
+    (folder / "config.yaml").write_text(text, encoding="utf-8")
+    return str(folder)
+
+
+def _package(root) -> str:
+    """A package on the disk with the one creature ``bay``."""
+    _config(root / "creatures" / "bay", "bay")
+    (root / "kohaku.yaml").write_text(
+        "name: shorebirds\nversion: 1.0.0\ncreatures:\n  - name: bay\n",
+        encoding="utf-8",
+    )
+    return str(root)
+
+
+def test_a_person_works_on_a_machine_that_joined(tmp_path):
+    slow = {"response": "".join(STEPS), "delay_per_chunk": 0.25}
+    host = Kt(tmp_path / "host", ["The kiln has heard."] * 5)
+    desk = Kt(tmp_path / "desk", ["Hello.", slow])
+    source = _package(desk.home / "birds")
+    kiln = _config(host.home / "kiln", "kiln")
+    with _two_machines(host, desk) as both:
+        server = both.server
+        wait_until_sync(both.connected, what="the desk", timeout=90)
+
+        # Its folders, from its home folder on.
+        listing = server.get("/api/files/browse", node="desk")
+        home = listing["roots"][0]["path"]
+        assert home == str(desk.home)
+        inside = server.http.get(
+            "/api/files/browse", params={"node": "desk", "path": home}
+        ).json()
+        assert {"birds", "work"} <= {one["name"] for one in inside["directories"]}
+
+        # A package of its own.
+        def packages(node):
+            found = server.get("/api/studio/packages", on_node=node)
+            return {one["name"] for one in found}
+
+        spec = {"spec": source, "on_node": "desk"}
+        server.post("/api/catalog/marketplace/install", spec)
+        assert ("shorebirds" in packages("desk"), packages("_host")) == (True, set())
+        [found] = server.get("/api/configs/creatures", on_node="desk")
+
+        # Into a session of this computer.
+        body = {"config_path": kiln, "pwd": str(host.work)}
+        here = server.post("/api/sessions/active/creature", body)
+        there = {"config_path": found["path"], "pwd": str(desk.work)}
+        made = server.post(
+            "/api/sessions/active/creature", {**there, "on_node": "desk"}
+        )
+        sid, bay = here["session_id"], made["creatures"][0]["creature_id"]
+        topology = f"/api/sessions/topology/{sid}"
+        server.post(f"{topology}/channels", {"name": "team"})
+        for direction in ("listen", "send"):
+            joined = server.http.post(
+                f"{topology}/merge/{made['session_id']}",
+                params={"channel": "team", "creature": bay, "direction": direction},
+            )
+            joined.raise_for_status()
+        now = server.get(f"/api/sessions/active/{sid}")
+        assert {(c["name"], c["home_node"]) for c in now["creatures"]} == {
+            ("kiln", "_host"),
+            ("bay", "desk"),
+        }
+        [row] = server.get("/api/sessions/open", running="true")
+        assert (row["node_id"], row["pwd"]) == ("_host", str(host.work))
+
+        # Its answers go to the kiln, which knows it by its name.
+        path = f"/api/sessions/wiring/{sid}/creatures/{bay}/outputs"
+        server.post(path, {"to": "kiln", "with_content": True})
+        chat = both.chat = Chat(server, sid)
+        chat.say("Hi")
+
+        def heard() -> str:
+            page = f"/api/sessions/{sid}/creatures/kiln/history"
+            return json.dumps(server.get(page)["events"])
+
+        wait_until_sync(lambda: "Hello." in heard(), what="the answer at the kiln")
+        assert "from bay]" in heard()
+
+        gone = {"name": "shorebirds", "on_node": "desk"}
+        server.post("/api/registry/uninstall", gone)
+        assert "shorebirds" not in packages("desk")
+
+
+def test_a_machine_started_again_has_its_session_and_repeats_nothing(tmp_path):
+    slow = {"response": "".join(STEPS), "delay_per_chunk": 0.25}
+    host, desk = Kt(tmp_path / "host", []), Kt(tmp_path / "desk", ["Hello.", slow])
+    folder = _config(desk.home / "bay", "bay")
+    with _two_machines(host, desk) as both:
+        server = both.server
+        wait_until_sync(both.connected, what="the desk", timeout=90)
+        made = server.post(
+            "/api/sessions/active/creature",
+            {"config_path": folder, "pwd": str(desk.work), "on_node": "desk"},
+        )
+        chat = both.chat = Chat(server, made["session_id"])
+        chat.say(ASKED[0])
+        wait_until_sync(lambda: chat.shown() == ASKED[:2], what="Hello")
+        chat.say(ASKED[2])
+
+        def written() -> str:
+            return (chat.page().get("live") or {}).get("text", "")
+
+        wait_until_sync(lambda: STEPS[9] in written(), what="ten steps")
+
+        both.worker.kill()
+        wait_until_sync(lambda: not both.connected(), what="the desk to be away")
+        both.worker = desk.start(*both._join)
+
+        def runs() -> bool:
+            rows = server.get("/api/sessions/open", running="true")
+            return chat.session_id in [row["runtime_id"] for row in rows]
+
+        wait_until_sync(lambda: both.connected() and runs(), what="it", timeout=90)
+        # A new process says "Hello." to the first it is asked: nobody asked it yet.
+        wait_until_sync(chat.shown, what="the talk")
+        *asked, begun = chat.shown()
+        assert asked == ASKED and begun.startswith("".join(STEPS[:4]))
+        chat.say("Are you there?")
+        wait_until_sync(
+            lambda: chat.shown()[-2:] == ["Are you there?", "Hello."], what="an answer"
+        )
+        assert chat.shown().count("Hello.") == 2
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows sends no Ctrl+C there")
+def test_ctrl_c_stops_a_machine_that_finds_no_host(tmp_path):
+    desk = Kt(tmp_path / "desk", [])
+    nobody = f"ws://127.0.0.1:{free_port()}"
+    with desk.start("client", "--host", nobody, "--token", "any") as worker:
+        # It says why there is no connection, once.
+        wait_until_sync(lambda: "Ctrl+C" in worker.said(), what="a reason")
+        worker.process.send_signal(signal.SIGINT)
+        assert worker.process.wait(20) is not None
+        assert "Traceback" not in worker.said()

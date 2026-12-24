@@ -40,6 +40,7 @@ import { recentHeadline, recentTitle } from "@/features/lab/model/recentRow"
 import SessionJar from "@/features/lab/touch/SessionJar.vue"
 import { waitLine } from "@/features/shell/waiting/approval"
 import { resumeLabel, resumeNote } from "@/platform/api/resumeProgress"
+import { machineName } from "@/features/cluster/machineName"
 import { useI18n } from "@/platform/i18n/i18n"
 import { useLongPress } from "@/platform/navigation/useLongPress"
 
@@ -67,7 +68,7 @@ const standing = computed(() => (props.row.damage ? null : standingOf(props.row)
 const stands = computed(() => props.resuming || props.asks.length > 0 || Boolean(standing.value))
 const parts = computed(() => {
   const { keptFrom, startedBy, gemId, projectName, pwdName } = props.row
-  const machine = machineOf(props.row)
+  const machine = machineOf(props.row, machineName("_host", t))
   return [props.when, machine && t("lab.rail.projects.onNode", { node: machine }), keptFrom && t("machine.copy.chip", { machine: keptFrom }), gemId && "Gems", startedBy && t("symbionts.startedBy", { name: startedBy }), recentTitle(props.row), projectName ? props.project && projectName : pwdName].filter(Boolean)
 })
 

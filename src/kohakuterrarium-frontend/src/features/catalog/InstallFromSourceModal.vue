@@ -56,6 +56,8 @@ import { marketplaceAPI } from "@/features/catalog/store/marketplaceApi"
 
 const props = defineProps({
   open: { type: Boolean, default: false },
+  /** The machine that gets the package; a path is one of its folders. */
+  onNode: { type: String, default: "_host" },
 })
 const emit = defineEmits(["close", "installed"])
 
@@ -112,6 +114,7 @@ async function onInstall() {
     const data = await marketplaceAPI.install({
       spec,
       name: nameOverride.value.trim() || null,
+      onNode: props.onNode,
       editable: editable.value && detectedKind.value === "path",
     })
     installedName.value = data.name || spec

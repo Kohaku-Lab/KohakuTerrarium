@@ -2,6 +2,7 @@
 
 import asyncio
 import os
+from collections.abc import Collection
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -129,6 +130,9 @@ def _live_rows(
                 else session.pwd or str(meta.get("pwd") or "")
             )
         )
+        node_id = listing.node_id
+        if not own and (here := _part_here(groups.get(listing.session_id), facts)):
+            own, node_id, pwd = True, "_host", here
         rows.append(
             {
                 "id": row_id,
@@ -143,7 +147,7 @@ def _live_rows(
                 "pwd_exists": ((not pwd or is_dir(pwd)) if own else None),
                 "pwd_change_pending": bool(movement and movement["pending"]),
                 "pwd_change_error": movement["error"] if movement else None,
-                "node_id": listing.node_id,
+                "node_id": node_id,
                 "creatures": list(session.creatures),
                 "last_active": str(meta.get("last_active") or session.created_at or ""),
                 # Whoever keeps the session for itself: it is no conversation of the user.
@@ -156,6 +160,14 @@ def _live_rows(
             }
         )
     return rows, live_paths, live_conversation_ids
+
+
+def _part_here(
+    members: Collection[str] | None, facts: dict[str, dict[str, Any]]
+) -> str:
+    """The folder of the part of a team that runs on this computer, if any."""
+    parts = [facts.get(member) or {} for member in sorted(members or ())]
+    return next((str(p["meta"].get("pwd") or "") for p in parts if p.get("path")), "")
 
 
 def _dormant_row(
@@ -461,7 +473,7 @@ async def _attach_turns(service: TerrariumService, rows: list[dict]) -> None:
             for node, graph in link
         }
         for row in live:
-            locations[row["runtime_id"]] = row["node_id"]
+            locations.setdefault(row["runtime_id"], row["node_id"])
         members = [groups.get(row["runtime_id"], {row["runtime_id"]}) for row in live]
         nodes = tuple({locations[graph] for group in members for graph in group})
         snapshots = dict(

@@ -259,3 +259,11 @@ it("names the machine a session runs on now, else the last one, never the server
   expect(machineOf({ node: "desk", live: { node_id: "_host" } })).toBe("")
   expect(machineOf({ node: "" })).toBe("")
 })
+
+it.each([
+  [["_host", "desk"], "Here, desk"],
+  [["desk", "desk"], "desk"],
+  [["_host", "_host"], ""],
+])("names every machine of a team on %s", (nodes, said) => {
+  expect(machineOf({ parts: nodes.map((node_id) => ({ node_id })) }, "Here")).toBe(said)
+})

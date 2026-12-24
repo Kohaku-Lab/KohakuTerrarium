@@ -16,7 +16,7 @@
         </li>
       </ul>
     </div>
-    <DirectoryPickerDialog v-model="pickerOpen" :initial-path="modelValue" @pick="onPick" />
+    <DirectoryPickerDialog v-model="pickerOpen" :initial-path="modelValue" :on-node="onNode" @pick="onPick" />
   </div>
 </template>
 
@@ -35,6 +35,8 @@ const props = defineProps({
   placeholder: { type: String, default: "" },
   browseLabel: { type: String, required: true },
   testId: { type: String, default: "add-path" },
+  /** The machine whose folders are browsed. */
+  onNode: { type: String, default: "" },
   projects: { type: Array, default: undefined },
   projectListLabel: { type: String, default: "" },
 })

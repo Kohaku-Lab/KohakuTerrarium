@@ -38,7 +38,7 @@ import { useI18n } from "@/platform/i18n/i18n"
  * terrarium recipes (`kind="terrarium"`); `modelValue` is the chosen path.
  * `onNode` lists the creature configs of that machine; with `siteRequired`
  * and no `onNode` it lists nothing and asks for a machine. Without any it
- * leads to the library and emits `left`, or says whom to ask where this account installs nothing.
+ * leads to the library of that machine and emits `left`, or says whom to ask where this account installs nothing.
  */
 const props = defineProps({
   kind: { type: String, default: "creature" },
@@ -63,7 +63,7 @@ const filtered = computed(() => {
 })
 
 function openLibrary() {
-  useTabsStore().openTab({ kind: "catalog", id: "catalog", view: "browse" })
+  useTabsStore().openTab({ kind: "catalog", id: "catalog", view: "browse", machine: props.onNode })
   emit("left")
 }
 

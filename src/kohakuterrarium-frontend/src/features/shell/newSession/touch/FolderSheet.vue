@@ -1,7 +1,7 @@
 <template>
   <AppSheet full :depth="depth" :title="title || t('touch.new.where')" body-class="flex flex-col" test-id="new-folder-sheet" @close="$emit('close')" @back="$emit('back')">
-    <form class="shrink-0 px-4 pt-3 pb-2 flex items-center gap-2" @submit.prevent="remote ? null : browse(typed.trim())">
-      <button v-if="!remote" type="button" class="w-11 h-11 shrink-0 flex items-center justify-center rounded-xl text-warm-600 dark:text-warm-300 active:bg-warm-200/60 dark:active:bg-warm-800 disabled:opacity-40" :disabled="!here" :aria-label="t('touch.new.up')" data-test="new-folder-up" @click="browse(parent)"><span class="i-carbon-arrow-up text-lg" /></button>
+    <form class="shrink-0 px-4 pt-3 pb-2 flex items-center gap-2" @submit.prevent="typing ? null : browse(typed.trim())">
+      <button v-if="!typing" type="button" class="w-11 h-11 shrink-0 flex items-center justify-center rounded-xl text-warm-600 dark:text-warm-300 active:bg-warm-200/60 dark:active:bg-warm-800 disabled:opacity-40" :disabled="!here" :aria-label="t('touch.new.up')" data-test="new-folder-up" @click="browse(parent)"><span class="i-carbon-arrow-up text-lg" /></button>
       <input ref="pathEl" v-model="typed" class="kt-v2-edge kt-v2-panel flex-1 min-w-0 h-11 px-3 rounded-xl border font-mono text-base text-warm-800 dark:text-warm-100 placeholder:text-warm-500 focus:outline-none focus:border-iolite" :placeholder="t('touch.new.path')" :aria-label="t('touch.new.path')" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="go" data-test="new-folder-path" />
     </form>
     <div class="flex-1 min-h-0 overflow-y-auto overscroll-contain pb-2" :aria-busy="loading">
@@ -15,8 +15,8 @@
           >
         </button>
       </template>
-      <template v-if="!remote">
-        <h3 :class="CAP">{{ here ? t("touch.new.inside", { name: nameOf(here) }) : t("touch.new.computer") }}</h3>
+      <template v-if="!typing">
+        <h3 :class="CAP">{{ here ? t("touch.new.inside", { name: nameOf(here) }) : node === "_host" ? t("touch.new.computer") : node }}</h3>
         <p v-if="error" class="m-0 px-4 py-3 text-sm text-coral-shadow dark:text-coral-light break-words" role="alert" data-test="new-folder-error">{{ error }}</p>
         <button v-for="d in folders" :key="d.path" type="button" :class="ROW" :data-test="`new-dir-${d.name}`" @click="browse(d.path)">
           <span class="i-carbon-folder text-[17px] text-amber shrink-0" />
@@ -47,13 +47,13 @@ import { useI18n } from "@/platform/i18n/i18n"
 
 /**
  * The folder a session works in: a project, or any folder reached by tapping
- * into it or typing its path. Folders of another machine (`remote`) cannot be
- * listed and are typed. `pick` gives the path.
+ * into it or typing its path, on the machine `node`. One that cannot list its
+ * folders takes a typed path. `pick` gives the path.
  */
 const props = defineProps({
   initial: { type: String, default: "" },
   projects: { type: Array, default: () => [] },
-  remote: { type: Boolean, default: false },
+  node: { type: String, default: "_host" },
   title: { type: String, default: "" },
   depth: { type: Number, default: 2 },
 })
@@ -69,6 +69,8 @@ const here = ref("")
 const parent = ref(null)
 const folders = ref([])
 const loading = ref(false)
+/** The other machine did not list its folders: the path is typed. */
+const typing = ref(false)
 const error = ref("")
 let request = null
 
@@ -89,7 +91,7 @@ async function browse(path) {
   loading.value = true
   error.value = ""
   try {
-    const data = await filesAPI.browseDirectories(path || null, { signal: mine.signal })
+    const data = await filesAPI.browseDirectories(path || null, { signal: mine.signal, node: props.node })
     if (mine.signal.aborted) return true
     here.value = data.current?.path || ""
     parent.value = data.parent || null
@@ -106,9 +108,11 @@ async function browse(path) {
 }
 
 onMounted(async () => {
-  if (props.remote) return
   if (props.initial && (await browse(props.initial))) return
-  await browse(null)
+  if (!(await browse(null)) && props.node !== "_host") {
+    typing.value = true
+    typed.value = props.initial
+  }
 })
 onBeforeUnmount(() => request?.abort())
 </script>

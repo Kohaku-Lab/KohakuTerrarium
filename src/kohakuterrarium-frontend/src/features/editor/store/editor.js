@@ -116,7 +116,7 @@ const _editorStoreOptions = {
   },
 
   actions: {
-    /** Open `path` of the machine `node`, by default the one the tree shows. */
+    /** Open `path` of the machine `node`, by default the one the tree shows; false when it is no text to show. */
     async openFile(path, node = this.node) {
       const state = _filesFor(this)
       state.selected = path
@@ -147,6 +147,7 @@ const _editorStoreOptions = {
         } catch (err) {
           if (!state.disposed && state.reads.get(path) === request)
             console.error("Failed to open file:", err)
+          return false
         } finally {
           if (state.reads.get(path) === request) state.reads.delete(path)
           this.loading = state.reads.size > 0

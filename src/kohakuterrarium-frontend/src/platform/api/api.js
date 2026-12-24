@@ -997,8 +997,9 @@ export const filesAPI = {
   /** The same calls for the files of a connected machine. */
   at: (node) => fileCalls(node),
 
-  async browseDirectories(path = null, { signal } = {}) {
-    const params = {}
+  /** The folders in `path`, or where to begin without one, on this machine or on `node`. */
+  async browseDirectories(path = null, { signal, node } = {}) {
+    const params = node && node !== "_host" ? { node } : {}
     if (path) params.path = path
     const { data } = await api.get("/files/browse", { params, signal })
     return data
@@ -1811,6 +1812,9 @@ export const settingsAPI = {
 const DEPENDENCY_INSTALL = { timeout: 0 }
 
 /** Registry browser */
+/** `on_node` of a machine that is not the one KT runs on. */
+const elsewhere = (node) => (node && node !== "_host" ? { on_node: node } : {})
+
 export const registryAPI = {
   async listLocal() {
     const { data } = await api.get("/registry")
@@ -1824,21 +1828,20 @@ export const registryAPI = {
     const { data } = await api.post("/registry/install", { url, name }, DEPENDENCY_INSTALL)
     return data
   },
-  async uninstall(name) {
+  async uninstall(name, { onNode } = {}) {
     const { data } = await api.post(
       "/registry/uninstall",
-      { name },
+      { name, ...elsewhere(onNode) },
       { timeout: SLOW_READ_TIMEOUT_MS },
     )
     return data
   },
   /** Update a single git-backed installed package. */
-  async update(name) {
-    const { data } = await api.post(
-      `/registry/${encodeURIComponent(name)}/update`,
-      undefined,
-      DEPENDENCY_INSTALL,
-    )
+  async update(name, { onNode } = {}) {
+    const { data } = await api.post(`/registry/${encodeURIComponent(name)}/update`, undefined, {
+      ...DEPENDENCY_INSTALL,
+      params: elsewhere(onNode),
+    })
     return data
   },
   /** Aggregated list of plugin / tool / trigger / etc. extensions
@@ -1908,8 +1911,9 @@ export const registryAPI = {
  *  Backend: ``/api/studio/packages`` (wraps ``packages.walk.list_packages``).
  */
 export const packagesAPI = {
-  async list() {
-    const { data } = await api.get("/studio/packages")
+  /** The packages installed on this machine, or on `onNode`. */
+  async list({ onNode } = {}) {
+    const { data } = await api.get("/studio/packages", { params: elsewhere(onNode) })
     return data
   },
   async summary(name) {

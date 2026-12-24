@@ -90,6 +90,13 @@ export function channelMembers(instance, channel, rootName = null) {
     .sort((a, b) => Number(b.privileged) - Number(a.privileged) || a.name.localeCompare(b.name))
 }
 
+/** The one machine that all creatures of the session are on, or "" for a team across several. */
+export function soleMachine(instance) {
+  const home = instance?.home_node || "_host"
+  const all = new Set((instance?.creatures || []).map((c) => c.home_node || home))
+  return all.size > 1 ? "" : ([...all][0] ?? home)
+}
+
 /** Whether chat tab `key` belongs to a creature that is in the session. */
 export function hasCreatureTab(instance, key, rootName = null) {
   return (instance?.creatures || []).some((c) => tabKeyFor(c.name, rootName) === key)

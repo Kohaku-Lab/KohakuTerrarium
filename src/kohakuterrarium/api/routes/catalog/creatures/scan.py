@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from kohakuterrarium.api._io_executor import run_in_io_executor
 from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
 from kohakuterrarium.api.deps import get_service
+from kohakuterrarium.api.routes.catalog.elsewhere import HOST_NODE, ask_catalog
 from kohakuterrarium.studio.catalog.packages.scan import (
     dedupe_dirs,
     scan_creatures_in_dirs,
@@ -32,36 +33,11 @@ async def list_creature_configs(
     paths: HostPaths = Depends(get_host_paths),
 ):
     """Discover configurations on the selected execution node."""
-    if on_node and on_node != "_host":
-        host = getattr(service, "host", None)
-        nodes = service.connected_nodes() if hasattr(service, "connected_nodes") else ()
-        if host is None or on_node not in nodes:
-            raise HTTPException(404, f"Node {on_node!r} is not connected")
-        try:
-            response = await host.request(
-                to_node=on_node,
-                namespace="studio.catalog",
-                type="creatures",
-                body={},
-                timeout=10.0,
-            )
-        except Exception as exc:
-            raise HTTPException(
-                502, f"Cannot load creature configs from {on_node}: {exc}"
-            ) from exc
-        if not isinstance(response, dict) or not isinstance(
-            response.get("creatures"), list
-        ):
-            error = response.get("error", {}) if isinstance(response, dict) else {}
-            message = (
-                error.get("message", "Invalid catalog response")
-                if isinstance(error, dict)
-                else str(error)
-            )
-            raise HTTPException(
-                502, f"Cannot load creature configs from {on_node}: {message}"
-            )
-        return response["creatures"]
+    if on_node and on_node != HOST_NODE:
+        found = await ask_catalog(service, on_node, "creatures", {}, 10.0)
+        if not isinstance(found.get("creatures"), list):
+            raise HTTPException(502, f"No creature configs from {on_node}")
+        return found["creatures"]
     dirs = _creatures_dirs
     if paths.limited:
         dirs = [*dirs, paths.own_project() / "creatures"]

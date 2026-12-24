@@ -73,4 +73,4 @@ def test_discovery_failure_is_explicit(payload):
         "/creatures", params={"on_node": "worker"}
     )
     assert response.status_code == 502
-    assert "Cannot load creature configs from worker" in response.json()["detail"]
+    assert "worker" in response.json()["detail"]

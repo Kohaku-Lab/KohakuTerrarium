@@ -5,6 +5,7 @@ import {
   buildAddPlan,
   emptyAddForm,
   isValidName,
+  joinedChannels,
   suggestName,
   toggleIn,
   usedNewChannels,
@@ -13,6 +14,43 @@ import {
 
 const ctx = { creatures: ["root", "swe"], channels: ["tasks", "team"] }
 const form = (kind, patch = {}) => ({ ...emptyAddForm(kind), ...patch })
+
+describe("a creature on another machine", () => {
+  const there = { name: "rev", configPath: "/desk/rev", machine: "desk", pwd: "/desk/work" }
+
+  it("starts there and comes in by its first channel, then gets the rest", () => {
+    const steps = buildAddPlan(
+      form("creature", {
+        ...there,
+        listen: ["tasks"],
+        send: ["tasks"],
+        outputTo: "root",
+      }),
+      ctx.creatures,
+    )
+    expect(steps).toEqual([
+      {
+        op: "startThere",
+        body: { config_path: "/desk/rev", name: "rev", pwd: "/desk/work", on_node: "desk" },
+      },
+      { op: "join", creature: NEW, channel: "tasks", direction: "listen" },
+      { op: "wire", creature: NEW, channel: "tasks", direction: "send" },
+      { op: "addOutput", from: NEW, to: "root" },
+    ])
+  })
+
+  it("needs a folder and a channel, and is offered one of the session or a new one", () => {
+    expect(validateAddForm(form("creature", { ...there, pwd: " " }), ctx)).toEqual({
+      pwd: "add.err.pwdRequired",
+      newChannels: "add.err.joinsByChannel",
+    })
+    for (const channels of [ctx.channels, []]) {
+      const filled = { ...there, ...joinedChannels(form("creature", there), channels) }
+      expect(validateAddForm(form("creature", filled), { ...ctx, channels })).toEqual({})
+    }
+    expect(joinedChannels(form("creature", { ...there, send: ["team"] }), ctx.channels)).toEqual({})
+  })
+})
 
 describe("validateAddForm", () => {
   it("accepts a complete creature form and flags each missing or bad field", () => {

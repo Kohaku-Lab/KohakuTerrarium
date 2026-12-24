@@ -1,7 +1,7 @@
 <template>
   <el-dialog v-model="localOpen" :title="t('studio.picker.title')" width="720px" :close-on-click-modal="true">
     <!-- Nav bar -->
-    <div v-if="!remote" class="flex items-center gap-2 mb-3">
+    <div v-if="!typing" class="flex items-center gap-2 mb-3">
       <KButton size="sm" icon="i-carbon-arrow-up" :disabled="!parent || isBlocked(parent)" :class="isBlocked(parent) ? 'opacity-50 cursor-not-allowed' : ''" @click="browseTo(parent)">
         {{ t("studio.picker.up") }}
       </KButton>
@@ -27,7 +27,7 @@
       {{ error }}
     </div>
 
-    <div v-if="!remote" class="relative min-h-24" :aria-busy="loading">
+    <div v-if="!typing" class="relative min-h-24" :aria-busy="loading">
       <!-- Roots view -->
       <div v-if="!current" :class="['flex flex-col gap-2 transition-opacity', showLoading && 'opacity-50']">
         <div class="kt-text-micro uppercase tracking-wider text-warm-500 font-medium">
@@ -97,7 +97,7 @@ const props = defineProps({
   modelValue: { type: Boolean, default: false },
   /** Path to start at (falls back to roots view when missing). */
   initialPath: { type: String, default: "" },
-  /** Remote workers validate paths themselves; do not browse the host filesystem. */
+  /** The machine whose folders are shown. One that cannot list them takes a typed path. */
   onNode: { type: String, default: "" },
 })
 
@@ -108,6 +108,8 @@ const hosts = useHostsStore()
 const remote = computed(() => Boolean(props.onNode && props.onNode !== "_host"))
 
 const localOpen = ref(false)
+/** The other machine did not list its folders: the path is typed. */
+const typing = ref(false)
 const loading = ref(false)
 const showLoading = ref(false)
 const error = ref("")
@@ -180,14 +182,14 @@ async function open() {
   parent.value = null
   roots.value = []
   directories.value = []
-  selectedPath.value = remote.value ? initial : ""
+  selectedPath.value = ""
+  typing.value = false
   blocked.value = []
-  if (remote.value) return
-  if (initial) {
-    const listed = await browseTo(initial)
-    if (listed === false) await browseTo(null)
-  } else {
-    await browseTo(null)
+  let listed = initial ? await browseTo(initial) : false
+  if (listed === false) listed = await browseTo(null)
+  if (listed === false && remote.value) {
+    typing.value = true
+    selectedPath.value = initial
   }
 }
 
@@ -230,7 +232,7 @@ async function browseTo(path) {
   beginLoading()
   error.value = ""
   try {
-    const data = await filesAPI.browseDirectories(path, { signal })
+    const data = await filesAPI.browseDirectories(path, { signal, node: props.onNode })
     if (signal.aborted) return undefined
     current.value = data.current || null
     parent.value = data.parent || null

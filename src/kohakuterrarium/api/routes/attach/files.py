@@ -147,11 +147,15 @@ async def browse_directories(
     path: str | None = None,
     paths: HostPaths = Depends(get_host_paths),
     folder: Path | None = Depends(get_account_folder),
+    files: _FilesHere | NodeFiles = Depends(get_files),
 ):
     """Return browsable directories, with the caller's own folder first among the roots.
 
     A limited account gets only the folders open to it, and none before it chose one.
+    With ``node`` they are those of that machine.
     """
+    if isinstance(files, NodeFiles):
+        return await files.browse(path)
     if path:
         await asyncio.to_thread(paths.check, path)
     if paths.limited:

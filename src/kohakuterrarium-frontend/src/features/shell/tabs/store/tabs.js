@@ -258,6 +258,7 @@ export const useTabsStore = defineStore("tabs", {
           this.byId[spec.id].search = spec.search
         if (spec.kind === "catalog" && spec.view) {
           this.byId[spec.id].view = spec.view
+          this.byId[spec.id].machine = spec.machine || ""
           this.byId[spec.id].viewRequest = (this.byId[spec.id].viewRequest || 0) + 1
         }
         if (["attach", "inspector"].includes(spec.kind)) this.updateSurfaceMeta(spec.target, spec)

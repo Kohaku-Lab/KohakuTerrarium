@@ -64,8 +64,9 @@ import MonacoEditor from "@/features/editor/MonacoEditor.vue"
 import { VditorEditor } from "@/features/editor/lazyVditor"
 import { useFileMarks } from "@/features/session/model/changes/fileMarks"
 import { useSettled } from "@/features/session/model/changes/useSettled"
+import { fileScope } from "@/features/session/model/files/conversationFiles"
 import { fileKind } from "@/features/session/model/files/fileKind"
-import { filesAt } from "@/features/session/model/files/filesAt"
+import { THIS_SERVER, filesAt } from "@/features/session/model/files/filesAt"
 import { creaturePlace } from "@/features/session/model/files/reference/creaturePlace"
 import { useAskAbout } from "@/features/session/model/files/reference/useAskAbout"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
@@ -131,11 +132,15 @@ const inFolder = (path) => fullPath(ctx.instance.value?.pwd || "", path)
 /** The open tab of the file at `path`, whatever way it is spelled, or `path` for a new one. */
 const tabOf = (path) => editor.openFilePaths.find((open) => pathKey(fullPath("", open)) === pathKey(fullPath("", path))) || path
 
-function openFile(path) {
+/** Open a file of the tree: text in the editor, anything else in the file view beside the chat. */
+async function openFile(path) {
   activeDiff.value = null
   const whole = inFolder(path)
-  editor.openFile(tabOf(whole === fullPath("", path) ? path : whole))
+  if (isText(path) && (await editor.openFile(tabOf(whole === fullPath("", path) ? path : whole))) !== false) return
+  const reader = ctx.instance.value?.creatures?.find((c) => (c.home_node || THIS_SERVER) === editor.node)
+  ctx.openSide("file", { path: whole, scope: fileScope(ctx, reader?.name) })
 }
+const isText = (path) => ["text", "markdown", "html"].includes(fileKind(path))
 
 function showDiff({ path, old, new: next }) {
   const existing = diffs.value.find((d) => d.path === path && d.old === old && d.new === next)
@@ -215,7 +220,7 @@ watch(
 
 /** Open a text file that a conversation names, at its lines; false for what the editor cannot show. */
 async function openNamed({ path, line, endLine, place: said, machine, scope }) {
-  if (!["text", "markdown", "html"].includes(fileKind(path))) return false
+  if (!isText(path)) return false
   const node = machine || creaturePlace(ctx, scope.creature).node
   try {
     if (!machine) path = (await readWorkspaceText(scope, path)).path

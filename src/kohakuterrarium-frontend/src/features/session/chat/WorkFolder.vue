@@ -3,6 +3,7 @@
     <button type="button" class="kt-tap-around max-w-full flex items-center gap-1.5 px-1.5 py-0.5 rounded bg-transparent border-none kt-text-body text-warm-500 hover:text-warm-700 dark:hover:text-warm-300 disabled:opacity-60" :title="folder" :aria-label="t('folder.change', { path: folder })" :disabled="moving" data-test="work-folder-choose" @click="choosing = true">
       <span class="shrink-0" :class="moving ? 'i-carbon-circle-dash animate-spin' : 'i-carbon-folder'" />
       <span class="min-w-0 truncate font-mono">{{ pathEnd(folder, isCompact ? 28 : 56) }}</span>
+      <SiteChip :node-id="creature.home_node || '_host'" />
       <span class="shrink-0 underline underline-offset-2">{{ t("folder.other") }}</span>
     </button>
     <p v-if="error" class="m-0 text-[var(--kg-ink-coral)] break-words" role="alert" data-test="work-folder-error">{{ error }}</p>
@@ -13,6 +14,7 @@
 <script setup>
 import { computed, ref, watch } from "vue"
 
+import SiteChip from "@/features/cluster/SiteChip.vue"
 import { creatureOfTab } from "@/features/session/model/sessionModel"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { errorText } from "@/features/session/model/settings/settingsModel"
