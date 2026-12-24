@@ -1,7 +1,7 @@
 <template>
   <section class="kt-graph-opened nodrag nopan nowheel" data-test="graph-opened" @click.stop @dblclick.stop @contextmenu.stop>
     <div class="flex items-center gap-1 h-9 px-2 border-y border-warm-200 dark:border-warm-700 shrink-0" role="tablist">
-      <button v-for="entry in TABS" :key="entry.id" role="tab" class="px-2.5 h-7 rounded text-xs flex items-center gap-1.5" :class="tab === entry.id ? 'bg-iolite/12 text-iolite-shadow dark:text-iolite-light font-medium' : 'text-warm-500 hover:text-warm-800 dark:hover:text-warm-200'" :aria-selected="tab === entry.id" :data-test="`graph-opened-${entry.id}`" @click="show(entry.id)"><span :class="entry.icon" />{{ t(`graph.dock.${entry.id}`) }}</button>
+      <button v-for="entry in TABS" :key="entry.id" role="tab" class="px-2.5 h-7 rounded kt-text-caption flex items-center gap-1.5" :class="tab === entry.id ? 'bg-iolite/12 text-iolite-shadow dark:text-iolite-light font-medium' : 'text-warm-500 hover:text-warm-800 dark:hover:text-warm-200'" :aria-selected="tab === entry.id" :data-test="`graph-opened-${entry.id}`" @click="show(entry.id)"><span :class="entry.icon" />{{ t(`graph.dock.${entry.id}`) }}</button>
       <span class="flex-1" />
       <TextSizeButton class="w-7 h-7 rounded text-warm-400 hover:text-warm-700 dark:hover:text-warm-200" :place="PLACES[tab]" />
       <button class="i-carbon-close text-warm-400 hover:text-warm-700 dark:hover:text-warm-200" :title="t('graph.dock.close')" data-test="graph-opened-close" @click="view.closeNode(nodeId)" />

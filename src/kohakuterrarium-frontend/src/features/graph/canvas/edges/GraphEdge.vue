@@ -6,7 +6,7 @@
     </g>
     <path v-if="pulsing" :key="data.pulseAt" :d="geometry.path" class="kt-graph-pulse-edge" :style="{ stroke: color }" fill="none" />
     <EdgeLabelRenderer v-if="label">
-      <div class="nodrag nopan absolute pointer-events-none px-1.5 rounded text-[10px] leading-4 font-mono whitespace-nowrap kt-graph-edge-label" :class="labelClass" :style="labelStyle">
+      <div class="nodrag nopan absolute pointer-events-none px-1.5 rounded kt-graph-text-line leading-4 font-mono whitespace-nowrap kt-graph-edge-label" :class="labelClass" :style="labelStyle">
         {{ label }}
       </div>
     </EdgeLabelRenderer>

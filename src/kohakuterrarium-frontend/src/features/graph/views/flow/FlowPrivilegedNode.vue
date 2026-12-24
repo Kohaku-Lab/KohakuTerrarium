@@ -7,12 +7,12 @@
       <div class="flex-1 min-w-0 flex flex-col justify-center px-2.5">
         <div class="flex items-center gap-1.5 min-w-0">
           <span class="i-carbon-security text-xs text-iolite shrink-0" />
-          <span data-words class="text-[13px] font-semibold text-warm-800 dark:text-warm-100 truncate">{{ c.name }}</span>
+          <span data-words class="kt-graph-text-name font-semibold text-warm-800 dark:text-warm-100 truncate">{{ c.name }}</span>
           <GuestMark v-if="c.guest" data-words class="text-xs" />
           <span class="flex-1" />
           <button class="nodrag kt-graph-more" :title="t('graph.menu.more')" @click.stop="openMenu($event, id)"><span class="i-carbon-overflow-menu-horizontal" /></button>
         </div>
-        <div class="text-[11px] truncate">
+        <div class="kt-graph-text-line truncate">
           <span data-words :class="status.text">{{ statusText(c) }}</span
           ><span data-soft class="text-warm-400"> · {{ nameOfModel(c.model) || c.configName }}</span>
         </div>

@@ -33,7 +33,8 @@ import { NODE_SIZE, flowEndpoints } from "@/features/graph/model/layout/place/el
 
 const CHIP_ROW = 18
 const MAX_STAGE_WIDTH = 340
-const chipWidth = (text) => Math.ceil(text.length * 6 + 14)
+/** A chip of 11px mono text. */
+const chipWidth = (text) => Math.ceil(text.length * 6.6 + 14)
 
 /**
  * A stage card's size: one more row for privileged chips beside a room row,
