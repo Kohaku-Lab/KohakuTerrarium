@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import Depends, HTTPException
 
 from kohakuterrarium.api.auth import User, get_optional_user
 from kohakuterrarium.api.deps import get_service, resolve_request_session_dir
@@ -20,6 +20,7 @@ from kohakuterrarium.api.routes.persistence.resume.coordinator import (
     resume_coordinator,
     session_coordination_key,
 )
+from kohakuterrarium.api.routing import Router
 from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
 from kohakuterrarium.session.files import lasting_path, session_key
 from kohakuterrarium.session.resume.staged import sent_name
@@ -54,7 +55,7 @@ from kohakuterrarium.utils.file.look import file_key, is_dir, one_look
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
-router = APIRouter()
+router = Router()
 
 
 def _called(row: dict[str, Any]) -> dict[str, str]:
@@ -303,7 +304,7 @@ def _open_rows(
     folder = file_key(session_dir)
     waiting: list[dict[str, Any]] = []
     kept = kept_names(session_dir, but=live_paths)
-    entries = list(index.iter_entries())
+    entries = index.stored()
     _call_as_saved(live_rows, {str(one.get("name") or ""): one for one in entries})
     for indexed in entries:
         if indexed.get("conversation_open") is not True:

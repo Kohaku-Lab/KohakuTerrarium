@@ -3,7 +3,7 @@
 from pathlib import Path
 from typing import Any
 
-from fastapi import APIRouter, Depends
+from fastapi import Depends
 
 from kohakuterrarium.api._io_executor import run_in_io_executor
 from kohakuterrarium.api.auth.dependencies import may_change_host
@@ -11,12 +11,13 @@ from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.routes.catalog.bring import offered_there
 from kohakuterrarium.api.routes.catalog.elsewhere import HOST_NODE
+from kohakuterrarium.api.routing import Router
 from kohakuterrarium.studio.catalog.packages.scan import (
     dedupe_dirs,
     scan_creatures_in_dirs,
 )
 
-router = APIRouter()
+router = Router()
 
 # Startup configuration remains replaceable so rescans can change search roots.
 _creatures_dirs: list[Path] = []

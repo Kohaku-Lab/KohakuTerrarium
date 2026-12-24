@@ -11,9 +11,7 @@
     <div v-else class="flex flex-col gap-6">
       <SettingsGroup v-for="group in groups" :key="group.type" :title="`${group.type} · ${group.items.length}`" data-test="v2-settings-extensions">
         <SettingsRow v-for="p in group.items" :key="`${p.name}:${p.path || ''}`" :title="p.name" :hint="p.description || ''">
-          <template v-if="p.path" #detail
-            ><p class="kt-text-caption mt-1 font-mono text-warm-400 truncate" :title="p.path">{{ p.path }}</p></template
-          >
+          <template v-if="p.path" #detail><PathText class="kt-text-caption mt-1 font-mono text-warm-400" :path="p.path" /></template>
           <span v-if="p.source" class="font-mono kt-text-caption text-warm-500">{{ p.source }}</span>
         </SettingsRow>
       </SettingsGroup>
@@ -25,6 +23,7 @@
 <script setup>
 import { computed, onMounted, ref } from "vue"
 
+import PathText from "@/design/PathText.vue"
 import { errorText } from "@/features/session/model/settings/settingsModel"
 import { useV2T } from "@/features/session/model/v2Strings"
 import SectionShell from "@/features/session/settings/SectionShell.vue"

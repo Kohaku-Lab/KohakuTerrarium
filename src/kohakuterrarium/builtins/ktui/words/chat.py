@@ -949,6 +949,20 @@ WORDS = {
         "이 세션에서 {tool} 항상 허용",
         "{tool} in dieser Sitzung immer erlauben",
     ),
+    "all browser tools": (
+        "所有瀏覽器工具",
+        "所有浏览器工具",
+        "すべてのブラウザーツール",
+        "모든 브라우저 도구",
+        "Alle Browser-Werkzeuge",
+    ),
+    "all computer tools": (
+        "所有電腦工具",
+        "所有电脑工具",
+        "すべてのコンピューターツール",
+        "모든 컴퓨터 도구",
+        "Alle Computer-Werkzeuge",
+    ),
     "Always allow {tool} in this run": (
         "這次執行都允許 {tool}",
         "这次执行都允许 {tool}",

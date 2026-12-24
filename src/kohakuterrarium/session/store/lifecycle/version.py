@@ -69,17 +69,19 @@ def archive_family(path: str | Path) -> list[tuple[int | None, Path]]:
     source = coerce_fs_path(path)
     name = os.path.normcase(source.name)
     bare = source.with_name(lasting_path(name))
-    pattern = re.compile(re.escape(bare.name) + r"(?:[.-]v([0-9]+))?$")
+    folder, start = bare.parent, bare.name
+    pattern = re.compile(re.escape(start) + r"(?:[.-]v([0-9]+))?$")
     try:
-        entries = list(bare.parent.iterdir())
+        entries = os.listdir(folder)
     except FileNotFoundError:
         return []
     result = []
-    for candidate in entries:
-        match = pattern.fullmatch(os.path.normcase(candidate.name))
-        if match:
+    for entry in entries:
+        name = os.path.normcase(entry)
+        # A folder has thousands of files, and hardly any of this session.
+        if name.startswith(start) and (match := pattern.fullmatch(name)):
             suffix = int(match[1]) if match[1] is not None else None
-            result.append((suffix, candidate))
+            result.append((suffix, folder / entry))
     return result
 
 

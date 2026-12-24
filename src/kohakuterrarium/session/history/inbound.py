@@ -4,6 +4,8 @@
 RESTARTED = "server_restart"
 # The trigger whose notice tells that a model's service answers again.
 SERVICE_BACK = "service_back"
+# The trigger whose notice tells that the user gave the creature its screen back.
+SCREEN_RETURNED = "screen_returned"
 # The source of an input that is this note, in sessions of earlier versions.
 _RESTART_SOURCE = "resume"
 

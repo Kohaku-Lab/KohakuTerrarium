@@ -37,6 +37,9 @@ from kohakuterrarium.studio.persistence.moved import note_home
 from kohakuterrarium.terrarium.config import is_recipe
 from kohakuterrarium.utils.config_dir import config_dir
 from kohakuterrarium.utils.cpp_runtime import missing_cpp_runtime
+from kohakuterrarium.utils.install.health import faults
+from kohakuterrarium.utils.install.words import say as say_install
+from kohakuterrarium.utils.install.trouble import fault_lines, repair_lines
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -79,7 +82,9 @@ def _compiled_packages() -> str:
         except ImportError as exc:
             broken.append(f"{name}: {exc}")
     if broken:
-        raise ImportError("; ".join([*broken, *filter(None, [missing_cpp_runtime()])]))
+        raise ImportError(
+            "; ".join([*broken, *filter(None, [missing_cpp_runtime(say_install)])])
+        )
     return ", ".join(loaded)
 
 
@@ -155,6 +160,10 @@ def doctor_cli(
 
     run(say("libraries of packages"), _package_libraries)
 
+    found = faults()
+    own = say("libraries of KT")
+    results.append((own, not found, "; ".join(fault_lines(found))))
+
     # Shim status is informational and never raises for missing installations.
     run(say("terminal shims"), shims_summary)
     run(say("desktop window"), describe_native_window)
@@ -227,6 +236,9 @@ def doctor_cli(
 
     if several := several_lines():
         print("\n".join([f" ! {several[0]}", *several[1:]]))
+
+    if found:
+        print("\n".join(["", *repair_lines(found)]))
 
     print()
     print("\n".join(open_things_lines()))

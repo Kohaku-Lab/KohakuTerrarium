@@ -11,12 +11,13 @@ from pathlib import Path
 from urllib.parse import quote
 
 import yaml
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import Depends, HTTPException, Request, Response
 from pydantic import BaseModel
 
 from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
 from kohakuterrarium.api.deps import get_service, resolve_request_session_dir
 from kohakuterrarium.api.link.keys import LinkKeys
+from kohakuterrarium.api.routes.persistence.coming_rows import is_restoring
 from kohakuterrarium.api.routes.persistence.resume.coordinator import (
     conversation_coordination_key,
     detachable,
@@ -24,6 +25,7 @@ from kohakuterrarium.api.routes.persistence.resume.coordinator import (
 )
 from kohakuterrarium.api.routes.sessions_v2._helpers import resolve_creature_id
 from kohakuterrarium.api.routes.sessions_v2.start_there import Bringer
+from kohakuterrarium.api.routing import Router
 from kohakuterrarium.api.schemas import (
     AgentCreate,
     CreatureAdd,
@@ -48,10 +50,13 @@ from kohakuterrarium.terrarium.multi_node.service import (
 )
 from kohakuterrarium.terrarium.service.service import TerrariumService
 
-router = APIRouter()
+router = Router()
 
 # Workers that did not answer the list: percent-encoded names, comma-separated.
 UNANSWERED_NODES_HEADER = "X-KT-Unanswered-Nodes"
+
+# How long a request waits for a session that comes back after a restart.
+COMING_SECONDS = 20.0
 
 
 class CreaturePayload(BaseModel):
@@ -422,13 +427,25 @@ async def list_active_sessions(
 
 @router.get("/{session_id}")
 async def get_active_session(
-    session_id: str, service: TerrariumService = Depends(get_service)
+    session_id: str,
+    request: Request,
+    service: TerrariumService = Depends(get_service),
 ):
-    """Return one unified session by graph or creature identifier."""
-    try:
-        return await active_session_row(service, session_id)
-    except KeyError as e:
-        raise HTTPException(404, error_text(e))
+    """Return one unified session by graph or creature identifier.
+
+    While the sessions of the last run come back, one that is not there yet is waited
+    for, up to ``COMING_SECONDS``.
+    """
+    ends = asyncio.get_running_loop().time() + COMING_SECONDS
+    while True:
+        # Asked first: it may have come back between the two.
+        coming = is_restoring(request.app)
+        try:
+            return await active_session_row(service, session_id)
+        except KeyError as e:
+            if not coming or asyncio.get_running_loop().time() > ends:
+                raise HTTPException(404, error_text(e))
+        await asyncio.wait({request.app.state.restore_task}, timeout=0.1)
 
 
 @router.get("/{session_id}/away")

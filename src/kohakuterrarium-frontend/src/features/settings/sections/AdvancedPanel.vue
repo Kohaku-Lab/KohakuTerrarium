@@ -15,12 +15,10 @@
         </thead>
         <tbody>
           <tr v-for="f in files" :key="f.name" class="border-t border-warm-100 dark:border-warm-800 align-middle">
-            <td class="px-3 py-2 font-mono" :class="isCompact ? '' : 'w-full max-w-0 min-w-40'">
+            <td class="px-3 py-2 font-mono" :class="isCompact ? '' : 'w-full max-w-0 min-w-36'">
               {{ f.name }}
               <span v-if="isCompact" class="block kt-text-caption text-warm-400 break-all">{{ f.path }}</span>
-              <span v-else class="block text-warm-400 text-left truncate [direction:rtl]" :title="f.path"
-                ><bdi>{{ f.path }}</bdi></span
-              >
+              <PathText v-else class="text-warm-400" :path="f.path" />
               <span v-if="isCompact && !f.exists" class="block kt-text-caption text-warm-400 font-sans">{{ t("advanced.notExist") }}</span>
             </td>
             <td v-if="!isCompact" class="advanced-more px-3 py-2">{{ f.kind }}</td>
@@ -45,7 +43,7 @@
     <el-dialog v-model="editorOpen" :title="t('advanced.editTitle', { name: editing?.name || '' })" width="800px" :close-on-click-modal="false" :before-close="onDialogClose">
       <div v-if="editorLoading" class="py-8 text-center text-secondary">{{ t("common.loading") }}</div>
       <template v-else>
-        <p class="kt-text-caption text-warm-400 mb-2 font-mono truncate">{{ editing?.path }}</p>
+        <PathText class="kt-text-caption text-warm-400 mb-2 font-mono" :path="editing?.path" />
         <el-input v-model="editorContent" type="textarea" :rows="22" class="font-mono" @input="dirty = true" />
         <p v-if="saveError" class="kt-text-caption text-coral mt-2">{{ saveError }}</p>
         <p v-if="!editing?.exists" class="kt-text-caption text-amber-shadow dark:text-amber-light mt-2">
@@ -67,6 +65,7 @@
 import { ref } from "vue"
 import { ElMessage } from "element-plus"
 
+import PathText from "@/design/PathText.vue"
 import { settingsAPI } from "@/platform/api/api"
 import { dateText } from "@/platform/time/dateText"
 import { useDensity } from "@/platform/device/useDensity"

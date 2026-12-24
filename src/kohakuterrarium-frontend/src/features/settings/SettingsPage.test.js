@@ -346,7 +346,7 @@ describe("SettingsPage model presets", () => {
     settingsAPI.getKeys.mockResolvedValue({
       providers: [{ provider: "openai", has_key: true, available: true }],
     })
-    await keys.get("input").trigger("keyup", { key: "Enter" })
+    await keys.get("input").trigger("keydown", { key: "Enter" })
     await flushPromises()
     expect(settingsAPI.saveKey).toHaveBeenCalledWith("openai", "test-only-key", "_host")
     expect(keys.text()).toContain("settings.oauth.configured")
@@ -438,8 +438,8 @@ describe("SettingsPage model presets", () => {
       providers: [{ provider: "gemini", has_key: true, available: true }],
     })
     // A second Enter while the reload is pending must not save again.
-    await keys.get("input").trigger("keyup", { key: "Enter" })
-    await keys.get("input").trigger("keyup", { key: "Enter" })
+    await keys.get("input").trigger("keydown", { key: "Enter" })
+    await keys.get("input").trigger("keydown", { key: "Enter" })
     await flushPromises()
     expect(settingsAPI.saveKey).toHaveBeenCalledTimes(1)
     expect(keys.find("input").exists()).toBe(false)

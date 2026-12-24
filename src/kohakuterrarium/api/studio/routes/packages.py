@@ -10,10 +10,11 @@ shown in the Studio UI. Reuses the existing
 
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import Depends, HTTPException
 
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.routes.catalog.elsewhere import HOST_NODE, ask_catalog
+from kohakuterrarium.api.routing import Router
 from kohakuterrarium.packages.locations import get_package_root
 from kohakuterrarium.packages.manifest import _load_manifest
 from kohakuterrarium.packages.walk import get_package_modules
@@ -22,7 +23,7 @@ from kohakuterrarium.studio.catalog.packages.packages import (
     list_missing_packages,
 )
 
-router = APIRouter()
+router = Router()
 
 
 # These manifest keys map directly to discovery endpoints. ``skills`` remains

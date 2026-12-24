@@ -50,6 +50,7 @@ from kohakuterrarium.api.remote_access.control import ControlMiddleware
 from kohakuterrarium.api.remote_access.manager import RemoteAccess
 from kohakuterrarium.api.remote_access.pages.gate import PageGateMiddleware
 from kohakuterrarium.api.remote_access.routes import router as remote_access_router
+from kohakuterrarium.api.routing import Api
 from kohakuterrarium.api.static_assets import HashedAssets
 from kohakuterrarium.api.symbionts.keeper import SymbiontKeeper
 from kohakuterrarium.laboratory.host_token import load_or_make_host_token
@@ -259,7 +260,7 @@ def create_app(
             the host uses the token it made at its first start.
     """
     _install_access_log_filter()
-    app = FastAPI(
+    app = Api(
         title="KohakuTerrarium API",
         description="HTTP API for managing agents and terrariums",
         version=__version__,

@@ -10,6 +10,8 @@ import datetime as _dt
 import json
 import re
 import shutil
+import subprocess
+import sys
 from pathlib import Path
 
 from kohakuterrarium.launcher.feeds import current_py_abi_tag
@@ -28,6 +30,8 @@ from kohakuterrarium.launcher.pointer import (
     write_active_pointer,
 )
 from kohakuterrarium.launcher.versions import version_key
+
+COMPILE_SECONDS = 300
 
 
 class TreeOpError(RuntimeError):
@@ -179,6 +183,28 @@ def smoke_test_tree(version_root: Path) -> str:
     return "<no-version>"
 
 
+def compile_release(version_root: Path) -> None:
+    """Write the bytecode of a release, so that its first start does not wait for it.
+
+    Only where this process is a Python that can be started; Python itself writes what
+    is missing.
+    """
+    if not Path(sys.executable or "").stem.lower().startswith("python"):
+        return
+    modules = site_packages_dir(version_root)
+    try:
+        subprocess.run(
+            [sys.executable, "-m", "compileall", "-qq", "-j4", str(modules)],
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            timeout=COMPILE_SECONDS,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+    except (OSError, subprocess.SubprocessError) as e:
+        get_logger().warning("tree_ops: no bytecode for %s: %s", modules, e)
+
+
 def gc_old_versions(*, keep: int, always_keep: set[str]) -> list[str]:
     """Delete old releases while retaining required and recent versions.
 
@@ -252,6 +278,7 @@ __all__ = [
     "highest_runnable",
     "runs_here",
     "smoke_test_tree",
+    "compile_release",
     "gc_old_versions",
     "revert_active_pointer",
     "active_install_path",

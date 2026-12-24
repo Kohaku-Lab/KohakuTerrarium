@@ -17,7 +17,7 @@
         <span class="min-w-0 flex-1">
           <span class="block kt-text-body font-medium text-warm-800 dark:text-warm-100 truncate">{{ r.name }}</span>
           <span v-if="r.description" class="kt-text-caption text-warm-500 line-clamp-2">{{ r.description }}</span>
-          <span class="block kt-text-micro font-mono text-warm-400 truncate">{{ r.path }}</span>
+          <PathText class="kt-text-micro font-mono text-warm-400" :path="r.path" />
           <span v-if="r.from_here" class="block kt-text-caption text-warm-500" :data-test="`add-brings-${r.name}`">{{ it(r.installs ? "machine.brings.package" : "machine.brings.creature", { package: r.installs, machine: onNode }) }}</span>
         </span>
       </button>
@@ -28,6 +28,7 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
 
+import PathText from "@/design/PathText.vue"
 import { useV2T } from "@/features/session/model/v2Strings"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { configAPI } from "@/platform/api/api"
