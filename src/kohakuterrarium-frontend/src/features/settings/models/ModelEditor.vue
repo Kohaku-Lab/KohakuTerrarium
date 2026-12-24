@@ -30,8 +30,8 @@
       <SettingsGroup :title="t('settings.models.usual.title')" :description="t('settings.models.usual.hint')">
         <SettingsRow v-for="{ group, chosen, silent } in usual" :key="group.name" :title="groupTitle(group.name)" :data-usual="group.name">
           <div class="flex flex-wrap justify-end max-md:justify-start gap-1" role="group" :aria-label="groupTitle(group.name)">
-            <button v-if="!silent" type="button" class="chip" :class="chipClass(chosen === '')" :aria-pressed="chosen === ''" @click="pickUsual(group, '')">{{ t("settings.models.usual.none") }}</button>
-            <button v-for="option in group.options" :key="option.name" type="button" class="chip" :class="chipClass(chosen === option.name)" :aria-pressed="chosen === option.name" :data-usual-option="option.name" @click="pickUsual(group, option.name)">{{ option.name }}</button>
+            <button v-if="!silent" type="button" class="chip kt-text-body md:!h-7 md:!px-2.5" :class="chipClass(chosen === '')" :aria-pressed="chosen === ''" @click="pickUsual(group, '')">{{ t("settings.models.usual.none") }}</button>
+            <button v-for="option in group.options" :key="option.name" type="button" class="chip kt-text-body md:!h-7 md:!px-2.5" :class="chipClass(chosen === option.name)" :aria-pressed="chosen === option.name" :data-usual-option="option.name" @click="pickUsual(group, option.name)">{{ option.name }}</button>
           </div>
         </SettingsRow>
         <SettingsRow :title="t('settings.models.field.context')" :hint="contextWindow ? t('settings.models.contextWindow', { size: formatContext(contextWindow) }) : ''" :status="contextOver ? t('settings.models.contextOver', { size: formatContext(contextWindow) }) : ''" tone="warn">

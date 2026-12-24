@@ -27,8 +27,8 @@
             <span v-else-if="row.name && row.name !== row.id" class="block truncate kt-text-caption font-mono text-warm-500">{{ row.id }}</span>
             <span v-if="row.reasoning_levels?.length" class="flex flex-wrap items-center gap-1" :title="row.reasoning_levels.join(', ')" data-reasoning-levels>
               <span class="kt-text-caption text-warm-500 mr-0.5">{{ t("discovery.reasoning") }}</span>
-              <span v-for="level in row.reasoning_levels.slice(0, LEVELS_SHOWN)" :key="level" class="px-1.5 rounded border border-warm-200 dark:border-warm-700 text-[10px] leading-4 font-mono text-warm-600 dark:text-warm-300" data-reasoning-level>{{ level }}</span>
-              <span v-if="row.reasoning_levels.length > LEVELS_SHOWN" class="text-[10px] text-warm-500">+{{ row.reasoning_levels.length - LEVELS_SHOWN }}</span>
+              <span v-for="level in row.reasoning_levels.slice(0, LEVELS_SHOWN)" :key="level" class="px-1.5 rounded border border-warm-200 dark:border-warm-700 kt-text-micro leading-4 font-mono text-warm-600 dark:text-warm-300" data-reasoning-level>{{ level }}</span>
+              <span v-if="row.reasoning_levels.length > LEVELS_SHOWN" class="kt-text-micro text-warm-500">+{{ row.reasoning_levels.length - LEVELS_SHOWN }}</span>
             </span>
           </span>
           <span v-if="row.context_window || row.max_context" class="shrink-0 kt-text-caption text-warm-500" data-context>{{ t("settings.models.metaContext", { size: formatCount(row.context_window || row.max_context) }) }}</span>

@@ -19,8 +19,8 @@
     <!-- Two columns: the list stays beside the open model. -->
     <template v-else>
       <header class="px-8 pt-6 pb-4">
-        <h2 class="kt-section-title text-lg font-semibold text-warm-800 dark:text-warm-100">{{ title }}</h2>
-        <p v-if="hint" class="mt-1 text-sm text-warm-500 leading-relaxed">{{ hint }}</p>
+        <h2 class="kt-section-title kt-text-title font-semibold text-warm-800 dark:text-warm-100">{{ title }}</h2>
+        <p v-if="hint" class="mt-1 kt-text-body text-warm-500 leading-relaxed">{{ hint }}</p>
       </header>
       <div v-if="ready" class="px-8 pb-4"><ModelsInUse :in-use="inUse" :models="models.presets.value" /></div>
       <div v-if="ready" class="flex-1 min-h-0 flex border-t border-[var(--v2-line)]">
