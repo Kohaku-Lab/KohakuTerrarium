@@ -38,7 +38,7 @@ from kohakuterrarium.computer.steps.check import checked_region, checked_steps
 from kohakuterrarium.computer.steps.kinds import STOP
 from kohakuterrarium.computer.steps.reading import in_reading_order
 from kohakuterrarium.computer.steps.run import StepReport, StepRun, StepStopped
-from kohakuterrarium.screen.control import USER, Control
+from kohakuterrarium.screen.control import USER, USER_HOLDS, Control
 from kohakuterrarium.screen.steps import Steps
 
 # The part of the screen around a point that must still look the same.
@@ -56,7 +56,6 @@ STARTS_NEW = "the user has deleted this desktop; the next call starts a new, emp
 # What the user can do on the live picture.
 INPUTS = frozenset({"click", "move", "down", "up", "drag", "scroll", "key", "type"})
 
-USER_HOLDS = "you have the control of the screen"
 USED = "The user has worked on this screen since your last call."
 
 

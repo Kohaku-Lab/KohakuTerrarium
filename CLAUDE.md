@@ -628,6 +628,9 @@ src/kohakuterrarium/
 │   # Operators: a >> b (sequence), a & b (parallel), a | b (fallback), a * N (retry)
 │   # Imported by user code only: nothing inside the framework imports it.
 │
+├── screen/                   # A creature's desktop or browser, live for the user: control
+│                             #   (who has it), steps (what goes on), panel, source protocol
+│
 ├── mcp/                      # Model Context Protocol client integration
 │   ├── client.py             # MCPClientManager, MCPServerConfig, MCPServerInfo
 │   └── tools.py              # Six meta-tools: mcp_list / mcp_call / mcp_{list_resources,read_resource,connect,disconnect}

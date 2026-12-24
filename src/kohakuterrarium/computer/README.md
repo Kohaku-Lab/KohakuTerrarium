@@ -10,9 +10,7 @@ chosen places, for every creature. Without a place no creature has the tools.
 | `places/known.py` | the places of this version |
 | `places/holds.py` | who has a place that exists once for the whole computer |
 | `steps/` | reading, checking and doing a list of steps; conditions |
-| `session/session.py` | one creature at one desk: `look`, `do`, stopping and starting over |
-| `session/control.py` | who has mouse and keyboard, the user or the creature |
-| `session/panel.py` | the user's side: live picture, take-over, input |
+| `session/session.py` | one creature at one desk: `look`, `do`, stopping and starting over; a screen of [`screen/`](../screen/README.md) for the user |
 | `desks.py` | the desks that are kept, whose they are now, and deleting those of a session |
 | `linux/` | the Linux screen; `hand/` runs beside it, `system/` is the recipe of the desktop; the places are `docker/`, `wsl/` and `direct/` |
 | `android/` | virtual phones; `sdk/` gets Google's programs, `phone/` starts, copies and reaches the phones, `hand/` has mouse and keyboard |

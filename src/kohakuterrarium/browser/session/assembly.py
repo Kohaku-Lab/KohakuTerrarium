@@ -15,6 +15,7 @@ from kohakuterrarium.browser.session.lifecycle import (
     ProxyFactory,
     SessionLifecycleMixin,
 )
+from kohakuterrarium.browser.session.live import SessionLiveMixin
 from kohakuterrarium.browser.session.navigation import SessionNavigationMixin
 from kohakuterrarium.browser.session.observing import SessionObserveMixin
 from kohakuterrarium.browser.session.reading import SessionReadMixin
@@ -34,6 +35,7 @@ class BrowserSession(
     SessionCaptureMixin,
     SessionTabsMixin,
     SessionReadMixin,
+    SessionLiveMixin,
 ):
     """One agent's browser: lazy launch, FIFO lock, bounded calls, terminal close.
 
@@ -65,6 +67,7 @@ class BrowserSession(
         self.settle_grace = settle_grace
         self.close_timeout = close_timeout
         self._init_observe()
+        self._init_live()
         if downloads_dir is not None and not callable(downloads_dir):
             downloads_dir = Path(downloads_dir)
         self._init_lifecycle(

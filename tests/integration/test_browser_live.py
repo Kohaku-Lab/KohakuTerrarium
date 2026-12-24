@@ -1,0 +1,229 @@
+"""Integration test for ``screen/`` with a browser: the user watches a creature's browser.
+
+A real :class:`Terrarium` runs a creature with the ``browser`` plugin, and the user is
+at the node stream behind the panel, as the web page is. The sites are a loopback
+server, the browser a real Chromium; the LLM is the only seam.
+
+Skips when Playwright or its Chromium is missing.
+"""
+
+import asyncio
+import io
+
+import pytest
+from PIL import Image
+
+from kohakuterrarium.browser.errors import BrowserUnavailableError
+from kohakuterrarium.studio.node import operations
+from kohakuterrarium.terrarium import Terrarium
+from kohakuterrarium.terrarium.service.service import LocalTerrariumService
+from tests.helpers.browser_site import FixtureSite, browsers_env
+from tests.integration.test_browser import LIMIT_S, Creature, StepLLM, ref_of, within
+
+pytestmark = [pytest.mark.xdist_group("browser"), pytest.mark.timeout(120)]
+
+CONFIG = """\
+name: surfer
+system_prompt: You look things up.
+controller:
+  model: scripted
+  tool_format: native
+input:
+  type: none
+output:
+  type: stdout
+plugins:
+  - name: browser
+    options:
+      allow_loopback: true
+      idle_close_s: 1
+      secrets:
+        pw: {{env: KT_T_SITE_PW, origins: ["http://127.0.0.1:{port}"]}}
+"""
+SECRET = "site-secret-7731"
+FORM = """<!doctype html><title>Sign in</title>
+<style>* {{ margin: 0; box-sizing: border-box }} body > * {{ position: absolute; left: 0;
+width: 300px; height: 50px }}</style><body style="background: rgb(250, 250, 250)">
+<input id="name" aria-label="Name" style="top: 0">
+<input id="pass" type="password" aria-label="Password" style="top: 100px">
+<select id="kind" aria-label="Kind" style="top: 200px"
+ onchange="document.body.style.background = 'rgb(0, 160, 0)'">
+<option>Guest<option>Member</select>
+<button style="top: 300px" onclick="this.textContent = confirm('Send it?') ? 'Sent' : 'Kept'"
+>Send</button>
+<button style="top: 400px" ondblclick="document.title = 'Twice'">Rename</button>"""
+
+
+class Watcher:
+    """The user's page: the newest state, and the pictures that came."""
+
+    def __init__(self, stream) -> None:
+        self.stream = stream
+        self.state: dict = {}
+        self.pictures: list[Image.Image] = []
+
+    async def until(self, holds, what: str):
+        """Read on until ``holds(state)``; that state."""
+        async with asyncio.timeout(LIMIT_S):
+            while not (self.state and holds(self.state)):
+                await self._read(what)
+        return self.state
+
+    async def picture(self, holds, what: str) -> Image.Image:
+        """Read on until the newest picture looks as ``holds`` says; that picture."""
+        async with asyncio.timeout(LIMIT_S):
+            while not (self.pictures and holds(self.pictures[-1])):
+                await self._read(what)
+        return self.pictures[-1]
+
+    async def _read(self, what: str) -> None:
+        frame = await anext(self.stream, None)
+        assert frame is not None, f"the stream ended before {what}"
+        if frame["type"] == "state":
+            assert "error" not in frame, frame["error"]
+            self.state = frame
+        elif frame["type"] == "frame":
+            picture = Image.open(io.BytesIO(frame["jpeg"])).convert("RGB")
+            self.pictures.append(picture)
+            await self.stream.send({"type": "shown"})
+
+    async def do(self, kind: str, **step) -> None:
+        await self.stream.send({"type": "input", "step": {"do": kind, **step}})
+
+    async def click(self, y: int) -> None:
+        for kind in ("down", "up"):
+            await self.do(kind, x=100, y=y, button="left")
+
+
+def near(color, wanted) -> bool:
+    return all(abs(one - other) < 12 for one, other in zip(color, wanted))
+
+
+async def test_the_user_watches_a_browser_works_in_it_and_takes_it_over(
+    tmp_path, monkeypatch
+):
+    """the user opens it before the creature did → goes to a site → fills in a form, with a
+    password field and a list named beside the picture → a dialog → a double click → a
+    second tab → the creature is told and works on, its steps named without what it
+    types → the user takes over in the middle, which ends the list → gives back → watched
+    it stays open, unwatched it closes by itself."""
+    pytest.importorskip("playwright.async_api")
+    for name, value in {**browsers_env(), "KT_T_SITE_PW": SECRET}.items():
+        monkeypatch.setenv(name, value)
+    monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path / "home"))
+    operations.load()
+    site = FixtureSite()
+    site.html("/form", FORM.replace("{{", "{").replace("}}", "}"))
+    folder, work = tmp_path / "creature", tmp_path / "work"
+    folder.mkdir()
+    work.mkdir()
+    (folder / "config.yaml").write_text(CONFIG.format(port=site.port))
+    llm = StepLLM()
+    engine = Terrarium()
+    host = await engine.add_creature(str(folder), llm=llm, pwd=str(work))
+    creature = Creature(host.agent, llm)
+    session = host.agent.plugins.get_plugin("browser").session
+    try:
+        assert host.get_status()["screens"] == ["browser"]
+        try:
+            await within(session.viewer(), "the first start")
+        except BrowserUnavailableError as exc:
+            pytest.skip(f"no Chromium for Playwright: {exc}")
+        await session.close_browser()
+
+        # The browser opens for the user, who asks for pictures of the size of the panel.
+        stream = await LocalTerrariumService(engine).node_stream(
+            "attach.screen",
+            {"creature_id": host.creature_id, "place": "browser"},
+            creature=host.creature_id,
+        )
+        assert stream.setup == {"place": "browser", "places": ["browser"]}
+        user = Watcher(stream)
+        await user.until(lambda now: not now["running"], "it was closed")
+        await stream.send({"type": "view", "fit": [640, 400]})
+        await stream.send({"type": "start"})
+        await user.until(lambda now: now["running"], "it runs")
+        await user.do("go", url=site.url("/form"))
+        await user.until(lambda now: now["tabs"][0]["title"] == "Sign in", "the site")
+        shown = await user.picture(
+            lambda one: near(one.getpixel((400, 300)), [250] * 3), "it"
+        )
+        assert shown.size == (640, 400)
+
+        # Fields that need more than the picture are named.
+        await user.click(20)
+        await user.do("type", text="Grace")
+        assert (await user.until(lambda now: now["in_passing"], "use"))["field"] is None
+        await user.click(120)
+        await user.until(lambda now: now["field"] == {"kind": "password"}, "a password")
+        await user.click(220)
+        now = await user.until(
+            lambda now: (now["field"] or {}).get("kind") == "select", "a list"
+        )
+        assert now["field"]["choices"] == ["Guest", "Member"]
+        await user.do("choose", index=1)
+        await user.picture(
+            lambda one: near(one.getpixel((400, 300)), (0, 160, 0)), "green"
+        )
+
+        # A dialog of the page stands beside the picture until it is answered.
+        await user.click(320)
+        now = await user.until(lambda now: now["dialog"], "a dialog")
+        assert now["dialog"]["message"] == "Send it?"
+        await user.do("answer", accept=True)
+        await user.until(lambda now: not now["dialog"], "the answer")
+        for _ in range(2):
+            await user.click(420)
+        await user.until(
+            lambda now: now["tabs"][0]["title"] == "Twice", "a double click"
+        )
+        await user.do("new_tab")
+        now = await user.until(lambda now: len(now["tabs"]) == 2, "a second tab")
+        assert now["tab"] == "t3" and now["tabs"][0]["id"] == "t2"
+        await user.do("close_tab", id="t3")
+        await user.until(lambda now: now["tab"] == "t2", "the first tab again")
+
+        # The creature gets the page as the user left it, and hears of that.
+        await stream.send({"type": "give_back"})
+        page = await creature.call("browser_snapshot")
+        assert "The user has worked in this browser" in page
+        assert 'button "Sent"' in page and "Grace" in page
+        name, secret = ref_of(page, "textbox", "Name"), ref_of(
+            page, "textbox", "Password"
+        )
+
+        # Its steps are named, without what it types; taking over ends the list.
+        actions = [
+            {"kind": "type", "ref": name, "text": "Hopper"},
+            {"kind": "type", "ref": secret, "secret": "pw"},
+            {"kind": "wait", "seconds": 2},
+            {"kind": "click", "ref": ref_of(page, "button", "Rename")},
+        ]
+        working = asyncio.create_task(creature.call("browser_act", actions=actions))
+        now = await user.until(
+            lambda now: (now["step"] or {}).get("kind") == "wait", "a wait"
+        )
+        assert now["doing"] and now["past"][-2:] == [
+            {"kind": "type", "target": "Name", "length": 6},
+            {"kind": "type", "target": "Password"},
+        ]
+        assert "Hopper" not in str(now) and SECRET not in str(now)
+        await stream.send({"type": "take"})
+        await user.until(lambda now: now["holder"] == "user", "taking over")
+        ended = await within(working, "the list ends")
+        assert "not started: the user took over the browser" in ended
+        looking = asyncio.create_task(creature.call("browser_snapshot"))
+        await user.until(lambda now: now["waiting"], "the next call waits")
+        await stream.send({"type": "give_back"})
+        assert 'button "Rename"' in await within(looking, "it goes on")
+
+        # Watched it stays open; once nobody looks, it closes by itself.
+        await asyncio.sleep(1.5)
+        assert session.running
+        await stream.aclose()
+        async with asyncio.timeout(LIMIT_S):
+            while session.running:
+                await asyncio.sleep(0.05)
+    finally:
+        await engine.shutdown()
+        site.close()

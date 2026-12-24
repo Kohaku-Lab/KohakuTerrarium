@@ -90,6 +90,20 @@ class DownloadDriver(Protocol):
         """Stop a download the session refuses to keep."""
 
 
+class CastDriver(Protocol):
+    """The pictures of one tab, one whenever something was drawn."""
+
+    quality: int
+
+    async def start(self, fit: tuple[int, int] | None, quality: int) -> bytes | None:
+        """The tab as it is now, as a JPEG within ``fit``; the next ones are like it."""
+
+    async def next(self, wait: float) -> bytes | None:
+        """The newest picture not given yet, once there is one within ``wait`` seconds."""
+
+    async def close(self) -> None: ...
+
+
 class PageDriver(Protocol):
     """One tab."""
 
@@ -97,6 +111,14 @@ class PageDriver(Protocol):
     def url(self) -> str: ...
 
     def is_closed(self) -> bool: ...
+
+    async def cast(self) -> CastDriver: ...
+
+    async def by_hand(self, step: dict[str, Any]) -> None:
+        """Do one input of the user's mouse or keyboard, checked by ``live.inputs``."""
+
+    async def let_go(self) -> None:
+        """Release the mouse button that :meth:`by_hand` left pressed."""
 
     async def set_viewport(self, size: tuple[int, int]) -> None:
         """Give the page another width and height, in CSS pixels."""
