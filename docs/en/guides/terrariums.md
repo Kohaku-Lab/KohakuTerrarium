@@ -157,14 +157,20 @@ In ktui, a channel is one of the conversations: `alt+↑` and `alt+↓` step to 
 ## Running a terrarium
 
 ```bash
-kt run @kt-biome/terrariums/swe_team --mode tui
+kt-ui @kt-biome/terrariums/swe_team
 ```
 
-`kt run` takes a recipe wherever it takes a creature: a folder with a
-`terrarium.yaml`, the recipe file itself, or a package reference.
+[ktui](ktui.md) shows the whole team: every creature and every channel is a
+conversation, and `alt+↑` and `alt+↓` step through them. What you write in a
+channel is sent on it as `human`: that is how you hand a team without a root its
+first task. The Graph page (`alt+2`) shows who sends and listens where. To start
+a team on the web page, use **New session**.
 
-- `--mode tui|cli|ktui`: the interface. Give one to see and
-  talk to the whole team. Without `--mode`, typed lines go to the root, and only
+`kt-ui` and `kt run` take a recipe wherever they take a creature: a folder with a
+`terrarium.yaml`, the recipe file itself, or a package reference. `kt run` is for
+scripts and for teams nobody watches:
+
+- `--mode ktui|tui|cli`: the interface. Without `--mode`, typed lines go to the root, and only
   in a terminal when no member has a trigger or a startup prompt; a team woken by
   a Discord bot or a timer can run without a terminal
 - `--llm <profile>`: override for every creature
@@ -172,12 +178,9 @@ kt run @kt-biome/terrariums/swe_team --mode tui
 - `--add <creature>` / `--channel <name>`: add members and channels to the
   recipe's graph for this run
 
-With `--mode tui` you get one tab per creature (the root, or else the first
-creature, opens first) and one `#channel` tab per channel. A channel tab shows
-the traffic live, and what you type there is sent on that channel as `human`:
-that is how you hand a team without a root its first task. `/channels` lists
-what the focused creature listens to and can send to. `--mode cli` mounts the
-root, or the first creature, in the inline CLI.
+`/channels` lists what the creature you are talking to listens to and can send
+to. `--mode tui` and `--mode cli` are the older front ends, see
+[CLI multi-creature](cli-multi-creature.md).
 
 ## Privileged node (`root:`) pattern
 
@@ -324,8 +327,8 @@ Prefer **sub-agents** (vertical delegation inside one creature) when a single pa
 - **Team stalls, no messages moving.** Most common cause: the sender relied on `send_channel` and the LLM forgot. Two fixes:
   - Add `output_wiring:` for the deterministic pipeline edge; the framework can't forget.
   - Strengthen the sender's prompt about the channel obligation (for conditional edges that must remain channel-based).
-  Open the `#channel` tab (`--mode tui`) or the web UI's channel view to see the traffic live.
-- **Creature doesn't react to a channel message.** Confirm `listen` contains the channel name and the `ChannelTrigger` registered (`/channels` in its tab prints the wiring).
+  Open the channel in ktui or on the web page to see the traffic live.
+- **Creature doesn't react to a channel message.** Confirm `listen` contains the channel name and the `ChannelTrigger` registered (`/channels` in its conversation prints the wiring).
 - **Root can't see what creatures are doing.** The `report_to_root` channel is auto-wired when `root:` is declared, so every creature can already report into it. If you've spawned creatures imperatively, ensure they're in root's graph (cross-graph creates leave them invisible until you `connect()`). For lifecycle pings independent of `send_channel`, add `{to: root, with_content: false}` to `output_wiring`.
 - **Wiring target doesn't receive anything.** Check that the target creature exists in the same terrarium and is running. Wiring resolves by creature name (or the magic `root` token); unknown / stopped targets are logged and skipped.
 - **Slow startup with many creatures.** Each creature starts its own LLM provider and trigger manager; expect roughly linear startup time.
