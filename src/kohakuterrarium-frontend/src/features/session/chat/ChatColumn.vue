@@ -47,6 +47,7 @@ import { provideRoom } from "@/features/room/model/room"
 import { isMine, messageId } from "@/features/room/model/rows"
 import { provideSymbols } from "@/features/chat/markdown/symbols"
 import { useGemSymbols } from "@/features/gems/store/useGemSymbols"
+import { useStickerMarks } from "@/features/stickers/useStickerMarks"
 import { useSessionTitle } from "@/features/shell/store/useSessionTitle"
 import { situationOf } from "@/features/looks/play/situation"
 import EdgeFigure from "@/features/looks/chat/EdgeFigure.vue"
@@ -55,6 +56,7 @@ import { lookOf } from "@/features/looks/store/catalog"
 import { PHONE_PX, chatPx, looksShown } from "@/features/looks/store/shown"
 import { helpersOf } from "@/features/looks/helpers/animals"
 import SideConversationHost from "@/features/chat/subagent/SideConversationHost.vue"
+import { startsTurn } from "@/features/chat/message/answers"
 import ChatMessage from "@/features/chat/message/ChatMessage.vue"
 import { SENDER_SCOPE_KEY } from "@/features/chat/message/row/senderScope"
 import { usePearlHost } from "@/features/canvas/cards/pearlHost"
@@ -154,6 +156,7 @@ const pictures = useGemSymbols({
   count: () => chat.messagesByTab?.[tabKey.value]?.length || 0,
 })
 provideSymbols(pictures)
+useStickerMarks(() => (keptBy.value?.kind === "gem" ? { look: creature.value?.look } : null))
 
 const room = provideRoom({ ctx, tabKey, touch: useDensity().isCompact, lands: !props.tab })
 const viewport = useTranscriptViewport({ chat, tabKey, instanceId, positions: column.scrollPositions, roomBelow: toRef(props, "roomBelow") })
@@ -224,7 +227,8 @@ const outage = useOutage(
   () => chat,
   (tab) => openModel(ctx, tab),
 )
-const showProcessing = computed(() => !!outage.line.value || !!room.workingLine.value || !!recovery.value || (!askedBelow.value && (runningJobs.value > 0 || streaming.value)))
+// Nothing is known of the work while the server does not answer.
+const showProcessing = computed(() => !serverSilent.value && (!!outage.line.value || !!room.workingLine.value || !!recovery.value || (!askedBelow.value && (runningJobs.value > 0 || streaming.value))))
 const processingLabel = computed(() => {
   if (room.channel.value) return room.workingLine.value
   if (outage.line.value) return outage.line.value
@@ -300,6 +304,10 @@ provide(AFTER_REFUSAL, { model: () => openModel(ctx, tabKey.value), compact: () 
 
 const withSenderFiles = (message, row) => (message.sender ? h(SenderFiles, { sender: message.sender }, { default: () => row }) : row)
 
+// The last answer is one only when it is finished.
+const lastTurnAt = computed(() => (viewport.messages.value || []).findLastIndex(startsTurn))
+const isWritten = (index) => !streaming.value || index < lastTurnAt.value
+
 function renderMessage(message, context) {
   if (answeredBelow(message)) return h(WaitsBelow)
   const row = withSenderFiles(
@@ -310,7 +318,7 @@ function renderMessage(message, context) {
       isFirst: context.isFirst,
       messageIdx: context.absoluteIndex,
       isLastAssistant: context.isLastAssistant,
-      endsAnswer: context.endsAnswer,
+      endsAnswer: context.endsAnswer && isWritten(context.absoluteIndex),
       tabId: tabKey.value,
     }),
   )

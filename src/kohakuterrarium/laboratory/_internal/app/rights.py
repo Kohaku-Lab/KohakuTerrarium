@@ -70,6 +70,7 @@ _CHANNELS: dict[str, Rule] = {
     "subscribe": told_to_subscribe,
     "unsubscribe": always,
     "hears": always,
+    "heard_in": always,
     "inject": always,
 }
 
@@ -97,6 +98,7 @@ _TABLE: dict[str, dict[str, dict[str, Rule]]] = {
                 "release",
                 "files",
                 "spawn",
+                "call_off",
                 "is_awaited",
             ),
             always,

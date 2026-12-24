@@ -107,6 +107,18 @@ src/kohakuterrarium-frontend/src/
 `scripts/page_lines/measure.py` 用 Chromium 開啟頁面，列出相差 2 到 12 px 的邊緣，以及同一列裡中線不一致的東西，
 並畫在截圖上。列出來的是值得看一眼的地方，不一定是錯。
 
+圓的東西，眼睛看的是它的重量，不是外框。`--seen` 就照這樣量：把筆畫模糊，半徑是高度的 3%，重量達到 20% 的地方當作
+看得到的邊。以我們頁面上的大小，結果就是幾條簡單的規則：
+
+| 東西 | 規則 | Class |
+| --- | --- | --- |
+| 圓形或整個圓端的藥丸，上下是方的東西 | 超出線 1 px | `round-left`、`round-right` |
+| 按鈕裡單獨一個指向右邊的圖示 | 往右 1 px | `points-right` |
+| 圓角裡的圓角 | 內圓角 = 外圓角 - 間距，間距小於外圓角一半時才用 | |
+| 圓角小於高度三分之一的框、文字、直排的圖示 | 照筆畫放在線上 | |
+
+文字不照重量移動，不然「gypsy」會站得比「limiter」高。
+
 ```bash
 python scripts/page_lines/measure.py http://127.0.0.1:8001 --size 390 --click "[data-test=rail-settings]" --out page-lines
 ```

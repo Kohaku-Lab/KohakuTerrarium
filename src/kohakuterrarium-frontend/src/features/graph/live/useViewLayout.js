@@ -10,6 +10,9 @@ import { computed, nextTick, onScopeDispose, ref, shallowRef, watch } from "vue"
 import { isFew, joined } from "@/features/graph/model/layout/place/join"
 import { useI18n } from "@/platform/i18n/i18n"
 
+// View store → Map(kind of view → {key, ...} of the arrangement it showed last).
+const shownLast = new WeakMap()
+
 /**
  * @param view       per-surface view store
  * @param input      computed {nodes: [{id, kind, ...}], edges, groups}
@@ -40,6 +43,21 @@ export function useViewLayout({ view, input, structure, run, sizeOf, fitScope, p
   let arrangedFor = null
   let running = false
 
+  if (!shownLast.has(view)) shownLast.set(view, new Map())
+  const [memory, kind] = [shownLast.get(view), view.view]
+  const keyNow = () => `${structure.value}|${fitScope.value}|${view.viewportAspect}`
+
+  /** Keep what is shown for `key`, for when this kind of view is chosen again. */
+  function remember(key) {
+    // Another view that was just chosen reads the team its own way.
+    if (view.view !== kind) return
+    const [boxes, info] = [positions.value, view.layoutInfo]
+    const shown = { boxes, routes: routes.value, chosen: chosen.value, ...info, kept }
+    memory.set(kind, { key, shown })
+  }
+
+  const recalled = (key) => (memory.get(kind)?.key === key ? memory.get(kind).shown : null)
+
   async function relayout() {
     const mine = ++token
     running = true
@@ -63,14 +81,15 @@ export function useViewLayout({ view, input, structure, run, sizeOf, fitScope, p
     }
     try {
       const aspect = view.viewportAspect
-      const result = await run(input.value, { aspect })
+      const key = keyNow()
+      const result = recalled(key) || (await run(input.value, { aspect }))
       if (mine !== token) return
       positions.value = result.boxes
       chosen.value = result.chosen || ""
       placedFor = target
       arranged = new Set(result.boxes.keys())
       arrangedFor = fitScope.value
-      kept = false
+      kept = !!result.kept
       routes.value = result.routes || new Map()
       view.setLayoutInfo(
         result.metrics
@@ -78,6 +97,7 @@ export function useViewLayout({ view, input, structure, run, sizeOf, fitScope, p
           : null,
       )
       layoutError.value = ""
+      remember(key)
       const scope = `${fitScope.value}|${aspect}`
       if (scope !== lastFitScope) {
         lastFitScope = scope
@@ -106,8 +126,9 @@ export function useViewLayout({ view, input, structure, run, sizeOf, fitScope, p
     if (links !== before && placement && placedFor !== placement.value && takeIn()) kept = true
     const stays = placement && placedFor !== null && placedFor === placement.value
     if (!stays) return relayout()
-    if (links !== before) kept = true
-    else if (!kept) return relayout()
+    if (links === before) return kept ? undefined : relayout()
+    kept = true
+    remember(keyNow())
   }
 
   watch([structure, () => view.viewportAspect], onChange, { immediate: true })

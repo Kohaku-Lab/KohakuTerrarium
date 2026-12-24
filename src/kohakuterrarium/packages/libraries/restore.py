@@ -116,7 +116,12 @@ def _declared(root: Path) -> Iterator[str]:
     yield from map(str, _load_manifest(root).get("python_dependencies") or [])
     listed = root / "requirements.txt"
     if listed.is_file():
-        for line in listed.read_text(encoding="utf-8-sig").splitlines():
+        try:
+            lines = listed.read_text(encoding="utf-8-sig").splitlines()
+        except UnicodeError:
+            # another encoding, which pip knows
+            lines = [f"-r {listed}"]
+        for line in lines:
             if line := re.sub(r"(^|\s)#.*", "", line).strip():
                 yield line
 

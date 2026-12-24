@@ -35,6 +35,7 @@ Step-by-step learning paths.
 - [First Python Embedding](tutorials/first-python-embedding.md)
 - [First Custom Tool](tutorials/first-custom-tool.md)
 - [First Plugin](tutorials/first-plugin.md)
+- [First Package](tutorials/first-package.md)
 - [Locking down your host](tutorials/locking-down-your-host.md)
 
 ### Guides
@@ -54,6 +55,7 @@ Task-oriented docs: "how do I do X". The full list is in [Guides](guides/README.
 - [VS Code](guides/vscode.md): your creatures beside your code, installed and started from the editor.
 - [Canvas](guides/canvas.md): see, compare and keep the pages, documents, code and images your creatures make.
 - [Proposals](guides/proposals.md): answer what creatures ask, look at what they hand in and say what to change.
+- [Stickers](guides/stickers.md): send them, let a Gems answer with one, and make a pack of your own.
 - [Sessions](guides/sessions.md): `.kohakutr` files, resume, compaction.
 - [History search](guides/history-search.md): embedding providers, FTS and vector search, `search_history` tool.
 

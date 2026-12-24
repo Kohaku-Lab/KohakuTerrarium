@@ -10,8 +10,13 @@ from kohakuterrarium.external.types import is_guest
 from kohakuterrarium.session.files import lasting_path, same_session
 from kohakuterrarium.studio._runtime import as_engine
 from kohakuterrarium.studio.manage.afar import link
-from kohakuterrarium.studio.manage.afar.rows import EXCHANGE, live_exchanges, pearls_of
-from kohakuterrarium.studio.manage.unattended import started_by
+from kohakuterrarium.studio.manage.afar.rows import (
+    EXCHANGE,
+    live_exchanges,
+    model_of,
+    pearls_of,
+)
+from kohakuterrarium.studio.manage.unattended import asks_first, started_by
 from kohakuterrarium.studio.node.sessions.handles import session_listings
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 from kohakuterrarium.studio.sessions.registry import session_pwd
@@ -37,6 +42,10 @@ class Member:
     # Why its last turn failed.
     problem: str = ""
     screens: Collection[str] = ()
+    # As ``provider/name``; empty when it has no name.
+    model: str = ""
+    # Whether it asks before it changes something; ``None`` when that is not known.
+    asks: bool | None = None
     # All it asks, what it stands still for first.
     questions: list[Question] = field(default_factory=list)
     # Empty for this computer.
@@ -64,6 +73,8 @@ class Member:
             turn=creature.turn_status() or {},
             problem=creature.turn_problem,
             screens=screens_of(creature.agent),
+            model=model_of(creature.agent),
+            asks=asks_first(creature),
             questions=open_questions_of(creature),
             creature=creature,
         )
@@ -83,6 +94,8 @@ class Member:
             turn=row["turn"],
             problem=row.get("problem", ""),
             screens=row.get("screens", ()),
+            model=row.get("model", ""),
+            asks=row.get("asks"),
             machine=part["machine"],
             away=part["away"],
             saved=part["path"],

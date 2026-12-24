@@ -35,6 +35,7 @@ KohakuTerrarium 是一個用來建構真正代理的框架，而不只是 LLM �
 - [第一次 Python 嵌入](tutorials/first-python-embedding.md)
 - [第一個自訂工具](tutorials/first-custom-tool.md)
 - [第一個外掛](tutorials/first-plugin.md)
+- [第一個套件](tutorials/first-package.md)
 - [給你的主機加鎖](tutorials/locking-down-your-host.md)
 
 ### Guides
@@ -54,6 +55,7 @@ KohakuTerrarium 是一個用來建構真正代理的框架，而不只是 LLM �
 - [VS Code](guides/vscode.md)：在程式碼旁邊和生物一起工作，從編輯器安裝與啟動。
 - [畫布](guides/canvas.md)：查看、比較與保存生物做出來的網頁、文件、程式碼與圖片。
 - [提案](guides/proposals.md)：回答生物的問題，看它交出來的東西，指出要改的地方。
+- [貼圖](guides/stickers.md)：傳送貼圖、讓 Gems 用貼圖回答，以及製作自己的貼圖包。
 - [工作階段與恢復](guides/sessions.md)：`.kohakutr` 檔案怎麼運作、如何恢復生物、怎麼重播對話歷史。
 - [歷史搜尋](guides/history-search.md)：工作階段上的 FTS5 + vector 搜尋、embedding 供應商、檢索模式。
 

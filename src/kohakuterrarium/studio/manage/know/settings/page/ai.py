@@ -3,6 +3,9 @@
 from collections import defaultdict
 from typing import Any
 
+from kohakuterrarium.errors import NotFoundError
+from kohakuterrarium.llm.presets.prices import price_of
+from kohakuterrarium.llm.profiles.backends import is_subscription
 from kohakuterrarium.llm.profiles.compact_model import get_compact_model
 from kohakuterrarium.llm.profiles.outage import outage_policy
 from kohakuterrarium.llm.profiles.resolve import list_all
@@ -111,14 +114,49 @@ def _why_not(row: dict[str, Any]) -> str:
     return f"not usable: no key for {row['provider']}"
 
 
-def _models_by_provider(here: Here) -> list[str]:
+def _by_provider(rows: list[dict[str, Any]]) -> dict[tuple[str, str], list[str]]:
     groups: dict[tuple[str, str], list[str]] = defaultdict(list)
-    for row in list_all():
+    for row in rows:
         state = "usable" if row["available"] else _why_not(row)
         mark = " (saved by the user)" if row["source"] == "user" else ""
-        groups[row["provider"], state].append(row["name"] + mark)
+        groups[row["provider"], state].append(row["name"] + mark + _price(row))
     order = sorted(groups.items(), key=lambda one: (one[0][1] != "usable", one[0]))
-    return [f"{who}, {state}: {counted(names, 40)}" for (who, state), names in order]
+    return dict(order)
+
+
+def _price(row: dict[str, Any]) -> str:
+    """What a model costs for input and output, when its maker's price is known."""
+    price = price_of(row["model"])
+    now = price.at() if price and not is_subscription(row["provider"]) else None
+    return f" ${now.input:g}/${now.output:g}" if now else ""
+
+
+_PRICES = "Behind a name: US dollars for a million tokens read / written."
+
+
+def _models_there(here: Here) -> list[str]:
+    """The models that can be used; of the others only how many there are."""
+    lines, locked = [_PRICES], []
+    for (provider, state), names in _by_provider(list_all()).items():
+        if state == "usable":
+            lines.append(f"{provider}: {counted(names, 40)}")
+        else:
+            locked.append(f"{provider} ({len(names)}, {state})")
+    if locked:
+        lines.append(
+            f"Others, named by kt_look at='settings/models/PROVIDER': {'; '.join(locked)}"
+        )
+    return lines
+
+
+def _models_of(here: Here, provider: str) -> list[str]:
+    rows = list_all()
+    of_it = [row for row in rows if row["provider"] == provider]
+    if not of_it:
+        there = ", ".join(sorted({row["provider"] for row in rows}))
+        raise NotFoundError(f"No provider {provider!r} has a model; there are: {there}")
+    groups = _by_provider(of_it).items()
+    return [_PRICES, *(f"{who}, {state}: {', '.join(n)}" for (who, state), n in groups)]
 
 
 def _mcp(here: Here) -> str:
@@ -189,8 +227,9 @@ ENTRIES = (
         "The model new creatures use, and all the models to choose from.",
         _models,
         "models-and-keys",
-        more=_models_by_provider,
-        words=("default model", "preset", "add a model", "reasoning effort"),
+        more=_models_there,
+        part=_models_of,
+        words=("default model", "preset", "add a model", "reasoning effort", "price"),
         matters_in=("cost", "creatures"),
         write=running.MODELS,
         cards=("default-model", "gone-models", "locked-models"),

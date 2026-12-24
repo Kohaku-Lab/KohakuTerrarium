@@ -20,7 +20,7 @@ def cfg_home(monkeypatch, tmp_path):
 
 def _install(version: str, *, active: bool = False) -> None:
     root = _p.version_dir(version)
-    root.mkdir(parents=True)
+    _p.site_packages_dir(root).mkdir(parents=True)
     (root / "manifest.json").write_text(
         json.dumps({"version": version, "build_id": f"b-{version}"}), encoding="utf-8"
     )

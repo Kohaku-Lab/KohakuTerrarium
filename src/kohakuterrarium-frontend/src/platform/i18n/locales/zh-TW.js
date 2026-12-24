@@ -615,7 +615,7 @@ export default {
   "chat.queued": "排隊中",
   "chat.waitingResult": "{name} 的結果",
   "chat.waitingTrigger": "觸發器",
-  "chat.waitingDrive": "Drive",
+  "chat.waitingDrive": "驅力",
   "chat.queueSendNow": "立即傳送（中斷目前回覆）",
   "chat.pendingBanner": ({ count }) =>
     count === 1 ? "有 1 個待處理請求等待回覆" : `有 ${count} 個待處理請求等待回覆`,

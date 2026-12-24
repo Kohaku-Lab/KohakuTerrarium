@@ -204,7 +204,7 @@ def _listed_rows(got: ProviderList, current: str) -> list[Row]:
     return [
         head,
         *rows,
-        Row(READ_AGAIN, action=again, enter=say("read again"), faint=True),
+        Row(say(READ_AGAIN), action=again, enter=say("read again"), faint=True),
     ]
 
 

@@ -26,6 +26,8 @@ export const useJoiningStore = defineStore("joining", () => {
   /** What the server says of its switch; null while it is not known. */
   const status = ref(null)
   const token = ref("")
+  /** The id of the account a new machine is for; undefined for the user's own. */
+  const account = ref()
   const busy = ref(false)
   /** What went wrong with the last change: `{ reason, message }`, or null. */
   const refused = ref(null)
@@ -47,7 +49,7 @@ export const useJoiningStore = defineStore("joining", () => {
   )
 
   async function readToken() {
-    token.value = await joiningAPI.token().catch(() => "")
+    token.value = await joiningAPI.token(account.value).catch(() => "")
   }
 
   async function take(next) {
@@ -100,27 +102,33 @@ export const useJoiningStore = defineStore("joining", () => {
   /** Have the pass code for `command`, also where the admin token is asked for first. */
   const prepare = async () => void (token.value || (await readToken()))
 
-  /** Make a new pass code; the old one lets nobody in any more. */
-  const renew = () => act(async () => (token.value = (await labAPI.rotatePairingToken()).token))
+  /** Have the command be for machines of another account. */
+  async function belongTo(id) {
+    account.value = id
+    token.value = ""
+    await readToken()
+  }
 
-  /** The pass code for the machines of another account, for whoever runs this KT. */
-  const tokenOf = (account) => joiningAPI.token(account)
+  /** Make a new pass code; the old one lets nobody in any more. */
+  const renew = () =>
+    act(async () => (token.value = (await labAPI.rotatePairingToken(account.value)).token))
 
   /** The line for the terminal of the other machine; `name` is that computer's own if empty. */
-  function command({ name = "", atLogin = false, code = token.value } = {}) {
-    if (!address.value || !code) return ""
+  function command({ name = "", atLogin = false } = {}) {
+    if (!address.value || !token.value) return ""
     const called = name ? `--name ${name} ` : ""
     // zsh would look for files with the brackets of an IPv6 address.
     const at = address.value.includes("[") ? `"${address.value}"` : address.value
     // What starts at login is known by its name from then on.
     if (atLogin)
-      return `kt service install --client ${called || "--name worker-1 "}--host-url ${at} --host-token=${code}`
-    return `kt client ${called}--host ${at} --token=${code}`
+      return `kt service install --client ${called || "--name worker-1 "}--host-url ${at} --host-token=${token.value}`
+    return `kt client ${called}--host ${at} --token=${token.value}`
   }
 
   return {
     status,
     token,
+    account,
     busy,
     refused,
     isOn,
@@ -128,9 +136,9 @@ export const useJoiningStore = defineStore("joining", () => {
     port,
     refresh,
     change,
+    belongTo,
     renew,
     prepare,
-    tokenOf,
     command,
     start: () => poller.start(),
     stop: () => poller.stop(),

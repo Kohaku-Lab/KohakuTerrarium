@@ -19,6 +19,10 @@ from kohakuterrarium.terrarium.multi_node.deleted_channels import (
 )
 from kohakuterrarium.terrarium.multi_node.heirs import Heirs
 from kohakuterrarium.terrarium.multi_node.names import graph_homes
+from kohakuterrarium.terrarium.multi_node.line_limits import (
+    LineLimits,
+    WaitingLineLimits,
+)
 from kohakuterrarium.terrarium.multi_node.removed_creatures import (
     RemovedCreature,
     RemovedCreatures,
@@ -115,6 +119,8 @@ class HostRecord:
     deleted_channels: DeletedChannels = field(default_factory=DeletedChannels)
     # What machines that could not be reached have to remove when they are back.
     removed_creatures: RemovedCreatures = field(default_factory=RemovedCreatures)
+    # The spawn limits that parts of a line have to take when they are back.
+    line_limits: WaitingLineLimits = field(default_factory=WaitingLineLimits)
     # Who has the children of removed creatures.
     heirs: Heirs = field(default_factory=Heirs)
     # Worker -> the key of its process when it listed its creatures last.
@@ -434,6 +440,7 @@ class HostRecord:
         self.returns.settle_graphs(gone)
         self.deleted_channels.forget(gone)
         self.removed_creatures.forget(gone)
+        self.line_limits.forget(gone)
         self.unheard = {
             one
             for one in self.unheard
@@ -505,6 +512,7 @@ class GraphHeld:
     resumed: Resumed | None
     deleted_channels: tuple[DeletedChannel, ...] = ()
     removed_creatures: tuple[RemovedCreature, ...] = ()
+    line_limits: tuple[LineLimits, ...] = ()
     links: Mapping[Link, int] = field(default_factory=dict)
     subscriptions: Mapping[Subscription, frozenset[str]] = field(default_factory=dict)
     unheard: frozenset[Bridge] = frozenset()
@@ -518,6 +526,7 @@ def held_before(service: object, graph_id: str) -> GraphHeld:
     away = {one: held for one, held in record.away.items() if held[1] == graph_id}
     deleted = tuple(record.deleted_channels.of([graph_id]))
     removed = tuple(record.removed_creatures.of([graph_id]))
+    limits = tuple(record.line_limits.of([graph_id]))
     links = {
         link: refs
         for link, refs in record.links.items()
@@ -529,6 +538,7 @@ def held_before(service: object, graph_id: str) -> GraphHeld:
         record.resumed.get(graph_id),
         deleted,
         removed,
+        limits,
         links,
         {
             key: graphs if key[2] == graph_id else frozenset({graph_id})
@@ -560,6 +570,8 @@ def put_back(service: object, held: GraphHeld) -> None:
         record.deleted_channels.add(note)
     for note in held.removed_creatures:
         record.removed_creatures.add(note)
+    for note in held.line_limits:
+        record.line_limits.add(note)
     if held.resumed is None:
         record.resumed.pop(held.graph_id, None)
     else:

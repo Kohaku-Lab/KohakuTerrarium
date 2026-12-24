@@ -37,15 +37,15 @@ const ENTITIES = {
 const ENTITY = /&(?:#(\d{1,6})|#[xX]([0-9a-fA-F]{1,5})|([a-z]+));/g
 const CODE = /(```[\s\S]*?(?:```|$)|`[^`\n]*`)/
 const BREAK = /[ \t]*<br\s*\/?>[ \t]*\n?/gi
-const LINK = /<a\s[^>]*?href=["'{]*([^"'}\s>]+)[^>]*>([\s\S]*?)<\/a\s*>/gi
+const LINK = /<a\s[^<>]*?href=["'{]*([^"'}\s>]+)[^<>]*>([\s\S]*?)<\/a\s*>/gi
 const IMAGE = /<img\s[^>]*?src=["']([^"']+)["'][^>]*>/gi
 const ALT = /alt=["']([^"']*)["']/i
-const CODE_TAG = /<code(?:\s[^>]*)?>([^`\n]*?)<\/code\s*>/gi
+const CODE_TAG = /<code(?:\s[^<>]*)?>([^`\n]*?)<\/code\s*>/gi
 const MARKED = Object.entries(INLINE).filter(([name]) => name !== "br")
 // one that is not closed ends with its paragraph
 const PAIRS = MARKED.map(([name, mark]) => [
   new RegExp(
-    String.raw`<${name}(?:\s[^>]*)?>(\s*)([\s\S]*?)(\s*)(?:</${name}\s*>|(?=\n[ \t]*\n)|$)`,
+    String.raw`<${name}(?:\s[^<>]*)?>(\s*)([\s\S]*?)(\s*)(?:</${name}\s*>|(?=\n[ \t]*\n)|$)`,
     "gi",
   ),
   mark,

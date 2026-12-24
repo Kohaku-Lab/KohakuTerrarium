@@ -20,7 +20,7 @@
       </dl>
       <button v-if="row.damage !== 'unreadable'" type="button" class="w-full min-h-12 px-4 py-1.5 rounded-xl border-0 bg-iolite text-white active:bg-iolite-shadow flex items-center justify-center gap-2 text-[15.5px] font-semibold" :disabled="busy" data-test="history-resume" @click="$emit('act', 'resume')"><span :class="busy ? 'i-carbon-circle-dash animate-spin' : row.live ? 'i-carbon-chat' : 'i-carbon-play'" />{{ busy ? resumeLabel(t, row.key) : t(row.live ? "common.open" : "common.resume") }}</button>
     </div>
-    <button v-for="entry in entries" :key="entry.id" type="button" :class="[SHEET_ROW, entry.red ? '!text-coral-shadow dark:!text-coral-light' : '']" :disabled="busy" :data-test="`history-act-${entry.id}`" @click="$emit('act', entry.id)"><span :class="[SHEET_ICON, entry.icon, entry.red ? '!text-coral' : '']" />{{ t(entry.text) }}</button>
+    <button v-for="entry in entries" :key="entry.id" type="button" :class="[SHEET_ROW, entry.red ? '!text-coral-shadow dark:!text-coral-light' : '']" :disabled="busy" :data-control="{ delete: 'history.delete' }[entry.id]" :data-test="`history-act-${entry.id}`" @click="$emit('act', entry.id)"><span :class="[SHEET_ICON, entry.icon, entry.red ? '!text-coral' : '']" />{{ t(entry.text) }}</button>
   </AppSheet>
 </template>
 

@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from PIL import Image
 
 from kohakuterrarium.builtins.plugins.permgate import asking
 from kohakuterrarium.errors import NotFoundError
@@ -48,6 +49,7 @@ from tests.helpers.fake_chat import (
 )
 from tests.helpers.gem_life import DAY, HOUR, MONDAY, Life, Minds, call, new_life
 from tests.helpers.old_sessions import start_in_old_format
+from tests.helpers.stickers import HUG, TIRED, write_pack
 
 pytestmark = pytest.mark.timeout(180)
 
@@ -614,6 +616,7 @@ class TestGemsIntegration:
         assert not any("status?" in text for text in chat.texts("#work"))
 
         await self._emoji(life, minds, chat)
+        await self._stickers(life, minds, chat)
         await self._other_ways(life, minds, install_drum())
 
         # The connection breaks, KT goes away in the middle of an answer, and a
@@ -730,6 +733,51 @@ class TestGemsIntegration:
             "png",
         )
 
+    async def _stickers(self, life: Life, minds: Minds, chat: FakeChat) -> None:
+        """With a pack it may name a mood, and people see the picture for it."""
+        agent, clock = life.ruby.session.creature.agent, life.clock
+
+        async def hears(text: str, answer: str) -> tuple[str, tuple[Path, ...]]:
+            """Write to it; the text and the files of what comes back."""
+            before, minds.gem = len(chat.messages["dm"]), [answer]
+            chat.write("dm", "ann", text, at=clock.now())
+            await until(lambda: life.ruby.places.door.record.heard)
+            await life.pass_time(10)
+            await until(lambda: not life.ruby.places.door.record.heard)
+            await until(lambda: len(chat.messages["dm"]) > before + 1)
+            [said] = chat.messages["dm"][before + 1 :]
+            return said.text, chat.sent[said.id].files
+
+        assert "[sticker:" not in minds.prompts[-1]
+        write_pack(config_dir() / "stickers" / "friends")
+
+        text, [picture] = await hears("look!", "It works.\n\n[sticker: big hug]")
+        assert text == "It works." and "[sticker: a mood" in minds.read[-1]
+        with Image.open(picture) as image:
+            assert image.format == "PNG" and image.size == (320, 320)
+            assert image.getpixel((0, 0))[3] == 0
+            row = [image.getpixel((x, 160)) for x in range(160)]
+            first = next(pixel for pixel in row if pixel[3] > 200)
+            assert min(first) > 200, "a white edge"
+        text, files = await hears("and?", "Hm. [sticker: quantum] `[sticker: hug]`")
+        assert (text, files) == (
+            "Hm. `[sticker: hug]`",
+            (),
+        ), "nothing fits, or is code"
+
+        # What the user sends in KT is seen there too; a result is words.
+        minds.gem = ["Sleep well."]
+        await agent.inject_input(TIRED, source="chat")
+        await until(lambda: "Ruby: Sleep well." in chat.texts("dm"))
+        own = chat.messages["dm"][-2]
+        assert own.text == "" and chat.sent[own.id].files[0].name == "friends-dog.png"
+        assert minds.read[-1].endswith(TIRED), "the model reads words"
+        minds.gem = [call("kt_send", to="user", text=f"All green. {HUG}"), "Told."]
+        life.ruby.wake_now()
+        await life.settled()
+        await until(lambda: "Ruby: All green." in chat.texts("dm"))
+        assert life.ruby.folder.results.newest(1)[0]["text"] == "All green."
+
     async def _other_ways(self, life: Life, minds: Minds, hill: FakeChat) -> None:
         """An app that KT knows nothing of says itself what is possible there."""
         hill.bot("secret-2", "Boom", "ann")
@@ -785,6 +833,13 @@ class TestGemsIntegration:
         # comes without a word about its way.
         assert minds.prompts[-1] == prompt
         assert await hears("thanks") == ["thanks"]
+
+        # No pictures there: a sticker of the Gem is left out, the user's is its words.
+        await hears("bye", "Bye. [sticker: hug]")
+        await until(lambda: "Boom: Bye." in hill.texts("hut"))
+        await life.ruby.session.creature.agent.inject_input(TIRED, source="chat")
+        await until(lambda: any(TIRED in text for text in hill.texts("hut")))
+        assert not any("hug" in text for text in hill.texts("hut"))
         await life.ruby.places.door.remove_link(link.id)
 
 

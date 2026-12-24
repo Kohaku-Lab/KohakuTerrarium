@@ -9,6 +9,7 @@ from kohakuterrarium.computer.windows.hand.documents import Documents
 from kohakuterrarium.computer.windows.hand.listening import Listening
 
 SIZE = (1600, 1000)
+BROWSER = (1280, 900)
 
 
 @dataclass(frozen=True)
@@ -61,8 +62,20 @@ class WindowsDesk:
         self._corner = left, top
         self.size = min(SIZE[0], width), min(SIZE[1], height)
 
+    def for_a_browser(self) -> tuple[int, int, int, int]:
+        """Where a window for websites goes, on the monitor."""
+        width, height = min(BROWSER[0], self.size[0]), min(BROWSER[1], self.size[1])
+        return *self._corner, width, height
+
     def main_of(self, window: DeskWindow) -> int:
         return self._api.main_of(window.id)
+
+    def draws_page(self, window: int) -> bool:
+        """Whether a browser is underneath, as in VS Code."""
+        return self._api.page_box(window) is not None
+
+    def title_of(self, window: int) -> str:
+        return self._api.title(window)
 
     def is_own(self, window: int) -> bool:
         """Whether it came with the work of the creature."""
@@ -217,6 +230,8 @@ class WindowsDesk:
                 self._meet(window)
 
     def _meet(self, window: int) -> None:
+        if self._arrivals.is_certain(window):
+            return
         if not self._api.owner(window) and self._arrivals.is_new(window):
             self.documents.meet(window, self._arrivals.names_of(window))
 
