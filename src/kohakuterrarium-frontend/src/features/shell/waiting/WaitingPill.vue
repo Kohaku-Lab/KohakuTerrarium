@@ -1,5 +1,5 @@
 <template>
-  <button v-if="count" type="button" class="h-11 shrink-0 mr-3 flex items-center" :aria-label="t('touch.waiting.open', { n: count })" data-test="waiting-pill" @click="waiting.open.value = true">
+  <button v-if="count" type="button" class="h-11 shrink-0 mr-3 flex items-center" :aria-label="t('touch.waiting.open', { n: count })" data-test="waiting-pill" @click="openWaiting">
     <span class="kt-v2-b round-right h-[30px] pl-2 pr-[11px] rounded-full border kt-text-body font-semibold inline-flex items-center gap-1.5 whitespace-nowrap" :class="held ? 'border-amber/45 bg-amber/16 text-amber-shadow dark:text-amber-light' : 'kt-v2-edge text-warm-700 dark:text-warm-200'"><span :class="held ? 'i-carbon-warning-alt' : 'i-carbon-help'" />{{ held ? t("touch.waiting.pill", { n: count }) : count }}</span>
   </button>
 </template>
@@ -11,7 +11,7 @@ import { isPatient, openCount } from "@/features/shell/waiting/model"
 import { useWaiting } from "@/features/shell/waiting/useWaiting"
 import { useI18n } from "@/platform/i18n/i18n"
 
-/** How many decisions are open for the user in all sessions, in amber while someone stands still for one; opens the sheet that lists them. Not drawn at zero. */
+/** How many decisions are open for the user in all sessions, in amber while someone stands still for one; opens the sheet that lists them, or the only one when it can be answered nowhere but in its session. Not drawn at zero. */
 const props = defineProps({ except: { type: Function, default: null } })
 
 const { t } = useI18n()
@@ -19,4 +19,10 @@ const waiting = useWaiting()
 const shown = computed(() => waiting.all.value.filter((item) => !props.except?.(item)))
 const count = computed(() => openCount(shown.value))
 const held = computed(() => shown.value.some((item) => !isPatient(item)))
+
+function openWaiting() {
+  const [only, ...others] = shown.value
+  if (only && !others.length && !only.message && !waiting.unsent.value.length) void waiting.show(only)
+  else waiting.open.value = true
+}
 </script>
