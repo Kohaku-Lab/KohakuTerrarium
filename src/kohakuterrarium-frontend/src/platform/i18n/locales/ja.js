@@ -71,7 +71,8 @@ export default {
   "sessions.loading": "セッションを読み込み中...",
   "sessions.failedTitle": "セッションの読み込みに失敗しました",
   "sessions.noSaved": "保存済みセッションはありません",
-  "sessions.noSavedHint": "インスタンスの実行中にセッションは自動保存されます。",
+  "sessions.noSavedHint":
+    "KT はセッションを自動で保存します。「新しいセッション」から始められます。",
   "sessions.searchPlaceholder": "名前、設定、クリーチャー、プレビュー内容でセッションを検索...",
   "sessions.noMatch": '"{query}" に一致するセッションはありません',
   "sessions.agentCount": ({ count }) => `${count} 体のクリーチャー`,

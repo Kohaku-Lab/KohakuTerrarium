@@ -175,6 +175,25 @@ def remove_wire_refusal(gctx: GroupContext, source: "Creature", target_id: str) 
     return _outside_team(source)
 
 
+def change_pearl_refusal(
+    gctx: GroupContext, maker: "Creature | None", name: str
+) -> str:
+    """Why the caller may not change a pearl that ``name`` made.
+
+    ``maker`` is ``None`` once that creature is not in the graph any more.
+    """
+    if gctx.caller.is_privileged:
+        return ""
+    if maker is None:
+        return f"{name} made this pearl and has left; make one of your own"
+    if maker.creature_id in own_ids(gctx):
+        return ""
+    return (
+        f"{name} made this pearl and is not in your team; send it a message, or make "
+        "one of your own"
+    )
+
+
 def read_refusal(gctx: GroupContext, channel: str) -> str:
     """Why the caller may not read the messages of ``channel``."""
     if channel in readable_channels(gctx):

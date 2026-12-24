@@ -161,6 +161,7 @@ KohakuTerrarium 自己所在的環境。在 launcher 管理的安裝（桌面應
 
 - `io:`：由套件解析的輸入 / 輸出模組類別
 - `chat_apps:`：用來聯絡 Gems 的聊天應用（[自訂模組](custom-modules.md#聊天應用)）
+- `stickers:`：[貼圖包](stickers.md#自己的貼圖包)，寫 `name` 和資料夾的 `path`
 - `triggers:`：由套件解析的觸發器類別
 - `skills:`：生物可以發現的程序性 skill 包 (`SKILL.md`)
 - `commands:`：控制器的 `##name##` 指令
@@ -238,6 +239,7 @@ class MyProvider(BaseLLMProvider):
   ```
 
   `kind` 是 `sign_in`（附上在終端機執行的 `command`）、`program`（沒有安裝、版本太舊或無法啟動）、`credit`、`limit`、`model`，或 `kohakuterrarium.utils.refusal.OF_A_MODEL` 裡的其他種類。`said` 是服務的原話，`note` 是套件自己的話。沒有這個屬性的錯誤，按 `status_code` 和文字判斷。用量什麼時候恢復，從 `error.body = {"error": {"type": "usage_limit_reached", "resets_at": 1790000000}}` 讀取。
+- 屬性 `error_class`（`kohakuterrarium.llm.recovery.errors.ErrorClass` 的其中一個）決定 KT 在錯誤之後怎麼做，不看文字：`SERVER` 或 `RATE_LIMIT` 會讓生物[等服務恢復](models-and-keys.md#模型沒有回答時)再問一次。不要在 provider 裡自己等很久，使用者看不到。
 - 探索階段只讀取 manifest；模組在第一次建立該後端的 profile 時才匯入。
 - 在後端項目裡寫 `model_discovery: true`，並在類別上提供非同步類別方法
   `discover_models(cls, backend) -> list[DiscoveredModel]`

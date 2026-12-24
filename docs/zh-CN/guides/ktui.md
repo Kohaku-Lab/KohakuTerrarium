@@ -148,6 +148,7 @@ kt run my-creature --mode ktui         # 从 kt run 启动，结果相同
 | `/logs` | 最新的日志。 |
 | `/invite` | 邀请 KT 外面的代理。 |
 | `/gems` | 怎么设置一只 [Gems](gems.md)：照看你整个 KT 的生物。 |
+| `/sticker` | 用文字选一张[贴纸](stickers.md)；后面写了字，就发出最匹配的一张。 |
 | `/exit` | 离开。在 KT 服务器里的会话会继续运行；`/stop` 才会在那里停止它。 |
 
 ## 语言

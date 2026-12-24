@@ -545,6 +545,14 @@ kt config node {show | set process <same|separate|default> | set idle_minutes <�
 kt config logs {show | set keep_days <天數|default>}
 ```
 
+### `kt config moved`
+
+告訴 KT 一個搬走的資料夾現在在哪裡，讓提到舊位置的工作階段、專案、保存的記憶、連結的套件和 MCP 伺服器都找得到它（[備份與搬家](../guides/back-up-and-move.md)）。舊位置可以是另一種系統的路徑。不帶參數會列出告訴過的；兩次都寫舊位置就會忘記它。執行中的 KT 會立刻跟上。
+
+```
+kt config moved [<舊資料夾> <新資料夾>]
+```
+
 ### `kt config drive`
 
 經 Studio 設定門面管理 [Drive 執行期設定](configuration.md#drive-設定-drive-settingsyaml)

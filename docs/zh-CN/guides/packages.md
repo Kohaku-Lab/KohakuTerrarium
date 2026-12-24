@@ -170,6 +170,7 @@ KohakuTerrarium 自己运行的环境。在 launcher 管理的安装（桌面应
 
 - `io:`：经包解析的输入/输出模块类
 - `chat_apps:`：用来联系 Gems 的聊天应用（[自定义模块](custom-modules.md#聊天应用)）
+- `stickers:`：[贴纸包](stickers.md#自己的贴纸包)，写 `name` 和文件夹的 `path`
 - `triggers:`：经包解析的触发器类
 - `skills:`：可被生物发现的过程性技能包（`SKILL.md`）
 - `commands:`：控制器的 `##name##` 命令
@@ -247,6 +248,7 @@ class MyProvider(BaseLLMProvider):
   ```
 
   `kind` 是 `sign_in`（附上在终端里执行的 `command`）、`program`（没有安装、版本太旧或无法启动）、`credit`、`limit`、`model`，或 `kohakuterrarium.utils.refusal.OF_A_MODEL` 里的其他种类。`said` 是服务的原话，`note` 是包自己的话。没有这个属性的错误，按 `status_code` 和文字判断。额度什么时候恢复，从 `error.body = {"error": {"type": "usage_limit_reached", "resets_at": 1790000000}}` 读取。
+- 属性 `error_class`（`kohakuterrarium.llm.recovery.errors.ErrorClass` 的其中一个）决定 KT 在错误之后怎么做，不看文字：`SERVER` 或 `RATE_LIMIT` 会让生物[等服务恢复](models-and-keys.md#模型没有回答时)再问一次。不要在 provider 里自己等很久，用户看不到。
 - 发现阶段只读取清单；模块在第一次构建该后端的 profile 时才导入。
 - 在后端条目里写 `model_discovery: true`，并在类上提供异步类方法
   `discover_models(cls, backend) -> list[DiscoveredModel]`

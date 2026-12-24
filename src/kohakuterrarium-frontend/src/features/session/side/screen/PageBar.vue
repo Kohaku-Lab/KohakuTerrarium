@@ -15,16 +15,21 @@
 </template>
 
 <script setup>
-import { computed, ref, watch } from "vue"
+import { computed, onMounted, ref, watch } from "vue"
 
 import { useV2T } from "@/features/session/model/v2Strings"
 import { useDensity } from "@/platform/device/useDensity"
 
-/** The tabs of a creature's browser and the address of the one in front (`front`, its id). */
+/**
+ * The tabs of a creature's browser and the address of the one in front (`front`, its id).
+ * With `addressFirst` the line has the keyboard at once when no page is open, unless that
+ * would bring up the keyboard of a touch screen.
+ */
 const props = defineProps({
   tabs: { type: Array, required: true },
   front: { type: String, default: null },
   usable: { type: Boolean, default: false },
+  addressFirst: { type: Boolean, default: false },
 })
 const emit = defineEmits(["step"])
 
@@ -62,6 +67,9 @@ function go() {
   lineEl.value.blur()
 }
 
+onMounted(() => {
+  if (props.addressFirst && !url.value && !matchMedia("(pointer: coarse)").matches) lineEl.value.focus({ preventScroll: true })
+})
 // An address that was typed and left shows the page's own again.
 watch([url, editing], () => editing.value || (typed.value = url.value), { immediate: true })
 </script>

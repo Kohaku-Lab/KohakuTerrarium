@@ -26,6 +26,7 @@
 .kt-chat-composer__name {
   overflow: hidden;
   text-overflow: ellipsis;
+  unicode-bidi: plaintext;
   white-space: nowrap;
 }
 
@@ -52,12 +53,14 @@
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+  unicode-bidi: plaintext;
 }
 
 .kt-chat-composer__shell textarea::placeholder {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+  unicode-bidi: plaintext;
 }
 
 .kt-chat-composer__shell button,

@@ -49,12 +49,19 @@ session when it is deleted, also when its other pictures stay.
   last one the creature may go on.
 - The creature is in the middle of a list of steps (`doing`): the user takes over
   first, which ends the list before its next step.
-- The next result tells the creature that the user worked there.
+- The next result tells the creature that the user worked there. A list of steps that it
+  wrote without having seen what they did is not done; it gets the screen as it is now.
+  Moving the pointer and scrolling do not count. That holds for every list of the answer
+  in which it is told, as `round` of the source counts them.
+- The creature's turn ended while the user had taken over: `Control.hand_back()`, the user's
+  own press, tells whoever asked with `on_return()`, and `builtins/plugins/screens.py` wakes
+  the creature. When the screen comes back by itself, nobody is told.
 
 ## Beside the picture
 
 `Source.about()` is what a picture cannot show. A browser gives its tabs, a dialog of
 the page, that the field with the keyboard takes a password, the choices of an opened
-list, which Chromium draws outside the page, and that the page wants files. Those come
+list, which Chromium draws outside the page, the download that ended last (`saved`: its path,
+or the reason why it was not kept), and that the page wants files. Those come
 from the user's device in pieces (`file`), then `files` hands them over; the browser keeps
 them until it closes, since a page reads a file only when it sends it.

@@ -27,6 +27,15 @@ const versions = [
     made_by: "user",
     change: { kind: "edited" },
   },
+  {
+    version_id: "v4",
+    ids: ["v4"],
+    number: 4,
+    title: "Plan B",
+    made_by: "creature",
+    by: "boss",
+    change: { kind: "edited" },
+  },
 ]
 const artifact = { ...versions[1], artifact: "pearls/w1/v2.png" }
 const pearl = { pearl_id: "w1", versions, latest: versions[1] }
@@ -69,6 +78,7 @@ describe("PearlCard", () => {
     expect(latest.text()).toContain("3 changes · Version 2")
     expect(latest.find(".chat-card-old").exists()).toBe(false)
     expect(card({ versionId: "v3" }).wrapper.text()).toContain("Changed · you · Version 3")
+    expect(card({ versionId: "v4" }).wrapper.text()).toContain("Changed · boss · Version 4")
     const early = card({ pearlId: "w7", versionId: "v9", title: "New", change: { kind: "data" } })
     expect(early.wrapper.text()).toContain("New data")
     expect(early.wrapper.text()).not.toContain("Version")

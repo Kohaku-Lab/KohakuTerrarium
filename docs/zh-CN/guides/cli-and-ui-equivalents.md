@@ -36,6 +36,7 @@ KohakuTerrarium 的 `kt` CLI 和 网页界面是同一个引擎的两种界面�
 | `kt config spawn show/set` | 设置 → **生物运行** → 生成生物的空间 | ✅ |
 | `kt config node show/set` | 设置 → **生物运行** → 生物在哪里运行 | ✅ |
 | `kt config logs show/set` | 设置 → **软件** → 日志文件 | ✅ |
+| `kt config moved` | **资源库** → **已安装**会标出文件夹不在了的链接包 | 只有命令行 |
 | `kt config show / path` | 设置 → **存储** → 文件表 | ✅ |
 | `kt config edit <name>` | 设置 → 存储 → 行 **编辑** | ✅ |
 | `kt setup` | 设置 → **设置与导览** | ✅ |

@@ -283,6 +283,8 @@ pub fn run() {
             if let Ok(directory) = app.path().app_config_dir() {
                 app.state::<ShellSettings>().load(directory);
             }
+            // Python and the page of the shell load side by side.
+            backend::start(app.handle().clone());
             #[cfg(target_os = "linux")]
             window::use_icons_of_every_size();
             window::create(app)?;
@@ -309,7 +311,6 @@ pub fn run() {
                     deliver_deep_link(&handle, url.to_string());
                 }
             });
-            backend::start(app.handle().clone());
             Ok(())
         })
         .build(context)

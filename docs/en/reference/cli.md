@@ -641,6 +641,17 @@ Show or set after how many days KT deletes its own log files
 kt config logs {show | set keep_days <days|default>}
 ```
 
+### `kt config moved`
+
+Tell KT where a folder is that was moved, so that sessions, projects, kept memory, linked packages and MCP
+servers that name the old one find it ([Back up and move](../guides/back-up-and-move.md)). The old place may
+be a path of another system. Without arguments it lists what was told; the old place given twice forgets it.
+A running KT follows at once.
+
+```
+kt config moved [<old folder> <new folder>]
+```
+
 ### `kt config drive`
 
 Manage the [Drive runtime settings](configuration.md#drive-settings-drive-settingsyaml)

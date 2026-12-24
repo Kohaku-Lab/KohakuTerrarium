@@ -61,6 +61,12 @@ def test_link_actions_of_a_card_are_not_answers():
     assert _rows(_pending("card", title="T", actions=actions)) == ["deny", LATER]
 
 
+def test_a_card_of_a_plugin_says_its_fields_too():
+    fields = [{"label": "Cost", "value": "3 USD"}, {"label": "Runs", "value": 2}]
+    said = _pending("card", title="T", body="**Go** on?", fields=fields).about
+    assert said.startswith("Go on?") and "3 USD" in said and "Runs" in said
+
+
 def test_a_clipped_question_offers_the_whole_of_it_last():
     assert _rows(_pending(options=_options("deny", "ok")), clipped=True)[-1] == SHOW_ALL
 

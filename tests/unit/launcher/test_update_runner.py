@@ -114,7 +114,7 @@ def _feed_install(monkeypatch, cfg_home, *, active, feed, pinned=None):
     monkeypatch.setattr(
         _r,
         "_download_smoke_swap",
-        lambda target, progress: downloaded.append(target.version)
+        lambda target, progress, **_: downloaded.append(target.version)
         or _r.UpdateResult(ok=True, version=target.version),
     )
     cfg = _s.AppSettings()

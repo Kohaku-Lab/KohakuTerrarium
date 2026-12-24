@@ -14,7 +14,7 @@
     <div v-if="open" class="kt-v2-line border-t py-1" data-test="turn-changes-list">
       <div v-for="file in turn.files" :key="file.path" class="kt-turn-changes__row">
         <button type="button" class="kt-turn-changes__file" :title="file.path" @click="openFile?.({ path: file.path, line: file.items[0].change.hunks?.[0]?.at || null, endLine: null })">
-          <span class="truncate">{{ pathBelow(pwd, file.path) }}</span>
+          <PathText :path="pathBelow(pwd, file.path)" :title="file.path" />
           <ChangeCounts :counts="file.counts" />
         </button>
         <UndoButton :host="host" :items="file.items" @problem="problem = $event" />
@@ -27,6 +27,7 @@
 <script setup>
 import { computed, ref } from "vue"
 
+import PathText from "@/design/PathText.vue"
 import { useFileLinks } from "@/features/chat/markdown/fileLinks"
 import ChangeCounts from "@/features/chat/tools/change/ChangeCounts.vue"
 import UndoButton from "@/features/chat/tools/change/UndoButton.vue"

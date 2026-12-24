@@ -131,9 +131,9 @@ async def _teams_of(
 async def join_channels(
     service: "MultiNodeTerrariumService", graph_ids: Iterable[str]
 ) -> None:
-    """Pass the channels that members of one saved team share between them again."""
+    """Have the parts of one team hear each other on the channels they share."""
     for failure in await _join(service, await gather_parts(service, graph_ids)):
-        logger.warning("a channel of a resumed team is not heard", reason=failure)
+        logger.warning("a channel of a team is not heard", reason=failure)
 
 
 async def _join(service: "MultiNodeTerrariumService", group: list[Part]) -> list[str]:

@@ -10,7 +10,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from kohakuterrarium.utils.deferred import deferred_module
-from kohakuterrarium.utils.fetching.errors import FetchError
+from kohakuterrarium.utils.fetching.errors import FetchError, UnreachableError
 
 httpx = deferred_module("httpx")
 
@@ -162,5 +162,5 @@ def _client() -> "httpx.AsyncClient":
     return httpx.AsyncClient(timeout=timeout, follow_redirects=True)
 
 
-def _failed(url: str, exc: Exception) -> FetchError:
-    return FetchError(f"could not get {url}: {str(exc) or type(exc).__name__}")
+def _failed(url: str, exc: Exception) -> UnreachableError:
+    return UnreachableError(f"could not get {url}: {str(exc) or type(exc).__name__}")

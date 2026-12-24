@@ -26,7 +26,6 @@ runs a *real* turn through a ``ScriptedLLM``. The LLM is the only seam.
 
 import asyncio
 import textwrap
-from collections import deque
 from pathlib import Path
 
 import pytest
@@ -366,7 +365,7 @@ class TestPromptIntegration:
             # with the plugin, but absent from every prompt section until an
             # attached output reports ``kt.app``, and gone again on detach or
             # when the plugin is disabled.
-            web = StreamOutput("web", asyncio.Queue(), deque(maxlen=50), agent)
+            web = StreamOutput("web", asyncio.Queue(), agent=agent)
             await agent.add_plugin(AppsPlugin(allowed_hosts=["esm.sh"]))
             assert "canvas" in agent.registry.list_tools()
             live = agent.get_system_prompt()

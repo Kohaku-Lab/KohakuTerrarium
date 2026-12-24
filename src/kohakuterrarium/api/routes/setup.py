@@ -12,7 +12,7 @@ from collections.abc import AsyncIterator
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import Depends, HTTPException, Query
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from starlette.requests import HTTPConnection
@@ -24,6 +24,7 @@ from kohakuterrarium.api.auth.dependencies import get_auth_config, get_optional_
 from kohakuterrarium.api.auth.models import User
 from kohakuterrarium.api.auth.users import count_admins
 from kohakuterrarium.api.deps import get_service
+from kohakuterrarium.api.routing import Router
 from kohakuterrarium.errors import InvalidRequestError, NotFoundError
 from kohakuterrarium.studio.node.sessions.here import ask_here
 from kohakuterrarium.terrarium.service.service import TerrariumService
@@ -41,7 +42,7 @@ build_guest = deferred("kohakuterrarium.studio.setup.view:build_guest")
 
 HEARTBEAT_SECONDS = 10
 
-router = APIRouter()
+router = Router()
 _owner = [Depends(verify_admin_token)]
 _running: dict[str, "Attempt"] = {}
 

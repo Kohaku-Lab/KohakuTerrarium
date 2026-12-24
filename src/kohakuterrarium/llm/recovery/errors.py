@@ -217,7 +217,13 @@ _RAW_BODY_LIMIT = 2000
 
 
 def classify_openai_error(exc: BaseException) -> ErrorClass:
-    """Classify SDK and compatible-provider errors without exact class coupling."""
+    """Classify SDK and compatible-provider errors without exact class coupling.
+
+    An error whose ``error_class`` is an :class:`ErrorClass` has said it itself.
+    """
+    stated = getattr(exc, "error_class", None)
+    if isinstance(stated, ErrorClass):
+        return stated
     if isinstance(exc, (LLMNotConfiguredError, MediaReferenceError)):
         return ErrorClass.USER_ERROR
     if isinstance(exc, ForeignAnswerError) and exc.status_code is None:
