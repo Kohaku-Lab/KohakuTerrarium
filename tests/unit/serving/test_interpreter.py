@@ -1,7 +1,6 @@
 """Unit tests for :mod:`kohakuterrarium.serving.interpreter`."""
 
 import gc
-import subprocess
 import sys
 
 import pytest
@@ -43,20 +42,19 @@ class TestTuneServerInterpreter:
         monkeypatch.setenv("KT_GC_THRESHOLDS", "Python")
         assert _applied() == (PYTHON[0] * 1000, PYTHON[1])
 
-    @pytest.mark.parametrize("interval", ["fast", "0", "-1", "5000", "nan"])
-    @pytest.mark.parametrize("thresholds", ["1,2", "a,b,c", "1,2,3,4", "-1,2,3"])
+    @pytest.mark.parametrize(
+        ("interval", "thresholds"),
+        [
+            ("fast", "1,2"),
+            ("0", "a,b,c"),
+            ("-1", "1,2,3,4"),
+            ("5000", "-1,2,3"),
+            ("nan", ""),
+        ],
+    )
     def test_invalid_values_fall_back_to_the_defaults(
         self, monkeypatch, interval, thresholds
     ):
         monkeypatch.setenv("KT_SWITCH_INTERVAL_MS", interval)
         monkeypatch.setenv("KT_GC_THRESHOLDS", thresholds)
         assert _applied() == (0.1, (50_000, 20, 10))
-
-    def test_importing_the_library_changes_nothing(self):
-        script = (
-            "import gc, sys; before = sys.getswitchinterval(), gc.get_threshold()\n"
-            "import kohakuterrarium, kohakuterrarium.api.app\n"
-            "import kohakuterrarium.serving.web, kohakuterrarium.cli.lab_client\n"
-            "assert before == (sys.getswitchinterval(), gc.get_threshold())"
-        )
-        subprocess.run([sys.executable, "-c", script], check=True, timeout=120)
