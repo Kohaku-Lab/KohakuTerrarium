@@ -106,7 +106,7 @@ Pick one:
 **Codex (ChatGPT subscription, no API key)**
 ```bash
 kt login codex
-kt model default codex/gpt-6-sol
+kt model default codex/gpt-6.2-sol
 ```
 
 The sign-in page of ChatGPT opens in your browser and comes back to KT by itself; the login lands in `~/.kohakuterrarium/codex-auth.json`. Over SSH or on a machine without a desktop you get an address and a code instead, to enter on any device; `kt login codex --device-auth` asks for that directly.

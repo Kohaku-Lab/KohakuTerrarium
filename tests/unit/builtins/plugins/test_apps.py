@@ -1,5 +1,7 @@
 """Unit tests for the ``ui.apps`` builtin plugin."""
 
+import re
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -83,3 +85,31 @@ def test_presentation_part_follows_canvas_visibility():
 def test_the_part_needs_a_client_that_draws_pages():
     terminal = _context({"kt.ui": 1}, visible=True, tool=CanvasTool())
     assert AppsPlugin().presentation_contribution(terminal) is None
+
+
+GEMS_CSS = (
+    Path(__file__).parents[4]
+    / "src/kohakuterrarium-frontend/src/features/chat/widgets/app/page/gems"
+    / "kohaku-gems.css"
+)
+
+
+def test_the_topic_of_the_look_names_only_what_the_style_sheet_has():
+    plugin = AppsPlugin()
+    assert plugin.doc_topics(None) == ["gems"]
+    assert plugin.doc_topic("nope", None) is None
+    doc, css = plugin.doc_topic("gems", None), GEMS_CSS.read_text(encoding="utf-8")
+    classes = {
+        name
+        for names in re.findall(r'class="([^"]+)"', doc)
+        for name in names.split()
+        if name.startswith("kg-")
+    }
+    classes |= set(re.findall(r"`(kg-[a-z-]+[a-z])`", doc))
+    icons = re.search(r"`kg-i-` and (.*?)\.\n", doc, re.S)[1]
+    classes |= {f"kg-i-{name}" for name in re.split(r",\s+", icons)}
+    assert len(classes) > 60
+    missing = [name for name in classes if not re.search(rf"\.{name}(?![\w-])", css)]
+    assert missing == []
+    tokens = set(re.findall(r"--kg-(?!min\b)[a-z0-9-]*[a-z0-9](?![-…a-z])", doc))
+    assert [name for name in tokens if f"{name}:" not in css] == []

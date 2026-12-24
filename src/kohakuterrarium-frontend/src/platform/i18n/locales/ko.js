@@ -1,3 +1,5 @@
+import { counted } from "../counted"
+
 export default {
   "sessions.sortBy": "세션 정렬",
   "settings.oauth.login": "로그인",
@@ -517,18 +519,16 @@ export default {
   "app.loading": "앱 불러오는 중…",
   "app.scriptError": "앱 오류: {error}",
   "app.errorAtLine": "{line}번째 줄: {message}",
-  "app.notLoaded":
-    "{host}에서 불러올 수 없습니다. 페이지는 네트워크가 없고 정해진 호스트만 쓸 수 있습니다.",
+  "app.notLoaded": "{host}에서 불러올 수 없습니다. https 주소만 허용할 수 있습니다.",
   "app.errorTold": "크리처도 이 오류를 봅니다.",
-  "app.notAllowed": "{hosts}은(는) 허용된 호스트가 아니어서 불러오지 않았습니다.",
+  "app.notAllowed":
+    "{hosts}을(를) 불러오지 않았습니다. 허용하면 페이지가 그곳에서 불러오고 데이터를 보낼 수도 있습니다.",
   "app.allowHere": "여기서 허용",
   "app.allowAlways": "항상 허용",
-  "app.allowHint": "이 페이지는 {hosts}에서 그림, 스타일, 글꼴, 스크립트를 불러올 수 있습니다",
-  "app.allowAlwaysHint":
-    "모든 페이지가 {hosts}에서 그림, 스타일, 글꼴, 스크립트를 불러올 수 있습니다",
-  "app.hosts": "모든 페이지가 불러올 수 있는 호스트",
-  "app.hostsHint":
-    "페이지 위에서 허용한 호스트입니다. 페이지는 여기에서 그림, 스타일, 글꼴, 스크립트를 불러올 수 있습니다.",
+  "app.allowHint": "이 페이지는 {hosts}에서 불러오고 데이터를 보낼 수 있습니다",
+  "app.allowAlwaysHint": "모든 페이지가 {hosts}에서 불러오고 데이터를 보낼 수 있습니다",
+  "app.hosts": "모든 페이지가 불러오고 보낼 수 있는 호스트",
+  "app.hostsHint": "페이지 위에서 허용한 호스트입니다.",
   "app.hostRemove": "제거",
   "app.dismiss": "닫기",
   "chat.processingWaitingBg": "KohakUwUing... (백그라운드 {n}개 대기 중)",
@@ -616,7 +616,7 @@ export default {
   "graph.channel.latest": "최근: {sender}",
   "graph.channel.postPlaceholder": "내 이름으로 이 채널에 보내기…",
   "graph.channel.noMembers": "이 채널에 연결된 크리처가 없습니다.",
-  "graph.group.counts": "크리처 {n} · 작업 중 {busy}",
+  "graph.group.counts": ({ n, busy }) => counted([n, `크리처 ${n}`], [busy, `작업 중 ${busy}`]),
   "graph.group.collapse": "그룹 접기",
   "graph.group.expand": "그룹 펼치기",
   "graph.empty.title": "표시할 내용 없음",
@@ -743,7 +743,13 @@ export default {
   "graph.section.wires": "출력 연결",
   "graph.section.lineage": "생성 관계",
   "graph.section.members": "구성원",
-  "graph.summary.counts": "크리처 {creatures} · 작업 중 {busy} · 채널 {channels} · 연결 {wires}",
+  "graph.summary.counts": ({ creatures, busy, channels, wires }) =>
+    counted(
+      [creatures, `크리처 ${creatures}`],
+      [busy, `작업 중 ${busy}`],
+      [channels, `채널 ${channels}`],
+      [wires, `연결 ${wires}`],
+    ),
   "graph.asks.count": "답을 기다리는 중 {n}",
   "graph.asks.next": "답을 기다리는 다음 크리처의 채팅 열기",
   "graph.summary.sample": "예시 데이터",
@@ -1789,10 +1795,7 @@ export default {
   "lab.running": "실행 중",
   "lab.recent": "최근",
   "lab.nothingRunning": "실행 중인 것이 없음",
-  "lab.count.runningWord": "개 실행 중",
-  "lab.count.creaturesWord": "개 크리처",
   "lab.count.workingWord": "개 작업 중",
-  "lab.count.machinesWord": "대의 컴퓨터",
   "lab.count.creatures": "크리처 {n}개",
   "lab.count.working": "{n}개 작업 중",
   "lab.count.machines": "컴퓨터 {n}대",
@@ -1817,7 +1820,6 @@ export default {
   "lab.hero.hint":
     "크리처 하나로도, 채널에서 대화하는 팀으로도 시작할 수 있습니다. 크리처는 나중에 자기 팀을 늘릴 수 있습니다.",
   "lab.stats.open": "통계 열기",
-  "lab.stats.saved": "저장 {n}개",
   "lab.stats.disk": "디스크 {n}",
   "studioApp.nav.overview": "개요",
   "studioApp.nav.new": "새로 만들기",

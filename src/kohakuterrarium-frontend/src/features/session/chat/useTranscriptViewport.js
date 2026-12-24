@@ -48,7 +48,7 @@ import {
   restorePrependAnchor,
   restoreReadingAnchor,
 } from "@/features/chat/transcript/readingAnchor"
-import { createReaderGesture, isUpKey } from "@/features/session/chat/readerGesture"
+import { createReaderGesture, isUpKey, isWriting } from "@/features/session/chat/readerGesture"
 import { createRowsAround, placeOf } from "@/features/session/chat/rowsAround"
 
 const NEAR_BOTTOM_PX = 80
@@ -644,7 +644,7 @@ export function useTranscriptViewport({
       if (event.deltaY < 0) onReachUp()
     },
     onKeydown(event) {
-      if (isUpKey(event)) onReachUp()
+      if (isUpKey(event) && !isWriting(event.target)) onReachUp()
     },
     onTouchStart(event) {
       touchY = event.touches[0]?.clientY ?? null

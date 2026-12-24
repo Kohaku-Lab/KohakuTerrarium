@@ -71,12 +71,12 @@ WORDS: dict[str, tuple[str, ...]] = {
         "세션을 저장하지 않음",
         "Die Sitzung nicht speichern",
     ),
-    "The model to use, for example codex/gpt-6-sol, gemini or anthropic/claude-sonnet-5.6": (
-        "使用的模型，例如 codex/gpt-6-sol、gemini 或 anthropic/claude-sonnet-5.6",
-        "使用的模型，例如 codex/gpt-6-sol、gemini 或 anthropic/claude-sonnet-5.6",
-        "使うモデル。例：codex/gpt-6-sol、gemini、anthropic/claude-sonnet-5.6",
-        "사용할 모델. 예: codex/gpt-6-sol, gemini, anthropic/claude-sonnet-5.6",
-        "Das Modell, zum Beispiel codex/gpt-6-sol, gemini oder anthropic/claude-sonnet-5.6",
+    "The model to use, for example codex/gpt-6.2-sol, gemini or anthropic/claude-sonnet-5.6": (
+        "使用的模型，例如 codex/gpt-6.2-sol、gemini 或 anthropic/claude-sonnet-5.6",
+        "使用的模型，例如 codex/gpt-6.2-sol、gemini 或 anthropic/claude-sonnet-5.6",
+        "使うモデル。例：codex/gpt-6.2-sol、gemini、anthropic/claude-sonnet-5.6",
+        "사용할 모델. 예: codex/gpt-6.2-sol, gemini, anthropic/claude-sonnet-5.6",
+        "Das Modell, zum Beispiel codex/gpt-6.2-sol, gemini oder anthropic/claude-sonnet-5.6",
     ),
     "Where you talk to it. ktui: inline, hybrid or full screen, as it was last; cli: inline; tui: full screen; plain: standard input and output; none: nowhere, only its own input and output modules run. Without this option the config of the creature decides. Without a terminal, the lines of standard input are the input and their end ends the run.": (
         "在哪裡和它對話。ktui：和上次一樣的顯示方式；cli：直接顯示在終端機的內容裡；tui：全螢幕；plain：標準輸入與輸出；none：不開介面，只用它自己的輸入輸出模組。不寫就看生物的設定。沒有終端機時，標準輸入的每一行就是輸入，讀完就結束。",

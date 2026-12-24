@@ -5,3 +5,4 @@ auto-imports.d.ts
 components.d.ts
 src/features/looks/pictures/**
 src/features/chat/widgets/ktui/table.json
+src/features/chat/widgets/app/page/gems/kohaku-gems.css

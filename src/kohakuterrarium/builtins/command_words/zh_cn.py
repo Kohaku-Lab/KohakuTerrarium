@@ -287,10 +287,11 @@ WORDS = {
     # /model
     "Current model: {name}": "当前模型：{name}",
     "Available models:": "可用的模型：",
+    "{count} more. To list all: {command}": "另有 {count} 个。全部列出：{command}",
     "No models with API keys configured.": "没有已设置 API 密钥的模型。",
     "Run: {command}": "请运行：{command}",
-    "Switch: /model <provider>/<name>  (e.g. /model codex/gpt-6-sol, /model openai/gpt-5.6-sol@reasoning=high)": (
-        "切换：/model <provider>/<name>（例如 /model codex/gpt-6-sol、/model openai/gpt-5.6-sol@reasoning=high）"
+    "Switch: /model <provider>/<name>  (e.g. /model codex/gpt-6.2-sol, /model openai/gpt-6.2-sol@reasoning=high)": (
+        "切换：/model <provider>/<name>（例如 /model codex/gpt-6.2-sol、/model openai/gpt-6.2-sol@reasoning=high）"
     ),
     "Switch Model": "切换模型",
     "No agent context for model switching.": "这里没有可以切换模型的生物。",

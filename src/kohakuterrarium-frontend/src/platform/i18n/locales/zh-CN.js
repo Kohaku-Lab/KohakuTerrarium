@@ -1,3 +1,5 @@
+import { counted } from "../counted"
+
 export default {
   "sessions.sortBy": "会话排序",
 
@@ -604,15 +606,15 @@ export default {
   "app.loading": "正在载入应用…",
   "app.scriptError": "应用出错：{error}",
   "app.errorAtLine": "第 {line} 行：{message}",
-  "app.notLoaded": "无法从 {host} 加载：页面没有网络，只能用已知的主机。",
+  "app.notLoaded": "无法从 {host} 加载：只能允许 https 的网址。",
   "app.errorTold": "生物也会看到这个错误。",
-  "app.notAllowed": "{hosts} 没有加载：不在允许的主机里。",
+  "app.notAllowed": "{hosts} 没有加载；允许之后，网页可以从那里加载，也能发送数据过去。",
   "app.allowHere": "这里允许",
   "app.allowAlways": "一律允许",
-  "app.allowHint": "这个网页可以从 {hosts} 加载图片、样式、字体与脚本",
-  "app.allowAlwaysHint": "所有网页都可以从 {hosts} 加载图片、样式、字体与脚本",
-  "app.hosts": "所有网页都可以加载的主机",
-  "app.hostsHint": "你在网页上方允许的。网页可以从这些主机加载图片、样式、字体与脚本。",
+  "app.allowHint": "这个网页可以从 {hosts} 加载，也能发送数据过去",
+  "app.allowAlwaysHint": "所有网页都可以从 {hosts} 加载，也能发送数据过去",
+  "app.hosts": "所有网页都可以加载并发送数据过去的主机",
+  "app.hostsHint": "你在网页上方允许的。",
   "app.hostRemove": "移除",
   "app.dismiss": "关闭",
   "chat.processingWaitingBg": "KohakUwUing...（等待 {n} 个后台任务）",
@@ -1261,7 +1263,7 @@ export default {
   "graph.channel.latest": ({ sender }) => `最新来自 ${sender}`,
   "graph.channel.postPlaceholder": "以你的身份发送到此频道…",
   "graph.channel.noMembers": "没有生物连接到这个频道。",
-  "graph.group.counts": ({ n, busy }) => `${n} 个生物 · ${busy} 个工作中`,
+  "graph.group.counts": ({ n, busy }) => counted([n, `${n} 个生物`], [busy, `${busy} 个工作中`]),
   "graph.group.collapse": "折叠分组",
   "graph.group.expand": "展开分组",
   "graph.empty.title": "没有可显示的内容",
@@ -1383,7 +1385,12 @@ export default {
   "graph.section.lineage": "派生关系",
   "graph.section.members": "成员",
   "graph.summary.counts": ({ creatures, busy, channels, wires }) =>
-    `${creatures} 个生物 · ${busy} 个工作中 · ${channels} 个频道 · ${wires} 条接线`,
+    counted(
+      [creatures, `${creatures} 个生物`],
+      [busy, `${busy} 个工作中`],
+      [channels, `${channels} 个频道`],
+      [wires, `${wires} 条接线`],
+    ),
   "graph.asks.count": "{n} 个等你决定",
   "graph.asks.next": "打开下一个等你决定的生物的对话",
   "graph.summary.sample": "示例数据",

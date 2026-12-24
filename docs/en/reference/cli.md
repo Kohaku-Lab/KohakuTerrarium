@@ -60,7 +60,7 @@ Flags:
 | `--log-stderr` | `auto\|on\|off` | `auto` | Show the log in the terminal (stderr) too; it always goes to its file in `~/.kohakuterrarium/logs/`. `auto` = when `--log-level` is given and `--mode` is not `cli`, `tui` or `ktui`; without `--log-level` only errors, and for a task or typed or piped lines not those either, since the run prints them itself. `on` = always; `off` = never. A service that wants the whole log on stderr starts with `--log-stderr on`. |
 | `--session` | path | auto | Session file to write; a relative path starts at the current folder. Without a path, a new file in the session folder. |
 | `--no-session` | flag | (none) | Disable session persistence entirely. |
-| `--llm` | str | (none) | Override LLM profile, for every creature of a recipe (e.g. `codex/gpt-6-sol`, `anthropic/claude-opus-4.7`). Accepts a variation selector; see [configuration reference](configuration.md#variation-selector). |
+| `--llm` | str | (none) | Override LLM profile, for every creature of a recipe (e.g. `codex/gpt-6.2-sol`, `anthropic/claude-opus-5.6`). Accepts a variation selector; see [configuration reference](configuration.md#variation-selector). |
 | `--mode` | `cli\|plain\|tui\|ktui\|none` | the configured I/O | `cli`: rich CLI in the scrollback. `tui`: full-screen TUI, with a tab per creature and per channel of a recipe. `ktui`: the front end of `kt ui`. `plain`: typed lines in and text out, whatever input and output the config names; of a recipe, the root (or first creature) talks. Without the flag, or with `none`, no interface is mounted: the creature's own configured input and output drive the run, as bots and listeners need. The creatures of a recipe use their configured input too, unless it reads the terminal. Without the flag, in a terminal, and when no member has a trigger, a startup prompt or such an input, the root (or first creature) takes typed lines, unless its own `input` is not a terminal one; a mode shows the whole team. `none` never reads the terminal. In a terminal, `/exit` or the end of input ends the run; without one, see below. |
 | `--add` | path or package ref | (none) | Add one more creature to the same graph, privileged like any creature the user adds. Repeatable. |
 | `--channel` | str | (none) | Create a shared channel that every creature in the graph listens to and can send to. Repeatable. |
@@ -226,6 +226,7 @@ Leaving detaches; the session goes on. `session` is its title or id.
 
 ```
 kt attach [session] [--url URL] [--creature NAME] [--mode inline|hybrid|fullscreen]
+kt attach --forget [--url URL]
 ```
 
 | Flag | Type | Default | Description |
@@ -233,10 +234,12 @@ kt attach [session] [--url URL] [--creature NAME] [--mode inline|hybrid|fullscre
 | `--url` | str | `KT_SERVER_URL`, else the servers of this machine | KT server to connect to. |
 | `--creature` | str | (none) | Creature to focus first. Without it: root, else the privileged creature, else the first. |
 | `--mode` | `inline\|hybrid\|fullscreen` | the remembered one | Layout for this run. |
+| `--forget` | flag | off | Forget the sign-in kept for the server at `--url`; without it, for the only server that has one. |
 
 A server that asks who comes gets its answer in the terminal: the host token, then the
-account and its password. They are kept for this run only; `KT_HOST_TOKEN` gives the token
-without a question. What happens when the line to the server breaks:
+account and its password. The sign-in is kept on this computer with the API keys, by the address
+of the server, until you forget it or the server does not take it any more. `KT_HOST_TOKEN` gives
+the token without a question. What happens when the line to the server breaks:
 [A server somewhere else](../guides/terminal-commands.md#a-server-somewhere-else).
 
 ### `kt setup`
@@ -544,7 +547,7 @@ Print the full preset: name, provider, backend type, model,
 `max_context` / `max_output`, base URL, `api_key_env`, temperature,
 reasoning effort, service tier, current variation selections (if any),
 the preset's declared variation groups with selector examples (e.g.
-`anthropic/claude-opus-4.7@reasoning=xhigh`), and `extra_body`.
+`anthropic/claude-opus-5.6@reasoning=xhigh`), and `extra_body`.
 
 ```
 kt config llm show <name>

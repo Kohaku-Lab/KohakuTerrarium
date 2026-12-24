@@ -2,6 +2,7 @@
 its name) and the focused creature's registry, listed in the palette and run for the focused
 creature."""
 
+import asyncio
 from typing import Any
 
 from kohakutui.ui import Confirm, Picker
@@ -16,7 +17,11 @@ from kohakuterrarium.builtins.ktui.pages.settings.sections import (
     MODEL,
     PLUGINS,
 )
-from kohakuterrarium.builtins.ktui.servers import someone_works, stop_session
+from kohakuterrarium.builtins.ktui.servers import (
+    forget,
+    someone_works,
+    stop_session,
+)
 from kohakuterrarium.builtins.ktui.stickers import send_sticker
 from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.modules.user_command.base import parse_slash_command
@@ -28,7 +33,10 @@ LOCAL_COMMANDS = [
         "desc": "creatures, sub-agents, jobs and approvals (↓ from the input)",
     },
     {"name": "focus", "args": "<name>", "desc": "show another creature"},
-    {"name": "config", "desc": "settings: display, models, keys, providers, MCP"},
+    {
+        "name": "config",
+        "desc": "settings: display, models, creatures, providers, MCP, KT itself",
+    },
     {"name": "theme", "desc": "colour theme (remembered)"},
     {"name": "renderer", "desc": "inline · hybrid · fullscreen (remembered)"},
     {"name": "logs", "desc": "the newest log lines, warnings and stray output"},
@@ -50,13 +58,17 @@ LOCAL_COMMANDS = [
     {"name": "login", "desc": "sign in to a provider: /login <provider>"},
     {
         "name": "invite",
-        "desc": "an agent outside KT (Claude Code, Codex, …) into this session; who was",
+        "desc": "agents outside KT (Claude Code, Codex, …): who is here; invite one, take one out",
     },
     {"name": "gems", "desc": "a creature that looks after your whole KT by itself"},
     {"name": "rename", "args": "<title>", "desc": "title this session"},
     {
         "name": "export",
         "desc": "write the conversation to a file · [md|html|jsonl] [path]",
+    },
+    {
+        "name": "logout",
+        "desc": "attached to a server: forget the sign-in to it kept on this computer",
     },
     {"name": "exit", "desc": "leave (attached to a server: the session keeps running)"},
     {
@@ -87,12 +99,12 @@ def registry_of(entry: Any) -> dict:
 
 
 def command_list(entry: Any, remote: bool = False) -> list[dict[str, str]]:
-    """ktui's commands, then the creature's. ``/stop`` is ktui's only for a session in a
-    server (``remote``)."""
+    """ktui's commands, then the creature's. ``/stop`` and ``/logout`` are ktui's only for a
+    session in a server (``remote``)."""
     listed = [
         {key: text if key == "name" else say(text) for key, text in c.items()}
         for c in LOCAL_COMMANDS
-        if remote or c["name"] != "stop"
+        if remote or c["name"] not in ("stop", "logout")
     ]
     known = {c["name"] for c in listed}
     for name, cmd in sorted(registry_of(entry).items()):
@@ -140,6 +152,18 @@ async def stop_remote(shell: Any) -> None:
     shell.exit()
 
 
+async def forget_server(shell: Any) -> None:
+    """``/logout`` attached to a server: this computer asks for the sign-in the next time."""
+    url = shell.engine.session.base_url
+    known = await asyncio.to_thread(forget, url)
+    said = (
+        say("the sign-in to {url} is forgotten here", url=url)
+        if known
+        else say("no sign-in to {url} is kept here", url=url)
+    )
+    shell.app.notify(said, "success" if known else "info")
+
+
 async def run_command(shell: Any, text: str, echo: bool = True) -> None:
     """Runs a slash command for ``shell``'s focused creature and shows its result
     (``echo``: the command is shown as typed; a follow-up from a picker is not)."""
@@ -163,6 +187,9 @@ async def run_command(shell: Any, text: str, echo: bool = True) -> None:
             return
         case "stop" if remote:
             await stop_remote(shell)
+            return
+        case "logout" if remote:
+            await forget_server(shell)
             return
         case "theme":
             await shell.settings.choose_theme(args.strip())

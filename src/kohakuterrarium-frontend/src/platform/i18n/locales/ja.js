@@ -1,3 +1,5 @@
+import { counted } from "../counted"
+
 export default {
   "sessions.sortBy": "並べ替え",
   "settings.oauth.login": "ログイン",
@@ -529,18 +531,16 @@ export default {
   "app.loading": "アプリを読み込み中…",
   "app.scriptError": "アプリでエラーが発生しました: {error}",
   "app.errorAtLine": "{line} 行目: {message}",
-  "app.notLoaded":
-    "{host} からは読み込めません。ページはネットワークに接続できず、使えるのは決まったホストだけです。",
+  "app.notLoaded": "{host} からは読み込めません。許可できるのは https のアドレスだけです。",
   "app.errorTold": "クリーチャーにも伝わります。",
-  "app.notAllowed": "{hosts} は許可されたホストではないため、読み込まれませんでした。",
+  "app.notAllowed":
+    "{hosts} は読み込まれませんでした。許可すると、ページはそこから読み込み、データを送ることもできます。",
   "app.allowHere": "ここで許可",
   "app.allowAlways": "常に許可",
-  "app.allowHint": "このページは {hosts} から画像、スタイル、フォント、スクリプトを読み込めます",
-  "app.allowAlwaysHint":
-    "すべてのページが {hosts} から画像、スタイル、フォント、スクリプトを読み込めます",
-  "app.hosts": "すべてのページが読み込めるホスト",
-  "app.hostsHint":
-    "ページの上であなたが許可したものです。ページはこれらから画像、スタイル、フォント、スクリプトを読み込めます。",
+  "app.allowHint": "このページは {hosts} から読み込み、データを送ることができます",
+  "app.allowAlwaysHint": "すべてのページが {hosts} から読み込み、データを送ることができます",
+  "app.hosts": "すべてのページが読み込みと送信に使えるホスト",
+  "app.hostsHint": "ページの上であなたが許可したものです。",
   "app.hostRemove": "削除",
   "app.dismiss": "閉じる",
   "chat.processingWaitingBg": "KohakUwUing... (バックグラウンド{n}件を待機中)",
@@ -629,7 +629,8 @@ export default {
   "graph.channel.latest": "最新: {sender} から",
   "graph.channel.postPlaceholder": "自分としてこのチャンネルに投稿…",
   "graph.channel.noMembers": "このチャンネルにつながっているクリーチャーはいません。",
-  "graph.group.counts": "クリーチャー {n} · 作業中 {busy}",
+  "graph.group.counts": ({ n, busy }) =>
+    counted([n, `クリーチャー ${n}`], [busy, `作業中 ${busy}`]),
   "graph.group.collapse": "グループを折りたたむ",
   "graph.group.expand": "グループを開く",
   "graph.empty.title": "表示するものがありません",
@@ -758,8 +759,13 @@ export default {
   "graph.section.wires": "出力の配線",
   "graph.section.lineage": "派生",
   "graph.section.members": "メンバー",
-  "graph.summary.counts":
-    "クリーチャー {creatures} · 作業中 {busy} · チャンネル {channels} · 配線 {wires}",
+  "graph.summary.counts": ({ creatures, busy, channels, wires }) =>
+    counted(
+      [creatures, `クリーチャー ${creatures}`],
+      [busy, `作業中 ${busy}`],
+      [channels, `チャンネル ${channels}`],
+      [wires, `配線 ${wires}`],
+    ),
   "graph.asks.count": "あなたの返事待ち {n}",
   "graph.asks.next": "返事を待っている次のクリーチャーのチャットを開く",
   "graph.summary.sample": "サンプルデータ",
@@ -1818,10 +1824,7 @@ export default {
   "lab.running": "実行中",
   "lab.recent": "最近",
   "lab.nothingRunning": "実行中のものはありません",
-  "lab.count.runningWord": "件実行中",
-  "lab.count.creaturesWord": "体のクリーチャー",
   "lab.count.workingWord": "体作業中",
-  "lab.count.machinesWord": "台のマシン",
   "lab.count.creatures": "{n} 体のクリーチャー",
   "lab.count.working": "{n} 体作業中",
   "lab.count.machines": "{n} 台のマシン",
@@ -1846,7 +1849,6 @@ export default {
   "lab.hero.hint":
     "1 体のクリーチャーでも、チャンネルで話し合うチームでも始められます。クリーチャーはあとから自分のチームを増やせます。",
   "lab.stats.open": "統計を開く",
-  "lab.stats.saved": "保存済み {n} 件",
   "lab.stats.disk": "ディスク {n}",
   "studioApp.nav.overview": "概要",
   "studioApp.nav.new": "新規",

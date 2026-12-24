@@ -90,11 +90,23 @@ async def dispatch_tool_hooks(plugins, parse_event, context, known_tools):
     return current
 
 
-async def start_tool_task(executor, tool_call, foreground=False, asker=""):
+def starts_beside(tool: object) -> bool:
+    """Whether a background call of ``tool`` first shows how it started."""
+    return (
+        isinstance(tool, BaseTool)
+        and tool.moves_to_background
+        and tool.execution_mode == ExecutionMode.DIRECT
+    )
+
+
+async def start_tool_task(
+    executor, tool_call, foreground=False, asker="", beside=False
+):
     """Start exactly one Executor job using the tool's declared mode.
 
     ``foreground`` runs it directly whatever the tool declares; ``asker`` is the
-    client whose call it is, where there are several.
+    client whose call it is, where there are several; ``beside`` moves a direct one
+    to the background once it has started.
     """
     try:
         logger.info("Running tool: %s", tool_call.name)
@@ -104,7 +116,7 @@ async def start_tool_task(executor, tool_call, foreground=False, asker=""):
             is_direct = tool.execution_mode == ExecutionMode.DIRECT
 
         job_id = await executor.submit_from_event(
-            tool_call, is_direct=is_direct, asker=asker
+            tool_call, is_direct=is_direct, asker=asker, beside=beside
         )
         task = executor.get_task(job_id)
         if task is None:

@@ -32,7 +32,8 @@
         </template>
         <h3 :class="CAP">{{ t("touch.model.all") }}</h3>
         <ChoiceRow :model-value="provider" :options="providers.map((p) => ({ id: p.name, label: providerName(p.name, true, p.title), count: p.count, dim: !p.available }))" class="px-4 pb-2" data-test="model-providers" test-id="model-provider" @update:model-value="picked = $event" />
-        <ModelRow v-for="m in presets" :key="keyOf(m)" :name="m.name" :detail="about(m)" :current="m === currentEntry" :busy="going === keyOf(m)" :disabled="!!going" :data-test="`model-${m.name}`" @click="use(m)" />
+        <ModelRow v-for="m in shown" :key="keyOf(m)" :name="m.name" :detail="about(m)" :current="m === currentEntry" :busy="going === keyOf(m)" :disabled="!!going" :data-test="`model-${m.name}`" @click="use(m)" />
+        <button v-if="shown.length < presets.length" type="button" class="w-full min-h-11 px-4 flex items-center gap-2 text-left text-sm text-warm-700 dark:text-warm-200 active:bg-warm-200/60 dark:active:bg-warm-800" data-test="model-more" @click="unfolded = provider"><span class="i-carbon-chevron-down text-warm-500" />{{ t("switcher.showMore", { count: presets.length - shown.length }) }}</button>
       </template>
       <p v-if="!(searching ? found : presets).length" class="m-0 px-4 py-6 text-center text-sm text-warm-500">{{ t(inventory.initialLoading.value ? "touch.session.loading" : "touch.model.none") }}</p>
     </template>
@@ -58,6 +59,7 @@ import CurrentModel from "@/features/session/touch/pick/CurrentModel.vue"
 import ModelRow from "@/features/session/touch/pick/ModelRow.vue"
 import { eachModelOnce, recentModels } from "@/features/session/touch/pick/recentModels"
 import { useForNewCreatures } from "@/features/models/choice/forNewCreatures"
+import { fold } from "@/features/models/inventory/modelOrder"
 import { useModelInventory } from "@/features/models/inventory/useModelInventory"
 import { providerName } from "@/features/models/inventory/providerName"
 import { openSettingsSection } from "@/features/settings/store/settingsNav"
@@ -99,6 +101,9 @@ const searching = computed(() => !!query.value.trim())
 const providers = computed(() => providerList(models.value))
 const provider = computed(() => [picked.value, currentEntry.value && providerOf(currentEntry.value), providers.value[0]?.name].find((name) => providers.value.some((p) => p.name === name)) || "")
 const presets = computed(() => presetsFor(models.value, provider.value))
+// The provider whose models are all shown.
+const unfolded = ref("")
+const shown = computed(() => (unfolded.value === provider.value ? presets.value : fold(presets.value, (m) => m === currentEntry.value).front))
 const found = computed(() => providerList(models.value, query.value).flatMap((p) => presetsFor(models.value, p.name, query.value)))
 
 // The other creatures' models are offered too, so the first visit has some.

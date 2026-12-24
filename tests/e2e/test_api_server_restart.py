@@ -85,7 +85,10 @@ def _write_fixtures(root: Path) -> tuple[Path, Path, Path, Path]:
                         "match": "start the sleeper",
                     },
                     {"response": "Rerunning the sleeper.", "match": "were killed"},
-                    {"response": "Continuing the task.", "match": "server restarted"},
+                    {
+                        "response": "Continuing the task.",
+                        "match": "runs you, restarted",
+                    },
                     "OK",
                 ]
             }
@@ -365,7 +368,7 @@ def test_crashed_server_restores_running_sessions(tmp_path):
                 if m["role"] == "user" and isinstance(m["content"], str)
             ]
             replies = [m["content"] for m in msgs if m["role"] == "assistant"]
-            return any("server restarted" in u for u in users) and any(
+            return any("runs you, restarted" in u for u in users) and any(
                 "Continuing the task." in (r or "") for r in replies
             )
 

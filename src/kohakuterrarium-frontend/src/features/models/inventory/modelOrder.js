@@ -45,3 +45,13 @@ export function byFamily(models) {
     .sort((a, b) => place.get(a.family) - place.get(b.family) || newerFirst(a, b))
     .map((one) => one.model)
 }
+
+/**
+ * `models` as `{ front, rest }`: those a list shows at once, and those behind "more" or a search.
+ * KT recommends the front ones; one that `keep` says yes to stays with them.
+ */
+export function fold(models, keep = () => false) {
+  const front = models.filter((model) => model.front !== false || keep(model))
+  if (!front.length) return { front: models, rest: [] }
+  return { front, rest: models.filter((model) => !front.includes(model)) }
+}
