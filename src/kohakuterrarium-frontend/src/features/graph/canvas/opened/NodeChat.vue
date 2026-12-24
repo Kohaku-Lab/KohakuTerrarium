@@ -1,5 +1,5 @@
 <template>
-  <div class="kt-graph-chat" data-test="graph-node-chat" @focusin="focused = true" @focusout="focused = false">
+  <div class="kt-graph-chat outline-none" tabindex="-1" data-test="graph-node-chat" @focusin="focused = true" @focusout="focused = false">
     <p v-if="sample" class="kt-graph-chat-note">{{ t("graph.chat.sample") }}</p>
     <ChatColumn v-else-if="instance && tab" :tab="tab" text-place="graphChat" :strip="false" narrow :figure-size="figurePx" />
     <p v-else class="kt-graph-chat-note">{{ loading ? t("graph.chat.loading") : t("graph.chat.unavailable") }}</p>
@@ -23,7 +23,8 @@ import { createChangePoller, sessionKind } from "@/platform/ws/serverChanges/pol
 /**
  * The conversation inside an opened node: of a creature, or the room of a
  * channel. All opened nodes of a session read one chat store, each its own
- * conversation of it. Pages and dialogs belong to the session and open there.
+ * conversation of it. Pages, dialogs and what stands beside a chat belong to
+ * the session and open there. Esc stops an answer while the focus is in here.
  */
 const props = defineProps({
   sessionId: { type: String, required: true },
@@ -50,13 +51,12 @@ const figurePx = computed(() => sizeInNode(props.box, zoom.value))
 const tab = computed(() => (props.channel ? `ch:${props.channel.name}` : tabKeyFor(props.creature.name, chat._rootSourceName)))
 
 const ctx = createSessionV2({ instance, instanceId: toRef(props, "sessionId"), chat, focused, refresh: () => load() })
-const openSession = () => tabs.openSurface(ctx.sessionId.value, "chat", { initialTab: tab.value })
 ctx.showConversation = (key) => {
   if (chat.landing?.tab !== key) chat.landing = { tab: key }
   chat.openTab(key)
   void tabs.openSurface(ctx.sessionId.value, "chat", { initialTab: key })
 }
-for (const way of ["setTab", "openSettings", "openWidget", "openSide", "openSheet", "openAdd"]) ctx[way] = openSession
+for (const way of ["setTab", "openSettings", "openWidget", "openSide", "openSheet", "openAdd"]) ctx[way] = (...args) => tabs.openSurface(ctx.sessionId.value, "chat", { initialTab: tab.value, then: { way, args } })
 provideSessionV2(ctx)
 
 async function load() {

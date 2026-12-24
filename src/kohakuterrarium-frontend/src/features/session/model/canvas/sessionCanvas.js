@@ -335,7 +335,12 @@ function openWhenFirst(ctx, canvas, ready, phone) {
         settled.value = true
         hadEntries = entries.value.length > 0
         onlyDrafts = hadEntries && entries.value.every((entry) => entry.draft)
-        if (reopen && hadEntries && free()) ctx.openSide("canvas")
+        if (reopen && hadEntries && free()) {
+          // A window opened meanwhile stays over the chat.
+          const floating = !phone.value && ctx.widget?.value
+          ctx.openSide("canvas")
+          if (floating) ctx.openWidget(floating)
+        }
         reopen = false
         return
       }
