@@ -4,6 +4,7 @@ Agent subsystem initialization delegated to focused bootstrap factories.
 
 import importlib
 from dataclasses import fields
+from functools import partial
 from pathlib import Path
 from typing import Any, Callable
 
@@ -20,6 +21,7 @@ from kohakuterrarium.builtins.plugin_catalog import resolve_plugin_specs
 from kohakuterrarium.builtins.tool_catalog import get_builtin_tool
 from kohakuterrarium.core.agent.mcp import CALL_TOOLS, register_mcp_tools
 from kohakuterrarium.core.agent.missing_folder import tell_missing_folder
+from kohakuterrarium.core.agent.tools.told import record_told
 from kohakuterrarium.core.budget import IterationBudget
 from kohakuterrarium.core.config.check.wording import A_NAME, is_name, wrong_kind
 from kohakuterrarium.core.config.load import AgentConfig
@@ -376,6 +378,7 @@ class AgentInitMixin:
         self.controller.before_llm_request = getattr(self, "before_model_request", None)
         self.controller.before_send = getattr(self, "open_system_prompt", None)
         self.controller.request_tools = getattr(self, "request_tools", None)
+        self.controller.record_told = partial(record_told, self)
         if getattr(self, "plugins", None):
             self.controller.plugins = self.plugins
 

@@ -11,6 +11,7 @@ import asyncio
 from collections.abc import Callable
 from typing import Any
 
+from kohakuterrarium.core.agent.tools.told import record_told
 from kohakuterrarium.core.agent.turn.inbound import (
     INPUT_EVENT,
     inbound_metadata,
@@ -249,7 +250,7 @@ class AgentMidTurnMixin:
             combined = f"{combined}\n\n{hint}"
         elif hint:
             combined = [*combined, {"type": "text", "text": f"\n\n{hint}"}]
-        controller.conversation.append(
+        message = controller.conversation.append(
             "user",
             combined,
             metadata={
@@ -258,6 +259,7 @@ class AgentMidTurnMixin:
                 **tool_feedback_metadata(results),
             },
         )
+        record_told(self, message, jobs=[evt.job_id for evt in results if evt.job_id])
 
     async def _show_claimed(
         self,

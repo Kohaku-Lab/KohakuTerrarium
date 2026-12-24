@@ -34,6 +34,7 @@ from kohakuterrarium.session.history.prefix_window import (
     refuse_stand_ins,
 )
 from kohakuterrarium.session.history.raw import select_raw_history_prefix
+from kohakuterrarium.session.history.told import JOB_TOLD
 
 
 def summary_tells_answer(
@@ -223,7 +224,13 @@ def prepare_before_last_answer(
     start = last_answer_start(turn)
     if start is None:
         raise ConflictError("Cannot find the answer to generate again in the session")
-    joined = {e["event_id"] for e in turn if e.get("type") in JOINED_EVENTS}
+    joined = {
+        e["event_id"]
+        for e in turn
+        if e.get("type") in JOINED_EVENTS
+        or _is(e, JOB_TOLD)
+        and (e.get("ahead") or e["metadata"].get("delivered"))
+    }
     calls = {_job(e) for e in events if _is(e, "tool_call") and e["event_id"] < start}
     before = [
         event
