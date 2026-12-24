@@ -1,0 +1,134 @@
+/* What one sees of creatures at work: five texts, and the picture of the chosen one. */
+.views {
+  margin-top: 28px;
+}
+
+.views .said {
+  position: relative;
+  padding: 14px 18px;
+  border-radius: var(--kg-radius-card);
+}
+
+.views label {
+  cursor: pointer;
+}
+
+/* The whole text chooses its picture; the links in it stay links. */
+.views label::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+}
+
+.views input {
+  position: absolute;
+  opacity: 0;
+}
+
+.views h3 {
+  font-size: var(--kg-fs-title);
+}
+
+.views .said p {
+  margin-top: 4px;
+  color: var(--kg-text-2);
+}
+
+.views .to a {
+  position: relative;
+  z-index: 1;
+  display: inline-block;
+  margin-inline-end: 14px;
+}
+
+.views .said:hover {
+  background: var(--kg-press);
+}
+
+.views :has(> :checked) {
+  color: var(--kg-text);
+}
+
+.views article:has(:checked) .said {
+  background: var(--kg-card);
+}
+
+.views article:has(:focus-visible) .said {
+  outline: 2px solid var(--kg-mark-iolite);
+  outline-offset: 2px;
+}
+
+.views article:not(:has(:checked)) figure {
+  display: none;
+}
+
+.views figure {
+  margin: 0;
+}
+
+@media (min-width: 1000px) {
+  .views {
+    display: grid;
+    grid-template-columns: minmax(19rem, 1fr) minmax(0, 2.4fr);
+    grid-template-rows: repeat(5, auto) 1fr;
+    gap: 4px clamp(20px, 2.5vw, 40px);
+  }
+
+  .views article {
+    display: contents;
+  }
+
+  .views .said {
+    grid-column: 1;
+  }
+
+  .views figure {
+    grid-row: 1 / -1;
+    grid-column: 2;
+  }
+}
+
+@media (max-width: 999px) {
+  .views article + article {
+    margin-top: 4px;
+  }
+
+  .views figure {
+    margin-block: 12px 20px;
+  }
+}
+
+/* A phone asks at the computer: both show the same number. */
+[data-view="outside"] figure {
+  position: relative;
+}
+
+@media (min-width: 720px) {
+  [data-view="outside"] .slim {
+    position: absolute;
+    right: 3%;
+    bottom: -14px;
+    display: block;
+    width: 21%;
+    border-radius: 14px;
+    box-shadow: 0 10px 30px rgb(0 0 0 / 35%);
+  }
+}
+
+@media (max-width: 719px) {
+  .views .slim {
+    max-width: 330px;
+    margin-inline: auto;
+  }
+
+  /* A graph is wider than a phone: it moves sideways and stays readable. */
+  [data-view="machines"] .slim {
+    max-width: none;
+    overflow-x: auto;
+  }
+
+  [data-view="machines"] .slim img {
+    width: 760px;
+    max-width: none;
+  }
+}

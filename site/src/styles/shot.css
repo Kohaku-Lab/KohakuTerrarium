@@ -1,0 +1,36 @@
+/* Pictures of real screens: `broad` is a computer, `slim` what a narrow page shows instead. */
+.shot {
+  overflow: hidden;
+  border: 1px solid var(--kg-line-strong);
+  border-radius: var(--kg-radius-control);
+  background: var(--kg-canvas);
+}
+
+.shot img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.shot .when-dark,
+:root[data-theme="dark"] .shot .when-light {
+  display: none;
+}
+
+:root[data-theme="dark"] .shot .when-dark {
+  display: block;
+}
+
+.slim {
+  display: none;
+}
+
+@media (max-width: 719px) {
+  .shot.broad {
+    display: none;
+  }
+
+  .slim {
+    display: block;
+  }
+}

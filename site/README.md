@@ -24,6 +24,7 @@ the same pages without their dates and says so.
 | `src/data/family.mjs` | the family tree: what each creature has and what is its own |
 | `src/snippets/`, `src/data/printed.json` | the code on the build page, and what it prints |
 | `src/data/terminal.json`, `src/assets/session/` | recorded screens: terminal cells, and pictures of a computer and a phone |
+| `src/assets/views/` | recorded screens of the front page: `NAME-THEME-LANGUAGE`, with `-phone` what a narrow page shows |
 | `src/client/`, `src/styles/` | browser scripts and styles, one of each for a page; `site.css` is shared |
 | `src/graph/` | the graph: creatures, channels and wires, the terrariums around them and the water in them |
 | `src/figures/` | who wears which look (`cast.mjs`), the figures and small animals that move, and the gems of the family tree |
@@ -58,7 +59,7 @@ release, so they never need a deploy. `/apt/` and `/rpm/` follow
 ## Pages
 
 - `/{lang}` is the front page: the two ways to install, the living graph, the examples in
-  short, the first piece of code for a developer, the family tree and a creature that writes
+  short, five recorded screens of creatures at work, the first piece of code for a developer, the family tree and a creature that writes
   a creature.
 - `/{lang}/examples` has the six examples: a large picture of each, who is in it, how to start it.
 - `/{lang}/examples/session` is one session from start to end: a timeline of the same story, then seven
@@ -75,6 +76,13 @@ page below another one the page above it.
 `src/pages/install.mjs` shows one system at a time. A small script checks the visitor's own
 system; without a script or with an unknown system both commands show and the app leads to
 the list of files, and a phone gets its own part. The switch above it is plain radio buttons.
+
+## Creatures at work, on the front page
+
+`src/pages/home/views.mjs` shows five recorded screens: a proposal, a live browser, two machines,
+a phone that asks to connect, and a Gems. Every text can be read; radio buttons choose whose
+picture shows, so it works without a script. A narrow page shows the picture of the phone below
+its text. The pairing has both, with the same number.
 
 ## The graph
 

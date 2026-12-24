@@ -4,6 +4,7 @@ import { plain, wordList, wordsFor } from '../words/index.mjs'
 import { CAST } from '../figures/cast.mjs'
 import { figure, looksOf } from '../figures/pictures.mjs'
 import { command, data, escape, foot } from './bits.mjs'
+import { shotOf } from './shot.mjs'
 import { terminal } from './terminal.mjs'
 
 const TEAM = ['root', 'swe', 'reviewer']
@@ -23,9 +24,9 @@ const MOMENTS = [
 export function session({ code, asset }) {
   const t = wordsFor(code)
   const gap = code === 'en' ? ' ' : ''
-  const picture = (name, width, height, className) => `<div class="shot ${className}">${['light', 'dark'].map((theme) => `<img class="when-${theme}" src="${asset(`./assets/session/${name}-${theme}-${code}.webp`)}" alt="${plain(t(`alt.${name}`))}" width="${width}" height="${height}" loading="lazy" decoding="async">`).join('')}</div>`
+  const picture = shotOf({ folder: 'session', asset, code, t })
   /** One moment as the browser on a computer shows it, and for a narrow screen as a phone shows it. */
-  const both = (name, height = 850) => picture(name, 1360, height, 'broad') + picture(`${name}-phone`, 390, 844, 'phone slim')
+  const both = (name, height = 850) => picture(name, [1360, height], 'broad') + picture(`${name}-phone`, [390, 844], 'phone slim')
   const screen = (name) => {
     const label = plain(t(`alt.tty.${name}`))
     return terminal(screens[`${name}.${code}`], label, 'wide') + terminal(screens[`${name}-n.${code}`], label, 'slim')
@@ -35,7 +36,7 @@ export function session({ code, asset }) {
     `${command('kt-ui --daemon @kt-biome/terrariums/swe_team', t)}${screen('ask')}`,
     `<figure>${both('graph', 700)}<figcaption>${t('ses.2.c')}</figcaption></figure>`,
     `<div class="review"><blockquote><b>reviewer</b> <code>#feedback</code><p>${escape(review[4])}</p></blockquote><figure>${both('workspace')}<figcaption class="wide">${t('ses.3.c')}</figcaption><figcaption class="slim">${t('ses.3.d')}</figcaption></figure></div>`,
-    `<div class="pair"><figure>${picture('gate', 390, 844, 'phone')}<figcaption>${t('ses.4.a')}</figcaption></figure><figure>${terminal(screens[`gate.${code}`], plain(t('ses.4.b')))}<figcaption>${t('ses.4.b')}</figcaption></figure></div>`,
+    `<div class="pair"><figure>${picture('gate', [390, 844], 'phone')}<figcaption>${t('ses.4.a')}</figcaption></figure><figure>${terminal(screens[`gate.${code}`], plain(t('ses.4.b')))}<figcaption>${t('ses.4.b')}</figcaption></figure></div>`,
     `<figure>${both('chat')}</figure>`,
     `${command('kt-ui resume --last', t)}${screen('back')}`,
     `<figure>${both('canvas')}</figure>`,

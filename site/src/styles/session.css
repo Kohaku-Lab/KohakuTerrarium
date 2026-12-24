@@ -272,27 +272,6 @@ path.birth {
   color: var(--kg-ink-aquamarine);
 }
 
-.shot {
-  overflow: hidden;
-  border: 1px solid var(--kg-line-strong);
-  border-radius: var(--kg-radius-control);
-  background: var(--kg-canvas);
-}
-
-.shot img {
-  display: block;
-  width: 100%;
-}
-
-.shot .when-dark,
-:root[data-theme="dark"] .shot .when-light {
-  display: none;
-}
-
-:root[data-theme="dark"] .shot .when-dark {
-  display: block;
-}
-
 .shot.phone {
   max-width: 330px;
 }
@@ -330,10 +309,6 @@ path.birth {
   text-decoration: none;
 }
 
-.slim {
-  display: none;
-}
-
 .review {
   display: grid;
   gap: 16px;
@@ -364,13 +339,8 @@ path.birth {
 }
 
 @media (max-width: 719px) {
-  .wide,
-  .shot.broad {
+  .wide {
     display: none;
-  }
-
-  .slim {
-    display: block;
   }
 }
 

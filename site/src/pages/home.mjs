@@ -6,6 +6,7 @@ import teams from '../data/teams.json' with { type: 'json' }
 import { plain, wordList, wordsFor } from '../words/index.mjs'
 import { config, data, escape, foot } from './bits.mjs'
 import { read, source } from './build/source.mjs'
+import { views } from './home/views.mjs'
 import { install } from './install.mjs'
 
 /** The lines of the shortest Python piece on the build page. */
@@ -81,7 +82,7 @@ const why = (t) => `<section class="why" aria-labelledby="why-h"><h2 id="why-h">
 
 const next = (t) => `<section class="next" aria-labelledby="next-h"><h2 id="next-h">${t('next.h')}</h2><ul>${['install', 'start', 'creature', 'team', 'build', 'code', 'talk'].map((name) => `<li>${t(`next.${name}`)}<p>${t(`next.${name}.p`)}</p></li>`).join('')}</ul></section>`
 
-/** The front page in one language: the ways in, the living graph, the examples in short, a first piece of code, and how creatures evolve. */
+/** The front page in one language: the ways in, the living graph, the examples in short, what one sees of creatures at work, a first piece of code, and how creatures evolve. */
 export function home({ code, asset }) {
   const t = wordsFor(code)
   const known = {
@@ -89,6 +90,6 @@ export function home({ code, asset }) {
     teams: Object.fromEntries(Object.entries(teams).map(([key, { who, rows }]) => [key, { who, rows }])),
     looks: looksOf(asset, EVERY),
   }
-  const html = `<div class="site front">${hero(t, code, asset)}${shelf(t, code)}${developers(t, code)}${tree(t)}${birth(t)}${more(t)}${why(t)}${next(t)}${foot(t, code)}${data(known)}</div>`
+  const html = `<div class="site front">${hero(t, code, asset)}${shelf(t, code)}${views(t, code, asset)}${developers(t, code)}${tree(t)}${birth(t)}${more(t)}${why(t)}${next(t)}${foot(t, code)}${data(known)}</div>`
   return { route: '', title: plain(t('home.title')), description: plain(t('home.lead')), html, script: './client/home.js' }
 }

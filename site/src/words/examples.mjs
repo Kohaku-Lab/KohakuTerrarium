@@ -57,9 +57,9 @@ export default {
   'ex.web_tester.browser': ['clicks, types and looks', '點、打字、看畫面', '点、打字、看画面'],
   'ex.web_tester.read · glob · grep': ['read your code', '讀你的程式', '读你的代码'],
   'ex.web_tester.need': [
-    'It is in the repository, and needs the browser extra and Chromium. [The browser guide](/docs/guides/browser)',
-    '它放在原始碼庫裡，另外需要瀏覽器套件和 Chromium。[瀏覽器指南](/docs/guides/browser)',
-    '它放在源代码库里，另外需要浏览器套件和 Chromium。[浏览器指南](/docs/guides/browser)',
+    'It is in the repository, and needs a browser: get one under Settings → Computer and browser. [The browser guide](/docs/guides/browser)',
+    '它放在原始碼庫裡，另外需要瀏覽器，在設定的「電腦和瀏覽器」裡下載。[瀏覽器指南](/docs/guides/browser)',
+    '它放在源代码库里，另外需要浏览器，在设置的“电脑和浏览器”里下载。[浏览器指南](/docs/guides/browser)',
   ],
   'ex.qq.p': [
     'It sits in a QQ group, reads along and decides for itself when to speak. What it only thinks never reaches the group.',
