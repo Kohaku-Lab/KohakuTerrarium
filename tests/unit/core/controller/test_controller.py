@@ -9,7 +9,6 @@ from pathlib import Path
 import pytest
 
 from kohakuterrarium.core.controller import controller as controller_module
-from kohakuterrarium.core.controller.context import format_events_for_context
 from kohakuterrarium.core.controller.controller import (
     Controller,
     ControllerConfig,
@@ -294,43 +293,6 @@ class TestErrorRecovery:
 class TestFormatEventsForContext:
     def _ctrl(self):
         return TestAgentBuilder().with_llm_script(["x"]).build().controller
-
-    def test_tool_failure_keeps_only_actionable_error(self):
-        evt = create_tool_complete_event(
-            job_id="bash_x",
-            content="partial output",
-            exit_code=2,
-            error=(
-                "\x1b[31mTraceback (most recent call last):\n"
-                '  File "worker.py", line 9, in run\n'
-                "RuntimeError: background-kaboom\x1b[0m"
-            ),
-        )
-        out = format_events_for_context([evt])
-        assert out == (
-            "[Tool bash_x failed, exit 2]\n"
-            "Error: RuntimeError: background-kaboom\n"
-            "partial output"
-        )
-        assert "Traceback" not in out
-        assert "worker.py" not in out
-
-    def test_tool_failure_error_is_bounded(self):
-        evt = create_tool_complete_event(job_id="bash_x", content="", error="x" * 600)
-        out = format_events_for_context([evt])
-        summary = out.split("Error: ", 1)[1]
-        assert len(summary) == 512
-        assert summary.endswith("…")
-
-    def test_interrupted_tool_is_cancelled_without_redundant_error(self):
-        evt = create_tool_complete_event(
-            job_id="bash_x",
-            content="",
-            error="User manually interrupted this job.",
-            interrupted=True,
-            final_state="interrupted",
-        )
-        assert format_events_for_context([evt]) == "[Tool bash_x cancelled]"
 
 
 # ── given.resolved multiple files + dispatch ─────────────

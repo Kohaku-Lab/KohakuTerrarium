@@ -25,12 +25,8 @@ from kohakuterrarium.core.agent.shutdown import (
     spawn_stage,
 )
 from kohakuterrarium.core.agent.turn.input import stop_input
-from kohakuterrarium.core.jobs.job import (
-    AGENT_STOPPED,
-    JobResult,
-    JobState,
-    running_jobs,
-)
+from kohakuterrarium.core.jobs.ending import Ending
+from kohakuterrarium.core.jobs.job import AGENT_STOPPED, JobState, running_jobs
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -507,10 +503,11 @@ class AgentLifecycleMixin:
                 store.update_status(
                     job.job_id, state=JobState.CANCELLED, error=AGENT_STOPPED
                 )
-            result = JobResult(
-                job_id=job.job_id, error=AGENT_STOPPED, metadata={"interrupted": True}
-            )
-            self._show_end(job.job_id, result)
+            ending = Ending(job.job_id, "interrupted", AGENT_STOPPED)
+            self._tell_ended(ending)
+            meta = direct_jobs.get(job.job_id, {})
+            if meta.get("tool_call_id"):
+                self._answer_stopped_call(meta, ending)
             logger.info("Finalized in-flight job on stop", job_id=job.job_id)
         return bool(active_direct_jobs or others)
 

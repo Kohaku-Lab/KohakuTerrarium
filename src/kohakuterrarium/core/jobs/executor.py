@@ -14,9 +14,10 @@ from kohakuterrarium.core.tools.execution_context import (
     ExecutorContextMixin,
 )
 from kohakuterrarium.core.conversation.text_size import closer_tokens
-from kohakuterrarium.core.events import TriggerEvent
 from kohakuterrarium.core.jobs.call_order import CallOrder, OrderedCall
+from kohakuterrarium.core.events import TriggerEvent
 from kohakuterrarium.core.jobs.durable import commit_records
+from kohakuterrarium.core.jobs.ending import ending_of
 from kohakuterrarium.core.jobs.job import (
     USER_STOPPED,
     JobResult,
@@ -30,7 +31,6 @@ from kohakuterrarium.core.jobs.job import (
 from kohakuterrarium.core.jobs.label import call_subject
 from kohakuterrarium.core.jobs.output import output_so_far
 from kohakuterrarium.core.tools.gate import tool_turned_off_message
-from kohakuterrarium.core.tools.results import completion_event
 from kohakuterrarium.core.tools.whole_output import shown_file
 from kohakuterrarium.core.tools.output import (
     cut_error,
@@ -460,45 +460,25 @@ class Executor(ExecutorContextMixin):
                 metadata=metadata,
             )
 
-            self.job_store.update_status(
-                job_id,
-                state=JobState.DONE if result.success else JobState.ERROR,
-                output_lines=normalized.stats.lines,
-                output_bytes=normalized.stats.bytes,
-                preview=normalized.stats.preview,
-                error=result.error,
-            )
-            self.job_store.store_result(job_result)
-
             status = "done" if result.success else "failed"
             logger.info("Tool %s: %s", tool.tool_name, status)
             logger.debug("Tool job completed", job_id=job_id, success=result.success)
-
-            # Direct calls are already awaited by the processing loop; publishing a
-            # completion event would process the same result twice.
-            if not is_direct:
-                self._publish_completion(job_result)
-
-            return job_result
+            return self._end(
+                job_result,
+                is_direct,
+                output_lines=normalized.stats.lines,
+                output_bytes=normalized.stats.bytes,
+                preview=normalized.stats.preview,
+            )
 
         except asyncio.CancelledError as cancelled:
             error_msg = self._stop_reasons.pop(job_id, USER_STOPPED)
             if isinstance(cancelled, NobodyAnsweredError):
                 error_msg = f"This call was stopped: {cancelled}"
             logger.info("Tool cancelled", job_id=job_id, reason=error_msg)
-
-            self.job_store.update_status(
-                job_id,
-                state=JobState.CANCELLED,
-                error=error_msg,
+            return self._end(
+                JobResult(job_id, error=error_msg, cancelled=True), is_direct
             )
-
-            job_result = JobResult(job_id=job_id, error=error_msg, cancelled=True)
-            self.job_store.store_result(job_result)
-            if not is_direct:
-                self._publish_completion(job_result)
-
-            return job_result
 
         except PluginBlockError as block:
             logger.info("Tool blocked by plugin", job_id=job_id, error=str(block))
@@ -507,26 +487,25 @@ class Executor(ExecutorContextMixin):
         except (Exception, SystemExit) as e:
             error = cut_error(fault_text(e), tool)
             logger.error("Tool execution failed", job_id=job_id, error=error[:500])
+            return self._end(JobResult(job_id, error=error), is_direct)
 
-            self.job_store.update_status(
-                job_id,
-                state=JobState.ERROR,
-                error=error,
-            )
-
-            job_result = JobResult(job_id=job_id, error=error)
-            self.job_store.store_result(job_result)
-
-            if not is_direct:
-                self._publish_completion(job_result)
-
-            return job_result
+    def _end(self, result: JobResult, is_direct: bool, **stats: Any) -> JobResult:
+        """Keep how a job ended, and tell of one that no turn waits for."""
+        state = JobState.DONE if result.success else JobState.ERROR
+        if result.cancelled:
+            state = JobState.CANCELLED
+        self.job_store.update_status(
+            result.job_id, state=state, error=result.error, **stats
+        )
+        self.job_store.store_result(result)
+        if not is_direct and self._on_complete:
+            self._on_complete(ending_of(result.job_id, result).event())
+        return result
 
     def _refuse(
         self, job_id: str, error: str, output: str, is_direct: bool
     ) -> JobResult:
         """End a job whose tool was not run and deliver the reason."""
-        self.job_store.update_status(job_id, state=JobState.ERROR, error=error)
         result = JobResult(
             job_id=job_id,
             output=output,
@@ -534,10 +513,7 @@ class Executor(ExecutorContextMixin):
             error=error,
             metadata={"refused": True},
         )
-        self.job_store.store_result(result)
-        if not is_direct:
-            self._publish_completion(result)
-        return result
+        return self._end(result, is_direct)
 
     def _finalize_task(
         self,
@@ -555,19 +531,7 @@ class Executor(ExecutorContextMixin):
             return
 
         error_msg = self._stop_reasons.pop(job_id, USER_STOPPED)
-        self.job_store.update_status(
-            job_id,
-            state=JobState.CANCELLED,
-            error=error_msg,
-        )
-        result = JobResult(job_id=job_id, error=error_msg, cancelled=True)
-        self.job_store.store_result(result)
-        if not is_direct:
-            self._publish_completion(result)
-
-    def _publish_completion(self, result: JobResult) -> None:
-        if self._on_complete:
-            self._on_complete(completion_event(result.job_id, result))
+        self._end(JobResult(job_id, error=error_msg, cancelled=True), is_direct)
 
     def _retained_results(self) -> dict[str, JobResult]:
         """Return the bounded completed-result history owned by the JobStore."""

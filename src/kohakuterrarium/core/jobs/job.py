@@ -201,13 +201,6 @@ class JobResult:
         """Render output to safe text for commands/logging."""
         return render_content_text(self.output)
 
-    def truncated(self, max_chars: int = 1000) -> str:
-        """Get truncated rendered text output."""
-        text = self.get_text_output()
-        if len(text) <= max_chars:
-            return text
-        return text[:max_chars] + f"\n... ({len(text) - max_chars} more chars)"
-
 
 def generate_job_id(prefix: str = "job") -> str:
     """Generate a unique job ID."""
@@ -351,7 +344,7 @@ class JobStore:
         for job in self._statuses.values():
             _discard_output(job)
 
-    def format_context(self, include_completed: bool = False) -> str:
+    def format_context(self) -> str:
         """Format all jobs for controller context."""
         lines = []
 
@@ -367,12 +360,5 @@ class JobStore:
             lines.append(f"\n{_PENDING}")
             for job in pending:
                 lines.append(f"- {job.to_context_string()}")
-
-        if include_completed:
-            completed = self.get_completed_jobs()[-10:]
-            if completed:
-                lines.append("\n## Recent Completed Jobs")
-                for job in completed:
-                    lines.append(f"- {job.to_context_string()}")
 
         return "\n".join(lines) if lines else ""

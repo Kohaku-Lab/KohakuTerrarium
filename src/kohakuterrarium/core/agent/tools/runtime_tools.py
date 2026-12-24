@@ -1,10 +1,14 @@
 import time
+from dataclasses import replace
 from typing import Any
 
+from kohakuterrarium.core.agent.tools.metrics import emit_completion_metrics
 from kohakuterrarium.core.controller.controller import Controller
 from kohakuterrarium.core.event_inbox import EventEnvelope
 from kohakuterrarium.core.events import TriggerEvent
 from kohakuterrarium.core.pending_input import stamp_pending_id
+from kohakuterrarium.core.jobs.ending import Ending, ending_of, goes_on
+from kohakuterrarium.core.jobs.job import JobStatus, JobType
 from kohakuterrarium.core.jobs.label import make_job_label
 from kohakuterrarium.core.token_ledger import ledger_for
 from kohakuterrarium.llm.cost import add_cost
@@ -17,9 +21,6 @@ from kohakuterrarium.parsing import (
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
-
-
-_make_job_label = make_job_label
 
 
 class AgentRuntimeToolsMixin:
@@ -51,7 +52,7 @@ class AgentRuntimeToolsMixin:
         tool_call_id: str | None = None,
     ) -> None:
         """Notify output of a tool start with a human-readable preview."""
-        _, label = _make_job_label(job_id)
+        _, label = make_job_label(job_id)
         full_args, arg_parts = {}, []
         for k, v in (parse_event.args or {}).items():
             if k.startswith("_"):
@@ -155,8 +156,7 @@ class AgentRuntimeToolsMixin:
             meta.setdefault("stop_asked_at", time.monotonic())
 
     def _reset_output_state(self) -> None:
-        """Reset output router and default output for a new iteration."""
-        self.output_router.reset()
+        """Have the default output begin a new iteration."""
         if hasattr(self.output_router.default_output, "reset"):
             self.output_router.default_output.reset()
 
@@ -212,17 +212,56 @@ class AgentRuntimeToolsMixin:
         else:
             self._job_spawn_turn.pop(job_id, None)
 
-    def _on_bg_complete(self, event: TriggerEvent, result: Any = None) -> None:
-        """Show the end of a background job, and queue ``event`` unless nobody wants it."""
+    def _job_status(self, job_id: str) -> JobStatus | None:
+        """What is known of a tool or sub-agent that was started."""
+        return self.executor.job_store.get_status(
+            job_id
+        ) or self.subagent_manager.get_status(job_id)
+
+    def _called_name(self, job_id: str) -> str:
+        """The function that the model called for a job."""
+        status = self._job_status(job_id)
+        return status.type_name if status else make_job_label(job_id)[0]
+
+    def _goes_on(self, job_id: str) -> str:
+        """What the model is told of a call that its turn no longer waits for."""
+        return goes_on(
+            self._called_name(job_id),
+            job_id,
+            self.executor.background_note(job_id),
+            waits=self.executor.waits_for_user(job_id),
+        )
+
+    def _tell_ended(self, ending: Ending) -> None:
+        """Tell plugins, limits, outputs, the session log and the counters of an end."""
+        job_id = ending.job_id
+        status = self._job_status(job_id)
+        name = self._called_name(job_id)
+        subagent = job_id.startswith("agent_")
+        if status is not None:
+            subagent = status.job_type is JobType.SUBAGENT
+        kept = (self.subagent_manager if subagent else self.executor).get_result(job_id)
+        self._end_call(ending)
+        if (checker := getattr(self, "_termination_checker", None)) is not None:
+            checker.record_tool_result(kept or ending)
+        if subagent:
+            run = ending.run or (kept.facts() if kept is not None else {})
+            ending = replace(
+                ending, run={**run, "subagent": run.get("subagent") or name}
+            )
+        kind, line, data = ending.activity(subagent)
+        self.output_router.notify_activity(kind, line, metadata=data)
+        spent_ms = status.duration * 1000 if status is not None else 0.0
+        emit_completion_metrics(subagent, name, ending.state, spent_ms)
+
+    def _on_bg_complete(self, event: TriggerEvent) -> None:
+        """Handle background tool/sub-agent completion."""
         job_id = getattr(event, "job_id", "")
         cleared = job_id in getattr(self, "_cleared_job_ids", set())
         if not self._running and not cleared:
             self._clear_direct_job_tracking(job_id)
             return
-        self._end_call(job_id, event)
-        if result is None:
-            result = self.executor.get_result(job_id)
-        self._show_end(job_id, event if result is None else result)
+        self._tell_ended(ending_of(job_id, event))
         logger.info("Background job completed", job_id=job_id)
         # Stamp the spawn turn BEFORE the tracking pops: a notification
         # queued after its job finished (and after the spawn entry is gone)

@@ -20,6 +20,7 @@ from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.core.conversation.conversation import Conversation
 from kohakuterrarium.core.event_inbox import EventEnvelope, EventInbox
 from kohakuterrarium.core.events import create_user_input_event
+from kohakuterrarium.core.jobs.ending import Ending
 from kohakuterrarium.core.jobs.job import JobResult, JobStore
 from tests.helpers.waiting import DEFAULT_TIMEOUT, wait_until
 
@@ -49,7 +50,7 @@ class _SubAgentManager:
         return self._results.get(job_id)
 
     def get_status(self, job_id):
-        return self.job_store.get_status(job_id)
+        return None
 
 
 class _FakeExecutor:
@@ -395,10 +396,9 @@ class TestFinalizeInterruptedDirectJob:
         agent._register_direct_job(
             "bash_new", kind="tool", name="bash", tool_call_id="shared"
         )
-        agent._tell_result(
-            "bash_new",
+        agent._answer_stopped_call(
             agent._direct_job_meta["bash_new"],
-            JobResult("bash_new", error="stopped", metadata={"interrupted": True}),
+            Ending("bash_new", "interrupted", "cancelled"),
         )
         assert agent.controller.conversation.get_messages()[-1].role == "tool"
         assert "Interrupted" in agent.controller.conversation.get_messages()[-1].content

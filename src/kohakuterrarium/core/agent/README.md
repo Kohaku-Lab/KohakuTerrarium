@@ -55,7 +55,6 @@ agent/
 │   └── output_wiring.py   turn-end output wiring, TurnEnding
 ├── tools/                 tools as the agent sees them
 │   ├── dispatch.py        AgentToolsMixin       tool / sub-agent dispatch, completion
-│   ├── shown.py           what the outputs are told of a call that ended
 │   ├── told.py            what the model is told of its jobs, and the record of it
 │   ├── runtime_tools.py   the end of background jobs, token usage, command results
 │   ├── enablement.py      AgentToolEnablementMixin  turn a tool off or on
@@ -155,10 +154,10 @@ theirs goes on. `stop()` stops everything.
 ### The end of a call
 
 A direct call ends in `_wait_handles`, one whose turn was stopped in its finalizer, one in
-the background in `_on_bg_complete`. All three read the result with `ended()`
-(`core/tools/results.py`), and `_show_end` shows it, counts it and hands it to the
-termination checkers. A background result comes to the model as the event that
-`completion_event()` makes of it.
+the background in `_on_bg_complete`. All three read the result with `ending_of()`
+(`core/jobs/ending.py`), and `_tell_ended` tells the plugins, the outputs, the counters and
+the termination checkers of that one `Ending`. The model is told by the same: in the answer
+to its call, or for a background call as the event that `Ending.event()` makes of it.
 
 An external creature replaces the rounds and nothing else. A sub-agent has rounds of its own
 (`modules/subagent/base.py`) with the same rules: the calls of one answer run together, it

@@ -2,30 +2,23 @@
 
 import asyncio
 import time
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from typing import Any
 
-from kohakuterrarium.core.agent.tools.runtime_tools import (
-    AgentRuntimeToolsMixin,
-    _make_job_label,
-)
-from kohakuterrarium.core.agent.tools.metrics import emit_completion_metrics
-from kohakuterrarium.core.agent.tools.shown import shown_end
+from kohakuterrarium.core.agent.tools.runtime_tools import AgentRuntimeToolsMixin
 from kohakuterrarium.core.agent.tools.told import put_told, record_told
 from kohakuterrarium.core.asyncio_compat import request_cancellation
 from kohakuterrarium.core.jobs.backgroundify import BackgroundifyHandle, PromotionResult
 from kohakuterrarium.core.controller.controller import Controller
-from kohakuterrarium.core.events import TriggerEvent
+from kohakuterrarium.core.jobs.ending import Ending, ending_of
 from kohakuterrarium.core.jobs.job import (
     AGENT_STOPPED,
     USER_STOPPED,
     JobResult,
     JobState,
-    JobStatus,
 )
+from kohakuterrarium.core.jobs.label import make_job_label
 from kohakuterrarium.core.tools.dispatch import failed_tool_task, start_tool_task
-from kohakuterrarium.core.tools.results import completion_event, ended
-from kohakuterrarium.modules.subagent.result import run_facts
 from kohakuterrarium.parsing import ToolCallEvent
 from kohakuterrarium.utils.logging import get_logger
 
@@ -75,7 +68,7 @@ class AgentToolsMixin(AgentRuntimeToolsMixin):
         controller: Controller,
         tool_call_ids: dict[str, str],
         native_mode: bool,
-    ) -> tuple[dict[str, Any], bool]:
+    ) -> tuple[dict[str, Ending], bool]:
         """Collect direct results while processing background promotions.
 
         Interactive user input must not wait out a long direct job: the only
@@ -88,7 +81,7 @@ class AgentToolsMixin(AgentRuntimeToolsMixin):
         if not handles:
             return {}, False
 
-        results: dict[str, Any] = {}
+        results: dict[str, Ending] = {}
         had_promotions = False
         pending = dict(handles)
         waiters = {
@@ -122,15 +115,13 @@ class AgentToolsMixin(AgentRuntimeToolsMixin):
                     if handle.promoted:
                         self._handle_promotion(jid)
                         self._direct_job_meta.pop(jid, None)
-                if results:
-                    put_told(
-                        self,
-                        controller.conversation,
-                        [jid for jid in handle_order if jid in results],
-                        results,
-                        tool_call_ids,
-                        native=native_mode,
-                    )
+                put_told(
+                    self,
+                    controller.conversation,
+                    [results[jid] for jid in handle_order if jid in results],
+                    tool_call_ids,
+                    native=native_mode,
+                )
                 raise
 
             finished_job_ids = [jid for jid, task in waiters.items() if task in done]
@@ -146,15 +137,12 @@ class AgentToolsMixin(AgentRuntimeToolsMixin):
                     self._handle_promotion(jid)
                     self._direct_job_meta.pop(jid, None)
                     had_promotions = True
-                elif result is _GOES_ON:
-                    results[jid] = self._answer_without(jid, handles[jid].task)
-                    self._show_end(jid, results[jid])
-                    self._clear_direct_job_tracking(jid)
-                else:
-                    results[jid] = result
-                    self._end_call(jid, result)
-                    self._show_end(jid, result)
-                    self._clear_direct_job_tracking(jid)
+                    continue
+                if result is _GOES_ON:
+                    result = self._answer_without(jid, handles[jid].task)
+                results[jid] = ending_of(jid, result)
+                self._tell_ended(results[jid])
+                self._clear_direct_job_tracking(jid)
 
         return results, had_promotions
 
@@ -170,7 +158,7 @@ class AgentToolsMixin(AgentRuntimeToolsMixin):
             waiting.cancel()
             await asyncio.gather(waiting, return_exceptions=True)
 
-    def _answer_without(self, job_id: str, task: asyncio.Task) -> JobResult:
+    def _answer_without(self, job_id: str, task: asyncio.Task) -> Ending:
         """The answer to a stopped call that has not ended.
 
         The job stays a running one. Its store keeps what it still returns.
@@ -186,11 +174,8 @@ class AgentToolsMixin(AgentRuntimeToolsMixin):
                 state=status.state.value if status is not None else "",
             )
         )
-        return JobResult(
-            job_id=job_id,
-            error=f"{USER_STOPPED} It has not ended yet and may still run.",
-            metadata={"interrupted": True, "final_state": "interrupted"},
-        )
+        error = f"{USER_STOPPED} It has not ended yet and may still run."
+        return Ending(job_id, "interrupted", error)
 
     def _handle_promotion(self, job_id: str) -> None:
         """Answer and announce a direct job at the moment it moves to the background."""
@@ -200,7 +185,6 @@ class AgentToolsMixin(AgentRuntimeToolsMixin):
         meta["background"] = True
         if self._should_notify_controller_on_background_complete(job_id):
             self._expect_background_report(job_id)
-        tool_name, label = _make_job_label(job_id)
         logger.info("Task promoted to background", job_id=job_id)
 
         # Native tool-call protocols require a tool result for every call;
@@ -211,15 +195,11 @@ class AgentToolsMixin(AgentRuntimeToolsMixin):
         tool_call_id = meta.get("tool_call_id")
         conversation = self.controller.conversation
         if tool_call_id and conversation.unanswered_tool_call(tool_call_id) is not None:
-            waits = self.executor.waits_for_user(job_id)
-            state = "not done yet; it is" if waits else "running in background as"
             word = conversation.append(
                 "tool",
-                f"[{tool_name} {state} job {job_id}. "
-                "The result will arrive as a separate message when it ends."
-                f"{self.executor.background_note(job_id)}]",
+                self._goes_on(job_id),
                 tool_call_id=tool_call_id,
-                name=tool_name,
+                name=self._called_name(job_id),
                 metadata={"job_id": job_id, "tool_result_phase": "final"},
             )
             record_told(self, word, running=[job_id])
@@ -227,13 +207,14 @@ class AgentToolsMixin(AgentRuntimeToolsMixin):
         if hasattr(self, "plugins") and self.plugins:
             asyncio.create_task(
                 self.plugins.notify(
-                    "on_task_promoted", job_id=job_id, tool_name=tool_name
+                    "on_task_promoted",
+                    job_id=job_id,
+                    tool_name=self._called_name(job_id),
                 )
             )
-
         self.output_router.notify_activity(
             "task_promoted",
-            f"[{label}] Moved to background",
+            f"[{make_job_label(job_id)[1]}] Moved to background",
             metadata={"job_id": job_id},
         )
 
@@ -334,37 +315,6 @@ class AgentToolsMixin(AgentRuntimeToolsMixin):
         if hasattr(self, "_cleared_job_ids"):
             self._cleared_job_ids.discard(job_id)
 
-    def _show_end(self, job_id: str, result: Any) -> None:
-        """Show and count the end of a call, whichever way it ran.
-
-        ``result`` is what ended it, or the event that brings that.
-        """
-        end = ended(result)
-        name, is_subagent, duration_ms = self._call_facts(job_id)
-        if is_subagent and isinstance(result, BaseException):
-            known = self.subagent_manager.get_result(job_id)
-            end = end._replace(facts=run_facts(known))
-        activity, line, said = shown_end(job_id, name, end, is_subagent=is_subagent)
-        self.output_router.notify_activity(activity, line, metadata=said)
-        emit_completion_metrics(is_subagent, name, end.state, duration_ms)
-        if self._termination_checker and not isinstance(result, TriggerEvent):
-            self._termination_checker.record_tool_result(result)
-
-    def _call_facts(self, job_id: str) -> tuple[str, bool, float]:
-        """The name of a call, whether it is a sub-agent, and how long it took, in ms."""
-        if (meta := self._direct_job_meta.get(job_id)) is not None:
-            took = time.monotonic() - meta["started_at"]
-            return meta["name"], meta["kind"] == "subagent", took * 1000.0
-        status = self._job_status(job_id)
-        name = _make_job_label(job_id)[0] if status is None else status.type_name
-        took = 0.0 if status is None else status.duration
-        return name, job_id.startswith("agent_"), took * 1000.0
-
-    def _job_status(self, job_id: str) -> JobStatus | None:
-        return self.executor.job_store.get_status(
-            job_id
-        ) or self.subagent_manager.get_status(job_id)
-
     async def _settle_interrupted_job(self, job_id: str) -> None:
         """Finalize a stopped job; its call gets an answer even when that fails."""
         meta = self._direct_job_meta.get(job_id)
@@ -378,11 +328,10 @@ class AgentToolsMixin(AgentRuntimeToolsMixin):
                 exc_info=True,
             )
             if meta is not None and self._direct_job_meta.get(job_id) is meta:
-                result = JobResult(
-                    job_id=job_id, error=USER_STOPPED, metadata={"interrupted": True}
-                )
                 try:
-                    self._tell_result(job_id, meta, result)
+                    self._answer_stopped_call(
+                        meta, Ending(job_id, "interrupted", USER_STOPPED)
+                    )
                 finally:
                     self._clear_direct_job_tracking(job_id)
 
@@ -436,46 +385,50 @@ class AgentToolsMixin(AgentRuntimeToolsMixin):
             result = runner.get_result(job_id)
         if result is None:
             stopped = AGENT_STOPPED if meta.get("stop_requested") else USER_STOPPED
-            result = JobResult(
-                job_id=job_id, error=stopped, metadata={"interrupted": True}
-            )
+            result = JobResult(job_id=job_id, error=stopped, cancelled=True)
             if (store := getattr(runner, "job_store", None)) is not None:
                 store.update_status(job_id, state=JobState.CANCELLED, error=stopped)
                 store.store_result(result)
-        elif ended(result).state == "cancelled":
-            # It was not the call that somebody stopped, but the turn around it.
-            known = {**result.metadata, "interrupted": True}
-            result = replace(result, metadata=known)
 
-        self._end_call(job_id, result)
-        self._show_end(job_id, result)
-        self._tell_result(job_id, meta, result)
+        ending = ending_of(job_id, result)
+        if ending.stopped:
+            # It was not the call that somebody stopped, but the turn around it.
+            ending = ending.interrupted()
+        self._tell_ended(ending)
+        self._answer_stopped_call(meta, ending)
         self._clear_direct_job_tracking(job_id)
 
-    def _tell_result(self, job_id: str, meta: dict[str, Any], result: Any) -> None:
-        """Tell the model the result of a call that its turn does not wait for any more.
+    def _answer_stopped_call(self, meta: dict[str, Any], ending: Ending) -> None:
+        """Give the model the end of a call whose turn does not collect it any more.
 
-        A call that has its answer keeps it: the turn may have given it meanwhile.
+        Providers refuse a conversation in which a call has no answer. One that the
+        turn did answer keeps that answer.
         """
-        conversation = self.controller.conversation
-        call_id = meta.get("tool_call_id")
-        if call_id:
-            open_ = conversation.owes_tool_response(call_id, meta.get("announcement"))
-        else:
-            open_ = not meta.get("conversation_flushed")
-        if open_:
-            put_told(
-                self,
-                conversation,
-                [job_id],
-                {job_id: result},
-                {job_id: call_id},
-                native=bool(call_id),
-            )
+        conversation, call_id = self.controller.conversation, meta.get("tool_call_id")
+        if (
+            conversation.owes_tool_response(call_id, meta.get("announcement"))
+            if call_id
+            else not meta.get("conversation_flushed")
+        ):
+            ids = {ending.job_id: call_id}
+            put_told(self, conversation, [ending], ids, native=bool(call_id))
 
     async def _on_backgroundify_complete(self, job_id: str, result: Any) -> None:
-        """Take the result of a call that moved to the background."""
-        self._on_bg_complete(completion_event(job_id, result), result)
+        """Take the end of a call that went on in the background."""
+        self._on_bg_complete(ending_of(job_id, result).event())
+        self._clear_direct_job_tracking(job_id)
+
+
+@dataclass(frozen=True, slots=True)
+class _Call:
+    """One call of the model that has been started."""
+
+    job_id: str
+    kind: str
+    name: str
+    tool_call_id: str | None
+    # Whether its end comes back to the model when it goes on in the background.
+    reports: bool = True
 
 
 @dataclass(slots=True)

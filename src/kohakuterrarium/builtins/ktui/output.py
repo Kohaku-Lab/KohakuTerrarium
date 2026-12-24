@@ -442,8 +442,9 @@ class KtuiOutput(BaseOutputModule):
                     md,
                 )
             case "tool_done" | "tool_error":
-                error = rest if kind == "tool_error" else ""
-                output = str(md.get("output_preview") or md.get("output") or rest)
+                error = str(md.get("error") or rest) if kind == "tool_error" else ""
+                printed = md.get("output_preview", md.get("output"))
+                output = str(rest if printed is None and not error else printed or "")
                 failed = "interrupted" if plain_end(error) else "error"
                 status = ENDED.get(md.get("final_state"), failed if error else "ok")
                 job = view.end_job(job_id, status, output)
@@ -458,7 +459,9 @@ class KtuiOutput(BaseOutputModule):
             case "subagent_start":
                 self._job_start(job_id, name, "subagent", str(md.get("task", rest)), md)
             case "subagent_done" | "subagent_error":
-                error = said_subagent_error(rest) if kind == "subagent_error" else ""
+                error = ""
+                if kind == "subagent_error":
+                    error = said_subagent_error(str(md.get("error") or rest))
                 view.end_job(job_id, "error" if error else "ok")
                 result = str(md.get("result", rest) or "")
                 view.traces.end(job_id, result, error, child_stats(md))
