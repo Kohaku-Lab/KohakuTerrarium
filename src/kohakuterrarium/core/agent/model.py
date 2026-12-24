@@ -6,7 +6,11 @@ Provide model switching and canonical LLM identifiers for agents.
 from typing import Any
 from uuid import uuid4
 
-from kohakuterrarium.bootstrap.llm import create_llm_from_profile_name
+from kohakuterrarium.bootstrap.llm import (
+    create_llm_from_profile_name,
+    picked_model,
+    stated_knobs,
+)
 from kohakuterrarium.core.agent.model_name import find_model_name, known_nameless
 from kohakuterrarium.core.agent.turn.budget_recovery import attach_recovery_hooks
 from kohakuterrarium.core.agent.history.selection import (
@@ -117,9 +121,11 @@ class AgentModelMixin:
             ModelSelectionRestrictedError: A backend flag forbids this selection.
             ExternalBackendBindingError: The profile's backend runs its own creature.
         """
-        profile = resolve_controller_llm({}, llm=profile_name)
-        if profile is None:
+        picked = resolve_controller_llm({}, llm=profile_name)
+        if picked is None:
             raise unresolved_model(profile_name)
+        stated = stated_knobs(self.config)
+        profile = resolve_controller_llm(stated, llm=profile_name)
         check_model_selection(self, profile)
         if host_resources_allowed(self):
             login_consent.choose(profile.provider)
@@ -131,16 +137,16 @@ class AgentModelMixin:
                 "administrator can switch it on in Settings or with "
                 f"{to_run('kt setup', '`')}."
             )
-        new_llm = create_llm_from_profile_name(profile_name)
+        new_llm = create_llm_from_profile_name(profile_name, **stated)
         identifier = profile_to_identifier(profile)
         self._llm_selector = profile_name
         self._adopt_llm(new_llm, identifier)
-        # Persist the canonical identifier (not the raw user input) so a
+        # Persist the canonical name of the pick (not the raw user input) so a
         # resume can restore it — a bare alias the user typed may become
         # ambiguous later, while ``provider/name[@variations]`` round-trips
         # safely. Best-effort: persist_model_selection swallows failures
         # (a detached agent has no store and simply skips).
-        persist_model_selection(self, identifier)
+        persist_model_selection(self, profile_to_identifier(picked))
         self._announce_llm(identifier)
         return identifier
 
@@ -340,12 +346,14 @@ class AgentModelMixin:
         if self._llm_identifier or self._llm_is_given:
             return None
         controller_data: dict[str, Any] = {
-            "llm": self._llm_selector or self.config.llm_profile or None,
+            "picked": self._llm_selector or picked_model(self.config),
+            "llm": self.config.llm_profile,
             "model": self.config.model,
             "provider": self.config.provider,
             "variation_selections": dict(self.config.variation_selections or {}),
+            **stated_knobs(self.config),
         }
-        return {k: v for k, v in controller_data.items() if v}
+        return {k: v for k, v in controller_data.items() if v not in (None, "", {})}
 
     def name_model(self, found: str) -> str:
         """Keep the name that was looked up, else the raw id of the bound model."""

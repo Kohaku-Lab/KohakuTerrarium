@@ -159,6 +159,9 @@ def count_beside(agent: Any, used: dict[str, Any]) -> dict[str, Any]:
     """Count what ``agent`` spent beside its conversation; gives the new totals."""
     if agent is None:
         return {}
+    checker = getattr(agent, "_termination_checker", None)
+    if checker is not None:
+        checker.count_tokens(used)
     ledger = ledger_for(agent)
     ledger.add_beside(used)
     return {"totals": ledger.totals(), "context_tokens": ledger.context_tokens}

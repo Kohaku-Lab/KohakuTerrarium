@@ -704,9 +704,10 @@ class SubAgent:
 
     def _count_tokens(self, used: dict[str, Any]) -> None:
         """Add tokens, with the cost they carry, to those of this run."""
-        self._prompt_tokens += used.get("prompt_tokens", 0)
-        self._completion_tokens += used.get("completion_tokens", 0)
-        self._total_tokens += used.get("total_tokens", 0)
+        asked, answered = used.get("prompt_tokens", 0), used.get("completion_tokens", 0)
+        self._prompt_tokens += asked
+        self._completion_tokens += answered
+        self._total_tokens += used.get("total_tokens") or asked + answered
         self._cached_tokens += used.get("cached_tokens", 0)
         add_cost(self._cost, used)
 

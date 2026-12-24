@@ -6,6 +6,7 @@ Validate, apply, and persist session-scoped plugin option overrides.
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.core.agent.history.settings import keep_setting
+from kohakuterrarium.core.agent.tools.gate import prompt_is_stale
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -50,6 +51,7 @@ class PluginOptions:
         else:
             self._values.pop(plugin_name, None)
         self._persist()
+        prompt_is_stale(self._agent)
         return applied
 
     def apply(self) -> None:
@@ -88,6 +90,7 @@ class PluginOptions:
                 self._values[str(plugin_name)] = {
                     key: applied[key] for key in values if key in applied
                 }
+                prompt_is_stale(self._agent)
         self._persist()
 
     # ── Internals ───────────────────────────────────────────────

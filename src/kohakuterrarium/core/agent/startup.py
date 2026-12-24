@@ -68,6 +68,7 @@ class AgentStartupMixin:
         self._wire_completion_callbacks()
 
         self._running = True
+        self.ended_itself = False
         self._paused = False
         self._stopped = False
         self._shutdown_event.clear()
@@ -101,6 +102,7 @@ class AgentStartupMixin:
         if self._termination_checker:
             self._termination_checker.attach_waits(self._turn_waits, self.outage.waits)
             self._termination_checker.start()
+            self._watch_idle()
 
         self._loop.call_later(PREPARE_MODEL_AFTER_S, self._prepare_model)
 
@@ -177,6 +179,8 @@ class AgentStartupMixin:
             }
             if extra:
                 meta.update(extra)
+            if activity_type == "token_update" and self._termination_checker:
+                self._termination_checker.count_job_tokens(sa_job_id, meta)
             self.output_router.notify_activity(
                 f"subagent_{activity_type}",
                 f"[{sa_name}] [{tool_name}] {detail}",

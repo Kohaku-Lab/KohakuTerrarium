@@ -8,7 +8,7 @@ next turn when ``model`` is declared; the subclass may still refuse it there.
 
 from typing import Any
 
-from kohakuterrarium.bootstrap.llm import config_names_llm
+from kohakuterrarium.bootstrap.llm import config_names_llm, stated_knobs
 from kohakuterrarium.core.agent.history.selection import persist_model_selection
 from kohakuterrarium.core.agent.observability import shown_name
 from kohakuterrarium.core.token_ledger import context_figures
@@ -119,9 +119,10 @@ class ExternalModelMixin:
             ModelSelectionRestrictedError: A backend flag forbids this selection.
             ExternalCreatureUnsupportedError: ``model`` is not declared.
         """
-        profile = resolve_controller_llm({}, llm=profile_name)
-        if profile is None:
+        picked = resolve_controller_llm({}, llm=profile_name)
+        if picked is None:
             raise unresolved_model(profile_name)
+        profile = resolve_controller_llm(stated_knobs(self.config), llm=profile_name)
         identifier = profile_to_identifier(profile)
         check_model_selection(self, profile)
         if not self.supports("model"):
@@ -136,7 +137,7 @@ class ExternalModelMixin:
         handle = ExternalModelHandle(profile, self.config.name)
         self._pending_model = (profile, *previous)
         self._bind_handle(handle, profile_name)
-        persist_model_selection(self, identifier)
+        persist_model_selection(self, profile_to_identifier(picked))
         logger.info(
             "External creature model switched",
             agent_name=self.config.name,

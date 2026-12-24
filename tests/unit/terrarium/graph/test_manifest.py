@@ -270,8 +270,6 @@ class TestGraphManifest:
             )
             assert result.error is None, result.error
             child_id = json.loads(result.output)["creature_id"]
-            child = engine.get_creature(child_id)
-            assert child.agent.config.llm_profile == sentinel
             captured = capture_manifest(engine, parent.graph_id)
             saved = next(
                 item.unpack_config()

@@ -141,6 +141,11 @@ def _preset_selector() -> str:
     return f"{provider}/{name}"
 
 
+def _model_of(kwargs) -> str:
+    """The model of a child whose config names none."""
+    return kwargs["llm"] or kwargs["fallback_llm"]
+
+
 def _caller_on(identifier):
     caller = _FakeCreature(cid="caller", name="root", is_privileged=True)
     caller.agent.llm_identifier = lambda: identifier
@@ -171,7 +176,7 @@ class TestSpawnedModel:
         selector = _preset_selector()
         caller.agent.config.child_models = {"default": selector}
         kwargs = await self._spawn(monkeypatch, caller)
-        assert kwargs["llm"] == selector
+        assert _model_of(kwargs) == selector
 
     async def test_explicit_llm_is_passed_as_the_override(self, monkeypatch):
         selector = _preset_selector()
@@ -237,7 +242,7 @@ class TestSpawnedModel:
             _caller_on(selector),
             config=config,
         )
-        assert kwargs["llm"] == selector
+        assert _model_of(kwargs) == selector
 
     @pytest.mark.parametrize("configured", ["", "child-default", "child_default"])
     async def test_child_sentinels_use_the_nearest_package_ref(
@@ -284,7 +289,7 @@ class TestSpawnedModel:
             monkeypatch,
             _caller_on(_preset_selector()),
         )
-        assert kwargs["llm"] == global_selector
+        assert _model_of(kwargs) == global_selector
 
     async def test_unresolvable_table_selector_falls_back_to_the_caller(
         self, monkeypatch

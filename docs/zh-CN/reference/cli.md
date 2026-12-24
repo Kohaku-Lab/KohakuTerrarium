@@ -552,8 +552,8 @@ kt config drive {show | registrations | set <field> <value> | apply}
   （CAS 检查）。字段形式：运行时字段（`enabled true`、
   `max_active_per_creature 8`）或 `registration:<name> on|off`（例如
   `registration:generic on`）。
-- `apply`：校验已保存设置能否解析；报告 `applied_live` /
-  `restart_required` / `rejected`（运行中的服务器在重启时才拾取有效文件）。
+- `apply`：校验已保存设置能否解析；报告
+  `restart_required` / `rejected`（运行中的服务器在重启时，或在设置页按**应用**后，才拾取有效文件）。
 
 ---
 

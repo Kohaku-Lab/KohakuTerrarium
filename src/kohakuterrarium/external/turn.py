@@ -188,6 +188,7 @@ class ExternalTurnMixin:
             self.output_router.notify_activity(
                 "interrupt", "[system] Processing interrupted"
             )
+        self._check_termination(self._last_turn_text)
         await self._finalize_processing(primary, controller, list(self._last_turn_text))
 
     async def _drive_external_turn(self, inputs: list[ExternalInput]) -> None:

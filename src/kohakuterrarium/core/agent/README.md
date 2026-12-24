@@ -32,6 +32,7 @@ agent/
 │   ├── event_loop.py      AgentEventLoopMixin   single event consumer, batching, turn_input_ids
 │   ├── handlers.py        AgentHandlersMixin    event dispatch, controller loop
 │   ├── call_ends.py       AgentCallEndsMixin    reports finished calls to plugins, ends a turn for them
+│   ├── ending.py          AgentEndingMixin      ends the creature at a `termination` limit, watches `idle_timeout`
 │   ├── mid_turn.py        takes queued events into the running turn at a round boundary
 │   ├── pictures.py        pictures in waiting events become files of the session
 │   ├── waiting.py         AgentWaitingMixin     publishes what waits for a turn

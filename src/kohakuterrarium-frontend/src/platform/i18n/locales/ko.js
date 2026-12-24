@@ -1382,7 +1382,8 @@ export default {
   "settings.desc.desktop": "데스크톱 앱의 창, 시작, 단축키, 터미널 연동.",
   "settings.desc.providers": "API 키, 구독 로그인, 사용자 지정 제공자.",
   "settings.desc.models": "크리처가 사용하는 모델과 선택할 수 있는 다른 모델.",
-  "settings.desc.mcp": "크리처가 호출할 수 있는 MCP 서버.",
+  "settings.desc.mcp":
+    "크리처가 호출할 수 있는 MCP 서버. 실행 중인 크리처는 시작할 때의 서버를 그대로 씁니다.",
   "settings.desc.runtime": "세션 요약 방식과 크리처가 가질 수 있는 드라이브.",
   "settings.desc.account": "계정과 제공자 사용량.",
   "settings.desc.sites": "이곳의 크리처와 함께 일하는 크리처가 있는 다른 컴퓨터.",
