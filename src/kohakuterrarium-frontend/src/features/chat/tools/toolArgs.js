@@ -25,11 +25,19 @@ const CARD_TOOL_ARGS = {
 // Tools that take a list of steps, each naming what it does.
 const STEP_TOOLS = new Set(["computer_do"])
 
+// What a call is about: the first of these that it has, which stands without its name.
+const LEADS = [
+  ...["command", "pattern", "query", "url", ...PATH_KEYS, "title", "name", "channel"],
+  ...["prompt", "question", "message", "task", "code"],
+]
+
+/** The name of the argument that says what the call is about, or undefined. */
+const leadOf = (args, keys) => keys.find((key) => typeof args[key] === "string" && args[key].trim())
+
 /** The arguments with the one that says what the call is about in front. */
-function leadFirst(call, args) {
-  const leads = (key) => key === "command" || (FILE_TOOLS.has(call.name) && PATH_KEYS.has(key))
+function leadFirst(args, lead) {
   const entries = Object.entries(args)
-  return [...entries.filter(([key]) => leads(key)), ...entries.filter(([key]) => !leads(key))]
+  return [...entries.filter(([key]) => key === lead), ...entries.filter(([key]) => key !== lead)]
 }
 
 /** A value in words: steps as what they do, other lists and objects as JSON. */
@@ -81,7 +89,8 @@ export function toolArgPieces(call, { carded = false } = {}) {
     !Object.keys(args).some((key) => PATH_KEYS.has(key))
   )
     return [{ text: call.args.slice(0, MAX_VALUE), file: null }]
-  return leadFirst(call, args)
+  const lead = leadOf(args, shownKeys || LEADS)
+  return leadFirst(args, lead)
     .filter(([key, value]) => (shownKeys ? shownKeys.includes(key) : key !== "info" || value))
     .flatMap(([key, raw]) => {
       const value = textOf(raw)
@@ -89,9 +98,10 @@ export function toolArgPieces(call, { carded = false } = {}) {
       const shown = long ? `${value.slice(0, MAX_VALUE)}...` : value
       const file =
         PATH_KEYS.has(key) && typeof value === "string" ? fileTarget(call, args, value) : null
-      if (!file) return [{ text: `${key}=${shown} `, file: null }]
+      const named = key === lead ? "" : `${key}=`
+      if (!file) return [{ text: `${named}${shown} `, file: null }]
       return [
-        { text: `${key}=`, file: null },
+        ...(named ? [{ text: named, file: null }] : []),
         { text: String(shown), file },
         { text: " ", file: null },
       ]

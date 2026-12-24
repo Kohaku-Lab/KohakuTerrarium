@@ -25,6 +25,11 @@
     padding-inline: 0;
   }
 }
+@container (max-width: 30rem) {
+  .kt-v2-transcript :deep(.kt-answer-width) {
+    max-width: none;
+  }
+}
 .kt-v2-transcript :deep(.kt-transcript-viewport) {
   padding-bottom: 1rem;
   scroll-padding-bottom: 1rem;
