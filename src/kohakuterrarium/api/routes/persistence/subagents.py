@@ -6,7 +6,7 @@ from functools import partial
 from pathlib import Path
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import Depends, HTTPException
 
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.routes.persistence.saved_parts import (
@@ -15,6 +15,7 @@ from kohakuterrarium.api.routes.persistence.saved_parts import (
     read_whole,
 )
 from kohakuterrarium.api.routes.persistence.viewer import session_view
+from kohakuterrarium.api.routing import Router
 from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
 from kohakuterrarium.errors import ConflictError, InvalidRequestError, NotFoundError
 from kohakuterrarium.studio.persistence.live import Elsewhere, written_elsewhere
@@ -23,7 +24,7 @@ from kohakuterrarium.utils.deferred import deferred
 
 read_view = deferred("kohakuterrarium.studio.persistence.viewer.views:read_view")
 
-router = APIRouter()
+router = Router()
 
 
 @router.get("/{session_name}/subagents")

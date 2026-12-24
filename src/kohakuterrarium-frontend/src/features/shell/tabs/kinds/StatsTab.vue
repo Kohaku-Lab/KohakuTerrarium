@@ -25,9 +25,7 @@
           <Metric :label="t('shell.stats.oldest')" :value="formatRelative(disk.oldest_at)" />
           <Metric :label="t('shell.stats.newest')" :value="formatRelative(disk.newest_at)" />
         </div>
-        <div v-if="disk.session_dir" class="kt-text-micro font-mono text-warm-400 mt-3 truncate" :title="disk.session_dir">
-          {{ disk.session_dir }}
-        </div>
+        <PathText v-if="disk.session_dir" class="kt-text-micro font-mono text-warm-400 mt-3" :path="disk.session_dir" />
       </section>
 
       <!-- ── Sessions overview ────────────────────────── -->
@@ -142,7 +140,7 @@
           <dt class="text-warm-500">{{ t("shell.stats.platform") }}</dt>
           <dd class="text-warm-700 dark:text-warm-300">{{ serverInfo.platform ?? "—" }}</dd>
           <dt class="text-warm-500">{{ t("shell.stats.workingDir") }}</dt>
-          <dd class="font-mono kt-text-caption truncate" :title="serverInfo.cwd">{{ serverInfo.cwd ?? "—" }}</dd>
+          <dd class="min-w-0 font-mono kt-text-caption"><PathText :path="serverInfo.cwd ?? '—'" /></dd>
           <template v-if="serverInfo.python">
             <dt class="text-warm-500">Python</dt>
             <dd class="text-warm-700 dark:text-warm-300">{{ serverInfo.python }}</dd>
@@ -256,6 +254,7 @@
 import { computed, h, onMounted, onUnmounted, ref } from "vue"
 
 import Metric from "@/design/Metric.vue"
+import PathText from "@/design/PathText.vue"
 import Sparkline from "@/design/Sparkline.vue"
 import { useInstancesStore } from "@/features/shell/store/instances"
 import { configAPI, settingsAPI, statsAPI } from "@/platform/api/api"

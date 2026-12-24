@@ -5,7 +5,7 @@
         <span class="text-aquamarine font-semibold shrink-0">#</span>
         <span class="flex-1 min-w-0">
           <span class="block truncate kt-text-body font-medium text-warm-800 dark:text-warm-100">{{ row.name }}</span>
-          <span class="block truncate kt-text-caption text-warm-500">{{ row.senders.join(", ") || "—" }} → {{ row.listeners.join(", ") || "—" }}</span>
+          <span class="block truncate kt-text-caption text-warm-500" dir="ltr">{{ row.senders.join(", ") || "—" }} → {{ row.listeners.join(", ") || "—" }}</span>
         </span>
         <span v-if="chat.unreadCounts[`ch:${row.name}`]" class="px-2 rounded-full bg-amber-shadow text-white kt-text-caption leading-5 font-bold shrink-0">{{ chat.unreadCounts[`ch:${row.name}`] }}</span>
         <span class="i-carbon-chevron-right text-warm-400 shrink-0" />

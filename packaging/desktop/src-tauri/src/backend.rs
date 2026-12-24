@@ -31,6 +31,10 @@ pub const REQUESTED_PORT: u16 = 8001;
 const READY_TIMEOUT: Duration = Duration::from_secs(1800);
 const STALL_TIMEOUT: Duration = Duration::from_secs(180);
 const POLL: Duration = Duration::from_millis(100);
+/// While somebody looks at the loading page.
+const START_POLL: Duration = Duration::from_millis(20);
+/// How long the page of the shell may take before the start goes on without it.
+const SHELL_TIMEOUT: Duration = Duration::from_secs(5);
 /// The backend saves the sessions first: `END_SECONDS` in `serving/ending.py`.
 const END_TIMEOUT: Duration = Duration::from_secs(15);
 
@@ -240,10 +244,10 @@ impl Backend {
         self.shell_loaded.store(true, Ordering::SeqCst);
     }
 
-    fn wait_for_shell(&self, limit: Duration) {
-        let deadline = Instant::now() + limit;
+    fn wait_for_shell(&self) {
+        let deadline = Instant::now() + SHELL_TIMEOUT;
         while !self.shell_loaded.load(Ordering::SeqCst) && Instant::now() < deadline {
-            thread::sleep(POLL);
+            thread::sleep(START_POLL);
         }
     }
 
@@ -464,6 +468,7 @@ fn forward_progress(app: AppHandle, child: &mut Child, activity: Arc<AtomicU64>,
         return;
     };
     thread::spawn(move || {
+        app.state::<Backend>().wait_for_shell();
         for line in BufReader::new(stdout).lines().map_while(Result::ok) {
             if let Some(progress) = parse_progress(&line) {
                 activity.store(clock.elapsed().as_millis() as u64, Ordering::SeqCst);
@@ -509,7 +514,7 @@ fn wait_ready(
         if elapsed > READY_TIMEOUT || idle > STALL_TIMEOUT {
             return Err("backend did not start in time".into());
         }
-        thread::sleep(POLL);
+        thread::sleep(START_POLL);
     }
 }
 
@@ -578,6 +583,7 @@ fn launch(app: &AppHandle) -> Result<(), String> {
         .map(|c| c.port)
         .unwrap_or(REQUESTED_PORT);
     let port = start_child(app, &token, requested)?;
+    backend.wait_for_shell();
 
     let window = app
         .get_webview_window("main")
@@ -729,12 +735,11 @@ fn watch(app: AppHandle) {
     });
 }
 
-/// Start the backend on a background thread once the loading page is visible.
+/// Start the backend on a background thread; the page of the shell hears of it once loaded.
 pub fn start(app: AppHandle) {
     thread::spawn(move || {
-        app.state::<Backend>()
-            .wait_for_shell(Duration::from_secs(5));
         if let Err(message) = launch(&app) {
+            app.state::<Backend>().wait_for_shell();
             fail(&app, &message);
         }
     });

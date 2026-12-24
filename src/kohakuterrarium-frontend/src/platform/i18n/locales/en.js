@@ -100,7 +100,7 @@ export default {
   "sessions.loading": "Loading sessions...",
   "sessions.failedTitle": "Failed to load sessions",
   "sessions.noSaved": "No saved sessions",
-  "sessions.noSavedHint": "Sessions are saved automatically when instances run.",
+  "sessions.noSavedHint": "KT saves every session by itself. Start one with “New session”.",
   "sessions.searchPlaceholder": "Search sessions by name, config, creatures, preview...",
   "sessions.noMatch": 'No sessions match "{query}"',
   "sessions.agentCount": ({ count }) => `${count} creature${count === 1 ? "" : "s"}`,
@@ -308,6 +308,7 @@ export default {
   "settings.prefs.notificationPermission.granted": "Allowed",
   "settings.prefs.notificationPermission.denied": "Blocked",
   "settings.prefs.notificationPermission.unsupported": "Unavailable",
+  "settings.prefs.notificationPermission.homescreen": "Home screen needed",
   "settings.prefs.notificationPermission.desktop": "Desktop shell",
   "settings.prefs.notificationPermissionHint.default":
     "Your browser needs explicit permission before it can send system notifications.",
@@ -316,6 +317,8 @@ export default {
     "Notifications are blocked. Allow them in your browser site settings.",
   "settings.prefs.notificationPermissionHint.unsupported":
     "System notifications are unavailable in this environment.",
+  "settings.prefs.notificationPermissionHint.homescreen":
+    "Safari on an iPhone or iPad shows notifications only for pages on the home screen: tap Share, then Add to Home Screen, and open KT from there.",
   "settings.prefs.notificationPermissionHint.desktop":
     "Browser system notifications are not available inside kt app. Use Desktop window attention below.",
   "settings.prefs.dynamicTitle": "Dynamic window title",

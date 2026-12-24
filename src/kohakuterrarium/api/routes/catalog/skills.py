@@ -7,10 +7,11 @@ work runs outside the event loop.
 import asyncio
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import Depends, HTTPException
 
 from kohakuterrarium.api.auth.dependencies import require_operator
 from kohakuterrarium.api.routes.catalog._deps import get_workspace_optional
+from kohakuterrarium.api.routing import Router
 from kohakuterrarium.errors import error_text
 from kohakuterrarium.skills import discover_skills
 from kohakuterrarium.studio.editors.skills_state import (
@@ -20,7 +21,7 @@ from kohakuterrarium.studio.editors.skills_state import (
 )
 from kohakuterrarium.studio.editors.workspace.manifest import Workspace
 
-router = APIRouter()
+router = Router()
 
 
 def _discover_with_state(cwd: Path) -> list[dict]:

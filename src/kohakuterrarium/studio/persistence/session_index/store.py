@@ -409,13 +409,14 @@ class SessionIndex:
         for entry in self._entry_rows():
             yield _strip_internal(entry)
 
-    def as_one(self, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
-        """``rows`` of :meth:`iter_entries` with those of one team as one row."""
-        kept = {str(row.get("filename") or "") for row in rows}
-        entries = [
-            one for one in self._entry_rows() if str(one.get("filename") or "") in kept
-        ]
-        return [_strip_internal(row) for row in fold(entries, entries)]
+    def stored(self) -> list[dict[str, Any]]:
+        """All rows as they are stored, to choose from for :meth:`as_one`."""
+        return list(self._entry_rows())
+
+    @staticmethod
+    def as_one(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """``rows`` of :meth:`stored` as listing rows, those of one team as one."""
+        return [_strip_internal(row) for row in fold(rows, rows)]
 
     def home_of(self, name: str) -> dict[str, Any] | None:
         """The entry whose folder and machine the listed row of session ``name`` has."""

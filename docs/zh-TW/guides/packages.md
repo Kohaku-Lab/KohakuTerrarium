@@ -143,7 +143,9 @@ plugins:
 
 改了之後：設定檔從下一個使用那隻生物的工作階段生效。Python 程式碼和 `kohaku.yaml` 從 KT 的程序下次啟動時生效：`kt run` 就是下一次指令；伺服器用 `kt serve restart`；生物有自己的程序時，也可以用設定 → **生物執行** → **重新啟動生物**。
 
-[第一個套件](../tutorials/first-package.md)會帶你完整走一遍。
+manifest 沒有寫 `creatures:` 或 `terrariums:` 時，`creatures/` 和 `terrariums/` 底下的每個資料夾都算。
+
+[第一個套件](../tutorials/first-package.md)會帶你完整走一遍；`kt extension new <name>` 會替你寫出那個套件。在網頁上，[Studio 能把你做的東西做成套件](../tutorials/first-package-in-studio.md)。從自己的專案手動複製出來的資料夾在別處不能用：它的設定檔寫的是 `@/…`，指的是執行的人自己的專案。`kt install` 會提醒這件事。
 
 `python_dependencies` (加上 `requirements.txt`，若存在的話) 由
 `kt install` 透過 `sys.executable -m pip` 安裝，也就是裝進
@@ -239,6 +241,7 @@ class MyProvider(BaseLLMProvider):
   ```
 
   `kind` 是 `sign_in`（附上在終端機執行的 `command`）、`program`（沒有安裝、版本太舊或無法啟動）、`credit`、`limit`、`model`，或 `kohakuterrarium.utils.refusal.OF_A_MODEL` 裡的其他種類。`said` 是服務的原話，`note` 是套件自己的話。沒有這個屬性的錯誤，按 `status_code` 和文字判斷。用量什麼時候恢復，從 `error.body = {"error": {"type": "usage_limit_reached", "resets_at": 1790000000}}` 讀取。
+- 屬性 `error_class`（`kohakuterrarium.llm.recovery.errors.ErrorClass` 的其中一個）決定 KT 在錯誤之後怎麼做，不看文字：`SERVER` 或 `RATE_LIMIT` 會讓生物[等服務恢復](models-and-keys.md#模型沒有回答時)再問一次。不要在 provider 裡自己等很久，使用者看不到。
 - 探索階段只讀取 manifest；模組在第一次建立該後端的 profile 時才匯入。
 - 在後端項目裡寫 `model_discovery: true`，並在類別上提供非同步類別方法
   `discover_models(cls, backend) -> list[DiscoveredModel]`

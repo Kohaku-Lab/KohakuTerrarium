@@ -627,6 +627,21 @@ def test_a_person_connects_creatures_on_the_graph(tmp_path, browser):
         assert after["width"] > before["width"] * 1.3, "two fingers do not zoom"
         assert not page.locator("[data-test=graph-opened]").count()
         shows(now, "zoomed with two fingers")
+        # Dropped partly on another, a creature lies on top and takes its own taps, whichever it is.
+        page.get_by_title("Fit to view").tap()
+        page.wait_for_timeout(400)
+        for name, other in (("Otto", "Mika"), ("Mika", "Otto")):
+            was, lies = node(name).bounding_box(), node(other).bounding_box()
+            x, y = was["x"] + was["width"] / 8, was["y"] + was["height"] / 4
+            dx, dy = lies["x"] - was["x"], lies["y"] - was["y"] + lies["height"] / 1.5
+            fingers([(x + dx * i / 8, y + dy * i / 8) for i in range(9)])
+            page.wait_for_timeout(300)
+            gone = node(name).bounding_box()
+            assert abs(gone["y"] - was["y"] - dy) < 3, f"{name} was not taken"
+            on_top = """(e) => { const r = e.getBoundingClientRect()
+                return [0.25, 0.5, 0.75].every((part) => e.contains(document.elementFromPoint(
+                    r.x + r.width * part, r.y + r.height / 5))) }"""
+            assert node(name).evaluate(on_top), f"{name} was dropped under {other}"
         # A group opens under the finger, and nothing in it is left faint.
         page.locator("#graph-group-by").select_option("session")
         page.get_by_title("Collapse group").first.wait_for(timeout=SHOWN)

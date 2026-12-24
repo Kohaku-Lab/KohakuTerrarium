@@ -3,7 +3,7 @@
 from contextlib import suppress
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import Depends, HTTPException, Query
 from pydantic import BaseModel
 
 from kohakuterrarium.api.deps import get_service
@@ -11,6 +11,7 @@ from kohakuterrarium.api.routes.sessions_v2._helpers import (
     place_to_read,
     resolve_creature_id,
 )
+from kohakuterrarium.api.routing import Router
 from kohakuterrarium.errors import ConflictError, InvalidRequestError, NotFoundError
 from kohakuterrarium.studio.persistence.kept_copy import copy_of_connected
 from kohakuterrarium.studio.sessions.creature.subagents import (
@@ -19,7 +20,7 @@ from kohakuterrarium.studio.sessions.creature.subagents import (
 )
 from kohakuterrarium.terrarium.service.service import TerrariumService
 
-router = APIRouter()
+router = Router()
 
 
 class SubAgentMessage(BaseModel):

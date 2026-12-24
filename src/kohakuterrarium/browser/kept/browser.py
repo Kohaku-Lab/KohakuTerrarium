@@ -71,6 +71,10 @@ class KeptBrowser:
         # Logins that a browser forgets when it closes, kept while this process runs.
         self._passing: dict[str, list[dict]] = {}
         self._work: set[asyncio.Task] = set()
+        # the websites the user signed in to on a page of KohakuTerrarium, in this run
+        self.signed_in_to: set[str] = set()
+        # how many such pages are open, or still see a login through
+        self.signing_in_here = 0
 
     @property
     def signing_in(self) -> bool:
@@ -380,6 +384,8 @@ class KeptBrowser:
         if program not in self._programs.usable():
             raise BrowserUnavailableError("that browser is not on this computer")
         await self.close()
+        if program != self.folder.chosen():
+            self.signed_in_to.clear()
         self.folder.choose(program)
 
     async def _watch(self, window: Window) -> None:
@@ -408,6 +414,7 @@ class KeptBrowser:
         async with self._turn:
             await self._close_for_user()
             self._passing.clear()
+            self.signed_in_to.clear()
             self._window = None
             self._lock.release()
             profiles = map(self.folder.profile, self.folder.with_logins())

@@ -106,7 +106,7 @@ minutes after the first tries, unless you switched waiting off for that
 Changes it thought of itself go to a branch `gem/<name>`. It works on them in its own
 folder, `gems/<id>/changes`, so nothing new appears next to your projects; with an
 account that is kept to its folder, in `.gems/<id>` there. This is an instruction
-in its prompt, not a lock.
+in its prompt, not a lock. When you have taken a change over, it removes the branch.
 
 ## Ask it about KT
 
@@ -301,7 +301,7 @@ Places, who is heard and `kt gems chat` work as in Discord. What differs:
 | `merge_minutes` | 15 | Times this close together are one wake. |
 | `retry_minutes` | `5,30,120` | Pauses after failed wakes. |
 | `longest_turn_hours` | 12 | A longer turn is stopped and tried again. |
-| `unopened_results` | 3 | With this many unread results, new ones wait for the evening. |
+| `unopened_results` | 3 | With this many unread results, new ones wait for the evening, unless you gave it the task. Writing to it counts as having read them. |
 | `keep_done_days` | 14 | How long finished entries stay in the list. |
 | `quote_chars` | 600 | How much of a session's answer it reads when it wakes. |
 

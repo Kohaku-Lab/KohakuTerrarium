@@ -238,6 +238,7 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     tree = await ask("files.tree", root=folder, depth=1, **closed)
     assert [entry["name"] for entry in tree["children"]] == ["a.txt2"]
     assert (await ask("files.space", path=folder, **closed))["free"] > 0
+    await ask("files.browse", path=folder, **closed)
     change = text_change(note + "2", "hi", "hello")
     taken = {"creature_id": alice, "changes": [change], "texts": {}, **closed}
     done = await ask("files.undo", **taken, again=False)
@@ -458,6 +459,8 @@ async def _use_a_computer(ask, sid: str) -> FakePlace:
     await ask("computer.set_up", place=place.id)
     assert (await ask("computer.settings"))["known"][0]["status"] == READY
     await ask("computer.set_up", place="nowhere")
+    # This place has none; it answers so on both ways.
+    await ask("computer.control", place=place.id, name="sound", value=True)
     assert await ask("computer.licences", place=place.id) == []
     for creature in ("alice", "bob"):
         await ComputerSession(place, Desk(sid, creature)).look()

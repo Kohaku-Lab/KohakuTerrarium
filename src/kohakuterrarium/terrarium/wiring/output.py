@@ -239,6 +239,8 @@ class TerrariumOutputWiringResolver:
     ) -> None:
         """Dispatch one event per entry into the resolved target's queue.
 
+        The receiver reads the name of ``source``; the event has its id.
+
         ``failed`` names the creatures whose turns failed on the way to this one, and
         ``passed`` how often each creature has passed something on along that way.
         With ``ends`` none of these is woken again.
@@ -246,6 +248,8 @@ class TerrariumOutputWiringResolver:
         A local target has the event when this returns; a remote one gets it
         from a task of its own. No turn of a target is awaited.
         """
+        sender = self._creatures.get(source)
+        shown = str(getattr(sender, "name", "") or source)
         unfinished = note
         rounds = (passed or {}).get(source, 0)
         for entry in entries:
@@ -275,7 +279,7 @@ class TerrariumOutputWiringResolver:
                         delivered_content = content if entry.with_content else ""
                         prompt_text = render_prompt(
                             entry,
-                            source=source,
+                            source=shown,
                             target=entry.to,
                             content=delivered_content,
                             turn_index=turn_index,
@@ -290,6 +294,7 @@ class TerrariumOutputWiringResolver:
                                     "content": delivered_content,
                                     "context": {
                                         "source": source,
+                                        "source_name": shown,
                                         "target": entry.to,
                                         "with_content": bool(entry.with_content),
                                         "source_event_type": source_event_type,
@@ -330,7 +335,7 @@ class TerrariumOutputWiringResolver:
             delivered_content = content if entry.with_content else ""
             prompt_text = render_prompt(
                 entry,
-                source=source,
+                source=shown,
                 target=entry.to,
                 content=delivered_content,
                 turn_index=turn_index,
@@ -350,7 +355,7 @@ class TerrariumOutputWiringResolver:
                 passed=passed,
             )
             event.notice = inbound_notice(
-                source=source,
+                source=shown,
                 to=entry.to,
                 content=delivered_content,
                 with_content=entry.with_content,

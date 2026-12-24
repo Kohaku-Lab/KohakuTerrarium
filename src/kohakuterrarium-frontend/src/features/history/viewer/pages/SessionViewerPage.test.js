@@ -20,6 +20,7 @@ import { useSessionDetailStore } from "@/features/history/store/sessionDetail"
 import { useTurnRollupStore } from "@/features/chat/store/turnRollup"
 import MachineNotice from "@/features/cluster/away/MachineNotice.vue"
 import { useClusterStore } from "@/features/cluster/store/cluster"
+import { useConversationsStore } from "@/features/shell/store/conversations"
 import { useProjectsStore } from "@/features/shell/store/projects"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { ElMessageBox } from "element-plus"
@@ -183,6 +184,20 @@ async function clickTab(wrapper, label) {
   await button.trigger("click")
   await flushPromises()
 }
+
+it("shows a session that comes back under the name of a tab that found nothing", async () => {
+  testRoute.params = { name: "s1" }
+  sessionAPI.getHistoryIndex.mockRejectedValue({ response: { status: 404 } })
+  const saved = mountPage({}, { real: false })
+  await flushPromises()
+  expect(saved.text()).toContain("not saved here any more")
+
+  sessionAPI.getHistoryIndex.mockResolvedValue({ meta: { name: "Lesson" }, targets: [] })
+  useConversationsStore().rows = [{ id: "s1", saved_name: "s1" }]
+  await flushPromises()
+  expect(saved.text()).not.toContain("not saved here any more")
+  expect(saved.text()).toContain("Lesson")
+})
 
 describe("the saved copy of a session whose machine is away", () => {
   const since = new Date(2026, 1, 3, 14, 2).getTime()

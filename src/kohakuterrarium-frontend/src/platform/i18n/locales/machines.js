@@ -1,6 +1,8 @@
 /** What the page says about other machines of a laboratory, in every supported locale. */
 export default {
   en: {
+    "machine.brings.package": "Starting it installs {package} on {machine} first.",
+    "machine.brings.creature": "Starting it sends it to {machine}.",
     "machine.own.startCutOff":
       "The process that runs the creatures ended while this session was starting. KohakuTerrarium starts that process again by itself. If the session did start, it appears in the list.",
     "machine.own.addCutOff":
@@ -50,6 +52,7 @@ export default {
     "machine.awayTitle": "Away",
     "machine.noSessions": "No session waits for it.",
     "machine.wait": "Wait until it is back, or resume the session on another machine.",
+    "machine.returning": "{machine} is back and starts this session again.",
     "machine.waitOnly": "Wait until it is back. No other machine is connected now.",
     "machine.readSaved": "Read what was saved",
     "machine.readConversation": "Read the conversation",
@@ -88,6 +91,8 @@ export default {
     "machine.partGone": "What ran on {machine} is no longer saved here.",
   },
   "zh-TW": {
+    "machine.brings.package": "開始時會先在 {machine} 安裝 {package}。",
+    "machine.brings.creature": "開始時會把它傳到 {machine}。",
     "machine.own.startCutOff":
       "工作階段啟動途中，執行生物的程序結束了。KohakuTerrarium 會自己重新啟動它。如果工作階段已經啟動，就會出現在清單裡。",
     "machine.own.addCutOff":
@@ -133,6 +138,7 @@ export default {
     "machine.awayTitle": "不在線",
     "machine.noSessions": "沒有工作階段在等它。",
     "machine.wait": "可以等它回來，或在另一台機器上繼續這個工作階段。",
+    "machine.returning": "{machine} 回來了，正在恢復這個工作階段。",
     "machine.waitOnly": "請等它回來，目前沒有其他機器連線。",
     "machine.readSaved": "閱讀已儲存的內容",
     "machine.readConversation": "閱讀對話",
@@ -171,6 +177,8 @@ export default {
     "machine.partGone": "在 {machine} 上執行的部分已不再保存在這裡。",
   },
   "zh-CN": {
+    "machine.brings.package": "开始时会先在 {machine} 安装 {package}。",
+    "machine.brings.creature": "开始时会把它传到 {machine}。",
     "machine.own.startCutOff":
       "会话启动途中，运行生物的进程结束了。KohakuTerrarium 会自己重新启动它。如果会话已经启动，就会出现在列表里。",
     "machine.own.addCutOff":
@@ -214,6 +222,7 @@ export default {
     "machine.awayTitle": "不在线",
     "machine.noSessions": "没有会话在等它。",
     "machine.wait": "可以等它回来，或在另一台机器上继续这个会话。",
+    "machine.returning": "{machine} 回来了，正在恢复这个会话。",
     "machine.waitOnly": "请等它回来，目前没有其他机器连接。",
     "machine.readSaved": "阅读已保存的内容",
     "machine.readConversation": "阅读对话",
@@ -252,6 +261,8 @@ export default {
     "machine.partGone": "在 {machine} 上运行的部分已不再保存在这里。",
   },
   ja: {
+    "machine.brings.package": "開始するときに {package} を {machine} にインストールします。",
+    "machine.brings.creature": "開始するときに {machine} へ送ります。",
     "machine.own.startCutOff":
       "セッションの開始中に、クリーチャーを動かすプロセスが終了しました。KohakuTerrarium が自動で起動し直します。セッションが開始できていれば、一覧に表示されます。",
     "machine.own.addCutOff":
@@ -304,6 +315,7 @@ export default {
     "machine.awayTitle": "未接続のマシン",
     "machine.noSessions": "待っているセッションはありません。",
     "machine.wait": "戻るまで待つか、別のマシンでこのセッションを再開できます。",
+    "machine.returning": "{machine} が戻りました。このセッションを再開しています。",
     "machine.waitOnly": "戻るまでお待ちください。いま接続中の別のマシンはありません。",
     "machine.readSaved": "保存された内容を読む",
     "machine.readConversation": "会話を読む",
@@ -344,6 +356,8 @@ export default {
     "machine.partGone": "{machine} で動いていた部分は、もうここに保存されていません。",
   },
   ko: {
+    "machine.brings.package": "시작할 때 {machine}에 {package}을(를) 먼저 설치합니다.",
+    "machine.brings.creature": "시작할 때 {machine}(으)로 보냅니다.",
     "machine.own.startCutOff":
       "세션을 시작하는 중에 크리처를 실행하는 프로세스가 종료되었습니다. KohakuTerrarium이 자동으로 다시 시작합니다. 세션이 시작되었다면 목록에 나타납니다.",
     "machine.own.addCutOff":
@@ -397,6 +411,7 @@ export default {
     "machine.awayTitle": "연결이 끊긴 컴퓨터",
     "machine.noSessions": "기다리는 세션이 없습니다.",
     "machine.wait": "돌아올 때까지 기다리거나 다른 컴퓨터에서 이 세션을 이어갈 수 있습니다.",
+    "machine.returning": "{machine}이(가) 돌아와 이 세션을 다시 시작하고 있습니다.",
     "machine.waitOnly": "돌아올 때까지 기다려 주세요. 지금 연결된 다른 컴퓨터가 없습니다.",
     "machine.readSaved": "저장된 내용 읽기",
     "machine.readConversation": "대화 읽기",
@@ -436,6 +451,8 @@ export default {
     "machine.partGone": "{machine}에서 실행된 부분은 더 이상 여기에 저장되어 있지 않습니다.",
   },
   de: {
+    "machine.brings.package": "Beim Start wird zuerst {package} auf {machine} installiert.",
+    "machine.brings.creature": "Beim Start wird es an {machine} geschickt.",
     "machine.own.startCutOff":
       "Der Prozess, in dem die Kreaturen laufen, endete, während diese Sitzung startete. KohakuTerrarium startet ihn von selbst neu. Falls die Sitzung gestartet ist, erscheint sie in der Liste.",
     "machine.own.addCutOff":
@@ -492,6 +509,7 @@ export default {
     "machine.noSessions": "Keine Sitzung wartet auf sie.",
     "machine.wait":
       "Warte, bis sie zurück ist, oder setze die Sitzung auf einer anderen Maschine fort.",
+    "machine.returning": "{machine} ist zurück und startet diese Sitzung wieder.",
     "machine.waitOnly": "Warte, bis sie zurück ist. Zurzeit ist keine andere Maschine verbunden.",
     "machine.readSaved": "Gespeichertes lesen",
     "machine.readConversation": "Das Gespräch lesen",

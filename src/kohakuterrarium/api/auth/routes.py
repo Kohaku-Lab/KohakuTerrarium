@@ -11,7 +11,7 @@ import secrets
 from datetime import datetime
 from typing import Literal
 
-from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response
+from fastapi import Cookie, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
 import kohakuterrarium.api.auth.invitations as invitations_db
@@ -46,12 +46,13 @@ from kohakuterrarium.api.auth.named_folders import (
     open_folders,
 )
 from kohakuterrarium.api.auth.socket_ticket import TICKET_SECONDS
+from kohakuterrarium.api.routing import Router
 from kohakuterrarium.utils.config_dir import for_strangers, own_home
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
-router = APIRouter()
+router = Router()
 
 
 _CAPABILITIES_SCHEMA = 1

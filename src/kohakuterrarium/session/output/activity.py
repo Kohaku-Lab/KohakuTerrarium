@@ -518,7 +518,7 @@ class SessionActivityMixin:
             {
                 "tool": metadata.get("tool", name),
                 "wait_ms": metadata.get("wait_ms", 0),
-                "reason": metadata.get("reason", "serial_lock"),
+                "reason": metadata.get("reason", "call_order"),
             },
         )
 

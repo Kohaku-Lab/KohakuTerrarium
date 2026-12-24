@@ -24,7 +24,7 @@ from kohakuterrarium.builtins.plugins.browser.gates import (
     restricted,
 )
 from kohakuterrarium.builtins.plugins.browser.retired import RetiredSessions
-from kohakuterrarium.builtins.plugins.screens import TurnPictures
+from kohakuterrarium.builtins.plugins.screens import TurnPictures, wake_on_return
 from kohakuterrarium.builtins.tools.browser.act import FILES_ARG, BrowserActTool
 from kohakuterrarium.builtins.tools.browser.common import files_list
 from kohakuterrarium.builtins.tools.browser.eval import BrowserEvalTool
@@ -235,6 +235,7 @@ class BrowserPlugin(BasePlugin):
         self._tools: list[BaseTool] | None = None
         self._retired = RetiredSessions()
         self._pictures = TurnPictures()
+        self._answers = 0
 
     @property
     def session(self) -> "BrowserSession | None":
@@ -351,9 +352,14 @@ class BrowserPlugin(BasePlugin):
             self._retire_session()
 
     async def pre_llm_call(self, messages: list[dict], **kwargs: Any) -> None:
-        """Close a browser that this creature may not use any more."""
+        """Close a browser that this creature may not use any more, and count the answer."""
+        self._answers += 1
         session = self._session
-        if session is not None and session.state in OPEN and not self.open_here():
+        if session is None:
+            return
+        session.round = self._answers
+        session.control.on_return(None)
+        if session.state in OPEN and not self.open_here():
             self._retire_session()
 
     async def pre_tool_execute(self, args: dict, **kwargs: Any) -> dict | None:
@@ -376,6 +382,8 @@ class BrowserPlugin(BasePlugin):
 
     async def on_turn_end(self, event: Any, interrupted: bool) -> None:
         await self._pictures.turn_ended(self._context, lambda _: self._session)
+        if self._session is not None and not interrupted:
+            wake_on_return(self._context, self._session)
 
     async def prepare(self, context: Any) -> "BrowserSession":
         """Gate one tool call: closed session, host resources, sandbox; then the session.
@@ -439,12 +447,14 @@ class BrowserPlugin(BasePlugin):
         if self._shares:
             account_dir = getattr(self._context.host_agent, "account_dir", None)
             make = partial(self.kept_factory, account_dir, self._may_share)
-        return make(
+        session = make(
             self._browser_options,
             downloads_dir=self._downloads_dir,
             external_check=self._link.check,
             write_check=self._link.check_write,
         )
+        session.round = self._answers
+        return session
 
     def _downloads_dir(self) -> Path:
         """``browser-downloads`` under the agent's working directory as it is now."""

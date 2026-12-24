@@ -2,15 +2,16 @@
 
 from typing import Any
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import Depends, Query
 from pydantic import BaseModel
 from starlette.requests import HTTPConnection
 
 from kohakuterrarium.api.auth.dependencies import get_optional_user, refuse_anonymous
 from kohakuterrarium.api.auth.models import User
 from kohakuterrarium.api.managers.keeper import AccountManagers
+from kohakuterrarium.api.routing import Router
 
-router = APIRouter()
+router = Router()
 
 
 class GemBody(BaseModel):

@@ -142,8 +142,9 @@ Invariants (enforced in `core/agent/turn/handlers.py` and
 - Tools start the moment their block parses, not queued until the LLM
   stops talking.
 - Multiple tools in one turn run in parallel (`asyncio.gather`).
-- Tools marked `is_concurrency_safe = False` are serialized behind one
-  shared executor lock while safe tools remain parallel.
+- Direct calls of tools marked `is_concurrency_safe = False` run in the order of
+  the answer they are in (`core/jobs/call_order.py`) while safe tools remain
+  parallel. A call in the background waits for those before it and holds back none.
 - Provider-native tools are advertised to the provider but never executed
   through the tool runner.
 - LLM streaming is never blocked on tool execution.
@@ -467,8 +468,8 @@ something.
   time. Enforced in `core/agent/turn/event_loop.py`.
 - **Parallel tool dispatch.** All tools detected in one turn start
   together. Sequential dispatch is a bug.
-- **Unsafe-tool serialization.** Tools marked not concurrency-safe must
-  share one serial lock; otherwise mutating operations race.
+- **Order of unsafe tools.** Direct calls of tools marked not concurrency-safe
+  keep the order of their answer; otherwise an edit races the test run after it.
 - **Provider-native tool bypass.** Provider-native tools must never reach
   executor execution.
 - **Non-blocking compaction.** The conversation swap is atomic and

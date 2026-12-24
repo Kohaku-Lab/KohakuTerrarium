@@ -147,7 +147,14 @@ and `kohaku.yaml` count from the next start of KT's process: with `kt run` the n
 for a server `kt serve restart`; when the creatures have a process of their own also
 Settings → **Creature runtime** → **Restart the creatures**.
 
-[Your first package](../tutorials/first-package.md) goes through all of it once.
+Without `creatures:` or `terrariums:` in the manifest, every folder below `creatures/` and
+`terrariums/` counts.
+
+[Your first package](../tutorials/first-package.md) goes through all of it once;
+`kt extension new <name>` writes that package for you. In the page,
+[Studio makes a package](../tutorials/first-package-in-studio.md) of what you built there. A
+folder copied by hand out of your project does not work elsewhere: its configs say `@/…`,
+which is the project of whoever runs them. `kt install` warns of that.
 
 `python_dependencies` (plus a `requirements.txt`, if present) are
 installed by `kt install` via `sys.executable -m pip`, i.e. into the
@@ -273,6 +280,10 @@ class MyProvider(BaseLLMProvider):
   words of the service, `note` those of the package. An error without it is judged by
   its `status_code` and its text. When a limit comes back is read from
   `error.body = {"error": {"type": "usage_limit_reached", "resets_at": 1790000000}}`.
+- An attribute `error_class`, one of `kohakuterrarium.llm.recovery.errors.ErrorClass`,
+  says what KT does after the error, whatever its text is: with `SERVER` or
+  `RATE_LIMIT` the creature [waits for the service](models-and-keys.md#when-the-model-does-not-answer)
+  and asks again. Do not wait long in the provider itself; nobody sees that.
 - Listing installed backend types reads the manifest. Requesting a model catalog
   loads the provider class and calls the optional async hook with its configured
   `LLMBackend`. It needs no chat instance. Return stable inference IDs and any
