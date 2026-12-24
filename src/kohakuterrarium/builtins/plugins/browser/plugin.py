@@ -97,7 +97,9 @@ def _schema() -> dict[str, dict[str, Any]]:
         "executable_path": entry("string", "Path of a Chromium-based browser.", None),
         "viewport": entry("string", "Viewport size, e.g. 1280x800.", "1280x800"),
         "profile_dir": entry(
-            "string", "Persistent profile directory; empty = throwaway profile.", None
+            "string",
+            "Profile directory for this creature alone; empty = the shared, kept profile.",
+            None,
         ),
         "allow_hosts": entry(
             "list", "Hosts pages may reach; empty = any.", [], item_type="string"
