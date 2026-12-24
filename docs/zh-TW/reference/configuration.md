@@ -731,6 +731,7 @@ terrarium:
     - name: str
       base_config: str   # 舊別名：`config:`
       privileged: bool   # 預設 false
+      parent: str        # 建立它的成員
       channels:
         listen: [str]
         can_send: [str]
@@ -740,6 +741,8 @@ terrarium:
   channels:
     <name>:
       description: str
+      creator: str       # 它屬於哪個成員
+      closed: bool       # 預設 false
     # 或簡寫，字串就是 description：
     # <name>: "description"
 ```
@@ -772,19 +775,23 @@ terrarium:
 | `name` | str |（無）| 生物名稱。 |
 | `base_config` (或 `config`) | str |（無）| Config 路徑 (代理 config)。 |
 | `privileged` | bool | `false` | 讓這個成員成為[特權節點](../concepts/multi-agent/privileged-node.md)。沒有它，成員只能管理自己生成的生物。 |
+| `parent` | str |（無）| 這個成員屬於誰，就像是由對方生成的一樣：對方能管理它和它底下的生物。`root` 指的是 root。`spawn` 沒寫的部分沿用對方的上限。 |
+| `generation` | int | 從 `parent` 算出 | 在建立者這條線上的第幾代，底下能有幾隻生物由它算出：沒有 `parent`，或 `parent` 是特權生物時是 1。 |
 | `channels.listen` | list[str] | `[]` | 生物消費的頻道。 |
 | `channels.can_send` | list[str] | `[]` | 生物能發佈的頻道。特權生物能發佈到每一條頻道。 |
 | `output_log` | bool | `false` | 把生物最近說的和做的留在記憶體裡，給把 KT 當成函式庫使用的程式讀：[`creature.get_log_entries()` 與 `creature.get_log_text()`](python.md)。記錄留在生物執行的地方，resume 之後從空的開始。 |
 | `output_log_size` | int | `100` | 記錄保留幾筆，超過時最舊的先丟掉。一筆是一段文字或一個活動，例如一次工具呼叫。 |
 | `output_wiring` | list | `[]` | 框架層級把這隻生物回合結束的輸出自動送給其他生物。條目形狀見 [輸出接線](#輸出接線)。 |
 
-配方寫了團隊裡沒有的東西時仍然會執行：`listen` 或 `can_send` 裡的頻道既沒有宣告、也不是成員的名稱，或 `output_wiring` 的目標不是任何生物的名稱。對話上方的一行字、`kt run`、`kt ui` 和 `kt doctor <recipe>` 都會說出來；看起來寫錯的鍵，以及 `root:` 底下的 `name`（root 永遠叫做 `root`）也一樣。
+配方寫了團隊裡沒有的東西時仍然會執行：`listen` 或 `can_send` 裡的頻道既沒有宣告、也不是成員的名稱，`output_wiring` 的目標不是任何生物的名稱，或 `parent`、`creator` 寫的不是成員。對話上方的一行字、`kt run`、`kt ui` 和 `kt doctor <recipe>` 都會說出來；看起來寫錯的鍵，以及 `root:` 底下的 `name`（root 永遠叫做 `root`）也一樣。
 
 頻道條目欄位：
 
 | 欄位 | 型別 | 預設 | 說明 |
 |---|---|---|---|
 | `description` | str | `""` | 會寫在頻道拓樸 prompt 裡。 |
+| `creator` | str |（無）| 頻道屬於哪個成員。這個成員和它上面的生物可以修改、關閉、刪除它。沒寫時屬於特權生物。 |
+| `closed` | bool | `false` | 只有建立者、它上面的生物和特權生物能加入成員。 |
 
 所有圖頻道都是廣播：每個監聽者都收到每一次 send。
 舊的 `type:` 欄位仍會被解析，但引擎層直接忽略；新設定請省略它。

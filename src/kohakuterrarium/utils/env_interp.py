@@ -44,6 +44,17 @@ def without_env_vars(value: Any) -> Any:
     return value
 
 
+def literally(value: Any) -> Any:
+    """``value`` written so that :func:`interpolate_env_vars` gives it back unchanged."""
+    if isinstance(value, str) and ENV_VAR_PATTERN.search(value):
+        return value.replace("${", "${KT_NO_VARIABLE:$}{")
+    if isinstance(value, dict):
+        return {k: literally(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [literally(v) for v in value]
+    return value
+
+
 def interpolate_env_vars(value: Any) -> Any:
     """Recursively interpolate ``${VAR}`` / ``${VAR:default}`` in ``value``.
 
