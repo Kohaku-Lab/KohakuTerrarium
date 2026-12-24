@@ -184,6 +184,8 @@ class Terrarium:
         self._session_dir_swept = False
         # The looks a new creature leaves to others while it can.
         self.looks_taken: Callable[[], Iterable[str]] = tuple
+        # Told the id of a creature and the look the user chose for it.
+        self.look_chosen: Callable[[str, str], None] = lambda _id, _look: None
         # Where splits put new session files when there is no session dir.
         self._split_dir: Path | None = None
         # Finds the file of a session that ended here and is still being sent.

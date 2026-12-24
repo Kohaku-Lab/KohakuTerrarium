@@ -546,6 +546,7 @@ def _construct_agent_config(
         child_models=_model_overrides(config_data, "child_models"),
         spawn=_spawn_config(config_data),
         version=config_data.get("version", "1.0"),
+        look=config_data.get("look") or "",
         # ``llm:`` is the canonical YAML key; ``llm_profile:`` (the
         # dataclass field name) is accepted as an alias so writing the
         # field name in YAML is no longer silently dropped.

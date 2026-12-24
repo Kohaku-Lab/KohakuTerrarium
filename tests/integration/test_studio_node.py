@@ -313,6 +313,8 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     )
     await ask("sessions.rename_creature", creature_id=bob, name="bobby")
     await ask("sessions.rename_creature", creature_id=bob, name="Greeting")
+    given = await ask("sessions.set_look", creature_id=bob, look="kohaku")
+    assert given["look"] == engine.get_creature(bob).look == "kohaku"
     joined = await ask(
         "sessions.apply_recipe", session_id=sid, config_path=str(root / "team")
     )

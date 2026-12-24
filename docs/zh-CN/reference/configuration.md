@@ -37,6 +37,7 @@ tags:
 | `name` | str | 文件夹的名称 | 否 | 生物名称。生态瓶的成员必须有名称。 |
 | `description` | str | `""` | 否 | 显示在生物的列表里。 |
 | `version` | str | `"1.0"` | 否 | 信息用。 |
+| `look` | str | 随机 | 否 | 生物一开始的[形象](../guides/settings.md#生物的图片)：`aquamarine`、`black-jade`、`celestite`、`coral`、`fluorite`、`iolite`、`jade`、`kohaku`、`kt`、`lapis`、`moss-agate`、`obsidian`、`onyx`、`opal`、`rubellite`、`sapphire`、`shell`、`sunstone`、`taaffeite`，或你自己做的图的 id（`own-…`）。在会话里换过的优先。 |
 | `base_config` | str | `null` | 否 | 要继承的 parent config (`@package/path`、`creatures/<name>`、或相对路径)。 |
 | `controller` | dict | `{}` | 否 | LLM/控制器块。见 [Controller](#controller-块)。 |
 | `system_prompt` | str | `"You are a helpful assistant."` | 否 | 行内 system prompt。 |
