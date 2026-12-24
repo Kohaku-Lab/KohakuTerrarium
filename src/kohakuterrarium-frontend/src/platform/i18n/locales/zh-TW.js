@@ -225,6 +225,9 @@ export default {
   "settings.appearance.look": "外觀",
   "settings.appearance.display": "顯示",
   "settings.appearance.zoomHint": "縮放此裝置上的整個介面。",
+  "settings.appearance.graphChat": "關係圖裡的對話文字",
+  "settings.appearance.graphChatHint":
+    "在節點裡打開的對話，和「聊天」分頁相比的大小。只存在這台裝置。",
   "settings.appearance.zoomOut": "縮小",
   "settings.appearance.zoomIn": "放大",
   "software.loadFailed": "無法載入更新狀態。",
@@ -1374,6 +1377,8 @@ export default {
   "graph.chat.loading": "載入中…",
   "graph.chat.unavailable": "此工作階段未在執行。",
   "graph.chat.sample": "範例資料無法聊天。",
+  "graph.chat.smaller": "縮小關係圖裡的對話文字",
+  "graph.chat.larger": "放大關係圖裡的對話文字",
   "graph.dock.close": "關閉面板",
   "graph.dock.details": "詳細",
   "graph.dock.chat": "聊天",

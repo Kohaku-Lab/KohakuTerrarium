@@ -27,6 +27,14 @@
         <SettingsRow :title="t('settings.prefs.readingSize')" :hint="t('settings.prefs.readingSizeHint')">
           <el-segmented :model-value="theme.readingSize" :options="readingSizeOptions" size="small" @change="theme.setReadingSize" />
         </SettingsRow>
+        <SettingsRow data-test="settings-graph-chat" :title="t('settings.appearance.graphChat')" :hint="t('settings.appearance.graphChatHint')">
+          <KButton size="sm" variant="ghost" icon="i-carbon-subtract" :aria-label="t('graph.chat.smaller')" :disabled="!canStep(-1)" @click="stepSize(-1)" />
+          <input type="range" :value="graphChat" :min="GRAPH_CHAT.min" :max="GRAPH_CHAT.max" :step="GRAPH_CHAT.step" class="w-28 accent-iolite" :aria-label="t('settings.appearance.graphChat')" @input="setGraphChat($event.target.value)" />
+          <KButton size="sm" variant="ghost" icon="i-carbon-add" :aria-label="t('graph.chat.larger')" :disabled="!canStep(1)" @click="stepSize(1)" />
+          <span class="w-10 text-right font-mono kt-text-caption text-warm-500">{{ Math.round(graphChat * 100) }}%</span>
+          <KButton v-if="isCompact" size="sm" variant="ghost" icon="i-carbon-reset" :aria-label="t('common.reset')" @click="resetGraphChat" />
+          <KButton v-else size="sm" variant="ghost" @click="resetGraphChat">{{ t("common.reset") }}</KButton>
+        </SettingsRow>
       </SettingsGroup>
 
       <SettingsGroup data-place="open-file" :title="t('settings.workspace.title')">
@@ -48,6 +56,7 @@ import SettingsRow from "@/design/settings/SettingsRow.vue"
 import KButton from "@/design/ActionButton.vue"
 import { useDensity } from "@/platform/device/useDensity"
 import { LOCALE_DISPLAY_NAMES, SUPPORTED_LOCALES, useLocaleStore } from "@/platform/i18n/locale"
+import { GRAPH_CHAT, useGraphChatSize } from "@/platform/theme/graphChatSize"
 import { DEFAULT_DESKTOP_ZOOM, DEFAULT_MOBILE_ZOOM, MAX_UI_ZOOM, MIN_UI_ZOOM, READING_SIZES, useThemeStore } from "@/platform/theme/theme"
 import { useI18n } from "@/platform/i18n/i18n"
 
@@ -56,6 +65,7 @@ const ZOOM_STEP = 0.05
 const theme = useThemeStore()
 const localeStore = useLocaleStore()
 const { t } = useI18n()
+const { size: graphChat, setSize: setGraphChat, stepSize, canStep, resetSize: resetGraphChat } = useGraphChatSize()
 const { isCompact, override, setOverride } = useDensity()
 
 const localeOptions = SUPPORTED_LOCALES.map((value) => ({ value, label: LOCALE_DISPLAY_NAMES[value] || value }))

@@ -223,6 +223,9 @@ export default {
   "settings.appearance.look": "Look",
   "settings.appearance.display": "Display",
   "settings.appearance.zoomHint": "Scales the whole interface on this device.",
+  "settings.appearance.graphChat": "Text of chats in the graph",
+  "settings.appearance.graphChatHint":
+    "Size of a chat opened inside a node, compared with the Chat tab. Kept on this device.",
   "settings.appearance.zoomOut": "Zoom out",
   "settings.appearance.zoomIn": "Zoom in",
   "software.loadFailed": "Could not load the update state.",
@@ -1508,6 +1511,8 @@ export default {
   "graph.chat.loading": "Loading…",
   "graph.chat.unavailable": "This session is not running.",
   "graph.chat.sample": "Chat is not available for sample data.",
+  "graph.chat.smaller": "Smaller text in the chats of the graph",
+  "graph.chat.larger": "Larger text in the chats of the graph",
   "graph.dock.close": "Close panel",
   "graph.dock.details": "Details",
   "graph.dock.chat": "Chat",

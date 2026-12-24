@@ -238,6 +238,9 @@ export default {
   "settings.appearance.look": "外观",
   "settings.appearance.display": "显示",
   "settings.appearance.zoomHint": "缩放此设备上的整个界面。",
+  "settings.appearance.graphChat": "关系图里的对话文字",
+  "settings.appearance.graphChatHint":
+    "在节点里打开的对话，和“聊天”标签页相比的大小。只保存在这台设备。",
   "settings.appearance.zoomOut": "缩小",
   "settings.appearance.zoomIn": "放大",
   "software.loadFailed": "无法加载更新状态。",
@@ -1375,6 +1378,8 @@ export default {
   "graph.chat.loading": "加载中…",
   "graph.chat.unavailable": "此会话未在运行。",
   "graph.chat.sample": "示例数据无法聊天。",
+  "graph.chat.smaller": "缩小关系图里的对话文字",
+  "graph.chat.larger": "放大关系图里的对话文字",
   "graph.dock.close": "关闭面板",
   "graph.dock.details": "详情",
   "graph.dock.chat": "聊天",

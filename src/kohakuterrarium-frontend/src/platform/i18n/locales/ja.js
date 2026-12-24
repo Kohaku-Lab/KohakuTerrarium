@@ -747,6 +747,8 @@ export default {
   "graph.chat.loading": "読み込み中…",
   "graph.chat.unavailable": "このセッションは動いていません。",
   "graph.chat.sample": "サンプルデータとはチャットできません。",
+  "graph.chat.smaller": "グラフ内のチャットの文字を小さくする",
+  "graph.chat.larger": "グラフ内のチャットの文字を大きくする",
   "graph.dock.close": "パネルを閉じる",
   "graph.dock.details": "詳細",
   "graph.dock.chat": "チャット",
@@ -1431,6 +1433,9 @@ export default {
   "settings.appearance.look": "外観",
   "settings.appearance.display": "表示",
   "settings.appearance.zoomHint": "この端末での画面全体の大きさを変えます。",
+  "settings.appearance.graphChat": "グラフ内のチャットの文字",
+  "settings.appearance.graphChatHint":
+    "ノードの中で開いたチャットの、チャットタブと比べた大きさです。この端末にだけ保存されます。",
   "settings.appearance.zoomOut": "縮小",
   "settings.appearance.zoomIn": "拡大",
   "software.loadFailed": "更新の状態を読み込めませんでした。",
