@@ -66,7 +66,7 @@ class _WhoAmI(BaseUserCommand):
 @pytest.mark.parametrize(
     ("mode", "role", "rights"),
     [
-        ("required", "user", "ordinary"),
+        ("required", "user", "operator"),
         ("required", "admin", "operator"),
         ("off", None, "operator"),
     ],

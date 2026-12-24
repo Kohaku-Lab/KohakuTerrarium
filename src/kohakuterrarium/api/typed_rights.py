@@ -25,7 +25,7 @@ def rights_now(
         return None
     return CommandAuthority(
         f"user:{user.id}",
-        typed_with.is_operator and user.role == "admin",
+        typed_with.is_operator,
         WorkFolders(user_paths(app, user), user).by_machine(),
     )
 

@@ -3,6 +3,7 @@
     <div class="flex flex-col gap-6" data-test="settings-files">
       <FoldersGroup v-if="auth.mayChangeHost" />
       <SpaceGroup ref="space" />
+      <PeopleSpaceGroup v-if="auth.isAdmin" />
       <LeftFilesGroup @deleted="space?.load()" />
       <template v-if="auth.mayChangeHost">
         <LogFilesGroup />
@@ -21,6 +22,7 @@ import AdvancedPanel from "@/features/settings/sections/AdvancedPanel.vue"
 import FoldersGroup from "@/features/settings/storage/FoldersGroup.vue"
 import LeftFilesGroup from "@/features/settings/storage/LeftFilesGroup.vue"
 import LogFilesGroup from "@/features/settings/storage/LogFilesGroup.vue"
+import PeopleSpaceGroup from "@/features/settings/storage/PeopleSpaceGroup.vue"
 import SpaceGroup from "@/features/settings/storage/SpaceGroup.vue"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { useI18n } from "@/platform/i18n/i18n"
