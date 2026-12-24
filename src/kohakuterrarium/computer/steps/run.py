@@ -118,6 +118,9 @@ class StepRun:
             raise
         if report.stopped:
             await self._screen.let_go()
+        elif steps[-1]["do"] == "picture" and not steps[-1].get("region"):
+            # the look after the list is that picture
+            report.pictures.pop()
         if report.stopped or steps[-1]["do"] not in WATCHES:
             await self._judge.wait_for({"still": SETTLE_STILL_MS}, SETTLE_S)
         last = await self._windows()

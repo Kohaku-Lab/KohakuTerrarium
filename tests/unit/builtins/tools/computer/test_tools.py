@@ -117,6 +117,8 @@ async def test_a_stopped_list_still_brings_its_picture(access):
 
 
 async def test_pictures_asked_for_come_before_the_last_one(access):
+    whole = await call(ComputerDoTool(), access, steps=[CLICK, {"do": "picture"}])
+    assert len(pictures(whole)) == 1
     steps = [CLICK, {"do": "picture"}, CLICK]
     result = await call(ComputerDoTool(), access, steps=steps)
     assert told(result).endswith("Picture of step 2:")
