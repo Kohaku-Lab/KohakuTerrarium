@@ -109,7 +109,8 @@ was already sent is not returned.
 
 A message still queued when KT stops or crashes is sent once KT has brought the
 session back. When you open the session yourself instead, the message stands above
-the input as **not sent**: send it or take it back.
+the input as **not sent**: send it or take it back. So does a message whose page
+was closed before KT had it, when you open the session in the same browser again.
 
 ## Persistence
 

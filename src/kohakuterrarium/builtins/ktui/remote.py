@@ -31,6 +31,7 @@ from kohakuterrarium.builtins.ktui.absence import (
 )
 from kohakuterrarium.builtins.ktui.remote_errors import NotRunning, RemoteError
 from kohakuterrarium.builtins.ktui.remote_frames import FrameDispatch
+from kohakuterrarium.builtins.ktui.remote_news import follow_news
 from kohakuterrarium.builtins.ktui.remote_proxies import (
     RemoteCreature,
     RemoteEngine,
@@ -40,6 +41,7 @@ from kohakuterrarium.builtins.ktui.servers import server_token
 from kohakuterrarium.builtins.ktui.splits import Moved
 from kohakuterrarium.builtins.ktui.words import said_by_server, say
 from kohakuterrarium.core.conversation.continuation import normalize_branch_view
+from kohakuterrarium.studio.attach.io import TEAM_CHANGED
 from kohakuterrarium.terrarium.events import EngineEvent, EventKind
 from kohakuterrarium.utils.logging import get_logger
 
@@ -56,6 +58,7 @@ POLL_SECONDS = 5.0
 
 class RemoteSession(FrameDispatch):
     def __init__(self, base_url: str, session_id: str, token: str | None = None):
+        super().__init__()
         self.base_url = base_url.rstrip("/")
         self.session_id = session_id
         self.token = token if token is not None else server_token()
@@ -81,8 +84,9 @@ class RemoteSession(FrameDispatch):
         self._tasks: set[asyncio.Task] = set()
         self._closed = False
         self._ws: Any = None
-        # a drop asked for (new members): no "connection lost" for it
+        # a drop asked for (channels, a part on another machine): no "connection lost" for it
         self._rejoining = False
+        self._refreshing = asyncio.Lock()
         self._rejoin_wanted = False
         # whether the server runs the session
         self.running = True
@@ -225,6 +229,11 @@ class RemoteSession(FrameDispatch):
         return session_away(machines, self.session_id)
 
     async def refresh_creatures(self, announce: bool = True) -> None:
+        """Reads who is in the session, and its channels."""
+        async with self._refreshing:
+            await self._refresh(announce)
+
+    async def _refresh(self, announce: bool) -> None:
         before = self.session_id
         try:
             listed = await self._members()
@@ -236,8 +245,8 @@ class RemoteSession(FrameDispatch):
                 self.on_state("warning", str(exc))
             raise
         self.running = True
-        seen = set()
-        changed = self.session_id != before
+        seen, met = set(), []
+        moved = changed = self.session_id != before
         for info in listed:
             cid = str(info.get("creature_id") or info.get("agent_id") or "")
             if not cid:
@@ -255,10 +264,13 @@ class RemoteSession(FrameDispatch):
                     creature.agent.processing = in_turn(info)
                 if was_away and not away:
                     self.spawn(self._read(creature))
-                changed = changed or away != was_away
+                moved = moved or away != was_away
             else:
-                self.creatures[cid] = RemoteCreature(self, info)
+                self.creatures[cid] = creature = RemoteCreature(self, info)
                 changed = True
+                if self.connected:
+                    self._early.setdefault(creature.name, deque())
+                    met.append(creature)
         gone = [c for c in self.creatures.values() if c.creature_id not in seen]
         for creature, there in zip(
             gone, await asyncio.gather(*map(self._other_session, gone))
@@ -266,7 +278,8 @@ class RemoteSession(FrameDispatch):
             if there is not None:
                 self.moved[creature.creature_id] = there
             self.creatures.pop(creature.creature_id, None)
-            changed = True
+            # the socket may be the one of a creature that left
+            moved = True
         try:
             channels = await self.get(
                 f"/api/sessions/topology/{self.session_id}/channels"
@@ -277,14 +290,16 @@ class RemoteSession(FrameDispatch):
         self.channels = [c for c in channels or [] if c.get("name")]
         for c in self.channels:
             self.channel_history.setdefault(c["name"], [])
-        changed = changed or names != {c.get("name") for c in self.channels}
-        if changed and announce:
+        moved = moved or names != {c.get("name") for c in self.channels}
+        if (moved or changed) and announce:
             self._publish(
                 EngineEvent(EventKind.TOPOLOGY_CHANGED, graph_id=self.session_id)
             )
-            self._rejoin_wanted = True
+            self._rejoin_wanted = self._rejoin_wanted or moved
+        for creature in met:
+            self.spawn(self._meet(creature))
         if self._rejoin_wanted and self.connected and not self._busy():
-            # the socket carries the members it was opened with: open it again (between
+            # the socket hears the channels it was opened with: open it again (between
             # turns, so no streamed reply is cut)
             self._rejoin_wanted = False
             self._rejoining = True
@@ -293,7 +308,7 @@ class RemoteSession(FrameDispatch):
     def read_again(self) -> None:
         """Draw what the server's history has now, between two turns."""
         self._rejoin_wanted = True
-        self.spawn(self._quiet(self._follow_members()))
+        self.spawn(self.follow_members())
 
     async def _other_session(self, creature: RemoteCreature) -> Moved | None:
         """The session that holds a creature which is no longer in this one."""
@@ -404,17 +419,22 @@ class RemoteSession(FrameDispatch):
 
     # -- the socket -----------------------------------------------------
 
-    def _ws_url(self) -> str:
-        first = next(iter(self._present() or self.creatures.values())).creature_id
+    def socket_url(self, path: str) -> str:
         scheme = "wss" if self.base_url.startswith("https") else "ws"
-        host = self.base_url.split("://", 1)[-1]
-        return f"{scheme}://{host}/ws/sessions/{self.session_id}/creatures/{first}/chat"
+        return f"{scheme}://{self.base_url.split('://', 1)[-1]}{path}"
+
+    def protocols(self) -> list[str] | None:
+        return [f"kt-token.{self.token}"] if self.token else None
+
+    def _chat_url(self) -> str:
+        first = next(iter(self._present() or self.creatures.values())).creature_id
+        return self.socket_url(f"/ws/sessions/{self.session_id}/creatures/{first}/chat")
 
     async def run(self) -> None:
         """Keeps the socket up until :meth:`close`, reconnecting after a drop."""
         failures = 0
         first = True
-        poll = asyncio.get_running_loop().create_task(self._poll())
+        beside = [asyncio.create_task(one) for one in (self._poll(), follow_news(self))]
         try:
             while not self._closed:
                 try:
@@ -423,12 +443,11 @@ class RemoteSession(FrameDispatch):
                         await self.refresh_creatures()
                     if not self.creatures:
                         raise RemoteError(say("the session has no creatures left"))
-                    protocols = [f"kt-token.{self.token}"] if self.token else None
                     async with ws_connect(
-                        self._ws_url(), subprotocols=protocols, max_size=None
+                        self._chat_url(), subprotocols=self.protocols(), max_size=None
                     ) as ws:
                         self.connected, failures = True, 0
-                        # opened now: it carries every current member
+                        # opened now: it hears every channel
                         self._rejoin_wanted = False
                         # ktui draws kt.ui blocks and widgets: the model may use them
                         await ws.send(
@@ -457,6 +476,9 @@ class RemoteSession(FrameDispatch):
                     RemoteError,
                 ) as exc:
                     logger.debug("remote socket dropped", error=str(exc))
+                    close = getattr(exc, "rcvd", None)
+                    if close is not None and close.reason == TEAM_CHANGED:
+                        self._rejoining = True
                 if self._closed:
                     break
                 if self.connected and not self._rejoining:
@@ -465,6 +487,9 @@ class RemoteSession(FrameDispatch):
                     # an attempt failed: whatever comes next is a real reconnect
                     self._rejoining = False
                 self.connected = False
+                self._early.clear()
+                if self._rejoining:
+                    continue
                 pause = RETRY_PAUSES[min(failures, len(RETRY_PAUSES) - 1)]
                 try:
                     await asyncio.wait_for(self._closing.wait(), pause)
@@ -472,7 +497,8 @@ class RemoteSession(FrameDispatch):
                     pass
                 failures += 1
         finally:
-            poll.cancel()
+            for task in beside:
+                task.cancel()
 
     async def _serve(self, ws: Any) -> None:
         self._ws = ws
@@ -506,7 +532,7 @@ class RemoteSession(FrameDispatch):
                 return
             self._outbox.popleft()
 
-    async def _follow_members(self) -> None:
+    async def follow_members(self) -> None:
         with contextlib.suppress(NotRunning):
             await self.refresh_creatures()
 
@@ -515,7 +541,7 @@ class RemoteSession(FrameDispatch):
         while not self._closed:
             await asyncio.sleep(POLL_SECONDS)
             if self.connected:
-                await self._quiet(self._follow_members())
+                await self._quiet(self.follow_members())
                 await asyncio.gather(
                     *(c.agent.load_state() for c in self._present()),
                     return_exceptions=True,

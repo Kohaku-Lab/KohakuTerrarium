@@ -8,7 +8,10 @@ from kohakuterrarium.api.routes.persistence.cluster_merge import merge_summary
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.persistence.viewer.costs import with_costs
 from kohakuterrarium.studio.persistence.viewer.rollups import rollups_or_derived
-from kohakuterrarium.studio.persistence.viewer.summary import build_summary_payload
+from kohakuterrarium.studio.persistence.viewer.summary import (
+    build_subagent_usage,
+    build_summary_payload,
+)
 
 MILLION = {"prompt_tokens": 1_000_000}
 
@@ -81,21 +84,25 @@ def test_a_saved_session_shows_what_is_paid_covered_and_unknown(tmp_path):
         add("turn_token_usage", 1, **MILLION)
         add("turn_token_usage", 2, prompt_tokens=10, cost_usd=0.5)
         add("subagent_result", 2, name="look", job_id="j", prompt_tokens=30)
+        add("subagent_call", 2, name="see", job_id="k", model="claude-haiku-5-5")
+        add("subagent_result", 2, name="see", job_id="k", **MILLION)
         store.flush()
         totals = build_summary_payload(store, "s", None)["totals"]
+        alone = build_subagent_usage(store, "s")["totals"]
         turns = rollups_or_derived(store, "ann")
     finally:
         store.close()
-    assert totals["cost_usd"] == pytest.approx(2.5)
+    assert totals["cost_usd"] == pytest.approx(2.6)
     assert totals["covered_usd"] == 2
     assert (totals["covered_tokens"], totals["unpriced_tokens"]) == (1_000_000, 30)
     children = totals["subagents"]
-    assert children["tokens"] == {"prompt": 30, "completion": 0, "cached": 0}
-    assert (children["cost_usd"], children["unpriced_tokens"]) == (None, 30)
+    assert alone == {"subagents": children}
+    assert children["tokens"] == {"prompt": 1_000_030, "completion": 0, "cached": 0}
+    assert (children["cost_usd"], children["unpriced_tokens"]) == (0.1, 30)
     both = merge_summary([("a", {"totals": totals}), ("b", {"totals": totals})], "s")
     assert both["totals"]["covered_usd"] == 4
-    assert both["totals"]["subagents"]["tokens"]["prompt"] == 60
+    assert both["totals"]["subagents"]["tokens"]["prompt"] == 2_000_060
     assert both["totals"]["subagents"]["unpriced_tokens"] == 60
     first, second = sorted(turns, key=lambda t: t["turn_index"])
     assert (first["cost_usd"], first["covered_usd"]) == (2, 2)
-    assert (second["cost_usd"], second["covered_usd"]) == (0.5, 0)
+    assert (second["cost_usd"], second["covered_usd"]) == (0.6, 0)

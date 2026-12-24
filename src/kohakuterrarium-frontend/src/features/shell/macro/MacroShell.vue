@@ -10,6 +10,7 @@ import { DesktopShell } from "@/features/shell/macro/lazyParts"
 import { TouchShell } from "@/features/shell/touch/lazyParts"
 import { startGems } from "@/features/gems/lazy"
 import { useDensity } from "@/platform/device/useDensity"
+import { followJoinedTabs } from "@/features/shell/tabs/kinds/followJoinedTabs"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { useInstancesStore } from "@/features/shell/store/instances"
 import { useConversationsStore } from "@/features/shell/store/conversations"
@@ -29,6 +30,7 @@ const { isCompact } = useDensity()
 registerBuiltinTabKinds()
 
 let stopGems = null
+const stopFollowing = followJoinedTabs()
 
 // Hydrate from + persist to localStorage.
 useTabPersistence()
@@ -54,6 +56,7 @@ onMounted(async () => {
 })
 
 onBeforeUnmount(() => {
+  stopFollowing()
   conversations.stopPolling()
   stopGems?.()
   cluster.stopPolling()

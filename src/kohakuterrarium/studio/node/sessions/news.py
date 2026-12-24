@@ -12,7 +12,16 @@ from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
-_TURNS = EventFilter(kinds={EventKind.CREATURE_TURN})
+_NEWS = EventFilter(
+    kinds={
+        EventKind.CREATURE_TURN,
+        EventKind.CREATURE_ADDED,
+        EventKind.CREATURE_STARTED,
+        EventKind.CREATURE_STOPPED,
+        EventKind.TOPOLOGY_CHANGED,
+        EventKind.SESSION_KIND_CHANGED,
+    }
+)
 
 
 def _what_runs(directory: OwnDirectory) -> dict[str, Any]:
@@ -40,10 +49,10 @@ def _turns(directory: OwnDirectory) -> dict[str, tuple[Any, ...]]:
 class SessionNews:
     """Calls ``tell`` for other sessions and ``tell_turn`` for a turn in one of them.
 
-    ``tell``: sessions of the node process began, ended or changed members, or the
-    process has started. ``tell_turn``: a turn began, asks the user, goes on or
-    ended, on any machine. The turns of the node process are heard from its
-    directory, where the lists read them, those of others from their engine.
+    ``tell``: sessions began, ended or changed members, or the node process has
+    started. ``tell_turn``: a turn began, asks the user, goes on or ended. Both on
+    any machine: what the node process does is heard from its directory, where the
+    lists read it, the rest from the engines.
     """
 
     def __init__(self, tell: Callable[[], None], tell_turn: Callable[[], None]) -> None:
@@ -79,13 +88,17 @@ class SessionNews:
             hearing.cancel()
 
     async def _hear(self, service: Any, directory: OwnDirectory | None) -> None:
-        """Tell of the turns of every creature that ``directory`` does not know."""
+        """Tell of every creature that ``directory`` does not know."""
         try:
-            async for event in service.subscribe(_TURNS):
-                if directory is None or directory.creature(event.creature_id) is None:
+            async for event in service.subscribe(_NEWS):
+                if directory is not None and directory.creature(event.creature_id):
+                    continue
+                if event.kind is EventKind.CREATURE_TURN:
                     self._tell_turn()
+                else:
+                    self._tell()
         except Exception as exc:
-            logger.debug("Turns are not heard", error=str(exc))
+            logger.debug("Sessions are not heard", error=str(exc))
 
     def _changed(self, _session_ids: set[str]) -> None:
         runs, turns = _what_runs(self._directory), _turns(self._directory)

@@ -7,6 +7,8 @@ import pytest
 
 from kohakuterrarium.core.agent.history.raw_history import (
     _accepted_native_prefix,
+    prepare_held_prefix,
+    prepare_held_turn,
     prepare_raw_prefix_for_target,
     reload_raw_prefix_for_target,
 )
@@ -15,10 +17,12 @@ from kohakuterrarium.core.conversation.conversation import (
     ConversationConfig,
 )
 from kohakuterrarium.core.conversation.locator import user_message_indices_for_turn
+from kohakuterrarium.core.conversation.source import PreparedHistorySource
 from kohakuterrarium.session.history.raw import (
     UserMessageSelector,
     select_raw_history_prefix,
 )
+from kohakuterrarium.session.store import SessionStore
 
 
 class _Store:
@@ -587,3 +591,42 @@ def test_native_prefix_falls_back_without_unambiguous_earlier_evidence(missing):
     before = deepcopy(agent.controller.conversation.to_messages(include_metadata=True))
     assert _accepted_native_prefix(agent, prefix, events) is None
     assert agent.controller.conversation.to_messages(include_metadata=True) == before
+
+
+@pytest.mark.parametrize("case", ["held", "gone", "recorded twice"])
+def test_a_target_the_conversation_holds_needs_no_whole_log(tmp_path, case):
+    agent, events, selector = _accepted_summary_agent()
+    if case == "gone":
+        agent.controller.conversation.truncate_from(2)
+    if case == "recorded twice":
+        events.append({**events[-1], "event_id": 6})
+    recorded = {event["event_id"]: event for event in events}
+    store = agent.session_store = SessionStore(tmp_path / "s.kohakutr")
+    try:
+        for number in range(1, max(recorded) + 1):
+            event = recorded.get(number) or _event(number, "text_chunk", turn=1)
+            fields = {k: v for k, v in event.items() if k not in ("type", "event_id")}
+            place = {
+                k: fields.pop(k)
+                for k in ("turn_index", "branch_id", "parent_branch_path")
+            }
+            store.append_event("worker", event["type"], fields, **place)
+        source = PreparedHistorySource.capture(agent)
+        named = {"branch_view": {1: 1, 2: 1}, "source": source}
+        held = prepare_held_prefix(agent, selector, **named)
+        found = prepare_held_turn(agent, 2, {1: 1}, source)
+        if case != "held":
+            assert (held, found) == (None, None)
+            return
+        whole = prepare_raw_prefix_for_target(agent, selector, **named)
+        kept, expected = (
+            prefix.conversation.to_messages(include_metadata=True)
+            for prefix in (held, whole)
+        )
+        assert found.conversation.to_messages(include_metadata=True) == expected
+        assert found.view == whole.view
+        assert kept == expected and kept[-1]["content"] == "target"
+        assert held.view == whole.view
+        assert (held.cutoff, held.compact_state) == (whole.cutoff, whole.compact_state)
+    finally:
+        store.close()

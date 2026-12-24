@@ -4,7 +4,9 @@
 (``KT_TEST_LLM_SCRIPT``). In a real Chromium the person starts a session, gets
 an answer about a picture, allows one change to a file and denies another,
 loads the page again, types while the connection ends, and goes on after the
-server was killed and started once more. Every message arrives, and once. They
+server was killed and started once more. Every message arrives, and once; one
+typed into a page that closes while it still connects waits there to be sent.
+A tab in the background goes over to the session its own was joined to. They
 find the session again by words of it.
 
 Needs the built page (``npm run build``), Playwright and a Chromium; skips
@@ -44,6 +46,7 @@ SCRIPT = [
     },
     {"match": "And this one", "response": "That one too."},
     {"match": "Are you there", "response": "Yes, still here."},
+    {"match": "Is this one lost", "response": "No, here it is."},
     {"response": "That step is over."},
 ]
 
@@ -66,6 +69,7 @@ CUT_AT_WORK = [
     "That one too.",
 ]
 LATER = ["Are you there?", "Yes, still here."]
+KEPT = ["Is this one lost?", "No, here it is."]
 
 
 # The files of what a person opens later, by the names the build gives them.
@@ -110,10 +114,12 @@ def opened_early(browser, url: str) -> list[str]:
 
 
 class Line:
-    """The chat connection of the page; it can end while a message is under way."""
+    """The chat connection of the page; it can end while a message is under way, or not open."""
 
     def __init__(self, page) -> None:
         self._cut = ""
+        self._page = page
+        self.opens = True
         page.route_web_socket(re.compile(r"/ws/sessions/.*/chat"), self._opened)
 
     def cut(self, when: str) -> None:
@@ -121,6 +127,10 @@ class Line:
         self._cut = when
 
     def _opened(self, ws) -> None:
+        if not self.opens:
+            while not self.opens:
+                self._page.wait_for_timeout(50)
+            return
         server = ws.connect_to_server()
 
         def end() -> None:
@@ -184,7 +194,7 @@ def test_a_person_works_in_the_page(tmp_path, browser):
     def talk():
         """What the conversation shows of the words that matter, in order."""
         found = page.evaluate("() => document.body.innerText")
-        words = [*WORDS, *CUT, *CUT_AT_WORK, *LATER]
+        words = [*WORDS, *CUT, *CUT_AT_WORK, *LATER, *KEPT]
         return re.findall("|".join(map(re.escape, words)), found)
 
     def shows_the_plan():
@@ -256,6 +266,22 @@ def test_a_person_works_in_the_page(tmp_path, browser):
         shows_the_plan()
         assert talk() == [*WORDS, *CUT, *CUT_AT_WORK, *LATER]
 
+        # The page closes before its connection opened: what was typed is still there.
+        line.opens = False
+        page.reload()
+        say(KEPT[0])
+        page.reload()
+        line.opens = True
+        unsent = page.locator("[data-test=queue-unsent]")
+        unsent.wait_for(timeout=SHOWN)
+        assert talk() == [*WORDS, *CUT, *CUT_AT_WORK, *LATER, KEPT[0]]
+        page.locator("[data-test=queue-send-unsent]").click()
+        shows(KEPT[1])
+        page.reload()
+        shows(KEPT[1])
+        assert not unsent.count()
+        assert talk() == [*WORDS, *CUT, *CUT_AT_WORK, *LATER, *KEPT]
+
         # What another session does shows at once in the lists of every page, though
         # none of them has it open.
         page.locator("[data-test=rail-nav-lab]").click()
@@ -309,6 +335,30 @@ def test_a_person_works_in_the_page(tmp_path, browser):
         assert found.count() == 1
         page.keyboard.press("Enter")
         shows(LATER[1])
+
+        # Both sessions become one while their tabs are in the background: one is left.
+        row.get_by_role("button", name="Open chat").click()
+        surfaces = page.locator("[data-tab-id^='attach:']")
+        surfaces.nth(1).wait_for(timeout=SHOWN)
+        page.locator("[data-test=rail-nav-lab]").click()
+        (other,) = [
+            one
+            for one in server.get("/api/sessions/active")
+            if one["session_id"] != made["session_id"]
+        ]
+        full = server.get(f"/api/sessions/active/{other['session_id']}")
+        server.post(
+            f"/api/sessions/topology/{other['session_id']}/connect",
+            {
+                "sender": full["creatures"][0]["creature_id"],
+                "receiver": made["creatures"][0]["creature_id"],
+                "channel": "plan",
+            },
+        )
+        page.wait_for_function(
+            "() => document.querySelectorAll(\"[data-tab-id^='attach:']\").length === 1",
+            timeout=SOON,
+        )
         page.close()
     assert errors == []
 

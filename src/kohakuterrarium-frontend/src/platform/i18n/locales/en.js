@@ -614,7 +614,7 @@ export default {
   "chat.processingWaitingBg": "KohakUwUing... (waiting on background jobs: {n})",
   "chat.row.serverRestarted": "The server restarted. The creature goes on from there.",
   "chat.unsent": "not sent",
-  "chat.unsentHint": "KT stopped before a turn took this message. Send it, or take it back.",
+  "chat.unsentHint": "This message has not reached the creature. Send it, or take it back.",
   "chat.unsentSend": "Send this message",
   "chat.queued": "queued",
   "chat.waitingResult": "Result of {name}",

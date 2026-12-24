@@ -16,7 +16,7 @@ import sys
 from collections.abc import Callable
 from functools import partial
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter, Depends
 from fastapi.responses import Response
@@ -144,15 +144,18 @@ def _merged_nodes(path: Path) -> list[dict[str, Any]]:
 async def get_session_summary(
     session_name: str,
     agent: str | None = None,
+    only: Literal["subagents"] | None = None,
     service: TerrariumService = Depends(get_service),
     folders: SessionFolders = Depends(get_session_folders),
 ) -> dict[str, Any]:
+    """Totals and hot turns; ``only=subagents`` gives just what those used, at once."""
+    view, args = ("subagent_usage", {}) if only else ("summary", {"agent": agent})
     return await session_view(
         service,
         folders,
         session_name,
-        "summary",
-        {"agent": agent},
+        view,
+        args,
         merge=lambda parts: merge_summary(parts, session_name),
     )
 

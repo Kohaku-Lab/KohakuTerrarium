@@ -19,6 +19,7 @@ from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.studio.sessions.cluster import known_machines
 from kohakuterrarium.terrarium.tools.send import GroupSendTool, SendChannelTool
 from kohakuterrarium.terrarium.tools.status import GroupStatusTool
+from kohakuterrarium.utils.file.atomic import read_json
 from tests.helpers.host_and_worker import another_worker, host_and_worker
 from tests.helpers.two_workers import read_by
 from tests.helpers.waiting import wait_until
@@ -159,9 +160,7 @@ async def test_the_time_of_a_quiet_machine_is_kept_up(tmp_path, monkeypatch):
         await wait_until(file.exists, timeout=10)
         for _again in range(2):
             now = time.time()
-            await wait_until(
-                lambda: json.loads(file.read_text("utf-8"))[0]["seen"] > now, timeout=10
-            )
+            await wait_until(lambda: read_json(file)[0]["seen"] > now, timeout=10)
 
 
 async def test_the_sessions_of_a_machine_are_kept_as_they_come_and_go(
@@ -172,7 +171,7 @@ async def test_the_sessions_of_a_machine_are_kept_as_they_come_and_go(
         file = one.sessions / ".kt-machines.json"
 
         def kept():
-            rows = json.loads(file.read_text("utf-8")) if file.exists() else []
+            rows = read_json(file) if file.exists() else []
             return {session_id for row in rows for session_id in row["sessions"]}
 
         first = await _session(one, "far")
