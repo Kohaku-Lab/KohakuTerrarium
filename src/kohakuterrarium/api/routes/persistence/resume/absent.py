@@ -9,7 +9,7 @@ import asyncio
 from collections.abc import Awaitable, Callable, Collection, Mapping
 from pathlib import Path
 from typing import Any
-from weakref import WeakKeyDictionary
+from weakref import WeakKeyDictionary, WeakValueDictionary
 
 from fastapi import HTTPException
 
@@ -40,11 +40,19 @@ _rejoin: list[Rejoin] = []
 # Service -> the folders its account may work in now (requires blocking).
 _folders: WeakKeyDictionary[Any, Callable[[], WorkFolders]] = WeakKeyDictionary()
 _locks: WeakKeyDictionary[Any, asyncio.Lock] = WeakKeyDictionary()
+# The sessions that are being resumed on a worker.
+_resuming: WeakValueDictionary[Path, asyncio.Lock] = WeakValueDictionary()
 
 
 def one_team_at_a_time(service: Any) -> asyncio.Lock:
     """Held while a team of ``service`` is resumed."""
     return _locks.setdefault(service, asyncio.Lock())
+
+
+def one_resume_at_a_time(path: Path) -> asyncio.Lock:
+    """Held while the session of a file is resumed on a worker."""
+    name = path.with_name(normalize_session_stem(path))
+    return _resuming.setdefault(name, asyncio.Lock())
 
 
 def by_presence(
@@ -235,6 +243,7 @@ __all__ = [
     "by_presence",
     "expect_members",
     "know_folders",
+    "one_resume_at_a_time",
     "one_team_at_a_time",
     "rejoins_teams",
     "who_returns",
