@@ -58,19 +58,28 @@ async def runtime_graph_stream(
                     }
                 )
 
+    async def send_events() -> None:
+        """Pass on what is queued."""
+        while True:
+            await websocket.send_json(await queue.get())
+
     # The snapshot must precede event subscription because clients order patches
     # by version and would discard events timestamped before the snapshot.
-    engine_task: asyncio.Task | None = None
+    tasks: list[asyncio.Task] = []
     try:
         snapshot = await service.runtime_graph_snapshot()
         await websocket.send_json(
             {"type": "subscribed", "version": snapshot["version"]}
         )
         await websocket.send_json({"type": "snapshot", "snapshot": snapshot})
-        engine_task = asyncio.create_task(engine_events())
-        while True:
-            event = await queue.get()
-            await websocket.send_json(event)
+        tasks = [
+            asyncio.create_task(part)
+            for part in (engine_events(), send_events(), _until_gone(websocket))
+        ]
+        _news, *ends = tasks
+        done, _ = await asyncio.wait(ends, return_when=asyncio.FIRST_COMPLETED)
+        for task in done:
+            task.result()
     except WebSocketDisconnect:
         pass
     except Exception as exc:
@@ -80,10 +89,15 @@ async def runtime_graph_stream(
         with suppress(Exception):
             await websocket.close()
     finally:
-        if engine_task is not None:
-            engine_task.cancel()
-            with suppress(asyncio.CancelledError):
-                await engine_task
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
+
+
+async def _until_gone(websocket: WebSocket) -> None:
+    """Wait until the client leaves; nothing it sends means anything here."""
+    while (await websocket.receive())["type"] != "websocket.disconnect":
+        pass
 
 
 def _channel_message(event: Any) -> dict[str, Any]:
