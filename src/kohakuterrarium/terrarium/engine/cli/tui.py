@@ -50,7 +50,7 @@ from kohakuterrarium.terrarium.engine.cli.tabs import (
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.utils.async_utils import cancel_tasks
 from kohakuterrarium.utils.language import system_language
-from kohakuterrarium.utils.logging import get_logger, restore_logging, suppress_logging
+from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.startup_trace import mark as mark_startup
 
 logger = get_logger(__name__)
@@ -274,7 +274,6 @@ async def run_engine_with_tui(
     # callback directly on it.
     if tui._app:
         tui._app.on_interrupt = focus.interrupt
-    suppress_logging()
     mark_startup("tui_run_enter", surface="tui", creature_id=focus_creature_id)
     app_task = asyncio.create_task(tui.run_app())
     mounted = await tui.wait_ready()
@@ -404,7 +403,6 @@ async def run_engine_with_tui(
         pass
     finally:
         await cancel_tasks(inflight_inputs)
-        restore_logging()
         refresh_task.cancel()
         try:
             await refresh_task

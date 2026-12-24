@@ -525,12 +525,6 @@ def get_level_name() -> str:
     return logging.getLevelName(logging.getLogger("kohakuterrarium").level)
 
 
-def disable_colors() -> None:
-    """Disable colored output (useful for logging to files)."""
-    if _handler:
-        _handler.setFormatter(ColoredFormatter(use_color=False))
-
-
 class TUILogHandler(logging.Handler):
     """
     Log handler that routes records to a TUI session's Logs tab.
@@ -611,11 +605,3 @@ def disable_tui_logging() -> None:
         root_logger = logging.getLogger("kohakuterrarium")
         root_logger.removeHandler(_tui_handler)
         _tui_handler = None
-
-
-def suppress_logging() -> None:
-    """Deprecated: file-only logging is already quiet. No-op."""
-
-
-def restore_logging() -> None:
-    """Deprecated: file-only logging is already quiet. No-op."""

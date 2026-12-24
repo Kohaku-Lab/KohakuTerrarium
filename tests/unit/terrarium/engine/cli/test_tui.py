@@ -36,7 +36,6 @@ async def test_resumed_history_shows_the_selected_branch(tmp_path, monkeypatch):
         lambda self, text, **where: notices.append((text, where["target"])),
     )
     monkeypatch.setattr(engine_tui, "_update_session_info", drawn)
-    monkeypatch.setattr(engine_tui, "suppress_logging", lambda: None)
     async with Terrarium(session_dir=str(tmp_path)) as engine:
         creature = await engine.add_creature(
             AgentConfig(name="alice", system_prompt="plain"),
