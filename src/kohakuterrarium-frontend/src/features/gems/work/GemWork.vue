@@ -15,7 +15,7 @@
         <button type="button" class="kt-tap-around w-6 h-6 shrink-0 flex items-center justify-center rounded text-warm-500 hover:text-warm-800 dark:hover:text-warm-100 md:opacity-0 [@media(pointer:coarse)]:!opacity-100 group-hover:opacity-100 focus-visible:opacity-100" :aria-label="t('gems.work.remove', { what: item.what })" @click="$emit('remove', item.id)"><span class="i-carbon-close" /></button>
       </li>
     </ul>
-    <p v-if="!open.length" class="m-0 py-3 kt-text-body text-warm-600 dark:text-warm-400">{{ t("gems.work.empty") }}</p>
+    <p v-if="!open.length" class="m-0 py-3 kt-text-body text-warm-600 dark:text-warm-400">{{ t(soon ? "gems.work.emptySoon" : "gems.work.empty") }}</p>
     <details v-if="done.length" class="mt-2 kt-text-caption text-warm-600 dark:text-warm-400">
       <summary class="cursor-pointer py-1">{{ t("gems.work.done", { n: done.length }) }}</summary>
       <ul class="m-0 p-0 list-none">
@@ -35,7 +35,11 @@ import { useLocaleStore } from "@/platform/i18n/locale"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /** The list of a Gem, which the user edits as it does itself. */
-const props = defineProps({ items: { type: Array, required: true } })
+const props = defineProps({
+  items: { type: Array, required: true },
+  // Whether a new entry of the user wakes it.
+  soon: { type: Boolean, default: false },
+})
 // `add` comes with a function to call with whether it was taken.
 const emit = defineEmits(["add", "change", "remove"])
 

@@ -119,8 +119,6 @@ export default {
     "sessionViewer.detail.openSubagentConversation": "Open sub-agent conversation",
     "sessionViewer.detail.conversationPending": "Opens once this run finishes",
 
-    "sessionViewer.conv.title": "Saved session history",
-    "sessionViewer.conv.targets": "Targets",
     "sessionViewer.conv.showReasoning": "Show chain-of-thought ({n})",
     "sessionViewer.conv.hideReasoning": "Hide chain-of-thought ({n})",
     "sessionViewer.conv.message": "msg {n}",
@@ -299,8 +297,6 @@ export default {
     "sessionViewer.detail.openSubagentConversation": "開啟子代理的對話",
     "sessionViewer.detail.conversationPending": "這次執行結束後即可開啟",
 
-    "sessionViewer.conv.title": "已儲存的工作階段歷史",
-    "sessionViewer.conv.targets": "對象",
     "sessionViewer.conv.showReasoning": "顯示思考過程（{n}）",
     "sessionViewer.conv.hideReasoning": "隱藏思考過程（{n}）",
     "sessionViewer.conv.message": "訊息 {n}",
@@ -477,8 +473,6 @@ export default {
     "sessionViewer.detail.openSubagentConversation": "打开子代理的对话",
     "sessionViewer.detail.conversationPending": "这次运行结束后即可打开",
 
-    "sessionViewer.conv.title": "已保存的会话历史",
-    "sessionViewer.conv.targets": "对象",
     "sessionViewer.conv.showReasoning": "显示思考过程（{n}）",
     "sessionViewer.conv.hideReasoning": "隐藏思考过程（{n}）",
     "sessionViewer.conv.message": "消息 {n}",
@@ -657,8 +651,6 @@ export default {
     "sessionViewer.detail.openSubagentConversation": "サブエージェントの会話を開く",
     "sessionViewer.detail.conversationPending": "この実行が終わると開けます",
 
-    "sessionViewer.conv.title": "保存されたセッション履歴",
-    "sessionViewer.conv.targets": "対象",
     "sessionViewer.conv.showReasoning": "思考の過程を表示（{n}）",
     "sessionViewer.conv.hideReasoning": "思考の過程を隠す（{n}）",
     "sessionViewer.conv.message": "メッセージ {n}",
@@ -840,8 +832,6 @@ export default {
     "sessionViewer.detail.openSubagentConversation": "서브에이전트 대화 열기",
     "sessionViewer.detail.conversationPending": "이 실행이 끝나면 열 수 있습니다",
 
-    "sessionViewer.conv.title": "저장된 세션 기록",
-    "sessionViewer.conv.targets": "대상",
     "sessionViewer.conv.showReasoning": "추론 과정 보기 ({n})",
     "sessionViewer.conv.hideReasoning": "추론 과정 숨기기 ({n})",
     "sessionViewer.conv.message": "메시지 {n}",
@@ -1025,8 +1015,6 @@ export default {
     "sessionViewer.detail.openSubagentConversation": "Gespräch des Sub-Agenten öffnen",
     "sessionViewer.detail.conversationPending": "Lässt sich öffnen, sobald dieser Lauf zu Ende ist",
 
-    "sessionViewer.conv.title": "Gespeicherter Verlauf der Sitzung",
-    "sessionViewer.conv.targets": "Kreaturen und Kanäle",
     "sessionViewer.conv.showReasoning": "Gedankengang zeigen ({n})",
     "sessionViewer.conv.hideReasoning": "Gedankengang ausblenden ({n})",
     "sessionViewer.conv.message": "Nachricht {n}",
