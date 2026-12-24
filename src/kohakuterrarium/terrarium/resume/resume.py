@@ -161,8 +161,9 @@ async def resume_new_engine(
     The copy of a session that a worker ran belongs to this computer from then on.
     """
     _check_io(io)
-    path = resolve_resume_path(_resolve_store_path(store))
-    prepare_resume_workspace(
+    path = await asyncio.to_thread(resolve_resume_path, _resolve_store_path(store))
+    await asyncio.to_thread(
+        prepare_resume_workspace,
         path,
         pwd=pwd,
         workspace_overrides=workspace_overrides,
