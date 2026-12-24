@@ -320,6 +320,24 @@ it("loads history even if a live frame already created a message in the hidden t
   expect(chat.processingByTab.bob).toBe(true)
 })
 
+it.each(["dave", "bob"])("shows what %s did while its chat was not open", async (name) => {
+  await connect()
+  if (name === "bob") {
+    chat.openTab(name)
+    await vi.waitFor(() => expect(callsFor(name)).toHaveLength(1))
+    chat.closeTab(name)
+  }
+  await mountPanels()
+  api.mockClear()
+  for (const type of ["processing_start", "text", "processing_end"])
+    chat._ws.onmessage({ data: JSON.stringify({ type, source: name, content: "live" }) })
+  await vi.waitFor(() => expect(callsFor(name)).toHaveLength(1))
+  await vi.waitFor(() => expect(chat.historyPageByTab[name]?.initialized).toBe(true))
+  chat.openTab(name)
+  await vi.waitFor(() => expect(wrapper.text()).toContain(`${name} history`))
+  expect(chat.messagesByTab[name]).toHaveLength(1)
+})
+
 it("loads a reopened tab after disposing its previous history controller", async () => {
   await connect()
   await mountPanels()
