@@ -7,7 +7,7 @@
  * leaves or comes back, and when the server is back. Another host or login
  * starts from an empty list. A session deleted
  * elsewhere in the window leaves the list at once, then the list is read
- * again, and one renamed there shows its new name. Older replies are dropped. The session a Gem lives in is left out.
+ * again, and one renamed there shows its new name. The ones the user put away are left out. Older replies are dropped. The session a Gem lives in is left out.
  */
 
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
@@ -20,6 +20,7 @@ import { openSaved } from "@/features/history/list/openSaved"
 import { useClusterStore } from "@/features/cluster/store/cluster"
 import { useConversationsStore } from "@/features/shell/store/conversations"
 import { getRuntimeScope } from "@/platform/scope/runtimeScope"
+import { useSessionMarksStore } from "@/features/shell/store/sessionMarks"
 import { useListInStep } from "@/features/shell/store/useListInStep"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { sessionAPI } from "@/platform/api/api"
@@ -33,8 +34,11 @@ export function useRecentSessions(refreshKey) {
   const tabs = useTabsStore()
   const conversations = useConversationsStore()
   const cluster = useClusterStore()
+  const marks = useSessionMarksStore()
   const sessions = ref([])
   const total = ref(0)
+  /** How many the user put away. */
+  const away = ref(0)
   const loading = ref(false)
   const error = ref("")
   const resuming = ref("")
@@ -58,10 +62,12 @@ export function useRecentSessions(refreshKey) {
         limit: RECENT_LIMIT,
         sort: "last_active",
         gems: false,
+        hidden: false,
       })
       if (mine !== request) return
       sessions.value = data?.sessions || []
       total.value = data?.total ?? sessions.value.length
+      away.value = data?.hidden || 0
     } catch (err) {
       if (mine === request) error.value = err?.response?.data?.detail || err?.message || String(err)
     } finally {
@@ -102,13 +108,11 @@ export function useRecentSessions(refreshKey) {
   watch(refreshKey, (next, prev) => {
     if (prev != null) load()
   })
-  watch(
-    () => cluster.awayKey,
-    () => load(),
-  )
+  watch([() => cluster.awayKey, () => marks.version], () => load())
   watch(getRuntimeScope, () => {
     sessions.value = []
     total.value = 0
+    away.value = 0
     load()
   })
   useListInStep(sessions, () => load())
@@ -122,6 +126,7 @@ export function useRecentSessions(refreshKey) {
   return {
     rows,
     total,
+    away,
     loading,
     error,
     resuming,

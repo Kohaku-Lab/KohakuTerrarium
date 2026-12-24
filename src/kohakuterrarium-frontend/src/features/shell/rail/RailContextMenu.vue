@@ -16,6 +16,10 @@
         <span class="i-carbon-launch" />
         {{ t("shell.rail.openInWindow") }}
       </button>
+      <template v-if="marks">
+        <div class="border-t border-warm-200 dark:border-warm-700 my-1" />
+        <button v-for="one in markEntries(marks)" :key="one.id" role="menuitem" class="w-full text-left px-3 py-1.5 hover:bg-warm-200/60 dark:hover:bg-warm-800 flex items-center gap-2" :data-test="`rail-${one.id}`" @click="mark(one.id)"><span :class="one.icon" />{{ t(one.text) }}</button>
+      </template>
       <div class="border-t border-warm-200 dark:border-warm-700 my-1" />
       <button role="menuitem" class="w-full text-left px-3 py-1.5 hover:bg-warm-200/60 dark:hover:bg-warm-800 flex items-center gap-2" :disabled="!chatOpen && !inspectorOpen" :class="{ 'opacity-50 cursor-not-allowed': !chatOpen && !inspectorOpen }" @click="emitAndClose('detach')">
         <span class="i-carbon-connection-signal-off" />
@@ -38,6 +42,7 @@ import { computed, ref } from "vue"
 
 import { popOutInstance } from "@/features/shell/popout/useDesktopPopout"
 import { useFloatingMenu } from "@/design/menu/useFloatingMenu"
+import { markEntries } from "@/features/history/list/markEntries"
 import ActionButtons from "@/ext/kinds/ActionButtons.vue"
 import { actionsFor } from "@/ext/kinds/actions"
 import { popoutWindowsSupported } from "@/platform/desktop/hostBridge"
@@ -49,8 +54,9 @@ const props = defineProps({
   position: { type: Object, default: () => ({ x: 0, y: 0 }) },
   chatOpen: { type: Boolean, default: false },
   inspectorOpen: { type: Boolean, default: false },
+  marks: { type: Object, default: null },
 })
-const emit = defineEmits(["close", "toggle-chat", "toggle-inspector", "detach", "end"])
+const emit = defineEmits(["close", "toggle-chat", "toggle-inspector", "detach", "end", "mark"])
 const { t } = useI18n()
 
 const hasActions = computed(() => actionsFor("rail-item").length > 0)
@@ -64,6 +70,11 @@ useFloatingMenu({ backdropEl, menuEl, anchor: () => props.position, onClose: () 
 
 function openInWindow() {
   void popOutInstance(props.instance)
+  emit("close")
+}
+
+function mark(id) {
+  emit("mark", id)
   emit("close")
 }
 

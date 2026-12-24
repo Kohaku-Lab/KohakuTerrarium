@@ -94,6 +94,7 @@ describe("LabRecentPanel", () => {
     expect(api.list).toHaveBeenCalledWith({
       limit: RECENT_LIMIT,
       sort: "last_active",
+      hidden: false,
       gems: false,
     })
     expect(w.find("[data-test='lab-recent']").text()).toContain("40")

@@ -26,6 +26,7 @@ from kohakuterrarium.studio.persistence.listed.rows import (
     row_in,
     saved_files,
 )
+from kohakuterrarium.studio.persistence.projects import SessionMarks, session_marks
 from kohakuterrarium.studio.persistence.session_index.current import CurrentEntries
 from kohakuterrarium.studio.persistence.session_index.entry import SessionIndexEntry
 from kohakuterrarium.studio.persistence.session_index.reconcile import (
@@ -56,22 +57,50 @@ def session_dir() -> Path:
 
 
 def saved_sessions(limit: int | None = None) -> list[Entry]:
-    """The sessions, the newest first: what each is about, who and how far, on which other
-    machine, when. One that was merged into another is found under that one. Blocking.
+    """The sessions, those the user pinned and then the newest first: what each is about, who
+    and how far, on which other machine, when. One that was merged into another is found under
+    that one. Those put away come last and ``apart``. ``limit`` is for each of the two. Blocking.
     """
     root = session_dir()
     files = saved_files(root) if root.exists() else []
     if not files:
         return []
-    now, known = time.time(), CurrentEntries(root)
-    entries = []
-    for row in listed(files, files, limit, known.alone):
-        seconds = now - max(path.stat().st_mtime for path in row.parts)
-        entry = _entry(row, seconds, known)
-        inside = (*row.parts[1:], *row.joined)
-        more = [_words(saved) for p in inside if (saved := known.of(p))]
-        entries.append(replace(entry, words=" ".join((entry.words, *more))))
-    return entries
+    now, known, marks = time.time(), CurrentEntries(root), session_marks(strict=False)
+
+    def is_away(path: Path) -> bool:
+        if normalize_session_stem(path) not in marks.hidden:
+            return False
+        saved = known.of(path)
+        return saved is None or not saved.questions
+
+    seen, away = [], []
+    for path in files:
+        (away if is_away(path) else seen).append(path)
+    seen.sort(key=lambda path: normalize_session_stem(path) not in marks.pinned)
+    entries: dict[str, Entry] = {}
+    for paths, apart in ((seen, False), (away, True)):
+        for row in listed(paths, files, limit, known.alone):
+            if str(row.path) in entries:
+                continue
+            seconds = now - max(path.stat().st_mtime for path in row.parts)
+            entry = _entry(row, seconds, known)
+            inside = (*row.parts[1:], *row.joined)
+            more = [_words(saved) for p in inside if (saved := known.of(p))]
+            marked = _marked(row, marks, apart)
+            entries[str(row.path)] = replace(
+                entry,
+                about=" · ".join(filter(None, (*marked, entry.about))),
+                words=" ".join((entry.words, *more)),
+                apart=apart,
+            )
+    return list(entries.values())
+
+
+def _marked(row: Row, marks: SessionMarks, apart: bool) -> list[str]:
+    pinned = not marks.pinned.isdisjoint(row.names)
+    return [
+        word for word, on in ((say("pinned"), pinned), (say("hidden"), apart)) if on
+    ]
 
 
 def _words(saved: SessionIndexEntry) -> str:
@@ -105,12 +134,13 @@ def _entry(row: Row, seconds: float, known: CurrentEntries) -> Entry:
 
 
 def recent_sessions() -> list[dict]:
-    """The newest of :func:`saved_sessions` as picker items (the launcher). Blocking."""
+    """:func:`saved_sessions`, the newest of them, as picker items (the launcher). Blocking."""
     return [
         {
             "label": e.name,
             "detail": " · ".join(p for p in (e.about, e.kind) if p),
             "value": e.action,
+            "group": say("hidden sessions" if e.apart else "recent"),
         }
         for e in saved_sessions(RECENT)
     ]

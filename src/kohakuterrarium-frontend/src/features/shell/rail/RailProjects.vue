@@ -31,6 +31,7 @@ import { DirectoryPicker } from "@/design/dialog/laterDialogs"
 import { useIndexReading } from "@/features/history/list/useIndexReading"
 import RailProjectRow from "@/features/shell/rail/RailProjectRow.vue"
 import { projectRowsFromCache, sessionOrderAtDrop, sessionSavedName } from "@/features/shell/rail/projectSessions"
+import { useShownMarks } from "@/features/shell/rail/useShownMarks"
 import NewSession from "@/features/shell/newSession/NewSession.vue"
 import { FolderSheet } from "@/features/shell/newSession/lazySheets"
 import { useDensity } from "@/platform/device/useDensity"
@@ -52,6 +53,7 @@ const { t } = useI18n()
 const projects = useProjectsStore()
 const conversations = useConversationsStore()
 const cluster = useClusterStore()
+const marks = useShownMarks()
 const { isCompact } = useDensity()
 const pickerOpen = ref(false)
 const pickerUsed = useOnce(pickerOpen)
@@ -102,7 +104,7 @@ function dropTarget(event, target, zone, row) {
   if (zone !== "session") return block
   const sourceName = sessionSavedName(source.row)
   const targetName = sessionSavedName(row)
-  if (!sourceName || !targetName || row.live !== source.row.live) return block
+  if (!sourceName || !targetName || row.live !== source.row.live || row.pinned || source.row.pinned) return block
   if (sameProject && sourceName === targetName) return null
   return { id: target.id, zone: "session", key: row.key, placement: edgeOf(event) }
 }
@@ -173,7 +175,7 @@ function dragLeave(event, target, zone, row) {
 function orderAfterDrop(id, source, anchor, placement) {
   const entry = projects.sessions[id]
   if (!entry?.loaded) return null
-  const rows = projectRowsFromCache(id, projects.sessions, conversations.ownRows, cluster.awayOf)
+  const rows = projectRowsFromCache(id, projects.sessions, conversations.ownRows, cluster.awayOf, marks.value)
   return sessionOrderAtDrop(rows, entry.session_order, source, anchor, placement)
 }
 

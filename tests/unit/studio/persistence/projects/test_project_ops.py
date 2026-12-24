@@ -20,7 +20,7 @@ from kohakuterrarium.studio.persistence.projects.paths import (
     project_id,
 )
 from kohakuterrarium.studio.persistence.projects.store import (
-    load_records,
+    load_document,
     projects_path,
 )
 from kohakuterrarium.studio.persistence.session_index.entry import (
@@ -148,7 +148,7 @@ class TestAdd:
         assert again["id"] == first["id"]
         assert again["name"] == "One"
         assert again["hidden"] is False
-        assert len(load_records()) == 1
+        assert len(load_document()["projects"]) == 1
         renamed = add_project(index, str(repo), name="Two")
         assert renamed["name"] == "Two"
 
@@ -180,7 +180,7 @@ class TestUpdate:
             True,
         )
         assert project["session_count"] == 1
-        assert [r["id"] for r in load_records()] == [pid]
+        assert [r["id"] for r in load_document()["projects"]] == [pid]
 
     def test_only_sent_fields_change(self, config, index, repo):
         pid = add_project(index, str(repo), name="Keep")["id"]

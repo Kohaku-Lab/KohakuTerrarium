@@ -19,7 +19,7 @@
       </header>
       <div class="flex-1 min-h-0 overflow-y-auto">
         <div v-if="recent.error.value" class="kt-v2-line border-t px-3.5 py-3 kt-text-caption text-coral" role="alert">{{ recent.error.value }}</div>
-        <div v-else-if="!recent.rows.value.length" class="kt-v2-line border-t px-3.5 py-3 kt-text-caption text-warm-500 tabular-nums [text-wrap:balance]">{{ recent.loading.value ? line : t("sessions.noSaved") }}</div>
+        <div v-else-if="!recent.rows.value.length" class="kt-v2-line border-t px-3.5 py-3 kt-text-caption text-warm-500 tabular-nums [text-wrap:balance]">{{ recent.loading.value ? line : recent.away?.value ? t("marks.count", { n: recent.away.value }) : t("sessions.noSaved") }}</div>
         <template v-else>
           <LabRecentRow v-for="r in rested" :key="r.key" :row="r" :open="openKey === r.key" :resuming="recent.resuming.value" @toggle="openKey = openKey === $event ? null : $event" @view="recent.view" @resume="recent.resume" />
         </template>

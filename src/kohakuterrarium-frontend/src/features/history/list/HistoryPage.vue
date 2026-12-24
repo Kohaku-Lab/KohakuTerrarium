@@ -45,11 +45,15 @@
         <button type="button" :class="[GHOST, grouped ? '!border-iolite !text-iolite' : '']" :aria-pressed="grouped" data-test="history-group" @click="grouped = !grouped">
           <span class="i-carbon-folders" /><span class="history-word">{{ t("lab.history.groupByProject") }}</span>
         </button>
+        <button v-if="!filtered && (away || showAway)" type="button" :class="[GHOST, showAway ? '!border-iolite !text-iolite' : '']" :aria-pressed="showAway" :title="t(showAway ? 'marks.stopShowing' : 'marks.show')" data-test="history-show-hidden" @click="showAway = !showAway">
+          <span :class="showAway ? 'i-carbon-view' : 'i-carbon-view-off'" /><span v-if="!showAway" class="kt-text-caption tabular-nums">{{ away }}</span>
+        </button>
       </div>
 
       <div v-if="choosing" class="flex items-center gap-2 flex-wrap kt-text-body text-warm-700 dark:text-warm-200" data-test="history-choosing">
         <label class="flex items-center gap-2 cursor-pointer select-none"><input type="checkbox" :class="BOX" :checked="all" :indeterminate="chosen.length > 0 && !all" data-test="history-choose-all" @change="toggleAll" />{{ t("history.chosen", { n: chosen.length }) }}</label>
         <button type="button" :class="GHOST" :disabled="!chosen.length || !!deleting" data-test="history-delete-chosen" @click="deleteChosen()"><span :class="deleting ? 'i-carbon-renew animate-spin' : 'i-carbon-trash-can text-coral'" />{{ deleting ? `${deleting.done + 1} / ${deleting.total}` : t("common.delete") }}</button>
+        <button v-for="one in marking" :key="one.id" type="button" :class="GHOST" :disabled="!chosen.length || !!deleting" :data-test="`history-${one.id}-chosen`" @click="setMark(one.id)"><span :class="one.icon" />{{ t(one.text) }}</button>
         <button type="button" :class="GHOST" :disabled="!!deleting" data-test="history-choose-end" @click="choosing = false">{{ t("history.chooseEnd") }}</button>
       </div>
       <p v-if="unread" class="m-0 flex items-center gap-1.5 kt-text-caption text-warm-500 tabular-nums" role="status" data-test="history-unread"><span v-if="reading" class="i-carbon-circle-dash animate-spin" />{{ t(reading ? "history.searchingOn" : "history.notSearched", { n: unread }) }}</p>
@@ -61,10 +65,10 @@
       </div>
       <div v-else-if="loading && !rows.length" class="kt-v2-card p-8 text-center kt-text-body text-warm-500 tabular-nums" data-test="history-loading">{{ line }}</div>
       <div v-else-if="!rows.length" class="kt-v2-card p-8 text-center flex flex-col gap-1" data-test="history-empty">
-        <span class="kt-text-body text-warm-600 dark:text-warm-300">{{ reading ? line : filtered ? t("sessions.noMatch", { query: search }) : narrowed ? t("history.noneHere") : project ? t("lab.history.projectEmpty") : t("sessions.noSaved") }}</span>
+        <span class="kt-text-body text-warm-600 dark:text-warm-300">{{ reading ? line : filtered ? t("sessions.noMatch", { query: search }) : narrowed ? t("history.noneHere") : away ? t("marks.count", { n: away }) : project ? t("lab.history.projectEmpty") : t("sessions.noSaved") }}</span>
         <span v-if="filtered && !reading && !unread" class="kt-text-caption text-warm-500" data-test="history-covers">{{ t("find.covers") }}</span>
         <button v-if="narrowed || (filtered && project)" type="button" class="self-center kt-tap-around kt-text-body text-iolite dark:text-iolite-light hover:underline" data-test="history-everywhere" @click="everywhere">{{ t("history.everywhere") }}</button>
-        <span v-if="!filtered && !project && !narrowed" class="kt-text-caption text-warm-500">{{ t("sessions.noSavedHint") }}</span>
+        <span v-if="!filtered && !project && !narrowed && !away" class="kt-text-caption text-warm-500">{{ t("sessions.noSavedHint") }}</span>
       </div>
 
       <ul v-else class="history-list kt-v2-card !p-0 overflow-hidden" :class="loading ? 'opacity-60' : ''">
@@ -83,6 +87,8 @@
             <div class="min-w-0">
               <div class="history-head flex items-center gap-x-2 gap-y-0.5 min-w-0">
                 <span :id="`history-label-${r.key}`" class="history-label kt-text-body font-medium text-warm-800 dark:text-warm-100" :title="r.label" data-test="history-label">{{ r.label }}</span>
+                <span v-if="r.pinned" class="i-carbon-pin-filled shrink-0 kt-text-micro text-warm-500" role="img" :aria-label="t('marks.pinned')" :title="t('marks.pinned')" data-test="history-pinned" />
+                <span v-if="r.hidden" class="shrink-0 kt-text-micro px-1.5 rounded bg-warm-500/10 text-warm-600 dark:text-warm-300" data-test="history-hidden">{{ t("marks.hidden") }}</span>
                 <span v-if="r.status && !r.damage" class="shrink-0 kt-text-micro px-1.5 rounded flex items-center gap-1" :class="STATUS_CHIP[r.status]" :title="r.status === 'running' ? '' : t(`lab.history.status.${r.status}Hint`)" :data-test="`history-status-${r.status}`"
                   ><span class="shrink-0 w-1.5 h-1.5 rounded-full bg-current" /><span class="truncate max-w-40">{{ r.status === "away" && awayOn(r) ? t("lab.history.status.awayOn", { machine: awayOn(r) }) : t(`lab.history.status.${r.status}`) }}</span></span
                 >
@@ -125,11 +131,12 @@
               </button>
               <button v-if="r.damage !== 'unreadable'" type="button" class="h-8 px-3 rounded-lg kt-text-body bg-iolite text-white enabled:hover:bg-iolite-shadow flex items-center justify-center gap-1.5" :class="resuming && resuming !== r.key ? 'opacity-50' : ''" :disabled="!!resuming" data-test="history-resume" :aria-describedby="`history-label-${r.key}`" @click="act('resume', r)"><span :class="resuming === r.key ? 'i-carbon-renew animate-spin' : r.live ? 'i-carbon-chat' : 'i-carbon-play'" />{{ resuming === r.key ? resumeLabel(t, resuming) : t(r.live ? "common.open" : "common.resume") }}</button>
               <button v-if="r.damage" type="button" :class="GHOST" data-test="history-delete" @click="act('delete', r)"><span class="i-carbon-trash-can text-coral" />{{ t("common.delete") }}</button>
-              <el-dropdown v-else trigger="click" :persistent="false" @command="(command) => act(command, r)">
+              <el-dropdown v-else trigger="click" :persistent="false" :popper-options="WITHIN_THE_WINDOW" @command="(command) => act(command, r)">
                 <button type="button" :class="GHOST" :title="t('common.more')" :aria-label="`${t('common.more')}: ${r.label}`" :data-control="`history.more:${r.key}`" data-test="history-more"><span class="i-carbon-overflow-menu-horizontal" /></button>
                 <template #dropdown>
                   <el-dropdown-menu>
                     <el-dropdown-item command="resumeInspector" :disabled="!!resuming"><span class="i-carbon-radar mr-1" />{{ t(r.live ? "lab.history.openInspector" : "lab.history.resumeInspector") }}</el-dropdown-item>
+                    <el-dropdown-item v-for="(one, i) in markEntries(r)" :key="one.id" :divided="!i" :command="one.id" :data-test="`history-act-${one.id}`"><span :class="one.icon" class="mr-1" />{{ t(one.text) }}</el-dropdown-item>
                     <el-dropdown-item divided command="rename"><span class="i-carbon-edit mr-1" />{{ t("lab.history.rename") }}</el-dropdown-item>
                     <el-dropdown-item command="editSummary"><span class="i-carbon-text-short-paragraph mr-1" />{{ t("lab.history.editSummary") }}</el-dropdown-item>
                     <el-dropdown-item command="regenerate"><span class="i-carbon-magic-wand mr-1" />{{ t("lab.history.regenerate") }}</el-dropdown-item>
@@ -168,6 +175,7 @@ import { machineName } from "@/features/cluster/machineName"
 import { useClusterStore } from "@/features/cluster/store/cluster"
 import HistoryQuote from "@/features/history/list/HistoryQuote.vue"
 import { EXPORTS } from "@/features/history/list/exports"
+import { markEntries } from "@/features/history/list/markEntries"
 import KeptFromChip from "@/features/history/list/KeptFromChip.vue"
 import { awayOn, groupByProject, machineText, whenLabel } from "@/features/history/list/historyRows"
 import SaidHere from "@/features/history/list/SaidHere.vue"
@@ -184,14 +192,18 @@ import { useI18n } from "@/platform/i18n/i18n"
  * already. Each row shows the name, status, one-line summary and shape; its chevron
  * quotes the latest exchanges, and one that did not come back after a restart says
  * why; one found by what was said in it shows that place. Also renames, edits or
- * regenerates the summary, builds search indexes, exports, takes in a session file and
- * deletes, several at once too. One whose file is damaged says so and offers its file and its deletion
+ * regenerates the summary, builds search indexes, exports, takes in a session file, and pins,
+ * puts away and deletes, several at once too. One whose file is damaged says so and offers its file and its deletion
  * instead. A project filter and a grouping by project live on the tab, so the
  * sidebar's "Show all" lands filtered and a reload keeps both.
  */
 const props = defineProps({ tab: { type: Object, default: null } })
 const GHOST = "kt-v2-edge kt-v2-panel h-8 px-2.5 rounded-lg border kt-text-body text-warm-700 dark:text-warm-200 hover:border-iolite/50 flex items-center justify-center gap-1.5 disabled:opacity-50"
 const BOX = "shrink-0 w-4 h-4 rounded border-warm-300 dark:border-warm-600 accent-iolite cursor-pointer"
+/** A menu taller than the room above and below its button is moved up beside it. */
+const WITHIN_THE_WINDOW = {
+  modifiers: [{ name: "preventOverflow", options: { altAxis: true, padding: 8 } }],
+}
 const STATUS_CHIP = {
   running: "bg-aquamarine/10 text-aquamarine-shadow dark:text-aquamarine-light",
   crashed: "bg-coral/10 text-coral-shadow dark:text-coral-light",
@@ -202,9 +214,9 @@ const STATUS_CHIP = {
 
 const { t } = useI18n()
 const cluster = useClusterStore()
-const { rows, total, offset, loading, error, search, sort, sorts, unread, reading, narrowing, chosen: choice, importFile, project, projectOptions, grouped, resumeOn, resuming, embeddings, filtered, fetchSessions, page, takeoverOf, act } = useSavedSessions(() => props.tab)
+const { rows, total, offset, loading, error, search, sort, sorts, unread, reading, narrowing, chosen: choice, importFile, project, projectOptions, grouped, away, showAway, resumeOn, resuming, embeddings, filtered, fetchSessions, page, takeoverOf, act } = useSavedSessions(() => props.tab)
 const { month, creature, months, creatures, narrowed } = narrowing
-const { choosing, chosen, all, deleting, isChosen, toggle: pick, toggleAll, remove: deleteChosen } = choice
+const { choosing, chosen, all, deleting, isChosen, toggle: pick, toggleAll, marking, setMark, remove: deleteChosen } = choice
 const { line } = useIndexReading(() => loading.value)
 
 const expanded = ref(new Set())

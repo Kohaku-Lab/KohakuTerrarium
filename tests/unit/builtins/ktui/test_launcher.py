@@ -14,6 +14,7 @@ from kohakuterrarium.computer.places.protocol import Desk
 from kohakuterrarium.session.pearls.record import new_version
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.persistence.deletion import session_ids, waiting_copies
+from kohakuterrarium.studio.persistence.projects import session_marks
 from tests.helpers.fake_computer import FakePlace
 from tests.helpers.waiting import wait_until
 
@@ -137,6 +138,34 @@ async def test_a_session_on_two_machines_is_deleted_whole(dialog, tmp_path):
     assert "other files: 1 (2 KB)" in shown and "copy on w1" in shown
     assert not near.exists() and not far.exists()
     assert [copy.session_ids for copy in waiting_copies(tmp_path)] == [("far",)]
+
+
+async def test_a_session_is_pinned_put_away_and_brought_back(monkeypatch, tmp_path):
+    monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path))
+    monkeypatch.setattr(mod, "_runnable_items", list)
+    _saved(tmp_path, "one")
+    app = App(backend="test", size=(100, 30), interrupt="event")
+    task = asyncio.create_task(mod.launch("http://127.0.0.1:1", app))
+
+    def screen() -> str:
+        return "\n".join(app.screen())
+
+    async def choose(entry: str, down: int) -> None:
+        """Open the only session and pick ``entry``, ``down`` steps below the first."""
+        await wait_until(lambda: "resume or attach" in screen())
+        app.inject({"key": "enter"})
+        await wait_until(lambda: entry in screen() and "rename" in screen())
+        app.inject(*({"key": "down"} for _ in range(down)), {"key": "enter"})
+
+    await choose("pin", 2)
+    await wait_until(lambda: session_marks().pinned == {"one"})
+    await choose("hide", 3)
+    await wait_until(lambda: "hidden sessions" in screen())
+    await choose("unhide", 3)
+    await wait_until(lambda: not session_marks().hidden)
+    await wait_until(lambda: "hidden sessions" not in screen())
+    app.inject({"key": "esc"})
+    assert await asyncio.wait_for(task, 5) is None
 
 
 async def test_what_can_be_started_stands_under_a_name_that_says_so(monkeypatch):

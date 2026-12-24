@@ -296,6 +296,14 @@ def rows_that_run(
     return rows
 
 
+def running_names(
+    service: TerrariumService, facts: dict[str, dict[str, Any]]
+) -> set[str]:
+    """The saved names of the sessions that run, on every machine."""
+    rows, _paths, _ids = _live_rows(service, facts)
+    return {str(row["saved_name"]) for row in rows if row["saved_name"]}
+
+
 def _open_rows(
     service: TerrariumService, session_dir: Path, facts: dict[str, dict[str, Any]]
 ) -> list[dict[str, Any]]:

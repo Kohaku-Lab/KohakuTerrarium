@@ -17,6 +17,7 @@ const api = vi.hoisted(() => ({
     listOpen: vi.fn(),
     endConversation: vi.fn(),
     setTitle: vi.fn(),
+    setMarks: vi.fn(),
     delete: vi.fn(),
   },
 }))
@@ -312,6 +313,32 @@ describe("RailProjects: a saved session's context menu", () => {
     w.unmount()
   })
 
+  it("pins a session on top and puts it away, with a way back beside the hidden projects", async () => {
+    const w = mountRail()
+    await flushPromises()
+    await expand(w)
+    const choose = async (action, marks) => {
+      api.sessions.setMarks.mockResolvedValueOnce({ pinned: [], hidden: [], ...marks })
+      await sessionRow(w, "old_s").trigger("contextmenu", { clientX: 10, clientY: 10 })
+      await menu(w).find(`[data-test="session-action-${action}"]`).trigger("click")
+      await flushPromises()
+    }
+    const names = () =>
+      w
+        .findAll('[data-test^="project-session-"][data-test$="_s"]')
+        .map((r) => r.attributes("data-test"))
+    expect(names()).toEqual(["project-session-live_s", "project-session-old_s"])
+    await choose("pin", { pinned: ["old_s"] })
+    expect(api.sessions.setMarks).toHaveBeenLastCalledWith(["old_s"], { pinned: true })
+    expect(names()).toEqual(["project-session-old_s", "project-session-live_s"])
+    await choose("hide", { hidden: ["old_s"] })
+    expect(sessionRow(w, "old_s").exists()).toBe(false)
+    useProjectsStore().includeHidden = true
+    await flushPromises()
+    expect(sessionRow(w, "old_s").exists()).toBe(true)
+    w.unmount()
+  })
+
   it("deletes nothing when the confirmation is cancelled", async () => {
     const w = mountRail()
     await flushPromises()
@@ -420,7 +447,7 @@ describe("RailProjects: a saved session's context menu", () => {
     await flushPromises()
     expect(menu(w).exists()).toBe(false)
     const [items, choose] = showNativeMenu.mock.calls.at(-1)
-    expect(items).toEqual([{ id: "delete", label: "common.delete" }])
+    expect(items.map(({ id }) => id)).toEqual(["pin", "hide", "delete"])
     api.sessions.delete.mockResolvedValueOnce({})
     messages.confirm.mockResolvedValueOnce("confirm")
     choose("delete")

@@ -2,8 +2,10 @@
 
 * **running**: sessions in the KT servers of this machine, or in the named one; picking one
   offers attach or stop;
-* **recent**: saved sessions (type to search); picking one offers resume, rename, delete;
-* each catalog source: its creatures and terrariums, to start.
+* **recent**: saved sessions (type to search); picking one offers resume, rename, pin, hide,
+  delete;
+* each catalog source: its creatures and terrariums, to start;
+* **hidden sessions**: the saved ones that the user put away.
 
 :func:`launch` returns what was chosen as ``(verb, value)``: ``("attach", url|session_id)``,
 ``("resume", path)``, ``("run", ref)``, ``("install", spec)`` when there is nothing to start yet,
@@ -49,6 +51,11 @@ from kohakuterrarium.studio.persistence.deletion import (
     session_ids,
 )
 from kohakuterrarium.studio.persistence.listed.rows import row_in
+from kohakuterrarium.studio.persistence.projects import (
+    forget_marks,
+    mark_sessions,
+    session_marks,
+)
 from kohakuterrarium.studio.persistence.store import session_targets_of
 from kohakuterrarium.studio.sessions.deleting import count_desks
 from kohakuterrarium.studio.sessions.summary.edit import reindex, set_title
@@ -114,8 +121,8 @@ async def _picker(app: App, items: list[dict], title: str) -> str | None:
 async def _saved(
     app: App, path: str, called: str, running: list[dict]
 ) -> tuple[str, str] | None:
-    """Resume / rename / delete for one saved session, as far as its file allows it; None goes
-    back to the list. The server that runs it, among ``running``, renames and deletes it.
+    """Resume / rename / pin / hide / delete for one saved session, as far as its file allows
+    it; None goes back to the list. The server that runs it, among ``running``, renames and deletes it.
     """
     name = normalize_session_stem(Path(path))
     row = await asyncio.to_thread(row_in, session_dir(), Path(path))
@@ -126,9 +133,14 @@ async def _saved(
         for known in {one["saved_name"], one["session_id"]} & {*names}:
             name, url = known, one["url"]
     damage = await asyncio.to_thread(damage_in, path)
+    marks = await asyncio.to_thread(session_marks, strict=False)
+    pinned = not marks.pinned.isdisjoint(names)
+    hidden = not marks.hidden.isdisjoint(names)
     items = [
         {"label": say("resume"), "value": "resume"},
         {"label": say("rename"), "value": "rename"},
+        {"label": say("unpin" if pinned else "pin"), "value": "pinned"},
+        {"label": say("unhide" if hidden else "hide"), "value": "hidden"},
         {"label": say("delete"), "value": "delete", "tone": "error"},
         {"label": say("‹ back"), "value": "back"},
     ]
@@ -148,9 +160,21 @@ async def _saved(
             )
             if title and str(title).strip():
                 await _rename(app, path, name, str(title).strip(), url)
+        case "pinned" | "hidden":
+            on = not (pinned if choice == "pinned" else hidden)
+            await _mark(app, names, {choice: on})
         case "delete":
             await _delete(app, name, names, url)
     return None
+
+
+async def _mark(app: App, names: tuple[str, ...], changes: dict[str, bool]) -> None:
+    """Pin the session ``names``, one team, or put it away, for every KT of this computer."""
+    try:
+        await asyncio.to_thread(mark_sessions, names, changes)
+    except (OSError, KTError) as exc:
+        why = one_line(reason_of(exc), 90)
+        app.notify(say("not saved: {why}", why=why), "error")
 
 
 async def _rename(app: App, path: str, name: str, title: str, url: str) -> None:
@@ -264,6 +288,7 @@ async def _delete_now(
         except (OSError, KTError) as exc:
             return reason_of(exc), stay
         stay = stay or done.artifacts == "kept"
+    await asyncio.to_thread(forget_marks, names)
     return "", stay
 
 
@@ -332,14 +357,14 @@ async def launch(
         app.notify(why, "warning", ttl=WHY_SECONDS)
     try:
         while True:
-            items = [
-                *_running_items(running),
-                *(
-                    {**i, "group": say("recent"), "value": f"saved:{i['value']}"}
-                    for i in await asyncio.to_thread(recent_sessions)
-                ),
-                *runnables,
+            saved = [
+                {**i, "value": f"saved:{i['value']}"}
+                for i in await asyncio.to_thread(recent_sessions)
             ]
+            # Those put away stand at the end.
+            away = [i for i in saved if i["group"] == say("hidden sessions")]
+            saved = [i for i in saved if i not in away]
+            items = [*_running_items(running), *saved, *runnables, *away]
             if not items:
                 return ("install", STARTER)
             picked = await _picker(app, items, say("kt-ui · start, resume or attach"))

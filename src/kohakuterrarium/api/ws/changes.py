@@ -48,6 +48,7 @@ from kohakuterrarium.packages.walk import packages_fingerprint
 from kohakuterrarium.studio.identity.changed import settings_stamp
 from kohakuterrarium.studio.identity.ui_prefs import load_prefs, set_everywhere
 from kohakuterrarium.studio.node.sessions.news import SessionNews
+from kohakuterrarium.studio.persistence.projects import session_marks
 from kohakuterrarium.terrarium.service.service import TerrariumService
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.file.look import Look, one_look
@@ -128,6 +129,11 @@ async def _projects(caller: Caller, _: str) -> Any:
     )
 
 
+async def _session_marks(caller: Caller, _: str) -> Any:
+    marks = await run_in_io_executor(session_marks, caller.user_id)
+    return marks.to_public()
+
+
 async def _node(caller: Caller, _: str) -> Any:
     return node_state(get_node(caller.websocket, caller.user))
 
@@ -192,6 +198,7 @@ KINDS: dict[str, Kind] = {
     "drives": Kind(_drives, beats=2, of_session=True),
     "metrics": Kind(_metrics, beats=2),
     "projects": Kind(_projects, beats=7),
+    "session_marks": Kind(_session_marks),
     "remote_access": Kind(_remote_access),
     "joining": Kind(_joining),
     "node": Kind(_node, news=True),

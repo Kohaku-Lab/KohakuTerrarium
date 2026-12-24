@@ -22,6 +22,7 @@ Concept primer: [history and compaction](../concepts/modules/history-and-compact
 | Go on with an old session | **History** → the session → **Resume** | `/resume`, or the launcher (`kt-ui`) | `kt resume`, `kt resume --last` |
 | Find a session by what was said | **History**: a word in the search, a month, a creature, a project; or Ctrl+K | | |
 | Search inside one | **History** → **View** → **Find** | | `kt search <session> <words>` |
+| Keep one on top, or out of the way | The session's menu (`···` in **History**, a right click in the sidebar, a long press on a phone) → **Pin**, **Hide** | The launcher | |
 | Go on from the middle in a new one | The branch button under an answer, in the chat or in **History** → **View** | `/fork` | |
 | Compare two | **History** → **View** → **Diff** | | |
 | Give it to somebody, or keep it as a file | **History** → the session's menu (`···`) → **Export as a session file**, **a web page** or **Markdown** | `/export` | |
@@ -483,8 +484,19 @@ Search, choose a project, a month or a creature, and sort by **Recently active**
 sessions, not only the ones on the screen: their titles, summaries, folders and creatures,
 and what you and the creatures said in them. What tools returned is found by the search
 inside a session. A row found by what was said shows that place, and **View** opens the
-session at it. After an update the first search reads the words of all sessions once: the
-page shows what it has and how many are left.
+session at it. In **Find** a click on a result opens the place in the conversation, and the
+small button on it the turn in **Trace**.
+
+The words are read once for each session. After an update KT does that by itself in the
+background, slower while a creature works. A search that comes first shows what it has and
+how many sessions are left.
+
+**Pin** and **Hide** are in the menu of a session, and for several at once under **Select
+several**. Pinned sessions stand first in their project and in **History**, the last used one
+on top. Hidden ones are gone from the sidebar and from the first page on a phone; in
+**History** the eye beside the search shows them, and a search finds them and says so. While a
+hidden session runs or asks you something it is in its place again. Both are kept on the
+server for each user, so every browser, the phone and the terminal UI show the same.
 
 ## Going on from the middle
 

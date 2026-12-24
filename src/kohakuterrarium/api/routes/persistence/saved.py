@@ -25,7 +25,7 @@ to preserve the session API URLs.
 """
 
 import os
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import asdict, replace
 from pathlib import Path
 from typing import Any
@@ -41,6 +41,8 @@ from kohakuterrarium.api.routes.persistence._executor import (
 from kohakuterrarium.api.gems.coming import say_gems_coming
 from kohakuterrarium.api.routes.persistence.coming_rows import say_coming
 from kohakuterrarium.api.routes.persistence.kept import kept_names
+from kohakuterrarium.api.routes.persistence.open_sessions import running_names
+from kohakuterrarium.api.routes.persistence.projects_call import user_id_of
 from kohakuterrarium.api.routes.persistence.resume.coordinator import detachable
 from kohakuterrarium.api.routes.persistence.saved_parts import member_files_or_404
 from kohakuterrarium.api.routes.persistence.worker_rows import judge_worker_rows
@@ -50,6 +52,7 @@ from kohakuterrarium.errors import SessionLockedError
 from kohakuterrarium.laboratory._internal.client import RequestTimeoutError
 from kohakuterrarium.laboratory.node.apart.keeper import NodeStoppedError
 from kohakuterrarium.session.machines import MIRROR_FOLDER
+from kohakuterrarium.studio.persistence.live import live_facts
 from kohakuterrarium.studio.persistence.leftovers import (
     delete_leftovers,
     find_leftovers,
@@ -61,6 +64,9 @@ from kohakuterrarium.studio.persistence.old_files import (
 from kohakuterrarium.studio.persistence.one_resume import one_deletion
 from kohakuterrarium.studio.persistence.projects import (
     annotate_rows,
+    forget_marks,
+    out_of_sight,
+    session_marks,
     session_scope,
 )
 from kohakuterrarium.studio.persistence.session_index import (
@@ -234,12 +240,16 @@ def _list_via_index(
     only: Only = EVERYTHING,
     of_gems: bool = True,
     read_seconds: float = 0.0,
+    pinned_first: bool = False,
+    running: Collection[str] | None = None,
 ) -> dict:
     """List indexed sessions through one synchronous executor entrypoint.
 
     ``listed`` is ``SessionFolders.listed()``. ``project`` and ``user_id`` select
     project membership from that user's saved projects. For a search, what was said in
     the sessions is read on for ``read_seconds``; ``unread`` counts those left over.
+    With the names of the ``running`` sessions those that the user put away are left out,
+    and ``hidden`` counts them.
     """
     limit = max(1, min(limit, MAX_LIST_LIMIT))
     offset = max(0, offset)
@@ -260,19 +270,33 @@ def _list_via_index(
     if not of_gems:
         only = replace(only, without=frozenset(kept))
     view, locations = session_scope(index, project, user_id=user_id)
+    query = {
+        "search": search,
+        "status": status,
+        "config_type": config_type,
+        "node_id": node_id,
+        "locations": locations,
+    }
+    marks = session_marks(user_id, strict=False)
+    away: frozenset[str] = frozenset()
+    hidden = 0
+    if running is not None and marks.hidden:
+        rows = index.matching(only=only, **query)
+        away = out_of_sight(marks.hidden, rows, running)
+        hidden = sum(row["name"] in away for row in rows)
+        only = replace(only, without=only.without | away)
     page = index.list(
-        search=search,
-        status=status,
-        config_type=config_type,
-        node_id=node_id,
         sort=sort,
         order=order,
         limit=limit,
         offset=offset,
-        locations=locations,
         only=only,
+        first=marks.pinned if pinned_first else (),
+        **query,
     )
     result = page.to_dict()
+    if running is not None:
+        result["hidden"] = hidden
     if unread is not None:
         result["unread"] = unread
     annotate_rows(view, result.get("sessions", []))
@@ -307,6 +331,8 @@ async def list_sessions(
     creature: str = "",
     gems: bool = True,
     read: bool = False,
+    hidden: bool = True,
+    pinned_first: bool = False,
     folders: SessionFolders = Depends(get_session_folders),
     user: User | None = Depends(get_optional_user),
     service: Any = Depends(get_service),
@@ -322,6 +348,8 @@ async def list_sessions(
     ``project`` is a project id, or ``none`` for sessions without a folder.
     ``after`` and ``before`` are times of the last activity, ``creature`` a name in the
     session, and without ``gems`` the sessions that Gems live in are left out.
+    Without ``hidden`` the sessions the user put away are, unless they run or ask, and
+    the answer counts them; with ``pinned_first`` the pinned ones stand before the rest.
     """
     only = Only(_moment(after), _moment(before), creature)
     found = await run_in_persistence_executor(
@@ -338,10 +366,12 @@ async def list_sessions(
         full_rescan=full_rescan,
         project=project,
         listed=folders.listed(),
-        user_id=user.id if user is not None else None,
+        user_id=user_id_of(user),
         only=only,
         of_gems=gems,
         read_seconds=READ_SECONDS if read else 0.0,
+        pinned_first=pinned_first,
+        running=None if hidden else await _running_names(service),
     )
     mirror = getattr(service, "mirror", None)
     rows = found.get("sessions", [])
@@ -349,6 +379,13 @@ async def list_sessions(
     await run_in_persistence_executor(say_coming, request.app, folders, rows)
     await run_in_persistence_executor(say_gems_coming, request.app, folders, rows)
     return found
+
+
+async def _running_names(service: Any) -> set[str]:
+    """The saved names of the sessions that run, on every machine."""
+    return await run_in_persistence_executor(
+        running_names, service, await live_facts(service)
+    )
 
 
 def _moment(value: str | None) -> float | None:
@@ -447,6 +484,7 @@ async def delete_session(
     team: bool = False,
     service: Any = Depends(get_service),
     folders: SessionFolders = Depends(get_session_folders),
+    user: User | None = Depends(get_optional_user),
 ):
     """Delete every file belonging to one logical saved session.
 
@@ -466,7 +504,9 @@ async def delete_session(
         ]
     )
     async with one_deletion(*files):
-        return await _delete(session_name, names, session_dir, service, artifacts)
+        done = await _delete(session_name, names, session_dir, service, artifacts)
+    await run_in_persistence_executor(forget_marks, names, user_id=user_id_of(user))
+    return done
 
 
 async def _delete(

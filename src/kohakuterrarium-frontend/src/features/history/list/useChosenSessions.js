@@ -1,13 +1,15 @@
 import { computed, ref, watch } from "vue"
 
+import { MARKS, markEntries } from "@/features/history/list/markEntries"
 import { loadPart } from "@/platform/pageVersion/lazyView"
 
 /**
- * Several rows of the History list chosen to be deleted in one go. `choosing` says whether
+ * Several rows of the History list chosen to be deleted, pinned or put away in one go. `choosing` says whether
  * rows are chosen instead of opened; those that leave the list `rows()` are no longer chosen.
- * `read(gone)` reads the list again without the rows that are `gone`.
+ * `read(gone)` reads the list again without the rows that are `gone`; `mark(rows, changes)`
+ * sets their marks and resolves to whether that was taken.
  */
-export function useChosenSessions(t, rows, read) {
+export function useChosenSessions(t, rows, read, mark) {
   const choosing = ref(false)
   const keys = ref(new Set())
   /** `{ done, total }` while the chosen ones are deleted, else null. */
@@ -31,6 +33,20 @@ export function useChosenSessions(t, rows, read) {
 
   function toggleAll() {
     keys.value = new Set(all.value ? [] : rows().map((row) => row.key))
+  }
+
+  /** The marks to set on the chosen ones, or to take off when all have them. */
+  const marking = computed(() =>
+    markEntries({
+      pinned: chosen.value.length > 0 && chosen.value.every((row) => row.pinned),
+      hidden: chosen.value.length > 0 && chosen.value.every((row) => row.hidden),
+      live: chosen.value.length > 0 && chosen.value.every((row) => row.live),
+    }),
+  )
+
+  async function setMark(id) {
+    if (deleting.value || !chosen.value.length) return
+    if (await mark(chosen.value, MARKS[id])) choosing.value = false
   }
 
   async function remove() {
@@ -58,6 +74,8 @@ export function useChosenSessions(t, rows, read) {
     isChosen: (row) => keys.value.has(row.key),
     toggle,
     toggleAll,
+    marking,
+    setMark,
     remove,
   }
 }
