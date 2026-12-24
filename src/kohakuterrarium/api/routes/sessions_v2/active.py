@@ -17,6 +17,7 @@ from pydantic import BaseModel
 from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
 from kohakuterrarium.api.deps import get_service, resolve_request_session_dir
 from kohakuterrarium.api.link.keys import LinkKeys
+from kohakuterrarium.api.routes.looks import get_looks
 from kohakuterrarium.api.routes.persistence.coming_rows import is_restoring
 from kohakuterrarium.api.routes.persistence.resume.coordinator import (
     conversation_coordination_key,
@@ -29,6 +30,7 @@ from kohakuterrarium.api.routing import Router
 from kohakuterrarium.api.schemas import (
     AgentCreate,
     CreatureAdd,
+    LookRequest,
     RecipeApply,
     RenameRequest,
     SpawnBudget,
@@ -37,6 +39,7 @@ from kohakuterrarium.api.schemas import (
 from kohakuterrarium.api.session_folders import get_session_owner
 from kohakuterrarium.api.work_folders import WorkFolders, get_work_folders
 from kohakuterrarium.errors import NotFoundError, error_text
+from kohakuterrarium.looks.made import MadeLooks
 from kohakuterrarium.studio.persistence.live import SessionNotLiveError, ask_live
 from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.studio.sessions.cluster.fold import home_member
@@ -285,6 +288,22 @@ async def rename_session_creature(
         raise HTTPException(404, f"creature {creature_id!r} not found")
     except ValueError as e:
         raise HTTPException(400, str(e))
+
+
+@router.post("/{session_id}/creatures/{creature_id}/look")
+async def set_creature_look(
+    session_id: str,
+    creature_id: str,
+    req: LookRequest,
+    service: TerrariumService = Depends(get_service),
+    looks: MadeLooks = Depends(get_looks),
+):
+    """Show a creature with another picture: the id of a look of KT or of the account."""
+    await asyncio.to_thread(looks.check, req.look)
+    try:
+        return await lifecycle.set_look(service, creature_id, req.look)
+    except KeyError:
+        raise HTTPException(404, f"creature {creature_id!r} not found")
 
 
 async def _resolve_session(service: TerrariumService, identifier: str):

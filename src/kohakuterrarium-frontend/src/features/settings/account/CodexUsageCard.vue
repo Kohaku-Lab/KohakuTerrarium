@@ -1,8 +1,8 @@
 <template>
-  <section data-provider="codex" class="card border-solid p-4 sm:p-5 flex flex-col gap-4 min-w-0">
+  <section data-provider="codex" class="kt-v2-card p-4 flex flex-col gap-4 min-w-0">
     <header class="flex items-center justify-between gap-3">
       <div class="flex items-center gap-2 min-w-0">
-        <h3 class="font-medium text-warm-700 dark:text-warm-300">{{ t("settings.account.codex.title") }}</h3>
+        <h3 class="kt-text-body font-medium text-warm-800 dark:text-warm-100">{{ t("settings.account.codex.title") }}</h3>
         <span v-if="headerPlan" class="kt-text-caption rounded px-2 py-0.5 bg-warm-100 dark:bg-warm-700 text-warm-500 capitalize">{{ headerPlan }}</span>
       </div>
       <el-button size="small" data-refresh :loading="loading && !initial" :disabled="loading" @click="emit('refresh')">
@@ -56,7 +56,7 @@
                 {{ t("settings.account.resetExpires", { value: formatCreditExpiry(credit.expires_at) }) }}
               </time>
               <details v-if="credit.description" class="text-warm-500">
-                <summary class="cursor-pointer w-fit hover:text-iolite focus-visible:outline-iolite">{{ t("settings.account.codex.creditDetails") }}</summary>
+                <FoldSummary>{{ t("settings.account.codex.creditDetails") }}</FoldSummary>
                 <p class="mt-1 break-words leading-relaxed">{{ credit.description }}</p>
               </details>
             </div>
@@ -80,6 +80,7 @@
 <script setup>
 import { computed } from "vue"
 
+import FoldSummary from "@/design/text/FoldSummary.vue"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { useI18n } from "@/platform/i18n/i18n"
 

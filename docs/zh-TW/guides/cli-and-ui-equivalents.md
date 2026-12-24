@@ -17,7 +17,7 @@ KohakuTerrarium 的 `kt` CLI 和 網頁介面是同一個引擎的兩種介面�
 
 - ✅：已在 UI 提供，無須離開桌面 app。
 - ⚠️：部分支援；UI 涵蓋常用路徑，少數邊緣場景仍需 CLI（見 *備註*）。
-- 🔧：刻意保持 CLI-only（部署 / 維運）。UI 刻意不暴露。
+- 🔧：只有命令列有（部署、維運用），網頁不提供。
 
 ## 身份 / 設定
 
@@ -49,7 +49,7 @@ KohakuTerrarium 的 `kt` CLI 和 網頁介面是同一個引擎的兩種介面�
 | `kt resume`（清單） | **歷史** | ✅ |
 | `kt resume <session>` | 歷史 → 列 → **恢復** | ✅ |
 | `kt search <session> <query> --mode --agent -k` | 工作階段檢視 → **搜尋** 分頁 | ✅ |
-| `kt embedding <session> --provider --model --dimensions` | 歷史 → 列的選單 → **建立嵌入向量**（或搜尋分頁裡的提示） | ✅ |
+| `kt embedding <session> --provider --model --dimensions` | 歷史 → 列的選單 → **建立向量索引**（或搜尋分頁裡的提示） | ✅ |
 | `kt history search/index` | 和 `kt search`、`kt embedding` 相同 | ✅ |
 | `kt history rebuild` | 沒有：工作階段必須在各處都關閉 | 🔧 |
 | `kt drive ...` | 開著的工作階段的 **驅力**；已儲存的在 歷史 → **檢視** → **驅力** | ✅ |
@@ -86,9 +86,9 @@ KohakuTerrarium 的 `kt` CLI 和 網頁介面是同一個引擎的兩種介面�
 
 | `kt` 指令 | UI 入口 | 狀態 |
 |---|---|---|
-| `kt --version --verbose` | 設定 → **版本與更新** → 詳細資訊 | ✅ |
+| `kt --version --verbose` | 設定 → **版本與更新** → 詳情 | ✅ |
 | `kt serve logs --follow --lines` | 設定 → 版本與更新 → **查看日誌** | ✅ |
-| `kt serve status` | 設定 → 版本與更新 → 詳細資訊 | ✅ |
+| `kt serve status` | 設定 → 版本與更新 → 詳情 | ✅ |
 | `kt serve start/stop/restart` | app **本身就是** daemon；隱式執行 | ✅ |
 | `kt doctor` | 設定 → **安全檢查** 列出對外開放和不問就執行的事；模型與資料夾的檢查只在 CLI | ⚠️ |
 | `kt serve at-login` | 設定 → **啟動** | ✅ |
@@ -119,6 +119,6 @@ KohakuTerrarium 的 `kt` CLI 和 網頁介面是同一個引擎的兩種介面�
 ## 另請參閱
 
 - [前端版面](frontend-layout.md)：工作階段的各個頁面，以及可以在聊天旁邊打開的內容。
-- [App update](app-update.md)：完整更新流程內部細節。
-- [Serving 指南](serving.md)：daemon 的串接方式。
+- [應用更新](app-update.md)：完整更新流程內部細節。
+- [用伺服器提供 KT](serving.md)：daemon 的串接方式。
 - [`kt --help`](../reference/cli.md)：終端機側參考。

@@ -21,6 +21,7 @@ import { useClusterStore } from "@/features/cluster/store/cluster"
 import { useConversationsStore } from "@/features/shell/store/conversations"
 import { getRuntimeScope } from "@/platform/scope/runtimeScope"
 import { useSessionMarksStore } from "@/features/shell/store/sessionMarks"
+import { fromSidebar } from "@/features/shell/store/sidebarStart"
 import { useListInStep } from "@/features/shell/store/useListInStep"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { sessionAPI } from "@/platform/api/api"
@@ -58,12 +59,9 @@ export function useRecentSessions(refreshKey) {
     loading.value = true
     error.value = ""
     try {
-      const data = await sessionAPI.list({
-        limit: RECENT_LIMIT,
-        sort: "last_active",
-        gems: false,
-        hidden: false,
-      })
+      const data = await fromSidebar("recent", () =>
+        sessionAPI.list({ limit: RECENT_LIMIT, sort: "last_active", gems: false, hidden: false }),
+      )
       if (mine !== request) return
       sessions.value = data?.sessions || []
       total.value = data?.total ?? sessions.value.length

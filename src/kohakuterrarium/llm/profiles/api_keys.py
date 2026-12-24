@@ -241,6 +241,11 @@ def usable_key(name: str, env_var: str, base_url: str) -> str:
     return NO_KEY
 
 
+def stored_keys() -> dict[str, str]:
+    """Every key saved on this computer by its name, not those from the environment."""
+    return _load_api_keys()
+
+
 def list_api_keys() -> dict[str, str]:
     """List stored API keys (masked)."""
     keys = _load_api_keys()

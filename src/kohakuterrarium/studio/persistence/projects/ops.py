@@ -365,7 +365,7 @@ def _write_session_order(
             stored = _stored_session_order(record)
             if stored is not None:
                 return {"order": stored}
-        view = _viewer(index, live)(document["projects"])
+        view = _viewer(index, live)(document)
         root = view.get(pid)
         if root is None:
             raise NotFoundError(f"Unknown project: {pid}")

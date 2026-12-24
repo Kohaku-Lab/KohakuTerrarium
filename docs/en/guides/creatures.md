@@ -163,6 +163,11 @@ Procedural skills are separate from tool docs. Discovered package skills default
 disabled until the creature opts them in with `skills:`; the prompt only gets a
 byte-budgeted skill index, not every full `SKILL.md` body.
 
+A skill is a folder with a `SKILL.md`: `name` and `description` between two lines `---`, then
+the text. The model picks a skill by its `description`, so say there when to use it. It lies in the
+`prompts/skills/` of a creature, in one of the [skill folders](configuration.md#how-do-i-choose-which-skill-directories-a-creature-scans) of the
+project or the user, or in a package ([an example](../tutorials/first-package.md#step-5-a-skill)).
+
 Loading a procedural skill with `skill`, `info`, or `/<skill-name>` includes
 its absolute directory when it was loaded from a file. Resolve bundled
 references, scripts, and assets against that directory and use absolute paths
@@ -179,6 +184,11 @@ include the total count and a next-page call, and `offset` (default 0) /
 `limit` (default 10, maximum 50) page the results.
 Pass `name` with optional `arguments` to invoke a skill. When the prompt skill
 index omits entries, its overflow notice points to browse and search.
+
+`$ARGUMENTS` in a skill stands for all arguments, `$0` for the first one, and `$name` for
+the one that `arguments: [name, ...]` in the front matter names. Without such a place the
+arguments follow the instructions. `disable-model-invocation: true` leaves a skill to the
+user alone, `user-invocable: false` takes it out of the `/` menu.
 
 Skills with matching `paths` filters also add a short hint about the working folder
 beside the user's message. The model gets it once: nothing is added while its context
@@ -391,10 +401,10 @@ output:
 
 ```yaml
 mcp_servers:
-  - name: sqlite
+  - name: git
     transport: stdio
-    command: mcp-server-sqlite
-    args: ["/var/db/my.db"]
+    command: uvx
+    args: ["mcp-server-git"]
   - name: docs_api
     transport: streamable_http
     url: https://mcp.example.com/mcp
@@ -419,6 +429,7 @@ Compaction runs in the background and does not block the controller. See [Sessio
 
 Attach plugins to this creature only:
 
+<!-- kt-docs: not run: a package of your own -->
 ```yaml
 plugins:
   - name: tool_timer

@@ -14,12 +14,12 @@ tags:
 
 [圖](../glossary.md#graph--圖)中的每一隻生物都有
 [群組工具](../glossary.md#group-tools--群組工具)，並帶領圖中自己底下的那一塊：
-它生成的生物，以及它們再生成的生物。**特權節點**（privileged node）帶領整張圖：
+它衍生的生物，以及它們再衍生的生物。**特權節點**（privileged node）帶領整張圖：
 不論是誰建立的，它都可以變更圖中的每一隻生物與每一條頻道，唯獨另一個特權節點
 例外，只有使用者能移除、停止、暫停或強制終止特權節點。
 
 從結構上說，它就只是另一隻生物：同樣的設定、同樣的模組、同樣的生命週期。
-差別只在一個執行期旗標 `creature.is_privileged`。
+差別只在一個執行期標記 `creature.is_privileged`。
 
 - **使用者**加入的生物是特權：從網頁、CLI、API，或在程式中呼叫
   `Terrarium.add_creature(...)`。
@@ -32,14 +32,14 @@ tags:
 兩個需求共享同一個答案：
 
 1. **能夠編輯自己的圖。** 多代理工作經常在執行中才發現真正需要的團隊
-   形狀。每隻生物塑造自己的那一塊；這個旗標標識哪些生物可以重塑整體。
+   形狀。每隻生物塑造自己的那一塊；這個標記標識哪些生物可以重塑整體。
 2. **面向使用者的介面。** 當人類在與圖互動時，需要一個單一的對話對
    口。那個節點通常也想要同樣的權力（看到正在發生什麼、生成助手、
    重新接線頻道），所以面向使用者的節點和特權節點常常是同一隻。
 
 `root:` 配方關鍵字把第二種情況收為一行簡寫：宣告一個特權節點，並套上
 標準的「面向使用者 root」接線（一條 `report_to_root` 頻道供所有人回
-報、root 監聽圖中其他每一條頻道）。底層機制就是特權旗標加上接線；
+報、root 監聽圖中其他每一條頻道）。底層機制就是特權標記加上接線；
 「root」只是慣例。
 
 ## 誰可以做什麼
@@ -53,30 +53,30 @@ tags:
 | `group_remove_node`、`group_control_node` | 自己底下的生物 | 每一隻非特權的生物 |
 | `group_channel` | 見下 | 每一條頻道 |
 | `send_channel` | 自己接線為可送往的頻道 | 每一條頻道，不需要接線 |
-| `group_wire` | 從自己的團隊，到自己的團隊、自己的創建者或特權節點 | 任意 |
-| `group_send` | 給自己的創建者、自己的團隊或特權節點 | 任意 |
+| `group_wire` | 從自己的團隊，到自己的團隊、自己的建立者或特權節點 | 任意 |
+| `group_send` | 給自己的建立者、自己的團隊或特權節點 | 任意 |
 
 沒有生物能對自己使用這些工具；會把圖切成兩半的變更，只有特權節點或使用者可以做。
 
 **頻道。** 頻道預設是開放的。任何生物都能帶自己的團隊加入開放頻道；關閉的頻道只有
-創建者那一方與特權節點能加入成員。生物可以變更、關閉或刪除自己團隊建立的頻道，
+建立者那一方與特權節點能加入成員。生物可以變更、關閉或刪除自己團隊建立的頻道，
 或只有自己團隊在用的頻道。自己團隊建立的頻道裡有外人時，可以把他們移出，或直接
 刪除頻道，他們會收到通知。它不能把外人拉進頻道。配方中每隻生物都有的收件頻道
 屬於那隻生物，並且是關閉的。
 
-特權節點能在群組的每一條頻道上發送，包括關閉的頻道，以及只有其他機器上的生物在用的
+特權節點能在群組的每一條頻道上傳送，包括關閉的頻道，以及只有其他機器上的生物在用的
 頻道。接線決定誰聽得到誰，這點不變：它只聽得到自己監聽的頻道。
 
-**移除。** 被移除生物的孩子與頻道交給它的創建者。`subtree: true` 會把它底下的全部
-一起移除。上面沒有創建者時，它們不屬於任何生物，由特權節點與使用者管理。
+**移除。** 被移除生物的孩子與頻道交給它的建立者。`subtree: true` 會把它底下的全部
+一起移除。上面沒有建立者時，它們不屬於任何生物，由特權節點與使用者管理。
 
 ## 團隊可以長多大
 
 上限是一隻生物底下同時可以活著的生物數。底下的全都算：它的孩子，以及孩子再生成的。
-所以孩子的團隊一定是創建者團隊的一部分，移除其中任何一隻都會空出位置。
+所以孩子的團隊一定是建立者團隊的一部分，移除其中任何一隻都會空出位置。
 
 - 特權節點沒有上限。
-- 它生成的生物是第一代，底下可以有 **16** 隻。之後每一代減半：8、4、2、1。第六代是
+- 它衍生的生物是第一代，底下可以有 **16** 隻。之後每一代減半：8、4、2、1。第六代是
   0，沒有 `group_add_node`。
 
 `first`（16）與 `ratio`（0.5）由你決定：在設定頁為整個 KT 設定，在一條線最上面那隻
@@ -84,11 +84,11 @@ tags:
 或在圖上那隻生物為執行中的線設定。`first` 可以是 `unlimited`；`ratio` 為 1 表示不遞減。
 單一生物也可以有自己的數字 `limit`。
 
-滿了的生物在生成時會被告知，並可以向創建者或你要更多空間。圖上會標出它，按一下就把
+滿了的生物在生成時會被告知，並可以向建立者或你要更多空間。圖上會標出它，點一下就把
 它的數字加倍。孩子自己的設定與 `group_add_node` 的 `spawn_limit` 參數只能降低它原本會
 得到的。配方的 `max_creatures` 另外限制整張圖。
 
-創建者、第幾代、上限、頻道擁有者、關閉狀態與 `max_creatures` 都隨 session 保存，
+建立者、第幾代、上限、頻道擁有者、關閉狀態與 `max_creatures` 都隨工作階段保存，
 恢復、合併與分裂後仍然有效。
 
 ## 我們怎麼定義它
@@ -101,17 +101,18 @@ tags:
 terrarium:
   root:
     base_config: "@kt-biome/creatures/general"
-    system_prompt_file: prompts/root.md     # 團隊專用的委派提示詞
+    system_prompt_file: prompts/root.md     # 這個團隊專用的提示詞
     controller:
       reasoning_effort: high
   creatures:
-    - ...
+    - name: coder
+      base_config: "@kt-biome/creatures/swe"
 ```
 
 配方載入器會建立該節點、把它標記為特權、開啟（或重用）一條
 `report_to_root` 頻道、把圖中其他每一隻生物都接線為可送往該頻道，並讓該
 節點監聽圖中其他每一條頻道。和每個特權節點一樣，它不需要接線就能在所有
-頻道上發送。它同時被掛載為面向使用者的介面（TUI / CLI /
+頻道上傳送。它同時被掛載為面向使用者的介面（TUI / CLI /
 網頁 tab）。對群組工具來說，它和其他特權節點沒有分別。
 
 ### 2. 在配方成員上 inline `privileged: true`
@@ -130,16 +131,18 @@ terrarium:
 ### 3. 自己加入生物
 
 ```python
+from kohakuterrarium import Terrarium
+
 async with Terrarium() as engine:
     sup = await engine.add_creature("@kt-biome/creatures/general")
     assert sup.is_privileged
 
-    # 像配方成員一樣的一般生物：
+    # 一般成員，和配方裡一樣：
     worker = await engine.add_creature(
         "@kt-biome/creatures/swe", graph=sup.graph_id, is_privileged=False
     )
 
-    # root 風格的接線（report_to_root + 監聽每一條頻道）：
+    # 像 root 一樣接線（report_to_root，並聽每個頻道）：
     await engine.assign_root(sup)
 ```
 
@@ -147,7 +150,7 @@ async with Terrarium() as engine:
 
 ## 我們怎麼實作它
 
-- **特權旗標：** `Creature.is_privileged`：這是生物 handle 的執行期
+- **特權標記：** `Creature.is_privileged`：這是生物 handle 的執行期
   屬性，與底層 agent 設定無關。
 - **規則：** 每個群組工具都問 `terrarium/tools/permission.py`；誰在誰底下來自
   `terrarium/graph/ownership.py`，生成上限來自 `terrarium/spawn/budget.py`。
@@ -164,7 +167,7 @@ async with Terrarium() as engine:
 ## 因此你可以做什麼
 
 - **面向使用者的指揮者。** 使用者對特權節點說：「叫 SWE 修 auth
-  bug，再叫 reviewer 批准。」節點透過頻道送訊息，並監看
+  bug，再叫 reviewer 核准。」節點透過頻道送訊息，並監看
   `report_to_root` 得知完成情況。
 - **動態團隊建構。** 生物呼叫 `group_add_node` 生成專家、
   `group_channel` 宣告頻道、`group_wire` 加入輸出接線、
@@ -187,5 +190,5 @@ async with Terrarium() as engine:
 - [生態瓶](terrarium.md)：圖與其特權節點所棲身的引擎。
 - [動態圖](dynamic-graph.md)：群組工具如何變更拓樸、引擎如何反應。
 - [多代理概覽](README.md)：特權節點在整個模型中的位置。
-- [reference/builtins.md：group_* 工具](../../reference/builtins.md)：
+- [內建功能參考：group_* 工具](../../reference/builtins.md)：
   每個工具的參數。

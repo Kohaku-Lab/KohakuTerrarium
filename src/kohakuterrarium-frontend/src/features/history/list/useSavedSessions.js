@@ -17,6 +17,7 @@ import { useComingBack } from "@/features/history/list/useComingBack"
 import { useNarrowing } from "@/features/history/list/useNarrowing"
 import { useResumeSession } from "@/features/history/list/useResumeSession"
 import { useConversationsStore } from "@/features/shell/store/conversations"
+import { projectLabel } from "@/features/shell/store/projectName"
 import { NO_PROJECT, projectNode, useProjectsStore } from "@/features/shell/store/projects"
 import { namesOf, useSessionMarksStore } from "@/features/shell/store/sessionMarks"
 import { useListInStep } from "@/features/shell/store/useListInStep"
@@ -103,9 +104,9 @@ export function useSavedSessions(tab, { endless = false, place = null } = {}) {
   const projectOptions = computed(() => {
     const list = projects.projects.map((p) => ({
       id: p.id,
-      name: p.name || p.path,
+      name: projectLabel(p) || p.path,
       count: p.session_count,
-      node: projectNode(p) || "",
+      node: (p.above !== p.node && projectNode(p)) || "",
     }))
     const current = project.value
     if (current && current !== NO_PROJECT && !list.some((p) => p.id === current)) {
@@ -197,9 +198,8 @@ export function useSavedSessions(tab, { endless = false, place = null } = {}) {
   }
 
   useListInStep(sessions, (held) => {
-    if (!held) return
-    total.value = Math.max(0, total.value - 1)
-    read.value = Math.max(0, read.value - 1)
+    total.value = Math.max(0, total.value - held)
+    read.value = Math.max(0, read.value - held)
   })
   useComingBack(rows, () => fetchSessions(false, true))
   useServerChanged(["returns"], () => fetchSessions(false, true))
@@ -317,10 +317,11 @@ export function useSavedSessions(tab, { endless = false, place = null } = {}) {
   )
 
   /** Read the list again; the deleted rows go at once. */
-  function fetchWithout(gone) {
+  async function fetchWithout(gone) {
     const names = new Set(gone.map((row) => row.key))
     sessions.value = sessions.value.filter((session) => !names.has(session.name))
-    return fetchSessions(true)
+    await fetchSessions(true)
+    if (!endless && !rows.value.length && offset.value) await page(-1)
   }
 
   async function importFile() {

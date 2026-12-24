@@ -51,8 +51,26 @@ class TestSettingsMcpHeaders:
         row = next(r for r in overlay._load_mcp() if r["name"] == "remote")
         form = overlay._build_mcp_form(row)
 
-        assert row["headers"] == server["headers"]
-        assert form.context["preserved_headers"] == server["headers"]
+        assert next(f for f in form.fields if f.key == "headers").value == (
+            '"Authorization: Bearer t0ken"'
+        )
+
+
+class TestSettingsMcpPaste:
+    def test_what_a_readme_gives_fills_the_form(self):
+        overlay = SettingsOverlay()
+        overlay.open()
+        overlay.tab = "MCP"
+        pasted = '{"mcpServers": {"gh": {"command": "gh-mcp", "env": {"T": "<t>"}}}}'
+        overlay.handle_text(pasted)
+        form = overlay._form
+        shown = {field.key: field.value for field in form.fields}
+        assert (shown["name"], shown["command"], shown["env"]) == (
+            "gh",
+            "gh-mcp",
+            "T=<t>",
+        )
+        assert "<t>" in form.message
 
 
 class TestSettingsMcpTransport:

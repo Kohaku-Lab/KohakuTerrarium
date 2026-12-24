@@ -1,8 +1,9 @@
 """A model service of three APIs on a loopback port that keeps what a model would read.
 
 It answers by what the newest message says, so that any process may talk to it: each line
-``CALL name {json}`` is a call, everything else gets a short text. Every answer thinks
-first and hands the thought over sealed, which only the service could read.
+``CALL name {json}`` is a call, everything else gets a short text. A creature whose tools
+stand in its prompt gets the calls as text. Every answer thinks first and hands the thought
+over sealed, which only the service could read.
 """
 
 import json
@@ -14,6 +15,7 @@ from typing import Any
 from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import JSONResponse, StreamingResponse
 
+from kohakuterrarium.parsing.format import BRACKET_FORMAT, format_tool_call_example
 from tests.helpers.anthropic_stream import MESSAGE, stream_body
 from tests.helpers.local_server import serving
 
@@ -89,6 +91,12 @@ class RecordingService:
     def _chat(self, body: Row, headers: Any) -> str:
         wanted = self._take("chat", body, body["messages"], headers)
         number, sealed, text = self._said()
+        if wanted and not body.get("tools"):
+            text = "\n".join(
+                format_tool_call_example(BRACKET_FORMAT, name, json.loads(args))
+                for name, args in wanted
+            )
+            wanted = []
         detail = {"type": "reasoning.encrypted", "data": sealed, "index": 0}
         deltas: list[Row] = [{"role": "assistant", "reasoning_details": [detail]}]
         if wanted:

@@ -2,7 +2,14 @@ import { ElMessage } from "element-plus"
 import { getCurrentInstance, markRaw, shallowReactive, toRaw, watch } from "vue"
 import { snapshotContent } from "@/features/chat/message/contentSnapshot"
 import { extractReasoning, mergeReasoningSegments } from "@/features/chat/message/chatReasoning"
-import { readSummary, rowFor, runningRow, writerOf } from "@/features/chat/message/compaction"
+import {
+  endLeftOpen,
+  noneRuns,
+  readSummary,
+  rowFor,
+  runningRow,
+  writerOf,
+} from "@/features/chat/message/compaction"
 import { reduceModelRecovery } from "./recovery"
 import { inlineUiActions } from "./inlineUi"
 import { widgetStateActions } from "./widgetStates"
@@ -70,7 +77,7 @@ import { useNotificationsStore } from "@/features/attention/store/notifications"
 import { useStatusStore } from "@/features/session/store/status"
 import { agentAPI, sessionAPI, terrariumAPI } from "@/platform/api/api"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
-import { costIn, sumCosts, sumUsage } from "@/platform/cost/cost"
+import { costIn, madeMedia, sumCosts, sumUsage } from "@/platform/cost/cost"
 import { createHistoryPageController } from "@/features/chat/store/history/pageController"
 import { carriedEvents } from "@/features/chat/store/carry"
 import { backgroundResultFields } from "@/features/chat/message/backgroundResult"
@@ -1613,6 +1620,7 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
       round,
       ...(status === "done" ? { ...readSummary(evt), ...writerOf(evt) } : { summary: "" }),
       status,
+      over: evt.over,
       messagesCompacted: evt.messages_compacted || 0,
     }
     const existing = rowFor(result, round, status)
@@ -2277,6 +2285,8 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
   // terminal means *still running*; the backend emits a terminal (real
   // or synthetic) once the job is actually done or interrupted.
 
+  endLeftOpen(result)
+
   // Clean up empty parts
   for (const msg of result) {
     if (msg.parts?.length === 0) delete msg.parts
@@ -2777,7 +2787,8 @@ const _chatStoreOptions = {
     subagentUsage: (state) => {
       const seen = sumUsage(Object.values(state.subagentUsageByJob || {}))
       const saved = state.savedSubagentUsage
-      return saved && saved.total > seen.total ? saved : seen
+      if (!saved || saved.total < seen.total) return seen
+      return saved.total > seen.total || madeMedia(saved.cost) > madeMedia(seen.cost) ? saved : seen
     },
     /**
      * Session token totals INCLUDING sub-agents: every creature's own
@@ -3290,8 +3301,7 @@ const _chatStoreOptions = {
       )
       if (isCommand) return { type: "command", name: parsed.command }
       const skill = inventory.skills?.find(
-        (entry) =>
-          entry.enabled && !entry.invocation_blocked && entry.name.toLowerCase() === parsed.command,
+        (entry) => entry.enabled && entry.name.toLowerCase() === parsed.command,
       )
       return skill ? { type: "skill", name: skill.name } : null
     },
@@ -7580,6 +7590,7 @@ const _chatStoreOptions = {
       { payload = {}, fetchedAt, legacy, head, older } = {},
     ) {
       if (typeof payload.saving === "boolean") this.unsavedByTab[tab] = !payload.saving
+      if (controller.kind === "saved" || payload.compacting === false) noneRuns(records || [])
       if (older && !legacy && this._readsOlderHistoryLive(tab)) {
         return this._prependOlderHistory(tab, controller, records, older)
       }

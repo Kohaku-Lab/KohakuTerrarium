@@ -6,9 +6,15 @@ from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.builtins.ktui.format import one_line, tokens
 from kohakuterrarium.builtins.ktui.pages.settings.rows import Row
-from kohakuterrarium.builtins.ktui.spent import money, money_in_short
+from kohakuterrarium.builtins.ktui.spent import (
+    cost_together,
+    made_words,
+    money,
+    money_in_short,
+)
 from kohakuterrarium.builtins.ktui.words import many, say
-from kohakuterrarium.llm.cost import add_cost, no_cost
+from kohakuterrarium.llm.cost import add_cost, made_media, no_cost
+from kohakuterrarium.packages.installed.newer import Newer
 from kohakuterrarium.terrarium.creature.ops import agent_env
 
 if TYPE_CHECKING:
@@ -54,15 +60,34 @@ def cost_rows(shell: "KtuiShell") -> tuple[str, list[Row]]:
                 out=tokens(u.tokens_out),
             )
             rows.append(Row(name, f"{money(u.cost)} · {used} · {u.model or '?'}"))
-        if u.children:
-            who = many(len(u.children), "{n} sub-agent", "{n} sub-agents")
-            rows.append(Row(f"{name}: {who}", money(u.child_cost())))
+        media = cost_together(c for c in u.children.values() if made_media(c))
+        others = [c for c in u.children.values() if not made_media(c)]
+        if others:
+            who = many(len(others), "{n} sub-agent", "{n} sub-agents")
+            rows.append(Row(f"{name}: {who}", money(cost_together(others))))
+        if what := made_words(media):
+            rows.append(Row(f"{name}: {what}", money(media)))
         add_cost(total, u.whole_cost())
     if not rows:
         return say("nothing yet"), [Row(say("nothing used yet"), faint=True)]
     if len(rows) > 1:
         rows.insert(0, Row(say("all together"), money(total)))
     return money_in_short(total), rows
+
+
+def installed_rows(
+    installed: list[dict[str, Any]], newer: dict[str, Newer]
+) -> list[Row]:
+    """The installed packages with their versions, and what is newer than one."""
+    rows = []
+    for package in installed:
+        ahead = newer.get(package["name"])
+        said = ahead and say(
+            ahead.sentence, version=ahead.version, command=ahead.command
+        )
+        detail = " · ".join(filter(None, (str(package["version"]), said)))
+        rows.append(Row(package["name"], detail))
+    return rows
 
 
 def package_rows(packages: list[Any]) -> list[Row]:

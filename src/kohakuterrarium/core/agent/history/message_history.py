@@ -33,6 +33,7 @@ from kohakuterrarium.session.history.replay import (
     resolve_branch_view_strict,
     select_live_event_ids,
 )
+from kohakuterrarium.session.history.told import JOB_TOLD
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.progress import work_done
 
@@ -461,6 +462,7 @@ def include_settled_tool_results(
                 "processing_end",
                 "background_result",
                 "tool_result",
+                JOB_TOLD,
                 "user_message",
                 "user_input_injected",
                 "inbound_message",
@@ -569,6 +571,7 @@ def replay_with_settled_tools(
         replay_events,
         branch_view=branch_view,
         include_metadata=include_metadata,
+        as_told=True,
     )
 
 

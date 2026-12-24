@@ -119,8 +119,9 @@ picture is put together from the windows of the desk alone.
   on the desk, smaller when they do not fit.
 - **Beside the user.** `hand/user.py` tells typing and clicks from the time of the last
   input, the pointer, the mouse button and the front window, without hooks and without
-  reading a key. A step for the window the user works in is not done; `steps/beside.py`
-  asks again until they have stopped for two seconds.
+  reading a key. Moving the mouse is not work, also not by less than a pixel. A step for
+  the window the user works in is not done; `steps/beside.py` asks again until they have
+  stopped for two seconds.
 - **The end.** `hand/leaving.py` asks its own windows to close. One that stays open, as
   it asks about unsaved work, is let go of the job and its task bar button flashes; the
   other programs end with the hand. It runs also when KT itself ends.
@@ -219,7 +220,12 @@ python-xlib, because nothing else of KohakuTerrarium is in the desktop.
   (`builtins/tools/computer/pictures.py`). A new turn, a compaction and a
   `computer_look` without a region start with a whole picture; a sub-agent and an agent
   outside always get whole ones. Every picture is sent again with each later request, so
-  one has 200 KB at most.
+  one has 200 KB at most, and old ones leave the request, thirty at a time
+  (`core/conversation/old_pictures.py`); the last five looks and the newest whole
+  picture stay, and the saved session has them all.
+- A Linux desk may use every processor and gives way: a container has an eighth of the
+  usual share, the others run with `nice`. This counts among the programs of one Linux;
+  Windows does not see it inside its virtual machine.
 - A list ends at a failed step, wait or check, at an unexpected window, and when
   the user takes over. Lists written in the same answer after it are not done.
 - A click on a text is resolved to a point in `steps/reading.py`, so a screen gets

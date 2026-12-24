@@ -9,6 +9,7 @@ from kohakuterrarium.api.auth.host_paths import require_unlimited
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.routes.sessions_v2._helpers import resolve_creature_id
 from kohakuterrarium.api.routing import Router
+from kohakuterrarium.errors import error_text
 from kohakuterrarium.terrarium.service.service import TerrariumService
 
 router = Router()
@@ -26,7 +27,10 @@ async def _ask(
     service: TerrariumService, session_id: str, creature: str, name: str, **args: Any
 ) -> Any:
     cid = await resolve_creature_id(service, creature, session_id)
-    return await service.node_call(name, {"creature_id": cid, **args}, creature=cid)
+    try:
+        return await service.node_call(name, {"creature_id": cid, **args}, creature=cid)
+    except KeyError as exc:
+        raise HTTPException(404, error_text(exc)) from exc
 
 
 @router.post(

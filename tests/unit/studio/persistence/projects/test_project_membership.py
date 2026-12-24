@@ -38,6 +38,29 @@ class TestFoundProjects:
         assert projects[0]["session_count"] == 3
 
 
+class TestOfOneName:
+    def test_the_folder_above_tells_them_apart(self):
+        paths = {
+            ("", "/home/me/shop/src"): "shop",
+            ("", "/home/me/blog/src"): "blog",
+            # The nearest folder is the same too: one more.
+            ("", "C:/work/a/web"): "work/a",
+            ("", "D:/old/a/web"): "old/a",
+            ("", "/home/me/alone"): "",
+            # The same path on two machines: only the machine differs.
+            ("w1", "/srv/app"): "w1",
+            ("w2", "/srv/app"): "w2",
+        }
+        view = ProjectView([], {place: (1, "t") for place in paths})
+        for (node, path), above in paths.items():
+            assert view.ref_for(node, path)["above"] == above, path
+
+    def test_the_name_the_user_gave_counts(self):
+        saved = [_saved("/x/one", name="Shop"), _saved("/y/two", name="shop")]
+        above = {p["path"]: p["above"] for p in ProjectView(saved, {}).projects()}
+        assert above == {"/x/one": "x", "/y/two": "y"}
+
+
 class TestDeepestWins:
     def test_nested_saved_projects_take_their_own_sessions(self):
         groups = {
@@ -108,7 +131,7 @@ class TestUnassignedAndLive:
         projects = _by_path(view)
         assert projects["/a"]["running_count"] == 1
         assert projects["/new"]["running_count"] == 1
-        assert projects["/new"]["session_count"] == 0
+        assert projects["/new"]["session_count"] == 1
         assert view.unassigned.running_count == 1
 
     def test_locations_list_raw_index_pairs(self):

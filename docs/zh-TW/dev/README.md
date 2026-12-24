@@ -1,6 +1,6 @@
 ---
 title: 開發
-summary: 給貢獻者看的文件：內部結構、相依圖、前端、測試策略。
+summary: 給一起開發 KT 的人：內部結構、模組之間的相依、前端和測試。
 tags:
   - dev
   - overview
@@ -8,28 +8,34 @@ tags:
 
 # 開發
 
-給框架本身貢獻者 (不是使用者) 的文件。如果你只是想用 KohakuTerrarium 跑 agent，請回到[使用指南](../guides/README.md)。
+給想改 KT 本身的人。只是想使用的話，看[使用指南](../guides/README.md)。
 
-## 章節
+<a id="章節"></a>
 
-- [內部結構](internals.md)：執行期的整體組裝：事件佇列、控制器迴圈、executor、子代理管理、外掛包裝。
-- [相依圖](dependency-graph.md)：模組 import 方向的不變式與強制它們的測試。
-- [前端](frontend.md)：Vue 3 dashboard 的版面、狀態 store、WebSocket 連接，以及如何貢獻 UI 變更。
-- [測試](testing.md)：三層級紀律（unit / integration / e2e）、audit loop、`ScriptedLLM` / `TestAgentBuilder` harness，以及多節點測試 pattern（`RealLabWorker`）。
-- [Tauri 原始碼開發模式](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/packaging/desktop/DEVELOPMENT.md)：在真實桌面視窗中用本機 Python 與 Vite 驗證修改（英文）。
+## 有哪些文件
 
-## 專案治理
+- [內部結構](internals.md)：執行時各部分怎麼接在一起：事件佇列、控制器、工具、子代理和外掛。
+- [相依圖](dependency-graph.md)：哪個模組可以匯入哪個，以及檢查它的測試。
+- [前端](frontend.md)：Vue 3 網頁介面怎麼分、狀態放在哪裡、怎麼連 WebSocket。
+- [測試](testing.md)：三種測試（unit、integration、e2e）各測什麼，以及 `ScriptedLLM` 等工具怎麼用。
+- [Tauri 原始碼開發模式](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/packaging/desktop/DEVELOPMENT.md)（英文）：在真正的桌面視窗裡試你的修改。
 
-- 貢獻流程：Code of Conduct、CONTRIBUTING 指引都在倉庫根目錄。
-- 發布節奏：參見 [ROADMAP](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/ROADMAP.md) 了解已完成與正在探索的方向。
+<a id="專案治理"></a>
 
-## 什麼時候讀什麼
+## 參與專案
 
-- 剛到？從 [CONTRIBUTING.md](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/CONTRIBUTING.md) 開始，再把[內部結構](internals.md)從頭到尾瀏覽一遍。
-- 要加工具、觸發器或模組？先讀 [../concepts/modules/](../concepts/modules/README.md) 裡對應的概念文件。概念文件說明為什麼，這一區說明在哪裡。
-- 要改 agent 的生命週期或控制器迴圈？讀[內部結構](internals.md)與實作筆記，尤其是[非阻塞壓縮](../concepts/impl-notes/non-blocking-compaction.md)與[串流解析](../concepts/impl-notes/stream-parser.md)。
-- 要動持久化？先讀[工作階段持久化](../concepts/impl-notes/session-persistence.md)，再看程式碼。
+- 行為準則和貢獻方式在儲存庫的根目錄。
+- 做完了什麼、接下來做什麼，見 [ROADMAP](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/ROADMAP.md)。
+
+<a id="什麼時候讀什麼"></a>
+
+## 先看哪個
+
+- 第一次來：先看 [CONTRIBUTING.md](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/CONTRIBUTING.md)，再把[內部結構](internals.md)看過一遍。
+- 要加工具、觸發器或別的模組：先看[模組的概念](../concepts/modules/README.md)，知道為什麼這樣設計，再看這裡說程式碼在哪裡。
+- 要改 agent 怎麼啟動、執行和停止：看[內部結構](internals.md)，以及[非阻塞壓縮](../concepts/impl-notes/non-blocking-compaction.md)和[串流剖析器](../concepts/impl-notes/stream-parser.md)。
+- 要改存檔：先看[工作階段持久化](../concepts/impl-notes/session-persistence.md)。
 
 ## 程式碼旁邊的文件
 
-`src/kohakuterrarium/` 下每個子套件都有自己的 `README.md`，說明裡面的檔案。那是「這裡實際放了什麼」最準確的描述，請和這一區一起使用。
+`src/kohakuterrarium/` 下的每個資料夾都有 `README.md`，說明裡面的檔案，那是最準確的。

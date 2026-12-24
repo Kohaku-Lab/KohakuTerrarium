@@ -58,6 +58,30 @@ def _answering(note: Mapping[str, Any]) -> Iterator[str]:
     yield say("{command} answers again here.", command=ANSWER_AGAIN)
 
 
+def _without_key(note: dict) -> str:
+    """The line about a secret that is not here, with where to give it."""
+    if note.get("options"):
+        return say(
+            "This creature works without {key}, which is not on the computer it runs on: "
+            "give it again in the options of “{options}”.",
+            key=note["key"],
+            options=note["options"],
+        )
+    if note.get("file"):
+        return say(
+            "This creature works without {key}, which is not on the computer it runs on: "
+            "write it into {file}, then open the session again.",
+            key=note["key"],
+            file=note["file"],
+        )
+    return say(
+        "This creature works without {key}, which is not on the computer it runs on: "
+        "give it there with “{command}”, then open the session again.",
+        key=note["key"],
+        command=note["command"],
+    )
+
+
 def _left_out(note: Mapping[str, Any]) -> Iterator[str]:
     service, reason = note["service"], note.get("said")
     if note.get("side"):
@@ -130,7 +154,8 @@ def file_note_line(note: Mapping[str, Any]) -> str:
                 say(
                     "This session could not be saved: {error}. KT keeps trying by "
                     "itself. If the session or KT is closed before that works, the "
-                    "latest messages are lost.",
+                    "latest messages are kept in another folder if there is room, and "
+                    "are back when KT opens the session again.",
                     error=(note.get("said") or {}).get(system_language())
                     or note.get("error")
                     or "",
@@ -152,6 +177,8 @@ def file_note_line(note: Mapping[str, Any]) -> str:
                 say(line, server=note["server"]),
                 said_service_error(note["error"]),
             ]
+        case "key_missing":
+            said = [_without_key(note)]
         case "plugin_failed":
             line = "The plugin “{plugin}” failed in {hook}, so it did nothing there."
             said = [say(line, plugin=note["plugin"], hook=note["hook"]), note["error"]]

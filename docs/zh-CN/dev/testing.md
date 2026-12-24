@@ -1,6 +1,6 @@
 ---
 title: 测试
-summary: 测试目录结构、ScriptedLLM 与 TestAgentBuilder 辅助工具，以及如何编写确定性的代理测试。
+summary: 测试目录结构、ScriptedLLM 与 TestAgentBuilder 辅助工具，以及如何编写确定性的 Agent 测试。
 tags:
   - dev
   - testing
@@ -26,7 +26,7 @@ tags:
 
 ### `tests/integration/`：一个文件夹的一个工作流程
 
-按真实使用者调用它的方式，在一个函数里从头跑到尾。
+按真实用户调用它的方式，在一个函数里从头跑到尾。
 
 ### `tests/unit/`：只给 journey 不容易测到的地方
 
@@ -38,12 +38,12 @@ tags:
 
 - **行为断言，不是形状断言。** 每个变更测试都观察副作用，
   不只是返回值的形状。
-- **真实协作者，不是 mock。** 唯一的接缝是 LLM：使用
-  `kohakuterrarium.testing.llm.ScriptedLLM`，**同时** 在
-  `bootstrap.llm.create_llm_provider` 与
-  `bootstrap.agent_init.create_llm_provider` 上 monkeypatch。
-  其他一切都是真的（真的 session store、真的引擎、真的 lab
-  client）。
+- **真实协作者，不是 mock。** 唯一的接缝是 LLM：
+  `tests/conftest.py` 对每个测试套用 `kohakuterrarium.testing.llm_seam`，
+  所有取得供应商的途径（`LLM_FACTORY_TARGETS`）都给出 `ScriptedLLM`。
+  能传 `llm=` 就传；测试供应商类本身的测试标上
+  `@pytest.mark.real_llm_provider`。其他一切都是真的（会话存储、引擎、
+  lab client）。
 - **同一个故事的下一步，加进它的 journey。** 不同的故事就写成另一个
   测试，这样一处失败不会盖住其他的。
 - **三层都在 CI 中运行**：unit 与 integration 在 Linux、Windows 与
@@ -51,33 +51,9 @@ tags:
 
 ## 审计循环（多步实现工作必做）
 
-任何大于单文件改动的任务，都 **不要** 停在 "测试通过"。请反
-复运行下面这个循环直到收敛：
-
-1. **实现** 该切片。
-2. **把用到这次改动的 journey 往下写。** journey 到不了的情况才加
-   单元测试，并说明每个测试能抓到哪一种错误。
-3. **跑受影响层的全套测试**（unit/integration/e2e + 前端
-   vitest）。也跑 lint（`black`、`ruff`、`prettier`）。
-4. **审计** diff，眼光放苛刻，分三类：
-   - **明显 bug：** 拼写错误、字段名错、off-by-one、async
-     调用漏 `await`、死分支。
-   - **完整性 bug：** 你破坏掉的不变量：本应同步的状态现
-     在漂移、两个写入者竞争同一个 dict、缓存比它缓存的对象
-     活得久。
-   - **行为 bug：** 代码做的就是字面意思，但对规格而言是错
-     的：默认值错、错误被默默吞掉、condition 卡到错的分
-     支。
-5. **如果你发现任何测试没抓到的 bug：** 先增强测试让它本应
-   *会* 抓到，确认增强后的测试在未修复代码上会失败，然后再
-   修 bug。测试漏掉真实 bug 是证据，说明测试集本身就是 bug；
-   先打补丁到测试上，可以防止下次再有同样的盲点。
-6. **回到第 3 步循环。** 只有在审计什么都找不到 AND 每个测试
-   都绿的时候才停。
-
-这个循环就是 "我写了代码、测试通过了" 与 "我交付了能工作的
-代码" 之间的差别。请把这个循环视为 definition-of-done 的一
-部分，而不是可选的修饰。
+任何大于一个文件的改动，测试通过都还不是结束：把 journey 往下写、运行受影响的
+测试、读完整份 diff 找错；找到一个错，就先让一个测试因它失败，再修。反复进行，
+直到读不出错为止。步骤写在 [CLAUDE.md](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/CLAUDE.md)。
 
 ## 运行测试
 
@@ -91,9 +67,9 @@ pytest -x                                 # 遇到第一个失败就停止
 pytest --no-header -q                     # 输出更精简
 ```
 
-测试要运行在完整的 asyncio 环境中。异步测试函数使用
-`pytest-asyncio`（`@pytest.mark.asyncio`）。不要在测试里手写
-`asyncio.run()`，让插件自行管理 event loop。
+`async def test_…` 不需要标记：`pyproject.toml` 设置了
+`asyncio_mode = "auto"`。不要在测试里手写 `asyncio.run()`，
+让插件自行管理 event loop。
 
 ## 依赖真实浏览器的测试
 
@@ -103,7 +79,7 @@ Chromium，访问一个回环地址上的 fixture 站点（`tests/helpers/browse
 页面放在 `tests/fixtures/browser/site/`）：
 
 - `tests/integration/test_browser.py`：`browser/` 的工作流。一个启用了 `browser`
-  插件、配有脚本化 LLM 的真实 agent 依次完成导航、快照、批量操作、回答对话框、在新
+  插件、配有脚本化 LLM 的真实 Agent 依次完成导航、快照、批量操作、回答对话框、在新
   标签页中操作、上传、下载、截图、执行脚本、触发网络策略、在动作中途被中断、运行时
   停用再启用、最后停止；测试检查 fixture 服务器的状态、磁盘上的文件，以及没有任何
   Chromium 进程残留。
@@ -120,7 +96,7 @@ playwright install chromium
 
 缺少任何一个时它们会跳过；其他启动失败则判为失败。CI 的
 `test-browser` job 会安装这两者，一旦跳过就算失败；其他 CI job 会跳过，
-`browser/driver.py` 属于覆盖率例外。即使测试套件重定向了 `HOME`，
+`browser/driver.py` 属于覆盖率例外。即使测试包重定向了 `HOME`，
 这些测试也会到操作者真实的主目录里找 Playwright 的浏览器缓存；设置
 `PLAYWRIGHT_BROWSERS_PATH` 可改用别的缓存，设置 `KT_CHROMIUM_PATH`（用于页面
 探测 fixture）可指定某个浏览器可执行文件。
@@ -165,7 +141,7 @@ llm = ScriptedLLM([
 ])
 ```
 
-`ScriptEntry`（`testing/llm.py:12`）包含以下字段：
+`ScriptEntry`（`testing/llm.py`）包含以下字段：
 
 - `response: str`：完整文本，可以带框架格式的 tool call。
 - `match: str | None`：设置后，只有最后一条用户消息中包含
@@ -173,6 +149,11 @@ llm = ScriptedLLM([
 - `delay_per_chunk: float`：每个 chunk 之间等待多久。
 - `breaks: bool`：说完这段回答后连接中断。
 - `chunk_size: int`：每次 yield 多少个字符，默认 10。
+- `calls`：模型调用的工具，`("name", {"argument": value})`；给使用原生工具调用的
+  Agent。
+- `usage: dict | None`：这次调用报告的 token 数。
+- `find: str | None`：一个 pattern；它的 group 在最后一条用户消息里找到的内容，
+  会取代回复里的 `{found}`。
 
 运行结束后，常看的字段有：
 
@@ -213,18 +194,18 @@ assert "hi" in next(iter(results.values())).get_text_output()
 `controller`、`executor`、`registry`、`router`、`session`。
 `env.inject(text)` 会调用模型一次：塞入一个 user-input event，
 读取 scripted LLM 的流式输出，解析 tool/command event，由
-executor 启动 tool，其他内容交给 `OutputRouter`。tool 的结果不会送回模型；
+executor 启动工具，其他内容交给 `OutputRouter`。工具的结果不会送回模型；
 要跑完整一轮，用 `Agent.build(config, llm=ScriptedLLM([...]))`。如果你想直
 接喂原始事件，可以用 `env.inject_event(TriggerEvent(...))`。
 
-Builder 方法见 `testing/agent.py:19`：
+Builder 方法见 `testing/agent.py`：
 
 - `with_llm_script(list)` / `with_llm(ScriptedLLM)`
 - `with_output(OutputRecorder)`
 - `with_system_prompt(str)`
 - `with_session(key)`
 - `with_builtin_tools(list[str])`：通过 `get_builtin_tool` 解析
-- `with_tool(instance)`：注册自定义 tool
+- `with_tool(instance)`：注册自定义工具
 - `with_named_output(name, output)`
 - `with_ephemeral(bool)`
 
@@ -276,8 +257,8 @@ er.assert_before("tool_complete", "channel_message")
 
 - **用 `ScriptedLLM`，不要去 mock provider 底层。** 不要
   monkey-patch `httpx` 或 OpenAI SDK。`ScriptedLLM` 就卡在
-  `LLMProvider` 这一层，controller 也是在这里与 LLM 交互。
-- **除非你就是在测持久化，否则不要带 session store。**
+  `LLMProvider` 这一层，控制器也是在这里与 LLM 交互。
+- **除非你就是在测持久化，否则不要带会话存储。**
   harness 默认会跳过 `SessionStore`。如果是 `kt run` 的 CLI
   集成测试，就传 `--no-session` 或等价参数。
 - **记得清理。** Pytest fixture 最好一测一个 Agent，用完就
@@ -285,11 +266,8 @@ er.assert_before("tool_complete", "channel_message")
   模块级 registry 写入内容。如果 session key 泄漏了，就给
   `with_session(...)` 换个 key，或者在 `yield` fixture 中清
   掉。
-- **不要走真实网络。** 只要有东西要发 HTTP，就在传输层
-  mock，或者直接跳过。
-- **不要漏掉 Async 标记。** 异步测试记得加
-  `@pytest.mark.asyncio`。如果想省事，也可以在
-  `pyproject.toml` 中设置 `asyncio_mode = "auto"`。
+- **不要走真实网络。** `tests/conftest.py` 会挡住这台电脑以外的所有地址。
+  HTTP 请求请用 loopback 上的服务器，或客户端的 transport 来回答。
 
 ## 测试该放哪
 
@@ -313,28 +291,27 @@ er.assert_before("tool_complete", "channel_message")
 
 - `test_multinode_journey.py`：`{programmatic, HTTP+WS} ×
   多节点`，通过 `RealLabWorker` 用进程内的方式驱动两个真实
-  lab 工作节点，跑遍整个 dashboard 面：生成、聊天、跨节点
-  connect、热插拔、关闭、列出已保存、resume、cluster resume。
+  lab 工作节点，跑遍整个网页界面：生成、聊天、跨节点
+  connect、热插拔、关闭、列出已保存、恢复、cluster resume。
 - `test_prog_studio.py`、`test_prog_terrarium.py`：直接驱
   动 Studio + Terrarium API 的程序化 journey。
 - `test_page.py`：在真实服务器上，用 Chromium 打开真正的页面。
 - `test_kt_command.py`：`kt` 命令，从市场一路到得到回答。
 - `test_multinode_host_killed.py`：真正的主机与 worker 进程，途中主机被强制结束。
-- `test_api_creature.py`：单生物的 dashboard HTTP+WS 面。
+- `test_api_creature.py`：单生物的网页界面 HTTP+WS 面。
 
 ## 测试多节点代码
 
 多节点代码（Lab 适配器、`MultiNodeTerrariumService`、
-session 同步、cluster fold）至少需要一个工作节点才有意义。
+会话同步、cluster fold）至少需要一个工作节点才有意义。
 有三种 pattern：
 
 ### 单元：`_FakeNode` / `_RecordingNode`
 
 在测试工作节点侧的适配器或 `IdentityCache` 时，使用一个实现
 了 `LabSender` / `LabRegistrar` 的小型 fake。例：
-`tests/unit/laboratory/test_worker_session.py` 构造了一个
-`_FakeEngine` + `_RecordingNode`，直接驱动 attacher。不启动
-任何 Lab 传输，这类测试是亚毫秒级的。
+`tests/unit/laboratory/test_worker_session_snapshot.py` 用 `_RecordingNode`
+代替连到 host 的线路，直接驱动真实引擎的 attacher。
 
 ### 集成：`InProcTransport`
 
@@ -342,17 +319,15 @@ session 同步、cluster fold）至少需要一个工作节点才有意义。
 response），使用
 `laboratory/_internal/transport/inproc.py` 中的
 `InProcTransport`。它实现了与 WebSocket 传输相同的
-`LabTransport` Protocol，但把一切都保留在同一个 event loop
+`Transport` Protocol，但把一切都保留在同一个 event loop
 里。规范的 setup helper 请见
 `tests/unit/laboratory/test_client_host.py::_start_host`。
 
 ### E2E：`RealLabWorker`
 
-journey 层使用 `tests/e2e/_lab_harness.RealLabWorker`：
-它针对运行在真实 WebSocket 传输上的真实 `HostEngine`，启动
-一个带完整十适配器栈（runtime、events、attach、pty、
-broadcast、output-wire、files、deploy、session、
-identity-cache、catalog、identity）的真实 `ClientConnector`。
+journey 层使用 `tests/e2e/_lab_harness.RealLabWorker`。它就是
+`kt lab-client` 的 worker，带着全部的适配器，通过真实的 WebSocket
+传输连到真实的 `HostEngine`。
 虽然是 "真实 lab"，它共享测试的 event loop，所以断点能正常
 工作。
 
@@ -377,12 +352,11 @@ Win32 进程边界与信号处理。
   不要走真实 LLM，最好在一秒内跑完。默认测试集应以这类测试
   为主。
 - **集成测试** 会把两个或更多子系统一起跑起来，比如
-  controller 的反馈循环配合真实 executor 和真实 tools。可以
-  访问文件系统，也可以使用真正的 session store，但最好仍控
+  控制器的反馈循环配合真实 executor 和真实工具。可以
+  访问文件系统，也可以使用真正的会话存储，但最好仍控
   制在几秒内。
-- **手动 / 慢测试**，例如真实 LLM 调用、长时间运行的
-  Agent，不应进入默认测试集。给它们加上
-  `@pytest.mark.slow`，或者放进 `tests/manual/`。
+- **测量**与访问真实服务的运行不属于测试集，它们是 `tests/manual/`
+  里的脚本。
 
 ## Lint 和格式化
 

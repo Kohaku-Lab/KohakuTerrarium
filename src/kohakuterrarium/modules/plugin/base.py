@@ -14,7 +14,7 @@ from kohakuterrarium.llm.profiles.background import BackgroundModel
 from kohakuterrarium.llm.profiles.types import ModelIdentity, model_identity_for
 from kohakuterrarium.modules.ui_owner import UIOwnerMixin
 from kohakuterrarium.modules.plugin.calls import CallEnd, StopTurn
-from kohakuterrarium.modules.plugin.creature import CreatureInfo
+from kohakuterrarium.modules.plugin.creature import CreatureInfo, MemoryNote
 from kohakuterrarium.modules.plugin.option_validation import (
     validate_plugin_options,
 )
@@ -366,6 +366,11 @@ class PluginContext:
         read = getattr(self._host_agent, "conversation_records", None)
         return await read() if read is not None else []
 
+    async def memory(self) -> list[MemoryNote]:
+        """The notes the creature has now, the kept and the shared ones too."""
+        read = getattr(self._host_agent, "memory_notes", None)
+        return await read() if read is not None else []
+
     @property
     def creature(self) -> CreatureInfo:
         """The creature this plugin runs in: its name, config and project."""
@@ -558,8 +563,11 @@ class BasePlugin(UIOwnerMixin):
                 return False
         return True
 
-    def get_prompt_content(self, context: PluginContext) -> str | None:
+    def get_prompt_content(self, context: PluginContext) -> str | dict[str, str] | None:
         """Return the plugin's part of the system prompt, or ``None``.
+
+        A dict holds several parts by name, each with a heading of its own: of those
+        only the ones that changed are told again.
 
         KT asks before each model request. When the text differs from the one the
         model has, the new one is told beside the newest message, and the prompt

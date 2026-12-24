@@ -10,8 +10,10 @@ from urllib.parse import urlsplit
 import numpy as np
 
 from kohakuterrarium.core.config.history import history_embedding
+from kohakuterrarium.core.config.secrets.home import filled_options
 from kohakuterrarium.errors import KTError
 from kohakuterrarium.llm.recovery.service import service_refusal
+from kohakuterrarium.session.search.index_files import model_of
 from kohakuterrarium.session.search.torch_openmp import load_torch_openmp
 from kohakuterrarium.utils.deferred import deferred_module
 from kohakuterrarium.utils.logging import get_logger
@@ -76,6 +78,8 @@ class BaseEmbedder(ABC):
 
     dimensions: int = 0
     model_name: str = ""
+    # Tokens a service counted and nobody has recorded yet.
+    unrecorded: int = 0
 
     @property
     def identity(self) -> str:
@@ -186,7 +190,7 @@ class APIEmbedder(BaseEmbedder):
             headers={"Authorization": f"Bearer {api_key}"},
             timeout=30.0,
         )
-        self._service = _host_of(base_url)
+        self._service = self.provider_name = _host_of(base_url)
         self._model = self.model_name = model
         self.dimensions = dimensions or 1536
         self._request_dims = dimensions
@@ -203,7 +207,9 @@ class APIEmbedder(BaseEmbedder):
             resp = self._client.post("/embeddings", json=body)
             resp.raise_for_status()
         try:
-            rows = sorted(resp.json()["data"], key=lambda row: row["index"])
+            answer = resp.json()
+            self.unrecorded += _tokens_of(answer)
+            rows = sorted(answer["data"], key=lambda row: row["index"])
             vecs = [row["embedding"] for row in rows]
         except (ValueError, KeyError, TypeError) as exc:
             raise EmbeddingRefusedError(Refusal("address", self._service)) from exc
@@ -212,6 +218,14 @@ class APIEmbedder(BaseEmbedder):
         if self.dimensions == 0:
             self.dimensions = result.shape[1]
         return result
+
+
+def _tokens_of(answer: Any) -> int:
+    """The tokens an answer of an embeddings endpoint says it took."""
+    usage = answer.get("usage") if isinstance(answer, dict) else None
+    usage = usage if isinstance(usage, dict) else {}
+    count = usage.get("prompt_tokens") or usage.get("total_tokens")
+    return count if type(count) is int and count > 0 else 0
 
 
 class NullEmbedder(BaseEmbedder):
@@ -311,8 +325,10 @@ def list_embedding_presets() -> dict[str, dict[str, dict[str, Any]]]:
 def session_embedding(store: Any, config: Any = None) -> dict[str, Any]:
     """The embedding settings a session is searched with.
 
-    Those its vectors were made with come before those of the creature's config.
+    Those of the creature's config, else those its vectors were made with.
     """
+    if chosen := history_embedding(config) or model_of(store.path):
+        return chosen
     try:
         saved = store.state.get("embedding_config")
     except Exception as e:
@@ -320,7 +336,7 @@ def session_embedding(store: Any, config: Any = None) -> dict[str, Any]:
         saved = None
     if isinstance(saved, dict):
         return saved
-    return history_embedding(config) or {"provider": "auto"}
+    return {"provider": "auto"}
 
 
 def configured_model(config: Any) -> str:
@@ -351,6 +367,7 @@ def create_embedder(config: dict[str, Any] | None = None) -> BaseEmbedder:
     """
     if not config:
         return NullEmbedder()
+    config = filled_options(config)[0]
 
     provider = config.get("provider", "auto")
 

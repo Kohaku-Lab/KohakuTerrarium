@@ -2,7 +2,7 @@
   <div class="kt-tap kt-v2 kt-v2-canvas h-full flex flex-col overflow-hidden" data-test="history-touch">
     <div v-if="choosing" class="kt-v2-line shrink-0 flex items-center gap-1 pl-4 pr-1 py-2.5 border-b" data-test="history-choosing">
       <label class="flex-1 min-w-0 min-h-11 flex items-center gap-3 text-[15px] text-warm-800 dark:text-warm-100"><input type="checkbox" :class="BOX" :checked="all" :indeterminate="chosenRows.length > 0 && !all" data-test="history-choose-all" @change="toggleAll" />{{ t("history.chosen", { n: chosenRows.length }) }}</label>
-      <button type="button" :class="RETRY" class="!text-coral-shadow dark:!text-coral-light disabled:opacity-50 tabular-nums" :disabled="!chosenRows.length || !!deleting" data-test="history-delete-chosen" @click="deleteChosen()">{{ deleting ? `${deleting.done + 1} / ${deleting.total}` : t("common.delete") }}</button>
+      <button type="button" :class="RETRY" class="!text-coral-shadow dark:!text-coral-light disabled:opacity-50 tabular-nums" :disabled="!chosenRows.length || !!deleting" data-test="history-delete-chosen" @click="deleteChosen()">{{ deleting ? `${deleting.done} / ${deleting.total}` : t("common.delete") }}</button>
       <button v-for="one in marking" :key="one.id" type="button" class="shrink-0 w-11 h-11 rounded-xl border-0 bg-transparent flex items-center justify-center text-[19px] text-iolite dark:text-iolite-light disabled:opacity-50" :disabled="!chosenRows.length || !!deleting" :aria-label="t(one.text)" :title="t(one.text)" :data-test="`history-${one.id}-chosen`" @click="setMark(one.id)"><span :class="one.icon" /></button>
       <button type="button" :class="RETRY" :disabled="!!deleting" data-test="history-choose-end" @click="choosing = false">{{ t("history.chooseEnd") }}</button>
     </div>
@@ -72,6 +72,7 @@ import { asksOf } from "@/features/shell/waiting/asks"
 import { useWaiting } from "@/features/shell/waiting/useWaiting"
 import { useShellKind } from "@/platform/device/useShellKind"
 import { useI18n } from "@/platform/i18n/i18n"
+import { useBackClose } from "@/platform/navigation/useBackClose"
 
 /**
  * Every saved session on a phone or tablet: one line to search with the sheet
@@ -102,6 +103,7 @@ const list = useSavedSessions(() => props.tab, { endless: true, place })
 const { rows, total, loading, adding, error, moreError, hasMore, search, sort, sorts, unread, reading, narrowing, chosen: choice, importFile, project, projectOptions, grouped, away, showAway, resumeOn, resuming, embeddings, filtered, fetchSessions, more, takeoverOf, view, resume, act } = list
 const { month, creature, months, creatures, narrowed } = narrowing
 const { choosing, chosen: chosenRows, all, deleting, isChosen, toggle: pick, toggleAll, marking, setMark, remove: deleteChosen } = choice
+useBackClose(() => (choosing.value = false), choosing)
 const { line } = useIndexReading(() => loading.value)
 
 const scroller = ref(null)

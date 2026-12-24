@@ -544,9 +544,6 @@ export default {
   "chat.toolBatchExpand": "도구 호출 펼치기",
   "chat.toolBatchCollapse": "도구 호출 접기",
 
-  "chat.cumulativeInputTokens": "누적 입력 토큰",
-  "chat.cachedInputTokens": "캐시된 입력 토큰",
-  "chat.cumulativeOutputTokens": "누적 출력 토큰",
   "chat.contextTitle": "컨텍스트: {current} / {limit}",
   "chat.skillInstructions": "스킬 지침",
 
@@ -1030,7 +1027,7 @@ export default {
 
   "studio.module.notFound.title": ({ kind, name }) =>
     `${kind}/${name}에 해당하는 워크스페이스 파일이 없습니다.`,
-  "studio.module.notFound.hint": "대시보드에서 생성하거나 이름이 올바른지 확인하세요.",
+  "studio.module.notFound.hint": "Studio에서 생성하거나 이름이 올바른지 확인하세요.",
 
   "studio.module.preview.schemaTitle": "크리처가 설정할 수 있는 옵션",
   "studio.module.preview.usedInTitle": "사용 중인 크리처",
@@ -1243,7 +1240,7 @@ export default {
   "settings.desc.providers": "모델이 어디서 오는지: 구독과 API 키, 그리고 사용량.",
   "settings.desc.models": "크리처가 사용하는 모델과 선택할 수 있는 다른 모델.",
   "settings.desc.mcp":
-    "MCP 서버는 캘린더나 데이터베이스 같은 도구를 크리처에게 더해 줍니다. 새로 추가한 서버는 다음 세션부터 쓸 수 있습니다.",
+    "MCP 서버는 캘린더나 데이터베이스 같은 도구를 크리처에게 더해 줍니다. 새로 추가한 서버는 다음 메시지부터 쓸 수 있습니다.",
   "settings.desc.runtime":
     "크리처가 언제 물어볼지, 화면에 대해 무엇을 알지, 팀이 얼마나 커질 수 있는지.",
   "settings.desc.account": "이 KohakuTerrarium에 누가 로그인할 수 있는지.",
@@ -1349,7 +1346,7 @@ export default {
   "shell.tab.closeLeft": "왼쪽 탭 닫기",
   "shell.tab.closeRight": "오른쪽 탭 닫기",
   "shell.tab.moveToWindow": "새 창으로 옮기기",
-  "shell.tab.dashboardLocked": "대시보드 탭은 닫을 수 없습니다",
+  "shell.tab.dashboardLocked": "랩 탭은 닫을 수 없습니다",
   "shell.tab.suffix.talk": "대화",
   "shell.tab.suffix.watch": "관찰",
   "shell.tab.suffix.creature": "크리처",
@@ -1362,6 +1359,8 @@ export default {
   "shell.stats.storage": "저장 공간",
   "shell.stats.savedSessions": "저장된 세션",
   "shell.stats.sessionData": "세션 데이터",
+  "shell.stats.oldFiles": "이전 형식의 세션 파일",
+  "shell.stats.searchIndexes": "검색 색인",
   "shell.stats.generatedMedia": "생성한 미디어",
   "shell.stats.totalOnDisk": "디스크 전체 사용량",
   "shell.stats.oldest": "가장 오래됨",

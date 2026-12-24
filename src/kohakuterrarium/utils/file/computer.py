@@ -101,6 +101,16 @@ def file_gone(path: str | Path) -> ComputerRefusedError:
     return _refused(NO_DRIVE if away else GONE, path)
 
 
+def make_folder_in(folder: Path, root: Path) -> None:
+    """Make ``folder`` below ``root``, which is in use; raises while ``root`` is away.
+
+    A folder made in the place of one that went away keeps that from coming back.
+    """
+    if not root.is_dir():
+        raise file_gone(root)
+    folder.mkdir(parents=True, exist_ok=True)
+
+
 def _refused(code: str, path: str | Path) -> ComputerRefusedError:
     file = _BESIDE.sub("", os.fsdecode(path) if isinstance(path, bytes) else str(path))
     drive = Path(file).anchor
@@ -133,5 +143,6 @@ __all__ = [
     "computer_refusal",
     "file_gone",
     "is_cut_off",
+    "make_folder_in",
     "why_unreadable",
 ]

@@ -8,6 +8,7 @@ const api = vi.hoisted(() => ({
   preflightResume: vi.fn(),
   resume: vi.fn(),
   delete: vi.fn(),
+  deleteSeveral: vi.fn(),
   getExchanges: vi.fn(),
   setTitle: vi.fn(),
   getMarks: vi.fn(),
@@ -203,33 +204,6 @@ describe("HistoryPage: a search for what was said", () => {
   })
 })
 
-describe("HistoryPage: several sessions at once", () => {
-  it("deletes the chosen ones after one question and keeps what failed chosen", async () => {
-    const all = ["one", "two", "three"].map((name) => ({ name, title: name }))
-    api.list.mockResolvedValue({ sessions: all, total: 3 })
-    const w = mountPage()
-    await flushPromises()
-    await w.find('[data-test="history-choose"]').trigger("click")
-    for (const name of ["one", "three"])
-      await row(w, name).find('[data-test="history-pick"]').trigger("change")
-    messages.confirm.mockResolvedValueOnce()
-    api.delete.mockImplementation(async (name) => {
-      if (name === "three") throw new Error("in use")
-      return {}
-    })
-    api.list.mockResolvedValue({ sessions: all.slice(1), total: 2 })
-    await w.find('[data-test="history-delete-chosen"]').trigger("click")
-    await vi.dynamicImportSettled()
-    await flushPromises()
-    expect(messages.confirm).toHaveBeenCalledTimes(1)
-    expect(api.delete.mock.calls.map(([name]) => name)).toEqual(["one", "three"])
-    expect(row(w, "one").exists()).toBe(false)
-    const picked = (name) => row(w, name).find('[data-test="history-pick"]').element.checked
-    expect([picked("two"), picked("three")]).toEqual([false, true])
-    expect(messages.error).toHaveBeenCalled()
-  })
-})
-
 describe("HistoryPage: sessions kept on top or put away", () => {
   const listed = (...names) => names.map((name) => ({ name, title: name }))
 
@@ -243,7 +217,7 @@ describe("HistoryPage: sessions kept on top or put away", () => {
     expect(w.find('[data-test="history-show-hidden"]').exists()).toBe(false)
     await w.find('[data-test="history-choose"]').trigger("click")
     for (const name of ["one", "three"])
-      await row(w, name).find('[data-test="history-pick"]').trigger("change")
+      await row(w, name).find('[data-test="history-pick"]').trigger("click")
     api.setMarks.mockResolvedValue({ pinned: [], hidden: ["one", "three"] })
     api.list.mockResolvedValue({ sessions: listed("two"), total: 1, hidden: 2 })
     await w.find('[data-test="history-hide-chosen"]').trigger("click")
@@ -739,9 +713,48 @@ describe("HistoryPage: row actions", () => {
     await row(w, "saved").find('[data-cmd="delete"]').trigger("click")
     await vi.dynamicImportSettled()
     await flushPromises()
-    expect(messages.confirm.mock.lastCall[0].props).toMatchObject({ label: "Saved team" })
+    expect(messages.confirm.mock.lastCall[0].props.sessions).toEqual([
+      { name: "saved", label: "Saved team" },
+    ])
     expect(api.delete).toHaveBeenCalledWith("saved", { artifacts: false })
     expect(api.list).toHaveBeenLastCalledWith(expect.objectContaining({ refresh: true }))
+  })
+})
+
+describe("HistoryPage: choosing several", () => {
+  const some = (...names) => ({ sessions: names.map((name) => ({ name })), total: names.length })
+  const picked = (w) =>
+    w.findAll('[data-test="history-pick"]').map((box) => Number(box.element.checked))
+
+  it("picks a range, deletes it after one question, and keeps picked what stayed", async () => {
+    api.list.mockResolvedValue(some("a", "b", "c", "d", "e"))
+    const w = mountPage()
+    await flushPromises()
+    expect(picked(w)).toEqual([])
+    await w.find('[data-test="history-choose"]').trigger("click")
+    const boxes = w.findAll('[data-test="history-pick"]')
+    await boxes[1].trigger("click")
+    await boxes[3].trigger("click", { shiftKey: true })
+    expect(picked(w)).toEqual([0, 1, 1, 1, 0])
+    await boxes[2].trigger("click")
+    expect(picked(w)).toEqual([0, 1, 0, 1, 0])
+
+    messages.confirm.mockResolvedValueOnce()
+    api.deleteSeveral.mockResolvedValueOnce({
+      deleted: ["b"],
+      failed: [{ name: "d", error: "in use" }],
+    })
+    api.list.mockResolvedValue(some("a", "c", "d", "e"))
+    await w.find('[data-test="history-delete-chosen"]').trigger("click")
+    await vi.dynamicImportSettled()
+    await flushPromises()
+    expect(messages.confirm).toHaveBeenCalledTimes(1)
+    expect(api.deleteSeveral.mock.calls.map(([names]) => names)).toEqual([["b", "d"]])
+    expect(row(w, "b").exists()).toBe(false)
+    expect(picked(w)).toEqual([0, 0, 1, 0])
+
+    await w.find('[data-test="history"]').trigger("keydown", { key: "Escape" })
+    expect(picked(w)).toEqual([])
   })
 })
 

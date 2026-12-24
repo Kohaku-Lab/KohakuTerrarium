@@ -394,12 +394,26 @@ WORDS = {
         "{name}에게 전달됨",
         "{name} hat es",
     ),
-    "{name} reads it later": (
-        "{name} 之後會讀到",
-        "{name} 之后会读到",
-        "{name} は後で読みます",
-        "{name}이(가) 나중에 읽습니다",
-        "{name} liest es später",
+    "{name} has not been listening since {since} and reads this when it looks again.": (
+        "{name} 從 {since} 起沒在聽，下次查看時才會讀到。",
+        "{name} 从 {since} 起没在听，下次查看时才会读到。",
+        "{name} は {since} から待機しておらず、次に確認したときに読みます。",
+        "{name}은(는) {since}부터 듣고 있지 않으며, 다음에 확인할 때 읽습니다.",
+        "{name} hört seit {since} nicht zu und liest das, wenn er wieder nachsieht.",
+    ),
+    "To have it read now, tell it in its own program: read KT.": (
+        "要它現在讀，就到它自己的程式裡說：看一下 KT。",
+        "要它现在读，就到它自己的程序里说：看一下 KT。",
+        "今読ませるには、そのプログラムで「KT を見て」と伝えてください。",
+        "지금 읽게 하려면 그 프로그램에서 ‘KT 확인해’라고 말하세요.",
+        "Soll er es jetzt lesen, sag ihm in seinem Programm: Lies KT.",
+    ),
+    "{name} has been busy since {since} and reads this when it is done.": (
+        "{name} 從 {since} 起在忙，做完就會讀。",
+        "{name} 从 {since} 起在忙，做完就会读。",
+        "{name} は {since} から作業中で、終わったら読みます。",
+        "{name}은(는) {since}부터 작업 중이며, 끝나면 읽습니다.",
+        "{name} ist seit {since} beschäftigt und liest das, sobald er fertig ist.",
     ),
     "in this session": (
         "在這個工作階段",
@@ -456,6 +470,13 @@ WORDS = {
         "あなた：{text}",
         "나: {text}",
         "du: {text}",
+    ),
+    "{name} writes to you · {where} to switch to it": (
+        "{name} 寫給你 · {where} 切過去",
+        "{name} 写给你 · {where} 切过去",
+        "{name} からメッセージ · {where} で切り替え",
+        "{name}이(가) 메시지를 보냄 · {where}로 전환",
+        "{name} schreibt dir · {where}, um zu wechseln",
     ),
     "{name} writes to you: {text} · /invite, then enter on it, to answer": (
         "{name} 寫給你：{text} · 要回覆，輸入 /invite 再選它",
@@ -530,19 +551,19 @@ WORDS = {
         "메시지를 기다리는 중",
         "wartet auf Nachrichten",
     ),
-    "seen {minutes}m ago": (
-        "{minutes} 分鐘前還在",
-        "{minutes} 分钟前还在",
-        "{minutes} 分前に接続",
-        "{minutes}분 전 접속",
-        "vor {minutes} min gesehen",
+    "not listening since {since}": (
+        "從 {since} 起沒在聽",
+        "从 {since} 起没在听",
+        "{since} から待機していません",
+        "{since}부터 듣고 있지 않음",
+        "hört seit {since} nicht zu",
     ),
-    "seen just now": (
-        "剛剛還在",
-        "刚刚还在",
-        "たった今接続",
-        "방금 접속",
-        "gerade eben gesehen",
+    "busy since {since}": (
+        "從 {since} 起在忙",
+        "从 {since} 起在忙",
+        "{since} から作業中",
+        "{since}부터 작업 중",
+        "beschäftigt seit {since}",
     ),
     "Invite an agent outside KT": (
         "邀請 KT 外的 agent",

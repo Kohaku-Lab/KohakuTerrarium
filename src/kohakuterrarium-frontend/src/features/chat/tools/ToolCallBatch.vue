@@ -13,10 +13,13 @@
       <span class="i-carbon-chevron-down text-warm-400 transition-transform kt-text-micro shrink-0" :class="{ 'rotate-180': expanded }" />
     </div>
 
-    <div v-if="!expanded && mediaParts.length" class="flex flex-col gap-2 p-2 border-t border-sapphire/15 dark:border-sapphire/20 bg-sapphire/4 dark:bg-sapphire/6">
-      <template v-for="(part, i) in mediaParts" :key="i">
-        <MediaImage v-if="part.type === 'image_url'" :src="part.image_url.url" image-class="tool-inline-image" @dragstart="dragToolImageOut($event, part.image_url.url)" />
-        <VideoFilePreview v-else :file="part.file" />
+    <div v-if="!expanded && mediaParts.length" class="tool-batch-media p-2 border-t border-sapphire/15 dark:border-sapphire/20 bg-sapphire/4 dark:bg-sapphire/6" :class="mediaParts.length > 1 ? 'tool-batch-many' : ''">
+      <template v-for="({ part, title }, i) in mediaParts" :key="i">
+        <figure v-if="part.type === 'image_url'">
+          <MediaImage :src="part.image_url.url" :alt="title" image-class="tool-batch-image kt-see-through" @dragstart="dragToolImageOut($event, part.image_url.url)" />
+          <figcaption v-if="title" class="truncate kt-text-caption text-warm-500" :title="title">{{ title }}</figcaption>
+        </figure>
+        <VideoFilePreview v-else class="col-span-full" :file="part.file" />
       </template>
     </div>
 
@@ -31,6 +34,7 @@
 import { computed } from "vue"
 
 import { summarizeBatch } from "./chatToolGrouping.js"
+import { argsOf } from "./toolArgs.js"
 import { useMediaParts } from "../markdown/mediaResolver.js"
 import { useI18n } from "../../../platform/i18n/i18n"
 import ToolCallBlock from "./ToolCallBlock.vue"
@@ -63,7 +67,12 @@ function toolKey(tc, i) {
 const summary = computed(() => summarizeBatch(props.tools))
 // Only pinned media stays above the fold; the rest lives in each
 // ToolCallBlock and appears when that block is expanded.
-const mediaParts = computed(() => props.tools.flatMap((tool) => (isMediaPinned(tool, Boolean(pearlHost)) ? shownMedia(tool.resultParts) : [])))
+const mediaParts = computed(() => props.tools.filter((tool) => isMediaPinned(tool, Boolean(pearlHost))).flatMap((tool) => shownMedia(tool.resultParts).map((part) => ({ part, title: titleOf(tool) }))))
+/** The name a call gave to what it made. */
+function titleOf(tool) {
+  const { title } = argsOf(tool) || {}
+  return typeof title === "string" ? title : ""
+}
 
 // Compact name list e.g. ``read x3, bash x1, edit x1``.  Truncated to
 // the top 4 names; remainder collapses into ``+N more`` so the chip
@@ -86,3 +95,26 @@ const statusIcon = computed(() => {
   return { icon: "✓", class: "text-sage" }
 })
 </script>
+
+<style scoped>
+/* What a row of calls made stands side by side, small; a click shows one large. */
+.tool-batch-many {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(9rem, 28%), 1fr));
+  gap: 0.5rem;
+}
+.tool-batch-media > figure {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+  margin: 0;
+}
+.tool-batch-media :deep(.tool-batch-image) {
+  display: block;
+  align-self: flex-start;
+  max-width: 100%;
+  max-height: 35vh;
+  border-radius: 0.5rem;
+}
+</style>

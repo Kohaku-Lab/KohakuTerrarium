@@ -18,6 +18,7 @@ from kohakuterrarium.errors import (
 )
 from kohakuterrarium.utils.config_dir import MIRRORED_SESSIONS
 from kohakuterrarium.utils.file.atomic import write_atomic
+from kohakuterrarium.utils.file.computer import make_folder_in
 from kohakuterrarium.utils.file.path import real_path
 from kohakuterrarium.utils.file.versioned import lasting_path, version_in_name
 
@@ -106,7 +107,7 @@ def saved_artifacts(session_name: str, session_dir: Path) -> Path | None:
 def artifacts_dir_for(session_path: Path) -> Path:
     """Return (and create) the ``<stem>.artifacts/`` dir for a session file."""
     target = artifacts_folder(session_path)
-    target.mkdir(parents=True, exist_ok=True)
+    make_folder_in(target, target.parent)
     return target
 
 
@@ -171,7 +172,7 @@ def artifact_target(artifacts_dir: Path, filename: str) -> Path:
 def write_artifact_bytes(artifacts_dir: Path, filename: str, data: bytes) -> Path:
     """Write ``data`` to ``artifacts_dir/<filename>`` safely."""
     path = artifact_target(artifacts_dir, filename)
-    path.parent.mkdir(parents=True, exist_ok=True)
+    make_folder_in(path.parent, artifacts_dir.parent)
     with _marking:
         write_atomic(path, data)
         _mark_of(path).unlink(missing_ok=True)
@@ -184,7 +185,7 @@ def put_artifact(artifacts_dir: Path, filename: str, complete: Path) -> None:
     A mark deletes the file it stands for, and a file ends its mark.
     """
     path = artifact_target(artifacts_dir, filename)
-    path.parent.mkdir(parents=True, exist_ok=True)
+    make_folder_in(path.parent, artifacts_dir.parent)
     with _marking:
         complete.replace(path)
         if not filename.endswith(DELETED_SUFFIX):
@@ -228,7 +229,7 @@ def delete_artifact_file(
     """
     path = artifact_target(artifacts_dir, filename)
     mark = _mark_of(path)
-    mark.parent.mkdir(parents=True, exist_ok=True)
+    make_folder_in(mark.parent, artifacts_dir.parent)
     with _marking:
         if known is None and not mark.is_file() and path.is_file():
             known = state(path)

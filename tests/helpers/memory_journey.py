@@ -13,6 +13,7 @@ from kohakuterrarium.core.memory.render import AFTER_SUMMARY, END, PLAIN
 from kohakuterrarium.core.memory.store import notes_of
 from kohakuterrarium.core.scratchpad import Scratchpad
 from kohakuterrarium.llm.base import NativeToolCall
+from kohakuterrarium.modules.plugin import PluginContext
 from kohakuterrarium.modules.user_command.base import UserCommandContext
 from kohakuterrarium.session.history.conversation_log import read_conversation
 from kohakuterrarium.session.resume.branch import replayed_messages_for
@@ -159,6 +160,7 @@ async def _exercise_kept(
     assert _request(llm).count("Saved kept note") == 1
     told = [r for r in await agent.conversation_records() if r.kind == "memory"]
     assert (told[-1].name, told[-1].source) == ("build", "kept")
+    assert told[-1].turn == (await agent.conversation_records())[-1].turn
     assert {r.source for r in told[:-1]} == {"session"}
     # The answer is replaced, its note stays: the next one hears of it.
     if call is _native:
@@ -242,6 +244,12 @@ async def _exercise_long_use(root: Path, config: Path) -> None:
         assert len(told) == 4 and told[3].endswith(f"run 8765 took {8765 * 7} s")
         before = {n.name: n.text for n in summer.agent.kept_notes.current().values()}
         assert before["log"] == log
+        # A plugin learns the same: which notes there are, and which stand whole.
+        context = PluginContext(_host_agent=(await session())[0].agent)
+        there = {note.name: note for note in await context.memory()}
+        assert {name: note.text for name, note in there.items()} == before
+        assert {name for name in there if not there[name].whole} == {"log"}
+        assert there["deploy"].where == "kept"
 
         # The folder gets the new name of the project: its notes are offered.
         folder = root / "heron"
@@ -268,6 +276,11 @@ async def _exercise_long_use(root: Path, config: Path) -> None:
         said = (await MemoryCommand().execute("", asked)).output
         assert "Short answers." in said and "photo.md" in said
         assert len(said) < 3000 and "/memory log]" in said
+        listed = [
+            line[3:].split(" (")[0] for line in said.split("\n") if line[:3] == "## "
+        ]
+        newest_first = [note["name"] for note in taken["notes"]]
+        assert listed == newest_first[::-1], "the newest stands beside the prompt"
         await autumn.run("and now?", timeout=5)
         assert "We left heroku for Fly." in _request(llm)
 

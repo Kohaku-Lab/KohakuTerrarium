@@ -65,7 +65,6 @@ A Gems or an outside agent that manages KT sees the same reasons when you ask it
 | `conversation` | which messages the newest saved conversation of each agent consists of |
 | `event_paths` | the branch each event is on |
 | `turn_rollup` | tokens and cost of each turn |
-| `history_blocks`, `history_vectors` | Keyword (FTS5) and vector index over events (for `kt search`; the vectors come from `kt embedding`) |
 
 The format is append-only for event data and versioned through KohakuVault's auto-pack. Binary artifacts can also live in a sibling `<session>.artifacts/` directory, so when a run generated images or other binary outputs, archive the `.kohakutr` file and its artifacts directory together.
 
@@ -153,7 +152,7 @@ together. KohakuTerrarium removes no damaged session by itself.
 
 A full disk, a file held by an antivirus or a sync program such as OneDrive, a read-only folder or a drive that is not there: KT names the file and the reason, on the page, in ktui and in the terminal.
 
-- **While a session runs**: a line in the chat says that it could not be saved. KT keeps what is said in memory, tries again by itself, and takes the line away once everything is in the file. Closing the session or KT before that loses the latest messages.
+- **While a session runs**: a line in the chat says that it could not be saved. KT keeps what is said in memory, tries again by itself, and takes the line away once everything is in the file. When the session or KT is closed before that, the latest messages are written to KT's own folder, or to the one for temporary files, and go into the session when KT starts or opens it again. The terminal and `kt serve stop` name the session and the file. Only when neither folder has room are they lost.
 - **A setting**: the old file stays as it is. Save again once the file can be written.
 - **A new session**: it does not start when its file cannot be made. Free the folder, or choose another one with `KT_SESSION_DIR`.
 - **The working folder is gone**: a line in the chat says so before the answer. The creature goes on; its commands fail until the folder is back or you choose another.
@@ -166,14 +165,16 @@ Opening a session of an older format to continue it writes a new file beside it,
 `<name>.kohakutr-v4`, and continues there. The old file stays as it was, so the
 two together need more disk space. A very long session takes some seconds for this,
 once. Looking at an older session in **History**, searching in it and forking it change
-nothing in its file. The search index of a saved session is a file of its own in
-`.kt-search` beside the sessions, and can be deleted at any time. KohakuTerrarium 2.x
+nothing in its file. The search index of a session is a file of its own in
+`.kt-search` beside the sessions. It can be deleted: the next search builds the part
+for words again, and `kt embedding` the vectors, with what the model costs. KohakuTerrarium 2.x
 goes on in the old file, which holds the session as it was before; what is written there becomes a session
 of its own once a newer version opens or lists it. 2.2 refuses a session that also
 has a `.kohakutr.v3` file; move that file away first. Sessions made with the new
 version are only for the new version.
 
-Settings > Files lists the old files and what they take, and deletes them when you
+Settings > Files shows what sessions take on the disk, and of it old files, search
+indexes and media. It lists the old files and what they take, and deletes them when you
 ask for it. 2.x can then no longer open these sessions, and KohakuTerrarium can no
 longer repair a damaged session from its old file. Sessions whose old file was written
 to since are not in the list.
@@ -359,6 +360,7 @@ history. Retain referenced successor files when archiving a merged run.
 
 Programmatic resume mirrors this (see [Sessions from Python](#sessions-from-python)):
 
+<!-- kt-docs: not run: needs two saved sessions -->
 ```python
 from kohakuterrarium import Terrarium
 
@@ -520,6 +522,7 @@ its filter shows one project only.
   `users/<id>/projects.json`, when multi-user auth is on).
 - **Forget** removes only the saved record. The sessions stay, and a folder
   that still has sessions shows again as a found project.
+- Projects of one name show the folder above as well, such as **src** with *shop* or *blog* beside it.
 - **Order:** pinned projects first, then those used last. Drag a project to put it where
   you want it; a new one then comes first. The sessions of a project are dragged the same way.
 - **Move a session to another project** by dragging it there: its creatures work in that
@@ -612,6 +615,26 @@ kt resume ~/backups/graph_1a2b3c4d5e6f_7a8b9c0d.kohakutr
 Inspect without resuming via `SessionReader` (below); it opens the
 file read-only, so inspection never touches `status` or `last_active`.
 
+### Keys and passwords in a session
+
+A session file does not hold the keys of its creatures, so it can be copied, exported
+or attached to a bug report. Where the settings of a creature have a key, a password,
+a login in an address, or a value of the `env` or `headers` of an MCP server, the file
+has the words `[kept out of this file]`. When the session is opened again:
+
+- a value that the config file of the creature gives is read from there, as it is now;
+- any other value, such as one that a program or the page gave, is taken from the
+  [key store](models-and-keys.md) of the computer it was saved on.
+
+On a computer that has neither, the session opens all the same. The creature then works
+without the value, and a line in the chat names it and says where to give it: the config
+file, `kt config key set` with the name in that line, or the options of the plugin.
+
+A file saved by an earlier KT may still hold such values. Every view and every export of
+KT leaves them out. The file itself is cleaned when KT opens the session to go on with
+it; the untouched file of an older format, and a file you copy by hand before that, still
+have them. What you or a creature wrote in the conversation is never changed.
+
 ## Sessions from Python
 
 ### Creating sessions: engine-owned persistence
@@ -682,7 +705,7 @@ reading never bumps `last_active` or flips `status`:
 ```python
 from kohakuterrarium import SessionReader
 
-with SessionReader("~/backups/graph_1a2b3c4d5e6f_7a8b9c0d.kohakutr") as r:
+with SessionReader("runs/student-42.kohakutr") as r:
     print(r.meta["status"], r.agents)
 
     for turn in r.turns():               # live-branch turns, reassembled

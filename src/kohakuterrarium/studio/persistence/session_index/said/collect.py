@@ -77,7 +77,7 @@ def read_on(
     # Without the stamp of the file the rest stays due.
     index.keep_said(row["filename"], _stamp(row) if said.whole else [], said, known)
     # Nothing is kept of a session that left the index meanwhile.
-    return said.whole or index.known_said(row["filename"]) is known
+    return said.whole or index.known_said(row["filename"]) == known
 
 
 __all__ = ["collect_said", "due_files", "read_on"]

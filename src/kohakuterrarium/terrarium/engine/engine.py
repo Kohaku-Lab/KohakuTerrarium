@@ -184,6 +184,8 @@ class Terrarium:
         self._session_dir_swept = False
         # The looks a new creature leaves to others while it can.
         self.looks_taken: Callable[[], Iterable[str]] = tuple
+        # Told the id of a creature and the look the user chose for it.
+        self.look_chosen: Callable[[str, str], None] = lambda _id, _look: None
         # Where splits put new session files when there is no session dir.
         self._split_dir: Path | None = None
         # Finds the file of a session that ended here and is still being sent.
@@ -621,6 +623,9 @@ class Terrarium:
                 child.parent_creature_id = heir
             if is_guest(c) and not c.agent.left:
                 self._dismissed_guests.add(cid)
+                store = self._session_stores.get(old_gid)
+                if store is not None and not getattr(store, "_closed", False):
+                    store.submit(store.forget_guest, cid)
             _wiring.install_output_wiring_resolver(self)
             # Drop the environment + the graph's Drive manager if the graph went
             # away entirely (a split re-homes the manager instead).

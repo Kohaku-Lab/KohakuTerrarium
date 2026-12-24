@@ -1,6 +1,6 @@
 ---
 title: 工作階段持久化
-summary: 說明 .kohakutr 檔案格式、每隻生物會儲存哪些內容，以及 resume 如何重建對話狀態。
+summary: 說明 .kohakutr 檔案格式、每隻生物會儲存哪些內容，以及恢復如何重建對話狀態。
 tags:
   - concepts
   - impl-notes
@@ -13,11 +13,11 @@ tags:
 
 一隻生物的歷史資料有三個消費者，而且需求各不相同：
 
-1. **Resume。** 發生崩潰後（或執行 `kt resume --last` 時），我們需要
-   快速重建代理狀態。因此我們希望序列化的內容盡可能精簡。
+1. **恢復。** 發生崩潰後（或執行 `kt resume --last` 時），我們需要
+   快速重建 agent 狀態。因此我們希望序列化的內容盡可能精簡。
 2. **人類搜尋。** 使用者執行 `kt search <session> <query>` 時，
    會期待能針對所有細節進行關鍵字 + 語意搜尋。
-3. **代理端 RAG。** 執行中的代理在一個輪次內呼叫 `search_history` 時，
+3. **agent 端 RAG。** 執行中的 agent 在一個輪次內呼叫 `search_history` 時，
    也會期待同樣的能力。
 
 單一儲存層必須同時服務這三種用途。若資料形狀選錯，至少其中一種
@@ -25,11 +25,11 @@ tags:
 
 ## 曾考慮的方案
 
-- **僅儲存對話記錄。** Resume 很便宜；搜尋很糟糕
-  （沒有工具活動、沒有 trigger 觸發、沒有子代理輸出）。
-- **只有完整事件日誌，沒有快照。** 搜尋很好；resume 很慢
+- **僅儲存對話記錄。** 恢復很便宜；搜尋很糟糕
+  （沒有工具活動、沒有觸發器觸發、沒有子代理輸出）。
+- **只有完整事件日誌，沒有快照。** 搜尋很好；恢復很慢
   （必須重播所有事件）。
-- **只有快照。** Resume 很快；但沒有可搜尋的歷史。
+- **只有快照。** 恢復很快；但沒有可搜尋的歷史。
 - **雙重儲存：append-only 事件日誌 + 每輪對話快照。** 這就是我們的做法。
 
 ## 我們實際怎麼做
@@ -38,7 +38,7 @@ tags:
 其中包含下列表格：
 
 - `events`：每個事件的 append-only 日誌（文字區塊、工具呼叫、
-  工具結果、trigger 觸發、頻道訊息、token 使用量）。永不改寫。
+  工具結果、觸發器觸發、頻道訊息、Token 使用量）。永不改寫。
 - `messages`：每個 agent 與分支最近一次儲存的訊息列表，切成共用的段
   （透過 msgpack，可保留 tool-call 結構）。
 - `state`：記憶裡的筆記（方便快速啟動）與各 agent 的計數器。以 `memory_changed`
@@ -49,11 +49,11 @@ tags:
 - `subagents`：已生成子代理的對話快照，會在銷毀前儲存。
 - `jobs`：工具／子代理執行紀錄（狀態、參數、結果）。
 - `meta`：工作階段中繼資料、設定檔路徑、執行識別資訊。
-- `history_blocks`：建立在 events 上的 SQLite FTS5 索引（關鍵字搜尋）。
-- `history_vectors`：同一批區塊的向量（選用）。
-- `memory_state`：兩者各建立到哪裡。
-  執行中的工作階段和 `kt embedding` 把這三張表放在這裡。搜尋已儲存的工作階段時，索引寫在旁邊的
-  `.kt-search/<session>.kohakutr.search`，並沿用工作階段檔案裡已有的向量。
+- `.kt-search/<session>.kohakutr.search`：工作階段旁邊單獨的檔案，是搜尋索引。執行中的和
+  已儲存的工作階段都用它，在新格式的檔案裡繼續後也還是同一個。工作階段檔案只會被讀取。
+  - `history_blocks`：建立在事件上的 SQLite FTS5 索引（關鍵字搜尋）。
+  - `history_vectors`：同一批區塊的向量（選用），以及產生它們的模型。
+  - `memory_state`：兩者各建立到哪裡。
 
 ### Resume 路徑
 
@@ -62,18 +62,18 @@ tags:
    `Conversation` 物件。
 3. 載入 `state[agent]:*` → 還原記憶。
 4. 載入 `state[agent:triggers]` → 透過
-   `from_resume_dict` 重新建立 triggers。
+   `from_resume_dict` 重新建立觸發器。
 5. 將事件重播給 output module 的 `on_resume` → 為 TTY 使用者
    重繪 scrollback。
 6. 載入 `subagents[parent:name:run]` → 重新接回子代理對話。
 7. 關閉上一個程序留下、還沒回答的問題與核准：記錄一筆原因為 `cancelled` 的
-   `widget_close`。它不屬於任何回合，所以在每個顯示這張卡片的分支都有效。
+   `widget_close`。它不屬於任何輪次，所以在每個顯示這張卡片的分支都有效。
 
 ### 重新回答的回合
 
-重試會為該回合開一條新分支，而每條分支都單獨讀取。因此新分支會在紀錄中重複對話所保留
+重試會為那一輪開一條新分支，而每條分支都單獨讀取。因此新分支會在紀錄中重複對話所保留
 的內容：問題、先前的回答及其工具、widget 與 pearl，以及中途加入的訊息。重複的列帶有
-`carried: true`，不帶 token 數。token 與工具計數、時間軸、連接的聊天應用程式以及未完成的
+`carried: true`，不帶 Token 數。Token 與工具計數、時間軸、連接的聊天應用程式以及未完成的
 工作都會略過它們。
 
 ### 磁碟上的分支路徑
@@ -96,7 +96,7 @@ tags:
 SQLite 每次提交都會把動到的頁整頁寫出，所以寫入量取決於提交次數和頁的大小。工作
 階段檔案的頁是 4 KB，靠得很近的事件共用一次提交：
 
-- 使用者訊息、工具結果和回合結束，在記錄的當下就已寫進磁碟，連同之前記錄的一切。
+- 使用者訊息、工具結果和輪次結束，在記錄的當下就已寫進磁碟，連同之前記錄的一切。
 - 其他事件在 0.1 秒內跟上。
 - 還在輸出的文字每 0.8 秒或每 512 個字元儲存一次。長文字分片儲存，只有結尾會重寫。
 
@@ -148,10 +148,9 @@ SQLite 每次提交都會把動到的頁整頁寫出，所以寫入量取決於�
 索引以短步驟進行。每一步先寫入區塊，再寫入進度；超出進度的區塊不會被搜到，
 中斷後會重新寫入。向量有自己的進度，因此關鍵字搜尋不需要等待模型。
 
-帶有舊表（`memory_fts`、`memory_vec_<n>d`）的檔案照常開啟。第一次搜尋會從
-事件建立新索引，然後在背景移除舊索引；由同一模型產生的舊向量會被沿用。舊文字
-的空間會用於新資料；向量擴充會保留已刪除向量的區塊，因此這部分空間以及更小的
-檔案，都需要 `kt history rebuild`。
+裡面有索引（`memory_fts`、`memory_vec_<n>d`）的工作階段檔案照常開啟。第一次搜尋會從
+事件在旁邊建立索引；檔案裡由同一模型產生的向量會被沿用，檔案裡的內容不會被移除。
+轉換成新格式的檔案會帶上這些向量，不帶文字。要讓檔案變小，需要 `kt history rebuild`。
 
 ### 代理端 RAG
 
@@ -161,13 +160,13 @@ SQLite 每次提交都會把動到的頁整頁寫出，所以寫入量取決於�
 ## 維持不變的條件
 
 - **事件不可變。** 它們只會被追加。
-- **快照以每輪為單位。** 不是每個事件一份。Resume 相對於快照是 O(1)，
+- **快照以每輪為單位。** 不是每個事件一份。恢復相對於快照是 O(1)，
   而不是相對於整段歷史的 O(N)。
 - **不可序列化的狀態會從 config 重建。** 像 sockets、pywebview
   handles、LLM provider sessions，這些都是重新建立，而不是還原。
 - **每個工作階段一個檔案。** 可攜、可複製；`.kohakutr` 副檔名也讓工具
   能辨識它。
-- **Resume 可選擇停用。** `--no-session` 會完全停用這個 store。
+- **恢復可選擇停用。** `--no-session` 會完全停用這個 store。
 
 ## 編輯、重新執行與切換分支怎麼改動歷史
 
@@ -183,7 +182,7 @@ SQLite 每次提交都會把動到的頁整頁寫出，所以寫入量取決於�
 ## 列表用 sidecar
 
 `.kohakutr` 檔案是資料的來源，但用來「列表」的形狀不對：
-當 `GET /api/sessions` 面對 1000 個 session 時，不應該為了渲染
+當 `GET /api/sessions` 面對 1000 個工作階段時，不應該為了渲染
 側邊欄就打開 1000 個 SQLite 檔案。我們在上層加了一個 write-through
 cache：
 
@@ -199,8 +198,8 @@ cache：
 `last_active`、`status`、`config_type`、`node_id`、
 `terrarium_name`、`preview`、`agents`、`parent_session_id`、
 `forked_children`…），再加上從 `stat()` 拿到的 `(mtime, size)`
-指紋。一隻 session 一列。冷列表現在只需要一次檔案開啟 + 一次表格
-掃描，與 session 數量無關；搜尋則是單一 FTS5 查詢。
+指紋。一隻工作階段一列。冷列表現在只需要一次檔案開啟 + 一次表格
+掃描，與工作階段數量無關；搜尋則是單一 FTS5 查詢。
 
 ### 索引怎麼和磁碟保持一致
 
@@ -211,7 +210,7 @@ cache：
    每 20 個事件或 5 秒（先到先發）就 upsert 一次條目。同一個 store
    既寫事件也更新索引，不會落後。
 
-2. **Pull reconcile**（`session_index/reconcile.py`）。走訪 session
+2. **Pull reconcile**（`session_index/reconcile.py`）。走訪工作階段
    目錄，把每個檔案做指紋比對，只打開 `(mtime, size)` 和索引不同
    （或索引中尚未存在）的檔案，重新讀取它們的 meta 與 preview。
    已刪除的檔案會從索引剔除。這就是 API 在 `?refresh=true` 時
@@ -220,10 +219,10 @@ cache：
 
 3. **Startup reconcile**。`get_session_index_default` 這個 singleton
    在每個 process 第一次打開時跑 reconcile。第一次開啟時跑 full
-   reconcile（bootstrap）並設置 `bootstrap_completed` 旗標；之後的
+   reconcile（bootstrap）並設定 `bootstrap_completed` 標記；之後的
    每次開啟（server 重啟）跑增量路徑，於是另一個 process 在 server
-   關閉期間產出的 sessions（例如另一個 terminal 跑的 `kt run`）會被自動
-   接進來。這裡若失敗會大聲 log，但絕不擋 server 啟動；提供
+   關閉期間產出的工作階段（例如另一個終端機跑的 `kt run`）會被自動
+   接進來。這裡若失敗會大聲記進日誌，但絕不擋 server 啟動；提供
    過期資料，仍比完全無法服務好。
 
 ### 為什麼要用 sidecar（而不是只放在記憶體）
@@ -232,7 +231,7 @@ cache：
   開起來只要做指紋差異比對，毫秒級就能恢復，不需要重新打開 N 個檔案。
 - **可以撐過搬家。** `mv ~/.kohakuterrarium/sessions /backup` 會把
   sidecar 一起帶過去；之後在 `/backup` 列表是瞬間完成。
-- **一次打開、一次查詢。** 列出 1000 個 sessions 是一次 SQLite 打開
+- **一次打開、一次查詢。** 列出 1000 個工作階段是一次 SQLite 打開
   + 一次 `ORDER BY last_active LIMIT 20`（或一次 FTS5 match）。
   沒有 sidecar 之前的路徑，光是渲染首頁都要打開 1000 個檔案。
 
@@ -259,4 +258,4 @@ Sidecar 是可以直接刪除的；下次呼叫 `get_session_index_default` 就�
 ## 另請參閱
 
 - [歷史與壓縮](../modules/history-and-compaction.md)：概念層面的說明。
-- [reference/cli.md：kt resume, kt search, kt embedding](../../reference/cli.md)：使用者可見介面。
+- [命令列參考：kt resume, kt search, kt embedding](../../reference/cli.md)：使用者可見介面。

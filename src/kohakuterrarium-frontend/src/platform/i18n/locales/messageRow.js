@@ -80,7 +80,7 @@ export default {
     "chat.fileNote.damagedWithOld":
       "The file of this session was damaged. What could still be read, and what the older file has, is here.",
     "chat.fileNote.notSaved":
-      "This session could not be saved: {error}. KT keeps trying by itself. If the session or KT is closed before that works, the latest messages are lost.",
+      "This session could not be saved: {error}. KT keeps trying by itself. If the session or KT is closed before that works, the latest messages are kept in another folder if there is room, and are back when KT opens the session again.",
     "chat.fileNote.newElsewhere":
       "The former conversation of this creature is on another machine, so it began a new one here. It does not know what was said before.",
     "chat.fileNote.newConversation":
@@ -94,6 +94,12 @@ export default {
     "chat.fileNote.folderGone":
       "The working folder {folder} is not there. What this creature does with files or commands fails until it is back or another is chosen.",
     "chat.fileNote.mcpMissing": "This creature works without the MCP server “{server}”.",
+    "chat.fileNote.keyMissingFile":
+      "This creature works without {key}, which is not on the computer it runs on: write it into {file}, then open the session again.",
+    "chat.fileNote.keyMissingCommand":
+      "This creature works without {key}, which is not on the computer it runs on: give it there with “{command}”, then open the session again.",
+    "chat.fileNote.keyMissingOptions":
+      "This creature works without {key}, which is not on the computer it runs on: give it again in the options of “{options}”.",
     "chat.fileNote.pluginFailed":
       "The plugin “{plugin}” failed in {hook}, so it did nothing there.",
     "chat.row.notCompacted": "Not compacted",
@@ -203,7 +209,7 @@ export default {
     "chat.fileNote.damagedWithOld":
       "這個工作階段的檔案損壞了。還能讀取的內容，加上舊檔案裡的內容，都在這裡。",
     "chat.fileNote.notSaved":
-      "這個工作階段無法儲存：{error}。KT 會自動重試；若在成功之前關閉這個工作階段或 KT，最近的對話會遺失。",
+      "這個工作階段無法儲存：{error}。KT 會自動重試；若在成功之前關閉這個工作階段或 KT，只要還有空間，最近的對話會放在另一個資料夾，下次開啟這個工作階段時就會回來。",
     "chat.fileNote.newElsewhere":
       "這隻生物先前的對話在另一台機器上，所以它在這裡開始了新的對話，不知道之前說過什麼。",
     "chat.fileNote.newConversation":
@@ -216,6 +222,12 @@ export default {
     "chat.fileNote.folderGone":
       "工作資料夾 {folder} 不在了。在它回來或換一個之前，這隻生物的檔案操作和指令都會失敗。",
     "chat.fileNote.mcpMissing": "這隻生物現在沒有 MCP 伺服器「{server}」可用。",
+    "chat.fileNote.keyMissingFile":
+      "這隻生物現在沒有 {key} 可用，因為它執行所在的電腦上沒有這個值：把它寫進 {file}，再重新開啟工作階段。",
+    "chat.fileNote.keyMissingCommand":
+      "這隻生物現在沒有 {key} 可用，因為它執行所在的電腦上沒有這個值：在那裡用「{command}」輸入，再重新開啟工作階段。",
+    "chat.fileNote.keyMissingOptions":
+      "這隻生物現在沒有 {key} 可用，因為它執行所在的電腦上沒有這個值：在「{options}」的選項裡再填一次。",
     "chat.fileNote.pluginFailed": "外掛「{plugin}」在 {hook} 出錯，所以沒有起作用。",
     "chat.row.notCompacted": "沒有壓縮",
     "chat.fileNote.unreadable": "這個工作階段有一部分無法讀取：",
@@ -320,7 +332,7 @@ export default {
     "chat.fileNote.damagedWithOld":
       "这个会话的文件损坏了。还能读取的内容，加上旧文件里的内容，都在这里。",
     "chat.fileNote.notSaved":
-      "这个会话无法保存：{error}。KT 会自动重试；如果在成功之前关闭这个会话或 KT，最近的对话会丢失。",
+      "这个会话无法保存：{error}。KT 会自动重试；如果在成功之前关闭这个会话或 KT，只要还有空间，最近的对话会放在另一个文件夹，下次打开这个会话时就会回来。",
     "chat.fileNote.newElsewhere":
       "这只生物之前的对话在另一台机器上，所以它在这里开始了新的对话，不知道之前说过什么。",
     "chat.fileNote.newConversation":
@@ -333,6 +345,12 @@ export default {
     "chat.fileNote.folderGone":
       "工作文件夹 {folder} 不在了。在它回来或换一个之前，这只生物的文件操作和命令都会失败。",
     "chat.fileNote.mcpMissing": "这只生物现在没有 MCP 服务器“{server}”可用。",
+    "chat.fileNote.keyMissingFile":
+      "这只生物现在没有 {key} 可用，因为它运行所在的电脑上没有这个值：把它写进 {file}，再重新打开会话。",
+    "chat.fileNote.keyMissingCommand":
+      "这只生物现在没有 {key} 可用，因为它运行所在的电脑上没有这个值：在那里用“{command}”输入，再重新打开会话。",
+    "chat.fileNote.keyMissingOptions":
+      "这只生物现在没有 {key} 可用，因为它运行所在的电脑上没有这个值：在“{options}”的选项里再填一次。",
     "chat.fileNote.pluginFailed": "插件“{plugin}”在 {hook} 出错，所以没有起作用。",
     "chat.row.notCompacted": "没有压缩",
     "chat.fileNote.unreadable": "这个会话有一部分无法读取：",
@@ -443,7 +461,7 @@ export default {
     "chat.fileNote.damagedWithOld":
       "このセッションのファイルは破損していました。読み取れた内容と、古いファイルの内容がここにあります。",
     "chat.fileNote.notSaved":
-      "このセッションを保存できませんでした：{error}。KT は自動で再試行します。成功する前にこのセッションか KT を終了すると、最近の会話は失われます。",
+      "このセッションを保存できませんでした：{error}。KT は自動で再試行します。成功する前にこのセッションか KT を終了すると、空きがあれば最近の会話は別のフォルダーに置かれ、次にこのセッションを開くと戻ります。",
     "chat.fileNote.newElsewhere":
       "このクリーチャーのこれまでの会話は別のマシンにあるため、ここで新しい会話を始めました。以前の内容は知りません。",
     "chat.fileNote.newConversation":
@@ -457,6 +475,12 @@ export default {
     "chat.fileNote.folderGone":
       "作業フォルダー {folder} がありません。戻るか別のフォルダーを選ぶまで、このクリーチャーのファイル操作やコマンドは失敗します。",
     "chat.fileNote.mcpMissing": "このクリーチャーは MCP サーバー「{server}」なしで動いています。",
+    "chat.fileNote.keyMissingFile":
+      "このクリーチャーは {key} なしで動いています。動いているコンピューターにその値がありません。{file} に書いてから、セッションを開き直してください。",
+    "chat.fileNote.keyMissingCommand":
+      "このクリーチャーは {key} なしで動いています。動いているコンピューターにその値がありません。そこで「{command}」で入力してから、セッションを開き直してください。",
+    "chat.fileNote.keyMissingOptions":
+      "このクリーチャーは {key} なしで動いています。動いているコンピューターにその値がありません。「{options}」のオプションでもう一度入力してください。",
     "chat.fileNote.pluginFailed":
       "プラグイン「{plugin}」は {hook} で失敗し、そこでは何もしませんでした。",
     "chat.row.notCompacted": "圧縮できませんでした",
@@ -569,7 +593,7 @@ export default {
     "chat.fileNote.damagedWithOld":
       "이 세션의 파일이 손상되었습니다. 읽을 수 있는 내용과 이전 파일의 내용이 여기에 있습니다.",
     "chat.fileNote.notSaved":
-      "이 세션을 저장할 수 없습니다: {error}. KT가 자동으로 다시 시도합니다. 성공하기 전에 이 세션이나 KT를 닫으면 최근 대화가 사라집니다.",
+      "이 세션을 저장할 수 없습니다: {error}. KT가 자동으로 다시 시도합니다. 성공하기 전에 이 세션이나 KT를 닫으면 공간이 있는 한 최근 대화를 다른 폴더에 두었다가 이 세션을 다시 열 때 되돌립니다.",
     "chat.fileNote.newElsewhere":
       "이 크리처의 이전 대화는 다른 컴퓨터에 있어 여기서 새 대화를 시작했습니다. 전에 나눈 이야기는 모릅니다.",
     "chat.fileNote.newConversation":
@@ -583,6 +607,12 @@ export default {
     "chat.fileNote.folderGone":
       "작업 폴더 {folder}이(가) 없습니다. 돌아오거나 다른 폴더를 고를 때까지 이 크리처의 파일 작업과 명령은 실패합니다.",
     "chat.fileNote.mcpMissing": "이 크리처는 MCP 서버 ‘{server}’ 없이 작동합니다.",
+    "chat.fileNote.keyMissingFile":
+      "이 크리처는 {key} 없이 작동합니다. 실행 중인 컴퓨터에 그 값이 없습니다. {file}에 적은 뒤 세션을 다시 여세요.",
+    "chat.fileNote.keyMissingCommand":
+      "이 크리처는 {key} 없이 작동합니다. 실행 중인 컴퓨터에 그 값이 없습니다. 그 컴퓨터에서 ‘{command}’로 입력한 뒤 세션을 다시 여세요.",
+    "chat.fileNote.keyMissingOptions":
+      "이 크리처는 {key} 없이 작동합니다. 실행 중인 컴퓨터에 그 값이 없습니다. ‘{options}’의 옵션에서 다시 입력하세요.",
     "chat.fileNote.pluginFailed":
       "플러그인 ‘{plugin}’이(가) {hook}에서 실패해 그곳에서 아무 일도 하지 않았습니다.",
     "chat.row.notCompacted": "압축하지 못함",
@@ -699,7 +729,7 @@ export default {
     "chat.fileNote.damagedWithOld":
       "Die Datei dieser Sitzung war beschädigt. Was noch lesbar war und was die ältere Datei enthält, ist hier.",
     "chat.fileNote.notSaved":
-      "Diese Sitzung konnte nicht gespeichert werden: {error}. KT versucht es von selbst weiter. Wird die Sitzung oder KT vorher beendet, gehen die letzten Nachrichten verloren.",
+      "Diese Sitzung konnte nicht gespeichert werden: {error}. KT versucht es von selbst weiter. Wird die Sitzung oder KT vorher beendet, liegen die letzten Nachrichten in einem anderen Ordner, sofern dort Platz ist, und sind wieder da, wenn KT die Sitzung öffnet.",
     "chat.fileNote.newElsewhere":
       "Das bisherige Gespräch dieser Kreatur liegt auf einer anderen Maschine, darum hat sie hier ein neues begonnen. Was vorher gesagt wurde, weiß sie nicht.",
     "chat.fileNote.newConversation":
@@ -713,6 +743,12 @@ export default {
     "chat.fileNote.folderGone":
       "Der Arbeitsordner {folder} ist nicht da. Bis er zurück ist oder ein anderer gewählt wird, schlägt fehl, was diese Kreatur mit Dateien oder Befehlen tut.",
     "chat.fileNote.mcpMissing": "Diese Kreatur arbeitet ohne den MCP-Server „{server}“.",
+    "chat.fileNote.keyMissingFile":
+      "Diese Kreatur arbeitet ohne {key}, das auf ihrem Computer nicht vorhanden ist: Trag es in {file} ein und öffne die Sitzung dann neu.",
+    "chat.fileNote.keyMissingCommand":
+      "Diese Kreatur arbeitet ohne {key}, das auf ihrem Computer nicht vorhanden ist: Gib es dort mit „{command}“ ein und öffne die Sitzung dann neu.",
+    "chat.fileNote.keyMissingOptions":
+      "Diese Kreatur arbeitet ohne {key}, das auf ihrem Computer nicht vorhanden ist: Gib es in den Optionen von „{options}“ noch einmal ein.",
     "chat.fileNote.pluginFailed":
       "Das Plugin „{plugin}“ ist in {hook} gescheitert und hat dort nichts getan.",
     "chat.row.notCompacted": "Nicht verdichtet",

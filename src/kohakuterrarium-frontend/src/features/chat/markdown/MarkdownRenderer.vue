@@ -54,7 +54,7 @@ function syncMedia() {
       image.tabIndex = 0
       image.setAttribute("role", "button")
     }
-    hydrateMermaid(rootEl.value)
+    hydrateMermaid(rootEl.value, label("chat.drawing"))
   })
 }
 
@@ -301,7 +301,7 @@ watch([codeLanguages, () => label("chat.copy") + label("chat.openInCanvas"), () 
 // The blocks kept by `incremental` hold diagrams in the old colours.
 const stopThemeWatch = watchPageTheme(globalThis.document, () => {
   incremental.reset()
-  redrawMermaid(rootEl.value)
+  redrawMermaid(rootEl.value, label("chat.drawing"))
 })
 
 onBeforeUnmount(() => {

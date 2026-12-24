@@ -6,13 +6,21 @@ A look is the small dragon girl that stands for a creature or a Gems and acts ou
 | Folder      | What is in it                                                                                                                                                       |
 | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `store/`    | the set (`catalog.js`, fetched after the first screen), what the account has made (`madeLooks.js`), the switch and the sizes (`shown.js`)                           |
-| `own/`      | where a user makes one for a Gems: `useMaker.js` holds the draft, `example/` is what `scripts/looks/example.py` makes                                               |
+| `choose/`   | the choice of a look: `LookChoice.vue` for a Gems, a creature that runs (`askForLook()` opens `CreatureLook.vue`) and one in Studio                                 |
+| `own/`      | where a user makes one: `useMaker.js` holds the draft, `example/` is what `scripts/looks/example.py` makes                                                          |
 | `play/`     | what a figure acts (`situation.js`), when it plays which loop (`tempo.js`), when it notices the pointer (`visit.js`), how many of a crowd move at once (`stage.js`) |
 | `figure/`   | the figure itself, the face for small places, the clock all of them move by; it sleeps until a picture is due                                                       |
 | `chat/`     | the figure leaning on the composer                                                                                                                                  |
 | `graph/`    | the figure on or in a card of the graph                                                                                                                             |
 | `helpers/`  | an axolotl for each sub-agent, a fish for each command in the background                                                                                            |
 | `pictures/` | what `scripts/looks/build.py` makes of the drawings; never edited by hand                                                                                           |
+
+## Who has which
+
+A creature gets one at random (`looks/choice.py`), or what `look:` in its config names. What the user
+chooses for a running one goes before both: `POST /api/sessions/active/{session}/creatures/{creature}/look`
+gives it to the creature on its machine (`terrarium/creature/looks.py`), saves it with the graph and tells
+every window by the event `creature_look`. The look of a Gems is kept with the Gems, and its creature follows.
 
 ## Pictures
 
@@ -60,4 +68,5 @@ Their ids begin with `own-`. `src/kohakuterrarium/looks/made/` reads a zip file 
 what is wrong with them (`faults.py`; the page has the same codes in every language) and draws the same
 kind of pictures as those above. A look in the making is a draft on the server, so the page shows it as it
 will be. The pictures come through the API with the login of the page, one by one when they are first
-drawn. A look that is gone is shown as the plain sign until its Gems has another one.
+drawn. A look that is gone
+is drawn as one of KT's own, always the same for the same id; a Gems gets another one at once.

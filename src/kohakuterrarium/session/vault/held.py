@@ -2,7 +2,8 @@
 
 import threading
 import time
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Mapping
+from dataclasses import dataclass
 from itertools import islice
 from typing import Any, Protocol
 
@@ -39,6 +40,14 @@ _OWN = frozenset(
     {"raw", "name", "dirty", "_writes", "_buffers", "_cached", "_gone"}
     | {"_waiting", "_rows"}
 )
+
+
+@dataclass(frozen=True, slots=True)
+class Waiting:
+    """What is in memory only of one table: its rows, and the keys deleted there."""
+
+    rows: dict[bytes, Any]
+    gone: list[bytes]
 
 
 class ReopenedFile(Protocol):
@@ -234,6 +243,36 @@ class HeldWrites:
             # Whoever makes the last attempt has the tables until it is over.
             pass
 
+    def left(self) -> dict[str, Waiting]:
+        """What still waits of each table, once no further attempts are made."""
+        self.close()
+        if self.failure is None:
+            return {}
+        waiting = {table.name: table.left() for table in self._tables}
+        return {name: one for name, one in waiting.items() if one.rows or one.gone}
+
+    def let_go(self) -> None:
+        """Release the tables without another attempt to write what waits."""
+        for table in self._tables:
+            let_go(table.stand_aside())
+
+    def goes_with(self, waiting: Mapping[str, Waiting]) -> bool:
+        """Whether no other event took the place of one that waited."""
+        for table in self._tables:
+            if table.buffers and table.name in waiting:
+                rows = waiting[table.name].rows
+                there = table.get_many(list(rows))
+                if any(map(_differ, there, rows.values())):
+                    return False
+        return True
+
+    def put_back(self, waiting: Mapping[str, Waiting]) -> None:
+        """Write what :meth:`left` gave; a failure propagates and leaves it waiting."""
+        for table in self._tables:
+            if (one := waiting.get(table.name)) is not None:
+                table.put_back(one)
+        self.commit()
+
     def end(self) -> None:
         """Close for good, before the tables are released."""
         self.close()
@@ -268,6 +307,13 @@ class HeldWrites:
             logger.debug("Session file still cannot be written", error=str(error))
         finally:
             self._attempt.release()
+
+
+def _differ(there: Any, waited: Any) -> bool:
+    """Whether both are events, and not the same one."""
+    if not isinstance(there, dict) or not isinstance(waited, dict):
+        return False
+    return any(there.get(key) != waited.get(key) for key in ("event_id", "type"))
 
 
 def _key(key: Any) -> bytes:
@@ -423,6 +469,23 @@ class HeldTable:
             except Exception as error:
                 # One that was put while the last flush went on is in the file.
                 logger.warning("Row not in memory", table=self.name, error=str(error))
+
+    def left(self) -> Waiting:
+        """What is in memory only; the file is not asked."""
+        aside = isinstance(self.raw, UnopenedTable)
+        rows = self.raw.rows if aside else dict(self._read_waiting())
+        kept = {key: value for key, value in rows.items() if key not in self._gone}
+        return Waiting(kept, list(self._gone))
+
+    def put_back(self, waiting: Waiting) -> None:
+        """Take what another handle of the file had in memory only."""
+        if self._buffers:
+            for key, value in waiting.rows.items():
+                self.put(key, value)
+        elif waiting.rows:
+            self.put_many(list(waiting.rows.items()))
+        for key in waiting.gone:
+            self.delete(key)
 
     def open_again(self, raw: Any) -> None:
         """Go on with ``raw``, a newly opened table, and what waits."""

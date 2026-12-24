@@ -1,8 +1,9 @@
 """Put the packages pinned in ``packaging/bundled-packages.json`` into the source tree.
 
 Run before the wheel or a release tree is built. Each package is fetched at its
-commit and copied to ``src/kohakuterrarium/bundled_packages/<name>/`` without its
-history and tests; ``index.json`` beside them says where each came from.
+commit and packed into ``src/kohakuterrarium/bundled_packages/<name>.zip`` without its
+history and tests; ``index.json`` beside them says where each came from. It is an
+archive because the Android build takes the ``.py`` files out of every folder.
 """
 
 import argparse
@@ -40,7 +41,9 @@ def bundle(pins: dict[str, dict[str, str]], target: Path) -> None:
             shutil.rmtree(target)
         target.mkdir(parents=True)
         for name in pins:
-            shutil.copytree(Path(scratch) / name, target / name, ignore=LEFT_OUT)
+            kept = Path(scratch) / "kept" / name
+            shutil.copytree(Path(scratch) / name, kept, ignore=LEFT_OUT)
+            shutil.make_archive(str(target / name), "zip", kept)
     (target / "index.json").write_text(json.dumps(pins, indent=2), encoding="utf-8")
 
 

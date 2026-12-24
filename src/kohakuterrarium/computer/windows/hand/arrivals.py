@@ -51,6 +51,8 @@ class Arrivals:
     A window of a program outside the group of the hand (a packaged app, a program that
     was running already) is the creature's only when it is certain; else the user's.
     ``DOUBTFUL`` is a window of the creature's program that the user may have opened.
+    ``untouched_s`` tells since when they have pressed nothing, which is enough where the
+    step names the window; else, and without it, moving the mouse counts too.
     """
 
     def __init__(
@@ -58,10 +60,13 @@ class Arrivals:
         api,
         clock: Callable[[], float] = time.monotonic,
         now: Callable[[], float] = time.time,
+        *,
+        untouched_s: Callable[[], float] | None = None,
     ) -> None:
         self._api = api
         self._clock = clock
         self._now = now
+        self._untouched_s = untouched_s or (lambda: api.idle_ms() / 1000)
         self._steps: list[Step] = []
         self._kinds: dict[int, str] = {}
         self._came: dict[int, float] = {}
@@ -197,9 +202,12 @@ class Arrivals:
             return DOUBTFUL
         if step is None:
             return USERS
-        named, untouched = self._is_named(step, main), self._untouched_since(step)
+        since, idle = self._clock() - step.began, self._api.idle_ms() / 1000
         fresh = self._api.started(program) >= step.began_at
-        sure = (named or untouched) if fresh else (named and untouched)
+        if self._is_named(step, main):
+            sure = fresh or self._untouched_s() >= since
+        else:
+            sure = fresh and idle >= since
         return CREATURES if sure else USERS
 
     def _is_of(self, step: Step, program: int) -> bool:
@@ -219,9 +227,6 @@ class Arrivals:
 
     def _may_go_back(self, step: Step, window: int) -> bool:
         return self._clock() - step.gone_back.get(window, self._clock()) < AGAIN_S
-
-    def _untouched_since(self, step: Step) -> bool:
-        return self._api.idle_ms() >= (self._clock() - step.began) * 1000
 
     def _is_named(self, step: Step, window: int) -> bool:
         """Whether the step spoke of the program of the window or of the file in it."""

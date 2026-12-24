@@ -140,6 +140,8 @@ export default defineExtension((kt) => {
 })
 ```
 
+The pieces below that begin with `kt.` stand inside this function.
+
 ### The `kt` handle (passed to `register(kt)`)
 
 | Member | Purpose |
@@ -320,6 +322,7 @@ contributes:
 ```
 
 ```js
+const Pet = { template: `<img src="${kt.assetUrl("pet.png")}" alt="Pet">` }
 kt.registerOverlay("pet", Pet, { anchor: "top-left" })   // options override the manifest
 kt.showOverlay("pet"); kt.hideOverlay("pet"); kt.toggleOverlay("pet")
 kt.isOverlayVisible("pet")  // reactive visibility, including a native window still loading
@@ -747,11 +750,15 @@ ui:
 
 ```js
 // ui/app.js (a classic script)
-const ctx = await kt.ready // { package, id, locale, dark, tokens, subject }
-const data = await kt.api.get("items")       // /api/ext/<package>/items
-const result = await kt.owner.call("reset", {}) // the contribution's owner
-kt.owner.onState((state) => draw(state))
-kt.notify("saved", "success")
+async function start() {
+  const ctx = await kt.ready // { package, id, locale, dark, tokens, subject }
+  const data = await kt.api.get("items") // /api/ext/<package>/items
+  const result = await kt.owner.call("reset", {}) // the contribution's owner
+  const show = (state) => (document.querySelector("#app").textContent = JSON.stringify(state))
+  kt.owner.onState(show)
+  kt.notify("saved", "success")
+}
+start()
 ```
 
 | `window.kt` | Purpose |
@@ -949,8 +956,9 @@ whether it may use them:
 ```python
 from kohakuterrarium.terrarium import host_resources_allowed
 
-if not host_resources_allowed(context):  # ToolContext / PluginContext /
-    raise PermissionError("...")          # bound trigger / Agent
+def use_the_device(context):  # ToolContext / PluginContext / bound trigger / Agent
+    if not host_resources_allowed(context):
+        raise PermissionError("Only an administrator may use the device.")
 ```
 
 The answer comes from the engine's `host_resources` flag

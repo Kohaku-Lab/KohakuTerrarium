@@ -120,6 +120,8 @@ def _kept_on_top_or_out_of_the_way(client, tmp_path, listed, search) -> None:
     mark(saved, hidden=True)
     names, hidden = in_sight()
     assert saved in names and hidden == 1
+    recent = client.get("/api/sidebar").json()["recent"]["sessions"]
+    assert {row["name"] for row in recent} == {saved, "login_1"}
     for view in ("summary", "tree"):
         told = client.get(f"/api/sessions/{saved}/{view}")
         assert told.status_code == 200, told.text
@@ -127,7 +129,8 @@ def _kept_on_top_or_out_of_the_way(client, tmp_path, listed, search) -> None:
     assert in_sight() == (["login_1", "gem_1"], 2)
 
     # Marks go with the session, and are taken off one by one.
-    assert client.delete(f"/api/sessions/{saved}").status_code == 200
+    gone = client.post("/api/sessions/delete", json={"names": [saved]}).json()
+    assert gone["deleted"] == [saved], gone
     kept = {"pinned": ["login_1", "paint_1"], "hidden": ["paint_1"]}
     assert client.get("/api/sessions/marks").json() == kept
     mark("paint_1", hidden=False)

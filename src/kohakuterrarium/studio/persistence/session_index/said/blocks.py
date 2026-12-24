@@ -4,6 +4,8 @@ import math
 import time
 from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass, field
+from functools import partial
+from operator import lt
 from pathlib import Path
 from typing import Any
 
@@ -70,9 +72,8 @@ def read_said(
         for agent in reader.load_meta()["agents"]:
             if reach.over:
                 break
-            rows = reader.items(
-                "events", prefix=f"{agent}:e", after=reach.after.get(agent, "")
-            )
+            is_new = partial(lt, reach.after.get(agent, ""))
+            rows = reader.items("events", prefix=f"{agent}:e", wanted=is_new)
             blocks += _blocks(agent, reach.events(rows, agent))
     return SaidSince(blocks, reach.after, whole=not reach.over)
 

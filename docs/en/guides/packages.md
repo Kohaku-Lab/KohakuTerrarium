@@ -63,6 +63,10 @@ plugins:
     module: my_pack.plugins.my_guard
     class: MyGuard
 
+subagents:
+  - name: mapper               # a SubAgentConfig in the module
+    module: my_pack.subagents.mapper
+
 io:
   - name: mail_input
     module: my_pack.io.mail
@@ -135,6 +139,7 @@ Python modules resolve by dotted path (`my_pack.tools.my_tool:MyTool`). Configs 
 A creature, of this package or of another one, uses what the manifest lists by its `name`
 with `type: package`:
 
+<!-- kt-docs: not run: a package of your own -->
 ```yaml
 # creatures/researcher/config.yaml
 tools:
@@ -283,9 +288,12 @@ class MyProvider(BaseLLMProvider):
   language of the user:
 
   ```python
-  error = LLMNotConfiguredError("my-program is not signed in")
-  error.refusal = {"kind": "sign_in", "command": "my-program login"}
-  raise error
+  from kohakuterrarium.errors import LLMNotConfiguredError
+
+  def not_signed_in():
+      error = LLMNotConfiguredError("my-program is not signed in")
+      error.refusal = {"kind": "sign_in", "command": "my-program login"}
+      return error
   ```
 
   `kind` is `sign_in` (with the `command` to run in a terminal), `program` (it is
@@ -338,7 +346,7 @@ class MyProvider(BaseLLMProvider):
 
 ```bash
 kt install @kt-biome              # newest non-yanked version
-kt install @kt-biome@v1.2.0       # explicit version pin
+kt install @kt-biome@v4.1.0       # explicit version pin
 kt install @myfork/kt-biome       # name restricted to a specific source
 ```
 
@@ -382,6 +390,22 @@ kt install ./my-pack -e
 
 Writes `~/.kohakuterrarium/packages/my-pack.link` pointing at the source directory. Edits in the source are visible immediately, with no re-install needed. Great for iterating during development.
 
+### When something newer is there
+
+Once a day at most, while KT runs, it asks whether your packages are behind: the marketplace for its
+own, the repository for one from a git address. Without an answer nothing is said, and nothing is
+installed by itself. A package that is behind shows it where you meet it:
+
+- **Library** → **Installed**: "0.4.8 is there" in its row, with **Update** beside it.
+- The list of models of a chat and **Settings** → **Models**, at a provider that comes from the
+  package. When it cannot show the provider's own list of models yet, the line says that a
+  newer version may bring it.
+- `kt list` and `kt doctor`, with the command that brings it; **Settings** → **Packages** in ktui.
+
+`kt list` asks nobody and says what is known. For a linked folder (`-e`) KT names the version that is
+out and offers no update, for the folder is yours. One you installed at an exact version says it too;
+**Update** in its row then takes the newest one.
+
 ### Files you changed
 
 **An update keeps them.** A file that the new version did not change stays as you left it. When
@@ -423,6 +447,7 @@ Everything `kt install` / `kt list` do is importable from
 `kohakuterrarium.packages`, a lazy facade, so importing it doesn't
 drag in the marketplace / installer stack until you touch those names.
 
+<!-- kt-docs: not run: installs from the network -->
 ```python
 from kohakuterrarium import packages
 
@@ -432,11 +457,11 @@ from kohakuterrarium import packages
 packages.ensure("@kt-biome")
 
 # Explicit installs (marketplace spec / git address / folder / zip file):
-packages.install_package_spec("@kt-biome@v1.2.0")
+packages.install_package_spec("@kt-biome@v4.1.0")
 packages.install_package("https://github.com/you/my-pack.git")
+packages.update_package("my-pack")        # re-resolve or fast-forward; refuses explicit pins
 packages.install_package("./my-pack", editable=True)
 
-packages.update_package("my-pack")        # re-resolve or fast-forward; refuses explicit pins
 packages.uninstall_package("my-pack")
 
 # Resolution and enumeration:
@@ -489,7 +514,7 @@ kt marketplace reset                         # restore the default-only source l
 | Form | Resolves to |
 |---|---|
 | `@kt-biome` | Newest non-yanked version of `kt-biome` from the first source that lists it, one whose author names your KohakuTerrarium first; when none does, the newest is installed with a note |
-| `@kt-biome@v1.2.0` | Exact version pin (yanked versions allowed for reproducibility) |
+| `@kt-biome@v4.1.0` | Exact version pin (yanked versions allowed for reproducibility) |
 | `@myfork/kt-biome` | `kt-biome` restricted to the source aliased `myfork` |
 
 ### Configuring sources
@@ -536,6 +561,45 @@ kt edit @my-pack/creatures/researcher
 
 Opens `config.yaml` in `$EDITOR` (falls back to `$VISUAL`, then `nano`; Notepad on Windows). For editable installs this edits the source; for regular installs it edits the copy under `~/.kohakuterrarium/packages/`.
 
+## Checking a package
+
+`kt validate` checks a whole package before anybody installs it: that `kohaku.yaml` can be
+read, that each part it lists loads and is what it should be, and that every creature and recipe
+can be built. It asks no model and needs no key.
+
+```bash
+kt validate              # the package in this folder
+kt validate ./my-pack
+```
+
+```text
+kohaku.yaml:14: Class 'MyTol' not found in package my_pack.tools.my_tool; did you mean 'MyTool'?
+creatures/researcher/config.yaml:6: Unknown built-in tool: 'raed'
+my-pack: faults: 2
+```
+
+Each fault is one line, and the exit code is `1`. What works but may surprise, such as a
+skill without a `description`, is a line with `note:` and changes no exit code. The code of
+the package is imported, so check only what you would also install. In a CI:
+
+```yaml
+# .github/workflows/check.yml
+on: [push, pull_request]
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install kohakuterrarium
+      - run: kt validate
+```
+
+A library named in `python_dependencies` has to be installed there as well: `kt install .`
+before the check does that.
+
 ## Publishing
 
 1. Push the repository to any git server and tag a version: `git tag v0.1.0`, then
@@ -559,6 +623,7 @@ kt install @my-pack          # the newest one, and `kt update` works again
 
 When the framework loads a creature, the loader looks up tool/plugin names first in the creature's local config, then in installed packages' manifests. Package-declared tools are surfaced through `type: package` in config:
 
+<!-- kt-docs: not run: a package of your own -->
 ```yaml
 tools:
   - name: my_tool
@@ -567,6 +632,7 @@ tools:
 
 The same goes for I/O and triggers that a package declares:
 
+<!-- kt-docs: needs kt-biome 4.2.0 -->
 ```yaml
 input:
   type: package

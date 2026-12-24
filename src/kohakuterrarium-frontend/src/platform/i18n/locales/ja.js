@@ -557,9 +557,6 @@ export default {
   "chat.toolBatchExpand": "ツールの呼び出しを開く",
   "chat.toolBatchCollapse": "ツールの呼び出しを折りたたむ",
 
-  "chat.cumulativeInputTokens": "累計入力トークン",
-  "chat.cachedInputTokens": "キャッシュ済み入力トークン",
-  "chat.cumulativeOutputTokens": "累計出力トークン",
   "chat.contextTitle": "コンテキスト: {current} / {limit}",
   "chat.skillInstructions": "スキルの指示",
 
@@ -1051,7 +1048,7 @@ export default {
 
   "studio.module.notFound.title": ({ kind, name }) =>
     `${kind}/${name} のワークスペースファイルがありません。`,
-  "studio.module.notFound.hint": "ダッシュボードから作成するか、名前を確認してください。",
+  "studio.module.notFound.hint": "Studio で作成するか、名前を確認してください。",
 
   "studio.module.preview.schemaTitle": "クリーチャーが設定できるオプション",
   "studio.module.preview.usedInTitle": "使用中のクリーチャー",
@@ -1266,7 +1263,7 @@ export default {
   "settings.desc.providers": "モデルの入手元。サブスクリプションと API キー、その使用量。",
   "settings.desc.models": "クリーチャーが使うモデルと、選べるほかのモデル。",
   "settings.desc.mcp":
-    "MCP サーバーは、カレンダーやデータベースなどのツールをクリーチャーに足します。追加したものは次のセッションから使えます。",
+    "MCP サーバーは、カレンダーやデータベースなどのツールをクリーチャーに足します。追加したものは次のメッセージから使えます。",
   "settings.desc.runtime":
     "クリーチャーがいつ確認するか、画面について何を知るか、チームがどこまで増えてよいか。",
   "settings.desc.account": "この KohakuTerrarium に誰がログインできるか。",
@@ -1373,7 +1370,7 @@ export default {
   "shell.tab.closeLeft": "左側のタブを閉じる",
   "shell.tab.closeRight": "右側のタブを閉じる",
   "shell.tab.moveToWindow": "新しいウィンドウに移す",
-  "shell.tab.dashboardLocked": "ダッシュボードのタブは閉じられません",
+  "shell.tab.dashboardLocked": "ラボのタブは閉じられません",
   "shell.tab.suffix.talk": "チャット",
   "shell.tab.suffix.watch": "監視",
   "shell.tab.suffix.creature": "クリーチャー",
@@ -1386,6 +1383,8 @@ export default {
   "shell.stats.storage": "ストレージ",
   "shell.stats.savedSessions": "保存済みセッション",
   "shell.stats.sessionData": "セッションのデータ",
+  "shell.stats.oldFiles": "古い形式のセッションファイル",
+  "shell.stats.searchIndexes": "検索インデックス",
   "shell.stats.generatedMedia": "生成したメディア",
   "shell.stats.totalOnDisk": "ディスク使用量の合計",
   "shell.stats.oldest": "最も古い",

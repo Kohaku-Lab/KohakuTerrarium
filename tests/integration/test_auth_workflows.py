@@ -45,6 +45,7 @@ import json
 import os
 import socket
 import time
+import zipfile
 from pathlib import Path
 from types import SimpleNamespace
 from urllib.parse import parse_qs, unquote, urlsplit
@@ -1520,13 +1521,13 @@ def _a_page_of_another_website_is_let_in(client):
 def _the_creatures_of_the_build_are_there(client, tmp_path) -> None:
     """KT ships kt-biome with one creature; uninstalled, it does not come back."""
     build = tmp_path / "build"
-    general = build / "kt-biome" / "creatures" / "general"
-    general.mkdir(parents=True)
-    (general / "config.yaml").write_text("name: general\n", encoding="utf-8")
-    (build / "kt-biome" / "kohaku.yaml").write_text(
-        "name: kt-biome\nversion: 1.0.0\ncreatures:\n  - name: general\n",
-        encoding="utf-8",
-    )
+    build.mkdir()
+    with zipfile.ZipFile(build / "kt-biome.zip", "w") as archive:
+        archive.writestr("creatures/general/config.yaml", "name: general\n")
+        archive.writestr(
+            "kohaku.yaml",
+            "name: kt-biome\nversion: 1.0.0\ncreatures:\n  - name: general\n",
+        )
     pin = {"repository": "https://x.test/b", "version": "v1.0.0", "commit": "ab"}
     (build / "index.json").write_text(json.dumps({"kt-biome": pin}), encoding="utf-8")
     with pytest.MonkeyPatch.context() as patch:

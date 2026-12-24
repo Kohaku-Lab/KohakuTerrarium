@@ -1,6 +1,6 @@
 ---
 title: 在外面使用
-summary: 用手机或平板使用电脑上的 KT，或让 ChatGPT 这类 agent 使用电脑。开关会打开一个有检查的入口，扫描二维码配对设备，核对数字后允许它。
+summary: 用手机或平板使用电脑上的 KT，或让 ChatGPT 这类 Agent 使用电脑。开关会打开一个有检查的入口，扫描二维码配对设备，核对数字后允许它。
 tags:
   - guides
   - deployment
@@ -11,7 +11,7 @@ tags:
 
 # 在外面使用
 
-这一页说明怎么在手机、平板或另一台电脑上使用你的 KT，以及怎么[让 ChatGPT 这类 agent 使用这台电脑](#让-agent-使用这台电脑)。生物仍在这台电脑上运行；要让生物也在第二台电脑上运行，请看 [Laboratory](laboratory.md)。
+这一页说明怎么在手机、平板或另一台电脑上使用你的 KT，以及怎么[让 ChatGPT 这类 Agent 使用这台电脑](#让-agent-使用这台电脑)。生物仍在这台电脑上运行；要让生物也在第二台电脑上运行，请看 [使用多台机器](laboratory.md)。
 
 在家里走自己的网络，出门在外走 Cloudflare 或 ngrok，见[连接方式](#连接方式)。
 
@@ -27,7 +27,7 @@ tags:
 | 选择另一种连接方式 | 设置 → **手机与远程** | | `kt serve tunnel --way <way>` |
 | 允许新的设备 | 电脑上或配对过的设备上的询问 | | `kt serve tunnel` 的询问 |
 | 查看与删除设备 | 设置 → **手机与远程** → **已配对的设备** | | `kt serve tunnel status`、`kt serve tunnel remove <id>` |
-| 让 ChatGPT 这类 agent 进来、看它做了什么、删除它 | 设置 → **手机与远程** → **agent** | | [`kt mcp-serve`](mcp-server.md) |
+| 让 ChatGPT 这类 Agent 进来、看它做了什么、删除它 | 设置 → **手机与远程** → **Agent** | | [`kt mcp-serve`](mcp-server.md) |
 
 ## 打开
 
@@ -111,7 +111,7 @@ ngrok 的免费方案每月有上限（20,000 个请求和 1 GB），第一次�
 
 设备如果关闭自己正在用的网址，或改用其他方式，就会断开，直到有人再打开。网址关闭时，还开着的页面会说明；只是连接中断时，会自动再连上。
 
-如果 KT 有[用户账户](authentication.md)，会先配对，再登录。
+如果 KT 有[用户账号](authentication.md)，会先配对，再登录。
 
 ## 已配对的设备
 
@@ -119,20 +119,20 @@ ngrok 的免费方案每月有上限（20,000 个请求和 1 GB），第一次�
 
 ## 让 agent 使用这台电脑
 
-ChatGPT、Claude、Claude Code，和其他支持 MCP 的 agent，都能在这台电脑的文件夹里工作：读写文件、执行命令。全部都在 **设置 → 手机与远程 → agent**，不需要终端。
+ChatGPT、Claude、Claude Code，和其他支持 MCP 的 Agent，都能在这台电脑的文件夹里工作：读写文件、执行命令。全部都在 **设置 → 手机与远程 → Agent**，不需要终端。
 
-1. 选一个或多个文件夹。agent 执行的命令也碰得到电脑的其他地方；文件夹是它工作的位置，不是围墙。
-2. 选 agent 怎么连到这台电脑，也就是[连接方式](#连接方式)里能从互联网连进来的那几种。这里没有家庭网络，因为登录需要加密的网址。
-3. 按 **打开**。页面会显示网址，和 ChatGPT、Claude 等 agent 的步骤。
-4. agent 会打开一个有数字的页面，电脑也会显示同一个数字并询问，按 **允许**。每个 agent 只要一次。
+1. 选一个或多个文件夹。Agent 执行的命令也碰得到电脑的其他地方；文件夹是它工作的位置，不是围墙。
+2. 选 Agent 怎么连到这台电脑，也就是[连接方式](#连接方式)里能从互联网连进来的那几种。这里没有家庭网络，因为登录需要加密的网址。
+3. 按 **打开**。页面会显示网址，和 ChatGPT、Claude 等 Agent 的步骤。
+4. Agent 会打开一个有数字的页面，电脑也会显示同一个数字并询问，按 **允许**。每个 Agent 只要一次。
 
 按下 **打开** 或 **显示步骤** 后的 15 分钟内，询问会自动跳出来；之后则列在同一个页面上。一个请求最多等十分钟。
 
-| agent | 怎么进来 |
+| Agent | 怎么进来 |
 |---|---|
-| ChatGPT、claude.ai | 照页面上的步骤贴上网址，再按允许 |
+| ChatGPT、claude.ai | 照页面上的步骤粘贴网址，再按允许 |
 | Claude Code | `claude mcp add --transport http kt <网址>`，再用 `/mcp` 登录 |
-| 不会登录的 agent | **其他 → 生成网址**：专用、含钥匙的网址。拿到这个网址的人就进得来 |
+| 不会登录的 Agent | **其他 → 生成网址**：专用、含钥匙的网址。拿到这个网址的人就进得来 |
 
 你的账号要能加入自己的服务器：
 
@@ -148,20 +148,20 @@ ChatGPT、Claude、Claude Code，和其他支持 MCP 的 agent，都能在这台
 3. 选 **OpenAI 的隧道**，填隧道的代号、密钥，和程序的位置。KT 把密钥存在配置文件夹，不会再显示。然后按 **打开**。
 4. 在 ChatGPT 的 **Connection** 选 **Tunnel**，不用贴网址。
 
-这里没有登录，所以也不会询问：在 OpenAI 能使用这条隧道的人就进得来。ChatGPT 和其他 agent 一样有自己的一行；**移除** 也会关闭隧道。请让页面和 `kt mcp-serve` 各用一条隧道：共用一条时，OpenAI 可能把请求送到[其中任何一边](mcp-server.md#两个程序用同一个网址)，两边都会说明。
+这里没有登录，所以也不会询问：在 OpenAI 能使用这条隧道的人就进得来。ChatGPT 和其他 Agent 一样有自己的一行；**移除** 也会关闭隧道。请让页面和 `kt mcp-serve` 各用一条隧道：共用一条时，OpenAI 可能把请求送到[其中任何一边](mcp-server.md#两个程序用同一个网址)，两边都会说明。
 
-每个允许过的 agent 自己一行，看得到上次使用的时间。**详情** 列出 KT 启动后最近的 50 次调用，还有两个开关：
+每个允许过的 Agent 自己一行，看得到上次使用的时间。**详情** 列出 KT 启动后最近的 50 次调用，还有两个开关：
 
-| 开关 | agent 得到什么 |
+| 开关 | Agent 得到什么 |
 |---|---|
 | **使用屏幕** | 在[电脑操作](computer-use.md)选的地方有自己的桌面 |
 | **管理 KT** | 整个 KT，和管理 KT 的[共生者](symbionts.md)一样：会话、生物，和它们的问题 |
 
-改了之后，要在 ChatGPT 或 Claude 里刷新 KT 的工具，它们不会自己看。**移除** 会立刻把一个 agent 挡在外面，结束它启动的命令，并删除那些命令的结果，要再允许才能回来。**关闭** 会对所有 agent 这样做。
+改了之后，要在 ChatGPT 或 Claude 里刷新 KT 的工具，它们不会自己看。**移除** 会立刻把一个 Agent 挡在外面，结束它启动的命令，并删除那些命令的结果，要再允许才能回来。**关闭** 会对所有 Agent 这样做。
 
-每个 agent 只看得到自己那些命令的结果。别的 agent 的命令，它只看得到现在正在执行的，看不到输出；挡到它时，它可以停掉。使用同一把密钥的脚本算作同一个 agent。
+每个 Agent 只看得到自己那些命令的结果。别的 Agent 的命令，它只看得到现在正在执行的，看不到输出；挡到它时，它可以停掉。使用同一把密钥的脚本算作同一个 Agent。
 
-手机和 agent 是分开的：两边各自打开和关闭。它们可以用同一种连接方式、共用网址，也可以各用一种。agent 碰不到 KT 自己的页面；只开给 agent 的网址，配对过的手机也进不来。
+手机和 Agent 是分开的：两边各自打开和关闭。它们可以用同一种连接方式、共用网址，也可以各用一种。Agent 碰不到 KT 自己的页面；只开给 Agent 的网址，配对过的手机也进不来。
 
 [`kt mcp-serve`](mcp-server.md) 在终端里做同样的事，不需要 KT 服务器。两者用同一份文件夹列表，也可以同时开着，各有自己的网址；同一个固定网址则由先打开的那一个使用。
 
@@ -179,7 +179,7 @@ ChatGPT、Claude、Claude Code，和其他支持 MCP 的 agent，都能在这台
 
 桌面应用没有这种代码：它只响应自己的窗口。
 
-设置了[主机令牌或必须登录的账户](authentication.md)，或按过 **我自己有保护** 之后，网页都不需要代码。
+设置了[主机令牌或必须登录的账号](authentication.md)，或按过 **我自己有保护** 之后，网页都不需要代码。
 
 ## 如何保护
 
@@ -196,7 +196,7 @@ ChatGPT、Claude、Claude Code，和其他支持 MCP 的 agent，都能在这台
 2. 到 [dash.cloudflare.com](https://dash.cloudflare.com) 打开 **Zero Trust**。第一次要取团队名称并选方案；免费方案也会要你填付款资料，但不收费。
 3. **Access controls → Applications → Create new application → Self-hosted and private → Add public hostname**，选 KT 的网址。
 4. 新增一条规则，动作选 **Allow**，对象选 **Emails**，填你自己的邮箱。
-5. 也给 agent 用的话，再打开这个应用：**Edit → Destinations → Manage public paths**，加入 `/agents/*` 和 `/.well-known/*`。这些路径只由 KT 检查；有数字的那个页面仍在登录后面。
+5. 也给 Agent 用的话，再打开这个应用：**Edit → Destinations → Manage public paths**，加入 `/agents/*` 和 `/.well-known/*`。这些路径只由 KT 检查；有数字的那个页面仍在登录后面。
 
 KT 检查自己的网址时认得 Cloudflare 的登录，会让网址继续开着。
 
