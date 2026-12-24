@@ -231,31 +231,46 @@ def test_a_person_works_in_the_page(tmp_path, browser):
             window.wait_for(state="hidden", timeout=SOON)
             assert text_stands() == before
             assert more.evaluate("button => button === document.activeElement")
-        # At the end the last line can be scrolled out from under the window.
-        jump.click()
-        page.wait_for_timeout(500)
-        before = text_stands()
-        more.click()
-        page.locator("[data-test=v2-more-search]").click()
-        over = page.locator("section[data-test=v2-widget-search]")
-        over.wait_for(timeout=SHOWN)
-        page.wait_for_timeout(300)
-        assert text_stands() == before
-        text.hover(position={"x": 20, "y": before[1] - 200})
-        page.mouse.wheel(0, 3000)
-        page.wait_for_timeout(300)
-        edges = [one.bounding_box() for one in (text, over)]
-        assert edges[0]["y"] + edges[0]["height"] <= edges[1]["y"]
-        page.locator("[data-test=v2-window-close]").click()
-        over.wait_for(state="hidden", timeout=SOON)
-        page.wait_for_timeout(300)
-        assert text_stands() == before
+
+        def last_line_comes_out():
+            jump.click()
+            page.wait_for_timeout(500)
+            before = text_stands()
+            more.click()
+            page.locator("[data-test=v2-more-search]").click()
+            over = page.locator("section[data-test=v2-widget-search]")
+            over.wait_for(timeout=SHOWN)
+            page.wait_for_timeout(300)
+            assert text_stands() == before
+            field = page.locator("textarea:visible").last.bounding_box()
+            page.mouse.move(text.bounding_box()["x"] + 20, field["y"] - 120)
+            page.mouse.wheel(0, 3000)
+            page.wait_for_timeout(300)
+            edges = [one.bounding_box() for one in (text, over)]
+            assert edges[0]["y"] + edges[0]["height"] <= edges[1]["y"]
+            page.locator("[data-test=v2-window-close]").click()
+            over.wait_for(state="hidden", timeout=SOON)
+            page.wait_for_timeout(300)
+            assert text_stands() == before
+
+        def letters(button, times=1):
+            page.locator("[data-test=text-size-chat]").click()
+            for _ in range(times):
+                page.locator(f"[data-test=text-size-{button}]").click()
+            page.keyboard.press("Escape")
+
+        # At the end the last line can be scrolled out from under the window, with
+        # large letters too.
+        last_line_comes_out()
+        letters("larger", 3)
+        page.mouse.move(text.bounding_box()["x"] + 20, 200)
+        page.mouse.wheel(0, -300)
+        jump.wait_for(timeout=SHOWN)
+        last_line_comes_out()
+        letters("usual")
         # With smaller letters the lines are short enough to stand beside it.
         page.set_viewport_size({"width": 1450, "height": 560})
-        page.locator("[data-test=text-size-chat]").click()
-        for _ in range(3):
-            page.locator("[data-test=text-size-smaller]").click()
-        page.keyboard.press("Escape")
+        letters("smaller", 3)
         more.click()
         page.locator("[data-test=v2-more-agents]").click()
         window.wait_for(timeout=SHOWN)
@@ -263,10 +278,10 @@ def test_a_person_works_in_the_page(tmp_path, browser):
         lines = page.locator(".kt-conversation-list").last.bounding_box()
         assert lines["x"] + lines["width"] <= window.bounding_box()["x"] + 16
         page.locator("[data-test=v2-window-close]").click()
-        page.locator("[data-test=text-size-chat]").click()
-        page.locator("[data-test=text-size-usual]").click()
-        page.keyboard.press("Escape")
+        letters("usual")
         page.set_viewport_size({"width": 1440, "height": 560})
+        page.wait_for_timeout(300)
+        before = text_stands()
         more.click()
         page.locator("[data-test=v2-more-agents]").click()
         page.locator("[data-test=v2-window-pin]").click()
