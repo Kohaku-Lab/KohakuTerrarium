@@ -21,4 +21,5 @@ work, and what belongs to that kind alone. The built-in parts are in `../builtin
 `execution_mode` says it. `DIRECT`, the default, waits for the result within the turn.
 `BACKGROUND` lets the turn go on, and the result comes as an event. `STATEFUL` is for a tool
 that stays open over several turns. Calls of one answer run at the same time; a tool with
-`is_concurrency_safe = False` runs in the order the model wrote the calls.
+`is_concurrency_safe = False` runs in the order the model wrote the calls. What else a tool
+author has to know is in `../core/tools/README.md`.

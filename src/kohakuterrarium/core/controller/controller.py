@@ -84,6 +84,7 @@ from kohakuterrarium.parsing import (
     ToolCallEvent,
 )
 from kohakuterrarium.parsing.format import BRACKET_FORMAT, XML_FORMAT
+from kohakuterrarium.utils.limits import current_limits
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.text import fault_text
 
@@ -166,6 +167,7 @@ class Controller:
         self.config = config or ControllerConfig()
         self.executor = executor
         self.registry = registry or Registry()
+        self.limits = current_limits()
 
         # Conversation history (with limits from config)
         conv_config = ConversationConfig(
@@ -267,6 +269,11 @@ class Controller:
 
         # Setup system prompt
         self._setup_system_prompt()
+
+    def _settled(self, event: Any) -> Any:
+        """A call of the model as its tool takes it."""
+        folder = self.executor.working_folder if self.executor else None
+        return settled_call(event, self.registry, folder)
 
     def _get_parser(self) -> StreamParser:
         """Build a parser from the registry's current callable surface."""
@@ -426,7 +433,8 @@ class Controller:
     def _chat_with_recovery(
         self, messages: list[dict], **kwargs: Any
     ) -> AsyncIterator[str]:
-        """Bind this controller's output router to its model request."""
+        """Bind this controller's output router and limits to its model request."""
+        kwargs["limits"] = self.limits
         kwargs["media_session_path"] = self.media_session_path or getattr(
             self.session_store, "path", None
         )
@@ -524,7 +532,7 @@ class Controller:
                 raw=call.arguments,
                 fault=call.fault,
             )
-            pending_native_events.append(settled_call(event, self.registry))
+            pending_native_events.append(self._settled(event))
         if calls:
             append_kwargs["tool_calls"] = [call.announced() for call in calls]
 
@@ -613,9 +621,9 @@ class Controller:
                             elif isinstance(event, ToolCallEvent):
                                 calls += 1
                                 reports.finish()
-                                yield settled_call(event, self.registry)
+                                yield self._settled(event)
                             elif isinstance(event, SubAgentCallEvent):
-                                yield settled_call(event, self.registry)
+                                yield self._settled(event)
                             else:
                                 yield event
                         await self._report_open_call(reports, progress, calls)
@@ -632,7 +640,7 @@ class Controller:
                     assistant_content += text
                     yield result_event
                 elif isinstance(event, ToolCallEvent | SubAgentCallEvent):
-                    yield settled_call(event, self.registry)
+                    yield self._settled(event)
                 else:
                     yield event
 

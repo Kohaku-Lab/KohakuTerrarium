@@ -4942,7 +4942,7 @@ const _chatStoreOptions = {
           tc.llm_name = data.llm_name || tc.llm_name || ""
           tc.model = data.model || tc.model || ""
         }
-        const payload = toolResultPayload(data.result || data.output || data.detail || "", data)
+        const payload = toolResultPayload(data.result || (data.output ?? data.detail) || "", data)
         tc.result = payload.result
         tc.resultParts = payload.resultParts
         tc.resultMeta = payload.resultMeta
@@ -4981,7 +4981,7 @@ const _chatStoreOptions = {
           tc.model = data.model || tc.model || ""
         }
         const payload = toolResultPayload(
-          resultWithError(data.result, data) || data.detail || "",
+          resultWithError(data.result || data.output, data) || data.detail || "",
           data,
         )
         tc.result = payload.result

@@ -80,7 +80,8 @@ _WRITE = "It writes the whole file: use edit or multi_edit to change a part of o
 _RUN = (
     "It runs in the working folder: begin with a change of folder, or give full paths"
 )
-_FOLDERS = ("cwd", "workdir", "working_directory", "working_dir", "directory")
+# Names of the folder a command should run in.
+FOLDERS = ("cwd", "workdir", "working_directory", "working_dir", "directory")
 
 # Arguments a tool does not have and may not pass over, because it would do
 # something else than was meant; with what to do instead.
@@ -89,8 +90,8 @@ MEANS_MORE: dict[str, dict[str, str]] = {
         ("append", "mode", "old", "old_string", "old_str", "diff", "patch", "edits"),
         _WRITE,
     ),
-    "bash": dict.fromkeys(_FOLDERS, _RUN),
-    "python": dict.fromkeys(_FOLDERS, _RUN),
+    "bash": dict.fromkeys(FOLDERS, _RUN),
+    "python": dict.fromkeys(FOLDERS, _RUN),
 }
 
 # Values of these that ask for nothing else than what the tool does.
