@@ -1127,7 +1127,7 @@ export default {
   "settings.desc.sites": "Maschinen, die mit diesem Labor verbunden sind.",
   "settings.desc.software": "Version, Updates, Installation und Diagnose.",
   "settings.desc.storage": "Was KohakuTerrarium auf der Festplatte ablegt.",
-  "settings.nav.search": "Einstellungen durchsuchen",
+  "settings.nav.search": "Einstellung suchen",
   "settings.nav.empty": "Keine passenden Einstellungen.",
   "settings.appearance.look": "Aussehen",
   "settings.appearance.display": "Anzeige",

@@ -13,7 +13,10 @@
     for (; e && e !== document.body; e = e.parentElement) yield e
   }
   const hidden = (e) => [...up(e)].some((x) => style(x).visibility === "hidden" || +style(x).opacity < 0.05)
+  const isSign = (e) => /(^|\s)i-carbon-/.test(e.getAttribute("class") || "")
+  // A sign is drawn as a filled box and covers nothing but its own lines.
   const solid = (e) => {
+    if (isSign(e)) return false
     const color = style(e).backgroundColor
     return !/^rgba|\//.test(color) || parseFloat(color.match(/([\d.]+)\)$/)[1]) > 0.85
   }
@@ -32,6 +35,15 @@
     return { left, top, right, bottom }
   }
 
+  // Whether nothing solid lies over `e` at a point.
+  const seen = (e, x, y) => {
+    for (const over of document.elementsFromPoint(x, y)) {
+      if (over === e || over.contains(e) || e.contains(over)) return true
+      if (solid(over)) return false
+    }
+    return false
+  }
+
   const marks = []
   const mark = (e, r, says) => {
     const box = shown(e, r)
@@ -40,13 +52,7 @@
       faults.add(`out of the window: ${says} ${name(e)}`)
       return
     }
-    for (const over of document.elementsFromPoint((box.left + box.right) / 2, (box.top + box.bottom) / 2)) {
-      if (over === e || over.contains(e) || e.contains(over)) {
-        marks.push({ e, box, says })
-        return
-      }
-      if (solid(over)) return
-    }
+    if (seen(e, (box.left + box.right) / 2, (box.top + box.bottom) / 2)) marks.push({ e, box, says })
   }
 
   // A sign that lets clicks through is seen all the same.
@@ -60,7 +66,7 @@
     const c = style(e)
     const size = parseFloat(c.fontSize)
     if (r.width < 1 || r.height < 1 || r.bottom < 0 || r.top > H) continue
-    if (/(^|\s)i-carbon-/.test(e.getAttribute("class") || "") && r.width < 48) mark(e, r, "sign")
+    if (isSign(e) && r.width < 48) mark(e, r, "sign")
 
     const typed = e.tagName === "INPUT" && /^(text|search|password|number|url)$/.test(e.type)
     const field = typed ? e.value || e.placeholder : ""
@@ -81,16 +87,17 @@
       if (size < 11 && !hidden(e) && !e.closest("[aria-hidden=true]")) faults.add(`${size} px: ${words} ${name(e)}`)
     }
   }
-  touchable.remove()
-
   marks.forEach((a, i) => {
     for (const b of marks.slice(i + 1)) {
       if (a.e.contains(b.e) || b.e.contains(a.e)) continue
-      const wide = Math.min(a.box.right, b.box.right) - Math.max(a.box.left, b.box.left)
-      const high = Math.min(a.box.bottom, b.box.bottom) - Math.max(a.box.top, b.box.top)
-      if (wide > 2 && high > 3) faults.add(`on each other: ${a.says} ${name(a.e)} and ${b.says} ${name(b.e)}`)
+      const [left, right] = [Math.max(a.box.left, b.box.left), Math.min(a.box.right, b.box.right)]
+      const [top, bottom] = [Math.max(a.box.top, b.box.top), Math.min(a.box.bottom, b.box.bottom)]
+      if (right - left <= 2 || bottom - top <= 3) continue
+      const both = [a.e, b.e].every((e) => seen(e, (left + right) / 2, (top + bottom) / 2))
+      if (both) faults.add(`on each other: ${a.says} ${name(a.e)} and ${b.says} ${name(b.e)}`)
     }
   })
+  touchable.remove()
 
   const page = document.scrollingElement
   if (page.scrollWidth > W + 1) faults.add(`the page is ${page.scrollWidth} px wide in a window of ${W}`)

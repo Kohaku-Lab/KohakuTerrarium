@@ -649,7 +649,7 @@ export default {
     "library.tab.installed": "Installiert",
     "library.tab.modules": "Module",
     "library.tab.pearls": "Perlen",
-    "library.search.pearls": "Nach Name, Projekt oder Kreatur suchen…",
+    "library.search.pearls": "Name, Projekt oder Kreatur…",
     "library.search.modules": "Module suchen…",
     "library.search.modulesN": ({ n }) => `${n} ${n === 1 ? "Modul" : "Module"} durchsuchen…`,
     "library.search.browse": "Marktplatz durchsuchen…",
