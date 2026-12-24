@@ -9,7 +9,7 @@ import os
 import re
 import shutil
 import threading
-from contextlib import asynccontextmanager, suppress
+from contextlib import asynccontextmanager, closing, suppress
 from pathlib import Path
 
 import httpx
@@ -27,6 +27,7 @@ from kohakuterrarium.api.routes.sessions_v2.creatures import pearls as creature_
 from kohakuterrarium.bootstrap import agent_init, llm as bootstrap_llm
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.core.conversation.continuation import persist_branch_view
+from kohakuterrarium.core.slips.saved import saved_rows
 from kohakuterrarium.llm.base import NativeToolCall
 from kohakuterrarium.llm.media.reference import DELETED_PICTURE
 from kohakuterrarium.session.artifact_sync import receive
@@ -580,6 +581,62 @@ async def test_a_deleted_pearl_stays_away_wherever_its_session_goes_on(
             await wait_until_true(said_by_any, left)
             reader.read()
         await wait_until_true(said, left)
+
+
+@pytest.mark.parametrize("away", [True, False], ids=["it was away", "asked at once"])
+@pytest.mark.parametrize("before", ["deletion_in", "delete_files"])
+async def test_a_session_that_stops_while_its_pearl_is_deleted_loses_it_too(
+    tmp_path, monkeypatch, away, before
+):
+    """Its machine stops it before the deletion is recorded, or before the file goes."""
+    async with host_and_worker(tmp_path, monkeypatch) as one, _library(one) as http:
+        made = await lifecycle.start_creature(
+            one.service, config=AgentConfig(name="far"), on_node="w1"
+        )
+        session, far = made.session_id, made.creatures[0]["creature_id"]
+        ids = {}
+        for title in ("Old", "Kept"):
+            kept = await one.service.make_pearl(
+                far, kind="doc", title=title, content=f"# {title}"
+            )
+            ids[title] = kept["pearl_id"]
+        store = one.engine.get_creature(far).agent.session_store
+        path, folder = Path(store.path), store.artifacts_dir
+        copy = one.sessions / "mirror" / f"{session}.artifacts"
+        await wait_until(lambda: texts(copy) == {"# Old", "# Kept"})
+        run = store.run
+
+        async def stops_first(fn, *args, **kwargs):
+            if fn.__name__ == before:
+                store.run = run
+                await stop_session(
+                    LocalTerrariumService(one.engine), session_id=session
+                )
+            return await run(fn, *args, **kwargs)
+
+        store.run = stops_first
+        if away:
+            await one.leave()
+        gone = await http.delete(f"/api/pearls/{session}/far/{ids['Old']}")
+        assert gone.json() == {"node": "w1" if away else "", "node_waits": away}
+        if away:
+            await one.come_back()
+        gone_everywhere = [{"# Kept"}] * 2
+        await wait_until(
+            lambda: [texts(folder), texts(copy)] == gone_everywhere, timeout=10
+        )
+        await same_records(one.sessions / "mirror" / path.name, path)
+        with closing(SessionStore.open_readonly(path)) as saved:
+            deleted = [
+                event
+                for event in saved.get_events("far")
+                if event.get("change") == {"kind": "deleted"}
+            ]
+            (slip,) = saved_rows(saved, "far")
+        assert [event["pearl_id"] for event in deleted] == [ids["Old"]]
+        assert ids["Old"] in slip["slip_text"]
+        found = await http.get("/api/pearls", params={"refresh": True})
+        assert [row["title"] for row in found.json()["pearls"]] == ["Kept"]
 
 
 def recorded(path: Path) -> list[tuple]:

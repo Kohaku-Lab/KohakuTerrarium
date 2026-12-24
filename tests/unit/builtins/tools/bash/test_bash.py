@@ -29,6 +29,9 @@ def _capture_output_files(monkeypatch, tmp_path):
     return paths
 
 
+# The launcher of a virtual environment puts its program into a job that lets go.
+PYTHON = Path(getattr(sys, "_base_executable", sys.executable)).as_posix()
+
 # Starts a program and ends before it, so nothing alive says who started that.
 LEAVE_ONE = """
 import subprocess, sys
@@ -60,16 +63,14 @@ async def test_a_stop_ends_what_the_command_started_and_only_a_stop(
     if name == "bash" and bash_module._resolve_shell_executable("sh") is None:
         pytest.skip("POSIX shell is unavailable")
     (tmp_path / "leave.py").write_text(LEAVE_ONE, encoding="utf-8")
-    # The launcher of a virtual environment puts its program into a job that lets go.
-    python = Path(getattr(sys, "_base_executable", sys.executable)).as_posix()
     if name == "bash":
-        command = f"'{python}' leave.py {asks} > log" + (
+        command = f"'{PYTHON}' leave.py {asks} > log" + (
             "; sleep 60" if stopped else ""
         )
         args = {"command": command, "type": "sh"}
     else:
         run = "import subprocess, sys, time\n"
-        start = [python, "leave.py", asks]
+        start = [PYTHON, "leave.py", asks]
         run += f"subprocess.run({start!r}, stdout=open('log', 'w'))\n"
         args = {"code": run + ("time.sleep(60)" if stopped else "")}
     executor = Executor()
@@ -98,6 +99,73 @@ def _runs(process: psutil.Process) -> bool:
         return process.is_running() and process.status() != psutil.STATUS_ZOMBIE
     except psutil.NoSuchProcess:
         return False
+
+
+@pytest.fixture
+def typed():
+    """What stands in KT's own input, which stays open: the keys of a person."""
+    read, write = os.pipe()
+    kept = os.dup(0)
+    os.dup2(read, 0)
+    os.write(write, b"typed")
+    yield lambda: os.read(read, 5)
+    os.dup2(kept, 0)
+    for end in (read, write, kept):
+        os.close(end)
+
+
+# How rg decides to search its input and not the folder.
+SEARCHED = """
+import os, stat, sys
+kind = os.fstat(0).st_mode
+print(stat.S_ISREG(kind) or stat.S_ISFIFO(kind), repr(sys.stdin.read()))
+"""
+
+
+@pytest.mark.parametrize("name", ["bash", "python"])
+async def test_a_command_reads_nothing_and_leaves_the_input_of_kt(
+    tmp_path, typed, name
+):
+    if name == "bash" and bash_module._resolve_shell_executable("sh") is None:
+        pytest.skip("POSIX shell is unavailable")
+    (tmp_path / "look.py").write_text(SEARCHED, encoding="utf-8")
+    python = Path(sys.executable).as_posix()
+    call = {"command": f"'{python}' look.py", "type": "sh", "code": SEARCHED}
+    executor = Executor()
+    executor._working_dir = tmp_path
+    executor.register_tool(ShellTool(ToolConfig(timeout=20)))
+    executor.register_tool(PythonTool(ToolConfig(timeout=20)))
+    result = await executor.wait_for(await executor.submit(name, call))
+    assert (result.error, result.output.strip()) == (None, "False ''")
+    assert typed() == b"typed"
+
+
+@pytest.mark.skipif(
+    bash_module._resolve_shell_executable("sh") is None,
+    reason="POSIX shell is unavailable",
+)
+@pytest.mark.parametrize(
+    ("command", "told"),
+    [
+        ("cat", True),
+        ("grep word", True),
+        (f"'{PYTHON}'", True),
+        ("printf 'name? '; read name", True),
+        ("printf 'done\\n'; read name", False),
+        ("mkdir new", False),
+        ("echo pear | grep apple", False),
+    ],
+)
+async def test_a_command_that_waits_for_input_ends_and_its_result_tells_why(
+    tmp_path, typed, command, told
+):
+    executor = Executor()
+    executor._working_dir = tmp_path
+    executor.register_tool(ShellTool(ToolConfig(timeout=20)))
+    job = await executor.submit("bash", {"command": command, "type": "sh"})
+    result = await executor.wait_for(job)
+    assert result.exit_code != -1
+    assert ("no input" in result.output) is told
 
 
 class TestBashOutputFileLifecycle:

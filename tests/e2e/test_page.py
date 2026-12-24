@@ -6,6 +6,7 @@ an answer about a picture, allows one change to a file and denies another,
 loads the page again, types while the connection ends, and goes on after the
 server was killed and started once more. Every message arrives, and once; one
 typed into a page that closes while it still connects waits there to be sent.
+A window opened over the conversation moves none of its lines, until it is pinned.
 A tab in the background goes over to the session its own was joined to. They
 find the session again by words of it.
 
@@ -197,6 +198,50 @@ def test_a_person_works_in_the_page(tmp_path, browser):
         words = [*WORDS, *CUT, *CUT_AT_WORK, *LATER, *KEPT]
         return re.findall("|".join(map(re.escape, words)), found)
 
+    def text_stands():
+        """Width, height and place of the messages, and where they are scrolled to."""
+        return page.locator(".kt-conversation-list").last.evaluate(
+            "list => [list.offsetWidth, list.offsetHeight, list.getBoundingClientRect().top]"
+        )
+
+    def a_window_lies_over_the_text():
+        """Opened, closed by Esc and pinned while a person reads further up."""
+        window = page.locator("section[data-test=v2-widget-agents]")
+        more = page.locator("[data-test=v2-dock-more]")
+        jump = page.locator("[data-test=jump-to-latest]")
+        whole = page.viewport_size
+        for width in (1100, 1600):
+            page.set_viewport_size({"width": width, "height": 560})
+            page.locator(".kt-conversation-list").last.hover()
+            page.mouse.wheel(0, -300)
+            jump.wait_for(timeout=SHOWN)
+            page.wait_for_timeout(300)
+            before = text_stands()
+            more.click()
+            page.locator("[data-test=v2-more-agents]").click()
+            window.wait_for(timeout=SHOWN)
+            page.wait_for_timeout(300)
+            assert text_stands() == before, "the text wrapped anew or moved"
+            # Playwright refuses a click on what something else lies over.
+            jump.click(trial=True)
+            page.locator("textarea:visible").last.click(trial=True)
+            page.locator("[data-test=v2-window-close]").hover()
+            page.keyboard.press("Escape")
+            window.wait_for(state="hidden", timeout=SOON)
+            assert text_stands() == before
+            assert more.evaluate("button => button === document.activeElement")
+        more.click()
+        page.locator("[data-test=v2-more-agents]").click()
+        page.locator("[data-test=v2-window-pin]").click()
+        beside = page.locator("[data-test=v2-side-unpin]")
+        beside.wait_for(timeout=SHOWN)
+        assert text_stands()[0] < before[0]
+        page.reload()
+        beside.wait_for(timeout=SHOWN)
+        beside.click()
+        page.locator("[data-test=v2-window-close]").click()
+        page.set_viewport_size(whole)
+
     def shows_the_plan():
         """The picture of the first message is drawn, from a file of the session."""
         plan = page.locator("img[src*='/artifacts/given_images/']")
@@ -281,6 +326,7 @@ def test_a_person_works_in_the_page(tmp_path, browser):
         shows(KEPT[1])
         assert not unsent.count()
         assert talk() == [*WORDS, *CUT, *CUT_AT_WORK, *LATER, *KEPT]
+        a_window_lies_over_the_text()
 
         # What another session does shows at once in the lists of every page, though
         # none of them has it open.

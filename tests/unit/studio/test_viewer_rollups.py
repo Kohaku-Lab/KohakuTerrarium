@@ -1,31 +1,34 @@
 """Unit tests for :mod:`kohakuterrarium.studio.persistence.viewer.rollups`."""
 
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.store.events.tally import TurnTally
 from kohakuterrarium.studio.persistence.viewer.rollups import (
-    ERROR_EVENT_TYPES,
     _as_float,
     _as_int,
-    _creature_total_usage,
     _empty_aggregate,
     _empty_row,
-    _event_turn_index,
-    _event_failed,
     _is_subagent_token_event,
     _subagent_failed,
     _subagent_label,
     _subagent_name_from_event,
-    _touch_time,
     _usage_from_event,
     _usage_has_value,
     _with_usage_fallback,
+    Usage,
     aggregate_turn_rollups,
-    derive_own_turns_from_events,
+    creature_total_usage,
+    derive_own_turns,
     derive_subagent_turns_from_events,
-    derive_turns_from_events,
     graph_total_usage,
     list_agent_namespaces,
     rollups_or_derived,
+    turn_rows,
 )
+
+
+def _used(events):
+    return Usage(events, TurnTally.of(events))
+
 
 # ── small helpers ────────────────────────────────────────────────
 
@@ -54,20 +57,6 @@ class TestAsFloat:
         assert _as_float("bad") is None
 
 
-class TestEventTurnIndex:
-    def test_turn_index_field(self):
-        assert _event_turn_index({"turn_index": 5}) == 5
-
-    def test_spawned_in_turn_fallback(self):
-        assert _event_turn_index({"spawned_in_turn": 3}) == 3
-
-    def test_no_field(self):
-        assert _event_turn_index({}) is None
-
-    def test_zero_ignored(self):
-        assert _event_turn_index({"turn_index": 0}) is None
-
-
 # ── row helpers ──────────────────────────────────────────────────
 
 
@@ -78,21 +67,6 @@ class TestEmptyRow:
         assert row["turn_index"] == 5
         assert row["tokens_in"] == 0
         assert row["has_error"] is False
-
-
-class TestTouchTime:
-    def test_updates_started_and_ended(self):
-        row = _empty_row("a", 1)
-        _touch_time(row, {"ts": 100.0})
-        _touch_time(row, {"ts": 50.0})
-        _touch_time(row, {"ts": 200.0})
-        assert row["started_at"] == 50.0
-        assert row["ended_at"] == 200.0
-
-    def test_no_ts_ignored(self):
-        row = _empty_row("a", 1)
-        _touch_time(row, {})
-        assert row["started_at"] is None
 
 
 # ── _usage_from_event / _usage_has_value ────────────────────────
@@ -198,35 +172,6 @@ class TestSubagentHelpers:
         assert _subagent_name_from_event({}) == "subagent"
 
 
-# ── ERROR_EVENT_TYPES ──────────────────────────────────────────
-
-
-class TestErrorEventTypes:
-    def test_known(self):
-        assert "tool_error" in ERROR_EVENT_TYPES
-        assert "subagent_error" in ERROR_EVENT_TYPES
-        assert "processing_error" in ERROR_EVENT_TYPES
-
-
-class TestEventFailed:
-    def test_tool_result_error(self):
-        assert _event_failed({"type": "tool_result", "error": "boom"})
-
-    def test_nonzero_exit_codes(self):
-        assert _event_failed({"type": "tool_result", "exit_code": 2})
-        assert _event_failed({"type": "tool_result", "exit_code": "1"})
-
-    def test_successful_tool_results(self):
-        assert not _event_failed({"type": "tool_result", "exit_code": 0})
-        assert not _event_failed({"type": "tool_result", "exit_code": None})
-        assert not _event_failed({"type": "tool_result", "error": ""})
-
-    def test_terminal_failure_flags(self):
-        assert _event_failed({"type": "tool_result", "success": False})
-        assert _event_failed({"type": "tool_result", "interrupted": True})
-        assert _event_failed({"type": "tool_result", "final_state": "cancelled"})
-
-
 # ── _empty_aggregate ───────────────────────────────────────────
 
 
@@ -238,7 +183,7 @@ class TestEmptyAggregate:
         assert a["tokens_in"] == 0
 
 
-# ── derive_own_turns_from_events ───────────────────────────────
+# ── derive_own_turns ───────────────────────────────
 
 
 class TestDeriveOwnTurns:
@@ -251,7 +196,7 @@ class TestDeriveOwnTurns:
                 "completion_tokens": 4,
             }
         ]
-        rows = derive_own_turns_from_events(events, "alice")
+        rows = derive_own_turns(_used(events), "alice")
         assert len(rows) == 1
         assert rows[0]["tokens_in"] == 10
         assert rows[0]["tokens_out"] == 4
@@ -265,7 +210,7 @@ class TestDeriveOwnTurns:
                 "completion_tokens": 2,
             }
         ]
-        rows = derive_own_turns_from_events(events, "alice")
+        rows = derive_own_turns(_used(events), "alice")
         assert rows[0]["tokens_in"] == 5
 
     def test_tool_call_count(self):
@@ -273,29 +218,29 @@ class TestDeriveOwnTurns:
             {"type": "tool_call", "turn_index": 1, "name": "bash"},
             {"type": "tool_call", "turn_index": 1, "name": "ls"},
         ]
-        rows = derive_own_turns_from_events(events, "alice")
+        rows = derive_own_turns(_used(events), "alice")
         assert rows[0]["tool_calls"] == 2
 
     def test_error_event_marks_error(self):
         events = [{"type": "tool_error", "turn_index": 1}]
-        rows = derive_own_turns_from_events(events, "alice")
+        rows = derive_own_turns(_used(events), "alice")
         assert rows[0]["has_error"] is True
 
     def test_failed_tool_result_marks_error(self):
         events = [
             {"type": "tool_result", "turn_index": 1, "error": "boom", "exit_code": 1}
         ]
-        rows = derive_own_turns_from_events(events, "alice")
+        rows = derive_own_turns(_used(events), "alice")
         assert rows[0]["has_error"] is True
 
     def test_compact_marks_compacted(self):
         events = [{"type": "compact_complete", "turn_index": 1}]
-        rows = derive_own_turns_from_events(events, "alice")
+        rows = derive_own_turns(_used(events), "alice")
         assert rows[0]["compacted"] is True
 
     def test_no_turn_index_ignored(self):
         events = [{"type": "token_usage"}]
-        assert derive_own_turns_from_events(events, "alice") == []
+        assert derive_own_turns(_used(events), "alice") == []
 
 
 # ── derive_subagent_turns_from_events ──────────────────────────
@@ -366,7 +311,7 @@ class TestDeriveSubagentTurns:
         assert rows == []
 
 
-# ── derive_turns_from_events ────────────────────────────────────
+# ── turn_rows ────────────────────────────────────
 
 
 class TestDeriveTurnsFromEvents:
@@ -387,7 +332,7 @@ class TestDeriveTurnsFromEvents:
                 "completion_tokens": 2,
             },
         ]
-        rows = derive_turns_from_events(events, "alice")
+        rows = turn_rows("alice", _used(events), [])
         assert len(rows) == 1
         # 10 + 5 = 15.
         assert rows[0]["tokens_in"] == 15
@@ -680,7 +625,7 @@ class TestSubagentMergeBranches:
         assert rows[0]["job_id"] == "j1"
 
     def test_subagent_only_turn_creates_a_merged_row(self):
-        # derive_turns_from_events with ONLY a sub-agent event (no parent
+        # turn_rows with ONLY a sub-agent event (no parent
         # turn_token_usage) — _merge_subagents must synthesise an empty
         # parent row for that turn and fold the sub-agent tokens in.
         events = [
@@ -693,7 +638,7 @@ class TestSubagentMergeBranches:
                 "completion_tokens": 1,
             }
         ]
-        rows = derive_turns_from_events(events, "alice")
+        rows = turn_rows("alice", _used(events), [])
         assert len(rows) == 1
         assert rows[0]["turn_index"] == 3
         assert rows[0]["tokens_in"] == 9
@@ -720,7 +665,7 @@ class TestSubagentMergeBranches:
                 "completion_tokens": 1,
             },
         ]
-        rows = derive_turns_from_events(events, "alice")
+        rows = turn_rows("alice", _used(events), [])
         row = rows[0]
         # The sub-agent's earlier ts widened the window back to 50.0.
         assert row["started_at"] == 50.0
@@ -743,7 +688,7 @@ class TestSubagentMergeBranches:
                 "completion_tokens": 0,
             },
         ]
-        rows = derive_turns_from_events(events, "alice")
+        rows = turn_rows("alice", _used(events), [])
         # The failed sub-agent propagates has_error onto its parent turn.
         assert rows[0]["has_error"] is True
 
@@ -865,7 +810,7 @@ class TestCreatureTotalUsage:
             },
             {"type": "turn_token_usage", "prompt_tokens": 50, "completion_tokens": 20},
         ]
-        u = _creature_total_usage(events, [])
+        u = creature_total_usage(events, [])
         assert u["tokens_in"] == 150
         assert u["tokens_out"] == 60
 
@@ -887,7 +832,7 @@ class TestCreatureTotalUsage:
             },
             {"type": "token_usage", "prompt_tokens": 20, "completion_tokens": 5},
         ]
-        u = _creature_total_usage(events, [])
+        u = creature_total_usage(events, [])
         # turn 1 uses turn_token_usage (30/10); turn-less uses token_usage
         # (20/5) since no turn_token_usage there.
         assert u["tokens_in"] == 50
@@ -914,7 +859,7 @@ class TestCreatureTotalUsage:
                 "total_tokens": 80,
             },
         ]
-        u = _creature_total_usage(events, [])
+        u = creature_total_usage(events, [])
         assert u["tokens_in"] == 48
         assert u["tokens_out"] == 32
 
@@ -928,7 +873,7 @@ class TestCreatureTotalUsage:
             }
         ]
         rollups = [{"turn_index": 1, "cost_usd": 0.05}]
-        u = _creature_total_usage(events, rollups)
+        u = creature_total_usage(events, rollups)
         assert u["cost_usd"] == 0.07
 
 
@@ -956,27 +901,6 @@ class TestGraphTotalUsage:
             s.close()
 
 
-# ── _own_rollups_or_derived: stored-rollup short-circuit ───────
-
-
-class TestOwnRollupsOrDerived:
-    def test_stored_rollup_short_circuits_event_derivation(self, tmp_path):
-        from kohakuterrarium.studio.persistence.viewer.rollups import (
-            _own_rollups_or_derived,
-        )
-
-        s = SessionStore(str(tmp_path / "s.kohakutr"))
-        try:
-            # A persisted rollup row exists — _own_rollups_or_derived
-            # must return it directly without re-deriving from events.
-            s.save_turn_rollup("alice", 1, {"tokens_in": 42, "tokens_out": 7})
-            rows = _own_rollups_or_derived(s, "alice")
-            assert len(rows) == 1
-            assert rows[0]["tokens_in"] == 42
-        finally:
-            s.close()
-
-
 def test_what_a_new_branch_repeats_is_counted_once():
     failed = {"type": "subagent_result", "name": "explore", "error": "x"}
     rows = [
@@ -985,7 +909,7 @@ def test_what_a_new_branch_repeats_is_counted_once():
     ]
     again = [{**row, "carried": True, "ts": 3.0} for row in rows]
     again[1].pop("tokens_in")
-    once, twice = (derive_turns_from_events(e, "a") for e in (rows, [*rows, *again]))
+    once, twice = (turn_rows("a", _used(e), []) for e in (rows, [*rows, *again]))
     assert twice == once
     assert (once[0]["tool_calls"], once[0]["tokens_in"]) == (1, 5)
     assert len(once[0]["subagent_breakdown"]) == 1

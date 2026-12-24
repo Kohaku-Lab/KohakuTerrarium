@@ -67,7 +67,7 @@ src/kohakuterrarium-frontend/src/
 負責，元件在第一次使用時才載入：
 
 - `TABS`：工作階段的一整頁。
-- `WIDGETS`：工具列的浮動小工具；釘住後佔滿側邊檢視。
+- `WIDGETS`：工具列的視窗，浮在聊天上；釘住後放在側邊檢視。
 - `SIDES`：聊天旁邊的檢視。
 
 `provideSessionV2` 把工作階段的 context (`features/session/model/sessionContext.js`) 交給每個部分：instance、目前頁面，以及打開
