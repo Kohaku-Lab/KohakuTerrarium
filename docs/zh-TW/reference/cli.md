@@ -601,7 +601,7 @@ kt embedding <session> [--provider ...] [--model ...] [--dimensions N]
 
 | 旗標 | 型別 | 預設 | 說明 |
 |---|---|---|---|
-| `--provider` | `auto\|model2vec\|sentence-transformer\|api` | `auto` | Auto 優先用 jina-v5-nano。 |
+| `--provider` | `auto\|model2vec\|sentence-transformer\|api` | `auto` | `auto` 是 `model2vec`，沒有它時用 `sentence-transformer`。 |
 | `--model` | str | 視 provider 而定 | 該 provider 對應的 model，含別名如 `@tiny`、`@best`、`@multilingual-best`。 |
 | `--dimensions` | int |（無）| Matryoshka 截斷 (較短的向量)。 |
 
