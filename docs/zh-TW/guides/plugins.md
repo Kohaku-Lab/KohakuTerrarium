@@ -303,7 +303,7 @@ class TokenAccountant(BasePlugin):
 | `ui.view` | 外掛 | `contribute_tools` | 代理提出對網頁某個檢視的修改，由你套用。見[參考](../reference/builtin-plugins.md#uiview)。 |
 | `computer` | 外掛 | `contribute_tools`、`contribute_user_commands`、`get_tool_visibility`、`runtime_services`、`get_prompt_content`、`pre_llm_call` | 預設開啟；在設定裡開啟一個地方之前什麼都不顯示。給生物工作用的桌面。見[電腦操作](computer-use.md)。 |
 | `browser` | 外掛 | `contribute_tools`、`runtime_services`、`pre_tool_execute`、`get_prompt_content` | 給生物用的瀏覽器。見[瀏覽器](browser.md)。 |
-| `goal` | 外掛 | `contribute_user_commands`、`get_prompt_content` | `/goal`：跨越許多輪的任務。KT 會自己加入。見 [Goal](goal.md)。 |
+| `goal` | 外掛 | `contribute_user_commands`、`get_prompt_content` | `/goal`：跨越許多輪的任務。KT 會自己加入。見 [驅力與 /goal](goal.md)。 |
 | `gems` | 外掛 | `contribute_tools`、`get_tool_visibility`、`get_prompt_content` | 讓生物成為 [Gems](gems.md) 的部分。KT 會自己加入。 |
 | `auto-compact` | 外掛包 |（無）| 展開為 `compact.auto`。唯一的內建執行期外掛包。 |
 

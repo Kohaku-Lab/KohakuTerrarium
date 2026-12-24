@@ -1,5 +1,5 @@
 ---
-title: Web Chat goals and skill discovery
+title: Slash commands in the web chat
 summary: "Commands and skills in the chat of the web page: the / menu, what a typed command does, /goal and /btw."
 tags:
   - guides
@@ -7,7 +7,7 @@ tags:
   - commands
 ---
 
-# Web Chat goals and skill discovery
+# Slash commands in the web chat
 
 Type `/` at the start of an empty Web Chat composer to open the live command and skill menu for the selected creature. Continue typing to filter by name. Use Up/Down to move, Enter or Tab to select, Escape to close, or click an item.
 

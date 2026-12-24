@@ -20,7 +20,6 @@ from collections.abc import Callable
 from dataclasses import asdict
 from typing import TYPE_CHECKING, Any
 
-from kohakutui import THEMES
 from kohakutui.ui import Picker
 
 from kohakuterrarium.builtins.ktui.config import (
@@ -35,7 +34,7 @@ from kohakuterrarium.builtins.ktui.config_edit import (
     provider_rows,
 )
 from kohakuterrarium.builtins.ktui.format import one_line
-from kohakuterrarium.builtins.ktui.frame.look import paint
+from kohakuterrarium.builtins.ktui.frame.look import CHOICES, paint
 from kohakuterrarium.builtins.ktui.models.items import model_id
 from kohakuterrarium.builtins.ktui.models.picker import ModelPicker
 from kohakuterrarium.builtins.ktui.models.sources import LocalModels, source_for
@@ -138,7 +137,13 @@ class Settings:
                 config.renderer,
                 say("inline · hybrid (inline, panels full screen) · fullscreen"),
             ),
-            _choice(say("Theme"), "theme", list(THEMES), config.theme, ""),
+            _choice(
+                say("Theme"),
+                "theme",
+                CHOICES,
+                config.theme,
+                say("auto follows the terminal"),
+            ),
             _choice(
                 say("Language"),
                 "language",
@@ -542,9 +547,12 @@ class Settings:
     async def choose_theme(self, name: str) -> None:
         if not name:
             current = self.shell.config.theme
-            items = [{"label": t, "value": t, "current": t == current} for t in THEMES]
+            items = [
+                {"label": option_name("theme", t), "value": t, "current": t == current}
+                for t in CHOICES
+            ]
             name = await self.shell.panel(Picker(items=items, title=say("Theme"))) or ""
-        if name not in THEMES:
+        if name not in CHOICES:
             if name:
                 self.shell.app.notify(
                     say("unknown theme {name}", name=repr(name)), "error"
@@ -553,7 +561,9 @@ class Settings:
         paint(self.shell.app, name)
         self.shell.config.theme = name
         self.shell.config.save()
-        self.shell.app.notify(say("theme: {name}", name=name), "success")
+        self.shell.app.notify(
+            say("theme: {name}", name=option_name("theme", name)), "success"
+        )
 
     def choose_language(self, language: str) -> None:
         """Everything said from now on is in ``language``."""

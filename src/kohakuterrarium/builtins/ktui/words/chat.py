@@ -1011,13 +1011,6 @@ WORDS = {
         "폴더 {folder}가 이 컴퓨터에 없습니다(!는 여기서 실행됨)",
         "der Ordner {folder} ist nicht auf diesem Computer, auf dem ! läuft",
     ),
-    "folder": (
-        "資料夾",
-        "文件夹",
-        "フォルダー",
-        "폴더",
-        "Ordner",
-    ),
     "history of {name} not read: {why}": (
         "{name} 的歷史讀取失敗：{why}",
         "{name} 的历史读取失败：{why}",

@@ -1,4 +1,4 @@
-"""Goal creation modal and graph-member helpers for the TUI drive panel."""
+"""The modal of a new drive and graph-member helpers for the TUI drive panel."""
 
 from typing import Any
 
@@ -11,7 +11,7 @@ from textual.widgets import Input, Label
 
 
 class GoalCreateModal(ModalScreen[str | None]):
-    """Collect the objective for a new manual goal."""
+    """Collect the objective for a new manual drive."""
 
     DEFAULT_CSS = """
     GoalCreateModal { align: center middle; }
@@ -30,7 +30,7 @@ class GoalCreateModal(ModalScreen[str | None]):
     def compose(self) -> ComposeResult:
         with Vertical(id="goal-create-box"):
             yield Label(
-                f"New goal for {escape(self._creature_label)} "
+                f"New drive for {escape(self._creature_label)} "
                 "(manual autonomy; resume wakes the next turn)"
             )
             yield Input(placeholder="objective…", id="goal-create-input")

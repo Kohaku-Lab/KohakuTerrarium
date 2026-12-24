@@ -1,6 +1,6 @@
 ---
 title: Recovering Drive identity after a session stop
-summary: What Drives and goals keep when a session is stopped, and how to give an orphaned goal back to its creature.
+summary: What Drives keep when a session is stopped, and how to give an orphaned Drive back to its creature.
 tags:
   - guides
   - drive
@@ -29,7 +29,7 @@ topology change is reported explicitly; retry stopping or explicitly restart the
 session after addressing that failure. Interrupted turns are not rolled back, and
 Drive recovery retains its at-least-once delivery semantics.
 
-## Orphaned goals
+## Orphaned Drives
 
 Resume does not guess which creature owns an orphaned Drive. A displayed owner-to-assignee arrow is not an identity migration log.
 Matching names alone is insufficient, especially when several creatures share
@@ -62,12 +62,12 @@ fields in one transaction, fences obsolete deliveries with a new lifecycle epoch
 and records an audit entry. It preserves status and status reason, creator, and
 origin scope. Repeating a completed repair makes no further record changes.
 
-Blocked and paused goals remain blocked and paused. Review their prior attempts
+Blocked and paused Drives remain blocked and paused. Review their prior attempts
 before explicitly resuming them through the normal Drive controls: delivery is
 at least once, and an admitted attempt may already have performed side effects.
-The utility does not start an engine or execute a goal.
+The utility does not start an engine or execute a Drive.
 
-Terminal goals, missing targets, conflicting scopes/assignments, and mappings
+Terminal Drives, missing targets, conflicting scopes/assignments, and mappings
 whose old creature still exists are rejected. A legacy session without a manifest
 must first be restored **as a copy**, with Drive delivery disabled; stop it to
 persist its current manifest. Then verify the mapping again.

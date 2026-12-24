@@ -140,7 +140,7 @@ kt run my-creature --mode ktui         # 從 kt run 啟動，結果相同
 | `/agents` | 生物、子代理、作業與等待核准的事。 |
 | `/config` | 設定。 |
 | `/setup`、`/login <provider>` | 連接模型；登入供應商。連接模型前送出的訊息會等著；若你先離開，恢復工作階段時它會標示為「未傳送」。 |
-| `/theme`、`/renderer` | 顏色與版面，會記住。 |
+| `/theme`、`/renderer` | 顏色與版面，會記住。`/theme auto` 跟著終端機。 |
 | `/new` | 用另一隻生物或一個團隊開始新的工作階段。 |
 | `/resume` | 繼續另一個已儲存的工作階段。 |
 | `/rename <title>`、`/export [md\|html\|jsonl] [path]` | 為工作階段命名；把對話寫成檔案。 |
@@ -155,6 +155,13 @@ kt run my-creature --mode ktui         # 從 kt run 啟動，結果相同
 
 ktui 使用[這台電腦的語言](../reference/builtins.md#使用者命令)。要選另一種，請到設定頁面的**外觀** → **語言**：English、繁體中文、简体中文、日本語、Deutsch 或 한국어。
 整個畫面立刻改變，名稱與網頁相同。
+
+## 顏色與終端機
+
+ktui 一開始的主題是 `auto`：終端機是深色就用深色，淺色就用淺色；在 Windows 上是深色。用 `/theme` 選了別的，就固定用那一個。
+
+- **ssh 與 tmux** 不用設定。選取的文字會到你面前這台電腦的剪貼簿，只要它的終端機肯收（OSC 52）；在 tmux 裡也會進 tmux 的緩衝區。
+- **GNU screen** 在中文、日文、韓文環境下把線條和圓點算成兩格寬。請在 `~/.screenrc` 加上 `cjkwidth off`；ktui 在那裡啟動時也會提醒。
 
 ## 存在哪裡
 

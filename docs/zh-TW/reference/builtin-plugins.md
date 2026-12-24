@@ -29,7 +29,7 @@ KohakuTerrarium 附帶以下執行期外掛。它們在框架裡沒有任何特�
 | [`ui.view`](#uiview) | 50 | `contribute_tools` | 加入 `adjust_view`：agent 提出檢視修改，由使用者套用（渲染器 `kt.view`）。預設關閉。 |
 | [`browser`](#browser) | 0 | `contribute_tools`、`runtime_services`、`pre_tool_execute`、`get_prompt_content`、`on_disable` | 由六個 `browser_*` 工具驅動的互動式 Chromium。 |
 | [`computer`](#computer) | 0 | `contribute_tools`、`runtime_services`、`pre_llm_call`、`get_prompt_content`、`get_tool_visibility` | 生物自己的桌面，以 `computer_look` 與 `computer_do` 操作。 |
-| `goal` | 50 | `contribute_user_commands`、`get_prompt_content` | `/goal`：生物會跨越許多輪持續進行的事。見 [Goal](../guides/goal.md)。 |
+| `goal` | 50 | `contribute_user_commands`、`get_prompt_content` | `/goal`：生物會跨越許多輪持續進行的事。見 [驅力與 /goal](../guides/goal.md)。 |
 | `gems` | 40 | `contribute_tools`、`get_prompt_content`、`get_tool_visibility` | [Gems](../guides/gems.md) 的工具（`kt_*`）與提示詞。由 KT server 為 Gems 開啟；在其他生物裡不增加任何東西。 |
 
 `pre_*` hook 由 priority 低的先執行。上面的順序是預設的註冊順序。
@@ -307,7 +307,7 @@ Persistent 模式：agent 會跨回合持續處理任務直到完成，而不是
   是否完成。它沒有呼叫工具就回答，之後就不再排任何東西，直到下一個回合。
   它繼續做事的話，那段工作結束時會再問一次。
 - **中斷**：中斷 agent 會暫停模式，外掛結束的回合也一樣（見 [`repeat_guard`](#repeat_guard)）。待觸發的喚醒會保留，但在使用者下一則訊息
-  之前不會觸發；下一則訊息會恢復模式。這與 [goal](../guides/goal.md) 的規則相同。
+  之前不會觸發；下一則訊息會恢復模式。這與 [Drive](../guides/goal.md) 的規則相同。
 - **Resume**：resume 之後模式維持原狀。session 關閉期間到期的喚醒，會在 agent
   開始執行後觸發，訊息中會寫明逾期多久。
 

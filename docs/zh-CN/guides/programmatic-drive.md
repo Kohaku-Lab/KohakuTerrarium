@@ -18,7 +18,7 @@ tags:
 
 如果你只想要概念，先读
 [概念 / Drive](../concepts/multi-agent/drive.md)。如果你想要 `/goal`，那是
-建在这里一切之上的一个组合——见 [Goal](goal.md)。
+建在这里一切之上的一个组合——见 [驱力与 /goal](goal.md)。
 
 ## 引擎的运行时
 
@@ -302,7 +302,7 @@ resume 时，在生物通过 [恢复屏障](../concepts/multi-agent/drive.md)
 ## 延伸阅读
 
 - [Drive 概念](../concepts/multi-agent/drive.md)：这套 API 背后的模型。
-- [Goal](goal.md)：`/goal` 作为 Drive 之上的选用组合。
+- [驱力与 /goal](goal.md)：`/goal` 作为 Drive 之上的选用组合。
 - [配置参考](../reference/configuration.md)：`DriveRuntimeConfig` 字段、
   `drive-settings.yaml` 与 `drive_registrations:` manifest 槽位。
 - [Terrariums](terrariums.md)：托管 Drive 运行时的引擎。

@@ -17,7 +17,10 @@ from pathlib import Path
 from kohakutui import App
 from kohakutui.ui import Card, Confirm, Picker, Prompt
 
+from kohakuterrarium.builtins.ktui.config import KtuiConfig
 from kohakuterrarium.builtins.ktui.format import literal, one_line, size_text
+from kohakuterrarium.builtins.ktui.frame import ground
+from kohakuterrarium.builtins.ktui.frame.look import paint
 from kohakuterrarium.builtins.ktui.server_login import WHY_SECONDS, sign_in
 from kohakuterrarium.builtins.ktui.servers import (
     delete_session,
@@ -302,6 +305,16 @@ async def _running(app: App, value: str, name: str) -> tuple[str, str] | str | N
     return None
 
 
+async def _opened(app: App | None) -> App:
+    """The terminal, or ``app``, started in the theme ktui has."""
+    await asyncio.to_thread(ground.ask)
+    app = app or App(mode="inline", interrupt="event")
+    app.start()
+    tell(app)
+    paint(app, KtuiConfig.load().theme)
+    return app
+
+
 async def launch(
     url: str | None = None, app: App | None = None
 ) -> tuple[str, str] | None:
@@ -313,9 +326,7 @@ async def launch(
     running, runnables = await asyncio.gather(
         running_everywhere(url), asyncio.to_thread(_runnable_items)
     )
-    app = app or App(mode="inline", interrupt="event")
-    app.start()
-    tell(app)
+    app = await _opened(app)
     if why:
         app.notify(why, "warning", ttl=WHY_SECONDS)
     try:
@@ -354,9 +365,7 @@ async def pick_running(
     url: str, sessions: list[dict], app: App | None = None
 ) -> tuple[str, str] | None:
     """One of ``sessions`` as its server and id, or None; ``url`` is the server named first."""
-    app = app or App(mode="inline", interrupt="event")
-    app.start()
-    tell(app)
+    app = await _opened(app)
     try:
         picked = await _picker(
             app, _running_items(sessions), say("Attach · {url}", url=url)
