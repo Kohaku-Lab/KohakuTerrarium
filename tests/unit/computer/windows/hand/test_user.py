@@ -119,3 +119,25 @@ def test_a_script_that_calls_up_a_window_of_the_user(api, was_put_away):
     # put away again only if it was; one that was open is never minimised
     assert api.is_minimised(5) == was_put_away
     assert api.front_window == (1 if was_put_away else 5)
+
+
+def test_the_front_goes_back_when_a_menu_of_a_running_program_closes(api):
+    """The popup of a menu comes to the front before Windows says whose it is."""
+    arrivals = Arrivals(api)
+    desk = desk_of(api, arrivals)
+    guard = FrontGuard(api, desk)
+    api.files[20], api.began[20] = "C:/Notepad.exe", float("inf")
+    step = arrivals.begin("notepad notes.txt")
+    api.open(5, "notes.txt - Notepad", (100, 50, 90, 70), 20)
+    desk.windows()
+    arrivals.end(step)
+    # the click on the menu is a step of its own, a while later
+    arrivals.begin()
+    api.began[20], api.may_set_front = 0.0, 0
+    popup = api.open(6, "", (100, 50, 9, 9), 20)
+    api.front_window = 6
+    guard.look()
+    popup.owner, api.front_window = 5, 5
+    # the closed menu is hidden, not gone
+    api.order.remove(6)
+    assert guard.look() and api.front_window == 1

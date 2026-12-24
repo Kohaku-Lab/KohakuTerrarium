@@ -75,6 +75,13 @@ class WindowsDesk:
     def just_came(self, window: int) -> bool:
         return self._arrivals.just_came(window)
 
+    def is_unfinished(self, window: int) -> bool:
+        """Whether it has no title, and a program with a window on the desk made it."""
+        if self._api.title(window):
+            return False
+        programs = {self._api.process_of(w) for w in self._order if self.is_own(w)}
+        return self._api.process_of(window) in programs
+
     def was_put_away(self, window: int) -> bool:
         return self._arrivals.was_put_away(window)
 

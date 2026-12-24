@@ -35,7 +35,8 @@ class FrontGuard:
             self._desk.belongs(front) and not self._goes_with_the_users(front)
         )
         if not ours or self._is_wanted(front):
-            self._users = front
+            if self._is_wanted(front) or not self._desk.is_unfinished(front):
+                self._users = front
             return False
         if self._api.bring_front(self._users):
             return True
