@@ -324,13 +324,13 @@ Resume 依儲存工作階段執行 singleflight：兩個瀏覽器同時要求時
 ## 中斷與恢復的工作流
 
 ```bash
-kt run @kt-biome/creatures/swe
-# 工作中... 然後在閒置時連按兩次 Ctrl+C (或 Ctrl+D / /exit)
+kt-ui @kt-biome/creatures/swe
+# 工作中... 然後輸入 /exit，或在沒有東西執行時按兩次 Ctrl+C
 # 之後：
 kt resume --last
 ```
 
-Rich CLI 模式下，Ctrl+C 會中斷進行中的輪次；閒置時連按兩次 Ctrl+C (或 Ctrl+D / `/exit`) 會優雅退出、flush session store、印出恢復提示。被強制砍掉 (SIGKILL) 會跳過最後的 flush，但因為寫入是 append-only，最近的狀態大多還是在磁碟上。
+在 [ktui](ktui.md) 裡，按兩次 Esc 會停止正在執行的這一輪，按一次 Ctrl+C 也會。離開時會儲存工作階段，並印出恢復它的指令。被強制結束 (SIGKILL) 時會跳過最後一次儲存，但事件是發生時就寫入的，幾乎都已經在磁碟上。
 
 ## 複製或封存工作階段
 

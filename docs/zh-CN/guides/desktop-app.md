@@ -13,7 +13,7 @@ tags:
 
 | | 已安装的应用 | `kt app` |
 |---|---|---|
-| 获取方式 | 发布页面的 `.msi` / `.exe`（Windows）、`.dmg`（macOS）、`.AppImage` / `.deb` / `.rpm`（Linux） | `pip install kohakuterrarium` |
+| 获取方式 | 发布页面的 `.msi` / `.exe`（Windows）、`.dmg`（macOS）、`.AppImage` / `.deb` / `.rpm`（Linux） | `pip install "kohakuterrarium[desktop]"` |
 | 窗口 | Tauri（系统 webview） | pywebview |
 | Python | 随应用打包 | 你自己的解释器 |
 | 更新 | 通过启动器的更新流程安装新版本，无需重装（[应用更新](app-update.md)） | `pip install -U` |

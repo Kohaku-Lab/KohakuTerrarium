@@ -61,6 +61,6 @@ tags:
 
 ## 延伸阅读
 
-- [设置](configuration.md)：浏览供应商的模型、preset、通过 Codex 使用 GPT-6。
+- [设置](configuration.md)：浏览供应商的模型、通过 Codex 使用 GPT-6。
 - [费用](cost.md)：一个会话花了多少，以及怎么少花一点。
-- [设置参考](../reference/configuration.md)：供应商与 preset 的每个字段。
+- [设置参考](../reference/configuration.md)：供应商与模型的每个字段。
