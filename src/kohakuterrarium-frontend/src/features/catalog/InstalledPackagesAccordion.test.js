@@ -101,3 +101,39 @@ it("a linked folder opens in Studio, a package in the packages folder shows its 
   await sections[1].find("[data-test=open-studio]").trigger("click")
   expect(list.emitted("open-studio")).toEqual([[PACKAGES[1]]])
 })
+
+it("shows what was just installed open, and starts its creatures and terrariums", async () => {
+  const pack = {
+    name: "letters",
+    version: "1.0.0",
+    path: "/kt/packages/letters",
+    creatures: ["週報", { name: "kid", path: "crew/kid" }, {}],
+    terrariums: [{ name: "team" }],
+    tools: [{ name: "this_week" }],
+  }
+  const Fold = { props: ["name"], template: "<section><slot name='title' /><slot /></section>" }
+  const list = mount(InstalledPackagesAccordion, {
+    props: { packages: [], marketplaceByName: () => null, updatingSet: new Set() },
+    global: {
+      stubs: {
+        "el-collapse": {
+          props: ["modelValue"],
+          template: "<div :data-open='modelValue.join()'><slot /></div>",
+        },
+        "el-collapse-item": Fold,
+      },
+    },
+  })
+  await list.setProps({ fresh: "letters" })
+  await list.setProps({ packages: [...PACKAGES, pack] })
+  expect(list.find("[data-open]").attributes("data-open")).toBe("/kt/packages/letters")
+
+  for (const button of list.findAll("[data-test^=package-run-]")) await button.trigger("click")
+  expect(list.emitted("run").flat()).toEqual([
+    { mode: "creature", config: "@letters/creatures/週報" },
+    { mode: "creature", config: "@letters/crew/kid" },
+    { mode: "terrarium", config: "@letters/terrariums/team" },
+  ])
+  await list.setProps({ elsewhere: true })
+  expect(list.find("[data-test^=package-run-]").exists()).toBe(false)
+})

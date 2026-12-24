@@ -5,8 +5,11 @@
 
       <div>
         <label class="block kt-text-micro uppercase tracking-wider text-warm-500 mb-1">{{ t("library.source.label") }}</label>
-        <el-input v-model="source" data-control="source.address" size="small" placeholder="@kt-biome  •  https://github.com/owner/repo.git  •  /path/to/pack" @keydown.enter="onInstall" />
-        <p class="kt-text-caption text-warm-500 mt-1 font-mono">{{ t("library.source.detected", { kind: detectedKind ? t(`library.source.kind.${detectedKind}`) : "—" }) }}</p>
+        <div class="flex items-center gap-2">
+          <el-input v-model="source" data-control="source.address" size="small" placeholder="@kt-biome  •  https://github.com/owner/repo.git  •  /path/to/pack" @keydown.enter="onInstall" />
+          <el-button size="small" data-test="source-browse" @click="choosing = true"><span class="i-carbon-folder kt-text-body mr-1" />{{ t("lab.new.browse") }}</el-button>
+        </div>
+        <p v-if="detectedKind" class="kt-text-caption text-warm-500 mt-1 font-mono">{{ t("library.source.detected", { kind: t(`library.source.kind.${detectedKind}`) }) }}</p>
       </div>
 
       <div>
@@ -35,6 +38,8 @@
       </section>
     </div>
 
+    <DirectoryPickerDialog v-model="choosing" :initial-path="detectedKind === 'path' ? source : ''" :on-node="onNode" @pick="source = $event" />
+
     <template #footer>
       <el-button v-if="phase === 'success'" size="small" @click="onClose">{{ t("library.close") }}</el-button>
       <template v-else>
@@ -51,6 +56,7 @@
 <script setup>
 import { computed, ref, watch } from "vue"
 
+import DirectoryPickerDialog from "@/design/folders/DirectoryPickerDialog.vue"
 import { saidOfService } from "@/features/chat/message/row/refusedTool.js"
 import { useI18n } from "@/platform/i18n/i18n"
 import { marketplaceAPI } from "@/features/catalog/store/marketplaceApi"
@@ -65,6 +71,7 @@ const emit = defineEmits(["close", "installed"])
 const SPEC_FORMS = "@name, @name@v1.2.0, @source/name"
 const { t } = useI18n()
 const source = ref("")
+const choosing = ref(false)
 const nameOverride = ref("")
 const editable = ref(false)
 const phase = ref("idle") // idle | installing | success | error
