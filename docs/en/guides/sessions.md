@@ -619,6 +619,10 @@ On a computer that has neither, the session opens all the same. The creature the
 without the value, and a line in the chat names it and says where to give it: the config
 file, `kt config key set` with the name in that line, or the options of the plugin.
 
+Deleting a session also takes its values out of the key store, unless another session
+in a folder that KT lists still needs them. A copy that you keep elsewhere, such as a
+backup, then lacks them and asks as described above.
+
 A file saved by an earlier KT may still hold such values. Every view and every export of
 KT leaves them out. The file itself is cleaned when KT opens the session to go on with
 it; the untouched file of an older format, and a file you copy by hand before that, still

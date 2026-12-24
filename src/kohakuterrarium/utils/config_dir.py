@@ -128,6 +128,12 @@ def saved_sessions_dir() -> Path:
     return coerce_fs_path(explicit) if explicit else config_dir() / "sessions"
 
 
+def saved_sessions_dirs() -> list[Path]:
+    """Return where sessions are saved: the folder of KT itself and that of each account."""
+    accounts = sorted((config_path() / "users").glob("*/sessions"))
+    return [saved_sessions_dir(), *accounts]
+
+
 def config_dir() -> Path:
     """Return the user config directory, created if it doesn't exist."""
     path = config_path()
@@ -151,6 +157,7 @@ __all__ = [
     "for_strangers",
     "own_home",
     "saved_sessions_dir",
+    "saved_sessions_dirs",
     "server_run_dir",
     "speaks_from",
     "to_run",

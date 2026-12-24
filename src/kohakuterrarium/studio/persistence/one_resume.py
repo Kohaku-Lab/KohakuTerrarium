@@ -122,8 +122,7 @@ async def one_resume(*paths: str | Path) -> AsyncIterator[bool]:
     Gives whether another one had to end first: what was read of the sessions before
     may not hold any more. A step inside of a turn may ask for the same files again.
     """
-    held = {key for turn in _mine.get() if not turn.over for key in turn.files}
-    keys = sorted({session_key(path) for path in paths} - held)
+    keys = sorted({session_key(path) for path in paths} - _held_already())
     if not keys:
         yield False
         return
@@ -142,6 +141,11 @@ async def one_resume(*paths: str | Path) -> AsyncIterator[bool]:
             await stack.enter_async_context(file.turn(tell))
         with progress_sink(report), _as_mine(dict(zip(keys, files, strict=True))):
             yield waited
+
+
+def _held_already() -> set[str]:
+    """The files of the turns that the running code is a part of."""
+    return {key for turn in _mine.get() if not turn.over for key in turn.files}
 
 
 @contextmanager
@@ -207,9 +211,10 @@ async def giving_way(work: Coroutine[Any, Any, T]) -> T:
 async def one_deletion(*paths: str | Path) -> AsyncIterator[None]:
     """Hold the sessions of ``paths`` to delete them; their resumes give way.
 
-    One that does not end within :data:`CLEAR_UP_SECONDS` is waited for no longer.
+    One that does not end within :data:`CLEAR_UP_SECONDS` is waited for no longer. A
+    step inside of a turn may ask for the same files again.
     """
-    keys = sorted({session_key(path) for path in paths})
+    keys = sorted({session_key(path) for path in paths} - _held_already())
     files = {key: _files.setdefault(key, FileResumes()) for key in keys}
     for one in files.values():
         one.deletions += 1
