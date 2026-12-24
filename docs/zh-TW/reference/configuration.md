@@ -529,6 +529,7 @@ output_wiring:
 | `command` | str |（無）| stdio 執行檔。 |
 | `args` | list[str] | `[]` | stdio 參數。 |
 | `env` | dict[str,str] | `{}` | stdio 環境變數。 |
+| `cwd` | str | 工作資料夾 | stdio 伺服器執行的資料夾；相對路徑從工作資料夾算起。 |
 | `url` | str |（無）| `streamable_http`、`http` 或 `sse` transport 的 URL。 |
 | `headers` | dict[str,str] | `{}` | 送到 `url` 的 HTTP header，例如 `Authorization`。 |
 | `connect_timeout` | float | 不限 | 連線最多花幾秒。 |
@@ -1174,6 +1175,7 @@ presets:
 | `command` | str |（無）| stdio 執行檔。 |
 | `args` | list[str] | `[]` | stdio 參數。 |
 | `env` | dict[str,str] | `{}` | stdio 環境變數。 |
+| `cwd` | str | 工作資料夾 | stdio 伺服器執行的資料夾；相對路徑從工作資料夾算起。 |
 | `url` | str |（無）| `streamable_http`、`http` 或 `sse` transport 的 URL。 |
 | `headers` | dict[str,str] | `{}` | 送到 `url` 的 HTTP header，例如 `Authorization`。 |
 | `connect_timeout` | float | 不限 | 連線最多花幾秒。 |

@@ -59,7 +59,7 @@ class TestUnusableResponses:
         assert "switch to another model" in str(error)
         assert provider.last_tool_calls == []
         assert provider.last_assistant_extra_fields == {}
-        assert provider.last_usage["output_tokens"] == 5
+        assert provider.lost_usage[-1]["output_tokens"] == 5
         assert len(wire) == 1
 
     @pytest.mark.parametrize(

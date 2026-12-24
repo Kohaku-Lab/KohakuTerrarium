@@ -31,6 +31,8 @@ def refusal_of_server(name: str, exc: BaseException) -> Refusal | None:
         return Refusal("away", service)
     if status is not None and status >= 400:
         return Refusal("no_server", service)
+    if isinstance(exc, MCPTimeoutError) and not exc.url:
+        return Refusal("starting", service)
     if isinstance(exc, MCPTimeoutError) or isinstance(
         cause, (httpx.TimeoutException, httpx.RemoteProtocolError)
     ):

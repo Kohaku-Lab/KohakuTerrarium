@@ -20,7 +20,8 @@
 <script setup>
 import { inject, onBeforeUnmount, onMounted, ref } from "vue"
 
-import { hudRows, formatTokens, sessionsToFetch } from "@/ext/hud/hudModel"
+import { formatTokens } from "@/design/format/usage"
+import { hudRows, sessionsToFetch } from "@/ext/hud/hudModel"
 import { OVERLAY_MODE_INJECT_KEY } from "@/ext/sdk/keys"
 import { openSessionScope } from "@/features/attention/attentionNavigation"
 import { sessionAPI } from "@/platform/api/api"

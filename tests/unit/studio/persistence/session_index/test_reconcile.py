@@ -14,6 +14,8 @@ import kohakuterrarium.studio.persistence.session_index.reconcile as reconcile_m
 from kohakuterrarium.session.files import session_key
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
+from kohakuterrarium.skills.registry import Skill
+from kohakuterrarium.skills.user_slash import build_user_skill_turn
 from kohakuterrarium.studio.persistence.session_index.first_said import (
     first_said,
     first_said_in,
@@ -390,6 +392,17 @@ def test_cleared_snapshot_does_not_resurrect_old_prompt(session_dir, snapshot):
             "Read this [image]",
         ),
         ([None, {"role": "user", "content": "x" * 250}], "x" * 200),
+        (
+            [
+                {
+                    "role": "user",
+                    "content": build_user_skill_turn(
+                        Skill("tidy", "", "Tidy $0.\n\nThen say so."), "a.py now"
+                    ),
+                }
+            ],
+            "/tidy a.py now",
+        ),
     ],
 )
 def test_snapshot_preview_compatibility(snapshot, expected):

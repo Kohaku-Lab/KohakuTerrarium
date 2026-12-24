@@ -180,6 +180,9 @@ class AgentSessionMixin:
         if store is None:
             self._announced_store = None
             return
+        embedding = history_embedding(self.config)
+        if embedding and store.state.get("embedding_config") is None:
+            store.state["embedding_config"] = embedding
         sync_pinned_with_store(self, store)
         self.load_waiting_slips()
         load_known_files(self)

@@ -95,6 +95,7 @@ kt run @kt-biome/creatures/swe --llm anthropic/claude-sonnet-5.6 \
   只在端口上等候、没有人连上、什么都没输出，stderr 就会写出它的名字，运行以 `0` 结束，服务器也一起结束。
   加上 `--task-background-wait inf` 就连它也等，直到你停下它。其他不会自己结束的命令
   （例如监视文件的）一律会等。
+- 以 `/` 开头的输入是命令或技能，和聊天里一样：`--task "/release 1.2"`。命令的输出写到 stdout。在 Git Bash 里要先设 `MSYS_NO_PATHCONV=1`，否则 `/release` 会被改成路径。
 - stdout 只输出最后一段有内容的回复。错误和会话提示输出到 stderr。生物配置的输入和
   默认输出不会挂载。
 - 退出码：`0` 运行完成；`1` 运行失败（或生物无法启动，包括模型没有凭据）；
@@ -537,7 +538,8 @@ kt config key delete <provider>
 管理全局 MCP server 目录 (`~/.kohakuterrarium/mcp_servers.yaml`)。
 
 - `list`：显示文件路径与 server 清单。
-- `add [name]`：会一项一项问：transport（`stdio`、`streamable_http` 或 `sse`；也接受 `sse` 的旧名称 `http`）、command、args、env、URL、headers 和连接时限。args、env 和 headers 用 JSON 写。不认识的 transport 会被拒绝，并列出可以用的。
+- `test <name>`：把服务器启动一次并列出它的工具，或说明为什么不能用。
+- `add [name] [命令 | URL | JSON]`：服务器的 README 给的内容，例如 `kt config mcp add npx -y @playwright/mcp@latest`（[看得懂哪些](../guides/mcp.md#粘贴-readme-给的内容)）。没有给时，`kt` 会请你粘贴。直接按 Enter 就一项一项问：transport（`stdio`、`streamable_http` 或 `sse`；也接受 `sse` 的旧名称 `http`）、command、args、env、URL、headers 和连接时限。args、env 和 headers 用 JSON 写。不认识的 transport 会被拒绝，并列出可以用的。
 - `edit <name>`：互动式编辑。
 - `delete <name>`：移除条目。
 
@@ -626,6 +628,17 @@ kt model list [--all]
 kt model default <name>
 kt model show <name>
 ```
+
+---
+
+## 用量与费用：`kt usage`
+
+```bash
+kt usage [days]
+```
+
+这台电脑的会话最近几天（默认 7 天，包含今天）用了多少 token、花了多少钱：总计，以及按日期、模型、用途、
+生物与会话分开。下面列出 KT 已登录的订阅还剩多少。见[费用](../guides/cost.md)。
 
 ---
 

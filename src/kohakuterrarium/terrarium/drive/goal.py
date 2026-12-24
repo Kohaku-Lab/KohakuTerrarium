@@ -147,9 +147,12 @@ _PROMPT = (
     "continuing commitment — never invent a new objective. On a recovery event, "
     "inspect the current world before repeating any side effect. Report material "
     "progress (or blocking) with evidence, and propose completion with evidence "
-    "rather than asserting it. Obey the goal's budgets; exhausting a budget stops "
-    "continuation without completing or resuming the goal — stop and report the "
-    "state so the owner can raise the budget; then it can be woken."
+    "rather than asserting it. When nothing can be done until something happens, "
+    "set the goal 'waiting', or 'blocked' when you need the user, instead of "
+    "ending one turn after another with nothing done. Obey the goal's budgets; "
+    "exhausting a budget stops continuation without completing or resuming the "
+    "goal — stop and report the state so the owner can raise the budget; then it "
+    "can be woken."
 )
 
 # Per-field limits keep goal projections bounded before aggregate size checks.
@@ -195,9 +198,16 @@ class GoalDriveRegistration:
 
     @drive_only
     def readiness(
-        self, drive: Any, dependencies: Any, now: datetime, *, turns_used: int = 0
+        self,
+        drive: Any,
+        dependencies: Any,
+        now: datetime,
+        *,
+        turns_used: int = 0,
+        tool_calls_used: int = 0,
+        walltime_s: float = 0.0,
     ) -> Readiness:
-        """Compute readiness from autonomy mode and consumed turn budget."""
+        """Compute readiness from autonomy mode and consumed budgets."""
         spec = self._spec(drive)
         if spec.get("autonomy") != "continue_when_ready":
             # Manual goals receive one initial opportunity and require an
@@ -205,7 +215,12 @@ class GoalDriveRegistration:
             return Readiness(
                 ready=False, initial=True, reason="manual autonomy: awaiting wake"
             )
-        block = budget_block_reason(spec, turns_used=turns_used)
+        block = budget_block_reason(
+            spec,
+            turns_used=turns_used,
+            tool_calls_used=tool_calls_used,
+            walltime_s=walltime_s,
+        )
         if block is not None:
             # Exhausted budgets stop continuation without implying completion.
             return Readiness(ready=False, reason=block)
@@ -254,6 +269,7 @@ class GoalDriveRegistration:
             return VerificationResult(
                 approved=False,
                 reason="user_confirm goal: awaiting user confirmation",
+                awaits_user=True,
             )
         # Verifier policy uses evidence presence as its deterministic gate.
         evidence = getattr(proposal, "evidence", None) or {}

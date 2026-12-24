@@ -256,6 +256,10 @@ class AgentConfig:
     # Limits on the creatures this one spawns in a terrarium graph.
     spawn: SpawnConfig = field(default_factory=SpawnConfig)
 
+    # The servers for every creature that are among ``mcp_servers``; the creature goes on
+    # following them. None for one that has only its own.
+    mcp_registry: list[dict[str, Any]] | None = field(default=None, kw_only=True)
+
     # The files, and in a recipe the creature, this was read from.
     config_place: str = field(default="", kw_only=True)
     # A sentence for each part of the config that has no effect.

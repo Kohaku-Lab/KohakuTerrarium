@@ -753,11 +753,11 @@ describe("the tokens of a sub-agent on its card", () => {
 
     live("subagent_start", { args: { task: "scan" } })
     live("subagent_token_update", used(500, 20, 0))
-    expect(line(part())).toBe("In: 500 Out: 20")
+    expect(line(part())).toBe("500 in, 20 out")
     live("subagent_token_update", used(1500, 40, 1200))
-    expect(line(part())).toBe("In: 1,500 (cache 1,200) Out: 40")
+    expect(line(part())).toBe("1.5K in (1.2K of it cached), 40 out")
     live("subagent_done", { result: "found", turns: 2, ...used(2500, 60, 2200) })
-    expect(line(part())).toBe("In: 2,500 (cache 2,200) Out: 60")
+    expect(line(part())).toBe("2.5K in (2.2K of it cached), 60 out")
 
     const event = (type, extra) => ({ type, ...run, ...extra })
     const replayed = (...events) => _replayEvents([], events).messages.at(-1).parts[0]
@@ -765,10 +765,12 @@ describe("the tokens of a sub-agent on its card", () => {
       event("subagent_call", { task: "scan" }),
       event("subagent_token_usage", used(1500, 40, 1200)),
     ]
-    expect(line(replayed(...running))).toBe("In: 1,500 (cache 1,200) Out: 40")
+    expect(line(replayed(...running))).toBe("1.5K in (1.2K of it cached), 40 out")
     const result = event("subagent_result", { output: "found", ...used(2500, 60, 2200) })
     // A late report of the running sub-agent leaves the final figures alone.
-    expect(line(replayed(...running, result, running[1]))).toBe("In: 2,500 (cache 2,200) Out: 60")
+    expect(line(replayed(...running, result, running[1]))).toBe(
+      "2.5K in (2.2K of it cached), 60 out",
+    )
   })
 })
 

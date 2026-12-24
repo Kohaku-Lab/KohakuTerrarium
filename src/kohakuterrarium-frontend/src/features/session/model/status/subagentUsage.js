@@ -3,7 +3,7 @@
 import { onScopeDispose, watch } from "vue"
 
 import { sessionAPI } from "@/platform/api/api"
-import { costIn } from "@/platform/cost/cost"
+import { costIn, madeMedia } from "@/platform/cost/cost"
 
 /** A busy sub-agent does not ask each time. */
 const REST_MS = 3000
@@ -47,7 +47,11 @@ export function keepSubagentUsage(chat, name, wanted = () => true) {
   const now = () => wanted() && ask(chat, name())
   watch([name, wanted, () => chat._instanceGeneration], now, { immediate: true })
   watch(
-    () => Object.values(chat.subagentUsageByJob || {}).reduce((n, job) => n + (job.total || 0), 0),
+    () =>
+      Object.values(chat.subagentUsageByJob || {}).reduce(
+        (n, job) => n + (job.total || 0) + madeMedia(job.cost),
+        0,
+      ),
     () => {
       clearTimeout(timer)
       timer = setTimeout(now, REST_MS)
