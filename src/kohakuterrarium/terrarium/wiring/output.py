@@ -203,6 +203,11 @@ class TerrariumOutputWiringResolver:
                 return creature.agent
         return sorted(candidates, key=lambda c: getattr(c, "creature_id", ""))[0].agent
 
+    def _shown_name(self, source: str) -> str:
+        """What the creature with the id ``source`` is called."""
+        name = getattr(self._creatures.get(source), "name", "")
+        return name if isinstance(name, str) and name else source
+
     def _target_identity(self, target: str, target_agent: "Agent") -> str:
         if target == ROOT_TARGET:
             return getattr(
@@ -241,6 +246,7 @@ class TerrariumOutputWiringResolver:
         from a task of its own. No turn of a target is awaited.
         """
         unfinished = note
+        sender = self._shown_name(source)
         for entry in entries:
             silent = entry.with_content and not content.strip()
             note = unfinished or (NOTHING_SAID if silent else "")
@@ -260,7 +266,7 @@ class TerrariumOutputWiringResolver:
                         delivered_content = content if entry.with_content else ""
                         prompt_text = render_prompt(
                             entry,
-                            source=source,
+                            source=sender,
                             target=entry.to,
                             content=delivered_content,
                             turn_index=turn_index,
@@ -275,6 +281,7 @@ class TerrariumOutputWiringResolver:
                                     "content": delivered_content,
                                     "context": {
                                         "source": source,
+                                        "source_name": sender,
                                         "target": entry.to,
                                         "with_content": bool(entry.with_content),
                                         "source_event_type": source_event_type,
@@ -314,7 +321,7 @@ class TerrariumOutputWiringResolver:
             delivered_content = content if entry.with_content else ""
             prompt_text = render_prompt(
                 entry,
-                source=source,
+                source=sender,
                 target=entry.to,
                 content=delivered_content,
                 turn_index=turn_index,
@@ -332,8 +339,9 @@ class TerrariumOutputWiringResolver:
                 note=note,
                 failed=failed,
             )
+            event.context["source_name"] = sender
             event.notice = inbound_notice(
-                source=source,
+                source=sender,
                 to=entry.to,
                 content=delivered_content,
                 with_content=entry.with_content,

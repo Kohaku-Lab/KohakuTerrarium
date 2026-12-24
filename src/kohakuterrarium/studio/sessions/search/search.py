@@ -9,6 +9,7 @@ run as a worker-thread open/search/close unit.
 """
 
 import asyncio
+import re
 import time
 from collections.abc import Sequence
 from contextlib import ExitStack
@@ -22,6 +23,7 @@ from kohakuterrarium.errors import (
     SessionNotFoundError,
 )
 from kohakuterrarium.session.files import normalize_session_stem
+from kohakuterrarium.session.history.speaker import said_in
 from kohakuterrarium.session.search.results import HistoryFilter, keywords_only
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.sessions.search.build import (
@@ -30,6 +32,9 @@ from kohakuterrarium.studio.sessions.search.build import (
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
+
+# What the index puts before the text of a call, a result or a channel message.
+_MARK = re.compile(r"^\[(?:trigger|tool|result|subagent|subagent result):[^\]\n]*\] ?")
 
 create_embedder = deferred("kohakuterrarium.session.search.embedding:create_embedder")
 session_embedding = deferred(
@@ -223,6 +228,16 @@ def _prepare_saved(path: Path, seconds: float) -> tuple[int, int] | None:
         return _index_saved(history, names, seconds)
 
 
+def found_text(row: Any) -> str:
+    """The text of a found row for a reader: without the marks the index and the
+    delivery put before it."""
+    text = _MARK.sub("", row.content, count=1)
+    if row.block_type in ("user", "channel", "trigger"):
+        said = said_in(text)
+        return said.text or said.by or text
+    return f"{row.tool_name}: {text}" if row.tool_name else text
+
+
 def _search_response(
     path, q, mode, k, results, warning=None, reading=None, meaning=None
 ):
@@ -234,7 +249,7 @@ def _search_response(
         "count": len(results),
         "results": [
             {
-                "content": r.content,
+                "content": found_text(r),
                 "round": r.round_num,
                 "block": r.block_num,
                 "agent": r.agent,

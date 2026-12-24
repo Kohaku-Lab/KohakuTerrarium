@@ -9,11 +9,18 @@ _HEADING = re.compile(
     r"\[Channel '.*?' from [^\]\n]*\]: ?" r'(?:\(in reply to .*? message: ".*?"\)\s*)?'
 )
 _STARTS = re.compile(rf"^{_HEADING.pattern}", re.MULTILINE)
+_SENDER = re.compile(r"^\[Channel '.*?' from (.+?)(?:, id [^\]\s,]+)?\]:", re.MULTILINE)
 _EARLIER = re.compile(
     r"\s*\((?:Earlier messages in the channel: \d+|"
     r"The channel may have earlier messages); read them with .*?(?:\.\)|$)",
     re.MULTILINE,
 )
+
+
+def channel_senders(text: str) -> list[str]:
+    """Who sent the channel messages ``text`` consists of; empty for any other text."""
+    text = text.lstrip()
+    return _SENDER.findall(text) if _STARTS.match(text) else []
 
 
 def said_in_channel(text: str) -> str:
