@@ -12,6 +12,8 @@ from uuid import UUID
 from kohakuterrarium.computer.windows.hand.documents import Document
 
 ANSWER_S = 1.5
+# Windows waits two seconds for a button that went away together with its tab.
+CLOSE_ANSWER_S = 4.0
 _SERVER, _MANY_THREADS = 0x1, 0x0
 _AUTOMATION = "ff48dba4-60ef-4201-aa87-54103eef594e"
 _IUIAUTOMATION = "30cbe57d-d9d0-452a-ab13-7ac5ac4825ee"
@@ -79,19 +81,21 @@ class WindowTabs:
 
     def read(self, window: int) -> list[Document] | None:
         """The tabs of a window; ``None`` when it does not answer."""
-        return self._answer(None, self._read, window)
+        return self._answer(ANSWER_S, None, self._read, window)
 
     def close(self, window: int, document: Document) -> bool:
         """Press the button of this very tab; ``False`` when it is not there any more."""
-        return self._answer(False, self._close, window, document)
+        return self._answer(CLOSE_ANSWER_S, False, self._close, window, document)
 
-    def _answer(self, otherwise: Any, ask: Callable[..., Any], *values: Any) -> Any:
+    def _answer(
+        self, limit: float, otherwise: Any, ask: Callable[..., Any], *values: Any
+    ) -> Any:
         """What ``ask`` returns; ``otherwise`` when a program keeps the thread waiting."""
         if self._running is not None and not self._running.done():
             return otherwise
         self._running = self._worker.submit(ask, *values)
         try:
-            return self._running.result(ANSWER_S)
+            return self._running.result(limit)
         except (OSError, TooSlow):
             return otherwise
 

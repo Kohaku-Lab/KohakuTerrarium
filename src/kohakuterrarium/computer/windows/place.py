@@ -35,7 +35,7 @@ from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
-FINISH_S = 10.0
+FINISH_S = 16.0
 SIZE_MB, READER_MB = 170, 90
 STEPS = frozenset(
     {"click", "drag", "scroll", "key", "type", "wait", "check", "repeat", "picture"}

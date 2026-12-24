@@ -4,6 +4,8 @@ import time
 from pathlib import Path
 
 CLOSE_S = 3.0
+# After this no further tab is closed; those that are left stay.
+TABS_S = 6.0
 ASK_EVERY_S = 0.1
 # they end the program they started when they are ended themselves
 LAUNCHERS = frozenset({"py.exe", "pyw.exe", "uv.exe", "uvx.exe"})
@@ -36,12 +38,14 @@ def close_programs(api, desk) -> list[str]:
 def _close_what_is_its_own(api, desk) -> dict[int, set[tuple[int, ...]] | None]:
     """The windows that were asked to close, with their tabs if only those were."""
     asked: dict[int, set[tuple[int, ...]] | None] = {}
+    until = time.monotonic() + TABS_S
     for window in {api.main_of(w) for w in api.windows() if desk.is_own(w)}:
         mine, is_all = desk.documents.own(window)
         if not (is_all and desk.is_to_close(window)):
             asked[window] = {document.key for document in mine}
             for document in mine:
-                desk.documents.close(window, document)
+                if time.monotonic() < until:
+                    desk.documents.close(window, document)
         else:
             asked[window] = None
             api.ask_to_close(window)
