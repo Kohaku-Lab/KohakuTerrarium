@@ -17,7 +17,7 @@
         >
         <button type="button" :class="RETRY" @click="fetchSessions(true)">{{ t("common.retry") }}</button>
       </div>
-      <p v-if="!rows.length && loading" :class="NOTE">{{ t("sessions.loading") }}</p>
+      <p v-if="!rows.length && loading" :class="NOTE" class="tabular-nums [text-wrap:balance]" data-test="history-loading">{{ line }}</p>
       <div v-else-if="!rows.length && !error" :class="NOTE" data-test="history-empty">
         <p class="m-0">{{ nothing }}</p>
         <p v-if="!filtered && !project" class="m-0 mt-1 text-[13px]">{{ t("sessions.noSavedHint") }}</p>
@@ -53,6 +53,7 @@ import ActionsSheet from "@/features/history/list/touch/ActionsSheet.vue"
 import FilterSheet from "@/features/history/list/touch/FilterSheet.vue"
 import HistoryRow from "@/features/history/list/touch/HistoryRow.vue"
 import { daySections, projectSections } from "@/features/history/list/touch/rowParts"
+import { useIndexReading } from "@/features/history/list/useIndexReading"
 import { WHOLE, useSavedSessions } from "@/features/history/list/useSavedSessions"
 import { useHistoryPlaceStore } from "@/features/history/store/historyPlace"
 import BuildEmbeddingsModal from "@/features/history/viewer/modals/BuildEmbeddingsModal.vue"
@@ -90,6 +91,7 @@ const places = useHistoryPlaceStore()
 const place = props.tab?.search ? null : places.returnTo(props.tab?.project || "")
 const list = useSavedSessions(() => props.tab, { endless: true, place })
 const { rows, total, loading, adding, error, moreError, hasMore, search, sort, project, projectOptions, grouped, resumeOn, resuming, embeddings, filtered, fetchSessions, more, takeoverOf, view, resume, act } = list
+const { line } = useIndexReading(() => loading.value)
 
 const scroller = ref(null)
 const filtering = ref(false)

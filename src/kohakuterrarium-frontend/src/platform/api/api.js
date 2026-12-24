@@ -1044,6 +1044,12 @@ export const sessionAPI = {
     return data
   },
 
+  /** How far the server's first look at its session files is, or null. */
+  async indexReading() {
+    const { data } = await api.get("/sessions/reading")
+    return data?.reading || null
+  },
+
   /**
    * Active sessions — list every running session. `onSilent` receives the
    * machines whose sessions are listed as last known, since they do not answer.

@@ -38,7 +38,7 @@
         <span class="text-xs text-warm-500">{{ error }}</span>
         <button type="button" :class="GHOST" @click="fetchSessions(true)"><span class="i-carbon-renew" />{{ t("common.retry") }}</button>
       </div>
-      <div v-else-if="loading && !rows.length" class="kt-v2-card p-8 text-center text-sm text-warm-500">{{ t("sessions.loading") }}</div>
+      <div v-else-if="loading && !rows.length" class="kt-v2-card p-8 text-center text-sm text-warm-500 tabular-nums" data-test="history-loading">{{ line }}</div>
       <div v-else-if="!rows.length" class="kt-v2-card p-8 text-center flex flex-col gap-1" data-test="history-empty">
         <span class="text-sm text-warm-600 dark:text-warm-300">{{ filtered ? t("sessions.noMatch", { query: search }) : project ? t("lab.history.projectEmpty") : t("sessions.noSaved") }}</span>
         <span v-if="!filtered && !project" class="text-xs text-warm-500">{{ t("sessions.noSavedHint") }}</span>
@@ -128,6 +128,7 @@ import { useClusterStore } from "@/features/cluster/store/cluster"
 import HistoryQuote from "@/features/history/list/HistoryQuote.vue"
 import KeptFromChip from "@/features/history/list/KeptFromChip.vue"
 import { groupByProject, whenLabel } from "@/features/history/list/historyRows"
+import { useIndexReading } from "@/features/history/list/useIndexReading"
 import { PAGE, SORTS, useSavedSessions } from "@/features/history/list/useSavedSessions"
 import { NO_PROJECT } from "@/features/shell/store/projects"
 import { resumeLabel } from "@/platform/api/resumeProgress"
@@ -154,6 +155,7 @@ const STATUS_CHIP = {
 const { t } = useI18n()
 const cluster = useClusterStore()
 const { rows, total, offset, loading, error, search, sort, project, projectOptions, grouped, resumeOn, resuming, embeddings, filtered, fetchSessions, page, takeoverOf, act } = useSavedSessions(() => props.tab)
+const { line } = useIndexReading(() => loading.value)
 
 const expanded = ref(new Set())
 const entries = computed(() => {
