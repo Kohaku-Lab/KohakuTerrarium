@@ -1204,7 +1204,9 @@ export function _replayEvents(messages, events, branchView = null, tab = "") {
 }
 
 /** What an error row keeps of a turn that a plugin stopped. */
+/** How a turn ended early: it was stopped, or its model's service answers again only later. */
 function _stopFields(event) {
+  if (event.returns_at) return { returnsAt: event.returns_at }
   if (!event.stopped) return {}
   return { stopped: true, ...(event.stop_parts ? { stopParts: event.stop_parts } : {}) }
 }

@@ -648,6 +648,8 @@ class AgentEventLoopMixin:
             error_metadata = {"error_type": error_type, "error": error_msg}
             if e is controller.model_fault and passing_fault(e) is not None:
                 error_metadata["passing"] = True
+                if (returns_at := self.outage.returns_at(e)) is not None:
+                    error_metadata["returns_at"] = returns_at
             if isinstance(e, (ResponseStreamError, UnusableResponseError)):
                 response_stream_failed = True
                 error_metadata["response_outcome"] = e.response_outcome

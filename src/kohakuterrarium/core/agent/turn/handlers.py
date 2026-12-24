@@ -266,6 +266,7 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
         tries = self.outage.tries()
         # The text of an answer that broke off, while the next one goes on from it.
         begun: list[str] = []
+        controller.round_begun_at = None
         while True:
             if self._interrupt_requested:
                 self.output_router.notify_activity(
@@ -352,6 +353,8 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
             broken.native_mode,
         ):
             return told
+        if not broken.text_output:
+            controller.round_begun_at = len(controller.conversation)
         said = await self._drain_mid_turn_pending_inputs(controller)
         if controller.answer_broke_off and not told and not said:
             await self._tell_service_back(controller)

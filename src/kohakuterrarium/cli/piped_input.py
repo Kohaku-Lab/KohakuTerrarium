@@ -22,6 +22,9 @@ if TYPE_CHECKING:
 
 outage_line = deferred("kohakuterrarium.builtins.command_words.outage:outage_line")
 said_error = deferred("kohakuterrarium.builtins.command_words.turn_error:said_error")
+returns_line = deferred(
+    "kohakuterrarium.builtins.command_words.turn_error:returns_line"
+)
 open_engine_commands = deferred(
     "kohakuterrarium.terrarium.engine.cli.commands:open_engine_commands"
 )
@@ -51,7 +54,7 @@ def read_lines(agent: "Agent") -> None:
 
 
 class WaitNotes(BaseOutputModule):
-    """Names on stderr when an agent asks the silent service of its model again."""
+    """Names on stderr when a silent service is asked again, or answers again."""
 
     async def write(self, content: str) -> None:
         pass
@@ -64,6 +67,8 @@ class WaitNotes(BaseOutputModule):
     ) -> None:
         if activity_type == "service_outage" and metadata and metadata["outage"]:
             print(outage_line(metadata["outage"]), file=sys.stderr)
+        elif activity_type == "processing_error" and (metadata or {}).get("returns_at"):
+            print(returns_line(metadata["returns_at"]), file=sys.stderr)
 
 
 class _Notes(WaitNotes):
