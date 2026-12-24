@@ -17,7 +17,11 @@ from kohakuterrarium.api.routes.persistence._executor import (
     run_in_persistence_executor,
 )
 from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
-from kohakuterrarium.studio.persistence.projects import annotate_rows, session_scope
+from kohakuterrarium.studio.persistence.projects import (
+    UNASSIGNED,
+    annotate_rows,
+    session_scope,
+)
 from kohakuterrarium.studio.persistence.session_index import (
     get_session_index_default,
 )
@@ -65,6 +69,7 @@ def _list_pearls(
     *,
     search: str,
     kind: str | None,
+    project: str | None,
     limit: int,
     offset: int,
     refresh: bool,
@@ -80,7 +85,7 @@ def _list_pearls(
     shelf = collect_pearls(joined, seconds=READ_SECONDS)
     view, _ = session_scope(joined, None, user_id=user_id)
     annotate_rows(view, shelf.sessions.values())
-    found = _matching(shelf, search, kind)
+    found = _matching(shelf, search, kind, project)
     limit, offset = max(1, min(limit, MAX_LIST_LIMIT)), max(0, offset)
     page = found[offset : offset + limit]
     shown = {pearl["session"] for pearl in page}
@@ -91,37 +96,72 @@ def _list_pearls(
             for name, row in shelf.sessions.items()
             if name in shown
         },
+        "projects": _projects(shelf),
         "total": len(found),
         "unread": shelf.unread,
     }
 
 
-def _matching(shelf: "Shelf", search: str, kind: str | None) -> list[dict[str, Any]]:
-    """The pearls of ``kind`` whose own or session's words hold every word searched."""
+def _matching(
+    shelf: "Shelf", search: str, kind: str | None, project: str | None
+) -> list[dict[str, Any]]:
+    """One row for each pearl that holds every word searched, for all its copies.
+
+    ``in_sessions`` names the sessions with an unchanged copy; the row is that of the
+    newest one that fits. ``in_text`` has the words that only the pearl's text holds.
+    """
     words = search.casefold().split()
-
-    def holds(pearl: dict[str, Any]) -> bool:
+    copies: dict[str, dict[str, None]] = {}
+    for pearl in shelf.pearls:
+        copies.setdefault(pearl["same_as"], {})[pearl["session"]] = None
+    found: dict[str, dict[str, Any]] = {}
+    for pearl in shelf.pearls:
         row = shelf.sessions[pearl["session"]]
-        project = row.get("project") or {}
-        text = "\n".join(
-            str(part or "")
-            for part in (
-                pearl["title"],
-                pearl["creature"],
-                pearl["session"],
-                row.get("title"),
-                row.get("summary"),
-                row.get("preview"),
-                row.get("terrarium_name"),
-                project.get("name"),
-            )
-        ).casefold()
-        return all(word in text for word in words)
+        if kind not in (None, pearl["kind"]) or project not in (None, _project_id(row)):
+            continue
+        said = _said_of(pearl, row)
+        in_text = [word for word in words if word not in said]
+        text = pearl["excerpt"].casefold()
+        if pearl["same_as"] in found or not all(word in text for word in in_text):
+            continue
+        found[pearl["same_as"]] = {
+            **pearl,
+            "in_sessions": list(copies[pearl["same_as"]]),
+            "in_text": in_text,
+        }
+    return list(found.values())
 
+
+def _said_of(pearl: dict[str, Any], row: dict[str, Any]) -> str:
+    """The words around ``pearl``: its own, its session's and its project's."""
+    parts = (
+        pearl["title"],
+        pearl["creature"],
+        pearl["session"],
+        row.get("title"),
+        row.get("summary"),
+        row.get("preview"),
+        row.get("terrarium_name"),
+        (row.get("project") or {}).get("name"),
+    )
+    return "\n".join(str(part or "") for part in parts).casefold()
+
+
+def _project_id(row: dict[str, Any]) -> str:
+    return (row.get("project") or {}).get("id") or UNASSIGNED
+
+
+def _projects(shelf: "Shelf") -> list[dict[str, str]]:
+    """The projects with pearls by name; those of no project count as the last one."""
+    names = {
+        _project_id(row): (row.get("project") or {}).get("name") or ""
+        for row in shelf.sessions.values()
+    }
     return [
-        pearl
-        for pearl in shelf.pearls
-        if kind in (None, pearl["kind"]) and holds(pearl)
+        {"id": key, "name": name}
+        for key, name in sorted(
+            names.items(), key=lambda one: (one[0] == UNASSIGNED, one[1].casefold())
+        )
     ]
 
 
@@ -129,6 +169,7 @@ def _matching(shelf: "Shelf", search: str, kind: str | None) -> list[dict[str, A
 async def list_all_pearls(
     search: str = "",
     kind: str | None = None,
+    project: str | None = None,
     limit: int = 60,
     offset: int = 0,
     refresh: bool = False,
@@ -137,15 +178,17 @@ async def list_all_pearls(
 ):
     """The newest version of each pearl, those changed last first.
 
-    ``search`` covers the title, the creature, the session and its project; ``kind``
-    is ``page``, ``doc``, ``code`` or ``image``. ``unread`` counts the sessions not
-    read yet: asking again goes on with them. ``refresh`` looks for new files first.
+    ``search`` covers the title, the creature, the session, its project and the first
+    lines of a document or code; ``kind`` is ``page``, ``doc``, ``code`` or ``image``;
+    ``project`` an id, or ``none``. ``unread`` counts the sessions not read yet: asking
+    again goes on with them. ``refresh`` looks for new files first.
     """
     return await run_in_persistence_executor(
         _list_pearls,
         folders.listed(),
         search=search,
-        kind=kind,
+        kind=kind or None,
+        project=project or None,
         limit=limit,
         offset=offset,
         refresh=refresh,

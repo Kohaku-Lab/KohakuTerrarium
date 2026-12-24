@@ -1,5 +1,7 @@
 """What a list over many sessions shows of the pearls in one session file (blocking)."""
 
+import hashlib
+import json
 from collections.abc import Callable
 from concurrent.futures import Future
 from functools import partial
@@ -11,7 +13,8 @@ from kohakuterrarium.session.machines import MIRROR_FOLDER
 from kohakuterrarium.session.occupancy.registry import live_store_for
 from kohakuterrarium.session.pearls.read import (
     find_pearl,
-    list_pearls,
+    in_chat,
+    shown_pearls,
     version_detail,
 )
 from kohakuterrarium.session.store import SessionStore
@@ -88,7 +91,7 @@ def _rows(store: SessionStore, path: Path) -> list[dict[str, Any]]:
     return [
         _row(folder, creature, pearl)
         for creature in store.load_meta().get("agents") or []
-        for pearl in list_pearls(store, creature)
+        for pearl in shown_pearls(store, creature)
     ]
 
 
@@ -101,11 +104,22 @@ def _row(folder: Path, creature: str, pearl: dict[str, Any]) -> dict[str, Any]:
         "creature": creature,
         "latest": newest["number"],
         "made_at": newest["made_at"],
-        "media_type": newest["media_type"],
+        "made_by": newest.get("made_by"),
+        "media_type": newest.get("media_type"),
         "artifact": newest["artifact"],
-        "in_chat": pearl["in_chat"],
+        "in_chat": in_chat(pearl),
         "excerpt": _excerpt(folder, newest) if pearl["kind"] in _READ_AS_TEXT else "",
+        "same_as": _fingerprint(creature, pearl),
     }
+
+
+def _fingerprint(creature: str, pearl: dict[str, Any]) -> str:
+    """Equal for the copies of a pearl in other sessions, until one is changed."""
+    newest = pearl["versions"][-1]
+    parts = [creature, pearl["pearl_id"], pearl["title"], pearl["state"]]
+    parts += [newest.get(key) for key in ("number", "made_at", "artifact", "data")]
+    text = json.dumps(parts, sort_keys=True, default=str)
+    return hashlib.sha256(text.encode()).hexdigest()[:16]
 
 
 def _excerpt(folder: Path, version: dict[str, Any]) -> str:

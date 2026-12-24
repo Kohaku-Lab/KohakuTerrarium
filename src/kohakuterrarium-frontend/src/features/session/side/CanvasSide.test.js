@@ -28,6 +28,8 @@ vi.mock("@/platform/clipboard/clipboardMedia", () => ({
 }))
 
 import CanvasSide from "./CanvasSide.vue"
+import { settleDeletions } from "@/features/attention/deleteWithUndo"
+import { useNotificationsStore } from "@/features/attention/store/notifications"
 import { provideSessionCanvas } from "@/features/session/model/canvas/sessionCanvas"
 import { createSessionV2, provideSessionV2 } from "@/features/session/model/sessionContext"
 import { useWaitingPearls } from "@/features/canvas/waiting/useWaitingPearls"
@@ -580,35 +582,43 @@ describe("CanvasSide", () => {
     expect(at("canvas-saveToFolder").exists()).toBe(false)
   })
 
-  it("deletes the pearl after a question that says where it was made, with all that was begun on it", async () => {
+  it("deletes the pearl once it cannot be taken back any more, with all that was begun on it", async () => {
     const other = { ...page(version(1)), pearl_id: "w2", title: "Other" }
     await open([page(version(1), version(2)), other])
     canvas.select("pearl:alice:w1")
     canvas.pearls.setDraft("pearl:alice:w1", { basedOn: "v2", title: "Plan", content: "mine" })
     ctx.column.attachments.value = [{ pearlKey: "pearl:alice:w1" }, { pearlKey: "other" }]
-    const asked = async (button) => {
+    const remove = async () => {
       await click("canvas-more")
       await click("canvas-delete")
       await vi.dynamicImportSettled()
       await flushPromises()
-      const box = [...document.querySelectorAll(".el-message-box")].at(-1)
-      const text = box.textContent
-      box.querySelector(`.el-message-box__btns ${button}`).click()
-      await flushPromises()
-      return text
+      expect(at("canvas-title").text()).toBe("Other")
+      return useNotificationsStore().toasts.at(-1)
     }
-    const question = await asked("button:not(.el-button--primary)")
-    for (const word of ["Plan", "this session", "alice"]) expect(question).toContain(word)
+    const notice = await remove()
+    expect(notice.title).toContain("Plan")
+    expect(canvas.pearls.isDeleted("alice", "w1")).toBe(true)
+    notice.actions[0].run()
+    await flushPromises()
+    expect(canvas.active.value.key).toBe("pearl:alice:w1")
+    expect(canvas.pearls.drafts["pearl:alice:w1"].content).toBe("mine")
+    await settleDeletions()
     expect(pearlsAPI.remove).not.toHaveBeenCalled()
 
     pearlsAPI.remove.mockRejectedValueOnce(new Error("disk full"))
-    await asked(".el-button--primary")
-    expect(document.body.textContent).toContain("disk full")
-    expect(canvas.active.value.key).toBe("pearl:alice:w1")
+    await remove()
+    await settleDeletions()
+    expect(useNotificationsStore().toasts.at(-1).body).toContain("disk full")
+    expect(canvas.entries.value.map((entry) => entry.key)).toContain("pearl:alice:w1")
+    canvas.select("pearl:alice:w1")
+    await flushPromises()
 
     const deleted = { w1: ["pearls/pages/a.html"] }
     pearlsAPI.remove.mockResolvedValueOnce({ recorded: true, pearls: [other], deleted })
-    await asked(".el-button--primary")
+    await remove()
+    await settleDeletions()
+    await flushPromises()
     expect(pearlsAPI.remove).toHaveBeenLastCalledWith({ session: "g1", creature: "c1" }, "w1")
     expect(at("canvas-title").text()).toBe("Other")
     expect(canvas.pearls.drafts).toEqual({})

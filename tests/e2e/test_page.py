@@ -482,6 +482,8 @@ def test_a_person_works_in_the_page(tmp_path, browser):
         search = page.locator("[data-test=pearls-search]")
         search.fill("no such thing")
         page.locator("[data-test=pearls-empty]").wait_for(timeout=SHOWN)
+        search.fill("minutes first")
+        plan.locator("mark", has_text="Minutes").wait_for(timeout=SHOWN)
         search.fill("plan of")
         plan.click(timeout=SHOWN)
         drawn.get_by_text("Minutes first.").wait_for(timeout=SHOWN)
@@ -503,6 +505,25 @@ def test_a_person_works_in_the_page(tmp_path, browser):
         phone.go_back()
         plan.wait_for(timeout=SHOWN)
         phone.close()
+
+        # Deleted, taken back, and deleted for good by a window that closes at once.
+        window = browser.new_page(locale="en-US")
+        window.on("pageerror", lambda error: errors.append(str(error)))
+        window.goto(f"{server.url}/?open=pearls")
+        plan = window.locator(".pearl-place", has_text="Plan of the day")
+        plan.hover(timeout=SHOWN)
+        plan.get_by_role("button", name="Delete").click()
+        plan.wait_for(state="detached", timeout=SOON)
+        window.locator("[data-test=toast-action]").click()
+        plan.hover(timeout=SOON)
+        assert server.get("/api/pearls")["total"] == 1
+        plan.get_by_role("button", name="Delete").click()
+        plan.wait_for(state="detached", timeout=SOON)
+        window.goto("about:blank")
+        wait_until_sync(
+            lambda: server.get("/api/pearls")["total"] == 0, what="the deletion"
+        )
+        window.close()
 
     with kt.serve() as server:
         page = browser.new_page(viewport={"width": 1280, "height": 860}, locale="en-US")

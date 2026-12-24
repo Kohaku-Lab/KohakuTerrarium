@@ -110,16 +110,75 @@ def client(monkeypatch, tmp_path, llm):
     deps.set_service(None)
 
 
-def test_a_deleted_pearl_is_gone_everywhere_and_the_creature_learns_of_it(
-    client, llm, tmp_path
-):
+def _start(client, tmp_path) -> tuple[str, str]:
+    """A session with alice: its id, and the address of the creature."""
     folder = tmp_path / "alice"
     folder.mkdir()
     (folder / "config.yaml").write_text(CREATURE, encoding="utf-8")
     asked = {"config_path": str(folder), "pwd": str(tmp_path)}
     made = client.post("/api/sessions/active/agents", json=asked).json()
     session = made["session_id"]
-    base = f"/api/sessions/{session}/creatures/{made['agent_id']}"
+    return session, f"/api/sessions/{session}/creatures/{made['agent_id']}"
+
+
+def test_the_copies_of_a_fork_are_one_card_until_one_is_changed(client, tmp_path):
+    _, base = _start(client, tmp_path)
+
+    def cards(**asked) -> list[tuple[str, int]]:
+        """The title of each card, and for how many sessions it stands."""
+        listed.update(client.get("/api/pearls", params=asked).json())
+        return [(one["title"], len(one["in_sessions"])) for one in listed["pearls"]]
+
+    listed: dict = {}
+    client.post(f"{base}/chat", json={"message": "draw chart"})
+    text = "# Garden\n\nTrim the hedge\n"
+    note = {"kind": "doc", "title": "Plan", "content": text}
+    note = client.post(f"{base}/pearls", json=note).json()
+    page = {"kind": "page", "title": "Clock", "content": "<p>hedge</p>"}
+    client.post(f"{base}/pearls", json=page)
+    everything = [("Clock", 1), ("Plan", 1), ("chart.png", 1)]
+    assert cards(refresh=True) == everything
+    assert [one["made_by"] for one in listed["pearls"]] == ["user", "user", "creature"]
+    first = listed["pearls"][0]["session"]
+
+    # The text is searched too, and named as the reason where nothing else fits.
+    assert cards(search="HEDGE") == [("Plan", 1)]
+    assert listed["pearls"][0]["in_text"] == ["hedge"]
+    assert cards(search="plan alice") == [("Plan", 1)]
+    assert listed["pearls"][0]["in_text"] == []
+    assert cards(search="hedge castle") == []
+    ((project, name),) = [one.values() for one in listed["projects"]]
+    assert (name, cards(project=project)) == (tmp_path.name, everything)
+    assert cards(project="none") == []
+
+    events = client.get(f"{base}/history").json()["events"]
+    last = max(event.get("event_id") or 0 for event in events)
+    forked = client.post(f"/api/sessions/{first}/fork", json={"at_event_id": last})
+    assert forked.status_code == 201, forked.text
+    assert cards(refresh=True) == [(title, 2) for title, _ in everything]
+    assert listed["total"] == 3
+    fork = next(name for name in listed["pearls"][0]["in_sessions"] if name != first)
+
+    # A new version makes a pearl of its own.
+    changed = {"based_on": note["pearls"][-1]["versions"][0]["version_id"]}
+    changed |= {"content": "# Garden\n\nDone\n"}
+    address = f"{base}/pearls/{note['pearl_id']}/versions"
+    assert client.post(address, json=changed).status_code == 200
+    apart = [("Plan", 1), ("Clock", 2), ("Plan", 1), ("chart.png", 2)]
+    assert cards(refresh=True) == apart
+    assert cards(search="hedge") == [("Plan", 1)]
+    assert listed["pearls"][0]["in_sessions"] == [fork]
+    # Without one of its copies the card stands for the other.
+    chart = client.get(f"{base}/pearls").json()["pearls"][0]
+    gone = client.delete(f"/api/pearls/{first}/alice/{chart['pearl_id']}")
+    assert gone.status_code == 200, gone.text
+    assert cards(refresh=True, kind="image") == [("chart.png", 1)]
+
+
+def test_a_deleted_pearl_is_gone_everywhere_and_the_creature_learns_of_it(
+    client, llm, tmp_path
+):
+    session, base = _start(client, tmp_path)
 
     def say(text: str) -> list[dict]:
         answer = client.post(f"{base}/chat", json={"message": text})
