@@ -1076,6 +1076,7 @@ export default {
   "studio.frame.discard": "破棄",
   "studio.frame.back": "戻る",
   "studio.frame.unsaved": "未保存",
+  "studio.frame.notSaved": "保存できていません。変更は残っています: {reason}",
 
   "studio.common.loading": "読み込み中…",
   "studio.common.error": "エラー",

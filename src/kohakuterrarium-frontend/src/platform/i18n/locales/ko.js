@@ -1054,6 +1054,7 @@ export default {
   "studio.frame.discard": "버리기",
   "studio.frame.back": "뒤로",
   "studio.frame.unsaved": "저장되지 않음",
+  "studio.frame.notSaved": "저장하지 못했습니다. 변경 내용은 그대로 있습니다: {reason}",
 
   "studio.common.loading": "로드 중…",
   "studio.common.error": "오류",

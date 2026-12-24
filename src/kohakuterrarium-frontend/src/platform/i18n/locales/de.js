@@ -628,6 +628,7 @@ export default {
   "studio.frame.discard": "Verwerfen",
   "studio.frame.back": "Zurück",
   "studio.frame.unsaved": "ungespeichert",
+  "studio.frame.notSaved": "Nicht gespeichert, die Änderungen sind noch da: {reason}",
 
   "studio.common.loading": "Wird geladen…",
   "studio.common.error": "Fehler",
