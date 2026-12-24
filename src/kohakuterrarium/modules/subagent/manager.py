@@ -6,6 +6,7 @@ How a run lives is told in ``README.md``.
 import asyncio
 from collections.abc import Awaitable, Callable, Collection
 from dataclasses import dataclass, field, replace
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -27,6 +28,7 @@ from kohakuterrarium.core.loader import ModuleLoader
 from kohakuterrarium.core.registry import Registry
 from kohakuterrarium.core.tools.output import truncate_text_utf8
 from kohakuterrarium.llm.base import LLMProvider
+from kohakuterrarium.llm.room import room_of
 from kohakuterrarium.modules.subagent.base import SubAgent
 from kohakuterrarium.modules.subagent.config import SubAgentConfig, SubAgentInfo
 from kohakuterrarium.modules.subagent.fork_policy import ForkToolPolicy
@@ -335,6 +337,7 @@ class SubAgentManager(SideConversationMixin, LiveChildrenMixin):
                 known_files=getattr(self._host_agent, "known_files", None),
                 store=lambda: self._session_store,
             )
+        child.new_compact_manager = partial(build_compact_manager, config)
         desk = getattr(self._host_agent, "outage", None)
         child.wait_at(desk, self._model_follower(config, models, snapshot is not None))
         child.iteration_budget = self._resolve_child_budget(config)
@@ -446,7 +449,9 @@ class SubAgentManager(SideConversationMixin, LiveChildrenMixin):
             if result.success and not result.output.strip():
                 result.output = _NO_WORDS
             result.output, _ = truncate_text_utf8(
-                result.output, DEFAULT_MAX_OUTPUT, tool_name=job.name
+                result.output,
+                DEFAULT_MAX_OUTPUT.fitted(room_of(self.llm)),
+                tool_name=job.name,
             )
         job.result = result
         state = JobState.CANCELLED if result.stopped else _STATES[result.success]
@@ -493,7 +498,7 @@ class SubAgentManager(SideConversationMixin, LiveChildrenMixin):
                 await _step("model", release_llm(compaction._llm))
         for model in job.models:
             await _step("model", release_llm(model))
-        child.controller.cleanup_inline_files()
+        child.controller.given.cleanup()
 
     def is_running(self, job_id: str) -> bool:
         """Whether a run has not come to its end yet."""

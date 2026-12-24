@@ -3,6 +3,8 @@
 // with ``useMediaResolver``.
 import { inject, onBeforeUnmount, provide, ref, watch } from "vue"
 
+import { screenPicture } from "@/platform/links/smallPicture"
+
 // ``export ... from`` does not create a local binding, so the same names must be
 // imported before they can be re-exported AND used by the browser resolver below.
 import {
@@ -64,7 +66,7 @@ export function createBrowserMediaResolver(scope = () => null, away = {}) {
     kind: "browser",
     shownUrl,
     resolveImage(value) {
-      return shownUrl(safeImageUrl(value))
+      return screenPicture(shownUrl(safeImageUrl(value)))
     },
     resolveMedia(value) {
       // ``mediaSourceUrl`` maps session artifacts and local ``file://``
@@ -221,11 +223,11 @@ export function useMediaResource(source, { kind = "media", name = "" } = {}) {
 
 /**
  * Resolve every ``<img>`` inside a markdown host element through the injected
- * resolver. Markdown renders through ``v-html``, so images cannot be Vue
+ * resolver. Markdown renders to plain HTML, so images cannot be Vue
  * components; this pass runs after each render.
  *
  * The raw reference is kept on ``data-media-src`` so a later pass recognizes an
- * unchanged image after ``v-html`` recreates its node. Each pass DIFFS against
+ * unchanged image after a render recreates its node. Each pass DIFFS against
  * the previous one instead of disposing every lease: streaming re-renders append
  * text, so the same artifact shows up on every frame — disposing and
  * re-preparing it there would starve the Host with a full refetch per frame. A
@@ -333,7 +335,8 @@ export function createMarkdownMediaResolver(resolver) {
         )
       } else {
         node.removeAttribute("data-media-status")
-        node.setAttribute("src", op.resolvedUrl)
+        // Setting the same address again would load the picture anew.
+        if (node.getAttribute("src") !== op.resolvedUrl) node.setAttribute("src", op.resolvedUrl)
       }
       return
     }

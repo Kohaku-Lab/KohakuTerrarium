@@ -11,12 +11,14 @@ from kohakuterrarium.errors import ConversationSealedError
 from kohakuterrarium.llm.message import (
     ADDED_TOOLS_KEY,
     ContentPart,
+    FilePart,
     ImagePart,
     Message,
     MessageContent,
     MessageList,
     Role,
     TextPart,
+    content_part_from_dict,
     coalesce_user_contents,
     create_message,
     messages_to_dicts,
@@ -493,7 +495,7 @@ class Conversation:
         for part in content:
             if isinstance(part, TextPart):
                 parts.append({"type": "text", "text": part.text})
-            elif isinstance(part, ImagePart):
+            elif isinstance(part, (ImagePart, FilePart)):
                 parts.append(part.to_dict())
         return parts
 
@@ -502,7 +504,9 @@ class Conversation:
         slips = msg.metadata.get(SLIPS_KEY)
         if not slips or not isinstance(msg.content, list):
             return msg.metadata
-        kept = [isinstance(part, (TextPart, ImagePart)) for part in msg.content]
+        kept = [
+            isinstance(part, (TextPart, ImagePart, FilePart)) for part in msg.content
+        ]
         return {**msg.metadata, SLIPS_KEY: slips_after_drop(slips, kept)}
 
     def _deserialize_content(self, content: Any) -> MessageContent:
@@ -519,6 +523,8 @@ class Conversation:
             kind = item.get("type")
             if kind == "text":
                 parts.append(TextPart(text=item.get("text", "")))
+            elif kind == "file":
+                parts.append(content_part_from_dict(item))
             elif kind == "image_url":
                 # Accept the legacy flat shape so older sessions remain readable.
                 if "image_url" in item and isinstance(item["image_url"], dict):

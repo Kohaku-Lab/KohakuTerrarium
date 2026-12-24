@@ -197,6 +197,31 @@ describe("ChatComposer", () => {
     })
   })
 
+  it("takes the files of a drop and names the folders in it", async () => {
+    const wrapper = mountComposer({ attachments: [] })
+    const entry = (isDirectory) => ({
+      kind: "file",
+      webkitGetAsEntry: () => ({ isDirectory }),
+    })
+    const drop = new Event("drop", { bubbles: true, cancelable: true })
+    Object.defineProperty(drop, "dataTransfer", {
+      value: {
+        files: [file("a.txt", "text/plain"), file("photos", ""), file("b.txt", "text/plain")],
+        items: [entry(false), entry(true), entry(false)],
+      },
+    })
+    wrapper.element.dispatchEvent(drop)
+    await flushPromises()
+    expect(wrapper.emitted("error")).toEqual([[{ code: "folder", name: "photos" }]])
+    const [added] = wrapper.emitted("update:attachments").at(-1)
+    expect(added.map((one) => one.name)).toEqual(["a.txt", "b.txt"])
+  })
+
+  it("takes many chosen files at once", () => {
+    const inputs = mountComposer().findAll('input[type="file"]')
+    expect(inputs.map((input) => input.element.multiple)).toEqual([true, true])
+  })
+
   it("inserts host text for pasted files at the caret, and attaches them when the host has none", async () => {
     const paths = "`C:\\notes.txt`"
     const pastedFilesText = vi.fn(async () => paths)

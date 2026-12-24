@@ -1,6 +1,7 @@
 """Open, path, artifact, flush and close surface of ``SessionStore``."""
 
 from collections.abc import Callable, Mapping
+from contextlib import AbstractContextManager
 from pathlib import Path
 from typing import Any
 
@@ -195,13 +196,28 @@ class StoreHandleMixin:
         if closer not in closers:
             closers.append(closer)
 
+    def soon(self) -> AbstractContextManager[None]:
+        """What this thread writes inside may wait 0.1 seconds for rows that follow."""
+        return self._writes.soon()
+
+    def as_one(self) -> AbstractContextManager[None]:
+        """What this thread writes inside is committed together when it ends."""
+        return self._writes.as_one()
+
+    def at_once(self) -> AbstractContextManager[None]:
+        """What this thread writes inside is committed as it is written."""
+        return self._writes.at_once()
+
     def flush(self) -> None:
         """Commit everything that waits in memory; a failure propagates."""
         if self._flush is not None:
             self._flush.flush()
 
     def flush_or_hold(self) -> None:
-        """Commit what waits; while the file cannot be written it goes on waiting."""
+        """Commit what waits; while the file cannot be written it goes on waiting.
+
+        Inside ``soon`` and ``as_one`` it does nothing.
+        """
         self._flush_events_cache()
 
     def checkpoint(self, *, hold: bool = False) -> None:
