@@ -2781,7 +2781,7 @@ class TestInjectSavedState:
         finally:
             store.close()
 
-    @pytest.mark.parametrize("change", ["view", "predicate_view", "conversation"])
+    @pytest.mark.parametrize("change", ["view", "conversation"])
     def test_full_replay_is_not_reused_after_restore_target_changes(
         self, tmp_path, monkeypatch, change
     ):
@@ -2802,7 +2802,6 @@ class TestInjectSavedState:
             replays = []
             replay = replay_with_settled_tools
             restore = resume_mod._restore_turn_branch_state
-            mismatch = resume_mod.snapshot_mismatches_branch
 
             def observe(events, **kwargs):
                 replays.append(kwargs["branch_view"])
@@ -2815,18 +2814,9 @@ class TestInjectSavedState:
                 if change == "conversation":
                     agent.controller.conversation = Conversation()
 
-            def change_during_predicate(*args):
-                result = mismatch(*args)
-                if change == "predicate_view":
-                    persist_branch_view(store, "alice", {1: 3})
-                return result
-
             monkeypatch.setattr(resume_mod, "replay_with_settled_tools", observe)
             monkeypatch.setattr(resume_branch_mod, "replay_with_settled_tools", observe)
             monkeypatch.setattr(resume_mod, "_restore_turn_branch_state", change_target)
-            monkeypatch.setattr(
-                resume_mod, "snapshot_mismatches_branch", change_during_predicate
-            )
             agent = _FakeAgentForInject()
             inject_saved_state(agent, store, "alice")
             target = 2 if change == "conversation" else 3

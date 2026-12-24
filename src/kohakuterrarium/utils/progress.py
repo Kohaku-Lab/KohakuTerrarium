@@ -18,6 +18,10 @@ ProgressSink = Callable[[str, int | None, int | None], None]
 
 _sink: ContextVar[ProgressSink | None] = ContextVar("kt_progress_sink", default=None)
 
+_work: ContextVar[Callable[[float], None] | None] = ContextVar(
+    "kt_counted_work", default=None
+)
+
 
 def report_progress(
     phase: str, done: int | None = None, total: int | None = None
@@ -53,3 +57,23 @@ def progress_sink(sink: ProgressSink) -> Iterator[None]:
         yield
     finally:
         _sink.reset(token)
+
+
+@contextmanager
+def counted_work(tell: Callable[[float], None]) -> Iterator[None]:
+    """Call ``tell`` with the share of the block's work that is over, 0 to 1.
+
+    The work says it with :func:`work_done`; it need not know that it is counted.
+    """
+    token = _work.set(tell)
+    try:
+        yield
+    finally:
+        _work.reset(token)
+
+
+def work_done(done: int, total: int) -> None:
+    """Say how much of the running work is over, to whoever counts it."""
+    tell = _work.get()
+    if tell is not None and total > 0:
+        tell(done / total)

@@ -66,6 +66,7 @@ from kohakuterrarium.terrarium.resume.workspace_move import (
     settle_saved_move,
 )
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.progress import reporter
 
 if TYPE_CHECKING:
     from kohakuterrarium.terrarium.engine.engine import Terrarium
@@ -515,6 +516,7 @@ async def _resume_terrarium_into_engine(
             store,
             missing_images,
             confirmation=image_repair_confirmation,
+            progress=reporter(),
         )
         graph = _reserve_graph(engine, graph_id)
         return await _resume_terrarium_body(

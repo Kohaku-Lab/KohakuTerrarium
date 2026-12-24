@@ -6,6 +6,8 @@ import pytest
 
 from kohakuterrarium.session.history import branch_paths
 from kohakuterrarium.session.history.branch_paths import index_parent_paths
+from kohakuterrarium.session.history.replay import resolve_selected_branches
+from kohakuterrarium.session.store.events.paths import share_branch_paths
 
 
 def _baseline(events):
@@ -173,3 +175,67 @@ def test_a_malformed_shared_path_is_dropped_for_every_event_that_carries_it():
     }
     empty = [{"event_id": 1, "turn_index": 2, "branch_id": 1, "parent_branch_path": []}]
     assert index_parent_paths(empty) == {1: ()}
+
+
+def _selected_one_by_one(events, paths, view):
+    """The branch of each turn, comparing every path with all that is selected."""
+    turns: dict[int, dict[int, tuple]] = {}
+    for event in events:
+        branches = turns.setdefault(event["turn_index"], {})
+        branches.setdefault(event["branch_id"], paths.get(event["event_id"], ()))
+    selected: dict[int, int] = {}
+    for turn in sorted(turns):
+        fits = [
+            branch
+            for branch, path in turns[turn].items()
+            if all(selected.get(t, b) == b for t, b in path)
+        ]
+        if fits:
+            wanted = view.get(turn)
+            selected[turn] = wanted if wanted in fits else max(fits)
+    return selected
+
+
+@pytest.mark.parametrize("seed", range(30))
+def test_paths_that_grow_from_each_other_read_and_select_as_on_their_own(seed):
+    rng = random.Random(seed)
+    events, tips = [], [[]]
+    for event_id in range(1, 80):
+        path = rng.choice(tips[-4:])
+        # A turn may be left out, repeated or be one that no event has.
+        turn = (path[-1][0] if path else 0) + rng.choice([1, 1, 1, 2, 0])
+        branch = rng.choice([1, 1, 2, 3])
+        event = {"event_id": event_id, "turn_index": turn, "branch_id": branch}
+        if path:
+            event["parent_branch_path"] = [list(pair) for pair in path]
+            if rng.random() < 0.05:
+                event["parent_branch_path"].append(rng.choice([7, [1], ["x", 1]]))
+        events.append(event)
+        tips.append([*path, [turn, branch]])
+    read = list(share_branch_paths(dict(event) for event in events))
+    assert read == events
+    paths = index_parent_paths(read)
+    assert paths == _baseline(events)
+    view = {turn: rng.choice([1, 2, 3]) for turn in rng.sample(range(1, 12), 4)}
+    for asked in ({}, view):
+        assert resolve_selected_branches(read, paths, asked) == _selected_one_by_one(
+            events, paths, asked
+        )
+
+
+def test_a_long_run_of_turns_compares_each_turn_once():
+    class Counted(dict):
+        reads = 0
+
+        def __getitem__(self, turn):
+            Counted.reads += 1
+            return super().__getitem__(turn)
+
+    selected = Counted()
+    selection = branch_paths.GrowingSelection(selected)
+    path = ()
+    for turn in range(1, 201):
+        assert selection.allows(path)
+        selected[turn] = 1
+        path = (*path, (turn, 1))
+    assert Counted.reads < 2 * len(path)

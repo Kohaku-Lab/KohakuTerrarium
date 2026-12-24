@@ -32,6 +32,7 @@ from kohakuterrarium.terrarium.creature.naming import (
 from kohakuterrarium.terrarium.creature.pearls import delete_hidden_pearls
 from kohakuterrarium.terrarium.resume.not_restored import tell_not_restored
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.progress import reporter
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -145,6 +146,7 @@ async def _resume_reserved_manifest(
             store,
             missing_images,
             confirmation=image_repair_confirmation,
+            progress=reporter(),
         )
     except BaseException:
         store.close(update_status=False)

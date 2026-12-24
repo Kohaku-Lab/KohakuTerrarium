@@ -16,10 +16,12 @@ from kohakuterrarium.core.conversation.media import (
     unavailable_images,
 )
 from kohakuterrarium.session.resume.checkpoint import verified_text_checkpoint
+from kohakuterrarium.session.resume.count import RestoreCount
 from kohakuterrarium.session.resume.open import open_store_with_migration
 from kohakuterrarium.session.resume.resume import SavedConversation
 from kohakuterrarium.session.resume.target import resolve_resume_path
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.utils.progress import ProgressSink
 
 MissingImagesPolicy = Literal["ignore", "warn", "error"]
 
@@ -103,16 +105,20 @@ def _namespaces(store: SessionStore) -> list[str]:
 
 
 def _inspect_store(
-    store: SessionStore,
+    store: SessionStore, progress: ProgressSink | None = None
 ) -> tuple[ResumeImageReport, list[_HistoryRepair], dict[str, SavedConversation]]:
     """Report unavailable images, how to repair them, and what was read for it."""
     issues = []
     plans = []
     read: dict[str, SavedConversation] = {}
-    for namespace in _namespaces(store):
+    names = _namespaces(store)
+    count = progress and RestoreCount(
+        progress, {name: store.event_sequence(name) for name in names}
+    )
+    for namespace in names:
         if verified_text_checkpoint(store, namespace) is not None:
             continue
-        saved = read[namespace] = SavedConversation(store, namespace)
+        saved = read[namespace] = SavedConversation(store, namespace, count)
         messages = saved.final_messages()
         if not unavailable_images(messages, session_path=store.path):
             continue
@@ -206,18 +212,19 @@ def apply_resume_image_policy(
     policy: MissingImagesPolicy,
     *,
     confirmation: str | None = None,
+    progress: ProgressSink | None = None,
 ) -> dict[str, SavedConversation]:
     """Enforce resume policy, or persist a confirmed repair under the writer lock.
 
     Returns the conversations read from an open store on the way, by creature,
-    for the resume that follows.
+    for the resume that follows. ``progress`` hears how much of them is restored.
     """
     if policy not in ("ignore", "warn", "error"):
         raise ValueError("missing_images must be 'ignore', 'warn', or 'error'")
     if policy == "ignore" and confirmation is None:
         return {}
     if isinstance(source, SessionStore):
-        return _apply_store_policy(source, policy, confirmation)
+        return _apply_store_policy(source, policy, confirmation, progress)
     if confirmation is None:
         _handle_issues(inspect_resume_images(source), policy)
     else:
@@ -230,9 +237,12 @@ def apply_resume_image_policy(
 
 
 def _apply_store_policy(
-    store: SessionStore, policy: MissingImagesPolicy, confirmation: str | None
+    store: SessionStore,
+    policy: MissingImagesPolicy,
+    confirmation: str | None,
+    progress: ProgressSink | None = None,
 ) -> dict[str, SavedConversation]:
-    report, plans, read = _inspect_store(store)
+    report, plans, read = _inspect_store(store, progress)
     if not report.issues:
         return read
     if confirmation is None:

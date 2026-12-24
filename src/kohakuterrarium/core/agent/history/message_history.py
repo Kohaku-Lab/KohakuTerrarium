@@ -34,6 +34,7 @@ from kohakuterrarium.session.history.replay import (
     select_live_event_ids,
 )
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.progress import work_done
 
 logger = get_logger(__name__)
 
@@ -550,9 +551,11 @@ def replay_with_settled_tools(
     covered_ids = compact_covered_event_ids(
         events, branch_view, parent_paths=parent_paths
     )
+    work_done(1, 4)
     replay_events = include_settled_tool_results(
         events, live_event_ids, covered_event_ids=covered_ids
     )
+    work_done(2, 4)
     if resumable:
         replay_events = normalize_resumable_events(
             replay_events, covered_event_ids=covered_ids
@@ -561,6 +564,7 @@ def replay_with_settled_tools(
         replay_events = normalize_tool_call_events(
             replay_events, covered_event_ids=covered_ids
         )
+    work_done(3, 4)
     return replay_conversation(
         replay_events,
         branch_view=branch_view,

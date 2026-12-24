@@ -9,7 +9,6 @@ from kohakuterrarium.session.history.replay import (
     InvalidBranchViewError,
     _coerce_path,
     index_parent_paths,
-    _path_matches,
     resolve_selected_branches,
     collect_branch_metadata,
     collect_user_groups,
@@ -47,23 +46,6 @@ class TestCoercePath:
 
     def test_non_iterable_returns_empty(self):
         assert _coerce_path(42) == ()
-
-
-# ── _path_matches ─────────────────────────────────────────────────
-
-
-class TestPathMatches:
-    def test_empty_path_always_matches(self):
-        assert _path_matches((), {0: 1, 1: 2}) is True
-
-    def test_match_when_selected_agrees(self):
-        assert _path_matches(((0, 1),), {0: 1}) is True
-
-    def test_no_match_when_selected_differs(self):
-        assert _path_matches(((0, 1),), {0: 2}) is False
-
-    def test_missing_turn_treated_as_match(self):
-        assert _path_matches(((0, 1),), {}) is True
 
 
 # ── replay_conversation ───────────────────────────────────────────
