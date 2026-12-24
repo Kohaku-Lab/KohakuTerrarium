@@ -130,7 +130,7 @@ class ColoredFormatter(logging.Formatter):
         level = record.levelname
 
         # Base message
-        message = record.getMessage()
+        message = _mask_tokens(record.getMessage())
 
         # Add any extra fields (passed via logger.info("msg", extra_field=value))
         extras = []
@@ -159,22 +159,21 @@ class ColoredFormatter(logging.Formatter):
                 "taskName",
                 "message",
             ):
-                extras.append(f"{key}={value}")
+                extras.append(_mask_tokens(f"{key}={value}"))
 
         if extras:
             message = f"{message} [{', '.join(extras)}]"
 
-        # Format with colors
+        line = f"[{time_str}] [{module}] [{level}] {message}"
         if self.use_color:
-            color = COLORS.get(level, "")
-            reset = COLORS["RESET"]
-            return f"{color}[{time_str}] [{module}] [{level}] {message}{reset}"
-        else:
-            return f"[{time_str}] [{module}] [{level}] {message}"
+            line = f"{COLORS.get(level, '')}{line}{COLORS['RESET']}"
+        if record.exc_info and record.exc_info[0]:
+            line = f"{line}\n{self.formatException(record.exc_info)}"
+        return line
 
     def formatException(self, ei: Any) -> str:
         """Format exception with color if enabled."""
-        result = super().formatException(ei)
+        result = _mask_tokens(super().formatException(ei))
         if self.use_color:
             return f"{COLORS['ERROR']}{result}{COLORS['RESET']}"
         return result
@@ -242,8 +241,7 @@ class _TokenMaskingFilter(logging.Filter):
                     }
         except Exception:  # pragma: no cover - defensive
             # Never crash logging — better a leaked token than a crash
-            # loop. The pre-formatted ``record.message`` (set after
-            # format()) is also masked via the formatter path below.
+            # loop. The formatter masks the parts of a line as well.
             pass
         return True
 
