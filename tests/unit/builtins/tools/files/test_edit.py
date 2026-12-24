@@ -1,29 +1,31 @@
-"""Unified diff edits preserve coordinates and reject malformed patches."""
+"""Edits hit the lines they name, keep the others as they are, or change nothing."""
 
 from difflib import unified_diff
 
 import pytest
 
-from kohakuterrarium.builtins.tools.files.read import ReadTool
-from kohakuterrarium.modules.tool.base import ToolContext
-from kohakuterrarium.utils.file.guard import FileReadState
 from kohakuterrarium.builtins.tools.files.edit import (
     EditTool,
     apply_hunks,
     parse_unified_diff,
 )
+from kohakuterrarium.builtins.tools.files.multi_edit import MultiEditTool
+from kohakuterrarium.builtins.tools.files.read import ReadTool
+from kohakuterrarium.utils.file.newline import CRLF, LF, detect_newline
 
 
-def patch(old, new, context=0):
-    return "".join(
-        unified_diff(
-            old.splitlines(keepends=True),
-            new.splitlines(keepends=True),
-            fromfile="a/f",
-            tofile="b/f",
-            n=context,
-        )
-    )
+@pytest.fixture
+def change(run, tmp_path):
+    """Read a file of these bytes and edit it: the result and the bytes after."""
+
+    async def change(tool, before, **args):
+        target = tmp_path / "file.txt"
+        target.write_bytes(before)
+        assert (await run(ReadTool(), path="file.txt")).error is None
+        result = await run(tool, path="file.txt", **args)
+        return result, target.read_bytes()
+
+    return change
 
 
 @pytest.mark.parametrize(
@@ -40,8 +42,18 @@ def patch(old, new, context=0):
     ],
 )
 @pytest.mark.parametrize("context", [0, 3])
-def test_standard_diff_exact_result(old, new, context):
-    assert apply_hunks(old, parse_unified_diff(patch(old, new, context))) == new
+def test_a_standard_diff_gives_the_new_text(old, new, context):
+    lines = old.splitlines(keepends=True), new.splitlines(keepends=True)
+    diff = "".join(unified_diff(*lines, fromfile="a/f", tofile="b/f", n=context))
+    assert apply_hunks(old, parse_unified_diff(diff)) == new
+
+
+@pytest.mark.parametrize(
+    ("after", "new"), [("\n\\ No newline at end of file\n", "new"), ("\n", "new\n")]
+)
+def test_the_end_of_a_file_without_a_newline(after, new):
+    diff = f"@@ -1 +1 @@\n-old\n\\ No newline at end of file\n+new{after}"
+    assert apply_hunks("old", parse_unified_diff(diff)) == new
 
 
 @pytest.mark.parametrize(
@@ -55,53 +67,53 @@ def test_standard_diff_exact_result(old, new, context):
         "@@ -1,1 +1,1 @@\n-a\n+b\n--- a/other\n+++ b/other\n@@ -1 +1 @@\n-a\n+c\n",
     ],
 )
-async def test_invalid_diff_does_not_write(tmp_path, diff):
-    context = ToolContext(
-        agent_name="edit-test",
-        session=None,
-        working_dir=tmp_path,
-        file_read_state=FileReadState(),
-    )
-    target = tmp_path / "file.txt"
-    target.write_bytes(b"a\n")
-    assert (
-        await ReadTool().execute({"path": str(target)}, context=context)
-    ).error is None
-    result = await EditTool().execute(
-        {"path": str(target), "diff": diff}, context=context
-    )
-    assert result.error
-    assert "not been read" not in result.error
-    assert target.read_bytes() == b"a\n"
+async def test_a_wrong_diff_changes_nothing(change, diff):
+    result, after = await change(EditTool(), b"a\n", diff=diff)
+    assert result.error and "not been read" not in result.error
+    assert after == b"a\n"
 
 
-def test_no_newline_markers_preserve_exact_text():
-    diff = "@@ -1 +1 @@\n-old\n\\ No newline at end of file\n+new\n\\ No newline at end of file\n"
-    assert apply_hunks("old", parse_unified_diff(diff)) == "new"
-    diff = "@@ -1 +1 @@\n-old\n\\ No newline at end of file\n+new\n"
-    assert apply_hunks("old", parse_unified_diff(diff)) == "new\n"
-
-
-async def test_edit_writes_diff_then_search_replace(tmp_path):
-    context = ToolContext(
-        agent_name="edit-test",
-        session=None,
-        working_dir=tmp_path,
-        file_read_state=FileReadState(),
-    )
-    target = tmp_path / "file.txt"
-    target.write_bytes(b"a\nb\n")
-    assert (
-        await ReadTool().execute({"path": str(target)}, context=context)
-    ).error is None
-    tool = EditTool()
-    result = await tool.execute(
-        {"path": str(target), "diff": patch("a\nb\n", "a\nNEW\nb\n")}, context=context
+@pytest.mark.parametrize("end", [b"\r\n", b"\n"])
+@pytest.mark.parametrize(
+    ("tool", "args", "after"),
+    [
+        (EditTool, {"old": "two", "new": "TWO"}, b"one|TWO|three|"),
+        (
+            EditTool,
+            {"diff": "@@ -1,3 +1,3 @@\n one\n-two\n+TWO\n three\n"},
+            b"one|TWO|three|",
+        ),
+        (
+            MultiEditTool,
+            {"edits": [{"old": "one", "new": "1"}, {"old": "three", "new": "3"}]},
+            b"1|two|3|",
+        ),
+    ],
+)
+async def test_an_edit_keeps_the_ends_of_the_lines(change, end, tool, args, after):
+    result, written = await change(
+        tool(), end.join([b"one", b"two", b"three", b""]), **args
     )
     assert result.error is None
-    assert target.read_text() == "a\nNEW\nb\n"
-    result = await tool.execute(
-        {"path": str(target), "old": "NEW", "new": "DONE"}, context=context
-    )
-    assert result.error is None
-    assert target.read_text() == "a\nDONE\nb\n"
+    assert written == after.replace(b"|", end)
+
+
+async def test_a_line_end_in_the_new_text_is_not_doubled(change):
+    new = {"old": "two", "new": "2\r\nII"}
+    _, written = await change(EditTool(), b"one\r\ntwo\r\n", **new)
+    assert written == b"one\r\n2\r\nII\r\n"
+
+
+@pytest.mark.parametrize(
+    "content,expected",
+    [
+        (b"a\r\nb\n", CRLF),
+        (b"a\nb\r\n", LF),
+        (b"no line break", LF),
+        (b"x" * (70 * 1024) + b"\r\nsecond\r\n", CRLF),
+    ],
+)
+def test_the_first_line_decides(tmp_path, content, expected):
+    target = tmp_path / "probe.bin"
+    target.write_bytes(content)
+    assert detect_newline(target) == expected
