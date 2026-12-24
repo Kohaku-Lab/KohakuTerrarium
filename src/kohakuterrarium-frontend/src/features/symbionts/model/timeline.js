@@ -49,13 +49,14 @@ const CHANGES = {
 
 /**
  * `{side, icon, label, who, text, session, title, page}`. `side` is `user` and `told` for words
- * between the user and it, `line` for everything it did or heard. `label` is a key of
+ * between the user and it, an answer of the user among them, `line` for everything it did or heard. `label` is a key of
  * `symbionts.*`, given the entry and `who`; `text` are words as they were written; `page` is the place of
  * a setting it changed.
  */
 export function shown(entry) {
   const choices = (entry.choices || []).join(" | ")
   const text = [entry.text, choices].filter(Boolean).join("\n")
+  if (entry.kind === "answered") return { side: "user", text: entry.text }
   if (entry.kind === "user" || entry.kind === "told") return { side: entry.kind, text }
   // Words it wrote are addressed `SESSION/CREATURE` in one piece.
   const [session, ...inside] = (entry.session || "").split("/")
