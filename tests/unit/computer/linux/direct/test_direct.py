@@ -10,7 +10,13 @@ import pytest
 from kohakuterrarium.computer.errors import PlaceUnavailableError
 from kohakuterrarium.computer.linux.direct import place as place_module
 from kohakuterrarium.computer.linux.direct.place import PROGRAMS, DirectPlace
-from kohakuterrarium.computer.places.protocol import NOT_HERE, READY, Desk, PlaceState
+from kohakuterrarium.computer.places.protocol import (
+    CAN_SET_UP,
+    NOT_HERE,
+    READY,
+    Desk,
+    PlaceState,
+)
 from kohakuterrarium.computer.session import ComputerSession
 from kohakuterrarium.computer.shared import reader_package
 from tests.helpers.fake_reader import serve_wheels, write_reader
@@ -74,6 +80,32 @@ async def test_it_gets_what_reads_words_and_works_without(linux, monkeypatch, tm
     ]
     await place.clear()
     assert (await place.state()).reason == "reader_missing"
+
+
+@pytest.mark.parametrize("missing", ["python_xlib", "six"])
+async def test_it_cannot_work_before_its_hand_is_there(
+    linux, monkeypatch, tmp_path, missing
+):
+    monkeypatch.setattr(place_module.importlib.util, "find_spec", lambda name: None)
+    place, broken = DirectPlace(tmp_path), {missing}
+    serve_wheels(monkeypatch, broken)
+    assert (await place.state()).status == CAN_SET_UP
+    with pytest.raises(PlaceUnavailableError, match="could not get"):
+        await place.set_up(lambda stage: None)
+    state = await place.state()
+    assert (state.status, state.reason) == (CAN_SET_UP, "hand_missing")
+    assert missing in state.detail
+    broken.clear()
+    broken.add("onnxruntime")
+    with pytest.raises(PlaceUnavailableError, match="onnxruntime"):
+        await place.set_up(lambda stage: None)
+    assert (await place.state()).reason == "reader_missing"
+    broken.clear()
+    await place.set_up(lambda stage: None)
+    assert await place.state() == PlaceState(READY)
+    assert {"Xlib", "six.py"} <= {path.name for path in place.xlib.path.iterdir()}
+    await place.clear()
+    assert (await place.state()).status == CAN_SET_UP and not list(tmp_path.iterdir())
 
 
 @pytest.mark.parametrize(

@@ -12,6 +12,8 @@ from kohakuterrarium.computer.shared.reader_package import ReaderPackage
 WHEELS = {
     "cua_driver": ["cua_driver/__init__.py"],
     "onnxruntime": ["onnxruntime/__init__.py"],
+    "python_xlib": ["Xlib/__init__.py", "python_xlib-0.dist-info/LICENSE"],
+    "six": ["six.py", "six-1.dist-info/LICENSE"],
     "rapidocr": [
         "rapidocr/main.py",
         *(f"rapidocr/models/{name}" for name in (FINDS, READS)),

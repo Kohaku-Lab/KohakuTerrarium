@@ -24,7 +24,7 @@ const props = defineProps({ place: { type: Object, required: true }, busy: { typ
 defineEmits(["choose", "set-up", "clear"])
 
 /** Reasons whose detail holds a command for the user. */
-const TELLS_HOW = new Set(["programs_missing", "xlib_missing"])
+const TELLS_HOW = new Set(["programs_missing"])
 
 const { t } = useI18n()
 const failed = computed(() => ["can_set_up", "ready"].includes(props.place.status) && Boolean(props.place.detail))

@@ -102,11 +102,12 @@ When something does not get through, the creature is told so and what to use ins
 - **Your windows.** You see its windows on the task bar and can use them yourself.
 
 The second screen on Linux is not apart: programs there reach your files, as in a
-terminal, and it cannot be kept from the network. **Set up**
-beside it gets what lets creatures read words there well, about 110 MB, without
-administrator rights. If a program of the system is missing, the page shows the command
-that installs it. Where that button is not shown, as on Alpine Linux, install the package
-`tesseract-ocr`; it reads less well.
+terminal, and it cannot be kept from the network. It works after
+**Set up**, which gets what moves its mouse, types and reads words, about 110 MB, without
+administrator rights. If a program of the system is missing, the page first shows the
+command that installs it. On Alpine Linux and other systems without glibc 2.28 or newer,
+words are read by the package `tesseract-ocr`, which you install yourself; it reads less
+well.
 
 In a setup with several machines the page has a choice of the machine; each has
 places of its own.

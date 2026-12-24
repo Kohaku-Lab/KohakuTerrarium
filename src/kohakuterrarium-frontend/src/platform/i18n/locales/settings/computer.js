@@ -55,7 +55,8 @@ export default {
     "computer.reason.not_linux": "Only on Linux.",
     "computer.reason.not_windows": "Only on Windows.",
     "computer.reason.programs_missing": "Something is still missing:",
-    "computer.reason.xlib_missing": "Something is still missing:",
+    "computer.reason.hand_missing":
+      "Does not work until it is set up. Set up gets what moves the mouse, types and reads words there, about {size} GB.",
     "computer.reason.sdk_missing":
       "Not set up yet; takes about {size} GB, and 3 to 4 GB more for each phone. An Android SDK that is already here is used and left as it is.",
     "computer.reason.phone_missing":
@@ -130,7 +131,8 @@ export default {
     "computer.reason.not_linux": "只能在 Linux 上使用。",
     "computer.reason.not_windows": "只能在 Windows 上使用。",
     "computer.reason.programs_missing": "還缺東西：",
-    "computer.reason.xlib_missing": "還缺東西：",
+    "computer.reason.hand_missing":
+      "安裝後才能用。按安裝會下載在那裡操作滑鼠、打字和讀文字的元件，約需 {size} GB。",
     "computer.reason.sdk_missing":
       "還沒安裝，約需 {size} GB，之後每支手機再加 3 到 4 GB。電腦上已有的 Android SDK 會直接拿來用，不會改動它。",
     "computer.reason.phone_missing":
@@ -204,7 +206,8 @@ export default {
     "computer.reason.not_linux": "只能在 Linux 上使用。",
     "computer.reason.not_windows": "只能在 Windows 上使用。",
     "computer.reason.programs_missing": "还缺东西：",
-    "computer.reason.xlib_missing": "还缺东西：",
+    "computer.reason.hand_missing":
+      "安装后才能用。按安装会下载在那里操作鼠标、打字和读文字的组件，约需 {size} GB。",
     "computer.reason.sdk_missing":
       "还没安装，约需 {size} GB，之后每部手机再加 3 到 4 GB。电脑上已有的 Android SDK 会直接拿来用，不会改动它。",
     "computer.reason.phone_missing":
@@ -284,7 +287,8 @@ export default {
     "computer.reason.not_linux": "Linux でのみ使えます。",
     "computer.reason.not_windows": "Windows でのみ使えます。",
     "computer.reason.programs_missing": "まだ足りないものがあります:",
-    "computer.reason.xlib_missing": "まだ足りないものがあります:",
+    "computer.reason.hand_missing":
+      "準備するまで使えません。準備すると、そこでマウスを動かし、文字を入力し、文字を読むための部品を入れます。約 {size} GB 必要です。",
     "computer.reason.sdk_missing":
       "まだ準備されていません。約 {size} GB、さらに端末ごとに 3〜4 GB 必要です。すでにある Android SDK はそのまま使い、変更しません。",
     "computer.reason.phone_missing":
@@ -364,7 +368,8 @@ export default {
     "computer.reason.not_linux": "Linux에서만 쓸 수 있습니다.",
     "computer.reason.not_windows": "Windows에서만 쓸 수 있습니다.",
     "computer.reason.programs_missing": "아직 부족한 것이 있습니다:",
-    "computer.reason.xlib_missing": "아직 부족한 것이 있습니다:",
+    "computer.reason.hand_missing":
+      "설치해야 쓸 수 있습니다. 설치하면 그곳에서 마우스를 움직이고 입력하고 글자를 읽는 구성 요소를 받으며 약 {size} GB가 필요합니다.",
     "computer.reason.sdk_missing":
       "아직 설치되지 않았습니다. 약 {size} GB, 그리고 휴대전화마다 3~4 GB가 더 필요합니다. 이미 있는 Android SDK는 바꾸지 않고 그대로 씁니다.",
     "computer.reason.phone_missing":
@@ -444,7 +449,8 @@ export default {
     "computer.reason.not_linux": "Nur unter Linux.",
     "computer.reason.not_windows": "Nur unter Windows.",
     "computer.reason.programs_missing": "Es fehlt noch etwas:",
-    "computer.reason.xlib_missing": "Es fehlt noch etwas:",
+    "computer.reason.hand_missing":
+      "Funktioniert erst nach dem Einrichten. Einrichten holt, was dort die Maus bewegt, tippt und Wörter liest, etwa {size} GB.",
     "computer.reason.sdk_missing":
       "Noch nicht eingerichtet; braucht etwa {size} GB und je Telefon 3 bis 4 GB mehr. Ein vorhandenes Android-SDK wird benutzt und bleibt, wie es ist.",
     "computer.reason.phone_missing":
