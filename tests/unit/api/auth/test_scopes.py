@@ -61,9 +61,10 @@ class TestGetOrCreate:
     def test_no_other_folder_belongs_to_an_account(self, fresh_dirs, path):
         assert user_id_for_session_dir(fresh_dirs / path) == (False, None)
 
-    def test_each_account_has_drives_of_its_own(self, fresh_dirs):
-        """Everybody's come from one policy, and share no object."""
-        scopes = Scopes(max_active=4, drive_resolver=resolve_drive_kwargs)
+    @pytest.mark.parametrize("policy", [resolve_drive_kwargs, None])
+    def test_each_account_has_drives_of_its_own(self, fresh_dirs, policy):
+        """Everybody's come from one policy or the default, and share no object."""
+        scopes = Scopes(max_active=4, drive_resolver=policy)
         first, second = (scopes.get_or_create(n).engine.drives for n in (1, 2))
         kinds = [entry.descriptor.name for entry in first.snapshot.entries]
         assert kinds == ["generic", "goal"]

@@ -211,7 +211,8 @@ class TestAdministrator:
     @pytest.mark.parametrize("field", ["host_token", "admin_token"])
     def test_a_new_token_counts_at_once_and_after_a_restart(self, boss, field):
         route = f"admin/rotate-{field.replace('_', '-')}"
-        made = boss.post(route).json()["token"]
+        earlier, made = (boss.post(route).json()["token"] for _ in range(2))
+        assert earlier != made and len(made) >= 64
         assert getattr(boss.app.state.auth_config, field) == made
         assert getattr(load_auth_config(), field) == made
         status = boss.get("admin/token-status").json()
