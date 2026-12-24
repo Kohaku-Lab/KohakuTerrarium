@@ -8,6 +8,8 @@ drives (``remote_drives.py``).
 
 import asyncio
 import time
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from dataclasses import dataclass, field
 from types import SimpleNamespace
@@ -28,8 +30,10 @@ from kohakuterrarium.builtins.ktui.remote_parts import (
     RemoteTriggers,
     RemoteWidgets,
 )
+from kohakuterrarium.builtins.ktui.remote_shell import RemoteShellLine
 from kohakuterrarium.builtins.ktui.splits import Moved
 from kohakuterrarium.builtins.ktui.tool_bodies import MediaPlace
+from kohakuterrarium.builtins.ktui.turns import versions_at
 from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.modules.user_command.base import ui_notify
 from kohakuterrarium.session.machines import HOST_NODE
@@ -209,6 +213,10 @@ class RemoteAgent:
         # the turn the server is on (from its frames), for <ui> block state
         self._turn_index: int | None = None
         self._branch_id: int | None = None
+        # the turn and version that began last
+        self._begun: tuple[int, int] | None = None
+        # commands and re-runs from here that go on
+        self._from_here = 0
         self._commands: dict[str, Any] = {}
 
     def update(self, info: dict) -> None:
@@ -225,6 +233,29 @@ class RemoteAgent:
 
     def llm_identifier(self) -> str:
         return self.llm_name or self.config.model
+
+    @property
+    def on_the_way(self) -> set[str]:
+        """The messages from here that the server is not known to have."""
+        return self.session.outbox.messages
+
+    @contextmanager
+    def _asked_here(self) -> Iterator[None]:
+        """A turn that is answered again while this lasts was asked for here."""
+        self._from_here += 1
+        try:
+            yield
+        finally:
+            self._from_here -= 1
+
+    def begins(self, turn: int, branch: int) -> bool:
+        """Notes that this version of a turn begins; whether another client has a turn
+        answered again that was answered before."""
+        begun, self._begun = self._begun, (turn, branch)
+        if self._from_here or begun == (turn, branch):
+            return False
+        last = begun[0] if begun else self.session_store.last_turn
+        return turn <= last and branch not in versions_at(self, turn)[0]
 
     # -- talking --------------------------------------------------------
 
@@ -255,6 +286,10 @@ class RemoteAgent:
         # the socket reaches only who is there; the server keeps this one
         body = {"content": content, "event_id": pending_id or uuid4().hex, "by": "ktui"}
         self.session.spawn(self._send_later(body, typed, away.machine))
+
+    def shell_line(self, line: str) -> RemoteShellLine:
+        """A ``!`` command, to run where the creature is."""
+        return RemoteShellLine(self, line)
 
     async def _bring(self, letter: Letter) -> None:
         """Has the files of a message where the creature is, then lets it go."""
@@ -338,9 +373,9 @@ class RemoteAgent:
     ) -> None:
         body = self._branch_body(turn_index, branch_view)
         body["on_busy"] = on_busy
-        _raise_failed(
-            await self.session.post(self._path("regenerate"), body, timeout=None)
-        )
+        path = self._path("regenerate")
+        with self._asked_here():
+            _raise_failed(await self.session.post(path, body, timeout=None))
 
     async def edit_and_rerun(
         self,
@@ -356,11 +391,9 @@ class RemoteAgent:
             "on_busy": on_busy,
             **self._branch_body(turn_index, branch_view),
         }
-        _raise_failed(
-            await self.session.post(
-                self._path(f"messages/{msg_idx}/edit"), body, timeout=None
-            )
-        )
+        path = self._path(f"messages/{msg_idx}/edit")
+        with self._asked_here():
+            _raise_failed(await self.session.post(path, body, timeout=None))
 
     async def reached(self) -> bool:
         """Whether the server answers now."""
@@ -449,15 +482,14 @@ class RemoteAgent:
             return None
         if name in ("model", "llm") and args.strip():
             return await self._switch_model(args.strip())
+        asked = {
+            "command": name,
+            "args": args.strip(),
+            "language": system_language(),
+        }
         try:
-            body = await self.session.post(
-                self._path("command"),
-                {
-                    "command": name,
-                    "args": args.strip(),
-                    "language": system_language(),
-                },
-            )
+            with self._asked_here():
+                body = await self.session.post(self._path("command"), asked)
         except Exception as exc:
             return CommandResult(error=str(exc), success=False)
         body = body or {}
