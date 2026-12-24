@@ -77,7 +77,7 @@ from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.runtime_prompt import apply_managed_section
 from kohakuterrarium.testing import mcp_http
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
-from kohakuterrarium.testing.mcp_http import bearer_mcp_server, closed_loopback_port
+from kohakuterrarium.testing.mcp_http import bearer_mcp_server, refused_loopback_port
 from kohakuterrarium.testing.output import OutputRecorder
 from kohakuterrarium.utils.logging import ColoredFormatter
 
@@ -1323,7 +1323,10 @@ class TestMcpIntegration:
         env, reuses the stored grant in another manager, and refreshes an
         expired grant from two managers without reopening the browser."""
         token = "kt-it-s3cret-bearer"
-        with bearer_mcp_server(token) as base:
+        with (
+            bearer_mcp_server(token) as base,
+            refused_loopback_port() as closed_port,
+        ):
             url = f"{base}/mcp"
             manager = MCPClientManager()
 
@@ -1343,7 +1346,7 @@ class TestMcpIntegration:
             await manager.disconnect("remote")
 
             loop = asyncio.get_running_loop()
-            closed = f"http://127.0.0.1:{closed_loopback_port()}/mcp"
+            closed = f"http://127.0.0.1:{closed_port}/mcp"
             cases = [
                 (
                     "streamable_http",

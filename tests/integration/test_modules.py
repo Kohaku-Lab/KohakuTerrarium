@@ -30,6 +30,7 @@ import base64
 import json
 import re
 import shutil
+import time
 from collections import deque
 from contextlib import closing
 from pathlib import Path
@@ -3119,7 +3120,7 @@ class TestModulesIntegration:
         agent = make_agent(
             script=[
                 ScriptEntry(
-                    "[/wake_later]@@seconds=0.05\n@@note=check the build\n"
+                    "[/wake_later]@@seconds=600\n@@note=check the build\n"
                     "[wake_later/]",
                     match="ship the release",
                 ),
@@ -3127,7 +3128,7 @@ class TestModulesIntegration:
                 ScriptEntry("build is green", match="a wake you scheduled is due"),
                 ScriptEntry("Finished: shipped.", match="say so in one line"),
                 ScriptEntry(
-                    "[/wake_later]@@seconds=0.2\n@@note=second look\n[wake_later/]",
+                    "[/wake_later]@@seconds=600\n@@note=second look\n[wake_later/]",
                     match="one more pass",
                 ),
                 ScriptEntry(
@@ -3137,7 +3138,7 @@ class TestModulesIntegration:
                 ScriptEntry("second look done", match="second look"),
                 ScriptEntry("Finished again.", match="say so in one line"),
                 ScriptEntry(
-                    "[/wake_later]@@seconds=0.3\n@@note=after the restart\n"
+                    "[/wake_later]@@seconds=1.5\n@@note=after the restart\n"
                     "[wake_later/]",
                     match="before you go",
                 ),
@@ -3170,6 +3171,12 @@ class TestModulesIntegration:
                 ended.clear()
                 return turns[-1]
 
+            async def _wakes_are_due():
+                for wake in plugin.state.wakes:
+                    wake.due = time.time()
+                # The scheduler looks again when a session is attached.
+                await plugin.on_session_attach()
+
             await agent.inject_input("/persistent on")
             assert plugin.state.on is True and agent.llm.call_count == 0
             prompt = agent.get_system_prompt()
@@ -3179,6 +3186,7 @@ class TestModulesIntegration:
             first, interrupted = await _turn_end()
             assert first.type == EventType.USER_INPUT and interrupted is False
 
+            await _wakes_are_due()
             woke, _ = await _turn_end()
             assert woke.context[WAKE_CONTEXT_KEY] == "wake"
             assert '"check the build"' in woke.content
@@ -3194,15 +3202,20 @@ class TestModulesIntegration:
             assert agent.llm.call_count == settled == 4
             assert plugin.state.check_kind == "" and plugin.state.wakes == []
 
-            # An interrupted turn pauses its pending wake until the user returns.
-            # The interrupt lands in the slow reply that follows the scheduling call.
+            # An interrupted turn pauses its wake until the user returns, also one
+            # that went off during the turn and waits behind the slow reply.
             running = asyncio.create_task(agent.inject_input("one more pass"))
             for _ in range(1000):
                 if agent.llm.call_count == settled + 2:
                     break
                 await asyncio.sleep(0.01)
             assert agent.llm.call_count == settled + 2
-            assert [wake.note for wake in plugin.state.wakes] == ["second look"]
+            await _wakes_are_due()
+            for _ in range(1000):
+                if agent.has_pending_mid_turn_inputs:
+                    break
+                await asyncio.sleep(0.01)
+            assert agent.has_pending_mid_turn_inputs
             agent.interrupt()
             _, interrupted = await _turn_end()
             await running
@@ -3210,7 +3223,7 @@ class TestModulesIntegration:
             paused_at = agent.llm.call_count
             await asyncio.sleep(0.3)
             assert agent.llm.call_count == paused_at
-            assert len(plugin.state.wakes) == 1
+            assert [wake.note for wake in plugin.state.wakes] == ["second look"]
 
             # The overdue wake is queued at once, so this turn takes it too.
             await agent.inject_input("carry on")
@@ -3222,10 +3235,11 @@ class TestModulesIntegration:
 
             await agent.inject_input("before you go")
             await _turn_end()
-            assert [wake.note for wake in plugin.state.wakes] == ["after the restart"]
+            [wake] = plugin.state.wakes
+            assert wake.note == "after the restart"
         finally:
             await agent.stop()
-        await asyncio.sleep(0.35)
+        await asyncio.sleep(max(0, wake.due - time.time()))
 
         resumed = make_agent(
             script=[
