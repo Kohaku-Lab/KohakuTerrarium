@@ -29,6 +29,8 @@ class Quiet(SimpleHTTPRequestHandler):
     extensions_map = SimpleHTTPRequestHandler.extensions_map | {
         ".js": "text/javascript",
         ".mjs": "text/javascript",
+        ".webp": "image/webp",
+        ".json": "application/json",
     }
 
     def log_message(self, *args) -> None:
@@ -52,7 +54,9 @@ def main() -> None:
             browser = playwright.chromium.launch()
             for name, form, language, theme in product(names, FORMS, LANGUAGES, THEMES):
                 page = browser.new_page(
-                    viewport={"width": 900, "height": 700}, device_scale_factor=2
+                    viewport={"width": 900, "height": 700},
+                    device_scale_factor=2,
+                    reduced_motion="reduce",
                 )
                 page.goto(
                     f"{base}?name={name}&form={form}&lang={language}&theme={theme}"

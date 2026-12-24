@@ -35,9 +35,9 @@ export function layers({ theme, lang, tall }) {
     line(`M${x + 66} ${y + 54}H${x + 104}`, { colour: 'aquamarine', arrow: 'start end' }),
     line(`M${x + 58} ${y + 79}L${x + 72} ${y + 99}`, { colour: 'aquamarine', arrow: 'end' }),
     line(`M${x + 112} ${y + 79}L${x + 98} ${y + 99}`, { colour: 'aquamarine', arrow: 'start' }),
-    creature(x + 42, y + 54, 22), creature(x + 128, y + 54, 22), creature(x + 85, y + 122, 22),
+    creature(x + 42, y + 54, 22, 'kt'), creature(x + 128, y + 54, 22, 'fluorite'), creature(x + 85, y + 122, 22, 'rubellite'),
   ]
-  const one = (x, y) => [box(x, y, SIDE, SIDE, { colour: 'amber', round: 85, wide: 2, tint: true }), creature(x + 85, y + 85, 74, { bare: true })]
+  const one = (x, y) => [box(x, y, SIDE, SIDE, { colour: 'amber', round: 85, wide: 2, tint: true }), creature(x + 85, y + 85, 58, 'kt', { bare: true })]
   const parts = (x, y) =>
     t('names').map((name, n) => {
       const [left, top] = [x + (n % 2) * 88, y + Math.floor(n / 2) * 44]

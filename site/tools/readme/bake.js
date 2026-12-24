@@ -1,4 +1,8 @@
 /** Writes what happens in a World as one SVG file that plays by itself, without a script: GitHub shows a README's pictures, and runs nothing. */
+import { embed } from './figures.js'
+
+/** What a creature plays in each state: a loop over and over, or once. */
+const PLAYS = { working: 'work', waiting: 'wait' }
 const RATE = 10
 const POINTS = 72
 const HAN = { 'zh-CN': "'PingFang SC','Noto Sans SC','Microsoft YaHei'" }
@@ -82,17 +86,28 @@ const outline = (v) => {
 }
 
 /** Plays `advance` for `length` seconds and returns the file. */
-export function bake({ world, length, advance, caption, width, height, foot, css }) {
+export async function bake({ world, length, advance, caption, width, height, foot, wide, low }) {
   const frames = Math.round(length * RATE)
   const seconds = frames / RATE
   const nodes = new Map()
   const edges = new Map()
   const beads = new Map()
   const bubbles = new Map()
-  const pictures = new Map()
   const captions = []
   const glasses = []
   let shapes = null
+
+  /** Where the parts of a card are, from the middle of its upper edge. */
+  const card = (el) => {
+    const stand = el.querySelector('.stand')
+    const [name, dot, word] = ['b', '.dot-state', 'small span'].map((part) => stand.querySelector(part)).map((part) => ({
+      x: part.offsetLeft - stand.offsetWidth / 2,
+      y: part.offsetTop + part.offsetHeight / 2,
+      wide: part.offsetWidth,
+      text: part.textContent,
+    }))
+    return { width: stand.offsetWidth, height: stand.offsetHeight, name, dot, word }
+  }
 
   const life = (map, key, at, fresh) => {
     if (!map.has(key)) map.set(key, { from: at, ...fresh() })
@@ -106,10 +121,11 @@ export function bake({ world, length, advance, caption, width, height, foot, css
     const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2)
     for (const n of world.nodes.values()) {
       const one = life(nodes, n.el, i, () => ({ n, place: new Track(), grown: new Track(), states: [] }))
-      one.place.add(i, [n.x, n.y])
+      one.place.add(i, [n.x, n.kind === 'creature' ? n.y + low : n.y])
       one.grown.add(i, [ease(Math.max(0, Math.min(1, n.scale)))])
       if (n.kind !== 'creature') continue
-      life(pictures, n.picture.firstChild, i, () => ({ owner: n.el, svg: n.picture.innerHTML, state: n.state, label: n.el.lastChild.textContent }))
+      if (one.states.at(-1)?.state !== n.state) one.states.push({ state: n.state, from: i, card: card(n.el) })
+      one.states.at(-1).to = i + 1
     }
     for (const e of world.edges.values()) {
       if (!e.c) continue
@@ -170,7 +186,7 @@ export function bake({ world, length, advance, caption, width, height, foot, css
     earth: 'color-mix(in oklab, var(--kg-mark-amber) 24%, var(--kg-card))', moss: 'color-mix(in oklab, var(--kg-mark-aquamarine) 60%, var(--kg-mark-amber))',
     text: 'var(--kg-text)', canvas: 'var(--kg-canvas)', idle: 'var(--kg-ink-amber)', waiting: 'var(--kg-ink-amber)', working: 'var(--kg-ink-aquamarine)',
     pill: 'color-mix(in oklab, var(--kg-mark-aquamarine) 28%, var(--kg-card))', send: 'var(--kg-mark-aquamarine)', wire: 'var(--kg-mark-sapphire)', parent: 'var(--kg-mark-sage)',
-    bead: 'var(--kg-ink-aquamarine)', beadwire: 'var(--kg-ink-sapphire)',
+    dot: 'var(--kg-mark-amber)', ring: 'var(--kg-mark-aquamarine)', bead: 'var(--kg-ink-aquamarine)', beadwire: 'var(--kg-ink-sapphire)',
   }).map(([k, v]) => [k, colour(v)]))
   c.listen = c.both = c.send
 
@@ -194,15 +210,45 @@ export function bake({ world, length, advance, caption, width, height, foot, css
     const [grown, b] = moves(one.grown, 'transform', (v) => n1(Math.max(0.001, v[0]) * 10) / 10 || 0.001, 0.02, 'scale')
     return `<g transform="translate(${at})">${shown(one)}${a}<g transform="scale(${grown})">${b}${inside}</g></g>`
   }
+  /** Shows something in several stretches of time. */
+  const during = (runs) => {
+    const keys = [[0, 'none']]
+    for (const { from, to } of runs) keys.push([from, 'inline'], [Math.min(to, frames), 'none'])
+    const kept = keys.filter(([at], i) => keys[i + 1]?.[0] !== at)
+    return `<animate attributeName="display" calcMode="discrete" dur="${seconds}s" repeatCount="indefinite" keyTimes="${kept.map(([at]) => time(at)).join(';')}" values="${kept.map(([, v]) => v).join(';')}"/>`
+  }
+  const looks = new Map()
+  for (const { n, states } of nodes.values()) if (n.kind === 'creature') looks.set(n.look, states.flatMap(({ state }) => PLAYS[state] ?? []))
+  const figures = new Map()
+  for (const [look, loops] of looks) figures.set(look, await embed(look, [...new Set(loops)], wide))
+  for (const figure of figures.values()) defs += figure.defs()
+
+  /** What a figure does in all its states: it works, calls once, and else stands still. */
+  const acts = ({ states }, figure) => {
+    const works = states.filter(({ state }) => state === 'working')
+    const calls = states.filter(({ state }) => state === 'waiting').map(({ from, to }) => ({ from, to: Math.min(to, from + Math.round(figure.lasts('wait') * RATE)), end: to }))
+    const rests = states.filter(({ state }) => state === 'idle').concat(calls.map(({ to, end }) => ({ from: to, to: end }))).filter(({ from, to }) => to > from)
+    rests.sort((a, b) => a.from - b.from)
+    let all = ''
+    if (rests.length) all += `<g>${during(rests)}${figure.still()}</g>`
+    if (works.length) all += `<g>${during(works)}${figure.loop('work')}</g>`
+    for (const one of calls) all += `<g>${during([one])}${figure.once('wait', one.from / RATE, seconds)}</g>`
+    return all
+  }
+  const DOTS = {
+    idle: `<circle r="4" fill="${c.dot}"/>`,
+    working: `<path d="M3.2 -3.2A4.5 4.5 0 1 1 -3.2 -3.2" fill="none" stroke="${c.ring}" stroke-width="2"><animateTransform attributeName="transform" type="rotate" dur="1.1s" repeatCount="indefinite" values="0;360"/></path>`,
+    waiting: `<path transform="scale(.44) translate(-16 -16)" d="M16 5L29 28H3ZM16 14v7M16 23.6v1.8" fill="none" stroke="${c.dot}" stroke-width="3" stroke-linejoin="round"/>`,
+  }
+  const cardOf = ({ state, card: { width: wide_, height: high, name, dot, word } }) =>
+    `<rect x="${n1(-wide_ / 2)}" y=".75" width="${n1(wide_)}" height="${n1(high - 1.5)}" rx="10" fill="${c.card}" stroke="${c.rim}"/><text x="${n1(name.x)}" y="${n1(name.y + 13 * text * 0.35)}" font-size="${n1(13 * text)}" font-weight="600" text-anchor="start" fill="${c.text}">${escape(name.text)}</text><g transform="translate(${n1(dot.x + dot.wide / 2)} ${n1(dot.y)})">${DOTS[state]}</g><text x="${n1(word.x)}" y="${n1(word.y + 11.5 * text * 0.35)}" font-size="${n1(11.5 * text)}" text-anchor="start" fill="${c[state]}">${escape(word.text)}</text>`
   let land = ''
   let bodies = ''
   for (const [el, one] of nodes) {
     const { n } = one
     if (n.kind === 'creature') {
-      if (n.land) land += place(one, `<g transform="translate(0 ${n1(world.r * 1.02)})">${n.land.innerHTML.replace(/class="earth"/, `fill="${c.earth}"`).replace(/class="moss"/, `fill="none" stroke="${c.moss}" stroke-width="6" stroke-linecap="round"`)}</g>`)
-      const looks = [...pictures.values()].filter((p) => p.owner === el)
-      const y = world.r + 5
-      bodies += place(one, looks.map((p) => `<g>${shown(p)}${p.svg}<text y="${n1(y + 10 * text + 13 * text)}" font-size="${n1(11.5 * text)}" fill="${c[p.state]}">${escape(p.label)}</text></g>`).join('') + `<text y="${n1(y + 11 * text)}" font-size="${n1(13 * text)}" font-weight="600" fill="${c.text}">${escape(n.id)}</text>`)
+      if (n.land) land += place(one, `<g transform="translate(0 ${n1(world.r * 1.02 - low)})">${n.land.innerHTML.replace(/class="earth"/, `fill="${c.earth}"`).replace(/class="moss"/, `fill="none" stroke="${c.moss}" stroke-width="6" stroke-linecap="round"`)}</g>`)
+      bodies += place(one, acts(one, figures.get(n.look)) + one.states.map((run) => `<g>${shown(run)}${cardOf(run)}</g>`).join(''))
     } else {
       bodies += place(one, `<rect x="${n1(-n.hw)}" y="${n1(-n.hh)}" width="${n1(n.hw * 2)}" height="${n1(n.hh * 2)}" rx="${n1(n.hh)}" fill="${c.pill}"/><text y="${n1(4.2 * text)}" font-size="${n1(12 * text)}" font-weight="500" font-family="${MONO}" fill="${c.working}">${escape(el.textContent)}</text>`)
     }
@@ -249,7 +295,5 @@ export function bake({ world, length, advance, caption, width, height, foot, css
   }
   const titles = captions.map((one) => `<text x="${width / 2}" y="${height - foot - 9}" font-size="16" font-weight="600" fill="${c.text}">${shown(one)}${escape(one.text)}</text>`).join('')
   const sea = `<g id="sea"><path d="${world.water.getAttribute('d')}" fill="${c.water}"/>${land}</g>`
-  const names = [...new Set(css.match(/var\(--kg-[a-z-]+/g).map((v) => v.slice(4)))]
-  const style = `svg{${names.map((name) => `${name}:${colour(`var(${name})`)}`).join(';')}}${css.replace(/\/\*[^]*?\*\//g, '').replace(/\s+/g, ' ')}`
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" font-family="${font()}" text-anchor="middle"><style>${style.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</style><defs>${defs}${sea}</defs>${back}${clips}${rims}${lines}${dots}${bodies}${said}${titles}</svg>`
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" font-family="${font()}" text-anchor="middle"><defs>${defs}${sea}</defs>${back}${clips}${rims}${lines}${dots}${bodies}${said}${titles}</svg>`
 }

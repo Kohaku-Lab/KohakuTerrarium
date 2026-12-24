@@ -20,4 +20,5 @@ export const CAST = {
   editor: 'jade',
   watcher: 'onyx',
   clerk: 'sapphire',
+  gardener: 'moss-agate',
 }

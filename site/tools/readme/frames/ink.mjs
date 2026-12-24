@@ -1,4 +1,4 @@
-import { drawCreature } from '../../../../art/creatures/index.mjs'
+import fs from 'node:fs'
 
 /** Lines, boxes and letters of the framework pictures, in the colours of Kohaku Gems. */
 const PAIRS = {
@@ -13,20 +13,8 @@ const PAIRS = {
 }
 const HAN = { 'zh-CN': "'PingFang SC','Noto Sans SC','Microsoft YaHei'", zh: "'PingFang TC','Noto Sans TC','Microsoft JhengHei'" }
 const MONO = "ui-monospace,SFMono-Regular,Consolas,'Liberation Mono',monospace"
-const LIMB = '#b77c06'
-const PAINT = {
-  'kc-gill': `fill="none" stroke="${LIMB}" stroke-linecap="round"`,
-  'kc-horn': `fill="none" stroke="${LIMB}" stroke-linecap="round"`,
-  'kc-lid': 'fill="none" stroke="#24211d" stroke-linecap="round"',
-  'kc-skin': 'fill="#d4920a"',
-  'kc-muzzle': 'fill="#e8c27a"',
-  'kc-eye': 'fill="#24211d"',
-}
-/** The head of our creature, awake, with its colours written out: a picture on GitHub has no style sheet. */
-const HEAD = drawCreature({}, { size: 64, still: true, part: 'head', state: 'working' })
-  .replace(/^<svg[^>]*>|<\/svg>$/g, '')
-  .replace(/ style="[^"]*"/g, '')
-  .replace(/class="(kc-\w+)"/g, (_, name) => PAINT[name] ?? '')
+/** A picture of the site as an address that holds it. */
+const held = (name) => `data:image/webp;base64,${fs.readFileSync(new URL(`../../../src/assets/looks/${name}.webp`, import.meta.url)).toString('base64')}`
 
 const escape = (text) => String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;')
 
@@ -42,8 +30,11 @@ export function ink(theme, lang) {
   const line = (d, { colour = 'line', dashed = false, wide = 1.5, arrow = '' } = {}) =>
     `<path d="${d}" fill="none" stroke="${c[colour]}" stroke-width="${wide}" stroke-linecap="round" stroke-linejoin="round"${dashed ? ' stroke-dasharray="2 5"' : ''}${arrow.includes('end') ? ` marker-end="url(#${colour})"` : ''}${arrow.includes('start') ? ` marker-start="url(#${colour})"` : ''}/>`
   const dot = (x, y, r, colour) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${c[colour]}"/>`
-  const creature = (x, y, r, { fresh = false, bare = false } = {}) =>
-    `${bare ? '' : `<circle cx="${x}" cy="${y}" r="${r}" fill="${c.amber}" fill-opacity="${wash}" stroke="${c.amber}" stroke-width="1.5"${fresh ? ' stroke-dasharray="4 4"' : ''}/>`}<g transform="translate(${x - 0.86 * r} ${y - 0.9 * r}) scale(${(r * 1.62) / 100})">${HEAD}</g>`
+  /** A creature in a ring: its face, or in a large ring the whole figure. */
+  const creature = (x, y, r, look, { bare = false } = {}) =>
+    bare
+      ? `<image x="${x - r}" y="${y - r}" width="${2 * r}" height="${2 * r}" href="${held(look)}"/>`
+      : `<circle cx="${x}" cy="${y}" r="${r}" fill="${c.amber}" fill-opacity="${wash}" stroke="${c.amber}" stroke-width="1.5"/><image x="${x - r + 1}" y="${y - r + 1}" width="${2 * r - 2}" height="${2 * r - 2}" clip-path="circle()" href="${held(`${look}-face`)}"/>`
   const pill = (x, y, w, text) =>
     `<rect x="${x - w / 2}" y="${y - 13}" width="${w}" height="26" rx="13" fill="${ground}"/>${box(x - w / 2, y - 13, w, 26, { colour: 'aquamarine', round: 13, tint: true })}${write(x, y + 4.5, text, { size: 13.5, mono: true, at: 'middle' })}`
   const page = (w, h, title, parts) => {

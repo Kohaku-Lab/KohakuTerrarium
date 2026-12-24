@@ -60,7 +60,9 @@ body {
 }
 
 .sheet .end {
-  fill: var(--kg-muted);
+  fill: var(--kg-text);
+  stroke: var(--kg-canvas);
+  stroke-width: 1.5;
 }
 
 .word {
@@ -99,6 +101,13 @@ body {
 
 #stage > .kc {
   position: absolute;
+}
+
+.figure .pose {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
 }
 
 .world:not(.narrow) .w-say {
