@@ -5,8 +5,8 @@ would replace their changes, and take a copy. What they had typed is in the copy
 they save and can choose for a new session. They copy a tool of it too, and on a phone,
 in the files of the Library, the creature once more. The package stays as installed.
 
-Another one makes a creature with a tool of its own in the page, and takes both to a
-second computer as a package.
+Another one makes a creature with a tool of its own in the page, tries the tool there until
+it answers, runs the creature, and takes both to a second computer as a package.
 
 Needs the built page, Playwright and a Chromium, as ``test_page.py``.
 """
@@ -42,6 +42,14 @@ def _renamed(path, new) -> bool:
     except PermissionError:
         return False
     return True
+
+
+def _write_code(page, code: str) -> None:
+    """Replace what the code editor of the page holds."""
+    page.locator(".monaco-editor:visible").first.click(timeout=SHOWN)
+    page.keyboard.press("ControlOrMeta+A")
+    page.keyboard.press("Delete")
+    page.keyboard.insert_text(code)
 
 
 def test_a_creature_of_a_package_is_changed_in_a_copy(tmp_path, browser):
@@ -133,8 +141,11 @@ def test_a_creature_of_a_package_is_changed_in_a_copy(tmp_path, browser):
         note.get_by_text("alone does not work").wait_for(state="hidden", timeout=SHOWN)
         page.locator("[data-test=module-copy]").click(timeout=SHOWN)
         note.wait_for(state="hidden", timeout=SHOWN)
-        page.get_by_text("module: @/modules/tools/knock.py").wait_for(timeout=SHOWN)
-        assert (project / "modules/tools/knock.py").read_text("utf-8") == TOOL
+        wait_until_sync(
+            lambda: _read(project / "modules/tools/knock.py") == TOOL,
+            what="the copied tool",
+            timeout=SHOWN / 1000,
+        )
 
         phone = browser.new_context(**PHONE, is_mobile=True, locale="en-US").new_page()
         phone.on("pageerror", lambda error: errors.append(str(error)))
@@ -165,7 +176,8 @@ def test_a_creature_of_a_package_is_changed_in_a_copy(tmp_path, browser):
 
 
 def test_an_own_creature_goes_to_another_computer(tmp_path, browser):
-    kt = Kt(tmp_path / "home", [{"response": "Nothing to do."}])
+    wanted = {"response": "", "calls": [["reserve", {"text": "three ferns"}]]}
+    kt = Kt(tmp_path / "home", [wanted, {"response": "Reserved."}])
     errors = []
     with kt.serve() as server:
         page = browser.new_page(viewport={"width": 1280, "height": 860}, locale="en-US")
@@ -176,16 +188,40 @@ def test_an_own_creature_goes_to_another_computer(tmp_path, browser):
             page.locator(f"[data-test={name}]").first.click(timeout=SHOWN)
 
         click("studio-starter-blank")
-        page.locator("[data-test=create-name]").fill("clerk")
+        page.locator("[data-test=create-name]").fill("店員")
         click("create-submit")
 
         # From the creature: the new tool is plugged into it without being asked.
         click("pool-make-own")
         click("create-kind-tools")
         page.locator("[data-test=create-name]").fill("reserve")
-        assert page.locator("[data-test=create-plug-clerk]").is_checked()
+        page.locator("[data-test=create-purpose]").fill("Reserves plants.")
+        assert page.locator("[data-test=create-plug-店員]").is_checked()
         click("create-submit")
-        page.get_by_text("module: @/modules/tools/reserve.py").wait_for(timeout=SHOWN)
+
+        # A mistake is shown with its line, and the tool answers once it is repaired.
+        page.locator("[data-test=trial-text]").fill("three ferns", timeout=SHOWN)
+        _write_code(page, 'return ToolResult(output=wanted + args["text"])')
+        click("trial-run")
+        shown = page.locator("[data-test=trial-line]", has_text="wanted + args")
+        shown.wait_for(timeout=SHOWN)
+        _write_code(page, 'return ToolResult(output="Kept: " + args["text"])')
+        click("trial-run")
+        answer = page.locator("[data-test=trial-output]", has_text="Kept: three ferns")
+        answer.wait_for(timeout=SHOWN)
+
+        # The creature runs, and from its session one is back at the creature.
+        click("wiring-open-店員")
+        click("creature-run")
+        page.locator("[data-test=new-pwd-input]").fill(str(kt.work), timeout=SHOWN)
+        click("new-submit")
+        page.locator("[data-test=v2-tab-chat]").wait_for(timeout=SHOWN)
+        page.locator("textarea:visible").last.fill("Three ferns.", timeout=SHOWN)
+        page.keyboard.press("Enter")
+        page.get_by_role("button", name="Allow once").click(timeout=SHOWN)
+        page.get_by_text("Reserved.", exact=True).first.wait_for(timeout=SHOWN)
+        click("open-in-studio")
+        page.locator("[data-test=slot-open-reserve]").wait_for(timeout=SHOWN)
 
         click("studio-rail-overview")
         click("studio-make-package")
@@ -193,15 +229,15 @@ def test_an_own_creature_goes_to_another_computer(tmp_path, browser):
         page.locator("[data-test=package-folder-input]").fill(str(kt.work))
         click("package-submit")
         click("package-open")
-        page.get_by_text("@plant-shop/creatures/clerk").first.wait_for(timeout=SHOWN)
+        page.locator("h1", has_text="@plant-shop").wait_for(timeout=SHOWN)
+        page.locator("[data-test=studio-creature-店員]").wait_for(timeout=SHOWN)
         assert not errors
 
-    wanted = {"response": "", "calls": [["reserve", {"text": "three ferns"}]]}
     other = Kt(tmp_path / "other", [wanted, {"response": "Reserved."}])
     shutil.copytree(kt.work / "plant-shop", other.work / "plant-shop")
     installed = other.run("install", "./plant-shop")
     assert installed.returncode == 0, installed.stdout + installed.stderr
-    done = other.run("run", "@plant-shop/creatures/clerk", "--task", "Three ferns.")
+    done = other.run("run", "@plant-shop/creatures/店員", "--task", "Three ferns.")
     assert done.returncode == 0 and "Reserved." in done.stdout, (
         done.stdout + done.stderr
     )

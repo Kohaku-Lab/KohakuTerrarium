@@ -24,6 +24,7 @@
         </div>
         <div v-else class="h-full flex flex-col">
           <RefusalLine v-if="creature.refusal" :refusal="creature.refusal" unsaved />
+          <RunningNote v-else-if="saves" :creatures="[creature.name]" :saves="saves" />
           <CreatureMain class="flex-1 min-h-0" :config="creature.config" :prompts="creature.prompts" :effective="creature.effective" :validation-errors="creature.validationErrors" :validation-warnings="creature.validationWarnings" @patch="onPatch" @remove="onRemove" @patch-entry="onPatchEntry" @prompt="(file, text) => creature.setPromptFile(file, text)" @override="(kind, name) => creature.addModule(kind, name)">
             <template #note>
               <PackageNote v-if="creature.saved" :pkg="ws.summary?.package">
@@ -32,22 +33,6 @@
             </template>
           </CreatureMain>
         </div>
-      </template>
-
-      <template #right>
-        <CreatureDetail :target="ui.hoverTarget" :name="creature.name" :config="creature.config" :effective="creature.effective" />
-      </template>
-
-      <template #status>
-        <span v-if="creature.saving" class="text-iolite dark:text-iolite-light">
-          {{ t("studio.frame.saving") }}
-        </span>
-        <span v-else-if="creature.loading">{{ t("studio.common.loading") }}</span>
-        <span v-else-if="creature.dirty" class="text-iolite dark:text-iolite-light"> ● {{ t("studio.frame.unsaved") }} </span>
-        <span v-else-if="creature.saved">✓ {{ t("studio.frame.saved") }}</span>
-        <div class="flex-1" />
-        <ModelPickerFooter v-if="creature.saved" :config="creature.config" @patch="onPatch" />
-        <span class="ml-2">Ctrl/Cmd-S</span>
       </template>
     </EditorFrame>
     <NewSessionDialog v-if="runConfig" :initial-config="runConfig" @started="(run) => run.opened && setAppMode('terrarium')" @close="runConfig = ''" />
@@ -64,17 +49,15 @@ import { creatureAPI } from "@/features/studio/api/api"
 import { PROJECT_REF, rememberWorkspace } from "@/features/studio/app/useStudioRoute"
 import KButton from "@/features/studio/common/KButton.vue"
 import RefusalLine from "@/features/studio/common/RefusalLine.vue"
+import RunningNote from "@/features/studio/common/RunningNote.vue"
 import PackageNote from "@/features/catalog/PackageNote.vue"
 import { copyTexts } from "@/features/catalog/packageCopy"
-import CreatureDetail from "@/features/studio/creature/CreatureDetail.vue"
 import CreatureHead from "@/features/studio/creature/CreatureHead.vue"
 import CreatureMain from "@/features/studio/creature/CreatureMain.vue"
 import CreaturePool from "@/features/studio/creature/CreaturePool.vue"
-import ModelPickerFooter from "@/features/studio/creature/ModelPickerFooter.vue"
 import EditorFrame from "@/features/studio/frame/EditorFrame.vue"
 import { useStudioCatalogStore } from "@/features/studio/store/catalog"
 import { useStudioCreatureStore } from "@/features/studio/store/creature"
-import { useStudioUiStore } from "@/features/studio/store/ui"
 import { useStudioWorkspaceStore } from "@/features/studio/store/workspace"
 import { useStudioNav } from "@/features/studio/store/useStudioNav"
 import { useI18n } from "@/platform/i18n/i18n"
@@ -91,7 +74,6 @@ const studioNav = useStudioNav()
 const ws = useStudioWorkspaceStore()
 const creature = useStudioCreatureStore()
 const catalog = useStudioCatalogStore()
-const ui = useStudioUiStore()
 
 registerUnsaved("studio", () => creature.dirty)
 
@@ -120,7 +102,7 @@ watch(displayName, async (n, prev) => {
 })
 
 async function reload() {
-  ui.clearHoverTarget({ immediate: true })
+  saves.value = 0
   if (displayName.value) {
     await creature.load(displayName.value)
   }
@@ -146,12 +128,19 @@ function onPatchEntry(kind, name, key, value) {
   creature.patchEntry(kind, name, key, value)
 }
 
-async function onSave() {
-  if (!creature.dirty || creature.saving) return
+const saves = ref(0)
+
+/** Write the creature; whether that worked. */
+async function save() {
   const res = await creature.save()
-  if (res?.ok) {
-    ws.refresh().catch(() => {})
-  }
+  if (!res?.ok) return false
+  saves.value += 1
+  ws.refresh().catch(() => {})
+  return true
+}
+
+function onSave() {
+  if (creature.dirty && !creature.saving) save()
 }
 
 function onDiscard() {
@@ -192,11 +181,7 @@ const runConfig = ref("")
 
 /** Run starts a session from what is on disk, so unsaved edits are saved first. */
 async function onRun() {
-  if (creature.dirty) {
-    const res = await creature.save()
-    if (!res?.ok) return
-    ws.refresh().catch(() => {})
-  }
+  if (creature.dirty && !(await save())) return
   const listed = ws.creatures.find((c) => c.name === creature.name)
   runConfig.value = listed?.ref || creature.saved?.path || ""
 }
