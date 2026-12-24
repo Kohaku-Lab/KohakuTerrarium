@@ -32,6 +32,7 @@ from kohakuterrarium.builtins.ktui.above import Above, PlaceAbove
 from kohakuterrarium.builtins.ktui.call_ends import plain_end
 from kohakuterrarium.builtins.ktui.drawn import Drawn
 from kohakuterrarium.builtins.ktui.format import (
+    args_preview,
     duration,
     one_line,
     tokens,
@@ -664,8 +665,11 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells):
             self._runs.done(job_id)
         if cell is None:
             # backgrounded: the call's cell was never opened
+            about = args_preview(name, args, room // 2)
+            left = room - cell_len(about) - 3 if about else room
+            told = " · ".join(p for p in (about, one_line(summary, left)) if p)
             spec = Cell(
-                role="tool", title=name, status=status, tone="tool", detail=summary
+                role="tool", title=name, status=status, tone="tool", detail=told
             )
             self._seal_late(spec)
             return

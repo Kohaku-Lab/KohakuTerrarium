@@ -18,6 +18,7 @@ from kohakuterrarium.builtins.ktui.notices import EDIT, tell_about
 from kohakuterrarium.builtins.ktui.replay import draw, draw_above
 from kohakuterrarium.builtins.ktui.spent import Usage
 from kohakuterrarium.builtins.ktui.turns import (
+    ALL_TURNS,
     RESUME_TURNS,
     current_part,
     part_beside,
@@ -85,8 +86,9 @@ class MessageActions:
                 shell.spawn(self.switch(entry, msg.turn, 1 if step == "next" else -1))
         return True
 
-    async def load_older(self, entry: "Entry") -> None:
-        """As many turns again as are shown: above them, or inline all of them anew."""
+    async def load_older(self, entry: "Entry", everything: bool = False) -> None:
+        """As many turns again as are shown, or ``everything``: above them, or inline all
+        of them anew."""
         view, cid = entry.view, entry.creature.creature_id
         if not any(m.kind == "older" for m in view.messages.values()):
             self.shell.app.notify(say("no older turns than these"), "info")
@@ -95,7 +97,7 @@ class MessageActions:
             return
         self._loading.add(cid)
         try:
-            more = max(RESUME_TURNS, view.turns_shown)
+            more = ALL_TURNS if everything else max(RESUME_TURNS, view.turns_shown)
             if (read_back := getattr(entry.agent, "read_back", None)) is not None:
                 await read_back(view.turns_shown + more)
             if view.begins is not None and view.above() is not None:
