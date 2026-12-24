@@ -49,7 +49,7 @@
       <div class="flex-1 border-b border-b-warm-200 dark:border-b-warm-700" />
     </div>
 
-    <div ref="bubbleEl" class="flex-1 mx-4 mb-4 bg-white dark:bg-warm-900 rounded-b-xl rounded-tr-xl border border-warm-200 dark:border-warm-700 border-t-0 overflow-hidden flex flex-col shadow-sm relative" :class="{ 'ring-2 ring-iolite/40 ring-inset': dragOver }" @dragenter="onBubbleDragEnter" @dragleave="onBubbleDragLeave" @dragover="onBubbleDragOver" @drop="onBubbleDrop">
+    <div ref="bubbleEl" class="flex-1 mx-4 mb-4 bg-white dark:bg-warm-900 rounded-b-xl rounded-tr-xl border border-warm-200 dark:border-warm-700 border-t-0 overflow-hidden flex flex-col shadow-sm relative" :class="{ 'ring-2 ring-iolite/40 ring-inset': dragOver }" @dragenter="onBubbleDragEnter" @dragleave="onBubbleDragLeave" @dragover="onBubbleDragOver" @drop.capture="endFileDrag" @drop="onBubbleDrop">
       <template v-if="props.groupId && tabDragHoverEdge">
         <div v-if="tabDragHoverEdge === 'left'" class="absolute inset-y-0 left-0 w-1/4 bg-iolite/15 dark:bg-iolite-light/12 border-r-2 border-iolite/50 pointer-events-none z-20" />
         <div v-if="tabDragHoverEdge === 'right'" class="absolute inset-y-0 right-0 w-1/4 bg-iolite/15 dark:bg-iolite-light/12 border-l-2 border-iolite/50 pointer-events-none z-20" />
@@ -99,7 +99,7 @@
           <button class="ml-auto text-amber hover:underline" @click="scrollToPending">{{ t("chat.pendingShow") }}</button>
         </div>
         <p v-if="movePending" class="text-xs text-amber-shadow dark:text-amber-light" role="status">{{ t(PROJECT_MOVE_HINT) }}</p>
-        <ChatComposer ref="composerEl" v-model="inputText" v-model:attachments="attachments" :disabled="movePending" :allow-interrupt-when-disabled="movePending" :processing="viewProcessing && !btwDraft" :compact-mode="isCompact" :managed-submit="true" :placeholder="inputPlaceholder" :labels="composerLabels" aria-autocomplete="list" :aria-expanded="slashMenuOpen" aria-controls="slash-command-menu" :aria-activedescendant="slashActiveDescendant" input-role="combobox" :attachment-transform="transformAttachment" @update:attachments="onComposerAttachmentsChanged" @submit="send" @interrupt="chat.interrupt(viewActiveTab)" @compact="triggerCompact" @clear="triggerClear" @error="onAttachmentError" @input="onInputChanged" @keydown="onInputKeydown" @focus="onInputFocus" @blur="onInputBlur" @drag-state="dragOver = $event">
+        <ChatComposer ref="composerEl" v-model="inputText" v-model:attachments="attachments" :disabled="movePending" :allow-interrupt-when-disabled="movePending" :processing="viewProcessing && !btwDraft" :compact-mode="isCompact" :managed-submit="true" :placeholder="inputPlaceholder" :labels="composerLabels" aria-autocomplete="list" :aria-expanded="slashMenuOpen" aria-controls="slash-command-menu" :aria-activedescendant="slashActiveDescendant" input-role="combobox" :attachment-transform="namePastedFile" @update:attachments="onComposerAttachmentsChanged" @submit="send" @interrupt="chat.interrupt(viewActiveTab)" @compact="triggerCompact" @clear="triggerClear" @error="onAttachmentError" @input="onInputChanged" @keydown="onInputKeydown" @focus="onInputFocus" @blur="onInputBlur" @drag-state="dragOver = $event">
           <template #suggestions><SlashCommandMenu :open="slashMenuOpen" :loading="slashInventoryLoading" :error="slashInventoryError" :entries="slashMatches" :selected-index="slashSelectedIndex" @choose="chooseSlashEntry" @select-index="slashSelectedIndex = $event" /></template>
           <template #attachment-icon="{ attachment }"><span :class="attachment.kind === 'image' ? 'i-carbon-image text-iolite dark:text-iolite-light' : 'i-carbon-document text-aquamarine'" /></template>
           <template #remove-icon><span class="i-carbon-close" /></template>
@@ -148,7 +148,7 @@ import { useChatTabDrag } from "@/features/chat/panel/useChatTabDrag"
 import { appendDroppedPaths, useDesktopFileDrop } from "@/platform/desktop/useDesktopFileDrop"
 import { useI18n } from "@/platform/i18n/i18n"
 import { terrariumAPI, agentAPI } from "@/platform/api/api"
-import { buildMessageParts, formatBytes } from "@/features/chat/composer/chatAttachments"
+import { attachmentErrorText, buildMessageParts, namePastedFile } from "@/features/chat/composer/chatAttachments"
 import { attachmentSaver } from "@/features/chat/composer/attachmentSaver"
 import { registerUnsaved } from "@/platform/pageVersion/unsavedWork"
 import { readLocalPref, writeLocalPref } from "@/platform/prefs/uiPrefs"
@@ -870,9 +870,13 @@ function onComposerAttachmentsChanged() {
   composerRevision.value += 1
 }
 
-function onBubbleDrop(e) {
+// Also when the composer or the box of an edited message takes the files.
+function endFileDrag() {
   fileDragDepth = 0
   dragOver.value = false
+}
+
+function onBubbleDrop(e) {
   e.preventDefault()
   if (!props.readOnly && hasDraggedFiles(e)) {
     e.stopPropagation()
@@ -884,34 +888,7 @@ function onBubbleDrop(e) {
   tabDrag.onBubbleDrop(e, props.groupId)
 }
 
-function onAttachmentError(error) {
-  if (error.code === "too-large") {
-    ElMessage.error(t("chat.attachmentTooLarge", { name: error.name, size: formatBytes(error.size), limit: formatBytes(error.limit) }))
-  } else if (error.code === "not-image") {
-    ElMessage.error(t("chat.attachmentNotImage", { name: error.name }))
-  } else {
-    ElMessage.error(error.error?.message || String(error.error || error.code))
-  }
-}
-
-function transformAttachment(file, kind, source) {
-  if (source !== "paste" || (file.name && file.name !== "image.png" && file.name !== "blob")) return file
-  return renameClipboardBlob(file, kind || ((file.type || "").startsWith("image/") ? "image" : "file"))
-}
-
-function renameClipboardBlob(file, kind) {
-  const ts = new Date().toISOString().replace(/[:.]/g, "-").replace(/T/, "_").replace(/Z$/, "")
-  const ext = (file.type.split("/")[1] || (kind === "image" ? "png" : "bin")).split("+")[0] // image/svg+xml 閳?svg
-  const stem = kind === "image" ? `pasted-image-${ts}` : `pasted-file-${ts}`
-  try {
-    return new File([file], `${stem}.${ext}`, {
-      type: file.type,
-      lastModified: file.lastModified,
-    })
-  } catch {
-    return file
-  }
-}
+const onAttachmentError = (error) => ElMessage.error(attachmentErrorText(error, t))
 
 async function send() {
   if (submitInFlight.value || props.readOnly || movePending.value || (!inputText.value.trim() && attachments.value.length === 0)) return

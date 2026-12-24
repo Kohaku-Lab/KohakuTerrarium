@@ -7,6 +7,7 @@ loads the page again, types while the connection ends, and goes on after the
 server was killed and started once more. Every message arrives, and once; one
 typed into a page that closes while it still connects waits there to be sent.
 A window opened over the conversation moves none of its lines, until it is pinned.
+A message that was sent, and one that waits, is changed and given pictures and files.
 A tab in the background goes over to the session its own was joined to. An answer
 in their channel says whom it answers, there and in the chat of who hears it, and
 the creature itself reads that name as its own. They find the session again by
@@ -16,6 +17,8 @@ Needs the built page (``npm run build``), Playwright and a Chromium; skips
 without them, and fails instead under ``KT_TEST_REQUIRE_BROWSER=1``.
 """
 
+import base64
+import io
 import json
 import re
 
@@ -50,6 +53,14 @@ SCRIPT = [
     {"match": "And this one", "response": "That one too."},
     {"match": "Are you there", "response": "Yes, still here."},
     {"match": "Is this one lost", "response": "No, here it is."},
+    {"match": "What do you see", "response": "A green square."},
+    {
+        "match": "Look around",
+        "response": "I look around the whole room. " * 20,
+        "chunk_size": 2,
+        "delay_per_chunk": 0.2,
+    },
+    {"match": "And in both", "response": "One is red, one is blue."},
     {
         "match": "Tell the others",
         "response": "[/send_channel]\n@@channel=plan\nI take the minutes.\n[send_channel/]",
@@ -118,6 +129,31 @@ def opened_early(browser, url: str) -> list[str]:
         page.close()
         early += [url for url in asked if other in url or OPENED_LATER.search(url)]
     return early
+
+
+# Hands the element a file as a paste or a drop of a person does.
+GIVE = """(element, [type, name, mime, base64]) => {
+  const bytes = Uint8Array.from(atob(base64), (one) => one.charCodeAt(0))
+  const given = new DataTransfer()
+  given.items.add(new File([bytes], name, { type: mime }))
+  const init = { bubbles: true, cancelable: true }
+  element.dispatchEvent(
+    type === "paste"
+      ? new ClipboardEvent(type, { ...init, clipboardData: given })
+      : new DragEvent(type, { ...init, dataTransfer: given }),
+  )
+}"""
+
+
+def square(colour: str) -> bytes:
+    """A picture as the clipboard has it."""
+    out = io.BytesIO()
+    Image.new("RGB", (20, 20), colour).save(out, "PNG")
+    return out.getvalue()
+
+
+def give(element, how: str, name: str, mime: str, data: bytes) -> None:
+    element.evaluate(GIVE, [how, name, mime, base64.b64encode(data).decode()])
 
 
 class Line:
@@ -276,6 +312,90 @@ def test_a_person_works_in_the_page(tmp_path, browser):
             what="the picture",
         )
 
+    def was_read(server, text):
+        """What the creature got as ``text``: the pictures with it and the other parts."""
+        [live] = server.get("/api/sessions/active")
+        [one] = server.get(f"/api/sessions/active/{live['session_id']}")["creatures"]
+        at = f"/api/sessions/{live['session_id']}/creatures/{one['creature_id']}"
+        said = [
+            event["content"]
+            for event in server.get(f"{at}/history")["events"]
+            if event["type"] == "user_message" and text in json.dumps(event["content"])
+        ]
+        parts = said[-1]
+        urls = [p["image_url"]["url"] for p in parts if p["type"] == "image_url"]
+        others = [p for p in parts[1:] if p["type"] != "image_url"]
+        return [server.http.get(url).content for url in urls], others
+
+    def they_change_what_they_sent(server):
+        """A sent message takes what the composer takes, and one that waits keeps what it has."""
+        bubble = page.locator(".kt-conversation-user-bubble")
+        bubble.last.hover()
+        page.get_by_role("button", name="Edit and rerun message").last.click()
+        form = page.locator(".message-edit-form")
+        box = form.locator("textarea")
+        box.fill("What do you see?")
+        give(box, "paste", "image.png", "image/png", square("green"))
+        give(box, "drop", "notes.txt", "text/plain", b"a square")
+        form.get_by_text("notes.txt").wait_for(timeout=SHOWN)
+        # A file dragged from the files of the session is pointed at.
+        box.evaluate(
+            """(element, file) => {
+              const dataTransfer = new DataTransfer()
+              dataTransfer.setData("application/x-kt-file", JSON.stringify(file))
+              const init = { bubbles: true, cancelable: true, dataTransfer }
+              element.dispatchEvent(new DragEvent("drop", init))
+            }""",
+            {"path": (kt.work / "agenda.txt").as_posix()},
+        )
+        form.get_by_text("agenda.txt").wait_for(timeout=SHOWN)
+        # The desktop app says where files were dropped, and their paths.
+        at = box.bounding_box()
+        page.evaluate(
+            "detail => window.dispatchEvent(new CustomEvent('kt:desktop-file-drop', {detail}))",
+            {
+                "phase": "drop",
+                "paths": ["/a/b.txt"],
+                "x": at["x"] + 9,
+                "y": at["y"] + 9,
+            },
+        )
+        assert box.input_value() == "What do you see?\n`/a/b.txt`"
+        composer = page.locator(".kt-chat-composer")
+        assert not composer.locator(".kt-chat-composer__chip").count()
+        assert composer.locator("textarea").input_value() == ""
+        form.get_by_role("button", name="Save and rerun").click()
+        shows("A green square.")
+        page.reload()
+        shows("A green square.")
+        seen = bubble.last.locator("img")
+        wait_until_sync(
+            lambda: seen.evaluate("image => image.naturalWidth") == 20,
+            what="the pasted picture",
+        )
+        pictures, [notes, agenda] = was_read(server, "What do you see?")
+        assert pictures == [square("green")]
+        assert "notes.txt" in str(notes) and "a square" in str(notes)
+        assert "agenda.txt" in str(agenda)
+
+        say("Look around")
+        page.get_by_text("I look around").wait_for(timeout=SHOWN)
+        typed = composer.locator("textarea")
+        give(typed, "paste", "red.png", "image/png", square("red"))
+        composer.get_by_text("red.png").wait_for(timeout=SHOWN)
+        say("And in this one?")
+        page.get_by_title("Edit queued message").click()
+        waits = page.locator("[data-test=queue-edit]")
+        waits.get_by_text("red.png").wait_for(timeout=SHOWN)
+        waits.locator("input").fill("And in both?")
+        give(waits.locator("input"), "paste", "blue.png", "image/png", square("blue"))
+        waits.get_by_text("blue.png").wait_for(timeout=SHOWN)
+        waits.get_by_role("button", name="Save").click()
+        page.get_by_role("button", name="Send now (stops the current reply)").click()
+        shows("One is red, one is blue.")
+        both = [square("red"), square("blue")]
+        assert was_read(server, "And in both?") == (both, [])
+
     with kt.serve() as server:
         page = browser.new_page(viewport={"width": 1280, "height": 860}, locale="en-US")
         page.on("pageerror", lambda error: errors.append(str(error)))
@@ -388,6 +508,7 @@ def test_a_person_works_in_the_page(tmp_path, browser):
         assert not unsent.count()
         assert talk() == [*WORDS, *CUT, *CUT_AT_WORK, *LATER, *KEPT]
         a_window_lies_over_the_text()
+        they_change_what_they_sent(server)
 
         # What another session does shows at once in the lists of every page, though
         # none of them has it open.
