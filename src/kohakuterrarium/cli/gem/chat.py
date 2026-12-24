@@ -12,7 +12,7 @@ import httpx
 
 from kohakuterrarium.cli.parser.gem import KINDS
 from kohakuterrarium.cli.gem.server import Refused, ask
-from kohakuterrarium.cli.gem.words import say
+from kohakuterrarium.cli.gem.words import linked, say
 from kohakuterrarium.utils.language import system_language
 
 LOOK_EVERY_S = 2
@@ -22,9 +22,8 @@ def connect(server: httpx.Client, args: argparse.Namespace) -> dict[str, Any]:
     """Link a bot step by step, then wait for the first word."""
     apps = ask(server, "GET", f"/{args.gem}/chat")["apps"]
     if not apps:
-        raise Refused(
-            "No installed package brings a chat app. For Discord and Telegram: kt install @kt-biome"
-        )
+        none = "No installed package brings a chat app. For Discord and Telegram: {command}"
+        raise Refused(say(none, command="kt install @kt-biome"))
     app = _choose(apps, args.app)
     steps = app.get("steps_i18n", {}).get(system_language()) or app["steps"]
     for number, step in enumerate(steps, 1):
@@ -92,21 +91,27 @@ def chat(server: httpx.Client, args: argparse.Namespace) -> dict[str, Any]:
 def say_chat(answer: dict[str, Any]) -> str:
     lines = []
     for link in answer["links"]:
-        lines.append(f"{link['name']} ({link['app']}): {link['state']}")
+        lines.append(f"{link['name']} ({link['app']}): {linked(link['state'])}")
         lines += [f"  ! {problem}" for problem in link["problems"]]
         for place in link["places"]:
-            where = f" in {place['where']}" if place["where"] else ""
-            lines.append(f"  {place['address']}{where}  {KINDS[place['kind']]}")
-            heard = ", ".join(place["people"].values()) or "nobody"
+            where = place["address"]
+            if place["where"]:
+                where = say("{address} in {where}", address=where, where=place["where"])
+            lines.append(f"  {where}  {say(KINDS[place['kind']])}")
+            heard = ", ".join(place["people"].values()) or say("nobody")
             if place["everybody"] and place["kind"] == "group":
-                heard = "everybody"
-            lines.append(f"    heard: {heard}")
+                heard = say("everybody")
+            lines.append("    " + say("heard: {names}", names=heard))
             if place["passers_by"]:
                 names = ", ".join(place["passers_by"].values())
-                lines.append(f"    wrote there and is not heard: {names}")
+                lines.append(
+                    "    " + say("wrote there and is not heard: {names}", names=names)
+                )
             if place["problem"]:
                 lines.append(f"    ! {place['problem']}")
-    return "\n".join(lines) or "Not in a chat app yet: kt gem connect <name>"
+    return "\n".join(lines) or say(
+        "Not in a chat app yet: {command}", command="kt gem connect <name>"
+    )
 
 
 def _choose(apps: list[dict[str, Any]], name: str | None) -> dict[str, Any]:
@@ -115,12 +120,14 @@ def _choose(apps: list[dict[str, Any]], name: str | None) -> dict[str, Any]:
         if len(apps) == 1:
             return apps[0]
         if not sys.stdin.isatty():
-            raise Refused(f"Choose the chat app with --app: {names}")
+            raise Refused(say("Choose the chat app with --app: {names}", names=names))
         name = _asked(apps)
     for app in apps:
         if name.casefold() in (app["name"].casefold(), app["title"].casefold()):
             return app
-    raise Refused(f"No chat app {name!r}. There are: {names}")
+    raise Refused(
+        say("No chat app '{name}'. There are: {names}", name=name, names=names)
+    )
 
 
 def _asked(apps: list[dict[str, Any]]) -> str:
