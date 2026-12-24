@@ -235,7 +235,22 @@ async def test_an_answer_that_was_not_noted_is_not_asked_for_again(
     assert talk.chat.texts("dm").count("Ruby: Only once.") == 1
 
 
-async def test_the_model_is_away(talk, life):  # noqa: F811
+async def test_the_service_of_the_model_is_silent(talk, life):  # noqa: F811
+    talk.minds.silent = True
+    talk.write("dm", "ann", "anybody?")
+    await talk.hear()
+    await until(lambda: "could not answer" in talk.chat.texts("dm")[-1])
+    await life.pass_time(120)
+    talk.minds.silent = False
+    talk.minds.gem = ["Back again."]
+    await life.pass_time(300)
+    await talk.shown("Ruby: Back again.")
+    assert sum("could not answer" in text for text in talk.chat.texts("dm")) == 1
+    await until(lambda: talk.places.door.record.heard == [])
+    assert talk.places.door.record.outage == []
+
+
+async def test_the_model_refuses(talk, life):  # noqa: F811
     talk.minds.down = True
     talk.write("dm", "ann", "anybody?")
     await talk.hear()
@@ -292,7 +307,7 @@ async def test_nothing_is_lost_or_twice_when_the_session_moves_in_one_moment(tmp
             store.append_event("jewel", kind, {**data, "ts": 5.0})
         stores.append(store)
     config = SimpleNamespace(name="jewel")
-    agent = SimpleNamespace(session_store=stores[0], config=config)
+    agent = SimpleNamespace(session_store=stores[0], config=config, outage=None)
     session = SimpleNamespace(creature=SimpleNamespace(agent=agent))
     gem = SimpleNamespace(session=session, folder=SimpleNamespace(path=tmp_path))
     places = places_module.GemPlaces(gem, FakeClock(5), Reach(session_dir=tmp_path))

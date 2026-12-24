@@ -126,7 +126,7 @@ class TestGemsIntegration:
         assert manager.config.starts_at == manager.config.window_share
         assert life.wakes()[-1]["outcome"] == "done"
 
-        # The model is away: tried again after 5 and 30 minutes, then all is well.
+        # The model refuses: tried again after 5 and 30 minutes, then all is well.
         minds.down = True
         start = clock.now()
         await life.pass_time(1.2 * HOUR)
@@ -135,10 +135,10 @@ class TestGemsIntegration:
         outcomes = [(e["started"] - start, e["outcome"]) for e in life.wakes(start)]
         assert [o for _, o in outcomes] == ["failed", "failed", "done"]
         assert [round(at / 60) for at, _ in outcomes] == [60, 65, 95]
-        assert "not reachable" in life.wakes(start)[0]["error"]
+        assert "refuses" in life.wakes(start)[0]["error"]
         assert "did not finish" in minds.read[-1]
 
-        # The model is away for days: it still wakes every day.
+        # The model refuses for days: it still wakes every day.
         minds.down = True
         start = clock.now()
         await life.pass_time(3 * DAY)
