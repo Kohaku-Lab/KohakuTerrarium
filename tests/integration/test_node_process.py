@@ -335,6 +335,14 @@ class TestNodeProcessIntegration:
             assert get(f"{old}/large") == "x" * 300_000
             missing = client.get(f"{old}/missing")
             assert missing.status_code == 404
+            for asked, words in (
+                ("nowhere", "Agent path not found: nowhere"),
+                ("@absent/creatures/x", "kt install @absent"),
+            ):
+                body = {"config_path": asked}
+                refused = client.post("/api/sessions/active/creature", json=body)
+                assert refused.status_code == 400, refused.text
+                assert words in refused.json()["detail"]
             assert missing.json() == {"detail": "no such bot"}
             with client.websocket_connect(f"{old}/talk", subprotocols=["a"]) as ws:
                 assert ws.accepted_subprotocol == "a"
