@@ -12,6 +12,7 @@ from kohakuterrarium.builtins.ktui.models.lists import (
     read_lists,
     reason,
 )
+from kohakuterrarium.builtins.ktui.models.items import model_name
 from kohakuterrarium.builtins.ktui.models.offers import SAVED_AS
 from kohakuterrarium.builtins.ktui.models.sources import (
     CHANGED,
@@ -69,6 +70,12 @@ class ModelBook:
             else:
                 listed.presets = now
         return listed
+
+    def called(self, selector: str) -> str:
+        """The name of a model among those of the creature on the screen."""
+        if not selector:
+            return ""
+        return model_name(selector, self.listed(self.shell.focused).presets)
 
     def look(self, entry: "Entry | None", again: str = "") -> None:
         """The providers' lists are looked at: reads them, once until :meth:`forget`.

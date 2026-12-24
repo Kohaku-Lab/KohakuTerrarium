@@ -19,12 +19,12 @@
         <div v-if="row.guest" class="kt-v2-line flex items-center justify-between gap-3 py-2.5 border-b text-warm-500">{{ it("guests.markHint") }}</div>
         <div v-else-if="row.status === 'away'" class="kt-v2-line flex items-center justify-between gap-3 py-2.5 border-b">
           <span class="text-warm-500 shrink-0">{{ t("phone.model") }}</span>
-          <span class="truncate font-mono text-xs text-warm-500">{{ row.model || "—" }}</span>
+          <span class="truncate font-mono text-xs text-warm-500">{{ nameOfModel(row.model) || "—" }}</span>
         </div>
         <button v-else type="button" class="kt-v2-line border-x-0 border-t-0 w-full min-h-12 flex items-center justify-between gap-3 py-2.5 border-b text-left" data-test="phone-agent-model" @click="ctx.openSheet('model', { agent: name })">
           <span class="text-warm-500 shrink-0">{{ t("phone.model") }}</span>
           <span class="flex items-center gap-1 min-w-0 font-mono text-xs text-iolite dark:text-iolite-light"
-            ><span class="truncate">{{ row.model || t("phone.noModel") }}</span
+            ><span class="truncate">{{ nameOfModel(row.model) || t("phone.noModel") }}</span
             ><span class="i-carbon-chevron-right text-warm-400 shrink-0"
           /></span>
         </button>
@@ -59,6 +59,7 @@ import AppSheet from "@/design/sheet/AppSheet.vue"
 import CreatureMark from "@/design/CreatureMark.vue"
 import GuestMark from "@/design/GuestMark.vue"
 import { useMachineTexts } from "@/features/cluster/away/useMachineTexts"
+import { useModelNames } from "@/features/models/inventory/useModelNames"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { agentRows, formatTokens, STATE_TONE } from "@/features/session/model/status/statusModel"
 import { useV2T } from "@/features/session/model/v2Strings"
@@ -66,6 +67,7 @@ import { terrariumAPI } from "@/platform/api/api"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /** One agent on a phone: status, model (opens the model sheet), tokens and job; start or stop it, or open its chat. */
+const nameOfModel = useModelNames()
 const props = defineProps({ name: { type: String, required: true } })
 
 const ctx = useSessionV2()

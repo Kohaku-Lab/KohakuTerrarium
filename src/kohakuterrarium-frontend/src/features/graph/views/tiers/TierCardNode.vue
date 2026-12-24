@@ -15,7 +15,7 @@
       <div class="flex items-center gap-1.5 text-[11px] -mt-1">
         <span class="min-w-0 truncate"
           ><span :class="status.text">{{ statusText(c) }}</span
-          ><span class="text-warm-400"> · {{ c.model || c.configName }}</span></span
+          ><span class="text-warm-400"> · {{ nameOfModel(c.model) || c.configName }}</span></span
         >
         <FullBadge :creature="c" class="ml-auto" />
       </div>
@@ -41,8 +41,10 @@ import { useStatusText } from "@/features/graph/useStatusText"
 import { channelNodeId } from "@/features/graph/model/data/model"
 import OpenedNode from "@/features/graph/canvas/opened/OpenedNode.vue"
 import FullBadge from "@/features/graph/team/FullBadge.vue"
+import { useModelNames } from "@/features/models/inventory/useModelNames"
 import { useI18n } from "@/platform/i18n/i18n"
 
+const nameOfModel = useModelNames()
 const props = defineProps({
   id: { type: String, required: true },
   data: { type: Object, required: true },

@@ -7,7 +7,7 @@
     </template>
     <template v-else>
       <SettingsGroup data-place="first-model" :title="t('setup.model')">
-        <SettingsRow :title="view.connected ? t('setup.connected') : t('setup.notConnected')" :hint="view.connected ? view.model || creatureName : ''">
+        <SettingsRow :title="view.connected ? t('setup.connected') : t('setup.notConnected')" :hint="view.connected ? nameOfModel(view.model) || creatureName : ''">
           <KButton data-test="setup-again" @click="again">{{ t(view.connected ? "setup.again" : "setup.connect") }}</KButton>
         </SettingsRow>
         <SettingsRow v-for="login in view.logins" :key="login.source" :title="login.title.text" :hint="login.source === 'codex-cli' ? `${login.path} · ${t('setup.loginKept')}` : login.path">
@@ -44,6 +44,7 @@ import { ElMessageBox } from "element-plus"
 
 import KButton from "@/design/ActionButton.vue"
 import SetupScreen from "@/features/setup/screen/SetupScreen.vue"
+import { useModelNames } from "@/features/models/inventory/useModelNames"
 import { step } from "@/features/pointing/pointing"
 import { errorOf, openTutorial } from "@/features/setup/sessions"
 import { backToBefore, connecting, leaveConnecting, loadSetup, setup } from "@/features/setup/state"
@@ -60,6 +61,7 @@ import { setupAPI } from "@/features/setup/setupApi"
  * KT reads, whether creatures ask, and the tutorial with its practice folder.
  */
 const { t } = useI18n()
+const nameOfModel = useModelNames()
 const busy = ref(false)
 const error = ref("")
 const view = computed(() => setup.view)

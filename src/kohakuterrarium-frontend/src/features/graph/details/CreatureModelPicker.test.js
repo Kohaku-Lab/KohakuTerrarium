@@ -140,7 +140,7 @@ afterEach(() => {
 describe("CreatureModelPicker in the graph sidebar", () => {
   it("opens the model row and switches only the selected immutable ID with variations and graph readback", async () => {
     const wrapper = await sidebar()
-    expect(wrapper.get(".model-pill").text()).toContain(CURRENT)
+    expect(wrapper.get(".model-pill").text()).toContain("current")
     await choose(wrapper)
     expect(wrapper.find("code").text()).toBe(SELECTOR)
     await button(wrapper, "Switch").trigger("click")
@@ -148,7 +148,7 @@ describe("CreatureModelPicker in the graph sidebar", () => {
 
     expect(switchAPI).toHaveBeenCalledExactlyOnceWith("selected-session", "immutable-a", SELECTOR)
     expect(snapshotAPI).toHaveBeenCalledOnce()
-    expect(wrapper.get(".model-pill").text()).toContain("codex/other")
+    expect(wrapper.get(".model-pill").text()).toContain("other")
     expect(wrapper.get(".model-pill").text()).toContain("reasoning=high, verbosity=low")
     expect(view.model.creatures.find((c) => c.id === "immutable-a").model).toBe(CANONICAL)
     expect(view.model.creatures.find((c) => c.id === "immutable-b").model).toBe(CURRENT)
@@ -163,7 +163,7 @@ describe("CreatureModelPicker in the graph sidebar", () => {
     await button(wrapper, "Cancel").trigger("click")
     await flushPromises()
     expect(wrapper.find(".model-row").exists()).toBe(false)
-    expect(wrapper.get(".model-pill").text()).toContain(CURRENT)
+    expect(wrapper.get(".model-pill").text()).toContain("current")
     expect(switchAPI).not.toHaveBeenCalled()
     expect(snapshotAPI).not.toHaveBeenCalled()
   })
@@ -195,7 +195,7 @@ describe("CreatureModelPicker in the graph sidebar", () => {
     )
     expect(ElMessage.success).not.toHaveBeenCalled()
     expect(snapshotAPI).not.toHaveBeenCalled()
-    expect(wrapper.get(".model-pill").text()).toContain(CURRENT)
+    expect(wrapper.get(".model-pill").text()).toContain("current")
     expect(button(wrapper, "Switch").attributes("disabled")).toBeUndefined()
   })
 
@@ -221,7 +221,7 @@ describe("CreatureModelPicker in the graph sidebar", () => {
       await flushPromises()
       expect(wrapper.find(".model-row").exists()).toBe(false)
       expect(wrapper.get(".model-pill").text()).toContain(
-        change === "creature" ? CURRENT : "codex/chat",
+        change === "creature" ? "current" : "chat",
       )
       await wrapper.get(".model-pill").trigger("click")
       await flushPromises()
@@ -281,7 +281,7 @@ describe("CreatureModelPicker in the graph sidebar", () => {
       expect(ElMessage.success).not.toHaveBeenCalled()
       expect(ElMessage.warning).not.toHaveBeenCalled()
       expect(chat.modelByTab.worker.llmName).toBe("codex/chat")
-      if (change === "selection") expect(wrapper.get(".model-pill").text()).toContain(CURRENT)
+      if (change === "selection") expect(wrapper.get(".model-pill").text()).toContain("current")
     },
   )
 
@@ -304,7 +304,7 @@ describe("CreatureModelPicker in the graph sidebar", () => {
       readback.resolve(snapshot(CANONICAL))
       await flushPromises()
       expect(live.snapshot).toEqual(currentGraph)
-      expect(wrapper.get(".model-pill").text()).toContain("codex/current-runtime")
+      expect(wrapper.get(".model-pill").text()).toContain("current-runtime")
       expect(ElMessage.success).not.toHaveBeenCalled()
       expect(ElMessage.warning).not.toHaveBeenCalled()
     },
@@ -368,7 +368,7 @@ describe("CreatureModelPicker in the graph sidebar", () => {
     await previous
     await flushPromises()
     expect(snapshotAPI).toHaveBeenCalledTimes(2)
-    expect(wrapper.get(".model-pill").text()).toContain("codex/other")
+    expect(wrapper.get(".model-pill").text()).toContain("other")
     expect(wrapper.get(".model-pill").text()).toContain("reasoning=high, verbosity=low")
     expect(ElMessage.success).toHaveBeenCalledOnce()
   })
