@@ -144,6 +144,10 @@ export function askOf(item) {
  */
 export function waitLine(item, name, t) {
   const { tool = "", text = "" } = askOf(item) || {}
+  if (item.drive) {
+    const line = t("drive.stop.line", { status: t("drive.status.stopped"), why: text })
+    return item.who === name ? line : `${item.who} · ${line}`
+  }
   const what = [tool && text ? `${tool}:` : tool, text].filter(Boolean).join(" ")
   if (what) return item.who === name ? what : `${item.who} · ${what}`
   if (item.who !== name) return t("touch.lab.waits", { who: item.who })

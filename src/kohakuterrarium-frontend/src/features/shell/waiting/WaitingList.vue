@@ -17,6 +17,9 @@
           <UIEventBlock :message="item.message" @reply="({ actionId, values }) => $emit('answer', item, actionId, values)" />
         </div>
         <PromptCard v-else-if="item.message" class="mx-3 mb-3" :item="item" @read="$emit('read', item)" @answer="(id, values) => $emit('answer', item, id, values)" />
+        <StoppedDrive v-else-if="item.drive && item.row.is_live" class="mx-3 mb-3" :session-id="item.sessionId" :drive="item.drive" @decided="waiting.decided">
+          <PromptTitle class="flex-1" :item="item" /><span class="shrink-0" data-test="waiting-since">{{ whenLabel(askedAt(item), t) }}</span>
+        </StoppedDrive>
         <WaitingRow v-else :item="item" @click="waiting.show(item)" />
       </template>
     </section>
@@ -26,6 +29,7 @@
 <script setup>
 import { computed } from "vue"
 
+import StoppedDrive from "@/features/drives/StoppedDrive.vue"
 import AnswersOut from "@/features/questions/AnswersOut.vue"
 import { provideQuestionHost } from "@/features/questions/questionHost"
 import { isAsked } from "@/features/questions/model"
@@ -53,7 +57,7 @@ const groups = computed(() =>
     const said = waiting.sessionName(id)
     const name = items.every((item) => item.who === said) ? "" : said
     // An agent outside KT has no session to open.
-    return { id, items, name, titled: !items[0].symbiont && (!!name || items.some((item) => item.message)) }
+    return { id, items, name, titled: !items[0].symbiont && (!!name || items.some((item) => item.message || item.drive)) }
   }),
 )
 

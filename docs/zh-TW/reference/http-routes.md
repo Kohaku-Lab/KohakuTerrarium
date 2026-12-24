@@ -118,6 +118,9 @@ tags:
 | `POST /api/sessions/{session_id}/creatures/{creature_id}/regenerate` |  | `{turn_index, branch_view, request_id, target, on_busy}` |
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/scratchpad` | Its entries by name; while its machine is away, the notes this server has. |  |
 | `PATCH /api/sessions/{session_id}/creatures/{creature_id}/scratchpad` |  | `{updates*}` |
+| `POST /api/sessions/{session_id}/creatures/{creature_id}/shell-lines` | Start a line; the `machine` and the `folder` it runs in. | `{id*, line*}` |
+| `DELETE /api/sessions/{session_id}/creatures/{creature_id}/shell-lines/{line_id}` | End the line and what it started. |  |
+| `GET /api/sessions/{session_id}/creatures/{creature_id}/shell-lines/{line_id}` | What the line wrote from character `after` on; waits some seconds for news. | `?after` |
 | `POST /api/sessions/{session_id}/creatures/{creature_id}/start` | Start a creature; on a machine that is away only take back a stop that waits. |  |
 | `POST /api/sessions/{session_id}/creatures/{creature_id}/stop` | Stop a creature; `waiting` names it when its machine is away: it stops then. |  |
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/subagents/conversation` | Return a live or persisted sub-agent conversation. | `?job_id, name, run` |
@@ -145,6 +148,8 @@ tags:
 | `POST /api/sessions/{session_id}/drives/{drive_id}/assign` | Assign or reassign a Drive to a graph member. | `{assignee_creature_id*, assignee_graph_id, expected_revision*, idempotency_key}` |
 | `GET /api/sessions/{session_id}/drives/{drive_id}/audit` | Return the ACL-gated canonical mutation history. |  |
 | `GET /api/sessions/{session_id}/drives/{drive_id}/deliveries` | Return ACL-gated retry, recovery, and dead-letter history. |  |
+| `POST /api/sessions/{session_id}/drives/{drive_id}/finish` | End a Drive as done, also one that waits for this approval. |  |
+| `POST /api/sessions/{session_id}/drives/{drive_id}/go-on` | Give a Drive that stopped its next turn, with `more` of a used-up budget. | `{more}` |
 | `POST /api/sessions/{session_id}/drives/{drive_id}/owner` | Transfer Drive ownership through an explicit audited mutation. | `{new_owner*, expected_revision*, idempotency_key}` |
 | `GET /api/sessions/{session_id}/drives/{drive_id}/progress` | Return ACL-gated, append-only progress observations. |  |
 | `POST /api/sessions/{session_id}/drives/{drive_id}/progress` | Append a progress observation without requiring a revision. | `{summary*, evidence, idempotency_key}` |
@@ -238,6 +243,7 @@ tags:
 | `GET /api/gems/{gem_id}/chat/symbols/picture` |  | `?key*` |
 | `GET /api/gems/{gem_id}/diary` |  | `?limit, before` |
 | `POST /api/gems/{gem_id}/open` | The session to talk to it in, loaded if needed. |  |
+| `POST /api/gems/{gem_id}/questions/{question}` | The answer of the user to one version of a question it put. | `{action*, values}` |
 | `POST /api/gems/{gem_id}/rest` |  | `{until, end}` |
 | `GET /api/gems/{gem_id}/results` |  | `?limit` |
 | `POST /api/gems/{gem_id}/results/{result_id}/opened` |  |  |
@@ -405,6 +411,7 @@ tags:
 | `GET /api/settings/backends` | Return all configured LLM backends, and the file they and the presets are in. |  |
 | `POST /api/settings/backends` | Validate and persist an LLM backend record. | `{name*, backend_type, base_url, api_key_env, provider_name, provider_native_tools, api_dialect, parallel}` |
 | `DELETE /api/settings/backends/{name}` | Delete a user's LLM backend, with `presets` its presets too. | `?presets` |
+| `POST /api/settings/backends/{name}/look` | Say whether the address, the key and a model of a provider are right. | `?lang` `{model}` |
 | `POST /api/settings/backends/{name}/models` | Read the named host provider's catalog without saving presets. | `?refresh, revalidate` |
 | `PUT /api/settings/backends/{name}/outage` | Change how a provider that does not answer is asked again. | `{enabled, tries, first_wait}` |
 | `GET /api/settings/browser` | The switch, the state of the program, and what is kept of logins. | `?node` |
@@ -752,3 +759,9 @@ tags:
 | `GET /api/pearls/{session_name}/{creature}/{pearl_id}/versions/{version_id}` | One version; a page comes with its source, data and saved state. |  |
 | `GET /api/pearls/{session_name}/{creature}/{pearl_id}/versions/{version_id}/content` | The version's content file. |  |
 | `POST /api/pearls/{session_name}/{creature}/{pearl_id}/versions/{version_id}/restore` | Append an earlier version as the newest one; returns the updated pearls. |  |
+
+## `/api/usage`
+
+| Route | Purpose | Takes |
+|---|---|---|
+| `GET /api/usage` | Return tokens and cost since a moment, in total and by session, largest first. | `?since*` |

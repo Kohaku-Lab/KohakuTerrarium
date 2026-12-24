@@ -1,6 +1,13 @@
 // What tokens cost, said beside the amount.
 export default {
   en: {
+    "lab.cost.since": "Since {when}: {used}",
+    "lab.cost.tokens": "{n} tokens",
+    "lab.cost.andPlan": "the rest by your subscription",
+    "lab.cost.unread": ({ n }) =>
+      n === 1
+        ? "1 session could not be read; it is not in it."
+        : `${n} sessions could not be read; they are not in it.`,
     "cost.subscription": "Part of your subscription",
     "cost.unknown": "Price unknown",
     "cost.byApi": "${usd} if paid by API",
@@ -12,6 +19,10 @@ export default {
     "cost.readOn": "Prices from the makers' price pages, read on {date}.",
   },
   "zh-TW": {
+    "lab.cost.since": "{when}以來：{used}",
+    "lab.cost.tokens": "{n} 個 Token",
+    "lab.cost.andPlan": "其餘包含在訂閱裡",
+    "lab.cost.unread": "有 {n} 個工作階段讀不出來，沒有算進去。",
     "cost.subscription": "包含在訂閱裡",
     "cost.unknown": "價格未知",
     "cost.byApi": "以 API 計價為 {usd} 美元",
@@ -23,6 +34,10 @@ export default {
     "cost.readOn": "價格取自各模型供應商的價目頁，{date} 讀取。",
   },
   "zh-CN": {
+    "lab.cost.since": "{when}以来：{used}",
+    "lab.cost.tokens": "{n} 个 Token",
+    "lab.cost.andPlan": "其余包含在订阅里",
+    "lab.cost.unread": "有 {n} 个会话读不出来，没有算进去。",
     "cost.subscription": "包含在订阅里",
     "cost.unknown": "价格未知",
     "cost.byApi": "按 API 计价为 {usd} 美元",
@@ -34,6 +49,10 @@ export default {
     "cost.readOn": "价格取自各模型供应商的价目页，{date} 读取。",
   },
   ja: {
+    "lab.cost.since": "{when}から：{used}",
+    "lab.cost.tokens": "{n} トークン",
+    "lab.cost.andPlan": "残りはサブスクリプションに含まれます",
+    "lab.cost.unread": "{n} 件のセッションは読み取れず、含まれていません。",
     "cost.subscription": "サブスクリプションに含まれます",
     "cost.unknown": "価格不明",
     "cost.byApi": "API なら {usd} ドル",
@@ -46,6 +65,10 @@ export default {
     "cost.readOn": "価格は各モデルの提供元の料金ページから {date} に確認したものです。",
   },
   ko: {
+    "lab.cost.since": "{when}부터: {used}",
+    "lab.cost.tokens": "토큰 {n}개",
+    "lab.cost.andPlan": "나머지는 구독에 포함됨",
+    "lab.cost.unread": "세션 {n}개는 읽을 수 없어 포함되지 않았습니다.",
     "cost.subscription": "구독에 포함됨",
     "cost.unknown": "가격을 알 수 없음",
     "cost.byApi": "API 요금으로는 {usd}달러",
@@ -57,6 +80,13 @@ export default {
     "cost.readOn": "가격은 모델 제공사의 요금 페이지에서 {date}에 확인한 값입니다.",
   },
   de: {
+    "lab.cost.since": "Seit {when}: {used}",
+    "lab.cost.tokens": "{n} Tokens",
+    "lab.cost.andPlan": "der Rest über dein Abo",
+    "lab.cost.unread": ({ n }) =>
+      n === 1
+        ? "1 Sitzung ließ sich nicht lesen; sie fehlt hier."
+        : `${n} Sitzungen ließen sich nicht lesen; sie fehlen hier.`,
     "cost.subscription": "Teil deines Abos",
     "cost.unknown": "Preis unbekannt",
     "cost.byApi": "{usd} $ bei Abrechnung über die API",

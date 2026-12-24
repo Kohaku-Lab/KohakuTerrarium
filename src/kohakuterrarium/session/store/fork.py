@@ -21,7 +21,10 @@ from kohakuterrarium.session.pearls.record import is_deletion
 from kohakuterrarium.session.repair.mark import SOURCE_KEY
 from kohakuterrarium.session.store.records.artifacts import is_incoming
 from kohakuterrarium.session.store.records.plugin_state import stays_when_forked
-from kohakuterrarium.session.store.records.questions import OPEN_QUESTIONS
+from kohakuterrarium.session.store.records.questions import (
+    OPEN_QUESTIONS,
+    STOPPED_DRIVES,
+)
 from kohakuterrarium.session.store.records.snapshot import (
     clear_checkpoints,
     is_checkpoint_key,
@@ -65,6 +68,7 @@ _PARENT_ONLY_META = frozenset(
         TEAM_KEY,
         HEARD_BY_KEY,
         OPEN_QUESTIONS,
+        STOPPED_DRIVES,
         LIFECYCLE_KEY,
     }
 )

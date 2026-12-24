@@ -1,10 +1,11 @@
 <template>
   <button type="button" class="kt-v2-line w-full min-h-14 flex items-center gap-3 px-4 py-2 border-x-0 border-t-0 border-b text-left active:bg-warm-200/60 dark:active:bg-warm-800" :data-test="`waiting-row-${item.key}`">
-    <span class="kt-text-title shrink-0" :class="isPatient(item) ? 'i-carbon-help text-warm-500' : 'i-carbon-warning-alt text-amber'" />
+    <span class="kt-text-title shrink-0" :class="item.drive ? 'i-carbon-stop-outline text-warm-500' : isPatient(item) ? 'i-carbon-help text-warm-500' : 'i-carbon-warning-alt text-amber'" />
     <span class="flex-1 min-w-0">
       <span class="block kt-text-emphasis leading-[21px] text-warm-800 dark:text-warm-100"><PromptTitle :item="item" wrap /></span>
       <PathText v-if="isPath" class="font-mono kt-text-body leading-[18px] text-warm-600 dark:text-warm-400" :path="line" />
-      <span v-else-if="line" class="block truncate kt-text-body leading-[18px] text-warm-600 dark:text-warm-400" :class="ask?.tool ? 'font-mono !kt-text-body' : ''">{{ line }}</span>
+      <span v-if="item.drive" class="block truncate kt-text-caption text-warm-500">{{ stoppedLine(item.drive) }}</span>
+      <span v-else-if="line && !isPath" class="block truncate kt-text-body leading-[18px] text-warm-600 dark:text-warm-400" :class="ask?.tool ? 'font-mono !kt-text-body' : ''">{{ line }}</span>
     </span>
     <span v-if="more" class="shrink-0 kt-text-body font-semibold text-amber-shadow dark:text-amber-light" :aria-label="t('touch.waiting.open', { n: more + 1 })" data-test="waiting-more">+{{ more }}</span>
     <span v-if="since" class="shrink-0 kt-text-caption text-warm-500" data-test="waiting-since">{{ since }}</span>
@@ -18,6 +19,7 @@ import { computed } from "vue"
 import PathText from "@/design/PathText.vue"
 import { parseLocalPath } from "@/features/chat/markdown/localPaths"
 import { whenLabel } from "@/features/history/list/historyRows"
+import { useDriveText } from "@/features/drives/store/useDriveText"
 import PromptTitle from "@/features/shell/waiting/PromptTitle.vue"
 import { askOf } from "@/features/shell/waiting/approval"
 import { askedAt, isPatient, openCount } from "@/features/shell/waiting/model"
@@ -26,6 +28,7 @@ import { useI18n } from "@/platform/i18n/i18n"
 /** One waiting question as a row: who asks for what, since when, and the start of it, or its session when only who waits is known; "+2" says how many more the same creature asks. */
 const props = defineProps({ item: { type: Object, required: true }, session: { type: String, default: "" } })
 const { t } = useI18n()
+const { stoppedLine } = useDriveText()
 const since = computed(() => whenLabel(askedAt(props.item), t))
 const more = computed(() => openCount([props.item]) - 1)
 const ask = computed(() => askOf(props.item))

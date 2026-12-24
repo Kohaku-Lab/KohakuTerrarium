@@ -33,6 +33,7 @@
           <LabAwayMachines v-if="cluster.away.length" :rows="recent.rows.value" />
           <div class="flex-1 flex"><LabStart :starts="recent.starts.value" @new="$emit('new', $event)" /></div>
         </div>
+        <LabCostLine class="shrink-0" />
       </section>
       <LabRecentPanel :recent="recent" />
 
@@ -54,6 +55,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import GraphContextMenu from "@/features/graph/canvas/GraphContextMenu.vue"
 import { GraphSurface } from "@/features/graph/lazyGraphSurface"
 import LabRestoreBanner from "@/features/lab/LabRestoreBanner.vue"
+import LabCostLine from "@/features/lab/cost/LabCostLine.vue"
 import LabFocus from "@/features/lab/desktop/LabFocus.vue"
 import LabRecentPanel from "@/features/lab/desktop/LabRecentPanel.vue"
 import LabSessionTile from "@/features/lab/desktop/LabSessionTile.vue"

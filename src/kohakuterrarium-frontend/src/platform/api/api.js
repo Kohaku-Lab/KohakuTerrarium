@@ -2022,6 +2022,12 @@ export const statsAPI = {
     return data
   },
 
+  /** Tokens and cost from `since` (ISO) on: in total and by session, the largest first. */
+  async usage(since) {
+    const { data } = await api.get("/usage", { params: { since } })
+    return data
+  },
+
   /** Aggregations over the cached session index — cheap, no rebuild. */
   async sessionStats() {
     const { data } = await api.get("/sessions/stats")

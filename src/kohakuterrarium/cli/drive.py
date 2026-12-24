@@ -27,6 +27,7 @@ from kohakuterrarium.terrarium.drive.errors import (
     DrivePermissionError,
 )
 from kohakuterrarium.terrarium.drive.models import ActorRef
+from kohakuterrarium.terrarium.drive.standing import standing_word, stop_text
 from kohakuterrarium.terrarium.drive.status_change import change_text, change_time
 
 # Local operator console: the CLI acts as the trusted node operator.
@@ -270,7 +271,7 @@ def _print_rows(rows: list[dict[str, Any]]) -> None:
     print("-" * len(header))
     for r in rows:
         print(
-            f"{r['drive_id']:<24} {r['status']:<10} {r['revision']:>4}  "
+            f"{r['drive_id']:<24} {standing_word(r):<10} {r['revision']:>4}  "
             f"{r['kind']:<10} {r['title']}"
         )
 
@@ -298,6 +299,10 @@ def _print_detail(record: dict[str, Any]) -> None:
         if key == "status" and (change := record.get("status_change")):
             text = f"{change_text(change)}, {change_time(change)}"
             print(f"  {'last change':<20} {text}")
+        if key == "status" and (stopped := record.get("stopped")):
+            print(f"  {'why':<20} {stop_text(stopped)}")
+            if stopped["last"]:
+                print(f"  {'last result':<20} {stopped['last']}")
 
 
 def _needs_revision(op: str) -> str:

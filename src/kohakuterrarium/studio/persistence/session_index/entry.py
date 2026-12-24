@@ -18,7 +18,10 @@ from kohakuterrarium.session.repair.mark import SOURCE_KEY
 from kohakuterrarium.session.resume.target import merged_into
 from kohakuterrarium.session.search.query import split_words
 from kohakuterrarium.session.store.owners import owners_of
-from kohakuterrarium.session.store.records.questions import open_questions_in
+from kohakuterrarium.session.store.records.questions import (
+    open_questions_in,
+    stopped_drives_in,
+)
 from kohakuterrarium.session.store.workspace_move import FAILURE_KEY, PENDING_KEY
 from kohakuterrarium.studio.persistence.kin import Relations
 from kohakuterrarium.studio.persistence.session_index.exchange import saved_summary
@@ -158,6 +161,8 @@ class SessionIndexEntry:
     converted_from: dict = field(default_factory=dict)
     # What it asks the user, each with its creature; an older row has none.
     questions: list[dict] = field(default_factory=list)
+    # Its Drives that stopped and need the user, each with its ``creature``.
+    stopped_drives: list[dict] = field(default_factory=list)
     # The machines that have a copy, the one that continues it first; an older row has none.
     workers: list[str] = field(default_factory=list)
     # How the file is damaged (``session.repair.damage``); empty for a readable one.
@@ -259,6 +264,7 @@ class SessionIndexEntry:
             started_by=starter_name(meta),
             converted_from=_older_files_of(meta),
             questions=open_questions_in(meta),
+            stopped_drives=stopped_drives_in(meta),
             workers=workers_of(meta),
             kin=Relations.of(path, meta).to_dict(),
         )
@@ -350,6 +356,7 @@ class SessionIndexEntry:
             "started_by",
             "converted_from",
             "questions",
+            "stopped_drives",
             "workers",
             "damage",
             "kin",
