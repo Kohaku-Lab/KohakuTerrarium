@@ -3,16 +3,18 @@
  *
  * Vite adds it at the end of the page, where it would win over the sheets that are
  * meant to override it. The sheets of Element Plus (`element-…`) go before the
- * app's own (`startup-…`), and the styles of views (`styles-…`) before the utility
- * classes (`utilities-…`). Every other sheet stays at the end.
+ * app's own (`startup-…`), and the styles of views (`styles-…`) before the icons
+ * (`icons-…`) and the utility classes (`utilities-…`). Every other sheet stays at the end.
  */
 
 /** Put the stylesheet `link` into the page. */
 export function placeSheet(link) {
   const name = (href) => href.split("/").at(-1)
-  const next = { element: "startup-", styles: "utilities-" }[name(link.href).split("-")[0]]
-  const sheets = [...document.querySelectorAll('link[rel="stylesheet"]')]
-  const before = next && sheets.find(({ href }) => name(href).startsWith(next))
+  const next = { element: /^startup-/, styles: /^(icons|utilities)-/ }[
+    name(link.href).split("-")[0]
+  ]
+  const sheets = [...document.querySelectorAll('link[rel="stylesheet"], link[data-later]')]
+  const before = next && sheets.find(({ href }) => next.test(name(href)))
   if (before) before.before(link)
   else document.head.appendChild(link)
 }

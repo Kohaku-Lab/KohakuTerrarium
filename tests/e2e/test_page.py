@@ -104,8 +104,14 @@ SCREENS = [
 ]
 
 
+# The icons on the screen that have no picture, by their class.
+BLANK_ICONS = """() => [...document.querySelectorAll('[class*="i-carbon-"]')]
+  .filter((one) => one.checkVisibility() && getComputedStyle(one).maskImage === "none")
+  .map((one) => one.className)"""
+
+
 def opened_early(browser, url: str) -> list[str]:
-    """What the first screen of a desktop and a phone loads for later or for the other one."""
+    """What the first screens load for later or for the other one, and the icons they lack."""
     early = []
     for shown, other, screen in SCREENS:
         asked = []
@@ -113,9 +119,11 @@ def opened_early(browser, url: str) -> list[str]:
         # Without this the page loads the other views by itself once it is idle.
         page.add_init_script(SAVE_DATA)
         page.on("request", lambda request, asked=asked: asked.append(request.url))
+        page.route("**/assets/icons-*.css", lambda route: route.abort())
         page.goto(url)
         page.locator(shown).wait_for(timeout=SHOWN)
         page.wait_for_load_state("networkidle")
+        early += page.evaluate(BLANK_ICONS)
         page.close()
         early += [url for url in asked if other in url or OPENED_LATER.search(url)]
     return early
@@ -317,7 +325,7 @@ def test_a_person_works_in_the_page(tmp_path, browser):
         page.on("pageerror", lambda error: errors.append(str(error)))
         line = Line(page)
 
-        # The first screen brings nothing of what is only opened later.
+        # The first screen brings nothing of what is only opened later, and all it draws.
         assert opened_early(browser, server.url) == []
 
         # A new session, started the way a person does it.
@@ -468,6 +476,7 @@ def test_a_person_works_in_the_page(tmp_path, browser):
         page.get_by_role("button", name="Appearance", exact=True).click()
         sizes = page.locator("[data-place=text-size]")
         sizes.wait_for(timeout=SHOWN)
+        assert page.evaluate(BLANK_ICONS) == []
         steps = sizes.locator("[data-test=text-size-steps-files]")
         steps.locator("[data-test=text-size-usual]").click()
         page.locator("[data-tab-id^='attach:']").click()
