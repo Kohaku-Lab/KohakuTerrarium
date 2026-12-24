@@ -6,6 +6,7 @@ from dataclasses import dataclass
 
 from kohakuterrarium.computer.windows.hand.arrivals import CREATURES, USERS, Arrivals
 from kohakuterrarium.computer.windows.hand.documents import Documents
+from kohakuterrarium.computer.windows.hand.listening import Listening
 
 SIZE = (1600, 1000)
 
@@ -50,6 +51,7 @@ class WindowsDesk:
         self._api = api
         self._arrivals = arrivals
         self.documents = documents
+        self.listening = Listening(api)
         self._order: list[int] = []
         # windows of the user on the desk, with their scale
         self._taken: dict[int, float] = {}

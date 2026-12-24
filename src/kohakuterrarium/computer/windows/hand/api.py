@@ -80,6 +80,16 @@ class _Flash(ctypes.Structure):
     ]
 
 
+class _OfThread(ctypes.Structure):
+    _fields_ = [
+        *(("size", wintypes.DWORD), ("flags", wintypes.DWORD)),
+        *(("active", wintypes.HWND), ("listens", wintypes.HWND)),
+        *(("capture", wintypes.HWND), ("menu", wintypes.HWND)),
+        *(("moved", wintypes.HWND), ("caret", wintypes.HWND)),
+        ("caret_box", wintypes.RECT),
+    ]
+
+
 class WindowsApi(Programs):
     """Windows and processes, in pixels of the real monitors."""
 
@@ -236,6 +246,27 @@ class WindowsApi(Programs):
         """Let the button in the task bar blink until the user goes there."""
         about = _Flash(ctypes.sizeof(_Flash), window, _FLASH_UNTIL_SEEN)
         self._user.FlashWindowEx(ctypes.byref(about))
+
+    def listens(self, window: int) -> int:
+        """The part of a window, or itself, that gets the keys of its program; or 0."""
+        about = _OfThread(ctypes.sizeof(_OfThread))
+        thread = self._user.GetWindowThreadProcessId(window, None)
+        self._user.GetGUIThreadInfo(thread, ctypes.byref(about))
+        part = about.listens or 0
+        return part if part == window or self._user.IsChild(window, part) else 0
+
+    def let_listen(self, window: int, part: int) -> bool:
+        """Give the keys of a program to a part of its window; the front stays."""
+        there = part == window or self._user.IsChild(window, part)
+        if not there or self._user.IsHungAppWindow(window):
+            return False
+        own = self._kernel.GetCurrentThreadId()
+        thread = self._user.GetWindowThreadProcessId(window, None)
+        # only a thread that shares its input with another may decide this for it
+        self._user.AttachThreadInput(own, thread, True)
+        self._user.SetFocus(part)
+        self._user.AttachThreadInput(own, thread, False)
+        return self.listens(window) == part
 
     def is_enabled(self, window: int) -> bool:
         return bool(self._user.IsWindowEnabled(window))

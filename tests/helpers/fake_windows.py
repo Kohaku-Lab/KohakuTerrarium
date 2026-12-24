@@ -56,6 +56,9 @@ class FakeApi:
     flashed: list[int] = field(default_factory=list)
     # the file of a program and when it began, in seconds since 1970
     files: dict[int, str] = field(default_factory=dict)
+    # the part of a window that gets the keys, and the parts that are gone
+    parts: dict[int, int] = field(default_factory=dict)
+    gone_parts: set[int] = field(default_factory=set)
     began: dict[int, float] = field(default_factory=dict)
 
     def open(self, window: int, *args: Any, **values: Any) -> FakeWindow:
@@ -181,7 +184,17 @@ class FakeApi:
         self.front_window = window
         return True
 
+    def listens(self, window):
+        return self.parts.get(window, 0)
+
+    def let_listen(self, window, part):
+        if part in self.gone_parts:
+            return False
+        self.parts[window] = part
+        return True
+
     def minimise(self, window):
+        self.parts.pop(window, None)
         self.there[window].minimised = True
         if self.main_of(self.front_window) == window:
             left = [w for w in self.order if not self._is_away(w)]
