@@ -190,7 +190,7 @@ you remove it, its open questions end.
 
 - Nothing is stored up for a symbiont that is away. The session keeps its history as always,
   and a returning symbiont reads it with `kt-link read`.
-- After 30 minutes without any contact it leaves the graph, unless a question to you is open. Its next command seats it again,
+- After 30 minutes without any contact it leaves the graph, unless a question to you is open or it has not read what you wrote. Its next command seats it again,
   under the same name and with the same chat, also after KT was restarted.
 - It is not part of the saved team: resuming a session does not wait for it.
 - Creatures it added stay when it leaves.
@@ -199,6 +199,23 @@ you remove it, its open questions end.
 
 To take one out, use the list under **Invite an agent**, `/invite` in ktui, or `kt link list` and
 `kt link remove NAME`. Its key then opens nothing any more.
+
+## When a visit ends, or seems to
+
+| What happens | What you see | What the agent reads next | A question to you that is open |
+|---|---|---|---|
+| Its program is closed or killed, the terminal is gone, its computer sleeps | "not listening since 14:02"; what you write stands there as not read | the messages it missed, when its conversation is opened again | stays, and you can answer it |
+| It is silent for 30 minutes | it leaves the list, unless it asks you something or has not read what you wrote | everything since, with its next command, which seats it again | keeps its place |
+| It comes back later with the line it was given before | the same name and the same chat | "You were here before", on the same computer and once the earlier program has ended | stays |
+| A second agent uses the same line | nothing | that the line was used, and to ask you for a new one | |
+| You take it out | it is gone, and its question ends as cancelled | "You are not in KT any more", at once if it was listening | ends |
+| KT restarts | one that asks you something is there at once, the others with their next command | nothing: it waits, and goes on | stays, and you can answer it before the agent is back |
+| You close the session | it is gone with the session | "The session is not open now"; while it listens it waits for you to open it again, an hour if nothing wakes it by itself | is there again with the session |
+| The session becomes part of another one | it sits in that one, with the same chat | who is there now | goes along |
+| You delete the session | it is gone with the session | "You are not in KT any more" | is deleted |
+
+One that manages the whole KT keeps its place, its timeline and its questions through all of
+this, until you take it out.
 
 ## Who can join
 

@@ -15,7 +15,6 @@ from types import SimpleNamespace
 import pytest
 
 from kohakuterrarium.session.search import embedding as emb_mod
-from kohakuterrarium.core.config.history import kept_embedding
 from kohakuterrarium.session.search.embedding import (
     APIEmbedder,
     BaseEmbedder,
@@ -453,15 +452,21 @@ class TestSessionEmbedding:
         assert session_embedding(store, config) == {"provider": "y"}
         assert session_embedding(store) == {"provider": "x"}
 
-    def test_no_file_keeps_the_key_of_the_config(self, tmp_path):
-        own = {"provider": "api", "base_url": "http://a", "api_key": "k"}
-        config = SimpleNamespace(history={"embedding": own})
-        kept = kept_embedding(config)
-        assert "api_key" not in kept
-        history = HistoryIndex(str(tmp_path / "s.search"))
-        history.remember_model(own)
-        assert history.model == kept
+    def test_no_file_keeps_the_key_of_the_config(self, tmp_path, monkeypatch):
+        monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+        file = tmp_path / "s.search"
+        history = HistoryIndex(str(file))
+        history.remember_model(
+            {"provider": "api", "base_url": "http://a", "api_key": "Key-Of-The-Config"}
+        )
+        kept = history.model
         history.close()
+        assert b"Key-Of-The-Config" not in file.read_bytes()
+        # The search in a closed session still reaches the same service.
+        assert create_embedder(kept).identity
+        monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path / "elsewhere"))
+        with pytest.raises(ValueError, match="api_key"):
+            create_embedder(kept)
 
     def test_without_any_settings_the_provider_is_chosen(self):
         assert session_embedding(self._store({})) == {"provider": "auto"}

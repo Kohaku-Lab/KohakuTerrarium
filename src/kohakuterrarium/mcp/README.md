@@ -98,6 +98,6 @@ servers need the dep.
 
 ## See also
 
-- `../core/agent/mcp.py`: attaches the manager
+- `../core/agent/mcp.py`: makes and attaches the manager; `mcp_start.py` connects beside the start of the agent
 - `../builtins/tools/`: meta-tools live alongside other builtins once
   `tools.py` is imported

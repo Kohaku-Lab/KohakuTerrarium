@@ -625,7 +625,8 @@ masked value.
 
 Save an API key to `~/.kohakuterrarium/api_keys.yaml`. Prompts
 (masked) if `value` is omitted. A KT that runs on this computer takes it at
-its next turn.
+its next turn. `<provider>` may also be a name such as `session-key:…` that a
+line in the chat gives for a [key a session lacks](../guides/sessions.md#keys-and-passwords-in-a-session).
 
 ```
 kt config key set <provider> [value]

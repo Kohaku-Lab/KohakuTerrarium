@@ -360,6 +360,7 @@ history. Retain referenced successor files when archiving a merged run.
 
 Programmatic resume mirrors this (see [Sessions from Python](#sessions-from-python)):
 
+<!-- kt-docs: not run: needs two saved sessions -->
 ```python
 from kohakuterrarium import Terrarium
 
@@ -603,6 +604,26 @@ kt resume ~/backups/graph_1a2b3c4d5e6f_7a8b9c0d.kohakutr
 Inspect without resuming via `SessionReader` (below); it opens the
 file read-only, so inspection never touches `status` or `last_active`.
 
+### Keys and passwords in a session
+
+A session file does not hold the keys of its creatures, so it can be copied, exported
+or attached to a bug report. Where the settings of a creature have a key, a password,
+a login in an address, or a value of the `env` or `headers` of an MCP server, the file
+has the words `[kept out of this file]`. When the session is opened again:
+
+- a value that the config file of the creature gives is read from there, as it is now;
+- any other value, such as one that a program or the page gave, is taken from the
+  [key store](models-and-keys.md) of the computer it was saved on.
+
+On a computer that has neither, the session opens all the same. The creature then works
+without the value, and a line in the chat names it and says where to give it: the config
+file, `kt config key set` with the name in that line, or the options of the plugin.
+
+A file saved by an earlier KT may still hold such values. Every view and every export of
+KT leaves them out. The file itself is cleaned when KT opens the session to go on with
+it; the untouched file of an older format, and a file you copy by hand before that, still
+have them. What you or a creature wrote in the conversation is never changed.
+
 ## Sessions from Python
 
 ### Creating sessions: engine-owned persistence
@@ -673,7 +694,7 @@ reading never bumps `last_active` or flips `status`:
 ```python
 from kohakuterrarium import SessionReader
 
-with SessionReader("~/backups/graph_1a2b3c4d5e6f_7a8b9c0d.kohakutr") as r:
+with SessionReader("runs/student-42.kohakutr") as r:
     print(r.meta["status"], r.agents)
 
     for turn in r.turns():               # live-branch turns, reassembled

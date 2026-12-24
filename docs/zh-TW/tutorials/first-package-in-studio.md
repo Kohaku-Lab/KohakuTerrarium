@@ -29,6 +29,7 @@ tags:
 3. 按**建立工具**。這時工具已經能用：它會把收到的文字原樣交回。
 4. 在**表單**裡可以改描述、參數和程式碼。程式碼的最後一行改成：
 
+   <!-- kt-docs: not run: one line of a function -->
    ```python
    return ToolResult(output=f"Reserved: {args['text']}", exit_code=0)
    ```

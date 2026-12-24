@@ -8,8 +8,8 @@ import argparse
 import base64
 import ctypes
 import glob
+import hashlib
 import json
-import math
 import mmap
 import os
 import re
@@ -33,6 +33,8 @@ POLL_SECONDS = 25
 _AGENT_SESSIONS = ("CLAUDE_CODE_SESSION_ID", "CODEX_THREAD_ID")
 # A command that waits gives up when KT is away for this long.
 _GIVES_UP = 3600.0
+# An agent whose program is not known and that ran no command for so long has ended.
+_GONE_AFTER = 600.0
 _NO_TEXT = 'The text is missing: kt-link send NAME "text"'
 # Quoted as a whole: Codex on Windows blocks NAME="two words".
 _CALL = 'kt-link call {} "NAME=VALUE" "NAME=two words"'
@@ -375,7 +377,7 @@ class Place:
 
     def load(self) -> dict[str, Any]:
         try:
-            return json.loads(self.path.read_text(encoding="utf-8"))
+            return json.loads(_read(self.path))
         except FileNotFoundError as exc:
             raise LinkError("You are not in this session any more.") from exc
 
@@ -444,7 +446,7 @@ class Place:
 
         def is_mine() -> bool:
             try:
-                return owner.read_text(encoding="utf-8") == me
+                return _read(owner) == me
             except FileNotFoundError:
                 return False
 
@@ -458,7 +460,7 @@ class Place:
     def is_woken(self) -> bool:
         """Whether a command runs that wakes the agent."""
         try:
-            owner = self.path.with_suffix(".wakes").read_text(encoding="utf-8")
+            owner = _read(self.path.with_suffix(".wakes"))
         except FileNotFoundError:
             return False
         fresh = time.time() - _changed(self._mark(owner)) < _MARK_HOLDS
@@ -576,15 +578,23 @@ def _changed(file: Path) -> float:
         return 0.0
 
 
-def _replace(temp: Path, path: Path) -> None:
-    """Rename over ``path``; on Windows a reader can block that for a moment."""
+def _settled(work: Callable[[], Any]) -> Any:
+    """``work``, again for a second where Windows refuses a file that another command
+    reads or writes just then."""
     for _ in range(50):
         try:
-            os.replace(temp, path)
-            return
+            return work()
         except PermissionError:
             time.sleep(0.02)
-    os.replace(temp, path)
+    return work()
+
+
+def _replace(temp: Path, path: Path) -> None:
+    _settled(lambda: os.replace(temp, path))
+
+
+def _read(path: Path) -> str:
+    return _settled(lambda: path.read_text(encoding="utf-8"))
 
 
 def places() -> list[Place]:
@@ -741,7 +751,22 @@ def _text(args: argparse.Namespace, missing: str = "") -> str:
 def join_cmd(args: argparse.Namespace) -> None:
     url = (args.at or os.environ.get("KT_LINK_URL") or DEFAULT_URL).rstrip("/")
     _can_keep_a_seat()
-    seat = post(url, "join", {"code": args.code, "name": args.name})
+    line = hashlib.sha256(
+        re.sub("[^a-z0-9]", "", args.code.lower()).encode()
+    ).hexdigest()
+    held = next((p for p in places() if p.load().get("line") == line), None)
+    if held and _is_free(held):
+        _come_back(held, args)
+        return
+    try:
+        seat = post(url, "join", {"code": args.code, "name": args.name})
+    except LinkError as exc:
+        if held is None:
+            raise
+        mine = as_typed(f"kt-link --as {held.label} who")
+        raise LinkError(
+            f"{exc} An agent on this machine holds its place; if that is you: `{mine}`"
+        ) from exc
     place = new_place(seat["name"])
     place.update(
         url=url,
@@ -749,24 +774,77 @@ def join_cmd(args: argparse.Namespace) -> None:
         name=seat["name"],
         session=seat["session"],
         cursor=seat["cursor"],
-        agent=_agent_session(),
-        folder=os.getcwd(),
         seen=[],
         whole_kt=bool(seat.get("whole_kt")),
-        program=_typed(),
+        privileged=bool(seat["privileged"]),
+        line=line,
+        **_who_sits_here(),
     )
-    if seat.get("whole_kt"):
-        print(f"You are {seat['name']} and manage the whole KT.")
+    _welcome(place, args)
+
+
+def _who_sits_here() -> dict[str, Any]:
+    """What a seat keeps of the agent that uses it."""
+    return {
+        "agent": _agent_session(),
+        "process": _agent_process(),
+        "folder": os.getcwd(),
+        "program": _typed(),
+    }
+
+
+def _welcome(place: Place, args: argparse.Namespace) -> None:
+    """Tell the agent where it is and how to talk there, and set up what wakes it."""
+    data = place.load()
+    if data["whole_kt"]:
+        print(f"You are {data['name']} and manage the whole KT.")
     else:
-        kind = "privileged" if seat["privileged"] else "normal"
-        print(f"You are {seat['name']} in the session {seat['session']} ({kind}).")
-    if place.label != seat["name"]:
+        kind = "privileged" if data["privileged"] else "normal"
+        print(f"You are {data['name']} in the session {data['session']} ({kind}).")
+    if place.label != data["name"]:
         print(f"On this machine use --as {place.label}.")
     woken = "" if args.no_wake else _set_up_waking(place)
     print("How it works here:\n")
-    print(_instructions(bool(seat.get("whole_kt")), woken), end="")
+    print(_instructions(data["whole_kt"], woken), end="")
     print(_codex_rules(woken), end="")
     print(as_typed("\nThat is all. Later `kt-link skill` prints it again."))
+
+
+def _is_free(place: Place) -> bool:
+    """Whether the agent that runs this command may go on in a seat: it is its own, or
+    whoever sat there has ended."""
+    data = place.load()
+    agent, process = data.get("agent"), data.get("process") or 0
+    if agent and agent == _agent_session():
+        return True
+    if process:
+        return process == _agent_process() or not _runs(process)
+    # Of another program only its commands are known.
+    last = max(place.last_used(), _changed(place.path))
+    return time.time() - last > _GONE_AFTER and not place.is_listening()
+
+
+def _come_back(place: Place, args: argparse.Namespace) -> None:
+    """Go on in the seat this line gave before."""
+    if hook := place.load().get("hook"):
+        _unhook(Path(hook), place.label)
+    data = place.update(**_who_sits_here())
+    place.use()
+    try:
+        news = place.ask("wait", cursor=data["cursor"], timeout=_LOOK)
+    except LinkError as exc:
+        if exc.status != 409:
+            raise
+        _note(str(exc))
+        news = {"messages": [], "cursor": data["cursor"]}
+    messages = [m for m in news["messages"] if m["id"] not in data.get("seen", [])]
+    print("You were here before and have your place again.")
+    _welcome(place, args)
+    print(as_typed("What you said and did here before: `kt-link read --last 20`."))
+    if messages:
+        print("\nWhat came meanwhile:")
+        _hand_over(data, messages, False)
+        place.update(cursor=news["cursor"], seen=[])
 
 
 def who_cmd(args: argparse.Namespace) -> None:
@@ -836,13 +914,12 @@ def _patiently(
     request: Callable[[], dict], until: float | None, process: int | None = None
 ) -> dict[str, Any]:
     """Repeat a request while KT is down or its session is closed, for an hour, or as long
-    as the program with the id ``process`` runs.
+    as the program with the id ``process`` runs. An hour in which the computer slept
+    does not count.
 
     A KT that ends may answer 500 to what it cuts off; a second 500 in a row is a fault.
     """
-    pause, told, before = 2.0, bool(process), 0
-    if not process:
-        until = min(until or math.inf, time.time() + _GIVES_UP)
+    pause, told, before, waited = 2.0, bool(process), 0, 0.0
     while True:
         try:
             return request()
@@ -851,12 +928,14 @@ def _patiently(
             waits = waits or (exc.status == 500 and before != 500)
             before = exc.status
             late = until is not None and time.time() + pause > until
+            late = late or (not process and waited + pause > _GIVES_UP)
             if not waits or late or not _still_there(process or 0):
                 raise
             if not told:
                 _note(f"{exc} Waiting for it.")
                 told = True
         time.sleep(pause)
+        waited += pause
         pause = min(pause * 1.5, 15.0)
 
 
@@ -899,7 +978,7 @@ def wait_cmd(args: argparse.Namespace) -> None:
                     _wake_until_replaced(place, args.only, is_mine, prompt)
                 except LinkError as exc:
                     if exc.code == "link_void":
-                        prompt(str(exc))
+                        _told_at_last(prompt, str(exc))
                     raise
         else:
             _wait_once(place, args)
@@ -946,10 +1025,10 @@ def _wake_until_replaced(
     place: Place,
     only: list[str],
     is_mine: Callable[[], bool],
-    prompt: Callable[[str], None],
+    prompt: Callable[[str], bool],
 ) -> None:
     """Prompt the agent about news each time, until a newer command does it or the program
-    of the agent has ended."""
+    of the agent has ended. A prompt that was not taken is given again."""
     hint = as_typed(
         f"kt-link has new messages. Read them: kt-link --as {place.label} wait --for 0",
         place.load().get("program", ""),
@@ -969,8 +1048,15 @@ def _wake_until_replaced(
             time.sleep(left)
         if not _has_unread(place, only) or not is_mine():
             continue
-        before = place.load()["cursor"]
-        prompt(hint)
+        before, pause = place.load()["cursor"], _READ_PAUSE
+        while not (taken := prompt(hint)) and is_mine() and _still_there(process):
+            place.still_listening()
+            time.sleep(pause)
+            pause = min(pause * 2, POLL_SECONDS)
+            if not _has_unread(place, only):
+                break
+        if not taken:
+            continue
         again = time.time() + _WAKE_AGAIN
         while time.time() < again and is_mine() and place.load()["cursor"] == before:
             if not _still_there(process):
@@ -1248,10 +1334,24 @@ def _codex_with_queue() -> str:
     return program
 
 
-def _prompt_codex(program: str, thread: str, text: str) -> None:
+def _prompt_codex(program: str, thread: str, text: str) -> bool:
+    """Whether Codex took the prompt."""
     command = [program, "queue", "--thread", thread, "--message", text]
-    if subprocess.run(command, stdin=subprocess.DEVNULL).returncode:
-        raise LinkError("Codex did not take the prompt.")
+    try:
+        done = subprocess.run(command, stdin=subprocess.DEVNULL).returncode == 0
+    except OSError:
+        done = False
+    if not done:
+        _note("Codex did not take the prompt.")
+    return done
+
+
+def _told_at_last(prompt: Callable[[str], bool], text: str) -> None:
+    """Give the agent the last prompt of its seat; a few tries, for it may be gone."""
+    for _ in range(5):
+        if prompt(text):
+            return
+        time.sleep(_READ_PAUSE)
 
 
 def ask_cmd(args: argparse.Namespace) -> None:

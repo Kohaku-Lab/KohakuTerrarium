@@ -243,6 +243,7 @@ kt resume ~/backup/run.kohakutr
 
 程式化恢復是同一套 (見[從 Python 操作工作階段](#從-python-操作工作階段))：
 
+<!-- kt-docs: not run: needs two saved sessions -->
 ```python
 from kohakuterrarium import Terrarium
 
@@ -389,6 +390,17 @@ kt resume ~/backups/graph_1a2b3c4d5e6f_7a8b9c0d.kohakutr
 不恢復、只檢視，用下面的 `SessionReader`，它以唯讀模式開檔，
 檢視永遠不會動到 `status` 或 `last_active`。
 
+### 工作階段裡的金鑰和密碼
+
+工作階段檔不儲存生物的金鑰，所以可以放心複製、匯出或附在問題回報裡。生物的設定裡如果有金鑰、密碼、帶登入資訊的網址，或 MCP server 的 `env`、`headers` 的值，檔案裡寫的是 `[kept out of this file]`。重新開啟工作階段時：
+
+- 生物的設定檔裡有的值，從那裡讀取，以現在的內容為準；
+- 其他的值，例如由程式或網頁給的，從儲存工作階段的那台電腦的[金鑰儲存](models-and-keys.md)取回。
+
+兩處都沒有的電腦上，工作階段照樣能開啟。生物會在沒有這個值的情況下工作，對話裡有一行寫出是哪個值、該在哪裡填：設定檔、用那一行裡的名稱執行 `kt config key set`，或外掛的選項。
+
+更早的 KT 儲存的檔案裡可能還有這些值。KT 的所有畫面和匯出都不會帶出它們；KT 開啟工作階段繼續使用時，會把檔案本身清理乾淨。舊格式留下的原檔，以及在那之前自己複製的檔案，裡面仍然有這些值。你或生物寫在對話裡的內容不會被改動。
+
 ## 從 Python 操作工作階段
 
 ### 建立工作階段：引擎持有的持久化
@@ -443,19 +455,19 @@ await engine.apply_recipe("@kt-biome/terrariums/swe_team", session="runs/team.ko
 ```python
 from kohakuterrarium import SessionReader
 
-with SessionReader("~/backups/graph_1a2b3c4d5e6f_7a8b9c0d.kohakutr") as r:
+with SessionReader("runs/student-42.kohakutr") as r:
     print(r.meta["status"], r.agents)
 
-    for turn in r.turns():               # 重組出來的 live-branch 輪次
+    for turn in r.turns():               # 目前分支的回合，重新組好
         tools = [tc["name"] for tc in turn.tool_calls]
         print(f"[{turn.source}] {turn.user_text!r} -> "
               f"{turn.assistant_text[:60]!r} tools={tools}")
 
-    events = r.events()                  # 原始的 append-only 日誌
-    convo = r.conversation()             # 最終快照 (message dict)
-    chan = r.channel_messages("tasks")   # 一條頻道的歷史
+    events = r.events()                  # 原始的、只增加的紀錄
+    convo = r.conversation()             # 最後的快照（訊息 dict）
+    chan = r.channel_messages("tasks")   # 一個頻道的歷史
 
-    r.index()                            # 臨時建 FTS 索引，然後：
+    r.index()                            # 先建一個 FTS 索引，再：
     hits = r.search("score.json", k=5)
 ```
 
