@@ -193,6 +193,10 @@ class TerrariumOutputWireAdapter:
         """Keep outputs that wait on disk, and go on with those of before."""
         self._held.keep_on(shelf.line("output"))
 
+    def try_now(self) -> None:
+        """Try again at once what waits: a machine may be back."""
+        self._held.try_now()
+
     async def _deliver(self, _target: Any, output: _Output) -> Delivery:
         """Try once to hand an event to its target."""
         peer, body = output.peer, output.body

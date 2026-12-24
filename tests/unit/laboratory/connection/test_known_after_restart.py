@@ -9,17 +9,17 @@ import pytest
 from kohakuterrarium.api import deps
 from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.api.boot_restore import restore_on_boot
-from kohakuterrarium.api.node import take_in
 from kohakuterrarium.api.routes.persistence.resume import resume  # noqa: F401
 from kohakuterrarium.core.config.types import AgentConfig
+from kohakuterrarium.laboratory.delivery import held
 from kohakuterrarium.modules.tool.base import ToolContext
 from kohakuterrarium.session import run_state
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.studio.sessions.cluster import known_machines
-from kohakuterrarium.terrarium.tools.send import GroupSendTool
+from kohakuterrarium.terrarium.tools.send import GroupSendTool, SendChannelTool
 from kohakuterrarium.terrarium.tools.status import GroupStatusTool
-from tests.helpers.host_and_worker import host_and_worker
+from tests.helpers.host_and_worker import another_worker, host_and_worker
 from tests.helpers.two_workers import read_by
 from tests.helpers.waiting import wait_until
 
@@ -51,6 +51,8 @@ async def test_a_session_is_there_again_with_its_machine(tmp_path, monkeypatch):
         began = time.time()
         one.wire.go_dead()
         await one.restart_host()
+        # It does not wait long for the goodbye of a silent machine.
+        assert time.time() - began < 6
         one.wire.cut()
         (machine,) = _away(one).values()
         assert machine["sessions"] == [session_id]
@@ -78,6 +80,7 @@ def no_service_left():
 async def test_its_team_can_see_it_and_write_to_it(tmp_path, monkeypatch, hearer):
     """The creature on this computer uses its tools before the machine is back."""
     monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path / "sessions"))
+    monkeypatch.setattr(held, "RETRY_SECONDS", 60)
     app = SimpleNamespace(state=SimpleNamespace(scopes=None, auth_config=AuthConfig()))
     async with host_and_worker(tmp_path, monkeypatch) as one:
         await _session(one, "far")
@@ -116,9 +119,35 @@ async def test_its_team_can_see_it_and_write_to_it(tmp_path, monkeypatch, hearer
         assert json.loads(sent.get_text_output())["held_for"] == "w1"
 
         await one.come_back()
-        await take_in(one.service, "w1")
         await wait_until(lambda: "a word to you" in read_by(far), timeout=10)
         assert read_by(far).count("a word to you") == 1
+
+
+async def test_a_worker_sends_what_waited_once_another_is_back(tmp_path, monkeypatch):
+    monkeypatch.setattr(held, "RETRY_SECONDS", 60)
+    async with (
+        host_and_worker(tmp_path, monkeypatch) as one,
+        another_worker(one, "w2", tmp_path / "w2") as engine,
+    ):
+        await _session(one, "far")
+        config = AgentConfig(name="near")
+        await lifecycle.start_creature(one.service, config=config, on_node="w2")
+        (far,), (near,) = one.engine.list_creatures(), engine.list_creatures()
+        await one.service.connect(near.creature_id, far.creature_id, channel="talk")
+
+        await one.leave()
+        context = ToolContext(
+            agent_name="near",
+            creature_id=near.creature_id,
+            session=None,
+            working_dir=tmp_path,
+            environment=near.agent.environment,
+        )
+        args = {"channel": "talk", "message": "a word to you"}
+        sent = await SendChannelTool()._execute(args, context=context)
+        assert json.loads(sent.get_text_output())["held_for"] == ["w1"]
+        await one.come_back()
+        await wait_until(lambda: "a word to you" in read_by(far), timeout=10)
 
 
 async def test_the_time_of_a_quiet_machine_is_kept_up(tmp_path, monkeypatch):
