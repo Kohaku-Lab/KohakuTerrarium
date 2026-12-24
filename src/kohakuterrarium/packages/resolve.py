@@ -27,6 +27,7 @@ from kohakuterrarium.packages.locations import (
 from kohakuterrarium.packages.manifest import _load_manifest
 from kohakuterrarium.packages.walk import list_packages
 from kohakuterrarium.utils.file.look import once
+from kohakuterrarium.utils.file.scope import share_of
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.moved import found_at
 from kohakuterrarium.utils.secrets import hide_logins
@@ -49,8 +50,12 @@ def package_ref(path: Path, roots: dict[str, str] | None = None) -> str | None:
     The longest matching root wins, so a nested package does not inherit its
     parent's reference. The local project uses an empty package name.
     """
-    resolved = path.resolve()
     mapping = package_root_map() if roots is None else roots
+    share = share_of(path)
+    if share and share not in map(share_of, mapping):
+        # Looking at a file of another computer signs in there.
+        return None
+    resolved = path.resolve()
     best: str | None = None
     for root in mapping:
         if resolved.is_relative_to(root) and (best is None or len(root) > len(best)):

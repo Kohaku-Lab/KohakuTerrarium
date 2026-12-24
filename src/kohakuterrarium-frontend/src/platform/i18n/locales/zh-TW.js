@@ -111,6 +111,7 @@ export default {
   "sessions.resumeFailed": "恢復失敗：{message}",
   "sessions.deleteConfirm": "要刪除工作階段「{name}」嗎？",
   "sessions.deleted": "工作階段已刪除",
+  "sessions.deletedNamed": "工作階段「{name}」已被刪除",
   "sessions.deleteFailed": "刪除失敗：{message}",
   "sessions.buildEmbeddings": "建立向量索引",
   "sessions.rebuildEmbeddings": "重建嵌入向量",

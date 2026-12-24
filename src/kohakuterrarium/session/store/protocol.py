@@ -3,9 +3,8 @@
 from pathlib import Path
 from typing import Any, Protocol
 
-from kohakuvault import KVault
-
 from kohakuterrarium.session.store.joined.names import JoinedNames
+from kohakuterrarium.session.vault.library import KVault
 
 
 class SessionStoreLike(Protocol):

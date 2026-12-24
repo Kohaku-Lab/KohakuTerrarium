@@ -47,7 +47,7 @@ function removedFrom(before, after, above = []) {
 }
 
 /** A loaded creature with every module entry as an object; a config may name one by a string. */
-function withNamedEntries(data) {
+export function withNamedEntries(data) {
   const config = data?.config
   if (!config) return data
   const lists = {}
@@ -239,6 +239,24 @@ export const useStudioCreatureStore = defineStore("studio-creature", () => {
     } finally {
       loading.value = false
     }
+  }
+
+  /**
+   * Take over what others wrote into the files since. A draft with changes stays and
+   * the answer is "differs"; "same" when nothing was written.
+   */
+  async function refresh() {
+    const of = name.value
+    const fresh = withNamedEntries(await creatureAPI.load(of))
+    if (name.value !== of || saving.value || !saved.value) return "same"
+    if (equalDeep(contentOf(fresh), contentOf(saved.value))) {
+      saved.value = fresh
+      return "same"
+    }
+    if (dirty.value) return "differs"
+    saved.value = fresh
+    draft.value = cloneJSON(fresh)
+    return "taken"
   }
 
   function close() {
@@ -514,6 +532,7 @@ export const useStudioCreatureStore = defineStore("studio-creature", () => {
     // actions
     load,
     leaveDraft,
+    refresh,
     close,
     patch,
     setPromptFile,
