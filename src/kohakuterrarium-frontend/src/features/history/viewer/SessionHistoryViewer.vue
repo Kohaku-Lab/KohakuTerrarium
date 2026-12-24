@@ -22,7 +22,7 @@
       <div class="h-full min-h-0 flex flex-col gap-3 lg:gap-4">
         <div class="flex items-center gap-3 shrink-0">
           <div class="min-w-0">
-            <div class="font-medium text-warm-800 dark:text-warm-200 truncate">{{ sessionName }}</div>
+            <div class="font-medium text-warm-800 dark:text-warm-200 truncate">{{ title || sessionName }}</div>
             <div class="text-secondary text-xs">{{ t("sessionViewer.conv.title") }}</div>
           </div>
         </div>
@@ -71,6 +71,8 @@ import ChatPanel from "@/features/chat/panel/ChatPanel.vue"
 import { useChatStore } from "@/features/chat/store/chat"
 import ReadingChat from "@/features/history/viewer/touch/ReadingChat.vue"
 import { useSessionDetailStore } from "@/features/history/store/sessionDetail"
+import { SAVED_SESSION_TITLE } from "@/features/shell/store/useSavedSessionTitle"
+import { useConversationsStore } from "@/features/shell/store/conversations"
 import { sessionAPI } from "@/platform/api/api"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { useDensity } from "@/platform/device/useDensity"
@@ -81,6 +83,12 @@ const { isCompact } = useDensity()
 const detail = useSessionDetailStore()
 
 const sessionName = computed(() => detail.name)
+const title = inject(SAVED_SESSION_TITLE, "")
+
+const conversations = useConversationsStore()
+/** The machine of each creature, as far as it is known. */
+const homes = computed(() => Object.fromEntries(detail.parts.flatMap((part) => part.agents.map((agent) => [agent, part.node_id]))))
+const home = computed(() => conversations.rows.find((row) => row.saved_name === sessionName.value)?.node_id || "")
 
 // ChatPanel scopes its store by ``props.instance.id`` (see
 // ``useChatStore`` factory). The viewer renders ``<ChatPanel
@@ -127,7 +135,7 @@ const viewerInstance = computed(() => {
     id: `session:${sessionName.value}`,
     type: configType,
     config_name: meta.terrarium_name || sessionName.value,
-    creatures: (meta.agents || []).filter((name) => name !== "root").map((name) => ({ name, status: "idle" })),
+    creatures: (meta.agents || []).filter((name) => name !== "root").map((name) => ({ name, status: "idle", home_node: homes.value[name] || home.value })),
     channels: historyTargets.value.filter((target) => target.startsWith("ch:")).map((target) => ({ name: target.slice(3), type: "broadcast" })),
   }
 })
