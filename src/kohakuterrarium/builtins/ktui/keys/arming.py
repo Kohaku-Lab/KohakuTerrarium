@@ -61,8 +61,8 @@ def escape(state: KeyState, arm: Arm, now: float) -> str:
         action = "cancel_edit"
     elif state.draft:
         action = "clear"
-    elif state.working:
-        return "stop" if arm.press(STOP, state.working, now) else "arm"
+    elif state.stops:
+        return "stop" if arm.press(STOP, state.stops, now) else "arm"
     else:
         action = "rest"
     arm.clear()
@@ -76,7 +76,7 @@ def ctrl_c(state: KeyState, arm: Arm, now: float, count: int = 1) -> str:
         return "leave"
     if state.typing and state.draft:
         action = "clear"
-    elif state.working:
+    elif state.stops:
         action = "stop"
     elif state.picking:
         action = "close"

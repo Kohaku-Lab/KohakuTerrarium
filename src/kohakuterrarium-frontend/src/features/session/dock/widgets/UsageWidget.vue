@@ -1,14 +1,14 @@
 <template>
-  <div class="h-full min-h-0 overflow-y-auto" data-test="v2-widget-usage">
+  <div class="kt-v2-usage h-full min-h-0 overflow-y-auto" data-test="v2-widget-usage">
     <div v-if="contexts.length" class="kt-v2-line px-3 py-3 border-b flex flex-col gap-2">
       <span class="text-[11px] uppercase tracking-wide text-warm-400">{{ t("status.contextPerAgent") }}</span>
       <ContextBar v-for="row in contexts" :key="row.name" :row="row" :active="row.key === activeContext?.key" />
     </div>
 
     <div class="px-3 pt-2.5 text-[11px] uppercase tracking-wide text-warm-400">{{ t("status.sessionScope") }}</div>
-    <div class="kt-v2-line grid grid-cols-4 px-1.5 border-b text-center">
+    <div class="kt-v2-usage-cells kt-v2-line grid grid-cols-4 border-b text-center">
       <div v-for="cell in cells" :key="cell.key" class="py-2.5 flex flex-col gap-0.5">
-        <span class="font-mono text-[13px]" :class="cell.tone">{{ formatTokens(cell.value) }}</span>
+        <span class="font-mono text-sm" :class="cell.tone">{{ formatTokens(cell.value) }}</span>
         <span class="text-[10px] text-warm-400">{{ t(cell.key) }}</span>
       </div>
     </div>
@@ -68,3 +68,18 @@ const cells = computed(() => [
   { key: "status.total", value: totalTokens.value, tone: "text-iolite dark:text-iolite-light" },
 ])
 </script>
+
+<style scoped>
+.kt-v2-usage {
+  container-type: inline-size;
+}
+/* A narrow window shows the four totals in two rows. */
+@container (max-width: 19.5rem) {
+  .kt-v2-usage-cells {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .kt-v2-usage-cells > :nth-child(n + 3) {
+    padding-top: 0;
+  }
+}
+</style>

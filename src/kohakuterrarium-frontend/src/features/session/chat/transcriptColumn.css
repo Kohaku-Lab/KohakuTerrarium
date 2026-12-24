@@ -13,6 +13,8 @@
     100% - min(100%, var(--kt-v2-read-width)) - var(--kt-v2-covered, -1rem),
     50% - min(100%, var(--kt-v2-read-width)) / 2
   );
+  /* Room to scroll the last lines out from under a window (`roomBelow` of the column). */
+  margin-bottom: var(--kt-v2-room-below, 0);
   transition: margin-left 0.18s ease;
   padding-inline: 1rem;
 }

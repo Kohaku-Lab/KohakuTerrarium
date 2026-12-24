@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Any
 
 import kohakuterrarium.builtins.ktui.frame.data as data
 from kohakuterrarium.builtins.cli_rich.dialogs.drive.format import enabled_actions
+from kohakuterrarium.builtins.ktui.board import stop_job
 from kohakuterrarium.builtins.ktui.format import one_line
 from kohakuterrarium.builtins.ktui.keys.stack import DETAIL, MAIN, Place
 from kohakuterrarium.builtins.ktui.pages.frame import HEAD, ListDetail
@@ -215,7 +216,7 @@ class WorkPage:
             can.add("stop")
             if job.holder:
                 can.add("stop_holder")
-            if not job.background:
+            if not (job.background or job.by_user):
                 can.add("background")
         row = self._drive(rest) if kind == "drive" else None
         if row is not None:
@@ -318,7 +319,7 @@ class WorkPage:
     def _stop(self, cid: str, job_id: str) -> None:
         entry = self.shell.entries[cid]
         name = entry.view.job_name(job_id)
-        entry.agent._cancel_job(job_id, name)
+        stop_job(entry, job_id, name)
         self.shell.app.notify(say("stopping {name}", name=name), "info")
 
     async def new_goal(self) -> None:

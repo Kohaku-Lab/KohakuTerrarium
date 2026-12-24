@@ -39,8 +39,12 @@ The window lies over the page at the right edge, first over the list of members.
 room, the text moves left into its margin and keeps its width, so no line wraps anew; in a narrow window
 it covers a little of the conversation, but never the input box. Esc closes it when the focus is in it.
 
+At the end of a conversation you can scroll on, until the last lines stand above the window. Beside a
+second conversation it lies over the first one, which it tells of.
+
 The pin in its head puts it beside the text for good, in every session on this device; drag its edge to
-change the width. The pin, the cross or its button in the dock takes it away again.
+change the width. In a channel a button in its head shows the members in its place. The pin, the cross or
+its button in the dock takes it away again.
 
 ### The side view
 
