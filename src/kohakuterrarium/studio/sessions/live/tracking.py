@@ -119,7 +119,7 @@ def track(engine: Any) -> None:
             mark_live(engine, graph_id, store)
             if (path := _store_path(store)) is not None:
                 hosted.add(path)
-                store_opened(store)
+                store_opened(store.path)
 
         def emptied(graph_id: str, store: Any) -> None:
             untrack_store(store)

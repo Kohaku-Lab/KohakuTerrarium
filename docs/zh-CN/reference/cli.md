@@ -16,7 +16,7 @@ tags:
 
 - `kt`：安装后的 console script。
 - `python -m kohakuterrarium`：同上。
-- 不加子指令时，`kt` 打开终端界面（`kt ui`）；新安装会先接上模型。没有终端时（脚本、管道）打印帮助。`kt app` 打开桌面窗口；双击图标打开打包版也一样。
+- 不加子指令时，`kt` 打开终端界面（`kt ui`）；新安装会先连接模型。没有终端时（脚本、管道）打印帮助。`kt app` 打开桌面窗口；双击图标打开打包版也一样。
 
 ## 全域旗标
 
@@ -189,7 +189,7 @@ kt attach [session] [--url URL] [--creature NAME] [--mode inline|hybrid|fullscre
 
 ### `kt setup`
 
-接上模型。在终端里会提问；加上 `--source` 就不提问，适合脚本。
+连接模型。在终端里会提问；加上 `--source` 就不提问，适合脚本。
 
 ```
 kt setup
@@ -213,13 +213,13 @@ kt setup --check [--json]
 - `--start`：`ready` 用 kt-biome 的生物开始，`own` 创建一只你自己的简单生物。
 - `--approvals`：`ask` 或 `free`，生物改东西之前是否先询问；见[改东西前先询问](../guides/asking-before-changes.md)。
 - `--tutorial`：在练习文件夹（配置文件夹里的 `practice`）上五堂短课：生物、改东西前的询问、频道、后台工作，以及关掉再回来的会话。没有模型时是演示，回答事先写好，工具、文件和询问都是真的。
-- `--check`：只说明是否已接上模型。已接上时退出码为 `0`。
+- `--check`：只说明是否已连接模型。已连接时退出码为 `0`。
 - `--if-needed`：KT 已经设置过或用过时，什么都不做。
 - `--json`：以 JSON 打印结果。
 - `--forget NAME`：不再使用另一个程序的登录。
 - `--lang`：`en`、`zh-TW`、`zh-CN`、`ja`、`ko` 或 `de`。默认为系统语言。
 
-保存之前，KT 会发一个简短的请求给模型；没有得到回答，就什么都不改。退出码：`0` 已接上，`1` 失败或离开，`2` 缺少信息。
+保存之前，KT 会发一个简短的请求给模型；没有得到回答，就什么都不改。退出码：`0` 已连接，`1` 失败或离开，`2` 缺少信息。
 
 ### `kt doctor`
 
@@ -257,7 +257,7 @@ kt link remove NAME [--session NAME | --kt] [--url URL]
 - `--privileged`：Agent 可以改动整张图，和你自己加入的生物相同。
 - `--at`：Agent 在另一台机器时，它连到这个服务器的地址。
 - `--session`：会话的 id 或名称；只开着一个时不必写。
-- `--kt`：不是一个会话，而是整个 KT：Agent 和 Gem 一样管理它。
+- `--kt`：不是一个会话，而是整个 KT：Agent 和 Gems 一样管理它。
 - `--url`：要询问的 KT 服务器；默认是这台机器上 `kt serve` 启动的那个。
 
 Agent 自己用的是 `kt-link`（`kt link` 后面接 `join`、`who`、`send`、`ask`、`wait`、`read` 等是同一个程序）；
@@ -407,7 +407,7 @@ kt config provider edit <name>
 kt config provider delete <name> [--presets | --no-presets]
 ```
 
-`--presets` 会一起删除该 provider 的 preset，`--no-presets` 会保留它们。两者都没给时，在终端里会列出名称并询问，在脚本里则保留。保留的 preset 在重新添加同名 provider 后就能继续使用。命令会说明哪些设置（例如默认模型或某个 Gem）现在没有可用的模型。
+`--presets` 会一起删除该 provider 的 preset，`--no-presets` 会保留它们。两者都没给时，在终端里会列出名称并询问，在脚本里则保留。保留的 preset 在重新添加同名 provider 后就能继续使用。命令会说明哪些设置（例如默认模型或某个 Gems）现在没有可用的模型。
 
 ### `kt config llm` (别名：`kt config model`、`kt config preset`)
 
@@ -651,31 +651,31 @@ kt drive --session <id> [--json] {list | show | create | assign | transition | d
 
 ---
 
-## Gem：`kt gem`
+## Gems：`kt gems`
 
-[Gem](../guides/gems.md) 是照看你整个 KT、会自己醒来的生物。Gem 住在 KT server
+[Gems](../guides/gems.md) 是照看你整个 KT、会自己醒来的生物。Gems 住在 KT server
 里：每个命令都向运行中的 server 发出，没有就在后台启动一个。
 
 ```
-kt gem [--json] {list | new | show | open | wake | rest | diary | work | connect | chat | set | remove}
+kt gems [--json] {list | new | show | open | wake | rest | diary | work | connect | chat | set | remove}
 ```
 
-- `--json`：打印 server 的回答。`<gem>` 是名称或 id。
+- `--json`：打印 server 的回答。`<name>` 是名称或 id。
 
 | 子命令 | 形式 | 说明 |
 |---|---|---|
-| `list` | `list` | 所有 Gem 与各自下次醒来的时间。默认子命令。 |
+| `list` | `list` | 所有 Gems 与各自下次醒来的时间。默认子命令。 |
 | `new` | `new <name> [--for TEXT] [--folder PATH] [--model M] [--creature C] [--rhythm day\|patrol\|steady]` | 设置一个新的，它立刻醒来。它看得到整个 KT；`--folder` 是请它特别留意的文件夹，可以给多次。 |
-| `show` | `show <gem>` | 状态与所有设置。 |
-| `open` | `open <gem>` | 在终端 UI 里和它说话。 |
-| `wake` | `wake <gem>` | 立刻叫醒，休息中也一样。 |
-| `rest` | `rest <gem> [--end]` | 休息到第二天早上；`--end` 结束休息。 |
-| `diary` | `diary <gem> [-n N]` | 它做了什么，最新的在前（默认 10 条）。 |
-| `work` | `work <gem> [words ...] [--wake WHEN]` | 未完成的清单；带文字则新增一项。 |
-| `connect` | `connect <gem> [--app APP]` | 一步一步连接聊天应用（例如 Discord）的机器人；在终端里会问是哪一个；`--app` 直接指定。见[指南](../guides/gems.md#在-discord-里)。 |
-| `chat` | `chat <gem> [--place NAME [--kind mine\|group] [--everybody on\|off] [--collect SECONDS] [--typing on\|off] [--hear NAME] [--ignore NAME] [--forget]] [--check] [--disconnect BOT]` | 连到了哪里、谁会被听到；加上参数就是修改。 |
-| `set` | `set <gem> <key=value ...>` | 修改设置，见[指南](../guides/gems.md#设置)。 |
-| `remove` | `remove <gem>` | 连同清单与日记一起移除。它的会话留着。 |
+| `show` | `show <name>` | 状态与所有设置。 |
+| `open` | `open <name>` | 在终端 UI 里和它说话。 |
+| `wake` | `wake <name>` | 立刻叫醒，休息中也一样。 |
+| `rest` | `rest <name> [--end]` | 休息到第二天早上；`--end` 结束休息。 |
+| `diary` | `diary <name> [-n N]` | 它做了什么，最新的在前（默认 10 条）。 |
+| `work` | `work <name> [words ...] [--wake WHEN]` | 未完成的清单；带文字则新增一项。 |
+| `connect` | `connect <name> [--app APP]` | 一步一步连接聊天应用（例如 Discord）的机器人；在终端里会问是哪一个；`--app` 直接指定。见[指南](../guides/gems.md#在-discord-里)。 |
+| `chat` | `chat <name> [--place NAME [--kind mine\|group] [--everybody on\|off] [--collect SECONDS] [--typing on\|off] [--hear NAME] [--ignore NAME] [--forget]] [--check] [--disconnect BOT]` | 连到了哪里、谁会被听到；加上参数就是修改。 |
+| `set` | `set <name> <key=value ...>` | 修改设置，见[指南](../guides/gems.md#设置)。 |
+| `remove` | `remove <name>` | 连同清单与日记一起移除。它的会话留着。 |
 
 ---
 
@@ -705,7 +705,7 @@ kt app [--port 8001] [--log-level ...]
 kt app --quit
 ```
 
-- 里面住着 Gem 时，关闭窗口后 KT 会继续运行；下一次 `kt app` 会打开它的窗口。见[指南](../guides/desktop-app.md#kt-app-与-gem)。
+- 里面住着 Gems 时，关闭窗口后 KT 会继续运行；下一次 `kt app` 会打开它的窗口。见[指南](../guides/desktop-app.md#kt-app-与-gems)。
 - `--quit`：结束没有窗口的 KT。窗口还开着时不做任何事，并以 1 结束；请在窗口里退出。
 
 ### `kt serve`
@@ -726,7 +726,7 @@ kt serve start [flags]
 | `--port` | int | `8001` | 绑定 port。 |
 | `--dev` | flag | （无） | 只起 API，同 `kt web`。 |
 | `--log-level` | 同 `kt run` | | |
-| `-f`、`--foreground` | flag | （无） | 在这个终端里运行，不 detach。 |
+| `-f`、`--foreground` | flag | （无） | 在这个终端里运行，不 detach。`status` 与 `stop` 也找得到它。 |
 | `--no-resume` | flag | （无） | 不恢复 server 上次停止时正在运行的会话。 |
 | `--mode` | `standalone\|lab-host` | `standalone` | `lab-host` 另外接受其他机器上的 worker；见[多台机器](#多台机器)。 |
 | `--lab-bind` | host:port | `127.0.0.1:8100` | `lab-host`：worker 连接的地址。 |

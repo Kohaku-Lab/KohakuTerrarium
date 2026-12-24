@@ -2050,7 +2050,7 @@ const NODE_STATUS_CALLS = 3
  * Cluster (lab-host) nodes API.
  *
  * The lab-host mode exposes a list of connected sites (host + workers).
- * In standalone mode every endpoint returns 404 — callers must catch.
+ * In standalone mode every endpoint but `labStatus` returns 404: ask that one first.
  * See ``api/routes/nodes.py`` for the backend.
  *
  * Wire field is ``node_id`` (immutable contract).  Frontend code uses

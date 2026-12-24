@@ -10,6 +10,7 @@ import time
 from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
+from urllib.parse import quote
 
 from kohakuterrarium.builtins.ktui.format import one_line
 from kohakuterrarium.builtins.ktui.palette.entry import Entry
@@ -134,6 +135,10 @@ class Sessions:
             hint, say("reading the saved sessions…"), others
         )
         if not picked:
+            return
+        if getattr(shell.engine, "keeps_running", False):
+            name = quote(normalize_session_stem(Path(picked)), safe="")
+            await shell.starting.in_server(f"/api/sessions/{name}/resume")
             return
         shell.next_session = str(picked)
         shell.exit()

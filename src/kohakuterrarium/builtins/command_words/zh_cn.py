@@ -558,8 +558,8 @@ WORDS = {
     "{name} is deleted.": "已删除 {name}。",
     "size unknown": "大小未知",
     "session {id}": "会话 {id}",
-    "No model is connected": "还没有接上模型",
+    "No model is connected": "还没有连接模型",
     "Connect one with {command}, then send the message again. The conversation is kept.": (
-        "先用 {command} 接上模型，再把消息发一次。对话都还在。"
+        "先用 {command} 连接模型，再把消息发一次。对话都还在。"
     ),
 }

@@ -209,7 +209,7 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 
 ## 首次设置
 
-从界面接上模型。没有账号时，打开服务器的人就能设置；有账号时需要管理员身份或管理令牌。`lang` 为 `en`、`zh-TW`、`zh-CN`、`ja`、`ko` 或 `de`。
+从界面连接模型。没有账号时，打开服务器的人就能设置；有账号时需要管理员身份或管理令牌。`lang` 为 `en`、`zh-TW`、`zh-CN`、`ja`、`ko` 或 `de`。
 
 | 路由 | 作用 |
 |---|---|
@@ -218,7 +218,7 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 | `POST /api/setup/connect` | 检查一个选择，模型回答之后才保存。内容：`{kind, provider?, key?, base_url?, model?, api?, same_computer?}`。指定另一个应用的登录，就是允许 KT 读取它。以 JSON 行流式返回：`attempt`、`ping`、`notice`、`check`、`sign_in`、`note`，最后是 `models`、`problem` 或 `done`。关闭连接即取消。 |
 | `POST /api/setup/code` | 交出登录页面显示的代码：`{attempt, code}`。 |
 | `POST /api/setup/approvals` | 生物改东西之前是否先询问：`{choice}` 为 `ask` 或 `free`。`free` 对正在运行的生物也生效。 |
-| `POST /api/setup/start` | 准备第一只生物：`{choice}` 为 `ready` 或 `own`；不填就用设置时接上的那只。返回 `{creature, folder, message}`。 |
+| `POST /api/setup/start` | 准备第一只生物：`{choice}` 为 `ready` 或 `own`；不填就用设置时连接的那只。返回 `{creature, folder, message}`。 |
 | `GET /api/setup/tutorial` | 练习用的会话与当前这一课：`{available, session_id, creature_id, demo, lesson, after, texts}`。 |
 | `POST /api/setup/tutorial` | 教学的一步：`{action, demo?, lesson?}`。`start` 打开练习会话，`act` 做这一课的动作，`done` 标记 `lesson` 完成，`next` 到下一课，`leave` 结束，`remove` 删除练习文件夹。返回同样的内容；`act` 之后 `todo` 是 `{session_id, send, open, card}`：要发给生物的消息，或要显示的东西，`card` 为 `{title, lines}`。 |
 | `POST /api/setup/answered` | 第一个问题已得到回答。 |
@@ -231,7 +231,7 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 
 | 路由 | |
 |---|---|
-| `GET /api/audit` | `{findings, silent}`。每一项是 `{id, level, values, items, fix, title, meaning, node}`：`level` 为 `others`（别人能用到）或 `owner`；`items` 指出是哪里；`node` 是已连接的机器，主机本身为空。`silent` 列出没有回应的机器。 |
+| `GET /api/audit` | `{findings, silent}`。每一项是 `{id, level, values, items, fix, title, meaning, node}`：`level` 为 `others`（别人能用到）或 `owner`；`items` 指出是哪里；随 KohakuTerrarium 附带且没有改过的包带有 `brought`；`node` 是已连接的机器，主机本身为空。`silent` 列出没有回应的机器。 |
 | `POST /api/audit/ask` | `{node?}` 上的新会话，在生物改动之前先询问。 |
 | `POST /api/audit/forget` | 会话对一个始终允许的工具再次询问：`{node?, creature, tool}`。 |
 | `PUT /api/auth/admin/registration` | 谁能创建账户，保存在 `config.toml`；需要管理员角色：`{mode}` 为 `open`、`invite_only` 或 `admin_only`。 |
@@ -283,7 +283,7 @@ Side effect：索引在第一次请求或 30 秒过后会重建。
 `id`、`conversation_id`、`runtime_id`、`saved_name`、`config_name`、`type`、
 `status`、`is_live`、`pwd`、`node_id`、`creatures`、`last_active` 和 `project`
 （`{"id", "name"}` 或 `null`，规则与 `GET /api/sessions` 相同），还有 `kept_by`：
-Gem 自己住的会话是 `{"kind": "gem", "id"}`，其他是 `null`；`GET /api/sessions` 的行也有。运行中的行另有 `turn`（`state`、
+Gems 自己住的会话是 `{"kind": "gem", "id"}`，其他是 `null`；`GET /api/sessions` 的行也有。运行中的行另有 `turn`（`state`、
 `started_at`、`ended_at`、`creature`，以及正在执行的工具或子代理名称 `job`，没有时为
 `null`；状态不明时整个为 `null`）、`waiting`（正在等用户回答的生物名称）与 `asks`（各自的问题：
 `creature`、`id`、`tool` 和 `subagent`（不是工具审批时为空），以及 `text`，即调用或问题的第一行，
@@ -554,13 +554,13 @@ job 不存在时返回 404。
 让生物接着做被中断的回合（其回合状态带有 `"cut_off": true`）。Response：
 `{"going": bool}`，没有这样的回合时为 `false`。
 
-## Gem
+## Gems
 
-调用者账号的 [Gem](../guides/gems.md)。开启账号时，未登录得到 401。
+调用者账号的 [Gems](../guides/gems.md)。开启账号时，未登录得到 401。
 
 | Method + path | 用途 |
 |---|---|
-| `GET /api/gems` | 账号的所有 Gem：状态、下次醒来、未完成项目、新结果，以及 `ringing`（`id`、`at`、`text`）：已经到通知时间的未读结果。 |
+| `GET /api/gems` | 账号的所有 Gems：状态、下次醒来、未完成项目、新结果，以及 `ringing`（`id`、`at`、`text`）：已经到通知时间的未读结果。 |
 | `POST /api/gems` | 新增一个：`name`、`purpose`、`looks_after`、`creature`、`model`、`color`、`settings`。它立刻醒来。 |
 | `GET /api/gems/options` | 节奏、可用的时间写法与默认设置。 |
 | `GET \| PATCH \| DELETE /api/gems/{gem_id}` | 读取（含所有设置）、修改给出的字段，或移除。会话留着。 |
@@ -572,7 +572,7 @@ job 不存在时返回 404。
 | `PATCH \| DELETE /api/gems/{gem_id}/work/{item_id}` | 修改或移除一项；空的 `wake` 取消它的时间。 |
 | `GET /api/gems/{gem_id}/results` | 它告诉用户的结果，最新的在前。 |
 | `POST /api/gems/{gem_id}/results/{result_id}/opened` | 标记为已读。 |
-| `GET /api/gems/{gem_id}/chat` | 已安装的聊天应用与设置步骤，以及这个 Gem 的机器人：状态、问题、地点、谁会被听到。所有者把代码发给机器人之前有 `pair`（`{code, url}`）。 |
+| `GET /api/gems/{gem_id}/chat` | 已安装的聊天应用与设置步骤，以及这个 Gems 的机器人：状态、问题、地点、谁会被听到。所有者把代码发给机器人之前有 `pair`（`{code, url}`）。 |
 | `GET /api/gems/{gem_id}/chat/symbols` · `GET /api/gems/{gem_id}/chat/symbols/picture` | 它的聊天应用里的表情与贴纸（`[{token, key}]`），以及其中一个（`key`）的原图。 |
 | `POST /api/gems/{gem_id}/chat/links` | 连接机器人：`app`、`token`、`language`。不行时是 400，并用一句话说明该按哪里。 |
 | `POST /api/gems/{gem_id}/chat/links/{link_id}/check` · `DELETE /api/gems/{gem_id}/chat/links/{link_id}` | 再问一次应用并重新连接；或移除机器人与它的 token。 |
@@ -582,7 +582,7 @@ job 不存在时返回 404。
 
 ## 共生者
 
-在 KT 外面管理调用者账号的整个 KT 的 Agent，见[共生者](../guides/symbionts.md#整个-kt)。账号和 laboratory host 的规则和 Gem 相同。
+在 KT 外面管理调用者账号的整个 KT 的 Agent，见[共生者](../guides/symbionts.md#整个-kt)。账号和 laboratory host 的规则和 Gems 相同。
 
 | 方法与路径 | 用途 |
 |---|---|
@@ -983,7 +983,7 @@ KT 几天后删除[自己的日志文件](configuration.md#日志文件-logsjson
 
 #### `GET /api/settings/ui-prefs`
 
-`{"values": {...}}`。`kt.everywhere` 记录 Gem 或外部 Agent 为用户的每个浏览器设置了哪些值：键，以及设置的时间（毫秒）。
+`{"values": {...}}`。`kt.everywhere` 记录 Gems 或外部 Agent 为用户的每个浏览器设置了哪些值：键，以及设置的时间（毫秒）。
 
 #### `POST /api/settings/ui-prefs`
 
@@ -1152,7 +1152,7 @@ Response：`{"status": "removed", "name"}`。
 
 ### `WS /ws/page`
 
-打开着的页面告诉该账号的管理者（Gem、外部 Agent）用户在哪里，并显示它们用 `kt_point` 指出的地方。不含用户输入的内容。
+打开着的页面告诉该账号的管理者（Gems、外部 Agent）用户在哪里，并显示它们用 `kt_point` 指出的地方。不含用户输入的内容。
 
 - 送入：其中一项改变时 `{type: "here", place, layout, language, visible}`；
   `{type: "answer", ask, controls}` 或 `{type: "answer", ask, shown}`；用户每走一步

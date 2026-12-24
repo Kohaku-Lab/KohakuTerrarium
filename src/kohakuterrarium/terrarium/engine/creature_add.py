@@ -1,7 +1,7 @@
 """Creature construction and insertion helpers for the Terrarium engine."""
 
 import asyncio
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -37,6 +37,10 @@ if TYPE_CHECKING:
     from kohakuterrarium.terrarium.graph.topology import GraphTopology
 
 
+# What the new creature is given, or how to tell from the one that was built.
+CreatureSettings = Mapping[str, Any] | Callable[[Creature], Mapping[str, Any]]
+
+
 async def add_creature(
     engine: "Terrarium",
     config: CreatureBuildInput | Creature,
@@ -62,11 +66,13 @@ async def add_creature(
     sync_tools: Callable[[Creature], None] | None = None,
     identity_reserved: bool = False,
     admit: Callable[[], None] | None = None,
+    settings: CreatureSettings | None = None,
 ) -> Creature:
     """Build, insert, optionally start, persist, and checkpoint one creature.
 
     ``admit`` raises to refuse the creature; it runs in the loop step that
     inserts it. ``creator`` stands for a parent that lives on another machine.
+    ``settings`` are only recorded here.
     """
     creature = _prepare_creature(
         engine,
@@ -83,6 +89,8 @@ async def add_creature(
         builder=builder,
     )
     _identity.bind_runtime_creature_id(creature)
+    if settings is not None:
+        expect_settings(creature, settings)
     claimed_identity = False
     if not identity_reserved:
         claimed_identity = await engine._recipe_identities.claim_exact(
@@ -201,6 +209,12 @@ async def add_creature(
             await cleanup
             raise
         raise
+
+
+def expect_settings(creature: Creature, settings: CreatureSettings) -> None:
+    """Record with ``creature`` what it has to be given; nothing when that is empty."""
+    found = settings(creature) if callable(settings) else settings
+    creature.unsettled = dict(found) if any(found.values()) else None
 
 
 def _tell_turn(engine: "Terrarium", creature: Creature, is_processing: bool) -> None:

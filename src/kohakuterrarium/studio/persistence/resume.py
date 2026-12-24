@@ -24,7 +24,6 @@ from kohakuterrarium.session.resume.target import resolve_resume_path
 from kohakuterrarium.session.unanswered import cut_short, note_unanswered
 from kohakuterrarium.studio.node.sessions.handles import session_handle
 from kohakuterrarium.studio.node.sessions.here import job_here, running_here
-from kohakuterrarium.studio.node.sessions.start import finish_start
 from kohakuterrarium.studio.persistence.running import running_session
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 from kohakuterrarium.studio.sessions.handles import Session, now_iso as _now_iso
@@ -226,7 +225,6 @@ async def _resume(
             index_dir = index_dir.parent
         await asyncio.to_thread(_index_hooks.attach, sid, store, index_dir)
     _summary.track(engine)
-    await finish_start(service, sid)
     if classes or inputs:
         await apply_run_classes(
             engine, sid, classes, nudge=False, inputs=inputs, send_inputs=False

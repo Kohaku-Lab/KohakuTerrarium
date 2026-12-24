@@ -93,11 +93,13 @@ def test_packages_are_named_and_the_users_own_project_is_not(monkeypatch):
     monkeypatch.setattr(machine, "list_packages", lambda: packages)
     notes = {"a": "", "b": "b 1 is not tried with this version", "local": "never asked"}
     monkeypatch.setattr(machine, "untried_note", notes.get)
+    monkeypatch.setattr(machine, "is_as_brought", lambda name: name == "b")
     approvals.choose(True)
     found = {f.id: f.as_dict() for f in machine.machine_findings()}
     assert list(found) == ["packages.full_access", "packages.untried"]
     assert _labels(found["packages.full_access"]) == ["a", "b"]
-    assert found["packages.untried"]["items"] == [{"label": "b"}]
+    assert found["packages.untried"]["items"] == [{"label": "b", "brought": True}]
+    assert found["packages.full_access"]["items"][0] == {"label": "a"}
 
 
 async def test_a_host_of_machines_tells_which_one_is_open_and_which_is_silent():

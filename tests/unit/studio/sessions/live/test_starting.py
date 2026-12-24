@@ -16,8 +16,6 @@ from kohakuterrarium.studio.sessions.lifecycle import start_creature, start_terr
 from kohakuterrarium.studio.sessions.live import live_sessions, path_key
 from kohakuterrarium.studio.sessions.live.after_start import at_work
 from kohakuterrarium.studio.sessions.live.restore import restore_live_sessions
-from kohakuterrarium.studio.sessions.live.starting import START_KEY
-from kohakuterrarium.studio.setup import approvals
 from kohakuterrarium.terrarium import LocalTerrariumService, Terrarium
 from kohakuterrarium.terrarium.graph.manifest import MANIFEST_KEY
 
@@ -163,7 +161,7 @@ async def test_a_session_is_listed_before_its_file_is_there(
     (row,) = live_sessions().rows()
     assert row["starting"] is None
     (store,) = service.engine._session_stores.values()
-    assert START_KEY not in store.meta and store.meta["name"] == "Mine"
+    assert store.meta["name"] == "Mine"
 
 
 async def test_a_failed_start_is_not_listed(
@@ -176,43 +174,6 @@ async def test_a_failed_start_is_not_listed(
     with pytest.raises(OSError):
         await start_creature(service, config_path=str(creature_dir))
     assert live_sessions().rows() == []
-
-
-async def test_a_session_whose_start_was_cut_asks_as_it_would_have(
-    folder, scripted, creature_dir, monkeypatch
-):
-    """The file is as it is between the record of the creature and its settings."""
-    approvals.choose(True)
-    engine = Terrarium(session_dir=str(folder))
-    service = LocalTerrariumService(engine)
-    session = await start_creature(service, config_path=str(creature_dir))
-    (store,) = engine._session_stores.values()
-    assert "permgate" not in await _gates(service, session)
-    store.meta[START_KEY] = {"watched": True}
-    await engine.shutdown()
-
-    monkeypatch.setattr(rs, "BOOT_ID", "next")
-    engine = Terrarium(session_dir=str(folder))
-    service = LocalTerrariumService(engine)
-    try:
-        assert (await _restore(service))["status"] == "restored"
-        (graph,) = engine.list_graphs()
-        (cid,) = graph.creature_ids
-        modules = await service.list_modules(cid)
-        assert _is_on(modules)
-        assert START_KEY not in engine._session_stores[graph.graph_id].meta
-    finally:
-        await engine.shutdown()
-
-
-async def _gates(service, session):
-    modules = await service.list_modules(session.creatures[0]["creature_id"])
-    return ["permgate"] if _is_on(modules) else []
-
-
-def _is_on(modules):
-    (gate,) = [m for m in modules if m["name"] == "permgate"]
-    return bool(gate["enabled"])
 
 
 async def test_what_ended_the_process_three_times_is_left_closed(folder):

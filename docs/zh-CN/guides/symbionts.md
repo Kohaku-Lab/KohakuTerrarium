@@ -21,7 +21,7 @@ tags:
 | 要做的事 | 网页、桌面应用 | ktui | 命令行 |
 |---|---|---|---|
 | 邀请 Agent 进入一个会话 | Agent 列表的 **+** → **外面的 Agent**，或关系图 → **添加** → **邀请 Agent** | `/invite`，或在关系图页按 `i` | `kt link invite` |
-| 请 Agent 来管理整个 KT | 设置 [Gem](gems.md) 的第一步 → **请外面的 Agent（如 Claude Code）来管理 KT** | `/invite` → **The whole KT** | `kt link invite --kt` |
+| 请 Agent 来管理整个 KT | 设置 [Gems](gems.md) 的第一步 → **请外面的 Agent（如 Claude Code）来管理 KT** | `/invite` → **The whole KT** | `kt link invite --kt` |
 | 看邀请了谁 | 邀请窗口 → **已邀请** | `/invite` | `kt link list` |
 | 请它离开 | 邀请窗口 → **请它离开** | `/invite`，在它上面按 `enter` | `kt link remove <name>` |
 
@@ -82,10 +82,10 @@ Codex 的会话要一直开着：`codex exec` 答完就结束，叫不醒。
 ## 整个 KT
 
 在同一个窗口选**整个 KT**、在 ktui 用 `/invite`，或用 `kt link invite --kt`，Agent 就不坐在任何会话里。它和
-[Gem](gems.md) 的位置相同，从外面管理 KT：
+[Gems](gems.md) 的位置相同，从外面管理 KT：
 
 - 它看得到每个会话，运行中和已保存的都有；可以开新的、重新打开已保存的，也可以改动、停止和结束它们。它开的
-  会话和 Gem 开的一样，运行命令时不会问；实验室和历史里会标“由谁开的”。
+  会话和 Gems 开的一样，运行命令时不会问；实验室和历史里会标“由谁开的”。
 - 它用自己的名字写给每只生物，也回答它们的问题。
 - 生物请求许可时，它可以允许或拒绝，你自己的会话也包括在内。
 - 它有一份自己接下的工作清单，你看得到。
@@ -114,7 +114,7 @@ Codex 的会话要一直开着：`codex exec` 答完就结束，叫不醒。
 | `kt-link spawn CONFIG "task"` | 加入一只自己的生物 |
 | `kt-link leave` | 离开 |
 
-管理整个 KT 时，名字是 `SESSION` 或 `SESSION/CREATURE`，工具和 Gem 的相同，另外有这些不同：
+管理整个 KT 时，名字是 `SESSION` 或 `SESSION/CREATURE`，工具和 Gems 的相同，另外有这些不同：
 
 | 命令 | |
 |---|---|

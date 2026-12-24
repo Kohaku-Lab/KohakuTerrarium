@@ -125,6 +125,15 @@ class Pending:
             case _:
                 return []
 
+    def answer(self, action_id: str, values: dict) -> str:
+        """An answer to it in words, as its dialog shows them."""
+        if "text" in values:
+            return one_line(str(values["text"]), TITLE_LIMIT)
+        chosen = values.get("selected", action_id)
+        labels = {o.get("id"): str(o.get("label") or o["id"]) for o in self.options()}
+        picked = chosen if isinstance(chosen, list) else [chosen]
+        return ", ".join(labels.get(one, str(one)) for one in picked)
+
     def _approval_option(self, option: dict) -> dict:
         payload = self.event.payload or {}
         said = ANSWERS.get(option.get("id"))

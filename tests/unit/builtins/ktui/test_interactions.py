@@ -175,6 +175,26 @@ async def test_an_open_one_answered_elsewhere_gives_the_keys_back(shell):
     ]
 
 
+async def test_the_answer_that_counted_is_named(shell):
+    """Also when another one was already on its way from here."""
+    theirs, ours = {"text": "theirs"}, {"text": "mine"}
+    _ask(shell, "a")
+    shell.interactions.answered("a", "deny", {})
+    _ask_text(shell, "b")
+    shell.interactions.answered("b", "submit", theirs)
+    for event_id, counted in (("c", theirs), ("d", ours)):
+        router = _ask_text(shell, event_id)
+        await _type_answer(shell, "mine", "mine")
+        shell.app.inject({"key": "enter"})
+        await _until(lambda: router.replies, "the reply")
+        shell.interactions.answered(event_id, "submit", counted)
+    assert [text for _kind, text, *_ in shell.view.rendered] == [
+        "Allow a? · answered elsewhere: Deny",
+        "Which bucket for b? · answered elsewhere: theirs",
+        "Which bucket for c? · answered elsewhere: theirs",
+    ]
+
+
 async def test_who_is_away_is_answered_once_the_machine_is_back(shell):
     router = _ask(shell, "a")
     shell.interactions.open_current()
@@ -276,6 +296,7 @@ async def test_a_text_that_was_not_taken_is_not_lost(shell):
     shell.app.inject({"key": "enter"})
     unsent = ("notice", "not sent: eu-west", "warning", None)
     await _until(lambda: unsent in shell.view.rendered, "the text in the chat")
+    await _until(lambda: "enter submit" not in _screen(shell), "the dialog closed")
 
     away = _ask_text(shell, "b")
     await _type_answer(shell, "us-east", "› us-east")

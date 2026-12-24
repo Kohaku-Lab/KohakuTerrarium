@@ -23,7 +23,11 @@ import { useConversationsStore } from "@/features/shell/store/conversations"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 
 const nodes = (...rows) => ({ nodes: rows.map(([node_id, status]) => ({ node_id, status })) })
-const status = (clients, away = []) => ({ clients: clients.map((node_id) => ({ node_id })), away })
+const status = (clients, away = []) => ({
+  mode: "lab-host",
+  clients: clients.map((node_id) => ({ node_id })),
+  away,
+})
 const DESK = { node_id: "desk", last_seen: 1000, sessions: ["g1"] }
 
 async function lab(clients = ["lab-pc"], away = [DESK]) {

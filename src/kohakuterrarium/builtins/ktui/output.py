@@ -124,11 +124,15 @@ class KtuiOutput(BaseOutputModule):
 
     def on_widget_close(self, event: OutputEvent) -> None:
         """A legacy widget closed with no legacy event; the payload says why."""
+        question, close = event.update_target or event.id, event.payload
+        if close.get("reason") == "replied" and close.get("action_id"):
+            self.shell.interactions.answered(
+                question, str(close["action_id"]), dict(close.get("values") or {})
+            )
+            return
         self.shell.interactions.supersede(
-            event.update_target or event.id,
-            CLOSE_WORDS.get(
-                str(event.payload.get("reason")), say("answered elsewhere")
-            ),
+            question,
+            CLOSE_WORDS.get(str(close.get("reason")), say("answered elsewhere")),
         )
 
     def on_supersede(self, event_id: str | None) -> None:
@@ -175,19 +179,21 @@ class KtuiOutput(BaseOutputModule):
         self.view.render("user_message", text, None)
 
     async def on_resume(self, events: list[dict]) -> None:
-        replay(
-            self.view,
-            events,
-            branch_view=shown_branches(self.agent),
-            last_turns=RESUME_TURNS,
-            running=getattr(self.agent, "processing", False),
-        )
+        with self.shell.app.batch():
+            replay(
+                self.view,
+                events,
+                branch_view=shown_branches(self.agent),
+                last_turns=RESUME_TURNS,
+                running=getattr(self.agent, "processing", False),
+            )
         self._count_unshown()
         self.shell.refresh()
 
     def on_saved(self, part: Part) -> None:
         """Draws the last turns of a session that was resumed."""
-        draw(self.view, part, True, getattr(self.agent, "processing", False))
+        with self.shell.app.batch():
+            draw(self.view, part, True, getattr(self.agent, "processing", False))
         self._count_unshown()
         self.shell.refresh()
 
@@ -226,9 +232,10 @@ class KtuiOutput(BaseOutputModule):
                 self._shown.add(args[1])
         if new is None:
             view.usage = Usage(**known)
-            view.reset(self.shell.chrome.chatting)
-            view.jobs = {i: job for i, job in view.jobs.items() if job.by_user}
-            self.on_saved(part_of(events, turns=RESUME_TURNS, **how))
+            with self.shell.app.batch():
+                view.reset(self.shell.chrome.chatting)
+                view.jobs = {i: job for i, job in view.jobs.items() if job.by_user}
+                self.on_saved(part_of(events, turns=RESUME_TURNS, **how))
             self._keep_children(before)
             return True
         view.versions = recorded.versions

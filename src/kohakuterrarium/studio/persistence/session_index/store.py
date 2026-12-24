@@ -18,6 +18,11 @@ from typing import Any
 
 from kohakuvault import KVault, TextVault
 
+from kohakuterrarium.session.files import (
+    lasting_path,
+    name_with_version,
+    version_in_name,
+)
 from kohakuterrarium.session.machines import MIRROR_FOLDER
 from kohakuterrarium.session.vault.handles import dispose
 from kohakuterrarium.session.vault.io import read_prefix, scan_keys
@@ -247,7 +252,8 @@ class SessionIndex:
 
         Existing search row IDs are reused to keep the index compact, and a row
         with the same text is left alone. A missing or externally removed
-        search row is recreated transparently.
+        search row is recreated transparently. The first entry of a converted
+        session takes the place of the one of its older file.
         """
         with self._write_lock:
             cols = entry.to_search_columns()
@@ -274,6 +280,16 @@ class SessionIndex:
                     self._search.insert(cols, value=entry.filename)
                 )
             self._entries.put(entry.filename, asdict(entry))
+            if existing is None:
+                self._drop_older(entry.filename)
+
+    def _drop_older(self, filename: str) -> None:
+        """Remove the rows of the session of ``filename`` in older formats."""
+        version = version_in_name(Path(filename))
+        older = [name_with_version(filename, one) for one in range(1, version)]
+        for other in [lasting_path(filename), *older] if version else []:
+            if self.fingerprint(other) is not None:
+                self.delete(other)
 
     def _scan_revision(self) -> int:
         """Return the process-local mutation watermark for a directory scan."""

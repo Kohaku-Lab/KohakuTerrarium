@@ -137,6 +137,13 @@ def adding(shell: "KtuiShell") -> list[Entry]:
     return [
         Entry(name=say(name), about="", kind=say(kind), action=f"add:{kind}", icon="+")
         for name, kind in offered
+    ] + [
+        Entry(
+            name=say("Start a creature or a team"),
+            kind=say("new session"),
+            action="start:",
+            icon="+",
+        )
     ]
 
 
