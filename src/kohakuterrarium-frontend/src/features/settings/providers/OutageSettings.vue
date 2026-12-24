@@ -11,11 +11,11 @@
         <div v-if="row.outage.enabled" class="flex flex-wrap items-center gap-x-5 gap-y-2 kt-text-caption text-warm-500">
           <label class="flex items-center gap-2" :title="t('settings.outage.endless')">
             <span>{{ t("settings.outage.tries") }}</span>
-            <el-input-number :model-value="row.outage.tries" class="!w-24" size="small" controls-position="right" :min="0" :max="MOST_TRIES" :step="1" step-strictly :value-on-clear="0" :aria-label="`${row.name}: ${t('settings.outage.tries')}`" @change="save(row, { tries: $event })" />
+            <el-input-number :model-value="row.outage.tries" class="!w-24" size="small" controls-position="right" :min="0" :max="MOST_TRIES" :step="1" step-strictly :value-on-clear="USUAL_TRIES" :aria-label="`${row.name}: ${t('settings.outage.tries')}`" @change="save(row, { tries: $event })" />
           </label>
           <label class="flex items-center gap-2">
             <span>{{ t("settings.outage.first") }}</span>
-            <el-input-number :model-value="row.outage.first_wait" class="!w-24" size="small" controls-position="right" :min="1" :max="LONGEST_FIRST" :value-on-clear="30" :aria-label="`${row.name}: ${t('settings.outage.first')}`" @change="save(row, { first_wait: $event })" />
+            <el-input-number :model-value="row.outage.first_wait" class="!w-24" size="small" controls-position="right" :min="1" :max="LONGEST_FIRST" :value-on-clear="USUAL_FIRST" :aria-label="`${row.name}: ${t('settings.outage.first')}`" @change="save(row, { first_wait: $event })" />
           </label>
         </div>
       </div>
@@ -36,7 +36,9 @@ import { useI18n } from "@/platform/i18n/i18n"
 const props = defineProps({ backends: { type: Array, required: true } })
 const emit = defineEmits(["saved"])
 
-// The bounds of `llm/recovery/outage.py`.
+// The defaults and bounds of `llm/recovery/outage.py`.
+const USUAL_TRIES = 20
+const USUAL_FIRST = 30
 const MOST_TRIES = 10_000
 const LONGEST_FIRST = 24 * 3600
 

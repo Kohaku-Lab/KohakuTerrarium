@@ -105,7 +105,10 @@ const { t: it } = useI18n()
 const nameOfModel = useModelNames()
 const sayWhatWaits = useWaitingToast()
 const { absentLine } = useMachineTexts()
-const stateText = (row, state) => (state === "away" ? absentLine(row.absence) : t(`status.state.${state}`))
+const stateText = (row, state) => {
+  if (state === "away") return absentLine(row.absence)
+  return state === "outage" ? it("outage.state") : t(`status.state.${state}`)
+}
 const { isCompact } = useDensity()
 const chat = ctx.chat
 

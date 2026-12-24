@@ -69,13 +69,13 @@ async def _write(here: Any, given: dict[str, Any]) -> list[Changed]:
 def _save(given: dict[str, Any]) -> list[Changed]:
     changes = []
     for name, value in given.items():
-        was = outage_policy(name)
+        was, untouched = outage_policy(name), name not in with_setting()
         try:
             now = save_outage(name, _fields(name, value))
         except ConfigError as exc:
             raise InvalidRequestError(str(exc)) from exc
         if now != was:
-            back = {name: was.to_dict()}
+            back = {name: DEFAULT if untouched else was.to_dict()}
             changes.append(Changed(name, in_words(was), in_words(now), back))
     return changes
 

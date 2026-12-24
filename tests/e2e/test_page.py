@@ -309,8 +309,14 @@ def test_a_person_works_in_the_page(tmp_path, browser):
             return fields.items() <= openai["outage"].items()
 
         wait_until_sync(lambda: saved(tries=7, enabled=True), what="seven tries")
+        wait_until_sync(lambda: tries.input_value() == "7", what="the field to show it")
+        tries.fill("")
+        tries.press("Enter")
+        wait_until_sync(
+            lambda: saved(tries=20), what="the usual number for an empty field"
+        )
         row.locator(".el-switch").click()
-        wait_until_sync(lambda: saved(tries=7, enabled=False), what="no waiting")
+        wait_until_sync(lambda: saved(tries=20, enabled=False), what="no waiting")
         page.locator("[data-tab-id^='attach:']").click()
 
     def the_creature_answers_the_pointer(figure):
