@@ -322,11 +322,23 @@ Gems 自己住的会话是 `{"kind": "gem", "id"}`，其他是 `null`；`GET /ap
 `creature`、`id`、`tool` 和 `subagent`（不是工具审批时为空），以及 `text`，即调用或问题的第一行，
 最多 200 个字符）。所列是该生物最早的一个未答问题，`count` 是它未答问题的总数。
 
+加上 `?since=<mark>` 时，回答是 `{"mark", "whole", "rows", "gone"}`：带有该 `mark` 的那次回答之后有变化的列，以及已经不在的每一列的 `id`。`mark` 为空或无法识别时是完整列表（`whole` 为真）。`?told=true` 供刚从 `/ws/changes` 得知变化的一方使用：列表可以和那则通知一样新。
+
+### `GET /api/sidebar`
+
+网页侧栏显示的内容，一次回答：`{"open", "projects", "recent"}`，分别与 `GET /api/sessions/open?since=`、`GET /api/projects` 以及 `GET /api/sessions?gems=false` 最新的 `?recent=`（12）列相同。`projects` 无法读取时是 `null`。
+
 ### `DELETE /api/sessions/{session_name}`
 
 删掉一个会话。接受 stem 或完整档名。加上 `?artifacts=true` 时，图片、视频和其他文件也会删除，除非另一个已保存的会话可能还要显示它们；默认保留。每台运行过该会话的机器上的副本也会删除，其文件遵循同一规则：立即删除，或在该机器回来后删除。正在恢复到其机器上的会话同样会删除：先结束恢复，再删除。
 
 Response：`{"status": "deleted", "name", "files", "artifacts", "node", "node_waits"}`。`artifacts` 是 `none`（没有这类文件）、`kept` 或 `deleted`；`node` 是有副本的机器名，多台以逗号分隔（没有则为空）；`node_waits` 为真时，只列出尚未删除副本的机器。
+
+### `POST /api/sessions/delete`
+
+一次删除多个会话：`{"names": [...], "artifacts": false}`。每一个都按 `DELETE /api/sessions/{session_name}?team=true` 的方式删除；其中一个删不掉，不影响其他的。几个会话都显示的图片，不会为了同时被删除的会话而保留。
+
+Response：`{"deleted": [名称], "failed": [{"name", "error"}], "artifacts", "desks_left", "node", "node_waits"}`。`POST /api/sessions/deletion`（`{"names": [...]}`）回答删除前的确认：把 `GET /api/sessions/{session_name}/deletion` 的内容加总，其中 `files` 与 `bytes` 只计算会被删除的文件，`shown_elsewhere` 表示还有其他文件会保留。
 
 ### `GET /api/sessions/{session_name}/deletion`
 
