@@ -72,6 +72,22 @@ def deletions(store: Any, agent: str) -> list[dict[str, Any]]:
     return list(found.values())
 
 
+def ever_deleted(store: Any) -> bool:
+    """Whether the file records that a pearl was deleted (requires blocking).
+
+    Every event is read for it once, in a file that does not say so itself.
+    """
+    noted = store.pearls_deleted()
+    if noted is None:
+        noted = any(
+            is_deletion(event)
+            for name in store.written_namespaces() or ()
+            for event in _recorded(store, name, None, every=True)
+        )
+        store.note_pearls_deleted(noted)
+    return noted
+
+
 def hidden_files(store: Any) -> set[str]:
     """The artifacts that went with a deletion this file knows and does not record."""
     if not store.meta.get(HIDDEN_PEARLS):
