@@ -14,7 +14,7 @@ from kohakuterrarium.core.tools.execution_context import (
     ExecutorContextMixin,
 )
 from kohakuterrarium.core.conversation.text_size import closer_tokens
-from kohakuterrarium.core.events import TriggerEvent, create_tool_complete_event
+from kohakuterrarium.core.events import TriggerEvent
 from kohakuterrarium.core.jobs.call_order import CallOrder, OrderedCall
 from kohakuterrarium.core.jobs.durable import commit_records
 from kohakuterrarium.core.jobs.job import (
@@ -30,6 +30,7 @@ from kohakuterrarium.core.jobs.job import (
 from kohakuterrarium.core.jobs.label import call_subject
 from kohakuterrarium.core.jobs.output import output_so_far
 from kohakuterrarium.core.tools.gate import tool_turned_off_message
+from kohakuterrarium.core.tools.results import completion_event
 from kohakuterrarium.core.tools.whole_output import shown_file
 from kohakuterrarium.core.tools.output import (
     cut_error,
@@ -476,14 +477,7 @@ class Executor(ExecutorContextMixin):
             # Direct calls are already awaited by the processing loop; publishing a
             # completion event would process the same result twice.
             if not is_direct:
-                event = create_tool_complete_event(
-                    job_id=job_id,
-                    content=normalized.output if normalized.output else "",
-                    exit_code=result.exit_code,
-                    error=result.error,
-                    result_metadata=metadata,
-                )
-                self._publish_completion(event)
+                self._publish_completion(job_result)
 
             return job_result
 
@@ -502,14 +496,7 @@ class Executor(ExecutorContextMixin):
             job_result = JobResult(job_id=job_id, error=error_msg, cancelled=True)
             self.job_store.store_result(job_result)
             if not is_direct:
-                event = create_tool_complete_event(
-                    job_id=job_id,
-                    content="",
-                    error=error_msg,
-                    cancelled=True,
-                    final_state="cancelled",
-                )
-                self._publish_completion(event)
+                self._publish_completion(job_result)
 
             return job_result
 
@@ -531,12 +518,7 @@ class Executor(ExecutorContextMixin):
             self.job_store.store_result(job_result)
 
             if not is_direct:
-                event = create_tool_complete_event(
-                    job_id=job_id,
-                    content="",
-                    error=error,
-                )
-                self._publish_completion(event)
+                self._publish_completion(job_result)
 
             return job_result
 
@@ -554,15 +536,7 @@ class Executor(ExecutorContextMixin):
         )
         self.job_store.store_result(result)
         if not is_direct:
-            self._publish_completion(
-                create_tool_complete_event(
-                    job_id=job_id,
-                    content=output,
-                    exit_code=result.exit_code,
-                    error=error,
-                    result_metadata=result.metadata,
-                )
-            )
+            self._publish_completion(result)
         return result
 
     def _finalize_task(
@@ -588,20 +562,12 @@ class Executor(ExecutorContextMixin):
         )
         result = JobResult(job_id=job_id, error=error_msg, cancelled=True)
         self.job_store.store_result(result)
-        if is_direct:
-            return
-        event = create_tool_complete_event(
-            job_id=job_id,
-            content="",
-            error=error_msg,
-            cancelled=True,
-            final_state="cancelled",
-        )
-        self._publish_completion(event)
+        if not is_direct:
+            self._publish_completion(result)
 
-    def _publish_completion(self, event: TriggerEvent) -> None:
+    def _publish_completion(self, result: JobResult) -> None:
         if self._on_complete:
-            self._on_complete(event)
+            self._on_complete(completion_event(result.job_id, result))
 
     def _retained_results(self) -> dict[str, JobResult]:
         """Return the bounded completed-result history owned by the JobStore."""

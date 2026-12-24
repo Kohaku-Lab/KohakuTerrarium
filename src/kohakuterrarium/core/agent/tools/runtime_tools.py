@@ -5,14 +5,10 @@ from kohakuterrarium.core.controller.controller import Controller
 from kohakuterrarium.core.event_inbox import EventEnvelope
 from kohakuterrarium.core.events import TriggerEvent
 from kohakuterrarium.core.pending_input import stamp_pending_id
-from kohakuterrarium.core.jobs.job import FINAL_STATE_LABELS, failed_final_state
 from kohakuterrarium.core.jobs.label import make_job_label
 from kohakuterrarium.core.token_ledger import ledger_for
-from kohakuterrarium.core.tools.output import render_content_text
 from kohakuterrarium.llm.cost import add_cost
-from kohakuterrarium.llm.message import content_parts_to_dicts
 from kohakuterrarium.llm.usage import take_lost_usage
-from kohakuterrarium.modules.subagent.result import run_facts
 from kohakuterrarium.parsing import (
     CommandResultEvent,
     SubAgentCallEvent,
@@ -26,25 +22,14 @@ logger = get_logger(__name__)
 _make_job_label = make_job_label
 
 
-def _kept_change(result_metadata: Any) -> dict[str, Any]:
-    """The lines a tool changed in a file, also when it failed in part."""
-    change = isinstance(result_metadata, dict) and result_metadata.get("change")
-    return {"change": change} if change else {}
-
-
 class AgentRuntimeToolsMixin:
     def _should_notify_controller_on_background_complete(self, job_id: str) -> bool:
-        meta = self._direct_job_meta.get(job_id)
-        if meta and "notify_controller_on_background_complete" in meta:
-            return bool(meta["notify_controller_on_background_complete"])
-        return bool(self._bg_controller_notify.get(job_id, True))
+        return self._bg_controller_notify.get(job_id, True)
 
     def _end_quietly(self, job_id: str) -> None:
         """Keep the end of a background job that the creature stops out of its turns."""
         if job_id in self._bg_controller_notify:
             self._bg_controller_notify[job_id] = False
-        if meta := self._direct_job_meta.get(job_id):
-            meta["notify_controller_on_background_complete"] = False
         self._turn_dispatched_bg.discard(job_id)
 
     def _notify_command_result(self, parse_event: CommandResultEvent) -> None:
@@ -227,95 +212,17 @@ class AgentRuntimeToolsMixin:
         else:
             self._job_spawn_turn.pop(job_id, None)
 
-    def _on_bg_complete(self, event: TriggerEvent) -> None:
-        """Handle background tool/sub-agent completion."""
+    def _on_bg_complete(self, event: TriggerEvent, result: Any = None) -> None:
+        """Show the end of a background job, and queue ``event`` unless nobody wants it."""
         job_id = getattr(event, "job_id", "")
         cleared = job_id in getattr(self, "_cleared_job_ids", set())
         if not self._running and not cleared:
             self._clear_direct_job_tracking(job_id)
             return
         self._end_call(job_id, event)
-        is_subagent = job_id.startswith("agent_")
-        context = event.context or {}
-        error = context.get("error")
-        exit_code = context.get("exit_code")
-        try:
-            failed_exit = exit_code is not None and int(exit_code) != 0
-        except (TypeError, ValueError):
-            failed_exit = False
-        if failed_exit and not error:
-            error = f"Tool exited with code {exit_code}"
-        content = render_content_text(event.content)
-        structured_result = (
-            content_parts_to_dicts(event.content)
-            if isinstance(event.content, list)
-            else content
-        )
-        _, label = _make_job_label(job_id)
-        activity_done, activity_error = (
-            ("subagent_done", "subagent_error")
-            if is_subagent
-            else ("tool_done", "tool_error")
-        )
-        facts = run_facts() | (context.get("subagent_metadata") or {})
-
-        if error:
-            interrupted = (
-                bool(event.context.get("interrupted")) if event.context else False
-            )
-            cancelled = bool(event.context.get("cancelled")) if event.context else False
-            final_state = failed_final_state(
-                interrupted, cancelled, context.get("result_metadata")
-            )
-            self.output_router.notify_activity(
-                activity_error,
-                f"[{label}] {FINAL_STATE_LABELS[final_state]}{error}",
-                metadata={
-                    "job_id": job_id,
-                    "error": error,
-                    "exit_code": exit_code,
-                    "interrupted": interrupted,
-                    "cancelled": cancelled,
-                    "final_state": final_state,
-                    "result": content if is_subagent else structured_result,
-                    **_kept_change(context.get("result_metadata")),
-                    **facts,
-                },
-            )
-        elif is_subagent:
-            tools_summary = ", ".join(facts["tools_used"][:10]) or "none"
-            self.output_router.notify_activity(
-                activity_done,
-                f"[{label}] tools: {tools_summary}",
-                metadata={
-                    "job_id": job_id,
-                    "result": content,
-                    **facts,
-                },
-            )
-        else:
-            result_metadata = context.get("result_metadata", {})
-            metadata = {
-                "job_id": job_id,
-                "result": structured_result,
-                "output": event.content,
-                "output_preview": content[:5000],
-                "exit_code": exit_code,
-                **_kept_change(result_metadata),
-            }
-            if isinstance(result_metadata, dict):
-                canvas_preview = result_metadata.get("canvas_preview")
-                if canvas_preview:
-                    metadata["canvas_preview"] = canvas_preview
-                session_metadata = result_metadata.get("session_metadata")
-                if isinstance(session_metadata, dict):
-                    metadata["tool_metadata"] = dict(session_metadata)
-            self.output_router.notify_activity(
-                activity_done,
-                f"[{label}] DONE",
-                metadata=metadata,
-            )
-
+        if result is None:
+            result = self.executor.get_result(job_id)
+        self._show_end(job_id, event if result is None else result)
         logger.info("Background job completed", job_id=job_id)
         # Stamp the spawn turn BEFORE the tracking pops: a notification
         # queued after its job finished (and after the spawn entry is gone)

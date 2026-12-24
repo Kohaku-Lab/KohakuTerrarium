@@ -176,7 +176,7 @@ false）、`success` 与 `error`。被取消的调用不会通知。有外部新
 | Hook | 签名 | 触发时机 |
 |---|---|---|
 | `on_agent_start` | `async on_agent_start() -> None` | `agent.start()` 完成。 |
-| `on_agent_stop` | `async on_agent_stop() -> None` | `agent.stop()` 开始；后台子代理已经结束。 |
+| `on_agent_stop` | `async on_agent_stop() -> None` | `agent.stop()` 已经结束正在进行的回合（它的 `on_turn_end` 在此之前）和后台子代理。接着是 `on_unload`。 |
 | `on_event` | `async on_event(event: TriggerEvent) -> None` | 任何事件被注入控制器。 |
 | `on_turn_end` | `async on_turn_end(event: TriggerEvent, interrupted: bool) -> None` | `event` 开始的轮次已结束，在发送 `processing_end` 之前。用户提前中断时 `interrupted` 为 true。 |
 | `on_interrupt` | `async on_interrupt() -> None` | 用户中断 Agent。 |

@@ -2,36 +2,32 @@
 
 import asyncio
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 from kohakuterrarium.core.agent.tools.runtime_tools import (
     AgentRuntimeToolsMixin,
     _make_job_label,
 )
+from kohakuterrarium.core.agent.tools.metrics import emit_completion_metrics
+from kohakuterrarium.core.agent.tools.shown import shown_end
 from kohakuterrarium.core.agent.tools.told import put_told, record_told
 from kohakuterrarium.core.asyncio_compat import request_cancellation
-from kohakuterrarium.core.agent.tools.metrics import (
-    emit_completion_metrics as _emit_completion_metrics,
-)
 from kohakuterrarium.core.jobs.backgroundify import BackgroundifyHandle, PromotionResult
 from kohakuterrarium.core.controller.controller import Controller
-from kohakuterrarium.core.events import create_tool_complete_event
+from kohakuterrarium.core.events import TriggerEvent
 from kohakuterrarium.core.jobs.job import (
     AGENT_STOPPED,
-    FINAL_STATE_LABELS,
     USER_STOPPED,
     JobResult,
     JobState,
-    failed_final_state,
+    JobStatus,
 )
 from kohakuterrarium.core.tools.dispatch import failed_tool_task, start_tool_task
-from kohakuterrarium.core.tools.output import render_content_text
-from kohakuterrarium.llm.message import content_parts_to_dicts
+from kohakuterrarium.core.tools.results import completion_event, ended
 from kohakuterrarium.modules.subagent.result import run_facts
 from kohakuterrarium.parsing import ToolCallEvent
 from kohakuterrarium.utils.logging import get_logger
-from kohakuterrarium.utils.text import fault_text
 
 logger = get_logger(__name__)
 
@@ -152,12 +148,12 @@ class AgentToolsMixin(AgentRuntimeToolsMixin):
                     had_promotions = True
                 elif result is _GOES_ON:
                     results[jid] = self._answer_without(jid, handles[jid].task)
-                    self._emit_interrupted_activity(jid, results[jid])
+                    self._show_end(jid, results[jid])
                     self._clear_direct_job_tracking(jid)
                 else:
                     results[jid] = result
                     self._end_call(jid, result)
-                    self._emit_direct_completion_activity(jid, result)
+                    self._show_end(jid, result)
                     self._clear_direct_job_tracking(jid)
 
         return results, had_promotions
@@ -180,9 +176,7 @@ class AgentToolsMixin(AgentRuntimeToolsMixin):
         The job stays a running one. Its store keeps what it still returns.
         """
         logger.warning("Stopped job does not end", job_id=job_id)
-        status = self.executor.job_store.get_status(
-            job_id
-        ) or self.subagent_manager.get_status(job_id)
+        status = self._job_status(job_id)
         if status is not None:
             status.answered = True
         task.add_done_callback(
@@ -204,7 +198,6 @@ class AgentToolsMixin(AgentRuntimeToolsMixin):
         if meta is None or meta.get("background"):
             return
         meta["background"] = True
-        meta["interruptible"] = False
         if self._should_notify_controller_on_background_complete(job_id):
             self._expect_background_report(job_id)
         tool_name, label = _make_job_label(job_id)
@@ -314,7 +307,6 @@ class AgentToolsMixin(AgentRuntimeToolsMixin):
         kind: str,
         name: str,
         tool_call_id: str | None = None,
-        notify_controller_on_background_complete: bool = True,
     ) -> None:
         """Track a direct job so interrupt/cancel can finalize it reliably."""
         self._direct_job_meta[job_id] = {
@@ -327,9 +319,7 @@ class AgentToolsMixin(AgentRuntimeToolsMixin):
                 else None
             ),
             "background": False,
-            "interruptible": True,
             "settlement_owner": "collector",
-            "notify_controller_on_background_complete": notify_controller_on_background_complete,
             # Monotonic time avoids wall-clock adjustments corrupting durations.
             "started_at": time.monotonic(),
         }
@@ -344,39 +334,36 @@ class AgentToolsMixin(AgentRuntimeToolsMixin):
         if hasattr(self, "_cleared_job_ids"):
             self._cleared_job_ids.discard(job_id)
 
-    def _emit_interrupted_activity(self, job_id: str, result: Any) -> None:
-        """Emit terminal activity for an interrupted direct job."""
-        meta = self._direct_job_meta.get(job_id, {})
-        kind = meta.get("kind", "tool")
-        _, label = _make_job_label(job_id)
-        error = getattr(result, "error", None) or USER_STOPPED
-        activity = "subagent_error" if kind == "subagent" else "tool_error"
-        # User interruption is a terminal outcome and must contribute to metrics.
-        started_at = meta.get("started_at")
-        duration_ms = (
-            (time.monotonic() - started_at) * 1000.0
-            if isinstance(started_at, (int, float))
-            else 0.0
-        )
-        metric_name = meta.get("name") or job_id.rsplit("_", 1)[0]
-        _emit_completion_metrics(
-            kind == "subagent", metric_name, "interrupted", duration_ms
-        )
-        activity_meta: dict[str, Any] = {
-            "job_id": job_id,
-            "interrupted": True,
-            "cancelled": False,
-            "final_state": "interrupted",
-            "error": error,
-        }
-        if kind == "subagent":
-            activity_meta["result"] = getattr(result, "output", "") or error
-            activity_meta.update(run_facts(result))
-        self.output_router.notify_activity(
-            activity,
-            f"[{label}] INTERRUPTED: {error}",
-            metadata=activity_meta,
-        )
+    def _show_end(self, job_id: str, result: Any) -> None:
+        """Show and count the end of a call, whichever way it ran.
+
+        ``result`` is what ended it, or the event that brings that.
+        """
+        end = ended(result)
+        name, is_subagent, duration_ms = self._call_facts(job_id)
+        if is_subagent and isinstance(result, BaseException):
+            known = self.subagent_manager.get_result(job_id)
+            end = end._replace(facts=run_facts(known))
+        activity, line, said = shown_end(job_id, name, end, is_subagent=is_subagent)
+        self.output_router.notify_activity(activity, line, metadata=said)
+        emit_completion_metrics(is_subagent, name, end.state, duration_ms)
+        if self._termination_checker and not isinstance(result, TriggerEvent):
+            self._termination_checker.record_tool_result(result)
+
+    def _call_facts(self, job_id: str) -> tuple[str, bool, float]:
+        """The name of a call, whether it is a sub-agent, and how long it took, in ms."""
+        if (meta := self._direct_job_meta.get(job_id)) is not None:
+            took = time.monotonic() - meta["started_at"]
+            return meta["name"], meta["kind"] == "subagent", took * 1000.0
+        status = self._job_status(job_id)
+        name = _make_job_label(job_id)[0] if status is None else status.type_name
+        took = 0.0 if status is None else status.duration
+        return name, job_id.startswith("agent_"), took * 1000.0
+
+    def _job_status(self, job_id: str) -> JobStatus | None:
+        return self.executor.job_store.get_status(
+            job_id
+        ) or self.subagent_manager.get_status(job_id)
 
     async def _settle_interrupted_job(self, job_id: str) -> None:
         """Finalize a stopped job; its call gets an answer even when that fails."""
@@ -391,9 +378,11 @@ class AgentToolsMixin(AgentRuntimeToolsMixin):
                 exc_info=True,
             )
             if meta is not None and self._direct_job_meta.get(job_id) is meta:
-                result = JobResult(job_id=job_id, error=USER_STOPPED)
+                result = JobResult(
+                    job_id=job_id, error=USER_STOPPED, metadata={"interrupted": True}
+                )
                 try:
-                    self._append_interrupted_tool_message(job_id, meta, result)
+                    self._tell_result(job_id, meta, result)
                 finally:
                     self._clear_direct_job_tracking(job_id)
 
@@ -442,283 +431,51 @@ class AgentToolsMixin(AgentRuntimeToolsMixin):
         ):
             return
 
+        runner = self.subagent_manager if meta["kind"] == "subagent" else self.executor
         if result is None:
-            kind = meta.get("kind", "tool")
-            if kind == "subagent":
-                result = self.subagent_manager.get_result(job_id)
-            else:
-                result = self.executor.get_result(job_id)
-
+            result = runner.get_result(job_id)
         if result is None:
-            stop_requested = bool(meta.get("stop_requested"))
+            stopped = AGENT_STOPPED if meta.get("stop_requested") else USER_STOPPED
             result = JobResult(
-                job_id=job_id,
-                error=(AGENT_STOPPED if stop_requested else USER_STOPPED),
-                metadata={"interrupted": True, "final_state": "interrupted"},
+                job_id=job_id, error=stopped, metadata={"interrupted": True}
             )
-            store = (
-                getattr(self.subagent_manager, "job_store", None)
-                if kind == "subagent"
-                else getattr(self.executor, "job_store", None)
-            )
-            if store is not None:
-                store.update_status(
-                    job_id,
-                    state=JobState.CANCELLED,
-                    error=result.error,
-                )
+            if (store := getattr(runner, "job_store", None)) is not None:
+                store.update_status(job_id, state=JobState.CANCELLED, error=stopped)
                 store.store_result(result)
+        elif ended(result).state == "cancelled":
+            # It was not the call that somebody stopped, but the turn around it.
+            known = {**result.metadata, "interrupted": True}
+            result = replace(result, metadata=known)
 
-        if not getattr(result, "cancelled", False) and not getattr(
-            result, "metadata", {}
-        ).get("interrupted", False):
-            self._end_call(job_id, result)
-            self._emit_direct_completion_activity(job_id, result)
-            if (
-                call_id := meta.get("tool_call_id")
-            ) and self.controller.conversation.owes_tool_response(
-                call_id, meta.get("announcement")
-            ):
-                put_told(
-                    self,
-                    self.controller.conversation,
-                    [job_id],
-                    {job_id: result},
-                    {job_id: call_id},
-                    native=True,
-                )
-        else:
-            self._emit_interrupted_activity(job_id, result)
-            self._append_interrupted_tool_message(job_id, meta, result)
-        if not meta.get("tool_call_id") and not meta.get("conversation_flushed"):
-            put_told(
-                self,
-                self.controller.conversation,
-                [job_id],
-                {job_id: result},
-                {},
-                native=False,
-            )
+        self._end_call(job_id, result)
+        self._show_end(job_id, result)
+        self._tell_result(job_id, meta, result)
         self._clear_direct_job_tracking(job_id)
 
-    def _append_interrupted_tool_message(
-        self, job_id: str, meta: dict[str, Any], result: Any
-    ) -> None:
-        """Add the tool response required for an interrupted direct job.
+    def _tell_result(self, job_id: str, meta: dict[str, Any], result: Any) -> None:
+        """Tell the model the result of a call that its turn does not wait for any more.
 
-        Interrupting ``_processing_task`` can prevent the normal result path from
-        pairing the assistant's tool call with a tool response. Providers reject
-        that incomplete conversation on the next request.
-
-        Existing responses are preserved because cancellation can race with the
-        normal result path.
+        A call that has its answer keeps it: the turn may have given it meanwhile.
         """
-        controller = getattr(self, "controller", None)
-        conversation = getattr(controller, "conversation", None)
-        if conversation is None:
-            return
-        tool_call_id = meta.get("tool_call_id")
-        if not tool_call_id or not conversation.owes_tool_response(
-            tool_call_id, meta.get("announcement")
-        ):
-            return
-        tool_name = meta.get("name") or _make_job_label(job_id)[0]
-        error_text = getattr(result, "error", None) or "User cancelled this job."
-        content = f"Interrupted: {error_text}"
-        if output := render_content_text(getattr(result, "output", None) or ""):
-            content += f"\n{output}"
-        message = conversation.append(
-            "tool",
-            content,
-            tool_call_id=tool_call_id,
-            name=tool_name,
-            metadata={"job_id": job_id, "tool_result_phase": "final"},
-        )
-        record_told(self, message, jobs=[job_id])
+        conversation = self.controller.conversation
+        call_id = meta.get("tool_call_id")
+        if call_id:
+            open_ = conversation.owes_tool_response(call_id, meta.get("announcement"))
+        else:
+            open_ = not meta.get("conversation_flushed")
+        if open_:
+            put_told(
+                self,
+                conversation,
+                [job_id],
+                {job_id: result},
+                {job_id: call_id},
+                native=bool(call_id),
+            )
 
     async def _on_backgroundify_complete(self, job_id: str, result: Any) -> None:
-        """Callback when a promoted (backgroundified) task completes.
-
-        Builds a TriggerEvent and reuses the existing ``_on_bg_complete``
-        path for activity notification and event processing.
-        """
-        # ``CancelledError`` is a ``BaseException`` and must precede the generic
-        # arm so cancellation is reported as an interrupt rather than an error.
-        if isinstance(result, asyncio.CancelledError):
-            extra_context: dict[str, Any] = {
-                "interrupted": True,
-                "final_state": "interrupted",
-            }
-            event = create_tool_complete_event(
-                job_id=job_id,
-                content="",
-                error=USER_STOPPED,
-                **extra_context,
-            )
-        elif isinstance(result, BaseException):
-            extra_context = {}
-            event = create_tool_complete_event(
-                job_id=job_id, content="", error=fault_text(result), **extra_context
-            )
-        elif hasattr(result, "output"):
-            extra_context = {
-                "interrupted": bool(getattr(result, "interrupted", False)),
-                "cancelled": bool(getattr(result, "cancelled", False)),
-            }
-            if extra_context["interrupted"]:
-                extra_context["final_state"] = "interrupted"
-            elif extra_context["cancelled"]:
-                extra_context["final_state"] = "cancelled"
-            event = create_tool_complete_event(
-                job_id=job_id,
-                content=result.output or "",
-                exit_code=getattr(result, "exit_code", 0),
-                error=result.error if hasattr(result, "error") else None,
-                result_metadata=dict(getattr(result, "metadata", {}) or {}),
-                **extra_context,
-            )
-            if hasattr(result, "turns"):
-                event.context["subagent_metadata"] = {
-                    **run_facts(result),
-                    "interrupted": extra_context["interrupted"],
-                    "cancelled": extra_context["cancelled"],
-                }
-        else:
-            event = create_tool_complete_event(
-                job_id=job_id, content=str(result) if result else ""
-            )
-
-        self._on_bg_complete(event)
-
-    def _emit_direct_completion_activity(self, job_id: str, result: Any) -> None:
-        """Emit terminal activity immediately when a direct job finishes."""
-        # Termination checkers need the recent result tail to evaluate stopping.
-        checker = getattr(self, "_termination_checker", None)
-        if checker is not None and hasattr(checker, "record_tool_result"):
-            try:
-                checker.record_tool_result(result)
-            except Exception:  # pragma: no cover — defensive
-                pass
-        meta = self._direct_job_meta.get(job_id, {})
-        kind = meta.get("kind", "subagent" if job_id.startswith("agent_") else "tool")
-        _, label = _make_job_label(job_id)
-        is_subagent = kind == "subagent"
-        done_activity = "subagent_done" if is_subagent else "tool_done"
-        error_activity = "subagent_error" if is_subagent else "tool_error"
-
-        # Missing background metadata still contributes a count with zero duration.
-        # Use the registry name because job-ID suffixes would create unbounded labels.
-        started_at = meta.get("started_at")
-        duration_ms = (
-            (time.monotonic() - started_at) * 1000.0
-            if isinstance(started_at, (int, float))
-            else 0.0
-        )
-        metric_name = meta.get("name") or job_id.rsplit("_", 1)[0]
-
-        if isinstance(result, (Exception, asyncio.CancelledError)):
-            interrupted = isinstance(result, asyncio.CancelledError)
-            error_text = USER_STOPPED if interrupted else fault_text(result)
-            metadata: dict[str, Any] = {
-                "job_id": job_id,
-                "interrupted": interrupted,
-                "cancelled": False,
-                "final_state": "interrupted" if interrupted else "error",
-                "error": error_text,
-            }
-            if is_subagent:
-                metadata["result"] = error_text
-                existing = self.subagent_manager.get_result(job_id)
-                if existing is not None:
-                    metadata.update(run_facts(existing))
-            self.output_router.notify_activity(
-                error_activity,
-                f"[{label}] {'INTERRUPTED' if interrupted else 'FAILED'}: {error_text}",
-                metadata=metadata,
-            )
-            status = "interrupted" if interrupted else "error"
-            _emit_completion_metrics(is_subagent, metric_name, status, duration_ms)
-            return
-
-        if result is not None and hasattr(result, "error") and result.error:
-            output = render_content_text(result.output or "")
-            interrupted = bool(getattr(result, "interrupted", False))
-            cancelled = bool(getattr(result, "cancelled", False))
-            final_state = failed_final_state(
-                interrupted, cancelled, getattr(result, "metadata", None)
-            )
-            metadata = {
-                "job_id": job_id,
-                "interrupted": interrupted,
-                "cancelled": cancelled,
-                "final_state": final_state,
-                "error": result.error,
-                "result": output,
-            }
-            if is_subagent:
-                metadata.update(run_facts(result))
-            self.output_router.notify_activity(
-                error_activity,
-                f"[{label}] {FINAL_STATE_LABELS[final_state]}{result.error}",
-                metadata=metadata,
-            )
-            _emit_completion_metrics(is_subagent, metric_name, final_state, duration_ms)
-            return
-
-        output = (
-            result.output
-            if hasattr(result, "output")
-            else str(result) if result else ""
-        )
-        output = output or ""
-        exit_code = getattr(result, "exit_code", 0)
-        # ``exit_code=None`` is valid for tools that do not launch a process, so
-        # prefer the result's canonical success signal when available.
-        succeeded = result.success if hasattr(result, "success") else exit_code == 0
-        status = "OK" if succeeded else f"exit={exit_code}"
-        preview = (
-            result.get_text_output()[:5000]
-            if hasattr(result, "get_text_output")
-            else str(output)[:5000]
-        )
-        metadata = {
-            "job_id": job_id,
-            # Full output for the session event log (recoverable via search_history);
-            # preview stays for UI rendering.
-            "output": output,
-            "output_preview": preview,
-            "exit_code": exit_code,
-        }
-        if not is_subagent and isinstance(output, list):
-            metadata["result"] = content_parts_to_dicts(output)
-        if not succeeded:
-            metadata["error"] = f"Tool exited with code {exit_code}"
-            metadata["final_state"] = "error"
-        if is_subagent:
-            metadata.update(run_facts(result), result=preview)
-            metadata["subagent"] = metadata["subagent"] or metric_name
-        # Preserve preview metadata so event consumers can render modified files.
-        tool_metadata = getattr(result, "metadata", None) or {}
-        canvas_preview = tool_metadata.get("canvas_preview")
-        if canvas_preview:
-            metadata["canvas_preview"] = canvas_preview
-        # A call that failed in part has changed its file as well.
-        if change := tool_metadata.get("change"):
-            metadata["change"] = change
-        session_metadata = tool_metadata.get("session_metadata")
-        if isinstance(session_metadata, dict):
-            metadata["tool_metadata"] = dict(session_metadata)
-        self.output_router.notify_activity(
-            done_activity if succeeded else error_activity,
-            f"[{label}] {status}",
-            metadata=metadata,
-        )
-        _emit_completion_metrics(
-            is_subagent,
-            metric_name,
-            "ok" if succeeded else "error",
-            duration_ms,
-        )
+        """Take the result of a call that moved to the background."""
+        self._on_bg_complete(completion_event(job_id, result), result)
 
 
 @dataclass(slots=True)

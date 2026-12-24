@@ -201,13 +201,6 @@ class JobResult:
         """Render output to safe text for commands/logging."""
         return render_content_text(self.output)
 
-    def get_lines(self, start: int = 0, count: int | None = None) -> list[str]:
-        """Get rendered text lines with optional slicing."""
-        lines = self.get_text_output().split("\n")
-        if count is None:
-            return lines[start:]
-        return lines[start : start + count]
-
     def truncated(self, max_chars: int = 1000) -> str:
         """Get truncated rendered text output."""
         text = self.get_text_output()

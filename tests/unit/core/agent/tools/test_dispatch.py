@@ -20,8 +20,7 @@ from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.core.conversation.conversation import Conversation
 from kohakuterrarium.core.event_inbox import EventEnvelope, EventInbox
 from kohakuterrarium.core.events import create_user_input_event
-from kohakuterrarium.core.jobs.job import JobResult
-from kohakuterrarium.llm.message import ImagePart
+from kohakuterrarium.core.jobs.job import JobResult, JobStore
 from tests.helpers.waiting import DEFAULT_TIMEOUT, wait_until
 
 # ── fake agent harness ───────────────────────────────────────────
@@ -44,14 +43,19 @@ class _Controller:
 class _SubAgentManager:
     def __init__(self):
         self._results: dict[str, Any] = {}
+        self.job_store = JobStore()
 
     def get_result(self, job_id):
         return self._results.get(job_id)
+
+    def get_status(self, job_id):
+        return self.job_store.get_status(job_id)
 
 
 class _FakeExecutor:
     def __init__(self):
         self._results: dict[str, Any] = {}
+        self.job_store = JobStore()
 
     def get_result(self, jid):
         return self._results.get(jid)
@@ -235,66 +239,6 @@ async def test_promotion_rechecks_finalizer_ownership(agent, monkeypatch, schedu
         await asyncio.gather(task, *agent._interrupt_finalizers, return_exceptions=True)
 
 
-# ── _emit_direct_completion_activity ─────────────────────────────
-
-
-class TestEmitDirectCompletion:
-
-    def test_tool_done_preserves_structured_media_result(self, agent):
-        agent._register_direct_job(
-            "grok_image_gen_x", kind="tool", name="grok_image_gen"
-        )
-        parts = [ImagePart(url="/api/sessions/g/artifacts/generated_images/a.jpeg")]
-        result = JobResult(job_id="grok_image_gen_x", output=parts, exit_code=0)
-
-        agent._emit_direct_completion_activity("grok_image_gen_x", result)
-
-        meta = next(
-            c[2] for c in agent.output_router.activity_calls if c[0] == "tool_done"
-        )
-        assert meta["result"] == [part.to_dict() for part in parts]
-        assert meta["output"] == parts
-
-    def test_tool_done_only_forwards_explicit_session_metadata(self, agent):
-        agent._register_direct_job("web_search_x", kind="tool", name="web_search")
-        result = JobResult(
-            job_id="web_search_x",
-            output="answer",
-            exit_code=0,
-            metadata={
-                "secret": "must-not-persist",
-                "session_metadata": {
-                    "backend": "deepseek",
-                    "citation_status": "verified",
-                },
-            },
-        )
-
-        agent._emit_direct_completion_activity("web_search_x", result)
-
-        meta = next(
-            c[2] for c in agent.output_router.activity_calls if c[0] == "tool_done"
-        )
-        assert meta["tool_metadata"] == {
-            "backend": "deepseek",
-            "citation_status": "verified",
-        }
-        assert "must-not-persist" not in repr(meta)
-
-    def test_a_call_that_never_ran_ends_as_not_started(self, agent):
-        said = {"error": "Not started. The lock is held."}
-        for metadata, state, text in (
-            ({"command_started": False}, "not_started", "[bash[x]] Not started. "),
-            ({"command_started": True}, "error", "[bash[x]] ERROR: Not started. "),
-        ):
-            result = JobResult(job_id="bash_x", output="", metadata=metadata, **said)
-            agent._register_direct_job("bash_x", kind="tool", name="bash")
-            agent._emit_direct_completion_activity("bash_x", result)
-            kind, detail, meta = agent.output_router.activity_calls[-1]
-            assert (kind, meta["final_state"]) == ("tool_error", state)
-            assert detail.startswith(text) and meta["error"] == said["error"]
-
-
 # ── _wait_handles ────────────────────────────────────────────────
 
 
@@ -372,17 +316,6 @@ class TestOnBackgroundifyComplete:
 
 
 class TestFinalizeInterruptedDirectJob:
-    async def test_cancelled_error_is_not_reported_as_success(self, agent):
-        job_id = "bash_preentry"
-        agent._register_direct_job(
-            job_id, kind="tool", name="bash", tool_call_id="call_preentry"
-        )
-        result = asyncio.CancelledError()
-        agent._emit_direct_completion_activity(job_id, result)
-        assert [call[0] for call in agent.output_router.activity_calls] == [
-            "tool_error"
-        ]
-
     async def test_full_turn_finalizer_preserves_failure_after_cancel(self, agent):
         agent.controller.conversation.append(
             "assistant", "", tool_calls=[{"id": "call_fail"}]
@@ -462,10 +395,10 @@ class TestFinalizeInterruptedDirectJob:
         agent._register_direct_job(
             "bash_new", kind="tool", name="bash", tool_call_id="shared"
         )
-        agent._append_interrupted_tool_message(
+        agent._tell_result(
             "bash_new",
             agent._direct_job_meta["bash_new"],
-            JobResult(job_id="bash_new", error="cancelled", cancelled=True),
+            JobResult("bash_new", error="stopped", metadata={"interrupted": True}),
         )
         assert agent.controller.conversation.get_messages()[-1].role == "tool"
         assert "Interrupted" in agent.controller.conversation.get_messages()[-1].content

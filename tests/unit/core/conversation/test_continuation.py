@@ -415,7 +415,7 @@ async def test_a_stopped_call_that_cannot_be_settled_does_not_lock_the_creature(
             def broken(*args, **kwargs):
                 raise RuntimeError("cannot deliver interrupted result")
 
-            monkeypatch.setattr(agent, "_append_interrupted_tool_message", broken)
+            monkeypatch.setattr(agent, "_tell_result", broken)
             agent.interrupt()
             await asyncio.wait_for(tool.cleanup.wait(), 8)
             await asyncio.wait_for(turn, 8)

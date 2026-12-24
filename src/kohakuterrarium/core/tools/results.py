@@ -1,17 +1,19 @@
-"""What a model reads of the calls it made, and what plugins learn of them.
+"""How a call ended, what a model reads of it, and what plugins learn of it.
 
 The same for a creature and for its sub-agents. A result is a ``JobResult``, a
-``SubAgentResult`` or the exception that ended the call.
+``SubAgentResult``, the exception that ended the call, or the event that brings the
+result of a background job.
 """
 
 import asyncio
 from collections.abc import Iterable, Mapping
+from types import MappingProxyType
 from typing import Any, NamedTuple
 
 from kohakuterrarium.core.conversation.conversation import Conversation
 from kohakuterrarium.core.conversation.locator import TOOL_FEEDBACK_KIND
-from kohakuterrarium.core.events import TriggerEvent
-from kohakuterrarium.core.jobs.job import USER_STOPPED
+from kohakuterrarium.core.events import TriggerEvent, create_tool_complete_event
+from kohakuterrarium.core.jobs.job import USER_STOPPED, failed_final_state
 from kohakuterrarium.core.jobs.label import make_job_label
 from kohakuterrarium.core.tools.output import render_content_text
 from kohakuterrarium.llm.message import ContentPart, ImagePart, Message, TextPart
@@ -22,33 +24,89 @@ from kohakuterrarium.utils.text import fault_text
 Piece = str | list[ContentPart]
 
 
-class _Ending(NamedTuple):
-    """How a call ended: ``state`` is empty for one that ended by itself, well or not."""
+# How the result of a call that did not end well begins, by its state.
+_WORDS = {
+    "error": "Error",
+    "not_started": "Error",
+    "interrupted": "Interrupted",
+    "cancelled": "Cancelled",
+}
+
+
+class Ended(NamedTuple):
+    """How a call ended.
+
+    ``state`` is ``ok`` or a key of ``FINAL_STATE_LABELS``. ``error`` may be empty for
+    one that failed by its ``exit_code``. ``facts`` are those of a sub-agent's run.
+    """
 
     state: str
-    error: str
-    output: Any
-    exit_code: int
+    error: str = ""
+    output: Any = ""
+    exit_code: int | None = None
+    metadata: Mapping[str, Any] = MappingProxyType({})
+    facts: Mapping[str, Any] | None = None
+
+    @property
+    def stopped(self) -> bool:
+        return self.state in ("interrupted", "cancelled")
 
 
-def _ending(result: Any) -> _Ending:
+def _state(
+    error: str, failed: Any, interrupted: Any, cancelled: Any, metadata: Any
+) -> str:
+    if error or interrupted or cancelled:
+        return failed_final_state(bool(interrupted), bool(cancelled), metadata)
+    return "error" if failed else "ok"
+
+
+def ended(result: Any) -> Ended:
+    """Read ``result``, whatever kind it is."""
     if isinstance(result, asyncio.CancelledError):
-        return _Ending("Interrupted", USER_STOPPED, "", 0)
+        return Ended("interrupted", USER_STOPPED)
     if isinstance(result, BaseException):
-        return _Ending("Error", fault_text(result), "", 0)
+        return Ended("error", fault_text(result))
     if result is None:
-        return _Ending("", "", "", 0)
-    output = (result.output if hasattr(result, "output") else str(result)) or ""
-    error = getattr(result, "error", None)
-    if not error:
-        return _Ending("", "", output, getattr(result, "exit_code", 0) or 0)
-    metadata = getattr(result, "metadata", None) or {}
-    state = "Error"
-    if getattr(result, "interrupted", False) or metadata.get("interrupted"):
-        state = "Interrupted"
-    elif getattr(result, "cancelled", False):
-        state = "Cancelled"
-    return _Ending(state, error, output, 0)
+        return Ended("ok")
+    if isinstance(result, TriggerEvent):
+        said = result.context or {}
+        output, facts = result.content or "", said.get("subagent_metadata")
+        metadata = said.get("result_metadata")
+        flags = said.get("interrupted"), said.get("cancelled")
+    else:
+        said = {name: getattr(result, name, None) for name in ("error", "exit_code")}
+        output = (result.output if hasattr(result, "output") else str(result)) or ""
+        run = getattr(result, "facts", None)
+        facts = run() if callable(run) else None
+        metadata = getattr(result, "metadata", None)
+        flags = getattr(result, "interrupted", False), getattr(
+            result, "cancelled", False
+        )
+    metadata = metadata if isinstance(metadata, Mapping) else {}
+    interrupted, cancelled = flags[0] or metadata.get("interrupted"), flags[1]
+    error, exit_code = str(said.get("error") or ""), said.get("exit_code")
+    failed = exit_code or getattr(result, "success", True) is False
+    state = _state(error, failed, interrupted, cancelled, metadata)
+    if state in ("interrupted", "cancelled"):
+        error = error or USER_STOPPED
+    return Ended(state, error, output, exit_code, metadata, facts)
+
+
+def completion_event(job_id: str, result: Any) -> TriggerEvent:
+    """The event that brings the result of a background job to its creature."""
+    end = ended(result)
+    said: dict[str, Any] = {"result_metadata": dict(end.metadata)}
+    if end.stopped:
+        said |= {end.state: True, "final_state": end.state}
+    if end.facts is not None:
+        said["subagent_metadata"] = dict(end.facts)
+    return create_tool_complete_event(
+        job_id=job_id,
+        content=end.output,
+        exit_code=end.exit_code,
+        error=end.error or None,
+        **said,
+    )
 
 
 def _answer_native(
@@ -59,11 +117,12 @@ def _answer_native(
 ) -> list[Message]:
     messages = []
     for job_id in jobs:
-        ended = _ending(results[job_id])
-        content = ended.output
-        if ended.state:
-            words = render_content_text(ended.output)
-            content = f"{ended.state}: {ended.error}" + (f"\n{words}" if words else "")
+        end = ended(results[job_id])
+        content = end.output
+        if end.error:
+            words = render_content_text(end.output)
+            content = f"{_WORDS[end.state]}: {end.error}"
+            content += f"\n{words}" if words else ""
         message = conversation.append(
             "tool",
             content,
@@ -81,13 +140,13 @@ def text_results(order: Iterable[str], results: Mapping[str, Any]) -> Piece:
     for job_id in order:
         if results.get(job_id) is None:
             continue
-        ended = _ending(results[job_id])
-        state = ended.state.upper() or (
-            f"exit={ended.exit_code}" if ended.exit_code else "OK"
-        )
-        error = f"{ended.error}\n" if ended.state else ""
-        words = f"## {job_id} - {state}\n{error}{render_content_text(ended.output)}"
-        pieces.append([TextPart(text=words), *_pictures(ended.output)])
+        end = ended(results[job_id])
+        state = _WORDS[end.state].upper() if end.error else "OK"
+        if end.exit_code and not end.error:
+            state = f"exit={end.exit_code}"
+        error = f"{end.error}\n" if end.error else ""
+        words = f"## {job_id} - {state}\n{error}{render_content_text(end.output)}"
+        pieces.append([TextPart(text=words), *_pictures(end.output)])
     return joined(pieces)
 
 
@@ -103,15 +162,15 @@ def put_results(
 
     Jobs without a result yet are left out. The metadata of a message names its jobs.
     """
-    ended = [job_id for job_id in order if job_id in results]
+    jobs = [job_id for job_id in order if job_id in results]
     if native:
-        return _answer_native(conversation, ended, results, call_ids)
-    if not (told := text_results(ended, results)):
+        return _answer_native(conversation, jobs, results, call_ids)
+    if not (told := text_results(jobs, results)):
         return []
     feedback = {
         "origin_known": False,
         "kind": TOOL_FEEDBACK_KIND,
-        "job_ids": ended,
+        "job_ids": jobs,
         "tool_result_phase": "final",
     }
     return [conversation.append("user", told, metadata=feedback)]
@@ -136,36 +195,21 @@ def _pictures(output: Any) -> list[ContentPart]:
 
 
 def call_end(kind: str, name: str, args: dict[str, Any], result: Any) -> CallEnd | None:
-    """What plugins learn of a call; None when it was stopped, which says nothing of it.
-
-    ``result`` is also the event that brings the result of a background job.
-    """
-    if isinstance(result, TriggerEvent):
-        facts = result.context or {}
-        metadata = facts.get("result_metadata")
-        error = facts.get("error") or ""
-        success = not error and facts.get("exit_code") in (None, 0)
-        stopped = facts.get("cancelled") or facts.get("interrupted")
-    elif isinstance(result, BaseException):
-        metadata, error, success = None, fault_text(result), False
-        stopped = not isinstance(result, Exception)
-    else:
-        metadata = getattr(result, "metadata", None)
-        error = getattr(result, "error", None) or ""
-        success = bool(getattr(result, "success", not error))
-        stopped = getattr(result, "cancelled", False) or getattr(
-            result, "interrupted", False
-        )
-    if stopped:
+    """What plugins learn of a call; None when it was stopped, which says nothing of it."""
+    end = ended(result)
+    if end.stopped:
         return None
-    refused = isinstance(metadata, dict) and metadata.get("refused")
     given = {key: value for key, value in args.items() if not key.startswith("_")}
-    return CallEnd(kind, name, given, not refused, success, str(error))
+    ran = not end.metadata.get("refused")
+    return CallEnd(kind, name, given, ran, end.state == "ok", end.error)
 
 
 __all__ = [
+    "Ended",
     "Piece",
     "call_end",
+    "completion_event",
+    "ended",
     "joined",
     "put_results",
     "text_results",

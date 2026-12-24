@@ -128,10 +128,6 @@ class TestJobResult:
     def test_failure_nonzero_exit(self):
         assert JobResult(job_id="j", output="x", exit_code=1).success is False
 
-    def test_get_lines_with_start_and_count(self):
-        r = JobResult(job_id="j", output="a\nb\nc\nd")
-        assert r.get_lines(start=1, count=2) == ["b", "c"]
-
     def test_truncated_long_output(self):
         long = "x" * 2000
         r = JobResult(job_id="j", output=long)

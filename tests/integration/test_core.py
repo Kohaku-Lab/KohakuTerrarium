@@ -155,7 +155,9 @@ def _said_by_user(rows):
     return [
         row[1]
         for row in rows
-        if row[0] == "user" and "background-finished" not in row[1]
+        if row[0] == "user"
+        and "background-finished" not in row[1]
+        and not row[1].startswith("[")
     ]
 
 
@@ -351,7 +353,7 @@ class _FailingTool(BaseTool):
     """DIRECT tool that always returns an error result.
 
     Drives the executor's error-result path and the error branches of
-    ``_emit_direct_completion_activity``, distinct from a tool that *raises*.
+    ``_show_end``, distinct from a tool that *raises*.
     """
 
     @property
@@ -3365,8 +3367,8 @@ class TestCoreIntegration:
                 promoted.run("launch", timeout=5, raise_on_error=False)
             )
             await asyncio.wait_for(promoted_tool.started.wait(), 5)
-            job_id, handle = next(iter(promoted_agent._active_handles.items()))
-            assert handle.promote()
+            job_id = next(iter(promoted_agent._active_handles))
+            assert promoted_agent._promote_handle(job_id)
             await promoted_agent.stop()
             await turn
             paired = [
@@ -3375,7 +3377,7 @@ class TestCoreIntegration:
                 if m.get("tool_call_id") == "promoted_call"
             ]
             assert len(paired) == 1
-            assert "Agent stopped" in paired[0]["content"]
+            assert "running in background" in paired[0]["content"]
             results = [
                 event
                 for event in promoted_agent.session_store.get_events("promoted_stop")
@@ -5152,13 +5154,16 @@ class TestCoreIntegration:
                 )
                 await creature.run("third", timeout=8)
                 if compact_origin != "known":
-                    # A legal injected feedback event, not edited storage or a
-                    # fabricated compact: the real producer marks origin unknown.
-                    await agent.inject_event(
-                        TriggerEvent(
-                            type=EventType.SUBAGENT_OUTPUT,
-                            content="subagent feedback before compact",
-                        )
+                    # A result and something else in one message: origin unknown.
+                    await asyncio.gather(
+                        agent.inject_event(
+                            create_tool_complete_event(
+                                "elsewhere", "subagent feedback before compact"
+                            )
+                        ),
+                        agent.inject_event(
+                            TriggerEvent(EventType.CONTEXT_UPDATE, "a word beside it")
+                        ),
                     )
                     feedback = next(
                         message

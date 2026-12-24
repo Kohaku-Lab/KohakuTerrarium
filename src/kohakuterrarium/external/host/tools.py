@@ -127,7 +127,6 @@ class HostToolsMixin:
             "kind": kind,
             "name": name,
             "background": False,
-            "interruptible": False,
             "settlement_owner": "external",
             "started_at": time.monotonic(),
         }
@@ -153,7 +152,7 @@ class HostToolsMixin:
         ):
             result = asyncio.CancelledError()
         self._interrupted.discard(job_id)
-        self.creature._emit_direct_completion_activity(job_id, result)
+        self.creature._show_end(job_id, result)
         self.creature._clear_direct_job_tracking(job_id)
         self._jobs.pop(job_id, None)
         return result

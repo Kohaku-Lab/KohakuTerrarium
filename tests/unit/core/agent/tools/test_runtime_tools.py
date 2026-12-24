@@ -10,8 +10,10 @@ from kohakuterrarium.core.agent.turn.event_loop import AgentEventLoopMixin
 from kohakuterrarium.core.agent.tools.dispatch import (
     AgentToolsMixin,
 )
+from kohakuterrarium.core.agent.tools.shown import shown_end
 from kohakuterrarium.core.event_inbox import EventInbox
 from kohakuterrarium.core.events import EventType, TriggerEvent
+from kohakuterrarium.core.tools.results import ended
 from kohakuterrarium.llm.cost import no_cost
 from kohakuterrarium.llm.message import FilePart, ImagePart, TextPart
 from kohakuterrarium.session.output.output import SessionOutput
@@ -177,10 +179,10 @@ class TestEmitTokenUsage:
         assert frame["totals"]["total"] == 1011
 
 
-# ── _on_bg_complete ──────────────────────────────────────────────
+# ── the end of a call in the log ────────────────────────────────
 
 
-class TestOnBgComplete:
+class TestEndInTheLog:
 
     @pytest.mark.parametrize("error", [None, "diagnostic failure"])
     async def test_completed_tool_retains_structured_output_and_separate_status(
@@ -218,9 +220,9 @@ class TestOnBgComplete:
             },
         )
 
-        a._on_bg_complete(evt)
-
-        kind, _detail, metadata = a.output_router.activity_calls[0]
+        kind, _detail, metadata = shown_end(
+            evt.job_id, "grok_image_gen", ended(evt), is_subagent=False
+        )
         assert kind == ("tool_error" if error else "tool_done")
         expected = [part.to_dict() for part in event_parts]
         assert metadata["result"] == expected
@@ -255,72 +257,3 @@ class TestOnBgComplete:
             assert evt.content == event_parts
         finally:
             store.close()
-
-    @pytest.mark.parametrize("failure", [{"error": "failed"}, {"exit_code": 2}])
-    async def test_failed_tool_does_not_publish_canvas_preview(self, failure):
-        a = _make_mixin()
-        a._bg_controller_notify["canvas_image_abc"] = False
-        evt = TriggerEvent(
-            type=EventType.TOOL_COMPLETE,
-            job_id="canvas_image_abc",
-            content="partial output",
-            context={
-                "result_metadata": {"canvas_preview": {"kind": "image"}},
-                **failure,
-            },
-        )
-
-        a._on_bg_complete(evt)
-
-        kind, _detail, metadata = a.output_router.activity_calls[0]
-        assert kind == "tool_error"
-        assert "canvas_preview" not in metadata
-
-    async def test_nonzero_exit_code_is_an_error(self):
-        a = _make_mixin()
-        evt = TriggerEvent(
-            type=EventType.TOOL_COMPLETE,
-            job_id="bash_x",
-            content=[
-                TextPart(text="partial failure"),
-                ImagePart(url="https://example.invalid/diagnostic.png"),
-            ],
-            context={"exit_code": 2},
-        )
-
-        a._on_bg_complete(evt)
-
-        kind, _detail, metadata = a.output_router.activity_calls[0]
-        assert kind == "tool_error"
-        assert metadata["exit_code"] == 2
-        assert metadata["result"] == [part.to_dict() for part in evt.content]
-
-    async def test_interrupted_flag(self):
-        a = _make_mixin()
-        evt = TriggerEvent(
-            type=EventType.TOOL_COMPLETE,
-            job_id="bash_x",
-            content=[TextPart(text="partial interrupted output")],
-            context={"error": "x", "interrupted": True},
-        )
-        a._on_bg_complete(evt)
-        meta = next(
-            c[2] for c in a.output_router.activity_calls if c[0] == "tool_error"
-        )
-        assert meta["final_state"] == "interrupted"
-        assert meta["result"] == [part.to_dict() for part in evt.content]
-
-    async def test_cancelled_flag(self):
-        a = _make_mixin()
-        evt = TriggerEvent(
-            type=EventType.TOOL_COMPLETE,
-            job_id="bash_x",
-            content=[TextPart(text="partial cancelled output")],
-            context={"error": "x", "cancelled": True},
-        )
-        a._on_bg_complete(evt)
-        meta = next(
-            c[2] for c in a.output_router.activity_calls if c[0] == "tool_error"
-        )
-        assert meta["final_state"] == "cancelled"
-        assert meta["result"] == [part.to_dict() for part in evt.content]

@@ -1,11 +1,10 @@
 """Tell the model of its jobs, and record the message that did."""
 
-import asyncio
 from collections.abc import Iterable, Mapping
 from typing import Any
 
 from kohakuterrarium.core.conversation.conversation import Conversation
-from kohakuterrarium.core.tools.results import put_results
+from kohakuterrarium.core.tools.results import ended, put_results
 from kohakuterrarium.llm.message import Message
 from kohakuterrarium.session.history.told import told_row
 
@@ -30,16 +29,8 @@ def record_told(
 
 def _is_told_plainly(result: Any) -> bool:
     """Whether the model hears of a tool's ``result`` what its event in the log says."""
-    metadata = getattr(result, "metadata", None) or {}
-    if (
-        isinstance(result, asyncio.CancelledError)
-        or getattr(result, "interrupted", False)
-        or metadata.get("interrupted")
-    ):
-        return False
-    if isinstance(result, Exception) or getattr(result, "error", None):
-        return not getattr(result, "cancelled", False)
-    return result is None or not hasattr(result, "success") or result.success
+    end = ended(result)
+    return not end.stopped and (end.state == "ok" or bool(end.error))
 
 
 def put_told(
