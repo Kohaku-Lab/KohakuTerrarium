@@ -112,6 +112,10 @@ Some helpers that the documentation never showed are gone:
 | `modules.subagent`: `InteractiveSubAgent`, `InteractiveOutput`, `ContextUpdate` | nothing: sub-agents answer their parent |
 | `llm.codex.auth.oauth_login` | nothing; in a test that replaces it, pass `raising=False` to `monkeypatch.setattr` |
 
+A tool, plugin, trigger or sub-agent whose code imports something that is gone is left out,
+and the creature starts without it. A message says what the code uses and, where there is
+one, its name in 3.0. `kt validate` reports it as a fault.
+
 Two things act differently without an error:
 
 - What your code puts into `context.session.scratchpad` is found by its name, but the model no
