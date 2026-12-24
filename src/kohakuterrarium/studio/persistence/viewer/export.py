@@ -15,6 +15,7 @@ from kohakuterrarium.errors import InvalidRequestError, NotFoundError
 from kohakuterrarium.session.history.record_json import RecordEncoder
 from kohakuterrarium.session.history.replay import replay_conversation
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.studio.persistence.known_as import title_in
 from kohakuterrarium.studio.persistence.viewer.export_pictures import (
     pictures_of,
     with_picture_bytes,
@@ -245,13 +246,17 @@ def _render_jsonl(store: SessionStore, session_name: str, agent: str | None) -> 
 def build_export(
     store: SessionStore, session_name: str, fmt: str, agent: str | None
 ) -> tuple[str, str]:
-    """Return ``(content_type, body)`` for the requested format."""
+    """Return ``(content_type, body)`` for the requested format.
+
+    Its heading is the title of the session, else ``session_name``.
+    """
     if fmt not in SUPPORTED_FORMATS:
         raise InvalidRequestError(
             f"Unsupported export format: {fmt!r}. "
             f"Use one of {', '.join(SUPPORTED_FORMATS)}."
         )
     content_type = CONTENT_TYPES[fmt]
+    session_name = title_in(store) or session_name
     if fmt == "md":
         body = _render_markdown(store, session_name, agent)
     elif fmt == "html":

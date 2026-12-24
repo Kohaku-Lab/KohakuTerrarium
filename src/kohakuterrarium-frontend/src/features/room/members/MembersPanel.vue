@@ -1,6 +1,5 @@
 <template>
-  <aside class="kt-v2-panel kt-v2-edge h-full shrink-0 flex flex-col" :class="inside ? '' : 'border-l'" :style="inside ? null : { width: `${width}px`, maxWidth: 'max(15rem, 45%)' }" data-test="channel-members">
-    <div v-if="!inside" class="kt-v2-grip -left-[5px]" :class="{ 'is-dragging': dragging }" data-test="channel-members-grip" @pointerdown="startDrag" @dblclick="reset" />
+  <aside class="kt-v2-panel kt-v2-edge h-full shrink-0 flex flex-col" :class="inside ? '' : 'border-l'" :style="inside ? null : { width: `${width}px`, maxWidth: 'max(15rem, 45%)' }" :data-region="inside ? null : ''" :aria-label="t('members.title')" data-test="channel-members">
     <p v-if="inside && people.about.value" class="shrink-0 px-3.5 pt-2.5 kt-text-caption leading-normal text-warm-500 [overflow-wrap:anywhere]">{{ people.about.value }}</p>
     <header v-if="!inside" class="kt-v2-line shrink-0 flex items-start gap-2 pl-3.5 pr-2 py-2.5 border-b">
       <div class="flex-1 min-w-0">
@@ -21,6 +20,7 @@
         </template>
       </div>
     </div>
+    <div v-if="!inside" class="kt-v2-grip -left-[5px]" :class="{ 'is-dragging': dragging }" :aria-label="it('grip.width', { name: t('members.title') })" :aria-description="it('grip.hint')" data-test="channel-members-grip" v-bind="grip" />
   </aside>
 </template>
 
@@ -35,6 +35,7 @@ import { useRoomMembers } from "@/features/room/model/useRoomMembers"
 import { tabKeyFor } from "@/features/session/model/creatureKeys"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { useV2T } from "@/features/session/model/v2Strings"
+import { useI18n } from "@/platform/i18n/i18n"
 
 /** The panel beside a channel: what it is for, who is in it and who can join. As wide as its left edge is dragged; a double click there resets it. */
 const props = defineProps({
@@ -46,8 +47,9 @@ defineEmits(["hide"])
 
 const ctx = useSessionV2()
 const t = useV2T()
+const { t: it } = useI18n()
 const people = useRoomMembers(ctx, () => props.channel)
-const { width, dragging, startDrag, reset } = useResizableWidth({ key: "kt.v2.members.width", min: 180, max: 560, initial: 240, edge: "left" })
+const { width, dragging, grip } = useResizableWidth({ key: "kt.v2.members.width", min: 180, max: 560, initial: 240, edge: "left" })
 
 const menu = ref(null)
 const backdropEl = ref(null)

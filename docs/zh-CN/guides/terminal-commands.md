@@ -139,7 +139,7 @@ kt-ui --daemon @kt-biome/creatures/general
 kt-ui attach --url https://kt.example.org
 ```
 
-会打开另一台电脑上的 KT 里的会话。那个 KT 要求 host token 或账号时，ktui 会问你，并把登录和
+会打开另一台电脑上的 KT 里的会话。那个 KT 要求 host 令牌或账号时，ktui 会问你，并把登录和
 API 密钥一起记在这台电脑上。要忘记它：在 ktui 里用 `/logout`，或运行 `kt attach --forget --url https://kt.example.org`。
 服务器不再接受时，ktui 会忘记它、说明原因，再问一次。
 
@@ -158,7 +158,7 @@ API 密钥一起记在这台电脑上。要忘记它：在 ktui 里用 `/logout`
 服务器，以及其他所有连接方式。你可以先输入：消息会等着，有模型可以回答时就送出。接着它会问，生物在改东西之前要不要先
 问你。`/setup` 随时可以打开同一份列表；`ctrl+k` 加上设置的名称，或 `/login`，可以修改个别的供应商。
 
-从源码运行时没有任何包，它会先问要不要安装 `@kt-biome`。回答「n」就从一只你自己的简单生物开始；之后可以用
+从源码运行时没有任何包，它会先问要不要安装 `@kt-biome`。回答“n”就从一只你自己的简单生物开始；之后可以用
 `kt install @kt-biome` 安装。
 
 ## `kt-cli` 与 `kt-tui`

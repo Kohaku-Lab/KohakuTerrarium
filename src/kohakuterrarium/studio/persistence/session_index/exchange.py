@@ -29,7 +29,7 @@ QUOTE_LIMIT = 400
 # The source of a summary that a person wrote.
 _WRITTEN = "user"
 EMPTY_EXCHANGE = {"last_user": "", "last_reply": "", "turn_count": 0, "said": ""}
-# What a search finds a session by: so much of each prompt's start and end, of a summary,
+# What a terminal finds a session by: so much of each prompt's start and end, of a summary,
 # of all.
 _SAID_START, _SAID_END, _SAID_SUMMARY, _SAID_ALL = 220, 140, 1500, 4000
 
@@ -140,22 +140,19 @@ def _prompts(messages: list) -> list[tuple[int, Said]]:
     return [(i, said) for i, said in found if said.text]
 
 
-def _in_words(message: dict) -> Said:
-    said = said_by(message)
-    return replace(said, text=without_marks(said.text).strip())
-
-
 def first_words(messages: Iterable[Any] | None) -> Said:
     """The first words of the user that these messages still have, else the first
     order of a creature or Gem; without words when there is neither. A sticker is none.
     """
     order = Said("")
-    for message in messages or []:
-        if is_prompt(message) and (said := _in_words(message)).text:
-            if said.by_user:
-                return said
-            if said.way == DIRECT and not order.text:
-                order = said
+    for message in filter(is_prompt, messages or []):
+        said = said_by(message)
+        if not said.by_user and (order.text or said.way != DIRECT):
+            continue
+        said = replace(said, text=without_marks(said.text).strip())
+        if said.text and said.by_user:
+            return said
+        order = said if said.text else order
     return order
 
 
@@ -164,11 +161,11 @@ def first_prompt(messages: list | None, limit: int = 200) -> str:
     return first_words(messages).text[:limit]
 
 
-def _turn_of(message: dict, before: int) -> int:
-    """The turn a prompt began, or the one after ``before`` when it does not say."""
+def _turn_told(message: dict) -> int | None:
+    """The turn a prompt says that it began."""
     metadata = message.get("metadata")
     turn = metadata.get("turn_index") if isinstance(metadata, dict) else None
-    return turn if isinstance(turn, int) and turn > 0 else before + 1
+    return turn if isinstance(turn, int) and turn > 0 else None
 
 
 def _reply_after(messages: list, start: int, stop: int, limit: int) -> str:
@@ -197,7 +194,7 @@ def recent_exchanges(
     out = []
     turn = 0
     for at, ((start, said), stop) in enumerate(zip(prompts, bounds), start=1):
-        turn = _turn_of(messages[start], turn)
+        turn = _turn_told(messages[start]) or turn + 1
         if at <= len(prompts) - count:
             continue
         out.append(
@@ -212,7 +209,8 @@ def recent_exchanges(
 
 
 def words_said(messages: list | None) -> str:
-    """What the user said and what a compaction kept, the newest first, for a search."""
+    """What the user said and what a compaction kept, the newest first, for a list to
+    be filtered by."""
     said, room = [], _SAID_ALL
     for message in reversed(messages or ()):
         if not isinstance(message, dict):
@@ -235,13 +233,21 @@ def words_said(messages: list | None) -> str:
 def latest_exchange(messages: list | None, limit: int = QUOTE_LIMIT) -> dict:
     """``{last_user, last_reply, turn_count, said}`` of a message list; ``last_user`` is
     "" when the user said nothing in it, ``said`` is :func:`words_said`."""
-    every = recent_exchanges(messages, len(messages or ()), limit)
-    if not every:
+    messages = messages or []
+    latest, typed = None, ""
+    for at in range(len(messages) - 1, -1, -1):
+        if not is_prompt(messages[at]) or not (said := said_by(messages[at])).text:
+            continue
+        latest = at if latest is None else latest
+        if said.by_user:
+            typed = said.text[:limit]
+            break
+    if latest is None:
         return dict(EMPTY_EXCHANGE)
-    typed = (one["user"] for one in reversed(every) if "by" not in one)
+    turn = _turn_told(messages[latest])
     return {
-        "last_user": next(typed, ""),
-        "last_reply": every[-1]["reply"],
-        "turn_count": every[-1]["turn"],
+        "last_user": typed,
+        "last_reply": _reply_after(messages, latest + 1, len(messages), limit),
+        "turn_count": turn or recent_exchanges(messages, 1, limit)[-1]["turn"],
         "said": words_said(messages),
     }

@@ -100,25 +100,46 @@ export async function renderMermaid(source, doc = null) {
   }
 }
 
-/** Fill every ``.kt-mermaid`` placeholder under ``root`` that has no diagram yet. */
-export function hydrateMermaid(root) {
+/** The words in a diagram, each once, for who does not see it. */
+function wordsIn(el) {
+  const texts = [...el.querySelectorAll(".nodeLabel, .edgeLabel, text")].map((one) =>
+    one.textContent.trim().replace(/\s+/g, " "),
+  )
+  return [...new Set(texts)].filter(Boolean).join(", ").slice(0, 400)
+}
+
+/** Makes a drawn diagram what opens large by a click or a key; `name` says what kind of thing it is. */
+function makeButton(el, name) {
+  el.setAttribute("role", "button")
+  el.setAttribute("tabindex", "0")
+  el.setAttribute("aria-label", [name, wordsIn(el)].filter(Boolean).join(": "))
+}
+
+function place(el, svg, name) {
+  el.innerHTML = svg
+  el.setAttribute("data-state", "done")
+  makeButton(el, name)
+}
+
+/** Fill every ``.kt-mermaid`` placeholder under ``root`` that has no diagram yet; `name` is the word for one. */
+export function hydrateMermaid(root, name = "") {
   if (!root?.querySelectorAll) return
   const doc = root.ownerDocument || null
   const theme = pageTheme(doc)
+  for (const el of root.querySelectorAll('.kt-mermaid[data-state="done"]:not([role])'))
+    makeButton(el, name)
   for (const el of root.querySelectorAll(".kt-mermaid:not([data-state])")) {
     const source = el.getAttribute("data-source") || ""
     const cached = cachedMermaid(source, theme)
     if (cached) {
-      el.innerHTML = cached
-      el.setAttribute("data-state", "done")
+      place(el, cached, name)
       continue
     }
     el.setAttribute("data-state", "loading")
     renderMermaid(source, doc)
       .then((svg) => {
         if (!el.isConnected) return
-        el.innerHTML = svg
-        el.setAttribute("data-state", "done")
+        place(el, svg, name)
       })
       .catch(() => {
         if (el.isConnected) el.setAttribute("data-state", "error")
@@ -127,10 +148,10 @@ export function hydrateMermaid(root) {
 }
 
 /** Draw every diagram under ``root`` again in the page's theme; the old one stays until then. */
-export function redrawMermaid(root) {
+export function redrawMermaid(root, name) {
   if (!root?.querySelectorAll) return
   for (const el of root.querySelectorAll(".kt-mermaid[data-state]")) {
     el.removeAttribute("data-state")
   }
-  hydrateMermaid(root)
+  hydrateMermaid(root, name)
 }

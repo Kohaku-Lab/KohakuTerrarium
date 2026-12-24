@@ -168,6 +168,14 @@ class PackageError(KTError, RuntimeError):
     """Base class for package-system errors."""
 
 
+class PackageLibrariesError(PackageError):
+    """A package is in place, but the Python libraries it needs could not be installed."""
+
+    def __init__(self, message: str, *, package: str = "") -> None:
+        super().__init__(message)
+        self.package = package
+
+
 class PackageRefError(PackageError, ValueError):
     """A package reference is malformed or escapes its package root."""
 
@@ -407,6 +415,10 @@ class MCPConnectionError(MCPError, ConnectionError):
 
 class MCPCommandNotFoundError(MCPConnectionError, FileNotFoundError):
     """A stdio MCP server's command could not be started."""
+
+
+class MCPToolError(MCPError):
+    """A tool of an MCP server failed; the text is what the server said."""
 
 
 class MCPTimeoutError(MCPConnectionError, TimeoutError):

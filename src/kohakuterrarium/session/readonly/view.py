@@ -7,7 +7,7 @@ buffered events flushed first so the view observes them. Occupancy is
 enrolled before any handle opens.
 """
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 
@@ -17,12 +17,14 @@ from kohakuterrarium.session.errors import SessionNotReadyError, SessionViewClos
 from kohakuterrarium.session.moved import followed_meta
 from kohakuterrarium.session.occupancy.registry import live_store_for
 from kohakuterrarium.session.occupancy.gate import ResourceLease, acquire_legacy
+from kohakuterrarium.session.search.tables.stored_vectors import STATE_TABLE
 from kohakuterrarium.session.search.tables.stored_vectors import TABLE as VECTORS
 from kohakuterrarium.session.store.events.discovery import (
     discover_agents as find_agents,
     discover_namespaces,
 )
 from kohakuterrarium.session.store.events.path_codec import coded_events
+from kohakuterrarium.session.store.events.seq_index import event_seq
 from kohakuterrarium.session.store.joined.chains import live_creatures
 from kohakuterrarium.session.store.joined.names import (
     JOINED_KEY,
@@ -33,7 +35,7 @@ from kohakuterrarium.session.store.joined.names import (
 )
 from kohakuterrarium.session.store.records.storage import ConversationTable
 from kohakuterrarium.session.vault.handles import dispose
-from kohakuterrarium.session.vault.io import key_text, read_prefix, scan_keys
+from kohakuterrarium.session.vault.io import key_text, read_values, scan_keys
 from kohakuterrarium.session.vault.lenient import LenientTable
 from kohakuterrarium.session.vault.read import AbsentTable, OpenedOnUse, open_read_table
 from kohakuterrarium.utils.file.path import coerce_fs_path
@@ -51,6 +53,7 @@ _TABLES = frozenset(
         "channels",
         "subagents",
         VECTORS,
+        STATE_TABLE,
     }
 )
 _LENIENT = frozenset({"meta", "state", "messages"})
@@ -99,7 +102,13 @@ class SessionReadView:
             raise ValueError(f"unsupported session table: {table}")
         self._check_open()
         if table not in self._handles:
-            self._handles[table] = open_read_table(self._source, table, snapshot=True)
+            try:
+                opened = open_read_table(self._source, table, snapshot=True)
+            except Exception as exc:
+                if self._source.exists():
+                    raise
+                raise FileNotFoundError(f"Session is gone: {self._source}") from exc
+            self._handles[table] = opened
             if table in _LENIENT and self._handles[table] is not None:
                 self._handles[table] = LenientTable(self._handles[table])
             if table == "events" and self._handles[table] is not None:
@@ -172,10 +181,26 @@ class SessionReadView:
         found = self._table(table)
         return found is not None and next(iter(found.keys()), None) is not None
 
-    def items(self, table: str, *, prefix: str = "") -> Iterator[tuple[str, Any]]:
+    def events_from(self, agent: str, start: int) -> Iterator[tuple[int, Any]]:
+        """``(seq, event)`` of ``agent`` from ``start`` on, in key order."""
+
+        def later(key: str) -> bool:
+            return (seq := event_seq(key, agent)) is not None and seq >= start
+
+        for key, event in self.items("events", prefix=f"{agent}:e", wanted=later):
+            yield event_seq(key, agent), event
+
+    def items(
+        self,
+        table: str,
+        *,
+        prefix: str = "",
+        wanted: Callable[[str], bool] | None = None,
+    ) -> Iterator[tuple[str, Any]]:
         """Yield decoded rows in key order, skipping unreadable ones.
 
-        A generator outliving ``close`` stops instead of reading further.
+        With ``wanted`` only the rows whose key it says yes to are decoded. A generator
+        outliving ``close`` stops instead of reading further.
         """
         vault = self._table(table)
         if vault is None:
@@ -189,7 +214,10 @@ class SessionReadView:
                 error=str(exc),
             )
 
-        rows = read_prefix(vault, prefix or None, on_unreadable=unreadable)
+        keys = scan_keys(vault, prefix or None)
+        if wanted is not None:
+            keys = [key for key in keys if wanted(key_text(key))]
+        rows = read_values(vault, keys, on_unreadable=unreadable)
         while not self._closed:
             try:
                 key, value = next(rows)

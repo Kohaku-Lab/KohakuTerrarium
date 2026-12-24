@@ -24,7 +24,7 @@ export default {
     "gems.look.missing": "Still missing: {parts}",
     "gems.look.remove": "Delete “{name}”",
     "gems.look.removeQuestion":
-      "Delete the picture “{name}”? A Gems that has it gets one of KT's pictures instead.",
+      "Delete the picture “{name}”? Whoever has it gets one of KT's pictures instead.",
     "gems.look.part.still": "Still",
     "gems.look.part.work": "Working",
     "gems.look.part.wait": "Waiting",
@@ -75,7 +75,8 @@ export default {
     "gems.look.use": "用這張圖",
     "gems.look.missing": "還缺：{parts}",
     "gems.look.remove": "刪除「{name}」",
-    "gems.look.removeQuestion": "要刪除「{name}」這張圖嗎？正在用它的 Gems 會換成 KT 內建的圖。",
+    "gems.look.removeQuestion":
+      "要刪除「{name}」這張圖嗎？正在用它的生物和 Gems 會換成 KT 內建的圖。",
     "gems.look.part.still": "靜止",
     "gems.look.part.work": "工作中",
     "gems.look.part.wait": "等待",
@@ -125,7 +126,8 @@ export default {
     "gems.look.use": "用这张图",
     "gems.look.missing": "还缺：{parts}",
     "gems.look.remove": "删除“{name}”",
-    "gems.look.removeQuestion": "要删除“{name}”这张图吗？正在用它的 Gems 会换成 KT 内置的图。",
+    "gems.look.removeQuestion":
+      "要删除“{name}”这张图吗？正在用它的生物和 Gems 会换成 KT 内置的图。",
     "gems.look.part.still": "静止",
     "gems.look.part.work": "工作中",
     "gems.look.part.wait": "等待",
@@ -178,7 +180,7 @@ export default {
     "gems.look.missing": "まだ足りないもの：{parts}",
     "gems.look.remove": "「{name}」を削除",
     "gems.look.removeQuestion":
-      "「{name}」の絵を削除しますか？使っている Gems には KT の絵が代わりに付きます。",
+      "「{name}」の絵を削除しますか？使っているクリーチャーや Gems には KT の絵が代わりに付きます。",
     "gems.look.part.still": "静止",
     "gems.look.part.work": "作業中",
     "gems.look.part.wait": "待っている",
@@ -234,7 +236,7 @@ export default {
     "gems.look.missing": "아직 없는 것: {parts}",
     "gems.look.remove": "“{name}” 삭제",
     "gems.look.removeQuestion":
-      "“{name}” 그림을 삭제할까요? 이 그림을 쓰던 Gems는 KT의 그림으로 바뀝니다.",
+      "“{name}” 그림을 삭제할까요? 이 그림을 쓰던 크리처와 Gems는 KT의 그림으로 바뀝니다.",
     "gems.look.part.still": "정지",
     "gems.look.part.work": "작업 중",
     "gems.look.part.wait": "기다림",
@@ -290,7 +292,7 @@ export default {
     "gems.look.missing": "Es fehlt noch: {parts}",
     "gems.look.remove": "„{name}“ löschen",
     "gems.look.removeQuestion":
-      "Das Bild „{name}“ löschen? Ein Gems, das es hat, bekommt stattdessen eins von KT.",
+      "Das Bild „{name}“ löschen? Wer es hat, bekommt stattdessen eins von KT.",
     "gems.look.part.still": "Ruhig",
     "gems.look.part.work": "Arbeitet",
     "gems.look.part.wait": "Wartet",

@@ -37,6 +37,7 @@ from kohakuterrarium.builtins.ktui.turns import versions_at
 from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.modules.user_command.base import ui_notify
 from kohakuterrarium.session.machines import HOST_NODE
+from kohakuterrarium.skills.registry import Skill, SkillRegistry
 from kohakuterrarium.utils.host_api import is_loopback
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.language import system_language
@@ -218,6 +219,7 @@ class RemoteAgent:
         # commands and re-runs from here that go on
         self._from_here = 0
         self._commands: dict[str, Any] = {}
+        self.skills = SkillRegistry()
 
     def update(self, info: dict) -> None:
         self.config.model = str(info.get("model", "") or self.config.model)
@@ -315,8 +317,8 @@ class RemoteAgent:
         if sent.get("waiting"):
             self.session.input_waits(machine)
 
-    def interrupt(self, *, send_now: bool = False) -> None:
-        self.session.spawn(self._stop({"send_now": True} if send_now else None))
+    def interrupt(self, *, send_now: bool | str = False) -> None:
+        self.session.spawn(self._stop({"send_now": send_now} if send_now else None))
 
     async def _stop(self, body: dict | None) -> None:
         with self.session.line.doing(say("the stop is on its way")):
@@ -472,6 +474,18 @@ class RemoteAgent:
             for c in commands
             if c.get("name")
         }
+        self.skills = SkillRegistry()
+        for one in (body or {}).get("skills") or []:
+            about = Skill(str(one["name"]), str(one.get("description") or ""), "")
+            about.enabled = bool(one.get("enabled"))
+            about.user_invocable = one.get("user_invocable") is not False
+            self.skills.add(about)
+
+    def _is_skill(self, name: str) -> bool:
+        """Whether ``/name`` is a skill and no command, which would go before it."""
+        taken = {alias for c in self._commands.values() for alias in c.aliases}
+        skill = self.skills.get(name)
+        return bool(skill and skill.enabled) and name not in {*self._commands, *taken}
 
     def list_user_commands(self) -> dict[str, Any]:
         return dict(self._commands)
@@ -482,6 +496,9 @@ class RemoteAgent:
             return None
         if name in ("model", "llm") and args.strip():
             return await self._switch_model(args.strip())
+        if self._is_skill(name):
+            # the server puts the instructions in place of the line
+            return CommandResult(output=text.strip(), consumed=False)
         asked = {
             "command": name,
             "args": args.strip(),
@@ -578,6 +595,14 @@ class RemoteCreature:
         self.absence = absence_in(info)
         # how many may live below it; None from a server that does not say
         self.growth = info.get("spawn")
+
+    @property
+    def hearing(self) -> tuple:
+        """Of an agent outside KT: whether it hears a message now, and what it has not read."""
+        facts = self.guest or {}
+        return tuple(
+            facts.get(k) for k in ("waiting", "works", "deaf_since", "unheard")
+        )
 
     def left(self, away: Absence | None) -> None:
         """Its session does not run in the server now: it is ``away``, or stopped."""

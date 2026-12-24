@@ -8,6 +8,7 @@ shown in the Studio UI. Reuses the existing
 ``kohakuterrarium.packages.walk.get_package_modules`` helpers.
 """
 
+import asyncio
 from typing import Any
 
 from fastapi import Depends, HTTPException
@@ -19,8 +20,8 @@ from kohakuterrarium.packages.locations import get_package_root
 from kohakuterrarium.packages.manifest import _load_manifest
 from kohakuterrarium.packages.walk import get_package_modules
 from kohakuterrarium.studio.catalog.packages.packages import (
-    list_installed_packages,
     list_missing_packages,
+    packages_with_state,
 )
 
 router = Router()
@@ -57,7 +58,8 @@ async def list_all_packages(
     with_missing: bool = False,
     service: Any = Depends(get_service),
 ) -> list[dict]:
-    """Return a summary of every kt package installed on this or another machine.
+    """Return a summary of every kt package installed on this or another machine, with
+    whether it ``updates``, what is ``newer`` and the Python libraries it ``lacks``.
 
     ``with_missing`` adds the linked ones of this machine whose folder is not there,
     ``missing`` true.
@@ -66,7 +68,7 @@ async def list_all_packages(
         found = await ask_catalog(service, on_node, "list", {}, 10.0)
         return found["packages"]
     missing = list_missing_packages() if with_missing else []
-    return [*list_installed_packages(), *missing]
+    return [*await asyncio.to_thread(packages_with_state), *missing]
 
 
 @router.get("/{name}")

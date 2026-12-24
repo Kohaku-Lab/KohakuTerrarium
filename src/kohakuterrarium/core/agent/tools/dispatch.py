@@ -9,6 +9,7 @@ from kohakuterrarium.core.agent.tools.runtime_tools import (
     AgentRuntimeToolsMixin,
     _make_job_label,
 )
+from kohakuterrarium.core.agent.tools.told import record_told
 from kohakuterrarium.core.asyncio_compat import request_cancellation
 from kohakuterrarium.core.agent.tools.metrics import (
     emit_completion_metrics as _emit_completion_metrics,
@@ -46,6 +47,15 @@ _GOES_ON = object()
 def _was_interrupted(result: Any) -> bool:
     metadata = getattr(result, "metadata", None) or {}
     return bool(getattr(result, "interrupted", False) or metadata.get("interrupted"))
+
+
+def _is_told_plainly(result: Any) -> bool:
+    """Whether the model hears of a tool's ``result`` what its event in the log says."""
+    if isinstance(result, asyncio.CancelledError) or _was_interrupted(result):
+        return False
+    if isinstance(result, Exception) or getattr(result, "error", None):
+        return not getattr(result, "cancelled", False)
+    return result is None or not hasattr(result, "success") or result.success
 
 
 def _is_interactive_user_input(event: Any) -> bool:
@@ -137,18 +147,8 @@ class AgentToolsMixin(AgentRuntimeToolsMixin):
                     else:
                         text = self._format_text_results(handle_order, results)
                         if text:
-                            controller.conversation.append(
-                                "user",
-                                text,
-                                metadata={
-                                    "origin_known": False,
-                                    "kind": TOOL_FEEDBACK_KIND,
-                                    "job_ids": [
-                                        jid for jid in handle_order if jid in results
-                                    ],
-                                    "tool_result_phase": "final",
-                                },
-                            )
+                            told = [jid for jid in handle_order if jid in results]
+                            self._append_text_results(controller, text, told)
                 raise
 
             finished_job_ids = [jid for jid, task in waiters.items() if task in done]
@@ -237,7 +237,7 @@ class AgentToolsMixin(AgentRuntimeToolsMixin):
         ):
             waits = self.executor.waits_for_user(job_id)
             state = "not done yet; it is" if waits else "running in background as"
-            controller.conversation.append(
+            word = controller.conversation.append(
                 "tool",
                 f"[{tool_name} {state} job {job_id}. "
                 "The result will arrive as a separate message when it ends."
@@ -246,6 +246,7 @@ class AgentToolsMixin(AgentRuntimeToolsMixin):
                 name=tool_name,
                 metadata={"job_id": job_id, "tool_result_phase": "final"},
             )
+            record_told(self, word, running=[job_id])
 
         if hasattr(self, "plugins") and self.plugins:
             asyncio.create_task(
@@ -326,10 +327,6 @@ class AgentToolsMixin(AgentRuntimeToolsMixin):
 
     def _finish_interrupt_finalizer(self, task: asyncio.Task) -> None:
         self._interrupt_finalizers.discard(task)
-        if task.cancelled():
-            self._interrupt_finalizer_error = "Interrupted job finalizer was cancelled"
-        elif task.exception() is not None:
-            self._interrupt_finalizer_error = repr(task.exception())
         self._interrupt_fence_wakeup.set()
 
     def _register_direct_job(
@@ -426,8 +423,10 @@ class AgentToolsMixin(AgentRuntimeToolsMixin):
             )
             if meta is not None and self._direct_job_meta.get(job_id) is meta:
                 result = JobResult(job_id=job_id, error=USER_STOPPED)
-                self._append_interrupted_tool_message(job_id, meta, result)
-                self._clear_direct_job_tracking(job_id)
+                try:
+                    self._append_interrupted_tool_message(job_id, meta, result)
+                finally:
+                    self._clear_direct_job_tracking(job_id)
 
     async def _ended_after_stop(self, task: asyncio.Task, meta: dict[str, Any]) -> bool:
         """Wait for ``task``; false when it goes on in spite of being stopped."""
@@ -504,6 +503,7 @@ class AgentToolsMixin(AgentRuntimeToolsMixin):
         if not getattr(result, "cancelled", False) and not getattr(
             result, "metadata", {}
         ).get("interrupted", False):
+            self._end_call(job_id, result)
             self._emit_direct_completion_activity(job_id, result)
             if (
                 call_id := meta.get("tool_call_id")
@@ -522,16 +522,7 @@ class AgentToolsMixin(AgentRuntimeToolsMixin):
         if not meta.get("tool_call_id") and not meta.get("conversation_flushed"):
             text = self._format_text_results([job_id], {job_id: result})
             if text:
-                self.controller.conversation.append(
-                    "user",
-                    text,
-                    metadata={
-                        "origin_known": False,
-                        "kind": TOOL_FEEDBACK_KIND,
-                        "job_ids": [job_id],
-                        "tool_result_phase": "final",
-                    },
-                )
+                self._append_text_results(self.controller, text, [job_id])
         self._clear_direct_job_tracking(job_id)
 
     def _append_interrupted_tool_message(
@@ -557,13 +548,17 @@ class AgentToolsMixin(AgentRuntimeToolsMixin):
             return
         tool_name = meta.get("name") or _make_job_label(job_id)[0]
         error_text = getattr(result, "error", None) or "User cancelled this job."
-        conversation.append(
+        content = f"Interrupted: {error_text}"
+        if output := render_content_text(getattr(result, "output", None) or ""):
+            content += f"\n{output}"
+        message = conversation.append(
             "tool",
-            f"Interrupted: {error_text}",
+            content,
             tool_call_id=tool_call_id,
             name=tool_name,
             metadata={"job_id": job_id, "tool_result_phase": "final"},
         )
+        record_told(self, message, jobs=[job_id])
 
     async def _on_backgroundify_complete(self, job_id: str, result: Any) -> None:
         """Callback when a promoted (backgroundified) task completes.
@@ -835,13 +830,31 @@ class AgentToolsMixin(AgentRuntimeToolsMixin):
             else:
                 content = ""
 
-            controller.conversation.append(
+            message = controller.conversation.append(
                 "tool",
                 content,
                 tool_call_id=tool_call_id,
                 name=tool_name,
                 metadata={"job_id": job_id, "tool_result_phase": "final"},
             )
+            if job_id.startswith("agent_") or not _is_told_plainly(result):
+                record_told(self, message, jobs=[job_id])
+
+    def _append_text_results(
+        self, controller: Controller, text: str, jobs: list[str]
+    ) -> None:
+        """Add the results of ``jobs`` as one user message (non-native mode)."""
+        message = controller.conversation.append(
+            "user",
+            text,
+            metadata={
+                "origin_known": False,
+                "kind": TOOL_FEEDBACK_KIND,
+                "job_ids": jobs,
+                "tool_result_phase": "final",
+            },
+        )
+        record_told(self, message, jobs=jobs)
 
     def _format_text_results(
         self,

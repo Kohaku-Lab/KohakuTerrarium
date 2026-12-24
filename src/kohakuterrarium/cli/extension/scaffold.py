@@ -1,9 +1,9 @@
 """``kt extension new <name> [--ui]``: scaffold a package directory.
 
 Without ``--ui`` it writes the package of the tutorial ``first-package.md``: a tool, a
-plugin with a setting, a creature that uses both, and a test. With ``--ui`` it writes a
-package-wide settings section and a plugin-owned chat side panel, both talking to their
-owners through ``useOwner()``, plus the SDK test double and an optional Vite preset.
+plugin with a setting, a skill, a creature that uses them, and a test. With ``--ui`` it
+writes a package-wide settings section and a plugin-owned chat side panel, both talking to
+their owners through ``useOwner()``, plus the SDK test double and an optional Vite preset.
 """
 
 import importlib.util
@@ -25,7 +25,9 @@ PACKAGE_FILES: dict[str, str] = {
     "order_limit.py.tmpl": "{module}/plugins/order_limit.py",
     "config.yaml.tmpl": f"creatures/{CREATURE}/config.yaml",
     "system.md.tmpl": f"creatures/{CREATURE}/prompts/system.md",
+    "SKILL.md.tmpl": "skills/plant-care/SKILL.md",
     "test_clerk.py.tmpl": "tests/test_clerk.py",
+    "gitignore.tmpl": ".gitignore",
 }
 
 UI_FILES: dict[str, str] = {

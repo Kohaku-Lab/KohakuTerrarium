@@ -18,7 +18,7 @@
       <span v-if="view.isSample" class="px-1.5 rounded bg-amber/15 text-amber-shadow dark:text-amber-light">{{ t("graph.summary.sample") }}</span>
       <span v-if="live.error" class="text-coral truncate">{{ live.error }}</span>
       <span class="flex-1" />
-      <span class="hidden xl:inline [@media(pointer:coarse)]:!hidden shrink-0">{{ t("graph.summary.keys") }}</span>
+      <span class="hidden xl:inline [@media(pointer:coarse)]:!hidden min-w-0 truncate">{{ t("graph.summary.keys") }}</span>
     </footer>
 
     <GraphContextMenu v-if="menu" :x="menu.x" :y="menu.y" :flip-y="menu.flipY" :align="menu.align" :title="menu.title" :items="menu.items" @pick="onMenuPick" @close="menu = null" />
@@ -45,6 +45,7 @@ import GraphToolbar from "@/features/graph/toolbar/GraphToolbar.vue"
 import NewSession from "@/features/shell/newSession/NewSession.vue"
 import { asksUser } from "@/features/session/model/creatureStatus"
 import { useGraphActions } from "@/features/graph/live/useGraphActions"
+import { askForLook } from "@/features/looks/choose/asked"
 import { useDensity } from "@/platform/device/useDensity"
 import { actionMenuItems, isActionMenuId, runActionMenuId } from "@/ext/kinds/actions"
 import { graphNodeInfo } from "@/ext/kinds/graphSlots"
@@ -240,6 +241,8 @@ function onMenuPick(id) {
     case "start":
     case "stop":
       return actions[id](item)
+    case "look":
+      return askForLook(item.sessionId, item)
     case "new-channel-from":
       quickAdd.value = { kind: "channel", context: { creatureId: item.id, handle: "send" } }
       return

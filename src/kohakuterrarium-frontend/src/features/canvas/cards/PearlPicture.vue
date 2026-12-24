@@ -1,5 +1,5 @@
 <template>
-  <img v-if="url" ref="el" :src="url" :alt="pearl.title" @error="onError" />
+  <img v-if="url" ref="el" class="kt-see-through" :src="url" :alt="pearl.title" @error="onError" />
   <span v-else-if="why" ref="el" class="px-3 text-center kt-text-caption text-warm-500" role="status">{{ why }}</span>
   <span v-else ref="el" class="w-full h-full grid place-items-center"><span class="i-carbon-image text-2xl text-warm-400" /></span>
 </template>

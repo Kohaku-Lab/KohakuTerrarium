@@ -18,7 +18,10 @@ vi.mock("@/platform/api/api", () => ({
   settingsAPI: { getUIPrefs: vi.fn(), updateUIPrefs: vi.fn().mockResolvedValue({ values: {} }) },
 }))
 vi.mock("@/features/shell/tabs/store/tabs", () => ({ useTabsStore: () => ({ createSession }) }))
-vi.mock("@/features/cluster/store/cluster", () => ({ useClusterStore: () => cluster }))
+vi.mock("@/features/cluster/store/cluster", () => ({
+  readsRunning: () => {},
+  useClusterStore: () => cluster,
+}))
 vi.mock("@/features/shell/newSession/randomName", () => ({ randomNameFor: () => "amber-tide" }))
 vi.mock("@/platform/navigation/useBackClose", () => ({ useBackClose: vi.fn() }))
 vi.mock("@/platform/navigation/useOpeningTap", () => ({ useOpeningTap: () => () => {} }))

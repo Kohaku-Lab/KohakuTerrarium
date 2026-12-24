@@ -18,7 +18,7 @@ from kohakuterrarium.core.agent.observability import (
     wire_plugin_hook_timing,
     wire_scratchpad_observer,
 )
-from kohakuterrarium.core.config.history import history_embedding
+from kohakuterrarium.core.config.history import kept_embedding
 from kohakuterrarium.core.constants import NO_MODEL
 from kohakuterrarium.core.conversation.context_snapshot import (
     ContextSnapshot,
@@ -29,8 +29,9 @@ from kohakuterrarium.core.conversation.pinned import (
     sync_with_store as sync_pinned_with_store,
 )
 from kohakuterrarium.core.known_files.record import load_known_files
+from kohakuterrarium.core.memory.slips import start_notes
 from kohakuterrarium.core.token_ledger import context_figures
-from kohakuterrarium.modules.plugin.creature import CreatureInfo
+from kohakuterrarium.modules.plugin.creature import CreatureInfo, MemoryNote
 from kohakuterrarium.session.attach.agent import attach_to_session as _attach_to_session
 from kohakuterrarium.session.attach.agent import (
     detach_from_session as _detach_from_session,
@@ -42,8 +43,8 @@ from kohakuterrarium.session.history.conversation_log import (
 from kohakuterrarium.session.output.output import SessionOutput
 from kohakuterrarium.session.readonly.live import read_beside
 from kohakuterrarium.terrarium.creature.host_resources import engine_of
-from kohakuterrarium.terrarium.creature.info import creature_info
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.project_key import project_key
 
 logger = get_logger(__name__)
 
@@ -99,7 +100,7 @@ class AgentSessionMixin:
 
         # Save embedding config to session state for search_history tool and resume
         if self.session_store:
-            if embed_cfg := history_embedding(self.config):
+            if embed_cfg := kept_embedding(self.config):
                 self.session_store.state["embedding_config"] = embed_cfg
 
         # Get the actual model name from the LLM provider
@@ -179,6 +180,9 @@ class AgentSessionMixin:
         if store is None:
             self._announced_store = None
             return
+        embedding = kept_embedding(self.config)
+        if embedding and store.state.get("embedding_config") is None:
+            store.state["embedding_config"] = embedding
         sync_pinned_with_store(self, store)
         self.load_waiting_slips()
         load_known_files(self)
@@ -260,11 +264,23 @@ class AgentSessionMixin:
         view = live_branch_path(self)
         return await read_beside(store, read_conversation, self.config.name, view)
 
+    async def memory_notes(self) -> list[MemoryNote]:
+        """The notes of the session, the team and the kept ones, as they are now."""
+        if (kept := getattr(self, "kept_notes", None)) is not None:
+            await kept.refresh()
+        notes, whole = start_notes(self)
+        return [
+            MemoryNote(n.name, n.text or "", n.where, n.at, n in whole) for n in notes
+        ]
+
     def creature_info(self) -> CreatureInfo:
         """Who this agent is in its engine, and where it works (blocking)."""
         executor = getattr(self, "executor", None)
-        return creature_info(
-            self, Path(getattr(executor, "_working_dir", None) or Path.cwd())
+        folder = Path(getattr(executor, "_working_dir", None) or Path.cwd())
+        describe = getattr(engine_of(self), "creature_info", None)
+        name = self.config.name
+        return (describe(self, folder) if describe else None) or CreatureInfo(
+            name, name, project_key(folder), folder, name
         )
 
     @property

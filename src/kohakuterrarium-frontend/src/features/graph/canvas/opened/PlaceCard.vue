@@ -24,6 +24,8 @@ import ConfirmCard from "@/features/graph/details/ConfirmCard.vue"
 import EdgeDetails from "@/features/graph/details/EdgeDetails.vue"
 import GroupDetails from "@/features/graph/details/GroupDetails.vue"
 import { useI18n } from "@/platform/i18n/i18n"
+import { enterPage } from "@/platform/keyboard/focus/regions"
+import { byKeys } from "@/platform/keyboard/focus/stops"
 
 /** A small card at a point of the canvas: a line, a group, a channel, or a question alone. */
 const props = defineProps({
@@ -51,12 +53,12 @@ function onClick() {
 }
 
 function close() {
-  toCanvas(el.value)
   emit("close")
 }
 
 let observer = null
 onMounted(() => {
+  if (byKeys()) enterPage(el.value)
   if (typeof ResizeObserver === "undefined") return
   const canvas = el.value.offsetParent
   observer = new ResizeObserver(() => {
@@ -66,7 +68,10 @@ onMounted(() => {
   })
   for (const box of [el.value, canvas]) if (box) observer.observe(box)
 })
-onBeforeUnmount(() => observer?.disconnect())
+onBeforeUnmount(() => {
+  observer?.disconnect()
+  if (el.value?.contains(document.activeElement)) toCanvas(el.value)
+})
 
 const place = computed(() => {
   const { x, y } = props.at

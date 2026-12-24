@@ -20,6 +20,8 @@
         <div v-else class="grid grid-cols-3 lt-lg:grid-cols-2 narrow:grid-cols-2 gap-4">
           <Metric :label="t('shell.stats.savedSessions')" :value="String(disk.count ?? 0)" />
           <Metric :label="t('shell.stats.sessionData')" :value="formatBytes(disk.session_bytes ?? 0)" />
+          <Metric v-if="disk.old_bytes" :label="t('shell.stats.oldFiles')" :value="formatBytes(disk.old_bytes)" />
+          <Metric v-if="disk.search_bytes" :label="t('shell.stats.searchIndexes')" :value="formatBytes(disk.search_bytes)" />
           <Metric :label="t('shell.stats.generatedMedia')" :value="formatBytes(disk.artifacts_bytes ?? 0)" />
           <Metric :label="t('shell.stats.totalOnDisk')" :value="formatBytes(disk.total_bytes ?? 0)" />
           <Metric :label="t('shell.stats.oldest')" :value="formatRelative(disk.oldest_at)" />
@@ -485,28 +487,22 @@ const latencyRows = computed(() => {
 const tokenRows = computed(() => {
   const tokens = metrics.value?.counters?.tokens_total || {}
   const grouped = {}
+  const rowOf = (provider, model) => (grouped[`${provider}/${model}`] ??= { label: `${provider}/${model}`, prompt: 0, completion: 0, cache_read: 0, cache_write: 0 })
   for (const [labels, count] of Object.entries(tokens)) {
     const [provider, model, kind] = labels.split("|")
-    const key = `${provider}/${model}`
-    grouped[key] = grouped[key] || {
-      label: key,
-      prompt: 0,
-      completion: 0,
-      cache_read: 0,
-      cache_write: 0,
-    }
-    if (kind in grouped[key]) grouped[key][kind] = count
+    const row = rowOf(provider, model)
+    if (kind in row) row[kind] = count
   }
   const costs = {}
   for (const [labels, value] of Object.entries(metrics.value?.counters?.cost_total || {})) {
     const [provider, model, field] = labels.split("|")
-    const key = `${provider}/${model}`
+    const key = rowOf(provider, model).label
     costs[key] = { ...costs[key], [field]: value }
   }
   for (const row of Object.values(grouped)) {
     row.cost = costIn(costs[row.label], row.prompt + row.completion)
     // Without any known price there is no amount to show.
-    if (row.cost.unpriced_tokens && !row.cost.cost_usd) row.cost.cost_usd = null
+    if ((row.cost.unpriced_tokens || row.cost.unpriced_media) && !row.cost.cost_usd) row.cost.cost_usd = null
   }
   return Object.values(grouped).sort((a, b) => b.prompt + b.completion - (a.prompt + a.completion))
 })

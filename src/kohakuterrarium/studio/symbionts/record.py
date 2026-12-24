@@ -23,6 +23,8 @@ class SymbiontState:
     left: bool = False
     # The last entry of the timeline the user has looked at.
     read: int = 0
+    # The last entry the Symbiont was given.
+    heard: int = 0
     # It lives in no session of KT.
     session_path: str = ""
     follows: dict[str, str] = field(default_factory=dict)

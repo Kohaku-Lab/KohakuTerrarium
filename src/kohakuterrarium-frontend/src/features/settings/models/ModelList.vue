@@ -1,7 +1,7 @@
 <template>
   <div class="flex flex-col gap-6 max-md:gap-5" data-test="model-list">
     <div class="flex items-center gap-2">
-      <el-input :model-value="query" size="small" clearable class="flex-1" data-control="model.search" :placeholder="t('settings.models.search')" data-model-search @update:model-value="(value) => emit('update:query', value)">
+      <el-input :model-value="query" size="small" clearable class="flex-1" data-control="model.search" :placeholder="t('settings.models.search')" :aria-label="t('settings.models.search')" data-model-search @update:model-value="(value) => emit('update:query', value)">
         <template #prefix><span class="i-carbon-search" /></template>
       </el-input>
       <KButton size="sm" data-control="model.new" data-model-new @click="emit('add', '')"><span class="i-carbon-add" />{{ t("settings.models.add") }}</KButton>

@@ -6,7 +6,9 @@
  * COLLAPSED_RAIL_WIDTH icon strip) under ``kt.rail.collapsed``.
  */
 
-import { onBeforeUnmount, onMounted, readonly, ref } from "vue"
+import { computed, onBeforeUnmount, onMounted, readonly, ref } from "vue"
+
+import { sideGrip } from "@/design/split/gripKeys"
 
 const KEY = "kt.rail.width"
 const COLLAPSED_KEY = "kt.rail.collapsed"
@@ -60,7 +62,6 @@ export function useRailWidth() {
   const width = ref(loadWidth())
   collapsed.value = loadCollapsed()
   const dragging = ref(false)
-  let pendingPersist = null
 
   function clamp(w) {
     return Math.max(MIN_RAIL_WIDTH, Math.min(MAX_RAIL_WIDTH, Math.round(w)))
@@ -68,8 +69,7 @@ export function useRailWidth() {
 
   function setWidth(w) {
     width.value = clamp(w)
-    if (pendingPersist) clearTimeout(pendingPersist)
-    pendingPersist = setTimeout(() => saveWidth(width.value), 200)
+    saveWidth(width.value)
   }
 
   function startDrag(e) {
@@ -78,10 +78,13 @@ export function useRailWidth() {
     dragging.value = true
     const startX = e.clientX
     const startWidth = width.value
+    // Large text and a zoom of the page show the rail wider than its number.
+    const shown = e.currentTarget?.parentElement?.getBoundingClientRect().width
+    const scale = shown ? shown / startWidth : 1
 
     function onMove(ev) {
-      const delta = ev.clientX - startX
-      setWidth(startWidth + delta)
+      const delta = (ev.clientX - startX) / scale
+      width.value = clamp(startWidth + delta)
     }
     function onUp() {
       dragging.value = false
@@ -100,6 +103,18 @@ export function useRailWidth() {
     setWidth(DEFAULT_RAIL_WIDTH)
   }
 
+  const grip = computed(() => ({
+    ...sideGrip({
+      now: width.value,
+      min: MIN_RAIL_WIDTH,
+      max: MAX_RAIL_WIDTH,
+      set: setWidth,
+      reset: resetWidth,
+    }),
+    onPointerdown: startDrag,
+    onDblclick: resetWidth,
+  }))
+
   function toggleCollapsed() {
     collapsed.value = !collapsed.value
     saveCollapsed(collapsed.value)
@@ -116,8 +131,7 @@ export function useRailWidth() {
   })
   onBeforeUnmount(() => {
     if (typeof window !== "undefined") window.removeEventListener("storage", onStorage)
-    if (pendingPersist) clearTimeout(pendingPersist)
   })
 
-  return { width, collapsed, dragging, startDrag, resetWidth, toggleCollapsed }
+  return { width, collapsed, dragging, startDrag, resetWidth, grip, toggleCollapsed }
 }

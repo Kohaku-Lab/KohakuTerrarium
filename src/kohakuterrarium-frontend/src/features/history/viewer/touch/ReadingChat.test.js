@@ -60,7 +60,7 @@ afterEach(() => {
 it("draws the chat of the phone: messages, a tab for each creature and channel, and only copying", async () => {
   const chat = await read(["lead", "coder", "ch:tasks"])
   const tabs = () => wrapper.findAll("[role='tab']")
-  expect(tabs().map((tab) => tab.text())).toEqual(["Stoppedlead", "Stoppedcoder", "#tasks"])
+  expect(tabs().map((tab) => tab.text())).toEqual(["lead", "coder", "#tasks"])
   expect(wrapper.text()).toContain("asked lead")
   expect(wrapper.text()).toContain("answer of lead")
   chat.messagesByTab.lead = withParts("lead")

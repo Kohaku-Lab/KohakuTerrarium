@@ -4,6 +4,7 @@ import importlib
 from typing import TYPE_CHECKING
 
 from kohakuterrarium.commands.base import Command
+from kohakuterrarium.core.loader import make_instance
 from kohakuterrarium.modules.plugin.base import BasePlugin
 from kohakuterrarium.modules.plugin.dispatch import call_method, checked
 from kohakuterrarium.packages.resolve import ensure_package_importable
@@ -236,7 +237,7 @@ def _load_one_package_command(
         ):
             logger.info("Command left out: it runs code", command=name)
             return
-        cmd = cls()
+        cmd = make_instance(cls, {})
     except Exception as e:
         logger.warning(
             "Failed to load package command",

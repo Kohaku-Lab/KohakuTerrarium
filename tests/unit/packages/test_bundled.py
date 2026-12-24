@@ -1,15 +1,14 @@
 """A package inside the build becomes an ordinary installed one."""
 
 import json
+import shutil
 
 import pytest
 
+from kohakuterrarium.errors import PackageError
 from kohakuterrarium.packages import bundled
-from kohakuterrarium.packages.install import (
-    can_update,
-    install_package,
-    update_package,
-)
+from kohakuterrarium.packages.install import install_package, update_package
+from kohakuterrarium.packages.installed.record import can_update
 from kohakuterrarium.packages.locations import get_package_root
 from kohakuterrarium.packages.marketplace import marketplace
 
@@ -19,8 +18,10 @@ PIN = {"repository": "https://example.com/kt-demo", "version": "v1.0.0", "commit
 @pytest.fixture
 def bundle(tmp_path, monkeypatch):
     root = tmp_path / "bundled_packages"
-    (root / "kt-demo" / "creatures").mkdir(parents=True)
-    (root / "kt-demo" / "kohaku.yaml").write_text("name: kt-demo\nversion: 1.0.0\n")
+    package = tmp_path / "packed" / "kt-demo"
+    (package / "creatures").mkdir(parents=True)
+    (package / "kohaku.yaml").write_text("name: kt-demo\nversion: 1.0.0\n")
+    shutil.make_archive(str(root / "kt-demo"), "zip", package)
     (root / "index.json").write_text(json.dumps({"kt-demo": PIN}))
     monkeypatch.setattr(bundled, "BUNDLE", root)
     return root
@@ -30,6 +31,7 @@ def test_it_is_copied_once_and_the_users_own_copy_wins(bundle):
     assert get_package_root("kt-demo") is None
     assert bundled.ensure_bundled("kt-demo")
     root = get_package_root("kt-demo")
+    assert (root / "creatures").is_dir()
     (root / "mine.txt").write_text("kept")
     assert bundled.ensure_bundled("kt-demo")
     assert (root / "mine.txt").read_text() == "kept"
@@ -54,6 +56,13 @@ def test_it_is_as_kt_brought_it_until_somebody_changes_it(bundle, tmp_path):
 def test_a_build_without_the_package_says_so(bundle):
     assert not bundled.ensure_bundled("kt-other")
     assert bundled.bundled("kt-other") is None
+
+
+def test_a_damaged_archive_leaves_nothing_half_installed(bundle):
+    (bundle / "kt-demo.zip").write_bytes(b"PK cut off")
+    with pytest.raises(PackageError, match="kt-demo"):
+        bundled.ensure_bundled("kt-demo")
+    assert get_package_root("kt-demo") is None
 
 
 def test_it_updates_from_the_marketplace(bundle, monkeypatch):

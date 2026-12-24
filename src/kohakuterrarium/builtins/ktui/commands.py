@@ -154,6 +154,19 @@ def command_list(
     return sorted(listed, key=lambda c: place.get(c["name"], len(place)))
 
 
+def skill_list(entry: Any) -> list[dict[str, str]]:
+    """The skills and commands of the creature that a user calls with ``/name``."""
+    registry = getattr(entry.agent, "skills", None)
+    if registry is None:
+        return []
+    taken = {c["name"].lower() for c in command_list(entry)}
+    return [
+        {"name": skill.name, "desc": one_line(skill.description, 60)}
+        for skill in registry.list_enabled()
+        if skill.user_invocable and skill.name.lower() not in taken
+    ]
+
+
 def help_text(entry: Any, remote: bool = False) -> str:
     """``/help``: every command, and where the keys are listed."""
     lines = [
@@ -214,7 +227,8 @@ async def run_command(shell: Any, text: str, echo: bool = True) -> None:
         area = DETAIL if section else MAIN
         shell.chrome.go(Place(page="settings", area=area, item=section))
         return
-    if echo:
+    # A skill comes back as a message of its own, which shows the line.
+    if echo and name.lower() not in {s["name"].lower() for s in skill_list(entry)}:
         view.render("user_message", text, None)
     remote = getattr(shell.engine, "keeps_running", False)
     match name:
@@ -331,7 +345,7 @@ async def run_command(shell: Any, text: str, echo: bool = True) -> None:
             shell.messages.branch_selected(entry)
         view.render("markdown_notice", f"/{name}", str(result.output), False)
     elif result.output:
-        shell.send(entry, str(result.output))
+        shell.send(entry, str(result.output), typed=text)
     view.usage.model = model_id(entry.agent) or view.usage.model
     shell.refresh()
 

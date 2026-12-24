@@ -1,6 +1,7 @@
 """Doing a list: where it ends, what it reports, and what it releases."""
 
 import asyncio
+import json
 
 import pytest
 
@@ -138,6 +139,15 @@ async def test_repeat_ends_once_its_condition_holds(desktop):
     assert report.notes == ["1 repeat: held after round 3"]
 
 
+async def test_a_file_is_waited_for_until_it_has_the_text(desktop):
+    desktop.files.add("/tmp/log")
+    until = {"file": "/tmp/log", "text": "Finished"}
+    wait = {"do": "wait", "until": until, "timeout": 0.02}
+    assert "Finished" in (await go(desktop, wait, KEY)).stopped
+    desktop.logs["/tmp/log"] = "Started\nFinished\n"
+    assert (await go(desktop, wait, KEY)).stopped == ""
+
+
 async def test_repeat_in_vain_is_a_stop(desktop):
     report = await go(
         desktop,
@@ -152,7 +162,7 @@ async def test_repeat_in_vain_is_a_stop(desktop):
     ("answer", "says"),
     [
         ({"exit": 3, "text": "no such file", "cut": False}, "ended with code 3"),
-        ({"exit": None, "text": "", "cut": False}, "ran out of time"),
+        ({"exit": None, "text": "", "cut": False}, "after 600 s"),
     ],
 )
 async def test_a_failed_script_ends_the_list(desktop, answer, says):
@@ -209,3 +219,28 @@ async def test_pictures_in_between_keep_their_step(desktop):
     report = await go(desktop, CLICK, {"do": "picture", "region": region}, KEY)
     ((where, png, shown),) = report.pictures
     assert (where, shown) == ("2", tuple(region)) and png.startswith(b"\x89PNG")
+
+
+async def test_a_wait_beside_a_part_that_never_stands_still(desktop):
+    class Animated(FakeScreen):
+        """A map of which a part always moves."""
+
+        async def picture(self, region=None, *, pointer=True):
+            self.odd = not getattr(self, "odd", False)
+            desktop.paint((100, 50, 139, 89), "black" if self.odd else "white")
+            return await super().picture(region, pointer=pointer)
+
+    async def wait(seconds, **until):
+        step = {"do": "wait", "until": until, "timeout": seconds}
+        runner = StepRun(Animated(desktop), on_new_window=STOP, gate=lambda: None)
+        return (await runner.go(checked_steps([CLICK, step], SIZE))).stopped
+
+    part = [200, 100, 100, 100]
+    assert await wait(10, still=1, region=part) == ""
+    moves = await wait(0.05, still=1)
+    left, top, width, height = json.loads(moves[moves.rindex("[") :])
+    assert left <= 100 and top <= 50 and left + width >= 140 and top + height >= 90
+    assert left + width <= 200 and top + height <= 120
+    assert await wait(0.05, changed=True, region=part) != ""
+    desktop.on["click"] = lambda desk, step: desk.paint((210, 110, 230, 130), "red")
+    assert await wait(10, changed=True, region=part) == ""

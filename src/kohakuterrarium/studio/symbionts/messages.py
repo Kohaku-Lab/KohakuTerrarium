@@ -22,6 +22,7 @@ _NEWS = {
     "ended": "has finished its turn",
     "failed": "has failed",
     "interrupted": "was interrupted by the user",
+    "cut_off": "was at work when KT ended on its machine; a message has it go on",
 }
 _DEEDS = {
     "started": 'started with the title "{title}"',

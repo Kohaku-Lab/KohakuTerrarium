@@ -93,7 +93,7 @@ class _Script:
         creature = (
             args.get("creature_id") if operation.startswith("creatures.") else None
         )
-        where = {"creature": creature} if creature else {"node": self._node()}
+        where = {"creature": creature} if creature else {"node": self.node()}
         try:
             answer = await self.service.node_call(operation, args, **where)
         except Exception as exc:  # noqa: BLE001 - errors are part of the comparison
@@ -104,7 +104,7 @@ class _Script:
         self.answers.append((operation, self._plain(answer)))
         return answer
 
-    def _node(self) -> str:
+    def node(self) -> str:
         nodes = getattr(self.service, "connected_nodes", None)
         return nodes()[0] if nodes else self.service.files_node
 
@@ -261,6 +261,19 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     gone = {"type": "input_cancel", "event_id": "never sent"}
     await ask("attach.input", **place, authority=asker, frame=gone)
 
+    # A line the user runs beside the conversation.
+    line = {"creature_id": alice, "line_id": "line-one"}
+    ran = await ask("attach.run_line", **line, line="echo from the user")
+    assert ran["folder"] == str(root / "work")
+    read = {**line, "after": 0}
+    while (
+        await script.service.node_call("attach.read_line", read, node=script.node())
+    )["running"]:
+        await asyncio.sleep(0.05)
+    told = await ask("attach.read_line", **read)
+    assert (told["code"], "from the user" in told["text"]) == (0, True)
+    assert await ask("attach.stop_line", **{**line, "line_id": "another"}) is False
+
     # What it leaves open.
     left_open = await ask("audit.look")
     free = next(found for found in left_open if found["id"] == "creatures.free")
@@ -273,6 +286,8 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     await ask("memory.write", **{**note, "text": "black"}, base="")
     kept = await ask("memory.read", creature_id=alice)
     assert [(n["name"], n["text"]) for n in kept["notes"]] == [("tea", "green")]
+    await ask("memory.take_over", creature_id=alice, folder=str(root / "before"))
+    assert "No kept notes" in script.answers[-1][1]
     shared = {"note": "cup", "text": "blue", "by": "user", "ts": 1.0}
     row = {**shared, "change_id": "team:c1:cup"}
     assert await ask("memory.team_join", graph_id=sid, rows=[row]) is True
@@ -313,6 +328,8 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     )
     await ask("sessions.rename_creature", creature_id=bob, name="bobby")
     await ask("sessions.rename_creature", creature_id=bob, name="Greeting")
+    given = await ask("sessions.set_look", creature_id=bob, look="kohaku")
+    assert given["look"] == engine.get_creature(bob).look == "kohaku"
     joined = await ask(
         "sessions.apply_recipe", session_id=sid, config_path=str(root / "team")
     )

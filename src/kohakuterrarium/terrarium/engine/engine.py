@@ -24,6 +24,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import kohakuterrarium.session.run_state as _run_state
+import kohakuterrarium.terrarium.commands  # noqa: F401  (offers its commands)
 import kohakuterrarium.terrarium.session.autosession as _autosession
 import kohakuterrarium.terrarium.channels.lifecycle as _lifecycle
 import kohakuterrarium.terrarium.channels.channels as _channels
@@ -85,12 +86,18 @@ from kohakuterrarium.terrarium.graph.topology import (
     TopologyDelta,
     TopologyState,
 )
+from kohakuterrarium.modules.plugin.creature import CreatureInfo
+from kohakuterrarium.modules.tool.base import ToolContext
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.limits import Limits, current_limits, limits_of, under
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.terrarium.drive.store.store import DriveRepositoryClosedError
 
 if TYPE_CHECKING:
     from kohakuterrarium.terrarium.config import TerrariumConfig
+
+_creature_info = deferred("kohakuterrarium.terrarium.creature.info:creature_info")
+_pearls_of = deferred("kohakuterrarium.terrarium.creature.team_pearls:pearls_of")
 
 _logger = get_logger(__name__)
 
@@ -177,6 +184,8 @@ class Terrarium:
         self._session_dir_swept = False
         # The looks a new creature leaves to others while it can.
         self.looks_taken: Callable[[], Iterable[str]] = tuple
+        # Told the id of a creature and the look the user chose for it.
+        self.look_chosen: Callable[[str, str], None] = lambda _id, _look: None
         # Where splits put new session files when there is no session dir.
         self._split_dir: Path | None = None
         # Finds the file of a session that ended here and is still being sent.
@@ -678,6 +687,18 @@ class Terrarium:
             self._creatures.values(),
             key=lambda c: place.get(c.creature_id, len(place)),
         )
+
+    def creature_info(self, agent: Any, working_dir: Path) -> CreatureInfo | None:
+        """Who ``agent`` is here, and where it works; None for no creature (blocking)."""
+        return _creature_info(self, agent, working_dir)
+
+    def pearls_of(self, name: str, context: ToolContext) -> tuple[Any, Any | None]:
+        """The pearls that ``name`` made and its agent, for the creature of ``context``.
+
+        The agent is None when ``name`` has left. A ``ValueError`` says why the caller
+        may not change them.
+        """
+        return _pearls_of(name, context)
 
     # ------------------------------------------------------------------
     # pythonic accessors

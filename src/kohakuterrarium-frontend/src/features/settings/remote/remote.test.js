@@ -142,6 +142,8 @@ describe("at the computer", () => {
     await flushPromises()
     expect(server.asked).toContainEqual(["open", "home"])
     expect(section.get("[data-qr] path").attributes("d")).toBe(OPEN.code.qr.path)
+    const above = section.findAll("[data-place=pairing], [data-place=ways]")
+    expect(above[0].find("[data-qr]").exists()).toBe(true)
     expect(section.get("[data-link]").text()).toBe(OPEN.code.link)
     expect(section.get("[data-left]").text()).toContain("1:30")
     await vi.advanceTimersByTimeAsync(60000)
@@ -530,6 +532,7 @@ describe("a page of another website", () => {
   it("gets a code to type, and a link and picture only for an address", async () => {
     await show(DeviceRequest)
     const section = await show(RemoteSection)
+    await section.get("[data-settings-fold]").trigger("click")
     server.status = withPages({ code: CODE })
     await button(section, "page-code").trigger("click")
     await flushPromises()

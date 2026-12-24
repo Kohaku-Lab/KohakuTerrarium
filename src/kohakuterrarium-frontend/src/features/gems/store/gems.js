@@ -13,6 +13,7 @@ export const NEW_GEM = "new"
 
 let watchers = 0
 let interval = null
+let reading = null
 
 export const useGemsStore = defineStore("gems", {
   state: () => ({
@@ -30,7 +31,16 @@ export const useGemsStore = defineStore("gems", {
     byId: (state) => (id) => state.gems.find((gem) => gem.id === id) || null,
   },
   actions: {
-    async load() {
+    /** Read the list; with `join` an answer that is on its way will do. */
+    load({ join = false } = {}) {
+      if (join && reading) return reading
+      const mine = this._read().finally(() => {
+        if (reading === mine) reading = null
+      })
+      reading = mine
+      return mine
+    },
+    async _read() {
       try {
         this.gems = await gemsAPI.list()
         this.missing = false
@@ -61,7 +71,9 @@ export const useGemsStore = defineStore("gems", {
     /** Keep the list fresh until the returned function is called. */
     watch() {
       watchers += 1
-      interval ||= createVisibilityInterval(() => this.load(), LOOK_MS, { immediate: true })
+      interval ||= createVisibilityInterval(() => this.load({ join: true }), LOOK_MS, {
+        immediate: true,
+      })
       interval.start()
       return () => {
         watchers -= 1

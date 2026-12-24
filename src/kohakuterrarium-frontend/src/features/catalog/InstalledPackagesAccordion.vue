@@ -21,11 +21,19 @@
               <span class="i-carbon-warning-alt kt-text-body mr-0.5" />
               {{ t("library.link.missing") }}
             </span>
+            <span v-if="pkg.problem" class="kt-text-caption text-coral min-w-0 [overflow-wrap:anywhere]" data-test="problem">
+              <span class="i-carbon-warning-alt kt-text-body mr-0.5" />
+              {{ inPageLanguage(pkg.problem, "text") }}
+            </span>
+            <span v-if="pkg.lacks?.length" class="kt-text-caption text-coral" data-test="lacks">
+              <span class="i-carbon-warning-alt kt-text-body mr-0.5" />
+              {{ t("library.lacks", { names: pkg.lacks.join(", ") }) }}
+            </span>
             <span v-if="pkg.editable && !pkg.local" class="chip-iolite !kt-text-caption" :title="t('library.editable.hint')">{{ t("library.editable") }}</span>
             <span v-if="latestFor(pkg) && pkg.editable" class="kt-text-caption text-warm-500" data-test="newer-than-link">{{ t("library.update.linked", { version: latestFor(pkg) }) }}</span>
-            <span v-else-if="latestFor(pkg)" class="chip-aqua !kt-text-caption" :title="t('library.update.available', { version: latestFor(pkg) })">
+            <span v-else-if="latestFor(pkg) || pkg.newer" class="chip-aqua !kt-text-caption" data-test="newer" :title="updateTitle(pkg)">
               <span class="i-carbon-arrow-up kt-text-body mr-0.5" />
-              {{ t("library.update.to", { version: latestFor(pkg) }) }}
+              {{ latestFor(pkg) ? t("library.update.to", { version: latestFor(pkg) }) : t("library.update.newerState") }}
             </span>
             <span v-if="!pkg.local && pkg.manifest_name && pkg.manifest_name !== pkg.name" class="kt-text-caption text-warm-500 truncate" :title="t('library.manifest', { name: pkg.manifest_name })"> ({{ pkg.manifest_name }}) </span>
             <span v-if="uiRecord(pkg)" class="chip-iolite !kt-text-caption" data-test="ui-chip" :title="uiTitle(uiRecord(pkg))">{{ t("library.ui.chip") }}</span>
@@ -36,7 +44,7 @@
           </div>
 
           <div v-if="auth.mayChangeHost" class="flex items-center gap-1 shrink-0" :class="pkg.editable ? '' : 'tight:w-full tight:pl-7'" @click.stop>
-            <el-switch v-if="uiRecord(pkg)" size="small" data-test="ui-toggle" :model-value="uiRecord(pkg).enabled" :loading="uiBusy.has(pkg.name)" :disabled="Boolean(uiRecord(pkg).error)" :title="t('library.ui.allow', { name: pkg.name })" @change="(value) => toggleUi(pkg, value)" />
+            <el-switch :aria-label="t('library.ui.allow', { name: pkg.name })" v-if="uiRecord(pkg)" size="small" data-test="ui-toggle" :model-value="uiRecord(pkg).enabled" :loading="uiBusy.has(pkg.name)" :disabled="Boolean(uiRecord(pkg).error)" :title="t('library.ui.allow', { name: pkg.name })" @change="(value) => toggleUi(pkg, value)" />
             <button v-if="pkg.editable && !pkg.missing && !compact && !elsewhere" type="button" class="btn-ghost !kt-text-body" data-test="open-studio" @click="$emit('open-studio', pkg)">
               <span class="i-carbon-tool-box kt-text-body mr-1" />
               {{ t("library.openStudio") }}
@@ -44,9 +52,9 @@
             <button v-if="!pkg.editable && !elsewhere" type="button" class="btn-ghost !kt-text-body" data-test="edit-files" :title="t('library.editFiles', { name: pkg.name })" @click="$emit('edit-files', pkg)">
               <span class="i-carbon-edit kt-text-body" />
             </button>
-            <button v-if="canUpdate(pkg)" type="button" class="kt-tap-around btn-primary !min-h-7 !py-0.5 !px-1.5 !kt-text-body" :disabled="updatingSet.has(pkg.name)" :title="latestFor(pkg) ? t('library.update.toDo', { version: latestFor(pkg) }) : t('library.update.pull')" @click="$emit('update', pkg)">
+            <button v-if="canUpdate(pkg)" type="button" class="kt-tap-around btn-primary !min-h-7 !py-0.5 !px-1.5 !kt-text-body" :disabled="updatingSet.has(pkg.name)" :title="updateTitle(pkg)" data-test="update" @click="$emit('update', pkg)">
               <span :class="updatingSet.has(pkg.name) ? 'i-carbon-renew kohaku-pulse' : 'i-carbon-arrow-up'" class="kt-text-body mr-1" />
-              {{ t("library.update") }}
+              {{ pkg.lacks?.length ? t("library.lacks.get") : t("library.update") }}
             </button>
             <button v-if="!pkg.local" type="button" class="btn-ghost !kt-text-body text-coral" data-test="uninstall" :title="t('library.uninstall.of', { name: pkg.name })" @click="$emit('uninstall', pkg)">
               <span class="i-carbon-trash-can kt-text-body" />
@@ -80,6 +88,7 @@
                 {{ itemSubtitle(item) }}
               </span>
               <span v-if="itemDescription(item)" class="text-warm-500 ml-2"> — {{ itemDescription(item) }} </span>
+              <button v-if="slot.mode && itemRef(pkg, slot.key, item) && !pkg.missing && !elsewhere" type="button" class="ml-2 inline-flex items-center gap-1 text-iolite dark:text-iolite-light hover:underline" :data-test="`package-run-${itemName(item)}`" @click="$emit('run', { mode: slot.mode, config: itemRef(pkg, slot.key, item) })"><span class="i-carbon-play" aria-hidden="true" />{{ t("studioApp.run.label") }}</button>
             </li>
           </ul>
         </div>
@@ -91,17 +100,19 @@
 </template>
 
 <script setup>
-import { reactive, ref } from "vue"
+import { reactive, ref, watch } from "vue"
 import { ElMessage } from "element-plus"
 
 import PathText from "@/design/PathText.vue"
 import { setUiExtensionEnabled } from "@/ext/host/loader"
 import { findPackage } from "@/ext/host/state"
 import { packageName } from "@/features/catalog/packageName"
-import { updateFor } from "@/features/catalog/updates"
+import { plain, updateFor } from "@/features/catalog/updates"
 import { useShellKind } from "@/platform/device/useShellKind"
 import { useAuthStore } from "@/platform/hosts/auth"
+import { inPageLanguage } from "@/platform/api/said"
 import { useI18n } from "@/platform/i18n/i18n"
+import "@/platform/i18n/studioTexts"
 
 const props = defineProps({
   packages: { type: Array, required: true },
@@ -110,9 +121,12 @@ const props = defineProps({
   updatingSet: { type: Object, required: true }, // Set<string>
   /** They are on another machine: nothing of them is opened or shown in this page. */
   elsewhere: { type: Boolean, default: false },
+  /** The name of a package that was just installed: it is shown open. */
+  fresh: { type: String, default: "" },
 })
 
-defineEmits(["update", "uninstall", "edit-files", "open-studio"])
+/** `run` carries `{mode, config}`: what to start and where it is. */
+defineEmits(["update", "uninstall", "edit-files", "open-studio", "run"])
 
 const auth = useAuthStore()
 // The compact shell has no Studio.
@@ -123,15 +137,24 @@ const { t } = useI18n()
 // the default for el-collapse without :accordion="true", so users can
 // have several packages open at once for side-by-side comparison.
 const expanded = ref([])
+watch(
+  () => props.packages.find((pkg) => props.fresh && pkg.name === props.fresh),
+  (pkg) => {
+    const key = pkg && (pkg.path || pkg.name)
+    if (key && !expanded.value.includes(key)) expanded.value = [...expanded.value, key]
+  },
+  { immediate: true },
+)
 
 // Manifest slots we surface in the accordion body, in the order users
 // most often care about.  ``key`` matches the field in the package
 // dict returned by ``packages.walk.list_packages``.
 const SLOTS = [
-  { key: "creatures", icon: "i-carbon-bot" },
-  { key: "terrariums", icon: "i-carbon-network-3" },
+  { key: "creatures", icon: "i-carbon-bot", mode: "creature" },
+  { key: "terrariums", icon: "i-carbon-network-3", mode: "terrarium" },
   { key: "tools", icon: "i-carbon-tools" },
   { key: "plugins", icon: "i-carbon-plug" },
+  { key: "subagents", icon: "i-carbon-flow" },
   { key: "llm_presets", icon: "i-carbon-machine-learning-model" },
   { key: "io", icon: "i-carbon-arrows-horizontal" },
   { key: "triggers", icon: "i-carbon-event" },
@@ -160,6 +183,12 @@ function itemName(item) {
   if (item && typeof item === "object") return item.name || item.id || ""
   return ""
 }
+/** The `@package/…` address of a creature or terrarium, "" when its entry names none. */
+function itemRef(pkg, kind, item) {
+  const place = item?.path || itemName(item)
+  if (!place) return ""
+  return `@${pkg.name}/${place.includes("/") ? place : `${kind}/${place}`}`
+}
 function itemSubtitle(item) {
   if (!item || typeof item !== "object") return ""
   const m = item.module
@@ -175,17 +204,22 @@ function itemDescription(item) {
   return typeof d === "string" ? d : ""
 }
 
-/** The tag the marketplace has for a package beyond the installed version, "" without one. It may be installed under another name than its manifest gives. */
+/** The version there is beyond the installed one, "" without one or when a repository has only a newer state. The package may be installed under another name than its manifest gives. */
 function latestFor(pkg) {
   if (pkg.missing) return ""
-  return updateFor(pkg, props.marketplaceByName(pkg.name) || props.marketplaceByName(pkg.manifest_name))
+  return pkg.newer?.version || plain(updateFor(pkg, props.marketplaceByName(pkg.name) || props.marketplaceByName(pkg.manifest_name)))
 }
+/** Whether there is a newer version to ask for, or a library to fetch. */
 function canUpdate(pkg) {
-  // Editable installs can't be git-updated.  Non-editable packages
-  // are assumed git-backed here (the legacy registryAPI.update
-  // handler returns a friendly skip for non-git, so this stays
-  // permissive).
-  return !pkg.editable
+  // A machine with an older KT does not say whether it `updates`.
+  const updates = pkg.updates ?? !pkg.editable
+  return Boolean(updates || pkg.lacks?.length || (!pkg.editable && latestFor(pkg)))
+}
+function updateTitle(pkg) {
+  if (pkg.lacks?.length) return t("library.lacks", { names: pkg.lacks.join(", ") })
+  const version = latestFor(pkg)
+  if (!version) return t("library.update.pull")
+  return t(pkg.updates ? "library.update.toDo" : "library.update.instead", { version })
 }
 
 const uiBusy = reactive(new Set())

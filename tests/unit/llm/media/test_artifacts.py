@@ -28,7 +28,7 @@ def _lay_artifact(tmp_path, monkeypatch, sid="sid123", rel="pic.png", data=b"PNG
     artifacts = session_dir / f"{sid}.artifacts"
     artifacts.mkdir(parents=True)
     (artifacts / rel).write_bytes(data)
-    monkeypatch.setattr(artifact_resolve, "_session_dir", lambda: session_dir)
+    monkeypatch.setattr(artifact_resolve, "saved_sessions_dir", lambda: session_dir)
     return session_dir
 
 
@@ -84,7 +84,7 @@ class TestResolveArtifactUrl:
         assert out == "data:image/png;base64," + base64.b64encode(b"PNGDATA").decode()
 
     def test_missing_file_falls_back_to_original(self, tmp_path, monkeypatch):
-        monkeypatch.setattr(artifact_resolve, "_session_dir", lambda: tmp_path)
+        monkeypatch.setattr(artifact_resolve, "saved_sessions_dir", lambda: tmp_path)
         url = "/api/sessions/sid/artifacts/nope.png"
         assert resolve_artifact_url(url) == url
 
@@ -219,7 +219,7 @@ class TestResolveMessageImageUrls:
         assert msgs[0]["content"][1]["image_url"] == reference
 
     def test_missing_artifact_url_is_not_sent(self, tmp_path, monkeypatch):
-        monkeypatch.setattr(artifact_resolve, "_session_dir", lambda: tmp_path)
+        monkeypatch.setattr(artifact_resolve, "saved_sessions_dir", lambda: tmp_path)
         url = "/api/sessions/sid/artifacts/nope.png"
         msgs = [
             {

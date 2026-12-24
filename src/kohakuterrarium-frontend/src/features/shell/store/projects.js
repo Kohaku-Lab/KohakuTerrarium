@@ -13,6 +13,7 @@ import { useLocaleStore } from "@/platform/i18n/locale"
 import { useInstancesStore } from "@/features/shell/store/instances"
 import { useConversationsStore } from "@/features/shell/store/conversations"
 import { useSessionRenameStore } from "@/features/shell/store/sessionRename"
+import { fromSidebar } from "@/features/shell/store/sidebarStart"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { getRuntimeScope } from "@/platform/scope/runtimeScope"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
@@ -137,7 +138,9 @@ export const useProjectsStore = defineStore("projects", {
       const includeHidden = this.includeHidden
       const task = Promise.resolve().then(async () => {
         try {
-          const data = await projectsAPI.list({ includeHidden })
+          const ask = () => projectsAPI.list({ includeHidden })
+          const begins = !this.loaded && !includeHidden
+          const data = await (begins ? fromSidebar("projects", ask) : ask())
           if (generation !== this._generation || scope !== this._scope) return false
           if (renameGeneration !== useSessionRenameStore().generation) {
             if (retryRename) return this.load({ force: true, retryRename: false })
@@ -327,7 +330,7 @@ export const useProjectsStore = defineStore("projects", {
         ...row.session,
         pwd: target.path,
         node_id: target.node ?? null,
-        project: { id: target.id, name: target.name },
+        project: { id: target.id, name: target.name, above: target.above },
       }
       this._sessionMove = { token, sourceId, targetId }
       this._generation++

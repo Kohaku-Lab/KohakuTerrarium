@@ -31,6 +31,8 @@
  */
 import { computed, ref } from "vue"
 
+import { sideGrip } from "@/design/split/gripKeys"
+
 export function useSplitResize({ getNode, onChange, onCommit }) {
   const containerEl = ref(null)
   const dragging = ref(false)
@@ -101,9 +103,26 @@ export function useSplitResize({ getNode, onChange, onCommit }) {
     e.target.addEventListener("pointercancel", onUp)
   }
 
+  const grip = computed(() =>
+    sideGrip({
+      now: ratio.value,
+      min: 10,
+      max: 90,
+      step: 2,
+      grows: direction.value === "horizontal" ? "right" : "down",
+      set: move,
+      reset: () => move(50),
+    }),
+  )
+  function move(share) {
+    onChange?.(share)
+    onCommit?.()
+  }
+
   return {
     containerEl,
     dragging,
+    grip,
     firstStyle,
     secondStyle,
     handleClass,

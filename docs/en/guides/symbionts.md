@@ -31,7 +31,7 @@ the other harness. A symbiont was started by you or somebody else and belongs to
 
 KT must run as a server (`kt serve`, or the desktop app).
 
-In the web UI, open the graph of the session and choose **Add**, then **Invite an agent**; in the chat, press **+** in the list of agents and choose **Outside agent**. In ktui, type `/invite`, or press `i` on the Graph page; ktui has to be attached to the server (`kt attach`, or `kt ui --daemon <creature>`). Or in a terminal:
+In the web UI, open the graph of the session and choose **Add**, then **Invite an agent**; in the chat, press **+** in the list of agents and choose **Outside agent**. In ktui, type `/invite`, or press `i` on the Graph page; the agent comes in through the KT server, so when the session runs in ktui itself, ktui offers to let it go on in the server, which it starts. Or in a terminal:
 
 ```
 kt link invite                  # rights of a normal creature
@@ -65,13 +65,29 @@ Where the agent uses the downloaded program, the pattern is `["python", "kt-link
 The rule holds for plain `kt-link` commands. On Windows, Codex blocks one with a pipe, a `$` or
 `Start-Process` around it, and one whose text has curly quotes or long dashes (`’`, `“`, `—`).
 
-And only a version with `codex queue` (0.149.0 or newer) can be woken; `kt-link wait --wake codex`
-says when yours has none, and when the line above is missing. The Codex session has to stay open: `codex exec` ends with its answer, so
+And only a version with `codex queue` (0.149.0 or newer) can be woken; joining says when yours
+has none. The Codex session has to stay open: `codex exec` ends with its answer, so
 nothing can wake it.
 
-In the chat of a symbiont, the line under the text field says whether it hears you now
-("waiting for messages") or when it was last here. A message to one that does not wait is read
-when it looks.
+## Whether it hears you
+
+An agent outside KT hears you only while something of it listens, so `kt-link join` sets that up:
+
+- **Claude Code**: a hook in `.claude/settings.local.json` of the folder it works in. It hands
+  over each message, also after the turn has ended, and also when you open the conversation again
+  with `claude --resume`.
+- **Codex**: a small program that runs beside it and gives it a prompt, until Codex ends.
+- **Any other agent** keeps `kt-link wait` running in the background, or looks now and then with
+  `kt-link wait --for 0`. So does an older Claude Code.
+
+`kt-link leave`, or taking the agent out, removes it again and leaves your other settings as they
+are. `kt-link join ... --no-wake` sets nothing up. A `claude -p` run that joined stays open until
+it leaves, because it listens.
+
+The page, the phone and ktui say how it is now: "waiting for messages", "busy since 14:02" (it
+was given something and listens again afterwards) or "not listening since 14:02". When you wrote
+to one that does not listen, that stands under your message until it was read. To have it read at
+once, tell it in its own program to read KT. KT does not open a conversation that you closed.
 
 ## Normal and privileged
 
@@ -149,17 +165,11 @@ these differ:
 
 Without text, `send` and `ask` read it from standard input. `--json` gives output for programs.
 
-**How it hears you while it works.** An agent has no open connection, so it keeps one
-`kt-link wait` running in the background. The command ends when a message arrives, and tools
-such as Claude Code notice that a background command ended. In Codex,
-`kt-link wait --wake codex` stays running and queues a prompt instead. Other agents look now
-and then with `kt-link wait --for 0`.
-
 ## What it puts to you
 
 With `kt-link ask user` an agent asks you, or hands in work for your yes, with the same
 [card](proposals.md) as a creature. It stands in the chat of the session or on the page of the
-agent, and in **For you to decide**; `kt attach` shows both kinds too, under the name of the agent, and says when one that manages KT writes to you; to answer it, choose it in `/invite` → **Write to it**. The answer comes to it through `kt-link wait`.
+agent, and in **For you to decide**; `kt attach` shows both kinds too, under the name of the agent, and says when one that manages KT writes to you; to answer it, choose it in `/invite` → **Write to it**. The answer comes to it like any message.
 
 ```
 kt-link ask user "Which colour?" --option "blue: as in the logo" --option "red"

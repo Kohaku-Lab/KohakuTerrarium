@@ -60,6 +60,9 @@ const failed = computed(() => (props.spec.ran_worked || []).filter((one) => one 
 .kt-question-call {
   display: block;
 }
+.kt-question-call + .kt-question-call {
+  margin-top: 0.375rem;
+}
 .kt-question-call > i {
   display: inline-block;
   margin-right: 0.375rem;

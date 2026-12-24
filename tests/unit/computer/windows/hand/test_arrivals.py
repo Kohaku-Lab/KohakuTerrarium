@@ -73,6 +73,19 @@ def test_a_program_outside_the_group_is_the_creatures_only_when_certain(
     assert [arrivals.kind(window) for window in (1, 2, 3)] == [USERS, whose, whose]
 
 
+@pytest.mark.parametrize(
+    ("code", "whose"), [(OPEN_NOTES, CREATURES), ("python make.py", USERS)]
+)
+def test_a_mouse_that_moves_opens_nothing_that_the_step_names(api, clock, code, whose):
+    """The program was running already, and nothing was pressed since the step began."""
+    arrivals = Arrivals(api, clock, lambda: BEGAN, untouched_s=lambda: 9.0)
+    arrivals.begin(code)
+    clock.now += 1
+    api.began[20], api.idle = BEGAN - 1, 0
+    api.open(2, "notes.txt - Notepad", (0, 0, 9, 9), 20)
+    assert arrivals.kind(2) == whose
+
+
 def test_an_empty_frame_is_judged_once_the_program_is_in_it(api, arrivals):
     """Until then it is of the step that is being done, and does not get the front."""
     api.files[21], api.began[21] = r"C:\Apps\CalculatorApp.exe", BEGAN + 1

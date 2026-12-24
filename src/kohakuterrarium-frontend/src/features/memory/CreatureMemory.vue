@@ -4,8 +4,16 @@
     <template v-else>
       <div v-if="away" class="shrink-0 px-3 py-1.5 kt-text-caption leading-relaxed text-warm-500" role="status" data-test="memory-away">{{ t("memory.away", { machine: away }) }}</div>
       <div v-if="error" class="shrink-0 px-3 py-1 kt-text-caption text-coral" role="alert">{{ error }}</div>
+      <div v-if="notes.length > MANY" class="shrink-0 px-3 pt-2">
+        <input v-model="words" type="search" :placeholder="t('memory.find')" :aria-label="t('memory.find')" class="kt-memory-field" data-test="memory-find" @keydown.esc.stop.prevent="words = ''" />
+      </div>
       <div class="flex-1 min-h-0 overflow-y-auto px-3 py-2 flex flex-col gap-1.5">
-        <div v-if="!notes.length && !loading && !adding" class="py-4 px-2 text-center text-warm-400">
+        <div v-if="notes.length && !found.length" class="py-4 px-2 text-center text-warm-400" role="status">{{ t("memory.notFound") }}</div>
+        <div v-for="one in keptFor?.former || []" :key="one.folder" class="rounded-md kt-v2-line border px-2 py-1.5 kt-text-caption leading-relaxed text-warm-600 dark:text-warm-300" data-test="memory-former">
+          {{ t("memory.former", { name: one.name, count: one.notes }) }}
+          <button class="text-iolite dark:text-iolite-light hover:underline" :title="one.folder" data-test="memory-take-over" @click="takeOver(one.folder)">{{ t("memory.former.take") }}</button>
+        </div>
+        <div v-if="!notes.length && !loading && !adding && !keptFor?.former?.length" class="py-4 px-2 text-center text-warm-400">
           <div class="text-warm-500">{{ t("memory.empty") }}</div>
           <div class="mt-1 kt-text-caption leading-relaxed">{{ t("memory.emptyHint", { name: creature }) }}</div>
         </div>
@@ -21,6 +29,7 @@
             {{ t("memory.kept.files") }} <span class="font-mono break-all select-all">{{ keptFor.path }}</span>
           </div>
         </template>
+        <div v-if="keptFor?.unread?.length" class="kt-text-micro leading-relaxed text-amber-shadow dark:text-amber-light" role="status" data-test="memory-unread">{{ t("memory.unread", { files: keptFor.unread.join(", ") }) }}</div>
       </div>
       <div v-if="deleted" class="shrink-0 flex items-center gap-2 px-3 py-1.5 kt-text-caption text-warm-500" role="status" data-test="memory-deleted">
         <span class="truncate">{{ t("memory.deleted", { name: deleted.name }) }}</span>
@@ -67,9 +76,21 @@ const memory = useMemoryStore()
 
 const entry = computed(() => memory.getFor(props.session, props.creature))
 const notes = computed(() => entry.value?.notes || [])
-const own = computed(() => notes.value.filter((note) => note.where === "session"))
-const team = computed(() => notes.value.filter((note) => note.where === "team"))
-const kept = computed(() => notes.value.filter((note) => note.where === "kept"))
+// Above this many notes there is a field to find one.
+const MANY = 6
+const words = ref("")
+/** The notes that have every word in their name or text. */
+const found = computed(() => {
+  const wanted = notes.value.length > MANY ? words.value.toLowerCase().split(/\s+/).filter(Boolean) : []
+  if (!wanted.length) return notes.value
+  return notes.value.filter((note) => {
+    const text = `${note.name}\n${note.text}`.toLowerCase()
+    return wanted.every((word) => text.includes(word))
+  })
+})
+const own = computed(() => found.value.filter((note) => note.where === "session"))
+const team = computed(() => found.value.filter((note) => note.where === "team"))
+const kept = computed(() => found.value.filter((note) => note.where === "kept"))
 // Whether others are in the graph, who would see a team note.
 const hasTeam = computed(() => !!entry.value?.team)
 // Whom kept notes are shared with; null where notes cannot be kept.
@@ -80,6 +101,17 @@ const failed = ref("")
 // The note deleted last, until the next change.
 const deleted = ref(null)
 const error = computed(() => failed.value || entry.value?.error || "")
+
+/** Go on with the kept notes of a project whose folder was renamed. */
+async function takeOver(folder) {
+  failed.value = ""
+  const { session, creature } = props
+  try {
+    await memory.takeOver(session, creature, folder)
+  } catch (err) {
+    if (props.session === session && props.creature === creature) failed.value = err?.response?.data?.detail || err?.message || String(err)
+  }
+}
 
 /** Save or delete a note: the newer one that stopped it, null when done, undefined on an error. */
 async function write(note) {
@@ -142,6 +174,7 @@ watch(
   () => [props.session, props.creature],
   () => {
     failed.value = ""
+    words.value = ""
     deleted.value = null
     stopAdding()
   },

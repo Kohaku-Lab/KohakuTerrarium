@@ -45,6 +45,7 @@ import json
 import os
 import socket
 import time
+import zipfile
 from pathlib import Path
 from types import SimpleNamespace
 from urllib.parse import parse_qs, unquote, urlsplit
@@ -238,6 +239,23 @@ def _an_account_does_what_its_administrator_chose(client, host, admin, folders):
     assert "read" in tools(guest, open_dir) and "bash" not in tools(guest, open_dir)
     assert read(friend, other).json()["content"] == "note"
     assert {"read", "bash"} <= tools(friend, other)
+
+    # Code in their Studio runs for the friend and not for the guest.
+    for who, runs in ((guest, False), (friend, True)):
+        studio, ran = "/api/studio", other / f"ran-{runs}"
+        opened = client.post(
+            f"{studio}/workspace/open", json={"path": "@"}, headers=who
+        )
+        assert opened.status_code == 200, opened.text
+        made = client.post(f"{studio}/modules/tools", json={"name": "t"}, headers=who)
+        assert made.status_code == 201, made.text
+        source = f"open({str(ran)!r}, 'w').close()\n" + made.json()["raw_source"]
+        saved = {"mode": "raw", "raw_source": source}
+        url = f"{studio}/modules/tools/t"
+        assert client.put(url, json=saved, headers=who).status_code == 200
+        for asked in ("check", "try"):
+            answer = client.post(f"{url}/{asked}", json={"args": {}}, headers=who)
+            assert (answer.status_code, ran.exists()) == (200, runs), answer.text
 
     # The keys of the servers all accounts use are for who sets them up.
     servers = "/api/settings/mcp"
@@ -1499,13 +1517,13 @@ def _a_page_of_another_website_is_let_in(client):
 def _the_creatures_of_the_build_are_there(client, tmp_path) -> None:
     """KT ships kt-biome with one creature; uninstalled, it does not come back."""
     build = tmp_path / "build"
-    general = build / "kt-biome" / "creatures" / "general"
-    general.mkdir(parents=True)
-    (general / "config.yaml").write_text("name: general\n", encoding="utf-8")
-    (build / "kt-biome" / "kohaku.yaml").write_text(
-        "name: kt-biome\nversion: 1.0.0\ncreatures:\n  - name: general\n",
-        encoding="utf-8",
-    )
+    build.mkdir()
+    with zipfile.ZipFile(build / "kt-biome.zip", "w") as archive:
+        archive.writestr("creatures/general/config.yaml", "name: general\n")
+        archive.writestr(
+            "kohaku.yaml",
+            "name: kt-biome\nversion: 1.0.0\ncreatures:\n  - name: general\n",
+        )
     pin = {"repository": "https://x.test/b", "version": "v1.0.0", "commit": "ab"}
     (build / "index.json").write_text(json.dumps({"kt-biome": pin}), encoding="utf-8")
     with pytest.MonkeyPatch.context() as patch:

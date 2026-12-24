@@ -640,8 +640,8 @@ describe("SessionViewerPage — real viewer workflow", () => {
     expect(sessionAPI.getTurns).toHaveBeenCalledTimes(1)
     expect(sessionAPI.getTurns.mock.calls.every((call) => call[1].aggregate === true)).toBe(true)
     expect(rollup.turns).toHaveLength(1)
-    expect(w.text()).toContain("5.0k")
-    expect(w.text()).toContain("1.2k")
+    expect(w.text()).toContain("5K")
+    expect(w.text()).toContain("1.2K")
     expect(w.text()).toContain("$0.75")
     expect(detail.summary.totals.tokens.prompt).toBe(5000)
   })
@@ -800,8 +800,8 @@ describe("SessionViewerPage — real viewer workflow", () => {
     expect(sessionAPI.getSummary).toHaveBeenCalledExactlyOnceWith("L", null)
 
     await clickTab(w, "Cost")
-    expect(w.text()).toContain("5.0k")
-    expect(w.text()).toContain("1.2k")
+    expect(w.text()).toContain("5K")
+    expect(w.text()).toContain("1.2K")
     expect(w.text()).toContain("$0.50")
 
     sessionAPI.getSummary.mockResolvedValueOnce({
@@ -812,8 +812,8 @@ describe("SessionViewerPage — real viewer workflow", () => {
     await flushPromises()
 
     expect(sessionAPI.getSummary).toHaveBeenCalledTimes(2)
-    expect(w.text()).toContain("8.0k")
-    expect(w.text()).toContain("2.0k")
+    expect(w.text()).toContain("8K")
+    expect(w.text()).toContain("2K")
     expect(w.text()).toContain("$0.80")
   })
 })

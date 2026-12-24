@@ -65,7 +65,7 @@ class TestEmitTokenMetrics:
                 "cache_creation_input_tokens": 1,
             },
         )
-        emit_token_metrics(llm, "openai", "m")
+        emit_token_metrics(llm)
         assert seen[0][0] == ("openai", "m")
         assert seen[0][1] == {
             "prompt": 5,
@@ -82,13 +82,13 @@ class TestEmitTokenMetrics:
         )
         usage = {"prompt_tokens": 100_000}
         llm = _FakeLLM("codex", "gpt-6-sol", usage=usage)
-        emit_token_metrics(llm, "codex", "gpt-6-sol")
+        emit_token_metrics(llm)
         assert seen == [
             {
+                **no_cost(),
                 "cost_usd": 0.2,
                 "covered_usd": 0.2,
                 "covered_tokens": 100_000,
-                "unpriced_tokens": 0,
             }
         ]
 
@@ -99,7 +99,7 @@ class TestEmitTokenMetrics:
         )
         # ``cache_read_input_tokens`` is the alternative spelling.
         llm = _FakeLLM("o", "m", usage={"cache_read_input_tokens": 8})
-        emit_token_metrics(llm, "o", "m")
+        emit_token_metrics(llm)
         assert seen[0]["cache_read"] == 8
 
 

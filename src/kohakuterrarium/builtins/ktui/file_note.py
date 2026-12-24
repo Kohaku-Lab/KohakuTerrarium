@@ -130,7 +130,8 @@ def file_note_line(note: Mapping[str, Any]) -> str:
                 say(
                     "This session could not be saved: {error}. KT keeps trying by "
                     "itself. If the session or KT is closed before that works, the "
-                    "latest messages are lost.",
+                    "latest messages are kept in another folder if there is room, and "
+                    "are back when KT opens the session again.",
                     error=(note.get("said") or {}).get(system_language())
                     or note.get("error")
                     or "",

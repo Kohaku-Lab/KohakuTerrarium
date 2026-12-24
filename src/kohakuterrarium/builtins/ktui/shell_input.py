@@ -7,6 +7,7 @@ import asyncio
 import uuid
 from typing import TYPE_CHECKING, Any
 
+from kohakuterrarium.builtins.ktui.guests import guest_of
 from kohakuterrarium.builtins.ktui.user_command import UserCommand
 from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.terrarium.creature.kept_inputs import (
@@ -120,7 +121,8 @@ class ShellInput:
     def send(
         self, target: "Entry", text: str, now: bool = False, typed: str = ""
     ) -> None:
-        """Sends a message; while the agent works it is queued (``now``: interrupt first).
+        """Sends a message; while the agent works it is queued (``now``: the turn makes
+        way for it, and what is queued goes on waiting).
         ``typed`` is what stood in the input box."""
         if self.setup.hold(target, text):
             return
@@ -169,7 +171,7 @@ class ShellInput:
                 del self._typed[old]
         if busy:
             if now:
-                target.agent.interrupt(send_now=True)
+                target.agent.interrupt(send_now=pending_id)
             target.view.queue(pending_id, text)
         cid = target.creature.creature_id
         self._sending[cid] = self._sending.get(cid, 0) + 1
@@ -200,6 +202,9 @@ class ShellInput:
             self._turns.discard(task)
             if remote:
                 target.view.mark_sent(pending_id)
+            if guest_of(target.creature):
+                # whether it heard that, now and not at the next look
+                self.spawn(self.engine.session.follow_members())
             answered()
 
         turn.add_done_callback(_sent)
@@ -208,6 +213,12 @@ class ShellInput:
     async def show_help(self) -> None:
         """``?``, F1 or ``/keys``: every key, in a list at the input."""
         await self.keys.help()
+
+    def _send_queued(self) -> None:
+        """The newest queued message goes now and alone; the others go on waiting."""
+        if pending_id := self.focused.view.last_queued:
+            self.focused.agent.interrupt(send_now=pending_id)
+            self.refresh()
 
     def _unqueue(self) -> None:
         entry = self.focused

@@ -68,7 +68,7 @@ def _creature_preview(body: PreviewBody) -> dict:
 
 def _module_preview(body: PreviewBody, ws: Workspace | None) -> dict:
     name = sanitize_name(body.name)
-    source = render_module(body.kind, name, body.id)
+    source = render_module(body.kind, name, body.id, body.description)
     rel = f"modules/{body.kind}/{name}.py"
     files = [{"path": rel, "content": source}]
     sidecars = getattr(get_codegen(body.kind), "sidecar_files", None)

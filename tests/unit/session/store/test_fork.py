@@ -704,3 +704,42 @@ def test_a_fork_neither_runs_nor_goes_on_with_the_answer_of_its_parent(tmp_path)
             child.close()
     finally:
         source.close()
+
+
+def test_a_fork_has_the_numbers_and_the_channel_only_up_to_its_cut(tmp_path):
+    """With those of the parent it would be compacted at once, and know what came later."""
+    source = _store(tmp_path)
+
+    def used(agent, turn, prompt):
+        usage = {"prompt_tokens": prompt, "completion_tokens": 1, "cost_usd": 0.5}
+        source.append_event(agent, "token_usage", usage, turn_index=turn)
+        source.save_turn_rollup(agent, turn, {"tokens_in": prompt})
+
+    try:
+        source.meta["agents"] = ["alice", "bob"]
+        used("bob", 1, 70)
+        used("alice", 1, 9000)
+        source.append_event("alice", "compact_complete", {}, turn_index=1)
+        cut = source.append_event("alice", "text", {"content": "a"}, turn_index=1)[1]
+        source.save_channel_message("team", {"content": "early", "ts": 1.0})
+        used("alice", 2, 4000)
+        source.save_channel_message("team", {"content": "late"})
+        whole = {"total_input_tokens": 13000, "last_prompt_tokens": 4000}
+        source.save_state("alice", token_usage=whole)
+        source.save_state("bob", token_usage={"last_prompt_tokens": 70, "of": "bob"})
+        child = perform_fork(source, str(tmp_path / "child.kohakutr"), at_event_id=cut)
+        try:
+            usage = child.load_token_usage("alice")
+            assert usage["last_prompt_tokens"] == 0
+            assert (usage["total_input_tokens"], usage["cost_usd"]) == (9000, 0.5)
+            # Nothing of bob stays behind.
+            assert child.load_token_usage("bob")["of"] == "bob"
+            turns = [row["turn_index"] for row in child.list_turn_rollups("alice")]
+            assert turns == [1]
+            assert len(child.list_turn_rollups("bob")) == 1
+            told = [row["content"] for row in child.get_channel_messages("team")]
+            assert told == ["early"]
+        finally:
+            child.close()
+    finally:
+        source.close()

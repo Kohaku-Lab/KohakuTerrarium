@@ -190,6 +190,14 @@ class TestReads:
         assert {getattr(r, "key", None) for r in records} == {"alice:e000000"}
         _assert_idle(path)
 
+    def test_a_file_deleted_under_an_open_view_is_missing(self, tmp_path):
+        """Who resumes a session that is being deleted is told that it is gone."""
+        path = _closed_session(tmp_path / "going.kohakutr")
+        with SessionReadView(path) as view:
+            path.unlink()
+            with pytest.raises(FileNotFoundError):
+                view.has_rows("meta")
+
     def test_missing_view_does_not_create_database(self, tmp_path):
         path = tmp_path / "missing.kohakutr"
         with pytest.raises(FileNotFoundError):

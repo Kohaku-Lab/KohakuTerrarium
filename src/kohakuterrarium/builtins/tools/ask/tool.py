@@ -42,8 +42,8 @@ class AskTool(BaseTool):
     @property
     def description(self) -> str:
         return (
-            "Ask the user: a question, a choice, or finished work for their yes. Use "
-            "it when what comes next is theirs to decide. Not for a teammate - use "
+            "Hand in finished work for the user's yes, or ask a question or a choice. "
+            "Use it when the next step is theirs to decide. Not for a teammate - use "
             "send_channel."
         )
 
@@ -53,10 +53,18 @@ class AskTool(BaseTool):
 
     def prompt_contribution(self) -> str | None:
         return (
-            "Ask when only the user has the fact or preference, when work that "
-            "stands apart from their files is ready to go in, or before something "
-            "leaves this computer or costs money. What they told you to do, just do. "
-            "Without `wait`, go on with the rest, then end your turn."
+            "End with `ask` when you finished work on a branch of its own, or a "
+            "report, document or message that somebody else will get, and before "
+            "you buy anything: the next step is the user's to order, and their yes "
+            'orders it, a commit and a merge too. For a branch: title "Merge the '
+            'faster search into main?", show ["git diff main"], then ["git add src '
+            'tests && git commit -m ...", "git switch main && git merge '
+            'faster-search"], yes "The change is in main; nothing is pushed." '
+            "Commands in `then` are how you ask for them: none runs before the yes, "
+            "and after it they run unasked. Where only the user can take the step, "
+            "`yes` says so. The card is the report: add one sentence at most. A "
+            "change right in the files the user works in needs no card. Ask a "
+            "question when only the user has the fact or preference."
         )
 
     async def _execute(

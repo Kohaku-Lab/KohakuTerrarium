@@ -43,7 +43,9 @@ RUNS_CREATURES = frozenset({"run", *TERMINAL_DOORS})
 WORKS_IN_HOME_DIR = frozenset({"admin", "config", "doctor", "login", "setup"})
 
 ready_libraries = deferred("kohakuterrarium.cli.libraries:ready_libraries")
-format_version_report = deferred("kohakuterrarium.cli.version:format_version_report")
+format_version_report = deferred(
+    "kohakuterrarium.cli.install.told:format_version_report"
+)
 start_cli = deferred("kohakuterrarium.cli.entry.start:main")
 guest_side = deferred("kohakuterrarium.link.client:main")
 

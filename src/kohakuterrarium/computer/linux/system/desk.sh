@@ -85,7 +85,8 @@ start)
     rm -f "$NUMBER"
     set -- --mount --pid --fork --kill-child --ipc --uts
     [ "$NETWORK" = no ] && set -- "$@" --net
-    exec unshare "$@" sh "$0" inside "${DESK##*/}"
+    # it may use every processor and gives way to what else runs
+    exec nice -n 10 unshare "$@" sh "$0" inside "${DESK##*/}"
     ;;
 inside)
     inside
@@ -96,7 +97,7 @@ enter)
         sleep 0.1
     done
     first || { echo "the desk did not start" >&2; exit 1; }
-    exec nsenter --target "$PID" --mount --pid --ipc --uts --net --wdns=/home/kt \
+    exec nice -n 10 nsenter --target "$PID" --mount --pid --ipc --uts --net --wdns=/home/kt \
         setpriv --bounding-set "$CAPS" --inh-caps=-all \
         --reuid kt --regid kt --init-groups \
         env HOME=/home/kt USER=kt sh /opt/kt-system/hand.sh

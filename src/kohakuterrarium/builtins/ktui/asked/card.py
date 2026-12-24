@@ -17,6 +17,7 @@ from kohakuterrarium.builtins.ktui.format import one_line
 from kohakuterrarium.builtins.ktui.tool_bodies import image_cell, link_of, media_path
 from kohakuterrarium.builtins.ktui.words import many, say
 from kohakuterrarium.modules.output.questions.model import NO, YES, ran_lines
+from kohakuterrarium.skills.user_slash import typed_line
 
 if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.shell import KtuiShell
@@ -187,10 +188,10 @@ def unsent(values: dict[str, Any]) -> str:
 
 
 def shown_message(text: str) -> str:
-    """A message that brings an answer, as the user reads their own answer."""
+    """A message as its user wrote it: an answer to a question, or the line of a skill."""
     found = _ANSWER.match(text)
     if found is None:
-        return text
+        return typed_line(text)
     by = f" ({found['by']})" if found["by"] else ""
     return f"{found['title']}{by}\n→ {text[found.end():]}"
 

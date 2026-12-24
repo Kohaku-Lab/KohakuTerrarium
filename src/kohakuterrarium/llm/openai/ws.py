@@ -22,10 +22,15 @@ from kohakuterrarium.llm.responses.outcome import ResponsesOutcome
 from kohakuterrarium.llm.responses.progress import ResponsesCallProgress
 from kohakuterrarium.llm.responses.reasoning import ResponsesReasoningCollector
 from kohakuterrarium.llm.responses.tools import function_tool
-from kohakuterrarium.llm.responses.usage import responses_usage
+from kohakuterrarium.llm.responses.usage import note_usage
 from kohakuterrarium.llm.responses.ws import ResponsesWSSession
 from kohakuterrarium.llm.responses.ws_recovery import ResponsesWSError, WSRecovery
 from kohakuterrarium.llm.responses.ws_options import FRAMEWORK_KNOBS
+
+
+def takes_sealed(provider: Any) -> bool:
+    """Whether the endpoint gets the reasoning back that it handed over sealed."""
+    return host_takes_phases(provider.base_url) and not provider.sealed_refused
 
 
 def build_ws_request(
@@ -51,6 +56,7 @@ def build_ws_request(
         model=model,
         replay_reasoning=merged_extra.get("responses_reasoning_replay"),
         phases=host_takes_phases(provider.base_url),
+        sealed=takes_sealed(provider),
     )
 
     event: dict[str, Any] = {
@@ -111,6 +117,7 @@ def record_ws_assistant_echo(
         model=kwargs.get("model", provider.config.model),
         replay_reasoning=kwargs["extra_body"].get("responses_reasoning_replay"),
         phases=bool(kwargs.get("phases")),
+        sealed=bool(kwargs.get("sealed")),
     )
     session.record_assistant_echo(items)
 
@@ -144,7 +151,7 @@ async def stream_ws_turn(
         output_text.clear()
         reasoning = ResponsesReasoningCollector()
         outcome = ResponsesOutcome()
-        provider._last_usage = {}
+        provider._begin_usage()
         provider._last_tool_calls = []
         provider._last_assistant_extra_fields = {}
 
@@ -183,10 +190,9 @@ async def stream_ws_turn(
                         )
                 elif etype == "response.completed":
                     ending = event
-                    usage = getattr(getattr(event, "response", None), "usage", None)
-                    if usage:
-                        provider._last_usage = responses_usage(usage)
+                    note_usage(provider, event)
     except ResponsesWSError as exc:
+        note_usage(provider, exc.raw_event)
         if exc.raw_event is not None:
             outcome.ensure_usable(exc.raw_event, model, limit)
         raise
@@ -201,5 +207,6 @@ async def stream_ws_turn(
             "model": model,
             "extra_body": extra_body,
             "phases": host_takes_phases(provider.base_url),
+            "sealed": takes_sealed(provider),
         },
     )

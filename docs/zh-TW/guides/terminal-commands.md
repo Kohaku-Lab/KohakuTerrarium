@@ -94,7 +94,7 @@ pipx install "kohakuterrarium[ktui]"     # 或：uv tool install "kohakuterrariu
 請在 `pip uninstall`、`uv tool uninstall`、`apt remove` 之類的指令之前執行：那些只移除程式。程式已經移除的話，再裝一次並執行 `kt self-uninstall`，或自己刪除 `~/.kohakuterrarium/browser/program`、`~/.kohakuterrarium/computer` 和 `~/.kohakuterrarium/remote-access/programs`。
 
 - `apt remove` 和 `dnf remove` 也會結束背景的伺服器與 worker，更新時不會。
-- 開在終端機裡的 KT 會繼續執行，直到你關掉它；指令會寫出它的處理程序編號。
+- 開在終端機裡的 KT 會繼續執行，直到你關掉它；指令會寫出它的程序編號。
 - pip 會留下它為 KT 安裝的函式庫。KT 有自己的虛擬環境時，刪除那個資料夾即可。
 - 同一台電腦上還有別的 KT 時，兩者共用的東西會留下。
 - `sudo kt service install` 建立的服務只會列出來，並附上給管理員的指令。
@@ -139,7 +139,7 @@ kt-ui --daemon @kt-biome/creatures/general
 kt-ui attach --url https://kt.example.org
 ```
 
-會打開另一台電腦上的 KT 裡的工作階段。那個 KT 要求 host token 或帳號時，ktui 會問你，並把登入和
+會打開另一台電腦上的 KT 裡的工作階段。那個 KT 要求 host 權杖或帳號時，ktui 會問你，並把登入和
 API 金鑰一起記在這台電腦上。要忘記它：在 ktui 裡用 `/logout`，或執行 `kt attach --forget --url https://kt.example.org`。
 伺服器不再接受時，ktui 會忘記它、說明原因，再問一次。
 
@@ -182,7 +182,7 @@ shell 設定檔：資料夾不在 PATH 上時，它會印出要加的那一行�
 
 ### 安裝桌面應用程式時
 
-打開 **設定 → 桌面應用程式 → 終端機指令**。這個開關會把指令寫進使用者的資料夾並加進 PATH（Windows 是使用者的登錄值，
+打開 **設定 → 桌面應用程式 → 終端機指令**。這個開關會把指令寫進使用者的資料夾並加進 PATH（Windows 是使用者的登入值，
 macOS 是 `~/.zprofile` 裡一段有標記的設定），不需要管理員權限；關掉就會把兩者移除。這些指令使用應用程式內建的直譯器與
 版本，所以會跟著應用程式更新。在 Windows 上解除安裝應用程式時，這些指令、它們的 PATH 設定和由應用程式在登入時
 啟動的 worker 會一起移除；一行安裝的指令保持不變。`kt shims install` / `uninstall` 做同樣的事，但不動 PATH。

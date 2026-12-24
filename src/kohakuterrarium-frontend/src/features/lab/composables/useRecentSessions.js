@@ -7,7 +7,7 @@
  * leaves or comes back, and when the server is back. Another host or login
  * starts from an empty list. A session deleted
  * elsewhere in the window leaves the list at once, then the list is read
- * again. Older replies are dropped. The session a Gem lives in is left out.
+ * again, and one renamed there shows its new name. Older replies are dropped. The session a Gem lives in is left out.
  */
 
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
@@ -20,7 +20,8 @@ import { openSaved } from "@/features/history/list/openSaved"
 import { useClusterStore } from "@/features/cluster/store/cluster"
 import { useConversationsStore } from "@/features/shell/store/conversations"
 import { getRuntimeScope } from "@/platform/scope/runtimeScope"
-import { useSessionDeleteStore } from "@/features/shell/store/sessionDelete"
+import { fromSidebar } from "@/features/shell/store/sidebarStart"
+import { useListInStep } from "@/features/shell/store/useListInStep"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { sessionAPI } from "@/platform/api/api"
 import { useI18n } from "@/platform/i18n/i18n"
@@ -32,7 +33,6 @@ export function useRecentSessions(refreshKey) {
   const { t } = useI18n()
   const tabs = useTabsStore()
   const conversations = useConversationsStore()
-  const deletes = useSessionDeleteStore()
   const cluster = useClusterStore()
   const sessions = ref([])
   const total = ref(0)
@@ -55,11 +55,12 @@ export function useRecentSessions(refreshKey) {
     loading.value = true
     error.value = ""
     try {
-      const data = await sessionAPI.list({ limit: RECENT_LIMIT, sort: "last_active" })
+      const data = await fromSidebar("recent", () =>
+        sessionAPI.list({ limit: RECENT_LIMIT, sort: "last_active", gems: false }),
+      )
       if (mine !== request) return
-      const listed = data?.sessions || []
-      sessions.value = listed.filter((s) => !s.kept_by)
-      total.value = (data?.total ?? listed.length) - (listed.length - sessions.value.length)
+      sessions.value = data?.sessions || []
+      total.value = data?.total ?? sessions.value.length
     } catch (err) {
       if (mine === request) error.value = err?.response?.data?.detail || err?.message || String(err)
     } finally {
@@ -109,14 +110,7 @@ export function useRecentSessions(refreshKey) {
     total.value = 0
     load()
   })
-  watch(
-    () => deletes.completed,
-    (gone) => {
-      if (!gone) return
-      sessions.value = sessions.value.filter((s) => s.name !== gone.name)
-      load()
-    },
-  )
+  useListInStep(sessions, () => load())
   useComingBack(rows, load)
   onMounted(() => {
     window.addEventListener(SERVER_BACK, load)

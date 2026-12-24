@@ -1,5 +1,5 @@
 <template>
-  <section class="kt-graph-opened nodrag nopan nowheel" data-test="graph-opened" @click.stop @dblclick.stop @contextmenu.stop>
+  <section class="kt-graph-opened nodrag nopan nowheel" role="document" tabindex="-1" :aria-label="item.name" data-test="graph-opened" @keydown.esc="leave" @click.stop @dblclick.stop @contextmenu.stop>
     <div class="flex items-center gap-1 h-9 [@media(pointer:coarse)]:h-11 px-2 border-y border-warm-200 dark:border-warm-700 shrink-0" role="tablist">
       <button v-for="entry in TABS" :key="entry.id" role="tab" class="px-2.5 h-7 rounded kt-text-caption flex items-center gap-1.5" :class="tab === entry.id ? 'bg-iolite/12 text-iolite-shadow dark:text-iolite-light font-medium' : 'text-warm-500 hover:text-warm-800 dark:hover:text-warm-200'" :aria-selected="tab === entry.id" :data-test="`graph-opened-${entry.id}`" @click="show(entry.id)"><span :class="entry.icon" />{{ t(`graph.dock.${entry.id}`) }}</button>
       <span class="flex-1" />
@@ -14,7 +14,7 @@
       <GraphSlots variant="panel" :kind="kind" :item="item" />
     </div>
     <!-- A browser moves a touch to what listens for clicks nearby; with a listener the grip keeps its own. -->
-    <span class="kt-graph-size" data-test="graph-node-size" @click.stop @pointerdown.stop="startSizing" />
+    <span class="kt-graph-size" :aria-label="t('grip.size', { name: item.name })" :aria-description="t('grip.hint')" v-bind="corner" data-test="graph-node-size" @click.stop @pointerdown.stop="startSizing" />
   </section>
 </template>
 
@@ -22,6 +22,7 @@
 import { computed, inject, ref, watch } from "vue"
 
 import { holdPointer } from "@/design/dom/holdPointer"
+import { cornerGrip } from "@/design/split/gripKeys"
 import TextSizeButton from "@/design/textSize/TextSizeButton.vue"
 import GraphSlots from "@/ext/kinds/GraphSlots.vue"
 import { toCanvas } from "@/features/graph/canvas/opened/toCanvas"
@@ -29,6 +30,7 @@ import { nodeConversation } from "@/features/graph/canvas/opened/nodeConversatio
 import ChannelDetails from "@/features/graph/details/ChannelDetails.vue"
 import ConfirmCard from "@/features/graph/details/ConfirmCard.vue"
 import CreatureDetails from "@/features/graph/details/CreatureDetails.vue"
+import { OPEN_MIN, OPEN_SIZE } from "@/features/graph/store/view"
 import { useI18n } from "@/platform/i18n/i18n"
 import { textZoom } from "@/platform/textSize/sizes"
 import { vTextPlace } from "@/platform/textSize/textPlace"
@@ -61,6 +63,12 @@ function close(event) {
   view.closeNode(props.nodeId)
 }
 
+/** Esc goes back to the head of the node, unless something in here had a use for it. */
+function leave(event) {
+  const from = event.currentTarget
+  setTimeout(() => event.defaultPrevented || toCanvas(from))
+}
+
 const show = (id) => view.openNode(props.nodeId, props.kind, id)
 const ask = (next) => (asked.value = next && { id: props.nodeId, request: next })
 
@@ -70,6 +78,13 @@ function onDetails(event) {
   const now = view.selection
   if (now && now !== before && now.id !== props.nodeId) goTo(now.id, { x: event.clientX, y: event.clientY })
 }
+
+// Twice the usual size is the most that End gives; the pointer goes further.
+const corner = computed(() => {
+  const usual = OPEN_SIZE[props.kind]
+  const set = (size) => view.sizeNode(props.nodeId, size)
+  return cornerGrip({ now: { ...usual, ...view.opened[props.nodeId] }, min: OPEN_MIN, max: { width: usual.width * 2, height: usual.height * 2 }, set, reset: () => set(usual) })
+})
 
 function startSizing(event) {
   const node = event.target.closest(".kt-graph-opened").parentElement

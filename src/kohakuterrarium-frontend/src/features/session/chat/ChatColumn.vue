@@ -14,7 +14,7 @@
     </Teleport>
     <RoomActions v-if="room.menu.value" :key="messageId(room.menu.value.row)" />
     <div class="shrink-0" :class="$slots.above ? 'kt-v2-chrome relative' : ''">
-      <EdgeFigure v-if="look && figurePx && $slots.above" :key="tabKey" v-bind="figure" @greeted="wake" />
+      <EdgeFigure v-if="look && figurePx && $slots.above" :key="tabKey" v-bind="figure" @greeted="wake" @change="ctx.changeLook(creature)" />
       <slot v-if="$slots.above" name="above" :at-end="viewport.isNearBottom.value" :find="viewport.scrollToMessage" />
       <div :class="$slots.above ? 'px-4 pt-1.5 pb-2' : empty ? 'px-4' : 'kt-v2-composer-pad px-4 pb-4'" data-test="v2-composer-area">
         <div ref="composerColumnEl" class="relative w-full" :class="narrow ? '' : 'kt-v2-read'">
@@ -23,7 +23,7 @@
             <button class="i-carbon-close shrink-0 hover:text-coral-shadow" :title="it('common.close')" @click="historyError = ''" />
           </div>
           <TurnNotices :instance="ctx.instance.value" :tab-key="tabKey" :root-name="chat._rootSourceName" :processing="viewport.processing.value" :kept="viewport.messages.value.length > 0 && !chat.awayMachine" />
-          <EdgeFigure v-if="look && figurePx && !$slots.above" :key="tabKey" v-bind="figure" @greeted="wake" />
+          <EdgeFigure v-if="look && figurePx && !$slots.above" :key="tabKey" v-bind="figure" @greeted="wake" @change="ctx.changeLook(creature)" />
           <RoomComposer v-if="room.channel.value" :composer="composer" :tab-key="tabKey" :move-pending="movePending" @pick-file="ctx.openSide('files', { pick: true })" />
           <ChatComposerBar v-else v-model:choosing="choosing" :composer="composer" :chat="chat" :tab-key="tabKey" :move-pending="movePending" @show-pending="viewport.scrollToMessage" @pick-file="ctx.openSide('files', { pick: true })" />
         </div>
@@ -74,7 +74,7 @@ import { AFTER_REFUSAL } from "@/features/chat/message/row/refusal"
 import JumpToLatest from "@/features/session/chat/JumpToLatest.vue"
 import { addReference } from "@/features/canvas/pointing/fileReference"
 import { DROPPED_REFERENCE } from "@/features/chat/message/messageActions"
-import { popupOpen } from "@/design/openPopup"
+import { popupOpen } from "@/platform/keyboard/focus/popups"
 import { openModel } from "@/features/session/chat/slash/commandPages"
 import { useOutage } from "@/features/session/chat/outage/useOutage"
 import { useNamedFiles } from "@/features/session/chat/mention/useNamedFiles"
@@ -83,6 +83,7 @@ import { useComposerSend } from "@/features/session/chat/useComposerSend"
 import { composerFiles } from "@/features/session/model/composerFiles"
 import { useFileDropHint } from "@/features/session/chat/useFileDropHint"
 import { carriesFile, droppedFile, handedOverAs } from "@/features/session/model/files/reference/fileDrag"
+import { useSpokenChat } from "@/features/session/chat/useSpokenChat"
 import { useTranscriptViewport } from "@/features/session/chat/useTranscriptViewport"
 import { SenderFiles, fileScope, provideConversationFiles } from "@/features/session/model/files/conversationFiles"
 import { provideChanges } from "@/features/session/model/changes/provideChanges"
@@ -99,6 +100,8 @@ import { holdsTurn, isOpenPrompt } from "@/features/questions/open"
 import { insertDroppedPaths, useDesktopFileDrop } from "@/platform/desktop/useDesktopFileDrop"
 import ChatTranscriptSection from "@/features/chat/message/row/ChatTranscriptSection"
 import { useDensity } from "@/platform/device/useDensity"
+import { scopeOfStoreId } from "@/platform/scope/useScope"
+import { creatureNameFor } from "@/features/session/model/creatureKeys"
 import { useI18n } from "@/platform/i18n/i18n"
 import { textSize, textZoom } from "@/platform/textSize/sizes"
 import { vTextPlace } from "@/platform/textSize/textPlace"
@@ -245,6 +248,16 @@ const processingLabel = computed(() => {
   return it("chat.processing")
 })
 
+useSpokenChat({
+  scope: () => scopeOfStoreId(chat.$id) || "default",
+  tabKey: () => tabKey.value,
+  name: () => creatureNameFor(tabKey.value, chat._rootSourceName),
+  rows: () => viewport.messages.value || [],
+  working: () => streaming.value,
+  isChannel: () => Boolean(room.channel.value),
+  t: it,
+})
+
 // What is being written for the canvas can be watched there.
 const pearlHost = usePearlHost()
 const watchDraft = computed(() => {
@@ -270,6 +283,7 @@ const greetingEl = ref(null)
 const choosing = ref(false)
 const figure = computed(() => ({
   covered: choosing.value,
+  changes: ctx.canChangeLook(creature.value),
   look: look.value,
   situation: situation.value,
   helpers: helpers.value,
@@ -393,7 +407,10 @@ useDesktopFileDrop(columnEl, {
 })
 
 function onGlobalKeydown(e) {
-  if (!e.defaultPrevented && e.key === "Escape" && !popupOpen() && ctx.focused.value && ctx.secondFocused.value === props.second && viewport.processing.value) chat.interrupt(tabKey.value)
+  if (!e.defaultPrevented && e.key === "Escape" && !popupOpen() && ctx.focused.value && ctx.secondFocused.value === props.second && viewport.processing.value) {
+    e.preventDefault()
+    chat.interrupt(tabKey.value)
+  }
 }
 
 // The shown column's actions serve the pages and sheets that lie over it.

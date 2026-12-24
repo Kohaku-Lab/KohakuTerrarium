@@ -7,9 +7,12 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.routes.identity import mcp as mcp_mod
 from kohakuterrarium.errors import MCPConnectionError, MCPTimeoutError
 from kohakuterrarium.mcp.client import MCPClientManager, MCPServerInfo
+from kohakuterrarium.studio.identity.mcp import managed
+from kohakuterrarium.studio.identity.mcp.servers import load_servers
 from kohakuterrarium.utils.refusal import told_apart
 
 if sys.version_info < (3, 11):  # pragma: no cover - CI runs 3.12+
@@ -22,6 +25,7 @@ def client(tmp_path, monkeypatch):
     app = FastAPI()
     app.state.lab_mode = "standalone"
     app.include_router(mcp_mod.router, prefix="/api/settings")
+    app.dependency_overrides[get_service] = lambda: None
     c = TestClient(app)
     # Seed one server.
     c.post(
@@ -92,7 +96,7 @@ def test_a_server_that_cannot_be_reached_says_why(client, monkeypatch, error, wo
     assert (answer["ok"], answer["error"]) == (False, words)
 
 
-def test_probe_applies_the_default_connect_timeout(client, monkeypatch):
+def test_probe_gives_a_program_time_to_download_itself(client, monkeypatch):
     seen = []
 
     async def _capture(self, config):
@@ -101,12 +105,15 @@ def test_probe_applies_the_default_connect_timeout(client, monkeypatch):
 
     monkeypatch.setattr(MCPClientManager, "connect", _capture)
     body = client.post("/api/settings/mcp/fs/test").json()
-    assert seen == [20.0]
+    assert seen == [180.0]
     assert body["error"].endswith("\nMCP server fs: timed out after 20s")
 
     client.patch("/api/settings/mcp/fs", json={"connect_timeout": 3})
     client.post("/api/settings/mcp/fs/test")
-    assert seen[-1] == 3
+    remote = {"transport": "sse", "url": "http://h", "connect_timeout": None}
+    client.post("/api/settings/mcp/fs/test", json=remote)
+    assert seen[1:] == [3, 20.0]
+    assert _stored(client)["fs"]["transport"] == "stdio", "a try saves nothing"
 
 
 def test_list_advertises_how_long_the_test_route_can_take(client):
@@ -114,7 +121,7 @@ def test_list_advertises_how_long_the_test_route_can_take(client):
         rows = client.get("/api/settings/mcp").json()["servers"]
         return {row["name"]: row["probe_timeout"] for row in rows}
 
-    assert advertised() == {"fs": 25.0}
+    assert advertised() == {"fs": 185.0}
     client.patch("/api/settings/mcp/fs", json={"connect_timeout": 120})
     assert advertised() == {"fs": 125.0}
 
@@ -123,8 +130,8 @@ def test_test_route_gives_up_at_the_advertised_limit(client, monkeypatch):
     async def _hang(server):
         await asyncio.sleep(30)
 
-    monkeypatch.setattr(mcp_mod, "_probe_server", _hang)
-    monkeypatch.setattr(mcp_mod, "_PROBE_GRACE_SECONDS", 0.0)
+    monkeypatch.setattr(managed, "_tools_of", _hang)
+    monkeypatch.setattr(managed, "GRACE_SECONDS", 0.0)
     client.patch("/api/settings/mcp/fs", json={"connect_timeout": 0.05})
     row = client.get("/api/settings/mcp").json()["servers"][0]
     assert row["probe_timeout"] == 0.05
@@ -138,7 +145,7 @@ def test_test_route_gives_up_at_the_advertised_limit(client, monkeypatch):
 def test_advertised_limit_is_not_stored(client):
     row = client.get("/api/settings/mcp").json()["servers"][0]
     client.post("/api/settings/mcp", json=row)
-    assert "probe_timeout" not in mcp_mod.load_servers()[0]
+    assert "probe_timeout" not in load_servers()[0]
 
 
 def test_probe_expands_env_vars_but_the_registry_keeps_them_raw(client, monkeypatch):

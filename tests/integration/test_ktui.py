@@ -2715,9 +2715,13 @@ class TestKtuiWorkflow:
             ScriptEntry("you said blue"),
             slow,
             ScriptEntry("all of it"),
+            ScriptEntry("under way " * 24, "big job", 0.3),
+            ScriptEntry("the second first", match="and lastly"),
+            ScriptEntry("then the first", match="and firstly"),
             ScriptEntry(_handed_in(tmp_path), match="mend it"),
             ScriptEntry("mended, and I go on"),
             ScriptEntry("then I leave it out", match="without the lamp"),
+            ScriptEntry("bob is greeted", match="Say hello to bob."),
             ScriptEntry("said while away", match="meanwhile"),
             ending,
             still := ScriptEntry("still at it " * 12, "take long", 0.3),
@@ -2748,6 +2752,13 @@ class TestKtuiWorkflow:
             "compact:\n  keep_recent_turn: 8\n"
             "tools:\n  - name: ask\n    type: builtin\n"
             "  - name: bash\n    type: builtin\n",
+            encoding="utf-8",
+        )
+        skill = creature / "prompts" / "skills" / "greet" / "SKILL.md"
+        skill.parent.mkdir(parents=True)
+        skill.write_text(
+            "---\nname: greet\ndescription: Greet somebody\n"
+            "disable-model-invocation: true\n---\nSay hello to $0.\n",
             encoding="utf-8",
         )
         provider = LocalHTTPServer(("127.0.0.1", 0), _ModelList)
@@ -2868,12 +2879,36 @@ class TestKtuiWorkflow:
         await _until(lambda: "all of it" in screen(), "the reply to the others")
         assert said().count("hurry please") == screen().count("hurry please") == 3
         assert "queued" not in screen()
+
+        # ctrl+s in the empty input sends the last of them alone, the other goes on waiting
+        await _type(app, "a big job")
+        await _until(lambda: "under way" in screen(), "the big job begun")
+        await _type(app, "and firstly")
+        await _type(app, "and lastly")
+        await _until(lambda: "ctrl+s send now" in screen(), "the key for it")
+        await _settled()
+        app.inject({"key": "ctrl+s"})
+        await _until(lambda: "then the first" in screen(), "the reply to the other")
+        assert said()[-3:] == ["a big job", "and lastly", "and firstly"]
+        assert "the second first" in screen() and "queued" not in screen()
         await _work_handed_in(shell, app, tmp_path, url)
 
         await _type(app, "/help")
         await _until(lambda: "F1 lists every key" in screen(), "ktui's own help")
         await _type(app, "/jobs")
         await _until(lambda: "No running jobs" in screen(), "one run in the server")
+        # a skill of the creature is in the list, and the server puts in its instructions
+        app.inject({"key": "ctrl+k"})
+        await _until(lambda: shell.palette.covers, "the palette")
+        app.inject({"text": "/greet"})
+        await _until(
+            lambda: [e.name for e in shell.palette.shown[:1]] == ["/greet"], "the skill"
+        )
+        app.inject({"key": "esc"})
+        await _until(lambda: not shell.palette.covers, "the chat below it")
+        await _type(app, "/greet bob")
+        await _until(lambda: "bob is greeted" in screen(), "the skill at work")
+        assert screen().count("/greet bob") == 1 and "Say hello" not in screen()
 
         # /export writes the whole conversation, read from the server: the chosen version
         saved = tmp_path / "attached.md"

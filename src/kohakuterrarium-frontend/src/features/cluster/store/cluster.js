@@ -50,6 +50,20 @@ import { watchKind } from "@/platform/ws/serverChanges/feed"
 
 const POLL_INTERVAL_MS = 15_000
 const HOST_SITE_ID = "_host"
+// The longest a session is still shown as waiting for a machine that is back.
+const BACK_WITHIN_MS = 2_000
+
+let readRunning = async () => {}
+/** Set what reads the sessions that run: they are known before their machine is said to be back. */
+export function readsRunning(read) {
+  readRunning = read
+}
+
+/** Whether a machine in `before` has a session that none in `after` waits for. */
+function anyBack(before, after) {
+  const waiting = new Set(after.flatMap((machine) => machine.sessions || []))
+  return before.some((machine) => machine.sessions.some((id) => !waiting.has(id)))
+}
 
 /**
  * Deterministic color hash for a site id.  Returns one of a fixed
@@ -152,22 +166,28 @@ export const useClusterStore = defineStore("cluster", () => {
     const mine = ++statusRequest
     const scope = getRuntimeScope()
     const status = await nodesAPI.labStatus()
-    if (mine !== statusRequest || scope !== getRuntimeScope()) return status
+    const isLatest = () => mine === statusRequest && scope === getRuntimeScope()
+    if (!isLatest()) return status
+    const here = (status?.clients || []).map((client) => client.node_id)
+    const gone = (status?.away || []).filter((machine) => !here.includes(machine.node_id))
+    const waiting = [...gone, ...(status?.returning || [])]
+    if (anyBack([...away.value, ...returning.value], waiting)) {
+      await Promise.race([readRunning(), new Promise((done) => setTimeout(done, BACK_WITHIN_MS))])
+      if (!isLatest()) return status
+    }
     if (status?.mode) mode.value = status.mode
-    connected.value = (status?.clients || []).map((client) => client.node_id)
+    connected.value = here
     newer.value = (status?.newer || [])
       .map((machine) => machine.node_id)
       .filter((nodeId) => !connected.value.includes(nodeId))
-    away.value = (status?.away || [])
-      .filter((machine) => !connected.value.includes(machine.node_id))
-      .map((machine) => ({
-        nodeId: machine.node_id,
-        since: machine.last_seen ? machine.last_seen * 1000 : null,
-        sessions: machine.sessions || [],
-        removed: machine.removed || [],
-        creatures: machine.creatures || null,
-        stopping: machine.stopping || {},
-      }))
+    away.value = gone.map((machine) => ({
+      nodeId: machine.node_id,
+      since: machine.last_seen ? machine.last_seen * 1000 : null,
+      sessions: machine.sessions || [],
+      removed: machine.removed || [],
+      creatures: machine.creatures || null,
+      stopping: machine.stopping || {},
+    }))
     returning.value = (status?.returning || []).map((machine) => ({
       nodeId: machine.node_id,
       sessions: machine.sessions || [],

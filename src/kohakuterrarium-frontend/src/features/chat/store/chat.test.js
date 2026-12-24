@@ -4307,6 +4307,48 @@ describe("chat store — queued-message UI freeze regressions", () => {
   // Fixed outcome: interrupt promotes any queued entries into chat history
   // and clears the per-tab queue.
   // -------------------------------------------------------------------------
+  it("a message that goes alone leaves the others queued, until a turn takes them", () => {
+    const chat = useChatStore()
+    chat._instanceId = chat._instanceGraphId = "agent_1"
+    chat.activeTab = "main"
+    chat.tabs = ["main"]
+    chat.messagesByTab = { main: [{ id: "u1", role: "user", content: "A" }] }
+    chat.processingByTab = { main: true }
+    const row = (id) => ({
+      id: `q_${id}`,
+      role: "user",
+      content: id,
+      eventId: id,
+      queued: true,
+      backendQueued: true,
+    })
+    chat.queuedMessagesByTab = { main: ["B", "C", "D"].map(row) }
+    const frame = (type, more = {}) => chat._onMessage({ type, source: "main", ...more })
+    const waits = (...ids) =>
+      frame("activity", {
+        activity_type: "event_queue",
+        waiting: ids.map((id) => ({ id, kind: "user", preview: id, editable: true })),
+      })
+    const queued = () => chat.queuedMessagesByTab.main.map((m) => m.content)
+    const said = () =>
+      chat.messagesByTab.main.filter((m) => m.role === "user").map((m) => m.content)
+
+    waits("C", "B", "D")
+    frame("activity", { activity_type: "interrupt", goes_alone: "C" })
+    expect(queued()).toEqual(["B", "D"])
+    frame("processing_end")
+    waits("B", "D")
+    frame("processing_start")
+    expect(queued()).toEqual(["B", "D"])
+    expect(said()).toEqual(["A", "C"])
+    frame("processing_end")
+    waits()
+    frame("processing_start")
+    expect(queued()).toEqual([])
+    expect(said()).toEqual(["A", "C", "B", "D"])
+    chat._clearBranchResyncTimers()
+  })
+
   it("interrupt activity clears queuedMessagesByTab", () => {
     const chat = useChatStore()
     chat._instanceId = "agent_1"
@@ -5005,13 +5047,13 @@ describe("chat store — interrupt targets the given tab", () => {
     await chat.interrupt("root_b")
 
     expect(spy).toHaveBeenCalledTimes(1)
-    expect(spy).toHaveBeenCalledWith("graph_1", "root_b", { sendNow: false })
+    expect(spy).toHaveBeenCalledWith("graph_1", "root_b", { sendNow: "" })
     expect(chat.processingByTab.root_b).toBe(false)
     // The globally-active tab (root_a) was NOT interrupted.
     expect(chat.processingByTab.root_a).toBe(true)
 
-    await chat.interrupt("root_a", { sendNow: true })
-    expect(spy).toHaveBeenLastCalledWith("graph_1", "root_a", { sendNow: true })
+    await chat.interrupt("root_a", { sendNow: "m1" })
+    expect(spy).toHaveBeenLastCalledWith("graph_1", "root_a", { sendNow: "m1" })
 
     spy.mockRestore()
     history.mockRestore()

@@ -6,9 +6,11 @@ One file that needs only Python, so a machine without KT can run it too:
 
 import argparse
 import base64
+import ctypes
 import glob
 import json
 import math
+import mmap
 import os
 import re
 import shutil
@@ -19,7 +21,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from collections.abc import Callable, Iterator
-from contextlib import contextmanager
+from contextlib import contextmanager, redirect_stdout
 from functools import partial
 from pathlib import Path
 from typing import Any
@@ -46,6 +48,23 @@ _ENDS_LATER = {"kt_start", "kt_send", "group_add_node", "group_send", "send_chan
 _LOOK = 0.1
 # The files of one question together; KT refuses a request of more than 16 MB.
 _SENDS = 10 * 1024 * 1024
+# A hook that ends with this has news for the agent.
+_HAS_NEWS = 42
+# The process of the agent's program, for a command that runs beside it.
+_BESIDE = "KT_LINK_BESIDE"
+# A hook that was set up runs after the next command; so long nothing is said (seconds).
+_HOOK_STARTS = 30.0
+# What Claude Code runs as its hook. Ending with 2 wakes it, so nothing but news may do
+# that: not an error, and not a program that is gone.
+_HOOK = f"""\
+import os, runpy, sys
+sys.argv = sys.argv[1:]
+try:
+    if os.path.exists(sys.argv[0]):
+        runpy.run_path(sys.argv[0], run_name="__main__")
+except SystemExit as end:
+    sys.exit(2 if end.code == {_HAS_NEWS} else 0)
+"""
 # What `ask user` can say beside the question itself.
 _ASKS = ("say", "show", "option", "yes", "undo", "until", "ran", "id", "close")
 
@@ -76,16 +95,17 @@ _BASICS = """\
   language the user writes.
 - What the user has to decide, put to them as a card with buttons, not as a message: a
   question, a choice, or work that is ready for their yes. Not what you can decide.
-    kt-link ask user "Which colour?" --option "blue: as in the logo" --option "red"
-    kt-link ask user "The login is repaired" --show fix.diff --show new.png \\
+    kt-link ask user "Merge the login fix?" --show fix.diff --show new.png \\
         --yes "I merge it" --undo "git revert"
-  --show takes a file or picture of yours, a link or a pearl, --text says more, --until
-  when it is too late, --undo the command that reverses it after a yes (leave it out when
-  there is none), --ran a command that proves it. It prints an id and ends at once:
-  go on with the rest. The answer comes through `kt-link wait`, with remarks on lines and
-  pictures. Remarks alone are no yes and no choice: change your files as they say, with
-  your own tools as always, and hand in the next version with `--id ID`. If they answered
-  in a message, end the card with `--id ID --close "what they said"`.
+    kt-link ask user "Which colour?" --option "blue: as in the logo" --option "red"
+  The card has Yes and No by itself: --yes says what you do after a yes, --undo how to
+  take that back later. --option is for other choices. --show takes a file or picture of
+  yours, a link or a pearl, --text says more, --until when it is too late, --ran a command
+  that proves it. It prints an id and ends at once: go on with the rest. The answer comes
+  through `kt-link wait`, with remarks on lines and pictures. Remarks alone are no yes
+  and no choice: change your files as they say, with your own tools as always, and hand
+  in the next version with `--id ID`. If they answered in a message, end the card with
+  `--id ID --close "what they said"`.
 - Each creature works in a folder of its own, not in yours: ask it about its files.
 - Write when it moves the work on. A thank-you or "understood" only wakes the other
   side, which may answer again.
@@ -94,17 +114,32 @@ _BASICS = """\
 """
 
 _HEARING = """\
-- To hear answers, keep one `kt-link wait` running in the background. It ends when a
-  message arrives, which is in its output. Act on it, then start the next wait, also when
-  your work is done: the user may write again. In a tool that cannot wake you, look now
-  and then with `kt-link wait --for 0`.
+- To hear answers, keep one `kt-link wait` running in the background, unless joining said
+  that KT wakes you. It ends when a message arrives, which is in its output. Act on it,
+  then start the next wait, also when your work is done: the user may write again. In a
+  tool that cannot wake you, look now and then with `kt-link wait --for 0`.
 """
 
+_WOKEN = """\
+- KT wakes you: {how}. So do not wait or look for an answer; when you have done what you
+  can, end your turn. `kt-link wait --for 0` prints at once what came meanwhile.
+"""
+# What the texts above say otherwise where nobody has to wait.
+_WAIT_ROW = """\
+    kt-link wait                 end as soon as somebody writes to you, and print it
+"""
+_THROUGH_WAIT = "through `kt-link wait`"
+_BY_ITSELF = "by itself"
+
 _CODEX = """\
-- In Codex run `kt-link wait --wake codex` once, as a plain command, before you end your
-  turn, and do not watch it: it keeps running and gives you a prompt when there is
-  something to read. Without it no answer, question or end of a session reaches you.
-  Write each call plainly, or Codex blocks it: no pipe, no `$`, no Start-Process. A
+- In Codex, unless joining said that KT wakes you, run `kt-link wait --wake codex` once, as a
+  plain command, before you end your turn, and do not watch it: it keeps running and gives
+  you a prompt when there is something to read. Without it no answer, question or end of a
+  session reaches you.
+"""
+
+_PLAINLY = """\
+- Write each call plainly, or Codex blocks it: no pipe, no `$`, no Start-Process. A
   command that printed nothing did not run: write it more plainly and run it again.
 """
 
@@ -133,8 +168,8 @@ _WHOLE_KT = """\
 
 - Tell the user the title of a session, never its name: they do not know helper_1a2b3c4d,
   it is for your commands.
-- `kt-link wait` ends when the user or a creature writes to you, and when a session you
-  started, wrote to or listen to ends its turn, fails or asks something.
+- You hear when the user or a creature writes to you, and when a session you started,
+  wrote to or listen to ends its turn, fails or asks something.
 - `kt-link tools` lists the rest, `kt-link call TOOL "NAME=VALUE"` runs one: kt_look finds saved sessions, projects and creatures to
   start, kt_change stops sessions and changes their graph, kt_set changes a setting,
   kt_point shows the user where to click, kt_work keeps your list.
@@ -178,17 +213,23 @@ _WEIGH = """\
 """
 
 SKILL = (
-    f"{_ABOUT}{_BASICS}{_HEARING}{_CODEX}{_WEIGH}\n"
+    f"{_ABOUT}{_BASICS}{_HEARING}{_CODEX}{_PLAINLY}{_WEIGH}\n"
     f"In a session:\n\n{_IN_SESSION}\n"
     f"With the whole KT you sit in no session and manage all of them:\n\n{_WHOLE_KT}"
 )
 
 
-def _instructions(whole_kt: bool) -> str:
-    """What one that just joined has to know: for its kind of place and its program."""
-    hearing = "" if _in_codex() else _HEARING
+def _instructions(whole_kt: bool, woken: str) -> str:
+    """What one that just joined has to know: for its kind of place and its program.
+
+    ``woken`` says how it is told of a message, if something was set up for that.
+    """
+    basics, hearing = _BASICS, "" if _in_codex() else _HEARING
+    if woken:
+        basics = basics.replace(_WAIT_ROW, "").replace(_THROUGH_WAIT, _BY_ITSELF)
+        hearing = _WOKEN.format(how=woken)
     own = f"\n{_WHOLE_KT}" if whole_kt else _IN_SESSION
-    return as_typed(f"{_BASICS}{hearing}{_WEIGH}{own}")
+    return as_typed(f"{basics}{hearing}{_WEIGH}{own}")
 
 
 _LOOK_FIRST = (
@@ -215,12 +256,17 @@ Until then look now and then with `kt-link wait --for 0`."""
 _COMMAND = re.compile(r"(^ {4}|`|: )kt-link (?=\S)", re.MULTILINE)
 
 
-def as_typed(text: str) -> str:
-    """``text`` with its commands as they are typed where only the file is there."""
+def _typed() -> str:
+    """This program as the agent types it."""
     if not sys.argv[0].endswith(".py"):
-        return text
+        return "kt-link"
     python, file = Path(sys.executable).stem, sys.argv[0]
-    program = f'{python} "{file}"' if " " in file else f"{python} {file}"
+    return f'{python} "{file}"' if " " in file else f"{python} {file}"
+
+
+def as_typed(text: str, program: str = "") -> str:
+    """``text`` with its commands as they are typed where only the file is there."""
+    program = program or _typed()
     return _COMMAND.sub(lambda found: f"{found[1]}{program} ", text)
 
 
@@ -346,8 +392,12 @@ class Place:
         return data
 
     def forget(self) -> None:
+        """Give up the seat, with what was set up to wake the agent."""
+        if self.path.exists() and (hook := self.load().get("hook")):
+            _unhook(Path(hook), self.label)
         self.path.unlink(missing_ok=True)
-        self._used.unlink(missing_ok=True)
+        for note in (".used", ".heard", ".wakes"):
+            self.path.with_suffix(note).unlink(missing_ok=True)
 
     @property
     def _used(self) -> Path:
@@ -378,11 +428,14 @@ class Place:
         if (mark := self._mark()).exists():
             mark.touch()
 
-    def is_listening(self) -> bool:
-        """Whether some command waits; the mark of a killed one runs out."""
-        marks = self.path.parent.glob(f"{glob.escape(self.label)}.*.wait")
-        now = time.time()
-        return any(now - _changed(mark) < _MARK_HOLDS for mark in marks)
+    def is_listening(self, *, besides_me: bool = False) -> bool:
+        """Whether some command waits; the mark of a killed one does not count."""
+        now, mine = time.time(), self._mark() if besides_me else None
+        for mark in self.path.parent.glob(f"{glob.escape(self.label)}.*.wait"):
+            fresh = mark != mine and now - _changed(mark) < _MARK_HOLDS
+            if fresh and _runs(int(mark.name.split(".")[-2])):
+                return True
+        return False
 
     @contextmanager
     def waking(self) -> Iterator[Callable[[], bool]]:
@@ -402,8 +455,17 @@ class Place:
             if is_mine():
                 owner.unlink(missing_ok=True)
 
-    def _mark(self) -> Path:
-        return self.path.with_name(f"{self.label}.{os.getpid()}.wait")
+    def is_woken(self) -> bool:
+        """Whether a command runs that wakes the agent."""
+        try:
+            owner = self.path.with_suffix(".wakes").read_text(encoding="utf-8")
+        except FileNotFoundError:
+            return False
+        fresh = time.time() - _changed(self._mark(owner)) < _MARK_HOLDS
+        return fresh and owner.isdigit() and _runs(int(owner))
+
+    def _mark(self, process: str = "") -> Path:
+        return self.path.with_name(f"{self.label}.{process or os.getpid()}.wait")
 
     def ask(self, verb: str, **body: Any) -> dict[str, Any]:
         """Run one request in this seat; a key that KT calls void is forgotten."""
@@ -414,6 +476,97 @@ class Place:
             if exc.code == "link_void":
                 self.forget()
             raise
+
+
+# ── The program of the agent ──────────────────────────────────────
+
+
+class _ProcessEntry(ctypes.Structure):
+    """``PROCESSENTRY32W`` of Windows."""
+
+    _fields_ = [
+        ("size", ctypes.c_uint32),
+        ("usage", ctypes.c_uint32),
+        ("pid", ctypes.c_uint32),
+        ("heap", ctypes.c_size_t),
+        ("module", ctypes.c_uint32),
+        ("threads", ctypes.c_uint32),
+        ("parent", ctypes.c_uint32),
+        ("priority", ctypes.c_int32),
+        ("flags", ctypes.c_uint32),
+        ("name", ctypes.c_wchar * 260),
+    ]
+
+
+def _windows() -> Any:
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel.CreateToolhelp32Snapshot.restype = ctypes.c_void_p
+    kernel.OpenProcess.restype = ctypes.c_void_p
+    return kernel
+
+
+def _processes() -> dict[int, tuple[int, str]]:
+    """Every process with its parent and its name."""
+    if os.name != "nt":
+        command = ["ps", "-A", "-o", "pid=,ppid=,comm="]
+        listed = subprocess.run(command, capture_output=True, text=True).stdout
+        rows = [line.split(None, 2) for line in listed.splitlines()]
+        return {int(r[0]): (int(r[1]), Path(r[2]).name) for r in rows if len(r) == 3}
+    kernel, entry, found = _windows(), _ProcessEntry(), {}
+    entry.size = ctypes.sizeof(entry)
+    snapshot = ctypes.c_void_p(kernel.CreateToolhelp32Snapshot(0x2, 0))
+    more = kernel.Process32FirstW(snapshot, ctypes.byref(entry))
+    while more:
+        found[entry.pid] = (entry.parent, entry.name)
+        more = kernel.Process32NextW(snapshot, ctypes.byref(entry))
+    kernel.CloseHandle(snapshot)
+    return found
+
+
+def _ancestor(name: str) -> int:
+    """The nearest process above this one that is called ``name``..., else 0."""
+    try:
+        known = _processes()
+    except (OSError, ValueError):
+        return 0
+    pid, met = os.getpid(), set()
+    while pid in known and pid not in met:
+        met.add(pid)
+        pid = known[pid][0]
+        if pid in known and known[pid][1].lower().startswith(name):
+            return pid
+    return 0
+
+
+def _runs(pid: int) -> bool:
+    if os.name != "nt":
+        try:
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            return False
+        except PermissionError:
+            return True
+        return True
+    kernel = _windows()
+    process = ctypes.c_void_p(kernel.OpenProcess(0x100000, False, pid))
+    if not process:
+        # 5: it is there, and somebody else's.
+        return ctypes.get_last_error() == 5
+    still = kernel.WaitForSingleObject(process, 0) == 0x102
+    kernel.CloseHandle(process)
+    return still
+
+
+def _agent_process() -> int:
+    """The process of the program that this command works for, 0 when it is not known."""
+    known = os.environ.get(_BESIDE, "")
+    if not known and not _in_codex():
+        known = os.environ.get("CLAUDE_PID", "")
+    return int(known) if known.isdigit() else _ancestor("codex")
+
+
+def _still_there(process: int) -> bool:
+    return not process or _runs(process)
 
 
 def _changed(file: Path) -> float:
@@ -518,27 +671,49 @@ def _show(messages: list[dict], me: str, as_json: bool) -> None:
     sys.stdout.flush()
 
 
-def _note(text: str) -> None:
+def _note(text: str, program: str = "") -> None:
     # An agent reads both streams as one, so the result has to come first.
     sys.stdout.flush()
-    print(as_typed(text), file=sys.stderr, flush=True)
+    print(as_typed(text, program), file=sys.stderr, flush=True)
 
 
 def _in_codex() -> bool:
     return bool(os.environ.get("CODEX_THREAD_ID"))
 
 
-def _codex_rules() -> str:
+def _codex_rules(woken: str = "") -> str:
     """What an agent inside Codex has to know before its first message; else empty."""
     if not _in_codex():
         return ""
-    typing = _PLAIN_TYPING if os.name == "nt" else ""
-    return as_typed(f"\nYou run in Codex.\n{_CODEX}{typing}")
+    waking, typing = "" if woken else _CODEX, _PLAIN_TYPING if os.name == "nt" else ""
+    return as_typed(f"\nYou run in Codex.\n{waking}{_PLAINLY}{typing}")
+
+
+def _hook_works(place: Place) -> bool:
+    """Whether the hook of this seat runs, or may still run for the first time."""
+    data = place.load()
+    if not data.get("hook"):
+        return False
+    if place.path.with_suffix(".heard").exists():
+        return True
+    if not (since := data.get("unheard")):
+        place.update(unheard=time.time())
+        return True
+    return time.time() - since < _HOOK_STARTS
+
+
+def _comes(place: Place) -> str:
+    """How an answer that is not there yet reaches the agent."""
+    data = place.load()
+    return _BY_ITSELF if data.get("hook") or data.get("beside") else _THROUGH_WAIT
 
 
 def _warn_if_deaf(place: Place) -> None:
     """Say that no answer can wake the agent while nothing waits for one."""
-    if place.is_listening():
+    if place.is_listening() or place.is_woken() or _hook_works(place):
+        return
+    # The one beside Codex ended with an earlier Codex.
+    if place.load().get("beside") and _start_waker(place):
         return
     how = (
         "run `kt-link wait --wake codex` before you end your turn."
@@ -578,6 +753,7 @@ def join_cmd(args: argparse.Namespace) -> None:
         folder=os.getcwd(),
         seen=[],
         whole_kt=bool(seat.get("whole_kt")),
+        program=_typed(),
     )
     if seat.get("whole_kt"):
         print(f"You are {seat['name']} and manage the whole KT.")
@@ -586,9 +762,11 @@ def join_cmd(args: argparse.Namespace) -> None:
         print(f"You are {seat['name']} in the session {seat['session']} ({kind}).")
     if place.label != seat["name"]:
         print(f"On this machine use --as {place.label}.")
-    print(as_typed("How it works here (`kt-link skill` prints it again):\n"))
-    print(_instructions(bool(seat.get("whole_kt"))), end="")
-    print(_codex_rules(), end="")
+    woken = "" if args.no_wake else _set_up_waking(place)
+    print("How it works here:\n")
+    print(_instructions(bool(seat.get("whole_kt")), woken), end="")
+    print(_codex_rules(woken), end="")
+    print(as_typed("\nThat is all. Later `kt-link skill` prints it again."))
 
 
 def who_cmd(args: argparse.Namespace) -> None:
@@ -654,13 +832,17 @@ def decide_cmd(args: argparse.Namespace) -> None:
     print(json.dumps(done) if args.json else done["text"])
 
 
-def _patiently(request: Callable[[], dict], until: float | None) -> dict[str, Any]:
-    """Repeat a request while KT is down or its session is closed, for an hour.
+def _patiently(
+    request: Callable[[], dict], until: float | None, process: int | None = None
+) -> dict[str, Any]:
+    """Repeat a request while KT is down or its session is closed, for an hour, or as long
+    as the program with the id ``process`` runs.
 
     A KT that ends may answer 500 to what it cuts off; a second 500 in a row is a fault.
     """
-    pause, told, before = 2.0, False, 0
-    until = min(until or math.inf, time.time() + _GIVES_UP)
+    pause, told, before = 2.0, bool(process), 0
+    if not process:
+        until = min(until or math.inf, time.time() + _GIVES_UP)
     while True:
         try:
             return request()
@@ -668,7 +850,8 @@ def _patiently(request: Callable[[], dict], until: float | None) -> dict[str, An
             waits = isinstance(exc, Unreachable) or exc.status in (409, 502, 503, 504)
             waits = waits or (exc.status == 500 and before != 500)
             before = exc.status
-            if not waits or time.time() + pause > until:
+            late = until is not None and time.time() + pause > until
+            if not waits or late or not _still_there(process or 0):
                 raise
             if not told:
                 _note(f"{exc} Waiting for it.")
@@ -677,12 +860,19 @@ def _patiently(request: Callable[[], dict], until: float | None) -> dict[str, An
         pause = min(pause * 1.5, 15.0)
 
 
-def _next(place: Place, cursor: dict, until: float | None) -> dict[str, Any]:
+def _next(
+    place: Place,
+    cursor: dict,
+    until: float | None,
+    process: int | None = None,
+    **about: bool,
+) -> dict[str, Any]:
+    """The news after ``cursor``. ``about`` tells KT more: with ``peek`` the agent does not
+    read them by this, with ``stays`` somebody waits again when its turn is over."""
     place.still_listening()
     left = POLL_SECONDS if until is None else min(POLL_SECONDS, until - time.time())
-    return _patiently(
-        lambda: place.ask("wait", cursor=cursor, timeout=max(0.0, left)), until
-    )
+    body = {"cursor": cursor, "timeout": max(0.0, left), **about}
+    return _patiently(lambda: place.ask("wait", **body), until, process)
 
 
 def _wakes(message: dict[str, Any], only: list[str]) -> bool:
@@ -696,13 +886,21 @@ def _wakes(message: dict[str, Any], only: list[str]) -> bool:
 
 def wait_cmd(args: argparse.Namespace) -> None:
     place = my_place(args.as_name)
+    # It would take the news from the command that wakes the agent.
+    if not args.wake and args.seconds is None and place.is_woken():
+        print("KT wakes you already when there is something to read: end your turn.")
+        return
     with place.listening():
         if args.wake:
-            thread, codex = _codex_thread(), _codex_with_queue()
+            thread = _codex_thread()
+            prompt = partial(_prompt_codex, _codex_with_queue(), thread)
             with place.waking() as is_mine:
-                _wake_until_replaced(
-                    place, args.only, is_mine, partial(_prompt_codex, codex, thread)
-                )
+                try:
+                    _wake_until_replaced(place, args.only, is_mine, prompt)
+                except LinkError as exc:
+                    if exc.code == "link_void":
+                        prompt(str(exc))
+                    raise
         else:
             _wait_once(place, args)
 
@@ -720,18 +918,22 @@ def _wait_once(place: Place, args: argparse.Namespace) -> None:
         if ended or any(_wakes(m, args.only) for m in messages):
             break
     if messages:
-        _show(messages, data["name"], args.json)
-        asked = any(m["from"] == "user" and not m["channel"] for m in messages)
-        if asked and not args.json:
-            _note(
-                'The user reads KT, not what you write here: kt-link send user "text"'
-            )
-            if data.get("whole_kt"):
-                _note(_LOOK_FIRST)
+        _hand_over(data, messages, args.json)
     elif not args.json:
         print("No new messages.")
     # Saved after printing: a command that is killed shows its messages again.
     place.update(cursor=cursor, seen=[])
+
+
+def _hand_over(data: dict[str, Any], messages: list[dict], as_json: bool) -> None:
+    """Print messages for the agent in the seat ``data``."""
+    _show(messages, data["name"], as_json)
+    asked = any(m["from"] == "user" and not m["channel"] for m in messages)
+    if asked and not as_json:
+        said = 'The user reads KT, not what you write here: kt-link send user "text"'
+        _note(said, data.get("program", ""))
+        if data.get("whole_kt"):
+            _note(_LOOK_FIRST, data.get("program", ""))
 
 
 def _codex_thread() -> str:
@@ -746,13 +948,17 @@ def _wake_until_replaced(
     is_mine: Callable[[], bool],
     prompt: Callable[[str], None],
 ) -> None:
-    """Prompt the agent about news each time, until a newer command does it."""
+    """Prompt the agent about news each time, until a newer command does it or the program
+    of the agent has ended."""
     hint = as_typed(
-        f"kt-link has new messages. Read them: kt-link --as {place.label} wait --for 0"
+        f"kt-link has new messages. Read them: kt-link --as {place.label} wait --for 0",
+        place.load().get("program", ""),
     )
-    cursor = place.load()["cursor"]
+    cursor, process = place.load()["cursor"], _agent_process()
     while is_mine():
-        news = _next(place, cursor, None)
+        if not _still_there(process):
+            return
+        news = _next(place, cursor, None, process, stays=True, peek=True)
         cursor = news["cursor"]
         if not any(_wakes(m, only) for m in news["messages"]):
             continue
@@ -767,19 +973,258 @@ def _wake_until_replaced(
         prompt(hint)
         again = time.time() + _WAKE_AGAIN
         while time.time() < again and is_mine() and place.load()["cursor"] == before:
+            if not _still_there(process):
+                return
             place.still_listening()
             time.sleep(_READ_PAUSE)
     print("A newer `kt-link wait --wake codex` wakes you now.")
 
 
+def _unread(place: Place, **about: bool) -> tuple[list[dict], dict]:
+    """What the agent has still not read, and the point after it."""
+    data = place.load()
+    body = {"cursor": data["cursor"], "timeout": _LOOK, **about}
+    news = _patiently(lambda: place.ask("wait", **body), None)
+    seen = data.get("seen", [])
+    return [m for m in news["messages"] if m["id"] not in seen], news["cursor"]
+
+
 def _has_unread(place: Place, only: list[str]) -> bool:
     """Whether the agent has still not read something that wakes it."""
-    data = place.load()
-    news = _patiently(
-        lambda: place.ask("wait", cursor=data["cursor"], timeout=_LOOK), None
+    messages, _after = _unread(place, stays=True, peek=True)
+    return any(_wakes(m, only) for m in messages)
+
+
+# ── Waking the agent without its help ─────────────────────────────
+
+
+def _set_up_waking(place: Place) -> str:
+    """Have the agent told of messages whenever its turn is over; in a few words how, or
+    empty where it has to listen itself."""
+    if _in_codex():
+        if not _start_waker(place):
+            return ""
+        return (
+            "a small program beside Codex gives you a prompt when there is something to "
+            "read, until Codex ends or you leave"
+        )
+    if os.environ.get("CLAUDE_CODE_SESSION_ID") and (file := _hook_in(place)):
+        return (
+            f"a hook in {file} hands you each message, also after your turn, and "
+            "`kt-link leave` takes it out again"
+        )
+    return ""
+
+
+def _start_waker(place: Place) -> bool:
+    """Run `wait --wake codex` beside Codex, for as long as Codex runs."""
+    codex = _ancestor("codex")
+    if not codex:
+        return False
+    try:
+        _codex_with_queue()
+    except LinkError as exc:
+        _note(str(exc))
+        return False
+    itself = [sys.executable, os.path.abspath(__file__), "--as", place.label]
+    quiet, apart = subprocess.DEVNULL, {}
+    if os.name == "nt":
+        # A console of its own that nobody sees, and no Ctrl+C from the other one.
+        apart["creationflags"] = (
+            subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP
+        )
+    subprocess.Popen(
+        [*itself, "wait", "--wake", "codex"],
+        stdin=quiet,
+        stdout=quiet,
+        stderr=quiet,
+        cwd=home(),
+        env={**os.environ, _BESIDE: str(codex)},
+        start_new_session=os.name != "nt",
+        **apart,
     )
-    seen = data.get("seen", [])
-    return any(_wakes(m, only) for m in news["messages"] if m["id"] not in seen)
+    place.update(beside=True)
+    return True
+
+
+def _settings_file() -> Path | None:
+    """The settings for this folder that Claude Code keeps out of a repository."""
+    here = Path.cwd()
+    for folder in (here, *here.parents):
+        # Where Claude Code keeps what is for every folder is no place for this.
+        if folder == Path.home() or (folder / ".claude" / "projects").is_dir():
+            break
+        if (folder / ".claude").is_dir():
+            return folder / ".claude" / "settings.local.json"
+    return None if folder == here else here / ".claude" / "settings.local.json"
+
+
+def _claude_can_be_woken() -> bool:
+    """Whether this Claude Code knows hooks that wake it; an older one would hang."""
+    try:
+        with (
+            open(os.environ.get("CLAUDE_CODE_EXECPATH", ""), "rb") as program,
+            mmap.mmap(program.fileno(), 0, access=mmap.ACCESS_READ) as code,
+        ):
+            return code.find(b"asyncRewake") >= 0
+    except (OSError, ValueError):
+        return False
+
+
+def _hook_in(place: Place) -> Path | None:
+    """Put the hooks of this seat into the settings of the folder; the file, or ``None``
+    where that cannot be."""
+    file = _settings_file()
+    if file is None or not _claude_can_be_woken():
+        return None
+    try:
+        settings = _read_settings(file)
+        hooks = settings.setdefault("hooks", {})
+        if settings.get("disableAllHooks") or not isinstance(hooks, dict):
+            return None
+        _drop_hooks(settings, place.label)
+        hooks = settings.setdefault("hooks", {})
+        for event, group in _hooks(place.label):
+            hooks.setdefault(event, []).append(group)
+        _write_settings(file, settings)
+    except (OSError, ValueError, TypeError, AttributeError):
+        return None
+    place.update(hook=str(file))
+    return file
+
+
+def _hooks(label: str) -> list[tuple[str, dict[str, Any]]]:
+    """When Claude Code starts `hear` for the seat ``label``: at the end of a turn, when the
+    conversation is opened again, and once the agent uses kt-link in a turn."""
+    run = {
+        "type": "command",
+        "command": sys.executable,
+        "args": ["-c", _HOOK, os.path.abspath(__file__), "--home", str(home())]
+        + ["--as", label, "hear"],
+        "asyncRewake": True,
+        # Two weeks. Claude Code counts in milliseconds and in 31 bits, which is 24 days.
+        "timeout": 14 * 86400,
+    }
+    python, _, file = _typed().partition(" ")
+    typed = f"{python} *{Path(sys.argv[0]).name}*" if file else "kt-link *"
+    return [
+        ("Stop", {"hooks": [run]}),
+        ("SessionStart", {"matcher": "resume", "hooks": [run]}),
+        *(
+            ("PostToolUse", {"matcher": s, "hooks": [{**run, "if": f"{s}({typed})"}]})
+            for s in ("Bash", "PowerShell")
+        ),
+    ]
+
+
+def _drop_hooks(settings: dict[str, Any], label: str) -> bool:
+    """Take the hooks of the seat ``label`` out of ``settings``; whether there were any."""
+    mine, found = ["--as", label, "hear"], False
+    hooks = settings.get("hooks") or {}
+    for event, groups in list(hooks.items()):
+        kept = [
+            group
+            for group in groups
+            if not any((h.get("args") or [])[-3:] == mine for h in group["hooks"])
+        ]
+        found = found or len(kept) < len(groups)
+        hooks[event] = kept
+        if not kept:
+            del hooks[event]
+    if not hooks:
+        settings.pop("hooks", None)
+    return found
+
+
+def _unhook(file: Path, label: str) -> None:
+    """Undo :func:`_hook_in`; a file or folder that has nothing else in it goes too."""
+    try:
+        settings = _read_settings(file)
+        if not _drop_hooks(settings, label):
+            return
+        if settings:
+            _write_settings(file, settings)
+            return
+        file.unlink()
+        file.parent.rmdir()
+    except (OSError, ValueError, TypeError, AttributeError, KeyError):
+        return
+
+
+def _read_settings(file: Path) -> dict[str, Any]:
+    try:
+        settings = json.loads(file.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return {}
+    if not isinstance(settings, dict):
+        raise ValueError(file)
+    return settings
+
+
+def _write_settings(file: Path, settings: dict[str, Any]) -> None:
+    """Write a settings file, indented as it was."""
+    file = Path(os.path.realpath(file))
+    before = file.read_text(encoding="utf-8") if file.exists() else ""
+    indented = re.search(r"^([ \t]+)\S", before, re.MULTILINE)
+    text = json.dumps(
+        settings, indent=indented[1] if indented else 2, ensure_ascii=False
+    )
+    file.parent.mkdir(exist_ok=True)
+    temp = file.with_name(f"{file.name}.{os.getpid()}.tmp")
+    temp.write_text(f"{text}\n", encoding="utf-8")
+    _replace(temp, file)
+
+
+def hear_cmd(args: argparse.Namespace) -> None:
+    """What the hooks run: stays until there is something to read, and hands it over."""
+    asked = json.loads(sys.stdin.buffer.read() or b"{}")
+    place = Place(home() / f"{args.as_name}.json")
+    if not place.path.exists():
+        folder = os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()
+        _unhook(Path(folder) / ".claude" / "settings.local.json", place.label)
+        return
+    # Another conversation in the same folder runs the same hooks.
+    if asked.get("session_id") != place.load().get("agent"):
+        return
+    place.path.with_suffix(".heard").touch()
+    if place.is_woken():
+        return
+    with redirect_stdout(sys.stderr), place.listening(), place.waking() as is_mine:
+        try:
+            messages, cursor = _hear(place, is_mine)
+        except LinkError as exc:
+            if exc.code != "link_void":
+                raise
+            print(f"From KT: {exc}")
+            raise SystemExit(_HAS_NEWS) from exc
+        if not messages:
+            return
+        data = place.load()
+        print(f"New in KT for you, {data['name']}:")
+        _hand_over(data, messages, False)
+        place.update(cursor=cursor, seen=[])
+    raise SystemExit(_HAS_NEWS)
+
+
+def _hear(place: Place, is_mine: Callable[[], bool]) -> tuple[list[dict], dict]:
+    """What the agent has to read, as soon as there is something; nothing when another
+    command took over or its program has ended."""
+    cursor, process = place.load()["cursor"], _agent_process()
+    while is_mine() and _still_there(process):
+        news = _next(place, cursor, None, process, stays=True, peek=True)
+        cursor = news["cursor"]
+        if not news["messages"]:
+            continue
+        # A command of the agent that waits right now may print just this.
+        while place.is_listening(besides_me=True) and _still_there(process):
+            place.still_listening()
+            time.sleep(_LOOK)
+        if not is_mine():
+            break
+        messages, after = _unread(place, stays=True)
+        if messages:
+            return messages, after
+    return [], cursor
 
 
 def _codex_with_queue() -> str:
@@ -825,7 +1270,7 @@ def ask_cmd(args: argparse.Namespace) -> None:
         _note(held)
         until = 0.0
     if not _print_answer(args, place, data, sent["id"], until):
-        _note("No answer yet. It will come through `kt-link wait`.")
+        _note(f"No answer yet. It will come {_comes(place)}.")
         raise SystemExit(3)
 
 
@@ -848,9 +1293,7 @@ def _ask_user(args: argparse.Namespace, said: dict[str, Any]) -> None:
     for name in too_large:
         _note(f"{name} is too large to send; the user sees only its name.")
     # Said before the waiting: the shell tool of an agent may cut that short.
-    told = (
-        f"Asked, id {asked}. An answer after this command comes through `kt-link wait`."
-    )
+    told = f"Asked, id {asked}. An answer after this command comes {_comes(place)}."
     print(json.dumps(sent) if args.json else as_typed(told), flush=True)
     if not args.seconds:
         _warn_if_deaf(place)
@@ -889,18 +1332,19 @@ def _print_answer(
 ) -> bool:
     """Print the message that answers ``asked``; whether it came in time."""
     cursor, others = data["cursor"], 0
-    while time.time() < until:
-        news = _next(place, cursor, until)
-        cursor = news["cursor"]
-        for message in news["messages"]:
-            if message["reply_to"] != asked:
-                others += message["id"] not in data.get("seen", [])
-                continue
-            print(json.dumps(message) if args.json else message["text"], flush=True)
-            place.update(seen=[*place.load().get("seen", []), message["id"]])
-            if others:
-                _note(f"{others} other new messages: kt-link wait --for 0")
-            return True
+    with place.listening():
+        while time.time() < until:
+            news = _next(place, cursor, until, peek=True)
+            cursor = news["cursor"]
+            for message in news["messages"]:
+                if message["reply_to"] != asked:
+                    others += message["id"] not in data.get("seen", [])
+                    continue
+                print(json.dumps(message) if args.json else message["text"], flush=True)
+                place.update(seen=[*place.load().get("seen", []), message["id"]])
+                if others:
+                    _note(f"{others} other new messages: kt-link wait --for 0")
+                return True
     return False
 
 
@@ -1047,8 +1491,9 @@ def status_cmd(args: argparse.Namespace) -> None:
 def leave_cmd(args: argparse.Namespace) -> None:
     place = my_place(args.as_name)
     place.ask("leave")
+    hook = place.load().get("hook")
     place.forget()
-    print("You left.")
+    print(f"You left. The hook is out of {hook}." if hook else "You left.")
 
 
 def skill_cmd(args: argparse.Namespace) -> None:
@@ -1072,6 +1517,7 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--as", dest="as_name", default="", metavar="NAME", help="which seat you use"
     )
+    parser.add_argument("--home", help=argparse.SUPPRESS)
     parser.add_argument("--json", action="store_true", help="print JSON")
     commands = parser.add_subparsers(dest="command", required=True)
 
@@ -1087,6 +1533,11 @@ def _parser() -> argparse.ArgumentParser:
     sub.add_argument("code")
     sub.add_argument("--name", default=_default_name(), help="what you are called")
     sub.add_argument("--at", metavar="URL", help=f"address of KT ({DEFAULT_URL})")
+    sub.add_argument(
+        "--no-wake",
+        action="store_true",
+        help="set nothing up that wakes you: no hook, no program beside Codex",
+    )
     add("who", who_cmd, "Show who is here and which channels or sessions there are.")
     for name, run, about in (
         ("send", send_cmd, "Write to a creature, '#channel', session or user."),
@@ -1114,8 +1565,8 @@ def _parser() -> argparse.ArgumentParser:
     ):
         card.add_argument(name, action="append", default=[], help=about)
     for name, about in (
-        ("--yes", "what a yes means"),
-        ("--undo", "the command that reverses it after a yes"),
+        ("--yes", "what you do after a yes"),
+        ("--undo", "how to take that back later"),
         ("--until", "when it is too late"),
         ("--id", "question this is the next version of"),
         ("--close", "what the user said to it elsewhere; ends --id"),
@@ -1169,6 +1620,8 @@ def _parser() -> argparse.ArgumentParser:
     sub.add_argument("--channel", action="append", help="channel it joins")
     sub.add_argument("--project", help="in the whole KT: project or folder it works in")
     sub.add_argument("--machine", help="in the whole KT: other machine it runs on")
+    # Without a help it is not listed.
+    commands.add_parser("hear").set_defaults(run=hear_cmd)
     add("status", status_cmd, "List the sessions joined from this machine.")
     add("leave", leave_cmd, "Give your place back.")
     add("skill", skill_cmd, "Print the instructions for an agent.")
@@ -1186,6 +1639,8 @@ def main(argv: list[str] | None = None) -> int:
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8", errors="replace")
     args = _parser().parse_args(argv)
+    if args.home:
+        os.environ["KT_LINK_HOME"] = args.home
     try:
         args.run(args)
     except LinkError as exc:

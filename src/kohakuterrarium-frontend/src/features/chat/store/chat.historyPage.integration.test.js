@@ -991,6 +991,30 @@ describe("paged history consumers", () => {
     })
   })
 
+  it("ends the row of a compaction that was killed, and no other", async () => {
+    const start = (id) => event(id, "compact_start", { round: 1, content: undefined })
+    const api = vi.spyOn(terrariumAPI, "getHistoryPage")
+    const compactions = () =>
+      chat.messagesByTab.root
+        .filter((row) => row.role === "compact")
+        .map((row) => (row.status === "skipped" ? row.reason : row.status))
+
+    api.mockResolvedValueOnce(page([start(20)], { compacting: true }))
+    await chat._loadHistory("root")
+    expect(compactions()).toEqual(["running"])
+    // KT was killed and is back: nothing in its session tells an end.
+    api.mockResolvedValueOnce(page([event(21, "user_message")], { compacting: false }))
+    await chat._loadHistory("root")
+    expect(compactions()).toEqual(["cancelled"])
+    api.mockResolvedValueOnce(page([start(22)], { compacting: true }))
+    await chat._loadHistory("root")
+    expect(compactions()).toEqual(["running"])
+    const end = event(23, "compact_complete", { round: 1, summary: "S", content: undefined })
+    api.mockResolvedValueOnce(page([end], { compacting: false }))
+    await chat._loadHistory("root")
+    expect(compactions()).toEqual(["done"])
+  })
+
   it("treats live job ids as authoritative and retains result-first tools across page boundaries", async () => {
     // The replayed job predates the next live-job snapshot, even within one clock tick.
     const call = event(20, "tool_call", { name: "read", call_id: "job", args: {}, ts: 1 })

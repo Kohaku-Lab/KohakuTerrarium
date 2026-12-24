@@ -24,6 +24,7 @@ from kohakuterrarium.core.agent.shutdown import (
     log_late_failure,
     spawn_stage,
 )
+from kohakuterrarium.core.agent.tools.told import record_told
 from kohakuterrarium.core.agent.turn.input import stop_input
 from kohakuterrarium.core.jobs.job import AGENT_STOPPED, JobState, JobType
 from kohakuterrarium.utils.logging import get_logger
@@ -77,11 +78,16 @@ class AgentLifecycleMixin:
         )
 
     async def interrupt_and_wait(
-        self, *, timeout: float = 10.0, send_now: bool = False, by_user: bool = True
+        self,
+        *,
+        timeout: float = 10.0,
+        send_now: bool | str = False,
+        by_user: bool = True,
     ) -> None:
         """Interrupt the captured turn and wait until its finalization releases it."""
         completion = getattr(self, "_turn_completion", None)
-        self.interrupt(send_now=send_now, by_user=by_user)
+        if not self.interrupt(send_now=send_now, by_user=by_user):
+            return
         await wait_for_turn_completion(self, completion, timeout=timeout)
 
     @property
@@ -367,13 +373,8 @@ class AgentLifecycleMixin:
 
         await self._cancel_executor_tasks(state)
         await self._cancel_subagents(state)
-        settlement_error = None
-        try:
-            await self._await_interrupt_finalizers(state)
-        except RuntimeError as exc:
-            settlement_error = exc
-            state.errors.append(exc)
-        if had_direct_jobs and settlement_error is None and not state.abandoned:
+        await self._await_interrupt_finalizers(state)
+        if had_direct_jobs and not state.abandoned:
             session_output = getattr(self, "_session_output", None)
             persist_snapshot = getattr(session_output, "on_processing_end", None)
             if callable(persist_snapshot):
@@ -532,13 +533,14 @@ class AgentLifecycleMixin:
             meta = getattr(self, "_direct_job_meta", {}).get(job_id) or {}
             tool_call_id = meta.get("tool_call_id")
             controller = getattr(self, "controller", None)
+            told = None
             if tool_call_id and controller is not None:
                 if controller.conversation.owes_tool_response(
                     tool_call_id, meta.get("announcement")
                 ):
                     metadata["tool_call_id"] = tool_call_id
                     try:
-                        controller.conversation.append(
+                        told = controller.conversation.append(
                             "tool",
                             error,
                             tool_call_id=tool_call_id,
@@ -556,6 +558,8 @@ class AgentLifecycleMixin:
                 f"[{name}] INTERRUPTED: {error}",
                 metadata=metadata,
             )
+            if told is not None:
+                record_told(self, told, jobs=[job_id])
             logger.info(
                 "Finalized in-flight job on stop",
                 job_id=job_id,
@@ -572,10 +576,6 @@ class AgentLifecycleMixin:
         if finalizers:
             labelled = {task: f"finalizer:{task.get_name()}" for task in finalizers}
             await self._join_work(state, labelled, "finalizers")
-        if getattr(self, "_interrupt_finalizer_error", None):
-            raise RuntimeError(
-                f"Interrupted job settlement failed: {self._interrupt_finalizer_error}"
-            )
 
     async def _cancel_executor_tasks(self, state: ShutdownState | None = None) -> None:
         """Request cancellation of running tool jobs once and join them."""

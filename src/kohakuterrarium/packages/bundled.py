@@ -7,24 +7,22 @@ source checkout has none.
 import json
 import shutil
 import uuid
+import zipfile
 from pathlib import Path
 
 from kohakuterrarium.errors import PackageError
 from kohakuterrarium.packages.fingerprint import fingerprint
+from kohakuterrarium.packages.installed.record import read_record, write_record
 from kohakuterrarium.packages.locations import _packages_dir, get_package_root
 from kohakuterrarium.packages.manifest import _install_python_deps, _validate_package
-from kohakuterrarium.utils.deferred import deferred
-
-_read_install_info = deferred("kohakuterrarium.packages.install:_read_install_info")
-_write_install_info = deferred("kohakuterrarium.packages.install:_write_install_info")
 
 BUNDLE = Path(__file__).resolve().parents[1] / "bundled_packages"
 
 
 def bundled(name: str) -> Path | None:
-    """The copy of package ``name`` inside this build."""
-    root = BUNDLE / name
-    return root if (root / "kohaku.yaml").is_file() else None
+    """The archive of package ``name`` inside this build."""
+    archive = BUNDLE / f"{name}.zip"
+    return archive if archive.is_file() else None
 
 
 def ensure_bundled(name: str) -> bool:
@@ -42,11 +40,12 @@ def ensure_bundled(name: str) -> bool:
     staging = target.parent / f"{name}.tmp-{uuid.uuid4().hex[:8]}"
     target.parent.mkdir(parents=True, exist_ok=True)
     try:
-        shutil.copytree(source, staging)
+        with zipfile.ZipFile(source) as archive:
+            archive.extractall(staging)
         _validate_package(staging, name)
-        _write_install_info(staging, **_origin(name), brought=fingerprint(staging))
+        write_record(staging, **_origin(name), brought=fingerprint(staging))
         staging.rename(target)
-    except OSError as error:
+    except (OSError, zipfile.BadZipFile) as error:
         shutil.rmtree(staging, ignore_errors=True)
         if get_package_root(name) is not None:
             return True
@@ -58,7 +57,7 @@ def ensure_bundled(name: str) -> bool:
 def is_as_brought(name: str) -> bool:
     """Whether ``name`` came with a build and nobody changed or replaced it. Reads its files."""
     root = get_package_root(name)
-    brought = ((_read_install_info(root) or {}) if root else {}).get("brought")
+    brought = ((read_record(root) or {}) if root else {}).get("brought")
     return bool(brought) and brought == fingerprint(root)
 
 

@@ -1,6 +1,7 @@
 """``/memory``: show and change the notes in the creature's memory."""
 
 import re
+from datetime import datetime
 
 from kohakuterrarium.builtins.command_words import Say
 from kohakuterrarium.builtins.user_commands.registry import register_user_command
@@ -13,8 +14,14 @@ from kohakuterrarium.modules.user_command.base import (
     UserCommandContext,
     UserCommandResult,
 )
-from kohakuterrarium.terrarium.creature.memory import agent_change_memory, read_memory
+from kohakuterrarium.terrarium.creature.memory import (
+    agent_change_memory,
+    agent_take_memory_over,
+    read_memory,
+)
 
+# How much of a note stands in the list of all.
+_SHOWN_CHARS = 1000
 # What a verb that moves a note does to it: the place and what to say.
 _MOVES = {
     "keep": (KEPT, "'{name}' is kept: later sessions have it too"),
@@ -43,7 +50,7 @@ class MemoryCommand(BaseUserCommand):
     aliases = ["scratchpad", "pad"]
     description = (
         "Show or change the memory: [name] | set <name> <text> | share <name> | "
-        "keep <name> | delete <name> | clear"
+        "keep <name> | delete <name> | clear | from <project>"
     )
     layer = CommandLayer.AGENT
 
@@ -76,7 +83,22 @@ class MemoryCommand(BaseUserCommand):
                     if place in left:
                         said.append(say.many(left.count(place), one, more))
                 return UserCommandResult(output="; ".join(said))
-        return _show(say, (await read_memory(context.agent))["notes"], words.strip('"'))
+        memory = await read_memory(context.agent)
+        former = (memory["kept"] or {}).get("former") or []
+        if verb == "from" and rest.strip():
+            name = rest.strip().strip('"')
+            one = next((o for o in former if name in (o["name"], o["folder"])), None)
+            if one is None:
+                return UserCommandResult(
+                    error=say("There is no former project '{name}' here", name=name)
+                )
+            memory = await agent_take_memory_over(context.agent, one["folder"])
+            former = []
+        name = "" if verb == "from" else words.strip('"')
+        shown = _show(say, memory["notes"], name)
+        if not name and (former or (memory["kept"] or {}).get("unread")):
+            shown.output += _about_files(say, former, memory["kept"]["unread"])
+        return shown
 
 
 async def _change(
@@ -112,6 +134,23 @@ async def _change(
     return UserCommandResult(output=say(done, name=name))
 
 
+def _about_files(say: Say, former: list[dict], unread: list[str]) -> str:
+    """What to know of the folder of the kept notes, behind the list of them."""
+    lines = [
+        say(
+            "{name} had {n} kept notes, and its folder is gone. If it is this project "
+            "under its former name: /memory from {name}",
+            name=one["name"],
+            n=one["notes"],
+        )
+        for one in former
+    ]
+    if unread:
+        said = "Not read, too large or no text: {files}"
+        lines.append(say(said, files=", ".join(unread)))
+    return "\n\n" + "\n".join(lines)
+
+
 def _author(say: Say, by: str) -> str:
     if by == USER:
         return say("you")
@@ -129,11 +168,21 @@ def _show(say: Say, notes: list[dict], name: str) -> UserCommandResult:
     if not notes:
         return UserCommandResult(output=say("The memory is empty"))
     parts = []
-    for note in notes:
+    # the newest last, where a terminal ends
+    for note in reversed(notes):
         who = _author(say, note["by"])
-        facts = ", ".join(
-            filter(None, ("" if note["where"] == SESSION else say(note["where"]), who))
-        )
+        shared = note["where"] != SESSION
+        day = f"{datetime.fromtimestamp(note['at']):%Y-%m-%d}" if shared else ""
+        place = say(note["where"]) if shared else ""
+        facts = ", ".join(filter(None, (place, day, who)))
         head = f"## {note['name']}{f' ({facts})' if facts else ''}"
-        parts.append(f"{head}\n{note['text']}")
+        text = note["text"]
+        if len(text) > _SHOWN_CHARS:
+            more = say(
+                "[{n} characters in all: /memory {name}]",
+                n=f"{len(text):,}",
+                name=note["name"],
+            )
+            text = f"{text[:_SHOWN_CHARS].rstrip()}...\n{more}"
+        parts.append(f"{head}\n{text}")
     return UserCommandResult(output="\n\n".join(parts))

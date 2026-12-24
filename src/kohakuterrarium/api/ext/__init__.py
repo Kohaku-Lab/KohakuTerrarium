@@ -115,7 +115,7 @@ def current_engine(
                 "message": (
                     f"This version of {package} cannot reach the creatures, because "
                     "they run in a process of their own. Update it, or choose 'In the "
-                    "server' in Settings, Creature runtime. For its author: move what "
+                    "server' in Settings, Behaviour. For its author: move what "
                     "uses the engine to the module that ui.node names."
                 ),
             },

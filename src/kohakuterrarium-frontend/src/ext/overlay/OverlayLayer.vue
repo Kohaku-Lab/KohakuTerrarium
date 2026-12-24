@@ -1,5 +1,5 @@
 <template>
-  <div class="kt-overlay-layer" data-test="overlay-layer">
+  <div class="kt-overlay-layer" data-over-all data-test="overlay-layer">
     <component v-for="overlay in controllers" :key="`controller:${overlay.key}`" :is="overlay.controller" />
     <OverlayFrame v-for="overlay in shown" :key="overlay.key" :overlay="overlay" />
   </div>

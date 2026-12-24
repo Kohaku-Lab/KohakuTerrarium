@@ -41,6 +41,7 @@ setup of a Gems offers it as well. The desktop app has **Start at login** under 
 | Set up a Gems | The **Gems** row of the sidebar → **Set up** | `/gems` says how | `kt gems new [name] --for "<what>"` |
 | See its diary and its list | Its row → **Diary**, **List** | | `kt gems diary <name>`, `kt gems work <name>` |
 | Talk to it | Its row → **Talk** | | `kt gems open <name>` |
+| See what it used in the last days | Its row, below its name: with the sessions it started | | `kt usage` for all sessions |
 | Wake it, or let it rest for today | Its row → **Wake now**, **Rest today** | | `kt gems wake <name>`, `kt gems rest <name>` |
 | Change picture, model, rhythm, times or quiet hours | Its row → **Settings** | | `kt gems set <name> <key>=<value>` |
 | Reach it from a chat app | Its row → **Settings** → **Chat apps** | | `kt gems connect <name>`, `kt gems chat <name>` |
@@ -57,7 +58,8 @@ It wakes at once. **Watch it** opens the conversation in which it works. Its fir
 says what it found and what comes next. What you write into its list, it begins within a
 minute or two. An entry of the diary opens to what that wake took: minutes, money where the
 price is known, and tokens, with those that came from the cache apart. Its sub-agents are
-counted; sessions it started count for themselves.
+counted; sessions it started count for themselves. The seven days on its page may be more than
+the entries added up, because they hold the sessions it started too.
 
 ## When a Gems wakes
 
@@ -100,8 +102,9 @@ next time).
 Besides them it has the tools of the creature it is made from.
 
 When other [machines](laboratory.md) have joined, it can start a session on one of them:
-"run the tests on gpu-box, in /srv/app". The folder is one of that machine. A creature from
-an installed package must be installed there too; the files of any other are sent along.
+"run the tests on gpu-box, in /srv/app". The folder is one of that machine. The package
+of a creature is installed there if that machine lacks it, where the account may install
+packages; the files of any other creature are sent along.
 Without your word for it, a session starts on this computer, and one of a project on
 another machine starts there.
 
@@ -154,7 +157,7 @@ An [agent from outside](symbionts.md#the-whole-kt) that manages the whole KT doe
 ## A picture of your own
 
 KT draws a Gems as one of its small dragon girls. To use your own drawing, open its row →
-**Settings** → **Picture** → **Your own** (the first step when you set one up). Choose a
+**Settings** → **Look** → **Your own** (the first step when you set one up). Choose a
 zip file with all pictures, or one picture after the other; on a phone that is easier.
 You see it act before you take it. **Download an example** on that page gives you a zip
 file that works, to replace the pictures in.

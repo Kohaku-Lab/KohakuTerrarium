@@ -16,21 +16,21 @@ a guide of its own, listed at the end.
 
 | To do | Web page, desktop app | ktui | Command line |
 |---|---|---|---|
-| Do the tutorial again, try the demo | Settings → **Setup and tutorial** → **Learn KT** | `/setup` | |
-| Light or dark theme, language | Settings → **Appearance** → **Look** | `ctrl+k` → **Appearance** | |
-| Desktop or phone layout on this device | Settings → **Appearance** → **Look** → **Layout on this device** | | |
+| Do the tutorial again, try the demo | Settings → **Learn KT** | `/setup` | |
+| Light or dark theme, language | Settings → **Appearance** | `ctrl+k` → **Appearance** | |
+| Desktop or phone layout on this device | Settings → **Appearance** → **Display** → **Layout on this device** | | |
 | Zoom and reading size | Settings → **Appearance** → **Display** | | |
-| Text size of the chat, the file tree, files, documents, each by itself | Settings → **Appearance** → **Text size of each place**, or the button at the top of the pane | | |
+| Text size of the chat, the file tree, files, documents, each by itself | Settings → **Appearance** → **Advanced** → **Text size of each place**, or the button at the top of the pane | | |
 | The figures that show what a creature is doing, their size in the chat | Settings → **Appearance** → **Pictures of creatures and Gems** | | |
-| Whether creatures hear which file is open | Settings → **Appearance** → **Files beside the chat** | | |
+| Whether creatures hear which file is open | Settings → **Behaviour** → **Tell creatures which file is open** | | |
 | Which notifications come, and with which sound | Settings → **Notifications** | `ctrl+k` → **Appearance** | |
-| How many images of the chat a Codex model gets again | Settings → **Creature runtime** → **Codex image context** | | |
-| How long KT keeps its log files | Settings → **Software** → **Log files** | `ctrl+k` → **Log files** | `kt config logs set keep_days <days>` |
-| See the folders KT uses | Settings → **Software** → **Paths** | | `kt config path` |
-| See and delete the files of deleted sessions, and old session files left after an upgrade | Settings → **Storage** | | |
-| See and delete releases and libraries KT itself no longer uses | Settings → **Storage** | | |
-| Edit a settings file by hand | Settings → **Storage** | | `kt config edit <name>` |
-| See what is open to others or runs without asking | Settings → **Check** | | |
+| How many images of the chat a Codex model gets again | Settings → **Behaviour** → **Advanced** → **How many pictures of a conversation Codex models see** | `ctrl+k` → **Pictures** | |
+| How long KT keeps its log files | Settings → **Files** → **Log files** | `ctrl+k` → **Log files** | `kt config logs set keep_days <days>` |
+| See the folders KT uses | Settings → **Files** → **Where things are** | | `kt config path` |
+| See and delete the files of deleted sessions, and old session files left after an upgrade | Settings → **Files** | | |
+| See and delete releases and libraries KT itself no longer uses | Settings → **Files** | | |
+| Edit a settings file by hand | Settings → **Files** | | `kt config edit <name>` |
+| See what is open to others or runs without asking | Settings → **Security check** | | |
 
 ## What belongs to a device, and what to KT
 
@@ -51,10 +51,19 @@ needs no such step.
 ## The pictures of creatures
 
 KT shows each creature as a small dragon girl that acts out what it does: at work,
-waiting for you, idle, asleep. A creature gets one at random and keeps it. For a
-[Gems](gems.md#a-picture-of-your-own) you choose one, or use pictures of your own. An
-axolotl beside her is a sub-agent, a fish a command in the background. Settings →
-**Appearance** → **Pictures of creatures and Gems** hides them all.
+waiting for you, idle, asleep. An axolotl beside her is a sub-agent, a fish a command in
+the background. Settings → **Appearance** → **Pictures of creatures and Gems** hides them
+all.
+
+A creature gets one at random and keeps it. To choose another, right-click the figure on
+the message box, or keep a finger on it, and pick **Change look**. The same entry is in the
+menu of the creature in the list and on its card in the graph, behind its face above the
+conversation, and on a phone on the sheet of the creature. You can also use
+[pictures of your own](gems.md#a-picture-of-your-own). The choice shows at once in every
+window and stays with the session.
+
+A creature you write starts with the same look every time when you choose one on its page
+in Studio, or with [`look:`](../reference/configuration.md#top-level-fields) in its config.
 
 ## Files
 

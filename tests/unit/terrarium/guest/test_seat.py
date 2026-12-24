@@ -169,10 +169,9 @@ class TestLeave:
         monkeypatch.setattr(seat_mod, "_LOOKS_EVERY", 0.01)
         monkeypatch.setattr(seat_mod, "LEAVES_AFTER", 0.05)
         guest = await seat(engine, ada)
-        guest.agent.begin_wait()
-        await asyncio.sleep(0.15)
-        assert seat_of(engine, "guest_1") is guest
-        guest.agent.end_wait()
+        with guest.agent.hearing.listening():
+            await asyncio.sleep(0.15)
+            assert seat_of(engine, "guest_1") is guest
         await until(lambda: seat_of(engine, "guest_1") is None)
         assert engine._dismissed_guests == set()
 

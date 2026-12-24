@@ -70,8 +70,9 @@ def _worker_of(meta: dict[str, Any]) -> str:
 # Version 15 has only words of the user as what was said first and last.
 # Version 16 has the vectors of the present history index.
 # Version 17 has the sessions that one records.
-# Version 18 finds a session by all that the user said in it.
-SCHEMA_VERSION = 18
+# Version 18 has the line of a skill in place of its instructions.
+# Version 19 has what the user said, for the lists of a terminal.
+SCHEMA_VERSION = 19
 
 
 def _present(meta: dict[str, Any]) -> list[str]:
@@ -145,7 +146,7 @@ class SessionIndexEntry:
     summary_source: str = ""
     last_user: str = ""
     last_reply: str = ""
-    # What the user said in it, for a search; no list shows it.
+    # What the user said in it; the lists of a terminal find it by that.
     said: str = ""
     turn_count: int = 0
     # Whether the primary creature's last turn ended with an error.
@@ -168,6 +169,8 @@ class SessionIndexEntry:
 
     # The sessions it records, by ``Relations.to_dict``; of a damaged file only its name.
     kin: dict[str, list[str]] = field(default_factory=dict)
+    # How far its log was looked through for what was said first (``first_said``).
+    heard: dict[str, list] = field(default_factory=dict)
 
     _search_rowid: int = 0
 
@@ -183,6 +186,7 @@ class SessionIndexEntry:
         file_size: int | None = None,
         exchange: dict | None = None,
         run: dict | None = None,
+        heard: dict[str, list] | None = None,
     ) -> "SessionIndexEntry":
         """Build an entry from loaded metadata and an optional fingerprint.
 
@@ -265,6 +269,7 @@ class SessionIndexEntry:
             questions=open_questions_in(meta),
             workers=workers_of(meta),
             kin=Relations.of(path, meta).to_dict(),
+            heard=heard or {},
         )
 
     @classmethod
@@ -358,6 +363,7 @@ class SessionIndexEntry:
             "workers",
             "damage",
             "kin",
+            "heard",
             "_search_rowid",
         ):
             if f in d:
@@ -378,7 +384,6 @@ class SessionIndexEntry:
             "summary": self.summary,
             "last_user": self.last_user,
             "last_reply": self.last_reply,
-            "said": self.said,
         }
         return {name: split_words(text) for name, text in columns.items()}
 
@@ -399,6 +404,7 @@ class SessionIndexEntry:
         d.pop("workers", None)
         d.pop("kin", None)
         d.pop("said", None)
+        d.pop("heard", None)
         d["stop_reason"] = run_state.saved_stop_reason(d)
         return d
 

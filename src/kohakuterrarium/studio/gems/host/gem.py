@@ -40,7 +40,7 @@ from kohakuterrarium.studio.manage.record.work import WorkItem
 from kohakuterrarium.studio.manage.views import Member, SessionView, sessions
 from kohakuterrarium.studio.manage.watch.watcher import Watcher
 from kohakuterrarium.terrarium.service.direct import send_direct
-from kohakuterrarium.utils.clock import Clock
+from kohakuterrarium.utils.clock import SET_BACK_S, Clock
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -94,6 +94,7 @@ class LivingGem:
             self._changed.set,
             self._saw,
         )
+        self.reach = reach
         self.session = GemSession(
             service, gem, self.desk, reach, folder.home, clock, loading
         )
@@ -160,6 +161,8 @@ class LivingGem:
         for entry in await self.watcher.read():
             self.hear(entry)
         now = self._clock.now()
+        if any(at > now + SET_BACK_S for at in self._past()):
+            self._forget_a_wrong_clock(now)
         times = [self.watcher.next_due() or now + DAY_S]
         if self._wake_task is not None and self._wake_task.done():
             self._close_wake(self._wake_task)
@@ -186,6 +189,33 @@ class LivingGem:
             return min(*times, now + self.gem.settings.longest_turn_hours * HOUR_S)
         return min(*times, cause.at)
 
+    def _past(self) -> list[float]:
+        """The times it has stored of what has happened."""
+        state, merge = self.gem.state, self.gem.settings.merge_minutes * 60
+        times = [state.last_wake, state.last_end, state.rest_from]
+        times += [state.used_until - merge]
+        times += [item.woken_until - merge for item in self.folder.work]
+        return [at for at in times if at is not None]
+
+    def _forget_a_wrong_clock(self, now: float) -> None:
+        """Count what happened while the clock was ahead as happening now.
+
+        Its next times would wait for the clock to be that far again.
+        """
+        state, settings = self.gem.state, self.gem.settings
+        logger.warning("The clock was ahead and is set back", gem=self.name)
+        if state.rest_from is not None and state.rest_from > now:
+            state.rest_from, state.rest_until = now, next_morning(settings, now)
+        if state.last_wake is not None:
+            state.last_wake = min(state.last_wake, now)
+        if state.last_end is not None:
+            state.last_end = min(state.last_end, now)
+        state.used_until = min(state.used_until, now)
+        for item in list(self.folder.work):
+            if item.woken_until > now:
+                self.folder.work.woken(item.id, now)
+        self.save()
+
     def is_busy(self) -> bool:
         """Whether a wake runs, or its creature is in a turn with the user."""
         return self._wake_task is not None or self._in_turn()
@@ -207,11 +237,12 @@ class LivingGem:
         """Let a turn run, but not for ever; the time to look again."""
         waited = self._waited_s()
         if self._busy_since is None:
-            self._busy_since, self._waited_before = now, waited
+            self._busy_since, self._waited_before = self._clock.elapsed(), waited
         # The time in which nothing could go on does not count.
-        end = self._busy_since + self.gem.settings.longest_turn_hours * HOUR_S
-        end += max(0.0, waited - self._waited_before)
-        if now < end:
+        left = self._busy_since + self.gem.settings.longest_turn_hours * HOUR_S
+        left += max(0.0, waited - self._waited_before) - self._clock.elapsed()
+        end = now + left
+        if left > 0:
             if self._wake_task is not None:
                 return end
             self._look_when_over()
@@ -303,7 +334,7 @@ class LivingGem:
             self.hear(entry)
         for entry in self._news(self.gem.state.news_seen):
             if (
-                entry["kind"] in ("ended", "failed", "interrupted")
+                entry["kind"] in ("ended", "failed", "interrupted", "cut_off")
                 and entry["path"] == session.path
                 and entry["creature"] in creatures
             ):
@@ -339,11 +370,12 @@ class LivingGem:
         if state.chosen_at is not None and state.chosen_at <= now + merge:
             state.chosen_at, state.chosen_for = None, ""
         reasons = list(dict.fromkeys(reasons)) or [cause.reason]
-        state.rest_until = None
+        state.rest_until = state.rest_from = None
         state.last_wake, state.used_until = now, now + merge
         state.news_tried = self.folder.news.last_seq
         state.open_wake = {"at": now, "reasons": reasons}
-        self._asked, self._busy_since, self._too_long = False, now, False
+        self._asked, self._too_long = False, False
+        self._busy_since = self._clock.elapsed()
         self._waited_before = self._waited_s()
         self._stopped = False
         self._called.clear()
@@ -528,6 +560,7 @@ class LivingGem:
     async def rest(self, until: float | None = None, *, end: bool = False) -> None:
         """Rest until then, else until the next morning; ``end`` stops a rest."""
         state, now = self.gem.state, self._clock.now()
+        state.rest_from = None if end or until else now
         if end:
             state.rest_until = None
         else:

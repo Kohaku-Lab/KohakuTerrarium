@@ -1,15 +1,14 @@
 """One writer at a time for the history index of a session file."""
 
-import getpass
 import hashlib
 import os
-import tempfile
 import threading
 import time
 from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.utils.file.lock import FileLock, FileLockBusy
+from kohakuterrarium.utils.file.temp import user_temp_folder
 
 # How long one write waits for another; a step holds the lock well under a second.
 WRITE_WAIT = 5.0
@@ -24,12 +23,7 @@ def _lock_file(path: str) -> Path:
     """The lock file of a session, the same for every process of one user."""
     name = os.path.normcase(os.path.realpath(path))
     digest = hashlib.sha256(name.encode("utf-8", "surrogatepass")).hexdigest()[:32]
-    try:
-        user = getpass.getuser()
-    except (KeyError, OSError, ImportError):
-        user = "user"
-    folder = f"kohakuterrarium-index-{hashlib.sha256(user.encode()).hexdigest()[:8]}"
-    return Path(tempfile.gettempdir()) / folder / f"{digest}.lock"
+    return user_temp_folder("index") / f"{digest}.lock"
 
 
 class IndexWriteLock:

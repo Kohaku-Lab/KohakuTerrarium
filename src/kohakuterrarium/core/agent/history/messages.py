@@ -4,7 +4,7 @@ Modify past messages, regenerate responses, and replay conversation branches.
 """
 
 import asyncio
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from functools import partial
 from typing import Any, TypeVar
@@ -57,6 +57,7 @@ from kohakuterrarium.core.conversation.locator import (
     is_summary_message,
     is_user_turn_message,
     joined_answer,
+    results_before,
     place_in_turn,
 )
 from kohakuterrarium.core.event_inbox import EventEnvelope
@@ -287,12 +288,18 @@ class AgentMessagesMixin:
         in_place: bool,
         source: PreparedHistorySource,
         index: int,
+        kept: Sequence[Any] = (),
     ) -> tuple[PreparedHistorySource, int]:
-        """``source`` with the finished results its messages before ``index`` await."""
-        if not needs_saved_results(self, source, index):
+        """``source`` with the finished results its messages before ``index`` await.
+
+        ``kept`` are the messages behind ``index`` that stay; what they tell of
+        a job is not told again.
+        """
+        told = feedback_jobs(kept)
+        if not needs_saved_results(self, source, index, told):
             return source, index
         return await self._prepare(
-            captured, in_place, prepare_mutation_prefix, source, index
+            captured, in_place, prepare_mutation_prefix, source, index, told=told
         )
 
     async def _prepare_changed_summary_inputs(
@@ -398,23 +405,24 @@ class AgentMessagesMixin:
         if last_user < 0:
             logger.warning("No user message to regenerate from")
             return False
+        behind = source.conversation.get_messages()[last_user + 1 :]
+        joined = list(filter(joined_answer, behind))
         source, last_user = await self._with_saved_results(
-            captured, in_place, source, last_user
+            captured, in_place, source, last_user, joined
         )
         prev_content = await self._recorded_content(captured, in_place, source)
         next_branch = self._max_branch_id_for_turn(source.turn_index) + 1
         conv = source.adopt(self, copy=False)
-        removed = conv.truncate_from(last_user + 1)
-        for message in removed:
-            if joined_answer(message):
-                conv.append_message(message)
+        conv.truncate_from(last_user + 1)
+        for message in joined:
+            conv.append_message(message)
         self._branch_id = next_branch
         question = self._move_turn_to_branch(
             conv.get_messages(), last_user, source.branch_id
         )
         logger.info(
             "Regenerating",
-            dropped=len(removed),
+            dropped=len(behind) - len(joined),
             turn_index=self._turn_index,
             branch_id=self._branch_id,
         )
@@ -436,9 +444,10 @@ class AgentMessagesMixin:
             if question is not None:
                 question.metadata["event_id"] = event_id
         opening = self._carry_opening_slips(conv.get_messages())
-        turn = conv.get_messages()[opening:]
+        messages = conv.get_messages()
+        turn = messages[opening:]
         kept_slips = self._keep_slips(turn[1:])
-        jobs = feedback_jobs(conv.get_messages())
+        jobs = feedback_jobs(messages[results_before(messages, opening) :])
         if self.session_store is not None and (
             jobs
             or len(turn) > 1

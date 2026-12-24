@@ -6,7 +6,6 @@ import shutil
 import subprocess
 import time
 import sys
-import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -19,6 +18,7 @@ from kohakuterrarium.builtins.tools.subprocess.shell_utils import (
     terminate_process_tree,
     with_note_on_failure,
 )
+from kohakuterrarium.core.tools.whole_output import new_output_file
 from kohakuterrarium.modules.tool.base import (
     BaseTool,
     ExecutionMode,
@@ -130,15 +130,7 @@ def _is_bundled_busybox(resolved_exe: str | None) -> bool:
 
 
 def _create_output_file() -> tuple[Path, Any]:
-    output_dir = Path(tempfile.gettempdir()) / "kohakuterrarium-bash"
-    output_dir.mkdir(parents=True, exist_ok=True)
-    handle = tempfile.NamedTemporaryFile(
-        mode="w+b",
-        prefix="bash_",
-        suffix=".log",
-        dir=output_dir,
-        delete=False,
-    )
+    handle = new_output_file("bash")
     return Path(handle.name), handle
 
 

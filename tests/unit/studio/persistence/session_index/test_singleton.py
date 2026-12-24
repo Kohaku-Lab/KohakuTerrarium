@@ -48,8 +48,8 @@ def test_live_hook_attaches_during_bootstrap_without_stale_overwrite(
     release = threading.Event()
     original = reconcile_mod.read_entry_from_disk
 
-    def paused_read(path):
-        entry = original(path)
+    def paused_read(path, known=None):
+        entry = original(path, known)
         captured.set()
         assert release.wait(10)
         return entry
@@ -113,8 +113,8 @@ def test_ready_lookup_does_not_wait_for_explicit_refresh(tmp_path, monkeypatch):
     release = threading.Event()
     original = reconcile_mod.read_entry_from_disk
 
-    def paused_read(path):
-        entry = original(path)
+    def paused_read(path, known=None):
+        entry = original(path, known)
         captured.set()
         assert release.wait(10)
         return entry

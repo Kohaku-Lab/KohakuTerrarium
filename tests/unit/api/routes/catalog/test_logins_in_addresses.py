@@ -11,7 +11,8 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import pytest
 import yaml
 
-from kohakuterrarium.packages import git_backend, install
+from kohakuterrarium.packages import git_backend
+from kohakuterrarium.packages.installed import record as record_of
 from kohakuterrarium.packages.marketplace import marketplace
 from kohakuterrarium.utils.logging import current_log_path
 
@@ -80,10 +81,10 @@ async def test_a_package_behind_a_login(shelf, served):
     # The update still signs in: git keeps the address for itself.
     told.append(await shelf.ask("POST", "/packages/walker/update"))
     told.append(await shelf.ask("GET", "/packages"))
-    assert install.installs_again("walker") == f"{bare}/walker.git"
+    assert record_of.installs_again("walker") == f"{bare}/walker.git"
     # A record that an older KT wrote.
     record.write_text(json.dumps({"source": source}))
-    assert install.installs_again("walker") == f"{bare}/walker.git"
+    assert record_of.installs_again("walker") == f"{bare}/walker.git"
     assert "walker.git" in _logged()
     assert "canary" not in json.dumps(told) + _logged()
 

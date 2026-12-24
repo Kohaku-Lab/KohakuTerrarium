@@ -473,8 +473,7 @@ class TestStudio:
         (helper / "config.yaml").write_text(CONFIG, "utf-8")
         app = _app()
         ann, tess = _as(app, ANN), _as(app, TESS)
-        about = {"name": "crew", "on_update": "stop", "shared": True}
-        about["linked"] = False
+        about = {"name": "crew", "on_update": "kept", "shared": True, "linked": False}
         for client, writable in ((ann, False), (tess, True)):
             opened = client.post(self.OPEN, json={"path": "@crew"}).json()
             assert opened["package"] == about | {"writable": writable}
@@ -905,6 +904,7 @@ def test_every_path_parameter_refuses_a_closed_folder(host):
         "watched": False,
         "with_unused": False,
         "unless_open": False,
+        "args": {},
     }
     open_, unused = [], set(NO_FOLDER)
     with TestClient(app):

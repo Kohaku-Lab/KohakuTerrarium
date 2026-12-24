@@ -75,6 +75,7 @@ def test_inventory_is_serializable_and_describes_commands_aliases_and_skills():
                 "source": "project",
                 "enabled": True,
                 "invocation_blocked": False,
+                "user_invocable": True,
                 "description_i18n": {},
             }
         ],

@@ -117,6 +117,9 @@ kt run @kt-biome/creatures/swe --llm anthropic/claude-sonnet-5.6 \
   the server with it.
   With `--task-background-wait inf` it is waited for too, until you stop it. Another
   command that never ends, such as one that watches files, is always waited for.
+- An input that begins with `/` is a command or skill, as in a chat:
+  `--task "/release 1.2"`. What a command says goes to stdout. In Git Bash, set
+  `MSYS_NO_PATHCONV=1`, or it turns `/release` into a path.
 - The last reply that says anything is the only thing written to stdout.
   Errors and the session hint go to stderr. The creature's configured input and default
   output are not mounted.
@@ -173,7 +176,8 @@ Behaviour:
 
 ### `kt list`
 
-List installed packages and local creatures.
+List installed packages and local creatures. A package that is behind has a line with the newer
+version and the command that brings it ([when something newer is there](../guides/packages.md#when-something-newer-is-there)).
 
 ```
 kt list [--path agents]
@@ -300,19 +304,36 @@ itself when none runs. The list never changes the exit code.
 
 A library of KT that is missing, does not fit or lacks files is named, with the one command
 that repairs this install. When more than one KT is on `PATH`, all are listed with the
-command that removes each; `kt --version` lists them too.
+command that removes each; `kt --version` lists them too. Installed packages that are behind are listed
+with `!`.
 
 ```
 kt doctor [target] [--llm NAME] [--ping] [--home-dir PATH]
 ```
 
-- `target`: a creature folder, a recipe or a package reference to build with strict checks. A
+- `target`: a creature folder, a recipe, a package or a package reference to build with strict checks. A
   key that KT does not know but that looks like one it knows, a sub-agent setting
   that means nothing, or a built-in sub-agent that KT does not have, is listed with `!` and fails nothing. So is
   a channel or a creature that a recipe names and its team does not have.
 - `--llm`: check this model instead of the default one.
 - `--ping`: also make one real, billed model call.
 - `--home-dir`: folder of the server, when it was started with one of its own (`--home-dir` or `KT_CONFIG_DIR`).
+
+### `kt validate`
+
+Check a package, a creature or a recipe before you share it, without a model.
+
+```
+kt validate [target]
+```
+
+- `target`: the folder of a package (default: the current one), of a creature or of a recipe, or a
+  reference such as `@package` or `@package/creatures/name`. It need not be installed.
+
+Each fault is one line, `file:line: what is wrong`. A line with `note:` is no fault. The exit
+code is `0` without faults, else `1`. The code of the package is imported. `kt doctor PACKAGE`
+does the same check beside those of this computer. See
+[Checking a package](../guides/packages.md#checking-a-package).
 
 ### `kt open`
 
@@ -335,7 +356,7 @@ kt link remove NAME [--session NAME | --kt] [--url URL] [--home-dir PATH]
 ```
 
 - `invite`: print the line to give to the agent. The code works once, for 10 minutes.
-- `list`: who was invited, into which session or to manage the whole KT, and when each was last seen.
+- `list`: who was invited, into which session or to manage the whole KT, and whether each listens now or since when not.
 - `remove`: take an agent out; its key stops working.
 - `--privileged`: the agent may change the whole graph, like a creature you add.
 - `--at`: the address the agent reaches this server at, when it is on another machine.
@@ -368,7 +389,7 @@ For a pip install on Windows it creates nothing and names the command to use ins
 
 ### `kt install`
 
-Install a package from the marketplace, a git URL or a local path.
+Install a package from the marketplace, a git address, a folder or a zip file, and the packages it needs.
 
 ```
 kt install <source> [-e|--editable] [--name <name>] [--no-deps]
@@ -383,13 +404,19 @@ kt install <source> [-e|--editable] [--name <name>] [--no-deps]
 `<source>` may be:
 
 - A marketplace name: `@name`, `@name@version` or `@source/name`.
-- A git URL (cloned into `~/.kohakuterrarium/packages/<name>`).
-- A local directory (copied, or linked with `-e`).
+- A git address, with `@version` behind it for a tag, branch or commit (cloned into
+  `~/.kohakuterrarium/packages/<name>`).
+- A folder (copied, or linked with `-e`).
+- A zip file, by path or web address.
+
+Ends with code 1 when the package could not be installed, or is installed but a Python
+library it needs is not.
 
 ### `kt uninstall`
 
-Remove an installed package. Without a name it lists the installed ones and says how to remove
-KohakuTerrarium itself: [`kt self-uninstall`](#kt-self-uninstall).
+Remove an installed package. Files you changed in it are kept below
+`~/.kohakuterrarium/package-changes/`. Without a name it lists the installed ones and says how to
+remove KohakuTerrarium itself: [`kt self-uninstall`](#kt-self-uninstall).
 
 ```
 kt uninstall [<name>]
@@ -397,7 +424,9 @@ kt uninstall [<name>]
 
 ### `kt update`
 
-Update one git-backed package, or all with `--all`. Skips editable and non-git packages.
+Update one package from git or the marketplace, or all with `--all`. Skips linked and
+copied ones, except for Python libraries they lack. Your own changes in it
+[stay or are kept](../guides/packages.md#files-you-changed).
 
 ```
 kt update [target] [--all]
@@ -620,10 +649,13 @@ Manage the global MCP server catalog
 (`~/.kohakuterrarium/mcp_servers.yaml`).
 
 - `list`: show file path and server inventory.
-- `add [name]`: interactive. Prompts for transport (`stdio`, `streamable_http`
+- `add [name] [command | URL | JSON]`: what the README of a server gives, such as
+  `kt config mcp add npx -y @playwright/mcp@latest` ([what it reads](../guides/mcp.md#paste-what-the-readme-gives)).
+  Without it, `kt` asks you to paste it. Enter alone asks for each field: transport (`stdio`, `streamable_http`
   or `sse`; `http` is accepted as the old name of `sse`), command, args JSON,
   env JSON, URL, headers JSON, connect timeout. An unknown transport is rejected with the list
   of choices.
+- `test <name>`: start the server once and list its tools, or say why it does not work.
 - `edit <name>`: interactive edit.
 - `delete <name>`: remove entry.
 
@@ -732,6 +764,18 @@ kt model show <name>
 
 ---
 
+## Use and cost: `kt usage`
+
+```bash
+kt usage [days]
+```
+
+What the sessions of this computer used in the last days (default 7, today included), in tokens and
+money: in total, and by day, model, purpose, creature and session. Below it stands what is left of the subscriptions
+KT is signed in to. See [Cost](../guides/cost.md).
+
+---
+
 ## History search: `kt history`
 
 `kt search` and `kt embedding` are short forms of `kt history search` and
@@ -755,7 +799,8 @@ kt embedding <session> [--provider ...] [--model ...] [--dimensions N]
 
 ### `kt history rebuild`, `kt memory rebuild`
 
-Build the search index of an offline Session again and compact its file.
+Build the search index of an offline Session again, in `.kt-search` beside it, and
+compact its file, without an index that an older version wrote into it.
 The former name `kt memory rebuild` still works.
 
 ```bash
