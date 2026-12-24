@@ -3,15 +3,16 @@
 A look is the small dragon girl that stands for a creature or a Gems and acts out what it is doing.
 `src/kohakuterrarium/looks/` says which there are and gives them out; this folder draws them.
 
-| Folder      | What is in it                                                                                                             |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `store/`    | the set (`catalog.js`, fetched after the first screen), the switch and the sizes (`shown.js`)                             |
-| `play/`     | what a figure acts (`situation.js`), when it plays which loop (`tempo.js`), how many of a crowd move at once (`stage.js`) |
-| `figure/`   | the figure itself, the face for small places, the one clock all of them move by                                           |
-| `chat/`     | the figure leaning on the composer                                                                                        |
-| `graph/`    | the figure on or in a card of the graph                                                                                   |
-| `helpers/`  | an axolotl for each sub-agent, a fish for each command in the background                                                  |
-| `pictures/` | what `scripts/looks/build.py` makes of the drawings; never edited by hand                                                 |
+| Folder      | What is in it                                                                                                                             |
+| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `store/`    | the set (`catalog.js`, fetched after the first screen), what the account has made (`madeLooks.js`), the switch and the sizes (`shown.js`) |
+| `own/`      | where a user makes one for a Gems: `useMaker.js` holds the draft, `example/` is what `scripts/looks/example.py` makes                     |
+| `play/`     | what a figure acts (`situation.js`), when it plays which loop (`tempo.js`), how many of a crowd move at once (`stage.js`)                 |
+| `figure/`   | the figure itself, the face for small places, the one clock all of them move by                                                           |
+| `chat/`     | the figure leaning on the composer                                                                                                        |
+| `graph/`    | the figure on or in a card of the graph                                                                                                   |
+| `helpers/`  | an axolotl for each sub-agent, a fish for each command in the background                                                                  |
+| `pictures/` | what `scripts/looks/build.py` makes of the drawings; never edited by hand                                                                 |
 
 ## Pictures
 
@@ -45,3 +46,11 @@ desktop app and of the VS Code extension.
   stands on the card where all of it has room, else in the card with its feet on the lower edge.
   Nothing marked `data-words` is covered; what is marked `data-soft` fades while it stands there. It
   never touches the card of another, a port or the end of a line, and is never smaller than 64 px.
+
+## Looks a user makes
+
+Their ids begin with `own-`. `src/kohakuterrarium/looks/made/` reads a zip file or single pictures, says
+what is wrong with them (`faults.py`; the page has the same codes in every language) and draws the same
+kind of pictures as those above. A look in the making is a draft on the server, so the page shows it as it
+will be. The pictures come through the API with the login of the page, one by one when they are first
+drawn. A look that is gone is shown as the plain sign until its Gems has another one.
