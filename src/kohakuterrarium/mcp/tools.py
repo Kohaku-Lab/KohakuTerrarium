@@ -9,6 +9,7 @@ from dataclasses import replace
 from typing import Any
 
 from kohakuterrarium.builtins.tool_catalog import register_builtin
+from kohakuterrarium.core.config.mcp_shapes import words_of
 from kohakuterrarium.core.mcp_registry import load_global_mcp_servers
 from kohakuterrarium.errors import MCPError, MCPToolError
 from kohakuterrarium.mcp.client import (
@@ -16,7 +17,6 @@ from kohakuterrarium.mcp.client import (
     MCPServerConfig,
     start_seconds,
 )
-from kohakuterrarium.mcp.entry.shapes import words_of
 from kohakuterrarium.mcp.listing import (
     MAX_LINE_CHARS,
     clamp_line,

@@ -7,7 +7,8 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from kohakuterrarium.api.deps import get_service, resolve_request_session_dir
-from kohakuterrarium.api.routes.persistence import open_sessions, projects, saved
+from kohakuterrarium.api.routes.persistence import projects, saved
+from kohakuterrarium.api.routes.persistence.lists import open_sessions
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.persistence.projects import (
     normalize_path,

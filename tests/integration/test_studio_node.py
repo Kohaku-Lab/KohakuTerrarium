@@ -22,7 +22,7 @@ from kohakuterrarium.computer.session import ComputerSession
 from kohakuterrarium.modules.plugin.base import BasePlugin
 from kohakuterrarium.modules.ui_owner import UICallContext
 from kohakuterrarium.session.history import paging
-from kohakuterrarium.session.parts import PART_KEY
+from kohakuterrarium.session.machines.parts import PART_KEY
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.sessions import index_hooks
 from kohakuterrarium.studio.sessions.summary.record import read_summary

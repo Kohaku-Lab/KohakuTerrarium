@@ -10,7 +10,7 @@ from kohakuterrarium.packages.installed.newer import newer_packages
 from kohakuterrarium.packages.marketplace.marketplace import list_sources
 from kohakuterrarium.packages.walk import list_packages
 from kohakuterrarium.session.files import normalize_session_stem
-from kohakuterrarium.session.machines import MIRROR_FOLDER
+from kohakuterrarium.session.machines.holder import MIRROR_FOLDER
 from kohakuterrarium.studio.chat.record import ChatRecord
 from kohakuterrarium.studio.gems.record.folder import GemFolder
 from kohakuterrarium.studio.gems.saved import gems_folder, saved_gems

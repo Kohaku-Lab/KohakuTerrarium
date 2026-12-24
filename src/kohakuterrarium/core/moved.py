@@ -21,7 +21,7 @@ _NOW = {
     ),
     "kohakuterrarium.studio.sessions.memory": "kohakuterrarium.studio.sessions.search",
     "kohakuterrarium.studio.sessions.wiring": (
-        "kohakuterrarium.studio.node.sessions.wiring"
+        "kohakuterrarium.studio.node.sessions.changing.wiring"
     ),
     **{
         f"kohakuterrarium.studio.sessions.creature.{name}": (

@@ -39,7 +39,7 @@ from kohakuterrarium.session.history.replay import (
 )
 from kohakuterrarium.session.store.cut import Cut
 from kohakuterrarium.session.store.identity import CACHE_KEY, new_conversation_id
-from kohakuterrarium.session.machines import HEARD_BY_KEY, TEAM_KEY
+from kohakuterrarium.session.machines.holder import HEARD_BY_KEY, TEAM_KEY
 from kohakuterrarium.session.run_state import LIFECYCLE_KEY, RUN_PREFIX
 from kohakuterrarium.session.store.joined.names import JOINED_KEY, MANIFEST_KEY
 from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION

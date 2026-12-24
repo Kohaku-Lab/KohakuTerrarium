@@ -10,7 +10,7 @@ from fastapi import FastAPI
 
 from kohakuterrarium.api.deps import get_service, resolve_request_session_dir
 from kohakuterrarium.api.node import take_in
-from kohakuterrarium.api.routes.persistence import open_sessions
+from kohakuterrarium.api.routes.persistence.lists import open_sessions
 from kohakuterrarium.api.routes.persistence.resume import resume
 from kohakuterrarium.api.routes.persistence.resume.absent import bring_back
 from kohakuterrarium.api.routes.sessions_v2 import active

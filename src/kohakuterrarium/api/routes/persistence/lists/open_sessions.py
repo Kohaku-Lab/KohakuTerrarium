@@ -15,8 +15,11 @@ from kohakuterrarium.api.json_response import json_response
 from kohakuterrarium.api.routes.persistence._executor import (
     run_in_persistence_executor,
 )
-from kohakuterrarium.api.routes.persistence.kept import kept_names
-from kohakuterrarium.api.routes.persistence.open_list import OpenList, open_list_of
+from kohakuterrarium.api.routes.persistence.lists.kept import kept_names
+from kohakuterrarium.api.routes.persistence.lists.open_list import (
+    OpenList,
+    open_list_of,
+)
 from kohakuterrarium.api.routes.persistence.resume.coordinator import (
     conversation_coordination_key,
     detachable,

@@ -2,7 +2,10 @@
 
 import pytest
 
-from kohakuterrarium.studio.node.sessions.wiring import list_output_wiring, wire_output
+from kohakuterrarium.studio.node.sessions.changing.wiring import (
+    list_output_wiring,
+    wire_output,
+)
 from kohakuterrarium.terrarium.graph.identity import (
     AmbiguousTargetError,
     TargetNotFoundError,

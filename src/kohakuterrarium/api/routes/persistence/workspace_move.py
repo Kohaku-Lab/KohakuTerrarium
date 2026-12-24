@@ -9,7 +9,7 @@ from pydantic import BaseModel
 
 from kohakuterrarium.api.auth import User, get_optional_user
 from kohakuterrarium.api.deps import get_service
-from kohakuterrarium.api.routes.persistence.open_sessions import (
+from kohakuterrarium.api.routes.persistence.lists.open_sessions import (
     build_open_session_rows,
     cluster_groups,
 )

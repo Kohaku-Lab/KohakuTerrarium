@@ -15,7 +15,7 @@ from kohakuterrarium.studio.editors.creature_files import state_of_files
 from kohakuterrarium.studio.editors.workspace.fs import LocalWorkspace
 from kohakuterrarium.studio.manage.targets import session_path
 from kohakuterrarium.studio.manage.unattended import mark_started
-from kohakuterrarium.studio.node.sessions.rereading import (
+from kohakuterrarium.studio.node.sessions.changing.rereading import (
     is_at_work,
     renew_prompts,
     reread_saved,

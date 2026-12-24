@@ -16,10 +16,10 @@ raising/
 
 - The files of the creature are the only truth. `look` compares them with what the trial
   took last, so a change by the page, the keeper or an editor outside KT is treated alike.
-- A changed trial is loaded again by `studio/node/sessions/rereading.py`: the session, the
+- A changed trial is loaded again by `studio/node/sessions/changing/rereading.py`: the session, the
   ids and the conversation stay. It waits until the creature has answered.
 - Files that cannot be loaded leave the last good trial running; `look` tells the fault.
-- An input that arrives during the loading waits (`studio/node/sessions/reloading.py`). A
+- An input that arrives during the loading waits (`studio/node/sessions/changing/reloading.py`). A
   chat connection ends when its creature was replaced; the client connects again.
 - After the loading the model is told once that its prompt is another one now, because its
   earlier answers in the conversation followed the old one.

@@ -16,7 +16,7 @@ from kohakuterrarium.computer.places import known
 from kohakuterrarium.computer.places.protocol import Desk
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.laboratory.adapters.terrarium.files import TerrariumFilesAdapter
-from kohakuterrarium.session.machines import given_to
+from kohakuterrarium.session.machines.holder import given_to
 from kohakuterrarium.session.path_list import PathList
 from kohakuterrarium.session.resume.staged import staged_path
 from kohakuterrarium.session.store import SessionStore

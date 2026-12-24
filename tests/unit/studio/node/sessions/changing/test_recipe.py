@@ -1,11 +1,11 @@
-"""Unit tests for :mod:`kohakuterrarium.studio.node.sessions.recipe`."""
+"""Unit tests for :mod:`kohakuterrarium.studio.node.sessions.changing.recipe`."""
 
 from types import SimpleNamespace
 
 import pytest
 
 from kohakuterrarium.errors import InvalidRequestError
-from kohakuterrarium.studio.node.sessions import recipe as recipe_merge
+from kohakuterrarium.studio.node.sessions.changing import recipe as recipe_merge
 from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.studio.sessions.registry import meta_for
 from kohakuterrarium.terrarium.recipe.identity import RecipeIdentityReservations

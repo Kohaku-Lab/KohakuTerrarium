@@ -1,9 +1,9 @@
-"""Unit tests for :mod:`kohakuterrarium.studio.node.sessions.folder`."""
+"""Unit tests for :mod:`kohakuterrarium.studio.node.sessions.changing.folder`."""
 
 import pytest
 
 from kohakuterrarium.core.config.types import AgentConfig
-from kohakuterrarium.studio.node.sessions.folder import set_folder
+from kohakuterrarium.studio.node.sessions.changing.folder import set_folder
 from kohakuterrarium.studio.sessions.registry import meta_for, session_pwd
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService

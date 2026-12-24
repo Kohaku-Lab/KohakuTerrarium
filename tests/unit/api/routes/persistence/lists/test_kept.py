@@ -1,8 +1,8 @@
-"""``api/routes/persistence/kept.py``: which rows of the list are a Gem's own."""
+"""``api/routes/persistence/lists/kept.py``: which rows of the list are a Gem's own."""
 
 import pytest
 
-from kohakuterrarium.api.routes.persistence.kept import kept_names
+from kohakuterrarium.api.routes.persistence.lists.kept import kept_names
 from kohakuterrarium.api.routes.persistence.saved import _list_via_index
 from kohakuterrarium.session.files import session_key
 from kohakuterrarium.session.readonly.view import SessionReadView

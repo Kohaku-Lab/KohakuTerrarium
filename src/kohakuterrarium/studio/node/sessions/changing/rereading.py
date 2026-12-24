@@ -13,8 +13,8 @@ from kohakuterrarium.errors import ConflictError, InvalidRequestError
 from kohakuterrarium.packages.resolve import resolve_any_path
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.identity import CACHE_KEY
+from kohakuterrarium.studio.node.sessions.changing.reloading import reloading
 from kohakuterrarium.studio.node.sessions.open_store import require_open_store
-from kohakuterrarium.studio.node.sessions.reloading import reloading
 from kohakuterrarium.studio.node.sessions.stopping import stop_session
 from kohakuterrarium.studio.persistence.resume import resume_session
 from kohakuterrarium.studio.sessions.module_defaults import session_defaults

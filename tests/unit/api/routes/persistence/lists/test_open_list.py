@@ -2,7 +2,7 @@
 
 import asyncio
 
-from kohakuterrarium.api.routes.persistence.open_list import OpenList
+from kohakuterrarium.api.routes.persistence.lists.open_list import OpenList
 
 
 def _row(name, **more):
