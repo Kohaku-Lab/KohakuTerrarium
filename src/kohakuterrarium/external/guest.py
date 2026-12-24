@@ -9,6 +9,7 @@ import time
 from collections.abc import Callable
 from typing import Any
 
+from kohakuterrarium.core.agent.turn.output_wiring import TurnEnding
 from kohakuterrarium.core.events import TriggerEvent
 from kohakuterrarium.external.assembly import ExternalCreature
 from kohakuterrarium.external.types import ExternalInput
@@ -72,18 +73,12 @@ class GuestCreature(ExternalCreature):
         )
 
     async def _emit_output_wiring(
-        self,
-        trigger_event: TriggerEvent,
-        *,
-        publish_content: bool = True,
-        failure: str = "",
+        self, trigger_event: TriggerEvent, ending: TurnEnding
     ) -> None:
         """Only what the guest tells everyone travels on its output wires."""
         context = trigger_event.context or {}
         if trigger_event.type == GUEST_SAYS and context.get("to") == TO_USER:
-            await super()._emit_output_wiring(
-                trigger_event, publish_content=publish_content, failure=failure
-            )
+            await super()._emit_output_wiring(trigger_event, ending)
 
     def announce(self) -> None:
         """Wake every waiter: something new can be read."""

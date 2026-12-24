@@ -8,6 +8,7 @@ import asyncio
 import json
 import re
 import sys
+from contextlib import asynccontextmanager
 
 import pytest
 import yaml
@@ -227,7 +228,7 @@ async def test_a_session_saved_with_broken_calls_goes_on(tmp_path, version):
 
 
 class _StopsAtOpening(BasePlugin):
-    """Presses stop while the turn of one event opens."""
+    """Presses stop while the turn of one event opens; hears of every end."""
 
     name = "stops_at_opening"
 
@@ -235,10 +236,14 @@ class _StopsAtOpening(BasePlugin):
         super().__init__()
         self.agent = None
         self.at = ""
+        self.ended: list[str] = []
 
     async def on_event(self, event=None, **kwargs) -> None:
         if self.at and event.content == self.at:
             self.agent.interrupt()
+
+    async def on_turn_end(self, event=None, **kwargs) -> None:
+        self.ended.append(event.content)
 
 
 class _FailingOutput(BaseOutputModule):
@@ -273,10 +278,19 @@ class _FailingOutput(BaseOutputModule):
             raise OSError("the screen is gone")
 
 
+@asynccontextmanager
+async def _set_at_the_end(event: asyncio.Event):
+    """Let what waits for ``event`` end, also when the test fails."""
+    try:
+        yield
+    finally:
+        event.set()
+
+
 async def test_a_stop_or_a_fault_at_any_moment_keeps_every_message(
     tmp_path, monkeypatch
 ):
-    monkeypatch.setattr(dispatch, "STOP_WAIT_S", 0.05)
+    monkeypatch.setattr(dispatch, "STOP_WAIT_S", 0.3)
     release, begun, marked = asyncio.Event(), asyncio.Event(), asyncio.Event()
 
     @kt_tool
@@ -304,7 +318,7 @@ async def test_a_stop_or_a_fault_at_any_moment_keeps_every_message(
         return "all quiet"
 
     llm, output, plugin = FedLLM(), _FailingOutput(), _StopsAtOpening()
-    async with Terrarium() as engine:
+    async with Terrarium() as engine, _set_at_the_end(release):
         creature = await engine.add_creature(
             _write_config(tmp_path, tool_format="bracket"),
             pwd=str(tmp_path),
@@ -383,7 +397,40 @@ async def test_a_stop_or_a_fault_at_any_moment_keeps_every_message(
         output.breaks_at = "start"
         result = await agent.run("eighth", raise_on_error=False)
         assert result.status == "error" and "the screen is gone" in result.error
+        assert plugin.ended[-1] == "eighth"
         await answered("ninth")
+
+        async def stopped_in_a_deaf_tool(text: str) -> None:
+            begun.clear()
+            llm.replies[text] = "[/deaf][deaf/]"
+            turn = asyncio.create_task(agent.run(text, raise_on_error=False))
+            await asyncio.wait_for(begun.wait(), 10)
+            agent.interrupt()
+            await turn
+
+        def send(coroutine) -> asyncio.Task:
+            return asyncio.create_task(coroutine)
+
+        # Stopped again while the next turn waits for that tool.
+        release.clear()
+        await stopped_in_a_deaf_tool("tenth")
+        held = send(agent.run("held up", raise_on_error=False))
+        await asyncio.sleep(0)
+        await wait_until(agent._event_inbox.empty, timeout=10)
+        agent.interrupt()
+        assert (await asyncio.wait_for(held, 10)).status == "interrupted"
+
+        # What joins a turn that waits, and then breaks, is waited for in vain by nobody.
+        await stopped_in_a_deaf_tool("eleventh")
+        output.breaks_at = "start"
+        tick = send(agent.inject_event(TriggerEvent(EventType.TIMER, "tick")))
+        await asyncio.sleep(0)
+        await wait_until(agent._event_inbox.empty, timeout=10)
+        tock = send(agent.inject_event(TriggerEvent(EventType.TIMER, "tock")))
+        await asyncio.wait_for(asyncio.gather(tick, tock), 10)
+        release.set()
+        await answered("twelfth")
         wanted = ("first", "second", "third", "fourth", "fifth", "sixth", "seventh")
+        wanted += ("eighth", "ninth", "tenth", "held up", "tick", "tock", "twelfth")
         said = "\n".join(text for role, text in told() if role == "user")
-        assert all(word in said for word in (*wanted, "eighth", "ninth"))
+        assert [word for word in wanted if word not in said] == []

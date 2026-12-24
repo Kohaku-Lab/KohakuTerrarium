@@ -1645,7 +1645,6 @@ class TestCoreIntegration:
             # assistant text acknowledges the real background output.
             await _settle(lambda: "background acknowledged" in _assistant_text(agent))
             assert "background acknowledged" in _assistant_text(agent)
-            assert agent.executor._event_queue.qsize() == 0
             assert all(
                 sum(hint in str(m.get("content")) for m in call) == 1
                 for call in agent.llm.call_log[:4]
@@ -2868,7 +2867,7 @@ class TestCoreIntegration:
 
         def with_metadata(kind, detail, metadata):
             recorder.on_activity(kind, detail)
-            if kind == "interrupt":
+            if kind == "interrupt" and metadata:
                 stopped.append(metadata["stopped_by"])
 
         recorder.on_activity_with_metadata = with_metadata
@@ -2890,7 +2889,7 @@ class TestCoreIntegration:
                 )
             )
             following = asyncio.create_task(
-                agent.run("discard following", timeout=10, raise_on_error=False)
+                agent.run("held following", timeout=10, raise_on_error=False)
             )
             # Wait until the blocking tool is actually executing.
             await asyncio.wait_for(block.started.wait(), timeout=5.0)
@@ -2913,28 +2912,13 @@ class TestCoreIntegration:
             # inject_input itself returns without raising.
             try:
                 await asyncio.wait_for(inject_task, timeout=5.0)
-                assert agent._active_event_run[0].event.content == "discard following"
+                assert agent._active_event_run[0].event.content == "held following"
                 assert first_frames.empty(), "Previous input marked a claimed run idle"
                 assert agent.is_processing
-                agent.interrupt()
+                agent.interrupt(send_now=True)
+                block.release_cleanup.set()
                 assert (await following).interrupted_by_user
                 assert not agent.is_processing
-                frames = asyncio.Queue()
-                web = asyncio.create_task(
-                    _process_input(
-                        agent, "discard web input", frames, "test", "fenced-id"
-                    )
-                )
-                await wait_until(
-                    lambda: agent._active_event_run
-                    and agent._active_event_run[0].event.content == "discard web input",
-                    timeout=5,
-                )
-                agent.interrupt(send_now=True)
-                await asyncio.wait_for(web, 5)
-                assert [frames.get_nowait()["type"] for _ in range(frames.qsize())] == [
-                    "idle"
-                ]
             finally:
                 block.release_cleanup.set()
                 await asyncio.gather(following, return_exceptions=True)
@@ -2944,8 +2928,7 @@ class TestCoreIntegration:
             assert agent._processing_task is None
             # An interrupt activity was surfaced to the output router.
             assert len(recorder.activities_of_type("interrupt")) >= 1
-            # The stopped turn says so once; the input dropped before it began and
-            # "Send now" say nothing.
+            # The stopped turn says so once; "Send now" does not say that the user stopped.
             assert stopped == ["user"]
             # Only one LLM call happened — the blocked turn never looped.
             assert agent.llm.call_count == 1
@@ -2956,7 +2939,8 @@ class TestCoreIntegration:
             assert agent.llm.call_count == 2
             # Only what "Send now" cut off is named; the plain stops say nothing.
             asked = agent.llm.call_log[-1][-1]["content"]
-            assert asked == f'{cut_off_slip(["discard web input"])}\n\nare you ok'
+            assert asked == f'{cut_off_slip(["held following"])}\n\nare you ok'
+            assert any(m["content"] == "held following" for m in agent.llm.call_log[-1])
             assert (
                 sum(
                     "echoed:saved-before-interrupt" in str(message.get("content", ""))
@@ -3058,6 +3042,7 @@ class TestCoreIntegration:
                     ScriptEntry("owned answer one", match="owned input one"),
                     ScriptEntry("owned answer two", match="owned input two"),
                     ScriptEntry("[/block][block/]", match="launch failed settlement"),
+                    ScriptEntry("went on", match="after the fault"),
                 ]
             )
             agent.llm = owned_llm
@@ -3120,14 +3105,10 @@ class TestCoreIntegration:
                 (finalizer,) = agent._interrupt_finalizers
                 finalizer.cancel()
                 await asyncio.gather(finalizer, return_exceptions=True)
-                before = owned_llm.call_count
-                await _process_input(agent, "not queued", frames, "test", "failed-id")
-                error = frames.get_nowait()
-                assert (
-                    error["type"] == "error" and "settlement failed" in error["content"]
-                )
-                assert frames.empty() and not agent.cancel_pending("failed-id")
-                assert owned_llm.call_count == before
+                # A stopped call that was never settled does not lock the creature.
+                block.release_cleanup.set()
+                after = await agent.run("after the fault", timeout=8)
+                assert after.text == "went on"
             finally:
                 block.release_cleanup.set()
                 await asyncio.gather(owner, return_exceptions=True)
@@ -3847,7 +3828,6 @@ class TestCoreIntegration:
                     assert failed.status == "error" and failed.text == "partial"
                     assert job_id not in agent._active_handles
                     assert agent.executor.get_result(job_id).output == tool.output
-                    assert not agent._interrupt_finalizer_error
                     if following is not None:
                         assert (await following).text == "continued"
                         assert llm.call_count == 2

@@ -272,10 +272,6 @@ class AgentToolsMixin(AgentRuntimeToolsMixin):
 
     def _finish_interrupt_finalizer(self, task: asyncio.Task) -> None:
         self._interrupt_finalizers.discard(task)
-        if task.cancelled():
-            self._interrupt_finalizer_error = "Interrupted job finalizer was cancelled"
-        elif task.exception() is not None:
-            self._interrupt_finalizer_error = repr(task.exception())
         self._interrupt_fence_wakeup.set()
 
     def _register_direct_job(
@@ -372,8 +368,10 @@ class AgentToolsMixin(AgentRuntimeToolsMixin):
             )
             if meta is not None and self._direct_job_meta.get(job_id) is meta:
                 result = JobResult(job_id=job_id, error=USER_STOPPED)
-                self._append_interrupted_tool_message(job_id, meta, result)
-                self._clear_direct_job_tracking(job_id)
+                try:
+                    self._append_interrupted_tool_message(job_id, meta, result)
+                finally:
+                    self._clear_direct_job_tracking(job_id)
 
     async def _ended_after_stop(self, task: asyncio.Task, meta: dict[str, Any]) -> bool:
         """Wait for ``task``; false when it goes on in spite of being stopped."""
@@ -455,6 +453,7 @@ class AgentToolsMixin(AgentRuntimeToolsMixin):
         if not getattr(result, "cancelled", False) and not getattr(
             result, "metadata", {}
         ).get("interrupted", False):
+            self._end_call(job_id, result)
             self._emit_direct_completion_activity(job_id, result)
             if (
                 call_id := meta.get("tool_call_id")
@@ -508,9 +507,12 @@ class AgentToolsMixin(AgentRuntimeToolsMixin):
             return
         tool_name = meta.get("name") or _make_job_label(job_id)[0]
         error_text = getattr(result, "error", None) or "User cancelled this job."
+        content = f"Interrupted: {error_text}"
+        if output := render_content_text(getattr(result, "output", None) or ""):
+            content += f"\n{output}"
         conversation.append(
             "tool",
-            f"Interrupted: {error_text}",
+            content,
             tool_call_id=tool_call_id,
             name=tool_name,
             metadata={"job_id": job_id, "tool_result_phase": "final"},

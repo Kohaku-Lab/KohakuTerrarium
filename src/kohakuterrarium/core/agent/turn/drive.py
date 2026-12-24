@@ -3,7 +3,6 @@
 import asyncio
 from typing import Any
 
-from kohakuterrarium.errors import TurnError
 from kohakuterrarium.core.agent.turn.budget_recovery import (
     sync_emergency_drop_conversation,
 )
@@ -194,8 +193,6 @@ class AgentDriveMixin:
             raise
         if isinstance(capture, ReplyCapture) and not capture.joined:
             self._close_reply_capture(capture)
-        if error := event.context.get("settlement_error"):
-            raise TurnError(error)
         return processed
 
     async def inject_event(self, event: TriggerEvent) -> bool:
