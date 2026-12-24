@@ -445,7 +445,9 @@ class KtuiOutput(BaseOutputModule):
                 )
             case "processing_error":
                 kind = md.get("error_type") or say("Error")
-                said = said_error(kind, str(md.get("error", rest)), "/setup")
+                said = said_error(
+                    kind, str(md.get("error", rest)), "/setup", md.get("returns_at")
+                )
                 view.render("error", ": ".join(said))
             case "interrupt":
                 view.traces.interrupted()
