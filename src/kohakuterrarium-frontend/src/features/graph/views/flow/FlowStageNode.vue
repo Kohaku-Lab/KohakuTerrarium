@@ -67,8 +67,10 @@ const SIDES = { left: Position.Left, right: Position.Right, top: Position.Top, b
 /** Side and place of a port (see model/ports.js) for its handle. */
 function placeOf(port) {
   const direction = props.data.direction
-  const at = `${PORTS.stage[port].at[direction]}px`
-  return { "data-port": port, position: SIDES[portSide("stage", port, direction)], style: direction === "down" ? { left: at } : { top: at } }
+  const { hear, take } = PORTS.stage
+  const [at, side] = [`${PORTS.stage[port].at[direction]}px`, portSide("stage", port, direction)]
+  const half = `${(take.at[direction] - hear.at[direction]) / 2 - 4}px`
+  return { "data-port": port, "data-side": side, position: SIDES[side], style: { [direction === "down" ? "left" : "top"]: at, "--kt-port-half": half } }
 }
 const frameClass = computed(() => {
   if (props.selected) return "border-iolite ring-2 ring-iolite/40"
