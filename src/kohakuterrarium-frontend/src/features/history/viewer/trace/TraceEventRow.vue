@@ -13,10 +13,12 @@
 import { computed } from "vue"
 
 import { extractTextPreview } from "@/features/chat/message/multimodal"
+import { useTokenWords } from "@/platform/cost/tokenWords"
 import { useI18n } from "@/platform/i18n/i18n"
 import { CLOCK_SECONDS, dateText } from "@/platform/time/dateText"
 
 const { t } = useI18n()
+const tokenWords = useTokenWords()
 
 const props = defineProps({
   event: { type: Object, required: true },
@@ -107,10 +109,15 @@ const tokenStr = computed(() => {
   const tin = Number(e.prompt_tokens ?? e.tokens_in ?? 0)
   const tout = Number(e.completion_tokens ?? e.tokens_out ?? 0)
   const cached = Number(e.cached_tokens ?? e.tokens_cached ?? 0)
-  if (!tin && !tout && !cached) return ""
-  const shown = { in: formatTokens(tin), out: formatTokens(tout), cached: formatTokens(cached) }
-  return t(cached ? "sessionViewer.tokens.inOutCached" : "sessionViewer.tokens.inOut", shown)
+  if (!tin && !tout && !cached) return madeText(e)
+  return tokenWords({ in: tin, cached, out: tout })
 })
+
+/** The pictures or the video an event tells of, and their size. */
+function madeText(event) {
+  const made = ["pictures", "videos"].filter((kind) => event[kind]).map((kind) => t(`cost.${kind}`, { n: event[kind] }))
+  return made.length ? [...made, event.size].filter(Boolean).join(" · ") : ""
+}
 
 const durationMs = computed(() => {
   const e = props.event
@@ -128,13 +135,6 @@ function formatTime(ts) {
   } catch {
     return String(ts)
   }
-}
-
-function formatTokens(n) {
-  const v = Number(n || 0)
-  if (v >= 1_000_000) return `${(v / 1_000_000).toFixed(1)}M`
-  if (v >= 1_000) return `${(v / 1_000).toFixed(1)}k`
-  return String(v)
 }
 
 function formatDuration(ms) {

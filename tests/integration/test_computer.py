@@ -10,12 +10,18 @@ computer made of plain values.
 
 import asyncio
 import json
+from itertools import pairwise
 
 from kohakuterrarium.computer.desks import delete_desks_of, desks_of
 from kohakuterrarium.computer.places import known
 from kohakuterrarium.computer.places.protocol import READY, Words
 from kohakuterrarium.computer.settings import save_settings
 from kohakuterrarium.computer.steps import beside, run
+from kohakuterrarium.core.conversation.old_pictures import (
+    BLOCK,
+    LEFT_OUT,
+    LOOKS_KEPT,
+)
 from kohakuterrarium.llm.base import NativeToolCall
 from kohakuterrarium.studio.node import operations
 from kohakuterrarium.terrarium import Terrarium
@@ -74,6 +80,12 @@ class Painter(ScriptedLLM):
                 ("\n".join(texts), sum(p["type"] == "image_url" for p in parts))
             )
         return found
+
+
+def _pictures(message: dict) -> list[dict]:
+    content = message["content"]
+    parts = content if isinstance(content, list) else []
+    return [part for part in parts if part["type"] == "image_url"]
 
 
 class TestComputerIntegration:
@@ -315,6 +327,24 @@ class TestComputerIntegration:
             llm, agent = again, creature.agent
             text, pictures = (await turn([("computer_look", {})]))[-1]
             assert pictures == 1 and place.desktop is before
+
+            # After many looks the old pictures leave the requests, seldom and together,
+            # so that nearly every request begins like the one before it.
+            first = len(llm.call_log)
+            await turn(*([("computer_look", {})] for _ in range(2 * BLOCK)))
+            requests = [
+                [part for message in request for part in _pictures(message)]
+                for request in llm.call_log[first:]
+            ]
+            assert max(map(len, requests)) <= BLOCK + LOOKS_KEPT
+            assert len(requests[-1]) >= LOOKS_KEPT
+            again = [now[: len(old)] != old for old, now in pairwise(requests)]
+            assert 1 <= sum(again) <= 3
+            left = sum(text.count(LEFT_OUT) for text, _ in llm.results())
+            assert left and left % BLOCK == 0
+            saved = agent.controller.conversation.snapshot_messages()
+            kept = sum(len(_pictures(message)) for message in saved)
+            assert kept == left + len(requests[-1])
         finally:
             await later.shutdown()
 

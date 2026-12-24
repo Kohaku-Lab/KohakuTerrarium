@@ -29,6 +29,7 @@ from kohakuterrarium.utils.log_files import keep_log_folder_small
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.startup_trace import mark as mark_startup
 
+keep_looking = deferred("kohakuterrarium.packages.installed.newer:keep_looking")
 bring_back = deferred("kohakuterrarium.packages.libraries.restore:bring_back")
 
 logger = get_logger(__name__)
@@ -89,6 +90,7 @@ async def _start(app: FastAPI, parts: _Parts) -> None:
         # creatures that start meanwhile wait for it
         libraries = asyncio.create_task(asyncio.to_thread(bring_back))
         parts.ends("libraries of packages", libraries)
+    parts.ends("newer packages", asyncio.create_task(keep_looking()))
     watchdog = LoopWatchdog()
     watchdog.start()
     parts.stops_with("watchdog", watchdog.stop)

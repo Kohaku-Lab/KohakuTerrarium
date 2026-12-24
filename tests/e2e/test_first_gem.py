@@ -111,7 +111,7 @@ def test_a_new_user_sets_up_a_gem_with_a_chat_app(tmp_path, browser):
             look_for_a_gem()
             part("gem-setup").wait_for()
             # They give it a picture of their own: the example of the page as it comes.
-            part("gem-look-own").tap()
+            part("look-choice-own").tap()
             page.locator("[data-test=look-file-still]").set_input_files(
                 files={"name": "me.txt", "mimeType": "image/png", "buffer": b"hello"}
             )

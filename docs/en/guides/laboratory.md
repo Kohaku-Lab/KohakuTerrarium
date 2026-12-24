@@ -25,6 +25,7 @@ To open this KT in the browser of another computer, with the creatures staying h
 | Let other machines join | Settings → **Machines** → **Let other machines join** | | `kt serve start --mode lab-host` on the first machine |
 | Join a machine | Settings → **Machines** → **Copy command** | | `kt lab-client` on the second machine |
 | Start a creature on it | **New session** → **Run on** | | |
+| Add one there to a session | **Add to session** → **Creature** | Graph page → `a` | |
 | Give it its own keys | Settings → **Providers** → **Manage on** | | `kt login` on that machine, with its `KT_CONFIG_DIR` |
 | Disconnect or block it | Settings → **Machines** → the machine's menu | | |
 | Let a blocked machine join again | Settings → **Machines** → its row → **Unblock** | | |
@@ -407,6 +408,7 @@ If you're writing a daemon / Python entry point and want to drive a
 multi-node cluster directly (no FastAPI), build the node of the host
 and the address its workers connect to, the same way the server does:
 
+<!-- kt-docs: not run: needs a connected worker -->
 ```python
 import asyncio
 
@@ -465,6 +467,7 @@ Two ways to make the path resolvable on the worker:
    to the worker's `config://recipe/` scope, and returns the
    worker-side absolute path:
 
+<!-- kt-docs: not run: needs a connected worker -->
 ```python
 from pathlib import Path
 from kohakuterrarium.studio.deploy import deploy_creature_to_node
@@ -483,6 +486,7 @@ own, so creatures that run keep theirs. Always use the path you get back.
 For inline `AgentConfig` (no folder on disk anywhere), pass the
 config object directly; it crosses the wire as a packed dict:
 
+<!-- kt-docs: not run: needs a connected worker -->
 ```python
 from kohakuterrarium.core.config.types import AgentConfig, InputConfig, OutputConfig
 
@@ -507,8 +511,11 @@ on several workers: a creature id is in use on one worker at a time, so the
 second team gets numbered ids (`coder_2`). To split one
 terrarium across multiple workers, build the topology imperatively:
 
+<!-- kt-docs: not run: needs a connected worker -->
 ```python
 # Spawn alpha on worker-1, bravo on worker-2
+alpha_cfg = AgentConfig(name="alpha", system_prompt="You write.")
+bravo_cfg = AgentConfig(name="bravo", system_prompt="You review.")
 alpha = await service.add_creature(alpha_cfg, on_node="worker-1")
 bravo = await service.add_creature(bravo_cfg, on_node="worker-2")
 

@@ -20,7 +20,7 @@ from kohakuterrarium.api.auth.scopes import Scopes
 from kohakuterrarium.api.auth.users import create_user
 from kohakuterrarium.api.deps import set_service
 from kohakuterrarium.api.ws import changes as changes_mod
-from kohakuterrarium.api.ws.changes import Kind
+from kohakuterrarium.api.ws.changes import Caller, Kind
 from kohakuterrarium.terrarium.multi_node.own.directory import OwnDirectory
 from kohakuterrarium.utils.file.look import once
 
@@ -350,7 +350,7 @@ async def test_readings_of_one_beat_share_one_look_and_the_next_beat_looks_again
         return 0
 
     monkeypatch.setattr(changes_mod, "KINDS", {"a": Kind(read), "b": Kind(read)})
-    watch = changes_mod.Watch(None, lambda: None)
+    watch = changes_mod.Watch(Caller(None, None, None, ()), lambda: None)
     watch.choose(["a", "b"])
     await watch.settle()
     assert answers == [1, 1]

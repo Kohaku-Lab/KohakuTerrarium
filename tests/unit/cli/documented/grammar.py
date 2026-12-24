@@ -95,6 +95,8 @@ def _walk(parser: argparse.ArgumentParser, words: list[str]) -> str:
             continue
         known = subcommands(parser)
         if not known:
+            if any(a.nargs == argparse.REMAINDER for a in parser._actions):
+                return ""  # the rest of the line is somebody else's command
             continue
         if _OPEN_ENDED.search(word):
             return ""

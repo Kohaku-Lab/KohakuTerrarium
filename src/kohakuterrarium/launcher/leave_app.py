@@ -1,7 +1,7 @@
 """What the Windows installers run before they remove the app: ``pythonw -I leave_app.py``.
 
 KT then ends its server and removes what it downloaded and what it added to this computer;
-sessions and settings stay.
+sessions and settings stay. Words after the file are run as a ``kt`` command instead.
 """
 
 import os
@@ -23,8 +23,9 @@ def main() -> int:
         "KT_PYTHON": str(python),
         "KT_LAUNCHER_TERMINAL": "1",
     }
+    words = sys.argv[1:] or ["self-uninstall", "--yes"]
     return subprocess.call(
-        [python, "-m", "kohakuterrarium.launcher", "self-uninstall", "--yes"],
+        [python, "-m", "kohakuterrarium.launcher", *words],
         env={**os.environ, **app},
         cwd=Path.home(),
         stdin=subprocess.DEVNULL,

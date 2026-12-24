@@ -2,23 +2,18 @@
 
 import asyncio
 import inspect
-import re
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 from urllib.parse import urlsplit
 
+from kohakuterrarium.core.config.secrets.fields import names_secret
 from kohakuterrarium.errors import InvalidRequestError
 
 DEFAULT = "default"
 YES = frozenset({"on", "true", "yes", "1"})
 NO = frozenset({"off", "false", "no", "0"})
 _LONGEST = 200
-# "max_tokens" counts words; "bot_tokens" are keys.
-_SECRET = re.compile(
-    r"secret|passw|credential|api_?key|token(?!s)|(?:access|auth|bot|refresh)_?tokens",
-    re.IGNORECASE,
-)
 
 
 @dataclass(frozen=True)
@@ -150,11 +145,6 @@ def said(value: Any) -> str:
         value = ", ".join(value) or "none"
     text = " ".join(str(value).split())
     return text if len(text) <= _LONGEST else text[:_LONGEST] + "…"
-
-
-def names_secret(name: str) -> bool:
-    """Whether a value of this name holds a key, a token or a password."""
-    return _SECRET.search(name) is not None
 
 
 def address_of(url: str) -> str:

@@ -3,6 +3,9 @@
 GEMS_TOPIC = "gems"
 GEMS_DOC = """# canvas:gems
 
+A report starts with `kg-point`: the number that decides, large, and its change drawn
+(see "The point of a report").
+
 Kohaku Gems, the look of KT, for a page. Take it when the user named no look of
 their own; what they ask for always wins, and a page may have a character of its
 own (a game, an invitation).
@@ -91,7 +94,11 @@ wide `kg-page`, in the place of its header.
 `b` is the number that decides, short; `h1` the sentence somebody repeats to a neighbour. In
 the drawing a line is before and the fill is now, from zero, in percent of the largest of all;
 `on` is the one it is about, up to five beside each other. Without a before leave `--was` and
-its `small` away. All else goes into `kg-below`, smaller, beside each other where there is room.
+its `small` away. The big number and the drawing show the same thing: who reads 41 % finds
+41 % in the drawing. A number corrected for something is drawn
+corrected too, or it stands below. What is missing or only estimated stands in the `p`
+beside the number, not further down. All else goes into `kg-below`, smaller, beside each
+other where there is room.
 
 ## Your own drawing
 

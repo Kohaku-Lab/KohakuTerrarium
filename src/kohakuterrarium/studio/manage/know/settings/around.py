@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
+from kohakuterrarium.packages.installed.newer import newer_packages
 from kohakuterrarium.packages.marketplace.marketplace import list_sources
 from kohakuterrarium.packages.walk import list_packages
 from kohakuterrarium.session.files import normalize_session_stem
@@ -50,10 +51,13 @@ def _packages(here: Here) -> str:
 
 
 def _what_packages_bring(here: Here) -> list[str]:
-    lines = []
-    for row in list_packages():
+    lines, packages = [], list_packages()
+    newer = newer_packages(packages)
+    for row in packages:
         about = " ".join(str(row["description"] or "").split())[:LINE]
-        lines.append(f"{row['name']} {row['version']}: {about}")
+        ahead = newer.get(row["name"])
+        out = f" ({ahead.version or 'a newer state'} is out)" if ahead else ""
+        lines.append(f"{row['name']} {row['version']}{out}: {about}")
         for kind, word in KINDS.items():
             names = [_name(one) for one in row.get(kind) or ()]
             if names:

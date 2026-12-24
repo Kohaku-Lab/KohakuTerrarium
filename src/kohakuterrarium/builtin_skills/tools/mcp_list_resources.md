@@ -15,7 +15,7 @@ Lists the resources and resource templates a connected MCP server exposes.
 | --- | --- | --- | --- |
 | server | string | yes | Connected server name |
 | offset | integer | no | Pagination offset (default 0) |
-| limit | integer | no | Page size (default 10, max 50) |
+| limit | integer | no | Page size (default 50, max 200) |
 
 ## Behavior
 

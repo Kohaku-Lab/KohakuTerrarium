@@ -29,6 +29,7 @@ from kohakuterrarium.llm.profiles.resolve import (
 )
 from kohakuterrarium.llm.recovery.refusal import stated_refusal
 from kohakuterrarium.package_check import check, is_package
+from kohakuterrarium.packages.installed.newer import look, newer_packages
 from kohakuterrarium.packages.libraries.restore import bring_back
 from kohakuterrarium.packages.locations import missing_links, shown_name
 from kohakuterrarium.packages.resolve import link_missing, resolve_any_path
@@ -44,6 +45,8 @@ from kohakuterrarium.utils.install.trouble import fault_lines, repair_lines
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
+
+LOOK_SECONDS = 20.0
 
 # Their libraries are built per system: one made for a newer system fails to load.
 COMPILED_PACKAGES = (
@@ -105,6 +108,18 @@ def _package_libraries() -> None:
     """Install what the packages lack; name the packages that still lack something."""
     if failed := bring_back(again=True):
         raise PackageError("; ".join(f"{name}: {why}" for name, why in failed.items()))
+
+
+def _packages_behind() -> list[str]:
+    """A line for every installed package that is behind."""
+    try:
+        asyncio.run(asyncio.wait_for(look(), LOOK_SECONDS))
+    except Exception as error:  # Nobody answers: what is known already is told.
+        logger.debug("nobody told which packages are behind", error=str(error))
+    return [
+        f"{name}: {say(newer.sentence, version=newer.version, command=newer.command)}"
+        for name, newer in newer_packages().items()
+    ]
 
 
 def _package_backend_type(selector: str | None) -> str:
@@ -253,6 +268,8 @@ def doctor_cli(
     for warning in warnings:
         print(f" ! {told(warning, WORDS, say)}")
     for line in in_package:
+        print(f" ! {line}")
+    for line in _packages_behind():
         print(f" ! {line}")
 
     if several := several_lines():

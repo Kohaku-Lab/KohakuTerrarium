@@ -179,9 +179,8 @@ export function useSavedSessions(tab, { endless = false, place = null } = {}) {
   }
 
   useListInStep(sessions, (held) => {
-    if (!held) return
-    total.value = Math.max(0, total.value - 1)
-    read.value = Math.max(0, read.value - 1)
+    total.value = Math.max(0, total.value - held)
+    read.value = Math.max(0, read.value - held)
   })
   useComingBack(rows, () => fetchSessions(false, true))
   useServerChanged(["returns"], () => fetchSessions(false, true))
@@ -294,10 +293,11 @@ export function useSavedSessions(tab, { endless = false, place = null } = {}) {
   )
 
   /** Read the list again; the deleted rows go at once. */
-  function fetchWithout(gone) {
+  async function fetchWithout(gone) {
     const names = new Set(gone.map((row) => row.key))
     sessions.value = sessions.value.filter((session) => !names.has(session.name))
-    return fetchSessions(true)
+    await fetchSessions(true)
+    if (!endless && !rows.value.length && offset.value) await page(-1)
   }
 
   async function importFile() {

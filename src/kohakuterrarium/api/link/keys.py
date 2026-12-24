@@ -162,9 +162,11 @@ class LinkKeys:
                 (name, graph_id, session_name, guest_id),
             )
 
-    def forget(self, guest_id: str) -> None:
+    def forget(self, *guest_ids: str) -> None:
         with self._open() as conn:
-            conn.execute("DELETE FROM links WHERE guest_id = ?", (guest_id,))
+            conn.executemany(
+                "DELETE FROM links WHERE guest_id = ?", [(one,) for one in guest_ids]
+            )
 
     def of_whole_kt(self, owners: Collection[int | None] = (None,)) -> list[Link]:
         """Who manages the whole KT of ``owners``, and the invitations still open."""
@@ -175,10 +177,18 @@ class LinkKeys:
         graph_id: str,
         session_name: str,
         owners: Collection[int | None] = (None,),
+        known: Collection[str] = (),
     ) -> list[Link]:
-        """The guests ``owners`` have in a session and the invitations still open."""
-        of_it = "(graph_id = ? OR (session_name != '' AND session_name = ?))"
-        return self._of(owners, of_it, graph_id, session_name)
+        """The guests ``owners`` have in a session and the invitations still open.
+
+        ``known`` are guests that the session itself names; a merge gave it another name.
+        """
+        marks = ", ".join("?" * len(known))
+        of_it = (
+            "(graph_id = ? OR (session_name != '' AND session_name = ?) "
+            f"OR guest_id IN ({marks}))"
+        )
+        return self._of(owners, of_it, graph_id, session_name, *known)
 
     def _of(
         self, owners: Collection[int | None], where: str, *values: str

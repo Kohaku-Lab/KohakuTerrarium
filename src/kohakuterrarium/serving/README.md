@@ -8,9 +8,7 @@ The runtime path is:
 - `Studio` (`kohakuterrarium.studio`) owns catalog, identity, active sessions,
   saved-session persistence, attach policy, and editor workflows.
 - `api/`, `cli/`, the web dashboard, and the desktop app delegate those concerns
-  to Studio/Terrarium; there is no separate service manager. The old
-  `AgentSession` / `KohakuManager` wrappers have been deleted; use
-  `Agent.build`, `Creature.chat()`, or Studio session modules instead.
+  to Studio/Terrarium; there is no separate service manager.
 
 `serving/` remains for launch glue only.
 
@@ -25,6 +23,9 @@ The runtime path is:
 | `interpreter.py`     | GIL switch interval and garbage-collection thresholds of the server processes.                    |
 | `process_metrics.py` | Process-wide metrics aggregator: the canonical subscriber to the metrics hook.                    |
 | `at_login/`          | Workers and the KT server that start when their user logs in: what Windows and macOS start (`entries.py`), one worker's start (`worker.py`), the server's (`server.py`), the worker of this process (`here.py`), and the program that keeps it running, copied into the worker's folder (`keeper.py`). |
+| `mcp.py` | The process of `kt mcp-serve` and its supervision. |
+| `node/` | The process that runs the creatures of this computer beside the web server. |
+| `tunnel/` | Tunnel programs that lead a public address to the guarded entrance of `api/remote_access/`. |
 | `running_server.py`  | How this server was started, and with that the switch of its start at login on the web page.       |
 | `loop_watchdog.py`   | Logs where the event loop thread is when the loop stops responding.                               |
 | `events.py`          | Legacy serving event dataclasses for older transport-facing code.                                  |

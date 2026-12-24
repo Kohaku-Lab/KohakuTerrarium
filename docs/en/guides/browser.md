@@ -139,7 +139,7 @@ from kohakuterrarium import Agent
 from kohakuterrarium.builtins.plugins.browser.plugin import BrowserPlugin
 
 agent = await Agent.build(
-    "path/to/creature",
+    "@kt-biome/creatures/general",
     plugins=[BrowserPlugin(options={"headless": False})],
 )
 ```
