@@ -158,7 +158,7 @@ Upstream model recovery uses transient `type: "model_recovery"` frames with
 `session_info.model_recovery` field carries the current snapshot on local and
 remote attach. `features/chat/store/recovery.js` rejects stale request/sequence markers and
 clears at turn end; the chat store gates display by the viewed branch. These
-frames are excluded from the event replay ring and session transcript. They
+frames are excluded from the session transcript. They
 describe the model connection, independently of the browser's `wsStatus`.
 
 ### Logs (`/ws/logs`)

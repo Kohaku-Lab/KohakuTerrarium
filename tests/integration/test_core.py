@@ -29,7 +29,6 @@ import copy
 import json
 import re
 import time
-from collections import deque
 from contextlib import closing
 from pathlib import Path
 from typing import Callable
@@ -2240,7 +2239,7 @@ class TestCoreIntegration:
             # budget's walltime counts model time only.
             monkeypatch.setattr(agent.output_router, "emit_and_wait", real_ask)
             frames: asyncio.Queue = asyncio.Queue()
-            web = StreamOutput("solo", frames, deque(maxlen=200), agent=agent)
+            web = StreamOutput("solo", frames, agent=agent)
             agent.output_router.add_secondary(web)
             patient_cfg = SubAgentConfig(
                 name="patient",

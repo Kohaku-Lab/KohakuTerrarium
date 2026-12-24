@@ -434,7 +434,7 @@ async def test_a_save_that_fails_is_told_at_once_and_tried_again(tmp_path):
                 "BEGIN SELECT RAISE(ABORT, 'the disk is full'); END"
             )
             frames = asyncio.Queue()
-            page = StreamOutput("alice", frames, [], agent=creature.agent)
+            page = StreamOutput("alice", frames, agent=creature.agent)
             creature.agent.output_router.add_secondary(page)
             for words in ("not saved", "nor this"):
                 assert (await creature.agent.run(words)).ok
