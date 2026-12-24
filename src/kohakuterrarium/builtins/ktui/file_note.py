@@ -52,6 +52,16 @@ def file_note_line(note: Mapping[str, Any]) -> str:
             said = [" ".join(_away(note))]
         case "answering":
             said = [" ".join(_answering(note))]
+        case "goes_on_here":
+            said = [
+                say(
+                    "This session was on {machine} and goes on here now. What is still "
+                    "done on {machine} comes in as a branch once it is connected again. "
+                    "To work with it on {machine}, open it in the app or on the page of "
+                    "KT.",
+                    machine=note["machine"],
+                )
+            ]
         case "damaged" if note.get("from_old"):
             said = [
                 say(

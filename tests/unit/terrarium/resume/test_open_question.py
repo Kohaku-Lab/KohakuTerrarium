@@ -42,13 +42,19 @@ async def _copy(tmp_path, *, node="desk", ended=False, lifecycle=LIVE, noted=Non
     return path
 
 
+def _was_on(events):
+    """The machines on which the session was running, by the line about that."""
+    return [e["machine"] for e in events if e.get("kind") == "goes_on_here"]
+
+
 def _drawn(agent, events):
     """What ktui draws, and the lines of the terminals that write English."""
     view = _View()
     replay(view, events, dividers=False)
     lines = [call[1] for call in view.rendered if call[0] == "open_question"]
     rows = selected_history(agent, events)
-    return lines, [file_note_text(e) for e in rows if e["type"] == "file_note"]
+    notes = [e for e in rows if e.get("kind") == "answering"]
+    return lines, [file_note_text(e) for e in notes]
 
 
 async def test_a_resumed_copy_names_the_machine_until_something_is_said(tmp_path):
@@ -59,6 +65,7 @@ async def test_a_resumed_copy_names_the_machine_until_something_is_said(tmp_path
     async with engine:
         [creature] = engine.list_creatures()
         agent = creature.agent
+        assert _was_on(agent._pending_resume_events) == ["desk"]
         for [line] in _drawn(agent, agent._pending_resume_events):
             assert "desk" in line and "/regen" in line
         await agent.regenerate_last_response()
@@ -76,13 +83,14 @@ async def test_a_machine_that_only_passed_it_on_was_not_answering(tmp_path):
 
 
 @pytest.mark.parametrize(
-    "case",
-    [{"ended": True}, {"lifecycle": CLOSED}, {"node": "_host"}],
+    "case, was_on",
+    [({"ended": True}, ["desk"]), ({"lifecycle": CLOSED}, []), ({"node": "_host"}, [])],
     ids=["answered", "closed by the user", "of this computer"],
 )
-async def test_a_question_nobody_was_cut_off_at_has_no_line(tmp_path, case):
+async def test_a_question_nobody_was_cut_off_at_has_no_line(tmp_path, case, was_on):
     path = await _copy(tmp_path, **case)
     async with await Terrarium.resume(path, llm=ScriptedLLM(["ok"])) as engine:
         [creature] = engine.list_creatures()
         events = creature.agent._pending_resume_events
         assert events and _drawn(creature.agent, events) == ([], [])
+        assert _was_on(events) == was_on

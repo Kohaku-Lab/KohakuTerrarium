@@ -19,6 +19,7 @@ from kohakuterrarium.errors import SessionNotResumableError
 from kohakuterrarium.builtins.inputs.none import NoneInput
 from kohakuterrarium.builtins.outputs.none import NoneOutput, leave_terminal
 from kohakuterrarium.core.config.serde import pack_agent_config
+from kohakuterrarium.session.file_note import GOES_ON_HERE
 from kohakuterrarium.session.last_run import leave_open_turns
 from kohakuterrarium.session.machines import (
     HOST_NODE,
@@ -41,6 +42,7 @@ from kohakuterrarium.session.resume.resume import (
     detect_session_type,
     preflight_legacy_workspace,
 )
+from kohakuterrarium.session.repair.note import add_file_note
 from kohakuterrarium.session.resume.async_flow import (
     inject_saved_state_async,
     resume_agent_async,
@@ -199,7 +201,8 @@ async def resume_new_engine(
         if from_worker:
             store = engine._session_stores[graph_id]
             await store.run(_take_over, store, ends)
-            await _note_unanswered(engine, store, cut)
+            if cut:
+                await _note_what_is_there(engine, store, cut)
         engine._runtime_prompt.attach()
     except BaseException:
         await engine.shutdown()
@@ -213,12 +216,20 @@ def _take_over(store: SessionStore, ends: Mapping[str, int] | None) -> None:
     store.meta.pop(LIFECYCLE_KEY, None)
 
 
-async def _note_unanswered(
+async def _note_what_is_there(
     engine: "Terrarium", store: SessionStore, cut: Mapping[str, Any]
 ) -> None:
-    """Note the questions left open, also for the terminal that shows the history next."""
-    noted = await store.run(note_unanswered, store, **cut) if cut else ()
-    for creature in engine.list_creatures():
+    """Note where the session was running, and the questions left open there.
+
+    The terminal that shows the history next shows the notes too.
+    """
+    creatures = sorted(engine.list_creatures(), key=lambda one: not one.is_privileged)
+    noted = {record_key(one) for one in creatures[:1]}
+    for name in noted:
+        there = partial(add_file_note, agent=name, machine=cut["machine"])
+        await store.run(there, store, GOES_ON_HERE)
+    noted.update(await store.run(note_unanswered, store, **cut))
+    for creature in creatures:
         name = record_key(creature)
         if name in noted:
             creature.agent._defer_resume_events(
