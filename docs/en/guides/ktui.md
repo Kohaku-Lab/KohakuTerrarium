@@ -98,7 +98,7 @@ lesson you go on to opens as well.
 
 Every creature has a conversation, a draft and a queue of its own.
 
-- `alt+↑` and `alt+↓` step through the conversations, channels included. `/focus <name>` goes to one.
+- `alt+↑` and `alt+↓` step through the conversations, channels included. `/focus <name>` goes to a creature.
 - `@name message` sends one message to another creature and keeps you where you are.
 - In a channel, what you write is sent to it as `human`.
 - `ctrl+b` lists creatures, sub-agents, jobs and approvals.

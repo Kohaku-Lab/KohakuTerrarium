@@ -25,6 +25,7 @@ from kohakuterrarium.api.routes.persistence.resume.absent import (
     who_returns,
     without_ended,
 )
+from kohakuterrarium.api.routes.persistence.resume.managers import opens_for_managers
 from kohakuterrarium.api.routes.persistence.resume.artifacts import bringing_pictures
 from kohakuterrarium.api.routes.persistence.resume.cluster_compensation import (
     record_before,
@@ -620,6 +621,27 @@ def _without(
             images.get(sid) or req.image_repair_confirmation
         )
     return req.model_copy(update=changes)
+
+
+@opens_for_managers
+async def _open_for_manager(
+    service: TerrariumService, path: Path, node: str | None, work: WorkFolders
+) -> None:
+    """Resume a saved session on ``node``, or with its team where that was."""
+    session_dir = service.mirror.folder.parent
+    path = await asyncio.to_thread(canonical_resume_path, path, session_dir)
+    await when_open(
+        lambda: _resume_session(
+            normalize_session_stem(path),
+            object(),
+            ResumeRequest(on_node=node),
+            path,
+            session_dir,
+            lambda: service,
+            work,
+            service,
+        )
+    )
 
 
 @rejoins_teams

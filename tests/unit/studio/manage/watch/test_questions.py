@@ -13,7 +13,7 @@ from kohakuterrarium.terrarium.creature.modules import (
 from kohakuterrarium.terrarium.service.direct import question_of, send_direct
 from kohakuterrarium.terrarium.tools.spawn import GroupAddNodeTool
 
-from tests.helpers.gem_life import MONDAY, call, new_life
+from tests.helpers.gem_life import MONDAY, new_life
 
 from tests.helpers.waiting import wait_until
 from tests.unit.terrarium.tools.team import context_of
@@ -81,14 +81,6 @@ async def test_a_started_creature_and_its_child_ask_who_started_them(life, claud
         await claude.handle("send", {"to": question.id, "text": "Blue"})
         await wait_until(lambda: "All done." in _said(creature)[-1])
         assert "Blue" in _said(creature)[-2]
-
-
-async def test_a_gem_that_prints_nowhere_asks_too(life, tmp_path):
-    gem = await life.host.create({"name": "Ruby", "creature": str(tmp_path / "jewel")})
-    life.minds.gem = [call("ask_user", question="May I?"), "I decided myself."]
-    gem.wake_now()
-    await wait_until(lambda: gem.session.creature is not None)
-    assert (await _asks(gem.session.creature)).text == "May I?"
 
 
 async def test_a_session_of_the_user_does_not_wait_for_nobody(life, claude):

@@ -1,4 +1,4 @@
-"""Path hints remain stable while a user turn runs its tool continuations."""
+"""Path hints stand beside the user's message and leave the requests before it alone."""
 
 import asyncio
 from copy import deepcopy
@@ -9,11 +9,12 @@ import pytest
 from kohakuterrarium.builtins.user_commands.clear import ClearCommand
 from kohakuterrarium.core.agent import Agent
 from kohakuterrarium.core.config.types import AgentConfig
-from kohakuterrarium.core.events import TriggerEvent, create_user_input_event
+from kohakuterrarium.core.events import TriggerEvent
 from kohakuterrarium.llm.openai.provider import OpenAIProvider
 from kohakuterrarium.llm.responses.ws import ResponsesWSSession
 from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
 from kohakuterrarium.modules.user_command.base import UserCommandContext
+from kohakuterrarium.skills.hints import inject_skill_path_hint
 from kohakuterrarium.skills.paths import SkillPathScanner
 from kohakuterrarium.skills.registry import Skill, SkillRegistry
 from kohakuterrarium.testing.llm import ScriptedLLM
@@ -44,27 +45,41 @@ async def agent(tmp_path):
         await agent.stop()
 
 
-async def test_every_word_of_the_user_brings_the_guidance_of_now(agent):
-    llm, skill = agent.llm, agent.skills.get("inspect")
-    await agent.run("Original user")
-    assert "Inspect Python files" in str(llm.last_messages)
-    skill.description = "Changed guidance"
-    await agent.regenerate_last_response()
-    assert "Changed guidance" in str(llm.last_messages)
-    skill.description = "Folded user guidance"
+async def test_a_hint_is_read_once_and_again_only_when_it_changed(agent):
+    def newest():
+        return str(agent.llm.last_messages[-1]["content"])
+
+    await agent.run("first")
+    assert "**inspect**" in newest() and newest().endswith("first")
+    await agent.run("second")
+    assert newest() == "second"
+    agent.skills.get("inspect").description = "Changed guidance"
+    await agent.run("third")
+    assert "Changed guidance" in newest()
+    agent.skills.disable("inspect")
+    await agent.run("fourth")
+    assert newest() == "fourth"
+    # A hint that waits goes when nothing matches any more.
+    agent.skills.enable("inspect")
+    agent.skills.get("inspect").description = "Waiting guidance"
+    inject_skill_path_hint(agent)
+    agent.skills.disable("inspect")
+    await agent.run("fifth")
+    assert newest() == "fifth"
+
+
+async def test_background_work_brings_no_hint_and_a_user_beside_it_does(agent):
     background = TriggerEvent(type="tool_complete", content="done")
-    await agent._begin_batch([background, create_user_input_event("new user")])
-    assert "Folded user guidance" in agent.controller._skill_path_hint
-
-
-async def test_clear_command_removes_hint_before_background_round(agent):
-    await agent.run("Original user")
+    await agent._begin_batch([background])
+    await agent._process_event(TriggerEvent(type="trigger", content="Background"))
+    assert "## Skill Context" not in str(agent.llm.last_messages)
+    await agent.run("A user")
     assert "## Skill Context" in str(agent.llm.last_messages)
+    # What was cleared away can be told again.
     result = await ClearCommand().execute("--force", UserCommandContext(agent=agent))
     assert result.error is None
-    await agent.inject_event(TriggerEvent(type="trigger", content="Background"))
-    assert "Background" in str(agent.llm.last_messages)
-    assert "## Skill Context" not in str(agent.llm.last_messages)
+    await agent.run("Another")
+    assert "## Skill Context" in str(agent.llm.last_messages[-1])
 
 
 class _Connection:
@@ -156,17 +171,13 @@ async def test_native_tool_continuations_keep_hint_and_send_only_delta(tmp_path)
                 "function_call_output"
             ]
             assert request["input"][0]["call_id"] == f"call_{n}"
-        # A new user turn refreshes changed guidance, requiring one full send.
+        # Changed guidance comes with the next message, which is all that is sent.
         await agent.run("Follow up")
-        assert "previous_response_id" not in connection.sent[3]
-        assert "Changed between tool calls" in str(connection.sent[3]["input"][0])
+        assert connection.sent[3]["previous_response_id"] == "response_3"
+        assert "Changed between tool calls" in str(connection.sent[3]["input"])
         await agent.run("Unchanged guidance")
         assert connection.sent[4]["previous_response_id"] == "response_4"
-        # Disabling the matched skill clears its snapshot on the next user turn.
-        agent.skills.disable("inspect")
-        await agent.run("No skill hint")
-        assert "previous_response_id" not in connection.sent[5]
-        assert "## Skill Context" not in str(connection.sent[5]["input"])
+        assert "## Skill Context" not in str(connection.sent[4]["input"])
     finally:
         await agent.stop()
         await provider.close()
@@ -199,16 +210,16 @@ async def test_next_user_refreshes_hint_after_error_or_cancellation(tmp_path, ca
     await agent.start()
     try:
         turn = asyncio.create_task(agent.run("First", raise_on_error=False))
-        await asyncio.wait_for(llm.started.wait(), 10)
+        await asyncio.wait_for(llm.started.wait(), 2)
         agent.skills.disable("inspect")
         if cancel:
             await agent.interrupt_and_wait()
         else:
             llm.release.set()
-        first = await asyncio.wait_for(turn, 10)
+        first = await asyncio.wait_for(turn, 2)
         assert first.status == ("interrupted" if cancel else "error")
         assert (await agent.run("Next user")).text == "Done"
-        assert "## Skill Context" not in str(llm.last_messages)
+        assert "## Skill Context" not in str(llm.last_messages[-1])
     finally:
         llm.release.set()
         await agent.stop()

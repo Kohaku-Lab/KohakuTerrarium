@@ -314,15 +314,12 @@ class AppMultiCreatureMixin:
         if focus is None or not getattr(focus, "is_privileged", False):
             self.on_processing_error("@all", "requires a privileged focused creature")
             return
-        for c in self.engine.list_creatures():
-            try:
-                await inject_typed(c, text, "cli")
-            except Exception as e:  # pragma: no cover - defensive
-                logger.exception(
-                    "broadcast inject failed",
-                    creature_id=c.creature_id,
-                    error=str(e),
-                )
+        await asyncio.gather(
+            *(
+                self.inject_to_creature(c.creature_id, text)
+                for c in self.engine.list_creatures()
+            )
+        )
 
     async def _handle_creature_event(
         self, creature_id: str, kind: str, payload: dict
@@ -452,9 +449,6 @@ class AppMultiCreatureMixin:
             self._scroll_console.print(renderable, end="", width=width)
         return cap.get()
 
-    # Clear scrollback, move home, then clear the visible screen.
-    _CLEAR_SCROLLBACK = "\x1b[3J\x1b[H\x1b[2J"
-
     def redraw_focused(self) -> None:
         """Replace shared scrollback with the focused creature's captured log."""
         if not self.multi_creature_enabled:
@@ -462,16 +456,7 @@ class AppMultiCreatureMixin:
         cid = self.focus_controller.focus_id
         if not cid:
             return
-        try:
-            self.committer.ansi(self._CLEAR_SCROLLBACK)
-        except Exception:
-            pass
-        # Replay starts from the same whitespace state as an empty terminal.
-        try:
-            self.committer._last_was_blank = True
-            self.committer._pending_block_close = False
-        except Exception:
-            pass
+        self.committer.new_page()
         # Preserve creature and model identity after clearing scrollback.
         try:
             self._print_banner()

@@ -552,8 +552,8 @@ kt config drive {show | registrations | set <field> <value> | apply}
   （CAS 檢查）。欄位形式：執行期欄位（`enabled true`、
   `max_active_per_creature 8`）或 `registration:<name> on|off`（例如
   `registration:generic on`）。
-- `apply`：校驗已儲存設定能否解析；報告 `applied_live` /
-  `restart_required` / `rejected`（執行中的伺服器在重啟時才拾取有效檔案）。
+- `apply`：校驗已儲存設定能否解析；報告
+  `restart_required` / `rejected`（執行中的伺服器在重啟時，或在設定頁按**套用**後，才拾取有效檔案）。
 
 ---
 
@@ -601,7 +601,7 @@ kt embedding <session> [--provider ...] [--model ...] [--dimensions N]
 
 | 旗標 | 型別 | 預設 | 說明 |
 |---|---|---|---|
-| `--provider` | `auto\|model2vec\|sentence-transformer\|api` | `auto` | Auto 優先用 jina-v5-nano。 |
+| `--provider` | `auto\|model2vec\|sentence-transformer\|api` | `auto` | `auto` 是 `model2vec`，沒有它時用 `sentence-transformer`。 |
 | `--model` | str | 視 provider 而定 | 該 provider 對應的 model，含別名如 `@tiny`、`@best`、`@multilingual-best`。 |
 | `--dimensions` | int |（無）| Matryoshka 截斷 (較短的向量)。 |
 

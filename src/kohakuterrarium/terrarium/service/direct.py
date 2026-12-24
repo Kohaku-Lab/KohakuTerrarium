@@ -70,15 +70,6 @@ def question_of(creature: Any) -> Question | None:
     )
 
 
-def find_question(engine: Any, question_id: str) -> Question:
-    """The waiting question with that id, in any graph of ``engine``."""
-    for creature in engine.list_creatures():
-        question = question_of(creature)
-        if question is not None and question.id == question_id:
-            return question
-    raise NotFoundError(f"Nobody waits with the question {question_id!r}")
-
-
 def answer_question(question: Question, text: str, *, user: str) -> None:
     """Answer in words; where there are choices, by the id or label of one."""
     action, values = "submit", {"text": text}
@@ -145,7 +136,6 @@ __all__ = [
     "answer_approval",
     "answer_question",
     "close_question",
-    "find_question",
     "question_of",
     "send_direct",
 ]

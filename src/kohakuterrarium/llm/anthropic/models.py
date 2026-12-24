@@ -24,6 +24,14 @@ THINKING_OFF_REFUSED_FROM = {
 }
 # ``between_tools`` belongs to one model.
 BETWEEN_TOOLS_MODEL = ("sonnet", (5, 5))
+# The first version of each family that takes a system message between the others.
+SYSTEM_BETWEEN_FROM = {
+    "opus": (4, 8),
+    "sonnet": (5, 5),
+    "haiku": (5, 5),
+    "fable": (5, 0),
+    "mythos": (5, 0),
+}
 THINKING_OFF_TYPES = {"disabled", "between_tools"}
 
 
@@ -44,6 +52,15 @@ def _refused(model: str | None, refused_from: dict[str, tuple[int, int]]) -> boo
         return False
     family, version = known
     return family in refused_from and version >= refused_from[family]
+
+
+def takes_system_between(model: str | None) -> bool:
+    """Whether the model takes a ``system`` message behind a user's one."""
+    known = claude_version(model)
+    if known is None:
+        return False
+    family, version = known
+    return family in SYSTEM_BETWEEN_FROM and version >= SYSTEM_BETWEEN_FROM[family]
 
 
 def model_accepts_sampling(model: str | None) -> bool:

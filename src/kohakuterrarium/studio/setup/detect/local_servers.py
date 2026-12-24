@@ -6,7 +6,7 @@ from dataclasses import replace
 from typing import Any
 
 from kohakuterrarium.llm.discovery import is_chat_model
-from kohakuterrarium.studio.setup import providers
+from kohakuterrarium.llm.profiles import companies as providers
 from kohakuterrarium.studio.setup.detect.source import Source
 from kohakuterrarium.utils.deferred import deferred_module
 

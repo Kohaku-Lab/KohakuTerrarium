@@ -36,7 +36,7 @@ def _index_arguments(parser: argparse.ArgumentParser) -> None:
         "--provider",
         choices=_PROVIDERS,
         default="auto",
-        help="Embedding provider (default: auto, prefers jina v5 nano)",
+        help="Embedding provider (default: auto, that is model2vec on this computer)",
     )
     parser.add_argument(
         "--model", default=None, help="Model name (default: provider-dependent)"

@@ -277,6 +277,33 @@ class TestTheSettingsOfACreature:
         profile = resolve_controller_llm({"llm": OPUS, **config})
         assert {name: getattr(profile, name) for name in fields} == fields
 
+    @pytest.mark.parametrize(
+        ("config", "picked", "effort", "named"),
+        [
+            ({}, None, "low", "low"),
+            ({"reasoning_effort": "medium"}, None, "medium", "medium"),
+            ({"reasoning_effort": "high"}, "codex/gpt-6-sol", "high", "high"),
+            (
+                {"reasoning_effort": "high"},
+                "codex/gpt-6-sol@reasoning=xhigh",
+                "xhigh",
+                "xhigh",
+            ),
+            (
+                {"llm": "codex/gpt-6-sol@reasoning=low", "reasoning_effort": "high"},
+                None,
+                "high",
+                "high",
+            ),
+        ],
+        ids=["default model", "config", "pick without", "pick with", "own selector"],
+    )
+    def test_the_more_special_word_wins(self, config, picked, effort, named):
+        set_default_model("codex/gpt-6-sol@reasoning=low")
+        profile = resolve_controller_llm(config, llm=picked)
+        assert profile.reasoning_effort == effort
+        assert profile.selected_variations == {"reasoning": named}
+
     def test_what_they_add_to_the_body_of_a_request(self):
         added = {"extra_body": {"output_config": {"max_tokens": 9}}}
         output = resolve_controller_llm({"llm": OPUS, **added}).extra_body

@@ -1501,7 +1501,7 @@ class TestOutputWiringEmit:
             UnusableResponseError("declined", reason="refusal", keep_text=True),
         ],
     )
-    async def test_failed_or_unusable_response_does_not_publish_content(
+    async def test_a_failed_or_unusable_response_is_told_without_its_content(
         self, make_agent, error
     ):
         agent = make_agent()
@@ -1524,7 +1524,12 @@ class TestOutputWiringEmit:
         class _Resolver:
             async def emit(self, **kwargs):
                 calls.append(
-                    (kwargs["turn_index"], kwargs["content"], kwargs["entries"])
+                    (
+                        kwargs["turn_index"],
+                        kwargs["content"],
+                        kwargs["entries"],
+                        bool(kwargs["note"]),
+                    )
                 )
 
         agent._wiring_resolver = _Resolver()
@@ -1538,9 +1543,10 @@ class TestOutputWiringEmit:
             failed = await agent.run("incomplete response", raise_on_error=False)
             assert failed.status == "error" and failed.text == ""
             assert calls == [
-                (1, "first output", [content, ping]),
-                (2, "", [ping]),
-                (3, "fresh output", [content, ping]),
+                (1, "first output", [content, ping], False),
+                (2, "", [content, ping], True),
+                (3, "fresh output", [content, ping], False),
+                (4, "", [content], True),
             ]
         finally:
             await agent.stop()

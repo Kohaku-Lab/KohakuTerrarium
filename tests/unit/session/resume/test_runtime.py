@@ -113,10 +113,16 @@ async def test_the_prompt_lists_todays_skills_and_keeps_what_was_added(
     (Path.home() / ".claude/skills/alpha/SKILL.md").unlink()
     _install("gamma")
     for _ in range(2):
-        prompt = (await _next_request(path, entry))[0]["content"]
+        llm = ScriptedLLM(["ok"])
+        async with _resumed(path, llm, entry) as agent:
+            assert (await agent.run("again")).ok
+            prompt = agent.get_system_prompt()
         assert "- `alpha`" not in prompt
         assert "- `beta`" in prompt and "- `gamma`" in prompt
         assert "You are the scribe." in prompt and prompt.count(KEEP) == 1
+        # The model reads it once, in the prompt or beside a message.
+        assert "You are the scribe." in llm.call_log[-1][0]["content"]
+        assert str(llm.call_log[-1]).count("- `gamma`") == 1
 
 
 @pytest.mark.parametrize("early", [False, True], ids=["recorded", "before-attach"])

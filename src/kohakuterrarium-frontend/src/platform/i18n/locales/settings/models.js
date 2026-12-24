@@ -61,6 +61,8 @@ export default {
     "settings.models.usual.title": "Usual settings",
     "settings.models.usual.hint":
       "They hold wherever this model is used. A session can still choose otherwise.",
+    "settings.models.fromWhen":
+      "Creatures that run now take a change once their session was ended and opened again.",
     "settings.models.usual.none": "up to the model",
     "settings.models.usual.reasoning": "Reasoning",
     "settings.models.usual.effort": "Effort",
@@ -216,6 +218,7 @@ export default {
     "settings.models.discard": "放弃修改",
     "settings.models.usual.title": "常用设置",
     "settings.models.usual.hint": "使用这个模型的地方都会套用，会话仍可另外选择。",
+    "settings.models.fromWhen": "正在运行的生物要等会话结束并重新打开后才会应用更改。",
     "settings.models.usual.none": "由模型决定",
     "settings.models.usual.reasoning": "推理",
     "settings.models.usual.effort": "强度",
@@ -365,6 +368,7 @@ export default {
     "settings.models.discard": "捨棄修改",
     "settings.models.usual.title": "慣用設定",
     "settings.models.usual.hint": "使用這個模型的地方都會套用，工作階段仍可另外選擇。",
+    "settings.models.fromWhen": "正在執行的生物要等工作階段結束並重新開啟後才會套用變更。",
     "settings.models.usual.none": "由模型決定",
     "settings.models.usual.reasoning": "推理",
     "settings.models.usual.effort": "強度",
@@ -518,6 +522,8 @@ export default {
     "settings.models.usual.title": "普段の設定",
     "settings.models.usual.hint":
       "このモデルを使うすべての場所に適用されます。セッションごとに別の選択もできます。",
+    "settings.models.fromWhen":
+      "実行中のクリーチャーには、セッションを終了して開き直すと変更が反映されます。",
     "settings.models.usual.none": "モデルに任せる",
     "settings.models.usual.reasoning": "推論",
     "settings.models.usual.effort": "強度",
@@ -678,6 +684,7 @@ export default {
     "settings.models.usual.title": "평소 설정",
     "settings.models.usual.hint":
       "이 모델을 쓰는 모든 곳에 적용됩니다. 세션에서 다르게 선택할 수 있습니다.",
+    "settings.models.fromWhen": "실행 중인 크리처는 세션을 종료했다가 다시 열면 변경이 적용됩니다.",
     "settings.models.usual.none": "모델에 맡김",
     "settings.models.usual.reasoning": "추론",
     "settings.models.usual.effort": "강도",
@@ -839,6 +846,8 @@ export default {
     "settings.models.usual.title": "Übliche Einstellungen",
     "settings.models.usual.hint":
       "Sie gelten überall, wo dieses Modell genutzt wird. Eine Sitzung kann trotzdem anders wählen.",
+    "settings.models.fromWhen":
+      "Laufende Kreaturen übernehmen eine Änderung, wenn ihre Sitzung beendet und wieder geöffnet wurde.",
     "settings.models.usual.none": "das Modell entscheidet",
     "settings.models.usual.reasoning": "Denkaufwand",
     "settings.models.usual.effort": "Aufwand",

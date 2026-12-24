@@ -28,6 +28,9 @@ AWAY = "away"
 # elsewhere; ``waits`` while its answer may still come.
 ANSWERING = "answering"
 
+# The session was on ``machine``; a terminal, which does not reach that, goes on with it.
+GOES_ON_HERE = "goes_on_here"
+
 # The program behind a creature began a new conversation with the turn above: its former one
 # is on another machine (``elsewhere``) or could not be gone on with.
 NEW_CONVERSATION = "new_conversation"
@@ -156,6 +159,13 @@ def file_note_text(note: dict) -> str:
             if (other := other_branch(note)) is None:
                 return line
             return f"{line} {'Shown' if other[1] else 'Back'} with {other[0]}."
+        case "goes_on_here":
+            machine = note["machine"]
+            return (
+                f"This session was on {machine} and goes on here now. What is still "
+                f"done on {machine} comes in as a branch once it is connected again. To "
+                f"work with it on {machine}, open it in the app or on the page of KT."
+            )
         case "answering":
             line = f"{note['machine']} was answering this when it went out of reach. "
             if note.get("waits"):

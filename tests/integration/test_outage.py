@@ -317,7 +317,7 @@ async def test_a_creature_goes_on_after_its_service_was_away(tmp_path, monkeypat
                 assert world.agent.is_running
             world.agent._termination_checker = None
 
-            # What waiting does not cure fails at once, and offers nothing.
+            # What waiting does not cure fails at once, and offers to go on afterwards.
             for status, code in (
                 (401, "invalid_api_key"),
                 (404, "model_not_found"),
@@ -329,7 +329,7 @@ async def test_a_creature_goes_on_after_its_service_was_away(tmp_path, monkeypat
                 ]
                 refused = await world.say("seventh thing")
                 assert refused.status == "error"
-                assert "cut_off" not in world.creature.turn_status(), code
+                assert world.creature.turn_status()["cut_off"], code
 
             # The provider's setting holds from the next fault on.
             save_outage("relay", {"tries": 1, "first_wait": 5})

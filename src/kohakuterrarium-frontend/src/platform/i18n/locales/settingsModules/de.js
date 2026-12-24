@@ -125,9 +125,11 @@ export default {
   "settings.moduleField.syscall.label": "Unterprozessfähigkeiten",
   "settings.moduleField.syscall.doc": "Fähigkeitsmarkierung für Unterprozessoperationen.",
   "settings.moduleField.env.label": "Umgebungsvariablen",
-  "settings.moduleField.env.doc": "Wie Unterprozesse Umgebungsvariablen erhalten.",
+  "settings.moduleField.env.doc":
+    "Wird nur vermerkt: Befehle erhalten alle Umgebungsvariablen, egal was hier gewählt ist.",
   "settings.moduleField.tmp.label": "Temporäres Verzeichnis",
-  "settings.moduleField.tmp.doc": "Umgang mit temporären Verzeichnissen von Unterprozessen.",
+  "settings.moduleField.tmp.doc":
+    "Wird nur vermerkt: Befehle nutzen das temporäre Verzeichnis des Systems.",
   "settings.moduleField.fs_deny.label": "Gesperrte Pfade",
   "settings.moduleField.fs_deny.doc": "Diese Pfade auch bei umfassenderem Dateizugriff sperren.",
   "settings.moduleField.network_allowlist.label": "Erlaubte Hosts",
@@ -146,10 +148,10 @@ export default {
   "settings.moduleField.blocked_tools.doc": "Diese Werkzeuge vor der Ausführung blockieren.",
   "settings.moduleField.turn_budget.label": "Rundenbudget",
   "settings.moduleField.turn_budget.doc":
-    "{soft, hard} angeben; hard > 0 aktiviert das Budget. YAML erlaubt auch [soft, hard]; der Editor nutzt ein Objekt.",
+    "Modellaufrufe als {soft, hard}: soft erinnert, hard beendet die Nutzung von Werkzeugen. Ohne hard wird nur erinnert.",
   "settings.moduleField.walltime_budget.label": "Zeitbudget (Sekunden)",
   "settings.moduleField.walltime_budget.doc":
-    "Zeitgrenzen als {soft, hard}; leer lassen zum Deaktivieren.",
+    "Sekunden in Modellaufrufen als {soft, hard}; leer lassen zum Deaktivieren.",
   "settings.moduleField.tool_call_budget.label": "Budget für Werkzeugaufrufe",
   "settings.moduleField.tool_call_budget.doc":
     "Gesamtgrenzen für Werkzeugaufrufe als {soft, hard}; leer lassen zum Deaktivieren.",
@@ -165,6 +167,9 @@ export default {
   "settings.moduleField.surface.label": "Anzeige der Zustimmung",
   "settings.moduleField.surface.doc": "Wo Zustimmungsanfragen erscheinen.",
   "settings.moduleField.size.placeholder": "auto oder BREITExHÖHE",
+  "settings.moduleInfo.plugin.ui.view.timeout_s.label": "Zeit zum Antworten (Sekunden)",
+  "settings.moduleInfo.plugin.ui.view.timeout_s.doc":
+    "Wie lange ein Vorschlag auf dich wartet, von 5 bis 600. Leer heißt 120.",
   "settings.moduleInfo.plugin.sandbox.backend.label": "Durchsetzungsmodus",
   "settings.moduleInfo.plugin.sandbox.backend.doc":
     "Automatisch blockiert Verstöße; Protokollieren zeichnet sie auf; Aus deaktiviert die Durchsetzung.",

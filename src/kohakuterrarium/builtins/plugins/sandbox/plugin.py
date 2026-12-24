@@ -129,13 +129,13 @@ class SandboxPlugin(BasePlugin):
                 "type": "enum",
                 "values": ["default", "filtered", "inherit"],
                 "default": "default",
-                "doc": "Subprocess environment handling marker.",
+                "doc": "Recorded only: commands get every environment variable.",
             },
             "tmp": {
                 "type": "enum",
                 "values": ["default", "private", "shared"],
                 "default": "default",
-                "doc": "Subprocess temporary-directory handling marker.",
+                "doc": "Recorded only: commands use the system's temporary directory.",
             },
             "fs_deny": {
                 "type": "list",
@@ -332,8 +332,13 @@ class SandboxPlugin(BasePlugin):
         timeout: float | None = None,
         input_data: bytes | None = None,
         max_output_bytes: int | None = None,
+        workspace: str | Path | None = None,
     ) -> dict[str, Any]:
-        """Validate subprocess policy before delegating execution to the host OS."""
+        """Validate subprocess policy before delegating execution to the host OS.
+
+        ``workspace`` is the folder whose files the command may write, when it runs
+        in another one than that.
+        """
         if not self._enabled:
             return await _run_plain_subprocess(
                 argv,
@@ -349,7 +354,7 @@ class SandboxPlugin(BasePlugin):
             self._violate("syscall", "spawn", "read-only subprocess is denied")
         if self._profile.network == "deny" and _argv_may_use_network(argv):
             self._violate("network", " ".join(argv), "network command denied")
-        command = self._confine(argv, cwd)
+        command = self._confine(argv, cwd if workspace is None else workspace)
         try:
             return await _run_plain_subprocess(
                 command.argv,
@@ -367,7 +372,7 @@ class SandboxPlugin(BasePlugin):
         finally:
             command.close()
 
-    def _confine(self, argv: list[str], cwd: str | Path | None) -> ConfinedCommand:
+    def _confine(self, argv: list[str], folder: str | Path | None) -> ConfinedCommand:
         """Wrap ``argv`` so the kernel enforces the write policy, when it can."""
         if self._audit or self._os_enforce == "off":
             return ConfinedCommand(argv)
@@ -379,8 +384,8 @@ class SandboxPlugin(BasePlugin):
                 )
             return ConfinedCommand(argv)
         workspace = (
-            Path(cwd).resolve()
-            if cwd is not None
+            Path(folder).resolve()
+            if folder is not None
             else _context_cwd(None, self._context)
         )
         return confine_command(

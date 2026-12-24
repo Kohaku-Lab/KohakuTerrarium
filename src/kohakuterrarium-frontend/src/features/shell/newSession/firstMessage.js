@@ -37,14 +37,15 @@ export function useFirstMessage({ chat, tabKey, composer }) {
       files.value = attachments
       onTaken?.()
       await nextTick()
-      if (send) await composer.send()
+      // The composer sends what it holds now; what was begun may follow at once.
+      const sending = send && composer.send()
+      if (begun.text.trim()) inputText.value = `${inputText.value}\n\n${begun.text}`
+      if (begun.files.length) files.value = [...files.value, ...begun.files]
+      if (send) await sending
       else if (!isTouch()) {
         composer.composerEl?.value?.focus()
         if (!begun.text.trim()) composer.composerEl?.value?.textarea?.select()
       }
-      if (begun.text.trim())
-        inputText.value = [inputText.value, begun.text].filter(Boolean).join("\n\n")
-      if (begun.files.length) files.value = [...files.value, ...begun.files]
     },
     { immediate: true, flush: "post" },
   )

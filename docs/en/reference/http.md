@@ -1070,7 +1070,7 @@ refresh failed), `404` (no login).
 
 #### `GET /api/settings/backends`
 
-`{"backends": [{"name", "backend_type", "base_url", "api_key_env", "provider_name", "provider_native_tools", "built_in", "has_token", "available"}]}`.
+`{"backends": [{"name", "backend_type", "base_url", "api_key_env", "provider_name", "provider_native_tools", "built_in", "has_token", "available", "model_fields"}]}`. `model_fields` names which of `max_output`, `temperature`, `reasoning_effort` and `service_tier` a request to it carries.
 
 #### `GET /api/settings/native-tools`
 
@@ -1670,7 +1670,7 @@ from 0 to 1 of what `of` names (`page`, `canvas`, `img` or `video`).
 | `name` | str | yes | |
 | `backend_type` | str | no | `"openai"` |
 | `base_url` | str | no | `""` |
-| `api_key_env` | str | no | `""` |
+| `api_key_env` | str or null | no | `null`: keeps what is saved, unless `backend_type` changes |
 | `provider_name` | str | no | `""` |
 | `provider_native_tools` | list[str] | no | `[]` |
 
@@ -1739,7 +1739,12 @@ and `ts` (Unix seconds).
     `compact_threshold`, `error_type`, `error`, `messages_cleared`,
     `background`, `subagent`, `tool`, `interrupted`, `final_state`
     (`error`, `interrupted`, `cancelled` or `not_started`), `waiting_for`,
-    `waiting_for_tool`, `waiting_for_about`.
+    `waiting_for_tool`, `waiting_for_about`, `returns_at`, `refusal`.
+  - `refusal` is there when the model's service said no: `kind` (`key`, `sign_in`,
+    `credit`, `limit`, `model`, `region`, `context`, `content`, `picture`, `size`,
+    `address`, `busy`, `away` or `refused`), `service`, `provider`, `model`, `said`
+    (its own words), `page` (where the account is paid) and `own` (the user entered
+    its address). Empty fields are left out.
 - `processing_start`, `processing_end`.
 - `user_input`: `content: str | list[dict]`.
 - `channel_message`: `channel`, `sender`, `content`, `message_id`,

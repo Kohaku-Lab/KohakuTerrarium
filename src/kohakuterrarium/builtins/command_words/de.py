@@ -243,6 +243,10 @@ WORDS = {
     ),
     "Failed to read system prompt: {error}": "System-Prompt nicht lesbar: {error}",
     "(system prompt is empty)": "(der System-Prompt ist leer)",
+    "The model was told of these parts beside its messages. They become "
+    "part of the sent prompt with the next compaction: {parts}": (
+        "Das Modell hat von diesen Teilen neben seinen Nachrichten erfahren. Mit der nächsten Verdichtung werden sie Teil des gesendeten Prompts: {parts}"
+    ),
     # /help
     "Available commands:": "Verfügbare Befehle:",
     "Commands": "Befehle",

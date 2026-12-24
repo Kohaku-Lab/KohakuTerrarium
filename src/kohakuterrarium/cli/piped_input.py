@@ -95,8 +95,9 @@ class _Notes(WaitNotes):
         self, activity_type: str, detail: str, metadata: dict[str, Any] | None
     ) -> None:
         super().on_activity_with_metadata(activity_type, detail, metadata)
-        error = str((metadata or {}).get("error", ""))
-        kind, text = said_error("", error)
+        told = metadata or {}
+        error = str(told.get("error", ""))
+        kind, text = said_error("", error, refusal=told.get("refusal"), script=True)
         if activity_type == "processing_error" and kind:
             detail = f"{kind}\n{text}"
         self.on_activity(activity_type, detail)

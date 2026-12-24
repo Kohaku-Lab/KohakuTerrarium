@@ -645,8 +645,8 @@ kt config drive {show | registrations | set <field> <value> | apply}
   `max_active_per_creature 8`) or `registration:<name> on|off` (e.g.
   `registration:generic on`).
 - `apply`: validate that the saved settings resolve; reports
-  `applied_live` / `restart_required` / `rejected` (a running server
-  picks up a valid file on restart).
+  `restart_required` / `rejected` (a running server picks up a valid file
+  on restart, or with **Apply** in Settings).
 
 ---
 
@@ -704,7 +704,7 @@ kt embedding <session> [--provider ...] [--model ...] [--dimensions N]
 
 | Flag | Type | Default | Description |
 |---|---|---|---|
-| `--provider` | `auto\|model2vec\|sentence-transformer\|api` | `auto` | Auto prefers jina-v5-nano. |
+| `--provider` | `auto\|model2vec\|sentence-transformer\|api` | `auto` | `auto` is `model2vec`, or `sentence-transformer` where that is missing. |
 | `--model` | str | provider-dependent | Provider-specific model, including aliases like `@tiny`, `@best`, `@multilingual-best`. |
 | `--dimensions` | int | (none) | Matryoshka truncation (shorter vectors). |
 

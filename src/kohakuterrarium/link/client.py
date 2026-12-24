@@ -707,8 +707,12 @@ def ask_cmd(args: argparse.Namespace) -> None:
     place = my_place(args.as_name)
     data = place.load()
     until = time.time() + args.seconds
-    asked = place.ask("send", to=args.to, text=_text(args, _NO_TEXT), ask=True)["id"]
-    cursor, others = data["cursor"], 0
+    sent = place.ask("send", to=args.to, text=_text(args, _NO_TEXT), ask=True)
+    asked, cursor, others = sent["id"], data["cursor"], 0
+    if held := sent.get("text"):
+        # The machine of the creature is away, so nobody answers soon.
+        _note(held)
+        until = 0.0
     while time.time() < until:
         news = _next(place, cursor, until)
         cursor = news["cursor"]

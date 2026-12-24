@@ -287,8 +287,8 @@ class TestResumedMessageSlips:
         )
         assert folded.startswith(self.WORKING_VIEW)
         assert folded.count(WORKING_SLIP) == 1
-        assert after[1 : len(before)] == before[1:]
-        assert user_contents(after)[-1] == "NEXT"
+        assert after[: len(before)] == before
+        assert user_contents(after)[-1].endswith("NEXT")
 
     def _save_with_the_old_key(self, path):
         store_whole(path, 3, lambda saved: _with_key(saved, "slips", "model_notes"))

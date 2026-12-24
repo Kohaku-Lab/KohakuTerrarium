@@ -6,7 +6,12 @@ import warnings
 import pytest
 
 from kohakuterrarium import tool
-from kohakuterrarium.core.config.types import AgentConfig, SubAgentConfigItem
+from kohakuterrarium.core.agent.missing_folder import MissingFolderWarning
+from kohakuterrarium.core.config.types import (
+    AgentConfig,
+    SubAgentConfigItem,
+    ToolConfigItem,
+)
 from kohakuterrarium.llm.openai.provider import OpenAIProvider
 from kohakuterrarium.llm.profiles import api_keys
 from kohakuterrarium.llm.profiles.removal import delete_backend
@@ -360,3 +365,40 @@ async def test_a_creature_that_waits_for_its_model_compacts_with_no_other(tmp_pa
             told = str(seen.activities_of_type("processing_error"))
             assert "context preserved unchanged" in told
         assert theirs.chats == mine.chats == []
+
+
+async def test_a_working_folder_that_is_not_there_is_named_at_the_start(
+    tmp_path, monkeypatch
+):
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "helper.yaml").write_text("name: helper\nsystem_prompt: Help.\n")
+    look = "[/glob]\n@@pattern=*.txt\n[glob/]"
+    model = ScriptedLLM([look, "nothing there", look, "found it"])
+    config = AgentConfig(name="ann", system_prompt="You are ann.")
+    config.tools, config.tool_format = [ToolConfigItem(name="glob")], "bracket"
+    async with Terrarium() as engine:
+        with pytest.warns(MissingFolderWarning) as told:
+            ann = await engine.add_creature(config, llm=model, pwd="workdir")
+        (text,) = [str(one.message) for one in told]
+        assert "'workdir'" in text and (tmp_path / "workdir").as_posix() in text
+        assert (await ann.run("what is here?")).text.endswith("nothing there")
+
+        # It works there from the moment the folder exists.
+        (tmp_path / "workdir").mkdir()
+        (tmp_path / "workdir" / "milk.txt").write_text("milk")
+        await ann.run("and now?")
+        assert "milk.txt" in str(model.call_log[-1])
+
+        # A creature that starts another one reads the same in the result.
+        context = ToolContext(
+            agent_name=ann.name,
+            creature_id=ann.creature_id,
+            session=None,
+            working_dir=tmp_path / "workdir",
+            environment=ann.agent.environment,
+        )
+        args = {"config_path": str(tmp_path / "helper.yaml"), "pwd": "later"}
+        with pytest.warns(MissingFolderWarning):
+            added = await GroupAddNodeTool()._execute(args, context=context)
+        later = (tmp_path / "workdir" / "later").as_posix()
+        assert later in json.loads(added.output)["folder"]

@@ -5,6 +5,7 @@ is what two creatures do at the same time, and what comes and goes.
 """
 
 import asyncio
+from types import SimpleNamespace
 
 import pytest
 from rich.text import Text
@@ -180,6 +181,28 @@ async def test_what_one_does_stays_with_it(terminal):
     for name in ("alice", "bob", "carol"):
         terminal.look_at(name)
         assert f"model-of-{name}" in terminal.app.live_region.footer_to_ansi(100)
+
+
+async def test_what_waits_to_be_written_does_not_follow_to_the_next_page(
+    terminal, capsys
+):
+    """Output waits until the terminal is free; the user may have gone on by then."""
+    app, written = terminal.app, []
+
+    def seen(words):
+        written.append(capsys.readouterr().out)
+        return words in "".join(written)
+
+    app.committer.remember(terminal["bob"].creature_id, "text", "bob's reply")
+    app.app = SimpleNamespace(invalidate=lambda: None)
+    app.committer.text("alice's answer")
+    terminal.look_at("bob")
+    await wait_until(lambda: seen("bob's reply"), timeout=10)
+    _, cleared, page = "".join(written).partition("\x1b[2J")
+    assert cleared and page.index("bob") < page.index("bob's reply")
+    assert "alice's answer" not in "".join(written)
+    terminal.look_at("alice")
+    await wait_until(lambda: seen("alice's answer"), timeout=10)
 
 
 async def test_a_command_is_for_the_one_in_view_and_says_plain_text(terminal):

@@ -7,6 +7,8 @@
  * Scripts that name the utilities get the name of the smaller sheet.
  */
 
+import { posix } from "node:path"
+
 import { filesOf } from "./vite-first-shell.mjs"
 import { FIRST_SCREEN } from "./vite-view-chunks.mjs"
 
@@ -78,8 +80,10 @@ export function laterIcons() {
         const names = [put("utilities.css", first), put("icons.css", later)]
         page.source = namePage(String(page.source), old, ...names)
         if (!page.source.includes(names[1])) this.error(`index.html does not name ${old}`)
+        // With a base of its own a script names a sheet without its folder.
+        const [was, now] = [old, names[0]].map((name) => posix.basename(name))
         for (const one of Object.values(bundle))
-          if (one.type === "chunk") one.code = one.code.replaceAll(old, names[0])
+          if (one.type === "chunk") one.code = one.code.replaceAll(was, now)
         delete bundle[old]
       },
     },

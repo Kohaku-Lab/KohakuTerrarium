@@ -14,6 +14,7 @@ from kohakuterrarium.core.agent.history.compact import stage_resume_compact_stat
 from kohakuterrarium.core.agent.history.message_history import replay_with_settled_tools
 from kohakuterrarium.core.agent.history.selection import restore_selections
 from kohakuterrarium.core.conversation.continuation import load_persisted_branch_view
+from kohakuterrarium.core.config.load import AgentConfig, load_agent_config
 from kohakuterrarium.core.config.serde import unpack_agent_config
 from kohakuterrarium.core.conversation.elide import (
     elide_stale_tool_results,
@@ -24,6 +25,7 @@ from kohakuterrarium.errors import SessionNotResumableError
 from kohakuterrarium.modules.input.base import InputModule
 from kohakuterrarium.modules.output.base import OutputModule
 from kohakuterrarium.packages.resolve import resolve_any_path
+from kohakuterrarium.packages.walk import package_snapshot
 from kohakuterrarium.session.file_note import is_over
 from kohakuterrarium.session.repair.note import note_unreadable
 from kohakuterrarium.session.history.replay import (
@@ -679,12 +681,14 @@ def _rebuild_agent(
     llm: Any,
     io_kwargs: dict[str, Any],
     pwd: str | None = None,
+    saved_model: str | None = None,
 ) -> Agent:
     """Build the ``Agent`` from saved meta.
 
     Prefer a resolvable config path, then fall back to the embedded snapshot for
     cross-node or inline-spawn sessions. Non-strict construction lets users open
     saved history even when the original model profile is unavailable.
+    ``saved_model`` runs it unless ``llm`` is given: picked, or that of its config.
     """
     if config_path:
         try:
@@ -692,9 +696,10 @@ def _rebuild_agent(
         except (FileNotFoundError, ValueError):
             path_obj = None
         if path_obj is not None and path_obj.exists():
-            return Agent.from_path(
-                str(path_obj), llm=llm, pwd=pwd, strict=False, **io_kwargs
-            )
+            with package_snapshot():
+                cfg = load_agent_config(str(path_obj))
+                llm = llm or _pick_of(saved_model, cfg)
+                return Agent(cfg, llm=llm, pwd=pwd, strict=False, **io_kwargs)
     if not config_snapshot:
         # Without a snapshot, callers must deploy the original config before retrying.
         raise FileNotFoundError(
@@ -702,7 +707,13 @@ def _rebuild_agent(
             "session has no config_snapshot to rebuild from"
         )
     cfg = unpack_agent_config(config_snapshot)
+    llm = llm or _pick_of(saved_model, cfg)
     return Agent(cfg, llm=llm, pwd=pwd, strict=False, **io_kwargs)
+
+
+def _pick_of(saved_model: str | None, config: AgentConfig) -> str | None:
+    """``saved_model``, unless it is only what the config names itself."""
+    return None if saved_model == config.llm_profile else saved_model
 
 
 def _rebuild_resumed_agent(
@@ -754,10 +765,10 @@ def _rebuild_resumed_agent(
         io_kwargs["input_module"] = inp
         io_kwargs["output_module"] = out
 
-    effective_llm = llm
-    if not effective_llm:
+    saved_model = None
+    if not llm:
         try:
-            effective_llm = store.state.get(
+            saved_model = store.state.get(
                 f"{meta.get('agents', ['agent'])[0]}:llm_profile"
             )
         except (KeyError, Exception):
@@ -766,7 +777,8 @@ def _rebuild_resumed_agent(
     agent = _rebuild_agent(
         config_path=config_path,
         config_snapshot=config_snapshot,
-        llm=effective_llm,
+        llm=llm,
+        saved_model=saved_model,
         io_kwargs=io_kwargs,
         pwd=pwd,
     )

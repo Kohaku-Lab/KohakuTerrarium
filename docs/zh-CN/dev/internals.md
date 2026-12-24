@@ -98,7 +98,7 @@ Executor (`core/jobs/executor.py`) 把 `{job_id: asyncio.Task}` 存起来，并�
 
 ### 1.6 Prompt 聚合
 
-`prompt/aggregator.py:aggregate_system_prompt` 组出最终的 system prompt：先是 `system.md`，用 `render_template_safe` 渲染（未定义的变量变成空字符串），再加上这只生物真的用得到的框架段落。关于频道与团队的文字来自 `terrarium/runtime_prompt.py`，图变更时会重写。
+`prompt/aggregator.py:aggregate_system_prompt` 组出最终的 system prompt：先是 `system.md`，用 `render_template_safe` 渲染（未定义的变量变成空字符串），再加上这只生物真的用得到的框架段落。关于频道与团队的文字来自 `terrarium/runtime_prompt.py`，图变更时重新组合；已读过提示词的模型会得知差异。
 
 这些部分会用双换行拼接。`system.md` 中 **不要自己写** tool 列表、tool call 语法或完整 tool 文档。这些内容要么由框架自动拼接，要么通过框架命令 `info` 按需获取。
 

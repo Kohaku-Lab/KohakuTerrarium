@@ -14,6 +14,10 @@ from kohakuterrarium.laboratory.adapters.studio.deploy import (
 from kohakuterrarium.laboratory.adapters.studio.identity import (
     StudioIdentityAdapter,
 )
+from kohakuterrarium.laboratory.adapters.studio.manage import (
+    StudioManageHostAdapter,
+    StudioManageLink,
+)
 from kohakuterrarium.laboratory.adapters.studio.settings import (
     StudioSettingsAdapter,
 )
@@ -51,6 +55,8 @@ __all__ = [
     "StudioCatalogAdapter",
     "StudioDeployAdapter",
     "StudioIdentityAdapter",
+    "StudioManageHostAdapter",
+    "StudioManageLink",
     "StudioSettingsAdapter",
     "TeamNotesEar",
     "TeamNotesLink",

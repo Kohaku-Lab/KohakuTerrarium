@@ -119,7 +119,11 @@ export const unansweredActions = {
     entry.unsent = true
     const own = (row) => row.eventId === eventId
     const queue = this.queuedMessagesByTab[entry.tab] || []
-    if (queue.some((one) => own(one) && one.unsent)) return
+    const left = queue.find((one) => own(one) && one.unsent)
+    if (left) {
+      left.cancelling = false
+      return
+    }
     const row = queue.find(own) || (this.messagesByTab[entry.tab] || []).find(own)
     this._removeUnacceptedInput(entry.tab, eventId)
     const typed = { typed_at: entry.at / 1000, content: entry.payload.content }
@@ -136,7 +140,8 @@ export const unansweredActions = {
     if (!entry?.unsent) return false
     entry.unsent = false
     entry.tries = 0
-    this._try(entry)
+    entry.socket = null
+    if (this._ws?.readyState === WebSocket.OPEN) this._try(entry)
     return true
   },
 
@@ -150,14 +155,16 @@ export const unansweredActions = {
     return !!entry?.unsent
   },
 
-  /** Send a message no more; true when it was kept as not sent. */
+  /** Send a message no more; true when no server can have it. */
   _dropKept(eventId) {
-    return !!this._settle(eventId)?.unsent
+    const entry = this._settle(eventId)
+    return !!entry && (entry.unsent || !entry.tries)
   },
 
   /** Let go of what was sent from this page; what the device keeps stays. */
   _forgetSentInputs() {
     this._sentInputIds?.clear()
     this._unanswered?.clear()
+    this._forgetQueueChanges()
   },
 }

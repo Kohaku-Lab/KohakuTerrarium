@@ -660,6 +660,9 @@ session is stopped by then:
   place where the two parted says what happened (`bay went on by itself from 14:02 to
   14:40: 6 messages.`) and leads to the other branch and back: **Show them** and **Back**
   in the browser, the `/branch` command it names in a terminal.
+- `kt resume` in a terminal of the host does not reach the workers. It goes on with the
+  session on the host, and a line says on which worker it was running. To work with it
+  there, open it in the app or on the page.
 - When nothing was said since, the conversation simply goes on with what the worker did,
   with the same line before it.
 - Every absence gets its own line and branch, each creature its own. A worker that has a

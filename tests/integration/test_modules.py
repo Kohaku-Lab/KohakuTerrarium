@@ -1154,7 +1154,7 @@ class TestModulesIntegration:
             new_id = next(iter(new_ids))
             installed = agent.trigger_manager._triggers[new_id]
             assert isinstance(installed, SchedulerTrigger)
-            # The number of a text call arrives as a number.
+            # A number of a text call arrives as a number.
             assert installed.every_minutes == 30
             assert installed.prompt == "cron tick"
 

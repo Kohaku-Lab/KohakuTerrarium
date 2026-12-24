@@ -25,7 +25,7 @@ from kohakuterrarium.core.jobs.job import (
     JobState,
     failed_final_state,
 )
-from kohakuterrarium.core.tools.dispatch import start_tool_task
+from kohakuterrarium.core.tools.dispatch import failed_tool_task, start_tool_task
 from kohakuterrarium.core.tools.output import render_content_text
 from kohakuterrarium.llm.message import content_parts_to_dicts
 from kohakuterrarium.parsing import ToolCallEvent
@@ -46,7 +46,12 @@ class AgentToolsMixin(AgentRuntimeToolsMixin):
     async def _start_tool_async(
         self, tool_call: ToolCallEvent
     ) -> tuple[str, asyncio.Task, bool]:
-        """Start a tool asynchronously and return its ID, task, and wait mode."""
+        """Start a tool asynchronously and return its ID, task, and wait mode.
+
+        A call to a tool that the model may not use now is a job that has failed.
+        """
+        if (refusal := self._call_refusal(tool_call.name)) is not None:
+            return failed_tool_task(tool_call.name, refusal)
         return await start_tool_task(
             self.executor, tool_call, foreground=not self.config.background_jobs
         )

@@ -36,7 +36,7 @@ The end of its chat says which of these it is:
 |---|---|---|
 | It finished its answer | The turn is over; a creature works on only while it has a task | Write to it, or give it a [goal](goal.md) to stay at |
 | A question with buttons | It [asks before a change](asking-before-changes.md), or has a question for you | Answer |
-| "Asks again at ..." | The service of its model does not answer | [Nothing: it goes on by itself](models-and-keys.md#when-the-model-does-not-answer) |
+| "Trying again at ..." | The service of its model does not answer | [Nothing: it goes on by itself](models-and-keys.md#when-the-model-does-not-answer) |
 | A red error | The model refused: a wrong key, no credit, a model that is not there | Repair it or choose another model, then send the message again |
 | **Stopped** and a reason | A [limit](cost.md#stop-at-a-limit) was reached, or it repeated one call without getting further | Write to it: say what to do instead, or change the limit |
 | **Continue** above the message box | KT ended while it worked | **Continue**, or write to it |

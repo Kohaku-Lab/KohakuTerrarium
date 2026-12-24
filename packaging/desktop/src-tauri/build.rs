@@ -60,6 +60,8 @@ const COMMANDS: &[&str] = &[
     "pick_folder",
     "pick_files",
     "save_file",
+    "save_picture",
+    "open_picture_window",
     "get_shell_settings",
     "patch_shell_settings",
 ];

@@ -749,7 +749,7 @@ class TestControllerPublicHelpers:
 
 class TestPendingInjections:
 
-    async def test_pins_follow_system_and_injections_follow_pins(self):
+    async def test_pins_follow_system_and_injections_stand_beside_the_newest(self):
         env = TestAgentBuilder().with_llm_script(["resp", "again"]).build()
         c = env.controller
         c.pinned.pin("persona", "user", "PIN")
@@ -759,8 +759,7 @@ class TestPendingInjections:
             pass
         sent = env.llm.call_log[-1]
         assert sent[0]["role"] == "system"
-        assert [m["content"] for m in sent[1:3]] == ["PIN", "INJECTED"]
-        assert sent[3]["content"] == "hi"
+        assert [m["content"] for m in sent[1:]] == ["PIN", "INJECTED", "hi"]
         assert not any(m.metadata.get("pinned") for m in c.conversation.get_messages())
         assert all("metadata" not in m for m in sent)
         await c.push_event(create_user_input_event("next"))
@@ -768,6 +767,13 @@ class TestPendingInjections:
             pass
         contents = [m["content"] for m in env.llm.call_log[-1]]
         assert contents.count("PIN") == 1 and "INJECTED" not in contents
+        c._pending_injections = [{"role": "user", "content": "LATER"}]
+        await c.push_event(create_user_input_event("last"))
+        async for _ in c.run_once():
+            pass
+        # Everything the provider has read stays in front of it.
+        later = [m["content"] for m in env.llm.call_log[-1]]
+        assert later[: len(contents)] == contents and later[-2:] == ["LATER", "last"]
 
 
 # ── _handle_command ──────────────────────────────────────────────

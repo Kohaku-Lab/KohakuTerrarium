@@ -213,6 +213,10 @@ WORDS = {
     ),
     "Failed to read system prompt: {error}": "시스템 프롬프트를 읽을 수 없습니다: {error}",
     "(system prompt is empty)": "(시스템 프롬프트가 비어 있음)",
+    "The model was told of these parts beside its messages. They become "
+    "part of the sent prompt with the next compaction: {parts}": (
+        "모델은 다음 부분을 메시지와 함께 전달받았습니다. 다음 압축 때 전송되는 프롬프트 자체에 들어갑니다: {parts}"
+    ),
     # /help
     "Available commands:": "사용할 수 있는 명령:",
     "Commands": "명령",

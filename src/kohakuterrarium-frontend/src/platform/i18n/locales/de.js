@@ -1106,7 +1106,8 @@ export default {
   "settings.desc.desktop": "Fenster, Start, Tastenkürzel und Terminal-Anbindung der Desktop-App.",
   "settings.desc.providers": "API-Schlüssel, Anmeldung mit einem Abo und eigene Anbieter.",
   "settings.desc.models": "Das Modell deiner Kreaturen und alle anderen zur Auswahl.",
-  "settings.desc.mcp": "MCP-Server, die Kreaturen aufrufen können.",
+  "settings.desc.mcp":
+    "MCP-Server, die Kreaturen aufrufen können. Laufende Kreaturen behalten die Server, mit denen sie gestartet sind.",
   "settings.desc.runtime":
     "Wie Sitzungen zusammengefasst werden und welche Drives Kreaturen haben dürfen.",
   "settings.desc.account": "Dein Konto und die Nutzung bei den Anbietern.",

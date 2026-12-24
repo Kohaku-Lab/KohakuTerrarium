@@ -266,7 +266,12 @@ async def _run_task(
         limit = "No answer within {seconds} s (--task-timeout)."
         _print_error(say(limit, seconds=f"{timeout or 0:g}"), sys.stderr)
         return TASK_TIMED_OUT
-    kind, text = said_error("", str(result.error or result.status))
+    kind, text = said_error(
+        "",
+        str(result.error or result.status),
+        refusal=result.error_details.get("refusal"),
+        script=True,
+    )
     _print_error(f"{kind}\n{text}" if kind else text, sys.stderr)
     return TASK_FAILED
 
@@ -387,7 +392,7 @@ async def _run(
                 if plain:
                     talk_plainly(focus.agent)
                 else:
-                    let_person_talk(members, focus, piped=piped)
+                    let_person_talk(members, focus, agent_path, piped=piped)
                 open_engine_commands(engine, focus)
             if session is not None:
                 store = await _attach_session_store(

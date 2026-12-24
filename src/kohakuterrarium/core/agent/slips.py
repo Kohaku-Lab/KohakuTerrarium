@@ -118,7 +118,8 @@ class AgentSlipsMixin:
         self._save_waiting_slips()
 
     def repeat_notes(self) -> None:
-        """Give the notes again with the next message; the context lost them."""
+        """Give everything again with the next message; the context lost it."""
+        self.renew_system_prompt()
         self.context_lost = {VIEWING, WAY}
         if block := block_slip(self):
             self.add_slip(
@@ -137,7 +138,9 @@ class AgentSlipsMixin:
     async def before_model_request(self) -> None:
         """Bring the system prompt up to date and place what waits for the model."""
         self.follow_visible_tools()
+        self.follow_plugin_prompts()
         await self.refresh_kept_notes()
+        self.settle_system_prompt()
         self.place_slips()
 
     async def refresh_kept_notes(self) -> None:
@@ -146,15 +149,19 @@ class AgentSlipsMixin:
             await kept.refresh()
 
     def place_slips(self) -> list[Slip]:
-        """Put the waiting slips and those of the notes beside the newest message."""
+        """Put a change of the prompt, the waiting slips and those of the notes there.
+
+        They stand beside the newest message.
+        """
         messages = self.controller.conversation.get_messages()
         if not messages:
             return []
         live = self._live_pairs()
         waiting = [s for s in self._waiting_slips if s.pair is None or s.pair in live]
         self._waiting_slips = []
+        change, self._prompt_addition = self._prompt_addition, None
         # The notes need to know a waiting block of theirs before they add changes.
-        placed = [*waiting, *note_slips(self, waiting)]
+        placed = [*([change] if change else ()), *waiting, *note_slips(self, waiting)]
         for slip in placed:
             put_slip(messages[-1].role, messages[-1].metadata, slip)
             self._record_slip(slip)

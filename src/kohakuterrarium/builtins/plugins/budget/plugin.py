@@ -9,6 +9,7 @@ import time
 from typing import Any
 
 from kohakuterrarium.core.budget import AlarmState, BudgetAxis, BudgetSet
+from kohakuterrarium.core.conversation.slips import beside_newest
 from kohakuterrarium.modules.plugin.base import (
     BasePlugin,
     PluginBlockError,
@@ -190,11 +191,7 @@ class BudgetPlugin(BasePlugin):
             for axis_name, state in self._pending
         ]
         self._pending.clear()
-        original = list(messages)
-        insert_at = 0
-        while insert_at < len(original) and original[insert_at].get("role") == "system":
-            insert_at += 1
-        return original[:insert_at] + injected + original[insert_at:]
+        return beside_newest(messages, injected)
 
     async def post_llm_call(
         self,

@@ -291,6 +291,17 @@ class TestHttpInstructions:
         assert body["instructions"] == "PRIMARY\n\nSECONDARY\n\nLATE"
         assert [i["role"] for i in body["input"]] == ["user"]
 
+    async def test_a_model_that_caches_no_instructions_has_them_in_the_input(self):
+        """With an API key the prompt would cost the full price every time."""
+        messages = [
+            {"role": "system", "content": "PRIMARY"},
+            {"role": "user", "content": "hi"},
+        ]
+        body, _ = await _http_turn(messages=messages, model="gpt-6.2-sol")
+        assert "instructions" not in body
+        assert [i["role"] for i in body["input"]] == ["developer", "user"]
+        assert "PRIMARY" in str(body["input"][0])
+
 
 @pytest.mark.parametrize(
     ("reported", "kept"),
