@@ -1,6 +1,7 @@
 """KohakuTerrarium command-line entry point."""
 
 import argparse
+import os
 import sys
 
 from kohakuterrarium.cli.commands import COMMANDS, build_parser
@@ -21,6 +22,9 @@ FORMER_NAMES = {"gem": "gems"}
 PROMPTING_COMMANDS = frozenset(
     {"admin", "config", "history", "login", "memory", "service"}
 )
+
+# Commands that work in the folder of ``--home-dir``. Others look for a server with it.
+WORKS_IN_HOME_DIR = frozenset({"admin", "config", "doctor", "login", "setup"})
 
 format_version_report = deferred("kohakuterrarium.cli.version:format_version_report")
 start_cli = deferred("kohakuterrarium.cli.entry.start:main")
@@ -47,6 +51,8 @@ def _start() -> int:
 def _run(args: argparse.Namespace) -> int:
     """Run the command that ``args`` names."""
     mark_startup("dispatch_selected", surface=args.command, command=args.command)
+    if args.command in WORKS_IN_HOME_DIR and (home := getattr(args, "home_dir", "")):
+        os.environ["KT_CONFIG_DIR"] = home
     try:
         return COMMANDS[args.command](args)
     except (EOFError, KeyboardInterrupt):

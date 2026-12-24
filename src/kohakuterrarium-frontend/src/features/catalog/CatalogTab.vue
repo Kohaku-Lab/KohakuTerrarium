@@ -341,7 +341,8 @@ async function onUpdate(pkg) {
   updatingSet.value = next
   try {
     const r = await registryAPI.update(pkg.name)
-    ElMessage.success(r?.message ? `${pkg.name}: ${r.message}` : t("library.update.done", { name: pkg.name }))
+    if (r?.status === "newest") ElMessage.info(t("library.update.newest", { name: pkg.name }))
+    else ElMessage.success([t("library.update.done", { name: pkg.name }), ...(r?.message || "").split("\n").slice(1)].join(" · "))
     await loadInstalled()
   } catch (err) {
     ElMessage.error(err?.response?.data?.detail || err?.message || String(err))

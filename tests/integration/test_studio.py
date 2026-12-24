@@ -36,8 +36,10 @@ side effect.
 import asyncio
 import io
 import sys
+import threading
 import time
 from contextlib import ExitStack
+from functools import partial
 from pathlib import Path
 
 import numpy as np
@@ -61,12 +63,14 @@ from kohakuterrarium.packages.locations import ensure_local_project
 from kohakuterrarium.llm.demo.provider import DemoProvider
 from kohakuterrarium.modules.output.event import UIReply
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.studio.persistence import resume as _persistence_resume_mod
 from kohakuterrarium.studio.persistence import store as _persistence_store_mod
 from kohakuterrarium.studio.studio import Studio
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 from kohakuterrarium.testing.llm_seam import real_llm_providers
 from kohakuterrarium.session.search.embedding import BaseEmbedder
 from kohakuterrarium.session.occupancy.gate import GATE, try_fast
+from kohakuterrarium.session.unanswered import cut_short
 from kohakuterrarium.session.resume.images import (
     MissingResumeImagesError,
     inspect_resume_images,
@@ -1368,12 +1372,27 @@ class TestStudioIntegration:
             # A session the user stopped comes back running when resumed; a
             # creature stopped on its own inside it stays stopped.
             # Two who resume it get the one session, and both hear how far it is.
+            # The second is slow: it looks at the file until the first is past its start.
+            under_way, looks = threading.Event(), []
+
+            def look(*args):
+                looks.append(args)
+                assert len(looks) == 1 or under_way.wait(20)
+                return cut_short(*args)
+
+            def hear(steps, *step):
+                steps.append(step)
+                if step[0] == "loading":
+                    under_way.set()
+
             async def resumed_by(steps):
-                with progress_sink(lambda *step: steps.append(step)):
+                with progress_sink(partial(hear, steps)):
                     return await studio.persistence.resume(gone_path)
 
             heard = ([], [])
-            back, same = await asyncio.gather(*map(resumed_by, heard))
+            with monkeypatch.context() as patch:
+                patch.setattr(_persistence_resume_mod, "cut_short", look)
+                back, same = await asyncio.gather(*map(resumed_by, heard))
             assert back.session_id == same.session_id
             for steps in heard:
                 assert list(dict.fromkeys(step[0] for step in steps)) == [

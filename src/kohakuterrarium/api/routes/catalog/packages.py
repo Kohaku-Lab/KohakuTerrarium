@@ -24,6 +24,7 @@ from kohakuterrarium.api.routes.catalog.install_flight import (
 )
 from kohakuterrarium.packages.locations import packages_dir, project_dir
 from kohakuterrarium.studio.catalog.packages.packages import (
+    NEWEST,
     install_package_op,
     uninstall_package_op,
     update_all_packages_op,
@@ -142,7 +143,8 @@ async def update_one(name: str):
     """Update one installed package and surface updater failures."""
     rc, msg = await run_in_io_executor(update_package_op, name)
     if rc == 0:
-        return {"status": "ok", "name": name, "message": msg}
+        status = "newest" if msg.startswith(NEWEST) else "ok"
+        return {"status": status, "name": name, "message": msg}
     raise HTTPException(500, msg)
 
 

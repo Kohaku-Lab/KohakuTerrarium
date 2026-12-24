@@ -27,7 +27,7 @@ def node_state(node: HostNode | None) -> dict[str, Any]:
         "since": round(status.since),
         "crashes": status.crashes,
         "exit_code": status.exit_code,
-        "next_try": status.next_try and round(status.next_try),
+        "next_try": status.next_try and int(status.next_try),
         "left_out": [Path(path).stem for path in status.left_out],
     }
 

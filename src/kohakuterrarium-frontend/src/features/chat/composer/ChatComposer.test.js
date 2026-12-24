@@ -202,6 +202,7 @@ describe("ChatComposer", () => {
     const image = file("cat.png", "image/png")
     Object.defineProperty(inputs[0].element, "files", { configurable: true, value: [image] })
     await inputs[0].trigger("change")
+    await flushPromises()
     expect(wrapper.emitted("update:attachments").at(-1)[0][0]).toMatchObject({
       name: "cat.png",
       kind: "image",
@@ -217,6 +218,7 @@ describe("ChatComposer", () => {
     await wrapper.setProps({ maxAttachmentBytes: 10 })
     Object.defineProperty(inputs[1].element, "files", { configurable: true, value: [huge] })
     await inputs[1].trigger("change")
+    await flushPromises()
     expect(wrapper.emitted("error").at(-1)[0]).toMatchObject({
       code: "too-large",
       name: "huge.bin",
@@ -291,6 +293,7 @@ describe("ChatComposer", () => {
     const image = file("image.png", "image/png")
     const paste = { clipboardData: { files: [image], items: [] }, preventDefault: vi.fn() }
     await textarea.trigger("paste", paste)
+    await flushPromises()
     expect(wrapper.emitted("update:attachments").at(-1)[0][0].kind).toBe("image")
 
     const dropped = file("notes.txt", "text/plain")

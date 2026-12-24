@@ -100,6 +100,8 @@ describe("module settings translations", () => {
   it.each(SUPPORTED_LOCALES)(
     "localizes known connection notices in %s and preserves commands and unknown errors",
     (locale) => {
+      const key = { code: "deepseek_key", command: "kt config key set deepseek", folder: false }
+      const folder = " --home-dir FOLDER"
       const module = {
         type: "tool",
         name: "web_search",
@@ -108,20 +110,27 @@ describe("module settings translations", () => {
             type: "enum",
             values: ["duckduckgo", "codex", "deepseek", "deepseek_api"],
             disabled_values: {
-              deepseek: "DeepSeek API key is not configured. Run: kt config key set deepseek",
-              deepseek_api: "DeepSeek API key is not configured. Run: kt config key set deepseek",
-              codex: "Codex subscription is not connected. Run: kt login codex",
+              deepseek: "No key.",
+              deepseek_api: "No key.",
+              codex: "Not connected.",
               duckduckgo: "Unknown operational error",
+            },
+            disabled_reasons: {
+              deepseek: key,
+              deepseek_api: key,
+              codex: { code: "codex_login", command: `kt login codex${folder}`, folder: true },
+              duckduckgo: { code: "of a later server", command: "kt" },
             },
           },
         },
       }
       const layout = modulePresentation(module, { backend: "codex" }, tFor(locale))
-      expect(layout.fields.backend.disabledValues.deepseek).toContain("kt config key set deepseek")
+      expect(layout.fields.backend.disabledValues.deepseek).toContain(key.command)
+      expect(layout.fields.backend.disabledValues.deepseek).not.toContain("No key.")
       expect(layout.fields.backend.disabledValues.deepseek).toBe(
         layout.fields.backend.disabledValues.deepseek_api,
       )
-      expect(layout.fields.backend.disabledValues.codex).toContain("kt login codex")
+      expect(layout.fields.backend.disabledValues.codex).toContain(`kt login codex${folder}\n`)
       expect(layout.fields.backend.disabledValues.duckduckgo).toBe("Unknown operational error")
       expect(layout.fields.backend.labels.codex).toBe("Codex")
     },

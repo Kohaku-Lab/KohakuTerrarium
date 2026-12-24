@@ -23,6 +23,7 @@ from kohakuterrarium.mcp_server.management import (
     stop_requested,
 )
 from kohakuterrarium.utils import host_api
+from kohakuterrarium.utils.config_dir import speaks_from
 from kohakuterrarium.utils.file.lock import FileLockBusy
 from kohakuterrarium.utils.interpreter import python_command
 
@@ -288,6 +289,7 @@ def main() -> int:
                     "public_ready": False,
                 },
             )
+            speaks_from("server")
             asyncio.run(serve(store, args.run_id))
     except FileLockBusy:
         return 1

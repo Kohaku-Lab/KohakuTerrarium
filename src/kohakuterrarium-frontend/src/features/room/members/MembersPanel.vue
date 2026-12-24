@@ -1,5 +1,6 @@
 <template>
-  <aside class="kt-v2-panel kt-v2-edge h-full shrink-0 flex flex-col" :class="inside ? '' : 'w-60 border-l'" data-test="channel-members">
+  <aside class="kt-v2-panel kt-v2-edge h-full shrink-0 flex flex-col" :class="inside ? '' : 'border-l'" :style="inside ? null : { width: `${width}px`, maxWidth: 'max(15rem, 45%)' }" data-test="channel-members">
+    <div v-if="!inside" class="kt-v2-grip -left-[5px]" :class="{ 'is-dragging': dragging }" data-test="channel-members-grip" @pointerdown="startDrag" @dblclick="reset" />
     <p v-if="inside && people.about.value" class="shrink-0 px-3.5 pt-2.5 kt-text-caption leading-normal text-warm-500 [overflow-wrap:anywhere]">{{ people.about.value }}</p>
     <header v-if="!inside" class="kt-v2-line shrink-0 flex items-start gap-2 pl-3.5 pr-2 py-2.5 border-b">
       <div class="flex-1 min-w-0">
@@ -27,6 +28,7 @@
 import { computed, ref, watch } from "vue"
 
 import { buttonMenuAnchor, useFloatingMenu } from "@/design/menu/useFloatingMenu"
+import { useResizableWidth } from "@/design/split/useResizableWidth"
 import MemberList from "@/features/room/members/MemberList.vue"
 import { memberActions } from "@/features/room/members/memberActions"
 import { useRoomMembers } from "@/features/room/model/useRoomMembers"
@@ -34,7 +36,7 @@ import { tabKeyFor } from "@/features/session/model/creatureKeys"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { useV2T } from "@/features/session/model/v2Strings"
 
-/** The panel beside a channel: what it is for, who is in it and who can join. */
+/** The panel beside a channel: what it is for, who is in it and who can join. As wide as its left edge is dragged; a double click there resets it. */
 const props = defineProps({
   channel: { type: String, required: true },
   // In the place of a pinned window, which has a head of its own.
@@ -45,6 +47,7 @@ defineEmits(["hide"])
 const ctx = useSessionV2()
 const t = useV2T()
 const people = useRoomMembers(ctx, () => props.channel)
+const { width, dragging, startDrag, reset } = useResizableWidth({ key: "kt.v2.members.width", min: 180, max: 560, initial: 240, edge: "left" })
 
 const menu = ref(null)
 const backdropEl = ref(null)

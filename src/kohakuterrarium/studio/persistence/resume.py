@@ -39,7 +39,7 @@ from kohakuterrarium.studio.sessions.live.run_classes import (
 from kohakuterrarium.studio.sessions.naming import name_in_meta
 from kohakuterrarium.studio.sessions.registry import meta_for, stores_for
 from kohakuterrarium.utils.logging import get_logger
-from kohakuterrarium.utils.progress import progress_sink
+from kohakuterrarium.utils.progress import progress_sink, reporter
 from kohakuterrarium.terrarium import TerrariumService
 from kohakuterrarium.terrarium.multi_node.bridges import hear_again
 from kohakuterrarium.terrarium.multi_node.claims import ids_taken
@@ -76,7 +76,8 @@ class _FileResumes:
             self._listeners.remove(tell)
 
 
-# The session files that are being resumed.
+# By session file: what is asked for here, and what the engine is resuming.
+_asked: WeakValueDictionary[str, _FileResumes] = WeakValueDictionary()
 _resuming: WeakValueDictionary[str, _FileResumes] = WeakValueDictionary()
 
 
@@ -99,9 +100,33 @@ async def resume_session(
     record says ``stopped`` are stopped again after adoption. ``closed_members`` are
     creatures that may not resume in their saved folder. A session that a worker ran
     before belongs to this computer from then on, under the same id. One that runs
-    already, here or on a worker, stays as it is and is the answer.
+    already, here or on a worker, stays as it is and is the answer. Who asks for a
+    file while it is being resumed hears how far that is and gets its session.
     """
-    path = Path(path)
+    resumes = _asked.setdefault(session_key(path), _FileResumes())
+    with resumes.heard_by(reporter()), progress_sink(resumes.report):
+        async with resumes.turn:
+            return await _resume_file(
+                service,
+                Path(path),
+                restore_runs=restore_runs,
+                closed_members=closed_members,
+                pwd_override=pwd_override,
+                workspace_overrides=workspace_overrides,
+                llm=llm,
+                missing_images=missing_images,
+                image_repair_confirmation=image_repair_confirmation,
+            )
+
+
+async def _resume_file(
+    service: "TerrariumService",
+    path: Path,
+    *,
+    closed_members: Collection[str],
+    **options: Any,
+) -> Session:
+    """Resume the session of ``path`` with the ``options`` of its caller."""
     # Reject missing paths before the resume layer can create an empty SQLite
     # file as a side effect of opening it.
     if not path.exists() and not discover_versions(path):
@@ -118,12 +143,7 @@ async def resume_session(
         service,
         "sessions.resume",
         path=str(path),
-        pwd_override=pwd_override,
-        workspace_overrides=workspace_overrides,
-        llm=llm,
-        restore_runs=restore_runs,
-        missing_images=missing_images,
-        image_repair_confirmation=image_repair_confirmation,
+        **options,
         closed_members=list(closed_members),
         from_worker=from_worker,
         ends=known,

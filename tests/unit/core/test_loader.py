@@ -5,6 +5,7 @@ import textwrap
 
 import pytest
 
+from kohakuterrarium.core.config.load import build_agent_config
 from kohakuterrarium.core.loader import (
     ModuleLoadError,
     ModuleLoader,
@@ -182,6 +183,39 @@ class TestLoadInstance:
         loader = ModuleLoader(agent_path=agent_dir)
         inst = loader.load_instance("custom/widget2.py", "W", module_type="custom")
         assert inst.x == 0
+
+    @pytest.mark.parametrize(
+        "signature",
+        [
+            "options=None",
+            "options=None, **kwargs",
+            "*, a=None, options=None",
+            "**options",
+        ],
+    )
+    @pytest.mark.parametrize("nested", [True, False], ids=["in", "beside"])
+    def test_a_class_with_options_gets_its_settings_there(
+        self, agent_dir, signature, nested
+    ):
+        """However the config wrote them, a setting never gets lost or refused."""
+        own = "({'a': a} if a else {})" if "a=None" in signature else "{}"
+        _write_module(
+            agent_dir,
+            "custom/settled.py",
+            f"""
+            class Settled:
+                def __init__(self, {signature}):
+                    self.got = {{**{own}, **(options or {{}})}}
+            """,
+        )
+        settings = {"a": 1, "b": 2}
+        written = {"options": settings} if nested else settings
+        tool = {"name": "s", "type": "custom", "module": "custom/settled.py", **written}
+        entry = build_agent_config({"name": "x", "tools": [tool]}, agent_dir).tools[0]
+        made = ModuleLoader(agent_path=agent_dir).load_instance(
+            entry.module, "Settled", options=entry.options
+        )
+        assert made.got == settings
 
 
 # ── load_config_object ────────────────────────────────────────────

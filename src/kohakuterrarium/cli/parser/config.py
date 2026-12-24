@@ -2,6 +2,7 @@
 
 import argparse
 
+from kohakuterrarium.cli.parser.base import add_home_dir
 from kohakuterrarium.cli.parser.model import add_device_auth
 
 
@@ -130,3 +131,4 @@ def add_config_subparser(subparsers):
     m_edit.add_argument("name")
     m_del = mcp_sub.add_parser("delete", help="Delete an MCP server")
     m_del.add_argument("name")
+    add_home_dir(parser)

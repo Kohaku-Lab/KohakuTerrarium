@@ -6,6 +6,7 @@ model is scripted in both processes: in the other one by ``KT_TEST_LLM_SCRIPT``.
 
 import asyncio
 import json
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
@@ -19,6 +20,7 @@ from starlette.websockets import WebSocketDisconnect
 from kohakuterrarium.api import deps
 from kohakuterrarium.api.app import create_app
 from kohakuterrarium.api.at_work import sessions_at_work
+from kohakuterrarium.api.managers import keeper as managers_module
 from kohakuterrarium.api.node import make_node
 from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.api.auth.db import (
@@ -737,7 +739,8 @@ class TestNodeProcessIntegration:
     def test_an_accounts_process_ends_while_nobody_needs_it(
         self, world, tmp_path, monkeypatch, caplog
     ):
-        clock = FakeClock(time.time())
+        # Just before the next minute: a rounded time would be in that one.
+        clock = FakeClock(time.time() // 60 * 60 + 59.7)
         monkeypatch.setattr(keeper_module, "Clock", lambda: clock)
         monkeypatch.setenv("KT_AUTH_DB", str(tmp_path / "auth.db"))
         settings = {"process": "separate", "idle_minutes": 0.03}
@@ -757,6 +760,19 @@ class TestNodeProcessIntegration:
 
         def node_of(client):
             return app.state.scopes.peek(client.get("/api/auth/me").json()["id"])
+
+        looking, ask = threading.Event(), managers_module.ask_here
+
+        async def ask_here(service, name, **args):
+            if name != "gems.tend" or service is not hers.service:
+                return await ask(service, name, **args)
+            looking.set()
+            try:
+                return await ask(service, name, **args)
+            finally:
+                looking.clear()
+
+        monkeypatch.setattr(managers_module, "ask_here", ask_here)
 
         def begin(client, name, folder):
             login = {"username": name, "password": "secret"}
@@ -829,12 +845,19 @@ class TestNodeProcessIntegration:
                     world(SLOW)
                     _until(lambda: ann.post("/api/gems/ruby/wake").status_code == 200)
                     _until(lambda: _state_of(ann, "ruby") == "working")
-                psutil.Process(hers.keeper.status.pid).kill()
+                process = psutil.Process(hers.keeper.status.pid)
+                if n == 1:
+                    # It ends while its Gems are looked after.
+                    process.suspend()
+                    ann.portal.call(app.state.gem_keeper.look)
+                    assert looking.wait(20)
+                process.kill()
                 _until(lambda: ann.get("/api/node").json()["crashes"] == n + 1)
             stopped = _until(lambda: _stopped(ann))
-            assert stopped["next_try"] == round(clock.now() + 600)
+            assert stopped["next_try"] == int(clock.now() + 600)
             ended = [r.was_doing for r in caplog.records if hasattr(r, "was_doing")]
             assert len(ended) == 3 and "a wake of Ruby (Gems)" in ended[-1]
+            assert not [r for r in caplog.records if r.name.endswith("managers.keeper")]
             asked = ann.get("/api/gems/ruby")
             again = time.strftime("%H:%M", time.localtime(stopped["next_try"]))
             assert asked.status_code == 503 and again in asked.json()["detail"]
@@ -862,9 +885,8 @@ class TestNodeProcessIntegration:
             assert entries[0]["outcome"] == "failed"
             # One quick end more, and it waits for an hour.
             psutil.Process(hers.keeper.status.pid).kill()
-            assert _until(lambda: _stopped(ann))["next_try"] == round(
-                clock.now() + 3600
-            )
+            stopped = _until(lambda: _stopped(ann))
+            assert stopped["next_try"] == int(clock.now() + 3600)
             assert ann.post("/api/node/start").json()["next_try"] is None
             _until(lambda: hers.keeper.status.state == "ready")
             ben.close()

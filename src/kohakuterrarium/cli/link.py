@@ -14,8 +14,9 @@ from typing import Any
 
 import httpx
 
-from kohakuterrarium.cli.serve import _current_runtime, loopback_url
+from kohakuterrarium.cli.serve import _current_runtime, look_in_home, loopback_url
 from kohakuterrarium.cli.words import say
+from kohakuterrarium.utils.config_dir import with_home
 
 
 class _Failed(Exception):
@@ -28,8 +29,10 @@ def _server(url: str) -> str:
     runtime = _current_runtime()
     if runtime["alive"]:
         return loopback_url(str(runtime["state"].get("url", ""))).rstrip("/")
-    none = "No KT server is running. Start one with `kt serve`, or name one with --url."
-    raise _Failed(say(none))
+    none = (
+        "No KT server is running. Start one with `{command}`, or name one with --url."
+    )
+    raise _Failed(say(none, command=with_home("kt serve start")))
 
 
 def _request(url: str, method: str, path: str, **kwargs: Any) -> Any:
@@ -169,6 +172,7 @@ _RUN = {"invite": _invite, "list": _list, "remove": _remove}
 
 def link_cli(args: argparse.Namespace) -> int:
     """Run ``kt link invite``, ``list`` or ``remove``."""
+    look_in_home(args)
     try:
         _RUN[args.link_command](_server(args.url), args)
     except _Failed as exc:

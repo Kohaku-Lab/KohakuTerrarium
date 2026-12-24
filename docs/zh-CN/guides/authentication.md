@@ -375,14 +375,14 @@ kt serve start --host 0.0.0.0
 那台电脑前：请在把代理开放给别人之前先创建第一个管理员，或设置主机令牌并加上
 `loopback_bypass = false`。
 
-`kt admin` 使用 `~/.kohakuterrarium`。如果服务器以 `--home-dir` 启动，请先把 `KT_CONFIG_DIR` 设成同一个
-文件夹：
+`kt admin` 使用 `~/.kohakuterrarium`。如果服务器启动时另外指定了文件夹（`--home-dir` 或 `KT_CONFIG_DIR`），
+请指定同一个文件夹：
 
 ```bash
-KT_CONFIG_DIR=/srv/kt kt admin users add operator --role admin
+kt admin users add operator --role admin --home-dir /srv/kt
 ```
 
-在 PowerShell 中，请先运行 `$env:KT_CONFIG_DIR = "D:\kt"`，再运行命令。
+还没有管理员的服务器会在它的终端显示完整的命令。
 
 ## 把现有单用户主机迁移到多用户
 

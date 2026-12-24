@@ -21,6 +21,7 @@ from kohakuterrarium.llm.codex.auth import (
     valid_subscription_tokens,
 )
 from kohakuterrarium.llm.codex.image.budget import CODEX_BASE_URL
+from kohakuterrarium.utils.config_dir import to_run
 from kohakuterrarium.utils.deferred import deferred_module
 
 httpx = deferred_module("httpx")
@@ -168,7 +169,8 @@ def _map_request_error(exc: Exception) -> CodexSearchError:
     status = _status(exc)
     if status in {401, 403}:
         return CodexSearchUnavailable(
-            "Codex subscription authentication failed. Run: kt login codex"
+            "Codex subscription authentication failed. "
+            f"Run: {to_run('kt login codex')}"
         )
     if status in {408, 409, 429} or (isinstance(status, int) and status >= 500):
         return CodexSearchOperationalError(

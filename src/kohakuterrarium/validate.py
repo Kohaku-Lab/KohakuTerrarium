@@ -49,6 +49,7 @@ from kohakuterrarium.llm.profiles.resolve import (
     unresolved_model,
 )
 from kohakuterrarium.terrarium.config import TerrariumConfig, load_terrarium_config
+from kohakuterrarium.utils.config_dir import to_run
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -107,7 +108,7 @@ def llm(selector: str | None = None) -> str:
         raise LLMNotConfiguredError(
             f"No LLM profile resolves for {selector!r}"
             if selector
-            else "No model is connected yet — run: kt setup"
+            else f"No model is connected yet — run: {to_run('kt setup')}"
         )
     if bound_backend(profile.backend_type) is not None:
         cls = load_creature_class(profile.backend_type)

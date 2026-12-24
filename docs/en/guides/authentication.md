@@ -421,14 +421,14 @@ first administrator. Behind a proxy of your own that does not say it is one (no 
 or similar header), every visitor looks like somebody at that computer: create the first
 administrator before you open the proxy to others, or set a host token and `loopback_bypass = false`.
 
-`kt admin` works in `~/.kohakuterrarium`. For a server started with `--home-dir`, set `KT_CONFIG_DIR`
-to the same folder first:
+`kt admin` works in `~/.kohakuterrarium`. For a server started with a folder of its own
+(`--home-dir` or `KT_CONFIG_DIR`), name the same folder:
 
 ```bash
-KT_CONFIG_DIR=/srv/kt kt admin users add operator --role admin
+kt admin users add operator --role admin --home-dir /srv/kt
 ```
 
-In PowerShell, run `$env:KT_CONFIG_DIR = "D:\kt"` before the command.
+A server without an administrator prints the complete command in its console.
 
 ## Migrating an existing single-user host to multi-user
 

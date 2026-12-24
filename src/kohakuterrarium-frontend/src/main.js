@@ -35,6 +35,7 @@ import { listenToEditor } from "@/platform/desktop/vscode/inbox"
 import { watchVersions } from "@/platform/desktop/vscode/versions"
 import { installDefaultContextMenuGuard } from "@/platform/desktop/defaultContextMenu"
 import { installElementLocale } from "@/platform/i18n/elementLocale"
+import { loadLaterIcons } from "@/platform/pageVersion/laterIcons"
 import { loadView, prefetchViews } from "@/platform/pageVersion/lazyView"
 import { watchPageVersion } from "@/platform/pageVersion/pageVersion"
 import { watchTyping } from "@/platform/pageVersion/unsavedWork"
@@ -77,6 +78,7 @@ async function bootstrap() {
         ? import("@/features/shell/popout/PopoutApp.vue")
         : { default: App },
     prefs,
+    secondary && loadLaterIcons(),
     loadPreferredLocale(),
     secondary ? loadLaterTexts().catch(() => {}) : loadFirstScreen().catch(() => {}),
   ])
@@ -124,6 +126,7 @@ async function bootstrap() {
     return
   }
   app.mount("#app")
+  loadLaterIcons()
   listenToEditor()
   startUiExtensions()
   if (!secondary) {

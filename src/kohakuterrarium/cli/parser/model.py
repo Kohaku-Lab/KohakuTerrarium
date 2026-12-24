@@ -2,6 +2,7 @@
 
 from typing import Any
 
+from kohakuterrarium.cli.parser.base import add_home_dir
 from kohakuterrarium.llm.profiles import login_consent
 from kohakuterrarium.studio.setup.known_programs import PROGRAMS
 from kohakuterrarium.studio.setup.texts import LANGUAGES
@@ -71,6 +72,7 @@ def add_setup_subparser(subparsers) -> None:
     parser.add_argument(
         "--lang", choices=tuple(LANGUAGES), help="language of the texts"
     )
+    add_home_dir(parser)
 
 
 def add_doctor_subparser(subparsers) -> None:
@@ -95,6 +97,7 @@ def add_doctor_subparser(subparsers) -> None:
         action="store_true",
         help="Also ask the model one real question (it may cost a little)",
     )
+    add_home_dir(p)
 
 
 def add_login(subparsers: Any) -> None:
@@ -105,6 +108,7 @@ def add_login(subparsers: Any) -> None:
         "(kt config key list shows all)",
     )
     add_device_auth(parser)
+    add_home_dir(parser)
 
 
 def add_device_auth(parser: Any) -> None:

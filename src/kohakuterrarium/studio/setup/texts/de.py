@@ -155,6 +155,7 @@ TEXTS: dict[str, str] = {
     "view.not_ready.detail": "Wer diesen Server betreibt, hat noch kein Modell verbunden. Bitte frag dort nach.",
     "view.admin_first.title": "Dieser Server hat noch keinen Administrator",
     "view.admin_first.detail": "Dieser Server arbeitet mit Konten. Lege den ersten Administrator auf dem Server an: kt admin users add {example} --role admin",
+    "view.own_home": "Setze für FOLDER den Ordner ein, mit dem dieser Server gestartet wurde.",
     "view.sign_in.title": "Melde dich zuerst an",
     "view.sign_in.detail": "Dieser Server verlangt ein Konto.",
     "view.admin_token.title": "Das Admin-Token wird gebraucht",
