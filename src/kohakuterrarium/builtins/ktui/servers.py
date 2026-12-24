@@ -7,6 +7,7 @@ every other server of this user on this machine, the desktop app included, is as
 import asyncio
 import json
 import os
+import platform
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
@@ -233,11 +234,15 @@ def tail(path: Path, lines: int, max_bytes: int = 256 * 1024) -> list[str]:
     return text[-lines:]
 
 
+# what the list of logins of an account calls this terminal
+_AGENT = f"ktui ({platform.system().replace('Darwin', 'Macintosh')})"
+
+
 def _given(url: str, seconds: float | None = 5) -> dict[str, Any]:
     here = is_loopback(urlsplit(url).hostname or "")
     return {
         "base_url": url,
-        "headers": way_in(url).headers,
+        "headers": {"User-Agent": _AGENT} | dict(way_in(url).headers),
         "timeout": httpx.Timeout(seconds, connect=_LOOPBACK_CONNECT_S if here else 5),
         "auth": AppPass(url),
         "trust_env": not here,

@@ -10,12 +10,14 @@ from typing import Any, Literal
 
 from fastapi import Depends, HTTPException
 from pydantic import BaseModel
+from starlette.requests import HTTPConnection
 
 from kohakuterrarium.api._io_executor import run_in_io_executor
 from kohakuterrarium.api.auth import verify_admin_token
 from kohakuterrarium.api.auth.config import AuthConfig
-from kohakuterrarium.api.auth.dependencies import get_auth_config
+from kohakuterrarium.api.auth.dependencies import get_auth_config, get_optional_user
 from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
+from kohakuterrarium.api.auth.models import User
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.routes.catalog._deps import about_package
 from kohakuterrarium.api.routes.catalog.elsewhere import (
@@ -108,7 +110,9 @@ class PartToCopy(BaseModel):
 
 
 # The name of the local project where a package is named.
+# In place of a package's name: the server's project, and the caller's where it is another.
 LOCAL_PROJECT = "@"
+OWN_PROJECT = "@mine"
 
 _TEXT_SUFFIXES = {
     ".yaml",
@@ -231,18 +235,20 @@ async def update_all():
     }
 
 
-def _resolve_pkg_root(name: str) -> Path:
-    """Find ``<packages_dir()>/<name>``, or the local project for ``@``; else 404."""
-    root = project_dir() if name == LOCAL_PROJECT else packages_dir() / name
-    is_named = name == LOCAL_PROJECT or is_package_name(name)
-    if not is_named or not root.is_dir():
+def _resolve_pkg_root(name: str, paths: HostPaths) -> Path:
+    """The folder of the package ``name``, or of a project; else 404."""
+    if name in (LOCAL_PROJECT, OWN_PROJECT):
+        root = paths.own_project() if name == OWN_PROJECT else project_dir()
+    else:
+        root = packages_dir() / name if is_package_name(name) else None
+    if root is None or not root.is_dir():
         raise HTTPException(404, f"Package not found: {name}")
     return root
 
 
-def _resolve_pkg_file(name: str, rel_path: str) -> Path:
+def _resolve_pkg_file(name: str, rel_path: str, paths: HostPaths) -> Path:
     """Resolve ``rel_path`` against the package root, blocking traversal."""
-    root = _resolve_pkg_root(name)
+    root = _resolve_pkg_root(name, paths)
     if not rel_path:
         raise HTTPException(400, "path is required")
     root_resolved = root.resolve()
@@ -254,8 +260,8 @@ def _resolve_pkg_file(name: str, rel_path: str) -> Path:
     return candidate
 
 
-def _list_files_sync(name: str) -> list[FileEntry]:
-    root = _resolve_pkg_root(name)
+def _list_files_sync(name: str, paths: HostPaths) -> list[FileEntry]:
+    root = _resolve_pkg_root(name, paths)
     out: list[FileEntry] = []
     for p in sorted(root.rglob("*")):
         if any(part.startswith(".") for part in p.relative_to(root).parts):
@@ -278,8 +284,8 @@ def _list_files_sync(name: str) -> list[FileEntry]:
     return out
 
 
-def _read_file_sync(name: str, rel_path: str) -> FileContent:
-    target = _resolve_pkg_file(name, rel_path)
+def _read_file_sync(name: str, rel_path: str, paths: HostPaths) -> FileContent:
+    target = _resolve_pkg_file(name, rel_path, paths)
     if not target.is_file():
         raise HTTPException(404, f"File not found: {rel_path}")
     blob = target.read_bytes()
@@ -295,8 +301,10 @@ def _read_file_sync(name: str, rel_path: str) -> FileContent:
     raise HTTPException(415, "binary files cannot be read via this endpoint")
 
 
-def _write_file_sync(name: str, rel_path: str, body: FileWrite) -> dict:
-    target = _resolve_pkg_file(name, rel_path)
+def _write_file_sync(
+    name: str, rel_path: str, body: FileWrite, paths: HostPaths
+) -> dict:
+    target = _resolve_pkg_file(name, rel_path, paths)
     if target.is_dir():
         raise HTTPException(400, "target is a directory")
     new_bytes = body.content.encode("utf-8")
@@ -322,7 +330,7 @@ async def list_parts(
     """The creatures and modules of a package, and what a change of them means."""
 
     def read() -> dict:
-        ws = _open_workspace(_resolve_pkg_root(name))
+        ws = _open_workspace(_resolve_pkg_root(name, paths))
         return {"package": about_package(ws, paths, auth), "parts": ws.parts()}
 
     return await run_in_io_executor(read)
@@ -334,18 +342,24 @@ async def copy_part(
 ) -> dict:
     """Copy a creature or module of a package into the caller's own project.
 
-    Answers with its name and ``path`` there; the name is another one when it is taken.
+    Answers with its name and ``path`` there, and as ``package`` what these routes call
+    the project; the name is another one when it is taken.
     """
 
     def copy() -> dict:
-        ws = _open_workspace(_resolve_pkg_root(name))
+        ws = _open_workspace(_resolve_pkg_root(name, paths))
         project = _open_workspace(paths.own_project(create=True))
         if body.kind == "creatures":
             made = project.take_copy(ws, body.name)
         else:
             made = project.take_module_copy(ws, body.kind, body.name)
         path = (Path(project.root) / made["path"]).relative_to(project.root)
-        return {"kind": body.kind, "name": made["name"], "path": path.as_posix()}
+        return {
+            "kind": body.kind,
+            "name": made["name"],
+            "path": path.as_posix(),
+            "package": OWN_PROJECT if paths.has_own_project else LOCAL_PROJECT,
+        }
 
     try:
         return await run_in_io_executor(copy)
@@ -356,15 +370,31 @@ async def copy_part(
 
 
 @router.get("/{name}/files", response_model=list[FileEntry])
-async def list_package_files(name: str) -> list[FileEntry]:
-    return await run_in_io_executor(_list_files_sync, name)
+async def list_package_files(
+    name: str, paths: HostPaths = Depends(get_host_paths)
+) -> list[FileEntry]:
+    return await run_in_io_executor(_list_files_sync, name, paths)
 
 
 @router.get("/{name}/files/{path:path}", response_model=FileContent)
-async def read_package_file(name: str, path: str) -> FileContent:
-    return await run_in_io_executor(_read_file_sync, name, path)
+async def read_package_file(
+    name: str, path: str, paths: HostPaths = Depends(get_host_paths)
+) -> FileContent:
+    return await run_in_io_executor(_read_file_sync, name, path, paths)
 
 
-@router.put("/{name}/files/{path:path}", dependencies=[Depends(verify_admin_token)])
-async def write_package_file(name: str, path: str, body: FileWrite):
-    return await run_in_io_executor(_write_file_sync, name, path, body)
+def _may_write(
+    name: str,
+    conn_info: HTTPConnection,
+    user: User | None = Depends(get_optional_user),
+) -> None:
+    """Dependency: a file of one's own project needs no rights of an administrator."""
+    if name != OWN_PROJECT:
+        verify_admin_token(conn_info, user)
+
+
+@router.put("/{name}/files/{path:path}", dependencies=[Depends(_may_write)])
+async def write_package_file(
+    name: str, path: str, body: FileWrite, paths: HostPaths = Depends(get_host_paths)
+):
+    return await run_in_io_executor(_write_file_sync, name, path, body, paths)

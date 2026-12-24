@@ -73,6 +73,9 @@ class AuthConfig:
     session_idle_minutes: int = 0
     """L4 idle expiry (last_seen).  ``0`` = no idle expiry."""
 
+    contact: str = ""
+    """Whom to ask, as an administrator wrote it; everybody who opens the page reads it."""
+
     bcrypt_rounds: int = 12
     """Password hash work factor.  12 is bcrypt's modern recommendation."""
 
@@ -93,7 +96,7 @@ class AuthConfig:
         """Whether nobody gets past the page without a token or a login."""
         return self.host_token_enabled or self.multi_user == "required"
 
-    def as_capabilities_dict(self) -> dict[str, dict[str, object]]:
+    def as_capabilities_dict(self) -> dict[str, object]:
         """Return non-secret policy metadata for frontend authentication prompts."""
         return {
             "host_token": {
@@ -106,6 +109,7 @@ class AuthConfig:
                 "mode": self.multi_user,
                 "registration": self.registration,
             },
+            "contact": self.contact,
         }
 
 
@@ -194,7 +198,10 @@ def load_auth_config() -> AuthConfig:
         field: switch.read(getattr(defaults, field), toml_section.get(field))
         for field, switch in _SWITCHES.items()
     }
-    return AuthConfig(host_token=host_token, admin_token=admin_token, **chosen)
+    contact = str(toml_section.get("contact") or "").strip()
+    return AuthConfig(
+        host_token=host_token, admin_token=admin_token, contact=contact, **chosen
+    )
 
 
 def unread_settings() -> list[Unread]:

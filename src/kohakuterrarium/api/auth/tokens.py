@@ -25,9 +25,12 @@ def _iso_now() -> str:
 
 
 def create_token(
-    conn: sqlite3.Connection, user_id: int, name: str
+    conn: sqlite3.Connection, user_id: int, name: str, *, user_agent: str | None = None
 ) -> tuple[str, ApiToken]:
-    """Create a token and return its one-time plaintext with public metadata."""
+    """Create a token and return its one-time plaintext with public metadata.
+
+    ``user_agent`` names the program that gets it by logging in.
+    """
     cleaned_name = (name or "").strip()
     if not cleaned_name:
         raise ValueError("token name must not be empty")
@@ -35,9 +38,9 @@ def create_token(
     token_hash = hash_token(plaintext)
     created_at = _iso_now()
     cur = conn.execute(
-        "INSERT INTO api_tokens(user_id, token_hash, name, last_used_at, created_at) "
-        "VALUES (?, ?, ?, NULL, ?)",
-        (user_id, token_hash, cleaned_name, created_at),
+        "INSERT INTO api_tokens(user_id, token_hash, name, last_used_at, created_at, "
+        "user_agent) VALUES (?, ?, ?, NULL, ?, ?)",
+        (user_id, token_hash, cleaned_name, created_at, user_agent),
     )
     conn.commit()
     return (

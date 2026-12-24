@@ -129,7 +129,7 @@ async def turn_on(
                 if earlier is None:
                     users_db.delete_user(conn, user.id)
                 raise
-            return start_session(conn, response, user, req.client_kind, config)
+            return start_session(conn, request, response, user, req.client_kind, config)
 
     return await _turn(request, True, save)
 

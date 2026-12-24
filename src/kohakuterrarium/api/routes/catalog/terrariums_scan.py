@@ -27,6 +27,6 @@ def set_terrariums_dirs(terrariums: list[str]) -> None:
 async def list_terrarium_configs(paths: HostPaths = Depends(get_host_paths)):
     """Scan configured roots without blocking the event loop on filesystem I/O."""
     dirs = _terrariums_dirs
-    if paths.limited:
+    if paths.has_own_project:
         dirs = [*dirs, paths.own_project() / "terrariums"]
     return await run_in_io_executor(scan_terrariums_in_dirs, dirs)
