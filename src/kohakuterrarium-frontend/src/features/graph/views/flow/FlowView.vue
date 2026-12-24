@@ -87,7 +87,7 @@ const { direction, lines, labels, isLabelled, drawnBy } = useLines({ view: props
 
 const backdrops = computed(() => backdropElements(drawing.value.groups, boxes.value, props.view))
 
-const hoverLit = computed(() => (hoverId.value ? neighbourhoodOf(hoverId.value, input.value.nodes, input.value.edges) : null))
+const hoverLit = computed(() => (hoverId.value && !props.view.opened[hoverId.value] ? neighbourhoodOf(hoverId.value, input.value.nodes, input.value.edges) : null))
 
 function isDim(id) {
   if (props.view.projection.dimmed.has(id)) return true

@@ -7,7 +7,10 @@
 import { computed } from "vue"
 
 import { usePlaceCard } from "@/features/graph/canvas/opened/usePlaceCard"
+import { GROUP_PAD } from "@/features/graph/model/layout/place/elk"
 import { closedPlace, withRoom } from "@/features/graph/model/layout/place/room"
+
+const FRAME = 2 * GROUP_PAD.side
 
 /**
  * @param view     per-surface view store
@@ -45,6 +48,9 @@ export function useInPlace({ view, host, closed, kindOf, lines, drawn }) {
     show(at || anchorOf(id), { id, request })
   }
 
+  /** Bring a node into view, with the frame of its group and the lines beside it where there is room. */
+  const reveal = (id) => host.value.reveal(() => boxes.value.get(id), FRAME)
+
   /** The card at a point of the window; a question alone has no `id`. */
   function cardAtWindow(at, what) {
     showCard(at && host.value.toFlow(at), { id: null, ...what })
@@ -52,7 +58,7 @@ export function useInPlace({ view, host, closed, kindOf, lines, drawn }) {
 
   /** Something named in a card or an opened node was picked: bring its node into view, else show its card. */
   function goTo(id, at = card.value?.at) {
-    if (closed.value.has(id)) void host.value.reveal(() => boxes.value.get(id))
+    if (closed.value.has(id)) void reveal(id)
     else if (id) showCard(at, { id })
   }
 
@@ -61,7 +67,7 @@ export function useInPlace({ view, host, closed, kindOf, lines, drawn }) {
     const kind = closed.value.has(id) && kindOf(id)
     if (!kind) return false
     view.openNode(id, kind, tab, host.value.readableRoom())
-    void host.value.reveal(() => boxes.value.get(id))
+    void reveal(id)
     return true
   }
 

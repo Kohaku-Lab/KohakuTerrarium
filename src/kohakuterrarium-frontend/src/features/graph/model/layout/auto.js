@@ -71,7 +71,8 @@ function routeList(projection, routes) {
  * side and in the best free slots; all variants compete on the same cost.
  * `side` edges are led after the placement and take no part here.
  * Resolves to
- * {boxes, routes, labels, chosen, metrics, tried: [{name, metrics}]}.
+ * {boxes, routes, labels, chosen, metrics, tried: [{name, metrics}], rivals},
+ * `rivals` being the best of each way a drawing can run, the chosen one included.
  */
 export async function layoutGraph(input, mode = "network", { aspect = DEFAULT_ASPECT } = {}) {
   const projection = input.edges.some((e) => e.side)
@@ -81,6 +82,7 @@ export async function layoutGraph(input, mode = "network", { aspect = DEFAULT_AS
   const ctx = { aspect: aspect > 0 ? aspect : DEFAULT_ASPECT }
   const tried = []
   let best = null
+  const rivals = new Map()
   // Between ports the lines of a drawing that runs down pass below the heads of the groups.
   const roomFor = (p, name) =>
     p.ports ? { ...p, groups: withHeadroom(p.groups, directionOf(name)) } : p
@@ -92,8 +94,10 @@ export async function layoutGraph(input, mode = "network", { aspect = DEFAULT_AS
       labelHits: hits,
     })
     tried.push({ name, metrics })
-    if (!best || metrics.cost < best.metrics.cost)
-      best = { ...placed, labels, chosen: name, metrics }
+    const entry = { ...placed, labels, chosen: name, metrics }
+    if (!best || metrics.cost < best.metrics.cost) best = entry
+    const way = name.split(/[~+]/)[0].replace(/-bk$/, "")
+    if (!rivals.has(way) || metrics.cost < rivals.get(way).metrics.cost) rivals.set(way, entry)
   }
   const attempt = async (name, run) => {
     try {
@@ -134,5 +138,5 @@ export async function layoutGraph(input, mode = "network", { aspect = DEFAULT_AS
     throw new Error(
       tried.map((t) => `${t.name}: ${t.error}`).join("; ") || "no layout candidate succeeded",
     )
-  return { ...best, tried }
+  return { ...best, tried, rivals: [...rivals.values()] }
 }

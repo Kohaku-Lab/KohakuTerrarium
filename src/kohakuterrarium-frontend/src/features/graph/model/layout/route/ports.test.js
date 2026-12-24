@@ -161,6 +161,48 @@ it("no line runs along the frame of a group", () => {
       if (p.x === points[i].x) expect(Math.abs(p.x - side), id).toBeGreaterThan(5)
 })
 
+describe("a speaker that is not the first of its team", () => {
+  const says = (name, extra) => ({
+    creature_id: name,
+    name,
+    running: true,
+    is_privileged: true,
+    ...extra,
+  })
+  const snapshot = {
+    graph_id: "g",
+    creatures: [
+      says("tester", { home_node: "one", listen_channels: ["design"], send_channels: [] }),
+      says("architect", { home_node: "_host", listen_channels: [], send_channels: ["design"] }),
+      says("painter", { home_node: "two", listen_channels: ["design"], send_channels: [] }),
+    ],
+    channels: [{ name: "design" }],
+  }
+  const model = buildGraphModel({ graphs: [snapshot] })
+  const shown = (channelMode) =>
+    projectGraph(model, { sessionId: "g", groupBy: "auto", channelMode, layers: DEFAULT_LAYERS })
+
+  it.each([0.45, 1.44, 1.9])("Network at aspect %s: no line turns back", async (aspect) => {
+    const projection = { ...shown("node"), ports: true }
+    const laid = await layoutGraph(projection, "network", { aspect })
+    const { boxes, routes, chosen } = throughPorts(projection, laid, { aspect })
+    const along = directionOf(chosen) === "down" ? "y" : "x"
+    for (const e of withPorts(projection, boxes, directionOf(chosen))) {
+      const way = routes.get(e.id).map((p) => p[along])
+      expect(way, e.id).toEqual([...way].sort((a, b) => a - b))
+    }
+  })
+
+  it("Flow draws who speaks to whom though all are privileged", () => {
+    const { nodes: cards, edges: lines, groups } = buildFlowInput(shown("inline"))
+    expect(cards.map((n) => n.kind)).toEqual(["stage", "stage", "stage"])
+    expect(groups).toEqual([])
+    const name = (id) => cards.find((n) => n.id === id).creature.name
+    const said = lines.map((e) => `${name(e.source)} ${e.layoutLabel} ${name(e.target)}`)
+    expect(said.sort()).toEqual(["architect design painter", "architect design tester"])
+  })
+})
+
 describe("the Flow view", () => {
   const member = (name, listen, send, more = {}) => ({
     creature_id: name,

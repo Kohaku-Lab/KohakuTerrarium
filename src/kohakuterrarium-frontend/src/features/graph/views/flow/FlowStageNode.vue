@@ -11,6 +11,7 @@
           <button class="nodrag kt-graph-more" :title="t('graph.menu.more')" @click.stop="openMenu($event, id)"><span class="i-carbon-overflow-menu-horizontal" /></button>
         </div>
         <div class="flex items-center gap-1.5 text-[11px]">
+          <span v-if="c.privileged" class="i-carbon-security text-xs text-iolite shrink-0" :title="t('graph.node.privileged')" />
           <span class="min-w-0 truncate"
             ><span :class="status.text">{{ statusText(c) }}</span
             ><span class="text-warm-400"> · {{ c.model || c.configName }}</span></span

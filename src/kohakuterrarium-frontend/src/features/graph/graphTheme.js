@@ -63,9 +63,9 @@ export function groupIcon(kind) {
   return GROUP_ICON[kind] || GROUP_ICON.session
 }
 
-/** Display title of a non-host group; a privileged-node group carries its session name only when several are shown. */
+/** Display title of a group; a privileged-node group carries its session name only when several are shown. */
 export function groupTitle(group, t) {
-  if (group.kind === "host" && group.key === HOST_SITE) return t("cluster.site.host")
+  if (group.key === HOST_SITE) return t("cluster.site.host")
   const key = GROUP_TITLE_KEY[group.kind]
   if (!key) return group.label
   return group.label ? `${t(key)} · ${group.label}` : t(key)

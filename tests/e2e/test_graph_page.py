@@ -386,6 +386,13 @@ def test_a_person_connects_creatures_on_the_graph(tmp_path, browser):
                 "e => e.getBoundingClientRect().width / e.offsetWidth"
             )
             assert opened["height"] <= closed["height"] * max(zoom, 1) + 1, view
+            # The pointer rests on the open chat; the other creatures stay readable.
+            page.locator("[data-test=graph-opened]").hover()
+            page.wait_for_timeout(300)
+            assert page.evaluate(
+                """() => [...document.querySelectorAll('.kt-graph-creature')]
+                    .every((e) => getComputedStyle(e).opacity === '1')"""
+            ), view
             if line:
                 page.locator(line).first.click()
                 card.get_by_role("button", name="Disconnect").wait_for(timeout=SHOWN)

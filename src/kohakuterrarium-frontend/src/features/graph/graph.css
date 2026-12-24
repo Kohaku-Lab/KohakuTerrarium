@@ -755,6 +755,7 @@ html.dark .kt-bus-colheads {
   z-index: 5;
 }
 .kt-bus-colcard {
+  position: relative;
   display: flex;
   flex-direction: column;
   height: 52px;
@@ -778,7 +779,6 @@ html.dark .kt-bus-colcard {
   box-shadow: 0 0 0 2px var(--kg-edge-iolite);
 }
 .kt-bus-colcard > .kt-graph-head {
-  position: relative;
   flex: 0 0 50px;
   display: flex;
   flex-direction: column;
@@ -786,20 +786,15 @@ html.dark .kt-bus-colcard {
   justify-content: center;
   padding: 0 0.5rem;
 }
-/* The name has the width of the card; the button lies over its end while the pointer is there. */
-.kt-bus-colcard .kt-graph-more {
+/* The menu of a column lies over the end of its name, which has the whole width without it. */
+.kt-bus-col:not(.is-open) .kt-graph-more {
   position: absolute;
-  top: 0.4rem;
-  right: 0.25rem;
+  top: 0.35rem;
+  right: 0.35rem;
+  background: var(--kt-color-warm-200);
 }
-.kt-bus-colcard .kt-graph-more:not(:hover) {
-  background: white;
-}
-html.dark .kt-bus-colcard .kt-graph-more:not(:hover) {
-  background: var(--kt-color-warm-900);
-}
-.kt-bus-colcard:not(:hover) .kt-graph-more {
-  pointer-events: none;
+html.dark .kt-bus-col:not(.is-open) .kt-graph-more {
+  background: var(--kt-color-warm-800);
 }
 /* The room below the row of an opened channel. */
 .kt-bus-room {

@@ -118,7 +118,7 @@ const { direction, lines, drawnBy, pathBetween } = useLines({
   chosen,
 })
 
-const hoverLit = computed(() => (hoverId.value && !pull.state.from ? hoverNeighbourhood(hoverId.value, projection.value) : null))
+const hoverLit = computed(() => (hoverId.value && !props.view.opened[hoverId.value] && !pull.state.from ? hoverNeighbourhood(hoverId.value, projection.value) : null))
 const multiHost = computed(() => projection.value.stats.hosts > 1 && projection.value.groupBy !== "host")
 
 function isDim(id) {

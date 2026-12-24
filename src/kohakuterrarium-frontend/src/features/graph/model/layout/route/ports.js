@@ -27,6 +27,7 @@ const ALONG_FRAME = 20
 const TOGETHER = 0.95
 const TITLE = 36
 const OVER_TITLE = 12000
+const TURNED_BACK = 1500
 /** Between the title of a group and its members: two lines that enter from above, side by side. */
 const HEADROOM = TITLE + STUB + LANE + 2
 
@@ -341,16 +342,39 @@ export const labelsOn = (drawing, boxes, routes) =>
     { together: true },
   )
 
+/** Whether a route runs against `direction` somewhere. */
+const turnsBack = (points, direction) => {
+  const along = direction === "down" ? "y" : "x"
+  return segments(points).some(([a, b]) => b[along] < a[along] - 0.5)
+}
+
 /**
- * A finished layout with its lines led from port to port, measured as it is
+ * A finished layout with its lines led from port to port. The placement
+ * "network" knows no direction, so lines to the ports may have to go around
+ * its nodes: where it won, the `rivals` are compared again as they are drawn.
+ */
+export function throughPorts(projection, laid, ctx = {}) {
+  if (!/^network/.test(laid.chosen) || !laid.rivals) return ledThrough(projection, laid, ctx)
+  const costs = laid.rivals.map((r) => {
+    const { routes, metrics } = ledThrough(projection, r, { ...ctx, quick: true })
+    const back = [...routes.values()].filter((points) => turnsBack(points, directionOf(r.chosen)))
+    return metrics.cost + back.length * TURNED_BACK
+  })
+  const best = laid.rivals[costs.indexOf(Math.min(...costs))]
+  return { ...laid, ...ledThrough(projection, best, ctx) }
+}
+
+/**
+ * `laid` with its lines led from port to port, measured as it is
  * then drawn. Direct reach, which places nothing, is not measured either.
  */
-export function throughPorts(projection, laid, { aspect } = {}) {
+function ledThrough(projection, laid, { aspect, quick = false }) {
   const direction = directionOf(laid.chosen)
   const groups = projection.ports ? withHeadroom(projection.groups, direction) : projection.groups
   const edges = withPorts(projection, laid.boxes, direction)
   const routes = portRoutes(edges, laid.boxes, laid.routes, direction, {
     groups,
+    quick,
   })
   const { hits } = labelsOn({ ...projection, edges, groups }, laid.boxes, routes)
   const drawn = edges
