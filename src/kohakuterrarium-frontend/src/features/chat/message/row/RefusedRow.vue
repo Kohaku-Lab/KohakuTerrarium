@@ -6,6 +6,12 @@
         <span class="font-semibold kt-text-body">{{ errorTitle(t, message) }}</span>
       </div>
       <p v-if="text" class="m-0 mt-1 kt-text-caption">{{ text }}</p>
+      <div v-if="command" class="mt-1.5 flex flex-wrap items-center gap-2">
+        <code class="font-mono kt-text-code select-all break-all" data-test="refused-command">{{ command }}</code>
+        <KButton size="sm" variant="secondary" data-action="refused-copy" @click="copy(command)">{{ t(copied ? "setup.copied" : "setup.copy") }}</KButton>
+      </div>
+      <p v-if="command && ways.model" class="m-0 mt-1.5 kt-text-caption">{{ refusalKept(t, refusal) }}</p>
+      <p v-if="refusal.note" class="m-0 mt-1 kt-text-caption break-words opacity-80">{{ refusal.note }}</p>
       <p v-if="refusal.said" class="m-0 mt-1 kt-text-caption font-mono break-words opacity-80">{{ refusalReason(t, refusal) }}</p>
       <p v-if="more" class="m-0 mt-1 kt-text-caption font-mono break-words whitespace-pre-wrap opacity-80">{{ more }}</p>
     </div>
@@ -20,9 +26,10 @@ import { computed, inject } from "vue"
 
 import KButton from "@/design/ActionButton.vue"
 import { openSettingsSection } from "@/features/settings/store/settingsNav"
+import { useCopy } from "@/platform/clipboard/useCopy"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { useI18n } from "@/platform/i18n/i18n"
-import { errorTitle, refusalText } from "./messageError.js"
+import { errorTitle, refusalKept, refusalText } from "./messageError.js"
 import { AFTER_REFUSAL, refusalReason, refusalSteps } from "./refusal.js"
 import { linesBehind, toolHelp, toolSettings } from "./refusedTool.js"
 
@@ -34,9 +41,12 @@ const props = defineProps({
 
 const { t, locale } = useI18n()
 const auth = useAuthStore()
+const { copied, copy } = useCopy()
 const ways = inject(AFTER_REFUSAL, {})
 const refusal = computed(() => props.message.refusal)
 const text = computed(() => (props.tool ? toolHelp(t, refusal.value, { tool: props.tool, mayChange: auth.mayChangeHost }) : turnHelp()))
+// Only whoever runs this KT can sign in on its computer.
+const command = computed(() => !props.tool && auth.mayChangeHost && refusal.value.command)
 const more = computed(() => (props.tool ? linesBehind(props.message) : ""))
 
 function turnHelp() {

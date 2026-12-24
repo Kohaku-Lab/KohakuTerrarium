@@ -20,9 +20,10 @@ from kohakuterrarium.errors import LLMError
 from kohakuterrarium.llm.cost import add_cost, call_cost, identity
 from kohakuterrarium.llm.profiles.compact_model import compact_model_for
 from kohakuterrarium.llm.recovery.errors import ErrorClass, classify_openai_error
-from kohakuterrarium.llm.recovery.refusal import refusal_of
-from kohakuterrarium.utils.deferred import deferred_module
+from kohakuterrarium.utils.deferred import deferred, deferred_module
 from kohakuterrarium.utils.logging import get_logger
+
+refusal_of = deferred("kohakuterrarium.llm.recovery.refusal:refusal_of")
 
 demo = deferred_module("kohakuterrarium.llm.demo.provider")
 

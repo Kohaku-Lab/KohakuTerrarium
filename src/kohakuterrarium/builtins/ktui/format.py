@@ -22,6 +22,7 @@ from kohakuterrarium.studio.gems.talk.kinds import reason
 
 # The argument that best identifies a call, per tool; other tools show their first string.
 _KEY_ARGS: dict[str, tuple[str, ...]] = {
+    "ask": ("title", "close"),
     "bash": ("command",),
     "shell": ("command",),
     "read": ("path", "file_path"),
@@ -99,7 +100,9 @@ def duration(seconds: float) -> str:
     if seconds < 60:
         return f"{seconds:.1f}s"
     minutes, secs = divmod(int(seconds), 60)
-    return f"{minutes}m{secs:02d}s"
+    if minutes < 60:
+        return f"{minutes}m{secs:02d}s"
+    return f"{minutes // 60}h{minutes % 60:02d}m"
 
 
 def clock(seconds: float) -> str:

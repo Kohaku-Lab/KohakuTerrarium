@@ -1,0 +1,57 @@
+---
+title: Proposals
+summary: Answer what creatures ask, look at what they hand in and say what to change.
+tags:
+  - guides
+  - frontend
+---
+
+# Proposals
+
+A creature asks you with one tool, `ask`: a question, a choice between things you can look at, or finished
+work it hands in for your yes. All of them are one card in the chat, the same in the page, in ktui and in
+the plain terminal.
+
+## Answer
+
+- Press **Yes** or **No, or not now**, pick an option, or say it in your own words. Own words are always
+  an answer.
+- A creature that cannot go on stands still until you answer. Words you type in the chat answer it too.
+- Otherwise it goes on, and you answer when you like, also after a restart. The answer reaches it as a
+  message. A bare "no" starts no turn: it reads that with your next message.
+
+**For you to decide** in the left column lists what is open in every session; what somebody stands still
+for comes first. The row is there while something is open.
+
+Gems and outside agents that manage KT can answer plain questions for you. What is handed in for a yes is
+always yours to decide: what they say to it stands on the card under their name, and the card stays open.
+
+## Look and talk to a place
+
+The card opens beside the chat with everything there is to look at: diffs, files, pictures, links and
+pearls. Files are copied when the creature asks, so you see what it handed in.
+
+Click a line, or click or drag on a picture, and write what you think of that place. Your remarks go to the
+creature together. The next version takes the place of the card; **Only what is new** shows what changed
+since the last one.
+
+A creature can name the commands it ran as proof. KT looks up the newest run of each in the session and
+marks it as worked or failed; one without a mark has no run there.
+
+## What a yes allows
+
+A card can name calls that run right after your yes. Each of them runs once without being asked about
+again, if it is exactly the one on the card. Everything else follows
+[your settings](asking-before-changes.md). A yes typed in the chat allows none of them.
+
+## In a config
+
+Creatures of the packages have the tool. In your own config:
+
+```yaml
+tools:
+  - { name: ask, type: builtin }
+```
+
+`ask_user` in a config is this tool. `show_card` is left out without an error. The arguments are in the
+[reference](../reference/builtins.md#interactive-and-memory).

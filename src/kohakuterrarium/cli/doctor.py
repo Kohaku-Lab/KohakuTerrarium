@@ -28,6 +28,7 @@ from kohakuterrarium.llm.profiles.resolve import (
     get_default_model,
     resolve_controller_llm,
 )
+from kohakuterrarium.llm.recovery.refusal import stated_refusal
 from kohakuterrarium.packages.libraries.restore import bring_back
 from kohakuterrarium.packages.locations import shown_name
 from kohakuterrarium.packages.resolve import resolve_any_path
@@ -59,7 +60,9 @@ def _check(label: str, fn) -> tuple[bool, str]:
     except (KTError, ValueError) as exc:
         return False, told(str(exc), WORDS, say)
     except Exception as exc:
-        return False, f"{type(exc).__name__}: {exc}"
+        # An error that states what it is has a text meant for the user.
+        name = "" if stated_refusal(exc) else f"{type(exc).__name__}: "
+        return False, f"{name}{exc}"
 
 
 def _compiled_packages() -> str:

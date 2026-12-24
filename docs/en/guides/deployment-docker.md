@@ -309,6 +309,9 @@ The command line does the same:
 docker compose exec kohakuterrarium kt admin users add operator --role admin
 ```
 
+The embedded worker of the AIO image waits until there is an administrator and then
+belongs to them.
+
 See [Authentication](authentication.md) for the full four-layer
 model, all CLI verbs (``kt admin set-host-token`` /
 ``set-admin-token`` / ``invitations create`` / etc.), and how the

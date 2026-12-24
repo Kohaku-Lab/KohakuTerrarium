@@ -79,6 +79,16 @@ async def test_a_version_that_does_not_fit_is_explained(world):
     assert world.installed == []
 
 
+async def test_a_program_that_is_too_old_shows_how_to_update_it(world):
+    world.doctor_error = RuntimeError("agy 1.4.9 is too old")
+    world.doctor_error.refusal = {"kind": "program", "note": "agy 1.4.9 is too old"}
+    problem = (await _run())[-1]["problem"]
+    assert problem["id"] == "program_failed" and "1.4.9" in problem["detail"]
+    ways = {a["id"]: a.get("command") or a.get("url") for a in problem["actions"]}
+    assert ways["copy_command"] == "agy update"
+    assert ways["program_page"].startswith("https://antigravity.google/")
+
+
 @pytest.mark.parametrize("stage", ["doctor_error", "probe_error"])
 async def test_a_signed_out_program_shows_its_sign_in_command(world, stage):
     setattr(world, stage, ModelDiscoveryError("agy: Not signed in"))

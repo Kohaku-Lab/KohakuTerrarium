@@ -8,6 +8,7 @@ same work, so these are for learning, not for every creature.
 
 - `needs_context = True`, so `_execute` receives a `ToolContext` and can resolve
   paths against the agent's working directory rather than the process cwd.
+- `parameters`: the JSON schema of the arguments, which the model gets with the tool.
 - `resolve_tool_path(path, context)` instead of `Path(path)`.
 - `context.path_guard.check(...)` before touching the filesystem, so the sandbox
   plugin can confine the tool.

@@ -10,7 +10,12 @@ from kohakuterrarium.studio.gems.record.settings import (
     GemSettings,
 )
 from kohakuterrarium.studio.gems.rhythm import plan
-from kohakuterrarium.studio.gems.rhythm.times import WAKE_FORMS, say_rule, zone_of
+from kohakuterrarium.studio.gems.rhythm.times import (
+    WAKE_FORMS,
+    offset_of,
+    say_rule,
+    zone_of,
+)
 from kohakuterrarium.studio.gems.talk.prompt import RHYTHM
 from kohakuterrarium.studio.gems.talk.reasons import trouble, why
 from kohakuterrarium.studio.manage.record.work import WorkItem
@@ -56,7 +61,13 @@ def elsewhere_row(gem: Gem) -> dict[str, Any]:
 
 def whole(living: LivingGem) -> dict[str, Any]:
     """Everything the setup of a Gem shows."""
-    return {**row(living), "settings": living.gem.settings.to_dict()}
+    settings = living.gem.settings
+    ahead = offset_of(living.now(), zone_of(settings.timezone))
+    return {
+        **row(living),
+        "settings": settings.to_dict(),
+        "utc_offset": int(ahead.total_seconds() // 60),
+    }
 
 
 def entry(item: WorkItem, settings: GemSettings) -> dict[str, Any]:

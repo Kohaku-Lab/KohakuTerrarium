@@ -20,6 +20,7 @@ from typing import Any, Literal
 from kohakuterrarium.core.events import TriggerEvent
 from kohakuterrarium.errors import RendererUnavailable
 from kohakuterrarium.modules.output.event import OutputEvent, Surface
+from kohakuterrarium.modules.output.questions.model import split_version_id
 from kohakuterrarium.modules.output.widgets.legacy import (
     LEGACY_KINDS,
     LegacyWidgetsMixin,
@@ -540,6 +541,8 @@ class WidgetService(LegacyWidgetsMixin):
 
     def submit_message(self, msg: WidgetMessage) -> str:
         """Route one message; return ``accepted``, ``dropped``, ``unknown`` or ``rate_limited``."""
+        if split_version_id(msg.widget_id):
+            return self._legacy_message(msg)
         if self.close_abandoned(msg.widget_id):
             return "unknown"
         record = self._lookup(msg.widget_id)

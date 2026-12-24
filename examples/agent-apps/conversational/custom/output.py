@@ -1,4 +1,4 @@
-"""Provide console-backed TTS examples with streaming and immediate output."""
+"""A speech output that types into the console at the pace of speech."""
 
 import asyncio
 import sys
@@ -74,17 +74,3 @@ class StreamingTTS(TTSModule):
         """Mark interrupted playback without leaving a partial line open."""
         sys.stdout.write(" [...]\n")
         sys.stdout.flush()
-
-
-class SimpleTTS(TTSModule):
-    """Render synthesized text immediately without streaming delays."""
-
-    async def _synthesize(self, text: str) -> AsyncIterator[AudioChunk]:
-        yield AudioChunk(data=text.encode(), text=text, is_final=True)
-
-    async def _play_audio(self, chunk: AudioChunk) -> None:
-        if chunk.text:
-            print(f"[AI]: {chunk.text}")
-
-    async def _stop_playback(self) -> None:
-        print("[interrupted]")

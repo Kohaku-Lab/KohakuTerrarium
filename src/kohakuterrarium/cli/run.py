@@ -37,6 +37,7 @@ from kohakuterrarium.cli.recipe_terminal import (
 )
 from kohakuterrarium.cli.run_end import RunEnd
 from kohakuterrarium.cli.session_file import session_dir
+from kohakuterrarium.cli.task_notes import TaskNotes
 from kohakuterrarium.cli.words import reason, say
 from kohakuterrarium.core.config.load import load_agent_config
 from kohakuterrarium.external.types import is_guest
@@ -424,13 +425,17 @@ async def _run(
                 # otherwise both consumers race for stdin. Configured I/O modes
                 # require the creature to start immediately.
                 # Piped lines are all there at once: read them when the team is complete.
-                start=not (on_screen or piped or plain),
+                # A task starts below, when its notes have somebody who prints them.
+                start=not (on_screen or piped or plain or task is not None),
                 # A task is the only input and its reply is printed once at the
                 # end: the configured input and default output stay unmounted.
                 io="headless" if task is not None else "config",
             )
             focus_creature_id = creature.creature_id
             graph_id = creature.graph_id
+            if task is not None:
+                creature.agent.output_router.add_secondary(TaskNotes())
+                await engine.start(focus_creature_id)
             if plain:
                 talk_plainly(creature.agent)
             if piped:

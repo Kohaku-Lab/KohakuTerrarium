@@ -261,6 +261,11 @@ converting full history, including after reconnect or session resume.
 default: replay only for model names starting with `deepseek-` or `deepseek/`
 (case-insensitive). Other value types are rejected by Responses conversion.
 
+One answer may hold several messages, a progress update and then the result. They
+are shown as paragraphs of one text. To the ChatGPT subscription, OpenAI and Azure
+OpenAI each goes back as its own message with its `phase` (`commentary` or
+`final_answer`); other endpoints get the text without it.
+
 This setting does not enable model thinking, reconstruct missing reasoning,
 or convert reasoning summaries or encrypted state into plaintext. It is
 removed before sending a request and does not change Chat Completions
@@ -677,7 +682,8 @@ Available template variables (both formats): `source`, `target`,
 
 When the source's turn failed, was stopped by a plugin or interrupted, a note such
 as `[Note: the sender did not finish this turn. It was interrupted.]`
-follows the rendered text, with any template. A finished turn has no note. Creatures
+follows the rendered text, with any template. A finished turn has no note, unless
+it ended without a word: then the note says that. Creatures
 wired in a circle do not keep waking each other: one that fails again because of a
 failure it reported itself tells nobody.
 

@@ -1,6 +1,6 @@
 # Discord bot, one creature per channel (incremental feed mode)
 #
-# Every creature inherits config.yaml (model, tools, memory) and becomes a
+# Every creature inherits config.yaml (tools, sub-agents) and becomes a
 # persistent, non-ephemeral agent bound to ONE channel by the
 # discord_channel plugin. All creatures share a single Discord connection.
 #
@@ -10,8 +10,8 @@
 #   - every later delivery: only new messages, edits, and deletions
 #   - after a resume: the messages missed while offline, then live updates
 #
-# Run:  kt serve, then start this terrarium; or `kt run` on this folder.
-# The ephemeral snapshot bot is still available via config.yaml alone.
+# Set it up as README.md says, then:  kt run examples/agent-apps/discord_bot
+# config.yaml alone is the other way to run it: a snapshot of the chat every time.
 #
 # To add a channel, copy a creature entry and change name + channel_id.
 
@@ -53,7 +53,7 @@ terrarium:
 
   creatures:
     - <<: *channel_creature
-      name: ch-0576
+      name: channel
       plugins:
         - name: discord_channel
           type: custom
@@ -61,37 +61,4 @@ terrarium:
           class: DiscordChannelPlugin
           options:
             <<: *feed_options
-            channel_id: 775002061456408576
-
-    - <<: *channel_creature
-      name: ch-1118
-      plugins:
-        - name: discord_channel
-          type: custom
-          module: ./custom/discord_feed.py
-          class: DiscordChannelPlugin
-          options:
-            <<: *feed_options
-            channel_id: 1463611251585450118
-
-    - <<: *channel_creature
-      name: ch-2462
-      plugins:
-        - name: discord_channel
-          type: custom
-          module: ./custom/discord_feed.py
-          class: DiscordChannelPlugin
-          options:
-            <<: *feed_options
-            channel_id: 1463109951055462527
-
-    - <<: *channel_creature
-      name: ch-2747
-      plugins:
-        - name: discord_channel
-          type: custom
-          module: ./custom/discord_feed.py
-          class: DiscordChannelPlugin
-          options:
-            <<: *feed_options
-            channel_id: 1463507270326554747
+            channel_id: "${DISCORD_CHANNEL_ID:0}"

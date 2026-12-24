@@ -277,7 +277,7 @@ watch(
 )
 
 // The call stands still until the user answers what it asks.
-const asks = computed(() => (chat.messagesByTab?.[unref(messageTab) || chat.activeTab] || []).some((message) => holdsTurn(message) && (message.payload?.tool || "ask_user") === name.value))
+const asks = computed(() => (chat.messagesByTab?.[unref(messageTab) || chat.activeTab] || []).some((message) => holdsTurn(message) && (message.payload?.tool || "ask") === name.value))
 
 // Offer the background to running direct tasks after 1 second. We
 // re-read elapsed.value so this computed is invalidated whenever the

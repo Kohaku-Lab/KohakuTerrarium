@@ -18,6 +18,12 @@
   transition: margin-left 0.18s ease;
   padding-inline: 1rem;
 }
+/* A phone has one line at each side: the words, the boxes and the message box stand on it. */
+@container (max-width: 28rem) {
+  .kt-v2-transcript :deep(.kt-transcript-viewport) {
+    padding-inline: 1rem;
+  }
+}
 /* A narrow chat keeps its width for the words. */
 @container (max-width: 25rem) {
   .kt-v2-transcript :deep(.kt-conversation-list) {

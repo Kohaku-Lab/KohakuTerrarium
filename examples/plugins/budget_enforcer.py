@@ -1,13 +1,14 @@
-"""Budget Enforcer Plugin — hard-stop when token budget is exhausted.
+"""Budget Enforcer Plugin — hard-stop when the token budget is exhausted.
 
 Demonstrates:
-  - post_llm_call: track cumulative usage after each call
-  - pre_llm_call: block the next call if budget exceeded (return empty)
+  - post_llm_call: track cumulative usage after each request
+  - on_call_end: end the running turn with StopTurn
+  - pre_llm_call: refuse a request with PluginBlockError
   - State persistence: survive session resume via get_state/set_state
-  - Options: configurable budget, warn threshold, per-model pricing
+  - Options: configurable budget and warn threshold
 
-This is similar to kt-biome' cost_tracker but focuses on the
-*enforcement* pattern — actually blocking calls, not just observing.
+The built-in `budget` plugin counts turns, tool calls and time; this one counts
+tokens, for a whole session.
 
 Usage in config.yaml:
     plugins:
@@ -20,15 +21,20 @@ Usage in config.yaml:
           warn_at_pct: 80         # Emit one warning before hard exhaustion.
 """
 
-
-from kohakuterrarium.modules.plugin.base import BasePlugin, PluginContext
+from kohakuterrarium.modules.plugin import (
+    BasePlugin,
+    CallEnd,
+    PluginBlockError,
+    PluginContext,
+    StopTurn,
+)
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
 
 class BudgetEnforcerPlugin(BasePlugin):
-    """Persist token usage and replace future calls after budget exhaustion."""
+    """Persist token usage and refuse further requests once the budget is used up."""
 
     name = "budget_enforcer"
     priority = 2  # Budget gating must precede other LLM-call transforms.
@@ -36,61 +42,35 @@ class BudgetEnforcerPlugin(BasePlugin):
     def __init__(self, max_tokens: int = 500_000, warn_at_pct: float = 80):
         super().__init__()
         self._max_tokens = max_tokens
-        self._warn_pct = warn_at_pct / 100
+        self._warn_at = max_tokens * warn_at_pct / 100
         self._total_input = 0
         self._total_output = 0
-        self._warned = False
-        self._exhausted = False
         self._ctx: PluginContext | None = None
 
     @property
     def _total(self) -> int:
         return self._total_input + self._total_output
 
+    @property
+    def _exhausted(self) -> bool:
+        return self._total >= self._max_tokens
+
     async def on_load(self, context: PluginContext) -> None:
         self._ctx = context
         # Session state keeps cumulative usage intact after resume.
-        saved_input = context.get_state("total_input")
-        if saved_input is not None:
-            self._total_input = int(saved_input)
-            self._total_output = int(context.get_state("total_output") or 0)
+        self._total_input = int(context.get_state("total_input") or 0)
+        self._total_output = int(context.get_state("total_output") or 0)
         logger.info(
             "Budget enforcer loaded",
             budget=self._max_tokens,
             used=self._total,
         )
 
-    async def pre_llm_call(self, messages: list[dict], **kwargs) -> list[dict] | None:
-        """Block the LLM call if budget is exhausted.
-
-        Instead of raising an error (which would crash the agent), we
-        inject a system message telling the model its budget is gone.
-        The model can then gracefully inform the user and stop.
-        """
-        if not self._exhausted:
-            return None  # None preserves the original call.
-
-        # Replacing messages permits a graceful user-facing stop instead of failure.
-        logger.warning(
-            "LLM call blocked — budget exhausted",
-            total=self._total,
-            max=self._max_tokens,
-        )
-        return [
-            {"role": "system", "content": "Token budget exhausted."},
-            {
-                "role": "user",
-                "content": (
-                    "Your token budget has been exhausted. "
-                    "Please inform the user and stop working."
-                ),
-            },
-        ]
-
     async def post_llm_call(
         self, messages: list[dict], response: str, usage: dict, **kwargs
     ) -> None:
-        """Accumulate usage, persist it, and update warning or stop state."""
+        """Accumulate and persist usage; warn when the threshold is crossed."""
+        before = self._total
         self._total_input += usage.get("prompt_tokens", 0)
         self._total_output += usage.get("completion_tokens", 0)
 
@@ -98,26 +78,25 @@ class BudgetEnforcerPlugin(BasePlugin):
             self._ctx.set_state("total_input", self._total_input)
             self._ctx.set_state("total_output", self._total_output)
 
-        pct = self._total / self._max_tokens if self._max_tokens else 0
-
-        # Warn once so long sessions do not repeat the same threshold message.
-        if pct >= self._warn_pct and not self._warned:
-            self._warned = True
+        if before < self._warn_at <= self._total:
             logger.warning(
-                "Token budget warning",
-                used=self._total,
-                budget=self._max_tokens,
-                pct=f"{pct:.0%}",
+                "Token budget warning", used=self._total, budget=self._max_tokens
             )
 
-        # Exhaustion affects subsequent calls because this call already completed.
-        if pct >= 1.0 and not self._exhausted:
-            self._exhausted = True
-            logger.warning(
-                "Token budget EXHAUSTED — future LLM calls will be blocked",
-                used=self._total,
-                budget=self._max_tokens,
+    async def on_call_end(self, call: CallEnd) -> StopTurn | None:
+        """End a turn that is at work: the user reads the reason."""
+        if self._exhausted:
+            return StopTurn(f"the token budget of {self._max_tokens} is used up")
+        return None
+
+    async def pre_llm_call(self, messages: list[dict], **kwargs) -> list[dict] | None:
+        """Refuse the request of a new turn; the turn ends with this error."""
+        if self._exhausted:
+            raise PluginBlockError(
+                f"The token budget of {self._max_tokens} is used up. Raise max_tokens "
+                "or start a new session."
             )
+        return None  # None keeps the messages.
 
     async def on_agent_stop(self) -> None:
         logger.info(
@@ -126,5 +105,4 @@ class BudgetEnforcerPlugin(BasePlugin):
             output_tokens=self._total_output,
             total=self._total,
             budget=self._max_tokens,
-            pct=f"{self._total / self._max_tokens:.0%}" if self._max_tokens else "N/A",
         )

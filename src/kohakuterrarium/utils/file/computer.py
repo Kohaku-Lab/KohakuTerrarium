@@ -1,0 +1,103 @@
+"""What it means when this computer refuses a file: a full disk, no access, no drive."""
+
+import errno
+import os
+import re
+from pathlib import Path
+
+from kohakuterrarium.errors import ComputerRefusedError, KTError
+
+FULL = "no_space"
+DENIED = "denied"
+HELD = "held"
+READ_ONLY = "read_only"
+NO_DRIVE = "no_drive"
+BROKEN = "broken"
+
+_SENTENCES = {
+    FULL: "The disk is full, so {path} could not be written. Free some space.",
+    DENIED: (
+        "This computer does not let KT use {path}. It may be read-only, belong to "
+        "another account, or be held by another program such as an antivirus or OneDrive."
+    ),
+    HELD: (
+        "Another program is using {path}, such as an antivirus or OneDrive. "
+        "It can be used once that program lets go of it."
+    ),
+    READ_ONLY: "{path} is on a disk that can only be read.",
+    NO_DRIVE: "{path} cannot be reached, because {drive} is not there.",
+    BROKEN: "The disk of {path} gave an error. Look whether it is still in order.",
+}
+_DRIVE_ALONE = "{drive} is not there. Connect that drive, or choose another folder."
+_CODES = {
+    errno.ENOSPC: FULL,
+    errno.EDQUOT: FULL,
+    errno.EACCES: DENIED,
+    errno.EPERM: DENIED,
+    errno.EROFS: READ_ONLY,
+    errno.EIO: BROKEN,
+}
+# Sharing and lock violations, a write-protected disk, a full one, a drive not ready.
+_WINDOWS_CODES = {
+    19: READ_ONLY,
+    21: NO_DRIVE,
+    32: HELD,
+    33: HELD,
+    39: FULL,
+    112: FULL,
+    1117: BROKEN,
+}
+# What SQLite says, which names no file.
+_DATABASE = {
+    "database or disk is full": FULL,
+    "attempt to write a readonly database": DENIED,
+    "database is locked": HELD,
+    "unable to open database file": DENIED,
+    "disk i/o error": BROKEN,
+}
+# The file that is written first, or the lock beside it, tells people nothing.
+_BESIDE = re.compile(r"(?:\.[^.]+\.kt-tmp|\.lock)$")
+
+
+def computer_refusal(
+    error: BaseException, path: str | Path = ""
+) -> ComputerRefusedError | None:
+    """Why this computer refused the file that ``error`` is about; None for other errors.
+
+    ``path`` is that file where the error does not name it.
+    """
+    if isinstance(error, ComputerRefusedError):
+        return error
+    if isinstance(error, KTError):
+        return None
+    said = str(error).lower()
+    code = next((code for text, code in _DATABASE.items() if text in said), "")
+    if isinstance(error, OSError):
+        path = path or error.filename2 or error.filename or ""
+        code = code or _code_of(error, path)
+    if not code or not path:
+        return None
+    file = _BESIDE.sub("", os.fsdecode(path) if isinstance(path, bytes) else str(path))
+    drive = Path(file).anchor
+    alone = code == NO_DRIVE and Path(file) == Path(drive)
+    text = (_DRIVE_ALONE if alone else _SENTENCES[code]).format(path=file, drive=drive)
+    return ComputerRefusedError(code, text)
+
+
+def _code_of(error: OSError, path: str | Path) -> str:
+    if isinstance(error, FileNotFoundError):
+        anchor = Path(os.fsdecode(path)).anchor
+        return NO_DRIVE if anchor and not os.path.exists(anchor) else ""
+    code = _WINDOWS_CODES.get(getattr(error, "winerror", None) or 0)
+    return code or _CODES.get(error.errno or 0, "")
+
+
+def why_unreadable(path: Path, error: Exception) -> str:
+    """Why the settings file ``path`` cannot be read."""
+    refusal = computer_refusal(error, path) if isinstance(error, OSError) else None
+    return str(
+        refusal or f"Cannot read {path.name}. Check the YAML and file permissions."
+    )
+
+
+__all__ = ["FULL", "computer_refusal", "why_unreadable"]

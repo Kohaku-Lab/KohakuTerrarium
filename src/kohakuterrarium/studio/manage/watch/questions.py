@@ -63,11 +63,11 @@ class Questions:
             if not limit or since + limit > now:
                 continue
             del self._since[question_id]
-            asker, user = question.creature, self._listener.name
-            elsewhere = isinstance(asker, Member)
+            user = self._listener.name
+            elsewhere = isinstance(question.creature, Member)
             try:
                 if elsewhere:
-                    await answer_there(self._service, user, asker, close=True)
+                    await answer_there(self._service, user, question, close=True)
                 else:
                     await close_question(question, user=user)
             except Exception as exc:  # noqa: BLE001 - its creature may be gone

@@ -161,8 +161,10 @@ class GroupHost:
                 caller.graph_id, caller.name, to, message, message_id
             ):
                 return {"to": to}
-            back = may_return(self.service, gctx.caller.graph_id)
-            back = back and to not in self.service._record.removed_creatures.names()
+            record = self.service._record
+            team = record.team_of(self.service, caller.graph_id)
+            back = may_return(self.service, caller.graph_id)
+            back = back and to not in record.removed_creatures.names(team)
             return {"unknown": str(exc), "may_return": back}
         refusal = message_refusal(gctx, target)
         if refusal:

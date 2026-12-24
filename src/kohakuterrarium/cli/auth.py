@@ -6,6 +6,7 @@ from kohakuterrarium.cli.words import say
 from kohakuterrarium.llm.profiles.backend_registry import package_backend
 from kohakuterrarium.llm.profiles.backends import load_backends
 from kohakuterrarium.studio.identity.llm.backends import get_backend
+from kohakuterrarium.studio.setup.known_programs import PROGRAMS
 
 
 def login_cli(provider: str, device_auth: bool = False) -> int:
@@ -26,6 +27,10 @@ def login_cli(provider: str, device_auth: bool = False) -> int:
     # API-key authentication consistently across bootstrap and UI availability.
     if backend.backend_type == "codex" and not backend.base_url:
         return _codex_login("code" if device_auth else "")
+    if program := PROGRAMS.get(provider):
+        way = "{name} has a sign-in of its own. Run: {command}"
+        print(say(way, name=program.name, command=program.sign_in))
+        return 1
     descriptor = package_backend(backend.backend_type)
     if descriptor is not None and descriptor.manages_own_credentials:
         print(

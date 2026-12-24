@@ -31,7 +31,7 @@ from kohakuterrarium.builtins.ktui.sessions import (
     session_dir,
 )
 from kohakuterrarium.builtins.ktui.starting import runnables
-from kohakuterrarium.builtins.ktui.words import many, say, tell
+from kohakuterrarium.builtins.ktui.words import many, reason_of, say, tell
 from kohakuterrarium.computer.desks import delete_desks_of
 from kohakuterrarium.errors import KTError
 from kohakuterrarium.session.files import normalize_session_stem
@@ -257,7 +257,7 @@ async def _delete_now(
         try:
             done = await asyncio.to_thread(delete_saved, one, artifacts=artifacts)
         except (OSError, KTError) as exc:
-            return str(exc) or type(exc).__name__, stay
+            return reason_of(exc), stay
         stay = stay or done.artifacts == "kept"
     return "", stay
 

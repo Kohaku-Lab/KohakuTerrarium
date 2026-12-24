@@ -15,6 +15,7 @@ every creature of a running engine, rendered inline (scrollback), hybrid or full
 | `settings.py` | `Settings`: what is set now (display, models, approvals, spawn limits, keys, providers, MCP) and setting it; inline, `/config`, `/model` and `/theme` as lists |
 | `trace.py` | `Traces`: every sub-agent's task, tool calls and result, recorded focused or not; the trace view |
 | `runs.py` | `ToolRuns`: consecutive tool calls grouped into batch cells; tool output in scroll boxes |
+| `edited.py` | `Edited`: the files the calls of a run changed, for its folded line |
 | `models/picker.py` | `ModelPicker`: the presets at once, then each provider's own list as it arrives; saves a listed model and gives its selector |
 | `models/book.py` | `ModelBook`: presets and providers' lists per creature, for the Settings page and ctrl+k; uses a listed model |
 | `models/lists.py` | Reads the providers' lists side by side, each given out as it arrives |
@@ -73,6 +74,7 @@ every creature of a running engine, rendered inline (scrollback), hybrid or full
 | `view_notices.py` | `NoticeCells`: notices, errors, cards, the older-turns mark, pictures / videos / sounds, compaction and progress rows |
 | `notices.py` | `tell_about`: a notice above the input that takes the place of the last one about the same (the connection, an edit); below it with an engine that knows no keys |
 | `transcript.py` | `Transcript`: a conversation's document; knows what scrollback lacks and keeps its recent part when it is shown inline |
+| `view_times.py` | `TimeLines`: the time before a message after a pause, and how long a turn took |
 | `view_subagents.py` | `SubagentCells`: foreground sub-agents as ◆ cells with their tool calls nested (mixed into the view) |
 | `ui/reply.py` | `ReplyStream`: a streamed reply cut into Markdown and `<ui>` blocks (`kt_ui.markup.split_message`); lines that may open a block are held back until decided |
 | `ui/block.py` | `BlockView`: one `<ui>` block or tool widget: state, `let` values, redraws, live → frozen, where state is saved (inline state or the widget service) |
@@ -125,6 +127,8 @@ The engine launcher is `terrarium/engine/cli/ktui.py`; `kt attach` is `terrarium
     channels, each with its unread count, then what runs. Choosing a conversation shows it (a
     channel's sends as `human`), choosing work opens it on the Work page;
   - from 160 a third column too: what runs, each with its last calls; it says so when nothing does.
+    While it is open the rail and the live row leave that to it: the rail has only the newest
+    work of the creature on screen.
 
   The row above the input says what happens now and stays, empty, while nothing does. alt+r folds
   the rail (or hides the tabs), alt+s the third column; without room for that one alt+s opens the
@@ -171,9 +175,12 @@ The engine launcher is `terrarium/engine/cli/ktui.py`; `kt attach` is `terrarium
   and key repeat go on in the input. F2, or ↓ and enter on the active row, opens it as
   a list at the input with the declining answer highlighted: enter declines, ↓ enter takes
   the first other answer, typed text chooses nothing, esc or "Later" keeps it waiting with
-  the draft untouched. When it goes away the keys return to the input; the next one is only
-  announced, and an F2 within half a second of the notice changing by itself is not taken
-  for it. alt+j announces another one. No key answers without opening it.
+  the draft untouched. After an answer the oldest one that waits opens by itself, unless a
+  message is begun in the input; its title says "2 of 3" and it takes no key before it was on
+  screen for 0.3 seconds. One that arrives within 2 seconds of an answer opens in the same way
+  if nothing was pressed since. When one goes away unanswered the keys return to the input; the
+  next one is only announced, and an F2 within half a second of the notice changing by itself is
+  not taken for it. alt+j announces another one.
 - **Docked dialogs**: pickers, the board, traces and approvals open where the input box
   is, in every mode; esc gives the input back. Pickers have focus areas (sections, list,
   options): ←/→ move the focus, ↑↓ act on it. Multi-select questions tick with space and
@@ -199,7 +206,9 @@ The engine launcher is `terrarium/engine/cli/ktui.py`; `kt attach` is `terrarium
   Links (markdown in replies, `<link>`, bare URLs) are kohakutui hyperlinks: ctrl+click
   inline, a plain click in full screen opens them.
 - **Tool calls**: three or more in a row fold into one "N tool calls" line like the web's tool
-  batch (whitespace between calls does not break a run); `verbosity: high` turns it off.
+  batch (whitespace between calls does not break a run); `verbosity: high` turns it off. The
+  line names the file that changed most with its lines and counts the others, or else the tools.
+  "ctrl+o expand" stands at the newest folded line only (inline at the first one of each turn).
   Opened output is a scroll box: the last 12 lines, the wheel scrolls it in full screen.
 - **Sub-agents**: the board lists running and the last 20 finished; enter opens the trace,
   which follows a running one (`s` stops it, `e` lists or groups its calls).

@@ -13,9 +13,17 @@ from kohakuterrarium.computer.desks import (
 )
 from kohakuterrarium.computer.errors import ComputerError
 from kohakuterrarium.computer.places.known import known_places
-from kohakuterrarium.computer.places.protocol import READY, DeskInfo, Licensed, Place
+from kohakuterrarium.computer.places.protocol import (
+    NOT_HERE,
+    READY,
+    Controlled,
+    DeskInfo,
+    Licensed,
+    Place,
+    PlaceState,
+)
 from kohakuterrarium.computer.settings import load_settings, save_settings
-from kohakuterrarium.errors import NotFoundError
+from kohakuterrarium.errors import InvalidRequestError, NotFoundError
 from kohakuterrarium.studio.node.sessions.deleting import files_of
 from kohakuterrarium.studio.persistence.session_index.reconcile import (
     read_entry_from_disk,
@@ -35,6 +43,11 @@ async def read(service: Any) -> dict[str, Any]:
     settings = await asyncio.to_thread(load_settings)
     places = known_places()
     states = await asyncio.gather(*(place.state() for place in places.values()))
+    controls = {
+        place.id: {"controls": await place.controls()}
+        for place, state in zip(places.values(), states)
+        if isinstance(place, Controlled) and state.status != NOT_HERE
+    }
     return {
         **asdict(settings),
         "places": list(settings.places),
@@ -47,7 +60,8 @@ async def read(service: Any) -> dict[str, Any]:
                 "keeps": place.features.keeps,
                 "shared": place.features.shared,
                 "licensed": isinstance(place, Licensed),
-                **asdict(state),
+                **_shown(state),
+                **controls.get(place.id, {}),
                 "usable": state.usable or state.status == READY,
             }
             for place, state in zip(places.values(), states)
@@ -88,6 +102,16 @@ async def set_up(
     return await read(service)
 
 
+@node_op("computer.control")
+async def control(service: Any, *, place: str, name: str, value: Any) -> dict[str, Any]:
+    """Use a control that only this place has, such as the sound of the second seat."""
+    found = _known(place)
+    if not isinstance(found, Controlled):
+        raise InvalidRequestError(f"{place} has no controls of its own")
+    await found.control(name, value)
+    return await read(service)
+
+
 @node_op("computer.clear")
 async def clear(service: Any, *, place: str) -> dict[str, Any]:
     """Delete everything of ``place``: its desks and what was set up for it."""
@@ -121,6 +145,11 @@ def _previews(engine: Any, found: list[DeskInfo]) -> dict[str, str]:
     return about
 
 
+def _shown(state: PlaceState) -> dict[str, Any]:
+    """A state without what is only for creatures."""
+    return {k: v for k, v in asdict(state).items() if k != "told_creature"}
+
+
 def _known(place: str) -> Place:
     found = known_places().get(place)
     if found is None:
@@ -147,6 +176,7 @@ def _go_on(work: Awaitable[None]) -> None:
 
 __all__ = [
     "clear",
+    "control",
     "delete_desk",
     "desks",
     "is_setting_up",

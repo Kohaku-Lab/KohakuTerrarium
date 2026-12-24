@@ -12,8 +12,11 @@
       <KButton v-if="screen.returns_in != null" size="sm" data-action="keep" @click="send({ type: 'keep' })">{{ t("side.screen.keep") }}</KButton>
     </div>
     <PageBar v-if="screen?.running && screen.tabs" :tabs="screen.tabs" :front="screen.tab" :usable="usable" @step="input" />
-    <p v-if="missed || (seen && error)" class="shrink-0 m-0 px-3 py-1.5 kt-text-caption break-words bg-coral/10 text-coral-shadow dark:text-coral-light" role="alert" data-test="screen-missed">{{ missed ? t(`side.screen.${missed}`) : error }}</p>
+    <p v-if="missed || (seen && error)" class="shrink-0 m-0 px-3 py-1.5 kt-text-caption break-words bg-coral/10 text-coral-shadow dark:text-coral-light" role="alert" data-test="screen-missed">{{ missed ? t(`side.screen.${missed}`) : failed }}</p>
     <p v-if="readable" class="shrink-0 m-0 px-3 py-1.5 kt-text-caption bg-amber/10 text-amber-shadow dark:text-amber-light" role="status" data-test="screen-open-line">{{ t("side.screen.page.openLine") }}</p>
+    <template v-if="seen">
+      <p v-for="card in cards" :key="card.program" class="shrink-0 m-0 px-3 py-1.5 kt-text-caption bg-amber/10 text-amber-shadow dark:text-amber-light" role="status" data-test="screen-card">{{ t("side.screen.card", card) }}</p>
+    </template>
     <ScreenView v-if="seen" ref="viewEl" :live="live" :size="screen.size" :usable="usable" :held="held" :label="t('side.screen.keyboard')" @step="input" @fit="fit">
       <PageAsks :dialog="screen.dialog" :field="screen.field" :files="screen.files" :handing="handing" :usable="usable" @step="input" @hand="hand" />
       <template v-if="isCompact" #below>
@@ -37,7 +40,7 @@
     <div v-else class="flex-1 flex flex-col items-center justify-center gap-3 px-6 text-center kt-text-caption text-warm-500">
       <span class="i-carbon-screen text-2xl text-warm-400" />
       <p class="m-0 max-w-72" data-test="screen-said">{{ said }}</p>
-      <p v-if="error" class="m-0 max-w-96 break-words text-coral" role="alert">{{ error }}</p>
+      <p v-if="error" class="m-0 max-w-96 break-words text-coral" role="alert">{{ failed }}</p>
       <div v-if="!blocked" class="flex flex-wrap justify-center gap-2">
         <KButton v-if="link === 'open' && !screen?.running" size="sm" :disabled="starting" data-action="start" @click="start">{{ t("side.screen.start") }}</KButton>
         <slot name="ways" />
@@ -60,6 +63,9 @@ import ScreenView from "@/features/session/side/screen/ScreenView.vue"
 import { isOpenLine } from "@/features/session/side/screen/openLine"
 import { stepText } from "@/features/session/side/screen/stepWords"
 import { useDensity } from "@/platform/device/useDensity"
+
+/** Only the user can open it again, as Windows asks for a password. */
+const SEAT_CLOSED = /^the second Windows seat is not /
 
 /**
  * One screen, live: a desktop or a browser of the creature `name`, which `stream`
@@ -95,6 +101,10 @@ const heldText = computed(() => {
   const now = t(waiting ? "side.screen.heldWaiting" : "side.screen.held", { name: props.name })
   return seconds == null ? now : `${now} ${t("side.screen.returns", { n: seconds })}`
 })
+
+const failed = computed(() => (SEAT_CLOSED.test(error.value) ? t("side.screen.seatClosed") : error.value))
+/** Programs that draw on a slower graphics card than this computer has. */
+const cards = computed(() => (screen.value?.cards || []).map((card) => ({ ...card, program: card.program.replace(/\.exe$/i, "") })))
 
 const inWords = (step) => stepText(step, screen.value?.place, t)
 const doingText = computed(() => {

@@ -6,13 +6,22 @@ highlight onto another row.
 """
 
 import time
-from dataclasses import dataclass, field, fields
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, ClassVar
 
-from kohakutui.ui import Picker, Prompt
+from kohakutui.ui import Card, Picker, Prompt
 from rich.cells import cell_len
 
+from kohakuterrarium.builtins.ktui import asked
+from kohakuterrarium.builtins.ktui.asked import (
+    LATER,
+    REPORTS_DRAFT,
+    SHOW_ALL,
+    brief,
+    is_asked,
+    said,
+)
 from kohakuterrarium.builtins.ktui.change import Line, change_lines
 from kohakuterrarium.builtins.ktui.format import one_line
 from kohakuterrarium.builtins.ktui.words import say
@@ -21,8 +30,6 @@ from kohakuterrarium.modules.output.event import OutputEvent
 if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.view import CreatureView
 
-LATER = "__later"
-SHOW_ALL = "__show_all"
 # option ids that decline, the plainest first
 DECLINING = (
     "deny",
@@ -35,10 +42,6 @@ DECLINING = (
     "skip",
 )
 TITLE_LIMIT = 70
-# lets a prompt say what is typed in it, with a KohakuTUI that can
-REPORTS_DRAFT = (
-    {"report_draft": True} if "report_draft" in {f.name for f in fields(Prompt)} else {}
-)
 ALLOW = "Allow tool: {tool}?"
 ALLOW_SUB = "Allow tool: {tool}? (sub-agent {name})"
 # what the answers of a tool approval say, by the id of the option
@@ -58,8 +61,27 @@ class Pending:
     router: Any
     view: "CreatureView"
     created: float = field(default_factory=time.monotonic)
+    # the prop of its dialog that is its title, by the kind of dialog
+    HEAD: ClassVar[dict[str, str]] = {
+        "prompt": "question",
+        "picker": "title",
+        "card": "title",
+    }
     # what stands in its dialog and was not given as the answer; None: nothing typed
     typed: str | None = None
+    # whether its dialog takes words now and not one of the answers it offers
+    in_words: bool = False
+
+    @property
+    def spec(self) -> dict | None:
+        """What it says when it was put with ``ask``."""
+        payload = self.event.payload or {}
+        return payload if is_asked(payload) else None
+
+    @property
+    def waits(self) -> bool:
+        """Whether the creature stands still until it is answered."""
+        return self.spec is None or bool(self.spec.get("wait"))
 
     @property
     def id(self) -> str:
@@ -69,6 +91,8 @@ class Pending:
     def question(self) -> str:
         """The whole question, as many lines as it has."""
         payload = self.event.payload or {}
+        if self.spec is not None:
+            return str(payload.get("title") or "")
         if self._is_approval:
             by = payload.get("subagent") or ""
             return say(ALLOW_SUB if by else ALLOW, tool=payload["tool"], name=by)
@@ -88,9 +112,18 @@ class Pending:
         return one_line(self.question, TITLE_LIMIT)
 
     @property
+    def _untitled(self) -> str:
+        """What the title leaves out of the question."""
+        shown = self.title.removesuffix("…")
+        rest = self.question.strip().removeprefix(shown)
+        return f"…{rest.strip()}" if rest and self.title.endswith("…") else rest
+
+    @property
     def about(self) -> str:
         """What the question is about: the whole command, file or card."""
         payload = self.event.payload or {}
+        if self.spec is not None:
+            return brief(self.spec)
         return str(payload.get("detail") or payload.get("body") or "").strip("\n")
 
     def change(self, context: int | None = None) -> list[Line] | None:
@@ -108,19 +141,18 @@ class Pending:
         """:attr:`body` line by line; of a change with ``context`` lines around it."""
         change = self.change(context)
         if change is not None:
-            cut = self.title != self.question
-            asked = self.question.split("\n") if cut else []
-            return [(text, None) for text in asked] + change
+            rest = self._untitled
+            return [(text, None) for text in rest.split("\n") if rest] + change
         return [(text, None) for text in self.body.split("\n") if self.body]
 
     @property
     def body(self) -> str:
-        """What its notice says: :attr:`about` or the choices, after the question itself when
-        the title cuts it."""
-        parts = [self.question] if self.title != self.question else []
+        """What its notice says: :attr:`about` or the choices, after the rest of the question
+        when the title cuts it."""
+        parts = [self._untitled]
         if about := (self.event.payload or {}).get("about"):
             parts.append(str(about))
-        elif self.event.type == "selection":
+        elif self.event.type == "selection" and self.spec is None:
             labels = [str(o.get("label", o.get("id", ""))) for o in self.options()]
             parts.append(" · ".join(labels))
         else:
@@ -148,6 +180,8 @@ class Pending:
 
     def answer(self, action_id: str, values: dict) -> str:
         """An answer to it in words, as its dialog shows them."""
+        if self.spec is not None:
+            return one_line(said(self.spec, action_id, values), TITLE_LIMIT)
         if "text" in values:
             return one_line(str(values["text"]), TITLE_LIMIT)
         chosen = values.get("selected", action_id)
@@ -176,10 +210,20 @@ class Pending:
         left = self.event.timeout_s - (time.monotonic() - self.created)
         return f"{datetime.now() + timedelta(seconds=left):%H:%M:%S}"
 
-    def dialog(self, clipped: bool) -> Picker | Prompt:
-        """The dialog that answers it; ``clipped``: its notice does not show all of it."""
-        payload = self.event.payload or {}
+    def head(self, place: str = "") -> str:
+        """The title of its dialog: what is asked, who asks and which one of how many it is."""
         titled = self.title + (f"  ({self.view.name})" if self.view.name else "")
+        return f"{titled} · {place}" if place else titled
+
+    def dialog(self, clipped: bool, place: str = "") -> Card | Picker | Prompt:
+        """The dialog that answers it; ``clipped``: its notice does not show all of it,
+        ``place`` as for :meth:`head`."""
+        payload = self.event.payload or {}
+        titled = self.head(place)
+        if self.spec is not None and not self.in_words:
+            return asked.dialog(self.spec, titled, clipped)
+        if self.spec is not None:
+            return asked.words_dialog(titled, self.spec, self.typed)
         match self.event.type:
             case "ask_text":
                 value = payload.get("default") if self.typed is None else self.typed

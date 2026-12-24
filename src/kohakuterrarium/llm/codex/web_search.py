@@ -27,6 +27,7 @@ from kohakuterrarium.llm.recovery.service import (
     service_refusal,
     told_of,
 )
+from kohakuterrarium.llm.responses.messages import ResponsesMessages
 from kohakuterrarium.utils.config_dir import to_run
 from kohakuterrarium.utils.deferred import deferred_module
 
@@ -178,7 +179,7 @@ def _told(exc: Exception) -> str:
     told = told_of(refusal, exc)
     if refusal is None:
         return f"Codex search failed: {told}"
-    if refusal.kind in ("sign_in", "no_sign_in"):
+    if refusal.kind in ("sign_in", "expired", "no_sign_in"):
         return f"{told}\nThe user signs in with: {to_run('kt login codex')}"
     return told
 
@@ -270,6 +271,7 @@ class _SearchCollector:
     query: str
     model: str
     text: list[str] = field(default_factory=list)
+    messages: ResponsesMessages = field(default_factory=ResponsesMessages)
     sources: list[dict[str, str]] = field(default_factory=list)
     citation_sources: list[dict[str, str]] = field(default_factory=list)
     action_sources: list[dict[str, str]] = field(default_factory=list)
@@ -281,9 +283,7 @@ class _SearchCollector:
     def observe(self, event: Any) -> None:
         event_type = str(_value(event, "type", "") or "")
         if event_type == "response.output_text.delta":
-            delta = _value(event, "delta", "")
-            if isinstance(delta, str):
-                self.text.append(delta)
+            self.text.append(self.messages.read(event))
             return
         if event_type == "response.output_item.done":
             self._observe_item(_value(event, "item"))

@@ -26,7 +26,7 @@
 #   and wiring + channel topology, NOT by stripping tools.
 #
 # Usage:
-#   kt run examples/terrariums/auto_research/ --mode tui
+#   kt ui examples/terrariums/auto_research
 
 terrarium:
   name: auto_research

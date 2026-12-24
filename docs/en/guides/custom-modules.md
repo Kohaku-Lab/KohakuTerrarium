@@ -302,7 +302,7 @@ Contract (`kohakuterrarium.modules.output.base`):
 - `def on_activity(activity_type: str, detail: str)`: tool/subagent events
 - optional `async on_user_input(text)`, `async on_resume(events)`
 - class attribute `supports_interactive`: `True` when a person at this output can
-  answer questions (approvals, `ask_user`). Time limits then stand still while a
+  answer questions (approvals, `ask`). Time limits then stand still while a
   question is open. `False` means nobody can answer
 
 ```python

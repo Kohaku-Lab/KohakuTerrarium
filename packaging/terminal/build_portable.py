@@ -26,6 +26,7 @@ import tempfile
 import zipfile
 from pathlib import Path
 
+RUNTIME_PIN = Path(__file__).parents[1] / "desktop" / "python-runtime.json"
 MARKS = {
     "win-x64": {"manager": "winget", "package": "KohakuLab.kt"},
     "macos-arm64": {"manager": "brew", "package": "kt"},
@@ -77,9 +78,11 @@ def stage(platform: str, root: Path, runtime: Path, release_tree: Path) -> None:
         shutil.move(Path(scratch) / "kt-runtime", root)
     packed = root / "bundled-release"
     packed.mkdir()
-    trees = list(release_tree.glob(f"kohakuterrarium-*-{platform}-py*.tar.*"))
+    pinned = json.loads(RUNTIME_PIN.read_text(encoding="utf-8"))["python"]
+    wanted = f"kohakuterrarium-*-{platform}-py{pinned.rpartition('.')[0]}.tar.*"
+    trees = list(release_tree.glob(wanted))
     if sum(not tree.name.endswith(".json") for tree in trees) != 1:
-        raise SystemExit(f"expected one release tree in {release_tree}, found {trees}")
+        raise SystemExit(f"expected one {wanted} in {release_tree}, found {trees}")
     for path in trees:
         shutil.copy2(path, packed / path.name)
     if platform == "win-x64":

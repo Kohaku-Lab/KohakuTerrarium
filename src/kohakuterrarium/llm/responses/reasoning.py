@@ -1,11 +1,12 @@
-"""Shared Responses-API reasoning event collection.
+"""Shared Responses-API reasoning and text event collection.
 
 Both Codex and the OpenAI-compatible WebSocket path speak the Responses
-API; keep their reasoning stream handling in one place.
+API; keep their stream handling in one place.
 """
 
 from typing import Any
 
+from kohakuterrarium.llm.responses.messages import MESSAGE_PHASES, ResponsesMessages
 from kohakuterrarium.llm.stream.segments import TurnSegmentsBuilder
 
 
@@ -35,12 +36,13 @@ def _join(existing: str, addition: str) -> str:
 
 
 class ResponsesReasoningCollector:
-    """Accumulate Responses-API reasoning text and summary fragments."""
+    """Accumulate the reasoning and the visible text of one Responses answer."""
 
     def __init__(self) -> None:
         self._text_by_item: dict[str | None, str] = {}
         self.summary = ""
         self.segments = TurnSegmentsBuilder()
+        self._messages = ResponsesMessages()
         self._seen_reasoning_item_ids: set[str] = set()
 
     @property
@@ -49,6 +51,7 @@ class ResponsesReasoningCollector:
 
     def consume(self, event: Any) -> None:
         """Fold one Responses stream event into the collector."""
+        self._messages.consume(event)
         match getattr(event, "type", ""):
             case "response.reasoning_text.delta":
                 piece = getattr(event, "delta", None)
@@ -125,10 +128,11 @@ class ResponsesReasoningCollector:
                 )
                 self.segments.append_reasoning(content, source="responses_text")
 
-    def consume_output_text(self, piece: str) -> None:
-        """Record visible output text in its arrival position."""
-        if isinstance(piece, str) and piece:
-            self.segments.append_text(piece)
+    def consume_output_text(self, event: Any) -> str:
+        """Record a text delta in its arrival position; return what to show."""
+        piece = self._messages.read(event)
+        self.segments.append_text(piece)
+        return piece
 
     def consume_function_call(self, call_id: str) -> None:
         """Record a tool-call reference in its arrival position."""
@@ -142,4 +146,6 @@ class ResponsesReasoningCollector:
             packed["reasoning_content"] = self.text
         if self.summary:
             packed["reasoning_summary"] = self.summary
+        if phases := self._messages.phases():
+            packed[MESSAGE_PHASES] = phases
         return self.segments.inject_into(packed)

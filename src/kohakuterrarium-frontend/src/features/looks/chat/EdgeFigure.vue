@@ -110,6 +110,8 @@ function measure() {
     fresh = false
   }
 
+  // With the reader further up she is down whatever stands there.
+  if (props.reading) return (since = 0)
   const last = list.lastElementChild
   const covered = !!last && view.scrollHeight - view.scrollTop - view.clientHeight > 2 && behind(list, boxes, place.bottom, last.getBoundingClientRect().bottom) > 2
   if (!covered) return (covers.value = !!(since = 0))
@@ -120,7 +122,7 @@ function measure() {
 function measureSoon() {
   frame ||= requestAnimationFrame(measure)
 }
-watch([() => props.size, () => props.greeting, right, beside], measureSoon, { flush: "post" })
+watch([() => props.size, () => props.greeting, () => props.reading, right, beside], measureSoon, { flush: "post" })
 
 // Holds the dock and, while one is open, the window above it.
 let stack = null

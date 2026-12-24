@@ -223,7 +223,8 @@ def test_the_pages_of_the_phone(tmp_path, browser):
                 part("strip").wait_for(timeout=SHOWN)
                 send.click()
                 page.wait_for_function(IN_VIEW, arg="Jar 59 is full", timeout=SHOWN)
-                assert not page.evaluate(IN_VIEW, "Write the plan")
+                gone = f"(words) => !({IN_VIEW})(words)"
+                page.wait_for_function(gone, arg="Write the plan", timeout=SHOWN)
 
                 # What the search of the session finds is shown where it was said.
                 tap("strip-jar")

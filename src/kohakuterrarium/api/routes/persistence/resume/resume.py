@@ -119,7 +119,10 @@ from kohakuterrarium.terrarium.multi_node.record import (
 )
 from kohakuterrarium.studio.persistence.one_resume import one_resume
 from kohakuterrarium.studio.persistence.store import resolve_session_path_in
-from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
+from kohakuterrarium.studio.persistence.viewer.paths import (
+    listing_folder,
+    normalize_session_stem,
+)
 from kohakuterrarium.terrarium.multi_node.returns import Place
 from kohakuterrarium.terrarium.service.service import TerrariumService
 
@@ -436,7 +439,7 @@ async def _resume_session(
     # A team that comes back by itself is not resumed again by who asks for it.
     async with one_team_at_a_time(service):
         with record_of(service).gathers():
-            return await _resume_team(
+            answer = await _resume_team(
                 session_name,
                 request,
                 req,
@@ -452,6 +455,10 @@ async def _resume_session(
                 by_itself,
                 left_out,
             )
+        # What the first members hear waited for the others.
+        if record_of(service).unheard:
+            await hear_again(service)
+        return answer
 
 
 async def _file_in_use(path: Path, session_dir: Path) -> Path:
@@ -623,12 +630,18 @@ def _without(
     return req.model_copy(update=changes)
 
 
+def _folder_of(service: TerrariumService, path: Path) -> Path:
+    """The session folder of a file; the first administrator's may be in the shared one."""
+    own = service.mirror.folder.parent
+    return own if Path(path).is_relative_to(own) else listing_folder(path)
+
+
 @opens_for_managers
 async def _open_for_manager(
     service: TerrariumService, path: Path, node: str | None, work: WorkFolders
 ) -> None:
     """Resume a saved session on ``node``, or with its team where that was."""
-    session_dir = service.mirror.folder.parent
+    session_dir = _folder_of(service, path)
     path = await asyncio.to_thread(canonical_resume_path, path, session_dir)
     await when_open(
         lambda: _resume_session(
@@ -653,7 +666,7 @@ async def _rejoin_team(
     One without a team comes back when its machine went down together with this host.
     A member that fails holds up none of the others; gives those, each with its error.
     """
-    session_dir = service.mirror.folder.parent
+    session_dir = _folder_of(service, path)
     path = await asyncio.to_thread(canonical_resume_path, path, session_dir)
     request, graph_id = ResumeRequest(), normalize_session_stem(path)
     cut_place = (HOST_NODE, graph_id)

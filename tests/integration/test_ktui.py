@@ -28,7 +28,7 @@ from kohakutui import App
 from rich.cells import cell_len
 
 from kohakuterrarium.api.app import create_app
-from kohakuterrarium.api.deps import set_service
+from kohakuterrarium.api.deps import get_service_legacy, set_service
 
 from kohakuterrarium.bootstrap import agent_init as _agent_init_mod
 from kohakuterrarium.bootstrap import llm as _bootstrap_llm_mod
@@ -74,6 +74,10 @@ from kohakuterrarium.terrarium.engine.cli import ktui as ktui_launch
 from kohakuterrarium.terrarium.engine.cli.ktui import run_engine_with_ktui
 from kohakuterrarium.terrarium.engine.cli.ktui_remote import attach_ktui, draw, show_in
 from kohakuterrarium.terrarium.engine.engine import Terrarium
+from kohakuterrarium.terrarium.service.direct import (
+    answer_question,
+    open_questions_of,
+)
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.studio.identity.ui_prefs import save_prefs
 from kohakuterrarium.studio.setup import approvals
@@ -158,6 +162,10 @@ def _printer(folder: Path) -> str:
     return f'[/bash]\n@@command="{python}" "{path.as_posix()}"\n[bash/]'
 
 
+# The event loop of each server of :func:`_served`, by its address.
+_loops: dict[str, asyncio.AbstractEventLoop] = {}
+
+
 @contextlib.contextmanager
 def _served(sessions: Path) -> Iterator[str]:
     """The address of a KT server of this process, its sessions kept in ``sessions``."""
@@ -165,13 +173,16 @@ def _served(sessions: Path) -> Iterator[str]:
     with socket.socket() as probe:
         probe.bind(("127.0.0.1", 0))
         port = probe.getsockname()[1]
-    config = uvicorn.Config(
-        create_app(), host="127.0.0.1", port=port, log_level="warning"
-    )
+    app, url = create_app(), f"http://127.0.0.1:{port}"
+
+    async def served(scope, receive, send) -> None:
+        _loops[url] = asyncio.get_running_loop()
+        await app(scope, receive, send)
+
+    config = uvicorn.Config(served, host="127.0.0.1", port=port, log_level="warning")
     server = uvicorn.Server(config)
     thread = threading.Thread(target=server.run, daemon=True)
     thread.start()
-    url = f"http://127.0.0.1:{port}"
     try:
         for _ in range(200):
             try:
@@ -184,6 +195,52 @@ def _served(sessions: Path) -> Iterator[str]:
         server.should_exit = True
         thread.join(10)
         set_service(None)
+
+
+def _handed_in(folder: Path) -> str:
+    shown = (folder / "lamp.diff").as_posix()
+    return (
+        f'[/ask]\n@@title=Take the new lamp?\n@@wait=false\n@@show=["{shown}"]\n'
+        '@@then=["echo lamp"]\nThe lamp is brighter.\n[ask/]'
+    )
+
+
+async def _work_handed_in(shell: KtuiShell, app: App, folder: Path, url: str) -> None:
+    """What the creature hands in and goes on without: it stands at the input and on the
+    Work page with its files, may be put off, and own words reach the creature."""
+    screen = lambda: "\n".join(app.screen())  # noqa: E731
+    changed = "--- a/lamp\n+++ b/lamp\n@@ -1 +1 @@\n-dim light\n+bright light\n"
+    (folder / "lamp.diff").write_text(changed, encoding="utf-8")
+    await _type(app, "mend it")
+    await _until(lambda: "mended, and I go on" in screen(), "it goes on")
+    await _until(lambda: "it goes on without the answer" in screen(), "its notice")
+    (folder / "lamp.diff").write_text("changed since", encoding="utf-8")
+    app.inject({"key": "f2"})
+    await _until(lambda: "2 In my own words" in screen(), "the answers by key")
+    app.inject({"key": "esc"}, {"key": "alt+3"})
+    await _until(lambda: "bright light" in screen(), "the file as it was handed in")
+    assert "echo lamp" in screen() and "Take the new lamp?" in screen()
+    # What a manager says to it stands there, and it stays open for the user.
+
+    async def remark() -> None:
+        creature = get_service_legacy().engine.get_creature(
+            shell.focused.creature.creature_id
+        )
+        [handed] = open_questions_of(creature)
+        answer_question(handed, "too bright for me", user="Ruby")
+
+    said = asyncio.run_coroutine_threadsafe(remark(), _loops[url])
+    await asyncio.wait_for(asyncio.wrap_future(said), 10)
+    await _until(lambda: "Ruby says: too bright for me" in screen(), "the remark")
+    app.inject({"key": "enter"})
+    await _until(lambda: "2 In my own words" in screen(), "the same dialog there")
+    app.inject({"text": "2"})
+    await _until(lambda: "esc later" in screen(), "room for words")
+    app.inject({"text": "without the lamp"}, {"key": "enter"})
+    await _until(lambda: "Take the new lamp?" not in screen(), "off the list")
+    app.inject({"key": "alt+1"})
+    await _until(lambda: "then I leave it out" in screen(), "the creature knows")
+    assert "→ without the lamp" in screen() and "F2 to answer" not in screen()
 
 
 async def _go_on_there(url: str, session_id: str) -> None:
@@ -463,6 +520,7 @@ async def _same_place_whatever_runs(shell: KtuiShell, app: App) -> None:
         return rows[y - 1 - ("#review" in rows[y - 1])].rpartition("│ ")[2].strip()
 
     out = shell.focused.output
+    helper = next(e.output for e in shell.entries.values() if e is not shell.focused)
     for columns in (80, 99, 100, 120, 159, 160, 200):
         await resize(columns)
         before = box()
@@ -476,17 +534,27 @@ async def _same_place_whatever_runs(shell: KtuiShell, app: App) -> None:
         await out.on_processing_start()
         md = {"job_id": f"w{columns}", "task": "look around", "background": True}
         out.on_activity_with_metadata("subagent_start", "[agent_scout[1]] look", md)
+        moth = {**md, "job_id": f"m{columns}"}
+        helper.on_activity_with_metadata("subagent_start", "[agent_moth[1]] look", moth)
         shell.refresh()
-        await _until(lambda: "kohakUwUing · 1 running" in screen(), "both said")
-        assert box() == before and "1 running" in said(), (columns, "during")
-        assert ("▾ ◆ scout" in screen()) == (columns >= 160), columns
+        # all that runs stands in one place: the third column where there is one, and beside
+        # it only what the creature on screen does
+        wide = columns >= 160
+        await _until(lambda: "kohakUwUing" in screen(), "the turn")
+        await _until(lambda: wide or "kohakUwUing · 2 running" in screen(), "both said")
+        assert box() == before and ("2 running" in said()) != wide, (columns, "during")
+        assert ("▾ ◆ scout" in screen() and "▾ ◆ moth" in screen()) == wide, columns
+        listed = [row.partition("│")[0] for row in app.screen()] if rail else []
+        for name, there in (("◆ scout", rail), ("◆ moth", rail and not wide)):
+            assert any(name in row for row in listed) == there, (columns, name)
         await out.on_processing_end()
         shell.refresh()
         await _until(lambda: "kohakUwUing" not in screen(), "the turn over")
-        assert box() == before and said().startswith("1 running"), columns
+        assert box() == before and said().startswith("2 running") != wide, columns
         out.on_activity_with_metadata("subagent_done", "[agent_scout[1]] seen", md)
+        helper.on_activity_with_metadata("subagent_done", "[agent_moth[1]] seen", moth)
         shell.refresh()
-        await _until(lambda: "1 running" not in screen(), "nothing runs")
+        await _until(lambda: " running" not in screen(), "nothing runs")
         assert box() == before and not said().replace("│", ""), (columns, "after")
 
     def top() -> str:
@@ -1495,6 +1563,69 @@ class TestKtuiWorkflow:
             await _until(lambda: "fix 2 files y12211" in screen(), "the draft kept")
             app.inject(*[{"key": "backspace"}] * 20)
 
+            # with nothing typed the oldest one that waits follows an answer by itself; what
+            # is pressed before it was seen is lost
+            monkeypatch.setattr(interactions, "UNSEEN_SECONDS", 600)
+            row = [approval(f"row-{n}", f"Allow tool: row{n}?") for n in range(1, 5)]
+            await _until(lambda: "! 4 waiting" in screen(), "four waiting")
+            await _settled()
+            app.inject({"key": "f2"})
+            await _until(lambda: "row1?  (solo) · 1 of 4" in screen(), "the first")
+            app.inject({"key": "enter"})
+            await _until(lambda: "row2?  (solo) · 2 of 4" in screen(), "the second")
+            assert "› ✗  Deny" in screen()
+            app.inject({"key": "down"}, {"key": "enter"}, {"text": "y"})
+            app.sync()
+            await asyncio.sleep(0.1)
+            assert "› ✗  Deny" in screen() and [r.done() for r in row] == [
+                True,
+                *[False] * 3,
+            ]
+            # that one is answered elsewhere: the keys are the input's again
+            router.submit_reply(UIReply(event_id="row-2", action_id="deny"))
+            await _until(lambda: "✗  Deny" not in screen(), "the input")
+            monkeypatch.setattr(interactions, "UNSEEN_SECONDS", 0)
+            await _settled()
+            app.inject({"key": "f2"})
+            await _until(lambda: "row3?  (solo) · 2 of 3" in screen(), "the third")
+            app.inject({"key": "enter"})
+            await _until(lambda: "row4?  (solo) · 3 of 3" in screen(), "the last")
+            app.inject({"key": "enter"})
+            replies = await asyncio.wait_for(asyncio.gather(*row), 10)
+            assert {reply.action_id for reply in replies} == {"deny"}
+            await _until(lambda: "waiting" not in screen(), "nothing waits")
+
+            # one that arrives soon after an answer follows it too, on Deny
+            monkeypatch.setattr(interactions, "FOLLOWS_SECONDS", 600)
+            soon = approval("soon-1", "Allow tool: soon1?")
+            await _until(lambda: "soon1?  (solo)" in screen(), "it opened by itself")
+            assert "› ✗  Deny" in screen()
+            app.inject({"key": "enter"})
+            assert (await asyncio.wait_for(soon, 10)).action_id == "deny"
+            # not once something was typed, also when the input is empty again
+            await _until(lambda: "waiting" not in screen(), "the input")
+            app.inject({"text": "n"})
+            await _until(lambda: "> n" in screen(), "typed")
+            app.inject({"key": "backspace"})
+            await _until(lambda: "> n" not in screen(), "empty again")
+            typed = approval("soon-2", "Allow tool: soon2?")
+            await _until(lambda: "F2 to answer" in screen(), "announced")
+            await asyncio.sleep(0.1)
+            assert "✗  Deny" not in screen() and not typed.done()
+            await _settled()
+            app.inject({"key": "f2"})
+            await _until(lambda: "› ✗  Deny" in screen(), "opened by hand")
+            # and not later
+            monkeypatch.setattr(interactions, "FOLLOWS_SECONDS", 0)
+            app.inject({"key": "enter"})
+            await asyncio.wait_for(typed, 10)
+            late = approval("late-1", "Allow tool: late1?")
+            await _until(lambda: "F2 to answer" in screen(), "announced")
+            await asyncio.sleep(0.1)
+            assert "✗  Deny" not in screen()
+            router.submit_reply(UIReply(event_id="late-1", action_id="deny"))
+            await asyncio.wait_for(late, 10)
+
             # answered by another client (the web UI): the card and the waiting item go away
             other = OutputEvent(
                 type="confirm",
@@ -2454,16 +2585,19 @@ class TestKtuiWorkflow:
             ScriptEntry("served answer", match="hello"),
             ScriptEntry("served again"),
             ScriptEntry(
-                "[/ask_user]\n@@question=Favourite colour?\n[ask_user/]", match="ask"
+                "[/ask]\n@@title=Favourite colour?\n@@wait=true\n[ask/]", match="ask"
             ),
+            ScriptEntry("you said blue"),
             slow,
             ScriptEntry("all of it"),
-            ScriptEntry("you said blue"),
+            ScriptEntry(_handed_in(tmp_path), match="mend it"),
+            ScriptEntry("mended, and I go on"),
+            ScriptEntry("then I leave it out", match="without the lamp"),
             ScriptEntry("said while away", match="meanwhile"),
             ending,
             still := ScriptEntry("still at it " * 12, "take long", 0.3),
             ScriptEntry(
-                "[/ask_user]\n@@question=Left or right?\n[ask_user/]", match="show bob"
+                "[/ask]\n@@title=Left or right?\n@@wait=true\n[ask/]", match="show bob"
             ),
             ScriptEntry("back again", match="again"),
             ScriptEntry(_printer(tmp_path), match="print please"),
@@ -2487,7 +2621,7 @@ class TestKtuiWorkflow:
             "name: alice\nsystem_prompt: test\ntool_format: bracket\n"
             "input:\n  type: none\noutput:\n  type: stdout\n"
             "compact:\n  keep_recent_turn: 8\n"
-            "tools:\n  - name: ask_user\n    type: builtin\n"
+            "tools:\n  - name: ask\n    type: builtin\n"
             "  - name: bash\n    type: builtin\n",
             encoding="utf-8",
         )
@@ -2586,17 +2720,6 @@ class TestKtuiWorkflow:
         await _type(app, "ask me")
         # the question is only announced; F2 opens it and the draft waits meanwhile
         await _until(lambda: "F2 to answer" in screen(), "the question")
-        # what is sent while the question waits joins at once, what is sent into a reply
-        # waits for its end; the same words three times stand there three times
-        await _type(app, "hurry please")
-        await _until(lambda: "hurry please" in screen(), "the first taken")
-        await _type(app, "hurry please")
-        await _type(app, "hurry please")
-        assert screen().count("queued · hurry please") == 2
-        slow.delay_per_chunk = 0
-        await _until(lambda: "all of it" in screen(), "the reply to the others")
-        assert said().count("hurry please") == screen().count("hurry please") == 3
-        assert "queued" not in screen()
         app.inject({"text": "red then"})
         await _until(lambda: "red then" in screen(), "the draft")
         await _settled()
@@ -2607,6 +2730,19 @@ class TestKtuiWorkflow:
         await _until(lambda: "you said blue" in screen(), "the answer taken")
         assert "red then" in screen() and "F2 to answer" not in screen()
         app.inject(*[{"key": "backspace"}] * 8)
+
+        # what is sent into a reply waits for its end; the same words three times stand
+        # there three times
+        await _type(app, "hurry please")
+        await _until(lambda: "one moment" in screen(), "the first taken")
+        await _type(app, "hurry please")
+        await _type(app, "hurry please")
+        assert screen().count("queued · hurry please") == 2
+        slow.delay_per_chunk = 0
+        await _until(lambda: "all of it" in screen(), "the reply to the others")
+        assert said().count("hurry please") == screen().count("hurry please") == 3
+        assert "queued" not in screen()
+        await _work_handed_in(shell, app, tmp_path, url)
 
         await _type(app, "/help")
         await _until(lambda: "F1 lists every key" in screen(), "ktui's own help")

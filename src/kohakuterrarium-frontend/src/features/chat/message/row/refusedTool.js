@@ -12,8 +12,8 @@ const PROVIDERS = {
   OpenAI: "openai",
 }
 const CHOICE = ["web_search", "web_fetch"]
-const IN_SETTINGS = ["no_key", "key", "no_sign_in", "sign_in"]
-const SAME_HELP = { busy: "wait", away: "wait", empty: "blocked" }
+const IN_SETTINGS = ["no_key", "key", "no_sign_in", "sign_in", "expired"]
+const SAME_HELP = { expired: "sign_in", busy: "wait", away: "wait", empty: "blocked" }
 const HELPED = [
   ...IN_SETTINGS,
   ...["credit", "limit", "unreached", "model", "content", "size", "gone", "blocked", "repository"],

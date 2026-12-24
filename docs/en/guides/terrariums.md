@@ -265,7 +265,7 @@ async def main():
 asyncio.run(main())
 ```
 
-For more patterns (event subscription, hot-plug, solo + recipe coexistence) see [Programmatic Usage](programmatic-usage.md) and the runnable scripts in [`examples/code/`](https://github.com/Kohaku-Lab/KohakuTerrarium/tree/main/examples/code) (`terrarium_solo.py`, `terrarium_recipe.py`, `terrarium_hotplug.py`).
+For more patterns (event subscription, hot-plug, solo + recipe coexistence) see [Programmatic Usage](programmatic-usage.md) and the runnable scripts in [`examples/code/`](https://github.com/Kohaku-Lab/KohakuTerrarium/tree/main/examples/code) (`terrarium_recipe.py`, `terrarium_hotplug.py`).
 
 For management tasks above the runtime engine (packages, active-session handles, saved-session persistence, attach policies, and editor flows), use [`Studio`](studio.md).
 

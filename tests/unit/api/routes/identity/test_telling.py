@@ -58,7 +58,9 @@ async def test_a_running_model_uses_the_key_saved_since(monkeypatch):
     llm = _KeyedLLM([])
     monkeypatch.setattr(agent_init, "create_llm_provider", lambda *_args: llm)
     async with Terrarium() as engine:
-        await engine.add_creature(AgentConfig(name="ann"), session=False)
+        shortens = _KeyedLLM([])
+        ann = await engine.add_creature(AgentConfig(name="ann"), session=False)
+        ann.agent.compact_manager._llm = shortens
         app = FastAPI()
         app.include_router(api_keys.router)
         app.dependency_overrides[get_service] = lambda: LocalTerrariumService(engine)
@@ -67,6 +69,6 @@ async def test_a_running_model_uses_the_key_saved_since(monkeypatch):
             asked = {"provider": "openrouter", "key": "new"}
             saved = await client.post("/keys", json=asked)
             assert saved.json()["rotated"] == 1, saved.text
-            assert llm.key == "new"
+            assert (llm.key, shortens.key) == ("new", "new")
             assert (await client.delete("/keys/openrouter")).json()["rotated"] == 1
             assert llm.key != "new"

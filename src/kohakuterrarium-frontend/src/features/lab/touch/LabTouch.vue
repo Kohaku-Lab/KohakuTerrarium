@@ -2,7 +2,7 @@
   <div class="kt-tap kt-v2 kt-v2-canvas h-full flex flex-col overflow-hidden" data-test="lab-touch">
     <TouchHeader root>
       <template #title>
-        <div class="flex-1 min-w-0 flex items-center gap-2 pl-2.5">
+        <div class="flex-1 min-w-0 flex items-center gap-2 pl-3">
           <BrandMark class="w-[30px] h-[30px] rounded-full shrink-0" />
           <span class="flex-1 min-w-0 h-[26px] overflow-hidden flex flex-wrap"
             ><span class="w-0 h-[26px]" />
@@ -18,14 +18,14 @@
 
     <p v-if="!ready" class="flex-1 m-0 p-4 text-[13px] text-warm-500 tabular-nums [text-wrap:balance]" data-test="lab-loading">{{ line }}</p>
     <div v-else class="flex-1 min-h-0 overflow-y-auto overscroll-contain">
-      <div class="px-3 pt-3 empty:hidden"><LabRestoreBanner @restored="bench.live.refresh()" /></div>
-      <div v-if="sessions.length" class="px-3 py-3 empty:hidden"><ConnectLine /></div>
+      <div class="px-4 pt-3 empty:hidden"><LabRestoreBanner @restored="bench.live.refresh()" /></div>
+      <div v-if="sessions.length" class="px-4 py-3 empty:hidden"><ConnectLine /></div>
       <UpdateLine class="kt-v2-line w-full min-h-14 !px-4 border-b" />
 
       <EarlyRows touch />
-      <template v-if="items.length">
-        <LabCap :title="t('touch.lab.waiting')" :count="openCount(items)" />
-        <WaitingRow v-for="item in items" :key="item.key" :item="item" :session="waiting.sessionName(item.sessionId)" @click="pickWaiting(item)" />
+      <template v-if="open.length">
+        <LabCap :title="t(items.length ? 'touch.lab.waiting' : 'question.list')" :count="openCount(open)" />
+        <WaitingRow v-for="item in open" :key="item.key" :item="item" :session="waiting.sessionName(item.sessionId)" @click="pickWaiting(item)" />
       </template>
 
       <template v-if="sessions.length">
@@ -64,7 +64,7 @@
       <div class="h-3" />
     </div>
 
-    <footer class="kt-v2-chrome kt-v2-edge shrink-0 border-t px-3 py-2">
+    <footer class="kt-v2-chrome kt-v2-edge shrink-0 border-t px-4 py-2">
       <button type="button" class="kt-v2-edge kt-v2-card w-full h-[50px] !rounded-[14px] border pl-4 pr-1 flex items-center gap-2.5 text-left text-[15.5px] text-warm-600 dark:text-warm-400" data-test="lab-new" data-control="session.new" @click="$emit('new', null)">
         <span class="flex-1 min-w-0 leading-snug line-clamp-2">{{ t("touch.lab.start") }}</span>
         <span class="w-10 h-10 shrink-0 rounded-[10px] bg-iolite text-white flex items-center justify-center"><span class="i-carbon-add-large" /></span>
@@ -77,7 +77,7 @@
 </template>
 
 <script setup>
-import { computed, inject, ref } from "vue"
+import { computed, inject, onBeforeUnmount, onMounted, ref } from "vue"
 
 import UpdateLine from "@/features/shell/update/UpdateLine.vue"
 import SitePill from "@/features/cluster/SitePill.vue"
@@ -145,10 +145,14 @@ const go = inject(GO, tabs.openTab)
 const rowOf = (id) => conversations.liveRows.find((row) => row.runtime_id === id) || null
 
 const items = waiting.items
+const open = waiting.all
 // Who waits stands above the sessions: shown later, it would move them under a finger.
 const ready = computed(() => conversations.runningKnown || conversations.rows.length > 0)
 // The same for the sessions below the projects.
 const settled = computed(() => projects.loaded || !!projects.error)
+// Asked for together with the sessions, since the list waits for both.
+onMounted(() => projects.startPolling())
+onBeforeUnmount(() => projects.stopPolling())
 const { line } = useIndexReading(() => !ready.value || !settled.value || props.recent.loading.value)
 const sitesOpen = ref(false)
 const moreId = ref(null)
