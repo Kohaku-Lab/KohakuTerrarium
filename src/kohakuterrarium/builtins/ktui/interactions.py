@@ -68,6 +68,8 @@ class Interactions:
         self._clipped = False
         self._open: tuple[Pending, asyncio.Task] | None = None
         self._timers: dict[str, asyncio.TimerHandle] = {}
+        # answered here, until it is known which answer counted
+        self._sent: dict[str, tuple[Pending, str, dict]] = {}
         self._tasks: set[asyncio.Task] = set()
 
     @property
@@ -136,12 +138,28 @@ class Interactions:
     def supersede(
         self, event_id: str | None, reason: str = say("answered elsewhere")
     ) -> None:
+        self._sent.pop(str(event_id), None)
         pending = self.find(str(event_id))
         if pending is None:
             return
         self._drop(pending)
         pending.view.render("notice", f"{pending.title} · {say(reason)}", "muted", None)
         self._show_unsent(pending)
+
+    def answered(self, event_id: str, action_id: str, values: dict) -> None:
+        """A question has its answer; one that was not given here is shown."""
+        sent, *given = self._sent.pop(event_id, (None,))
+        pending = self.find(event_id)
+        shown = pending or sent
+        if shown is None or given == [action_id, values]:
+            return
+        said = say(
+            "answered elsewhere: {answer}", answer=shown.answer(action_id, values)
+        )
+        shown.view.render("notice", f"{shown.title} · {said}", "muted", None)
+        if pending is not None:
+            self._drop(pending)
+            self._show_unsent(pending)
 
     def left(self, view: "CreatureView") -> None:
         """Lets go what a creature asked that is no longer in the session."""
@@ -377,6 +395,8 @@ class Interactions:
             logger.warning("ktui reply without a router", event_id=pending.id)
             return
         reply = UIReply(event_id=pending.id, action_id=action_id, values=values)
+        if not isinstance(router, LocalRouter):
+            self._sent[pending.id] = (pending, action_id, values)
         try:
             submit = getattr(router, "submit_reply_with_status", None)
             if callable(submit):
@@ -384,6 +404,7 @@ class Interactions:
             else:
                 accepted, status = bool(router.submit_reply(reply)), "unknown"
             if not accepted:
+                self._sent.pop(pending.id, None)
                 self.app.notify(
                     say(
                         "{title} · too late ({status})",

@@ -124,11 +124,15 @@ class KtuiOutput(BaseOutputModule):
 
     def on_widget_close(self, event: OutputEvent) -> None:
         """A legacy widget closed with no legacy event; the payload says why."""
+        question, close = event.update_target or event.id, event.payload
+        if close.get("reason") == "replied" and close.get("action_id"):
+            self.shell.interactions.answered(
+                question, str(close["action_id"]), dict(close.get("values") or {})
+            )
+            return
         self.shell.interactions.supersede(
-            event.update_target or event.id,
-            CLOSE_WORDS.get(
-                str(event.payload.get("reason")), say("answered elsewhere")
-            ),
+            question,
+            CLOSE_WORDS.get(str(close.get("reason")), say("answered elsewhere")),
         )
 
     def on_supersede(self, event_id: str | None) -> None:

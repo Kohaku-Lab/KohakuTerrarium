@@ -1477,7 +1477,7 @@ class TestKtuiWorkflow:
             router.submit_reply(UIReply(event_id="ask-2", action_id="confirm"))
             assert (await asyncio.wait_for(waiting, 10)).action_id == "confirm"
             await _until(
-                lambda: "Allow tool: write? · answered elsewhere" in _seen(app),
+                lambda: "Allow tool: write? · answered elsewhere: Yes" in _seen(app),
                 "the card closed by the other client",
             )
             assert "F2 to answer" not in screen(), "the notice goes with it"
