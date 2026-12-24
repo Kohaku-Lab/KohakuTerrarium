@@ -63,6 +63,9 @@
 
 !macro NSIS_HOOK_PREUNINSTALL
   !insertmacro KT_RUN "before"
+  ${If} $UpdateMode <> 1
+    !insertmacro KT_RUN "leave"
+  ${EndIf}
 !macroend
 
 ; Removes what the app wrote outside its install folder when the user switched it on.
@@ -71,6 +74,9 @@
   DeleteRegKey HKCU "Software\Classes\Directory\Background\shell\KohakuTerrarium"
   ${If} $UpdateMode <> 1
     !insertmacro KT_RUN "removed"
+    ; Where the app was. A later .msi would install there instead of its own folder.
+    DeleteRegKey HKCU "${MANUPRODUCTKEY}"
+    DeleteRegKey /ifempty HKCU "${MANUKEY}"
     SendMessage ${HWND_BROADCAST} ${WM_SETTINGCHANGE} 0 "STR:Environment" /TIMEOUT=1000
     SetOutPath "$TEMP"
     RMDir "$INSTDIR"

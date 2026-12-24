@@ -82,7 +82,7 @@ brew install --cask kohaku-lab/tap/kohakuterrarium
 
 在背景執行的 KT 伺服器會繼續使用啟動時的版本：更新後請執行 `kt serve restart`。
 
-移除套件不會動到 `~/.kohakuterrarium`。如果連工作階段與設定也要刪除，請自行刪除那個資料夾。
+請先執行 `kt self-uninstall`：它會移除背景伺服器、登入啟動和 KT 下載的東西，最後寫出這張表裡的指令。工作階段、設定與金鑰留在 `~/.kohakuterrarium`；加上 `--purge` 會連它們一起移除。[詳細說明](terminal-commands.md#移除-kt以後再回來)。
 
 從發佈頁面下載的 `.deb` 或 `.rpm` 也能用，但要先加入上面的來源，才會得到更新。只需要一個指令，之後 KT 就會跟著系統一起更新。套件不會自己加入來源：`kt self-update` 與設定 → **軟體** 會顯示這個指令。
 

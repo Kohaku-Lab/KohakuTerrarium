@@ -13,6 +13,16 @@ function Stop-Workers {
     foreach ($one in $keepers) { taskkill /PID $one.ProcessId /T /F }
 }
 
+# Has KT remove what it downloaded and what it added to this computer; sessions and settings stay.
+function Invoke-SelfUninstall {
+    if (-not (Test-Path -LiteralPath (Join-Path (Get-Runtime) 'active'))) { return }
+    $app = Split-Path -Parent $python.TrimEnd('\')
+    $env:PYTHONPATH = $env:KT_BOOTSTRAP_DIR = Join-Path $app 'bootstrap'
+    $env:PYTHONNOUSERSITE = $env:KT_LAUNCHER_TERMINAL = '1'
+    $env:KT_PYTHON = "$($python)python.exe"
+    & $env:KT_PYTHON -m kohakuterrarium.launcher self-uninstall --yes
+}
+
 # Removes the app's Python when the one to be installed (KT_NEW_PYTHON) is another version, so that their files do not mix.
 # The libraries of packages in it are for the old one; KT installs them again.
 function Remove-OtherPython {
@@ -65,11 +75,15 @@ function Remove-Compiled {
     }
 }
 
+function Get-Runtime {
+    $settings = if ($env:KT_CONFIG_DIR) { $env:KT_CONFIG_DIR } else { Join-Path $env:USERPROFILE '.kohakuterrarium' }
+    [IO.Path]::GetFullPath((Join-Path $settings 'runtime'))
+}
+
 # Removes the releases the app unpacked, unless the commands of the one-line installer run from there.
 # What a running KT of another installation keeps beside them stays.
 function Remove-Releases {
-    $settings = if ($env:KT_CONFIG_DIR) { $env:KT_CONFIG_DIR } else { Join-Path $env:USERPROFILE '.kohakuterrarium' }
-    $runtime = [IO.Path]::GetFullPath((Join-Path $settings 'runtime'))
+    $runtime = Get-Runtime
     if (-not (Test-Path -LiteralPath $runtime) -or (Test-Path -LiteralPath (Join-Path $runtime 'terminal'))) { return }
     # Unlike Remove-Item of Windows PowerShell, rd neither follows links nor stops at long paths.
     foreach ($name in 'versions', 'manifest-cache') {
@@ -82,6 +96,7 @@ function Remove-Releases {
 
 switch ($Action) {
     'before' { Stop-Workers }
+    'leave' { Invoke-SelfUninstall }
     'before-install' { Stop-Workers; Remove-OtherPython }
     'removed' { Remove-Starts; Remove-Commands; Remove-Compiled; Remove-Releases }
 }

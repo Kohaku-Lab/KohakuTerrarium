@@ -316,10 +316,10 @@ kt install <source> [-e|--editable] [--name <name>] [--no-deps]
 
 ### `kt uninstall`
 
-移除已安裝的套件。
+移除已安裝的套件。不寫名稱時，會列出已安裝的套件，並說明怎麼移除 KohakuTerrarium 本身：[`kt self-uninstall`](#kt-self-uninstall)。
 
 ```
-kt uninstall <name>
+kt uninstall [<name>]
 ```
 
 ### `kt update`
@@ -956,17 +956,16 @@ kt self-update [flags]
 
 ### `kt self-uninstall`
 
-移除安裝器放置的指令、它們在 PATH 裡的項目、伺服器與 worker 的登入啟動項目，以及執行環境。從那裡執行的背景伺服器會先停止。
+從這台電腦移除 KohakuTerrarium，不管它是怎麼安裝的。它會列出要移除和要留下的東西並問一次：背景伺服器、伺服器與 worker 的登入啟動項目、KT 做的指令與它們在 PATH 裡的項目、一行安裝的執行環境，以及 KT 下載的東西。由 pip、uv、pipx、[套件管理工具](../guides/package-managers.md)或桌面應用程式安裝的程式會留下，最後一行會寫出移除它的指令。
 
 ```
 kt self-uninstall [--purge] [-y|--yes]
 ```
 
-- `--purge`：連同設定、工作階段與套件一起移除（整個 `~/.kohakuterrarium`）。
+- `--purge`：連同工作階段、設定、金鑰與套件（整個 `~/.kohakuterrarium`）、生物的桌面，以及 KT 存在系統鑰匙圈裡的內容一起移除。
 - `-y`、`--yes`：不詢問。
 
-用 pip 或 pipx 安裝的 KohakuTerrarium 會留下，請用 `pip uninstall kohakuterrarium` 或
-`pipx uninstall kohakuterrarium` 移除。用[套件管理工具](../guides/package-managers.md)安裝的，它會列出移除套件的指令。
+什麼都沒有移除時，結束代碼是 `1`。[哪些移除、哪些留下](../guides/terminal-commands.md#移除-kt以後再回來)。
 
 ---
 

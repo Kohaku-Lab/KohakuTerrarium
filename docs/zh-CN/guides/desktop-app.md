@@ -138,9 +138,9 @@ WebView 自带的右键菜单（返回、刷新、另存为、打印）不会在
 
 ## 卸载
 
-按系统移除应用的方式卸载。在 Windows 上，卸载程序也会移除终端命令和应用解开的版本，除非一行安装命令在那里放了自己的命令；在其他系统上，那是 `~/.kohakuterrarium/runtime/versions` 文件夹。
+按系统移除应用的方式卸载。在 Windows 上，卸载程序也会移除终端命令、登录启动、应用解开的版本，以及 KT 下载的东西（例如 Chromium），除非电脑上另一个 KT 还在用。在 macOS、Linux 上，或用 `.msi` 安装时，请先运行 [`kt self-uninstall`](terminal-commands.md#卸载-kt以后再回来)，效果相同。
 
-会话、设置、密钥与包都留在 `~/.kohakuterrarium`，即使在 Windows 卸载程序里选择删除“应用程序数据”也一样：那只是窗口自己记住的东西。重新安装后，应用会找到它们。要一并移除，就删除这个文件夹。
+会话、设置、密钥与包都留在 `~/.kohakuterrarium`，即使在 Windows 卸载程序里选择删除“应用程序数据”也一样：那只是窗口自己记住的东西。重新安装后，应用会找到它们。要一并移除，请在移除应用之前运行 `kt self-uninstall --purge`，或删除这个文件夹。
 
 ## Linux 上的 `kt app`
 

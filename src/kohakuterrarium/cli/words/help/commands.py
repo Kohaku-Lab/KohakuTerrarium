@@ -145,12 +145,12 @@ WORDS: dict[str, tuple[str, ...]] = {
         "크리처나 테라리움 패키지 설치",
         "Ein Paket mit Kreaturen oder Terrarien installieren",
     ),
-    "Remove an installed package": (
-        "移除已安裝的套件",
-        "移除已安装的包",
-        "インストール済みのパッケージを削除",
-        "설치된 패키지 제거",
-        "Ein installiertes Paket entfernen",
+    "Remove an installed package (KT itself: kt self-uninstall)": (
+        "移除已安裝的套件（移除 KT 本身：kt self-uninstall）",
+        "移除已安装的包（卸载 KT 本身：kt self-uninstall）",
+        "インストール済みのパッケージを削除（KT 自体は kt self-uninstall）",
+        "설치된 패키지 제거(KT 자체는 kt self-uninstall)",
+        "Ein installiertes Paket entfernen (KT selbst: kt self-uninstall)",
     ),
     "Update installed package repositories": (
         "更新已安裝的套件",
@@ -299,11 +299,11 @@ WORDS: dict[str, tuple[str, ...]] = {
         "KohakuTerrarium 업데이트",
         "KohakuTerrarium aktualisieren",
     ),
-    "Remove the kt commands and the launcher runtime the installer put here": (
-        "移除安裝程式放在這裡的 kt 命令和執行環境",
-        "移除安装程序放在这里的 kt 命令和运行环境",
-        "インストーラーが入れた kt コマンドと実行環境を削除",
-        "설치 프로그램이 넣은 kt 명령과 실행 환경 제거",
-        "Die vom Installer angelegten kt-Befehle und ihre Laufzeit entfernen",
+    "Remove KohakuTerrarium from this computer; sessions and settings stay": (
+        "從這台電腦移除 KohakuTerrarium，工作階段和設定會留下",
+        "从这台电脑卸载 KohakuTerrarium，会话和设置会留下",
+        "このコンピューターから KohakuTerrarium を削除（セッションと設定は残る）",
+        "이 컴퓨터에서 KohakuTerrarium 제거(세션과 설정은 남음)",
+        "KohakuTerrarium von diesem Computer entfernen; Sitzungen und Einstellungen bleiben",
     ),
 }

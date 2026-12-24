@@ -374,10 +374,11 @@ kt install <source> [-e|--editable] [--name <name>] [--no-deps]
 
 ### `kt uninstall`
 
-Remove an installed package.
+Remove an installed package. Without a name it lists the installed ones and says how to remove
+KohakuTerrarium itself: [`kt self-uninstall`](#kt-self-uninstall).
 
 ```
-kt uninstall <name>
+kt uninstall [<name>]
 ```
 
 ### `kt update`
@@ -1107,21 +1108,21 @@ kt self-update [flags]
 
 ### `kt self-uninstall`
 
-Remove the commands, their entry on your PATH, the start of the server and of workers at
-login, and the runtime that the installer put in place. A background server that runs from
-it is stopped first.
+Remove KohakuTerrarium from this computer, whichever way it was installed. It lists what goes and what stays and
+asks once: the background server, the start of the server and of workers at login, the commands KT made and their
+entry on your PATH, the runtime of the one-line install, and what KT downloaded. A program that pip, uv, pipx,
+a [package manager](../guides/package-managers.md) or the desktop app put there stays; the last line names the
+command that removes it.
 
 ```
 kt self-uninstall [--purge] [-y|--yes]
 ```
 
-- `--purge`: also remove config, sessions and packages (all of
-  `~/.kohakuterrarium`).
+- `--purge`: also remove sessions, settings, keys and packages (all of `~/.kohakuterrarium`), the desktops of
+  creatures, and what KT keeps in the keychain of the system.
 - `-y`, `--yes`: do not ask.
 
-A KohakuTerrarium that pip or pipx installed stays; remove it with
-`pip uninstall kohakuterrarium` or `pipx uninstall kohakuterrarium`. For one of a
-[package manager](../guides/package-managers.md) it names the command that removes the package.
+Exit code `1` when nothing was removed. [What goes and what stays](../guides/terminal-commands.md#remove-kt-and-come-back).
 
 ---
 

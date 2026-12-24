@@ -80,7 +80,7 @@ KohakuTerrarium 的 `kt` CLI 和 网页界面是同一个引擎的两种界面�
 | `kt self-update` | 设置 → **软件** | ✅ |
 | `kt self-update --channel/--feed-url/--pin` | 设置 → 软件 → 发布来源 | ✅ |
 | `kt self-update --check-only / --dry-run` | 设置 → 软件 → **检查更新** | ⚠️（无 dry-run UI；罕见到保持 CLI-only） |
-| `kt self-uninstall` | 没有：用于一行命令的安装 | 🔧 |
+| `kt self-uninstall` | 没有：它会结束显示页面的服务器 | 🔧 |
 
 ## 关于 / 诊断
 

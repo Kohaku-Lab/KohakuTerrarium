@@ -61,8 +61,8 @@ PATH 裡；不在的話，安裝程式會在你的 shell 啟動檔加上一行�
 ```sh
 kt self-update             # 你的頻道裡最新的版本，裝在目前版本的旁邊
 kt self-update --rollback  # 回到上一個版本
-kt self-uninstall          # 移除指令與執行環境，設定與工作階段會留下
-kt self-uninstall --purge  # 移除 ~/.kohakuterrarium 裡的所有內容
+kt self-uninstall          # 移除 KT，工作階段、設定與金鑰會留下
+kt self-uninstall --purge  # 連這些也移除
 ```
 
 有新版本時，`kt-ui` 會告訴你。新舊版本並排安裝，一次切換過去。
@@ -75,6 +75,27 @@ pipx install "kohakuterrarium[ktui]"     # 或：uv tool install "kohakuterrariu
 
 `ktui` 這個選用套件會帶來 `kt-ui` 需要的 kohakutui；沒有它時，`kt-cli` 與 `kt-tui` 會執行較早的前端。
 `kt self-update` 只用於啟動器管理的安裝；用 pip 安裝的請用 pip 更新。
+
+### 移除 KT，以後再回來
+
+不管 KT 是怎麼安裝的，都用 `kt self-uninstall`。它會列出要移除和要留下的東西，問你一次；如果程式本身是 pip、uv、pipx、套件管理工具或桌面應用程式裝的，最後會告訴你移除程式的那一行指令。
+
+| | `kt self-uninstall` | 加上 `--purge` |
+|---|---|---|
+| 背景伺服器，以及伺服器與 worker 的登入啟動 | 移除 | 移除 |
+| KT 做的指令、它們在 `PATH` 裡的位置、一行安裝的執行環境 | 移除 | 移除 |
+| KT 下載的東西：Chromium、`cloudflared`、`computer` 用的程式 | 移除；需要時 KT 會再下載 | 移除 |
+| 工作階段、設定、金鑰、套件、保留瀏覽器的登入 | 留在 `~/.kohakuterrarium` | 移除 |
+| 生物的桌面 | 留下 | 移除 |
+| 系統鑰匙圈裡的金鑰與登入 | 留下 | 移除 |
+
+再裝一次 KT，用同樣或別的方式都行，它會接著用留下的東西。原本有登入啟動的話，請再打開一次。
+
+請在 `pip uninstall`、`uv tool uninstall`、`apt remove` 之類的指令之前執行：那些只移除程式。程式已經移除的話，再裝一次並執行 `kt self-uninstall`，或自己刪除 `~/.kohakuterrarium/browser/program`、`~/.kohakuterrarium/computer` 和 `~/.kohakuterrarium/remote-access/programs`。
+
+- pip 會留下它為 KT 安裝的函式庫。KT 有自己的虛擬環境時，刪除那個資料夾即可。
+- 同一台電腦上還有別的 KT 時，兩者共用的東西會留下。
+- `sudo kt service install` 建立的服務只會列出來，並附上給管理員的指令。
 
 ## `kt-ui`
 

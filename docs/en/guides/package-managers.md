@@ -86,8 +86,9 @@ The desktop app from winget or Homebrew is the same as the one from the release 
 A KT server that runs in the background goes on with the version it was started with: run
 `kt serve restart` after an update.
 
-Removing a package leaves `~/.kohakuterrarium` as it is. To delete your sessions and settings too, remove
-that folder yourself.
+Run `kt self-uninstall` first: it takes away the background server, the start at login and what KT downloaded,
+and ends with the command of this table. Your sessions, settings and keys stay in `~/.kohakuterrarium`;
+`--purge` deletes them too. [More about it](terminal-commands.md#remove-kt-and-come-back).
 
 A `.deb` or `.rpm` you downloaded from the release page works too. Nothing updates it until you add the
 source above, which takes one command; from then on KT is updated together with your system. The package never

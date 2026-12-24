@@ -97,6 +97,14 @@ class PackageInstall:
         name = "kohakuterrarium" + ("" if channel == "stable" else f"-{channel}")
         return ADD_SOURCE[self.manager].format(name=name, site=SITE)
 
+    def leave_source_commands(self) -> list[str]:
+        """What takes our source out, unless another package of KT comes from it."""
+        beside = [path.parent for path in self.root.parent.glob(f"*/{MARK}")]
+        if self.manager not in SOURCE_FILES or beside != [self.root]:
+            return []
+        folder, names = SOURCE_FILES[self.manager]
+        return [f"sudo rm {path}" for path in sorted(folder.glob(names))]
+
     def update_command(self) -> str:
         return UPDATE[self.manager].format(package=self.package)
 

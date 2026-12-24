@@ -11,7 +11,7 @@ from pathlib import Path
 
 from kohakuterrarium.cli.words import say
 from kohakuterrarium.launcher.package_install import PackageInstall, package_install
-from kohakuterrarium.utils.install.kind import python_install, started_by
+from kohakuterrarium.utils.install.kind import as_typed, python_install, started_by
 
 NAMES = ("kt.exe", "kt.cmd") if os.name == "nt" else ("kt",)
 
@@ -43,7 +43,7 @@ class KtCommand:
         elif self.python is None:
             return str(self.path)
         elif self.wrapped:
-            how, remove = "", f"{self.path} self-uninstall"
+            how, remove = "", f"{as_typed(self.path)} self-uninstall"
         else:
             install = python_install(self.python)
             known = " ".join(filter(None, (install.version, install.way)))

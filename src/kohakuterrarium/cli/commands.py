@@ -93,7 +93,7 @@ COMMANDS: dict[str, Command] = {
         "program:add_self_update_subparser", "self_update:self_update_cli"
     ),
     "self-uninstall": Command(
-        "program:add_self_uninstall_subparser", "self_uninstall:self_uninstall_cli"
+        "program:add_self_uninstall_subparser", "uninstall.command:self_uninstall_cli"
     ),
     "__run-server": Command("server:add_run_server", "serve:run_server_internal"),
     "__serve-at-login": Command("server:add_run_at_login", "at_login.run:run_at_login"),

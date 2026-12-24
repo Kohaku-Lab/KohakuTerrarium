@@ -1,0 +1,269 @@
+"""``kt self-uninstall``: remove what KT put on this computer, and say how to remove KT.
+
+It lists everything first: the server and what starts at login, the commands and their
+place on PATH, the runtime of the launcher, and what KT downloaded. Sessions, settings,
+keys, packages and the desktops of creatures stay unless ``--purge`` removes them too.
+Files of pip, uv, pipx, a package manager or the desktop app are left to those: the last
+line names the command. What another KT on this computer uses stays with that one.
+"""
+
+import argparse
+import asyncio
+import json
+import os
+import shutil
+import sys
+from dataclasses import dataclass
+from pathlib import Path
+
+from kohakuterrarium.cli.serve import serve_stop_cli, state_path
+from kohakuterrarium.cli.shims import build_plan
+from kohakuterrarium.cli.uninstall.commands import leave_path, own_commands
+from kohakuterrarium.cli.uninstall.desktop import window_files
+from kohakuterrarium.cli.uninstall.fetched import Fetched, fetched, size_of
+from kohakuterrarium.cli.uninstall.later import remove_later
+from kohakuterrarium.cli.uninstall.logins import forget_logins
+from kohakuterrarium.cli.uninstall.own import (
+    is_desktop_app,
+    is_inside,
+    is_shared,
+    other_commands,
+    own_folders,
+    runtime_parts,
+)
+from kohakuterrarium.cli.uninstall.services import service_commands
+from kohakuterrarium.cli.words import say
+from kohakuterrarium.launcher.migration import is_launcher_install
+from kohakuterrarium.launcher.package_install import package_install
+from kohakuterrarium.launcher.paths import config_home, runtime_dir
+from kohakuterrarium.link.client import home as link_home
+from kohakuterrarium.serving.at_login.server import ServerStart
+from kohakuterrarium.serving.at_login.worker import LoginStart, installed_from
+from kohakuterrarium.utils.install.kind import python_install
+from kohakuterrarium.utils.moved import here
+
+_MB = 1_000_000
+_DESKTOP_PACKAGE = "kohakuterrarium"
+
+
+@dataclass
+class Plan:
+    """What goes; all of it is on this computer."""
+
+    server: bool
+    starts: list[LoginStart]
+    commands: list[Path]
+    runtime: list[Path]
+    window: list[Path]
+    downloads: list[Fetched]
+    # the config folder with everything in it
+    data: Path | None
+
+    @property
+    def files(self) -> list[Path]:
+        """All that is deleted beside the commands and the downloads."""
+        if self.data is None:
+            return [*self.runtime, *self.window]
+        apart = [one for one in self.runtime if not is_inside(one, [self.data])]
+        return [self.data, *apart, *self.window]
+
+
+def _runs_from(folders: list[Path]) -> bool:
+    """Whether the background server starts from one of ``folders``."""
+    try:
+        state = json.loads(state_path().read_text(encoding="utf-8"))
+        python = str(state.get("python") or "")
+    except (OSError, ValueError):
+        return False
+    return bool(python) and is_inside(Path(python), folders)
+
+
+async def _find(purge: bool) -> tuple[Plan, list[Fetched]]:
+    """What goes, and what KT fetched that stays."""
+    own, data = own_folders(), config_home()
+    window = is_desktop_app() or (
+        (package := package_install()) and package.package == _DESKTOP_PACKAGE
+    )
+    downloads, shared = await fetched(), is_shared()
+    keeps = [one for one in downloads if not purge and (one.desks or shared)]
+    plan = Plan(
+        server=state_path().exists() if purge else _runs_from(own),
+        starts=[*installed_from(own, ServerStart), *installed_from(own)],
+        commands=own_commands(),
+        runtime=runtime_parts(),
+        window=[
+            *(window_files() if window else []),
+            *([link_home()] if purge and link_home().exists() else []),
+        ],
+        downloads=[one for one in downloads if one not in keeps],
+        data=data if purge and data.exists() else None,
+    )
+    return plan, keeps
+
+
+def _sized(title: str, path: Path | None) -> str:
+    size = size_of(path) // _MB if path else 0
+    return f"{title}  ({size} MB)" if size else title
+
+
+def _going(plan: Plan) -> list[str]:
+    """What goes, a line each."""
+    lines = [say("the KT server, which runs in the background")] if plan.server else []
+    for start in plan.starts:
+        lines.append(
+            say("the start of the KT server at login")
+            if isinstance(start, ServerStart)
+            else say("the start of worker {name} at login", name=start.worker)
+        )
+    if plan.commands:
+        names = ", ".join(path.stem for path in plan.commands)
+        folder = plan.commands[0].parent
+        lines.append(
+            say("the commands {names} in {folder}", names=names, folder=folder)
+        )
+    lines += [_sized(say(one.title), one.folder) for one in plan.downloads]
+    if plan.data:
+        text = "all sessions, settings, keys and packages: {folder}"
+        lines.append(_sized(say(text, folder=plan.data), plan.data))
+    elif plan.runtime:
+        size = sum(map(size_of, plan.runtime)) // _MB
+        lines.append(f"{runtime_dir()}  ({size} MB)")
+    return [*lines, *map(str, plan.window)]
+
+
+def _staying(plan: Plan, keeps: list[Fetched]) -> list[str]:
+    """What stays, a line each."""
+    lines = []
+    if plan.data is None and config_home().exists():
+        text = "sessions, settings, keys and packages: {folder}"
+        lines.append(say(text, folder=config_home()))
+    sessions = Path(here().sessions)
+    if not sessions.is_relative_to(config_home()) and sessions.exists():
+        lines.append(say("saved sessions: {folder}", folder=sessions))
+    for one in keeps:
+        text = "{what}, desktops of creatures in it: {count}"
+        title = say(one.title)
+        if one.desks:
+            title = say(text, what=title, count=one.desks)
+        lines.append(_sized(title, one.folder))
+    return lines
+
+
+def _listed(heading: str, lines: list[str]) -> None:
+    if lines:
+        print("\n".join([heading, *(f"  {line}" for line in lines)]))
+
+
+def _confirm(question: str) -> bool:
+    try:
+        return input(question).strip().lower() in ("y", "yes")
+    except EOFError:  # no terminal to answer from
+        return False
+
+
+def _delete(path: Path) -> None:
+    try:
+        shutil.rmtree(path) if path.is_dir() else path.unlink(missing_ok=True)
+    except OSError as exc:
+        _failed(path, exc)
+
+
+def _failed(what: object, error: object) -> None:
+    text = "{what} could not be removed: {error}"
+    print(say(text, what=what, error=error), file=sys.stderr)
+
+
+def _leave_login(starts: list[LoginStart]) -> None:
+    for start in starts:
+        try:
+            start.off()
+            start.stop()
+        except OSError as exc:
+            _failed(start.title, exc)
+
+
+async def _delete_downloads(plan: Plan) -> None:
+    for one in plan.downloads:
+        try:
+            await one.remove()
+        # a container or a system that cannot be reached must not keep the rest here
+        except Exception as exc:
+            _failed(say(one.title), exc)
+
+
+def _remove(plan: Plan) -> None:
+    _leave_login(plan.starts)
+    try:
+        for place in leave_path(plan.commands):
+            print(say("Taken off your PATH: {place}", place=place))
+    except OSError as exc:
+        _failed(build_plan().target_dir, exc)
+    asyncio.run(_delete_downloads(plan))
+    if plan.data:
+        forget_logins()
+    if os.name != "nt":
+        for path in [*plan.commands, *plan.files]:
+            _delete(path)
+        if (
+            not plan.data
+            and runtime_dir().is_dir()
+            and not any(runtime_dir().iterdir())
+        ):
+            runtime_dir().rmdir()
+    elif going := [*plan.commands, *plan.files]:
+        folder = build_plan().target_dir
+        remove_later(going, [runtime_dir(), folder, folder.parent])
+
+
+def _last_steps(purge: bool) -> list[str]:
+    """What removes the program itself, which something else than KT put here."""
+    if package := package_install():
+        source = package.leave_source_commands() if purge else []
+        return [package.remove_command(), *source]
+    if not is_launcher_install():
+        return [python_install().remove_command()]
+    if not is_desktop_app():
+        return []
+    match sys.platform:
+        case "win32":
+            text = (
+                "Windows Settings > Apps > Installed apps > KohakuTerrarium > Uninstall"
+            )
+        case "darwin":
+            text = "Move KohakuTerrarium from Applications to the Trash"
+        case _:
+            text = "Delete the AppImage of KohakuTerrarium"
+    return [say(text)]
+
+
+def self_uninstall_cli(args: argparse.Namespace) -> int:
+    """Remove what KT put here (``--purge``: also all sessions and settings)."""
+    others = [one.described() for one in other_commands()]
+    plan, keeps = asyncio.run(_find(args.purge))
+    services, last = service_commands(), _last_steps(args.purge)
+    _listed(say("This goes:"), _going(plan))
+    _listed(
+        say("This stays, and a KT you install later goes on with it:"),
+        _staying(plan, keeps),
+    )
+    if not args.purge:
+        print(say("To delete that too: {command}", command="kt self-uninstall --purge"))
+    if not args.yes and not _confirm(f"{say('Go on?')} [y/N] "):
+        print(say("Nothing was removed."))
+        return 1
+    if plan.server and serve_stop_cli(argparse.Namespace(timeout=30)) != 0:
+        print(say("Nothing was removed. Run this again once the server has ended."))
+        return 1
+    _remove(plan)
+    _listed(
+        say("A service of the system still starts KT. An administrator removes it:"),
+        services,
+    )
+    _listed(say("Last step, which removes KohakuTerrarium itself:"), last)
+    if not last:
+        print(say("KohakuTerrarium is removed."))
+    _listed(say("Another KT is still installed:"), others)
+    return 0
+
+
+__all__ = ["self_uninstall_cli"]

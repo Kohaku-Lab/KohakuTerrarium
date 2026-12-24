@@ -45,6 +45,32 @@ def start_and_wait(order: dict, log_path: Path) -> int:
         )
 
 
+def is_gone(order: dict) -> bool:
+    """Whether what the order starts is not installed any more."""
+    command = order["command"]
+    if "-m" not in command:
+        return not os.path.exists(command[0])
+    module = command[command.index("-m") + 1].partition(".")[0]
+    # an uninstall may leave empty folders, which Python also takes for a module
+    look = (
+        "import importlib.util as u, sys; found = u.find_spec(sys.argv[1]); "
+        "sys.exit(0 if found and found.origin else 3)"
+    )
+    try:
+        ended = subprocess.call(
+            [command[0], "-c", look, module],
+            env={**os.environ, **order["env"]},
+            cwd=Path.home(),
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+    except OSError:
+        return True
+    return ended == 3
+
+
 def goes_on_apart(folder: Path) -> bool:
     """Go on in the program that ``keeper`` of the order names, if this is another one.
 
@@ -68,9 +94,12 @@ def goes_on_apart(folder: Path) -> bool:
 
 
 def keep(folder: Path, *, sleep=time.sleep, clock=time.monotonic) -> None:
-    """Start the worker again after every failure, until it ends well or is switched off."""
+    """Start the worker again after every failure, until it ends well or is switched off.
+
+    It also ends when KT stays away; the next login looks for it again.
+    """
     (folder / PID).write_text(str(os.getpid()), encoding="utf-8")
-    log_path, pause = folder / LOG, 0.0
+    log_path, pause, order = folder / LOG, 0.0, {}
     while (folder / ORDER).is_file():
         started = clock()
         try:
@@ -78,7 +107,7 @@ def keep(folder: Path, *, sleep=time.sleep, clock=time.monotonic) -> None:
             ended = start_and_wait(order, log_path)
         except (OSError, ValueError) as exc:
             ended = str(exc)
-        if ended == 0:
+        if ended == 0 or (order and pause == LONGEST_PAUSE and is_gone(order)):
             break
         pause = pause_after(pause, clock() - started)
         with log_path.open("a", encoding="utf-8") as log:

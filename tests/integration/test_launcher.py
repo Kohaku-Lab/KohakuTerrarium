@@ -40,9 +40,9 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from kohakuterrarium.api.routes import app_update
-from kohakuterrarium.cli.self_uninstall import self_uninstall_cli
 from kohakuterrarium.cli.self_update import self_update_cli
 from kohakuterrarium.cli.shims import build_plan
+from kohakuterrarium.cli.uninstall.command import self_uninstall_cli
 from kohakuterrarium.cli.version import format_version_report
 from kohakuterrarium.launcher import bootloader as _boot
 from kohakuterrarium.launcher import downloader as _dl
@@ -452,6 +452,7 @@ class TestLauncherJourney:
         # ── 10. Leaving it touches neither the package, nor the other install, nor data.
         monkeypatch.setenv("KT_PYTHON", str(python))
         monkeypatch.setenv("KT_BOOTSTRAP_DIR", str(tmp_path / "usr-lib-kt/bootstrap"))
+        monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "local"))
         assert self_uninstall_cli(argparse.Namespace(purge=False, yes=True)) == 0
         assert "winget uninstall --id Kt.kt" in capsys.readouterr().out
         assert python.is_file() and os.path.isfile(home)

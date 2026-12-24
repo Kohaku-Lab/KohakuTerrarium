@@ -65,8 +65,8 @@ install with pip (below).
 ```sh
 kt self-update             # the newest release of your channel, installed beside the current one
 kt self-update --rollback  # back to the previous one
-kt self-uninstall          # remove the commands and the runtime; settings and sessions stay
-kt self-uninstall --purge  # remove everything in ~/.kohakuterrarium
+kt self-uninstall          # remove KT; sessions, settings and keys stay
+kt self-uninstall --purge  # remove those too
 ```
 
 `kt-ui` says so when a newer release is out. Updates install side by side and switch over
@@ -81,6 +81,33 @@ pipx install "kohakuterrarium[ktui]"     # or: uv tool install "kohakuterrarium[
 The `ktui` extra brings kohakutui, which `kt-ui` needs; without it `kt-cli` and `kt-tui` run
 the previous front ends. `kt self-update` is for installs the launcher manages: update a pip
 install with pip.
+
+### Remove KT, and come back
+
+`kt self-uninstall` works for every way of installing KT. It lists what goes and what stays, asks once, and
+ends with the one command that removes the program itself when pip, uv, pipx, a package manager or the
+desktop app put it there.
+
+| | `kt self-uninstall` | with `--purge` |
+|---|---|---|
+| The background server, and the start of server and workers at login | goes | goes |
+| The commands KT made, their place on `PATH`, the runtime of the one-line install | goes | goes |
+| What KT downloaded: Chromium, `cloudflared`, what `computer` uses | goes; KT fetches it again when it is needed | goes |
+| Sessions, settings, keys, packages, the logins of the kept browser | stay in `~/.kohakuterrarium` | go |
+| Desktops of creatures | stay | go |
+| Keys and logins in the keychain of the system | stay | go |
+
+Install KT again, in the same way or another, and it goes on with what stayed. Switch the start at login on again
+if you had it.
+
+Run it before `pip uninstall`, `uv tool uninstall`, `apt remove` and the like: those remove the program alone. When
+the program is gone already, install it again and run `kt self-uninstall`, or delete
+`~/.kohakuterrarium/browser/program`, `~/.kohakuterrarium/computer` and
+`~/.kohakuterrarium/remote-access/programs` yourself.
+
+- pip leaves the libraries it installed for KT. In a virtual environment of its own, delete that folder.
+- With another KT on the same computer, what both use stays.
+- A service that `sudo kt service install` made is only named, with the command for an administrator.
 
 ## `kt-ui`
 
