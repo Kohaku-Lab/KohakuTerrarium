@@ -563,8 +563,8 @@ WORDS = {
         "/computer [list] 列出保留的桌面，/computer reset 讓這個生物的桌面重新開始，/computer delete <id> 刪除一個"
     ),
     (
-        "This desktop is yours and is not started over; sign it out in the settings, under "
-        "computer use."
+        "This desktop is yours and is not started over; sign it out in "
+        "Settings > Computer and browser."
     ): ("這個桌面是你的，不會重新開始；要結束它，請到設定的「電腦和瀏覽器」裡登出。"),
     "The next use starts a new desktop.": "下次使用會開始新的桌面。",
     "No desktop is kept.": "沒有保留的桌面。",

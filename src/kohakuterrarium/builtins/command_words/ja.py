@@ -579,10 +579,10 @@ WORDS = {
         "/computer [list] は残っているデスクトップを表示、/computer reset はこのクリーチャーのデスクトップを最初から、/computer delete <id> は 1 つ削除"
     ),
     (
-        "This desktop is yours and is not started over; sign it out in the settings, under "
-        "computer use."
+        "This desktop is yours and is not started over; sign it out in "
+        "Settings > Computer and browser."
     ): (
-        "このデスクトップはあなたのもので、最初からにはなりません。設定の「コンピューター操作」でサインアウトしてください。"
+        "このデスクトップはあなたのもので、最初からにはなりません。設定の「コンピューターとブラウザー」でサインアウトしてください。"
     ),
     "The next use starts a new desktop.": "次に使うと新しいデスクトップで始まります。",
     "No desktop is kept.": "残っているデスクトップはありません。",

@@ -23,8 +23,8 @@ USAGE = (
 
 
 KEPT_BY_USER = (
-    "This desktop is yours and is not started over; sign it out in the settings, under "
-    "computer use."
+    "This desktop is yours and is not started over; sign it out in "
+    "Settings > Computer and browser."
 )
 
 
