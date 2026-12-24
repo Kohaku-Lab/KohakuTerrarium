@@ -196,8 +196,8 @@ fallback 路径；如果你的镜像供应 `.tar.gz` 工件，没有 `zstandard`
 ## 开发者提示
 
 如果你从 git 工作树运行框架（在你自己的 Python 里 `pip install -e .`），
-启动器与你无关。`kt self-update` 会发现你不在启动器安装里，并以
-「用 git pull」的一行提示拒绝，而不会试图管理你的开发环境。
+启动器与你无关。`kt self-update` 会发现你不在启动器安装里，什么都不改，
+只列出更新的方法：`pip`、`pipx`，或在工作树里 `git pull`。
 
 ## 失败恢复
 

@@ -27,7 +27,7 @@ a guide of its own, listed at the end.
 | How many images of the chat a Codex model gets again | Settings → **Creature runtime** → **Codex image context** | | |
 | How long KT keeps its log files | Settings → **Software** → **Log files** | `ctrl+k` → **Log files** | `kt config logs set keep_days <days>` |
 | See the folders KT uses | Settings → **Software** → **Paths** | | `kt config path` |
-| See and delete the files of deleted sessions | Settings → **Storage** | | |
+| See and delete the files of deleted sessions, and old session files left after an upgrade | Settings → **Storage** | | |
 | Edit a settings file by hand | Settings → **Storage** | | `kt config edit <name>` |
 | See what is open to others or runs without asking | Settings → **Check** | | |
 
