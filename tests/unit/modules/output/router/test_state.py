@@ -2,10 +2,7 @@
 
 from datetime import datetime
 
-from kohakuterrarium.modules.output.router.state import (
-    CompletedOutput,
-    OutputState,
-)
+from kohakuterrarium.modules.output.router.state import CompletedOutput
 
 
 class TestCompletedOutputPreview:
@@ -42,16 +39,3 @@ class TestCompletedOutputPreview:
         line = out.to_feedback_line()
         assert "FAILED" in line
         assert "network down" in line
-
-
-class TestOutputState:
-    def test_distinct_states(self):
-        # Each parser context maps to a distinct enum member.
-        members = {
-            OutputState.NORMAL,
-            OutputState.TOOL_BLOCK,
-            OutputState.SUBAGENT_BLOCK,
-            OutputState.COMMAND_BLOCK,
-            OutputState.OUTPUT_BLOCK,
-        }
-        assert len(members) == 5

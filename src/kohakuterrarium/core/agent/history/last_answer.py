@@ -34,6 +34,7 @@ from kohakuterrarium.session.history.prefix_window import (
     refuse_stand_ins,
 )
 from kohakuterrarium.session.history.raw import select_raw_history_prefix
+from kohakuterrarium.session.history.subagent_calls import as_function_calls
 from kohakuterrarium.session.history.told import JOB_TOLD
 
 
@@ -209,6 +210,7 @@ def prepare_before_last_answer(
         raise ConflictError("Cannot reconstruct summarized history without a session")
     if events is None:
         events = list(store.get_events(agent.config.name))
+    events = as_function_calls(events)
     view = source.view
     pair = (source.turn_index, source.branch_id)
     turn = [

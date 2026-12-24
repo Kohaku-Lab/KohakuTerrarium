@@ -4,8 +4,6 @@ from enum import Enum, auto
 from itertools import chain
 
 from kohakuterrarium.parsing.events import (
-    BlockEndEvent,
-    BlockStartEvent,
     CommandEvent,
     OutputCallEvent,
     ParseEvent,
@@ -92,6 +90,8 @@ class StreamParser:
         self.block_buffer = ""
         self.current_name = ""
         self.attrs_buffer = ""
+        # the quote an attribute value stands in: neither ``>`` nor ``/`` ends a tag there
+        self._quote = ""
         self.inline_args: dict[str, str] = {}
         # the marker being read, and the opening one of the current block, as written
         self._held = ""
@@ -256,10 +256,14 @@ class StreamParser:
 
     def _handle_in_open_attrs(self, char: str) -> list[ParseEvent]:
         """Read inline attributes until the XML opening tag closes."""
-        if char == self._fmt.end_char:
+        if not self._quote and char == self._fmt.end_char:
             return self._open_block(char)
+        if self._quote:
+            self._quote = "" if char == self._quote else self._quote
+        elif char in "\"'" and self.attrs_buffer.rstrip().endswith("="):
+            self._quote = char
         self._hold(char)
-        if char == "/":
+        if char == "/" and not self._quote:
             self.state = ParserState.IN_SELF_CLOSING
         else:
             self.attrs_buffer += char
@@ -295,8 +299,6 @@ class StreamParser:
         if self._plain:
             return []
         logger.debug("Block started", block_name=self.current_name)
-        if self.config.emit_block_events:
-            return [*self._take_text(), BlockStartEvent(self.current_name)]
         return []
 
     def _handle_in_block(self, char: str) -> list[ParseEvent]:
@@ -387,9 +389,6 @@ class StreamParser:
         else:
             events.append(CommandEvent(command=name, args=body.strip(), raw=raw))
             logger.debug("Parsed command", command=name)
-
-        if self.config.emit_block_events:
-            events.append(BlockEndEvent(name))
 
         self._leave_block()
         return events

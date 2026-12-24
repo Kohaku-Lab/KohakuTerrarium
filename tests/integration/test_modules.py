@@ -116,13 +116,8 @@ from kohakuterrarium.modules.user_command.base import (
 )
 from kohakuterrarium.parsing import (
     AssistantImageEvent,
-    BlockEndEvent,
-    BlockStartEvent,
-    CommandEvent,
     OutputCallEvent,
-    SubAgentCallEvent,
     TextEvent,
-    ToolCallEvent,
 )
 from kohakuterrarium.skills.registry import Skill
 from kohakuterrarium.studio.node.attach.event_stream import StreamOutput
@@ -1392,6 +1387,7 @@ class TestModulesIntegration:
             both = await agent.subagent_manager.spawn(
                 "reader", "Read both.", background=False
             )
+            await agent._session_output.drain()
             steps = [
                 row
                 for row in store.get_events("modules_agent")
@@ -1767,18 +1763,16 @@ class TestModulesIntegration:
         finally:
             await agent.stop()
 
-    async def test_output_router_state_machine_routes_parse_events(self):
-        """output protocol — the :class:`OutputRouter` state machine
+    async def test_output_router_routes_parse_events(self):
+        """output protocol — the :class:`OutputRouter`
         routes every :class:`ParseEvent` variant to the correct sink:
         plain text → default output, ``[/output_<name>]`` blocks → the
-        named output module, tool/subagent/command blocks suppress raw
-        text while open, secondary outputs receive a copy of ALL text,
+        named output module, secondary outputs receive a copy of ALL text,
         an unknown output target degrades to the default output, and
         the typed-event ``emit()`` bus fans activity + processing
         events.
 
-        Mirrors: ``modules/output/router/parsing.py.route``, the
-        ``OutputState`` suppression machine, and ``OutputRouter.emit``
+        Mirrors: ``modules/output/router/parsing.py.route`` and ``OutputRouter.emit``
         that ``core/agent_*`` drives during a turn.
         """
         default = OutputRecorder()
@@ -1795,29 +1789,7 @@ class TestModulesIntegration:
             # 1. Plain text in NORMAL state -> default output.
             await router.route(TextEvent("hello "))
 
-            # 2. A tool block opens: raw text inside is suppressed from
-            #    the default output (suppress_tool_blocks defaults True).
-            assert router.state.name == "NORMAL"
-            await router.route(BlockStartEvent(block_type="tool"))
-            assert router.state.name == "TOOL_BLOCK"
-            await router.route(TextEvent("@@msg=ignored"))
-            await router.route(
-                ToolCallEvent(name="recorder", args={"msg": "ignored"}, raw="")
-            )
-            await router.route(BlockEndEvent(block_type="tool"))
-
-            # 3. Back to NORMAL -> text flows to default again.
             await router.route(TextEvent("world"))
-
-            # 4. A SUB-AGENT block: raw text inside is suppressed from the
-            #    default output, the structured SubAgentCallEvent queues.
-            await router.route(BlockStartEvent(block_type="subagent"))
-            assert router.state.name == "SUBAGENT_BLOCK"
-            await router.route(TextEvent("delegate this"))
-            await router.route(
-                SubAgentCallEvent(name="explore", args={"task": "scan"}, raw="")
-            )
-            await router.route(BlockEndEvent(block_type="subagent"))
 
             # 5. An explicit named-output block routes to that module.
             await router.route(
@@ -1830,35 +1802,17 @@ class TestModulesIntegration:
                 OutputCallEvent(target="nowhere", content="orphaned content", raw="")
             )
 
-            # 7. A command block: text inside is fully swallowed.
-            await router.route(BlockStartEvent(block_type="command"))
-            assert router.state.name == "COMMAND_BLOCK"
-            await router.route(TextEvent("##info recorder##"))
-            await router.route(CommandEvent(command="info", args="recorder", raw=""))
-            await router.route(BlockEndEvent(block_type="command"))
-
             await router.flush()
 
-            # Default output saw ONLY the NORMAL-state text — not the
-            # tool-block body, not the subagent-block body, not the
-            # command-block body.
             assert default.stream_text == "hello world"
             # The unknown-target content fell through to the default
             # output's write() path with an ``[output_<target>]`` prefix.
             assert default.writes == ["[output_nowhere] orphaned content"]
-            # Secondary outputs receive a COPY of every text chunk,
-            # regardless of suppression state — they're observers.
-            assert secondary.stream_text == (
-                "hello @@msg=ignoredworlddelegate this##info recorder##"
-            )
+            # Secondary outputs receive a COPY of every text chunk.
+            assert secondary.stream_text == "hello world"
             # The named output received exactly the routed block.
             assert side_channel.writes == ["for the side channel"]
-            # The router queued the structured tool + subagent + command
-            # events for the caller (the agent) to dispatch.
-            assert [e.name for e in router.pending_tool_calls] == ["recorder"]
-            assert [e.name for e in router.pending_subagent_calls] == ["explore"]
-            assert [c.command for c in router.pending_commands] == ["info"]
-            # And tracked BOTH completed named-outputs for controller
+            # And the router tracked BOTH completed named-outputs for controller
             # feedback — the real "side" target plus the degraded one.
             completed = router.get_and_clear_completed_outputs()
             assert len(completed) == 2
@@ -1884,15 +1838,10 @@ class TestModulesIntegration:
             # Secondary saw the activity event too.
             assert "tool_start" in secondary.activity_types()
 
-            # 9. reset() clears pending state + returns to NORMAL.
-            await router.route(BlockStartEvent(block_type="tool"))
-            router.reset()
-            assert router.state.name == "NORMAL"
-
             # 10. An AssistantImageEvent fans to the default + every
             #     secondary output's on_assistant_image hook. OutputRecorder
             #     inherits the BaseOutputModule no-op, so we just prove the
-            #     route() dispatch doesn't raise and stays in NORMAL.
+            #     route() dispatch doesn't raise.
             await router.route(
                 AssistantImageEvent(
                     url="https://img.example/cat.png",
@@ -1902,9 +1851,8 @@ class TestModulesIntegration:
                     revised_prompt="a cat",
                 )
             )
-            assert router.state.name == "NORMAL"
 
-            # 11. emit("text") drives the text state machine — the chunk
+            # 11. emit("text") streams the text: the chunk
             #     lands on the default output's stream and the secondary's.
             default.clear_all()
             secondary.clear_all()
@@ -1939,8 +1887,7 @@ class TestModulesIntegration:
             # Calling it again with nothing pending returns None.
             assert router.get_output_feedback() is None
 
-            # 13. pending_outputs / completed_outputs property accessors.
-            assert router.pending_outputs == []
+            # 13. completed_outputs accessor.
             assert router.completed_outputs == []
 
             # 14. Widgets: no attached output renders kt.ui until a web
