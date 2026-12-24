@@ -14,7 +14,7 @@ from kohakuterrarium.llm.profiles.background import BackgroundModel
 from kohakuterrarium.llm.profiles.types import ModelIdentity, model_identity_for
 from kohakuterrarium.modules.ui_owner import UIOwnerMixin
 from kohakuterrarium.modules.plugin.calls import CallEnd, StopTurn
-from kohakuterrarium.modules.plugin.creature import CreatureInfo
+from kohakuterrarium.modules.plugin.creature import CreatureInfo, MemoryNote
 from kohakuterrarium.modules.plugin.option_validation import (
     validate_plugin_options,
 )
@@ -364,6 +364,11 @@ class PluginContext:
         whose session is not saved has none.
         """
         read = getattr(self._host_agent, "conversation_records", None)
+        return await read() if read is not None else []
+
+    async def memory(self) -> list[MemoryNote]:
+        """The notes the creature has now, the kept and the shared ones too."""
+        read = getattr(self._host_agent, "memory_notes", None)
         return await read() if read is not None else []
 
     @property

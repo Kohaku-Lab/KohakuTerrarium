@@ -1747,7 +1747,7 @@ class TestTerrariumIntegration:
                 await member.run("compact what precedes this", timeout=5)
                 manager = member.agent.compact_manager
                 assert manager.trigger_compact()
-                await asyncio.wait_for(manager._compact_task, 10)
+                await asyncio.wait_for(manager.wait_for_current(), 10)
                 assert manager._compact_count == 1
             compacted_histories = {m.name: _dialogue(m) for m in (reader, writer)}
             assert not any(

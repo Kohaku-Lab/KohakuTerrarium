@@ -358,12 +358,13 @@ async def test_a_creature_that_waits_for_its_model_compacts_with_no_other(tmp_pa
             (ann,) = engine.list_creatures()
             seen = OutputRecorder()
             ann.agent.output_router.add_secondary(seen)
+            before = ann.agent.controller.conversation.snapshot_messages()
             assert ann.agent.compact_manager.trigger_compact()
             await wait_until(
-                lambda: "processing_error" in seen.activity_types(), timeout=10
+                lambda: "compact_skipped" in seen.activity_types(), timeout=10
             )
-            told = str(seen.activities_of_type("processing_error"))
-            assert "context preserved unchanged" in told
+            assert "processing_error" in seen.activity_types()
+            assert ann.agent.controller.conversation.snapshot_messages() == before
         assert theirs.chats == mine.chats == []
 
 
