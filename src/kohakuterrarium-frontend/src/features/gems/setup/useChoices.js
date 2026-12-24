@@ -17,6 +17,7 @@ export function useChoices() {
     projects: [],
     slots: {},
     everywhere: true,
+    git: false,
   })
   const ready = ref(false)
 
@@ -39,7 +40,8 @@ export function useChoices() {
           .filter((one) => !one.hidden && (one.node || LOCAL) === LOCAL)
           .map((one) => ({ path: one.path, name: one.name || nameOf(one.path) }))
       }),
-      ask(gemsAPI.options(), ({ rhythms, everywhere }) => {
+      ask(gemsAPI.options(), ({ rhythms, everywhere, git }) => {
+        choices.git = git === true
         choices.everywhere = everywhere !== false
         choices.slots = Object.fromEntries(rhythms.map((one) => [one.id, one.slots]))
       }),

@@ -16,7 +16,7 @@
         </ol>
         <template v-if="ready">
           <WhoPart v-if="step === 0" v-model:draft="draft" v-bind="who" />
-          <CarePart v-else-if="step === 1" v-model:draft="draft" :projects="choices.projects" />
+          <CarePart v-else-if="step === 1" v-model:draft="draft" :projects="choices.projects" :git="choices.git" />
           <DayPart v-else-if="step === 2" v-model:draft="draft" :slots="choices.slots" :standard="choices.standard" />
           <TellPart v-else v-model:draft="draft" v-model:chat="wantsChat" v-model:with-computer="withComputer" asks-for-chat />
         </template>
