@@ -11,6 +11,9 @@
         <template v-if="asks.length"
           ><span class="i-carbon-warning-alt text-amber shrink-0" /><span class="min-w-0 truncate font-medium text-amber-shadow dark:text-amber-light" data-test="lab-waits">{{ waitLine(asks[0], name, t) }}</span></template
         >
+        <template v-else-if="silent"
+          ><CreatureMark state="outage" /><span class="min-w-0 truncate" data-test="lab-outage">{{ [silent.who, t("outage.state")].filter(Boolean).join(" ") }}</span></template
+        >
         <template v-else-if="busy"
           ><span class="i-carbon-circle-dash animate-spin text-aquamarine shrink-0" /><span class="min-w-0 truncate" data-test="lab-doing">{{ doing }}</span></template
         >
@@ -28,6 +31,7 @@
 <script setup>
 import { computed } from "vue"
 
+import CreatureMark from "@/design/CreatureMark.vue"
 import SessionJar from "@/features/lab/touch/SessionJar.vue"
 import { waitLine } from "@/features/shell/waiting/approval"
 import { useLongPress } from "@/platform/navigation/useLongPress"
@@ -53,6 +57,11 @@ const name = computed(() => props.row?.title || props.digest?.title || props.row
 const waits = computed(() => props.asks.map((ask) => ask.who))
 const state = computed(() => props.row?.turn?.state || "")
 const busy = computed(() => (state.value ? state.value === "running" : !!props.session.counts.busy))
+const silent = computed(() => {
+  const turn = props.row?.turn
+  if (!busy.value || !(turn ? turn.outage && !turn.outage.who : props.session.outage)) return null
+  return { who: props.session.size > 1 ? turn?.creature : "" }
+})
 const doing = computed(() => {
   const turn = props.row?.turn
   const who = props.session.size > 1 ? turn?.creature : ""

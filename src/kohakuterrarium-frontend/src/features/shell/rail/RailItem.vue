@@ -89,12 +89,13 @@ const statusDot = computed(() => {
     }[props.instance.status] ?? "bg-warm-400"
   )
 })
-const statusKey = computed(() => `lab.rail.turn.${turnState.value}`)
+const statusKey = computed(() => (turnState.value === "outage" ? "outage.state" : `lab.rail.turn.${turnState.value}`))
 const statusColor = computed(
   () =>
     ({
       running: "text-sapphire-shadow dark:text-sapphire-light",
       waiting: "text-amber-shadow dark:text-amber",
+      outage: "text-amber-shadow dark:text-amber",
       completed: "text-sage-ink",
       stopped: "text-amber-shadow dark:text-amber",
       failed: "text-coral-shadow dark:text-coral",

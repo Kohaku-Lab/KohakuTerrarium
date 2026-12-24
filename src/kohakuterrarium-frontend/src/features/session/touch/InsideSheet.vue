@@ -149,6 +149,7 @@ function doing(row) {
   if (row.status === "stopped") return t("touch.session.stopped")
   if (row.status === "away") return absentLine(row.creature)
   const job = shownJob(Object.fromEntries(Object.entries(chat.runningJobs || {}).filter(([, j]) => j.tab === row.key)))
+  if (row.busy === "outage") return t("outage.state")
   return [job?.name || t(row.busy ? "touch.session.busy" : "touch.session.idle"), row.detail].filter(Boolean).join(" · ")
 }
 
