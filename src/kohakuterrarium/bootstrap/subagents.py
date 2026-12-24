@@ -9,8 +9,10 @@ from typing import Any
 
 from kohakuterrarium.bootstrap.problems import config_problem
 from kohakuterrarium.builtins.subagent_catalog import get_builtin_subagent_config
+from kohakuterrarium.core.config.check.wording import A_NAME, is_name, wrong_list
 from kohakuterrarium.core.config.load import AgentConfig
 from kohakuterrarium.core.loader import CodeLeftOutError, ModuleLoader, ModuleLoadError
+from kohakuterrarium.errors import ConfigError
 from kohakuterrarium.modules.subagent import SubAgentManager
 from kohakuterrarium.modules.subagent.config import (
     SubAgentConfig,
@@ -60,6 +62,15 @@ def _with_entry(config: SubAgentConfig, item: Any) -> SubAgentConfig:
     """A copy of a preset or module config with the entry's settings in it."""
     config = copy.deepcopy(config)
     given = _given(item)
+    tools = given.get("tools")
+    if tools is not None and not (
+        isinstance(tools, (list, str, dict)) and all(map(is_name, tools))
+    ):
+        example = f"- {{name: {item.name}, tools: [read, grep]}}"
+        wanted = "a list of tool names"
+        key = f"subagents: {item.name}: tools"
+        wrong = wrong_list(key, tools, wanted, example, A_NAME)
+        raise ConfigError(wrong)
     if given.get("prompt_file"):
         config.system_prompt = ""
     for key, value in given.items():

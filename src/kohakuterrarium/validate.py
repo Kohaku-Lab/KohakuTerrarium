@@ -33,6 +33,8 @@ from kohakuterrarium.errors import (
     LLMNotConfiguredError,
     UnusableResponseError,
 )
+from kohakuterrarium.core.compact.manager import compact_config
+from kohakuterrarium.core.config.check.wording import told_with
 from kohakuterrarium.core.config.load import AgentConfig, load_agent_config
 from kohakuterrarium.external.assembly import ExternalCreature
 from kohakuterrarium.llm.base import BaseLLMProvider
@@ -154,6 +156,9 @@ def creature(path: "str | Path", *, llm_binding: Any = None) -> ValidationReport
         strict=True,
     )
     _check_credentials(agent.llm)
+    if not isinstance(agent, ExternalCreature):
+        with told_with(cfg.config_place):
+            compact_config(cfg.compact)
     plugin_names: list[str] = []
     if agent.plugins is not None:
         plugin_names = sorted(p.get("name", "") for p in agent.plugins.list_plugins())
@@ -164,7 +169,8 @@ def creature(path: "str | Path", *, llm_binding: Any = None) -> ValidationReport
         tools=sorted(agent.registry.list_tools()),
         plugins=plugin_names,
         subagents=sorted(agent.subagent_manager.list_subagents() or []),
-        warnings=[
+        warnings=cfg.notes
+        + [
             note
             for item in cfg.subagents
             for note in (unavailable_builtin(item), *unused_settings(item))

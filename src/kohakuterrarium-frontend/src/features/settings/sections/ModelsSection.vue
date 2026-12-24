@@ -1,34 +1,20 @@
 <template>
   <div class="flex-1 min-h-0 flex flex-col" data-test="models-section">
-    <header class="px-8 pt-6 pb-3 max-md:hidden">
-      <h2 class="kt-section-title kt-text-title font-semibold text-warm-800 dark:text-warm-100">{{ title }}</h2>
-      <p v-if="hint" class="mt-1 kt-text-body text-warm-500 leading-relaxed">{{ hint }}</p>
-    </header>
-    <div class="flex-1 min-h-0 flex flex-col gap-3" :class="page ? '' : 'px-8 pb-6 max-md:px-3 max-md:pb-3 max-md:pt-3'">
-      <CompactModel v-if="!page" :backends="backends" class="shrink-0" />
-      <div class="flex-1 min-h-0 flex overflow-hidden" :class="page ? '' : 'kt-v2-card'">
-        <aside v-if="!isCompact || !models.open.value" class="kt-v2-edge min-h-0" :class="isCompact ? 'w-full' : 'w-80 shrink-0 border-r'">
-          <ModelList v-model:query="models.query.value" v-model:filter="models.filter.value" :groups="models.groups.value" :total="models.presets.value.length" :shown-count="models.shownCount.value" :selected-key="models.selectedKey.value" @select="models.select" @discover="discoveryOpen = true" @new-blank="models.startBlank" @new-existing="pickerOpen = true" @clone="(preset) => models.startFrom(preset)" @set-default="models.setDefault" @delete="models.remove" />
-        </aside>
-
-        <section v-if="!isCompact || models.open.value" class="flex-1 min-w-0 min-h-0 flex flex-col">
-          <ModelEditor v-if="models.open.value" :preset="models.editing.value" :backends="backends" :mode="models.mode.value" @save="models.save" @cancel="models.close" @clone="(preset) => models.startFrom(preset)" @delete="models.remove" @set-default="models.setDefault" />
-          <div v-else class="flex-1 overflow-y-auto p-5 flex flex-col items-center justify-center gap-3 text-center" data-model-empty>
-            <span class="i-carbon-model-alt text-4xl text-warm-300 dark:text-warm-600" />
-            <p class="kt-text-body text-warm-600 dark:text-warm-300">{{ t("settings.models.empty") }}</p>
-            <div class="flex flex-wrap justify-center items-center gap-2">
-              <KButton variant="primary" data-control="model.find" @click="discoveryOpen = true"><span class="i-carbon-search" />{{ t("discovery.title") }}</KButton>
-              <KButton data-control="model.blank" @click="models.startBlank"><span class="i-carbon-add" />{{ t("settings.models.newBlank") }}</KButton>
-              <KButton @click="pickerOpen = true">{{ t("settings.models.newFromExisting") }}</KButton>
-            </div>
-            <p class="kt-text-caption text-warm-500 max-w-full break-words">{{ t("settings.models.storageHint", { place: storedIn }) }}</p>
-          </div>
-        </section>
+    <!-- The list, and the open model as a page in its place. -->
+    <div v-show="!open" class="flex-1 min-h-0 overflow-y-auto [scrollbar-gutter:stable]" data-models-scroll>
+      <SectionShell :title="title" :hint="hint" bare>
+        <ModelsInUse v-if="ready" :in-use="inUse" :models="models.presets.value" />
+        <ModelList v-if="ready" v-model:query="query" v-bind="list" @open="models.select" @use="use" @duplicate="(model) => models.startFrom(model)" @remove="models.remove" @add="add" @configure="configure" />
+      </SectionShell>
+    </div>
+    <div v-if="open" class="flex-1 min-h-0 overflow-y-auto [scrollbar-gutter:stable]">
+      <div class="max-w-4xl mx-auto w-full px-8 pt-6 max-md:px-3 max-md:pt-3 flex flex-col gap-4 min-h-full">
+        <KButton variant="ghost" class="self-start -ml-3 max-md:!hidden" data-models-back @click="models.back"><span class="i-carbon-arrow-left" />{{ title }}</KButton>
+        <ModelEditor class="flex-1 pb-6" v-bind="editor" @save="models.save" @cancel="models.close" @clone="(model) => models.startFrom(model)" @delete="models.remove" @use="(kind) => use(kind, models.editing.value)" @configure="configure" />
       </div>
     </div>
 
-    <DiscoveryPicker v-model="discoveryOpen" :backends="backends" :presets="models.presets.value" @pick="models.startDiscovered" @existing="models.openExisting" @configure="(name) => emit('configure', name)" />
-    <ExistingPicker v-model="pickerOpen" :presets="models.presets.value" :backends="backends" @pick="({ preset, provider }) => models.startFrom(preset, provider)" />
+    <DiscoveryPicker v-model="adding" :from="addFrom" :backends="backends" :presets="models.presets.value" @pick="models.addOffered" @existing="models.openExisting" @configure="configure" @blank="models.startBlank" @own-server="connectModel()" />
   </div>
 </template>
 
@@ -36,39 +22,72 @@
 import { computed, onMounted, ref, watch } from "vue"
 
 import KButton from "@/design/ActionButton.vue"
-import CompactModel from "@/features/settings/models/CompactModel.vue"
 import DiscoveryPicker from "@/features/settings/models/DiscoveryPicker.vue"
-import ExistingPicker from "@/features/settings/models/ExistingPicker.vue"
+import { modelGroups } from "@/features/settings/models/list/modelGroups"
 import ModelEditor from "@/features/settings/models/ModelEditor.vue"
 import ModelList from "@/features/settings/models/ModelList.vue"
+import ModelsInUse from "@/features/settings/models/use/ModelsInUse.vue"
+import { useModelsInUse } from "@/features/settings/models/use/useModelsInUse"
+import { optionsText } from "@/features/settings/models/presetModel"
 import { useModelPresets } from "@/features/settings/models/useModelPresets"
+import SectionShell from "@/features/session/settings/SectionShell.vue"
 import { useInnerPage } from "@/features/settings/layout/innerPage"
-import { useDensity } from "@/platform/device/useDensity"
+import { connectModel } from "@/features/setup/state"
 import { useI18n } from "@/platform/i18n/i18n"
 import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
 
-/** Settings → Models: the preset list and the editor of the open preset, as a split view (a list-then-page flow on phones). */
+/** Settings → Models: the models in use, every other one, and the page of the open model. */
 const props = defineProps({
   title: { type: String, default: "" },
   hint: { type: String, default: "" },
   backends: { type: Array, default: () => [] },
-  storedIn: { type: String, default: "" },
 })
+const emit = defineEmits(["configure"])
 
 const { t } = useI18n()
-const { isCompact } = useDensity()
 const models = useModelPresets()
-const emit = defineEmits(["configure"])
-const discoveryOpen = ref(false)
-const pickerOpen = ref(false)
-// On a phone the open preset is a page of its own.
-const page = computed(() => isCompact.value && models.open.value)
-useInnerPage({ back: models.back, isOpen: page })
+const inUse = useModelsInUse()
+const query = ref("")
+const adding = ref(false)
+const addFrom = ref("")
+const open = computed(() => models.open.value)
+const ready = computed(() => models.loaded.value && inUse.ready.value)
 
-onMounted(models.load)
-useServerChanged(["settings", "packages"], models.load)
-// A key saved or removed changes which presets are ready.
-watch(() => props.backends, models.load)
+const groups = computed(() =>
+  modelGroups(models.presets.value, props.backends, {
+    query: query.value,
+    inUse: Object.values(inUse.keys.value),
+  }),
+)
+const list = computed(() => ({ groups: groups.value, usesOf: inUse.usesOf }))
+const uses = computed(() => (models.mode.value === "edit" ? inUse.usesOf(models.editing.value) : []))
+const editor = computed(() => ({
+  preset: models.editing.value,
+  backends: props.backends,
+  mode: models.mode.value,
+  uses: uses.value,
+  startsWith: uses.value.includes("default") ? optionsText(inUse.standard.value) : "",
+}))
+useInnerPage({ title: () => models.editing.value?.name || t("settings.models.newModel"), back: models.back, isOpen: () => open.value })
+
+function add(provider) {
+  addFrom.value = provider
+  adding.value = true
+}
+const configure = (name) => emit("configure", name)
+async function use(kind, model) {
+  await inUse.choose(kind, model)
+  await models.load()
+}
+
+function load() {
+  models.load()
+  inUse.load()
+}
+onMounted(load)
+useServerChanged(["settings", "packages"], load)
+// A key saved or removed changes which models can be used.
+watch(() => props.backends, load)
 
 defineExpose({ models })
 </script>

@@ -8,6 +8,7 @@ from kohakuterrarium.llm.catalog_endpoints import CATALOG_KEY_ENVS
 from kohakuterrarium.llm.profiles import secret_store
 from kohakuterrarium.llm.profiles.api_keys import (
     _keys_path,
+    NO_KEY,
     backend_api_key,
     list_api_keys,
 )
@@ -66,14 +67,14 @@ def list_keys_payload() -> list[dict[str, Any]]:
     entries: list[dict[str, Any]] = []
     backends = load_backends()
     for name, (backend_type, env_var) in _provider_credentials(backends).items():
-        has_key = bool(backend_api_key(name, env_var))
+        has_key = backend_api_key(name, env_var) not in ("", NO_KEY)
         entries.append(
             {
                 "provider": name,
                 "backend_type": backend_type,
                 "env_var": env_var,
                 "has_key": has_key,
-                "masked_key": masked.get(name, ""),
+                "masked_key": masked.get(name, "") if has_key else "",
                 "available": _is_available(name) if name in backends else has_key,
                 "built_in": (
                     is_builtin_backend(backends[name])

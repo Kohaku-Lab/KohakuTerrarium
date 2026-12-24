@@ -4,7 +4,7 @@ import { ElMessage } from "element-plus"
 
 vi.mock("@/platform/api/api", () => ({
   configAPI: { getModels: vi.fn() },
-  settingsAPI: { setDefaultModel: vi.fn(), saveProfile: vi.fn(), deleteProfile: vi.fn() },
+  settingsAPI: { saveProfile: vi.fn(), deleteProfile: vi.fn() },
 }))
 
 vi.mock("@/platform/i18n/i18n", () => ({
@@ -24,8 +24,28 @@ const user = {
 const builtin = {
   name: "claude-opus-4.8",
   provider: "anthropic",
+  model: "claude-opus-4-8",
   source: "preset",
+  built_in: true,
   is_default: false,
+}
+
+/** Presets kept the way the server keeps them: a user's one hides the built-in one of its name. */
+function serve(own) {
+  const same = (a, b) => a.name === b.name && a.provider === b.provider
+  configAPI.getModels.mockImplementation(async () => [
+    ...own,
+    ...(own.some((one) => same(one, builtin)) ? [] : [builtin]),
+  ])
+  settingsAPI.saveProfile.mockImplementation(async ({ create_only, catalog_model_id, ...kept }) => {
+    own.push({ ...kept, source: "user", built_in: same(kept, builtin) })
+  })
+  settingsAPI.deleteProfile.mockImplementation(async (name, provider) => {
+    own.splice(
+      own.findIndex((one) => same(one, { name, provider })),
+      1,
+    )
+  })
 }
 
 describe("useModelPresets", () => {
@@ -36,34 +56,37 @@ describe("useModelPresets", () => {
     vi.spyOn(ElMessage, "info").mockImplementation(() => {})
   })
 
-  it("opens a user preset for editing and a built-in one read-only", async () => {
-    configAPI.getModels.mockResolvedValue([user, builtin])
+  it("adds an offered model at once, and only opens one that is there already", async () => {
+    const existing = { ...user, name: "custom", model: "known", max_context: 12000 }
+    const own = [existing]
+    serve(own)
     const models = useModelPresets()
     await models.load()
 
-    models.select(user)
+    await models.addOffered({ provider: "openai", name: "known", model: "known", max_context: 9 })
+    expect(models.editing.value).toEqual(existing)
+    await models.addOffered({ provider: "openai", name: "fresh", model: "fresh" })
+    expect(models.editing.value).toMatchObject({ name: "fresh", source: "user" })
     expect(models.mode.value).toBe("edit")
-    models.select(builtin)
-    expect(models.mode.value).toBe("view")
-    expect(models.open.value).toBe(true)
+    // A model of the user has that name: theirs is opened, not replaced.
+    await models.addOffered({ provider: "openai", name: "custom", model: "third" })
+    expect(own.map((one) => [one.name, one.model])).toEqual([
+      ["custom", "known"],
+      ["fresh", "fresh"],
+    ])
   })
 
-  it("opens the same provider's saved model without replacing its budget", async () => {
-    const existing = { ...user, name: "custom", model: "new", max_context: 12000 }
-    configAPI.getModels.mockResolvedValue([existing, { ...existing, provider: "qwen" }])
+  it("shows the built-in model again when the changes to it are deleted", async () => {
+    const own = [{ ...builtin, source: "user", max_context: 1 }]
+    serve(own)
+    const { ElMessageBox } = await import("element-plus")
+    vi.spyOn(ElMessageBox, "confirm").mockResolvedValue("confirm")
     const models = useModelPresets()
     await models.load()
-    models.startDiscovered({ provider: "openai", model: "new", max_context: 99999 })
-    expect(models.editing.value).toEqual(existing)
-    expect(settingsAPI.saveProfile).not.toHaveBeenCalled()
-    models.startDiscovered({ provider: "qwen", name: "custom", model: "different" })
-    expect(models.editing.value).toMatchObject({
-      provider: "qwen",
-      name: "custom",
-      model: "new",
-      max_context: 12000,
-    })
-    expect(models.mode.value).toBe("edit")
+    models.select(models.presets.value[0])
+    await models.remove(models.editing.value)
+    expect(models.open.value).toBe(true)
+    expect(models.editing.value).toEqual(builtin)
   })
 
   it("keeps known presets on an inventory refresh failure", async () => {
@@ -109,21 +132,6 @@ describe("useModelPresets", () => {
     await opening
     expect(ElMessage.error).not.toHaveBeenCalled()
     expect(models.mode.value).toBe("edit")
-  })
-
-  it("sets the default with the provider-qualified id and refreshes the open preset", async () => {
-    const refreshed = { ...builtin, is_default: true }
-    configAPI.getModels.mockResolvedValueOnce([builtin]).mockResolvedValueOnce([refreshed])
-    settingsAPI.setDefaultModel.mockResolvedValue({ default_model: "anthropic/claude-opus-4.8" })
-    const models = useModelPresets()
-    await models.load()
-    models.select(builtin)
-
-    await models.setDefault(builtin)
-
-    expect(settingsAPI.setDefaultModel).toHaveBeenCalledWith("anthropic/claude-opus-4.8")
-    expect(ElMessage.error).not.toHaveBeenCalled()
-    expect(models.editing.value).toEqual(refreshed)
   })
 
   it("starts a copy from any preset with a free name, its knobs and the chosen provider", async () => {
@@ -195,18 +203,5 @@ describe("useModelPresets", () => {
 
     expect(settingsAPI.deleteProfile).toHaveBeenCalledWith("fast", "openai")
     expect(models.open.value).toBe(false)
-  })
-
-  it("filters the list by search text and by who owns the preset", async () => {
-    configAPI.getModels.mockResolvedValue([user, builtin])
-    const models = useModelPresets()
-    await models.load()
-
-    models.filter.value = "mine"
-    expect(models.groups.value.flatMap((g) => g.presets)).toEqual([user])
-    models.filter.value = "all"
-    models.query.value = "opus"
-    expect(models.groups.value.flatMap((g) => g.presets)).toEqual([builtin])
-    expect(models.shownCount.value).toBe(1)
   })
 })

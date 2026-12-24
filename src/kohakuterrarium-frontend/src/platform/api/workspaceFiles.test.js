@@ -48,6 +48,14 @@ describe("files and pearls of a creature", () => {
     expect(state.sent[0].headers).toMatchObject(hostHeaders(REMOTE))
   })
 
+  it("lets a large picture take the time it needs, and asks once for those who want it meanwhile", async () => {
+    await readWorkspaceBlob(SCOPE, "a.png")
+    await Promise.all([pearlsAPI.blob(SCOPE, "p", "v"), pearlsAPI.blob(SCOPE, "p", "v")])
+    expect(state.sent.map((request) => request.timeout)).toEqual([0, 0])
+    await pearlsAPI.blob(SCOPE, "p", "v")
+    expect(state.sent).toHaveLength(3)
+  })
+
   it.each([
     ["text", readWorkspaceText],
     ["bytes", readWorkspaceBlob],

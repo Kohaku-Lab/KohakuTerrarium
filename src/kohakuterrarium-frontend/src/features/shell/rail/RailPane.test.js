@@ -37,7 +37,8 @@ it("has the desktop chip beside Settings, in the open and the collapsed rail", a
 
 describe("RailPane scroll layout", () => {
   it("contains every navigation group in one bounded scroll viewport", () => {
-    const viewports = descendants(root).filter((node) => classes(node).includes("overflow-y-auto"))
+    const open = descendants(root).filter((node) => node.tag === "nav")[1]
+    const viewports = descendants(open).filter((node) => classes(node).includes("overflow-y-auto"))
     expect(viewports).toHaveLength(1)
     const viewport = viewports[0]
     expect(classes(viewport)).toEqual(expect.arrayContaining(["flex-1", "min-h-0"]))

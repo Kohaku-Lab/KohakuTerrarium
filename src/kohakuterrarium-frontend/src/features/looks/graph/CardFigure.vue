@@ -3,7 +3,7 @@
   <Teleport v-if="actor && layer" :to="layer">
     <div class="card-figure" :class="{ 'is-right': end.side === 'right', 'is-inside': end.inside }" :style="place" aria-hidden="true" data-test="node-look" :data-up="up">
       <Transition name="card-figure">
-        <span v-if="up" class="card-figure__rise"><ActingFigure :look="end.calm ? calm : actor" :situation="situation" :size="end.size" :stage="stage" /></span>
+        <span v-if="up" class="card-figure__rise"><ActingFigure ref="figure" :look="end.calm ? calm : actor" :situation="situation" :size="end.size" :stage="stage" @greeted="wake" @away="onHer = false" /></span>
       </Transition>
       <HelperAnimals v-if="up && end.helpers && creature.helpers" class="card-figure__helpers" :subagents="those('subagents')" :commands="those('commands')" :height="animals" />
     </div>
@@ -44,7 +44,7 @@ import { useSleep } from "@/features/looks/play/useSleep"
  * the right end, until the pointer comes to the card. She never touches the card of
  * another, a port or the end of a line. Where she stands in the card, what she covers of
  * `data-soft` fades and `data-words` stays free. An idle one comes up while the pointer
- * is on a card with room above it.
+ * is on a card with room above it, or on her.
  */
 const props = defineProps({
   creature: { type: Object, required: true },
@@ -68,7 +68,7 @@ const calm = computed(() => {
 const jobs = computed(() => (props.creature.helpers?.subagents || 0) + (props.creature.helpers?.commands || 0))
 const state = computed(() => STATES[shownStatus(props.creature)] || "idle")
 const asks = computed(() => state.value === "waiting")
-const asleep = useSleep(() => state.value === "idle")
+const { asleep, wake } = useSleep(() => state.value === "idle")
 const situation = computed(() => situationOf(state.value, asleep.value))
 
 const root = ref(null)
@@ -83,7 +83,12 @@ const place = computed(() => {
 const pull = inject("ktPortPull", null)
 // A line pulled from a port is seen through her.
 const pulling = computed(() => !!pull?.state.from)
-const pointed = ref(false)
+const onCard = ref(false)
+// The pointer went from the card to her.
+const onHer = ref(false)
+const pointed = computed(() => onCard.value || onHer.value)
+const figure = ref(null)
+watch(figure, () => (onHer.value = false))
 // So are the words of a port the pointer is on.
 const onPort = ref(false)
 const { getEdges, getNodes, viewport } = useVueFlow()
@@ -206,8 +211,11 @@ watch(
   (card, _, onCleanup) => {
     if (!card) return
     layer.value = card.closest(".vue-flow__transformationpane")
-    const on = () => (pointed.value = true)
-    const off = () => (pointed.value = onPort.value = false)
+    const on = () => (onCard.value = true)
+    const off = ({ clientX: x, clientY: y }) => {
+      onHer.value = !!figure.value?.holds({ x, y })
+      onCard.value = onPort.value = false
+    }
     const over = (event) => (onPort.value = !!event.target.closest(PORTS))
     card.addEventListener("pointerenter", on)
     card.addEventListener("pointerleave", off)

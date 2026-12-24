@@ -48,7 +48,6 @@ PLAIN = {
     "session/run_sync/receive.py": "a conversation still being received",
     "session/search/index.py": "tables of KohakuVault",
     "session/search/tables/previous.py": "tables of KohakuVault",
-    "session/store/records/subagents.py": "a conversation in a JSON file",
     "session/store/fork.py": "pictures and other artifacts",
     "studio/sessions/parts.py": "pictures and other artifacts",
     "terrarium/drive/split_intent.py": "a JSON file",

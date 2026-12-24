@@ -40,7 +40,7 @@ export default {
       "Your sessions keep running here; the phone shows them and answers questions.",
     "setup.after.canvas.title": "See what creatures make",
     "setup.after.canvas.detail":
-      "Ask for a page or a document and it opens on the canvas. What a creature makes there is called a pearl; the library keeps them all under Pearls.",
+      "Ask for a page or a document and it opens on the canvas. What a creature makes there is called a pearl; the page Pearls has them all.",
     "setup.after.gems.title": "Let Gems look after KT",
     "setup.after.gems.detail":
       "Gems wakes by itself, starts and checks sessions, and tells you what came out.",
@@ -107,7 +107,7 @@ export default {
     "setup.after.phone.detail": "工作階段繼續在這裡執行，手機可以看，也可以回答詢問。",
     "setup.after.canvas.title": "看生物做出來的東西",
     "setup.after.canvas.detail":
-      "請它做一個網頁或一份文件，就會在畫布上打開。生物做出來的東西叫珍珠，全都收在資源庫的「珍珠」。",
+      "請它做一個網頁或一份文件，就會在畫布上打開。生物做出來的東西叫珍珠，全都在「珍珠」頁。",
     "setup.after.gems.title": "請 Gems 照顧 KT",
     "setup.after.gems.detail": "Gems 會自己醒來，開工作階段、檢查結果，再告訴你做出了什麼。",
     "setup.after.agents.title": "請你已經在用的 agent 來幫忙",
@@ -172,7 +172,7 @@ export default {
     "setup.after.phone.detail": "会话继续在这里运行，手机可以看，也可以回答询问。",
     "setup.after.canvas.title": "看生物做出来的东西",
     "setup.after.canvas.detail":
-      "让它做一个网页或一份文档，就会在画布上打开。生物做出来的东西叫珍珠，全都收在资源库的“珍珠”里。",
+      "让它做一个网页或一份文档，就会在画布上打开。生物做出来的东西叫珍珠，全都在“珍珠”页。",
     "setup.after.gems.title": "请 Gems 照顾 KT",
     "setup.after.gems.detail": "Gems 会自己醒来，开会话、检查结果，再告诉你做出了什么。",
     "setup.after.agents.title": "请你已经在用的 Agent 来帮忙",
@@ -238,7 +238,7 @@ export default {
       "セッションはここで動き続けます。スマートフォンで見たり、質問に答えたりできます。",
     "setup.after.canvas.title": "クリーチャーが作ったものを見る",
     "setup.after.canvas.detail":
-      "ページや文書を頼むと、キャンバスに開きます。クリーチャーが作ったものはパールと呼び、ライブラリの「パール」にすべて並びます。",
+      "ページや文書を頼むと、キャンバスに開きます。クリーチャーが作ったものはパールと呼び、「パール」のページにすべて並びます。",
     "setup.after.gems.title": "Gems に KT の世話を任せる",
     "setup.after.gems.detail":
       "Gems は自分で起き、セッションを始めて結果を確かめ、何ができたかを知らせます。",
@@ -306,7 +306,7 @@ export default {
       "세션은 여기서 계속 실행되고, 휴대폰으로 보거나 질문에 답할 수 있습니다.",
     "setup.after.canvas.title": "크리처가 만든 것 보기",
     "setup.after.canvas.detail":
-      "페이지나 문서를 부탁하면 캔버스에 열립니다. 크리처가 만든 것은 진주라고 하며, 라이브러리의 '진주'에 모두 모입니다.",
+      "페이지나 문서를 부탁하면 캔버스에 열립니다. 크리처가 만든 것은 진주라고 하며, '진주' 페이지에 모두 모입니다.",
     "setup.after.gems.title": "Gems에게 KT 맡기기",
     "setup.after.gems.detail":
       "Gems는 스스로 깨어나 세션을 시작하고 결과를 확인한 뒤, 무엇이 나왔는지 알려 줍니다.",
@@ -376,7 +376,7 @@ export default {
       "Die Sitzungen laufen hier weiter; das Handy zeigt sie und beantwortet Fragen.",
     "setup.after.canvas.title": "Sehen, was Kreaturen machen",
     "setup.after.canvas.detail":
-      "Eine Seite oder ein Dokument verlangen, und es öffnet sich auf dem Canvas. Was eine Kreatur dort macht, heißt Perle; die Bibliothek sammelt alle unter „Perlen“.",
+      "Eine Seite oder ein Dokument verlangen, und es öffnet sich auf dem Canvas. Was eine Kreatur dort macht, heißt Perle; die Seite „Perlen“ zeigt alle.",
     "setup.after.gems.title": "KT einem Gems anvertrauen",
     "setup.after.gems.detail":
       "Ein Gems wacht von selbst auf, startet und prüft Sitzungen und sagt, was herauskam.",

@@ -107,6 +107,30 @@ class TestCreateTriggerCustom:
         assert t is not None
         assert type(t).__name__ == "MyTrigger"
 
+    # ── create_trigger: bare-name fallback to package lookup ────────
+
+    def test_a_class_with_options_still_gets_the_prompt(self, tmp_path):
+        """The prompt goes to the class by name, the settings into ``options``."""
+        (tmp_path / "trig.py").write_text(
+            textwrap.dedent("""
+            from kohakuterrarium.modules.trigger import TimerTrigger
+
+            class Feed(TimerTrigger):
+                def __init__(self, options=None, **kwargs):
+                    super().__init__(interval=(options or {})["every"], **kwargs)
+            """),
+            encoding="utf-8",
+        )
+        entry = TriggerConfig(
+            type="custom",
+            module="trig.py",
+            class_name="Feed",
+            prompt="wake",
+            options={"every": 5},
+        )
+        made = create_trigger(entry, None, ModuleLoader(tmp_path), strict=True)
+        assert (made.prompt, made.interval) == ("wake", 5)
+
 
 # ── create_trigger: bare-name fallback to package lookup ────────
 

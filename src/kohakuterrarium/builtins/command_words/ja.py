@@ -251,10 +251,10 @@ WORDS = {
     "Rich CLI model picker (opens on `/model` with no args):": (
         "Rich CLI のモデル選択（引数なしの `/model` で開く）："
     ),
-    "Move through preset list": "プリセットの一覧を移動",
+    "Move through the models": "モデルの一覧を移動",
     "Cycle variation option on the hovered row": "選択中の行のバリエーションを切り替え",
     "Switch which variation group is being cycled": "切り替えるバリエーションのグループを変更",
-    "Apply selected preset + variations": "選んだプリセットとバリエーションを適用",
+    "Apply the selected model + variations": "選んだモデルとバリエーションを適用",
     "Cancel": "キャンセル",
     "TUI model picker (opens on `/model` with no args or F3):": (
         "TUI のモデル選択（引数なしの `/model` または F3 で開く）："

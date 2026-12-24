@@ -474,6 +474,26 @@ describe("ToolCallBlock — sub-agent conversation (UXI-05)", () => {
     getConv.mockRestore()
   })
 
+  it("says that the machine is away, and reads the conversation once it is back", async () => {
+    const getConv = vi
+      .spyOn(terrariumAPI, "getSubagentConversation")
+      .mockRejectedValueOnce({ response: { data: { detail: "not found" } } })
+      .mockResolvedValue({ live: false, messages: [{ role: "assistant", content: "three jars" }] })
+    const chat = useChatStore()
+    chat.awayByTab = { root: "desk" }
+    const wrapper = mountBlock(subagentTc())
+    await convButton(wrapper).trigger("click")
+    await flushPromises()
+    expect(wrapper.text()).toContain("desk is away.")
+    expect(wrapper.text()).not.toContain("not found")
+
+    chat.awayByTab = {}
+    await flushPromises()
+    expect(wrapper.text()).toContain("three jars")
+    expect(wrapper.text()).not.toContain("desk is away.")
+    getConv.mockRestore()
+  })
+
   it("falls back to identifying by name when the part carries no job_id", async () => {
     const getConv = vi
       .spyOn(terrariumAPI, "getSubagentConversation")
