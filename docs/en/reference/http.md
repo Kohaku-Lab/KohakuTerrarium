@@ -165,7 +165,7 @@ stands for `/api/sessions/wiring/{session_id}/creatures/{creature_id}`.
 | `POST {topology}/channels/{channel}/send` | Send a message. Body: [`ChannelSend`](#channelsend). Returns `{"message_id", "status": "sent"}`. `held_for` names machines that are away and get it when they are back, `not_delivered_to` those it did not reach. |
 | `POST {topology}/creatures/{creature_id}/wire` | Let a creature listen to a channel or send on it. Body: [`WireChannel`](#wirechannel). |
 | `DELETE {topology}/creatures/{creature_id}/wire` | Take that back, with the same body. |
-| `POST {topology}/connect` | Connect two creatures: `{sender, receiver, channel?}`. Creatures of two sessions make one session of them. |
+| `POST {topology}/connect` | Connect two creatures: `{sender, receiver, channel?}`. Creatures of two sessions make one session of them, which is called like the receiver's; a name that a person gave goes before one KT made. |
 | `POST {topology}/disconnect` | Cut the connection, with the same body. |
 | `POST /api/sessions/topology/{a_session_id}/merge/{b_session_id}` | Make one session of two. Query: `channel`, an existing channel to use; with `creature` (one of session b) and `direction` (`send` or `listen`) only that creature is put on the channel of session a, and only that way. Without `creature` a creature of each session is connected. Returns `{"session_id", "merged"}`. |
 | `GET \| POST {wiring}/outputs` | The [output wires](../guides/terrariums.md#output-wiring) of a creature, or a new one: `{to, with_content?, prompt?, prompt_format?, allow_self_trigger?}`. |
@@ -1464,6 +1464,7 @@ Pydantic models used in request and response bodies.
 | `pwd` | str \| None | no | The working directory; without it `workdir` of the server. |
 | `name` | str \| None | no | |
 | `on_node` | str \| None | no | The machine; without it the server's own. |
+| `name_suggested` | bool | no | `false`. The client made up `name`, nobody typed it. |
 | `watched` | bool | no | `false`. A person sees the session and can be asked. |
 
 ### `CreatureAdd`

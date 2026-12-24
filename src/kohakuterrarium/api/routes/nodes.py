@@ -1,6 +1,6 @@
 """Expose lab node discovery, status, and creature deployment routes.
 
-The namespace returns 404 while no worker may connect. Node summaries tolerate unreachable workers so
+The namespace returns 404 while no worker may connect and none is away. Node summaries tolerate unreachable workers so
 operators can still see cluster membership and degraded status.
 """
 
@@ -12,6 +12,7 @@ from pydantic import BaseModel
 
 from kohakuterrarium.api.auth.dependencies import require_operator
 from kohakuterrarium.api.deps import get_service
+from kohakuterrarium.api.machines.workers import has_workers
 from kohakuterrarium.errors import error_text
 from kohakuterrarium.studio.deploy import DeployError, deploy_creature_to_node
 from kohakuterrarium.terrarium import MultiNodeTerrariumService
@@ -24,11 +25,11 @@ router = APIRouter()
 def nodes_service(
     request: Request, service: TerrariumService = Depends(get_service)
 ) -> MultiNodeTerrariumService:
-    """Dependency: the service of the caller; 404 while no worker may connect."""
-    if getattr(request.app.state, "lab_mode", "") != "lab-host":
+    """Dependency: the service of the caller; 404 while it has no workers."""
+    if not has_workers(request.app.state, service):
         raise HTTPException(
             404,
-            "Node routes are lab-host-only; current mode is standalone.",
+            "no other machine may join this KohakuTerrarium, and none is away",
         )
     return service
 

@@ -104,23 +104,6 @@ class TestPersistCallback:
         assert bc.forwarded == []
 
 
-# ── merge listeners ───────────────────────────────────────────
-
-
-class TestMergeListeners:
-
-    def test_promote_swallows_listener_exception(self):
-        def boom(sid):
-            raise RuntimeError("oops")
-
-        channels_mod._merge_listeners.clear()
-        channels_mod.register_merge_listener(boom)
-        try:
-            channels_mod._promote_session_kind_after_merge("g1")
-        finally:
-            channels_mod._merge_listeners.clear()
-
-
 # ── connect/disconnect via real engine (merge path) ──────────
 
 

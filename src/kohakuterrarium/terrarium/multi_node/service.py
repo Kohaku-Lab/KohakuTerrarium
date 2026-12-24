@@ -102,6 +102,7 @@ from kohakuterrarium.terrarium.multi_node.sending import (
     sends,
 )
 from kohakuterrarium.terrarium.multi_node.team import TeamSync
+from kohakuterrarium.terrarium.multi_node.team_name import TeamNamer, one_name
 from kohakuterrarium.session.history.raw import UserMessageSelector
 from kohakuterrarium.terrarium.service.remote import RemoteTerrariumService
 from kohakuterrarium.terrarium.service.service import (
@@ -175,6 +176,7 @@ class MultiNodeTerrariumService(
         self.mirror: SessionMirrorWriter | None = None
         # Set where the sessions are saved.
         self.saved_teams: TeamKeeper | None = None
+        self.team_names: TeamNamer | None = None
         # Per worker, why it did not answer the last creature list.
         self._unanswered: dict[str, str] = {}
         # (worker, id) of what a worker names although another one runs it.
@@ -644,6 +646,7 @@ class MultiNodeTerrariumService(
         receiver_id: str,
         *,
         channel: str | None = None,
+        into: str | None = None,
     ) -> ConnectionResult:
         async with self._cluster_lock():
             sender_home = await self._resolve_home(sender_id)
@@ -652,21 +655,24 @@ class MultiNodeTerrariumService(
                 raise KeyError(sender_id)
             if receiver_home is None:
                 raise KeyError(receiver_id)
-            if sender_home == receiver_home:
+            async with one_name(self, sender_id, receiver_id, into=into):
+                if sender_home != receiver_home:
+                    return await cross_node_connect(
+                        self,
+                        sender_id,
+                        receiver_id,
+                        sender_home,
+                        receiver_home,
+                        channel,
+                    )
                 here = self.service_for(sender_home)
                 return await change_one_machine(
                     self,
                     (sender_id, receiver_id),
-                    partial(here.connect, sender_id, receiver_id, channel=channel),
+                    partial(
+                        here.connect, sender_id, receiver_id, channel=channel, into=into
+                    ),
                 )
-            return await cross_node_connect(
-                self,
-                sender_id,
-                receiver_id,
-                sender_home,
-                receiver_home,
-                channel,
-            )
 
     async def disconnect(
         self,
@@ -934,7 +940,10 @@ class MultiNodeTerrariumService(
         user's name.
         """
         if join and enabled:
-            async with self._cluster_lock():
+            async with (
+                self._cluster_lock(),
+                one_name(self, creature_id, graph=graph_id),
+            ):
                 await wire_from_elsewhere(
                     self, graph_id, creature_id, channel, direction
                 )

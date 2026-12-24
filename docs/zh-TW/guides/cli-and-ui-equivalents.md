@@ -83,12 +83,12 @@ KohakuTerrarium 的 `kt` CLI 和 網頁介面是同一個引擎的兩種介面�
 
 | `kt` 指令 | UI 入口 | 狀態 |
 |---|---|---|
-| `kt host` / `kt serve start --mode lab-host` | 設定 → **機器**（僅 lab-host 模式可見） | ⚠️（host process 仍需透過 CLI / `kt service` 啟動） |
-| `kt client` / `kt lab-client` | 設定 → 機器 → **啟動用戶端…** 寫出精確指令 | ⚠️（你需貼到 worker 主機的終端機） |
+| `kt host` / `kt serve start --mode lab-host` | 設定 → **機器** → **讓別台機器加入** | ✅ |
+| `kt client` / `kt lab-client` | 設定 → 機器 → **複製指令** | ⚠️（你需貼到 worker 主機的終端機） |
 | 中斷 worker | 設定 → 機器 → 列的選單 → **中斷連線** | ✅ |
 | 封鎖 worker | 設定 → 機器 → 列的選單 → **封鎖** | ✅ |
 | 解除封鎖 worker | 設定 → 機器 → 被封鎖 worker 的列 → **解除封鎖** | ✅ |
-| 輪換配對權杖 | 設定 → 機器 → **輪換配對權杖** | ✅ |
+| 換新的通行碼 | 設定 → 機器 → 更多 → **換一個新的** | ✅ |
 
 ## 部署 / OS 服務
 

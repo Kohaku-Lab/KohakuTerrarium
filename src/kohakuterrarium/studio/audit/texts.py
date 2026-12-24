@@ -21,6 +21,12 @@ TEXTS: dict[str, tuple[str, str]] = {
         "At {address} only paired devices get in ({devices} so far). Each of them can "
         "do what you can do here, the terminal too.",
     ),
+    "reach.machines": (
+        "Other machines can join at an address on your network",
+        "At {address} a machine gets in only with the pass code. Creatures can then run "
+        "there, with their conversations and the model logins they need. Creatures on "
+        "other machines now: {creatures}; they go on there when you switch this off.",
+    ),
     "devices.unused": (
         "Paired devices not used for {days} days",
         "They can still get in. The date is the last use; remove a device you no "

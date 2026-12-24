@@ -47,7 +47,7 @@ const host = useChangeHost()
 const openFile = useFileLinks()
 const open = ref(false)
 const problem = ref("")
-const { turn, items, counts, pwd } = useTurnChanges(props)
+const { turn, items, counts, pwd } = useTurnChanges(props, host)
 </script>
 
 <style scoped>

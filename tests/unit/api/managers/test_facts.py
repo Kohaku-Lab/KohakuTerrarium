@@ -47,7 +47,8 @@ def test_a_server_without_accounts_tells_everything_but_no_secret(folder):
         "host_token": True,
         "admin_token": True,
     }
-    assert facts["machines"] == {"takes": False, "connected": [], "away": []}
+    assert facts["machines"]["takes"] is False
+    assert facts["machines"]["switch"]["state"] == "closed"
     assert facts["remote"]["state"] and facts["remote"]["devices"] == []
     told = json.dumps(facts)
     assert not any(part in told for part in ("Zebra", "Quagga", "4711"))

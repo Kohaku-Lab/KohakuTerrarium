@@ -54,6 +54,7 @@ from kohakuterrarium.terrarium.service.service import (
     creature_to_info,
 )
 from kohakuterrarium.terrarium.session.autosession import end_failed_session
+from kohakuterrarium.terrarium.session.joined_name import write_name
 from kohakuterrarium.terrarium.service.wire import (
     pack_channel_info,
     pack_connection_result,
@@ -456,7 +457,7 @@ class TerrariumRuntimeAdapter:
                     )
                 store = self._engine._session_stores.get(graph.graph_id)
                 if store is not None and (name := msg.body.get("session_name")):
-                    store.meta["name"] = str(name)
+                    write_name(store.meta, str(name), chosen=False)
                 members = self._members_of(graph.graph_id)
                 if defaults:
                     await self._start_recipe(members, graph.graph_id)
@@ -588,6 +589,7 @@ class TerrariumRuntimeAdapter:
                     msg.body["sender_id"],
                     msg.body["receiver_id"],
                     channel=msg.body.get("channel"),
+                    into=msg.body.get("into"),
                 )
                 return {"result": pack_connection_result(result)}
 

@@ -20,14 +20,14 @@ tags:
 |---|---|---|
 | `GET /api/sessions/active` | Return every active session in the unified shape. |  |
 | `GET /api/sessions/active/agents` | Return single-creature sessions in the legacy agent shape. |  |
-| `POST /api/sessions/active/agents` |  | `?wait, operation` `{config_path*, llm, pwd, name, on_node, watched}` |
+| `POST /api/sessions/active/agents` |  | `?wait, operation` `{config_path*, llm, pwd, name, name_suggested, on_node, watched}` |
 | `DELETE /api/sessions/active/agents/{creature_id}` |  | `?wait, operation` |
 | `GET /api/sessions/active/agents/{creature_id}` | Return a graph or creature identifier in the legacy agent shape. |  |
 | `POST /api/sessions/active/agents/{creature_id}/rename` |  | `{name*}` |
-| `POST /api/sessions/active/creature` | Start a single-creature session on the host or a selected worker. | `?wait, operation` `{config_path*, llm, pwd, name, on_node, watched}` |
-| `POST /api/sessions/active/terrarium` | Start the complete recipe on the explicitly selected runtime node. | `?wait, operation` `{config_path*, llm, pwd, name, on_node, watched}` |
+| `POST /api/sessions/active/creature` | Start a single-creature session on the host or a selected worker. | `?wait, operation` `{config_path*, llm, pwd, name, name_suggested, on_node, watched}` |
+| `POST /api/sessions/active/terrarium` | Start the complete recipe on the explicitly selected runtime node. | `?wait, operation` `{config_path*, llm, pwd, name, name_suggested, on_node, watched}` |
 | `GET /api/sessions/active/terrariums` | Return multi-creature sessions in the legacy terrarium shape. |  |
-| `POST /api/sessions/active/terrariums` |  | `?wait, operation` `{config_path*, llm, pwd, name, on_node, watched}` |
+| `POST /api/sessions/active/terrariums` |  | `?wait, operation` `{config_path*, llm, pwd, name, name_suggested, on_node, watched}` |
 | `DELETE /api/sessions/active/terrariums/{session_id}` |  | `?wait, operation` |
 | `GET /api/sessions/active/terrariums/{session_id}` | Return a graph or creature identifier in the legacy terrarium shape. |  |
 | `POST /api/sessions/active/terrariums/{session_id}/rename` |  | `{name*}` |
@@ -540,6 +540,9 @@ tags:
 | `PUT /api/lab/clients/{node_id}/at-login` | Switch it on a connected worker, which runs on; returns what holds then. | `?account` `{on*}` |
 | `POST /api/lab/clients/{node_id}/block` | Keep out the machine of worker `node_id`, under any name; evict it if connected. | `?account` `{reason}` |
 | `POST /api/lab/clients/{node_id}/disconnect` | Evict a connected client without preventing a later reconnect. | `?account` |
+| `GET /api/lab/joining` | Whether other machines may join, where, what is in the way, and who is here. |  |
+| `PUT /api/lab/joining` | Open, close or move the address for other machines; it holds at once. | `{on, place, port, address}` |
+| `GET /api/lab/joining/token` | The token the caller's machines join with, for the command on the page. |  |
 | `POST /api/lab/pairing-tokens/rotate` | Install a fresh token for new joins, for the caller or for `account`. | `?account` |
 | `GET /api/lab/status` | Return lab mode, bind address, and the workers of the caller or `account`. | `?account` |
 | `GET /api/node` | Whether the process that runs the creatures is ready, busy or stopped. |  |

@@ -972,14 +972,14 @@ kt host [flags]
 Connect this machine to a lab host as a worker, in the foreground.
 
 ```
-kt lab-client --host <ws-url> --token <token> --name <worker> [flags]
+kt lab-client --host <ws-url> --token <token> [flags]
 ```
 
 | Flag | Type | Default | Description |
 |---|---|---|---|
 | `--host` | URL | (none) | The host's `--lab-bind` address, e.g. `ws://192.168.1.10:8100`. |
 | `--token` | str | (none) | The host's `--lab-token`. |
-| `--name` | str | (none) | This worker's name, unique on the host. |
+| `--name` | str | name of this computer | This worker's name, unique on the host. |
 | `--home-dir` | path | `~/.kohakuterrarium` | Config folder of this worker: keys, OAuth tokens, profiles, sessions. |
 | `--session-dir` | path | `<home-dir>/sessions` | Where session files go. |
 | `--heartbeat-interval` | seconds | `5.0` | Time between heartbeats. |

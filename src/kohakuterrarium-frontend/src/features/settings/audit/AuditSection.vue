@@ -49,6 +49,7 @@ import { auditAPI } from "@/features/settings/audit/auditApi"
 import { guideLanguage, guideUrl } from "@/platform/links/guide"
 import { openExternal } from "@/platform/links/openLinks"
 import { useI18n } from "@/platform/i18n/i18n"
+import { joiningAPI } from "@/features/settings/lab/joining/api"
 import { remoteAccessAPI } from "@/features/settings/remote/api"
 
 /** Everything the host leaves open, what each thing means, and a button that does something about it. */
@@ -103,6 +104,8 @@ const FIXES = {
   guide: () => openGuide("authentication"),
   lab_guide: () => openGuide("laboratory", ENCRYPTION),
   remote: () => openSettingsSection("remote"),
+  machines: () => openSettingsSection("sites"),
+  machines_off: () => joiningAPI.change({ on: false }),
   accounts: () => tabs.openTab({ kind: "admin", id: "admin" }),
 }
 const ITEM_FIXES = {
@@ -110,7 +113,7 @@ const ITEM_FIXES = {
   remove_device: (_finding, item) => remoteAccessAPI.removeDevice(item.device),
   session: (_finding, item) => openSessionScope(item.session),
 }
-const LEAVES = new Set(["library", "guide", "lab_guide", "remote", "accounts", "session"])
+const LEAVES = new Set(["library", "guide", "lab_guide", "remote", "machines", "accounts", "session"])
 
 async function look() {
   busy.value = true

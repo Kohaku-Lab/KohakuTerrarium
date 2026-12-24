@@ -1,0 +1,17 @@
+# `api.machines`: whether other machines may join
+
+The switch on the page Settings → Machines. It opens and closes the laboratory's `Door` while
+the server runs; sessions of this computer are not touched.
+
+| Part | What it does |
+|---|---|
+| `choice.py` | `Choice`: on or off, the place, the port, an address of the user; kept in `machines.json` of the config folder |
+| `joining.py` | `Joining`: makes the door what the choice says, looks every half minute whether the address is still this computer's, and tries again what did not open |
+| `workers.py` | whether there is a machine to speak of: one may join, or one is away |
+| `routes.py` | `/api/lab/joining`: the state for whoever runs KT, the change and the pass code for administrators |
+
+`Joining` writes `lab_mode`, `lab_bind`, `lab_token` and `lab_door` of the app state, which the
+rest of the server reads. A server started with `--mode lab-host` keeps what its flags say:
+`Joining.given` is true, and a change is answered with 409 `given_at_start`.
+
+Every change raises `Joining.version`; pages hear it as the change `joining` of `/ws/changes`.

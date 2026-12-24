@@ -83,9 +83,7 @@ class LivingGem:
             self._changed.set,
             self._saw,
         )
-        self.session = GemSession(
-            service, gem, self.desk, reach, folder.home, clock
-        )
+        self.session = GemSession(service, gem, self.desk, reach, folder.home, clock)
         self.places = self.desk.places = GemPlaces(self, clock, reach)
 
     # Life
@@ -94,6 +92,7 @@ class LivingGem:
         """Begin to live; a wake that a restart cut off is tried again."""
         cut = self.gem.state.open_wake
         self.gem.state.boot_id = run_state.BOOT_ID
+        self.gem.state.loads = self.gem.state.last_wake is not None
         if cut is not None:
             self._note(cut["at"], cut["reasons"], TurnReport("failed", CUT), [])
             self._failed(CUT, cut["reasons"])
@@ -115,7 +114,7 @@ class LivingGem:
         self.save()
 
     async def _live(self) -> None:
-        if self.gem.state.last_wake is not None:
+        if self.gem.state.loads:
             await self._load()
         while True:
             self._changed.clear()
@@ -128,8 +127,6 @@ class LivingGem:
 
     async def _load(self) -> None:
         """Have its session loaded, so the user can write to it at any time."""
-        self.gem.state.loads = True
-        self.save()
         try:
             await self.session.ready()
         except Exception as exc:  # noqa: BLE001 - the next wake tries it again

@@ -175,6 +175,8 @@ describe("dockItems", () => {
     expect(widgets).toEqual(expect.arrayContaining(["usage", "agents", "channels"]))
     expect(moreItems({ drives: 0 }).map((i) => i.id)).toContain("drives")
     expect(moreItems({ drives: 2 }).map((i) => i.id)).not.toContain("drives")
+    expect(moreItems({ screens: 0 }).map((i) => i.id)).toContain("screen")
+    expect(moreItems({ screens: 1 }).map((i) => i.id)).not.toContain("screen")
   })
 
   it("shows usage first once tokens are spent, labelled and uncounted", () => {

@@ -86,7 +86,7 @@ async def merge_sessions(
     a_cid = next(iter(a_graph.creature_ids))
     b_cid = next(iter(b_graph.creature_ids))
     try:
-        result = await service.connect(a_cid, b_cid, channel=channel)
+        result = await service.connect(a_cid, b_cid, channel=channel, into=a_cid)
     except (KeyError, ValueError) as e:
         raise HTTPException(400, error_text(e))
     keep_gid = getattr(result, "graph_id", None) or a_session_id
@@ -288,6 +288,7 @@ async def connect_creatures(
             receiver_id,
             channel=req.channel,
             channel_type=req.channel_type,
+            into=receiver_id,
         )
     except (KeyError, ValueError) as e:
         raise HTTPException(400, error_text(e))

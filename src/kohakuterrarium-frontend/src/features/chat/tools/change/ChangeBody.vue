@@ -4,7 +4,7 @@
       <span class="i-carbon-document shrink-0" aria-hidden="true" />
       <button v-if="openFile" type="button" class="min-w-0 truncate font-mono hover:text-iolite dark:hover:text-iolite-light hover:underline" :title="change.path" data-test="change-open" @click.stop="openFile({ path: change.path, line: firstLine, endLine: null })">{{ shownPath }}</button>
       <span v-else class="min-w-0 truncate font-mono" :title="change.path">{{ shownPath }}</span>
-      <ChangeCounts :counts="changeCounts(change)" />
+      <ChangeCounts :counts="changeCounts(change, host?.isUndone)" />
       <span class="flex-1" />
       <UndoButton :host="host" :items="[item]" :label="hunks.length > 1 ? t('change.undoAll') : ''" @problem="problem = $event" />
     </div>

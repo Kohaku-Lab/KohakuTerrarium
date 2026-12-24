@@ -20,7 +20,8 @@ from kohakuterrarium.computer.steps.kinds import (
     STOP,
     WHOLE,
 )
-from kohakuterrarium.modules.tool.base import ToolResult
+from kohakuterrarium.modules.tool.base import ToolContext, ToolResult
+from kohakuterrarium.utils.steps.words import COMPUTER, own_list
 
 if TYPE_CHECKING:
     from kohakuterrarium.computer.session import ComputerSession
@@ -39,7 +40,9 @@ _TYPES: dict[str, dict[str, Any]] = {
 }
 _CONDITION = {
     "type": "object",
-    "description": "One of " + ", ".join(CONDITIONS) + "; may add region",
+    "description": 'e.g. {"text_gone": "Loading"}; or '
+    + ", ".join(kind for kind in CONDITIONS if kind != "text_gone")
+    + "; may add region",
 }
 _NOTES = {
     "with": "Keys held meanwhile, e.g. ctrl+shift",
@@ -67,8 +70,8 @@ class ComputerDoTool(ComputerTool):
     @property
     def description(self) -> str:
         return (
-            "Do a list of mouse, keyboard, wait, check and script steps on your "
-            "computer. Use it to work on the screen; it returns a new picture."
+            "Do a list of steps on the screen of your computer. Use it to work there: "
+            "put the steps of one intent in one call; returns a new picture."
         )
 
     def properties(self) -> dict[str, Any]:
@@ -94,6 +97,11 @@ class ComputerDoTool(ComputerTool):
 
     def get_parameters_schema(self) -> dict[str, Any]:
         return {**super().get_parameters_schema(), "required": ["steps"]}
+
+    async def _execute(
+        self, args: dict[str, Any], context: ToolContext | None = None, **kwargs: Any
+    ) -> ToolResult:
+        return await super()._execute(own_list(args, COMPUTER), context, **kwargs)
 
     async def work(
         self,

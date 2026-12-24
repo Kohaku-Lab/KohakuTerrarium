@@ -372,6 +372,7 @@ async def test_a_way_that_cannot_open_says_why(remote_of, tmp_path):
             "fixed": False,
             "setup": None,
             "address": None,
+            "stop_other": None,
         }
     ]
     for way, reason in (("home", "nothing_to_download"), ("nothing", "unknown_way")):

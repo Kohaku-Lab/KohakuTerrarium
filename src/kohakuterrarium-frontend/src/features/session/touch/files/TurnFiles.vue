@@ -51,7 +51,7 @@ const all = ref(false)
 
 const host = useChangeHost()
 const problem = ref("")
-const { turn, items, counts, pwd } = useTurnChanges(props)
+const { turn, items, counts, pwd } = useTurnChanges(props, host)
 // Sessions from before changes were kept name only the paths.
 const paths = computed(() => {
   const named = turnPaths(props.messages, props.index, pwd.value)

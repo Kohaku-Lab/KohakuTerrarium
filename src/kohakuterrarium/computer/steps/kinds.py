@@ -35,6 +35,7 @@ KINDS: dict[str, Kind] = {
     "drag": Kind(("path",), ("button", "with", "ms")),
     "scroll": Kind(may=("x", "y", "dx", "dy", "with")),
     "key": Kind(("keys",), ("count", "ms")),
+    "menu": Kind(("text",)),
     "type": Kind(("text",), ("ms",)),
     "wait": Kind(may=("ms", "until", "timeout"), acts=False),
     "check": Kind(("that",), ("timeout",), acts=False),
@@ -43,6 +44,8 @@ KINDS: dict[str, Kind] = {
     "picture": Kind(may=("region",), acts=False),
     "run": Kind(("code",), ("language", "timeout")),
 }
+# Those of a whole desktop, where every menu opens under the pointer.
+OF_A_DESKTOP = frozenset(KINDS) - {"menu"}
 # Steps this package does itself; the rest go to the screen.
 OWN = frozenset({"wait", "check", "hold", "repeat", "picture"})
 
@@ -78,3 +81,6 @@ CONDITIONS: dict[str, str] = {
     "still": NUMBER,
     "file": TEXT,
 }
+FORM = 'Write one condition, such as {"text_gone": "Loading"}; there are ' + ", ".join(
+    CONDITIONS
+)

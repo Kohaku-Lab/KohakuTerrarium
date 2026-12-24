@@ -78,7 +78,8 @@ ROUTES = {
     "/api/audit/ask": "audit",
     "/api/audit/forget": "audit",
     "/api/lab/clients": "machines",
-    "/api/lab/pairing-tokens": "machines",
+    "/api/lab/joining": "machines-join",
+    "/api/lab/pairing-tokens": "machines-join",
     "/api/node/restart": "node",
     "/api/node/start": "node",
     "/api/remote-access/agents": "agents",
@@ -204,6 +205,7 @@ async def test_the_list_tells_every_value_and_the_way_to_it(tmp_path):
     assert unknown == {
         "account",
         "machines",
+        "machines-join",
         "agents",
         "ways",
         "devices",
@@ -231,6 +233,14 @@ async def test_what_only_the_server_knows(tmp_path):
             "takes": True,
             "connected": [{"name": "attic", "version": "3.0", "private": False}],
             "away": ["cellar"],
+            "switch": {
+                "state": "waiting",
+                "reason": "port_in_use",
+                "detail": "",
+                "given": False,
+                "address": None,
+                "creatures": 3,
+            },
         },
         remote={
             "state": "open",
@@ -262,6 +272,10 @@ async def test_what_only_the_server_knows(tmp_path):
     machines = await show(here, "machines")
     assert "attic: connected, KT 3.0, connection not encrypted" in machines
     assert "(/?open=settings/sites/machines)" in machines
+    switch = await show(here, "machines-join")
+    assert "(/?open=settings/sites/machines-join)" in switch
+    assert "nobody can join now: another program uses its port" in switch
+    assert "machine.switch" in switch and "machines now: 3" in switch
     assert "No login: m" in await show(here, "audit")
 
 
@@ -359,7 +373,8 @@ def test_every_entry_says_whether_a_manager_changes_it():
     assert {e.id for e in ENTRIES if e.by_user == ACCESS} == {
         *("account", "logins", "subscriptions", "keys", "first-model", "config-files"),
         *("own-providers", "package-providers", "chat-apps", "outside-agents"),
-        *("ways", "devices", "agents", "public-requests", "machines", "audit"),
+        *("ways", "devices", "agents", "public-requests", "audit"),
+        *("machines", "machines-join"),
     }
     nothing = {e.id for e in ENTRIES if e.by_user.startswith(NOTHING)}
     assert nothing == {
