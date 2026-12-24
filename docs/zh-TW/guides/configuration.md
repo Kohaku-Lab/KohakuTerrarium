@@ -79,7 +79,7 @@ controller:
 
 在 `kt-ui` 裡，`/model` 兩者都列出：供應商已儲存的 preset，以及旁邊一組由供應商自己回報的所有模型（例如 `codex · all`）。在那裡選擇模型時，沒有 preset 會先存一個，已有的會更新成供應商目前的上限（那一列寫著 `updates <name>`），然後切換生物。在伺服器上執行的工作階段，列出與儲存的都是伺服器的 preset。
 
-在 `kt-cli` 或 `kt-tui` 裡，打開 `/config`，選 **Browse provider models**，篩選目錄並確認 preset，再用 `/model` 選用。
+只想儲存 preset 而不切換時，打開 `/config`，選**瀏覽供應商模型**，篩選目錄並確認 preset。
 
 CLI 也有相同的流程。把 `MODEL_ID` 換成第一個指令列出的 ID。
 

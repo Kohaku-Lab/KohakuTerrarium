@@ -136,8 +136,8 @@ to date with the provider's present limits (the row says `updates <name>`), and
 switches the creature. In a session that runs in a server, the lists and the
 saved presets are the server's.
 
-In `kt-cli` or `kt-tui`, open `/config`, choose **Browse provider models**,
-filter the provider’s catalog, and confirm the preset. Open `/model` to select it.
+To save presets without switching, open `/config`, choose **Browse provider models**,
+filter the provider’s catalog, and confirm the preset.
 
 The same workflow is available from the CLI. Replace `MODEL_ID` with an ID
 from the first command.

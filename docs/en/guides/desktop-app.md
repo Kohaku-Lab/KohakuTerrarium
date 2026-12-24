@@ -53,7 +53,7 @@ rare; most releases only change the runtime.
 
 ## Terminal command
 
-The installed app can put `kt`, `kt-cli` and `kt-tui` on your PATH. It is off by
+The installed app can put `kt`, `kt-ui` and the other commands on your PATH. It is off by
 default; see [Terminal commands](terminal-commands.md#installed-as-the-desktop-app).
 The first-run card offers the same switch, so a fresh install can enable the
 commands without hunting for the settings page.
@@ -193,8 +193,7 @@ already owns the combination, the setting says so and keeps the previous one.
 ## Dropping files
 
 Drag files from your desktop onto a chat and their full paths are added to the message
-box, one backtick-quoted path per line, ready for the agent to read. In the v2 composer,
-the paths replace the current selection or are inserted at the caret; without a valid
+box, one backtick-quoted path per line, ready for the agent to read. The paths replace the current selection or are inserted at the caret; without a valid
 selection they are appended on a new line. Focus returns to the composer after insertion.
 The chat highlights while the files are over it; split views drop into whichever chat
 is under the pointer. This inserts paths, not uploaded attachments. Browser drops keep
