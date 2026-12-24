@@ -9,7 +9,6 @@ config and what is open are listed after the checks and change nothing about it.
 import asyncio
 import importlib
 import importlib.util
-import os
 
 from kohakuterrarium import validate
 from kohakuterrarium.cli.open_things import open_things_lines
@@ -189,6 +188,4 @@ def doctor_cli(
 
 def dispatch_doctor(args) -> int:
     """Dispatch parsed doctor arguments."""
-    if home := getattr(args, "home_dir", ""):
-        os.environ["KT_CONFIG_DIR"] = home
     return doctor_cli(args.target, llm=args.llm, ping=args.ping)

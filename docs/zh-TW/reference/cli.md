@@ -217,6 +217,7 @@ kt setup --check [--json]
 - `--if-needed`：KT 已經設定過或用過時，什麼都不做。
 - `--json`：以 JSON 印出結果。
 - `--forget NAME`：不再使用另一個程式的登入。
+- `--home-dir`: 伺服器的資料夾，如果它啟動時另外指定了（`--home-dir` 或 `KT_CONFIG_DIR`）。
 - `--lang`：`en`、`zh-TW`、`zh-CN`、`ja`、`ko` 或 `de`。預設為系統語言。
 
 儲存之前，KT 會送一個簡短的請求給模型；沒有得到回答，就什麼都不改。結束代碼：`0` 已連接，`1` 失敗或離開，`2` 缺少資訊。
@@ -352,6 +353,8 @@ kt marketplace {list | add | remove | reset | refresh | search | info}
 ---
 
 ## 設定：`kt config`
+
+每個指令都接受 `--home-dir PATH`：伺服器的資料夾，如果它啟動時另外指定了（`--home-dir` 或 `KT_CONFIG_DIR`）。
 
 ### `kt config show`
 
@@ -550,11 +553,12 @@ kt config drive {show | registrations | set <field> <value> | apply}
 對某個 provider 做驗證。
 
 ```
-kt login <provider> [--device-auth]
+kt login <provider> [--device-auth] [--home-dir PATH]
 ```
 
 - 沒有 `base_url` 的 `codex` backend：在這台電腦的瀏覽器中用 ChatGPT 登入，完成後回到 `127.0.0.1` 的 1455 或 1457 埠。透過 SSH、沒有桌面，或兩個埠都被占用時，會印出一個網址和一個代碼，可在任何裝置上輸入；`--device-auth` 直接使用代碼。Token 存在 `~/.kohakuterrarium/codex-auth.json`。設定了 `base_url`（自訂的 OpenAI Responses 端點）時改為詢問 API key。
 - API-key backend：遮罩提示輸入，存到 `~/.kohakuterrarium/api_keys.yaml`。
+- `--home-dir`: 伺服器的資料夾，如果它啟動時另外指定了（`--home-dir` 或 `KT_CONFIG_DIR`）。
 
 ---
 

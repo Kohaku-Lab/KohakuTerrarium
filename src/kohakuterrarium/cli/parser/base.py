@@ -85,7 +85,8 @@ def add_home_dir(parser: argparse.ArgumentParser) -> None:
     )
     for action in parser._actions:
         if isinstance(action, argparse._SubParsersAction):
-            for command in action.choices.values():
+            # A command with an alias is there twice.
+            for command in dict.fromkeys(action.choices.values()):
                 add_home_dir(command)
 
 

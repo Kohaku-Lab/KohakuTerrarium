@@ -32,7 +32,6 @@ SSH sessions / systemd journal grep / Docker exec.
 
 import argparse
 import getpass
-import os
 import secrets
 import sys
 from collections.abc import Sequence
@@ -60,8 +59,6 @@ logger = get_logger(__name__)
 
 def admin_cli(args: argparse.Namespace) -> int:
     """Top-level dispatch for ``kt admin <verb>``."""
-    if home := getattr(args, "home_dir", ""):
-        os.environ["KT_CONFIG_DIR"] = home
     verb = getattr(args, "admin_command", None)
     if verb is None:
         print("usage: kt admin <command> ...")

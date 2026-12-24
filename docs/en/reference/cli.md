@@ -257,6 +257,7 @@ kt setup --check [--json]
 - `--if-needed`: do nothing when KT was set up or used before.
 - `--json`: print the result as JSON.
 - `--forget NAME`: stop using the login of another program, until you choose it again.
+- `--home-dir`: folder of the server, when it was started with one of its own (`--home-dir` or `KT_CONFIG_DIR`).
 - `--lang`: `en`, `zh-TW`, `zh-CN`, `ja`, `ko` or `de`. Default: the language of the system.
 
 Before anything is saved, KT sends one short request to the model. When no answer
@@ -404,6 +405,9 @@ kt marketplace {list | add | remove | reset | refresh | search | info}
 ---
 
 ## Configuration: `kt config`
+
+Every command takes `--home-dir PATH`: the folder of the server, when it was started with one of its own
+(`--home-dir` or `KT_CONFIG_DIR`).
 
 ### `kt config show`
 
@@ -635,7 +639,7 @@ kt config drive {show | registrations | set <field> <value> | apply}
 Authenticate with a provider.
 
 ```
-kt login <provider> [--device-auth]
+kt login <provider> [--device-auth] [--home-dir PATH]
 ```
 
 - For `codex` backend with no `base_url`: signs in with ChatGPT in the
@@ -647,6 +651,7 @@ kt login <provider> [--device-auth]
   API key instead.
 - For API-key backends: prompts (masked) and saves to
   `~/.kohakuterrarium/api_keys.yaml`.
+- `--home-dir`: folder of the server, when it was started with one of its own (`--home-dir` or `KT_CONFIG_DIR`).
 
 ---
 

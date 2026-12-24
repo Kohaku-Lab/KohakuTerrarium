@@ -72,6 +72,7 @@ def add_setup_subparser(subparsers) -> None:
     parser.add_argument(
         "--lang", choices=tuple(LANGUAGES), help="language of the texts"
     )
+    add_home_dir(parser)
 
 
 def add_doctor_subparser(subparsers) -> None:
@@ -107,6 +108,7 @@ def add_login(subparsers: Any) -> None:
         "(kt config key list shows all)",
     )
     add_device_auth(parser)
+    add_home_dir(parser)
 
 
 def add_device_auth(parser: Any) -> None:
