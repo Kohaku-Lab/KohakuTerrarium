@@ -10,7 +10,10 @@ from kohakuterrarium.session.history.paging import page_channels
 from kohakuterrarium.session.history.records import history_detail, history_page
 from kohakuterrarium.terrarium.channels.answers import add_answers
 from kohakuterrarium.terrarium.creature.naming import record_key
-from kohakuterrarium.terrarium.creature.ops import agent_live_job_ids
+from kohakuterrarium.terrarium.creature.ops import (
+    agent_background_job_ids,
+    agent_live_job_ids,
+)
 from kohakuterrarium.terrarium.session.reading import readable_store
 
 
@@ -72,6 +75,8 @@ class LocalHistoryServiceMixin:
             if tail := _live_tail(creature.agent):
                 envelope["live"] = tail
             envelope["questions"] = _open_questions(creature.agent)
+            if beside := agent_background_job_ids(creature.agent):
+                envelope["background_job_ids"] = sorted(beside)
         read_waits = getattr(creature.agent.executor, "call_waits", None)
         if read_waits is not None and (waits := read_waits()):
             envelope["waits"] = waits

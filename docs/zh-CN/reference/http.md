@@ -191,6 +191,9 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 | `GET {creature}/jobs` | 运行中的作业。 |
 | `POST {creature}/tasks/{job_id}/stop` | 停止一个作业。 |
 | `POST {creature}/promote/{job_id}` | 让运行中的调用改到后台继续。 |
+| `POST {creature}/shell-lines` | 在生物的文件夹、它所在的机器上运行用户的一行 shell 命令：`{id, line}`，`id` 由你自己取，同一个 `id` 再来一次不会重跑。返回 `machine` 与 `folder`。受限的账号不能用，下面两个也是。 |
+| `GET {creature}/shell-lines/{id}?after=` | 从第 `after` 个字符起的输出：`{start, text, cursor, running}`，结束时还有 `code`、`stopped` 或 `error`。会等几秒，看有没有新的内容。十分钟没有人来问的命令会被结束。 |
+| `DELETE {creature}/shell-lines/{id}` | 结束它和它启动的一切。 |
 
 ### 运行中生物的设置
 
@@ -1139,7 +1142,8 @@ Response：`{"status": "removed", "name"}`。
   `input_cancel` 会收回它。
 - `{"type": "ui_reply", "event_id", "action_id", "values"?}`：回答问题或审批。回答是 `ui_reply_ack`，`status` 为 `accepted`、`superseded`（已在别处回答）或 `unknown`（已经没有人在等这个回答）。
 - `client_hello`（`{renderers: {...}}`）、`widget_msg`、`widget_state` 与 `inline_ui_state`：客户端能画哪些
-  [小工具](../guides/chat-widgets.md)，以及里面发生的事。
+  [小工具](../guides/chat-widgets.md)，以及里面发生的事。带着你自己取的 `confirm` 时，`widget_msg` 不管来几次都只算一次，
+  而且每一条都会得到带着同一个 `confirm` 与 `status` 的 `widget_ack`。
 
 连接会在你已经接上生物之后才打开：这时再读取历史，两者之间就不会漏掉任何东西。如果某台机器三秒没有回应，连接会先打开，之后才送来
 `{"type": "attached"}`：收到时再读一次历史。

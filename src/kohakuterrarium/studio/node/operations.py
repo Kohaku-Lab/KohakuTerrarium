@@ -179,6 +179,10 @@ LATER: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
         ("attach.screen", "attach.sign_in"),
     ),
     "kohakuterrarium.studio.node.attach.terminal": ((), ("attach.terminal",)),
+    "kohakuterrarium.studio.node.attach.user_lines": (
+        ("attach.read_line", "attach.run_line", "attach.stop_line"),
+        (),
+    ),
     "kohakuterrarium.studio.node.sessions.searching": (
         (
             "sessions.build_search_index",

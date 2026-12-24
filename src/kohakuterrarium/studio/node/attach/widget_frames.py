@@ -14,6 +14,8 @@ from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
+# In a frame: the client's id of it. It is taken once, and answered with that id.
+CONFIRMS = "confirm"
 WIDGET_CLIENT_FRAMES = frozenset(
     {"client_hello", "widget_msg", "widget_state", "inline_ui_state"}
 )
@@ -29,8 +31,15 @@ def apply_client_hello(frame: dict, outputs: Iterable[Any]) -> None:
 
 
 def _ack(
-    put: Callable[[dict], None], event_id: str, kind: str, status: str, source: str
+    put: Callable[[dict], None],
+    frame: dict,
+    event_id: str,
+    kind: str,
+    status: str,
+    source: str,
 ) -> None:
+    """Answer ``frame``, by the id under which its client waits for that if it gave one."""
+    confirmed = frame.get(CONFIRMS)
     try:
         put(
             {
@@ -39,6 +48,7 @@ def _ack(
                 "kind": kind,
                 "status": status,
                 "source": source,
+                **({CONFIRMS: confirmed} if confirmed else {}),
                 "ts": time.time(),
             }
         )
@@ -50,13 +60,14 @@ def handle_widget_msg(
     frame: dict, agent: Any, source_name: str, put: Callable[[dict], None]
 ) -> None:
     """Route one ``widget_msg`` frame to ``agent``'s widget service and ack it."""
+    confirmed = frame.get(CONFIRMS)
     event_id = frame.get("event_id")
     name = frame.get("name")
     if not isinstance(event_id, str) or not event_id:
         return
     service = getattr(getattr(agent, "output_router", None), "widgets", None)
     if service is None or not isinstance(name, str):
-        _ack(put, event_id, "message", "unknown", source_name)
+        _ack(put, frame, event_id, "message", "unknown", source_name)
         return
     data = frame.get("data")
     origin = "app" if frame.get("origin") == "app" else "renderer"
@@ -68,13 +79,14 @@ def handle_widget_msg(
         origin=origin,
         user=frame.get("user") if isinstance(frame.get("user"), str) else None,
         ts=float(ts) if isinstance(ts, (int, float)) else time.time(),
+        message_id=confirmed if isinstance(confirmed, str) else "",
     )
     try:
         status = service.submit_message(msg)
     except Exception as e:
         logger.warning("widget message failed", error=str(e), exc_info=True)
         status = "unknown"
-    _ack(put, event_id, "message", status, source_name)
+    _ack(put, frame, event_id, "message", status, source_name)
 
 
 def handle_widget_state(
@@ -84,7 +96,7 @@ def handle_widget_state(
     source_name: str,
     put: Callable[[dict], None],
 ) -> None:
-    """Merge one ``widget_state`` frame; ack only when it was not accepted."""
+    """Merge one ``widget_state`` frame; ack when it was not accepted or asks for that."""
     event_id = frame.get("event_id")
     if not isinstance(event_id, str) or not event_id:
         return
@@ -93,6 +105,7 @@ def handle_widget_state(
     if service is None or not isinstance(state, dict):
         _ack(
             put,
+            frame,
             event_id,
             "state",
             "unknown" if service is None else "dropped",
@@ -104,8 +117,8 @@ def handle_widget_state(
     except Exception as e:
         logger.warning("widget state failed", error=str(e), exc_info=True)
         status = "unknown"
-    if status != "accepted":
-        _ack(put, event_id, "state", status, source_name)
+    if status != "accepted" or frame.get(CONFIRMS):
+        _ack(put, frame, event_id, "state", status, source_name)
 
 
 def handle_inline_ui_state(
@@ -115,7 +128,7 @@ def handle_inline_ui_state(
     source_name: str,
     put: Callable[[dict], None],
 ) -> None:
-    """Merge one ``inline_ui_state`` frame; ack only when it was not accepted."""
+    """Merge one ``inline_ui_state`` frame; ack when it was not accepted or asks for that."""
     block = frame.get("block")
     turn, branch = frame.get("ui_turn"), frame.get("ui_branch")
     service = getattr(getattr(agent, "output_router", None), "inline_ui", None)
@@ -129,8 +142,9 @@ def handle_inline_ui_state(
         except Exception as e:
             logger.warning("inline ui state failed", error=str(e), exc_info=True)
             status = "unknown"
-    if status != "accepted":
-        _ack(put, f"{turn}:{branch}:{block}", "inline_ui_state", status, source_name)
+    if status != "accepted" or frame.get(CONFIRMS):
+        about = f"{turn}:{branch}:{block}"
+        _ack(put, frame, about, "inline_ui_state", status, source_name)
 
 
 def handle_widget_frame(

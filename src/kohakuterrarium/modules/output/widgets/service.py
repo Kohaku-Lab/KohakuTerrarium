@@ -39,6 +39,8 @@ MAX_STATE_BYTES = 64 * 1024
 MESSAGE_BURST = 10
 MESSAGE_WINDOW_S = 10.0
 MAX_RECORDS = 2048
+# So many messages are known again when a client sends them a second time.
+MAX_TAKEN = 512
 ASK_CLOSE_BOUND_S = 5.0
 
 _clock = time.monotonic
@@ -63,6 +65,8 @@ class WidgetMessage:
     origin: Origin = "renderer"
     user: str | None = None
     ts: float = 0.0
+    # The client's own id of it: with one it is taken once.
+    message_id: str = ""
 
 
 @dataclass
@@ -287,6 +291,8 @@ class WidgetService(LegacyWidgetsMixin):
         self._agent_ref: Callable[[], Any] | None = None
         self._restored_from: int | None = None
         self._tasks: set[asyncio.Task] = set()
+        # The messages that came with an id, and what became of them.
+        self._taken: dict[str, str] = {}
 
     def bind_agent(self, agent: Any) -> None:
         """Route unclaimed messages to ``agent`` and restore from its session."""
@@ -540,7 +546,19 @@ class WidgetService(LegacyWidgetsMixin):
             return
 
     def submit_message(self, msg: WidgetMessage) -> str:
-        """Route one message; return ``accepted``, ``dropped``, ``unknown`` or ``rate_limited``."""
+        """Route one message; return ``accepted``, ``dropped``, ``unknown`` or ``rate_limited``.
+
+        One that comes again under its ``message_id`` gets the answer of the first time.
+        """
+        if not msg.message_id:
+            return self._route(msg)
+        if (status := self._taken.get(msg.message_id)) is None:
+            status = self._taken[msg.message_id] = self._route(msg)
+            if len(self._taken) > MAX_TAKEN:
+                del self._taken[next(iter(self._taken))]
+        return status
+
+    def _route(self, msg: WidgetMessage) -> str:
         if split_version_id(msg.widget_id):
             return self._legacy_message(msg)
         if self.close_abandoned(msg.widget_id):
