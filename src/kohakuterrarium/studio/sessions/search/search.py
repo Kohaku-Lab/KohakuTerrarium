@@ -124,7 +124,7 @@ def _search_session_sync(
                 store = live_store
                 store.flush_or_hold()
             else:
-                store = SessionStore(path)
+                store = SessionStore.open_to_read(path)
                 # Close owned SQLite handles promptly so Windows can delete stopped sessions;
                 # a live creature retains ownership of its shared SessionStore.
                 stack.callback(store.close, update_status=False)
@@ -220,7 +220,7 @@ def _encode_saved(history: Any, seconds: float) -> tuple[int, int] | None:
 
 def _prepare_saved(path: Path, seconds: float) -> tuple[int, int] | None:
     with ExitStack() as stack:
-        store = SessionStore(path)
+        store = SessionStore.open_to_read(path)
         stack.callback(store.close, update_status=False)
         history = HistoryIndex(str(path), store=store)
         stack.callback(history.close)

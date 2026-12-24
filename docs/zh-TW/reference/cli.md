@@ -785,6 +785,8 @@ kt serve stop [--timeout 30] [--home-dir PATH]
 
 先 `stop`，再用執行中的 server 啟動時的旗標 `start`。接受 `stop` 的 `--timeout` 與 `start` 的所有旗標；這次給的旗標會取代之前的。`--no-resume` 只對這次重新啟動有效。
 
+KT 2.x 的 server 也這樣換到已安裝的版本。2.x 只記錄了位址、連接埠、`--dev` 和日誌等級：`--mode`、`--lab-bind`、`--lab-token` 要再給一次。
+
 ```
 kt serve restart [--timeout 30] [flags of start]
 ```
