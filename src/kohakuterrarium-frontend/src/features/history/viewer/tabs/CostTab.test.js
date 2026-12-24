@@ -38,10 +38,10 @@ describe("CostTab — aggregate header uses summary totals (UXI-03)", () => {
     await flushPromises()
 
     const text = w.text()
-    // Header In/Out come from summary (5.0k / 1.2k); the turn-sum would
-    // have shown 1.0k / 200 (the per-turn breakdown table still does).
-    expect(text).toContain("5.0k")
-    expect(text).toContain("1.2k")
+    // Header In/Out come from summary (5K / 1.2K); the turn-sum would
+    // have shown 1K / 200 (the per-turn breakdown table still does).
+    expect(text).toContain("5K")
+    expect(text).toContain("1.2K")
   })
 })
 

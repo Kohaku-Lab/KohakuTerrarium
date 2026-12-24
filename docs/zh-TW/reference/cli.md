@@ -515,7 +515,7 @@ kt config llm default [name]
 
 #### `kt config key set`
 
-把 API key 存到 `~/.kohakuterrarium/api_keys.yaml`。沒給 `value` 時會遮罩提示輸入。這台電腦上執行中的 KT 會在下一輪採用。
+把 API key 存到 `~/.kohakuterrarium/api_keys.yaml`。沒給 `value` 時會遮罩提示輸入。這台電腦上執行中的 KT 會在下一輪採用。`<provider>` 也可以是對話裡那一行給出的名稱（如 `session-key:…`），用來補上[工作階段缺少的金鑰](../guides/sessions.md#工作階段裡的金鑰和密碼)。
 
 ```
 kt config key set <provider> [value]
@@ -538,7 +538,8 @@ kt config key delete <provider>
 管理全域 MCP server 目錄 (`~/.kohakuterrarium/mcp_servers.yaml`)。
 
 - `list`：顯示檔案路徑與 server 清單。
-- `add [name]`：會一項一項問：transport（`stdio`、`streamable_http` 或 `sse`；也接受 `sse` 的舊名稱 `http`）、command、args、env、URL、headers 和連線時限。args、env 和 headers 用 JSON 寫。不認識的 transport 會被拒絕，並列出可以用的。
+- `test <name>`：把伺服器啟動一次並列出它的工具，或說明為什麼不能用。
+- `add [name] [指令 | URL | JSON]`：伺服器的 README 給的內容，例如 `kt config mcp add npx -y @playwright/mcp@latest`（[看得懂哪些](../guides/mcp.md#貼上-readme-給的內容)）。沒有給時，`kt` 會請你貼上。直接按 Enter 就一項一項問：transport（`stdio`、`streamable_http` 或 `sse`；也接受 `sse` 的舊名稱 `http`）、command、args、env、URL、headers 和連線時限。args、env 和 headers 用 JSON 寫。不認識的 transport 會被拒絕，並列出可以用的。
 - `edit <name>`：互動式編輯。
 - `delete <name>`：移除條目。
 
@@ -627,6 +628,17 @@ kt model list [--all]
 kt model default <name>
 kt model show <name>
 ```
+
+---
+
+## 用量與費用：`kt usage`
+
+```bash
+kt usage [days]
+```
+
+這台電腦的工作階段最近幾天（預設 7 天，包含今天）用了多少 token、花了多少錢：總計，以及依日期、模型、用途、
+生物與工作階段分開。下面列出 KT 已登入的訂閱還剩多少。見[費用](../guides/cost.md)。
 
 ---
 

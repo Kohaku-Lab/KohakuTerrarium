@@ -5,6 +5,9 @@ from dataclasses import asdict, astuple, dataclass, replace
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.core.config.load import AgentConfig
+from kohakuterrarium.core.config.secrets.fields import Place
+from kohakuterrarium.core.config.secrets.home import filled_config
+from kohakuterrarium.core.config.secrets.marks import put_back
 from kohakuterrarium.core.config.serde import pack_agent_config, unpack_agent_config
 from kohakuterrarium.core.config.types import SpawnConfig
 from kohakuterrarium.errors import (
@@ -75,8 +78,13 @@ class ManifestCreature:
     output_log_size: int | None = None
 
     def unpack_config(self) -> AgentConfig:
-        """Recreate the resolved agent config stored in this record."""
-        return unpack_agent_config(self.config_snapshot)
+        """The agent config stored in this record, with its secrets (blocking)."""
+        return unpack_agent_config(self.filled_config()[0])
+
+    def filled_config(self) -> tuple[dict[str, Any], dict[Place, str]]:
+        """The stored config with its secrets, and the marks of those that are
+        nowhere (blocking)."""
+        return filled_config(self.config_snapshot, self.config_ref)
 
 
 @dataclass(frozen=True)
@@ -513,6 +521,9 @@ def _capture_config(creature: Any) -> dict[str, Any]:
         limits = getattr(creature, "spawn", None)
         if isinstance(limits, SpawnConfig):
             snapshot["spawn"] = asdict(limits)
+        missing = getattr(agent, "missing_keys", None)
+        if missing is not None:
+            snapshot = put_back(snapshot, missing.marks)
         creature.config_snapshot = snapshot
     try:
         unpack_agent_config(snapshot)
@@ -657,7 +668,7 @@ def _raw_from_store(store: Any) -> tuple[bool, object]:
 
 
 def unpack_creature_config(creature: ManifestCreature) -> AgentConfig:
-    """Unpack one manifest creature's authoritative resolved config."""
+    """One manifest creature's config as it is saved: with marks for its secrets."""
     return unpack_agent_config(creature.config_snapshot)
 
 

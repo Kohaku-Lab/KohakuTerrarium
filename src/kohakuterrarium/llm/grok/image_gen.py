@@ -2,8 +2,9 @@
 
 from typing import Any
 
-from kohakuterrarium.llm.media.artifacts import resolve_artifact_url
 from kohakuterrarium.llm.grok.media import GrokMediaClient
+from kohakuterrarium.llm.media.artifacts import resolve_artifact_url
+from kohakuterrarium.llm.media.made import Told, nobody
 from kohakuterrarium.llm.message import ImagePart
 
 DEFAULT_GROK_IMAGE_MODEL = "grok-imagine-image-2.0"
@@ -15,12 +16,17 @@ GROK_IMAGE_MODEL_SUGGESTIONS = (
 
 
 class GrokImageClient:
-    """Generate or edit images through xAI's documented image endpoints."""
+    """Generate or edit images through xAI's documented image endpoints.
+
+    ``told`` gets the answer they came in.
+    """
 
     def __init__(self, media: GrokMediaClient | None = None) -> None:
         self.media = media or GrokMediaClient()
 
-    async def generate(self, args: dict[str, Any]) -> list[ImagePart]:
+    async def generate(
+        self, args: dict[str, Any], told: Told = nobody
+    ) -> list[ImagePart]:
         prompt = str(args.get("prompt") or "").strip()
         if not prompt:
             raise ValueError("prompt is required")
@@ -31,9 +37,10 @@ class GrokImageClient:
             payload=payload,
             operation="image generation",
         )
+        told(response.data)
         return _image_parts(response.data, payload["model"])
 
-    async def edit(self, args: dict[str, Any]) -> list[ImagePart]:
+    async def edit(self, args: dict[str, Any], told: Told = nobody) -> list[ImagePart]:
         prompt = str(args.get("prompt") or "").strip()
         image_url = str(args.get("image_url") or "").strip()
         if not prompt:
@@ -52,6 +59,7 @@ class GrokImageClient:
             payload=payload,
             operation="image editing",
         )
+        told(response.data)
         return _image_parts(response.data, payload["model"])
 
 

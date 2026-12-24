@@ -278,6 +278,9 @@ def pack_drive_delivery(x: DriveDelivery) -> dict[str, Any]:
             "acknowledged_at": _dt(x.acknowledged_at),
             "last_error": x.last_error,
             "ack_reason": x.ack_reason,
+            "tool_calls": x.tool_calls,
+            "took_s": x.took_s,
+            "idle": x.idle,
         },
     )
 
@@ -302,6 +305,9 @@ def unpack_drive_delivery(payload: object) -> DriveDelivery:
         acknowledged_at=_parse_dt(d.get("acknowledged_at"), "acknowledged_at"),
         last_error=d.get("last_error"),
         ack_reason=d.get("ack_reason"),
+        tool_calls=d.get("tool_calls") or 0,
+        took_s=d.get("took_s") or 0.0,
+        idle=bool(d.get("idle")),
     )
 
 

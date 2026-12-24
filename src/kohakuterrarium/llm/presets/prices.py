@@ -82,12 +82,14 @@ class Price:
         return rates.times(self.priority) if tier == "priority" else None
 
 
-def _made_by(source: str, models: dict[str, Price | Rates]) -> dict[str, Price]:
+def _made_by(
+    source: str, models: dict[str, Price | Rates], read_on: str = READ_ON
+) -> dict[str, Price]:
     return {
-        name: (
-            replace(price, source=source)
-            if isinstance(price, Price)
-            else Price(price, source=source)
+        name: replace(
+            price if isinstance(price, Price) else Price(price),
+            source=source,
+            read_on=read_on,
         )
         for name, price in models.items()
     }
@@ -273,6 +275,32 @@ PRICES: dict[str, Price] = {
                 Rates(0.1, 0.5, 0.004), long=Rates(0.3, 1.5, 0.012), long_above=200_000
             ),
         },
+    ),
+    # Models that turn text into vectors: only what is sent costs.
+    **_made_by(
+        "https://developers.openai.com/api/docs/pricing",
+        {
+            "text-embedding-3-small": Rates(0.02, 0),
+            "text-embedding-3-large": Rates(0.13, 0),
+            "text-embedding-ada-002": Rates(0.1, 0),
+        },
+        "2026-12-25",
+    ),
+    **_made_by(
+        "https://docs.mistral.ai/inference/pricing",
+        {"mistral-embed": Rates(0.1, 0), "codestral-embed": Rates(0.15, 0)},
+        "2026-12-25",
+    ),
+    **_made_by(
+        "https://docs.voyageai.com/docs/pricing",
+        {
+            "voyage-4-large": Rates(0.12, 0),
+            "voyage-4": Rates(0.06, 0),
+            "voyage-4-lite": Rates(0.02, 0),
+            "voyage-3.5": Rates(0.06, 0),
+            "voyage-code-3": Rates(0.18, 0),
+        },
+        "2026-12-25",
     ),
     # The scripted model of the demo mode.
     "demo": Price(Rates(0, 0)),

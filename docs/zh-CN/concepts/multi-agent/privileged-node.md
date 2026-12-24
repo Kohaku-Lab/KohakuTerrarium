@@ -101,11 +101,12 @@ root 监听图中其他每一条频道）。底层机制就是特权标记加上
 terrarium:
   root:
     base_config: "@kt-biome/creatures/general"
-    system_prompt_file: prompts/root.md     # 团队专用的委派提示词
+    system_prompt_file: prompts/root.md     # 这个团队专用的提示词
     controller:
       reasoning_effort: high
   creatures:
-    - ...
+    - name: coder
+      base_config: "@kt-biome/creatures/swe"
 ```
 
 配方加载器会建立该节点、把它标记为特权、开启（或重用）一条
@@ -130,16 +131,18 @@ terrarium:
 ### 3. 自己加入生物
 
 ```python
+from kohakuterrarium import Terrarium
+
 async with Terrarium() as engine:
     sup = await engine.add_creature("@kt-biome/creatures/general")
     assert sup.is_privileged
 
-    # 像配方成员一样的一般生物：
+    # 普通成员，和配方里一样：
     worker = await engine.add_creature(
         "@kt-biome/creatures/swe", graph=sup.graph_id, is_privileged=False
     )
 
-    # root 风格的接线（report_to_root + 监听每一条频道）：
+    # 像 root 一样接线（report_to_root，并听每个频道）：
     await engine.assign_root(sup)
 ```
 

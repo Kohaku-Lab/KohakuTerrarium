@@ -5,6 +5,7 @@ import binascii
 import re
 import tempfile
 import uuid
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
@@ -19,13 +20,17 @@ from kohakuterrarium.core.tools.output import artifact_served_url, safe_name
 from kohakuterrarium.errors import LLMNotConfiguredError
 from kohakuterrarium.llm.media.artifacts import resolve_artifact_url
 from kohakuterrarium.llm.grok.auth import XAI_HOST, GrokAuthError
-from kohakuterrarium.llm.grok.media import GrokMediaError, said_no
+from kohakuterrarium.llm.grok.media import PROVIDER, GrokMediaError, said_no
 from kohakuterrarium.llm.grok.video import (
     DEFAULT_GROK_VIDEO_MODEL,
+    DEFAULT_VIDEO_RESOLUTION,
+    DEFAULT_VIDEO_SECONDS,
     GROK_VIDEO_MODEL_SUGGESTIONS,
     GrokVideoClient,
 )
+from kohakuterrarium.llm.media.made import MediaMade, usage_in
 from kohakuterrarium.llm.message import FilePart, ImagePart, TextPart
+from kohakuterrarium.modules.plugin.usage import record_made
 from kohakuterrarium.modules.tool.base import (
     BaseTool,
     ExecutionMode,
@@ -126,8 +131,14 @@ class VideoGenTool(BaseTool):
             effective["input_image"] = await _resolve_input_image(
                 str(effective["input_image"]), context
             )
+
+        def told(answer: Mapping[str, Any]) -> None:
+            record_made(
+                context.agent, self.tool_name, _made(effective, answer), PROVIDER
+            )
+
         try:
-            result = await self.client.generate(effective)
+            result = await self.client.generate(effective, told)
         except (GrokMediaError, GrokAuthError, LLMNotConfiguredError) as exc:
             return ToolResult(error=said_no(exc))
         filename = f"generated_videos/{safe_name(title)}_{uuid.uuid4().hex[:8]}.mp4"
@@ -164,6 +175,21 @@ class VideoGenTool(BaseTool):
                 },
             },
         )
+
+
+def _made(args: Mapping[str, Any], answer: Mapping[str, Any]) -> MediaMade:
+    """The finished video an answer names, as long and as large as it was asked for."""
+    video = answer.get("video")
+    told = video.get("duration") if isinstance(video, Mapping) else None
+    seconds = told or args.get("duration") or DEFAULT_VIDEO_SECONDS
+    size = args.get("resolution") or DEFAULT_VIDEO_RESOLUTION
+    return MediaMade(
+        str(answer.get("model") or args["model"]),
+        videos=1,
+        seconds=seconds,
+        size=f"{size}, {seconds:g} s",
+        usage=usage_in(answer),
+    )
 
 
 def _write_video_artifact(

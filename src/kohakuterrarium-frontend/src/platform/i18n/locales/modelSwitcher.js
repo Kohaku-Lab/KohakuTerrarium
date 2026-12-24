@@ -4,9 +4,9 @@ export default {
     "switcher.older": "{version} of {package} is there.",
     "switcher.older.state": "There is a newer state of {package}.",
     "switcher.older.noList":
-      "{package} {installed} is older; {version} can show the list of models.",
+      "{package} {installed} is installed, {version} is there; a newer version may bring the list of models.",
     "switcher.older.stateNoList":
-      "This state of {package} is older; the newest one can show the list of models.",
+      "There is a newer state of {package}; it may bring the list of models.",
     "switcher.older.linked":
       "{version} of {package} is out; this one is a link to your own folder.",
     "switcher.older.library": "To the Library",
@@ -65,8 +65,9 @@ export default {
   "zh-TW": {
     "switcher.older": "{package} 已經有 {version}。",
     "switcher.older.state": "{package} 已經有更新的內容。",
-    "switcher.older.noList": "{package} {installed} 比較舊；{version} 可以列出所有模型。",
-    "switcher.older.stateNoList": "{package} 的內容比較舊；最新的可以列出所有模型。",
+    "switcher.older.noList":
+      "已安裝 {package} {installed}，現在有 {version}；新版可能會帶來模型清單。",
+    "switcher.older.stateNoList": "{package} 有更新的內容；可能會帶來模型清單。",
     "switcher.older.linked": "{package} 的 {version} 已發布；這個是指向你自己資料夾的連結。",
     "switcher.older.library": "前往資源庫",
     "switcher.loadingModels": "正在載入模型…",
@@ -123,8 +124,9 @@ export default {
   "zh-CN": {
     "switcher.older": "{package} 已经有 {version}。",
     "switcher.older.state": "{package} 已经有更新的内容。",
-    "switcher.older.noList": "{package} {installed} 比较旧；{version} 可以列出所有模型。",
-    "switcher.older.stateNoList": "{package} 的内容比较旧；最新的可以列出所有模型。",
+    "switcher.older.noList":
+      "已安装 {package} {installed}，现在有 {version}；新版可能会带来模型列表。",
+    "switcher.older.stateNoList": "{package} 有更新的内容；可能会带来模型列表。",
     "switcher.older.linked": "{package} 的 {version} 已发布；这个是指向你自己文件夹的链接。",
     "switcher.older.library": "前往资源库",
     "switcher.loadingModels": "正在加载模型…",
@@ -182,9 +184,9 @@ export default {
     "switcher.older": "{package} の {version} があります。",
     "switcher.older.state": "{package} の新しい内容があります。",
     "switcher.older.noList":
-      "{package} {installed} は古い版です。{version} ならモデルの一覧を表示できます。",
+      "{package} {installed} がインストールされています。{version} が出ており、新しい版ならモデルの一覧が付くかもしれません。",
     "switcher.older.stateNoList":
-      "この {package} は古い版です。最新のものならモデルの一覧を表示できます。",
+      "{package} にはより新しい内容があります。モデルの一覧が付くかもしれません。",
     "switcher.older.linked":
       "{package} の {version} が公開されています。これは自分のフォルダーへのリンクです。",
     "switcher.older.library": "ライブラリへ",
@@ -245,9 +247,9 @@ export default {
     "switcher.older": "{package} {version} 버전이 있습니다.",
     "switcher.older.state": "{package}의 새 내용이 있습니다.",
     "switcher.older.noList":
-      "{package} {installed}은(는) 이전 버전입니다. {version}에서는 모델 목록을 볼 수 있습니다.",
+      "{package} {installed}이(가) 설치되어 있고 {version}이(가) 나와 있습니다. 새 버전에는 모델 목록이 있을 수 있습니다.",
     "switcher.older.stateNoList":
-      "이 {package}은(는) 이전 상태입니다. 최신 상태에서는 모델 목록을 볼 수 있습니다.",
+      "{package}에 더 새로운 상태가 있습니다. 모델 목록이 있을 수 있습니다.",
     "switcher.older.linked":
       "{package} {version} 버전이 나왔습니다. 이 패키지는 내 폴더로 연결된 링크입니다.",
     "switcher.older.library": "라이브러리로",
@@ -307,9 +309,9 @@ export default {
     "switcher.older": "Von {package} ist {version} da.",
     "switcher.older.state": "Von {package} gibt es einen neueren Stand.",
     "switcher.older.noList":
-      "{package} {installed} ist älter; {version} kann die Liste der Modelle zeigen.",
+      "{package} {installed} ist installiert, {version} ist da; eine neuere Version bringt vielleicht die Liste der Modelle mit.",
     "switcher.older.stateNoList":
-      "Dieser Stand von {package} ist älter; der neueste kann die Liste der Modelle zeigen.",
+      "Von {package} gibt es einen neueren Stand; er bringt vielleicht die Liste der Modelle mit.",
     "switcher.older.linked":
       "Von {package} ist {version} erschienen; dieses hier ist ein Link auf einen eigenen Ordner.",
     "switcher.older.library": "Zur Bibliothek",

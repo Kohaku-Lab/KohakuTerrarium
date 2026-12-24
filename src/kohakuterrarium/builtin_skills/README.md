@@ -1,31 +1,14 @@
-# builtin_skills/
+# builtin_skills
 
-Default documentation files for builtin tools and sub-agents, shipped with
-the framework. Each markdown file provides full usage documentation that is
-loaded on demand via the `info` tool. Users can
-override any file by placing a same-named file in their agent's
-`prompts/tools/` or `prompts/subagents/` folder.
+The texts about built-in tools and sub-agents: one Markdown file for each, in `tools/` and
+`subagents/`, named like the tool or sub-agent. `__init__.py` finds them by name.
 
-## Files
+What stands above `## Reference` is the usage part, which `tool_doc_mode: full` puts into
+the prompt. What stands below is read only through the `info` tool. The `description` in the
+frontmatter is the one sentence the model sees for the tool; it equals the description in
+the code (`tests/unit/test_tool_doc_shape.py`).
 
-| File             | Description                                                                                       |
-| ---------------- | ------------------------------------------------------------------------------------------------- |
-| `__init__.py`    | Lookup functions: `get_builtin_tool_doc`, `get_builtin_subagent_doc`, listing and batch retrieval |
-| `tools/*.md`     | One markdown doc per builtin tool (bash, read, edit, write, glob, grep, etc.)                     |
-| `subagents/*.md` | One markdown doc per builtin sub-agent (explore, critic, and service presets)                      |
+A creature replaces a text with a file of the same name in its `prompts/tools/` or
+`prompts/subagents/`.
 
-## Tool Docs (27)
-
-ask, bash, edit, glob, grep, image_gen, info,
-mcp_call, mcp_connect, mcp_disconnect, mcp_list, mcp_list_resources,
-mcp_read_resource, multi_edit, python, read,
-search_history, send_message, skill, stop_task, tree, web_fetch,
-web_search, write
-
-## Sub-agent Docs (5)
-
-critic, explore, memory_read, memory_write, summarize
-
-## Dependencies
-
-None (standalone, uses only `pathlib`).
+Skills a user, project or package brings are something else: `../skills/`.

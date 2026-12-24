@@ -1454,6 +1454,18 @@ export const sessionAPI = {
     return data
   },
 
+  /** What became of the work its open proposals hand in: `{[id]: {in} | {gone}}`. */
+  async questionsSince(sessionName) {
+    const { data } = await api.get(`/sessions/${sessionName}/questions/since`)
+    return data.since
+  },
+
+  /** Say "no, or not now" to an open question; the session is not started for it. */
+  async declineQuestion(sessionName, id) {
+    const { data } = await api.post(`/sessions/${sessionName}/questions/${id}/decline`)
+    return data
+  },
+
   /** Hand-write the one-line summary; empty hands it back to automatic writing. */
   async setSummaryText(sessionName, text) {
     const { data } = await api.put(`/sessions/${sessionName}/summary/text`, { text })
@@ -1830,16 +1842,21 @@ export const settingsAPI = {
     return data
   },
   // MCP server management
-  async listMCP() {
-    const { data } = await api.get("/settings/mcp")
+  async listMCP(node = "_host") {
+    const { data } = await api.get("/settings/mcp", _nodeQuery(node))
     return data
   },
-  async addMCP(server) {
-    const { data } = await api.post("/settings/mcp", server)
+  /** The servers a pasted text describes, and the places it leaves open; saves nothing. */
+  async readMCP(text) {
+    const { data } = await api.post("/settings/mcp/read", { text })
     return data
   },
-  async removeMCP(name) {
-    const { data } = await api.delete(`/settings/mcp/${name}`)
+  async addMCP(server, node = "_host") {
+    const { data } = await api.post("/settings/mcp", server, _nodeQuery(node))
+    return data
+  },
+  async removeMCP(name, node = "_host") {
+    const { data } = await api.delete(`/settings/mcp/${encodeURIComponent(name)}`, _nodeQuery(node))
     return data
   },
   /**
@@ -1849,18 +1866,22 @@ export const settingsAPI = {
    * @param {string} name
    * @param {object} patch
    */
-  async patchMCP(name, patch) {
-    const { data } = await api.patch(`/settings/mcp/${name}`, patch)
+  async patchMCP(name, patch, node = "_host") {
+    const target = `/settings/mcp/${encodeURIComponent(name)}`
+    const { data } = await api.patch(target, patch, _nodeQuery(node))
     return data
   },
   /**
    * Probe an MCP server: connect, list_tools, disconnect.
-   * ``probeTimeout`` is the server row's ``probe_timeout`` in seconds.
-   * @returns {Promise<{ok: boolean, error: string|null, tool_count: number|null, elapsed_ms: number|null}>}
+   * ``probeTimeout`` is the server row's ``probe_timeout`` in seconds; ``changes`` are
+   * tried without being saved.
+   * @returns {Promise<{ok: boolean, error: string|null, tool_count: number|null, tools: string[], elapsed_ms: number|null}>}
    */
-  async testMCP(name, probeTimeout = null) {
-    const { data } = await api.post(`/settings/mcp/${name}/test`, undefined, {
-      timeout: mcpProbeTimeout(probeTimeout),
+  async testMCP(name, probeTimeout = null, { node = "_host", changes } = {}) {
+    const there = _nodeQuery(node)
+    const { data } = await api.post(`/settings/mcp/${encodeURIComponent(name)}/test`, changes, {
+      ...there,
+      timeout: mcpProbeTimeout(probeTimeout) + (there ? nodeProxiedTimeout(2) : 0),
     })
     return data
   },

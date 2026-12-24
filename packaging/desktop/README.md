@@ -129,6 +129,13 @@ their folder in `HKCU\Software\kohaku\KohakuTerrarium`, and Tauri's `.msi` takes
 Both uninstallers first run `launcher/leave_app.py`, which is `kt self-uninstall`, and then delete `python/`
 and `bootstrap/` with the libraries of packages in them. An update does neither.
 
+A program in use cannot be deleted on Windows, but moved. What an open KT holds goes to one folder
+`removed-…` inside the app's folder and the one of the releases, and a `RunOnce` entry deletes it at the
+next sign-in (`launcher/removal.ps1`; for the `.msi`, `KtRemovePrograms` in `msi-hooks.wxs`). A KT installed
+before that sign-in is not touched. `setup.exe` asks first, in `NSIS_HOOK_PREUNINSTALL`. The `.msi` leaves
+that to the dialog of Windows; its silent uninstall closes what is open, which only a property of the whole
+package could change, for updates too.
+
 ### A newer Python
 
 The installers, the terminal runtime and the release trees must have the same minor version of

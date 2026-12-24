@@ -65,70 +65,7 @@
         <ModelsSection v-if="section.id === 'models'" data-place="models" :title="sectionTitle(section)" :hint="sectionHint(section)" :backends="backends" @configure="configureDiscovery" />
 
         <!-- ════════════════════════ MCP Servers ════════════════════════ -->
-        <SectionShell v-if="section.id === 'mcp'" :title="sectionTitle(section)" :hint="sectionHint(section)" bare>
-          <div class="flex flex-col gap-6" data-place="mcp">
-            <SettingsGroup v-if="mcpServers.length">
-              <div v-for="server in mcpServers" :key="server.name" class="px-4 py-3">
-                <div class="flex flex-wrap items-center gap-2 mb-1">
-                  <span class="kt-text-body font-medium text-warm-800 dark:text-warm-100 break-all">{{ server.name }}</span>
-                  <span class="kt-text-caption px-2 py-0.5 rounded-full bg-sapphire/15 text-sapphire dark:text-sapphire-light font-mono">{{ server.transport }}</span>
-                  <div class="ml-auto tight:ml-0 tight:basis-full flex gap-2 [&>.el-button]:!ml-0">
-                    <el-button size="small" plain @click="openMCPEdit(server)">
-                      <span class="i-carbon-edit mr-1" />
-                      {{ t("common.edit") }}
-                    </el-button>
-                    <el-popconfirm :title="t('settings.mcp.deleteConfirm')" @confirm="removeMCPServer(server.name)">
-                      <template #reference>
-                        <el-button size="small" type="danger" plain>{{ t("common.remove") }}</el-button>
-                      </template>
-                    </el-popconfirm>
-                  </div>
-                </div>
-                <div class="kt-text-caption text-warm-500 font-mono [overflow-wrap:anywhere]">
-                  <span v-if="server.command">{{ server.command }} {{ argsText(server.args) }}</span>
-                  <span v-if="server.url">{{ server.url }}</span>
-                </div>
-              </div>
-            </SettingsGroup>
-            <p v-else class="m-0 kt-text-caption text-warm-500">{{ t("settings.mcp.none") }}</p>
-
-            <SettingsGroup :title="t('settings.mcp.addServer')">
-              <div class="p-4">
-                <div class="grid grid-cols-2 tight:grid-cols-1 gap-3">
-                  <div>
-                    <label :class="LABEL">{{ t("settings.mcp.name") }}</label>
-                    <el-input :aria-label="t('settings.mcp.name')" v-model="mcpForm.name" data-control="mcp.name" size="small" placeholder="my-server" />
-                    <p v-if="mcpNameTaken" class="kt-text-caption text-amber-shadow dark:text-amber-light mt-1" role="status" data-test="mcp-name-taken">{{ t("settings.mcp.nameTaken") }}</p>
-                  </div>
-                  <div>
-                    <label :class="LABEL">{{ t("settings.mcp.transport") }}</label>
-                    <el-select :aria-label="t('settings.mcp.transport')" v-model="mcpForm.transport" data-control="mcp.transport" size="small" class="w-full">
-                      <el-option v-for="option in MCP_TRANSPORT_OPTIONS" :key="option.value" :value="option.value" :label="t(option.labelKey)" />
-                    </el-select>
-                    <p class="kt-text-caption text-warm-500 mt-1" data-test="mcp-add-transport-hint">{{ t(transportOption(mcpForm.transport).hintKey) }}</p>
-                  </div>
-                  <div v-if="mcpForm.transport === 'stdio'">
-                    <label :class="LABEL">{{ t("settings.mcp.command") }}</label>
-                    <el-input :aria-label="t('settings.mcp.command')" v-model="mcpForm.command" data-control="mcp.command" size="small" placeholder="npx" />
-                  </div>
-                  <div v-if="mcpForm.transport === 'stdio'">
-                    <label :class="LABEL">{{ t("settings.mcp.args") }}</label>
-                    <el-input :aria-label="t('settings.mcp.args')" v-model="mcpForm.argsStr" data-control="mcp.args" size="small" placeholder="-y @modelcontextprotocol/server-filesystem ./" />
-                  </div>
-                  <div v-if="mcpForm.transport !== 'stdio'" class="col-span-2 tight:col-span-1" data-test="mcp-add-url">
-                    <label :class="LABEL">{{ t("settings.mcp.url") }}</label>
-                    <el-input :aria-label="t('settings.mcp.url')" v-model="mcpForm.url" data-control="mcp.url" size="small" placeholder="https://mcp.example.com/mcp" />
-                  </div>
-                </div>
-                <div class="flex gap-2 mt-3">
-                  <KButton variant="primary" size="sm" :disabled="!mcpForm.name || (mcpForm.transport === 'stdio' ? !mcpForm.command : !mcpForm.url)" data-control="mcp.add" @click="addMCPServer">
-                    {{ t(mcpNameTaken ? "settings.mcp.replace" : "settings.mcp.addServerButton") }}
-                  </KButton>
-                </div>
-              </div>
-            </SettingsGroup>
-          </div>
-        </SectionShell>
+        <McpSection v-if="section.id === 'mcp'" :title="sectionTitle(section)" :hint="sectionHint(section)" @not-loaded="sayNotLoaded" />
 
         <!-- ════════════════════════ Account ════════════════════════ -->
         <SectionShell v-if="section.id === 'account'" :title="sectionTitle(section)" :hint="sectionHint(section)" bare>
@@ -164,7 +101,6 @@
         <RemoteSection v-if="section.id === 'remote'" />
       </template>
     </SettingsLayout>
-    <MCPServerEditModal v-model="mcpEditOpen" :server="mcpEditTarget" @saved="onMCPEditSaved" />
     <CodexLoginModal :open="codexModalOpen" :node="codexModalNode" @close="codexModalOpen = false" @done="onCodexLoginDone" />
   </div>
 </template>
@@ -173,7 +109,6 @@
 import { computed, reactive, ref, onMounted, watch, onBeforeUnmount, watchEffect } from "vue"
 import { ElMessage, ElMessageBox } from "element-plus"
 
-import { LABEL } from "@/features/accounts/hosts/fields/styles"
 import KButton from "@/design/ActionButton.vue"
 import SettingsGroup from "@/design/settings/SettingsGroup.vue"
 import AccountSection from "@/features/accounts/account/AccountSection.vue"
@@ -199,7 +134,7 @@ import ConnectPart from "@/features/setup/settings/ConnectPart.vue"
 import ConnectedGroup from "@/features/setup/settings/ConnectedGroup.vue"
 import { connecting } from "@/features/setup/state"
 import { deleteProvider } from "@/features/settings/providers/deletion/deleteProvider"
-import MCPServerEditModal from "@/features/settings/modals/MCPServerEditModal.vue"
+import McpSection from "@/features/settings/mcp/McpSection.vue"
 import SectionShell from "@/features/session/settings/SectionShell.vue"
 import AppearanceSection from "@/features/settings/sections/AppearanceSection.vue"
 import ModelsSection from "@/features/settings/sections/ModelsSection.vue"
@@ -227,8 +162,6 @@ import { invalidateProviderModels } from "@/platform/api/providerModels"
 
 import { settingsAPI } from "@/platform/api/api"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
-import { argsOf, argsText } from "@/features/settings/modules/commandArgs"
-import { MCP_TRANSPORT_OPTIONS, transportOption } from "@/features/settings/modules/mcpTransports"
 import { lazyView } from "@/platform/pageVersion/lazyView"
 
 const ComputerSection = lazyView(() => import("@/features/settings/computer/ComputerSection.vue"), {
@@ -578,86 +511,15 @@ async function deleteBackend(name) {
   await loadKeys()
 }
 
-// ───────── MCP ─────────
-
-const mcpServers = ref([])
-const mcpForm = reactive({
-  name: "",
-  transport: "stdio",
-  command: "",
-  argsStr: "",
-  url: "",
-})
-
-/** A server that has the name already is replaced when the form is saved. */
-const mcpNameTaken = computed(() => mcpServers.value.some((server) => server.name === mcpForm.name))
-
-const mcpEditOpen = ref(false)
-const mcpEditTarget = ref(null)
-
-function openMCPEdit(server) {
-  mcpEditTarget.value = server
-  mcpEditOpen.value = true
-}
-
-function onMCPEditSaved() {
-  loadMCP()
-}
-
-async function loadMCP() {
-  try {
-    const data = await settingsAPI.listMCP()
-    mcpServers.value = data.servers || []
-  } catch (err) {
-    sayNotLoaded(err)
-  }
-}
-
-async function addMCPServer() {
-  if (!mcpForm.name) return
-  const said = mcpNameTaken.value ? "settings.mcp.saved" : "settings.mcp.added"
-  try {
-    const stdio = mcpForm.transport === "stdio"
-    const payload = {
-      name: mcpForm.name,
-      transport: mcpForm.transport,
-      command: stdio ? mcpForm.command : "",
-      args: stdio ? argsOf(mcpForm.argsStr) : [],
-      url: stdio ? "" : mcpForm.url,
-    }
-    await settingsAPI.addMCP(payload)
-    ElMessage.success(t(said, { name: mcpForm.name }))
-    mcpForm.name = ""
-    mcpForm.command = ""
-    mcpForm.argsStr = ""
-    mcpForm.url = ""
-    await loadMCP()
-  } catch (err) {
-    ElMessage.error(err.response?.data?.detail || t("settings.mcp.addFailed"))
-  }
-}
-
-async function removeMCPServer(name) {
-  try {
-    await settingsAPI.removeMCP(name)
-    ElMessage.success(t("settings.mcp.removed", { name }))
-    await loadMCP()
-  } catch (err) {
-    ElMessage.error(err.response?.data?.detail || t("settings.mcp.removeFailed"))
-  }
-}
-
 // ───────── Lifecycle ─────────
 
 onMounted(async () => {
   await loadKeys()
   await loadBackends()
   await loadNativeTools()
-  await loadMCP()
 })
 useServerChanged(["settings", "packages"], () => {
   loadBackends()
-  loadMCP()
 })
 </script>
 
