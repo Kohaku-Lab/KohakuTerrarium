@@ -53,6 +53,7 @@ function show({ nearBottom = false, messages = [{ id: 1 }], page = null, slots =
     earlierState: ref("start"),
     processing: ref(false),
     isNearBottom: ref(nearBottom),
+    atEnd: ref(true),
     handlers: {},
     detach: vi.fn(),
     followAfterSend: vi.fn(),

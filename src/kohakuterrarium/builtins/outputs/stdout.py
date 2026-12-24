@@ -7,6 +7,7 @@ from contextlib import contextmanager
 from typing import TextIO
 
 from kohakuterrarium.builtins.prompt_line import prompt_line
+from kohakuterrarium.core.spoken import SpokenText
 from kohakuterrarium.llm.message import content_display_text
 from kohakuterrarium.modules.output.base import BaseOutputModule
 from kohakuterrarium.session.file_note import FILE_NOTE, file_note_text
@@ -61,12 +62,15 @@ def _group_resume_events(events: list[dict]) -> list[dict]:
     live_ids = select_live_event_ids(events)
     turns: list[dict] = []
     current: dict = {"user": "", "text": "", "tools": []}
+    said = SpokenText()
 
     for evt in map(as_shown, events):
         etype = evt.get("type", "")
         eid = evt.get("event_id")
         if isinstance(eid, int) and eid not in live_ids:
             continue
+        if etype in ("user_input", "trigger_fired"):
+            said = SpokenText()
         if etype == "user_input":
             if current["user"] or current["text"]:
                 turns.append(current)
@@ -91,8 +95,10 @@ def _group_resume_events(events: list[dict]) -> list[dict]:
             }
         elif etype in ("text", "text_chunk"):
             # Persisted full text and streamed chunks share one preview buffer.
-            current["text"] += evt.get("content", "")
-        elif etype == "tool_call":
+            current["text"] += said.add(evt.get("content", ""))
+            continue
+        said.note(etype, evt)
+        if etype == "tool_call":
             name = evt.get("name", "tool")
             if name not in current["tools"]:
                 current["tools"].append(name)

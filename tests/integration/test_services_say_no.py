@@ -199,6 +199,20 @@ def test_the_work_goes_on_and_says_what_was_refused(client, closed_door, tmp_pat
         assert "subagent" not in by_creature
         assert (by_subagent["subagent"], by_subagent["count"]) == ("explore", 1)
 
+        # A question asked beside the chat says so too, where the person asked it.
+        model.script.extend(
+            [
+                Answer(call=("read", {"path": str(tmp_path / "plan.png")})),
+                Answer(status=400, error={"message": "Invalid image data."}),
+                Answer("No plan to see."),
+            ]
+        )
+        _posted(client, f"{clerk}/command", {"command": "btw", "args": "The plan?"})
+        wait_until_sync(
+            lambda: len(notes("picture_left_out")) == 3, what="the line of the side"
+        )
+        assert [n.get("side") for n in notes("picture_left_out")] == [None, None, True]
+
         def compacted() -> None:
             for number in range(3):
                 model.script.append(Answer("kept " * 80))

@@ -35,10 +35,11 @@ from kohakuterrarium.packages.marketplace.types import (
     MarketplaceVersion,
 )
 from kohakuterrarium.utils.config_dir import config_dir, config_subdir
-from kohakuterrarium.utils.deferred import deferred_module
+from kohakuterrarium.utils.deferred import deferred, deferred_module
 from kohakuterrarium.utils.logging import get_logger
-from kohakuterrarium.utils.refusal import Refusal
 from kohakuterrarium.utils.secrets import hide_logins
+
+Refusal = deferred("kohakuterrarium.utils.refusal:Refusal")
 
 if TYPE_CHECKING:
     from packaging.version import Version

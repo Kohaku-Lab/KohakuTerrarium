@@ -31,7 +31,7 @@
 
   <div v-else ref="rootEl" class="kt-tap kt-v2-canvas kt-pane h-full flex min-h-0" data-settings-layout>
     <nav v-show="!narrow || showList || !current" class="kt-v2-panel kt-v2-edge flex flex-col gap-0.5 p-3 overflow-y-auto" :class="narrow ? 'flex-1 min-w-0' : 'w-56 shrink-0 border-r'" :aria-label="t('common.settings')" data-settings-nav>
-      <el-input v-model="query" size="small" clearable class="mb-1" :placeholder="t('settings.nav.search')" data-settings-search @keydown.esc="query = ''">
+      <el-input v-model="query" size="small" clearable class="mb-1 kt-settings-search" :placeholder="t('settings.nav.search')" data-settings-search @keydown.esc="query = ''">
         <template #prefix><span class="i-carbon-search" /></template>
       </el-input>
       <template v-for="group in shown" :key="group.id">
@@ -134,3 +134,10 @@ onMounted(() => {
   showList.value = isCompact.value && !direct && !props.revealRequest
 })
 </script>
+
+<style scoped>
+/* The magnifier stands on the line of the names below it. */
+.kt-settings-search :deep(.el-input__wrapper) {
+  padding-left: 11px;
+}
+</style>

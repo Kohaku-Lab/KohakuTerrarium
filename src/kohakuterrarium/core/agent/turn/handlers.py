@@ -36,6 +36,7 @@ from kohakuterrarium.core.events import (
 from kohakuterrarium.core.memory.store import notes_of
 from kohakuterrarium.core.outage import Tries, Woken, service_back_event
 from kohakuterrarium.core.pending_input import stamp_pending_id
+from kohakuterrarium.core.spoken import SpokenText
 from kohakuterrarium.core.turn import ReplyCapture
 from kohakuterrarium.llm.cost import cost_fields
 from kohakuterrarium.llm.message import ASSISTANT_STATE_KEYS
@@ -72,6 +73,14 @@ def _provider_model(provider: object | None) -> str:
         return str(model)
     config = getattr(provider, "config", None)
     return str(getattr(config, "model", "") or "")
+
+
+def _add_round(said: SpokenText, answer: "_TurnResult", *, goes_on: bool) -> None:
+    """Add one answer of the model, as a new message unless it ``goes_on``."""
+    if not goes_on:
+        said.part()
+    for piece in answer.text_output:
+        said.add(piece)
 
 
 class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMixin):
@@ -257,7 +266,7 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
                 self._turn_usage_accum[k] = 0
 
     async def _run_controller_loop(
-        self, controller: Controller, all_round_text: list[str]
+        self, controller: Controller, said: SpokenText
     ) -> None:
         """Inner loop: run LLM → dispatch tools → collect feedback → repeat."""
         if self._mcp_start is not None:
@@ -283,11 +292,11 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
             round_result = await self._run_single_turn(controller)
             if round_result.fault is not None:
                 goes_on = await self._wait_for_service(controller, round_result, tries)
-                all_round_text.extend(round_result.text_output)
+                _add_round(said, round_result, goes_on=bool(begun))
                 begun = [*begun, *round_result.text_output] if goes_on else []
                 continue
             tries.answered()
-            all_round_text.extend(round_result.text_output)
+            _add_round(said, round_result, goes_on=bool(begun))
             # Track the final round's text separately for output-wiring
             # emission (REPLACE each iteration — we want only the last round).
             self._last_turn_text = [*begun, *round_result.text_output]
@@ -375,7 +384,7 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
         """
         handles: dict[str, BackgroundifyHandle] = {}
         handle_order: list[str] = []
-        round_text: list[str] = []
+        round_text = SpokenText()
         native_mode = getattr(controller.config, "tool_format", None) == "native"
         native_tool_call_ids: dict[str, str] = {}
 
@@ -385,6 +394,8 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
                 if self._interrupt_requested:
                     break
 
+                if isinstance(parse_event, (ToolCallEvent, SubAgentCallEvent)):
+                    round_text.part()
                 if isinstance(parse_event, ToolCallEvent):
                     await self._dispatch_tool_event(
                         parse_event,
@@ -408,7 +419,7 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
                     self._await_command_reading(parse_event)
                 else:
                     if isinstance(parse_event, TextEvent):
-                        round_text.append(parse_event.text)
+                        round_text.add(parse_event.text)
                         if parse_event.text.strip():
                             self._commands_answered = []
                     await self.output_router.route(parse_event)
@@ -423,7 +434,7 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
         return _TurnResult(
             handles=handles,
             handle_order=handle_order,
-            text_output=round_text,
+            text_output=round_text.parts,
             native_mode=native_mode,
             native_tool_call_ids=native_tool_call_ids,
             fault=fault,
@@ -809,18 +820,18 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
         self,
         event: TriggerEvent,
         controller: Controller,
-        all_round_text: list[str],
+        said: str,
         *,
         publish_content: bool = True,
         failure: str = "",
     ) -> None:
-        """Finalize: flush output, notify processing end; ``failure`` is why it failed."""
+        """Finalize a turn that ``said`` something; ``failure`` is why it failed."""
         await self._flush_output()
 
         # Channel-triggered event notification
         trigger_channel = event.context.get("channel") if event.context else None
         trigger_sender = event.context.get("sender") if event.context else None
-        round_output = "".join(all_round_text).strip()
+        round_output = said.strip()
         interrupted = bool((event.context or {}).get("interrupted_by_user"))
         answered = []
         if "".join(self._last_turn_text).strip() and not interrupted:

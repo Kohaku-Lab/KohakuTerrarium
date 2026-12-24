@@ -23,6 +23,11 @@ class _Page:
         self.arrived = asyncio.Condition()
         self.reads = asyncio.Event()
         self.reads.set()
+        self.gone = asyncio.Event()
+
+    async def receive(self):
+        await self.gone.wait()
+        return {"type": "websocket.disconnect"}
 
     async def accept(self, **_):
         pass
@@ -96,6 +101,17 @@ async def test_a_page_gets_the_graph_and_every_message_once(way):
         ("chat", "alice", "hi there")
     ]
     assert said[0]["version"] >= first["version"]
+
+
+async def test_a_page_that_leaves_ends_its_socket_though_nothing_happens():
+    engine, page = await _team(), _Page()
+    async with node_under_test(engine, "local") as node:
+        task = asyncio.create_task(
+            runtime_graph.runtime_graph_stream(page, node.service)
+        )
+        await page.until(lambda f: f["type"] == "snapshot")
+        page.gone.set()
+        await asyncio.wait_for(task, 10)
 
 
 async def test_a_page_that_reads_slowly_loses_events_and_stops_nobody(monkeypatch):

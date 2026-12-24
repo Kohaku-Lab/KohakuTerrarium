@@ -1,4 +1,5 @@
 import { awayText, isOpenQuestion } from "@/features/chat/message/fileNote.js"
+import { inPageLanguage } from "@/platform/api/said.js"
 import { refusalReason } from "./refusal.js"
 import { saidOfService } from "./refusedTool.js"
 
@@ -20,14 +21,18 @@ export function fileNoteText(t, note) {
   }
   if (note.kind === "picture_left_out") {
     const named = { service: note.service, count: note.count, agent: note.subagent }
-    const left = t(`chat.fileNote.pictureLeftOut${note.subagent ? "By" : ""}`, named)
+    const by = note.side ? "Side" : note.subagent ? "By" : ""
+    const left = t(`chat.fileNote.pictureLeftOut${by}`, named)
     return [left, refusalReason(t, note)].filter(Boolean).join(" ")
   }
   if (note.kind === "mcp_missing") {
     const missing = t("chat.fileNote.mcpMissing", { server: note.server })
     return [missing, saidOfService(t, note.error) || note.error].join("\n")
   }
-  if (note.kind === "not_saved") return t("chat.fileNote.notSaved", { error: note.error || "" })
+  if (note.kind === "folder_gone") return t("chat.fileNote.folderGone", { folder: note.folder })
+  if (note.kind === "not_saved") {
+    return t("chat.fileNote.notSaved", { error: inPageLanguage(note, "error") })
+  }
   const parts = []
   if (note.entries) parts.push(t("chat.fileNote.entries", { count: note.entries }))
   if (note.others) parts.push(t("chat.fileNote.others", { count: note.others }))

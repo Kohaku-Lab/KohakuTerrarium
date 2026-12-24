@@ -296,8 +296,7 @@ class SubAgentManager(SideConversationMixin, LiveChildrenMixin):
 
             subagent.on_tool_activity = _forward_activity
 
-        if audience == "controller":
-            subagent.on_note = self.on_note
+        subagent.on_note = self.on_note
 
         known = getattr(self._host_agent, "known_files", None)
         if snapshot is None:

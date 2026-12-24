@@ -2,13 +2,14 @@ import { ElMessage } from "element-plus"
 import { computed, effectScope, reactive, ref, shallowRef, watch } from "vue"
 
 import { tabKeyFor } from "@/features/session/model/creatureKeys"
-import { waiterKey, waitingItems } from "@/features/shell/waiting/model"
+import { isPatient, waiterKey, waitingItems } from "@/features/shell/waiting/model"
 import {
+  askingTargets,
   followedScopes,
   subscribeAttention,
-  waitingAttentionTargets,
 } from "@/features/attention/store/attention"
 import { useChatStore } from "@/features/chat/store/chat"
+import { wantedQuestions } from "@/features/questions/wanted"
 import { useConversationsStore } from "@/features/shell/store/conversations"
 import { useSessionNames } from "@/features/shell/store/useSessionNames"
 import { useLocaleStore } from "@/platform/i18n/locale"
@@ -33,7 +34,7 @@ function create() {
 
   // Attention changes with every streamed event; only a change of what waits or ended counts here.
   function read() {
-    const waiting = waitingAttentionTargets().filter((target) => target.scope !== "default")
+    const waiting = askingTargets().filter((target) => target.scope !== "default")
     const ended = followedScopes()
     const key = JSON.stringify([waiting, ended])
     if (key === seen) return
@@ -50,7 +51,8 @@ function create() {
       chatOf: useChatStore,
       settledAt: (key) => settled.get(key) || 0,
     })
-  const items = computed(() => list(conversations.liveRows))
+  const all = computed(() => list(conversations.rows))
+  const items = computed(() => all.value.filter((item) => !isPatient(item)))
   const asked = computed(() => list([]).map((item) => waiterKey(item.sessionId, item.who)))
 
   // An answered question leaves the server's list only at its next read.
@@ -79,11 +81,17 @@ function create() {
     return sent
   }
 
-  /** Show the conversation `item` waits in. */
-  function show(item) {
-    const target = item.scope || item.sessionId
+  /** Show the conversation `item` waits in, a question of `ask` as a whole, at the thing `shown` of it. */
+  async function show(item, shown = "") {
     open.value = false
-    void tabs.openSurface(target, "chat")
+    const asleep = item.row && !item.row.is_live
+    const target = asleep
+      ? await conversations.openSurface(item.row, "chat")
+      : item.scope || item.sessionId
+    if (!target) return
+    const question = item.message ? item.key : item.asked?.id
+    if (/^q_/.test(question || "")) wantedQuestions[target] = { id: question, show: shown }
+    if (!asleep) void tabs.openSurface(target, "chat")
     const chat = useChatStore(target)
     // A session opened just now names its conversations once it is loaded.
     const loaded = watch(
@@ -101,10 +109,13 @@ function create() {
     }
   }
 
-  return { open, items, finished, sessionName, answer, show, stop: subscribeAttention(read) }
+  return { open, all, items, finished, sessionName, answer, show, stop: subscribeAttention(read) }
 }
 
-/** What waits for the user in any session, shared by the pill, the sheet, the Lab and the session. */
+/**
+ * What waits for the user in any session, shared by the pill, the sheet, the Lab and the
+ * session: `items` those someone stands still for, `all` also the questions left open.
+ */
 export function useWaiting() {
   if (!shared) {
     scope = effectScope(true)

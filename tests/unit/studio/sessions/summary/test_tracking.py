@@ -1,11 +1,28 @@
 """Unit tests for :mod:`kohakuterrarium.studio.sessions.summary.tracking`."""
 
+from kohakuterrarium.studio.identity.session_summary import save_settings
 from kohakuterrarium.studio.sessions.lifecycle import start_creature
 from kohakuterrarium.studio.sessions.summary import tracking
 from kohakuterrarium.studio.sessions.summary.record import read_summary
 from kohakuterrarium.studio.sessions.summary.sources import LLM_MARKER
 from kohakuterrarium.terrarium import LocalTerrariumService, Terrarium
-from kohakuterrarium.testing.llm import ScriptEntry
+from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
+
+
+class _Keyed(ScriptedLLM):
+    """A model that is refused until it has read the key that is saved now."""
+
+    saved = key = "old"
+
+    def reload_credentials(self) -> bool:
+        before, self.key = self.key, self.saved
+        return self.key != before
+
+    async def chat(self, *args, **kwargs):
+        if self.key == "old":
+            raise PermissionError("the key was refused")
+        async for part in super().chat(*args, **kwargs):
+            yield part
 
 
 async def _chat(service, cid, text):
@@ -59,5 +76,29 @@ async def test_without_a_separate_provider_the_session_model_is_never_shared(
         )
         sent = [m for log in creature.agent.llm.call_log for m in log]
         assert not any(LLM_MARKER in str(m.get("content")) for m in sent)
+    finally:
+        await engine.shutdown()
+
+
+async def test_a_summary_is_written_with_the_key_saved_since(
+    tmp_path, scripted, creature_dir, monkeypatch
+):
+    monkeypatch.setenv("KT_SESSION_SUMMARY_SOURCE", "llm")
+    save_settings({"source": "llm", "every_n_turns": 1})
+    writer = _Keyed(["The notes are written"] * 4)
+    monkeypatch.setattr(tracking, "summary_llm", lambda *_: writer)
+    engine = Terrarium(session_dir=str(tmp_path / "sessions"))
+    service = LocalTerrariumService(engine)
+    try:
+        session = await start_creature(service, config_path=str(creature_dir))
+        store = engine._session_stores[session.session_id]
+        cid = session.creatures[0]["creature_id"]
+        await _chat(service, cid, "Draft the release notes")
+        await tracking.hook_of(store).idle()
+        assert read_summary(store)["source"] == "heuristic"
+        writer.saved = "new"
+        await _chat(service, cid, "Go on")
+        await tracking.hook_of(store).idle()
+        assert read_summary(store)["text"] == "The notes are written"
     finally:
         await engine.shutdown()

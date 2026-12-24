@@ -276,6 +276,8 @@ chmod 600 secrets/*
 docker compose exec kohakuterrarium kt admin users add operator --role admin
 ```
 
+AIO 映像檔內建的 worker 會等到有管理員之後再連線，並歸該管理員所有。
+
 完整的四層模型、所有 CLI 動詞（``kt admin set-host-token`` /
 ``set-admin-token`` / ``invitations create`` 等）以及前端連線狀態
 機如何發現已啟用的層級,參見[身份驗證](authentication.md)。

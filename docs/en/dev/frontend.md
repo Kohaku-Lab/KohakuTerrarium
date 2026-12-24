@@ -111,6 +111,17 @@ and on a phone. A script asks `useNarrow(element, rem)` in `design/split/`; a si
 `useSidePanel`. A dialog or menu of a page with `kt-pane` goes to `body`: older browsers place `position: fixed`
 inside the pane.
 
+## Lines of a page
+
+Things stand on common lines by what is drawn, not by the invisible room of a button: the ink of an icon below the
+first letter of a text. On a phone every page has one line at 16 px on each side. `scripts/page_lines/measure.py`
+opens a page in Chromium, lists edges that are 2 to 12 px apart and middles of one row that differ, and draws them on
+a picture; a hit is a place to look at, not always a fault.
+
+```bash
+python scripts/page_lines/measure.py http://127.0.0.1:8001 --size 390 --click "[data-test=rail-settings]" --out page-lines
+```
+
 ## Choosing one of several
 
 The form says how long the list is. Both are in `design/choice/`, scroll sideways when they do not fit, and tell what

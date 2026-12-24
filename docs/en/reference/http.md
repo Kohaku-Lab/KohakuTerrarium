@@ -1377,6 +1377,10 @@ From the client:
   `inline_ui_state`: which [widgets](../guides/chat-widgets.md) the client draws,
   and what happens in them.
 
+The connection opens once you are attached: read the history then, and nothing is
+missing between the two. When a machine does not answer for three seconds, the connection
+opens without that, and the frame `{"type": "attached"}` comes later: read the history again.
+
 From the server:
 
 - First the messages the channels already had (`history: true`), then an `activity`
@@ -1452,8 +1456,8 @@ route again instead of polling it. No content is sent.
 - Outbound: `{type: "watching", kinds}` once the kinds are watched, and
   again when a list that was slow to read joins them,
   `{type: "changed", kinds}`, `{type: "alive"}` after 20 seconds without another
-  frame. The lists are read every 4 seconds. `open_sessions` is also read, at most
-  every half second, when a turn on any machine begins, asks the user, goes on or ends.
+  frame. The lists are read every 4 seconds. `open_sessions` and `session:<id>` are also read,
+  at most every half second, when a turn on any machine begins, asks the user, goes on or ends.
 - The lists are read as the connected user, with the same access as the routes.
 
 ### `WS /ws/page`

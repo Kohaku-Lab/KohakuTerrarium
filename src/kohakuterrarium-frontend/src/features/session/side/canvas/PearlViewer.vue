@@ -141,6 +141,8 @@ onBeforeUnmount(() => pointer?.destroy())
 defineExpose({
   reload: () => frame.value?.reload(),
   openInTab: () => (frame.value ? frame.value.openInTab() : globalThis.open?.(shown.value?.detail.url, "_blank", "noopener")),
+  /** The pictures of the folder that the running page shows, by path. */
+  pictures: () => frame.value?.pictures || {},
   fullscreen: () => frame.value?.enterFullscreen(),
 })
 </script>

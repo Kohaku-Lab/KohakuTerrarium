@@ -957,6 +957,8 @@ export default {
   "app.loading": "App wird geladen…",
   "app.scriptError": "In der App ist ein Fehler aufgetreten: {error}",
   "app.errorAtLine": "Zeile {line}: {message}",
+  "app.notLoaded":
+    "Von {host} wird nichts geladen: Eine Seite hat kein Netz und nur bekannte Hosts.",
   "app.errorTold": "Die Kreatur erfährt davon.",
   "app.dismiss": "Ausblenden",
   "app.openLinkTitle": "Link aus der App öffnen?",
@@ -1149,6 +1151,11 @@ export default {
   "software.build": "Build {id}",
   "software.status.current": "Du bist auf dem neuesten Stand",
   "software.status.available": "Version {version} ist verfügbar",
+  "software.status.reinstall": "Version {version} ist da und muss neu installiert werden",
+  "software.reinstall.how":
+    "Sie braucht ein neueres Python, das ein Update nicht mitbringt. Installiere KT von der Website über das vorhandene: Sitzungen, Einstellungen und Pakete bleiben erhalten.",
+  "software.status.container":
+    "KT läuft hier in einem Container. Zum Aktualisieren hole das neue Image und lege den Container mit demselben Volume neu an, in dem die Daten liegen.",
   "software.status.unmanaged":
     "KT aktualisiert diese Installation nicht selbst. Aktualisiere sie so, wie du sie installiert hast, zum Beispiel mit pip install -U kohakuterrarium.",
   "software.package.updates":

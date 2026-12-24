@@ -7,6 +7,7 @@ it, avoiding a cycle between those public modules.
 """
 
 import os
+import re
 from pathlib import Path
 
 from kohakuterrarium.utils.config_dir import config_dir
@@ -127,6 +128,12 @@ def remove_link(name: str) -> bool:
     return False
 
 
+def is_package_name(name: str) -> bool:
+    """Whether ``name`` can be that of an installed package: no path, ``.`` or ``..``."""
+    # Windows leaves out dots and spaces at the end of a name.
+    return bool(name.strip(". ")) and not re.search(r"[/\\:]", name)
+
+
 def is_entry(name: str) -> bool:
     """Whether ``name`` is something that lies in the packages folder, or a link there.
 
@@ -148,10 +155,14 @@ def get_package_root(name: str) -> Path | None:
     1. ``.link`` pointer file for editable installs.
     2. Direct directory under :data:`PACKAGES_DIR`.
     3. Legacy symlink under :data:`PACKAGES_DIR`.
+
+    What is no name of a package, such as a path, has no root.
     """
     if is_local_project(name):
         root = project_dir()
         return root.resolve() if root.is_dir() else None
+    if not is_package_name(name):
+        return None
 
     link_target = read_link(name)
     if link_target is not None:

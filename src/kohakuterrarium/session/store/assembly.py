@@ -22,6 +22,7 @@ from kohakuterrarium.session.store.records.conversation import (
     ConversationRecordsMixin,
 )
 from kohakuterrarium.session.store.records.jobs import JobRecordsMixin
+from kohakuterrarium.session.store.records.questions import QuestionRecordsMixin
 from kohakuterrarium.session.store.records.resume_point import open_point
 from kohakuterrarium.session.store.records.state_rows import StateRowsMixin
 from kohakuterrarium.session.store.records.subagents import SubagentRecordsMixin
@@ -43,6 +44,7 @@ class SessionStore(
     SubagentRecordsMixin,
     StateRowsMixin,
     JobRecordsMixin,
+    QuestionRecordsMixin,
     StoreMetaMixin,
     JoinedNamesMixin,
     StoreDerivedMixin,

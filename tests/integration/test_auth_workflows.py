@@ -238,6 +238,28 @@ def _an_account_does_what_its_administrator_chose(client, host, admin, folders):
     assert read(friend, other).json()["content"] == "note"
     assert {"read", "bash"} <= tools(friend, other)
 
+    # The keys of the servers all accounts use are for who sets them up.
+    servers = "/api/settings/mcp"
+    for server in (
+        {"name": "far", "transport": "http", "headers": {"X-Key": "KEY-1"}}
+        | {"url": "https://me:KEY-2@mcp.example:8443/KEY-3?api_key=KEY-4"},
+        {"name": "near", "transport": "stdio", "command": "tool"}
+        | {"args": ["--key", "KEY-5"], "env": {"TOKEN": "KEY-6"}},
+    ):
+        added = client.post(servers, json=server, headers=admin)
+        assert added.status_code == 200, added.text
+    assert all(
+        f"KEY-{n}" in client.get(servers, headers=admin).text for n in range(1, 7)
+    )
+    for who in (guest, friend):
+        seen = client.get(servers, headers=who)
+        rows = {row["name"]: row for row in seen.json()["servers"]}
+        assert "KEY-" not in seen.text
+        assert rows["far"]["url"] == "https://mcp.example:8443"
+        assert rows["near"]["command"] == "tool"
+    for name in ("far", "near"):
+        assert client.delete(f"{servers}/{name}", headers=admin).status_code == 200
+
     def symbiont_adds(who, folder):
         """What an agent invited by ``who`` gets when it adds a creature there."""
         made = start(who, open_dir).json()["session_id"]

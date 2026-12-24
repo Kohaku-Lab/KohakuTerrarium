@@ -9,6 +9,8 @@
 
 export const INTERACTION_WINDOW_MS = 5000
 export const APP_ERROR = "__error__"
+/** What a page is told when it calls `kt.send` without the user. */
+export const NEEDS_CLICK = "kt.send needs a recent click in the app"
 /** What a page is told when `kt.send` could not go out. */
 export const NOT_SENT = "not sent: the agent cannot be reached now"
 
@@ -21,6 +23,7 @@ export function createAppBridge({
   onUnsent,
   onResize,
   onPointed,
+  getPicture,
   openLink,
   now = () => Date.now(),
 }) {
@@ -84,7 +87,7 @@ export function createAppBridge({
           break
         }
         if (!recentlyUsed()) {
-          reply(msg.id, null, "kt.send needs a recent click in the app")
+          reply(msg.id, null, NEEDS_CLICK)
           break
         }
         const data =
@@ -104,6 +107,14 @@ export function createAppBridge({
         if (typeof params.url === "string" && /^https?:\/\//i.test(params.url))
           openLink?.(params.url)
         break
+      case "kt/picture":
+        Promise.resolve(params.path)
+          .then((path) => getPicture(String(path)))
+          .then(
+            (url) => reply(msg.id, url),
+            (error) => reply(msg.id, null, error?.message || "the picture did not load"),
+          )
+        break
       case "kt/resize":
         if (Number.isFinite(params.height)) onResize?.(params.height)
         break
@@ -113,9 +124,11 @@ export function createAppBridge({
       case "kt/error": {
         const message = String(params.message || "script error").slice(0, 500)
         const line = Number.isInteger(params.line) && params.line > 0 ? params.line : 0
-        const sent = !empty && Boolean(getWidget()?.awaiting)
+        const from = typeof params.host === "string" ? params.host.slice(0, 253) : ""
+        // A page goes on without what did not load, so whoever waits for it still does.
+        const sent = !empty && !from && Boolean(getWidget()?.awaiting)
         if (sent) host.send(APP_ERROR, { message, line }, "app")
-        onError?.(message, line, sent)
+        onError?.(message, line, sent, from)
         break
       }
       default:

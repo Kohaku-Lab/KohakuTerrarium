@@ -207,9 +207,9 @@ class Creature:
         default=None, init=False, repr=False, compare=False
     )
     # The number of the turn, whether it ran, whether it asked and which service
-    # it waited for, as last told.
-    _turn_told: tuple[int, bool, bool, dict[str, Any] | None] = field(
-        default=(0, False, False, None), init=False, repr=False, compare=False
+    # it waited for, as last told, with its open questions.
+    _turn_told: tuple[int, bool, bool, dict[str, Any] | None, list[str]] = field(
+        default=(0, False, False, None, []), init=False, repr=False, compare=False
     )
 
     # ------------------------------------------------------------------
@@ -249,9 +249,11 @@ class Creature:
     def _turn_changed(self) -> None:
         """Tell ``on_turn`` when the turn or the question is another than it was told."""
         in_turn = self._turn_observer.in_turn
-        asks = self.agent.output_router.widgets.has_pending_reply()
+        widgets = self.agent.output_router.widgets
+        asks = widgets.has_pending_reply()
         outage = self.agent.outage.told()
-        now = (self._turn_observer.number, in_turn, asks, outage)
+        open_ones = [question["id"] for question in widgets.questions.listed]
+        now = (self._turn_observer.number, in_turn, asks, outage, open_ones)
         if now == self._turn_told:
             return
         self._turn_told = now

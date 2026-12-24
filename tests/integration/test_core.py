@@ -2254,7 +2254,7 @@ class TestCoreIntegration:
             agent.subagent_manager.register(patient_cfg)
             agent.registry.register_subagent("patient", patient_cfg)
             agent.subagent_manager.llm = ScriptedLLM(
-                [f"[/write]\n@@path={target}\nhello\n[write/]", "patient:done"]
+                [f"I ask.[/write]\n@@path={target}\nhello\n[write/]", "patient:done"]
             )
             pending = agent.output_router._pending_replies
             turn = asyncio.create_task(_drain_chat(creature, "ask the patient one"))
@@ -2264,6 +2264,9 @@ class TestCoreIntegration:
             agent.output_router.submit_reply(UIReply(next(iter(pending)), "allow_once"))
             await turn
             await _settle(lambda: "patient finished" in _assistant_text(agent))
+            conversation = agent.controller.conversation.get_messages()
+            read = [message.get_text_content() for message in conversation]
+            assert any("I ask.\n\npatient:done" in text for text in read)
             assert target.read_text().strip() == "hello"
 
             # --- Turn 7: a sub-agent stopped during its question ---
@@ -4338,7 +4341,7 @@ class TestCoreIntegration:
                 TriggerEvent(type="note", content="plugin note")
             )
             await _settle(lambda: len(agent.waiting_events) == 5)
-            assert (await run).text == "run answerlast answer"
+            assert (await run).text == "run answer\n\nlast answer"
             await slow
             await _settle(lambda: agent.llm.call_count == calls_before + 4)
             asked = [

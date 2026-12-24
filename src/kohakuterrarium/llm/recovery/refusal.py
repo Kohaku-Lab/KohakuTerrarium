@@ -1,7 +1,9 @@
 """What it means when the service of a model says no, for everybody who tells it.
 
 :func:`refusal_of` gives the :class:`Refusal` behind an error: one of the kinds of
-``utils.refusal``, whose sentences clients translate, and the service's own words.
+``utils.refusal`` that a model's service has, whose sentences clients translate, and
+the service's own words. An error of a package says it itself with a dict
+``refusal``; see :func:`stated_refusal`.
 """
 
 from typing import Any
@@ -13,6 +15,7 @@ from kohakuterrarium.errors import (
     ResponseStreamError,
     UnusableResponseError,
 )
+from kohakuterrarium.llm.profiles.backend_registry import package_backend
 from kohakuterrarium.llm.profiles.companies import PROVIDERS, info
 from kohakuterrarium.llm.profiles.types import model_identity_for
 from kohakuterrarium.llm.recovery.errors import (
@@ -25,7 +28,7 @@ from kohakuterrarium.llm.recovery.errors import (
 )
 from kohakuterrarium.llm.recovery.outage import passing_fault
 from kohakuterrarium.llm.recovery.outcome import declined_by_error
-from kohakuterrarium.utils.refusal import Refusal
+from kohakuterrarium.utils.refusal import OF_A_MODEL, Refusal
 
 BAD_KEY = (
     "invalid_api_key",
@@ -66,6 +69,18 @@ _SIGNED_IN = frozenset({"codex", "grok-subscription"})
 _OF_THE_LIBRARY = ("Connection error.", "Request timed out.")
 
 
+def stated_refusal(exc: BaseException) -> dict[str, str]:
+    """What an error says about itself in its attribute ``refusal``; empty without one.
+
+    The dict has a ``kind`` of ``OF_A_MODEL`` and may have ``said``, ``note`` and
+    ``command`` of :class:`Refusal`.
+    """
+    stated = getattr(exc, "refusal", None)
+    return (
+        stated if isinstance(stated, dict) and stated.get("kind") in OF_A_MODEL else {}
+    )
+
+
 def refusal_of(exc: BaseException, llm: Any) -> Refusal | None:
     """The refusal of the service behind ``llm``; None for any other error."""
     identity = model_identity_for(llm)
@@ -73,8 +88,13 @@ def refusal_of(exc: BaseException, llm: Any) -> Refusal | None:
     kind = refusal_kind(exc, signed_in=provider in _SIGNED_IN)
     if not kind:
         return None
-    known = provider in PROVIDERS
-    said = own_words(exc)
+    known = provider in PROVIDERS or package_backend(provider) is not None
+    stated = stated_refusal(exc)
+    said, note = stated.get("said", ""), stated.get("note", "")
+    if not stated and isinstance(exc, LLMNotConfiguredError):
+        note = str(exc)
+    elif not stated:
+        said = own_words(exc)
     company = info(provider or identity.provider_name or type(llm).__name__)
     return Refusal(
         kind,
@@ -84,11 +104,15 @@ def refusal_of(exc: BaseException, llm: Any) -> Refusal | None:
         said if said not in _OF_THE_LIBRARY else "",
         (company.billing_page or company.key_page) if kind == "credit" else "",
         own=bool(provider) and not known,
+        note=note,
+        command=stated.get("command", ""),
     )
 
 
 def refusal_kind(exc: BaseException, *, signed_in: bool = False) -> str:
     """The kind of a refusal, or ``""``; ``signed_in`` when no key is used."""
+    if stated := stated_refusal(exc):
+        return stated["kind"]
     if isinstance(exc, ResponseStreamError):
         if exc.context_overflow:
             return "context"
@@ -148,4 +172,5 @@ __all__ = [
     "REGION",
     "refusal_kind",
     "refusal_of",
+    "stated_refusal",
 ]

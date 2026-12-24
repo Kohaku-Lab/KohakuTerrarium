@@ -808,6 +808,7 @@ describe("a call that a service refused", () => {
   it.each([
     ["web_search", NO_KEY, "providers", "options of web_search"],
     ["image_gen", "Nobody is signed in to ChatGPT.", "providers", "Sign in"],
+    ["image_gen", "Your sign-in at ChatGPT has expired.", "providers", "Sign in again"],
     ["mcp_call", DENIED, "mcp", "HTTP 401 from notes"],
   ])("leads from %s to the settings that help", async (name, error, section, said) => {
     const row = block(name, error)

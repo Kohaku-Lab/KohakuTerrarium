@@ -56,7 +56,7 @@ session 或圖的共用 environment 裡。一個 `send_channel` 工具加上
 
 ## creature_output (事件型別)
 
-框架在每個 `output_wiring` entry 的回合結束時發出的 TriggerEvent 型別。context 帶著 `source`、`target`、`with_content`、`source_event_type`、以及每個來源生物獨立累加的 `turn_index`；來源沒有完成那個回合時，另有一個 `note`。目標生物上註冊的外掛會透過正常的 `on_event` hook 收到它。
+框架在每個 `output_wiring` entry 的回合結束時發出的 TriggerEvent 型別。context 帶著 `source`、`target`、`with_content`、`source_event_type`、以及每個來源生物獨立累加的 `turn_index`；來源沒有完成那個回合、或一句話也沒說時，另有一個 `note`。目標生物上註冊的外掛會透過正常的 `on_event` hook 收到它。
 
 ## Session / 工作階段
 

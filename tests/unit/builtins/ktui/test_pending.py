@@ -88,8 +88,12 @@ def test_a_text_question_is_a_prompt():
 def test_a_question_the_title_cuts_is_whole_in_the_body():
     long = _pending(prompt="First line\nsecond line", detail="rm -rf build")
     assert long.title == "First line"
-    assert long.body == "First line\nsecond line\nrm -rf build"
+    assert long.body == "second line\nrm -rf build"
     assert _pending(prompt="Allow?", detail="ls").body == "ls"
+    words = " ".join(f"word{n}" for n in range(30))
+    wide = _pending(prompt=words)
+    whole = wide.title.removesuffix("…") + wide.body.removeprefix("…")
+    assert whole.replace(" ", "") == words.replace(" ", "")
 
 
 def test_the_deadline_is_a_clock_time():
