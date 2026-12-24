@@ -24,6 +24,7 @@ from kohakuterrarium.core.jobs.job import JobResult
 from kohakuterrarium.llm.message import ImagePart
 from kohakuterrarium.modules.subagent.result import SubAgentResult
 from tests.helpers.waiting import DEFAULT_TIMEOUT, wait_until
+from kohakuterrarium.parsing import ToolCallEvent
 
 # ── fake agent harness ───────────────────────────────────────────
 
@@ -237,10 +238,43 @@ async def test_promotion_rechecks_finalizer_ownership(agent, monkeypatch, schedu
         await asyncio.gather(task, *agent._interrupt_finalizers, return_exceptions=True)
 
 
+class TestInterruptDirectJob:
+
+    def test_promoted_returns_false(self, agent):
+        agent._register_direct_job("x", kind="tool", name="t")
+        h = MagicMock(spec=BackgroundifyHandle)
+        h.promoted = True
+        h.done = False
+        agent._active_handles["x"] = h
+        assert agent._interrupt_direct_job("x") is False
+
+    def test_done_returns_false(self, agent):
+        agent._register_direct_job("x", kind="tool", name="t")
+        h = MagicMock(spec=BackgroundifyHandle)
+        h.promoted = False
+        h.done = True
+        agent._active_handles["x"] = h
+        assert agent._interrupt_direct_job("x") is False
+
+
 # ── _emit_direct_completion_activity ─────────────────────────────
 
 
 class TestEmitDirectCompletion:
+
+    def test_tool_done_carries_full_output_and_preview(self, agent):
+        # The event log must keep the full tool output (recoverable via
+        # search_history) while UI rendering keeps using the bounded preview.
+        agent._register_direct_job("bash_x", kind="tool", name="bash")
+        big = "x" * 12000
+        result = JobResult(job_id="bash_x", output=big, exit_code=0)
+        agent._emit_direct_completion_activity("bash_x", result)
+        meta = next(
+            c[2] for c in agent.output_router.activity_calls if c[0] == "tool_done"
+        )
+        assert meta["output"] == big
+        assert meta["output_preview"] == big[:5000]
+        assert len(meta["output_preview"]) == 5000
 
     def test_tool_done_preserves_structured_media_result(self, agent):
         agent._register_direct_job(
@@ -296,6 +330,16 @@ class TestEmitDirectCompletion:
             assert (kind, meta["final_state"]) == ("tool_error", state)
             assert detail.startswith(text) and meta["error"] == said["error"]
 
+    def test_nonzero_exit_code_emits_tool_error(self, agent):
+        agent._register_direct_job("bash_x", kind="tool", name="bash")
+        result = JobResult(job_id="bash_x", output="bad", exit_code=2)
+
+        agent._emit_direct_completion_activity("bash_x", result)
+
+        kind, _detail, metadata = agent.output_router.activity_calls[-1]
+        assert kind == "tool_error"
+        assert metadata["exit_code"] == 2
+
 
 # ── _add_native_results_to_conversation ──────────────────────────
 
@@ -342,6 +386,44 @@ class TestFormatTextResults:
             result = JobResult(job_id="bash_x", **result)
         out = agent._format_text_results(["bash_x"], {"bash_x": result})
         assert all(word in out for word in words)
+
+
+class TestHandlePromotion:
+
+    def test_promoted_slot_closed_no_later_pairing(self, agent):
+        """PR3: the promotion ack is definitive — no response slot stays
+        open, so a later completion cannot (and need not) pair."""
+        agent.controller.conversation.append(
+            "assistant", "", tool_calls=[{"id": "call_1"}]
+        )
+        agent._register_direct_job(
+            "bash_x", kind="tool", name="bash", tool_call_id="call_1"
+        )
+        agent._handle_promotion(
+            "bash_x",
+            agent.controller,
+            tool_call_ids={"bash_x": "call_1"},
+            native_mode=True,
+        )
+        announcement = agent._direct_job_meta["bash_x"].get("announcement")
+        assert announcement is not None
+        assert (
+            agent.controller.conversation.owes_tool_response("call_1", announcement)
+            is False
+        )
+        # Unanswered tool call no longer exists after the ack.
+        assert agent.controller.conversation.unanswered_tool_call("call_1") is None
+
+    def test_meta_marked_background(self, agent):
+        agent._register_direct_job("bash_x", kind="tool", name="bash")
+        agent._handle_promotion(
+            "bash_x",
+            agent.controller,
+            tool_call_ids={},
+            native_mode=False,
+        )
+        assert agent._direct_job_meta["bash_x"]["background"] is True
+        assert agent._direct_job_meta["bash_x"]["interruptible"] is False
 
 
 # ── _wait_handles ────────────────────────────────────────────────
@@ -629,6 +711,32 @@ class TestFinalizeInterruptedDirectJob:
             release.set()
             await asyncio.gather(*tasks.values(), return_exceptions=True)
 
+    async def test_stopped_agent_does_not_finalize_owned_interrupted_job(self, agent):
+        job_id = "bash_stopped"
+        agent.controller.conversation.append(
+            "assistant", "", tool_calls=[{"id": "call_stop"}]
+        )
+        agent._register_direct_job(
+            job_id, kind="tool", name="bash", tool_call_id="call_stop"
+        )
+        release = asyncio.Event()
+
+        async def runner():
+            await release.wait()
+            return JobResult(job_id=job_id, output="late")
+
+        task = asyncio.create_task(runner())
+        agent._active_handles[job_id] = BackgroundifyHandle(task=task, job_id=job_id)
+        finalizer = asyncio.create_task(agent._finalize_interrupted_direct_job(job_id))
+        await asyncio.sleep(0)
+        agent._running = False
+        release.set()
+        await finalizer
+        assert any(
+            call[0] == "tool_done" for call in agent.output_router.activity_calls
+        )
+        assert agent.controller.conversation.get_messages()[-1].content == "late"
+
     @pytest.mark.parametrize("legacy", [False, True])
     @pytest.mark.parametrize("child", ["running", "success", "cancelled"])
     async def test_cancelling_finalizer_does_not_settle_running_job(
@@ -789,3 +897,189 @@ class TestFinalizeInterruptedDirectJob:
                 ["original"] if slot == "paired" else []
             )
         assert len(agent.output_router.activity_calls) == 1
+
+    async def test_appends_role_tool_message_so_llm_apis_dont_400(self, agent):
+        # Bug 2 regression: when ``agent.interrupt()`` cancels the
+        # controller task mid-tool, the controller loop dies BEFORE
+        # ``_add_native_results_to_conversation`` runs. Without a
+        # synthesised ``role=tool`` message paired to the assistant
+        # turn's ``tool_calls``, the next LLM request ships orphan
+        # tool_calls and most providers (OpenAI / Anthropic-compat)
+        # 400 the call. ``_finalize_interrupted_direct_job`` MUST
+        # therefore append the matching tool message itself.
+        agent.controller.conversation.append(
+            "assistant",
+            "",
+            tool_calls=[
+                {
+                    "id": "call_user_42",
+                    "type": "function",
+                    "function": {"name": "ask_user", "arguments": "{}"},
+                }
+            ],
+        )
+        agent._register_direct_job(
+            "ask_user_42", kind="tool", name="ask_user", tool_call_id="call_user_42"
+        )
+
+        async def runner():
+            raise asyncio.CancelledError()
+
+        task = asyncio.create_task(runner())
+        h = BackgroundifyHandle(job_id="ask_user_42", task=task)
+        agent._active_handles["ask_user_42"] = h
+        try:
+            await task
+        except (asyncio.CancelledError, Exception):
+            pass
+        await agent._finalize_interrupted_direct_job("ask_user_42")
+
+        msgs = agent.controller.conversation.get_messages()
+        tool_msg = next(
+            (m for m in msgs if getattr(m, "role", None) == "tool"),
+            None,
+        )
+        assert tool_msg is not None, "interrupt path must emit a paired tool message"
+        assert tool_msg.tool_call_id == "call_user_42"
+        # Content must mention the interruption so the LLM understands.
+        assert (
+            "Interrupted" in tool_msg.content or "interrupt" in tool_msg.content.lower()
+        )
+
+    async def test_synthetic_tool_message_is_idempotent(self, agent):
+        # Defensive: if the controller loop happened to append the
+        # tool message before the interrupt-finalize task ran, we
+        # must NOT append a duplicate (the next LLM call would have
+        # two tool messages for one tool_call id, which most providers
+        # also reject).
+        agent.controller.conversation.append(
+            "assistant",
+            "",
+            tool_calls=[
+                {
+                    "id": "call_double",
+                    "type": "function",
+                    "function": {"name": "bash", "arguments": "{}"},
+                }
+            ],
+        )
+        agent.controller.conversation.append(
+            "tool",
+            "already-here",
+            tool_call_id="call_double",
+            name="bash",
+        )
+        agent._register_direct_job(
+            "bash_double", kind="tool", name="bash", tool_call_id="call_double"
+        )
+
+        async def runner():
+            raise asyncio.CancelledError()
+
+        task = asyncio.create_task(runner())
+        h = BackgroundifyHandle(job_id="bash_double", task=task)
+        agent._active_handles["bash_double"] = h
+        try:
+            await task
+        except (asyncio.CancelledError, Exception):
+            pass
+        await agent._finalize_interrupted_direct_job("bash_double")
+
+        msgs = agent.controller.conversation.get_messages()
+        tool_msgs = [m for m in msgs if getattr(m, "role", None) == "tool"]
+        assert len(tool_msgs) == 1
+        assert tool_msgs[0].content == "already-here"
+
+
+class TestOnBackgroundifyCompleteEdges:
+
+    async def test_jobresult_interrupted_flag(self, agent):
+        result = JobResult(job_id="x", output="", error="boom")
+        object.__setattr__(result, "interrupted", True)
+        await agent._on_backgroundify_complete("x", result)
+        captured = [env.event for env in agent._event_inbox.drain_all()]
+        assert len(captured) == 1
+        assert captured[0].context.get("interrupted") is True
+        assert captured[0].context.get("final_state") == "interrupted"
+
+    async def test_jobresult_cancelled_flag(self, agent):
+        result = JobResult(job_id="x", output="ok")
+        object.__setattr__(result, "cancelled", True)
+        await agent._on_backgroundify_complete("x", result)
+        captured = [env.event for env in agent._event_inbox.drain_all()]
+        assert len(captured) == 1
+        assert captured[0].context.get("cancelled") is True
+
+
+class TestStartToolAsync:
+
+    async def test_unknown_tool_returns_error_job(self, agent):
+        from kohakuterrarium.core.jobs.executor import Executor
+
+        agent.executor = Executor()
+        evt = ToolCallEvent(name="ghost", args={}, raw="")
+        job_id, task, is_direct = await agent._start_tool_async(evt)
+        assert job_id.startswith("ghost_")
+        assert is_direct is True
+        result = await task
+        assert result.error
+
+
+class TestEmitDirectCompletionRecordTermination:
+
+    def test_termination_checker_records_tool_result(self, agent):
+        from kohakuterrarium.core.termination import (
+            TerminationChecker,
+            TerminationConfig,
+        )
+
+        agent._termination_checker = TerminationChecker(TerminationConfig(max_turns=10))
+        agent._register_direct_job("bash_x", kind="tool", name="bash")
+        result = JobResult(job_id="bash_x", output="ok", exit_code=0)
+        agent._emit_direct_completion_activity("bash_x", result)
+        # Checker has the result recorded.
+        assert agent._termination_checker._recent_tool_results
+
+
+class TestPR3PromotionInterrupt:
+
+    async def test_interrupt_keeps_promoted_slot_closed(self, agent):
+        """Interrupting the turn after a promotion leaves the closed slot
+        closed: the promoted job keeps running and its result later
+        arrives via _on_bg_complete, unpaired."""
+        agent.controller.conversation.append(
+            "assistant", "", tool_calls=[{"id": "call_1"}]
+        )
+        agent._register_direct_job(
+            "bash_x", kind="tool", name="bash", tool_call_id="call_1"
+        )
+        agent._handle_promotion(
+            "bash_x",
+            agent.controller,
+            tool_call_ids={"bash_x": "call_1"},
+            native_mode=True,
+        )
+        assert agent.controller.conversation.unanswered_tool_call("call_1") is None
+
+        # Interrupt: non-promoted handles get cancelled, promoted survive.
+        release = asyncio.Event()
+
+        async def finish():
+            await release.wait()
+            return JobResult(job_id="bash_x", output="late result")
+
+        task = asyncio.create_task(finish())
+        handle = BackgroundifyHandle(task, job_id="bash_x")
+        assert handle.promote()
+        agent._active_handles["bash_x"] = handle
+        agent._cancel_handles({"bash_x": handle})
+        assert not task.cancelled(), "promoted job must survive the interrupt"
+
+        # The late completion goes through the bg path, unpaired.
+        release.set()
+        result = await task
+        assert (
+            agent.controller.conversation.owes_tool_response("call_1", None) is False
+            or agent.controller.conversation.unanswered_tool_call("call_1") is None
+        )
+        assert result.output == "late result"

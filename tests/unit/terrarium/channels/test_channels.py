@@ -7,6 +7,11 @@ from kohakuterrarium.core.environment import Environment
 from kohakuterrarium.terrarium.channels import channels as channels_mod
 from kohakuterrarium.terrarium.graph.topology import ChannelInfo
 
+
+class _WeakRefable:
+    """Plain class that allows weakref (SimpleNamespace doesn't)."""
+
+
 # ── _ensure_channel_persistence ───────────────────────────────
 
 
@@ -28,6 +33,17 @@ class TestEnsureChannelPersistence:
         channels_mod._ensure_channel_persistence(ch, _FakeEngine(), "g1")
         channels_mod._ensure_channel_persistence(ch, _FakeEngine(), "g2")
         assert ch._terrarium_graph_id == "g2"
+
+
+class TestRegisterEngineHandle:
+
+    def test_registers_weakref(self):
+        env = Environment(env_id="env-1")
+        engine = _WeakRefable()
+        channels_mod.register_engine_handle(env, engine)
+        ref = env.get(channels_mod.TERRARIUM_ENGINE_KEY)
+        assert callable(ref)
+        assert ref() is engine
 
 
 # ── inject_channel_trigger ────────────────────────────────────
@@ -72,6 +88,29 @@ class TestInjectChannelTrigger:
         assert tid == tid2
         assert agent.trigger_manager._triggers[tid] is not first_trigger
 
+    def test_remove_when_absent_returns_false(self):
+        agent = _FakeAgent()
+        out = channels_mod.remove_channel_trigger(
+            agent, subscriber_id="alice", channel_name="chat"
+        )
+        assert out is False
+
+    def test_remove_after_inject(self):
+        env = Environment(env_id="e")
+        info = ChannelInfo(name="chat")
+        channels_mod.register_channel_in_environment(env.shared_channels, info)
+        agent = _FakeAgent()
+        channels_mod.inject_channel_trigger(
+            agent,
+            subscriber_id="alice",
+            channel_name="chat",
+            registry=env.shared_channels,
+        )
+        out = channels_mod.remove_channel_trigger(
+            agent, subscriber_id="alice", channel_name="chat"
+        )
+        assert out is True
+
 
 # ── restore_listen_triggers ───────────────────────────────────
 
@@ -106,3 +145,9 @@ class TestRestoreListenTriggers:
         # A live trigger is kept, not torn down and re-subscribed.
         assert triggers["channel_bob_chat"] is live
         assert triggers["channel_bob_ops"].ignore_sender_id == "bob_1"
+
+    def test_skips_channels_missing_from_the_environment(self):
+        env = Environment(env_id="e")
+        creature = _listening_creature(env, "gone")
+        assert channels_mod.restore_listen_triggers(creature) == []
+        assert creature.agent.trigger_manager._triggers == {}

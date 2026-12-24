@@ -24,6 +24,9 @@ class TestStamp:
         evt.context[PENDING_ID_KEY] = "chosen"
         assert stamp_pending_id(evt) == "chosen"
 
+    def test_pending_id_of_unstamped_is_none(self):
+        assert pending_id_of(create_user_input_event("hi")) is None
+
 
 class TestEditCancel:
     def _buffered(self, text):
@@ -42,6 +45,12 @@ class TestEditCancel:
         buffer = [evt]
         assert edit_pending(buffer, "ghost", "x") is False
         assert buffer[0].content == "original"
+
+    def test_cancel_removes_matching_event(self):
+        evt, pid = self._buffered("drop me")
+        buffer = [evt]
+        assert cancel_pending(buffer, pid) is True
+        assert buffer == []
 
     def test_cancel_unknown_id_is_noop(self):
         evt, _ = self._buffered("keep me")

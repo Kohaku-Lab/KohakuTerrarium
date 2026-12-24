@@ -44,6 +44,8 @@ from tests.helpers.two_job_protocol import (
     exercise_two_job_trace,
     successors as two_job_successors,
 )
+from tests.helpers.history_protocol import transition_cover
+from tests.helpers.two_job_protocol import transition_cover as two_job_transition_cover
 
 
 @pytest.mark.parametrize("pending,error", [(True, None), (False, "failed")])
@@ -576,6 +578,27 @@ async def test_two_job_mid_turn_fold(tmp_path, monkeypatch, first, cancel_second
     await exercise_mid_turn_fold(tmp_path, monkeypatch, first, cancel_second)
 
 
+def test_two_job_model_graph():
+    states, edges, traces = two_job_transition_cover()
+    visited, exercised = {TwoJobState()}, set()
+    for trace in traces:
+        state = TwoJobState()
+        for action in trace:
+            target = two_job_successors(state)[action]
+            exercised.add((state, action, target))
+            visited.add(target)
+            state = target
+    assert len(visited) == 76 and len(edges) == 88 and len(traces) == 29
+    assert visited == states
+    assert exercised == edges
+    assert any(state.may_switch for state in states)
+    assert any(
+        state.consuming and any(j.phase == "running" for j in state.jobs)
+        for state in states
+    )
+    assert any(len(state.consuming) == 2 for state in states)
+
+
 @pytest.mark.parametrize(
     "trace",
     [
@@ -585,6 +608,41 @@ async def test_two_job_mid_turn_fold(tmp_path, monkeypatch, first, cancel_second
 )
 async def test_two_job_model_conformance(tmp_path, monkeypatch, trace):
     await exercise_two_job_trace(tmp_path, monkeypatch, trace)
+
+
+@pytest.mark.parametrize("launch", ["declared", "requested", "promoted"])
+def test_history_model_graph_has_complete_transition_witnesses(launch):
+    states, edges, traces = transition_cover(launch)
+    visited, exercised = {HistoryState()}, set()
+    for trace in traces:
+        state = HistoryState()
+        for action in trace:
+            target = successors(state, launch)[action]
+            exercised.add((state, action, target))
+            visited.add(target)
+            state = target
+    assert visited == states
+    assert exercised == edges
+    assert {state.compact for state in states} == {
+        "idle",
+        "summarizing",
+        "flushing",
+        "complete",
+        "skipped",
+    }
+    assert {state.job for state in states} == {
+        "running",
+        "cancelling",
+        "queued",
+        "consuming",
+        "settled",
+    } | ({"handoff"} if launch != "declared" else set())
+    assert any(state.may_switch for state in states)
+    assert any(
+        state.compact == "flushing" and state.job == "settled" and not state.may_switch
+        for state in states
+    )
+    assert transition_cover(launch)[2] == traces
 
 
 @pytest.mark.parametrize(

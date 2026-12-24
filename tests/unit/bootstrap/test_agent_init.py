@@ -23,6 +23,8 @@ from kohakuterrarium.core.jobs.executor import Executor
 from kohakuterrarium.core.registry import Registry
 from kohakuterrarium.core.session import Session
 from kohakuterrarium.parsing.format import BRACKET_FORMAT, XML_FORMAT
+from kohakuterrarium.modules.output.router.router import OutputRouter
+from kohakuterrarium.testing.output import OutputRecorder
 
 pytestmark = pytest.mark.usefixtures("native_image_gen")
 
@@ -74,6 +76,13 @@ class TestDropUnsupportedProviderNativeTools:
         AgentInitMixin._drop_unsupported_provider_native_tools(fake)
         # codex IS in image_gen.provider_support → tool stays.
         assert "image_gen" in registry.list_tools()
+
+    def test_non_native_tools_untouched_when_no_provider(self):
+        registry = Registry()
+        registry.register_tool(get_builtin_tool("bash"))
+        fake = SimpleNamespace(registry=registry, llm=None)
+        AgentInitMixin._drop_unsupported_provider_native_tools(fake)
+        assert "bash" in registry.list_tools()
 
 
 # ── _auto_inject_provider_native_tools ──────────────────────────
@@ -245,6 +254,12 @@ def _agent_with_slash_result(result, output_router=None):
 
 class TestPrepareInjectedInput:
 
+    async def test_slash_command_with_no_result_returns_original(self):
+        # Slash dispatcher returns None → original text flows through.
+        fake = _agent_with_slash_result(None)
+        result = await AgentInitMixin._prepare_injected_input(fake, "/unknown", "src")
+        assert result == "/unknown"
+
     async def test_slash_command_error_notifies_and_returns_none(self):
         from kohakuterrarium.modules.user_command.base import UserCommandResult
 
@@ -414,6 +429,14 @@ class TestInitController:
         assert "## Available Functions" not in prompt
         assert agent._controller_config.tool_doc_mode == "standard"
 
+    def test_create_controller_carries_output_router(self):
+        router = OutputRouter(default_output=OutputRecorder())
+        agent = self._agent(output_router=router)
+        AgentInitMixin._init_controller(agent)
+        fresh = AgentInitMixin._create_controller(agent)
+        # A freshly-created controller inherits the agent's output router.
+        assert fresh.output_router is router
+
 
 # ── _init_user_commands ─────────────────────────────────────────
 
@@ -547,6 +570,44 @@ class TestUserCommandAggregation:
 
 
 class TestInitExecutor:
+
+    def test_wires_executor_session_and_working_dir(self):
+        registry = Registry()
+        registry.register_tool(get_builtin_tool("bash"))
+        cfg = AgentConfig(name="exec-agent")
+        fake = SimpleNamespace(
+            registry=registry,
+            _background_mover=lambda job_id: None,
+            config=cfg,
+            _explicit_session=None,
+            _explicit_pwd=None,
+        )
+        AgentInitMixin._init_executor(fake)
+        # Executor created, tool mirrored, session derived from config name.
+        assert isinstance(fake.executor, Executor)
+        assert fake.executor.get_tool("bash") is not None
+        assert fake.session.key == "exec-agent"
+        assert fake.executor._agent_name == "exec-agent"
+        # Working dir defaults to process cwd when no explicit pwd given.
+        assert fake.executor._working_dir == Path.cwd()
+        # Backward-compat accessors point at the session's state.
+        assert fake.channel_registry is fake.session.channels
+        assert fake.scratchpad is fake.session.scratchpad
+
+    def test_explicit_pwd_resolved_onto_executor(self, tmp_path):
+        registry = Registry()
+        cfg = AgentConfig(name="a")
+        fake = SimpleNamespace(
+            registry=registry,
+            _background_mover=lambda job_id: None,
+            config=cfg,
+            _explicit_session=None,
+            _explicit_pwd=str(tmp_path),
+        )
+        AgentInitMixin._init_executor(fake)
+        # Explicit pwd from API/config wins over process cwd.
+        assert fake.executor._working_dir == tmp_path.resolve()
+
     def test_memory_path_resolved_from_agent_path(self, tmp_path):
         registry = Registry()
         cfg = AgentConfig(name="a", agent_path=tmp_path)
@@ -576,6 +637,18 @@ class TestInitExecutor:
         AgentInitMixin._init_executor(fake)
         # The injected session is used verbatim, not re-derived.
         assert fake.session is explicit
+
+
+class TestEnsureSkillToolRegistered:
+
+    def test_idempotent_when_already_registered(self):
+        registry = Registry()
+        first = get_builtin_tool("skill")
+        registry.register_tool(first)
+        fake = SimpleNamespace(registry=registry, executor=None)
+        AgentInitMixin._ensure_skill_tool_registered(fake)
+        # Already present → not replaced.
+        assert registry.get_tool("skill") is first
 
 
 class TestInitRegistry:

@@ -9,9 +9,27 @@ from kohakuterrarium.core.memory.model import CREATURE, KEPT
 from kohakuterrarium.core.scratchpad import Scratchpad
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.terrarium.creature import memory
+from kohakuterrarium.core.memory.model import USER
 
 
 class TestScratchpad:
+
+    def test_scratchpad_reads(self):
+        ag = SimpleNamespace(scratchpad=Scratchpad())
+        ag.scratchpad.set("k", "v")
+        assert memory.agent_scratchpad(ag) == {"k": "v"}
+
+    def test_patch_set_and_delete(self):
+        ag = SimpleNamespace(scratchpad=Scratchpad())
+        ag.scratchpad.set("old", "x")
+        out = memory.agent_patch_scratchpad(ag, {"new": "v", "old": None})
+        assert out == {"new": "v"}
+        assert ag.scratchpad.notes.get("new").by == USER
+
+    def test_patch_reserved_key_raises(self):
+        ag = SimpleNamespace(scratchpad=Scratchpad())
+        with pytest.raises(ValueError, match="Reserved"):
+            memory.agent_patch_scratchpad(ag, {"__reserved__": "x"})
 
     def test_patch_persists_snapshot_to_session_store(self, tmp_path):
         """A patch is in the file at once: no turn may follow that saves it."""
@@ -50,6 +68,15 @@ def agent():
 
 
 class TestMemory:
+
+    async def test_the_newest_note_is_first(self, agent):
+        for name in ("a", "b", "a"):
+            await memory.agent_change_memory(agent, name, name * 2)
+        notes = memory.agent_memory(agent)["notes"]
+        assert [(n["name"], n["text"], n["by"]) for n in notes] == [
+            ("a", "aa", USER),
+            ("b", "bb", USER),
+        ]
 
     async def test_a_note_changed_meanwhile_is_kept_and_returned(self, agent):
         notes = agent.scratchpad.notes

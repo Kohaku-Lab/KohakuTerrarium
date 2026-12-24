@@ -135,6 +135,18 @@ class TestInitialPrompt:
 
 class TestRendererChanges:
 
+    async def test_attach_while_idle_refreshes_at_once(self, tmp_path):
+        agent, feed = await _agent(tmp_path)
+        feed.set({"kt.app": 1})
+        prompt = agent.get_system_prompt()
+        assert "`canvas`" in prompt and "APP-GUIDANCE-MARKER" in prompt
+
+    async def test_detach_removes_the_tool_again(self, tmp_path):
+        agent, feed = await _agent(tmp_path)
+        feed.set({"kt.app": 1})
+        feed.set({})
+        assert "canvas" not in agent.get_system_prompt()
+
     async def test_change_during_a_turn_waits_for_the_next_request(self, tmp_path):
         agent, feed = await _agent(tmp_path)
         await agent._processing_lock.acquire()

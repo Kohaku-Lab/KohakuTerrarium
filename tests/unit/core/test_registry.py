@@ -3,6 +3,7 @@
 from kohakuterrarium.core.registry import Registry
 from kohakuterrarium.modules.tool.base import ExecutionMode, ToolResult
 from kohakuterrarium.modules.tool.origin import ToolOrigin
+from kohakuterrarium.modules.tool.origin import BUILTIN_ORIGIN
 
 # ── helpers ──────────────────────────────────────────────────────
 
@@ -41,11 +42,32 @@ class TestRegistryTools:
         r.register_tool(_FakeTool(name="x", desc="two"))
         assert r.get_tool_info("x").description == "two"
 
+    def test_unregister_existing(self):
+        r = Registry()
+        r.register_tool(_FakeTool(name="x"))
+        assert r.unregister_tool("x") is True
+        assert r.get_tool("x") is None
+        assert r.get_tool_info("x") is None
+
+    def test_unregister_absent_returns_false(self):
+        r = Registry()
+        assert r.unregister_tool("ghost") is False
+
 
 # ── Registry — clear ─────────────────────────────────────────────
 
 
 class TestToolOrigins:
+
+    def test_origin_defaults_to_builtin(self):
+        r = Registry()
+        r.register_tool(_FakeTool(name="read"))
+        assert r.get_origin("read") == BUILTIN_ORIGIN
+
+    def test_explicit_origin_is_stored(self):
+        r = Registry()
+        r.register_tool(_FakeTool(name="lab"), origin=ToolOrigin("mcp", "lab"))
+        assert r.get_origin("lab").label == "mcp:lab"
 
     def test_reregistering_replaces_the_origin(self):
         r = Registry()
@@ -81,6 +103,28 @@ class TestToolEnabled:
         assert r.disabled_tools == frozenset({"t"})
         r.register_tool(_FakeTool(name="t"))
         assert r.is_tool_enabled("t") is False
+
+    def test_disabled_tools_is_a_snapshot(self):
+        r = Registry()
+        r.set_tool_enabled("t", False)
+        view = r.disabled_tools
+        r.set_tool_enabled("t", True)
+        assert view == frozenset({"t"})
+        assert r.disabled_tools == frozenset()
+
+
+class TestClear:
+
+    def test_clear_resets_everything(self):
+        r = Registry()
+        r.register_tool(_FakeTool(name="t"), origin=ToolOrigin("runtime"))
+        r.set_tool_enabled("t", False)
+        r.register_subagent("s", object())
+        r.clear()
+        assert r.list_tools() == []
+        assert r.list_subagents() == []
+        assert r.get_origin("t") is None
+        assert r.disabled_tools == frozenset()
 
 
 # NOTE: the module-level global registry + its ``@tool`` / ``@command``

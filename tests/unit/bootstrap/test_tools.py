@@ -19,6 +19,7 @@ from kohakuterrarium.core.registry import Registry
 from kohakuterrarium.errors import ConfigError
 from kohakuterrarium.modules.tool.origin import ToolOrigin
 from kohakuterrarium.packages import locations as loc_mod
+from kohakuterrarium.bootstrap.tools import _coerce_tool_config_value
 
 # ── create_tool: builtin ────────────────────────────────────────
 
@@ -34,6 +35,28 @@ class TestCreateToolBuiltin:
         cfg = ToolConfigItem(name="image_gen", options={"request_replay": "maybe"})
         with pytest.raises(ConfigError, match="request_replay"):
             create_tool(cfg, None, strict=True)
+
+    def test_invalid_max_output_returns_none(self):
+        cfg = ToolConfigItem(
+            name="bash",
+            type="builtin",
+            options={"max_output": "not-a-number"},
+        )
+        assert create_tool(cfg, loader=None) is None
+
+    def test_builtin_with_valid_options(self):
+        cfg = ToolConfigItem(
+            name="bash",
+            type="builtin",
+            options={"max_output": 1024, "timeout": 30.0},
+        )
+        tool = create_tool(cfg, loader=None)
+        # bash is a real builtin — it MUST resolve, and the coerced options
+        # MUST land on the tool's config.
+        assert tool is not None
+        assert tool.tool_name == "bash"
+        assert tool.config.max_output == 1024
+        assert tool.config.timeout == 30.0
 
     def test_lenient_web_search_keeps_unavailable_config_editable(self, monkeypatch):
         monkeypatch.setattr(missing, "has_api_key", lambda provider: False)
@@ -136,6 +159,20 @@ class TestInitTools:
         tool = registry.get_tool("canvas")
         assert tool.requires_renderers == frozenset()
         assert tool.max_document_bytes == 7 * 1024
+
+    def test_skips_failed_tools(self):
+        cfg = AgentConfig(
+            name="a",
+            tools=[
+                ToolConfigItem(name="definitely_no_tool", type="builtin"),
+                ToolConfigItem(name="bash", type="builtin"),
+            ],
+        )
+        reg = Registry()
+        init_tools(cfg, reg, loader=None)
+        # The unknown one was skipped without crashing (lenient default
+        # of the bare factory — Agent construction passes strict=True).
+        assert "definitely_no_tool" not in reg.list_tools()
 
     def test_registered_tools_carry_their_config_origin(self, tmp_path):
         custom = tmp_path / "custom"
@@ -247,6 +284,13 @@ class TestConfigToolOrigin:
 class TestStrictMode:
     """E4: strict raises ConfigError instead of warn-skipping."""
 
+    def test_invalid_config_value_raises(self):
+        from kohakuterrarium.errors import ConfigError
+
+        cfg = ToolConfigItem(name="bash", type="builtin", options={"timeout": "soon"})
+        with pytest.raises(ConfigError, match="Invalid config value"):
+            create_tool(cfg, loader=None, strict=True)
+
     @pytest.mark.parametrize(
         "entry,says",
         [
@@ -270,3 +314,28 @@ class TestStrictMode:
         item = ToolConfigItem(name="web_search", options={"backend": "deepseek"})
         with pytest.raises(ConfigError, match="DeepSeek API key"):
             create_tool(item, loader=None, strict=True)
+
+
+class TestCoerceToolConfigValue:
+
+    def test_max_output_int(self):
+        assert _coerce_tool_config_value("max_output", "100") == 100
+
+    def test_max_output_invalid_raises(self):
+        with pytest.raises(ValueError, match="integer"):
+            _coerce_tool_config_value("max_output", "xx")
+
+    def test_max_output_negative_raises(self):
+        with pytest.raises(ValueError, match=">= 0"):
+            _coerce_tool_config_value("max_output", -1)
+
+    def test_timeout_float(self):
+        assert _coerce_tool_config_value("timeout", "5.5") == 5.5
+
+    def test_timeout_invalid_raises(self):
+        with pytest.raises(ValueError, match="numeric"):
+            _coerce_tool_config_value("timeout", "x")
+
+    def test_timeout_negative_raises(self):
+        with pytest.raises(ValueError, match=">= 0"):
+            _coerce_tool_config_value("timeout", -1.0)

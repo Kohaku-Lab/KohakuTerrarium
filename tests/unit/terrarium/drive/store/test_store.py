@@ -182,6 +182,17 @@ class TestSchemaVersionEnforcement:
         finally:
             repo2.close_blocking()
 
+    async def test_current_schema_version_opens(self, tmp_path):
+        path = tmp_path / "d.sqlite"
+        repo = _open(path)
+        record = await repo.create_drive(_req(), actor=WORKER, graph_id="g1")
+        repo.close_blocking()
+        repo2 = _open(path, id_start=100)
+        try:
+            assert await repo2.get(record.drive_id) is not None
+        finally:
+            repo2.close_blocking()
+
     async def test_future_schema_not_mutated_before_rejection(self, tmp_path):
         # R1-14: validation runs READ-ONLY before any mutation, so a rejected
         # future-version store is not flipped to WAL (nor otherwise touched).
@@ -356,6 +367,39 @@ class TestConcurrency:
             repo.close_blocking()
 
 
+class TestLazyTables:
+
+    async def test_opens_file_without_drive_tables(self, tmp_path):
+        path = tmp_path / "legacy.sqlite"
+        # simulate a pre-existing session file: real tables, NO drive_* tables.
+        conn = sqlite3.connect(str(path))
+        conn.execute("CREATE TABLE legacy (k TEXT)")
+        conn.execute("INSERT INTO legacy VALUES ('keep-me')")
+        conn.commit()
+        conn.close()
+
+        repo = _open(path)
+        try:
+            rec = await repo.create_drive(_req(), actor=WORKER, graph_id="g1")
+            assert rec.revision == 1
+        finally:
+            repo.close_blocking()
+
+        # the pre-existing table is untouched alongside the new drive_* tables.
+        conn = sqlite3.connect(str(path))
+        try:
+            assert conn.execute("SELECT k FROM legacy").fetchone()[0] == "keep-me"
+            names = {
+                r[0]
+                for r in conn.execute(
+                    "SELECT name FROM sqlite_master WHERE type='table'"
+                ).fetchall()
+            }
+            assert {"drives", "drive_audit", "drive_outbox"} <= names
+        finally:
+            conn.close()
+
+
 # ── SessionStore attach seam (terrarium -> session, never up) ──────
 
 
@@ -489,6 +533,23 @@ class TestAttachToSessionStore:
         finally:
             store2.close()
 
+    async def test_attach_old_file_without_drive_tables(self, tmp_path):
+        # A session created before Drives existed gains the sidecar tables on
+        # first attach (additive; no session format bump).
+        path = tmp_path / "old.kohakutr"
+        s = SessionStore(path)
+        s.init_meta("sid", "agent", "cfg.yaml", str(tmp_path), ["w"])
+        s.close()  # never touched the Drive runtime
+
+        s2 = SessionStore(path)
+        try:
+            rec = await open_session_drive_repository(s2).create_drive(
+                _req(), actor=WORKER, graph_id="g1"
+            )
+            assert rec.revision == 1
+        finally:
+            s2.close()
+
 
 # ── concurrent legacy-migration race (R1-14) ──────────────────────
 
@@ -606,6 +667,33 @@ class TestMigrationLockOwnership:
             assert holder.held is True
         finally:
             holder.release()
+
+    def test_migration_lock_release_does_not_unlink(self, tmp_path):
+        # No unlink on release → no unlink-based takeover to race. The OS lock, not
+        # the file's existence, is the token, so a leftover file is harmless. (The
+        # old release unlinked its own token, the race window (a) exploited.)
+        from kohakuterrarium.terrarium.drive.store import migration as sm
+
+        sidecar = str(tmp_path / "s.kohakutr.drives")
+        lock_path = Path(sidecar + ".migrate-lock")
+        with sm._migration_lock(sidecar) as acquired:
+            assert acquired is True
+            assert lock_path.exists()
+        assert lock_path.exists()  # released the OS lock but kept the file
+
+    def test_freed_lock_is_reacquired(self, tmp_path):
+        # Handle close frees the OS lock so a subsequent acquirer succeeds on the
+        # leftover file (no unlink needed).
+        from kohakuterrarium.terrarium.drive.store import migration as sm
+        from kohakuterrarium.utils.file.lock import FileLock
+
+        sidecar = str(tmp_path / "s.kohakutr.drives")  # no sidecar → not complete
+        lock_path = Path(sidecar + ".migrate-lock")
+        holder = FileLock(lock_path)
+        holder.acquire()
+        holder.release()  # holder gone; OS lock freed, file left behind
+        with sm._migration_lock(sidecar) as acquired:
+            assert acquired is True  # the freed lock was reacquired in place
 
     def test_os_lock_released_on_holder_process_death(self, tmp_path):
         # The OS-backed guarantee: a lock held by a PROCESS is freed by the kernel
@@ -901,6 +989,12 @@ class TestFileHandleRelease:
         moved = str(path) + ".moved"
         os.replace(str(path), moved)
         assert os.path.exists(moved)
+
+    async def test_close_idempotent(self, tmp_path):
+        repo = _open(tmp_path / "d.sqlite")
+        await repo.create_drive(_req(), actor=WORKER, graph_id="g1")
+        repo.close_blocking()
+        repo.close_blocking()  # second close is a no-op
 
 
 class TestClosedRepositoryFailsTyped:

@@ -15,6 +15,11 @@ from kohakuterrarium.terrarium.creature.host import (
     Creature,
 )
 from kohakuterrarium.testing.terrarium import _FakeAgent
+import asyncio
+from pathlib import Path
+import pytest
+from kohakuterrarium.terrarium.creature import host as ch_mod
+from kohakuterrarium.terrarium.creature.host import _safe_creature_id, build_creature
 
 # ── get_status branches ───────────────────────────────────────
 
@@ -72,6 +77,15 @@ class TestGetStatusBranches:
         out = c.get_status()
         assert out["llm_name"] == ""
 
+    def test_status_profile_data_with_api_key_env(self):
+        agent = _FakeAgent()
+        agent.llm.api_key_env = "OPENAI_API_KEY"
+        agent.llm.base_url = "https://api.example.com"
+        c = Creature(creature_id="c", name="alice", agent=agent)
+        out = c.get_status()
+        # Just confirm it doesn't crash and returns provider info.
+        assert "provider" in out
+
     def test_status_with_compact_manager(self):
         agent = _FakeAgent()
         agent.compact_manager = SimpleNamespace(
@@ -126,3 +140,88 @@ class TestGetStatusBranches:
         out = Creature(creature_id="c", name="alice", agent=agent).get_status()
         assert out["token_usage"]["total"] == 172
         assert out["context_tokens"] == 0
+
+
+class TestReapInputTask:
+
+    async def test_raises_inside_wait_swallowed(self):
+        c = Creature(creature_id="c", name="alice", agent=_FakeAgent())
+
+        async def _coro():
+            await asyncio.sleep(0)
+            raise RuntimeError("oops")
+
+        task = asyncio.create_task(_coro())
+        c._input_task = task
+        await c._reap_input_task()
+        assert c._input_task is None
+
+
+class TestChatQueueDrain:
+
+    async def test_chat_pipe_clears_stale_chunks(self):
+        agent = _FakeAgent(responses=["new"])
+        c = Creature(creature_id="c", name="alice", agent=agent)
+        c._ensure_chat_pipe()
+        # Pre-populate the queue with stale data.
+        c._output_queue.put_nowait("stale-1")
+        c._output_queue.put_nowait("stale-2")
+        chunks = []
+        async for chunk in c.chat("hi"):
+            chunks.append(chunk)
+        assert "stale-1" not in chunks
+        assert "new" in chunks
+
+
+class TestSafeCreatureId:
+
+    def test_special_chars_sanitised(self):
+        out = _safe_creature_id("a/b c")
+        assert "/" not in out
+        assert " " not in out
+
+
+class TestBuildCreatureDispatch:
+
+    def test_unsupported_type_raises(self):
+        with pytest.raises(TypeError, match="unsupported config type"):
+            build_creature(42)  # type: ignore[arg-type]
+
+    def test_creature_config_path(self, monkeypatch):
+        from kohakuterrarium.terrarium.config import CreatureConfig
+
+        def _agent_ctor(
+            cfg,
+            input_module=None,
+            output_module=None,
+            session=None,
+            environment=None,
+            llm=None,
+            pwd=None,
+            strict=True,
+            tools=None,
+            plugins=None,
+        ):
+            a = _FakeAgent(name=cfg.name)
+            a.config = SimpleNamespace(name=cfg.name)
+            a.input = input_module
+            return a
+
+        from kohakuterrarium.core.config.types import AgentConfig
+
+        monkeypatch.setattr(ch_mod, "Agent", _agent_ctor)
+        monkeypatch.setattr(
+            ch_mod,
+            "build_agent_config",
+            lambda data, base_dir, **_: AgentConfig(name="bob", system_prompt="x"),
+        )
+        cfg = CreatureConfig(
+            name="bob",
+            config_data={"name": "bob"},
+            base_dir=Path("."),
+            listen_channels=["chat"],
+            send_channels=["report"],
+        )
+        out = build_creature(cfg)
+        assert out.listen_channels == ["chat"]
+        assert out.send_channels == ["report"]

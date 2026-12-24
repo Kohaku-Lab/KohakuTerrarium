@@ -179,3 +179,28 @@ class TestRuntimeGraphPromptLoop:
             prompt._do_refresh("alice")
         finally:
             await t.shutdown()
+
+    async def test_section_renders_channel_descriptions(self):
+        """``build_runtime_graph_section`` renders each listen/send
+        channel with its topology description."""
+        t = await (
+            TestTerrariumBuilder()
+            .with_creature("alice")
+            .with_creature("bob")
+            .with_channel("chat", description="team chat")
+            .with_connection("alice", "bob", channel="chat")
+            .build()
+        )
+        try:
+            # alice sends on "chat", bob listens — both carry the edge.
+            alice = t.get_creature("alice")
+            bob = t.get_creature("bob")
+            alice_section = rp.build_runtime_graph_section(t, alice)
+            bob_section = rp.build_runtime_graph_section(t, bob)
+            # The channel description shows up in the rendered block.
+            assert "team chat" in alice_section + bob_section
+            # alice's section shows the send channel, bob's the listen.
+            assert "chat" in alice_section
+            assert "chat" in bob_section
+        finally:
+            await t.shutdown()

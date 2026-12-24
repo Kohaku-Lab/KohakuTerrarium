@@ -107,3 +107,60 @@ def test_named_outputs_are_made_beside_the_default_one():
     default, named = create_output(config, None, loader=None)
     assert isinstance(named["discord"], StdoutOutput)
     assert named["discord"] is not default
+
+
+class TestCreateInputOverride:
+
+    def test_explicit_override_returned(self):
+        override = CLIInput(prompt="x")
+        cfg = AgentConfig(name="a", input=InputConfig(type="cli"))
+        out = create_input(cfg, override, loader=None)
+        assert out is override
+
+
+class TestCreateOutputOverride:
+
+    def test_override_used(self):
+        out_override = StdoutOutput()
+        cfg = AgentConfig(name="a", output=OutputConfig(type="stdout"))
+        default_out, named = create_output(cfg, out_override, loader=None)
+        assert default_out is out_override
+
+
+class TestCreateInputTuiSessionKey:
+
+    def test_tui_input_gets_session_key_from_config(self, monkeypatch):
+        # TUI input must receive the agent's session key in its options.
+        captured = {}
+
+        def fake_builtin(input_type, options):
+            captured.update(options)
+            return CLIInput(prompt="x")
+
+        monkeypatch.setattr(io_mod, "create_builtin_input", fake_builtin)
+        monkeypatch.setattr(io_mod, "is_builtin_input", lambda t: t == "tui")
+        cfg = AgentConfig(
+            name="agentX",
+            input=InputConfig(type="tui"),
+            session_key="sess-9",
+        )
+        create_input(cfg, None, loader=None)
+        assert captured["session_key"] == "sess-9"
+
+
+class TestCreateOutputTuiSessionKey:
+
+    def test_tui_output_gets_session_key(self, monkeypatch):
+        captured = {}
+
+        def fake_builtin(output_type, options):
+            captured.update(options)
+            return StdoutOutput()
+
+        monkeypatch.setattr(io_mod, "create_builtin_output", fake_builtin)
+        monkeypatch.setattr(io_mod, "is_builtin_output", lambda t: t == "tui")
+        cfg = AgentConfig(
+            name="a", output=OutputConfig(type="tui"), session_key="s-out"
+        )
+        create_output(cfg, None, loader=None)
+        assert captured["session_key"] == "s-out"

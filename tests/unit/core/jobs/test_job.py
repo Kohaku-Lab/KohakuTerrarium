@@ -60,6 +60,24 @@ class TestJobStatusBasics:
         assert json.loads(json.dumps(wire)) == wire
         assert status.context is context
 
+    def test_is_complete_for_terminal_states(self):
+        for st in (JobState.DONE, JobState.ERROR, JobState.CANCELLED):
+            s = JobStatus(job_id="j", job_type=JobType.TOOL, type_name="x", state=st)
+            assert s.is_complete is True
+            assert s.is_running is False
+
+    def test_is_running_only_when_running(self):
+        s = JobStatus(
+            job_id="j", job_type=JobType.TOOL, type_name="x", state=JobState.RUNNING
+        )
+        assert s.is_running is True
+        assert s.is_complete is False
+
+    def test_is_complete_false_for_pending(self):
+        s = JobStatus(job_id="j", job_type=JobType.TOOL, type_name="x")
+        assert s.is_complete is False
+        assert s.is_running is False
+
 
 class TestJobStatusDuration:
     def test_running_duration_uses_now(self):
@@ -122,8 +140,14 @@ class TestJobResult:
         assert result.success is False
         assert JobResult(job_id="normal").cancelled is False
 
+    def test_success_no_error_no_exit_code(self):
+        assert JobResult(job_id="j", output="ok").success is True
+
     def test_success_exit_zero(self):
         assert JobResult(job_id="j", output="ok", exit_code=0).success is True
+
+    def test_failure_with_error(self):
+        assert JobResult(job_id="j", error="boom").success is False
 
     def test_failure_nonzero_exit(self):
         assert JobResult(job_id="j", output="x", exit_code=1).success is False
@@ -163,6 +187,21 @@ class TestJobStoreUpdate:
         assert out.state is JobState.DONE
         assert out.end_time is not None
         assert out.end_time >= before
+
+    def test_update_state_sets_end_time_on_error(self, store):
+        s = _make_status("j", JobState.RUNNING)
+        store.register(s)
+        out = store.update_status("j", state=JobState.ERROR)
+        assert out.end_time is not None
+
+    def test_update_state_running_keeps_end_time_none(self, store):
+        s = _make_status("j", JobState.PENDING)
+        store.register(s)
+        out = store.update_status("j", state=JobState.RUNNING)
+        assert out.end_time is None
+
+    def test_update_unknown_returns_none(self, store):
+        assert store.update_status("missing", state=JobState.DONE) is None
 
     def test_partial_update_only_changes_passed_fields(self, store):
         s = _make_status("j", JobState.RUNNING)
@@ -211,6 +250,15 @@ class TestJobStoreCleanup:
 
 class TestJobStoreFormatContext:
 
+    def test_only_running_shown_by_default(self, store):
+        store.register(_make_status("r", JobState.RUNNING))
+        store.register(_make_status("d", JobState.DONE))
+        out = store.format_context()
+        assert "Running Jobs" in out
+        assert "r" in out
+        # Completed not included unless asked.
+        assert "Recent Completed" not in out
+
     def test_running_section_carries_dont_duplicate_hint(self, store):
         # A completion arriving while siblings run reads as "the others
         # failed" without explicit guidance.
@@ -218,6 +266,10 @@ class TestJobStoreFormatContext:
         out = store.format_context()
         assert "do NOT restart or" in out.lower() or "Do NOT restart or" in out
         assert "treat them as failed" in out
+
+    def test_no_hint_without_running_jobs(self, store):
+        store.register(_make_status("d", JobState.DONE))
+        assert "treat them as failed" not in store.format_context()
 
     def test_the_list_comes_off_the_prompt_it_was_put_before(self, store):
         store.register(_make_status("r", JobState.RUNNING))
@@ -228,6 +280,12 @@ class TestJobStoreFormatContext:
         assert "Pending Jobs" in listed
         assert without_job_list(f"{listed}\n\nhello\n- one") == "hello\n- one"
         assert without_job_list(f"hello {listed}") == f"hello {listed}"
+
+    def test_pending_section_emitted(self, store):
+        store.register(_make_status("p", JobState.PENDING))
+        out = store.format_context()
+        assert "Pending Jobs" in out
+        assert "p" in out
 
     def test_include_completed_flag(self):
         store = JobStore(max_completed=10)

@@ -56,6 +56,33 @@ class TestChatStreaming:
         assert "after-1" in chunks
         assert "after-2" in chunks
 
+    async def test_chat_stops_on_none_sentinel_mid_stream(self):
+        """A ``None`` pushed into the queue mid-stream ends the
+        generator immediately — nothing after it is yielded."""
+
+        class _SentinelAgent(_StreamingAgent):
+            async def inject_input(self, message, *, source="chat"):
+                for h in self._handlers:
+                    h("first")
+                await asyncio.sleep(0.15)
+                # Push the stop sentinel while still running, then
+                # idle long enough that the generator reads the ``None``
+                # mid-loop and breaks (with an empty queue) before the
+                # "never" chunk is ever enqueued.
+                for h in self._handlers:
+                    h(None)
+                await asyncio.sleep(0.3)
+                for h in self._handlers:
+                    h("never")
+
+        agent = _SentinelAgent()
+        c = Creature(creature_id="c", name="alice", agent=agent)
+        chunks = []
+        async for chunk in c.chat("hi"):
+            chunks.append(chunk)
+        assert "first" in chunks
+        assert "never" not in chunks
+
     async def test_chat_stale_drain_handles_empty_race(self):
         """The pre-turn stale-queue drain tolerates the queue going
         empty between ``empty()`` and ``get_nowait()`` — no crash."""
@@ -99,3 +126,27 @@ class TestReapInputTaskTimeout:
         assert c._input_task is None
         await asyncio.sleep(0)
         assert task.cancelled()
+
+    async def test_timeout_cancel_then_task_raises_is_logged(self, monkeypatch):
+        """If the cancelled task surfaces a non-cancel exception while
+        being awaited, it is logged and swallowed."""
+        c = Creature(creature_id="c", name="alice", agent=_FakeAgent())
+
+        async def _raises():
+            try:
+                await asyncio.sleep(100)
+            except asyncio.CancelledError:
+                raise RuntimeError("cleanup failed") from None
+
+        task = asyncio.create_task(_raises())
+        c._input_task = task
+
+        async def _fake_wait_for(awaitable, timeout):
+            if asyncio.iscoroutine(awaitable):
+                awaitable.close()
+            raise asyncio.TimeoutError
+
+        monkeypatch.setattr(ch_mod.asyncio, "wait_for", _fake_wait_for)
+        # Must not raise — the RuntimeError is caught + logged.
+        await c._reap_input_task()
+        assert c._input_task is None

@@ -56,6 +56,15 @@ class TestListOfContentParts:
         )
         assert extract_message_text(msg) == "hello world"
 
+    def test_part_without_text_attr_excluded(self):
+        # ImagePart / AudioPart have no ``.text``; the function skips
+        # them — they have nothing to feed a text summariser.
+        class _ImagePart:
+            url = "..."
+
+        msg = SimpleNamespace(content=[SimpleNamespace(text="hi"), _ImagePart()])
+        assert extract_message_text(msg) == "hi"
+
 
 class TestListOfDictParts:
     def test_dict_with_text_key(self):
@@ -68,9 +77,20 @@ class TestListOfDictParts:
         msg = SimpleNamespace(content=[{"type": "text", "content": "alt key"}])
         assert extract_message_text(msg) == "alt key"
 
+    def test_dict_text_takes_precedence_over_content(self):
+        msg = SimpleNamespace(content=[{"text": "primary", "content": "secondary"}])
+        assert extract_message_text(msg) == "primary"
+
     def test_dict_non_string_text_ignored(self):
         # Defensive: ``text: null`` shouldn't crash.
         msg = SimpleNamespace(content=[{"type": "text", "text": None}])
+        assert extract_message_text(msg) == ""
+
+    def test_dict_without_text_or_content(self):
+        # An image-part dict has no text/content → skipped.
+        msg = SimpleNamespace(
+            content=[{"type": "image_url", "image_url": {"url": "x"}}]
+        )
         assert extract_message_text(msg) == ""
 
     def test_mixed_textparts_and_dicts_in_one_list(self):
@@ -88,6 +108,11 @@ class TestEdgeCases:
     def test_content_is_none(self):
         msg = SimpleNamespace(content=None)
         # None matches neither str nor list → empty.
+        assert extract_message_text(msg) == ""
+
+    def test_content_is_unknown_type(self):
+        # Defensive — int, bool, etc. all fall through to "".
+        msg = SimpleNamespace(content=42)
         assert extract_message_text(msg) == ""
 
 

@@ -119,10 +119,36 @@ def agent(tmp_path):
     return _FakeAgent(store)
 
 
+class TestRewindTo:
+
+    async def test_drops_messages_from_index(self, agent):
+        conv = agent.controller.conversation
+        conv.append("system", "sys")
+        conv.append("user", "u1")
+        conv.append("assistant", "a1")
+        conv.append("user", "u2")
+        await agent.rewind_to(2)
+        # Only system + u1 remain.
+        assert [m.role for m in conv.get_messages()] == ["system", "user"]
+
+
 # ── _max_branch_id_for_turn ──────────────────────────────────────
 
 
 class TestMaxBranchIdForTurn:
+
+    def test_returns_max_branch(self, agent):
+        agent._apply_user_input("first")
+        agent._emit_assistant("a1")
+        # Append another branch at the same turn.
+        agent.session_store.append_event(
+            "alice",
+            "user_message",
+            {"content": "edited"},
+            turn_index=1,
+            branch_id=2,
+        )
+        assert agent._max_branch_id_for_turn(1) == 2
 
     def test_unrelated_unreadable_row_keeps_collision_free_allocation(
         self, agent, monkeypatch
@@ -164,6 +190,58 @@ class TestMaxBranchIdForTurn:
         assert event["turn_index"] == 1
         assert event["branch_id"] == 8
         assert agent._branch_id == 8
+
+
+class TestLiveUserTurns:
+
+    def test_multiple_turns(self, agent):
+        agent._apply_user_input("u1")
+        agent._emit_assistant("a1")
+        agent._apply_user_input("u2")
+        agent._emit_assistant("a2")
+        agent._apply_user_input("u3")
+        agent._emit_assistant("a3")
+        assert agent._live_user_turns() == [1, 2, 3]
+
+
+class TestUserPositionConversion:
+
+    def test_turn_for_position(self, agent):
+        agent._apply_user_input("u1")
+        agent._emit_assistant("a1")
+        agent._apply_user_input("u2")
+        assert agent._turn_index_for_user_position(0) == 1
+        assert agent._turn_index_for_user_position(1) == 2
+
+    def test_turn_for_position_out_of_range(self, agent):
+        agent._apply_user_input("u1")
+        assert agent._turn_index_for_user_position(99) is None
+        assert agent._turn_index_for_user_position(-1) is None
+
+
+class TestResolveEditMessageIndex:
+
+    def _make_msgs(self, agent):
+        agent._apply_user_input("u1")
+        agent._emit_assistant("a1")
+        agent._apply_user_input("u2")
+        agent._emit_assistant("a2")
+        return agent.controller.conversation.get_messages()
+
+    def test_out_of_range_returns_none(self, agent):
+        msgs = self._make_msgs(agent)
+        assert agent._resolve_edit_message_index(msgs, 99) is None
+        assert agent._resolve_edit_message_index(msgs, -1) is None
+
+    def test_user_position_negative_returns_none(self, agent):
+        msgs = self._make_msgs(agent)
+        assert agent._resolve_edit_message_index(msgs, -1, user_position=-1) is None
+
+    def test_turn_index_resolves_to_user_position(self, agent):
+        msgs = self._make_msgs(agent)
+        idx = agent._resolve_edit_message_index(msgs, -1, turn_index=2)
+        # Should resolve to the second user message.
+        assert msgs[idx].content == "u2"
 
 
 # ── regenerate_last_response (tail path) ─────────────────────────
@@ -295,6 +373,14 @@ class TestRegenerateLastResponse:
         assert canonical["content"] == user.content == "selected original"
         assert user.metadata["event_id"] == canonical["event_id"]
         assert (canonical["turn_index"], canonical["branch_id"]) == (1, 3)
+
+    async def test_regenerate_unknown_turn_logs(self, agent):
+        agent._apply_user_input("hi")
+        agent._emit_assistant("a1")
+        # turn_index=99 doesn't exist — should warn + return.
+        await agent.regenerate_last_response(turn_index=99)
+        # No new event dispatched.
+        assert agent._rerun_calls == []
 
 
 # ── edit_and_rerun ───────────────────────────────────────────────
@@ -468,8 +554,95 @@ class TestEditAndRerun:
         assert results == [True, True]
         assert entered == ["first edit", "second edit"]
 
+    async def test_edit_rejects_an_active_turn_before_mutating_history(self, agent):
+        agent._apply_user_input("u1")
+        agent._emit_assistant("a1")
+        agent._processing_lock = asyncio.Lock()
+        await agent._processing_lock.acquire()
+        messages_before = agent.controller.conversation.to_messages()
+        events_before = agent.session_store.get_events(agent.config.name)
+
+        try:
+            with pytest.raises(ConflictError, match="turn is active"):
+                await agent.edit_and_rerun(0, "must not land")
+        finally:
+            agent._processing_lock.release()
+
+        assert agent.controller.conversation.to_messages() == messages_before
+        assert agent.session_store.get_events(agent.config.name) == events_before
+
+    @pytest.mark.parametrize(
+        ("runtime_state", "message"),
+        [
+            ({"_paused": True}, "paused"),
+            ({"_running": False}, "not running"),
+        ],
+    )
+    async def test_edit_rejects_when_rerun_cannot_start_before_mutating_history(
+        self,
+        agent,
+        runtime_state,
+        message,
+    ):
+        agent._apply_user_input("u1")
+        agent._emit_assistant("a1")
+        for name, value in runtime_state.items():
+            setattr(agent, name, value)
+        messages_before = agent.controller.conversation.to_messages()
+        events_before = agent.session_store.get_events(agent.config.name)
+
+        with pytest.raises(ConflictError, match=message):
+            await agent.edit_and_rerun(0, "must not land")
+
+        assert agent.controller.conversation.to_messages() == messages_before
+        assert agent.session_store.get_events(agent.config.name) == events_before
+
+
+class TestRegenerateNonTailTurn:
+
+    async def test_regenerate_turn_index_forwards_request_id(self, agent):
+        agent._apply_user_input("u1")
+        agent._emit_assistant("a1")
+        agent._apply_user_input("u2")
+        agent._emit_assistant("a2")
+        await agent.regenerate_last_response(turn_index=1, request_id="retry-turn")
+        assert agent._rerun_calls[-1].context.get("request_id") == "retry-turn"
+        assert any(
+            event.get("request_id") == "retry-turn"
+            for event in agent.session_store.get_events(agent.config.name)
+            if event["type"] == "user_message"
+        )
+
 
 class TestReloadConversationUnderBranchView:
+
+    async def test_restores_native_tool_announcement_before_result(self, agent):
+        agent._apply_user_input("run it")
+        agent.session_store.append_event(
+            "alice",
+            "tool_call",
+            {"name": "bash", "call_id": "bash_replay_1", "args": {"cmd": "pwd"}},
+            turn_index=1,
+            branch_id=1,
+        )
+        agent.session_store.append_event(
+            "alice",
+            "tool_result",
+            {"name": "bash", "call_id": "bash_replay_1", "output": "/work"},
+            turn_index=1,
+            branch_id=1,
+        )
+
+        agent._reload_conversation_under_branch_view({1: 1})
+
+        messages = agent.controller.conversation.get_messages()
+        tool_index = next(
+            i for i, message in enumerate(messages) if message.role == "tool"
+        )
+        announcement = messages[tool_index - 1]
+        assert announcement.role == "assistant"
+        assert [call["id"] for call in announcement.tool_calls] == ["bash_replay_1"]
+        assert messages[tool_index].tool_call_id == "bash_replay_1"
 
     async def test_does_not_restore_tool_announcement_from_sibling_branch(self, agent):
         agent._apply_user_input("branch one")
@@ -569,6 +742,53 @@ class TestReloadConversationUnderBranchView:
             if m.role == "assistant"
         )
         assert assistant.extra_fields["reasoning_content"] == "private thought"
+
+    async def test_events_read_failure_raises(self, agent, monkeypatch):
+        def boom(name):
+            raise RuntimeError("disk read")
+
+        monkeypatch.setattr(agent.session_store, "get_events", boom)
+        with pytest.raises(RuntimeError, match="disk read"):
+            agent._reload_conversation_under_branch_view({1: 1})
+
+    async def test_duplicate_text_user_identity_and_assistant_survive_reload(
+        self, agent
+    ):
+        agent._apply_user_input("same")
+        agent._emit_assistant("a1")
+        agent._apply_user_input("same")
+        agent._emit_assistant("a2")
+        for event_type, payload in (
+            ("user_input", {"content": "same"}),
+            ("user_message", {"content": "same"}),
+            ("text_chunk", {"content": "sibling", "chunk_seq": 0}),
+            ("processing_end", {}),
+        ):
+            agent.session_store.append_event(
+                "alice", event_type, payload, turn_index=1, branch_id=2
+            )
+        agent._reload_conversation_under_branch_view({1: 1, 2: 1})
+        users = [
+            message
+            for message in agent.controller.conversation.get_messages()
+            if message.role == "user"
+        ]
+        assistants = [
+            message.content
+            for message in agent.controller.conversation.get_messages()
+            if message.role == "assistant"
+        ]
+        assert [message.content for message in users] == ["same", "same"]
+        assert users[0].metadata["event_id"] != users[1].metadata["event_id"]
+        assert (users[0].metadata["turn_index"], users[0].metadata["branch_id"]) == (
+            1,
+            1,
+        )
+        assert (users[1].metadata["turn_index"], users[1].metadata["branch_id"]) == (
+            2,
+            1,
+        )
+        assert assistants == ["a1", "a2"]
 
 
 def _shape(messages):
@@ -893,6 +1113,99 @@ class TestSettledToolReplay:
         )
         assert ("assistant-calls", ["b1"], "") in _shape(messages)
         assert ("tool", "b1", expected) in _shape(messages)
+
+
+class TestUserMessageContentForTurnBranchView:
+
+    def test_invalid_branch_view_is_rejected(self, agent):
+        agent._apply_user_input("u1")
+        agent._emit_assistant("a1")
+        with pytest.raises(InvalidBranchViewError):
+            agent._user_message_content_for_turn(1, branch_view={1: 99})
+
+
+class TestLiveUserTurnsSort:
+
+    def test_out_of_order_events_sorted(self, agent):
+        # Manually append events out of order to verify sorting.
+        agent.session_store.append_event(
+            "alice", "user_input", {"content": "u2"}, turn_index=2, branch_id=1
+        )
+        agent.session_store.append_event(
+            "alice", "user_message", {"content": "u2"}, turn_index=2, branch_id=1
+        )
+        agent.session_store.append_event(
+            "alice", "processing_end", {}, turn_index=2, branch_id=1
+        )
+        agent.session_store.append_event(
+            "alice", "user_input", {"content": "u1"}, turn_index=1, branch_id=1
+        )
+        agent.session_store.append_event(
+            "alice", "user_message", {"content": "u1"}, turn_index=1, branch_id=1
+        )
+        agent.session_store.append_event(
+            "alice", "processing_end", {}, turn_index=1, branch_id=1
+        )
+        # Sorted ascending by turn_index.
+        out = agent._live_user_turns()
+        assert out == sorted(out)
+
+
+class TestUserMessageContentForTurnPaths:
+
+    def test_wrong_branch_skipped(self, agent, monkeypatch):
+        """A user_message for the right turn but wrong branch hits 469.
+
+        Iteration order matters: put the wrong-branch event BEFORE the
+        matching one so the loop hits ``continue`` at 469 before finding
+        the match.
+        """
+        events = [
+            {
+                "type": "user_input",
+                "event_id": 1,
+                "turn_index": 1,
+                "branch_id": 1,
+                "content": "u1-b1",
+            },
+            {
+                "type": "user_input",
+                "event_id": 2,
+                "turn_index": 1,
+                "branch_id": 2,
+                "content": "u1-b2",
+            },
+            # Wrong-branch user_message FIRST → hits ``continue`` at 469.
+            {
+                "type": "user_message",
+                "event_id": 3,
+                "turn_index": 1,
+                "branch_id": 2,
+                "content": "u1-b2",
+            },
+            # Then the matching user_message for branch 1.
+            {
+                "type": "user_message",
+                "event_id": 4,
+                "turn_index": 1,
+                "branch_id": 1,
+                "content": "u1-b1",
+            },
+        ]
+        monkeypatch.setattr(agent.session_store, "get_events", lambda name: events)
+        # Without a digest the lookup scans the events it is handed.
+        monkeypatch.setattr(agent.session_store, "event_digest", None)
+        out = agent._user_message_content_for_turn(1, branch_view={1: 1})
+        assert out == "u1-b1"
+
+
+class TestUserMessageContentForTurnUnmatched:
+
+    def test_target_branch_none_is_rejected(self, agent):
+        agent._apply_user_input("u1")
+        agent._emit_assistant("a1")
+        with pytest.raises(InvalidBranchViewError):
+            agent._user_message_content_for_turn(99, branch_view={99: 1})
 
 
 # ── _live_user_turns event_id / turn_index filter (lines 381, 387) ──

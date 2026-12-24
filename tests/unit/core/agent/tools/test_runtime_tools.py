@@ -17,6 +17,7 @@ from kohakuterrarium.llm.cost import no_cost
 from kohakuterrarium.llm.message import FilePart, ImagePart, TextPart
 from kohakuterrarium.session.output.output import SessionOutput
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.parsing.events import SubAgentCallEvent, ToolCallEvent
 
 # ── stubs ────────────────────────────────────────────────────────
 
@@ -74,6 +75,21 @@ def _make_mixin(*, running=True, notify_meta=None):
     a._running = running
     a._event_inbox = EventInbox()
     return a
+
+
+class TestNotifyToolStart:
+
+    def test_background_label_and_underscore_filter(self):
+        a = _make_mixin()
+        evt = ToolCallEvent(
+            name="bash",
+            args={"command": "ls", "_hidden": "x"},
+            raw="",
+        )
+        a._notify_tool_start(evt, "bash_xyz", is_direct=False)
+        kind, msg, meta = a.output_router.activity_calls[0]
+        assert "(bg)" in msg
+        assert "_hidden" not in meta["args"]
 
 
 # ── _emit_token_usage ────────────────────────────────────────────
@@ -201,10 +217,77 @@ class TestCancelHandles:
         await asyncio.gather(h2.task, h3.task, return_exceptions=True)
 
 
+class TestStartSubagentAsync:
+
+    async def test_spawn_raises_value_error(self):
+        a = _make_mixin()
+        a.subagent_manager.spawn.side_effect = ValueError("not registered")
+        evt = SubAgentCallEvent(name="ghost", args={"task": "x"}, raw="")
+        job_id, is_bg = await a._start_subagent_async(evt)
+        assert job_id == "agent_ghost_failed"
+        assert a.subagent_manager.failed == [("ghost", "not registered")]
+        assert is_bg is False
+
+
+class TestShouldNotify:
+
+    def test_meta_override_true(self):
+        a = _make_mixin(
+            notify_meta={"j1": {"notify_controller_on_background_complete": True}}
+        )
+        assert a._should_notify_controller_on_background_complete("j1") is True
+
+    def test_meta_override_false(self):
+        a = _make_mixin(
+            notify_meta={"j1": {"notify_controller_on_background_complete": False}}
+        )
+        assert a._should_notify_controller_on_background_complete("j1") is False
+
+    def test_default_true(self):
+        a = _make_mixin()
+        # Unknown job_id → default True.
+        assert a._should_notify_controller_on_background_complete("j2") is True
+
+    def test_bg_notify_override(self):
+        a = _make_mixin()
+        a._bg_controller_notify["j3"] = False
+        assert a._should_notify_controller_on_background_complete("j3") is False
+
+
 # ── _on_bg_complete ──────────────────────────────────────────────
 
 
 class TestOnBgComplete:
+
+    async def test_not_running_skips(self):
+        a = _make_mixin(running=False)
+        evt = TriggerEvent(
+            type=EventType.TOOL_COMPLETE,
+            job_id="bash_abc",
+            content="ok",
+            context={},
+        )
+        a._on_bg_complete(evt)
+        # Nothing happened.
+        assert a.output_router.activity_calls == []
+
+    async def test_tool_done(self):
+        a = _make_mixin()
+        evt = TriggerEvent(
+            type=EventType.TOOL_COMPLETE,
+            job_id="bash_abc",
+            content="result text",
+            context={},
+        )
+        a._on_bg_complete(evt)
+        kind, _detail, metadata = a.output_router.activity_calls[0]
+        assert kind == "tool_done"
+        assert metadata["result"] == "result text"
+        assert metadata["output_preview"] == "result text"
+        queued = a._event_inbox.drain_all()
+        assert len(queued) == 1
+        assert queued[0].event is evt
+        assert queued[0].future is None
 
     @pytest.mark.parametrize("error", [None, "diagnostic failure"])
     async def test_completed_tool_retains_structured_output_and_separate_status(
@@ -300,6 +383,47 @@ class TestOnBgComplete:
         assert kind == "tool_error"
         assert "canvas_preview" not in metadata
 
+    async def test_subagent_done(self):
+        a = _make_mixin()
+        evt = TriggerEvent(
+            type=EventType.TOOL_COMPLETE,
+            job_id="agent_x_y",
+            content="result",
+            context={
+                "subagent_metadata": {
+                    "tools_used": ["bash", "read"],
+                    "turns": 3,
+                    "duration": 1.5,
+                    "total_tokens": 100,
+                    "subagent": "explore",
+                    "llm_name": "openai/worker",
+                    "model": "gpt-worker",
+                }
+            },
+        )
+        a._on_bg_complete(evt)
+        kinds = [c[0] for c in a.output_router.activity_calls]
+        assert "subagent_done" in kinds
+        meta = next(
+            c[2] for c in a.output_router.activity_calls if c[0] == "subagent_done"
+        )
+        assert meta["turns"] == 3
+        assert meta["subagent"] == "explore"
+        assert meta["llm_name"] == "openai/worker"
+        assert meta["model"] == "gpt-worker"
+
+    async def test_error_path(self):
+        a = _make_mixin()
+        evt = TriggerEvent(
+            type=EventType.TOOL_COMPLETE,
+            job_id="bash_x",
+            content="",
+            context={"error": "boom"},
+        )
+        a._on_bg_complete(evt)
+        kinds = [c[0] for c in a.output_router.activity_calls]
+        assert "tool_error" in kinds
+
     async def test_nonzero_exit_code_is_an_error(self):
         a = _make_mixin()
         evt = TriggerEvent(
@@ -348,3 +472,29 @@ class TestOnBgComplete:
         )
         assert meta["final_state"] == "cancelled"
         assert meta["result"] == [part.to_dict() for part in evt.content]
+
+    async def test_subagent_error(self):
+        a = _make_mixin()
+        evt = TriggerEvent(
+            type=EventType.TOOL_COMPLETE,
+            job_id="agent_x",
+            content="",
+            context={"error": "fail"},
+        )
+        a._on_bg_complete(evt)
+        kinds = [c[0] for c in a.output_router.activity_calls]
+        assert "subagent_error" in kinds
+
+    async def test_notify_off_pops_state(self):
+        a = _make_mixin()
+        a._bg_controller_notify["bash_x"] = False
+        evt = TriggerEvent(
+            type=EventType.TOOL_COMPLETE,
+            job_id="bash_x",
+            content="r",
+            context={},
+        )
+        a._on_bg_complete(evt)
+        # State cleared.
+        assert "bash_x" not in a._bg_controller_notify
+        assert a._event_inbox.drain_all() == []

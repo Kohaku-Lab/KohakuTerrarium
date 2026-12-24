@@ -65,6 +65,18 @@ async def test_recipe_transaction_removes_only_owned_resources_in_reverse_order(
 
 
 @pytest.mark.asyncio
+async def test_recipe_transaction_rollback_is_idempotent() -> None:
+    engine = _Engine(["new-a"])
+    transaction = RecipeApplyTransaction(engine)  # type: ignore[arg-type]
+    transaction.record_creature("new-a")
+
+    await transaction.rollback()
+    await transaction.rollback()
+
+    assert engine.removed == ["new-a"]
+
+
+@pytest.mark.asyncio
 async def test_recipe_transaction_skips_owned_resource_removed_elsewhere() -> None:
     engine = _Engine(["existing", "new-a"])
     transaction = RecipeApplyTransaction(engine)  # type: ignore[arg-type]

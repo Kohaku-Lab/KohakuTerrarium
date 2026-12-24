@@ -143,6 +143,14 @@ class TestSetMerge:
         with pytest.raises(ValueError, match="Unknown provider-native tool"):
             opts.set("ghost", {"x": 1})
 
+    def test_non_native_tool_rejected(self):
+        tool = _FakeTool.make()
+        tool.is_provider_native = False
+        agent = _make_agent(registry=_FakeRegistry({"image_gen": tool}))
+        opts = NativeToolOptions(agent)
+        with pytest.raises(ValueError, match="Unknown provider-native tool"):
+            opts.set("image_gen", {"temperature": 0.5})
+
 
 # ── persistence ──────────────────────────────────────────────────
 
@@ -182,6 +190,21 @@ class TestApply:
         # Registry was refreshed.
         assert tool.config.extra == {"temperature": 0.5}
 
+    def test_loads_from_session_extra(self):
+        tool = _FakeTool.make()
+        session = _FakeSession(
+            extra={
+                NATIVE_TOOL_OPTIONS_STATE_SUFFIX: {"image_gen": {"temperature": 0.5}}
+            }
+        )
+        agent = _make_agent(
+            registry=_FakeRegistry({"image_gen": tool}),
+            session=session,
+        )
+        opts = NativeToolOptions(agent)
+        opts.apply()
+        assert opts.get("image_gen") == {"temperature": 0.5}
+
     def test_legacy_scratchpad_migrated(self):
         tool = _FakeTool.make()
         scratchpad = _FakeScratchpad(
@@ -200,6 +223,33 @@ class TestApply:
         # Legacy key wiped during migration.
         assert NATIVE_TOOL_OPTIONS_KEY in scratchpad.deletes
 
+    def test_store_state_str_json(self):
+        tool = _FakeTool.make()
+        store = _FakeStore()
+        agent = _make_agent(
+            registry=_FakeRegistry({"image_gen": tool}),
+            store=store,
+            session=_FakeSession(extra={}),
+        )
+        key = f"alice:{NATIVE_TOOL_OPTIONS_STATE_SUFFIX}"
+        store.state[key] = json.dumps({"image_gen": {"temperature": 0.5}})
+        opts = NativeToolOptions(agent)
+        opts.apply()
+        assert opts.get("image_gen") == {"temperature": 0.5}
+
+    def test_store_state_garbage_str_ignored(self):
+        tool = _FakeTool.make()
+        store = _FakeStore()
+        agent = _make_agent(
+            registry=_FakeRegistry({"image_gen": tool}),
+            store=store,
+        )
+        key = f"alice:{NATIVE_TOOL_OPTIONS_STATE_SUFFIX}"
+        store.state[key] = "{not json"
+        opts = NativeToolOptions(agent)
+        opts.apply()  # must not raise
+        assert opts.list() == {}
+
     def test_invalid_values_logged_and_skipped(self):
         tool = _FakeTool.make()
         store = _FakeStore()
@@ -212,6 +262,48 @@ class TestApply:
         store.state[key] = {"image_gen": {"temperature": 99.0}}
         opts = NativeToolOptions(agent)
         opts.apply()
+        assert opts.list() == {}
+
+    def test_garbage_legacy_scratchpad(self):
+        scratchpad = _FakeScratchpad(initial={NATIVE_TOOL_OPTIONS_KEY: "{nope"})
+        session = _FakeSession(scratchpad=scratchpad)
+        agent = _make_agent(
+            registry=_FakeRegistry({}),
+            session=session,
+        )
+        opts = NativeToolOptions(agent)
+        # Should not raise — garbage just skipped.
+        opts.apply()
+        assert opts.list() == {}
+
+
+class TestRefreshAndSetEdgeCases:
+
+    def test_set_with_only_deletions_clears_entry(self):
+        """``set`` with only ``key: None`` for the sole key removes the entry."""
+        tool = _FakeTool.make()
+        agent = _make_agent(registry=_FakeRegistry({"image_gen": tool}))
+        opts = NativeToolOptions(agent)
+        opts.set("image_gen", {"temperature": 0.5})
+        out = opts.set("image_gen", {"temperature": None})
+        # Empty → entry removed.
+        assert out == {}
+        assert opts.list() == {}
+
+    def test_apply_non_dict_value_skipped(self):
+        """Non-dict value for a tool entry triggers the ``continue`` (line 117)."""
+        tool = _FakeTool.make()
+        store = _FakeStore()
+        agent = _make_agent(
+            registry=_FakeRegistry({"image_gen": tool}),
+            store=store,
+            session=_FakeSession(extra={}),
+        )
+        key = f"alice:{NATIVE_TOOL_OPTIONS_STATE_SUFFIX}"
+        store.state[key] = {"image_gen": "not a dict"}
+        opts = NativeToolOptions(agent)
+        opts.apply()
+        # Non-dict value silently skipped.
         assert opts.list() == {}
 
 

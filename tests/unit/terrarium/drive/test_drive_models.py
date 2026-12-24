@@ -183,6 +183,18 @@ def test_drive_assignment_rejects_invalid(overrides):
         DriveAssignment(**assignment_kwargs(**overrides))
 
 
+def test_drive_assignment_allows_unassigned_without_creature():
+    a = DriveAssignment(
+        **assignment_kwargs(assignment_state="unassigned", assignee_creature_id=None)
+    )
+    assert a.assignee_creature_id is None
+
+
+def test_drive_delivery_valid_and_logical_key():
+    d = DriveDelivery(**delivery_kwargs(drive_revision=3, readiness_generation=2))
+    assert d.logical_key() == ("d1", 0, 3, "a1", 2)
+
+
 # ---------------------------------------------------------------------------
 # DriveDelivery
 # ---------------------------------------------------------------------------

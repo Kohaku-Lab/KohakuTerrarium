@@ -127,6 +127,14 @@ class TestRunPostLLMCallChain:
         assert meta["edited_by"] == ["rewriter"]
         assert meta["final_length"] == 5
 
+    async def test_plugin_returns_same_text_no_marker(self):
+        plug = _StubPlugin(name="echo", replacement="hello")
+        mgr = _StubPluginManager(plugins=[plug])
+        c = _StubController(plugins=mgr, last_text="hello")
+        await run_post_llm_call_chain(c, [])
+        # No mutation → no marker.
+        assert c.output_router.calls == []
+
     async def test_plugin_exception_skipped(self):
         boom = _StubPlugin(name="boom", raises=True)
         ok = _StubPlugin(name="ok", replacement="rewritten")
@@ -160,11 +168,24 @@ class TestRegisterControllerCommand:
         with pytest.raises(ValueError, match="built-in"):
             register_controller_command(c, next(iter(BUILTIN_COMMANDS)), _StubCmd())
 
+    def test_builtin_with_override_succeeds(self):
+        c = _StubController()
+        bname = next(iter(BUILTIN_COMMANDS))
+        register_controller_command(c, bname, _StubCmd(), override=True)
+        assert bname in c._commands
+
     def test_duplicate_rejected_without_override(self):
         c = _StubController()
         register_controller_command(c, "x", _StubCmd())
         with pytest.raises(ValueError, match="Duplicate"):
             register_controller_command(c, "x", _StubCmd())
+
+    def test_duplicate_with_override_succeeds(self):
+        c = _StubController()
+        register_controller_command(c, "x", _StubCmd())
+        register_controller_command(c, "x", _StubCmd(), override=True)
+        # Second registration replaced.
+        assert "x" in c._commands
 
 
 # ── register_plugin_and_package_commands ─────────────────────────
@@ -182,6 +203,18 @@ class TestRegisterPluginAndPackageCommands:
         agent = types.SimpleNamespace(controller=c, plugins=mgr)
         register_plugin_and_package_commands(agent)
         assert "my_cmd" in c._commands
+
+    def test_plugin_command_override_flag(self, monkeypatch):
+        monkeypatch.setattr(cp, "list_packages", lambda: [])
+        c = _StubController()
+        register_controller_command(c, "x", _StubCmd())
+
+        plug = _StubPlugin(name="p")
+        plug.command_override = True  # type: ignore[attr-defined]
+        mgr = _StubPluginManager(commands_map=[(plug, {"x": _StubCmd()})])
+        agent = types.SimpleNamespace(controller=c, plugins=mgr)
+        register_plugin_and_package_commands(agent)  # must not raise
+        assert "x" in c._commands
 
     def test_plugin_collision_without_override_raises(self, monkeypatch):
         monkeypatch.setattr(cp, "list_packages", lambda: [])
@@ -330,3 +363,54 @@ class TestEditMarkerEmitFailure:
         c.output_router = _BadRouter()
         # Must not raise — defensive try/except.
         await run_post_llm_call_chain(c, [])
+
+
+class TestPackageCommandCollisionAtController:
+
+    def test_register_raises_value_error_propagates(self, monkeypatch):
+        """When ``register_command`` itself raises ValueError (e.g. against
+        an already-registered command and override=False), the error
+        propagates from package-command loading (lines 254-261)."""
+        c = _StubController()
+        register_controller_command(c, "pkgcmd", _StubCmd())
+
+        import sys
+        import types as _types
+
+        mod = _types.ModuleType("test_collide_mod")
+
+        class _Dup(BaseCommand):
+            @property
+            def command_name(self):
+                return "pkgcmd"
+
+            @property
+            def description(self):
+                return "dup"
+
+            async def _execute(self, args, context):
+                return CommandResult(content="x")
+
+        mod._Dup = _Dup
+        sys.modules["test_collide_mod"] = mod
+
+        monkeypatch.setattr(cp, "ensure_package_importable", lambda n: None)
+        monkeypatch.setattr(
+            cp,
+            "list_packages",
+            lambda: [
+                {
+                    "name": "pkg-x",
+                    "commands": [
+                        {
+                            "name": "pkgcmd",
+                            "module": "test_collide_mod",
+                            "class": "_Dup",
+                        }
+                    ],
+                }
+            ],
+        )
+        agent = types.SimpleNamespace(controller=c, plugins=None)
+        with pytest.raises(ValueError, match="Duplicate"):
+            register_plugin_and_package_commands(agent)

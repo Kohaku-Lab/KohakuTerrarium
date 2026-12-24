@@ -25,10 +25,50 @@ from kohakuterrarium.terrarium.drive.requests import CreateDriveRequest, DrivePa
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.testing.terrarium import _FakeAgent
+from kohakuterrarium.terrarium.drive.errors import CrossNodeDriveNotSupportedError
+from kohakuterrarium.terrarium.drive.models import DriveStatus
+from kohakuterrarium.terrarium.drive.service.protocol import (
+    DriveServiceUnsupportedMixin,
+)
+from kohakuterrarium.terrarium.drive.service.wire import DriveRuntimeStatus, DriveView
 
 pytestmark = pytest.mark.timeout(30)
 
 ADMIN = ActorRef("service", "ops")
+
+_UNSUPPORTED_CALLS = [
+    ("get_drive", ("d",), {"actor": ADMIN}),
+    ("list_drives", (), {"actor": ADMIN}),
+    ("list_drive_progress", ("d",), {}),
+    ("list_drive_deliveries", ("d",), {}),
+    ("drive_runtime_status", (), {}),
+    ("list_drive_registrations", (), {}),
+    ("create_drive", ("req",), {"graph_id": "g", "actor": ADMIN}),
+    ("update_drive", ("d", "patch"), {"expected_revision": 1, "actor": ADMIN}),
+    ("assign_drive", ("d", "w", "g"), {"expected_revision": 1, "actor": ADMIN}),
+    ("unassign_drive", ("d",), {"expected_revision": 1, "actor": ADMIN}),
+    ("transfer_drive_owner", ("d", ADMIN), {"expected_revision": 1, "actor": ADMIN}),
+    (
+        "transition_drive",
+        ("d", DriveStatus.PAUSED),
+        {"expected_revision": 1, "actor": ADMIN},
+    ),
+    ("wake_drive", ("d",), {"actor": ADMIN}),
+    (
+        "report_drive_progress",
+        ("d",),
+        {"summary": "s", "evidence": None, "actor": ADMIN},
+    ),
+    ("propose_drive_transition", ("d", DriveStatus.COMPLETED), {"actor": ADMIN}),
+    ("approve_drive_proposal", ("p",), {"actor": ADMIN}),
+    ("retire_drive", ("d",), {"expected_revision": 1, "actor": ADMIN}),
+    ("replay_drive_delivery", ("x",), {"actor": ADMIN}),
+    ("reconfigure_drive_runtime", ((),), {"actor": ADMIN}),
+]
+
+
+class _BareUnsupported(DriveServiceUnsupportedMixin):
+    pass
 
 
 async def _service_with_graph():
@@ -68,6 +108,91 @@ def _create_req(graph_id, **over) -> CreateDriveRequest:
 
 class TestLocalReadsAndWrites:
 
+    async def test_create_get_list_update_cycle(self):
+        svc, engine, root = await _service_with_graph()
+        try:
+            gid = root.graph_id
+            view = await svc.create_drive(
+                _create_req(gid), graph_id=gid, actor=ADMIN, is_privileged=True
+            )
+            assert isinstance(view, DriveView)
+            assert view.record.status is DriveStatus.ACTIVE
+            assert "update" in view.allowed_actions
+            did = view.record.drive_id
+            got = await svc.get_drive(did, actor=ADMIN, is_privileged=True)
+            assert got.record.drive_id == did
+            listed = await svc.list_drives(
+                actor=ADMIN, graph_id=gid, is_privileged=True
+            )
+            assert did in {v.record.drive_id for v in listed}
+            updated = await svc.update_drive(
+                did,
+                DrivePatch(title="renamed"),
+                expected_revision=view.record.revision,
+                actor=ADMIN,
+                is_privileged=True,
+            )
+            assert updated.record.title == "renamed"
+        finally:
+            await engine.shutdown()
+
+    async def test_assign_transition_propose_progress(self):
+        svc, engine, root = await _service_with_graph()
+        try:
+            gid = root.graph_id
+            view = await svc.create_drive(
+                _create_req(gid), graph_id=gid, actor=ADMIN, is_privileged=True
+            )
+            did = view.record.drive_id
+            assigned = await svc.assign_drive(
+                did,
+                "worker",
+                gid,
+                expected_revision=view.record.revision,
+                actor=ADMIN,
+                is_privileged=True,
+            )
+            assert assigned.assignee_creature_id == "worker"
+            prog = await svc.report_drive_progress(
+                did,
+                summary="halfway",
+                evidence={"pct": 50},
+                actor=ADMIN,
+                is_privileged=True,
+            )
+            assert prog.drive_id == did
+            record = await engine.drives.manager.get_drive(did)
+            paused = await svc.transition_drive(
+                did,
+                DriveStatus.PAUSED,
+                expected_revision=record.revision,
+                actor=ADMIN,
+                is_privileged=True,
+            )
+            assert paused.record.status is DriveStatus.PAUSED
+            # generic verifier=none -> propose completes immediately.
+            record = await engine.drives.manager.get_drive(did)
+            await svc.transition_drive(
+                did,
+                DriveStatus.ACTIVE,
+                expected_revision=record.revision,
+                actor=ADMIN,
+                is_privileged=True,
+            )
+            record = await engine.drives.manager.get_drive(did)
+            done = await svc.propose_drive_transition(
+                did,
+                DriveStatus.COMPLETED,
+                actor=ADMIN,
+                evidence={"ok": True},
+                expected_revision=record.revision,
+                is_privileged=True,
+            )
+            assert isinstance(done, DriveView)
+            assert done.record.status is DriveStatus.COMPLETED
+        finally:
+            await engine.shutdown()
+
     async def test_operator_elevation_threads_through_service(self):
         # The service exposes an explicit operator elevation distinct from
         # creature privilege: a plain user is denied graph create, and the same
@@ -87,6 +212,25 @@ class TestLocalReadsAndWrites:
                 view.record.drive_id
             )
             assert "operator_grant" in [a.operation for a in audit]
+        finally:
+            await engine.shutdown()
+
+    async def test_runtime_status_and_registrations(self):
+        svc, engine, root = await _service_with_graph()
+        try:
+            await svc.create_drive(
+                _create_req(root.graph_id),
+                graph_id=root.graph_id,
+                actor=ADMIN,
+                is_privileged=True,
+            )
+            status = await svc.drive_runtime_status()
+            assert isinstance(status, DriveRuntimeStatus)
+            assert status.enabled is True
+            assert status.counts.get("active") == 1
+            assert {r["name"] for r in status.registrations} == {"generic", "goal"}
+            regs = await svc.list_drive_registrations()
+            assert {r["kind"] for r in regs} == {"generic", "goal"}
         finally:
             await engine.shutdown()
 
@@ -167,6 +311,13 @@ class TestMultiGraph:
         finally:
             await engine.shutdown()
 
+    async def test_get_missing_drive_returns_none(self):
+        svc, engine, root = await _service_with_graph()
+        try:
+            assert await svc.get_drive("does-not-exist", actor=ADMIN) is None
+        finally:
+            await engine.shutdown()
+
 
 class TestExplicitlyDisabledEngine:
     async def test_runtime_status_disabled(self):
@@ -183,3 +334,37 @@ class TestExplicitlyDisabledEngine:
             svc = LocalTerrariumService(engine)
             with pytest.raises(DriveError):
                 await svc.get_drive("nope", actor=ADMIN)
+
+
+@pytest.mark.parametrize("method,args,kwargs", _UNSUPPORTED_CALLS)
+async def test_unsupported_mixin_raises_typed(method, args, kwargs):
+    svc = _BareUnsupported()
+    with pytest.raises(CrossNodeDriveNotSupportedError):
+        await getattr(svc, method)(*args, **kwargs)
+
+
+def test_remote_and_multinode_override_the_unsupported_floor():
+    """Phase H replaced the stubs with real routing; the floor stays defensive.
+
+    Every DTO method is still present, still resolves to a real implementation
+    (NOT the bare :class:`DriveServiceUnsupportedMixin` stub), and the mixin is
+    retained only as a defensive MRO floor. ``reconfigure_drive_runtime`` is the
+    one method that stays a typed-unsupported cross-node case (registration
+    instances are not serializable — design §8.6).
+    """
+    from kohakuterrarium.terrarium.multi_node.service import MultiNodeTerrariumService
+    from kohakuterrarium.terrarium.service.remote import RemoteTerrariumService
+
+    assert issubclass(RemoteTerrariumService, DriveServiceUnsupportedMixin)
+    assert issubclass(MultiNodeTerrariumService, DriveServiceUnsupportedMixin)
+    deferred = {"reconfigure_drive_runtime"}
+    for method, _, _ in _UNSUPPORTED_CALLS:
+        for cls in (RemoteTerrariumService, MultiNodeTerrariumService):
+            resolved = getattr(cls, method)
+            assert callable(resolved)
+            if method in deferred:
+                continue
+            stub = getattr(DriveServiceUnsupportedMixin, method)
+            assert (
+                resolved is not stub
+            ), f"{cls.__name__}.{method} still resolves to the unsupported stub"

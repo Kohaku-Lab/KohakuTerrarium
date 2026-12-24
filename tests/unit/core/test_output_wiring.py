@@ -12,11 +12,20 @@ from kohakuterrarium.core.output_wiring import (
     parse_wiring_list,
     render_prompt,
 )
+from kohakuterrarium.core.output_wiring import wiring_targets
 
 # ── OutputWiringEntry ────────────────────────────────────────────────
 
 
 class TestOutputWiringEntry:
+
+    def test_empty_to_raises(self):
+        with pytest.raises(ValueError, match="non-empty string"):
+            OutputWiringEntry(to="")
+
+    def test_non_string_to_raises(self):
+        with pytest.raises(ValueError, match="non-empty string"):
+            OutputWiringEntry(to=None)
 
     def test_invalid_prompt_format_raises(self):
         with pytest.raises(ValueError, match="prompt_format"):
@@ -103,6 +112,22 @@ class TestRenderPromptSimple:
         out = render_prompt(e, **_kw())
         assert out == "x::y"
 
+    def test_all_variables_available(self):
+        e = OutputWiringEntry(
+            to="bob",
+            prompt=(
+                "s={source} t={target} c={content} i={turn_index} "
+                "evt={source_event_type} wc={with_content}"
+            ),
+        )
+        out = render_prompt(e, **_kw())
+        assert "s=alice" in out
+        assert "t=bob" in out
+        assert "c=hello" in out
+        assert "i=1" in out
+        assert "evt=user_input" in out
+        assert "wc=True" in out
+
 
 class TestRenderPromptJinja:
     def test_jinja_template(self):
@@ -113,3 +138,16 @@ class TestRenderPromptJinja:
         )
         out = render_prompt(e, **_kw())
         assert out == "Hello alice!"
+
+
+class TestWiringTargets:
+
+    def test_preserves_order(self):
+        out = wiring_targets(
+            [
+                OutputWiringEntry(to="alice"),
+                OutputWiringEntry(to="bob"),
+                OutputWiringEntry(to="carol"),
+            ]
+        )
+        assert out == ["alice", "bob", "carol"]
