@@ -8,7 +8,7 @@
   <ConversationMessage v-else-if="message.role === 'clear'" :message="message" />
 
   <!-- What happened to the session's file, or to the session on another machine -->
-  <ConversationMessage v-else-if="message.role === 'file_note'" :message="message" :select-branch="(turn, branch) => chat.selectBranch(turn, branch, messageTab)" />
+  <ConversationMessage v-else-if="message.role === 'file_note'" v-show="!noteSettled" :message="message" :select-branch="(turn, branch) => chat.selectBranch(turn, branch, messageTab)" :answer-again="canRerun && !branchOperationBusy ? answerAgain : null" />
 
   <ConversationMessage v-else-if="message.role === 'compact'" :message="message" :render-text="renderSharedText" />
 
@@ -253,6 +253,7 @@
 import { computed, h, inject, provide, reactive, ref } from "vue"
 
 import { errorTitle, stopReason } from "./messageError.js"
+import { isSettled } from "@/features/chat/message/fileNote.js"
 import AssistantText from "./AssistantText.vue"
 import CommandResultMessage from "@/features/chat/message/CommandResultMessage.vue"
 import ConversationMessage from "./ConversationMessage.js"
@@ -410,6 +411,8 @@ const historyEditSupported = computed(() => chat.historyEditSupported?.(messageT
 // The machine that the creature of this conversation is on, while that is away: nothing reruns or is answered then.
 const awayAt = computed(() => chat.machineAwayAt?.(messageTab.value) || "")
 const canRerun = computed(() => historyEditSupported.value && !awayAt.value)
+const noteSettled = computed(() => isSettled(chat.messagesByTab[messageTab.value], props.messageIdx))
+const answerAgain = (turnIndex) => chat.regenerateLastResponse({ turnIndex, tabId: messageTab.value })
 const uiAddress = computed(() => ({ tab: messageTab.value, turn: props.message.turnIndex, branch: props.message.branchId }))
 
 // The answer to a UI event goes through the page around the row, else through the chat store.

@@ -28,7 +28,7 @@
          the tool's media policy decides, so a file the creature merely looked at folds away. -->
     <div v-if="tc.kind !== 'subagent' && pinnedMediaParts.length" class="flex flex-col gap-2 p-2 border-t border-sapphire/15 dark:border-sapphire/20 bg-sapphire/4 dark:bg-sapphire/6" data-testid="tool-media-pinned">
       <template v-for="(part, i) in pinnedMediaParts" :key="i">
-        <img v-if="part.type === 'image_url'" :src="part.image_url.url" class="tool-inline-image" @dragstart="dragToolImageOut($event, part.image_url.url)" />
+        <MediaImage v-if="part.type === 'image_url'" :src="part.image_url.url" image-class="tool-inline-image" @dragstart="dragToolImageOut($event, part.image_url.url)" />
         <VideoFilePreview v-else :file="part.file" />
       </template>
     </div>
@@ -47,7 +47,7 @@
               <div class="flex flex-col gap-2">
                 <template v-for="(part, i) in tc.resultParts" :key="i">
                   <MarkdownRenderer v-if="part.type === 'text'" :content="part.text || ''" :origin="markdownOrigin" />
-                  <img v-else-if="part.type === 'image_url'" :src="part.image_url?.url" class="tool-inline-image" @dragstart="dragToolImageOut($event, part.image_url?.url)" />
+                  <MediaImage v-else-if="part.type === 'image_url'" :src="part.image_url?.url" image-class="tool-inline-image" @dragstart="dragToolImageOut($event, part.image_url?.url)" />
                   <VideoFilePreview v-else-if="part.type === 'file' && part.file?.mime?.startsWith('video/')" :file="part.file" />
                 </template>
               </div>
@@ -83,7 +83,7 @@
         <!-- Collapsible media: shown only while the block is expanded. -->
         <div v-if="collapsibleMediaParts.length" class="flex flex-col gap-2 p-2 border-b border-sapphire/15 dark:border-sapphire/20 bg-sapphire/4 dark:bg-sapphire/6" data-testid="tool-media-collapsible">
           <template v-for="(part, i) in collapsibleMediaParts" :key="i">
-            <img v-if="part.type === 'image_url'" :src="part.image_url.url" class="tool-inline-image" @dragstart="dragToolImageOut($event, part.image_url.url)" />
+            <MediaImage v-if="part.type === 'image_url'" :src="part.image_url.url" image-class="tool-inline-image" @dragstart="dragToolImageOut($event, part.image_url.url)" />
             <VideoFilePreview v-else :file="part.file" />
           </template>
         </div>
@@ -136,6 +136,7 @@ import { toolName } from "./chatToolGrouping.js"
 import { plainEnd } from "./callEnd.js"
 import { toolArgPieces } from "./toolArgs.js"
 import { dragToolImageOut } from "./toolImageDrag.js"
+import { MediaImage } from "@/features/chat/markdown/MediaPreview.js"
 import VideoFilePreview from "@/features/chat/message/VideoFilePreview.vue"
 import WaitingLine from "./WaitingLine.vue"
 import WorkWindowLine from "./WorkWindowLine.vue"

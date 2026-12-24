@@ -33,6 +33,7 @@ from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.fork import new_child_id
 from kohakuterrarium.session.store.identity import new_conversation_id
 from kohakuterrarium.session.store.owners import add_owners
+from kohakuterrarium.session.unanswered import note_unanswered
 from kohakuterrarium.studio.sessions.naming import name_in_meta
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.graph.manifest import MANIFEST_KEY, parse_manifest
@@ -592,6 +593,8 @@ class TerrariumSessionAdapter:
         if resume_token is not None:
             self._remember_resume_token(resume_token, sid, local)
         store = getattr(self._engine, "_session_stores", {}).get(sid)
+        if store is not None and (cut := body.get("cut")):
+            note_unanswered(store, machine=cut["machine"], waits=cut["waits"])
         meta = store.load_meta() if store is not None else {}
         creatures = [
             {

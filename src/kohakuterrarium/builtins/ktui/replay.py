@@ -25,9 +25,8 @@ from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.core.compact.shown import COMPACTION_ENDS, shown_summary
 from kohakuterrarium.core.conversation.continuation import selected_branch_view
 from kohakuterrarium.llm.message import content_display_text
-from kohakuterrarium.session.file_note import CUT_OFF
 from kohakuterrarium.session.history.inbound import as_shown
-from kohakuterrarium.session.file_note import notes_at_their_turn
+from kohakuterrarium.session.file_note import ANSWERING, CUT_OFF, notes_at_their_turn
 from kohakuterrarium.session.history.replay import (
     collect_branch_metadata,
     dedupe_adjacent_duplicate_events,
@@ -278,8 +277,11 @@ class _Replay:
                 view.render("notice", delivered_line(data), "accent", None)
             case "file_note":
                 self.flush_text()
-                tone = "muted" if data.get("kind") == CUT_OFF else "attention"
-                view.render("notice", file_note_line(data), tone, None)
+                if data.get("kind") == ANSWERING:
+                    view.render("open_question", file_note_line(data))
+                else:
+                    tone = "muted" if data.get("kind") == CUT_OFF else "attention"
+                    view.render("notice", file_note_line(data), tone, None)
             case "processing_error":
                 self.flush_text()
                 label = data.get("error_type") or say("Error")

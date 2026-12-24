@@ -6,8 +6,9 @@ Studio adds lifecycle bookkeeping and HTTP/CLI orchestration above this layer.
 import asyncio
 import os
 from copy import deepcopy
-from pathlib import Path
 from collections.abc import Collection, Mapping
+from functools import partial
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import kohakuterrarium.terrarium.graph.checkpoint as _checkpoint
@@ -18,7 +19,11 @@ from kohakuterrarium.errors import SessionNotResumableError
 from kohakuterrarium.builtins.inputs.none import NoneInput
 from kohakuterrarium.builtins.outputs.none import NoneOutput
 from kohakuterrarium.core.config.serde import pack_agent_config
-from kohakuterrarium.session.machines import is_of_worker, take_from_worker
+from kohakuterrarium.session.machines import (
+    HOST_NODE,
+    is_of_worker,
+    take_from_worker,
+)
 from kohakuterrarium.session.readonly.ends import saved_event_ends
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.resume.images import (
@@ -47,11 +52,13 @@ from kohakuterrarium.session.store.workspace_move import (
     read_resume_workspace_meta,
     settle_stopped_path,
 )
+from kohakuterrarium.session.unanswered import cut_short, note_unanswered
 from kohakuterrarium.terrarium.config import load_terrarium_config
 from kohakuterrarium.terrarium.creature.host import (
     Creature,
     _safe_creature_id,
 )
+from kohakuterrarium.terrarium.creature.naming import record_key
 from kohakuterrarium.terrarium.creature.pearls import delete_hidden_pearls
 from kohakuterrarium.terrarium.graph.attendance import forget_attendance
 from kohakuterrarium.terrarium.graph.topology import GraphTopology
@@ -165,6 +172,7 @@ async def resume_new_engine(
     saved = await asyncio.to_thread(read_session_meta, path, keys=("on_node",))
     from_worker = is_of_worker(saved)
     ends = await asyncio.to_thread(saved_event_ends, path) if from_worker else None
+    cut = await asyncio.to_thread(cut_short, path, HOST_NODE)
     engine = engine_cls(
         pwd=pwd,
         drive_config=drive_config,
@@ -186,6 +194,7 @@ async def resume_new_engine(
         if from_worker:
             store = engine._session_stores[graph_id]
             await store.run(_take_over, store, ends)
+            await _note_unanswered(engine, store, cut)
         engine._runtime_prompt.attach()
     except BaseException:
         await engine.shutdown()
@@ -197,6 +206,19 @@ def _take_over(store: SessionStore, ends: Mapping[str, int] | None) -> None:
     """Have the file say that the session goes on here, not how it ran on its worker."""
     take_from_worker(store.meta, ends)
     store.meta.pop(LIFECYCLE_KEY, None)
+
+
+async def _note_unanswered(
+    engine: "Terrarium", store: SessionStore, cut: Mapping[str, Any]
+) -> None:
+    """Note the questions left open, also for the terminal that shows the history next."""
+    noted = await store.run(note_unanswered, store, **cut) if cut else ()
+    for creature in engine.list_creatures():
+        name = record_key(creature)
+        if name in noted:
+            creature.agent._defer_resume_events(
+                partial(store.get_resumable_events, name)
+            )
 
 
 def _check_io(io: str) -> None:

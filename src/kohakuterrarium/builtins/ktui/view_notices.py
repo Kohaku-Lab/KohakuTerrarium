@@ -22,6 +22,10 @@ from kohakuterrarium.builtins.ktui.words import say
 TOLD_SECONDS = 12.0
 
 
+# What a creature is told or does, after which a question of before is not open any more.
+SAID = {"user_message", "status_on", "text", "tool_start", "subagent_start", "inbound"}
+
+
 class NoticeCells:
     app: Any
     doc: Transcript
@@ -32,10 +36,31 @@ class NoticeCells:
     _assistant: Node | None
     _compacting: Node | None
     _progress: dict[str, Node]
+    # the line about a question that waits for its answer
+    _question: Node | None
 
     def _notice(self, text: str, tone: str = "muted", icon: str | None = None) -> None:
         self._assistant_end()
         self._seal(Cell(role="system", icon=icon, children=[Text(text, tone=tone)]))
+
+    def _open_question(self, text: str) -> None:
+        """A line that stands only until something is said."""
+        self._assistant_end()
+        said = Text(text, tone="attention")
+        self._question = self.doc.add(Cell(role="system", children=[said]))
+
+    def _question_passed(self, method: str, args: tuple, inline: bool) -> None:
+        """Before ``method`` is drawn: takes the line away, or leaves it to scrollback."""
+        if self._question is None:
+            return
+        command = method == "user_message" and args[0].startswith(("/", "!"))
+        if method in SAID and not command:
+            self.doc.discard(self._question)
+        elif inline:
+            self._question.seal()
+        else:
+            return
+        self._question = None
 
     def tell(self, text: str) -> None:
         """A line that stays in the chat: after a running reply, and until then as a
