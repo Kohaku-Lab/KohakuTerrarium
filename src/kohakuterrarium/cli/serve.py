@@ -22,6 +22,7 @@ from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.file.lock import FileLock, FileLockBusy
 from kohakuterrarium.utils.interpreter import python_command
 from kohakuterrarium.utils.logging import enable_stderr_logging
+from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.process_identity import (
     Match,
     created_at,
@@ -45,6 +46,8 @@ if sys.platform == "win32":
 
 KILLED_WITHIN_SECONDS = 5.0
 START_LOCK_SECONDS = 90.0
+
+logger = get_logger(__name__)
 
 
 class StartBusy(RuntimeError):
@@ -180,10 +183,37 @@ def _print_facts(*rows: tuple[str, object]) -> None:
     print("\n".join(facts((say(name), value) for name, value in rows)))
 
 
+@contextmanager
+def _recorded_here(args: argparse.Namespace) -> Iterator[str | None]:
+    """Record this process as the server. Yields the file, or None when another server is
+    recorded or the file cannot be written; the server runs all the same."""
+    mine = False
+    try:
+        with start_lock():
+            runtime = _current_runtime()
+            if not runtime["alive"] and runtime["found"] is not Match.UNKNOWN:
+                _write_started_state(
+                    pid=os.getpid(),
+                    host=args.host,
+                    port=args.port,
+                    dev=args.dev,
+                    log_level=args.log_level,
+                    log="",
+                )
+                mine = True
+    except (StartBusy, OSError) as exc:
+        logger.warning("this server is not recorded", error=str(exc))
+    try:
+        yield str(state_path()) if mine else None
+    finally:
+        if mine and _load_state().get("pid") == os.getpid():
+            _remove_runtime_files()
+
+
 def _write_started_state(
-    *, pid: int, host: str, port: int, dev: bool, log_level: str
+    *, pid: int, host: str, port: int, dev: bool, log_level: str, log: str | None = None
 ) -> None:
-    """Persist the initial state for a spawned daemon."""
+    """Persist the initial state of a server; one in a terminal has an empty ``log``."""
     git = get_git_info()
     _save_state(
         {
@@ -197,7 +227,7 @@ def _write_started_state(
             "started_at": _utc_now_iso(),
             "cwd": str(Path.cwd()),
             "python": sys.executable,
-            "log_path": str(log_path()),
+            "log_path": str(log_path()) if log is None else log,
             "version": get_package_version(),
             "git_commit": git.get("short_commit", ""),
         }
@@ -368,18 +398,20 @@ def serve_start_cli(args: argparse.Namespace) -> int:
         # Logging may already be initialized, so install stderr output directly.
         os.environ.setdefault("KT_LOG_STDERR", "1")
         enable_stderr_logging(args.log_level)
-        return run_server_internal(
-            argparse.Namespace(
-                host=args.host,
-                port=args.port,
-                dev=args.dev,
-                log_level=args.log_level,
-                state_path=None,
-                mode=getattr(args, "mode", "standalone"),
-                lab_bind=getattr(args, "lab_bind", None) or None,
-                lab_token=getattr(args, "lab_token", None) or None,
+        with _recorded_here(args) as recorded:
+            return run_server_internal(
+                argparse.Namespace(
+                    host=args.host,
+                    port=args.port,
+                    dev=args.dev,
+                    log_level=args.log_level,
+                    state_path=recorded,
+                    in_terminal=True,
+                    mode=getattr(args, "mode", "standalone"),
+                    lab_bind=getattr(args, "lab_bind", None) or None,
+                    lab_token=getattr(args, "lab_token", None) or None,
+                )
             )
-        )
 
     try:
         with start_lock():
@@ -639,6 +671,7 @@ def run_server_internal(args: argparse.Namespace) -> int:
         dev=args.dev,
         log_level=args.log_level,
         state_path=getattr(args, "state_path", None),
+        in_terminal=getattr(args, "in_terminal", False),
         mode=getattr(args, "mode", "standalone"),
         lab_bind=getattr(args, "lab_bind", None),
         lab_token=getattr(args, "lab_token", None),

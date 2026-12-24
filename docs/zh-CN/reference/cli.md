@@ -726,7 +726,7 @@ kt serve start [flags]
 | `--port` | int | `8001` | 绑定 port。 |
 | `--dev` | flag | （无） | 只起 API，同 `kt web`。 |
 | `--log-level` | 同 `kt run` | | |
-| `-f`、`--foreground` | flag | （无） | 在这个终端里运行，不 detach。 |
+| `-f`、`--foreground` | flag | （无） | 在这个终端里运行，不 detach。`status` 与 `stop` 也找得到它。 |
 | `--no-resume` | flag | （无） | 不恢复 server 上次停止时正在运行的会话。 |
 | `--mode` | `standalone\|lab-host` | `standalone` | `lab-host` 另外接受其他机器上的 worker；见[多台机器](#多台机器)。 |
 | `--lab-bind` | host:port | `127.0.0.1:8100` | `lab-host`：worker 连接的地址。 |

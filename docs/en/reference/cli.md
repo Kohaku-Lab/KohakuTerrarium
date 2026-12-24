@@ -834,7 +834,7 @@ kt serve start [flags]
 | `--port` | int | `8001` | Bind port. |
 | `--dev` | flag | (none) | API only, as `kt web`. |
 | `--log-level` | as `kt run` | | |
-| `-f`, `--foreground` | flag | (none) | Run in this terminal instead of detaching. |
+| `-f`, `--foreground` | flag | (none) | Run in this terminal instead of detaching. `status` and `stop` find it there too. |
 | `--no-resume` | flag | (none) | Do not restore the sessions that were running when the server last stopped. |
 | `--mode` | `standalone\|lab-host` | `standalone` | `lab-host` also accepts workers on other machines; see [Several machines](#several-machines). |
 | `--lab-bind` | host:port | `127.0.0.1:8100` | `lab-host`: where workers connect. |
