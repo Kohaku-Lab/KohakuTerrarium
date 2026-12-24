@@ -9,12 +9,12 @@ WORDS: dict[str, tuple[str, ...]] = {
         "최근 세션:",
         "Letzte Sitzungen:",
     ),
-    "Number [1-{count}], or a title: ": (
-        "編號 [1-{count}]，或標題：",
-        "编号 [1-{count}]，或标题：",
-        "番号 [1-{count}] またはタイトル: ",
-        "번호 [1-{count}] 또는 제목: ",
-        "Nummer [1-{count}] oder ein Titel: ",
+    "Number or title (Enter: 1): ": (
+        "編號或標題（按 Enter 選 1）：",
+        "编号或标题（按 Enter 选 1）：",
+        "番号またはタイトル (Enter で 1): ",
+        "번호 또는 제목 (Enter: 1): ",
+        "Nummer oder Titel (Enter: 1): ",
     ),
     "Several sessions fit '{query}':": (
         "符合「{query}」的工作階段有好幾個：",

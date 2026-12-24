@@ -65,6 +65,7 @@ class Keys:
             block=shell.ui_host.inside,
             picking=shell.palette.is_open,
             covered=shell.palette.covers,
+            completing=shell.composing.completing,
             opened=chrome.place() != BASE,
             draft=shell.composing.has_draft,
             editing=shell.messages.editing is not None,
@@ -94,10 +95,11 @@ class Keys:
 
     def _bind_passing(self, state: KeyState) -> None:
         """The palette's keys while it is open, a page's own while it has the keys. On a page,
-        a form or the palette also esc, so it goes back whichever control has the keys
+        a form, the palette or a list of completions also esc, so it goes back whichever control has the keys
         (KohakuTUI would first only take them away from the control)."""
         wanted = dict(PICKING) if state.picking and not state.dialog else {}
         taken = state.paging or state.form or state.picking or state.writing
+        taken = taken or (state.completing and state.typing)
         if not state.dialog and taken:
             wanted["esc"] = "escape"
         if state.paging:
@@ -166,6 +168,8 @@ class Keys:
         match action:
             case "close":
                 shell.palette.dismiss()
+            case "unlist":
+                shell.composing.unlist()
             case "unanswered":
                 shell.close_dialog()
             case "out":

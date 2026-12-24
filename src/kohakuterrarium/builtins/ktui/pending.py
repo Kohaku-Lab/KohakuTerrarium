@@ -197,7 +197,7 @@ class Pending:
         return {**option, "label": say(said, tool=payload["tool"])} if said else option
 
     def hold_call(self, asks: bool) -> None:
-        """Whether the call it is about waits for the answer."""
+        """Whether the call it is about, or the one that asks it, waits for the answer."""
         job = self.view.job(str((self.event.payload or {}).get("job_id") or ""))
         if job is not None and job.ended is None:
             job.now(asks=asks)

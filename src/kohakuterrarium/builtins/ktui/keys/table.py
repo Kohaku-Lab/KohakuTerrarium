@@ -88,7 +88,7 @@ def _empty(s: KeyState) -> bool:
 
 
 def _drafting(s: KeyState) -> bool:
-    return s.typing and s.draft and not s.picking
+    return s.typing and s.draft and not (s.picking or s.completing)
 
 
 def _free(s: KeyState) -> bool:
@@ -101,7 +101,8 @@ def _in_block(key: str, s: KeyState, word: str = "") -> str:
 
 
 def _pick(s: KeyState) -> str:
-    return _in_block("↑↓", s, "move") or ("pick" if s.picking or s.paging else "")
+    lists = s.picking or s.paging or (s.completing and s.typing)
+    return _in_block("↑↓", s, "move") or ("pick" if lists else "")
 
 
 def _change(s: KeyState) -> str:
@@ -125,6 +126,8 @@ def _enter(s: KeyState) -> str:
         return "create"
     if not s.typing:
         return ""
+    if s.completing:
+        return "fill in"
     if s.editing:
         return "send again from here"
     return ("queue" if s.working else "send") if s.draft else ""
@@ -152,7 +155,7 @@ def _step_back(s: KeyState) -> str:
         return "close"
     if s.form:
         return "cancel"
-    if s.picking:
+    if s.picking or (s.completing and s.typing):
         return "close"
     if s.writing:
         return "cancel"
@@ -505,7 +508,12 @@ KEYS = (
         EVERYWHERE,
         hint=_when("what is running", lambda s: _empty(s) and s.active > 0),
     ),
-    Key("ctrl+b", "jobs", EVERYWHERE, (("ctrl+b", "jobs"),)),
+    Key(
+        "ctrl+b",
+        "creatures, sub-agents, jobs and approvals",
+        EVERYWHERE,
+        (("ctrl+b", "jobs"),),
+    ),
     Key(
         "ctrl+t",
         "full screen on, off",

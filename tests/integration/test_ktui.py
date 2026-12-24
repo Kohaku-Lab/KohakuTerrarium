@@ -526,7 +526,7 @@ async def _same_place_whatever_runs(shell: KtuiShell, app: App) -> None:
         before = box()
         rail, tabs = "creatures" in screen(), "#review" in app.screen()[before[0] - 1]
         assert (rail, tabs) == (columns >= 100, columns < 100), columns
-        assert ("nothing runs" in screen()) == (columns >= 160), columns
+        assert ("no tool or" in screen()) == (columns >= 160), columns
         # the box says whose it is, unless the tabs above it do
         border = app.screen()[before[0]][before[1] :]
         assert (shell.focused.view.name in border) == rail, columns
@@ -554,7 +554,7 @@ async def _same_place_whatever_runs(shell: KtuiShell, app: App) -> None:
         out.on_activity_with_metadata("subagent_done", "[agent_scout[1]] seen", md)
         helper.on_activity_with_metadata("subagent_done", "[agent_moth[1]] seen", moth)
         shell.refresh()
-        await _until(lambda: " running" not in screen(), "nothing runs")
+        await _until(lambda: not re.search(r"\d running", screen()), "all over")
         assert box() == before and not said().replace("│", ""), (columns, "after")
 
     def top() -> str:
@@ -745,6 +745,10 @@ async def _settled() -> None:
 
 def _seen(app: App) -> str:
     return "\n".join(app.history())
+
+
+def _page_text(app: App) -> str:
+    return "\n".join(app.screen())
 
 
 def _words(app: App, words: tuple[str, ...]) -> list[str]:
@@ -940,7 +944,7 @@ async def _lessons(monkeypatch, tmp_path) -> None:
         reviewer = next(c for c in engine.list_creatures() if c.name == "reviewer")
         shell.focus(reviewer.creature_id)
         await next_step("4/5  Background", "Start a check", opened=True)
-        await _until(lambda: "running in background" in screen(), "the job")
+        await _until(lambda: "in the background (ctrl+b)" in screen(), "the job")
         await next_step("4/5  Background", "Ask something else")
         await _until(lambda: "Reply to Robin first" in screen(), "the answer meanwhile")
         assert guide.agent.executor.get_running_jobs()
@@ -1185,7 +1189,7 @@ async def _invite_an_outside_agent(shell: KtuiShell, app: App, url: str) -> None
         await _until(lambda: "Give this to the agent" not in screen(), "the card shut")
         await _until(lambda: "◇ claude" in screen(), "the agent in the picture")
         assert "outside KT" in screen()
-        rows = {i["label"]: i["detail"] for i in shell.board.items(False)}
+        rows = {i["label"]: i["detail"] for i in shell.board.items()}
         assert rows["◇ claude"].endswith("outside KT")
         (seat,) = [e for e in shell.entries.values() if e.view.name == "claude"]
         assert seat.creature.is_privileged
@@ -1794,6 +1798,26 @@ class TestKtuiWorkflow:
             )
             assert creature.agent.llm_identifier() == before
 
+            # completing a file: the keys say what they do to the list, esc closes it alone
+            (tmp_path / "tidepool.md").write_text("crab", encoding="utf-8")
+            (tmp_path / "tidelands").mkdir()
+            creature.agent.workspace.set(tmp_path)
+            app.inject({"text": "read @tide"})
+            await _until(lambda: "tidelands/" in _page_text(app), "the files")
+            await _until(lambda: "enter fill in" in _key_line(app), "its keys")
+            assert "esc close" in _key_line(app) and "send" not in _key_line(app)
+            app.inject({"key": "esc"})
+            await _until(lambda: "tidelands/" not in _page_text(app), "closed")
+            await _until(lambda: "enter send" in _key_line(app), "sending again")
+            assert "read @tide" in _page_text(app)
+            app.inject({"text": "p"})
+            await _until(lambda: "tidepool.md" in _page_text(app), "listed anew")
+            app.inject({"key": "enter"})
+            await _until(lambda: "@tidepool.md " in _page_text(app), "filled in")
+            await _until(lambda: "enter send" in _key_line(app), "and closed")
+            app.inject({"key": "esc"})
+            await _until(lambda: "@tidepool.md" not in _page_text(app), "cleared")
+
             # \ + enter is a newline, not a send
             app.inject({"text": "first line\\"}, {"key": "enter"}, {"text": "second"})
             await _until(
@@ -1982,6 +2006,13 @@ class TestKtuiWorkflow:
                 ),
                 "helper's answer",
             )
+            # nothing runs: ctrl+b still lists who is here
+            app.inject({"key": "ctrl+b"})
+            await _until(
+                lambda: "Creatures · jobs · approvals" in screen(), "the board"
+            )
+            app.inject({"key": "esc"})
+            await _until(lambda: "Creatures · jobs" not in screen(), "closed again")
             unread = shell.entries["helper"].view
             await _until(lambda: unread.unread > 0, "the unread count")
             assert unread.unread == 1, "one answer, whatever it did before it"
@@ -2724,6 +2755,7 @@ class TestKtuiWorkflow:
         await _until(lambda: "red then" in screen(), "the draft")
         await _settled()
         app.inject({"key": "f2"})
+        assert "waiting for your answer" in screen(), "its call says so too"
         await _until(lambda: "answer below" in screen(), "the question's dialog")
         await _until(lambda: "red then" not in screen(), "docked at the input")
         app.inject({"text": "blue"}, {"key": "enter"})
@@ -3101,6 +3133,7 @@ async def test_a_long_session_opens_at_its_end_and_loads_what_is_older(
         "name: solo\nsystem_prompt: test\ntool_format: bracket\n", encoding="utf-8"
     )
     script[:] = [ScriptEntry(f"Answer {n}.") for n in range(170)]
+    script[-1].usage = {"prompt_tokens": 40_000, "completion_tokens": 5}
     async with Terrarium() as engine:
         solo = await engine.add_creature(str(folder), session=str(path))
         for n in range(170):
@@ -3158,6 +3191,7 @@ async def test_a_long_session_opens_at_its_end_and_loads_what_is_older(
     )
     try:
         await _until(lambda: "Answer 169." in screen(), "the end of the session")
+        await _until(lambda: re.search(r"solo.* \d+%", screen()), "how full it is")
         shell = shells[0]
         await _type(app, "/channels")
         await _until(lambda: "no channels" in screen(), "what a command says")

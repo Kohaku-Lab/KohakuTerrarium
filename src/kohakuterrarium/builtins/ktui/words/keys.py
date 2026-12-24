@@ -542,6 +542,13 @@ WORDS = {
         "입력란에서: 하위 에이전트, 작업, 승인(inline)",
         "aus der Eingabe: Sub-Agenten, Aufgaben, Freigaben (inline)",
     ),
+    "creatures, sub-agents, jobs and approvals": (
+        "生物、子代理、工作和確認",
+        "生物、子智能体、任务和确认",
+        "クリーチャー、サブエージェント、ジョブ、承認",
+        "크리처, 하위 에이전트, 작업, 승인",
+        "Kreaturen, Sub-Agenten, Aufgaben und Freigaben",
+    ),
     "full screen on, off": (
         "開啟、關閉全螢幕",
         "打开、关闭全屏",
