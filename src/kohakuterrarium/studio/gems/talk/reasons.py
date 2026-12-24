@@ -5,9 +5,9 @@ from collections.abc import Iterable
 from typing import Any
 
 from kohakuterrarium.llm.deferred_provider import NO_USABLE_MODEL
-from kohakuterrarium.llm.recovery.refusal import told_apart
 from kohakuterrarium.studio.gems.rhythm import plan
 from kohakuterrarium.studio.manage.look import cut
+from kohakuterrarium.utils.refusal import told_apart
 
 ASKED = "the user woke you"
 CHAT = "somebody wrote to you in a chat, see below"
@@ -47,10 +47,12 @@ _WHY = {
     TALKED: "talk",
 }
 _TROUBLE = {CUT: "cut", TOO_LONG: "long", OUTSIDE: "outside"}
-# What the service of a model refused, by the kinds of ``llm.recovery.refusal``.
+# What the service of a model refused, by the kinds of ``utils.refusal``.
 _REFUSED = {
     "key": "key",
     "sign_in": "key",
+    "expired": "key",
+    "program": "program",
     "credit": "credit",
     "limit": "limit",
     "busy": "limit",
@@ -114,7 +116,8 @@ def trouble(error: str) -> dict[str, str] | None:
     if found := told_apart(error):
         refusal = found[0]
         if refusal.kind in _REFUSED:
-            return {"kind": _REFUSED[refusal.kind], "text": refusal.said}
+            text = refusal.said or found[1]
+            return {"kind": _REFUSED[refusal.kind], "text": text}
         return {"kind": "other", "text": error}
     return {"kind": _kind_of(error), "text": error}
 

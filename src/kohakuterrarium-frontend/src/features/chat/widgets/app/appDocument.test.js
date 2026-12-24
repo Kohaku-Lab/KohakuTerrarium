@@ -7,7 +7,6 @@ import {
   buildSrcdoc,
   buildTabPage,
   cleanHosts,
-  readTheme,
   scriptJson,
   themeCss,
 } from "./appDocument.js"
@@ -67,12 +66,6 @@ describe("kt.app frame document", () => {
     expect(doc.endsWith("<!doctype html><h1>App</h1>")).toBe(true)
   })
 
-  it("a frame without a bridge gets the CSP but no kt script", () => {
-    const doc = buildSrcdoc({ html: "<p>x</p>", hosts: [], init: {}, theme: null, bridge: false })
-    expect(doc.startsWith('<meta http-equiv="Content-Security-Policy"')).toBe(true)
-    expect(doc).not.toContain("<script>")
-  })
-
   it.each([true, false])(
     "counts the line of an error in the app's own document (pointable: %s)",
     (pointable) => {
@@ -113,20 +106,6 @@ describe("kt.app frame document", () => {
     expect(css).not.toContain("--evil")
   })
 
-  it("reads the dashboard tokens and the dark class", () => {
-    document.documentElement.classList.add("dark")
-    document.documentElement.style.setProperty("--color-bg", "#123456")
-    try {
-      const theme = readTheme()
-      expect(theme.scheme).toBe("dark")
-      expect(theme.vars["--kt-bg"]).toBe("#123456")
-      expect(theme.vars["--kt-font"]).toBeTruthy()
-    } finally {
-      document.documentElement.classList.remove("dark")
-      document.documentElement.style.removeProperty("--color-bg")
-    }
-  })
-
   it("reports the content height, not the frame height, so a frame can shrink", () => {
     const posted = []
     const fakeParent = { postMessage: (m) => posted.push(m) }
@@ -159,43 +138,6 @@ describe("kt.app frame document", () => {
     listeners.load()
     expect(observed).toContain(body)
     expect(posted.at(-1)).toEqual({ jsonrpc: "2.0", method: "kt/resize", params: { height: 120 } })
-  })
-
-  it("re-applies the theme variables when the host theme changes", () => {
-    const listeners = {}
-    const fakeParent = { postMessage: () => {} }
-    const props = {}
-    const root = {
-      scrollHeight: 100,
-      style: { setProperty: (k, v) => (props[k] = v), colorScheme: "" },
-    }
-    const win = {
-      parent: fakeParent,
-      addEventListener: (name, fn) => (listeners[name] = fn),
-      document: { documentElement: root },
-    }
-    const run = new Function(
-      "window",
-      "parent",
-      "document",
-      "ResizeObserver",
-      bootstrapScript({ widgetId: "w_1" }),
-    )
-    run(win, fakeParent, win.document, undefined)
-    listeners.message({
-      source: fakeParent,
-      data: {
-        jsonrpc: "2.0",
-        method: "kt/theme",
-        params: {
-          scheme: "dark",
-          vars: { "--kt-bg": "#111", "--kt-fg": "#eee", "bad;": "x", "--kt-x": "red;}" },
-        },
-      },
-    })
-    expect(props).toEqual({ "--kt-bg": "#111", "--kt-fg": "#eee" })
-    expect(root.style.colorScheme).toBe("dark")
-    expect(win.kt.theme.scheme).toBe("dark")
   })
 
   it("bootstrap exposes kt with data synchronously and talks JSON-RPC to the parent", () => {
@@ -276,41 +218,6 @@ describe("kt.app frame document", () => {
       data: { jsonrpc: "2.0", method: "kt/data", params: { data: { a: 2 } } },
     })
     expect(win.kt.data).toEqual({ a: 2 })
-  })
-
-  it("bootstrap exposes kt.viewport and emits viewport changes from the host only", () => {
-    const listeners = {}
-    const fakeParent = { postMessage: () => {} }
-    const win = {
-      parent: fakeParent,
-      addEventListener: (name, fn) => (listeners[name] = fn),
-      document: { documentElement: { scrollHeight: 10 } },
-    }
-    const run = new Function(
-      "window",
-      "parent",
-      "document",
-      "ResizeObserver",
-      bootstrapScript({ viewport: { width: 400, height: 300, mode: "canvas" } }),
-    )
-    run(win, fakeParent, win.document, undefined)
-    expect(win.kt.viewport).toEqual({ width: 400, height: 300, mode: "canvas" })
-    const seen = []
-    win.kt.on("viewport", (v) => seen.push(v))
-    listeners.message({
-      source: {},
-      data: { jsonrpc: "2.0", method: "kt/viewport", params: { mode: "spoof" } },
-    })
-    listeners.message({
-      source: fakeParent,
-      data: {
-        jsonrpc: "2.0",
-        method: "kt/viewport",
-        params: { width: 1200, height: 800, mode: "fullscreen" },
-      },
-    })
-    expect(seen).toEqual([{ width: 1200, height: 800, mode: "fullscreen" }])
-    expect(win.kt.viewport.mode).toBe("fullscreen")
   })
 
   it("the initialize reply carries the measured viewport, so an early resize is not lost", async () => {

@@ -28,6 +28,7 @@ TROUBLE = {
     "away": "its model could not be reached",
     "limit": "the limit of its model is reached for now",
     "key": "its model refused the login or the key",
+    "program": "the program that runs its model cannot be started",
     "credit": "the account of its model has no credit left",
     "unavailable": "its model is not offered to this account",
     "address": "what answers at the address of its model is not a model service",
@@ -189,6 +190,13 @@ WORDS = {
         "モデルにつながりませんでした",
         "모델에 연결할 수 없었습니다",
         "sein Modell war nicht erreichbar",
+    ),
+    "the program that runs its model cannot be started": (
+        "執行它的模型的程式無法啟動",
+        "运行它的模型的程序无法启动",
+        "モデルを動かすプログラムを起動できません",
+        "모델을 실행하는 프로그램을 시작할 수 없습니다",
+        "das Programm für sein Modell lässt sich nicht starten",
     ),
     "the limit of its model is reached for now": (
         "模型的用量暫時到上限了",

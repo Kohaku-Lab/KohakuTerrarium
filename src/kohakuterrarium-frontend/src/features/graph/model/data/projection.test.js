@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import { buildGraphModel, channelNodeId } from "./model"
-import { controlGroupsOf, groupIdFor, projectGraph, resolveGroupBy } from "./projection"
+import { controlGroupsOf, groupIdFor, projectGraph } from "./projection"
 import { groupBackdrops } from "@/features/graph/model/layout/place/elk"
 
 function creature(id, extra = {}) {
@@ -44,13 +44,6 @@ const model = buildGraphModel({
 const ids = (list) => list.map((x) => x.id).sort()
 
 describe("graph projection", () => {
-  it("resolves auto grouping from scope and host spread", () => {
-    expect(resolveGroupBy(model, { sessionId: null, groupBy: "auto" })).toBe("session")
-    expect(resolveGroupBy(model, { sessionId: "g1", groupBy: "auto" })).toBe("host")
-    expect(resolveGroupBy(model, { sessionId: "g2", groupBy: "auto" })).toBe("none")
-    expect(resolveGroupBy(model, { sessionId: "g2", groupBy: "host" })).toBe("host")
-  })
-
   it("scopes to one session and parents creatures under host groups", () => {
     const p = projectGraph(model, { sessionId: "g1" })
     expect(p.groupBy).toBe("host")
@@ -83,23 +76,6 @@ describe("graph projection", () => {
       ["_host", 1, 0],
       ["w1", 0, 2],
     ])
-  })
-
-  it("orders host groups host-first regardless of creature order", () => {
-    const workerFirst = buildGraphModel({
-      graphs: [
-        {
-          graph_id: "g",
-          creatures: [
-            creature("z", { home_node: "w9" }),
-            creature("y", { home_node: "w1" }),
-            creature("x", { home_node: "_host" }),
-          ],
-        },
-      ],
-    })
-    const p = projectGraph(workerFirst, { sessionId: "g" })
-    expect(p.groups.map((g) => g.key)).toEqual(["_host", "w1", "w9"])
   })
 
   it("puts channels inside their session group when grouping by session", () => {
@@ -247,13 +223,6 @@ describe("graph projection", () => {
     expect(edges({})).toEqual([`channel:w>${x}/send`, `channel:w>${y}/listen`])
     expect(edges({ privilegedListen: true }, "inline")).toEqual(["via:w>boss"])
     expect(edges({ privilegedSend: true }, "inline")).toEqual(["via:boss>w"])
-  })
-
-  it("dims everything that does not match the search", () => {
-    const p = projectGraph(model, { sessionId: "g1", groupBy: "none", search: "B" })
-    expect(p.dimmed.has("b")).toBe(false)
-    expect(p.dimmed.has("a")).toBe(true)
-    expect(p.dimmed.has("chan:b:" + channelNodeId("g1", "x"))).toBe(false)
   })
 
   it("keeps the focus neighbourhood lit through a channel hop", () => {

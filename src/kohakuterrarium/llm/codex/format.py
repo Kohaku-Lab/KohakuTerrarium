@@ -8,6 +8,7 @@ from kohakuterrarium.llm.media.artifacts import (
     resolve_artifact_url as _resolve_artifact_url,
 )
 from kohakuterrarium.llm.media.artifacts import resolve_message_image_urls
+from kohakuterrarium.llm.responses.messages import MESSAGE_PHASES, part_messages
 from kohakuterrarium.llm.responses.tools import added_tools_item
 from kohakuterrarium.utils.logging import get_logger
 
@@ -19,10 +20,12 @@ def to_responses_input(
     *,
     model: str = "",
     replay_reasoning: bool | None = None,
+    phases: bool = False,
 ) -> list[dict[str, Any]]:
     """Convert messages with an optional plaintext-reasoning capability override.
 
-    A system message becomes a developer item at its place.
+    A system message becomes a developer item at its place. With ``phases`` an
+    assistant message is sent as the messages it came in, each with its phase.
     """
     if replay_reasoning is None:
         replay_reasoning = model.lower().startswith(("deepseek-", "deepseek/"))
@@ -54,7 +57,8 @@ def to_responses_input(
                         "content": [{"type": "reasoning_text", "text": reasoning}],
                     }
                 )
-            items.extend(_assistant_items(content, msg.get("tool_calls", [])))
+            marks = msg.get(MESSAGE_PHASES) if phases else None
+            items.extend(_assistant_items(content, msg.get("tool_calls", []), marks))
         elif role == "tool":
             items.append(_tool_item(content, msg.get("tool_call_id", "")))
     return items
@@ -179,14 +183,13 @@ def _user_item(content: Any) -> dict[str, Any] | None:
 
 
 def _assistant_items(
-    content: Any, tool_calls: list[dict[str, Any]]
+    content: Any, tool_calls: list[dict[str, Any]], marks: Any = None
 ) -> list[dict[str, Any]]:
     items: list[dict[str, Any]] = []
     text = _content_text(content, assistant=True)
-    if text:
-        items.append(
-            {"role": "assistant", "content": [{"type": "output_text", "text": text}]}
-        )
+    for phase, said in part_messages(text, marks) if text else []:
+        item = {"role": "assistant", "content": [{"type": "output_text", "text": said}]}
+        items.append({**item, "phase": phase} if phase else item)
     for tc in tool_calls:
         func = tc.get("function", {})
         items.append(

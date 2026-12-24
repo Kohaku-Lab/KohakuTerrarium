@@ -51,6 +51,27 @@ WORDS: dict[str, tuple[str, ...]] = {
         "내장 도구 '{name}'이(가) 없습니다",
         "Ein eingebautes Werkzeug '{name}' gibt es nicht",
     ),
+    "The options of the tool '{name}' do not work: {said}": (
+        "工具「{name}」的選項用不了：{said}",
+        "工具“{name}”的选项用不了：{said}",
+        "ツール「{name}」のオプションが使えません: {said}",
+        "도구 '{name}'의 옵션을 쓸 수 없습니다: {said}",
+        "Die Optionen des Werkzeugs '{name}' funktionieren nicht: {said}",
+    ),
+    "DeepSeek API key is not configured. Run: {command}": (
+        "還沒有 DeepSeek 的金鑰。執行：{command}",
+        "还没有 DeepSeek 的密钥。运行：{command}",
+        "DeepSeek のキーが保存されていません。実行：{command}",
+        "저장된 DeepSeek 키가 없습니다. 실행: {command}",
+        "Für DeepSeek ist kein Schlüssel gespeichert. Ausführen: {command}",
+    ),
+    "Codex subscription is not connected. Run: {command}": (
+        "還沒有登入 ChatGPT。執行：{command}",
+        "还没有登录 ChatGPT。运行：{command}",
+        "ChatGPT にサインインしていません。実行：{command}",
+        "ChatGPT에 로그인되어 있지 않습니다. 실행: {command}",
+        "Bei ChatGPT ist niemand angemeldet. Ausführen: {command}",
+    ),
     "The working_dir of the tool '{name}' is not a folder: {path}": (
         "工具「{name}」的 `working_dir` 不是資料夾：{path}",
         "工具“{name}”的 `working_dir` 不是文件夹：{path}",

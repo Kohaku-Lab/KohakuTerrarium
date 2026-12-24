@@ -82,6 +82,8 @@ async def test_a_talk_reads_line_by_line(keyboard, capsys):
     assert await asyncio.wait_for(reading, 5) is None
     await module.stop()
     assert capsys.readouterr().out == "\n", "what follows has a line of its own"
+    await _answer(out, "Still here.")
+    assert capsys.readouterr().out == "Still here.\n", "nobody is asked any more"
 
 
 async def test_no_prompt_follows_the_line_that_leaves(keyboard, capsys):

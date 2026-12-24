@@ -5,6 +5,8 @@ tags:
   - guides
   - deployment
   - mobile
+  - phone
+  - remote
 ---
 
 # 在外面使用

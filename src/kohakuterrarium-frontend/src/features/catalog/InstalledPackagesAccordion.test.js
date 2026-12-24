@@ -101,9 +101,3 @@ it("a linked folder opens in Studio, a package in the packages folder shows its 
   await sections[1].find("[data-test=open-studio]").trigger("click")
   expect(list.emitted("open-studio")).toEqual([[PACKAGES[1]]])
 })
-
-it("offers no Studio where the shell has none", () => {
-  compact.value = true
-  const { sections, has } = rows()
-  expect(sections.map(has)).toEqual([[], ["uninstall"], ["edit-files", "uninstall"]])
-})

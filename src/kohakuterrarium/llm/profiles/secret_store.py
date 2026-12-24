@@ -19,6 +19,14 @@ logger = get_logger(__name__)
 MODES = (MODE_FILE, MODE_KEYCHAIN) = SECRET_STORE.choices
 MODE_ENV = SECRET_STORE.name
 SERVICE = "KohakuTerrarium"
+# The module of a store in ``keyring``, and what its system calls it.
+KEYCHAINS = {
+    "keyring.backends.Windows": "Windows Credential Manager",
+    "keyring.backends.macOS": "macOS Keychain",
+    "keyring.backends.SecretService": "Secret Service",
+    "keyring.backends.libsecret": "Secret Service",
+    "keyring.backends.kwallet": "KWallet",
+}
 
 
 class SecretStoreError(RuntimeError):
@@ -62,7 +70,8 @@ def backend_name() -> str:
     """Human-readable name of the keychain in use, or an empty string."""
     if not keychain_available():
         return ""
-    return type(_keyring().get_keyring()).__name__
+    backend = type(_keyring().get_keyring())
+    return KEYCHAINS.get(backend.__module__, backend.__name__)
 
 
 _settings_file = ParsedFile(json.loads)

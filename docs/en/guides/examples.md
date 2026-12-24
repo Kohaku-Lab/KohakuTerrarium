@@ -24,17 +24,16 @@ kt run examples/agent-apps/<name>
 
 | Agent | Pattern | What it shows |
 |---|---|---|
-| `swe_agent` | Coding agent | Tool-heavy creature close to `kt-biome/creatures/swe` |
-| `bounded_agent` | Turn budget | `max_iterations`, shared by the creature and its sub-agents |
-| `discord_bot` | Group-chat bot | Custom Discord I/O, ephemeral, native tool calling |
-| `planner_agent` | Plan-execute-reflect | Memory-based state machine + critic sub-agent |
-| `monitor_agent` | Trigger-driven | `input: none` + timer triggers, no user in the loop |
-| `conversational` | Streaming ASR/TTS | Whisper input, TTS output, memory |
-| `rp_agent` | Roleplay | Memory-first design, startup trigger, persona prompt |
+| `bounded_agent` | Inheriting | `swe` of `kt-biome` with a limit of its own: `max_iterations`, shared with its sub-agents |
+| `discord_bot` | Group-chat bot | Custom Discord input, output, tools and a plugin that owns a trigger; needs `discord.py`, see its README |
+| `planner_agent` | Plan-execute-reflect | Sub-agents that plan, work and review |
+| `monitor_agent` | Trigger-driven | `input: none`, a timer, and a custom tool that sends alerts |
+| `conversational` | Streaming ASR/TTS | Custom input and output; runs in the console, Whisper is one block of the config away |
+| `rp_agent` | Roleplay | A character in a file of its own, startup trigger, memory that later sessions have too |
 | `compact_test` | Compaction stress | Small context + auto-compact, for validating the compaction path |
 | `web_tester` | Browser QA | The `browser` plugin limited to `localhost`, checking a local web app; see [Browser](browser.md) |
 
-They run on your default model; `--llm NAME` picks another one. `swe_agent`, `bounded_agent` and `compact_test` build on `kt-biome` (`kt install @kt-biome`).
+They run on your default model; `--llm NAME` picks another one. `bounded_agent` builds on `kt-biome` (`kt install @kt-biome`).
 
 Related guides: [Creatures](creatures.md), [Configuration](configuration.md).
 
@@ -63,14 +62,14 @@ One example per hook category. Use these as a reference when writing your own.
 | `hello_plugin` | `on_load`, `on_agent_start/stop` | beginner |
 | `tool_timer` | `pre/post_tool_execute`, state | beginner |
 | `tool_guard` | `pre_tool_execute`, `PluginBlockError` | intermediate |
-| `prompt_injector` | `pre_llm_call` (message mutation) | intermediate |
+| `prompt_injector` | `get_prompt_content`, `pre_llm_call` (message mutation) | intermediate |
 | `response_logger` | `post_llm_call`, `on_event`, `on_interrupt` | intermediate |
-| `budget_enforcer` | `pre/post_llm_call` with blocking + state | advanced |
+| `budget_enforcer` | `pre/post_llm_call`, `on_call_end` with `StopTurn`, state | advanced |
 | `subagent_tracker` | `pre/post_subagent_run`, `on_task_promoted` | advanced |
-| `webhook_notifier` | Fire-and-forget callbacks, `inject_event`, `switch_model` | advanced |
+| `webhook_notifier` | `on_turn_end`, `on_interrupt`, `on_compact_start/end` | intermediate |
 | `turn_journal` | `on_turn_end`, `background_model`, `data_dir` | advanced |
 
-Related guide: [Plugins](plugins.md). See `examples/plugins/README.md` for the full field-by-field walk-through.
+Related guide: [Plugins](plugins.md). See `examples/plugins/README.md` for what each kind of hook may do.
 
 ## `examples/packages/`: installable extensions
 
@@ -94,10 +93,9 @@ Scripts that embed the framework with your code as the orchestrator. Each uses a
 | `programmatic_chat.py` | Agent as library | `Agent.build()`, `run()` → `TurnResult`, `run_stream()` |
 | `custom_tools.py` | Function tools from code | `@kt.tool`, `tools=[...]`, `add_tool`, `SessionReader` |
 | `batch_grading.py` | Batch over work folders | one shared engine, creature per folder, `TurnResult` |
-| `terrarium_solo.py` | Solo creature in an engine | `Terrarium.with_creature()`, `Creature.chat()` |
 | `terrarium_recipe.py` | Terrarium recipe from code | `Terrarium.from_recipe()`, channels, engine events |
 | `terrarium_hotplug.py` | Dynamic topology | `Terrarium.add_creature()`, `connect()`, `disconnect()` |
-| `discord_adventure_bot.py` | Bot-owned interaction | `agent()`, dynamic creation, game state |
+| `discord_adventure_bot.py` | Bot-owned interaction | shared engine, dynamic creation, game state |
 | `debate_arena.py` | Multi-agent turn-taking | `agent()`, `>>`, `async for`, persistent agents |
 | `task_orchestrator.py` | Dynamic agent topology | `factory()`, `.returns()`, `.each()` |
 | `ensemble_voting.py` | Redundancy through diversity | `&`, `>>` auto-wrap, `\|`, `*`, `.trace()` |
@@ -110,7 +108,7 @@ Related guides: [Programmatic Usage](programmatic-usage.md), [Composition](compo
 
 ## Reading order for new readers
 
-1. **Run something.** `kt run examples/agent-apps/swe_agent` to feel how a creature works.
+1. **Run something.** `kt run examples/agent-apps/bounded_agent` to feel how a creature works.
 2. **Inherit from it.** Copy the folder, tweak `config.yaml`, run again.
 3. **Add a plugin.** Copy `examples/plugins/tool_timer.py` into a folder `plugins/` beside your creature's config, and add the `plugins:` entry printed at its top.
 4. **Go Python.** Open `examples/code/programmatic_chat.py` and run it.

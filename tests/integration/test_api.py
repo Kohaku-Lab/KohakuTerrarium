@@ -962,8 +962,8 @@ class TestApiIntegration:
             resp = client.patch("/api/settings/mcp/sandbox", json=again)
             assert resp.status_code == 200, resp.text
             assert "based_on" not in client.get("/api/settings/mcp").text
-            assert probe["error"] == (
-                f"MCP server sandbox: HTTP 400 Bad Request from {mcp_url}; the server "
+            assert probe["error"].endswith(
+                f"\nMCP server sandbox: HTTP 400 Bad Request from {mcp_url}; the server "
                 "may speak streamable HTTP: try the streamable_http transport"
             )
             assert probe["elapsed_ms"] < 5000
@@ -977,8 +977,8 @@ class TestApiIntegration:
             )
             assert resp.status_code == 200, resp.text
             probe = client.post("/api/settings/mcp/sandbox/test").json()
-            assert probe["error"] == (
-                f"MCP server sandbox: HTTP 401 Unauthorized from {mcp_url}; "
+            assert probe["error"].endswith(
+                f"\nMCP server sandbox: HTTP 401 Unauthorized from {mcp_url}; "
                 "check the headers/token"
             )
             assert probe["elapsed_ms"] < 5000

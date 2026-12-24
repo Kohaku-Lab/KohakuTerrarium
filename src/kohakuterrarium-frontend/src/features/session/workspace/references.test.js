@@ -61,7 +61,10 @@ beforeEach(async () => {
   tellsOpenFile.value = true
   files[CART] = "import os\n\ndef total(self):\n    return 0\n"
   files["/w/b.py"] = "b = 1\n"
-  filesAPI.readFile.mockImplementation(async (path) => ({ path, content: files[path] }))
+  filesAPI.readFile.mockImplementation(async (path) => {
+    if (!(path in files)) throw new Error("missing")
+    return { path, content: files[path] }
+  })
   api.get.mockImplementation(async (_, { params }) => {
     const path = params.path.startsWith("/") ? params.path : `/w/${params.path}`
     if (!(path in files)) throw new Error("missing")
@@ -176,5 +179,33 @@ describe("the Workspace and its chat", () => {
     expect(ctx.tab.value).toBe("chat")
     wrapper.unmount()
     expect(says()).toEqual({})
+  })
+
+  it("opens a picture of the tree, and says of a file it cannot open why", async () => {
+    URL.createObjectURL = () => "blob:map"
+    URL.revokeObjectURL = () => {}
+    const answer = api.get.getMockImplementation()
+    api.get.mockImplementation(async (url, options) =>
+      url === "/files/raw" && options.params.path === "/w/map.png"
+        ? { data: new Blob(["x"], { type: "image/png" }) }
+        : answer(url, options),
+    )
+    const click = async (path) => {
+      wrapper.getComponent({ name: "FileColumn" }).vm.$emit("open-file", path)
+      await flushPromises()
+    }
+    const column = () => wrapper.get("[data-test=v2-editor-column]")
+    await click("/w/b.py")
+    await click("/w/map.png")
+    expect(column().get("img").attributes("src")).toBe("blob:map")
+    expect(wrapper.findComponent(MonacoEditor).exists()).toBe(false)
+    // The creature hears which one is looked at.
+    expect(says()).toEqual({ path: "map.png" })
+    await click("/w/b.py")
+    expect(says()).toEqual({ path: "b.py" })
+    expect(column().find("img").exists()).toBe(false)
+    expect(monaco().props("filePath")).toBe("/w/b.py")
+    await click("/w/gone.py")
+    expect(column().find("[data-test=file-error]").exists()).toBe(true)
   })
 })

@@ -54,8 +54,9 @@ async def deploy_creature_to_node(
 
     ``name`` is the folder there and defaults to the local directory name. When it
     holds other files under the same names, which a creature there may use, the
-    bundle gets a folder of its own beside it. Invalid local input, transport errors
-    and partial commits surface as :class:`DeployError`.
+    bundle gets a folder of its own beside it, with what creatures wrote there since.
+    Invalid local input, transport errors and partial commits surface as
+    :class:`DeployError`.
     """
     local = await asyncio.to_thread(_resolve_local, local_path)
     creature_name = name or local.name
@@ -68,7 +69,9 @@ async def deploy_creature_to_node(
         )
     except BundleConflictError:
         own = _own_folder(creature_name, files)
-        return await push_bundle(sender, target_node, own, files, timeout=timeout)
+        return await push_bundle(
+            sender, target_node, own, files, keep_changed=True, timeout=timeout
+        )
 
 
 __all__ = ["DeployError", "deploy_creature_to_node"]

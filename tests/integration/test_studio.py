@@ -1546,9 +1546,10 @@ class TestStudioIntegration:
             assert any(p["name"] == "sandbox" for p in plugins)
             assert any(p["name"] == "goal" and p["enabled"] for p in plugins)
             assert any(p["name"] == "drive_runtime" and p["enabled"] for p in plugins)
-            # The UI plugins, computer, repeat_guard and persistent are on by
-            # default; policy plugins are off.
+            # The UI plugins, browser, computer, repeat_guard and persistent are on
+            # by default; policy plugins are off.
             on_by_default = {
+                "browser",
                 "computer",
                 "goal",
                 "drive_runtime",

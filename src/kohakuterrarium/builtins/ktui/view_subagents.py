@@ -8,6 +8,7 @@ from typing import Any
 
 from kohakutui.ui import Cell, Markdown, Node, Text
 
+from kohakuterrarium.builtins.command_words.turn_error import said_service_error
 from kohakuterrarium.builtins.ktui.call_ends import plain_end
 from kohakuterrarium.builtins.ktui.format import BATCH_TITLE, one_line
 from kohakuterrarium.builtins.ktui.words import say
@@ -77,6 +78,8 @@ class SubagentCells:
         for i, (child_name, node) in enumerate(children):
             if child_name == tool:
                 status = "error" if activity == "error" else "ok"
+                if status == "error":
+                    detail = said_service_error(detail, tool)
                 node.update(
                     status=status, summary=one_line(detail, self.room("  ")) or None
                 )

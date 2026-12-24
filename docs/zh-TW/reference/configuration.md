@@ -185,6 +185,8 @@ Anthropic-via-OpenRouter (`claude-*-or`) preset 出廠已帶有 `extra_body.cach
 
 Responses 傳輸（`codex` 用 HTTP 或 WebSocket，`openai` 設了 `websocket_mode: true`）接受框架設定 `extra_body.responses_reasoning_replay`。只有在目標接受純文字的 `reasoning_text` 輸入時才設為 `true`，包括以別名提供的相容模型。它在轉換完整歷史時送回存下的 `reasoning_content`，重新連線或恢復工作階段之後也一樣。`false` 停用純文字送回。不寫或 `null` 時，只對名稱以 `deepseek-` 或 `deepseek/` 開頭（不分大小寫）的模型送回。其他型別的值會被拒絕。
 
+一次回答可以有幾則訊息，先是進度，再是結果。它們顯示為同一段文字裡的不同段落。送回 ChatGPT 訂閱、OpenAI 與 Azure OpenAI 時，每則各自成為一則訊息，並帶著自己的 `phase`（`commentary` 或 `final_answer`）；其他端點收到的文字不帶它。
+
 這項設定不會打開模型的思考、不會補回缺少的推理，也不會把推理摘要或加密狀態變成純文字。它在送出請求前移除，不影響 Chat Completions 的推理處理，包括退回 HTTP 時。把它設在目標 preset 上；換到不接受純文字推理的目標時用 `false`。程式中的 `with_model()` 會保留 `extra_body`，所以新模型的能力不同時要更新這項設定。
 
 從 GPT-6.2 起，OpenAI 不快取 Responses 請求頂層的 `instructions`。對這些模型，KT 把 system prompt 當作 input 的第一則 `developer` 訊息送出，它在那裡和其餘內容一樣會被快取。使用 ChatGPT 訂閱（沒有 API key 的 `codex`）時，它仍在 `instructions` 裡。
@@ -752,6 +754,8 @@ terrarium:
 | `output_log` | bool | `false` | 把生物最近說的和做的留在記憶體裡，給把 KT 當成函式庫使用的程式讀：[`creature.get_log_entries()` 與 `creature.get_log_text()`](python.md)。記錄留在生物執行的地方，resume 之後從空的開始。 |
 | `output_log_size` | int | `100` | 記錄保留幾筆，超過時最舊的先丟掉。一筆是一段文字或一個活動，例如一次工具呼叫。 |
 | `output_wiring` | list | `[]` | 框架層級把這隻生物回合結束的輸出自動送給其他生物。條目形狀見 [輸出接線](#輸出接線)。 |
+
+配方寫了團隊裡沒有的東西時仍然會執行：`listen` 或 `can_send` 裡的頻道既沒有宣告、也不是成員的名稱，或 `output_wiring` 的目標不是任何生物的名稱。對話上方的一行字、`kt run`、`kt ui` 和 `kt doctor <recipe>` 都會說出來；看起來寫錯的鍵，以及 `root:` 底下的 `name`（root 永遠叫做 `root`）也一樣。
 
 頻道條目欄位：
 

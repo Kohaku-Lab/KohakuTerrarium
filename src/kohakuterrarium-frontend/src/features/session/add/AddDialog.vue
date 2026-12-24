@@ -25,9 +25,9 @@
             <template v-if="form.kind === 'creature'">
               <div class="flex flex-col gap-1 h-56">
                 <span class="kt-text-body font-medium text-warm-600 dark:text-warm-300">{{ t("add.config") }}</span>
-                <ConfigPicker v-model="form.configPath" kind="creature" class="flex-1" @left="close" @picked="(row) => suggestFrom(row.name)" />
+                <ConfigPicker v-model="form.configPath" kind="creature" :on-node="machine" class="flex-1" @left="close" @picked="(row) => suggestFrom(row.name)" />
               </div>
-              <LocalPathField v-model="form.configPath" :label="t('add.localPath')" :placeholder="t('add.localPathPlaceholder')" :browse-label="t('add.browse')" test-id="add-path" @picked="suggestFrom" />
+              <LocalPathField v-model="form.configPath" :on-node="machine" :label="t('add.localPath')" :placeholder="t('add.localPathPlaceholder')" :browse-label="t('add.browse')" test-id="add-path" @picked="suggestFrom" />
               <span v-if="shown.config" class="-mt-3 kt-text-caption text-coral">{{ t(errors.config) }}</span>
             </template>
 
@@ -53,7 +53,7 @@
               <span class="kt-text-body font-medium text-warm-600 dark:text-warm-300">{{ t("add.recipe") }}</span>
               <ConfigPicker v-model="form.recipePath" kind="terrarium" class="flex-1" @left="close" />
             </div>
-            <LocalPathField v-model="form.recipePath" :label="t('add.localRecipe')" :placeholder="t('add.localRecipePlaceholder')" :browse-label="t('add.browse')" test-id="add-recipe-path" />
+            <LocalPathField v-model="form.recipePath" :on-node="machine" :label="t('add.localRecipe')" :placeholder="t('add.localRecipePlaceholder')" :browse-label="t('add.browse')" test-id="add-recipe-path" />
             <span v-if="shown.config" class="-mt-3 kt-text-caption text-coral">{{ t(errors.config) }}</span>
           </template>
 
@@ -132,6 +132,8 @@ const MAX_IMPORT_BYTES = 512 * 1024
 const ctx = useSessionV2()
 const t = useV2T()
 
+// A new creature runs where the session does; empty for this server.
+const machine = computed(() => (ctx.instance.value?.home_node || "_host").replace(/^_host$/, ""))
 const creatures = computed(() => (ctx.instance.value?.creatures || []).map((c) => c.name))
 // Everybody in the session talks in a new channel, and a creature in the channel it is added from.
 const joining = () => ({

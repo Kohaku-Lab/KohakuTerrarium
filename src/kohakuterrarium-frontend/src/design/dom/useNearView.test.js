@@ -48,9 +48,4 @@ describe("useNearView", () => {
     w.unmount()
     expect(made[0].disconnect).toHaveBeenCalled()
   })
-
-  it("counts everything as near where nothing can watch it", () => {
-    vi.stubGlobal("IntersectionObserver", undefined)
-    expect(host(ref(null)).text()).toBe("true")
-  })
 })

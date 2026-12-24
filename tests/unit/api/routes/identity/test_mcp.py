@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 from kohakuterrarium.api.routes.identity import mcp as mcp_mod
 from kohakuterrarium.errors import MCPConnectionError, MCPTimeoutError
 from kohakuterrarium.mcp.client import MCPClientManager, MCPServerInfo
+from kohakuterrarium.utils.refusal import told_apart
 
 if sys.version_info < (3, 11):  # pragma: no cover - CI runs 3.12+
     from exceptiongroup import ExceptionGroup
@@ -101,7 +102,7 @@ def test_probe_applies_the_default_connect_timeout(client, monkeypatch):
     monkeypatch.setattr(MCPClientManager, "connect", _capture)
     body = client.post("/api/settings/mcp/fs/test").json()
     assert seen == [20.0]
-    assert body["error"] == "MCP server fs: timed out after 20s"
+    assert body["error"].endswith("\nMCP server fs: timed out after 20s")
 
     client.patch("/api/settings/mcp/fs", json={"connect_timeout": 3})
     client.post("/api/settings/mcp/fs/test")
@@ -129,7 +130,8 @@ def test_test_route_gives_up_at_the_advertised_limit(client, monkeypatch):
     assert row["probe_timeout"] == 0.05
     body = client.post("/api/settings/mcp/fs/test").json()
     assert body["ok"] is False
-    assert body["error"] == "probe timed out after 0.05s"
+    refusal, details = told_apart(body["error"])
+    assert (refusal.kind, details) == ("away", "probe timed out after 0.05s")
     assert body["elapsed_ms"] < 5000
 
 

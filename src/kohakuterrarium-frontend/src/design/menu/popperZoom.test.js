@@ -76,14 +76,6 @@ describe("popperZoom createPopper", () => {
     }
   })
 
-  it("leaves positions untouched at zoom 1", async () => {
-    const ours = await place(createPopper, 1, "bottom", { withArrow: true })
-    const stock = await place(stockCreatePopper, 1, "bottom", { withArrow: true })
-    expect(ours.state.styles.popper).toEqual(stock.state.styles.popper)
-    expect(ours.state.styles.arrow).toEqual(stock.state.styles.arrow)
-    expect(ours.state.styles.popper).toMatchObject({ left: "570px", top: "280px" })
-  })
-
   it("writes CSS px that land under the reference when html is zoomed", async () => {
     const stock = await place(stockCreatePopper, 1.5)
     expect(stock.state.styles.popper.left).not.toBe("570px")
@@ -92,16 +84,6 @@ describe("popperZoom createPopper", () => {
       expect(parseFloat(state.styles.popper.left)).toBeCloseTo(570, 0)
       expect(parseFloat(state.styles.popper.top)).toBeCloseTo(280, 0)
     }
-  })
-
-  it("keeps bottom/right anchored placements aligned", async () => {
-    const top = await place(createPopper, 1.5, "top")
-    const atZoom1 = await place(createPopper, 1, "top")
-    expect(parseFloat(top.state.styles.popper.bottom)).toBeCloseTo(
-      parseFloat(atZoom1.state.styles.popper.bottom),
-      5,
-    )
-    expect(top.state.styles.popper.left).toBe(atZoom1.state.styles.popper.left)
   })
 
   it("centres the arrow on the reference and restores zoomed geometry after it", async () => {

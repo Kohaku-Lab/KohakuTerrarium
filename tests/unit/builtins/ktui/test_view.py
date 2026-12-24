@@ -2,11 +2,13 @@
 the widgets that are one line beside the conversation."""
 
 import time
+from datetime import datetime, timedelta
 from types import SimpleNamespace
 
 import pytest
 from kohakutui import App
 
+from kohakuterrarium.builtins.ktui import view_state
 from kohakuterrarium.builtins.ktui.replay import replay
 from kohakuterrarium.builtins.ktui.tool_bodies import tool_body
 from kohakuterrarium.builtins.ktui.ui.block import UiContext, UiHost
@@ -212,6 +214,40 @@ def test_calls_worth_a_look_are_kept_when_they_end(kind, background, seconds, ke
     assert view.end_job("a", "error") is None and job.status == "ok", "it ends once"
 
 
+def test_the_time_of_a_call_leaves_out_what_it_waited(monkeypatch):
+    now = SimpleNamespace(at=100.0)
+    monkeypatch.setattr(view_state.time, "monotonic", lambda: now.at)
+    job = Job("a", "edit", kind="tool", started=now.at)
+
+    def after(seconds: float, **waits) -> tuple[float, float]:
+        now.at += seconds
+        if waits:
+            job.now(**waits)
+        return job.took(), job.so_far()
+
+    assert after(2, waiting_for="bash") == (2, 0)
+    # from one wait into the other
+    assert after(10, asks=True, waiting_for="") == (2, 10)
+    assert after(20) == (2, 30)
+    assert after(0, asks=False) == (2, 2)
+    assert after(3) == (5, 5)
+    # refused: it ends while it asks
+    assert after(0, asks=True) == (5, 0)
+    now.at += 60
+    job.ended = now.at
+    assert job.took() == 5
+
+
+def test_a_call_that_ends_in_the_background_still_says_what_it_did(app):
+    view = CreatureView(app, "c", "coder")
+    view.render("tool_start", "j1", "grep", "notify", False)
+    view.render("promote", "j1", "grep")
+    view.render("tool_end", "j1", "grep", "a\nb", "", 0.1, {"pattern": "notify"})
+    app.sync()
+    (line,) = [row for row in app.screen() if "2 lines" in row]
+    assert "grep" in line and "notify" in line
+
+
 def test_only_the_last_finished_calls_are_kept():
     view = CreatureView(App(backend="test", size=(80, 24)), "c", "coder")
     for i in range(KEEP_FINISHED + 5):
@@ -334,6 +370,50 @@ def test_a_told_line_stays_in_the_chat_and_never_cuts_a_running_reply(app):
     shown = "\n".join(app.screen())
     order = [shown.index(part) for part in ("ann left", "one two", "bob left")]
     assert order == sorted(order), shown
+
+
+def test_a_time_stands_only_where_the_conversation_paused_and_after_a_long_turn(app):
+    """The same for what is read from the history and for what is said now."""
+    app.inject({"resize": (80, 60)})
+    lines = Lines(app, inline=False)
+    noon = datetime.now().replace(hour=12, minute=0, second=0, microsecond=0)
+    noon -= timedelta(days=2)
+    turns = [
+        (noon, 95, "first"),
+        (noon + timedelta(minutes=3), 10, "soon"),
+        (noon + timedelta(minutes=40), 10, "paused"),
+        (noon + timedelta(days=1), 29, "next-day"),
+    ]
+    events = []
+    for number, (at, seconds, said) in enumerate(turns, 1):
+        for kind, after in (
+            ("user_input", 0),
+            ("processing_start", 0),
+            ("text", seconds),
+            ("processing_end", seconds),
+        ):
+            events.append(
+                {
+                    "type": kind,
+                    "event_id": len(events) + 1,
+                    "turn_index": number,
+                    "ts": at.timestamp() + after,
+                    "content": f"{said}{'-reply' if kind == 'text' else ''}",
+                }
+            )
+    replay(lines.view, events, dividers=False)
+    lines.view.render("user_message", "/status")
+    lines.view.render("user_message", "now")
+    lines.view.render("user_message", "and-now")
+    shown = " ".join(line for line in lines.screen().split("\n")).split()
+    days = [f"{at:%Y-%m-%d}" for at in (noon, noon + timedelta(days=1), datetime.now())]
+    words = [word for word in shown if word not in ("›", "●", "·", "│")]
+    assert words[:16] == [
+        *(days[0], "12:00", "first", "first-reply", "took", "1m35s"),
+        *("soon", "soon-reply", "12:40", "paused", "paused-reply"),
+        *(days[1], "12:00", "next-day", "next-day-reply", "/status"),
+    ]
+    assert words[16] == days[2] and words[18:20] == ["now", "and-now"]
 
 
 def test_a_rerun_shows_the_last_turns_before_its_message(app):

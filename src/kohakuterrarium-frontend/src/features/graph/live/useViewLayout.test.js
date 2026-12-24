@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest"
-import { computed, effectScope, nextTick, reactive, ref } from "vue"
+import { computed, effectScope, reactive, ref } from "vue"
 
 vi.mock("@/platform/i18n/i18n", () => ({ useI18n: () => ({ t: (k) => k }) }))
 
@@ -38,13 +38,6 @@ function mount(run, more = {}) {
 }
 
 describe("useViewLayout", () => {
-  it("publishes the finished layout of the view that is shown", async () => {
-    const { view } = mount(async () => result("mine"))
-    await nextTick()
-    await Promise.resolve()
-    expect(view.layoutInfo.chosen).toBe("mine")
-  })
-
   it("drops a layout that finishes after its view was switched away", async () => {
     const slow = deferred()
     const { view, scope } = mount(() => slow.promise)

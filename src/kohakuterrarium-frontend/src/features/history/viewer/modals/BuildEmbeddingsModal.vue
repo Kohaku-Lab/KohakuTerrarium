@@ -28,7 +28,7 @@
         <p v-if="progress.agent" class="kt-text-caption text-warm-400 font-mono">{{ t("indexBuild.workingOn") }} {{ progress.agent }}</p>
       </div>
 
-      <p v-if="error" class="kt-text-caption text-coral-shadow dark:text-coral-light">{{ error }}</p>
+      <p v-if="error" class="kt-text-caption text-coral-shadow dark:text-coral-light whitespace-pre-line">{{ saidOfService(t, error) || error }}</p>
       <p v-if="terminal === 'ok'" class="kt-text-caption text-iolite">
         {{ t("indexBuild.successMsg", { blocks: indexedBlocks }) }}
       </p>
@@ -47,6 +47,7 @@
 <script setup>
 import { computed, reactive, ref, watch } from "vue"
 
+import { saidOfService } from "@/features/chat/message/row/refusedTool.js"
 import { sessionAPI } from "@/platform/api/api"
 import { useI18n } from "@/platform/i18n/i18n"
 

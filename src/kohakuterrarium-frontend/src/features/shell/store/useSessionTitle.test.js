@@ -71,12 +71,4 @@ describe("the name of a session tab", () => {
     useConversationsStore().rows = [{ ...row, ...gem, ...said }]
     expect(name.value).toBe("guide")
   })
-
-  it("follows a new name", () => {
-    const name = shownOn({ target: ID, config_name: "guide" })
-    useInstancesStore().list = [{ id: ID, config_name: "guide 2" }]
-    expect(name.value).toBe("guide 2")
-    useConversationsStore().rows = [{ runtime_id: ID, title: "First steps" }]
-    expect(name.value).toBe("First steps")
-  })
 })

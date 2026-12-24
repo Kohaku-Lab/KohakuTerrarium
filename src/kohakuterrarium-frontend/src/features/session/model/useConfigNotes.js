@@ -1,5 +1,5 @@
 /**
- * What the configs of a session's creatures say and KT cannot use, until the user
+ * What the configs of a session's creatures and its recipe say and KT cannot use, until the user
  * has read it: a note that was dismissed stays away in that session.
  */
 
@@ -14,7 +14,10 @@ const SESSIONS = 100
 
 const readNotes = () => readLocalJsonPref(KEY, null) || {}
 
-/** `notes` holds `{ text, said, names }`, one for each text; `dismiss()` takes them away. */
+/**
+ * `notes` holds `{ text, said, names }`, one for each text; `names` is empty for what the
+ * recipe of the team says and for a text that names its creature. `dismiss()` takes them away.
+ */
 export function useConfigNotes(instance) {
   const read = ref(readNotes())
 
@@ -30,7 +33,8 @@ export function useConfigNotes(instance) {
           said: inPageLanguage(note, "text"),
           names: [],
         }
-        if (!one.names.includes(creature.name)) one.names.push(creature.name)
+        const named = note.of_recipe || note.text.includes(`creature '${creature.name}': `)
+        if (!named && !one.names.includes(creature.name)) one.names.push(creature.name)
         found.set(note.text, one)
       }
     }

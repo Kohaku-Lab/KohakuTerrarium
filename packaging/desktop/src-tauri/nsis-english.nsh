@@ -1,9 +1,9 @@
-; English.nsh of the bundler in @tauri-apps/cli 2.12.4, with deleteAppData saying what is kept.
+; English.nsh of the bundler in @tauri-apps/cli 2.12.4, with deleteAppData saying what is kept and a plainer appRunningOkKill.
 LangString addOrReinstall ${LANG_ENGLISH} "Add/Reinstall components"
 LangString alreadyInstalled ${LANG_ENGLISH} "Already Installed"
 LangString alreadyInstalledLong ${LANG_ENGLISH} "${PRODUCTNAME} ${VERSION} is already installed. Select the operation you want to perform and click Next to continue."
 LangString appRunning ${LANG_ENGLISH} "{{product_name}} is running! Please close it first then try again."
-LangString appRunningOkKill ${LANG_ENGLISH} "{{product_name}} is running!$\nClick OK to kill it"
+LangString appRunningOkKill ${LANG_ENGLISH} "{{product_name}} is running.$\nOK closes it and goes on."
 LangString chooseMaintenanceOption ${LANG_ENGLISH} "Choose the maintenance option to perform."
 LangString chooseHowToInstall ${LANG_ENGLISH} "Choose how you want to install ${PRODUCTNAME}."
 LangString createDesktop ${LANG_ENGLISH} "Create desktop shortcut"

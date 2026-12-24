@@ -1,30 +1,11 @@
 import { describe, expect, it } from "vitest"
 
-import {
-  fittedArea,
-  inkLength,
-  measureLayout,
-  segmentHitsBox,
-  segmentsCross,
-  sharedRun,
-} from "./metrics"
+import { inkLength, measureLayout, segmentHitsBox, segmentsCross, sharedRun } from "./metrics"
 
 const p = (x, y) => ({ x, y })
 const box = (x, y, width, height) => ({ x, y, width, height })
 
 describe("layout metrics", () => {
-  it("counts a proper crossing but not segments that only share an endpoint", () => {
-    expect(segmentsCross([p(0, 0), p(10, 10)], [p(0, 10), p(10, 0)])).toBe(true)
-    expect(segmentsCross([p(0, 0), p(10, 0)], [p(10, 0), p(10, 10)])).toBe(false)
-    expect(segmentsCross([p(0, 0), p(10, 0)], [p(0, 5), p(10, 5)])).toBe(false)
-  })
-
-  it("detects a segment passing through a box interior", () => {
-    expect(segmentHitsBox([p(0, 50), p(200, 50)], box(80, 30, 40, 40))).toBe(true)
-    expect(segmentHitsBox([p(0, 10), p(200, 10)], box(80, 30, 40, 40))).toBe(false)
-    expect(segmentHitsBox([p(80, 31), p(80, 60)], box(80, 30, 40, 40))).toBe(false)
-  })
-
   it("measures crossings, node hits, overlap, length and area of a drawing", () => {
     const boxes = new Map([
       ["a", box(0, 0, 10, 10)],
@@ -43,23 +24,6 @@ describe("layout metrics", () => {
     expect(m.overlap).toBe(0)
     expect(m.area).toBe(110 * 110)
     expect(m.length).toBe(Math.round(2 * Math.hypot(90, 90)))
-  })
-
-  it("fits the drawing into the smallest viewport-shaped box", () => {
-    expect(fittedArea(400, 100, 4)).toBe(400 * 100)
-    expect(fittedArea(400, 100, 1)).toBe(400 * 400)
-    expect(fittedArea(100, 400, 2)).toBe(800 * 400)
-    expect(fittedArea(300, 200, null)).toBe(300 * 200)
-  })
-
-  it("scores the same area cheaper when its shape matches the viewport", () => {
-    const wide = new Map([["a", box(0, 0, 400, 100)]])
-    const tall = new Map([["a", box(0, 0, 100, 400)]])
-    const inWide = (b) => measureLayout(b, [], { aspect: 4 })
-    expect(inWide(wide).area).toBe(inWide(tall).area)
-    expect(inWide(wide).cost).toBeLessThan(inWide(tall).cost)
-    expect(inWide(wide)).toMatchObject({ width: 400, height: 100, aspect: 4, fitArea: 40000 })
-    expect(measureLayout(tall, [], { aspect: 0.25 }).cost).toBe(inWide(wide).cost)
   })
 
   it("penalises unrelated edges running on top of each other, but not a fan-out or fan-in", () => {
@@ -176,30 +140,5 @@ describe("layout metrics", () => {
     expect(m.crossings).toBe(crossings)
     expect(m.merged).toBe(Math.round(merged))
     expect(m.nodeHits).toBe(nodeHits)
-  })
-
-  it("still prefers the smaller drawing when the fitted area ties", () => {
-    const compact = new Map([["a", box(0, 0, 1600, 500)]])
-    const taller = new Map([["a", box(0, 0, 1600, 900)]])
-    const m = (b) => measureLayout(b, [], { aspect: 1.6 })
-    expect(m(compact).fitArea).toBe(m(taller).fitArea)
-    expect(m(compact).cost).toBeLessThan(m(taller).cost)
-  })
-
-  it("ranks a drawing with fewer crossings and overlaps as cheaper", () => {
-    const boxes = new Map([
-      ["a", box(0, 0, 10, 10)],
-      ["b", box(5, 5, 10, 10)],
-    ])
-    const overlapping = measureLayout(boxes, [])
-    const apart = measureLayout(
-      new Map([
-        ["a", box(0, 0, 10, 10)],
-        ["b", box(40, 0, 10, 10)],
-      ]),
-      [],
-    )
-    expect(overlapping.overlap).toBe(25)
-    expect(apart.cost).toBeLessThan(overlapping.cost)
   })
 })

@@ -8,7 +8,6 @@ from fastapi.responses import JSONResponse, Response
 from starlette.exceptions import HTTPException
 
 import kohakuterrarium.terrarium.service.node.unanswered as unanswered
-from kohakuterrarium.core.config.words import in_all_languages
 from kohakuterrarium.errors import (
     ConflictError,
     KTError,
@@ -35,6 +34,9 @@ from kohakuterrarium.terrarium.drive.errors import (
     DriveTransitionError,
 )
 from kohakuterrarium.terrarium.service.node.link import NodeLostError
+from kohakuterrarium.utils.deferred import deferred
+
+in_all_languages = deferred("kohakuterrarium.core.config.words:in_all_languages")
 
 # Errors whose answer says more than a text.
 _WITH_CODE = (

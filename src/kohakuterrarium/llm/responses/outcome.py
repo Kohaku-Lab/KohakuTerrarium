@@ -7,7 +7,7 @@ from kohakuterrarium.llm.recovery.outcome import (
     output_limit_reached,
     provider_declined,
 )
-from kohakuterrarium.llm.responses.ws_recovery import event_field
+from kohakuterrarium.llm.responses.wire import event_field
 
 
 class ResponsesOutcome:

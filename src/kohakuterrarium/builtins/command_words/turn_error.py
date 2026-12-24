@@ -5,12 +5,19 @@ from typing import Any
 
 from kohakuterrarium.builtins.command_words import Say
 from kohakuterrarium.builtins.command_words.refused import said_in_result, said_refusal
+from kohakuterrarium.builtins.command_words.refused_tools import (
+    said_title,
+    said_tool_error,
+)
 from kohakuterrarium.core.config.words import translated
 from kohakuterrarium.llm.deferred_provider import NO_MODEL_CHOSEN, NO_USABLE_MODEL
-from kohakuterrarium.llm.recovery.refusal import Refusal
 from kohakuterrarium.utils.language import system_language
+from kohakuterrarium.utils.refusal import Refusal, told_apart
 from kohakuterrarium.utils.template import values_of
 
+# The type of the error of a compaction, and its heading.
+NOT_COMPACTED = "CompactError"
+_NOT_COMPACTED = "The conversation could not be compacted; it is unchanged"
 # What a provider's library says without a connection.
 _UNREACHED = "Connection error."
 # The one that names another model comes first: the short one fits it too.
@@ -25,7 +32,8 @@ def said_reason(error: str) -> str:
     for sentence in _NO_SUCH_MODEL:
         if (values := values_of(sentence, error)) is not None:
             return Say(system_language())(sentence, **values)
-    return translated(error)
+    said = translated(error)
+    return said if said != error else said_tool_error(error, Say(system_language()))
 
 
 def returns_line(returns_at: str) -> str:
@@ -55,6 +63,8 @@ def said_error(
         title, text = said_refusal(told, Say(system_language()), setup, script)
         return title, f"{returns_line(returns_at)}\n{text}" if returns_at else text
     say = Say(system_language())
+    if kind == NOT_COMPACTED:
+        return say(_NOT_COMPACTED), said_tool_error(error, say)
     if error == _UNREACHED:
         return say("The service of the model cannot be reached"), kind or error
     if not error.startswith(NO_USABLE_MODEL):
@@ -75,4 +85,24 @@ def said_subagent_error(text: str) -> str:
     return said_in_result(text, Say(system_language()))
 
 
-__all__ = ["returns_line", "said_error", "said_reason", "said_subagent_error"]
+def said_service_error(text: str, tool: str = "") -> str:
+    """An error of ``tool``, a search or an install, with a refusal in it translated."""
+    return said_tool_error(text, Say(system_language()), tool)
+
+
+def said_in_short(text: str) -> str:
+    """An error inside a sentence: of a refusal only what the service refused."""
+    found = told_apart(text)
+    if found is None:
+        return text
+    return said_title(found[0], Say(system_language()))
+
+
+__all__ = [
+    "returns_line",
+    "said_error",
+    "said_in_short",
+    "said_reason",
+    "said_service_error",
+    "said_subagent_error",
+]
