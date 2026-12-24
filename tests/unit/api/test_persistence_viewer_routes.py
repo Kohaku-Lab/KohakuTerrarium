@@ -50,10 +50,10 @@ def _app() -> FastAPI:
 
 
 @pytest.fixture
-def _patch_resolve(monkeypatch):
+def _patch_resolve(monkeypatch, tmp_path):
     """Patch the path resolver, so that these tests need no session file."""
 
-    def install(*, resolve_returns=Path("/x/s.kohakutr")):
+    def install(*, resolve_returns=tmp_path / "s.kohakutr"):
         monkeypatch.setattr(
             folders_mod, "resolve_session_path", lambda n, *_a, **_k: resolve_returns
         )
