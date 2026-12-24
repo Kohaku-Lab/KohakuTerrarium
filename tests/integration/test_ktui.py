@@ -1483,6 +1483,7 @@ class TestKtuiWorkflow:
                 lambda: "Allow tool: write? · answered elsewhere: Yes" in _seen(app),
                 "the card closed by the other client",
             )
+            assert app.sync(20)
             assert "F2 to answer" not in screen(), "the notice goes with it"
             assert shell.interactions.count == 0
 
@@ -2792,8 +2793,10 @@ async def _up_to(app: App, mark: str) -> list[int]:
             app.sync()
             look()
             return sorted(seen)
+        # Notices come and go meanwhile: only the terminal knows that the page has moved.
         app.inject({"key": "pageup"})
-        await _until(lambda: "\n".join(app.screen()) != screen, f"a page, to {mark}")
+        assert app.sync(20)
+        await asyncio.sleep(0)
     raise AssertionError(mark)
 
 
