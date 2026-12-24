@@ -866,6 +866,13 @@ WORDS = {
         "{tool} in diesem Lauf immer erlauben",
     ),
     "Deny": ("拒絕", "拒绝", "拒否", "거부", "Ablehnen"),
+    "Allow everything, never ask again": (
+        "全部允許，之後不再問",
+        "全部允许，以后不再问",
+        "すべて許可し、今後は確認しない",
+        "모두 허용하고 다시 묻지 않기",
+        "Alles erlauben, nie mehr fragen",
+    ),
     "Never ask again": (
         "之後都不要再問",
         "以后都不要再问",
@@ -881,19 +888,26 @@ WORDS = {
         "대화에 전체 표시",
         "Alles im Gespräch zeigen",
     ),
-    "esc keeps it waiting": (
-        "esc 讓它繼續等",
-        "esc 让它继续等",
-        "esc で待たせておく",
-        "esc로 계속 기다리게 두기",
-        "esc lässt es warten",
+    "keeps it waiting": (
+        "讓它繼續等",
+        "让它继续等",
+        "待たせておく",
+        "계속 기다리게 두기",
+        "lässt es warten",
     ),
-    "↑↓ choose · enter answers · esc keeps it waiting": (
-        "↑↓ 選擇 · enter 回答 · esc 讓它繼續等",
-        "↑↓ 选择 · enter 回答 · esc 让它继续等",
-        "↑↓ 選ぶ · enter 答える · esc 待たせておく",
-        "↑↓ 선택 · enter 답변 · esc 계속 기다리게 두기",
-        "↑↓ wählen · enter antwortet · esc lässt es warten",
+    "↑↓ choose · enter answers": (
+        "↑↓ 選擇 · enter 回答",
+        "↑↓ 选择 · enter 回答",
+        "↑↓ 選ぶ · enter 答える",
+        "↑↓ 선택 · enter 답변",
+        "↑↓ wählen · enter antwortet",
+    ),
+    "woke up: {why}": (
+        "醒來：{why}",
+        "醒来：{why}",
+        "起きました: {why}",
+        "깨어남: {why}",
+        "aufgewacht: {why}",
     ),
     "answered elsewhere": (
         "已在別處回答",

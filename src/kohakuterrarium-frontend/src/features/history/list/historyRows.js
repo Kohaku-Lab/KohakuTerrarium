@@ -76,7 +76,7 @@ export function awayOn({ status, node, parts }) {
  * its one-line summary, else the recipe/creature it started from
  * (`labelFrom` says which); `key` is the storage name, never shown. `chip` is the
  * recipe where neither the label nor the config says it. `line` is the summary when not already the label, else the
- * latest prompt; `asked` is the first prompt of a session without a summary, unless the
+ * latest prompt, or what a Gem said last; `asked` is the first prompt of a session without a summary, unless the
  * label says it. All read as plain text, and `summaryText` is the summary as it
  * was written. Plus the config, the members and their count, working directory, the
  * project it belongs to (as the server says), its machine, status, origin,
@@ -87,14 +87,19 @@ export function historyRow(session) {
   const config = baseName(session?.config_path)
   const recipe = savedSessionLabel(session)
   const title = (session?.title || "").trim()
-  const summaryText = (session?.summary || "").trim()
+  const gemId = session?.kept_by?.kind === "gem" ? session.kept_by.id : ""
+  // The prompts of a Gem are the notes that wake it, not words of the user.
+  const written = !gemId || session?.summary_source !== "heuristic"
+  const summaryText = (written && session?.summary ? session.summary : "").trim()
   const summary = plainLine(summaryText)
   const labelFrom = title ? "title" : summary ? "summary" : "recipe"
   const label = title || summary || recipe
   const preview = extractTextPreview(session?.preview, 200)
   const lastUser = (session?.last_user || "").trim()
-  const line = (labelFrom !== "summary" && summary) || plainLine(lastUser || preview)
-  const asked = plainLine(preview || lastUser)
+  const lastReply = (session?.last_reply || "").trim()
+  const latest = gemId ? lastReply : lastUser || preview
+  const line = (labelFrom !== "summary" && summary) || plainLine(latest)
+  const asked = gemId ? "" : plainLine(preview || lastUser)
   return {
     key: session.name,
     label,
@@ -104,7 +109,7 @@ export function historyRow(session) {
     asked: summary || repeats(asked, label) ? "" : asked,
     summary,
     summaryText,
-    summaryFrom: session?.summary_source || "",
+    summaryFrom: (summary && session?.summary_source) || "",
     config,
     chip: recipe !== label && recipe !== config ? recipe : "",
     failed: Boolean(session?.last_turn_failed),
@@ -116,13 +121,13 @@ export function historyRow(session) {
     projectName: session?.project?.name || "",
     preview,
     lastUser,
-    lastReply: (session?.last_reply || "").trim(),
+    lastReply,
     turns: session?.turn_count || 0,
     node: originNode(session),
     // The sessions of a team, one for each of its machines.
     parts: session?.parts || [],
     status: sessionStatus(session),
-    gemId: session?.kept_by?.kind === "gem" ? session.kept_by.id : "",
+    gemId,
     // The machine whose own part this is, when the session went on on another one.
     keptFrom: session?.kept_from || "",
     startedBy: session?.started_by || "",

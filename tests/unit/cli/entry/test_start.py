@@ -142,7 +142,7 @@ def nothing_installed(home, monkeypatch):
     async def launch(_url):
         return ("install", f"@{first_start.STARTER_PACKAGE}")
 
-    def refuse(*_args):
+    def refuse(*_args, **_options):
         raise AssertionError("nothing may be installed")
 
     monkeypatch.setattr(first_start, "ready_made_available", lambda: False)

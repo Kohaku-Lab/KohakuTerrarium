@@ -35,7 +35,7 @@ logger = get_logger(__name__)
 
 _NEVER_ASK = {
     "id": "never_ask",
-    "label": "Never ask again",
+    "label": "Allow everything, never ask again",
     "description": "no creature asks any more; Settings turns it back on",
     "style": "secondary",
 }

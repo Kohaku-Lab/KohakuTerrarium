@@ -41,7 +41,7 @@ you choose.
 | **Allow once** | This call. |
 | **Always allow** | This tool in this session, for every creature and sub-agent in it, after a resume too. |
 | **Deny** | This call. The creature is told and goes on. |
-| **Never ask again** | The whole KT, see below. |
+| **Allow everything, never ask again** | The whole KT, see below. |
 
 A creature that is spawned by one that asks, asks too.
 
@@ -50,11 +50,11 @@ A creature that is spawned by one that asks, asks too.
 The two answers stand in Settings → **Setup and tutorial**.
 
 - **Yes, ask me first** holds for sessions started from then on.
-- **No, never ask**, the same as **Never ask again** on a question, holds for every creature at once, running ones and those whose own config lists
+- **No, never ask**, the same as **Allow everything, never ask again** on a question, holds for every creature at once, running ones and those whose own config lists
   `permgate` too, and lets through what is being asked right now. To be asked again, choose
   **Yes, ask me first**, or switch `permgate` on in a creature.
 
-With accounts on, "Never ask again" on a question of an ordinary user's creature applies to that
+With accounts on, "Allow everything, never ask again" on a question of an ordinary user's creature applies to that
 user's creatures only. The answer is stored in `approvals.json` in the config directory.
 
 **Settings → Check** shows the running creatures that change things without asking, and the tools you

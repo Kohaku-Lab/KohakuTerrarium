@@ -69,7 +69,7 @@ describe("a tool approval in another language", () => {
       "允許一次",
       "這個工作階段都允許 write",
       "拒絕",
-      "之後都不要再問",
+      "全部允許，之後不再問",
     ])
     const answered = show(spec, { replied: true, repliedActionId: "deny" })
     expect(answered.get('[data-test="ui-event-answer"]').text()).toBe("→ 拒絕")

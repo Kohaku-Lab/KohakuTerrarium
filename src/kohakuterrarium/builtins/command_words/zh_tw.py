@@ -1,6 +1,9 @@
 """The answers of the slash commands in Traditional Chinese."""
 
 WORDS = {
+    # The end of a session
+    "Session saved. To resume:": "工作階段已儲存。要接著做：",
+    'Session "{title}" saved. To resume:': "工作階段「{title}」已儲存。要接著做：",
     # Shared
     "{n} message": "{n} 則訊息",
     "{n} messages": "{n} 則訊息",

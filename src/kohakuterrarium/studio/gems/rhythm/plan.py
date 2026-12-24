@@ -107,10 +107,13 @@ def _is_given(item: WorkItem, last_wake: float) -> bool:
 
 def next_wake(gem: Gem, items: Iterable[WorkItem], now: float) -> Cause:
     """The next cause; while the Gem rests, not before the end of the rest."""
+    items = list(items)
     first = min(causes(gem, items, now), key=lambda cause: cause.at)
     rest = gem.state.rest_until
     if rest is not None and first.at < rest:
-        return Cause(rest, first.reason, first.item)
+        over = [cause for cause in due(gem, items, rest) if cause.at <= rest]
+        last = (over or [first])[-1]
+        return Cause(rest, last.reason, last.item)
     return first
 
 

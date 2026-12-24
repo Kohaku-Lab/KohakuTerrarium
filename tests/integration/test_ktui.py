@@ -309,7 +309,9 @@ async def _speak_another_language(shell: KtuiShell, app: App) -> None:
         app.inject({"key": "f2"})
         await shows(f"✗  {no}")
         assert "Allow" not in screen() and "Deny" not in screen()
-        assert say("enter select · esc cancel") in screen(), "the engine's own hint"
+        hint = say("enter select · esc {esc}", esc=say("keeps it waiting"))
+        assert hint in screen(), "the engine's own hint, once and without 'cancel'"
+        assert screen().count("esc ") == 1, screen()
         box = [row for row in app.screen() if row.startswith("│")]
         assert not _left_in_english(box), screen()
         app.inject({"key": "enter"})

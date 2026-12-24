@@ -2,6 +2,7 @@
 
 from typing import Any
 
+from kohakuterrarium.llm.profiles.login_consent import ensure_recorded
 from kohakuterrarium.studio.identity.module_defaults import load_defaults
 from kohakuterrarium.studio.setup.approvals import decide, gate_defaults
 from kohakuterrarium.terrarium.engine.engine import Terrarium
@@ -14,10 +15,12 @@ from kohakuterrarium.terrarium.service.service import (
 def session_defaults(watched: bool) -> dict[str, Any]:
     """The defaults a new session starts with.
 
-    A session that a person sees also gets the approvals of this install.
+    A session that a person sees also gets the approvals of this install. They and
+    the logins it may read are settled with the first session of any kind, so that
+    one nobody sees does not make a new install look like one in use.
     """
-    if watched:
-        decide()
+    ensure_recorded()
+    decide()
     return load_defaults(watched=watched)
 
 

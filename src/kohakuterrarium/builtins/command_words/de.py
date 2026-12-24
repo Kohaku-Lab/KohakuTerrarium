@@ -1,6 +1,9 @@
 """The answers of the slash commands in German."""
 
 WORDS = {
+    # The end of a session
+    "Session saved. To resume:": "Sitzung gespeichert. Zum Fortsetzen:",
+    'Session "{title}" saved. To resume:': "Sitzung „{title}“ gespeichert. Zum Fortsetzen:",
     # Shared
     "{n} message": "{n} Nachricht",
     "{n} messages": "{n} Nachrichten",

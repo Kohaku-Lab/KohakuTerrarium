@@ -31,6 +31,7 @@ from kohakuterrarium.studio.sessions.summary.record import (
 )
 from kohakuterrarium.studio.sessions.summary.sources import one_line
 from kohakuterrarium.studio.sessions.summary.writer import count_turns
+from kohakuterrarium.studio.setup.readiness import stay_open
 from kohakuterrarium.terrarium.creature.ops import agent_toggle_plugin
 from kohakuterrarium.utils.logging import get_logger
 
@@ -152,6 +153,7 @@ class GemSession:
             if chosen.is_team:
                 raise InvalidRequestError(f"{chosen.name} is a team, not a creature")
             kind = chosen.ref
+        await asyncio.to_thread(stay_open)
         session = await lifecycle.start_creature(
             self._service,
             config_path=kind,

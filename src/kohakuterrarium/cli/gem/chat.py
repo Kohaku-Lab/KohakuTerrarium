@@ -6,12 +6,12 @@ import re
 import sys
 import time
 from typing import Any
-from urllib.parse import quote
+from urllib.parse import quote, unquote
 
 import httpx
 
 from kohakuterrarium.cli.parser.gem import KINDS
-from kohakuterrarium.cli.gem.server import Refused, ask
+from kohakuterrarium.cli.gem.server import Refused, ask, typed
 from kohakuterrarium.cli.gem.words import linked, say
 from kohakuterrarium.utils.language import system_language
 
@@ -85,7 +85,7 @@ def chat(server: httpx.Client, args: argparse.Namespace) -> dict[str, Any]:
             ask(server, "DELETE", where)
         elif change:
             ask(server, "PATCH", where, json=change)
-    return ask(server, "GET", path)
+    return {**ask(server, "GET", path), "gem": unquote(args.gem)}
 
 
 def say_chat(answer: dict[str, Any]) -> str:
@@ -110,7 +110,8 @@ def say_chat(answer: dict[str, Any]) -> str:
             if place["problem"]:
                 lines.append(f"    ! {_plain(place['problem']['text'])}")
     return "\n".join(lines) or say(
-        "Not in a chat app yet: {command}", command="kt gem connect <name>"
+        "Not in a chat app yet: {command}",
+        command=f"kt gem connect {typed(answer['gem'])}",
     )
 
 

@@ -507,7 +507,7 @@ as `args`, a list of `{name, value}`. Invisible and control characters are
 written as escapes. A value over 64 KB is cut: its entry then has
 `truncated: true` and `size`, the bytes of the whole value, `detail` says so
 at the end of that value, and the payload's own `truncated` is true. The choices are `allow_once`, `allow_session`
-("Always allow"), `deny` and `never_ask` ("Never ask again"). `allow_session`
+("Always allow"), `deny` and `never_ask` ("Allow everything, never ask again"). `allow_session`
 stops asking about that tool in this session: for every creature and
 sub-agent of it, after a resume too. `never_ask` ends all questions, in
 [the whole KT](../guides/asking-before-changes.md). Any other

@@ -2,8 +2,9 @@
 
 from typing import Any
 
-from kohakuterrarium.cli.gem.words import connect, kinds, lines, refusals
-from kohakuterrarium.cli.gem.words.kinds import LINKED, TROUBLE, WHY
+from kohakuterrarium.cli.gem.words import connect, lines, refusals
+from kohakuterrarium.studio.gems.talk import kinds
+from kohakuterrarium.studio.gems.talk.kinds import LINKED, TROUBLE
 from kohakuterrarium.utils.language import system_language
 from kohakuterrarium.utils.template import values_of
 
@@ -28,9 +29,7 @@ def refused(reason: str) -> str:
 
 def why(told: dict[str, str]) -> str:
     """Why a Gem wakes, from its ``kind`` and ``text``."""
-    kind, text = told["kind"], told["text"]
-    known = WHY.get(f"{kind}Text" if text else kind)
-    return say(known, text=text) if known else text
+    return kinds.reason(told, say)
 
 
 def trouble(told: dict[str, str]) -> str:
