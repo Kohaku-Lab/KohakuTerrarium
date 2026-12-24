@@ -236,7 +236,6 @@ def test_a_person_works_in_the_page(tmp_path, browser):
     kt = Kt(tmp_path / "home", SCRIPT)
     site = FixtureSite()
     pack, checksum = packed(tmp_path / "pack")
-    site.file("/pack.zip", pack, "application/zip")
     kt.env["KT_STICKERS_URL"] = f"{site.url('/pack.zip')}#sha256={checksum}"
     errors = []
 
@@ -282,6 +281,12 @@ def test_a_person_works_in_the_page(tmp_path, browser):
         one = page.locator("[data-sticker]").first
         download.or_(one).first.wait_for(timeout=SHOWN)
         if download.is_visible():
+            # There is no file yet: it says so without the address, and the next try works.
+            download.click()
+            fault = page.locator("[data-test=stickers] [role=alert]")
+            fault.wait_for(timeout=SHOWN)
+            assert "http" not in fault.inner_text()
+            site.file("/pack.zip", pack, "application/zip")
             download.click()
         page.locator("[data-test=sticker-search]").fill(word, timeout=SHOWN)
         wait_until_sync(

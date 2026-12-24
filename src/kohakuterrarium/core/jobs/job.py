@@ -66,7 +66,7 @@ class JobStatus:
     # where the job's command writes its output while it runs; a stopped one's stays readable
     # there until ``JobStore`` lets go of the job
     output_file: Path | None = None
-    # the job that holds the lock this one waits for
+    # the job before this one that has to be done first
     waiting_for: str = ""
 
     @property

@@ -42,6 +42,7 @@ from kohakuterrarium.laboratory._internal.protocol import (
     build_hello,
     parse_reject,
     parse_welcome,
+    too_old,
 )
 from kohakuterrarium.laboratory._internal.transport.base import (
     Connection,
@@ -113,6 +114,10 @@ class ServiceNotAvailableError(RequestEndedError):
     """The other node has no such service or operation now; the next request asks again."""
 
 
+class OperationUnknownError(ServiceNotAvailableError):
+    """The KohakuTerrarium of the other node is too old to know this request."""
+
+
 class RequestFailedError(RequestEndedError):
     """The other node failed while it served the request; its log has the cause."""
 
@@ -141,9 +146,7 @@ def checked_reply(reply: Any, *, to_node: str, namespace: str, type: str) -> Any
                 f"node {to_node!r} does not offer {namespace!r}"
             )
         case "unknown_type":
-            raise ServiceNotAvailableError(
-                f"node {to_node!r} does not offer {namespace}/{type}"
-            )
+            raise OperationUnknownError(too_old(to_node))
         case "handler_failed":
             raise RequestFailedError(f"{namespace}/{type} failed on node {to_node!r}")
         case "not_connected":
@@ -611,7 +614,8 @@ class ClientConnector:
                     case "protocol_mismatch":
                         raise ProtocolMismatchError(
                             "the host is older than this machine: update "
-                            f"KohakuTerrarium on the host ({reject.detail})"
+                            "KohakuTerrarium on the host with `kt self-update`, start "
+                            f"it again, and then this worker ({reject.detail})"
                         )
                     case "invalid_name":
                         raise InvalidNameError(reject.detail or "invalid name")
@@ -847,6 +851,7 @@ __all__ = [
     "NameConflictError",
     "ProtocolMismatchError",
     "RequestAbortedError",
+    "OperationUnknownError",
     "RequestEndedError",
     "RequestFailedError",
     "RequestRefusedError",

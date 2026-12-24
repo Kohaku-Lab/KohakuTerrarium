@@ -1,7 +1,7 @@
 <template>
   <div class="flex flex-col items-center gap-1.5">
-    <button type="button" class="offer" :disabled="working" data-test="stickers-download" @click="get"><span :class="working ? 'i-carbon-circle-dash animate-spin' : 'i-carbon-download'" />{{ t(working ? "stickers.loading" : "stickers.download", { size }) }}</button>
-    <p v-if="error" class="m-0 kt-text-caption text-coral-shadow dark:text-coral-light" role="alert">{{ t("stickers.failed", { why: error }) }}</p>
+    <button type="button" class="offer" :disabled="working" data-test="stickers-download" @click="get"><span :class="working ? 'i-carbon-circle-dash animate-spin' : 'i-carbon-download'" />{{ t(working ? "stickers.loading" : error ? "stickers.again" : "stickers.download", { size }) }}</button>
+    <p v-if="error" class="m-0 kt-text-caption text-coral-shadow dark:text-coral-light" role="alert">{{ error }}</p>
   </div>
 </template>
 
@@ -27,7 +27,9 @@ async function get() {
   try {
     await downloadStickers()
   } catch (err) {
-    error.value = apiErrorDetail(err)
+    // 502: the server found nobody at the address; without an answer it is KT that is away.
+    const away = !err?.response || err.response.status === 502
+    error.value = away ? t("stickers.away") : t("stickers.failed", { why: apiErrorDetail(err) })
   } finally {
     asked.value = false
   }

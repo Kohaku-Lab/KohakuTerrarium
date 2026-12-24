@@ -1913,9 +1913,10 @@ export const registryAPI = {
  *  Backend: ``/api/studio/packages`` (wraps ``packages.walk.list_packages``).
  */
 export const packagesAPI = {
-  /** The packages installed on this machine, or on `onNode`. */
+  /** The packages of this machine, or of `onNode`, with the linked ones whose folder is not there, marked ``missing``. */
   async list({ onNode } = {}) {
-    const { data } = await api.get("/studio/packages", { params: elsewhere(onNode) })
+    const params = { with_missing: true, ...elsewhere(onNode) }
+    const { data } = await api.get("/studio/packages", { params })
     return data
   },
   async summary(name) {

@@ -19,7 +19,7 @@ import HelperAnimals from "@/features/looks/helpers/HelperAnimals.vue"
  * the transcript, at the right end, with its helpers beside it. The pointer
  * goes through all of them. The conversation ends above her. She stands left of the dock
  * and of its open window, and goes below the edge while there is no room beside them, the
- * reader is further up, the composer is tall, a greeting reaches behind her or the
+ * reader is further up, the composer is tall, a panel on it covers her, a greeting reaches behind her or the
  * conversation is too low for her, as above a keyboard.
  */
 const props = defineProps({
@@ -32,6 +32,8 @@ const props = defineProps({
   // What stands there instead while the conversation is empty.
   greeting: { type: Object, default: null },
   reading: { type: Boolean, default: false },
+  // Whether a panel stands open on the composer.
+  covered: { type: Boolean, default: false },
 })
 defineEmits(["greeted"])
 
@@ -58,11 +60,12 @@ const covers = ref(false)
 const docked = ref(0)
 const squeezed = ref(false)
 const low = ref(false)
+const under = ref(false)
 const right = computed(() => MARGIN + docked.value)
 const animals = computed(() => Math.round(props.size * 0.36))
 const beside = computed(() => Math.min(3, props.helpers.subagents.length) + Math.min(3, props.helpers.commands.length))
 const further = ref(false)
-const up = computed(() => !further.value && !grown.value && !covers.value && !squeezed.value && !low.value)
+const up = computed(() => !further.value && !grown.value && !covers.value && !squeezed.value && !low.value && !under.value)
 // The end of the conversation leaves the view for a moment when rows change.
 watch(
   () => props.reading,
@@ -86,6 +89,7 @@ function measure() {
   if (!edge.value) return
   const place = edge.value.getBoundingClientRect()
   makeWay(place)
+  under.value = props.covered && liesUnder()
   if (!list && !props.greeting) return
   // Rects are zoomed px under the UI zoom.
   const zoom = place.width / edge.value.offsetWidth || 1
@@ -122,7 +126,7 @@ function measure() {
 function measureSoon() {
   frame ||= requestAnimationFrame(measure)
 }
-watch([() => props.size, () => props.greeting, () => props.reading, right, beside], measureSoon, { flush: "post" })
+watch([() => props.size, () => props.greeting, () => props.reading, () => props.covered, right, beside], measureSoon, { flush: "post" })
 
 // Holds the dock and, while one is open, the window above it.
 let stack = null
@@ -139,6 +143,14 @@ function makeWay(place) {
   }
   docked.value = taken
   squeezed.value = taken > 0 && MARGIN + taken + props.size > place.width / zoom
+}
+
+/** Whether the panel on the composer reaches over her place. */
+function liesUnder() {
+  const panel = edge.value.parentElement.querySelector("[data-over-composer]")?.getBoundingClientRect()
+  const place = edge.value.getBoundingClientRect()
+  const zoom = place.width / edge.value.offsetWidth || 1
+  return !!panel && panel.right > place.right - (right.value + props.size) * zoom
 }
 
 let sizes = null

@@ -69,6 +69,7 @@ def told_to_subscribe(ask: Ask) -> bool:
 _CHANNELS: dict[str, Rule] = {
     "subscribe": told_to_subscribe,
     "unsubscribe": always,
+    "hears_less": always,
     "hears": always,
     "heard_in": always,
     "inject": always,
@@ -148,6 +149,10 @@ class WorkerRights:
         """Let workers send ``types`` (all when none is named) to ``target`` nodes."""
         row = self._rows[target].setdefault(namespace, {})
         row.update(dict.fromkeys(types or (ANY_TYPE,), rule))
+
+    def types_for(self, target: str) -> dict[str, frozenset[str]]:
+        """What workers may send to ``target`` nodes: message types by namespace."""
+        return {name: frozenset(row) for name, row in self._rows[target].items()}
 
     def permits(self, ask: Ask) -> bool:
         """Whether a worker may send this message."""

@@ -35,7 +35,9 @@ from kohakuterrarium.terrarium.drive.errors import (
     DriveTransitionError,
 )
 from kohakuterrarium.terrarium.service.node.link import NodeLostError
+from kohakuterrarium.terrarium.service.node.registry import NodeOperationError
 from kohakuterrarium.utils.deferred import deferred
+from kohakuterrarium.utils.fetching.errors import UnreachableError
 from kohakuterrarium.utils.file.computer import FULL, computer_refusal
 from kohakuterrarium.utils.logging import get_logger
 
@@ -88,13 +90,13 @@ def kt_error_status(exc: KTError) -> int:
         return 507 if exc.code == FULL else 503
     if isinstance(exc, UnansweredError):
         return _UNANSWERED_STATUS.get(exc.code, 502)
-    if isinstance(exc, NodeLostError):
+    if isinstance(exc, (NodeLostError, UnreachableError)):
         return 502
     if isinstance(exc, NodeStoppedError):
         return 503
     if isinstance(exc, WorkspaceFileError):
         return _FILE_ERROR_STATUS.get(exc.code, 400)
-    if isinstance(exc, ConflictError):
+    if isinstance(exc, (ConflictError, NodeOperationError)):
         return 409
     if isinstance(exc, ValueError):
         return 400

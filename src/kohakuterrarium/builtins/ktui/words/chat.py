@@ -1203,6 +1203,13 @@ WORDS = {
         "KT 스티커를 다운로드할까요({size})?",
         "KT-Sticker herunterladen ({size})?",
     ),
+    "the stickers cannot be reached right now, try again later": (
+        "目前連不到貼圖，請稍後再試",
+        "目前连不到贴纸，请稍后再试",
+        "いまはスタンプを取得できません。あとでもう一度お試しください",
+        "지금은 스티커를 받을 수 없습니다. 나중에 다시 시도하세요",
+        "die Sticker sind gerade nicht erreichbar, bitte später noch einmal versuchen",
+    ),
     "the stickers were not downloaded: {why}": (
         "貼圖沒有下載完成：{why}",
         "贴纸没有下载完成：{why}",

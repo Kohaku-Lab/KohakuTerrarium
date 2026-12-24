@@ -23,6 +23,7 @@
  *     whenever the running sessions change.
  *   - ``returning`` lists connected ones whose sessions are still being
  *     started again there.
+ *   - ``newer`` names the ones that cannot join until this server is updated.
  *   - ``silent`` names the ones that are connected and do not answer.
  *
  * Polling:
@@ -79,6 +80,7 @@ export const useClusterStore = defineStore("cluster", () => {
   const returning = ref([])
   /** Ids of the connected machines as the lab status says, or null before the first answer. */
   const connected = ref(null)
+  const newer = ref([])
   const silent = ref([])
 
   let interval = null
@@ -153,6 +155,9 @@ export const useClusterStore = defineStore("cluster", () => {
     if (mine !== statusRequest || scope !== getRuntimeScope()) return status
     if (status?.mode) mode.value = status.mode
     connected.value = (status?.clients || []).map((client) => client.node_id)
+    newer.value = (status?.newer || [])
+      .map((machine) => machine.node_id)
+      .filter((nodeId) => !connected.value.includes(nodeId))
     away.value = (status?.away || [])
       .filter((machine) => !connected.value.includes(machine.node_id))
       .map((machine) => ({
@@ -178,6 +183,7 @@ export const useClusterStore = defineStore("cluster", () => {
     away.value = []
     returning.value = []
     connected.value = null
+    newer.value = []
     silent.value = []
   }
 
@@ -315,6 +321,7 @@ export const useClusterStore = defineStore("cluster", () => {
     away,
     returning,
     connected,
+    newer,
     silent,
     // getters
     isCluster,

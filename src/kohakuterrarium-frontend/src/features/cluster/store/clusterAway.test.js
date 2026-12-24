@@ -54,6 +54,15 @@ describe("cluster store: machines that are not there", () => {
     expect(cluster.awayOf("old", "attic")).toEqual({ nodeId: "attic", since: null })
   })
 
+  it("names the machines that are too new to join, not those that are connected", async () => {
+    nodesAPI.list.mockResolvedValue(nodes(["lab-pc", "online"]))
+    const newer = [{ node_id: "desk" }, { node_id: "lab-pc" }]
+    nodesAPI.labStatus.mockResolvedValue({ ...status(["lab-pc"]), newer })
+    const cluster = useClusterStore()
+    await cluster.hydrate()
+    expect(cluster.newer).toEqual(["desk"])
+  })
+
   it("waits for no machine with a session whose creatures were removed", async () => {
     const cluster = await lab(
       ["lab-pc"],

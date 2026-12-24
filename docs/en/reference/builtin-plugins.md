@@ -336,7 +336,7 @@ Implementation: `src/kohakuterrarium/builtins/plugins/repeat_guard/plugin.py`.
 
 - **Same call**: the tool name plus the arguments, compared as canonical JSON
   (key order does not matter). The call-control arguments `run_in_background`
-  and `allow_concurrent` are ignored.
+  and the older `allow_concurrent` are ignored.
 - **Failure**: the tool result has an error or a non-zero exit code. A
   failure counts toward the streak only when its error and output are the
   same as the previous failure of that call; a different failure starts the

@@ -8,6 +8,7 @@ from functools import cached_property
 from typing import Any, TypeVar
 
 from kohakuterrarium.session.errors import EventRowsRemovedError, SessionViewClosedError
+from kohakuterrarium.session.moved import followed_meta
 from kohakuterrarium.session.store.events.discovery import discover_namespaces
 from kohakuterrarium.session.store.events.read import EventReadMixin
 from kohakuterrarium.session.store.events.tally import TurnTally, usage_among
@@ -59,7 +60,7 @@ class LiveReadView(EventReadMixin):
         known = list(meta.get("agents") or [])
         found = self.discover_agents_from_events()
         meta["agents"] = known + [name for name in found if name not in known]
-        return meta
+        return followed_meta(meta)
 
     def list_turn_rollups(self, agent: str) -> list[dict]:
         """Rollup rows of an agent, ordered by ``turn_index``."""

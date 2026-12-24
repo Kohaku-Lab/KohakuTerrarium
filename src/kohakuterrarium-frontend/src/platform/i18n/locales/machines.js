@@ -48,6 +48,7 @@ export default {
     "machine.awaySince": "{machine} is away since {time}.",
     "machine.sinceShort": "away since {time}",
     "machine.awayShort": "away",
+    "machine.newer": "Has a newer KohakuTerrarium. Update the one here, then start it there again.",
     "machine.awayTitle": "Away",
     "machine.noSessions": "No session waits for it.",
     "machine.wait": "Wait until it is back, or resume the session on another machine.",
@@ -133,6 +134,7 @@ export default {
     "machine.awaySince": "{machine} 從 {time} 起不在線。",
     "machine.sinceShort": "{time} 起不在線",
     "machine.awayShort": "不在線",
+    "machine.newer": "那裡的 KohakuTerrarium 比較新。先更新這裡的，再到那裡重新啟動。",
     "machine.awayTitle": "不在線",
     "machine.noSessions": "沒有工作階段在等它。",
     "machine.wait": "可以等它回來，或在另一台機器上繼續這個工作階段。",
@@ -216,6 +218,7 @@ export default {
     "machine.awaySince": "{machine} 从 {time} 起不在线。",
     "machine.sinceShort": "{time} 起不在线",
     "machine.awayShort": "不在线",
+    "machine.newer": "那里的 KohakuTerrarium 比较新。先更新这里的，再到那里重新启动。",
     "machine.awayTitle": "不在线",
     "machine.noSessions": "没有会话在等它。",
     "machine.wait": "可以等它回来，或在另一台机器上继续这个会话。",
@@ -307,6 +310,8 @@ export default {
     "machine.awaySince": "{machine} は {time} から接続されていません。",
     "machine.sinceShort": "{time} から未接続",
     "machine.awayShort": "未接続",
+    "machine.newer":
+      "そちらの KohakuTerrarium のほうが新しいです。ここを更新してから、そちらで起動し直してください。",
     "machine.awayTitle": "未接続のマシン",
     "machine.noSessions": "待っているセッションはありません。",
     "machine.wait": "戻るまで待つか、別のマシンでこのセッションを再開できます。",
@@ -401,6 +406,8 @@ export default {
     "machine.awaySince": "{machine}이(가) {time}부터 연결되어 있지 않습니다.",
     "machine.sinceShort": "{time}부터 연결 끊김",
     "machine.awayShort": "연결 끊김",
+    "machine.newer":
+      "그쪽 KohakuTerrarium이 더 새 버전입니다. 여기를 먼저 업데이트한 뒤 그쪽에서 다시 시작하세요.",
     "machine.awayTitle": "연결이 끊긴 컴퓨터",
     "machine.noSessions": "기다리는 세션이 없습니다.",
     "machine.wait": "돌아올 때까지 기다리거나 다른 컴퓨터에서 이 세션을 이어갈 수 있습니다.",
@@ -496,6 +503,8 @@ export default {
     "machine.awaySince": "{machine} ist seit {time} nicht verbunden.",
     "machine.sinceShort": "fort seit {time}",
     "machine.awayShort": "fort",
+    "machine.newer":
+      "Hat ein neueres KohakuTerrarium. Erst hier aktualisieren, dann dort neu starten.",
     "machine.awayTitle": "Nicht verbunden",
     "machine.noSessions": "Keine Sitzung wartet auf sie.",
     "machine.wait":

@@ -204,10 +204,10 @@ const silentText = computed(() => {
 // ``kt install --name X`` decouples them).
 const installedByName = computed(() => {
   const found = new Map()
-  for (const p of installed.value) {
+  for (const p of installed.value.filter((one) => !one.missing)) {
     if (p.manifest_name) found.set(p.manifest_name, p)
   }
-  for (const p of installed.value) {
+  for (const p of installed.value.filter((one) => !one.missing)) {
     if (p.name) found.set(p.name, p)
   }
   return found

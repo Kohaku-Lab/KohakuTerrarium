@@ -8,7 +8,7 @@ from kohakutui.ui import Confirm, Picker
 from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.stickers import shelf
 from kohakuterrarium.stickers.offer import BYTES, fetch
-from kohakuterrarium.utils.fetching.errors import FetchError
+from kohakuterrarium.utils.fetching.errors import FetchError, UnreachableError
 from kohakuterrarium.utils.language import system_language
 
 LISTED = 10
@@ -54,6 +54,11 @@ async def _download(shell: Any) -> bool:
         return False
     try:
         await fetch()
+    except UnreachableError:
+        shell.app.notify(
+            say("the stickers cannot be reached right now, try again later"), "error"
+        )
+        return False
     except FetchError as exc:
         shell.app.notify(
             say("the stickers were not downloaded: {why}", why=exc), "error"

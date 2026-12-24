@@ -12,7 +12,6 @@ from contextvars import ContextVar
 from pathlib import Path
 from typing import Any
 
-from kohakuterrarium.errors import ConflictError
 from kohakuterrarium.terrarium.creature.authority import CommandAuthority
 from kohakuterrarium.utils.limits import Limits, under
 
@@ -75,19 +74,6 @@ def unlimited_type(type_: str) -> str:
     return type_.removeprefix(_PREFIX)
 
 
-def require_limits_known(node: str, type_: str, answer: Any) -> None:
-    """Raise when ``node`` is too old to start a creature with limits."""
-    error = answer.get("error") if isinstance(answer, Mapping) else None
-    if (
-        type_.startswith(_PREFIX)
-        and isinstance(error, Mapping)
-        and error.get("kind") == "unknown_type"
-    ):
-        raise ConflictError(
-            f"Update KohakuTerrarium on {node}: this version cannot limit creatures"
-        )
-
-
 @contextmanager
 def received(type_: str, body: Mapping[str, Any]) -> Iterator[str]:
     """Put the limits of an arriving request in force; gives its type without them."""
@@ -115,7 +101,6 @@ __all__ = [
     "acting_as",
     "addressed",
     "received",
-    "require_limits_known",
     "rights_here",
     "typing_as",
     "unlimited_type",

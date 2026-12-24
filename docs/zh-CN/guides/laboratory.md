@@ -168,7 +168,8 @@ token，请重启它。
 主机和工作节点可以运行不同版本的 KohakuTerrarium。只看 laboratory
 版本，它是一个单独的编号：工作节点的可以和主机相同或更低。更高的会
 被拒绝，并显示 "the host is older than this machine: update
-KohakuTerrarium on the host"。所以更新时先更新主机。`GET
+KohakuTerrarium on the host"。所以更新时先更新主机。因此不能加入的机器，
+会列在主机的设置 → **机器**里。`GET
 /api/lab/status` 会给出主机和每个已连接工作节点的 `lab_version` 与
 `kt_version`。
 

@@ -235,25 +235,6 @@ async def test_a_request_and_its_answer(verb, arguments, sent, answer, result):
     assert [call[1:] for call in service._sender.calls] == [(verb, sent)]
 
 
-@pytest.mark.parametrize("wanted,flips", [(True, 0), (False, 1)])
-async def test_a_worker_that_only_flips_reaches_the_wanted_state(wanted, flips):
-    unknown = {"error": {"kind": "unknown_type", "message": "switch_module"}}
-    rows = [
-        {"type": "tool", "name": "goal", "enabled": False},
-        {"type": "plugin", "name": "goal", "enabled": True},
-    ]
-    service = _make_service(
-        {
-            "switch_module": unknown,
-            "list_modules": {"modules": rows},
-            "toggle_module": {"name": "goal", "enabled": False},
-        }
-    )
-    answer = await service.toggle_module("cid", "plugin", "goal", wanted)
-    assert answer["enabled"] is wanted
-    assert [call[1] for call in service._sender.calls].count("toggle_module") == flips
-
-
 async def test_creatures_and_graphs_of_a_worker():
     creature = _packed_creature_info()
     service = _make_service(

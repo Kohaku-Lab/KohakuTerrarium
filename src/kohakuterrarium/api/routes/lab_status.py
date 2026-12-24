@@ -35,7 +35,8 @@ async def lab_status(
     ``creatures`` with what it does to each then (``stop``, ``kill``, ``pause`` or "").
 
     ``returning`` lists the connected workers with sessions that ran there and are still
-    being brought back.
+    being brought back. ``newer`` lists the machines that could not join because their
+    laboratory is newer than the one of this host, which has to be updated first.
 
     The route performs no worker round trips, so it is safe for frequent
     deployment-dashboard polling.
@@ -50,6 +51,7 @@ async def lab_status(
         "clients": [],
         "away": [],
         "returning": [],
+        "newer": [],
     }
     if not has_workers(state, service):
         return out
@@ -75,6 +77,10 @@ async def lab_status(
         {"node_id": node_id, "sessions": sessions}
         for node_id in sorted(connected)
         if (sessions := record_of(service).returning(service, node_id))
+    ]
+    out["newer"] = [
+        {"node_id": name, "kt_version": version}
+        for name, version in sorted(host.newer_machines().items())
     ]
     out["client_count"] = len(connected)
     return out

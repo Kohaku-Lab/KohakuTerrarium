@@ -31,9 +31,10 @@ export function useMachineTexts() {
     return t("machine.awaySince", { machine: machine.nodeId, time: time(machine) })
   }
 
-  /** Beside the machine's name: "away since 14:02". */
+  /** Beside the machine's name: "away since 14:02", or why it cannot join. */
   function awayShort(machine) {
     if (machine.returning) return t("lab.history.status.coming")
+    if (machine.newer) return t("machine.newer")
     return machine.since ? t("machine.sinceShort", { time: time(machine) }) : t("machine.awayShort")
   }
 

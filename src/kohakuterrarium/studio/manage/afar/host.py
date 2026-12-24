@@ -13,6 +13,7 @@ from kohakuterrarium.laboratory._internal.client import (
     RequestTimeoutError,
     ServiceNotAvailableError,
 )
+from kohakuterrarium.laboratory._internal.protocol import too_old
 from kohakuterrarium.laboratory.bundle import DeployError
 from kohakuterrarium.laboratory.delivery.held import Delivery
 from kohakuterrarium.session.files import lasting_path
@@ -36,7 +37,7 @@ from kohakuterrarium.studio.sessions.registry import meta_for
 from kohakuterrarium.studio.sessions.rejoined import follow_sessions
 from kohakuterrarium.studio.sessions.undone_start import undone_on_failure
 from kohakuterrarium.terrarium.multi_node.asking import ask_each
-from kohakuterrarium.terrarium.multi_node.group.changes import lost, too_old
+from kohakuterrarium.terrarium.multi_node.group.changes import lost
 from kohakuterrarium.terrarium.multi_node.record import record_of
 from kohakuterrarium.terrarium.multi_node.routing import graph_homes
 from kohakuterrarium.terrarium.multi_node.sending import Message, sends

@@ -133,7 +133,7 @@ class MultiEditTool(BaseTool):
 
     needs_context = True
     path_arguments = {"path": "write"}
-    # Serial execution prevents concurrent writers from invalidating ordered edits.
+    # An answer may change a file and then use it: its calls keep their order.
     is_concurrency_safe = False
 
     @property
