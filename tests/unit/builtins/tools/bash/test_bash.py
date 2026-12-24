@@ -1,6 +1,7 @@
 """Unit tests for Bash output-file lifecycle behavior."""
 
 import asyncio
+import os
 import sys
 from pathlib import Path
 
@@ -33,27 +34,43 @@ LEAVE_ONE = """
 import subprocess, sys
 quiet = dict.fromkeys(("stdout", "stderr"), subprocess.DEVNULL)
 wait = [sys.executable, "-c", "import time; time.sleep(60)"]
-left = subprocess.Popen(wait, **quiet)
+flags = getattr(subprocess, sys.argv[1], 0)
+left = subprocess.Popen(wait, creationflags=flags, **quiet)
 open("pid", "w").write(str(left.pid))
 """
 
 
 @pytest.mark.parametrize("stopped", [True, False], ids=["stopped", "ends by itself"])
 @pytest.mark.parametrize("name", ["bash", "python"])
+@pytest.mark.parametrize(
+    "asks",
+    [
+        pytest.param("nothing", id="plain"),
+        pytest.param(
+            "CREATE_BREAKAWAY_FROM_JOB",
+            id="asks to leave the job",
+            marks=pytest.mark.skipif(os.name != "nt", reason="Windows has jobs"),
+        ),
+    ],
+)
 async def test_a_stop_ends_what_the_command_started_and_only_a_stop(
-    tmp_path, name, stopped
+    tmp_path, name, stopped, asks
 ):
     """A server that a finished command left running stays; a stop leaves nothing."""
     if name == "bash" and bash_module._resolve_shell_executable("sh") is None:
         pytest.skip("POSIX shell is unavailable")
     (tmp_path / "leave.py").write_text(LEAVE_ONE, encoding="utf-8")
-    python = Path(sys.executable).as_posix()
+    # The launcher of a virtual environment puts its program into a job that lets go.
+    python = Path(getattr(sys, "_base_executable", sys.executable)).as_posix()
     if name == "bash":
-        command = f"'{python}' leave.py > log" + ("; sleep 60" if stopped else "")
+        command = f"'{python}' leave.py {asks} > log" + (
+            "; sleep 60" if stopped else ""
+        )
         args = {"command": command, "type": "sh"}
     else:
         run = "import subprocess, sys, time\n"
-        run += "subprocess.run([sys.executable, 'leave.py'], stdout=open('log', 'w'))\n"
+        start = [python, "leave.py", asks]
+        run += f"subprocess.run({start!r}, stdout=open('log', 'w'))\n"
         args = {"code": run + ("time.sleep(60)" if stopped else "")}
     executor = Executor()
     executor._working_dir = tmp_path
