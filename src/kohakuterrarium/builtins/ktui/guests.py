@@ -30,10 +30,11 @@ RECORD_ROWS, RECORD_WIDTH = 5, 160
 HERE = "here (enter: look, write, take out)"
 INVITED = "invitations (enter: take back)"
 NO_SERVER = (
-    "An agent outside KT joins through a KT server, and this session runs in ktui itself.\n\n"
-    "Start one there with `kt ui --daemon <creature>`. A saved session can be opened in the web "
-    "page of `kt serve`; `kt attach` then shows it here."
+    "An agent outside KT joins through the KT server. Let this session go on there?"
 )
+STAYS = "After /exit it keeps running, and `kt attach` comes back to it."
+STOPS = "What a creature does right now is stopped."
+NOT_SAVED = "This session is not saved, so it cannot go on there: start it with `kt ui --daemon <creature>`."
 KINDS = (
     {
         "label": "Normal",
@@ -79,9 +80,7 @@ class Guests:
         """The kinds of invitation, then who was invited."""
         shell = self.shell
         if not getattr(shell.engine, "keeps_running", False):
-            close = [{"id": "close", "label": say("Close")}]
-            title = say("Invite an agent outside KT")
-            await shell.panel(Card(title=title, body=say(NO_SERVER), actions=close))
+            await self._offer_server()
             return
         try:
             listed = await shell.engine.guests(everywhere=True)
@@ -103,6 +102,23 @@ class Guests:
         except RemoteError as exc:
             logger.warning("guests not changed", error=str(exc))
             shell.app.notify(one_line(exc.detail, 120), "error")
+
+    async def _offer_server(self) -> None:
+        """This session runs in ktui itself: let it go on where agents can join it."""
+        shell = self.shell
+        store = getattr(shell.focused.agent, "session_store", None)
+        lines, actions = [NO_SERVER], [{"id": "close", "label": say("Close")}]
+        if store is None:
+            lines = [NOT_SAVED]
+        else:
+            actions.insert(0, {"id": "server", "label": say("Go on there")})
+            busy = any(shell.is_busy(entry) for entry in shell.entries.values())
+            lines += [STAYS, STOPS] if busy else [STAYS]
+        title, body = say("Invite an agent outside KT"), " ".join(map(say, lines))
+        chosen = await shell.panel(Card(title=title, body=body, actions=actions))
+        if chosen == "server":
+            shell.next_in_server = str(store.path)
+            shell.exit()
 
     async def _look_at(self, guest: dict[str, Any]) -> None:
         """One of them: where it is, what it did, and what can be done with it."""

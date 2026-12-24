@@ -18,8 +18,8 @@ WORDS = {
     ),
     "model ?": ("模型？", "模型？", "モデル不明", "모델 ?", "Modell ?"),
     "{name} · waiting for you": (
-        "{name} · 等你處理",
-        "{name} · 等你处理",
+        "{name} · 等你決定",
+        "{name} · 等你决定",
         "{name} · あなたを待っています",
         "{name} · 기다리는 중",
         "{name} · wartet auf dich",
@@ -61,7 +61,7 @@ WORDS = {
     ),
     "that sub-agent is no longer listed": (
         "這個子代理已不在清單裡",
-        "这个子智能体已不在列表里",
+        "这个子代理已不在列表里",
         "そのサブエージェントはもう一覧にありません",
         "그 하위 에이전트는 이제 목록에 없습니다",
         "dieser Sub-Agent steht nicht mehr in der Liste",
@@ -90,14 +90,14 @@ WORDS = {
     # ktui's commands
     "creatures, sub-agents, jobs and approvals (↓ from the input)": (
         "生物、子代理、工作和確認（輸入框按 ↓）",
-        "生物、子智能体、任务和确认（输入框按 ↓）",
+        "生物、子代理、任务和确认（输入框按 ↓）",
         "クリーチャー、サブエージェント、ジョブ、承認（入力欄で ↓）",
         "크리처, 하위 에이전트, 작업, 승인(입력란에서 ↓)",
         "Kreaturen, Sub-Agenten, Aufgaben und Freigaben (↓ aus der Eingabe)",
     ),
     "show another creature": (
-        "切換到另一個生物",
-        "切换到另一个生物",
+        "切換到另一隻生物",
+        "切换到另一只生物",
         "別のクリーチャーを表示",
         "다른 크리처 보기",
         "eine andere Kreatur zeigen",
@@ -208,15 +208,15 @@ WORDS = {
         "nicht gestartet: {why}",
     ),
     "continue another saved session (this one is saved)": (
-        "接續另一個儲存的工作階段（這個會保存）",
-        "接续另一个保存的会话（这个会保存）",
+        "恢復另一個儲存的工作階段（這個會保存）",
+        "恢复另一个保存的会话（这个会保存）",
         "保存済みの別のセッションを再開（今のものは保存されます）",
         "저장된 다른 세션 이어서 하기(지금 세션은 저장됩니다)",
         "eine andere gespeicherte Sitzung fortsetzen (diese ist gespeichert)",
     ),
     "load the older turns not shown": (
-        "載入沒有顯示的較早回合",
-        "加载没有显示的较早回合",
+        "載入沒有顯示的較早內容",
+        "加载没有显示的较早内容",
         "表示していない以前のターンを読み込む",
         "표시하지 않은 이전 턴 불러오기",
         "die älteren, nicht gezeigten Durchgänge laden",
@@ -309,8 +309,8 @@ WORDS = {
         "noch keine Antwort zum Kopieren",
     ),
     "unknown command: /{name}": (
-        "未知的命令：/{name}",
-        "未知的命令：/{name}",
+        "沒有這個指令：/{name}",
+        "没有这个命令：/{name}",
         "不明なコマンド：/{name}",
         "알 수 없는 명령: /{name}",
         "unbekannter Befehl: /{name}",
@@ -410,7 +410,7 @@ WORDS = {
     ),
     "in {session}": (
         "在「{session}」",
-        "在「{session}」",
+        "在“{session}”",
         "「{session}」",
         "‘{session}’",
         "in „{session}“",
@@ -464,22 +464,45 @@ WORDS = {
         "{name}이(가) 나에게: {text} · 답하려면 /invite에서 선택하세요",
         "{name} schreibt dir: {text} · zum Antworten /invite und dort auswählen",
     ),
-    "An agent outside KT joins through a KT server, and this session runs in ktui itself.\n\nStart one there with `kt ui --daemon <creature>`. A saved session can be opened in the web page of `kt serve`; `kt attach` then shows it here.": (
-        "KT 外的 agent 要透過 KT 伺服器加入，而這個工作階段直接在 ktui 裡執行。\n\n"
-        "用 `kt ui --daemon <生物>` 在伺服器裡啟動一個。儲存的工作階段可以在 `kt serve` 的網頁裡開啟，再用 `kt attach` 顯示在這裡。",
-        "KT 外的 Agent 要通过 KT 服务器加入，而这个会话直接在 ktui 里运行。\n\n"
-        "用 `kt ui --daemon <生物>` 在服务器里启动一个。保存的会话可以在 `kt serve` 的网页里打开，再用 `kt attach` 显示在这里。",
-        "KT の外のエージェントは KT サーバーを通して参加しますが、このセッションは ktui の中で動いています。\n\n"
-        "`kt ui --daemon <クリーチャー>` でサーバーに開始してください。保存済みのセッションは `kt serve` の Web 画面で開き、`kt attach` でここに表示できます。",
-        "KT 밖의 에이전트는 KT 서버를 통해 들어오는데, 이 세션은 ktui 안에서 직접 실행 중입니다.\n\n"
-        "`kt ui --daemon <크리처>`로 서버에서 시작하세요. 저장된 세션은 `kt serve`의 웹 화면에서 열 수 있고, `kt attach`로 여기에 표시할 수 있습니다.",
-        "Ein Agent außerhalb von KT kommt über einen KT-Server dazu, und diese Sitzung läuft in ktui selbst.\n\n"
-        "Starte dort eine mit `kt ui --daemon <Kreatur>`. Eine gespeicherte Sitzung öffnest du auf der Webseite von `kt serve`; `kt attach` zeigt sie dann hier.",
+    "An agent outside KT joins through the KT server. Let this session go on there?": (
+        "KT 外的 agent 要透過 KT 伺服器加入。讓這個工作階段在那裡繼續嗎？",
+        "KT 外的 Agent 要通过 KT 服务器加入。让这个会话在那里继续吗？",
+        "KT の外のエージェントは KT サーバーを通して参加します。このセッションをそこで続けますか？",
+        "KT 밖의 에이전트는 KT 서버를 통해 들어옵니다. 이 세션을 그곳에서 이어갈까요?",
+        "Ein Agent außerhalb von KT kommt über den KT-Server dazu. Soll diese Sitzung dort weitergehen?",
+    ),
+    "After /exit it keeps running, and `kt attach` comes back to it.": (
+        "用 /exit 離開後它會繼續執行，用 `kt attach` 回來。",
+        "用 /exit 离开后它会继续运行，用 `kt attach` 回来。",
+        "/exit で離れても動き続け、`kt attach` で戻れます。",
+        "/exit로 나가도 계속 실행되며 `kt attach`로 돌아옵니다.",
+        "Nach /exit läuft sie weiter, und `kt attach` führt zurück.",
+    ),
+    "What a creature does right now is stopped.": (
+        "生物現在正在做的事會停下來。",
+        "生物现在正在做的事会停下来。",
+        "クリーチャーが今していることは止まります。",
+        "크리처가 지금 하는 일은 중단됩니다.",
+        "Was eine Kreatur gerade tut, wird angehalten.",
+    ),
+    "This session is not saved, so it cannot go on there: start it with `kt ui --daemon <creature>`.": (
+        "這個工作階段沒有儲存，所以不能在那裡繼續：請用 `kt ui --daemon <生物>` 啟動。",
+        "这个会话没有保存，所以不能在那里继续：请用 `kt ui --daemon <生物>` 启动。",
+        "このセッションは保存されていないため、そこで続けられません。`kt ui --daemon <クリーチャー>` で開始してください。",
+        "이 세션은 저장되지 않아 그곳에서 이어갈 수 없습니다. `kt ui --daemon <크리처>`로 시작하세요.",
+        "Diese Sitzung ist nicht gespeichert und kann dort nicht weitergehen: Starte sie mit `kt ui --daemon <Kreatur>`.",
+    ),
+    "Go on there": (
+        "在那裡繼續",
+        "在那里继续",
+        "そこで続ける",
+        "그곳에서 이어가기",
+        "Dort weitermachen",
     ),
     "Normal": ("一般", "普通", "通常", "일반", "Normal"),
     "talks with every creature, adds and manages its own": (
-        "和每個生物對話，新增並管理自己的生物",
-        "和每个生物对话，添加并管理自己的生物",
+        "和每隻生物對話，新增並管理自己的生物",
+        "和每只生物对话，添加并管理自己的生物",
         "すべてのクリーチャーと話し、自分のクリーチャーを追加、管理",
         "모든 크리처와 대화하고, 자기 크리처를 추가하고 관리",
         "spricht mit jeder Kreatur, fügt eigene hinzu und verwaltet sie",
@@ -494,8 +517,8 @@ WORDS = {
     ),
     "The whole KT": ("整個 KT", "整个 KT", "KT 全体", "KT 전체", "Das ganze KT"),
     "manages KT from outside: starts sessions, talks with every creature": (
-        "從外部管理 KT：啟動工作階段，和每個生物對話",
-        "从外部管理 KT：启动会话，和每个生物对话",
+        "從外部管理 KT：啟動工作階段，和每隻生物對話",
+        "从外部管理 KT：启动会话，和每只生物对话",
         "外から KT を管理：セッションを始め、すべてのクリーチャーと話す",
         "밖에서 KT 관리: 세션을 시작하고 모든 크리처와 대화",
         "verwaltet KT von außen: startet Sitzungen, spricht mit jeder Kreatur",
@@ -841,8 +864,8 @@ WORDS = {
         "{session_id} gestoppt",
     ),
     "kt-ui · start, resume or attach": (
-        "kt-ui · 啟動、接續或連接",
-        "kt-ui · 启动、接续或连接",
+        "kt-ui · 啟動、恢復或連接",
+        "kt-ui · 启动、恢复或连接",
         "kt-ui · 開始、再開、接続",
         "kt-ui · 시작, 이어서 하기, 연결",
         "kt-ui · starten, fortsetzen oder verbinden",
@@ -856,7 +879,7 @@ WORDS = {
     ),
     # the palette
     "a name, a command, a model, a setting": (
-        "名稱、命令、模型、設定",
+        "名稱、指令、模型、設定",
         "名称、命令、模型、设置",
         "名前、コマンド、モデル、設定",
         "이름, 명령, 모델, 설정",
@@ -884,15 +907,15 @@ WORDS = {
         "was auf dich wartet, läuft, geplant oder fertig ist",
     ),
     "logs, events, the system prompt": (
-        "日誌、事件、系統提示",
-        "日志、事件、系统提示",
+        "日誌、事件、系統提示詞",
+        "日志、事件、系统提示词",
         "ログ、イベント、システムプロンプト",
         "로그, 이벤트, 시스템 프롬프트",
         "Protokolle, Ereignisse, System-Prompt",
     ),
     "needs you · {name}": (
-        "等你處理 · {name}",
-        "等你处理 · {name}",
+        "等你決定 · {name}",
+        "等你决定 · {name}",
         "あなた待ち · {name}",
         "확인 필요 · {name}",
         "braucht dich · {name}",
@@ -920,8 +943,8 @@ WORDS = {
         "Verbindung zu {session_id} bei {url} nicht möglich: {why}",
     ),
     "no creature {name} in {session_id} ({names})": (
-        "{session_id} 裡沒有 {name} 這個生物（{names}）",
-        "{session_id} 里没有 {name} 这个生物（{names}）",
+        "{session_id} 裡沒有 {name} 這隻生物（{names}）",
+        "{session_id} 里没有 {name} 这只生物（{names}）",
         "{session_id} に {name} というクリーチャーはいません（{names}）",
         "{session_id}에 {name} 크리처가 없습니다({names})",
         "keine Kreatur {name} in {session_id} ({names})",
@@ -948,8 +971,8 @@ WORDS = {
         "Noch nichts zu starten: keine Kreatur und kein Terrarium installiert.",
     ),
     "{package} brings ready ones; without it you start with a plain creature.": (
-        "{package} 有現成的；不安裝的話，會從一個基本的生物開始。",
-        "{package} 有现成的；不安装的话，会从一个基本的生物开始。",
+        "{package} 有現成的；不安裝的話，會從一隻基本的生物開始。",
+        "{package} 有现成的；不安装的话，会从一只基本的生物开始。",
         "{package} にはすぐ使えるものがあります。なければ基本のクリーチャーで始めます。",
         "{package}에는 준비된 것이 있습니다. 없으면 기본 크리처로 시작합니다.",
         "{package} bringt fertige mit; ohne beginnst du mit einer einfachen Kreatur.",
@@ -969,8 +992,8 @@ WORDS = {
         "`kt install {package}` fügt es später hinzu.",
     ),
     "You start with a plain creature for now.": (
-        "先從一個基本的生物開始。",
-        "先从一个基本的生物开始。",
+        "先從一隻基本的生物開始。",
+        "先从一只基本的生物开始。",
         "ひとまず基本のクリーチャーで始めます。",
         "우선 기본 크리처로 시작합니다.",
         "Du beginnst vorerst mit einer einfachen Kreatur.",

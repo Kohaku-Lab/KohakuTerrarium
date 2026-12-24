@@ -26,7 +26,6 @@ class AgentInterruptMixin:
 
         self._active_handles: dict[str, Any] = {}
         self._interrupt_finalizers: set[asyncio.Task] = set()
-        self._interrupt_finalizer_error: str | None = None
         self._interrupt_fence_wakeup = asyncio.Event()
         self._direct_job_meta: dict[str, dict[str, Any]] = {}
         self._bg_controller_notify: dict[str, bool] = {}

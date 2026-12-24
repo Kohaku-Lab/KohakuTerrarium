@@ -7,22 +7,22 @@
       <span class="ml-auto kt-text-caption text-warm-400">{{ t("saved.readOnly") }}</span>
     </div>
     <div class="flex-1 min-h-0 flex">
-      <div class="saved-list-pane" :class="{ '!w-full': !store.selected }">
+      <div v-show="!(isCompact && store.selected)" class="saved-list-pane" :class="{ '!w-full': isCompact || !store.selected }">
         <div v-if="store.loading" class="text-warm-400 kt-text-caption py-6 text-center">{{ t("list.loading") }}</div>
         <div v-else-if="store.list.length === 0" class="text-warm-400 kt-text-caption py-8 text-center px-3">{{ t("saved.none") }}</div>
         <div v-else class="flex flex-col">
-          <DriveSummaryRow v-for="r in store.list" :key="r.drive_id" :record="r" :selected="store.selectedId === r.drive_id" :flags="store.deliveryFlags[r.drive_id]" @select="store.select" />
+          <DriveSummaryRow v-for="r in store.list" :key="r.drive_id" :record="r" :names="names" :selected="store.selectedId === r.drive_id" :flags="store.deliveryFlags[r.drive_id]" @select="store.select" />
         </div>
       </div>
       <div v-if="store.selected" class="saved-detail-pane">
-        <DriveDetail :record="store.selected" :detail="store.detail" :deliveries="store.deliveries[store.selectedId] || []" :flags="store.deliveryFlags[store.selectedId]" :allowed-actions="[]" readonly closable @close="store.selectedId = null" />
+        <DriveDetail :record="store.selected" :names="names" :detail="store.detail" :deliveries="store.deliveries[store.selectedId] || []" :flags="store.deliveryFlags[store.selectedId]" :allowed-actions="[]" readonly closable @close="store.selectedId = null" />
       </div>
     </div>
   </div>
 </template>
 
 <script setup>
-import { watch } from "vue"
+import { computed, watch } from "vue"
 
 import DriveCountBadges from "@/features/drives/DriveCountBadges.vue"
 import DriveDetail from "@/features/drives/DriveDetail.vue"
@@ -30,6 +30,7 @@ import DriveSummaryRow from "@/features/drives/DriveSummaryRow.vue"
 import { useDriveText } from "@/features/drives/store/useDriveText"
 import { useSessionDetailStore } from "@/features/history/store/sessionDetail"
 import { useDrivesStore } from "@/features/drives/store/drives"
+import { useDensity } from "@/platform/device/useDensity"
 
 // Read-only viewer: no polling/WS, selection stays read-only. A live
 // session (inspector) reads the live ``/sessions/{sid}/drives`` route so
@@ -38,6 +39,9 @@ import { useDrivesStore } from "@/features/drives/store/drives"
 // scope keeps it isolated from any live workspace showing the same name.
 const detail = useSessionDetailStore()
 const { t } = useDriveText()
+// A phone has the room for the list or for one drive.
+const { isCompact } = useDensity()
+const names = computed(() => new Map(Object.entries(detail.names)))
 const store = useDrivesStore(`${detail.live ? "live" : "saved"}:${detail.name || "session"}`)
 
 watch(

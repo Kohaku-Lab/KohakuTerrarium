@@ -20,6 +20,7 @@ tags:
 - [第一個外掛](first-plugin.md)：建立 lifecycle 外掛，攔截工具執行的前後兩端。
 - [第一個套件](first-package.md)：把工具、有設定的外掛和生物放進一個用 `kt install` 安裝的資料夾。
 - [在 Studio 做第一個套件](first-package-in-studio.md)：在網頁上做一隻有自己工具的生物，帶到另一台電腦。
+- [分享套件](sharing-a-package.md)：用 git 位址給別人、發布下一個版本、上架到市集。
 - [第一個生態瓶](first-terrarium.md)：用頻道與 output_wiring 把兩隻生物串起來，再加一個 root 提供對話介面。
 - [第一次 Python 嵌入](first-python-embedding.md)：用 Creature.chat、Studio 與 compose 代數在自己的程式碼裡跑 agent。
 

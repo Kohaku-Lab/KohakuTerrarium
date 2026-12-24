@@ -7,6 +7,7 @@ import { onMounted, onUnmounted, ref, watch } from "vue"
 
 import { gemMonacoTheme, loadMonaco } from "@/features/editor/gemMonaco"
 import { suggestionOptions } from "@/features/editor/suggestions"
+import { useI18n } from "@/platform/i18n/i18n"
 import { useThemeStore } from "@/platform/theme/theme"
 
 /**
@@ -36,6 +37,7 @@ const emit = defineEmits(["update:modelValue", "save"])
 
 const containerEl = ref(null)
 const theme = useThemeStore()
+const { t } = useI18n()
 
 let editor = null
 let suppressEmit = false
@@ -49,6 +51,7 @@ onMounted(async () => {
 
   editor = monaco.editor.create(containerEl.value, {
     value: props.modelValue,
+    ariaLabel: t("keys.editor"),
     language: mapLanguage(props.language),
     theme: gemMonacoTheme(theme.dark),
     automaticLayout: true,

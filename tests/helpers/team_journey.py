@@ -106,7 +106,7 @@ async def exercise_team_notes(folder: Path) -> None:
         # Who has not seen it does not write over it, and then may.
         write = _call(action="write", name="api", content="ADA")
         said = await _do(ada, write)
-        assert "Not saved: bob changed team note 'api'" in said and "AA" in said
+        assert "Not done: bob changed team note 'api'" in said and "AA" in said
         assert _team(bob)["api"] == "AA"
         await _do(ada, write)
         assert _team(bob)["api"] == "ADA"

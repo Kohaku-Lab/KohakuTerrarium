@@ -13,10 +13,13 @@ from kohakuterrarium.core.agent.turn import run as agent_turn
 from kohakuterrarium.errors import TurnError
 from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
 from kohakuterrarium.modules.output.base import BaseOutputModule
+from kohakuterrarium.modules.plugin.base import BasePlugin
 from kohakuterrarium.modules.output.event import OutputEvent, UIReply
 from kohakuterrarium.parsing import SubAgentCallEvent
 from kohakuterrarium.studio.node.attach.event_stream import StreamOutput
 from kohakuterrarium.testing.llm import ScriptedLLM
+
+from tests.helpers.waiting import wait_until
 
 
 class _GatedLLM(ScriptedLLM):
@@ -411,7 +414,7 @@ async def test_stop_settles_the_request_behind_the_running_one(tmp_path):
         assert len(agent._event_inbox) == 1
         await agent.stop()
         results = await asyncio.wait_for(asyncio.gather(*tasks), 1)
-        assert results[1].status == "rejected"
+        assert [one.status for one in results] == ["interrupted", "rejected"]
         assert len(llm.requests) == 1
     finally:
         llm.release.set()
@@ -420,6 +423,29 @@ async def test_stop_settles_the_request_behind_the_running_one(tmp_path):
                 task.cancel()
         await asyncio.gather(*tasks, return_exceptions=True)
         await agent.stop()
+
+
+async def test_a_creature_that_stops_while_a_turn_opens_asks_no_model(tmp_path):
+    llm = ScriptedLLM(["too late"])
+    agent = await _build(tmp_path, llm)
+    opening, release = asyncio.Event(), asyncio.Event()
+
+    class Slow(BasePlugin):
+        name = "slow"
+
+        async def on_event(self, event=None, **kwargs):
+            opening.set()
+            await release.wait()
+
+    agent.plugins.register(Slow())
+    turn = asyncio.create_task(agent.run("ONE", raise_on_error=False))
+    await asyncio.wait_for(opening.wait(), 10)
+    stop = asyncio.create_task(agent.stop())
+    await wait_until(lambda: not agent.is_running, timeout=10)
+    release.set()
+    await asyncio.wait_for(stop, 20)
+    result = await asyncio.wait_for(turn, 10)
+    assert (result.status, llm.call_count) == ("interrupted", 0)
 
 
 async def test_a_loop_that_ends_takes_the_agent_with_it_in_mid_turn(tmp_path):

@@ -1,6 +1,6 @@
 <template>
   <Teleport to="body">
-    <div v-show="!covered" class="kt-v2 kt-sheet fixed inset-0 z-[2000] flex flex-col justify-end" role="dialog" aria-modal="true" :aria-label="title" :style="z ? { zIndex: z } : null" :data-test="testId" @click.capture="onClick">
+    <div v-show="!covered" ref="sheetEl" class="kt-v2 kt-sheet fixed inset-0 z-[2000] flex flex-col justify-end" role="dialog" aria-modal="true" :aria-label="title" :style="z ? { zIndex: z } : null" :data-test="testId" @click.capture="onClick">
       <div class="absolute inset-0 bg-black/45" data-test="sheet-backdrop" @click="$emit('close')" />
       <section class="kt-tap kt-v2-float kt-sheet-card relative w-full rounded-t-2xl shadow-2xl flex flex-col min-h-0" :class="{ 'kt-sheet-card--full': full, 'kt-sheet-card--held': drag.dragging.value }" :style="drag.offset.value ? { transform: `translateY(${drag.offset.value}px)` } : null" data-test="sheet-card">
         <div class="shrink-0 touch-none" data-test="sheet-handle" @pointerdown="drag.start" @pointermove="drag.move" @pointerup="drag.end" @pointercancel="drag.end">
@@ -23,8 +23,9 @@
 </template>
 
 <script setup>
-import { computed, inject, onBeforeUnmount, onMounted } from "vue"
+import { computed, inject, ref } from "vue"
 
+import { useLayer } from "@/design/layer/useLayer"
 import { LAYER_COVERED, LAYER_Z } from "@/design/sheet/layerZ"
 import { useSheetDrag } from "@/design/sheet/useSheetDrag"
 import { useBackClose } from "@/platform/navigation/useBackClose"
@@ -61,14 +62,8 @@ useBackClose(
   true,
   () => props.depth,
 )
-
-function onKeydown(e) {
-  if (e.key !== "Escape") return
-  e.stopPropagation()
-  emit("close")
-}
-onMounted(() => window.addEventListener("keydown", onKeydown, true))
-onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown, true))
+const sheetEl = ref(null)
+useLayer(sheetEl, { close: () => emit("close") })
 </script>
 
 <style scoped>

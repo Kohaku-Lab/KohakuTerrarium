@@ -925,6 +925,8 @@ class TestNodeProcessIntegration:
             _until(lambda: not psutil.pid_exists(pid))
             held.clear()
             look.result(20)
+            # Nor does the next one, which parts from them, find anything wrong.
+            ann.portal.call(app.state.gem_keeper.tend)
             assert not [r for r in caplog.records if r.name.endswith("managers.keeper")]
             assert app.state.scopes.peek(his_id) is None
             assert ann.patch(account, json={"is_active": True}).status_code == 200

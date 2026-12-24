@@ -23,7 +23,7 @@
           <span v-if="reg.has_prompt" class="text-iolite dark:text-iolite-light">&nbsp;· {{ t("settings.drive.card.hasPrompt") }}</span>
         </div>
       </div>
-      <el-switch :model-value="reg.enabled" :disabled="disabled || reg.conflict" @change="$emit('toggle', reg.name, $event)" />
+      <el-switch :aria-label="reg.name" :model-value="reg.enabled" :disabled="disabled || reg.conflict" @change="$emit('toggle', reg.name, $event)" />
     </div>
 
     <!-- Conflict / load-error surfaced prominently, never as success -->
@@ -59,17 +59,17 @@
       <template v-if="schemaFields.length">
         <div v-for="field in schemaFields" :key="field.key" class="flex items-center gap-2 mb-1.5">
           <label class="kt-text-body text-warm-500 w-40 max-md:w-32 shrink-0 truncate" :title="field.description || field.key">{{ field.key }}</label>
-          <el-switch v-if="field.type === 'boolean'" :model-value="optionValue(field)" @change="$emit('update-option', reg.name, field.key, $event)" />
-          <el-select v-else-if="field.type === 'enum'" :model-value="optionValue(field)" size="small" class="flex-1" @change="$emit('update-option', reg.name, field.key, $event)">
+          <el-switch :aria-label="field.key" v-if="field.type === 'boolean'" :model-value="optionValue(field)" @change="$emit('update-option', reg.name, field.key, $event)" />
+          <el-select :aria-label="field.key" v-else-if="field.type === 'enum'" :model-value="optionValue(field)" size="small" class="flex-1" @change="$emit('update-option', reg.name, field.key, $event)">
             <el-option v-for="opt in field.enum" :key="opt" :value="opt" :label="String(opt)" />
           </el-select>
-          <el-input-number v-else-if="field.type === 'number' || field.type === 'integer'" :model-value="optionValue(field)" size="small" controls-position="right" @change="$emit('update-option', reg.name, field.key, $event)" />
-          <el-input v-else :model-value="optionValue(field)" size="small" class="flex-1" @update:model-value="$emit('update-option', reg.name, field.key, $event)" />
+          <el-input-number :aria-label="field.key" v-else-if="field.type === 'number' || field.type === 'integer'" :model-value="optionValue(field)" size="small" controls-position="right" @change="$emit('update-option', reg.name, field.key, $event)" />
+          <el-input v-else :aria-label="field.key" :model-value="optionValue(field)" size="small" class="flex-1" @update:model-value="$emit('update-option', reg.name, field.key, $event)" />
         </div>
       </template>
       <template v-else>
         <!-- No declared schema: raw JSON options so nothing is silently dropped. -->
-        <el-input :model-value="rawJson" type="textarea" :rows="3" size="small" :class="{ 'options-invalid': jsonError }" placeholder="{}" @update:model-value="onRawJson" />
+        <el-input :aria-label="t('settings.drive.card.options')" :model-value="rawJson" type="textarea" :rows="3" size="small" :class="{ 'options-invalid': jsonError }" placeholder="{}" @update:model-value="onRawJson" />
         <div v-if="jsonError" class="kt-text-caption text-coral-shadow dark:text-coral-light mt-1">{{ jsonError }}</div>
         <div v-else class="kt-text-caption text-warm-500 mt-1">{{ t("settings.drive.card.noOptionSchema") }}</div>
       </template>

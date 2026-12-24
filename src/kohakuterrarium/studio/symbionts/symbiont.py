@@ -38,7 +38,7 @@ AGAIN_AFTER_ERROR_S = 60
 #: Contact is written to disk this often at most.
 _SAVE_EVERY_S = 60
 #: The news after which a creature gives no answer any more.
-_ENDS = frozenset({"ended", "failed", "interrupted", "stopped", "gone"})
+_ENDS = frozenset({"ended", "failed", "interrupted", "cut_off", "stopped", "gone"})
 
 
 class _Asked(NamedTuple):

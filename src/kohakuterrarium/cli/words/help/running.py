@@ -87,7 +87,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Run the creature on this input and exit once its background jobs have reported back. The reply is printed to stdout, logs and notes to stderr. Exit code: 0 done, 1 the run failed, 124 timed out, 130 interrupted. When the model's service does not answer the run fails; to have it wait instead: kt config provider outage NAME on.": (
         "把這段話交給生物，等它和背景工作都做完就結束。回答在標準輸出，日誌和提示在標準錯誤。結束代碼：0 完成、1 失敗、124 逾時、130 被中斷。模型的服務沒有回應時會失敗；要改成等待：kt config provider outage NAME on。",
-        "把这段话交给生物，等它和后台任务都做完就结束。回答在标准输出，日志和提示在标准错误。退出代码：0 完成、1 失败、124 超时、130 被中断。模型的服务没有响应时会失败；要改成等待：kt config provider outage NAME on。",
+        "把这段话交给生物，等它和后台任务都做完就结束。回答在标准输出，日志和提示在标准错误。退出代码：0 完成、1 失败、124 超时、130 被中断。模型的服务没有回应时会失败；要改成等待：kt config provider outage NAME on。",
         "この入力をクリーチャーに渡し、バックグラウンドのジョブまで終わったら終了します。返答は標準出力、ログと注記は標準エラーに出ます。終了コード：0 完了、1 失敗、124 時間切れ、130 中断。モデルのサービスが応答しないと失敗します。待たせるには：kt config provider outage NAME on",
         "이 입력을 크리처에게 주고 백그라운드 작업까지 끝나면 종료합니다. 답은 표준 출력, 로그와 안내는 표준 오류로 나옵니다. 종료 코드: 0 완료, 1 실패, 124 시간 초과, 130 중단. 모델 서비스가 응답하지 않으면 실패합니다. 기다리게 하려면: kt config provider outage NAME on",
         "Der Kreatur diese Eingabe geben und enden, sobald auch ihre Hintergrundaufgaben fertig sind. Die Antwort steht in stdout, Protokoll und Hinweise in stderr. Exit-Code: 0 fertig, 1 fehlgeschlagen, 124 Zeit abgelaufen, 130 unterbrochen. Antwortet der Dienst des Modells nicht, schlägt der Lauf fehl; damit er wartet: kt config provider outage NAME on",
@@ -101,7 +101,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Run every tool and sub-agent call of the task in the foreground; the model is not offered background execution.": (
         "這個任務的工具和子代理都在前景執行，不放到背景",
-        "这个任务的工具和子智能体都在前台运行，不放到后台",
+        "这个任务的工具和子代理都在前台运行，不放到后台",
         "このタスクのツールとサブエージェントをすべてフォアグラウンドで動かす",
         "이 작업의 도구와 하위 에이전트를 모두 포그라운드에서 실행",
         "Alle Werkzeuge und Sub-Agenten des Auftrags im Vordergrund ausführen",
@@ -121,8 +121,8 @@ WORDS: dict[str, tuple[str, ...]] = {
         "So lange warten, wenn nur noch Hintergrundaufgaben laufen (0 = nach der ersten Runde enden, inf = keine Grenze). Standard: auf alle warten, nur nicht auf Server ohne Arbeit",
     ),
     "Start one more creature in the same session, like the first one. May be repeated.": (
-        "在同一個工作階段再啟動一個生物，和第一個一樣。可以重複使用。",
-        "在同一个会话再启动一个生物，和第一个一样。可以重复使用。",
+        "在同一個工作階段再啟動一隻生物，和第一個一樣。可以重複使用。",
+        "在同一个会话再启动一只生物，和第一个一样。可以重复使用。",
         "同じセッションにクリーチャーをもう 1 体、最初のものと同じように加えます。繰り返し指定できます。",
         "같은 세션에 크리처를 하나 더, 첫 번째와 똑같이 시작합니다. 반복할 수 있습니다.",
         "In derselben Sitzung eine weitere Kreatur starten, wie die erste. Mehrfach möglich.",
@@ -198,8 +198,8 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Adresse eines KT-Servers, dessen Sitzungen auch gezeigt werden",
     ),
     "Show this creature first": (
-        "先顯示這個生物",
-        "先显示这个生物",
+        "先顯示這隻生物",
+        "先显示这只生物",
         "最初にこのクリーチャーを表示",
         "이 크리처를 먼저 표시",
         "Diese Kreatur zuerst zeigen",

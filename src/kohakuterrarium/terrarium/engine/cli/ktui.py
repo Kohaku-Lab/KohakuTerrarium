@@ -15,9 +15,11 @@ from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.terrarium.engine.cli.ktui_support import (
     keep_full_screen,
     request_creature,
+    request_in_server,
     request_session,
     take_full_screen,
     take_next_draft,
+    take_next_note,
 )
 from kohakuterrarium.terrarium.engine.cli.terminal_input import (
     reads_terminal,
@@ -74,12 +76,14 @@ async def run_engine_with_ktui(
                 part = await saved_part(entry.agent)
                 if part is not None:
                     entry.output.on_saved(part)
-        shell.draft = take_next_draft()
+        shell.draft, shell.opening_note = take_next_draft(), take_next_note()
         await shell.run(saved=saved)
-        if shell.next_session or shell.next_creature:
+        if shell.next_session or shell.next_creature or shell.next_in_server:
             keep_full_screen(shell.mode == "fullscreen")
         if shell.next_session:
             request_session(shell.next_session)
+        if shell.next_in_server:
+            request_in_server(shell.next_in_server)
         if shell.next_creature:
             request_creature(shell.next_creature, shell.draft, shell.next_folder)
     finally:

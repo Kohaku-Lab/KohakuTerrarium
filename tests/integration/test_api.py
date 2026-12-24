@@ -340,7 +340,8 @@ class TestApiIntegration:
         #    while a drive that does not answer holds up nobody else. ──
         resp = client.get("/api/files/browse")
         assert resp.status_code == 200
-        assert creature_dir.anchor in {r["path"] for r in resp.json()["roots"]}
+        home, *drives = [r["path"] for r in resp.json()["roots"]]
+        assert home == str(Path.home()) and creature_dir.anchor in drives
         with (
             ThreadPoolExecutor(max_workers=1) as other_client,
             FakeDrives("CD", stuck="X") as drives,
@@ -350,12 +351,13 @@ class TestApiIntegration:
             )
             wait_until_sync(lambda: "X" in drives.looks, what="a look at X:")
             resp = client.get("/api/files/browse")
-            assert [r["path"][0] for r in resp.json()["roots"]] == ["C", "D", "X"]
+            _home, *found = [r["path"][0] for r in resp.json()["roots"]]
+            assert found == ["C", "D", "X"]
             folder = client.get(
                 "/api/files/browse", params={"path": str(creature_dir.parent)}
             ).json()
             assert creature_dir.name in {d["name"] for d in folder["directories"]}
-            assert [r["path"][0] for r in folder["roots"]] == ["C", "D", "X"]
+            assert [r["path"][0] for r in folder["roots"][1:]] == ["C", "D", "X"]
             assert client.get("/api/studio/meta/health").json() == {"ok": True}
             assert drives.still_stuck and not stuck.done()
             drives.release()

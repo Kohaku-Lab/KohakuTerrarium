@@ -368,7 +368,7 @@ For a pip install on Windows it creates nothing and names the command to use ins
 
 ### `kt install`
 
-Install a package from the marketplace, a git URL or a local path.
+Install a package from the marketplace, a git address, a folder or a zip file, and the packages it needs.
 
 ```
 kt install <source> [-e|--editable] [--name <name>] [--no-deps]
@@ -383,20 +383,29 @@ kt install <source> [-e|--editable] [--name <name>] [--no-deps]
 `<source>` may be:
 
 - A marketplace name: `@name`, `@name@version` or `@source/name`.
-- A git URL (cloned into `~/.kohakuterrarium/packages/<name>`).
-- A local directory (copied, or linked with `-e`).
+- A git address, with `@version` behind it for a tag, branch or commit (cloned into
+  `~/.kohakuterrarium/packages/<name>`).
+- A folder (copied, or linked with `-e`).
+- A zip file, by path or web address.
+
+Ends with code 1 when the package could not be installed, or is installed but a Python
+library it needs is not.
 
 ### `kt uninstall`
 
-Remove an installed package.
+Remove an installed package. Files you changed in it are kept below
+`~/.kohakuterrarium/package-changes/`. Without a name it lists the installed ones and says how to
+remove KohakuTerrarium itself: [`kt self-uninstall`](#kt-self-uninstall).
 
 ```
-kt uninstall <name>
+kt uninstall [<name>]
 ```
 
 ### `kt update`
 
-Update one git-backed package, or all with `--all`. Skips editable and non-git packages.
+Update one package from git or the marketplace, or all with `--all`. Skips linked and
+copied ones, except for Python libraries they lack. Your own changes in it
+[stay or are kept](../guides/packages.md#files-you-changed).
 
 ```
 kt update [target] [--all]
@@ -1125,21 +1134,21 @@ kt self-update [flags]
 
 ### `kt self-uninstall`
 
-Remove the commands, their entry on your PATH, the start of the server and of workers at
-login, and the runtime that the installer put in place. A background server that runs from
-it is stopped first.
+Remove KohakuTerrarium from this computer, whichever way it was installed. It lists what goes and what stays and
+asks once: the background server, the start of the server and of workers at login, the commands KT made and their
+entry on your PATH, the runtime of the one-line install, and what KT downloaded. A program that pip, uv, pipx,
+a [package manager](../guides/package-managers.md) or the desktop app put there stays; the last line names the
+command that removes it.
 
 ```
 kt self-uninstall [--purge] [-y|--yes]
 ```
 
-- `--purge`: also remove config, sessions and packages (all of
-  `~/.kohakuterrarium`).
+- `--purge`: also remove sessions, settings, keys and packages (all of `~/.kohakuterrarium`), the desktops of
+  creatures, and what KT keeps in the keychain of the system.
 - `-y`, `--yes`: do not ask.
 
-A KohakuTerrarium that pip or pipx installed stays; remove it with
-`pip uninstall kohakuterrarium` or `pipx uninstall kohakuterrarium`. For one of a
-[package manager](../guides/package-managers.md) it names the command that removes the package.
+Exit code `1` when nothing was removed. [What goes and what stays](../guides/terminal-commands.md#remove-kt-and-come-back).
 
 ---
 

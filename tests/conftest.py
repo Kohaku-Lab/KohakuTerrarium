@@ -360,6 +360,21 @@ def pytest_configure(config):
 
 
 @pytest.fixture(autouse=True)
+def _environment_as_before():
+    """Take back the variables that the code under test gave its own process.
+
+    ``monkeypatch.delenv`` of a name that is not set takes back nothing that is set later.
+    """
+    before = dict(os.environ)
+    yield
+    for name in os.environ.keys() - before.keys():
+        del os.environ[name]
+    for name, value in before.items():
+        if os.environ.get(name) != value:
+            os.environ[name] = value
+
+
+@pytest.fixture(autouse=True)
 def _logging_as_before():
     """Undo the logging that a test which ran a command left on.
 
