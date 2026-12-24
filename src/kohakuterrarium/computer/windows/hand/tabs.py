@@ -21,9 +21,9 @@ _AUTOMATION = "ff48dba4-60ef-4201-aa87-54103eef594e"
 _IUIAUTOMATION = "30cbe57d-d9d0-452a-ab13-7ac5ac4825ee"
 _BELOW = 4
 _KIND, _TAB, _BUTTON, _TEXT = 30003, 50019, 50000, 50020
-_FRAMEWORK = 30024
-# Programs made with these have tabs for documents; others also for pages of settings.
-_WITH_DOCUMENTS = ("XAML", "Chrome")
+_CLASS, _FRAMEWORK = 30012, 30024
+# What tabs for documents are made of; others are also the pages of settings.
+_WITH_DOCUMENTS = {("XAML", "ListViewItem"), ("XAML", "TabViewItem")}
 _FILE = re.compile(r"\.\w{1,5}\b")
 _INVOKE, _SELECTION = 10000, 10010
 _NUMBER, _STRING = 3, 8
@@ -145,7 +145,7 @@ class WindowTabs:
         for_documents = any(
             buttons
             or _FILE.search(document.name)
-            or self._framework(tab) in _WITH_DOCUMENTS
+            or self._made_of(tab) in _WITH_DOCUMENTS
             for tab, (document, buttons) in zip(tabs, found)
         )
         return found if for_documents else []
@@ -155,9 +155,12 @@ class WindowTabs:
         texts = self._below(tab, _TEXT)
         return self._name(texts[0]) if len(texts) == 1 else self._name(tab)
 
-    def _framework(self, element: _Object) -> str:
+    def _made_of(self, element: _Object) -> tuple[str, str]:
+        return self._text(element, _FRAMEWORK), self._text(element, _CLASS)
+
+    def _text(self, element: _Object, what: int) -> str:
         said = _Variant()
-        element.call(_PROPERTY, ctypes.c_int(_FRAMEWORK), ctypes.pointer(said))
+        element.call(_PROPERTY, ctypes.c_int(what), ctypes.pointer(said))
         text = ctypes.wstring_at(said.number) if said.kind == _STRING else ""
         self._automatic.VariantClear(ctypes.byref(said))
         return text
