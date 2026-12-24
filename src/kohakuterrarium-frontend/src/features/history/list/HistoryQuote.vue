@@ -6,7 +6,9 @@
     <div v-for="e in exchanges" :key="e.turn" class="flex flex-col gap-1" :data-test="`history-exchange-${e.turn}`">
       <div class="flex items-start gap-2">
         <span class="shrink-0 w-14 pt-0.5 kt-text-micro font-mono text-warm-400">{{ t("lab.history.turnN", { n: e.turn }) }}</span>
-        <blockquote class="min-w-0 flex-1 m-0 pl-2 border-0 border-l-2 border-solid border-iolite/60 kt-text-body text-warm-800 dark:text-warm-100 whitespace-pre-wrap break-words line-clamp-3">{{ e.user }}</blockquote>
+        <blockquote class="min-w-0 flex-1 m-0 pl-2 border-0 border-l-2 border-solid border-iolite/60 kt-text-body text-warm-800 dark:text-warm-100 whitespace-pre-wrap break-words line-clamp-3" :class="e.by === undefined ? '' : '!border-warm-300 dark:!border-warm-600'">
+          <span v-if="e.by" class="kt-text-caption text-warm-500" data-test="history-said-by">{{ e.by }}: </span>{{ e.user }}
+        </blockquote>
       </div>
       <div class="flex items-start gap-2">
         <span class="shrink-0 w-14" />

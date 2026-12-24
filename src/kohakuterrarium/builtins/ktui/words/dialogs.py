@@ -933,12 +933,12 @@ WORDS = {
         "분리했습니다. {session_id}은(는) {url}에서 계속 실행됩니다. 돌아가려면:",
         "Getrennt; {session_id} läuft bei {url} weiter. Zurück geht es mit:",
     ),
-    "no running sessions at {url} (start one with `kt serve start`)": (
-        "{url} 沒有執行中的工作階段（用 `kt serve start` 啟動）",
-        "{url} 没有运行中的会话（用 `kt serve start` 启动）",
-        "{url} に実行中のセッションはありません（`kt serve start` で始められます）",
-        "{url}에 실행 중인 세션이 없습니다(`kt serve start`로 시작)",
-        "keine laufenden Sitzungen bei {url} (starten mit `kt serve start`)",
+    "no running sessions at {url} (start one in its web page)": (
+        "{url} 沒有執行中的工作階段（可以在它的網頁裡啟動）",
+        "{url} 没有运行中的会话（可以在它的网页里启动）",
+        "{url} に実行中のセッションはありません（ウェブページで始められます）",
+        "{url}에 실행 중인 세션이 없습니다(웹 페이지에서 시작할 수 있습니다)",
+        "keine laufenden Sitzungen bei {url} (auf der Webseite dort starten)",
     ),
     "Nothing to start yet: no creature or terrarium is installed.": (
         "還沒有可以啟動的：沒有安裝生物或生態瓶。",

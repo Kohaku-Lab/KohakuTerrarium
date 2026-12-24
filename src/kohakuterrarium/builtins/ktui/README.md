@@ -33,6 +33,7 @@ every creature of a running engine, rendered inline (scrollback), hybrid or full
 | `pages/sections.py` | `Sections`: titled lists of facts |
 | `pages/pages.py` | `Pages`: Graph, Work, Debug and Settings, each a document shown where the chat is |
 | `pages/frame.py` | `ListDetail`: a page's list beside what it is on; below 100 columns one of them at a time |
+| `frame/ground.py` | What the terminal is asked before the UI takes it: its background, which the theme `auto` follows, and whether it draws lines two columns wide |
 | `frame/look.py` | Where the theme's layers are used; violet behind something means it has the keys |
 | `frame/widths.py` | Which widths have room for what; the only place that knows the limits |
 | `pages/graph/` | The Graph page (`graph`): who is on which channel (`team`) as a matrix (`picture`) and in words (`facts`), its changes and their undo (`edits`), how far a creature's team may grow (`growth`) |
@@ -60,11 +61,15 @@ every creature of a running engine, rendered inline (scrollback), hybrid or full
 | `splits.py` | `Splits`: one notice for creatures that go on in a session of their own; `@name` leads there from an attached session |
 | `remote.py` | `RemoteSession`: a session in a KT server over REST and the chat socket; frames into `KtuiOutput`; reconnect |
 | `remote_drives.py` | Drives of a session in a server through its drive routes, shaped like the local drive service; `drive_service` picks one |
+| `remote_files.py` | The files on the server's computer: `@` completion there, and attached files brought there |
 | `remote_frames.py` | `FrameDispatch`: the chat socket's frames as output calls |
+| `remote_line.py` | `Line`: whether the server answers, and the row above the input that says what ktui waits for |
 | `remote_news.py` | The server's change feed: the members of a session in a server are read again as soon as they change |
 | `remote_history.py` | The history of a creature in a server as it is held here: its last turns, what came since, and further back when older turns are asked for |
+| `remote_outbox.py` | `Outbox`: frames in their order, and what the user said kept until the server has it |
 | `remote_parts.py` | Smaller stand-ins: triggers, widget and `<ui>` state, a channel, modules |
 | `remote_proxies.py` | Stand-ins for the engine, creatures, agents and router of a remote session |
+| `server_login.py` | `sign_in`: asks for the host token or the account of a server that wants one |
 | `servers.py` | Finding the KT servers of this machine and what each says of its machines, their running sessions (to stop, rename or delete one) and the log file of `kt serve` |
 | `app_pass.py` | `AppPass`: the way into the server of the desktop app, signed with the key file of this user |
 | `launcher.py` | The `kt-ui` launcher: running (attach, stop), recent (resume, rename, delete) and installed (start) |
@@ -103,7 +108,7 @@ every creature of a running engine, rendered inline (scrollback), hybrid or full
 | `replay.py` | Draws them through the view: a resumed session, a redraw, older turns above those shown |
 | `above.py` | The place above the turns shown, where older ones are drawn a little at a time |
 | `input.py` | `KtuiInput`: placeholder input so nothing else reads the terminal |
-| `config.py` | `KtuiConfig`: renderer, theme, language (`auto` follows the computer), verbosity, links and the panel sizes remembered in `ktui.json` |
+| `config.py` | `KtuiConfig`: renderer, theme (`auto` follows the terminal's background), language (`auto` follows the computer), verbosity, links and the panel sizes remembered in `ktui.json` |
 | `format.py` | Short display strings: tool arguments, results, durations, token counts |
 
 The engine launcher is `terrarium/engine/cli/ktui.py`; `kt attach` is `terrarium/engine/cli/ktui_remote.py`; `kt-ui` is `cli/entry/ui.py`.

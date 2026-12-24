@@ -154,7 +154,7 @@ def add_release(package: Package, home: Path, tree: Path) -> None:
     release.mkdir()
     run("tar", "-xf", tree, "-C", release)
     python = json.loads((release / "manifest.json").read_text())["py_abi"]
-    if not (home / f"python/bin/python3.{python.removeprefix('cp3')}").exists():
+    if not (home / f"python/lib/python3.{python.removeprefix('cp3')}").exists():
         raise SystemExit(f"{tree.name} is for another Python than the runtime's")
     for folder in (home / "python" / "lib", home / "bootstrap", release):
         # checked by nobody at run time: the package manager guards the files, and a

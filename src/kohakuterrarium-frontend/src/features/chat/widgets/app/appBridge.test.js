@@ -165,9 +165,18 @@ describe("kt.app host bridge", () => {
 
   it("what a page did not load does not end the wait for its message", () => {
     const t = setup({ widget: { awaiting: true } })
-    t.send("kt/error", { message: "nothing loads", host: "x.example" }, undefined)
+    const trouble = { message: "nothing loads", host: "x.example" }
+    // A page that does not say so names no host that the user could allow.
+    for (const [closed, isClosed] of [
+      [false, false],
+      [true, true],
+      [undefined, true],
+    ]) {
+      t.send("kt/error", { ...trouble, closed }, undefined)
+      const from = { host: "x.example", closed: isClosed }
+      expect(t.hooks.onError).toHaveBeenLastCalledWith("nothing loads", 0, false, from)
+    }
     expect(t.host.send).not.toHaveBeenCalled()
-    expect(t.hooks.onError).toHaveBeenCalledWith("nothing loads", 0, false, "x.example")
   })
 
   it("answers a page with its picture, or why there is none", async () => {

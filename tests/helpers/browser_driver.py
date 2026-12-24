@@ -144,6 +144,7 @@ class ScriptedPage:
         self.frame_doc_map: dict[str, Any] = {}
         self.frame_prefixes: dict[str, str] = {}
         self.eval_value: Any = None
+        self.eval_values: dict[str, Any] = {}
         self.history_back: list[str] = []
         self.closed = False
         self.calls: list[tuple[str, dict[str, Any]]] = []
@@ -273,8 +274,9 @@ class ScriptedPage:
             return await self._do("frame_document", doc, ref=ref, timeout=timeout)
         if expression == QUIET_JS:
             return await self._do("settle", "quiet", arg=arg, timeout=timeout)
+        value = self.eval_values.get(expression, self.eval_value)
         return await self._do(
-            "evaluate", self.eval_value, expression=expression, ref=ref, timeout=timeout
+            "evaluate", value, expression=expression, ref=ref, timeout=timeout
         )
 
     async def content(self, max_chars: int, timeout: float) -> PageContent:
@@ -358,8 +360,8 @@ class ScriptedPage:
     async def scroll_into_view(self, ref: str, timeout: float) -> None:
         await self._do("scroll_into_view", ref=ref, timeout=timeout)
 
-    async def wheel(self, dx: float, dy: float, timeout: float) -> None:
-        await self._do("wheel", dx=dx, dy=dy, timeout=timeout)
+    async def wheel(self, dx: float, dy: float, timeout: float, at=None) -> None:
+        await self._do("wheel", dx=dx, dy=dy, timeout=timeout, at=at)
 
     async def drag(self, ref: str, to_ref: str, timeout: float) -> None:
         await self._do("drag", ref=ref, to_ref=to_ref, timeout=timeout)
@@ -372,6 +374,9 @@ class ScriptedPage:
 
     async def choose_files(self, ref: str, files, timeout: float) -> None:
         await self._do("choose_files", ref=ref, files=list(files), timeout=timeout)
+
+    async def drop_files(self, target, files, timeout: float) -> None:
+        await self._do("drop_files", target=target, files=list(files), timeout=timeout)
 
     async def wait_for_text(self, text: str, *, gone: bool, timeout: float) -> None:
         await self._do("wait_for_text", text=text, gone=gone, timeout=timeout)

@@ -126,6 +126,10 @@ class Interactions:
     def find(self, item_id: str) -> Pending | None:
         return next((p for p in self.items if p.id == item_id), None)
 
+    def sent(self, event_id: str) -> bool:
+        """Whether it was answered here and nothing was heard of that yet."""
+        return event_id in self._sent
+
     # -- the queue ------------------------------------------------------
 
     def add(self, event: OutputEvent, router: Any, view: "CreatureView") -> None:

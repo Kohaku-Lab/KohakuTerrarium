@@ -41,7 +41,7 @@ def index_status(path: Path) -> dict[str, Any]:
     - ``vec_blocks``     — vector-index block count
     - ``agents``         — list of agent names that have events to index
     """
-    store = SessionStore(path)
+    store = SessionStore.open_to_read(path)
     try:
         return index_status_of(store)
     finally:
@@ -83,7 +83,7 @@ def index_status_quick(path: Path) -> bool:
     Opens the store, reads only the ``vec_dimensions`` state key,
     closes.
     """
-    store = SessionStore(path)
+    store = SessionStore.open_to_read(path)
     try:
         history = HistoryIndex(str(path), embedder=None)
         try:

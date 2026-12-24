@@ -1,6 +1,10 @@
 """Directory tree listings with optional Markdown frontmatter summaries."""
 
+import asyncio
 import re
+import sys
+from collections.abc import Iterable, Iterator
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -12,16 +16,15 @@ from kohakuterrarium.modules.tool.base import (
     ToolResult,
     resolve_tool_path,
 )
-from kohakuterrarium.utils.deferred import deferred_module
 from kohakuterrarium.utils.file.guard import PathBoundaryGuard
 from kohakuterrarium.utils.file.ignore import GitIgnoreFilter
 from kohakuterrarium.utils.file.walk import should_skip_dir
 from kohakuterrarium.utils.logging import get_logger
 
-aiofiles = deferred_module("aiofiles")
-
 logger = get_logger(__name__)
 
+_FRONTMATTER_CHARS = 8192
+_NAMED = 5
 FRONTMATTER_PATTERN = re.compile(r"^---\s*\n(.*?)\n---", re.DOTALL)
 
 
@@ -63,8 +66,23 @@ def parse_frontmatter(content: str) -> dict[str, Any]:
     return frontmatter
 
 
+@dataclass
+class _Node:
+    """One entry of the tree, and those below it that are shown."""
+
+    path: Path
+    is_dir: bool = False
+    below: list["_Node"] = field(default_factory=list)
+    # How many entries of this folder are not shown.
+    left_out: int = 0
+    problem: str = ""
+
+
 class _TreeBuilder:
-    """Stateful tree builder with line limit and gitignore support."""
+    """Lists a tree level by level, so that a limit cuts the deepest levels first.
+
+    Blocking.
+    """
 
     def __init__(
         self,
@@ -75,101 +93,101 @@ class _TreeBuilder:
         follow_gitignore: bool,
         guard: PathBoundaryGuard | None = None,
     ):
-        self.root = root
+        self._root = _Node(root, True)
         self._guard = guard
-        self.max_depth = max_depth
-        self.limit = limit
-        self.show_hidden = show_hidden
-        self.follow_gitignore = follow_gitignore
-        self.lines: list[str] = []
-        self.truncated = False
-        self.total_skipped = 0
+        self._max_depth = max_depth
+        self._show_hidden = show_hidden
         self._ignore = GitIgnoreFilter(root) if follow_gitignore else None
-        self.ignored_dirs: list[str] = []
+        self._free = limit - 1 if limit > 0 else sys.maxsize
+        self.cut = False
+        self.skipped: set[str] = set()
+        self.ignored: list[str] = []
 
-    def _add_line(self, line: str) -> bool:
-        """Append one output line unless the configured limit is exhausted."""
-        if self.limit > 0 and len(self.lines) >= self.limit:
-            self.truncated = True
+    def build(self) -> list[str]:
+        """The lines below the root."""
+        if self._ignore and self._ignore.is_ignored(self._root.path, True):
+            return []
+        level = [self._root]
+        for _ in range(self._max_depth):
+            if not level:
+                break
+            if self._free < len(level):
+                self.cut = True
+                break
+            self._open(level)
+            level = [node for folder in level for node in folder.below if node.is_dir]
+        return list(self._lines(self._root, ""))
+
+    def _open(self, level: list[_Node]) -> None:
+        """List the folders of one level; what is free is shared among them."""
+        listed = [(folder, self._entries(folder)) for folder in level]
+        waiting = len(listed)
+        for folder, entries in sorted(listed, key=lambda one: len(one[1])):
+            share = self._free // waiting
+            waiting -= 1
+            if len(entries) > share:
+                self.cut = True
+                folder.left_out = len(entries) - max(share - 1, 0)
+                entries = entries[: max(share - 1, 0)]
+            folder.below = entries
+            self._free -= len(entries) + bool(folder.left_out or folder.problem)
+
+    def _entries(self, folder: _Node) -> list[_Node]:
+        try:
+            paths = list(folder.path.iterdir())
+        except OSError as error:
+            denied = isinstance(error, PermissionError)
+            folder.problem = "permission denied" if denied else str(error.strerror)
+            return []
+        if not self._show_hidden:
+            paths = [path for path in paths if not path.name.startswith(".")]
+        if self._guard is not None:
+            paths = list(self._guard.finds(paths))
+        nodes = [_Node(path, path.is_dir()) for path in paths]
+        nodes.sort(key=lambda node: (not node.is_dir, node.path.name.lower()))
+        return [node for node in nodes if self._is_shown(node)]
+
+    def _is_shown(self, node: _Node) -> bool:
+        name = node.path.name
+        if should_skip_dir(name):
+            self.skipped.add(name)
             return False
-        self.lines.append(line)
+        if self._ignore and self._ignore.is_ignored(node.path, node.is_dir):
+            self.ignored.append(name)
+            return False
         return True
 
-    async def build(
-        self,
-        path: Path,
-        prefix: str = "",
-        depth: int = 0,
-    ) -> None:
-        if depth >= self.max_depth or self.truncated:
-            return
+    def _lines(self, folder: _Node, prefix: str) -> Iterator[str]:
+        rest = f"... {folder.left_out} more" if folder.left_out else ""
+        rest = f"({folder.problem})" if folder.problem else rest
+        for index, node in enumerate(folder.below, start=1):
+            last = index == len(folder.below) and not rest
+            name = f"{node.path.name}/" if node.is_dir else _described(node.path)
+            yield f"{prefix}{'└── ' if last else '├── '}{name}"
+            yield from self._lines(node, prefix + ("    " if last else "│   "))
+        if rest:
+            yield f"{prefix}└── {rest}"
 
-        if self._ignore and self._ignore.is_ignored(path, True):
-            return
 
-        try:
-            entries = sorted(
-                path.iterdir(), key=lambda p: (p.is_file(), p.name.lower())
-            )
-        except PermissionError:
-            self._add_line(f"{prefix}(permission denied)")
-            return
+def _described(path: Path) -> str:
+    """The name of a file, and of a Markdown file what its frontmatter says."""
+    if path.suffix not in (".md", ".markdown"):
+        return path.name
+    try:
+        with path.open(encoding="utf-8", errors="ignore") as file:
+            head = parse_frontmatter(file.read(_FRONTMATTER_CHARS))
+    except OSError:
+        return path.name
+    about = head.get("summary") or head.get("title") or head.get("description")
+    protected = " [protected]" if head.get("protected") else ""
+    return f"{path.name}{protected}{f' - {about}' if about else ''}"
 
-        if not self.show_hidden:
-            entries = [e for e in entries if not e.name.startswith(".")]
-        if self._guard is not None:
-            entries = list(self._guard.finds(entries))
 
-        filtered = []
-        for e in entries:
-            if should_skip_dir(e.name):
-                if e.is_dir():
-                    self.ignored_dirs.append(e.name)
-                self.total_skipped += 1
-                continue
-            if self._ignore and self._ignore.is_ignored(e, e.is_dir()):
-                if e.is_dir():
-                    self.ignored_dirs.append(e.name)
-                self.total_skipped += 1
-                continue
-            filtered.append(e)
-        entries = filtered
-
-        for i, entry in enumerate(entries):
-            if self.truncated:
-                break
-            is_last = i == len(entries) - 1
-            connector = "\u2514\u2500\u2500 " if is_last else "\u251c\u2500\u2500 "
-            child_prefix = prefix + ("    " if is_last else "\u2502   ")
-
-            if entry.is_dir():
-                if not self._add_line(f"{prefix}{connector}{entry.name}/"):
-                    break
-                await self.build(entry, child_prefix, depth + 1)
-            else:
-                summary = ""
-                if entry.suffix in (".md", ".markdown"):
-                    try:
-                        async with aiofiles.open(
-                            entry, encoding="utf-8", errors="ignore"
-                        ) as f:
-                            content = await f.read()
-                        fm = parse_frontmatter(content)
-                        if fm.get("summary"):
-                            summary = f" - {fm['summary']}"
-                        elif fm.get("title"):
-                            summary = f" - {fm['title']}"
-                        elif fm.get("description"):
-                            summary = f" - {fm['description']}"
-                        if fm.get("protected"):
-                            summary = f" [protected]{summary}"
-                    except Exception as e:
-                        logger.debug(
-                            "Failed to read frontmatter", error=str(e), exc_info=True
-                        )
-
-                if not self._add_line(f"{prefix}{connector}{entry.name}{summary}"):
-                    break
+def _named(names: Iterable[str]) -> str:
+    """A few of ``names`` and how many more there are."""
+    names = sorted(names)
+    more = len(names) - _NAMED
+    return ", ".join(names[:_NAMED]) + (f" and {more} more" if more > 0 else "")
 
 
 @register_builtin("tree")
@@ -254,35 +272,23 @@ class TreeTool(BaseTool):
             )
             # The root label preserves the caller's path spelling; resolving "."
             # to the working-directory basename would change the requested view.
-            display_root = path_str if path_str == "." else path_str.rstrip("/") + "/"
-            builder._add_line(display_root)
-            await builder.build(path)
-
-            output = "\n".join(builder.lines)
-
-            footer_parts: list[str] = []
-            if builder.truncated:
-                footer_parts.append(
-                    f"... (output limited to {limit} lines, "
-                    f"use limit=N or path=subdir to see more)"
+            root = path_str if path_str == "." else path_str.rstrip("/") + "/"
+            lines = [root, *await asyncio.to_thread(builder.build)]
+            if builder.cut:
+                lines.append(
+                    f"(Cut at {limit} lines, the deepest levels first. A larger limit, "
+                    "or path= of one folder, shows more.)"
                 )
-            if builder.total_skipped > 0:
-                ignored_preview = ", ".join(sorted(set(builder.ignored_dirs))[:5])
-                footer_parts.append(
-                    f"({builder.total_skipped} entries ignored by .gitignore"
-                    + (f": {ignored_preview}..." if ignored_preview else "")
-                    + ", use gitignore=false to show all)"
+            if builder.skipped:
+                lines.append(f"(Never listed: {_named(builder.skipped)})")
+            if builder.ignored:
+                lines.append(
+                    f"(Left out by .gitignore: {_named(builder.ignored)}; "
+                    "gitignore=false shows them)"
                 )
-            if footer_parts:
-                output += "\n" + "\n".join(footer_parts)
+            output = "\n".join(lines)
 
-            logger.debug(
-                "Tree listing",
-                path=str(path),
-                depth=max_depth,
-                lines=len(builder.lines),
-                skipped=builder.total_skipped,
-            )
+            logger.debug("Tree listing", path=str(path), lines=len(lines))
 
             return ToolResult(output=output, exit_code=0)
 

@@ -25,12 +25,16 @@ SHOWN_AFTER = 0.4
 
 
 def _show_waiting(
-    turn: asyncio.Task, target: "Entry", pending_id: str, content: Any
+    turn: asyncio.Task, target: "Entry", pending_id: str, content: Any, remote: bool
 ) -> None:
-    """Shows a message in the queue when no turn has begun with it."""
+    """Shows a message in the queue when no turn has begun with it, or when a server
+    (``remote``) does not have it yet."""
     command = isinstance(content, str) and content.startswith("/")
-    if not turn.done() and not command:
-        target.output.hold(pending_id, content)
+    if turn.done() or command:
+        return
+    target.output.hold(pending_id, content)
+    if remote:
+        target.view.mark_sent(pending_id, False)
 
 
 class ShellInput:
@@ -188,11 +192,13 @@ class ShellInput:
         self._turns.add(turn)
         # a session file that is locked holds the turn up for some seconds
         late = asyncio.get_running_loop().call_later(
-            SHOWN_AFTER, _show_waiting, turn, target, pending_id, content
+            SHOWN_AFTER, _show_waiting, turn, target, pending_id, content, remote
         )
 
         def _sent(task: asyncio.Task) -> None:
             self._turns.discard(task)
+            if remote:
+                target.view.mark_sent(pending_id)
             answered()
 
         turn.add_done_callback(_sent)

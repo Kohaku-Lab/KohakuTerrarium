@@ -66,7 +66,8 @@ def _worker_of(meta: dict[str, Any]) -> str:
 # Version 12 has the latest exchange of sessions that ran on another machine.
 # Version 13 has what was said first as the preview.
 # Version 14 has who is in the session now.
-SCHEMA_VERSION = 14
+# Version 15 has only words of the user as what was said first and last.
+SCHEMA_VERSION = 15
 
 
 def _present(meta: dict[str, Any]) -> list[str]:
