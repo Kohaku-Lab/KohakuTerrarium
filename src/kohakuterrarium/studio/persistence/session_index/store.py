@@ -25,7 +25,7 @@ from kohakuterrarium.session.files import (
 )
 from kohakuterrarium.session.machines import MIRROR_FOLDER
 from kohakuterrarium.session.vault.handles import dispose
-from kohakuterrarium.session.vault.io import read_prefix, scan_keys
+from kohakuterrarium.session.vault.io import read_prefix
 from kohakuterrarium.session.vault.pages import PAGE_SIZE, shrink_pages
 from kohakuterrarium.session.search.query import typing_expressions
 from kohakuterrarium.studio.persistence.session_index.entry import (
@@ -50,12 +50,6 @@ logger = get_logger(__name__)
 
 
 _ABSENT = object()
-
-
-def _iter_kv_keys(kv: KVault) -> Iterator[str]:
-    """Every key of ``kv`` as a filename string."""
-    for k in scan_keys(kv):
-        yield k.decode("utf-8") if isinstance(k, (bytes, bytearray)) else str(k)
 
 
 @dataclass(frozen=True, slots=True)
@@ -159,6 +153,9 @@ class SessionIndex:
         self._pearl_texts = KVault(self._path, table="pearl_texts", page_size=PAGE_SIZE)
         self._pearl_texts.enable_auto_pack()
         self._closed = False
+        # The rows of ``entries`` by filename. What another process writes there is
+        # missing: the next look at the files finds that they changed.
+        self._known: dict[str, dict[str, Any]] | None = None
         self._stamp_schema()
         self._hold.take()
 
@@ -282,7 +279,9 @@ class SessionIndex:
                 entry._search_rowid = int(
                     self._search.insert(cols, value=entry.filename)
                 )
-            self._entries.put(entry.filename, asdict(entry))
+            row = asdict(entry)
+            self._entries.put(entry.filename, row)
+            self._kept()[entry.filename] = row
             if existing is None:
                 self._drop_older(entry.filename)
 
@@ -337,6 +336,7 @@ class SessionIndex:
             self._mark_changed(filename)
             self._pearls.delete(filename)
             self._pearl_texts.delete(filename)
+            self._kept().pop(filename, None)
             existing = self._entries.get(filename, _ABSENT)
             if existing is _ABSENT:
                 return False
@@ -360,6 +360,7 @@ class SessionIndex:
             self._revision += 1
             self._clear_revision = self._revision
             self._entry_revisions.clear()
+            self._known = None
             try:
                 self._entries.clear()
             except Exception as exc:  # noqa: BLE001
@@ -375,23 +376,35 @@ class SessionIndex:
                 logger.warning("clear pearls failed", error=str(exc), exc_info=True)
 
     def get(self, filename: str) -> dict[str, Any] | None:
-        entry = self._entries.get(filename)
+        entry = self._kept().get(filename)
         return None if entry is None else _strip_internal(entry)
 
     def fingerprint(self, filename: str) -> tuple[float, int] | None:
-        d = self._entries.get(filename)
+        d = self._kept().get(filename)
         if d is None:
             return None
         return (float(d.get("file_mtime", 0.0)), int(d.get("file_size", 0)))
 
     def all_filenames(self) -> list[str]:
-        return list(_iter_kv_keys(self._entries))
+        with self._write_lock:
+            return list(self._kept())
+
+    def _kept(self) -> dict[str, dict[str, Any]]:
+        """The stored rows by filename, read from the table once; not to be changed."""
+        if (known := self._known) is None:
+            with self._write_lock:
+                known = self._known = {
+                    str(row["filename"]): row
+                    for _, row in read_prefix(self._entries, what="index entry")
+                    if isinstance(row, dict)
+                }
+        return known
 
     def rows(self) -> Iterator[dict[str, Any]]:
         """Yield all entries as they are stored, internal fields included."""
-        for _, entry in read_prefix(self._entries, what="index entry"):
-            if isinstance(entry, dict):
-                yield entry
+        with self._write_lock:
+            kept = list(self._kept().values())
+        yield from map(dict, kept)
 
     def iter_entries(self) -> Iterator[dict[str, Any]]:
         """Yield all entries without internal search fields.
@@ -418,7 +431,7 @@ class SessionIndex:
         return {str(entry.get("name") or "") for entry in self.rows()}
 
     def count(self) -> int:
-        return len(self._entries)
+        return len(self._kept())
 
     @property
     def folders(self) -> tuple[Path, ...]:
