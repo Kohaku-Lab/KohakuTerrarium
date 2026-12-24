@@ -23,6 +23,8 @@ from tests.helpers.waiting import wait_until_sync
 pytestmark = pytest.mark.timeout(240)
 
 SHOWN = 30_000
+# Long before the server looks for changed lists by itself, on a slow machine too.
+SOON = 10_000
 
 
 def _writes(name: str) -> str:
@@ -145,13 +147,14 @@ class Line:
 
 
 def test_a_person_works_in_the_page(tmp_path, browser):
-    creature = tmp_path / "secretary"
-    creature.mkdir()
-    (creature / "config.yaml").write_text(
-        "name: secretary\nsystem_prompt: You help.\ntool_format: bracket\n"
-        "tools:\n  - { name: write, type: builtin }\n",
-        encoding="utf-8",
-    )
+    creature, clerk = tmp_path / "secretary", tmp_path / "clerk"
+    for folder in (creature, clerk):
+        folder.mkdir()
+        (folder / "config.yaml").write_text(
+            f"name: {folder.name}\nsystem_prompt: You help.\ntool_format: bracket\n"
+            "tools:\n  - { name: write, type: builtin }\n",
+            encoding="utf-8",
+        )
     kt = Kt(tmp_path / "home", SCRIPT)
     errors = []
 
@@ -246,14 +249,59 @@ def test_a_person_works_in_the_page(tmp_path, browser):
 
     # The server was ended at once. A new one on the same port brings the session
     # back, and the page that stayed open goes on with it.
-    with kt.serve(port=server.port):
+    kt.command = "tests.helpers.kt_seldom_looks"
+    with kt.serve(port=server.port) as server:
         say(LATER[0])
         shows(LATER[1])
         shows_the_plan()
         assert talk() == [*WORDS, *CUT, *CUT_AT_WORK, *LATER]
 
-        # From the Lab the search finds the session by what was said in it.
+        # What another session does shows at once in the lists of every page, though
+        # none of them has it open.
         page.locator("[data-test=rail-nav-lab]").click()
+        page.get_by_role("button", name="Running", exact=True).click()
+        made = server.post(
+            "/api/sessions/active/creature",
+            {"config_path": str(clerk), "pwd": str(kt.work), "watched": True},
+        )
+        at = f"{made['session_id']}/creatures/{made['creatures'][0]['creature_id']}"
+
+        def tell_clerk(text):
+            body = {"content": text, "event_id": text}
+            server.post(f"/api/sessions/{at}/input", body)
+
+        phone = browser.new_page(locale="en-US", **SCREENS[1][2])
+        phone.on("pageerror", lambda error: errors.append(str(error)))
+        phone.goto(server.url)
+        row = page.locator("[draggable]", has_text="clerk")
+        card = phone.locator(f"[data-test=lab-session-{made['session_id']}]")
+        for shown in (row, card):
+            shown.wait_for(timeout=SHOWN)
+        turn = row.locator("[data-test=rail-turn]")
+        doing = card.locator("[data-test=lab-doing]")
+        tell_clerk("Take your time.")
+        turn.get_by_text("Running").wait_for(timeout=SOON)
+        doing.wait_for(timeout=SOON)
+        turn.get_by_text("Completed").wait_for(timeout=SOON)
+        doing.wait_for(state="hidden", timeout=SOON)
+        tell_clerk("Save the budget")
+        row.locator("[data-test=waiting-line]").wait_for(timeout=SOON)
+        card.locator("[data-test=lab-waits]").wait_for(timeout=SOON)
+        # Answered on the phone, it is over on the desktop too.
+        card.tap()
+        allow = phone.locator("[data-test=prompt-allow]")
+        allow.wait_for(timeout=SHOWN)
+
+        def allowed():
+            """A question that just appeared takes no tap for a moment."""
+            allow.evaluate_all("buttons => buttons.forEach((one) => one.click())")
+            return not allow.count()
+
+        wait_until_sync(allowed, what="the answer on the phone", timeout=20)
+        turn.get_by_text("Completed").wait_for(timeout=SOON)
+        phone.close()
+
+        # From the Lab the search finds the session by what was said in it.
         page.keyboard.press("Control+k")
         page.locator("[data-test=palette-input]").fill("room whi")
         found = page.locator("[data-test=find-sessions] [role=option]")
