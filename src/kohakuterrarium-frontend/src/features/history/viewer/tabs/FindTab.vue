@@ -34,9 +34,9 @@
 
     <!-- Results -->
     <div class="flex-1 min-h-0 overflow-y-auto">
-      <SearchReading v-if="reading !== null" :percent="reading" :found="!!results.length" class="pb-2" />
+      <SearchReading :reading="reading" :meaning="meaning" :found="!!results.length" class="pb-2" />
       <div v-if="error" class="card p-4 text-coral-shadow dark:text-coral-light text-sm">{{ t("sessionViewer.find.failed") }}: {{ error }}</div>
-      <template v-else-if="reading !== null && !results.length" />
+      <template v-else-if="(reading !== null || meaning !== null) && !results.length" />
       <div v-else-if="loading && !results.length" class="card p-4 text-secondary text-sm">{{ t("common.loading") }}</div>
       <div v-else-if="!results.length" class="card p-4 text-secondary text-sm">{{ searched ? t("sessionViewer.find.empty") : t("sessionViewer.find.hint") }}</div>
 
@@ -99,7 +99,7 @@ const activeChip = ref("")
 const hasIndex = ref(false)
 const buildModalOpen = ref(false)
 const search = useHistorySearch(() => detail.name)
-const { results, loading, error, searched, reading } = search
+const { results, loading, error, searched, reading, meaning } = search
 
 const agents = computed(() => detail.agents || [])
 

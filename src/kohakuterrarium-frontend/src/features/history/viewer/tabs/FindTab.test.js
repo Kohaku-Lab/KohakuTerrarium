@@ -127,6 +127,25 @@ describe("FindTab event types", () => {
       expect(tab.text()).toContain("hit tool_result")
     })
 
+    it("keeps what the words found until the model has seen all", async () => {
+      const answers = [
+        { results: [hit("user")], meaning: { done: 0, total: 4 } },
+        { results: [hit("text")], meaning: { done: 2, total: 4 } },
+        { results: [hit("user"), hit("tool_result")] },
+      ]
+      const tab = await searched(async () => answers.shift())
+      expect(tab.text()).toContain("hit user")
+      expect(tab.find("[data-test=search-reading]").text()).toContain("0%")
+      await vi.advanceTimersByTimeAsync(1000)
+      expect(tab.find("[data-test=search-reading]").text()).toContain("50%")
+      expect(tab.text()).toContain("hit user")
+      expect(tab.text()).not.toContain("hit text")
+      await vi.advanceTimersByTimeAsync(20000)
+      expect(tab.text()).toContain("hit tool_result")
+      expect(tab.find("[data-test=search-reading]").exists()).toBe(false)
+      expect(answers).toEqual([])
+    })
+
     it("stops asking when the page is left", async () => {
       const tab = await searched(...longSession([]))
       tab.unmount()

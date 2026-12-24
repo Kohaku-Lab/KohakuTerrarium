@@ -103,7 +103,7 @@ async def search_session_route(
     ``type`` (repeatable) keeps only these types of event, ``tool`` only the
     calls and results of one tool. With ``wait`` a history not indexed after so many
     seconds is searched as far as it is, and ``reading`` says how far (``{done, total}``
-    events).
+    events); ``meaning`` says the same of the model behind the search by meaning.
 
     Multi-node sessions search every member's mirrored store and merge results by
     score because each worker records its own events. Standalone sessions use the
@@ -126,7 +126,10 @@ async def search_session_route(
     per_member = await asyncio.gather(*(search(*member) for member in members))
 
     merged = _merge_member_results(list(per_member), k)
-    reading = _joined_reading([one.get("reading") or {} for one in per_member])
+    behind = {
+        key: _joined_reading([one.get(key) or {} for one in per_member])
+        for key in ("reading", "meaning")
+    }
     return {
         "session_name": session_name,
         "query": q,
@@ -134,5 +137,5 @@ async def search_session_route(
         "k": k,
         "count": len(merged),
         "results": merged,
-        **({"reading": reading} if reading else {}),
+        **{key: left for key, left in behind.items() if left},
     }

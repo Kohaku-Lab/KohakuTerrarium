@@ -42,8 +42,10 @@ live_history_for_store = deferred(
 
 logger = get_logger(__name__)
 
-# How long one request goes on indexing a saved session nobody waits for.
+# How long one request goes on indexing a saved session nobody waits for, and how
+# long at least with a model, which it loads each time.
 SAVED_SLICE = 0.5
+MODEL_SLICE = 3.0
 
 
 def _live_store_for_path(
@@ -142,8 +144,11 @@ def _search_session_sync(
             if embedder is not None:
                 history.attach_embedder(embedder)
 
+            meaning = None
+            if embedder is not None and wait is not None:
+                meaning = _encode_saved(history, max(wait, MODEL_SLICE))
             # Incremental indexing skips events already in the index.
-            for agent_name in names if not reading else ():
+            for agent_name in names if not (reading or meaning) else ():
                 history.update(agent_name)
 
             # Preserve the adapter contract by degrading unsupported semantic requests to FTS.
@@ -178,6 +183,7 @@ def _search_session_sync(
         results,
         warning=getattr(results, "warning", None),
         reading=reading,
+        meaning=meaning,
     )
 
 
@@ -193,6 +199,19 @@ def _index_saved(
     return None
 
 
+def _encode_saved(history: Any, seconds: float) -> tuple[int, int] | None:
+    """Give rows a vector for so long; ``(with one, all)`` rows if not done."""
+    if not history.embeds:
+        return None
+    deadline = time.monotonic() + seconds
+    while history.prepare_vectors():
+        pass
+    while history.vector_step() is not None:
+        if time.monotonic() >= deadline:
+            return history.vector_coverage()
+    return None
+
+
 def _prepare_saved(path: Path, seconds: float) -> tuple[int, int] | None:
     with ExitStack() as stack:
         store = SessionStore(path)
@@ -203,7 +222,9 @@ def _prepare_saved(path: Path, seconds: float) -> tuple[int, int] | None:
         return _index_saved(history, names, seconds)
 
 
-def _search_response(path, q, mode, k, results, warning=None, reading=None):
+def _search_response(
+    path, q, mode, k, results, warning=None, reading=None, meaning=None
+):
     response = {
         "session_name": normalize_session_stem(path),
         "query": q,
@@ -229,6 +250,8 @@ def _search_response(path, q, mode, k, results, warning=None, reading=None):
         response["warning"] = warning
     if reading:
         response["reading"] = reading_payload(reading)
+    if meaning:
+        response["meaning"] = reading_payload(meaning)
     return response
 
 
@@ -292,7 +315,8 @@ async def search_session_history(
     instead of bubbling the ValueError into a 500.
 
     With ``wait`` a history not indexed after so many seconds is searched by keywords
-    as far as it is, and ``reading`` says how far.
+    as far as it is, and ``reading`` says how far; ``meaning`` says how far a model is
+    that has not seen all of it.
 
     Raises :class:`SessionNotFoundError` when ``path`` does not exist
     (BEFORE opening anything — ``SessionStore(path)`` would otherwise
@@ -346,7 +370,9 @@ async def search_session_history(
                 semantic_fallback=True,
                 wait=wait,
             )
-            return _search_response(path, q, mode, k, results, warning, results.reading)
+            return _search_response(
+                path, q, mode, k, results, warning, results.reading, results.meaning
+            )
         except Exception as exc:
             raise SessionError(
                 f"History search failed: {type(exc).__name__}: {exc}"

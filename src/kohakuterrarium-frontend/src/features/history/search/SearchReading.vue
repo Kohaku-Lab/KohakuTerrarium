@@ -1,18 +1,30 @@
 <template>
-  <div class="flex items-start gap-1.5 text-[12px] text-warm-600 dark:text-warm-300" role="status" data-test="search-reading">
+  <div v-if="said" class="flex items-start gap-1.5 text-[12px] text-warm-600 dark:text-warm-300" role="status" data-test="search-reading">
     <span class="i-carbon-circle-dash animate-spin shrink-0 mt-0.5 text-amber" />
-    <span>{{ t(found ? "sessionViewer.find.readingFound" : "sessionViewer.find.readingNone", { percent }) }}</span>
+    <span>{{ said }}</span>
   </div>
 </template>
 
 <script setup>
+import { computed } from "vue"
+
 import { useI18n } from "@/platform/i18n/i18n"
 
-/** Says that a search has seen only a part of a long session so far. */
-defineProps({
-  percent: { type: Number, required: true },
+/** Says how much of a long session a search has seen so far, in percent. */
+const props = defineProps({
+  reading: { type: Number, default: null },
+  meaning: { type: Number, default: null },
   found: { type: Boolean, default: false },
 })
 
 const { t } = useI18n()
+
+const said = computed(() => {
+  if (props.reading !== null)
+    return t(props.found ? "sessionViewer.find.readingFound" : "sessionViewer.find.readingNone", {
+      percent: props.reading,
+    })
+  if (props.meaning !== null) return t("sessionViewer.find.readingMeaning", { percent: props.meaning })
+  return ""
+})
 </script>

@@ -290,7 +290,8 @@ class LiveHistoryIndex:
         A model that fails or is too slow leaves a keyword search, except in
         ``semantic`` mode without ``semantic_fallback``, which raises. With
         ``wait`` a history not indexed after so many seconds is searched by
-        keywords as far as it is; ``hits.reading`` then says how far.
+        keywords as far as it is; ``hits.reading`` then says how far, and
+        ``hits.meaning`` how far a model is that needs longer.
         """
         if mode not in _MODES:
             raise ValueError(f"Unknown search mode {mode!r}")
@@ -298,6 +299,8 @@ class LiveHistoryIndex:
         deadline = time.monotonic() + SEARCH_WAIT
         notices: list[str | None] = []
         reading = await self.prepare(names, SEARCH_WAIT if wait is None else wait)
+        if wait is not None:
+            deadline = time.monotonic() + wait
         if reading:
             notices.append(_reading_notice(*reading))
         meaning = None
@@ -326,9 +329,18 @@ class LiveHistoryIndex:
         else:
             hits = await self._store.run(self._by_both, query, meaning, k, wanted)
         hits.reading = reading
+        if wait is not None and mode != "fts" and not reading:
+            hits.meaning = await self._meaning_left()
         self._tidy_later()
         notices.append(hits.warning)
         return hits, "\n".join(notice for notice in notices if notice) or None
+
+    async def _meaning_left(self) -> tuple[int, int] | None:
+        """How many rows have a vector while the model is at work, else None."""
+        jobs = [self._jobs[kind] for kind in _MODEL_JOBS if kind in self._jobs]
+        if all(job.task.done() for job in jobs):
+            return None
+        return await self._store.run(self._history.vector_coverage)
 
     def _by_keyword(self, query: str, k: int, wanted: HistoryFilter) -> SearchHits:
         return self._history.keyword_results(

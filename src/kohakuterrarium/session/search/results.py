@@ -51,6 +51,8 @@ class SearchHits(list[SearchResult]):
         self.warning = warning
         # ``(indexed, recorded)`` events while the index is not complete.
         self.reading: tuple[int, int] | None = None
+        # ``(with a vector, all)`` rows while the model is still at work on them.
+        self.meaning: tuple[int, int] | None = None
 
 
 @dataclass(frozen=True)

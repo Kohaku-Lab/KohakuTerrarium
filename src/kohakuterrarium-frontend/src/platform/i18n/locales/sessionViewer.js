@@ -148,6 +148,8 @@ export default {
       "{percent}% of this long session searched so far. More may follow.",
     "sessionViewer.find.readingNone":
       "Nothing found yet. {percent}% of this long session searched so far, the rest is still being read.",
+    "sessionViewer.find.readingMeaning":
+      "All of it is searched by words. By meaning: {percent}% so far.",
     "sessionViewer.find.hint": "Type a query and hit Enter to search this session.",
     "sessionViewer.find.failed": "Search failed",
     "sessionViewer.find.foundN": ({ n }) => `${n} match${n === 1 ? "" : "es"}`,
@@ -324,6 +326,7 @@ export default {
       "這個工作階段很長，目前搜尋了 {percent}%，可能還有更多結果。",
     "sessionViewer.find.readingNone":
       "目前還沒找到。這個工作階段很長，已搜尋 {percent}%，其餘仍在讀取。",
+    "sessionViewer.find.readingMeaning": "已用文字搜尋全部內容。依語意搜尋：目前 {percent}%。",
     "sessionViewer.find.hint": "輸入文字後按 Enter，即可搜尋這個工作階段。",
     "sessionViewer.find.failed": "搜尋失敗",
     "sessionViewer.find.foundN": "{n} 筆結果",
@@ -498,6 +501,7 @@ export default {
     "sessionViewer.find.readingFound": "这个会话很长，目前搜索了 {percent}%，可能还有更多结果。",
     "sessionViewer.find.readingNone":
       "目前还没找到。这个会话很长，已搜索 {percent}%，其余仍在读取。",
+    "sessionViewer.find.readingMeaning": "已按文字搜索全部内容。按语义搜索：目前 {percent}%。",
     "sessionViewer.find.hint": "输入文字后按 Enter，即可搜索这个会话。",
     "sessionViewer.find.failed": "搜索失败",
     "sessionViewer.find.foundN": "{n} 条结果",
@@ -676,6 +680,8 @@ export default {
       "長いセッションのため、検索できたのは {percent}% です。結果が増えることがあります。",
     "sessionViewer.find.readingNone":
       "まだ見つかりません。長いセッションのため、検索できたのは {percent}% で、残りを読み込んでいます。",
+    "sessionViewer.find.readingMeaning":
+      "文字での検索はすべて終わりました。意味での検索は {percent}% です。",
     "sessionViewer.find.hint": "検索語を入力して Enter を押すと、このセッションを検索します。",
     "sessionViewer.find.failed": "検索に失敗しました",
     "sessionViewer.find.foundN": "{n} 件一致",
@@ -855,6 +861,8 @@ export default {
       "긴 세션이라 지금까지 {percent}%를 검색했습니다. 결과가 더 나올 수 있습니다.",
     "sessionViewer.find.readingNone":
       "아직 찾지 못했습니다. 긴 세션이라 지금까지 {percent}%를 검색했고 나머지를 읽고 있습니다.",
+    "sessionViewer.find.readingMeaning":
+      "단어 검색은 모두 끝났습니다. 의미 검색은 지금까지 {percent}%입니다.",
     "sessionViewer.find.hint": "검색어를 입력하고 Enter를 누르면 이 세션을 검색합니다.",
     "sessionViewer.find.failed": "검색 실패",
     "sessionViewer.find.foundN": "{n}건 일치",
@@ -1037,6 +1045,8 @@ export default {
       "Von dieser langen Sitzung sind bisher {percent} % durchsucht. Es können noch Treffer dazukommen.",
     "sessionViewer.find.readingNone":
       "Noch nichts gefunden. Von dieser langen Sitzung sind bisher {percent} % durchsucht, der Rest wird noch gelesen.",
+    "sessionViewer.find.readingMeaning":
+      "Nach Wörtern ist alles durchsucht. Nach Bedeutung bisher {percent} %.",
     "sessionViewer.find.hint":
       "Suchbegriff eingeben und Enter drücken, um diese Sitzung zu durchsuchen.",
     "sessionViewer.find.failed": "Suche fehlgeschlagen",

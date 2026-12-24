@@ -11,7 +11,7 @@
       </div>
     </form>
     <div v-if="error" class="px-3 py-1 text-[11px] text-coral">{{ error }}</div>
-    <SearchReading v-if="reading !== null" :percent="reading" :found="!!results.length" class="shrink-0 px-3 py-1" />
+    <SearchReading :reading="reading" :meaning="meaning" :found="!!results.length" class="shrink-0 px-3 py-1" />
     <div class="flex-1 min-h-0 overflow-y-auto pb-2">
       <div v-if="!searched" class="px-3 py-4 text-center text-xs text-warm-400">{{ t("widget.search.hint") }}</div>
       <div v-else-if="!results.length && !loading" class="px-3 py-4 text-center text-xs text-warm-400">{{ t("widget.search.empty") }}</div>
@@ -51,7 +51,7 @@ const query = ref("")
 const mode_ = ref("auto")
 const inputEl = ref(null)
 const search = useHistorySearch(() => savedSessionName(ctx))
-const { results, loading, error, searched, reading } = search
+const { results, loading, error, searched, reading, meaning } = search
 
 function formatScore(score) {
   return typeof score === "number" ? score.toFixed(2) : String(score)

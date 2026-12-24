@@ -127,8 +127,11 @@ async def test_a_slow_model_load_leaves_keywords_and_is_waited_for_once(
         hits, notice = await search(memory, create)
         assert {hit.content for hit in hits} == {"alice needle", "bob needle"}
         assert "keyword search" in notice and "still loading" in notice
-    hits, notice = await search(memory, create, mode="fts")
-    assert len(hits) == 2 and notice is None
+    # Who asks to wait no longer hears how far the model is; words need none.
+    hits, _ = await search(memory, create, wait=0.05)
+    assert len(hits) == 2 and hits.reading is None and hits.meaning == (0, 2)
+    hits, notice = await search(memory, create, mode="fts", wait=0.05)
+    assert len(hits) == 2 and notice is None and hits.meaning is None
     with pytest.raises(TimeoutError, match="still loading"):
         await search(memory, create, mode="semantic")
     assert len(calls) == 1
@@ -136,8 +139,9 @@ async def test_a_slow_model_load_leaves_keywords_and_is_waited_for_once(
     gate.release.set()
     await asyncio.wait_for(asyncio.wait({memory._jobs["model"].task}), SETTLE)
     monkeypatch.setattr(live_module, "SEARCH_WAIT", SETTLE)
-    hits, notice = await search(memory, create, mode="semantic")
+    hits, notice = await search(memory, create, mode="semantic", wait=SETTLE)
     assert len(hits) == 2 and notice is None and len(calls) == 1
+    assert hits.meaning is None
 
 
 async def test_vectors_made_before_the_deadline_are_kept_and_searched(
@@ -349,6 +353,26 @@ async def test_studio_live_search_uses_same_isolation_and_cache(
     gate.release.set()
     assert (await task)["count"] == 2
     assert (await stats(store._live_history))["vec_blocks"] == 2
+
+
+async def test_a_saved_session_gets_its_vectors_over_several_searches(
+    store, monkeypatch
+):
+    path = store.path
+    store.close(update_status=False)
+    monkeypatch.setattr(memory_search, "create_embedder", lambda _: Embedder())
+    monkeypatch.setattr(memory_search, "MODEL_SLICE", 0)
+    monkeypatch.setattr(index_module, "ENCODE_ROWS", 1)
+
+    async def ask():
+        return await memory_search.search_session_history(path, q="needle", wait=0)
+
+    answers = [await ask()]
+    while (left := answers[-1]).get("reading") or left.get("meaning"):
+        assert len(answers) < 10
+        answers.append(await ask())
+    assert {"done": 1, "total": 2} in [one.get("meaning") for one in answers]
+    assert answers[-1]["count"] == 2
 
 
 async def test_the_model_thread_goes_on_after_an_error_and_ends_when_closed():

@@ -7,6 +7,8 @@ const WAIT_SECONDS = 1
 // Between two requests to read on: nobody searches yet, or somebody waits.
 const IDLE_PAUSE_MS = 1000
 const PAUSE_MS = 300
+// A model may need minutes: it is asked for less and less often, at least this often.
+const MODEL_PAUSE_MS = 8000
 
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
@@ -29,6 +31,8 @@ export function useHistorySearch(sessionName) {
   const searched = ref(false)
   /** Percent of the history the shown results are from; null for all of it. */
   const reading = ref(null)
+  /** Percent of the history the search by meaning has seen; null when it has all. */
+  const meaning = ref(null)
   // The latest search or reset; everything of an earlier one is dropped.
   let latest = 0
 
@@ -49,18 +53,30 @@ export function useHistorySearch(sessionName) {
     const mine = ++latest
     const ask = () => sessionAPI.searchHistory(name, { ...params, wait: WAIT_SECONDS })
     let answered = false
+    let modelPause = IDLE_PAUSE_MS
     loading.value = true
     searched.value = true
     error.value = ""
-    reading.value = null
+    reading.value = meaning.value = null
     try {
       for (;;) {
         const data = await ask()
         if (mine !== latest) return
+        const waits = meaning.value !== null
+        meaning.value = percentOf(data?.meaning)
+        // What is found by words stays on the screen until the rest is there too.
+        if (!waits || meaning.value === null) results.value = data?.results || []
         answered = true
-        results.value = data?.results || []
         let left = data?.reading
         reading.value = percentOf(left)
+        if (meaning.value !== null) {
+          // The search by words is over; another one may start.
+          loading.value = false
+          await pause(modelPause)
+          if (mine !== latest) return
+          modelPause = Math.min(modelPause * 2, MODEL_PAUSE_MS)
+          continue
+        }
         if (reading.value === null) return
         // Rows on the screen stay where they are until all is read.
         do {
@@ -73,7 +89,7 @@ export function useHistorySearch(sessionName) {
       }
     } catch (err) {
       if (mine !== latest) return
-      reading.value = null
+      reading.value = meaning.value = null
       error.value = err?.response?.data?.detail || err?.message || String(err)
       if (!answered) results.value = []
     } finally {
@@ -87,10 +103,10 @@ export function useHistorySearch(sessionName) {
     results.value = []
     searched.value = false
     error.value = ""
-    reading.value = null
+    reading.value = meaning.value = null
   }
 
   onScopeDispose(() => latest++)
 
-  return { results, loading, error, searched, reading, prepare, run, reset }
+  return { results, loading, error, searched, reading, meaning, prepare, run, reset }
 }
