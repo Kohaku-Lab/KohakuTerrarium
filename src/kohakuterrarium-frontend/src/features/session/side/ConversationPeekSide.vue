@@ -23,9 +23,10 @@ import { SENDER_SCOPE_KEY } from "@/features/chat/message/row/senderScope"
 import { useChatRenderWindow } from "@/features/chat/transcript/chatRenderWindow"
 import { ChatTranscriptSection } from "@kohakuterrarium/chat-ui"
 import { tabLabel } from "@/features/session/model/creatureKeys"
-import { SenderFiles, provideConversationFiles } from "@/features/session/model/files/conversationFiles"
+import { SenderFiles, fileScope, provideConversationFiles } from "@/features/session/model/files/conversationFiles"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { useV2T } from "@/features/session/model/v2Strings"
+import { provideSessionScreens } from "@/features/session/side/screen/sessionScreens"
 
 /** A read-only view of another conversation (`payload.key`, a creature or `ch:<name>`) beside the chat, tail-windowed. */
 const props = defineProps({ payload: { type: Object, default: () => ({}) } })
@@ -37,6 +38,7 @@ provide(SENDER_SCOPE_KEY, SenderFiles)
 
 const key = computed(() => props.payload.key || "")
 provideConversationFiles(ctx, () => key.value, { inSide: true })
+provideSessionScreens(ctx, () => fileScope(ctx, key.value).creature)
 const isChannel = computed(() => key.value.startsWith("ch:"))
 const label = computed(() => (isChannel.value ? key.value.slice(3) : tabLabel(key.value, ctx.chat._rootSourceName)))
 const isOpen = computed(() => (ctx.chat.tabs || []).includes(key.value))

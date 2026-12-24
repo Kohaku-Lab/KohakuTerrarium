@@ -24,6 +24,16 @@ FOCUS_JS = "() => {" + _DEEP + f"""
     choices: choices.map((one) => one.label.slice(0, {MAX_CHOICE_CHARS})),
   }}
 }}"""
+_PRIVATE_JS = """
+  const fields = [...document.querySelectorAll("input, textarea")]
+  const named = (one) => /password/i.test(one.getAttribute("autocomplete") || "")
+  const asks = !!at && at.tagName === "INPUT" && (at.type === "password" || named(at))
+    || fields.some((one) => one.value && one.type !== "password" && named(one))
+"""
+_TEXT = """[
+    document.body ? document.body.innerText : "",
+    ...fields.filter((one) => one.type !== "password").map((one) => one.value),
+  ].join(" ")"""
 _CHOOSE_JS = """
   if (!at || at.tagName !== "SELECT" || !at.options[INDEX]) return false
   at.selectedIndex = INDEX
@@ -31,6 +41,16 @@ _CHOOSE_JS = """
   at.dispatchEvent(new Event("change", { bubbles: true }))
   return true
 }"""
+
+
+def private_js(with_text: bool) -> str:
+    """What a kept picture of the page must not show.
+
+    ``asks``: a password field has the keyboard, or its text can be read. ``text`` is
+    what the page says, to look for secrets in.
+    """
+    text = _TEXT if with_text else '""'
+    return "() => {" + _DEEP + _PRIVATE_JS + f"return {{ asks, text: {text} }} }}"
 
 
 def choose_js(index: int) -> str:

@@ -23,9 +23,10 @@ export function screenPath(session, creature, place = "") {
  * `link` is "connecting", "open", "none" (the creature has no computer) or
  * "closed"; a connection that was open is made again by itself. `missed` is
  * "notSent" or "unsure" for a while after an input of the user got lost.
- * With `every`, no more than one picture in so many ms comes.
+ * With `every`, no more than one picture in so many ms comes. A `card` in the conversation gets
+ * none of what is private, and hears whether that is so.
  */
-export function useScreenStream(path, { every = 0 } = {}) {
+export function useScreenStream(path, { every = 0, card = false } = {}) {
   const link = ref("closed")
   const places = ref([])
   const screen = ref(null)
@@ -51,7 +52,7 @@ export function useScreenStream(path, { every = 0 } = {}) {
     if (message.type === "places") {
       places.value = message.places
       link.value = message.places.length ? "open" : "none"
-      send({ type: "view", fit: wanted })
+      tellView()
     } else if (message.type === "state") {
       if (!message.running) put(null)
       if (message.error) say(message.error, message.running)
@@ -76,8 +77,10 @@ export function useScreenStream(path, { every = 0 } = {}) {
   function fit(size) {
     if (String(size) === String(wanted)) return
     wanted = size
-    send({ type: "view", fit: wanted })
+    tellView()
   }
+
+  const tellView = () => send({ type: "view", fit: wanted, ...(card ? { card } : {}) })
 
   function put(bitmap) {
     picture.value?.close?.()
@@ -90,12 +93,16 @@ export function useScreenStream(path, { every = 0 } = {}) {
     newest = data
     if (decoding) return
     decoding = true
-    const from = socket
-    while (newest && socket === from) {
+    while (newest) {
+      const from = socket
       const one = newest
       newest = null
       const bitmap = await createImageBitmap(one).catch(() => null)
-      if (socket !== from) break
+      if (socket !== from) {
+        // a new connection may have brought its first one meanwhile
+        bitmap?.close?.()
+        continue
+      }
       if (bitmap) put(bitmap)
       await nextTick()
       requestAnimationFrame(() =>

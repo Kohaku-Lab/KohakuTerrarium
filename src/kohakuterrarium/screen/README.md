@@ -11,6 +11,7 @@ taking over and the wire format are the same for them. The package imports only
 | `control.py` | `Control`: the creature or the user has mouse and keyboard |
 | `steps.py` | `Steps`: the step that runs and the last three, without what is typed |
 | `panel.py` | `Panel`: one open panel, with pictures, state and the user's input |
+| `kept.py` | `keep`: the one small picture that stays in the conversation after a turn |
 | `errors.py` | an input that was left out, and one of which nobody knows |
 
 ## Pictures
@@ -25,6 +26,19 @@ A Linux desktop hears of changes from XDamage, a browser from Chromium's screenc
 Chromium drops a change for good while two pictures are not acknowledged. After it may
 have, `browser/live/playwright.py` starts the screencast anew: the first picture of a
 screencast is the page as it is then.
+
+## The card in the conversation
+
+`Source.glance()` says what the screen shows (`title`, `url`) and whether that is
+`private`: a password field has the keyboard, a password can be read, or a value of
+`secrets` stands on the page. A desktop cannot tell. A panel with `"card": true` in
+`view` hears it with the state and gets no picture while it is so, or while the page
+does not say.
+
+At the end of a turn `builtins/plugins/screens.py` keeps one picture of each screen that
+the creature itself worked at: a JPEG of at most 960x600 under `screens/` in the
+session's files, and an activity `screen_kept` in its log with the first call of the turn
+there (`job_id`) and `{place, picture, title, url, private}`.
 
 ## Who has it
 

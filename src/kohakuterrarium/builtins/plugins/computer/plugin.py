@@ -10,6 +10,8 @@ from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
 from kohakuterrarium.builtins.plugins.computer.command import ComputerCommand
+from kohakuterrarium.builtins.plugins.screens import TurnPictures
+from kohakuterrarium.builtins.tools.computer.common import PLACE_ARG
 from kohakuterrarium.builtins.tools.computer.do import ComputerDoTool
 from kohakuterrarium.builtins.tools.computer.look import ComputerLookTool
 from kohakuterrarium.computer.access import COMPUTER_SERVICE
@@ -72,6 +74,7 @@ class ComputerPlugin(BasePlugin):
         self.options = {"places": [], **kwargs, **(options or {})}
         self._context: PluginContext | None = None
         self._sessions: dict[tuple[str, str], ComputerSession] = {}
+        self._pictures = TurnPictures()
         self._unsaved = f"unsaved-{uuid4().hex}"
         # the key of the desk while no session is saved that could remember it
         self._loose = ""
@@ -151,6 +154,17 @@ class ComputerPlugin(BasePlugin):
         known = self.known()
         kinds = (f"- `{place}`: {known[place].features.about}" for place in places)
         return "\n".join((PROMPT, "", *kinds))
+
+    async def pre_tool_execute(self, args: dict, **kwargs: Any) -> dict | None:
+        """Note where a call works, for the picture its turn leaves."""
+        if kwargs.get("tool_name") in TOOL_NAMES:
+            place = str(args.get(PLACE_ARG) or "") or next(iter(self.places()), "")
+            self._pictures.began(place, kwargs.get("job_id"))
+        return None
+
+    async def on_turn_end(self, event: Any, interrupted: bool) -> None:
+        used = {place: session for (place, _), session in self._sessions.items()}
+        await self._pictures.turn_ended(self._context, used.get)
 
     async def pre_llm_call(self, messages: list[dict], **kwargs: Any) -> None:
         """A new answer of the model starts: lists it writes know of earlier stops."""

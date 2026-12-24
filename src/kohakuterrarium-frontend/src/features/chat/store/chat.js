@@ -317,6 +317,15 @@ function _genericWidgetMessage(tab, eventId, payload) {
   }
 }
 
+/** The call `jobId` in the last rows of a replay. */
+function _callOf(rows, jobId) {
+  for (let i = rows.length - 1; i >= 0; i--) {
+    const call = rows[i].parts?.find((part) => part.type === "tool" && part.jobId === jobId)
+    if (call) return call
+  }
+  return null
+}
+
 /** The chat card of one pearl version; its number comes from the pearl list. */
 function _pearlMessage(evt) {
   return {
@@ -1971,6 +1980,9 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
       }
 
       // ── SessionStore format (persistent): direct type names ──
+    } else if (t === "activity:screen_kept") {
+      const call = _callOf(result, evt.job_id)
+      if (call) call.screen = evt.screen
     } else if (t === "activity:drive_turn") {
       cur = null
       pushKeyed(_driveTurnMessage(evt, stableId("drv_"), ""), evt)
@@ -5080,6 +5092,12 @@ const _chatStoreOptions = {
 
       if (at === "command_result" || at === "command_error") {
         this._showTypedCommandAnswer(source, data)
+        return
+      }
+
+      if (at === "screen_kept") {
+        const call = this._findToolPart(source, msgs, "", data.job_id)
+        if (call) call.screen = data.screen
         return
       }
 

@@ -194,6 +194,37 @@ describe("ScreenSide", () => {
     expect(sent().at(-1)).toEqual({ type: "give_back" })
   })
 
+  it("shows the only picture of a new connection that comes while an old one is drawn", async () => {
+    open({ creature: "alice" }, ["alice", "bob"], { alice: ["linux.docker"], bob: ["android"] })
+    await say(PLACES, state())
+    let finish
+    decoded.mockImplementationOnce(() => new Promise((done) => (finish = done)))
+    await say(FRAME)
+    await wrapper.findAll("[data-test='screen-tab']")[1].trigger("click")
+    await say(
+      { type: "places", place: "android", places: ["android"] },
+      state({ place: "android" }),
+    )
+    await say(FRAME)
+    expect(part("screen-picture").exists()).toBe(false)
+    finish({ width: 640, height: 400, close() {} })
+    await vi.advanceTimersByTimeAsync(40)
+    expect(part("screen-picture").exists()).toBe(true)
+  })
+
+  it("shows the kept picture of an earlier turn and starts nothing, unless it runs", async () => {
+    const payload = { creature: "alice", place: "linux.docker", kept: "/files/screens/a.jpg" }
+    open(payload)
+    await say(PLACES, state({ running: false, size: [] }))
+    expect(sent()).toEqual([])
+    expect(wrapper.find("img").attributes("src")).toBe(payload.kept)
+    await part("[data-action='start']").trigger("click")
+    expect(sent()).toEqual([{ type: "start" }])
+    await say(state(), FRAME)
+    expect(wrapper.find("img").exists()).toBe(false)
+    expect(part("screen-picture").exists()).toBe(true)
+  })
+
   it("types what an input method or a paste gives, once", async () => {
     open()
     await say(PLACES, state({ holder: "user" }), FRAME)

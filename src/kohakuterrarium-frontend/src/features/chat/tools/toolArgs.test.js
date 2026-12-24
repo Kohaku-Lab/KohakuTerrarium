@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 import { defineComponent, h } from "vue"
 
 import { provideFileLinks } from "@/features/chat/markdown/fileLinks.js"
-import { provideScreenLink } from "./screenLink.js"
+import { provideScreenLink } from "./screen/screenLink.js"
 import { toolArgPieces } from "./toolArgs.js"
 import ToolCallBlock from "./ToolCallBlock.vue"
 
@@ -121,7 +121,7 @@ describe("a call at a creature's screen", () => {
       mount(
         defineComponent({
           setup() {
-            provideScreenLink(open && { open, pathOf: () => "" })
+            provideScreenLink(open && { open, pathOf: (place) => `/ws/${place}` })
             return () => h(ToolCallBlock, { tc })
           },
         }),

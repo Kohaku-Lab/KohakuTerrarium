@@ -119,10 +119,16 @@ async def test_the_user_watches_a_browser_works_in_it_and_takes_it_over(
     work.mkdir()
     (folder / "config.yaml").write_text(CONFIG.format(port=site.port))
     llm = StepLLM()
-    engine = Terrarium()
+    engine = Terrarium(session_dir=tmp_path / "sessions")
     host = await engine.add_creature(str(folder), llm=llm, pwd=str(work))
     creature = Creature(host.agent, llm)
     session = host.agent.plugins.get_plugin("browser").session
+
+    def kept() -> dict:
+        """What the conversation has of the screen from the turn that ended last."""
+        events = host.agent.session_store.get_events(host.name)
+        return [one for one in events if one["type"] == "activity:screen_kept"][-1]
+
     try:
         assert host.get_status()["screens"] == ["browser"]
         try:
@@ -182,12 +188,19 @@ async def test_the_user_watches_a_browser_works_in_it_and_takes_it_over(
         assert now["tab"] == "t3" and now["tabs"][0]["id"] == "t2"
         await user.do("close_tab", id="t3")
         await user.until(lambda now: now["tab"] == "t2", "the first tab again")
+        await user.click(420)
 
         # The creature gets the page as the user left it, and hears of that.
         await stream.send({"type": "give_back"})
         page = await creature.call("browser_snapshot")
         assert "The user has worked in this browser" in page
         assert 'button "Sent"' in page and "Grace" in page
+        card = kept()
+        assert card["job_id"] and card["screen"]["private"] is False
+        assert card["screen"]["title"] == "Twice"
+        assert card["screen"]["url"] == site.url("/form")
+        saved = host.agent.session_store.artifacts_dir / card["screen"]["picture"]
+        assert Image.open(saved).size == (960, 600)
         name, secret = ref_of(page, "textbox", "Name"), ref_of(
             page, "textbox", "Password"
         )
@@ -212,10 +225,17 @@ async def test_the_user_watches_a_browser_works_in_it_and_takes_it_over(
         await user.until(lambda now: now["holder"] == "user", "taking over")
         ended = await within(working, "the list ends")
         assert "not started: the user took over the browser" in ended
+        # The password field has the keyboard: words only.
+        assert (kept()["screen"]["private"], kept()["screen"]["picture"]) == (True, "")
+        await user.click(20)
+        await user.do("type", text=SECRET)
+        await user.click(420)
         looking = asyncio.create_task(creature.call("browser_snapshot"))
         await user.until(lambda now: now["waiting"], "the next call waits")
         await stream.send({"type": "give_back"})
         assert 'button "Rename"' in await within(looking, "it goes on")
+        # No field has the keyboard, but a secret can be read on the page.
+        assert (kept()["screen"]["private"], kept()["screen"]["picture"]) == (True, "")
 
         # Watched it stays open; once nobody looks, it closes by itself.
         await asyncio.sleep(1.5)

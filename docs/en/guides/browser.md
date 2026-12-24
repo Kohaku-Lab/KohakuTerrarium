@@ -352,8 +352,12 @@ sub-agents queue on the browser one at a time.
 
 As soon as a creature of the session has a browser, the chat has **Screen** at its bottom
 right, and a phone has it at the end of the strip above the composer. It shows the browser
-live beside the chat, with its tabs and address, and starts it if it does not run. While a
-`browser_*` call runs, its card shows a small live picture that leads there too.
+live beside the chat, with its tabs and address, and starts it if it does not run.
+
+While the creature works there, the conversation shows a card with the screen as it is
+and what the creature does; a click opens the view. When the turn is over, the last picture
+stays on the card, unless a password field had the keyboard or a value of `secrets` could be
+read on the page: then the card has words only.
 
 - **Work in it.** Click, type, scroll, open an address or a tab: it goes to the page at
   once. Until five seconds after your last input the creature leaves the browser to you,

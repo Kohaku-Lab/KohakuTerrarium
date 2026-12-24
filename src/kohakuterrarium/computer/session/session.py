@@ -39,6 +39,7 @@ from kohakuterrarium.computer.steps.kinds import STOP
 from kohakuterrarium.computer.steps.reading import in_reading_order
 from kohakuterrarium.computer.steps.run import StepReport, StepRun, StepStopped
 from kohakuterrarium.screen.control import USER, USER_HOLDS, Control
+from kohakuterrarium.screen.source import Glance
 from kohakuterrarium.screen.steps import Steps
 
 # The part of the screen around a point that must still look the same.
@@ -117,6 +118,10 @@ class ComputerSession:
     def about(self) -> dict[str, Any]:
         """The window worked in, on a desktop the user works at too."""
         return {"window": asdict(self.at_work) if self.at_work else None}
+
+    async def glance(self) -> Glance:
+        """The window worked in, where there is one; a desktop tells nothing of its fields."""
+        return Glance(title=self.at_work.title if self.at_work else "")
 
     def checked(self, step: Any, size: tuple[int, int]) -> list[dict[str, Any]]:
         """An input of the user as steps for the screen."""

@@ -25,8 +25,6 @@
     <WaitingLine v-if="running" :job-id="String(tc.jobId || tc.id || '')" class="px-3 pb-1.5" :class="tc.kind === 'subagent' ? 'bg-taaffeite/8 dark:bg-taaffeite/12' : 'bg-sapphire/8 dark:bg-sapphire/12'" />
     <WorkWindowLine v-if="running && atWork" :title="atWork.title" :users="atWork.users" :job-id="String(tc.jobId || tc.id || '')" class="px-3 pb-1.5 bg-sapphire/8 dark:bg-sapphire/12" />
 
-    <ScreenThumb v-if="livePath" :path="livePath" class="mx-3 my-1.5" @open="showIt" />
-
     <!-- Pinned media (the tool's product) stays visible while details are collapsed;
          the tool's media policy decides, so a file the creature merely looked at folds away. -->
     <div v-if="tc.kind !== 'subagent' && pinnedMediaParts.length" class="flex flex-col gap-2 p-2 border-t border-sapphire/15 dark:border-sapphire/20 bg-sapphire/4 dark:bg-sapphire/6" data-testid="tool-media-pinned">
@@ -145,8 +143,7 @@ import { MediaImage } from "@/features/chat/markdown/MediaPreview.js"
 import VideoFilePreview from "@/features/chat/message/VideoFilePreview.vue"
 import WaitingLine from "./WaitingLine.vue"
 import WorkWindowLine from "./WorkWindowLine.vue"
-import ScreenThumb from "./ScreenThumb.vue"
-import { inBrowser, placeOf, useScreenLink, worksAtScreen } from "./screenLink.js"
+import { placeOf, useScreenLink, worksAtScreen } from "./screen/screenLink.js"
 
 const nameOfModel = useModelNames()
 const props = defineProps({
@@ -165,16 +162,8 @@ const { t } = useI18n()
 const decision = useDecision(() => props.tc.jobId, t)
 const openFile = useFileLinks()
 const screenLink = useScreenLink()
-const showScreen = computed(() => Boolean(screenLink) && worksAtScreen(props.tc))
+const showScreen = computed(() => worksAtScreen(props.tc) && Boolean(screenLink?.pathOf(placeOf(props.tc))))
 const showIt = () => screenLink.open(placeOf(props.tc))
-/** Calls at one screen run one after the other, so only the first of them shows it. */
-const livePath = computed(() => {
-  if (!showScreen.value || !running.value) return ""
-  const id = props.tc.jobId || props.tc.id
-  const tab = chat.runningJobs?.[id]?.tab
-  const first = Object.entries(chat.runningJobs || {}).find(([, job]) => job.tab === tab && worksAtScreen(job) && inBrowser(job) === inBrowser(props.tc))
-  return first && first[0] !== id ? "" : screenLink.pathOf(placeOf(props.tc))
-})
 const shownMedia = useMediaParts()
 const pearlHost = usePearlHost()
 const argPieces = computed(() => toolArgPieces(props.tc, { carded: Boolean(pearlHost) }))

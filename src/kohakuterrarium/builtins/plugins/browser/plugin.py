@@ -24,6 +24,7 @@ from kohakuterrarium.builtins.plugins.browser.gates import (
     restricted,
 )
 from kohakuterrarium.builtins.plugins.browser.retired import RetiredSessions
+from kohakuterrarium.builtins.plugins.screens import TurnPictures
 from kohakuterrarium.builtins.tools.browser.act import FILES_ARG, BrowserActTool
 from kohakuterrarium.builtins.tools.browser.common import files_list
 from kohakuterrarium.builtins.tools.browser.eval import BrowserEvalTool
@@ -231,6 +232,7 @@ class BrowserPlugin(BasePlugin):
         self._service = BrowserService(self)
         self._tools: list[BaseTool] | None = None
         self._retired = RetiredSessions()
+        self._pictures = TurnPictures()
 
     @property
     def session(self) -> "BrowserSession | None":
@@ -346,12 +348,17 @@ class BrowserPlugin(BasePlugin):
         Every other tool's call passes unchanged.
         """
         tool_name = kwargs.get("tool_name")
+        if tool_name in {tool.tool_name for tool in self.contribute_tools()}:
+            self._pictures.began(self.name, kwargs.get("job_id"))
         if tool_name == ACT_TOOL:
             return _files_for_sandbox(args)
         path = args.get(PATH_ARG)
         if tool_name == SCREENSHOT_TOOL and isinstance(path, str) and not path.strip():
             return {k: v for k, v in args.items() if k != PATH_ARG}
         return None
+
+    async def on_turn_end(self, event: Any, interrupted: bool) -> None:
+        await self._pictures.turn_ended(self._context, lambda _: self._session)
 
     async def prepare(self, context: Any) -> "BrowserSession":
         """Gate one tool call: closed session, host resources, sandbox; then the session.

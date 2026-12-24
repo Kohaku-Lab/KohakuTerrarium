@@ -2,6 +2,7 @@
 
 from collections.abc import Callable
 from typing import Any
+from urllib.parse import urlsplit
 
 from kohakuterrarium.browser.dialogs import DialogManager
 from kohakuterrarium.browser.errors import (
@@ -11,10 +12,16 @@ from kohakuterrarium.browser.errors import (
     DriverError,
     PageClosedError,
 )
-from kohakuterrarium.browser.live.focus import FOCUS_JS, choose_js, focused
+from kohakuterrarium.browser.live.focus import (
+    FOCUS_JS,
+    choose_js,
+    focused,
+    private_js,
+)
 from kohakuterrarium.browser.live.inputs import checked
 from kohakuterrarium.browser.live.view import LiveView
 from kohakuterrarium.browser.options import BrowserOptions
+from kohakuterrarium.browser.secrets import SecretStore
 from kohakuterrarium.browser.session.types import (
     CLOSED,
     PROBE_TIMEOUT_S,
@@ -23,6 +30,7 @@ from kohakuterrarium.browser.session.types import (
 from kohakuterrarium.browser.tabs import Tab, TabRegistry
 from kohakuterrarium.screen.control import USER, Control
 from kohakuterrarium.screen.errors import InputLeftOutError
+from kohakuterrarium.screen.source import Glance
 from kohakuterrarium.screen.steps import Steps
 from kohakuterrarium.utils.logging import get_logger
 
@@ -50,6 +58,7 @@ class SessionLiveMixin:
     _state: str
     _tabs: TabRegistry
     _dialogs: DialogManager
+    _secrets: SecretStore
     _spawn: Callable[..., Any]
 
     def _init_live(self) -> None:
@@ -101,6 +110,31 @@ class SessionLiveMixin:
             },
             "field": self._focus,
         }
+
+    async def glance(self) -> Glance:
+        """The tab in front, and whether a password or a secret can be read there."""
+        tab = self._tabs.active
+        if tab is None:
+            return Glance()
+        if self._dialogs.pending is not None:
+            raise DialogOpenedError("the page waits for the answer to its dialog")
+        script = private_js(with_text=bool(self._secrets.names))
+        found = await self._call(
+            tab, lambda: tab.page.probe(script, PROBE_TIMEOUT_S), PROBE_TIMEOUT_S, "it"
+        )
+        if found.failed:
+            raise DriverError("a part of the page did not answer")
+        asks = any(one["asks"] for one in found.results)
+        text = "\n".join(one["text"] for one in found.results)
+        title = (await self._titles([tab]))[0]
+        parts = urlsplit(tab.page.url)
+        host = parts.netloc.rpartition("@")[2]
+        address = parts._replace(netloc=host, query="", fragment="")
+        return Glance(
+            title=self._redact(title),
+            url=self._redact(address.geturl()),
+            private=asks or self._secrets.redact(text) != text,
+        )
 
     def checked(self, step: Any, size: tuple[int, int]) -> list[dict[str, Any]]:
         """An input of the user as steps of a browser."""
