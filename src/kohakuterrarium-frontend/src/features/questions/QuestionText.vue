@@ -1,0 +1,59 @@
+<template>
+  <div class="flex flex-col gap-2.5 min-w-0">
+    <MarkdownRenderer v-if="spec.text" class="kt-text-body" :content="spec.text" data-test="question-text" />
+    <slot />
+    <p v-if="spec.yes" class="m-0 kt-text-body" data-test="question-yes-means">
+      <span class="kt-question-quiet">{{ t("question.yesMeans") }}</span> {{ spec.yes }}
+    </p>
+    <div v-if="spec.then?.length" data-test="question-then">
+      <p class="m-0 mb-1 kt-text-caption kt-question-quiet">{{ t("question.then") }}</p>
+      <pre class="kt-question-calls"><span v-for="(call, i) in spec.then" :key="i" class="kt-question-call" :class="done.includes(i) ? 'is-done' : ''"><i v-if="done.includes(i)" class="i-carbon-checkmark text-sage" role="img" :aria-label="t('question.ran')" />{{ call.shown }}</span></pre>
+    </div>
+    <details v-if="spec.ran?.length" :open="full" data-test="question-ran">
+      <summary class="kt-text-caption kt-question-quiet cursor-pointer">{{ t("question.itRan", { n: spec.ran.length }) }}</summary>
+      <pre class="kt-question-calls mt-1"><span v-for="(call, i) in spec.ran" :key="i" class="kt-question-call">{{ call }}</span></pre>
+    </details>
+    <p v-if="spec.undo" class="m-0 kt-text-caption kt-question-quiet" data-test="question-undo">{{ t("question.undo", { how: spec.undo }) }}</p>
+    <p v-if="spec.until" class="m-0 kt-text-caption text-amber-shadow dark:text-amber-light" data-test="question-until">{{ t("question.until", { when: spec.until }) }}</p>
+  </div>
+</template>
+
+<script setup>
+import { computed } from "vue"
+
+import MarkdownRenderer from "@/features/chat/markdown/MarkdownRenderer.vue"
+import { useI18n } from "@/platform/i18n/i18n"
+
+/** What a question says: its text, the slot for what to look at, what a yes does, what was run and how to undo it. */
+const props = defineProps({ spec: { type: Object, required: true }, full: { type: Boolean, default: false } })
+const { t } = useI18n()
+const done = computed(() => props.spec.done || [])
+</script>
+
+<style scoped>
+.kt-question-quiet {
+  color: var(--kg-muted);
+}
+.kt-question-calls {
+  margin: 0;
+  padding: 0.375rem 0.625rem;
+  border-radius: 0.375rem;
+  background: rgba(160, 160, 160, 0.12);
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: var(--kt-fs-caption);
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.kt-question-call {
+  display: block;
+}
+.kt-question-call > i {
+  display: inline-block;
+  margin-right: 0.375rem;
+  vertical-align: -0.125em;
+}
+.kt-question-call.is-done {
+  color: var(--kg-muted);
+}
+</style>

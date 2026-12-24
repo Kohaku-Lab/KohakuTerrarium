@@ -20,6 +20,18 @@ class QuestionRecordsMixin:
         self.meta[OPEN_QUESTIONS] = kept
         self.tell_choice()
 
+    def last_question_row(self, agent: str, prefix: str) -> dict[str, Any] | None:
+        """The newest question of ``agent`` whose id starts with ``prefix``."""
+        return next(
+            (
+                event
+                for event in self.iter_events_reversed(agent)
+                if event.get("type") == "widget"
+                and str(event.get("widget_id") or "").startswith(prefix)
+            ),
+            None,
+        )
+
     def open_questions_noted(self) -> dict[str, list[dict[str, Any]]]:
         """Per creature, its open questions as last noted."""
         kept = self.meta.get(OPEN_QUESTIONS)

@@ -22,6 +22,7 @@ import {
 import { branchPathPairs, pathMatcher, pathMatches, recordSameThing } from "./history/replayRecords"
 import { createVisibilityInterval } from "@/platform/time/useVisibilityInterval"
 import {
+  adoptQuestions,
   attentionSummary,
   createAttentionState,
   markAttentionRead,
@@ -66,7 +67,14 @@ import { conflictCodeText, translate } from "@/platform/i18n/i18n"
 import { extractTextPreview } from "@/features/chat/message/multimodal"
 import { withoutSymbolParts } from "@/features/chat/message/symbolParts"
 import { isProjectMovePendingError, PROJECT_MOVE_HINT } from "@/features/shell/store/projectMove"
+import {
+  askAgain,
+  openBeside,
+  patchQuestion,
+  withQuestionsBeside,
+} from "@/features/chat/store/questions"
 import { ensureBuiltinWidgetRenderers } from "@/features/chat/widgets/builtin"
+import { answeredByTyping } from "@/features/questions/model"
 import { dropTypedAnswer } from "@/features/chat/widgets/legacy/typedAnswers"
 import {
   isOpenQuestion,
@@ -337,6 +345,7 @@ function _applyWidgetPatch(message, patch) {
   if (!patch || typeof patch !== "object") return
   if (message.role === "ui_event") {
     if (patch.spec && typeof patch.spec === "object") message.payload = patch.spec
+    patchQuestion(message, patch)
     return
   }
   if ("spec" in patch) message.spec = patch.spec
@@ -363,6 +372,12 @@ function _rememberSentInput(store, id) {
 function _closeWidgetMessage(message, close = {}, { recorded = false } = {}) {
   const reason = close.reason || ""
   if (message.role === "ui_event") {
+    if (reason === "settled" || reason === "replaced") {
+      message.ended = reason
+      message.repliedValues = close.values || null
+      message.superseded = true
+      return
+    }
     if (reason === "replied" && close.action_id) {
       _showAnswer(message, close, { recorded })
       return
@@ -440,7 +455,8 @@ function _applyWidgetRow(message, type, evt) {
       _applyWidgetPatch(message, evt.patch)
       break
     case "widget_state":
-      if (message.role === "widget" && evt.state && typeof evt.state === "object") {
+      if (message.role === "ui_event") patchQuestion(message, evt)
+      else if (evt.state && typeof evt.state === "object") {
         message.state = { ...evt.state }
       }
       break
@@ -1749,7 +1765,11 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
       }
     } else if (t === "widget") {
       const message = _widgetMessageFromRow(evt, tab)
-      if (!message || widgetMessages.has(message.eventId)) continue
+      if (!message) continue
+      if (widgetMessages.has(message.eventId)) {
+        askAgain(widgetMessages.get(message.eventId), evt.spec)
+        continue
+      }
       const twin = interactiveMessages.get(message.eventId)
       if (twin) {
         twin.viaWidget = true
@@ -2608,6 +2628,8 @@ const _chatStoreOptions = {
      * @type {Object<string, Array<{id: string, content: string, timestamp: string}>>}
      */
     queuedMessagesByTab: {},
+    // Open questions of turns that are not loaded, as messages.
+    questionsBesideByTab: {},
     // Events the backend holds for the next round of a tab's creature; see
     // ``features/chat/store/inbound/waitingEvents.js``. Never part of the transcript.
     waitingByTab: {},
@@ -2962,6 +2984,7 @@ const _chatStoreOptions = {
       this._attentionStreamTextByTab = {}
       removeAttentionScope(scopeOfStoreId(this.$id) || "default")
       this.queuedMessagesByTab = {}
+      this.questionsBesideByTab = {}
       this.waitingByTab = {}
       this.unsavedByTab = {}
       this.awayByTab = {}
@@ -3294,6 +3317,9 @@ const _chatStoreOptions = {
         throw Error("Chat is not connected")
       }
 
+      if (connected && !away && !slashCommand && this._answerByTyping(tab, text))
+        return { handled: "answer" }
+
       const now = Date.now()
       const contentParts = typeof text === "string" ? [{ type: "text", text }] : text
       if (tab.startsWith("ch:")) {
@@ -3346,6 +3372,16 @@ const _chatStoreOptions = {
       // indicator and interrupt button appear immediately on the
       // correct tab even before the first chunk arrives.
       this.processingByTab[target] = true
+    },
+
+    /** Take typed words as the answer to the one question `tab` stands still for; false without one. */
+    _answerByTyping(tab, content) {
+      if (tab.startsWith("ch:") || this._browsedBranchByTab[tab]) return false
+      const parts = typeof content === "string" ? [{ type: "text", text: content }] : content
+      if (parts.some((part) => part.type !== "text")) return false
+      const question = answeredByTyping(withQuestionsBeside(this, tab))
+      const text = parts.map((part) => part.text).join("\n")
+      return !!question && this.submitUIReply(tab, question.eventId, "submit", { text })
     },
 
     /** The queue row of a message that waits and that this page did not send. */
@@ -4125,11 +4161,8 @@ const _chatStoreOptions = {
     },
 
     _findWidgetMessage(tab, eventId) {
-      const list = this.messagesByTab[tab] || []
-      return (
-        list.find((m) => (m.role === "widget" || m.role === "ui_event") && m.eventId === eventId) ||
-        null
-      )
+      const drawn = (m) => (m.role === "widget" || m.role === "ui_event") && m.eventId === eventId
+      return withQuestionsBeside(this, tab).find(drawn) || null
     },
 
     /** A ``widget`` frame: a new widget, or a patch when it has ``update_target``. */
@@ -4157,7 +4190,9 @@ const _chatStoreOptions = {
         if (!payload.renderer) return
       }
       const eventId = data.update_target || data.event_id
-      if (!eventId || this._findWidgetMessage(tab, eventId)) return
+      if (!eventId) return
+      const known = this._findWidgetMessage(tab, eventId)
+      if (known) return askAgain(known, payload.spec)
       const kind = legacyKindOf(payload.renderer)
       if (kind) {
         if (kind === "notification" && data.surface === "toast") {
@@ -4206,7 +4241,8 @@ const _chatStoreOptions = {
 
     _handleWidgetState(source, data) {
       const target = this._findWidgetMessage(source || "", data.event_id)
-      if (target?.role === "widget" && data.state && typeof data.state === "object") {
+      if (target?.role === "ui_event") patchQuestion(target, data)
+      else if (target?.role === "widget" && data.state && typeof data.state === "object") {
         target.state = { ...data.state }
         this._forgetOwnWidgetState(source || "", data.event_id)
         this._keepOwnWidgetStates(source || "")
@@ -4289,8 +4325,7 @@ const _chatStoreOptions = {
     submitUIReply(tab, eventId, actionId, values) {
       if (!this._ws || this._ws.readyState !== WebSocket.OPEN) return false
       if (this.machineAwayAt(tab)) return false
-      const list = this.messagesByTab[tab] || []
-      const target = list.find((m) => m.role === "ui_event" && m.eventId === eventId)
+      const target = this._findWidgetMessage(tab, eventId)
       if (target?.viaWidget) {
         if (!this.submitWidgetMessage(tab, eventId, actionId, values || {})) return false
         target.replied = true
@@ -4442,6 +4477,25 @@ const _chatStoreOptions = {
       const name = this.runningJobs[id]?.name || tool || id
       job.waitingFor = id ? { id, name, about, window } : null
       job.waitChangedAt = Date.now()
+    },
+
+    /** Take what the server says is open (`questions` of a first page); without it nothing changes. */
+    _adoptQuestions(tab, questions) {
+      if (!Array.isArray(questions)) return
+      this.questionsBesideByTab[tab] = openBeside(
+        this.messagesByTab[tab] || [],
+        questions,
+        ({ id, type, payload }) => ({
+          ..._legacyWidgetMessage(tab, id, type, payload, {
+            interactive: true,
+            timestamp: new Date((payload.asked_at || 0) * 1000).toISOString(),
+          }),
+        }),
+      )
+      this.attentionByTab[tab] = adoptQuestions(
+        this.attentionByTab[tab] || createAttentionState(),
+        questions,
+      )
     },
 
     /** Take the waits (`{job: {id, tool, about}}`) of a history read at `fetchedAt`; what the stream said since is newer. */
@@ -7300,6 +7354,7 @@ const _chatStoreOptions = {
       this._attentionStreamTextByTab = {}
       removeAttentionScope(scopeOfStoreId(this.$id) || "default")
       this.queuedMessagesByTab = {}
+      this.questionsBesideByTab = {}
       this.waitingByTab = {}
       this.unsavedByTab = {}
       this.processingByTab = {}
@@ -7612,6 +7667,7 @@ const _chatStoreOptions = {
         )
         this._setHistoryDetails(tab, records)
         if (controller.kind !== "saved") {
+          this._adoptQuestions(tab, payload.questions)
           this._reconcileRunningJobs(tab, {}, fetchedAt, payload.live_job_ids)
           this._restoreWaits(tab, payload.waits, fetchedAt)
           this._joinLiveTail(tab, payload.live)
@@ -7644,6 +7700,7 @@ const _chatStoreOptions = {
           events,
           this.attentionByTab[tab] || createAttentionState(),
         )
+        this._adoptQuestions(tab, payload.questions)
         this._publishWorkSnapshot(tab)
       }
       const maxEventId = this._maxEventId(events)

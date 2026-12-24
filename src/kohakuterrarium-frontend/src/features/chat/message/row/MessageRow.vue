@@ -112,6 +112,10 @@
           <MarkdownRenderer :content="skillTurn.instructions" :breaks="true" :origin="markdownOrigin" />
         </div>
       </div>
+      <div v-else-if="givenAnswer" data-test="given-answer">
+        <p class="m-0 mb-0.5 kt-text-caption text-warm-500">{{ givenAnswer.title }}</p>
+        <div class="whitespace-pre-wrap break-words">→ {{ givenAnswer.text }}</div>
+      </div>
       <ConversationMessage v-else :message="message" :render-text="renderSharedText" :render-content-part="renderSharedContentPart" bare />
       <p v-if="editError || branchOperationError" class="mt-1 kt-text-body text-coral-shadow dark:text-coral-light" role="alert">{{ editError || branchOperationError }}</p>
       <p v-else-if="waitingPhaseLabel && ownsBranchOperation" class="mt-1 kt-text-body text-warm-500 flex items-center gap-2" data-testid="branch-waiting-phase">
@@ -264,6 +268,7 @@ import InboundMessages from "./InboundMessages.vue"
 import ToolCallBatch from "@/features/chat/tools/ToolCallBatch.vue"
 import ToolCallBlock from "@/features/chat/tools/ToolCallBlock.vue"
 import VideoFilePreview from "@/features/chat/message/VideoFilePreview.vue"
+import { answerIn } from "@/features/questions/model"
 import UIEventBlock from "@/features/chat/message/UIEventBlock.vue"
 import PearlCard from "@/features/canvas/cards/PearlCard.vue"
 import PointingChip from "@/features/canvas/pointing/PointingChip.vue"
@@ -353,6 +358,9 @@ const errorFirstLine = computed(() => {
 function toggleTool(id) {
   expandedTools[id] = !expandedTools[id]
 }
+
+// An answer to a question the creature did not wait with reaches it as a message.
+const givenAnswer = computed(() => (props.message.role === "user" ? answerIn(props.message.content, t) : null))
 
 function renderSharedText(content, breaks = false, options = null) {
   if (options?.assistant) {

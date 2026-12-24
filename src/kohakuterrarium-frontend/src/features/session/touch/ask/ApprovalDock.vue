@@ -16,6 +16,7 @@
 <script setup>
 import { computed, ref, watch } from "vue"
 
+import { isAsked } from "@/features/questions/model"
 import { creatureNameFor, tabKeyFor } from "@/features/session/model/creatureKeys"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { dockAsk } from "@/features/shell/waiting/asks"
@@ -74,7 +75,8 @@ function open(item) {
     if (props.tight) return read(item)
     closed.value = closed.value.filter((key) => key !== item.key)
     opened.value = item.key
-  } else if (item.message && item.who === who.value) emit("find", item.message.id)
+  } else if (isAsked(item.message)) ctx.openSide("question", { id: item.key })
+  else if (item.message && item.who === who.value) emit("find", item.message.id)
   else chat.openTab(item.tab || tabKeyFor(item.who, chat._rootSourceName))
 }
 </script>

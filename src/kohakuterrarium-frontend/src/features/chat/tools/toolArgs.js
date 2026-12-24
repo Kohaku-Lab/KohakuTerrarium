@@ -16,6 +16,7 @@ const MAX_VALUE = 50
 // Tools whose result has its own card in the chat; only these arguments say anything beside it.
 const CARD_TOOL_ARGS = {
   canvas: ["title", "path"],
+  ask: ["title"],
   // Former names of `canvas`, in sessions recorded before.
   show_app: ["title"],
   canvas_image: ["path"],

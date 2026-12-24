@@ -103,7 +103,7 @@ def answer_words(answer: Answer) -> str:
         case "no":
             said = "no, or not now"
         case "option":
-            said = f"picked {', '.join(answer.options)}"
+            said = f'picked "{", ".join(answer.options)}"'
         case _:
             said = ""
     parts = [part for part in (said, answer.text) if part]

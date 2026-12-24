@@ -120,7 +120,7 @@ async def test_a_question_is_answered_before_and_after_the_creature_went_on(tmp_
     # Words typed in the chat answer the question that waits.
     await talk.say("as big as a hand")
     await turn
-    assert "picked Clay" in talk.heard() and "as big as a hand" in talk.heard()
+    assert 'picked "Clay"' in talk.heard() and "as big as a hand" in talk.heard()
     assert talk.questions() == []
 
     # Without waiting the turn ends, and the answer is a message of its own.
@@ -137,7 +137,7 @@ async def test_a_question_is_answered_before_and_after_the_creature_went_on(tmp_
     assert talk.ada.turn_status()["questions"][0]["text"] == "Fern or moss?"
     assert talk.press(question.id, "submit", selected="2") == "accepted"
     await talk.hears("Moss it is.")
-    assert 'Fern or moss?"] picked Moss' in talk.heard()
+    assert 'Fern or moss?"] picked "Moss"' in talk.heard()
     await talk.engine.shutdown()
 
 

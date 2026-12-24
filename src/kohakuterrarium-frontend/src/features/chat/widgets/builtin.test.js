@@ -14,7 +14,7 @@ import {
   resetBuiltinWidgetRenderers,
 } from "./builtin"
 
-const ALL = [...LEGACY_RENDERER_IDS, "kt.app", "kt.ui"]
+const ALL = [...LEGACY_RENDERER_IDS, "kt.app", "kt.question", "kt.ui"]
 
 beforeEach(() => {
   widgetRenderers.clear()

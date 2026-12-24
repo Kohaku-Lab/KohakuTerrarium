@@ -84,9 +84,9 @@ class AskTool(BaseTool):
         desk = getattr(getattr(router, "widgets", None), "questions", None)
         former = None
         if asked := str(args.get("id") or "").strip():
-            former = desk.find(asked) if desk is not None else None
+            former = await desk.last(asked) if desk is not None else None
             if former is None:
-                return ToolResult(error=f"No question {asked!r} is open")
+                return ToolResult(error=f"There is no question {asked!r}")
         if close := str(args.get("close") or "").strip():
             if former is None:
                 return ToolResult(error="`close` needs the `id` of a question")

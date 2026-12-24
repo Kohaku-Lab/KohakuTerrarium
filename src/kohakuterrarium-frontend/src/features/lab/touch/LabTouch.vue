@@ -23,9 +23,9 @@
       <UpdateLine class="kt-v2-line w-full min-h-14 !px-4 border-b" />
 
       <EarlyRows touch />
-      <template v-if="items.length">
-        <LabCap :title="t('touch.lab.waiting')" :count="openCount(items)" />
-        <WaitingRow v-for="item in items" :key="item.key" :item="item" :session="waiting.sessionName(item.sessionId)" @click="pickWaiting(item)" />
+      <template v-if="open.length">
+        <LabCap :title="t(items.length ? 'touch.lab.waiting' : 'question.list')" :count="openCount(open)" />
+        <WaitingRow v-for="item in open" :key="item.key" :item="item" :session="waiting.sessionName(item.sessionId)" @click="pickWaiting(item)" />
       </template>
 
       <template v-if="sessions.length">
@@ -135,6 +135,7 @@ const cluster = useClusterStore()
 const waiting = useWaiting()
 
 const items = waiting.items
+const open = waiting.all
 // Who waits stands above the sessions: shown later, it would move them under a finger.
 const ready = computed(() => conversations.runningKnown || conversations.rows.length > 0)
 const { line } = useIndexReading(() => !ready.value || props.recent.loading.value)

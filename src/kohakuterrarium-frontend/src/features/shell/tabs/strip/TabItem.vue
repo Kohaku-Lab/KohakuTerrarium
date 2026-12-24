@@ -206,6 +206,7 @@ const iconClass = computed(
       "saved-sessions": "i-carbon-recently-viewed",
       pearls: "i-carbon-paint-brush",
       pearl: "i-carbon-paint-brush",
+      waiting: "i-carbon-help",
       "studio-editor": "i-carbon-tool-box",
       catalog: "i-carbon-catalog",
       extensions: "i-carbon-catalog",

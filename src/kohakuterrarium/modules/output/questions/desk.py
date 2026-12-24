@@ -61,6 +61,8 @@ class QuestionDesk:
         # Those asked here whose row may not be on disk yet.
         self._recent: dict[str, OpenQuestion] = {}
         self._answered: dict[str, OpenQuestion] = {}
+        # The newest version put here of each question, by question id.
+        self._newest: dict[str, OpenQuestion] = {}
         self._granted: list[Granted] = []
         self._tasks: set[asyncio.Task] = set()
         # What a list of all sessions shows of the open ones, as last looked at.
@@ -78,9 +80,10 @@ class QuestionDesk:
         if event.id in self._recent:
             return
         pair = self._pair()
-        self._recent[event.id] = OpenQuestion(
+        question = OpenQuestion(
             event.id, dict(event.payload), event.type, {pair} if pair else set()
         )
+        self._recent[event.id] = self._newest[question.question_id] = question
         self._asked_at.setdefault(event.id, time.time())
         self.look()
 
@@ -144,6 +147,20 @@ class QuestionDesk:
             (one for one in self.open() if any_id in (one.id, one.question_id)), None
         )
 
+    async def last(self, any_id: str) -> OpenQuestion | None:
+        """The newest version of a question, open or answered, by either of its ids."""
+        if (found := self.find(any_id)) is not None:
+            return found
+        question_id = (split_version_id(any_id) or (any_id,))[0]
+        if question_id in self._newest:
+            return self._newest[question_id]
+        store = getattr(self._agent, "session_store", None)
+        if split_version_id(f"{question_id}-1") is None or store is None:
+            return None
+        name = self._agent.config.name
+        row = await store.run(store.last_question_row, name, f"{question_id}-")
+        return _question(row) if row else None
+
     def answer(self, reply: UIReply) -> str:
         """Take an answer that no call waits for: ``accepted``, ``superseded``, ``unknown``."""
         question = self.find(reply.event_id)
@@ -185,11 +202,15 @@ class QuestionDesk:
 
     def settle(self, question: OpenQuestion, said: str) -> None:
         """End a question that was answered in the conversation."""
+        if self.find(question.id) is None:
+            return
         self._widgets.close_legacy(question.id, "settled", values={"text": said})
         self._over(question)
 
     def replaced(self, question: OpenQuestion) -> None:
-        """End a version because the creature asks a newer one."""
+        """End a version, unless it was answered, because the creature asks a newer one."""
+        if self.find(question.id) is None:
+            return
         self._widgets.close_legacy(question.id, "replaced")
         self._over(question)
 
@@ -279,13 +300,7 @@ class QuestionDesk:
         if read is None:
             return []
         return [
-            OpenQuestion(
-                event["widget_id"],
-                dict(event.get("spec") or {}),
-                str(event.get("renderer") or "").removeprefix("kt."),
-                {(turn, branch) for turn, branch in places},
-                float(event.get("ts") or 0),
-            )
+            _question(event, {(turn, branch) for turn, branch in places})
             for event, places in read(agent.config.name)
             if split_version_id(event.get("widget_id"))
         ]
@@ -312,6 +327,17 @@ class QuestionDesk:
         self._tasks.discard(task)
         if not task.cancelled() and (error := task.exception()) is not None:
             logger.warning("An answer did not arrive", error=str(error))
+
+
+def _question(event: dict[str, Any], pairs: set[Pair] | None = None) -> OpenQuestion:
+    """The version that a row of the session put."""
+    return OpenQuestion(
+        event["widget_id"],
+        dict(event.get("spec") or {}),
+        str(event.get("renderer") or "").removeprefix("kt."),
+        pairs or set(),
+        float(event.get("ts") or 0),
+    )
 
 
 def _only_text(content: Any) -> str:
