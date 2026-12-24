@@ -411,15 +411,15 @@ class TestFilesystemWorkRunsOffTheLoop:
         note = tmp_path / "note.txt"
         note.write_text("hello", encoding="utf-8")
         entered, release = threading.Event(), threading.Event()
-        read_text = Path.read_text
+        opened = Path.open
 
-        def slow_read_text(self, *args, **kwargs):
+        def slow_open(self, *args, **kwargs):
             if self == note:
                 entered.set()
                 release.wait(10)
-            return read_text(self, *args, **kwargs)
+            return opened(self, *args, **kwargs)
 
-        monkeypatch.setattr(Path, "read_text", slow_read_text)
+        monkeypatch.setattr(Path, "open", slow_open)
         slow = asyncio.create_task(wf.read_file(str(note)))
         await asyncio.to_thread(entered.wait, 10)
 

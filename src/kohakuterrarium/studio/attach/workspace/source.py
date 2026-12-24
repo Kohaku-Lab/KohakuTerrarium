@@ -10,6 +10,7 @@ from typing import Any
 from kohakuterrarium.errors import WorkspaceFileError
 from kohakuterrarium.laboratory.delivery.pace import PIECE_BYTES, Pace
 from kohakuterrarium.studio.attach.workspace.pieces import Ask, pieces_in_order
+from kohakuterrarium.utils.file.atomic import open_to_read
 from kohakuterrarium.utils.media_types import media_type
 
 # What comes with the size of a file: all of a small one.
@@ -33,7 +34,7 @@ class FileSource:
 def file_here(path: Path, kind: str | None = None) -> FileSource:
     """The source for a file of this machine that can be read now, sent as ``kind``."""
     try:
-        with path.open("rb"):
+        with open_to_read(path):
             size = path.stat().st_size
     except OSError:
         raise WorkspaceFileError("denied", f"Cannot read {path}") from None
@@ -47,7 +48,7 @@ def _changed() -> WorkspaceFileError:
 def read_part(path: Path, offset: int, size: int) -> dict[str, Any]:
     """Up to ``size`` bytes from ``offset``, and what tells whether the file changed."""
     try:
-        with path.open("rb") as handle:
+        with open_to_read(path) as handle:
             stat = os.fstat(handle.fileno())
             handle.seek(offset)
             data = handle.read(min(size, PIECE_BYTES))
