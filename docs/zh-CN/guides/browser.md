@@ -14,7 +14,7 @@ tags:
 
 内置的 `browser` 插件为生物提供一个常驻的 Chromium，以及六个用来驱动它的 `browser_*` 工具。浏览器在多次调用之间保持状态（cookie、登录、已打开的标签页）；模型以文本形式读取页面，页面元素带有 ref，模型就按 ref 操作；页面发出的每一个请求都要经过一个过滤代理，避免触及你的内网。
 
-它和 `web_fetch` 不同：`web_fetch` 只渲染一个页面并返回文本，没有会话，也不能交互。只需要读内容时用 `web_fetch`；生物需要在网站上"做事"时，用 browser 插件。
+它和 `web_fetch` 不同：`web_fetch` 只返回一个网址的文本，没有会话，也不能交互。它不需要开关：先直接读取页面，如果文字要在浏览器里才看得到，就用一个空的浏览器读一次再关掉。只需要读内容时用 `web_fetch`；生物需要在网站上"做事"时，用 browser 插件。
 
 概念先读：[插件](../concepts/modules/plugin.md) 与 [工具](../concepts/modules/tool.md)。浏览器由插件持有，工具也由插件提供，框架核心里没有任何与它相关的代码。
 
@@ -22,26 +22,39 @@ tags:
 
 | 要做的事 | 网页、桌面应用 | ktui | 命令行、文件 |
 |---|---|---|---|
-| 安装它需要的东西 | | | `pip install "kohakuterrarium[browser-use]"`、`playwright install chromium` |
+| 让所有生物都能用浏览器 | 设置 → **电脑和浏览器** → **浏览器** | | |
+| 获取或删除 Chromium | 同一处 | | |
+| 登录网站、忘记登录 | 同一处 | | |
 | 为运行中的一只生物打开、改选项 | 会话的 **设置** → **工具与插件** → **插件** → `browser` | `/plugin` → `browser` | |
 | 每个新会话的默认 | 设置 → **工具与插件** → **插件** → `browser` | | |
 | 写进生物本身 | **Studio** → 该生物 | | 生物设置的 `plugins:` |
 | 看它、在里面操作 | 聊天右下角的**画面**，或卡片上的屏幕按钮 | | |
 
-## 安装
+## 开启
 
-浏览器是可选的 extra。没装它时框架照常启动，只有浏览器工具会失败，并在报错里说明要装什么。
+打开**设置 > 电脑和浏览器**，开启**生物可以用浏览器**。从下一次回答开始，所有生物都有这六个工具，正在运行的也是。关闭时没有生物看得到它们，只有自己的配置里写了浏览器的生物例外。
 
-```bash
-pip install "kohakuterrarium[browser-use]"
-playwright install chromium
-```
+页面会说明目前有哪个浏览器，并获取缺少的东西：
 
-第一行安装 Playwright，第二行下载 Playwright 所驱动的 Chromium。没有下载这份 Chromium 时，插件会依次退而使用已安装的 Google Chrome、Microsoft Edge（见下文「启动顺序」）；没有主机资源的生物例外，它只会运行自带的 Chromium。`kohakuterrarium[full]` 包含 `browser-use`；较早的 `browser` extra 是 `web_fetch` 背后的 Crawl4AI 渲染器，不会安装 Playwright。
+- **下载 Chromium** 会把它放进配置文件夹，Windows 约 330 MB，其他系统约 220 MB。下载中断后会从原处继续。在 Linux 上，如果缺少系统库，页面会列出管理员要运行的那一行命令。
+- 没有 Chromium 时，会使用已安装的 **Google Chrome** 或 **Microsoft Edge**，只需要再下载操作它的组件，约 40 MB。
 
-## 在生物上启用
+打包好的应用也一样，不需要 `pip`。自己管理 Python 环境的人也可以手动安装：`pip install "kohakuterrarium[browser-use]"` 与 `playwright install chromium`。Android 上没有浏览器。
 
-插件已登记在内置目录中，**默认关闭**：插件打开之前，生物拿不到任何浏览器工具。
+### 登录
+
+生物共用一个浏览器与一份保留的 profile，各有自己的标签页。一只生物登录了某个网站，其他生物也是登录状态，重新启动后也一样。
+
+- **登录网站**会在运行 KohakuTerrarium 的电脑上打开这个浏览器的窗口。登录后把窗口关掉；这段时间生物暂时不能用浏览器。网站有“保持登录”时请勾选：只保留到浏览器关闭为止的登录，会随着窗口结束。
+- **清空**会忘记所有登录，以及网站存在那里的所有数据。
+
+这不是你自己的浏览器：KohakuTerrarium 不会从你的浏览器复制登录，也不会关闭它。启用账户时，每个账户有自己的 profile。
+
+生物用 `fresh: true` 要求时，会有自己的浏览器，每次启动都是空的。共用的浏览器无法遵守它的规则时也一样：设了与浏览器本身或主机有关的 option、它的 sandbox 限制了网络，或它不能使用主机资源（见下文「多用户主机」）。
+
+## 个别生物
+
+不论设置怎么写，个别生物都可以有浏览器。由 option `use` 决定：`settings`（默认）跟着开关走，`on` 与 `off` 则不受影响。在生物的配置里写上这个插件，或为它打开插件，也算 `on`。
 
 ### 在配置中
 
@@ -58,7 +71,7 @@ plugins:
 
 每只生物都能发现这个插件，所以可以在运行中的会话里打开它：在聊天里输入 `/plugin enable browser`，或者使用网页 UI 里会话的 **设置 → 工具与插件**，那里也能编辑它的 options。修改后的 options 从下一次浏览器调用开始生效：当前浏览器关闭，等旧浏览器关闭完成后，再用新 options 启动一个新的（同一个 profile 上绝不会同时跑两个浏览器，见下文“浏览器保留什么，何时重来”）。插件停用期间修改的 options 会被保留，等重新启用后才生效；在此之间不会启动任何浏览器。
 
-停用插件会立即开始关闭浏览器，工具也会从生物上消失；重新启用后，下一次调用会在旧浏览器关闭之后启动一个全新的浏览器（标签页、cookie、登录都不会保留）。
+停用插件会立即开始关闭浏览器，工具也会从生物上消失；重新启用后，下一次调用会在旧浏览器关闭之后再启动。标签页不会保留；共用浏览器里的登录会留着。
 
 ### 在 Python 中
 
@@ -163,7 +176,7 @@ ref 只对模型最后一次看到的页面有效。每次批量操作前，会�
 
 ### 浏览器保留什么，何时重来
 
-浏览器在第一次浏览器调用时启动（`action` 为 `list` 的 `browser_tabs` 不会启动它）。闲置超过 `idle_close_s`、崩溃，或执行 `close_browser` 时，它会关闭；不再响应的浏览器会连同它启动的所有进程一起被强制结束。下一次调用会启动一个新的，并说明状态已丢失。除非设置了 `profile_dir`，新浏览器用的都是一次性 profile，所以登录状态不会跨重启保留。
+浏览器在第一次浏览器调用时启动（`action` 为 `list` 的 `browser_tabs` 不会启动它）。闲置超过 `idle_close_s`、崩溃，或执行 `close_browser` 时，它会关闭；不再响应的浏览器会连同它启动的所有进程一起被强制结束。下一次调用会启动一个新的，并说明状态已丢失；共用浏览器里的登录会留着。最后一只生物离开后，共用的浏览器就会关闭。生物自己的浏览器除非设置了 `profile_dir`，用的都是一次性 profile，所以登录状态不会跨重启保留。
 
 设置了 `profile_dir` 时，只有当本进程中曾在这个 profile 上运行的每个浏览器都已确认退出（它启动时的那些进程都已结束，或它自己的关闭流程已完成），才会启动新浏览器；Playwright 的驱动进程正常退出（它会先结束自己启动的浏览器）也算已确认。启动到一半失败或超时的浏览器同样适用：失败的启动会关闭它已启动的部分，关不掉就强制结束。被强制结束的浏览器通常很快就会退出。如果 5 秒内无法确认它已退出，这次调用会失败，并给出指明该 profile 的错误，而不是在上面再启动第二个浏览器（同一个 profile 上的两个 Chromium 进程会损坏它）；之后的调用会再试一次。这适用于会话内的重启、修改 options，以及停用后再启用插件。它只了解本进程启动的浏览器。一次性 profile 不需要等待。
 
@@ -190,11 +203,13 @@ ref 只对模型最后一次看到的页面有效。每次批量操作前，会�
 
 | Option | 类型 | 默认 | 用途 |
 |---|---|---|---|
+| `use` | `settings`、`on`、`off` | `settings` | 这只生物有没有浏览器：跟着**设置 > 电脑和浏览器**、一定有，或一定没有。 |
+| `fresh` | bool | `false` | 使用自己的浏览器，每次启动都是空的，没有保留的登录。 |
 | `headless` | bool | `true` | 不显示窗口运行。设为 `false` 可以看着浏览器干活。 |
 | `channel` | string | 无 | 使用已安装的浏览器 channel，例如 `chrome` 或 `msedge`。 |
 | `executable_path` | string | 无 | 要运行的 Chromium 系浏览器的路径。 |
 | `viewport` | `"WIDTHxHEIGHT"` 或 `[w, h]` | `1280x800` | 页面尺寸（CSS 像素）；宽 320–7680，高 200–4320。 |
-| `profile_dir` | string | 无 | 持久 profile 目录。不设时每次启动都用全新的一次性 profile。 |
+| `profile_dir` | string | 无 | 只给这只生物用的 profile 目录。不设时用共用的那一份。 |
 | `allow_hosts` | list | `[]` | 非空时，页面只能访问这些主机。 |
 | `block_hosts` | list | `[]` | 页面永远不能访问的主机。先于 `allow_hosts` 检查。 |
 | `allow_loopback` | bool | `true` | 允许 `localhost` 及其他回环地址（本地开发服务器）。 |
@@ -321,7 +336,7 @@ origin 由协议、主机和可选的端口组成，例如 `https://staging.exam
 
 ## 多用户主机
 
-在启用了用户账户的服务器上，只有管理员的引擎可以使用主机资源。对其他所有用户（以及匿名槽位），浏览器只能以 headless 方式、用一次性 profile、自带的 Chromium 访问公网地址（不论 `allow_loopback` 与 `allow_private` 怎么写），且不能使用密钥。如果生物的 options 要求更多（`headless: false`、`profile_dir`、`executable_path`、`channel` 或 `secrets`），每次浏览器调用都会在启动任何浏览器之前报错，并列出被拒绝的 options。这样的生物绝不会退而使用已安装的 Chrome 或 Edge：没有自带的 Chromium 时，报错会提示运行 `playwright install chromium`；限制生效前已启动的浏览器会在下一次调用时被关闭。单用户主机、`kt run` 和 CLI 不受此限制。
+在启用了用户账户的服务器上，只有管理员的引擎可以使用主机资源。对其他所有用户（以及匿名槽位），浏览器只能以 headless 方式、用一次性 profile、自带的 Chromium 访问公网地址（不论 `allow_loopback` 与 `allow_private` 怎么写），且不能使用密钥。如果生物的 options 要求更多（`headless: false`、`profile_dir`、`executable_path`、`channel` 或 `secrets`），每次浏览器调用都会在启动任何浏览器之前报错，并列出被拒绝的 options。这样的生物绝不会退而使用已安装的 Chrome 或 Edge：没有自带的 Chromium 时，报错会说明在哪里获取；限制生效前已启动的浏览器会在下一次调用时被关闭。单用户主机、`kt run` 和 CLI 不受此限制。
 
 ## 在你自己的工具或代码里使用浏览器
 
@@ -385,8 +400,9 @@ kt run examples/agent-apps/web_tester --llm <model>
 
 ## 疑难排解
 
-- **"the browser tools need Playwright, which is not installed"。** 安装 extra：`pip install "kohakuterrarium[browser-use]"`，然后运行 `playwright install chromium`。
-- **"no usable Chromium was found"。** 运行 `playwright install chromium`，或者用 `executable_path` 或 `channel` 指向一个已安装的 Chromium 系浏览器。
+- **"the browser tools need Playwright" 或 "no usable Chromium was found"。** 按下**设置 > 电脑和浏览器**里的按钮，或者用 `executable_path` 或 `channel` 指向一个已安装的 Chromium 系浏览器。
+- **"the user is signing in to websites in the browser right now"。** **登录网站**打开的窗口还开着。关掉它，或在页面上按**好了**。
+- **"a browser window with the kept logins is still open on this computer"。** 先关掉那个窗口；两个浏览器用同一份 profile 会损坏它。
 - **"the browser needs the Proactor event loop on Windows"。** Playwright 以子进程方式启动它的驱动，而只有 Proactor 事件循环支持子进程。进程里有东西换成了 selector 循环：最常见的是带 `--reload` 启动的服务器（在 Windows 上，uvicorn 会让重载后的应用跑在 selector 循环上），或者设置了 `WindowsSelectorEventLoopPolicy` 的代码。去掉 `--reload` 启动服务器，或移除那个 policy。
 - **导航被拦截。** 报错会写明 URL 和原因。要访问自己的 KohakuTerrarium 服务器请设 `allow_host_api: true`；主机不在 `allow_hosts` 里就把它加进去；也检查一下 sandbox 的 `network_allowlist`。链路本地地址无法放行。
 - **每次调用都是 "dialog pending"。** 有一个 `confirm` 或 `prompt` 对话框开着。在 `browser_act` 里用 `dialog` 动作回答它（`accept` 为 true 或 false，prompt 用 `text`）。

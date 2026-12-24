@@ -44,10 +44,7 @@ from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
-GET_IT = (
-    "the user can get one with the button in Settings > Computer and browser, "
-    "or with `kt browser setup`"
-)
+GET_IT = "the user can get one with the button in Settings > Computer and browser"
 CLEANUP_TIMEOUT_S = 10.0
 ABANDON_TIMEOUT_S = 60.0
 PROCESS_READ_TIMEOUT_S = 5.0

@@ -21,6 +21,7 @@ SNAPSHOT_CHARS_RANGE = (1000, 1_000_000)
 
 # What a browser is started with, so that one of its own is needed to differ.
 OWN_BROWSER = (
+    "headless",
     "channel",
     "executable_path",
     "profile_dir",
