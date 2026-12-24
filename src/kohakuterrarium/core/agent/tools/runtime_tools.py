@@ -91,6 +91,8 @@ class AgentRuntimeToolsMixin:
         usage = getattr(controller, "_last_usage", {})
         if not usage:
             return
+        if getattr(self, "_termination_checker", None):
+            self._termination_checker.count_tokens(usage)
         ledger = ledger_for(self)
         cost = ledger.add(usage, getattr(self, "llm", None))
         self.output_router.notify_activity(

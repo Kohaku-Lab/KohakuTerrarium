@@ -108,7 +108,9 @@ class TurnCapture(BaseOutputModule):
 
     def _record(self, activity: Activity) -> None:
         self.activities.append(activity)
-        if activity.kind in _ERROR_KINDS and self.error is None:
+        # A creature that reached one of its limits has given this answer all the same.
+        ended = activity.metadata.get("creature_ended")
+        if activity.kind in _ERROR_KINDS and self.error is None and not ended:
             self.error = activity.detail or activity.kind
             self.stopped = bool(activity.metadata.get("stopped"))
         if self._queue is not None:

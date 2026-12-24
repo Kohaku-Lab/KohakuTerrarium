@@ -24,6 +24,7 @@ from kohakuterrarium.core.agent.tools.gate import AgentToolGateMixin
 from kohakuterrarium.core.agent.tools.plugin_tools import AgentPluginToolsMixin
 from kohakuterrarium.core.agent.turn.budget_recovery import attach_recovery_hooks
 from kohakuterrarium.core.agent.turn.call_ends import AgentCallEndsMixin
+from kohakuterrarium.core.agent.turn.ending import AgentEndingMixin
 from kohakuterrarium.core.agent.turn.drive import AgentDriveMixin
 from kohakuterrarium.core.agent.turn.event_loop import AgentEventLoopMixin
 from kohakuterrarium.core.agent.turn.handlers import AgentHandlersMixin
@@ -65,6 +66,7 @@ class Agent(
     AgentWaitingMixin,
     AgentHandlersMixin,
     AgentCallEndsMixin,
+    AgentEndingMixin,
     AgentMessagesMixin,
     AgentModelMixin,
     AgentCompactMixin,

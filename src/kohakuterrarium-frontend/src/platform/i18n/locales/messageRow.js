@@ -80,6 +80,13 @@ export default {
     "chat.row.stopped": "Stopped",
     "chat.row.error": "Error",
     "chat.stopped.repeat_refused": "The same call was refused {count} times ({tool})",
+    "chat.stopped.max_turns": "The creature has ended: it reached its limit of {count} turns",
+    "chat.stopped.max_tokens": "The creature has ended: it reached its limit of {limit} tokens",
+    "chat.stopped.max_duration":
+      "The creature has ended: it reached its limit of {seconds} seconds of work",
+    "chat.stopped.idle_timeout": "The creature has ended: nothing happened for {seconds} seconds",
+    "chat.stopped.keyword": "The creature has ended: it said “{keyword}”",
+    "chat.stopped.max_iterations": "The creature has ended: its budget of model calls is used up",
   },
   "zh-TW": {
     "chat.noModel.title": "還沒有連接模型",
@@ -155,6 +162,12 @@ export default {
     "chat.row.stopped": "已停止",
     "chat.row.error": "錯誤",
     "chat.stopped.repeat_refused": "同一個呼叫被拒絕了 {count} 次（{tool}）",
+    "chat.stopped.max_turns": "生物已結束：到了 {count} 個回合的上限",
+    "chat.stopped.max_tokens": "生物已結束：到了 {limit} 個 token 的上限",
+    "chat.stopped.max_duration": "生物已結束：到了工作 {seconds} 秒的上限",
+    "chat.stopped.idle_timeout": "生物已結束：{seconds} 秒內沒有任何事發生",
+    "chat.stopped.keyword": "生物已結束：它說了「{keyword}」",
+    "chat.stopped.max_iterations": "生物已結束：模型呼叫的預算用完了",
   },
   "zh-CN": {
     "chat.noModel.title": "还没有连接模型",
@@ -229,6 +242,12 @@ export default {
     "chat.row.stopped": "已停止",
     "chat.row.error": "错误",
     "chat.stopped.repeat_refused": "同一个调用被拒绝了 {count} 次（{tool}）",
+    "chat.stopped.max_turns": "生物已结束：到了 {count} 个回合的上限",
+    "chat.stopped.max_tokens": "生物已结束：到了 {limit} 个 token 的上限",
+    "chat.stopped.max_duration": "生物已结束：到了工作 {seconds} 秒的上限",
+    "chat.stopped.idle_timeout": "生物已结束：{seconds} 秒内没有任何事发生",
+    "chat.stopped.keyword": "生物已结束：它说了“{keyword}”",
+    "chat.stopped.max_iterations": "生物已结束：模型调用的预算用完了",
   },
   ja: {
     "chat.noModel.title": "モデルがつながっていません",
@@ -308,6 +327,14 @@ export default {
     "chat.row.stopped": "停止しました",
     "chat.row.error": "エラー",
     "chat.stopped.repeat_refused": "同じ呼び出しが {count} 回拒否されました（{tool}）",
+    "chat.stopped.max_turns": "クリーチャーは終了しました：{count} ターンの上限に達しました",
+    "chat.stopped.max_tokens": "クリーチャーは終了しました：{limit} トークンの上限に達しました",
+    "chat.stopped.max_duration":
+      "クリーチャーは終了しました：作業時間の上限 {seconds} 秒に達しました",
+    "chat.stopped.idle_timeout": "クリーチャーは終了しました：{seconds} 秒間何も起きませんでした",
+    "chat.stopped.keyword": "クリーチャーは終了しました：「{keyword}」と言いました",
+    "chat.stopped.max_iterations":
+      "クリーチャーは終了しました：モデル呼び出しの予算を使い切りました",
   },
   ko: {
     "chat.noModel.title": "연결된 모델이 없습니다",
@@ -386,6 +413,13 @@ export default {
     "chat.row.stopped": "중지됨",
     "chat.row.error": "오류",
     "chat.stopped.repeat_refused": "같은 호출이 {count}번 거부되었습니다({tool})",
+    "chat.stopped.max_turns": "크리처가 종료되었습니다: 턴 상한 {count}에 도달했습니다",
+    "chat.stopped.max_tokens": "크리처가 종료되었습니다: 토큰 상한 {limit}에 도달했습니다",
+    "chat.stopped.max_duration":
+      "크리처가 종료되었습니다: 작업 시간 상한 {seconds}초에 도달했습니다",
+    "chat.stopped.idle_timeout": "크리처가 종료되었습니다: {seconds}초 동안 아무 일도 없었습니다",
+    "chat.stopped.keyword": "크리처가 종료되었습니다: “{keyword}”라고 말했습니다",
+    "chat.stopped.max_iterations": "크리처가 종료되었습니다: 모델 호출 예산을 다 썼습니다",
   },
   de: {
     "chat.noModel.title": "Kein Modell ist verbunden",
@@ -471,5 +505,14 @@ export default {
     "chat.row.stopped": "Gestoppt",
     "chat.row.error": "Fehler",
     "chat.stopped.repeat_refused": "Derselbe Aufruf wurde {count}-mal abgelehnt ({tool})",
+    "chat.stopped.max_turns": "Die Kreatur ist beendet: Grenze von {count} Runden erreicht",
+    "chat.stopped.max_tokens": "Die Kreatur ist beendet: Grenze von {limit} Token erreicht",
+    "chat.stopped.max_duration":
+      "Die Kreatur ist beendet: Grenze von {seconds} Sekunden Arbeit erreicht",
+    "chat.stopped.idle_timeout":
+      "Die Kreatur ist beendet: {seconds} Sekunden lang ist nichts geschehen",
+    "chat.stopped.keyword": "Die Kreatur ist beendet: Sie sagte „{keyword}“",
+    "chat.stopped.max_iterations":
+      "Die Kreatur ist beendet: Ihr Budget an Modellaufrufen ist verbraucht",
   },
 }

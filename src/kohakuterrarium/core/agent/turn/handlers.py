@@ -22,7 +22,6 @@ from kohakuterrarium.core.tools.dispatch import (
     tool_background_handle,
 )
 from kohakuterrarium.core.jobs.backgroundify import BackgroundifyHandle, backgroundify
-from kohakuterrarium.core.budget import BudgetExhausted
 from kohakuterrarium.core.controller.controller import Controller
 from kohakuterrarium.core.event_inbox import (
     EventEnvelope,
@@ -272,6 +271,9 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
                 break
 
             if await self._stopped_by_plugin(controller):
+                break
+
+            if self._tokens_used_up():
                 break
 
             self._reset_output_state()
@@ -641,55 +643,6 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
                 "model": _provider_model(provider),
             },
         )
-
-    def _check_termination(self, round_text: list[str]) -> bool:
-        """Check if termination conditions are met. Returns True to stop.
-
-        Consumes one slot from the shared :class:`IterationBudget` per
-        parent turn. When the counter hits zero the
-        ``BudgetExhausted`` raised by ``budget.consume`` is translated
-        into a termination with reason ``"Iteration budget exhausted"``
-        so the outer run-loop exits cleanly.
-        """
-        if not self._termination_checker:
-            budget = getattr(self, "iteration_budget", None)
-            if budget is None:
-                return False
-        else:
-            self._termination_checker.record_turn()
-            budget = getattr(self, "iteration_budget", None)
-
-        budget_exhausted = False
-        if budget is not None:
-            try:
-                budget.consume(1)
-            except BudgetExhausted as exc:
-                logger.info(
-                    "Agent terminated: iteration budget exhausted",
-                    budget_total=budget.total,
-                    agent_name=self.config.name,
-                )
-                if self._termination_checker is not None:
-                    self._termination_checker.force_terminate(
-                        f"Iteration budget exhausted ({exc})"
-                    )
-                budget_exhausted = True
-                self._running = False
-                return True
-
-        if self._termination_checker is None:
-            return budget_exhausted
-
-        last_output = "".join(round_text)
-        if self._termination_checker.should_terminate(last_output=last_output):
-            logger.info(
-                "Agent terminated",
-                reason=self._termination_checker.reason,
-                turns=self._termination_checker.turn_count,
-            )
-            self._running = False
-            return True
-        return False
 
     async def _collect_and_push_feedback(
         self,
