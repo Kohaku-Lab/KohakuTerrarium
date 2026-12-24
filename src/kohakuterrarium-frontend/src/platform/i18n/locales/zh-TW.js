@@ -660,9 +660,6 @@ export default {
   "chat.queueEdit": "編輯排隊中的訊息",
   "chat.queueCancel": "取消排隊中的訊息",
 
-  "chat.cumulativeInputTokens": "累計輸入 Token",
-  "chat.cachedInputTokens": "快取輸入 Token",
-  "chat.cumulativeOutputTokens": "累計輸出 Token",
   "chat.contextTitle": "上下文：{current} / {limit}",
 
   "modelSwitcher.metadataUnconfirmed": "模型已切換，但無法確認更新後的設定：{message}",

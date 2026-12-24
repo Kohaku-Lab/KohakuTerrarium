@@ -76,6 +76,8 @@ class BaseEmbedder(ABC):
 
     dimensions: int = 0
     model_name: str = ""
+    # Tokens a service counted and nobody has recorded yet.
+    unrecorded: int = 0
 
     @property
     def identity(self) -> str:
@@ -186,7 +188,7 @@ class APIEmbedder(BaseEmbedder):
             headers={"Authorization": f"Bearer {api_key}"},
             timeout=30.0,
         )
-        self._service = _host_of(base_url)
+        self._service = self.provider_name = _host_of(base_url)
         self._model = self.model_name = model
         self.dimensions = dimensions or 1536
         self._request_dims = dimensions
@@ -203,7 +205,9 @@ class APIEmbedder(BaseEmbedder):
             resp = self._client.post("/embeddings", json=body)
             resp.raise_for_status()
         try:
-            rows = sorted(resp.json()["data"], key=lambda row: row["index"])
+            answer = resp.json()
+            self.unrecorded += _tokens_of(answer)
+            rows = sorted(answer["data"], key=lambda row: row["index"])
             vecs = [row["embedding"] for row in rows]
         except (ValueError, KeyError, TypeError) as exc:
             raise EmbeddingRefusedError(Refusal("address", self._service)) from exc
@@ -212,6 +216,14 @@ class APIEmbedder(BaseEmbedder):
         if self.dimensions == 0:
             self.dimensions = result.shape[1]
         return result
+
+
+def _tokens_of(answer: Any) -> int:
+    """The tokens an answer of an embeddings endpoint says it took."""
+    usage = answer.get("usage") if isinstance(answer, dict) else None
+    usage = usage if isinstance(usage, dict) else {}
+    count = usage.get("prompt_tokens") or usage.get("total_tokens")
+    return count if type(count) is int and count > 0 else 0
 
 
 class NullEmbedder(BaseEmbedder):
@@ -311,16 +323,21 @@ def list_embedding_presets() -> dict[str, dict[str, dict[str, Any]]]:
 def session_embedding(store: Any, config: Any = None) -> dict[str, Any]:
     """The embedding settings a session is searched with.
 
-    Those its vectors were made with come before those of the creature's config.
+    Those its vectors were made with come before those of the creature's config,
+    which adds the key that no session keeps.
     """
+    own = history_embedding(config)
     try:
         saved = store.state.get("embedding_config")
     except Exception as e:
         logger.warning("Saved embedding settings unreadable", error=str(e))
         saved = None
-    if isinstance(saved, dict):
-        return saved
-    return history_embedding(config) or {"provider": "auto"}
+    if not isinstance(saved, dict):
+        return own or {"provider": "auto"}
+    service = ("provider", "base_url")
+    if own and "api_key" in own and all(own.get(n) == saved.get(n) for n in service):
+        return {"api_key": own["api_key"], **saved}
+    return saved
 
 
 def configured_model(config: Any) -> str:

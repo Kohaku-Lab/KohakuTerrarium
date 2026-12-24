@@ -88,7 +88,7 @@
           <button v-for="ht in topSpenders" :key="ht.turn_index" class="text-left flex items-center gap-2 kt-text-body -mx-2 px-2 py-1.5 rounded hover:bg-warm-200/60 dark:hover:bg-warm-800" @click="openTurn(ht.turn_index)">
             <span class="font-mono text-warm-500 w-12 shrink-0">#{{ ht.turn_index }}</span>
             <span class="flex-1 min-w-0 text-warm-700 dark:text-warm-300">{{ ht.cost_usd != null ? `$${Number(ht.cost_usd).toFixed(3)}` : t("sessionViewer.tokens.count", { n: formatTokens((Number(ht.tokens_in) || 0) + (Number(ht.tokens_out) || 0)) }) }}</span>
-            <span class="font-mono text-warm-400 shrink-0 kt-text-caption">{{ t("sessionViewer.tokens.inOutCached", { in: formatTokens(ht.tokens_in), out: formatTokens(ht.tokens_out), cached: formatTokens(ht.tokens_cached || 0) }) }}</span>
+            <span class="font-mono text-warm-400 shrink-0 kt-text-caption">{{ tokensOf(ht) }}</span>
           </button>
         </div>
       </div>
@@ -101,13 +101,17 @@ import { computed, h, ref, watch } from "vue"
 import { useRoute, useRouter } from "vue-router"
 
 import { useSessionDetailStore } from "@/features/history/store/sessionDetail"
+import { formatTokens } from "@/design/format/usage"
 import { useTurnRollupStore } from "@/features/chat/store/turnRollup"
 import { costIn, hasCost, sumCosts } from "@/platform/cost/cost"
 import CostAmount from "@/platform/cost/CostAmount.vue"
 import CostShort from "@/platform/cost/CostShort.vue"
+import { useTokenWords } from "@/platform/cost/tokenWords"
 import { useI18n } from "@/platform/i18n/i18n"
 
 const { t } = useI18n()
+const tokenWords = useTokenWords()
+const tokensOf = (turn) => tokenWords({ in: turn.tokens_in, cached: turn.tokens_cached, out: turn.tokens_out })
 const detail = useSessionDetailStore()
 const rollup = useTurnRollupStore()
 const router = useRouter()
@@ -167,16 +171,9 @@ const kindText = (kind) => (KINDS[kind] ? t(KINDS[kind]) : kind)
 function tooltipFor(turn) {
   const parts = [`#${turn.turn_index}`]
   if (turn.cost_usd != null) parts.push(`$${Number(turn.cost_usd).toFixed(3)}`)
-  parts.push(t("sessionViewer.tokens.inOutCached", { in: turn.tokens_in || 0, out: turn.tokens_out || 0, cached: turn.tokens_cached || 0 }))
+  parts.push(tokensOf(turn))
   if (turn.breakdown?.length) parts.push(t("sessionViewer.cost.nAgents", { n: turn.breakdown.length }))
   return parts.join("  ·  ")
-}
-
-function formatTokens(n) {
-  const v = Number(n || 0)
-  if (v >= 1_000_000) return `${(v / 1_000_000).toFixed(1)}M`
-  if (v >= 1_000) return `${(v / 1_000).toFixed(1)}k`
-  return String(v)
 }
 
 function toggleTurn(ti) {

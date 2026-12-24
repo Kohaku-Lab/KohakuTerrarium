@@ -41,6 +41,7 @@
 import { ElMessageBox } from "element-plus"
 import { computed, ref, watch } from "vue"
 
+import { formatTokens } from "@/design/format/usage"
 import { useNarrow } from "@/design/split/useNarrow"
 import { useDensity } from "@/platform/device/useDensity"
 import { gemsAPI } from "@/features/gems/api"
@@ -62,7 +63,7 @@ import { useLocaleStore } from "@/platform/i18n/locale"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { filesAPI } from "@/platform/api/api"
 import { costIn } from "@/platform/cost/cost"
-import { shortCount, useCostWords } from "@/platform/cost/costWords"
+import { useCostWords } from "@/platform/cost/costWords"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { saveBlob } from "@/platform/clipboard/clipboardMedia"
@@ -116,7 +117,7 @@ const stateText = computed(() => {
 
 const costWords = useCostWords()
 const cost = computed(() => costWords(costIn(used.value, used.value.tokens), 2))
-const usedText = computed(() => t("gems.page.used", { days: used.value.days, tokens: shortCount(used.value.tokens), cost: cost.value.main.text }))
+const usedText = computed(() => t("gems.page.used", { days: used.value.days, tokens: formatTokens(used.value.tokens), cost: cost.value.main.text }))
 const costNotes = computed(() => cost.value.notes.map((one) => one.text).join(" · ") || undefined)
 
 watch(gone, () => emit("gone"))

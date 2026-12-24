@@ -1021,9 +1021,6 @@ export default {
     `${count} ${count === 1 ? "Werkzeugaufruf" : "Werkzeugaufrufe"}`,
   "chat.toolBatchExpand": "Werkzeugaufrufe ausklappen",
   "chat.toolBatchCollapse": "Werkzeugaufrufe einklappen",
-  "chat.cumulativeInputTokens": "Eingabe-Token insgesamt",
-  "chat.cachedInputTokens": "Eingabe-Token aus dem Cache",
-  "chat.cumulativeOutputTokens": "Ausgabe-Token insgesamt",
   "chat.contextTitle": "Kontext: {current} / {limit}",
 
   "chat.inlineUi.firstRows": "Die ersten {n} von {total} Zeilen",

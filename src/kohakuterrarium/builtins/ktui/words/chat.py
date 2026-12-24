@@ -672,6 +672,20 @@ WORDS = {
         "구독에 포함됨({shown})",
         "Teil deines Abos ({shown})",
     ),
+    "price unknown for {n} picture or video": (
+        "{n} 個圖片或影片的價格不明",
+        "{n} 个图片或视频的价格未知",
+        "画像か動画 {n} 件の価格は不明",
+        "이미지나 동영상 {n}개의 가격을 알 수 없음",
+        "Preis für {n} Bild oder Video unbekannt",
+    ),
+    "price unknown for {n} pictures and videos": (
+        "{n} 個圖片和影片的價格不明",
+        "{n} 个图片和视频的价格未知",
+        "画像と動画 {n} 件の価格は不明",
+        "이미지와 동영상 {n}개의 가격을 알 수 없음",
+        "Preis für {n} Bilder und Videos unbekannt",
+    ),
     "price unknown for {count} tokens": (
         "{count} 個 token 的價格不明",
         "{count} 个 token 的价格未知",

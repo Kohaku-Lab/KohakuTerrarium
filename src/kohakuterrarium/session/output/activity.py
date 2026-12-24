@@ -26,6 +26,8 @@ logger = get_logger(__name__)
 
 # How a record names the model that was asked.
 _MODEL = ("llm_name", "model")
+# What it made, too: the size of its pictures or its video.
+_MADE = (*_MODEL, "size")
 
 
 class SessionActivityMixin:
@@ -222,7 +224,7 @@ class SessionActivityMixin:
             {
                 "name": _subagent_name(name, metadata),
                 "job_id": metadata.get("job_id", ""),
-                **{key: metadata[key] for key in _MODEL if metadata.get(key)},
+                **{key: metadata[key] for key in _MADE if metadata.get(key)},
                 **_token_metadata(metadata),
             },
         )

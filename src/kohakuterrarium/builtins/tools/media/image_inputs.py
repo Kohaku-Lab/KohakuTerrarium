@@ -25,6 +25,20 @@ class ImageInputError(ValueError):
     """An input image that cannot be sent; the message is for the model."""
 
 
+def size_of(parts: Iterable[Any]) -> str:
+    """The pixels of the first inline picture, as "1024x1536"; empty when unreadable."""
+    for part in parts:
+        head, _, encoded = getattr(part, "url", "").partition(";base64,")
+        if not head.startswith("data:image/"):
+            continue
+        try:
+            with Image.open(io.BytesIO(base64.b64decode(encoded))) as picture:
+                return "{}x{}".format(*picture.size)
+        except (OSError, ValueError, Image.DecompressionBombError):
+            return ""
+    return ""
+
+
 def file_digest(path: Path) -> str:
     """The content hash of a local image, empty when it cannot be read."""
     try:

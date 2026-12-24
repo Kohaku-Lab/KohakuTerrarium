@@ -4,7 +4,7 @@ from collections.abc import Callable
 from datetime import datetime
 from typing import Any
 
-from kohakuterrarium.llm.cost import provider_of
+from kohakuterrarium.llm.cost import is_covered, made_media, provider_of
 from kohakuterrarium.studio.usage.plans import Plan
 from kohakuterrarium.studio.usage.recorded import Used
 from kohakuterrarium.studio.usage.spent import Session, Spent, Sum, start_of_day
@@ -14,17 +14,26 @@ MOST_DAYS = 366
 LISTED = 8
 TITLE = 50
 _HEAD = (
-    "Tokens the sessions of this KT recorded, with sub-agents, compaction, session "
-    "summaries and web searches by a model. Money is worked out from list prices; what "
-    "the provider bills is what counts. Not in it: pictures, videos, embeddings by an "
-    "API, and answers cut off before the provider told their tokens."
+    "What the sessions of this KT recorded, with sub-agents, compaction, session "
+    "summaries, web searches by a model, pictures, videos and embeddings by an API. "
+    "Money is worked out from list prices; what the provider bills is what counts. Not "
+    "in it: answers cut off before the provider told their tokens."
 )
 _WHAT = {
     "": "answers",
     "compaction": "compaction",
     "session_summary": "session summaries",
     "web_search": "web search",
+    "embedding": "embeddings for the history search",
+    "image_gen": "pictures",
+    "grok_image_gen": "pictures",
+    "video_gen": "videos",
 }
+# A number of the cost, and its words for one and for several.
+_MADE = (
+    ("pictures", "1 picture", "{n} pictures"),
+    ("videos", "1 video", "{n} videos"),
+)
 Say = Callable[..., str]
 
 
@@ -50,11 +59,15 @@ def money(cost: dict[str, float], say: Say = in_english) -> str:
     if by_api := cost["covered_usd"]:
         usd = _dollars(by_api, say)
         parts.append(say("covered by a subscription ({usd} if paid by API)", usd=usd))
-    elif cost["covered_tokens"]:
+    elif is_covered(cost):
         parts.append(say("covered by a subscription"))
     if cost["unpriced_tokens"]:
         tokens = count(cost["unpriced_tokens"])
         parts.append(say("no price known for {n} tokens", n=tokens))
+    if unpriced := cost["unpriced_media"]:
+        one = "no price known for 1 picture or video"
+        several = "no price known for {n} pictures and videos"
+        parts.append(say(one if unpriced == 1 else several, n=f"{unpriced:.0f}"))
     return " + ".join(parts) or _dollars(0, say)
 
 
@@ -72,18 +85,26 @@ def count(tokens: float) -> str:
 
 
 def said(used: Sum, say: Say = in_english) -> str:
-    """Tokens in and out, and what they cost."""
-    if not used.tokens:
-        return say("nothing")
+    """Tokens in and out, the pictures and videos, and what it all cost."""
     values = {
         "sent": count(used.tokens_in),
         "cached": count(used.cached),
         "got": count(used.tokens_out),
-        "money": money(used.cost, say),
     }
+    parts = []
     if used.cached:
-        return say("{sent} in ({cached} of it cached), {got} out: {money}", **values)
-    return say("{sent} in, {got} out: {money}", **values)
+        parts.append(say("{sent} in ({cached} of it cached), {got} out", **values))
+    elif used.tokens:
+        parts.append(say("{sent} in, {got} out", **values))
+    for kind, one, several in _MADE:
+        if n := used.cost[kind]:
+            parts.append(say(one if n == 1 else several, n=f"{n:.0f}"))
+    if not parts:
+        return say("nothing")
+    what = parts[0]
+    for more in parts[1:]:
+        what = say("{used}, {more}", used=what, more=more)
+    return say("{used}: {money}", used=what, money=money(used.cost, say))
 
 
 def report(
@@ -108,6 +129,7 @@ def report(
             ("By session:", _session),
         ):
             lines += _table(found, title, key, say)
+        lines += _media(found, say)
     return "\n".join(lines + _plans(plans, found, say))
 
 
@@ -141,6 +163,19 @@ def _table(
     return lines
 
 
+def _media(found: Spent, say: Say) -> list[str]:
+    """Pictures and videos by model and size; nothing when none were made."""
+    rows = [one for one in found.rows if made_media(one[1].costs)]
+    if not rows:
+        return []
+    title = "Pictures and videos, by model and size:"
+    return _table(Spent(found.since, rows), title, _model_and_size, say)
+
+
+def _model_and_size(_: Session, used: Used) -> str:
+    return ", ".join(filter(None, (used.model, used.size)))
+
+
 def _days(found: Spent, say: Say) -> list[str]:
     sums = found.by(lambda _, used: datetime.fromtimestamp(used.at).date())
     lines = [
@@ -164,9 +199,7 @@ def _plans(plans: list[Plan], found: Spent, say: Say) -> list[str]:
         told = left or say("the provider gave no figures now")
         lines.append(f"- {plan.provider}: {told}")
     covered = {
-        provider_of(used.model)
-        for _, used in found.rows
-        if used.costs["covered_tokens"]
+        provider_of(used.model) for _, used in found.rows if is_covered(used.costs)
     }
     known = {plan.provider for plan in plans}
     unseen = "KT cannot see what is left; the provider's own app or page shows it"

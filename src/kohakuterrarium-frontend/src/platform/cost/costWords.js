@@ -1,22 +1,19 @@
-/** The words for a cost: the amount to pay, what a subscription pays, and what has no known price. */
+/** The words for a cost: the amount to pay, what was made, what a subscription pays, and what has no known price. */
 
+import { formatTokens } from "@/design/format/usage"
 import { costParts } from "@/platform/cost/cost"
 import { useI18n } from "@/platform/i18n/i18n"
-
-/** A number of tokens in a short form, as in 1.2M. */
-export const shortCount = (n) =>
-  new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 }).format(n)
 
 /** A function from a cost to `{main: {kind, text}, notes: [{kind, text}]}`. */
 export function useCostWords() {
   const { t } = useI18n()
   return (cost, digits) => {
-    const say = ({ kind, usd, tokens }) => {
+    const say = ({ kind, usd, tokens, n }) => {
       const dollars = usd?.toFixed(digits)
       const text =
         kind === "amount"
           ? `$${dollars}`
-          : t(`cost.${kind}`, { usd: dollars, n: tokens && shortCount(tokens) })
+          : t(`cost.${kind}`, { usd: dollars, n: tokens ? formatTokens(tokens) : n })
       return { kind, text }
     }
     const { main, notes } = costParts(cost)

@@ -661,9 +661,6 @@ export default {
   "chat.queueEdit": "编辑排队中的消息",
   "chat.queueCancel": "取消排队中的消息",
 
-  "chat.cumulativeInputTokens": "累计输入 Token",
-  "chat.cachedInputTokens": "缓存输入 Token",
-  "chat.cumulativeOutputTokens": "累计输出 Token",
   "chat.contextTitle": "上下文：{current} / {limit}",
 
   "modelSwitcher.metadataUnconfirmed": "模型已切换，但无法确认更新后的配置：{message}",

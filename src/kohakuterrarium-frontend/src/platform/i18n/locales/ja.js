@@ -589,9 +589,6 @@ export default {
   "chat.toolBatchExpand": "ツールの呼び出しを開く",
   "chat.toolBatchCollapse": "ツールの呼び出しを折りたたむ",
 
-  "chat.cumulativeInputTokens": "累計入力トークン",
-  "chat.cachedInputTokens": "キャッシュ済み入力トークン",
-  "chat.cumulativeOutputTokens": "累計出力トークン",
   "chat.contextTitle": "コンテキスト: {current} / {limit}",
   "chat.skillInstructions": "スキルの指示",
 

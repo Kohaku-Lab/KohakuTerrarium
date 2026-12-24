@@ -1,22 +1,36 @@
-"""What tokens cost: one shape for a call, a turn, a sub-agent and a session.
+"""What tokens, pictures and videos cost: one shape for a call, a turn and a session.
 
-The shape has four numbers that add up over calls:
+The shape has numbers that add up over calls:
 
-- ``cost_usd``: what the tokens with a known price cost by API
+- ``cost_usd``: what everything with a known price cost by API
 - ``covered_usd``: the part of it that a subscription pays
 - ``covered_tokens``: tokens that a subscription pays, priced or not
 - ``unpriced_tokens``: tokens of models without a known price
+- ``pictures``, ``videos``: how many were made
+- ``covered_media``: pictures and videos that a subscription pays, priced or not
+- ``unpriced_media``: pictures and videos without a known price
 """
 
 from collections.abc import Mapping
 from datetime import datetime
 from typing import Any
 
+from kohakuterrarium.llm.media.made import Made
+from kohakuterrarium.llm.presets.media_prices import media_price_of
 from kohakuterrarium.llm.presets.prices import Rates, price_of
 from kohakuterrarium.llm.profiles.backends import is_subscription
 from kohakuterrarium.llm.profiles.types import model_identity_for
 
-COST_FIELDS = ("cost_usd", "covered_usd", "covered_tokens", "unpriced_tokens")
+COST_FIELDS = (
+    "cost_usd",
+    "covered_usd",
+    "covered_tokens",
+    "unpriced_tokens",
+    "pictures",
+    "videos",
+    "covered_media",
+    "unpriced_media",
+)
 _MILLION = 1_000_000
 
 
@@ -31,7 +45,7 @@ def _count(usage: Mapping[str, Any], *names: str) -> int:
 
 
 def no_cost() -> dict[str, float]:
-    """The shape before any token."""
+    """The shape before anything was used."""
     return dict.fromkeys(COST_FIELDS, 0)
 
 
@@ -40,6 +54,21 @@ def cost_fields(record: Mapping[str, Any]) -> dict[str, float]:
     if not any(record.get(name) is not None for name in COST_FIELDS):
         return {}
     return {name: _number(record.get(name)) for name in COST_FIELDS}
+
+
+def is_covered(cost: Mapping[str, float]) -> bool:
+    """Whether a subscription pays some of it."""
+    return bool(cost.get("covered_tokens") or cost.get("covered_media"))
+
+
+def is_unpriced(cost: Mapping[str, float]) -> bool:
+    """Whether some of it has no known price."""
+    return bool(cost.get("unpriced_tokens") or cost.get("unpriced_media"))
+
+
+def made_media(cost: Mapping[str, float]) -> bool:
+    """Whether pictures or videos are in it."""
+    return bool(cost.get("pictures") or cost.get("videos"))
 
 
 def add_cost(total: dict[str, Any], part: Mapping[str, Any]) -> None:
@@ -76,11 +105,27 @@ def _shape(
     usage: Mapping[str, Any], dollars: float | None, covered: bool
 ) -> dict[str, float]:
     tokens = _count(usage, "prompt_tokens") + _count(usage, "completion_tokens")
-    return {
+    return no_cost() | {
         "cost_usd": dollars or 0,
         "covered_usd": (dollars or 0) if covered else 0,
         "covered_tokens": tokens if covered else 0,
         "unpriced_tokens": tokens if dollars is None else 0,
+    }
+
+
+def media_cost(made: Made, provider: str) -> dict[str, float]:
+    """What pictures or videos cost; the dollars a service names itself are believed."""
+    covered, count = is_subscription(provider), made.pictures + made.videos
+    dollars, price = made.told_dollars, media_price_of(made.model)
+    if dollars is None and price is not None:
+        dollars = price.dollars(made.pictures, made.seconds, made.usage)
+    return no_cost() | {
+        "cost_usd": dollars or 0,
+        "covered_usd": (dollars or 0) if covered else 0,
+        "pictures": made.pictures,
+        "videos": made.videos,
+        "covered_media": count if covered else 0,
+        "unpriced_media": count if dollars is None else 0,
     }
 
 
@@ -153,6 +198,10 @@ __all__ = [
     "cost_fields",
     "estimated_cost",
     "identity",
+    "is_covered",
+    "is_unpriced",
+    "made_media",
+    "media_cost",
     "no_cost",
     "provider_of",
     "selector_of",

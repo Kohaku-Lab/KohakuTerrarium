@@ -687,9 +687,6 @@ export default {
   "chat.toolBatchHeader": ({ count }) => `${count} tool call${count === 1 ? "" : "s"}`,
   "chat.toolBatchExpand": "Expand tool calls",
   "chat.toolBatchCollapse": "Collapse tool calls",
-  "chat.cumulativeInputTokens": "Cumulative input tokens",
-  "chat.cachedInputTokens": "Cached input tokens",
-  "chat.cumulativeOutputTokens": "Cumulative output tokens",
   "chat.contextTitle": "Context: {current} / {limit}",
 
   "modelSwitcher.metadataUnconfirmed":

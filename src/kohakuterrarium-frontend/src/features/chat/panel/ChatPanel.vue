@@ -27,9 +27,7 @@
         </template>
         <template v-if="activeTokens > 0">
           <span class="i-carbon-meter text-amber" />
-          <span :title="t('chat.cumulativeInputTokens')">{{ t("common.in") }}: {{ formatTokens(activeUsage.prompt) }}</span>
-          <span v-if="activeUsage.cached > 0" class="text-aquamarine-shadow dark:text-aquamarine-light" :title="t('chat.cachedInputTokens')">({{ t("common.cached") }} {{ formatTokens(activeUsage.cached) }})</span>
-          <span :title="t('chat.cumulativeOutputTokens')">{{ t("common.out") }}: {{ formatTokens(activeUsage.completion) }}</span>
+          <span data-test="chat-tokens">{{ tokenWords({ in: activeUsage.prompt, cached: activeUsage.cached, out: activeUsage.completion }) }}</span>
         </template>
         <template v-if="viewModelInfo.compactThreshold > 0 && activeUsage.prompt > 0">
           <span class="text-warm-300 dark:text-warm-600">|</span>
@@ -64,6 +62,8 @@ import { useAwayMedia } from "@/features/session/model/files/awayMedia"
 import { creatureNameFor } from "@/features/session/model/creatureKeys"
 import { createBrowserMediaResolver, provideMediaResolver } from "@/features/chat/markdown/mediaResolver"
 import { useChatStore } from "@/features/chat/store/chat"
+import { formatTokens } from "@/design/format/usage"
+import { useTokenWords } from "@/platform/cost/tokenWords"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /** A saved conversation to read, with a tab for each creature and channel; the open session's is `ChatColumn`. */
@@ -78,6 +78,7 @@ const chat = injectedChat || useChatStore(props.instance?.id || props.instance?.
 provide("chatStore", chat)
 provideMediaResolver(createBrowserMediaResolver(() => ({ session: chat._instanceGraphId || chat._instanceId, creature: creatureNameFor(chat.activeTab, chat._rootSourceName) }), useAwayMedia()))
 const { t } = useI18n()
+const tokenWords = useTokenWords()
 const { isCompact } = useDensity()
 const messagesEl = ref(null)
 const viewActiveTab = computed(() => chat.activeTab)
@@ -115,12 +116,6 @@ const contextPct = computed(() => {
   if (!threshold || !lastPrompt) return 0
   return Math.round((lastPrompt / threshold) * 100)
 })
-
-function formatTokens(n) {
-  if (n >= 1000000) return (n / 1000000).toFixed(1) + "M"
-  if (n >= 1000) return (n / 1000).toFixed(1) + "K"
-  return String(n)
-}
 
 const resolvedEmptyTitle = computed(() => props.emptyTitle || t("chat.noMessagesYet"))
 const resolvedEmptySubtitle = computed(() => props.emptySubtitle || t("chat.getStarted"))

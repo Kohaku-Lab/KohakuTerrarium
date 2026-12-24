@@ -116,7 +116,9 @@ class FakeGrok:
 
         @app.post("/v1/images/{what}")
         async def draw(what: str):
-            return {"data": [{"b64_json": self.picture, "mime_type": "image/png"}]}
+            drawn = {"b64_json": self.picture, "mime_type": "image/png"}
+            # 0.04 dollars.
+            return {"data": [drawn], "usage": {"cost_in_usd_ticks": 400_000_000}}
 
         @app.post("/v1/videos/generations")
         async def film():

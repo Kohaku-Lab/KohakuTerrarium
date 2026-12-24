@@ -17,6 +17,7 @@ from kohakuterrarium.session.search.results import (
     fuse,
     keywords_only,
 )
+from kohakuterrarium.session.search.spent import record_tokens
 from kohakuterrarium.session.search.write_lock import IndexBusyError
 from kohakuterrarium.utils.logging import get_logger
 
@@ -116,6 +117,8 @@ class LiveHistoryIndex:
         self._navigator = HistoryNavigator(store, self._history)
         self._model = _ModelThread()
         self._embedder: BaseEmbedder | None = None
+        # Who searched last; what a service takes for it is counted there.
+        self._asker = ""
         self._jobs: dict[str, _Job] = {}
         # Searches that wait for the index right now.
         self._awaited = 0
@@ -254,12 +257,16 @@ class LiveHistoryIndex:
                 made = await asyncio.wrap_future(
                     self._model.submit(self._embedder.encode, missing)
                 )
+                await self._record_tokens()
                 if time.monotonic() - started < _BATCH_SECONDS / 2:
                     size = min(size * 2, _LAST_BATCH)
                 elif time.monotonic() - started > _BATCH_SECONDS * 2:
                     size = max(size // 2, 1)
             await self._store.run(self._history.store_vectors, batch, made)
             self._advance("vectors")
+
+    async def _record_tokens(self) -> None:
+        await self._store.run(record_tokens, self._store, self._asker, self._embedder)
 
     async def _tidy(self) -> None:
         started = time.monotonic()
@@ -301,6 +308,7 @@ class LiveHistoryIndex:
         if mode not in _MODES:
             raise ValueError(f"Unknown search mode {mode!r}")
         wanted = wanted or HistoryFilter.of(agent=agent)
+        self._asker = names[0] if names else self._asker
         deadline = time.monotonic() + SEARCH_WAIT
         notices: list[str | None] = []
         reading = await self.prepare(names, SEARCH_WAIT if wait is None else wait)
@@ -392,6 +400,7 @@ class LiveHistoryIndex:
         # The model is known to answer, so a batch it is busy with ends soon.
         left = max(deadline - time.monotonic(), _BATCH_SECONDS * 4)
         vector = await asyncio.wait_for(encoding, left)
+        await self._record_tokens()
         scan = await self._store.run(self._history.scan_vectors, vector, k, wanted)
         while scan is not None and await self._store.run(scan.step):
             pass

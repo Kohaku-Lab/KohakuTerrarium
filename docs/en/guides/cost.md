@@ -9,7 +9,7 @@ tags:
 
 # Cost
 
-What a creature costs is what its model provider charges for the tokens. This page is for seeing
+What a creature costs is what its model provider charges for tokens, pictures and videos. This page is for seeing
 what was spent, knowing what spends it, and setting limits.
 
 ## Where to set it
@@ -43,10 +43,14 @@ tiers. An endpoint that reports the dollars itself, such as OpenRouter, is belie
 or an outside agent that manages this KT, tells you the same when you ask.
 
 Sub-agents, session summaries and web searches by a model are counted: in the totals, and in a row of their own.
+Pictures and videos are counted as such, by number, model and size: at the price per picture or per second of the
+maker's list, or by the tokens the service reports for a picture. One without a price is named as not priced. The
+embeddings of the history search are counted by their tokens when a service makes them; a model on this computer costs
+nothing.
 Compactions are counted at the price of the model that wrote them. So are requests that broke off or were stopped, as
 far as the provider told their tokens: Anthropic tells the input at the start, OpenAI-style services and Codex tell
-everything only at the end. Not in the amounts are pictures, videos, embeddings by an API, and what a provider did
-not tell. The bill of your provider is what counts.
+everything only at the end. What a provider did not tell is not in the amounts. The bill of your provider is what
+counts.
 
 A provider of your own that a flat plan pays for: add `subscription: true` to its entry under `backends:` in
 [`llm_profiles.yaml`](../reference/configuration.md).
@@ -56,6 +60,7 @@ A provider of your own that a flat plan pays for: add `subscription: true` to it
 - **Every turn** sends the conversation so far. A long conversation costs more per turn than a short one.
 - **Sub-agents** and **spawned creatures** have conversations of their own.
 - **A web search** with the Codex or DeepSeek backend is one request to that model.
+- **A picture or a video** is charged by itself, beside the conversation. A video costs by its seconds.
 
 Without being asked:
 
@@ -63,7 +68,7 @@ Without being asked:
 |---|---|---|
 | **[Gems](gems.md)** | They wake at the times of their rhythm, at a time they chose, and for news of sessions | The rhythm, plus `calm_wakes_per_hour` (6) for news |
 | **Timers and schedules** | At their times | Once per time; an interval counts from the end of the last turn |
-| **[Goals](goal.md)** with `continue_when_ready` | When their last turn ends | One turn after another; after two that got nothing done the pause grows from a minute to an hour |
+| **[Drives](goal.md)** with `continue_when_ready` | When their last turn ends | One turn after another; after two that got nothing done the pause grows from a minute to an hour |
 | **[Creatures wired in a circle](terrariums.md#creatures-wired-in-a-circle)** | At every turn end of the other | Until one has nothing to say; from the third round on both are told of the circle |
 | **Compaction** | When the context fills up | Once in 30 seconds; after failures the pause grows to 10 minutes |
 | **Session summaries**, the one line in History | After the first turn, every 5 turns, and after a compaction | One short call each. With **First prompt**, **Compaction summary** or **Off** there is none |

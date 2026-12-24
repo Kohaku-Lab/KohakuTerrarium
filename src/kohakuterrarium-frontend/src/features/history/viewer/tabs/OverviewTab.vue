@@ -98,6 +98,7 @@
 import { computed, h } from "vue"
 import { useRoute, useRouter } from "vue-router"
 
+import { formatTokens } from "@/design/format/usage"
 import MergedSessions from "@/features/history/viewer/MergedSessions.vue"
 import SessionIdentityCard from "@/features/history/viewer/tabs/SessionIdentityCard.vue"
 import { useSessionDetailStore } from "@/features/history/store/sessionDetail"
@@ -151,13 +152,6 @@ function formatDate(iso) {
   } catch {
     return iso
   }
-}
-
-function formatTokens(n) {
-  const v = Number(n || 0)
-  if (v >= 1_000_000) return `${(v / 1_000_000).toFixed(2)}M`
-  if (v >= 1_000) return `${(v / 1_000).toFixed(1)}k`
-  return v.toString()
 }
 
 function openTurn(ht) {

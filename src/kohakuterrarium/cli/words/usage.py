@@ -1,12 +1,12 @@
 """What ``kt usage`` prints."""
 
 WORDS: dict[str, tuple[str, ...]] = {
-    "Tokens the sessions of this KT recorded, with sub-agents, compaction, session summaries and web searches by a model. Money is worked out from list prices; what the provider bills is what counts. Not in it: pictures, videos, embeddings by an API, and answers cut off before the provider told their tokens.": (
-        "這個 KT 的工作階段記下的 Token，包含子代理、壓縮、工作階段摘要和用模型做的網路搜尋。金額依公開定價計算，以供應商的帳單為準。不包含：圖片、影片、用 API 做的嵌入，以及在供應商回報 Token 數之前就中斷的回答。",
-        "这个 KT 的会话记下的 Token，包含子智能体、压缩、会话摘要和用模型做的网络搜索。金额按公开定价计算，以供应商的账单为准。不包含：图片、视频、用 API 做的嵌入，以及在供应商报告 Token 数之前就中断的回答。",
-        "この KT のセッションが記録したトークンです。サブエージェント、圧縮、セッションの要約、モデルによるウェブ検索を含みます。金額は定価からの計算で、正しいのは提供元の請求額です。含まれないもの：画像、動画、API による埋め込み、提供元がトークン数を知らせる前に途切れた回答。",
-        "이 KT의 세션이 기록한 토큰입니다. 하위 에이전트, 압축, 세션 요약, 모델을 쓰는 웹 검색이 포함됩니다. 금액은 정가로 계산한 것이며, 실제 기준은 제공업체의 청구서입니다. 포함되지 않는 것: 이미지, 동영상, API 임베딩, 제공업체가 토큰 수를 알리기 전에 끊긴 답변.",
-        "Tokens, die die Sitzungen dieses KT festgehalten haben, mit Sub-Agenten, Verdichtung, Zusammenfassungen der Sitzungen und Websuchen durch ein Modell. Das Geld ist aus Listenpreisen berechnet; es gilt die Rechnung des Anbieters. Nicht dabei: Bilder, Videos, Embeddings über eine API und Antworten, die abbrachen, bevor der Anbieter ihre Tokens nannte.",
+    "What the sessions of this KT recorded, with sub-agents, compaction, session summaries, web searches by a model, pictures, videos and embeddings by an API. Money is worked out from list prices; what the provider bills is what counts. Not in it: answers cut off before the provider told their tokens.": (
+        "這個 KT 的工作階段記下的用量，包含子代理、壓縮、工作階段摘要、用模型做的網路搜尋、圖片、影片和用 API 做的嵌入。金額依公開定價計算，以供應商的帳單為準。不包含：在供應商回報 Token 數之前就中斷的回答。",
+        "这个 KT 的会话记下的用量，包含子智能体、压缩、会话摘要、用模型做的网络搜索、图片、视频和用 API 做的嵌入。金额按公开定价计算，以供应商的账单为准。不包含：在供应商报告 Token 数之前就中断的回答。",
+        "この KT のセッションが記録した使用量です。サブエージェント、圧縮、セッションの要約、モデルによるウェブ検索、画像、動画、API による埋め込みを含みます。金額は定価からの計算で、正しいのは提供元の請求額です。含まれないもの：提供元がトークン数を知らせる前に途切れた回答。",
+        "이 KT의 세션이 기록한 사용량입니다. 하위 에이전트, 압축, 세션 요약, 모델을 쓰는 웹 검색, 이미지, 동영상, API 임베딩이 포함됩니다. 금액은 정가로 계산한 것이며, 실제 기준은 제공업체의 청구서입니다. 포함되지 않는 것: 제공업체가 토큰 수를 알리기 전에 끊긴 답변.",
+        "Was die Sitzungen dieses KT festgehalten haben, mit Sub-Agenten, Verdichtung, Zusammenfassungen der Sitzungen, Websuchen durch ein Modell, Bildern, Videos und Embeddings über eine API. Das Geld ist aus Listenpreisen berechnet; es gilt die Rechnung des Anbieters. Nicht dabei: Antworten, die abbrachen, bevor der Anbieter ihre Tokens nannte.",
     ),
     "Today: {used}": (
         "今天：{used}",
@@ -30,19 +30,63 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Nicht lesbar und deshalb nicht dabei: {n} Sitzungen.",
     ),
     "nothing": ("沒有使用", "没有使用", "使用なし", "사용 없음", "nichts"),
-    "{sent} in ({cached} of it cached), {got} out: {money}": (
-        "輸入 {sent}（其中 {cached} 來自快取），輸出 {got}：{money}",
-        "输入 {sent}（其中 {cached} 来自缓存），输出 {got}：{money}",
-        "入力 {sent}（うちキャッシュ {cached}）、出力 {got}: {money}",
-        "입력 {sent}(그중 캐시 {cached}), 출력 {got}: {money}",
-        "{sent} ein (davon {cached} aus dem Cache), {got} aus: {money}",
+    "{sent} in ({cached} of it cached), {got} out": (
+        "輸入 {sent}（其中 {cached} 來自快取），輸出 {got}",
+        "输入 {sent}（其中 {cached} 来自缓存），输出 {got}",
+        "入力 {sent}（うちキャッシュ {cached}）、出力 {got}",
+        "입력 {sent}(그중 캐시 {cached}), 출력 {got}",
+        "{sent} ein (davon {cached} aus dem Cache), {got} aus",
     ),
-    "{sent} in, {got} out: {money}": (
-        "輸入 {sent}，輸出 {got}：{money}",
-        "输入 {sent}，输出 {got}：{money}",
-        "入力 {sent}、出力 {got}: {money}",
-        "입력 {sent}, 출력 {got}: {money}",
-        "{sent} ein, {got} aus: {money}",
+    "{sent} in, {got} out": (
+        "輸入 {sent}，輸出 {got}",
+        "输入 {sent}，输出 {got}",
+        "入力 {sent}、出力 {got}",
+        "입력 {sent}, 출력 {got}",
+        "{sent} ein, {got} aus",
+    ),
+    "{used}: {money}": (
+        "{used}：{money}",
+        "{used}：{money}",
+        "{used}: {money}",
+        "{used}: {money}",
+        "{used}: {money}",
+    ),
+    "{used}, {more}": (
+        "{used}，{more}",
+        "{used}，{more}",
+        "{used}、{more}",
+        "{used}, {more}",
+        "{used}, {more}",
+    ),
+    "1 picture": ("1 張圖片", "1 张图片", "画像 1 枚", "이미지 1장", "1 Bild"),
+    "{n} pictures": (
+        "{n} 張圖片",
+        "{n} 张图片",
+        "画像 {n} 枚",
+        "이미지 {n}장",
+        "{n} Bilder",
+    ),
+    "1 video": ("1 部影片", "1 个视频", "動画 1 本", "동영상 1개", "1 Video"),
+    "{n} videos": (
+        "{n} 部影片",
+        "{n} 个视频",
+        "動画 {n} 本",
+        "동영상 {n}개",
+        "{n} Videos",
+    ),
+    "no price known for 1 picture or video": (
+        "1 張圖片或 1 部影片不知道價格",
+        "1 张图片或 1 个视频不知道价格",
+        "画像か動画 1 件は価格不明",
+        "이미지나 동영상 1개는 가격을 알 수 없음",
+        "kein Preis bekannt für 1 Bild oder Video",
+    ),
+    "no price known for {n} pictures and videos": (
+        "{n} 個圖片和影片不知道價格",
+        "{n} 个图片和视频不知道价格",
+        "画像と動画 {n} 件は価格不明",
+        "이미지와 동영상 {n}개는 가격을 알 수 없음",
+        "kein Preis bekannt für {n} Bilder und Videos",
     ),
     "covered by a subscription ({usd} if paid by API)": (
         "由訂閱支付（以 API 計價為 {usd}）",
@@ -120,6 +164,22 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Zusammenfassungen der Sitzungen",
     ),
     "web search": ("網路搜尋", "网络搜索", "ウェブ検索", "웹 검색", "Websuche"),
+    "embeddings for the history search": (
+        "歷史搜尋用的嵌入",
+        "历史搜索用的嵌入",
+        "履歴検索の埋め込み",
+        "기록 검색용 임베딩",
+        "Embeddings für die Verlaufssuche",
+    ),
+    "pictures": ("圖片", "图片", "画像", "이미지", "Bilder"),
+    "videos": ("影片", "视频", "動画", "동영상", "Videos"),
+    "Pictures and videos, by model and size:": (
+        "圖片和影片，依模型和大小：",
+        "图片和视频，按模型和大小：",
+        "画像と動画、モデルとサイズごと:",
+        "이미지와 동영상, 모델과 크기별:",
+        "Bilder und Videos, nach Modell und Größe:",
+    ),
     "sub-agent {name}": (
         "子代理 {name}",
         "子智能体 {name}",

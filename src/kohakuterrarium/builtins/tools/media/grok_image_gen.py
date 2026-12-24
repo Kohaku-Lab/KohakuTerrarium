@@ -1,7 +1,9 @@
 """Generate and edit Grok Imagine images through the official Images API."""
 
+import asyncio
 from typing import Any
 
+from kohakuterrarium.builtins.tools.media.image_inputs import size_of
 from kohakuterrarium.builtins.tools.registry import register_builtin
 from kohakuterrarium.errors import LLMNotConfiguredError
 from kohakuterrarium.llm.grok.auth import XAI_HOST, GrokAuthError
@@ -10,10 +12,13 @@ from kohakuterrarium.llm.grok.image_gen import (
     GROK_IMAGE_MODEL_SUGGESTIONS,
     GrokImageClient,
 )
-from kohakuterrarium.llm.grok.media import GrokMediaError, said_no
+from kohakuterrarium.llm.grok.media import PROVIDER, GrokMediaError, said_no
+from kohakuterrarium.llm.media.made import Made, usage_in
+from kohakuterrarium.modules.plugin.usage import record_made
 from kohakuterrarium.modules.tool.base import (
     BaseTool,
     ExecutionMode,
+    ToolContext,
     ToolResult,
 )
 from kohakuterrarium.session.pearls.generated import MADE_OF, content_digest
@@ -24,6 +29,7 @@ class GrokImageGenTool(BaseTool):
     """Use a selectable xAI image model without treating it as a chat model."""
 
     execution_mode = ExecutionMode.BACKGROUND
+    needs_context = True
     network_hosts = (XAI_HOST,)
 
     def __init__(self, config=None, *, client: GrokImageClient | None = None):
@@ -101,16 +107,26 @@ class GrokImageGenTool(BaseTool):
     def refresh_runtime_options(self, options: dict[str, Any]) -> None:
         self.model = str(options.get("model") or DEFAULT_GROK_IMAGE_MODEL)
 
-    async def _execute(self, args: dict[str, Any], **kwargs: Any) -> ToolResult:
+    async def _execute(
+        self, args: dict[str, Any], *, context: ToolContext | None = None, **kwargs: Any
+    ) -> ToolResult:
         effective = dict(args)
         effective.setdefault("model", self.model)
         action = str(effective.pop("action", "generate"))
         source = content_digest(str(effective.get("image_url") or ""))
         ask = self.client.edit if action == "edit" else self.client.generate
+        answer: dict[str, Any] = {}
         try:
-            parts = await ask(effective)
+            parts = await ask(effective, answer.update)
         except (GrokMediaError, GrokAuthError, LLMNotConfiguredError) as exc:
             return ToolResult(error=said_no(exc))
+        made = Made(
+            effective["model"],
+            pictures=len(parts),
+            size=await asyncio.to_thread(size_of, parts),
+            usage=usage_in(answer),
+        )
+        record_made(getattr(context, "agent", None), self.tool_name, made, PROVIDER)
         return ToolResult(
             output=parts,
             metadata={

@@ -575,9 +575,6 @@ export default {
   "chat.toolBatchExpand": "도구 호출 펼치기",
   "chat.toolBatchCollapse": "도구 호출 접기",
 
-  "chat.cumulativeInputTokens": "누적 입력 토큰",
-  "chat.cachedInputTokens": "캐시된 입력 토큰",
-  "chat.cumulativeOutputTokens": "누적 출력 토큰",
   "chat.contextTitle": "컨텍스트: {current} / {limit}",
   "chat.skillInstructions": "스킬 지침",
 

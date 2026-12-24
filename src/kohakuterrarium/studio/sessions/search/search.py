@@ -40,6 +40,7 @@ create_embedder = deferred("kohakuterrarium.session.search.embedding:create_embe
 session_embedding = deferred(
     "kohakuterrarium.session.search.embedding:session_embedding"
 )
+record_tokens_in = deferred("kohakuterrarium.session.search.spent:record_tokens_in")
 HistoryIndex = deferred("kohakuterrarium.session.search.index:HistoryIndex")
 live_history_for_store = deferred(
     "kohakuterrarium.session.search.async_search:live_history_for_store"
@@ -169,6 +170,8 @@ def _search_session_sync(
                 effective_mode = "fts"
 
             results = history.search(query=q, mode=effective_mode, k=k, wanted=wanted)
+        if live_store is None:
+            record_tokens_in(path, names[0] if names else "", embedder)
     except Exception as e:
         # Callers receive a concise typed error while logs retain the traceback.
         logger.exception(
