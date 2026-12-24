@@ -1,5 +1,6 @@
 import { flushPromises, mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
+import { h } from "vue"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 vi.mock("mermaid", () => ({
@@ -22,6 +23,7 @@ import { STREAM_PACE_MS } from "./pacedContent.js"
 import ChatMessage from "@/features/chat/message/ChatMessage.vue"
 import InlineUiBlock from "@/features/chat/widgets/ktui/InlineUiBlock.vue"
 import { blockHash } from "@/features/chat/widgets/ktui/blockId.js"
+import { provideCodePin } from "@/features/chat/markdown/codePin.js"
 import MarkdownRenderer from "@/features/chat/markdown/MarkdownRenderer.vue"
 import { useCanvasStore } from "@/features/canvas/store/canvas"
 import { useChatStore } from "@/features/chat/store/chat"
@@ -129,7 +131,8 @@ describe("AssistantText", () => {
 })
 
 describe("MessageRow inline UI", () => {
-  function mountAssistant(content, part = {}) {
+  /** A reply in a page that has a canvas or, with `pin` null, has none. */
+  function mountAssistant(content, part = {}, pin = () => {}) {
     const chat = useChatStore()
     const message = {
       role: "assistant",
@@ -142,10 +145,9 @@ describe("MessageRow inline UI", () => {
     chat.messagesByTab.main = [message]
     chat.activeTab = "main"
     const send = vi.spyOn(chat, "send").mockResolvedValue(undefined)
-    const w = mount(ChatMessage, {
-      props: { message, messageIdx: 0, tabId: "main" },
-      global: { stubs: { ToolCallBlock: true, UIEventBlock: true } },
-    })
+    const props = { message, messageIdx: 0, tabId: "main" }
+    const page = { setup: () => (provideCodePin(pin), () => h(ChatMessage, props)) }
+    const w = mount(page, { global: { stubs: { ToolCallBlock: true, UIEventBlock: true } } })
     return { w, send, chat }
   }
 
@@ -178,6 +180,12 @@ describe("MessageRow inline UI", () => {
       lang: "ktui",
       content: '<ui layout="page" title="Board"><text>hi</text></ui>',
     })
+  })
+
+  it("offers no canvas in a page that has none", () => {
+    const { w } = mountAssistant('<ui layout="page"><text>hi</text></ui>', {}, null)
+    expect(w.text()).toContain("hi")
+    expect(w.find('[data-test="inline-ui-open-canvas"]').exists()).toBe(false)
   })
 
   it("user text with <ui> stays plain markdown", () => {
