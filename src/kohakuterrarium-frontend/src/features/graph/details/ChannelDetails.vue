@@ -29,9 +29,9 @@
     <section class="flex flex-col gap-1.5">
       <h4 class="kt-graph-section">{{ t("graph.section.members") }}</h4>
       <div v-for="m in members" :key="m.id" class="flex items-center gap-2 text-xs">
-        <span :class="statusStyle(m.status).text" :title="statusText(m)">{{ statusStyle(m.status).glyph }}</span>
+        <span :class="statusStyle(shownStatus(m)).text" :title="statusText(m)">{{ statusStyle(shownStatus(m)).glyph }}</span>
         <button class="truncate text-left flex-1 hover:underline" @click="view.select('creature', m.id)">{{ m.name }}</button>
-        <span class="font-mono text-[10px] text-aquamarine-shadow dark:text-aquamarine-light">{{ m.mode }}</span>
+        <span class="text-[10px] text-aquamarine-shadow dark:text-aquamarine-light">{{ m.way }}</span>
       </div>
       <div v-if="!members.length" class="text-xs text-warm-400">{{ t("graph.channel.noMembers") }}</div>
       <label class="flex items-start gap-2 text-xs text-warm-600 dark:text-warm-300 cursor-pointer">
@@ -49,7 +49,7 @@
 <script setup>
 import { computed, ref } from "vue"
 
-import { statusStyle } from "@/features/graph/graphTheme"
+import { shownStatus, statusStyle } from "@/features/graph/graphTheme"
 import { channelDeleteRequest } from "@/features/graph/details/deleteRequests"
 import { useGraphLiveStore } from "@/features/graph/store/live"
 import { useStatusText } from "@/features/graph/useStatusText"
@@ -82,7 +82,7 @@ const members = computed(() => {
     .map((c) => {
       const send = props.channel.senders.includes(c.id)
       const listen = props.channel.listeners.includes(c.id)
-      return { ...c, mode: send && listen ? "send+listen" : send ? "send" : "listen" }
+      return { ...c, way: t(send && listen ? "graph.edge.mode.both" : send ? "touch.graph.sends" : "touch.graph.listens") }
     })
 })
 

@@ -2,13 +2,16 @@
 
 ``kt serve`` runs a team of three. In a real Chromium the person pulls a line
 from port to port, changes and cuts one on its card, talks to a creature inside
-its node, moves it, zooms, loads the page again, does the same with a finger on
+its node, sees on its card that it waits for an answer, moves it, zooms, loads the page again, does the same with a finger on
 a small screen, talks on in the other views and stops the session from the
 canvas. After every step each line on the page ends in the middle of two ports,
 and the server has exactly the connections the page draws.
 
 Needs what ``test_page.py`` needs.
 """
+
+import json
+import re
 
 import pytest
 
@@ -62,6 +65,12 @@ ON_LINE = """(part) => {
   return [p.x, p.y]
 }"""
 
+WRITER = """name: writer
+system_prompt: You write.
+tool_format: bracket
+tools: [{name: ask_user, type: builtin}]
+"""
+
 JOINS = {"say": "in", "out": "hear", "give": "take"}
 
 
@@ -94,16 +103,34 @@ def _middle(box: dict) -> tuple[float, float]:
 
 def test_a_person_connects_creatures_on_the_graph(tmp_path, browser):
     for name, text in {
-        "creature/config.yaml": "name: writer\nsystem_prompt: You write.\n",
+        "creature/config.yaml": WRITER,
         "team/terrarium.yaml": TEAM,
     }.items():
         (tmp_path / name).parent.mkdir()
         (tmp_path / name).write_text(text, encoding="utf-8")
     kt = Kt(
         tmp_path / "home",
-        [{"match": "How long", "response": "One page is enough."}],
+        [
+            {"match": "How long", "response": "One page is enough."},
+            {
+                "match": "Which colour",
+                "response": "[/ask_user]\n@@question=Red or blue?\n[ask_user/]",
+            },
+            {"response": "Blue it is."},
+        ],
     )
     errors = []
+    beats = {"heard": True}
+
+    def changes(ws):
+        """The slow look for changes, which can be kept from the page."""
+        up = ws.connect_to_server()
+
+        def pass_on(frame):
+            if beats["heard"] or json.loads(frame)["type"] != "changed":
+                ws.send(frame)
+
+        up.on_message(pass_on)
 
     def graph():
         (only,) = server.get("/api/runtime/graph")["graphs"]
@@ -130,6 +157,18 @@ def test_a_person_connects_creatures_on_the_graph(tmp_path, browser):
             page.keyboard.press("Escape")
         page.mouse.up()
         return words
+
+    def say(name, text):
+        """Send it in the opened node; the box keeps the words until the chat is there."""
+        box = node(name).locator("textarea")
+        box.fill(text)
+
+        def sent():
+            box.press("Enter")
+            page.wait_for_timeout(200)
+            return box.input_value() == ""
+
+        wait_until_sync(sent, what=f"{text!r} is sent", timeout=20)
 
     def drawn():
         """The lines on the page, every one between the middles of two ports that fit."""
@@ -168,6 +207,7 @@ def test_a_person_connects_creatures_on_the_graph(tmp_path, browser):
         assert made.status_code < 300, made.text
         page = browser.new_page(viewport={"width": 1500, "height": 900}, locale="en-US")
         page.on("pageerror", lambda error: errors.append(str(error)))
+        page.route_web_socket(re.compile(r"/ws/changes"), changes)
         page.goto(server.url)
         page.locator("[data-test=lab-graph-all]").click(timeout=SHOWN)
         node("Mika").wait_for(timeout=SHOWN)
@@ -221,13 +261,27 @@ def test_a_person_connects_creatures_on_the_graph(tmp_path, browser):
 
         # A creature opens where it is, is talked to there, and shows its details.
         node("Otto").locator(".kt-graph-head").click()
-        node("Otto").locator("textarea").fill("How long should it be?")
-        node("Otto").locator("textarea").press("Enter")
+        say("Otto", "How long should it be?")
         node("Otto").get_by_text("One page is enough.").wait_for(timeout=SHOWN)
         shows(now, "opened a creature")
         assert node("Otto").bounding_box()["height"] > places["Otto"]["height"] * 2
         node("Otto").locator("[data-test=graph-opened-details]").click()
         node("Otto").get_by_role("button", name="Remove creature").wait_for()
+        node("Otto").locator("[data-test=graph-opened-chat]").click()
+
+        # Its card says at once that it waits for an answer, and that it has one.
+        head = node("Otto").locator(".kt-graph-head")
+        head.get_by_text("idle").wait_for(timeout=SHOWN)
+        beats["heard"] = False
+        say("Otto", "Which colour?")
+        head.get_by_text("waits for you").wait_for(timeout=SHOWN)
+        reply = node("Otto").locator(".ui-event-card").get_by_role("textbox")
+        reply.fill("Blue")
+        reply.press("Enter")
+        node("Otto").get_by_text("Blue it is.").wait_for(timeout=SHOWN)
+        head.get_by_text("idle").wait_for(timeout=SHOWN)
+        beats["heard"] = True
+        shows(now, "answered a question")
 
         drag(
             _middle(node("Otto").locator("[data-test=graph-node-size]").bounding_box()),

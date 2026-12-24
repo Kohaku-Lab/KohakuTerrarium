@@ -402,6 +402,7 @@ class TestNodeProcessIntegration:
 
             # The process ends in the middle of an answer.
             world(SLOW)
+            graph_page = client.websocket_connect("/ws/runtime/graph").__enter__()
             with _heard_at_once(client, "node"):
                 assert client.post("/api/node/restart").status_code == 200
                 _until(lambda: get("/api/node")["state"] == "ready")
@@ -419,6 +420,10 @@ class TestNodeProcessIntegration:
                 ws.send_json({"type": "input", "content": "a long story"})
                 for _ in range(3):
                     _read_until(ws, "text")
+                # An open graph page hears the process that came in its place.
+                began = _read_until(graph_page, "creature_turn")[-1]["payload"]
+                assert began["is_processing"] and began["turn"]["state"] == "running"
+                graph_page.__exit__(None, None, None)
                 assert at_work()
                 world("back again")
                 psutil.Process(keeper.status.pid).kill()

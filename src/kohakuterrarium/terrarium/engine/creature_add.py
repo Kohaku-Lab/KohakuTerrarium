@@ -2,6 +2,7 @@
 
 import asyncio
 from collections.abc import Callable
+from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -144,6 +145,7 @@ async def add_creature(
     _channels.bind_creature_to_environment(creature, graph_env)
     _channels.register_engine_handle(graph_env, engine)
     engine._creatures[creature.creature_id] = creature
+    creature.on_turn = partial(_tell_turn, engine)
     _share_attendance(engine, creature)
     _share_answerers(engine, creature)
     _wiring.install_output_wiring_resolver(engine)
@@ -197,6 +199,18 @@ async def add_creature(
             await cleanup
             raise
         raise
+
+
+def _tell_turn(engine: "Terrarium", creature: Creature, is_processing: bool) -> None:
+    """Emit that a turn of ``creature`` began, waits for the user, goes on or ended."""
+    engine._emit(
+        EngineEvent(
+            kind=EventKind.CREATURE_TURN,
+            creature_id=creature.creature_id,
+            graph_id=creature.graph_id,
+            payload={"is_processing": is_processing, "turn": creature.turn_status()},
+        )
+    )
 
 
 def _share_attendance(engine: "Terrarium", creature: Creature) -> None:

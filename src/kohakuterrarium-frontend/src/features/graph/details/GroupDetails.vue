@@ -20,7 +20,7 @@
     <section class="flex flex-col gap-1">
       <h4 class="kt-graph-section">{{ t("graph.section.members") }}</h4>
       <button v-for="m in members" :key="m.id" class="flex items-center gap-2 text-xs text-left hover:underline" @click="view.select('creature', m.id)">
-        <span :class="statusStyle(m.status).text" :title="statusText(m)">{{ statusStyle(m.status).glyph }}</span>
+        <span :class="statusStyle(shownStatus(m)).text" :title="statusText(m)">{{ statusStyle(shownStatus(m)).glyph }}</span>
         <span class="truncate">{{ m.name }}</span>
       </button>
     </section>
@@ -35,7 +35,7 @@
 import { computed } from "vue"
 
 import SiteChip from "@/features/cluster/SiteChip.vue"
-import { groupIcon, groupTitle, statusStyle } from "@/features/graph/graphTheme"
+import { groupIcon, groupTitle, shownStatus, statusStyle } from "@/features/graph/graphTheme"
 import { sessionStopRequest } from "@/features/graph/details/deleteRequests"
 import { useStatusText } from "@/features/graph/useStatusText"
 import { useI18n } from "@/platform/i18n/i18n"

@@ -155,6 +155,45 @@ describe("graph live store", () => {
     expect(live.snapshot).not.toBe(first)
   })
 
+  it("shows a turn at once and keeps it from an answer that was asked for before it", async () => {
+    const live = useGraphLiveStore()
+    const other = { ...snapshot.graphs[0].creatures[0], creature_id: "b", name: "b" }
+    const [graph] = snapshot.graphs
+    const idle = { ...snapshot, graphs: [{ ...graph, creatures: [...graph.creatures, other] }] }
+    const seen = () => live.model.creatures.map((c) => [c.status, c.asks])
+    const tell = (is_processing, state) =>
+      live.handleEvent({
+        type: "creature_turn",
+        creature_id: "a",
+        payload: { is_processing, turn: { state } },
+      })
+    live.handleEvent({ type: "snapshot", snapshot: idle })
+    const kept = live.snapshot.graphs[0].creatures[1]
+
+    const pending = deferred()
+    runtimeGraphAPI.snapshot.mockReturnValueOnce(pending.promise)
+    const request = live.refresh()
+    tell(true, "waiting")
+    const waits = [
+      ["busy", true],
+      ["idle", false],
+    ]
+    expect(seen()).toEqual(waits)
+    expect(live.snapshot.graphs[0].creatures[1]).toBe(kept)
+    pending.resolve(JSON.parse(JSON.stringify(idle)))
+    await request
+    expect(seen()).toEqual(waits)
+
+    // What is asked for after it is newer than what was told.
+    runtimeGraphAPI.snapshot.mockResolvedValueOnce(JSON.parse(JSON.stringify(idle)))
+    await live.refresh()
+    expect(seen()).toEqual([
+      ["idle", false],
+      ["idle", false],
+    ])
+    expect(runtimeGraphAPI.snapshot).toHaveBeenCalledTimes(2)
+  })
+
   it.each(["host", "user", "host round trip"])(
     "does not publish a pending snapshot after a %s change",
     async (change) => {

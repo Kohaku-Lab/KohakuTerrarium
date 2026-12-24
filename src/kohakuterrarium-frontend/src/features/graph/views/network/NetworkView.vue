@@ -22,7 +22,7 @@ import { useInPlace } from "@/features/graph/canvas/opened/useInPlace"
 import { usePortPull } from "@/features/graph/canvas/ports/usePortPull"
 import FlowHost from "@/features/graph/views/shared/FlowHost.vue"
 import { backdropElements, edgeElement } from "@/features/graph/views/shared/elements"
-import { groupTitle } from "@/features/graph/graphTheme"
+import { groupTitle, shownStatus } from "@/features/graph/graphTheme"
 import { useViewLayout } from "@/features/graph/live/useViewLayout"
 import { useGraphLiveStore } from "@/features/graph/store/live"
 import { layoutGraph } from "@/features/graph/model/layout/auto"
@@ -126,7 +126,7 @@ const groupStatuses = computed(() => {
   for (const g of projection.value.groups)
     map.set(
       g.id,
-      g.creatureIds.map((id) => props.view.index.get(id)?.item?.status || "idle"),
+      g.creatureIds.map((id) => shownStatus(props.view.index.get(id)?.item || { status: "idle" })),
     )
   return map
 })

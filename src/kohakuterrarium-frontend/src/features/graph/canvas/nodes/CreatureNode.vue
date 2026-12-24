@@ -41,7 +41,7 @@ import GuestMark from "@/design/GuestMark.vue"
 import SiteChip from "@/features/cluster/SiteChip.vue"
 import NodePorts from "@/features/graph/canvas/ports/NodePorts.vue"
 import OpenedNode from "@/features/graph/canvas/opened/OpenedNode.vue"
-import { lodForZoom, statusStyle } from "@/features/graph/graphTheme"
+import { lodForZoom, shownStatus, statusStyle } from "@/features/graph/graphTheme"
 import { useStatusText } from "@/features/graph/useStatusText"
 import FullBadge from "@/features/graph/team/FullBadge.vue"
 import GraphSlots from "@/ext/kinds/GraphSlots.vue"
@@ -59,7 +59,7 @@ const openMenu = inject("ktGraphMenu", () => {})
 
 const c = computed(() => props.data.creature)
 const lod = computed(() => lodForZoom(viewport.value.zoom))
-const status = computed(() => statusStyle(c.value.status))
+const status = computed(() => statusStyle(shownStatus(c.value)))
 const statusText = useStatusText()
 const statusLabel = computed(() => statusText(c.value))
 

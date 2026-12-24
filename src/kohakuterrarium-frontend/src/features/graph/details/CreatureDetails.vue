@@ -101,7 +101,7 @@ import GuestMark from "@/design/GuestMark.vue"
 import { offeredAction } from "@/features/cluster/away/absent"
 import { useMachineTexts } from "@/features/cluster/away/useMachineTexts"
 import SiteChip from "@/features/cluster/SiteChip.vue"
-import { statusStyle } from "@/features/graph/graphTheme"
+import { shownStatus, statusStyle } from "@/features/graph/graphTheme"
 import { useStatusText } from "@/features/graph/useStatusText"
 import { creatureDeleteRequest } from "@/features/graph/details/deleteRequests"
 import CreatureModelPicker from "@/features/graph/details/CreatureModelPicker.vue"
@@ -129,7 +129,7 @@ const waits = computed(() => changeWaits(props.creature))
 const action = computed(() => offeredAction(props.creature))
 // What tools and output wires it has is not known while its machine is away.
 const isAway = computed(() => props.creature.status === "away")
-const status = computed(() => statusStyle(props.creature.status))
+const status = computed(() => statusStyle(shownStatus(props.creature)))
 const sessionName = computed(() => props.view.model.sessions.find((s) => s.id === props.creature.sessionId)?.name || props.creature.sessionId)
 const tabKey = computed(() => (props.creature.root ? "root" : props.creature.name))
 const contextLabel = computed(() => {

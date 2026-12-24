@@ -16,7 +16,7 @@
       </div>
       <div class="text-[11px] font-mono text-warm-500">{{ t("graph.group.counts", { n: g.creatureIds.length, busy: g.busy }) }}</div>
       <div class="flex gap-0.5 overflow-hidden">
-        <span v-for="s in statusDots" :key="s.key" class="w-1.5 h-1.5 rounded-full shrink-0" :class="s.dot" :title="t(`graph.status.${s.status}`)" />
+        <span v-for="s in statusDots" :key="s.key" class="w-1.5 h-1.5 rounded-full shrink-0" :class="s.dot" :title="t(statusKey(s.status))" />
       </div>
     </div>
   </div>
@@ -27,7 +27,7 @@ import { computed, inject } from "vue"
 import { Handle, Position } from "@vue-flow/core"
 
 import SiteChip from "@/features/cluster/SiteChip.vue"
-import { groupIcon, groupTitle, statusStyle } from "@/features/graph/graphTheme"
+import { groupIcon, groupTitle, statusKey, statusStyle } from "@/features/graph/graphTheme"
 import { useI18n } from "@/platform/i18n/i18n"
 
 const props = defineProps({

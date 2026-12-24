@@ -18,7 +18,7 @@
             <div class="kt-bus-colcard group" :class="[isSelected(col.id) ? 'kt-bus-colcard--selected' : '', col.creature.status === 'away' ? 'kt-graph-creature--away' : '', dim(col.id)]" :style="opened[col.id] ? { height: `${opened[col.id].height}px` } : null" :data-node="col.id">
               <div class="kt-graph-head" role="button" tabindex="0" @click="toggle($event, 'creature', col.id)" @contextmenu.prevent="menu($event, { kind: 'creature', item: col.creature }, col.id)">
                 <div class="flex items-center gap-1 min-w-0">
-                  <span class="w-2 h-2 rounded-full shrink-0" :class="statusStyle(col.creature.status).dot" :title="statusText(col.creature)" />
+                  <span class="w-2 h-2 rounded-full shrink-0" :class="statusStyle(shownStatus(col.creature)).dot" :title="statusText(col.creature)" />
                   <span class="text-xs font-semibold truncate">{{ col.creature.name }}</span>
                   <span v-if="col.creature.privileged" class="i-carbon-security text-[10px] text-iolite shrink-0" :title="t('graph.node.privileged')" />
                   <GuestMark v-if="col.creature.guest" class="text-[10px]" />
@@ -88,7 +88,7 @@ import { useMachineTexts } from "@/features/cluster/away/useMachineTexts"
 import OpenedNode from "@/features/graph/canvas/opened/OpenedNode.vue"
 import PlaceCard from "@/features/graph/canvas/opened/PlaceCard.vue"
 import { usePlaceCard } from "@/features/graph/canvas/opened/usePlaceCard"
-import { groupIcon, groupTitle, statusStyle } from "@/features/graph/graphTheme"
+import { groupIcon, groupTitle, shownStatus, statusStyle } from "@/features/graph/graphTheme"
 import FullBadge from "@/features/graph/team/FullBadge.vue"
 import { useStatusText } from "@/features/graph/useStatusText"
 import { useGraphLiveStore } from "@/features/graph/store/live"

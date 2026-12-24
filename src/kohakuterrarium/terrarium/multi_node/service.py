@@ -22,7 +22,7 @@ node owns the creature (chat) or fan out across all nodes
 """
 
 import asyncio
-from collections.abc import AsyncIterator, Collection
+from collections.abc import AsyncIterator, Callable, Collection
 from functools import partial
 from typing import Any
 
@@ -184,6 +184,8 @@ class MultiNodeTerrariumService(
         self._retiring: dict[tuple[str, str], asyncio.Task] = {}
         # Every node by name, this computer among them.
         self._remotes: dict[str, TerrariumService] = {}
+        # Called with the name of a worker that joined.
+        self.on_remote: list[Callable[[str], None]] = []
         if self.local is not None:
             self._remotes[HOST_NODE] = self.local
         self.messages = MessagesToWorkers(host, self._remotes, self._home_for)
@@ -277,6 +279,8 @@ class MultiNodeTerrariumService(
         remote = RemoteTerrariumService(self._host, node_id, demux=self._demux)
         self._remotes[node_id] = remote
         self._membership_epoch = getattr(self, "_membership_epoch", 0) + 1
+        for tell in tuple(self.on_remote):
+            tell(node_id)
         for creature in self.local.engine.list_creatures() if self.local else ():
             # Its spawn tool names machines from the first worker on.
             sync_group_tools(creature)

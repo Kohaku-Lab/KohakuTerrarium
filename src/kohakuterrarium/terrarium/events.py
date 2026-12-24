@@ -17,14 +17,11 @@ class EventKind(str, Enum):
 
     Values are chosen so JSON serialization round-trips trivially.
 
-    The engine bus carries STRUCTURE events only (topology, lifecycle,
-    channels, wiring).  Per-creature content — text chunks, tool
-    activity, processing markers, errors — flows through the typed
+    The engine bus carries structure (topology, lifecycle, channels,
+    wiring) and whether a creature is in a turn.  Per-creature content —
+    text chunks, tool activity, errors — flows through the typed
     :mod:`kohakuterrarium.core.turn` surface instead
-    (``Creature.run_stream`` / ``Creature.attach``).  The old
-    ``TEXT`` / ``ACTIVITY`` / ``PROCESSING_*`` / ``ERROR`` /
-    ``SESSION_FORKED`` kinds were declared here but never emitted by
-    anything — dead surface, removed.
+    (``Creature.run_stream`` / ``Creature.attach``).
     """
 
     CHANNEL_MESSAGE = "channel_message"
@@ -33,6 +30,9 @@ class EventKind(str, Enum):
     CREATURE_ADDED = "creature_added"
     CREATURE_STARTED = "creature_started"
     CREATURE_STOPPED = "creature_stopped"
+    # A turn began, waits for an answer of the user, goes on or ended. Payload:
+    # ``is_processing`` and ``turn`` as in the status of the creature.
+    CREATURE_TURN = "creature_turn"
     OUTPUT_WIRE_ADDED = "output_wire_added"
     OUTPUT_WIRE_REMOVED = "output_wire_removed"
     PARENT_LINK_CHANGED = "parent_link_changed"

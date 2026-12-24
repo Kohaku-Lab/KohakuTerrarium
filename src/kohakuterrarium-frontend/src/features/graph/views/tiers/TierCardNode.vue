@@ -36,7 +36,7 @@ import { Handle, Position } from "@vue-flow/core"
 
 import GuestMark from "@/design/GuestMark.vue"
 import SiteChip from "@/features/cluster/SiteChip.vue"
-import { statusStyle } from "@/features/graph/graphTheme"
+import { shownStatus, statusStyle } from "@/features/graph/graphTheme"
 import { useStatusText } from "@/features/graph/useStatusText"
 import { channelNodeId } from "@/features/graph/model/data/model"
 import OpenedNode from "@/features/graph/canvas/opened/OpenedNode.vue"
@@ -53,7 +53,7 @@ const { t } = useI18n()
 const openMenu = inject("ktGraphMenu", () => {})
 const c = computed(() => props.data.creature)
 const statusText = useStatusText()
-const status = computed(() => statusStyle(c.value.status))
+const status = computed(() => statusStyle(shownStatus(c.value)))
 
 const frameClass = computed(() => {
   if (props.selected) return "border-iolite ring-2 ring-iolite/40 shadow-md"
