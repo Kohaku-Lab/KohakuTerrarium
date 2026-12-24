@@ -9,7 +9,7 @@ on:
       part:
         description: "What to try"
         type: choice
-        options: [all, programs, app]
+        options: [all, programs, app, tutorials]
         default: all
 
 permissions:
@@ -17,7 +17,7 @@ permissions:
 
 jobs:
   programs:
-    if: inputs.part != 'app'
+    if: inputs.part == 'all' || inputs.part == 'programs'
     strategy:
       fail-fast: false
       matrix:
@@ -61,8 +61,38 @@ jobs:
           name: programs-${{ matrix.os }}
           path: trial/
 
+  tutorials:
+    if: inputs.part == 'all' || inputs.part == 'tutorials'
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install
+        run: |
+          pip install -e ".[dev,ktui]"
+          sudo --preserve-env=GITHUB_ACTIONS "$(which python)" scripts/mac_trial/allow.py
+          brew install --cask iterm2 || true
+
+      - name: Follow them
+        env:
+          PYTHONPATH: ${{ github.workspace }}/src:${{ github.workspace }}
+        run: python scripts/mac_trial/tutorials.py --out trial
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tutorials
+          path: trial/tutorials/
+
   app:
-    if: inputs.part != 'programs'
+    if: inputs.part == 'all' || inputs.part == 'app'
     runs-on: macos-15
     timeout-minutes: 150
     env:

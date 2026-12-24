@@ -8,6 +8,9 @@ secret and no model is used.
   (`small_window.py`) and Terminal with ktui (`ktui_here.py`), through `MacPlace` as a
   session does. `person.py` is the user at the keyboard. `allow.py` switches on the two
   permissions, which works only where the protection of the system is off, as on GitHub's Macs.
+- `tutorials.py` follows the first three tutorials with a model server of the tests: the
+  commands and files of the pages, ktui in Terminal, what the Option key sends there and in
+  iTerm (`keys_here.py`), and the language `kt` speaks.
 - `app.py` takes the app in two versions, built with a key made for the run. It installs the
   first from its `.dmg`, lets it update itself to the second, starts the app and the server
   the way a login does, and removes everything.

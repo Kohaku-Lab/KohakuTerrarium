@@ -191,6 +191,17 @@ class Trial:
         await self.do("type", text="dragged")
         await self._note_is("dragged")
 
+    async def text_right_after_keys(self):
+        """Text goes another way than keys, and may not overtake them."""
+        expected = ""
+        for number in range(10):
+            expected = f"{number} 琥珀"
+            await self.screen.perform({"do": "key", "keys": "cmd+a"})
+            await self.screen.perform({"do": "type", "text": expected})
+        await self.screen.perform({"do": "key", "keys": "enter"})
+        await self.screen.perform({"do": "type", "text": "end"})
+        await self._note_is(f"{expected}\nend")
+
     async def long_text(self):
         text = "".join(f"{number} 琥珀 line\n" for number in range(400))
         await self.do("key", keys="cmd+a")
@@ -391,7 +402,13 @@ class Trial:
         for does in (
             *(self.system, self.set_up, self.user_begins, self.open_desk),
             *(self.opens_beside, self.types, self.chooses_from_the_menu),
-            *(self.keys_and_a_drag, self.long_text, self.scrolls, self.reads),
+            *(
+                self.keys_and_a_drag,
+                self.text_right_after_keys,
+                self.long_text,
+                self.scrolls,
+                self.reads,
+            ),
             *(self.pinyin_in_a_native_field, self.small_window, self.mouse_in_tk),
             *(self.pinyin_in_tk, self.back_to_plain, self.menu_under_the_pointer),
             *(self.live, self.dialog, self.users_window, self.waits_for_the_user),
