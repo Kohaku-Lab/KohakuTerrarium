@@ -317,6 +317,9 @@ kt resume graph_1a2b        # by file name, or a part of it
 kt resume ~/backup/run.kohakutr
 ```
 
+A session that a [worker](laboratory.md) has goes on on that worker, through the KT that runs on
+this computer; the list names its machine. `--here` goes on with it on this computer.
+
 A session comes back with all its creatures, channels and wiring. It opens in ktui unless `--mode` says otherwise.
 
 Flags the same as `kt run`: `--mode`, `--llm`, `--log-level`, plus `--pwd <dir>` to override the working directory.

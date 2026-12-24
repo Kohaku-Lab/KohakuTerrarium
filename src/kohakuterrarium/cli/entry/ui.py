@@ -121,6 +121,7 @@ def _resume(ns: argparse.Namespace, query: str | None) -> int:
             llm=llm,
             log_stderr=log_stderr,
             missing_images=getattr(ns, "missing_images", None),
+            here=bool(getattr(ns, "here", False)),
         )
 
     return run_and_follow(start, llm=llm, log_level=log_level, log_stderr=log_stderr)

@@ -247,6 +247,8 @@ kt resume graph_1a2b        # 用文件名，或文件名的一部分
 kt resume ~/backup/run.kohakutr
 ```
 
+[工作节点](laboratory.md)上的会话会通过这台电脑上运行中的 KT 在那个工作节点上继续；列表会写出它的机器。加上 `--here` 就在这台电脑上继续。
+
 会话会连同所有生物、频道与接线一起恢复。没有指定 `--mode` 时在 ktui 里打开。
 
 旗标与 `kt run` 相同：`--mode`、`--llm`、`--log-level`，外加 `--pwd <dir>` 覆盖工作目录。

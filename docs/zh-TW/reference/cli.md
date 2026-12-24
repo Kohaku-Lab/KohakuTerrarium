@@ -124,6 +124,7 @@ Positional：
 | `--log-level` | 同 `kt run` | | |
 | `--log-stderr` | 同 `kt run` | `auto` | `on` 把日誌也顯示在終端機。 |
 | `--mode` | `cli\|plain\|tui\|ktui` | `ktui` | `ktui` 開 `kt ui` 的前端，`cli` 與 `plain` 開 rich CLI，`tui` 開全螢幕 TUI。沒有終端機時，`plain` 或不給旗標會讀標準輸入的每一行，和 `kt run` 一樣。 |
+| `--here` | flag |（無）| worker 上的工作階段改在這台電腦上繼續。不加時會在那個 worker 上繼續。 |
 | `--missing-images` | `ignore\|warn\|error` | 詢問 | 已存對話裡的圖片不見時怎麼處理。 |
 | `--llm` | str | | 覆寫這次 resume 的 LLM profile。支援 variation-selector 簡寫。 |
 
@@ -131,6 +132,10 @@ Positional：
 
 - `.kohakutr` 與舊的 `.kt` 副檔名都接受、會自動去掉。
 - 有好幾個符合時（例如兩個同名的），會全部列出來讓你選。
+- worker 上的工作階段也在清單裡，並寫出它的機器（`在 bay 上`）。它由這台電腦上執行中的 KT（`kt serve`
+  或應用程式）在那個 worker 上恢復，並像 `kt attach` 一樣顯示在 ktui 裡：離開 ktui 後它會繼續執行。
+  `cli` 與 `plain` 以行內版面開 ktui，`tui` 開全螢幕；不讀標準輸入。`--pwd` 是 worker 上的資料夾。
+  worker 離線或沒有執行 KT 時，會用一句話說明，exit code 為 1。
 
 ### `kt list`
 
@@ -172,13 +177,13 @@ kt ui attach [session] [flags]
 | `--session`、`--no-session`、`--add`、`--channel` | 啟動 | 同 `kt run`。 |
 | `--daemon` | 啟動 | 在背景的 KT server 裡執行工作階段。`/exit` 只會離開，工作階段繼續；用 `kt ui attach` 回來。 |
 | `--url` | 啟動、`attach` | 要使用的 KT server。預設是 `kt serve` 執行的那個。 |
-| `--pwd`、`--last`、`--missing-images` | `resume` | 同 `kt resume`。 |
+| `--pwd`、`--last`、`--here`、`--missing-images` | `resume` | 同 `kt resume`。 |
 | `--creature` | `attach` | 先聚焦的生物（沒有指定時：root，否則特權生物，否則第一隻）。 |
 | `--inline`、`--hybrid`、`--fullscreen` | 全部 | 這次執行的版面。 |
 
 ### `kt attach`
 
-在 ktui 裡打開 KT server（`kt serve` / `kt web`）中執行的工作階段。離開時只會斷開，工作階段繼續。
+在 ktui 裡打開 KT server（`kt serve`、`kt web`、應用程式）中執行的工作階段。離開時只會斷開，工作階段繼續。`session` 是它的標題或代號。
 
 ```
 kt attach [session] [--url URL] [--creature NAME] [--mode inline|hybrid|fullscreen]
@@ -186,7 +191,7 @@ kt attach [session] [--url URL] [--creature NAME] [--mode inline|hybrid|fullscre
 
 | 旗標 | 型別 | 預設 | 說明 |
 |---|---|---|---|
-| `--url` | str | `kt serve` 的 server | 要連線的 KT server。 |
+| `--url` | str | 這台機器上的 server | 要連線的 KT server。 |
 | `--creature` | str |（無）| 先聚焦的生物（沒有指定時：root，否則特權生物，否則第一隻）。 |
 | `--mode` | `inline\|hybrid\|fullscreen` | 上次記住的 | 這次執行的版面。 |
 
