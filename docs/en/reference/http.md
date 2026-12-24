@@ -303,7 +303,7 @@ Response:
   "sessions": [
     {
       "name": "...", "filename": "...", "config_type": "agent|terrarium",
-      "config_path": "...", "agents": [...], "terrarium_name": "...",
+      "config_path": "...", "agents": ["..."], "terrarium_name": "...",
       "status": "...", "created_at": "...", "last_active": "...",
       "preview": "...", "pwd": "...",
       "project": {"id": "p_1a2b3c4d5e6f", "name": "repo-x"}
@@ -1689,11 +1689,9 @@ and `ts` (Unix seconds).
 - `activity: assistant_message_edited`: emitted when a `post_llm_call`
   plugin rewrites the final assistant message.
 - `activity`: diverse type discriminated by `activity_type`, e.g.
-  `session_info`, `tool_call`, `tool_result`, `token_usage`,
-  `job_update`, `job_completed`, `model_switch`, `interrupt`,
-  `regenerate`, `edit`, `rewind`, `promote`, `background_result`,
-  `memory_compact`, `memory_search`, `memory_save`,
-  `assistant_message_edited`.
+  `session_info`, `tool_start`, `tool_done`, `tool_error`, `token_usage`,
+  `subagent_start`, `subagent_done`, `trigger_fired`, `background_result`,
+  `compact_start`, `compact_complete`, `processing_error`.
   - Additional fields depend on `activity_type`: `args`, `job_id`,
     `tools_used`, `result`, `output`, `turns`, `duration`, `task`,
     `trigger_id`, `event_type`, `channel`, `sender`, `content`,

@@ -21,8 +21,8 @@ MCP 是一种 client-server 协定，可通过 stdio 或 HTTP 暴露工具（以
 
 | 要做的事 | 网页、桌面应用 | ktui | 命令行 |
 |---|---|---|---|
-| 为每只生物加入服务器 | 设置 → **MCP 服务器** | `ctrl+k` → **MCP servers** | `kt config mcp add` |
-| 修改或移除 | 设置 → **MCP 服务器** → 该服务器 | `ctrl+k` → **MCP servers** | `kt config mcp edit <name>`、`kt config mcp delete <name>` |
+| 为每只生物加入服务器 | 设置 → **MCP 服务器** | `ctrl+k` → **MCP 服务器** | `kt config mcp add` |
+| 修改或移除 | 设置 → **MCP 服务器** → 该服务器 | `ctrl+k` → **MCP 服务器** | `kt config mcp edit <name>`、`kt config mcp delete <name>` |
 | 只给一只生物 | **Studio** → 该生物 | | 生物设置的 `mcp_servers:` |
 | 看一只生物有哪些服务器 | | | `kt mcp list --agent <path>` |
 
@@ -50,7 +50,7 @@ mcp_servers:
 
 只有这只生物会连上这些服务器。
 
-### 全域宣告
+### 全局宣告
 
 在 `~/.kohakuterrarium/mcp_servers.yaml`：
 
@@ -75,7 +75,7 @@ kt config mcp edit sqlite
 kt config mcp delete sqlite
 ```
 
-每只生物都会得到全域服务器。生物自己的配置里有同名服务器时，以它自己的为准。
+每只生物都会得到全局服务器。生物自己的配置里有同名服务器时，以它自己的为准。
 
 注册表条目的 `command`、`args`、`env`、`url` 和 `headers` 可以使用 `${VAR}` 与
 `${VAR:default}`，这样令牌不必写在文件里：
@@ -88,8 +88,8 @@ kt config mcp delete sqlite
     Authorization: "Bearer ${SANDBOX_TOKEN}"
 ```
 
-每次把条目变成连线时（生物启动、`mcp_connect` 指定已注册的服务器、Settings > MCP >
-**Test connection**），都会用 KT 进程的环境变量展开这些标记。文件和 `GET /api/settings/mcp`
+每次把条目变成连线时（生物启动、`mcp_connect` 指定已注册的服务器、设置 → **MCP 服务器** →
+**测试连接**），都会用 KT 进程的环境变量展开这些标记。文件和 `GET /api/settings/mcp`
 的响应保留原始的 `${VAR}` 文字，不会包含变量的值。没有设置且没有默认值的变量会让该服务器停下，
 并给出 `environment variable SANDBOX_TOKEN is not set (used in headers of server sandbox)`，
 而不是把字面的 `${SANDBOX_TOKEN}` 发出去；生物仍然会在没有该服务器的情况下启动。
@@ -101,7 +101,7 @@ kt config mcp delete sqlite
 - **streamable_http**：对 `url`（通常以 `/mcp` 结尾）开一个现代 streamable HTTP 连线。当前的远程服务器都使用这种方式，包括 FastMCP 的 `streamable_http_app()`。
 - **sse**：对 `url`（通常以 `/sse` 结尾）开一个传统 SSE 连线。`http` 是这个 transport 的旧名称，仍然可用。
 
-所有编辑器提供同样的三个选项：网页界面（Settings > MCP 的 Add 表单和 Edit 对话框：
+所有编辑器提供同样的三个选项：网页界面（设置 → **MCP 服务器**，添加与编辑都是：
 “stdio（子进程）”“Streamable HTTP（推荐用于远程）”“SSE（旧版）”）、`kt config mcp add`，
 以及 rich CLI 和 ktui 的设置界面。已有的 `http` 条目会显示为 SSE。HTTP API 接受 `stdio`、
 `streamable_http`、`sse` 和 `http`，其他值返回 `422`。
@@ -117,7 +117,7 @@ kt config mcp delete sqlite
 - `mcp_list_resources` / `mcp_read_resource`：查找并读取服务器的资源。
 - `mcp_connect` / `mcp_disconnect`：执行时管理连线。
 
-只要生物有 MCP 服务器（来自自己的配置或全域宣告），就会自动得到 `mcp_list` 和
+只要生物有 MCP 服务器（来自自己的配置或全局宣告），就会自动得到 `mcp_list` 和
 `mcp_call`；已连线的服务器有资源时，也会得到两个资源工具。没有服务器的生物一个都不会有。
 需要自己管理连线的生物，请在 `tools:` 中列出 `mcp_connect` 与 `mcp_disconnect`。
 
@@ -135,9 +135,9 @@ disable_provider_tools: [mcp_read_resource]
 - `mcp_list(query="query sql")` 按服务器名称、工具名称与完整描述跨服务器（或用 `server=` 限定单台）搜索。词条做 Unicode casefold，所有词都需匹配，工具名称精确匹配优先；`offset`（默认 0）/ `limit`（默认 10，上限 50）分页，并返回总数与下一页提示。
 - `mcp_list(server="sqlite", tool="query")` 查看目标工具的参数与服务器 instructions。
 
-执行时的 `mcp_connect` / `mcp_disconnect` 会同步刷新这个 prompt 区段。把生物的 `mcp_tool_listing` 设为 `full` 可恢复旧的启动文档（列出每台 server、工具与参数），它与 `tool_doc_mode` 相互独立。
+执行时的 `mcp_connect` / `mcp_disconnect` 会同步刷新这个 prompt 区段。把生物的 `mcp_tool_listing` 设为 `full` 会在 prompt 里列出每台 server、工具与参数，它与 `tool_doc_mode` 相互独立。
 
-接著用 `server`、`tool`、`args` 调用 `mcp_call`。在默认 bracket 格式下会长这样：
+接著用 `server`、`tool`、`args` 调用 `mcp_call`。在 bracket 格式下会长这样：
 
 ```
 [/mcp_call]
@@ -211,7 +211,7 @@ Agent 执行时底层就是用这套机制。
 
 连线失败时会抛出一个带类型的错误（`kohakuterrarium.errors.MCPConnectionError`、
 `MCPTimeoutError` 或 `MCPCommandNotFoundError`，都属于 `MCPError`），消息里写明服务器名称、
-URL（不含查询字符串和凭据）以及原因。Settings > MCP 的 **Test connection** 按钮、`mcp_connect`
+URL（不含查询字符串和凭据）以及原因。**测试连接**按钮、`mcp_connect`
 和 agent 日志显示的是同一段文字。收到 HTTP 错误状态码或连线被拒时会立即结束，不会等到
 `connect_timeout`。header 的值不会出现在消息或日志里。
 
@@ -232,7 +232,7 @@ URL（不含查询字符串和凭据）以及原因。Settings > MCP 的 **Test 
 - **服务器连不上（streamable_http）**。确认 URL 指向服务器的 streamable HTTP 端点（例如 FastMCP 的 `streamable_http_app()` 路由），而不是旧式 SSE 路径。
 - **找不到工具**。 Meta-tool 清单是在连线当下计算的。如果服务器在执行中热新增了工具，请重新连线（`mcp_disconnect` + `mcp_connect`）。
 - **环境变量没有替换**。 MCP 设置支持 `${VAR}` 与 `${VAR:default}`，和生物设置一样。变量必须设置在运行 KT 的进程环境里（网页界面对应 `kt serve` / `kt app` 进程），而不只是你的 shell。
-- **服务器在会话中途崩溃**。 Stdio 服务器会在下一次 `mcp_call` 时重新启动。也请查看服务器自己的日志。
+- **服务器在会话中途崩溃**。 运行中的那次调用会失败，不会重复执行；下一次调用会重新启动服务器。也请查看服务器自己的日志。
 
 ## 延伸阅读
 

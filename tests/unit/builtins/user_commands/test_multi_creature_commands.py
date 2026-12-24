@@ -349,7 +349,7 @@ class TestSpawn:
         # The focus creature owns the terminal; the spawned one never reads it. It joins the
         # focus creature's graph, where that one can see and message it.
         (added,) = eng.add_kwargs
-        assert (added["graph"], added["io"]) == (c.graph_id, "none")
+        assert (added["graph"], added["io"]) == (c.graph_id, "hosted")
 
     @pytest.mark.asyncio
     async def test_missing_recipe_arg(self):

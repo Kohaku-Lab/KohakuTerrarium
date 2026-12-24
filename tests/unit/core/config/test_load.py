@@ -2,6 +2,7 @@
 
 import pytest
 
+from kohakuterrarium.bootstrap.triggers import create_trigger
 from kohakuterrarium.errors import (
     ConfigError,
     ConfigNotFoundError,
@@ -268,6 +269,50 @@ class TestParseTriggerConfig:
         assert c.options == {"interval": 5}
 
 
+TIMER = {"type": "timer", "prompt": "p"}
+
+
+@pytest.mark.parametrize(
+    "written", [{"interval": 300}, {"options": {"interval": 300}}], ids=["beside", "in"]
+)
+def test_a_timer_fires_at_the_interval_that_is_written(tmp_path, written):
+    config = build_agent_config({"triggers": [{**TIMER, **written}]}, tmp_path)
+    assert create_trigger(config.triggers[0], None, None).interval == 300
+
+
+OUT = {"module": "./m.py", "class": "M"}
+
+
+@pytest.mark.parametrize(
+    "config, read",
+    [
+        ({"input": {"type": "custom", **OUT}}, lambda c: c.input),
+        ({"output": {"type": "custom", **OUT}}, lambda c: c.output),
+        (
+            {"output": {"named_outputs": {"log": {"type": "custom", **OUT}}}},
+            lambda c: c.output.named_outputs["log"],
+        ),
+        ({"tools": [{"name": "t", "type": "custom", **OUT}]}, lambda c: c.tools[0]),
+        ({"triggers": [{"type": "custom", **OUT}]}, lambda c: c.triggers[0]),
+    ],
+    ids=["input", "output", "named output", "tool", "trigger"],
+)
+def test_a_module_gets_what_stands_in_its_options(tmp_path, config, read):
+    entry = read(build_agent_config(config, tmp_path))
+    assert entry.options == {}
+
+    def fill(part):
+        if isinstance(part, list):
+            return [fill(one) for one in part]
+        if "module" in part:
+            return {**part, "path": "beside", "options": {"path": "in", "type": "own"}}
+        return {key: fill(value) for key, value in part.items()}
+
+    entry = read(build_agent_config({k: fill(v) for k, v in config.items()}, tmp_path))
+    assert entry.options == {"path": "beside", "type": "own"}
+    assert entry.type == "custom"
+
+
 class TestParseToolConfig:
     def test_all_fields(self):
         c = _parse_tool_config(
@@ -331,6 +376,25 @@ class TestParseSubagentConfig:
 
 
 # ── _construct_agent_config ──────────────────────────────────────
+
+
+def test_a_name_alone_stands_for_the_entry_in_every_list(tmp_path):
+    """The child's entry replaces the base's, however either is written."""
+    (tmp_path / "base").mkdir()
+    (tmp_path / "base" / "config.yaml").write_text(
+        "tools: [read, {name: bash, timeout: 5}]\nsubagents: [explore]\nplugins: [goal]"
+    )
+    (tmp_path / "config.yaml").write_text(
+        "base_config: base\ntools: [bash, write]\nplugins: [{name: goal, enabled: false}]"
+    )
+    config = load_agent_config(tmp_path)
+    assert [(t.name, t.type, t.options) for t in config.tools] == [
+        ("read", "builtin", {}),
+        ("bash", "builtin", {}),
+        ("write", "builtin", {}),
+    ]
+    assert [s.name for s in config.subagents] == ["explore"]
+    assert config.plugins == [{"name": "goal", "enabled": False}]
 
 
 class TestConstructAgentConfig:

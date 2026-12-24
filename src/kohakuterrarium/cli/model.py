@@ -20,7 +20,7 @@ def model_cli(args: argparse.Namespace) -> int:
     name = getattr(args, "name", None)
     match sub:
         case "list":
-            return _llm_list_cli(include_builtins=False)
+            return _llm_list_cli(getattr(args, "include_builtins", False))
         case "show":
             if not name:
                 print("name required")

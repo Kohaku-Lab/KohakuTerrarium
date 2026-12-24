@@ -11,7 +11,7 @@ against the ops that reassemble it — so they are exercised together.
 import asyncio
 import base64
 import hashlib
-from pathlib import Path
+import os
 
 import pytest
 from aiofiles.base import AiofilesContextManager
@@ -61,6 +61,11 @@ class _FakeNode:
 
 class _FakeEngine:
     pass
+
+
+def _reads(stream, source):
+    """Whether an open stream is on the file ``source``."""
+    return os.path.samestat(os.fstat(stream.fileno()), source.stat())
 
 
 class _FakeSender:
@@ -269,7 +274,7 @@ class TestStreamWriteFile:
         dispatch = adapter._dispatch
 
         async def observe_read(stream, size=-1):
-            if Path(stream.name) == source:
+            if _reads(stream, source):
                 reads.append(size)
                 handles.append(stream)
             return await read(stream, size)
@@ -318,7 +323,7 @@ class TestStreamWriteFile:
         original_exit = AiofilesContextManager.__aexit__
 
         async def blocked_exit(manager, *args):
-            if manager._obj is None or Path(manager._obj.name) != source:
+            if manager._obj is None or not _reads(manager._obj, source):
                 return await original_exit(manager, *args)
             entered.set()
             try:
@@ -429,7 +434,7 @@ class TestStreamWriteFile:
         read = AsyncBufferedReader.read
 
         async def fail_read(stream, size=-1):
-            if Path(stream.name) == source and (
+            if _reads(stream, source) and (
                 not after_begin or "write_begin" in sender.calls
             ):
                 raise OSError("source read failed")

@@ -17,31 +17,45 @@ from kohakuterrarium.utils.process_identity import Match, identity
 
 
 class TestServeLifecycle:
-    def test_restart_preserves_home_dir(self, monkeypatch) -> None:
-        started = []
-        monkeypatch.setattr(serve, "serve_stop_cli", lambda _args: 0)
-        monkeypatch.setattr(
-            serve, "serve_start_cli", lambda args: started.append(args) or 0
-        )
-        args = argparse.Namespace(
-            timeout=5.0,
-            host="127.0.0.1",
-            port=8001,
-            dev=False,
-            log_level="INFO",
-            mode="standalone",
-            lab_bind="",
-            lab_token="",
-            home_dir="C:/kt-home",
-            foreground=False,
-        )
+    def test_a_restart_keeps_what_the_server_was_started_with(
+        self, monkeypatch, tmp_path
+    ) -> None:
+        monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path))
+        monkeypatch.setenv("KT_SERVER_RUN_DIR", str(tmp_path / "run"))
+        spawned = []
 
-        assert serve.serve_restart_cli(args) == 0
-        assert started[0].home_dir == "C:/kt-home"
-        assert started[0].no_resume is False
-        args.no_resume = True
-        assert serve.serve_restart_cli(args) == 0
-        assert started[1].no_resume is True
+        def spawn(host, port, dev, log_level, **more):
+            home = os.environ["KT_CONFIG_DIR"]
+            spawned.append((host, port, dev, log_level, *more.values(), home))
+            return 999_999_999
+
+        monkeypatch.setattr(serve, "_spawn_server_process", spawn)
+        monkeypatch.setattr(serve, "_wait_until_bound", lambda _pid: "bound")
+        parser = argparse.ArgumentParser()
+        add_serve_subparser(parser.add_subparsers(dest="command"))
+
+        def run(line: str) -> tuple:
+            os.environ["KT_CONFIG_DIR"] = str(tmp_path)
+            assert serve.serve_cli(parser.parse_args(["serve", *line.split()])) == 0
+            return spawned[-1]
+
+        home = tmp_path / "elsewhere"
+        lab = (
+            f"--mode lab-host --lab-bind 0.0.0.0:8100 --lab-token t0 --home-dir {home}"
+        )
+        first = run(f"start --host 0.0.0.0 --port 9000 --log-level DEBUG {lab}")
+        assert first[:4] == ("0.0.0.0", 9000, False, "DEBUG")
+        assert first[4:] == ("lab-host", "0.0.0.0:8100", "t0", str(home))
+        assert run("restart") == first
+        assert run("restart --port 9001") == (first[0], 9001, *first[2:])
+        assert run("restart --host 127.0.0.1")[:2] == ("127.0.0.1", 9001)
+
+        # A file of settings that changed meanwhile counts, for it was not given.
+        assert run("stop") and run("start")[:2] == ("127.0.0.1", 8001)
+        (tmp_path / "host.yaml").write_text("http: {port: 8123}\n", encoding="utf-8")
+        assert run("restart")[1] == 8123
+        (tmp_path / "host.yaml").write_text("http: {port: 8124}\n", encoding="utf-8")
+        assert run("restart")[1] == 8124
 
     @pytest.mark.parametrize(
         ("flag", "yaml_value", "expected"),

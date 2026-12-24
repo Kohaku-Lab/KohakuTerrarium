@@ -42,7 +42,7 @@ The output stream from the LLM is fed chunk-by-chunk into a parser
 state machine. The parser tracks three kinds of nested block, using
 the currently configured `tool_format`:
 
-- **Tool calls**: e.g. in bracket (default) `[/bash]@@command=ls\n[bash/]`; in XML `<bash command="ls"></bash>`; in native, the LLM provider's own function-calling envelope.
+- **Tool calls**: e.g. in bracket `[/bash]@@command=ls\n[bash/]`; in XML `<bash command="ls"></bash>`; in native (default), the LLM provider's own function-calling envelope.
 - **Sub-agent dispatches**: same format family, using the agent tag.
 - **Framework commands**: `info`, `jobs`, `wait` (and, in the parser's DEFAULT_COMMANDS set, `read_job`). These share the same bracket/XML framing as tool calls. See the formats section of [modules/tool](../modules/tool.md) and [modules/plugin](../modules/plugin.md) for how the format is configured.
 

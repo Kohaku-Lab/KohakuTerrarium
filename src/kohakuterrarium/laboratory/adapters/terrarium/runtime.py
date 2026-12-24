@@ -449,7 +449,7 @@ class TerrariumRuntimeAdapter:
                         strict=bool(msg.body.get("strict", True)),
                         start=bool(msg.body.get("start", True)),
                         session=True if persist else False,
-                        io="none",
+                        io="hosted",
                         settings={"defaults": defaults} if defaults else None,
                     )
                 store = self._engine._session_stores.get(graph.graph_id)
@@ -488,7 +488,7 @@ class TerrariumRuntimeAdapter:
                     # Studio display names override the packaged config name.
                     name=msg.body.get("name"),
                     # Remote attach owns input; configured CLI input would steal worker stdin.
-                    io="none",
+                    io="hosted",
                     # Studio can repair model and configuration failures after spawn.
                     strict=False,
                     # WorkerSessionAttacher is the sole persistence owner for remote creatures.

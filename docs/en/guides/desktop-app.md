@@ -53,7 +53,7 @@ rare; most releases only change the runtime.
 
 ## Terminal command
 
-The installed app can put `kt`, `kt-cli` and `kt-tui` on your PATH. It is off by
+The installed app can put `kt`, `kt-ui` and the other commands on your PATH. It is off by
 default; see [Terminal commands](terminal-commands.md#installed-as-the-desktop-app).
 The first-run card offers the same switch, so a fresh install can enable the
 commands without hunting for the settings page.
@@ -115,7 +115,8 @@ window, right-click a session in the left rail and choose **Open in new window**
 **Session: pop out into its own window** from the search (Ctrl+K). The session
 opens alone in a second window, handy for a second monitor; each session gets one
 window, and doing it again raises it. The window shows the same live session as the
-tab it came from and has a **Return to main window** button. Session windows that are
+tab it came from. Close it, or drag it onto the tabs of the main window, and the session
+is a tab there again. Session windows that are
 open when you quit come back at the next start (**Reopen session windows**, on by
 default).
 
@@ -140,8 +141,7 @@ tool previews. It is available only with the app's local backend selected; remot
 hosts, ordinary browser windows, and images that are not session artifacts keep
 the browser's normal drag behavior. Clicking a preview does not start a file drag.
 A pending path lookup is discarded if you release the pointer, leave the window,
-or start another gesture. The handler cancels the browser drag itself, so its
-`dragend` is not used as the physical-release signal.
+or start another gesture.
 
 ## Application menu (macOS)
 
@@ -192,8 +192,7 @@ already owns the combination, the setting says so and keeps the previous one.
 ## Dropping files
 
 Drag files from your desktop onto a chat and their full paths are added to the message
-box, one backtick-quoted path per line, ready for the agent to read. In the v2 composer,
-the paths replace the current selection or are inserted at the caret; without a valid
+box, one backtick-quoted path per line, ready for the agent to read. The paths replace the current selection or are inserted at the caret; without a valid
 selection they are appended on a new line. Focus returns to the composer after insertion.
 The chat highlights while the files are over it; split views drop into whichever chat
 is under the pointer. This inserts paths, not uploaded attachments. Browser drops keep

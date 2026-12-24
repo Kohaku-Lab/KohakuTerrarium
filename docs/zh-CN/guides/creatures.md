@@ -64,7 +64,7 @@ tools:
 name: my-swe
 base_config: "@kt-biome/creatures/swe"
 controller:
-  reasoning_effort: high
+  reasoning_effort: high      # Codex；其他供应商：llm: <model>@reasoning=high
 tools:
   - name: my_tool          # 新工具，会附加进去
     type: custom
@@ -152,7 +152,7 @@ prompt_context_files:
 
 聚合器会自动附加工具栏表、框架提示、环境信息与 `CLAUDE.md`。请不要自行重复这些内容。
 
-## Skill mode：dynamic 与 static
+## 提示词里放多少工具说明
 
 - `tool_doc_mode: standard`（默认）：模型看到每个工具的名称、一行说明与参数 schema；需要时由控制器用 `info` 工具加载完整文档。
 - `tool_doc_mode: full`：每个工具的用法都先放进提示词（提示词较大，来回较少）。只想对一个工具这样做时，在那个 `tools:` 条目写 `doc_mode: full`。
@@ -189,7 +189,7 @@ description_i18n:
 
 以下是 `bash` 调用、`command=ls` 的具体例子：
 
-- `bracket`（默认）：以 `[/name]` 开始、`[name/]` 结束，参数用 `@@key=value` 行表示：
+- `bracket`：以 `[/name]` 开始、`[name/]` 结束，参数用 `@@key=value` 行表示：
   ```
   [/bash]
   @@command=ls
@@ -199,7 +199,7 @@ description_i18n:
   ```
   <bash command="ls"></bash>
   ```
-- `native`：供应商原生 function calling（OpenAI / Anthropic tool use）。LLM 不输出文字块，而由 API 以结构化方式携带调用。
+- `native`（默认）：供应商原生 function calling（OpenAI / Anthropic tool use）。LLM 不输出文字块，而由 API 以结构化方式携带调用。
 - dict：自定义分隔符（见 [configuration reference：`tool_format`](../reference/configuration.md)）。
 
 三种格式可以互换，选择最适合你模型的即可。`native` 在主流供应商上通常最稳定；`bracket` 则几乎到处都能用，包括本机模型。
@@ -216,7 +216,7 @@ tools:
     class: MyTool
   - name: web_search
     options:
-      max_results: 5
+      backend: duckduckgo
   # 把通用触发器暴露成 setup 工具：LLM 可以在运行中调用这个
   # 工具名称来安装它。框架用 `CallableTriggerTool` 包装触发器
   # 类；说明前面会加上「**Trigger**: 」，让 LLM 知道这是安装
@@ -299,7 +299,7 @@ session_key: shared_workspace
 
 控制器可以输出内嵌命令直接与框架沟通（不需工具来回）。这些命令写在提示词的 framework-hints 块。
 
-框架命令与工具调用共享同一语法家族：你设置的 `tool_format`（bracket、XML、native）是什么，它就用什么。以下是默认的 bracket 例子，占位处以裸识别字表示：
+它们存在于文本形式的 `tool_format`（bracket、XML），与它共享语法；`native` 的生物改用 `info` 与 `skill` 工具。以下是 bracket 例子，占位处以裸识别字表示：
 
 - `[/info]tool_or_subagent[info/]`：需要时加载完整文档。
 - `[/read_job]job_id[read_job/]`：读取后台作业的输出（内文接受 `--lines N` 与 `--offset M`）。
@@ -375,7 +375,7 @@ compact:
   threshold: 0.8             # 达到 max_tokens 的这个比例时触发
   target: 0.5                # 压缩后的目标
   keep_recent_turns: 5
-  compact_model: gpt-4o-mini  # 摘要用的模型；`inherit` 是它自己的模型
+  compact_model: openai/gpt-5.4-mini  # 摘要用的模型；`inherit` 是它自己的模型
 ```
 
 压缩在后台运行，不会挡住控制器。见[会话](sessions.md)与 [concepts/modules/history-and-compaction](../concepts/modules/history-and-compaction.md)。

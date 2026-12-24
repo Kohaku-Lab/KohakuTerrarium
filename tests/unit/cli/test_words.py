@@ -9,6 +9,11 @@ import pytest
 from kohakuterrarium.cli.commands import build_parser
 from kohakuterrarium.cli.gem.words import WORDS as GEM_WORDS
 from kohakuterrarium.cli.words import HELP, LANGUAGES, WORDS, packages, say, told
+from kohakuterrarium.cli.identity import keys
+from kohakuterrarium.cli.open_things import open_things_lines
+from kohakuterrarium.llm.profiles.api_keys import get_api_key, save_api_key
+from kohakuterrarium.studio.audit.texts import TEXTS
+from kohakuterrarium.studio.setup import approvals
 from kohakuterrarium.utils.language import prefer
 
 # The commands somebody meets who has just installed KT, with all below them.
@@ -71,3 +76,25 @@ def zh():
 def test_a_known_reason_is_said_in_the_language_of_the_user(zh, reason, words):
     said = told(reason, packages.WORDS, say)
     assert all(word in said for word in words), said
+
+
+def test_doctor_tells_what_is_open_in_the_language_of_the_user(zh):
+    assert {text for finding in TEXTS.values() for text in finding} - set(
+        WORDS
+    ) == set()
+    approvals.choose(False)
+    count, title, *_ = open_things_lines()
+    assert count == "開放的事：1"
+    assert "不會先問" in title
+
+
+def test_a_key_is_deleted_after_a_question_in_the_language_of_the_user(
+    zh, monkeypatch, capsys
+):
+    save_api_key("openai", "sk-stored")
+    asked = []
+    monkeypatch.setattr("builtins.input", lambda text: asked.append(text) or "y")
+    assert keys.delete_cli("openai") == 0
+    assert asked == ["要刪除 openai 已儲存的金鑰嗎？ [y/N]: "]
+    assert "已刪除" in capsys.readouterr().out
+    assert get_api_key("openai") == ""

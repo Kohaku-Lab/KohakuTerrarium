@@ -66,13 +66,25 @@ class ScrollbackCommitter:
         """While True, commits do NOT get appended to capture buckets."""
         self._replaying = replaying
 
-    def _record(self, method: str, args: tuple) -> None:
+    def remember(self, creature_id: str, method: str, *args: Any) -> None:
+        """Keep a commit for the view of a creature without writing it."""
+        self._captures.setdefault(creature_id, []).append((method, args))
+
+    def _record(self, method: str, args: tuple) -> bool:
+        """Keep a commit for its creature; true when that creature is in view."""
         if self._replaying or self._capture_target is None:
-            return
-        self._captures.setdefault(self._capture_target, []).append((method, args))
+            return True
+        self.remember(self._capture_target, method, *args)
+        return self._in_view()
+
+    def _in_view(self) -> bool:
+        if self._replaying or not getattr(self.app, "multi_creature_enabled", False):
+            return True
+        return self._capture_target in (None, self.app.focus_controller.focus_id)
 
     def renderable(self, renderable: Any) -> None:
-        self._record("renderable", (renderable,))
+        if not self._record("renderable", (renderable,)):
+            return
         self.flush_block_close()
         width = self.app._terminal_width()
         ansi = render_to_ansi(renderable, width)
@@ -83,7 +95,8 @@ class ScrollbackCommitter:
 
     def block_renderable(self, renderable: Any) -> None:
         """Commit a tool block with double outer rules and shared inner seams."""
-        self._record("block_renderable", (renderable,))
+        if not self._record("block_renderable", (renderable,)):
+            return
         width = self.app._terminal_width()
         content_ansi = render_to_ansi(renderable, width)
         # _raw_ansi owns trailing-newline normalization for rules and content.
@@ -105,7 +118,7 @@ class ScrollbackCommitter:
 
     def flush_block_close(self) -> None:
         """Close an open tool-block sequence with its double outer rule."""
-        if not self._pending_block_close:
+        if not self._pending_block_close or not self._in_view():
             return
         width = self.app._terminal_width()
         rule_ansi = render_to_ansi(Rule(style="bright_black", characters="═"), width)
@@ -114,7 +127,8 @@ class ScrollbackCommitter:
         self._last_was_blank = False
 
     def text(self, markup: str) -> None:
-        self._record("text", (markup,))
+        if not self._record("text", (markup,)):
+            return
         self.flush_block_close()
         width = self.app._terminal_width()
         ansi = render_to_ansi(Text.from_markup(markup), width)
@@ -123,7 +137,8 @@ class ScrollbackCommitter:
         self.blank_line()
 
     def user_message(self, text: str) -> None:
-        self._record("user_message", (text,))
+        if not self._record("user_message", (text,)):
+            return
         self.flush_block_close()
         body = Text()
         body.append(f"{ICON_USER} ", style=COLOR_USER)
@@ -147,6 +162,8 @@ class ScrollbackCommitter:
         is a no-op. Keeps the "one blank between blocks" rule enforced
         even when multiple helpers each try to add their own bookend.
         """
+        if not self._in_view():
+            return
         self.flush_block_close()
         if self._last_was_blank:
             return

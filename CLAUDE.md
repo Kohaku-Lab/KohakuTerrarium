@@ -217,11 +217,10 @@ Topology can change at runtime. The engine keeps it consistent:
   session stores into one (with `parent_session_ids` recording lineage).
 - Disconnect / remove channel → may auto-split, allocate fresh environments
   per side, duplicate session store into each side.
-- Each graph has one session store; resume reconstructs topology from the
-  recipe path stored in session metadata, NOT from a frozen snapshot. The
-  recipe is the source of truth on resume; lineage metadata
-  (`parent_session_ids`, `merged_at`, `split_at`) survives but split state
-  does not.
+- Each graph has one session store. Resume brings back the creatures, configs,
+  channels and wiring the session was saved with (the live graph manifest in its
+  metadata), not the recipe file as it is now; lineage metadata
+  (`parent_session_ids`, `merged_at`, `split_at`) survives too.
 
 ### Privileged tools and the `group_*` surface
 

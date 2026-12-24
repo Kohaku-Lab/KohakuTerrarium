@@ -11,7 +11,7 @@ Usage in config.yaml:
     plugins:
       - name: webhook_notifier
         type: custom
-        module: examples.plugins.webhook_notifier
+        module: ./plugins/webhook_notifier.py
         class: WebhookNotifierPlugin
         options:
           url: "https://hooks.example.com/agent-events"
@@ -22,6 +22,8 @@ Usage in config.yaml:
 """
 
 from typing import Any
+
+import httpx
 
 from kohakuterrarium.modules.plugin.base import BasePlugin, PluginContext
 from kohakuterrarium.utils.logging import get_logger
@@ -35,14 +37,18 @@ class WebhookNotifierPlugin(BasePlugin):
     name = "webhook_notifier"
     priority = 99  # Late observation captures the final lifecycle state.
 
-    def __init__(self, options: dict[str, Any] | None = None):
-        opts = options or {}
-        self._url = opts.get("url", "")
-        self._enabled_events: set[str] = set(
-            opts.get("events", ["agent_start", "agent_stop"])
-        )
-        self._downgrade_model = opts.get("auto_downgrade_model", "")
-        self._downgrade_threshold = int(opts.get("auto_downgrade_threshold", 0))
+    def __init__(
+        self,
+        url: str = "",
+        events: tuple[str, ...] = ("agent_start", "agent_stop"),
+        auto_downgrade_model: str = "",
+        auto_downgrade_threshold: int = 0,
+    ):
+        super().__init__()
+        self._url = url
+        self._enabled_events = set(events)
+        self._downgrade_model = auto_downgrade_model
+        self._downgrade_threshold = auto_downgrade_threshold
         self._ctx: PluginContext | None = None
         self._original_model = ""
 
@@ -60,15 +66,11 @@ class WebhookNotifierPlugin(BasePlugin):
             **(data or {}),
         }
 
-        # httpx remains optional; unavailable or failed delivery must not stop the agent.
+        # A failed delivery must not stop the agent.
         try:
-            import httpx
-
             async with httpx.AsyncClient(timeout=5) as client:
                 resp = await client.post(self._url, json=payload)
                 logger.debug("Webhook sent", event=event_type, status=resp.status_code)
-        except ImportError:
-            logger.warning("httpx not installed — webhook skipped")
         except Exception as e:
             logger.warning("Webhook failed", event=event_type, error=str(e))
 

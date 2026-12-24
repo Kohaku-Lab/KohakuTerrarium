@@ -185,8 +185,8 @@ Fields mirror the custom-tool wiring from the previous tutorial:
 - `class`: the plugin class to instantiate. (Both `class` and
   `class_name` are accepted.)
 
-Options are passed via `options:` (a dict) and received as
-`__init__(self, options=...)`. The examples above take no options, so
+Each entry of `options:` arrives as a keyword argument of `__init__`:
+`options: {limit: 5}` calls `__init__(self, limit=5)`. The examples above take no options, so
 the block is omitted.
 
 ## Step 5: Run and confirm

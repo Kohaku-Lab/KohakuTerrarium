@@ -34,9 +34,9 @@ preset。`kt install` 把它放到 `~/.kohakuterrarium/packages/<name>/`，
 
 ## 官方包：`kt-biome`
 
-大多数人安装的第一个包是 `kt-biome`，一个示范包，内含 `swe`、
-`reviewer`、`researcher`、`ops`、`creative`、`general`、`root` 等生物，
-`swe_team`、`deep_research` 等生态瓶，外加若干插件。
+大多数人安装的第一个包是 `kt-biome`，一个示范包，内含生物 `swe`、
+`researcher`、`general`，生态瓶 `swe_team`、`deep_research`、`adaptive_team`，
+外加若干插件和工具。
 
 ```bash
 kt install @kt-biome
@@ -72,9 +72,9 @@ plugins:
     class: MyGuard
 
 io:
-  - name: discord_input
-    module: my_pack.io.discord
-    class: DiscordInput
+  - name: mail_input
+    module: my_pack.io.mail
+    class: MailInput
 
 triggers:
   - name: webhook
@@ -97,8 +97,8 @@ user_commands:
     class: DeployCommand
 
 prompts:
-  - name: git-safety
-    path: prompts/git-safety.md
+  - name: house-rules
+    path: prompts/house-rules.md
 
 framework_hints:
   framework.execution_model: |
@@ -106,6 +106,9 @@ framework_hints:
 
 llm_presets:
   - name: my-custom-model
+    provider: openrouter
+    model: qwen/qwen3-8b
+    max_context: 40960
 
 python_dependencies:
   - httpx>=0.27
@@ -118,14 +121,14 @@ python_dependencies:
 my-pack/
   kohaku.yaml
   creatures/researcher/config.yaml
-  terrariums/research_team/config.yaml
-  prompts/git-safety.md
+  terrariums/research_team/terrarium.yaml
+  prompts/house-rules.md
   skills/repo-surgery/SKILL.md
   my_pack/                     # installable python package
     __init__.py
     tools/my_tool.py
     plugins/my_guard.py
-    io/discord.py
+    io/mail.py
     triggers/webhook.py
     commands/handoff.py
     user_commands/deploy.py
@@ -142,9 +145,9 @@ KohakuTerrarium 自己运行的环境。在 launcher 管理的安装（桌面应
 并用当前 release 自带的库版本作为约束。传 `--no-deps` 可以跳过；
 依赖安装失败会抛 `PackageError`，而不是降级成一条警告。
 
-### 较新的清单槽位
+### 其他清单槽位
 
-除了 `tools`、`plugins` 和 `llm_presets`，包现在还可以提供：
+除了 `tools`、`plugins` 和 `llm_presets`，包还可以提供：
 
 - `io:`：经包解析的输入/输出模块类
 - `chat_apps:`：用来联系 Gems 的聊天应用（[自定义模块](custom-modules.md#聊天应用)）
@@ -204,7 +207,7 @@ class MyProvider(BaseLLMProvider):
         yield "..."
 
     @classmethod
-    def doctor(cls) -> str:          # 可选：由 `kt doctor` 显示
+    def doctor(cls) -> str:          # 可选：由 `kt doctor --llm my-transport/my-model` 显示
         return "ready"
 ```
 
@@ -286,8 +289,8 @@ kt uninstall my-pack
 `Terrarium.from_recipe(...)`、`compose.agent(...)`、
 `Studio.sessions.start_creature(...)`。引用未安装的包抛
 `kt.errors.PackageNotInstalledError`（会点名包名并提示 `kt install`）；
-格式错误的引用（裸 `@`、越出包根的路径穿越）抛
-`kt.errors.PackageRefError`。
+离开包目录的路径抛 `kt.errors.PackageRefError`。
+`@/creatures/x` 没有包名，指的是你自己项目（Studio 编辑的那个）里的生物。
 
 ## 编程 API：`kohakuterrarium.packages`
 
@@ -436,12 +439,12 @@ git 仓库，直接 URL 安装路径没有变。市场是叠在其上的发现�
 ### 版本管理
 
 让 `kohaku.yaml` 的 `version:` 和 git 标签保持同步。`kt update` 会把
-市场包换成上述规则选出的版本；普通 git 克隆则做 `git pull`；锁定到标签的使用者可以
-手动 checkout：
+市场包换成上述规则选出的版本；普通 git 克隆则做 `git pull`。指名版本安装的包（`kt install @pkg@v1.2.0`）会留在
+那个版本，`kt update` 会这样告诉你；要换版本就再安装一次：
 
 ```bash
-cd ~/.kohakuterrarium/packages/my-pack
-git checkout v0.1.0
+kt install @my-pack@v0.2.0   # exactly this version, and stay on it
+kt install @my-pack          # the newest one, and `kt update` works again
 ```
 
 ## 运行时的扩展发现
@@ -455,12 +458,12 @@ tools:
     type: package          # resolved through the `tools:` list in kohaku.yaml
 ```
 
-包声明的 I/O 和触发器现在也是同一套写法：
+包声明的 I/O 和触发器也是同一套写法：
 
 ```yaml
 input:
   type: package
-  name: discord_input
+  name: mail_input
 
 triggers:
   - type: package
@@ -470,7 +473,7 @@ triggers:
 提示词片段从 Jinja include 解析：
 
 ```md
-{% include "git-safety" %}
+{% include "house-rules" %}
 ```
 
 控制器/用户命令则从包清单里发现，而不是生物文件夹。
@@ -483,13 +486,17 @@ triggers:
   要检查 `.link` 文件指向的目录还在。
 - **`kt update my-pack` 显示 “skipped”。** 可编辑安装和非 git 包没法
   用 `kt update` 更新。改源（可编辑）或重装（复制）。
+- **`kt update` 说 "installed at pinned version"。** 你安装时指名了那个版本。执行
+  `kt install @my-pack@<新版本>`，要最新的就用 `kt install @my-pack`。
+- **`kt update` 说 "local modifications"。** 有东西（多半是 Studio 编辑器）改了已安装包
+  里的文件。提交或丢弃这些修改，或重新安装。
 - **`python_dependencies` 没装上。** 确认 `kt install` 在当前环境有
   安装包的权限（用 virtualenv 或 `pip install --user`）。在 launcher
   管理的安装里，如果解释器的 site-packages 不可写或属于 macOS 应用，依赖会装进配置
   目录下的 `runtime/package-deps/<abi>`，确认该配置目录可写。包要求
   的版本和 release 自带的库版本冲突时，会抛带冲突说明的 `PackageError`。
-- **包工具被内置工具遮住了。** 内置工具优先解析。想让你的赢，
-  给包工具改名。
+- **包工具被内置工具遮住了。** 没有 `type: package` 的条目是内置工具。加上
+  `type: package`，或给你的工具改名。
 
 ## 另请参阅
 
