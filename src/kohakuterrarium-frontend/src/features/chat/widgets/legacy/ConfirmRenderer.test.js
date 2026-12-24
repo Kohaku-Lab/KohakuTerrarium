@@ -102,6 +102,35 @@ describe("ConfirmRenderer folder and cut", () => {
   })
 })
 
+describe("a text typed for a question", () => {
+  const card = (id, resolution = {}) =>
+    mount(AskTextRenderer, { props: { widget: { id, spec: {}, resolution }, host: { send() {} } } })
+  const unsent = (w) => w.find('[data-test="ui-event-unsent"]')
+
+  it.each([{ cancelled: true }, { timedOut: true }, { superseded: true }])(
+    "stays to be read when the question ended without it (%#)",
+    async (ending) => {
+      const id = JSON.stringify(ending)
+      await card(id).get("input").setValue("use the eu-west bucket")
+      // The conversation is drawn anew when it is back.
+      expect(card(id).get("input").element.value).toBe("use the eu-west bucket")
+      expect(unsent(card(id, ending)).text()).toContain("use the eu-west bucket")
+      expect(unsent(card("another", ending)).exists()).toBe(false)
+    },
+  )
+
+  it("is not called unsent once it was given, or given up", async () => {
+    await card("q").get("input").setValue("yes")
+    const given = card("q", {
+      replied: true,
+      repliedActionId: "submit",
+      repliedValues: { text: "yes" },
+    })
+    expect(unsent(given).exists()).toBe(false)
+    expect(unsent(card("q", { replied: true, repliedActionId: "cancel" })).exists()).toBe(false)
+  })
+})
+
 describe("an answered prompt", () => {
   const PICKS = [
     { id: "a", label: "Postgres" },

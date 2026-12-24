@@ -484,7 +484,7 @@ export default {
     "remote.setup.login.link": "ブラウザーが開かない場合：",
     "remote.setup.login.page": "ログインページを開く",
     "remote.setup.login.do": "ログイン",
-    "remote.setup.name.label": "このパソコンの名前（ドメインでまだ使っていないもの）",
+    "remote.setup.name.label": "このコンピューターの名前（ドメインでまだ使っていないもの）",
     "remote.setup.name.do": "アドレスを作成",
     "remote.setup.key.hint": "ngrok アカウントからキー（authtoken）をコピーしてください：",
     "remote.setup.key.label": "キー",
@@ -504,15 +504,15 @@ export default {
       "閉じました: このコンピューターのネットワークアドレスが変わりました。もう一度開いてください。",
     "remote.reason.no_network": "このコンピューターはネットワークに接続されていません。",
     "remote.reason.program_missing":
-      "Cloudflare のプログラム cloudflared が必要ですが、このパソコンにはまだありません。",
-    "remote.reason.not_supported": "このパソコンで使える cloudflared はありません。",
+      "Cloudflare のプログラム cloudflared が必要ですが、このコンピューターにはまだありません。",
+    "remote.reason.not_supported": "このコンピューターで使える cloudflared はありません。",
     "remote.reason.fingerprint_wrong":
       "Cloudflare が公開したプログラムと一致しないため、削除しました。ほかの場所から入手しないでください。",
     "remote.reason.download_failed":
       "プログラムをダウンロードできませんでした。接続を確認して、もう一度試してください。",
     "remote.reason.setup_needed": "最初に一度だけ設定が必要です。",
     "remote.reason.ngrok_missing":
-      "このパソコンに ngrok がありません。ngrok.com/download から入手してください。",
+      "このコンピューターに ngrok がありません。ngrok.com/download から入手してください。",
     "remote.reason.login_failed": "Cloudflare のログインが完了しませんでした。",
     "remote.reason.name_invalid": "kt.example.com のような名前ではありません。",
     "remote.reason.name_taken":

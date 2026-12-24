@@ -208,11 +208,16 @@ export function useCanvasView() {
 
   /** Start to change the text of the open pearl. */
   async function edit() {
-    const { key, scope, pearl_id, latest, title } = active.value.pearl
+    const { key, scope, pearl_id, latest, kind, title } = active.value.pearl
     try {
       const { text, html } = await pearlsAPI.version(scope, pearl_id, latest.version_id)
       if (!canvas.pearls.drafts[key])
-        canvas.pearls.setDraft(key, { basedOn: latest.version_id, title, content: text ?? html })
+        canvas.pearls.setDraft(key, {
+          basedOn: latest.version_id,
+          kind,
+          title,
+          content: text ?? html,
+        })
     } catch (error) {
       ElMessage.error(t("pearl.loadFailed", { error: why(error, active.value.pearl) }))
     }
@@ -278,7 +283,8 @@ export function useCanvasView() {
       if (machine && ["doc", "code"].includes(pearl.kind)) {
         const { text } = await pearlsAPI.version(pearl.scope, pearl.pearl_id, id)
         const basedOn = pearl.latest.version_id
-        canvas.pearls.setDraft(pearl.key, { basedOn, title, content: text, waits: true })
+        const { kind } = pearl
+        canvas.pearls.setDraft(pearl.key, { basedOn, kind, title, content: text, waits: true })
         // A phone has no editor that says it.
         if (ctx.phone.value) ElMessage.info(t("pearl.waits", { machine }))
         canvas.select(pearl.key)

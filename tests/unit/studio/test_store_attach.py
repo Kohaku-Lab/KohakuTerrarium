@@ -158,6 +158,7 @@ class TestStaleClosedStoreSelfHeal:
         )
         engine = SimpleNamespace(
             _session_stores={"graph_1": closed},
+            _owned_sessions=set(),
             _environments={},
             _creatures={"alice_1": creature},
             _topology=SimpleNamespace(graphs={"graph_1": object()}),

@@ -200,8 +200,8 @@ WORDS = {
     "The settings overlay needs a terminal. Here, open the Settings page of the app.": (
         "設定面板需要終端機。在這裡請開啟應用程式的設定頁。"
     ),
-    "Settings overlay is only available in the Rich CLI.\nUse `kt config` from the shell for the same mutations, or\nedit ~/.kohakuterrarium/*.yaml directly.": (
-        "設定面板只在 Rich CLI 裡有。\n可以在命令列用 `kt config` 做同樣的修改，或\n直接編輯 ~/.kohakuterrarium/*.yaml。"
+    "Settings overlay is only available in the Rich CLI.\nUse `kt config` from the shell for the same mutations, or\nedit {files} directly.": (
+        "設定面板只在 Rich CLI 裡有。\n可以在命令列用 `kt config` 做同樣的修改，或\n直接編輯 {files}。"
     ),
     "Settings overlay unavailable in this frontend": "這個介面沒有設定面板",
     "This creature does not expose get_system_prompt.": (
@@ -243,10 +243,10 @@ WORDS = {
     "Rich CLI model picker (opens on `/model` with no args):": (
         "Rich CLI 模型選擇（輸入不帶參數的 `/model` 開啟）："
     ),
-    "Move through preset list": "在預設組清單中移動",
+    "Move through preset list": "在預設集清單中移動",
     "Cycle variation option on the hovered row": "切換所在列的變體選項",
     "Switch which variation group is being cycled": "換另一組變體",
-    "Apply selected preset + variations": "套用選取的預設組與變體",
+    "Apply selected preset + variations": "套用選取的預設集與變體",
     "Cancel": "取消",
     "TUI model picker (opens on `/model` with no args or F3):": (
         "TUI 模型選擇（輸入不帶參數的 `/model` 或按 F3 開啟）："

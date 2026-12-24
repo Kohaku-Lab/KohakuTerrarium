@@ -29,7 +29,11 @@ from kohakuterrarium.builtins.ktui.absence import (
     absence_of,
     session_away,
 )
-from kohakuterrarium.builtins.ktui.remote_errors import NotRunning, RemoteError
+from kohakuterrarium.builtins.ktui.remote_errors import (
+    NotRunning,
+    RemoteError,
+    Unanswered,
+)
 from kohakuterrarium.builtins.ktui.remote_frames import FrameDispatch
 from kohakuterrarium.builtins.ktui.remote_news import follow_news
 from kohakuterrarium.builtins.ktui.remote_proxies import (
@@ -76,6 +80,8 @@ class RemoteSession(FrameDispatch):
         self._has_mail = asyncio.Event()
         self._closing = asyncio.Event()
         self._seen_messages: set[str] = set()
+        # texts typed for questions, until the server has taken them
+        self.typed_answers: dict[str, str] = {}
         # pictures fetched from the server, by URL
         self._media: dict[str, str] = {}
         self._subscribers: list[tuple[Any, asyncio.Queue]] = []
@@ -127,9 +133,12 @@ class RemoteSession(FrameDispatch):
             raise RemoteError(say("server not reachable: {why}", why=exc)) from exc
         if response.status_code >= 400:
             try:
-                detail = response.json().get("detail")
+                said = response.json()
+                detail = said.get("detail")
             except Exception:
-                detail = response.text
+                said, detail = {}, response.text
+            if said.get("code") and said.get("machine"):
+                raise Unanswered(said_by_server(str(detail)), response.status_code)
             if isinstance(detail, dict):
                 detail = detail.get("message") or detail
             raise RemoteError(said_by_server(str(detail)), response.status_code)

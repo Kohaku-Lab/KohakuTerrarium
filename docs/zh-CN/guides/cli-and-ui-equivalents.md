@@ -24,9 +24,9 @@ KohakuTerrarium 的 `kt` CLI 和 网页界面是同一个引擎的两种界面�
 | `kt` 命令 | UI 入口 | 状态 |
 |---|---|---|
 | `kt config provider list/add/edit/delete` | 设置 → **供应商** | ✅ |
-| `kt config llm list/show/add/edit/delete` | 设置 → **自定义模型** | ✅ |
-| `kt config llm default <name>` | 设置 → 自定义模型 → 预设编辑器 → **设为默认** | ✅ |
-| `kt model list/show/default` | 设置 → **自定义模型**（`config llm *` 的别名） | ✅ |
+| `kt config llm list/show/add/edit/delete` | 设置 → **模型** | ✅ |
+| `kt config llm default <name>` | 设置 → 模型 → 预设编辑器 → **设为默认** | ✅ |
+| `kt model list/show/default` | 设置 → **模型**（`config llm *` 的别名） | ✅ |
 | `kt config key list/set` | 设置 → 供应商 → 内联密钥字段 | ✅ |
 | `kt config key delete` | 设置 → 供应商 → 已保存密钥旁的垃圾桶 | ✅ |
 | `kt login codex` | 设置 → 供应商 → Codex 行 → **登录** | ✅ |

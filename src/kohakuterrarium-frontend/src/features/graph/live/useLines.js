@@ -6,13 +6,9 @@
 import { computed } from "vue"
 
 import { needsWay, shapeOf } from "@/features/graph/model/layout/route/lines"
-import {
-  directionOf,
-  labelsOn,
-  portRoute,
-  portRoutes,
-} from "@/features/graph/model/layout/route/ports"
+import { directionOf, labelsOn, portRoutes } from "@/features/graph/model/layout/route/ports"
 import { orthogonalRoute, routeMidpoint } from "@/features/graph/model/layout/route/route"
+import { portRoute } from "@/features/graph/model/layout/route/way"
 import { portPoint, withPorts } from "@/features/graph/model/ports"
 
 /**
@@ -28,15 +24,36 @@ export function useLines({ view, drawing, closed, boxes, heldId, routes, chosen 
   const direction = computed(() => directionOf(chosen.value))
   const lines = computed(() => withPorts(drawing.value, closed.value, direction.value))
 
+  // What the ways and labels follow. The state of a creature changes far more often than this does.
+  const geometry = computed((before) => {
+    const { nodes, groups, bundles = [], dock = null } = drawing.value
+    const now = { lines: lines.value, boxes: boxes.value, groups, bundles, dock }
+    const key = JSON.stringify([
+      [...now.boxes],
+      now.lines.map(({ id, kind, mode, ends, source, target, layoutLabel, layoutReverse }) => [
+        id,
+        kind,
+        mode,
+        ends,
+        source,
+        target,
+        layoutLabel,
+        layoutReverse,
+      ]),
+      groups.map((g) => [g.id, g.collapsed, g.top, g.creatureIds, g.channelIds, g.extraIds]),
+      bundles,
+      dock,
+    ])
+    return before?.key === key ? before : { ...now, nodes, key }
+  })
+
   // A route laid out with the nodes holds while its two ends lie where they were and nothing lies on it.
   // While a node is dragged only the lines it touches are led anew.
   const ways = computed((before) => {
     if (!needsWay(view.edgeStyle)) return new Map()
     const quick = !!heldId.value && !!before?.size
-    return portRoutes(lines.value, boxes.value, quick ? before : routes.value, direction.value, {
-      quick,
-      groups: drawing.value.groups,
-    })
+    const { lines: led, boxes: at, groups } = geometry.value
+    return portRoutes(led, at, quick ? before : routes.value, direction.value, { quick, groups })
   })
 
   // During a drag a label stays while its line does, and else rides on the middle of it.
@@ -48,10 +65,10 @@ export function useLines({ view, drawing, closed, boxes, heldId, routes, chosen 
       const lies = (id) => JSON.stringify(old.get(id)) === JSON.stringify(ways.value.get(id))
       return new Map([...at].filter(([id]) => lies(id)))
     }
-    const drawn = { ...drawing.value, edges: lines.value }
+    const { lines: edges, ...drawn } = geometry.value
     settled = {
       ways: ways.value,
-      labels: labelsOn(drawn, boxes.value, ways.value).labels,
+      labels: labelsOn({ ...drawn, edges }, drawn.boxes, ways.value).labels,
     }
     return settled.labels
   })

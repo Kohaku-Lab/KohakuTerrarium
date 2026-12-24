@@ -25,6 +25,7 @@ from typing import IO, Any, cast
 
 from kohakuterrarium.utils.config_dir import config_path
 from kohakuterrarium.utils.kt_logger import KTLogger
+from kohakuterrarium.utils.switches import LOG_STDERR
 
 try:
     import ctypes
@@ -459,7 +460,7 @@ def get_logger(name: str, level: int | str = logging.INFO) -> KTLogger:
         enable_file_logging()
 
         # Optional: stderr handler if KT_LOG_STDERR=1
-        if os.environ.get("KT_LOG_STDERR"):
+        if LOG_STDERR.read(False):
             stderr_handler = FlushingStreamHandler(sys.stderr)
             stderr_handler.setFormatter(ColoredFormatter(use_color=True))
             stderr_handler.setLevel(logging.DEBUG)

@@ -9,6 +9,7 @@ import asyncio
 import shutil
 from collections import deque
 from collections.abc import Callable, Collection, Iterable, Mapping
+from contextlib import suppress
 from pathlib import Path
 from typing import Any
 from weakref import WeakKeyDictionary
@@ -183,6 +184,7 @@ class SessionEventTee:
         if self._behind:
             self._enqueue(("missed", {}), "missed")
         self._store.subscribe(self._on_event)
+        self._store.subscribe_views(self._on_view)
         self._store.subscribe_channels(self._on_channels)
         if self._store.channel_ends():
             self._enqueue_channels()
@@ -201,6 +203,7 @@ class SessionEventTee:
     def _follow_no_more(self) -> None:
         self._attached = False
         self._store.unsubscribe(self._on_event)
+        self._store.unsubscribe_views(self._on_view)
         self._store.unsubscribe_channels(self._on_channels)
         if self._artifacts is not None:
             self._store.unsubscribe_artifacts(self._artifacts.note)
@@ -280,6 +283,20 @@ class SessionEventTee:
             self._loop.call_soon_threadsafe(self._enqueue, ("event", payload), key)
         except RuntimeError:  # pragma: no cover - loop closed during shutdown
             pass
+
+    def _on_view(self) -> None:
+        """Send which branches are shown, before the events that come after that."""
+        with suppress(RuntimeError):  # The loop closed during shutdown.
+            self._loop.call_soon_threadsafe(self._send_view)
+
+    def _send_view(self) -> None:
+        if not self._attached or self._store._closed:
+            return
+        views = json_safe(saved_branch_views(self._store))
+        if views != self._meta.get(_VIEWS_KEY):
+            self._meta[_VIEWS_KEY] = views
+            body = {"session_id": self._session_id, "meta": {_VIEWS_KEY: views}}
+            self._enqueue(("meta", body), "meta")
 
     def _on_channels(self) -> None:
         try:
@@ -845,7 +862,8 @@ class SessionMirrorWriter:
         # Per open store, the events that wait to be written, in order.
         self._waiting: WeakKeyDictionary[SessionStore, deque] = WeakKeyDictionary()
         self._artifacts = ArtifactReceiver(
-            lambda session_id: artifacts_folder(self.path_of(session_id))
+            lambda session_id: artifacts_folder(self.path_of(session_id)),
+            self.store_for,
         )
         lab_node.register_app_extension(NAMESPACE, self._dispatch)
 

@@ -156,6 +156,10 @@ class HostPaths:
         root = self._own_folder / "project" if self.limited else project_dir()
         return ensure_local_project(root) if create else root
 
+    def shown(self, path: str) -> str:
+        """One of KohakuTerrarium's own files, for others than an operator by its name."""
+        return path if self.everything else re.split(r"[\\/]", path)[-1]
+
     def places(self) -> CallerPlaces:
         """The caller's own folder, and all that is closed, for the node on this server."""
         own = [] if self._user_id is None else [str(self._own_folder)]

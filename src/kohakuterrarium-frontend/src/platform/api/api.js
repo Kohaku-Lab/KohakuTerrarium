@@ -1072,6 +1072,12 @@ export const sessionAPI = {
     return data
   },
 
+  /** A session whose machine is away, as the server knew it last; 404 for another. */
+  async getAway(id) {
+    const { data } = await api.get(`/sessions/active/${encodeTarget(id)}/away`)
+    return data
+  },
+
   async stopActive(id) {
     const { data } = await detached.delete(`/sessions/active/${encodeTarget(id)}`)
     return data

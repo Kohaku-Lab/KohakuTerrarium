@@ -130,13 +130,13 @@ export default {
     "node.busy":
       "Die Kreaturen sind mit einem langen Schritt beschäftigt; Nachrichten lesen sie danach.",
     "node.leftOut": "Bleibt geschlossen, weil sie jedes Mal gerade arbeitete: {names}",
-    "node.turnCutOff": "Dieser Zug brach ab, bevor er fertig war.",
+    "node.turnCutOff": "Diese Runde brach ab, bevor sie fertig war.",
     "node.goOnAsk": "Da weitermachen, wo es abbrach?",
     "node.goOn": "Fortsetzen",
     "node.goingOn": "Die Kreatur macht weiter",
     "settings.node.title": "Wo Kreaturen laufen",
     "settings.node.hint":
-      "In einem eigenen Prozess reißt eine Kreatur, die abstürzt oder hängt, diese Seite nicht mit: Die Kreaturen kommen von selbst zurück, und ein abgebrochener Zug wartet auf dich.",
+      "In einem eigenen Prozess reißt eine Kreatur, die abstürzt oder hängt, diese Seite nicht mit: Die Kreaturen kommen von selbst zurück, und eine abgebrochene Runde wartet auf dich.",
     "settings.node.same": "Im Server",
     "settings.node.separate": "In einem eigenen Prozess",
     "settings.node.next": "Gilt ab dem nächsten Start von KohakuTerrarium",

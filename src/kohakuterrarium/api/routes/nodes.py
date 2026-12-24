@@ -15,6 +15,7 @@ from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.errors import error_text
 from kohakuterrarium.studio.deploy import DeployError, deploy_creature_to_node
 from kohakuterrarium.terrarium import MultiNodeTerrariumService
+from kohakuterrarium.terrarium.service.node.unanswered import text_of
 from kohakuterrarium.terrarium.service.service import TerrariumService
 
 router = APIRouter()
@@ -73,7 +74,7 @@ async def node_status(
         snapshot = await svc.status_snapshot()
         creatures = await svc.list_creatures()
     except Exception as e:
-        raise HTTPException(503, f"node {node_id!r} unreachable: {e}")
+        raise HTTPException(503, f"node {node_id!r} unreachable: {text_of(e)}") from e
     # Drive status is optional because disabled or older workers may not expose
     # the runtime surface; node health should not fail for that omission.
     try:

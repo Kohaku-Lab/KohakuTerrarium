@@ -21,6 +21,7 @@ from kohakuterrarium.utils.logging import (
     set_level,
 )
 from kohakuterrarium.utils.process_name import set_process_name
+from kohakuterrarium.utils.switches import LOG_STDERR
 
 logger = get_logger(__name__)
 
@@ -87,7 +88,7 @@ def main() -> int:
     configure_utf8_stdio(log=True)
     enable_file_logging(order.log_name)
     set_level(order.log_level)
-    if os.environ.get("KT_LOG_STDERR"):
+    if LOG_STDERR.read(False):
         enable_stderr_logging(order.log_level)
     raise_fd_limit(log=True)
     tune_server_interpreter()

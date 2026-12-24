@@ -176,7 +176,8 @@ class Machines:
         chat.say("Hi")
         wait_until_sync(lambda: chat.shown() == ["Hi", "Hello."], what="Hello")
         self._keep()
-        assert self.kept() == KEPT
+        (self.desk.work / "list.txt").write_text("on the desk", encoding="utf-8")
+        assert (self.kept(), self.file()) == (KEPT, "on the desk")
         if mate:
             self._join_team(made, mate)
         chat.say("Do all the steps")
@@ -252,13 +253,29 @@ class Machines:
             return answer.content
         return answer.json().get("code") or "missing"
 
+    def file(self) -> str:
+        """What the page gets for a file of the folder the creature works in."""
+        where = {"session": self.chat.session_id, "creature": "bay"}
+        params = {"path": "list.txt", **where}
+        answer = self.server.http.get("/api/files/read", params=params).json()
+        return answer.get("content") or answer["code"]
+
+    def as_known_last(self) -> list[tuple[str, str]]:
+        """The creatures of the session, and where they were, while it is away."""
+        path = f"/api/sessions/active/{self.chat.session_id}/away"
+        answer = self.server.http.get(path)
+        rows = answer.json().get("creatures", []) if answer.is_success else []
+        return [(one["name"], one["home_node"]) for one in rows]
+
     def resume_here(self, node: str = "_host") -> None:
         path = f"/api/sessions/{self.chat.session_id}/resume"
         assert (self.picture(), self.kept(), self.drives()) == ("away", KEPT, 404)
+        assert (self.as_known_last(), self.file()) == ([("bay", "desk")], "away")
         self.server.post(path, {"on_node": node})
         assert (self.picture(), self.chat.shown()) == ("away", ASKED)
         assert self.chat.left_by() == [("desk", True)]
         assert (self.kept(), self.drives()) == (KEPT, 200)
+        assert self.as_known_last() == []
 
     def plug_in(self, *, restarted: bool = False) -> None:
         """Plug the cable in once the desk ended the answer."""

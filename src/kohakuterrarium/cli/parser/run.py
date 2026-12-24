@@ -5,6 +5,7 @@ import math
 from typing import Any
 
 from kohakuterrarium.cli.select.args import add_attach_args, add_missing_images_arg
+from kohakuterrarium.utils.config_dir import saved_sessions_dir
 
 # Seconds ``kt run --task`` waits while only background jobs are running.
 TASK_BACKGROUND_WAIT = math.inf
@@ -41,13 +42,14 @@ def add_run(subparsers: Any) -> None:
         ),
     )
     session_group = run_parser.add_mutually_exclusive_group()
-    session_group.add_argument(
+    to_file = session_group.add_argument(
         "--session",
         nargs="?",
         const="__auto__",
         default="__auto__",
-        help="Save the session in this file (default: a new one in ~/.kohakuterrarium/sessions/)",
+        help="Save the session in this file (default: a new one in %(folder)s)",
     )
+    to_file.folder = saved_sessions_dir()
     session_group.add_argument(
         "--no-session",
         action="store_true",

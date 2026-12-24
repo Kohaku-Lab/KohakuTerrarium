@@ -110,7 +110,9 @@ def _serve_nothing(monkeypatch, state=None) -> list[str]:
 
 
 def test_a_server_that_cannot_start_exits_with_an_error(monkeypatch, tmp_path):
-    app = SimpleNamespace(state=SimpleNamespace(auth_config=AuthConfig()))
+    app = SimpleNamespace(
+        state=SimpleNamespace(auth_config=AuthConfig(), unread_settings=[])
+    )
     monkeypatch.setattr(web_mod, "create_app", lambda **_kwargs: app)
     monkeypatch.setattr(web_mod.uvicorn.Server, "run", lambda self: None)
     state = tmp_path / "web.json"
@@ -123,7 +125,9 @@ def test_a_server_that_cannot_start_exits_with_an_error(monkeypatch, tmp_path):
 
 def test_web_server_records_ready_boundary(monkeypatch):
     milestones = []
-    app = SimpleNamespace(state=SimpleNamespace(auth_config=AuthConfig()))
+    app = SimpleNamespace(
+        state=SimpleNamespace(auth_config=AuthConfig(), unread_settings=[])
+    )
     monkeypatch.setattr(web_mod, "configure_utf8_stdio", lambda **_kwargs: None)
     monkeypatch.setattr(web_mod, "set_level", lambda _level: None)
     monkeypatch.setattr(web_mod, "enable_stderr_logging", lambda _level: None)
@@ -304,7 +308,11 @@ class TestAddressLines:
     def test_the_server_prints_and_publishes_them(
         self, monkeypatch, tmp_path, capsys, settings, warned
     ):
-        app = SimpleNamespace(state=SimpleNamespace(auth_config=AuthConfig(**settings)))
+        app = SimpleNamespace(
+            state=SimpleNamespace(
+                auth_config=AuthConfig(**settings), unread_settings=[]
+            )
+        )
         for name in ("configure_utf8_stdio", "set_level", "enable_stderr_logging"):
             monkeypatch.setattr(web_mod, name, lambda *_args, **_kwargs: None)
         monkeypatch.setattr(web_mod, "_resolve_config_dirs", lambda: ([], []))

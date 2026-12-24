@@ -348,6 +348,11 @@ defineExpose({ load })
   white-space: nowrap;
 }
 .pearl-tile-words b {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+  white-space: normal;
   font-size: 0.875rem;
   font-weight: 600;
 }

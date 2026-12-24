@@ -97,6 +97,9 @@ def persist_branch_view(
         store.state.pop(key, None)
     else:
         store.state[key] = encoded
+    tell = getattr(store, "tell_view", None)
+    if tell is not None:
+        tell()
 
 
 def saved_branch_views(store: Any) -> dict[str, dict[str, int]]:
@@ -137,13 +140,34 @@ def live_branch_path(agent: Any) -> dict[int, int]:
 
 
 def selected_branch_view(agent: Any) -> dict[int, int]:
-    """Return the persisted or live branch view for history / attach payloads."""
+    """The branch shown of each turn, for history / attach payloads."""
     store = getattr(agent, "session_store", None)
     namespace = getattr(getattr(agent, "config", None), "name", "") or ""
     persisted = load_persisted_branch_view(store, namespace)
-    if persisted:
+    return _joined_view(persisted, live_branch_path(agent))
+
+
+def _joined_view(
+    persisted: dict[int, int] | None, live: dict[int, int]
+) -> dict[int, int]:
+    """``persisted`` with the later turns of ``live``, unless they are on another branch."""
+    persisted = persisted or {}
+    if any(live.get(turn, branch) != branch for turn, branch in persisted.items()):
         return persisted
-    return live_branch_path(agent)
+    return persisted | live
+
+
+def view_after_read(
+    store: Any, namespace: str, before: dict[str, int] | None
+) -> dict[str, int] | None:
+    """The encoded view for events that were read since the view was ``before``.
+
+    Rows of a branch that is not shown are written after the view that says so.
+    """
+    persisted = load_persisted_branch_view(store, namespace)
+    return encode_branch_view(
+        _joined_view(persisted, normalize_branch_view(before) or {})
+    )
 
 
 def selected_history(agent: Any, events: list[dict]) -> list[dict]:

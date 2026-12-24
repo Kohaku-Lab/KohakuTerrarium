@@ -26,7 +26,7 @@ export default {
     "settings.words.startup": "開機 登入 自動啟動 重新開機 背景 伺服器",
     "settings.words.remote": "手機 平板 掃碼 遠端 裝置 配對 網路",
     "settings.words.providers": "金鑰 密鑰 登入 訂閱 模型 來源 提供者",
-    "settings.words.models": "模型 預設",
+    "settings.words.models": "模型 預設集",
     "settings.words.mcp": "伺服器 工具",
     "settings.words.modules": "工具 外掛 搜尋",
     "settings.words.runtime": "摘要 驅動 數量 上限",

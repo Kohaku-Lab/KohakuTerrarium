@@ -26,7 +26,7 @@ Drive 工具和 API 触达。
 
 | 要做的事 | 网页、桌面应用 | ktui | 命令行、文件 |
 |---|---|---|---|
-| 在这个 KT 允许目标 | 设置 → **生物运行** → **注册项** → `goal` | | `kt config drive set registration:goal on` |
+| 在这个 KT 允许目标 | 设置 → **生物运行** → **驱动种类** → `goal` | | `kt config drive set registration:goal on` |
 | 让生物有 `/goal` | 会话的 **设置** → **工具与插件** → **插件** → `goal` | `/plugin` → `goal` | 生物设置的 `plugins:` |
 | 设置目标 | 在聊天里输入 `/goal <objective>`，或 **驱动** → **新建目标** | `/goal <objective>`，或在 Work 页（`alt+3`）按 `n` | |
 | 暂停、修改或结束 | **驱动** | Work | `kt drive` |

@@ -316,7 +316,7 @@ export default {
     "gems.page.stopped": "クリーチャーを動かすプロセスがもう一度起動するまで眠っています。",
     "gems.page.failed": "前回は最後までできませんでした：{error}。{when} にもう一度試します。",
     "gems.page.elsewhere":
-      "この Gem は、このパソコンで動いている別の KT にいます。そちらで見てください。",
+      "この Gem は、このコンピューターで動いている別の KT にいます。そちらで見てください。",
     "gems.diary.first": "はじめて起きて、見回っています。",
     "gems.diary.empty": "まだ何もありません。",
     "gems.diary.older": "以前のもの",
@@ -474,7 +474,7 @@ export default {
     "gems.trouble.limit": "das Limit seines Modells ist vorerst erreicht",
     "gems.trouble.key": "sein Modell hat die Anmeldung oder den Schlüssel abgelehnt",
     "gems.trouble.long": "es dauerte zu lange und wurde gestoppt",
-    "gems.trouble.outside": "sein Zug wurde von außen gestoppt",
+    "gems.trouble.outside": "seine Runde wurde von außen gestoppt",
     "gems.trouble.model": "KT hat noch kein Modell dafür",
     "gems.wake.because": "Aufgewacht: {why}",
     "gems.page.diary": "Tagebuch",

@@ -5,6 +5,7 @@ shown, and a line where they part leads to what the machine did.
 """
 
 import asyncio
+import threading
 from contextlib import asynccontextmanager
 
 import httpx
@@ -21,9 +22,11 @@ from kohakuterrarium.api.routes.persistence.resume import resume
 from kohakuterrarium.api.routes.sessions_v2 import active
 from kohakuterrarium.api.routes.sessions_v2.creatures import chat, command
 from kohakuterrarium.core.config.types import AgentConfig
+from kohakuterrarium.core.conversation.continuation import load_persisted_branch_view
 from kohakuterrarium.session.history.replay import replay_conversation
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.sessions import lifecycle
+from kohakuterrarium.terrarium.service import history as live_history
 from tests.helpers.host_and_worker import another_worker, host_and_worker
 from tests.helpers.waiting import wait_until
 
@@ -145,11 +148,28 @@ async def test_both_sides_wrote(tmp_path, monkeypatch, restarted):
         assert picture.exists()
         await it.resume("_host")
         here = one.node.engine
-        await it.say(here, "here 1")
-        await it.back(restarted)
+        store = (await it.say(here, "here 1")).session_store
+        # A page asks before the machine is back, and is answered after its records.
+        read, asked, go_on = (
+            live_history.history_page,
+            threading.Event(),
+            threading.Event(),
+        )
 
-        texts, [line] = await it.lines(1, it.shown)
+        def held(*args, **kwargs):
+            asked.set()
+            go_on.wait(60)
+            return read(*args, **kwargs)
+
+        monkeypatch.setattr(live_history, "history_page", held)
+        early = asyncio.create_task(it.shown())
+        assert await asyncio.to_thread(asked.wait, 10)
+        await it.back(restarted)
+        await wait_until(lambda: _lines(store.get_events("bay")), timeout=20)
+        go_on.set()
+        texts, [line] = await early
         assert texts == ["together", "here 1"]
+        assert await it.shown() == (texts, [line])
         assert (line["machine"], line["messages"], line["turn"]) == ("w1", 4, 2)
         assert line["since"] < line["until"]
         assert not one.engine.list_graphs()
@@ -229,6 +249,16 @@ async def test_the_session_is_stopped_or_elsewhere_and_the_machine_leaves_again(
             texts, [first, second] = await it.lines(2, it.shown)
             assert texts == ["together", "here 1", "on w1", "on w2"]
             assert (first["turn"], second["turn"]) == (2, 4)
+
+            def kept():
+                """What the copy of this computer shows."""
+                copy = one.service.mirror.store_for(it.session_id)
+                events = copy.get_events("bay")
+                view = load_persisted_branch_view(copy, "bay")
+                return _users(events, view), _lines(events)
+
+            await wait_until(lambda: len(kept()[1]) == 2, timeout=10)
+            assert kept()[0] == texts
             agent = w2.get_creature(it.creature_id).agent
             await agent.select_branch(*second["last"])
             assert (await it.shown())[0] == [
@@ -237,6 +267,7 @@ async def test_the_session_is_stopped_or_elsewhere_and_the_machine_leaves_again(
                 "on w1",
                 "alone again",
             ]
+            await wait_until(lambda: kept()[0][-1] == "alone again", timeout=10)
             # The copy of this computer has all of it, for the next resume.
             store = agent.session_store
             await wait_until(

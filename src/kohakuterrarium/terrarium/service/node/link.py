@@ -19,7 +19,11 @@ class NodeFailedError(KTError, RuntimeError):
 
 
 class NodeLostError(KTError, ConnectionError):
-    """The node of a running stream or call is gone."""
+    """The node of a running stream or call is gone; ``node`` names it where known."""
+
+    def __init__(self, message: str = "", *, node: str = "") -> None:
+        super().__init__(message)
+        self.node = node
 
 
 _OTHER_ERRORS: dict[str, type[Exception]] = {

@@ -1024,7 +1024,7 @@ export default {
     "drive.who.you": "dir",
     "drive.change.resumed": "Fortgesetzt von {who}",
     "drive.change.restarted": "Neu gestartet von {who}",
-    "drive.change.interrupted": "Pausiert: Du hast den Zug unterbrochen",
+    "drive.change.interrupted": "Pausiert: Du hast die Runde unterbrochen",
     "drive.change.paused": "Pausiert von {who}",
     "drive.change.blocked": "Als blockiert markiert von {who}",
     "drive.change.waiting": "Auf Warten gesetzt von {who}",
