@@ -155,13 +155,14 @@ def start_uvicorn_with_port_fallback(
     max_tries: int = 50,
     log_level: str = "warning",
     startup_timeout: float = 10.0,
+    requests_seconds: int = REQUESTS_SECONDS,
 ):
     """Start uvicorn on the first viable port and return its server and port.
 
     Each attempt runs in a daemon thread and waits for uvicorn to confirm its
     bind. Dead or timed-out attempts advance to the next port. The returned port
     is read from the live server socket, and callers may request shutdown by
-    setting ``server.should_exit``.
+    setting ``server.should_exit``, which leaves open requests ``requests_seconds``.
     """
     last_exc: Exception | None = None
     for offset in range(max_tries):
@@ -171,7 +172,7 @@ def start_uvicorn_with_port_fallback(
             host=host,
             port=port,
             log_level=log_level,
-            timeout_graceful_shutdown=REQUESTS_SECONDS,
+            timeout_graceful_shutdown=requests_seconds,
         )
         server = uvicorn.Server(config)
         # Uvicorn runs off the main thread here, where Python forbids signal
