@@ -9,6 +9,7 @@ from starlette.exceptions import HTTPException
 
 import kohakuterrarium.terrarium.service.node.unanswered as unanswered
 from kohakuterrarium.errors import (
+    ComputerRefusedError,
     ConflictError,
     KTError,
     NotFoundError,
@@ -35,6 +36,10 @@ from kohakuterrarium.terrarium.drive.errors import (
 )
 from kohakuterrarium.terrarium.service.node.link import NodeLostError
 from kohakuterrarium.utils.deferred import deferred
+from kohakuterrarium.utils.file.computer import FULL, computer_refusal
+from kohakuterrarium.utils.logging import get_logger
+
+logger = get_logger(__name__)
 
 in_all_languages = deferred("kohakuterrarium.core.config.words:in_all_languages")
 
@@ -79,6 +84,8 @@ def kt_error_status(exc: KTError) -> int:
     """
     if isinstance(exc, (NotFoundError, FileNotFoundError)):
         return 404
+    if isinstance(exc, ComputerRefusedError):
+        return 507 if exc.code == FULL else 503
     if isinstance(exc, UnansweredError):
         return _UNANSWERED_STATUS.get(exc.code, 502)
     if isinstance(exc, NodeLostError):
@@ -117,7 +124,18 @@ async def kt_error_handler(request: Request, exc: KTError) -> JSONResponse:
     _ = request
     exc = unanswered.told(exc) or exc
     content = exc.payload() if isinstance(exc, _WITH_CODE) else _content(str(exc))
+    if isinstance(exc, ComputerRefusedError):
+        content["code"] = exc.code
     return JSONResponse(status_code=kt_error_status(exc), content=content)
+
+
+async def file_error_handler(request: Request, exc: OSError) -> JSONResponse:
+    """Say why this computer refused a file; any other ``OSError`` stays a fault of KT."""
+    refusal = computer_refusal(exc)
+    if refusal is None:
+        raise exc
+    logger.warning("This computer refused a file", error=str(exc), exc_info=exc)
+    return await kt_error_handler(request, refusal)
 
 
 def drive_error_status(exc: DriveError) -> int:
@@ -175,6 +193,7 @@ def add_error_handlers(app: FastAPI) -> None:
     app.add_exception_handler(HTTPException, http_error_handler)
     app.add_exception_handler(KTError, kt_error_handler)
     app.add_exception_handler(DriveError, drive_error_handler)
+    app.add_exception_handler(OSError, file_error_handler)
     # Also for RequestEndedError, which is one of them.
     app.add_exception_handler(RequestTimeoutError, lab_transport_error_handler)
 
@@ -183,6 +202,7 @@ __all__ = [
     "add_error_handlers",
     "drive_error_handler",
     "drive_error_status",
+    "file_error_handler",
     "http_error_handler",
     "kt_error_handler",
     "kt_error_status",

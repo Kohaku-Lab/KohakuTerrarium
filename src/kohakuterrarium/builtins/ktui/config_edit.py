@@ -21,7 +21,7 @@ from kohakutui.ui import Confirm, Picker
 
 from kohakuterrarium.builtins.ktui.format import one_line
 from kohakuterrarium.builtins.ktui.models.offers import model_label
-from kohakuterrarium.builtins.ktui.words import many, say
+from kohakuterrarium.builtins.ktui.words import many, reason_of, say
 from kohakuterrarium.llm.discovery import discover_models, supports_discovery
 from kohakuterrarium.llm.presets.groups import REASONING_ORDER
 from kohakuterrarium.llm.profiles.backend_registry import MODEL_FIELDS, model_fields
@@ -168,7 +168,9 @@ class ConfigEdit:
                     await self.shell.chrome.pages.work.new_goal()
         except Exception as exc:
             logger.warning("ktui config edit failed", kind=kind, error=str(exc))
-            self.shell.app.notify(f"{say(kind)}: {one_line(str(exc), 90)}", "error")
+            self.shell.app.notify(
+                f"{say(kind)}: {one_line(reason_of(exc), 300)}", "error"
+            )
 
     async def _menu(self, title: str, actions: list[tuple[str, str]]) -> str | None:
         items = [{"label": label, "value": value} for value, label in actions]

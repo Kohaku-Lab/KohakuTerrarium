@@ -4,6 +4,7 @@ import asyncio
 import os
 import shutil
 import subprocess
+import time
 import sys
 import tempfile
 from pathlib import Path
@@ -175,6 +176,22 @@ def _wait_timeout(timeout: float) -> float | None:
 
 def _format_timeout(timeout: float) -> str:
     return f"{timeout:g}s"
+
+
+# A limit that ends this much later was met by a computer that stood still.
+_SLEPT_SECONDS = 10.0
+
+
+def timed_out(what: str, timeout: float, began: float) -> str:
+    """The error of a run that began at ``began`` and met its limit; it tells of a sleep."""
+    late = time.monotonic() - began - timeout
+    error = f"{what} timed out after {_format_timeout(timeout)}"
+    if late < _SLEPT_SECONDS:
+        return error
+    return (
+        f"{error}. The computer slept or stood still meanwhile, about {late:.0f}s, "
+        "so the time was not used up by the work. It can be run again."
+    )
 
 
 def _fake_wait_error(command: str) -> str | None:
@@ -362,6 +379,7 @@ class ShellTool(BaseTool):
         output_path = None
         output_handle = None
         report = getattr(context, "report_output_file", None)
+        began = time.monotonic()
         try:
             runner = _subprocess_runner(context)
             if runner is not None and hasattr(runner, "run_subprocess_exec"):
@@ -380,7 +398,7 @@ class ShellTool(BaseTool):
                 if result.get("timed_out"):
                     return ToolResult(
                         output=output,
-                        error=f"Command timed out after {_format_timeout(timeout)}",
+                        error=timed_out("Command", timeout, began),
                         exit_code=-1,
                         metadata=_shell_metadata(
                             None, shell_type, resolved_exe, env, timeout
@@ -418,9 +436,7 @@ class ShellTool(BaseTool):
                     output = _read_output_file(output_path)
                     return ToolResult(
                         output=output,
-                        error=(
-                            f"Command timed out after " f"{_format_timeout(timeout)}"
-                        ),
+                        error=timed_out("Command", timeout, began),
                         exit_code=-1,
                         metadata=_shell_metadata(
                             output_path, shell_type, resolved_exe, env, timeout

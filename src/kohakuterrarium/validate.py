@@ -42,6 +42,7 @@ from kohakuterrarium.llm.profiles.backend_registry import (
     ensure_unbound,
     load_creature_class,
 )
+from kohakuterrarium.llm.profiles.backends import check_profiles_readable
 from kohakuterrarium.llm.profiles.resolve import (
     get_default_model,
     profile_to_identifier,
@@ -121,6 +122,7 @@ def llm(selector: str | None = None) -> str:
     if profile is None:
         if named := selector or get_default_model():
             raise unresolved_model(named)
+        check_profiles_readable()
         raise LLMNotConfiguredError(
             f"No model is connected yet — run: {to_run('kt setup')}"
         )
