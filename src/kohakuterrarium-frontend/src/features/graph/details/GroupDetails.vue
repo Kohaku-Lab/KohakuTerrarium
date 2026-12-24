@@ -26,7 +26,7 @@
     </section>
 
     <section v-if="session" class="pt-2 border-t border-warm-200 dark:border-warm-700">
-      <button class="kt-graph-action kt-graph-action--danger" @click="$emit('confirm', sessionStopRequest(view, actions, t, session))"><span class="i-carbon-power" />{{ t("graph.action.stopSession") }}</button>
+      <button class="kt-graph-action kt-graph-action--danger" @click="stop"><span class="i-carbon-power" />{{ t("graph.action.stopSession") }}</button>
     </section>
   </div>
 </template>
@@ -35,7 +35,8 @@
 import { computed } from "vue"
 
 import SiteChip from "@/features/cluster/SiteChip.vue"
-import { groupIcon, groupTitle, shownStatus, statusStyle } from "@/features/graph/graphTheme"
+import { groupIcon, groupTitle } from "@/features/graph/graphTheme"
+import { shownStatus, statusStyle } from "@/features/session/model/creatureStatus"
 import { sessionStopRequest } from "@/features/graph/details/deleteRequests"
 import { useStatusText } from "@/features/graph/useStatusText"
 import { useI18n } from "@/platform/i18n/i18n"
@@ -45,11 +46,16 @@ const props = defineProps({
   actions: { type: Object, required: true },
   group: { type: Object, required: true },
 })
-defineEmits(["confirm"])
+const emit = defineEmits(["confirm"])
 
 const { t } = useI18n()
 const statusText = useStatusText()
 
 const session = computed(() => (props.group.kind === "session" ? props.view.model.sessions.find((s) => s.id === props.group.key) || null : null))
+
+function stop() {
+  const request = sessionStopRequest(props.view, props.actions, t, session.value)
+  if (request) emit("confirm", request)
+}
 const members = computed(() => props.group.creatureIds.map((id) => props.view.index.get(id)?.item).filter(Boolean))
 </script>

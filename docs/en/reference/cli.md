@@ -68,7 +68,7 @@ Flags:
 | `--task-file` | path | (none) | Like `--task`, reading the input from a file (`-` = stdin). UTF-8, else the encoding of the system. |
 | `--task-foreground` | flag | (none) | With `--task`: run every tool and sub-agent call in the foreground; the model is not offered background execution. Same as `background_jobs: false` in the creature config. |
 | `--task-timeout` | seconds | (none) | Give up on the task after this long, background jobs and their follow-up turns included. A question nobody can answer counts too. |
-| `--task-background-wait` | seconds | (none) | Give up when only background jobs have been running for this long. `0` exits after the first turn. |
+| `--task-background-wait` | seconds | see below | Give up when only background jobs have been running for this long. `0` exits after the first turn, `inf` waits for every job however long. |
 
 Behaviour:
 
@@ -88,7 +88,8 @@ printf 'What changed?\nWrite it down.\n' | kt run @kt-biome/creatures/general > 
 
 - When a person's typed lines would be the input, the lines of standard input are: each
   is a turn of its own, blank ones are skipped, and `/` commands work.
-- At their end the running turn and background jobs finish, as with `--task`, and the
+- At their end the running turn and background jobs finish, as with `--task`, servers
+  that only wait for requests excepted, and the
   command exits: `0`, or `1` when a turn failed or the input could not be read. `/exit`
   ends it at once after its turn.
 - A creature that a trigger still wakes, or a team with another input of its own, goes on
@@ -109,8 +110,13 @@ kt run @kt-biome/creatures/swe --llm anthropic/claude-sonnet-5.6 \
   A background job that is still running keeps the process alive: its
   result starts a further turn, and the process exits when no such job is
   left. While only background jobs are running, their names are printed to
-  stderr, again every hour; a job that never ends by itself, such as a development server,
-  keeps the process until you stop it or a given `--task-background-wait` expires.
+  stderr, again every hour.
+- A server that the creature started, such as a development server, does not keep the
+  process: when nothing else is left, and for a minute it has listened on a port with
+  nobody connected and written nothing, stderr names it and the run ends with `0`, and
+  the server with it.
+  With `--task-background-wait inf` it is waited for too, until you stop it. Another
+  command that never ends, such as one that watches files, is always waited for.
 - The last reply that says anything is the only thing written to stdout.
   Errors and the session hint go to stderr. The creature's configured input and default
   output are not mounted.
@@ -227,6 +233,11 @@ kt attach [session] [--url URL] [--creature NAME] [--mode inline|hybrid|fullscre
 | `--url` | str | `KT_SERVER_URL`, else the servers of this machine | KT server to connect to. |
 | `--creature` | str | (none) | Creature to focus first. Without it: root, else the privileged creature, else the first. |
 | `--mode` | `inline\|hybrid\|fullscreen` | the remembered one | Layout for this run. |
+
+A server that asks who comes gets its answer in the terminal: the host token, then the
+account and its password. They are kept for this run only; `KT_HOST_TOKEN` gives the token
+without a question. What happens when the line to the server breaks:
+[A server somewhere else](../guides/terminal-commands.md#a-server-somewhere-else).
 
 ### `kt setup`
 
@@ -929,6 +940,10 @@ kt serve stop [--timeout 30] [--home-dir PATH]
 `--timeout` as `stop` does and every flag of `start`; one that you give replaces the one
 from before. `--no-resume` counts for this restart only.
 
+This also takes a server of KT 2.x over to the installed version. 2.x recorded only the
+address, the port, `--dev` and the log level: give `--mode`, `--lab-bind` and
+`--lab-token` once more.
+
 ```
 kt serve restart [--timeout 30] [flags of start]
 ```
@@ -990,7 +1005,7 @@ kt serve tunnel [--way <way>] [--home-dir PATH] [status | close | remove <id> | 
 | `forget <way>` | Forget the setup of `cloudflare-fixed` or `ngrok` and its devices. What was created in your account at the company stays there. |
 | `page [<address>]` | Print a code that lets the page of another KT use this one, and ask about it. With the address of that page, also a link that opens it with the code. Only for a KT without a login. |
 | `allow-public`, `refuse-public` | Let requests from the internet reach a KT without a login, because your own tunnel or proxy checks who gets in; and undo that. |
-| `--way` | How devices reach this computer. `home`: the home network. `cloudflare-quick`: a temporary address on the internet through Cloudflare (experimental); asks before it downloads `cloudflared`. `cloudflare-fixed`: a name of your own domain at Cloudflare. `ngrok`: the address of your ngrok account. The last two ask for their setup the first time. |
+| `--way` | How devices reach this computer. `home`: the home network. `cloudflare-quick`: a temporary address on the internet through Cloudflare (experimental); downloads `cloudflared` if it is not there. `cloudflare-fixed`: a name of your own domain at Cloudflare. `ngrok`: the address of your ngrok account. The last two ask for their setup the first time. |
 | `--home-dir` | Config folder of the server, when it was started with `--home-dir`. |
 
 ---
@@ -1081,8 +1096,8 @@ Every command takes `--home-dir PATH`: the folder of the server, when it was sta
 |---|---|
 | `kt admin set-host-token` | Generate and save a host token. |
 | `kt admin rotate-host-token` | Replace it; existing clients lose access. |
-| `kt admin show-host-token --yes` | Print it. `--yes` confirms that you want it in clear text. |
-| `kt admin show-host-qr [--url URL] --yes` | QR code that pairs a phone with this host. `--url` is the address the phone should use (default: this machine's LAN address, port `8001` or that of `KT_SERVE_PORT`). |
+| `kt admin show-host-token` | Print it. |
+| `kt admin show-host-qr [--url URL]` | QR code that pairs a phone with this host. Everybody who sees the screen can connect. `--url` is the address the phone should use (default: this machine's LAN address, port `8001` or that of `KT_SERVE_PORT`). |
 | `kt admin set-admin-token` | Generate and save an admin token. |
 | `kt admin users list` | |
 | `kt admin users add <username> [--role user\|admin] [--limited] [--folder PATH]` | Default role: `user`. The account is trusted: everything works, and in effect it can read everything on the host. With `--limited` it has its own work folder and each `--folder`, and no commands. `'<machine>: <path>'` names a folder of a connected machine. |
@@ -1206,8 +1221,8 @@ Offer KT's tools to other programs as an authenticated MCP server. See
 | Command | Notes |
 |---|---|
 | `kt mcp-serve setup [flags]` | Questions and answers, or the flags below with `--non-interactive`. |
-| `kt mcp-serve start [--temporary] [--download] [--wait SECONDS]` | Registers the current folder as a workspace and starts the saved setup; without one, or with `--temporary`, at a temporary Cloudflare address. `--download`: get `cloudflared` for it without asking. `--wait`: seconds to wait until the public address answers (1 to 120). Without it, a fixed address that fails a few checks ends the wait, at most 30 seconds; a temporary address gets 120. Exits with 1 when the address does not answer, also when the server runs on this computer. |
-| `kt mcp-serve restart [--download] [--wait SECONDS]` | Applies changed settings. A temporary address becomes a new one. |
+| `kt mcp-serve start [--temporary] [--wait SECONDS]` | Registers the current folder as a workspace and starts the saved setup; without one, or with `--temporary`, at a temporary Cloudflare address. It downloads `cloudflared` for that if it is not there. `--wait`: seconds to wait until the public address answers (1 to 120). Without it, a fixed address that fails a few checks ends the wait, at most 30 seconds; a temporary address gets 120. Exits with 1 when the address does not answer, also when the server runs on this computer. |
+| `kt mcp-serve restart [--wait SECONDS]` | Applies changed settings. A temporary address becomes a new one. |
 | `kt mcp-serve stop` | |
 | `kt mcp-serve status` | |
 | `kt mcp-serve url [--configured]` | The connection URL. `--configured`: the one the next start will use. In the `openai` mode, the tunnel to choose in ChatGPT. |

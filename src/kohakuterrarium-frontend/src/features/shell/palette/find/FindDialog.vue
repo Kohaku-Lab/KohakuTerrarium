@@ -12,7 +12,7 @@
       <div v-for="group in groups" :key="group.id" role="group" :aria-label="group.title" :data-test="`find-${group.id}`">
         <div class="px-3 pt-3 pb-1 kt-text-micro uppercase tracking-wider text-warm-500 dark:text-warm-400">{{ group.title }}</div>
         <button v-for="entry in group.entries" :id="`kt-find-${placeOf(entry)}`" :key="entry.id" type="button" role="option" tabindex="-1" class="kt-find-row w-full flex items-center gap-3 px-3 py-1.5 text-left rounded-lg text-warm-700 dark:text-warm-200" :class="placeOf(entry) === highlighted ? ['is-chosen', marks && 'bg-iolite/10 dark:bg-iolite/20'] : ''" :aria-selected="placeOf(entry) === highlighted" :data-find="entry.id" @click="commit(entry)" @pointermove="highlighted = placeOf(entry)">
-          <EntryIcon :entry="entry" class="w-5 kt-text-emphasis text-warm-500 dark:text-warm-400" />
+          <EntryIcon :entry="entry" class="w-5 kt-text-emphasis text-warm-500 dark:text-warm-400"><GemFace :look="entry.look" :state="entry.gem" :size="20" class="-mx-0.5" /></EntryIcon>
           <span class="flex-1 min-w-0">
             <span class="flex items-center gap-1.5"
               ><span class="kt-find-label truncate kt-text-body leading-5">{{ entry.label }}</span
@@ -36,6 +36,8 @@ import { computed, nextTick, ref, watch } from "vue"
 import { ElMessage } from "element-plus"
 
 import LaterDialog from "@/design/dialog/LaterDialog.vue"
+import GemFace from "@/features/gems/face/GemFace.vue"
+import { registerBuiltinSettingsSections } from "@/features/settings/builtinSections"
 import NewSession from "@/features/shell/newSession/NewSession.vue"
 import EntryIcon from "@/features/shell/palette/find/EntryIcon.vue"
 import { useFinds } from "@/features/shell/palette/find/useFinds"
@@ -45,8 +47,10 @@ import { useBackClose } from "@/platform/navigation/useBackClose"
 import { windowsFollowBack } from "@/platform/navigation/windowBack"
 import { useShellKind } from "@/platform/device/useShellKind"
 import { useI18n } from "@/platform/i18n/i18n"
+import "@/platform/i18n/settingsTexts"
 
 /** The one search of the shell: sessions, pearls, Gems, pages, settings and commands under one field, chosen by touch, pointer or keyboard. */
+registerBuiltinSettingsSections()
 const palette = usePaletteStore()
 const { t } = useI18n()
 const { compact } = useShellKind()

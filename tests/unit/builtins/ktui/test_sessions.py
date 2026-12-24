@@ -3,6 +3,7 @@
 import os
 import time
 
+from kohakuterrarium.builtins.ktui import sessions
 from kohakuterrarium.builtins.ktui.palette.rank import found
 from kohakuterrarium.builtins.ktui.sessions import (
     recent_sessions,
@@ -76,9 +77,22 @@ def test_a_team_and_a_long_name_are_found_as_the_list_shows_them(monkeypatch, tm
     _session(tmp_path, "s-b", meta=both, age=60)
     _session(tmp_path, "s-long", [("user", "why does the limiter drop calls " * 4)])
 
-    called = {entry.name for entry in saved_sessions()}
+    called = [entry.name for entry in saved_sessions()]
     assert len(called) == 2
     assert {saved_name(name) for name in called} == {"s-a", "s-long"}
+
+
+def test_a_session_of_long_ago_is_found_by_its_words(monkeypatch, tmp_path):
+    """The list had the newest sixty: the others could not be reached from ktui."""
+    monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path))
+    monkeypatch.setattr(sessions, "RECENT", 2)
+    said = ("a walrus", "a limiter", "the weather")
+    paths = [
+        _session(tmp_path, f"s-{age}", [("user", text)], age=age * 60)
+        for age, text in enumerate(said)
+    ]
+    assert [e.action for e in found(saved_sessions(), "weather")] == [str(paths[2])]
+    assert len(recent_sessions()) == 2
 
 
 def test_no_folder_and_an_unreadable_file(monkeypatch, tmp_path):

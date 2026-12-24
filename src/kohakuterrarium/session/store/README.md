@@ -16,7 +16,7 @@ store/
 ├── assembly.py          class SessionStore(<mixins>) + __init__ ordering
 ├── meta.py              StoreMetaMixin          meta table: identity, status
 ├── derived.py           StoreDerivedMixin       token usage, fork entry points
-├── fork.py              perform_fork            fork implementation
+├── fork.py              perform_fork            fork implementation; the file has its name once it is complete
 ├── protocol.py          SessionStoreLike        structural type for helpers
 ├── identity.py          stable identities for persisted conversations
 ├── token_views.py       token usage for agents and session trees
@@ -38,6 +38,7 @@ store/
 │   ├── seq_index.py     rebuildable sequence-ordered key lists (range and reverse reads)
 │   ├── digest.py        EventDigest             payload-free lineage, job, summary and pearl index
 │   ├── digest_store.py  EventDigestMixin        digest load, persistence, sequence reads
+│   ├── digest_shared.py                         digests of read-only files, shared by their readers
 │   ├── paths.py         sharing of equal branch paths across one read
 │   ├── former_names.py  current_type            event types under their present names
 │   ├── path_codec.py    BranchPathCodec         branch paths stored once as lineage nodes
@@ -101,6 +102,11 @@ Enrolment precedes any native open; a failed open discards partial handles.
 Writable construction consumes a previous clean continuation record after counter
 restoration; read-only construction does not consume it.
 
+The next event id is known from the last clean close without reading the events. The
+last event of each name is read all the same: events are committed before the counters
+that cover them, so after a kill the counters can be those of an earlier close, and
+then all events are read for their ids.
+
 ## One file, one writer
 
 A session file has one writable store at a time. A store that writes keeps in
@@ -109,7 +115,9 @@ yet; a second writable store on the same file knows none of that, and the saved
 conversation can be lost between the two. Whoever continues a session opens it with
 `writer_lock=True`, which refuses a second writer in any process. Everything else
 that writes to a file it does not run goes through `session/occupancy/`, and what
-only reads uses `SessionStore.open_readonly`.
+only reads uses `SessionStore.open_readonly`. A view of a saved session uses
+`SessionStore.open_to_read`: read-only for a file of an older format, and writable for one of
+the present format, which keeps the digest.
 
 ## Damaged files
 

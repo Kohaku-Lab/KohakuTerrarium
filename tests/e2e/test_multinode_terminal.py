@@ -3,7 +3,8 @@
 The host and the worker are real ``kt`` processes with homes of their own. ktui runs in
 this process on emulated screens, everything it shows comes from the server. The person sees
 the session with its machine, goes on with it there from ktui, from ``kt resume`` and with
-``kt attach``, and renames it. A session that runs is deleted from the launcher. While the machine is away, or no KT runs, one sentence says so,
+``kt attach``, and renames it. In the launcher a
+saved session is deleted and one that runs is stopped. While the machine is away, or no KT runs, one sentence says so,
 and the session can go on on the host instead. Where a folder is gone, another one is asked
 for, and only who worked there moves.
 """
@@ -18,7 +19,7 @@ from pathlib import Path
 import pytest
 
 from tests.e2e._kt import Kt, Server, free_port
-from tests.helpers.waiting import wait_until, wait_until_sync
+from tests.helpers.waiting import finish_within, wait_until, wait_until_sync
 
 pytest.importorskip("kohakutui")
 
@@ -46,9 +47,12 @@ class Screen:
 
     async def shows(self, *words: str) -> None:
         for one in words:
-            await wait_until(
-                lambda: one in self, what=f"{one!r} in {self.app.screen()}", timeout=40
-            )
+            try:
+                await wait_until(lambda: one in self, what=repr(one), timeout=40)
+            except AssertionError as late:
+                raise AssertionError(
+                    f"{late}, on the screen: {self.app.screen()}"
+                ) from late
 
     async def type(self, text: str) -> None:
         self.enter(text)
@@ -151,6 +155,22 @@ def test_a_session_of_a_worker_in_a_terminal_of_the_host(tmp_path, monkeypatch):
         await screen.shows("deleted ", "running    1", "recent     1")
         app.inject({"key": "esc"})
 
+    async def stops(app: App) -> None:
+        screen = Screen(app)
+        await screen.shows("Pier plan", "running    1")
+        app.inject({"key": "enter"})
+        await screen.shows("attach", "‹ back")
+        app.inject({"key": "down"}, {"key": "enter"})
+        # Nobody works in it, so nothing is asked.
+        await screen.shows("stopped Pier plan")
+
+        def listed_again() -> bool:
+            rows = "\n".join(app.screen())
+            return "type to search" in rows and "running    1" not in rows
+
+        await wait_until(listed_again, what="the list without it", timeout=40)
+        app.inject({"key": "esc"})
+
     with host.serve("--dev", *lab) as server:
         # Named, so that no other KT of this machine is looked at.
         for name in ("KT_CONFIG_DIR", "KT_SESSION_DIR"):
@@ -191,17 +211,22 @@ def test_a_session_of_a_worker_in_a_terminal_of_the_host(tmp_path, monkeypatch):
                 assert resume_cli(TITLE, None, "INFO") == 0
             assert homes(server)[bay] == "desk"
 
-            app = App(backend="test", size=(110, 32), interrupt="event")
+            async def in_the_launcher(person: Callable[[App], Awaitable[None]]) -> None:
+                app = App(backend="test", size=(110, 32), interrupt="event")
+                opened = asyncio.ensure_future(launcher.launch(server.url, app))
+                try:
+                    await person(app)
+                    assert await finish_within(opened, "the launcher", 40) is None
+                finally:
+                    # A person who gave up leaves no open screen that holds the test.
+                    app.stop()
+                    opened.cancel()
 
-            async def in_the_launcher() -> None:
-                opened = launcher.launch(server.url, app)
-                chosen, _ = await asyncio.gather(opened, renames_and_deletes(app))
-                assert chosen is None
-
-            asyncio.run(in_the_launcher())
+            asyncio.run(in_the_launcher(renames_and_deletes))
             [running] = server.get("/api/sessions/active")
             assert running["name"] == "Pier plan"
-            stop(server, bay)
+            asyncio.run(in_the_launcher(stops))
+            assert homes(server) == {}
             idle = host.run("attach", "Pier plan")
             assert idle.returncode == 1 and f"kt resume {bay}" in idle.stderr
         finally:

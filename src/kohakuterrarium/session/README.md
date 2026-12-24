@@ -18,7 +18,7 @@ saved state; engine-level terrarium resume lives in `terrarium/resume/resume.py`
 | `occupancy/`        | Process-local admission and occupancy: `gate` (resource gate), `registry` (open stores), `family` (sidecar identities), `mutation` (cancellation-safe mutation workers) |
 | `readonly/`         | `metadata` (strict metadata reads), `view` (selective queries), `reader` (`SessionReader`), `candidate` (admission-controlled reads), `live` (whole-log reads of an open store) |
 | `history/`          | `replay` (normalize, branch-select, replay events), `paging`, `page_paths`, `records`, `selection`, `raw`, `assistant`, `branch_paths`      |
-| `resume/`           | `resume` (rebuild and restore stages), `async_flow` (`resume_agent_async` and its blocking form `resume_agent`), `branch`, `build`, `open`, `target` (retired-file resolution) |
+| `resume/`           | `resume` (rebuild and restore stages), `async_flow` (`resume_agent_async` and its blocking form `resume_agent`), `branch`, `build`, `open`, `target` (retired-file resolution), `unfinished` (a merge or split that was stopped in the middle) |
 | `search/`           | `index` (`HistoryIndex`: FTS5 + vector search), `embedding`, `async_search`, `blocks`, `resources`, `legacy`                  |
 | `memory/`           | Former import paths of `search/`                                                                                             |
 | `output/`           | `output` (`SessionOutput`), `activity`, `assistant`, `widgets`, `text_buffer`                                                 |
@@ -31,8 +31,35 @@ saved state; engine-level terrarium resume lives in `terrarium/resume/resume.py`
 | `parts.py`          | What a machine recorded of a session after another one went on with it: its id, its folder, its marks. The conversations of its sub-agents are a part of their own, sent after it |
 | `run_state.py`      | Crash-tolerant run records per process boot                                                                                  |
 | `job_reaper.py`     | Finds jobs a server restart killed                                                                                           |
+| `building.py`       | A session file on its way: made under a hidden name, then put in its place                                                    |
 | `errors.py`         | Session-level exceptions                                                                                                     |
-| `migrations/`       | Format migrations: a new file beside the untouched source; `v4/` (from formats 2 and 3), `v1_to_v2`, `artifacts`             |
+| `migrations/`       | Format migrations: a new file beside the untouched source; `v4/` (from formats 2 and 3), `v1_to_v2`                          |
+
+## The life of a row
+
+Each step of a session keeps one promise: a kill between any two of its lines leaves
+the session in one place, whole, with at most the rows lost that were in memory only.
+
+| Step | Order | After a kill in the middle |
+| ---- | ----- | -------------------------- |
+| written | branch paths, events, then every other table; a message of the user, a tool result and the end of a turn at once, the rest within 0.1 seconds | a checkpoint or counter may be older than the events, never ahead: they are read again from the events. Streamed text is in `<creature>:open_text`, which is emptied after its event is written |
+| copied ahead (`terrarium/session/precopy.py`) | into a hidden file, while the source goes on | nothing refers to the hidden file; the next engine that makes a session in the folder deletes it |
+| merged, split (`terrarium/session/coord.py`) | the target with all its rows, the mark `resume_successor` in the source (`pending`), the graph in the target, the mark (`ready`) | with the graph saved, the session goes on in the target; without it, in the source, which is whole until then (`resume/unfinished.py`) |
+| forked, imported, converted (`building.py`) | everything under a hidden name, pictures and Drives, the session file last | no session of that name; what is hidden goes at the next conversion of the same file, else after six hours |
+| mended (`repair/mend.py`) | the new file under a hidden name, the damaged one gets a second name, then the new one takes the place | a file lies at the path at every moment |
+| resumed | writer lock, damage, conversion, then the retirement is looked at again under the lock | nothing was changed but the format, in a new file |
+| mirrored to the host (`sync.py`) | what the machine sends that has the session now; a part recorded elsewhere is brought in before its file is deleted | sent again from where the host's copy ends |
+| deleted (`studio/persistence/`) | noted for the other machines first, then the files here | the machines that were away delete theirs when they are back |
+
+A row about one file (event counters, digests, the clean continuation point, text without
+an event, the former search index) goes into no copy; `is_of_one_file` in
+`store/records/state_rows.py` names them for merge, split, fork and mirror alike. A fork
+also leaves out what is true of the run of its parent: its run records, waiting
+messages, questions and team.
+
+Locks are taken in this order: the occupancy of the file, its writer lock, the lock of its
+Drives; inside a running store the thread of the store, the flush lock, the lock of the
+rows that wait. An engine takes its topology lock before any of them.
 
 ## Opening a file that somebody may have open
 

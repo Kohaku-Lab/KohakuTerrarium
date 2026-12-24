@@ -53,12 +53,14 @@ class StoreHandleMixin:
         path: str | Path,
         *,
         read_only: bool,
+        snapshot: bool,
         writer_lock: bool,
         table_policy: Mapping[str, TablePolicy] | None,
     ) -> None:
         self._path = str(coerce_fs_path(path))
         # Read-only stores open existing files and never write to them.
         self._readonly = read_only
+        self._snapshot = snapshot
         if read_only:
             Path(self._path).resolve(strict=True)
         else:
@@ -100,6 +102,7 @@ class StoreHandleMixin:
             self,
             self._path,
             read_only=self._readonly,
+            snapshot=self._snapshot,
             policy=self._table_policy,
             writes=self._writes,
         )

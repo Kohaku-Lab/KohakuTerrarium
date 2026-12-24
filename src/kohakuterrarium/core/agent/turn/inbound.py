@@ -49,7 +49,9 @@ def inbound_payload(event: TriggerEvent, content: Any) -> dict[str, Any]:
     payload = {
         "content": content,
         "event_type": event.type,
-        "from": context.get("source") or context.get("sender"),
+        "from": context.get("source_name")
+        or context.get("source")
+        or context.get("sender"),
         "source_event_type": context.get("source_event_type"),
         "channel": context.get("channel"),
     }

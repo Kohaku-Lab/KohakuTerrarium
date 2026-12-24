@@ -34,6 +34,7 @@ from kohakuterrarium.core.spoken import SpokenText
 from kohakuterrarium.core.tools.native_calls import read_native_calls
 from kohakuterrarium.core.tools.output import (
     cut_error,
+    RECORDED_TOOLS,
     discard_raw_output_file,
     normalize_tool_output,
     render_content_text,
@@ -1033,7 +1034,7 @@ class SubAgent:
                 saved_to=result_metadata.get("raw_output_path"),
                 media_policy=resolve_media_policy(tool, result_metadata),
             )
-            if tool_call.name == "bash" and (
+            if tool_call.name in RECORDED_TOOLS and (
                 not result.success or not normalized.metadata.get("truncated")
             ):
                 discard_raw_output_file(result_metadata)

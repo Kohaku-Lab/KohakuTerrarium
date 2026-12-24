@@ -1,8 +1,8 @@
 """A page on the canvas, written as models write pages, in the real page of KT.
 
 It shows a picture of the working folder, keeps what it stores, copies, leads to
-the web only through a question, says what it cannot load, and is still whole as
-a downloaded file without KT.
+the web only through a question, says what it cannot load and loads it once the user
+allows it, and is still whole as a downloaded file without KT.
 """
 
 import io
@@ -25,13 +25,19 @@ PAGE = """<!doctype html><html><head><style>
 <img id="none" src="photos/none.png" onerror="this.alt = 'gone'">
 <img id="unnamed" onerror="this.alt = 'gone'">
 <p id="card">card</p><b id="count"></b><button id="add">Add</button>
-<button id="copy">Copy</button> <a href="https://example.org/more">More</a>
+<button id="copy">Copy</button> <button id="export">Export</button>
+<img id="tile" src="https://tiles.example/1.png">
+<button id="own" style="background: #fff; color: #eee">Own</button>
+<button id="theme" style="background: #fff; color: var(--kt-fg)">Theme</button> <a href="https://example.org/more">More</a>
 <script>
 const count = document.getElementById("count")
 const show = () => { count.textContent = localStorage.getItem("count") || "0" }
 document.getElementById("add").onclick = () => {
   localStorage.count = Number(localStorage.count || 0) + 1; show() }
 document.getElementById("copy").onclick = () => navigator.clipboard.writeText("the total")
+document.getElementById("export").onclick = () => {
+  const link = document.createElement("a"); link.download = "count.csv"
+  link.href = URL.createObjectURL(new Blob(["count"])); link.click() }
 document.getElementById("unnamed").src = "photos/sec" + "ret.png"
 show(); fetch("https://weather.example/now").catch(() => {})
 </script></body></html>"""
@@ -55,8 +61,8 @@ def test_a_page_works_as_models_write_it(tmp_path, browser):
     _picture(photos / "lake.png", "blue")
     _picture(photos / "secret.png", "red")
 
-    def is_drawn(frame):
-        image = frame.locator("#lake")
+    def is_drawn(frame, name="#lake"):
+        image = frame.locator(name)
         wait_until_sync(
             lambda: image.evaluate("one => one.naturalWidth") == 40, what="the picture"
         )
@@ -80,6 +86,11 @@ def test_a_page_works_as_models_write_it(tmp_path, browser):
             accept_downloads=True,
         )
         context.grant_permissions(["clipboard-read"], origin=server.url)
+        tile = (photos / "lake.png").read_bytes()
+        context.route(
+            "https://tiles.example/**",
+            lambda route: route.fulfill(body=tile, content_type="image/png"),
+        )
         page = context.new_page()
         page.goto(f"{server.url}/?open=pearl/{at}")
         frame = page.frame_locator("[data-test=app-frame-iframe]")
@@ -95,6 +106,14 @@ def test_a_page_works_as_models_write_it(tmp_path, browser):
         assert frame.locator("#card").evaluate(ground) != "rgb(18, 52, 86)"
         assert root.evaluate(ground) == "rgba(0, 0, 0, 0)", "the body paints it all"
 
+        # Words of the theme are dark on a white button; a colour of the page's own stays.
+        ink = "one => getComputedStyle(one).color"
+        wait_until_sync(
+            lambda: frame.locator("#theme").evaluate(ink) == "rgb(46, 42, 38)",
+            what="the words on the white button",
+        )
+        assert frame.locator("#own").evaluate(ink) == "rgb(238, 238, 238)"
+
         # A missing picture is the page's to handle, and a page gets no picture
         # that it does not name.
         for name in ("#none", "#unnamed"):
@@ -103,7 +122,16 @@ def test_a_page_works_as_models_write_it(tmp_path, browser):
                 what=f"the page to hear that {name} did not load",
             )
         trouble = page.locator("[data-test=app-frame-error]")
+        trouble.get_by_text("tiles.example").wait_for(timeout=SHOWN)
+        assert frame.locator("#tile").evaluate("one => one.naturalWidth") == 0
+        trouble.get_by_role("button", name="Allow here").click()
+        is_drawn(frame, "#tile")
+        # What a page would ask of the network stays closed.
         trouble.get_by_text("weather.example").wait_for(timeout=SHOWN)
+        assert trouble.get_by_role("button", name="Allow here").count() == 0
+        with page.expect_download() as download:
+            frame.locator("#export").click()
+        assert download.value.suggested_filename == "count.csv"
 
         for _ in range(2):
             frame.locator("#add").click()
@@ -125,6 +153,19 @@ def test_a_page_works_as_models_write_it(tmp_path, browser):
         wait_until_sync(is_kept, what="the count to be kept")
         page.reload()
         frame.locator("#count", has_text=re.compile("^2$")).wait_for(timeout=SHOWN)
+
+        is_drawn(frame, "#tile")
+
+        # The list of all pearls shows the page as it is now, and changes nothing in it.
+        shelf = context.new_page()
+        shelf.goto(f"{server.url}/?open=pearls")
+        small = shelf.frame_locator(".pearl-tile iframe")
+        small.locator("#count", has_text=re.compile("^2$")).wait_for(timeout=SHOWN)
+        is_drawn(small, "#tile")
+        is_drawn(small)
+        shelf.locator(".pearl-tile").click()
+        shelf.locator("[data-test=app-frame-iframe]").wait_for(timeout=SHOWN)
+        shelf.close()
 
         page.locator("[data-test=canvas-more]:visible").click()
         with page.expect_download() as download:

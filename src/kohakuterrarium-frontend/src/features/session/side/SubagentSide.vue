@@ -33,7 +33,8 @@
 <script setup>
 import { computed, h, onActivated, onBeforeUnmount, onDeactivated, ref, watch } from "vue"
 
-import { ConversationMessage, MarkdownRenderer } from "@kohakuterrarium/chat-ui"
+import MarkdownRenderer from "@/features/chat/markdown/MarkdownRenderer.vue"
+import ConversationMessage from "@/features/chat/message/row/ConversationMessage"
 import AssistantText from "@/features/chat/message/row/AssistantText.vue"
 import SubagentUsage from "@/features/chat/tools/SubagentUsage.vue"
 import { tabLabel } from "@/features/session/model/creatureKeys"

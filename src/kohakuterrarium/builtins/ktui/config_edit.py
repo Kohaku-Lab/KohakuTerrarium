@@ -20,6 +20,7 @@ from typing import TYPE_CHECKING
 from kohakutui.ui import Confirm, Picker
 
 from kohakuterrarium.builtins.ktui.format import one_line
+from kohakuterrarium.builtins.ktui.look import tell_look
 from kohakuterrarium.builtins.ktui.models.offers import model_label
 from kohakuterrarium.builtins.ktui.words import many, reason_of, say
 from kohakuterrarium.llm.discovery import discover_models, supports_discovery
@@ -251,8 +252,9 @@ class ConfigEdit:
             preserve_api_dialect=True,
         )
         shell.app.notify(say("provider {new} saved", new=new), "success")
-        if backend is None and not get_existing_key(new):
-            await shell.sign_in.key(new)
+        keyless = backend is None and not get_existing_key(new)
+        if not (keyless and await shell.sign_in.key(new)):
+            shell.spawn(tell_look(shell, new))
         return new
 
     async def _delete_provider(self, name: str) -> None:
@@ -335,30 +337,21 @@ class ConfigEdit:
         )
         if selected not in by_id:
             return
-        if await shell.panel(
-            Confirm(
-                question=say(
-                    "Add {provider}/{selected} to your models?",
-                    provider=provider,
-                    selected=selected,
-                )
-            )
-        ):
-            preset, created = await asyncio.to_thread(
-                save_discovered_model, provider, by_id[selected]
-            )
-            shell.app.notify(
-                say(
-                    (
-                        say("Saved {provider}/{name}")
-                        if created
-                        else say("Already there: {provider}/{name}")
-                    ),
-                    provider=provider,
-                    name=preset.name,
+        preset, created = await asyncio.to_thread(
+            save_discovered_model, provider, by_id[selected]
+        )
+        shell.app.notify(
+            say(
+                (
+                    say("Saved {provider}/{name}")
+                    if created
+                    else say("Already there: {provider}/{name}")
                 ),
-                "success",
-            )
+                provider=provider,
+                name=preset.name,
+            ),
+            "success",
+        )
 
     async def model(self, key: str) -> None:
         shell = self.shell
@@ -490,6 +483,7 @@ class ConfigEdit:
             ),
             "success",
         )
+        shell.spawn(tell_look(shell, updated.provider, updated.model))
 
     # -- MCP ------------------------------------------------------------
 

@@ -5,7 +5,7 @@
 </template>
 
 <script setup>
-import { statusStyle } from "@/features/graph/graphTheme"
+import { statusStyle } from "@/features/session/model/creatureStatus"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /** A session in its glass: one dot per creature in the colour of its status, a ring for one that waits for the user. Read aloud it says how many they are. */

@@ -2,11 +2,6 @@
 
 export const UNASSIGNED = "__unassigned"
 
-/** Every record of the store in its order, whatever the filters of the pinned view hide. */
-export function allDrives(store) {
-  return store.order.map((id) => store.records[id]).filter(Boolean)
-}
-
 /**
  * `records` as [{key, name, rows}], one group per assignee: the session's
  * creatures in their order, then assignees that are gone (by id), then the

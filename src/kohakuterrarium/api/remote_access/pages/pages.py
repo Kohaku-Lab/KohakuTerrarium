@@ -10,12 +10,13 @@ from starlette.types import Scope
 from kohakuterrarium.api.auth.public_requests import PublicRequests
 from kohakuterrarium.api.auth.socket_ticket import ticket_of
 from kohakuterrarium.api.remote_access.entrance.connections import Connections
-from kohakuterrarium.api.remote_access.pages.desk import PageDesk, shown
+from kohakuterrarium.api.remote_access.pages.desk import PageDesk
 from kohakuterrarium.api.remote_access.pages.link import (
     address_for,
     connect_link,
     web_origin,
 )
+from kohakuterrarium.api.remote_access.pairing.desk import shown
 from kohakuterrarium.api.remote_access.pairing.devices import Device, DeviceStore
 from kohakuterrarium.api.remote_access.pairing.qr import qr_path
 from kohakuterrarium.api.remote_access.ways.base import WayError

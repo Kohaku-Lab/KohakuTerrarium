@@ -19,8 +19,9 @@ from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
-# Rows read from the front of a namespace to learn the turn it starts at.
-_HEAD_ROWS = 64
+# Rows read from the front of a namespace to learn the turn it starts at, and from its
+# end to learn the turn it reached.
+_HEAD_ROWS = _TAIL_ROWS = 64
 _TURN_OPEN = "processing_start"
 _OPENERS = frozenset({"user_input", "user_message", _TURN_OPEN})
 _HOOK_TIMING = "plugin_hook_timing"
@@ -162,6 +163,45 @@ def _predecessor(
     return found[0] if len(found) == 1 else None
 
 
+def _ends(
+    events: Any,
+    keys: dict[str, list[tuple[int, Any]]],
+    heads: dict[str, list[_Row] | None],
+    late: set[str],
+) -> dict[str, list[_Row]]:
+    """The first and last rows of each namespace, when they tell as much as all rows.
+
+    That is so where each namespace ends before the next one starts. Several of them
+    with a late one among them are read whole, as more than one may precede it.
+    """
+    if late and len(keys) > 2:
+        return {}
+    rows = {}
+    for name, own in keys.items():
+        head, tail = heads[name], _rows(events, own[_HEAD_ROWS:][-_TAIL_ROWS:])
+        if head is None or tail is None:
+            return {}
+        rows[name] = [*head, *tail]
+    spans = sorted((own[0].event_id, own[-1].event_id) for own in rows.values() if own)
+    in_sequence = all(one[1] < after[0] for one, after in zip(spans, spans[1:]))
+    return rows if in_sequence else {}
+
+
+def _groups(
+    rows: dict[str, list[_Row]], late: set[str], origins: set[str]
+) -> dict[str, set[str]]:
+    """Each namespace with those that are parts of the same history."""
+    group: dict[str, set[str]] = {name: {name} for name in rows}
+    for name in sorted(late, key=lambda n: rows[n][0].event_id):
+        earlier = _predecessor(name, rows, origins)
+        if earlier is None:
+            continue
+        joined = group[name] | group[earlier]
+        for member in joined:
+            group[member] = joined
+    return group
+
+
 def _clean(name: str) -> str:
     """``name`` as it appears at the front of a creature id."""
     return "".join(ch if ch.isalnum() or ch in "-_" else "_" for ch in name)
@@ -193,8 +233,9 @@ def find_chains(
     """Chains keyed by the first record name of each split history.
 
     ``live`` comes from :func:`live_creatures`; ``chatted`` names the creatures
-    whose saved conversation has messages. Only a chain that belongs to exactly
-    one live creature is returned; an ambiguous one is logged and left alone.
+    that spoke although they have no rows of their own. Only a chain that belongs
+    to exactly one live creature is returned; an ambiguous one is logged and left
+    alone.
     """
     fixed = {name for name, origins in live.items() if origins is None}
     namespaces = namespaces - fixed
@@ -214,23 +255,20 @@ def find_chains(
     late = {name for name, head in heads.items() if _continues(head)}
     if not silent and not late:
         return {}
-    rows = {}
-    for name in namespaces:
-        loaded = _rows(events, keys[name])
-        if loaded is None:
-            return {}
-        rows[name] = loaded
-
     origins = {_clean(name) for names in live.values() for name in names}
-    group: dict[str, set[str]] = {name: {name} for name in rows}
-    for name in sorted(late, key=lambda n: rows[n][0].event_id):
-        earlier = _predecessor(name, rows, origins)
-        if earlier is None:
-            logger.warning("History starts mid-session", creature=name)
-            continue
-        joined = group[name] | group[earlier]
-        for member in joined:
-            group[member] = joined
+    rows = _ends(events, keys, heads, late)
+    group = _groups(rows, late, origins) if rows else {}
+    if not rows or any(len(group[name]) < 2 for name in late):
+        rows = {}
+        for name in namespaces:
+            loaded = _rows(events, keys[name])
+            if loaded is None:
+                return {}
+            rows[name] = loaded
+        group = _groups(rows, late, origins)
+        for name in late:
+            if len(group[name]) < 2:
+                logger.warning("History starts mid-session", creature=name)
 
     chains: dict[str, Chain] = {}
     for names in {id(names): names for names in group.values()}.values():

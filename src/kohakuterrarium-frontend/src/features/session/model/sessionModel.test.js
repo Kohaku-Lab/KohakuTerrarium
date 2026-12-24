@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest"
 
 import {
+  besideSoleName,
   channelMembers,
   configNameOf,
   conversationOptions,
   guestOfTab,
-  besideSoleName,
-} from "./sessionModel"
+} from "./creatures"
 
 describe("conversationOptions", () => {
   it("puts the privileged node first, then creatures, then channels, without direct-message aliases", () => {

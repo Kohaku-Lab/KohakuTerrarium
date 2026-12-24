@@ -5,7 +5,7 @@
         <div v-if="title" class="px-3 pt-1 pb-1.5 kt-text-micro text-warm-500 truncate">{{ title }}</div>
         <template v-for="item in items" :key="item.id">
           <div v-if="item.divider" class="my-1 border-t border-warm-200 dark:border-warm-700" />
-          <button v-else role="menuitem" class="w-full flex items-center gap-2 px-3 py-1.5 text-left disabled:opacity-40 disabled:cursor-default" :class="item.danger ? 'text-coral hover:bg-coral/10' : 'text-warm-700 dark:text-warm-200 hover:bg-warm-100 dark:hover:bg-warm-800'" :disabled="item.disabled" @click="$emit('pick', item.id)">
+          <button v-else role="menuitem" class="w-full flex items-center gap-2 px-3 py-1.5 text-left disabled:opacity-40 disabled:cursor-default" :class="item.danger ? 'text-coral hover:bg-coral/10' : 'text-warm-700 dark:text-warm-200 hover:bg-warm-200/60 dark:hover:bg-warm-800'" :disabled="item.disabled" @click="$emit('pick', item.id)">
             <span :class="item.icon" class="shrink-0" />
             <span class="truncate">{{ item.label }}</span>
           </button>

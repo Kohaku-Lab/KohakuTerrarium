@@ -49,7 +49,7 @@ class AgentCallEndsMixin:
         if job_id in self._open_calls:
             self._awaited_background.add(job_id)
 
-    def _describe_jobs(self, job_ids: Iterable[str]) -> list[str]:
+    def describe_jobs(self, job_ids: Iterable[str]) -> list[str]:
         """Each job as its label and the start of what it was asked to do."""
         lines = []
         for job_id in sorted(job_ids):

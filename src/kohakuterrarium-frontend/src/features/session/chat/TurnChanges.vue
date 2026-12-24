@@ -35,7 +35,7 @@ import { useChangeHost } from "@/features/chat/tools/change/changeHost"
 import { useUndoing } from "@/features/chat/tools/change/useUndoing"
 import CommandsStay from "@/features/session/chat/CommandsStay.vue"
 import { useTurnChanges } from "@/features/session/model/changes/useTurnChanges"
-import { pathBelow } from "@/features/session/touch/files/changes"
+import { pathBelow } from "@/features/session/model/files/paths"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /** What the turn that ends at message `index` changed in files, to look at and to take back. */

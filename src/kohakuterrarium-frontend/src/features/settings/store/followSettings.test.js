@@ -35,12 +35,14 @@ async function openPage() {
   vi.resetModules()
   const pinia = createPinia()
   setActivePinia(pinia)
-  const [{ useFollowSettings }, theme, locale, prefs] = await Promise.all([
+  const [{ useFollowSettings }, theme, locale, prefs, api] = await Promise.all([
     import("@/features/settings/store/followSettings"),
     import("@/platform/theme/theme"),
     import("@/platform/i18n/locale"),
     import("@/platform/prefs/uiPrefs"),
+    import("@/platform/api/api"),
   ])
+  prefs.keepPrefsOn(api.settingsAPI)
   await prefs.ensureUIPrefsLoaded()
   const wrapper = mount(
     { setup: () => (useFollowSettings(), () => null) },

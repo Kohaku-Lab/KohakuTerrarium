@@ -1,16 +1,14 @@
 import { afterEach, expect, it, vi } from "vitest"
 import { createPackagePreferences } from "./hostServices"
-import { _resetUIPrefsForTests } from "@/platform/prefs/uiPrefs"
-const backend = vi.hoisted(() => ({ values: {} }))
-vi.mock("@/platform/api/api", () => ({
-  settingsAPI: {
-    getUIPrefs: async () => ({ values: backend.values }),
-    updateUIPrefs: async (values) => {
-      Object.assign(backend.values, values)
-      return { values: backend.values }
-    },
+import { _resetUIPrefsForTests, keepPrefsOn } from "@/platform/prefs/uiPrefs"
+const backend = { values: {} }
+keepPrefsOn({
+  getUIPrefs: async () => ({ values: backend.values }),
+  updateUIPrefs: async (values) => {
+    Object.assign(backend.values, values)
+    return { values: backend.values }
   },
-}))
+})
 afterEach(() => {
   _resetUIPrefsForTests()
   localStorage.clear()

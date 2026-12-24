@@ -1,7 +1,7 @@
 """Pairing one device: a one-time code, a number to compare, and an answer.
 
-The computer shows a code. The device that brings it gets a number and waits. The
-person at the computer sees the same number and allows or refuses. There is one code
+The computer shows a short code, which can also be typed. The device that brings it gets a
+number and waits. A person whom KT knows sees the same number and allows or refuses. There is one code
 and one waiting device at a time.
 """
 
@@ -14,6 +14,9 @@ from typing import Literal
 CODE_SECONDS = 5 * 60
 REQUEST_SECONDS = 5 * 60
 MAX_WRONG_CODES = 5
+# Without signs that are easily taken for one another.
+_SIGNS = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"
+_CODE_CHARS = 8
 
 Answer = Literal["waiting", "allowed", "refused"]
 
@@ -37,6 +40,11 @@ class PairingRequest:
     # The website of a page; empty for a device.
     page: str = ""
     answer: Answer = "waiting"
+
+
+def shown(code: str) -> str:
+    """A code as people read it: two groups of four."""
+    return f"{code[:4]}-{code[4:]}"
 
 
 def _same(supplied: str, expected: str) -> bool:
@@ -87,7 +95,7 @@ class PairingDesk:
         return self._code.value
 
     def _new_value(self) -> str:
-        return secrets.token_urlsafe(16)
+        return "".join(secrets.choice(_SIGNS) for _ in range(_CODE_CHARS))
 
     def clear(self) -> None:
         """Drop the code and the waiting device."""
@@ -99,7 +107,8 @@ class PairingDesk:
         """Use the code up for one device; None when it is not the current one."""
         if self.code is None:
             return None
-        if not _same(value, self._code.value):
+        typed = "".join(sign for sign in value.upper() if sign.isalnum())
+        if not _same(typed, self._code.value):
             self._note_wrong(page)
             return None
         self._code = None
@@ -142,4 +151,10 @@ class PairingDesk:
         return request
 
 
-__all__ = ["CODE_SECONDS", "MAX_WRONG_CODES", "PairingDesk", "PairingRequest"]
+__all__ = [
+    "CODE_SECONDS",
+    "MAX_WRONG_CODES",
+    "PairingDesk",
+    "PairingRequest",
+    "shown",
+]

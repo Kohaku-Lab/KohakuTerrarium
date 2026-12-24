@@ -1,5 +1,5 @@
 <template>
-  <LiveScreen :stream="stream" :name="creature" :place="shownPlace" :job-id="jobId" :working="working" :blocked="blocked" :kept="kept" data-test="v2-side-screen">
+  <LiveScreen :stream="stream" :name="creature" :place="shownPlace" :working="working" :blocked="blocked" :kept="kept" data-test="v2-side-screen">
     <template #head>
       <div v-if="tabs.length > 1" role="tablist" class="min-w-0 flex gap-1 overflow-x-auto scrollbar-none" :aria-label="t('side.screen.title')">
         <button v-for="tab in tabs" :key="`${tab.creature}/${tab.place}`" type="button" role="tab" class="shrink-0 h-7 px-2.5 rounded-md whitespace-nowrap" :class="isShown(tab) ? 'bg-warm-200/70 dark:bg-warm-800 text-warm-800 dark:text-warm-100' : 'hover:text-warm-800 dark:hover:text-warm-200'" :aria-selected="isShown(tab)" :title="tab.title" data-test="screen-tab" @click="choose(tab)">{{ tab.label }}</button>
@@ -10,6 +10,7 @@
       >
       <SiteChip :node-id="homeNode" />
     </template>
+    <template #window="{ window }"><WorkWindowLine :title="window.title" :users="window.users" :job-id="jobId" /></template>
     <template #ways>
       <KButton v-if="mayChoose && (link === 'none' || error)" size="sm" :variant="link === 'none' ? 'primary' : 'secondary'" data-action="settings" @click="openSettingsSection('computer')">{{ t("side.screen.settings") }}</KButton>
     </template>
@@ -21,11 +22,12 @@ import { computed, ref, watch } from "vue"
 
 import KButton from "@/design/ActionButton.vue"
 import { BROWSER, lastPlaceOf, placesOfTurn, worksAtScreen } from "@/features/chat/tools/screen/screenLink"
+import WorkWindowLine from "@/features/chat/tools/WorkWindowLine.vue"
 import SiteChip from "@/features/cluster/SiteChip.vue"
 import { tabKeyFor } from "@/features/session/model/creatureKeys"
 import { provideConversationFiles } from "@/features/session/model/files/conversationFiles"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
-import { isCreatureBusy, screensOf } from "@/features/session/model/sessionModel"
+import { isCreatureBusy, screensOf } from "@/features/session/model/creatures"
 import { useV2T } from "@/features/session/model/v2Strings"
 import { focusedCreature } from "@/features/session/model/widgets/widgetData"
 import LiveScreen from "@/features/session/side/screen/LiveScreen.vue"

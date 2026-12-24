@@ -55,6 +55,12 @@ class TestServeLifecycle:
         (tmp_path / "host.yaml").write_text("http: {port: 8124}\n", encoding="utf-8")
         assert run("restart")[1] == 8124
 
+        # KT 2 recorded where its server listened, and no options.
+        record = serve._load_state() | {"host": "0.0.0.0", "port": 9002}
+        del record["given"]
+        serve._save_state(record)
+        assert run("restart")[:2] == ("0.0.0.0", 9002)
+
     @pytest.mark.parametrize(
         ("flag", "yaml_value", "expected"),
         [

@@ -1,8 +1,8 @@
 <template>
-  <StatusSection id="drives" :title="t('status.drives')" icon="i-carbon-task" :count="rows.length" :empty="!rows.length || !store.loaded" :loading="!store.loaded && !store.error" :empty-label="none">
+  <StatusSection id="drives" :title="t('status.drives')" icon="i-carbon-task" :count="store.all.length" :empty="!rows.length || !store.loaded" :loading="!store.loaded && !store.error" :empty-label="none">
     <template #actions><NewDrive /></template>
     <div v-if="isCompact">
-      <button v-for="row in rows" :key="row.drive_id" type="button" class="kt-v2-line border-x-0 border-t-0 w-full min-h-14 flex items-center gap-3 px-4 py-2 border-b last:border-b-0 text-left active:bg-warm-200/60 dark:active:bg-warm-800" :data-test="`status-drive-${row.drive_id}`" @click="ctx.openSide('drive', { driveId: row.drive_id })">
+      <button v-for="row in rows" :key="row.drive_id" type="button" class="kt-v2-line border-x-0 border-t-0 w-full min-h-14 flex items-center gap-3 px-4 py-2 border-b last:border-b-0 text-left active:bg-warm-200/60 dark:active:bg-warm-800" :data-test="`status-drive-${row.drive_id}`" @click="open(row)">
         <span :class="[statusDisplay(row.status).icon, TONE_TEXT[statusDisplay(row.status).tone]]" class="shrink-0" />
         <span class="flex-1 min-w-0">
           <span class="block truncate kt-text-body font-medium text-warm-800 dark:text-warm-100">{{ row.title || row.drive_id }}</span>
@@ -23,23 +23,26 @@
         </tr>
       </thead>
       <tbody>
-        <tr v-for="row in rows" :key="row.drive_id" class="border-b last:border-b-0 kt-v2-line hover:bg-warm-50 dark:hover:bg-warm-800/40 cursor-pointer" :data-test="`status-drive-${row.drive_id}`" @click="ctx.openSide('drive', { driveId: row.drive_id })">
-          <td class="px-4 py-1.5 font-medium text-warm-800 dark:text-warm-100 truncate w-full max-w-0 min-w-32">{{ row.title || row.drive_id }}</td>
+        <tr v-for="row in rows" :key="row.drive_id" class="border-b last:border-b-0 kt-v2-line hover:bg-warm-50 dark:hover:bg-warm-800/40 cursor-pointer" :data-test="`status-drive-${row.drive_id}`" @click="open(row)">
+          <td class="px-4 py-1.5 font-medium text-warm-800 dark:text-warm-100 w-full max-w-0 min-w-32">
+            <button type="button" class="block max-w-full truncate text-left bg-transparent border-0 p-0 text-inherit [font:inherit]" @click.stop="open(row)">{{ row.title || row.drive_id }}</button>
+          </td>
           <td class="px-2 py-1.5">
             <span class="flex items-center gap-1 whitespace-nowrap" :class="TONE_TEXT[statusDisplay(row.status).tone]"><span :class="statusDisplay(row.status).icon" />{{ driveStatus(row.status) }}</span>
             <span v-if="changed(row)" class="block text-warm-500">{{ changed(row) }}</span>
           </td>
           <td class="kt-text-caption px-2 py-1.5 text-warm-500">{{ row.kind || "—" }}</td>
-          <td class="px-2 py-1.5 max-w-40 truncate text-warm-600 dark:text-warm-300">{{ actorLabel(row.owner) }}</td>
+          <td class="px-2 py-1.5 max-w-40 truncate text-warm-600 dark:text-warm-300">{{ actorLabel(row.owner, names) }}</td>
           <td class="px-4 py-1.5 max-w-40 truncate text-warm-600 dark:text-warm-300">{{ assigneeName(row.assignee_creature_id) }}</td>
         </tr>
       </tbody>
     </table>
+    <button v-if="store.all.length > rows.length" type="button" class="kt-v2-line w-full min-h-9 border-x-0 border-b-0 border-t kt-text-body text-iolite dark:text-iolite-light hover:bg-warm-50 dark:hover:bg-warm-800/40" data-test="status-drives-more" @click="shown += PAGE">{{ t("status.drives.more", { count: store.all.length - rows.length }) }}</button>
   </StatusSection>
 </template>
 
 <script setup>
-import { computed } from "vue"
+import { computed, ref } from "vue"
 
 import NewDrive from "@/features/session/drives/NewDrive.vue"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
@@ -62,7 +65,10 @@ const now = useNow(30000)
 const { store } = useSessionDrives(ctx, { poll: true, kept: true })
 
 const names = computed(() => new Map((ctx.instance.value?.creatures || []).map((c) => [c.creature_id, c.name])))
-const rows = computed(() => store.order.map((id) => store.records[id]).filter(Boolean))
+const PAGE = 20
+const shown = ref(PAGE)
+const rows = computed(() => store.all.slice(0, shown.value))
+const open = (row) => ctx.openSide("drive", { driveId: row.drive_id })
 
 function assigneeName(id) {
   if (!id) return t("status.unassigned")

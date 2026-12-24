@@ -3,7 +3,7 @@
 </template>
 
 <script setup>
-import { whyText } from "@/features/gems/model/diary"
+import { whyText } from "@/features/gems/model/why"
 import { useI18n } from "@/platform/i18n/i18n"
 import "@/platform/i18n/gemsTexts"
 

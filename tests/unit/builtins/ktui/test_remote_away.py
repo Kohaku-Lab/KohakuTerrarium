@@ -196,7 +196,7 @@ async def test_stopping_a_session_whose_machine_is_away_says_that_it_waits(
             one.service, config=AgentConfig(name="far"), on_node="w1"
         )
         await one.service.list_creatures()
-        monkeypatch.setattr(servers, "_client", lambda _url: _kept_open(http))
+        monkeypatch.setattr(servers, "client_of", lambda _url: _kept_open(http))
         await one.leave()
         error, later = await servers.stop_session("http://kt", far.session_id)
         assert error is None and "on w1 stops once it is back" in later

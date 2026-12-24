@@ -55,6 +55,8 @@ export function widgetFromLegacyMessage(message, awayAt = "", machine = "") {
     // How a question of `ask` ended that was not answered: `settled` or `replaced`.
     ended: message.ended || "",
     awayAt: message.interactive === true ? awayAt : "",
+    // Whether the answer given here has yet to be sent.
+    waits: message.answerWaits === true,
   }
   return {
     id: message.eventId,

@@ -50,7 +50,7 @@ async def send_sticker(shell: Any, words: str) -> None:
 async def _download(shell: Any) -> bool:
     size = f"{BYTES / 1_000_000:.0f} MB"
     question = say("Download the KT stickers ({size})?", size=size)
-    if not await shell.panel(Confirm(question=question)):
+    if not await shell.panel(Confirm(question=question, default=True)):
         return False
     try:
         await fetch()

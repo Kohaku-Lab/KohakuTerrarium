@@ -455,9 +455,6 @@ export default {
 
   "chat.inlineUi.copy": "コピー",
   "chat.inlineUi.copied": "コピーしました",
-  "chat.inlineUi.openLink": "このリンクを開きますか？",
-  "chat.inlineUi.open": "開く",
-  "chat.inlineUi.cancel": "キャンセル",
   "chat.inlineUi.check": "答え合わせ",
   "chat.inlineUi.correct": "正解",
   "chat.inlineUi.wrong": "違います。正解は {answer} です。",
@@ -493,6 +490,9 @@ export default {
   "chat.processingRecoveryBg": "KohakUwUing... (モデル接続を復旧中… + バックグラウンド{n}件)",
   "chat.processingRetry": "KohakUwUing... (再試行を待機中…)",
   "chat.processingRetryBg": "KohakUwUing... (再試行を待機中… + バックグラウンド{n}件)",
+  "chat.processingLoading": "KohakUwUing... (サーバーがモデルを読み込み中…)",
+  "chat.processingLoadingBg":
+    "KohakUwUing... (サーバーがモデルを読み込み中… + バックグラウンド{n}件)",
   "chat.processingStreaming": "KohakUwUing... (ストリーミング中)",
   "chat.processingStreamingBg": "KohakUwUing... (ストリーミング中 + バックグラウンド{n}件)",
   "chat.writingCanvas": "キャンバスに書き込み中… {size}",
@@ -532,12 +532,25 @@ export default {
   "app.notLoaded":
     "{host} からは読み込めません。ページはネットワークに接続できず、使えるのは決まったホストだけです。",
   "app.errorTold": "クリーチャーにも伝わります。",
+  "app.notAllowed": "{hosts} は許可されたホストではないため、読み込まれませんでした。",
+  "app.allowHere": "ここで許可",
+  "app.allowAlways": "常に許可",
+  "app.allowHint": "このページは {hosts} から画像、スタイル、フォント、スクリプトを読み込めます",
+  "app.allowAlwaysHint":
+    "すべてのページが {hosts} から画像、スタイル、フォント、スクリプトを読み込めます",
+  "app.hosts": "すべてのページが読み込めるホスト",
+  "app.hostsHint":
+    "ページの上であなたが許可したものです。ページはこれらから画像、スタイル、フォント、スクリプトを読み込めます。",
+  "app.hostRemove": "削除",
   "app.dismiss": "閉じる",
-  "app.openLinkTitle": "アプリのリンクを開きますか？",
-  "app.open": "開く",
-  "app.cancel": "キャンセル",
   "chat.processingWaitingBg": "KohakUwUing... (バックグラウンド{n}件を待機中)",
   "chat.row.serverRestarted": "サーバーが再起動しました。クリーチャーは続きから作業します。",
+  "chat.answerEnded": "質問は終了、未送信",
+  "chat.answerEndedHint": "回答は送信されませんでした。KT に接続できない間に質問が終了しました。",
+  "question.takeBack": "回答を取り消す",
+  "remote.silentUnsent": "送信待ち: {n} 件。",
+  "chat.awaitsLink": "接続後に送信",
+  "chat.awaitsLinkHint": "KT は今応答していません。応答があり次第、自動で送信します。",
   "chat.unsent": "未送信",
   "chat.unsentHint":
     "このメッセージはクリーチャーに届いていません。送信するか、取り消してください。",
@@ -715,7 +728,7 @@ export default {
     "{n} 体のクリーチャーが {name} から外れます。履歴はセッションファイルに残ります。",
   "graph.confirm.stopSession": "セッション {name} を停止しますか？",
   "graph.confirm.stopSessionBody":
-    "{n} 体のクリーチャーがすべて停止します。セッションはあとで再開できます。",
+    "まだ作業中のクリーチャーがいます。{n} 体すべてが停止します。セッションはあとで再開できます。",
   "graph.action.remove": "削除",
   "graph.action.stopSession": "セッションを停止",
   "graph.action.cancel": "キャンセル",
@@ -980,11 +993,6 @@ export default {
   "studio.newModule.create": "作成",
   "studio.newModule.creating": "作成中…",
   "studio.newModule.created": "{kind}/{name} のひな形を作成しました",
-  "studio.newModule.manifestSyncTitle": "kohaku.yaml に追加しますか？",
-  "studio.newModule.manifestSyncBody": ({ kind, name }) =>
-    `${kind}/${name} をワークスペースの kohaku.yaml に追加し、ほかのクリーチャーやカタログから見つけられるようにしますか？ 既存の項目とコメントは保持されます。`,
-  "studio.newModule.manifestSyncConfirm": "kohaku.yaml に追加",
-  "studio.newModule.manifestSyncCancel": "スキップ",
   "studio.newModule.manifestSyncAdded": ({ name }) => `${name} を kohaku.yaml に追加しました`,
   "studio.newModule.manifestSyncAlready": ({ name }) =>
     `${name} はすでに kohaku.yaml に記載されています`,
@@ -1352,11 +1360,10 @@ export default {
   "cluster.settings.headers.actions": "操作",
   "cluster.settings.disconnect": "切断",
   "cluster.settings.disconnectConfirm":
-    "{node} を切断しますか？ そのマシンは有効なトークンがあれば再接続できます。",
+    "{node} でまだ作業中のクリーチャーがいます。それでも切断しますか？ そのマシンは有効なトークンがあれば再接続できます。",
   "cluster.settings.disconnected": "{node} を切断しました",
   "cluster.settings.block": "ブロック",
-  "cluster.settings.blockConfirm":
-    "{node} をブロックしますか？ ブロックを解除するまで、このマシンは別の名前でも参加できません。",
+  "cluster.settings.blockNote": "ブロックを解除するまで、別の名前でも参加できません。",
   "cluster.settings.blocked": "{node} をブロックしました",
   "cluster.settings.isBlocked": "ブロック中",
   "cluster.settings.unblock": "ブロック解除",
@@ -1509,7 +1516,8 @@ export default {
   "shell.rail.closeInspector": "インスペクターを閉じる",
   "shell.rail.detachAll": "このセッションのタブを閉じる",
   "shell.rail.endConversation": "セッションを終了",
-  "shell.rail.endConfirm": "このセッションを終了しますか？あとで履歴から続けられます。",
+  "shell.rail.endConfirm":
+    "まだ作業中のクリーチャーがいます。それでもこのセッションを終了しますか？あとで履歴から続けられます。",
   "shell.rail.endError": "セッションを終了できませんでした",
   "shell.rail.commandPalette": "検索とコマンド（Cmd/Ctrl+K）",
   "shell.rail.themeToLight": "ライトモードに切り替え",

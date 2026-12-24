@@ -25,7 +25,7 @@ class ToolCallAccumulator:
         if slot is not None and self._is_another(slot, index, delta):
             slot = None
         if slot is None and call_id not in self._ids:
-            candidate = self._candidate(index, position, batch_size, call_id)
+            candidate = self._candidate(index, position, batch_size, call_id, delta)
             if candidate is not None:
                 existing_id = self.calls[candidate]["id"]
                 if not call_id or not existing_id:
@@ -50,9 +50,7 @@ class ToolCallAccumulator:
             name = delta_field(function, "name")
             if name:
                 call["name"] = name
-            arguments = delta_field(function, "arguments")
-            if arguments:
-                call["arguments"] += arguments
+            call["arguments"] += _arguments(function)
         return slot
 
     def _is_another(self, slot: int, index: int | None, delta: Any) -> bool:
@@ -68,14 +66,28 @@ class ToolCallAccumulator:
             and (not call["arguments"] or _complete(call))
         )
 
+    def _follows(self, slot: int, delta: Any) -> bool:
+        """Whether a delta is a whole call after the whole call in ``slot``."""
+        function = delta_field(delta, "function")
+        named = function is not None and delta_field(function, "name")
+        told = {"arguments": _arguments(function)}
+        return bool(named) and _complete(self.calls[slot]) and _complete(told)
+
     def _candidate(
-        self, index: int | None, position: int, batch_size: int, call_id: str
+        self,
+        index: int | None,
+        position: int,
+        batch_size: int,
+        call_id: str,
+        delta: Any,
     ) -> int | None:
         slots = (
             self._indexes.get(index, set()) if index is not None else set(self.calls)
         )
         if index is not None and len(slots) <= 1:
-            return next(iter(slots), None)
+            only = next(iter(slots), None)
+            whole = only is not None and not call_id and self._follows(only, delta)
+            return None if whole else only
         if batch_size > 1:
             candidate = self._positions.get(position)
             return candidate if candidate in slots else None
@@ -89,6 +101,14 @@ class ToolCallAccumulator:
         if unfinished:
             return unfinished[0]
         return self._last if self._last in slots else None
+
+
+def _arguments(function: Any) -> str:
+    """The arguments of a piece as text; a few servers send the object itself."""
+    given = delta_field(function, "arguments") if function is not None else None
+    if isinstance(given, (dict, list)):
+        return json.dumps(given, ensure_ascii=False)
+    return given if isinstance(given, str) else ""
 
 
 def _complete(call: dict[str, Any]) -> bool:

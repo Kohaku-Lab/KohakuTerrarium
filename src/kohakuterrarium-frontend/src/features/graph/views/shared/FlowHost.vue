@@ -33,7 +33,7 @@ import { useThemeStore } from "@/platform/theme/theme"
 import { buttonMenuAnchor, contextMenuAnchor } from "@/design/menu/useFloatingMenu"
 import { useI18n } from "@/platform/i18n/i18n"
 import { GEM } from "@/design/format/colors"
-import { shownStatus } from "@/features/graph/graphTheme"
+import { shownStatus } from "@/features/session/model/creatureStatus"
 import { lineNear } from "@/features/graph/model/layout/route/near"
 import { FIT_MAX, FIT_PAD, fitViewport } from "@/features/graph/model/views/fit"
 import { useElements } from "@/features/graph/views/shared/useElements"
@@ -49,6 +49,8 @@ const props = defineProps({
   edges: { type: Array, required: true },
   nodeTypes: { type: Object, required: true },
   fitSignal: { type: Number, default: 0 },
+  // `{keep, back}` of useViewLayout: the picture this view is left with, for when it is chosen again.
+  picture: { type: Object, default: null },
   layoutEnds: { type: Number, default: 0 },
   layoutError: { type: String, default: "" },
   // There is something to show; its places are not known yet.
@@ -170,11 +172,38 @@ watch(
     // Fit only after Vue Flow has measured the new nodes, or the bounds are stale.
     await nextTick()
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
-    const moved = fit()
+    const moved = arrived ? fit() : arrive()
     // One that was under way before is not the one asked for.
     if (asked?.fits !== props.fitSignal) asked?.answer(moved || placesNow() !== asked.places)
   },
 )
+
+// Whether this view has shown its first picture.
+let arrived = false
+
+/** Show the picture this view was left with, else all; with a chat that is open in it. */
+function arrive() {
+  arrived = true
+  const left = props.picture?.back()
+  if (left) {
+    lastFit = left.fit
+    setViewport(left.viewport)
+  } else fit()
+  const at = left?.viewport || lastFit
+  const open = props.nodes.filter((n) => n.data?.open)
+  if (at && open.length && !open.some((n) => inPicture(n, at))) void reveal(() => frameOf(open.at(-1)), 0, at)
+  return true
+}
+onBeforeUnmount(() => arrived && props.picture?.keep({ viewport: { ...getViewport() }, fit: lastFit }))
+
+const frameOf = ({ position, style }) => ({ ...position, width: parseFloat(style.width), height: parseFloat(style.height) })
+
+/** Whether the middle of `node` is on the canvas with the viewport `at`. */
+function inPicture(node, at) {
+  const { x, y, width, height } = frameOf(node)
+  const middle = { x: (x + width / 2) * at.zoom + at.x, y: (y + height / 2) * at.zoom + at.y }
+  return middle.x > 0 && middle.y > 0 && middle.x < rootEl.value.clientWidth && middle.y < rootEl.value.clientHeight
+}
 
 const placesNow = () => JSON.stringify(props.nodes.map((n) => [n.id, n.position]))
 // Who waits for a new arrangement: {answer, places, fits}, the last two as they were before it.
@@ -430,13 +459,12 @@ function minimapColor(node) {
 const REVEAL_PAD = 24
 const REVEAL_ZOOM = 0.85
 
-/** Bring the box `boxOf()` gives into view, large enough to read, with the smallest move; up to `beside` more at its sides where it fits. */
-async function reveal(boxOf, beside = 0) {
+/** Bring the box `boxOf()` gives into view, large enough to read, with the smallest move; up to `beside` more at its sides where it fits. `now` is the viewport it moves from. */
+async function reveal(boxOf, beside = 0, now = getViewport()) {
   await nextTick()
   const box = boxOf()
   const canvas = rootEl.value?.getBoundingClientRect()
   if (!box || !canvas?.width) return
-  const now = getViewport()
   const room = Math.min((canvas.width - 2 * REVEAL_PAD) / box.width, (canvas.height - 2 * REVEAL_PAD) / box.height)
   const zoom = Math.max(0.5, Math.min(Math.max(now.zoom, REVEAL_ZOOM), room))
   const along = (start, span, offset, size) => {

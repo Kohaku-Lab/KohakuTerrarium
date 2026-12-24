@@ -305,6 +305,16 @@ class BrowserPlugin(BasePlugin):
             return "own"
         return "limited" if self._link.limits else "apart"
 
+    def opens_own_servers(self) -> bool:
+        """Whether pages of this creature may open KohakuTerrarium itself now."""
+        return (
+            self._context is not None
+            and self.open_here()
+            and self._browser_options.allow_host_api
+            and self._link.reach().own_servers
+            and not restricted(self._context)
+        )
+
     def get_tool_visibility(self, context: PluginContext) -> ToolVisibility | None:
         if self.open_here():
             return None
@@ -451,6 +461,7 @@ class BrowserPlugin(BasePlugin):
             self._browser_options,
             downloads_dir=self._downloads_dir,
             external_check=self._link.check,
+            reach=self._link.reach,
             write_check=self._link.check_write,
         )
         session.round = self._answers

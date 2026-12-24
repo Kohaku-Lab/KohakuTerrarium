@@ -23,8 +23,10 @@ from kohakuterrarium.llm.recovery.context_repair import (
 from kohakuterrarium.llm.recovery.errors import (
     ErrorClass,
     RetryPolicy,
+    complaint_of,
     drop_last_tool_round,
     own_words,
+    told_room,
 )
 from kohakuterrarium.llm.recovery.request_budget import (
     MAX_REQUEST_SHRINKS,
@@ -229,6 +231,8 @@ class BaseLLMProvider:
     # What the last answer used, and what requests without one used, until it is counted.
     _last_usage: dict[str, Any] = {}
     lost_usage: tuple[dict[str, Any], ...] = ()
+    # The context size that a refusal for length named; 0 until one did.
+    told_window: int = 0
 
     # Configured whole-request byte target for inline images; ``None`` disables it.
     _request_max_bytes: int | None = None
@@ -384,6 +388,7 @@ class BaseLLMProvider:
             remember_refusal(self._endpoint())
             raise AddedToolsRefused from exc
         if cls is ErrorClass.OVERFLOW:
+            self.told_window = told_room(complaint_of(exc))[0] or self.told_window
             return await self._recover_from_overflow(current, state)
         if cls is ErrorClass.OVERSIZE:
             return await self._recover_from_oversize(current, state, own_words(exc))

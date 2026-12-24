@@ -3,7 +3,7 @@
  * that named them (its working directory and its session's artifacts).
  */
 
-import { isFilePath, provideUiFiles } from "@/features/chat/widgets/ktui/fileSource"
+import { isFilePath, provideUiFiles } from "@/features/chat/widgets/ktui/uiFiles"
 import { useAwayMedia } from "@/features/session/model/files/awayMedia"
 import { besideFile } from "@/features/session/model/files/fileKind"
 import {

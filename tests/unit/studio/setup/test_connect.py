@@ -10,16 +10,23 @@ import pytest
 
 from kohakuterrarium.errors import InvalidRequestError
 from kohakuterrarium.llm.profiles import backends, login_consent
-from kohakuterrarium.llm.profiles.api_keys import stored_key
-from kohakuterrarium.llm.profiles.resolve import get_default_model, get_preset
+from kohakuterrarium.llm.profiles.api_keys import save_api_key, stored_key
+from kohakuterrarium.llm.profiles.resolve import (
+    get_default_model,
+    get_preset,
+    save_backend,
+)
+from kohakuterrarium.llm.profiles.types import LLMBackend
 from kohakuterrarium.studio.setup import readiness, state
 from kohakuterrarium.studio.setup.connect import address
 from kohakuterrarium.studio.setup.connect.attempt import Attempt
 from kohakuterrarium.studio.setup.connect.choice import changed
+from kohakuterrarium.studio.setup.connect.look import look
 from kohakuterrarium.studio.setup.connect.request import ConnectRequest
 from kohakuterrarium.studio.setup.problems import SetupProblem
 from kohakuterrarium.utils.config_dir import config_dir
-from tests.helpers.fake_model_server import fake_model_server
+from tests.helpers.fake_model_server import Answer, fake_model_server
+from tests.helpers.model_manners import MANNERS
 
 pytestmark = pytest.mark.real_llm_provider
 
@@ -275,6 +282,77 @@ async def test_an_address_that_wants_a_key_or_a_name_says_so_and_goes_on(server)
     events = await attempt(changed(keyed, "choose_model", "their-model"))
     assert events[-1]["model"] == get_default_model()
     assert server.chats[-1]["model"] == "their-model"
+
+
+async def test_an_address_without_its_end_is_completed(server):
+    server.behave(MANNERS["qwen"])
+    typed = server.base_url.removesuffix("/v1")
+    events = await _run("server", base_url=typed)
+    assert events[-1]["type"] == "done", events[-1]
+    provider, _, model = get_default_model().partition("/")
+    assert get_preset(model, provider).base_url == server.base_url
+    notes = [e["text"]["text"] for e in events if e["type"] == "note"]
+    assert any(server.base_url in text for text in notes)
+
+
+@pytest.mark.parametrize(
+    ("typed", "first"),
+    [
+        ("https://api.z.ai", "https://api.z.ai/api/paas/v4"),
+        ("https://openrouter.ai/v1", "https://openrouter.ai/api/v1"),
+        ("https://api.z.ai/api/paas/v4", "https://api.z.ai/api/paas/v4"),
+        ("https://x.example/v1beta", "https://x.example/v1beta"),
+    ],
+)
+def test_a_known_company_is_asked_where_its_api_is(typed, first):
+    assert address.places(typed)[0] == first
+
+
+@pytest.mark.parametrize("odd", [False, True])
+async def test_an_address_of_something_else_is_named_before_any_model(server, odd):
+    before = _files()
+    server.behave(MANNERS["lmstudio"])
+    server.odd = odd
+    url = server.base_url.removesuffix("/v1") + "/lms/v1"
+    problem = _problem(await _run("server", base_url=url, model="test-model"))
+    assert problem["id"] == "address_wrong"
+    assert url in problem["title"]["text"]
+    assert [a["id"] for a in problem["actions"]] == ["edit_address", "other_way"]
+    assert _files() == before
+
+
+async def test_a_server_that_loads_or_has_no_tools_connects_and_says_so(server):
+    server.behave(MANNERS["llamacpp"])
+    refusal = {"message": "tools param requires --jinja flag", "code": 500}
+    server.script.append(Answer(status=500, error=refusal))
+    events = await _run("server", base_url=server.base_url)
+    assert events[-1]["type"] == "done", events[-1]
+    texts = " ".join(e["text"]["text"] for e in events if "text" in e)
+    assert "still loads its model" in texts and "--jinja" in texts
+    assert [bool(chat.get("tools")) for chat in server.chats] == [True, False]
+
+
+async def test_a_saved_provider_is_looked_at_without_asking_a_model(server):
+    server.behave(MANNERS["qwen"])
+    server.models, server.key = ["qwen-max", "qwen-plus", "other"], "own-canary-123"
+    typed = server.base_url.removesuffix("/v1")
+    save_backend(LLMBackend("mine", "openai", base_url=typed))
+
+    found = await look("mine")
+    assert not found["ok"] and "needs a key" in found["title"]
+    save_api_key("mine", "wrong-canary")
+    found = await look("mine")
+    assert not found["ok"] and "does not accept this key" in found["title"]
+    assert "canary" not in json.dumps(found)
+
+    save_api_key("mine", server.key)
+    found = await look("mine")
+    assert found["ok"] and server.base_url in found["cause"]
+    assert backends.load_backends()["mine"].base_url == server.base_url
+    assert (await look("mine", "qwen-plus"))["ok"]
+    found = await look("mine", "qwen-pls")
+    assert not found["ok"] and "qwen-plus" in found["cause"]
+    assert server.chats == []
 
 
 async def test_a_stopped_server_is_told_from_a_missing_network(server):

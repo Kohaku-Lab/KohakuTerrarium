@@ -5,7 +5,3 @@ export const HINT = "kt-text-caption text-warm-600 dark:text-warm-400"
 
 export const LINK =
   "kt-tap-around whitespace-nowrap text-iolite dark:text-iolite-light hover:underline"
-
-/** What a Gem sees: everything here, or what its account may open. */
-export const reachText = (everywhere) =>
-  everywhere ? "gems.setup.reach" : "gems.setup.reachAccount"

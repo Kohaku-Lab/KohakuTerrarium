@@ -11,7 +11,7 @@ Verb surface:
 |---|---|
 | ``set-host-token``        | Generate + save host_token (32 random bytes) |
 | ``set-admin-token``       | Generate + save admin_token |
-| ``show-host-token``       | Print current host_token (gated behind ``--yes``) |
+| ``show-host-token``       | Print current host_token |
 | ``rotate-host-token``     | Generate new, save, hint about restarting |
 | ``users add``             | Interactive password prompt; sets role and kind |
 | ``users list``            | Tabular list of all users |
@@ -72,11 +72,11 @@ def admin_cli(args: argparse.Namespace) -> int:
     if verb == "set-admin-token":
         return _set_admin_token()
     if verb == "show-host-token":
-        return _show_host_token(args.yes)
+        return _show_host_token()
     if verb == "rotate-host-token":
         return _set_host_token(rotate=True)
     if verb == "show-host-qr":
-        return show_host_qr(getattr(args, "url", ""), getattr(args, "yes", False))
+        return show_host_qr(getattr(args, "url", ""))
     if verb == "users":
         return _dispatch_users(args)
     if verb == "invitations":
@@ -144,18 +144,8 @@ def _set_admin_token() -> int:
     return 0
 
 
-def _show_host_token(yes: bool) -> int:
-    """Print the host token after explicit confirmation."""
-    if not yes:
-        print(
-            "this command prints the host_token in cleartext.",
-            file=sys.stderr,
-        )
-        print(
-            "re-run with --yes if you really want to see it.",
-            file=sys.stderr,
-        )
-        return 1
+def _show_host_token() -> int:
+    """Print the host token."""
     cfg = load_auth_config()
     if not cfg.host_token:
         print("(host_token is not set)")

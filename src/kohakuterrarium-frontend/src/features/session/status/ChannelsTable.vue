@@ -42,7 +42,7 @@
 import { computed } from "vue"
 
 import { useSessionV2 } from "@/features/session/model/sessionContext"
-import { rosterPending } from "@/features/session/model/sessionModel"
+import { rosterPending } from "@/features/session/model/creatures"
 import { channelRows } from "@/features/session/model/status/statusModel"
 import { useV2T } from "@/features/session/model/v2Strings"
 import StatusSection from "@/features/session/status/StatusSection.vue"

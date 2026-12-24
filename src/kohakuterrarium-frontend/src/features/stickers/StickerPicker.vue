@@ -16,9 +16,9 @@ import { useI18n } from "@/platform/i18n/i18n"
 const emit = defineEmits(["send", "close"])
 
 const HIGHEST = 440
-const LOWEST = 220
+const LOWEST = 160
 // What stays free above it.
-const ABOVE = 56
+const ABOVE = 8
 
 const { t, locale } = useI18n()
 const { isCompact } = useDensity()
@@ -42,15 +42,29 @@ function onKey(event) {
   event.stopPropagation()
   emit("close")
 }
+/** Where the page begins to cut what reaches further up. */
+function ceiling(el) {
+  let top = 0
+  for (let up = el.parentElement; up; up = up.parentElement) if (getComputedStyle(up).overflowY !== "visible") top = Math.max(top, up.getBoundingClientRect().top)
+  return top
+}
+function measure() {
+  const { bottom, width } = panelEl.value.getBoundingClientRect()
+  const zoom = width / panelEl.value.offsetWidth || 1
+  height.value = Math.max(LOWEST, Math.min(HIGHEST, (bottom - ceiling(panelEl.value)) / zoom - ABOVE))
+}
+// The message box may move while the panel is open, and the window change.
+const cut = typeof IntersectionObserver === "undefined" ? null : new IntersectionObserver(() => panelEl.value && measure(), { threshold: 1 })
 const cameFrom = document.activeElement
 onMounted(() => {
   if (!panelEl.value) return
   document.addEventListener("keydown", onKey, true)
-  const box = panelEl.value.parentElement.getBoundingClientRect()
-  height.value = Math.max(LOWEST, Math.min(HIGHEST, box.top - ABOVE))
+  measure()
+  cut?.observe(panelEl.value)
   document.addEventListener("pointerdown", onPress, true)
 })
 onBeforeUnmount(() => {
+  cut?.disconnect()
   document.removeEventListener("pointerdown", onPress, true)
   document.removeEventListener("keydown", onKey, true)
   if (panelEl.value?.contains(document.activeElement)) cameFrom?.focus?.({ preventScroll: true })

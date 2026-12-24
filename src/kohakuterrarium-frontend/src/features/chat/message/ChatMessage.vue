@@ -6,7 +6,8 @@
 <script setup>
 import { computed, inject } from "vue"
 
-import { MessageRow, provideMessageActions } from "@kohakuterrarium/chat-ui"
+import { provideMessageActions } from "@/features/chat/message/messageActions"
+import MessageRow from "@/features/chat/message/row/MessageRow.vue"
 import { DROPPED_REFERENCE } from "@/features/chat/message/messageActions"
 import { pageOrigin } from "@/platform/hosts/pageOrigin"
 import { useChatStore } from "@/features/chat/store/chat"

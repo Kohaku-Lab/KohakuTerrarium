@@ -6,6 +6,7 @@ Drive sidecar schema, path helpers, validation, and legacy migration.
 import sqlite3
 import time
 import weakref
+from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
@@ -28,6 +29,7 @@ from kohakuterrarium.utils.drive_migration_lock import (
     drive_sidecar_path as drive_sidecar_path,
 )
 from kohakuterrarium.utils.file.lock import FileLock, FileLockBusy
+from kohakuterrarium.utils.file.names import names_starting
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -219,6 +221,19 @@ def _migration_lock(sidecar_path: str):
         lock.release()
 
 
+@contextmanager
+def alone_while_made(sidecar_path: str) -> Iterator[None]:
+    """Let one opener make the tables of a new sidecar while the others wait.
+
+    One that is half made looks like the rest of a crash, which is put aside.
+    """
+    if sidecar_path == ":memory:" or _sidecar_is_complete(sidecar_path):
+        yield
+        return
+    with _migration_lock(sidecar_path):
+        yield
+
+
 def _reject_invalid_sidecar_marker(sidecar_path: str) -> None:
     """Reject invalid or unsupported schema markers without mutating the sidecar.
 
@@ -266,8 +281,8 @@ def _sweep_abandoned_migration_temps(sidecar_path: str) -> None:
     """Remove abandoned migration databases and their SQLite companions."""
     sidecar = Path(sidecar_path)
     prefix = sidecar.name + ".migrating."
-    for candidate in sidecar.parent.glob(prefix + "*"):
-        tail = candidate.name[len(prefix) :]
+    for name in names_starting(sidecar.parent, prefix):
+        tail = name[len(prefix) :]
         attempt_id = tail.split("-", 1)[0]
         if len(attempt_id) != 32 or any(
             c not in "0123456789abcdef" for c in attempt_id
@@ -279,7 +294,7 @@ def _sweep_abandoned_migration_temps(sidecar_path: str) -> None:
             attempt_id + "-shm",
         }:
             continue
-        candidate.unlink(missing_ok=True)
+        sidecar.with_name(name).unlink(missing_ok=True)
 
 
 def _unlink_migration_temps(tmp: Path) -> None:

@@ -61,7 +61,7 @@ def view_named(name: str) -> View:
 def read_view(path: Path, name: str, args: dict[str, Any]) -> dict[str, Any]:
     """Build a view of a saved session; opens and closes the file (blocking)."""
     view = view_named(name)
-    store = SessionStore(path)
+    store = SessionStore.open_to_read(path)
     try:
         return view.build(store, normalize_session_stem(path), **args)
     finally:

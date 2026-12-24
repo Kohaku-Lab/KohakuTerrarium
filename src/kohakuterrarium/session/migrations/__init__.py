@@ -13,15 +13,14 @@ from pathlib import Path
 
 from kohakuterrarium.errors import SessionLockedError
 from kohakuterrarium.session.attach.service import attached_outputs
+from kohakuterrarium.session.building import is_being_built
 from kohakuterrarium.session.files import lasting_path, name_with_version
 from kohakuterrarium.session.migrations import v1_to_v2
-from kohakuterrarium.session.migrations.v4.copying import is_being_built
 from kohakuterrarium.session.migrations.v4.migrate import migrate_v2, migrate_v3
 from kohakuterrarium.session.readonly.metadata import (
     MetaDecodeError,
     read_session_meta,
 )
-from kohakuterrarium.session.occupancy.gate import acquire_legacy
 from kohakuterrarium.session.occupancy.registry import live_store_for
 from kohakuterrarium.session.repair.check import looks_broken
 from kohakuterrarium.session.store.lifecycle.lock import (
@@ -50,7 +49,8 @@ MAX_SUPPORTED_VERSION: int = FORMAT_VERSION
 _CONVERSION_WAIT = 60.0
 _CONVERSION_START = 0.5
 
-# Migrators build a fresh destination and must never modify their source.
+# Migrators build a fresh destination, which has its name once it is complete, and never
+# modify their source.
 MIGRATORS: dict[tuple[int, int], Callable[[str, str], None]] = {
     (1, 2): v1_to_v2.migrate,
     (2, 4): migrate_v2,
@@ -130,7 +130,7 @@ def migrate(source_path: str | Path, target_version: int) -> Path:
     """Migrate ``source_path`` upward until its version ≥ ``target_version``.
 
     Each step writes a separate versioned file and reuses an existing destination.
-    Failed steps remove only their partial output and preserve valid earlier files.
+    A failed step leaves no file, and those of the steps before it stay.
     Raise :class:`SessionLockedError` while anything is writing to the source.
     """
     src = Path(source_path)
@@ -186,19 +186,6 @@ def _run_step(src: Path, current: Path, step: tuple[int, int]) -> Path:
     try:
         MIGRATORS[step](str(current), str(dst_path))
     except Exception as exc:
-        # Earlier migration products remain valid independent session files.
-        if dst_path.exists():
-            lease = acquire_legacy(dst_path, "migration_failed_output_delete")
-            try:
-                dst_path.unlink()
-            except OSError as cleanup_exc:
-                logger.warning(
-                    "Failed to remove partial migration output",
-                    path=str(dst_path),
-                    error=str(cleanup_exc),
-                )
-            finally:
-                lease.finish(source_released=True)
         raise RuntimeError(
             f"Session migration v{src_v}→v{dst_v} failed for {src}: {exc}"
         ) from exc

@@ -354,6 +354,7 @@ class TerrariumOutputWiringResolver:
                 failed=failed,
                 passed=passed,
             )
+            event.context["source_name"] = shown
             event.notice = inbound_notice(
                 source=shown,
                 to=entry.to,

@@ -68,7 +68,7 @@ class Row:
 
 def option_name(setting: str, option: str) -> str:
     """What is shown for an option of a display setting."""
-    if setting == "theme":
+    if setting == "theme" and option != "auto":
         return option
     return LANGUAGE_NAMES.get(option) or say(option)
 

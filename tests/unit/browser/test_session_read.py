@@ -149,9 +149,8 @@ class TestRead:
     @pytest.mark.parametrize(
         "url",
         [
-            "file:///etc/passwd",
+            "file://server/share/x",
             "javascript:alert(1)",
-            "http://user:pw@news.test/",
             "http://evil.test/",
             "http://10.0.0.5/",
             "http://127.0.0.1:8000/",

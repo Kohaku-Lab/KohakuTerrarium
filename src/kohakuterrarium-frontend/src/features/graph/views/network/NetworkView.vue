@@ -1,5 +1,5 @@
 <template>
-  <FlowHost ref="host" :flow-id="flowId" :view="view" :actions="actions" :nodes="nodes" :edges="edges" :node-types="nodeTypes" :fit-signal="fitSignal" :layout-ends="layoutEnds" :layout-error="layoutError" :arranging="projection.nodes.length > 0" :elevate="false" :line-words="wordsOf" @fit="$emit('fit')" @pinch="pull.drop()" @hover="hoverId = $event" @hover-edge="hoverEdgeId = $event" @menu="$emit('menu', $event)" @open-chat="onOpen" @pane-click="pull.cancel()" @show-card="showCard" @request-delete="$emit('request-delete')" @quick-add="$emit('quick-add', $event)" @focus-search="$emit('focus-search')">
+  <FlowHost ref="host" :flow-id="flowId" :view="view" :actions="actions" :nodes="nodes" :edges="edges" :node-types="nodeTypes" :fit-signal="fitSignal" :picture="picture" :layout-ends="layoutEnds" :layout-error="layoutError" :arranging="projection.nodes.length > 0" :elevate="false" :line-words="wordsOf" @fit="$emit('fit')" @pinch="pull.drop()" @hover="hoverId = $event" @hover-edge="hoverEdgeId = $event" @menu="$emit('menu', $event)" @open-chat="onOpen" @pane-click="pull.cancel()" @show-card="showCard" @request-delete="$emit('request-delete')" @quick-add="$emit('quick-add', $event)" @focus-search="$emit('focus-search')">
     <template #zoom>
       <svg v-if="pulled" class="kt-graph-pull" aria-hidden="true"><path class="vue-flow__connection-path" :d="pulled" fill="none" /></svg>
     </template>
@@ -22,7 +22,8 @@ import { useInPlace } from "@/features/graph/canvas/opened/useInPlace"
 import { usePortPull } from "@/features/graph/canvas/ports/usePortPull"
 import FlowHost from "@/features/graph/views/shared/FlowHost.vue"
 import { backdropElements, edgeElement } from "@/features/graph/views/shared/elements"
-import { groupTitle, shownStatus } from "@/features/graph/graphTheme"
+import { groupTitle } from "@/features/graph/graphTheme"
+import { shownStatus } from "@/features/session/model/creatureStatus"
 import { useLines } from "@/features/graph/live/useLines"
 import { useViewLayout } from "@/features/graph/live/useViewLayout"
 import { useGraphLiveStore } from "@/features/graph/store/live"
@@ -88,6 +89,7 @@ const {
   layoutError,
   fitSignal,
   layoutEnds,
+  picture,
 } = useViewLayout({
   view: props.view,
   input: projection,

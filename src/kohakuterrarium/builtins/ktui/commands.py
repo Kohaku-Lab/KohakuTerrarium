@@ -16,7 +16,7 @@ from kohakuterrarium.builtins.ktui.pages.settings.sections import (
     MODEL,
     PLUGINS,
 )
-from kohakuterrarium.builtins.ktui.servers import stop_session
+from kohakuterrarium.builtins.ktui.servers import someone_works, stop_session
 from kohakuterrarium.builtins.ktui.stickers import send_sticker
 from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.modules.user_command.base import parse_slash_command
@@ -119,16 +119,17 @@ async def stop_remote(shell: Any) -> None:
     """``/stop`` attached to a server: the session stops there (it stays saved), then ktui
     leaves; ``/exit`` would leave it running."""
     session = shell.engine.session
-    sure = await shell.dialog(
-        Confirm(
-            question=say(
-                "Stop {session_id} in the server, then leave?",
-                session_id=session.session_id,
+    if await someone_works(session.base_url, session.session_id):
+        sure = await shell.dialog(
+            Confirm(
+                question=say(
+                    "A creature is still working. Stop {session_id} in the server, then leave?",
+                    session_id=session.session_id,
+                )
             )
         )
-    )
-    if not sure:
-        return
+        if not sure:
+            return
     error, later = await stop_session(session.base_url, session.session_id)
     if error:
         shell.app.notify(say("not stopped: {why}", why=error), "error")

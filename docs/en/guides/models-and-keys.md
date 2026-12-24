@@ -32,6 +32,49 @@ is already there.
 With [accounts](authentication.md) on, only an administrator sees Providers and Models. On a KT with
 [several machines](laboratory.md), **Manage on** in Providers chooses whose keys you change.
 
+## What you have
+
+### A subscription
+
+ChatGPT, Grok, Kimi Code, GLM Coding and OpenCode Go need no address. ChatGPT: `kt login codex`, or
+**Log in** under Settings → **Providers**. Grok: KT uses the sign-in of the Grok CLI. The others give
+you a key on their page; enter it at their name. Claude and Antigravity work through the packages
+`kt-claude-code` and `kt-agy`. What is left of a subscription is under Settings → **Account**.
+
+### OpenRouter
+
+One key for the models of many companies. In **Setup and tutorial** you sign in on the page of OpenRouter
+and KT gets a key by itself, or enter a key at **OpenRouter**. Then choose models under
+Settings → **Models** → **Add a model**.
+
+### Another provider with an address and a key
+
+DeepSeek and Qwen are in the list of providers: enter the key there. For any other, choose
+**Add provider** under Settings → **Providers**:
+
+1. Give it a name, and the *base URL* from the page of the provider. Kimi: `https://api.moonshot.ai/v1`,
+   GLM: `https://api.z.ai/api/paas/v4`, Mistral: `https://api.mistral.ai/v1`, SiliconFlow:
+   `https://api.siliconflow.com/v1`. The type stays `openai`, unless the provider says that its address
+   is for Anthropic clients.
+2. Set the key. KT then reads the list of models and says under the provider whether the address and
+   the key are right; **Test** does it again. No model is asked, so it costs nothing. An address that
+   only lacks its end, such as `/v1`, is completed.
+3. Add a model under Settings → **Models**. When the provider has no model of that name, KT says so and
+   names the nearest ones.
+
+These services differ in what they accept. KT learns it from the first refusal, and goes on by itself.
+
+### A model on your own computer
+
+Start the server first; **Setup and tutorial** finds Ollama, LM Studio, vLLM and llama.cpp on this
+computer by itself. For another computer enter its address there, such as `http://192.168.1.5:8000/v1`.
+
+- **Room.** A creature needs a context of 32,000 tokens or more. Ollama: `OLLAMA_CONTEXT_LENGTH=32768`.
+  llama.cpp: `-c 32768`. LM Studio: the context length when the model is loaded. vLLM: `--max-model-len`.
+- **Tools.** Without them a creature can only talk. llama.cpp: `--jinja`. vLLM: `--enable-auto-tool-choice`
+  with the `--tool-call-parser` of the model. Ollama: a model marked with *tools*.
+- **Loading.** While the server still loads the model, the creature waits and the chat says so.
+
 ## Which model a creature uses
 
 The first of these that is set:

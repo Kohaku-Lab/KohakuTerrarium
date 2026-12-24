@@ -91,7 +91,7 @@ const look = computed(() => statusLook(record.value.status))
 const troubles = computed(() => driveTroubles(record.value, store.deliveryFlags[driveId.value]))
 const progress = computed(() => detail.value?.progress || [])
 const steps = computed(() => driveSteps(record.value, proposal.value))
-const facts = computed(() => [["assignee", assigneeName(record.value, creatures.value) || t("touch.drive.nobody")], ["owner", actorLabel(record.value.owner)], ["kind", record.value.kind], ...(record.value.priority ? [["priority", record.value.priority]] : [])])
+const facts = computed(() => [["assignee", assigneeName(record.value, creatures.value) || t("touch.drive.nobody")], ["owner", actorLabel(record.value.owner, names.value)], ["kind", record.value.kind], ...(record.value.priority ? [["priority", record.value.priority]] : [])])
 
 const RUN = {
   approve: () => actions.onVerifyTerminal(true),

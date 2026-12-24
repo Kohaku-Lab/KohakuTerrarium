@@ -97,12 +97,12 @@ agent = await Agent.build(
 
 | 工具 | 类别 | 用途 |
 |---|---|---|
-| `browser_navigate` | 外连 | 打开一个 `url`（`action` 为 `goto`，这是默认值），或执行 `back` / `forward` / `reload`，这三者会忽略 `url`。返回页面头部信息以及带 ref 的页面文字（页面超过 8000 个字符时只列可交互元素）。 |
-| `browser_snapshot` | 读取 | 以带 ref 的无障碍树读取当前页面。可用 `ref`（只看一个子树）、`depth`（0 表示不限）、`query`（匹配某段文字的行及其祖先）或 `interactive`（只看控件）缩小范围；`boxes` 会给每个元素加上以视口像素表示的位置。 |
+| `browser_navigate` | 外连 | 打开一个 `url`（`action` 为 `goto`，这是默认值），或执行 `back` / `forward` / `reload`，这三者会忽略 `url`。返回页面头部信息以及带 ref 的页面文字（页面超过 8000 个字符时显示对话框、主要内容的开头和控件）。 |
+| `browser_snapshot` | 读取 | 以带 ref 的无障碍树读取当前页面。可用 `ref`（只看一个子树）、`depth`（0 表示不限）、`query`（匹配某段文字的行及其祖先；标题会带出它下面的内容）、`interactive`（只看控件）或 `start`（从第几行开始）缩小范围；`boxes` 会给每个元素加上以视口像素表示的位置。 |
 | `browser_act` | 修改 | 在一个标签页上按顺序执行一批 `actions`。每个动作返回一行状态，并附上页面发生了什么变化。`files` 列出上传动作要用的路径。 |
 | `browser_screenshot` | 读取、写文件 | 把视口、单个元素（`ref`，优先于 `full_page`）或整个页面（`full_page`）截成图片；`path` 会同时存成文件。 |
 | `browser_tabs` | 会话、外连 | `list`（默认）、`new`（可带 `url`，会打开该页面）、`select` 或 `close` 某个标签页，或者 `close_browser`。 |
-| `browser_eval` | 脚本 | 在页面中运行一段 JavaScript 表达式或函数，可选地作用于某个元素 `ref`，返回其 JSON 结果。 |
+| `browser_eval` | 脚本 | 在页面中运行一段 JavaScript 表达式或函数，可选地作用于某个元素 `ref`，返回其 JSON 结果；`path` 会把完整结果写入文件。 |
 
 除 `browser_tabs` 外，每个工具都接受可选的 `tab`（如 `t2` 这样的标签页 id；默认为当前活动标签页）。工具按风险拆分，这样按名称把关的 `permgate`、`sandbox` 就能区分"读页面""改页面"和"在页面里跑脚本"。各工具在主要用途之外还能做的事：
 
@@ -121,14 +121,14 @@ agent = await Agent.build(
 |---|---|
 | `open` | `url`，在这个标签页载入的地址，和 `browser_navigate` 一样 |
 | `click` | 目标，或以视口像素表示的 `x` / `y`；`button`、`double`、`modifiers` |
-| `type` | 目标；`text`，或 `secret`（已配置的密钥名）；`submit`；`slowly`（仅与 `text` 一起） |
+| `type` | 目标，不给就输入到当前焦点；`text`，或 `secret`（已配置的密钥名）；`submit`；`slowly`（仅与 `text` 一起） |
 | `select` | 目标、`values`（选项文字） |
 | `check` | 目标、`checked`（默认 true） |
 | `press` | `key`，如 `Enter` 或 `Control+A`；可选目标 |
 | `hover` | 目标，或 `x` / `y` |
-| `scroll` | 目标（滚动到可见），或 `dx` / `dy` 像素 |
+| `scroll` | 目标（滚动到可见），或 `dx` / `dy` 像素；`x` / `y` 指定要滚动的区域 |
 | `drag` | 起点 `ref` 或 `x` / `y`；终点 `to`（一个 ref）或 `to_x` / `to_y` |
-| `upload` | 目标、`files`（指向本次调用 `files` 列表的下标） |
+| `upload` | 目标，或用 `x` / `y` 把文件拖放到该处；`files`（指向本次调用 `files` 列表的下标） |
 | `wait` | `until` 加一个条件，最多等 `seconds` 或 `timeout` 秒；或只给 `seconds` |
 | `repeat` | `steps`；`times`（默认 100）、`until` 加一个条件 |
 | `dialog` | `accept`（默认 true），prompt 对话框用 `text` |
@@ -162,12 +162,12 @@ agent = await Agent.build(
 
 这些工具围绕一个循环设计：**读页面，再按 ref 批量操作，然后读结果。**
 
-1. **打开页面。** `browser_navigate` 返回一行头部信息（`[t1]` 加 URL）和页面文字，也就是 `browser_snapshot` 给出的同一棵清理过的树，每个控件带一个 ref。页面超过 8000 个字符时只列可交互元素，并附一句说明文字被省略。
-2. **需要时再读。** `browser_snapshot` 给出完整页面：标题、文字、控件。页面很大时，用 `query` 或 `interactive` 缩小范围，不要整页读完。ref 的样子是 `e12`；标签页载入新页面后会带前缀，例如 `f1e12` 或 `f2e12`，frame 内的元素带该 frame 的前缀。ref 请照原样使用。ref 只出现在用得上的地方：可交互元素（包括可点击的，或带 checked、expanded、pressed、selected 状态的元素）、frame、对话框、表格、行、article 以及有名称的容器；没有名称的地标和包装层（如 `main`、`list`）没有 ref，从未显示过的 ref 会被拒绝。frame 显示的 origin 与页面不同时，会写在它那一行上，例如 `- iframe [ref=e12] [origin=https://pay.example]:`。
+1. **打开页面。** `browser_navigate` 返回一行头部信息（`[t1]` 加 URL）和页面文字，也就是 `browser_snapshot` 给出的同一棵清理过的树，每个控件带一个 ref。页面超过 8000 个字符时，显示打开的对话框、主要内容的开头和周围的控件，并说明 `browser_snapshot` 用哪个 `start` 接着读。PDF 会逐页显示文字，网址末尾加 `#page=8` 会打开第 8 页（没有 PDF 查看器的浏览器会下载文件）。
+2. **需要时再读。** `browser_snapshot` 给出完整页面：标题、文字、控件。页面很大时，用 `query`（一个词，或用标题读它下面的内容）或 `interactive` 缩小范围，不要整页读完。表格的一行就是一行文字（`Anna | 41 | Tokyo`），句子里的链接带着 ref 留在句子里。ref 的样子是 `e12`；标签页载入新页面后会带前缀，例如 `f1e12` 或 `f2e12`，frame 内的元素带该 frame 的前缀。ref 请照原样使用。ref 只出现在用得上的地方：可交互元素（包括可点击的，或带 checked、expanded、pressed、selected 状态的元素）、frame、对话框、表格、行、article 以及有名称的容器；没有名称的地标和包装层（如 `main`、`list`）没有 ref，从未显示过的 ref 会被拒绝。frame 显示的 origin 与页面不同时，会写在它那一行上，例如 `- iframe [ref=e12] [origin=https://pay.example]:`。
 3. **一次批量操作。** 把同一个意图的所有步骤放进一次 `browser_act`：输入名字、选套餐、勾选框、点击保存，再 `wait` 确认文字出现。动作按顺序执行，遇到第一个失败就停下，其余的报告为未执行。导航被网络策略拦截的动作也算失败，卡住的动作同样算失败：超过 60 秒还没结束，若（`action_timeout_s` + 10 秒）的三倍更长则取后者，`wait` 再加上它的 `timeout`。一直有进展的一批动作最多可以执行 10 分钟。用户按停止会立刻生效，后面的动作都不执行。之所以要"一个意图一次调用"，是因为同一回合里的多个工具调用是并发执行的，分开调用无法表达"先点、再输入，点失败就停"；而且每次和模型往返，都是浏览任务里最慢的环节。
-4. **读结果。** 在同一页面上的一批动作，结果是变化：自批量操作前那次快照以来新增（`+`）或改变（`~`）的行、换了位置的元素（标为 `(moved)`）、URL 和标题的变化、新开的标签页、对话框、下载以及被拦截的请求，或是 `No change in the page snapshot.`。如果变化会隐藏的比显示的多（筛选掉大部分行、关掉遮罩、变化被截断），结果改为显示整个页面。如果这批动作跳到了新页面或打开了标签页，就像 `browser_navigate` 一样显示那个页面的文字。在报告成功之前，先在结果里确认你想要的结果确实出现了。
+4. **读结果。** 在同一页面上的一批动作，结果是变化：自上次读到页面以来新增（`+`）或改变（`~`）的行、消失的部分（`Gone:`）、换了位置的元素（标为 `(moved)`）、URL 和标题的变化、新开的标签页、对话框、下载以及被拦截的请求，或是 `No change in the page snapshot.`。如果变化会隐藏的比显示的多（筛选掉大部分行、页面大半是新的），结果改为显示整个页面。如果这批动作跳到了新页面或打开了标签页，就像 `browser_navigate` 一样显示那个页面的文字。在报告成功之前，先在结果里确认你想要的结果确实出现了。
 5. **长页面与懒加载。** 要到达很长或懒加载页面的底部，用较大的 `dy` 做 `scroll`（或 `press` `End`），`wait` 新内容出现，重复直到结果显示 `No change in the page snapshot.`。还没有内容的页面会说明它可能仍在加载；`wait` 你期待的文字后再读一次。
-6. **退回到像素。** 没有 ref 的东西（canvas、图表、自定义的拖放区域），用 `browser_screenshot` 看；`click`、`hover`、`drag` 也接受 `x` / `y` 坐标。截图像素就是设备缩放为 1 时的 CSS 像素，所以从图上读出的坐标就是要点击的坐标。带 `boxes` 的 `browser_snapshot` 会以文本形式给出同样的坐标。
+6. **退回到像素。** 没有 ref 的东西（canvas、图表、自定义的拖放区域），用 `browser_screenshot` 看；`click`、`hover`、`drag`、`scroll`、`upload` 也接受 `x` / `y` 坐标；不带目标的 `type` 会输入到上一次点击取得的焦点。截图像素就是设备缩放为 1 时的 CSS 像素，所以从图上读出的坐标就是要点击的坐标。带 `boxes` 的 `browser_snapshot` 会以文本形式给出同样的坐标。
 
 ref 只对模型最后一次看到的页面有效。每次批量操作前，会话都会重新拍一次快照：如果某个 ref 指向的元素已经消失，或现在指向了另一个元素，会立刻拒绝，并在报错里点名这个 ref，而不是等到超时。frame 内的 ref 在该 frame 载入别的页面后也会被拒绝，即使新页面里有角色和名称相同的元素。此时重新快照，改用新的 ref 即可。
 
@@ -176,7 +176,7 @@ ref 只对模型最后一次看到的页面有效。每次批量操作前，会�
 - **标签页** 有稳定的 id（`t1`、`t2`……）。点击打开的新标签页会成为活动标签页，动作结果会说明这一点，并显示它的文字。如果 Chromium 已经通知要开新窗口，动作会最多等 10 秒让它打开再返回。同时最多打开 20 个标签页：`browser_tabs` 会拒绝再开新的，并提示先关闭一个；页面超出上限打开的标签页（或 `profile_dir` 在启动时恢复的标签页）会被关闭并报告。
 - **对话框。** `alert` 和 `beforeunload` 会自动接受并在结果中报告。`confirm` 或 `prompt` 对话框会让调用返回 "dialog pending"；在用 `dialog` 动作回答之前，其他所有浏览器调用都会报错，提示有对话框在等待。
 - **下载** 保存在生物工作目录（以下载开始时为准）下的 `browser-downloads/` 中，结果会给出保存路径。启用 sandbox 时，路径被其文件写入规则拒绝的下载会在写入任何内容之前被取消，并报告为被拒绝，附上原因。两秒后仍在进行的下载会被报告为进行中。在整个会话期间（包括浏览器重启）最多开始 50 个下载、最多保留 1 GB 的下载文件。超出数量的下载会被取消；会让保留总量超过 1 GB 的下载会先完整下载、再被删除。两者都报告为失败；5 分钟后仍未保存完的下载也会被取消并报告为失败。
-- **上传** 的路径来自本次调用的 `files` 参数（相对于工作目录），所以 sandbox 会像检查其他文件读取一样检查它们。藏在样式化按钮后面的文件输入框本身没有 ref；把 `upload` 指向那个可见按钮，会话会通过文件选择框完成上传。
+- **上传** 的路径来自本次调用的 `files` 参数（相对于工作目录），所以 sandbox 会像检查其他文件读取一样检查它们。藏在样式化按钮后面的文件输入框本身没有 ref；把 `upload` 指向那个可见按钮，会话会通过文件选择框完成上传。没有打开选择框时，或给了 `x` / `y` 时，文件会拖放到页面上；该处不接受文件时动作失败。
 
 ### 浏览器保留什么，何时重来
 
@@ -222,7 +222,7 @@ ref 只对模型最后一次看到的页面有效。每次批量操作前，会�
 | `block_hosts` | list | `[]` | 页面永远不能访问的主机。先于 `allow_hosts` 检查。 |
 | `allow_loopback` | bool | `true` | 允许 `localhost` 及其他回环地址（本地开发服务器）。 |
 | `allow_private` | bool | `true` | 允许内网地址（10/8、172.16/12、192.168/16、运营商级 NAT、IPv6 唯一本地地址）。 |
-| `allow_host_api` | bool | `false` | 允许本机上的 KohakuTerrarium 服务器：网页界面及其 API、多节点端口、MCP 服务器。 |
+| `allow_host_api` | bool | `true` | 允许本机上的 KohakuTerrarium 服务器：网页界面及其 API、多节点端口、MCP 服务器。 |
 | `secrets` | map | `{}` | 密钥名，各自映射到 `{env: VAR_NAME, origins: [...]}`：存放它的环境变量，以及允许输入它的网页 origin，供 `type` 动作使用。见下文「密钥」。 |
 | `nav_timeout_s` | number | `30` | 导航超时（秒，大于 0，最多 3600）。 |
 | `action_timeout_s` | number | `5` | 每个动作和每次读取页面的超时（秒，大于 0，最多 3600）。`browser_act` 的一个动作超过 60 秒算卡住，若（此值 + 10 秒）的三倍更长则取后者。 |
@@ -242,12 +242,14 @@ ref 只对模型最后一次看到的页面有效。每次批量操作前，会�
 1. 只接受 `http` 和 `https`；
 2. 拒绝 `block_hosts` 中的主机；当 `allow_hosts` 非空时，再拒绝不在其中的主机；
 3. 当 sandbox 插件启用时，询问它（见下文）；
-4. 解析主机名并拒绝特殊地址：关闭 `allow_loopback` 时的回环地址；关闭 `allow_private` 时的内网、运营商级 NAT 和 IPv6 唯一本地地址；本机上 KohakuTerrarium 自己的服务器端口（除非 `allow_host_api`）；以及一律拒绝的链路本地地址（包括云元数据地址 `169.254.169.254`）、未指定地址、组播和保留地址段。嵌在 IPv6 地址里的 IPv4 地址按那个 IPv4 地址判断；
+4. 解析主机名并拒绝特殊地址：关闭 `allow_loopback` 时的回环地址；关闭 `allow_private` 时的内网、运营商级 NAT 和 IPv6 唯一本地地址；本机上 KohakuTerrarium 自己的服务器端口（关闭 `allow_host_api` 或沙箱不放行时）；以及一律拒绝的链路本地地址（包括云元数据地址 `169.254.169.254`）、未指定地址、组播和保留地址段。嵌在 IPv6 地址里的 IPv4 地址按那个 IPv4 地址判断；
 5. 连接到它检查过的那个地址，所以第二次 DNS 应答无法把连接引到别处。
 
-被拦截的请求会收到代理返回的 403，下一次工具结果会在 `Blocked N requests` 下列出它及原因。如果一次导航的主页面（或其重定向链上的任何主机）被拦截，就会变成一个工具错误，写明 URL 和原因。如果 `browser_act` 的某个动作导向被拦截的页面（链接或表单重定向到被拦截的主机），该动作会报告为失败并写明主机与原因，其后的动作不会执行，结果会写 `Navigation blocked` 以及页面没有载入。`browser_navigate` 还会直接拒绝非 web 协议（`file:`、`javascript:`……）和内嵌账号密码的 URL。
+被拦截的请求会收到代理返回的 403，下一次工具结果会在 `Blocked N requests` 下列出它及原因。如果一次导航的主页面（或其重定向链上的任何主机）被拦截，就会变成一个工具错误，写明 URL 和原因。如果 `browser_act` 的某个动作导向被拦截的页面（链接或表单重定向到被拦截的主机），该动作会报告为失败并写明主机与原因，其后的动作不会执行，结果会写 `Navigation blocked` 以及页面没有载入。`browser_navigate` 还会直接拒绝 `javascript:` 之类的协议。
 
-**本地开发服务器。** 打开本地应用不需要任何 option。只有 KohakuTerrarium 自己的服务器保持关闭，让网页无法操控它们；要测试网页界面本身，请设 `allow_host_api: true`。如果想挡住整个互联网，设置 `allow_hosts`：
+**本机文件与带账号密码的网址。** 这台电脑上的 `file:` 网址可以打开，网络共享不行。像 `https://user:password@site.example/` 这样的网址，其中的账号和密码不会出现在工具的回答、实时画面和日志里；那次调用本身仍按生物写的样子留在对话中。装了 sandbox 插件的生物，以及只能用自己文件夹的账号，两种都打不开。
+
+**本地开发服务器。** 打开本地应用不需要任何 option。KohakuTerrarium 自己也可以打开：不能执行命令的生物，仍能在浏览器里按它的按钮。`allow_host_api: false` 会把它关上。装了 sandbox 插件时它是关着的，直到沙箱设了 `host_api: allow`；这样的生物在保留登录的浏览器里工作时，其他生物也不能在那里打开 KohakuTerrarium。如果想挡住整个互联网，设置 `allow_hosts`：
 
 ```yaml
 plugins:
@@ -383,9 +385,9 @@ async def summarize_page(url: str, context) -> str:
 
 ## 限制与已知缺口
 
-- 每次 `browser_act` 最多执行 10 分钟，动作数量不限。只给 `seconds` 的 `wait` 最多 10 秒。
+- 每次 `browser_act` 最多执行 10 分钟，动作数量不限。
 - 最多 20 个打开的标签页；`browser_tabs` 会拒绝再开新的，页面超出此数量打开的标签页（或恢复的 profile 带来的标签页）会被关闭并报告。
-- `browser_eval` 的结果在 10000 字符处截断，脚本必须在 `action_timeout_s` 内完成。
+- `browser_eval` 的结果在 10000 字符处截断（用 `path` 写入文件时是完整的），脚本必须在 `nav_timeout_s` 内完成。
 - 截图为 PNG；当 PNG 会超过约 500 KB 时改用 JPEG。仍然太大的图片会被缩小，结果会给出把图片坐标换算回 CSS 像素的倍数；需要缩到某边不足 200 像素的图片不会返回。整页截图和元素截图最高 8000 像素，结果会写明这一点。
 - 每个动作之后，会话会等待页面安静下来（150 毫秒内没有 DOM 变化，最多等 2 秒）。它看不到尚未触发的定时器：页面稍后才更新时，加一个 `wait`，等你期待的文字出现。
 - **只有原生工具调用才能把截图送到模型。** 在文本工具格式（`bracket`、`xml`）下，工具结果以文本形式传回，所以模型只拿到截图的文字行（截了什么、存在哪里），看不到图片。需要截图时请使用 `tool_format: native`，或者用 `path` 把截图存下来。
@@ -412,7 +414,7 @@ kt run examples/agent-apps/web_tester --llm <model>
 - **"the user is signing in to websites in the browser right now"。** **开窗口登录**打开的窗口还开着。关掉它，或在页面上按**好了**。
 - **"a browser window with the kept logins is still open on this computer"。** 先关掉那个窗口；两个浏览器用同一份 profile 会损坏它。
 - **"the browser needs the Proactor event loop on Windows"。** Playwright 以子进程方式启动它的驱动，而只有 Proactor 事件循环支持子进程。进程里有东西换成了 selector 循环：最常见的是带 `--reload` 启动的服务器（在 Windows 上，uvicorn 会让重载后的应用跑在 selector 循环上），或者设置了 `WindowsSelectorEventLoopPolicy` 的代码。去掉 `--reload` 启动服务器，或移除那个 policy。
-- **导航被拦截。** 报错会写明 URL 和原因。要访问自己的 KohakuTerrarium 服务器请设 `allow_host_api: true`；主机不在 `allow_hosts` 里就把它加进去；也检查一下 sandbox 的 `network_allowlist`。链路本地地址无法放行。
+- **导航被拦截。** 报错会写明 URL 和原因。自己的 KohakuTerrarium 服务器打不开时，看看 `allow_host_api` 是否关着，或沙箱是否没有 `host_api: allow`；主机不在 `allow_hosts` 里就把它加进去；也检查一下 sandbox 的 `network_allowlist`。链路本地地址无法放行。
 - **每次调用都是 "dialog pending"。** 有一个 `confirm` 或 `prompt` 对话框开着。在 `browser_act` 里用 `dialog` 动作回答它（`accept` 为 true 或 false，prompt 用 `text`）。
 - **"ref eN is no longer on the page" / "now points at a different element"。** 页面在模型上次看过之后变了。重新快照，用新的 ref。
 - **"the browser tools need the browser plugin"。** 有某个 `browser_*` 工具被写在 `tools:` 下，却没有启用插件。改为启用 `browser` 插件，它会带上全部六个工具。

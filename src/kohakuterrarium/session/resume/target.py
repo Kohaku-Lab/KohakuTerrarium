@@ -9,6 +9,12 @@ from kohakuterrarium.session.files import same_session
 from kohakuterrarium.session.readonly.view import SessionReadView
 from kohakuterrarium.session.repair.check import looks_broken
 from kohakuterrarium.session.repair.damage import damage_told, shows_damage
+from kohakuterrarium.session.resume.unfinished import (
+    PENDING,
+    READY,
+    note_ready,
+    settled,
+)
 from kohakuterrarium.session.store.lifecycle.version import (
     FORMAT_VERSION,
     archive_family,
@@ -89,7 +95,11 @@ def _was_deleted(path: Path) -> bool:
 
 
 def _in_force(marker: Any, folder: Path) -> Any:
-    """``marker`` of a session in ``folder``, or None when all that continues it was deleted."""
+    """``marker`` of a session in ``folder`` as it counts now; None when nothing goes on.
+
+    That is so once all that continues it was deleted, and after a merge or split that
+    was stopped before the session went on elsewhere.
+    """
     targets = marker.get("targets") if isinstance(marker, Mapping) else None
     if not isinstance(targets, list) or not targets:
         return marker
@@ -97,6 +107,7 @@ def _in_force(marker: Any, folder: Path) -> Any:
     if all(isinstance(path, str) and path for path in paths):
         if all(_was_deleted(noted_file(path, folder)) for path in paths):
             return None
+        return settled(marker, lambda path: current_file(noted_file(path, folder)))
     return marker
 
 
@@ -115,9 +126,10 @@ def resolve_resume_path(
 ) -> Path:
     """Follow explicit merge successors without changing historical lookups.
 
-    An unreadable, unfinished, or ambiguous successor never falls back to the
-    retired file; one whose successor was deleted is a session of its own
-    again. API callers supply their authorized session directory.
+    An unreadable or ambiguous successor never falls back to the retired file, nor
+    does one that somebody still works on. A session whose successor was deleted
+    or never finished is one of its own again. API callers supply their
+    authorized session directory.
     """
     current = Path(path).expanduser()
     root = Path(session_dir).expanduser().resolve() if session_dir is not None else None
@@ -182,10 +194,12 @@ def resolve_resume_path(
             return current
         if not isinstance(successor, dict):
             raise SessionNotResumableError("Invalid resume successor metadata")
-        if successor.get("state") != "ready":
+        if successor.get("state") != READY:
             raise SessionNotResumableError(
                 "Session retirement is pending a durable graph checkpoint"
             )
+        if meta[SUCCESSOR_KEY].get("state") == PENDING:
+            note_ready(current, SUCCESSOR_KEY)
         targets = successor.get("targets")
         if (
             successor.get("kind") != "merge"
@@ -221,7 +235,7 @@ def resolve_resume_path(
 def reject_retired_writer(store: Any) -> None:
     """Revalidate retirement after acquiring a live resume's writer lock.
 
-    A store whose successor was deleted is a session of its own from here on.
+    A store without a successor in force is a session of its own from here on.
     """
     marker = store.meta.get(SUCCESSOR_KEY)
     if marker is None:

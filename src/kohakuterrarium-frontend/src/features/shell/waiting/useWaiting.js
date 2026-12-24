@@ -1,7 +1,7 @@
 import { ElMessage } from "element-plus"
 import { computed, effectScope, reactive, ref, shallowRef, watch } from "vue"
 
-import { tabKeyFor } from "@/features/session/model/creatureKeys"
+import { creatureNameFor, tabKeyFor } from "@/features/session/model/creatureKeys"
 import { isPatient, waiterKey, waitingItems } from "@/features/shell/waiting/model"
 import {
   askingTargets,
@@ -47,12 +47,43 @@ function create() {
   }
   read()
 
+  const chats = computed(() =>
+    Object.keys(finished.value).map((id) => {
+      const chat = useChatStore(id)
+      return { sessionId: chat._instanceGraphId || id, chat }
+    }),
+  )
+  // The sessions with answers of this page that KT does not have.
+  const unsent = computed(() =>
+    chats.value.filter(({ chat }) => Object.keys(chat.answersOut || {}).length),
+  )
+  // Who has an answer of this page that waits for a connection.
+  const answered = computed(() => {
+    const keys = new Set()
+    for (const { sessionId, chat } of unsent.value) {
+      const waits = Object.values(chat.answersOut).filter((answer) => !answer.ended)
+      for (const { tab } of waits)
+        keys.add(waiterKey(sessionId, creatureNameFor(tab, chat._rootSourceName)))
+    }
+    return keys
+  })
+  /** How many answers and messages of this page go out as soon as KT answers. */
+  const unsentCount = computed(() => {
+    const answers = unsent.value.flatMap(({ chat }) => Object.values(chat.answersOut))
+    const rows = chats.value.flatMap(({ chat }) => Object.values(chat.queuedMessagesByTab || {}))
+    return (
+      answers.filter((answer) => !answer.ended).length +
+      rows.flat().filter((row) => row.awaitsLink).length
+    )
+  })
+
   const list = (rows) =>
     waitingItems({
       targets: targets.value,
       rows,
       chatOf: useChatStore,
       settledAt: (key) => settled.get(key) || 0,
+      answered: (key) => answered.value.has(key),
     })
   // An agent that manages KT from outside asks on its own page, in no session.
   const outside = computed(() =>
@@ -140,12 +171,13 @@ function create() {
   const stops = [subscribeAttention(read), symbionts.watch()]
   const stop = () => stops.forEach((end) => end())
 
-  return { open, all, items, finished, sessionName, answer, show, stop }
+  return { open, all, items, unsent, unsentCount, finished, sessionName, answer, show, stop }
 }
 
 /**
  * What waits for the user in any session, shared by the pill, the sheet, the Lab and the
- * session: `items` those someone stands still for, `all` also the questions left open.
+ * session: `items` those someone stands still for, `all` also the questions left open,
+ * `unsent` the sessions with answers that KT does not have yet.
  */
 export function useWaiting() {
   if (!shared) {

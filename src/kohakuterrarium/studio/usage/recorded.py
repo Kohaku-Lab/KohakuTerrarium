@@ -1,15 +1,16 @@
 """The recorded token use of one session file, each token once."""
 
 import os
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from pathlib import Path
-from threading import Lock
 from typing import Any
 
+from kohakuterrarium import __version__
 from kohakuterrarium.core.compact.shown import COMPACTION_ENDS
 from kohakuterrarium.llm.cost import COST_FIELDS, cost_fields
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.events.carried import without_carried
+from kohakuterrarium.studio.persistence.session_index import SessionIndex
 from kohakuterrarium.studio.persistence.viewer.costs import with_models
 from kohakuterrarium.studio.persistence.viewer.rollups import (
     list_agent_namespaces,
@@ -17,7 +18,8 @@ from kohakuterrarium.studio.persistence.viewer.rollups import (
 )
 
 _CHILD = frozenset({"subagent_token_usage", "subagent_result"})
-_KEPT_FILES = 256
+# The shape in which the index keeps what a file used.
+_LAYOUT = 2
 
 
 @dataclass(frozen=True, slots=True)
@@ -128,8 +130,13 @@ class Recorded:
     started_by: str = ""
 
 
-_kept: dict[str, tuple[tuple[int, ...], Recorded]] = {}
-_lock = Lock()
+def _unpacked(kept: dict[str, Any]) -> Recorded:
+    """What :func:`recorded_in` left in the index."""
+    rows = [
+        Used(**{**row, "cost": tuple(row["cost"]), "mark": tuple(row["mark"])})
+        for row in kept["rows"]
+    ]
+    return Recorded(rows, kept["started_by"])
 
 
 def _state_of(path: Path) -> tuple[int, ...]:
@@ -145,24 +152,22 @@ def _state_of(path: Path) -> tuple[int, ...]:
     return tuple(state)
 
 
-def recorded_in(path: Path) -> Recorded:
-    """:func:`recorded` of a session file, read again only when it has changed."""
-    key, state = str(path), _state_of(path)
-    with _lock:
-        kept = _kept.get(key)
-    if kept is not None and kept[0] == state:
-        return kept[1]
-    store = SessionStore.open_readonly(path)
+def recorded_in(path: Path, index: SessionIndex) -> Recorded:
+    """:func:`recorded` of a session file, read again only when it has changed.
+
+    ``index`` keeps it, for this KT, whose prices are in it.
+    """
+    state = [__version__, _LAYOUT, *_state_of(path)]
+    kept = index.known_use(path.name)
+    if kept is not None and kept.get("state") == state:
+        return _unpacked(kept)
+    store = SessionStore.open_readonly(path, snapshot=True)
     try:
         manager = store.meta.get("started_by") or {}
         found = Recorded(recorded(store), str(manager.get("id") or ""))
     finally:
         store.close(update_status=False)
-    with _lock:
-        _kept.pop(key, None)
-        _kept[key] = (state, found)
-        while len(_kept) > _KEPT_FILES:
-            del _kept[next(iter(_kept))]
+    index.keep_use(path.name, {"state": state, **asdict(found)})
     return found
 
 

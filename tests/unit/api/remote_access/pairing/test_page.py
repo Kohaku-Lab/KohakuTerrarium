@@ -17,12 +17,13 @@ def test_the_page_loads_nothing_and_its_policy_allows_only_itself():
 
 def test_every_language_has_every_text():
     texts = TEXT[TEXT.index("const TEXTS") : TEXT.index("const POLL_MS")]
+    rest = TEXT.replace(texts, "")
     blocks = re.split(r"\n  (?:\"?[\w-]+\"?): \{\n", texts)[1:]
     keys = [re.findall(r"^    (\w+): \[", block, re.MULTILINE) for block in blocks]
     assert len(blocks) == 6
-    assert all(k == keys[0] and len(k) == 8 for k in keys)
-    shown = set(re.findall(r'show\("(\w+)"', TEXT)) | {"refused", "gone"}
-    assert shown == set(keys[0])
+    assert all(k == keys[0] for k in keys)
+    assert set(re.findall(r'show\("(\w+)"', TEXT)) <= set(keys[0])
+    assert [k for k in keys[0] if not re.search(rf"\b{k}\b", rest)] == []
 
 
 @pytest.mark.parametrize(

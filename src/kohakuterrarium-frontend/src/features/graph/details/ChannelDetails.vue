@@ -49,7 +49,7 @@
 <script setup>
 import { computed, ref } from "vue"
 
-import { shownStatus, statusStyle } from "@/features/graph/graphTheme"
+import { shownStatus, statusStyle } from "@/features/session/model/creatureStatus"
 import { channelDeleteRequest } from "@/features/graph/details/deleteRequests"
 import { useGraphLiveStore } from "@/features/graph/store/live"
 import { useStatusText } from "@/features/graph/useStatusText"

@@ -141,9 +141,18 @@ export function useModelPresets() {
       await load()
       const saved = presets.value.find((p) => presetKey(p) === key)
       if (saved && selectedKey.value === key) select(saved)
+      if (shown?.model !== payload.model || shown?.provider !== payload.provider) warnOf(payload)
     } catch (err) {
       ElMessage.error(err.response?.data?.detail || err.message || t("settings.models.saveFailed"))
     }
+  }
+
+  /** Say when the provider cannot be used, or knows no such model. */
+  async function warnOf({ provider, model }) {
+    const found = await settingsAPI.lookAtBackend(provider, model).catch(() => null)
+    if (disposed || !found || found.ok) return
+    const message = [found.title, found.cause].filter(Boolean).join(". ")
+    ElMessage({ type: "warning", message, duration: 10000, showClose: true })
   }
 
   /** Delete the user's model; one that changed a built-in model is that one again. */

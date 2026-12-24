@@ -1,4 +1,4 @@
-"""Reads confined to one creature: working directory plus its session's artifacts."""
+"""Files that a creature names: from its working directory on, and its session's artifacts."""
 
 import os
 import subprocess
@@ -136,6 +136,8 @@ class TestReads:
             assert got["content"].splitlines() == ["x = 1"]
             assert await code_of(world, "page.html") == "denied"
             assert await code_of(world, "page.html", read=read_raw) == ("denied")
+            for elsewhere in ("../work-secrets/key.txt", str(world.other / "key.txt")):
+                assert await code_of(world, elsewhere) == "denied"
             url = "/api/sessions/g1/artifacts/img/x%20y.png"
             assert (await scoped.read_file(world.service, world.g1, "alice", url))[
                 "content"
@@ -189,20 +191,14 @@ class TestRefusals:
     @pytest.mark.parametrize(
         "path",
         [
-            "../work-secrets/key.txt",
-            "src/../../work-secrets/key.txt",
             "//evil.example/share/x.png",
             "\\\\evil.example\\share\\x.png",
             "//?/C:/Windows/win.ini",
             "\\\\.\\PhysicalDrive0",
         ],
     )
-    async def test_outside(self, world, path):
+    async def test_a_share_or_device(self, world, path):
         assert await code_of(world, path) == "outside"
-
-    async def test_absolute_outside_and_name_prefix_sibling(self, world):
-        assert await code_of(world, str(world.other / "key.txt")) == "outside"
-        assert await code_of(world, "~/.ssh/id_rsa") == "outside"
 
     async def test_share_is_refused_before_the_filesystem_is_touched(
         self, world, monkeypatch
@@ -226,7 +222,7 @@ class TestRefusals:
         assert await code_of(world, "src/a b.py:hidden") == "invalid"
         assert await code_of(world, "src/a b.py::$DATA") == "invalid"
 
-    async def test_link_to_the_outside(self, world):
+    async def test_no_refusal_for_a_file_elsewhere(self, world):
         link = world.root / "link"
         if sys.platform == "win32":
             subprocess.run(
@@ -236,8 +232,15 @@ class TestRefusals:
             )
         else:
             link.symlink_to(world.other, target_is_directory=True)
-        assert (link / "key.txt").read_text() == "SECRET"
-        assert await code_of(world, "link/key.txt") == "outside"
+        for path in (
+            "link/key.txt",
+            "../work-secrets/key.txt",
+            str(world.other / "key.txt"),
+        ):
+            got = await scoped.read_file(world.service, world.g1, "alice", path)
+            assert got["content"] == "SECRET"
+            data, _ = await read_raw(world.service, world.g1, "alice", path)
+            assert data == b"SECRET"
 
     async def test_missing_folder_binary_and_too_large(self, world, monkeypatch):
         assert await code_of(world, "src/none.py") == "missing"

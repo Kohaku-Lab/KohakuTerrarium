@@ -10,8 +10,8 @@ from typing import Any
 import httpx
 
 from kohakuterrarium.cli.program_download import (
-    agreed_to_download,
     show_progress,
+    tell_download,
 )
 from kohakuterrarium.cli.qr_terminal import print_qr
 from kohakuterrarium.cli.words import say
@@ -46,7 +46,7 @@ REASONS = {
     "name_invalid": "this is not a name like kt.example.com",
     "name_taken": "your domain already uses this name; choose another one",
     "network_changed": "this computer has another network address now",
-    "only_at_computer": "the server does not listen on this computer's 127.0.0.1",
+    "not_known_here": "the server does not listen on this computer's 127.0.0.1",
     "ngrok_missing": "ngrok is not installed; get it from https://ngrok.com/download",
     "ngrok_refused": "ngrok refused; see the code at https://ngrok.com/docs/errors",
     "no_network": "this computer is not on a network",
@@ -241,7 +241,7 @@ def _allow_page(server: _Server, page: str) -> int:
 
 
 def _have_program(server: _Server, status: dict[str, Any], way: str) -> bool:
-    """Whether the way's program is there, after asking to download it if not."""
+    """Whether the way's program is there, after downloading it if not."""
     download = _part(status, way, "download")
     missing = _part(status, way, "missing")
     if download is None and missing in ("ngrok_missing", "not_supported"):
@@ -249,9 +249,8 @@ def _have_program(server: _Server, status: dict[str, Any], way: str) -> bool:
         return False
     if download is None:
         return True
-    if not agreed_to_download(download["name"], download["source"], download["size"]):
-        return False
     size = download["size"]
+    tell_download(download["name"], download["source"], size)
     status = server.ask("POST", f"/ways/{way}/download")
     download = _part(status, way, "download")
     while download is not None and download["done"] is not None:
@@ -329,6 +328,7 @@ def _print_wrapped(sentence: str, **values: str) -> None:
 def _print_code(code: dict[str, Any]) -> None:
     print_qr(code["link"])
     print(say("\nScan it with the phone, or open there: {url}", url=code["link"]))
+    print(say("Or enter this code there: {code}", code=code["text"]))
     print(say("The code is valid for 5 minutes and for one device."))
 
 

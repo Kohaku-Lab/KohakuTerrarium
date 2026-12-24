@@ -1,5 +1,6 @@
 """CLI provider/backend management — list/add/edit/delete."""
 
+import asyncio
 import sys
 
 from kohakuterrarium.cli.config.prompts import confirm as _confirm
@@ -22,6 +23,10 @@ from kohakuterrarium.studio.identity.llm.backends import (
 )
 from kohakuterrarium.studio.identity.llm.uses import told
 from kohakuterrarium.utils.console import is_terminal
+from kohakuterrarium.utils.deferred import deferred
+from kohakuterrarium.utils.language import system_language
+
+look = deferred("kohakuterrarium.studio.setup.connect.look:look")
 
 
 def list_cli() -> int:
@@ -79,7 +84,15 @@ def add_or_update_cli(name: str | None = None) -> int:
         print(str(e))
         return 1
     print(f"Saved provider: {backend_name}")
+    print_look(backend_name)
     return 0
+
+
+def print_look(name: str, model: str = "") -> None:
+    """Print whether the address, the key and ``model`` of a provider are right."""
+    seen = asyncio.run(look(name, model, system_language()))
+    if seen is not None:
+        print(". ".join(filter(None, (seen["title"], seen["cause"]))))
 
 
 def delete_cli(name: str, presets: bool | None = None) -> int:

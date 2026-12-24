@@ -55,6 +55,7 @@ TEXTS: dict[str, str] = {
     "check.program.running": "Asking {program}",
     "check.credentials.running": "Reading the login",
     "check.service.running": "Reaching {provider}",
+    "check.service.loading": "{provider} is there and still loads its model",
     "check.answer.running": "Waiting for {model} to answer",
     "check.answer.loading": "Waiting for {model}. A model that has to load first can take a minute.",
     # Sign-in
@@ -67,6 +68,14 @@ TEXTS: dict[str, str] = {
     "done.connected": "Connected. New sessions use {model}.",
     "done.creature": "Connected. New sessions start with the creature {creature}.",
     "note.small_context": "{model} runs with room for only {tokens} tokens. KT works best with 32,000 or more. For Ollama, set OLLAMA_CONTEXT_LENGTH=32768 and restart it.",
+    "note.address": "The address is {address}.",
+    "note.no_tools": "{model} cannot call tools at this server, so a creature could only talk. Choose another model, or start the server with tools: llama.cpp with --jinja, vLLM with --enable-auto-tool-choice.",
+    # A look at a saved provider
+    "look.ok": "{provider} answers, models: {count}",
+    "look.no_list": "{provider} answers, but it does not list its models. Enter their names exactly as it writes them.",
+    "look.no_model": "{provider} has no model named {model}",
+    "look.near": "It has: {models}",
+    "look.corrected": "The address was completed: {address}",
     # Problems
     "problem.key_rejected.title": "{provider} does not accept this key",
     "problem.key_rejected.cause": "Often a few characters are missing, or the key was deleted.",
@@ -114,6 +123,8 @@ TEXTS: dict[str, str] = {
     "problem.login_missing.cause": "The login file is empty, or the program was signed out.",
     "problem.address_invalid.title": "This is not a usable address",
     "problem.address_invalid.cause": "It should look like http://192.168.1.5:8000/v1, without a name or password in it.",
+    "problem.address_wrong.title": "No model service answers at {address}",
+    "problem.address_wrong.cause": "Something is there, but it knows no requests for a model. Copy the base URL from the page of your provider; it often ends in /v1.",
     "problem.port_in_use.title": "Port {port} is in use",
     "problem.port_in_use.cause": "KT is already running there, or another program uses it.",
     "problem.config_damaged.title": "The settings file cannot be read",

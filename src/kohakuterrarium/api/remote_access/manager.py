@@ -18,7 +18,7 @@ from kohakuterrarium.api.remote_access.entrance.connections import Connections
 from kohakuterrarium.api.remote_access.entrance.gate import EntranceGate
 from kohakuterrarium.api.remote_access.opening import Check, Entrance, Opening, Timing
 from kohakuterrarium.api.remote_access.pages.pages import ForeignPages, website_of
-from kohakuterrarium.api.remote_access.pairing.desk import PairingDesk
+from kohakuterrarium.api.remote_access.pairing.desk import PairingDesk, shown
 from kohakuterrarium.api.remote_access.pairing.devices import DeviceStore
 from kohakuterrarium.api.remote_access.pairing.qr import qr_path
 from kohakuterrarium.api.remote_access.ways.base import Way, WayError
@@ -363,6 +363,7 @@ class RemoteAccess:
         if self._qr is None or self._qr[0] != link:
             self._qr = (link, qr_path(link))
         return {
+            "text": shown(code),
             "link": link,
             "qr": self._qr[1],
             "seconds_left": self.desk.seconds_left(),

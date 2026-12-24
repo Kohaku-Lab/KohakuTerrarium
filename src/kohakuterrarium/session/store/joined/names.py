@@ -3,6 +3,7 @@
 from collections.abc import Callable, Iterable
 from typing import Any
 
+from kohakuterrarium.session.store.events.path_codec import NODE_FORMAT_VERSION
 from kohakuterrarium.session.store.events.seq_index import event_seq
 from kohakuterrarium.session.store.joined.chains import (
     Chain,
@@ -153,6 +154,15 @@ def _namespaces(names: Iterable[str]) -> set[str]:
     return {name for name in names if _ATTACHED not in name and name != _FRAMEWORK}
 
 
+def is_fork_of_2_x(meta: Callable[[str], Any]) -> bool:
+    """Whether the file is a fork without saved conversations, as KT 2 made them."""
+    lineage = meta("lineage")
+    if not isinstance(lineage, dict) or not lineage.get("fork"):
+        return False
+    version = meta("format_version")
+    return isinstance(version, int) and version < NODE_FORMAT_VERSION
+
+
 def resolve_joined(
     meta: Callable[[str], Any],
     events: Any,
@@ -171,5 +181,6 @@ def resolve_joined(
     names = _namespaces(namespaces)
     if not live or not names - set(live):
         return JoinedNames({})
-    chatted = {name for name in set(live) - names if has_messages(name)}
+    forked = is_fork_of_2_x(meta)
+    chatted = {name for name in set(live) - names if forked or has_messages(name)}
     return JoinedNames(find_chains(events, names, live, chatted))

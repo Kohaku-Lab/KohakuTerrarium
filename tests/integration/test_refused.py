@@ -111,6 +111,65 @@ CASES = {
         ),
         "model",
     ),
+    "deepseek credit": ("relay", _said(402, "Insufficient Balance"), "credit"),
+    "kimi credit": (
+        "relay",
+        _said(
+            429,
+            "Account balance is insufficient",
+            type="exceeded_current_quota_error",
+        ),
+        "credit",
+    ),
+    "glm credit": (
+        "relay",
+        _said(
+            429,
+            "Insufficient balance or no resource package. Please recharge.",
+            code="1113",
+        ),
+        "credit",
+    ),
+    "kimi key": (
+        "relay",
+        _said(401, "Invalid Authentication", type="invalid_authentication_error"),
+        "key",
+    ),
+    "glm model": (
+        "relay",
+        _said(400, "Unknown Model, please check the model code.", code="1211"),
+        "model",
+    ),
+    "ollama model": (
+        "relay",
+        _said(404, 'model "m" not found, try pulling it first', type="api_error"),
+        "model",
+    ),
+    "ollama tools": (
+        "relay",
+        _said(400, "registry.ollama.ai/library/m does not support tools"),
+        "tools",
+    ),
+    "vllm tools": (
+        "relay",
+        _said(
+            400,
+            '"auto" tool choice requires --enable-auto-tool-choice and '
+            "--tool-call-parser to be set",
+        ),
+        "tools",
+    ),
+    "lm studio context": (
+        "relay",
+        Answer(
+            status=400,
+            body={
+                "error": "The number of tokens to keep from the initial prompt is "
+                "greater than the context length."
+            },
+        ),
+        "context",
+    ),
     "country": (
         "relay",
         _said(403, "Not supported", code="unsupported_country_region_territory"),
@@ -185,8 +244,10 @@ async def test_every_refusal_is_told_by_what_it_means(tmp_path):
             for name, (provider, answer, kind, *until) in CASES.items():
                 creature = by_provider[provider]
                 asked = len(server.chats)
-                server.script.append(answer)
+                # A summary that would make room is refused in the same way.
+                server.script += [answer] * (9 if kind == "context" else 1)
                 result = await creature.agent.run(name, raise_on_error=False)
+                server.script.clear()
                 told = result.error_details.get("refusal") or {}
                 assert (result.status, told.get("kind")) == ("error", kind), name
                 assert (told["provider"], told["own"]) == (provider, True), name
@@ -260,7 +321,7 @@ async def test_a_team_hears_of_a_refusal_and_goes_on_after_the_repair(tmp_path):
             alice.agent.switch_model("relay/m")
             result = await alice.agent.run("next", raise_on_error=False)
             assert result.error_details["refusal"]["kind"] == "address"
-            # Hers at the wrong address, and the turn of bob, who hears of it.
+            # Hers and the one of bob, who is told of it.
             await wait_until(lambda: len(server.chats) == before + 2, timeout=20)
             await rests(bob, "completed")
             save_backend(LLMBackend(**backend, base_url=server.base_url))

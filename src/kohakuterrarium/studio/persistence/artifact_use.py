@@ -2,72 +2,23 @@
 
 import os
 import shutil
-from collections.abc import Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from contextlib import suppress
 from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.session.files import session_key
-from kohakuterrarium.session.readonly.metadata import read_session_meta
-from kohakuterrarium.session.resume.target import SUCCESSOR_KEY
 from kohakuterrarium.session.store.records.artifacts import (
     DELETED_SUFFIX,
     artifacts_folder,
     is_incoming,
     was_deleted,
 )
-from kohakuterrarium.studio.persistence.viewer.paths import (
-    all_session_files,
-    normalize_session_stem,
-)
+from kohakuterrarium.studio.persistence.kin import Relations
+from kohakuterrarium.studio.persistence.session_index.relations import relations_in
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
-
-_KEYS = (
-    "session_id",
-    "lineage",
-    "parent_session_ids",
-    "forked_children",
-    "cluster_members",
-    SUCCESSOR_KEY,
-)
-
-
-class Relations:
-    """The names of one saved session, and those of the sessions it records."""
-
-    def __init__(self, path: Path) -> None:
-        meta = read_session_meta(path, keys=_KEYS)
-        fork = (meta.get("lineage") or {}).get("fork") or {}
-        made = [
-            *(meta.get("forked_children") or ()),
-            *((meta.get(SUCCESSOR_KEY) or {}).get("targets") or ()),
-        ]
-        self.names = _known(normalize_session_stem(path), meta.get("session_id"))
-        self.parents = _known(
-            fork.get("parent_session_id"),
-            _stem(fork.get("parent_path")),
-            *(meta.get("parent_session_ids") or ()),
-        )
-        self.copies = [Path(one["path"]) for one in made if one.get("path")]
-        self.others = _known(
-            *(one.get("session_id") for one in made),
-            *map(normalize_session_stem, self.copies),
-            *(one.get("sid") for one in meta.get("cluster_members") or ()),
-        )
-
-    @property
-    def related(self) -> set[str]:
-        return (self.parents | self.others) - self.names
-
-
-def _known(*names: Any) -> set[str]:
-    return {str(name) for name in names if name}
-
-
-def _stem(path: Any) -> str:
-    return normalize_session_stem(Path(path)) if path else ""
 
 
 def shown_elsewhere(targets: list[Path]) -> bool:
@@ -167,7 +118,7 @@ def remove_incoming(folder: Path) -> None:
 
 
 def _is_related(targets: list[Path]) -> bool:
-    own = [Relations(path) for path in targets]
+    own = [Relations.read(path) for path in targets]
     names = set().union(*(one.names for one in own))
     related = set().union(*(one.related for one in own)) - names
     gone = {path.resolve() for path in targets}
@@ -179,19 +130,23 @@ def _is_related(targets: list[Path]) -> bool:
         return True
     folders = {path.parent for path in targets}
     roots = {one.parent if one.name == "mirror" else one for one in folders}
-    found = {path for root in roots for path in all_session_files(root)}
-    others = [Relations(path) for path in found if path.resolve() not in gone]
-    if any(one.names & (names | related) or one.related & names for one in others):
+    found = {path: one for root in roots for path, one in relations_in(root).items()}
+
+    def is_other(fits: Callable[[Relations], Any]) -> bool:
+        return any(
+            fits(one) and path.resolve() not in gone for path, one in found.items()
+        )
+
+    if is_other(lambda one: one.names & (names | related) or one.related & names):
         return True
     # A session between this one and another may have been deleted before.
-    present = names.union(*(one.names for one in others))
-    return bool(related - present) and any(
-        one.parents - one.names - present for one in others
+    present = names.union(*(one.names for one in found.values()))
+    return bool(related - present) and is_other(
+        lambda one: one.parents - one.names - present
     )
 
 
 __all__ = [
-    "Relations",
     "count_files",
     "files_gone_on",
     "has_files",

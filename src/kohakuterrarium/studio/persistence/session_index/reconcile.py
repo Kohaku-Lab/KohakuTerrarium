@@ -16,7 +16,7 @@ from contextlib import closing
 from dataclasses import dataclass, field
 from functools import cache, partial
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 from kohakuterrarium.session.errors import SessionNotReadyError
 from kohakuterrarium.session.files import lasting_path
@@ -32,7 +32,10 @@ from kohakuterrarium.session.repair.damage import (
 )
 from kohakuterrarium.session.repair.mark import mark_of, wal_bytes
 from kohakuterrarium.session.repair.words import UNREADABLE
+from kohakuterrarium.session.search.tables.stored_vectors import TABLE as VECTORS
+from kohakuterrarium.session.search.tables.stored_vectors import has_vectors
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.store.joined.names import is_fork_of_2_x
 from kohakuterrarium.studio.persistence.session_index.entry import (
     SessionIndexEntry,
     _max_mtime_with_wal,
@@ -79,6 +82,13 @@ def _worker_budget() -> int:
     return max(1, min(cap, (soft - _FD_HEADROOM) // _FDS_PER_STORE))
 
 
+class Scan(NamedTuple):
+    """The files of a session folder, and which changes of the index came before."""
+
+    revision: int
+    groups: list[list[FoundFile]]
+
+
 @dataclass
 class ReconcileReport:
     """What :func:`reconcile` actually did, surfaced to the API.
@@ -94,6 +104,8 @@ class ReconcileReport:
     aborted: bool = False
     # Converted sessions whose old file an older KT wrote to since.
     went_on: list[Path] = field(default_factory=list)
+    # What the pass saw, for another one that wants nothing newer.
+    scan: Scan | None = None
 
 
 def _listing_exchange(get_conversation: Callable[[str], Any], meta: dict) -> dict:
@@ -109,7 +121,7 @@ def _listing_exchange(get_conversation: Callable[[str], Any], meta: dict) -> dic
 
 
 def _replayed_conversations(path: Path, meta: dict) -> dict[str, list | None]:
-    """The conversations a listing shows of a session that ran on another machine.
+    """The conversations a listing shows of a session, made from its events.
 
     Empty when the file cannot be read as a store.
     """
@@ -131,19 +143,8 @@ def _events_of(reader: SessionReadView, agent: str) -> Iterator[Any]:
     return (event for _, event in reader.items("events", prefix=f"{agent}:e"))
 
 
-def _has_vector_index(store: SessionStore) -> bool:
-    """Probe vector-index existence from the dimensions state row.
-
-    Avoiding ``HistoryIndex`` prevents three extra native SQLite handles per
-    session during reconciliation.
-    """
-    try:
-        if "vec_dimensions" in store.state:
-            v = store.state.get("vec_dimensions")
-            return isinstance(v, int) and v > 0
-    except Exception as exc:  # noqa: BLE001
-        logger.warning("vector-index probe failed", error=str(exc), exc_info=True)
-    return False
+def _has_vector_index(reader: SessionReadView) -> bool:
+    return has_vectors(partial(reader.get, VECTORS))
 
 
 def read_entry_from_disk(path: Path) -> SessionIndexEntry | None:
@@ -175,16 +176,15 @@ def read_entry_from_disk(path: Path) -> SessionIndexEntry | None:
             if not meta and is_damaged(path):
                 return damaged()
             conversation = cache(partial(reader.get, "conversation"))
-            if workers_of(meta):
+            if workers_of(meta) or is_fork_of_2_x(meta.get):
                 replayed = _replayed_conversations(path, meta)
                 conversation = replayed.get if replayed else conversation
             preview = first_said(meta, conversation, partial(_events_of, reader))
-            dimensions = reader.get("state", "vec_dimensions")
             return SessionIndexEntry.from_meta(
                 path=path,
                 meta=meta,
                 preview=preview,
-                has_vector_index=isinstance(dimensions, int) and dimensions > 0,
+                has_vector_index=_has_vector_index(reader),
                 file_mtime=pre_mtime,
                 file_size=pre_size,
                 exchange=_listing_exchange(conversation, meta),
@@ -230,6 +230,7 @@ def reconcile(
     workers: int | None = None,
     running: Collection[str] = (),
     on_read: Callable[[int, int], None] | None = None,
+    scan: Scan | None = None,
 ) -> ReconcileReport:
     """Synchronize the sidecar with canonical files in ``session_dir``.
 
@@ -240,6 +241,7 @@ def reconcile(
     ``running`` has the ``session_key`` of files whose sessions keep their entry up
     to date themselves; those are not opened. ``on_read`` hears how many files of how
     many are read. A pass whose index is being closed ends early, as an aborted one.
+    ``scan`` is what another pass saw, to go by instead of looking at the folder.
     """
     with index._reconcile_lock:
         if index._closed:
@@ -251,11 +253,12 @@ def reconcile(
             workers=workers,
             running=running,
             on_read=on_read,
+            scan=scan,
         )
 
 
-def _entry_is_current(index: SessionIndex, found: FoundFile) -> bool:
-    """Whether the entry was read from the file as it is now.
+def is_current(known: tuple[float, int] | None, found: FoundFile) -> bool:
+    """Whether an entry with the fingerprint ``known`` was read from the file as it is now.
 
     The scan has told size and time of a file nobody has open. Of one in use the
     listing may lag behind, so that one is looked at itself.
@@ -264,8 +267,7 @@ def _entry_is_current(index: SessionIndex, found: FoundFile) -> bool:
     if found.in_use:
         size = found.path.stat().st_size
         changed_at = _max_mtime_with_wal(found.path)
-    cached = index.fingerprint(found.path.name)
-    return bool(cached) and abs(cached[0] - changed_at) <= 0.001 and cached[1] == size
+    return bool(known) and abs(known[0] - changed_at) <= 0.001 and known[1] == size
 
 
 def _source_changed(index: SessionIndex, group: list[FoundFile]) -> bool:
@@ -311,14 +313,16 @@ def _reconcile(
     workers: int | None,
     running: Collection[str],
     on_read: Callable[[int, int], None] | None,
+    scan: Scan | None,
 ) -> ReconcileReport:
     started = time.monotonic()
-    revision = index._scan_revision()
     if not session_dir.exists():
         return ReconcileReport(read=0, deleted=0, total=0, elapsed_ms=0.0)
 
     try:
-        groups = session_file_groups(session_dir)
+        if scan is None:
+            scan = Scan(index._scan_revision(), session_file_groups(session_dir))
+        revision, groups = scan
     except OSError as exc:
         logger.error(
             "session directory scan failed; index left untouched",
@@ -360,7 +364,7 @@ def _reconcile(
             to_read.append(path)
             continue
         try:
-            current = found.stat is None or _entry_is_current(index, found)
+            current = found.stat is None or is_current(index.fingerprint(fname), found)
         except OSError as exc:
             logger.warning(
                 "stat failed; will retry next reconcile",
@@ -397,6 +401,7 @@ def _reconcile(
         elapsed_ms=elapsed,
         aborted=ended,
         went_on=[group[0].path for group in groups if _source_changed(index, group)],
+        scan=scan,
     )
     if report.read or report.deleted:
         logger.info(

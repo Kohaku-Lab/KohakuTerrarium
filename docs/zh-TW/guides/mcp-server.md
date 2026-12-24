@@ -42,7 +42,7 @@ cd ./my-project
 kt mcp-serve start
 ```
 
-它會在 Cloudflare 開啟一個臨時網址，把這個目錄註冊為工作區，等到網址真的有回應，再顯示要貼上的完整 URL。第一次執行時，KT 會先詢問能不能從 GitHub 下載 Cloudflare 的程式 `cloudflared`，並檢查它的指紋；沒有終端機可以回答時，用 `--download` 表示同意。已經安裝的 `cloudflared` 會直接使用。
+它會在 Cloudflare 開啟一個臨時網址，把這個目錄註冊為工作區，等到網址真的有回應，再顯示要貼上的完整 URL。第一次執行時，KT 會從 GitHub 下載 Cloudflare 的程式 `cloudflared`，並檢查它的指紋。已經安裝的 `cloudflared` 會直接使用。
 
 URL 的形式為 `https://four-random-words-here.trycloudflare.com/mcp/<密鑰>`。**每次啟動的網址和密鑰都是新的**，執行 `kt mcp-serve restart` 之後，以及 `cloudflared` 必須自行重新啟動時也一樣。這時要在 ChatGPT 中換上新的 URL；`kt mcp-serve url` 會顯示目前的 URL。Cloudflare 不保證這種網址一直可用。
 
@@ -643,7 +643,7 @@ kt mcp-serve url
 | 命令 | 主要參數 |
 | --- | --- |
 | `setup` | `--mode`、`--origin`、`--port`、`--config`、`--ngrok-bin`、`--ngrok-config`、`--cloudflared-bin`、`--cloudflare-tunnel-id`、`--cloudflare-credentials`、`--tunnel-client-bin`、`--openai-tunnel-id`、`--openai-key-file`、`--probe-proxy`、`--clear-probe-proxy`、`--clear-config`、`--clear-ngrok-config`、`--non-interactive` |
-| `start` / `restart` | `--wait`，僅控制啟動等待；`--download`，不詢問就下載臨時網址需要的 `cloudflared`；`start` 還有 `--temporary`。不接受上述設定參數 |
+| `start` / `restart` | `--wait`，僅控制啟動等待；`start` 還有 `--temporary`。不接受上述設定參數 |
 | `url` | `--configured`，取得下一次啟動使用的 URL。`openai` 模式下改為顯示要選擇的通道 |
 | `rotate` | 無專用參數；僅在服務停止時替換密鑰，保留其他設定 |
 | `workspace add NAME PATH` / `workspace list` / `workspace remove NAME` | `remove` 支援 `--force` |

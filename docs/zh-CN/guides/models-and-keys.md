@@ -29,6 +29,34 @@ tags:
 
 启用[账户](authentication.md)时，只有管理员看得到「供应商」与「模型」。KT 有[多台机器](laboratory.md)时，「供应商」里的 **管理位置** 决定你改的是哪一台的密钥。
 
+## 你手上有的是哪一种
+
+### 订阅
+
+ChatGPT、Grok、Kimi Code、GLM Coding 与 OpenCode Go 都不用填地址。ChatGPT：`kt login codex`，或在「设置 → **供应商**」点**登录**。Grok：KT 使用 Grok CLI 的登录。其他几家在自己的页面给你密钥，填在它的名字旁边。Claude 与 Antigravity 通过包 `kt-claude-code` 与 `kt-agy` 使用。订阅还剩多少，在「设置 → **账户**」。
+
+### OpenRouter
+
+一把密钥就能用许多公司的模型。在**设置与导览**里到 OpenRouter 的页面登录，KT 会自己拿到密钥；也可以在 **OpenRouter** 那一行输入密钥。然后在「设置 → **模型** → **新增模型**」选模型。
+
+### 有地址和密钥的其他供应商
+
+DeepSeek 与 Qwen 已经在供应商列表里，直接输入密钥。其他的在「设置 → **供应商**」按**添加供应商**：
+
+1. 取一个名字，填入供应商页面上的 *base URL*。Kimi：`https://api.moonshot.ai/v1`；GLM：`https://api.z.ai/api/paas/v4`；Mistral：`https://api.mistral.ai/v1`；SiliconFlow：`https://api.siliconflow.com/v1`。类型保持 `openai`，除非供应商说这个地址是给 Anthropic 客户端的。
+2. 设置密钥。KT 接着读取模型列表，在供应商下面说明地址与密钥对不对；点**测试**会再检查一次。过程不会询问模型，所以不花钱。地址只少了结尾（例如 `/v1`）时会自动补上。
+3. 在「设置 → **模型**」新增模型。供应商没有这个名称的模型时，KT 会说出来，并列出最接近的几个。
+
+每家服务接受的内容不太一样。KT 从第一次被拒绝学会，然后自己接着做。
+
+### 自己电脑上的模型
+
+先启动服务器；**设置与导览**会自己找到这台电脑上的 Ollama、LM Studio、vLLM 与 llama.cpp。在别的电脑上的，请在那里输入地址，例如 `http://192.168.1.5:8000/v1`。
+
+- **空间。** 生物需要 32,000 个 token 以上的上下文。Ollama：`OLLAMA_CONTEXT_LENGTH=32768`；llama.cpp：`-c 32768`；LM Studio：加载模型时的上下文长度；vLLM：`--max-model-len`。
+- **工具。** 没有工具，生物只能聊天。llama.cpp：`--jinja`；vLLM：`--enable-auto-tool-choice`，加上模型的 `--tool-call-parser`；Ollama：选标有 *tools* 的模型。
+- **加载。** 服务器还在加载模型时，生物会等待，聊天里也会说明。
+
 ## 生物使用哪个模型
 
 依序采用第一个有设置的：

@@ -192,10 +192,11 @@ Turn drivers (see [Turn results & events](#turn-results--events)):
   `commands=True` reads text that starts with `/` as a slash command. A command
   that needs no turn gives an empty result.
 - `agent.run_stream(content, *, timeout=None, source="programmatic", commands=False) -> AsyncIterator[TurnEvent]`
-- `await agent.run_until_settled(content, *, timeout=None, idle_timeout=None, on_wait=None, wait_notice_every=None, source="programmatic", raise_on_error=True) -> TurnResult`:
+- `await agent.run_until_settled(content, *, timeout=None, idle_timeout=None, on_wait=None, wait_notice_every=None, enough=None, source="programmatic", raise_on_error=True) -> TurnResult`:
   the turn, and every later turn that its background work brings back.
   `await agent.wait_until_settled(...)` waits without sending anything, and
-  `agent.settled` says whether nothing is left.
+  `agent.settled` says whether nothing is left. `enough`, asked every few seconds while
+  only background jobs run, ends the wait of either with `True`.
 - `await agent.run_event(event, *, timeout=None, raise_on_error=False) -> TurnResult`: a turn from a `TriggerEvent`.
 
 Runtime extension (the model knows of each from its next request on):
@@ -733,7 +734,8 @@ Sessions and reads:
   `async with BrowserSession(...) as session:` closes it on exit.
   Without `downloads_dir`, downloads are cancelled.
   `external_check(host, port) -> str | None` is asked for every
-  connection (a reason refuses it).
+  connection (a reason refuses it). `reach() -> Reach` says what may be opened
+  besides the web; without it everything is.
 - `await session.read_page(url, *, max_chars=1_000_000) -> PageRead`:
   load `url` in a temporary tab invisible to the session's other
   operations and return it as data. Same URL check, proxy and network

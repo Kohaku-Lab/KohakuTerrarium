@@ -3,7 +3,8 @@ import { describe, expect, it } from "vitest"
 import { asksOf, dockAsk, waitersOf } from "@/features/shell/waiting/asks"
 import { sessionState, stateLine } from "./inside"
 import { createLayers } from "./layers"
-import { hiddenMarks, shownJob, stripTabs } from "./strip"
+import { shownJob, stripTabs } from "./strip"
+import { hiddenMarks } from "../../../chat/panel/hiddenMarks"
 
 const approval = {
   uiEventType: "confirm",

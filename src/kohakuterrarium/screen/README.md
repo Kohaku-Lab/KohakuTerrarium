@@ -10,6 +10,7 @@ taking over and the wire format are the same for them. The package imports only
 | `source.py` | `Source`, the screen of one creature, and `View`, one panel's connection to it |
 | `control.py` | `Control`: the creature or the user has mouse and keyboard |
 | `steps.py` | `Steps`: the step that runs and the last three, without what is typed |
+| `backlog.py` | `Backlog`: what the user did that the screen has not done yet; turns of the wheel become one |
 | `panel.py` | `Panel`: one open panel, with pictures, state and the user's input |
 | `kept.py` | `keep`: the one small picture that stays in the conversation after a turn |
 | `errors.py` | an input that was left out, and one of which nobody knows |
@@ -23,7 +24,9 @@ old ones. While something moves they are of quality 55, and once it rests a shar
 follows. Without a panel nothing is taken.
 
 A Linux desktop hears of changes from XDamage, a browser from Chromium's screencast, a
-phone from its emulator. The windows of a Windows desk are compared.
+phone from its emulator. A Windows desk has each window drawn and compares it. Where the
+usual way fails, a slower one gives the pictures, `View.slow` says so and the panel tells
+the user.
 Chromium drops a change for good while two pictures are not acknowledged. After it may
 have, `browser/live/playwright.py` starts the screencast anew: the first picture of a
 screencast is the page as it is then.

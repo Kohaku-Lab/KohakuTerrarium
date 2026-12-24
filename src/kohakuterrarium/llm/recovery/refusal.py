@@ -45,6 +45,22 @@ NO_MODEL = (
     "is not a valid model",
     "not_found_error",
     "no endpoints found",
+    "unknown model",
+    "model not exist",
+    "try pulling it",
+)
+# The model, or the server that runs it, calls no tools.
+NO_TOOLS = (
+    "does not support tool",
+    "does not support function",
+    "support tool use",
+    "requires --jinja",
+    "--enable-auto-tool-choice",
+    "tool calling is not supported",
+    "tools are not supported",
+    "tools is not supported",
+    "function calling is not supported",
+    "function calling is not enabled",
 )
 REGION = (
     "unsupported_country",
@@ -139,6 +155,8 @@ def refusal_kind(exc: BaseException, *, signed_in: bool = False) -> str:
         return "credit"
     if declined_by_error(exc, "") is not None or _has(said, _FLAGGED):
         return "content"
+    if _has(said, NO_TOOLS):
+        return "tools"
     kind = classify_openai_error(exc)
     if kind is ErrorClass.OVERFLOW:
         return "context"
@@ -150,7 +168,9 @@ def refusal_kind(exc: BaseException, *, signed_in: bool = False) -> str:
         return "sign_in" if signed_in else "key"
     if kind is ErrorClass.RATE_LIMIT:
         return "busy"
-    page = isinstance(getattr(exc, "body", None), str)
+    body = getattr(exc, "body", None)
+    # Some servers send an error as a mere text; a page tells nothing of a model.
+    page = isinstance(body, str) and ("model" not in said or body.lstrip()[:1] == "<")
     if status in (404, 405) and (page or "model" not in said):
         return "model" if _has(said, NO_MODEL) and not page else "address"
     if status == 403 and not page or status and _has(said, NO_MODEL):
@@ -169,6 +189,7 @@ def _has(said: str, marks: tuple[str, ...]) -> bool:
 __all__ = [
     "BAD_KEY",
     "NO_MODEL",
+    "NO_TOOLS",
     "REGION",
     "refusal_kind",
     "refusal_of",

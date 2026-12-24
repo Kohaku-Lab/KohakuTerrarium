@@ -7,6 +7,7 @@ chose goes through :meth:`SessionObserveMixin._wrap`.
 
 import asyncio
 from collections.abc import Awaitable, Callable
+from dataclasses import replace
 from typing import Any
 
 from kohakuterrarium.browser import results as fmt
@@ -18,7 +19,10 @@ from kohakuterrarium.browser.errors import (
     ActionFailedError,
     BrowserTimeoutError,
     ContextDestroyedError,
+    DriverDisconnectedError,
+    DriverError,
     NoTabError,
+    PageClosedError,
     PageNavigatingError,
     RefGoneError,
 )
@@ -37,25 +41,32 @@ from kohakuterrarium.browser.proxy import EgressRecord
 from kohakuterrarium.browser.refs import RefBook
 from kohakuterrarium.browser.secrets import SecretStore
 from kohakuterrarium.browser.session.types import (
-    COMPACT_MAX_CHARS,
     DETAIL_MAX_CHARS,
     PAGE_TEXT_MAX_CHARS,
     DOWNLOAD_WAIT_S,
+    NO_CONTENT,
     BrowserResult,
     Op,
     Stack,
 )
+from kohakuterrarium.browser.shown.long import long_view
+from kohakuterrarium.browser.shown.pdf import (
+    FETCH_JS,
+    NO_PDF_TEXT,
+    PDF_NOTE,
+    PDF_TYPE,
+    TYPE_JS,
+    local_pdf,
+    page_query,
+    pdf_nodes,
+)
+from kohakuterrarium.browser.shown.tidy import Tidy, tidy
 from kohakuterrarium.browser.tabs import Tab, TabRegistry
 
 NAVIGATING = "the page was navigating; take a snapshot again"
 LOADING = (
     "The page shows no content yet and may still be loading; wait with the wait "
     "action of browser_act (until or seconds), then take a snapshot."
-)
-TEXT_LEFT_OUT = (
-    "Page text left out: the page has more than {limit} characters, so only its "
-    "interactive elements are shown; read the text with browser_snapshot (query "
-    "or ref narrows it)."
 )
 
 
@@ -107,8 +118,42 @@ class SessionObserveMixin:
             ),
         )
         self._sync_doc(tab, obs.doc_id)
+        if not obs.nodes:
+            obs = await self._as_pdf(tab, obs)
         self._last[tab.id] = obs
         return obs
+
+    async def _as_pdf(self, tab: Tab, obs: Observation) -> Observation:
+        """``obs`` with the text of the PDF the tab shows, unchanged for another page."""
+        last = self._last.get(tab.id)
+        if last is not None and last.pdf and last.doc_id == obs.doc_id:
+            return replace(obs, nodes=last.nodes, shown=last.shown, pdf=True, note="")
+        timeout = self.options.nav_timeout_s
+        page = tab.page
+
+        async def ask(script: str) -> Any:
+            return await self._call(
+                tab,
+                lambda: page.evaluate(script, timeout=timeout),
+                timeout,
+                "reading the PDF",
+            )
+
+        try:
+            if await ask(TYPE_JS) != PDF_TYPE:
+                return obs
+            encoded = await asyncio.to_thread(local_pdf, page.url)
+            if encoded is None:
+                encoded = await ask(FETCH_JS)
+            nodes = await asyncio.to_thread(pdf_nodes, encoded)
+        except ContextDestroyedError:
+            return obs
+        except (BrowserTimeoutError, DriverError) as exc:
+            if isinstance(exc, (DriverDisconnectedError, PageClosedError)):
+                raise
+            nodes = []
+        note = "" if nodes else NO_PDF_TEXT
+        return replace(obs, nodes=nodes, shown=nodes, pdf=True, note=note)
 
     async def _reading(self, tab: Tab, read: Callable[[], Awaitable[Any]]) -> Any:
         """Run ``read``; when a navigation destroys its context, wait for the new document and retry once.
@@ -193,8 +238,13 @@ class SessionObserveMixin:
         """Let the refs a result shows be used, and keep the page they stand on."""
         self._refs.record(tab.id, shown, obs.frame_docs, view_of(obs))
 
-    async def _render(self, nodes: list[snap.Node], **options: Any) -> snap.Rendered:
-        return await asyncio.to_thread(lambda: snap.render(nodes, **options))
+    async def _render(
+        self, nodes: list[snap.Node], how: Tidy | None = None, **options: Any
+    ) -> snap.Rendered:
+        def render() -> snap.Rendered:
+            return snap.render(tidy(nodes, how) if how else nodes, **options)
+
+        return await asyncio.to_thread(render)
 
     def _redact(self, text: str, tab: Tab | None = None) -> str:
         obs = self._last.get(tab.id) if tab is not None else None
@@ -315,9 +365,14 @@ class SessionObserveMixin:
                 )
         return fmt.join_sections(*notes)
 
-    def _note_empty_page(self, obs: Observation, op: Op) -> None:
-        if obs.url != "about:blank" and not obs.nodes and LOADING not in op.notes:
-            op.notes.append(LOADING)
+    def _note_kind_of_page(self, obs: Observation, op: Op) -> None:
+        note = ""
+        if obs.pdf:
+            note = PDF_NOTE if obs.nodes else ""
+        elif obs.url != "about:blank" and not obs.nodes:
+            note = LOADING
+        if note and note not in op.notes:
+            op.notes.append(note)
 
     async def _page_result(
         self,
@@ -325,19 +380,20 @@ class SessionObserveMixin:
         obs: Observation,
         op: Op,
         rendered: snap.Rendered,
-        full: bool = True,
+        empty: str = NO_CONTENT,
     ) -> BrowserResult:
         """Header, wrapped title, snapshot and events, notes; records the refs it shows.
 
-        ``full`` is false when ``rendered`` lists only the interactive elements.
+        ``empty`` stands for a ``rendered`` without any text.
         """
         self._remember(tab, rendered.fingerprints, obs)
-        self._note_empty_page(obs, op)
+        self._note_kind_of_page(obs, op)
         body = fmt.join_sections(
             self._title_line(tab, obs.title),
-            rendered.text
-            or ("(no accessible content)" if full else "(no interactive elements)"),
-            fmt.format_truncation(rendered.cut_lines, rendered.cut_refs),
+            rendered.text or empty,
+            fmt.format_truncation(
+                rendered.cut_lines, rendered.cut_refs, rendered.next_line
+            ),
         )
         events, event_notes, _ = await self._events_text(op)
         text = fmt.join_sections(
@@ -348,24 +404,21 @@ class SessionObserveMixin:
         )
         return BrowserResult(self._redact(text, tab), self._meta(tab, obs))
 
-    async def _page_view(self, obs: Observation, op: Op) -> tuple[snap.Rendered, bool]:
-        """The cleaned page when it fits ``PAGE_TEXT_MAX_CHARS``, else its controls.
+    async def _page_view(self, obs: Observation, op: Op) -> snap.Rendered:
+        """The page when it fits ``PAGE_TEXT_MAX_CHARS``, else its main part.
 
-        Returns the rendering and whether it is the full page; adds notes
-        for the fallback or a possibly still-loading page.
+        Of a PDF, the page that its address names.
         """
         limit = min(PAGE_TEXT_MAX_CHARS, self.options.snapshot_max_chars)
-        full = await self._render(obs.nodes, max_chars=limit)
+        self._note_kind_of_page(obs, op)
+        if obs.pdf and (query := page_query(obs.url)):
+            page = await self._render(obs.shown, query=query, max_chars=limit)
+            if page.text:
+                return page
+        full = await self._render(obs.shown, max_chars=limit)
         if not full.cut_lines:
-            self._note_empty_page(obs, op)
-            return full, True
-        op.notes.append(TEXT_LEFT_OUT.format(limit=limit))
-        return await self._compact(obs), False
-
-    async def _compact(self, obs: Observation) -> snap.Rendered:
-        """Interactive elements only, capped well below ``snapshot_max_chars``."""
-        limit = min(COMPACT_MAX_CHARS, self.options.snapshot_max_chars // 4)
-        return await self._render(obs.nodes, interactive=True, max_chars=limit)
+            return full
+        return await asyncio.to_thread(long_view, obs.shown, limit)
 
     def _dialog_result(self, tab: Tab, op: Op, *, error: bool = False) -> BrowserResult:
         """The result of a call a dialog interrupted, or (``error``) refused while one waits."""

@@ -47,11 +47,11 @@
         <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
           <dt class="text-warm-400">{{ t("field.owner") }}</dt>
           <dd class="text-warm-700 dark:text-warm-300">
-            {{ actorLabel(record.owner) }} <span class="text-warm-400">({{ words.word("scope", record.owner_scope) }})</span>
+            {{ actorLabel(record.owner, names) }} <span class="text-warm-400">({{ words.word("scope", record.owner_scope) }})</span>
           </dd>
           <dt class="text-warm-400">{{ t("field.assignee") }}</dt>
           <dd class="text-warm-700 dark:text-warm-300">
-            {{ record.assignee_creature_id || t("unassigned") }} <span v-if="record.assignment_state && record.assignment_state !== 'unassigned'" class="text-warm-400">· {{ words.word("assignment", record.assignment_state) }}</span>
+            {{ names.get(record.assignee_creature_id) || record.assignee_creature_id || t("unassigned") }} <span v-if="record.assignment_state && record.assignment_state !== 'unassigned'" class="text-warm-400">· {{ words.word("assignment", record.assignment_state) }}</span>
           </dd>
           <dt class="text-warm-400">{{ t("field.scope") }}</dt>
           <dd class="text-warm-700 dark:text-warm-300">
@@ -72,7 +72,7 @@
             <dd class="text-warm-700 dark:text-warm-300">{{ ago(record.expires_at) }}</dd>
           </template>
           <dt class="text-warm-400">{{ t("field.created") }}</dt>
-          <dd class="text-warm-700 dark:text-warm-300">{{ actorLabel(record.created_by) }} · {{ ago(record.created_at) }}</dd>
+          <dd class="text-warm-700 dark:text-warm-300">{{ actorLabel(record.created_by, names) }} · {{ ago(record.created_at) }}</dd>
           <dt class="text-warm-400">{{ t("field.updated") }}</dt>
           <dd class="text-warm-700 dark:text-warm-300">{{ ago(record.updated_at) }}</dd>
           <template v-if="record.dependency_ids?.length">

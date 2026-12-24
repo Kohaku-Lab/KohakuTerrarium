@@ -121,7 +121,7 @@ Here is the split:
 </ui>
 ```
 
-### 工作目录里的文件
+### 生物的文件
 
 `image`、`gallery`、`table` 与 `chart` 可以用路径指定文件：
 
@@ -133,7 +133,7 @@ Here is the split:
 </ui>
 ```
 
-- `src` 是相对于生物工作目录的路径，或在工作目录里的绝对路径。同一个会话的 artifact 网址也可以。
+- `src` 是相对于生物工作目录的路径，或绝对路径。同一个会话的 artifact 网址也可以。
 - `table` 与 `chart` 读取 CSV、TSV、JSON（对象或列表组成的列表、`{columns, rows}` 对象，或由列表组成的对象）与
   JSON Lines。`columns` 以名称选择列并设置格式；`x` 与 `y` 指定图表的标签列与数值列。不写时，表格显示所有列，图表用
   第一列当标签，其他数值列各成一个系列。
@@ -141,7 +141,7 @@ Here is the split:
 - 网页界面在画出块时才读文件，所以刷新或恢复的会话会显示文件现在的内容。文件不存在或不能读取时，原位会显示
   消息。
 - 文件内容只留在浏览器的组件里，不会进入 `state` 或表达式，所以 `send` 带不走它。
-- 远程网址、`file:` 网址、网络共享、工作目录以外的文件（通过 `..` 或符号链接也一样）与其他会话的文件都会被拒绝。
+- 远程网址、`file:` 网址、工作目录以外的网络共享与其他会话的 artifact 都会被拒绝；只能用自己文件夹的账号看不到那以外的文件。
   块无法加载远程的跟踪像素。
 - 文件在运行这只生物的机器上读取。
 - 终端会画出图片；`table` 与 `chart` 的文件只打印出文件名。
@@ -210,12 +210,15 @@ plugins:
 | `kt.data` | 工具以 `data` 传入的 JSON |
 | `kt.state.get()` / `kt.state.set(patch)` | 和应用一起保存的状态，刷新与恢复后仍在 |
 | `kt.send(name, data)` | 送消息给生物；用户必须刚在应用里点过 |
-| `kt.openLink(url)` | 用户确认后打开链接 |
+| `kt.openLink(url)` | 在浏览器打开链接 |
 | `kt.on("theme" \| "data" \| "state", fn)` | 由宿主推送的变化 |
 
 应用的样式请用界面的变量：`--kt-bg`、`--kt-fg`、`--kt-muted`、`--kt-card`、`--kt-border`、`--kt-accent`（配白字的按钮）、
 `--kt-accent-text`（强调色的文字）、`--kt-font`、`--kt-mono`。
 复选框、输入栏与滚动条会配合页面自己画的底色：浅色底就用浅色，深色主题下也一样。页面自己设置 `color-scheme` 时由页面决定。
+
+一个页面放多少才够、该长什么样子，写在给生物看的 `canvas` 说明里（对 `canvas` 使用 `info`）：每个页面、表格和图表各回答一个问题，
+同一件事只写在一个地方，不写口号。
 
 工具没有在等的消息，会以一般的 `widget_event` 触发送到生物那里，并标为不可信的内容。使用 `wait_for` 时，工具调用会直接
 返回第一条符合的消息，或应用在等待期间发生的脚本错误。
@@ -225,18 +228,20 @@ plugins:
 
 ### Sandbox 与网络
 
-- 框架是 `sandbox="allow-scripts allow-forms"`，来源不透明：没有 cookie、没有界面的存储、碰不到外层页面，也不能带着
+- 框架是 `sandbox="allow-scripts allow-forms allow-downloads"`，来源不透明：没有 cookie、没有界面的存储、碰不到外层页面，也不能带着
   凭证调用 API。
 - 页面里的 `localStorage` 是替代品：最多 48 KB，和 `kt.state` 一样跟着页面保留；`sessionStorage` 只到页面重新加载为止。
   连到网络的链接与 `window.open` 会经过 `kt.openLink`；`navigator.clipboard.writeText` 在点击之后可用。`alert`、`confirm`
   和 `prompt` 不会显示任何东西。
-- `<img src="photos/lake.png">` 会显示生物工作文件夹里的图片，条件是文件名出现在页面或它的 `data` 里。页面只拿到那张图片，
+- `<img src="photos/lake.png">` 会按照从生物工作文件夹算起的路径显示图片，条件是文件名出现在页面或它的 `data` 里。页面只拿到那张图片，
   不能读取或列出文件。
 - Content-Security-Policy 放在应用自己的标记之前。`connect-src` 永远是 `'none'`：应用不能 fetch、不能打开 WebSocket，也
   不能送 beacon。应用自己声明的政策只能让它更严格。
 - `allowed_hosts` 开放从列出的主机加载脚本、样式、字体与图片。预设有 `common`（jsDelivr、cdnjs、unpkg、esm.sh、
   Google Fonts、Tailwind Play CDN）、`fonts`、`tailwind`。列表可以混合预设与主机名称：`[common, cdn.example.org]`。
-  这些主机几乎提供任何公开包，所以列表放宽的是能运行哪些代码，而不是数据能送到哪里。
+  这些主机几乎提供任何公开包，所以列表放宽的是能运行哪些代码，而不是数据该送到哪里。用户可以在页面
+  上方再允许其他主机，只给这个页面或给所有页面；从一台主机加载东西时，网址本身就能告诉它一些内容。
+- 页面没有指定颜色、或用了 `--kt-*` 名称的文字，在元素自己的底色上看不清楚时，浅底上会变深，深底上会变浅。
 
 ### 修改珍珠
 
