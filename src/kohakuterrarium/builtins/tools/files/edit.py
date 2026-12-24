@@ -9,6 +9,7 @@ from difflib import unified_diff
 from pathlib import Path
 from typing import Any
 
+from kohakuterrarium.builtins.tools.files.binary import is_not_text
 from kohakuterrarium.builtins.tools.files.missing import file_not_found
 from kohakuterrarium.builtins.tools.files.packaged import package_note
 from kohakuterrarium.builtins.tools.registry import register_builtin
@@ -20,7 +21,7 @@ from kohakuterrarium.modules.tool.base import (
 )
 from kohakuterrarium.utils.deferred import deferred_module
 from kohakuterrarium.utils.file.change import text_change
-from kohakuterrarium.utils.file.guard import check_read_before_write, is_binary_file
+from kohakuterrarium.utils.file.guard import check_read_before_write
 from kohakuterrarium.utils.file.newline import CRLF, LF, detect_newline
 from kohakuterrarium.utils.logging import get_logger
 
@@ -150,7 +151,7 @@ def apply_hunks(original: str, hunks: list[DiffHunk]) -> str:
 
 def check_edit_guards(file_path: Path, context: Any) -> ToolResult | None:
     """Return the first pre-edit guard failure, if any."""
-    if is_binary_file(file_path):
+    if is_not_text(file_path):
         return ToolResult(
             error=f"Binary file detected ({file_path.suffix}). "
             "Use bash with xxd, file, or other tools to inspect binary files."

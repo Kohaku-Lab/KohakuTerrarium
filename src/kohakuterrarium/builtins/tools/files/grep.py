@@ -5,6 +5,7 @@ import re
 from pathlib import Path
 from typing import Any
 
+from kohakuterrarium.builtins.tools.files.binary import is_not_text
 from kohakuterrarium.builtins.tools.files.missing import file_not_found
 from kohakuterrarium.builtins.tools.registry import register_builtin
 from kohakuterrarium.modules.tool.base import (
@@ -14,7 +15,6 @@ from kohakuterrarium.modules.tool.base import (
     resolve_tool_path,
 )
 from kohakuterrarium.utils.deferred import deferred_module
-from kohakuterrarium.utils.file.guard import is_binary_file
 from kohakuterrarium.utils.file.listing import fold_paths, shown_folder, shown_path
 from kohakuterrarium.utils.file.walk import iter_matching_files
 from kohakuterrarium.utils.logging import get_logger
@@ -120,7 +120,7 @@ class GrepTool(BaseTool):
                 if os.name == "posix" and not file_path.is_file():
                     continue
 
-                if is_binary_file(file_path):
+                if is_not_text(file_path):
                     continue
 
                 files_searched += 1
