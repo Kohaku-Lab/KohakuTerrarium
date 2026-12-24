@@ -19,8 +19,10 @@ from kohakuterrarium.builtins.ktui.notices import LINK, UNTIL_REPLACED, tell_abo
 from kohakuterrarium.builtins.ktui.remote import RemoteError, RemoteSession
 from kohakuterrarium.builtins.ktui.remote_errors import NotRunning
 from kohakuterrarium.builtins.ktui.remote_proxies import RemoteCreature
-from kohakuterrarium.builtins.ktui.server_login import sign_in
+from kohakuterrarium.builtins.ktui.server_login import WHY_SECONDS, newly_kept, sign_in
 from kohakuterrarium.builtins.ktui.servers import (
+    forget,
+    kept_servers,
     reach_servers,
     running_everywhere,
     server_url,
@@ -127,6 +129,8 @@ async def _attach_once(
     for c in [focus, *(c for c in creatures if c is not focus)]:
         shell.attach(c)
     show_in(shell, session)
+    if kept := newly_kept(url, above=shell.mode != "fullscreen"):
+        shell.app.notify(kept, "info", ttl=WHY_SECONDS)
     shell.chrome.capture()
     link = asyncio.get_running_loop().create_task(session.run())
     try:
@@ -292,6 +296,23 @@ async def _choose(url: str | None, session: str | None) -> tuple[str, str] | Non
     if len(sessions) == 1:
         return sessions[0]["url"], str(sessions[0]["session_id"])
     return await pick_running(base, sessions)
+
+
+def forget_cli(url: str | None) -> int:
+    """``kt attach --forget``: forgets the sign-in kept for the server at ``url``; without
+    one, for the only server that has one."""
+    known = kept_servers()
+    if url is None and len(known) != 1:
+        said = say("whose sign-in? name the server with --url:") if known else ""
+        lines = [said or say("no sign-in of a server is kept here"), *known]
+        print("\n  ".join(lines), file=sys.stderr if known else sys.stdout)
+        return 1 if known else 0
+    server = server_url(url).rstrip("/") if url else known[0]
+    if forget(server):
+        print(say("the sign-in to {url} is forgotten here", url=server))
+        return 0
+    print(say("no sign-in to {url} is kept here", url=server), file=sys.stderr)
+    return 1
 
 
 def attach_cli(

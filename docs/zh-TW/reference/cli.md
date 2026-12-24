@@ -187,6 +187,7 @@ kt ui attach [session] [flags]
 
 ```
 kt attach [session] [--url URL] [--creature NAME] [--mode inline|hybrid|fullscreen]
+kt attach --forget [--url URL]
 ```
 
 | 旗標 | 型別 | 預設 | 說明 |
@@ -194,8 +195,9 @@ kt attach [session] [--url URL] [--creature NAME] [--mode inline|hybrid|fullscre
 | `--url` | str | `KT_SERVER_URL`，沒有則是這台機器上的 server | 要連線的 KT server。 |
 | `--creature` | str |（無）| 先聚焦的生物（沒有指定時：root，否則特權生物，否則第一隻）。 |
 | `--mode` | `inline\|hybrid\|fullscreen` | 上次記住的 | 這次執行的版面。 |
+| `--forget` | 旗標 | 關 | 忘記為 `--url` 的 server 記住的登入；沒給時，忘記唯一記住的那個。 |
 
-server 會問來的是誰時，直接在終端機裡回答：先是 host token，再來是帳號與密碼。它們只在這次執行期間保留；設定 `KT_HOST_TOKEN` 就不會問 token。連線中斷時會怎樣，見[別處的伺服器](../guides/terminal-commands.md#別處的伺服器)。
+server 會問來的是誰時，直接在終端機裡回答：先是 host token，再來是帳號與密碼。登入會依 server 的位址和 API 金鑰一起記在這台電腦上，直到你忘記它，或 server 不再接受；設定 `KT_HOST_TOKEN` 就不會問 token。連線中斷時會怎樣，見[別處的伺服器](../guides/terminal-commands.md#別處的伺服器)。
 
 ### `kt setup`
 

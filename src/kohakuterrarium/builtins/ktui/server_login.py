@@ -1,19 +1,34 @@
 """Signing in to a KT server that asks who comes: its host token, an account, or both.
 
-What is typed is kept for this run only (``servers.way_in``).
+What let this terminal in is kept on this computer (``servers.keep``), and forgotten once the
+server does not take it any more.
 """
+
+import asyncio
+import sys
 
 import httpx
 from kohakutui import App
 from kohakutui.ui import Prompt
 
-from kohakuterrarium.builtins.ktui.servers import client_of, refusal, let_in
+from kohakuterrarium.builtins.ktui.servers import (
+    HOST,
+    USER,
+    client_of,
+    keep,
+    let_in,
+    refusal,
+    turned_away,
+)
 from kohakuterrarium.builtins.ktui.words import say, tell
 
-# the value of X-Auth-Required on a refusal
-HOST, USER = "host", "user"
 # how long it is shown why the last answer was not right
 WHY_SECONDS = 15.0
+# servers that did not take what was known of them, until that is said
+_changed: set[str] = set()
+# servers whose sign-in was kept in this run, until ktui has said it, and whether a line in
+# the terminal says it
+_new: dict[str, bool] = {}
 
 
 async def _asks_for(url: str) -> str:
@@ -42,9 +57,12 @@ async def sign_in(url: str, app: App | None = None, ask: bool = True) -> str | N
     Returns why it does not, None when the user gave up; "" once it does. Without ``ask``
     nothing is asked.
     """
-    started = None
+    started, kept = None, False
     try:
         while wants := await _asks_for(url):
+            if await asyncio.to_thread(turned_away, url, wants):
+                _changed.add(url)
+                continue
             if wants not in (HOST, USER) or not ask:
                 return (
                     say("{url} asks for its host token: KT_HOST_TOKEN", url=url)
@@ -55,8 +73,16 @@ async def sign_in(url: str, app: App | None = None, ask: bool = True) -> str | N
                 started = app or App(mode="inline", interrupt="event")
                 started.start()
                 tell(started)
+            if url in _changed:
+                _changed.discard(url)
+                started.notify(_over(url, wants), "warning", ttl=WHY_SECONDS)
             if not await _ask(started, url, wants):
                 return None
+        if started is not None:
+            kept = await asyncio.to_thread(keep, url)
+        _changed.discard(url)
+        if kept:
+            _new[url] = app is None
         return ""
     except httpx.HTTPError as exc:
         why = str(exc) or type(exc).__name__
@@ -64,6 +90,30 @@ async def sign_in(url: str, app: App | None = None, ask: bool = True) -> str | N
     finally:
         if started is not None and app is None:
             started.stop()
+        if kept and app is None:
+            print(kept_line(url), file=sys.stderr)
+
+
+def newly_kept(url: str, above: bool) -> str:
+    """Once after a sign-in was kept: that it is, and how to forget it; empty when a line in
+    the terminal says so and that is seen ``above``."""
+    printed = _new.pop(url, None)
+    return "" if printed is None or (printed and above) else kept_line(url)
+
+
+def kept_line(url: str) -> str:
+    return say(
+        "signed in to {url}, kept on this computer; to forget it: {command}",
+        url=url,
+        command=f"kt attach --forget --url {url}",
+    )
+
+
+def _over(url: str, wants: str) -> str:
+    """That what was known of the server is not taken any more."""
+    if wants == HOST:
+        return say("{url} does not take the host token of before any more", url=url)
+    return say("you are not signed in to {url} any more", url=url)
 
 
 async def _ask(app: App, url: str, wants: str) -> bool:
@@ -74,6 +124,7 @@ async def _ask(app: App, url: str, wants: str) -> bool:
             return False
         let_in(url, token=token)
         if await _asks_for(url) == HOST:
+            await asyncio.to_thread(turned_away, url, HOST)
             app.notify(say("this is not its host token"), "error", ttl=WHY_SECONDS)
         return True
     name = await _typed(app, say("Your account on {url}", url=url))

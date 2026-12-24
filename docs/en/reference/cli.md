@@ -220,6 +220,7 @@ Leaving detaches; the session goes on. `session` is its title or id.
 
 ```
 kt attach [session] [--url URL] [--creature NAME] [--mode inline|hybrid|fullscreen]
+kt attach --forget [--url URL]
 ```
 
 | Flag | Type | Default | Description |
@@ -227,10 +228,12 @@ kt attach [session] [--url URL] [--creature NAME] [--mode inline|hybrid|fullscre
 | `--url` | str | `KT_SERVER_URL`, else the servers of this machine | KT server to connect to. |
 | `--creature` | str | (none) | Creature to focus first. Without it: root, else the privileged creature, else the first. |
 | `--mode` | `inline\|hybrid\|fullscreen` | the remembered one | Layout for this run. |
+| `--forget` | flag | off | Forget the sign-in kept for the server at `--url`; without it, for the only server that has one. |
 
 A server that asks who comes gets its answer in the terminal: the host token, then the
-account and its password. They are kept for this run only; `KT_HOST_TOKEN` gives the token
-without a question. What happens when the line to the server breaks:
+account and its password. The sign-in is kept on this computer with the API keys, by the address
+of the server, until you forget it or the server does not take it any more. `KT_HOST_TOKEN` gives
+the token without a question. What happens when the line to the server breaks:
 [A server somewhere else](../guides/terminal-commands.md#a-server-somewhere-else).
 
 ### `kt setup`

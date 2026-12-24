@@ -222,6 +222,11 @@ def add_attach(subparsers: Any) -> None:
     )
     add_attach_args(parser)
     parser.add_argument(
+        "--forget",
+        action="store_true",
+        help="Forget the sign-in kept on this computer for the server at --url",
+    )
+    parser.add_argument(
         "--mode",
         choices=["inline", "hybrid", "fullscreen"],
         default=None,
