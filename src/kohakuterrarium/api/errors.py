@@ -3,11 +3,12 @@
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
+import kohakuterrarium.terrarium.service.node.unanswered as unanswered
 from kohakuterrarium.errors import (
     ConflictError,
     KTError,
     NotFoundError,
-    StartCutOffError,
+    UnansweredError,
     WorkspaceFileError,
     WorkspaceMoveError,
 )
@@ -30,7 +31,21 @@ from kohakuterrarium.terrarium.drive.errors import (
 from kohakuterrarium.terrarium.service.node.link import NodeLostError
 
 # Errors whose answer says more than a text.
-_WITH_CODE = (ChatRefused, StartCutOffError, WorkspaceFileError, WorkspaceMoveError)
+_WITH_CODE = (
+    ChatRefused,
+    NodeStoppedError,
+    UnansweredError,
+    WorkspaceFileError,
+    WorkspaceMoveError,
+)
+
+# How a request without an answer ended; one that was lost is a bad gateway.
+_UNANSWERED_STATUS = {
+    unanswered.SLOW: 504,
+    unanswered.START_SLOW: 504,
+    unanswered.ADD_SLOW: 504,
+    unanswered.STARTING: 503,
+}
 
 _FILE_ERROR_STATUS = {
     "outside": 403,
@@ -55,7 +70,9 @@ def kt_error_status(exc: KTError) -> int:
     """
     if isinstance(exc, (NotFoundError, FileNotFoundError)):
         return 404
-    if isinstance(exc, (NodeLostError, StartCutOffError)):
+    if isinstance(exc, UnansweredError):
+        return _UNANSWERED_STATUS.get(exc.code, 502)
+    if isinstance(exc, NodeLostError):
         return 502
     if isinstance(exc, NodeStoppedError):
         return 503
@@ -71,6 +88,7 @@ def kt_error_status(exc: KTError) -> int:
 async def kt_error_handler(request: Request, exc: KTError) -> JSONResponse:
     """Return a :class:`KTError` using the API's stable ``detail`` body shape."""
     _ = request
+    exc = unanswered.told(exc) or exc
     content = exc.payload() if isinstance(exc, _WITH_CODE) else {"detail": str(exc)}
     return JSONResponse(status_code=kt_error_status(exc), content=content)
 
@@ -116,7 +134,8 @@ async def lab_transport_error_handler(
     """Map Laboratory transport failures onto gateway statuses: a
     request known to get no result is 502, a deadline expiry 504 —
     neither is an internal server error."""
-    _ = request
+    if (said := unanswered.told(exc)) is not None:
+        return await kt_error_handler(request, said)
     status = 502 if isinstance(exc, RequestEndedError) else 504
     return JSONResponse(
         status_code=status,

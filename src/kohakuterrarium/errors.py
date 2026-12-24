@@ -92,23 +92,16 @@ class WorkspaceFileError(KTError):
         return {"code": self.code, "detail": str(self)}
 
 
-class StartCutOffError(KTError, ConnectionError):
-    """The connection to a machine broke before it said whether a start worked.
+class UnansweredError(KTError, ConnectionError):
+    """A ``machine`` gave no answer, so it is not known whether something was done.
 
-    ``code`` is ``start_cut_off`` for a session and ``add_cut_off`` for a creature
-    that ``joins`` one.
+    ``code`` says which question it was and why, see
+    :mod:`kohakuterrarium.terrarium.service.node.unanswered`.
     """
 
-    def __init__(self, machine: str, *, joins: bool = False) -> None:
-        told = (
-            f"The connection to {machine} broke while this creature was being added. "
-            f"If it was added, it appears in the session when {machine} is back."
-            if joins
-            else f"The connection to {machine} broke while this session was starting. "
-            f"If it did start, it appears in the list when {machine} is back."
-        )
-        super().__init__(told)
-        self.code = "add_cut_off" if joins else "start_cut_off"
+    def __init__(self, message: str, *, code: str, machine: str) -> None:
+        super().__init__(message)
+        self.code = code
         self.machine = machine
 
     def payload(self) -> dict[str, str]:

@@ -632,14 +632,6 @@ WORDS = {
         "#{name} gibt es nicht mehr",
     ),
     # a machine that is away
-    "The connection to {machine} broke while this creature was being added. "
-    "If it was added, it appears in the session when {machine} is back.": (
-        "加入生物途中，與 {machine} 的連線中斷了。如果已經加入，{machine} 回來後它就會出現在工作階段裡。",
-        "添加生物途中，与 {machine} 的连接断开了。如果已经添加，{machine} 回来后它就会出现在会话里。",
-        "クリーチャーの追加中に {machine} との接続が切れました。追加できていれば、{machine} が戻ったときにセッションに表示されます。",
-        "크리처를 추가하는 중에 {machine}과(와)의 연결이 끊어졌습니다. 추가되었다면 {machine}이(가) 돌아왔을 때 세션에 나타납니다.",
-        "Die Verbindung zu {machine} brach ab, während diese Kreatur hinzugefügt wurde. Falls sie hinzugefügt ist, erscheint sie in der Sitzung, sobald {machine} wieder da ist.",
-    ),
     "this session runs on {machine}": (
         "這個工作階段在 {machine} 上執行",
         "这个会话在 {machine} 上运行",
@@ -801,6 +793,13 @@ WORDS = {
         "セッションにクリーチャーが残っていません",
         "세션에 남은 크리처가 없습니다",
         "in der Sitzung ist keine Kreatur mehr",
+    ),
+    "your answer did not arrive: {text}": (
+        "你的回答沒有送達：{text}",
+        "你的回答没有送达：{text}",
+        "回答が届きませんでした：{text}",
+        "답변이 전달되지 않았습니다: {text}",
+        "deine Antwort ist nicht angekommen: {text}",
     ),
     "reply not taken ({status})": (
         "回答沒有被接受（{status}）",

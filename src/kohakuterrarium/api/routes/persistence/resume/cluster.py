@@ -47,6 +47,7 @@ from kohakuterrarium.terrarium.multi_node.cluster import session_scope
 from kohakuterrarium.terrarium.multi_node.group.settle import join_channels
 from kohakuterrarium.terrarium.multi_node.record import resumed_on
 from kohakuterrarium.terrarium.multi_node.routing import bind_home, graph_members
+from kohakuterrarium.terrarium.service.node.unanswered import text_of
 from kohakuterrarium.terrarium.service.service import TerrariumService
 from kohakuterrarium.utils.logging import get_logger
 
@@ -534,7 +535,7 @@ async def resume_cluster(
         if isinstance(exc, (HTTPException, asyncio.CancelledError)):
             raise
         raise HTTPException(
-            status_code=502, detail=f"cluster member resume failed: {error_text(exc)}"
+            status_code=502, detail=f"cluster member resume failed: {text_of(exc)}"
         ) from exc
 
     new_creature_ids_by_member: dict[str, list[str]] = {
@@ -643,7 +644,7 @@ async def resume_cluster(
         if isinstance(exc, (HTTPException, asyncio.CancelledError)):
             raise
         raise HTTPException(
-            status_code=502, detail=f"cluster registration failed: {error_text(exc)}"
+            status_code=502, detail=f"cluster registration failed: {text_of(exc)}"
         ) from exc
 
     primary_creature_ids = new_creature_ids_by_member.get(primary_member.sid, [])
@@ -683,7 +684,7 @@ async def resume_cluster(
         if isinstance(exc, (HTTPException, asyncio.CancelledError)):
             raise
         raise HTTPException(
-            status_code=502, detail=f"cluster relink failed: {error_text(exc)}"
+            status_code=502, detail=f"cluster relink failed: {text_of(exc)}"
         ) from exc
 
     primary_new_sid, primary_meta, _ = resumed[primary_member.sid]

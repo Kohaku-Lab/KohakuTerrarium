@@ -11,12 +11,31 @@ const TEXTS = {
   page_not_allowed: "remote.refused.unknownPage",
 }
 
-const CUT_OFF = { start_cut_off: "machine.startCutOff", add_cut_off: "machine.addCutOff" }
+// A request without an answer: the machine is gone, or it is only slow.
+const LOST = { start_cut_off: "startCutOff", add_cut_off: "addCutOff", machine_lost: "lost" }
+const SLOW = {
+  start_slow: "startSlow",
+  add_slow: "addSlow",
+  machine_slow: "slow",
+  machine_starting: "starting",
+}
+const UNANSWERED = { ...LOST, ...SLOW }
+const OWN = "_host"
 
-/** The machine whose line broke before it said whether it started something; "" for other errors. */
-export function cutOffFrom(error) {
+/** What a request nobody answered was told: `{title, text}`; null for other errors. */
+export function unansweredFrom(error) {
   const data = error?.response?.data
-  return data?.code in CUT_OFF ? data.machine : ""
+  if (!Object.hasOwn(UNANSWERED, data?.code ?? "")) return null
+  const say = (key) =>
+    translate(useLocaleStore().locale, `machine.${key}`, { machine: data.machine })
+  const lost = data.code in LOST
+  if (data.machine !== OWN)
+    return { title: say(lost ? "lineBroke" : "silent"), text: say(UNANSWERED[data.code]) }
+  const slow = data.code === "machine_starting" ? "own.starting" : "own.slow"
+  return {
+    title: say(lost ? "own.ended" : "own.silent"),
+    text: say(lost ? `own.${LOST[data.code]}` : slow),
+  }
 }
 
 /** Why a way did not open or was not set up, in the words of the page; "" for other errors. */
@@ -35,8 +54,9 @@ export function readRefusal(error) {
   const data = error?.response?.data
   const code = data?.detail?.error
   if (code === "pairing_required" && !useHostsStore().activeHostId) toPairing.go()
-  else if (cutOffFrom(error))
-    data.detail = translate(useLocaleStore().locale, CUT_OFF[data.code], { machine: data.machine })
+  else if (unansweredFrom(error)) data.detail = unansweredFrom(error).text
+  else if (data?.code === "node_stopped")
+    data.detail = translate(useLocaleStore().locale, "node.stoppedUntil", { time: data.time })
   else if (code in TEXTS)
     data.detail = translate(useLocaleStore().locale, TEXTS[code], { page: pageOrigin() })
 }

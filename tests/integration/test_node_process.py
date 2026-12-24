@@ -7,6 +7,7 @@ model is scripted in both processes: in the other one by ``KT_TEST_LLM_SCRIPT``.
 import asyncio
 import json
 import time
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from functools import partial
 
@@ -307,6 +308,17 @@ def _state_of(client, gem):
     return client.get(f"/api/gems/{gem}").json().get("state")
 
 
+def _asked_as_it_ends(client, keeper, posts):
+    """The answers to ``posts``, all sent to a process that ends before it reads them."""
+    process = psutil.Process(keeper.status.pid)
+    process.suspend()
+    with ThreadPoolExecutor(len(posts)) as pool:
+        waiting = [pool.submit(client.post, url, json=posts[url]) for url in posts]
+        time.sleep(1)
+        process.kill()
+        return [one.result(30) for one in waiting]
+
+
 def _stopped(client):
     """What the page is told of a process that is stopped, else None."""
     told = client.get("/api/node").json()
@@ -544,6 +556,28 @@ class TestNodeProcessIntegration:
             _until(lambda: "back again" in json.dumps(get(f"{creature}/history")))
             _until(lambda: not turn_of(sid).get("cut_off"))
             assert client.post(f"{creature}/go-on").json() == {"going": False}
+            # What was asked for as the process ended is told in words, not as a failure.
+            asked = {
+                "/api/sessions/active/creature": {
+                    "config_path": str(tmp_path / "bob"),
+                    "pwd": str(tmp_path),
+                },
+                f"/api/sessions/active/{sid}/creatures": {
+                    "name": "bob",
+                    "config_path": str(tmp_path / "bob"),
+                },
+                f"{creature}/interrupt": {},
+            }
+            answers = _asked_as_it_ends(client, keeper, asked)
+            told = [answer.json() for answer in answers]
+            assert [answer.status_code for answer in answers] == [502] * 3, told
+            codes = ["start_cut_off", "add_cut_off", "machine_lost"]
+            assert [one["code"] for one in told] == codes
+            for one in told:
+                assert one["machine"] == "_host"
+                assert "starts" in one["detail"] and "again by itself" in one["detail"]
+                assert "_host" not in one["detail"]
+            _until(lambda: get("/api/node")["state"] == "ready")
             # What was typed behind a running turn comes back with the process, once.
             world(SLOW)
             assert client.post("/api/node/restart").status_code == 200
@@ -729,6 +763,8 @@ class TestNodeProcessIntegration:
             asked = ann.get("/api/gems/ruby")
             again = time.strftime("%H:%M", time.localtime(stopped["next_try"]))
             assert asked.status_code == 503 and again in asked.json()["detail"]
+            told = asked.json()
+            assert (told["code"], told["time"]) == ("node_stopped", again)
             # What another account has goes on, and comes back without her process.
             world("quiet")
             (opal,) = (tmp_path / "config" / "users").glob("*/gems/opal/gem.json")

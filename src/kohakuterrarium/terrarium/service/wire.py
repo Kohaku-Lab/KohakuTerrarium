@@ -91,6 +91,14 @@ class RemoteAddCreatureError(ValueError):
 # ---------------------------------------------------------------------------
 
 
+def with_defaults(defaults: dict[str, Any], start: bool) -> dict[str, Any]:
+    """What a request to add creatures says about the module defaults they start with.
+
+    A worker that does not read ``defaults`` adds them and starts none.
+    """
+    return {"start": False, "defaults": defaults, "start_prepared": start}
+
+
 def pack_creature_info(c: CreatureInfo) -> dict[str, Any]:
     return {
         "creature_id": c.creature_id,
@@ -111,6 +119,7 @@ def pack_creature_info(c: CreatureInfo) -> dict[str, Any]:
         "turn": c.turn,
         "capabilities": dict(c.capabilities),
         "place": c.place,
+        **({"prepared": True} if c.prepared else {}),
         **({"guest": dict(c.guest)} if c.guest else {}),
     }
 
@@ -149,6 +158,7 @@ def unpack_creature_info(d: dict[str, Any]) -> CreatureInfo:
         capabilities=normalize_capabilities(d.get("capabilities")),
         guest=dict(d["guest"]) if d.get("guest") else None,
         place=d.get("place"),
+        prepared=bool(d.get("prepared")),
     )
 
 

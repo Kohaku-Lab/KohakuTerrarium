@@ -54,6 +54,15 @@ directory:
   typed `kohakuterrarium.errors` exceptions; a single adapter in
   `api/app.py` maps them (`NotFoundError` → 404, `ConflictError` → 409,
   `InvalidRequestError`/`ValueError` → 400, other `KTError` → 500).
+- When the machine that has to do something gives no answer, the body is
+  `{"code", "detail", "machine"}`, and nobody knows whether it was done:
+  `machine_lost` (`502`, it is gone), `machine_slow` (`504`, it takes too long; it
+  may still be done). `machine_starting` (`503`) says that nothing was done yet. For
+  a start the codes are `start_cut_off` and `start_slow`, for a creature that joins
+  a session `add_cut_off` and `add_slow`. The `machine` `_host` is the process that
+  runs the creatures of this computer; KT starts it again by itself. While it is
+  stopped after ending again and again, `503` with `{"code": "node_stopped",
+  "detail", "time"}`; `time` is that of the next try.
 - Starting, resuming, ending and importing a session can take long. Those routes
   take `wait=false`: the answer is then `202` with an `operation` id, and the
   same request with `operation=<id>` returns the progress or, at the end, the
@@ -124,7 +133,7 @@ or a recipe. `{creature_id}` accepts a creature's id or its name.
 
 | Method + path | Purpose |
 |---|---|
-| `POST /api/sessions/active/creature` | Start one creature. Body: [`SessionStart`](#sessionstart). Returns the session, with `status: "running"`. When the connection to the machine of `on_node` breaks before it answers, `502` with `{"code": "start_cut_off", "detail", "machine"}`: nobody knows whether it started, and if it did it is in the list once the machine is back. |
+| `POST /api/sessions/active/creature` | Start one creature. Body: [`SessionStart`](#sessionstart). Returns the session, with `status: "running"`. Without an answer of the machine that starts it, the code is `start_cut_off` or `start_slow` (see [Response conventions](#response-conventions)): if it did start, it is in the list once the machine is back or done. |
 | `POST /api/sessions/active/terrarium` | Start a recipe, with the same body. |
 | `GET /api/sessions/active` | All running sessions: `[{"session_id", "name", "running", "creatures", "node_id"}]`, with `creatures` as a number. Sessions of a machine that did not answer are listed as last known, and the header `X-KT-Unanswered-Nodes` names the machine. |
 | `GET /api/sessions/active/{session_id}` | One session, by its id or the id of a creature in it. |
@@ -132,7 +141,7 @@ or a recipe. `{creature_id}` accepts a creature's id or its name.
 | `POST /api/sessions/active/{session_id}/end` | End the conversation: stop it and take it off the list of open ones. |
 | `POST /api/sessions/open/{conversation_id}/end` | The same for a conversation that may not be running; it is not resumed for that. |
 | `GET /api/sessions/active/{session_id}/creatures` | The creatures of a session, on every machine. One whose machine is away has `away_since` (seconds since the epoch, 0 when not known) and `held`: what the machine does to it once it is back (`stop`, `kill`, `pause` or empty). |
-| `POST /api/sessions/active/{session_id}/creatures` | Add a creature. Body: [`CreatureAdd`](#creatureadd). `502` with the code `add_cut_off` as for a start. |
+| `POST /api/sessions/active/{session_id}/creatures` | Add a creature. Body: [`CreatureAdd`](#creatureadd). Without an answer, `add_cut_off` or `add_slow` as for a start. |
 | `POST /api/sessions/active/{session_id}/creatures/{creature_id}/rename` | Rename a creature: `{name}`. |
 | `POST /api/sessions/active/{session_id}/recipes` | Apply a recipe to the running session: `{config_path}`. |
 | `GET /api/sessions/restore-state` | What the server brought back after a restart, and what it could not. |
