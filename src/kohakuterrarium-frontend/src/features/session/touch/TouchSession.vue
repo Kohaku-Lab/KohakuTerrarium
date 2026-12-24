@@ -1,6 +1,6 @@
 <template>
   <div class="kt-v2 kt-v2-canvas h-full flex flex-col overflow-hidden" data-test="session-v2">
-    <TouchHeader v-show="!(room.keyboard.value && room.sideways.value && columns === 1)" :root="alone" :pill-except="(item) => item.key === askingKey" test-id="touch-session-header" @back="back">
+    <TouchHeader v-show="!(room.keyboard.value && room.sideways.value && columns === 1)" :root="alone" :pill-except="isHere" test-id="touch-session-header" @back="back">
       <template #title>
         <button type="button" class="flex-1 min-w-0 h-12 flex flex-col justify-center text-left rounded-lg active:bg-warm-200/60 dark:active:bg-warm-800" :class="alone ? 'px-3' : 'px-1.5'" :aria-label="`${name}. ${line}. ${t('touch.session.inside')}`" data-test="touch-session-title" @click="ctx.openSheet('inside')">
           <span class="flex items-center gap-1 min-w-0 text-base leading-5 font-semibold text-warm-800 dark:text-warm-100"
@@ -81,6 +81,8 @@ useSessionDrives(ctx, { poll: true })
 
 const askingKey = ref("")
 const { asks } = useSessionWaits(ctx)
+/** What is asked in the open conversation stands in it or over the composer. */
+const isHere = (item) => item.key === askingKey.value || (item.sessionId === (ctx.chat._instanceGraphId || ctx.instanceId.value) && item.tab === ctx.chat.activeTab)
 const waiters = computed(() => waitersOf(asks.value))
 const rows = computed(() => conversationRows(ctx.instance.value, ctx.chat))
 const away = computed(() => ctx.instance.value?.status === "away")
