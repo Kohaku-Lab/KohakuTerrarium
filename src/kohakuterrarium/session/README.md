@@ -56,6 +56,12 @@ Linux `utils/file/hold.py` also locks an open file by handle, so a tool or plugi
 that opens a running session by itself does no harm; macOS has no such second line.
 Where no process can be started (Android) the work is done in the same process.
 
+A copy is whole or an error. SQLite looks through every copy it made, a file copied
+byte by byte is compared, and rows that a file does not take raise. A copy whose rows
+are partly in its `-wal` still (`vault/whole.py`) replaces nothing and is not sent as
+bytes. When one part of a team copy fails the team goes on, the chat says so, and the
+older file stays. Rows that are already damaged in the source are left out and told.
+
 ## Known limits
 
 - **A converted session whose metadata is destroyed, and that an older KT went on

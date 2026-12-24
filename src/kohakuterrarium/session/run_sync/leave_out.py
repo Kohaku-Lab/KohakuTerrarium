@@ -9,8 +9,10 @@ from kohakuterrarium.session.migrations.v4.copying import (
     discard,
     discard_abandoned,
 )
+from kohakuterrarium.session.occupancy.registry import live_store_for
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.vault.apart.process import connect_private, run_apart
+from kohakuterrarium.session.vault.whole import needs_its_log
 
 # As much as this of the conversations goes along with the session.
 _LITTLE_BYTES = 1024 * 1024
@@ -45,6 +47,26 @@ def without_runs(path: Path) -> Path | None:
         discard(copy)
 
 
+def whole_copy(path: Path) -> Path | None:
+    """A copy of the session at ``path`` when its file alone lacks something.
+
+    None when the file can be sent as it is. The caller deletes the copy with
+    :func:`discard`. Reads and writes files.
+    """
+    live = live_store_for(path)
+    if live is not None:
+        live.flush()
+    if not needs_its_log(path):
+        return None
+    copy = building_name(path.with_name(f"whole-{path.name}"))
+    try:
+        copy_database(path, copy)
+    except BaseException:
+        discard(copy)
+        raise
+    return copy
+
+
 def _conversations(path: Path) -> list[tuple[bytes]]:
     """The keys of what can stay here, none when that is little."""
     store = SessionStore.open_readonly(path)
@@ -63,4 +85,4 @@ def _conversations(path: Path) -> list[tuple[bytes]]:
     return found if total > _LITTLE_BYTES else []
 
 
-__all__ = ["discard", "without_runs"]
+__all__ = ["discard", "whole_copy", "without_runs"]
