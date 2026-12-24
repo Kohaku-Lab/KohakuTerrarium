@@ -39,6 +39,7 @@ from kohakuterrarium.studio.sessions.live.run_classes import (
 )
 from kohakuterrarium.studio.sessions.registry import meta_for, stores_for
 from kohakuterrarium.terrarium.creature.naming import graph_members
+from kohakuterrarium.terrarium.guest.seat import seat_who_asks
 from kohakuterrarium.terrarium.session.shown_name import name_in_meta
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.progress import progress_sink
@@ -230,6 +231,7 @@ async def _resume(
             engine, sid, classes, nudge=False, inputs=inputs, send_inputs=False
         )
 
+    await seat_who_asks(engine, sid)
     logger.info(
         "Resumed session registered with studio",
         session_id=sid,

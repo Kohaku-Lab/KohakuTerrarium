@@ -80,7 +80,9 @@ def test_an_agent_from_outside_is_invited_stopped_and_sent_away(tmp_path, browse
         assert link("send", "user", "I have looked at it.").returncode == 0
         row.get_by_text("1", exact=True).wait_for(timeout=SHOWN)
         row.click()
-        page.get_by_text("I have looked at it.").wait_for(timeout=SHOWN)
+        part("v2-chat-column-host").get_by_text("I have looked at it.").wait_for(
+            timeout=SHOWN
+        )
         part("switch-helper").click()
         part("guest-presence").wait_for(state="hidden", timeout=SHOWN)
         assert row.get_by_text("1", exact=True).count() == 0

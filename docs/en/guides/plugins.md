@@ -191,6 +191,28 @@ and the system prompt when the plugin is loaded or enabled, and leave when it
 is disabled or removed; enabling it again restores the same instances.
 
 ```python
+from kohakuterrarium.modules.tool.base import BaseTool, ToolResult
+
+
+class ShowAppTool(BaseTool):
+    tool_name = "show_app"
+    description = "Show a web app to the user."
+    parameters = {
+        "type": "object",
+        "properties": {"host": {"type": "string", "description": "Where the app is."}},
+        "required": ["host"],
+    }
+
+    def __init__(self, allowed_hosts: list[str]):
+        super().__init__()
+        self.allowed_hosts = allowed_hosts
+
+    async def _execute(self, args: dict, **kwargs) -> ToolResult:
+        if args["host"] not in self.allowed_hosts:
+            return ToolResult(error=f"{args['host']} is not one of the allowed hosts")
+        return ToolResult(output=f"https://{args['host']}/")
+
+
 class AppsPlugin(BasePlugin):
     name = "apps"
 
@@ -266,8 +288,16 @@ removed text pin beside its newest message, and the pins themselves change with 
 next compaction. A changed pin with a picture builds the system prompt anew.
 
 ```python
+from kohakuterrarium.llm.message import ImagePart, TextPart
+from kohakuterrarium.modules.plugin.base import PluginContext
+
+
 class Persona(BasePlugin):
     name = "persona"
+
+    def __init__(self, picture: str):
+        super().__init__()
+        self.picture = picture          # an address or a data: URL
 
     async def on_load(self, context: PluginContext) -> None:
         self.ctx = context
@@ -276,7 +306,7 @@ class Persona(BasePlugin):
         self.ctx.pin_message(
             "persona",
             "user",
-            [TextPart(text="This is your appearance."), ImagePart(url=data_url)],
+            [TextPart(text="This is your appearance."), ImagePart(url=self.picture)],
         )
 ```
 
@@ -335,12 +365,14 @@ The user reads the reason and the agent waits for the next input. See the
 class TokenAccountant(BasePlugin):
     name = "token_accountant"
 
+    def __init__(self):
+        super().__init__()
+        self.tokens = {"in": 0, "out": 0, "cached": 0}
+
     async def post_llm_call(self, messages, response, usage, **kwargs):
-        my_db.record(
-            tokens_in=usage.get("prompt_tokens"),
-            tokens_out=usage.get("completion_tokens"),
-            cached=usage.get("cached_tokens", 0),
-        )
+        self.tokens["in"] += usage.get("prompt_tokens", 0)
+        self.tokens["out"] += usage.get("completion_tokens", 0)
+        self.tokens["cached"] += usage.get("cached_tokens", 0)
         return None   # don't rewrite the response
 ```
 
@@ -556,6 +588,7 @@ to `agent.add_tool` to label a tool you register for an MCP server.
 
 Bundle into a package:
 
+<!-- kt-docs: not run: a package of your own -->
 ```yaml
 # my-pack/kohaku.yaml
 name: my-pack
@@ -567,11 +600,12 @@ plugins:
 
 Consumers enable it in their creature:
 
+<!-- kt-docs: not run: a package of your own -->
 ```yaml
 plugins:
   - name: tool_guard
     type: package
-    options: { deny_patterns: [...] }
+    options: { deny_patterns: ["rm -rf /"] }
 ```
 
 See [Packages](packages.md).

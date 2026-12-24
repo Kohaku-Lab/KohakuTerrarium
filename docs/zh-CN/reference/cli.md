@@ -515,7 +515,7 @@ kt config llm default [name]
 
 #### `kt config key set`
 
-把 API key 存到 `~/.kohakuterrarium/api_keys.yaml`。没给 `value` 时会遮罩提示输入。这台电脑上运行中的 KT 会在下一轮采用。
+把 API key 存到 `~/.kohakuterrarium/api_keys.yaml`。没给 `value` 时会遮罩提示输入。这台电脑上运行中的 KT 会在下一轮采用。`<provider>` 也可以是对话里那一行给出的名称（如 `session-key:…`），用来补上[会话缺少的密钥](../guides/sessions.md#会话里的密钥和密码)。
 
 ```
 kt config key set <provider> [value]
@@ -538,7 +538,8 @@ kt config key delete <provider>
 管理全局 MCP server 目录 (`~/.kohakuterrarium/mcp_servers.yaml`)。
 
 - `list`：显示文件路径与 server 清单。
-- `add [name]`：会一项一项问：transport（`stdio`、`streamable_http` 或 `sse`；也接受 `sse` 的旧名称 `http`）、command、args、env、URL、headers 和连接时限。args、env 和 headers 用 JSON 写。不认识的 transport 会被拒绝，并列出可以用的。
+- `test <name>`：把服务器启动一次并列出它的工具，或说明为什么不能用。
+- `add [name] [命令 | URL | JSON]`：服务器的 README 给的内容，例如 `kt config mcp add npx -y @playwright/mcp@latest`（[看得懂哪些](../guides/mcp.md#粘贴-readme-给的内容)）。没有给时，`kt` 会请你粘贴。直接按 Enter 就一项一项问：transport（`stdio`、`streamable_http` 或 `sse`；也接受 `sse` 的旧名称 `http`）、command、args、env、URL、headers 和连接时限。args、env 和 headers 用 JSON 写。不认识的 transport 会被拒绝，并列出可以用的。
 - `edit <name>`：互动式编辑。
 - `delete <name>`：移除条目。
 
@@ -630,6 +631,17 @@ kt model show <name>
 
 ---
 
+## 用量与费用：`kt usage`
+
+```bash
+kt usage [days]
+```
+
+这台电脑的会话最近几天（默认 7 天，包含今天）用了多少 token、花了多少钱：总计，以及按日期、模型、用途、
+生物与会话分开。下面列出 KT 已登录的订阅还剩多少。见[费用](../guides/cost.md)。
+
+---
+
 ## 历史搜索：`kt history`
 
 `kt search` 与 `kt embedding` 是 `kt history search` 与 `kt history index` 的简写。
@@ -650,7 +662,7 @@ kt embedding <session> [--provider ...] [--model ...] [--dimensions N]
 
 ### `kt history rebuild`、`kt memory rebuild`
 
-离线重建整个会话的搜索索引（在旁边的 `.kt-search` 里），并压缩会话文件，去掉旧版写在里面的索引。旧名 `kt memory rebuild` 仍可使用。
+离线重建整个会话的搜索索引（在旁边的 `.kt-search` 里），并压缩会话文件，去掉旧版写在里面的索引。旧格式的文件保持原样：会话改在旁边的新文件里继续，命令会说是哪一个。旧名 `kt memory rebuild` 仍可使用。
 
 ```bash
 kt history rebuild <session> [--dry-run] [--vectors auto|drop|rebuild]

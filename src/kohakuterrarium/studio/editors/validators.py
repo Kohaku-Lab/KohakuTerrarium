@@ -5,11 +5,22 @@ configuration continues to use the core dataclass system, so fields and defaults
 must remain aligned with ``kohakuterrarium/core/config/types.py``.
 """
 
-from typing import Any, ClassVar, Literal
+from typing import Annotated, Any, ClassVar, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import (
+    BaseModel,
+    BeforeValidator,
+    ConfigDict,
+    Field,
+    model_validator,
+)
 
 from kohakuterrarium.core.config.check.creature import needs_more
+from kohakuterrarium.mcp.entry.shapes import server_entries
+
+
+def _server_list(value: Any) -> Any:
+    return value if (listed := server_entries(value)) is None else listed
 
 
 class _ConfigIn(BaseModel):
@@ -157,7 +168,10 @@ class AgentConfigIn(_ConfigIn):
     termination: dict[str, Any] | None = None
     tool_format: str | dict = "bracket"
     session_key: str | None = None
-    mcp_servers: list[dict[str, Any]] = Field(default_factory=list)
+    # Also as the README of a server gives them for other programs.
+    mcp_servers: Annotated[list[dict[str, Any]], BeforeValidator(_server_list)] = Field(
+        default_factory=list
+    )
     plugins: list[dict[str, Any] | str] = Field(default_factory=list)
     memory: dict[str, Any] | bool = Field(default_factory=dict)
     history: dict[str, Any] = Field(default_factory=dict)

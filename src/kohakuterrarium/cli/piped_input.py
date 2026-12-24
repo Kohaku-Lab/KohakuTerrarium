@@ -49,9 +49,7 @@ def read_lines(agent: "Agent") -> None:
     if type(agent.input) is not CLIInput:
         replace_input(agent, CLIInput(prompt=""))
     if agent.config.output.type == "tui":
-        plain = StdoutOutput()
-        plain.supports_interactive = False
-        agent.output_router.default_output = plain
+        agent.output_router.default_output = StdoutOutput()
 
 
 class WaitNotes(BaseOutputModule):
@@ -131,7 +129,10 @@ class PipedRun:
     Make it before the creature reads its first line.
     """
 
-    def __init__(self, engine: "Terrarium", focus: "Creature") -> None:
+    def __init__(
+        self, engine: "Terrarium", focus: "Creature", takes_task: bool = False
+    ) -> None:
+        self._takes_task = takes_task
         self._engine = engine
         self._focus = focus
         self._servers: dict[str, OnlyServers] = {}
@@ -172,7 +173,9 @@ class PipedRun:
             why = say("The input cannot be read: {error}", error=unread)
             print(say("Error: {error}", error=why), file=sys.stderr)
         elif not (notes.worked or getattr(focus.agent.input, "heard", True)):
-            empty = "Standard input was empty. The creature is asked what is piped in, or --task."
+            empty = "Standard input was empty. The creature is asked what is piped in."
+            if self._takes_task:
+                empty = "Standard input was empty. The creature is asked what is piped in, or --task."
             print(say(empty), file=sys.stderr)
         return int(notes.failed or bool(unread) or focus.status == "error")
 

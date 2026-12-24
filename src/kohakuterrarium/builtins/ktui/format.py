@@ -2,6 +2,7 @@
 
 import json
 import re
+from datetime import datetime
 from typing import Any
 
 from rich.cells import cell_len, set_cell_size
@@ -105,11 +106,41 @@ def duration(seconds: float) -> str:
     return f"{minutes // 60}h{minutes % 60:02d}m"
 
 
+def said_at(message: dict) -> datetime | None:
+    """When a channel message was sent, in the time of this computer."""
+    at, written = message.get("ts"), message.get("timestamp")
+    if isinstance(at, (int, float)) and at:
+        return datetime.fromtimestamp(at).astimezone()
+    if isinstance(written, datetime):
+        return written.astimezone()
+    try:
+        return datetime.fromisoformat(written).astimezone() if written else None
+    except ValueError:
+        return None
+
+
 def clock(seconds: float) -> str:
     """``1:05``, ``1:02:05``: a time that ticks."""
     minutes, secs = divmod(int(max(0.0, seconds)), 60)
     hours, minutes = divmod(minutes, 60)
     return f"{hours}:{minutes:02d}:{secs:02d}" if hours else f"{minutes}:{secs:02d}"
+
+
+def age(seconds: float) -> str:
+    """``3m ago``, ``2d ago``: a time that is over."""
+    for ago, size in (
+        (say("{n}d ago"), 86400),
+        (say("{n}h ago"), 3600),
+        (say("{n}m ago"), 60),
+    ):
+        if seconds >= size:
+            return say(ago, n=int(seconds // size))
+    return say("just now")
+
+
+def waited(seconds: float) -> str:
+    """How long something waits: it ticks for a day, then the days count."""
+    return clock(seconds) if seconds < 86400 else age(seconds)
 
 
 def tokens(n: int) -> str:

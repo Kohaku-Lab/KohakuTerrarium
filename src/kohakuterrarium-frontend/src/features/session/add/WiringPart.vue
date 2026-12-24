@@ -72,6 +72,8 @@ const chips = computed(() => ({ options: options.value, marked: newChannels.valu
 
 const named = (channels) => channels.map((c) => `#${c}`).join(", ")
 const told = computed(() => {
+  const both = listen.value.length > 0 && String(listen.value) === String(send.value)
+  if (both && !outputTo.value && !inputsFrom.value.length) return t("add.wiring.talks", { channels: named(listen.value) })
   const parts = [listen.value.length && t("add.wiring.listens", { channels: named(listen.value) }), send.value.length && t("add.wiring.sends", { channels: named(send.value) }), outputTo.value && t("add.wiring.output", { creature: outputTo.value }), inputsFrom.value.length && t("add.wiring.inputs", { creatures: inputsFrom.value.join(", ") })].filter(Boolean)
   return parts.join(" · ") || t("add.wiring.nobody")
 })

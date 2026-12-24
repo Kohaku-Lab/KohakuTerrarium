@@ -111,6 +111,8 @@ class VerificationResult:
 
     approved: bool
     reason: str | None = None
+    # Not refused: the proposal waits until the user approves it.
+    awaits_user: bool = False
 
 
 @runtime_checkable

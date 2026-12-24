@@ -138,6 +138,7 @@ Python 模組用點分路徑解析 (`my_pack.tools.my_tool:MyTool`)。設定檔�
 
 這個套件或別的套件裡的生物，用 `name` 加上 `type: package` 使用 manifest 列出的東西：
 
+<!-- kt-docs: not run: a package of your own -->
 ```yaml
 # creatures/researcher/config.yaml
 tools:
@@ -210,6 +211,7 @@ llm_backends:
     description: 設定頁上的一行說明。
     credentials: api_key            # api_key (預設) | external | none
     subscription: false             # 選填：由固定方案支付（預設：只有 external）
+    model_discovery: true           # 選填，讓下面的模型目錄可以列出
 
 llm_presets:
   - name: my-model
@@ -223,6 +225,7 @@ profile 建立實例的類別方法：
 
 ```python
 from kohakuterrarium.llm.base import BaseLLMProvider, LLMConfig
+from kohakuterrarium.llm.discovery import DiscoveredModel
 
 
 class MyProvider(BaseLLMProvider):
@@ -232,6 +235,11 @@ class MyProvider(BaseLLMProvider):
 
     async def _stream_chat(self, messages, *, tools=None, **kwargs):
         yield "..."
+
+    @classmethod
+    async def discover_models(cls, backend) -> list[DiscoveredModel]:
+        rows = await fetch_catalog(backend)  # 你自己的連線和憑證
+        return [DiscoveredModel(id=row["id"], name=row.get("name", "")) for row in rows]
 
     @classmethod
     def doctor(cls) -> str:          # 選填：由 `kt doctor --llm my-transport/my-model` 顯示
@@ -249,9 +257,12 @@ class MyProvider(BaseLLMProvider):
 - 錯誤可以用屬性 `refusal`（一個字典）說明自己是什麼。聊天、終端機和首次設定就會用使用者的語言顯示標題和處理辦法：
 
   ```python
-  error = LLMNotConfiguredError("my-program is not signed in")
-  error.refusal = {"kind": "sign_in", "command": "my-program login"}
-  raise error
+  from kohakuterrarium.errors import LLMNotConfiguredError
+
+  def not_signed_in():
+      error = LLMNotConfiguredError("my-program is not signed in")
+      error.refusal = {"kind": "sign_in", "command": "my-program login"}
+      return error
   ```
 
   `kind` 是 `sign_in`（附上在終端機執行的 `command`）、`program`（沒有安裝、版本太舊或無法啟動）、`credit`、`limit`、`model`，或 `kohakuterrarium.utils.refusal.OF_A_MODEL` 裡的其他種類。`said` 是服務的原話，`note` 是套件自己的話。沒有這個屬性的錯誤，按 `status_code` 和文字判斷。用量什麼時候恢復，從 `error.body = {"error": {"type": "usage_limit_reached", "resets_at": 1790000000}}` 讀取。
@@ -265,6 +276,23 @@ class MyProvider(BaseLLMProvider):
   `temperature`、`extra_body`、`provider_native_tools`。使用者從目錄儲存模型時，這些欄位
   優先於 KT 推斷的值 (同一後端上最接近的同系列 preset，或回報的推理檔位)。它們和使用者
   preset 經過同樣的檢查；無效的建議會被丟棄並記錄警告，改用推斷出的草稿。其他鍵會被忽略。
+
+  ```python
+  DiscoveredModel(
+      id="real-model-2",
+      max_context=400000,
+      reasoning_levels=("low", "high"),
+      preset={
+          "reasoning_effort": "high",
+          "variation_groups": {
+              "reasoning": {
+                  "low": {"extra_body.effort": "low"},
+                  "high": {"extra_body.effort": "high"},
+              }
+          },
+      },
+  )
+  ```
 - 與內建後端類型同名的項目會被忽略。兩個套件宣告同一個名稱會報錯。
 
 ## 安裝模式
@@ -273,7 +301,7 @@ class MyProvider(BaseLLMProvider):
 
 ```bash
 kt install @kt-biome              # 最新的未下架版本
-kt install @kt-biome@v1.2.0       # 明確鎖定版本
+kt install @kt-biome@v4.1.0       # 明確鎖定版本
 kt install @myfork/kt-biome       # 限定到特定來源的名稱
 ```
 
@@ -321,7 +349,7 @@ KT 執行時，最多一天一次會查你的套件是不是落後了：市集�
 
 - **資源庫** → **已安裝**：那一列寫著「已經有 0.4.8」，旁邊就是**更新**。
 - 聊天的模型清單與 **設定** → **模型**，在這個套件帶來的供應商那裡。如果現在的版本還不能列出供應商自己的模型清單，
-  那一行會說新版可以。
+  那一行會說新版可能會帶來。
 - `kt list` 與 `kt doctor`，附上取得新版的指令；ktui 在 **設定** → **套件**。
 
 `kt list` 不會去問任何人，只說已經知道的。連結的資料夾（`-e`）只說出已發布的版本，不提供更新，因為那是你自己的資料夾。
@@ -361,6 +389,7 @@ kt uninstall my-pack
 `kohakuterrarium.packages` import，它是惰性門面，import 本身
 不會拖進市集 / 安裝器那一疊，碰到那些名稱才載入。
 
+<!-- kt-docs: not run: installs from the network -->
 ```python
 from kohakuterrarium import packages
 
@@ -370,11 +399,11 @@ from kohakuterrarium import packages
 packages.ensure("@kt-biome")
 
 # 明確安裝 (市集 spec / git URL / 本地目錄)：
-packages.install_package_spec("@kt-biome@v1.2.0")
+packages.install_package_spec("@kt-biome@v4.1.0")
 packages.install_package("https://github.com/you/my-pack.git")
+packages.update_package("my-pack")        # git pull --ff-only；鎖定版本會拒絕
 packages.install_package("./my-pack", editable=True)
 
-packages.update_package("my-pack")        # git pull --ff-only；鎖定版本會拒絕
 packages.uninstall_package("my-pack")
 
 # 解析與列舉：
@@ -424,7 +453,7 @@ kt marketplace reset                         # 還原成只剩預設來源
 | 形式 | 解析成 |
 |---|---|
 | `@kt-biome` | 第一個有列出它的來源裡，`kt-biome` 最新的未下架版本，優先選作者標明支援你的 KohakuTerrarium 的版本；都沒標明時安裝最新的並提示 |
-| `@kt-biome@v1.2.0` | 精確的版本鎖定 (為了可重現性，允許已下架的版本) |
+| `@kt-biome@v4.1.0` | 精確的版本鎖定 (為了可重現性，允許已下架的版本) |
 | `@myfork/kt-biome` | 限定到別名 `myfork` 來源的 `kt-biome` |
 
 ### 設定來源
@@ -526,6 +555,7 @@ kt install @my-pack          # the newest one, and `kt update` works again
 
 框架載入生物時，載入器先在生物的本地設定裡找工具 / 外掛名稱，再去已安裝套件的 manifest 找。套件宣告的工具在設定裡用 `type: package` 引用：
 
+<!-- kt-docs: not run: a package of your own -->
 ```yaml
 tools:
   - name: my_tool

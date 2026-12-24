@@ -199,6 +199,8 @@ tags:
 | `GET /api/sessions/{session_name}/history/{target}` | Return one bounded history page for an agent, root, or channel target. | `?paged, stream, limit, before, after, history_id, shared_paths, around` |
 | `GET /api/sessions/{session_name}/history/{target}/detail` | Retrieve the full value for a saved or live-store history preview. | `?stream*, ref*, history_id*` |
 | `PUT /api/sessions/{session_name}/project` |  | `{project_id*}` |
+| `GET /api/sessions/{session_name}/questions/since` | By the id of an open proposal `{"in": branch}` or `{"gone": name}`. |  |
+| `POST /api/sessions/{session_name}/questions/{question}/decline` | End an open question with "no, or not now"; a session that sleeps is not started. |  |
 | `POST /api/sessions/{session_name}/resume` | Resume a session once, for all who ask for it. | `?wait, operation` `{on_node, members, pwd, workspace_overrides, member_workspace_overrides, member_pwd_overrides, image_repair_confirmation, member_image_repair_confirmations}` |
 | `POST /api/sessions/{session_name}/resume/preflight` | Inspect local session workspaces without creating a runtime. | `{on_node, members, pwd, workspace_overrides, member_workspace_overrides, member_pwd_overrides}` |
 | `GET /api/sessions/{session_name}/search` | Search a session's history by keywords or meaning. | `?q*, mode, k, agent, type, tool, wait` |
@@ -251,6 +253,7 @@ tags:
 | `POST /api/gems/{gem_id}/rest` |  | `{until, end}` |
 | `GET /api/gems/{gem_id}/results` |  | `?limit` |
 | `POST /api/gems/{gem_id}/results/{result_id}/opened` |  |  |
+| `GET /api/gems/{gem_id}/used` | Tokens and money of the last `days`, with the sessions it started. |  |
 | `POST /api/gems/{gem_id}/wake` |  |  |
 | `GET /api/gems/{gem_id}/work` |  |  |
 | `POST /api/gems/{gem_id}/work` |  | `{what, state, note, wake}` |
@@ -460,11 +463,12 @@ tags:
 | `DELETE /api/settings/keys/{provider}` | Remove a provider key on the target and refresh credential fallbacks. | `?node` |
 | `GET /api/settings/logs` | After how many days KT deletes a log file; 0 is never. |  |
 | `PUT /api/settings/logs` | Store `keep_days`; null brings the default back. |  |
-| `GET /api/settings/mcp` | Return all registered MCP server configurations. |  |
-| `POST /api/settings/mcp` | Validate and persist a complete MCP server registration. | `{name*, transport, command, args, env, url, headers, connect_timeout}` |
-| `DELETE /api/settings/mcp/{name}` | Delete a registered MCP server by immutable name. |  |
-| `PATCH /api/settings/mcp/{name}` | Overlay explicitly supplied fields onto an existing MCP server. | `{transport, command, args, env, url, headers, connect_timeout, based_on}` |
-| `POST /api/settings/mcp/{name}/test` | Connect, list advertised tools, and disconnect. |  |
+| `GET /api/settings/mcp` | Return all registered MCP server configurations. | `?node` |
+| `POST /api/settings/mcp` | Validate and persist a complete MCP server registration. | `?node` `{name*, transport, command, args, env, url, headers, connect_timeout, cwd}` |
+| `POST /api/settings/mcp/read` | The servers that a pasted text describes; nothing is saved. | `{text*}` |
+| `DELETE /api/settings/mcp/{name}` | Delete a registered MCP server by immutable name. | `?node` |
+| `PATCH /api/settings/mcp/{name}` | Overlay explicitly supplied fields onto an existing MCP server. | `?node` `{transport, command, args, env, url, headers, connect_timeout, cwd, based_on}` |
+| `POST /api/settings/mcp/{name}/test` | Connect, list advertised tools, and disconnect. | `?node` `{transport, command, args, env, url, headers, connect_timeout, cwd}` |
 | `GET /api/settings/mcp/{name}/usage` | List installed creatures and terrariums that reference this server. |  |
 | `GET /api/settings/models` | Return the combined model catalog across configured backends. |  |
 | `GET /api/settings/module-defaults` | Return catalog schemas with the defaults for new sessions. |  |
@@ -537,8 +541,9 @@ tags:
 | `DELETE /api/auth/tokens/{token_id}` |  |  |
 | `GET /api/auth/users` |  |  |
 | `POST /api/auth/users` |  | `{username*, password*, role, kind, folders}` |
+| `GET /api/auth/users/space` | What KT keeps for each account on the disk, deleted ones included; reads every folder. |  |
 | `DELETE /api/auth/users/{user_id}` |  |  |
-| `PATCH /api/auth/users/{user_id}` | Change an account; its running creatures follow at once. | `{role, is_active, kind, folders}` |
+| `PATCH /api/auth/users/{user_id}` | Change an account; its running creatures follow at once. | `{role, is_active, kind, folders, password}` |
 
 ## 從其他裝置使用
 

@@ -2,8 +2,9 @@
 
 An interactive event (``confirm``, ``ask_text``, ``selection``, a replyable ``card``) is
 announced by a notice above the input, which keeps the keys and the draft. F2 (or its entry in
-the board, inline in the active row) opens the announced one as a dialog at the input; esc or
-"Later" closes that again with the agent still waiting. alt+j announces the next one.
+the board, inline in the active row; or enter in an empty input) opens the announced one as a
+dialog at the input; one that only just came up takes no key for a moment. Esc or "Later"
+closes the dialog again with the agent still waiting. alt+j announces the next one.
 
 After an answer the oldest one that waits opens by itself, unless a message is begun in the
 input; for a moment it takes no key. So does one that arrives shortly after the answer, unless
@@ -48,12 +49,14 @@ if TYPE_CHECKING:
 
 logger = get_logger(__name__)
 
-# F2 this soon after the announced item changed by itself was meant for the one before
+# F2 this soon after the announced item changed by itself may be meant for the one before
 SETTLE_SECONDS = 0.5
-# a key this soon after a question opened by itself was meant for the one before
+# a key this soon after a question opened that nobody saw coming is not for it
 UNSEEN_SECONDS = 0.3
 # a question that arrives this soon after an answer follows it like one that waited
 FOLLOWS_SECONDS = 2.0
+# enter that follows another one this soon is held down or pressed twice
+AGAIN_SECONDS = 0.8
 NOTICE_ROWS = 5
 # of a question its creature goes on without
 GOES_ON_ROWS = 2
@@ -88,6 +91,10 @@ class Interactions:
         # the announced item; the one F2 opens
         self.current: Pending | None = None
         self._changed = 0.0
+        # the keys the notice names
+        self._told_keys = ""
+        # when enter was last pressed in the input
+        self._entered = 0.0
         self._notice: Node | None = None
         self._clipped = False
         self._open: tuple[Pending, asyncio.Task] | None = None
@@ -136,6 +143,8 @@ class Interactions:
         if not event.id or any(p.id == event.id for p in self.items):
             return
         pending = Pending(event, router, view)
+        if since := (event.payload or {}).get("asked_at"):
+            pending.created -= max(0.0, time.time() - since)
         if pending.spec is not None:
             self._follow_up(pending, pending.spec)
         self._queue(pending)
@@ -208,19 +217,18 @@ class Interactions:
         questions: list[OutputEvent],
         read_at: float | None = None,
     ) -> None:
-        """All that a creature asks with ``ask``, as it was at ``read_at``."""
+        """All that a creature asks with ``ask``, as it was at ``read_at``; one whose
+        machine is away goes on asking what it asked."""
         ids = {event.id for event in questions}
         asks = {event.payload["question_id"] for event in questions}
         for pending in list(self.items):
             over = pending.view is view and pending.spec and pending.id not in ids
+            over = over and not away_at(pending)
             if over and (read_at is None or pending.created < read_at):
                 newer = pending.spec["question_id"] in asks
                 self.supersede(pending.id, *([REPLACED] if newer else []))
         for event in questions:
             self.add(event, router, view)
-            pending = self.find(str(event.id))
-            if pending is not None and (since := event.payload.get("asked_at")):
-                pending.created = time.monotonic() - max(0.0, time.time() - since)
 
     async def ask(
         self,
@@ -280,9 +288,9 @@ class Interactions:
         shown = pending or sent
         if shown is None or given == [action_id, values]:
             return
-        said = say(
-            "answered elsewhere: {answer}", answer=shown.answer(action_id, values)
-        )
+        said = shown.answer(action_id, values)
+        if not shown.view.unqueue_text(str(values.get("text") or "")):
+            said = say("answered elsewhere: {answer}", answer=said)
         shown.view.render("notice", f"{shown.title} · {said}", "muted", None)
         if pending is not None:
             self._drop(pending)
@@ -367,16 +375,23 @@ class Interactions:
             more = many(hidden, "… {n} more line", "… {n} more lines")
             lines.append(Text(more, tone="muted"))
         lines.append(Text(self._hint(pending, opened), tone="muted"))
+        self._told_keys = self._keys()
         spec = Cell(
             role="system",
             icon="!",
             title=pending.title,
-            detail=" · ".join(p for p in (pending.view.name, self._place(pending)) if p)
+            detail=" · ".join(
+                p for p in (self._who(pending), self._place(pending)) if p
+            )
             or None,
             tone="attention",
             children=lines,
         )
         self._notice = self.app.live.add(spec, index=0)
+
+    def _who(self, pending: Pending) -> str:
+        """Who asks, where that can be more than one."""
+        return pending.view.name if self.shell.multi else ""
 
     def _place(self, pending: Pending) -> str:
         """Such as "2 of 3" among those answered since the queue was empty and those that
@@ -392,7 +407,7 @@ class Interactions:
         if self._dialog is None or self._open is None:
             return
         pending = self._open[0]
-        head = pending.head(self._place(pending))
+        head = pending.head(self._who(pending), self._place(pending))
         if head != self._head:
             self._head = head
             self._dialog.update(**{pending.HEAD[self._dialog.kind]: head})
@@ -402,7 +417,7 @@ class Interactions:
         if machine:
             said = [say("answer once {machine} is back", machine=machine)]
         else:
-            said = [say("answer below") if opened else say("F2 to answer")]
+            said = [say("answer below") if opened else say(self._keys())]
             if not pending.waits:
                 said.append(say("it goes on without the answer"))
         if self.count > 1 and not opened:
@@ -410,6 +425,16 @@ class Interactions:
         if not machine and (until := pending.deadline()):
             said.append(say("answer by {time}", time=until))
         return " · ".join(said)
+
+    def _keys(self) -> str:
+        """Which keys open it; enter sends what is written."""
+        drafted = self.shell.composing.has_draft
+        return "F2 to answer" if drafted else "enter or F2 to answer"
+
+    def follow_draft(self) -> None:
+        """The input got its first letter or lost its last one."""
+        if self._notice is not None and self._told_keys != self._keys():
+            self.redraw()
 
     def _room(self, opened: bool) -> tuple[int, int]:
         """The cells and rows the notice's body may take: what the live region surely shows
@@ -434,10 +459,22 @@ class Interactions:
             return
         if self.current is None:
             self.app.notify(say("nothing is waiting for you"), "info")
-        elif time.monotonic() - self._changed < SETTLE_SECONDS:
-            self.app.notify(say("that one just came up · F2 again opens it"), "info")
         else:
-            self.open(self.current)
+            fresh = time.monotonic() - self._changed < SETTLE_SECONDS
+            self.open(self.current, UNSEEN_SECONDS if fresh else 0.0)
+
+    def enter_pressed(self, sent: bool = False) -> None:
+        """Enter in the input: in an empty one it opens what waits, unless it repeats the one
+        that ``sent`` a message."""
+        now = time.monotonic()
+        again, self._entered = now - self._entered < AGAIN_SECONDS, now
+        if not (sent or again) and self.current is not None and not self.shell.dialogs:
+            self.open_current()
+
+    @property
+    def one_in_sight(self) -> bool:
+        """Whether nothing waits but the one whose notice is on screen."""
+        return self.count == 1 and self._notice is not None
 
     def open(self, pending: Pending | None, unseen: float = 0.0) -> None:
         """Opens ``pending``'s dialog in place of the open one; for ``unseen`` seconds it
@@ -511,9 +548,8 @@ class Interactions:
 
         try:
             while answer in (SHOW_ALL, OWN_WORDS, REMARK):
-                place = self._place(pending)
-                self._head = pending.head(place)
-                shown = pending.dialog(self._clipped or more, place)
+                self._head = pending.head(self._who(pending), self._place(pending))
+                shown = pending.dialog(self._clipped or more, self._head)
                 answer = await self.shell.dialog(shown, opened, unseen)
                 unseen = 0.0
                 if answer == SHOW_ALL:

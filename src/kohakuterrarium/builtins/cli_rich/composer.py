@@ -343,6 +343,11 @@ class Composer:
                 return
             # Normalize clipboard line endings before display and submission.
             data = data.replace("\r\n", "\n").replace("\r", "\n")
+            if self._picker_captures_input and self._picker_captures_input():
+                # What is open has the keys, so it gets what is pasted too.
+                if self._picker_text:
+                    self._picker_text(data)
+                return
             buf = event.current_buffer
             if should_placeholderize(data):
                 token = self._paste_store.stash(data)

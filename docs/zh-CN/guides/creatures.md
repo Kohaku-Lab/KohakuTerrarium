@@ -21,7 +21,7 @@ tags:
 |---|---|---|---|
 | 做一只新生物 | **Studio** → **新建** → **一只生物** | | `kt setup --start own`，或一个有 `config.yaml` 的文件夹 |
 | 改它的提示词、工具与插件 | **Studio** → 那只生物 | | 文字编辑器；包里的用 `kt edit @<package>/creatures/<name>` |
-| 启动它 | **新会话** → **由配置** | 在会话里 `/spawn <文件夹>` | `kt-ui <文件夹>` |
+| 启动它 | **新会话** → **一只生物** | 在会话里 `/spawn <文件夹>` | `kt-ui <文件夹>` |
 | 只改运行中的这一只 | 会话的**设置** | 全屏（`ctrl+t`）的设置（`alt+5`）的 **这个会话** 部分 | |
 
 <a id="结构"></a>
@@ -378,10 +378,10 @@ output:
 
 ```yaml
 mcp_servers:
-  - name: sqlite
+  - name: git
     transport: stdio
-    command: mcp-server-sqlite
-    args: ["/var/db/my.db"]
+    command: uvx
+    args: ["mcp-server-git"]
   - name: docs_api
     transport: streamable_http
     url: https://mcp.example.com/mcp
@@ -406,6 +406,7 @@ compact:
 
 只给这只生物加上插件：
 
+<!-- kt-docs: not run: a package of your own -->
 ```yaml
 plugins:
   - name: tool_timer

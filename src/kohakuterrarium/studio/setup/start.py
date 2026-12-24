@@ -24,8 +24,8 @@ STARTER_PACKAGE = "kt-biome"
 READY_CREATURE = f"@{STARTER_PACKAGE}/creatures/general"
 OWN_NAME = "my-creature"
 OWN_CREATURE = f"@/creatures/{OWN_NAME}"
-# Enough to look around in a folder and to work in it.
-OWN_TOOLS = ("read", "glob", "grep", "tree", "write", "edit", "bash")
+# Enough to look around in a folder, to work in it and to ask.
+OWN_TOOLS = ("read", "glob", "grep", "tree", "write", "edit", "bash", "ask")
 
 
 def practice_folder() -> Path:

@@ -58,7 +58,7 @@ const few = computed(() => lastUsed(listed.value).slice(0, SHOWN))
 /** Under a project: its machine, what runs, how many sessions, and when it was last used if nothing runs. */
 function about(p) {
   const running = p.running_count ? t("lab.rail.projects.running", { n: p.running_count }) : ""
-  const all = p.session_count === p.running_count ? "" : t("lab.rail.projects.sessions", { n: p.session_count })
+  const all = p.session_count > (p.running_count || 0) || !p.running_count ? t("lab.rail.projects.sessions", { n: p.session_count }) : ""
   const node = isRemoteProject(p) ? p.node : ""
   return [node, running, all, running ? "" : whenLabel(p.last_active, t)].filter(Boolean).join(" · ")
 }

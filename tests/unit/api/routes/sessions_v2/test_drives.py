@@ -173,17 +173,19 @@ async def test_what_a_stranger_sees_and_who_may_make_one(two):
     body = {"kind": "generic", "title": "t", "spec": {"instruction": "x"}}
     url = f"/{two.here}/drives"
     two.app.state.auth_config = AuthConfig(multi_user="optional")
-    two.who = _user("admin", 42)
+    # Whoever is logged in has an engine of their own and is its operator.
+    two.who = _user("user", 42)
     made = await _json(two.http.post(url, json=body))
     assert made["created_by"] == "user:42"
     one = f"{url}/{made['drive_id']}"
+    await _json(two.http.post("/no-such-session/drives", json=body), 404)
     # Nobody logged in is the operator only on a server without accounts.
-    for two.who in (_user("user", 7), None):
-        await _json(two.http.post(url, json=body), 403)
-        for part in ("progress", "deliveries", "audit"):
-            await _json(two.http.get(f"{one}/{part}"), 403)
-        seen = await two.http.get(one)
-        assert seen.status_code == 403 or "spec" not in seen.json()
+    two.who = None
+    await _json(two.http.post(url, json=body), 403)
+    for part in ("progress", "deliveries", "audit"):
+        await _json(two.http.get(f"{one}/{part}"), 403)
+    seen = await two.http.get(one)
+    assert seen.status_code == 403 or "spec" not in seen.json()
 
 
 async def test_a_session_without_drives_has_none(two):

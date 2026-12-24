@@ -457,7 +457,9 @@ worker's `_ensure_store_meta`
 (`src/kohakuterrarium/laboratory/adapters/_worker_session.py`)
 captures the full `AgentConfig` via `pack_agent_config` and stores it
 under `meta["config_snapshot"]`. The graph manifest of the session holds
-the same for every creature, and resume rebuilds from it. Only a session
+the same for every creature, and resume rebuilds from it. Both have marks where
+a key was ([Keys and passwords](../guides/sessions.md#keys-and-passwords-in-a-session)):
+another machine needs the config file or its own copy of the key. Only a session
 without a manifest uses `config_path` when the folder exists, and the
 snapshot otherwise (`session/resume/resume.py::_rebuild_agent`).
 
