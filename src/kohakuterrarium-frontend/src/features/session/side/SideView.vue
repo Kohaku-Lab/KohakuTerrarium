@@ -1,12 +1,12 @@
 <template>
-  <aside class="kt-v2-panel kt-v2-edge relative h-full shrink-0 flex flex-col border-l" :style="{ width: `${widthPct}%` }" data-test="v2-side">
+  <aside class="kt-v2-panel kt-v2-edge relative h-full shrink-0 flex flex-col border-l" :style="{ width: isPinnedWidget ? `${widgetPx}px` : `${widthPct}%`, maxWidth: `${MAX_PCT}%` }" data-test="v2-side">
     <div class="kt-v2-grip -left-[5px]" :class="{ 'is-dragging': dragging }" data-test="v2-side-grip" @pointerdown="startDrag" />
     <!-- The canvas draws its own header line. -->
     <header v-if="side.kind !== 'canvas'" class="kt-v2-line h-10 shrink-0 flex items-center gap-2 px-3 border-b text-xs font-medium text-warm-700 dark:text-warm-200">
       <span :class="icon" class="text-warm-500" />
       <span class="truncate">{{ title }}</span>
       <span class="flex-1" />
-      <button v-if="isPinnedWidget" class="i-carbon-popup text-warm-400 hover:text-warm-700 dark:hover:text-warm-200" :title="t('side.unpin')" @click="unpin" />
+      <button v-if="isPinnedWidget" class="i-carbon-pin-filled text-iolite dark:text-iolite-light hover:text-warm-700 dark:hover:text-warm-200" :title="t('side.unpin')" :aria-label="t('side.unpin')" data-test="v2-side-unpin" @click="unpin" />
       <button class="i-carbon-close text-warm-400 hover:text-warm-700 dark:hover:text-warm-200" :title="t('side.close')" data-test="v2-side-close" @click="ctx.closeSide()" />
     </header>
     <div class="flex-1 min-h-0 overflow-hidden">
@@ -30,13 +30,16 @@ import { readLocalPref, writeLocalPref } from "@/platform/prefs/uiPrefs"
 /**
  * The side view beside the chat column: a side content (canvas, file, sub-agent,
  * conversation peek, drive, terminal, creature's screen, graph) or a pinned widget, in a
- * frame resizable between 30% and 60% of the chat tab's width.
+ * frame resizable up to 60% of the chat tab's width, from 30%, or from the width of a
+ * narrow window for a pinned widget.
  */
 const props = defineProps({ side: { type: Object, required: true } })
 
 const MIN_PCT = 30
 const MAX_PCT = 60
 const WIDTH_KEY = "kt.v2.side.width"
+const MIN_WIDGET_PX = 272
+const WIDGET_WIDTH_KEY = "kt.v2.window.width"
 const ctx = useSessionV2()
 const t = useV2T()
 
@@ -62,6 +65,7 @@ const icon = computed(() => SIDE_ICONS[props.side.kind] || "i-carbon-side-panel-
 
 const clamp = (v) => Math.max(MIN_PCT, Math.min(MAX_PCT, v))
 const widthPct = ref(clamp(Number(readLocalPref(WIDTH_KEY)) || 42))
+const widgetPx = ref(Math.max(MIN_WIDGET_PX, Number(readLocalPref(WIDGET_WIDTH_KEY)) || 352))
 const dragging = ref(false)
 let stopDrag = () => {}
 
@@ -74,12 +78,16 @@ function startDrag(e) {
   dragging.value = true
   grip.setPointerCapture?.(e.pointerId)
   const rect = host.getBoundingClientRect()
+  const pinned = isPinnedWidget.value
   const onMove = (ev) => {
-    widthPct.value = clamp(((rect.right - ev.clientX) / rect.width) * 100)
+    const share = (rect.right - ev.clientX) / rect.width
+    if (pinned) widgetPx.value = Math.round(Math.max(MIN_WIDGET_PX, Math.min(MAX_PCT / 100, share) * host.offsetWidth))
+    else widthPct.value = clamp(share * 100)
   }
   const onUp = () => {
     dragging.value = false
-    writeLocalPref(WIDTH_KEY, String(Math.round(widthPct.value)))
+    if (pinned) writeLocalPref(WIDGET_WIDTH_KEY, String(widgetPx.value))
+    else writeLocalPref(WIDTH_KEY, String(Math.round(widthPct.value)))
     stopDrag()
   }
   stopDrag = () => {
