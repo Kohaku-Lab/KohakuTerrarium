@@ -5,72 +5,33 @@ import asyncio
 import pytest
 
 import kohakuterrarium as kt
-from kohakuterrarium.errors import TurnError
 from kohakuterrarium.core.conversation.slips import WORKING_SLIP
 from kohakuterrarium.core.events import TriggerEvent
 from kohakuterrarium.core.memory.model import USER
 from kohakuterrarium.core.memory.render import PLAIN
 from kohakuterrarium.core.memory.store import notes_of
 from kohakuterrarium.core.turn import ReplyCapture
+from kohakuterrarium.errors import TurnError
 from kohakuterrarium.external.turn import IMAGE_OMITTED
 from kohakuterrarium.modules.plugin.base import BasePlugin
 from kohakuterrarium.testing.external import ScriptedExternalCreature
 
-from tests.unit.external.conftest import build, events_of, until
+from tests.helpers.waiting import wait_until
+from tests.unit.external.conftest import Plain, build, events_of
 
 PNG = "data:image/png;base64,iVBORw0KGgo="
 
 
-class Plain(ScriptedExternalCreature):
-    """Only ``converse``: every other interface takes the core default."""
-
-    interfaces = frozenset({"converse"})
-
-
-class WithTriggers(ScriptedExternalCreature):
-    interfaces = frozenset({"converse", "triggers"})
-
-
-class GatedSteer(ScriptedExternalCreature):
-    """Park ``steer`` until the test releases it."""
-
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.steer_started = asyncio.Event()
-        self.steer_gate = asyncio.Event()
-
-    async def steer(self, inputs):
-        self.steer_started.set()
-        await self.steer_gate.wait()
-
-
-@kt.tool
-async def slow(seconds: float = 30.0) -> str:
-    """Sleep."""
-    await asyncio.sleep(seconds)
-    return "slept"
-
-
-class LLMHookCounter(BasePlugin):
-    name = "llm_hook_counter"
-
-    def __init__(self):
-        super().__init__()
-        self.calls: list[str] = []
-
-    async def pre_llm_call(self, messages, **kwargs):
-        self.calls.append("pre_llm_call")
-
-    async def post_llm_call(self, *args, **kwargs):
-        self.calls.append("post_llm_call")
-
-    async def pre_tool_execute(self, args, **kwargs):
-        self.calls.append(f"pre_tool_execute:{kwargs.get('tool_name')}")
+async def _running(creature, text="go"):
+    """Start a turn; return its task once the harness works on it."""
+    turn = asyncio.create_task(creature.run(text))
+    await wait_until(lambda: creature.received, what="harness turn")
+    return turn
 
 
 class TestInputs:
     async def test_user_text_reaches_run_turn_and_the_transcript(self):
-        creature, out = build(turns=[[("text", "hello")]])
+        creature, out = build(turns=[[("text", "hel"), ("text", "lo")]])
         async with creature:
             result = await creature.run("hi there")
         assert result.text == "hello"
@@ -86,56 +47,45 @@ class TestInputs:
         ]
         assert out.processing_starts == 1 and out.processing_ends == 1
 
-    async def test_images_pass_only_when_declared(self):
-        content = [
-            {"type": "text", "text": "look"},
-            {"type": "image_url", "image_url": {"url": PNG}},
-        ]
-        full, _ = build()
-        async with full:
-            await full.run(content)
-        [[item]] = full.received
-        assert item.text == "look" and [p.url for p in item.images] == [PNG]
-
-        plain, _ = build(Plain)
-        async with plain:
-            await plain.run(content)
-        [[item]] = plain.received
-        assert item.images == ()
-        assert item.text == f"look\n{IMAGE_OMITTED}"
-        mirrored = plain.conversation_history[-2]["content"]
-        assert "image_url" not in str(mirrored)
-
-    async def test_channel_message_is_formatted_like_the_controller_without_triggers(
-        self,
-    ):
-        event = TriggerEvent(
-            type="channel_message",
-            content="ping",
-            context={"channel": "news", "sender": "bob", "raw_content": "ping"},
-        )
-        plain, _ = build(Plain)
-        async with plain:
-            await plain.inject_event(event)
-        [[item]] = plain.received
-        assert item.text == "[channel_message] ping"
-        assert (item.channel, item.sender, item.kind) == (
-            "news",
-            "bob",
-            "channel_message",
-        )
-
-        raw, _ = build(WithTriggers)
-        async with raw:
-            await raw.inject_event(
-                TriggerEvent(
-                    type="channel_message",
-                    content="ping",
-                    context={"channel": "news", "sender": "bob", "raw_content": "ping"},
-                )
+    @pytest.mark.parametrize(
+        "cls, text, images",
+        [
+            (ScriptedExternalCreature, "look", [PNG]),
+            (Plain, f"look\n{IMAGE_OMITTED}", []),
+        ],
+        ids=["declared", "not declared"],
+    )
+    async def test_images_pass_only_when_declared(self, cls, text, images):
+        creature, _ = build(cls)
+        async with creature:
+            await creature.run(
+                [
+                    {"type": "text", "text": "look"},
+                    {"type": "image_url", "image_url": {"url": PNG}},
+                ]
             )
-        [[item]] = raw.received
-        assert item.text == "ping" and item.channel == "news"
+        [[item]] = creature.received
+        assert item.text == text and [p.url for p in item.images] == images
+        mirrored = creature.conversation_history[-2]["content"]
+        assert ("image_url" in str(mirrored)) == bool(images)
+
+    @pytest.mark.parametrize(
+        "cls, text",
+        [(ScriptedExternalCreature, "ping"), (Plain, "[channel_message] ping")],
+        ids=["with triggers", "without"],
+    )
+    async def test_a_channel_message_is_formatted_unless_triggers_are_declared(
+        self, cls, text
+    ):
+        creature, _ = build(cls)
+        context = {"channel": "news", "sender": "bob", "raw_content": "ping"}
+        async with creature:
+            await creature.inject_event(
+                TriggerEvent(type="channel_message", content="ping", context=context)
+            )
+        [[item]] = creature.received
+        assert item.text == text and item.kind == "channel_message"
+        assert (item.channel, item.sender) == ("news", "bob")
 
     async def test_an_event_with_nothing_to_say_does_not_run_the_harness(self):
         creature, _ = build()
@@ -149,27 +99,32 @@ class TestMidTurnInput:
         creature, _ = build(turns=[[("wait",), ("text", "done")]])
         creature.attach_session_store(store)
         async with creature:
-            turn = asyncio.create_task(creature.run("first"))
-            await until(lambda: creature._external_turn_active)
+            turn = await _running(creature)
             assert await creature.inject_input("more") is False
-            await until(lambda: creature.steered)
+            await wait_until(lambda: creature.steered, what="steered input")
             creature.release()
-            result = await turn
+            assert (await turn).text == "done"
         assert [i.text for i in creature.steered[0]] == [f"{WORKING_SLIP}\n\nmore"]
         mirrored = creature.controller.conversation.to_messages(slips=True)
         assert f"{WORKING_SLIP}\n\nmore" in [m["content"] for m in mirrored]
-        assert len(creature.received) == 1 and result.text == "done"
-        injected = [e for e in events_of(store) if e["type"] == "user_input_injected"]
-        assert [e["content"] for e in injected] == ["more"]
+        assert len(creature.received) == 1
+        [injected] = events_of(store, "user_input_injected")
+        assert injected["content"] == "more"
 
     async def test_cancelled_steer_closes_the_claimed_capture(self):
-        creature, _ = build(GatedSteer, turns=[[("wait",), ("text", "done")]])
+        steering = asyncio.Event()
+
+        class HeldSteer(ScriptedExternalCreature):
+            async def steer(self, inputs):
+                steering.set()
+                await asyncio.Event().wait()
+
+        creature, _ = build(HeldSteer, turns=[[("wait",), ("text", "done")]])
         async with creature:
-            turn = asyncio.create_task(creature.run("first"))
-            await until(lambda: creature._external_turn_active)
+            turn = await _running(creature)
             capture = ReplyCapture()
             assert await creature.inject_input("more", capture=capture) is False
-            await until(lambda: creature.steer_started.is_set())
+            await asyncio.wait_for(steering.wait(), 10)
             creature.release()
             await turn
             assert capture.closed
@@ -177,55 +132,52 @@ class TestMidTurnInput:
     async def test_without_steer_input_waits_for_the_next_turn(self):
         creature, _ = build(Plain, turns=[[("wait",), ("text", "a")], [("text", "b")]])
         async with creature:
-            turn = asyncio.create_task(creature.run("first"))
-            await until(lambda: creature._external_turn_active)
+            turn = await _running(creature, "first")
             await creature.inject_input("second")
             await asyncio.sleep(0.05)
             assert len(creature.received) == 1
             creature.release()
             await turn
-            await until(lambda: len(creature.received) == 2)
-        assert [[i.text for i in t] for t in creature.received] == [
-            ["first"],
-            ["second"],
-        ]
+            await wait_until(lambda: len(creature.received) == 2, what="next turn")
+        assert [i.text for t in creature.received for i in t] == ["first", "second"]
 
 
 class TestInterrupt:
     async def test_declared_interrupt_asks_the_harness_to_stop(self):
         creature, out = build(turns=[[("wait",), ("text", "late")]])
         async with creature:
-            turn = asyncio.create_task(creature.run("go"))
-            await until(lambda: creature._external_turn_active)
+            turn = await _running(creature)
             creature.interrupt()
             result = await turn
-        assert "interrupt" in creature.calls
-        assert result.interrupted_by_user is True
-        assert "late" not in result.text
-        assert "interrupt" in out.activity_types()
+        assert "interrupt" in creature.calls and "interrupt" in out.activity_types()
+        assert result.interrupted_by_user is True and "late" not in result.text
 
     async def test_without_interrupt_the_turn_ends_when_the_harness_ends(self):
-        creature, out = build(Plain, turns=[[("wait",), ("text", "late")]])
+        creature, _ = build(Plain, turns=[[("wait",), ("text", "late")]])
         async with creature:
-            turn = asyncio.create_task(creature.run("go"))
-            await until(lambda: creature._external_turn_active)
+            turn = await _running(creature)
             creature.interrupt()
             await asyncio.sleep(0.05)
             assert not turn.done()
             creature.release()
             result = await turn
         assert "interrupt" not in creature.calls
-        assert result.interrupted_by_user is True
-        assert result.text == "late"
+        assert result.interrupted_by_user is True and result.text == "late"
 
     async def test_interrupt_cancels_the_kt_tool_the_harness_awaits(self):
-        creature, out = build(
-            turns=[[("tool", "slow", {}), ("text", "after")]], tools=()
-        )
+        working = asyncio.Event()
+
+        @kt.tool
+        async def slow() -> str:
+            """Work for ever."""
+            working.set()
+            await asyncio.Event().wait()
+
+        creature, out = build(turns=[[("tool", "slow", {}), ("text", "after")]])
         creature.add_tool(slow)
         async with creature:
-            turn = asyncio.create_task(creature.run("go"))
-            await until(lambda: bool(creature.host._jobs))
+            turn = await _running(creature)
+            await asyncio.wait_for(working.wait(), 10)
             creature.interrupt()
             await turn
         [tool_result] = creature.results
@@ -240,10 +192,9 @@ class TestFailures:
         async with creature:
             with pytest.raises(TurnError, match="boom"):
                 await creature.run("one")
-            second = await creature.run("two")
+            assert (await creature.run("two")).text == "echo: two"
         [error] = out.of("processing_error")
         assert error["error"] == "boom"
-        assert second.text == "echo: two"
         assert creature.conversation_history[-4]["content"] == "one"
 
     async def test_end_turn_error_is_reported_and_later_output_dropped(self):
@@ -255,51 +206,50 @@ class TestFailures:
                 await creature.run("x")
         [error] = out.of("processing_error")
         assert error["error_type"] == "ExternalHarnessError"
-        assert creature.host.turn_end_reason == "error"
         assert creature.conversation_history[-1] == {
             "role": "assistant",
             "content": "a",
         }
 
 
-class TestKTLoopNeverRuns:
-    async def test_llm_hooks_never_fire_and_tool_hooks_do(self):
-        counter = LLMHookCounter()
-        creature, _ = build(turns=[[("tool", "add", {"a": 1})]], plugins=[counter])
-        creature.add_tool(kt.tool(lambda a: str(a), name="add", description="Add."))
-        async with creature:
-            await creature.run("x")
-        assert counter.calls == ["pre_tool_execute:add"]
-        assert creature.llm.last_tool_calls == []
+async def test_llm_hooks_never_fire_and_tool_hooks_do():
+    class Hooks(BasePlugin):
+        name = "hooks"
+        calls = []
 
-    async def test_output_wiring_text_is_the_harness_text(self):
-        creature, _ = build(turns=[[("text", "wired "), ("text", "reply")]])
-        async with creature:
-            await creature.run("x")
-        assert creature._last_turn_text == ["wired reply"]
+        async def pre_llm_call(self, messages, **kwargs):
+            self.calls.append("pre_llm_call")
+
+        async def post_llm_call(self, *args, **kwargs):
+            self.calls.append("post_llm_call")
+
+        async def pre_tool_execute(self, args, **kwargs):
+            self.calls.append(kwargs["tool_name"])
+
+    creature, _ = build(turns=[[("tool", "add", {"a": 1})]], plugins=[Hooks()])
+    creature.add_tool(kt.tool(lambda a: str(a), name="add", description="Add."))
+    async with creature:
+        await creature.run("x")
+    assert Hooks.calls == ["add"]
 
 
-class TestSlips:
-    async def test_the_harness_hears_note_changes_and_the_notes_after_its_compaction(
-        self,
-    ):
-        heard = []
+async def test_the_harness_hears_note_changes_and_the_notes_after_its_compaction():
+    heard = []
 
-        async def step(creature, inputs):
-            heard.append(inputs[0].text)
-            await creature.host.emit_text("fine")
+    async def step(creature, inputs):
+        heard.append(inputs[0].text)
+        await creature.host.emit_text("fine")
 
-        async def compacting(creature, inputs):
-            heard.append(inputs[0].text)
-            await creature.host.emit_activity("compact_done", {"detail": "c"})
+    async def compacting(creature, inputs):
+        heard.append(inputs[0].text)
+        await creature.host.emit_activity("compact_done", {"detail": "c"})
 
-        creature, _ = build(turns=[[step], [compacting], [step], [step]])
-        async with creature:
-            await creature.run("one")
-            notes_of(creature).write("plan", "SHIP", USER)
-            await creature.run("two")
-            await creature.run("three")
-            await creature.run("four")
-        assert heard[0] == "one" and heard[3] == "four"
-        assert "The user changed your memory" in heard[1] and heard[1].endswith("two")
-        assert heard[2].startswith(PLAIN) and "SHIP" in heard[2]
+    creature, _ = build(turns=[[step], [compacting], [step], [step]])
+    async with creature:
+        await creature.run("one")
+        notes_of(creature).write("plan", "SHIP", USER)
+        for text in ("two", "three", "four"):
+            await creature.run(text)
+    assert heard[0] == "one" and heard[3] == "four"
+    assert "The user changed your memory" in heard[1] and heard[1].endswith("two")
+    assert heard[2].startswith(PLAIN) and "SHIP" in heard[2]

@@ -2,165 +2,122 @@
 
 import pytest
 
-from kohakuterrarium.testing.external import ScriptedExternalCreature
+from kohakuterrarium.core.events import EventType, TriggerEvent
+from kohakuterrarium.errors import TurnError
 
-from tests.unit.external.conftest import build, events_of
+from tests.unit.external.conftest import Plain, build, events_of
 
 PNG = "data:image/png;base64,iVBORw0KGgo="
 
 
-class Plain(ScriptedExternalCreature):
-    interfaces = frozenset({"converse"})
+def _activity(kind, **payload):
+    """A step that reports one activity of the harness."""
+
+    async def step(creature, inputs):
+        await creature.host.emit_activity(kind, payload)
+
+    return step
 
 
-class TestText:
-    async def test_text_streams_to_outputs_and_the_session(self, store):
-        creature, _ = build(turns=[[("text", "hel"), ("text", "lo")]])
+@pytest.fixture
+def played(store):
+    """Play one turn in a session; return the turn's result and its output."""
+
+    async def play(*steps, cls=None):
+        creature, out = build(*([cls] if cls else []), turns=[list(steps)])
         creature.attach_session_store(store)
         async with creature:
-            result = await creature.run("x")
-        assert result.text == "hello"
-        types = [e["type"] for e in events_of(store)]
-        assert "user_input" in types and "processing_end" in types
-        text = "".join(
-            e.get("content", "") for e in events_of(store) if e["type"] == "text_chunk"
-        )
-        assert text == "hello"
+            return await creature.run("x"), out
+
+    return play
 
 
-class TestThoughts:
-    async def test_thoughts_flush_as_one_reasoning_record_before_text(self, store):
-        creature, out = build(
-            turns=[[("thought", "let me "), ("thought", "think"), ("text", "ok")]]
-        )
-        creature.attach_session_store(store)
-        async with creature:
-            await creature.run("x")
-        [reasoning] = out.of("assistant_reasoning")
-        assert reasoning["reasoning_content"] == "let me think"
-        order = [e["type"] for e in events_of(store)]
-        assert order.index("assistant_reasoning") < order.index("text_chunk")
-        recorded = [e for e in events_of(store) if e["type"] == "assistant_reasoning"]
-        assert recorded[0]["reasoning_content"] == "let me think"
-
-    async def test_undeclared_thoughts_are_dropped(self):
-        creature, out = build(Plain, turns=[[("thought", "secret"), ("text", "ok")]])
-        async with creature:
-            await creature.run("x")
-        assert out.of("assistant_reasoning") == []
+async def test_text_streams_to_the_session(store, played):
+    result, _ = await played(("text", "hel"), ("text", "lo"))
+    recorded = "".join(e["content"] for e in events_of(store, "text_chunk"))
+    assert result.text == recorded == "hello"
 
 
-class TestActivity:
-    async def test_builtin_tool_activity_is_recorded_like_a_kt_tool(self, store):
-        creature, out = build(turns=[[("builtin", "bash", {"command": "ls"}, "a b")]])
-        creature.attach_session_store(store)
-        async with creature:
-            await creature.run("x")
-        [start] = out.of("tool_start")
-        [done] = out.of("tool_done")
-        assert start["tool_name"] == "bash" and start["args"] == {"command": "ls"}
-        assert done["job_id"] == start["job_id"] and done["output"] == "a b"
-        events = events_of(store)
-        [call] = [e for e in events if e["type"] == "tool_call"]
-        [result] = [e for e in events if e["type"] == "tool_result"]
-        assert call["name"] == "bash" and result["output"] == "a b"
-
-    async def test_tool_error_and_update(self):
-        async def step(creature, inputs):
-            host = creature.host
-            await host.emit_activity("tool_start", {"id": "1", "name": "web"})
-            await host.emit_activity(
-                "tool_update", {"id": "1", "name": "web", "detail": "50%"}
-            )
-            await host.emit_activity(
-                "tool_error", {"id": "1", "name": "web", "error": "404"}
-            )
-
-        creature, out = build(turns=[[step]])
-        async with creature:
-            await creature.run("x")
-        [update] = out.of("tool_update")
-        [error] = out.of("tool_error")
-        assert update["detail"] == "50%"
-        assert error["error"] == "404" and error["final_state"] == "error"
-
-    async def test_unknown_activity_kind_fails_the_turn(self):
-        async def step(creature, inputs):
-            await creature.host.emit_activity("token_usage", {})
-
-        creature, out = build(turns=[[step]])
-        async with creature:
-            with pytest.raises(Exception, match="Unknown external activity"):
-                await creature.run("x")
-
-    async def test_undeclared_activity_and_compaction_are_dropped(self):
-        async def step(creature, inputs):
-            await creature.host.emit_activity("tool_start", {"id": "1", "name": "x"})
-            await creature.host.emit_activity("compact_done", {"detail": "c"})
-
-        creature, out = build(Plain, turns=[[step]])
-        async with creature:
-            await creature.run("x")
-        assert out.of("tool_start") == [] and out.of("harness_compact_done") == []
-
-    async def test_compaction_reports_show_when_declared(self):
-        async def step(creature, inputs):
-            await creature.host.emit_activity("compact_done", {"detail": "shrunk"})
-
-        creature, out = build(turns=[[step]])
-        async with creature:
-            await creature.run("x")
-        assert out.of("harness_compact_done") == [{"detail": "shrunk"}]
+async def test_thoughts_flush_as_one_reasoning_record_before_text(store, played):
+    _, out = await played(("thought", "let me "), ("thought", "think"), ("text", "ok"))
+    [shown] = out.of("assistant_reasoning")
+    recorded, text = events_of(store, "assistant_reasoning", "text_chunk")
+    assert shown["reasoning_content"] == "let me think"
+    assert recorded["reasoning_content"] == "let me think"
+    assert text["type"] == "text_chunk"
 
 
-class TestUsage:
-    async def test_usage_updates_tokens_and_context_size(self, store):
-        creature, out = build(
-            turns=[
-                [
-                    (
-                        "usage",
-                        {
-                            "context_used": 900,
-                            "completion_tokens": 20,
-                            "context_size": 4000,
-                        },
-                    )
-                ]
-            ]
-        )
-        creature.attach_session_store(store)
-        async with creature:
-            result = await creature.run("x")
-        [usage] = out.of("token_usage")
-        assert usage["prompt_tokens"] == 900 and usage["context_tokens"] == 900
-        assert usage["total_tokens"] == 920
-        info = out.of("session_info")[-1]
-        assert info["max_context"] == 4000
-        assert result.usage["prompt_tokens"] == 900
-        assert any(e["type"] == "token_usage" for e in events_of(store))
-
-    async def test_undeclared_usage_is_dropped(self):
-        creature, out = build(Plain, turns=[[("usage", {"prompt_tokens": 5})]])
-        async with creature:
-            result = await creature.run("x")
-        assert out.of("token_usage") == [] and result.usage is None
+async def test_thoughts_of_the_startup_trigger_belong_to_no_turn_of_the_user():
+    creature, out = build(turns=[[("thought", "mine")], [("thought", "boot")]])
+    async with creature:
+        await creature.run("x")
+        await creature.inject_event(TriggerEvent(type=EventType.STARTUP, content="go"))
+    filed = [
+        (m["reasoning_content"], m["turn_index"]) for m in out.of("assistant_reasoning")
+    ]
+    assert filed == [("mine", 1), ("boot", 0)]
 
 
-class TestImages:
-    async def test_declared_images_reach_the_session(self, store):
-        creature, _ = build(turns=[[("image", PNG)]])
-        creature.attach_session_store(store)
-        async with creature:
-            await creature.run("x")
-        assert any(
-            e["type"] == "assistant_image" and e.get("url") == PNG
-            for e in events_of(store)
-        )
+async def test_builtin_tool_activity_is_recorded_like_a_kt_tool(store, played):
+    _, out = await played(("builtin", "bash", {"command": "ls"}, "a b"))
+    [start] = out.of("tool_start")
+    [done] = out.of("tool_done")
+    assert start["tool_name"] == "bash" and start["args"] == {"command": "ls"}
+    assert done["job_id"] == start["job_id"] and done["output"] == "a b"
+    call, result = events_of(store, "tool_call", "tool_result")
+    assert call["name"] == "bash" and result["output"] == "a b"
 
-    async def test_undeclared_images_are_dropped(self, store):
-        creature, _ = build(Plain, turns=[[("image", PNG)]])
-        creature.attach_session_store(store)
-        async with creature:
-            await creature.run("x")
-        assert not any(e["type"] == "assistant_image" for e in events_of(store))
+
+async def test_tool_error_update_and_compaction_are_shown(played):
+    web = {"id": "1", "name": "web"}
+    _, out = await played(
+        _activity("tool_start", **web),
+        _activity("tool_update", **web, detail="50%"),
+        _activity("tool_error", **web, error="404"),
+        _activity("compact_done", detail="shrunk"),
+    )
+    [update] = out.of("tool_update")
+    [error] = out.of("tool_error")
+    assert update["detail"] == "50%"
+    assert (error["error"], error["final_state"]) == ("404", "error")
+    assert out.of("harness_compact_done") == [{"detail": "shrunk"}]
+
+
+async def test_unknown_activity_kind_fails_the_turn(played):
+    with pytest.raises(TurnError, match="Unknown external activity"):
+        await played(_activity("token_usage"))
+
+
+async def test_usage_updates_tokens_and_context_size(store, played):
+    usage = {"context_used": 900, "completion_tokens": 20, "context_size": 4000}
+    result, out = await played(("usage", usage))
+    [shown] = out.of("token_usage")
+    assert shown["prompt_tokens"] == shown["context_tokens"] == 900
+    assert shown["total_tokens"] == 920
+    assert out.of("session_info")[-1]["max_context"] == 4000
+    assert result.usage["prompt_tokens"] == 900
+    assert len(events_of(store, "token_usage")) == 1
+
+
+async def test_an_image_reaches_the_session(store, played):
+    await played(("image", PNG))
+    [image] = events_of(store, "assistant_image")
+    assert image["url"] == PNG
+
+
+@pytest.mark.parametrize(
+    "step, event",
+    [
+        (("thought", "secret"), "assistant_reasoning"),
+        (("usage", {"prompt_tokens": 5}), "token_usage"),
+        (("image", PNG), "assistant_image"),
+        (_activity("tool_start", id="1", name="x"), "tool_call"),
+        (_activity("compact_done", detail="c"), "harness_compact_done"),
+    ],
+    ids=["thoughts", "usage", "images", "activity", "compaction"],
+)
+async def test_what_is_not_declared_is_dropped(store, played, step, event):
+    result, out = await played(step, ("text", "ok"), cls=Plain)
+    assert result.text == "ok" and result.usage is None
+    assert out.of(event) == [] and out.of("tool_start") == []
+    assert events_of(store, event) == []

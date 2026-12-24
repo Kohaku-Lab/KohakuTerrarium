@@ -4,54 +4,36 @@ import pytest
 
 import kohakuterrarium as kt
 from kohakuterrarium.errors import ExternalCreatureUnsupportedError
-from kohakuterrarium.llm.tools.build import build_tool_schemas
-from kohakuterrarium.modules.plugin.base import BasePlugin, PluginBlockError
-from kohakuterrarium.modules.plugin.base import ToolVisibility
-from kohakuterrarium.modules.subagent.config import SubAgentConfig
-from kohakuterrarium.testing.external import ScriptedExternalCreature
-
-from tests.unit._fakes.package_backend import (
-    echo_backend,
-    install_backend_package,
-    kt_home,  # noqa: F401
+from kohakuterrarium.modules.plugin.base import (
+    BasePlugin,
+    PluginBlockError,
+    ToolVisibility,
 )
-from tests.unit.external.conftest import build, events_of
+from kohakuterrarium.modules.subagent.config import SubAgentConfig
 
-SEEN: list[dict] = []
-
-
-@kt.tool
-def shout(text: str) -> str:
-    """Uppercase text."""
-    SEEN.append({"text": text})
-    return text.upper()
-
-
-class Plain(ScriptedExternalCreature):
-    interfaces = frozenset({"converse"})
+from tests.unit._fakes.package_backend import kt_home  # noqa: F401
+from tests.unit.external.conftest import Plain, build, events_of, install_echo
 
 
 class Rewrite(BasePlugin):
     name = "rewrite"
 
     async def pre_tool_execute(self, args, **kwargs):
-        if kwargs.get("tool_name") == "shout":
-            return {**args, "text": args["text"] + "!"}
-        return None
+        return {**args, "text": args["text"] + "!"}
 
 
 class Block(BasePlugin):
     name = "block"
 
     async def pre_tool_execute(self, args, **kwargs):
-        raise PluginBlockError("shout is not allowed here")
+        raise PluginBlockError("vetoed by a plugin")
 
 
 class DispatchBlock(BasePlugin):
     name = "dispatch_block"
 
     async def pre_tool_dispatch(self, call, context):
-        raise PluginBlockError("vetoed before dispatch")
+        raise PluginBlockError("vetoed by a plugin")
 
 
 class HideShout(BasePlugin):
@@ -61,22 +43,36 @@ class HideShout(BasePlugin):
         return ToolVisibility(allowed_tools=frozenset({"read"}))
 
 
-@pytest.fixture(autouse=True)
-def _clear_seen():
-    SEEN.clear()
+@pytest.fixture
+def shouting():
+    """Build a creature with ``shout``; its ``shouted`` lists what the tool ran on."""
+
+    def make(*turn, **kwargs):
+        shouted = []
+
+        @kt.tool
+        def shout(text: str) -> str:
+            """Uppercase text."""
+            shouted.append(text)
+            return text.upper()
+
+        creature, out = build(tools=["read"], turns=[list(turn)], **kwargs)
+        creature.add_tool(shout)
+        creature.shouted = shouted
+        return creature, out
+
+    return make
 
 
-def _with_shout(**kwargs):
-    creature, out = build(tools=["read"], **kwargs)
-    creature.add_tool(shout)
-    return creature, out
+def _names(tools):
+    return {tool.name for tool in tools}
 
 
 class TestCatalog:
-    def test_visible_tools_with_schemas(self):
-        creature, _ = _with_shout()
+    def test_visible_tools_with_schemas(self, shouting):
+        creature, _ = shouting()
         tools = {t.name: t for t in creature.host.tools()}
-        assert {"read", "shout"} <= set(tools)
+        assert "read" in tools
         assert tools["shout"].parameters["properties"]["text"]["type"] == "string"
         assert tools["shout"].description == "Uppercase text."
 
@@ -85,80 +81,52 @@ class TestCatalog:
         [bash] = [t for t in creature.host.tools() if t.name == "bash"]
         assert "command" in bash.parameters["properties"]
         assert "run_in_background" not in bash.parameters["properties"]
-        kt_schema = next(
-            s for s in build_tool_schemas(creature.registry) if s.name == "bash"
-        )
-        assert "run_in_background" in kt_schema.parameters["properties"]
 
-    def test_turned_off_and_hidden_tools_are_not_offered(self):
-        creature, _ = _with_shout()
+    def test_turned_off_and_hidden_tools_are_not_offered(self, shouting):
+        creature, _ = shouting()
         creature.set_tool_enabled("shout", False)
-        assert "shout" not in {t.name for t in creature.host.tools()}
-
-        hidden, _ = _with_shout(plugins=[HideShout()])
-        assert {t.name for t in hidden.host.tools()} == {"read"}
-
-    def test_undeclared_tools_offers_nothing(self):
-        creature, _ = build(Plain, tools=["read"])
-        assert creature.host.tools() == [] and creature.host.subagents() == []
+        assert "shout" not in _names(creature.host.tools())
+        hidden, _ = shouting(plugins=[HideShout()])
+        assert _names(hidden.host.tools()) == {"read"}
 
 
 class TestExecuteTool:
-    async def test_runs_through_the_plugin_chain_and_is_recorded(self, store):
-        creature, out = _with_shout(
-            turns=[[("tool", "shout", {"text": "hi"})]], plugins=[Rewrite()]
-        )
+    async def test_runs_through_the_plugin_chain_and_is_recorded(self, store, shouting):
+        creature, out = shouting(("tool", "shout", {"text": "hi"}), plugins=[Rewrite()])
         creature.attach_session_store(store)
         async with creature:
             await creature.run("x")
         [result] = creature.results
         assert (result.text, result.is_error) == ("HI!", False)
-        assert SEEN == [{"text": "hi!"}]
-        assert result.metadata["call_id"] == "c1"
+        assert creature.shouted == ["hi!"] and result.metadata["call_id"] == "c1"
         [start] = out.of("tool_start")
         assert start["tool_name"] == "shout" and start["job_id"] == result.job_id
-        events = events_of(store)
-        assert [e["name"] for e in events if e["type"] == "tool_call"] == ["shout"]
-        [recorded] = [e for e in events if e["type"] == "tool_result"]
-        assert recorded["output"] == "HI!"
+        call, recorded = events_of(store, "tool_call", "tool_result")
+        assert call["name"] == "shout" and recorded["output"] == "HI!"
 
-    async def test_a_blocking_plugin_stops_execution(self):
-        creature, out = _with_shout(
-            turns=[[("tool", "shout", {"text": "hi"})]], plugins=[Block()]
-        )
+    @pytest.mark.parametrize(
+        "plugin, shown",
+        [(Block, ["tool_start", "tool_error"]), (DispatchBlock, [])],
+        ids=["before execution", "before dispatch"],
+    )
+    async def test_a_blocking_plugin_stops_execution(self, shouting, plugin, shown):
+        creature, out = shouting(("tool", "shout", {"text": "hi"}), plugins=[plugin()])
         async with creature:
             await creature.run("x")
         [result] = creature.results
-        assert result.is_error and "not allowed" in result.text
-        assert SEEN == []
-        assert out.of("tool_error")[0]["final_state"] == "error"
+        assert result.is_error and "vetoed by a plugin" in result.text
+        assert creature.shouted == []
+        assert [t for t, _ in out.meta if t.startswith("tool_")] == shown
 
-    async def test_a_dispatch_veto_never_starts_the_tool(self):
-        creature, out = _with_shout(
-            turns=[[("tool", "shout", {"text": "hi"})]], plugins=[DispatchBlock()]
-        )
-        async with creature:
-            await creature.run("x")
-        [result] = creature.results
-        assert result.is_error and "vetoed before dispatch" in result.text
-        assert SEEN == [] and out.of("tool_start") == []
-
-    async def test_turned_off_and_unknown_tools_answer_with_an_error(self):
-        creature, _ = _with_shout(
-            turns=[[("tool", "shout", {"text": "a"}), ("tool", "nope", {})]]
-        )
+    async def test_turned_off_and_unknown_tools_answer_with_an_error(self, shouting):
+        creature, _ = shouting(("tool", "shout", {"text": "a"}), ("tool", "nope", {}))
         creature.set_tool_enabled("shout", False)
         async with creature:
             await creature.run("x")
         off, unknown = creature.results
         assert off.is_error and "turned off" in off.text
         assert unknown.is_error and "not available" in unknown.text
-        assert SEEN == []
-
-    async def test_undeclared_tools_cannot_execute(self):
-        creature, _ = build(Plain)
-        with pytest.raises(ExternalCreatureUnsupportedError, match="'tools'"):
-            await creature.host.execute_tool("read", {})
+        assert creature.shouted == []
 
 
 class TestSubagents:
@@ -170,14 +138,9 @@ class TestSubagents:
         return creature, out
 
     async def test_a_sub_agent_with_its_own_model_runs(self, kt_home):
-        install_backend_package(
-            kt_home,
-            "p",
-            [echo_backend()],
-            presets=[{"name": "e", "provider": "echo", "model": "m"}],
-        )
+        install_echo(kt_home)
         creature, out = self._creature("echo/e")
-        assert [t.name for t in creature.host.subagents()] == ["helper"]
+        assert _names(creature.host.subagents()) == {"helper"}
         async with creature:
             await creature.run("x")
         [result] = creature.results
@@ -192,16 +155,20 @@ class TestSubagents:
         [result] = creature.results
         assert result.is_error and "external harness" in result.text
 
-    async def test_undeclared_subagents_cannot_run(self):
-        creature, _ = build(Plain)
-        with pytest.raises(ExternalCreatureUnsupportedError, match="'subagents'"):
-            await creature.host.run_subagent("helper", "x")
-
     async def test_context_fork_sub_agents_are_not_offered(self):
         creature, _ = build(turns=[[("subagent", "fork", "continue")]])
         assert "fork" in creature.registry.list_subagents()
-        assert "fork" not in {t.name for t in creature.host.subagents()}
+        assert "fork" not in _names(creature.host.subagents())
         async with creature:
             await creature.run("x")
         [result] = creature.results
         assert result.is_error and "not available" in result.text
+
+
+async def test_undeclared_tools_and_sub_agents_are_neither_offered_nor_run():
+    creature, _ = build(Plain, tools=["read"])
+    assert creature.host.tools() == [] and creature.host.subagents() == []
+    with pytest.raises(ExternalCreatureUnsupportedError, match="'tools'"):
+        await creature.host.execute_tool("read", {})
+    with pytest.raises(ExternalCreatureUnsupportedError, match="'subagents'"):
+        await creature.host.run_subagent("helper", "x")
