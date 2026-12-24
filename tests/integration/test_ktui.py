@@ -2636,6 +2636,17 @@ class TestKtuiWorkflow:
         await _until(lambda: "> @bob are you there" in screen(), "it in the input box")
         await _until(lambda: len(shell.entries) == 1, "bob left")
         app.inject({"key": "ctrl+u"})
+        added = await session.engine.add_creature(bob, name="bob")
+        replacement = added.creature_id
+        assert replacement != gone
+        await _until(lambda: replacement in shell.entries, "a new bob joined")
+        await _type(app, "/focus bob")
+        await _until(lambda: shell.focus_id == replacement, "the new bob is shown")
+        assert said() == [] and replies() == []
+        events = await session.history(shell.focused.creature)
+        assert not any(e["type"] == "user_input" for e in events)
+        await session.engine.remove_creature(replacement)
+        await _until(lambda: shell.focus_id == focus.creature_id, "alice is shown")
         # the server logs into this process too: its lines would fill the log page
         shell.chrome.logs.lines.clear()
         await _type(app, "here again")

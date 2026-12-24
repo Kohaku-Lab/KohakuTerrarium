@@ -182,6 +182,16 @@ function setupPearlStore(scope) {
       await Promise.all(alone)
     }
 
+    function forget(name) {
+      requests.set(name, (requests.get(name) || 0) + 1)
+      delete lists.value[name]
+      if (
+        activeKey.value === draftKey(name) ||
+        (activeKey.value.startsWith("pearl:") && parsePearlKey(activeKey.value).creature === name)
+      )
+        select("")
+    }
+
     /** Forget creatures that left the session. */
     function keepOnly(names) {
       const kept = Object.entries(lists.value).filter(([name]) => names.includes(name))
@@ -336,6 +346,7 @@ function setupPearlStore(scope) {
       recorded,
       load,
       loadSession,
+      forget,
       keepOnly,
       select,
       setOpen,

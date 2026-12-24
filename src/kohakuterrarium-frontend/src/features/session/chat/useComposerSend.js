@@ -68,9 +68,14 @@ export function useComposerSend({
   })
 
   const instanceKey = () => instance.value?.id || chat._instanceId || ""
+  const ownerKey = () => chat.creatureIdsByTab[tabKey.value] || ""
   const draftKey = () => draftKeyFor(instanceKey(), tabKey.value)
   // What was typed while the session was still loading goes on in the conversation that opens.
-  function restoreDraft([key, session], [before, sessionBefore] = []) {
+  function restoreDraft([key, session, owner], [before, sessionBefore, oldOwner] = []) {
+    if (oldOwner && owner !== oldOwner && session === sessionBefore) {
+      composerRevision.value++
+      attachments.value = []
+    }
     const early = !before && (!sessionBefore || sessionBefore === session) ? inputText.value : ""
     const saved = (key && readLocalPref(key)) || ""
     inputText.value = saved && early ? `${saved}\n${early}` : saved || early
@@ -86,7 +91,7 @@ export function useComposerSend({
     composerRevision.value += 1
     persistDraft()
   }
-  watch([draftKey, instanceKey], restoreDraft, { immediate: true })
+  watch([draftKey, instanceKey, ownerKey], restoreDraft, { immediate: true })
   // At once, so that text never lands in the draft of a conversation that opens in the same moment.
   watch(inputText, persistDraft, { flush: "sync" })
 

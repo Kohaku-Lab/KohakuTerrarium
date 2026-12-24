@@ -920,6 +920,84 @@ def test_a_person_works_in_the_page(tmp_path, browser):
     assert errors == []
 
 
+def test_an_open_chat_follows_a_replacement_with_the_same_name(tmp_path, browser):
+    kt = Kt(
+        tmp_path / "home",
+        [
+            {"match": "before removal", "response": "first reply"},
+            {"match": "fresh question", "response": "second reply"},
+        ],
+    )
+    config = tmp_path / "alice"
+    config.mkdir()
+    (config / "config.yaml").write_text(
+        "name: alice\nsystem_prompt: You help.\ninput: {type: none}\n", encoding="utf-8"
+    )
+    team = tmp_path / "team"
+    team.mkdir()
+    (team / "terrarium.yaml").write_text(
+        "terrarium:\n  name: team\n  creatures:\n    - {name: host}\n    - {name: bob}\n",
+        encoding="utf-8",
+    )
+    with kt.serve() as server:
+        made = server.post(
+            "/api/sessions/active/terrariums", {"config_path": str(team)}
+        )
+        sid = made["terrarium_id"]
+        members = f"/api/sessions/active/{sid}/creatures"
+        add = {"name": "alice", "config_path": str(config)}
+        first = server.post(members, add)["creature_id"]
+        base = f"/api/sessions/{sid}/creatures/{first}"
+        server.http.put(
+            f"{base}/memory", json={"name": "project", "text": "old note"}
+        ).raise_for_status()
+        server.post(
+            f"{base}/pearls",
+            {"kind": "doc", "title": "old document", "content": "old content"},
+        )
+        page = browser.new_page(viewport={"width": 1440, "height": 900}, locale="en-US")
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.goto(server.url)
+        page.locator("[data-test=rail-nav-lab]").click()
+        page.locator(f"[data-test=lab-tile-{sid}] [data-test=lab-tile-open]").click()
+        alice = page.locator("[data-test=switch-alice]")
+        alice.click(timeout=SHOWN)
+        composer = page.locator("textarea:visible").last
+        send = page.get_by_role("button", name="Send message", exact=True)
+        composer.fill("before removal")
+        send.click()
+        page.get_by_text("first reply", exact=True).wait_for(timeout=SHOWN)
+        composer.fill("private draft")
+        canvas = page.locator("[data-test=v2-dock-canvas]")
+        canvas.wait_for(timeout=SHOWN)
+        page.locator("[data-test=v2-dock-more]").click()
+        page.locator("[data-test=v2-more-scratchpad]").click()
+        note = page.get_by_text("old note", exact=True)
+        note.wait_for(timeout=SHOWN)
+        add_note = page.locator("[data-test=memory-add]")
+        assert add_note.is_visible()
+
+        server.http.delete(f"{members}/{first}").raise_for_status()
+        alice.wait_for(state="detached", timeout=SHOWN)
+        assert not add_note.is_visible()
+        second = server.post(members, add)["creature_id"]
+        assert second != first
+        alice.click(timeout=SHOWN)
+        add_note.wait_for(timeout=SHOWN)
+        assert composer.input_value() == ""
+        assert not note.is_visible()
+        assert not canvas.is_visible()
+        assert not page.get_by_text("first reply", exact=True).is_visible()
+        composer.fill("fresh question")
+        send.click()
+        page.get_by_text("second reply", exact=True).wait_for(timeout=SHOWN)
+        assert not page.get_by_text("before removal", exact=True).is_visible()
+        assert not page.get_by_text("first reply", exact=True).is_visible()
+        assert errors == []
+        page.close()
+
+
 def test_each_lesson_to_a_model_finds_where_it_begins(tmp_path, browser):
     """The names in the page's lessons are those of the ways the server offers."""
     ways = {

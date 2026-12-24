@@ -42,6 +42,7 @@ from kohakuterrarium.core.config.types import (
     OutputConfig,
 )
 from kohakuterrarium.core.conversation.continuation import live_branch_path
+from kohakuterrarium.core.conversation.pinned import pin_message
 from kohakuterrarium.modules.output.event import UIReply
 from kohakuterrarium.modules.plugin.base import PluginContext
 from kohakuterrarium.modules.tool.base import ToolContext
@@ -54,6 +55,9 @@ from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
 from kohakuterrarium.session.occupancy.gate import try_fast
 from kohakuterrarium.session.pearls.record import new_version
+from kohakuterrarium.session.readonly.reader import SessionReader
+from kohakuterrarium.terrarium.creature.memory import agent_change_memory, read_memory
+from kohakuterrarium.terrarium.creature.naming import record_key
 from kohakuterrarium.terrarium.drive.store.migration import _migrate_same_file_drives
 from kohakuterrarium.terrarium.drive.wire import pack_drive_record
 from kohakuterrarium.session.resume.target import resolve_resume_path
@@ -3343,3 +3347,63 @@ class TestTerrariumIntegration:
             ]
             turns = {row["turn_index"] for row in await resumed.chat_branches("worker")}
             assert turns == {1, 2, 3}
+
+    async def test_recreated_creature_with_same_name_starts_fresh_across_resume(
+        self, tmp_path
+    ):
+        recipe = TerrariumConfig(
+            "team", [CreatureConfig("alice", {"name": "alice"}, tmp_path)], []
+        )
+        shared_cfg = AgentConfig(name="bob")
+        async with Terrarium(pwd=str(tmp_path), session_dir=tmp_path) as engine:
+            service = LocalTerrariumService(engine)
+            host = await engine.add_creature(
+                AgentConfig(name="host"), llm=ScriptedLLM(), io="headless"
+            )
+            await engine.apply_recipe(
+                recipe,
+                graph=host.graph_id,
+                llm=ScriptedLLM(["old reply"]),
+                io="headless",
+            )
+            first = engine.get_creature("alice")
+            await agent_change_memory(first.agent, "project", "old note")
+            pin_message(first.agent, "old", "user", "old pin")
+            await first.run("old request")
+            path = Path(first.agent.session_store.path)
+            await engine.remove_creature(first)
+
+            await engine.apply_recipe(
+                recipe, graph=host.graph_id, llm=ScriptedLLM(), io="headless"
+            )
+            second = engine.get_creature("alice")
+            key = record_key(second)
+            assert second.name == "alice" and key == "alice_2"
+            assert (await read_memory(second.agent))["notes"] == []
+            assert [
+                e["content"]
+                for e in (await service.chat_history(second.creature_id))["events"]
+                if e["type"] == "user_input"
+            ] == []
+
+            for _ in range(2):
+                bob = await engine.add_creature(
+                    shared_cfg, graph=host.graph_id, llm=ScriptedLLM(), io="headless"
+                )
+                assert bob.name == "bob"
+                await engine.remove_creature(bob, split=False)
+            assert shared_cfg.name == "bob"
+
+        llm = ScriptedLLM(["new reply"])
+        async with await Terrarium.resume(path, llm=llm, io="headless") as resumed:
+            second = resumed.get_creature("alice")
+            assert (second.name, record_key(second)) == ("alice", key)
+            assert second.agent.controller.pinned.pinned() == []
+            assert (await read_memory(second.agent))["notes"] == []
+            await second.run("new request")
+            assert "old request" not in str(llm.last_messages)
+            assert "old pin" not in str(llm.last_messages)
+
+        with SessionReader(path) as reader:
+            assert [t.user_text for t in reader.turns("alice")] == ["old request"]
+            assert [t.user_text for t in reader.turns(key)] == ["new request"]
