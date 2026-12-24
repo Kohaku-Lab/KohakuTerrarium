@@ -149,6 +149,11 @@ class MemoryTool(BaseTool):
                     return _saved(saved, before)
                 case "write":
                     return _write(pad, name, content, by)
+                case "edit" if "content" not in args:
+                    return ToolResult(
+                        error="Nothing was changed: `content` is missing. Give the text "
+                        'to put in place of `old`, or "" to delete it'
+                    )
                 case "edit":
                     old = str(args.get("old") or "")
                     if others is not None:
