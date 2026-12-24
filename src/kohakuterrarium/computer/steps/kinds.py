@@ -78,3 +78,6 @@ CONDITIONS: dict[str, str] = {
     "still": NUMBER,
     "file": TEXT,
 }
+FORM = 'Write one condition, such as {"text_gone": "Loading"}; there are ' + ", ".join(
+    CONDITIONS
+)
