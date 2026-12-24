@@ -16,10 +16,7 @@ from urllib.parse import quote
 import kohakuterrarium.session.run_state as run_state
 from kohakuterrarium.core.config.serde import pack_agent_config
 from kohakuterrarium.core.config.types import AgentConfig
-from kohakuterrarium.laboratory.adapters._worker_channels import (
-    fill_channels,
-    has_rows,
-)
+from kohakuterrarium.laboratory.adapters._worker_channels import fill_channels
 from kohakuterrarium.laboratory.adapters._worker_runs import fill_runs, send_left_runs
 from kohakuterrarium.laboratory.delivery.shelf import MessageShelf
 from kohakuterrarium.laboratory.protocols import LabNode
@@ -220,10 +217,9 @@ class WorkerSessionAttacher:
             await self.send_copy(
                 path, part["id"], {"session_id": part["id"], PART_KEY: part}
             )
-        if await asyncio.to_thread(has_rows, path, "subagents"):
-            runs_id = runs_part(part["id"])
-            self._listed.add(runs_id, path)
-            self._complete_runs(runs_id, path, behind=self._ending.get(part["id"]))
+        runs_id = runs_part(part["id"])
+        self._listed.add(runs_id, path)
+        self._complete_runs(runs_id, path, behind=self._ending.get(part["id"]))
         self._listed.remove(session_id)
         return True
 

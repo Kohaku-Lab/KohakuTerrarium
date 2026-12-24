@@ -134,6 +134,7 @@ from kohakuterrarium.testing.llm import ScriptedLLM
 from kohakuterrarium.testing.terrarium import TestTerrariumBuilder
 from tests.helpers.one_conversation import assert_one_conversation
 from tests.helpers.session_formats import store_whole
+from tests.helpers.slow_opening import being_opened
 from tests.helpers.team_journey import exercise_team_on_two_machines
 from tests.helpers.two_workers import read_by
 from tests.helpers.waiting import wait_until
@@ -2317,7 +2318,9 @@ class TestWorkerSessionResume:
 
             [done] = (tmp_path / "w1").glob(".kt-channels-*")
             done.unlink()
-            await new_worker()
+            file = tmp_path / "w1" / f"{renamed}.kohakutr"
+            async with being_opened(file, monkeypatch, until_refused=True):
+                await new_worker()
             assert await heard(twice) == ["one", "two", "three"]
             assert await heard(renamed, "plans") == ["before", "after"]
 
