@@ -45,10 +45,14 @@ class Sticker:
     says: dict[str, str]
     find: tuple[str, ...]
 
+    def words(self, language: str = ANY) -> str:
+        """What it says in ``language``, or in one it has words for."""
+        says = self.says
+        return says.get(language) or says.get(ANY) or next(iter(says.values()))
+
     def token(self, language: str = ANY) -> str:
         """How it stands in a text of ``language``."""
-        says = self.says
-        return token(says.get(language) or says.get(ANY) or next(iter(says.values())))
+        return token(self.words(language))
 
 
 @dataclass(frozen=True)

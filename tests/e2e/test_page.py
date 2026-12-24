@@ -961,8 +961,15 @@ def test_a_person_works_in_the_page(tmp_path, browser):
         page.locator(f"[data-test='switch-{first}']").click()
         box = page.locator("textarea:visible").last
         box.fill("half a thought")
+        box.focus()
+        page.locator("[data-test=stickers-open]:visible").click()
+        page.locator("[data-test=sticker-search]").wait_for(timeout=SHOWN)
+        page.keyboard.press("Escape")
+        page.locator("[data-test=stickers]").wait_for(state="detached", timeout=SOON)
         sends_a_sticker(".kt-conversation-user-bubble.is-sticker", "tired")
-        assert box.input_value() == "half a thought"
+        # The panel gives the focus back, so the person goes on writing.
+        page.keyboard.type("!")
+        assert box.input_value() == "half a thought!"
         page.reload()
         shows_a_sticker(".kt-conversation-user-bubble.is-sticker")
         box.fill("")

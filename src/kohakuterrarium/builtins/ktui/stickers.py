@@ -31,10 +31,7 @@ async def send_sticker(shell: Any, words: str) -> None:
         shell.send(entry, one.token(language))
         return
     items = [
-        {
-            "label": one.token(language)[len("[sticker: ") : -1],
-            "value": one.token(language),
-        }
+        {"label": one.words(language), "value": one.token(language)}
         for one in stickers.stickers.values()
     ]
     picked = await shell.panel(

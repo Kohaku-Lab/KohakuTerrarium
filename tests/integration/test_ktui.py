@@ -89,9 +89,11 @@ from kohakuterrarium.studio.setup.tutorial import run as tutorial
 from kohakuterrarium.terrarium.spawn.budget import spawn_limit
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 from kohakuterrarium.testing.llm_seam import real_llm_providers
+from kohakuterrarium.utils.config_dir import config_dir
 from kohakuterrarium.utils.language import LANGUAGES, prefer
 from tests.helpers.fake_model_server import fake_model_server
 from tests.helpers.local_http import LocalHTTPServer
+from tests.helpers.stickers import TIRED, write_pack
 
 
 class _EchoTool(BaseTool):
@@ -1806,6 +1808,18 @@ class TestKtuiWorkflow:
                 lambda: "› first line\n  second" in _seen(app), "one two-line message"
             )
             await _until(lambda: not shell.is_busy(shell.focused), "the idle prompt")
+
+            # a sticker is chosen by its words, and sent as them
+            write_pack(config_dir() / "stickers" / "friends")
+            await _type(app, "/sticker")
+            await _until(lambda: "Cat hugs you" in "\n".join(app.screen()), "the list")
+            app.inject({"text": "tired"})
+            await _until(
+                lambda: "Cat hugs you" not in "\n".join(app.screen()), "one that fits"
+            )
+            app.inject({"key": "enter"})
+            await _until(lambda: f"› {TIRED}" in _seen(app), "the sticker sent")
+            await _until(lambda: not shell.is_busy(shell.focused), "its answer")
 
             # a sub-agent's trace: listed on the board, opened docked, live, then kept
             out = shell.focused.output

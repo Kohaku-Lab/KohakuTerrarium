@@ -8,7 +8,7 @@
       <p class="m-0 kt-text-caption text-warm-500">CC BY 4.0</p>
     </div>
     <template v-else>
-      <input v-model="word" type="search" class="sticker-search kt-v2-b shrink-0 w-full px-3 rounded-lg border bg-transparent text-warm-800 dark:text-warm-100" :class="touch ? 'h-11 kt-text-emphasis' : 'h-8 kt-text-body'" :placeholder="t('stickers.search')" :aria-label="t('stickers.search')" data-test="sticker-search" />
+      <input ref="searchEl" v-model="word" type="search" class="sticker-search kt-v2-b shrink-0 w-full px-3 rounded-lg border bg-transparent text-warm-800 dark:text-warm-100" :class="touch ? 'h-11 kt-text-emphasis' : 'h-8 kt-text-body'" :placeholder="t('stickers.search')" :aria-label="t('stickers.search')" data-test="sticker-search" />
       <div class="sticker-faces kt-tap shrink-0 flex gap-1 overflow-x-auto" role="radiogroup" :aria-label="t('stickers.character')">
         <button type="button" role="radio" class="sticker-face" :class="{ 'is-chosen': !who }" :aria-checked="!who" @click="who = ''">{{ t("stickers.all") }}</button>
         <button v-for="one in figures" :key="one.id" type="button" role="radio" class="sticker-face" :class="{ 'is-chosen': who === one.id }" :aria-checked="who === one.id" :aria-label="one.name" :title="one.name" :data-test="`sticker-who-${one.id}`" @click="who = who === one.id ? '' : one.id">
@@ -39,7 +39,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from "vue"
+import { computed, nextTick, onMounted, ref } from "vue"
 
 import LookFace from "@/features/looks/figure/LookFace.vue"
 import { lookName, lookOf } from "@/features/looks/store/catalog"
@@ -49,18 +49,22 @@ import { loadStickers, recentStickers, stickersHere, wordsOf } from "@/features/
 import { useI18n } from "@/platform/i18n/i18n"
 
 /** Every sticker to choose from: those used last, by word and by who is on it. Emits `pick` with one. */
-defineProps({ touch: { type: Boolean, default: false } })
+const props = defineProps({ touch: { type: Boolean, default: false } })
 const emit = defineEmits(["pick"])
 
 const { t, locale } = useI18n()
 const shelf = computed(stickersHere)
 const word = ref("")
 const who = ref("")
+const searchEl = ref(null)
 // What was used last keeps its place while the panel is open.
 const recent = ref([])
 onMounted(async () => {
   await loadStickers()
   recent.value = recentStickers()
+  await nextTick()
+  // On a touch screen the keyboard would cover the pictures.
+  if (!props.touch) searchEl.value?.focus({ preventScroll: true })
 })
 
 const nameOf = (id) => {

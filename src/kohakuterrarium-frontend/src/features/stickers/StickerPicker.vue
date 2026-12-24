@@ -1,6 +1,6 @@
 <template>
   <AppSheet v-if="isCompact" full :title="t('stickers.title')" body-class="flex flex-col" test-id="stickers" @close="emit('close')"><StickerPanel class="flex-1 min-h-0 px-3 pt-3" touch @pick="pick" /></AppSheet>
-  <section v-else ref="panelEl" class="sticker-float kt-v2-float kt-v2-edge rounded-xl border shadow-xl" role="dialog" :aria-label="t('stickers.title')" :style="{ height: `${height}px` }" data-test="stickers" @keydown.esc.stop.prevent="emit('close')"><StickerPanel class="h-full min-h-0 p-3 pb-0" @pick="pick" /></section>
+  <section v-else ref="panelEl" class="sticker-float kt-v2-float kt-v2-edge rounded-xl border shadow-xl" role="dialog" :aria-label="t('stickers.title')" :style="{ height: `${height}px` }" data-test="stickers"><StickerPanel class="h-full min-h-0 p-3 pb-0" @pick="pick" /></section>
 </template>
 
 <script setup>
@@ -35,13 +35,26 @@ function onPress(event) {
   if (panelEl.value?.contains(event.target) || event.target.closest?.("[data-test='stickers-open']")) return
   emit("close")
 }
+// Escape closes it wherever the focus is, and stops nothing else.
+function onKey(event) {
+  if (event.key !== "Escape" || event.isComposing) return
+  event.preventDefault()
+  event.stopPropagation()
+  emit("close")
+}
+const cameFrom = document.activeElement
 onMounted(() => {
   if (!panelEl.value) return
+  document.addEventListener("keydown", onKey, true)
   const box = panelEl.value.parentElement.getBoundingClientRect()
   height.value = Math.max(LOWEST, Math.min(HIGHEST, box.top - ABOVE))
   document.addEventListener("pointerdown", onPress, true)
 })
-onBeforeUnmount(() => document.removeEventListener("pointerdown", onPress, true))
+onBeforeUnmount(() => {
+  document.removeEventListener("pointerdown", onPress, true)
+  document.removeEventListener("keydown", onKey, true)
+  if (panelEl.value?.contains(document.activeElement)) cameFrom?.focus?.({ preventScroll: true })
+})
 </script>
 
 <style scoped>
