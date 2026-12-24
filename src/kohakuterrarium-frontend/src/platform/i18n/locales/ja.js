@@ -202,6 +202,7 @@ export default {
   "settings.prefs.notificationPermission.granted": "許可済み",
   "settings.prefs.notificationPermission.denied": "ブロック済み",
   "settings.prefs.notificationPermission.unsupported": "利用不可",
+  "settings.prefs.notificationPermission.homescreen": "ホーム画面への追加が必要",
   "settings.prefs.notificationPermission.desktop": "デスクトップ版",
   "settings.prefs.notificationPermissionHint.default":
     "システム通知を送るにはブラウザーの明示的な許可が必要です。",
@@ -210,6 +211,8 @@ export default {
     "通知がブロックされています。ブラウザーのサイト設定で許可してください。",
   "settings.prefs.notificationPermissionHint.unsupported":
     "この環境ではシステム通知を利用できません。",
+  "settings.prefs.notificationPermissionHint.homescreen":
+    "iPhone と iPad の Safari では、ホーム画面に追加したページだけが通知を表示できます。「共有」から「ホーム画面に追加」を選び、そこから KT を開いてください。",
   "settings.prefs.notificationPermissionHint.desktop":
     "kt app 内ではブラウザーのシステム通知を利用できません。下のデスクトップウィンドウ通知を使用してください。",
   "settings.prefs.dynamicTitle": "動的なウィンドウタイトル",

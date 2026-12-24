@@ -207,6 +207,7 @@ export default {
   "settings.prefs.notificationPermission.granted": "Erlaubt",
   "settings.prefs.notificationPermission.denied": "Blockiert",
   "settings.prefs.notificationPermission.unsupported": "Nicht verfügbar",
+  "settings.prefs.notificationPermission.homescreen": "Home-Bildschirm nötig",
   "settings.prefs.notificationPermission.desktop": "Desktop-App",
   "settings.prefs.notificationPermissionHint.default":
     "Der Browser benötigt deine ausdrückliche Erlaubnis für Systembenachrichtigungen.",
@@ -216,6 +217,8 @@ export default {
     "Benachrichtigungen sind blockiert. Erlaube sie in den Website-Einstellungen des Browsers.",
   "settings.prefs.notificationPermissionHint.unsupported":
     "Systembenachrichtigungen sind in dieser Umgebung nicht verfügbar.",
+  "settings.prefs.notificationPermissionHint.homescreen":
+    "Safari auf iPhone und iPad zeigt Mitteilungen nur für Seiten auf dem Home-Bildschirm: Tippe auf „Teilen“, dann „Zum Home-Bildschirm“, und öffne KT von dort.",
   "settings.prefs.notificationPermissionHint.desktop":
     "Browser-Systembenachrichtigungen sind in kt app nicht verfügbar. Verwende unten die Desktop-Fenster-Aufmerksamkeit.",
   "settings.prefs.dynamicTitle": "Dynamischer Fenstertitel",
