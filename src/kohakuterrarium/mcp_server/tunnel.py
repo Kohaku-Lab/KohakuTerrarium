@@ -7,6 +7,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from kohakuterrarium.mcp_server.endpoint import EndpointStore
+from kohakuterrarium.mcp_server.openai_tunnel import openai_command, openai_environment
 from kohakuterrarium.mcp_server.records import write_json
 from kohakuterrarium.utils.owned_child import run_owned
 
@@ -79,6 +80,9 @@ def main() -> int:
                 if key.upper() in {"HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY"}:
                     env.pop(key)
             command = ngrok_command(record)
+        elif record.tunnel == "openai":
+            env = openai_environment(env, record)
+            command = openai_command(record, store.openai_url_path)
         else:
             env = cloudflare_environment(env)
             command = cloudflare_command(record, store.directory / "cloudflared.json")

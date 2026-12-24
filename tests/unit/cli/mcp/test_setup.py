@@ -3,6 +3,7 @@
 import argparse
 import io
 import os
+import sys
 
 import pytest
 
@@ -44,6 +45,25 @@ def test_wizard_confirmation_cancel_and_eof(tmp_path, monkeypatch, capsys):
     assert store.load().secret == original.secret
     output = capsys.readouterr().out
     assert "update the connection URL" in output and original.secret not in output
+
+
+def test_wizard_for_openais_tunnel_asks_no_address(tmp_path, monkeypatch, capsys):
+    store = EndpointStore(tmp_path / "state")
+    store.configure(public_origin="https://old.example", tunnel="external")
+    key = tmp_path / "openai.key"
+    key.write_text("sk-stand-in")
+    tunnel = "tunnel_" + "a1" * 16
+    parser = argparse.ArgumentParser()
+    add_mcp_serve_subparser(parser.add_subparsers())
+    args = parser.parse_args(["mcp-serve", "setup", "--home-dir", str(store.home_dir)])
+    answers = ["openai", "", "", sys.executable, tunnel, str(key), "y"]
+    monkeypatch.setattr("sys.stdin", TerminalInput("\n".join(answers) + "\n"))
+    assert mcp_serve_cli(args) == 0
+    saved = store.load()
+    assert (saved.tunnel, saved.openai_tunnel_id) == ("openai", tunnel)
+    assert saved.openai_key_file == str(key.resolve()) and saved.url is None
+    said = capsys.readouterr().out
+    assert "Public HTTPS origin" not in said and "sk-stand-in" not in said
 
 
 def test_wizard_cannot_overwrite_another_save_during_review(

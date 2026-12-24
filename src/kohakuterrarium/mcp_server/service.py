@@ -6,7 +6,7 @@ import subprocess
 import time
 from contextlib import nullcontext
 
-from kohakuterrarium.mcp_server.endpoint import EndpointStore
+from kohakuterrarium.mcp_server.endpoint import Endpoint, EndpointStore
 from kohakuterrarium.mcp_server.records import lifecycle_command, write_json
 from kohakuterrarium.utils.file.lock import FileLock, FileLockBusy
 from kohakuterrarium.utils.interpreter import python_command
@@ -82,10 +82,11 @@ def status(store: EndpointStore) -> dict:
     }
 
 
-def connection_url(store: EndpointStore, *, configured: bool = False) -> str:
+def connection(store: EndpointStore, *, configured: bool = False) -> Endpoint:
+    """The settings a client connects with: the running ones, else the saved ones."""
     if not configured and is_running(store):
-        return store.load_active(store.runtime().get("run_id", "")).url
-    return store.load().url
+        return store.load_active(store.runtime().get("run_id", ""))
+    return store.load()
 
 
 def rotate(store: EndpointStore) -> dict:

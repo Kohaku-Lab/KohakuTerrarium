@@ -9,7 +9,7 @@ import pytest
 from kohakuterrarium.mcp_server.endpoint import EndpointStore
 from kohakuterrarium.mcp_server import records
 from kohakuterrarium.mcp_server.setup import SetupSession
-from kohakuterrarium.mcp_server.service import connection_url, status
+from kohakuterrarium.mcp_server.service import connection, status
 from kohakuterrarium.mcp_server.records import write_json
 from kohakuterrarium.utils.file.lock import FileLock
 
@@ -49,7 +49,7 @@ def test_transient_record_read_denial_preserves_identity(
     if operation == "runtime":
         assert store.runtime() == snapshot
     else:
-        assert connection_url(store) == record.url
+        assert connection(store).url == record.url
     assert denied and path.read_bytes() == before
 
 
@@ -75,7 +75,7 @@ def test_read_recovery_revalidates_replaced_run_identity(
 
     monkeypatch.setattr(Path, "open", replace_then_deny)
     with pytest.raises(ValueError, match="Active configuration unavailable"):
-        connection_url(store)
+        connection(store).url
     assert denied
 
 
@@ -128,7 +128,7 @@ def test_unavailable_state_is_not_replaced_with_a_previous_identity(
         with pytest.raises(ValueError, match="Active configuration unavailable"):
             store.load_active("one")
     with pytest.raises(ValueError, match="Active configuration unavailable"):
-        connection_url(store)
+        connection(store).url
 
 
 def test_empty_endpoint_setup_snapshot_and_isolation(tmp_path):

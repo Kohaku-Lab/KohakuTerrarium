@@ -982,7 +982,7 @@ kt mcp logout <name> [--agent <path>]
 | `kt mcp-serve restart [--wait 30]` | 应用变更后的配置。 |
 | `kt mcp-serve stop` | |
 | `kt mcp-serve status` | |
-| `kt mcp-serve url [--configured]` | 连接 URL。`--configured`：下次启动会使用的 URL。 |
+| `kt mcp-serve url [--configured]` | 连接 URL。`--configured`：下次启动会使用的 URL。`openai` 模式下显示要在 ChatGPT 中选择的隧道。 |
 | `kt mcp-serve rotate` | 换新密钥；端点必须已停止。 |
 | `kt mcp-serve workspace add <name> <path>` | 注册目录。 |
 | `kt mcp-serve workspace list` | |
@@ -996,11 +996,12 @@ kt mcp logout <name> [--agent <path>]
 | 旗标 | 说明 |
 |---|---|
 | `--non-interactive` | 不询问；没给的值沿用已保存的配置。 |
-| `--mode` | `ngrok`、`cloudflare` 或 `external`（HTTPS 入口由你自己维护）。 |
-| `--origin` | 公开的 HTTPS 地址，不含路径。 |
+| `--mode` | `ngrok`、`cloudflare`、`external`（HTTPS 入口由你自己维护）或 `openai`（OpenAI 自己的隧道，供 ChatGPT 使用）。 |
+| `--origin` | 公开的 HTTPS 地址，不含路径。`openai` 模式不使用。 |
 | `--port` | 本地 port。 |
 | `--ngrok-bin`、`--ngrok-config`、`--clear-ngrok-config` | ngrok 程序与配置文件。 |
 | `--cloudflared-bin`、`--cloudflare-tunnel-id`、`--cloudflare-credentials` | Cloudflare tunnel。 |
+| `--tunnel-client-bin`、`--openai-tunnel-id`、`--openai-key-file` | OpenAI 的隧道：它的程序、ID，以及只放密钥的文件。 |
 | `--probe-proxy`、`--clear-probe-proxy` | 检查公开地址时使用的本地 HTTP proxy。 |
 | `--config`、`--clear-config` | 列出要提供的工具与委派目标的 YAML 文件。 |
 

@@ -94,13 +94,21 @@ def add_mcp_serve_subparser(subparsers):
 
 def add_setup_arguments(parser):
     parser.add_argument("--non-interactive", action="store_true")
-    parser.add_argument("--mode", choices=("ngrok", "cloudflare", "external"))
-    parser.add_argument("--origin", help="Stable HTTPS origin, without the MCP path")
+    parser.add_argument("--mode", choices=("ngrok", "cloudflare", "external", "openai"))
+    parser.add_argument(
+        "--origin",
+        help="Stable HTTPS origin, without the MCP path (not in the openai mode)",
+    )
     parser.add_argument("--port", type=int)
     parser.add_argument("--ngrok-bin")
     parser.add_argument("--cloudflared-bin")
     parser.add_argument("--cloudflare-tunnel-id")
     parser.add_argument("--cloudflare-credentials", type=Path)
+    parser.add_argument("--tunnel-client-bin", help="OpenAI's tunnel-client program")
+    parser.add_argument("--openai-tunnel-id", help="ID of the tunnel made at OpenAI")
+    parser.add_argument(
+        "--openai-key-file", type=Path, help="File that holds the OpenAI key alone"
+    )
     group = parser.add_mutually_exclusive_group()
     group.add_argument(
         "--probe-proxy", help="Local HTTP proxy for public readiness checks"

@@ -30,7 +30,7 @@ MCP 服务器让外部 MCP 客户端使用本机上已注册工作区中的 KT �
 
 ## 连接 ChatGPT
 
-网页版 ChatGPT 通过一个公开的 HTTPS 网址连到这台电脑。以下以 ngrok 为例，它的免费方案就给每个账号一个固定网址；要用其他入口，见 [准备条件与接入模式](#准备条件与接入模式)。
+网页版 ChatGPT 通过一个公开的 HTTPS 网址连到这台电脑。以下以 ngrok 为例，它的免费方案就给每个账号一个固定网址；不想要公开网址时，可以用 [OpenAI 自己的隧道](#不需要公开网址openai-自己的隧道)；要用其他入口，见 [准备条件与接入模式](#准备条件与接入模式)。
 
 **在这台电脑上**
 
@@ -71,17 +71,49 @@ OpenAI 不时会改动这些菜单，目前的步骤以[他们的说明](https:/
 
 持有这个 URL 的任何人都能在这台电脑上读写文件和运行命令，注册的目录以外也可以，所以要像密码一样保管。ChatGPT 默认会在使用可能造成变更的工具之前先询问。电脑开着而且服务器在运行时才能连接：电脑重启后，再运行一次 `kt mcp-serve start`，URL 不变。如果你已经用同一个 ngrok 网址[在外面使用](use-from-outside.md) KT，两者只能开一个。
 
+### 不需要公开网址：OpenAI 自己的隧道
+
+OpenAI 的 [Secure MCP Tunnel](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels) 让 ChatGPT 连到这台电脑，不需要公开网址，也不需要 ngrok。它的程序 `tunnel-client` 在这台电脑上运行，向 OpenAI 取回请求。
+
+> **还没有用真正的 OpenAI 账号试过。** 这个模式是用 OpenAI 的程序搭配模拟的服务试的。
+
+开始之前，OpenAI 那边需要先具备以下全部：
+
+- 一个可以使用隧道的 OpenAI Platform 组织（个人账号有自己的组织）：创建隧道需要 **Read** 与 **Manage** 权限，运行隧道需要 **Read** 与 **Use** 权限。
+- 一个在 [Tunnels](https://platform.openai.com/settings/organization/tunnels) 创建的隧道，并关联到你使用的 ChatGPT 工作区。记下它的 ID，形式为 `tunnel_…`。
+- 一把具有隧道 **Read** 与 **Use** 权限的 [API 密钥](https://platform.openai.com/settings/organization/api-keys)。
+- 在 ChatGPT 中添加自己的 MCP 服务器的权限。
+
+然后：
+
+1. 下载适合你系统的 [tunnel-client](https://github.com/openai/tunnel-client/releases/latest) 并解压。KT 不会下载它。
+2. 用文本编辑器把 API 密钥单独存成一个文件，例如 `openai.key`。KT 只保存这个文件的路径。
+3. 设置这个模式、注册要让 ChatGPT 工作的目录，然后启动：
+
+   ```powershell
+   kt mcp-serve setup --non-interactive --mode openai --openai-tunnel-id tunnel_0123456789abcdef0123456789abcdef --openai-key-file ./openai.key --tunnel-client-bin ./tunnel-client
+   cd ./my-project
+   kt mcp-serve workspace add myproject .
+   kt mcp-serve start
+   ```
+
+   `tunnel-client` 同时连到这个服务器和 OpenAI 时，`start` 就表示已就绪；否则会说明原因，例如 OpenAI 拒绝了密钥。
+4. 在 ChatGPT 中照上面的第 5 到 8 步做，只有一点不同：在 **Connection** 下选择 **Tunnel**，再选你的隧道，或粘贴它的 ID。没有要粘贴的 URL；`kt mcp-serve url` 会再次显示这个 ID。
+
+在隧道所关联的组织与工作区中，凡是可以使用这个隧道的人都能使用这些工具，所以只关联你自己的。OpenAI 会在 120 秒后结束一个请求，大小上限为 10 MiB：较长的命令请在后台运行，见 [后台执行、查询与等待](#后台执行查询与等待)。
+
 ## 首次接入
 
 ### 准备条件与接入模式
 
-安装包含 `kt mcp-serve` 的 KT 版本，并准备一个稳定的公开 HTTPS 入口。三种连接模式择一使用：
+安装包含 `kt mcp-serve` 的 KT 版本，并准备一个稳定的公开 HTTPS 入口（`openai` 模式不需要）。四种连接模式择一使用：
 
 | 模式 | 你需要准备 | KT 负责的部分 |
 | --- | --- | --- |
 | `ngrok` | 已安装并配置认证的 ngrok、账号和固定 HTTPS 域名 | 启动、监督和回收 ngrok 隧道进程 |
 | `cloudflare` | 已安装的 cloudflared、一个本机管理的隧道（locally managed tunnel）、它的 UUID 与凭证文件，以及指向该隧道的固定主机名称 | 生成专用的本机 ingress 配置，并监督 cloudflared |
 | `external` | 自行维护的稳定 HTTPS 入口，并将请求转发到本机回环端口 | 只管理本地 MCP 服务，不启动或停止外部隧道 |
+| `openai` | OpenAI 的 `tunnel-client`，以及在 OpenAI 创建的隧道与密钥；只供 ChatGPT 与其他 OpenAI 产品使用。见 [OpenAI 自己的隧道](#不需要公开网址openai-自己的隧道) | 启动、监督和回收 `tunnel-client` |
 
 本地端口默认是 8765。使用 `external` 时，将入口转发到 `http://127.0.0.1:8765`；选择其他端口时相应调整。即使宿主机本身可公网访问，也需要 HTTPS 反向代理：KT 只监听回环地址，不自行终止 TLS。入口部署可参考 [反向代理部署](deployment-reverse-proxy.md)。
 
@@ -190,8 +222,8 @@ kt mcp-serve status --json
 | 字段 | 取值与含义 |
 | --- | --- |
 | `state` | `starting` 启动中；`ready` 本地已监听，且最近一次公网检查通过；`offline` 本地已运行，但公网检查未通过或隧道未运行；`degraded` 服务在运行，但本地管理通道异常，见 `management`；`failed` 启动或运行出错，原因见 `error`；`stopped` 未运行；`unresponsive` 进程仍持有实例锁，但运行状态超过 30 秒未更新或无法读取 |
-| `local_ready` / `public_ready` | 本地监听是否就绪 / 最近一次公网检查是否通过 |
-| `tunnel_state` | 托管的 `ngrok` 或 `cloudflare` 模式下为 `starting`、`connecting`、`online`、`reconnecting` 或 `stopped`；`external` 模式下固定为 `external` |
+| `local_ready` / `public_ready` | 本地监听是否就绪 / 最近一次公网检查是否通过。在 `openai` 模式下，后者表示 `tunnel-client` 是否连到这个服务器并得到 OpenAI 的响应 |
+| `tunnel_state` | 托管的 `ngrok`、`cloudflare` 或 `openai` 模式下为 `starting`、`connecting`、`online`、`reconnecting` 或 `stopped`；`external` 模式下固定为 `external` |
 | `public_checked_at` | 最近一次公网检查的 Unix 时间戳（秒）。检查通过后约每 10 秒复查一次，未通过时约每 2 秒重试 |
 | `management` | 本地管理通道的状态，用于运行中的 `workspace` 命令；`state` 为 `ready`、`busy`、`degraded`、`failed`、`stopping` 或 `stopped` |
 | `error` | 最近一次错误信息，不含密钥 |
@@ -469,7 +501,7 @@ kt mcp-serve stop
 kt mcp-serve start
 ```
 
-修改 origin 不会轮替密钥（轮替密钥使用 `rotate`，见 [密钥泄露或端点记录损坏](#密钥泄露或端点记录损坏)），但重启后需要更新客户端中的连接 URL。切换模式会清除前一个模式的隧道专用配置；传入另一个模式的配置会被拒绝。
+修改 origin 不会轮替密钥（轮替密钥使用 `rotate`，见 [密钥泄露或端点记录损坏](#密钥泄露或端点记录损坏)），但重启后需要更新客户端中的连接 URL。切换模式会清除前一个模式的隧道专用配置；传入另一个模式的配置会被拒绝。`openai` 模式不保留 origin，所以从它切换到其他模式时要重新指定 `--origin`。没有这个模式的 KT 版本读不了已保存的 `openai` 配置；降级之前先切换到其他模式。
 
 ### 当前配置与待生效配置
 
@@ -477,7 +509,7 @@ kt mcp-serve start
 
 启动时，端点配置和工具配置的内容会一起写入绑定运行标识的私密 `active.json` 快照。当前实例及其所有隧道重试、以及之后才加载的工作区运行时，都使用这份快照，不会在运行中途采用待生效配置。修改工具配置文件后，`tools_revision` 的差异会出现在 `pending_changes` 中；重启后才生效。
 
-**快照不包含委派目标定义、ngrok 配置文件与 Cloudflare 凭证文件的内容。** 委派目标定义在委派实例创建时读取，修改后影响新创建的实例；隧道的配置文件或凭证文件变更后，可能影响下一次隧道重试。状态比较不侦测这些文件的内容。
+**快照不包含委派目标定义、ngrok 配置文件、Cloudflare 凭证文件与 OpenAI 密钥文件的内容。** 委派目标定义在委派实例创建时读取，修改后影响新创建的实例；隧道的配置文件或凭证文件变更后，可能影响下一次隧道重试。状态比较不侦测这些文件的内容。
 
 ### 并发修改
 
@@ -572,9 +604,9 @@ kt mcp-serve url
 
 | 命令 | 主要参数 |
 | --- | --- |
-| `setup` | `--mode`、`--origin`、`--port`、`--config`、`--ngrok-bin`、`--ngrok-config`、`--cloudflared-bin`、`--cloudflare-tunnel-id`、`--cloudflare-credentials`、`--probe-proxy`、`--clear-probe-proxy`、`--clear-config`、`--clear-ngrok-config`、`--non-interactive` |
+| `setup` | `--mode`、`--origin`、`--port`、`--config`、`--ngrok-bin`、`--ngrok-config`、`--cloudflared-bin`、`--cloudflare-tunnel-id`、`--cloudflare-credentials`、`--tunnel-client-bin`、`--openai-tunnel-id`、`--openai-key-file`、`--probe-proxy`、`--clear-probe-proxy`、`--clear-config`、`--clear-ngrok-config`、`--non-interactive` |
 | `start` / `restart` | `--wait`，仅控制启动等待，不接受上述配置参数 |
-| `url` | `--configured`，获取下一次启动使用的 URL |
+| `url` | `--configured`，获取下一次启动使用的 URL。`openai` 模式下改为显示要选择的隧道 |
 | `rotate` | 无专用参数；仅在服务停止时替换密钥，保留其他设置 |
 | `workspace add NAME PATH` / `workspace list` / `workspace remove NAME` | `remove` 支持 `--force` |
 | `migrate` | `--workspace PATH`、`--name NAME`（均必填）、`--legacy-state-dir PATH` |
@@ -600,7 +632,7 @@ kt mcp-serve setup --non-interactive --mode external --origin https://your-domai
 
 使用 `--json` 时，出错的命令输出 `{"error": "..."}`。
 
-保存前会检查 origin 与本机依赖项：解析工具配置、确认能找到所选的托管隧道可执行文件、确认明确指定的 ngrok 配置文件可读取，以及确认 Cloudflare 凭证与隧道 UUID 相符。ngrok 配置文件的内容由 ngrok 在启动时验证，本机端口是否被占用也在启动时检查。
+保存前会检查 origin 与本机依赖项：解析工具配置、确认能找到所选的托管隧道可执行文件、确认明确指定的 ngrok 配置文件可读取，确认 Cloudflare 凭证与隧道 UUID 相符，以及确认 OpenAI 密钥文件以纯文本存放一把密钥。ngrok 配置文件的内容由 ngrok 在启动时验证，本机端口是否被占用也在启动时检查。
 
 ### 进程与隧道恢复机制
 
@@ -608,7 +640,7 @@ kt mcp-serve setup --non-interactive --mode external --origin https://your-domai
 
 公开连接故障不会触发随机域名回退，也不会创建新的工具实例。托管隧道结束后会以 1–30 秒的有界退避重试；仍在运行的隧道自行处理网络重连。监督进程会定期检查公开端点的实例身份，不下载任务内容。
 
-ngrok 子进程不继承 HTTP 代理环境变量；cloudflared 保留它们，但不继承会冲突的隧道 token 或凭证环境变量。系统代理不会更改。归属管线让隧道守护进程能在监督进程意外结束时回收自己的子进程。
+ngrok 子进程不继承 HTTP 代理环境变量；cloudflared 保留它们，但不继承会冲突的隧道 token 或凭证环境变量；`tunnel-client` 保留连往 OpenAI 的代理，但不从环境继承密钥、目标或监听地址。系统代理不会更改。归属管线让隧道守护进程能在监督进程意外结束时回收自己的子进程。
 
 Windows 上短暂占用文件的读取者可能延迟状态文件的原子更新。此类诊断写入失败不会停止工具执行；运行状态超过 30 秒未更新时会显示为 `unresponsive`，而仍被持有的归属锁会阻止重复启动。
 
@@ -623,7 +655,7 @@ Windows 上短暂占用文件的读取者可能延迟状态文件的原子更新
 - **注册工作区模式**：传入不含 `workspace` 的全局工具配置（`GlobalToolsConfig`）和 `registry=WorkspaceRegistry(...)`，可选 `base_dir`。行为与 `kt mcp-serve` 相同，提供 `workspaces` 工具，其他工具需要 `workspace_id`。
 - **固定工作区模式**：传入绑定 `workspace` 的 `MCPToolsConfig`，不传 `registry` 和 `base_dir`。只服务这一个目录，不提供 `workspaces` 工具，工具也不接受 `workspace_id`。
 
-运行其 lifespan，并**关闭宿主访问日志**。所有请求（包括发现）都需要精确的密钥路径。SDK 看到的是已脱敏的路径，并校验允许的 Host/Origin。不要挂载未受保护的副本，也不要同时公开 Studio 管理 API。
+运行其 lifespan，并**关闭宿主访问日志**。所有请求（包括发现）都需要精确的密钥路径，或是路径 `/mcp` 加上标头 `KT-MCP-Secret` 中的密钥。SDK 看到的是已脱敏的路径，并校验允许的 Host/Origin。不要挂载未受保护的副本，也不要同时公开 Studio 管理 API。
 
 ## 参阅
 
