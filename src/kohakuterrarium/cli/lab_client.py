@@ -322,6 +322,10 @@ async def _run_worker(args: argparse.Namespace) -> None:
             await asyncio.wait({working})
         else:
             await working
+    except asyncio.CancelledError:
+        # Ctrl+C on some platforms; a worker that has joined leaves in order below.
+        if not joined.is_set():
+            raise
     finally:
         stopping.cancel()
         working.cancel()
