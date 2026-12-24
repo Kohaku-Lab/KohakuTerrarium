@@ -71,6 +71,7 @@ class Op:
     ``stack`` is the browser the operation runs on, ``launched`` whether
     the operation launched it, ``downloads_mark`` the download count when
     it began; a ``quiet`` operation leaves the lost-state notice to the next.
+    ``overtaken``: the user did something there that the creature has not seen.
     """
 
     tab: "Tab | None" = None
@@ -79,3 +80,4 @@ class Op:
     launched: bool = False
     downloads_mark: int = 0
     quiet: bool = False
+    overtaken: bool = False

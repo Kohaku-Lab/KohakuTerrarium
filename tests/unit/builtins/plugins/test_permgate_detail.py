@@ -1,5 +1,6 @@
 """The approval prompt shows everything the user is asked to approve."""
 
+import json
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -11,6 +12,7 @@ from kohakuterrarium.builtins.plugins.permgate.arguments import (
     shown_args,
 )
 from kohakuterrarium.builtins.plugins.permgate.plugin import PermGatePlugin
+from kohakuterrarium.builtins.tools.browser.act import BrowserActTool
 from kohakuterrarium.modules.output.event import UIReply
 from kohakuterrarium.modules.plugin.base import PluginBlockError, PluginContext
 
@@ -101,15 +103,8 @@ def test_a_lone_surrogate_is_shown_and_does_not_break_the_question():
     assert shown_args({"q": "a\ud800b"}) == [{"name": "q", "value": "a\\ud800b"}]
 
 
-@pytest.mark.parametrize(
-    ("caller", "prompt"),
-    [
-        ({}, "Allow tool: bash?"),
-        ({"subagent": "helper"}, "Allow tool: bash? (sub-agent helper)"),
-    ],
-)
-async def test_the_prompt_names_who_asks_and_carries_the_whole_command(caller, prompt):
-    command = "python tool.py " + "--flag value " * 40 + "--delete-everything"
+async def asked(args, **call):
+    """What the user is asked before a call, which they refuse."""
     seen = []
 
     class Router:
@@ -123,13 +118,49 @@ async def test_the_prompt_names_who_asks_and_carries_the_whole_command(caller, p
     plugin = PermGatePlugin()
     await plugin.on_load(PluginContext(_host_agent=Host()))
     with pytest.raises(PluginBlockError):
-        await plugin.pre_tool_execute(
-            {"command": command},
-            tool_name="bash",
-            context=SimpleNamespace(working_dir=Path("work/here")),
-            **caller,
+        await plugin.pre_tool_execute(args, **call)
+    return seen[0].payload
+
+
+@pytest.mark.parametrize("written", [list, json.dumps])
+async def test_a_question_about_the_browser_names_the_controls_and_no_folder(written):
+    class Access:
+        session = SimpleNamespace(
+            name_of=lambda ref, tab: {("e5", "t2"): "Pay now"}.get((ref, tab), "")
         )
-    payload = seen[0].payload
+
+        async def prepare(self, context):
+            return self.session
+
+    clicks = [{"kind": "click", "ref": "e5"}, {"kind": "click", "ref": "e6"}]
+    actions = written([*clicks, {"kind": "repeat", "steps": clicks[:1]}])
+    args = {"actions": actions, "tab": "t2"}
+    context = SimpleNamespace(
+        working_dir=Path("work/here"), runtime_services={"browser": Access()}
+    )
+    payload = await asked(
+        args, tool_name="browser_act", tool=BrowserActTool(), context=context
+    )
+    assert payload["detail"].count("ref: e5 “Pay now”") == 2
+    assert "ref: e6\n" in payload["detail"] and payload["cwd"] == ""
+    assert args == {"actions": actions, "tab": "t2"} and clicks[0]["ref"] == "e5"
+
+
+@pytest.mark.parametrize(
+    ("caller", "prompt"),
+    [
+        ({}, "Allow tool: bash?"),
+        ({"subagent": "helper"}, "Allow tool: bash? (sub-agent helper)"),
+    ],
+)
+async def test_the_prompt_names_who_asks_and_carries_the_whole_command(caller, prompt):
+    command = "python tool.py " + "--flag value " * 40 + "--delete-everything"
+    payload = await asked(
+        {"command": command},
+        tool_name="bash",
+        context=SimpleNamespace(working_dir=Path("work/here")),
+        **caller,
+    )
     assert payload["prompt"] == prompt
     assert payload["detail"] == f"command: {command}"
     assert [option["id"] for option in payload["options"]] == [

@@ -62,7 +62,16 @@ afterEach(() => {
 describe("the card of a screen", () => {
   it("shows what goes on, about one small picture a second, and keeps the last one", async () => {
     card()
+    const room = () => wrapper.find(".chat-card-picture").exists()
     await tell({ type: "places", place: "browser", places: ["browser"] })
+    // no room for a picture while the browser does not run, as before the user allowed the call
+    await tell(state({ running: false }))
+    expect(room()).toBe(false)
+    const opening = { kind: "open", target: "https://shop.test/cart" }
+    const url = "https://shop.test/cart"
+    await tell(state({ private: false, title: "Shop", url, doing: true, step: opening }))
+    expect(room()).toBe(true)
+    expect(wrapper.text().match(/shop\.test/g)).toHaveLength(1)
     const step = { kind: "click", target: "Send" }
     await tell(
       state({ private: false, title: "Shop", url: "https://shop.test/cart", doing: true, step }),
