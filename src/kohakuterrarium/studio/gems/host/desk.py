@@ -193,8 +193,8 @@ class Desk:
         self._watcher.follow(session.path, always=always, view=session)
         return True
 
-    def unfollow(self, session: SessionView) -> None:
-        self._watcher.unfollow(session.path)
+    def unfollow(self, session: SessionView, *, ends: bool = False) -> None:
+        self._watcher.unfollow(session.path, ends=ends)
 
     def saw(self, session: SessionView, creatures: list[str]) -> None:
         self._saw(session, creatures)

@@ -469,6 +469,23 @@ async def test_a_letter_goes_into_the_turn_it_is_in(life, ruby):
     assert wake["reasons"][-1] == "a creature wrote to you meanwhile"
 
 
+async def test_a_session_it_stops_itself_was_not_stopped_by_its_user(life, ruby):
+    creature = await life.creature("helper", "Mine")
+    name = life.file_of(creature)
+    life.minds.gem = [
+        call("kt_work", what="a check", session=name),
+        call("kt_change", action="stop", at=name)
+        + "\n"
+        + call("kt_work", item="g1", note="checked"),
+        "Done.",
+    ]
+    ruby.wake_now()
+    await life.settled()
+    await life.pass_time(120)
+    assert not life.members(creature.graph_id)
+    assert ruby.folder.work.get("g1").state == "open"
+
+
 async def test_what_other_gems_write_is_read_together_at_the_next_wake(life, ruby):
     start = life.clock.now()
     await _hang(life, ruby)
