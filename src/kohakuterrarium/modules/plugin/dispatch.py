@@ -16,6 +16,29 @@ def has_override(plugin: BasePlugin, method_name: str) -> bool:
     return method is not None and method is not base_method
 
 
+# What a hook that changes a value returns, where another kind breaks the work.
+_RETURNS: dict[str, type] = {
+    "pre_llm_call": list,
+    "post_llm_call": str,
+    "pre_tool_execute": dict,
+    "pre_subagent_run": str,
+}
+
+
+def checked(hook: str, value: Any) -> Any:
+    """``value`` as ``hook`` returned it; TypeError when it returns another kind."""
+    if value is None:
+        return None
+    wanted = _RETURNS.get(hook)
+    if hook == "post_tool_execute" and not hasattr(value, "output"):
+        wanted_name = "ToolResult"
+    elif wanted is not None and not isinstance(value, wanted):
+        wanted_name = wanted.__name__
+    else:
+        return value
+    raise TypeError(f"it returned {type(value).__name__}, not {wanted_name} or None")
+
+
 async def call_method(
     plugin: BasePlugin, method_name: str, *args: Any, **kwargs: Any
 ) -> Any:
@@ -23,9 +46,8 @@ async def call_method(
     method = getattr(plugin, method_name, None)
     if method is None:
         return None
-    if inspect.iscoroutinefunction(method):
-        return await method(*args, **kwargs)
-    return method(*args, **kwargs)
+    result = method(*args, **kwargs)
+    return await result if inspect.isawaitable(result) else result
 
 
-__all__ = ["call_method", "has_override"]
+__all__ = ["call_method", "checked", "has_override"]

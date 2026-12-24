@@ -57,6 +57,7 @@ TOLD_ROWS = {
     "density.layout": "look",
     "joining.": "machines-join",
     "looks.shown": "pictures",
+    "people.": "people",
     "remote.agents.": "agents",
     "remote.ask.waits": "devices",
     "remote.pages.": "public-requests",
@@ -190,7 +191,8 @@ def test_every_section_and_card_of_the_page_has_an_entry():
     }
     assert sections == {section for section, _ in in_page}
     drawn: dict[str, str] = {}
-    for folder in ("features/settings", "features/setup/settings"):
+    folders = "features/settings", "features/setup/settings", "features/accounts/people"
+    for folder in folders:
         for file in (FRONTEND / folder).rglob("*.vue"):
             for card in CARD.findall(file.read_text("utf-8")):
                 assert card not in drawn, f"{card}: in {file.name} and {drawn[card]}"
@@ -215,7 +217,8 @@ def test_every_row_of_the_page_is_changed_or_told_of():
     """A switch added to a card that is there already is not missed."""
     changed = set(re.findall(r'": "([\w.]+)",$', CHANGED.read_text("utf-8"), re.M))
     found = set()
-    for folder in ("features/settings", "features/setup/settings"):
+    folders = "features/settings", "features/setup/settings", "features/accounts/people"
+    for folder in folders:
         for file in (FRONTEND / folder).rglob("*.vue"):
             for title in ROW.findall(file.read_text("utf-8")):
                 found.update(TEXT.findall(title)[:1])
@@ -270,6 +273,7 @@ async def test_the_list_tells_every_value_and_the_way_to_it(tmp_path):
     unknown = {name for name, line in lines.items() if "not known from here" in line}
     assert unknown == {
         "account",
+        "people",
         "machines",
         "machines-join",
         "agents",
@@ -464,7 +468,7 @@ def test_every_entry_says_whether_a_manager_changes_it():
         *("account", "logins", "subscriptions", "keys", "first-model", "config-files"),
         *("own-providers", "package-providers", "chat-apps", "outside-agents"),
         *("ways", "devices", "agents", "public-requests", "audit"),
-        *("machines", "machines-join"),
+        *("machines", "machines-join", "people"),
     }
     nothing = {e.id for e in ENTRIES if e.by_user.startswith(NOTHING)}
     assert nothing == {

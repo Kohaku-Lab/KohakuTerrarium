@@ -15,7 +15,7 @@
         <template #attachment-name="{ attachment }"><PointedName :attachment="attachment" :tab="tabKey || ''" /></template>
         <template #remove-icon><span class="i-carbon-close" /></template>
         <template #more-icon><span class="i-carbon-add" /></template>
-        <template #send-icon><span class="i-carbon-send" /></template>
+        <template #send-icon><span class="i-carbon-send points-right" /></template>
       </ChatComposer>
     </div>
     <input ref="filesEl" type="file" multiple class="hidden" data-test="room-files" @change="onFiles" />

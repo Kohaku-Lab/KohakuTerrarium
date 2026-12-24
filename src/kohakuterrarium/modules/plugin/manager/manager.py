@@ -18,6 +18,7 @@ from kohakuterrarium.modules.plugin.base import (
 )
 from kohakuterrarium.modules.plugin.dispatch import (
     call_method as _call_method,
+    checked as _checked,
     has_override as _has_override,
 )
 from kohakuterrarium.modules.plugin.calls import CallEnd, StopTurn
@@ -69,6 +70,38 @@ class PluginManager(
         self._on_hook_timing: Callable[[str, str, float, bool], None] | None = None
         # Fired after an enable/disable that changes which plugins are active.
         self._on_selection_change: Callable[[], None] | None = None
+        self._on_failure: Callable[[str, str, str], None] | None = None
+        # (plugin, hook) -> what it said, and which of them the observer knows.
+        self._failures: dict[tuple[str, str], str] = {}
+        self._told: set[tuple[str, str]] = set()
+
+    def set_failure_callback(self, cb: Callable[[str, str, str], None] | None) -> None:
+        """Attach an observer receiving plugin, hook and error, once for each hook.
+
+        It hears at once of the hooks that failed before.
+        """
+        self._on_failure = cb
+        self._tell_failures()
+
+    def _tell_failures(self) -> None:
+        for failed, said in list(self._failures.items()):
+            if self._on_failure is not None and failed not in self._told:
+                self._told.add(failed)
+                self._on_failure(*failed, said)
+
+    def hook_failed(self, plugin: BasePlugin, hook: str, error: Exception) -> None:
+        """Log what a hook raised, and tell the observer of it the first time."""
+        name = getattr(plugin, "name", "?")
+        said = str(error) or type(error).__name__
+        logger.warning(
+            "Plugin hook failed",
+            plugin_name=name,
+            hook=hook,
+            error=said,
+            exc_info=error,
+        )
+        self._failures.setdefault((name, hook), said)
+        self._tell_failures()
 
     def set_hook_timing_callback(
         self, cb: Callable[[str, str, float, bool], None] | None
@@ -286,12 +319,7 @@ class PluginManager(
             try:
                 contributed = plugin.runtime_services(context) or {}
             except Exception as e:
-                logger.warning(
-                    "Plugin runtime_services raised",
-                    plugin_name=getattr(plugin, "name", "?"),
-                    error=str(e),
-                    exc_info=True,
-                )
+                self.hook_failed(plugin, "runtime_services", e)
                 continue
             services.update(contributed)
         return services
@@ -328,12 +356,7 @@ class PluginManager(
             try:
                 content = method(context)
             except Exception as e:
-                logger.warning(
-                    f"Plugin {hook} raised",
-                    plugin_name=getattr(plugin, "name", "?"),
-                    error=str(e),
-                    exc_info=True,
-                )
+                self.hook_failed(plugin, hook, e)
                 continue
             if content:
                 out.append((getattr(plugin, "name", "?"), content))
@@ -346,12 +369,7 @@ class PluginManager(
             try:
                 contributed = plugin.contribute_commands() or {}
             except Exception as e:
-                logger.warning(
-                    "Plugin contribute_commands raised",
-                    plugin_name=getattr(plugin, "name", "?"),
-                    error=str(e),
-                    exc_info=True,
-                )
+                self.hook_failed(plugin, "contribute_commands", e)
                 continue
             if contributed:
                 out.append((plugin, contributed))
@@ -366,12 +384,7 @@ class PluginManager(
             try:
                 fn = plugin.contribute_termination_check()
             except Exception as e:
-                logger.warning(
-                    "Plugin contribute_termination_check raised",
-                    plugin_name=getattr(plugin, "name", "?"),
-                    error=str(e),
-                    exc_info=True,
-                )
+                self.hook_failed(plugin, "contribute_termination_check", e)
                 continue
             if fn is None:
                 continue
@@ -400,12 +413,7 @@ class PluginManager(
             except Exception as e:
                 if strict:
                     raise
-                logger.warning(
-                    "Plugin on_load failed",
-                    plugin_name=getattr(plugin, "name", "?"),
-                    error=str(e),
-                    exc_info=True,
-                )
+                self.hook_failed(plugin, "on_load", e)
 
     def set_agent_name(self, name: str) -> None:
         """Change the name loaded plugins keep their creature state under."""
@@ -438,12 +446,7 @@ class PluginManager(
                 self._plugin_contexts.append(ctx)
                 await _call_method(plugin, "on_load", context=ctx)
             except Exception as e:
-                logger.warning(
-                    "on_load failed for runtime-enabled plugin",
-                    plugin_name=pname,
-                    error=str(e),
-                    exc_info=True,
-                )
+                self.hook_failed(plugin, "on_load", e)
         self._needs_load.clear()
 
     async def unload_all(self, *, strict: bool = False) -> None:
@@ -510,18 +513,12 @@ class PluginManager(
                             plugin, pre_hook, first_arg, **hook_kw
                         )
                         if modified is not None:
-                            first_arg = modified
+                            first_arg = _checked(pre_hook, modified)
                     except PluginBlockError:
                         blocked = True
                         raise
                     except Exception as e:
-                        logger.warning(
-                            "Plugin pre-hook failed",
-                            plugin_name=getattr(plugin, "name", "?"),
-                            hook=pre_hook,
-                            error=str(e),
-                            exc_info=True,
-                        )
+                        manager.hook_failed(plugin, pre_hook, e)
                     finally:
                         manager._emit_hook_timing(pre_hook, plugin, start, blocked)
 
@@ -540,15 +537,9 @@ class PluginManager(
                             plugin, post_hook, result, **post_kwargs
                         )
                         if modified is not None:
-                            result = modified
+                            result = _checked(post_hook, modified)
                     except Exception as e:
-                        logger.warning(
-                            "Plugin post-hook failed",
-                            plugin_name=getattr(plugin, "name", "?"),
-                            hook=post_hook,
-                            error=str(e),
-                            exc_info=True,
-                        )
+                        manager.hook_failed(plugin, post_hook, e)
                     finally:
                         manager._emit_hook_timing(
                             post_hook, plugin, start, blocked=False
@@ -570,18 +561,12 @@ class PluginManager(
             try:
                 modified = await _call_method(plugin, hook_name, value, **kwargs)
                 if modified is not None:
-                    value = modified
+                    value = _checked(hook_name, modified)
             except PluginBlockError:
                 blocked = True
                 raise
             except Exception as e:
-                logger.warning(
-                    "Plugin pre-hook failed",
-                    plugin_name=getattr(plugin, "name", "?"),
-                    hook=hook_name,
-                    error=str(e),
-                    exc_info=True,
-                )
+                self.hook_failed(plugin, hook_name, e)
             finally:
                 self._emit_hook_timing(hook_name, plugin, start, blocked)
         return value
@@ -597,13 +582,7 @@ class PluginManager(
             try:
                 await _call_method(plugin, callback_name, **kwargs)
             except Exception as e:
-                logger.warning(
-                    "Plugin callback failed",
-                    plugin_name=getattr(plugin, "name", "?"),
-                    callback=callback_name,
-                    error=str(e),
-                    exc_info=True,
-                )
+                self.hook_failed(plugin, callback_name, e)
             finally:
                 self._emit_hook_timing(callback_name, plugin, start, blocked=False)
 
@@ -617,13 +596,7 @@ class PluginManager(
             try:
                 answer = await _call_method(plugin, "on_call_end", call)
             except Exception as e:
-                logger.warning(
-                    "Plugin callback failed",
-                    plugin_name=getattr(plugin, "name", "?"),
-                    callback="on_call_end",
-                    error=str(e),
-                    exc_info=True,
-                )
+                self.hook_failed(plugin, "on_call_end", e)
                 continue
             finally:
                 self._emit_hook_timing("on_call_end", plugin, start, blocked=False)
@@ -642,13 +615,7 @@ class PluginManager(
             try:
                 result = await _call_method(plugin, callback_name, **kwargs)
             except Exception as e:
-                logger.warning(
-                    "Plugin vetoable callback failed",
-                    plugin_name=getattr(plugin, "name", "?"),
-                    callback=callback_name,
-                    error=str(e),
-                    exc_info=True,
-                )
+                self.hook_failed(plugin, callback_name, e)
                 continue
             if result is False:
                 vetoed.append(getattr(plugin, "name", "?"))

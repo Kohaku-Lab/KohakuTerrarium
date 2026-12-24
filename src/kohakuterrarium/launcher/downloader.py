@@ -11,6 +11,7 @@ import shutil
 import tarfile
 import urllib.error
 import urllib.request
+import zlib
 from pathlib import Path
 from typing import Callable
 
@@ -25,6 +26,9 @@ class DownloadError(RuntimeError):
 
 # A zero total indicates that the server omitted Content-Length.
 ProgressCallback = Callable[[int, int], None]
+
+# a damaged archive, or a disk that does not take what is in it
+_UNPACK_ERRORS = (tarfile.TarError, OSError, EOFError, zlib.error)
 
 
 def _noop_progress(done: int, total: int) -> None:
@@ -146,9 +150,9 @@ def extract_tarball(
     member is written. Tar parsing and extraction failures are normalized to
     :class:`DownloadError`.
     """
-    dest_dir.mkdir(parents=True, exist_ok=True)
     count = 0
     try:
+        dest_dir.mkdir(parents=True, exist_ok=True)
         with _open_tarball(tarball) as tar:
             for count, member in enumerate(tar, 1):
                 if member.islnk() or member.issym():
@@ -160,7 +164,7 @@ def extract_tarball(
                         f"tarball contains device/fifo {member.name!r}; refusing"
                     )
                 _safe_member_path(member, dest_dir)
-    except tarfile.TarError as e:
+    except _UNPACK_ERRORS as e:
         raise DownloadError(f"tarball validate failed: {e}") from e
     try:
         with _open_tarball(tarball) as tar:
@@ -177,7 +181,7 @@ def extract_tarball(
                 _safe_member_path(member, dest_dir)
                 # The data filter reinforces the explicit traversal and type checks.
                 tar.extract(member, path=str(dest_dir), filter="data")
-    except tarfile.TarError as e:
+    except _UNPACK_ERRORS as e:
         raise DownloadError(f"tarball extract failed: {e}") from e
 
 

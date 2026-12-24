@@ -81,6 +81,12 @@ html.dark .kt-graph-surface .vue-flow__controls-button:hover {
 .kt-graph-toolbar .kt-graph-chip {
   height: 1.75rem;
 }
+/* A finger's buttons are larger: narrower lists keep them on one line of a tablet. */
+@media (pointer: coarse) {
+  .kt-graph-toolbar select.kt-graph-select {
+    width: 7.5rem;
+  }
+}
 @container (max-width: 1080px) {
   .kt-graph-toolbar-roomy {
     display: none;
@@ -617,6 +623,12 @@ html.dark .kt-graph-channel--selected {
 .vue-flow__node.selected .kt-graph-more,
 .kt-graph-backdrop-head .kt-graph-more {
   opacity: 1;
+}
+/* A finger must not hit what it cannot see. */
+@media (pointer: coarse) {
+  .vue-flow__node:not(.selected) :not(.kt-graph-backdrop-head) > .kt-graph-more {
+    pointer-events: none;
+  }
 }
 .kt-graph-more:hover {
   background: var(--kt-color-warm-200);

@@ -12,10 +12,10 @@
         <span v-if="g.asks" class="inline-flex items-center gap-0.5 text-amber-shadow dark:text-amber-light font-medium" :title="t('graph.asks.count', { n: g.asks })" data-test="graph-group-asks"><span class="i-carbon-warning-alt text-amber text-sm" />{{ g.asks }}</span>
       </span>
       <GraphSlots variant="badge" kind="group" :item="g" />
-      <button class="nodrag text-warm-500 hover:text-iolite p-0.5 rounded shrink-0" :title="t('graph.group.collapse')" @click.stop="data.onToggleCollapse(g.id)">
+      <button class="nodrag kt-tap-around [@media(pointer:coarse)]:mr-2 text-warm-500 hover:text-iolite p-0.5 rounded shrink-0" :title="t('graph.group.collapse')" @click.stop="data.onToggleCollapse(g.id)">
         <span class="i-carbon-collapse-categories text-sm" />
       </button>
-      <button class="nodrag kt-graph-more" :title="t('graph.menu.more')" @click.stop="openMenu($event, id)"><span class="i-carbon-overflow-menu-horizontal" /></button>
+      <button class="nodrag kt-tap-around kt-graph-more" :title="t('graph.menu.more')" @click.stop="openMenu($event, id)"><span class="i-carbon-overflow-menu-horizontal" /></button>
     </div>
   </div>
 </template>

@@ -12,7 +12,7 @@
           <span class="block kt-text-body leading-[19px] text-warm-800 dark:text-warm-100 break-words">{{ item.what }}</span>
           <span class="block kt-text-caption text-warm-600 dark:text-warm-400">{{ about(item) }}</span>
         </span>
-        <button type="button" class="kt-tap-around w-6 h-6 shrink-0 flex items-center justify-center rounded text-warm-500 hover:text-warm-800 dark:hover:text-warm-100 md:opacity-0 group-hover:opacity-100 focus-visible:opacity-100" :aria-label="t('gems.work.remove', { what: item.what })" @click="$emit('remove', item.id)"><span class="i-carbon-close" /></button>
+        <button type="button" class="kt-tap-around w-6 h-6 shrink-0 flex items-center justify-center rounded text-warm-500 hover:text-warm-800 dark:hover:text-warm-100 md:opacity-0 [@media(pointer:coarse)]:!opacity-100 group-hover:opacity-100 focus-visible:opacity-100" :aria-label="t('gems.work.remove', { what: item.what })" @click="$emit('remove', item.id)"><span class="i-carbon-close" /></button>
       </li>
     </ul>
     <p v-if="!open.length" class="m-0 py-3 kt-text-body text-warm-600 dark:text-warm-400">{{ t("gems.work.empty") }}</p>
