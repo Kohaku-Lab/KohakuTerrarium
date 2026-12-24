@@ -736,6 +736,8 @@ export default {
   "graph.section.members": "メンバー",
   "graph.summary.counts":
     "クリーチャー {creatures} · 作業中 {busy} · チャンネル {channels} · 配線 {wires}",
+  "graph.asks.count": "あなたの返事待ち {n}",
+  "graph.asks.next": "返事を待っている次のクリーチャーのチャットを開く",
   "graph.summary.sample": "サンプルデータ",
   "graph.summary.sampleData": "サンプル",
   "graph.summary.keys":

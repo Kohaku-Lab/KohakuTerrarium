@@ -431,11 +431,15 @@ def test_a_person_connects_creatures_on_the_graph(tmp_path, browser):
         beats["heard"] = False
         say("Otto", "Which colour?")
         head.get_by_text("waits for you").wait_for(timeout=SHOWN)
+        # Closed again, it is found by the count of those that wait.
+        node("Otto").locator("[data-test=graph-opened-close]").click()
+        page.locator("[data-test=graph-asks-next]").click()
         reply = node("Otto").locator(".ui-event-card").get_by_role("textbox")
         reply.fill("Blue")
         reply.press("Enter")
         node("Otto").get_by_text("Blue it is.").wait_for(timeout=SHOWN)
         head.get_by_text("idle").wait_for(timeout=SHOWN)
+        page.locator("[data-test=graph-asks-next]").wait_for(state="hidden")
         beats["heard"] = True
         shows(now, "answered a question")
 
@@ -493,9 +497,24 @@ def test_a_person_connects_creatures_on_the_graph(tmp_path, browser):
         page.mouse.wheel(0, 240)
         page.wait_for_timeout(400)
         shows(now, "zoomed")
+        search = page.locator("#graph-search")
+        search.fill("ren")
+        search.press("Enter")
+        page.locator(".vue-flow__node.selected").get_by_text("Ren").wait_for()
+        search.press("Escape")
+        assert search.input_value() == ""
+        assert not search.evaluate("box => box === document.activeElement")
+
+        # The session that was picked is still picked after a reload.
+        scope = page.locator("#graph-scope")
+        scope.select_option(index=1)
         page.reload()
         node("Mika").wait_for(timeout=SHOWN)
         shows(now, "loaded again")
+        label = scope.evaluate("box => box.selectedOptions[0].text")
+        assert label.startswith("writers "), label
+        scope.select_option(index=0)
+        shows(now, "all sessions again")
 
         # A finger on a small screen, with the desktop layout: it pulls a line,
         # and what it opens is as wide as the screen can show.
