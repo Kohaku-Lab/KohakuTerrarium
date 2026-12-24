@@ -1,5 +1,7 @@
 """Where the logs of two machines part, in the cases a journey does not reach."""
 
+import time
+
 import pytest
 
 from kohakuterrarium.core.conversation.continuation import load_persisted_branch_view
@@ -38,9 +40,14 @@ def _file(path, *rows):
     return store
 
 
-@pytest.fixture
-def two_sides(tmp_path):
-    """Two files with the same beginning; how to go on in each, and to join them."""
+@pytest.fixture(params=["one moment", "a clock that runs"])
+def two_sides(tmp_path, request, monkeypatch):
+    """Two files with the same beginning; how to go on in each, and to join them.
+
+    In ``one moment`` both sides write everything with the same time.
+    """
+    if request.param == "one moment":
+        monkeypatch.setattr(time, "time", lambda: 1_700_000_000.0)
 
     def make(shared, here, away):
         store = _file(tmp_path / "here.kohakutr", *shared)
@@ -188,6 +195,17 @@ def test_a_part_that_comes_twice_is_added_once(two_sides):
     assert bring_into_file(store, part)
     assert not bring_into_file(store, part)
     assert _line(store)["messages"] == 2
+
+
+def test_rows_that_both_sides_wrote_alike_after_they_parted_are_two(two_sides):
+    ended = ("processing_end", {}, 2, 1)
+    store, part = two_sides(
+        [_asks("one", 1), _answers("1", 1)],
+        [_asks("here", 2), ended],
+        [_asks("away", 2), ended, _asks("more", 3)],
+    )
+    assert bring_into_file(store, part)
+    assert _texts(store, _there(store)) == ["one", "1", "away", "more"]
 
 
 def test_rows_of_no_turn_stay_with_the_turn_they_were_written_in(two_sides):
