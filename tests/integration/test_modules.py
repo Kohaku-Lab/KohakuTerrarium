@@ -2957,7 +2957,6 @@ class TestModulesIntegration:
             service = LocalTerrariumService(engine)
 
             assert "goal" in agent.list_user_commands()
-            assert "durable Goal" in agent._controller_config.system_prompt
             assert {
                 "drive_create",
                 "drive_status",
@@ -3067,11 +3066,10 @@ class TestModulesIntegration:
             )
             assert cont_final.record.status is DriveStatus.ACTIVE  # never completed
 
-            # Disabling the plugin removes /goal AND its prompt prose together
-            # (R1-23), but leaves the Drive + registration intact.
+            # Disabling the plugin removes /goal, but leaves the Drive and its
+            # registration intact.
             agent.plugins.disable("goal")
             assert "goal" not in agent.list_user_commands()
-            assert "durable Goal" not in agent._controller_config.system_prompt
             still = await service.get_drive(drive_id, actor=alice, is_privileged=True)
             assert still is not None
             # The goal registration is still enabled: a new goal is creatable.

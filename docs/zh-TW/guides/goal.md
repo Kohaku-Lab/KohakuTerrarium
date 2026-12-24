@@ -37,7 +37,7 @@ tags:
 | 開關 | 管什麼 | 在哪裡切換 |
 |---|---|---|
 | `goal` **註冊項** | 這個 KT 能不能執行有目標的驅力。 | [驅力設定](../reference/configuration.md#drive-設定-drive-settingsyaml)；在 Python 裡是不含它的 `Terrarium(drive_registrations=[...])`。 |
-| `GoalPlugin` | 這隻生物有沒有 `/goal` 指令，和一段說明這種驅力的簡短提示詞。 | 外掛面板（`/plugin`、工作階段的設定），或在生物的 `plugins:` 裡寫 `enabled: false`。不在 `Terrarium` 裡、單獨執行的 `Agent` 沒有它。 |
+| `GoalPlugin` | 這隻生物有沒有 `/goal` 指令。 | 外掛面板（`/plugin`、工作階段的設定），或在生物的 `plugins:` 裡寫 `enabled: false`。不在 `Terrarium` 裡、單獨執行的 `Agent` 沒有它。 |
 
 - **關掉註冊項**：不能再建立這種驅力，`drive_create(kind="goal")` 和 `/goal set` 會說明原因。已經有的還看得到。
 - **關掉外掛**：`/goal` 從指令清單裡消失。先前建立的驅力會繼續，可以在**驅力**頁或用工具管理。

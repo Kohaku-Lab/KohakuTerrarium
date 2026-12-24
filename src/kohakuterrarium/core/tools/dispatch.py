@@ -6,7 +6,6 @@ from kohakuterrarium.core.jobs.backgroundify import backgroundify
 from kohakuterrarium.core.jobs.job import USER_STOPPED, JobResult, generate_job_id
 from kohakuterrarium.modules.plugin.base import PluginBlockError
 from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode
-from kohakuterrarium.parsing import ToolCallEvent
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)

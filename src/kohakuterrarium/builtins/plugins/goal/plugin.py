@@ -40,11 +40,14 @@ from kohakuterrarium.terrarium.drive.requests import CreateDriveRequest
 from kohakuterrarium.terrarium.drive.status_change import change_to_dict
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 
+
 class GoalPlugin(BasePlugin):
     """Contributes the ``/goal`` command; the Drive runtime explains goals itself."""
 
     name = "goal"
-    description = "The /goal command: give a creature a goal it keeps at over many turns."
+    description = (
+        "The /goal command: give a creature a goal it keeps at over many turns."
+    )
     priority = 50
     copied_to_subagents = False  # A sub-agent takes no commands.
 

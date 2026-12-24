@@ -96,9 +96,7 @@ class AppsPlugin(BasePlugin):
         chosen = {**defaults, **self.options, **cleaned}
         chosen = {k: defaults[k] if v is None else v for k, v in chosen.items()}
         try:
-            self.tool.configure(
-                {k: v for k, v in chosen.items() if v != defaults[k]}
-            )
+            self.tool.configure({k: v for k, v in chosen.items() if v != defaults[k]})
         except ValueError as exc:
             raise PluginOptionError(str(exc)) from exc
         self.options = chosen

@@ -473,7 +473,9 @@ class PluginManager(
     ) -> Callable:
         """Wrap a method with linear transforming pre-hooks and post-hooks."""
         if not any(
-            _has_override(p, hook) for p in self._plugins for hook in (pre_hook, post_hook)
+            _has_override(p, hook)
+            for p in self._plugins
+            for hook in (pre_hook, post_hook)
         ):
             return original
         injected = extra_kwargs or {}
@@ -534,7 +536,5 @@ class PluginManager(
             if await self.call(plugin, callback_name, **kwargs) is False
         ]
         if vetoed:
-            logger.info(
-                "Plugin vetoed action", callback=callback_name, plugins=vetoed
-            )
+            logger.info("Plugin vetoed action", callback=callback_name, plugins=vetoed)
         return not vetoed

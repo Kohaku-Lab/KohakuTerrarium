@@ -18,7 +18,7 @@ tags:
 - **转换型 hooks**（`pre_*`、`post_*`）：返回 `None` 代表保持原值不变；返回新值则会取代传入下一个插件或框架的值。
 - **Callback hooks**（`on_*`）：返回值会被忽略；属于 fire-and-forget。
 
-Hook 抛出异常，或返回的类型和表格所列不同，就算失败：结果不采用，轮次照常进行，会话会说一次是哪个插件的哪个 hook 失败、原因是什么（`kind` 为 `file_note` 的 `Activity`）。
+Hook 抛出异常，或返回的类型和表格所列不同，就算失败：结果不采用，轮次照常进行，会话会说一次是哪个插件的哪个 hook 失败、原因是什么（`kind` 为 `file_note` 的 `Activity`）。子代理里的失败会在父代理的会话里说。表格里是普通 `def` 的 hook 写成 `async def`，也算失败。
 
 ## 阻断
 
@@ -37,7 +37,7 @@ Hook 抛出异常，或返回的类型和表格所列不同，就算失败：结
 | `contribute_commands` | `def contribute_commands() -> dict[str, BaseCommand]` | 加载之后，接上控制器时。 | 控制器命令名称的对应表。 |
 | `contribute_termination_check` | `def contribute_termination_check() -> Callable[[TerminationContext], TerminationDecision \| None] \| None` | 接上终止条件时。 | 检查函数，或 `None`。 |
 
-`PluginContext` 让插件能访问所在的 Agent、会话存储、记忆（`context.scratchpad`）、registry、控制器、子代理管理器，以及 `switch_model(...)`、`inject_event(...)`、`inject_message_before_llm(...)` 等辅助方法。`inject_event(...)` 在返回前就把事件排进队列：运行中的轮次在下一个轮次边界取用，闲置的 Agent 则开始一轮。`inject_message_before_llm(...)` 只在下一次请求中，把一条消息放在最新一条旁边；请用 `user` 角色，因为多数供应商把 `system` 当作系统提示词的一部分，缓存就认不出它。插件也可以用 `applies_to = {agent_names, model_patterns}` 声明固定的筛选条件。
+`context.working_dir`、`context.model` 与 `context.session_id` 是读取当下的值，切换之后也一样。`PluginContext` 让插件能访问所在的 Agent、会话存储、记忆（`context.scratchpad`）、registry、控制器、子代理管理器，以及 `switch_model(...)`、`inject_event(...)`、`inject_message_before_llm(...)` 等辅助方法。`inject_event(...)` 在返回前就把事件排进队列：运行中的轮次在下一个轮次边界取用，闲置的 Agent 则开始一轮。`inject_message_before_llm(...)` 只在下一次请求中，把一条消息放在最新一条旁边；请用 `user` 角色，因为多数供应商把 `system` 当作系统提示词的一部分，缓存就认不出它。插件也可以用 `applies_to = {agent_names, model_patterns}` 声明固定的筛选条件。
 
 `add_slip(text, key=None, in_summary=False, meta=None)` 让模型在下一次请求时读到一段文字，用户看到的对话里不会出现；返回的 id 可以交给 `withdraw_slip(id)`，在放进对话之前收回。它不会开始新的轮次。同一个 `key` 还在等待的纸条会被取代，离开分支时那个分支的纸条会丢掉。纸条随会话记录，下次压缩时离开上下文；`in_summary=True` 让摘要可以使用它。文字本身要说明它从哪里来。
 

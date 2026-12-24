@@ -310,6 +310,8 @@ def _format_alarm(axis_name: str, state: AlarmState, budgets: BudgetSet | None) 
         case AlarmState.SOFT:
             return f"{spent} Take only the steps the answer still needs."
         case AlarmState.HARD:
-            return f"{spent} Your tools have stopped: answer in text with what you have."
+            return (
+                f"{spent} Your tools have stopped: answer in text with what you have."
+            )
         case _:
             return f"{spent} Give your answer now, short, without a tool."

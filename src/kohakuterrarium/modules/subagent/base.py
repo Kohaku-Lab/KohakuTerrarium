@@ -49,7 +49,6 @@ from kohakuterrarium.llm.stream.closing import closed_after
 from kohakuterrarium.llm.tools.build import build_tool_schemas
 from kohakuterrarium.llm.usage import take_lost_usage
 from kohakuterrarium.modules.plugin.base import (
-    BasePlugin,
     PluginBlockError,
     PluginContext,
 )

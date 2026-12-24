@@ -61,7 +61,7 @@ class RepeatGuardPlugin(BasePlugin):
         "Stops a tool call that keeps failing the same way with the same arguments, "
         "and ends a turn that keeps repeating a refused call."
     )
-    # After sandbox / budget, before permgate asks the user about a doomed call.
+    # Before permgate asks the user about a call that cannot succeed.
     priority = 10
 
     @classmethod
