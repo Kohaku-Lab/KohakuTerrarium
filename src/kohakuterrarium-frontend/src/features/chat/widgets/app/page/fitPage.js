@@ -1,7 +1,8 @@
 /**
  * Makes what pages commonly use work inside the frame of `win`: storage,
  * links to the web, copying, pictures of the creature's folder, and controls
- * that match the ground the page paints. It says what the frame does not load.
+ * that match the ground the page paints. It says what the frame does not load,
+ * and which requests of the page fail.
  *
  * `inside` is the page's side of the bridge: `call` and `note` reach the host,
  * `files` are pictures already here by their path, and `alone` marks a page
@@ -151,24 +152,57 @@ export function fitPage(win, { call, note, files = {}, alone = false }) {
     )
   }
 
+  // What was told of already: blocked hosts and failed addresses.
+  const said = new Set()
+
+  /** Tell why data did not come. The page itself says to the user what is missing. */
+  const reportRequests = () => {
+    const request = win.fetch
+    win.fetch = (...asked) => {
+      const answer = request.apply(win, asked)
+      const failed = (why) => {
+        const address = String(asked[0]?.url || asked[0]).replace(/[?#].*/s, "")
+        if (said.has(address)) return
+        said.add(address)
+        note("kt/error", { message: `the request to ${address} failed: ${why}`, quiet: true })
+      }
+      answer.then(
+        ({ ok, type, status }) => {
+          if (!ok && type !== "opaque") failed(`status ${status}`)
+        },
+        (error) => {
+          if (error?.name === "AbortError") return
+          // Whether it was blocked is known a moment later.
+          setTimeout(() => {
+            const host = /^\w+:\/\/([^/?#]+)/.exec(asked[0]?.url || asked[0])?.[1]
+            if (said.has(`false ${host}`) || said.has(`true ${host}`)) return
+            failed("no answer, or one without CORS for any origin")
+          })
+        },
+      )
+      return answer
+    }
+  }
+
   const reportBlocked = () => {
-    const said = new Set()
     doc.addEventListener("securitypolicyviolation", ({ blockedURI, effectiveDirective }) => {
       let host = ""
-      let closed = true
+      let secure = false
       try {
         const url = new URL(blockedURI)
         host = url.host
-        // Only what a page is built of can be allowed, from a host by its bare name.
-        const isPart = /^(script|style|font|img)-src/.test(effectiveDirective)
-        closed = !isPart || url.protocol !== "https:" || !!url.port
+        secure = /^(https|wss):$/.test(url.protocol) && !url.port
       } catch {
         return
       }
-      const network = effectiveDirective === "connect-src"
-      if (!host || host === new URL(doc.baseURI).host || said.has(host)) return
-      said.add(host)
-      const why = network ? "a page has no network" : "not one of the allowed hosts"
+      // What the user can allow is a host by its bare name.
+      const closed = !secure || !/^(script|style|font|img|connect)-src/.test(effectiveDirective)
+      const which = `${closed} ${host}`
+      if (!host || host === new URL(doc.baseURI).host || said.has(which)) return
+      said.add(which)
+      const why = closed
+        ? "only https on its usual port can be allowed"
+        : "the user has not allowed it above the page yet"
       note("kt/error", { message: `nothing loads from ${host}: ${why}`, host, closed })
     })
   }
@@ -211,5 +245,6 @@ export function fitPage(win, { call, note, files = {}, alone = false }) {
   }
   providePictures()
   reportBlocked()
+  reportRequests()
   doc.addEventListener("DOMContentLoaded", matchControls)
 }

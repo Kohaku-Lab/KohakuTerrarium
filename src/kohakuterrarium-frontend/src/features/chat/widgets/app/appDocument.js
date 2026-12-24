@@ -3,8 +3,8 @@
  * in front of the model-written HTML.
  *
  * The CSP meta comes first in the srcdoc so it applies before any app markup
- * is parsed. ``connect-src`` is always ``'none'``; the allow-list only opens
- * script, style, font and image loading from bare HTTPS hosts.
+ * is parsed. The allow-list only opens script, style, font and image loading from
+ * bare HTTPS hosts; ``connect-src`` holds the hosts that the user allowed.
  */
 
 import { fitPage } from "./page/fitPage.js"
@@ -27,11 +27,16 @@ export function cleanHosts(hosts) {
   return [...out].sort()
 }
 
-export function buildCsp(hosts) {
-  const allowed = cleanHosts(hosts)
-    .map((h) => `https://${h}`)
-    .join(" ")
-  const extra = allowed ? ` ${allowed}` : ""
+/**
+ * What a page may load: scripts, styles, fonts and pictures from `hosts`, and from `openHosts`,
+ * which the user allowed, those and what it requests or sends itself.
+ */
+export function buildCsp(hosts, openHosts = []) {
+  const open = cleanHosts(openHosts)
+  const extra = cleanHosts([...cleanHosts(hosts), ...open])
+    .map((host) => ` https://${host}`)
+    .join("")
+  const requests = open.map((host) => ` https://${host} wss://${host}`).join("")
   return [
     "default-src 'none'",
     `script-src 'unsafe-inline'${extra}`,
@@ -39,7 +44,7 @@ export function buildCsp(hosts) {
     `font-src data:${extra}`,
     `img-src data: blob:${extra}`,
     "media-src data: blob:",
-    "connect-src 'none'",
+    `connect-src${requests || " 'none'"}`,
     "frame-src 'none'",
     "worker-src blob:",
     "form-action 'none'",
@@ -96,6 +101,16 @@ const THEME_SYNONYMS = [
   .map(([name, meant]) => `${name}:var(${meant})`)
   .join(";")
 
+/**
+ * Puts what the scripts of the frame use of the browser into names of their own, at their
+ * start: a page may declare a `const URL` or a `const parent` for itself.
+ */
+const BROWSER_NAMES = (
+  "Date DOMException Error Event JSON Map Math Number Object Promise Proxy ResizeObserver " +
+  "Set String TextEncoder URL WeakSet confirm getComputedStyle parent parseFloat setTimeout"
+).split(" ")
+const OWN_NAMES = `var ${BROWSER_NAMES.map((name) => `${name}=window.${name}`).join(",")};`
+
 /** The words of the theme on a light and on a dark ground, whichever theme is on. */
 const WORDS = {
   dark: "--kt-fg:#2e2a26;--kt-muted:#5a534c;--kt-accent-text:#5a4fcf",
@@ -147,6 +162,7 @@ export function themeCss(theme) {
  */
 export function bootstrapScript(init, linesBefore = 0) {
   return `(function(){
+${OWN_NAMES}
 var init=${scriptJson(init)};
 var tx=window.__ktTransport||null;try{delete window.__ktTransport}catch(e){window.__ktTransport=undefined}
 var seq=0,pending={},listeners={},state=init.state||{};
@@ -183,12 +199,13 @@ kt.ready=call("ui/initialize",{protocolVersion:"kt-app/1"}).then(function(r){if(
 
 /** Runs after the bootstrap: makes the page fit in, and hides its way to the host from the app's own code. */
 export function fitScript() {
-  return `(function(){var inside=window.__ktInside;delete window.__ktInside;(${fitPage})(window,inside);(${fitWords})(window,${scriptJson(WORDS_ON)})})();`
+  return `(function(){${OWN_NAMES}var inside=window.__ktInside;delete window.__ktInside;(${fitPage})(window,inside);(${fitWords})(window,${scriptJson(WORDS_ON)})})();`
 }
 
 /** Lets the host ask for a place in the page: `kt/point` turns pointing on, `kt/pointed` answers. */
 export function pointerScript() {
   return `(function(){
+${OWN_NAMES}
 function tell(params){parent.postMessage({jsonrpc:"2.0",method:"kt/pointed",params:params},"*")}
 var pointer=(${placePointer})(document.documentElement,{onPlace:tell,onCancel:function(){tell({cancelled:true})}});
 window.addEventListener("message",function(e){var m=e.data;if(e.source===parent&&m&&m.jsonrpc==="2.0"&&m.method==="kt/point")pointer.set(!!(m.params&&m.params.on))});
@@ -202,6 +219,7 @@ window.addEventListener("message",function(e){var m=e.data;if(e.source===parent&
 export function buildSrcdoc({
   html,
   hosts,
+  openHosts,
   init,
   theme,
   bridge = true,
@@ -209,10 +227,10 @@ export function buildSrcdoc({
   resting = false,
 }) {
   const head = (linesBefore) => [
-    `<meta http-equiv="Content-Security-Policy" content="${escapeAttr(buildCsp(hosts))}">`,
+    `<meta http-equiv="Content-Security-Policy" content="${escapeAttr(buildCsp(hosts, openHosts))}">`,
     `<meta charset="utf-8">`,
     `<style>${themeCss(theme)}</style>`,
-    ...(resting ? [`<script>(${restPage})(window)</script>`] : []),
+    ...(resting ? [`<script>(function(){${OWN_NAMES}(${restPage})(window)})();</script>`] : []),
     ...(pointable ? [`<script>${pointerScript()}</script>`] : []),
     ...(bridge
       ? [
@@ -272,6 +290,7 @@ export function buildTabPage({ srcdoc, title, init }) {
 /** The transport of a page that is its own host: it answers itself in the same window. */
 function fileHostScript(init) {
   return `(function(){
+${OWN_NAMES}
 var init=${scriptJson(init)};
 function post(m){window.postMessage(m,"*")}
 function viewport(){return{width:window.innerWidth,height:window.innerHeight,mode:"tab"}}
@@ -285,12 +304,12 @@ window.addEventListener("resize",function(){post({jsonrpc:"2.0",method:"kt/viewp
  * The app as one HTML file that runs without a host, with its data and state
  * inside. The content policy of the frame holds in it too.
  */
-export function buildPageFile({ html, hosts, init, title }) {
+export function buildPageFile({ html, hosts, openHosts, init, title }) {
   const source = String(html ?? "")
   const own = /<title[\s>]/i.test(source)
   return [
     "<!doctype html>",
-    `<meta http-equiv="Content-Security-Policy" content="${escapeAttr(buildCsp(hosts))}">`,
+    `<meta http-equiv="Content-Security-Policy" content="${escapeAttr(buildCsp(hosts, openHosts))}">`,
     '<meta charset="utf-8">',
     '<meta name="viewport" content="width=device-width, initial-scale=1">',
     ...(own ? [] : [`<title>${escapeAttr(title || "App")}</title>`]),
