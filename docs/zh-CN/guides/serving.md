@@ -48,7 +48,7 @@ kt web --log-level DEBUG
 ```
 
 - 默认 host 是 `127.0.0.1`，port 是 `8001`（若被占用会自动递增）。
-- `--dev` 只提供 API；前端 HMR 请另外执行 `npm run dev --prefix src/kohakuterrarium-frontend`。
+- `--dev` 不需要先 build 前端；HMR 请另外执行 `npm run dev --prefix src/kohakuterrarium-frontend`。从其他设备使用时，看到的是最后一次 build 的页面，所以开放之前先 build 一次。
 - 会一直跑到你按 Ctrl+C。
 
 如果前端还没 build，你会看到 placeholder，从原始码建一次即可：

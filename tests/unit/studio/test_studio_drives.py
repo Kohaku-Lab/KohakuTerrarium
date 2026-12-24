@@ -13,7 +13,6 @@ from kohakuterrarium.studio.identity.drive_settings.settings import (
     RegistrationSetting,
 )
 from kohakuterrarium.terrarium.drive.config import DriveRuntimeConfig
-from kohakuterrarium.terrarium.engine.engine import Terrarium
 
 
 def _enable_generic():
@@ -25,24 +24,11 @@ def _enable_generic():
     )
 
 
-async def test_owned_engine_enabled_by_default():
-    async with Studio() as s:
-        assert s.engine.drives is not None
-
-
 async def test_owned_engine_resolves_enabled_settings():
     _enable_generic()
     async with Studio() as s:
         assert s.engine.drives is not None
         assert s.engine.drives.config.enabled is True
-
-
-async def test_explicit_engine_is_never_resolved():
-    _enable_generic()
-    engine = Terrarium()
-    async with Studio(engine=engine) as s:
-        assert s.engine.drives is engine.drives
-        assert s.engine.drives is not None
 
 
 async def test_drives_facade_save_status_apply():

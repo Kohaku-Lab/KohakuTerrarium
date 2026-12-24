@@ -5,21 +5,21 @@
       <Handle id="out" type="source" :position="Position.Bottom" class="kt-graph-port kt-graph-port--hidden" :connectable="false" />
       <div class="flex items-center gap-1.5 min-w-0">
         <span class="w-2 h-2 rounded-full shrink-0" :class="status.dot" />
-        <span data-words class="text-[13px] font-semibold text-warm-800 dark:text-warm-100 truncate">{{ c.name }}</span>
-        <span v-if="c.privileged" data-words class="text-[10px] px-1.5 rounded-full bg-iolite/12 text-iolite shrink-0 flex items-center gap-0.5"><span class="i-carbon-security" />{{ t("graph.tiers.privileged") }}</span>
+        <span data-words class="kt-graph-text-name font-semibold text-warm-800 dark:text-warm-100 truncate">{{ c.name }}</span>
+        <span v-if="c.privileged" data-words class="kt-graph-text-line px-1.5 rounded-full bg-iolite/12 text-iolite shrink-0 flex items-center gap-0.5"><span class="i-carbon-security" />{{ t("graph.tiers.privileged") }}</span>
         <GuestMark v-if="c.guest" data-words class="text-xs" />
         <span class="flex-1" />
         <SiteChip v-if="data.showHost" data-soft :node-id="c.hostId" always-show class="shrink-0" />
         <button class="nodrag kt-graph-more" :title="t('graph.menu.more')" @click.stop="openMenu($event, id)"><span class="i-carbon-overflow-menu-horizontal" /></button>
       </div>
-      <div class="flex items-center gap-1.5 text-[11px] -mt-1">
+      <div class="flex items-center gap-1.5 kt-graph-text-line -mt-1">
         <span class="min-w-0 truncate"
           ><span data-words :class="status.text">{{ statusText(c) }}</span
           ><span data-soft class="text-warm-400"> · {{ nameOfModel(c.model) || c.configName }}</span></span
         >
         <FullBadge :creature="c" data-words class="ml-auto" />
       </div>
-      <div v-for="row in rows" :key="row.key" class="flex items-center gap-1 min-w-0 text-[10px]">
+      <div v-for="row in rows" :key="row.key" class="flex items-center gap-1 min-w-0 kt-graph-text-line">
         <span data-soft class="w-14 shrink-0 text-warm-400 uppercase tracking-wide">{{ row.label }}</span>
         <button v-for="chip in row.chips.slice(0, 3)" :key="chip.key" data-soft class="nodrag kt-graph-chiplet" :class="chip.cls" :title="chip.title" @click.stop="select(chip, $event)">{{ chip.text }}</button>
         <span v-if="row.chips.length > 3" data-soft class="text-warm-400 shrink-0">+{{ row.chips.length - 3 }}</span>

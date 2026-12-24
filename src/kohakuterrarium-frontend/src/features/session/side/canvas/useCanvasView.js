@@ -260,15 +260,24 @@ export function useCanvasView() {
     }
   }
 
-  /** Delete `pearl` after asking; a place in it that the user pointed at goes too. */
+  /** Delete `pearl`, for some seconds with a way back; a place in it that the user pointed at goes too. */
   async function remove(pearl) {
     const { deletePearl } = await import("@/features/canvas/deletion/deletePearl")
-    const done = await deletePearl(t, pearl, { remove: () => canvas.pearls.remove(pearl) })
-    if (!done) return
-    for (const column of [ctx.column, ctx.secondColumn]) {
-      const kept = column?.attachments.value.filter((one) => one.pearlKey !== pearl.key)
-      if (kept) column.attachments.value = kept
-    }
+    const { pearls } = canvas
+    pearls.hide(pearl.key)
+    deletePearl(t, pearl, {
+      back: () => pearls.unhide(pearl.key),
+      onUndo: () => canvas.select(pearl.key),
+      async remove() {
+        const done = await pearls.remove(pearl)
+        pearls.unhide(pearl.key)
+        for (const column of [ctx.column, ctx.secondColumn]) {
+          const kept = column?.attachments.value.filter((one) => one.pearlKey !== pearl.key)
+          if (kept) column.attachments.value = kept
+        }
+        return done
+      },
+    })
   }
 
   async function copy() {

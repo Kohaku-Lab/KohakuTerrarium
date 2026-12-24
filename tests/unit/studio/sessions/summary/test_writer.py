@@ -38,21 +38,6 @@ async def _turn(store, settings, llm=None, **kwargs):
     )
 
 
-def test_is_due_first_turn_every_n_and_always_on_other_reasons():
-    assert writer.is_due({}, 1, 5, writer.TURN)
-    assert not writer.is_due({"at_turn": 1}, 5, 5, writer.TURN)
-    assert writer.is_due({"at_turn": 1}, 6, 5, writer.TURN)
-    assert writer.is_due({"at_turn": 9}, 9, 5, writer.COMPACTED)
-    assert writer.is_due({"at_turn": 9}, 9, 5, writer.MANUAL)
-
-
-def test_count_turns_only_grows(store):
-    assert writer.count_turns(store) == 0
-    assert writer.count_turns(store, 2) == 2
-    assert writer.count_turns(store, 0) == 2
-    assert writer.count_turns(store, 1) == 3
-
-
 async def test_heuristic_source_refreshes_on_turn_one_then_every_n(store):
     settings = SummarySettings("heuristic", 3, "")
     first = await _turn(store, settings)

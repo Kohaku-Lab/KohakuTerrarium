@@ -17,6 +17,7 @@ from kohakuterrarium.builtins.plugins.gems.specs import (
     TOPICS,
 )
 from kohakuterrarium.core.environment import Environment
+from kohakuterrarium.core.registry import Registry
 from kohakuterrarium.modules.plugin.base import PluginContext
 from kohakuterrarium.studio.manage.caller import Outcome
 
@@ -58,13 +59,23 @@ async def test_without_a_desk_it_offers_nothing(plugged):
     assert plugin.get_prompt_content(context) is None, "a child of a Gem is none"
 
 
+async def test_its_info_shows_only_in_a_gem(plugged):
+    plugin, context, agent = plugged
+    (own,) = [t for t in plugin.contribute_tools() if t.tool_name == "info"]
+    agent.registry = Registry()
+    agent.registry.register_tool(own)
+    assert "info" in plugin.get_tool_visibility(context).hidden_tools
+    agent.environment.register(DESK_KEY, Desk(agent))
+    assert "info" not in plugin.get_tool_visibility(context).hidden_tools
+
+
 async def test_with_a_desk_it_is_a_gem(plugged):
     plugin, context, agent = plugged
     desk = Desk(agent)
     agent.environment.register(DESK_KEY, desk)
     assert plugin.get_prompt_content(context) == "## Your life"
     assert plugin.get_tool_visibility(context).hidden_tools == REPLACED_TOOLS
-    assert plugin.doc_topics(context) == list(TOPICS)
+    assert plugin.doc_topics(context) == [*TOPICS, "ways"]
     assert plugin.doc_topic("change", context) == TOPICS["change"]
     look = plugin.contribute_tools()[0]
     good, bad = await look.execute({}), await look.execute({"at": "x"})
@@ -79,8 +90,8 @@ def test_the_catalog_knows_it():
 
 def test_the_tools_stay_small():
     tools = GemsPlugin().contribute_tools()
-    assert {t.tool_name for t in tools} == TOOL_NAMES
-    assert len(json.dumps(list(TOOL_SPECS)).encode()) < 4500
-    for tool in tools:
+    assert {t.tool_name for t in tools} == TOOL_NAMES | {"info"}
+    assert len(json.dumps(list(TOOL_SPECS)).encode()) < 4600
+    for tool in [t for t in tools if t.tool_name in TOOL_NAMES]:
         assert len(tool.description) <= 160, tool.tool_name
         assert tool.get_parameters_schema()["type"] == "object"

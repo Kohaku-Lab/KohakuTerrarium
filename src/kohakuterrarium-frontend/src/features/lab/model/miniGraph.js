@@ -9,12 +9,12 @@
  */
 
 const PAD = 10
-const NODE_H = 20
-const CHANNEL_H = 14
-const NODE_MAX_W = 92
-const NODE_MIN_W = 60
-const CHANNEL_MAX_W = 64
-const CHANNEL_MIN_W = 40
+const NODE_H = 22
+const CHANNEL_H = 18
+const NODE_MAX_W = 104
+const NODE_MIN_W = 64
+const CHANNEL_MAX_W = 84
+const CHANNEL_MIN_W = 48
 const NODE_GAP = 8
 const CHANNEL_GAP = 10
 const SOLO_W = 120
@@ -25,12 +25,12 @@ const PRIV_GROUP_W = 200
 const PRIV_GAP = 18
 const PILL_GAP = 12
 const GROUP_PAD = 6
-const GROUP_HEAD = 16
+const GROUP_HEAD = 18
 const DOT_D = 5
 const DOT_STEP = 8
-/** Approximate glyph advance (px) of the 9.5px node label and 9px mono channel label. */
-const NODE_CHAR = 5.5
-const CHANNEL_CHAR = 5.6
+/** Approximate glyph advance (px) of the 12px node label and the 12px mono channel label. */
+const NODE_CHAR = 6.9
+const CHANNEL_CHAR = 7.2
 const NODE_LABEL_PAD = 12
 const CHANNEL_LABEL_PAD = 6
 

@@ -62,6 +62,10 @@ def machines(here: Here) -> list[str]:
             "Other machines can join once the server runs with --mode lab-host "
             "(guide/laboratory)."
         )
+    lines.append(
+        "Another machine may have an older or a newer KT than this one. Only its "
+        "laboratory version counts, a number of its own: not higher than the one here."
+    )
     return lines
 
 

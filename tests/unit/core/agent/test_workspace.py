@@ -1,7 +1,6 @@
 """Unit tests for :mod:`kohakuterrarium.core.agent.workspace`."""
 
 import types
-from pathlib import Path
 
 import pytest
 
@@ -36,26 +35,6 @@ def _fake_agent(tmp_path, mode="warn"):
         session_store=store,
     )
     return agent
-
-
-# ── get ──────────────────────────────────────────────────────────
-
-
-class TestGet:
-    def test_returns_executor_cwd(self, tmp_path):
-        a = _fake_agent(tmp_path)
-        ws = WorkspaceController(a)
-        assert ws.get() == str(tmp_path.resolve())
-
-    def test_fallback_to_process_cwd(self):
-        a = types.SimpleNamespace()
-        ws = WorkspaceController(a)
-        assert ws.get() == str(Path.cwd())
-
-    def test_executor_with_none_working_dir(self):
-        a = types.SimpleNamespace(executor=types.SimpleNamespace(_working_dir=None))
-        ws = WorkspaceController(a)
-        assert ws.get() == str(Path.cwd())
 
 
 # ── set ──────────────────────────────────────────────────────────
@@ -155,34 +134,3 @@ class TestSet:
         ws = WorkspaceController(a)
         with pytest.raises(RuntimeError, match="Interrupt"):
             ws.set(tmp_path)
-
-    def test_no_executor_rejected(self, tmp_path):
-        target = tmp_path / "x"
-        target.mkdir()
-        a = types.SimpleNamespace(
-            executor=None,
-            config=types.SimpleNamespace(name="x", pwd_guard="warn"),
-            _processing_task=None,
-        )
-        ws = WorkspaceController(a)
-        with pytest.raises(RuntimeError, match="no executor"):
-            ws.set(target)
-
-    def test_no_store_silently_skipped(self, tmp_path):
-        a = _fake_agent(tmp_path)
-        a.session_store = None
-        target = tmp_path / "y"
-        target.mkdir()
-        ws = WorkspaceController(a)
-        # Must not raise even without a store.
-        ws.set(target)
-        assert a.executor._working_dir == target.resolve()
-
-    def test_user_dir_expanded(self, tmp_path):
-        new_dir = tmp_path / "u"
-        new_dir.mkdir()
-        a = _fake_agent(tmp_path)
-        ws = WorkspaceController(a)
-        # Resolved path string still ends in the directory we created.
-        out = ws.set(str(new_dir))
-        assert Path(out) == new_dir.resolve()

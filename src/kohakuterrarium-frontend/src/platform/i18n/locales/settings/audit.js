@@ -27,6 +27,9 @@ export default {
     "audit.reach.tunnel.title": "A tunnel is open: this computer can be reached from the internet",
     "audit.reach.tunnel.meaning":
       "At {address} only paired devices get in ({devices} so far). Each of them can do what you can do here, the terminal too.",
+    "audit.reach.agents.title": "Agents elsewhere can use this computer",
+    "audit.reach.agents.meaning":
+      "Only agents you allowed get in at {address} ({agents} so far). They can change files and run commands on this computer.",
     "audit.reach.home.title": "Paired devices on your own network can use this computer",
     "audit.reach.home.meaning":
       "At {address} only paired devices get in ({devices} so far). Each of them can do what you can do here, the terminal too.",
@@ -103,6 +106,9 @@ export default {
     "audit.reach.tunnel.title": "通道開著：從網際網路連得到這台電腦",
     "audit.reach.tunnel.meaning":
       "在 {address}，只有配對過的裝置進得來（目前 {devices} 台）。它們能做你在這裡能做的所有事，也包括終端機。",
+    "audit.reach.agents.title": "外面的 agent 能使用這台電腦",
+    "audit.reach.agents.meaning":
+      "在 {address}，只有你允許過的 agent 進得來（目前 {agents} 個）。它們能在這台電腦上修改檔案、執行指令。",
     "audit.reach.home.title": "你自己網路裡配對過的裝置能使用這台電腦",
     "audit.reach.home.meaning":
       "在 {address}，只有配對過的裝置進得來（目前 {devices} 台）。它們能做你在這裡能做的所有事，也包括終端機。",
@@ -176,6 +182,9 @@ export default {
     "audit.reach.tunnel.title": "隧道开着：从互联网能连到这台电脑",
     "audit.reach.tunnel.meaning":
       "在 {address}，只有配对过的设备进得来（目前 {devices} 台）。它们能做你在这里能做的所有事，也包括终端。",
+    "audit.reach.agents.title": "外面的 agent 能使用这台电脑",
+    "audit.reach.agents.meaning":
+      "在 {address}，只有你允许过的 agent 进得来（目前 {agents} 个）。它们能在这台电脑上修改文件、执行命令。",
     "audit.reach.home.title": "你自己网络里配对过的设备能使用这台电脑",
     "audit.reach.home.meaning":
       "在 {address}，只有配对过的设备进得来（目前 {devices} 台）。它们能做你在这里能做的所有事，也包括终端。",
@@ -252,6 +261,9 @@ export default {
       "トンネルが開いています：インターネットからこのコンピューターに届きます",
     "audit.reach.tunnel.meaning":
       "{address} に入れるのはペアリングした端末だけです（現在 {devices} 台）。どの端末も、ターミナルを含めてここでできることをすべて行えます。",
+    "audit.reach.agents.title": "外部のエージェントがこのコンピューターを使えます",
+    "audit.reach.agents.meaning":
+      "{address} に入れるのは許可したエージェントだけです（現在 {agents} 件）。このコンピューターでファイルの変更とコマンドの実行ができます。",
     "audit.reach.home.title":
       "自分のネットワーク内のペアリングした端末が、このコンピューターを使えます",
     "audit.reach.home.meaning":
@@ -333,6 +345,9 @@ export default {
     "audit.reach.tunnel.title": "터널이 열려 있습니다: 인터넷에서 이 컴퓨터에 접근할 수 있습니다",
     "audit.reach.tunnel.meaning":
       "{address}에는 페어링한 기기만 들어올 수 있습니다(현재 {devices}대). 각 기기는 터미널을 포함해 여기서 할 수 있는 모든 일을 할 수 있습니다.",
+    "audit.reach.agents.title": "외부 에이전트가 이 컴퓨터를 사용할 수 있습니다",
+    "audit.reach.agents.meaning":
+      "{address}에는 허용한 에이전트만 들어올 수 있습니다(현재 {agents}개). 이 컴퓨터에서 파일을 고치고 명령을 실행할 수 있습니다.",
     "audit.reach.home.title": "내 네트워크에서 페어링한 기기가 이 컴퓨터를 사용할 수 있습니다",
     "audit.reach.home.meaning":
       "{address}에는 페어링한 기기만 들어올 수 있습니다(현재 {devices}대). 각 기기는 터미널을 포함해 여기서 할 수 있는 모든 일을 할 수 있습니다.",
@@ -412,6 +427,9 @@ export default {
       "Ein Tunnel ist offen: Dieser Computer ist aus dem Internet erreichbar",
     "audit.reach.tunnel.meaning":
       "Unter {address} kommen nur gekoppelte Geräte herein (bisher {devices}). Jedes davon kann alles, was du hier kannst, auch das Terminal benutzen.",
+    "audit.reach.agents.title": "Agenten von außen können diesen Computer benutzen",
+    "audit.reach.agents.meaning":
+      "Unter {address} kommen nur Agenten herein, die du erlaubt hast (bisher {agents}). Sie können auf diesem Computer Dateien ändern und Befehle ausführen.",
     "audit.reach.home.title":
       "Gekoppelte Geräte in deinem eigenen Netzwerk können diesen Computer benutzen",
     "audit.reach.home.meaning":

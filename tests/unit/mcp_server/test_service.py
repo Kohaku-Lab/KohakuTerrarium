@@ -10,7 +10,7 @@ import pytest
 from kohakuterrarium.mcp_server import service
 from kohakuterrarium.mcp_server.endpoint import EndpointStore
 from kohakuterrarium.mcp_server.records import write_json
-from kohakuterrarium.mcp_server.service import connection_url, start, status, stop
+from kohakuterrarium.mcp_server.service import connection, start, status, stop
 from kohakuterrarium.mcp_server.setup import SetupSession
 from kohakuterrarium.utils.file.lock import FileLock, FileLockBusy
 
@@ -49,8 +49,8 @@ def test_restart_prevalidates_and_serializes_stop_and_start(tmp_path, monkeypatc
             FileLock(store.command_lock.path).acquire()
         calls.append("stop")
 
-    def started(store, *, wait, locked):
-        assert locked and wait == 40
+    def started(store, *, wait, planned):
+        assert planned[0].public_origin == "https://example.com" and wait == 40
         calls.append("start")
         return {"state": "ready"}
 
@@ -117,19 +117,23 @@ def test_running_snapshot_survives_reconfiguration(tmp_path):
         assert set(snapshot["pending_changes"]) == {"public_origin", "port"}
         assert snapshot["configured"]["public_origin"] == "https://new.example"
         assert original.secret not in str(snapshot)
-        assert connection_url(store) == original.url
-        assert connection_url(store, configured=True) == store.load().url
+        assert connection(store).url == original.url
+        assert connection(store, configured=True).url == store.load().url
         assert store.load_active(run_id) == original
         with pytest.raises(ValueError, match="Active configuration"):
             store.load_active("b" * 32)
-    assert connection_url(store) == store.load().url
+    assert connection(store).url == store.load().url
 
 
-def test_unconfigured_start_does_not_write_configuration(tmp_path):
+def test_a_temporary_run_is_refused_beside_a_running_setup(tmp_path):
     store = EndpointStore(tmp_path / "home")
-    with pytest.raises(ValueError, match="setup"):
-        start(store)
-    assert not store.record_path.exists()
+    record = store.configure(public_origin="https://example.com", tunnel="external")
+    store.save_active("run", record)
+    write_json(store.runtime_path, {"run_id": "run", "state": "ready"})
+    with store.instance_lock:
+        with pytest.raises(RuntimeError, match="stop"):
+            start(store, temporary=True)
+        assert start(store)["public_origin"] == "https://example.com"
 
 
 def test_rotate_preserves_configuration_and_invalidates_stale_setup(tmp_path):
@@ -155,7 +159,7 @@ def test_rotate_preserves_configuration_and_invalidates_stale_setup(tmp_path):
     )
     assert result["rotated"] and not result["running"]
     assert original.secret not in str(result) and rotated.secret not in str(result)
-    assert connection_url(store) == rotated.url
+    assert connection(store).url == rotated.url
     assert status(store)["state"] == "stopped"
     with pytest.raises(ValueError, match="changed"):
         stale.save(original)

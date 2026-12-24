@@ -129,7 +129,7 @@ class KinAcrossMachines:
         }
 
     def _away(self) -> dict[str, list["CreatureInfo"]]:
-        """The creatures of each machine that is away, as it listed them last."""
+        """The creatures of each machine that was away and has not listed them again."""
         record = self._service._record
         return {
             node: [
@@ -138,7 +138,7 @@ class KinAcrossMachines:
                 if record.away.get(one.creature_id) == (node, one.graph_id)
             ]
             for node in record.left
-            if node not in self._service._remotes
+            if node not in record.listed
         }
 
     def _with_awaited(

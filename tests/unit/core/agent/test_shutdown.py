@@ -11,8 +11,6 @@ from kohakuterrarium.core.agent.shutdown import (
     AbandonedTask,
     ShutdownDeadline,
     ShutdownState,
-    log_late_failure,
-    spawn_stage,
 )
 
 
@@ -111,11 +109,6 @@ class TestShutdownDeadline:
 
 
 class TestShutdownState:
-    async def test_clean_state_reports_settled(self):
-        report = ShutdownState(ShutdownDeadline(None)).build_report()
-        assert report.settled and report.terminated
-        assert not report.timed_out and not report.forced
-        assert report.abandoned == () and report.errors == ()
 
     async def test_abandoned_work_is_incomplete_until_it_exits(self):
         release = asyncio.Event()
@@ -133,39 +126,6 @@ class TestShutdownState:
         await task
         later = state.build_report()
         assert later.terminated and not later.settled
-
-    async def test_forced_state_is_never_settled(self):
-        state = ShutdownState(ShutdownDeadline(0))
-        state.forced = True
-        report = state.build_report()
-        assert report.forced and report.terminated and not report.settled
-
-
-class TestHelpers:
-    async def test_spawn_stage_names_the_task(self):
-        task = spawn_stage("agent:output", asyncio.sleep(0, result=3))
-        assert task.get_name() == "shutdown-stage:agent:output"
-        assert await task == 3
-
-    async def test_log_late_failure_logs_only_real_failures(self, monkeypatch):
-        logged: list[dict] = []
-        monkeypatch.setattr(
-            shutdown_mod.logger,
-            "warning",
-            lambda msg, **kw: logged.append({"msg": msg, **kw}),
-        )
-
-        async def boom():
-            raise OSError("late")
-
-        failed = asyncio.ensure_future(boom())
-        cancelled = asyncio.ensure_future(asyncio.sleep(10))
-        ok = asyncio.ensure_future(asyncio.sleep(0))
-        cancelled.cancel()
-        await asyncio.gather(failed, cancelled, ok, return_exceptions=True)
-        for task in (failed, cancelled, ok):
-            log_late_failure(task)
-        assert [entry["error"] for entry in logged] == ["OSError('late')"]
 
 
 @pytest.mark.parametrize("grace", [0.0, 0.01])

@@ -74,7 +74,7 @@ const v2t = useV2T()
 const room = useSessionRoom()
 const { back, alone } = useTouchBack()
 const { columns } = useShellKind()
-const title = useSessionTitle({ target: () => ctx.instanceId.value, given: () => [ctx.instance.value?.config_name, ctx.instance.value?.creatures?.[0]?.name] })
+const title = useSessionTitle({ target: () => ctx.instanceId.value, given: () => [ctx.instance.value?.config_name] })
 useSessionDrives(ctx, { poll: true })
 
 const askingKey = ref("")

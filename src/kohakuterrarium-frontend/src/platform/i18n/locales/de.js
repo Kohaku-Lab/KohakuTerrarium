@@ -1564,6 +1564,7 @@ export default {
   "graph.toolbar.channelHubs": "Kanäle als Knoten",
   "graph.toolbar.channelInline": "Kanäle als Linien",
   "graph.toolbar.search": "Kreatur oder Kanal suchen",
+  "graph.toolbar.searchShort": "Suchen",
   "graph.toolbar.focusHint": "Blendet alles außerhalb der Umgebung der Auswahl ab",
   "graph.toolbar.focus": "Fokus",
   "graph.toolbar.sampleHint": "Den Graph mit erzeugten Beispieldaten ansehen",

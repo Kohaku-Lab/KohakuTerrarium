@@ -52,48 +52,39 @@ def test_a_running_session_is_searched_up_to_its_newest_event(session, capsys):
         writer.close(update_status=False)
 
 
-class TestCommands:
-    """``kt history``, its short forms and its former name run the same actions."""
-
-    @staticmethod
-    def _run(monkeypatch, action, *argv):
-        calls = []
-
-        def record(*args, **kwargs):
-            calls.append((args, kwargs))
-            return 7
-
-        monkeypatch.setattr(history_cli, action, record)
-        args = build_parser().parse_args(argv)
+@pytest.mark.parametrize(
+    ("action", "ways", "options", "handed_on"),
+    [
+        (
+            "search_cli",
+            ("history search", "search"),
+            "s q --mode fts --agent a -k 3 --type user --type text --tool bash",
+            ("s", "q", "fts", "a", 3, ["user", "text"], "bash"),
+        ),
+        (
+            "embedding_cli",
+            ("history index", "embedding"),
+            "s --provider api --model m --dimensions 64",
+            ("s", "api", "m", 64),
+        ),
+        (
+            "rebuild_index_cli",
+            ("history rebuild", "memory rebuild"),
+            "s --vectors drop --dry-run",
+            ("s",),
+        ),
+    ],
+)
+def test_the_short_and_the_former_names_do_the_same(
+    monkeypatch, action, ways, options, handed_on
+):
+    calls = []
+    monkeypatch.setattr(
+        history_cli, action, lambda *args, **more: calls.append((args, more)) or 7
+    )
+    for way in ways:
+        args = build_parser().parse_args([*way.split(), *options.split()])
         assert COMMANDS[args.command](args) == 7
-        return calls[0]
-
-    def test_search_passes_every_filter(self, monkeypatch):
-        flags = ["s", "q", "--mode", "fts", "--agent", "a", "-k", "3"]
-        flags += ["--type", "user", "--type", "text", "--tool", "bash"]
-        long = self._run(monkeypatch, "search_cli", "history", "search", *flags)
-        short = self._run(monkeypatch, "search_cli", "search", *flags)
-        assert long == short
-        assert long == (("s", "q", "fts", "a", 3, ["user", "text"], "bash"), {})
-
-    def test_index_passes_the_model(self, monkeypatch):
-        flags = ["s", "--provider", "api", "--model", "m", "--dimensions", "64"]
-        long = self._run(monkeypatch, "embedding_cli", "history", "index", *flags)
-        short = self._run(monkeypatch, "embedding_cli", "embedding", *flags)
-        assert long == short == (("s", "api", "m", 64), {})
-
-    def test_rebuild_keeps_its_former_name_unlisted(self, monkeypatch):
-        flags = ["s", "--vectors", "drop", "--dry-run"]
-        now = self._run(monkeypatch, "rebuild_index_cli", "history", "rebuild", *flags)
-        former = self._run(
-            monkeypatch, "rebuild_index_cli", "memory", "rebuild", *flags
-        )
-        assert now == former
-        assert now[0] == ("s",)
-        assert now[1]["vectors"] == "drop" and now[1]["dry_run"] is True
-        listed = [
-            line.split()[0]
-            for line in build_parser().format_help().splitlines()
-            if line.startswith("    ") and line[4:5].isalpha()
-        ]
-        assert "history" in listed and "memory" not in listed
+    assert calls[0] == calls[1] and calls[0][0] == handed_on
+    if action == "rebuild_index_cli":
+        assert (calls[0][1]["vectors"], calls[0][1]["dry_run"]) == ("drop", True)

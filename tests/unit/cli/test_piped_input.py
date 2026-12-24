@@ -1,6 +1,5 @@
 """``kt run`` and ``kt resume`` without a terminal: lines in, answers out, an exit code."""
 
-import asyncio
 import io
 import re
 
@@ -12,6 +11,7 @@ from kohakuterrarium.cli import resume, run
 from kohakuterrarium.core.agent.turn.run import AgentTurnMixin
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 
+pytestmark = pytest.mark.usefixtures("hurried")
 TIMER = [{"type": "timer", "options": {"interval": 3600}, "prompt": "tick"}]
 LATE_TOOL = """
 import asyncio
@@ -25,7 +25,7 @@ class Late(BaseTool):
     supports_background = True
 
     async def _execute(self, args, **_context):
-        await asyncio.sleep(0.6)
+        await asyncio.sleep(0.2)
         return ToolResult(output="released", exit_code=0)
 """
 
@@ -69,20 +69,15 @@ def _creature(root, name="solo", **extra):
     return str(folder)
 
 
-async def _run(path, *, session=None, seconds=20.0, extra=()):
-    """The exit code of the run; None when it still went on after ``seconds``."""
-    coroutine = run._run(
+async def _run(path, *, session=None):
+    return await run._run(
         path,
         session=session,
         llm=None,
         io_mode=None,
-        extra_creatures=list(extra),
+        extra_creatures=[],
         extra_channels=[],
     )
-    try:
-        return await asyncio.wait_for(coroutine, seconds)
-    except asyncio.TimeoutError:
-        return None
 
 
 async def test_each_line_is_answered_and_the_end_of_the_lines_ends_the_run(
@@ -96,7 +91,7 @@ async def test_each_line_is_answered_and_the_end_of_the_lines_ends_the_run(
     assert "saved. To resume:" in out.err
 
     lines("three\n")
-    code = await asyncio.wait_for(resume._run(session, None, None, None), 20)
+    code = await resume._run(session, None, None, None)
     assert (code, capsys.readouterr().out) == (0, "THREE\n")
     assert "one" in str(model.call_log[-1]) and "TWO" in str(model.call_log[-1])
 
@@ -152,11 +147,11 @@ async def test_a_question_does_not_wait_for_a_person_who_is_not_there(
 
 
 async def test_a_timer_goes_on_after_the_lines_until_exit_is_among_them(
-    tmp_path, model, lines, capsys
+    tmp_path, model, lines, capsys, goes_on
 ):
     path = _creature(tmp_path, triggers=TIMER)
     lines("one\n")
-    assert await _run(path, seconds=3) is None
+    assert await goes_on(_run(path), lambda: len(model.call_log) == 1)
     lines("two\n/exit\nthree\n")
     assert await _run(path) == 0
     assert capsys.readouterr().out == "ONE\nTWO\n"

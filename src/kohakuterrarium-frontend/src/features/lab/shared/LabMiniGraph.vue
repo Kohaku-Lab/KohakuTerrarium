@@ -9,20 +9,20 @@
     </template>
     <g v-for="c in laid.channels" :key="c.id">
       <rect :x="c.x" :y="c.y" :width="c.w" :height="c.h" :rx="c.h / 2" class="kt-lab-mini-channel" />
-      <text v-if="c.label" :x="c.x + c.w / 2" :y="c.y + c.h / 2 + 3" text-anchor="middle" class="kt-lab-mini-channel-label fill-aquamarine-shadow dark:fill-aquamarine-light">{{ c.label }}</text>
+      <text v-if="c.label" :x="c.x + c.w / 2" :y="c.y + c.h / 2 + 4" text-anchor="middle" class="kt-lab-mini-channel-label fill-aquamarine-shadow dark:fill-aquamarine-light">{{ c.label }}</text>
     </g>
     <g v-for="g in laid.groups" :key="g.id" :data-test="`lab-mini-${g.id}`">
       <title>{{ g.dots.map((d) => d.name).join(", ") }}{{ g.more ? ` +${g.more}` : "" }}</title>
       <rect :x="g.x" :y="g.y" :width="g.w" :height="g.h" rx="3" class="kt-lab-mini-node" :class="g.privileged ? 'kt-lab-mini-node--privileged' : 'stroke-warm-300 dark:stroke-warm-600'" />
-      <text :x="g.x + 6" :y="g.y + 11" class="kt-lab-mini-count fill-warm-600 dark:fill-warm-300">×{{ g.count }}</text>
+      <text :x="g.x + 6" :y="g.y + 12.5" class="kt-lab-mini-count fill-warm-600 dark:fill-warm-300">×{{ g.count }}</text>
       <circle v-for="d in g.dots" :key="d.id" :cx="d.x" :cy="d.y" r="2.5" :class="`kt-lab-mini-bar--${d.status}`" />
-      <text v-if="g.more" :x="g.x + g.w - 5" :y="g.y + 11" text-anchor="end" class="kt-lab-mini-count fill-warm-500">+{{ g.more }}</text>
+      <text v-if="g.more" :x="g.x + g.w - 5" :y="g.y + 12.5" text-anchor="end" class="kt-lab-mini-count fill-warm-500">+{{ g.more }}</text>
     </g>
     <g v-for="n in laid.nodes" :key="n.id" :data-test="`lab-mini-node-${n.id}`">
       <title>{{ n.name }}</title>
       <rect :x="n.x" :y="n.y" :width="n.w" :height="n.h" rx="3" class="kt-lab-mini-node" :class="n.privileged ? 'kt-lab-mini-node--privileged' : 'stroke-warm-300 dark:stroke-warm-600'" />
       <rect :x="n.x" :y="n.y" width="2.5" :height="n.h" rx="1" :class="`kt-lab-mini-bar--${n.status}`" />
-      <text v-if="n.label" :x="n.x + 6" :y="n.y + n.h / 2 + 3.4" class="kt-lab-mini-label fill-warm-800 dark:fill-warm-100">{{ n.label }}</text>
+      <text v-if="n.label" :x="n.x + 6" :y="n.y + n.h / 2 + 4.2" class="kt-lab-mini-label fill-warm-800 dark:fill-warm-100">{{ n.label }}</text>
     </g>
   </svg>
 </template>
@@ -78,7 +78,7 @@ const flowing = computed(() => laid.value.links.filter((l) => l.sends && !l.cont
 }
 .kt-lab-mini-channel-label {
   font-family: var(--font-mono);
-  font-size: 9px;
+  font-size: 12px;
   font-weight: 600;
 }
 .kt-lab-mini-node {
@@ -89,12 +89,12 @@ const flowing = computed(() => laid.value.links.filter((l) => l.sends && !l.cont
   stroke: rgb(90 79 207 / 0.55);
 }
 .kt-lab-mini-label {
-  font-size: 9.5px;
+  font-size: 12px;
   font-weight: 600;
 }
 .kt-lab-mini-count {
   font-family: var(--font-mono);
-  font-size: 9px;
+  font-size: 12px;
 }
 .kt-lab-mini-bar--busy {
   fill: var(--kt-color-aquamarine);

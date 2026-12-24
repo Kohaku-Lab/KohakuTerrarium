@@ -1,6 +1,11 @@
 <template>
   <div ref="root" class="canvas-lists" data-test="canvas-menu">
     <template v-if="kind === 'entries'">
+      <label v-if="searches" class="canvas-search kt-v2-edge">
+        <span class="i-carbon-search shrink-0" />
+        <input v-model="query" type="text" enterkeyhint="search" autocomplete="off" spellcheck="false" :placeholder="t('pearl.find')" :aria-label="t('pearl.find')" data-test="canvas-find" />
+        <button v-if="query" type="button" class="kt-tap-around shrink-0 flex" :aria-label="t('common.clear')" @click="query = ''"><span class="i-carbon-close" /></button>
+      </label>
       <template v-for="group in groups" :key="group.head">
         <div class="canvas-head">{{ group.head }}</div>
         <div v-for="entry in group.items" :key="entry.key" class="canvas-item-row">
@@ -15,7 +20,8 @@
           <button v-if="entry.local" type="button" class="canvas-item-drop" :title="t('pearl.remove')" :aria-label="t('pearl.remove')" data-test="canvas-remove" @click="$emit('remove', entry)"><span class="i-carbon-close" /></button>
         </div>
       </template>
-      <p v-if="hasPearls" class="canvas-foot">{{ t("pearl.what") }}</p>
+      <p v-if="!groups.length" class="canvas-foot" data-test="canvas-no-match">{{ t("pearl.list.noMatch") }}</p>
+      <p v-if="hasPearls && !query" class="canvas-foot">{{ t("pearl.what") }}</p>
     </template>
     <template v-else-if="kind === 'versions'">
       <button v-for="item in versions" :key="item.version_id" type="button" class="canvas-item" :class="{ 'canvas-item-on': item === version }" data-test="canvas-version" @click="$emit('version', item)">
@@ -52,7 +58,12 @@ const props = defineProps({
 })
 defineEmits(["entry", "remove", "version", "action"])
 
+// From more pearls on than are seen at one glance, they can be searched.
+const AT_A_GLANCE = 10
+
 const { t } = useI18n()
+const query = ref("")
+const searches = computed(() => props.entries.filter((entry) => entry.pearl).length > AT_A_GLANCE)
 
 // The list opens at what is shown, however long it is.
 const root = ref(null)
@@ -60,13 +71,19 @@ onMounted(() => root.value.querySelector(".canvas-item-on")?.scrollIntoView?.({ 
 
 const groups = computed(() =>
   [
-    { head: t("pearl.inSession"), items: props.entries.filter((entry) => entry.pearl || entry.draft) },
-    { head: t("pearl.other"), items: props.entries.filter((entry) => entry.local) },
+    { head: t("pearl.inSession"), items: found.value.filter((entry) => entry.pearl || entry.draft) },
+    { head: t("pearl.other"), items: found.value.filter((entry) => entry.local) },
   ].filter((group) => group.items.length),
 )
 const hasPearls = computed(() => props.entries.some((entry) => entry.pearl))
 const makers = computed(() => new Set(props.entries.filter((entry) => entry.pearl).map((entry) => entry.pearl.creature)))
 const versions = computed(() => [...(props.active?.pearl?.versions || [])].reverse())
+
+/** The entries whose name has every word. */
+const found = computed(() => {
+  const words = searches.value ? query.value.toLowerCase().split(/\s+/).filter(Boolean) : []
+  return props.entries.filter(({ name }) => words.every((word) => name.toLowerCase().includes(word)))
+})
 
 function entryDetail(pearl) {
   const parts = [t(`pearl.kind.${pearl.kind}`), t("pearl.version", { n: pearl.latest.number })]
@@ -91,6 +108,33 @@ function versionDetail(item) {
 .canvas-lists {
   padding: 0.375rem;
   font-size: var(--kt-fs-body);
+}
+.canvas-search {
+  position: sticky;
+  z-index: 1;
+  top: 0.375rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  height: 2.25rem;
+  padding: 0 0.625rem;
+  border-width: 1px;
+  border-radius: 0.5rem;
+  background: var(--color-card);
+  color: var(--color-text-muted);
+}
+.canvas-search:focus-within {
+  border-color: var(--kg-edge-iolite);
+}
+.canvas-search input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  outline: none;
+  background: none;
+  color: var(--color-text);
+  font-size: inherit;
 }
 .canvas-head {
   padding: 0.375rem 0.625rem 0.25rem;

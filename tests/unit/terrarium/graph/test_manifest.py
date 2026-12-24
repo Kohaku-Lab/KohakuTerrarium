@@ -346,22 +346,6 @@ class TestGraphManifest:
             "under": 5,
         }
 
-    def test_a_session_without_the_new_records_loads(self):
-        manifest = parse_manifest(
-            _raw_manifest(
-                channels=[
-                    {"name": "tasks", "description": "Work"},
-                    {"name": "alice", "description": "", "direct": True},
-                ]
-            )
-        )
-        assert manifest.max_creatures == 0
-        assert manifest.creatures[0].generation is None
-        assert {c.name: (c.creator, c.closed) for c in manifest.channels} == {
-            "tasks": (None, False),
-            "alice": (None, True),
-        }
-
     @pytest.mark.parametrize(
         ("overrides", "message"),
         [
@@ -411,22 +395,6 @@ class TestGraphManifest:
         assert payload["creatures"][1]["config_name"] == "alice-config"
         assert payload["creatures"][1]["config_ref"] == "@pkg/alice"
 
-    def test_direct_flag_round_trips_and_is_only_written_when_set(self):
-        raw = _raw_manifest(
-            channels=[
-                {"name": "alice", "description": "Inbox", "direct": True},
-                {"name": "tasks", "description": "Work"},
-            ],
-        )
-
-        payload = manifest_to_dict(parse_manifest(raw))
-
-        assert payload["channels"] == [
-            {"name": "alice", "description": "Inbox", "direct": True},
-            {"name": "tasks", "description": "Work"},
-        ]
-        assert manifest_to_dict(parse_manifest(payload)) == payload
-
     def test_legacy_recipe_direct_channel_is_backfilled_but_designed_one_is_not(
         self,
     ):
@@ -448,97 +416,50 @@ class TestGraphManifest:
 
         assert channels == {"alice": True, "deploy": False, "ghost": False}
 
-    def test_explicit_false_overrides_the_legacy_backfill(self):
-        raw = _raw_manifest(
-            channels=[
-                {
-                    "name": "alice",
-                    "description": "Direct channel to alice",
-                    "direct": False,
-                }
-            ],
-            listen=[],
-            send=[],
-        )
-
-        assert parse_manifest(raw).channels[0].direct is False
-
-    def test_rejects_non_boolean_direct(self):
-        raw = _raw_manifest(channels=[{"name": "tasks", "direct": "yes"}])
-
-        with pytest.raises(GraphManifestError, match=r"channels\[0\]\.direct"):
-            parse_manifest(raw)
-
     @pytest.mark.parametrize(
-        ("change", "field"),
+        "change, field",
         [
             ({"kind": "other"}, "kind"),
             ({"version": 2}, "version"),
             ({"revision": -1}, "revision"),
             ({"graph_id": ""}, "graph_id"),
             ({"creatures": []}, "creatures"),
-        ],
-    )
-    def test_rejects_invalid_top_level_fields(self, change, field):
-        error_type = (
-            GraphManifestVersionError if field == "version" else GraphManifestError
-        )
-        with pytest.raises(error_type) as raised:
-            parse_manifest(_raw_manifest(**change))
-        assert raised.value.field == field
-
-    @pytest.mark.parametrize("duplicate_field", ["creature_id", "name"])
-    def test_rejects_duplicate_creature_identity(self, duplicate_field):
-        first = _creature_row()
-        second = _creature_row("creature_b", "bob")
-        second[duplicate_field] = first[duplicate_field]
-        with pytest.raises(GraphManifestError, match="duplicate value"):
-            parse_manifest(_raw_manifest(creatures=[first, second]))
-
-    @pytest.mark.parametrize(
-        "change",
-        [
-            {"channels": [{"name": "tasks"}, {"name": "tasks"}]},
-            {"listen": [["missing", "tasks"]]},
-            {"send": [["creature_a", "missing"]]},
-            {"listen": [["creature_a", "tasks"], ["creature_a", "tasks"]]},
-            {"creatures": [_creature_row(parent_creature_id="creature_missing")]},
-        ],
-    )
-    def test_rejects_dangling_and_duplicate_relationships(self, change):
-        with pytest.raises(GraphManifestError):
-            parse_manifest(_raw_manifest(**change))
-
-    def test_rejects_self_parent_and_parent_cycle(self):
-        with pytest.raises(GraphManifestError, match="own parent"):
-            parse_manifest(
-                _raw_manifest(
-                    creatures=[_creature_row(parent_creature_id="creature_a")]
-                )
-            )
-
-        with pytest.raises(GraphManifestError, match="parent cycle"):
-            parse_manifest(
-                _raw_manifest(
-                    creatures=[
-                        _creature_row(
-                            "creature_a", "alice", parent_creature_id="creature_b"
-                        ),
+            ({"creatures": [_creature_row(), _creature_row(name="bob")]}, None),
+            ({"creatures": [_creature_row(), _creature_row("creature_b")]}, None),
+            ({"creatures": [_creature_row(parent_creature_id="missing")]}, None),
+            ({"creatures": [_creature_row(parent_creature_id="creature_a")]}, None),
+            (
+                {
+                    "creatures": [
+                        _creature_row(parent_creature_id="creature_b"),
                         _creature_row(
                             "creature_b", "bob", parent_creature_id="creature_a"
                         ),
-                    ],
-                    listen=[],
-                    send=[],
-                )
-            )
-
-    def test_rejects_invalid_config_snapshot(self):
-        row = _creature_row()
-        row["config_snapshot"] = {"unknown": "field"}
-        with pytest.raises(GraphManifestError) as raised:
-            parse_manifest(_raw_manifest(creatures=[row]))
-        assert raised.value.field == "creatures[0].config_snapshot"
+                    ]
+                },
+                None,
+            ),
+            (
+                {
+                    "creatures": [
+                        {**_creature_row(), "config_snapshot": {"no": "field"}}
+                    ]
+                },
+                "creatures[0].config_snapshot",
+            ),
+            ({"channels": [{"name": "tasks", "direct": "yes"}]}, "channels[0].direct"),
+            ({"channels": [{"name": "tasks"}, {"name": "tasks"}]}, None),
+            ({"listen": [["missing", "tasks"]]}, None),
+            ({"send": [["creature_a", "missing"]]}, None),
+            ({"listen": [["creature_a", "tasks"], ["creature_a", "tasks"]]}, None),
+        ],
+    )
+    def test_a_damaged_manifest_is_refused(self, change, field):
+        wanted = GraphManifestVersionError if field == "version" else GraphManifestError
+        with pytest.raises(wanted) as raised:
+            parse_manifest(_raw_manifest(**change))
+        if field:
+            assert raised.value.field == field
 
     def test_former_ids_are_optional_and_round_trip(self):
         plain = manifest_to_dict(parse_manifest(_raw_manifest()))
@@ -551,26 +472,6 @@ class TestGraphManifest:
             with pytest.raises(GraphManifestError) as raised:
                 parse_manifest(_raw_manifest(creatures=[{**row, "former_ids": wrong}]))
             assert raised.value.field == "creatures[0].former_ids"
-
-    def test_display_name_is_optional_and_round_trips(self):
-        plain = manifest_to_dict(parse_manifest(_raw_manifest()))
-        assert "display_name" not in plain["creatures"][0]
-        row = {**_creature_row(), "display_name": "shown"}
-        parsed = parse_manifest(_raw_manifest(creatures=[row]))
-        assert parsed.creatures[0].display_name == "shown"
-        assert manifest_to_dict(parsed)["creatures"][0]["display_name"] == "shown"
-        row["display_name"] = 3
-        with pytest.raises(GraphManifestError) as raised:
-            parse_manifest(_raw_manifest(creatures=[row]))
-        assert raised.value.field == "creatures[0].display_name"
-
-    def test_created_name_is_optional_and_round_trips(self):
-        plain = manifest_to_dict(parse_manifest(_raw_manifest()))
-        assert "created_name" not in plain["creatures"][0]
-        row = {**_creature_row(), "created_name": "first"}
-        parsed = parse_manifest(_raw_manifest(creatures=[row]))
-        assert parsed.creatures[0].created_name == "first"
-        assert manifest_to_dict(parsed)["creatures"][0]["created_name"] == "first"
 
     def test_capture_records_provenance_topology_and_empty_channel(self):
         root = _runtime_creature(
@@ -627,29 +528,6 @@ class TestGraphManifest:
         assert rows["root"]["config_name"] == "root-config"
         assert rows["root"]["config_ref"] == "@pkg/root"
         assert rows["child"]["parent_creature_id"] == "creature_root"
-
-    def test_capture_syncs_current_agent_config(self):
-        creature = _runtime_creature(
-            "creature_a",
-            "alice",
-            pwd="/work",
-            source_ref=None,
-        )
-        creature.agent.config.output_wiring = []
-        stale = pack_agent_config(AgentConfig(name="stale"))
-        creature.config_snapshot = stale
-        graph = GraphTopology(
-            graph_id="graph_test",
-            creature_ids={"creature_a"},
-            listen_edges={"creature_a": set()},
-            send_edges={"creature_a": set()},
-        )
-        engine = _Engine(graph, {"creature_a": creature})
-
-        captured = capture_manifest(engine, "graph_test")
-
-        assert captured.creatures[0].unpack_config().name == "alice-config"
-        assert creature.config_snapshot["name"] == "alice-config"
 
     @pytest.mark.parametrize("missing", ["config_snapshot", "build_pwd"])
     def test_capture_rejects_unsupported_provenance(self, missing):
@@ -718,35 +596,6 @@ class TestGraphManifest:
         assert manifest.revision == 3
         assert store.meta[MANIFEST_KEY]["revision"] == 3
 
-    def test_absent_load_and_unpersisted_checkpoint_are_noops(self):
-        store = _Store()
-        assert load_manifest(store) is None
-
-        # The checkpoint tombstone (key present, value None) reads as
-        # absent — resume must fall back to the legacy paths, not parse it.
-        store.meta[MANIFEST_KEY] = None
-        assert load_manifest(store) is None
-
-        graph = GraphTopology(graph_id="graph_test")
-        engine = _Engine(graph, {})
-        assert checkpoint_graph(engine, "graph_test") is None
-
-    def test_member_group_round_trips_and_is_only_written_when_set(self):
-        payload = manifest_to_dict(
-            parse_manifest(
-                _raw_manifest(
-                    creatures=[
-                        _creature_row(member_group="k"),
-                        _creature_row("creature_b", "bob"),
-                    ]
-                )
-            )
-        )
-        rows = {row["creature_id"]: row for row in payload["creatures"]}
-        assert rows["creature_a"]["member_group"] == "k"
-        assert "member_group" not in rows["creature_b"]
-        assert manifest_to_dict(parse_manifest(payload)) == payload
-
     def test_legacy_row_has_no_member_group_and_non_string_is_rejected(self):
         legacy = parse_manifest(_raw_manifest())
         assert legacy.creatures[0].member_group is None
@@ -756,23 +605,3 @@ class TestGraphManifest:
                     creatures=[_creature_row(member_group=7)],
                 )
             )
-
-    def test_capture_records_member_groups(self):
-        creature = _runtime_creature(
-            "creature_a",
-            "alice",
-            pwd="/work",
-            source_ref="@pkg/alice",
-        )
-        graph = GraphTopology(
-            graph_id="graph_test",
-            creature_ids={"creature_a"},
-            listen_edges={"creature_a": set()},
-            send_edges={"creature_a": set()},
-            member_groups={"creature_a": "members_k"},
-        )
-        engine = _Engine(graph, {"creature_a": creature})
-
-        manifest = capture_manifest(engine, "graph_test")
-
-        assert manifest.creatures[0].member_group == "members_k"

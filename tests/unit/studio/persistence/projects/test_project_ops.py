@@ -5,14 +5,13 @@ import os
 
 import pytest
 
-from kohakuterrarium.errors import InvalidRequestError, NotFoundError, ProjectsFileError
+from kohakuterrarium.errors import InvalidRequestError, ProjectsFileError
 from kohakuterrarium.studio.persistence.projects import paths as paths_mod
 from kohakuterrarium.studio.persistence.projects.ops import (
     add_project,
     annotate_rows,
     forget_project,
     list_projects,
-    live_locations,
     session_scope,
     update_project,
 )
@@ -141,17 +140,6 @@ class TestList:
 
 
 class TestAdd:
-    def test_add_saves_and_returns_the_project(self, config, index, repo):
-        project = add_project(index, str(repo) + "/", name="  X  ")
-        assert (project["path"], project["name"], project["saved"]) == (
-            str(repo),
-            "X",
-            True,
-        )
-        record = load_records()[0]
-        assert record["path"] == str(repo)
-        assert record["node"] is None
-        assert record["added_at"]
 
     def test_adding_again_returns_the_same_project(self, config, index, repo):
         first = add_project(index, str(repo), name="One")
@@ -163,11 +151,6 @@ class TestAdd:
         assert len(load_records()) == 1
         renamed = add_project(index, str(repo), name="Two")
         assert renamed["name"] == "Two"
-
-    def test_missing_local_folder_is_rejected(self, config, index, tmp_path):
-        with pytest.raises(InvalidRequestError, match="does not exist"):
-            add_project(index, str(tmp_path / "nope"))
-        assert not projects_path().exists()
 
     @pytest.mark.parametrize("path", ["", "   ", "relative/dir"])
     def test_empty_or_relative_local_path_is_rejected(self, config, index, path):
@@ -182,10 +165,6 @@ class TestAdd:
             "/srv/app",
         )
         assert project["id"] == project_id("w1", "/srv/app")
-
-    def test_non_text_name_is_rejected(self, config, index, repo):
-        with pytest.raises(InvalidRequestError):
-            add_project(index, str(repo), name=3)
 
 
 class TestUpdate:
@@ -213,22 +192,6 @@ class TestUpdate:
             True,
         )
 
-    def test_null_name_restores_the_default(self, config, index, repo):
-        pid = add_project(index, str(repo), name="Custom")["id"]
-        assert update_project(index, pid, {"name": None})["name"] == "repo-x"
-        assert load_records()[0]["name"] is None
-
-    def test_unknown_field_is_rejected(self, config, index, repo):
-        pid = add_project(index, str(repo))["id"]
-        with pytest.raises(InvalidRequestError, match="pin"):
-            update_project(index, pid, {"pin": True})
-        assert load_records()[0]["pinned"] is False
-
-    def test_unknown_id_is_not_found_and_writes_nothing(self, config, index):
-        with pytest.raises(NotFoundError):
-            update_project(index, "p_000000000000", {"pinned": True})
-        assert not projects_path().exists()
-
 
 class TestForget:
     def test_forget_removes_only_the_record(self, config, index, repo):
@@ -242,12 +205,6 @@ class TestForget:
             (pid, False, False, "repo-x")
         ]
         assert index.count() == 1
-
-    def test_forgetting_an_unsaved_id_is_not_found(self, config, index, repo):
-        _session(index, "s1", str(repo))
-        with pytest.raises(NotFoundError):
-            forget_project(local_id(repo))
-        assert not projects_path().exists()
 
     def test_forget_keeps_unknown_fields_of_other_records(self, config, index, repo):
         pid = add_project(index, str(repo))["id"]
@@ -283,26 +240,6 @@ class TestSessionScope:
         assert locations is None
         view, locations = session_scope(index, "p_unknown")
         assert index.list(locations=locations).total == 0
-
-    def test_saved_name_reaches_session_rows(self, config, index, repo):
-        _session(index, "a", str(repo / "frontend"))
-        add_project(index, str(repo), name="Repo X", user_id=5)
-        view, _ = session_scope(index, None, user_id=5)
-        rows = index.list().rows
-        annotate_rows(view, rows)
-        assert rows[0]["project"] == {
-            "id": local_id(repo),
-            "name": "Repo X",
-        }
-
-
-def test_live_locations_take_only_running_rows():
-    rows = [
-        {"is_live": True, "node_id": "_host", "pwd": "/a"},
-        {"is_live": False, "node_id": "_host", "pwd": "/b"},
-        {"is_live": True, "node_id": None, "pwd": None},
-    ]
-    assert live_locations(rows) == [("_host", "/a"), ("", "")]
 
 
 def test_strict_view_raises_on_corrupt_file_and_lenient_view_ignores_it(

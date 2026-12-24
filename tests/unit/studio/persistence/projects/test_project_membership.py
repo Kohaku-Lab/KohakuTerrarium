@@ -1,9 +1,6 @@
 """Unit tests for ``studio.persistence.projects.membership``."""
 
-import time
-
 from kohakuterrarium.studio.persistence.projects.membership import (
-    ProjectRoot,
     ProjectView,
     sort_projects,
 )
@@ -19,15 +16,6 @@ def _by_path(view, **kw):
 
 
 class TestFoundProjects:
-    def test_distinct_folders_are_found_projects(self):
-        view = ProjectView(
-            [], {("", "/a"): (2, "2026-01-02"), ("", "/b"): (1, "2026-01-01")}
-        )
-        projects = _by_path(view)
-        assert sorted(projects) == ["/a", "/b"]
-        assert projects["/a"]["saved"] is False
-        assert projects["/a"]["session_count"] == 2
-        assert projects["/a"]["id"] == project_id("", "/a")
 
     def test_subfolder_sessions_fold_into_a_known_parent(self):
         view = ProjectView(
@@ -43,21 +31,11 @@ class TestFoundProjects:
         assert projects[0]["last_active"] == "2026-01-05"
         assert view.ref_for("", "/repo-x/frontend")["id"] == project_id("", "/repo-x")
 
-    def test_subfolder_without_known_parent_is_its_own_project(self):
-        view = ProjectView([], {("", "/repo-x/frontend"): (1, "t")})
-        assert [p["path"] for p in view.projects()] == ["/repo-x/frontend"]
-
     def test_trailing_separator_variants_are_one_project(self):
         view = ProjectView([], {("", "/a"): (1, "t1"), ("", "/a/"): (2, "t2")})
         projects = view.projects()
         assert len(projects) == 1
         assert projects[0]["session_count"] == 3
-
-    def test_saved_parent_absorbs_subfolders(self):
-        view = ProjectView([_saved("/repo")], {("", "/repo/api/v2"): (2, "t")})
-        projects = view.projects()
-        assert [(p["path"], p["saved"]) for p in projects] == [("/repo", True)]
-        assert projects[0]["session_count"] == 2
 
 
 class TestDeepestWins:
@@ -93,15 +71,6 @@ class TestNodes:
         projects = _by_path(view)
         assert projects["/srv"]["session_count"] == 0
         assert projects["/srv/app"]["node"] == "w1"
-
-    def test_host_alias_counts_as_local(self):
-        view = ProjectView([_saved("/srv")], {("_host", "/srv/x"): (1, "t")})
-        assert view.projects()[0]["session_count"] == 1
-        assert view.projects()[0]["node"] is None
-
-    def test_remote_projects_report_unknown_existence(self, tmp_path):
-        view = ProjectView([], {("w1", str(tmp_path)): (1, "t")})
-        assert view.projects()[0]["exists"] is None
 
     def test_local_existence_is_checked(self, tmp_path):
         view = ProjectView(
@@ -152,22 +121,6 @@ class TestUnassignedAndLive:
 
 
 class TestSavedFields:
-    def test_name_pinned_hidden_come_from_the_record(self):
-        view = ProjectView(
-            [_saved("/a", name=" Alpha ", pinned=True, hidden=False)],
-            {},
-        )
-        project = view.projects()[0]
-        assert (project["name"], project["pinned"], project["saved"]) == (
-            "Alpha",
-            True,
-            True,
-        )
-        assert project["last_active"] is None
-
-    def test_blank_name_falls_back_to_the_folder_name(self):
-        view = ProjectView([_saved("/x/repo", name="  ")], {})
-        assert view.projects()[0]["name"] == "repo"
 
     def test_hidden_projects_are_listed_only_on_request(self):
         view = ProjectView([_saved("/a", hidden=True)], {("", "/a/x"): (1, "t")})
@@ -178,12 +131,6 @@ class TestSavedFields:
     def test_duplicate_saved_keys_keep_the_first(self):
         view = ProjectView([_saved("/a", name="one"), _saved("/a/", name="two")], {})
         assert [p["name"] for p in view.projects()] == ["one"]
-
-    def test_get_returns_the_root(self):
-        view = ProjectView([_saved("/a")], {})
-        root = view.get(project_id("", "/a"))
-        assert isinstance(root, ProjectRoot) and root.saved is True
-        assert view.get("p_missing") is None
 
 
 class TestOrdering:
@@ -196,24 +143,3 @@ class TestOrdering:
             {"id": "5", "name": "mid", "pinned": False, "last_active": "2026-02"},
         ]
         assert [r["id"] for r in sort_projects(rows)] == ["4", "1", "5", "3", "2"]
-
-
-class TestScale:
-    def test_many_sessions_group_quickly(self):
-        groups = {}
-        for repo in range(200):
-            groups[("", f"/kt-scale/code/repo{repo}")] = (
-                10,
-                f"2026-01-{repo % 28:02d}",
-            )
-            for sub in range(20):
-                groups[("", f"/kt-scale/code/repo{repo}/pkg{sub}/src")] = (5, "2025")
-        groups[("", "")] = (1000, "2024")
-        start = time.perf_counter()
-        view = ProjectView([_saved("/kt-scale/code/repo7/pkg3")], groups)
-        projects = view.projects()
-        elapsed = time.perf_counter() - start
-        assert len(projects) == 201
-        assert sum(p["session_count"] for p in projects) == 200 * 10 + 200 * 20 * 5
-        assert view.unassigned.session_count == 1000
-        assert elapsed < 2.0

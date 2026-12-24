@@ -2,7 +2,6 @@
 
 import asyncio
 import sys
-from collections import deque
 from copy import deepcopy
 from dataclasses import dataclass, replace
 
@@ -78,30 +77,6 @@ def successors(state: HistoryState, launch: str) -> dict[str, HistoryState]:
         transitions["finish_flush"] = replace(state, compact="complete")
         transitions["cancel_compact"] = replace(state, compact="complete")
     return transitions
-
-
-def transition_cover(
-    launch: str,
-) -> tuple[
-    set[HistoryState],
-    set[tuple[HistoryState, str, HistoryState]],
-    list[tuple[str, ...]],
-]:
-    """Return reachable states, edges, and shortest edge witnesses without prefixes."""
-    initial = HistoryState()
-    pending, paths = deque([initial]), {initial: ()}
-    edges, witnesses = set(), set()
-    while pending:
-        source = pending.popleft()
-        for action, target in successors(source, launch).items():
-            trace = paths[source] + (action,)
-            edges.add((source, action, target))
-            witnesses.add(trace)
-            if target not in paths:
-                paths[target] = trace
-                pending.append(target)
-    prefixes = {trace[:n] for trace in witnesses for n in range(1, len(trace))}
-    return set(paths), edges, sorted(witnesses - prefixes, key=lambda t: (len(t), t))
 
 
 class _Work(BaseTool):

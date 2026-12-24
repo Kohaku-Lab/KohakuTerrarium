@@ -18,7 +18,7 @@ from kohakuterrarium.utils.logging import get_logger
 logger = get_logger(__name__)
 
 # Bump when the rows of ``pearls_of_file`` change.
-ROWS_VERSION = 4
+ROWS_VERSION = 5
 RETRY_SECONDS = 600
 
 
@@ -26,7 +26,8 @@ RETRY_SECONDS = 600
 class Shelf:
     """Pearl rows, the listing row of each session by name, and what is left to read.
 
-    ``unread`` counts the sessions that did not fit into the time of this call.
+    Of two copies of a pearl, that of the newest session comes first. ``unread``
+    counts the sessions that did not fit into the time of this call.
     """
 
     pearls: list[dict[str, Any]]

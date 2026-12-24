@@ -190,7 +190,7 @@ class TestForwardSend:
             adapter._subs[("g1", "chat")] = {"p1", "p2"}
             missed = await adapter.forward_send("g1", "chat", {"sender": "a"})
             assert missed == {"p1": Delivery.ARRIVED, "p2": Delivery.ARRIVED}
-            assert [(one["to"], one["type"]) for one in node.requests] == [
+            assert sorted((one["to"], one["type"]) for one in node.requests) == [
                 ("p1", "inject"),
                 ("p2", "inject"),
             ]

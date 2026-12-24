@@ -5,6 +5,7 @@ import { toggleHud } from "@/ext/hud"
 import { subscribeAttention, waitingAttentionTargets } from "@/features/attention/store/attention"
 import { useConversationsStore } from "@/features/shell/store/conversations"
 import { useInstancesStore } from "@/features/shell/store/instances"
+import { useSessionNames } from "@/features/shell/store/useSessionNames"
 import {
   attentionTargetLabel,
   navigateToAttention,
@@ -22,7 +23,7 @@ export const TRAY_ACTION_EVENT = "kt:desktop-tray-action"
 const PUSH_DELAY_MS = 250
 
 /** The tray's session entries: sessions waiting on the user, then every listed session not in `left`. */
-export function buildTrayModel(targets, instances, labelOf, left = new Set()) {
+export function buildTrayModel(targets, instances, labelOf, left = new Set(), nameOf = () => "") {
   const waiting = []
   for (const target of targets) {
     if (waiting.some((entry) => entry.id === target.scope)) continue
@@ -31,7 +32,7 @@ export function buildTrayModel(targets, instances, labelOf, left = new Set()) {
   const sessions = []
   for (const instance of instances) {
     const id = instance.graph_id || instance.id
-    const label = instance.session_name || instance.config_name || id
+    const label = nameOf(id) || instance.session_name || instance.config_name || id
     if (id && !left.has(id) && !sessions.some((entry) => entry.id === id))
       sessions.push({ id, label })
   }
@@ -59,6 +60,7 @@ export function buildTrayLabels(t) {
 export function useDesktopTrayMenu() {
   const instances = useInstancesStore()
   const conversations = useConversationsStore()
+  const { nameOf } = useSessionNames()
   const { t, locale } = useI18n()
   let stopHostReady = () => {}
   let stopAttention = () => {}
@@ -73,6 +75,7 @@ export function useDesktopTrayMenu() {
         instances.list,
         attentionTargetLabel,
         conversations.keptRuntimeIds,
+        nameOf,
       ),
       labels: buildTrayLabels(t),
     }
@@ -113,9 +116,7 @@ export function useDesktopTrayMenu() {
       () => [
         locale?.value,
         ...conversations.keptRuntimeIds,
-        ...instances.list.map(
-          (it) => `${it.graph_id || it.id}:${it.session_name || it.config_name}`,
-        ),
+        ...instances.list.map((it) => `${it.graph_id || it.id}:${nameOf(it.graph_id || it.id)}`),
       ],
       schedule,
     )

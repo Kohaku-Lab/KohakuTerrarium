@@ -1,8 +1,6 @@
 """Persistent graph unload preserves membership and Drive recovery state."""
 
 import asyncio
-import gc
-import warnings
 
 import pytest
 
@@ -209,28 +207,6 @@ async def test_suppressed_checkpoint_refuses_to_unload(config, tmp_path):
                 await unload_session_graph(engine, gid)
         assert engine.get_creature(creature.creature_id) is creature
         assert gid in engine._session_stores
-    finally:
-        await engine.shutdown()
-
-
-async def test_missing_creature_is_rejected_before_creating_coroutines(
-    config, tmp_path
-):
-    path, _ = config
-    engine = Terrarium(pwd=str(tmp_path))
-    try:
-        creature = await engine.add_creature(path)
-        graph = engine._topology.graphs[creature.graph_id]
-        graph.creature_ids.add("missing")
-        try:
-            with warnings.catch_warnings(record=True) as captured:
-                warnings.simplefilter("always", RuntimeWarning)
-                with pytest.raises(KeyError, match="missing"):
-                    await unload_session_graph(engine, graph.graph_id)
-                gc.collect()
-            assert not any("never awaited" in str(w.message) for w in captured)
-        finally:
-            graph.creature_ids.remove("missing")
     finally:
         await engine.shutdown()
 

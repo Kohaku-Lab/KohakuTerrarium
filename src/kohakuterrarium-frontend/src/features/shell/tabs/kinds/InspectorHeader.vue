@@ -6,7 +6,7 @@
       <span class="text-warm-500">·</span>
       <span class="text-warm-500">{{ kind }}</span>
       <span class="text-warm-500">·</span>
-      <span class="text-warm-600 dark:text-warm-400">{{ statusLabel }}</span>
+      <span class="text-warm-600 dark:text-warm-400" data-test="watch-status">{{ statusLabel }}</span>
     </div>
     <div class="flex items-center gap-3 kt-text-caption text-warm-500 mt-1">
       <span v-if="model" :title="model">{{ nameOfModel(model) }}</span>
@@ -22,6 +22,8 @@
 <script setup>
 import { computed } from "vue"
 
+import { useMachineTexts } from "@/features/cluster/away/useMachineTexts"
+import { useSessionMachine } from "@/features/cluster/away/useSessionMachine"
 import { useModelNames } from "@/features/models/inventory/useModelNames"
 import { percentOf } from "@/features/session/model/status/statusModel"
 import { useNow } from "@/platform/time/useNow"
@@ -62,7 +64,13 @@ const jobTitle = computed(() => status.runningJobs.map((j) => j.name).join(", ")
 
 const { name } = useSessionTitle({ target: () => props.target, given: () => [props.instance?.config_name] })
 const kind = computed(() => t(props.instance?.type === "terrarium" ? "common.terrarium" : "common.agent"))
-const statusLabel = computed(() => statusWord(props.instance?.status ?? "unknown"))
+const { awayShort } = useMachineTexts()
+const { machine } = useSessionMachine(
+  () => props.target,
+  () => props.instance,
+  () => !props.instance,
+)
+const statusLabel = computed(() => (machine.value && !machine.value.silent ? `${machine.value.nodeId} · ${awayShort(machine.value)}` : statusWord(props.instance?.status ?? "unknown")))
 const statusColor = computed(
   () =>
     ({

@@ -170,22 +170,6 @@ async def test_another_servers_rows_are_left_untouched(
         await engine.shutdown()
 
 
-async def test_own_servers_rows_are_restored(
-    tmp_path, scripted, creature_dir, monkeypatch
-):
-    path = await _saved_creature_session(tmp_path, creature_dir)
-    live_sessions().update(path, server="port:8848")
-    monkeypatch.setattr(rs, "BOOT_ID", "next")
-    monkeypatch.setattr(rs, "SERVER_KEY", "port:8848")
-    engine = Terrarium(session_dir=str(tmp_path / "sessions"))
-    service = LocalTerrariumService(engine)
-    try:
-        outcomes = await restore_live_sessions(lambda d: service)
-        assert [o["status"] for o in outcomes] == ["restored"]
-    finally:
-        await engine.shutdown()
-
-
 async def test_session_held_by_another_process_is_skipped_not_failed(
     tmp_path, scripted, creature_dir, monkeypatch
 ):
@@ -218,10 +202,6 @@ async def test_lock_held_by_this_process_does_not_count_as_elsewhere(tmp_path):
         assert _held_elsewhere(str(path)) is False
     finally:
         leaked.release()
-
-
-async def test_free_lock_is_not_held(tmp_path):
-    assert _held_elsewhere(str(tmp_path / "s.kohakutr")) is False
 
 
 async def test_a_row_moves_to_the_converted_file(

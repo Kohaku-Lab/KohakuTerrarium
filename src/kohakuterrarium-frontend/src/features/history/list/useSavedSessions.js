@@ -55,7 +55,7 @@ export function useSavedSessions(tab, { endless = false, place = null } = {}) {
   const adding = ref(false)
   const error = ref("")
   const moreError = ref("")
-  const wanted = tabs.takeHistorySearch(tab()?.id)
+  const wanted = tabs.takeSearch(tab()?.id)
   const search = ref(wanted || place?.search || "")
   const sort = ref(place?.sort || SORTS[0].value)
   const resumeOn = ref(place?.resumeOn || "")
@@ -193,7 +193,7 @@ export function useSavedSessions(tab, { endless = false, place = null } = {}) {
   watch(
     () => tab()?.search,
     (value) => {
-      if (value) search.value = tabs.takeHistorySearch(tab().id)
+      if (value) search.value = tabs.takeSearch(tab().id)
     },
   )
   watch(

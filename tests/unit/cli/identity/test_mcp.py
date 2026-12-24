@@ -1,152 +1,71 @@
-"""Unit tests for :mod:`kohakuterrarium.cli.identity.mcp`."""
+"""``kt config mcp list`` and ``kt mcp logout``."""
 
-from kohakuterrarium.cli.identity.mcp import (
-    list_cli,
-    list_for_agent_cli,
-    logout_cli,
-)
+import pytest
+
+from kohakuterrarium.cli import main
 from kohakuterrarium.errors import MCPConfigError
 from kohakuterrarium.mcp import oauth
 from kohakuterrarium.studio.identity.mcp.servers import save_servers
 
 SECRET = "Bearer s3cret-token"
+REMOTE = {
+    "name": "remote",
+    "transport": "streamable_http",
+    "url": "https://mcp.example/mcp",
+    "headers": {"Authorization": SECRET},
+}
 
 
-def _capture_logout(monkeypatch, error=None):
-    calls = []
+@pytest.fixture
+def kt(monkeypatch, capsys):
+    def run(*words) -> tuple[int, str]:
+        monkeypatch.setattr("sys.argv", ["kt", *words])
+        code, said = main(), capsys.readouterr().out
+        assert SECRET not in said
+        return code, said
 
-    def fake_logout(config):
-        calls.append(config)
-        if error is not None:
-            raise error
-
-    monkeypatch.setattr(oauth, "logout", fake_logout)
-    return calls
+    return run
 
 
-class TestListing:
-    def test_global_listing_names_headers_without_their_values(
-        self, tmp_path, monkeypatch, capsys
+@pytest.fixture
+def agent(tmp_path):
+    """A creature that has its server from the one it builds on."""
+    for name, text in (
+        (
+            "base",
+            "mcp_servers:\n  - name: remote\n    transport: streamable_http\n"
+            f"    url: https://own.example\n    headers: {{Authorization: '{SECRET}'}}",
+        ),
+        ("child", "base_config: ../base"),
     ):
-        monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path))
-        save_servers(
-            [
-                {
-                    "name": "remote",
-                    "transport": "streamable_http",
-                    "url": "http://h/mcp",
-                    "headers": {"Authorization": SECRET},
-                }
-            ]
-        )
-        assert list_cli() == 0
-        out = capsys.readouterr().out
-        assert "headers:   ['Authorization']" in out
-        assert SECRET not in out
-
-    def test_agent_listing_names_headers_without_their_values(self, tmp_path, capsys):
-        (tmp_path / "config.yaml").write_text(
-            "name: a\n"
-            "mcp_servers:\n"
-            "  - name: remote\n"
-            "    transport: streamable_http\n"
-            "    url: http://h/mcp\n"
-            f"    headers: {{Authorization: '{SECRET}'}}\n",
-            encoding="utf-8",
-        )
-        assert list_for_agent_cli(str(tmp_path)) == 0
-        out = capsys.readouterr().out
-        assert "Headers: Authorization" in out
-        assert SECRET not in out
+        (tmp_path / name).mkdir()
+        (tmp_path / name / "config.yaml").write_text(f"name: {name}\n{text}\n")
+    return str(tmp_path / "child")
 
 
-class TestLogout:
-    def test_global_entry_builds_config_and_calls_oauth(
-        self, tmp_path, monkeypatch, capsys
-    ):
-        monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path))
-        save_servers(
-            [
-                {
-                    "name": "remote",
-                    "transport": "streamable_http",
-                    "url": "https://mcp.example/mcp",
-                    "headers": {"Authorization": SECRET},
-                }
-            ]
-        )
-        calls = _capture_logout(monkeypatch)
+def test_a_list_names_the_headers_and_never_their_values(kt, agent):
+    save_servers([REMOTE])
+    assert "Authorization" in kt("config", "mcp", "list")[1]
+    base = agent.replace("child", "base")
+    assert "Authorization" in kt("mcp", "list", "--agent", base)[1]
 
-        assert logout_cli("remote") == 0
 
-        assert len(calls) == 1
-        assert calls[0].name == "remote"
-        assert calls[0].transport == "streamable_http"
-        assert calls[0].url == "https://mcp.example/mcp"
-        out = capsys.readouterr().out
-        assert "credentials cleared" in out
-        assert SECRET not in out
+def test_logout_forgets_the_login_of_the_server_that_is_meant(kt, agent, monkeypatch):
+    left = []
+    monkeypatch.setattr(oauth, "logout", lambda server: left.append(server.url))
+    save_servers([REMOTE])
+    assert kt("mcp", "logout", "remote")[0] == 0
+    assert kt("mcp", "logout", "remote", "--agent", agent)[0] == 0
+    assert left == ["https://mcp.example/mcp", "https://own.example"]
+    code, said = kt("mcp", "logout", "ghost")
+    assert code == 1 and "ghost" not in said and len(left) == 2
 
-    def test_agent_uses_effective_config_with_inheritance(
-        self, tmp_path, monkeypatch, capsys
-    ):
-        monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path / "config"))
-        base = tmp_path / "base"
-        child = tmp_path / "child"
-        base.mkdir()
-        child.mkdir()
-        (base / "config.yaml").write_text(
-            "name: base\n"
-            "mcp_servers:\n"
-            "  - name: remote\n"
-            "    transport: streamable_http\n"
-            "    url: https://mcp.example/inherited\n",
-            encoding="utf-8",
-        )
-        (child / "config.yaml").write_text(
-            "name: child\nbase_config: ../base\n", encoding="utf-8"
-        )
-        calls = _capture_logout(monkeypatch)
 
-        assert logout_cli("remote", str(child)) == 0
+def test_a_logout_that_failed_is_not_told_as_done(kt, monkeypatch):
+    def fail(_server):
+        raise MCPConfigError(f"no keyring for {SECRET}")
 
-        assert len(calls) == 1
-        assert calls[0].name == "remote"
-        assert calls[0].url == "https://mcp.example/inherited"
-        assert "credentials cleared" in capsys.readouterr().out
-
-    def test_missing_server_fails_without_calling_oauth(
-        self, tmp_path, monkeypatch, capsys
-    ):
-        monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path))
-        calls = _capture_logout(monkeypatch)
-
-        assert logout_cli("missing") == 1
-
-        assert calls == []
-        out = capsys.readouterr().out
-        assert "MCP server not found." in out
-        assert "missing" not in out
-
-    def test_oauth_error_returns_failure(self, tmp_path, monkeypatch, capsys):
-        monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path))
-        save_servers(
-            [
-                {
-                    "name": "remote",
-                    "transport": "streamable_http",
-                    "url": "https://mcp.example/mcp",
-                }
-            ]
-        )
-        calls = _capture_logout(
-            monkeypatch, error=MCPConfigError("MCP logout requires keyring")
-        )
-
-        assert logout_cli("remote") == 1
-
-        assert len(calls) == 1
-        out = capsys.readouterr().out
-        assert "MCP logout failed" in out
-        assert "MCP logout requires keyring" not in out
-        assert "credentials cleared" not in out
+    monkeypatch.setattr(oauth, "logout", fail)
+    save_servers([REMOTE])
+    code, said = kt("mcp", "logout", "remote")
+    assert code == 1 and "MCP logout failed" in said and "cleared" not in said

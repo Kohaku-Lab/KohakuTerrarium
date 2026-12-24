@@ -7,7 +7,7 @@ import kohakuterrarium.session.run_state as run_state
 from kohakuterrarium.studio._runtime import as_engine
 from kohakuterrarium.studio.gems.host.desk import Desk
 from kohakuterrarium.studio.gems.host.session import GemSession
-from kohakuterrarium.studio.gems.host.turn import TurnReport, run_turn
+from kohakuterrarium.studio.gems.host.turn import TurnReport, cost_of, run_turn
 from kohakuterrarium.studio.gems.places.pictures import symbol_parts
 from kohakuterrarium.studio.gems.places.places import GemPlaces
 from kohakuterrarium.studio.gems.record.folder import GemFolder
@@ -80,8 +80,9 @@ class LivingGem:
             clock.now,
             lambda: self.session.id,
             self._changed.set,
+            self._saw,
         )
-        self.session = GemSession(service, gem, self.desk, reach, folder.path / "home")
+        self.session = GemSession(service, gem, self.desk, reach, folder.home)
         self.places = self.desk.places = GemPlaces(self, clock, reach)
 
     # Life
@@ -107,7 +108,7 @@ class LivingGem:
         await asyncio.gather(*tasks, return_exceptions=True)
         self.watcher.stop()
         if self.gem.state.open_wake is None:
-            self._note_talk()
+            self._note_talk(await self._cost_of_talk())
         self.save()
 
     async def _live(self) -> None:
@@ -156,7 +157,10 @@ class LivingGem:
             return min(times)
         self._busy_since = None
         self._take_back_letters()
-        self._note_talk()
+        cost = await self._cost_of_talk()
+        if self.is_busy():
+            return now
+        self._note_talk(cost)
         if state.rest_until is not None and not self._asked:
             if now < state.rest_until:
                 return min(*times, state.rest_until)
@@ -237,7 +241,13 @@ class LivingGem:
             sender = letter["creature"]
             if letter["session"]:
                 sender += f" ({letter['session']})"
-            send_direct(creature, letter["text"], sender=sender, kind="group_send")
+            send_direct(
+                creature,
+                letter["text"],
+                sender=sender,
+                kind="group_send",
+                ways=self.places.ways([letter]),
+            )
             state.news_handed.append(letter["seq"])
             if is_letter(letter):
                 self.desk.wrote.add(letter["path"])
@@ -246,6 +256,20 @@ class LivingGem:
             if state.open_wake is not None:
                 state.open_wake["reasons"].append(WROTE)
             self.save()
+
+    def _saw(self, path: str, creatures: list[str]) -> None:
+        """What became of a session it has just looked at is in the turn it is in."""
+        for entry in self.watcher.read_now(path):
+            self.hear(entry)
+        for entry in self._news(self.gem.state.news_seen):
+            if (
+                entry["kind"] in ("ended", "failed", "interrupted")
+                and entry["path"] == path
+                and entry["creature"] in creatures
+            ):
+                self.gem.state.news_handed.append(entry["seq"])
+                self._just_handed.append(entry["seq"])
+        self.save()
 
     def _take_back_letters(self) -> None:
         """After its last turn: what that one read is known, what it failed with is not."""
@@ -313,7 +337,8 @@ class LivingGem:
             else:
                 symbols = [one for e in news for one in e.get("symbols") or []]
                 pictures = symbol_parts(creature.agent, symbols)
-                report = await run_turn(creature, store, text, reasons, pictures)
+                ways = self.places.ways(news)
+                report = await run_turn(creature, store, text, reasons, pictures, ways)
         except Exception as exc:  # noqa: BLE001 - becomes a failed wake
             logger.warning("A wake of a Gems failed", gem=self.name, error=str(exc))
             report = TurnReport("failed", f"{type(exc).__name__}: {exc}")
@@ -353,11 +378,23 @@ class LivingGem:
         state.unfinished, state.error = reasons, error
         state.open_wake, state.last_end = None, self._clock.now()
 
-    def _note_talk(self) -> None:
+    async def _cost_of_talk(self) -> TurnReport:
+        """What the turns cost whose deeds are not in the diary yet."""
+        store = self._engine._session_stores.get(self.session.id)
+        if not self.desk.turns or store is None:
+            return TurnReport()
+        name = self.session.creature.agent.config.name
+        try:
+            return await store.run(cost_of, store, name, sorted(self.desk.turns))
+        except Exception as exc:  # noqa: BLE001 - it wakes, whatever the diary lacks
+            logger.warning("What a talk cost is not known", gem=name, error=str(exc))
+            return TurnReport()
+
+    def _note_talk(self, cost: TurnReport) -> None:
         """One entry of the diary for what it did in turns that were no wake."""
         did = self.desk.take_did()
         if did:
-            self._note(did[0]["at"], [TALKED], TurnReport(), did)
+            self._note(did[0]["at"], [TALKED], cost, did)
 
     def _note(
         self,

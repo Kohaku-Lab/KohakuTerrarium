@@ -23,6 +23,7 @@ The other direction, a creature that calls tools of an MCP server, is on [MCP](m
 
 | To do | Web page, desktop app | ktui | Command line |
 |---|---|---|---|
+| Open a temporary address for this folder | | | `kt mcp-serve start`, `start --temporary` |
 | Set it up, change the way in | | | `kt mcp-serve setup` |
 | Start, stop, see its state | | | `kt mcp-serve start`, `stop`, `restart`, `status` |
 | Get the connection URL, replace its secret | | | `kt mcp-serve url`, `rotate` |
@@ -30,9 +31,41 @@ The other direction, a creature that calls tools of an MCP server, is on [MCP](m
 
 ## Connect ChatGPT
 
-ChatGPT on the web reaches this computer through a public HTTPS address. The steps below use ngrok, whose free plan gives every account one fixed address; for another way in, see [Prerequisites and ingress modes](#prerequisites-and-ingress-modes).
+ChatGPT on the web reaches this computer through a public HTTPS address. Begin with a temporary one: it needs no account and no setup. For daily use, take a [fixed address](#for-daily-use-a-fixed-address), or [OpenAI's own tunnel](#without-a-public-address-openais-own-tunnel), which needs no public address. Other ways are under [Prerequisites and ingress modes](#prerequisites-and-ingress-modes).
 
-**On this computer**
+### Try it out: a temporary address
+
+In the folder ChatGPT is to work in:
+
+```powershell
+cd ./my-project
+kt mcp-serve start
+```
+
+This opens a temporary address at Cloudflare, registers the folder as a workspace, waits until the address answers, and prints the full URL to paste. The first time, KT asks whether it may download `cloudflared`, Cloudflare's program, from GitHub, and checks its fingerprint; without a terminal, agree to it with `--download`. A `cloudflared` that is installed already is used as it is.
+
+The URL looks like `https://four-random-words-here.trycloudflare.com/mcp/<secret>`. **Address and secret are new at every start**, also after `kt mcp-serve restart`, and when `cloudflared` has to start again by itself. Then replace the URL in ChatGPT; `kt mcp-serve url` shows the present one. Cloudflare does not promise that such an address keeps working.
+
+Nothing of this is saved. With another way set up, open a temporary address beside it; the setup stays as it is:
+
+```powershell
+kt mcp-serve start --temporary
+```
+
+### In ChatGPT
+
+1. Open [Plugins](https://chatgpt.com/plugins), select the plus button, then **Add custom MCP server**.
+2. Enter a name. Under **Connection**, paste the whole URL from the command line as **Server URL**. For authentication choose **No authentication**: the secret is in the URL.
+3. Read the warning, select **I understand and want to continue**, then **Create as a plugin**, and install the plugin.
+4. In a conversation, type `@` in the prompt box, choose the plugin, and ask for example: "Call `workspaces`, then show me the `tree` of `my-project`."
+
+OpenAI changes these menus from time to time; [their page](https://developers.openai.com/api/docs/guides/custom-mcp-server) describes the current ones. In a ChatGPT workspace of a company, its administrator decides whether you may add a server.
+
+Anyone who has the URL can read and write files and run commands on this computer, also outside the registered folder, so keep it like a password. By default ChatGPT asks before it uses a tool that can change something. The connection works while the computer is on and the server runs: after a restart of the computer, run `kt mcp-serve start` again; with a fixed address the URL stays the same. If KT is already open [from outside](use-from-outside.md) through the same ngrok address, only one of the two can use it.
+
+### For daily use: a fixed address
+
+These steps use ngrok, whose free plan gives every account one fixed address. With a domain of your own at Cloudflare, see [Cloudflare locally managed tunnel](#cloudflare-locally-managed-tunnel).
 
 1. [Install ngrok](https://ngrok.com/download), create an account, and save [your authtoken](https://dashboard.ngrok.com/get-started/your-authtoken) on this computer:
 
@@ -60,28 +93,52 @@ ChatGPT on the web reaches this computer through a public HTTPS address. The ste
 
    `start` is ready when it prints `public=True`; otherwise see [Troubleshooting](#troubleshooting). The URL looks like `https://your-name.ngrok-free.dev/mcp/<secret>`.
 
-**In ChatGPT**
+Then add it as described under [In ChatGPT](#in-chatgpt).
 
-5. Open [Plugins](https://chatgpt.com/plugins), select the plus button, then **Add custom MCP server**.
-6. Enter a name. Under **Connection**, paste the whole URL from step 4 as **Server URL**. For authentication choose **No authentication**: the secret is in the URL.
-7. Read the warning, select **I understand and want to continue**, then **Create as a plugin**, and install the plugin.
-8. In a conversation, type `@` in the prompt box, choose the plugin, and ask for example: "Call `workspaces`, then show me the `tree` of `myproject`."
+### Without a public address: OpenAI's own tunnel
 
-OpenAI changes these menus from time to time; [their page](https://developers.openai.com/api/docs/guides/custom-mcp-server) describes the current ones. In a ChatGPT workspace of a company, its administrator decides whether you may add a server.
+OpenAI's [Secure MCP Tunnel](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels) lets ChatGPT reach this computer without a public address and without ngrok. Its program `tunnel-client` runs here and fetches the requests from OpenAI.
 
-Anyone who has the URL can read and write files and run commands on this computer, also outside the registered folder, so keep it like a password. By default ChatGPT asks before it uses a tool that can change something. The connection works while the computer is on and the server runs: after a restart of the computer, run `kt mcp-serve start` again; the URL stays the same. If KT is already open [from outside](use-from-outside.md) through the same ngrok address, only one of the two can use it.
+> **Not yet tried with a real OpenAI account.** The mode was tried with OpenAI's program and a stand-in for its service.
+
+You need all of this on OpenAI's side before you begin:
+
+- An OpenAI Platform organization (a personal account has one of its own) in which you may use tunnels: the rights **Read** and **Manage** to create one, **Read** and **Use** to run it.
+- A tunnel, created under [Tunnels](https://platform.openai.com/settings/organization/tunnels) and associated with the ChatGPT workspace you use. Note its ID, `tunnel_…`.
+- An [API key](https://platform.openai.com/settings/organization/api-keys) with the tunnel rights **Read** and **Use**.
+- The right to add your own MCP server in ChatGPT.
+
+Then:
+
+1. Download [tunnel-client](https://github.com/openai/tunnel-client/releases/latest) for your system and unpack it. KT does not download it.
+2. With a text editor, save the API key alone in a file, for example `openai.key`. KT keeps only the path of the file.
+3. Set up the mode, register the folder ChatGPT is to work in, and start:
+
+   ```powershell
+   kt mcp-serve setup --non-interactive --mode openai --openai-tunnel-id tunnel_0123456789abcdef0123456789abcdef --openai-key-file ./openai.key --tunnel-client-bin ./tunnel-client
+   cd ./my-project
+   kt mcp-serve workspace add myproject .
+   kt mcp-serve start
+   ```
+
+   `start` is ready when `tunnel-client` reaches both this server and OpenAI. Otherwise it says why, for example that OpenAI refused the key.
+4. In ChatGPT, follow the steps under [In ChatGPT](#in-chatgpt) with one difference: under **Connection**, select **Tunnel** and choose your tunnel, or paste its ID. There is no URL to paste; `kt mcp-serve url` shows the ID again.
+
+Whoever may use the tunnel in the organizations and workspaces it is associated with can use these tools, so associate it only with your own. OpenAI ends a request after 120 seconds and limits it to 10 MiB: have longer commands run in the background, see [Background execution, queries and waiting](#background-execution-queries-and-waiting).
 
 ## First-time setup
 
 ### Prerequisites and ingress modes
 
-Install a KT version that provides `kt mcp-serve`, and prepare a stable public HTTPS entry point. Choose an ingress mode:
+Install a KT version that provides `kt mcp-serve`, and choose an ingress mode. All but `cloudflare-quick` and `openai` need a stable public HTTPS entry point that you prepare:
 
 | Mode | What you prepare | What KT manages |
 | --- | --- | --- |
+| `cloudflare-quick` | Nothing; to try it out. A [temporary address](#try-it-out-a-temporary-address), new at every start | Getting `cloudflared` after asking, starting, supervising and reaping it |
 | `ngrok` | An installed and authenticated ngrok, an account, and a fixed HTTPS domain | Starting, supervising and reaping the ngrok tunnel process |
-| `cloudflare` | An installed cloudflared, a locally managed tunnel, its UUID and credentials file, and a fixed hostname routed to that tunnel | Generating a dedicated local ingress configuration and supervising cloudflared |
+| `cloudflare-fixed`, also `cloudflare` | An installed cloudflared, a locally managed tunnel, its UUID and credentials file, and a fixed hostname routed to that tunnel | Generating a dedicated local ingress configuration and supervising cloudflared |
 | `external` | A stable HTTPS entry point you maintain yourself, forwarding requests to a loopback port on this machine | Only the local MCP service; it never starts or stops the external tunnel |
+| `openai` | OpenAI's `tunnel-client`, a tunnel and a key at OpenAI; for ChatGPT and other OpenAI products only. See [OpenAI's own tunnel](#without-a-public-address-openais-own-tunnel) | Starting, supervising and reaping `tunnel-client` |
 
 The local port defaults to 8765. In `external` mode, forward the entry point to `http://127.0.0.1:8765`, adjusting the port if you choose another. An HTTPS reverse proxy is needed even if the host itself is publicly reachable: KT listens only on loopback and does not terminate TLS. For setting up the entry point, see [Reverse-proxy deployment](deployment-reverse-proxy.md).
 
@@ -100,10 +157,10 @@ Only `http` proxies on the literal loopback IPs `127.0.0.1` or `[::1]`, with a n
 
 ### Cloudflare locally managed tunnel
 
-Install `cloudflared`, authenticate and create a locally managed tunnel following the [Cloudflare instructions](https://developers.cloudflare.com/tunnel/features/locally-managed-tunnels/create-local-tunnel/). Create its DNS route for the fixed hostname, and note the tunnel UUID and generated credentials file. KT does not create the tunnel or DNS records, and does not manage a remotely configured or Quick Tunnel.
+Install `cloudflared`, authenticate and create a locally managed tunnel following the [Cloudflare instructions](https://developers.cloudflare.com/tunnel/features/locally-managed-tunnels/create-local-tunnel/). Create its DNS route for the fixed hostname, and note the tunnel UUID and generated credentials file. KT does not create the tunnel or DNS records, and does not manage a remotely configured tunnel. A Quick Tunnel is the mode `cloudflare-quick`.
 
 ```powershell
-kt mcp-serve setup --non-interactive --mode cloudflare --origin https://mcp.example.com --port 9876 --cloudflare-tunnel-id 01234567-89ab-cdef-0123-456789abcdef --cloudflare-credentials C:/path/to/credentials.json
+kt mcp-serve setup --non-interactive --mode cloudflare-fixed --origin https://mcp.example.com --port 9876 --cloudflare-tunnel-id 01234567-89ab-cdef-0123-456789abcdef --cloudflare-credentials C:/path/to/credentials.json
 kt mcp-serve start
 ```
 
@@ -120,13 +177,13 @@ kt mcp-serve start
 kt mcp-serve url
 ```
 
-`setup` opens an interactive wizard that asks, in order, for the ingress mode, public origin, local port, optional MCP tool configuration file, and the selected tunnel's executable and configuration or credentials. If you only use the default tools at first, you can skip the tool configuration file. Before saving, the wizard shows a change summary and asks for confirmation; cancelling or ending input (EOF) leaves the existing configuration untouched.
+`setup` opens an interactive wizard that asks, in order, for the way in, which it lists by what each one needs, the public origin (not for a temporary address or OpenAI's tunnel), local port, optional MCP tool configuration file, and the selected tunnel's executable and configuration or credentials. If you only use the default tools at first, you can skip the tool configuration file. Before saving, the wizard shows a change summary and asks for confirmation; cancelling or ending input (EOF) leaves the existing configuration untouched.
 
 **`setup` only saves endpoint configuration.** It does not register workspaces, start the service, install tunnel software, register an account, create a tunnel or DNS route, allocate a domain or test public connectivity. It checks local dependencies before saving; see [Command options and non-interactive use](#command-options-and-non-interactive-use) for when each check runs.
 
 `workspace add` registers an existing directory under the name `myproject`; clients then use that name as `workspace_id`. You can register several workspaces; see [Registering and managing workspaces](#registering-and-managing-workspaces) for the rules. `start` registers the folder it runs in by itself, so inside a project you can leave this command out. The endpoint also starts with no registered workspaces, but clients then have nothing to operate on besides `workspaces`.
 
-`start` launches the service from the saved configuration and waits for the public readiness check. Exit code 0 means an authenticated initialization succeeded through the public entry point and reached this exact instance. A nonzero exit code does not necessarily mean the local process failed to start; see [Local readiness and public readiness](#local-readiness-and-public-readiness).
+`start` launches the service from the saved configuration, or with a temporary address when nothing is saved, and waits for the public readiness check. Exit code 0 means an authenticated initialization succeeded through the public entry point and reached this exact instance. A nonzero exit code does not necessarily mean the local process failed to start; see [Local readiness and public readiness](#local-readiness-and-public-readiness).
 
 ### Add to your client
 
@@ -158,7 +215,7 @@ kt mcp-serve stop
 
 Repeated or concurrent `start` calls reuse the existing instance: they neither launch a duplicate nor apply [pending configuration](#active-and-pending-configuration) automatically. `stop` cancels owned jobs in every workspace, closes the local listener and reaps the managed tunnel process; it keeps the endpoint configuration and workspace registrations and never deletes cloud resources. Starting again reuses these settings but creates a new runtime instance; for job and session lifetimes, see [Calling tools and managing jobs](#calling-tools-and-managing-jobs).
 
-`restart` checks the saved local configuration, then stops and starts under one lifecycle lock. It cancels running jobs and sessions, causes downtime, and does not roll back if startup fails. If already stopped, it starts the endpoint. Its `--wait`, readiness and exit-code behavior match `start`; it launches with the Python environment running the command, and does not update installed software or restart external tunnels.
+`restart` checks the saved local configuration, then stops and starts under one lifecycle lock. It cancels running jobs and sessions, causes downtime, and does not roll back if startup fails. If already stopped, it starts the endpoint. A temporary run stays temporary and gets a new address. Its `--wait`, readiness and exit-code behavior match `start`; it launches with the Python environment running the command, and does not update installed software or restart external tunnels.
 
 The supervisor is not a boot service. After a crash or a computer restart, run `start` again.
 
@@ -176,7 +233,7 @@ When the endpoint configuration is corrupt, `setup`, `start`, `status`, `url` an
 
 ### Local readiness and public readiness
 
-`start` waits up to 30 seconds by default; use `--wait` to choose 1–120 seconds. For example:
+`start` waits up to 30 seconds by default, with a temporary address up to 120, because its name takes some seconds to become known; use `--wait` to choose 1–120 seconds. For example:
 
 ```powershell
 kt mcp-serve start --wait 60
@@ -190,9 +247,12 @@ Readiness-related fields in `status --json`:
 | Field | Values and meaning |
 | --- | --- |
 | `state` | `starting`: starting up; `ready`: listening locally and the latest public check passed; `offline`: running locally, but the public check failed or the tunnel is not running; `degraded`: running, but the local management channel is unhealthy, see `management`; `failed`: startup or runtime error, see `error`; `stopped`: not running; `unresponsive`: the process still holds the instance lock, but its runtime status has not been updated for more than 30 seconds or cannot be read |
-| `local_ready` / `public_ready` | Whether the local listener is ready / whether the latest public check passed |
-| `tunnel_state` | In managed `ngrok` or `cloudflare` mode: `starting`, `connecting`, `online`, `reconnecting` or `stopped`; always `external` in `external` mode |
+| `local_ready` / `public_ready` | Whether the local listener is ready / whether the latest public check passed. In `openai` mode the second one says whether `tunnel-client` reaches this server and OpenAI answers it |
+| `tunnel_state` | In the managed modes, all but `external`: `starting`, `connecting`, `online`, `reconnecting` or `stopped`; always `external` in `external` mode |
 | `public_checked_at` | Unix timestamp (seconds) of the latest public check. After a passing check it is repeated roughly every 10 seconds; after a failing one, roughly every 2 seconds |
+| `public_origin` | The public address at present; `null` while a temporary one is not known yet, and in `openai` mode |
+| `address_changed` | Only with a temporary address: whether it was replaced since the start |
+| `from_setup` | Whether the running instance was started with the saved setup; `false` for a temporary run beside it |
 | `management` | State of the local management channel used by `workspace` commands while running; its `state` is `ready`, `busy`, `degraded`, `failed`, `stopping` or `stopped` |
 | `error` | The most recent error message, never containing the secret |
 | `home_dir` / `record_path` | The configuration environment / full path of the `connection.json` endpoint record |
@@ -469,7 +529,7 @@ kt mcp-serve stop
 kt mcp-serve start
 ```
 
-Changing the origin does not rotate the secret (use `rotate` for that; see [Leaked secret or corrupted endpoint record](#leaked-secret-or-corrupted-endpoint-record)), but after restarting you must update the connection URL in the client. Switching modes clears the previous mode's tunnel-specific settings; settings for another mode are rejected.
+Changing the origin does not rotate the secret (use `rotate` for that; see [Leaked secret or corrupted endpoint record](#leaked-secret-or-corrupted-endpoint-record)), but after restarting you must update the connection URL in the client. Switching modes clears the previous mode's tunnel-specific settings; settings for another mode are rejected. The `openai` mode keeps no origin, so switching away from it needs `--origin` again. KT versions without these modes cannot read a saved `openai` or `cloudflare-quick` setup; switch to another mode before downgrading.
 
 ### Active and pending configuration
 
@@ -477,7 +537,7 @@ Changing the origin does not rotate the secret (use `rotate` for that; see [Leak
 
 At startup, the endpoint configuration and the tool configuration's contents are written together into a private `active.json` snapshot bound to the run identity. The current instance, all of its tunnel retries, and workspace runtimes loaded later all use this snapshot, never adopting pending configuration mid-run. After you edit the tool configuration file, the `tools_revision` difference appears in `pending_changes`; it takes effect after a restart.
 
-**The snapshot does not include the contents of delegation target definitions, the ngrok configuration file, or the Cloudflare credentials file.** Delegation target definitions are read when a delegation instance is created, so edits affect newly created instances; changes to a tunnel configuration or credentials file may affect the next tunnel retry. Status comparison does not detect those file contents.
+**The snapshot does not include the contents of delegation target definitions, the ngrok configuration file, the Cloudflare credentials file, or the OpenAI key file.** Delegation target definitions are read when a delegation instance is created, so edits affect newly created instances; changes to a tunnel configuration or credentials file may affect the next tunnel retry. Status comparison does not detect those file contents.
 
 ### Concurrent edits
 
@@ -572,9 +632,9 @@ Configuration options belong to **`setup`**, not `start`:
 
 | Command | Main options |
 | --- | --- |
-| `setup` | `--mode`, `--origin`, `--port`, `--config`, `--ngrok-bin`, `--ngrok-config`, `--cloudflared-bin`, `--cloudflare-tunnel-id`, `--cloudflare-credentials`, `--probe-proxy`, `--clear-probe-proxy`, `--clear-config`, `--clear-ngrok-config`, `--non-interactive` |
-| `start` / `restart` | `--wait`, which only controls the startup wait; configuration options are not accepted |
-| `url` | `--configured`, to get the URL the next start will use |
+| `setup` | `--mode`, `--origin`, `--port`, `--config`, `--ngrok-bin`, `--ngrok-config`, `--cloudflared-bin`, `--cloudflare-tunnel-id`, `--cloudflare-credentials`, `--tunnel-client-bin`, `--openai-tunnel-id`, `--openai-key-file`, `--probe-proxy`, `--clear-probe-proxy`, `--clear-config`, `--clear-ngrok-config`, `--non-interactive` |
+| `start` / `restart` | `--wait`, which only controls the startup wait; `--download`, to get `cloudflared` for a temporary address without being asked; `start` also `--temporary`. Configuration options are not accepted |
+| `url` | `--configured`, to get the URL the next start will use. In `openai` mode it names the tunnel to choose instead |
 | `rotate` | No dedicated options; replaces the secret while the service is stopped, keeping other settings |
 | `workspace add NAME PATH` / `workspace list` / `workspace remove NAME` | `remove` accepts `--force` |
 | `migrate` | `--workspace PATH` and `--name NAME` (both required), `--legacy-state-dir PATH` |
@@ -600,15 +660,15 @@ Exit codes:
 
 With `--json`, a failing command prints `{"error": "..."}`.
 
-Before saving, the origin and local dependencies are validated: the tool configuration is parsed, the selected managed executable must be found, an explicitly specified ngrok configuration file must be readable, and Cloudflare credentials must match the tunnel UUID. ngrok validates its configuration file contents when it starts; the local port is checked at startup.
+Before saving, the origin and local dependencies are validated: the tool configuration is parsed, the selected managed executable must be found, an explicitly specified ngrok configuration file must be readable, Cloudflare credentials must match the tunnel UUID, and the OpenAI key file must hold one key as plain text. ngrok validates its configuration file contents when it starts; the local port is checked at startup.
 
 ### Process and tunnel recovery
 
 The background supervisor holds an operating-system file lock per configuration environment; a stale PID alone never establishes ownership. Stop requests and `workspace` management commands carry the current run identity in private local files, not through a remote management endpoint; an old request cannot act on a newer instance. Management command outcomes are acknowledged locally, and an unconfirmed command is never replayed automatically.
 
-A public outage never triggers a random-domain fallback or creates a new tool instance. When a managed tunnel exits, it is retried with bounded 1–30 second backoff; a still-running tunnel handles its own network reconnects. The supervisor periodically rechecks the public instance identity without downloading job contents.
+A public outage never triggers a random-domain fallback or creates a new tool instance. Only a temporary address is replaced by another one when its `cloudflared` ends; jobs and sessions go on. When a managed tunnel exits, it is retried with bounded 1–30 second backoff; a still-running tunnel handles its own network reconnects. The supervisor periodically rechecks the public instance identity without downloading job contents.
 
-The ngrok child does not inherit HTTP proxy environment variables; cloudflared keeps them but does not inherit conflicting tunnel token or credentials environment variables. The system proxy is not changed. An ownership pipe lets the tunnel guardian reap its child if the supervisor exits unexpectedly.
+The ngrok child does not inherit HTTP proxy environment variables; cloudflared keeps them but does not inherit conflicting tunnel token or credentials environment variables; `tunnel-client` keeps proxies for the way to OpenAI, but no keys, targets or listeners from the environment. The system proxy is not changed. An ownership pipe lets the tunnel guardian reap its child if the supervisor exits unexpectedly.
 
 On Windows, readers briefly holding a file can delay atomic updates of the status file. Such diagnostic write failures do not stop tool execution; when the runtime status has not been updated for more than 30 seconds it is shown as `unresponsive`, and a still-held ownership lock prevents a duplicate launch.
 
@@ -623,7 +683,7 @@ Creatures use KT headless I/O while keeping named outputs and triggers. Terrariu
 - **Registered workspace mode**: pass a global tool configuration without `workspace` (`GlobalToolsConfig`) and `registry=WorkspaceRegistry(...)`, optionally with `base_dir`. It behaves like `kt mcp-serve`: it provides the `workspaces` tool, and the other tools require `workspace_id`.
 - **Fixed workspace mode**: pass an `MCPToolsConfig` bound to a `workspace`, without `registry` or `base_dir`. It serves that single directory, provides no `workspaces` tool, and its tools do not accept `workspace_id`.
 
-Run its lifespan and **disable host access logs**. All requests, including discovery, require the exact secret path. The SDK sees a redacted path and enforces allowed Host/Origin values. Do not mount an unguarded copy, and do not publish the Studio management API alongside it.
+Run its lifespan and **disable host access logs**. All requests, including discovery, require the exact secret path, or the path `/mcp` with the secret in the header `KT-MCP-Secret`. The SDK sees a redacted path and enforces allowed Host/Origin values. Do not mount an unguarded copy, and do not publish the Studio management API alongside it.
 
 ## See also
 

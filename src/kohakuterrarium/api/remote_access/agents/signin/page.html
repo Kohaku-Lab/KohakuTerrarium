@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>KohakuTerrarium</title>
+<style>
+:root{color-scheme:light dark;--canvas:light-dark(#fbfaf8,#221f1d);--text:light-dark(#24211d,#f3efe9);--muted:light-dark(#655e57,#a8a29a);--amber:light-dark(#7c5300,#f0cf8c);--coral:light-dark(#a94646,#eba9a9);--kohaku:light-dark(#c78503,#e0a42a);--terrarium:light-dark(#5a4fcf,#a9a0f2)}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;min-height:100dvh;display:grid;grid-template-rows:auto 1fr;background:var(--canvas);color:var(--text);font:1rem/1.6 "Inter","PingFang TC","Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif;padding:max(1.25rem,env(safe-area-inset-top)) max(1.25rem,env(safe-area-inset-right)) max(1.25rem,env(safe-area-inset-bottom)) max(1.25rem,env(safe-area-inset-left))}
+header{font-weight:600}
+.k{color:var(--kohaku)}.t{color:var(--terrarium)}
+main{align-self:center;justify-self:center;width:100%;max-width:22rem;padding-bottom:4rem;text-align:center}
+h1{font-size:1.25rem;line-height:1.4;font-weight:600;margin:0}
+.wrong h1{color:var(--coral)}
+#number{font:600 3.25rem/1.2 "JetBrains Mono","Cascadia Mono",ui-monospace,Menlo,Consolas,monospace;letter-spacing:.08em;color:var(--amber);margin:.75rem 0}
+#hint{margin:.75rem 0 0;color:var(--muted)}
+[hidden]{display:none}
+</style>
+</head>
+<body>
+<header><span class="k">Kohaku</span><span class="t">Terrarium</span></header>
+<main id="box" aria-live="polite">
+<h1 id="title">Connecting</h1>
+<p id="number" hidden></p>
+<p id="hint"></p>
+</main>
+<script>
+"use strict"
+const TEXTS = {
+  en: {
+    connecting: ["Connecting", ""],
+    waiting: ["{name} wants to use a computer", "On the computer that runs KT, check that it shows the same number, then choose Allow. If it does not ask by itself: Settings, Use from outside, Agents."],
+    allowed: ["Allowed", "Going back to {name}."],
+    refused: ["The computer did not allow this", "Going back to {name}."],
+    gone: ["This request is over", "Connect again from your agent."],
+    offline: ["No connection to the computer", "Trying again."],
+  },
+  "zh-TW": {
+    connecting: ["連線中", ""],
+    waiting: ["{name} 想使用一台電腦", "在執行 KT 的電腦上，確認是同一個數字，再按「允許」。如果它沒有自己跳出來：打開「設定」的「在外面使用」，選「agent」。"],
+    allowed: ["已允許", "正在回到 {name}。"],
+    refused: ["電腦沒有允許", "正在回到 {name}。"],
+    gone: ["這次的請求已經結束", "請在你的 agent 裡重新連接。"],
+    offline: ["連不到電腦", "正在重試。"],
+  },
+  "zh-CN": {
+    connecting: ["连接中", ""],
+    waiting: ["{name} 想使用一台电脑", "在运行 KT 的电脑上，确认是同一个数字，再点“允许”。如果它没有自己弹出来：打开“设置”的“在外面使用”，选“agent”。"],
+    allowed: ["已允许", "正在回到 {name}。"],
+    refused: ["电脑没有允许", "正在回到 {name}。"],
+    gone: ["这次的请求已经结束", "请在你的 agent 里重新连接。"],
+    offline: ["连不上电脑", "正在重试。"],
+  },
+  ja: {
+    connecting: ["接続中", ""],
+    waiting: ["{name} がコンピューターを使おうとしています", "KT が動いているコンピューターに同じ数字が出ていることを確かめて、「許可」を押してください。自動で出ないときは「設定」の「外出先で使う」で「エージェント」を開きます。"],
+    allowed: ["許可されました", "{name} に戻ります。"],
+    refused: ["コンピューターで許可されませんでした", "{name} に戻ります。"],
+    gone: ["この要求は終わりました", "エージェントからもう一度接続してください。"],
+    offline: ["コンピューターに接続できません", "再試行しています。"],
+  },
+  ko: {
+    connecting: ["연결 중", ""],
+    waiting: ["{name}이(가) 컴퓨터를 사용하려고 합니다", "KT가 실행 중인 컴퓨터에 같은 숫자가 보이는지 확인하고 '허용'을 누르세요. 자동으로 뜨지 않으면 설정의 '밖에서 사용'에서 '에이전트'를 여세요."],
+    allowed: ["허용됨", "{name}(으)로 돌아갑니다."],
+    refused: ["컴퓨터에서 허용하지 않았습니다", "{name}(으)로 돌아갑니다."],
+    gone: ["이 요청은 끝났습니다", "에이전트에서 다시 연결하세요."],
+    offline: ["컴퓨터에 연결할 수 없습니다", "다시 시도하는 중입니다."],
+  },
+  de: {
+    connecting: ["Verbinden", ""],
+    waiting: ["{name} möchte einen Computer benutzen", "Am Computer, auf dem KT läuft, dieselbe Zahl prüfen und „Erlauben“ wählen. Fragt er nicht von selbst: Einstellungen, Von außen nutzen, Agenten."],
+    allowed: ["Erlaubt", "Zurück zu {name}."],
+    refused: ["Der Computer hat es nicht erlaubt", "Zurück zu {name}."],
+    gone: ["Diese Anfrage ist vorbei", "Bitte im Agenten neu verbinden."],
+    offline: ["Keine Verbindung zum Computer", "Neuer Versuch läuft."],
+  },
+}
+const POLL_MS = 1500
+const WRONG = new Set(["refused", "gone", "offline"])
+
+function pickLanguage(wanted) {
+  for (const tag of wanted) {
+    if (/^zh\b/i.test(tag)) return /hant|tw|hk|mo/i.test(tag) ? "zh-TW" : "zh-CN"
+    const base = tag.toLowerCase().split("-")[0]
+    if (TEXTS[base]) return base
+  }
+  return "en"
+}
+
+const language = pickLanguage(navigator.languages || [navigator.language || "en"])
+const element = (id) => document.getElementById(id)
+document.documentElement.lang = language
+
+function show(state, known = {}) {
+  const [title, hint] = TEXTS[language][state].map((text) => text.replaceAll("{name}", () => known.name || "agent"))
+  element("title").textContent = title
+  element("hint").textContent = hint
+  element("box").className = WRONG.has(state) ? "wrong" : ""
+  element("number").hidden = state !== "waiting"
+  element("number").textContent = known.number || ""
+}
+
+const pause = () => new Promise((resolve) => setTimeout(resolve, POLL_MS))
+
+async function look(ticket) {
+  const answer = await fetch("/allow-agent/wait", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ ticket }),
+    cache: "no-store",
+  })
+  if (!answer.ok) throw new Error(String(answer.status))
+  return answer.json()
+}
+
+async function start(ticket) {
+  show("connecting")
+  for (;;) {
+    let known
+    try {
+      known = await look(ticket)
+    } catch {
+      show("offline")
+      await pause()
+      continue
+    }
+    show(known.state, known)
+    if (known.goto) return location.replace(known.goto)
+    if (known.state !== "waiting") return
+    await pause()
+  }
+}
+
+start(location.hash.slice(1))
+</script>
+</body>
+</html>

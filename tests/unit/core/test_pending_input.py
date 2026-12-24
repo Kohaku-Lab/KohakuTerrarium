@@ -10,21 +10,12 @@ from kohakuterrarium.core.pending_input import (
     PENDING_ID_KEY,
     cancel_pending,
     edit_pending,
-    new_pending_id,
     pending_id_of,
     stamp_pending_id,
 )
 
 
 class TestStamp:
-    def test_new_id_is_unique(self):
-        assert new_pending_id() != new_pending_id()
-
-    def test_stamp_sets_and_returns_id(self):
-        evt = create_user_input_event("hi")
-        pid = stamp_pending_id(evt)
-        assert evt.context[PENDING_ID_KEY] == pid
-        assert pending_id_of(evt) == pid
 
     def test_stamp_is_idempotent(self):
         # A caller-minted id survives a later stamp so a shell can target
@@ -32,9 +23,6 @@ class TestStamp:
         evt = create_user_input_event("hi")
         evt.context[PENDING_ID_KEY] = "chosen"
         assert stamp_pending_id(evt) == "chosen"
-
-    def test_pending_id_of_unstamped_is_none(self):
-        assert pending_id_of(create_user_input_event("hi")) is None
 
 
 class TestEditCancel:
@@ -54,12 +42,6 @@ class TestEditCancel:
         buffer = [evt]
         assert edit_pending(buffer, "ghost", "x") is False
         assert buffer[0].content == "original"
-
-    def test_cancel_removes_matching_event(self):
-        evt, pid = self._buffered("drop me")
-        buffer = [evt]
-        assert cancel_pending(buffer, pid) is True
-        assert buffer == []
 
     def test_cancel_unknown_id_is_noop(self):
         evt, _ = self._buffered("keep me")

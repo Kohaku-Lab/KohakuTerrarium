@@ -15,7 +15,7 @@ import re
 
 import pytest
 
-from tests.e2e._kt import Kt
+from tests.e2e._kt import Kt, free_port
 from tests.helpers.waiting import wait_until_sync
 
 pytestmark = pytest.mark.timeout(240)
@@ -206,12 +206,55 @@ def test_a_person_connects_creatures_on_the_graph(tmp_path, browser):
         page.wait_for_timeout(300)
         assert page.evaluate(PATHS) == lines, f"lines jump at the end: {step}"
 
-    with kt.serve() as server:
+    # A server that other machines may join; none does.
+    lab = ("--mode", "lab-host", "--lab-bind", f"127.0.0.1:{free_port()}")
+    with kt.serve(*lab, "--lab-token", "for-this-test") as server:
         made = server.http.post(
             "/api/sessions/active/terrariums",
             json={"config_path": str(tmp_path / "team"), "pwd": str(kt.work)},
         )
         assert made.status_code < 300, made.text
+        # The team has one name, its own, in the Lab, the list beside it and its tab.
+        look = browser.new_page(
+            viewport={"width": 1440, "height": 900}, locale="en-US", color_scheme="dark"
+        )
+        look.on("pageerror", lambda error: errors.append(str(error)))
+        look.goto(server.url)
+        in_lab = look.locator("[data-test=lab-tile-name]")
+        in_lab.wait_for(timeout=SHOWN)
+        assert in_lab.inner_text() == "writers"
+        look.locator("[data-test=rail-view-running]").click()
+        look.locator("aside").get_by_text("writers", exact=True).wait_for(timeout=SHOWN)
+        look.locator("[data-test=lab-tile-open]").click()
+        its_tab = look.locator("[data-tab-id^='attach:']")
+        its_tab.get_by_text("writers", exact=True).wait_for(timeout=SHOWN)
+
+        # The browser's Back and Forward lead through what was opened, in that order, also
+        # after a reload. A search that was opened and closed is no step.
+        talk = look.locator("[data-test=v2-tab-status]:visible")
+        settings = look.locator("[data-settings-nav]:visible")
+        talk.wait_for(timeout=SHOWN)
+        look.locator("[data-test=rail-settings]").click()
+        settings.wait_for(timeout=SHOWN)
+        look.keyboard.press("Control+k")
+        look.locator("[data-test=palette-input]").wait_for(timeout=SHOWN)
+        look.keyboard.press("Escape")
+        look.locator("[data-test=palette-input]").wait_for(state="hidden")
+        look.wait_for_timeout(300)
+        for go, there in (
+            (look.go_back, talk),
+            (look.go_back, in_lab),
+            (look.go_forward, talk),
+            (look.reload, talk),
+            (look.go_forward, settings),
+            (look.go_back, talk),
+            (look.go_back, in_lab),
+        ):
+            go()
+            there.wait_for(timeout=SHOWN)
+        assert look.evaluate("location.href").rstrip("/") == server.url.rstrip("/")
+        look.close()
+
         page = browser.new_page(viewport={"width": 1500, "height": 900}, locale="en-US")
         page.on("pageerror", lambda error: errors.append(str(error)))
         page.route_web_socket(re.compile(r"/ws/changes"), changes)
@@ -221,6 +264,8 @@ def test_a_person_connects_creatures_on_the_graph(tmp_path, browser):
         node("Mika").wait_for(timeout=SHOWN)
         now = {member("Mika"), member("Otto"), member("Ren"), answer("Otto", "Ren")}
         shows(now, "opened")
+        picked = page.locator("#graph-scope option:nth-child(2)")
+        assert picked.inner_text().startswith("writers ")
         places = {name: node(name).bounding_box() for name in ("Mika", "Otto", "Ren")}
 
         # Onto a card, which has one port that fits.
@@ -353,6 +398,14 @@ def test_a_person_connects_creatures_on_the_graph(tmp_path, browser):
         # A finger on a small screen, with the desktop layout: it pulls a line,
         # and what it opens is as wide as the screen can show.
         desk = page
+        phone = browser.new_page(
+            viewport={"width": 390, "height": 844}, locale="en-US", has_touch=True
+        )
+        phone.goto(server.url)
+        its_row = phone.locator("[data-test=lab-headline]")
+        its_row.wait_for(timeout=SHOWN)
+        assert its_row.inner_text() == "writers"
+        phone.close()
         small = browser.new_context(
             viewport={"width": 390, "height": 844},
             has_touch=True,

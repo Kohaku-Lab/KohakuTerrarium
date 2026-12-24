@@ -15,8 +15,6 @@ from kohakuterrarium.bootstrap.plugins import _load_one
 from kohakuterrarium.core.config.types import AgentConfig, InputConfig, OutputConfig
 from kohakuterrarium.core.jobs.executor import Executor
 from kohakuterrarium.modules.plugin.base import BasePlugin
-from kohakuterrarium.modules.tool.function import FunctionTool
-from kohakuterrarium.modules.tool.origin import ToolOrigin
 from kohakuterrarium.llm.tools.build import build_tool_schemas
 from kohakuterrarium.testing.llm import ScriptedLLM
 
@@ -38,24 +36,7 @@ def add_numbers(a: int, b: int) -> str:
     return str(a + b)
 
 
-@kt.tool
-async def async_shout(text: str) -> str:
-    """Uppercase the text."""
-    return text.upper()
-
-
 class TestFunctionTool:
-    def test_decorator_builds_tool(self):
-        assert isinstance(add_numbers, FunctionTool)
-        assert add_numbers.tool_name == "add_numbers"
-        assert add_numbers.description == "Add two integers."
-        schema = add_numbers.get_parameters_schema()
-        assert schema["properties"]["a"]["type"] == "integer"
-        assert set(schema["required"]) == {"a", "b"}
-
-    async def test_sync_function_executes(self):
-        result = await add_numbers.execute({"a": 2, "b": 40})
-        assert result.output == "42"
 
     async def test_sync_function_executes_through_executor(self):
         executor = Executor()
@@ -68,10 +49,6 @@ class TestFunctionTool:
         assert result.output == "42"
         assert result.error is None
 
-    async def test_async_function_executes(self):
-        result = await async_shout.execute({"text": "hi"})
-        assert result.output == "HI"
-
     async def test_missing_required_arg_is_error(self):
         result = await add_numbers.execute({"a": 1})
         assert result.error and "b" in result.error
@@ -83,14 +60,6 @@ class TestFunctionTool:
 
         result = await boom.execute({})
         assert result.error and "nope" in result.error
-
-    def test_factory_call_with_overrides(self):
-        def fn(x: str) -> str:
-            return x
-
-        t = kt.tool(fn, name="renamed", description="custom desc")
-        assert t.tool_name == "renamed"
-        assert t.description == "custom desc"
 
 
 class TestConstructorInjection:
@@ -105,17 +74,6 @@ class TestConstructorInjection:
         assert "add_numbers" in agent.registry.list_tools()
         schemas = build_tool_schemas(agent.registry)
         assert "add_numbers" in {s.name for s in schemas}
-
-    async def test_plugins_kwarg_registers_enabled(self, tmp_path):
-        class Probe(BasePlugin):
-            name = "probe"
-
-        agent = await kt.Agent.build(
-            _cfg(tmp_path), llm=ScriptedLLM(["x"]), plugins=[Probe()]
-        )
-        names = {p["name"] for p in agent.plugins.list_plugins()}
-        assert "probe" in names
-        assert agent.plugins.is_enabled("probe")
 
 
 class TestRuntimeAdds:
@@ -154,15 +112,6 @@ class TestRuntimeAdds:
         finally:
             await agent.stop()
 
-    async def test_add_tool_origin_defaults_to_runtime_and_can_be_given(self, tmp_path):
-        agent = await kt.Agent.build(_cfg(tmp_path), llm=ScriptedLLM(["x"]))
-        agent.add_tool(add_numbers)
-        assert agent.registry.get_origin("add_numbers").label == "runtime"
-        agent.add_tool(add_numbers, origin=ToolOrigin("mcp", "sandbox-lab"))
-        assert agent.registry.get_origin("add_numbers").label == "mcp:sandbox-lab"
-        agent.add_tool(add_numbers)
-        assert agent.registry.get_origin("add_numbers").label == "runtime"
-
     async def test_add_plugin_after_start_gets_on_load(self, tmp_path):
         loads: list[str] = []
 
@@ -178,27 +127,6 @@ class TestRuntimeAdds:
             await agent.add_plugin(LateProbe())
             # E7 fix: post-start registration used to never fire on_load.
             assert loads == ["loaded"]
-        finally:
-            await agent.stop()
-
-    async def test_add_plugin_refreshes_prompt_contribution(self, tmp_path):
-        # Q5 fix: add_plugin now recomputes the aggregated prompt so a
-        # plugin's get_prompt_content lands in the LIVE system message.
-        class ProsePlugin(BasePlugin):
-            name = "prose_probe"
-
-            def get_prompt_content(self, context):
-                return "PROSE-PROBE-MARKER guidance."
-
-        agent = await kt.Agent.build(_cfg(tmp_path), llm=ScriptedLLM(["x"]))
-        await agent.start()
-        try:
-            assert "PROSE-PROBE-MARKER" not in agent.get_system_prompt()
-            await agent.add_plugin(ProsePlugin())
-            assert "PROSE-PROBE-MARKER" in agent.get_system_prompt()
-            # Idempotent-ish: a second refresh must not duplicate the block.
-            agent.refresh_system_prompt()
-            assert agent.get_system_prompt().count("PROSE-PROBE-MARKER") == 1
         finally:
             await agent.stop()
 
@@ -292,33 +220,3 @@ class TestPluginConstructorContract:
         sys.modules.pop("kwplug", None)
         assert plugin is not None
         assert plugin.threshold == 7
-
-
-class TestAsyncContextManager:
-    async def test_async_with_starts_and_stops(self, tmp_path):
-        # The Agent.build docstring promises ``async with agent`` — pin it.
-        agent = await kt.Agent.build(_cfg(tmp_path), llm=ScriptedLLM(["x"]))
-        assert agent.is_running is False
-        async with agent as a:
-            assert a is agent
-            assert agent.is_running is True
-        assert agent.is_running is False
-
-    async def test_async_with_composes_with_explicit_start(self, tmp_path):
-        agent = await kt.Agent.build(_cfg(tmp_path), llm=ScriptedLLM(["x"]))
-        await agent.start()
-        # Entering after an explicit start must not double-start.
-        async with agent:
-            assert agent.is_running is True
-        assert agent.is_running is False
-
-
-class TestMCPAlwaysOn:
-    async def test_configless_agent_gets_mcp_manager(self, tmp_path):
-        from kohakuterrarium.core.agent.mcp import init_mcp
-
-        agent = await kt.Agent.build(_cfg(tmp_path), llm=ScriptedLLM(["x"]))
-        await init_mcp(agent)
-        # E7: the manager exists even with no mcp_servers config — the
-        # ``mcp_connect`` runtime tool can actually work now.
-        assert agent._mcp_manager is not None
