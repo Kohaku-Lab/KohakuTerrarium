@@ -4,9 +4,10 @@ Entries merge builtins, the workspace manifest, and installed packages while
 retaining enough source and wiring metadata to construct valid config records.
 """
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import Depends, HTTPException
 
 from kohakuterrarium.api.routes.catalog._deps import get_workspace_optional
+from kohakuterrarium.api.routing import Router
 from kohakuterrarium.llm.profiles.resolve import list_all as list_all_models
 from kohakuterrarium.studio.catalog.builtins import (
     get_subagent_doc,
@@ -28,7 +29,7 @@ _list_embedding_presets = deferred(
     "kohakuterrarium.session.search.embedding:list_embedding_presets"
 )
 
-router = APIRouter()
+router = Router()
 
 
 @router.get("/tools")

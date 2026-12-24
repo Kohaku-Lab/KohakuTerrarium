@@ -31,7 +31,12 @@ shopkit/
     clerk/
       config.yaml
       prompts/system.md
+  tests/test_clerk.py
 ```
+
+`kt extension new shopkit` writes all these files, exactly as they stand here, and says how to
+go on. With another name it writes the same package under that name. Read on to see what each
+of them does, or type them yourself.
 
 The inner `shopkit/` holds the Python code. KT imports it from here; you do not install it
 with pip and it needs no `__init__.py`. Give it a name no other Python library has.
@@ -67,7 +72,7 @@ plugins:
 `shopkit/shopkit/tools/reserve.py`:
 
 ```python
-from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
+from kohakuterrarium.modules.tool.base import BaseTool, ToolResult
 
 STOCK = {"fern": 8, "moss": 12}
 
@@ -75,7 +80,6 @@ STOCK = {"fern": 8, "moss": 12}
 class ReserveTool(BaseTool):
     tool_name = "reserve"
     description = "Reserve plants for a customer."
-    execution_mode = ExecutionMode.DIRECT
     parameters = {
         "type": "object",
         "properties": {
@@ -95,9 +99,9 @@ class ReserveTool(BaseTool):
 
 What the model should read goes into `output`; what went wrong goes into `error`.
 
-`DIRECT` means that the model waits for the result before it goes on. Without that line a
-tool runs in the background: the turn ends first and the result comes as a later message,
-which fits work of minutes.
+The model waits for the result before it goes on. A tool that works for minutes sets
+`execution_mode = ExecutionMode.BACKGROUND` instead: the turn goes on without it, and the
+result comes as a later message.
 
 ## Step 4: The plugin and its setting
 
@@ -196,7 +200,43 @@ For a conversation in the browser:
 kt ui @shopkit/creatures/clerk
 ```
 
-## Step 7: Change it and try again
+## Step 7: Test it without a model
+
+`shopkit/tests/test_clerk.py`:
+
+```python
+import asyncio
+
+from kohakuterrarium import Agent
+from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
+
+
+async def reserve(quantity: int) -> str:
+    """What the model reads after it asked for so many ferns."""
+    call = ("reserve", {"item": "fern", "quantity": quantity})
+    model = ScriptedLLM([ScriptEntry(calls=[call]), "Done."])
+    clerk = await Agent.build("@shopkit/creatures/clerk", llm=model, io="headless")
+    async with clerk:
+        await clerk.run("Ferns, please.")
+    return next(m["content"] for m in model.last_messages if m["role"] == "tool")
+
+
+def test_two_are_reserved_and_three_are_refused():
+    assert "Reserved 2 x fern." in asyncio.run(reserve(2))
+    assert "At most 2 in one call." in asyncio.run(reserve(3))
+```
+
+`ScriptedLLM` stands in for the model: it says what the script says, `calls` included. All else
+is real: the creature from its config, the plugin, the tool. So the test asks for the installed
+package, costs nothing and gives the same answer each time. Run it with the Python that KT is
+installed in:
+
+```bash
+python -m pip install pytest
+python -m pytest shopkit
+```
+
+## Step 8: Change it and try again
 
 Set `most: 4` in the config and run the command again. What has to start anew depends on what you changed:
 

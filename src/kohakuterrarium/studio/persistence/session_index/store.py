@@ -12,6 +12,7 @@ KohakuVault's WAL and busy retries. Entry updates are last-writer-wins.
 from collections.abc import Iterable, Iterator
 from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import asdict, dataclass
+from functools import cache
 from pathlib import Path
 from threading import Event, RLock
 from typing import Any
@@ -45,11 +46,13 @@ from kohakuterrarium.studio.persistence.session_index.folding import (
 )
 from kohakuterrarium.utils.file.hold import FileHold
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.moved import has_moved, now_at
 
 logger = get_logger(__name__)
 
 
 _ABSENT = object()
+_FOLDERS = ("pwd", "config_path")
 
 
 @dataclass(frozen=True, slots=True)
@@ -409,10 +412,17 @@ class SessionIndex:
         return known
 
     def rows(self) -> Iterator[dict[str, Any]]:
-        """Yield all entries as they are stored, internal fields included."""
+        """All entries as they are stored, internal fields included.
+
+        Folders of this computer are where they are after a move of KT.
+        """
         with self._write_lock:
             kept = list(self._kept().values())
-        yield from map(dict, kept)
+        moved, now = has_moved(), cache(now_at)
+        for entry in map(dict, kept):
+            if moved and not entry.get("node_id"):
+                entry |= {name: now(entry.get(name) or "") for name in _FOLDERS}
+            yield entry
 
     def iter_entries(self) -> Iterator[dict[str, Any]]:
         """Yield all entries without internal search fields.
@@ -423,11 +433,14 @@ class SessionIndex:
         for entry in self.rows():
             yield _strip_internal(entry)
 
-    def as_one(self, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
-        """``rows`` of :meth:`iter_entries` with those of one team as one row."""
-        kept = {str(row.get("filename") or "") for row in rows}
-        entries = [one for one in self.rows() if str(one.get("filename") or "") in kept]
-        return [_strip_internal(row) for row in fold(entries, entries)]
+    def stored(self) -> list[dict[str, Any]]:
+        """All rows as they are stored, to choose from for :meth:`as_one`."""
+        return list(self.rows())
+
+    @staticmethod
+    def as_one(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """``rows`` of :meth:`stored` as listing rows, those of one team as one."""
+        return [_strip_internal(row) for row in fold(rows, rows)]
 
     def home_of(self, name: str) -> dict[str, Any] | None:
         """The entry whose folder and machine the listed row of session ``name`` has."""
@@ -459,7 +472,8 @@ class SessionIndex:
         """
         with self._write_lock:
             revision = self._revision
-            if self._counted is None or self._counted[0] != revision:
+            # Where a moved folder is can change without a change of the rows.
+            if self._counted is None or self._counted[0] != revision or has_moved():
                 self._counted = revision, count_locations(self.matching())
             return dict(self._counted[1])
 

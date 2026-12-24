@@ -49,6 +49,7 @@ from kohakuterrarium.laboratory.config import (
 from kohakuterrarium.laboratory.protocols import LabSender
 from kohakuterrarium.laboratory._internal.app.heard import while_heard
 from kohakuterrarium.laboratory._internal.client import (
+    OperationUnknownError,
     RequestEndedError,
     RequestTimeoutError,
 )
@@ -98,7 +99,7 @@ from kohakuterrarium.terrarium.service.wire import (
     unpack_graph_topology,
     unpack_topology_delta,
 )
-from kohakuterrarium.terrarium.service.limited import addressed, require_limits_known
+from kohakuterrarium.terrarium.service.limited import addressed
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.language import DEFAULT
 
@@ -749,9 +750,8 @@ class RemoteTerrariumService(
                 return _maybe_raise(
                     await self._req("switch_module", {**which, "enabled": enabled})
                 )
-            except RemoteEngineError as exc:
-                if exc.kind != "unknown_type":
-                    raise
+            except OperationUnknownError:
+                pass
             for module in await self.list_modules(creature_id):
                 if (module["type"], module["name"]) == (module_type, module_name):
                     if module.get("enabled") is enabled:
@@ -1155,9 +1155,7 @@ class RemoteTerrariumService(
         """A request that makes creatures: the limits of its caller go along."""
         type_, body = addressed(self._target_node, type_, body)
         patience = max(timeout or 0.0, self._timeout)
-        answer = await self._req(type_, body, timeout=patience)
-        require_limits_known(self._target_node, type_, answer)
-        return _maybe_raise(answer)
+        return _maybe_raise(await self._req(type_, body, timeout=patience))
 
     async def _checked_req(self, type_: str, body: dict[str, Any]) -> dict[str, Any]:
         return _maybe_raise(await self._req(type_, body))

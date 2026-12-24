@@ -1,5 +1,6 @@
 """What a manager can start, and the folders it can start it in."""
 
+from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import Any
@@ -70,21 +71,32 @@ def saved_sessions(reach: Reach) -> SessionIndex | JoinedIndex:
     return as_one_index(*found)
 
 
-def projects(reach: Reach) -> list[dict[str, Any]]:
-    """The projects of the account, latest first (requires blocking)."""
-    view = build_view(saved_sessions(reach), user_id=reach.user_id, strict=False)
+def projects(
+    reach: Reach, live: Iterable[tuple[str, str]] = ()
+) -> list[dict[str, Any]]:
+    """The projects of the account, latest first (requires blocking).
+
+    ``live`` holds machine and folder of sessions that run elsewhere.
+    """
+    index = saved_sessions(reach)
+    view = build_view(index, user_id=reach.user_id, live=live, strict=False)
     return view.projects()
 
 
-def find_folder(project: str, reach: Reach, machine: str = "") -> tuple[str, str]:
+def find_folder(
+    project: str,
+    reach: Reach,
+    machine: str = "",
+    live: Iterable[tuple[str, str]] = (),
+) -> tuple[str, str]:
     """The folder of a project, by its name, its id or its path, and its machine.
 
     ``machine`` leaves only the projects of that one. A folder of another machine is
-    given back unseen.
+    given back unseen. ``live`` as for :func:`projects`.
     """
     named = [
         (row["path"], row["node"] or HOST_NODE)
-        for row in projects(reach)
+        for row in projects(reach, live)
         if project in (row["name"], row["id"], row["path"])
     ]
     named = [one for one in named if machine in ("", one[1])]

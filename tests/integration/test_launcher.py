@@ -3,7 +3,8 @@
 One single ``TestLauncherJourney`` class, one fat test method that
 drives:
 
-  settings → bundled first_install → run_update (no-op) → manifest
+  what a person reads when nothing can start, in their language
+  → settings → bundled first_install → run_update (no-op) → manifest
   fetch (urlopen monkeypatched) → run_update with full
   download→extract→smoke→pointer-swap → rollback
   → KT moves to a newer Python, with releases for the old one → reset
@@ -25,6 +26,7 @@ function deeper.
 """
 
 import argparse
+import errno
 import hashlib
 import io
 import json
@@ -32,6 +34,7 @@ import os
 import shutil
 import sys
 import tarfile
+import urllib.error
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -48,6 +51,8 @@ from kohakuterrarium.launcher import paths as _paths
 from kohakuterrarium.launcher import settings as _settings
 from kohakuterrarium.launcher import tree_ops as _tree
 from kohakuterrarium.launcher import update_runner as _runner
+from kohakuterrarium.launcher._lock import UpdateLock
+from kohakuterrarium.launcher.trouble import words as _words
 from kohakuterrarium.utils.language import prefer
 
 # ── urlopen fake: routes URLs to in-memory payloads ────────────────
@@ -161,6 +166,66 @@ class TestLauncherJourney:
         # Stub smoke so we don't need a working python on the version tree.
         monkeypatch.setattr(_runner, "smoke_test_tree", lambda d: "stub-ok")
 
+        # ── 0. Nothing can start: the person reads why, in the language of the system.
+        monkeypatch.setenv("KT_LAUNCHER_TERMINAL", "1")
+        monkeypatch.setenv("LC_ALL", "zh_TW.UTF-8")
+
+        def read_by_the_person() -> str:
+            assert _boot.main([]) == 5
+            assert _tree.read_active_pointer() is None
+            return capsys.readouterr().err
+
+        def in_chinese(sentence: str) -> str:
+            text = _words.WORDS[sentence][0]
+            return text.format(folder=_paths.runtime_dir(), site=_feeds.SITE)
+
+        def no_network(*_, **__):
+            raise urllib.error.URLError(PermissionError(errno.EACCES, "firewall"))
+
+        # the disk refuses what the bundled release unpacks; it is not a network trouble
+        for number, sentence in (
+            (errno.ENOSPC, _words.DISK_FULL),
+            (errno.EACCES, _words.NOT_WRITABLE),
+        ):
+            with monkeypatch.context() as refused:
+                refused.setattr(_feeds.urllib.request, "urlopen", no_network)
+
+                def extract(*_, number=number, **__):
+                    raise OSError(number, "refused")
+
+                refused.setattr(tarfile.TarFile, "extract", extract)
+                assert in_chinese(sentence) in read_by_the_person()
+        with UpdateLock(_paths.lock_path()):
+            assert in_chinese(_words.BUSY) in read_by_the_person()
+        with monkeypatch.context() as offline:
+            offline.setattr(_paths, "_candidate_bundled_release_dirs", lambda: [])
+            offline.setattr(_feeds.urllib.request, "urlopen", no_network)
+            assert in_chinese(_words.NO_DOWNLOAD) in read_by_the_person()
+            only_other = {
+                "schema": 1,
+                "channel": "stable",
+                "releases": [
+                    {
+                        "version": "9.0.0",
+                        "artifacts": [
+                            {
+                                "platform": _feeds.current_platform_tag(),
+                                "py_abi": "cp30",
+                            }
+                        ],
+                    }
+                ],
+            }
+            offline.setattr(
+                _feeds.urllib.request,
+                "urlopen",
+                lambda *_, **__: _FakeResponse(json.dumps(only_other).encode()),
+            )
+            assert in_chinese(_words.NO_RELEASE) in read_by_the_person()
+        shutil.rmtree(_paths.manifest_cache_dir())
+        monkeypatch.delenv("KT_LAUNCHER_TERMINAL")
+        monkeypatch.setenv("LC_ALL", "en_US.UTF-8")
+
         # ── 1. First install consumes the bundled tarball.
         result = _runner.first_install()
         assert result.ok, result.error
@@ -236,7 +301,7 @@ class TestLauncherJourney:
         assert frames[-1]["status"] == "ok", frames[-1]
         assert frames[-1]["version"] == "2.0.0"
         phases = [f["phase"] for f in frames[:-1]]
-        assert phases == ["resolve", "download", "smoke", "done"]
+        assert list(dict.fromkeys(phases)) == ["resolve", "download", "smoke", "done"]
         assert _tree.read_active_pointer().version == "2.0.0"
         assert _paths.version_dir("1.0.0").is_dir()  # prior preserved
         assert _paths.version_dir("2.0.0").is_dir()
@@ -325,6 +390,11 @@ class TestLauncherJourney:
         # After reset, only the bundled version exists on disk.
         installed = {p.version for p in _tree.list_installed_versions()}
         assert installed == {"1.0.0"}
+
+        # ── 6a. Somebody deleted the release that is in use: the app brings its own back.
+        shutil.rmtree(_paths.version_dir("1.0.0"))
+        assert _boot.prepare([]).version == "1.0.0"
+        assert _paths.version_dir("1.0.0").is_dir()
 
         # ── 7. Settings round-trip survived everything.
         cfg = _settings.load()

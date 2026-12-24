@@ -28,7 +28,7 @@ class WindowsScreen:
     note = ""
     away = False
     # Whether ``view`` follows the desk with the hand's own stream, or compares pictures.
-    follows = False
+    follows = True
 
     def __init__(
         self, hand: HandConnection, size: tuple[int, int], browser: DeskBrowser

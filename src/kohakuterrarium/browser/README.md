@@ -244,8 +244,9 @@ and runs at most one browser on them.
   session is told, and the old profile stays until `empty`. `use` changes it.
 - `sign_in` opens the same browser on the same folder as a plain window that nobody
   drives; sessions are refused meanwhile. `sign_in_session` is a session of no
-  creature for the same purpose, beside the others. `empty` closes everything and
-  deletes the folder.
+  creature for the same purpose, beside the others; `signed_in.follow` finds the names
+  of the websites meanwhile, from the password fields and the names of cookies, never
+  from a value. `empty` closes everything and deletes the folder.
 - `kept/running.json` names the process that has the folder open. A KohakuTerrarium
   that starts later takes over a window that is still open, and ends a driven browser
   that an ended run left.

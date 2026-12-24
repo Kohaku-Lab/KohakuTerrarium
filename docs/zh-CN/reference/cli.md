@@ -151,7 +151,7 @@ kt list [--path agents]
 
 ### `kt info`
 
-印出生物 config 的名称、描述、模型、工具、子代理、文件。
+印出生物 config 的名称、描述、模型、工具、子代理、插件、文件。
 
 ```
 kt info <agent_path>
@@ -232,7 +232,9 @@ kt setup --check [--json]
 
 ### `kt doctor`
 
-检查环境：配置目录、已安装套件、终端指令、桌面窗口支持、默认模型。全部通过时退出码才是 `0`。检查之后会列出现在开放的内容，和 **设置 → 检查** 是同一份清单：读取这台电脑上正在运行的服务器；没有服务器时，只看这台电脑本身。这份清单不影响退出码。
+检查环境：配置目录、已安装套件、KT 自己的库、终端指令、桌面窗口支持、默认模型。全部通过时退出码才是 `0`。检查之后会列出现在开放的内容，和 **设置 → 检查** 是同一份清单：读取这台电脑上正在运行的服务器；没有服务器时，只看这台电脑本身。这份清单不影响退出码。
+
+KT 的库如果缺少、版本不合或少了文件，会列出是哪一个，以及修复这份安装的那一个命令。`PATH` 上有不止一个 KT 时，会全部列出并附上各自的移除命令；`kt --version` 也会列出。
 
 ```
 kt doctor [target] [--llm NAME] [--ping] [--home-dir PATH]
@@ -541,6 +543,14 @@ kt config node {show | set process <same|separate|default> | set idle_minutes <�
 
 ```
 kt config logs {show | set keep_days <天数|default>}
+```
+
+### `kt config moved`
+
+告诉 KT 一个搬走的文件夹现在在哪里，让提到旧位置的会话、项目、保存的记忆、链接的包和 MCP 服务器都找得到它（[备份与搬家](../guides/back-up-and-move.md)）。旧位置可以是另一种系统的路径。不带参数会列出告诉过的；两次都写旧位置就会忘记它。运行中的 KT 会立刻跟上。
+
+```
+kt config moved [<旧文件夹> <新文件夹>]
 ```
 
 ### `kt config drive`
@@ -978,13 +988,13 @@ kt extension info <name>
 
 ### `kt extension new`
 
-创建新套件的骨架。
+创建一个马上能用的小包，让你改成自己的：一个工具、一个有设置的插件、一只两者都用的生物，和一个测试。内容就是[第一个包](../tutorials/first-package.md)里的那一个。命令也会说接下来的两步：怎么安装，怎么和它的生物说话。
 
 ```
 kt extension new <name> [--ui] [--dir .]
 ```
 
-- `--ui`：包含 dashboard 的配置区块与侧边面板。
+- `--ui`：改为创建网页界面用的包：一个设置区段和一个侧边面板（[UI 扩展](../guides/ui-extensions.md)）。
 - `--dir`：要创建在哪个目录（默认为当前目录）。
 
 ---
@@ -1018,8 +1028,8 @@ kt mcp logout <name> [--agent <path>]
 | 指令 | 说明 |
 |---|---|
 | `kt mcp-serve setup [flags]` | 问答式配置，或用 `--non-interactive` 搭配下列旗标。 |
-| `kt mcp-serve start [--temporary] [--download] [--wait 30]` | 把当前目录注册为工作区，并以已保存的配置启动；没有配置或加上 `--temporary` 时，使用 Cloudflare 的临时网址。`--download`：不询问就下载它需要的 `cloudflared`。`--wait`：等待公开地址响应的秒数（1 到 120；默认 30，临时地址为 120）。 |
-| `kt mcp-serve restart [--download] [--wait 30]` | 应用变更后的配置。临时网址会换成新的。 |
+| `kt mcp-serve start [--temporary] [--download] [--wait SECONDS]` | 把当前目录注册为工作区，并以已保存的配置启动；没有配置或加上 `--temporary` 时，使用 Cloudflare 的临时网址。`--download`：不询问就下载它需要的 `cloudflared`。`--wait`：等待公开地址响应的秒数（1 到 120）。不加时，固定地址几次检查失败后就不再等待，最多 30 秒；临时地址为 120 秒。地址没有响应时退出码为 1，即使服务已在本机运行。 |
+| `kt mcp-serve restart [--download] [--wait SECONDS]` | 应用变更后的配置。临时网址会换成新的。 |
 | `kt mcp-serve stop` | |
 | `kt mcp-serve status` | |
 | `kt mcp-serve url [--configured]` | 连接 URL。`--configured`：下次启动会使用的 URL。`openai` 模式下显示要在 ChatGPT 中选择的隧道。 |

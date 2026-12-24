@@ -447,6 +447,19 @@ async def test_one_entry_a_section_and_a_search(tmp_path):
         await show(here, "nothing")
 
 
+async def test_models_that_can_be_used_have_their_price_and_the_others_a_count(
+    tmp_path,
+):
+    save_api_key("openai", "k")
+    here = _here(tmp_path)
+    text = await show(here, "models")
+    assert "gpt-5.4-nano $0.2/$1.25" in text
+    assert "claude-" not in text and "no key for anthropic" in text
+    assert "claude-" in await show(here, "models/anthropic")
+    with pytest.raises(NotFoundError, match="there are: .*anthropic"):
+        await show(here, "models/nobody")
+
+
 def test_every_entry_says_whether_a_manager_changes_it():
     for entry in ENTRIES:
         assert (entry.write is None) == bool(entry.by_user), entry.id
@@ -460,7 +473,7 @@ def test_every_entry_says_whether_a_manager_changes_it():
     nothing = {e.id for e in ENTRIES if e.by_user.startswith(NOTHING)}
     assert nothing == {
         *("usage", "details", "spent", "server", "version", "learn", "sessions"),
-        "pearls",
+        *("pearls", "waiting"),
     }
 
 

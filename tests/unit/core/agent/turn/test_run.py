@@ -1,7 +1,6 @@
 """Request ownership regressions for the awaited Agent turn driver."""
 
 import asyncio
-from collections import deque
 
 import pytest
 
@@ -374,7 +373,7 @@ async def test_timeout_leaves_out_a_question_somebody_can_answer(tmp_path, atten
     agent.registry.register_tool(_AskTool())
     router = agent.output_router
     if attended:
-        router.add_secondary(StreamOutput("web", asyncio.Queue(), deque()))
+        router.add_secondary(StreamOutput("web", asyncio.Queue()))
     try:
         first = asyncio.create_task(agent.run("A", timeout=1, raise_on_error=False))
         for _ in range(400):

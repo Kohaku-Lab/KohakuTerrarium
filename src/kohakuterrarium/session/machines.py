@@ -4,7 +4,7 @@ from collections.abc import Mapping, MutableMapping
 from typing import Any
 
 HOST_NODE = "_host"
-_NOW = "on_node"
+NODE_KEY = _NOW = "on_node"
 _BEFORE = "former_nodes"
 _ENDS = "former_ends"
 # Records of deleted pearls that the machine of the session has yet to write.
@@ -78,6 +78,7 @@ __all__ = [
     "HOST_KEYS",
     "HOST_NODE",
     "MACHINE_KEYS",
+    "NODE_KEY",
     "TEAM_KEY",
     "ends_left_by",
     "given_to",

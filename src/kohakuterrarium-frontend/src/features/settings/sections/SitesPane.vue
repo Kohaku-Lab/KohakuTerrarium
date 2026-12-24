@@ -68,6 +68,7 @@
       <div v-if="cluster.error" class="text-coral kt-text-caption">{{ cluster.error }}</div>
     </div>
     <p v-else-if="joining.address || !auth.mayChangeHost" class="kt-text-caption text-warm-500" data-test="no-machines">{{ t("joining.none") }}</p>
+    <p v-if="!auth.mayChangeHost" class="kt-text-caption text-warm-500" data-test="machines-ask">{{ t("joining.none.ask") }}</p>
   </div>
 </template>
 
@@ -104,11 +105,12 @@ const blocked = ref([])
 /** Per machine whether it joins again when its user logs in, as it said last. */
 const logins = ref({})
 
-/** The machines that are not connected: those that left, and blocked ones that never were here. */
+/** The machines that are not connected: those that left, and blocked or newer ones that never were here. */
 const absent = computed(() => {
   const away = cluster.away.map((machine) => machine.nodeId)
-  const others = blocked.value.filter((nodeId) => !away.includes(nodeId))
-  return [...cluster.away, ...others.map((nodeId) => ({ nodeId, since: null, sessions: [] }))]
+  const others = new Set([...blocked.value, ...cluster.newer].filter((nodeId) => !away.includes(nodeId)))
+  const machines = [...cluster.away, ...[...others].map((nodeId) => ({ nodeId, since: null, sessions: [] }))]
+  return machines.map((machine) => ({ ...machine, newer: cluster.newer.includes(machine.nodeId) }))
 })
 
 const hasMachines = computed(() => cluster.workerSites.length > 0 || absent.value.length > 0)

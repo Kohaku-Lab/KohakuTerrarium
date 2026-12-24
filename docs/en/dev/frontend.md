@@ -134,6 +134,12 @@ Words are never moved by their weight: "gypsy" would stand higher than "limiter"
 python scripts/page_lines/measure.py http://127.0.0.1:8001 --size 390 --click "[data-test=rail-settings]" --out page-lines
 ```
 
+## Names and paths without room
+
+A name is cut with its beginning readable: `truncate` or `line-clamp-*`, also for a name written from right to left.
+A line that joins several names with an arrow gets `dir="ltr"`. A path is cut with its end readable: use
+`design/PathText.vue`. The whole text is the tooltip of whatever is cut (`design/dom/cutWords.js`).
+
 ## Choosing one of several
 
 The form says how long the list is. Both are in `design/choice/`, scroll sideways when they do not fit, and tell what
@@ -158,7 +164,7 @@ Upstream model recovery uses transient `type: "model_recovery"` frames with
 `session_info.model_recovery` field carries the current snapshot on local and
 remote attach. `features/chat/store/recovery.js` rejects stale request/sequence markers and
 clears at turn end; the chat store gates display by the viewed branch. These
-frames are excluded from the event replay ring and session transcript. They
+frames are excluded from the session transcript. They
 describe the model connection, independently of the browser's `wsStatus`.
 
 ### Logs (`/ws/logs`)

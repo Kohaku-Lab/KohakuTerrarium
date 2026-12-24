@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import Depends, HTTPException
 
 from kohakuterrarium.api.auth import User, get_optional_user
 from kohakuterrarium.api.deps import get_service, resolve_request_session_dir
@@ -20,6 +20,7 @@ from kohakuterrarium.api.routes.persistence.resume.coordinator import (
     resume_coordinator,
     session_coordination_key,
 )
+from kohakuterrarium.api.routing import Router
 from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
 from kohakuterrarium.session.files import lasting_path, session_key
 from kohakuterrarium.session.resume.staged import sent_name
@@ -54,7 +55,7 @@ from kohakuterrarium.utils.file.look import file_key, is_dir, one_look
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
-router = APIRouter()
+router = Router()
 
 
 def _called(row: dict[str, Any]) -> dict[str, str]:
@@ -190,8 +191,22 @@ def _live_rows(
     return rows, live_paths, live_conversation_ids
 
 
+def _teams_of_parts(
+    service: TerrariumService, live_rows: list[dict[str, Any]]
+) -> dict[str, str]:
+    """Saved session -> the running team it is a part of, also while its machine is away."""
+    record, mirror = record_of(service), getattr(service, "mirror", None)
+    if mirror is None:
+        return {}
+    return {
+        normalize_session_stem(mirror.path_of(member)): row["runtime_id"]
+        for row in live_rows
+        for member in record.team_of(service, row["runtime_id"]) - {row["runtime_id"]}
+    }
+
+
 def _dormant_row(
-    row: dict[str, Any], kept: dict[str, dict[str, str]]
+    row: dict[str, Any], kept: dict[str, dict[str, str]], teams: dict[str, str]
 ) -> dict[str, Any]:
     agents = [str(agent) for agent in (row.get("agents") or [])]
     saved_name = str(row.get("name", "") or "")
@@ -202,6 +217,7 @@ def _dormant_row(
         "id": conversation_id,
         "conversation_id": conversation_id,
         "runtime_id": None,
+        "part_of": teams.get(saved_name),
         "saved_name": saved_name,
         **_called(row),
         "config_name": display_name,
@@ -288,7 +304,7 @@ def _open_rows(
     folder = file_key(session_dir)
     waiting: list[dict[str, Any]] = []
     kept = kept_names(session_dir, but=live_paths)
-    entries = list(index.iter_entries())
+    entries = index.stored()
     _call_as_saved(live_rows, {str(one.get("name") or ""): one for one in entries})
     for indexed in entries:
         if indexed.get("conversation_open") is not True:
@@ -310,9 +326,10 @@ def _open_rows(
         }:
             continue
         waiting.append(indexed)
+    teams = _teams_of_parts(service, live_rows)
     dormant_rows: list[dict[str, Any]] = []
     for indexed in index.as_one(waiting):
-        row = _dormant_row(indexed, kept)
+        row = _dormant_row(indexed, kept, teams)
         if row["id"] in used_ids:
             continue
         used_ids.add(str(row["id"]))

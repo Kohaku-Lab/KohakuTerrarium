@@ -11,7 +11,7 @@ import yaml
 
 from kohakuterrarium.packages.locations import packages_dir as _locations_packages_dir
 from kohakuterrarium.packages.resolve import resolve_any_path, resolve_package_path
-from kohakuterrarium.packages.walk import list_packages
+from kohakuterrarium.packages.walk import list_packages, missing_packages
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.secrets import hide_logins
 
@@ -31,6 +31,11 @@ invalidate_scan_caches = deferred(
 def list_installed_packages() -> list[dict]:
     """Return installed package manifests through the Studio catalog boundary."""
     return list_packages()
+
+
+def list_missing_packages() -> list[dict]:
+    """The packages that are links to a folder that is not there."""
+    return missing_packages()
 
 
 def packages_dir() -> Path:
@@ -148,6 +153,14 @@ def update_all_packages_op() -> tuple[int, list[str], int, int]:
     return exit_code, messages, updated, skipped
 
 
+def _names(entries: list | None) -> list[str]:
+    """The names of the parts a creature config lists under one key."""
+    return [
+        entry.get("name", "unknown") if isinstance(entry, dict) else str(entry)
+        for entry in entries or []
+    ]
+
+
 def load_agent_info(agent_path: str) -> tuple[int, dict | str]:
     """Load summary metadata and sibling files for a creature folder or ``@pkg`` ref.
 
@@ -173,28 +186,15 @@ def load_agent_info(agent_path: str) -> tuple[int, dict | str]:
     except Exception as e:
         return 1, f"Error reading config: {e}"
 
-    tools_out: list[str] = []
-    for tool in config.get("tools", []) or []:
-        if isinstance(tool, dict):
-            tools_out.append(tool.get("name", "unknown"))
-        else:
-            tools_out.append(str(tool))
-
-    subagents_out: list[str] = []
-    for sa in config.get("subagents", []) or []:
-        if isinstance(sa, dict):
-            subagents_out.append(sa.get("name", "unknown"))
-        else:
-            subagents_out.append(str(sa))
-
     files_out: list[str] = sorted(f.name for f in path.iterdir() if f.is_file())
 
     return 0, {
         "name": config.get("name", path.name),
         "description": config.get("description", ""),
         "model": config.get("model", ""),
-        "tools": tools_out,
-        "subagents": subagents_out,
+        "tools": _names(config.get("tools")),
+        "subagents": _names(config.get("subagents")),
+        "plugins": _names(config.get("plugins")),
         "files": files_out,
     }
 

@@ -39,7 +39,7 @@ change is a version the user can go back to.
 ## Limits
 
 - A page loads only from the allowed hosts; of files only `<img>` pictures.
-- Only its maker edits a pearl.
+- Edit your team's pearls; if privileged, any.
 
 ## Reference
 

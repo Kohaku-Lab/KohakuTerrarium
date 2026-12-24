@@ -18,6 +18,7 @@ from kohakuterrarium.api.auth.dependencies import USER_SCOPE_KEY
 from kohakuterrarium.api.auth.first_admin import MissingAdmin
 from kohakuterrarium.api.auth.scopes import (
     Scopes,
+    is_shut,
     user_is_admin,
     user_is_limited,
 )
@@ -37,6 +38,7 @@ from kohakuterrarium.api.auth.socket_ticket import (
 from kohakuterrarium.api.auth.switch_routes import router as switch_router
 from kohakuterrarium.api.caller_limits import CallerLimitsMiddleware
 from kohakuterrarium.api.compression import JsonCompressionMiddleware
+from kohakuterrarium.api.cut_requests import CutRequestMiddleware
 from kohakuterrarium.api.errors import add_error_handlers
 from kohakuterrarium.api.ext import owner_routes as ext_owner_routes
 from kohakuterrarium.api.ext import routes as ext_ui_routes
@@ -49,6 +51,7 @@ from kohakuterrarium.api.remote_access.control import ControlMiddleware
 from kohakuterrarium.api.remote_access.manager import RemoteAccess
 from kohakuterrarium.api.remote_access.pages.gate import PageGateMiddleware
 from kohakuterrarium.api.remote_access.routes import router as remote_access_router
+from kohakuterrarium.api.routing import Api
 from kohakuterrarium.api.static_assets import HashedAssets
 from kohakuterrarium.api.symbionts.keeper import SymbiontKeeper
 from kohakuterrarium.laboratory.host_token import load_or_make_host_token
@@ -68,6 +71,7 @@ from kohakuterrarium.api.routes import app_shims as app_shims_route
 from kohakuterrarium.api.routes import app_update as app_update_route
 from kohakuterrarium.api.routes import gem_chat as gem_chat_route
 from kohakuterrarium.api.routes import looks as looks_route
+from kohakuterrarium.api.routes import stickers as stickers_route
 from kohakuterrarium.api.routes import gems as gems_route
 from kohakuterrarium.api.routes import symbionts as symbionts_route
 from kohakuterrarium.api.routes import health as health_route
@@ -257,7 +261,7 @@ def create_app(
             the host uses the token it made at its first start.
     """
     _install_access_log_filter()
-    app = FastAPI(
+    app = Api(
         title="KohakuTerrarium API",
         description="HTTP API for managing agents and terrariums",
         version=__version__,
@@ -307,6 +311,7 @@ def create_app(
         limits_resolver=partial(creature_limits, app),
         rights_resolver=partial(rights_now, app),
         folders_resolver=partial(account_folders, app),
+        shut_resolver=is_shut,
     )
 
     app.state.gem_keeper = GemKeeper(app)
@@ -355,6 +360,8 @@ def create_app(
 
     # `kt serve tunnel` proves itself with a key file.
     app.add_middleware(ControlMiddleware, remote_access=app.state.remote_access)
+
+    app.add_middleware(CutRequestMiddleware)
 
     # Configure config discovery directories on the new catalog scan routers.
     app.state.config_roots = [
@@ -463,6 +470,7 @@ def create_app(
     app.include_router(gems_route.router, prefix="/api/gems", tags=["gems"])
     app.include_router(gem_chat_route.router, prefix="/api/gems", tags=["gems"])
     app.include_router(looks_route.router, prefix="/api/looks", tags=["gems"])
+    app.include_router(stickers_route.router, prefix="/api/stickers", tags=["stickers"])
     app.include_router(
         symbionts_route.router, prefix="/api/symbionts", tags=["symbionts"]
     )

@@ -27,7 +27,10 @@ shopkit/
     clerk/
       config.yaml
       prompts/system.md
+  tests/test_clerk.py
 ```
+
+`kt extension new shopkit` 會寫出這些檔案，內容和這裡一模一樣，並告訴你接下來怎麼做。換一個名稱，就用那個名稱寫出同樣的套件。繼續往下讀，看每個檔案做什麼，或者自己打一遍。
 
 裡層的 `shopkit/` 放 Python 程式碼。KT 直接從這裡匯入，不用以 pip 安裝，也不需要 `__init__.py`。名稱不要和其他 Python 函式庫相同。
 
@@ -61,7 +64,7 @@ plugins:
 `shopkit/shopkit/tools/reserve.py`：
 
 ```python
-from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
+from kohakuterrarium.modules.tool.base import BaseTool, ToolResult
 
 STOCK = {"fern": 8, "moss": 12}
 
@@ -69,7 +72,6 @@ STOCK = {"fern": 8, "moss": 12}
 class ReserveTool(BaseTool):
     tool_name = "reserve"
     description = "Reserve plants for a customer."
-    execution_mode = ExecutionMode.DIRECT
     parameters = {
         "type": "object",
         "properties": {
@@ -89,7 +91,7 @@ class ReserveTool(BaseTool):
 
 要給模型讀的放進 `output`，出錯的原因放進 `error`。
 
-`DIRECT` 表示模型會等到結果出來才繼續。少了這一行，工具會在背景執行：回合先結束，結果稍後才以另一則訊息送來，適合要跑好幾分鐘的工作。
+模型會等到結果出來才繼續。要跑好幾分鐘的工具請設 `execution_mode = ExecutionMode.BACKGROUND`：回合不等它，結果稍後以另一則訊息送來。
 
 ## 步驟 4：外掛和它的設定
 
@@ -181,7 +183,40 @@ kt run @shopkit/creatures/clerk --task "Please reserve three ferns."
 kt ui @shopkit/creatures/clerk
 ```
 
-## 步驟 7：修改再試
+## 步驟 7：不用模型就能測試
+
+`shopkit/tests/test_clerk.py`：
+
+```python
+import asyncio
+
+from kohakuterrarium import Agent
+from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
+
+
+async def reserve(quantity: int) -> str:
+    """What the model reads after it asked for so many ferns."""
+    call = ("reserve", {"item": "fern", "quantity": quantity})
+    model = ScriptedLLM([ScriptEntry(calls=[call]), "Done."])
+    clerk = await Agent.build("@shopkit/creatures/clerk", llm=model, io="headless")
+    async with clerk:
+        await clerk.run("Ferns, please.")
+    return next(m["content"] for m in model.last_messages if m["role"] == "tool")
+
+
+def test_two_are_reserved_and_three_are_refused():
+    assert "Reserved 2 x fern." in asyncio.run(reserve(2))
+    assert "At most 2 in one call." in asyncio.run(reserve(3))
+```
+
+`ScriptedLLM` 代替模型：腳本寫什麼它就說什麼，`calls` 是它要呼叫的工具。其他都是真的：由設定檔建立的生物、外掛和工具。所以這個測試需要套件已經安裝；它不花錢，每次的結果也都一樣。用安裝 KT 的那個 Python 執行：
+
+```bash
+python -m pip install pytest
+python -m pytest shopkit
+```
+
+## 步驟 8：修改再試
 
 把設定檔改成 `most: 4`，再執行一次同樣的指令。要重新啟動什麼，看你改了什麼：
 

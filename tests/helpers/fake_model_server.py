@@ -78,11 +78,13 @@ class Answer:
 
     With ``status`` it is refused with ``error``, or with ``body`` as the whole answer
     (a text is sent as a web page); otherwise it is ``text`` and the ``call`` (name,
-    arguments), and with ``cut`` the connection breaks after them.
+    arguments), and with ``cut`` the connection breaks after them. ``raw_calls`` are
+    calls (id, name, arguments) sent just as they are written.
     """
 
     text: str = ""
     call: tuple[str, dict[str, Any]] | None = None
+    raw_calls: tuple[tuple[str, str, str], ...] = ()
     cut: bool = False
     status: int = 0
     error: dict[str, Any] = field(default_factory=dict)
@@ -91,12 +93,22 @@ class Answer:
 
     def lines(self, model: Any) -> list[dict[str, Any]]:
         rows = _chunks("/completions", model, self.text)
+        calls = self.raw_calls
         if self.call is not None:
             name, args = self.call
-            function = {"name": name, "arguments": json.dumps(args)}
-            call = {"index": 0, "id": f"call_{name}", "type": "function"}
+            calls = ((f"call_{name}", name, json.dumps(args)),)
+        if calls:
+            deltas = [
+                {
+                    "index": index,
+                    "id": call_id,
+                    "type": "function",
+                    "function": {"name": name, "arguments": arguments},
+                }
+                for index, (call_id, name, arguments) in enumerate(calls)
+            ]
             choice = {"index": 0, "finish_reason": "tool_calls"}
-            choice["delta"] = {"tool_calls": [{**call, "function": function}]}
+            choice["delta"] = {"tool_calls": deltas}
             rows[-1] = {**rows[-1], "choices": [choice]}
         return rows[:1] if self.cut else rows
 

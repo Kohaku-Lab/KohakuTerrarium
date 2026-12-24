@@ -47,6 +47,8 @@ const waitAt = ref("")
 let frame = 0
 let since = 0
 let found = null
+// The control pressed last, as long as it is still to be seen.
+let used = null
 // The user moves the page: from here on it stays where they put it.
 let moved = false
 let broughtAt = 0
@@ -55,7 +57,8 @@ let broughtAt = 0
 function follow() {
   if (!step.value) return
   frame = requestAnimationFrame(follow)
-  if (!found && isPassed(step.value)) return next()
+  if (!used?.getBoundingClientRect().width) used = null
+  if (!found && isPassed(step.value, used)) return next()
   const way = wayTo(step.value.control)
   // What was just opened needs a moment to show what is in it.
   const control = way?.first && performance.now() - (since || performance.now()) < OPENS_MS ? null : way?.element
@@ -71,6 +74,7 @@ function follow() {
     )
     return (box.value = null)
   }
+  if (isCovered(control)) return (box.value = null)
   if (!way.first) since = 0
   first.value = way.first
   waits.value = false
@@ -106,11 +110,18 @@ function bring(control) {
 /** Whether it can be seen from top to bottom, or is too tall for that. */
 const isWhole = ({ top, bottom }) => (top >= 0 && bottom <= heightInView()) || bottom - top > heightInView()
 
+/** Whether a dialog, such as a question before something is deleted, lies over it. */
+function isCovered(control) {
+  const dialogs = [...document.querySelectorAll(DIALOG)].filter((one) => one.getBoundingClientRect().width > 0)
+  return dialogs.length > 0 && !dialogs.some((one) => one.contains(control))
+}
+
 function leave() {
   if (found) delete found.dataset.pointed
   found = null
 }
 
+const DIALOG = '[aria-modal="true"]'
 const OPENS_MS = 500
 // Shorter waits show nothing.
 const WAIT_MS = 1500
@@ -122,6 +133,7 @@ const focusable = (control) => (control.matches(FOCUSABLE) ? control : control.q
 /** After the event: the control itself has to take it before the page moves on. */
 function goOn() {
   const over = step.value
+  used = found
   setTimeout(() => step.value === over && next())
 }
 
@@ -130,7 +142,7 @@ function onClick(event) {
   if (note.value?.contains(event.target)) return
   if (!found?.contains(event.target) && !skipTo(event.target)) {
     // While it waits, the user may have to press other things; the options of a field open beside it.
-    if (found && !event.target.closest?.(".el-popper")) end()
+    if (found && !event.target.closest?.(".el-popper") && !isCovered(found)) end()
     return
   }
   if (step.value.done === "click" && !first.value) goOn()
@@ -164,6 +176,7 @@ function begin() {
   box.value = null
   waits.value = first.value = false
   since = 0
+  if (!progress.value.at) used = null
   listen(Boolean(step.value))
 }
 

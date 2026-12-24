@@ -24,7 +24,7 @@ pytest tests/ -q
 pytest tests/unit/ -q --cov=src/kohakuterrarium --cov-report=term-missing
 
 # One focused test: skip the worker spawn
-pytest tests/unit/core/jobs/test_executor.py::TestSerialLock -n 0
+pytest tests/unit/core/jobs/test_executor.py::TestCallOrder -n 0
 ```
 
 `pytest` is configured in `pyproject.toml` with `asyncio_mode = "auto"`

@@ -208,9 +208,11 @@ the token changes.
 **Loopback bypass.**  Requests from ``127.0.0.1`` / ``::1`` skip L2
 by default (``loopback_bypass = true``).  This keeps the desktop app
 friction-free: your app doesn't need to know the token to talk to
-its own bundled host.  It holds for a website open in a browser on
-that computer as well; Settings → Check says so.  Disable for production deployments behind a
-reverse proxy:
+its own bundled host.  "This computer is never asked" includes every page
+open in a browser on it, those of other websites too; Settings → Check says so.
+The switch is ``loopback_bypass`` in ``<config_dir>/config.toml`` (or
+``KT_AUTH_LOOPBACK_BYPASS=0``).  Set it to ``false`` to have this computer asked
+as well, and always for a production deployment behind a reverse proxy:
 
 ```toml
 [auth]
@@ -289,6 +291,13 @@ updates) are shown only to those who may change them.
   generates a long-lived API token (shown ONCE at creation).  Clients
   present it as ``Authorization: Bearer <token>``.
 
+**Wrong passwords.**  Five wrong passwords in a row for a name are free. After that
+each further try for that name waits 5 seconds longer than the one before, at most a
+minute, and the page counts the seconds down. Nothing is locked: after the wait the right
+password goes in at once and the count starts anew. A try during the wait is answered with
+429 and ``Retry-After``. KT keeps the count in memory only. People who are logged in
+are not affected.
+
 **Per-user data layout:**
 
 ```
@@ -338,7 +347,8 @@ New sessions of a user are saved in the user's own folder in every mode.
 (Settings → **Machines**, or ``kt serve start --mode lab-host``), a worker belongs to one account, and only
 that account sees it, its creatures and its sessions. The token the worker shows
 decides: the main one (``--lab-token``) belongs to the first active
-administrator. An administrator makes the token of another account with
+administrator. An administrator copies the command for the machine of another account
+under **Name and start…** in Settings → **Machines**, or makes its token with
 ``POST /api/lab/pairing-tokens/rotate?account=<user_id>``; it is kept in
 ``users/<user_id>/worker-token``. A new token does not disconnect workers that
 are connected. ``?account=<user_id>`` also works on ``GET /api/lab/status`` and

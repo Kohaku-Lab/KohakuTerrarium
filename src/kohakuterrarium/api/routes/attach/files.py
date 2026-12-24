@@ -10,7 +10,7 @@ from collections.abc import AsyncIterator, Callable
 from pathlib import Path
 from typing import Any
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import Depends, Request
 
 from kohakuterrarium.api.account_folder import get_account_folder
 from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
@@ -20,6 +20,7 @@ from kohakuterrarium.api.conversation_media import (
 )
 from kohakuterrarium.api.deps import get_service_factory
 from kohakuterrarium.api.file_answer import file_answer
+from kohakuterrarium.api.routing import Router
 from kohakuterrarium.api.schemas import FileDelete, FileMkdir, FileRename, FileWrite
 from kohakuterrarium.errors import InvalidRequestError
 from kohakuterrarium.studio.attach.workspace import files as workspace_files
@@ -30,7 +31,7 @@ from kohakuterrarium.studio.attach.workspace.source import FileSource, file_here
 from kohakuterrarium.terrarium.multi_node.service import HOST_NODE
 from kohakuterrarium.terrarium.service.service import TerrariumService
 
-router = APIRouter()
+router = Router()
 
 
 class _FilesHere:

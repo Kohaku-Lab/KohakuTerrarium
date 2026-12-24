@@ -19,11 +19,14 @@ from kohakuterrarium.laboratory.adapters.terrarium.spawned import spawn_creature
 from kohakuterrarium.laboratory.identity_cache import IdentityNotFound
 from kohakuterrarium.laboratory.protocols import LabRegistrar
 from kohakuterrarium.llm.dialect import validate_api_dialect
+from kohakuterrarium.llm.profiles.backend_registry import remember_package
 from kohakuterrarium.llm.profiles.backends import set_remote_backend
 from kohakuterrarium.llm.profiles.outage import set_remote_outage
 from kohakuterrarium.llm.presets.store import (
     forget_remote_preset,
+    model_settings,
     preset_from_data,
+    set_remote_default,
     set_remote_preset,
 )
 from kohakuterrarium.llm.profiles.types import LLMBackend
@@ -266,20 +269,25 @@ class TerrariumRuntimeAdapter:
     def _members_of(self, graph_id: str) -> list[Creature]:
         return [c for c in self._engine.list_creatures() if c.graph_id == graph_id]
 
-    async def _prewarm_identity(self, config: Any) -> None:
-        """Best-effort preload remote profiles and credentials for LLM creation."""
+    async def _prewarm_identity(self, config: Any, llm: Any = None) -> None:
+        """Best-effort preload remote profiles and credentials for LLM creation.
+
+        ``llm`` is the model chosen instead of the one in ``config``.
+        """
         if self._identity_cache is None:
             return
+        if isinstance(llm, str) and llm:
+            await self.prepare_model(llm)
         # Path inputs must be loaded before profile and provider fields are visible.
         if isinstance(config, (str, Path)):
             try:
                 config = load_agent_config(config)
-            except Exception:  # pragma: no cover - best-effort
+            except Exception:  # adding the creature reports it
                 return
         if isinstance(config, AgentConfig):
             for selector in config_models(pack_agent_config(config)):
                 await self.prepare_model(selector)
-        await self.prepare_compactions()
+        await self.prepare_shared_models()
 
     async def _prepare_recipe(self, recipe_path: str, llm: str | None) -> None:
         """Get what the models of a recipe need from the controller, if it has it."""
@@ -292,7 +300,7 @@ class TerrariumRuntimeAdapter:
         models = await asyncio.to_thread(recipe_models, recipe) or ()
         for selector in dict.fromkeys([*models, llm or ""]):
             await self.prepare_model(selector)
-        await self.prepare_compactions()
+        await self.prepare_shared_models()
 
     async def prepare_model(self, selector: str) -> None:
         """Get what building a model needs from the controller, if it has it."""
@@ -312,12 +320,24 @@ class TerrariumRuntimeAdapter:
             await self.prepare_model(model)
         return model
 
-    async def prepare_compactions(self) -> None:
-        """Get what the compactions of a creature need, while the host has it built."""
-        try:
-            await self.host_compact_model()
-        except Exception as exc:
-            logger.debug("model for compactions not prepared", error=str(exc))
+    async def _use_host_default(self) -> None:
+        """Know the host's default model, with what building it needs."""
+        if self._identity_cache is None or model_settings()["default_model"]:
+            return
+        model = await self._identity_cache.get_default_model()
+        set_remote_default(model)
+        if model:
+            await self.prepare_model(model)
+
+    async def prepare_shared_models(self) -> None:
+        """Get what the default model and compactions need, while the host has a
+        creature built.
+        """
+        for get in (self._use_host_default, self.host_compact_model):
+            try:
+                await get()
+            except Exception as exc:
+                logger.debug("a model of the host not prepared", error=str(exc))
 
     async def _prewarm_profile_by_selector(self, selector: str) -> None:
         """Preload a selected host profile before switching a worker model."""
@@ -369,6 +389,7 @@ class TerrariumRuntimeAdapter:
         except Exception:  # pragma: no cover - defensive
             return
         set_remote_backend(backend)
+        remember_package(backend_type, str(profile.get("backend_package") or ""))
         set_remote_outage(provider, profile.get("backend_outage"))
         set_remote_preset(provider, name_part, preset)
 
@@ -478,8 +499,7 @@ class TerrariumRuntimeAdapter:
             case "add_creature":
                 config = unpack_creature_build_input(msg.body["config"])
                 # LLM construction needs remote profiles and credentials already cached.
-                if self._identity_cache is not None:
-                    await self._prewarm_identity(config)
+                await self._prewarm_identity(config, msg.body.get("llm"))
                 # With a session, the start waits until the store records it.
                 start = bool(msg.body.get("start", True))
                 defaults = msg.body.get("defaults")

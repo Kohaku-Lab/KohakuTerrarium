@@ -11,6 +11,7 @@ import sys
 
 from kohakuterrarium.launcher import interpreter_mode
 from kohakuterrarium.launcher.bootloader import prepare
+from kohakuterrarium.launcher.trouble.tell import tell
 
 
 def main() -> int:
@@ -24,6 +25,8 @@ def main() -> int:
         return interpreter_mode.run(sys.argv)
 
     result = prepare()
+    if result.said:
+        tell(result.said, result.error or "", windowed=True)
     if result.done:
         return result.exit_code
     if result.site_packages is None:

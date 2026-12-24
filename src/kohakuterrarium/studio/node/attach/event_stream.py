@@ -1,9 +1,7 @@
 """Translate output events into websocket frames on an asynchronous queue."""
 
 import asyncio
-import os
 import time
-from collections import deque
 from typing import Any
 
 from kohakuterrarium.core.agent.turn.startup_output import output_turn
@@ -20,26 +18,11 @@ from kohakuterrarium.modules.output.base import OutputModule
 from kohakuterrarium.modules.output.event import OutputEvent
 from kohakuterrarium.modules.output.router.turn import OUTAGE_ACTIVITY
 
-# The session and creature pair isolates replay history for each attachment target.
-_event_logs: dict[str, list] = {}
-
-# Reconnect replays need recent context, not the entire session. An unbounded
-# list keeps a second full copy of every streamed frame in RAM for the process
-# lifetime; a deque(maxlen=...) ring bounds that copy and keeps append+evict
-# O(1) (list slicing would left-shift the whole buffer per frame).
-# Overridable for lab harnesses.
-_EVENT_LOG_MAX = int(os.environ.get("KT_EVENT_LOG_MAX", "5000"))
 MAX_CLIENT_RENDERERS = 256
+# Frames that have no place in the session log.
 TRANSIENT_FRAMES = frozenset(
     {"model_recovery", "tool_args_progress", OUTAGE_ACTIVITY},
 )
-
-
-def get_event_log(key: str) -> deque:
-    """Return the persistent in-memory replay ring for an attachment key."""
-    if key not in _event_logs:
-        _event_logs[key] = deque(maxlen=_EVENT_LOG_MAX)
-    return _event_logs[key]
 
 
 def model_recovery_snapshot(agent: Any) -> dict | None:
@@ -148,13 +131,12 @@ class StreamOutput(OutputModule):
         self,
         source: str,
         queue: asyncio.Queue,
-        log: deque,
+        *,
         agent: Any | None = None,
         own_inputs: set[str] | None = None,
     ):
         self._src = source
         self._q = queue
-        self._log = log
         # Pending ids of inputs this client sent and was already shown.
         self._own_inputs = own_inputs if own_inputs is not None else set()
         self._n = 0
@@ -253,12 +235,9 @@ class StreamOutput(OutputModule):
             msg["turn_index"] = ti
         if bi is not None and "branch_id" not in msg:
             msg["branch_id"] = bi
-        if msg.get("type") in TRANSIENT_FRAMES:
-            self._q.put_nowait(msg)
-            return
-        self._stamp_position(msg)
+        if msg.get("type") not in TRANSIENT_FRAMES:
+            self._stamp_position(msg)
         self._q.put_nowait(msg)
-        self._log.append(msg)
 
     def _stamp_position(self, msg: dict) -> None:
         """Number a frame like the session log, so a viewer can join the two."""
@@ -271,9 +250,8 @@ class StreamOutput(OutputModule):
         """Send the text streamed before this viewer attached.
 
         History holds a text segment only once it ends, so a viewer attaching
-        mid-segment would otherwise see the reply from the middle. The frame
-        stays out of the replay ring: it restates chunks already logged there, and says
-        so to a viewer that comes back and shows some of them.
+        mid-segment would otherwise see the reply from the middle. The frame says
+        that it restates chunks, for a viewer that comes back and shows some of them.
         """
         output = getattr(self._agent, "_session_output", None)
         read = getattr(output, "open_text", None)

@@ -16,6 +16,9 @@ This page is for using your KT on a phone, a tablet or another computer, and for
 The creatures stay on this computer; to let them run on a second one too, see
 [Laboratory](laboratory.md).
 
+At home it goes over your own network, on the way over Cloudflare or ngrok; see
+[The ways in](#the-ways-in).
+
 A switch at the computer opens an address for other devices. You scan a QR code with the
 phone, compare a number, and allow the phone. No password is involved.
 

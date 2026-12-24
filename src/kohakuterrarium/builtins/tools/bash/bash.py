@@ -243,7 +243,7 @@ class ShellTool(BaseTool):
 
     runs_code = True
     needs_context = True
-    # Commands are opaque, so concurrent invocations cannot be proven independent.
+    # Commands are opaque, so those of one answer cannot be proven independent.
     is_concurrency_safe = False
     supports_background = True
     moves_to_background = True
@@ -272,10 +272,8 @@ class ShellTool(BaseTool):
         return (
             "Use `read` not cat/head/tail, `glob` not find/ls, `grep` not "
             "grep/rg, `write` and `multi_edit` not sed/awk/heredocs. "
-            "Until it exits, a bash call holds back other bash and edits, in the "
-            "background too; after 60 s they are refused. Set "
-            "`allow_concurrent=true` for servers and independent commands like "
-            "`git log`."
+            "Calls of one answer run in their order; what runs in the background "
+            "holds back no other call."
         )
 
     def get_parameters_schema(self) -> dict:
@@ -298,13 +296,6 @@ class ShellTool(BaseTool):
                     "description": (
                         "End the command after it ran this many seconds (0 = never). "
                         "Unset, it moves to the background after 60 s."
-                    ),
-                },
-                "allow_concurrent": {
-                    "type": "boolean",
-                    "description": (
-                        "True skips the shared bash/write/edit lock for this call. "
-                        "Use only for independent work. Background calls lock by default."
                     ),
                 },
             },

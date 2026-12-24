@@ -13,6 +13,7 @@ from pathlib import Path
 
 import httpx
 import uvicorn
+from websockets.asyncio.client import connect
 
 from kohakuterrarium.api.app import create_app
 from kohakuterrarium.api.deps import set_service
@@ -47,8 +48,11 @@ def _script(creature, *answers: str) -> ScriptedLLM:
 
 
 class TestLink:
-    async def test_an_outside_agent_visits_a_session(self, tmp_path, capsys):
+    async def test_an_outside_agent_visits_a_session(
+        self, tmp_path, monkeypatch, capsys
+    ):
         sessions = tmp_path / "sessions"
+        monkeypatch.setenv("KT_SESSION_DIR", str(sessions))
         engine = Terrarium(session_dir=str(sessions))
         ada = await engine.add_creature(_config("ada", tmp_path), pwd=str(tmp_path))
         bob = await engine.add_creature(
@@ -72,6 +76,25 @@ class TestLink:
         async def post(path: str, json: dict) -> None:
             answer = await http.post(path, json=json)
             assert answer.status_code == 200, answer.text
+
+        async def questions() -> list[dict]:
+            """What the list of the page has for the user to decide."""
+            rows = (await http.get("/open")).json()
+            return [asked for row in rows for asked in row["questions"]]
+
+        async def answers(graph: str, action: str, **values) -> None:
+            """The user presses something on the one card, in the guest's chat."""
+            [asked] = await questions()
+            chat = f"{url.replace('http', 'ws')}/ws/sessions/{graph}"
+            async with connect(f"{chat}/creatures/{guest_id}/chat") as page:
+                reply = {"type": "ui_reply", "event_id": asked["id"]}
+                await page.send(
+                    json.dumps({**reply, "action_id": action, "values": values})
+                )
+                ack = {}
+                while ack.get("type") != "ui_reply_ack":
+                    ack = json.loads(await asyncio.wait_for(page.recv(), 20))
+            assert ack["status"] == "accepted"
 
         async def user(*words: str) -> tuple[int, str]:
             """What the user types: ``kt link ...``."""
@@ -111,6 +134,34 @@ class TestLink:
             assert (code, said) == (0, "It is 42.\n")
             assert "claude, an agent outside KT" in model.call_log[0][-1]["content"]
             assert (await agent.run("wait", "--for", "0"))[1] == "No new messages.\n"
+
+            # It hands in work, with a copy of its file, and hears what to change.
+            diff = agent.folder / "fix.diff"
+            diff.write_text("+ one\n")
+            fix = ("ask", "user", "The fix is ready", "--show", "fix.diff")
+            code, said = await agent.run(*fix, "--yes", "I merge it")
+            fix_id = re.search(r"q_[0-9a-f]{6}", said)[0]
+            assert code == 0
+            [asked] = await questions()
+            assert (asked["text"], asked["for_user"]) == ("The fix is ready", True)
+            history = (
+                await http.get(f"/{graph_id}/creatures/{guest_id}/history")
+            ).json()
+            [card] = history["questions"]
+            copy = await http.get(url + card["payload"]["show"][0]["url"])
+            assert copy.content.split() == [b"+", b"one"]
+            remark = {"place": "fix.diff:1", "text": "say why"}
+            await answers(graph_id, "submit", remarks=[remark])
+            said = (await agent.run("wait", "--for", "30"))[1]
+            assert f'[answer to {fix_id} "The fix is ready"]' in said
+            assert "1. fix.diff:1: say why" in said
+            again = ("--id", fix_id, "--show", "fix.diff", "--for", "30")
+            waiting = asyncio.create_task(agent.run("ask", "user", *again))
+            await wait_until(
+                lambda: engine.get_creature(guest_id).agent.presence()["waiting"]
+            )
+            await answers(graph_id, "no")
+            assert "no, or not now" in (await waiting)[1]
 
             # The stand-in agent hears the user, a creature and a channel.
             bob_model = _script(bob, "ok", "ok", "ok", "ok")
@@ -177,6 +228,21 @@ class TestLink:
             sent = (await agent.run("send", "#plans", "x", "--reply", "ffffff"))[1]
             assert "It quotes nothing: there is no message ffffff." in sent
 
+            # Words of the user name the question they may answer.
+            [guest_id] = [
+                c.creature_id for c in engine.list_creatures() if c.name == "claude"
+            ]
+            await agent.run(
+                "ask", "user", "Go on?", "--option", "Yes", "--option", "Later"
+            )
+            chat = f"/{graph_id}/creatures/{guest_id}/chat"
+            await post(chat, json={"message": "later"})
+            said = (await agent.run("wait", "--for", "30"))[1]
+            [close] = re.findall(r'kt-link (ask user --id \S+ --close) "', said)
+            assert (await agent.run(*close.split(), "later"))[0] == 0
+            assert await questions() == []
+            await agent.run("ask", "user", "Ready for the release?")
+
             # KT restarts: the same key seats it again, with the same chat.
             await engine.shutdown()
             [saved] = sessions.glob("*.kohakutr")
@@ -188,7 +254,21 @@ class TestLink:
             [again] = [c for c in engine.list_creatures() if c.name == "claude"]
             assert again.is_privileged
 
-            # The user takes it out: its key opens nothing any more.
+            # What it asked before is still open, and answered now.
+            guest_id = again.creature_id
+            await answers(again.graph_id, "submit", text="tomorrow")
+            await wait_until(
+                lambda: any(
+                    "echo: " in str(e.get("content")) and "tomorrow" in e["content"]
+                    for e in engine._session_stores[again.graph_id].get_events("claude")
+                    if e.get("type") == "text_chunk"
+                ),
+                interval=0.1,
+            )
+
+            # The user takes it out: its key opens nothing any more, its question is over.
+            await agent.run("ask", "user", "And now?")
+            assert [asked["text"] for asked in await questions()] == ["And now?"]
             await wait_until(lambda: again.agent.presence()["waiting"], interval=0.05)
             assert (await user("remove", "claude"))[1] == "claude is out.\n"
             out, _ = await asyncio.wait_for(stand_in.communicate(), 60)
@@ -196,6 +276,10 @@ class TestLink:
             assert b"you need a new invitation" in out
             assert len(engine.list_creatures()) == 2
             assert (await user("list"))[1] == "Nobody was invited.\n"
+            assert await questions() == []
+            events = engine._session_stores[again.graph_id].get_events("claude")
+            closed = [e for e in events if e.get("type") == "widget_close"]
+            assert closed[-1]["reason"] == "cancelled"
         finally:
             await http.aclose()
             server.should_exit = True
