@@ -22,6 +22,7 @@ from kohakuterrarium.api.routes.persistence.resume.absent import (
     one_team_at_a_time,
     rejoins_teams,
     who_returns,
+    without_ended,
 )
 from kohakuterrarium.api.routes.persistence.resume.artifacts import bringing_pictures
 from kohakuterrarium.api.routes.persistence.resume.cluster_compensation import (
@@ -526,7 +527,9 @@ async def _resume_who_is_there(
         there, absent = await who_returns(service, there, absent, running, file_of)
         if not there:
             return {}
-    elif not running:
+    elif running:
+        there = await without_ended(there, running, path, file_of)
+    else:
         notes.withdraw_sessions({graph_of(one) for one in absent})
     if there and home_of(there, primary_sid) is None:
         # It is away, or stays so: the others resume, led by the first of them.
