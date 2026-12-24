@@ -32,7 +32,7 @@
       <SettingsGroup data-place="agents-ways" :title="t('remote.agents.ways.title')" :description="t('remote.agents.ways.hint')" role="radiogroup">
         <div v-for="one in ways" :key="one.id" :data-agents-way="one.id">
           <button type="button" role="radio" :aria-checked="chosen === one.id" class="w-full px-4 py-3 flex items-start gap-3 text-left bg-transparent border-none cursor-pointer hover:bg-warm-100/60 dark:hover:bg-warm-800/40" :data-control="`agents.way:${one.id}`" @click="chosen = one.id">
-            <span class="mt-0.5 shrink-0 text-base" :class="chosen === one.id ? 'i-carbon-radio-button-checked text-iolite dark:text-iolite-light' : 'i-carbon-radio-button text-warm-400'" />
+            <span class="mt-0.5 shrink-0 kt-text-emphasis" :class="chosen === one.id ? 'i-carbon-radio-button-checked text-iolite dark:text-iolite-light' : 'i-carbon-radio-button text-warm-400'" />
             <span class="flex-1 min-w-0">
               <span class="block kt-text-body font-medium text-warm-800 dark:text-warm-100"
                 >{{ t(`remote.way.${one.id}`) }}<span v-if="one.experimental" class="chip-amber ml-2">{{ t("remote.experimental") }}</span></span
