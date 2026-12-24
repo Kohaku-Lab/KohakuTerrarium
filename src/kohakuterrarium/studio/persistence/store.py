@@ -33,7 +33,7 @@ from kohakuterrarium.studio.persistence.delete_family import (
     remove_detached_family,
 )
 from kohakuterrarium.studio.persistence.session_index import (
-    get_session_index_default,
+    open_session_index,
     sidecar_path_for,
 )
 from kohakuterrarium.studio.persistence.viewer.paths import (
@@ -445,7 +445,7 @@ def _purge_index_entries(
         session_dir = _session_dir() if session_dir is None else session_dir
         if not sidecar_path_for(session_dir).exists():
             return
-        index = get_session_index_default(session_dir)
+        index = open_session_index(session_dir)
         for path in deleted_paths:
             index.delete(path.name)
     except Exception as exc:  # noqa: BLE001 — best-effort

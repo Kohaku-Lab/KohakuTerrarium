@@ -335,10 +335,7 @@ async def end_open_conversation(
         if path is None:
             raise HTTPException(status_code=404, detail="saved conversation not found")
         await asyncio.to_thread(_end_saved_conversation, path, session_dir)
-        index = get_session_index_default(session_dir=session_dir)
-        await run_in_persistence_executor(
-            reconcile_guarded, session_dir, index, full_rescan=False
-        )
+        await run_in_persistence_executor(_look_again, session_dir)
         return ended
 
     try:
@@ -351,6 +348,12 @@ async def end_open_conversation(
         if "conflicting resume request" in str(exc):
             raise HTTPException(status_code=409, detail=str(exc)) from exc
         raise
+
+
+def _look_again(session_dir: Path) -> None:
+    """Bring the index up to what the files say now."""
+    index = get_session_index_default(session_dir)
+    reconcile_guarded(session_dir, index, full_rescan=False)
 
 
 def build_open_rows_with_projects(

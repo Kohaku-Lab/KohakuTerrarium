@@ -40,7 +40,7 @@
             <LabAwayMachines v-if="cluster.away.length" class="mt-5" :rows="recent.rows.value" />
           </div>
         </template>
-        <div v-else-if="!loading" class="flex-1 min-h-0 flex flex-col overflow-y-auto">
+        <div v-else-if="!loading || counting" class="flex-1 min-h-0 flex flex-col overflow-y-auto">
           <LabAwayMachines v-if="cluster.away.length" :rows="recent.rows.value" />
           <div class="flex-1 flex"><LabStart :starts="recent.starts.value" @new="$emit('new', $event)" /></div>
         </div>
@@ -64,6 +64,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
 
 import GraphContextMenu from "@/features/graph/canvas/GraphContextMenu.vue"
 import { GraphSurface } from "@/features/graph/lazyGraphSurface"
+import { useIndexReading } from "@/features/history/list/useIndexReading"
 import LabRestoreBanner from "@/features/lab/LabRestoreBanner.vue"
 import LabFocus from "@/features/lab/desktop/LabFocus.vue"
 import LabRecentPanel from "@/features/lab/desktop/LabRecentPanel.vue"
@@ -105,6 +106,7 @@ const active = computed(() => props.bench.active.value)
 const digests = computed(() => props.bench.digests.value)
 const totals = computed(() => props.bench.totals.value)
 const loading = computed(() => props.bench.loading.value)
+const { counting } = useIndexReading(() => loading.value)
 
 const benchEl = ref(null)
 const benchWidth = ref(0)

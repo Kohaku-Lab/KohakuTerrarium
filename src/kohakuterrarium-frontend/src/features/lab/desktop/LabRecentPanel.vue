@@ -19,7 +19,7 @@
       </header>
       <div class="flex-1 min-h-0 overflow-y-auto">
         <div v-if="recent.error.value" class="kt-v2-line border-t px-3.5 py-3 text-[11px] text-coral" role="alert">{{ recent.error.value }}</div>
-        <div v-else-if="!recent.rows.value.length" class="kt-v2-line border-t px-3.5 py-3 text-[11px] text-warm-500">{{ recent.loading.value ? t("sessions.loading") : t("sessions.noSaved") }}</div>
+        <div v-else-if="!recent.rows.value.length" class="kt-v2-line border-t px-3.5 py-3 text-[11px] text-warm-500 tabular-nums [text-wrap:balance]">{{ recent.loading.value ? line : t("sessions.noSaved") }}</div>
         <template v-else>
           <LabRecentRow v-for="r in recent.rows.value" :key="r.key" :row="r" :open="openKey === r.key" :resuming="recent.resuming.value" @toggle="openKey = openKey === $event ? null : $event" @view="recent.view" @resume="recent.resume" />
         </template>
@@ -32,6 +32,7 @@
 <script setup>
 import { ref } from "vue"
 
+import { useIndexReading } from "@/features/history/list/useIndexReading"
 import LabRecentRow from "@/features/lab/desktop/LabRecentRow.vue"
 import LabStatsLine from "@/features/lab/desktop/LabStatsLine.vue"
 import { useResizableWidth } from "@/design/split/useResizableWidth"
@@ -44,13 +45,14 @@ import { readLocalPref, writeLocalPref } from "@/platform/prefs/uiPrefs"
  * its grip (double-click resets) or collapsed to an icon strip; both choices
  * are remembered.
  */
-defineProps({ recent: { type: Object, required: true } })
+const props = defineProps({ recent: { type: Object, required: true } })
 
 const COLLAPSED_KEY = "kt.lab.recent.collapsed"
 const { t } = useI18n()
 const { width, dragging, startDrag, reset: resetWidth } = useResizableWidth({ key: "kt.lab.recent.width", min: 240, max: 560, initial: 320, edge: "left" })
 const collapsed = ref(readLocalPref(COLLAPSED_KEY) === "1")
 const openKey = ref(null)
+const { line } = useIndexReading(() => props.recent.loading.value)
 
 function toggle() {
   collapsed.value = !collapsed.value

@@ -11,9 +11,9 @@ KohakuVault's WAL and busy retries. Entry updates are last-writer-wins.
 
 from collections.abc import Iterable, Iterator
 from concurrent.futures import Future, ThreadPoolExecutor
-from dataclasses import asdict
+from dataclasses import asdict, dataclass
 from pathlib import Path
-from threading import RLock
+from threading import Event, RLock
 from typing import Any
 
 from kohakuvault import KVault, TextVault
@@ -49,6 +49,16 @@ def _iter_kv_keys(kv: KVault) -> Iterator[str]:
     """Every key of ``kv`` as a filename string."""
     for k in scan_keys(kv):
         yield k.decode("utf-8") if isinstance(k, (bytes, bytearray)) else str(k)
+
+
+@dataclass(frozen=True, slots=True)
+class IndexReading:
+    """How far the first look at the session files of this process has come."""
+
+    done: int
+    total: int
+    # The files are read because this KT keeps another index than the one before.
+    after_update: bool
 
 
 class SessionIndexPage:
@@ -112,6 +122,9 @@ class SessionIndex:
         self._close_lock = RLock()
         self._reconcile_lock = RLock()
         self._startup_reconciled = False
+        # Set while that first look reads files.
+        self.reading: IndexReading | None = None
+        self._ending = Event()
         self._revision = 0
         self._entry_revisions: dict[str, int] = {}
         self._clear_revision = 0
@@ -121,7 +134,7 @@ class SessionIndex:
         # FTS column definitions are fixed at table creation. Purging stale
         # schemas before opening prevents TextVault from reusing an incompatible
         # table that would fail on the next upsert.
-        self._purge_if_stale_schema(sidecar_path)
+        self.replaces_older = self._purge_if_stale_schema(sidecar_path)
         shrink_pages(sidecar_path)
         self._entries = KVault(self._path, table="entries", page_size=PAGE_SIZE)
         self._entries.enable_auto_pack()
@@ -150,15 +163,17 @@ class SessionIndex:
             self._meta.put("search_columns", list(SEARCH_COLUMNS))
 
     @staticmethod
-    def _purge_if_stale_schema(sidecar_path: Path) -> None:
+    def _purge_if_stale_schema(sidecar_path: Path) -> bool:
         """Delete sidecars whose stored FTS column order is not current.
+
+        ``True`` when the one before was of another version.
 
         A meta-only probe avoids opening the search table. Missing, unreadable,
         reordered, or changed columns, and any schema-version mismatch,
         invalidate the database and its WAL/SHM companions.
         """
         if not sidecar_path.exists():
-            return
+            return False
         stored: Any = None
         stored_version: Any = None
         meta = None
@@ -188,7 +203,7 @@ class SessionIndex:
             and isinstance(stored, list)
             and stored == list(SEARCH_COLUMNS)
         ):
-            return
+            return False
         logger.info(
             "Session index schema drift; purging sidecar",
             stored_version=stored_version,
@@ -207,6 +222,7 @@ class SessionIndex:
                     path=str(target),
                     error=str(exc),
                 )
+        return stored_version not in (None, SCHEMA_VERSION)
 
     def submit_update(self, entry: SessionIndexEntry) -> Future:
         """Queue a captured entry on the index's single shared writer.
@@ -525,7 +541,9 @@ class SessionIndex:
 
         Explicitly deleting native wrappers forces refcount-driven cleanup,
         which prevents lingering Windows handles from blocking later opens.
+        A look at the session files that still runs ends early.
         """
+        self._ending.set()
         with self._close_lock, self._reconcile_lock:
             with self._writer_lock:
                 if self._closed:

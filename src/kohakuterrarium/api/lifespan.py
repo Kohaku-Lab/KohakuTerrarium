@@ -4,6 +4,7 @@ import asyncio
 import os
 from collections.abc import Awaitable, Callable
 from contextlib import AsyncExitStack, asynccontextmanager
+from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI
@@ -13,7 +14,13 @@ from kohakuterrarium.api.auth.db import ensure_migrated as ensure_auth_migrated
 from kohakuterrarium.api.auth.idle import end_idle_nodes
 from kohakuterrarium.api.auth.worker_tokens import UnknownTokenError, WorkerTokens
 from kohakuterrarium.api.boot_restore import restore_on_boot
-from kohakuterrarium.api.deps import node_of, open_shared, stop_shared, wake_shared
+from kohakuterrarium.api.deps import (
+    _session_dir,
+    node_of,
+    open_shared,
+    stop_shared,
+    wake_shared,
+)
 from kohakuterrarium.api.first_list import FirstList
 from kohakuterrarium.api.restore_setting import auto_resume_enabled
 from kohakuterrarium.laboratory._internal.door import Door
@@ -21,7 +28,10 @@ from kohakuterrarium.laboratory._internal.host import HostEngine
 from kohakuterrarium.laboratory.node.settings import load_settings, runs_separate
 from kohakuterrarium.serving.loop_watchdog import LoopWatchdog
 from kohakuterrarium.serving.process_metrics import get_aggregator
-from kohakuterrarium.studio.persistence.session_index import close_session_index
+from kohakuterrarium.studio.persistence.session_index import (
+    close_session_index,
+    get_session_index_default,
+)
 from kohakuterrarium.utils import host_api
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.log_files import keep_log_folder_small
@@ -75,7 +85,7 @@ class _Parts:
 async def _start(app: FastAPI, parts: _Parts) -> None:
     # The first event of the first turn counts too.
     get_aggregator()
-    parts.stops_with("session index", close_session_index)
+    parts.stops_with("session index", _read_index(Path(_session_dir())))
     watchdog = LoopWatchdog()
     watchdog.start()
     parts.stops_with("watchdog", watchdog.stop)
@@ -124,6 +134,24 @@ async def _start(app: FastAPI, parts: _Parts) -> None:
     await app.state.remote_access.reopen()
     for keeper in keepers.values():
         keeper.start(after=restore_task or begun)
+
+
+def _read_index(session_dir: Path) -> Callable[[], Awaitable[None]]:
+    """Begin to look at the saved sessions, which every list waits for; how to end it."""
+    look = (
+        asyncio.create_task(asyncio.to_thread(get_session_index_default, session_dir))
+        if session_dir.is_dir()
+        else None
+    )
+
+    async def end() -> None:
+        await asyncio.to_thread(close_session_index)
+        if look is not None:
+            await asyncio.gather(look, return_exceptions=True)
+            # The look may have opened the index just after it was closed.
+            close_session_index()
+
+    return end
 
 
 async def _begin_after(first_list: FirstList) -> None:

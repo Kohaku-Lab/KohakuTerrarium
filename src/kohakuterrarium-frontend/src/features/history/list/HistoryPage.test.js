@@ -12,6 +12,7 @@ const api = vi.hoisted(() => ({
   setTitle: vi.fn(),
   setSummaryText: vi.fn(),
   refreshSummary: vi.fn(),
+  indexReading: vi.fn(),
 }))
 const instances = vi.hoisted(() => ({ fetchOne: vi.fn(), fetchAll: vi.fn() }))
 const cluster = vi.hoisted(() => ({
@@ -38,7 +39,10 @@ vi.mock("@/platform/api/api", () => ({
 vi.mock("@/features/shell/store/instances", () => ({ useInstancesStore: () => instances }))
 vi.mock("@/features/cluster/store/cluster", () => ({ useClusterStore: () => cluster }))
 vi.mock("@/platform/i18n/i18n", () => ({
-  useI18n: () => ({ t: (key) => key, locale: { value: "en" } }),
+  useI18n: () => ({
+    t: (key, { done, total } = {}) => (total ? `${key} ${done}/${total}` : key),
+    locale: { value: "en" },
+  }),
 }))
 vi.mock("element-plus", () => ({
   ElMessage: { success: messages.success, error: messages.error },
@@ -133,6 +137,35 @@ const liveRow = (over = {}) => ({
   config_name: "Saved team",
   type: "terrarium",
   ...over,
+})
+
+describe("HistoryPage: a server that reads its session files first", () => {
+  afterEach(() => vi.useRealTimers())
+
+  it("counts them until the list is there, then asks no more", async () => {
+    vi.useFakeTimers()
+    let answer
+    api.list.mockImplementation(() => new Promise((done) => (answer = done)))
+    const reading = (done) => ({ done, total: 2000, after_update: true })
+    api.indexReading.mockResolvedValueOnce(reading(640)).mockRejectedValueOnce(new Error("busy"))
+    api.indexReading.mockResolvedValue(reading(1280))
+    const w = mountPage()
+    const said = () => w.find('[data-test="history-loading"]').text()
+    await flushPromises()
+    expect(said()).toBe("sessions.loading")
+    await vi.advanceTimersByTimeAsync(500)
+    expect(said()).toBe("history.readingAfterUpdate 640/2,000")
+    await vi.advanceTimersByTimeAsync(500)
+    expect(said()).toBe("history.readingAfterUpdate 640/2,000")
+    await vi.advanceTimersByTimeAsync(500)
+    expect(said()).toBe("history.readingAfterUpdate 1,280/2,000")
+    answer({ sessions: [{ name: "saved" }], total: 1 })
+    await flushPromises()
+    expect(row(w, "saved").exists()).toBe(true)
+    const asked = api.indexReading.mock.calls.length
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(api.indexReading.mock.calls.length).toBe(asked)
+  })
 })
 
 describe("HistoryPage: a session that runs", () => {
