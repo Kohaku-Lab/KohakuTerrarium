@@ -237,5 +237,6 @@ __all__ = [
     "know_folders",
     "one_team_at_a_time",
     "rejoins_teams",
+    "stays_away",
     "who_returns",
 ]
