@@ -21,7 +21,7 @@ from kohakuterrarium.core.compact.splice import (
 from kohakuterrarium.core.compact.text import summary_input, what_follows
 from kohakuterrarium.core.compact.words import with_words, words_in
 from kohakuterrarium.core.compact.writing import SummaryWriting
-from kohakuterrarium.core.known_files.record import keep_known_files
+from kohakuterrarium.core.known_files.record import keep_known_files, read_known_files
 from kohakuterrarium.core.memory.compaction import NOTES_CHARS, with_notes
 from kohakuterrarium.core.token_ledger import count_beside, reset_context_tokens
 from kohakuterrarium.errors import ConversationSealedError
@@ -233,7 +233,11 @@ class CompactRound:
         """Put the summary where its messages stood, and tell it."""
         manager, conversation = self._manager, self._conversation
         agent, controller = manager._agent, manager._controller
-        keep_known_files(agent or controller)
+        # A sub-agent has no place of its own in the state of the session.
+        if agent is None:
+            read_known_files(controller)
+        else:
+            keep_known_files(agent)
         source_path = self._metadata["compact_source_path"]
         source_path = {tuple(pair) for pair in source_path} if source_path else None
         noted = with_notes(agent, summary, source_path, manager.config.max_tokens)

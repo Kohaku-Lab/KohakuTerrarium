@@ -20,6 +20,11 @@ export function askedAt({ message, asked }) {
   return seconds ? new Date(seconds * 1000) : message?.timestamp || null
 }
 
+const machineOf = (row, who) => otherMachine(row.creatures?.find((one) => one.name === who))
+
+/** The key of a drive that stopped, among all that waits. */
+export const driveKey = (id) => `drive:${id}`
+
 export const waiterKey = (sessionId, who) => `${sessionId}\0${who}`
 
 /** The open questions of one conversation: `[{ key, sessionId, scope, tab, who, machine, message }]`, `machine` "" for the server's. */
@@ -44,7 +49,8 @@ export const openCount = (items) =>
  * A row read before `settledAt(waiterKey)` is out of date for that creature; one that is
  * `answered(waiterKey)` has an answer of this page on its way.
  * Questions whose creature goes on come last, the newest first, also those of sessions
- * that do not run: such an item has its `row`.
+ * that do not run: such an item has its `row`. After them the drives that stopped and
+ * need the user.
  */
 export function waitingItems({
   targets,
@@ -83,7 +89,7 @@ export function waitingItems({
       if (known.has(key) || row._receivedAt <= settledAt(key)) continue
       const sessionId = row.runtime_id
       const asked = askedBy(sessionId, who)
-      const machine = otherMachine(row.creatures?.find((one) => one.name === who))
+      const machine = machineOf(row, who)
       items.push({ key, sessionId, scope: null, tab: null, who, machine, message: null, asked })
     }
     // Those a turn waits with are counted above.
@@ -93,7 +99,7 @@ export function waitingItems({
       const key = waiterKey(sessionId, who)
       if (known.has(key) || row._receivedAt <= settledAt(key)) continue
       const question = { ...asked, wait: !!(row.is_live && asked.wait) }
-      const machine = otherMachine(row.creatures?.find((one) => one.name === who))
+      const machine = machineOf(row, who)
       items.push({
         key: asked.id,
         sessionId,
@@ -110,9 +116,33 @@ export function waitingItems({
   const open = items.filter(
     ({ message, sessionId, who }) => message || !answered(waiterKey(sessionId, who)),
   )
+  const stopped = rows.flatMap((row) => stoppedDrives(row, settledAt))
   const time = (item) => askedAt(item)?.valueOf() || 0
   const patient = open.filter(isPatient).sort((a, b) => time(b) - time(a))
-  return [...open.filter((item) => !isPatient(item)), ...patient]
+  return [...open.filter((item) => !isPatient(item)), ...patient, ...stopped]
+}
+
+/** The drives of `row` that stopped and need the user, each an item with its `drive`. */
+function stoppedDrives(row, settledAt) {
+  return (row.stopped_drives || [])
+    .map(({ creature: who, ...drive }) => ({
+      key: driveKey(drive.drive_id),
+      sessionId: row.runtime_id || row.saved_name,
+      scope: null,
+      tab: null,
+      who,
+      machine: machineOf(row, who),
+      message: null,
+      asked: {
+        id: `${driveKey(drive.drive_id)}@${drive.at}`,
+        wait: false,
+        text: drive.title,
+        asked_at: Date.parse(drive.at) / 1000,
+      },
+      drive,
+      row,
+    }))
+    .filter(({ key }) => row._receivedAt == null || row._receivedAt > settledAt(key))
 }
 
 /** `items` by session, each `{id, items}`, in the order of its first item. */

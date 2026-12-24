@@ -8,6 +8,9 @@ in the files of the Library, the creature once more. The package stays as instal
 Another one makes a creature with a tool of its own in the page, tries the tool there until
 it answers, runs the creature, and takes both to a second computer as a package.
 
+A third says in a sentence what they want. The keeper names and builds the creature, and
+they take back one part of what it changed; the rest of the change stays.
+
 Needs the built page, Playwright and a Chromium, as ``test_page.py``.
 """
 
@@ -78,16 +81,18 @@ def test_a_creature_of_a_package_is_changed_in_a_copy(tmp_path, browser):
         note = page.locator("[data-test=package-note]")
         note.get_by_text("An update keeps your changes").wait_for(timeout=SHOWN)
 
-        # In a narrow window the middle column stays wide enough to work in.
+        # In a narrow window the talk and the parts take turns.
         page.set_viewport_size({"width": 768, "height": 860})
-        page.wait_for_function(
-            "() => document.querySelector('[data-test=package-note]').clientWidth > 280"
-        )
+        note.wait_for(state="hidden", timeout=SHOWN)
+        page.locator("[data-test=raise-tab-parts]").click(timeout=SHOWN)
+        note.wait_for(timeout=SHOWN)
         page.set_viewport_size({"width": 1280, "height": 860})
 
+        page.locator("[data-test=raise-part-who]").click()
         about = page.get_by_placeholder("(no description)")
         assert about.input_value() == "Helps the crew."
         about.fill("Helps me.")
+        page.locator("[data-test=raise-parts-back]").click()
         page.locator("[data-test=creature-copy]").click()
         note.wait_for(state="hidden", timeout=SHOWN)
         page.get_by_role("button", name="Save", exact=True).click(timeout=SHOWN)
@@ -105,6 +110,7 @@ def test_a_creature_of_a_package_is_changed_in_a_copy(tmp_path, browser):
             lambda: _renamed(config, kept), what="the file, let go by the server"
         )
         config.mkdir()
+        page.locator("[data-test=raise-part-who]").click()
         about.fill("Helps us all.")
         save = page.get_by_role("button", name="Save", exact=True)
         save.click(timeout=SHOWN)
@@ -197,10 +203,13 @@ def test_an_own_creature_goes_to_another_computer(tmp_path, browser):
             page.locator(f"[data-test={name}]").first.click(timeout=SHOWN)
 
         click("studio-starter-blank")
-        page.locator("[data-test=create-name]").fill("店員")
-        click("create-submit")
+        click("raise-name")
+        page.locator("[data-test=inline-name-input]").fill("店員", timeout=SHOWN)
+        page.keyboard.press("Enter")
 
         # From the creature: the new tool is plugged into it without being asked.
+        page.locator("[data-test=raise-name]", has_text="店員").wait_for(timeout=SHOWN)
+        click("raise-part-does")
         click("pool-make-own")
         click("create-kind-tools")
         page.locator("[data-test=create-name]").fill("reserve")
@@ -232,13 +241,15 @@ def test_an_own_creature_goes_to_another_computer(tmp_path, browser):
         click("open-in-studio")
         page.locator("[data-test=slot-open-reserve]").wait_for(timeout=SHOWN)
 
-        click("studio-rail-overview")
+        click("creature-back")
         click("studio-make-package")
         page.locator("[data-test=package-name]").fill("plant-shop")
         page.locator("[data-test=package-folder-input]").fill(str(kt.work))
         click("package-submit")
         click("package-open")
-        page.locator("h1", has_text="@plant-shop").wait_for(timeout=SHOWN)
+        page.locator("[data-test=studio-ws-switch]", has_text="plant-shop").wait_for(
+            timeout=SHOWN
+        )
         page.locator("[data-test=studio-creature-店員]").wait_for(timeout=SHOWN)
         assert not errors
 
@@ -250,3 +261,83 @@ def test_an_own_creature_goes_to_another_computer(tmp_path, browser):
     assert done.returncode == 0 and "Reserved." in done.stdout, (
         done.stdout + done.stderr
     )
+
+
+def test_a_creature_is_raised_from_a_sentence(tmp_path, browser):
+    folder = "creatures/tea-friend"
+    about = "description: Says how long a tea brews.\n"
+    first = f"name: tea-friend\n{about}system_prompt: You know tea.\ntools: [read]\n"
+    second = first.replace("brews.", "brews, and keeps a list.").replace(
+        "[read]", "[read, write]"
+    )
+
+    def writes(config: str) -> list[dict]:
+        path = f"{folder}/config.yaml"
+        return [
+            {"response": "", "calls": [["read", {"path": path}]]},
+            {
+                "response": "",
+                "calls": [["write", {"path": path, "content": config}]],
+            },
+        ]
+
+    named = {"name": "tea-friend", "description": "Knows tea."}
+    script = [{"response": "", "calls": [["name_creature", named]]}, *writes(first)]
+    script += [{"response": "It knows tea now."}, *writes(second)]
+    kt = Kt(tmp_path / "home", [*script, {"response": "It keeps a list now."}])
+    config = tmp_path / "home" / "kt" / "project" / folder / "config.yaml"
+    errors = []
+    with kt.serve() as server:
+        page = browser.new_page(viewport={"width": 1280, "height": 860}, locale="en-US")
+        page.on("pageerror", lambda error: errors.append(str(error)))
+
+        def answered(text: str) -> None:
+            """Wait for the answer, and allow what the keeper asks for until then."""
+
+            def there() -> bool:
+                asked = page.get_by_role("button", name="Allow once")
+                if asked.count():
+                    asked.first.click()
+                return page.get_by_text(text, exact=True).count() > 0
+
+            wait_until_sync(there, what=text, timeout=SHOWN / 1000)
+
+        page.goto(f"{server.url}/?open=studio")
+        page.locator("[data-test=studio-sentence-text]").fill(
+            "Something that helps me with tea", timeout=SHOWN
+        )
+        page.keyboard.press("Enter")
+        answered("It knows tea now.")
+        page.locator("[data-test=raise-name]", has_text="tea-friend").wait_for(
+            timeout=SHOWN
+        )
+
+        page.locator("[data-test=raise-build] textarea:visible").last.fill(
+            "Let it keep a list."
+        )
+        page.keyboard.press("Enter")
+        answered("It keeps a list now.")
+        who = page.locator("[data-test=raise-change-who]")
+        does = page.locator("[data-test=raise-change-does]")
+        who.wait_for(timeout=SHOWN)
+        # The page looks for changed files every two seconds.
+        page.locator("[data-test=raise-part-does]", has_text="write").wait_for(
+            timeout=SHOWN
+        )
+        page.locator("[data-test=raise-before-does]").click(timeout=SHOWN)
+        compared = page.locator("[data-test=raise-compared-does] .kt-v2-card")
+        compared.last.filter(has_text="write").wait_for(timeout=SHOWN)
+        assert "write" not in compared.first.inner_text()
+
+        # The marks are there after a reload too.
+        page.reload()
+        does.locator("[data-test=raise-take-back-does]").click(timeout=SHOWN)
+        does.wait_for(state="hidden", timeout=SHOWN)
+        assert who.is_visible()
+        wait_until_sync(
+            lambda: (said := _read(config)) and "write" not in said,
+            what="the file without what was taken back",
+            timeout=SHOWN / 1000,
+        )
+        assert "keeps a list" in _read(config)
+        assert not errors

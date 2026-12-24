@@ -63,7 +63,7 @@ class SubagentCells:
             self._promote(job_id, name)
 
     def _subagent_tool(
-        self, job_id: str, activity: str, tool: str, detail: str
+        self, job_id: str, activity: str, tool: str, detail: str, call: str = ""
     ) -> None:
         parent = self._cells.get(job_id)
         children = self._children.get(job_id)
@@ -85,10 +85,10 @@ class SubagentCells:
                         Cell(role="tool", batch=self.batch_size, title=say(BATCH_TITLE))
                     )
                     self._sub_batch[job_id] = batch
-            children.append((tool, batch.add(spec)))
+            children.append(((call, tool), batch.add(spec)))
             return
-        for i, (child_name, node) in enumerate(children):
-            if child_name == tool:
+        for i, (started, node) in enumerate(children):
+            if started == (call, tool):
                 status = "error" if activity == "error" else "ok"
                 if status == "error":
                     detail = said_service_error(detail, tool)

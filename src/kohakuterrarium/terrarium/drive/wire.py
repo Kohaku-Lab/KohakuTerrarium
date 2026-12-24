@@ -281,6 +281,7 @@ def pack_drive_delivery(x: DriveDelivery) -> dict[str, Any]:
             "tool_calls": x.tool_calls,
             "took_s": x.took_s,
             "idle": x.idle,
+            "said": x.said,
         },
     )
 
@@ -308,6 +309,7 @@ def unpack_drive_delivery(payload: object) -> DriveDelivery:
         tool_calls=d.get("tool_calls") or 0,
         took_s=d.get("took_s") or 0.0,
         idle=bool(d.get("idle")),
+        said=str(d.get("said") or ""),
     )
 
 

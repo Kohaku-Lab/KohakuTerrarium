@@ -1,10 +1,12 @@
 """Builds the pictures of KT's own looks from the drawings:
-build.py DRAWINGS [NAME...] [--quality N]
+build.py DRAWINGS [NAME...] [--sleepers FOLDER] [--quality N]
 
 ``looks.json`` of ``kohakuterrarium.looks`` says who there is. Each of them gets her leaning picture, her
 face and one sheet per loop. Beside a loop stands in ``loops.json`` how large it is drawn, in sizes of the
 leaning picture, so that the head keeps its size: ``width`` and ``height`` of a frame
-and ``tall``, how high the drawing in it reaches. The animals become one row of frames.
+and ``tall``, how high the drawing in it reaches. ``again`` of the loop ``work`` says after
+which frame her hands may go on with which one, so that they work without the little event
+in it. The animals become one row of frames.
 """
 
 import argparse
@@ -32,6 +34,31 @@ SIZES = np.arange(0.5, 1.13, 0.02)
 UNIT = 312
 # No loop reaches higher than this, in sizes of the leaning picture.
 TALLEST = 1.35
+# How high each of those is asleep who have one picture for it, in sizes of the leaning
+# picture, and the px of that size.
+SLEEPERS = {
+    "aquamarine": 0.9,
+    "black-jade": 0.93,
+    "celestite": 0.88,
+    "coral": 0.72,
+    "fluorite": 0.9,
+    "iolite": 0.87,
+    "jade": 0.94,
+    "lapis": 0.9,
+    "moss-agate": 0.86,
+    "obsidian": 0.8,
+    "onyx": 0.82,
+    "opal": 0.82,
+    "rubellite": 0.95,
+    "sapphire": 0.82,
+    "shell": 1.1,
+    "sunstone": 0.9,
+    "taaffeite": 0.86,
+}
+SLEEPER = 480
+# The frames after which her hands may begin anew, and those they may go on with.
+HANDS_END = (4, 5, 6, 7)
+HANDS_GO_ON = (0, 1, 13, 14, 15)
 
 
 def write(path: Path, said: dict) -> None:
@@ -90,8 +117,28 @@ def head_size(lean: Image.Image, frames: list[Image.Image]) -> tuple[float, floa
     return best[1], best[0]
 
 
-def girl(name: str, drawings: Path, quality: int) -> tuple[dict, str]:
+def again(frames: list[Image.Image]) -> list[int]:
+    """The frame after which her hands go on with an earlier one, and that one."""
+    small = [
+        np.asarray(frame.resize((90, 90), Image.LANCZOS).convert("RGBa")).astype(float)
+        for frame in frames
+    ]
+    pairs = [(a, b) for a in HANDS_END for b in HANDS_GO_ON]
+    return list(min(pairs, key=lambda p: np.abs(small[p[0]] - small[p[1]]).mean()))
+
+
+def asleep(picture: Image.Image, size: float) -> tuple[Image.Image, dict]:
+    """A picture of her asleep as a loop of one frame, and what the page has to know."""
+    high = round(SLEEPER * size)
+    wide = round(picture.width * high / picture.height)
+    said = {"width": round(wide / SLEEPER, 3), "height": size, "tall": size}
+    frame = picture.resize((wide, high), Image.LANCZOS)
+    return frame, {"columns": 1, "ms": [60_000], **said}
+
+
+def girl(name: str, asked: argparse.Namespace) -> tuple[dict, str]:
     """Writes her pictures; what is to be known of her loops, and how sure the sizes are."""
+    drawings, quality = asked.drawings, asked.quality
     target = GIRLS / name
     target.mkdir(parents=True, exist_ok=True)
     lean = Image.open(drawings / f"{name}-lean.webp").convert("RGBA")
@@ -129,7 +176,13 @@ def girl(name: str, drawings: Path, quality: int) -> tuple[dict, str]:
             "height": round(grow * high / UNIT, 3),
             "tall": round(grow * up, 3),
         }
+        if loop == "work":
+            loops[loop]["again"] = again(frames)
         said.append(f"{loop} {1 / size:.2f} of {grow:.2f} ({sure:.2f})")
+    if name in SLEEPERS:
+        picture = Image.open(asked.sleepers / f"{name}-sleep.png").convert("RGBA")
+        frame, loops["sleep"] = asleep(picture, SLEEPERS[name])
+        frame.save(target / "sleep.webp", quality=82, method=6)
     return loops, ", ".join(said)
 
 
@@ -163,7 +216,9 @@ def main() -> None:
     parser.add_argument("drawings", type=Path)
     parser.add_argument("names", nargs="*")
     parser.add_argument("--quality", type=int, default=75, help="of the loops")
+    parser.add_argument("--sleepers", type=Path, help="where NAME-sleep.png are")
     asked = parser.parse_args()
+    asked.sleepers = asked.sleepers or asked.drawings.parent / "acts"
     drawings, names = asked.drawings, asked.names
     girls = json.loads(LOOKS.read_text(encoding="utf-8"))
     measured = GIRLS / "loops.json"
@@ -171,7 +226,7 @@ def main() -> None:
     if not names:
         animals(drawings)
     for name in names or girls:
-        loops[name], said = girl(name, drawings, asked.quality)
+        loops[name], said = girl(name, asked)
         print(name, said, flush=True)
     write(measured, {name: loops[name] for name in girls})
 

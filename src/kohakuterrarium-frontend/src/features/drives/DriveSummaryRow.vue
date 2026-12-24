@@ -6,11 +6,12 @@
       <el-tag size="small" effect="plain" class="shrink-0">{{ record.kind }}</el-tag>
     </div>
     <div class="flex items-center gap-2 kt-text-caption text-warm-500 min-w-0">
-      <span class="inline-flex items-center gap-1 shrink-0" :class="TONE_TEXT[status.tone]">{{ words.status(record.status) }}</span>
+      <span class="inline-flex items-center gap-1 shrink-0" :class="TONE_TEXT[status.tone]">{{ words.standing(record) }}</span>
       <span class="truncate" dir="ltr">{{ words.who(record.owner, names) }} → {{ names.get(record.assignee_creature_id) || record.assignee_creature_id || t("unassigned") }}</span>
       <span class="flex-1" />
       <span v-if="record.priority" class="shrink-0 font-mono">p{{ record.priority }}</span>
     </div>
+    <StoppedLines :record="record" />
     <div v-if="change" class="kt-text-caption text-warm-500 truncate" data-test="drive-change">{{ change }}</div>
     <!-- Attention badges: never rendered as success -->
     <div v-if="badges.length" class="flex flex-wrap gap-1">
@@ -22,9 +23,10 @@
 <script setup>
 import { computed } from "vue"
 
+import StoppedLines from "@/features/drives/StoppedLines.vue"
 import { useDriveText } from "@/features/drives/store/useDriveText"
 import { useNow } from "@/platform/time/useNow"
-import { availabilityDisplay, statusDisplay, TONE_BORDER, TONE_CHIP, TONE_TEXT } from "@/features/drives/store/driveStatus"
+import { availabilityDisplay, standingOf, statusDisplay, TONE_BORDER, TONE_CHIP, TONE_TEXT } from "@/features/drives/store/driveStatus"
 
 const props = defineProps({
   record: { type: Object, required: true },
@@ -40,7 +42,7 @@ const words = useDriveText()
 const { t } = words
 
 const now = useNow(30000)
-const status = computed(() => statusDisplay(props.record.status))
+const status = computed(() => statusDisplay(standingOf(props.record)))
 const change = computed(() => words.change(props.record, props.names, now.value))
 
 const badges = computed(() => {

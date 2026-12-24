@@ -248,10 +248,10 @@ def test_emergency_drop_keeps_notes_out_of_the_conversation_text(change):
     _sync(conv, recovered)
     text, parts = conv.to_messages()[-2:]
     assert text["content"] == "B\n\nC"
-    assert _texts(parts) == ["D", "image_url", "E"]
+    assert _texts(parts) == ["D", "image_url", "file", "E"]
     text, parts = conv.to_messages(slips=True)[-2:]
     assert text["content"] == "<1>B\n\n<2>C"
-    assert _texts(parts) == ["<1>", "D", "image_url", "<2>", "E"]
+    assert _texts(parts) == ["<1>", "D", "image_url", "file", "<2>", "E"]
     assert conv.get_messages()[-1].metadata["turn_index"] == 2
 
 
@@ -272,10 +272,10 @@ def test_context_repair_moves_notes_with_the_parts_around_a_removed_image():
     conv = _noted_conversation()
     assert apply_context_repair(conv, ContextRepair("strip_media", "newest", "no")) == 1
     plain = conv.to_messages()[-1]
-    assert _texts(plain)[:2] == ["D", "E"]
-    assert "image(s) removed" in _texts(plain)[2]
+    assert _texts(plain)[:3] == ["D", "file", "E"]
+    assert "image(s) removed" in _texts(plain)[3]
     noted = conv.to_messages(slips=True)
-    assert _texts(noted[-1])[:4] == ["<1>", "D", "<2>", "E"]
+    assert _texts(noted[-1])[:5] == ["<1>", "D", "file", "<2>", "E"]
     assert noted[-2]["content"] == "<1>B\n\n<2>C"
     assert conv.get_messages()[-2].metadata["origin_known"] is False
 
@@ -310,7 +310,7 @@ def _file_folded_conversation():
 def _assert_working_note_precedes_task_b(conv):
     message = conv.to_messages(slips=True)[-1]
     texts = _texts(message)
-    assert "file" not in texts
+    assert texts.index("file") < texts.index(WORKING_SLIP + "\n\n")
     assert texts.count(WORKING_SLIP + "\n\n") == 1
     assert texts[texts.index(WORKING_SLIP + "\n\n") + 1] == "TASK B"
     joined = "".join(part.get("text", "") for part in message["content"])
