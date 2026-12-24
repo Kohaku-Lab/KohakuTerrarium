@@ -86,10 +86,10 @@ async def read_request(reader):
     elif headers.get("transfer-encoding") == "chunked":
         while True:
             size = int((await reader.readline()).split(b";")[0], 16)
-            chunk = await reader.readexactly(size + 2)
             if size == 0:
+                await reader.readuntil(b"\r\n\r\n")
                 break
-            body += chunk[:-2]
+            body += (await reader.readexactly(size + 2))[:-2]
     return line, headers, body
 
 
