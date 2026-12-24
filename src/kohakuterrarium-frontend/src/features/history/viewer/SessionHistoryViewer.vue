@@ -128,7 +128,7 @@ const viewerInstance = computed(() => {
     type: configType,
     config_name: meta.terrarium_name || sessionName.value,
     creatures: (meta.agents || []).filter((name) => name !== "root").map((name) => ({ name, status: "idle" })),
-    channels: (meta.terrarium_channels || []).map((ch) => ({ name: ch.name, type: ch.type || "queue" })),
+    channels: historyTargets.value.filter((target) => target.startsWith("ch:")).map((target) => ({ name: target.slice(3), type: "broadcast" })),
   }
 })
 

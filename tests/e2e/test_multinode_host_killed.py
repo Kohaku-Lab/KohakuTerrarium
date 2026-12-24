@@ -321,10 +321,12 @@ def test_a_team_is_whole_again_after_its_machines_were_ended(tmp_path):
         (row,) = server.get("/api/sessions")["sessions"]
         assert set(row["agents"]) == {"mika", "otto", "ren"}
         saved = f"/api/sessions/{row['name']}/history"
+        index = server.get(saved)
         parts = {
             tuple(part["agents"]): (part["node_id"], part["state"])
-            for part in server.get(saved)["parts"]
+            for part in index["parts"]
         }
+        assert "ch:plan" in index["targets"]
         assert parts == {("mika", "otto"): ("_host", ""), ("ren",): ("bay", "away")}
         for name, other in (("mika", "ren"), ("ren", "mika")):
             told = str(server.get(f"{saved}/{name}")["events"])
@@ -428,8 +430,11 @@ def test_who_is_away_is_the_same_after_the_host_was_ended(tmp_path):
                 lambda: team_of(server, tom).keys() == {"tom", "lea", "out"},
                 what="the team",
             )
+            of_solo = f"/api/sessions/{solo[0]}/history"
+            assert server.get(of_solo)["stop_reason"] is None
             desk.kill()
             here(server, "bay")
+            assert server.get(of_solo)["stop_reason"] == "away"
             rows = server.get("/api/sessions/open")
             (row,) = [r for r in rows if r["saved_name"] == over[0]]
             server.post(f"/api/sessions/open/{row['conversation_id']}/end", {})

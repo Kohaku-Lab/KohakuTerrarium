@@ -17,6 +17,7 @@ export default {
         ? "Its pearl goes with the session. A fork keeps its own."
         : `Its ${n} pearls go with the session. A fork keeps its own.`,
     "sessionDelete.machine": "The copy on {machine} is deleted too.",
+    "sessionDelete.machineNow": "The part on {machines} is deleted now.",
     "sessionDelete.machineAway": "{machine} is away: the copy there is deleted once it is back.",
     "sessionDelete.machineWaits": "The copy on {machine} is deleted the next time it connects",
     "sessionDelete.deletedKept": "Session deleted; its files stay on the disk",
@@ -33,6 +34,7 @@ export default {
     "sessionDelete.pearls":
       "它的 {n} 顆珍珠會跟著工作階段一起刪除。分支出去的工作階段保有自己的珍珠。",
     "sessionDelete.machine": "{machine} 上的副本也會刪除。",
+    "sessionDelete.machineNow": "{machines} 上的部分現在就會刪除。",
     "sessionDelete.machineAway": "{machine} 不在線：那裡的副本會在它回來後刪除。",
     "sessionDelete.machineWaits": "{machine} 上的副本會在它下次連線時刪除",
     "sessionDelete.deletedKept": "工作階段已刪除，它的檔案留在磁碟上",
@@ -48,6 +50,7 @@ export default {
     "sessionDelete.shared": "其他会话可能还会显示它的图片和视频，因此这些文件会留在磁盘上。",
     "sessionDelete.pearls": "它的 {n} 颗珍珠会跟着会话一起删除。分支出去的会话保有自己的珍珠。",
     "sessionDelete.machine": "{machine} 上的副本也会删除。",
+    "sessionDelete.machineNow": "{machines} 上的部分现在就会删除。",
     "sessionDelete.machineAway": "{machine} 不在线：那里的副本会在它回来后删除。",
     "sessionDelete.machineWaits": "{machine} 上的副本会在它下次连接时删除",
     "sessionDelete.deletedKept": "会话已删除，它的文件留在磁盘上",
@@ -66,6 +69,7 @@ export default {
     "sessionDelete.pearls":
       "パール {n} 個はセッションと一緒に削除されます。分岐したセッションは自分のパールを保ちます。",
     "sessionDelete.machine": "{machine} にあるコピーも削除されます。",
+    "sessionDelete.machineNow": "{machines} にある分は今すぐ削除されます。",
     "sessionDelete.machineAway":
       "{machine} は接続されていません。そこにあるコピーは、再び接続したときに削除されます。",
     "sessionDelete.machineWaits": "{machine} にあるコピーは、次に接続したときに削除されます",
@@ -85,6 +89,7 @@ export default {
     "sessionDelete.pearls":
       "진주 {n}개는 세션과 함께 삭제됩니다. 분기한 세션은 자신의 진주를 유지합니다.",
     "sessionDelete.machine": "{machine}에 있는 사본도 삭제됩니다.",
+    "sessionDelete.machineNow": "{machines}에 있는 부분은 지금 삭제됩니다.",
     "sessionDelete.machineAway":
       "{machine}이(가) 연결되어 있지 않습니다. 그곳의 사본은 다시 연결되면 삭제됩니다.",
     "sessionDelete.machineWaits": "{machine}에 있는 사본은 다음에 연결될 때 삭제됩니다",
@@ -107,6 +112,7 @@ export default {
         ? "Ihre Perle wird mit der Sitzung gelöscht. Eine abgezweigte Sitzung behält ihre eigene."
         : `Ihre ${n} Perlen werden mit der Sitzung gelöscht. Eine abgezweigte Sitzung behält ihre eigenen.`,
     "sessionDelete.machine": "Die Kopie auf {machine} wird auch gelöscht.",
+    "sessionDelete.machineNow": "Der Teil auf {machines} wird jetzt gelöscht.",
     "sessionDelete.machineAway":
       "{machine} ist nicht verbunden: Die Kopie dort wird gelöscht, sobald sie wieder da ist.",
     "sessionDelete.machineWaits":
