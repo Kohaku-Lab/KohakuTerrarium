@@ -893,7 +893,7 @@ spawns are generation 1. At 0 a creature has no `group_add_node`.
 - `limit`: the number for this creature alone, in place of the rule. A
   privileged creature has no limit and ignores it.
 
-The values of the whole KT are in Settings (web: Creature runtime; `kt ui`: Spawned
+The values of the whole KT are in Settings (web: Behaviour; `kt ui`: Spawned
 creatures) and in [`kt config spawn`](cli.md#kt-config-spawn), stored in
 `~/.kohakuterrarium/spawn.json`:
 
@@ -910,7 +910,7 @@ the rule gives. See
 ## Node process (`node.json`)
 
 A server (`kt web`, `kt serve`, `kt app`) runs its creatures in a process of their own or
-in itself. Choose in Settings (Creature runtime → Where creatures run), with
+in itself. Choose in Settings (Behaviour → Advanced → Where creatures run), with
 [`kt config node`](cli.md#kt-config-node) or in `~/.kohakuterrarium/node.json`:
 
 ```json
@@ -954,7 +954,7 @@ the folders told with [`kt config moved`](cli.md#kt-config-moved):
 Each process of KT that has something to log makes a file in `~/.kohakuterrarium/logs/`.
 Programs that run for a while (servers, workers, sessions in a terminal) delete old ones in
 the background, half a minute after their start and then once a day. Change the number in
-Settings (web: Software; `kt ui`: Log files), with [`kt config logs`](cli.md#kt-config-logs)
+Settings (web: Files; `kt ui`: Log files), with [`kt config logs`](cli.md#kt-config-logs)
 or in `~/.kohakuterrarium/logs.json`:
 
 ```json
@@ -1156,10 +1156,10 @@ dependency conditions still gate the transition; `paused` and delivery readiness
 are unaffected. Readiness callbacks continue receiving active records, even if
 their own delivery condition is not yet satisfied.
 
-Settings → Creature runtime shows **Auto-wake without conditions** on each registration
-card. **Save** persists the choice; **Apply** publishes a new running registry
-snapshot without a restart when only this policy changes. Disabling a registration
-or changing runtime tuning follows the general restart rules.
+Settings → Behaviour → Advanced → Drives has **Begins by itself** for each kind that is on.
+The choice is saved at once, and a new running registry snapshot is published without a
+restart when only this policy changes. Disabling a registration or changing runtime tuning
+follows the general restart rules.
 
 For an explicitly constructed engine, configure the registration before passing it
 to `Terrarium(drive_registrations=[registration])`:
@@ -1180,7 +1180,8 @@ a new snapshot; changing an instance alone does not alter a running snapshot.
 
 Persisting settings and applying them to a running engine are **two
 distinct operations**, so a UI can never pass off "saved for next start"
-as "running now":
+as "running now". The web page does both after every change, and says when a change waits
+for the next start:
 
 - **Save** validates and atomically writes the file
   (`save_settings`). It is optimistic-concurrency protected by a

@@ -155,7 +155,7 @@ plugins:
       limit: 5
 ```
 
-改了之后：配置从下一个使用那只生物的会话生效。Python 代码和 `kohaku.yaml` 从 KT 的进程下次启动时生效：`kt run` 就是下一次命令；服务器用 `kt serve restart`；生物有自己的进程时，也可以用设置 → **生物运行** → **重新启动生物**。
+改了之后：配置从下一个使用那只生物的会话生效。Python 代码和 `kohaku.yaml` 从 KT 的进程下次启动时生效：`kt run` 就是下一次命令；服务器用 `kt serve restart`；生物有自己的进程时，也可以用设置 → **行为** → **重新启动生物**。
 
 清单没有写 `creatures:` 或 `terrariums:` 时，`creatures/` 和 `terrariums/` 下的每个文件夹都算。
 

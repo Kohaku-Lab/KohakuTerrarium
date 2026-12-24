@@ -7,11 +7,6 @@
         <el-radio value="separate">{{ t("settings.node.separate") }}</el-radio>
       </el-radio-group>
       <div v-if="waits" class="kt-text-caption text-warm-500" role="status" data-test="node-next">{{ t("settings.node.next") }}</div>
-      <div v-if="node.isSeparate" class="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <el-button size="small" :disabled="node.asking" data-test="node-restart" @click="restart">{{ t("settings.node.restart") }}</el-button>
-        <span class="kt-text-caption text-warm-500">{{ t("settings.node.restartHint") }}</span>
-      </div>
-      <div v-if="leftOut" class="kt-text-caption text-amber-shadow dark:text-amber-light" data-test="node-left-out">{{ t("node.leftOut", { names: leftOut }) }}</div>
     </div>
   </SettingsGroup>
 </template>
@@ -32,20 +27,10 @@ const { t } = useI18n()
 const node = useNodeProcessStore()
 const settings = ref(null)
 const waits = computed(() => !settings.value.from_environment && (settings.value.process === "separate") !== node.isSeparate)
-const leftOut = computed(() => (node.status.left_out || []).join(", "))
 
 async function save(process) {
   try {
     settings.value = await settingsAPI.saveNode({ process })
-  } catch (err) {
-    ElMessage.error(apiErrorDetail(err))
-  }
-}
-
-async function restart() {
-  try {
-    await node.restart()
-    ElMessage.success(t("settings.node.restarted"))
   } catch (err) {
     ElMessage.error(apiErrorDetail(err))
   }
