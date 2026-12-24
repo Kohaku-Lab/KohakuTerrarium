@@ -371,7 +371,7 @@ def list_sessions(service: "TerrariumService") -> list[SessionListing]:
         meta = meta_registry.get(sid)
         if meta is None or sid in seen or not meta.get("on_node"):
             continue
-        if remote_meta.is_away(service, meta):
+        if remote_meta.is_missing(service, sid, meta):
             continue
         out.append(
             SessionListing(
@@ -384,7 +384,7 @@ def list_sessions(service: "TerrariumService") -> list[SessionListing]:
         )
     listings = cluster_fold.fold_session_listings(out, service)
     record = record_of(service)
-    if not record.left and not record.returns.failed:
+    if not (record.left or record.returns.failed or record.returns.had):
         return listings
     return [
         replace(
@@ -417,8 +417,8 @@ def get_session(service: "TerrariumService", session_id: str) -> Session:
     meta = meta_registry.get(session_id)
     if meta is not None and meta.get("on_node"):
         home = meta.get("on_node", "_host") or "_host"
-        if remote_meta.is_away(service, meta):
-            raise KeyError(f"machine {home!r} is not connected")
+        if remote_meta.is_missing(service, session_id, meta):
+            raise KeyError(f"session {session_id!r} does not run on {home!r} now")
         # A cluster Session exposes every member creature while preserving each
         # creature's home node.
         clustered = cluster_fold.fold_session_creatures(
@@ -875,8 +875,8 @@ def list_creatures(service: "TerrariumService", session_id: str) -> list[dict]:
     meta = meta_for(service).get(session_id)
     if meta is not None and meta.get("on_node"):
         home = meta.get("on_node", "_host") or "_host"
-        if remote_meta.is_away(service, meta):
-            raise KeyError(f"machine {home!r} is not connected")
+        if remote_meta.is_missing(service, session_id, meta):
+            raise KeyError(f"session {session_id!r} does not run on {home!r} now")
         return cluster_fold.worker_creatures(service, session_id, meta)
     raise KeyError(f"session {session_id!r} not found")
 
