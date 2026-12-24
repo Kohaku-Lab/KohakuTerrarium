@@ -224,7 +224,7 @@ def remove_source(url_or_alias: str) -> bool:
         return False
     _save_sources(kept)
     invalidate_cache()
-    logger.info("Marketplace source removed", target=url_or_alias)
+    logger.info("Marketplace source removed", target=hide_logins(url_or_alias))
     return True
 
 
