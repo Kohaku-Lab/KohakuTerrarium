@@ -152,6 +152,27 @@ class TestSessionMirrorWriter:
         assert saved["on_node"] == "w7"
         assert {key: saved[key] for key in meta} == meta
 
+    async def test_a_worker_never_changes_what_the_host_knows_better(self, mirror):
+        """Where a session runs and ran, its team, its deletions, its own file."""
+        await mirror._dispatch(_message("event", _event("s", "alice"), "w7"))
+        of_the_host = {
+            "on_node": "w7",
+            "former_nodes": ["w1"],
+            "former_ends": {"w1": {"alice": 3}},
+            "hidden_pearls": ["p1"],
+            "cluster_members": [{"node": "w2", "session_id": "s2"}],
+            "converted_from": {"old.kohakutr": {}},
+            "part_of": {"session_id": "whole", "id": "s"},
+            "part_complete": True,
+        }
+        mirror.store_for("s").meta.update(of_the_host)
+        said = {**dict.fromkeys(of_the_host, "of the worker"), "title": "new"}
+        body = {"session_id": "s", "meta": {**said, "format_version": 9}}
+        assert await mirror._dispatch(_message("meta", body, "w7")) is None
+        meta = mirror.store_for("s").load_meta()
+        assert meta["title"] == "new" and meta.items() >= of_the_host.items()
+        assert meta["format_version"] != 9
+
     @pytest.mark.parametrize(
         "data",
         [

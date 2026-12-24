@@ -15,6 +15,7 @@ from kohakuterrarium.session.history.replay import (
     resolve_branch_view_strict,
 )
 from kohakuterrarium.session.store.fork import check_fork_stability, perform_fork
+from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
 from kohakuterrarium.session.store.records.artifacts import artifacts_dir_for
 from kohakuterrarium.session.store.records.plugin_state import NOT_IN_FORKS
 from kohakuterrarium.session.typed_inputs import TYPED_PREFIX
@@ -258,6 +259,22 @@ def test_a_fork_has_no_drives(source, fork):
     with closing(sqlite3.connect(fork().path)) as db:
         tables = db.execute("SELECT name FROM sqlite_master WHERE name LIKE 'drive%'")
         assert tables.fetchall() == []
+
+
+def test_what_the_file_says_of_itself_stays_with_the_original(source, fork):
+    """A fork with these would be taken for the original, or for a part of its team."""
+    of_the_original = {
+        "converted_from": {"old.kohakutr": {}},
+        "resume_successor": {"path": "next.kohakutr"},
+        "started_by": "gems",
+        "cluster_members": [{"node": "w1", "session_id": "s2"}],
+        "heard_by": {"plan": ["w1"]},
+    }
+    source.meta.update({**of_the_original, "format_version": 3, "title": "kept"})
+    meta = fork().load_meta()
+    assert meta["title"] == "kept" and not of_the_original.keys() & meta.keys()
+    assert meta["format_version"] == FORMAT_VERSION
+    assert source.load_meta().items() >= of_the_original.items()
 
 
 def test_what_exists_once_stays_with_the_original(source, fork):

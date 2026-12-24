@@ -74,6 +74,28 @@ def test_histories_are_joined_only_when_one_continues_the_other(
         assert said(store, head) == [t[2] for t in turns if t[0] in names]
 
 
+@pytest.mark.parametrize(
+    ("first", "joined"),
+    [
+        ("user_input", {}),
+        ("user_message", {}),
+        ("processing_start", {}),
+        ("tool_result", {"alpha": ["gamma"]}),
+    ],
+)
+def test_a_turn_that_begins_again_is_of_another_creature(
+    saved, open_store, first, joined
+):
+    """Rows that go on with a turn are of the creature that began it."""
+
+    def spoke(store):
+        store.append_event("gamma", first, {}, turn_index=1, branch_id=1)
+
+    creature = ("x_0011aabb", "gamma", "x")
+    path = saved([("alpha", 1, "a")], creature, extra=spoke)
+    assert open_store(path, read_only=True).joined.later_names() == joined
+
+
 def test_a_renamed_creature_that_never_spoke_again_keeps_its_history(saved, open_store):
     def renamed_and_stopped(store):
         rows = [{"role": "system", "content": "s"}, {"role": "user", "content": "a"}]
