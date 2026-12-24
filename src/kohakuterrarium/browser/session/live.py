@@ -25,7 +25,6 @@ from kohakuterrarium.browser.live.inputs import checked
 from kohakuterrarium.browser.live.view import LiveView
 from kohakuterrarium.browser.options import BrowserOptions
 from kohakuterrarium.browser.protocol import ChooserDriver
-from kohakuterrarium.browser.refs import RefBook
 from kohakuterrarium.browser.secrets import SecretStore
 from kohakuterrarium.browser.session.types import (
     CLOSED,
@@ -68,7 +67,6 @@ class SessionLiveMixin:
     _tabs: TabRegistry
     _dialogs: DialogManager
     _downloads: Downloads
-    _refs: RefBook
     _secrets: SecretStore
     _nav_counts: dict[str, int]
     _spawn: Callable[..., Any]
@@ -136,14 +134,6 @@ class SessionLiveMixin:
         number, *told = last
         name, path, reason = map(self._redact, told)
         return {"id": number, "name": name, "path": path, "reason": reason}
-
-    def name_of(self, ref: str, tab_id: str | None = None) -> str:
-        """What the page called the control ``ref`` when it was shown; ``""`` if unknown."""
-        try:
-            tab = self._tabs.get(tab_id)
-        except BrowserError:
-            return ""
-        return self._redact(self._refs.name_of(tab.id, ref), tab)
 
     def asked_for_files(self, tab: Tab, chooser: ChooserDriver) -> None:
         """The page in ``tab`` wants files; one that the creature clicked asks nobody."""

@@ -27,6 +27,7 @@ from kohakuterrarium.browser.actions.run import run_batch
 from kohakuterrarium.browser.actions.stand import View
 from kohakuterrarium.browser.dialogs import DialogManager
 from kohakuterrarium.browser.errors import (
+    BrowserError,
     ActionFailedError,
     BrowserTimeoutError,
     ContextDestroyedError,
@@ -269,6 +270,14 @@ class SessionActMixin:
     _last: dict[str, Observation]
     _nav_urls: dict[str, list[str]]
     _nav_counts: dict[str, int]
+
+    def name_of(self, ref: str, tab_id: str | None = None) -> str:
+        """What the page called the control ``ref`` when it was shown; ``""`` if unknown."""
+        try:
+            tab = self._tabs.get(tab_id)
+        except BrowserError:
+            return ""
+        return self._redact(self._refs.name_of(tab.id, ref), tab)
 
     async def act(
         self,
