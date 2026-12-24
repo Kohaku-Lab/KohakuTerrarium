@@ -751,6 +751,19 @@ def test_a_person_works_in_the_page(tmp_path, browser):
         page.locator("[data-test=waiting-line]").first.click(timeout=SHOWN)
         clerks.first.wait_for(timeout=SHOWN)
         answer("Deny")
+
+        # A team has a name none of its creatures has: looked at from outside first,
+        # its chat still opens with what its creatures said.
+        server.http.put(f"/api/sessions/{sid}/title", json={"title": "Front desk"})
+        page.evaluate("() => localStorage.clear()")
+        page.reload()
+        page.locator("[data-test=rail-view-running]").click()
+        team = page.locator("[draggable]", has_text="Front desk")
+        team.get_by_role("button", name="Open inspector").click(timeout=SHOWN)
+        page.get_by_text("Overview", exact=True).first.wait_for(timeout=SHOWN)
+        team.get_by_role("button", name="Open chat").click()
+        said = page.get_by_text(re.compile("^(Is this one lost|Take your time)"))
+        said.locator("visible=true").first.wait_for(timeout=SHOWN)
         page.close()
 
         # Both read the name the clerk has for itself, and it knows its own words.
