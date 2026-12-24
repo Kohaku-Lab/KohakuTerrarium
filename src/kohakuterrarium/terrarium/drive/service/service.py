@@ -220,6 +220,7 @@ class DriveServiceMixin(DriveHistoryReadMixin):
         operator: bool = False,
     ) -> DriveView:
         runtime = self._drive_runtime()
+        self._engine.get_graph(graph_id)
         manager = runtime.manager_for(graph_id)
         # Create-time assignment must satisfy the same live topology constraints
         # as a later explicit assignment.
