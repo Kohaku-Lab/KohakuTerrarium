@@ -7,7 +7,8 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.builtins.command_words.trigger import trigger_kind, trigger_name
-from kohakuterrarium.builtins.ktui.attach import working_dir
+from kohakuterrarium.builtins.ktui.absence import MARK, absence_of
+from kohakuterrarium.builtins.ktui.attach import shown_folder
 from kohakuterrarium.builtins.ktui.config_edit import ADD_PROVIDER
 from kohakuterrarium.builtins.ktui.kept import (
     ASKING,
@@ -247,10 +248,16 @@ def _model(source: Source, entry: "Entry") -> Reading:
 # -- this session -------------------------------------------------------
 
 
+def _unread(source: Source, entry: "Entry") -> str:
+    """The value of modules that are not known: they are read now, or cannot be."""
+    away = absence_of(entry.creature) is not None
+    return MARK if away or source.modules.failure(entry) else READING
+
+
 def _plugins(source: Source, entry: "Entry") -> Reading:
     rows = source.modules.rows(entry, (PLUGIN,))
     if not source.modules.known(entry):
-        return Reading(READING, rows)
+        return Reading(_unread(source, entry), rows)
     on = sum(bool(r.on) for r in rows)
     return Reading(
         say("{on} of {all} on", on=on, all=len(rows)) if rows else say(NONE), rows
@@ -260,7 +267,7 @@ def _plugins(source: Source, entry: "Entry") -> Reading:
 def _tools(source: Source, entry: "Entry") -> Reading:
     rows = source.modules.rows(entry, TOOLS)
     if not source.modules.known(entry):
-        return Reading(READING, rows)
+        return Reading(_unread(source, entry), rows)
     off = sum(r.on is False for r in rows)
     return Reading(
         say("{n}, {off} off", n=len(rows), off=off) if off else str(len(rows)), rows
@@ -268,7 +275,9 @@ def _tools(source: Source, entry: "Entry") -> Reading:
 
 
 def _folder(source: Source, entry: "Entry") -> Reading:
-    path = working_dir(entry.agent)
+    path = shown_folder(entry.agent)
+    if not path.name and not path.anchor:
+        return Reading(MARK, [Row(say("Folder"), MARK, faint=True)])
     row = Row(say("Folder"), str(path), action="folder", enter=say("change it"))
     return Reading(path.name or str(path), [row])
 
@@ -417,6 +426,7 @@ SECTIONS = (
         THIS_SESSION,
         _plugins,
         whose=True,
+        seen=lambda source, entry: absence_of(entry.creature),
     ),
     Section(
         "tools",
@@ -425,6 +435,7 @@ SECTIONS = (
         THIS_SESSION,
         _tools,
         whose=True,
+        seen=lambda source, entry: absence_of(entry.creature),
     ),
     Section(
         "folder",
@@ -433,7 +444,7 @@ SECTIONS = (
         THIS_SESSION,
         _folder,
         whose=True,
-        seen=lambda source, entry: working_dir(entry.agent),
+        seen=lambda source, entry: shown_folder(entry.agent),
     ),
     Section(
         "triggers",
