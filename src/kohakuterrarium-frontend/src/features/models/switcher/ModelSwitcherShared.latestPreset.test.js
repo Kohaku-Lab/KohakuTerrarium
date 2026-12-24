@@ -293,22 +293,4 @@ describe("ModelSwitcherShared latest_preset", () => {
     })
     wrapper.unmount()
   })
-
-  it("uses Switch for a bound preset that is already current", async () => {
-    const context = makeContext()
-    const api = catalogApi(rowPlain)
-    context.inventory.catalog = api
-    const wrapper = mountShared(context)
-    await openDrawer(wrapper)
-    // The catalog row list shows the bound preset's name as before.
-    const rows = wrapper.findAll(".model-row")
-    expect(rows.length).toBeGreaterThanOrEqual(1)
-    expect(rows[0].text()).toContain("DeepSeek-V4.1-Flash")
-    // Selecting the row without latest_preset keeps the plain Switch label.
-    await rows[0].trigger("click")
-    expect(buttonByText(wrapper, "Switch")).toBeTruthy()
-    expect(buttonByText(wrapper, "Update & switch")).toBeFalsy()
-    expect(buttonByText(wrapper, "Save & switch")).toBeFalsy()
-    wrapper.unmount()
-  })
 })

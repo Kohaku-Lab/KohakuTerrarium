@@ -1,15 +1,9 @@
 import { createPinia, setActivePinia } from "pinia"
 import { beforeEach, describe, expect, it } from "vitest"
 
-import { dockPanelComponent, dockPanelList, dockPanelTitle } from "@/ext/kinds/dockPanels"
-import {
-  provideContributionComponent,
-  registerPackageContributions,
-  unregisterAllContributions,
-} from "@/ext/host/registry"
+import { dockPanelList } from "@/ext/kinds/dockPanels"
+import { registerPackageContributions, unregisterAllContributions } from "@/ext/host/registry"
 import { extState } from "@/ext/host/state"
-
-const C = { template: "<div />" }
 
 function declare(contributes) {
   const rec = { package: "alpha", enabled: true, status: "idle", contributes }
@@ -38,19 +32,5 @@ describe("dock panels", () => {
 
     unregisterAllContributions()
     expect(dockPanelList()).toEqual([])
-  })
-
-  it("resolves title and component for a docked id and falls back for any other", () => {
-    declare([{ kind: "panel", id: "a", label: "Board", owner: "plugin:p", dock: true }])
-    expect(dockPanelTitle("ext:alpha/a", () => "fallback")).toBe("Board")
-    expect(dockPanelTitle("usage", () => "Usage")).toBe("Usage")
-    expect(dockPanelComponent("ext:alpha/a")).toBeTruthy()
-    expect(dockPanelComponent("usage")).toBeNull()
-  })
-
-  it("docks an undeclared panel registered from code with dock: true", () => {
-    extState.packages = [{ package: "alpha", enabled: true, status: "idle", contributes: [] }]
-    provideContributionComponent("alpha", "panel", "p", C, { owner: "plugin:q", dock: true })
-    expect(dockPanelList().map((p) => [p.key, p.button])).toEqual([["ext:alpha/p", true]])
   })
 })

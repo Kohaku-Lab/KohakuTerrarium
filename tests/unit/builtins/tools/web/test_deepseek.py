@@ -152,11 +152,11 @@ def test_invalid_urls(url):
     [
         (400, "invalid request"),
         (401, "key"),
-        (402, "balance"),
+        (402, "credit"),
         (403, "security policy"),
-        (404, "no usable"),
-        (413, "too large"),
-        (302, "rejected"),
+        (404, "nothing that KT can read"),
+        (413, "too big"),
+        (302, "refuses"),
     ],
 )
 async def test_terminal_errors_do_not_retry_or_echo_body(http_boundary, status, detail):
@@ -185,7 +185,7 @@ async def test_transient_failure_has_bounded_retries(http_boundary, status):
     def handle(request):
         calls.append(request)
         if status == "transport":
-            raise httpx.ConnectError("test-secret", request=request)
+            raise httpx.LocalProtocolError("Illegal header value b'test-secret'")
         return httpx.Response(status, headers={"Retry-After": "not-a-number"})
 
     http_boundary(handle)
@@ -264,7 +264,7 @@ async def test_cancel_and_deadline_release_request(http_boundary, monkeypatch):
         await task
     assert released.is_set()
     monkeypatch.setattr(deepseek_web, "REQUEST_TIMEOUT", 0.01)
-    with pytest.raises(DeepSeekWebTransientError, match="timed out"):
+    with pytest.raises(DeepSeekWebTransientError, match="does not answer"):
         await DeepSeekWebClient().fetch("https://example.com")
 
 

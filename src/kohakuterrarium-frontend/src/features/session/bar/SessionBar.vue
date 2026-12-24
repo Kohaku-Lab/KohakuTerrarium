@@ -26,7 +26,7 @@ import { useSessionTitle } from "@/features/shell/store/useSessionTitle"
 import TabSwitcher from "@/features/session/bar/TabSwitcher.vue"
 import { useTabRoom } from "@/features/session/bar/useTabRoom"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
-import { creatureState, sessionWork, soleConfigName } from "@/features/session/model/sessionModel"
+import { creatureState, sessionWork, besideSoleName } from "@/features/session/model/sessionModel"
 import WaitingLine from "@/features/shell/waiting/WaitingLine.vue"
 import StatusItems from "@/ext/kinds/StatusItems.vue"
 import { useSessionWaits } from "@/features/session/model/useSessionWaits"
@@ -50,7 +50,7 @@ const status = computed(() => ctx.instance.value?.status)
 const away = computed(() => status.value === "away")
 const state = computed(() => (asks.value.length ? "waiting" : creatureState(STATUSES.has(status.value) ? status.value : "stopped", sessionWork(ctx.chat))))
 const name = sessionTitle.name
-const config = computed(() => soleConfigName(ctx.instance.value, name.value))
+const config = computed(() => besideSoleName(ctx.instance.value, name.value))
 const barEl = ref(null)
 const nameEl = ref(null)
 const tabsEl = ref(null)

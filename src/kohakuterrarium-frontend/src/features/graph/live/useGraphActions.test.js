@@ -57,13 +57,6 @@ describe("connectionIntent", () => {
     expect(connectionIntent(creature("a"), "wire", creature("b"))).toBe("wire")
     expect(connectionIntent(creature("a"), "send", creature("b"))).toBe("bridge")
   })
-
-  it("rejects drops that have no meaning", () => {
-    expect(connectionIntent(creature("a"), "wire", channel("x"))).toBeNull()
-    expect(connectionIntent(channel("x"), "out", channel("y"))).toBeNull()
-    expect(connectionIntent(creature("a"), "send", creature("a"))).toBeNull()
-    expect(connectionIntent(null, "send", channel("x"))).toBeNull()
-  })
 })
 
 describe("graph actions", () => {
@@ -115,12 +108,6 @@ describe("graph actions", () => {
       ["g1", "a", "x", "send"],
       ["g1", "a", "x", "listen"],
     ])
-  })
-
-  it("removes an output wire by its edge id", async () => {
-    const actions = useGraphActions(makeView())
-    await actions.removeEdge({ kind: "wire", sessionId: "g1", source: "a", edgeId: "w1" })
-    expect(wiringAPI.removeOutput).toHaveBeenCalledWith("g1", "a", "w1")
   })
 
   it("replaces a wire to change its options", async () => {

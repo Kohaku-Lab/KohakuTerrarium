@@ -181,13 +181,17 @@ def _named(here: Here, number: int, name: Any) -> Control:
     name = str(name or "")
     parts = _parts(here) if name.startswith(SETTING) else {}
     control = parts.get(name) if parts else control_of(name)
+    if control is None and (whose := controls().get(f"{name.rstrip(':')}:")):
+        raise InvalidRequestError(
+            f"Step {number}: {whose.name} needs a name behind it. {whose.what}"
+        )
     if control is None:
         known = [*parts, *(c.name for c in controls().values())]
         near = get_close_matches(name, known, 4, 0.4)
         hint = f" Near it: {', '.join(near)}." if near else ""
         raise InvalidRequestError(
             f"Step {number}: there is no control {name!r}.{hint} "
-            "kt_look(at='page') lists them; one that ends with ':' needs a name behind it"
+            "kt_look(at='page') lists them"
         )
     if not _is_there(here, control):
         raise InvalidRequestError(

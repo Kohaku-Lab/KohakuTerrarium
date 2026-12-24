@@ -363,7 +363,7 @@ Query 參數：
 | `type` | str，可重複 |（無）| 只要這些類型的事件：`user`、`text`、`tool_call`、`tool_result`、`trigger`、`channel`、`subagent`。其他值回傳 `400`。 |
 | `tool` | str |（無）| 只要這個工具的呼叫與結果。 |
 
-Response：`{"session_name", "query", "mode", "k", "count", "results"}`。每筆 result：`{content, round, block, agent, block_type, score, ts, tool_name, channel}`。
+Response：`{"session_name", "query", "mode", "k", "count", "results", "warning"?}`；`warning` 說明為什麼只用關鍵字搜尋。每筆 result：`{content, round, block, agent, block_type, score, ts, tool_name, channel}`。
 
 Side effect：未建索引的事件會索引起來 (冪等)；代理執行中會用 live embedder，否則從 config 載入。
 
@@ -722,8 +722,9 @@ Response：遞迴物件 `{"name", "path", "type": "directory"|"file", "children"
 ### `GET /api/files/browse`
 
 檔案系統 UI 用的目錄瀏覽。啟用帳戶時，呼叫者自己的工作資料夾排在 `roots` 的第一位。
+`node` 指定一台已連線的機器，列出那台機器的資料夾，而不是這台伺服器的。
 
-Query 參數：`path` (選用)。
+Query 參數：`path` (選用)、`node` (選用)。
 
 Response：`{"current": {...}, "parent": str|null, "roots": [...], "directories": [...]}`。
 
@@ -1041,7 +1042,7 @@ body 為 `MCPServerPatch`（`MCPServerRequest` 中除 `name` 外的任意欄位�
 
 #### `POST /api/settings/mcp/{name}/test`
 
-連線、列出工具、中斷。Response 為 `MCPTestResult`：`{"ok", "error", "tool_count", "elapsed_ms"}`；失敗時 `ok: false`，`error` 裡是可讀的原因（例如 `MCP server sandbox: HTTP 401 Unauthorized from http://host/mcp; check the headers/token`）。
+連線、列出工具、中斷。Response 為 `MCPTestResult`：`{"ok", "error", "tool_count", "elapsed_ms"}`；失敗時 `ok: false`。KT 知道原因時，`error` 的第一行說明那是什麼意思（`sandbox (MCP) does not let KT in without a valid sign-in.`），接著是細節（例如 `MCP server sandbox: HTTP 401 Unauthorized from http://host/mcp; check the headers/token`）。
 
 #### `DELETE /api/settings/mcp/{name}`
 

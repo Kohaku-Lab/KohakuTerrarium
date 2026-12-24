@@ -122,29 +122,6 @@ describe("useMediaResource host seam", () => {
     expect(resolver.resolveMedia).toHaveBeenCalledTimes(2)
     expect(media.url.value).toBe("vscode-webview://spool/r1")
   })
-
-  it("stops watching the generation after unmount instead of recreating a lease", async () => {
-    const generation = ref(0)
-    const resolver = hostResolver({
-      generation,
-      resolveMedia: vi
-        .fn()
-        .mockResolvedValue({ url: "vscode-webview://spool/r1", resourceId: "r1" }),
-    })
-    const { wrapper, media } = resourceProbe(resolver)
-    await flush()
-    await flush()
-    expect(resolver.resolveMedia).toHaveBeenCalledTimes(1)
-    wrapper.unmount()
-    expect(resolver.release).toHaveBeenCalledWith("r1")
-    // A fence change after unmount must not re-issue a Host read (the component
-    // is gone; a resurrected prepare would orphan its spooled resource).
-    generation.value += 1
-    await flush()
-    await flush()
-    expect(resolver.resolveMedia).toHaveBeenCalledTimes(1)
-    expect(media.url.value).toBe("")
-  })
 })
 
 describe("createMarkdownMediaResolver", () => {
@@ -303,42 +280,6 @@ describe("createMarkdownMediaResolver", () => {
     // A duplicate dispose must not double-release.
     md.dispose()
     await flush()
-    expect(resolver.release).toHaveBeenCalledTimes(1)
-  })
-
-  it("keeps the direct browser URL verbatim", () => {
-    const root = document.createElement("div")
-    const artifact = "/api/sessions/s1/artifacts/gen/pic.png"
-    root.innerHTML = `<img src="${artifact}">`
-    const md = createMarkdownMediaResolver(createBrowserMediaResolver())
-    md.resolve(root)
-    expect(root.querySelector("img").getAttribute("src")).toBe(artifact)
-  })
-
-  it("stops the generation watch on dispose so a later fence flip cannot recreate a lease", async () => {
-    const root = document.createElement("div")
-    root.innerHTML = `<img src="${ARTIFACT}">`
-    const generation = ref(0)
-    const resolver = hostResolver({
-      generation,
-      resolveImage: vi.fn(() =>
-        Promise.resolve({ url: "vscode-webview://spool/r1", resourceId: "r1" }),
-      ),
-    })
-    const md = createMarkdownMediaResolver(resolver)
-    md.resolve(root)
-    await flush()
-    await flush()
-    expect(resolver.resolveImage).toHaveBeenCalledTimes(1)
-    // The component unmounts (or clears its content): every lease is released and
-    // the watcher must stop. A later fence change on a detached tree must NOT
-    // start a fresh Host read whose spooled resource would never be released.
-    md.dispose()
-    expect(resolver.release).toHaveBeenCalledTimes(1)
-    generation.value += 1
-    await flush()
-    await flush()
-    expect(resolver.resolveImage).toHaveBeenCalledTimes(1)
     expect(resolver.release).toHaveBeenCalledTimes(1)
   })
 

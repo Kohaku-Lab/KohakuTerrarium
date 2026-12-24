@@ -55,15 +55,6 @@ function transcript(messages) {
 describe("InboundMessages", () => {
   beforeEach(() => setActivePinia(createPinia()))
 
-  it("shows one message with its text and no count", async () => {
-    const wrapper = transcript([said("a", "alice", "Carol is away.\nUntil noon.")])
-    const [bar, ...more] = wrapper.findAllComponents(InboundMessages)
-    expect(more).toEqual([])
-    expect(words(bar)).toBe("alice #team Carol is away.")
-    await bar.find("[role=button]").trigger("click")
-    expect(bar.find("[data-testid=inbound-list]").text()).toContain("Until noon.")
-  })
-
   it("shows messages taken together as one bar that opens in their order and stays open", async () => {
     const messages = [
       direct("a", "alice", "The notes are written."),

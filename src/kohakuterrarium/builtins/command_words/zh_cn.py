@@ -582,5 +582,6 @@ WORDS = {
     "The service of {service} does not answer {who}.": "{service} 的服务没有响应 {who}。",
     "Trying again at {time} ({nth} of {of}).": "{time} 再试一次（第 {nth} 次，共 {of} 次）。",
     "Trying again at {time} (try {nth}).": "{time} 再试一次（第 {nth} 次）。",
+    "The conversation could not be compacted; it is unchanged": "对话无法压缩，内容没有变动",
     "The service answers again at {time}.": "服务会在 {time} 恢复。",
 }

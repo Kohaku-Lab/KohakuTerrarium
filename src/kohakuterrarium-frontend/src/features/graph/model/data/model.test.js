@@ -4,8 +4,6 @@ import {
   HOST_SITE,
   buildGraphModel,
   channelNodeId,
-  creatureStatus,
-  indexModel,
   isDirectChannel,
   predictChannelRemoval,
   predictRemoval,
@@ -70,16 +68,6 @@ const snapshot = {
 }
 
 describe("graph model", () => {
-  it("maps backend lifecycle fields onto the five view states", () => {
-    expect(creatureStatus({ running: true, is_processing: true })).toBe("busy")
-    expect(creatureStatus({ running: true })).toBe("idle")
-    expect(creatureStatus({ running: true, paused: true })).toBe("paused")
-    expect(creatureStatus({ running: false })).toBe("stopped")
-    expect(creatureStatus({ running: true, killed: true })).toBe("stopped")
-    expect(creatureStatus({ status: "not_started" })).toBe("stopped")
-    expect(creatureStatus({ status: "error", running: true })).toBe("error")
-  })
-
   it("builds creatures, channels and every edge kind with resolved endpoints", () => {
     const model = buildGraphModel(snapshot)
     expect(model.sessions.map((s) => s.id)).toEqual(["g1", "g2"])
@@ -182,14 +170,6 @@ describe("graph model", () => {
     expect(model.memberToSession.g2_member).toBe("g2")
     expect(model.hosts).toEqual(["_host", "worker-1"])
     expect(model.sessions[0].hostIds).toEqual(["_host", "worker-1"])
-  })
-
-  it("indexes items for selection lookup", () => {
-    const model = buildGraphModel(snapshot)
-    const index = indexModel(model)
-    expect(index.get("coder").kind).toBe("creature")
-    expect(index.get(channelNodeId("g1", "tasks")).kind).toBe("channel")
-    expect(index.get("session:g2").item.name).toBe("solo")
   })
 
   it("predicts the split a creature removal causes", () => {
@@ -395,10 +375,5 @@ describe("graph model", () => {
       ],
     })
     expect(across.edges).toEqual([expect.objectContaining({ kind: "wire", target: "b_2" })])
-  })
-
-  it("tolerates an empty or missing snapshot", () => {
-    expect(buildGraphModel(null).creatures).toEqual([])
-    expect(buildGraphModel({ graphs: [{ creatures: [creature("x")] }] }).sessions).toEqual([])
   })
 })

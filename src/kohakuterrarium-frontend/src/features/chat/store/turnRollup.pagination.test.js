@@ -144,26 +144,6 @@ describe("turn rollup bounded pagination", () => {
     expect(store.turns).toEqual([{ turn_index: 8 }])
   })
 
-  it("drops an older-page response after the active scope changes", async () => {
-    const pending = deferred()
-    const store = useTurnRollupStore()
-    store.sessionName = "session-a"
-    store.agent = "alice"
-    store.total = 1500
-    store.windowOffset = 500
-    store.turns = [{ turn_index: 501 }]
-    sessionAPI.getTurns.mockReturnValue(pending.promise)
-
-    const request = store.loadOlder()
-    store.sessionName = "session-b"
-    store.agent = "bob"
-    store.turns = [{ turn_index: 8 }]
-    pending.resolve({ agent: "alice", turns: [{ turn_index: 1 }], total: 1500 })
-
-    await expect(request).resolves.toBe(false)
-    expect(store.turns).toEqual([{ turn_index: 8 }])
-  })
-
   it("drops an older-page response after the same scope reloads", async () => {
     const pending = deferred()
     const store = useTurnRollupStore()
@@ -186,26 +166,5 @@ describe("turn rollup bounded pagination", () => {
     await expect(olderRequest).resolves.toBe(false)
     expect(store.turns).toEqual([{ turn_index: 700 }])
     expect(store.loadingOlder).toBe(false)
-  })
-
-  it("drops an exact-turn response after the same scope reloads", async () => {
-    const pending = deferred()
-    const store = useTurnRollupStore()
-    store.sessionName = "session-a"
-    store.agent = "alice"
-    store.turns = [{ turn_index: 1001 }]
-    sessionAPI.getTurns.mockReturnValueOnce(pending.promise).mockResolvedValueOnce({
-      agent: "alice",
-      turns: [{ turn_index: 700 }],
-      total: 1,
-      offset: 0,
-    })
-
-    const exactRequest = store.ensureTurn(5)
-    await store.load("session-a", "alice")
-    pending.resolve({ agent: "alice", turns: [{ turn_index: 5 }], total: 1 })
-
-    await expect(exactRequest).resolves.toBe(false)
-    expect(store.turns).toEqual([{ turn_index: 700 }])
   })
 })

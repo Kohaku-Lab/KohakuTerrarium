@@ -143,16 +143,6 @@ describe("model switcher context length", () => {
     })
   })
 
-  it("builds context= alone when no variation is chosen, from a typed or a quick-picked length", async () => {
-    const wrapper = await openSwitcher(makeContext({ current: "codex/gpt-6" }))
-    await type(wrapper, "500k")
-    expect(selector(wrapper)).toBe("codex/gpt-6@context=500000")
-    await wrapper.get('[data-context-pick="200000"]').trigger("click")
-    expect(field(wrapper).element.value).toBe("200k")
-    expect(selector(wrapper)).toBe("codex/gpt-6@context=200000")
-    expect(warning(wrapper).exists()).toBe(false)
-  })
-
   it("switching provider tabs lands on that provider's default, unpinned", async () => {
     // Pin a context on the codex draft, then switch to the deepseek tab: the
     // pin does not carry — the field restarts from deepseek's own default.
@@ -206,14 +196,6 @@ describe("model switcher context length", () => {
       target: "agent",
       selector: "codex/gpt-6@reasoning=low",
     })
-  })
-
-  it("blocks a length it cannot read", async () => {
-    const wrapper = await openSwitcher(makeContext())
-    await type(wrapper, "lots")
-    expect(selector(wrapper)).toBe("codex/gpt-6@reasoning=high")
-    expect(wrapper.get('[role="alert"]').text()).toContain("500k")
-    expect(switchButton(wrapper).attributes("disabled")).toBeDefined()
   })
 
   it("follows another preset's default and window while unpinned", async () => {

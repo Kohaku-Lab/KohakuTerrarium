@@ -11,6 +11,7 @@ from kohakuterrarium.builtins.tools.web.fetch import WebFetchTool
 from kohakuterrarium.builtins.tools.web.page import ways
 from kohakuterrarium.builtins.tools.web.page.markdown import page_text
 from kohakuterrarium.modules.tool.base import ToolConfig
+from kohakuterrarium.utils.refusal import told_apart
 
 
 @pytest.fixture(autouse=True)
@@ -115,8 +116,11 @@ def test_a_page_is_read_as_a_browser_holds_it():
     assert "(https://a.test/7)" in text and "Turn on scripts" not in text
 
 
-@pytest.mark.parametrize("status", [401, 402, 403, 404, 400])
-async def test_terminal_errors_never_fallback(fetch_http, monkeypatch, status):
+@pytest.mark.parametrize(
+    "status, kind",
+    [(401, "key"), (402, "credit"), (403, "refused"), (404, "empty"), (400, "refused")],
+)
+async def test_terminal_errors_never_fallback(fetch_http, monkeypatch, status, kind):
     calls = []
 
     def handle(request):
@@ -130,7 +134,7 @@ async def test_terminal_errors_never_fallback(fetch_http, monkeypatch, status):
     monkeypatch.setattr(ways, "ask", unexpected)
     tool = WebFetchTool(ToolConfig(extra={"backend": "deepseek", "fallback": "auto"}))
     result = await tool._execute({"url": "https://example.com"})
-    assert str(status) in result.error
+    assert told_apart(result.error)[0].kind == kind
     assert len(calls) == 1
 
 
@@ -149,7 +153,7 @@ async def test_transient_fallback_is_explicit(fetch_http, monkeypatch, fallback)
         ToolConfig(extra={"backend": "deepseek", "fallback": fallback})
     )._execute({"url": "https://example.com"})
     if fallback == "none":
-        assert "503" in result.error and called == []
+        assert told_apart(result.error)[0].kind == "away" and called == []
     else:
         assert result.output == "Recovered page"
         assert result.metadata["fallback_from"] == "deepseek"

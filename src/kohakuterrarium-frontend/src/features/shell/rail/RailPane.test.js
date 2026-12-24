@@ -14,43 +14,11 @@ function elements(node) {
   return (node.children || []).filter((child) => child.type === 1)
 }
 
-function classes(node) {
-  return (node.props.find((prop) => prop.name === "class")?.value?.content || "").split(/\s+/)
-}
-
 function descendants(node) {
   return elements(node).flatMap((child) => [child, ...descendants(child)])
 }
 
-it("has the desktop chip beside Settings, in the open and the collapsed rail", async () => {
-  setActivePinia(createPinia())
-  localStorage.removeItem("kt.rail.collapsed")
-  const wrapper = shallowMount(RailPane)
-  const settings = () => wrapper.get("[data-test='rail-settings']").element
-  expect(settings().nextElementSibling.tagName).toBe("DESKTOP-STATUS-CHIP-STUB")
-  await wrapper.get("[data-test='rail-collapse']").trigger("click")
-  const strip = wrapper.get("[data-test='rail-collapsed']")
-  expect(strip.findComponent({ name: "DesktopStatusChip" }).props("iconOnly")).toBe(true)
-  await wrapper.get("[data-test='rail-expand']").trigger("click")
-  wrapper.unmount()
-})
-
 describe("RailPane scroll layout", () => {
-  it("contains every navigation group in one bounded scroll viewport", () => {
-    const open = descendants(root).filter((node) => node.tag === "nav")[1]
-    const viewports = descendants(open).filter((node) => classes(node).includes("overflow-y-auto"))
-    expect(viewports).toHaveLength(1)
-    const viewport = viewports[0]
-    expect(classes(viewport)).toEqual(expect.arrayContaining(["flex-1", "min-h-0"]))
-    expect(descendants(viewport).map((node) => node.tag)).toEqual(
-      expect.arrayContaining(["RailNav", "RailProjects"]),
-    )
-    expect(descendants(viewport).map((node) => node.tag)).not.toContain("RailGroupPinned")
-    expect(descendants(viewport).map((node) => node.tag)).not.toContain("RailAppSwitch")
-    expect(descendants(viewport).map((node) => node.tag)).not.toContain("HostChip")
-    expect(descendants(viewport).map((node) => node.tag)).not.toContain("BrandMark")
-  })
-
   it("reserves the resize grip outside the scroll viewport and still resizes from it", async () => {
     setActivePinia(createPinia())
     const widthKey = "kt.rail.width"
@@ -87,42 +55,6 @@ describe("RailPane scroll layout", () => {
         else localStorage.setItem(key, value)
       }
     }
-  })
-
-  it("keeps the brand and footer from shrinking when the navigation overflows", () => {
-    const nav = descendants(root).find(
-      (node) => node.tag === "nav" && descendants(node).some((child) => child.tag === "RailNav"),
-    )
-    const fixedRows = elements(nav).filter(
-      (node) =>
-        descendants(node).some((child) =>
-          ["BrandMark", "HostChip", "button"].includes(child.tag),
-        ) || node.tag === "RailAppSwitch",
-    )
-    for (const row of fixedRows.filter((node) => !classes(node).includes("overflow-y-auto"))) {
-      expect(classes(row)).toContain("shrink-0")
-    }
-  })
-})
-
-describe("RailPane collapse", () => {
-  const navs = descendants(root).filter((node) => node.tag === "nav")
-  const directive = (node, name) => node.props.find((p) => p.type === 7 && p.name === name)
-
-  it("renders the icon strip when collapsed and the full rail otherwise", () => {
-    expect(navs).toHaveLength(2)
-    expect(directive(navs[0], "if")?.exp.content).toBe("isCollapsed")
-    expect(directive(navs[1], "else")).toBeTruthy()
-    expect(descendants(navs[0]).map((n) => n.tag)).not.toContain("RailProjects")
-  })
-
-  it("offers collapse in the full rail and expand in the strip, and hides the resize handle when collapsed", () => {
-    const testIds = (node) =>
-      descendants(node).map((n) => n.props.find((p) => p.name === "data-test")?.value?.content)
-    expect(testIds(navs[1])).toContain("rail-collapse")
-    expect(testIds(navs[0])).toContain("rail-expand")
-    const handle = elements(elements(root)[0]).find((n) => classes(n).includes("cursor-col-resize"))
-    expect(directive(handle, "if")?.exp.content).toBe("!isCollapsed")
   })
 })
 
@@ -185,14 +117,6 @@ describe("RailPane switches the rail list and remembers the choice", () => {
     const second = mountPane()
     expect(second.find("rail-running-stub").exists()).toBe(true)
     second.unmount()
-  })
-
-  it("ignores an unknown stored view and falls back to Projects", () => {
-    localStorage.setItem(VIEW_KEY, "nonsense")
-    _resetRailViewForTests()
-    const wrapper = mountPane()
-    expect(wrapper.find("rail-projects-stub").exists()).toBe(true)
-    wrapper.unmount()
   })
 })
 

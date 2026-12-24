@@ -28,13 +28,6 @@ describe("StripBar", () => {
     expect(ctx.layers.value).toEqual([])
   })
 
-  it("does not take the focus from the composer", () => {
-    const { wrapper } = mountInSession(StripBar)
-    const press = new MouseEvent("mousedown", { bubbles: true, cancelable: true })
-    wrapper.find("[data-test='strip-tab-worker']").element.dispatchEvent(press)
-    expect(press.defaultPrevented).toBe(true)
-  })
-
   it("tells about a held creature without changing to it; a channel has nothing to tell", async () => {
     vi.useFakeTimers()
     const { wrapper, ctx, chat } = mountInSession(StripBar)

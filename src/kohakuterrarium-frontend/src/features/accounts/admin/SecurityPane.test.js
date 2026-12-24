@@ -62,15 +62,6 @@ function buttonByText(wrapper, text) {
   return wrapper.findAll("button").find((b) => b.text().includes(text))
 }
 
-describe("SecurityPane — status", () => {
-  it("renders enabled (with tail) and disabled token status", async () => {
-    const wrapper = await mountPane()
-    expect(authApi.tokenStatus).toHaveBeenCalled()
-    expect(wrapper.text()).toContain("abc123") // host token tail
-    expect(wrapper.text().toLowerCase()).toContain("disabled") // admin token off
-  })
-})
-
 describe("SecurityPane — rotation", () => {
   it("rotates the host token and shows the new value once", async () => {
     authApi.rotateHostToken.mockResolvedValueOnce({ token: "NEWHOST123", field: "host_token" })

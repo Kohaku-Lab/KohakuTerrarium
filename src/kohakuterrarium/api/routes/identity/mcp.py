@@ -14,6 +14,7 @@ from kohakuterrarium.mcp.client import (
     MCPClientManager,
     MCPServerConfig,
 )
+from kohakuterrarium.mcp.refused import said_no
 from kohakuterrarium.studio.identity.mcp.record import MCPServerPatch, MCPServerRequest
 from kohakuterrarium.studio.identity.mcp.servers import (
     delete_server,
@@ -23,6 +24,7 @@ from kohakuterrarium.studio.identity.mcp.servers import (
 )
 from kohakuterrarium.studio.identity.mcp.usage import find_creatures_using_server
 from kohakuterrarium.utils.deferred import deferred
+from kohakuterrarium.utils.refusal import Refusal
 
 leaf_exceptions = deferred("kohakuterrarium.mcp.diagnose:leaf_exceptions")
 
@@ -130,13 +132,14 @@ async def test_mcp_server(name: str) -> MCPTestResult:
     except MCPError as e:
         return MCPTestResult(
             ok=False,
-            error=str(e),
+            error=said_no(name, e),
             elapsed_ms=int((time.monotonic() - start) * 1000),
         )
     except asyncio.TimeoutError:
+        late = Refusal("away", f"{name} (MCP)").plain()
         return MCPTestResult(
             ok=False,
-            error=f"probe timed out after {limit:g}s",
+            error=f"{late}\nprobe timed out after {limit:g}s",
             elapsed_ms=int((time.monotonic() - start) * 1000),
         )
     except Exception as e:

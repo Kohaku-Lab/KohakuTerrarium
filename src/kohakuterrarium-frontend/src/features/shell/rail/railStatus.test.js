@@ -65,6 +65,10 @@ it("matches the indexed project across a project mismatch and distinguishes unkn
   const byName = { ...open, saved_name: "saved", conversation_id: null }
   expect(projectSessionRows("indexed", saved, [byName])[0].open).toBe(byName)
   expect(projectSessionRows("other", [], [open, byName], saved)).toEqual([])
+  // A team is listed as its first part, and may run as another one.
+  const team = [{ name: "first", parts: [{ name: "first" }, { name: "saved" }] }]
+  expect(projectSessionRows("other", team, [byName]).map((one) => one.open)).toEqual([byName])
+  expect(projectSessionRows("other", [], [byName], team)).toEqual([])
   const kept = { ...saved[0], kept_by: { kind: "gem", id: "ruby" } }
   expect(projectSessionRows("indexed", [kept], [])).toEqual([])
 

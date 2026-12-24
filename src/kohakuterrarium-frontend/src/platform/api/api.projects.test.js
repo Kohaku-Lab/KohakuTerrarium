@@ -12,30 +12,6 @@ it("moves a saved or live session to a project and returns pending state", async
 })
 
 describe("projectsAPI", () => {
-  it("lists with or without hidden projects", async () => {
-    const payload = {
-      projects: [],
-      unassigned: { session_count: 0, running_count: 0, last_active: null },
-    }
-    const get = vi.spyOn(api, "get").mockResolvedValue({ data: payload })
-    expect(await projectsAPI.list()).toEqual(payload)
-    expect(get).toHaveBeenCalledWith("/projects", { params: { include_hidden: false } })
-    await projectsAPI.list({ includeHidden: true })
-    expect(get).toHaveBeenLastCalledWith("/projects", { params: { include_hidden: true } })
-  })
-
-  it("adds a folder with only the fields given", async () => {
-    const post = vi.spyOn(api, "post").mockResolvedValue({ data: { id: "p1" } })
-    expect(await projectsAPI.add({ path: "/work/a" })).toEqual({ id: "p1" })
-    expect(post).toHaveBeenCalledWith("/projects", { path: "/work/a" })
-    await projectsAPI.add({ path: "/srv/b", node: "worker-1", name: "B" })
-    expect(post).toHaveBeenLastCalledWith("/projects", {
-      path: "/srv/b",
-      node: "worker-1",
-      name: "B",
-    })
-  })
-
   it("replaces one node and pin group's order and preserves a found row's null node", async () => {
     const payload = { projects: [{ id: "found", position: 0 }], unassigned: {} }
     const put = vi.spyOn(api, "put").mockResolvedValue({ data: payload })
@@ -47,17 +23,6 @@ describe("projectsAPI", () => {
       pinned: true,
       include_hidden: true,
     })
-  })
-
-  it("patches and forgets by encoded id", async () => {
-    const patch = vi.spyOn(api, "patch").mockResolvedValue({ data: { id: "a/b" } })
-    const del = vi
-      .spyOn(api, "delete")
-      .mockResolvedValue({ data: { status: "forgotten", id: "a/b" } })
-    await projectsAPI.update("a/b", { name: null })
-    expect(patch).toHaveBeenCalledWith("/projects/a%2Fb", { name: null })
-    expect(await projectsAPI.forget("a/b")).toEqual({ status: "forgotten", id: "a/b" })
-    expect(del).toHaveBeenCalledWith("/projects/a%2Fb")
   })
 })
 

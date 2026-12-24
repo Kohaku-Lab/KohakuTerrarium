@@ -14,10 +14,11 @@ from kohakuterrarium.builtins.command_words.turn_error import (
     said_error,
     said_subagent_error,
 )
-from kohakuterrarium.builtins.ktui.file_note import file_note_line
+from kohakuterrarium.builtins.ktui.file_note import file_note_line, note_tone
 from kohakuterrarium.builtins.ktui.format import (
     args_preview,
     delivered_line,
+    headed,
     model_shown,
     one_line,
     page_line,
@@ -39,7 +40,7 @@ from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.core.compact.shown import COMPACTION_ENDS, shown_summary
 from kohakuterrarium.llm.message import content_display_text
 from kohakuterrarium.session.history.inbound import as_shown
-from kohakuterrarium.session.file_note import ANSWERING, CUT_OFF
+from kohakuterrarium.session.file_note import ANSWERING
 
 if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.view import CreatureView
@@ -298,8 +299,8 @@ class _Replay:
                 if data.get("kind") == ANSWERING:
                     view.render("open_question", file_note_line(data))
                 else:
-                    tone = "muted" if data.get("kind") == CUT_OFF else "attention"
-                    view.render("notice", file_note_line(data), tone, None)
+                    line, tone = file_note_line(data), note_tone(data)
+                    view.render("notice", line, tone, None)
             case "processing_error":
                 self.flush_text()
                 kind = data.get("error_type") or say("Error")
@@ -310,7 +311,7 @@ class _Replay:
                     data.get("returns_at"),
                     data.get("refusal"),
                 )
-                view.render("error", ": ".join(said))
+                view.render("error", headed(*said))
             case "compact_complete":
                 round_num = int(data.get("round", 0) or 0)
                 by = written_by(data)

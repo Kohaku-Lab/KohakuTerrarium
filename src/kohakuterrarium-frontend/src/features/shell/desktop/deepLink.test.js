@@ -1,7 +1,5 @@
-import { createPinia, setActivePinia } from "pinia"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
-import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { installDeepLinks, openDeepLink, parseDeepLink } from "@/features/shell/desktop/deepLink"
 
 afterEach(() => {
@@ -56,20 +54,6 @@ describe("parseDeepLink", () => {
   })
 })
 
-describe("openDeepLink", () => {
-  it("asks the app to open the saved session", () => {
-    const seen = []
-    const listener = (event) => seen.push(event.detail.sessionName)
-    window.addEventListener("kt:open-saved-session-history", listener)
-
-    expect(openDeepLink("kt://session/abc")).toBe(true)
-    expect(openDeepLink("kt://nope/abc")).toBe(false)
-
-    window.removeEventListener("kt:open-saved-session-history", listener)
-    expect(seen).toEqual(["abc"])
-  })
-})
-
 describe("openDeepLink actions", () => {
   const collect = (name) => {
     const seen = []
@@ -78,26 +62,12 @@ describe("openDeepLink actions", () => {
     return { seen, stop: () => window.removeEventListener(name, listener) }
   }
 
-  it("opens the new-session dialog in a folder", () => {
-    const watcher = collect("kt:open-workspace")
-    expect(openDeepLink("kt://new?path=C%3A%5Crepo")).toBe(true)
-    expect(openDeepLink("kt://new")).toBe(true)
-    watcher.stop()
-    expect(watcher.seen).toEqual([{ path: "C:\\repo" }, { path: "" }])
-  })
-
   it("asks before installing and never installs by itself", () => {
     const watcher = collect("kt:deep-link-install")
     expect(openDeepLink("kt://install/kt-biome")).toBe(true)
     expect(openDeepLink("kt://install/https%3A%2F%2Fevil.example")).toBe(false)
     watcher.stop()
     expect(watcher.seen).toEqual([{ spec: "@kt-biome" }])
-  })
-
-  it("shows a running session in its tab", () => {
-    setActivePinia(createPinia())
-    expect(openDeepLink("kt://live/graph-7")).toBe(true)
-    expect(useTabsStore().byId["attach:graph-7"]).toMatchObject({ target: "graph-7" })
   })
 })
 

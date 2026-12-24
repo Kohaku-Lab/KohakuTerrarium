@@ -9,6 +9,7 @@ through ``store.run`` so they land on the store's affinity thread.
 from collections.abc import Callable
 from typing import Any
 
+from kohakuterrarium.llm.recovery.refusal import refusal_of
 from kohakuterrarium.session.readonly.conversation import said_with
 from kohakuterrarium.studio.identity.session_summary import (
     COMPACTION,
@@ -70,18 +71,24 @@ async def compose(
     compaction: str,
     llm_factory: Callable[[], Any],
     first: str = "",
+    failed: Callable[[str], None] | None = None,
 ) -> tuple[str, str]:
     """``(text, source)`` from the configured source, falling back toward heuristic.
 
-    ``first`` is what was said first in the session.
+    ``first`` is what was said first in the session; ``failed`` hears why the model
+    did not write it.
     """
     if configured == LLM:
+        llm = None
         try:
             llm = llm_factory()
             text = await llm_text(llm, messages, compaction) if llm else ""
         except Exception as exc:  # noqa: BLE001 - a failed call falls back
             logger.warning("summary llm call failed", error=str(exc))
             text = ""
+            if failed is not None:
+                refusal = refusal_of(exc, llm) if llm else None
+                failed(refusal.plain() if refusal else str(exc) or type(exc).__name__)
         if text:
             return text, LLM
     if configured in (LLM, COMPACTION) and compaction:
@@ -100,12 +107,14 @@ async def summarize(
     agent: str | None = None,
     compaction: str = "",
     new_turns: int = 0,
+    failed: Callable[[str], None] | None = None,
 ) -> dict | None:
     """Refresh ``store``'s summary if due; returns the written record or None.
 
     ``agent`` is the agent whose event fired; only the primary agent's turns
     count, ``new_turns`` of them finished since the last call. ``MANUAL``
-    regenerates even over a user summary or with the source ``off``.
+    regenerates even over a user summary or with the source ``off``. ``failed`` hears
+    why the model did not write it.
     """
     meta = await store.run(store.load_meta)
     primary = primary_agent(meta)
@@ -129,7 +138,9 @@ async def summarize(
         if quick:
             current = await store.run(write_summary, store, quick, HEURISTIC, turns)
     first = await store.run(first_said_in, store, meta, lambda _agent: messages)
-    text, source = await compose(configured, messages, compaction, llm_factory, first)
+    text, source = await compose(
+        configured, messages, compaction, llm_factory, first, failed
+    )
     if not text:
         return None
     if reason != MANUAL and not should_replace(current, source, configured):

@@ -49,6 +49,8 @@ from kohakuterrarium.llm.profiles.resolve import (
     unresolved_model,
 )
 from kohakuterrarium.terrarium.config import TerrariumConfig, load_terrarium_config
+from kohakuterrarium.terrarium.creature.config_notes import notes_of_team
+from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.utils.config_dir import to_run
 from kohakuterrarium.utils.logging import get_logger
 
@@ -68,6 +70,21 @@ class ValidationReport:
     tools: list[str] = field(default_factory=list)
     plugins: list[str] = field(default_factory=list)
     subagents: list[str] = field(default_factory=list)
+    warnings: list[str] = field(default_factory=list)
+
+
+@dataclass
+class TeamReport:
+    """Result of a successful :func:`terrarium` dry-run build.
+
+    ``warnings`` names what the recipe and the configs of its members say and KT
+    does not use.
+    """
+
+    name: str
+    config_path: str
+    creatures: list[ValidationReport] = field(default_factory=list)
+    channels: list[str] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
 
 
@@ -150,6 +167,39 @@ def creature(path: "str | Path", *, llm_binding: Any = None) -> ValidationReport
         output_module=NoneOutput(),
         strict=True,
     )
+    return _report_of(agent)
+
+
+async def terrarium(path: "str | Path", *, llm_binding: Any = None) -> TeamReport:
+    """Build but do not start the team of a recipe, wired as it would run.
+
+    Args:
+        path: Recipe file, its folder, or a package reference.
+        llm_binding: Optional provider, selector, or profile for every member.
+
+    Returns:
+        A :class:`TeamReport` with one :class:`ValidationReport` for each member.
+    """
+    recipe = load_terrarium_config(path)
+    async with Terrarium() as engine:
+        await engine.apply_recipe(
+            recipe, llm=llm_binding, start=False, session=False, io="headless"
+        )
+        members = engine.list_creatures()
+        for member in members:
+            _check_native_tool_support(member.agent.config, llm_binding)
+        return TeamReport(
+            name=recipe.name,
+            config_path=recipe.place,
+            creatures=[_report_of(member.agent) for member in members],
+            channels=[channel.name for channel in recipe.channels],
+            warnings=notes_of_team(members),
+        )
+
+
+def _report_of(agent: Agent) -> ValidationReport:
+    """What was built for ``agent``; raises for what would fail at its first turn."""
+    cfg = agent.config
     _check_credentials(agent.llm)
     if not isinstance(agent, ExternalCreature):
         with told_with(cfg.config_place):

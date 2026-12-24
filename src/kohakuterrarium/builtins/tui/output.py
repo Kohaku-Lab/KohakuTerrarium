@@ -9,6 +9,7 @@ from kohakuterrarium.builtins.command_words.outage import outage_line
 from kohakuterrarium.builtins.command_words.trigger import trigger_name
 from kohakuterrarium.builtins.command_words.turn_error import (
     said_error,
+    said_service_error,
     said_subagent_error,
 )
 from kohakuterrarium.builtins.tui import attention
@@ -600,7 +601,8 @@ class TUIOutput(TUIKtUiMixin, BaseOutputModule):
         self._tui.update_running(job_id or name, name, remove=True)
 
     def _handle_tool_error(self, name: str, rest: str, job_id: str, t: str) -> None:
-        self._tui.update_tool_block(name, error=rest, tool_id=job_id, target=t)
+        error = said_service_error(rest, name)
+        self._tui.update_tool_block(name, error=error, tool_id=job_id, target=t)
         self._tui.update_running(job_id or name, name, remove=True)
 
     def _handle_subagent_start(

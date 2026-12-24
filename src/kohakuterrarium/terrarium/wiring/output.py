@@ -88,6 +88,19 @@ class TerrariumOutputWiringResolver:
             return None
         return handle.agent
 
+    def reaches(self, target: str, source: str, *, elsewhere: bool = True) -> bool:
+        """Whether a wire of ``source`` to ``target`` ends at a creature now.
+
+        With ``elsewhere``, one that may be on another machine counts too.
+        """
+        if target == ROOT_TARGET:
+            found = self._resolve_graph_root_agent(source)
+        else:
+            found = self._resolve_handle(target, source=source)
+        if found is not None or not elsewhere:
+            return found is not None
+        return self._has_cross_node_peer(target, source)
+
     def _has_cross_node_peer(self, target: str, source: str | None) -> bool:
         """Return True iff a cross-node forwarder claims this target.
 

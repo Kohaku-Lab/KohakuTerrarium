@@ -22,7 +22,7 @@ from kohakuterrarium.errors import (
     SessionNotFoundError,
 )
 from kohakuterrarium.session.files import normalize_session_stem
-from kohakuterrarium.session.search.results import HistoryFilter
+from kohakuterrarium.session.search.results import HistoryFilter, keywords_only
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.sessions.search.build import (
     build_index as _build_index,
@@ -111,6 +111,7 @@ def _search_session_sync(
     Called on the live store's affinity thread or in a worker thread for
     saved sessions; every blocking step here stays off the event loop.
     """
+    notices: list[str] = []
     try:
         with ExitStack() as stack:
             # Reuse the live store and its agent configuration when the session is running.
@@ -138,7 +139,7 @@ def _search_session_sync(
                 try:
                     embedder = create_embedder(embed_config)
                 except Exception as e:
-                    _ = e  # Search can fall back to FTS when embedding is unavailable.
+                    notices.append(keywords_only(e))
                     embedder = None
 
             if embedder is not None:
@@ -181,7 +182,7 @@ def _search_session_sync(
         mode,
         k,
         results,
-        warning=getattr(results, "warning", None),
+        warning="\n".join(filter(None, [*notices, getattr(results, "warning", "")])),
         reading=reading,
         meaning=meaning,
     )

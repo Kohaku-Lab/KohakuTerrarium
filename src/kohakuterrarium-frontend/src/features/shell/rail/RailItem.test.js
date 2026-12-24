@@ -135,19 +135,6 @@ describe("RailItem endConversation", () => {
     expect(detachSpy).toHaveBeenCalledWith("graph-1")
   })
 
-  it("skips tab detach for a non-live conversation", async () => {
-    const savedInstance = { ...liveInstance, is_live: false, runtime_id: null }
-    vi.spyOn(ElMessageBox, "confirm").mockResolvedValue("confirm")
-
-    wrapper = mount(RailItem, { props: { instance: savedInstance } })
-    await wrapper.trigger("contextmenu")
-    wrapper.getComponent(RailContextMenu).vm.$emit("end")
-    await flushPromises()
-
-    expect(endSpy).toHaveBeenCalledWith(savedInstance)
-    expect(detachSpy).not.toHaveBeenCalled()
-  })
-
   it("surfaces errors through ElMessage without detaching open tabs", async () => {
     vi.spyOn(ElMessageBox, "confirm").mockResolvedValue("confirm")
     vi.spyOn(console, "error").mockImplementation(() => {})

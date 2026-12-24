@@ -5,6 +5,7 @@
 
 import { ElMessage, ElMessageBox } from "element-plus"
 
+import { saidOfService } from "@/features/chat/message/row/refusedTool.js"
 import { sessionAPI } from "@/platform/api/api"
 import { useProjectsStore } from "@/features/shell/store/projects"
 
@@ -52,7 +53,12 @@ export async function editSummary(t, key, current) {
 
 export async function regenerateSummary(t, key) {
   try {
-    await sessionAPI.refreshSummary(key)
+    const { failed } = (await sessionAPI.refreshSummary(key)) || {}
+    if (failed) {
+      const why = saidOfService(t, failed) || failed
+      const message = `${t("lab.history.summaryRefused")}\n${why}`
+      ElMessage.warning({ message, duration: 8000, customClass: "whitespace-pre-line" })
+    }
     return true
   } catch (err) {
     return failure(t, err)

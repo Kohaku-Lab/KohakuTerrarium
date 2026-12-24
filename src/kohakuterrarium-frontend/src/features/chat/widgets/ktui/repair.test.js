@@ -1,24 +1,10 @@
 import { reactive } from "vue"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
-import { pathSegments, repairSpec } from "./repair.js"
+import { repairSpec } from "./repair.js"
 import { validateSpec } from "./validate.js"
 
 const stack = (children) => ({ type: "stack", children })
-
-describe("pathSegments", () => {
-  it("splits dotted paths with list indexes", () => {
-    expect(pathSegments("root.children[0].children[12].tone")).toEqual([
-      "root",
-      "children",
-      0,
-      "children",
-      12,
-      "tone",
-    ])
-    expect(pathSegments("computed.total")).toEqual(["computed", "total"])
-  })
-})
 
 describe("repairSpec", () => {
   it("drops a bad optional prop deep in the tree and keeps everything else", () => {

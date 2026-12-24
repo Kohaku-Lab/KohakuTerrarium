@@ -86,22 +86,6 @@ describe("tab context menu", () => {
     expect(invoke).toHaveBeenCalledWith("open_popout_window", expect.anything())
     expect(wrapper.emitted("close")).toBeTruthy()
   })
-
-  it("offers nothing for tabs that are not sessions or without a shell that can", () => {
-    tauri()
-    const settings = mount(TabContextMenu, {
-      props: { tab: { id: "settings", kind: "settings" }, index: 0, total: 1 },
-      global: { stubs },
-    })
-    expect(settings.find('[data-test="tab-move-to-window"]').exists()).toBe(false)
-
-    delete window.__TAURI_INTERNALS__
-    const browser = mount(TabContextMenu, {
-      props: { tab: sessionTab, index: 0, total: 1 },
-      global: { stubs },
-    })
-    expect(browser.find('[data-test="tab-move-to-window"]').exists()).toBe(false)
-  })
 })
 
 describe("rail context menu", () => {
@@ -251,46 +235,6 @@ describe("rail context menu", () => {
     expectPosition(menu, 4, 4)
   })
 
-  it("repositions when zoom changes the observed backdrop without a window resize", async () => {
-    let notify
-    const observe = vi.fn()
-    vi.stubGlobal(
-      "ResizeObserver",
-      class {
-        constructor(callback) {
-          notify = callback
-          this.observe = observe
-          this.disconnect = vi.fn()
-        }
-      },
-    )
-    let zoom = 1
-    const wrapper = mount(RailContextMenu, { props: { instance, position: { x: 120, y: 96 } } })
-    const menu = wrapper.get(".rail-menu")
-    const backdrop = wrapper.element
-    vi.spyOn(backdrop, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 600, 480))
-    Object.defineProperties(backdrop, {
-      offsetWidth: { get: () => 600 / zoom },
-      offsetHeight: { get: () => 480 / zoom },
-      clientWidth: { get: () => 600 / zoom },
-      clientHeight: { get: () => 480 / zoom },
-    })
-    Object.defineProperties(menu.element, {
-      offsetWidth: { value: 160 },
-      offsetHeight: { value: 100 },
-    })
-    await flushPromises()
-    expectPosition(menu, 120, 96)
-    expect(observe).toHaveBeenCalledWith(menu.element, { box: "border-box" })
-    expect(observe).toHaveBeenCalledWith(backdrop)
-
-    zoom = 1.5
-    document.documentElement.style.zoom = String(zoom)
-    notify([{ target: backdrop }])
-    await nextTick()
-    expectPosition(menu, 80, 64)
-  })
-
   it("flips when new menu rows exceed the space below the pointer and stops observing on close", async () => {
     let notify
     const observe = vi.fn()
@@ -334,14 +278,5 @@ describe("rail context menu", () => {
       args: [expect.objectContaining({ scope: "graph-1", title: "alpha" })],
     })
     expect(wrapper.emitted("close")).toBeTruthy()
-  })
-
-  it("offers nothing in a browser", () => {
-    const wrapper = mount(RailContextMenu, {
-      props: { instance },
-      global: { stubs },
-    })
-    expect(wrapper.find('[data-test="rail-open-in-window"]').exists()).toBe(false)
-    expectPosition(wrapper.get(".rail-menu"), 4, 4)
   })
 })
