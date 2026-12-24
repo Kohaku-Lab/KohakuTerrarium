@@ -81,6 +81,22 @@ component draws what, and each loads on first use:
 `provideSessionV2` gives every part the session's context (`features/session/model/sessionContext.js`): the instance, the
 open page, and the functions that open a widget or a side view.
 
+## One conversation, one column
+
+Every place that shows a conversation draws it with `features/chat/column/ChatTranscript.vue`, and
+`useConversation.js` beside it loads the messages, older pages and the details of a record. A repair of how messages are
+drawn, loaded or scrolled is made there once.
+
+| Part | For |
+| --- | --- |
+| `ChatColumn.vue` | the open session: transcript, questions, queue and the message box. The session page, the two-column chat, Workspace, a node of the graph, Studio's talk, the phone and VS Code use it |
+| `SavedConversation.vue` | a session of the history, to read, on a desktop and on a phone |
+| `features/session/side/ConversationPeekSide.vue` | another conversation beside the chat |
+
+`features/chat/transcript/` holds which rows are mounted, following the end, the place of the reader and paging. A place
+that needs a row of its own form passes `draw(row, message, context)` instead of a switch. The message box of a session is
+`features/session/chat/ChatComposer.vue`.
+
 ## Where a file goes
 
 A file belongs to the feature whose subject it is about. `design/` takes what has no subject, `platform/` what every

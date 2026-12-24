@@ -1026,6 +1026,15 @@ def test_a_person_works_in_the_page(tmp_path, browser):
         shows_a_sticker(".kt-conversation-user-bubble.is-sticker")
         box.fill("")
 
+        # A look at the channel beside the chat reads it though it was not opened yet.
+        page.locator("[data-test=v2-dock-more]").click()
+        page.locator("[data-test=v2-more-channels]").click()
+        page.locator("[data-test=v2-channel-peek-plan]").click()
+        beside = page.locator("[data-test=v2-side-peek]")
+        beside.get_by_text("Good, thank you.").first.wait_for(timeout=SHOWN)
+        page.locator("[data-test=v2-side-close]:visible").click()
+        page.locator("[data-test=v2-window-close]:visible").click()
+
         # What waits leads to the creature that asks, not to the one looked at last.
         page.locator(f"[data-test='switch-{first}']").click()
         page.locator("[data-test=v2-tab-status]:visible").click()
@@ -1068,6 +1077,27 @@ def test_a_person_works_in_the_page(tmp_path, browser):
             in str(server.get(f"/api/sessions/{clerk_at}/system-prompt")),
             what="the new name in the clerk's prompt",
         )
+
+        # Ended, it is read in the history: its end first, and one button leads back there.
+        server.post(f"/api/sessions/active/{sid}/end", {})
+        [saved] = server.get("/api/sessions")["sessions"]
+        page = browser.new_page(viewport={"width": 1280, "height": 500}, locale="en-US")
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.goto(f"{server.url}/?open=history/{saved['name']}")
+        page.locator("button[title=Conversation]").click(timeout=SHOWN)
+        reader = page.locator("[data-test=saved-conversation]")
+        reader.get_by_role("tab", name=first).click(timeout=SHOWN)
+        view = reader.locator(".kt-transcript-viewport")
+        view.wait_for(timeout=SHOWN)
+        left = "one => one.scrollHeight - one.scrollTop - one.clientHeight"
+        wait_until_sync(lambda: view.evaluate(left) < 3, what="the end of it")
+        view.hover()
+        jump = reader.locator("[data-test=jump-to-latest]")
+        page.mouse.wheel(0, -600)
+        jump.click(timeout=SHOWN)
+        wait_until_sync(lambda: view.evaluate(left) < 3, what="the end again")
+        assert not reader.locator("textarea").count()
+        page.close()
     assert errors == []
 
 
