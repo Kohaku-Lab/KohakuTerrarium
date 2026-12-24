@@ -24,6 +24,7 @@ from kohakuterrarium.builtins.ktui.turns import (
     RESUME_TURNS,
     current_part,
     in_background,
+    is_open,
     part_beside,
     shown_branches,
     versions_at,
@@ -111,8 +112,7 @@ class MessageActions:
                     self.shell.refresh()
                     return
             await _fresh(entry.agent)
-            running = getattr(entry.agent, "processing", False)
-            self._redraw(entry, turns=2 * more, running=running)
+            self._redraw(entry, turns=2 * more, running=is_open(entry.agent))
         finally:
             self._loading.discard(cid)
 
@@ -120,9 +120,7 @@ class MessageActions:
         """Whether the creature's machine can be asked; says so when it is away."""
         away = absence_of(entry.creature)
         if away is not None:
-            self.shell.app.notify(
-                say("{machine} is away", machine=away.machine), "warning"
-            )
+            self.shell.app.notify(away.why, "warning")
         return away is None
 
     def _ready(self, entry: "Entry", msg: "Message") -> bool:
@@ -261,6 +259,7 @@ class MessageActions:
             view.reset(self.shell.chrome.chatting)
             beside = in_background(entry.agent, view.jobs)
             draw(view, part, running=running, background=beside)
+        entry.output.follow_machine()
         # What was used stays; what fills the context is that of the branch.
         if used.tokens_in or used.tokens_out:
             used.last_prompt = view.usage.last_prompt

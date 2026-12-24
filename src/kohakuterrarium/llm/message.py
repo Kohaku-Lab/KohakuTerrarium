@@ -17,6 +17,11 @@ ADDED_TOOLS_KEY = "_kt_added_tools"
 KT_CONTENT_KEY = "_kt_anthropic_content"
 
 
+def _ordered_like(fields: dict[str, Any], values: dict[str, Any]) -> dict[str, Any]:
+    """``values`` in the key order of ``fields``, whatever order a store gave them."""
+    return {key: values[key] for key in (*fields, *values) if key in values}
+
+
 def _part_wire(part: Any, fields: dict[str, Any]) -> dict[str, Any]:
     """Serialize typed fields together with persisted content-part extensions."""
     if not hasattr(part, "_persisted_fields"):
@@ -29,11 +34,13 @@ def _part_wire(part: Any, fields: dict[str, Any]) -> dict[str, Any]:
             for subkey, subvalue in value.items():
                 if subkey in nested or subvalue != initial.get(key, {}).get(subkey):
                     nested[subkey] = subvalue
-            if not nested:
+            if nested:
+                result[key] = _ordered_like(value, nested)
+            else:
                 result.pop(key)
         elif key in result or value != initial.get(key):
             result[key] = value
-    return result
+    return _ordered_like(fields, result)
 
 
 @dataclass
@@ -59,12 +66,15 @@ class FilePart:
     data_base64: str | None = None
     encoding: Literal["utf-8", "base64"] | None = None
     is_inline: bool = False
+    # What the model gets of it: its ``path`` on this machine and the ``parts``.
+    shown: dict[str, Any] | None = None
     type: Literal["file"] = "file"
 
     def to_dict(self) -> dict[str, Any]:
         return _part_wire(
             self,
             {
+                **({"shown": self.shown} if self.shown else {}),
                 "type": "file",
                 "file": {
                     "path": self.path,
@@ -148,6 +158,7 @@ def content_part_from_dict(data: dict[str, Any]) -> ContentPart | None:
             data_base64=file_data.get("data_base64"),
             encoding=file_data.get("encoding"),
             is_inline=bool(file_data.get("is_inline", False)),
+            shown=data.get("shown"),
         )
     else:
         return None

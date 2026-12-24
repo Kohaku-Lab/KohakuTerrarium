@@ -67,8 +67,9 @@ in the live tail; summarisation does not pause the controller.
 - `messages`: latest snapshots for fast resume, in shared segments
 - `subagents`: conversation snapshots for sub-agents
 - `jobs`: tool/subagent execution records
-- `history_blocks`: full-text index over events, built by the first search
-- (vector index, optional, when embeddings are built)
+
+The search index over events is a file of its own in `.kt-search` beside the session:
+the words, built by the first search, and vectors when embeddings are built.
 
 ### Compaction contract
 

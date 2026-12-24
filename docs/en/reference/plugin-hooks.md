@@ -250,7 +250,7 @@ OS-level sandbox or automatic containment of arbitrary custom tool code.
 | Hook | Signature | Fired when | Return semantics |
 |---|---|---|---|
 | `pre_subagent_run` | `async pre_subagent_run(task: str, **kwargs) -> str \| None` | Before a sub-agent is spawned and started. | `None` keeps the task; a returned string replaces it. May raise `PluginBlockError`. `kwargs` include `name`, `job_id`, `is_background`. |
-| `post_subagent_run` | `async post_subagent_run(result: Any, **kwargs) -> Any \| None` | After a sub-agent completes (its output is about to be delivered as a `subagent_output` event), or was cancelled: `result.cancelled` when the user did it, `result.interrupted` when the agent stopped. | `None` keeps the result; a returned value replaces it, except that of a cancelled one. `kwargs` include `name`, `job_id`. |
+| `post_subagent_run` | `async post_subagent_run(result: Any, **kwargs) -> Any \| None` | After a sub-agent completes (its result is about to reach the parent), or was cancelled: `result.cancelled` when the user did it, `result.interrupted` when the agent stopped. | `None` keeps the result; a returned value replaces it, except that of a cancelled one. `kwargs` include `name`, `job_id`. |
 
 ---
 
@@ -278,18 +278,27 @@ All callbacks are fire-and-forget. Their return value is ignored.
 to the system prompt that `prompt/aggregator.py` assembles:
 
 ```python
-priority: int       # lower = earlier
-name: str
-prompt_renderers: frozenset[str]   # renderer ids whose attach/detach changes the text
-def get_prompt_content(self, context: PluginContext) -> str | None: ...
-def presentation_contribution(self, context: PluginContext) -> str | None: ...
+from kohakuterrarium.modules.plugin.base import BasePlugin, PluginContext
+
+class HouseRules(BasePlugin):
+    name = "house_rules"
+    priority = 50                      # lower = earlier
+    prompt_renderers = frozenset()     # renderer ids whose attach/detach changes the text
+
+    def get_prompt_content(self, context: PluginContext) -> str | dict[str, str] | None:
+        return "Answer in short sentences."
+
+    def presentation_contribution(self, context: PluginContext) -> str | None:
+        return None
 ```
 
-- `get_prompt_content(context) -> str | None`: Return the text block to
+- `get_prompt_content(context) -> str | dict[str, str] | None`: Return the text block to
   insert, or `None` to contribute nothing. KT asks before each request of a
   creature; a text that differs from the one the model has is told beside the newest
   message, and the system prompt has it from its next build on. Return the same text
-  while nothing changed, and answer quickly: the hook is not async.
+  while nothing changed, and answer quickly: the hook is not async. A `dict` holds
+  several parts by name, each told alone when it changes; begin each with a heading of
+  its own.
 - `presentation_contribution(context) -> str | None`: Return this plugin's
   part of `## Presenting your answer`, or `None`.
 - `priority`: ordering key among plugin contributions.

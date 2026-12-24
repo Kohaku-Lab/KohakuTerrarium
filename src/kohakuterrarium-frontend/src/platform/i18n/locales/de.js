@@ -641,13 +641,14 @@ export default {
       ? "1 Fehler – vor dem Speichern beheben"
       : `${count} Fehler – vor dem Speichern beheben`,
 
-  "studio.picker.title": "Arbeitsbereich-Ordner wählen",
+  "studio.picker.title": "Ordner wählen",
   "studio.picker.up": "Nach oben",
   "studio.picker.open": "{name} öffnen",
   "studio.picker.roots": "Orte",
   "studio.picker.chooseRoot": "Wähle, wo du suchst",
   "studio.picker.allowedRoots": "Hier beginnen",
   "studio.picker.selectHighlighted": "Markierten Ordner wählen",
+  "studio.picker.use": "{name} verwenden",
   "studio.picker.loading": "Ordner werden geladen…",
   "studio.picker.noRoots": "Es gibt keinen Ordner, um zu beginnen.",
   "studio.picker.noSubdirs": "Hier sind keine Ordner.",
@@ -921,6 +922,20 @@ export default {
     "Kontext des Gesprächs leeren? Der Chatverlauf bleibt in der Sitzung erhalten.",
   "chat.attachmentTooLarge":
     "{name} ist {size} groß, mehr als die {limit}, die ein Anhang haben darf.",
+  "chat.given.picture": "Dieses Modell sieht keine Bilder: Es bekommt Name und Ort von {name}.",
+  "chat.given.sound":
+    "{name}: Die Kreatur bekommt Name und Ort; sie sieht oder hört den Inhalt nicht selbst.",
+  "chat.given.pages": "{name}: Aus einem langen PDF liest die Kreatur die Seiten, die sie braucht.",
+  "chat.given.rest": "{name}: Die Kreatur bekommt den Anfang und liest weiter, wo sie es braucht.",
+  "chat.given.content": "{name}: Die Kreatur bekommt Name und Ort und öffnet, was sie braucht.",
+  "chat.given.saved":
+    "{name}: zu groß für die Nachricht, wird im Ordner „attachments“ der Kreatur gespeichert; die Kreatur öffnet, was sie braucht.",
+  "chat.given.folder":
+    "{name} ist ein Ordner. Hänge die Dateien darin an oder schreibe seinen Pfad in die Nachricht.",
+  "chat.given.noRoom":
+    "{name} ist zu groß für einen Kanal. Gib die Datei einer Kreatur oder schreibe ihren Pfad in die Nachricht.",
+  "chat.given.notSaved":
+    "{name} konnte ohne Verbindung nicht gespeichert werden. Deine Nachricht ist noch da: Sende sie erneut, sobald die Verbindung steht.",
   "chat.attachmentNotImage": "{name} ist kein erkanntes Bild.",
   "chat.disconnected": "Verbindung getrennt – wird neu verbunden…",
   "chat.queueShowMore": "+{count} weitere warten",
@@ -942,9 +957,6 @@ export default {
     `${count} ${count === 1 ? "Werkzeugaufruf" : "Werkzeugaufrufe"}`,
   "chat.toolBatchExpand": "Werkzeugaufrufe ausklappen",
   "chat.toolBatchCollapse": "Werkzeugaufrufe einklappen",
-  "chat.cumulativeInputTokens": "Eingabe-Token insgesamt",
-  "chat.cachedInputTokens": "Eingabe-Token aus dem Cache",
-  "chat.cumulativeOutputTokens": "Ausgabe-Token insgesamt",
   "chat.contextTitle": "Kontext: {current} / {limit}",
 
   "chat.inlineUi.firstRows": "Die ersten {n} von {total} Zeilen",
@@ -1054,7 +1066,7 @@ export default {
     "Woher Modelle kommen: deine Abos und API-Schlüssel, und wie viel davon verbraucht ist.",
   "settings.desc.models": "Das Modell deiner Kreaturen und alle anderen zur Auswahl.",
   "settings.desc.mcp":
-    "MCP-Server geben Kreaturen weitere Werkzeuge, zum Beispiel deinen Kalender oder eine Datenbank. Ein neuer wirkt ab der nächsten Sitzung.",
+    "MCP-Server geben Kreaturen weitere Werkzeuge, zum Beispiel deinen Kalender oder eine Datenbank. Ein neuer wirkt ab der nächsten Nachricht.",
   "settings.desc.runtime":
     "Wann Kreaturen dich fragen, was sie von deinem Bildschirm wissen und wie groß ihre Teams werden dürfen.",
   "settings.desc.account": "Wer sich bei diesem KohakuTerrarium anmelden kann.",
@@ -1176,6 +1188,8 @@ export default {
   "shell.stats.storage": "Speicher",
   "shell.stats.savedSessions": "Gespeicherte Sitzungen",
   "shell.stats.sessionData": "Sitzungsdaten",
+  "shell.stats.oldFiles": "Alte Sitzungsdateien",
+  "shell.stats.searchIndexes": "Suchindizes",
   "shell.stats.generatedMedia": "Erzeugte Medien",
   "shell.stats.totalOnDisk": "Insgesamt belegt",
   "shell.stats.oldest": "Älteste",
@@ -1614,16 +1628,16 @@ export default {
   "lab.new.run": "{name} ausführen",
   "lab.studio.open": "{name} in Studio öffnen",
   "lab.studio.edit": "In Studio ändern",
-  "lab.new.mode.creature": "Aus einer Konfiguration",
+  "lab.new.mode.creature": "Eine Kreatur",
   "lab.new.mode.creature.hint": "Mit einer Kreatur beginnen; sie kann ihr eigenes Team aufbauen",
-  "lab.new.mode.terrarium": "Aus einem Rezept",
+  "lab.new.mode.terrarium": "Ein Team",
   "lab.new.mode.terrarium.hint": "Mit mehreren, bereits verbundenen Kreaturen beginnen",
   "lab.new.name": "Name",
   "lab.new.reroll": "Anderer Zufallsname",
   "lab.new.pwd": "Arbeitsordner",
   "lab.new.browse": "Durchsuchen…",
-  "lab.new.config": "Kreatur-Konfiguration",
-  "lab.new.recipe": "Rezept",
+  "lab.new.config": "Kreatur",
+  "lab.new.recipe": "Team",
   "lab.new.localConfig": "Oder ein lokaler Konfigurationsordner oder @package-Pfad",
   "lab.new.localRecipe": "Oder ein lokaler Rezeptordner oder @package-Pfad",
   "lab.new.openAfter": "Danach öffnen",
@@ -1688,14 +1702,15 @@ export default {
       : `${n} Sitzungen konnten nicht wiederhergestellt werden`,
   "lab.restore.killed": ({ n }) =>
     n === 1
-      ? "1 Hintergrundjob wurde durch den Neustart beendet; die Kreatur weiß Bescheid"
-      : `${n} Hintergrundjobs wurden durch den Neustart beendet; die Kreaturen wissen Bescheid`,
+      ? "Der Neustart hat 1 Arbeit abgebrochen; die Kreatur weiß Bescheid"
+      : `Der Neustart hat ${n} Arbeiten abgebrochen; die Kreaturen wissen Bescheid`,
   "lab.restore.retry": "Erneut versuchen",
   "lab.restore.dismiss": "Ausblenden",
   "lab.restore.retried": "Sitzung wiederhergestellt",
   "lab.title": "Labor",
   "lab.running": "Aktiv",
   "lab.recent": "Zuletzt",
+  "lab.recentPanel.allRunning": "Alle laufen gerade und stehen links.",
   "lab.nothingRunning": "Nichts läuft",
   "lab.count.workingWord": "bei der Arbeit",
   "lab.count.creatures": ({ n }) => (n === 1 ? "1 Kreatur" : `${n} Kreaturen`),
@@ -1727,6 +1742,5 @@ export default {
   "studioApp.nav.creatures": "Kreaturen",
   "studioApp.nav.modules": "Module",
   "studioApp.nav.noCreatures": "Noch keine Kreaturen.",
-  "studioApp.nav.noModules": "Noch keine Module.",
   "studioApp.nav.terrariums": "Terrarien",
 }

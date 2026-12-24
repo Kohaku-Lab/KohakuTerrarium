@@ -10,6 +10,7 @@ import { useLocaleStore } from "@/platform/i18n/locale"
 import { getRuntimeScope } from "@/platform/scope/runtimeScope"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { useSessionRenameStore } from "@/features/shell/store/sessionRename"
+import { fromSidebar } from "@/features/shell/store/sidebarStart"
 import { sessionAPI } from "@/platform/api/api"
 import { translate } from "@/platform/i18n/i18n"
 import { projectMoveMessage } from "@/features/shell/store/projectMove"
@@ -22,6 +23,8 @@ const RUNNING_AFTER_MS = 400
 export const useConversationsStore = defineStore("conversations", {
   state: () => ({
     rows: [],
+    // Stands for the server's list these rows are; empty when they are not just that.
+    _mark: "",
     loading: false,
     // Whether this server has been asked once, with or without an answer.
     asked: false,
@@ -77,8 +80,11 @@ export const useConversationsStore = defineStore("conversations", {
   },
 
   actions: {
-    /** Read the open conversations; resolves to `false` when the rows were not replaced. */
-    fetchAll({ force = false } = {}) {
+    /**
+     * Read what changed of the open conversations; resolves to `false` when the rows were
+     * not brought up to date. `told`: the change feed has said that something did.
+     */
+    fetchAll({ force = false, told = false } = {}) {
       this._syncHostScope()
       if (this._workspaceMove) return Promise.resolve(false)
       if (this._queuedFetch) return this._queuedFetch
@@ -87,10 +93,10 @@ export const useConversationsStore = defineStore("conversations", {
         if (this.runningKnown) void this._fetchRunning()
         return force ? this._queueFetch() : this._inflightFetch
       }
-      return this._startFetch()
+      return this._startFetch({ told })
     },
 
-    _startFetch() {
+    _startFetch({ told = false } = {}) {
       const generation = this._fetchGeneration
       const hostScope = this._hostScope
       const renameGeneration = useSessionRenameStore().generation
@@ -99,13 +105,15 @@ export const useConversationsStore = defineStore("conversations", {
 
       const task = (async () => {
         try {
-          const conversations = await sessionAPI.listOpen()
+          const ask = () =>
+            sessionAPI.listOpen({ since: this._mark, ...(told ? { told: true } : {}) })
+          const news = await (this.asked ? ask() : fromSidebar("open", ask))
           if (
             !this._ownsFetch(task, generation, hostScope) ||
             renameGeneration !== useSessionRenameStore().generation
           )
             return false
-          this.rows = conversations.map((row) => mapConversation(row, hostScope))
+          this._take(news, hostScope)
           this.runningKnown = true
           for (const { runtime_id, saved_name } of this.liveRows)
             useTabsStore().updateSurfaceMeta(runtime_id, { saved_name })
@@ -129,6 +137,21 @@ export const useConversationsStore = defineStore("conversations", {
 
       this._inflightFetch = task
       return task
+    },
+
+    /** Put in what the server says is different; a row that is not stays the same object. */
+    _take(news, hostScope) {
+      const list = Array.isArray(news) ? { mark: "", whole: true, rows: news, gone: [] } : news
+      const { mark, whole, rows, gone } = list
+      this._mark = mark
+      if (!whole && !rows.length && !gone.length) return
+      const fresh = rows.map((row) => mapConversation(row, hostScope))
+      const left = new Set([...gone, ...rows.map((row) => row.id)])
+      const kept = whole ? [] : this.rows.filter((row) => !left.has(row.id))
+      const at = (row) => row.last_active || ""
+      this.rows = [...fresh, ...kept].sort(
+        (a, b) => (at(a) < at(b)) - (at(a) > at(b)) || b.is_live - a.is_live,
+      )
     },
 
     /** Until the first list is there: read the sessions that run, which needs no wait. */
@@ -203,7 +226,9 @@ export const useConversationsStore = defineStore("conversations", {
       return hostScope
     },
 
+    /** After a change made here: the next answer has every row again. */
     _invalidateListFetches() {
+      this._mark = ""
       this._fetchGeneration++
       this._inflightFetch = null
       this._queuedFetch = null
@@ -377,7 +402,7 @@ export const useConversationsStore = defineStore("conversations", {
       this._pollInterval = createChangePoller(
         "open_sessions",
         // A read that somebody else began may be older than the change.
-        () => this.fetchAll({ force: true }),
+        ({ told }) => this.fetchAll({ force: true, told }),
         POLL_INTERVAL_MS,
         { immediate: true },
       )
@@ -432,6 +457,7 @@ function mapConversation(data, hostScope) {
     waiting: data.waiting || [],
     asks: data.asks || [],
     questions: data.questions || [],
+    stopped_drives: data.stopped_drives || [],
     pwd_change_pending: Boolean(data.pwd_change_pending),
     pwd_change_error: data.pwd_change_error || null,
     _receivedAt: Date.now(),

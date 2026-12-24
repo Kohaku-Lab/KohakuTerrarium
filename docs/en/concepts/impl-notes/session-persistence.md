@@ -50,16 +50,17 @@ with tables:
   Team notes are one `team_note:<name>` row each, with the ids of the changes
   each came after, so that two graphs can be joined in either order.
 - `channels`: channel message history.
-- `subagents`: conversation snapshots for spawned sub-agents, saved
-  before destruction.
+- `subagents`: the conversation of each sub-agent, saved when it starts, at most
+  every 15 seconds while it runs, and when it ends.
 - `jobs`: tool/subagent execution records (status, args, result).
 - `meta`: session metadata, config path, run identifiers.
-- `history_blocks`: SQLite FTS5 index over events (keyword search).
-- `history_vectors`: vectors of the same blocks (optional).
-- `memory_state`: how far both have been built.
-  A running session and `kt embedding` keep these three tables here. A search of a
-  saved session writes to `.kt-search/<session>.kohakutr.search` beside it instead,
-  and uses the vectors of the session file again.
+- `.kt-search/<session>.kohakutr.search`, a file of its own beside the session: the
+  search index, for a running session and a saved one, and the same one after a
+  session goes on in a newer format. The session file is only read for it.
+  - `history_blocks`: SQLite FTS5 index over events (keyword search).
+  - `history_vectors`: vectors of the same blocks (optional), and the model that
+    made them.
+  - `memory_state`: how far both have been built.
 - `*.artifacts/` sibling directory: binary outputs such as generated
   images, stored next to the `.kohakutr` file rather than inside SQLite.
 
@@ -111,10 +112,11 @@ not the history.
 
 SQLite writes every page a commit touches as a whole, so what a session writes
 depends on the number of commits and the size of a page. Session files have
-pages of 4 KB, and events that come close together share one commit:
+pages of 1 KB, and what comes close together shares one commit:
 
-- A user message, a tool result and the end of a turn are on disk when they are
-  recorded, together with everything recorded before them.
+- A message from the user or another creature, an answer to a question, a
+  version of a pearl, a tool result, the end of a turn and the stop of a creature
+  are on disk when they are recorded, together with everything recorded before them.
 - Any other event follows within 0.1 seconds.
 - Text that is still streaming is kept every 0.8 seconds or 512 characters. A
   long text is kept in pieces, so only its end is written again.
@@ -183,11 +185,10 @@ Indexing runs in short steps. Each step commits its rows and then its progress;
 rows past the committed progress are not searched and are written again after an
 interruption. Vectors have their own progress, so keywords never wait for a model.
 
-A file with the former tables (`memory_fts`, `memory_vec_<n>d`) opens as usual.
-The first search builds the new index from the events and then removes the former
-one in the background. Its vectors are used again when the same model made them.
-The pages of its texts are used for new data. The vector extension keeps the
-chunks of deleted vectors, so their space, and a smaller file, come only with
+A session file with an index in it (`memory_fts`, `memory_vec_<n>d`) opens as usual.
+The first search builds the index beside it from the events. The vectors in the file
+are used again when the same model made them, and nothing in the file is removed. A
+file converted to a newer format takes over the vectors, without the texts. A smaller session file comes only with
 `kt history rebuild`.
 
 ### Agent-side RAG

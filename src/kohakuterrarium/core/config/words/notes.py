@@ -64,6 +64,13 @@ WORDS: dict[str, tuple[str, ...]] = {
         "`name`이 '{name}'인 트리거가 여러 개입니다. 마지막 것만 작동하니 서로 다른 이름을 붙이세요",
         "Mehrere Trigger haben den `name` '{name}'; nur der letzte läuft, gib jedem einen eigenen",
     ),
+    "There is no look '{look}', so the creature gets one at random": (
+        "沒有「{look}」這個形象，所以生物的形象會隨機決定",
+        "没有“{look}”这个形象，所以生物的形象会随机决定",
+        "「{look}」という見た目はないため、クリーチャーの見た目はランダムに決まります",
+        "'{look}'(이)라는 모습은 없어서 크리처의 모습이 무작위로 정해집니다",
+        "Das Aussehen „{look}“ gibt es nicht, deshalb bekommt die Kreatur ein zufälliges",
+    ),
     "`mcp_servers` is not a list, so it adds no server": (
         "`mcp_servers` 不是清單，所以沒有加入任何伺服器",
         "`mcp_servers` 不是列表，所以没有加入任何服务器",
@@ -84,6 +91,20 @@ WORDS: dict[str, tuple[str, ...]] = {
         "組み込みのサブエージェント「{name}」はないため飛ばしました。ほかの設定は読み込まれます。kt-biome を更新するか、この項目を消してください。小さな調べものには explore や critic を、大きな仕事にはグラフのクリーチャーを使います。",
         "내장 하위 에이전트 '{name}'이(가) 없어 건너뛰었습니다. 나머지 설정은 그대로 불러옵니다. kt-biome을 업데이트하거나 이 항목을 지우세요. 작은 조사에는 explore나 critic을, 큰 일에는 그래프의 크리처를 쓰세요.",
         "Den eingebauten Sub-Agenten '{name}' gibt es nicht, er wird übersprungen; der Rest wird geladen. Aktualisiere kt-biome oder entferne den Eintrag; für kleine Prüfungen gibt es explore und critic, für größere Arbeit Kreaturen im Graphen.",
+    ),
+    "`{name}` no longer exists and is left out": (
+        "`{name}` 已經沒有了，會略過",
+        "`{name}` 已经没有了，会略过",
+        "`{name}` はなくなったため、読み込みません",
+        "`{name}`은(는) 이제 없으므로 건너뜁니다",
+        "`{name}` gibt es nicht mehr; es wird weggelassen",
+    ),
+    "`{name}` no longer exists and is left out; add `ask` if the creature should ask the user": (
+        "`{name}` 已經沒有了，會略過；要讓生物能問使用者，請加上 `ask`",
+        "`{name}` 已经没有了，会略过；要让生物能问用户，请加上 `ask`",
+        "`{name}` はなくなったため、読み込みません。生物がユーザーに質問できるようにするには `ask` を加えてください",
+        "`{name}`은(는) 이제 없으므로 건너뜁니다. 생물이 사용자에게 물어볼 수 있게 하려면 `ask`를 추가하세요",
+        "`{name}` gibt es nicht mehr; es wird weggelassen. Ergänze `ask`, wenn die Kreatur den Nutzer fragen können soll",
     ),
     "Sub-agent '{name}' sets interactive, which has no effect: it runs as a normal sub-agent. Remove interactive and context_mode from its config.": (
         "子代理「{name}」設了 interactive，但沒有作用：它就是一般的子代理。請從設定移除 interactive 和 context_mode。",

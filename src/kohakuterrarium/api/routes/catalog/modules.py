@@ -216,10 +216,17 @@ async def check(
         raise HTTPException(400, detail={"code": "invalid_name", "message": str(e)})
 
 
+def _open_try(body: TryBody, paths: HostPaths = Depends(get_host_paths)) -> TryBody:
+    """What to try; 403 for a folder that is closed to the caller."""
+    if body.pwd:
+        paths.check(body.pwd, "write")
+    return body
+
+
 @router.post("/tools/{name}/try")
 async def try_one(
     name: str,
-    body: TryBody,
+    body: TryBody = Depends(_open_try),
     ws: Workspace = Depends(get_workspace_to_read),
     limits: Limits | None = Depends(caller_limits),
 ) -> dict:

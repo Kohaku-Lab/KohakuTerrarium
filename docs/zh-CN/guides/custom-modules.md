@@ -77,6 +77,8 @@ tools:
     class: MyTool
 ```
 
+`class` 也可以写上面有 `@kohakuterrarium.tool` 的函数（适合没有选项的工具），或模块里已经做好的对象，例如 `MY_TOOL = MyTool(limit=3)`。每只生物会得到自己的一份。插件、触发器、输入、输出和命令也一样，写在这里或 `kohaku.yaml` 都行。见 [`@kt.tool`](../reference/python.md#kttool--functiontool)。
+
 工具运行模式（以 `BaseTool.execution_mode` 设置）：
 
 - **direct** (默认)：在同一轮 await，结果变成 `tool_complete` 事件。
@@ -455,9 +457,12 @@ class MyChat(ChatApp):
 `ChatRefused` 也可以用用户的语言说话：`key` 指到 `errors_i18n` 里的句子（先按语言，再按 key），`{名称}` 换成 `values` 里的值；没有那个语言或 key 时，页面显示英文的那一句。
 
 ```python
-errors_i18n = {"zh-CN": {"token": "不认得这个 token。[在这里]({page})再复制一次。"}}
+class MyChat(ChatApp):
+    errors_i18n = {"zh-CN": {"token": "不认得这个 token。[在这里]({page})再复制一次。"}}
 
-raise ChatRefused("The token is wrong.", "Copy it again.", key="token", values={"page": PAGE})
+    async def check(self):
+        page = "https://chat.example.com/bots"
+        raise ChatRefused("The token is wrong.", "Copy it again.", key="token", values={"page": page})
 ```
 
 - `receive()` 建立连接并产出消息。每次新连接后先产出 `Connected()`，KT 会用 `history()`
@@ -490,7 +495,10 @@ raise ChatRefused("The token is wrong.", "Copy it again.", key="token", values={
 from kohakuterrarium.modules.chat_app import ChatSymbol, replace_tokens
 
 wave = ChatSymbol(":wave:", key="emoji/7", ref={"url": "https://chat.example.com/e/7"})
-ChatMessage(..., text="hi :wave:", symbols=(wave,))
+ChatMessage(
+    id="8", place="garden", author_id="u1", author="Eve",
+    text="hi :wave:", at=time.time(), symbols=(wave,),
+)
 ```
 
 - `picture(symbol)` 只从该应用自己的服务器读取。没有写的话 KT 会调用 `fetch()`。
@@ -589,7 +597,7 @@ subagents:
           tool_call_budget: [75, 100]
 ```
 
-子代理里面要跑的是别的框架或你自己写的 Agent 时，就继承 `SubAgent` 实现 `async run(input_text) -> SubAgentResult`。见 [子代理](../concepts/modules/sub-agent.md)。
+要把工作交给别的框架或你自己写的 Agent 时，写一个执行它的工具，或把它加成[外部生物](external-creatures.md)。见 [子代理](../concepts/modules/sub-agent.md)。
 
 ## 打包自定义模块
 

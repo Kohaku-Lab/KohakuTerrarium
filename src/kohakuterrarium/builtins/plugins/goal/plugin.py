@@ -9,6 +9,7 @@ from typing import Any
 
 from kohakuterrarium.builtins.command_words import Say
 from kohakuterrarium.builtins.command_words.drive import last_change
+from kohakuterrarium.core.tools.gate import all_put_aside
 from kohakuterrarium.modules.plugin.base import BasePlugin, PluginContext
 from kohakuterrarium.modules.user_command.base import (
     BaseUserCommand,
@@ -38,6 +39,7 @@ from kohakuterrarium.terrarium.drive.goal import (
 from kohakuterrarium.terrarium.drive.models import ActorRef, DriveStatus
 from kohakuterrarium.terrarium.drive.requests import CreateDriveRequest
 from kohakuterrarium.terrarium.drive.status_change import change_to_dict
+from kohakuterrarium.terrarium.drive.tools.self_service import SELF_SERVICE_TOOL_NAMES
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 
 # Current objectives arrive through Drive events, so the static prompt only
@@ -67,6 +69,8 @@ class GoalPlugin(BasePlugin):
         return {"goal": GoalCommand()}
 
     def get_prompt_content(self, context: PluginContext) -> str | None:
+        if all_put_aside(context.host_agent, SELF_SERVICE_TOOL_NAMES):
+            return None
         return _PLUGIN_PROMPT
 
 

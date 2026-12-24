@@ -1,13 +1,15 @@
-"""Rows of a session file kept in memory while the file cannot be written."""
+"""Rows of a session file kept in memory until they are committed."""
 
 import threading
 import time
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Mapping
+from contextlib import contextmanager
+from dataclasses import dataclass
 from itertools import islice
 from typing import Any, Protocol
 
 from kohakuterrarium.session.vault.handles import let_go
-from kohakuterrarium.session.vault.lenient import cannot_write, is_busy
+from kohakuterrarium.session.vault.lenient import is_busy
 from kohakuterrarium.session.vault.unopened import UnopenedTable
 from kohakuterrarium.utils.clock import elapsed
 from kohakuterrarium.utils.file.computer import (
@@ -26,7 +28,7 @@ logger = get_logger(__name__)
 RETRY_SECONDS = 1.0
 # Bytes of rows one table keeps in memory.
 KEPT_BYTES = 256 << 20
-# A direct write looks this seldom whether the file is still there.
+# Writes that wait look this seldom whether the file is still there.
 _LOOK_SECONDS = 1.0
 # How long after the tables were opened anew they may be again.
 _ANEW_SECONDS = 10.0
@@ -36,9 +38,20 @@ _NOT_NOW = frozenset({FULL, HELD})
 _NOT_AT_ALL = frozenset({READ_ONLY, DENIED})
 # What a table keeps itself; every other attribute is that of the KVault table.
 _OWN = frozenset(
-    {"raw", "name", "dirty", "_writes", "_buffers", "_cached", "_gone"}
+    {"raw", "name", "dirty", "leads", "_writes", "_buffers", "_groups", "_gone"}
     | {"_waiting", "_rows"}
 )
+# How the writes of a thread are committed; without one of these each at once.
+_SOON = "soon"
+_AS_ONE = "as one"
+
+
+@dataclass(frozen=True, slots=True)
+class Waiting:
+    """What is in memory only of one table: its rows, and the keys deleted there."""
+
+    rows: dict[bytes, Any]
+    gone: list[bytes]
 
 
 class ReopenedFile(Protocol):
@@ -57,15 +70,28 @@ class ReopenedFile(Protocol):
         """Every table is open again."""
 
 
-class HeldWrites:
-    """Whether the tables of one file are written directly or wait in memory.
+class Gate(Protocol):
+    """What decides when rows that may wait are committed."""
 
-    The first write that fails makes every table keep its rows, so that nothing
-    else waits for the file. All of them are written, in the order the tables were
-    added, as soon as an attempt succeeds; one is made every ``RETRY_SECONDS``. Tables
-    that stay dead at a ``file`` that was away and is back are opened anew.
-    ``told`` hears of each failed attempt, and of None once everything is written.
-    It is called on any thread.
+    # Whether it commits by itself after a time.
+    timed: bool
+
+    def wait(self) -> None:
+        """Commit what is in memory with what follows, or once its time is over."""
+
+    def commit_or_hold(self) -> None:
+        """Commit what is in memory now, or leave it when the file refuses."""
+
+
+class HeldWrites:
+    """When the rows of one file's tables are committed, and what waits meanwhile.
+
+    A write goes to memory first. It is committed at once, with all that waits, unless
+    its thread writes ``soon`` or ``as_one``. Tables are written in the order they were
+    added. When a write fails everything stays in memory and is tried again every
+    ``RETRY_SECONDS``; tables that stay dead at a ``file`` that was away and is back are
+    opened anew. ``told`` hears of each failed attempt, and of None once everything is
+    written. It is called on any thread.
     """
 
     def __init__(
@@ -91,16 +117,85 @@ class HeldWrites:
         self._tables: list[HeldTable] = []
         self._timer: threading.Timer | None = None
         self._closed = False
-        # Why rows wait in memory; None while they are written directly.
+        self._scope = threading.local()
+        self.gate: Gate | None = None
+        # Why rows cannot be written; None while they can.
         self.failure: Exception | None = None
         # When the first of these rows began to wait (time.time()).
         self.since: float | None = None
 
-    def table(self, raw: Any, name: str = "", *, buffers: bool = False) -> "HeldTable":
-        """``raw`` as a table of this file; one that ``buffers`` always waits for a commit."""
-        table = HeldTable(raw, self, name, buffers=buffers)
+    def table(
+        self, raw: Any, name: str = "", *, buffers: bool = False, leads: bool = False
+    ) -> "HeldTable":
+        """``raw`` as a table of this file.
+
+        One that ``buffers`` never commits by itself. The tables after one that
+        ``leads`` are not written while it cannot be.
+        """
+        table = HeldTable(raw, self, name, buffers=buffers, leads=leads or buffers)
         self._tables.append(table)
         return table
+
+    @contextmanager
+    def _committing(self, how: str | None) -> Iterator[None]:
+        before = getattr(self._scope, "how", None)
+        if before is None and how is not None:
+            self._look_first()
+        self._scope.how = how
+        try:
+            yield
+        finally:
+            self._scope.how = before
+
+    @contextmanager
+    def soon(self) -> Iterator[None]:
+        """What this thread writes inside may wait for the gate's time."""
+        with self._committing(getattr(self._scope, "how", None) or _SOON):
+            yield
+
+    @contextmanager
+    def as_one(self) -> Iterator[None]:
+        """What this thread writes inside is committed together at the end."""
+        outer = self.holding
+        try:
+            with self._committing(_SOON if outer else _AS_ONE):
+                yield
+        finally:
+            if not outer:
+                self.commit_or_hold()
+
+    @contextmanager
+    def at_once(self) -> Iterator[None]:
+        """What this thread writes inside is committed as it is written."""
+        with self._committing(None):
+            yield
+
+    @property
+    def holding(self) -> bool:
+        """Whether what this thread writes now is committed later."""
+        how = getattr(self._scope, "how", None)
+        return how == _AS_ONE or (
+            how == _SOON and self.gate is not None and self.gate.timed
+        )
+
+    def wrote(self) -> None:
+        """Have the rows just put into memory committed, now or later."""
+        if self.failure is not None:
+            return
+        if not self.holding:
+            self.commit_or_hold()
+        elif self.gate is not None:
+            self.gate.wait()
+
+    def commit_or_hold(self) -> None:
+        """Commit what is in memory now, or leave it there when the file refuses."""
+        if self.gate is not None:
+            self.gate.commit_or_hold()
+        elif self.failure is None:
+            try:
+                self.commit()
+            except Exception as error:
+                logger.debug("Session rows wait", error=str(error))
 
     def begin(self, error: Exception) -> None:
         """Keep rows in memory from now on, for ``error``."""
@@ -112,19 +207,18 @@ class HeldWrites:
             self._arm()
         self._told(error)
 
-    def keep(self, act: Callable[[], None]) -> bool:
-        """Run ``act`` on rows in memory; False when the file is written directly."""
-        with self._lock:
-            if self.failure is None:
-                return False
-            act()
-            return True
+    def quiet(self) -> threading.RLock:
+        """Held while rows in memory change, except those of a table that buffers."""
+        return self._lock
 
-    def look(self, *, now: bool = False) -> None:
+    def keep(self, act: Callable[[], None]) -> None:
+        """Run ``act`` on rows in memory, one caller at a time."""
+        with self._lock:
+            act()
+
+    def look(self) -> None:
         """Raise when the file is not there, which SQLite finds out only slowly."""
         if self._file is None:
-            return
-        if not now and elapsed() - self._looked < _LOOK_SECONDS:
             return
         self._looked = elapsed()
         self.away = None
@@ -133,12 +227,20 @@ class HeldWrites:
             self.away = file_gone(self._file.path)
             raise self.away
 
+    def _look_first(self) -> None:
+        """Keep rows from now on when the file went away since somebody looked last."""
+        if self.failure is None and elapsed() - self._looked >= _LOOK_SECONDS:
+            try:
+                self.look()
+            except Exception as error:
+                self.begin(error)
+
     def commit(self) -> None:
         """Write everything that waits; a failure propagates."""
         with self._attempt:
             failed = self.failure is not None
             try:
-                self.look(now=True)
+                self.look()
                 self._write_or_open_anew()
             except Exception as error:
                 self.begin(error)
@@ -208,8 +310,8 @@ class HeldWrites:
                 try:
                     table.write()
                 except Exception as error:
-                    # What others refer to comes first, and a locked file is so for all.
-                    if table.buffers or is_busy(error):
+                    # A locked file is so for all.
+                    if table.leads or is_busy(error):
                         raise
                     problem = problem or error
             if problem is not None:
@@ -219,8 +321,6 @@ class HeldWrites:
                     return
                 if any(table.dirty for table in self._tables):
                     continue
-                for table in self._tables:
-                    table.direct()
                 self.failure = self.since = None
                 self._disarm()
                 return
@@ -234,9 +334,41 @@ class HeldWrites:
             # Whoever makes the last attempt has the tables until it is over.
             pass
 
+    def left(self) -> dict[str, Waiting]:
+        """What still waits of each table, once no further attempts are made."""
+        self.close()
+        if self.failure is None:
+            return {}
+        waiting = {table.name: table.left() for table in self._tables}
+        return {name: one for name, one in waiting.items() if one.rows or one.gone}
+
+    def let_go(self) -> None:
+        """Release the tables without another attempt to write what waits."""
+        for table in self._tables:
+            let_go(table.stand_aside())
+
+    def goes_with(self, waiting: Mapping[str, Waiting]) -> bool:
+        """Whether no other event took the place of one that waited."""
+        for table in self._tables:
+            if table.buffers and table.name in waiting:
+                rows = waiting[table.name].rows
+                there = table.get_many(list(rows))
+                if any(map(_differ, there, rows.values())):
+                    return False
+        return True
+
+    def put_back(self, waiting: Mapping[str, Waiting]) -> None:
+        """Write what :meth:`left` gave; a failure propagates and leaves it waiting."""
+        with self._committing(_AS_ONE):
+            for table in self._tables:
+                if (one := waiting.get(table.name)) is not None:
+                    table.put_back(one)
+        self.commit()
+
     def end(self) -> None:
         """Close for good, before the tables are released."""
         self.close()
+        self.gate = None
         # The frames of the error hold the connection of its table.
         self.failure = None
 
@@ -270,51 +402,55 @@ class HeldWrites:
             self._attempt.release()
 
 
+def _differ(there: Any, waited: Any) -> bool:
+    """Whether both are events, and not the same one."""
+    if not isinstance(there, dict) or not isinstance(waited, dict):
+        return False
+    return any(there.get(key) != waited.get(key) for key in ("event_id", "type"))
+
+
 def _key(key: Any) -> bytes:
     return key.encode() if isinstance(key, str) else bytes(key)
 
 
 class HeldTable:
-    """A KVault table whose writes wait in memory while its file cannot be written.
+    """A KVault table whose writes wait in memory until ``HeldWrites`` commits them.
 
     Reads through this table see what waits. Rows written together are committed
     together.
     """
 
-    def __init__(self, raw: Any, writes: HeldWrites, name: str, *, buffers: bool):
+    def __init__(
+        self, raw: Any, writes: HeldWrites, name: str, *, buffers: bool, leads: bool
+    ) -> None:
         self.raw = raw
         self.name = name
+        self.leads = leads
+        # Whether rows wait here; a table that buffers says so only after a failure.
         self.dirty = False
         self._writes = writes
         self._buffers = buffers
-        # Whether puts go to memory.
-        self._cached = False
+        # How many groups of rows were put into memory.
+        self._groups = 0
         # Keys deleted in memory only.
         self._gone: set[bytes] = set()
         # Keys whose rows are in memory only.
         self._waiting: set[bytes] = set()
         self._rows = threading.Lock()
-        if buffers:
-            self._keep_rows()
+        raw.enable_cache(cap_bytes=KEPT_BYTES, flush_threshold=KEPT_BYTES)
 
     def __getattr__(self, name: str) -> Any:
         return getattr(self.raw, name)
+
+    @property
+    def buffers(self) -> bool:
+        return self._buffers
 
     def __setattr__(self, name: str, value: Any) -> None:
         if name in _OWN or hasattr(type(self), name):
             object.__setattr__(self, name, value)
         else:
             setattr(self.raw, name, value)
-
-    @property
-    def buffers(self) -> bool:
-        """Whether rows always wait for a commit."""
-        return self._buffers
-
-    def _keep_rows(self) -> None:
-        if not self._cached:
-            self.raw.enable_cache(cap_bytes=KEPT_BYTES, flush_threshold=KEPT_BYTES)
-            self._cached = True
 
     # Writing
 
@@ -324,19 +460,16 @@ class HeldTable:
     def put(self, key: Any, value: Any) -> None:
         if isinstance(value, (bytearray, memoryview)):
             value = bytes(value)
-        if not self._buffers:
-            # A batch waits once for a busy file, a single put of KVault four times.
-            self.put_many([(key, value)])
-            return
-        while not self._writes.keep(lambda: self._put([(key, value)])):
+        if self._buffers:
             with self._rows:
                 if self._writes.failure is None:
                     self.raw.put(key, value)
                     self._waiting.add(_key(key))
                     return
+        self.put_many([(key, value)])
 
     def put_many(self, items: list | tuple) -> None:
-        self._apply(lambda: self.raw.put_many(items), lambda: self._put(items))
+        self._change(lambda: self._put(items))
 
     def update(self, other: Any = (), **kwargs: Any) -> None:
         self.put_many(list(dict(other, **kwargs).items()))
@@ -344,27 +477,21 @@ class HeldTable:
     def delete(self, key: Any) -> bool:
         found = key in self
         if found:
-            self._apply(lambda: self.raw.delete(key), lambda: self._delete(key))
+            self._change(lambda: self._delete(key))
         return found
 
     def __delitem__(self, key: Any) -> None:
         if not self.delete(key):
             raise KeyError(key)
 
-    def _apply(self, direct: Callable[[], Any], held: Callable[[], None]) -> None:
-        while not self._writes.keep(held):
-            try:
-                self._writes.look()
-                direct()
-                return
-            except Exception as error:
-                if not cannot_write(error):
-                    raise
-                self._writes.begin(error)
+    def _change(self, change: Callable[[], None]) -> None:
+        self._writes.keep(change)
+        if not self._buffers:
+            self._writes.wrote()
 
     def _put(self, items: list | tuple) -> None:
-        self._keep_rows()
         self.dirty = True
+        self._groups += 1
         with self._rows, self.raw.lock_cache():
             for key, value in items:
                 self.raw.put(key, value)
@@ -385,25 +512,35 @@ class HeldTable:
         """Commit what waits; a failure propagates and leaves it waiting."""
         if not self.dirty and not self._buffers:
             return
-        gone = list(self._gone)
-        self.dirty = False
         try:
-            self._flush_rows()
-            for key in gone:
+            self._flush()
+            for key in list(self._gone):
                 self._writes.keep(lambda key=key: self._delete_now(key))
         except BaseException:
             self.dirty = True
             raise
 
-    def _flush_rows(self) -> int:
-        with self._rows:
+    def _flush(self) -> None:
+        while True:
+            waiting, groups = self._begin_flush()
+            try:
+                # The vault commits nothing while another thread puts a group together.
+                if self.raw.flush_cache() or groups == self._groups:
+                    return
+            except BaseException:
+                self._still_wait(waiting)
+                raise
+            self._still_wait(waiting)
+
+    def _begin_flush(self) -> tuple[set[bytes], int]:
+        with self._writes.quiet(), self._rows:
+            self.dirty = False
             waiting, self._waiting = self._waiting, set()
-        try:
-            return self.raw.flush_cache()
-        except BaseException:
-            with self._rows:
-                self._waiting |= waiting
-            raise
+            return waiting, self._groups
+
+    def _still_wait(self, waiting: set[bytes]) -> None:
+        with self._rows:
+            self._waiting |= waiting
 
     def stand_aside(self) -> Any:
         """Give the table away to be closed; the rows that wait stay readable here."""
@@ -424,11 +561,27 @@ class HeldTable:
                 # One that was put while the last flush went on is in the file.
                 logger.warning("Row not in memory", table=self.name, error=str(error))
 
+    def left(self) -> Waiting:
+        """What is in memory only; the file is not asked."""
+        aside = isinstance(self.raw, UnopenedTable)
+        rows = self.raw.rows if aside else dict(self._read_waiting())
+        kept = {key: value for key, value in rows.items() if key not in self._gone}
+        return Waiting(kept, list(self._gone))
+
+    def put_back(self, waiting: Waiting) -> None:
+        """Take what another handle of the file had in memory only."""
+        if self._buffers:
+            for key, value in waiting.rows.items():
+                self.put(key, value)
+        elif waiting.rows:
+            self.put_many(list(waiting.rows.items()))
+        for key in waiting.gone:
+            self.delete(key)
+
     def open_again(self, raw: Any) -> None:
         """Go on with ``raw``, a newly opened table, and what waits."""
-        aside, self._cached = self.raw, False
+        aside = self.raw
         raw.enable_cache(cap_bytes=KEPT_BYTES, flush_threshold=KEPT_BYTES)
-        self._cached = True
         for key, value in aside.rows.items():
             raw.put(key, value)
         self._waiting = set(aside.rows)
@@ -436,24 +589,11 @@ class HeldTable:
         self.raw = raw
         aside.opened(raw)
 
-    def direct(self) -> None:
-        """Write directly again; nothing may wait."""
-        if self._cached and not self._buffers:
-            self.raw.disable_cache()
-            self._cached = False
-
     def flush_cache(self) -> int:
-        """Commit what waits; while the file cannot be written it goes on waiting."""
-        if self._writes.failure is not None:
-            return 0
-        try:
-            self._writes.look()
-            return self._flush_rows()
-        except Exception as error:
-            if not cannot_write(error):
-                raise
-            self._writes.begin(error)
-            return 0
+        """Commit what waits in all tables; while the file refuses it goes on waiting."""
+        if not self._writes.holding:
+            self._writes.commit_or_hold()
+        return 0
 
     # Reading
 

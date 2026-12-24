@@ -186,7 +186,11 @@ class AgentDriveMixin:
             elif capture is None:
                 processed = await self._process_event(event)
             else:
-                processed = await self._process_event(event, capture=capture)
+                # A chat does not stay open for the length of a pause.
+                waits = self._paused and not self._processing_lock.locked()
+                processed = await self._process_event(
+                    event, capture=None if waits else capture
+                )
         except BaseException:
             if capture is not None:
                 self._close_reply_capture(capture)

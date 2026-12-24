@@ -25,4 +25,5 @@ tools:
   - { name: web_search, type: builtin }
 
 plugins:
+  - { name: keeps_before, type: package, module: kohakuterrarium.studio.raising.keeper.keeping, class: KeepsBefore }
   - { name: compact.auto }

@@ -7,7 +7,7 @@
 
 import { inject, provide } from "vue"
 
-import { findLocalPaths, parseLocalPath } from "./localPaths.js"
+import { findLocalPaths, isCjkFileName, parseLocalPath } from "./localPaths.js"
 
 const FILE_LINKS_KEY = Symbol("kt-file-links")
 
@@ -67,6 +67,14 @@ const isRunToken = (token) =>
 const rawOf = (token) => {
   if (token.type === "text_special") return token.markup || token.content
   return token.type === "text" ? token.content : token.markup
+}
+
+/** Keep a file with a CJK name (`清單.md`) from becoming a link to a web address. */
+export function applyFileNameRule(md) {
+  const match = md.linkify.match.bind(md.linkify)
+  md.linkify.match = (text) =>
+    match(text)?.filter(({ schema, raw }) => schema || !isCjkFileName(raw)) || []
+  return md
 }
 
 /** Teach a markdown-it instance to render file paths as links for `fileLinkTarget`. */

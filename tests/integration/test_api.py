@@ -395,7 +395,12 @@ class TestApiIntegration:
             "/api/registry/install", json={"url": str(pkg_src), "name": None}
         )
         assert resp.status_code == 200
-        assert resp.json() == {"status": "installed", "name": "shorthand-pkg"}
+        assert resp.json() == {
+            "status": "installed",
+            "name": "shorthand-pkg",
+            "complete": True,
+            "notes": [],
+        }
 
         resp = client.get("/api/registry")
         assert resp.status_code == 200
@@ -952,7 +957,9 @@ class TestApiIntegration:
             resp = client.patch("/api/settings/mcp/sandbox", json={"transport": "sse"})
             assert resp.status_code == 200, resp.text
             probe = client.post("/api/settings/mcp/sandbox/test").json()
-            assert probe["ok"] is False
+            # The server speaks the other protocol, which is tried too.
+            assert probe["ok"] is True, probe
+            assert probe["tool_count"] == 1
             # A second window saves what it made from the row before that change.
             late = {"url": "http://late/mcp", "based_on": sandbox}
             resp = client.patch("/api/settings/mcp/sandbox", json=late)
@@ -964,12 +971,6 @@ class TestApiIntegration:
             resp = client.patch("/api/settings/mcp/sandbox", json=again)
             assert resp.status_code == 200, resp.text
             assert "based_on" not in client.get("/api/settings/mcp").text
-            assert probe["error"].endswith(
-                f"\nMCP server sandbox: HTTP 400 Bad Request from {mcp_url}; the server "
-                "may speak streamable HTTP: try the streamable_http transport"
-            )
-            assert probe["elapsed_ms"] < 5000
-
             resp = client.patch(
                 "/api/settings/mcp/sandbox",
                 json={
@@ -1419,7 +1420,13 @@ class TestApiIntegration:
             address = shown[0]["image_url"]["url"]
             assert client.get(address).content == b"a"
             kept = {**parts[0]["image_url"], "url": address}
-            assert shown == [{**parts[0], "image_url": kept}, *parts[1:]]
+            assert shown[:2] == [{**parts[0], "image_url": kept}, parts[1]]
+            files = [part["file"] for part in shown[2:]]
+            assert [client.get(one["path"]).content for one in files] == [
+                b"FILE-A",
+                b"FILE-B",
+            ]
+            assert {one["name"] for one in files} == {"duplicate.txt"}
         after_edit = client.get(f"{base}/history").json()["events"]
         assert after_edit[: len(original_events)] == original_events
         edited_root = next(
@@ -1434,11 +1441,14 @@ class TestApiIntegration:
             for message in reversed(scripted_llm.call_log[-1])
             if message["role"] == "user"
         )
-        assert prepared[0] == parts[0]
-        assert prepared[1] == parts[1]
+        place = prepared[0]["text"].removeprefix(
+            "Attached picture: original.png\nPath: "
+        )
+        assert Path(place).read_bytes() == b"a"
+        assert prepared[1:3] == parts[:2]
         attachment_paths = [
             Path(part["text"].split("Path: ", 1)[1])
-            for part in prepared[2:]
+            for part in prepared[3:]
             if part.get("type") == "text" and part["text"].startswith("Attached file:")
         ]
         assert len(attachment_paths) == 2, prepared
@@ -3584,7 +3594,9 @@ terrarium:
         kinds = ["active_sessions", "open_sessions", f"session:{session_id}"]
         with client.websocket_connect("/ws/changes") as ws:
             ws.send_json({"watch": kinds})
-            assert ws.receive_json() == {"type": "watching", "kinds": kinds}
+            frame = ws.receive_json()
+            assert (frame["type"], frame["kinds"]) == ("watching", kinds)
+            stamps = frame["stamps"]
             resp = client.post(
                 f"/api/sessions/active/terrariums/{session_id}/rename",
                 json={"name": "renamed team"},
@@ -3594,8 +3606,14 @@ terrarium:
             while heard != set(kinds):
                 frame = ws.receive_json()
                 assert frame["type"] == "changed"
-                assert set(frame) == {"type", "kinds"}
+                assert "renamed team" not in str(frame)
                 heard |= set(frame["kinds"])
+                assert all(stamps[k] != new for k, new in frame["stamps"].items())
+                stamps |= frame["stamps"]
+        # Back after a gap in which nothing happened, it need not read them again.
+        with client.websocket_connect("/ws/changes") as ws:
+            ws.send_json({"watch": kinds})
+            assert ws.receive_json()["stamps"] == stamps
         assert "renamed team" in client.get("/api/sessions/active").text
 
         # Channel-observer WS: subscribing to a real session opens the

@@ -65,7 +65,6 @@ tags:
 | `conversation` | 每个 Agent 最新保存的对话由哪些消息组成 |
 | `event_paths` | 每个事件所在的分支 |
 | `turn_rollup` | 每一轮的 Token 与花费 |
-| `history_blocks`, `history_vectors` | 给 `kt search` 用的关键字索引和向量索引（向量由 `kt embedding` 创建） |
 
 图片和视频等文件放在旁边的 `<session>.artifacts/` 文件夹。要备份或搬走时，两个要一起带走。
 
@@ -77,7 +76,7 @@ tags:
 
 磁盘满了、文件被杀毒软件或 OneDrive 之类的同步程序占用、文件夹是只读的、驱动器不在：KT 会在网页、ktui 和终端说出是哪个文件、为什么。
 
-- **会话进行中**：对话里会有一行说它无法保存。KT 把内容留在内存，自己重试，全部写进文件后就拿掉那一行。在那之前关闭会话或 KT，会丢失最近的消息。
+- **会话进行中**：对话里会有一行说它无法保存。KT 把内容留在内存，自己重试，全部写进文件后就拿掉那一行。在那之前关闭会话或 KT，最近的消息会写到 KT 自己的文件夹，或临时文件的文件夹；KT 下次启动或打开这个会话时会放回去。终端和 `kt serve stop` 会说出是哪个会话、放在哪个文件。两个地方都没有空间时才会丢失。
 - **设置**：旧文件保持原样。文件能写入之后再保存一次。
 - **新的会话**：文件建立不了就不会开始。让文件夹可以写入，或用 `KT_SESSION_DIR` 换一个。
 - **工作文件夹不见了**：回答之前，对话里会有一行说明。生物会继续，但它的命令会失败，直到文件夹回来或你换一个。
@@ -88,13 +87,14 @@ tags:
 
 打开旧格式的会话并继续时，会在旁边写出新文件 `<name>.kohakutr-v4`，并在新文件上
 继续。旧文件保持原样，所以两份文件会多占硬盘空间。很长的会话要花几秒转换，只有这一次。
-在“历史”里查看旧会话、在里面搜索、从它分支，都不会改动它的文件。已保存会话的搜索索引
-是会话旁边 `.kt-search` 里单独的文件，随时可以删除。KohakuTerrarium 2.x 会在旧
+在“历史”里查看旧会话、在里面搜索、从它分支，都不会改动它的文件。会话的搜索索引
+是会话旁边 `.kt-search` 里单独的文件，可以删除：文字部分下次搜索时会重建，向量要用
+`kt embedding` 重建，用付费的模型会再收一次费。KohakuTerrarium 2.x 会在旧
 文件上继续，旧文件里是转换前的会话；在那里写下的内容，等新版打开或列出这个会话时，
 会成为另一个会话。2.2 会拒绝旁边还有 `.kohakutr.v3` 文件的会话，请先把那个文件
 移走。用新版创建的会话只能用新版打开。
 
-“设置 > 文件”会列出这些旧文件和它们占用的空间，并可以在那里删除。删除后 2.x 就无法再
+“设置 > 文件”会显示会话占用的磁盘空间，以及其中旧文件、搜索索引和媒体各占多少；还会列出这些旧文件和它们占用的空间，并可以在那里删除。删除后 2.x 就无法再
 打开这些会话，会话损坏时 KohakuTerrarium 也无法再用旧文件修复。旧文件后来又被写入过的
 会话不在列表里。
 
@@ -239,6 +239,7 @@ kt resume --last            # 最近的会话
 kt resume                   # 最近 10 个；按 Enter 选最新的
 kt resume 购物清单         # 用标题，或标题的一部分
 kt resume graph_1a2b        # 用文件名，或文件名的一部分
+kt resume "retry timeout"   # 没有符合的名称时，用你在里面说过的话
 kt resume ~/backup/run.kohakutr
 ```
 
@@ -252,6 +253,7 @@ kt resume ~/backup/run.kohakutr
 
 程序化恢复是同一套 (见[在 Python 里使用会话](#从-python-操作会话))：
 
+<!-- kt-docs: not run: needs two saved sessions -->
 ```python
 from kohakuterrarium import Terrarium
 
@@ -400,6 +402,17 @@ kt resume ~/backups/graph_1a2b3c4d5e6f_7a8b9c0d.kohakutr
 
 <a id="在-python-里使用会话"></a>
 
+### 会话里的密钥和密码
+
+会话文件不保存生物的密钥，所以可以放心复制、导出或附在问题报告里。生物的设置里如果有密钥、密码、带登录信息的网址，或 MCP server 的 `env`、`headers` 的值，文件里写的是 `[kept out of this file]`。重新打开会话时：
+
+- 生物的配置文件里有的值，从那里读取，以现在的内容为准；
+- 其他的值，例如由程序或网页给的，从保存会话的那台电脑的[密钥存储](models-and-keys.md)取回。
+
+两处都没有的电脑上，会话照样能打开。生物会在没有这个值的情况下工作，对话里有一行写出是哪个值、该在哪里填：配置文件、用那一行里的名称执行 `kt config key set`，或插件的选项。
+
+更早的 KT 保存的文件里可能还有这些值。KT 的所有画面和导出都不会带出它们；KT 打开会话继续使用时，会把文件本身清理干净。旧格式留下的原文件，以及在那之前自己复制的文件，里面仍然有这些值。你或生物写在对话里的内容不会被改动。
+
 ## 从 Python 操作会话
 
 ### 创建会话：引擎持有的持久化
@@ -454,19 +467,19 @@ await engine.apply_recipe("@kt-biome/terrariums/swe_team", session="runs/team.ko
 ```python
 from kohakuterrarium import SessionReader
 
-with SessionReader("~/backups/graph_1a2b3c4d5e6f_7a8b9c0d.kohakutr") as r:
+with SessionReader("runs/student-42.kohakutr") as r:
     print(r.meta["status"], r.agents)
 
-    for turn in r.turns():               # live-branch turns, reassembled
+    for turn in r.turns():               # 当前分支的回合，重新组好
         tools = [tc["name"] for tc in turn.tool_calls]
         print(f"[{turn.source}] {turn.user_text!r} -> "
               f"{turn.assistant_text[:60]!r} tools={tools}")
 
-    events = r.events()                  # the raw append-only log
-    convo = r.conversation()             # final snapshot (message dicts)
-    chan = r.channel_messages("tasks")   # one channel's history
+    events = r.events()                  # 原始的、只追加的记录
+    convo = r.conversation()             # 最后的快照（消息 dict）
+    chan = r.channel_messages("tasks")   # 一个频道的历史
 
-    r.index()                            # ad-hoc FTS index, then:
+    r.index()                            # 先建一个 FTS 索引，再：
     hits = r.search("score.json", k=5)
 ```
 

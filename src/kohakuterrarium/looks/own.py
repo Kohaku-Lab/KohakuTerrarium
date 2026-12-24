@@ -1,11 +1,16 @@
 """KT's own set of looks."""
 
 import json
+import re
 from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
+from typing import Any
 
 LOOKS = Path(__file__).parent / "looks.json"
+# How the ids of looks begin that a user has made; none of KT's own begins so.
+MADE = "own-"
+MADE_ID = re.compile(rf"{MADE}[a-z0-9]+(-[a-z0-9]+)*")
 
 
 @dataclass(frozen=True)
@@ -31,4 +36,16 @@ def own_looks() -> dict[str, Look]:
     }
 
 
-__all__ = ["LOOKS", "Look", "own_looks"]
+def named(look: Any) -> str:
+    """The id of the look that ``look`` names, empty when there is none of that name.
+
+    One a user has made counts by the form of its id: only the server of the account
+    knows which there are.
+    """
+    if not isinstance(look, str):
+        return ""
+    wanted = "-".join(look.casefold().split())
+    return wanted if wanted in own_looks() or MADE_ID.fullmatch(wanted) else ""
+
+
+__all__ = ["LOOKS", "MADE", "MADE_ID", "Look", "named", "own_looks"]

@@ -15,7 +15,7 @@
     </header>
 
     <div class="relative flex-1 min-h-0 flex">
-      <section class="flex-1 min-w-0 min-h-0 flex flex-col gap-2.5 px-5 pt-3.5 pb-4 overflow-hidden">
+      <section class="flex-1 min-w-0 min-h-0 flex flex-col gap-2.5 px-5 pt-3.5 pb-4 overflow-hidden" :class="{ 'kt-lab-under': covered }" data-test="lab-under">
         <LabRestoreBanner @restored="live.refresh()" />
         <template v-if="sessions.length">
           <ConnectLine />
@@ -33,10 +33,11 @@
           <LabAwayMachines v-if="cluster.away.length" :rows="recent.rows.value" />
           <div class="flex-1 flex"><LabStart :starts="recent.starts.value" @new="$emit('new', $event)" /></div>
         </div>
+        <LabCostLine class="shrink-0" />
       </section>
-      <LabRecentPanel :recent="recent" />
+      <LabRecentPanel :recent="recent" :class="{ 'kt-lab-under': covered }" />
 
-      <Transition name="kt-lab-zoom">
+      <Transition name="kt-lab-zoom" @after-enter="covered = over">
         <LabFocus v-if="focused" :session="focused" :sessions="sessions" class="z-10" @back="focusedId = null" @focus="focusedId = $event" @open="actions.openChat" @inspector="actions.openInspector" />
         <div v-else-if="view === 'graph'" class="kt-v2-canvas absolute inset-0 z-10" data-test="lab-graph">
           <GraphSurface store-key="lab-graph" />
@@ -54,9 +55,11 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import GraphContextMenu from "@/features/graph/canvas/GraphContextMenu.vue"
 import { GraphSurface } from "@/features/graph/lazyGraphSurface"
 import LabRestoreBanner from "@/features/lab/LabRestoreBanner.vue"
+import LabCostLine from "@/features/lab/cost/LabCostLine.vue"
 import LabFocus from "@/features/lab/desktop/LabFocus.vue"
 import LabRecentPanel from "@/features/lab/desktop/LabRecentPanel.vue"
 import LabSessionTile from "@/features/lab/desktop/LabSessionTile.vue"
+import { useUsedOrder } from "@/features/lab/composables/useUsedOrder"
 import { TILE, graphHeights, tileColumns } from "@/features/lab/model/labSessions"
 import ConnectLine from "@/features/setup/ConnectLine.vue"
 import LabStart from "@/features/setup/LabStart.vue"
@@ -69,7 +72,7 @@ import { readLocalPref, writeLocalPref } from "@/platform/prefs/uiPrefs"
 
 /**
  * The lab on a desktop, one screen with no page scroll: how many creatures work, Graph of
- * everything and, while the rail beside it is collapsed, New session on top; running sessions as tiles, in a region
+ * everything and, while the rail beside it is collapsed, New session on top; running sessions as tiles, the one used last first, in a region
  * that scrolls with the machines that are away below them, beside the Recent panel. The Previews button turns the tiles'
  * graphs on or off, whatever the number of sessions. A tile opens its
  * session's live graph in place; Esc or ← comes back.
@@ -90,9 +93,12 @@ const PREVIEWS_KEY = "kt.lab.previews"
 const LOW_WINDOW = 560
 const { t } = useI18n()
 const live = props.bench.live
-const sessions = computed(() => props.bench.sessions.value)
 const active = computed(() => props.bench.active.value)
 const digests = computed(() => props.bench.digests.value)
+const sessions = useUsedOrder(
+  () => props.bench.sessions.value,
+  (s) => digests.value[s.id]?.lastActive,
+)
 const busy = computed(() => props.bench.busy.value)
 const loading = computed(() => props.bench.loading.value)
 
@@ -107,6 +113,10 @@ let observer = null
 
 const heights = computed(() => graphHeights(sessions.value, tileColumns(benchWidth.value)))
 const focused = computed(() => sessions.value.find((s) => s.id === focusedId.value) || null)
+// What lies under a graph is drawn again before that leaves.
+const over = computed(() => !!focused.value || view.value === "graph")
+const covered = ref(over.value)
+watch(over, (now) => now || (covered.value = false), { flush: "sync" })
 const menuSession = computed(() => (menu.value ? sessions.value.find((s) => s.id === menu.value.id) || null : null))
 const menuItems = computed(() => [
   { id: "inside", label: t("lab.menu.inside"), icon: "i-carbon-zoom-in" },
@@ -192,6 +202,9 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
+.kt-lab-under {
+  content-visibility: hidden;
+}
 .kt-lab-zoom-enter-active,
 .kt-lab-zoom-leave-active {
   transition:

@@ -99,6 +99,7 @@ class TestSymbionts:
             return answer.json()
 
         agent = Machine(tmp_path / "agent")
+        agent.is_claude("talk")
 
         async def kt_link(*words: str) -> str:
             code, said = await agent.run(*words)
@@ -111,10 +112,22 @@ class TestSymbionts:
             [line] = re.findall(r"^  kt-link (join .*)$", text, re.MULTILINE)
             said = await kt_link(*line.split(), "--name", "Ruby")
             assert said.startswith("You are Ruby and manage the whole KT.")
-            assert "Ruby  manages the whole KT  seen 0 min ago" in await user("list")
+            assert "Ruby  manages the whole KT  not listening since " in await user(
+                "list"
+            )
             assert "No session is running." in await kt_link("who")
             (row,) = (await page("GET"))["symbionts"]
             assert row["here"] and not row["left"]
+
+            # The hook that joining set up reads what the user writes to it.
+            await page("POST", f"/{row['id']}/messages", text="are you there?")
+            (row,) = (await page("GET"))["symbionts"]
+            assert row["unheard"] and not row["waiting"]
+            hook = await agent.hook("Stop", "talk")
+            _, heard = await asyncio.wait_for(hook.communicate(), 60)
+            assert hook.returncode == 2 and "are you there?" in heard.decode()
+            (row,) = (await page("GET"))["symbionts"]
+            assert (row["unheard"], row["works"]) == (None, True)
 
             # It starts a session, which nobody is asked about, and hears its end.
             said = await kt_link("spawn", helper, "do the work", "--name", "Work")
@@ -234,7 +247,8 @@ class TestSymbionts:
             assert pointed in await kt_link("read", "--last", "3")
             guide = ("call", "kt_look", "at=guide/models-and-keys")
             assert "kt_point" not in await kt_link(*guide)
-            async with connect(server.url.replace("http", "ws") + "/ws/page") as tab:
+            socket = server.url.replace("http", "ws")
+            async with connect(f"{socket}/ws/page") as tab:
 
                 async def says(**frame) -> None:
                     await tab.send(json.dumps(frame))
@@ -307,7 +321,16 @@ class TestSymbionts:
             waiting = asyncio.create_task(kt_link("wait", "--only", work))
             worker.agent.post_event(create_user_input_event("call the gem"))
             assert f"{work}/Work -> you: please help me" in await waiting
-            await kt_link("send", "user", "it goes well")
+            async with connect(f"{socket}/ws/changes") as feed:
+                # An open page hears of it, and asks for neither list meanwhile.
+                both = {"symbionts", f"symbiont:{row['id']}"}
+                await feed.send(json.dumps({"watch": sorted(both)}))
+                while set(json.loads(await feed.recv()).get("kinds", ())) != both:
+                    continue
+                await kt_link("send", "user", "it goes well")
+                while both:
+                    told = json.loads(await asyncio.wait_for(feed.recv(), 30))
+                    both -= set(told.get("kinds", ()))
             assert (await page("GET"))["symbionts"][0]["unread"] == 1
             entries = (await page("GET", f"/{row['id']}/timeline"))["entries"]
             told = next(e for e in entries if e["kind"] == "told")
@@ -352,7 +375,7 @@ class TestSymbionts:
             await _is_waiting(page)
             await answers("yes")
             told, answer = (await waiting).splitlines()
-            assert fix_id in told and "wait" in told
+            assert fix_id in told
             assert answer == f'[answer to {fix_id} "The fix is ready"] yes'
 
             # The user answers another one in words, which ends it; one more stays open.

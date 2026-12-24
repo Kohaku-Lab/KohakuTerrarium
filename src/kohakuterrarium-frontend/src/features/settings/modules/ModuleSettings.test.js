@@ -240,7 +240,7 @@ it.each([
     expect(wrapper.find("select").exists()).toBe(true)
     await open("settings.modules.plugins")
     const row = (name) =>
-      wrapper.findAll(".rounded-lg.border").find((entry) => entry.text().includes(name))
+      wrapper.findAll("[data-module]").find((entry) => entry.text().includes(name))
     for (const name of ["goal", "no_schema"]) {
       expect(row(name).find("[aria-expanded]").exists()).toBe(false)
       expect(row(name).find(".i-carbon-chevron-down").exists()).toBe(false)

@@ -37,12 +37,13 @@ tags:
 | `name` | str | 資料夾的名稱 | 否 | 生物名稱。生態瓶的成員必須有名稱。 |
 | `description` | str | `""` | 否 | 顯示在生物的清單裡。 |
 | `version` | str | `"1.0"` | 否 | 資訊用。 |
+| `look` | str | 隨機 | 否 | 生物一開始的[形象](../guides/settings.md#生物的圖片)：`aquamarine`、`black-jade`、`celestite`、`coral`、`fluorite`、`iolite`、`jade`、`kohaku`、`kt`、`lapis`、`moss-agate`、`obsidian`、`onyx`、`opal`、`rubellite`、`sapphire`、`shell`、`sunstone`、`taaffeite`，或你自己做的圖的 id（`own-…`）。在工作階段裡換過的優先。 |
 | `base_config` | str | `null` | 否 | 從哪一隻生物改起（`@package/path`、`creatures/<name>`，或相對路徑）。 |
 | `controller` | dict | `{}` | 否 | LLM/控制器區塊。見 [控制器](#controller-區塊)。 |
 | `system_prompt` | str | `"You are a helpful assistant."` | 否 | 行內系統提示詞。 |
 | `system_prompt_file` | str | `null` | 否 | Markdown prompt 檔路徑，相對於 agent 資料夾。會沿繼承鏈串接。 |
 | `prompt_context_files` | dict[str,str] | `{}` | 否 | Jinja 變數 → 檔案路徑；提示詞渲染時讀進來插入。 |
-| `tool_doc_mode` | str | `"standard"` | 否 | `brief` (只有名稱與描述，首次使用前需 `info`)、`standard` (再加完整參數 schema) 或 `full` (內聯使用層文件)。單一工具可用 `tools:` 項目的 `doc_mode` 覆寫。 |
+| `tool_doc_mode` | str | `"standard"` | 否 | `brief` (只有名稱與描述，首次使用前需 `info`)、`standard` (再加完整參數 schema) 或 `full` (內聯使用層文件)。單一工具可用 `tools:` 項目的 `doc_mode` 覆寫。對它的子代理同樣有效；沒有 `info` 的子代理以 `standard` 代替 `brief`。 |
 | `background_jobs` | bool | `true` | 否 | `false` 時所有工具與子代理呼叫都在前景執行：工具 schema 不再提供 `run_in_background`，傳入也會被忽略，提示詞也不再提及背景工作。由使用者移到背景的呼叫（從介面操作，或在呼叫執行期間送出訊息）不受影響。 |
 | `mcp_tool_listing` | str | `"compact"` | 否 | MCP 啟動提示詞清單：`compact`（有界伺服器名稱 + instructions 第一個非空行摘要 + 探索指引；細節用 `mcp_list`）或 `full`（舊版完整列出 server / 工具 / 參數）。與 `tool_doc_mode` 獨立。 |
 | `include_tools_in_prompt` | bool | `true` | 否 | 是否納入自動生成的工具清單。 |
@@ -344,7 +345,7 @@ tools:
 |---|---|---|---|
 | `name` | str |（無）| 子代理識別字。 |
 | `type` | str | `"builtin"` | `builtin`、`custom`、`package`。 |
-| `module` | str |（無）| 給 `custom`/`package` 用。 |
+| `module` | str |（無）| 給 `custom`/`package` 用。 用 `package` 而不寫它時，由已安裝套件的 manifest 說明 `name` 在哪裡。 |
 | `config` | str |（無）| 模組裡具名的 config 物件 (例如 `MY_AGENT_CONFIG`)。YAML key 是 `config`；存到 dataclass 屬性 `config_name`。 |
 | `description` | str |（無）| 父代理提示詞裡用到的描述。 |
 | `tools` | list[str] | preset 的值，否則 `[]` | 子代理被允許使用的工具。對內建子代理寫 `[]` 表示沒有工具。 |
@@ -529,6 +530,7 @@ output_wiring:
 | `command` | str |（無）| stdio 執行檔。 |
 | `args` | list[str] | `[]` | stdio 參數。 |
 | `env` | dict[str,str] | `{}` | stdio 環境變數。 |
+| `cwd` | str | 工作資料夾 | stdio 伺服器執行的資料夾；相對路徑從工作資料夾算起。 |
 | `url` | str |（無）| `streamable_http`、`http` 或 `sse` transport 的 URL。 |
 | `headers` | dict[str,str] | `{}` | 送到 `url` 的 HTTP header，例如 `Authorization`。 |
 | `connect_timeout` | float | 不限 | 連線最多花幾秒。 |
@@ -722,6 +724,7 @@ KT 的每個程序有東西要記錄時，會在 `~/.kohakuterrarium/logs/` 裡�
 
 由 `kohakuterrarium.terrarium.config.load_terrarium_config` 載入。
 
+<!-- kt-docs: not run: the fields and their types -->
 ```yaml
 terrarium:
   name: str
@@ -892,10 +895,12 @@ registrations:                    # 省略：這兩項；寫出：只有寫到�
 自己建立引擎時，先設定註冊項，再傳給 `Terrarium(drive_registrations=[registration])`：
 
 ```python
+from kohakuterrarium.terrarium.drive.config import default_registrations
 from kohakuterrarium.terrarium.drive.registration.options import (
     apply_registration_wake_policy,
 )
 
+registration = default_registrations()[0]
 apply_registration_wake_policy(registration, unconditional_wake=True)
 ```
 
@@ -1154,10 +1159,10 @@ presets:
 全域 MCP registry。除了自己的 `mcp_servers:` 之外，每隻生物都會得到這些 server。
 
 ```yaml
-- name: sqlite
+- name: git
   transport: stdio
-  command: mcp-server-sqlite
-  args: ["/path/to/db"]
+  command: uvx
+  args: ["mcp-server-git"]
   env: {}
 - name: web_api
   transport: streamable_http
@@ -1174,6 +1179,7 @@ presets:
 | `command` | str |（無）| stdio 執行檔。 |
 | `args` | list[str] | `[]` | stdio 參數。 |
 | `env` | dict[str,str] | `{}` | stdio 環境變數。 |
+| `cwd` | str | 工作資料夾 | stdio 伺服器執行的資料夾；相對路徑從工作資料夾算起。 |
 | `url` | str |（無）| `streamable_http`、`http` 或 `sse` transport 的 URL。 |
 | `headers` | dict[str,str] | `{}` | 送到 `url` 的 HTTP header，例如 `Authorization`。 |
 | `connect_timeout` | float | 不限 | 連線最多花幾秒。 |
@@ -1247,6 +1253,7 @@ python_dependencies:
 | `terrariums` | list | `[{name, path?, description?}]`：生態瓶 config，沒寫 `path` 時在 `terrariums/<name>/` 下。 |
 | `tools` | list | `[{name, module, class}]`：提供的工具類別。 |
 | `plugins` | list | `[{name, module, class}]`：提供的外掛。 |
+| `subagents` | list | `[{name, module, config?}]`：提供的子代理。`config` 是模組裡 `SubAgentConfig` 的名稱；沒有寫時，用名稱和 `name` 相同的，或模組裡唯一的一個。 |
 | `io` | list | `[{name, module, class}]`：提供的輸入／輸出模組，以套件名稱解析。 |
 | `triggers` | list | `[{name, module, class}]`：提供的觸發器類別。 |
 | `chat_apps` | list | `[{name, title?, module, class}]`：用來聯絡 Gems 的[聊天應用](../guides/custom-modules.md#聊天應用)。 |
@@ -1262,6 +1269,7 @@ python_dependencies:
 | `llm_presets` | list | `[{name, provider, model, ...}]`：提供的 LLM preset，欄位與 [LLM profile](#llm-profile-kohakuterrariumllm_profilesyaml) 的 preset 相同。 |
 | `python_dependencies` | list[str] | Pip requirement 字串。 |
 
+`class` 可以是類別、上面有 `@kohakuterrarium.tool` 的函式，或模組裡已經做好的物件。
 條目裡的 `class` 也可以寫成 `class_name`，`chat_apps` 除外。
 
 安裝模式：

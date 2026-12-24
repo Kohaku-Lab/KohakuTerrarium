@@ -43,11 +43,25 @@ PICTURE_LEFT_OUT = "picture_left_out"
 # The creature works without the MCP server ``server``: ``error`` says why.
 MCP_MISSING = "mcp_missing"
 
+# The secret ``key`` of a saved session is not on the computer of the creature. It can be
+# written into the config ``file``, given by ``command``, or in the ``options`` of a tool
+# or plugin.
+KEY_MISSING = "key_missing"
+
 # The hook ``hook`` of the plugin ``plugin`` failed with ``error`` and did nothing.
 PLUGIN_FAILED = "plugin_failed"
 
+# The server ``program`` gives ``model`` only ``room`` tokens of context, where it could have
+# ``most``, 0 when it does not say. ``setting`` is what gives it more there.
+LITTLE_ROOM = "little_room"
+
+# ``model`` takes no tools where it runs, so KT has it write its calls as text.
+CALLS_AS_TEXT = "calls_as_text"
+
 # What each start of the creature may tell of again.
-AT_EACH_START = frozenset({MCP_MISSING, PLUGIN_FAILED})
+AT_EACH_START = frozenset(
+    {MCP_MISSING, KEY_MISSING, PLUGIN_FAILED, LITTLE_ROOM, CALLS_AS_TEXT}
+)
 
 # The working folder ``folder`` of the creature is not there.
 FOLDER_GONE = "folder_gone"
@@ -92,7 +106,8 @@ def _without_settled(events: list[dict]) -> list[dict]:
             if settled or (event["turn"], event["branch"]) not in asked:
                 continue
         if event.get("type") == FILE_NOTE and event.get("kind") in AT_EACH_START:
-            what = tuple(event.get(key) for key in ("server", "plugin", "hook"))
+            keys = ("kind", "server", "key", "plugin", "hook")
+            what = tuple(event.get(key) for key in keys)
             if what in told:
                 continue
             told.add(what)
@@ -140,6 +155,17 @@ def is_over(event: dict, unsaved_since: float | None) -> bool:
     return unsaved_since is None or event.get("ts", 0) < unsaved_since
 
 
+def _where_to_give(note: Mapping[str, Any]) -> str:
+    if note.get("options"):
+        return f"give it again in the options of {note['options']}"
+    way = (
+        f"write it into {note['file']}"
+        if note.get("file")
+        else f'give it with "{note["command"]}"'
+    )
+    return f"{way}, then open the session again"
+
+
 def file_note_text(note: dict) -> str:
     """The line of a note, in English."""
     file = str(note.get("file") or "")
@@ -171,7 +197,8 @@ def file_note_text(note: dict) -> str:
             return (
                 f"This session could not be saved: {note.get('error') or ''}. KT keeps "
                 "trying by itself. If the session or KT is closed before that works, the latest "
-                "messages are lost."
+                "messages are kept in another folder if there is room, and are back when "
+                "KT opens the session again."
             )
         case "picture_left_out":
             count, said = note["count"], note.get("said")
@@ -188,11 +215,28 @@ def file_note_text(note: dict) -> str:
         case "mcp_missing":
             why = str(note["error"]).partition("\n")[0]
             return f"{note['server']} (MCP) is not there for this creature. {why}"
+        case "key_missing":
+            return (
+                f"This creature works without {note['key']}, which is not on the "
+                f"computer it runs on: {_where_to_give(note)}."
+            )
         case "plugin_failed":
             why = str(note["error"]).partition("\n")[0]
             return (
                 f"The plugin {note['plugin']} failed in {note['hook']}, so it did "
                 f"nothing there: {why}"
+            )
+        case "little_room":
+            most = f" of the {note['most']:,} it can have" if note["most"] else ""
+            return (
+                f"{note['program']} gives {note['model']} only {note['room']:,} tokens "
+                f"of context{most}. KT leaves out what does not fit, so the creature "
+                f"knows less at a time. This gives it more: {note['setting']}"
+            )
+        case "calls_as_text":
+            return (
+                f"{note['model']} takes no tool calls where it runs, so KT has it write "
+                "them as text. That works less well than with a model that takes them."
             )
         case "folder_gone":
             return (

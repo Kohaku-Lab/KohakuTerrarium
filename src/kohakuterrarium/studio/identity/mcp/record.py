@@ -16,6 +16,7 @@ class MCPServerRequest(BaseModel):
     url: str = ""
     headers: dict[str, str] = {}
     connect_timeout: float | None = None
+    cwd: str = ""
 
 
 class MCPServerPatch(BaseModel):
@@ -32,6 +33,7 @@ class MCPServerPatch(BaseModel):
     url: str | None = None
     headers: dict[str, str] | None = None
     connect_timeout: float | None = None
+    cwd: str | None = None
 
 
 __all__ = ["MCPServerPatch", "MCPServerRequest"]

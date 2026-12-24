@@ -64,7 +64,6 @@ tags:
 | `conversation` | 每個 agent 最新儲存的對話由哪些訊息組成 |
 | `event_paths` | 每個事件所在的分支 |
 | `turn_rollup` | 每一輪的 Token 與花費 |
-| `history_blocks`, `history_vectors` | 給 `kt search` 用的關鍵字索引和向量索引（向量由 `kt embedding` 建立） |
 
 圖片和影片等檔案放在旁邊的 `<session>.artifacts/` 資料夾。要備份或搬走時，兩個要一起帶走。
 
@@ -76,7 +75,7 @@ tags:
 
 磁碟滿了、檔案被防毒軟體或 OneDrive 之類的同步程式佔用、資料夾是唯讀的、磁碟機不在：KT 會在網頁、ktui 和終端機說出是哪個檔案、為什麼。
 
-- **工作階段進行中**：對話裡會有一行說它無法儲存。KT 把內容留在記憶體，自己重試，全部寫進檔案後就拿掉那一行。在那之前關閉工作階段或 KT，會遺失最近的訊息。
+- **工作階段進行中**：對話裡會有一行說它無法儲存。KT 把內容留在記憶體，自己重試，全部寫進檔案後就拿掉那一行。在那之前關閉工作階段或 KT，最近的訊息會寫到 KT 自己的資料夾，或暫存檔的資料夾；KT 下次啟動或開啟這個工作階段時會放回去。終端機和 `kt serve stop` 會說出是哪個工作階段、放在哪個檔案。兩個地方都沒有空間時才會遺失。
 - **設定**：舊檔案保持原樣。檔案能寫入之後再儲存一次。
 - **新的工作階段**：檔案建立不了就不會開始。讓資料夾可以寫入，或用 `KT_SESSION_DIR` 換一個。
 - **工作資料夾不見了**：回答之前，對話裡會有一行說明。生物會繼續，但它的指令會失敗，直到資料夾回來或你換一個。
@@ -85,9 +84,9 @@ tags:
 
 ### 舊格式的工作階段
 
-開啟舊格式的工作階段並繼續時，會在旁邊寫出新檔 `<name>.kohakutr-v4`，並在新檔上繼續。舊檔保持原樣，所以兩份檔案會多佔硬碟空間。很長的工作階段要花幾秒轉換，只有這一次。在「歷史」裡檢視舊工作階段、在裡面搜尋、從它分支，都不會改動它的檔案。已儲存工作階段的搜尋索引是工作階段旁邊 `.kt-search` 裡單獨的檔案，隨時可以刪除。KohakuTerrarium 2.x 會在舊檔上繼續，舊檔裡是轉換前的工作階段；在那裡寫下的內容，等新版開啟或列出這個工作階段時，會成為另一個工作階段。2.2 會拒絕旁邊還有 `.kohakutr.v3` 檔的工作階段，請先把那個檔案移走。用新版建立的工作階段只能用新版開啟。
+開啟舊格式的工作階段並繼續時，會在旁邊寫出新檔 `<name>.kohakutr-v4`，並在新檔上繼續。舊檔保持原樣，所以兩份檔案會多佔硬碟空間。很長的工作階段要花幾秒轉換，只有這一次。在「歷史」裡檢視舊工作階段、在裡面搜尋、從它分支，都不會改動它的檔案。工作階段的搜尋索引是旁邊 `.kt-search` 裡單獨的檔案，可以刪除：文字部分下次搜尋時會重建，向量要用 `kt embedding` 重建，用付費的模型會再收一次費。KohakuTerrarium 2.x 會在舊檔上繼續，舊檔裡是轉換前的工作階段；在那裡寫下的內容，等新版開啟或列出這個工作階段時，會成為另一個工作階段。2.2 會拒絕旁邊還有 `.kohakutr.v3` 檔的工作階段，請先把那個檔案移走。用新版建立的工作階段只能用新版開啟。
 
-「設定 > 檔案」會列出這些舊檔和它們佔用的空間，並可以在那裡刪除。刪除後 2.x 就無法再開啟這些工作階段，工作階段損壞時 KohakuTerrarium 也無法再用舊檔修復。舊檔後來又被寫入過的工作階段不在清單裡。
+「設定 > 檔案」會顯示工作階段佔用的磁碟空間，以及其中舊檔、搜尋索引和媒體各佔多少；還會列出這些舊檔和它們佔用的空間，並可以在那裡刪除。刪除後 2.x 就無法再開啟這些工作階段，工作階段損壞時 KohakuTerrarium 也無法再用舊檔修復。舊檔後來又被寫入過的工作階段不在清單裡。
 
 有些舊版寫出的檔案，內容已經是新格式，只是沒有標明。轉換時會原樣保留，不會再轉一次。
 
@@ -230,6 +229,7 @@ kt resume --last            # 最近的工作階段
 kt resume                   # 最近 10 個；按 Enter 選最新的
 kt resume 購物清單         # 用標題，或標題的一部分
 kt resume graph_1a2b        # 用檔名，或檔名的一部分
+kt resume "retry timeout"   # 沒有符合的名稱時，用你在裡面說過的話
 kt resume ~/backup/run.kohakutr
 ```
 
@@ -243,6 +243,7 @@ kt resume ~/backup/run.kohakutr
 
 程式化恢復是同一套 (見[從 Python 操作工作階段](#從-python-操作工作階段))：
 
+<!-- kt-docs: not run: needs two saved sessions -->
 ```python
 from kohakuterrarium import Terrarium
 
@@ -389,6 +390,17 @@ kt resume ~/backups/graph_1a2b3c4d5e6f_7a8b9c0d.kohakutr
 不恢復、只檢視，用下面的 `SessionReader`，它以唯讀模式開檔，
 檢視永遠不會動到 `status` 或 `last_active`。
 
+### 工作階段裡的金鑰和密碼
+
+工作階段檔不儲存生物的金鑰，所以可以放心複製、匯出或附在問題回報裡。生物的設定裡如果有金鑰、密碼、帶登入資訊的網址，或 MCP server 的 `env`、`headers` 的值，檔案裡寫的是 `[kept out of this file]`。重新開啟工作階段時：
+
+- 生物的設定檔裡有的值，從那裡讀取，以現在的內容為準；
+- 其他的值，例如由程式或網頁給的，從儲存工作階段的那台電腦的[金鑰儲存](models-and-keys.md)取回。
+
+兩處都沒有的電腦上，工作階段照樣能開啟。生物會在沒有這個值的情況下工作，對話裡有一行寫出是哪個值、該在哪裡填：設定檔、用那一行裡的名稱執行 `kt config key set`，或外掛的選項。
+
+更早的 KT 儲存的檔案裡可能還有這些值。KT 的所有畫面和匯出都不會帶出它們；KT 開啟工作階段繼續使用時，會把檔案本身清理乾淨。舊格式留下的原檔，以及在那之前自己複製的檔案，裡面仍然有這些值。你或生物寫在對話裡的內容不會被改動。
+
 ## 從 Python 操作工作階段
 
 ### 建立工作階段：引擎持有的持久化
@@ -443,19 +455,19 @@ await engine.apply_recipe("@kt-biome/terrariums/swe_team", session="runs/team.ko
 ```python
 from kohakuterrarium import SessionReader
 
-with SessionReader("~/backups/graph_1a2b3c4d5e6f_7a8b9c0d.kohakutr") as r:
+with SessionReader("runs/student-42.kohakutr") as r:
     print(r.meta["status"], r.agents)
 
-    for turn in r.turns():               # 重組出來的 live-branch 輪次
+    for turn in r.turns():               # 目前分支的回合，重新組好
         tools = [tc["name"] for tc in turn.tool_calls]
         print(f"[{turn.source}] {turn.user_text!r} -> "
               f"{turn.assistant_text[:60]!r} tools={tools}")
 
-    events = r.events()                  # 原始的 append-only 日誌
-    convo = r.conversation()             # 最終快照 (message dict)
-    chan = r.channel_messages("tasks")   # 一條頻道的歷史
+    events = r.events()                  # 原始的、只增加的紀錄
+    convo = r.conversation()             # 最後的快照（訊息 dict）
+    chan = r.channel_messages("tasks")   # 一個頻道的歷史
 
-    r.index()                            # 臨時建 FTS 索引，然後：
+    r.index()                            # 先建一個 FTS 索引，再：
     hits = r.search("score.json", k=5)
 ```
 

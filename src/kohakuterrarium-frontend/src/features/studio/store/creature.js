@@ -34,8 +34,20 @@ function equalDeep(a, b) {
   return JSON.stringify(a) === JSON.stringify(b)
 }
 
+const isTable = (value) => value != null && typeof value === "object" && !Array.isArray(value)
+
+/** The settings of `before` that `after` has no more, each as the keys that lead to it. */
+function removedFrom(before, after, above = []) {
+  return Object.keys(before || {}).flatMap((key) => {
+    const path = [...above, key]
+    if (!(key in after)) return [path]
+    const both = isTable(before[key]) && isTable(after[key])
+    return both ? removedFrom(before[key], after[key], path) : []
+  })
+}
+
 /** A loaded creature with every module entry as an object; a config may name one by a string. */
-function withNamedEntries(data) {
+export function withNamedEntries(data) {
   const config = data?.config
   if (!config) return data
   const lists = {}
@@ -456,6 +468,7 @@ export const useStudioCreatureStore = defineStore("studio-creature", () => {
     const [of, folder] = [name.value, saved.value?.path]
     const elsewhere = () => name.value !== of || saved.value?.path !== folder
     const sent = cloneJSON(contentOf(draft.value))
+    const removed = removedFrom(saved.value?.config, sent.config)
     try {
       const res = await validateAPI.creature(sent.config)
       if (elsewhere()) return { ok: false, errors: [] }
@@ -464,7 +477,7 @@ export const useStudioCreatureStore = defineStore("studio-creature", () => {
         validationErrors.value = res?.errors || []
         return { ok: false, errors: validationErrors.value }
       }
-      const fresh = withNamedEntries(await creatureAPI.save(of, sent))
+      const fresh = withNamedEntries(await creatureAPI.save(of, { ...sent, removed }))
       if (elsewhere()) return { ok: true }
       const typed = !equalDeep(sent, contentOf(draft.value))
       saved.value = fresh

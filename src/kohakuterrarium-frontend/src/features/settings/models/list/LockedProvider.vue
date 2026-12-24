@@ -7,6 +7,7 @@
       </component>
       <KButton size="sm" data-connect @click="emit('configure', group.name)">{{ t(group.signIn ? "settings.models.signIn" : "settings.models.addKey") }}</KButton>
     </div>
+    <OlderPackage v-if="group.newer" :provider="group" class="px-4 pb-2" />
     <div v-if="open" class="border-t border-[var(--v2-line)] divide-y divide-[var(--v2-line)]">
       <ModelRow v-for="model in group.models" :key="presetKey(model)" :model="model" :uses="usesOf(model)" dimmed :actions="false" @open="emit('open', model)" />
     </div>
@@ -18,6 +19,7 @@ import { computed, ref } from "vue"
 
 import KButton from "@/design/ActionButton.vue"
 import ModelRow from "@/features/settings/models/list/ModelRow.vue"
+import OlderPackage from "@/features/models/inventory/OlderPackage.vue"
 import { presetKey } from "@/features/settings/models/presetModel"
 import { useI18n } from "@/platform/i18n/i18n"
 

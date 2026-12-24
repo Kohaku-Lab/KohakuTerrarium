@@ -56,6 +56,7 @@ def _shell(mode="fullscreen"):
         engine=SimpleNamespace(get_graph=lambda gid: graph),
         entries=entries,
         focus_id="id-coder",
+        multi=True,
         focused=entries["id-coder"],
         is_busy=lambda e: e.view.name == "lead",
         interactions=SimpleNamespace(items=asked),

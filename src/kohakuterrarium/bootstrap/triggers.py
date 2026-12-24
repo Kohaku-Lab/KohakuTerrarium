@@ -18,6 +18,7 @@ from kohakuterrarium.core.config.load import AgentConfig
 from kohakuterrarium.core.loader import (
     CodeLeftOutError,
     ModuleLoader,
+    Part,
     make_instance,
     takes_option,
 )
@@ -41,6 +42,7 @@ _TYPES = ("timer", "schedule", "context", "channel", "custom", "package")
 # How a schedule says its time, with the lowest and the highest number.
 _TIMES = {"daily_at": None, "hourly_at": (0, 59), "every_minutes": (1, 24 * 60)}
 _CLOCK = re.compile(r"([01]?\d|2[0-3]):[0-5]\d")
+A_TRIGGER = Part("trigger", BaseTrigger, ("wait_for_trigger",))
 
 
 def create_trigger(
@@ -190,10 +192,15 @@ def _load_trigger(
         cls = loader.load_class(module, class_name, module_type)
         options, prompt = trigger_config.options, trigger_config.prompt
         if takes_option(cls, "prompt") and "prompt" not in options:
-            return make_instance(cls, options, prompt=prompt)
-        if prompt is not None:
-            options = {"prompt": prompt, **options}
-        return make_instance(cls, options)
+            trigger = make_instance(cls, options, prompt=prompt)
+        else:
+            if prompt is not None:
+                options = {"prompt": prompt, **options}
+            trigger = make_instance(cls, options)
+        if not A_TRIGGER.fits(trigger):
+            place = loader.module_file(module, module_type) or module
+            raise A_TRIGGER.no_fit(class_name, place)
+        return trigger
     except CodeLeftOutError as e:
         logger.info("Trigger left out", trigger=shown, reason=str(e))
         return None

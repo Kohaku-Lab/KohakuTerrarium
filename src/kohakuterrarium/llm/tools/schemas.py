@@ -146,7 +146,10 @@ _BUILTIN_SCHEMAS: dict[str, dict] = {
     "notebook_edit": {
         "type": "object",
         "properties": {
-            "path": {"type": "string", "description": "Jupyter .ipynb file path"},
+            "path": {
+                "type": "string",
+                "description": "Jupyter .ipynb file path; inserts alone may name a new file",
+            },
             "cell_id": {
                 "type": "string",
                 "description": "Cell id for single replace/delete or insertion anchor",
@@ -680,8 +683,8 @@ _BUILTIN_SCHEMAS: dict[str, dict] = {
             "query": {
                 "type": "string",
                 "description": (
-                    "Search terms matched case-insensitively against server, "
-                    "tool name, and description (all words required)."
+                    "Words to look for in server names, tool names and "
+                    "descriptions. The best matches come first."
                 ),
             },
             "offset": {
@@ -692,8 +695,8 @@ _BUILTIN_SCHEMAS: dict[str, dict] = {
             "limit": {
                 "type": "integer",
                 "minimum": 1,
-                "maximum": 50,
-                "description": "Maximum items to return (default 10, max 50).",
+                "maximum": 200,
+                "description": "Maximum items to return (default 50, max 200).",
             },
         },
     },
@@ -727,8 +730,8 @@ _BUILTIN_SCHEMAS: dict[str, dict] = {
             "limit": {
                 "type": "integer",
                 "minimum": 1,
-                "maximum": 50,
-                "description": "Maximum items to return (default 10, max 50).",
+                "maximum": 200,
+                "description": "Maximum items to return (default 50, max 200).",
             },
         },
         "required": ["server"],
@@ -787,7 +790,10 @@ _BUILTIN_SCHEMAS: dict[str, dict] = {
             },
             "connect_timeout": {
                 "type": "number",
-                "description": "Seconds to wait for handshake (default 10).",
+                "description": (
+                    "Seconds to wait for its answer (default 20 with url, 180 with "
+                    "command: a first start may download the program)."
+                ),
             },
         },
         "required": ["name"],

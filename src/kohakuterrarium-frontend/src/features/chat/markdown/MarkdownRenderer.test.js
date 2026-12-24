@@ -103,6 +103,30 @@ describe("MarkdownRenderer streaming", () => {
     expect(after).toContain("<p>intro</p>")
   })
 
+  it("leaves what is finished in the page while the text goes on", async () => {
+    const start = "- a list\n\n![x](/a.png)\n\n```js\nconst a = 1\n```\n\n"
+    const wrapper = mount(MarkdownRenderer, { props: { content: `${start}The last` } })
+    await vi.advanceTimersByTimeAsync(200)
+    const find = (selector) => wrapper.element.querySelector(selector)
+    const [list, picture, code, tail] = ["ul", "img", ".code-block", "p:last-child"].map(find)
+    const words = tail.firstChild
+
+    await wrapper.setProps({ content: `${start}The last words **stay**\n\nand more` })
+    await vi.advanceTimersByTimeAsync(200)
+
+    expect(find("ul")).toBe(list)
+    expect(find("img")).toBe(picture)
+    expect(find(".code-block")).toBe(code)
+    expect(wrapper.element.contains(tail)).toBe(true)
+    expect(tail.firstChild).toBe(words)
+    expect(tail.innerHTML).toBe("The last words <strong>stay</strong>")
+    expect(wrapper.element.lastElementChild.textContent).toBe("and more")
+
+    await wrapper.setProps({ content: "Something else" })
+    await vi.advanceTimersByTimeAsync(200)
+    expect(wrapper.element.innerHTML.trim()).toBe("<p>Something else</p>")
+  })
+
   it.each([
     ["list", "- item\n  ```js\n  const inside = 1\noutside"],
     ["blockquote", "> ```js\n> const inside = 1\noutside"],

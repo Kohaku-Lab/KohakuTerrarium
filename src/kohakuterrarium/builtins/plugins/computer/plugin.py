@@ -21,6 +21,7 @@ from kohakuterrarium.computer.access import COMPUTER_SERVICE
 from kohakuterrarium.computer.errors import PlaceUnavailableError
 from kohakuterrarium.computer.places.protocol import Desk, Place, steps_of, usual_key
 from kohakuterrarium.computer.settings import load_settings
+from kohakuterrarium.core.tools.gate import all_put_aside
 from kohakuterrarium.llm.model_registry import sees_pictures
 from kohakuterrarium.modules.plugin.base import (
     BasePlugin,
@@ -169,7 +170,7 @@ class ComputerPlugin(BasePlugin):
 
     def get_prompt_content(self, context: PluginContext) -> str | None:
         places = self.places()
-        if not places:
+        if not places or all_put_aside(context.host_agent, TOOL_NAMES):
             return None
         known = self.known()
         kinds = (f"- `{place}`: {known[place].features.about}" for place in places)
@@ -180,6 +181,8 @@ class ComputerPlugin(BasePlugin):
         if kwargs.get("tool_name") in TOOL_NAMES:
             place = str(args.get(PLACE_ARG) or "") or next(iter(self.places()), "")
             self._pictures.began(place, kwargs.get("job_id"))
+            # only the newest whole picture of all places is sure to stay in a request
+            self._forget_pictures(but_of=place)
         return None
 
     async def on_compact_end(self, summary: str, messages_removed: int) -> None:
@@ -201,9 +204,10 @@ class ComputerPlugin(BasePlugin):
             session.round = self._answers
             session.control.on_return(None)
 
-    def _forget_pictures(self) -> None:
-        for session in self._sessions.values():
-            session.whole = None
+    def _forget_pictures(self, but_of: str = "") -> None:
+        for (place, _), session in self._sessions.items():
+            if place != but_of:
+                session.whole = None
 
     # ── the desks ────────────────────────────────────────────────────
 

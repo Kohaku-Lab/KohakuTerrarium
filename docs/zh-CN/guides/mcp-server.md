@@ -208,8 +208,8 @@ kt mcp-serve url
 ```powershell
 kt mcp-serve start
 kt mcp-serve status
-kt mcp-serve url
 kt mcp-serve restart
+kt mcp-serve url
 kt mcp-serve stop
 ```
 

@@ -52,6 +52,8 @@ class ScaffoldBody(BaseModel):
 class SaveBody(BaseModel):
     config: dict = Field(default_factory=dict)
     prompts: dict[str, str] = Field(default_factory=dict)
+    #: The settings that go, each as the keys that lead to it.
+    removed: list[list[str]] = Field(default_factory=list)
 
 
 class PromptBody(BaseModel):
@@ -170,6 +172,7 @@ async def save_creature(
             {
                 "config": body.config,
                 "prompts": body.prompts,
+                "removed": body.removed,
             },
         )
     except OSError as e:

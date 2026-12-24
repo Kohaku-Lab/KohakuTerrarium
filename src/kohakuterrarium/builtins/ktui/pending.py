@@ -225,7 +225,7 @@ class Pending:
         job = self.view.job(str((self.event.payload or {}).get("job_id") or ""))
         if job is not None and job.ended is None:
             job.now(asks=asks)
-            self.view.render("tool_asks", job.job_id, asks)
+            self.view.tell_wait(job)
 
     def deadline(self) -> str:
         """The time it waits until, such as ``14:02:31``; nothing without a limit."""
@@ -234,16 +234,16 @@ class Pending:
         left = self.event.timeout_s - (time.monotonic() - self.created)
         return f"{datetime.now() + timedelta(seconds=left):%H:%M:%S}"
 
-    def head(self, place: str = "") -> str:
+    def head(self, who: str = "", place: str = "") -> str:
         """The title of its dialog: what is asked, who asks and which one of how many it is."""
-        titled = self.title + (f"  ({self.view.name})" if self.view.name else "")
+        titled = self.title + (f"  ({who})" if who else "")
         return f"{titled} · {place}" if place else titled
 
-    def dialog(self, clipped: bool, place: str = "") -> Card | Picker | Prompt:
+    def dialog(self, clipped: bool, head: str = "") -> Card | Picker | Prompt:
         """The dialog that answers it; ``clipped``: its notice does not show all of it,
-        ``place`` as for :meth:`head`."""
+        ``head`` is what :meth:`head` returned."""
         payload = self.event.payload or {}
-        titled = self.head(place)
+        titled = head or self.head()
         if self.spec is not None and not self.in_words:
             return asked.dialog(self.spec, titled, clipped, len(self.remarks))
         if self.spec is not None:

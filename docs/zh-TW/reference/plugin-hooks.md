@@ -149,7 +149,7 @@ false）、`success` 與 `error`。被取消的呼叫不會通知。有外部新
 | Hook | 簽章 | 觸發時機 | 回傳語意 |
 |---|---|---|---|
 | `pre_subagent_run` | `async pre_subagent_run(task: str, **kwargs) -> str \| None` | 子代理被建立並啟動前。 | `None` 保留任務；回傳字串則取代。可丟出 `PluginBlockError`。`kwargs` 包含 `name`、`job_id`、`is_background`。 |
-| `post_subagent_run` | `async post_subagent_run(result: Any, **kwargs) -> Any \| None` | 子代理完成後（其輸出即將以 `subagent_output` 事件送回），或被取消後：使用者取消時 `result.cancelled` 為真，agent 停止時 `result.interrupted` 為真。 | `None` 保留結果；回傳值則取代，但已取消的結果不會被取代。`kwargs` 包含 `name`、`job_id`。 |
+| `post_subagent_run` | `async post_subagent_run(result: Any, **kwargs) -> Any \| None` | 子代理完成後（其結果即將送到父生物），或被取消後：使用者取消時 `result.cancelled` 為真，agent 停止時 `result.interrupted` 為真。 | `None` 保留結果；回傳值則取代，但已取消的結果不會被取代。`kwargs` 包含 `name`、`job_id`。 |
 
 ---
 
@@ -192,14 +192,21 @@ false）、`success` 與 `error`。被取消的呼叫不會通知。有外部新
 `BasePlugin`（位於 `kohakuterrarium.modules.plugin.base`）也可以向 `prompt/aggregator.py` 組裝的系統提示詞貢獻文字：
 
 ```python
-priority: int       # 越小越早
-name: str
-prompt_renderers: frozenset[str]   # 其附加/移除會改變文字的 renderer id
-def get_prompt_content(self, context: PluginContext) -> str | None: ...
-def presentation_contribution(self, context: PluginContext) -> str | None: ...
+from kohakuterrarium.modules.plugin.base import BasePlugin, PluginContext
+
+class HouseRules(BasePlugin):
+    name = "house_rules"
+    priority = 50                      # 越小越前面
+    prompt_renderers = frozenset()     # 這些 renderer 出現或離開時，文字會變
+
+    def get_prompt_content(self, context: PluginContext) -> str | dict[str, str] | None:
+        return "Answer in short sentences."
+
+    def presentation_contribution(self, context: PluginContext) -> str | None:
+        return None
 ```
 
-- `get_prompt_content(context) -> str | None`：回傳要插入的文字區塊；回傳 `None` 代表不提供內容。KT 在生物的每次請求前詢問；與模型手上的不同時，新文字放在最新訊息旁告訴它，系統提示詞則從下一次重建起包含它。沒有改變時請回傳相同的文字，並且要快：這個 hook 不是 async。
+- `get_prompt_content(context) -> str | dict[str, str] | None`：回傳要插入的文字區塊；回傳 `None` 代表不提供內容。KT 在生物的每次請求前詢問；與模型手上的不同時，新文字放在最新訊息旁告訴它，系統提示詞則從下一次重建起包含它。沒有改變時請回傳相同的文字，並且要快：這個 hook 不是 async。`dict` 是好幾個有名稱的部分，哪個改變就只告訴模型那一個；每個部分的開頭請寫自己的標題。
 - `presentation_contribution(context) -> str | None`：回傳此外掛在 `## Presenting your answer` 中的部分，或 `None`。
 - `priority`：外掛貢獻之間的排序鍵。
 

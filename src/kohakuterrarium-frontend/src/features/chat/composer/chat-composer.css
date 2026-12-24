@@ -6,6 +6,12 @@
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
+  max-height: 32vh;
+  margin-bottom: 0.5rem;
+  overflow-y: auto;
+}
+
+.kt-chat-composer__attachments + .kt-given-notes {
   margin-bottom: 0.5rem;
 }
 
@@ -28,6 +34,12 @@
   text-overflow: ellipsis;
   unicode-bidi: plaintext;
   white-space: nowrap;
+}
+
+.kt-chat-composer__size {
+  flex: none;
+  color: var(--kg-muted);
+  font-size: var(--kt-fs-micro);
 }
 
 .kt-chat-composer__shell {
@@ -90,6 +102,17 @@
 /* A press on it goes to the shell, which leaves the focus in the text field. */
 .kt-chat-composer__shell > .kt-chat-composer__primary:disabled {
   pointer-events: none;
+}
+
+/* What is attached stands before the text to the eye, and is reached after it. */
+.kt-chat-composer__shell:not(.is-stacked)
+  > :is(
+    .kt-chat-composer__action--attach,
+    .kt-chat-composer__action--more,
+    .kt-chat-composer__action--file,
+    .kt-chat-composer__action--image
+  ) {
+  order: -1;
 }
 
 /* With a toolbar the textarea takes the first row; every control shares the row below it. */

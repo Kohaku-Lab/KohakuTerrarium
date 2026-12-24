@@ -64,6 +64,29 @@ function buttonByText(wrapper, text) {
   return wrapper.findAll("button").find((b) => b.text().includes(text))
 }
 
+describe("UsersPane: somebody forgot the password", () => {
+  const people = [
+    { id: 1, username: "root", role: "admin", is_active: true },
+    { id: 2, username: "bob", role: "user", is_active: true },
+  ]
+
+  it("gives another person a new one, and nothing after Cancel", async () => {
+    const wrapper = await mountWith(people)
+    // The own one is changed where the old one is asked for.
+    expect(wrapper.find('[data-test="user-password-root"]').exists()).toBe(false)
+    const sent = []
+    authApi.patchUser.mockImplementation(async (id, change) => sent.push([id, change]))
+    const ask = vi.spyOn(ElMessageBox, "prompt").mockRejectedValueOnce("cancel")
+    await wrapper.get('[data-test="user-password-bob"]').trigger("click")
+    await flushPromises()
+    expect(sent).toEqual([])
+    ask.mockResolvedValueOnce({ value: "roses-pass-2" })
+    await wrapper.get('[data-test="user-password-bob"]').trigger("click")
+    await flushPromises()
+    expect(sent).toEqual([[2, { password: "roses-pass-2" }]])
+  })
+})
+
 describe("UsersPane — render", () => {
   it("lists users and tags the current user as 'you'", async () => {
     const wrapper = await mountWith([

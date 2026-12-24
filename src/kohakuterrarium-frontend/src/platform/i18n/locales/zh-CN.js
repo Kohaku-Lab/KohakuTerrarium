@@ -220,7 +220,7 @@ export default {
   "settings.desc.providers": "模型从哪里来：你的订阅和 API 密钥，以及用掉了多少。",
   "settings.desc.models": "生物使用的模型，以及其他可以选择的模型。",
   "settings.desc.mcp":
-    "MCP 服务器让生物多一些工具，例如你的日历或数据库。新加的从下一个会话开始能用。",
+    "MCP 服务器让生物多一些工具，例如你的日历或数据库。新加的从下一条消息开始能用。",
   "settings.desc.runtime": "生物什么时候先问你、知不知道你在看什么，以及能派生多少生物。",
   "settings.desc.account": "谁能登录这个 KohakuTerrarium。",
   "settings.desc.sites": "其他电脑，上面的生物和这里的一起工作。",
@@ -623,6 +623,15 @@ export default {
   "chat.sendMessage": "发送消息",
   "chat.clearConfirm": "要清除对话上下文吗？聊天记录仍会保留在会话中。",
   "chat.attachmentTooLarge": "{name} 为 {size}，超过附件上限 {limit}。",
+  "chat.given.picture": "这个模型看不到图片，只会收到 {name} 的文件名和位置。",
+  "chat.given.sound": "{name}：生物只会收到文件名和位置，不会直接看到或听到内容。",
+  "chat.given.pages": "{name}：PDF 很长时，生物只读需要的页。",
+  "chat.given.rest": "{name}：生物先收到开头，需要时再往下读。",
+  "chat.given.content": "{name}：生物会收到文件名和位置，需要时自己打开。",
+  "chat.given.saved": "{name}：太大，放不进消息，会存到生物的“attachments”文件夹，由生物自己打开。",
+  "chat.given.folder": "{name} 是文件夹。请附加里面的文件，或在消息里写它的路径。",
+  "chat.given.noRoom": "{name} 太大，频道放不下。请把它交给一只生物，或在消息里写它的路径。",
+  "chat.given.notSaved": "连接中断，{name} 没有存成。你的消息还在这里，连上后再发一次。",
   "chat.attachmentNotImage": "{name} 不是可识别的图片。",
   "chat.disconnected": "连接已断开，正在重新连接…",
   "chat.queueShowMore": "还有 {count} 条排队中",
@@ -631,9 +640,6 @@ export default {
   "chat.queueEdit": "编辑排队中的消息",
   "chat.queueCancel": "取消排队中的消息",
 
-  "chat.cumulativeInputTokens": "累计输入 Token",
-  "chat.cachedInputTokens": "缓存输入 Token",
-  "chat.cumulativeOutputTokens": "累计输出 Token",
   "chat.contextTitle": "上下文：{current} / {limit}",
 
   "modelSwitcher.metadataUnconfirmed": "模型已切换，但无法确认更新后的配置：{message}",
@@ -837,13 +843,14 @@ export default {
   "studio.creature.validation.warnings": ({ count }) => `${count} 项设置没有作用`,
   "studio.creature.validation.title": ({ count }) => `${count} 项错误，请先修正再保存`,
 
-  "studio.picker.title": "选择工作区文件夹",
+  "studio.picker.title": "选择文件夹",
   "studio.picker.up": "上一层",
   "studio.picker.open": "打开 {name}",
   "studio.picker.roots": "位置",
   "studio.picker.chooseRoot": "选择从哪里开始",
   "studio.picker.allowedRoots": "从这里开始",
   "studio.picker.selectHighlighted": "使用已选中的文件夹",
+  "studio.picker.use": "使用 {name}",
   "studio.picker.loading": "正在读取文件夹…",
   "studio.picker.noRoots": "没有可以开始的文件夹。",
   "studio.picker.noSubdirs": "这里面没有文件夹。",
@@ -915,7 +922,7 @@ export default {
   "studio.module.doc.headTitle": ({ name }) => `文档编辑 — ${name}`,
   "studio.module.doc.confirmClose": "文档还没保存。不保存就关闭吗？",
 
-  // ─── 子智能体表单 ─────────────────────────────────────────
+  // ─── 子代理表单 ─────────────────────────────────────────
   "studio.module.form.subagentName": "子代理名称",
   "studio.module.form.subagentNameHint": "snake_case。生物用这个名称把工作交给这个子代理。",
   "studio.module.form.subagentModel": "模型",
@@ -1097,6 +1104,8 @@ export default {
   "shell.stats.storage": "存储",
   "shell.stats.savedSessions": "已保存会话",
   "shell.stats.sessionData": "会话数据",
+  "shell.stats.oldFiles": "旧的会话文件",
+  "shell.stats.searchIndexes": "搜索索引",
   "shell.stats.generatedMedia": "生成媒体",
   "shell.stats.totalOnDisk": "磁盘总量",
   "shell.stats.oldest": "最旧",

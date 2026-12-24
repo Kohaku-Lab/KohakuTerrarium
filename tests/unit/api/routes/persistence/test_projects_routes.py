@@ -88,6 +88,7 @@ class TestListRoute:
             "path",
             "node",
             "name",
+            "above",
             "pinned",
             "hidden",
             "saved",
@@ -113,7 +114,11 @@ class TestListRoute:
             assert (repo["path"], repo["running_count"]) == (str(env["repo"]), 1)
             rows = client.get("/api/sessions/open").json()
             live = [row for row in rows if row["is_live"]]
-            assert live[0]["project"] == {"id": repo["id"], "name": "repo-x"}
+            assert live[0]["project"] == {
+                "id": repo["id"],
+                "name": "repo-x",
+                "above": "",
+            }
         finally:
             await engine.shutdown()
 
@@ -250,8 +255,8 @@ class TestSessionListProjectFields:
 
         everything = client.get("/api/sessions?limit=50").json()
         refs = {row["name"]: row["project"] for row in everything["sessions"]}
-        assert refs["s-root"] == {"id": pid, "name": "Repo X"}
-        assert refs["s-front"] == {"id": pid, "name": "Repo X"}
+        assert refs["s-root"] == {"id": pid, "name": "Repo X", "above": ""}
+        assert refs["s-front"] == {"id": pid, "name": "Repo X", "above": ""}
         assert refs["s-other"]["id"] == _pid(env["other"])
         assert refs["s-none"] is None
 
@@ -279,7 +284,8 @@ class TestSessionListProjectFields:
         listed = client.get("/api/sessions?limit=50")
         assert listed.status_code == 200
         refs = {row["name"]: row["project"] for row in listed.json()["sessions"]}
-        assert refs["s-front"] == {"id": _pid(env["repo"]), "name": "repo-x"}
+        repo = {"id": _pid(env["repo"]), "name": "repo-x", "above": ""}
+        assert refs["s-front"] == repo
         open_rows = client.get("/api/sessions/open")
         assert open_rows.status_code == 200
         assert open_rows.json()[0]["project"]["id"] == _pid(env["repo"])

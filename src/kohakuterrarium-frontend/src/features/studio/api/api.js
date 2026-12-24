@@ -122,6 +122,9 @@ export const raiseAPI = {
   startOver: (name, kind) => run(http.post(raised(name, "/start-over"), { kind })),
   rename: (name, to, description = "") =>
     run(http.post(raised(name, "/name"), { name: to, description })),
+  /** The creature as the keeper found it: `{id, config, prompts, files: {path: {before, now}}}`. */
+  before: (name) => run(http.get(raised(name, "/before"))),
+  restore: (name, files) => run(http.post(raised(name, "/restore"), { files })),
   /** What the team of a session would be saved as: `{name, there, creatures, root}`. */
   teamOf: (session) => run(http.get(`/raise/sessions/${encodeURIComponent(session)}`)),
   saveTeam: (session, name, replace = false) =>

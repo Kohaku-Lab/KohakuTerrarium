@@ -7,7 +7,7 @@
         <KButton size="sm" variant="ghost" class="tight:-ml-2 tight:[@media(pointer:coarse)]:!-ml-4" :disabled="busy" data-action="clear">{{ t(isSeat ? "computer.seat.off" : "computer.clear") }}</KButton>
       </template>
     </el-popconfirm>
-    <KButton v-if="place.status === 'can_set_up'" size="sm" variant="primary" :disabled="busy" data-action="set-up" :data-control="isSeat ? 'seat.open' : undefined" @click="$emit('set-up')">{{ t(isSeat ? "computer.seat.open" : "computer.setUp") }}</KButton>
+    <KButton v-if="place.status === 'can_set_up'" size="sm" :variant="first ? 'primary' : 'secondary'" :disabled="busy" data-action="set-up" :data-control="isSeat ? 'seat.open' : undefined" @click="$emit('set-up')">{{ t(isSeat ? "computer.seat.open" : "computer.setUp") }}</KButton>
     <a v-if="place.reason === 'runtime_missing'" :href="place.detail" target="_blank" rel="noopener noreferrer" class="kt-text-caption text-iolite dark:text-iolite-light">{{ t("computer.runtime.get") }}</a>
     <KButton v-else-if="place.status === 'ready' && place.reason" size="sm" :disabled="busy" data-action="set-up-again" @click="$emit('set-up')">{{ t(place.installs ? "computer.setUpAgain" : "computer.setUp") }}</KButton>
     <el-switch v-if="place.status === 'ready' || place.chosen" :model-value="place.chosen" :disabled="busy" :aria-label="t(`computer.place.${place.id}`)" @change="$emit('choose', $event)" />
@@ -25,7 +25,8 @@ import { stageText } from "@/features/settings/computer/stageText"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /** One place: what kind of computer it is, what it still needs or could get, and its switch. */
-const props = defineProps({ place: { type: Object, required: true }, busy: { type: Boolean, default: false } })
+/** `first`: the place to begin with has the filled button. */
+const props = defineProps({ place: { type: Object, required: true }, first: { type: Boolean, default: false }, busy: { type: Boolean, default: false } })
 defineEmits(["choose", "set-up", "clear", "control"])
 
 /** Reasons whose detail holds a command for the user. */

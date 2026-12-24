@@ -3004,7 +3004,9 @@ class TestStudioCatalogAdapter:
                 # absent one reports that nothing was removed.
                 assert await call("list", {}) == {"packages": []}
                 assert await call("uninstall", {"name": "@nonexistent/pkg"}) == {
-                    "removed": False
+                    "removed": False,
+                    "complete": True,
+                    "notes": [],
                 }
 
                 # install names its missing argument.

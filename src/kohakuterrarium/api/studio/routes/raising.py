@@ -43,6 +43,10 @@ class FolderBody(BaseModel):
     folder: str
 
 
+class FilesBody(BaseModel):
+    files: list[str]
+
+
 class NameBody(BaseModel):
     name: str
     description: str = ""
@@ -141,6 +145,24 @@ async def work_in(
     """Have the trial work in another folder."""
     paths.check(body.folder, "write")
     return await ask_here(service, "raising.work_in", at=at, folder=body.folder)
+
+
+@router.get("/creatures/{name}/before")
+async def before(
+    at: dict[str, str] = Depends(raised_creature), service: Any = Depends(get_service)
+) -> dict:
+    """The creature as it was when the user last asked the keeper for something."""
+    return await ask_here(service, "raising.before", at=at)
+
+
+@router.post("/creatures/{name}/restore")
+async def restore(
+    body: FilesBody,
+    at: dict[str, str] = Depends(raised_creature),
+    service: Any = Depends(get_service),
+) -> dict:
+    """Make files of the creature what they were then."""
+    return await ask_here(service, "raising.restore", at=at, files=body.files)
 
 
 @router.post("/creatures/{name}/name")

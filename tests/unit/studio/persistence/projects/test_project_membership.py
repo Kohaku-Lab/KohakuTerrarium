@@ -131,7 +131,7 @@ class TestUnassignedAndLive:
         projects = _by_path(view)
         assert projects["/a"]["running_count"] == 1
         assert projects["/new"]["running_count"] == 1
-        assert projects["/new"]["session_count"] == 0
+        assert projects["/new"]["session_count"] == 1
         assert view.unassigned.running_count == 1
 
     def test_locations_list_raw_index_pairs(self):

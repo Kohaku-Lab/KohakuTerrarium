@@ -27,6 +27,7 @@ tags:
 | 拿掉一只生物的 `/goal` | 会话的 **设置** → **工具与插件** → **插件** → `goal` | `/plugin` → `goal` | 生物设置的 `plugins:` |
 | 开始一个驱力 | 在聊天里输入 `/goal <objective>`，或 **驱力** → **新建驱力** | `/goal <objective>`，或在工作页（`alt+3`）按 `n` | |
 | 暂停、修改或结束 | **驱力** | 工作 | `kt drive` |
+| 让停住的驱力继续，或算它完成 | 聊天结尾、**等你决定** 和它自己页面上的卡片 | 工作 → **需要你** | |
 
 <a id="两个独立开关"></a>
 
@@ -103,16 +104,16 @@ async with Terrarium(drive_registrations=[GenericDriveRegistration()]) as engine
 `goal` 是驱力的一个种类。它的 `spec` 是：
 
 ```python
-{
-    "objective": str,                       # 必填
-    "success_criteria": list[str],
-    "constraints": list[str],
-    "completion_policy": "self_propose" | "user_confirm" | "verifier",
-    "autonomy": "manual" | "continue_when_ready",
+spec = {
+    "objective": "Ship the release",              # 必填
+    "success_criteria": ["CI is green"],
+    "constraints": ["No new dependencies"],
+    "completion_policy": "self_propose",          # 或 "user_confirm"、"verifier"
+    "autonomy": "manual",                         # 或 "continue_when_ready"
     "budgets": {
-        "max_turns": int | None,
-        "max_tool_calls": int | None,
-        "max_walltime_s": int | None,
+        "max_turns": 40,                          # 每一项是数字或 None
+        "max_tool_calls": None,
+        "max_walltime_s": None,
     },
 }
 ```
@@ -153,22 +154,32 @@ async with Terrarium(drive_registrations=[GenericDriveRegistration()]) as engine
 完成都要先**提出**，`/goal complete` 也一样。能不能定案，看 `completion_policy`：
 
 - **`self_propose`**：提出就算完成。生物觉得目标达成时，可以自己结束。
-- **`user_confirm`**：只有你说完成才算。生物提出的不会被接受，要由你输入 `/goal complete`。想自己把关就用这个。
+- **`user_confirm`**：只有你说完成才算。生物提出完成后就停下来等你，网页上会出现这个提议，点**接受**或**退回**；也可以输入 `/goal complete`。退回后驱力会变成受阻，要有人让它继续。想自己把关就用这个。
 - **`verifier`**：提出时一定要附证据，没有就不接受。
 
 KT 不会判断目标是不是真的达成，只检查提出的人能不能提、有没有照规则。暂停中的驱力也可以直接完成，不必先继续。
+
+## 没有进展时会越等越久
+
+用 `continue_when_ready` 时，一轮结束，下一轮就开始。除了驱力的工具什么工具都没用，说的话又少于 1000 个字，这一轮就算没有进展。连续两轮这样之后，KT 会等一分钟才开始下一轮，再来是两分钟、四分钟，最多一小时。网页上看得到什么时候继续。
+
+你发了消息、计时器到了，或你改了、叫醒了这个驱力，它就马上继续。只要有一轮做了事，就不用再等。
 
 <a id="预算会暂停绝不完成"></a>
 
 ## 额度用完是暂停，不是完成
 
-`budgets` 限制 `continue_when_ready` 在停下来问你之前能做多少。用完时：
+`budgets` 限制 `continue_when_ready` 在停下来问你之前能做多少。只算驱力自己开始的那几轮，以及其中的工具调用和秒数。用完时：
 
 - 不再有下一轮，并写明原因，例如 `turn budget exhausted (3/3)`；
 - KT 会请生物**提出暂停或受阻**；
 - 驱力**绝不会**因为额度用完就算完成。
 
 额度用完的意思是“停下来问你”，不是做成了。
+
+这样停下的驱力不会写成进行中：画面写**停住了**，附上什么用完了（“40 次已用了 40 次”）与最后一轮说的最后一行。它会一直等你，重新启动之后也一样，直到你再给它一些（已经填好同样的数量）或算它完成。生物说受阻、或说做完了的驱力，也一样等你；你自己标成受阻的不会。只是因为没有进展而越等越久的，写**休息中**，附上什么时候继续。
+
+程序用 `POST /api/sessions/{session_id}/drives/{drive_id}/go-on` 再给它一些，用 `/finish` 结束它（[所有路由](../reference/http-routes.md)）。
 
 <a id="中断会暂停-drive"></a>
 

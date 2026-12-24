@@ -14,8 +14,8 @@ from kohakuterrarium.session.history.replay import (
     dedupe_adjacent_duplicate_events,
     select_live_event_ids,
 )
+from kohakuterrarium.session.search.beside import history_beside, is_indexed
 from kohakuterrarium.session.search.results import SearchResult
-from kohakuterrarium.session.search.saved import saved_history, saved_stats
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.utils.logging import get_logger
 
@@ -149,9 +149,9 @@ class SessionReader:
         Sessions without an existing index return no hits; call :meth:`index`
         first for ad-hoc keyword search. What an index lacks is added first.
         """
-        if not saved_stats(self._path, self._store)["fts_blocks"]:
+        if not is_indexed(self._path):
             return []
-        history = saved_history(self._path, self._store)
+        history = history_beside(self._path, self._store)
         try:
             for name in self.agents:
                 history.update(name)
@@ -164,7 +164,7 @@ class SessionReader:
 
         The index is a file of its own beside the session.
         """
-        history = saved_history(self._path, self._store)
+        history = history_beside(self._path, self._store)
         try:
             return sum(history.update(name) for name in self.agents)
         finally:

@@ -4,6 +4,7 @@ import importlib
 from typing import TYPE_CHECKING
 
 from kohakuterrarium.commands.base import Command
+from kohakuterrarium.core.loader import make_instance
 from kohakuterrarium.modules.plugin.base import BasePlugin
 from kohakuterrarium.modules.plugin.dispatch import call_method, checked
 from kohakuterrarium.packages.resolve import ensure_package_importable
@@ -60,7 +61,7 @@ async def run_post_llm_call_chain(
             edited_by.append(getattr(plugin, "name", "?"))
 
     if edited_by and current != original and last is not None:
-        last.content = current
+        last.content = controller.rewritten_answer = current
         _emit_edit_marker(controller, original, current, edited_by)
 
 
@@ -236,7 +237,7 @@ def _load_one_package_command(
         ):
             logger.info("Command left out: it runs code", command=name)
             return
-        cmd = cls()
+        cmd = make_instance(cls, {})
     except Exception as e:
         logger.warning(
             "Failed to load package command",

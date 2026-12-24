@@ -24,10 +24,10 @@ tags:
 ```bash
 export KT_CONFIG_DIR=/tmp/empty-kt        # PowerShell：$env:KT_CONFIG_DIR = "C:\empty-kt"
 kt install ./plant-shop
-kt doctor @plant-shop/creatures/clerk
+kt validate @plant-shop
 ```
 
-`kt install` 会说陌生人缺了什么：你自己项目里的文件（`@/…`）、别的包，或装不上的库。`kt doctor` 会把生物组装一次，不会调用模型；它说还没设置模型，不是包的问题。做完就把这个终端关掉。
+`kt install` 会说陌生人缺了什么：你自己项目里的文件（`@/…`）、别的包，或装不上的库。`kt validate` 会加载每个部分、组装每只生物，不需要模型，并说明哪个文件的哪一行有问题。做完就把这个终端关掉。
 
 ## 第 2 步：说明它是什么
 

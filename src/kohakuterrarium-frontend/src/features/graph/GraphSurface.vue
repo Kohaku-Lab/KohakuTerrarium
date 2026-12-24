@@ -46,6 +46,7 @@ import NewSession from "@/features/shell/newSession/NewSession.vue"
 import { useLeaving } from "@/features/shell/leaving/useLeaving"
 import { asksUser } from "@/features/session/model/creatureStatus"
 import { useGraphActions } from "@/features/graph/live/useGraphActions"
+import { askForLook } from "@/features/looks/choose/asked"
 import { useDensity } from "@/platform/device/useDensity"
 import { actionMenuItems, isActionMenuId, runActionMenuId } from "@/ext/kinds/actions"
 import { graphNodeInfo } from "@/ext/kinds/graphSlots"
@@ -247,6 +248,8 @@ function onMenuPick(id) {
     case "start":
     case "stop":
       return actions[id](item)
+    case "look":
+      return askForLook(item.sessionId, item)
     case "new-channel-from":
       quickAdd.value = { kind: "channel", context: { creatureId: item.id, handle: "send" } }
       return

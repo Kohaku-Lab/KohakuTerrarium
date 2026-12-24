@@ -50,7 +50,7 @@
           <span class="block truncate text-[13px] leading-[18px] text-warm-600 dark:text-warm-400">{{ savedLine(r) }}</span>
           <span v-if="recent.resuming.value === r.key && resumeNote(t, r.key)" class="block text-[13px] leading-[18px] text-warm-600 dark:text-warm-400" role="status" data-test="lab-resume-note">{{ resumeNote(t, r.key) }}</span>
         </button>
-        <button v-if="r.damage !== 'unreadable'" type="button" class="shrink-0 min-h-11 px-4 text-sm whitespace-nowrap text-iolite dark:text-iolite-light" :class="recent.resuming.value && recent.resuming.value !== r.key ? 'opacity-50' : ''" :disabled="!!recent.resuming.value" data-test="lab-resume" @click="recent.resume(r)">{{ recent.resuming.value === r.key ? resumeLabel(t, recent.resuming.value) : t("common.resume") }}</button>
+        <button v-if="r.damage !== 'unreadable'" type="button" class="shrink-0 min-h-11 px-4 text-sm whitespace-nowrap text-iolite dark:text-iolite-light" :class="recent.resuming.value && recent.resuming.value !== r.key ? 'opacity-50' : ''" :disabled="!!recent.resuming.value" :aria-label="`${t('common.resume')}: ${recentHeadline(r)}`" data-test="lab-resume" @click="recent.resume(r)">{{ recent.resuming.value === r.key ? resumeLabel(t, recent.resuming.value) : t("common.resume") }}</button>
       </div>
       <button v-if="settled && recent.rows.value.length" type="button" class="kt-v2-line w-full min-h-14 flex items-center gap-3 px-4 border-x-0 border-t-0 border-b text-left active:bg-warm-200/60 dark:active:bg-warm-800" data-test="lab-all" @click="openHistory('')">
         <span class="i-carbon-recently-viewed text-[17px] text-warm-500 shrink-0" />
@@ -61,6 +61,7 @@
 
       <LabCap v-if="extensionGroups.length" :title="t('touch.lab.more')" />
       <component :is="group.component" v-for="group in extensionGroups" :key="group.id" :data-rail-group="group.id" />
+      <LabCostLine touch class="px-4 pt-4" />
       <div class="h-3" />
     </div>
 
@@ -86,6 +87,7 @@ import LabRestoreBanner from "@/features/lab/LabRestoreBanner.vue"
 import { useUsedOrder } from "@/features/lab/composables/useUsedOrder"
 import { recentHeadline, recentTitle } from "@/features/lab/model/recentRow"
 import AwayRows from "@/features/lab/touch/AwayRows.vue"
+import LabCostLine from "@/features/lab/cost/LabCostLine.vue"
 import LabCap from "@/features/lab/touch/LabCap.vue"
 import LabProjects from "@/features/lab/touch/LabProjects.vue"
 import SessionRow from "@/features/lab/touch/SessionRow.vue"

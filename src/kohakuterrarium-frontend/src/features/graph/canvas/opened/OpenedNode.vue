@@ -14,7 +14,7 @@
       <GraphSlots variant="panel" :kind="kind" :item="item" />
     </div>
     <!-- A browser moves a touch to what listens for clicks nearby; with a listener the grip keeps its own. -->
-    <span class="kt-graph-size" data-test="graph-node-size" @click.stop @pointerdown.stop="startSizing" />
+    <span class="kt-graph-size" :aria-label="t('grip.size', { name: item.name })" :aria-description="t('grip.hint')" v-bind="corner" data-test="graph-node-size" @click.stop @pointerdown.stop="startSizing" />
   </section>
 </template>
 
@@ -22,6 +22,7 @@
 import { computed, inject, ref, watch } from "vue"
 
 import { holdPointer } from "@/design/dom/holdPointer"
+import { cornerGrip } from "@/design/split/gripKeys"
 import TextSizeButton from "@/design/textSize/TextSizeButton.vue"
 import GraphSlots from "@/ext/kinds/GraphSlots.vue"
 import { toCanvas } from "@/features/graph/canvas/opened/toCanvas"
@@ -29,6 +30,7 @@ import { nodeConversation } from "@/features/graph/canvas/opened/nodeConversatio
 import ChannelDetails from "@/features/graph/details/ChannelDetails.vue"
 import ConfirmCard from "@/features/graph/details/ConfirmCard.vue"
 import CreatureDetails from "@/features/graph/details/CreatureDetails.vue"
+import { OPEN_MIN, OPEN_SIZE } from "@/features/graph/store/view"
 import { useI18n } from "@/platform/i18n/i18n"
 import { textZoom } from "@/platform/textSize/sizes"
 import { vTextPlace } from "@/platform/textSize/textPlace"
@@ -76,6 +78,13 @@ function onDetails(event) {
   const now = view.selection
   if (now && now !== before && now.id !== props.nodeId) goTo(now.id, { x: event.clientX, y: event.clientY })
 }
+
+// Twice the usual size is the most that End gives; the pointer goes further.
+const corner = computed(() => {
+  const usual = OPEN_SIZE[props.kind]
+  const set = (size) => view.sizeNode(props.nodeId, size)
+  return cornerGrip({ now: { ...usual, ...view.opened[props.nodeId] }, min: OPEN_MIN, max: { width: usual.width * 2, height: usual.height * 2 }, set, reset: () => set(usual) })
+})
 
 function startSizing(event) {
   const node = event.target.closest(".kt-graph-opened").parentElement

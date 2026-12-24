@@ -321,6 +321,7 @@ tools:
 
 Package (from an installed package's `kohaku.yaml`):
 
+<!-- kt-docs: not run: a package of your own -->
 ```yaml
 tools:
   - name: kql
@@ -518,10 +519,10 @@ Per creature:
 
 ```yaml
 mcp_servers:
-  - name: sqlite
+  - name: git
     transport: stdio
-    command: mcp-server-sqlite
-    args: ["/var/db/my.db"]
+    command: uvx
+    args: ["mcp-server-git"]
   - name: docs_api
     transport: streamable_http
     url: https://mcp.example.com/mcp

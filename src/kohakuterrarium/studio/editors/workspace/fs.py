@@ -23,7 +23,7 @@ from kohakuterrarium.studio.catalog.packages.scan import (
 from kohakuterrarium.studio.editors import creatures_crud, modules_crud
 from kohakuterrarium.studio.editors.codegen.module_class import (
     class_of_module,
-    classes_of,
+    loadable_names,
 )
 from kohakuterrarium.studio.editors.workspace import wiring as workspace_wiring
 from kohakuterrarium.studio.editors.creature_files import own_files
@@ -58,6 +58,13 @@ def _unread(why: Exception) -> dict[str, Any]:
     """What a list says of a config it cannot read, ``said`` in the page's languages."""
     error = f"parse failed: {why}"
     return {"error": error, "said": in_all_languages(error)}
+
+
+def _members(recipe: dict) -> list[dict]:
+    """Every creature a recipe names, its root first."""
+    creatures = recipe.get("creatures")
+    listed = [recipe.get("root"), *(creatures if isinstance(creatures, list) else [])]
+    return [one for one in listed if isinstance(one, dict)]
 
 
 @dataclass
@@ -182,7 +189,7 @@ class LocalWorkspace:
                 if isinstance(data.get("terrarium"), dict)
                 else data
             )
-            creatures = body.get("creatures") or []
+            creatures, members = body.get("creatures") or [], _members(body)
             results.append(
                 {
                     "name": body.get("name") or child.name,
@@ -191,7 +198,8 @@ class LocalWorkspace:
                     "description": body.get("description")
                     or listed.get("description", ""),
                     "creatures": len(creatures) if isinstance(creatures, list) else 0,
-                    "of_creatures": _made_of(child, creatures),
+                    "members": [str(one.get("name") or "root") for one in members],
+                    "of_creatures": _made_of(child, members),
                     **{key: data[key] for key in ("error", "said") if key in data},
                 }
             )
@@ -222,6 +230,7 @@ class LocalWorkspace:
                 results.append(
                     {
                         "name": child.name,
+                        "folder": child.name,
                         "path": str(child),
                         "ref": self.ref_for(child, prefix),
                         "description": "",
@@ -233,6 +242,7 @@ class LocalWorkspace:
             results.append(
                 {
                     "name": data.get("name", child.name),
+                    "folder": child.name,
                     "path": str(child),
                     "ref": self.ref_for(child, prefix),
                     "description": data.get("description")
@@ -506,13 +516,9 @@ class LocalWorkspace:
         )
 
 
-def _made_of(team: Path, members: Any) -> list[str]:
+def _made_of(team: Path, members: list[dict]) -> list[str]:
     """The folders of the creatures that the members of a recipe descend from."""
-    refs = [
-        one.get("base_config") or one.get("config")
-        for one in (members if isinstance(members, list) else ())
-        if isinstance(one, dict)
-    ]
+    refs = [one.get("base_config") or one.get("config") for one in members]
     found = []
     for ref in filter(None, map(str, refs)):
         try:
@@ -524,7 +530,7 @@ def _made_of(team: Path, members: Any) -> list[str]:
 
 
 def _class_names(path: Path) -> set[str]:
-    return {klass.name for klass in classes_of(path.read_text(encoding="utf-8"))}
+    return loadable_names(path.read_text(encoding="utf-8"))
 
 
 def _find_config_file(creature_dir: Path) -> Path | None:
@@ -548,6 +554,13 @@ def _collect_prompts(creature_dir: Path) -> dict[str, str]:
             except Exception:
                 continue
     return prompts
+
+
+def creature_texts(creature_dir: Path) -> tuple[dict[str, Any], dict[str, str]]:
+    """The config of the creature in ``creature_dir`` as its file has it, and its prompts."""
+    config = _find_config_file(creature_dir)
+    data = load_creature_file(config) if config is not None else {}
+    return _coerce_plain(data), _collect_prompts(creature_dir)
 
 
 def _coerce_plain(obj: Any) -> Any:

@@ -6,6 +6,7 @@ import { useMessageEditDraft } from "./row/messageEditDrafts"
 import {
   attachmentErrorText,
   buildEditedMessageParts,
+  unsentFileText,
   contentToEditableDraft,
   namePastedFile,
   validateAttachments,
@@ -383,7 +384,7 @@ export function useMessageRowActions({ props, chat, messageTab, writeClipboard, 
     } catch (err) {
       if (viewIsCurrent()) {
         state.editing = true
-        state.editError = apiErrorDetail(err)
+        state.editError = unsentFileText(err, t) || apiErrorDetail(err)
       }
     } finally {
       state.editSaving = false

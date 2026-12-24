@@ -6,7 +6,7 @@
       </el-select>
     </SettingsRow>
     <SettingsRow :title="t('software.channel.title')" :hint="channelHint">
-      <el-segmented :model-value="update.form.channel" :options="channelOptions" size="small" data-test="update-channel" @change="(value) => update.edit({ channel: value })" />
+      <Segments :model-value="update.form.channel" :options="channelOptions" :label="t('software.channel.title')" data-test="update-channel" @update:model-value="(value) => update.edit({ channel: value })" />
     </SettingsRow>
   </SettingsGroup>
 </template>
@@ -14,6 +14,7 @@
 <script setup>
 import { computed } from "vue"
 
+import Segments from "@/design/choice/Segments.vue"
 import SettingsGroup from "@/design/settings/SettingsGroup.vue"
 import SettingsRow from "@/design/settings/SettingsRow.vue"
 import { UPDATE_CHANNELS, UPDATE_MODES } from "@/features/shell/update/useAppUpdate"
@@ -22,7 +23,7 @@ import { useI18n } from "@/platform/i18n/i18n"
 const props = defineProps({ update: { type: Object, required: true } })
 const { t } = useI18n()
 
-const channelOptions = computed(() => UPDATE_CHANNELS.map((value) => ({ value, label: t(`software.channel.${value}`) })))
+const channelOptions = computed(() => UPDATE_CHANNELS.map((value) => ({ id: value, label: t(`software.channel.${value}`) })))
 
 // The probe reports only the selected channel's latest release.
 const channelHint = computed(() => {

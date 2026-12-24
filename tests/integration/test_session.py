@@ -99,6 +99,7 @@ from kohakuterrarium.session.history.replay import (
     replay_conversation,
 )
 from kohakuterrarium.session.search.async_search import live_history_for_store
+from kohakuterrarium.session.search.beside import history_beside
 from kohakuterrarium.session.search.embedding import BaseEmbedder
 from kohakuterrarium.session.search.index import HistoryIndex
 from kohakuterrarium.session.search.rebuild import rebuild_history_index
@@ -1273,6 +1274,9 @@ class TestSessionIntegration:
         interrupted_text = "interrupted async response" * 512
         try:
             interrupted_output = SessionOutput("scribe", interrupted, None)
+            for _ in range(40):
+                await interrupted_output.write_stream("an answer that ended" * 30)
+            await interrupted_output.flush()
             for offset in range(0, len(interrupted_text), 512):
                 await interrupted_output.write_stream(
                     interrupted_text[offset : offset + 512]
@@ -2286,8 +2290,8 @@ class TestSessionIntegration:
         try:
             # Verify the persisted index before any live refresh can repair it.
             saved_config = store.state["embedding_config"]
-            index = HistoryIndex(
-                str(session_path), configured_embedder(saved_config), store=store
+            index = history_beside(
+                session_path, store, configured_embedder(saved_config)
             )
             try:
                 for mode in ("fts", "semantic", "hybrid"):

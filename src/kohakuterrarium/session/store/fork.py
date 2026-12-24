@@ -22,7 +22,11 @@ from kohakuterrarium.session.repair.mark import SOURCE_KEY
 from kohakuterrarium.session.store.records.artifacts import is_incoming
 from kohakuterrarium.session.store.records.forked import carry_checkpoints
 from kohakuterrarium.session.store.records.plugin_state import stays_when_forked
-from kohakuterrarium.session.store.records.questions import OPEN_QUESTIONS
+from kohakuterrarium.session.store.records.guests import GUESTS
+from kohakuterrarium.session.store.records.questions import (
+    OPEN_QUESTIONS,
+    STOPPED_DRIVES,
+)
 from kohakuterrarium.session.store.records.snapshot import (
     clear_checkpoints,
     is_checkpoint_key,
@@ -55,7 +59,7 @@ logger = get_logger(__name__)
 
 # Its format, the file it was converted from, its forks, what a resume made of it, which
 # manager of the whole KT started it, its team on other machines and who of it hears its
-# channels, what it asks the user, and whether it runs.
+# channels, who visits it from outside, what it asks the user, and whether it runs.
 _PARENT_ONLY_META = frozenset(
     {
         "format_version",
@@ -66,7 +70,9 @@ _PARENT_ONLY_META = frozenset(
         "lent_name",
         TEAM_KEY,
         HEARD_BY_KEY,
+        GUESTS,
         OPEN_QUESTIONS,
+        STOPPED_DRIVES,
         LIFECYCLE_KEY,
     }
 )
@@ -373,6 +379,8 @@ def _fill_child(
                 fork_point_key = key
                 break
 
+    if any(is_deletion(evt) for _, evt in in_range):
+        dest.note_pearls_deleted(True)
     if mutate is None or fork_point_event is None:
         write_rows(dest.events, in_range, what="event")
     else:

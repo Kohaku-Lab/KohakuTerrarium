@@ -250,13 +250,6 @@ WORDS: dict[str, tuple[str, ...]] = {
         "플러그인 '{name}'의 메서드 {method}은(는) KT의 훅이 아니어서 호출되지 않습니다",
         "Das Plugin '{name}' hat eine Methode {method}; einen solchen Hook hat KT nicht und ruft sie nie auf",
     ),
-    "Plugin '{name}' ({module}) is not a BasePlugin": (
-        "外掛「{name}」（{module}）不是 BasePlugin",
-        "插件“{name}”（{module}）不是 BasePlugin",
-        "プラグイン「{name}」（{module}）は BasePlugin ではありません",
-        "플러그인 '{name}'({module})은(는) BasePlugin이 아닙니다",
-        "Das Plugin '{name}' ({module}) ist kein BasePlugin",
-    ),
     # their code
     "Module file not found: {path}": (
         "沒有這個檔案：{path}",
@@ -299,6 +292,20 @@ WORDS: dict[str, tuple[str, ...]] = {
         "{module} には Python モジュール {name} が必要ですが、インストールされていません。そのライブラリを入れてください。パッケージなら kohaku.yaml の `python_dependencies` に書きます",
         "{module}에는 Python 모듈 {name}이(가) 필요한데 설치되어 있지 않습니다. 해당 라이브러리를 설치하세요. 패키지라면 kohaku.yaml의 `python_dependencies`에 적습니다",
         "{module} braucht das Python-Modul {name}, das nicht installiert ist. Installiere seine Bibliothek; ein Paket nennt sie unter `python_dependencies` in seiner kohaku.yaml",
+    ),
+    "{path} is written for an older KohakuTerrarium: it uses {used}, which is {now} in {version}": (
+        "{path} 是為較舊的 KohakuTerrarium 寫的：它用到 {used}，在 {version} 裡改叫 {now}",
+        "{path} 是为较旧的 KohakuTerrarium 写的：它用到 {used}，在 {version} 里改叫 {now}",
+        "{path} は古い KohakuTerrarium 向けに書かれています。使っている {used} は {version} では {now} です",
+        "{path}은(는) 이전 KohakuTerrarium용으로 작성되었습니다. 사용하는 {used}은(는) {version}에서 {now}입니다",
+        "{path} ist für ein älteres KohakuTerrarium geschrieben: Es benutzt {used}, das in {version} {now} heißt",
+    ),
+    "{path} is written for an older KohakuTerrarium: it uses {used}, which {version} does not have": (
+        "{path} 是為較舊的 KohakuTerrarium 寫的：它用到 {used}，{version} 沒有這個部分",
+        "{path} 是为较旧的 KohakuTerrarium 写的：它用到 {used}，{version} 没有这个部分",
+        "{path} は古い KohakuTerrarium 向けに書かれています。使っている {used} は {version} にはありません",
+        "{path}은(는) 이전 KohakuTerrarium용으로 작성되었습니다. 사용하는 {used}은(는) {version}에 없습니다",
+        "{path} ist für ein älteres KohakuTerrarium geschrieben: Es benutzt {used}, das es in {version} nicht gibt",
     ),
     "There is no Python module '{name}' in {path}": (
         "{path} 裡沒有 Python 模組 {name}",

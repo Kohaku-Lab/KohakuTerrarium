@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from kohakuterrarium.builtins.ktui.spent import Usage
+from kohakuterrarium.skills.user_slash import typed_line
 
 Call = tuple[str, tuple]
 
@@ -142,8 +143,8 @@ class Drawn:
 
 def _said(method: str, args: tuple) -> tuple[str, str] | None:
     if method == "user_message":
-        # commands are shown, and no history has them
-        own = args[0].startswith(("/", "!"))
+        # commands are shown, and no history has them; of a skill it has the instructions
+        own = typed_line(args[0]).startswith(("/", "!"))
         return None if own else ("user", _plain(args[0]))
     if method == "text":
         return "text", _plain(args[0])

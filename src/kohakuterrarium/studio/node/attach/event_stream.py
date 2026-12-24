@@ -526,6 +526,7 @@ _STREAM_METADATA_KEYS = (
     "background",
     "subagent",
     "tool",
+    "call",
     "interrupted",
     # Who stopped a turn.
     "stopped_by",

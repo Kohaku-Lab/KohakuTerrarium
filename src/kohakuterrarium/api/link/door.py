@@ -45,7 +45,10 @@ _NO_KEY = (
     "You are not in KT any more: the user took you out, or the session is gone. "
     "Stop your work there. To come back you need a new invitation from the user."
 )
-_NO_CODE = "This code is not valid: it was used or is older than 10 minutes. Ask the user for a new one."
+_NO_CODE = (
+    "This invitation was used already or is older than 10 minutes. Each one lets one "
+    "agent in, once: ask the user for a new one."
+)
 _SENT_AWAY = "You were removed from this session. Ask the user for a new invitation."
 _NOT_OPEN = "The session is not open now. Try again when the user has opened it."
 _ACCOUNT_OFF = "The account that invited you is switched off."
@@ -61,6 +64,8 @@ class OpenSession:
     title: str
     residents: tuple[str, ...]
     guests: tuple[dict[str, Any], ...]
+    # Those that have a place, also while they are away.
+    known_guests: tuple[str, ...] = ()
 
 
 async def open_sessions(service: "TerrariumService") -> list[OpenSession]:
@@ -78,6 +83,7 @@ async def open_sessions(service: "TerrariumService") -> list[OpenSession]:
                     c["creature_id"] for c in creatures if not c.get("guest")
                 ),
                 guests=tuple(c for c in creatures if c.get("guest")),
+                known_guests=tuple(graph.get("known_guests") or ()),
             )
         )
     return found
@@ -99,10 +105,11 @@ async def find_open(service: "TerrariumService", link: Link) -> OpenSession | No
     for session in sessions:
         if session.graph_id == link.graph_id:
             return session
-    return next(
-        (s for s in sessions if s.session_name and s.session_name == link.session_name),
-        None,
-    )
+    for session in sessions:
+        if session.session_name and session.session_name == link.session_name:
+            return session
+    # A merge while it was away gave its session another name.
+    return next((s for s in sessions if link.guest_id in s.known_guests), None)
 
 
 def _owned(conn: HTTPConnection, link: Link) -> Link:
@@ -161,6 +168,7 @@ async def _seat(
         session.graph_id,
         session.session_name,
         (link.user_id, None),
+        session.known_guests,
     )
     seat = await service.seat_guest(
         session.residents[0],

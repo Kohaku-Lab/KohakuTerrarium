@@ -31,6 +31,7 @@ import {
   buildMessageParts,
   contentToEditableDraft,
   namePastedFile,
+  unsentFileText,
 } from "@/features/chat/composer/chatAttachments"
 import { readLocalPref, writeLocalPref } from "@/platform/prefs/uiPrefs"
 import { changeDraftOf, changedDraft, draftKeyFor } from "@/features/session/chat/drafts"
@@ -257,6 +258,8 @@ export function useComposerSend({
   const connects = () =>
     chat._ws?.readyState === WebSocket.OPEN || chat.awaitsFirstConnection || chat.keepsTrying?.()
 
+  const onPartsError = (err) => ElMessage.error(unsentFileText(err, t) || errorText(err))
+
   /** Send `text` with `files` at once; the draft stays as it is. */
   async function sendBeside(text, files) {
     const tab = tabKey.value
@@ -266,12 +269,12 @@ export function useComposerSend({
       return
     }
     try {
-      const parts = await buildMessageParts(text, files)
+      const parts = await buildMessageParts(text, files, { saveFile: attachmentSaver(chat, tab) })
       const pending = chat.send(parts, { tab, beside: true, ...said(tab) })
       onSent?.()
       await pending
     } catch (err) {
-      ElMessage.error(errorText(err))
+      onPartsError(err)
     }
   }
 
@@ -348,7 +351,7 @@ export function useComposerSend({
         })
       } catch (err) {
         clearOwnedSlashTarget()
-        ElMessage.error(errorText(err))
+        onPartsError(err)
         return
       }
       if (!sameSession()) return clearOwnedSlashTarget()

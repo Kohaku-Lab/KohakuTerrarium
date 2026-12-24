@@ -12,6 +12,7 @@ import time
 from pathlib import Path
 
 from kohakuterrarium.serving.ending import PHONE_REQUESTS_SECONDS, wait_ended
+from kohakuterrarium.session import run_state
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.mobile_sandbox import default_workdir, ensure_extracted
 
@@ -65,6 +66,8 @@ def _serve_and_report() -> int:
             "Briefcase build should have copied web_dist/ into the APK.",
             expected_path=str(WEB_DIST_DIR),
         )
+    # The app may have served before in this process, until it was swiped away.
+    run_state.begin_boot()
     app = create_app(static_dir=static_dir)
 
     # The configured port is the first candidate; the server helper scans for

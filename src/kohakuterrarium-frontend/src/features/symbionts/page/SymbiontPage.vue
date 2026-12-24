@@ -24,6 +24,7 @@
                 <TimelineRow :entry="entry" :titles="titles" :question="messages[entry.id]" @open="openSession" @answer="answer" />
               </template>
             </ul>
+            <div class="flex flex-col"><UnheardNote :name="name" :row="symbiont" /></div>
             <p v-if="loaded && !entries.length" class="m-0 py-3 kt-text-body text-warm-600 dark:text-warm-400">{{ t("symbionts.empty") }}</p>
             <p v-if="error" class="m-0 my-3 kt-text-body text-coral-shadow dark:text-coral-light break-words" role="alert">{{ error }}</p>
           </div>
@@ -45,6 +46,7 @@
 import { computed, nextTick, ref, watch } from "vue"
 
 import GuestMark from "@/design/GuestMark.vue"
+import UnheardNote from "@/features/guests/UnheardNote.vue"
 import { useDensity } from "@/platform/device/useDensity"
 import { symbiontsAPI } from "@/features/symbionts/api"
 import { presenceText } from "@/features/symbionts/model/presence"
@@ -63,7 +65,7 @@ import { dateText } from "@/platform/time/dateText"
 const props = defineProps({ id: { type: String, required: true } })
 const emit = defineEmits(["gone"])
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const { isCompact, byFinger } = useDensity()
 const tabs = useTabsStore()
 const conversations = useConversationsStore()
@@ -72,7 +74,7 @@ const { entries, messages, whole, close: closeWhole, answer } = useQuestions(pro
 const forget = useForget()
 
 const name = computed(() => symbiont.value?.name || "")
-const stateText = computed(() => (symbiont.value ? `${t("symbionts.manages")} · ${presenceText(symbiont.value, t)}` : ""))
+const stateText = computed(() => (symbiont.value ? `${t("symbionts.manages")} · ${presenceText(symbiont.value, t, locale.value)}` : ""))
 // The titles of the sessions it started, for the entries that only have a name.
 const titles = computed(() => Object.fromEntries(entries.value.filter((e) => e.session && e.title).map((e) => [e.session, e.title])))
 const dayOf = (entry) => dateText(new Date(entry.at * 1000), { weekday: "long", month: "long", day: "numeric" })

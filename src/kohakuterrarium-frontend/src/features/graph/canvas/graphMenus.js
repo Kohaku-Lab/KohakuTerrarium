@@ -1,10 +1,11 @@
 /**
  * Context-menu items for every graph target (creature, channel, edge,
  * group, empty canvas). Items depend on the target's live state; the
- * surface dispatches the chosen id. Pure.
+ * surface dispatches the chosen id.
  */
 
 import { offeredAction } from "@/features/cluster/away/absent"
+import { hasLook } from "@/features/looks/choose/asked"
 
 const divider = (id) => ({ id, divider: true })
 
@@ -28,6 +29,8 @@ function creatureItems(c, t) {
     })
   const action = offeredAction(c)
   if (action) items.push(startOrStop(action, t))
+  if (hasLook(c))
+    items.push({ id: "look", label: t("looks.change"), icon: "i-carbon-color-palette" })
   items.push(
     divider("d2"),
     { id: "new-channel-from", label: t("graph.menu.newChannelFrom"), icon: "i-carbon-flow-stream" },

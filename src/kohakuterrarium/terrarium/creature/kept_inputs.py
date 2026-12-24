@@ -7,9 +7,9 @@ from typing import Any
 from uuid import uuid4
 
 import kohakuterrarium.session.typed_inputs as typed_inputs
-from kohakuterrarium.core.agent.turn.pictures import (
-    drop_unused_pictures,
-    pictures_as_files,
+from kohakuterrarium.core.given.files import (
+    drop_unused,
+    as_session_files,
 )
 from kohakuterrarium.core.pending_input import pending_id_of
 from kohakuterrarium.llm.message import content_parts_to_dicts
@@ -88,7 +88,7 @@ class KeptInput:
     async def take(self) -> bool:
         """Write it down; False when the input sent under this id was here before.
 
-        The pictures of ``entry`` are files of the session afterwards.
+        The pictures and files of ``entry`` are files of the session afterwards.
         """
         inbox = getattr(self._creature.agent, "_event_inbox", None)
         waiting = inbox.envelopes() if inbox is not None else ()
@@ -98,7 +98,7 @@ class KeptInput:
     def _take(self, store: Any, agent: str, queued: set[str]) -> bool:
         entry = None
         if self.entry is not None:
-            self.entry["content"] = pictures_as_files(self.entry["content"], store)
+            self.entry["content"] = as_session_files(self.entry["content"], store)
             entry = {"id": self.input_id, **self.entry}
         return typed_inputs.take(
             store, agent, entry, sent_as=self.sent_as, queued=queued
@@ -108,20 +108,20 @@ class KeptInput:
         await self._on_disk(typed_inputs.settle, self.input_id)
 
     async def withdraw(self) -> None:
-        """Forget an input that was taken back, and the pictures only it had."""
+        """Forget an input that was taken back, and the pictures and files only it had."""
         await self._on_disk(self._withdraw, self._waiting())
 
     def _withdraw(self, store: Any, agent: str, waiting: list[Any]) -> None:
         content = typed_inputs.settle(store, agent, self.input_id)
-        drop_unused_pictures(content, store, waiting)
+        drop_unused(content, store, waiting)
 
     async def change(self, content: Any) -> None:
         await self._on_disk(self._change, content, self._waiting())
 
     def _change(self, store: Any, agent: str, content: Any, waiting: list[Any]) -> None:
-        content = pictures_as_files(content, store)
+        content = as_session_files(content, store)
         before = typed_inputs.change(store, agent, self.input_id, content)
-        drop_unused_pictures(before, store, waiting)
+        drop_unused(before, store, waiting)
 
     def _waiting(self) -> list[Any]:
         """What the creatures of this session file have yet to answer."""
@@ -142,7 +142,7 @@ class KeptInput:
 
     def _leave_unsent(self, store: Any, agent: str) -> None:
         entry = {"id": self.input_id, "boot_id": "", "ts": 0.0, **(self.entry or {})}
-        entry["content"] = pictures_as_files(entry.get("content"), store)
+        entry["content"] = as_session_files(entry.get("content"), store)
         typed_inputs.leave_unsent(store, agent, entry)
 
     async def _on_disk(

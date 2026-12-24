@@ -46,6 +46,18 @@ async def work_in(service: Any, *, at: dict[str, str], folder: str) -> dict[str,
     return await raising.look()
 
 
+@node_op("raising.before")
+async def before(service: Any, *, at: dict[str, str]) -> dict[str, Any]:
+    return await Raising(service, **at).compared()
+
+
+@node_op("raising.restore")
+async def restore(service: Any, *, at: dict[str, str], files: list[str]) -> dict:
+    raising = Raising(service, **at)
+    await raising.restore(files)
+    return await raising.look()
+
+
 @node_op("raising.rename")
 async def rename(
     service: Any, *, at: dict[str, str], name: str, description: str = ""
@@ -60,4 +72,13 @@ async def forget(service: Any, *, at: dict[str, str]) -> None:
     await Raising(service, **at).forget()
 
 
-__all__ = ["forget", "look", "open_session", "rename", "start_over", "work_in"]
+__all__ = [
+    "before",
+    "forget",
+    "look",
+    "open_session",
+    "rename",
+    "restore",
+    "start_over",
+    "work_in",
+]

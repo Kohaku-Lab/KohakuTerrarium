@@ -99,6 +99,25 @@ it("takes the sub-agents of the whole session from the server, which saw more th
   expect(wrapper.find("[data-test='cost-total']").text()).toContain("$2.5000")
 })
 
+it("shows pictures that came with no tokens, those of the server when it saw more", async () => {
+  const painted = (n) => ({
+    ...used({ cost_usd: n, pictures: n }),
+    prompt: 0,
+    completion: 0,
+    total: 0,
+  })
+  const wrapper = await show({}, {}, { "ann:p1": painted(1) })
+  const row = wrapper.find("[data-test='cost-row']")
+  expect(row.text()).toMatch(/\$1\.0000.*1 picture/s)
+  expect(row.text()).not.toContain("0 in")
+
+  setActivePinia(createPinia())
+  const { cost: all } = painted(3)
+  getSubagentUsage.mockResolvedValue({ totals: { subagents: { tokens: {}, ...all } } })
+  const later = await show({}, {}, { "bob:p1": painted(1) })
+  expect(later.find("[data-test='cost-total']").text()).toContain("3 pictures")
+})
+
 it("shows no amount before anything was used", async () => {
   const wrapper = await show({}, {})
   expect(wrapper.find("[data-test='cost-total']").text()).toContain("—")

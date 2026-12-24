@@ -26,6 +26,9 @@ _STATUS_META: dict[str, tuple[str, str, str]] = {
     "failed": ("✗", "failed", "bright_red"),
     "cancelled": ("⊘", "cancelled", "bright_black"),
     "retired": ("⊟", "retired", "bright_black"),
+    # An active one that has no turn now; see ``drive.standing``.
+    "stopped": ("■", "stopped", "yellow"),
+    "resting": ("◔", "resting", "cyan"),
 }
 
 _AVAILABILITY_LABEL: dict[str, str] = {
@@ -117,6 +120,8 @@ def project_view(view: Any) -> dict[str, Any]:
         "status": record.status.value,
         "status_reason": record.status_reason,
         "status_change": change if isinstance(change, dict) else change_to_dict(record),
+        "stopped": view.stopped,
+        "goes_on_at": view.goes_on_at,
         "priority": record.priority,
         "scope_type": record.scope_type,
         "owner": record.owner.format(),

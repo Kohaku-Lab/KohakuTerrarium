@@ -21,6 +21,7 @@ from kohakuterrarium.core.tools.gate import (
     visible_tool_names,
 )
 from kohakuterrarium.core.tools.output import render_content_text
+from kohakuterrarium.core.tools.settle import settled_call
 from kohakuterrarium.errors import ExternalCreatureUnsupportedError
 from kohakuterrarium.external.types import ExternalTool, ExternalToolResult
 from kohakuterrarium.llm.message import ImagePart, normalize_content_parts
@@ -176,6 +177,9 @@ class HostToolsMixin:
             )
             return ExternalToolResult(text=message, is_error=True)
         event = ToolCallEvent(name=name, args=dict(args or {}))
+        event = settled_call(event, creature.registry)
+        if event.fault:
+            return ExternalToolResult(text=event.fault, is_error=True)
         try:
             event = await dispatch_tool_hooks(
                 creature.plugins,
@@ -263,7 +267,7 @@ class HostToolsMixin:
         except Exception as exc:
             logger.warning("External sub-agent spawn failed", error=str(exc))
             return ExternalToolResult(text=str(exc), is_error=True)
-        job_task = manager._tasks[job_id]
+        job_task = manager.get_task(job_id)
         self._track(job_id, "subagent", name, job_task)
         subagent = manager.get_live_subagent(job_id)
         provider = getattr(subagent, "llm", None)
@@ -309,7 +313,6 @@ class HostToolsMixin:
                 continue
             self._interrupted.add(job_id)
             if kind == "subagent":
-                job = manager._jobs.get(job_id)
-                if job is not None and hasattr(job, "subagent"):
-                    job.subagent.cancel()
-            request_cancellation(task)
+                manager.request_cancel(job_id)
+            else:
+                request_cancellation(task)

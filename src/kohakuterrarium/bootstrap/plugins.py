@@ -1,6 +1,5 @@
 """Bootstrap plugin loading — config + package discovery."""
 
-import importlib
 from typing import Any
 
 from kohakuterrarium.errors import ConfigError
@@ -12,7 +11,7 @@ from kohakuterrarium.builtins.plugin_catalog import (
     lookup_plugin,
     resolve_plugin_specs,
 )
-from kohakuterrarium.core.loader import CodeLeftOutError, ModuleLoader
+from kohakuterrarium.core.loader import CodeLeftOutError, ModuleLoader, Part
 from kohakuterrarium.modules.plugin.base import BasePlugin
 from kohakuterrarium.modules.plugin.manager.manager import PluginManager
 from kohakuterrarium.packages.resolve import ensure_package_importable
@@ -20,6 +19,8 @@ from kohakuterrarium.packages.walk import list_packages
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
+
+A_PLUGIN = Part("plugin", BasePlugin)
 
 
 def init_plugins(
@@ -180,20 +181,11 @@ def _load_one(
     if module.startswith("kohakuterrarium."):
         ptype = "package"
     try:
-        if loader:
-            plugin = loader.load_instance(
-                module, class_name, module_type=ptype, options=options
-            )
-        else:
-            # Both load paths pass options as constructor keyword arguments.
-            mod = importlib.import_module(module)
-            cls = getattr(mod, class_name)
-            plugin = cls(**options) if options else cls()
-
-        if not isinstance(plugin, BasePlugin):
-            unusable(f"Plugin {name!r} ({module}.{class_name}) is not a BasePlugin")
-            return None
-
+        if loader is None:
+            loader, ptype = ModuleLoader(), "package"
+        plugin = loader.load_instance(
+            module, class_name, module_type=ptype, options=options, part=A_PLUGIN
+        )
         if name:
             plugin.name = name
         elif not getattr(plugin, "name", "") or plugin.name == "unnamed":

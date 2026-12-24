@@ -24,6 +24,7 @@ from kohakuterrarium.studio.node.sessions.rereading import (
 from kohakuterrarium.studio.node.sessions.start import start_creature
 from kohakuterrarium.studio.node.sessions.stopping import stop_session
 from kohakuterrarium.studio.persistence.resume import resume_session
+from kohakuterrarium.studio.raising.before import Before
 from kohakuterrarium.studio.raising.keeper.desk import DESK_KEY, SECTION, KeeperDesk
 from kohakuterrarium.studio.raising.record import Raised, Records
 from kohakuterrarium.studio.sessions.live.tracking import STUDIO, keep
@@ -133,6 +134,8 @@ class Raising:
                 "fault": self._fault(place, files),
             },
             "keeper": _facts(self.live(record.keeper), record.keeper),
+            # Another one for every state the keeper began with; "" when nothing differs.
+            "before": "" if record.before == files else record.before,
         }
 
     def _looked_at(self, place: _Place) -> None:
@@ -257,6 +260,48 @@ class Raising:
             record.works_in = folder
             await asyncio.to_thread(place.records.save)
 
+    # ── what the keeper changed ──────────────────────────────────
+
+    def _before(self, place: _Place, record: Raised) -> Before:
+        return Before(place.records.before_file(record), self.folder)
+
+    async def keep_before(self) -> None:
+        """Keep the files as they are: the user asks the keeper for something."""
+        place, record = await self.place(), await self.record()
+        async with place.lock:
+            before = self._before(place, record)
+            record.before = await asyncio.to_thread(before.keep)
+            await asyncio.to_thread(place.records.save)
+
+    async def note_made(self) -> None:
+        """Note which files the keeper made, once it has answered."""
+        place, record = await self.place(), await self.record()
+        if record.before:
+            await asyncio.to_thread(self._before(place, record).note_made)
+
+    async def compared(self) -> dict[str, Any]:
+        """The creature as the keeper found it; see :meth:`Before.compared`."""
+        place, record = await self.place(), await self.record()
+        if not record.before:
+            raise InvalidRequestError("The keeper has changed nothing yet")
+        found = await asyncio.to_thread(self._before(place, record).compared)
+        return {"id": record.before, **found}
+
+    async def restore(self, files: list[str]) -> None:
+        """Make files of the creature what they were before the keeper."""
+        place, record = await self.place(), await self.record()
+        keeper = self.live(record.keeper)
+        if keeper is not None and is_at_work(keeper):
+            raise ConflictError("The keeper is at work on the creature")
+        if record.before:
+            before = self._before(place, record)
+            await asyncio.to_thread(before.restore, files)
+
+    async def _drop_before(self, place: _Place, record: Raised) -> None:
+        if record.before:
+            await asyncio.to_thread(self._before(place, record).drop)
+        record.before = record.before_in = ""
+
     # ── ending them ──────────────────────────────────────────────
 
     async def start_over(self, kind: str) -> None:
@@ -265,6 +310,8 @@ class Raising:
         async with place.lock:
             if kind == TRIAL:
                 record.works_in = str(self._trial_folder(place, record))
+            else:
+                await self._drop_before(place, record)
             await self._end(getattr(record, kind))
             setattr(record, kind, "")
             place.faults.pop(str(self.folder), None)
@@ -309,6 +356,7 @@ class Raising:
         async with place.lock:
             for path in (record.trial, record.keeper):
                 await self._end(path)
+            await self._drop_before(place, record)
             place.records.forget(self.folder)
             place.looked.pop(str(self.folder), None)
             await asyncio.to_thread(place.records.save)

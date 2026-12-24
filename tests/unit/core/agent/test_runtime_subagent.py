@@ -5,6 +5,7 @@ import json
 
 import pytest
 
+from kohakuterrarium.builtins.tool_catalog import get_builtin_tool
 from kohakuterrarium.core.agent import Agent
 from kohakuterrarium.core.config.types import AgentConfig, SubAgentConfigItem
 from kohakuterrarium.llm.base import NativeToolCall
@@ -111,7 +112,7 @@ async def test_removed_subagent_is_gone_from_the_next_turn(tmp_path, native):
         assert (await agent.run("hello", timeout=20)).ok
         assert "viewer" not in llm.offered and "viewer" not in llm.system
         assert (await agent.run("call", timeout=20)).ok
-        assert agent.subagent_manager._jobs == {}
+        assert agent.subagent_manager.get_running_jobs() == []
 
 
 async def test_same_name_replaces_and_survives_plugin_refreshes(tmp_path):
@@ -169,3 +170,37 @@ async def test_resumed_session_lists_a_re_added_subagent_once(tmp_path):
             assert llm.system.count("- `viewer`") == llm.system.count("- `kept`") == 1
     finally:
         store.close()
+
+
+@pytest.mark.parametrize(
+    ("mode", "tools", "inlined", "explained"),
+    [
+        ("full", ["glob"], True, True),
+        ("standard", ["glob"], False, True),
+        ("brief", ["glob", "info"], False, False),
+        # Without `info` nothing could be looked up.
+        ("brief", ["glob"], False, True),
+    ],
+)
+async def test_as_much_is_said_of_its_tools_as_to_the_creature(
+    tmp_path, mode, tools, inlined, explained
+):
+    heard = []
+
+    class _Hears(_LLM):
+        async def chat(self, messages, **kwargs):
+            heard.append((self._normalize_messages(messages), kwargs.get("tools")))
+            async for chunk in super().chat(messages, **kwargs):
+                yield chunk
+
+    looks = SubAgentConfig(name="viewer", description="Looks.", tools=tools)
+    config = {"tool_doc_mode": mode}
+    agent = _agent(tmp_path, _Hears(True), config=config, subagents=[looks])
+    for name in ("glob", "info"):
+        agent.registry.register_tool(get_builtin_tool(name))
+    async with agent:
+        await _call(agent)
+    [(messages, schemas)] = [one for one in heard if one[0][-1]["content"] == "look"]
+    assert ("## Function Documentation" in messages[0]["content"]) is inlined
+    [glob] = [one for one in schemas if one.name == "glob"]
+    assert ("description" in glob.parameters["properties"]["pattern"]) is explained

@@ -63,7 +63,7 @@ The class behind `schedule`, `SchedulerTrigger`, is also the setup tool
 
 Common `TriggerEvent` types on the receiving side: `user_input`
 (from input modules), `timer`, `channel_message` (from a channel
-trigger), `tool_complete`, `subagent_output`, `creature_output` (a
+trigger), `tool_complete` (of tools and sub-agents), `creature_output` (a
 turn-end emission from another creature via `output_wiring`;
 framework-emitted, not triggered by a module), and `error`.
 
