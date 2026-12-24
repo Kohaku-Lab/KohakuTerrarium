@@ -132,9 +132,7 @@ async def _delete_running(
             raise
         return _Ran(node, None, False)
     except NodeOperationError as exc:
-        raise InvalidRequestError(
-            f"{node} runs an older KohakuTerrarium that deletes no pearls."
-        ) from exc
+        raise InvalidRequestError(str(exc)) from exc
     except SessionNotLiveError:
         # It stopped meanwhile.
         return None

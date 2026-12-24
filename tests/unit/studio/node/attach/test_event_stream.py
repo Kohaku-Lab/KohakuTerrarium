@@ -7,13 +7,12 @@ import pytest
 
 from kohakuterrarium.core.compact.manager import CompactConfig
 from kohakuterrarium.core.jobs.executor import Executor
-from kohakuterrarium.core.jobs.serial_lock import LockedCall
+from kohakuterrarium.core.jobs.call_order import OrderedCall
 from kohakuterrarium.llm.cost import no_cost
 from kohakuterrarium.modules.output.event import OutputEvent
 from kohakuterrarium.modules.output.router.router import OutputRouter
 from kohakuterrarium.session.output.output import SessionOutput
 from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.studio.node.attach import event_stream as es_mod
 from kohakuterrarium.studio.node.attach.event_stream import (
     StreamOutput,
     session_info_frame,
@@ -25,7 +24,7 @@ from kohakuterrarium.testing.terrarium import _FakeAgent
 def _stream(agent=None):
     """A stream of the creature ``src`` and what it sent so far, as a function."""
     queue: asyncio.Queue = asyncio.Queue()
-    stream = StreamOutput("src", queue, [], agent=agent)
+    stream = StreamOutput("src", queue, agent=agent)
     return stream, lambda: [queue.get_nowait() for _ in range(queue.qsize())]
 
 
@@ -167,16 +166,16 @@ def test_a_long_output_is_sent_as_its_preview():
     assert activity["output"] == own["output"] == full[:5000]
 
 
-def test_a_wait_for_the_lock_reaches_the_page_with_the_job_that_holds_it():
+def test_a_wait_for_another_call_reaches_the_page_with_that_call():
     q: asyncio.Queue = asyncio.Queue()
-    so = StreamOutput("src", q, [])
+    so = StreamOutput("src", q)
     agent = SimpleNamespace(
         output_router=SimpleNamespace(notify_activity=so.on_activity_with_metadata)
     )
     executor = Executor()
     executor._agent = agent
-    call = LockedCall("edit_1", "edit", "a.py")
-    executor._emit_waiting_for(call, LockedCall("bash_9", "bash", "npm run dev"))
+    call = OrderedCall("edit_1", "edit", "a.py")
+    executor._emit_waiting_for(call, OrderedCall("bash_9", "bash", "npm run dev"))
     msg = q.get_nowait()
     assert (msg["activity_type"], msg["job_id"]) == ("tool_waiting", "edit_1")
     assert (
@@ -230,8 +229,8 @@ async def test_what_a_client_gets_of_an_event(event, sent):
 async def test_user_input_reaches_other_clients_but_not_its_sender():
     own: set[str] = {"p1"}
     sender_q, watcher_q = asyncio.Queue(), asyncio.Queue()
-    sender = StreamOutput("src", sender_q, [], own_inputs=own)
-    watcher = StreamOutput("src", watcher_q, [])
+    sender = StreamOutput("src", sender_q, own_inputs=own)
+    watcher = StreamOutput("src", watcher_q)
     event = OutputEvent(
         type="user_input",
         content="hi",
@@ -305,21 +304,9 @@ async def test_a_turn_that_waits_for_its_jobs_is_not_told_as_complete(jobs):
     assert flags == [False, bool(jobs), bool(jobs)]
 
 
-async def test_the_frames_kept_for_later_clients_are_bounded():
-    log = es_mod.get_event_log("ringtest:creature")
-    try:
-        out = StreamOutput("creature", asyncio.Queue(), log)
-        for i in range(es_mod._EVENT_LOG_MAX + 50):
-            await out.write(f"c{i}")
-        assert len(log) == es_mod._EVENT_LOG_MAX
-        assert (log[0]["content"], log[-1]["content"]) == ("c50", f"c{i}")
-    finally:
-        es_mod._event_logs.pop("ringtest:creature", None)
-
-
 class TestStreamOutputWidgets:
     def test_hello_replaces_renderers_and_refreshes_the_router(self):
-        so = StreamOutput("src", asyncio.Queue(), [])
+        so = StreamOutput("src", asyncio.Queue())
         assert so.ui_renderers() == {}, "nothing before a hello"
         router = OutputRouter(OutputRecorder())
         changes = []
@@ -334,8 +321,8 @@ class TestStreamOutputWidgets:
         assert changes == [{"kt.ui": 1, "kt.app": 1}, {"kt.app": 2}, {}]
 
     async def test_widget_frames(self):
-        q, log = asyncio.Queue(), []
-        so = StreamOutput("src", q, log)
+        q = asyncio.Queue()
+        so = StreamOutput("src", q)
         await so.on_widget(
             OutputEvent(
                 type="widget",
@@ -376,7 +363,6 @@ class TestStreamOutputWidgets:
         assert frames[1]["update_target"] == "w1"
         assert frames[2]["state"] == {"a": 1}
         assert all(f["source"] == "src" and f["event_id"] == "w1" for f in frames)
-        assert len(log) == 4
 
 
 class TestLogPosition:
@@ -384,7 +370,7 @@ class TestLogPosition:
         queue: asyncio.Queue = asyncio.Queue()
         session_output = SimpleNamespace(position=41)
         agent = SimpleNamespace(_session_output=session_output)
-        stream = StreamOutput("alice", queue, [], agent=agent)
+        stream = StreamOutput("alice", queue, agent=agent)
         await stream.write_stream("a")
         session_output.position = 42
         stream.on_activity_with_metadata("tool_start", "[bash] x", {"job_id": "j"})
@@ -398,7 +384,7 @@ class TestLogPosition:
 
     async def test_frames_of_an_agent_without_a_session_have_none(self):
         queue: asyncio.Queue = asyncio.Queue()
-        stream = StreamOutput("alice", queue, [], agent=SimpleNamespace())
+        stream = StreamOutput("alice", queue, agent=SimpleNamespace())
         await stream.write_stream("a")
         assert "log_position" not in queue.get_nowait()
 
@@ -416,8 +402,7 @@ class TestOpenTextOnAttach:
             await output.write_stream("wor")
 
             queue: asyncio.Queue = asyncio.Queue()
-            log: list = []
-            stream = StreamOutput("alice", queue, log, agent=agent)
+            stream = StreamOutput("alice", queue, agent=agent)
             stream.put_open_text()
             await stream.write_stream("ld")
 
@@ -427,13 +412,11 @@ class TestOpenTextOnAttach:
             assert (frames[0]["turn_index"], frames[0]["branch_id"]) == (3, 2)
             assert frames[0]["source"] == "alice"
             assert frames[0]["log_position"] == output.position
-            # Only the live chunk enters the replay ring.
-            assert [f["content"] for f in log] == ["ld"]
 
             # Once the segment ends it is an event, and nothing is left to send.
             await output.flush()
             late: asyncio.Queue = asyncio.Queue()
-            StreamOutput("alice", late, [], agent=agent).put_open_text()
+            StreamOutput("alice", late, agent=agent).put_open_text()
             assert late.empty()
             assert [e["content"] for e in store.get_events("alice")] == ["Hello, wor"]
         finally:
@@ -441,6 +424,6 @@ class TestOpenTextOnAttach:
 
     def test_an_agent_without_session_output_sends_nothing(self):
         queue: asyncio.Queue = asyncio.Queue()
-        StreamOutput("solo", queue, [], agent=SimpleNamespace()).put_open_text()
-        StreamOutput("none", queue, [], agent=None).put_open_text()
+        StreamOutput("solo", queue, agent=SimpleNamespace()).put_open_text()
+        StreamOutput("none", queue, agent=None).put_open_text()
         assert queue.empty()

@@ -536,7 +536,7 @@ describe("CanvasSide", () => {
     await click("canvas-more")
     expect(at("canvas-reload").exists()).toBe(false)
     await click("canvas-copy")
-    expect(copyText).toHaveBeenCalledWith("<p>v2</p>")
+    expect(await copyText.mock.lastCall[0]).toBe("<p>v2</p>")
     await click("canvas-more")
     await click("canvas-download")
     expect(saveBlob).toHaveBeenCalledWith(expect.any(Blob), "Plan.html")

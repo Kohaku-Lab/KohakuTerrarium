@@ -4,7 +4,7 @@ import asyncio
 from pathlib import Path
 from typing import Any
 
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import Depends, Query, Request
 from pydantic import BaseModel, Field
 from starlette.requests import HTTPConnection
 
@@ -18,12 +18,13 @@ from kohakuterrarium.api.auth.models import User
 from kohakuterrarium.api.file_answer import file_answer
 from kohakuterrarium.api.link.keys import Link, LinkKeys
 from kohakuterrarium.api.managers.keeper import AccountManagers
+from kohakuterrarium.api.routing import Router
 from kohakuterrarium.api.symbionts.keeper import symbionts_of
 from kohakuterrarium.errors import NotFoundError
 from kohakuterrarium.link.lines import invitation_text
 from kohakuterrarium.studio.attach.workspace.source import file_here
 
-router = APIRouter()
+router = Router()
 
 
 class SayBody(BaseModel):

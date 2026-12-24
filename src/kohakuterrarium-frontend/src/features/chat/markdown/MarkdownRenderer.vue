@@ -18,6 +18,7 @@ import { IncrementalMarkdownRenderer } from "./markdownIncremental.js"
 import { createMarkdownMediaResolver, useMediaResolver } from "./mediaResolver.js"
 import { mentionTarget, useMentions } from "./mentions.js"
 import { hydrateMermaid, redrawMermaid, watchPageTheme } from "./mermaidRender.js"
+import { useStickers } from "./stickers.js"
 import { useSymbols } from "./symbols.js"
 import "../message/code-theme.css"
 
@@ -38,6 +39,7 @@ const pinHandler = props.canPin ? useCodePin() : null
 const openFile = useFileLinks()
 const mentions = useMentions()
 const symbols = useSymbols()
+const stickers = useStickers()
 const label = useChatLabels()
 
 // Pictures inside the text take their address from the media resolver, like every other picture.
@@ -49,7 +51,7 @@ function syncMedia() {
   })
 }
 
-const md = markdownEngine({ breaks: props.breaks, pinnable: !!pinHandler, origin: props.origin, openFile, mentions, symbols, label })
+const md = markdownEngine({ breaks: props.breaks, pinnable: !!pinHandler, origin: props.origin, openFile, mentions, symbols, stickers, label })
 
 function onEnter(e) {
   const file = openFile && fileLinkTarget(e.target)
@@ -272,7 +274,7 @@ watch(
 
 // Code blocks get the colors of a language that has just loaded, and new labels;
 // names get their pictures.
-watch([codeLanguages, () => label("chat.copy") + label("chat.openInCanvas"), () => symbols?.value], () => {
+watch([codeLanguages, () => label("chat.copy") + label("chat.openInCanvas"), () => symbols?.value, () => stickers?.shown.value], () => {
   incremental.reset()
   doRender(props.content)
 })
@@ -563,6 +565,18 @@ html.dark .md-content code {
   margin: 0.25rem 0.25rem 0.25rem 0;
   border-radius: 8px;
   vertical-align: bottom;
+}
+.md-content .kt-sticker {
+  width: 10rem;
+  height: 10rem;
+  max-width: 100%;
+  max-height: none;
+  margin: 0.25rem 0;
+  border-radius: 0;
+  object-fit: contain;
+}
+.md-content p:empty {
+  display: none;
 }
 .md-content .kt-file-link {
   cursor: pointer;

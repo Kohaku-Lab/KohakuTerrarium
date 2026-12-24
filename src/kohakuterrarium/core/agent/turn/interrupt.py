@@ -164,6 +164,7 @@ class AgentInterruptMixin:
                 return False
             if not handle.promote():
                 return False
+            self.executor.let_go(job_id)
             self.output_router.notify_activity(
                 "task_promoted",
                 f"[{job_id}] Moved to background",

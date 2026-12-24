@@ -68,7 +68,8 @@ Three design choices worth naming:
   an id that was used before gets a new one, an unusable name is cleaned, and a
   call whose arguments are not a JSON object is answered with an error instead of
   running without them. An empty answer is not sent back. What an answer had said
-  before a stop stays in the conversation.
+  before a stop stays in the conversation. What is sent of a session that an older
+  version saved with such calls is made valid the same way; the file stays as it is.
 - **Tools dispatched mid-stream.** The controller does not wait for the
   LLM to finish speaking before firing a tool. See
   [impl-notes/stream-parser](../impl-notes/stream-parser.md).

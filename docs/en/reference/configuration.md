@@ -925,6 +925,22 @@ happens when the process ends is in
 
 ---
 
+## Places and moved folders (`places.json`)
+
+`~/.kohakuterrarium/places.json` lists the folders this KT was at: its own, the home folder of the user and
+the session folder. KT writes it when it starts at a new place, and finds saved paths by it. `moved` holds
+the folders told with [`kt config moved`](cli.md#kt-config-moved):
+
+```json
+{
+  "places": [
+    {"home": "C:\\Users\\ann\\.kohakuterrarium", "user": "C:\\Users\\ann", "sessions": "C:\\Users\\ann\\.kohakuterrarium\\sessions"},
+    {"home": "/home/bob/.kohakuterrarium", "user": "/home/bob", "sessions": "/home/bob/.kohakuterrarium/sessions"}
+  ],
+  "moved": {"D:\\work\\shop": "/home/bob/code/shop"}
+}
+```
+
 ## Log files (`logs.json`)
 
 Each process of KT that has something to log makes a file in `~/.kohakuterrarium/logs/`.
@@ -1633,6 +1649,7 @@ python_dependencies:
 | `io` | list | `[{name, module, class}]`: contributed input/output modules resolved by package name. |
 | `triggers` | list | `[{name, module, class}]`: contributed trigger classes. |
 | `chat_apps` | list | `[{name, title?, module, class}]`: [chat apps](../guides/custom-modules.md#chat-apps) through which a Gems is reached. |
+| `stickers` | list | `[{name, path}]`: [sticker packs](../guides/stickers.md#a-pack-of-your-own), each the folder with its `stickers.json`. |
 | `llm_backends` | list | [LLM backends](../guides/packages.md#custom-llm-backends-llm_backends) that add a `backend_type`. |
 | `ui` | dict | Parts of the web page. See [UI extensions](../guides/ui-extensions.md). |
 | `skills` | list | `[{name, path, description?}]`: contributed procedural skill bundles. |

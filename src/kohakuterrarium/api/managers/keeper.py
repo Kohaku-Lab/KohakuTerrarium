@@ -6,6 +6,7 @@ managers go on there; those of a closed account stop.
 """
 
 import asyncio
+import contextlib
 from pathlib import Path
 from typing import Any
 
@@ -19,7 +20,7 @@ from kohakuterrarium.api.auth.first_admin import (
 )
 from kohakuterrarium.api.auth.host_paths import HostPaths, user_paths
 from kohakuterrarium.api.auth.models import User
-from kohakuterrarium.api.auth.scopes import _user_session_dir
+from kohakuterrarium.api.auth.scopes import AccountShutError, _user_session_dir
 from kohakuterrarium.api.auth.users import get_user_by_id
 from kohakuterrarium.api.deps import _session_dir, has_accounts, service_of
 from kohakuterrarium.api.managers.facts import server_facts
@@ -185,10 +186,14 @@ class Keeper:
         ]
         for user in needed:
             # Their node processes start side by side.
-            self._service(user)
+            with contextlib.suppress(AccountShutError):
+                self._service(user)
         for user in needed:
             try:
                 await self.ask(user, "tend")
+            except AccountShutError:
+                # It was shut since the accounts were read; the next look parts from it.
+                continue
             except (NodeStoppedError, NodeLostError, RequestAbortedError):
                 # There are some, and their process calls for a look when it is back.
                 self._living.setdefault(_name(user), 1)

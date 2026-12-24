@@ -30,12 +30,16 @@ from kohakuterrarium.llm.profiles.resolve import (
 )
 from kohakuterrarium.llm.recovery.refusal import stated_refusal
 from kohakuterrarium.packages.libraries.restore import bring_back
-from kohakuterrarium.packages.locations import shown_name
-from kohakuterrarium.packages.resolve import resolve_any_path
+from kohakuterrarium.packages.locations import missing_links, shown_name
+from kohakuterrarium.packages.resolve import link_missing, resolve_any_path
 from kohakuterrarium.packages.walk import list_packages
+from kohakuterrarium.studio.persistence.moved import note_home
 from kohakuterrarium.terrarium.config import is_recipe
 from kohakuterrarium.utils.config_dir import config_dir
 from kohakuterrarium.utils.cpp_runtime import missing_cpp_runtime
+from kohakuterrarium.utils.install.health import faults
+from kohakuterrarium.utils.install.words import say as say_install
+from kohakuterrarium.utils.install.trouble import fault_lines, repair_lines
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -78,8 +82,22 @@ def _compiled_packages() -> str:
         except ImportError as exc:
             broken.append(f"{name}: {exc}")
     if broken:
-        raise ImportError("; ".join([*broken, *filter(None, [missing_cpp_runtime()])]))
+        raise ImportError(
+            "; ".join([*broken, *filter(None, [missing_cpp_runtime(say_install)])])
+        )
     return ", ".join(loaded)
+
+
+def _installed_packages() -> str:
+    """The installed packages; a link whose folder is not there is a failure."""
+    try:
+        note_home()
+    except Exception:  # Then links are looked for where they say.
+        logger.warning("the earlier place of KT is not known", exc_info=True)
+    if missing := missing_links():
+        raise PackageError(link_missing(*next(iter(missing.items()))))
+    names = ", ".join(shown_name(p["name"]) for p in list_packages())
+    return names or say("(none)")
 
 
 def _package_libraries() -> None:
@@ -138,13 +156,13 @@ def doctor_cli(
 
     run(say("config dir writable"), _config_dir)
 
-    run(
-        say("installed packages"),
-        lambda: ", ".join(shown_name(p["name"]) for p in list_packages())
-        or say("(none)"),
-    )
+    run(say("installed packages"), _installed_packages)
 
     run(say("libraries of packages"), _package_libraries)
+
+    found = faults()
+    own = say("libraries of KT")
+    results.append((own, not found, "; ".join(fault_lines(found))))
 
     # Shim status is informational and never raises for missing installations.
     run(say("terminal shims"), shims_summary)
@@ -218,6 +236,9 @@ def doctor_cli(
 
     if several := several_lines():
         print("\n".join([f" ! {several[0]}", *several[1:]]))
+
+    if found:
+        print("\n".join(["", *repair_lines(found)]))
 
     print()
     print("\n".join(open_things_lines()))

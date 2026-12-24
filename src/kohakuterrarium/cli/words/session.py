@@ -9,12 +9,12 @@ WORDS: dict[str, tuple[str, ...]] = {
         "최근 세션:",
         "Letzte Sitzungen:",
     ),
-    "Number [1-{count}], or a title: ": (
-        "編號 [1-{count}]，或標題：",
-        "编号 [1-{count}]，或标题：",
-        "番号 [1-{count}] またはタイトル: ",
-        "번호 [1-{count}] 또는 제목: ",
-        "Nummer [1-{count}] oder ein Titel: ",
+    "Number or title (Enter: 1): ": (
+        "編號或標題（按 Enter 選 1）：",
+        "编号或标题（按 Enter 选 1）：",
+        "番号またはタイトル (Enter で 1): ",
+        "번호 또는 제목 (Enter: 1): ",
+        "Nummer oder Titel (Enter: 1): ",
     ),
     "Several sessions fit '{query}':": (
         "符合「{query}」的工作階段有好幾個：",
@@ -200,6 +200,28 @@ WORDS: dict[str, tuple[str, ...]] = {
         "{name} はまだインストールされていません。先に実行してください: {command}",
         "{name}이(가) 아직 설치되어 있지 않습니다. 먼저 실행하세요: {command}",
         "{name} ist noch nicht installiert. Führe zuerst aus: {command}",
+    ),
+    "{name} is a link to {folder}, which is not there. If that folder was moved, tell KT where it is: {command}": (
+        "{name} 是連到 {folder} 的連結，但那個資料夾不在了。如果是搬走了，請告訴 KT 新位置：{command}",
+        "{name} 是连到 {folder} 的链接，但那个文件夹不在了。如果是搬走了，请告诉 KT 新位置：{command}",
+        "{name} は {folder} へのリンクですが、そのフォルダーがありません。移動した場合は、新しい場所を KT に伝えてください: {command}",
+        "{name}은(는) {folder}(으)로 연결된 링크인데 그 폴더가 없습니다. 폴더를 옮겼다면 새 위치를 KT에 알려 주세요: {command}",
+        "{name} ist ein Link auf {folder}, und diesen Ordner gibt es nicht. Wurde er verschoben, sage KT, wo er jetzt ist: {command}",
+    ),
+    # kt config moved
+    "Name both: where the folder was, and where it is now.": (
+        "請寫出兩個位置：資料夾原本在哪裡，現在在哪裡。",
+        "请写出两个位置：文件夹原来在哪里，现在在哪里。",
+        "元の場所と今の場所の両方を指定してください。",
+        "폴더가 있던 위치와 지금 위치를 모두 적어 주세요.",
+        "Nenne beides: wo der Ordner war und wo er jetzt ist.",
+    ),
+    "KT was told of no moved folder.": (
+        "還沒有告訴過 KT 有資料夾搬走。",
+        "还没有告诉过 KT 有文件夹搬走。",
+        "移動したフォルダーは KT に伝えられていません。",
+        "KT에 알려 준 옮긴 폴더가 없습니다.",
+        "KT weiß von keinem verschobenen Ordner.",
     ),
     "Searching by keywords only.": (
         "只用關鍵字搜尋。",

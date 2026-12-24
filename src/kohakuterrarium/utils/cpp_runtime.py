@@ -2,21 +2,24 @@
 
 import ctypes
 import sys
+from collections.abc import Callable
+
+from kohakuterrarium.utils.install.words import NO_CPP_RUNTIME
 
 DOWNLOAD = "https://aka.ms/vs/17/release/vc_redist.x64.exe"
 
 
-def missing_cpp_runtime() -> str:
-    """What to install when this Windows lacks them; empty when that is not the reason."""
+def missing_cpp_runtime(say: Callable[..., str] = str.format) -> str:
+    """What to install when this Windows lacks them; empty when that is not the reason.
+
+    In English, or as ``say`` says it.
+    """
     if sys.platform != "win32":
         return ""
     try:
         ctypes.WinDLL("msvcp140.dll")
     except OSError:
-        return (
-            "This Windows lacks the Microsoft Visual C++ Redistributable. Install it "
-            f"from {DOWNLOAD} and start KT again."
-        )
+        return say(NO_CPP_RUNTIME, url=DOWNLOAD)
     return ""
 
 

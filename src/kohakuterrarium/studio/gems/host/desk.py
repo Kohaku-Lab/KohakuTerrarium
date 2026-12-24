@@ -6,9 +6,11 @@ from typing import Any, Callable
 
 from kohakuterrarium.core.agent.turn.startup_output import output_turn
 from kohakuterrarium.errors import InvalidRequestError
+from kohakuterrarium.stickers import shelf, without_marks
 from kohakuterrarium.studio._runtime import as_engine
 from kohakuterrarium.studio.gems.record.folder import GemFolder
 from kohakuterrarium.studio.gems.record.model import Gem
+from kohakuterrarium.studio.gems.rhythm.plan import GIVEN
 from kohakuterrarium.studio.gems.rhythm.times import (
     parse_wake,
     say_rule,
@@ -16,6 +18,7 @@ from kohakuterrarium.studio.gems.rhythm.times import (
     zone_of,
 )
 from kohakuterrarium.studio.gems.talk.prompt import prompt
+from kohakuterrarium.studio.gems.talk.reasons import ASKED
 from kohakuterrarium.studio.manage.caller import Caller, Outcome, Post
 from kohakuterrarium.studio.manage.manage import Manage
 from kohakuterrarium.studio.manage.record.entries import (
@@ -74,7 +77,16 @@ class Desk:
 
     def prompt(self) -> str:
         everywhere = as_engine(self._service).limits is None
-        return prompt(self._gem, self._changes(), everywhere=everywhere)
+        return prompt(
+            self._gem,
+            self._changes(),
+            everywhere=everywhere,
+            stickers=self._gem.settings.stickers and bool(shelf()),
+        )
+
+    def user_writes(self) -> None:
+        """Whoever writes to it has seen the results that have rung."""
+        self._folder.results.seen(self._now())
 
     def ways(self) -> str:
         return self.places.page()
@@ -114,13 +126,21 @@ class Desk:
         self._changed()
 
     def _ring(self, text: str, files: list[str]) -> dict[str, Any]:
+        reasons = (self._gem.state.open_wake or {}).get("reasons", [])
         result = self._folder.results.add(
-            text, now=self._now(), settings=self._gem.settings, files=files
+            text,
+            now=self._now(),
+            settings=self._gem.settings,
+            files=files,
+            awaited=GIVEN in reasons or ASKED in reasons,
         )
         self.places.told(result)
         return result
 
     def tell(self, text: str, files: list[str]) -> Outcome:
+        text = without_marks(text)
+        if not (text or files):
+            return Outcome("A result is told in words, without a sticker.", failed=True)
         result = self._ring(text, files)
         when = ""
         if result["ring_at"] > self._now():

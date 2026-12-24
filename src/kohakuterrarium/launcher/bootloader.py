@@ -165,11 +165,14 @@ def _prepare(
 
     if args.reset_runtime:
         log.info("launcher: --reset-runtime running first_install fresh")
-        result = runner_reset()
+        if progress is None and in_terminal():
+            progress = TerminalProgress()
+        result = runner_reset(progress)
         if not result.ok:
             log.error("launcher: reset failed: %s", result.error)
             return replace(_not_started(result, exit_code=6), done=True)
         log.info("launcher: reset succeeded at version %s", result.version)
+        _say_installed(result)
         return PrepareResult(exit_code=0, done=True)
 
     if args.splash_demo:
@@ -329,11 +332,14 @@ def main(argv: list[str] | None = None) -> int:
     # Only the command: what follows it may be a token or a key.
     log.info("launcher: exec %s -m kohakuterrarium.cli %s", py, *forward[:1] or [""])
     # PYTHONPATH alone does not process the active release's .pth files.
+    # An older release has no ``doors``.
     bootstrap = (
-        "import runpy, sys; "
+        "import importlib.util, runpy, sys; "
         "from kohakuterrarium.launcher.interpreter_mode import activate_release; "
         "activate_release(sys.argv.pop(1)); "
-        "runpy.run_module('kohakuterrarium.cli', run_name='__main__', alter_sys=True)"
+        "doors = importlib.util.find_spec('kohakuterrarium.doors'); "
+        "runpy.run_module('kohakuterrarium.doors' if doors else 'kohakuterrarium.cli', "
+        "run_name='__main__', alter_sys=True)"
     )
     return _hand_off([py, "-c", bootstrap, str(result.site_packages), *forward])
 
@@ -360,8 +366,13 @@ def _install(args: argparse.Namespace, cfg, log) -> PrepareResult:
     if not result.ok:
         log.error("launcher: install failed: %s", result.error)
         return _not_started(result)
-    print(f"KohakuTerrarium {result.version} is installed", file=sys.stderr)
+    _say_installed(result)
     return PrepareResult()
+
+
+def _say_installed(result: UpdateResult) -> None:
+    if sys.stderr is not None:
+        print(words.say(words.INSTALLED, version=str(result.version)), file=sys.stderr)
 
 
 def _hand_off(command: list[str]) -> int:

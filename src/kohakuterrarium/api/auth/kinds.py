@@ -10,6 +10,8 @@ import re
 from collections.abc import Iterable, Sequence
 from typing import Literal
 
+from kohakuterrarium.utils.moved import now_at
+
 Kind = Literal["trusted", "limited"]
 TRUSTED: Kind = "trusted"
 LIMITED: Kind = "limited"
@@ -52,8 +54,11 @@ def pack_folders(folders: Sequence[str]) -> str:
 
 
 def unpack_folders(stored: str) -> tuple[str, ...]:
-    """The inverse of :func:`pack_folders`."""
-    return tuple(json.loads(stored))
+    """The inverse of :func:`pack_folders`; those of this server are where they are now."""
+    return tuple(
+        now_at(entry) if split_folder(entry)[0] == HOST else entry
+        for entry in json.loads(stored)
+    )
 
 
 __all__ = [

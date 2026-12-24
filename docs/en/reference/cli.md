@@ -278,11 +278,15 @@ comes back, nothing is changed. Exit codes: `0` connected, `1` failed or left,
 
 ### `kt doctor`
 
-Check the setup: config folder, installed packages, terminal commands, desktop
-window support, and the default model. Exit code `0` only when every check
+Check the setup: config folder, installed packages, the libraries of KT itself, terminal
+commands, desktop window support, and the default model. Exit code `0` only when every check
 passed. After the checks it lists what is open: the same list as **Settings →
 Check**, read from the servers that run on this computer, or from the computer
 itself when none runs. The list never changes the exit code.
+
+A library of KT that is missing, does not fit or lacks files is named, with the one command
+that repairs this install. When more than one KT is on `PATH`, all are listed with the
+command that removes each; `kt --version` lists them too.
 
 ```
 kt doctor [target] [--llm NAME] [--ping] [--home-dir PATH]
@@ -635,6 +639,17 @@ Show or set after how many days KT deletes its own log files
 
 ```
 kt config logs {show | set keep_days <days|default>}
+```
+
+### `kt config moved`
+
+Tell KT where a folder is that was moved, so that sessions, projects, kept memory, linked packages and MCP
+servers that name the old one find it ([Back up and move](../guides/back-up-and-move.md)). The old place may
+be a path of another system. Without arguments it lists what was told; the old place given twice forgets it.
+A running KT follows at once.
+
+```
+kt config moved [<old folder> <new folder>]
 ```
 
 ### `kt config drive`

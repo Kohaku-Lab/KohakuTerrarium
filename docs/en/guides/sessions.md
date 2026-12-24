@@ -326,7 +326,7 @@ supported operating conditions.
 
 ```bash
 kt resume --last            # most recent session
-kt resume                   # interactive picker (10 most-recent shown)
+kt resume                   # the 10 most recent; Enter takes the newest
 kt resume "Shopping list"  # by title, or a part of it
 kt resume graph_1a2b        # by file name, or a part of it
 kt resume ~/backup/run.kohakutr
@@ -560,6 +560,8 @@ kt resume --last
 In [ktui](ktui.md), Esc twice stops the running turn, and so does Ctrl+C once. Leaving saves the session and prints the command that resumes it. A forced kill (SIGKILL) skips the last save, but nearly everything is on disk by then, since events are written as they happen.
 
 ## Copying or archiving sessions
+
+The whole of KT with its projects, Gems and settings: [Back up and move](back-up-and-move.md).
 
 ```bash
 # Backup

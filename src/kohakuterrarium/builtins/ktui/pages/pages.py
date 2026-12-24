@@ -3,7 +3,7 @@ kept up to date while shown.
 
 * **Graph** (``graph/``): creatures and channels as a picture that is edited in place, with
   the row and the column it is on in words beside it, and the session's totals below.
-* **Work** (``work/``): a list of what waits for the user, runs, is planned (goals) and is
+* **Work** (``work/``): a list of what waits for the user, runs, is planned (drives) and is
   finished; the entry the list is on is shown beside it.
 * **Debug** (``debug/``): a list of log lines, recorded events, tool calls or the parts of the
   system prompt, the one the list is on in full beside it.

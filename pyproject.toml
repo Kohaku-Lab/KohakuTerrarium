@@ -111,19 +111,19 @@ Issues = "https://github.com/Kohaku-Lab/KohakuTerrarium/issues"
 [project.scripts]
 kt = "kohakuterrarium.__main__:main"
 # ktui: launcher, start, resume, attach to a session in a server.
-kt-ui = "kohakuterrarium.cli.entry.ui:main"
+kt-ui = "kohakuterrarium.doors:ui"
 # kt-ui opening inline / hybrid and full screen (the rich CLI / Textual TUI when kohakutui is
 # not installed).
-kt-cli = "kohakuterrarium.cli.entry.cli:main"
-kt-tui = "kohakuterrarium.cli.entry.tui:main"
+kt-cli = "kohakuterrarium.doors:cli"
+kt-tui = "kohakuterrarium.doors:tui"
 # What an agent outside KT (Claude Code, Codex, ...) uses inside a session.
 kt-link = "kohakuterrarium.link.client:main"
 # The previous front ends (== `kt run <creature> --mode cli|tui`), kept for one release.
-legacy-cli = "kohakuterrarium.cli.entry.cli:legacy_main"
-legacy-tui = "kohakuterrarium.cli.entry.tui:legacy_main"
+legacy-cli = "kohakuterrarium.doors:legacy_cli"
+legacy-tui = "kohakuterrarium.doors:legacy_tui"
 # Spawns a lab-host + embedded lab-client in one process (Docker entrypoint /
 # systemd unit).
-kt-aio = "kohakuterrarium.cli._aio_entrypoint:run"
+kt-aio = "kohakuterrarium.doors:aio"
 
 [project.optional-dependencies]
 # No extra deps; named so `pip install kohakuterrarium[host]` / `[client]`
@@ -172,7 +172,7 @@ keychain = [
 # ktui, the terminal front end (kt-ui; kt-cli / kt-tui open it too). Release trees and the
 # one-line installers include it.
 ktui = [
-    "kohakutui>=0.3.9",
+    "kohakutui>=0.3.10",
 ]
 
 full = [
