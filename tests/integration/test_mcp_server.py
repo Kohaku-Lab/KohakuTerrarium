@@ -39,520 +39,451 @@ def _held_code(release: str, then: str) -> str:
     )
 
 
-@pytest.mark.xdist_group("mcp-subprocess")
-class TestMCPServer:
-    @pytest.mark.timeout(600)
-    async def test_cli_lifecycle_isolation_restart_and_ingress_failure(self, tmp_path):
-        home, other_home = tmp_path / "home", tmp_path / "other-home"
-        workspace = tmp_path / "project"
-        workspace.mkdir()
-        store, other = EndpointStore(home), EndpointStore(other_home)
-        env = {
-            **os.environ,
-            "PYTHONPATH": str(Path(__file__).resolve().parents[2] / "src"),
-            "TUNNEL_TOKEN": "unrelated-token",
-            "TUNNEL_CRED_CONTENTS": "unrelated-credentials",
-        }
+# ``start`` waits this long for a public address, which none of these ever gets.
+PUBLIC_WAIT_S = "2"
 
-        def cli(command, *extra, root=home, attempts=3):
-            completed = subprocess.run(
-                [
-                    sys.executable,
-                    "-m",
-                    "kohakuterrarium",
-                    "mcp-serve",
-                    *command.split(),
-                    "--home-dir",
-                    str(root),
-                    *([] if command == "url" else ["--json"]),
-                    *(["--wait", "30"] if command in {"start", "restart"} else []),
-                    *map(str, extra),
-                ],
-                capture_output=True,
-                text=True,
-                env={**env, "KT_CONFIG_DIR": str(root)},
-                cwd=tmp_path,
-                timeout=90,
-            )
-            assert completed.stdout.strip(), completed.stderr
-            text = completed.stdout.strip().splitlines()[-1]
-            result = text if command == "url" else json.loads(text)
-            if completed.returncode and command != "url":
-                print(
-                    {
-                        "command": command,
-                        "exit_code": completed.returncode,
-                        "response": result,
-                        "stderr": completed.stderr,
-                    }
-                )
-            if command in {"start", "restart"} and attempts > 1:
-                # A busy machine may need longer than ``--wait`` to start Python.
-                if "did not acquire its instance lock" in str(result.get("error")):
-                    return cli("start", *extra, root=root, attempts=attempts - 1)
-            return completed.returncode, result
 
-        def settled(predicate, root=home):
-            """Poll ``status`` until ``predicate`` holds; ``start`` only waits ``--wait``."""
-            last = {}
+class _Endpoint:
+    """An MCP endpoint of its own, driven with the command as a person does."""
 
-            def poll():
-                nonlocal last
-                last = status(store if root == home else other)
-                return predicate(last)
+    def __init__(self, folder: Path, name: str = "home"):
+        self.folder, self.home = folder, folder / name
+        self.store = EndpointStore(self.home)
 
-            wait_until_sync(poll, interval=0.1, what="endpoint state")
-            return last
+    def cli(self, command, *extra, attempts=8):
+        starts = command in {"start", "restart"}
+        completed = subprocess.run(
+            [
+                sys.executable,
+                "-m",
+                "kohakuterrarium",
+                "mcp-serve",
+                *command.split(),
+                "--home-dir",
+                str(self.home),
+                *([] if command == "url" else ["--json"]),
+                *(["--wait", PUBLIC_WAIT_S] if starts else []),
+                *map(str, extra),
+            ],
+            capture_output=True,
+            text=True,
+            env={
+                **os.environ,
+                "PYTHONPATH": str(Path(__file__).resolve().parents[2] / "src"),
+                "TUNNEL_TOKEN": "unrelated-token",
+                "TUNNEL_CRED_CONTENTS": "unrelated-credentials",
+                "KT_CONFIG_DIR": str(self.home),
+            },
+            cwd=self.folder,
+            timeout=90,
+        )
+        assert completed.stdout.strip(), completed.stderr
+        text = completed.stdout.strip().splitlines()[-1]
+        result = text if command == "url" else json.loads(text)
+        if completed.returncode and command != "url":
+            print(command, completed.returncode, result, completed.stderr)
+        # A busy machine may need longer than ``--wait`` to start Python.
+        if starts and attempts > 1 and "its instance lock" in str(result.get("error")):
+            return self.cli("start", *extra, attempts=attempts - 1)
+        return completed.returncode, result
 
-        def port():
-            with socket.socket() as sock:
-                sock.bind(("127.0.0.1", 0))
-                return sock.getsockname()[1]
+    def set_up(self, *options):
+        code, answer = self.cli("setup", "--non-interactive", *options)
+        assert code == 0, answer
+        return answer
 
-        async def call(name, args=None, owner=store):
-            record = owner.load_active(owner.runtime()["run_id"])
-            async with httpx.AsyncClient(trust_env=False) as http:
-                async with streamable_http_client(
-                    f"http://127.0.0.1:{record.port}/mcp/{record.secret}",
-                    http_client=http,
-                ) as (read, write, _):
-                    async with ClientSession(read, write) as client:
-                        await client.initialize()
-                        return await client.call_tool(name, args or {})
+    def settled(self, predicate):
+        """Poll ``status`` until ``predicate`` holds, and return it."""
+        last = {}
 
+        def poll():
+            nonlocal last
+            last = status(self.store)
+            return predicate(last)
+
+        wait_until_sync(poll, interval=0.05, what="endpoint state")
+        return last
+
+    def start(self):
+        self.cli("start")
+        return self.settled(lambda s: s["local_ready"])
+
+    async def call(self, name, args=None):
+        record = self.store.load_active(self.store.runtime()["run_id"])
+        async with httpx.AsyncClient(trust_env=False) as http:
+            async with streamable_http_client(
+                f"http://127.0.0.1:{record.port}/mcp/{record.secret}",
+                http_client=http,
+            ) as (read, write, _):
+                async with ClientSession(read, write) as client:
+                    await client.initialize()
+                    return await client.call_tool(name, args or {})
+
+    async def workspaces(self):
+        listed = (await self.call("workspaces")).structuredContent["workspaces"]
+        return {one["workspace_id"]: one for one in listed}
+
+    def end(self):
+        if not self.store.record_path.exists():
+            return
         try:
-            assert (
-                cli(
-                    "setup",
-                    "--non-interactive",
-                    "--mode",
-                    "external",
-                    "--origin",
-                    "https://kt-mcp-test.invalid",
-                    "--port",
-                    port(),
-                )[0]
-                == 0
-            )
-            identity = os.path.normcase(str(workspace.resolve()))
-            store.registry.path.write_text('{"version": 1}')
-            code, malformed = cli("workspace list")
-            assert code == 1 and "Invalid workspace registry" in malformed["error"]
-            store.registry.path.unlink()
-            legacy_root = tmp_path / "legacy"
-            legacy_dir = (
-                legacy_root / hashlib.sha256(identity.encode()).hexdigest()[:32]
-            )
-            legacy_dir.mkdir(parents=True)
-            legacy_tools = tmp_path / "legacy-tools.json"
-            legacy_tools.write_text(
-                json.dumps(
-                    {
-                        "workspace": str(workspace),
-                        "tools": [{"name": "read"}],
-                    }
-                )
-            )
-            legacy_record = legacy_dir / "connection.json"
-            legacy_record.write_text(
-                json.dumps(
-                    {
-                        "version": 1,
-                        "workspace": identity,
-                        "secret": "a" * 43,
-                        "public_origin": "https://kt-mcp-test.invalid",
-                        "port": port(),
-                        "tunnel": "external",
-                        "tools_config": str(legacy_tools),
-                    }
-                )
-            )
-            legacy_bytes = legacy_record.read_bytes()
-            code, migrated = cli(
-                "migrate",
-                "--workspace",
-                workspace,
-                "--name",
-                "legacy",
-                "--legacy-state-dir",
-                legacy_root,
-                root=other_home,
-            )
-            assert code == 0 and migrated["migrated"] and not migrated["running"]
-            assert other.load().secret != "a" * 43
-            assert legacy_record.read_bytes() == legacy_bytes
-            (code, first_start), (_, racing) = await asyncio.gather(
-                asyncio.to_thread(cli, "start"), asyncio.to_thread(cli, "start")
-            )
-            assert code == 1
-            started = settled(
-                lambda s: s["local_ready"] and s["management"]["state"] == "ready"
-            )
-            assert not started["public_ready"]
-            assert first_start["run_id"] == racing["run_id"] == started["run_id"]
-            # ``start`` made the folder it ran in a workspace, once.
-            (here,) = (await call("workspaces")).structuredContent["workspaces"]
-            assert Path(here["path"]).samefile(tmp_path)
-            assert cli("workspace remove", here["workspace_id"])[0] == 0
-            assert (await call("workspaces")).structuredContent["workspaces"] == []
-            original = store.load()
-            registered = cli("workspace add", "first", "./project")
-            assert registered[0] == 0, registered[1]
-            assert Path(registered[1]["path"]).samefile(workspace)
-            assert cli("workspace add", "second", workspace)[0] == 0
-            assert cli("url")[1] == original.url
-            listed = (await call("workspaces")).structuredContent["workspaces"]
-            assert all(item["state"] == "unloaded" for item in listed)
-            (workspace / "note.txt").write_text("original")
-            assert not (
-                await call("read", {"workspace_id": "first", "path": "note.txt"})
-            ).isError
-            blocked = await call(
-                "write",
-                {"workspace_id": "second", "path": "note.txt", "content": "bad"},
-            )
-            assert (
-                blocked.isError and (workspace / "note.txt").read_text() == "original"
-            )
-            assert (
-                await call("python", {"code": "print('missing workspace')"})
-            ).isError
-            bg = await call(
-                "python",
+            self.cli("stop")
+        finally:
+            if is_running(self.store):
+                os.kill(self.store.runtime()["pid"], signal.SIGTERM)
+
+
+def _free_port() -> int:
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        return sock.getsockname()[1]
+
+
+@pytest.fixture
+def endpoint(tmp_path):
+    """One that is set up behind an address of the user's own, and not started."""
+    endpoint = _Endpoint(tmp_path)
+    address = ("--mode", "external", "--origin", "https://kt-mcp-test.invalid")
+    endpoint.set_up(*address, "--port", _free_port())
+    yield endpoint
+    endpoint.end()
+
+
+@pytest.fixture
+def workspace(tmp_path):
+    folder = tmp_path / "project"
+    folder.mkdir()
+    (folder / "note.txt").write_text("original")
+    return folder
+
+
+class TestTheCommand:
+    """What ``kt mcp-serve`` does to a real endpoint process."""
+
+    async def test_a_record_of_the_former_kind_becomes_an_endpoint(
+        self, tmp_path, workspace
+    ):
+        endpoint = _Endpoint(tmp_path)
+        identity = os.path.normcase(str(workspace.resolve()))
+        old_root = tmp_path / "legacy"
+        folder = old_root / hashlib.sha256(identity.encode()).hexdigest()[:32]
+        folder.mkdir(parents=True)
+        tools = tmp_path / "legacy-tools.json"
+        tools.write_text(
+            json.dumps({"workspace": str(workspace), "tools": [{"name": "read"}]})
+        )
+        record = folder / "connection.json"
+        record.write_text(
+            json.dumps(
                 {
-                    "workspace_id": "first",
-                    "code": "import time; time.sleep(60)",
-                    "run_in_background": True,
-                },
+                    "version": 1,
+                    "workspace": identity,
+                    "secret": "a" * 43,
+                    "public_origin": "https://kt-mcp-test.invalid",
+                    "port": _free_port(),
+                    "tunnel": "external",
+                    "tools_config": str(tools),
+                }
             )
-            old_job = bg.structuredContent["job_id"]
-            saved_control = store.control_path.read_bytes()
-            store.control_path.write_text("{broken", encoding="utf-8")
-            for _ in range(100):
-                broken_status = store.runtime()
-                if broken_status.get("management", {}).get("state") == "degraded":
-                    break
-                await asyncio.sleep(0.05)
-            assert broken_status["management"]["state"] == "degraded"
-            assert broken_status["state"] == "degraded" and broken_status["local_ready"]
-            assert broken_status["instance_id"] == started["instance_id"]
-            snapshot_code, snapshot_list = cli("workspace list")
-            assert snapshot_code == 0 and snapshot_list["source"] == "registry_snapshot"
-            assert {w["workspace_id"] for w in snapshot_list["workspaces"]} == {
-                "first",
-                "second",
-            }
-            assert all(w["state"] == "unknown" for w in snapshot_list["workspaces"])
-            assert store.control_path.read_text() == "{broken"
-            assert not (
-                await call("read", {"workspace_id": "first", "path": "note.txt"})
-            ).isError
-            assert (
-                await call("job_status", {"workspace_id": "first", "job_id": old_job})
-            ).structuredContent["state"] == "running"
-            store.control_path.write_bytes(saved_control)
-            for _ in range(100):
-                if store.runtime().get("management", {}).get("state") == "ready":
-                    break
-                await asyncio.sleep(0.05)
-            assert store.runtime()["management"]["state"] == "ready"
-            assert (
-                await call("job_status", {"workspace_id": "second", "job_id": old_job})
-            ).isError
-            assert cli("workspace remove", "first")[0] == 1
-            assert cli("workspace remove", "first", "--force")[0] == 0
-            assert cli("workspace add", "first", workspace)[0] == 0
-            assert (
-                await call("job_status", {"workspace_id": "first", "job_id": old_job})
-            ).isError
-            done = await call(
-                "python", {"workspace_id": "first", "code": "print('before crash')"}
-            )
-            assert "before crash" in done.structuredContent["output"]
-            old_job = done.structuredContent["job_id"]
-            cli("start", root=other_home)
-            peer = settled(lambda s: s["local_ready"], root=other_home)
+        )
+        before = record.read_bytes()
+        where = ("--workspace", workspace, "--legacy-state-dir", old_root)
+        code, migrated = endpoint.cli("migrate", *where, "--name", "legacy")
+        try:
+            assert code == 0 and migrated["migrated"] and not migrated["running"]
+            assert endpoint.store.load().secret != "a" * 43
+            endpoint.start()
+            # ``start`` makes the folder it ran in a workspace, too.
+            assert "legacy" in (places := await endpoint.workspaces())
+            assert len(places) == 2
+            note = {"workspace_id": "legacy", "path": "note.txt"}
+            read = await endpoint.call("read", note)
+            assert not read.isError and "original" in read.structuredContent["output"]
+            code = {"workspace_id": "legacy", "code": "print('disabled')"}
+            assert (await endpoint.call("python", code)).isError
+            assert record.read_bytes() == before
+        finally:
+            endpoint.end()
+
+    async def test_workspaces_jobs_and_a_crash(self, endpoint, tmp_path, workspace):
+        cli, call, store = endpoint.cli, endpoint.call, endpoint.store
+        store.registry.path.write_text('{"version": 1}')
+        code, malformed = cli("workspace list")
+        assert code == 1 and "Invalid workspace registry" in malformed["error"]
+        store.registry.path.unlink()
+
+        (code, first_start), (_, racing) = await asyncio.gather(
+            asyncio.to_thread(cli, "start"), asyncio.to_thread(cli, "start")
+        )
+        assert code == 1
+        started = endpoint.settled(
+            lambda s: s["local_ready"] and s["management"]["state"] == "ready"
+        )
+        assert not started["public_ready"]
+        assert first_start["run_id"] == racing["run_id"] == started["run_id"]
+        # ``start`` made the folder it ran in a workspace, once.
+        ((here, place),) = (await endpoint.workspaces()).items()
+        assert Path(place["path"]).samefile(tmp_path)
+        assert cli("workspace remove", here)[0] == 0
+        assert await endpoint.workspaces() == {}
+        code, registered = cli("workspace add", "first", "./project")
+        assert code == 0, registered
+        assert Path(registered["path"]).samefile(workspace)
+        assert cli("workspace add", "second", workspace)[0] == 0
+        assert cli("url")[1] == store.load().url
+        listed = await endpoint.workspaces()
+        assert {one["state"] for one in listed.values()} == {"unloaded"}
+        note = {"workspace_id": "first", "path": "note.txt"}
+        assert not (await call("read", note)).isError
+        blocked = await call(
+            "write", {"workspace_id": "second", "path": "note.txt", "content": "bad"}
+        )
+        assert blocked.isError and (workspace / "note.txt").read_text() == "original"
+        assert (await call("python", {"code": "print('missing workspace')"})).isError
+        job = {
+            "workspace_id": "first",
+            "code": "import time; time.sleep(60)",
+            "run_in_background": True,
+        }
+        old_job = (await call("python", job)).structuredContent["job_id"]
+
+        # A command file that cannot be read stops the commands, not the endpoint.
+        saved_control = store.control_path.read_bytes()
+        store.control_path.write_text("{broken", encoding="utf-8")
+
+        def managed(state):
+            return lambda s: s.get("management", {}).get("state") == state
+
+        endpoint.settled(managed("degraded"))
+        broken = store.runtime()
+        assert broken["state"] == "degraded" and broken["local_ready"]
+        assert broken["instance_id"] == started["instance_id"]
+        code, snapshot = cli("workspace list")
+        assert code == 0 and snapshot["source"] == "registry_snapshot"
+        assert {
+            one["workspace_id"]: one["state"] for one in snapshot["workspaces"]
+        } == {
+            "first": "unknown",
+            "second": "unknown",
+        }
+        assert store.control_path.read_text() == "{broken"
+        assert not (await call("read", note)).isError
+        asked = await call("job_status", {"workspace_id": "first", "job_id": old_job})
+        assert asked.structuredContent["state"] == "running"
+        store.control_path.write_bytes(saved_control)
+        endpoint.settled(managed("ready"))
+
+        elsewhere = {"workspace_id": "second", "job_id": old_job}
+        assert (await call("job_status", elsewhere)).isError
+        assert cli("workspace remove", "first")[0] == 1
+        assert cli("workspace remove", "first", "--force")[0] == 0
+        assert cli("workspace add", "first", workspace)[0] == 0
+        gone = {"workspace_id": "first", "job_id": old_job}
+        assert (await call("job_status", gone)).isError
+        code = {"workspace_id": "first", "code": "print('before crash')"}
+        done = (await call("python", code)).structuredContent
+        assert "before crash" in done["output"]
+
+        # Another home has an endpoint of its own, which a crash here leaves alone.
+        other = _Endpoint(tmp_path, "other-home")
+        address = ("--mode", "external", "--origin", "https://other.invalid")
+        other.set_up(*address, "--port", _free_port())
+        try:
+            peer = other.start()
             assert peer["instance_id"] != started["instance_id"]
-            peer_workspaces = (await call("workspaces", owner=other)).structuredContent[
-                "workspaces"
-            ]
-            assert {entry["workspace_id"] for entry in peer_workspaces} == {
-                "legacy",
-                here["workspace_id"],
-            }
-            migrated_read = await call(
-                "read", {"workspace_id": "legacy", "path": "note.txt"}, owner=other
-            )
-            assert (
-                not migrated_read.isError
-                and "original" in migrated_read.structuredContent["output"]
-            )
-            assert (
-                await call(
-                    "python",
-                    {"workspace_id": "legacy", "code": "print('disabled')"},
-                    owner=other,
-                )
-            ).isError
-            assert legacy_record.read_bytes() == legacy_bytes
+            assert set(await other.workspaces()) == {here}
             assert cli("rotate")[0] == 1
             os.kill(
                 store.runtime()["pid"],
                 signal.SIGTERM if os.name == "nt" else signal.SIGKILL,
             )
-            for _ in range(100):
-                if not is_running(store):
-                    break
-                await asyncio.sleep(0.05)
-            assert not is_running(store)
-            store.control_path.write_text(
-                json.dumps(
-                    {
-                        "run_id": started["run_id"],
-                        "request_id": "stale-command",
-                        "operation": "add",
-                        "name": "stale",
-                        "path": str(workspace),
-                    }
-                )
-            )
+            wait_until_sync(lambda: not is_running(store), what="the crash")
+            left = {
+                "run_id": started["run_id"],
+                "request_id": "stale-command",
+                "operation": "add",
+                "name": "stale",
+                "path": str(workspace),
+            }
+            store.control_path.write_text(json.dumps(left))
             store.response_path.write_text("{broken")
-            _, restarted = cli("start")
-            restart_run_id = restarted.get("run_id")
-            assert restart_run_id and restart_run_id != started["run_id"], restarted
-            deadline = asyncio.get_running_loop().time() + 60
-            while not (restarted.get("instance_id") and restarted.get("local_ready")):
-                assert restarted.get("running") and restarted.get("state") not in {
-                    "failed",
-                    "stopped",
-                }, restarted
-                assert asyncio.get_running_loop().time() < deadline, restarted
-                await asyncio.sleep(0.05)
-                restarted = status(store)
-                assert restarted.get("run_id") == restart_run_id, restarted
-            assert (
-                restarted["instance_id"] != started["instance_id"]
-                and restarted["local_ready"]
-            ), restarted
+            restarted = endpoint.start()
+            assert restarted["run_id"] != started["run_id"]
+            assert restarted["instance_id"] != started["instance_id"]
             assert cli("workspace add", "after-restart", workspace)[0] == 0
             assert "stale" not in store.registry.read()
             stale = await call(
-                "job_status", {"workspace_id": "first", "job_id": old_job}
+                "job_status", {"workspace_id": "first", "job_id": done["job_id"]}
             )
-            assert (
-                stale.isError and "restart" in stale.structuredContent["recovery_hint"]
-            )
-            assert (
-                cli("status", root=other_home)[1]["instance_id"] == peer["instance_id"]
-            )
-            settings = home / "tools.json"
-            settings.write_text(json.dumps({"tools": [{"name": "read"}]}))
-            assert cli("setup", "--non-interactive", "--config", settings)[0] == 0
-            settings.write_text("tools: [\n")
-            code, invalid_pending = cli("status")
-            assert code == 0 and invalid_pending["local_ready"]
-            assert invalid_pending["instance_id"] == restarted["instance_id"]
-            assert invalid_pending["configured"]["tools_revision"] == "invalid"
-            assert invalid_pending["active"]["tools_revision"] != "invalid"
-            settings.write_text(json.dumps({"tools": [{"name": "read"}]}))
-            assert cli("workspace add", "third", workspace)[0] == 0
-            before_restart = await call(
-                "python", {"workspace_id": "third", "code": "print('snapshot')"}
-            )
-            assert (
-                not before_restart.isError
-                and "snapshot" in before_restart.structuredContent["output"]
-            )
-            assert cli("stop")[1]["state"] == "stopped"
-            assert cli("rotate")[0] == 0
-            rotated = store.load()
-            assert rotated.secret != original.secret
-            cli("start")
-            settled(lambda s: s["local_ready"])
-            async with httpx.AsyncClient(trust_env=False) as http:
-                rejected = await http.get(
-                    f"http://127.0.0.1:{rotated.port}/mcp/{original.secret}"
-                )
-                assert rejected.status_code == 404
-            assert (
-                await call(
-                    "python", {"workspace_id": "first", "code": "print('disabled')"}
-                )
-            ).isError
-            assert not (
-                await call("read", {"workspace_id": "first", "path": "note.txt"})
-            ).isError
-            assert cli("stop")[1]["state"] == "stopped"
-            with socket.socket() as occupied:
-                occupied.bind(("127.0.0.1", 0))
-                occupied.listen()
-                assert (
-                    cli(
-                        "setup",
-                        "--non-interactive",
-                        "--port",
-                        occupied.getsockname()[1],
-                    )[0]
-                    == 0
-                )
-                code, collision = cli("start")
-                assert code == 1
-                if collision["state"] == "starting":
-                    # A slow supervisor outlives --wait before it reaches the port.
-                    collision = settled(lambda s: s["state"] != "starting")
-                assert "unavailable" in collision["error"]
-            tunnel_log = store.directory / "tunnel.log"
-            tunnel_log.mkdir()
-            (home / "http").write_text(
-                "import json,sys,time\nfrom pathlib import Path\n"
-                "with Path('ingress-observed.jsonl').open('a') as f:\n"
-                "    f.write(json.dumps(sys.argv[1:]) + '\\n')\n"
-                "time.sleep(.2)\nraise SystemExit(1)\n"
-            )
-            assert (
-                cli(
-                    "setup",
-                    "--non-interactive",
-                    "--clear-config",
-                    "--port",
-                    port(),
-                    "--mode",
-                    "ngrok",
-                    "--ngrok-bin",
-                    sys.executable,
-                )[0]
-                == 0
-            )
-            cli("start")
-            ingress_failed = settled(
-                lambda s: s["local_ready"] and "launch" in (s.get("error") or "")
-            )
-            bg = await call(
-                "python",
-                {
-                    "workspace_id": "first",
-                    "code": "import time; time.sleep(3); print('survived')",
-                    "run_in_background": True,
-                },
-            )
-            tunnel_log.rmdir()
-            active = store.load()
-            assert (
-                cli(
-                    "setup",
-                    "--non-interactive",
-                    "--mode",
-                    "external",
-                    "--origin",
-                    "https://next.invalid",
-                )[0]
-                == 0
-            )
-            cli("start")
-            pending = settled(lambda s: s["local_ready"])
-            assert pending["instance_id"] == ingress_failed["instance_id"]
-            assert (
-                pending["public_origin"] == active.public_origin
-                and pending["restart_required"]
-            )
-            done = await call(
-                "job_wait",
-                {
-                    "workspace_id": "first",
-                    "job_id": bg.structuredContent["job_id"],
-                    "timeout": 10,
-                },
-            )
-            assert (
-                done.structuredContent["state"] == "done"
-                and "survived" in done.structuredContent["output"]
-            )
-            observed = home / "ingress-observed.jsonl"
-            for _ in range(100):
-                if observed.exists() and observed.read_text().strip():
-                    break
-                await asyncio.sleep(0.2)
-            for line in observed.read_text().splitlines():
-                args = json.loads(line)
-                assert (
-                    active.public_origin in args and "https://next.invalid" not in args
-                )
-            cli("restart")
-            reapplied = settled(
-                lambda s: s["local_ready"]
-                and s.get("instance_id") != pending["instance_id"]
-            )
-            assert reapplied["public_origin"] == "https://next.invalid"
-            assert reapplied["instance_id"] != pending["instance_id"]
-            assert reapplied["local_ready"] and not reapplied["restart_required"]
-
-            tunnel_id = "f28d5968-1e07-4a79-8055-0c7e58f38341"
-            credentials = tmp_path / "cloudflare-credentials.json"
-            cloudflare_secret = base64.b64encode(b"x" * 32).decode()
-            credentials.write_text(
-                json.dumps(
-                    {
-                        "TunnelID": tunnel_id,
-                        "TunnelSecret": cloudflare_secret,
-                        "AccountTag": "account",
-                    }
-                )
-            )
-            (home / "tunnel").write_text(
-                "import json,os,sys,time\nfrom pathlib import Path\n"
-                "p = Path(sys.argv[sys.argv.index('--config') + 1])\n"
-                "assert 'TUNNEL_TOKEN' not in os.environ\n"
-                "assert 'TUNNEL_CRED_CONTENTS' not in os.environ\n"
-                "Path('cloudflare-observed.json').write_text(p.read_text())\n"
-                "time.sleep(60)\n"
-            )
-            new_port = port()
-            code, configured = cli(
-                "setup",
-                "--non-interactive",
-                "--mode",
-                "cloudflare",
-                "--port",
-                new_port,
-                "--cloudflared-bin",
-                sys.executable,
-                "--cloudflare-tunnel-id",
-                tunnel_id,
-                "--cloudflare-credentials",
-                credentials,
-                "--probe-proxy",
-                "http://127.0.0.1:1",
-            )
-            assert code == 0 and configured["restart_required"]
-            assert configured["pending_changes"]["probe_proxy"]["running"] is None
-            cli("restart")
-            cloudflare = settled(
-                lambda s: s["local_ready"] and s["tunnel"] == "cloudflare"
-            )
-            assert cloudflare["local_ready"] and cloudflare["tunnel"] == "cloudflare"
-            assert cloudflare["active"]["probe_proxy"] == "http://127.0.0.1:1"
-            assert not cloudflare["public_ready"]
-            observed_cf = home / "cloudflare-observed.json"
-            for _ in range(100):
-                if observed_cf.exists():
-                    break
-                await asyncio.sleep(0.1)
-            generated = json.loads(observed_cf.read_text())
-            assert generated["ingress"][0] == {
-                "hostname": "next.invalid",
-                "service": f"http://127.0.0.1:{new_port}",
-            }
-            assert cloudflare_secret not in str(cloudflare) + str(generated)
+            assert stale.isError
+            assert "restart" in stale.structuredContent["recovery_hint"]
+            assert other.cli("status")[1]["instance_id"] == peer["instance_id"]
         finally:
-            for root, owner in ((home, store), (other_home, other)):
-                if not owner.record_path.exists():
-                    continue
-                try:
-                    cli("stop", root=root)
-                finally:
-                    if is_running(owner):
-                        os.kill(owner.runtime()["pid"], signal.SIGTERM)
+            other.end()
 
+    async def test_new_tools_and_a_new_secret_count_from_the_next_start(
+        self, endpoint, workspace
+    ):
+        cli, call, store = endpoint.cli, endpoint.call, endpoint.store
+        original = store.load()
+        started = endpoint.start()
+        assert cli("workspace add", "first", workspace)[0] == 0
+        settings = endpoint.home / "tools.json"
+        only_read = json.dumps({"tools": [{"name": "read"}]})
+        settings.write_text(only_read)
+        endpoint.set_up("--config", settings)
+        settings.write_text("tools: [\n")
+        code, pending = cli("status")
+        assert code == 0 and pending["local_ready"]
+        assert pending["instance_id"] == started["instance_id"]
+        assert pending["configured"]["tools_revision"] == "invalid"
+        assert pending["active"]["tools_revision"] != "invalid"
+        settings.write_text(only_read)
+        assert cli("workspace add", "third", workspace)[0] == 0
+        run = await call(
+            "python", {"workspace_id": "third", "code": "print('snapshot')"}
+        )
+        assert not run.isError and "snapshot" in run.structuredContent["output"]
+
+        assert cli("stop")[1]["state"] == "stopped"
+        assert cli("rotate")[0] == 0
+        rotated = store.load()
+        assert rotated.secret != original.secret
+        endpoint.start()
+        async with httpx.AsyncClient(trust_env=False) as http:
+            rejected = await http.get(
+                f"http://127.0.0.1:{rotated.port}/mcp/{original.secret}"
+            )
+        assert rejected.status_code == 404
+        code = {"workspace_id": "first", "code": "print('disabled')"}
+        assert (await call("python", code)).isError
+        note = {"workspace_id": "first", "path": "note.txt"}
+        assert not (await call("read", note)).isError
+        assert cli("stop")[1]["state"] == "stopped"
+
+        endpoint.set_up("--clear-config")
+        endpoint.start()
+        assert not (await call("python", code)).isError
+
+    async def test_a_way_in_that_fails_leaves_the_work_running(
+        self, endpoint, tmp_path, workspace
+    ):
+        call, home = endpoint.call, endpoint.home
+        with socket.socket() as occupied:
+            occupied.bind(("127.0.0.1", 0))
+            occupied.listen()
+            endpoint.set_up("--port", occupied.getsockname()[1])
+            code, collision = endpoint.cli("start")
+            assert code == 1
+            if collision["state"] == "starting":
+                # A slow supervisor outlives --wait before it reaches the port.
+                collision = endpoint.settled(lambda s: s["state"] != "starting")
+            assert "unavailable" in collision["error"]
+
+        tunnel_log = endpoint.store.directory / "tunnel.log"
+        tunnel_log.mkdir()
+        (home / "http").write_text(
+            "import json,sys,time\nfrom pathlib import Path\n"
+            "with Path('ingress-observed.jsonl').open('a') as f:\n"
+            "    f.write(json.dumps(sys.argv[1:]) + '\\n')\n"
+            "time.sleep(.2)\nraise SystemExit(1)\n"
+        )
+        program = ("--mode", "ngrok", "--ngrok-bin", sys.executable)
+        endpoint.set_up(*program, "--port", _free_port())
+        endpoint.cli("start")
+        failed = endpoint.settled(
+            lambda s: s["local_ready"] and "launch" in (s.get("error") or "")
+        )
+        assert endpoint.cli("workspace add", "first", workspace)[0] == 0
+        release = tmp_path / "release"
+        job = {
+            "workspace_id": "first",
+            "code": _held_code(str(release), "print('survived')"),
+            "run_in_background": True,
+        }
+        held = (await call("python", job)).structuredContent["job_id"]
+        tunnel_log.rmdir()
+        active = endpoint.store.load()
+        endpoint.set_up("--mode", "external", "--origin", "https://next.invalid")
+        pending = endpoint.start()
+        assert pending["instance_id"] == failed["instance_id"]
+        assert pending["public_origin"] == active.public_origin
+        assert pending["restart_required"]
+        release.touch()
+        wait = {"workspace_id": "first", "job_id": held, "timeout": 10}
+        done = (await call("job_wait", wait)).structuredContent
+        assert done["state"] == "done" and "survived" in done["output"]
+        observed = home / "ingress-observed.jsonl"
+        wait_until_sync(
+            lambda: observed.exists() and observed.read_text().strip(),
+            timeout=20,
+            what="the next try of the program",
+        )
+        for line in observed.read_text().splitlines():
+            args = json.loads(line)
+            assert active.public_origin in args and "https://next.invalid" not in args
+        endpoint.cli("restart")
+        reapplied = endpoint.settled(
+            lambda s: s["local_ready"]
+            and s.get("instance_id") != pending["instance_id"]
+        )
+        assert reapplied["public_origin"] == "https://next.invalid"
+        assert not reapplied["restart_required"]
+
+    async def test_a_named_cloudflare_tunnel_gets_its_file_and_no_foreign_token(
+        self, endpoint, tmp_path
+    ):
+        home = endpoint.home
+        endpoint.start()
+        tunnel_id = "f28d5968-1e07-4a79-8055-0c7e58f38341"
+        credentials = tmp_path / "cloudflare-credentials.json"
+        secret = base64.b64encode(b"x" * 32).decode()
+        credentials.write_text(
+            json.dumps(
+                {
+                    "TunnelID": tunnel_id,
+                    "TunnelSecret": secret,
+                    "AccountTag": "account",
+                }
+            )
+        )
+        (home / "tunnel").write_text(
+            "import json,os,sys,time\nfrom pathlib import Path\n"
+            "p = Path(sys.argv[sys.argv.index('--config') + 1])\n"
+            "assert 'TUNNEL_TOKEN' not in os.environ\n"
+            "assert 'TUNNEL_CRED_CONTENTS' not in os.environ\n"
+            "Path('cloudflare-observed.json').write_text(p.read_text())\n"
+            "time.sleep(60)\n"
+        )
+        port = _free_port()
+        program = ("--mode", "cloudflare", "--cloudflared-bin", sys.executable)
+        named = ("--cloudflare-tunnel-id", tunnel_id)
+        configured = endpoint.set_up(
+            *(*program, *named, "--cloudflare-credentials", credentials),
+            *("--port", port, "--probe-proxy", "http://127.0.0.1:1"),
+        )
+        assert configured["restart_required"]
+        assert configured["pending_changes"]["probe_proxy"]["running"] is None
+        endpoint.cli("restart")
+        running = endpoint.settled(
+            lambda s: s["local_ready"] and s["tunnel"] == "cloudflare"
+        )
+        assert running["active"]["probe_proxy"] == "http://127.0.0.1:1"
+        assert not running["public_ready"]
+        observed = home / "cloudflare-observed.json"
+        wait_until_sync(
+            lambda: observed.exists() and observed.read_text(),
+            what="the program to start",
+        )
+        generated = json.loads(observed.read_text())
+        assert generated["ingress"][0] == {
+            "hostname": "kt-mcp-test.invalid",
+            "service": f"http://127.0.0.1:{port}",
+        }
+        assert secret not in str(running) + str(generated)
+
+
+class TestMCPServer:
     async def test_authenticated_tools_and_job_lifecycle(self, tmp_path, capsys):
         secret = "a" * 43
         creature_path = tmp_path / "creature.json"

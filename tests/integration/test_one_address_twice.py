@@ -9,6 +9,7 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+from types import SimpleNamespace
 
 import httpx
 import pytest
@@ -29,13 +30,9 @@ OTHER_TUNNEL = "tunnel_" + "fedcba9876543210" * 2
 THE_PAGE, THE_COMMAND = "Use from outside", "kt mcp-serve stop"
 
 
-@pytest.mark.xdist_group("mcp-subprocess")
-@pytest.mark.timeout(600)
-def test_both_start_and_say_so(tmp_path, monkeypatch):
-    """another tunnel: nothing is said → the same one: it starts, both say it → stopped:
-    its program is gone, the page is quiet → the page comes second: both say it → closed:
-    the command is quiet → an ngrok address: only one of the two gets it, and the page
-    tells which other."""
+@pytest.fixture
+def both(tmp_path, monkeypatch):
+    """The page and the command of one folder, and what each of them says."""
     home, project = tmp_path / "home", tmp_path / "project"
     project.mkdir()
     home.mkdir()
@@ -99,67 +96,95 @@ def test_both_start_and_say_so(tmp_path, monkeypatch):
     ngrok = launcher(tmp_path / "ngrok", "ngrok")
     monkeypatch.setenv("PATH", str(ngrok.parent), prepend=os.pathsep)
     here = {"base_url": "http://127.0.0.1:8001", "client": ("127.0.0.1", 5000)}
-    openai = ["--mode", "openai", "--port", free_port()]
-    openai += ["--tunnel-client-bin", programs[1]]
-    openai += ["--openai-key-file", key, "--openai-tunnel-id"]
-
     with TestClient(app, **here) as page:
         try:
             ask("POST", "/agents/folders", {"path": str(project)})
-            tunnel = {"name": TUNNEL, "key": fake_tunnel_client.KEY}
-            ask("POST", "/ways/openai/setup", {**tunnel, "program": programs[0]})
-            ask("POST", "/agents/open", {"way": "openai"})
-            page_is("open")
-
-            set_up(*openai, OTHER_TUNNEL)
-            code, said = cli("mcp-serve", "start", "--wait", "120")
-            assert code == 0 and THE_PAGE not in said, said
-            assert stop_other("openai") is None
-
-            set_up(*openai, TUNNEL)
-            code, said = cli("mcp-serve", "restart", "--wait", "120")
-            assert code == 0 and THE_PAGE in said, said
-            command_says(True)
-            assert stop_other("openai").startswith(THE_COMMAND)
-            assert ask("GET")["agents"]["state"] == "open"
-
-            # An open page is told to ask again, also when nothing else changes.
-            seen = remote.version
-            client = EndpointStore(home).openai_url_path.read_text()
-            assert httpx.get(f"{client}/readyz", trust_env=False).text == "ready"
-            assert cli("mcp-serve", "stop")[0] == 0
-            with pytest.raises(httpx.TransportError):
-                httpx.get(f"{client}/readyz", trust_env=False)
-            until(lambda: remote.version > seen, "the page hears of the end")
-            assert stop_other("openai") is None
-
-            ask("POST", "/agents/close")
-            page_is("closed")
-            code, said = cli("mcp-serve", "start", "--wait", "120")
-            assert code == 0 and THE_PAGE not in said, said
-            assert stop_other("openai") is None
-            ask("POST", "/agents/open", {"way": "openai"})
-            page_is("open")
-            assert stop_other("openai").startswith(THE_COMMAND)
-            command_says(True)
-            ask("POST", "/agents/close")
-            command_says(False)
-
-            assert cli("mcp-serve", "stop")[0] == 0
-            origin = ["--origin", "https://calm-owl.invalid"]
-            set_up("--mode", "ngrok", *origin, "--ngrok-bin", ngrok)
-            given = {"key": "k" * 40, "name": "calm-owl.invalid"}
-            ask("POST", "/ways/ngrok/setup", given)
-            (tmp_path / "ngrok" / "refuse").touch()
-            # The records and the lock of a run; a real one never gets ready there.
-            store = EndpointStore(home)
-            store.save_active("run", store.load())
-            write_json(store.runtime_path, {"run_id": "run"})
-            with store.instance_lock:
-                ask("POST", "/agents/open", {"way": "ngrok"})
-                page_is("closed")
-                assert ask("GET")["agents"]["reason"] == "ngrok_refused"
-                assert stop_other("ngrok").startswith(THE_COMMAND)
-            assert stop_other("ngrok") is None
+            yield SimpleNamespace(
+                home=home,
+                key=key,
+                programs=programs,
+                ngrok=ngrok,
+                remote=remote,
+                cli=cli,
+                set_up=set_up,
+                ask=ask,
+                until=until,
+                stop_other=stop_other,
+                page_is=page_is,
+                command_says=command_says,
+            )
         finally:
             cli("mcp-serve", "stop")
+
+
+@pytest.mark.timeout(120)
+def test_both_start_and_say_so(both):
+    """another tunnel: nothing is said → the same one: it starts, both say it → stopped:
+    its program is gone, the page is quiet → the page comes second: both say it → closed:
+    the command is quiet."""
+    cli, set_up, ask, until = both.cli, both.set_up, both.ask, both.until
+    stop_other, page_is, command_says = both.stop_other, both.page_is, both.command_says
+    remote, home = both.remote, both.home
+    openai = ["--mode", "openai", "--port", free_port()]
+    openai += ["--tunnel-client-bin", both.programs[1]]
+    openai += ["--openai-key-file", both.key, "--openai-tunnel-id"]
+
+    tunnel = {"name": TUNNEL, "key": fake_tunnel_client.KEY}
+    ask("POST", "/ways/openai/setup", {**tunnel, "program": both.programs[0]})
+    ask("POST", "/agents/open", {"way": "openai"})
+    page_is("open")
+
+    set_up(*openai, OTHER_TUNNEL)
+    code, said = cli("mcp-serve", "start", "--wait", "120")
+    assert code == 0 and THE_PAGE not in said, said
+    assert stop_other("openai") is None
+
+    set_up(*openai, TUNNEL)
+    code, said = cli("mcp-serve", "restart", "--wait", "120")
+    assert code == 0 and THE_PAGE in said, said
+    command_says(True)
+    assert stop_other("openai").startswith(THE_COMMAND)
+    assert ask("GET")["agents"]["state"] == "open"
+
+    # An open page is told to ask again, also when nothing else changes.
+    seen = remote.version
+    client = EndpointStore(home).openai_url_path.read_text()
+    assert httpx.get(f"{client}/readyz", trust_env=False).text == "ready"
+    assert cli("mcp-serve", "stop")[0] == 0
+    with pytest.raises(httpx.TransportError):
+        httpx.get(f"{client}/readyz", trust_env=False)
+    until(lambda: remote.version > seen, "the page hears of the end")
+    assert stop_other("openai") is None
+
+    ask("POST", "/agents/close")
+    page_is("closed")
+    code, said = cli("mcp-serve", "start", "--wait", "120")
+    assert code == 0 and THE_PAGE not in said, said
+    assert stop_other("openai") is None
+    ask("POST", "/agents/open", {"way": "openai"})
+    page_is("open")
+    assert stop_other("openai").startswith(THE_COMMAND)
+    command_says(True)
+    ask("POST", "/agents/close")
+    command_says(False)
+
+
+def test_only_one_of_them_gets_an_ngrok_address(both, tmp_path):
+    """The page is refused, and tells which other program has it."""
+    set_up, ask, page_is, ngrok = both.set_up, both.ask, both.page_is, both.ngrok
+    stop_other, home = both.stop_other, both.home
+    origin = ["--origin", "https://calm-owl.invalid"]
+    set_up("--mode", "ngrok", *origin, "--ngrok-bin", ngrok, "--port", free_port())
+    given = {"key": "k" * 40, "name": "calm-owl.invalid"}
+    ask("POST", "/ways/ngrok/setup", given)
+    (tmp_path / "ngrok" / "refuse").touch()
+    # The records and the lock of a run; a real one never gets ready there.
+    store = EndpointStore(home)
+    store.save_active("run", store.load())
+    write_json(store.runtime_path, {"run_id": "run"})
+    with store.instance_lock:
+        ask("POST", "/agents/open", {"way": "ngrok"})
+        page_is("closed")
+        assert ask("GET")["agents"]["reason"] == "ngrok_refused"
+        assert stop_other("ngrok").startswith(THE_COMMAND)
+    assert stop_other("ngrok") is None
