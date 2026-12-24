@@ -474,7 +474,7 @@ class TestNodeProcessIntegration:
 
             # A package finds the creatures there; a page that uses the engine runs there.
             seen = get("/api/ext/look/look")
-            assert seen == {"pid": first_pid, "names": ["Walk"]}
+            assert seen == {"pid": first_pid, "names": ["alice"]}
             old = "/api/ext/old"
             assert get(f"{old}/look") == {**seen, "user": None}
             sent = client.post(

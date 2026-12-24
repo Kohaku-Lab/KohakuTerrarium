@@ -95,7 +95,8 @@ async def _places(here: Here) -> list[str]:
     program = browser["program"]
     lines = [
         f"browser: {on_off(browser['open'])}, {program['status']}, "
-        f"uses {program['uses'] or 'none'}"
+        f"uses {program['uses'] or 'none'}, "
+        f"logins to websites: {'kept' if browser['logins']['used'] else 'none'}"
     ]
     for place in found["known"]:
         chosen = "chosen" if place["chosen"] else "not chosen"

@@ -16,8 +16,6 @@ from collections.abc import Callable, Iterable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
-from packaging.requirements import InvalidRequirement, Requirement
-
 from kohakuterrarium.errors import PackageError
 from kohakuterrarium.launcher._lock import LockBusy, UpdateLock
 from kohakuterrarium.launcher.paths import scheme_site_dirs
@@ -30,8 +28,11 @@ from kohakuterrarium.packages.libraries.state import (
 from kohakuterrarium.packages.locations import get_package_root, is_local_project
 from kohakuterrarium.packages.manifest import _install_python_deps, _load_manifest
 from kohakuterrarium.packages.walk import list_packages
+from kohakuterrarium.utils.deferred import deferred_module
 from kohakuterrarium.utils.interpreter import python_command
 from kohakuterrarium.utils.logging import get_logger
+
+requirements = deferred_module("packaging.requirements")
 
 logger = get_logger(__name__)
 
@@ -124,8 +125,8 @@ def _is_missing(need: str, *, extras: Iterable[str] = (), seen: set | None = Non
     """Whether this Python lacks ``need`` or what that needs itself; true for what only
     pip can read. ``extras`` are those the library that needs it was asked for with."""
     try:
-        requirement = Requirement(need)
-    except InvalidRequirement:
+        requirement = requirements.Requirement(need)
+    except requirements.InvalidRequirement:
         return True
     marker = requirement.marker
     if marker and not any(marker.evaluate({"extra": e}) for e in ("", *extras)):

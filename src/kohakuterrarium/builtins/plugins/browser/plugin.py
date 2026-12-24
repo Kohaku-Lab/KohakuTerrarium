@@ -2,7 +2,7 @@
 
 The plugin is on for every creature and shows nothing until the user opens the
 browser in the settings; a creature whose configuration names it has it anyway.
-It owns one :class:`BrowserSession` (launched on first use), publishes
+It owns one :class:`BrowserSession` (made and launched on first use), publishes
 it to the tools as the ``browser`` runtime service, links the session's proxy
 and downloads to the sandbox's ``network_policy`` and ``write_policy``
 services as the host publishes them at each moment, and closes the session
@@ -238,7 +238,10 @@ class BrowserPlugin(BasePlugin):
 
     @property
     def session(self) -> "BrowserSession | None":
-        """The current session; ``None`` before the first load."""
+        """The current session, made when it is first asked for; ``None`` before the
+        plugin is loaded and while it is off."""
+        if self._session is None and self._enabled():
+            self._session = self._new_session()
         return self._session
 
     def set_options(self, values: dict[str, Any]) -> dict[str, Any]:
@@ -256,8 +259,6 @@ class BrowserPlugin(BasePlugin):
         if options != self._browser_options:
             self._browser_options = options
             self._retire_session()
-            if self._enabled():
-                self._session = self._new_session()
         return self.get_options()
 
     def contribute_tools(self) -> list[BaseTool]:
@@ -329,8 +330,8 @@ class BrowserPlugin(BasePlugin):
         self._manager = getattr(context.host_agent, "plugins", None)
         self._accepting = True
         self._ended = False
-        if self._session is None or self._session.state == CLOSED:
-            self._session = self._new_session()
+        if self._session is not None and self._session.state == CLOSED:
+            self._session = None
 
     async def on_agent_stop(self) -> None:
         self._accepting = False

@@ -644,7 +644,8 @@ class TestLlmIntegration:
         assert overridden is not None
         assert overridden.temperature == 0.9
         assert overridden.max_output == 4096  # max_tokens maps to max_output
-        assert overridden.reasoning_effort == "low"
+        # An OpenAI endpoint is never sent it, so the preset's own word stays.
+        assert overridden.reasoning_effort == "high"
         # extra_body is deep-merged, not replaced.
         assert overridden.extra_body == {"foo": {"bar": 1, "baz": 2}}
         # The stored preset is untouched by the override path.
