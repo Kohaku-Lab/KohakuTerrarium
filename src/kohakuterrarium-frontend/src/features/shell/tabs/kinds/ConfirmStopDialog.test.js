@@ -37,4 +37,15 @@ describe("ConfirmStopDialog", () => {
     expect(stopRuntime.mock.invocationCallOrder[0]).toBeLessThan(detach.mock.invocationCallOrder[0])
     expect(wrapper.emitted("stopped")).toHaveLength(1)
   })
+
+  it("says why the session could not be stopped, and stays open", async () => {
+    stopRuntime.mockRejectedValue({ response: { data: { detail: "the machine is away" } } })
+    const wrapper = mount(ConfirmStopDialog, {
+      props: { instance: { id: "one", config_name: "alice", type: "creature" } },
+    })
+    await wrapper.findAll("button").at(-1).trigger("click")
+    await flushPromises()
+    expect(document.body.textContent).toContain("the machine is away")
+    expect(wrapper.emitted("stopped")).toBeUndefined()
+  })
 })

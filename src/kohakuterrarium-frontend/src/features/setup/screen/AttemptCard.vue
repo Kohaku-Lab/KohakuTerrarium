@@ -27,7 +27,7 @@ import { ERROR, LINK } from "@/features/accounts/hosts/fields/styles"
 import PickList from "@/features/setup/screen/PickList.vue"
 import ProblemCard from "@/features/setup/screen/ProblemCard.vue"
 import SignInCard from "@/features/setup/screen/SignInCard.vue"
-import { copyText } from "@/platform/clipboard/clipboard"
+import { useCopy } from "@/platform/clipboard/useCopy"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /**
@@ -42,5 +42,5 @@ defineProps({
 defineEmits(["act", "code", "by-code", "cancel"])
 
 const { t } = useI18n()
-const copy = (text) => copyText(text).catch(() => {})
+const { copy } = useCopy()
 </script>

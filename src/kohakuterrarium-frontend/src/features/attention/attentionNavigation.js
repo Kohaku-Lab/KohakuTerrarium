@@ -8,7 +8,7 @@ export function openSessionScope(scope) {
   if (!scope) return false
   const tabs = useTabsStore()
   const id = `attach:${scope}`
-  tabs.openTab({ kind: "attach", id, target: scope })
+  void tabs.openSurface(scope, "chat")
   tabs.activateTab(id)
   return true
 }

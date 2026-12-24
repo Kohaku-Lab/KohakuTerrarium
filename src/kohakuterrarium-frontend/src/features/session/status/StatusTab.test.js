@@ -7,7 +7,7 @@ vi.mock("@/platform/api/api", async (original) => ({
   sessionAPI: { getEvents: vi.fn() },
   terrariumAPI: { stopCreature: vi.fn(), startCreature: vi.fn() },
 }))
-vi.mock("@/platform/clipboard/clipboardMedia", () => ({ copyText: vi.fn(async () => {}) }))
+vi.mock("@/platform/clipboard/clipboard", () => ({ copyText: vi.fn(async () => {}) }))
 
 import AgentsTable from "./AgentsTable.vue"
 import ChannelsTable from "./ChannelsTable.vue"
@@ -18,7 +18,7 @@ import UsageCard from "./UsageCard.vue"
 import { mountInSession, PHONE_INSTANCE, phoneChat } from "@/features/session/testing/phoneHost"
 import PhoneAgentSheet from "@/features/session/phone/PhoneAgentSheet.vue"
 import { sessionAPI, terrariumAPI } from "@/platform/api/api"
-import { copyText } from "@/platform/clipboard/clipboardMedia"
+import { copyText } from "@/platform/clipboard/clipboard"
 
 const SESSION = {
   sessionInfo: { sessionId: "team_42" },
