@@ -9,12 +9,15 @@ import os
 from pathlib import Path
 
 from fastapi import Depends
+from kohakuvault.errors import KohakuVaultError
 from starlette.requests import HTTPConnection
 
 from kohakuterrarium.api.auth.dependencies import get_auth_config, get_optional_user
 from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
 from kohakuterrarium.api.auth.models import User
 from kohakuterrarium.api.deps import resolve_request_session_dir
+from kohakuterrarium.session.readonly.metadata import read_session_meta
+from kohakuterrarium.session.store.owners import OWNERS_KEY, owners_of
 from kohakuterrarium.studio.persistence import store as persistence_store
 from kohakuterrarium.studio.persistence.session_index import (
     SessionIndex,
@@ -26,13 +29,16 @@ from kohakuterrarium.studio.persistence.session_index.joined import (
     as_one_index,
 )
 from kohakuterrarium.studio.persistence.viewer.paths import resolve_session_path
+from kohakuterrarium.utils.logging import get_logger
+
+logger = get_logger(__name__)
 
 
 class SessionFolders:
     """The session folders one caller may open, their own first.
 
-    ``shared_owner`` narrows only the list: of the last folder it shows the sessions
-    that this owner started, instead of all when it is ``None``.
+    Of the last folder a ``shared_owner`` sees the sessions they started, and opens those
+    and, by their full name, the ones that name no owner. ``None`` stands for all of them.
     """
 
     def __init__(
@@ -47,7 +53,7 @@ class SessionFolders:
     def listed(self) -> list[tuple[Path, str | None]]:
         """Folders the list reads, in lookup order, and whose sessions of each."""
         listed: list[tuple[Path, str | None]] = [(path, None) for path in self._folders]
-        listed[-1] = (self.widest, self._shared_owner)
+        listed[-1] = (self._folders[-1], self._shared_owner)
         return listed
 
     @property
@@ -57,8 +63,8 @@ class SessionFolders:
 
     @property
     def widest(self) -> Path:
-        """The shared folder for those who may see it, otherwise the caller's own."""
-        return self._folders[-1]
+        """The shared folder for those who may see all of it, otherwise the caller's own."""
+        return self.own if self._shared_owner is not None else self._folders[-1]
 
     def index(self, *, ready: bool = True) -> SessionIndex | JoinedIndex:
         """Every session of the caller's list, as one index (requires blocking).
@@ -76,13 +82,37 @@ class SessionFolders:
             (folder, partial) for partial in (False, True) for folder in self._folders
         ]
 
+    def _found(self, name: str, folder: Path, partial: bool) -> Path | None:
+        """The file of session ``name`` in ``folder``, when the caller may open it."""
+        path = resolve_session_path(name, folder, partial=partial)
+        if path is None or self._opens_all(folder):
+            return path
+        try:
+            meta = read_session_meta(path, keys=(OWNERS_KEY,))
+        except (KohakuVaultError, OSError, RuntimeError, ValueError) as exc:
+            logger.warning("No owner could be read", path=str(path), error=str(exc))
+            return None
+        owners = owners_of(meta)
+        is_open = self._shared_owner in owners if owners else not partial
+        return path if is_open else None
+
+    def _opens_all(self, folder: Path) -> bool:
+        return self._shared_owner is None or folder == self.own
+
+    def reaches(self, name: str, folder: Path, partial: bool) -> bool:
+        """Whether what lies in ``folder`` for session ``name`` is open to the caller."""
+        if self._opens_all(folder) or self._found(name, folder, partial) is not None:
+            return True
+        # The files of a deleted session stay, and nothing names its owner any more.
+        return not partial and resolve_session_path(name, folder, partial=False) is None
+
     def locate(self, name: str, *, exact: bool = False) -> tuple[Path | None, Path]:
         """The file of session ``name`` and its folder; ``None`` when it is unknown.
 
         A part of a name will do too, unless the ``exact`` one is wanted.
         """
         for folder, partial in self.attempts():
-            path = resolve_session_path(name, folder, partial=partial and not exact)
+            path = self._found(name, folder, partial and not exact)
             if path is not None:
                 return path, folder
         return None, self.own

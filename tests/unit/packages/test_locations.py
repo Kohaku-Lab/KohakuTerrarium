@@ -84,6 +84,15 @@ class TestGetPackageRoot:
     def test_missing_package_returns_none(self, pkg_dir):
         assert get_package_root("nope") is None
 
+    @pytest.mark.parametrize(
+        "name", ["..", ".", "../beside", "..\\beside", ".. ", "...", "C:", "in/side"]
+    )
+    def test_a_path_is_no_package(self, pkg_dir, name):
+        """A reference such as ``@../x`` would read any folder beside the packages."""
+        (pkg_dir / "in" / "side").mkdir(parents=True)
+        (pkg_dir.parent / "beside").mkdir()
+        assert get_package_root(name) is None
+
     def test_get_package_path_is_alias_of_root(self, pkg_dir):
         (pkg_dir / "aliased").mkdir()
         assert get_package_path("aliased") == get_package_root("aliased")

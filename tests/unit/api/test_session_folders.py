@@ -383,8 +383,16 @@ class TestLists:
             assert [total for _, total in pages] == [5, 5]
             assert listed(client, ann, "search=marker") == (names, 5)
             assert listed(client, ann, "search=only") == (["only-ann"], 1)
-            # A name that is not listed still opens the session.
-            assert _owners(client, ann, "by-ben", "only-shared") == ["ben", "shared"]
+            # What names no owner opens by its full name; another account's by none.
+            names = ("only-shared", "only-shar", "by-ben", "by-be", "by-tw")
+            assert _owners(client, ann, *names) == ["shared", "", "", "", "two"]
+            for name in ("by-ben", "by-be"):
+                art = client.get(f"/api/sessions/{name}/artifacts/a.png", headers=ann)
+                assert art.status_code == 404
+                gone = client.delete(f"/api/sessions/{name}", headers=ann)
+                assert gone.status_code == 404
+            art = client.get("/api/sessions/by-ann/artifacts/a.png", headers=ann)
+            assert art.status_code == 200
             everything = ["by-ann", "by-ben", "by-two", "only-shared"]
             assert listed(client, _bearer(BOSS)) == (
                 sorted([*everything, "only-boss", "same"]),
