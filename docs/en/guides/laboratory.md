@@ -565,8 +565,11 @@ again by itself. Until then the host remembers what it runs:
   sender is told when the receiver was removed or no longer listens. `group_status` shows a creature how many of its messages
   wait, and for whom.
 - The list of saved sessions marks what ran there as `machine away`. Once the
-  worker is back they are running again, or, if its process was killed, `cut
-  off`.
+  worker is back they are running again. If its process was killed while the host
+  ran on, they are `cut off`, and you resume the ones you want. If the host was
+  down too, as after a power cut, they come back by themselves like those of the
+  host: a creature that was in the middle of a turn goes on, and one you had
+  stopped stays stopped. `kt serve start --no-resume` turns both off.
 
 A worker can also hang, or its network can go silent without closing the
 connection. After about one and a half heartbeats without a sign of life

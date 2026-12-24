@@ -13,7 +13,7 @@ machines were ended, also when the worker comes later. The one whose conversatio
 ended meanwhile stays ended, whichever machine starts first, until it is resumed.
 
 A machine is off while its host starts again: what ran there, alone or in a team, is
-away as before, and there again with its machine.
+away as before, and there again with its machine, each creature at what it was doing.
 """
 
 import re
@@ -373,10 +373,14 @@ def test_who_is_away_is_the_same_after_the_host_was_ended(tmp_path):
     """A session on one machine and a team on two: one machine is off, the host restarts.
 
     A page is told the same as before: who is away, where and since when. What was
-    ended or removed meanwhile does not come back with the machine, the others do.
+    ended or removed meanwhile does not come back with the machine, the others do: one
+    in the middle of an answer goes on, a stopped one stays stopped.
     """
     host = Kt(tmp_path / "host", ["Noted."] * 40)
-    kts = {name: Kt(tmp_path / name, ["Noted."] * 40) for name in ("desk", "bay")}
+    long = {"match": "Tell me all", "response": "word " * 400, "delay_per_chunk": 0.5}
+    goes_on = {"match": "was cut off", "response": "Here is the rest."}
+    script = [long, goes_on, *["Noted."] * 40]
+    kts = {name: Kt(tmp_path / name, script) for name in ("desk", "bay")}
     door, port = f"127.0.0.1:{free_port()}", free_port()
 
     def join(name: str):
@@ -423,12 +427,22 @@ def test_who_is_away_is_the_same_after_the_host_was_ended(tmp_path):
             "alone": server.http.get(f"/api/sessions/active/{solo[0]}").json(),
         }
 
+    def said(server: Server, place: tuple[str, str]) -> list[str]:
+        path = f"/api/sessions/{place[0]}/creatures/{place[1]}/history"
+        answer = server.http.get(path, params={"stream": "snapshot"})
+        rows = answer.json()["messages"] if answer.status_code == 200 else ()
+        return [str(one["content"]) for one in rows if one["role"] != "system"]
+
+    def type_to(server: Server, place: tuple[str, str], text: str) -> None:
+        path = f"/api/sessions/{place[0]}/creatures/{place[1]}/input"
+        server.post(path, {"content": text, "event_id": text})
+
     with join("bay"):
         with host.serve(*OPTIONS, door, port=port) as server, join("desk") as desk:
             here(server, "desk", "bay")
             solo, over = add(server, "solo", "desk"), add(server, "over", "desk")
             lea, tom = add(server, "lea", "desk"), add(server, "tom", "bay")
-            out = add(server, "out", "desk")
+            out, still = add(server, "out", "desk"), add(server, "still", "desk")
             for one in (lea, out):
                 body = {"sender": tom[1], "receiver": one[1], "channel": "plan"}
                 server.post(f"/api/sessions/topology/{tom[0]}/connect", body)
@@ -438,6 +452,15 @@ def test_who_is_away_is_the_same_after_the_host_was_ended(tmp_path):
             )
             of_solo = f"/api/sessions/{solo[0]}/history"
             assert server.get(of_solo)["stop_reason"] is None
+            type_to(server, still, "Wait here")
+            wait_until_sync(lambda: "Noted." in said(server, still), what="still")
+            server.post(f"/api/sessions/{still[0]}/creatures/{still[1]}/stop", {})
+            type_to(server, solo, "Tell me all")
+            at = f"/api/sessions/{solo[0]}/creatures/{solo[1]}/history"
+            wait_until_sync(
+                lambda: "Tell me all" in str(server.get(at)), what="solo to begin"
+            )
+            type_to(server, solo, "And then?")
             desk.kill()
             here(server, "bay")
             assert server.get(of_solo)["stop_reason"] == "away"
@@ -448,7 +471,7 @@ def test_who_is_away_is_the_same_after_the_host_was_ended(tmp_path):
             server.http.delete(at).raise_for_status()
             before = told(server)
             (machine,) = before["machines"]
-            assert {solo[0], lea[0]} < {*machine["sessions"]}
+            assert {solo[0], still[0], lea[0]} < {*machine["sessions"]}
             assert before["team"]["lea"][:2] == ["desk", machine["last_seen"]]
             assert before["team"].keys() == {"tom", "lea"}
 
@@ -464,10 +487,20 @@ def test_who_is_away_is_the_same_after_the_host_was_ended(tmp_path):
                 here(server, "bay", "desk")
                 wait_until_sync(lambda: is_here(server, "lea"), what="lea", timeout=60)
                 assert team_of(server, tom).keys() == {"tom", "lea"}
-                # The process that ran it ended with the machine: who wants it opens it.
-                at = f"/api/sessions/{solo[0]}/resume"
-                assert "absent" not in server.post(at, {"on_node": "desk"})
+                wait_until_sync(
+                    lambda: said(server, solo)[-1:] == ["Here is the rest."],
+                    what="solo to go on",
+                    timeout=60,
+                )
+                heard = said(server, solo)
+                assert heard.count("Here is the rest.") == 1
+                assert str(heard).count("Tell me all") == 1
+                assert str(heard).count("And then?") == 1
                 assert team_of(server, solo)["solo"]["home_node"] == "desk"
+                wait_until_sync(
+                    lambda: team_of(server, still), what="still", timeout=60
+                )
+                assert team_of(server, still)["still"]["running"] is False
                 assert not team_of(server, over)
                 assert server.get("/api/lab/status")["away"] == []
                 was_here = time.time()

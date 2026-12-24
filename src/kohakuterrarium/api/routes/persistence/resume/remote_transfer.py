@@ -70,6 +70,7 @@ async def push_and_resume_member(
     mirror: SessionMirrorWriter | None = None,
     bring: Callable[[], Awaitable[None]] | None = None,
     cut: Mapping[str, Any] | None = None,
+    goes_on: bool = False,
 ) -> tuple[str, dict, bool | None, str, list[dict[str, Any]]]:
     """Transfer one saved store and return its adopted worker identity.
 
@@ -78,7 +79,8 @@ async def push_and_resume_member(
     are creature ids in use on other workers, which this one then does not give out.
     ``models`` are the selectors of its creatures, whose logins the worker may need.
     ``bring`` puts pictures that the sent history names beside the saved store.
-    ``cut`` names the machine that may have been answering in it.
+    ``cut`` names the machine that may have been answering in it. With ``goes_on`` a
+    turn that ended with the worker's last process goes on without being asked to.
     """
     saved_id = normalize_session_stem(path)
     if mirror is not None:
@@ -143,6 +145,7 @@ async def push_and_resume_member(
                 "closed_members": sorted(closed_members),
                 "models": list(models),
                 "cut": dict(cut or {}),
+                "goes_on": goes_on,
             },
         )
         worker_response = await _resume_on_worker(host, on_node, verb, resume_body)

@@ -95,6 +95,8 @@ class WorkerSessionAttacher:
         self._deleting: set[str] = set()
         # By file, the sessions that ran before a restart.
         self._ran_before: dict[str, str] = {}
+        # Those of them that did not run again since, and their files.
+        self._left: dict[str, Path] = {}
         self._catching_up: asyncio.Task | None = None
         self._listed = PathList(
             self._session_dir / f"mirrored-{quote(worker_name, safe='')}.json"
@@ -306,6 +308,11 @@ class WorkerSessionAttacher:
         tee.attach()
         self._graph_tees[graph_id] = tee
         self._listed.add(graph_id, store.path)
+        self._left.pop(graph_id, None)
+
+    def left_in(self, session_id: str) -> Path | None:
+        """The file a session ran in when this program last ended; None once it ran again."""
+        return self._left.get(session_id)
 
     async def send_copy(
         self, path: str | Path, session_id: str, changes: Mapping[str, Any]
@@ -327,6 +334,7 @@ class WorkerSessionAttacher:
             item for item in self._listed.items() if item[0] not in self._graph_tees
         ]
         self._ran_before = {str(path): session_id for session_id, path in waiting}
+        self._left = {session_id: Path(path) for session_id, path in waiting}
 
         async def complete_all() -> None:
             for session_id, path in waiting:
