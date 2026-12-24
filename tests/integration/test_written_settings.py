@@ -13,6 +13,7 @@ import yaml
 
 from kohakuterrarium import tool as kt_tool
 from kohakuterrarium.core import termination
+from kohakuterrarium.core.output_wiring import OutputWiringEntry
 from kohakuterrarium.errors import KTError
 from kohakuterrarium.llm.profiles.api_keys import save_api_key
 from kohakuterrarium.llm.profiles.resolve import (
@@ -101,6 +102,72 @@ async def test_the_tokens_of_everything_it_starts_count_to_its_limit(tmp_path):
         await engine.start(creature)
         again = await creature.run("once more")
         assert again.text == "From the start." and not _ends(again)
+
+
+async def test_a_message_that_finds_the_tokens_used_up_is_kept(tmp_path):
+    ann = _write(
+        tmp_path / "ann",
+        termination={"max_tokens": 1000},
+        compact={"keep_recent_turns": 1, "cooldown_seconds": 0},
+    )
+    model = ScriptedLLM([_spends("Hello.", 300), _spends("Hi.", 300)])
+    model.script.append(_spends("A short summary.", 600))
+    listens = ScriptedLLM(["Noted."])
+    async with Terrarium(session_dir=str(tmp_path / "sessions")) as engine:
+        creature = await engine.add_creature(ann, llm=model)
+        await creature.run("say hello")
+        await creature.run("and again")
+        before = creature.agent.compact_rounds
+        assert creature.agent.compact_manager.trigger_compact()
+        await wait_until(lambda: creature.agent.compact_rounds > before, timeout=10)
+
+        bob = await engine.add_creature(
+            _write(tmp_path / "bob"), llm=listens, graph=creature.graph_id
+        )
+        await engine.wire_output(creature, OutputWiringEntry(to=bob.creature_id))
+        calls = model.call_count
+        await creature.run("water the moss", raise_on_error=False)
+        assert model.call_count == calls and not creature.is_running
+        await wait_until(lambda: listens.call_count == 1, timeout=10)
+        assert "did not finish" in listens.last_user_message
+        path = creature.agent.session_store.path
+
+    async with await Terrarium.resume(path, llm=ScriptedLLM(["Done."])) as engine:
+        (creature,) = [one for one in engine.list_creatures() if one.name == "ann"]
+        assert "water the moss" in str(creature.agent.conversation_history)
+
+
+@pytest.mark.parametrize(
+    ("limits", "answer", "cut_short"),
+    [
+        ({"max_turns": 1}, "I look. [/dig][dig/]", True),
+        ({"max_turns": 1}, "All is well.", False),
+        ({"keywords": ["ALL DONE"]}, "ALL DONE [/dig][dig/]", False),
+    ],
+)
+async def test_who_hears_of_an_ended_creature_knows_whether_it_finished(
+    tmp_path, limits, answer, cut_short
+):
+    @kt_tool
+    def dig() -> str:
+        """Dig."""
+        return "found"
+
+    listens = ScriptedLLM(["Noted."])
+    async with Terrarium() as engine:
+        ann = await engine.add_creature(
+            _write(tmp_path / "ann", tool_format="bracket", termination=limits),
+            llm=ScriptedLLM([answer]),
+            tools=[dig],
+        )
+        bob = await engine.add_creature(
+            _write(tmp_path / "bob"), llm=listens, graph=ann.graph_id
+        )
+        await engine.wire_output(ann, OutputWiringEntry(to=bob.creature_id))
+        await ann.run("look", raise_on_error=False)
+        assert not ann.is_running
+        await wait_until(lambda: listens.call_count == 1, timeout=10)
+        assert ("did not finish" in listens.last_user_message) is cut_short
 
 
 async def test_a_creature_ends_when_it_has_only_waited_for_its_idle_timeout(
@@ -256,17 +323,17 @@ async def test_a_tool_folder_a_prompt_beside_its_module_and_a_changed_limit(tmp_
             assert any("You count stones." in text for text in systems)
             assert "7331" not in systems[0]
 
-            # A changed option is in the prompt of the next request.
+            # The model hears of a changed option with the next request.
             creature.agent.plugin_options.set("budget", {"turn_budget": {"soft": 7331}})
             await creature.run("and now?")
-            assert "7331" in str(server.chats[-1]["messages"][0]["content"])
+            assert "7331" in str(server.chats[-1]["messages"])
 
             path = creature.agent.session_store.path
 
         async with await Terrarium.resume(path) as engine:
             (creature,) = engine.list_creatures()
             await creature.run("and after a while?")
-            assert "7331" in str(server.chats[-1]["messages"][0]["content"])
+            assert "7331" in str(server.chats[-1]["messages"])
 
             config["tools"][0]["options"]["working_dir"] = "gone"
             with pytest.raises(KTError, match="python"):

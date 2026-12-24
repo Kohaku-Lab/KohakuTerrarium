@@ -277,6 +277,7 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
                 break
 
             if self._tokens_used_up():
+                await controller.take_pending_events()
                 break
 
             self._reset_output_state()
@@ -309,7 +310,9 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
                 break
 
             # Termination check
-            if self._check_termination(round_result.text_output):
+            if self._check_termination(
+                round_result.text_output, unfinished=bool(round_result.handles)
+            ):
                 break
 
             # Flush before collecting results (TUI renders text first)

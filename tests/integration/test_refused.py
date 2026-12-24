@@ -157,7 +157,11 @@ def _write_configs(server, root: Path) -> None:
         config = {
             "name": creature,
             "system_prompt": f"You are {creature}.",
-            "controller": {"llm": f"{model}/m", "tool_format": "native"},
+            "controller": {
+                "llm": f"{model}/m",
+                "tool_format": "native",
+                "temperature": 0.3,
+            },
             "subagents": [{"name": "explore", "type": "builtin"}],
             "input": {"type": "none"},
             "output": {"type": "none"},
@@ -250,8 +254,11 @@ async def test_a_team_hears_of_a_refusal_and_goes_on_after_the_repair(tmp_path):
             assert result.error_details["refusal"]["kind"] == "address"
             await rests(bob, "completed")
             save_backend(LLMBackend(**backend, base_url=server.base_url))
+            asked = len(server.chats)
             assert alice.go_on()
             await rests(alice, "completed")
+            # What her config writes about the model goes along to the right address.
+            assert server.chats[asked]["temperature"] == 0.3
 
             # A sub-agent that is refused gives its parent the reason to work with.
             await rests(bob, "completed")

@@ -221,9 +221,7 @@ def _build_agent(
         a.compact_manager = None
     a.output_router = _Router()
     a.config = AgentConfig(name="alice", llm_profile=llm_profile, model=llm_model)
-    a._llm_selector = None
-    a._llm_is_given = False
-    a._llm_identifier = ""
+    a._init_model_state(None)
     a.session_store = None
     a._new_llm = new_llm
     return a

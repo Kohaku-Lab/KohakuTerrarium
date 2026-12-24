@@ -258,6 +258,8 @@ class Controller:
         self.request_tools: Callable[[], list[ToolSchema]] | None = None
         # Awaited before each LLM request so a context over the window is compacted.
         self.fit_context: Callable[[], Awaitable[None]] | None = None
+        # The tool list of the request that is under way.
+        self._sent_tools: list[ToolSchema] = []
         self._measured_prompt: Any = None
         # Capture the Message returned by append, not a later conversation tail.
         self._completed_assistant_message = None
@@ -349,6 +351,10 @@ class Controller:
         if self.request_tools is not None:
             return self.request_tools()
         return self.live_tool_schemas()
+
+    def renew_request_tools(self) -> None:
+        """Give the request under way the tools of a prompt built anew."""
+        self._sent_tools[:] = self._request_schemas()
 
     def _get_native_tool_schemas(self) -> "list[ToolSchema]":
         """Build callable schemas, applying the visible tool catalog."""
@@ -944,7 +950,7 @@ class Controller:
         # They belong to this request only, so they stand beside its newest message.
         injected, self._pending_injections = self._pending_injections, []
         messages = beside_newest(messages, injected)
-        tool_schemas = self._request_schemas()
+        tool_schemas = self._sent_tools = list(self._request_schemas())
 
         # Plugin pre-hook: transform messages before LLM call
         if self.plugins:
