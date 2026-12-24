@@ -581,6 +581,25 @@ class TestUserItemEdgeCases:
         assert out[0]["content"][0]["type"] == "output_text"
         assert out[1]["type"] == "function_call"
 
+    @pytest.mark.parametrize(
+        "text, takes, sent",
+        [
+            ("On it.\n\nDone.", True, [("commentary", "On it."), ("final", "Done.")]),
+            ("On it.\n\nDone.", False, [(None, "On it.\n\nDone.")]),
+            # Changed since: the lengths no longer say where a message ends.
+            ("On it.\n\nDone, all.", True, [("final", "On it.\n\nDone, all.")]),
+            ("Done.", True, [("final", "Done.")]),
+            ("On it now. Done.", True, [("final", "On it now. Done.")]),
+        ],
+    )
+    def test_an_assistant_text_is_parted_only_where_its_messages_end(
+        self, text, takes, sent
+    ):
+        marks = [{"phase": "commentary", "chars": 6}, {"phase": "final", "chars": 5}]
+        message = {"role": "assistant", "content": text, "_kt_message_phases": marks}
+        items = to_responses_input([message], phases=takes)
+        assert [(i.get("phase"), i["content"][0]["text"]) for i in items] == sent
+
     def test_image_only_tool_result_summarised_when_no_text(self):
         # an image-only assistant turn falls back to the multimodal summary
         out = to_responses_input(
