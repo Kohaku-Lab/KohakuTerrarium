@@ -8,6 +8,7 @@
 <script setup>
 import { computed } from "vue"
 
+import { machineName } from "@/features/cluster/machineName"
 import { useClusterStore } from "@/features/cluster/store/cluster"
 import { openSettingsSection } from "@/features/settings/store/settingsNav"
 import { useAuthStore } from "@/platform/hosts/auth"
@@ -32,7 +33,7 @@ const text = computed(() => {
   const said = t(key)
   if (said === key) return ""
   if (!toTurnOn.value || !cluster.showPickers) return said
-  const machine = props.home === "_host" ? t("cluster.site.host") : props.home
+  const machine = machineName(props.home, t)
   return `${said} ${t("settings.modules.standing.on", { machine })}`
 })
 </script>

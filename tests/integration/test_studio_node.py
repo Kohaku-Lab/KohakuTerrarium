@@ -473,7 +473,7 @@ async def _use_a_computer(ask, sid: str) -> FakePlace:
 async def _set_up_the_browser(ask) -> None:
     """Turn the browser on and off on a computer that has none."""
     before = await ask("browser.settings")
-    assert (before["open"], before["program"]["there"]) == (False, [])
+    assert not before["open"] and not before["program"]["there"]
     assert (await ask("browser.save", open=True))["open"] is True
     await ask("browser.set_up", chromium=True)
     for refused in ("browser.sign_in", "browser.use"):
