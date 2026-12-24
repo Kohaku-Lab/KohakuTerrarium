@@ -927,6 +927,25 @@ html:not(.dark) .el-tag--plain.el-tag--info {
   animation-timing-function: steps(30, jump-none);
 }
 
+/* A pressed refresh button turns its icon once, also when what it brings is the same as before. */
+button .i-carbon-renew,
+button.i-carbon-renew {
+  transition: rotate 0.5s ease-out;
+}
+
+button:active:enabled .i-carbon-renew,
+button.i-carbon-renew:active:enabled {
+  rotate: -360deg;
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  button .i-carbon-renew,
+  button.i-carbon-renew {
+    transition: none;
+  }
+}
+
 /* A tab drag keeps the grabbing cursor everywhere, iframes included. */
 html.kt-tab-dragging,
 html.kt-tab-dragging * {
