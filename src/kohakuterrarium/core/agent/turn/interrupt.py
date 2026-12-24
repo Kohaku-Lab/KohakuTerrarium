@@ -137,17 +137,8 @@ class AgentInterruptMixin:
                 request_cancellation(task)
                 cancelled = True
 
-            # Try sub-agent manager. Use cooperative cancellation so
-            # any tokens accumulated before cancellation are preserved in
-            # the final SubAgentResult and session trace.
             if not cancelled:
-                sa_task = self.subagent_manager._tasks.get(job_id)
-                if sa_task and not sa_task.done():
-                    job = self.subagent_manager._jobs.get(job_id)
-                    if job and hasattr(job, "subagent"):
-                        job.subagent.cancel()
-                    request_cancellation(sa_task)
-                    cancelled = True
+                cancelled = self.subagent_manager.request_cancel(job_id)
 
         if cancelled:
             logger.info(
@@ -186,12 +177,7 @@ class AgentInterruptMixin:
             if not handle.promote():
                 return False
             self.executor.let_go(job_id)
-            self.output_router.notify_activity(
-                "task_promoted",
-                f"[{job_id}] Moved to background",
-                metadata={"job_id": job_id},
-            )
-            logger.info("Task promoted", job_id=job_id)
+            self._handle_promotion(job_id)
             return True
 
         # Thread-safe promotion: asyncio.Event.set() must run on the

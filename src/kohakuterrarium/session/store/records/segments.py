@@ -21,8 +21,9 @@ logger = get_logger(__name__)
 
 # Messages per segment, at fixed positions; a reader accepts any length.
 GROUP = 32
-# Packed bytes above which a group is cut further; a larger message stands alone.
-LARGE = 64 * 1024
+# Packed bytes above which a group is cut further; a larger message stands alone. No
+# more than this much of a conversation is written again with every save.
+LARGE = 12 * 1024
 # How often a reader starts over when a writer replaced what it was reading.
 ATTEMPTS = 5
 _GONE = b""
@@ -90,6 +91,15 @@ class _Group:
 
     messages: list[dict]
     parts: list[Part]
+    # How many of the messages each part holds.
+    held: list[int]
+
+    def stored_in(self, messages: list[dict]) -> int:
+        """How many parts stay as they are when the group becomes ``messages``."""
+        if messages[: len(self.messages)] != self.messages:
+            return 0
+        named = [isinstance(part, str) for part in self.parts]
+        return named.index(False) if False in named else len(named)
 
 
 @dataclass(slots=True)
@@ -320,39 +330,53 @@ class Segments:
         groups = []
         for at in range(0, len(messages), GROUP):
             part = messages[at : at + GROUP]
-            index = at // GROUP
-            if index < len(before) and before[index].messages == part:
-                groups.append(before[index])
-            else:
-                groups.append(_Group(deepcopy(part), self._parts(part, fresh)))
+            old = before[at // GROUP] if at // GROUP < len(before) else None
+            if old is not None and old.messages == part:
+                groups.append(old)
+                continue
+            group = _Group(deepcopy(part), [], [])
+            if old is not None and (kept := old.stored_in(part)):
+                group.parts, group.held = old.parts[:kept], old.held[:kept]
+            self._store_group(group, part, fresh)
+            groups.append(group)
         return groups
 
-    def _parts(self, messages: list[dict], fresh: dict[str, Any]) -> list[Part]:
-        """Store one group: in one piece when it is small, else in several.
+    def _store_group(
+        self, group: _Group, messages: list[dict], fresh: dict[str, Any]
+    ) -> None:
+        """Add the parts still missing: one when the group is small, else several.
 
         The unfinished end of the last group stays in the row, so that a
         growing conversation leaves no outdated segments behind.
         """
         whole = len(messages) == GROUP
-        name, value = _pack(messages)
-        if _size(value) <= LARGE:
-            return [self._name(name, value, fresh) if whole else _in_row(messages)]
-        parts: list[Part] = []
+        if not group.parts:
+            name, value = _pack(messages)
+            if _size(value) <= LARGE:
+                group.parts = [
+                    self._name(name, value, fresh) if whole else _in_row(messages)
+                ]
+                group.held = [len(messages)]
+                return
         run: list[dict] = []
         total = 0
+
+        def add(part: Part, count: int) -> None:
+            group.parts.append(part)
+            group.held.append(count)
 
         def end_run() -> None:
             nonlocal run, total
             if run:
-                parts.append(self._name(*_pack(run), fresh))
+                add(self._name(*_pack(run), fresh), len(run))
             run, total = [], 0
 
-        for message in messages:
+        for message in messages[sum(group.held) :]:
             name, value = _pack([message])
             size = _size(value)
             if size > LARGE:
                 end_run()
-                parts.append(self._name(name, value, fresh))
+                add(self._name(name, value, fresh), 1)
                 continue
             if total + size > LARGE:
                 end_run()
@@ -361,8 +385,7 @@ class Segments:
         if whole:
             end_run()
         elif run:
-            parts.append(_in_row(run))
-        return parts
+            add(_in_row(run), len(run))
 
     def _name(self, name: str, value: Any, fresh: dict[str, Any]) -> str:
         if self._used[name] <= 0 or name in self._unread:

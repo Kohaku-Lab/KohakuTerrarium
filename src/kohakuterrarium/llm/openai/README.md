@@ -9,6 +9,7 @@ The client for Chat Completions, of OpenAI and of everybody who calls their API
 | `manners.py` | `Manners`: what one model at one address refuses, learnt from its refusals |
 | `reshape.py` | Other shapes of the same conversation, for services that refuse the usual one |
 | `thinking.py` | Thinking within the content: Mistral's parts, `<think>` tags |
+| `text_calls.py` | Tools, calls and results as text, for a model whose server takes no tools |
 | `tool_calls.py` | Puts the pieces of tool calls together |
 | `outcome.py` | How an answer ended, and whether it may be used |
 | `helpers.py`, `sanitize.py` | Reasoning fields, usage, message fields, request logging |
@@ -39,11 +40,11 @@ limits and overflow are never learnt from.
 | vLLM | Thinking as `reasoning`; `max_model_len` in the list | Reads both |
 | | Refuses `max_tokens` that does not fit beside the prompt | Leaves it out |
 | | Templates want user and assistant in turns, or no system message | Joins neighbours; puts the system text into the first message |
-| | No tools without `--enable-auto-tool-choice` | Says so |
+| | No tools without `--enable-auto-tool-choice` | Puts them into the text; says so |
 | llama.cpp | 503 "Loading model" while it starts | Waits, and shows it |
-| | Templates that take one call at a time; no tools without `--jinja` | One call per answer; says so |
-| | The real context only in `/props` | Setup reads it |
-| Ollama | Thinking as `reasoning`; cuts old messages without a word | Reads it; setup warns when the context is small |
+| | Templates that take one call at a time; no tools without `--jinja` | One call per answer; puts the tools into the text and says so |
+| | The real context only in `/props` | Asks for it before each turn (`llm/served.py`) |
+| Ollama | Thinking as `reasoning`; cuts old messages without a word | Reads it; asks `/api/ps` for the real context before each turn, so that nothing is cut |
 | LM Studio | Every call with index 0; errors as a mere text | Tells whole calls apart; reads it |
 | | Unknown paths answered with 200 | Setup says that nobody answers there |
 | Any | Thinking between `<think>` tags in the text | Shown as thinking, never sent back |

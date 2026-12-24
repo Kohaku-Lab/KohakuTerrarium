@@ -254,7 +254,7 @@ OS-level sandbox or automatic containment of arbitrary custom tool code.
 | Hook | Signature | Fired when | Return semantics |
 |---|---|---|---|
 | `pre_subagent_run` | `async pre_subagent_run(task: str, **kwargs) -> str \| None` | Before a sub-agent is spawned and started. | `None` keeps the task; a returned string replaces it. May raise `PluginBlockError`. `kwargs` include `name`, `job_id`, `is_background`. |
-| `post_subagent_run` | `async post_subagent_run(result: Any, **kwargs) -> Any \| None` | After a sub-agent completes (its output is about to be delivered as a `subagent_output` event), or was cancelled: `result.cancelled` when the user did it, `result.interrupted` when the agent stopped. | `None` keeps the result; a returned value replaces it, except that of a cancelled one. `kwargs` include `name`, `job_id`. |
+| `post_subagent_run` | `async post_subagent_run(result: Any, **kwargs) -> Any \| None` | After a sub-agent completes (its result is about to reach the parent), or was cancelled: `result.cancelled` when the user did it, `result.interrupted` when the agent stopped. | `None` keeps the result; a returned value replaces it, except that of a cancelled one. `kwargs` include `name`, `job_id`. |
 
 ---
 

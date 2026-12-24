@@ -23,7 +23,10 @@ from kohakuterrarium.session.store.records.artifacts import is_incoming
 from kohakuterrarium.session.store.records.forked import carry_checkpoints
 from kohakuterrarium.session.store.records.plugin_state import stays_when_forked
 from kohakuterrarium.session.store.records.guests import GUESTS
-from kohakuterrarium.session.store.records.questions import OPEN_QUESTIONS
+from kohakuterrarium.session.store.records.questions import (
+    OPEN_QUESTIONS,
+    STOPPED_DRIVES,
+)
 from kohakuterrarium.session.store.records.snapshot import (
     clear_checkpoints,
     is_checkpoint_key,
@@ -69,6 +72,7 @@ _PARENT_ONLY_META = frozenset(
         HEARD_BY_KEY,
         GUESTS,
         OPEN_QUESTIONS,
+        STOPPED_DRIVES,
         LIFECYCLE_KEY,
     }
 )

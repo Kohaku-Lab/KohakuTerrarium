@@ -11,7 +11,7 @@
         </button>
       </div>
       <div class="flex items-center gap-2 mt-1 kt-text-caption text-warm-500">
-        <span class="inline-flex items-center gap-1" :class="TONE_TEXT[status.tone]">{{ words.status(record.status) }}</span>
+        <span class="inline-flex items-center gap-1" :class="TONE_TEXT[status.tone]">{{ words.standing(record) }}</span>
         <span class="font-mono text-warm-400">{{ record.drive_id }}</span>
         <span class="text-warm-400">· {{ t("rev", { n: record.revision }) }}</span>
       </div>
@@ -19,11 +19,13 @@
     </div>
 
     <div class="flex-1 min-h-0 overflow-y-auto px-3 py-2 flex flex-col gap-3 kt-text-caption">
+      <StoppedDrive v-if="stop" class="shrink-0" :session-id="sessionId" :drive="stop" :readonly="!decides" @decided="$emit('decided')" />
+
       <!-- Attention banner — blocked / failed / orphaned / dead-letter / unavailable -->
       <div v-if="attention" class="rounded border-l-3 border-l-coral bg-coral/10 px-2 py-1.5 flex items-start gap-1.5">
         <span class="i-carbon-warning-alt text-coral mt-0.5 shrink-0" />
         <div class="kt-text-caption text-warm-700 dark:text-warm-300">
-          <div v-if="record.status === 'blocked'">{{ record.status_reason ? t("why.blockedBy", { reason: record.status_reason }) : t("why.blocked") }}</div>
+          <div v-if="record.status === 'blocked' && !stop">{{ record.status_reason ? t("why.blockedBy", { reason: record.status_reason }) : t("why.blocked") }}</div>
           <div v-else-if="record.status === 'failed'">{{ record.status_reason ? t("why.failedBy", { reason: record.status_reason }) : t("why.failed") }}</div>
           <div v-if="record.assignment_state === 'orphaned'">{{ t("why.orphaned") }}</div>
           <div v-if="availability">{{ t("why.unavailable", { label: words.availability(record.availability) }) }}</div>
@@ -154,12 +156,12 @@
           <!-- A WAITING Drive re-arms through the dedicated wake op, not a
                transition to ``waiting`` (which just parks it) — R1-38. -->
           <el-button v-if="record.status === 'waiting'" size="small" type="primary" plain @click="$emit('wake')">{{ t("do.wake") }}</el-button>
-          <el-button v-if="canGo('active') && record.status !== 'waiting'" size="small" data-test="drive-resume" @click="$emit('transition', 'active')">{{ t(record.status === "cancelled" ? "do.restart" : "do.resume") }}</el-button>
+          <el-button v-if="canGo('active') && record.status !== 'waiting' && !decides" size="small" data-test="drive-resume" @click="$emit('transition', 'active')">{{ t(record.status === "cancelled" ? "do.restart" : "do.resume") }}</el-button>
           <el-button v-if="canGo('paused')" size="small" @click="$emit('transition', 'paused')">{{ t("do.pause") }}</el-button>
           <el-button v-if="canGo('blocked')" size="small" @click="$emit('transition', 'blocked')">{{ t("do.block") }}</el-button>
         </template>
         <!-- Completion requires an active Drive; the server refuses other states. -->
-        <el-button v-if="has('propose_terminal') && !pendingProposal && record.status === 'active'" size="small" type="primary" plain @click="$emit('propose-terminal')">{{ t("do.propose") }}</el-button>
+        <el-button v-if="has('propose_terminal') && !pendingProposal && record.status === 'active' && !decides" size="small" type="primary" plain @click="$emit('propose-terminal')">{{ t("do.propose") }}</el-button>
         <!-- Approve/reject only when there is a proposal to verify (its id
              arrives via the propose response or drive_proposal_pending event). -->
         <template v-if="has('verify_terminal') && pendingProposal">
@@ -180,9 +182,11 @@ import { computed, ref, watch } from "vue"
 
 import DriveDeliveryList from "@/features/drives/DriveDeliveryList.vue"
 import DriveJsonBlock from "@/features/drives/DriveJsonBlock.vue"
+import StoppedDrive from "@/features/drives/StoppedDrive.vue"
+import { useStopOf } from "@/features/drives/store/useStopOf"
 import { useDriveText } from "@/features/drives/store/useDriveText"
 import { useNow } from "@/platform/time/useNow"
-import { availabilityDisplay, canMove, isAttention, statusDisplay, TONE_TEXT } from "@/features/drives/store/driveStatus"
+import { availabilityDisplay, canMove, isAttention, standingOf, statusDisplay, TONE_TEXT } from "@/features/drives/store/driveStatus"
 
 const props = defineProps({
   record: { type: Object, required: true },
@@ -194,12 +198,14 @@ const props = defineProps({
   /** proposal_id when a terminal completion awaits verification, else null. */
   pendingProposal: { type: String, default: null },
   readonly: { type: Boolean, default: false },
+  /** The running session it belongs to; without one nothing is decided here. */
+  sessionId: { type: String, default: "" },
   closable: { type: Boolean, default: false },
   // Creature names by id, where the page knows them.
   names: { type: Map, default: () => new Map() },
 })
 
-const emit = defineEmits(["transition", "wake", "assign", "unassign", "transfer-owner", "report-progress", "propose-terminal", "verify-terminal", "edit", "replay", "close"])
+const emit = defineEmits(["transition", "wake", "assign", "unassign", "transfer-owner", "report-progress", "propose-terminal", "verify-terminal", "edit", "replay", "decided", "close"])
 
 const words = useDriveText()
 const { t } = words
@@ -217,9 +223,13 @@ watch(
   },
 )
 
-const status = computed(() => statusDisplay(props.record.status))
+const status = computed(() => statusDisplay(standingOf(props.record)))
 const availability = computed(() => availabilityDisplay(props.record.availability))
-const attention = computed(() => isAttention(props.record, props.flags))
+const { stop, decides } = useStopOf(
+  () => props.record,
+  () => !props.readonly && !!props.sessionId,
+)
+const attention = computed(() => isAttention(stop.value ? { ...props.record, status: "" } : props.record, props.flags))
 const progress = computed(() => props.detail?.progress || [])
 /** What the scope is called; the graph of a session needs no name. */
 const scoped = computed(() => props.names.get(props.record.scope_id) || (props.record.scope_type === "graph" ? "" : props.record.scope_id))

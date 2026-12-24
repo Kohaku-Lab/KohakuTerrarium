@@ -34,8 +34,7 @@ from kohakuterrarium.studio.sessions import live as _live
 from kohakuterrarium.studio.sessions import summary as _summary
 from kohakuterrarium.studio.sessions.live.run_classes import (
     apply_run_classes,
-    read_run_classes,
-    read_waiting_inputs,
+    read_last_run,
 )
 from kohakuterrarium.studio.sessions.registry import meta_for, stores_for
 from kohakuterrarium.terrarium.creature.naming import graph_members
@@ -178,9 +177,7 @@ async def _resume(
     file = Path(path)
     if cut:
         await asyncio.to_thread(leave_open_turns, file)
-    classes, inputs = (
-        await asyncio.to_thread(_read_runs, file) if restore_runs else ({}, {})
-    )
+    last_run = await asyncio.to_thread(read_last_run, file) if restore_runs else {}
     options: dict[str, Any] = {}
     if closed_members:
         options["closed_members"] = closed_members
@@ -226,10 +223,8 @@ async def _resume(
         stores_for(service)[sid] = store
         await asyncio.to_thread(_index_hooks.attach, sid, store)
     _summary.track(engine)
-    if classes or inputs:
-        await apply_run_classes(
-            engine, sid, classes, nudge=False, inputs=inputs, send_inputs=False
-        )
+    if any(last_run.values()):
+        await apply_run_classes(engine, sid, **last_run, nudge=False, send_inputs=False)
 
     await seat_who_asks(engine, sid)
     logger.info(
@@ -239,24 +234,6 @@ async def _resume(
         path=path,
     )
     return session_handle(engine, sid).to_dict()
-
-
-def _read_runs(path: Path) -> tuple[dict[str, str], dict[str, list[dict]]]:
-    """Run classes and waiting inputs of a session file (requires blocking).
-
-    Both are empty when it cannot be read.
-    """
-    try:
-        return read_run_classes(path), read_waiting_inputs(path)
-    except (
-        Exception
-    ) as exc:  # noqa: BLE001 - resume proceeds with every creature running
-        logger.warning(
-            "run records unreadable; resuming every creature",
-            path=str(path),
-            error=str(exc),
-        )
-        return {}, {}
 
 
 def _drop_replay_history(engine, sid: str) -> None:

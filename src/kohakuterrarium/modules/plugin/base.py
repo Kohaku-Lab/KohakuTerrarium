@@ -133,13 +133,8 @@ class PluginContext:
     @property
     def working_dir(self) -> Path:
         """The folder the creature works in."""
-        folder = getattr(self._host_agent, "working_folder", None)
-        if callable(folder):
-            # A sub-agent, which works where its parent does.
-            now = folder()
-        else:
-            executor = getattr(self._host_agent, "executor", None)
-            now = getattr(executor, "_working_dir", None)
+        executor = getattr(self._host_agent, "executor", None)
+        now = getattr(executor, "_working_dir", None)
         return Path(now) if isinstance(now, (str, Path)) else self._working_dir
 
     @property

@@ -40,7 +40,7 @@ async def run_post_llm_call_chain(
         getattr(controller.llm, "model", ""),
     )
     if edited_by and current != original and last is not None:
-        last.content = current
+        last.content = controller.rewritten_answer = current
         _emit_edit_marker(controller, original, current, edited_by)
 
 

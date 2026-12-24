@@ -1,32 +1,45 @@
-# modules/subagent/
+# modules/subagent: a creature's helpers
 
-Sub-agent lifecycle management. Sub-agents are nested agents with their own
-controller, conversation, and limited tool access. They run as background jobs
-and return results to the parent controller (or stream output externally).
-A running sub-agent takes messages between its turns.
+A sub-agent is an agent inside a creature: one task, a conversation of its own, a few of
+the creature's tools, one result. It speaks with its model through a `Controller` and runs
+its tools with an `Executor`, the ones a creature uses, so both behave the same.
 
-`SubAgentConfig` accepts `interactive`, `context_mode`, `output_to` and
-`output_module` and does not store them; `interactive: true`, `output_to` and
-`output_module` log a warning.
+| File | Responsibility |
+| ---- | -------------- |
+| `config.py` | `SubAgentConfig`: what a sub-agent is |
+| `manager.py` | `SubAgentManager`: starts, follows and stops the runs of one creature |
+| `base.py` | `SubAgent`: one run, from the task to the result |
+| `calls.py` | `ChildCalls`: the tool calls of an answer, from their start to their results |
+| `executor.py` | `ChildExecutor`: runs the tools in the creature's place, with the sub-agent's plugins |
+| `fork_policy.py` | what the creature's plugins say to a call of a sub-agent |
+| `record.py` | `RunRecord`: the run in the session, while it goes on too |
+| `result.py` | `SubAgentResult` |
+| `side.py` | `/btw`: conversations of the user with a copy of the context |
+| `live.py` | reading and writing to a running one, by job or name |
+| `model_resolve.py`, `runtime_builders.py` | which model, plugins and compaction a config gives |
 
-## Files
+## The life of a sub-agent
 
-| File             | Description                                                                     |
-| ---------------- | ------------------------------------------------------------------------------- |
-| `__init__.py`    | Re-exports all sub-agent classes and enums                                      |
-| `config.py`      | `SubAgentConfig`, `SubAgentInfo`                                               |
-| `base.py`        | `SubAgent` (single-run execution), `SubAgentJob`, `SubAgentResult`              |
-| `live.py`        | `LiveChildrenMixin`: read and message running sub-agents by job or name         |
-| `manager.py`     | `SubAgentManager`: spawn, track, wait for, and stop sub-agents                  |
+| Step | What happens | When it is stopped or breaks here |
+| ---- | ------------ | --------------------------------- |
+| asked for | the creature's model calls it like a tool, `/btw` or code calls `spawn` | the call is answered with the reason |
+| built (`_build`) | tools of the config that the creature has, model, plugins, budget; `fork` gets a copy of the conversation | everything built is given back, the call gets the error |
+| started (`spawn`) | a job of the creature; from here a message reaches it | a stop is kept until the run begins, which then ends at once |
+| recorded (`RunRecord`) | with the task, before the first request, and then at most every 15 seconds | a run that KT was killed in reads as cancelled, with all it said until the last write |
+| asks its model (`_rounds`) | what waits in its queue goes into the conversation, then one request | an outage: it waits at the desk of the creature. What was said is kept |
+| runs tools (`ChildCalls`) | each call starts while the answer is written; the results are put in together | open calls are stopped and answered; a tool that does not listen is waited for |
+| compacts | before a request that does not fit, as a creature does; `compact.auto` also before that | the request goes out as it is |
+| ends | an answer without calls while nothing waits in the queue; `max_turns`, a budget, `timeout`, a plugin, a stop | the result holds all it said so far, and why it ended |
+| settles (`_settle`) | the creature's plugins see the result, the record is written, then the job is over | a step that fails is logged and keeps no other |
+| given back (`_release`) | plugins, compaction, its own model connections | the same |
 
-## Dependencies
+The creature gets the result as that of a tool: with its turn when it waited, otherwise as
+a `tool_complete` event in its queue. Of a `/btw` it gets nothing.
 
-- `kohakuterrarium.core.controller.controller` (Controller)
-- `kohakuterrarium.core.conversation.conversation` (Conversation)
-- `kohakuterrarium.core.events` (TriggerEvent)
-- `kohakuterrarium.core.jobs.executor` (Executor)
-- `kohakuterrarium.core.jobs.job` (JobStore, JobResult, JobStatus)
-- `kohakuterrarium.core.registry` (Registry)
-- `kohakuterrarium.llm.base` (LLMProvider)
-- `kohakuterrarium.llm.tools.build` (build_tool_schemas)
-- `kohakuterrarium.utils.logging`
+Stopped with `reason=""` the result says that the user did it (`cancelled`), otherwise who
+did (`interrupted`). A stop that comes while the run settles changes nothing any more.
+
+A sub-agent follows its creature: to another model (with the next request after an outage),
+to another folder, and into another session when graphs merge or split. It keeps every tool
+that its config lists, also one that is turned off for the creature. It cannot start
+sub-agents.

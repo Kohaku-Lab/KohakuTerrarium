@@ -187,7 +187,8 @@ async def _resume_reserved_manifest(
                 _identity_reserved=True,
                 _generation=generations[item.creature_id],
             )
-            creature.agent.missing_keys.marks = missing
+            if missing:
+                creature.agent.missing_keys.marks = missing
             creature.agent._llm_spec = None
             creature.config_name = item.config_name
             creature.config_ref = item.config_ref

@@ -47,7 +47,7 @@ trigger manager 会为每个已注册触发器启动一个后台任务。每个�
 
 框架也内建了时钟对齐的 `SchedulerTrigger`，但它是以 setup tool `add_schedule` 的形式暴露，而不是 `triggers:` 里的配置期类型。
 
-接收端常见的 `TriggerEvent` 类型有：`user_input`（来自输入模块）、`timer`、`channel_message`（来自 channel trigger）、`tool_complete`、`subagent_output`、`creature_output`（另一只生物通过 `output_wiring` 在一轮结束时送出的输出；这是框架自动发出的，不是由模块触发），以及 `error`。
+接收端常见的 `TriggerEvent` 类型有：`user_input`（来自输入模块）、`timer`、`channel_message`（来自 channel trigger）、`tool_complete`（工具和子代理的结果）、`creature_output`（另一只生物通过 `output_wiring` 在一轮结束时送出的输出；这是框架自动发出的，不是由模块触发），以及 `error`。
 
 `TriggerManager`（`core/trigger_manager.py`）拥有这些执行中的任务，会把完成结果接回 Agent 的事件 callback，并把触发器状态持久化到会话保存中，让 `kt resume` 可以重新建立它们。
 

@@ -11,8 +11,8 @@ export function useServerChanged(kinds, reload) {
   const stops = kinds.map((kind) => {
     let missed = false
     return watchKind(kind, {
-      watching() {
-        if (missed) reload()
+      watching(same) {
+        if (missed && !same) reload()
         missed = false
       },
       changed: () => reload(),

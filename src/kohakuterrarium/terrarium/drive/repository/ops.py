@@ -40,7 +40,7 @@ from kohakuterrarium.terrarium.drive.repository.repository import (
 from kohakuterrarium.terrarium.drive.requests import DriveQuery
 
 # What a settlement tells about the work of its turn, kept with the delivery.
-_WORK = ("tool_calls", "took_s", "idle")
+_WORK = ("tool_calls", "took_s", "idle", "said")
 
 
 class DeliveryOpsMixin:

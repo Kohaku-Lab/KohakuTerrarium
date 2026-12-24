@@ -17,6 +17,7 @@ from kohakuterrarium.builtins.tools.notebook.utils import (
     cell_display_id,
     load_notebook,
     make_cell,
+    new_notebook,
     resolve_cell,
     set_cell_type,
     source_to_text,
@@ -293,13 +294,15 @@ class NotebookEditTool(BaseTool):
         guard = _check_notebook_edit_guards(file_path, context)
         if guard:
             return guard
-        if not file_path.exists():
+        is_new = not file_path.exists()
+        if is_new and any(edit["edit_mode"] != "insert" for edit in edits):
             return ToolResult(error=await file_not_found(path, file_path, context))
-        if not file_path.is_file():
+        if not is_new and not file_path.is_file():
             return ToolResult(error=f"Not a file: {path}")
 
         try:
-            notebook = await asyncio.to_thread(load_notebook, file_path)
+            load = new_notebook if is_new else load_notebook
+            notebook = await asyncio.to_thread(load, file_path)
             original = notebook.raw_content
             original_data = copy.deepcopy(notebook.data)
             stats = EditStats(statuses=[])
@@ -353,10 +356,11 @@ class NotebookEditTool(BaseTool):
             metadata = {}
             if file_changed:
                 change = await asyncio.to_thread(
-                    text_change, file_path, original, final_content
+                    text_change, file_path, None if is_new else original, final_content
                 )
                 if stale := _check_notebook_edit_guards(file_path, context):
                     return stale
+                file_path.parent.mkdir(parents=True, exist_ok=True)
                 # Nothing is awaited from here on: a written file has its change.
                 final_content = write_notebook(file_path, notebook.data, notebook.form)
                 metadata["change"] = change

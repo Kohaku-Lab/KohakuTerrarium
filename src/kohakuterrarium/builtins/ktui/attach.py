@@ -6,16 +6,16 @@
 * Every ``@path`` in a message that names an existing file tells the creature where that
   file is; its content is not sent.
 * ``/attach <path>``, alt+v (an image on the clipboard) and the path of an image dropped or
-  pasted into the input attach files, as the web's paperclip. They show as chips on the
-  input box; backspace in an empty input drops the last one. On send they become content parts the way the web builds them: images as
-  ``image_url`` data URLs, text files inline, other files by path (attached to a server they
-  are put into the creature's folder first: ``remote_files.py``).
+  pasted into the input attach files and folders, as the web's paperclip. They show as chips on the input box, and a line says what of them the
+  creature does not get; backspace in an empty input drops the last one. On send pictures
+  go by their bytes and other files by their path (attached to a server they are brought
+  there first: ``remote_files.py``).
 * ctrl+g opens the draft in ``$VISUAL`` / ``$EDITOR``.
-* Each conversation keeps its own unsent draft: switching creature or channel swaps it.
+* Each conversation keeps its own unsent draft and files: switching creature or channel
+  swaps them.
 """
 
 import asyncio
-import base64
 import json
 import os
 import tempfile
@@ -28,11 +28,10 @@ from kohakuterrarium.builtins.ktui.dropped import dropped_images
 from kohakuterrarium.builtins.ktui.format import size_text
 from kohakuterrarium.builtins.ktui.notices import EDIT, tell_about
 from kohakuterrarium.builtins.ktui.words import say
+from kohakuterrarium.core.given.part import by_path, not_given, part_of
 from kohakuterrarium.core.pointing import POINTING_MIME
-from kohakuterrarium.llm.media.preparation import shrink_image
-from kohakuterrarium.llm.message import FilePart, ImagePart, TextPart
+from kohakuterrarium.llm.message import FilePart, TextPart
 from kohakuterrarium.utils.logging import get_logger
-from kohakuterrarium.utils.media_types import media_type
 
 try:  # optional: alt+v reads an image from the clipboard
     from PIL import ImageGrab
@@ -44,18 +43,17 @@ if TYPE_CHECKING:
 
 logger = get_logger(__name__)
 
-# Larger text files go by path, larger images are made smaller.
-INLINE_ATTACHMENT_BYTES = 10 * 1024 * 1024
-INLINE_IMAGE_BYTES = 5 * 1024 * 1024
 MAX_SUGGESTIONS = 40
 # between two parts of what a console hands over as one piece
 PIECE_SECONDS = 0.1
-TEXT_SUFFIXES = {
-    ".md", ".txt", ".py", ".js", ".ts", ".tsx", ".jsx", ".json", ".yaml", ".yml", ".toml",
-    ".ini", ".cfg", ".csv", ".tsv", ".html", ".css", ".xml", ".sh", ".rs", ".go", ".java",
-    ".c", ".cc", ".cpp", ".h", ".hpp", ".vue", ".sql", ".log",
-}  # fmt: skip
-TEXT_MIMES = {"application/json", "application/xml", "application/javascript"}
+# What the creature does not get of a file, as :func:`not_given` names it.
+NOT_GIVEN = {
+    "picture": "{name}: this model does not see pictures; it gets the name and place",
+    "sound": "{name}: the creature gets its name and place; it does not see or hear it",
+    "pages": "{name}: of a long PDF the creature reads the pages it needs",
+    "rest": "{name}: the creature gets the beginning and reads on where it needs to",
+    "content": "{name}: the creature gets its name and place and opens what it needs",
+}
 
 
 def working_dir(agent: Any) -> Path:
@@ -148,37 +146,10 @@ def place_part(path: PurePath, root: PurePath) -> FilePart:
     )
 
 
-def to_part(path: Path) -> Any:
-    """A content part for ``path``, as the web builds one."""
-    size = path.stat().st_size
-    mime = media_type(path)
-    if mime.startswith("image/") and mime != "image/svg+xml":
-        raw = path.read_bytes()
-        if size > INLINE_IMAGE_BYTES:
-            raw, smaller = shrink_image(raw, INLINE_IMAGE_BYTES)
-            if not smaller:
-                return FilePart(path=str(path), name=path.name, mime=mime)
-            mime = smaller
-        data = base64.b64encode(raw).decode("ascii")
-        return ImagePart(
-            url=f"data:{mime};base64,{data}",
-            detail="low",
-            source_type="attachment",
-            source_name=path.name,
-        )
-    if size <= INLINE_ATTACHMENT_BYTES and (
-        mime.startswith("text/")
-        or mime in TEXT_MIMES
-        or path.suffix.lower() in TEXT_SUFFIXES
-    ):
-        return FilePart(
-            name=path.name,
-            mime=mime,
-            content=path.read_text(encoding="utf-8", errors="replace"),
-            encoding="utf-8",
-            is_inline=True,
-        )
-    return FilePart(path=str(path), name=path.name, mime=mime)
+def _chip(path: Path) -> str:
+    """An attached file as the input box shows it."""
+    size = "" if path.is_dir() else _size(path)
+    return f"{path.name} · {size}" if size else path.name
 
 
 class ComposerHelper:
@@ -186,7 +157,10 @@ class ComposerHelper:
 
     def __init__(self, shell: "KtuiShell"):
         self.shell = shell
-        self.files: list[Path] = []
+        # what is attached and not sent, per conversation
+        self._files: dict[str, list[Path]] = {}
+        # pasted pictures, until ktui ends
+        self._pasted: tempfile.TemporaryDirectory | None = None
         # what was typed and not sent, per conversation (a creature, or ``ch:<name>``)
         self.drafts: dict[str, str] = {}
         self._showing: str | None = None
@@ -208,6 +182,11 @@ class ComposerHelper:
         channel = self.shell.chrome.channel
         return f"ch:{channel.name}" if channel is not None else self.shell.focus_id
 
+    @property
+    def files(self) -> list[Path]:
+        """The files attached for the conversation on screen."""
+        return self._files.setdefault(self._conversation(), [])
+
     def follow_conversation(self) -> None:
         """Another conversation shown: its own draft goes into the composer (an edit of a
         sent message in the one left is given up)."""
@@ -222,6 +201,7 @@ class ComposerHelper:
             self.shell.composer.update(value=self.drafts.get(key, ""))
             self._suggested = ""
         self._showing = key
+        self.show()
 
     def set_text(self, text: str) -> None:
         """Puts ``text`` in the composer as this conversation's draft."""
@@ -400,7 +380,7 @@ class ComposerHelper:
         self.shell.composer.focus()
 
     def attach(self, raw: str) -> None:
-        """``/attach <path>``: a file for the next message."""
+        """``/attach <path>``: a file or a folder for the next message."""
         raw = raw.strip().strip('"')
         if not raw:
             self.shell.app.notify(say("usage: /attach <path>"), "info")
@@ -411,15 +391,31 @@ class ComposerHelper:
             path = path.absolute()
         if not path.is_absolute():
             path = self.root() / path
-        if not path.is_file():
+        if not path.exists():
             self.shell.app.notify(say("no file {raw}", raw=raw), "error")
             return
         self.add(path)
 
     def add(self, path: Path) -> None:
+        there = getattr(self.shell.focused.agent, "files", None) is not None
+        if there and path.is_dir():
+            said = say("{name} is a folder; name files", name=path.name)
+            self.shell.app.notify(said, "error")
+            return
         if path not in self.files:
             self.files.append(path)
+            self.shell.spawn(self._say_not_given(path, self.shell.focused))
         self.show()
+
+    async def _say_not_given(self, path: Path, entry: "Entry") -> None:
+        """Tell what of a file the creature will not get, before it is sent."""
+        try:
+            missing = await asyncio.to_thread(not_given, path, entry.view.usage.given)
+        except OSError:
+            return
+        if missing:
+            said = say(NOT_GIVEN[missing], name=path.name)
+            self.shell.app.notify(said, "info")
 
     def paste_image(self) -> None:
         """alt+v: the clipboard's image, saved to a temporary file, as an attachment."""
@@ -435,38 +431,42 @@ class ComposerHelper:
             return
         if isinstance(image, list):  # files copied in a file manager
             for name in image:
-                if Path(name).is_file():
+                if Path(name).exists():
                     self.add(Path(name))
             return
         if image is None:
             self.shell.app.notify(say("no image on the clipboard"), "info")
             return
-        fd, name = tempfile.mkstemp(suffix=".png", prefix="ktui-paste-")
-        os.close(fd)
-        image.save(name, "PNG")
-        self.add(Path(name))
+        if self._pasted is None:
+            self._pasted = tempfile.TemporaryDirectory(prefix="ktui-paste-")
+        folder = Path(self._pasted.name)
+        path = folder / f"pasted-{len(list(folder.iterdir())) + 1}.png"
+        image.save(path, "PNG")
+        self.add(path)
 
     def show(self) -> None:
         if self.shell.composer is not None:
-            self.shell.composer.update(attachments=[p.name for p in self.files])
+            self.shell.composer.update(attachments=[_chip(p) for p in self.files])
 
     def content(self, text: str, entry: "Entry") -> str | list:
         """The message to send: plain text, or text plus the attached files and the places
-        of the mentioned ones, which a server is asked for on the way."""
+        of the mentioned ones, which a server is asked for on the way.
+
+        Raises :class:`OSError` when an attached file cannot be read any more; everything
+        stays attached then.
+        """
         files = list(self.files)
         root = working_dir(entry.agent)
         there = getattr(entry.agent, "files", None) is not None
         found = [] if there else mentioned_files(text, root)
         named = [path for path in found if path not in files]
-        self.files.clear()
-        self.show()
         if not files and not named:
             return text
         parts: list[Any] = [TextPart(text=text)] if text.strip() else []
         for path in files:
-            try:
-                parts.append(to_part(path))
-            except (OSError, ValueError) as exc:
-                self.shell.app.notify(str(exc), "warning")
+            path.stat()
+            parts.append(by_path(path) if there else part_of(path))
         parts += [place_part(path, root) for path in named]
-        return parts if len(parts) > (1 if text.strip() else 0) else text
+        self.files.clear()
+        self.show()
+        return parts

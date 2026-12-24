@@ -1,8 +1,8 @@
-"""The files of given pictures: they go where their session goes, and no further.
+"""What a person gives a creature: it goes where its session goes, and no further.
 
-A person shows a creature pictures. The session is forked, joined with another,
-parted again, mirrored and exported; each result alone still has the picture. A
-message taken back before its turn leaves no picture that nothing else shows.
+A person shows a creature pictures and files. The session is forked, joined with another,
+parted again, mirrored and exported; each result alone still has them. A
+message taken back before its turn leaves nothing that nothing else shows.
 """
 
 import asyncio
@@ -16,7 +16,13 @@ from pathlib import Path
 import pytest
 from PIL import Image
 
-from kohakuterrarium.core.config.types import AgentConfig, InputConfig, OutputConfig
+from kohakuterrarium.core.config.types import (
+    AgentConfig,
+    InputConfig,
+    OutputConfig,
+    ToolConfigItem,
+)
+from kohakuterrarium.core.given import unseen
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.records.artifacts import artifacts_folder
 from kohakuterrarium.studio.node.attach import chat
@@ -27,7 +33,7 @@ from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.terrarium.creature.authority import CommandAuthority
 from kohakuterrarium.terrarium.creature.kept_inputs import drop_unsent
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
-from kohakuterrarium.testing.llm import ScriptedLLM
+from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 from tests.helpers.host_and_worker import host_and_worker
 from tests.helpers.waiting import wait_until
 
@@ -50,6 +56,17 @@ def _given(text: str, picture: str, name: str = "plan.png") -> list[dict]:
     url = f"data:image/png;base64,{picture}"
     part = {"type": "image_url", "image_url": {"url": url}}
     return [{"type": "text", "text": text}, {**part, "meta": {"source_name": name}}]
+
+
+def _file(said: str, name: str = "list.txt") -> dict:
+    data = base64.b64encode(said.encode()).decode("ascii")
+    return {"type": "file", "file": {"name": name, "data_base64": data}}
+
+
+def _asked(llm: ScriptedLLM, call: int) -> str:
+    """The first message of the user as the model got it in ``call``."""
+    asked = [one for one in llm.call_log[call] if one["role"] == "user"]
+    return json.dumps(asked[0])
 
 
 def _alone(session: Path, folder: Path) -> Path:
@@ -84,7 +101,12 @@ async def test_a_given_picture_is_in_every_copy_of_its_session(tmp_path):
             _config("asked"), llm=ScriptedLLM(["A plan.", "Yes."])
         )
         other = await engine.add_creature(_config("other"), llm=ScriptedLLM(["Hello."]))
-        await asked.agent.run(_given("What is this?", picture))
+        here = tmp_path / "here.txt"
+        here.write_text("as it was then")
+        place = {"type": "file", "file": {"name": "here.txt", "path": str(here)}}
+        given = [*_given("What is this?", picture), _file("a list of birds"), place]
+        await asked.agent.run(given)
+        here.write_text("changed since")
         await other.agent.run("Hello.")
         store = asked.agent.session_store
         await store.run(store.checkpoint)
@@ -97,13 +119,63 @@ async def test_a_given_picture_is_in_every_copy_of_its_session(tmp_path):
         together = _alone(joined, tmp_path / "together")
         await engine.disconnect(asked, other)
         parted = Path(asked.agent.session_store.path)
-    assert picture in await _sees(_alone(forked, tmp_path / "fork"), "asked")
-    assert picture in await _sees(together, "asked")
     alone = _alone(parted, tmp_path / "parted")
+    for copy in (_alone(forked, tmp_path / "fork"), together, alone):
+        seen = await _sees(copy, "asked")
+        assert picture in seen and "a list of birds" in seen
+        assert "as it was then" in seen and "changed since" not in seen, copy
     # An export has no folder beside it.
     assert picture in _export(alone, "html") and picture in _export(alone, "jsonl")
-    assert "What is this? [image: plan.png]" in _export(alone, "md")
-    assert picture in await _sees(alone, "asked")
+    listed = base64.b64encode(b"a list of birds").decode("ascii")
+    assert listed in _export(alone, "html") and listed in _export(alone, "jsonl")
+    named = "What is this? [image: plan.png] [file: list.txt] [file: here.txt]"
+    assert named in _export(alone, "md")
+
+
+async def test_the_model_gets_the_same_of_a_file_in_every_turn(tmp_path):
+    """What it gets may not change, or the provider reads the whole talk anew."""
+    llm = ScriptedLLM(["Birds.", "Yes.", "Yes.", "Yes."])
+    async with Terrarium(session_dir=str(tmp_path / "sessions")) as engine:
+        one = await engine.add_creature(_config("asked"), llm=llm)
+        here = tmp_path / "here.txt"
+        here.write_text("as it was then")
+        place = {"type": "file", "file": {"name": "here.txt", "path": str(here)}}
+        said = _given("What are these?", _picture(1))
+        await one.agent.run([*said, _file("a list of birds"), place])
+        here.write_text("changed since")
+        await one.agent.run("And now?")
+        await one.agent.session_store.run(one.agent.session_store.checkpoint)
+        session = Path(one.agent.session_store.path)
+    async with await Terrarium.resume(str(session), llm=llm) as engine:
+        [creature] = engine.list_creatures()
+        await creature.agent.run("Still?")
+    first, *later = (_asked(llm, call) for call in range(3))
+    assert "a list of birds" in first and "as it was then" in first
+    [picture] = (tmp_path / "sessions").rglob("plan.png")
+    assert json.dumps(str(picture))[1:-1] in first, "it may work on the picture"
+    assert later == [first, first]
+
+
+async def test_a_model_that_sees_no_pictures_is_told_where_they_are(
+    tmp_path, monkeypatch
+):
+    picture = _picture(1)
+    monkeypatch.setattr(unseen, "sees_pictures", lambda model: model != "blind")
+    seeing, blind = ScriptedLLM(["Yes.", "Yes."]), ScriptedLLM(["No."])
+    seeing.model, blind.model = "seeing", "blind"
+    async with Terrarium(session_dir=str(tmp_path / "sessions")) as engine:
+        one = await engine.add_creature(_config("asked"), llm=seeing)
+        await one.agent.run([*_given("What is this?", picture), _file("a list")])
+        one.agent.llm = one.agent.controller.llm = blind
+        await one.agent.run("And now?")
+        one.agent.llm = one.agent.controller.llm = seeing
+        await one.agent.run("And with your eyes?")
+    asked = [m for m in blind.last_messages if m["role"] == "user"][0]["content"]
+    assert {part["type"] for part in asked} == {"text"}
+    told = json.dumps(asked)
+    [place] = (tmp_path / "sessions").rglob("plan.png")
+    assert json.dumps(str(place))[1:-1] in told and "a list" in told
+    assert picture in _asked(seeing, 1), "a model that sees gets it again"
 
 
 class Answers:
@@ -134,6 +206,29 @@ class HeldLLM(ScriptedLLM):
             yield chunk
 
 
+async def test_a_side_conversation_leaves_the_given_files_to_the_creature(tmp_path):
+    class Forks(ScriptedLLM):
+        def fork(self):
+            return ScriptedLLM(["It is about birds."])
+
+    llm = Forks(["Birds."])
+    work = tmp_path / "work"
+    work.mkdir()
+    config = _config("asked")
+    config.pwd_guard, config.tools = "block", [ToolConfigItem(name="read")]
+    async with Terrarium(session_dir=str(tmp_path / "sessions")) as engine:
+        one = await engine.add_creature(config, llm=llm, pwd=str(work))
+        await one.agent.run([*_given("What are these?", _picture(1)), _file("birds")])
+        side = await one.agent.subagent_manager.start_side("What is it about?")
+        ended = await asyncio.wait_for(one.agent.subagent_manager.get_task(side), 20)
+        assert ended.output == "It is about birds."
+        [listed] = (tmp_path / "sessions").rglob("list.txt")
+        call = f"[/read]\n@@path={listed}\n[read/]"
+        llm.script += [ScriptEntry(call), ScriptEntry("Done.")]
+        await one.agent.run("Read it again.")
+        assert "birds" in json.dumps(llm.last_messages[-1])
+
+
 async def test_a_message_taken_back_takes_its_picture_along(tmp_path):
     shown, once, twice, changed, unsent, shared = map(_picture, range(6))
     async with Terrarium(session_dir=str(tmp_path / "sessions")) as engine:
@@ -157,6 +252,10 @@ async def test_a_message_taken_back_takes_its_picture_along(tmp_path):
         def waits(creature, count: int):
             waiting = creature.agent.waiting_events
             return creature.agent.is_processing and len(waiting) == count
+
+        def files() -> set[str]:
+            folder = artifacts_folder(Path(store.path))
+            return {one.read_text() for one in folder.rglob("*.txt")}
 
         def pictures() -> set[str]:
             files = artifacts_folder(Path(store.path)).rglob("*.png")
@@ -183,7 +282,7 @@ async def test_a_message_taken_back_takes_its_picture_along(tmp_path):
             ("p6", shared, "plan.png"),
         ]
         for input_id, picture, name in sent:
-            content = _given(input_id, picture, name)
+            content = [*_given(input_id, picture, name), _file(input_id)]
             page.handle({"type": "input", "content": content, "event_id": input_id})
         await wait_until(lambda: waits(asked, len(sent)))
         turns.append(asyncio.create_task(other.agent.run(_given("And this?", shared))))
@@ -199,7 +298,9 @@ async def test_a_message_taken_back_takes_its_picture_along(tmp_path):
         await wait_until(lambda: answers.of("p1"))
         [answer] = answers.of("p1")
         assert answer["status"] == "cancelled"
-        assert [part["type"] for part in answer["content"]] == ["text", "image_url"]
+        kinds = [part["type"] for part in answer["content"]]
+        assert kinds == ["text", "image_url", "file"]
+        assert answer["content"][2]["file"]["path"].endswith("/list.txt")
         assert once in answer["content"][1]["image_url"]["url"]
         await wait_until(lambda: once not in pictures())
         assert await left() == everything - {once}
@@ -213,6 +314,7 @@ async def test_a_message_taken_back_takes_its_picture_along(tmp_path):
         assert await left() == {shown, shared}
         take_back("p6")
         assert await left() == {shown, shared}, "the other creature has yet to see it"
+        assert files() == set()
 
         # One that a restart left unsent, and the person does not want any more.
         entry = {"id": "u1", "content": _given("Later.", unsent)}
@@ -236,11 +338,13 @@ async def test_the_copy_at_the_server_has_the_picture(tmp_path, monkeypatch):
             one.service, config=_config("far"), on_node="w1"
         )
         far = one.engine.get_creature(there.creatures[0]["creature_id"])
-        await far.agent.run(_given("What is this?", picture))
+        await far.agent.run([*_given("What is this?", picture), _file("a list")])
         copy = one.sessions / "mirror" / f"{there.session_id}.artifacts"
-        await wait_until(lambda: any(copy.rglob("plan.png")))
+        for name in ("plan.png", "list.txt"):
+            await wait_until(lambda name=name: any(copy.rglob(name)))
         await lifecycle.stop_session(one.service, there.session_id)
     [mirrored] = (one.sessions / "mirror").glob("*.kohakutr")
     alone = _alone(mirrored, tmp_path / "alone")
     assert picture in _export(alone, "html")
-    assert picture in await _sees(alone, "far")
+    seen = await _sees(alone, "far")
+    assert picture in seen and "a list" in seen
