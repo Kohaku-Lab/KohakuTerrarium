@@ -23,6 +23,7 @@ from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.core.events import EventNotice, create_creature_output_event
 from kohakuterrarium.core.output_wiring import (
+    NOTHING_SAID,
     ROOT_TARGET,
     OutputWiringEntry,
     render_prompt,
@@ -239,7 +240,10 @@ class TerrariumOutputWiringResolver:
         A local target has the event when this returns; a remote one gets it
         from a task of its own. No turn of a target is awaited.
         """
+        unfinished = note
         for entry in entries:
+            silent = entry.with_content and not content.strip()
+            note = unfinished or (NOTHING_SAID if silent else "")
             target_agent = self._resolve_target(entry.to, source=source)
             if target_agent is None:
                 # Cross-node fallback: a remote forwarder may know

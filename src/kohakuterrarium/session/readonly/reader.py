@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.core.conversation.slips import without_slips
+from kohakuterrarium.core.spoken import SpokenText
 from kohakuterrarium.session.history.inbound import as_shown
 from kohakuterrarium.session.history.replay import (
     dedupe_adjacent_duplicate_events,
@@ -100,6 +101,7 @@ class SessionReader:
 
         turns: list[TurnView] = []
         current: TurnView | None = None
+        said = SpokenText()
         for evt in map(as_shown, raw):
             eid = evt.get("event_id")
             if isinstance(eid, int) and eid not in live_ids:
@@ -110,6 +112,7 @@ class SessionReader:
                     current.user_text or current.assistant_text
                 ):
                     turns.append(current)
+                said = SpokenText()
                 current = TurnView(
                     index=len(turns),
                     user_text=evt.get("content", ""),
@@ -119,8 +122,10 @@ class SessionReader:
             elif current is None:
                 continue
             elif etype in ("text", "text_chunk"):
-                current.assistant_text += evt.get("content", "")
-            elif etype == "tool_call":
+                current.assistant_text += said.add(evt.get("content", ""))
+                continue
+            said.note(etype, evt)
+            if etype == "tool_call":
                 current.tool_calls.append(
                     {
                         "name": evt.get("name", ""),

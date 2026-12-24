@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from kohakuterrarium.builtins.kt_ui.markup import split_message
+from kohakuterrarium.core.spoken import SpokenText
 from kohakuterrarium.session.store.events.carried import is_carried
 
 # Stands for a block that only KT can draw.
@@ -74,7 +75,7 @@ class Conversation:
         self._jobs: set[str] = set()
         # Where another object can go on: the end of the last whole turn.
         self.settled: dict[str, Any] = {}
-        self._words: list[str] = []
+        self._words = SpokenText()
         # What was made in this turn and is not in a message yet.
         self._made: list[str] = []
         self._calls = False
@@ -108,11 +109,12 @@ class Conversation:
                         self._to_user = True
                     self._jobs -= done
                 case "assistant_round_start":
-                    self._words, self._calls = [], False
+                    self._words, self._calls = SpokenText(), False
                 case "text_chunk":
-                    self._words.append(str(event.get("content") or ""))
+                    self._words.add(str(event.get("content") or ""))
                 case "tool_call" | "subagent_call":
                     self._calls = True
+                    self._words.part()
                     if self._to_user:
                         self._jobs.add(str(event.get("job_id") or event.get("call_id")))
                 case "tool_result" if not carried:
@@ -120,8 +122,8 @@ class Conversation:
                 case "assistant_image" if not carried:
                     self._made.append(str(event.get("url") or ""))
                 case "assistant_message":
-                    text, files = pictures_of(shown_text("".join(self._words)))
-                    self._words = []
+                    text, files = pictures_of(shown_text(self._words.text))
+                    self._words = SpokenText()
                     self._answered = not self._calls
                     self._asked = self._asked and self._calls
                     if not self._calls:
@@ -142,7 +144,7 @@ class Conversation:
                     stopped = self._stop and not self._answered
                     failed = self._error and not self._answered and not stopped
                     found.append(TurnOver(number, failed, stopped, self._to_user))
-                    self._words, self._answered = [], False
+                    self._words, self._answered = SpokenText(), False
                     self._error = self._stop = False
                     self._to_user = self._asked = False
                     self.settled = {"event": number, "ts": event.get("ts") or 0}

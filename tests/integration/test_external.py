@@ -116,6 +116,7 @@ class TestExternalIntegration:
             script = [("text", "report ready")]
             if full:
                 script.insert(0, ("tool", "glob", {"pattern": "*.txt"}))
+                script.insert(0, ("text", "I look."))
             agent.queue(script)
             env = engine._environments[ext.graph_id]
             ops = env.shared_channels.get("ops")
@@ -137,9 +138,10 @@ class TestExternalIntegration:
             else:
                 with pytest.raises(ExternalCreatureUnsupportedError):
                     await agent.host.execute_tool("glob", {"pattern": "*"})
+            wired = "I look.\n\nreport ready" if full else "report ready"
             await _until(
                 lambda: any(
-                    "report ready" in str(m.get("content"))
+                    wired in str(m.get("content"))
                     for m in alice.agent.conversation_history
                 )
             )
