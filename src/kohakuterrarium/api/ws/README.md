@@ -15,6 +15,7 @@ the [HTTP API reference](../../../../docs/en/reference/http.md#websocket-endpoin
 | `runtime_graph.py` | `/ws/runtime/graph`                                         | A snapshot of all running graphs, then their changes                                                          |
 | `changes.py`       | `/ws/changes`                                               | Says which of the lists a page shows changed; the page then asks the normal route. Carries stamps, no content |
 | `page.py`          | `/ws/page`                                                  | An open page: its managers see where the user is and point at controls (`studio/manage/point/pages.py`)       |
+| `screen.py` | `/ws/sessions/{sid}/creatures/{cid}/screen`, `/ws/settings/browser/sign-in` | The screen a creature works at; the browser the user signs in with |
 | `files.py`         | `/ws/files/{agent_id}`                                      | File changes in the creature's working directory                                                              |
 | `logs.py`          | `/ws/logs`                                                  | The log of this server process                                                                                |
 | `daemon_logs.py`   | `/ws/daemon/logs`                                           | The log of the background server, as `kt serve logs --follow`                                                 |

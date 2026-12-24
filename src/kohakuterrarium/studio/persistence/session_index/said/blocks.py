@@ -2,6 +2,8 @@
 
 from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass, field
+from functools import partial
+from operator import lt
 from pathlib import Path
 from typing import Any
 
@@ -36,9 +38,8 @@ def read_said(path: Path, after: Mapping[str, str]) -> SaidSince:
     reached = dict(after)
     with SessionReadView(path) as reader:
         for agent in reader.load_meta()["agents"]:
-            rows = reader.items(
-                "events", prefix=f"{agent}:e", after=reached.get(agent, "")
-            )
+            is_new = partial(lt, reached.get(agent, ""))
+            rows = reader.items("events", prefix=f"{agent}:e", wanted=is_new)
             blocks += _blocks(agent, _noting(rows, agent, reached))
     return SaidSince(blocks, reached)
 

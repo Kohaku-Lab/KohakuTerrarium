@@ -2,7 +2,7 @@
 
 import os
 import shutil
-from collections.abc import Callable, Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from contextlib import suppress
 from pathlib import Path
 from typing import Any
@@ -42,6 +42,35 @@ def is_shared(targets: list[Path]) -> bool:
     except Exception as exc:
         logger.warning("unknown who shows the artifacts of a session", error=str(exc))
         return True
+
+
+def shared_with_others(sessions: Sequence[Sequence[Path]]) -> list[bool]:
+    """:func:`is_shared` of each of these sessions when all of them are deleted.
+
+    Those of them that are related to each other are judged as one.
+    """
+    links: list[set[str]] = []
+    for targets in sessions:
+        try:
+            own = [Relations.read(path) for path in targets]
+        except Exception as exc:  # noqa: BLE001 - it is judged alone, and kept
+            logger.info("relations of a session unknown", error=str(exc))
+            own = []
+        links.append(set().union(*(one.names | one.related for one in own)))
+    answers = [True] * len(sessions)
+    waiting = set(range(len(sessions)))
+    while waiting:
+        near, names = [], set()
+        ahead = [min(waiting)]
+        while ahead:
+            near += ahead
+            waiting -= {*ahead}
+            names = names.union(*(links[at] for at in ahead))
+            ahead = [at for at in waiting if links[at] & names]
+        shared = is_shared([path for at in near for path in sessions[at]])
+        for at in near:
+            answers[at] = shared
+    return answers
 
 
 def count_files(paths: Iterable[Path]) -> tuple[int, int]:
@@ -154,5 +183,6 @@ __all__ = [
     "remove_gone_on",
     "remove_incoming",
     "session_files_in",
+    "shared_with_others",
     "shown_elsewhere",
 ]

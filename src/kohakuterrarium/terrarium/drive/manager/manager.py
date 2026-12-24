@@ -94,6 +94,9 @@ class DriveManager(DriveManagerOps, DriveManagerReconcileMixin, ManagerReadiness
         # live topology. Reconciliation orphans invalid assignments when enabled.
         self._topology_validator = topology_validator
         self._readiness_gen: dict[str, int] = {}
+        # When each creature last had a turn that no drive opened.
+        self._roused: dict[str, datetime] = {}
+        self._began = self._clock()
         self._pending_proposals: dict[str, DriveTransitionProposal] = {}
         self._dispatcher = DriveDispatcher(
             repository=repository,
@@ -105,6 +108,7 @@ class DriveManager(DriveManagerOps, DriveManagerReconcileMixin, ManagerReadiness
             observer=observer,
             owner=owner,
             readiness_generation=self._current_readiness_generation,
+            awaits_user=lambda record: self.pending_proposal_id(record) is not None,
             scan_callback=self._scan_ready,
             ack_callback=self._on_delivery_acknowledged,
             interrupt_callback=self._on_delivery_user_interrupted,

@@ -1,4 +1,4 @@
-"""Options of ``kt history`` and its short forms."""
+"""Options of ``kt history`` with its short forms, and of ``kt usage``."""
 
 import argparse
 from typing import Any
@@ -67,6 +67,19 @@ def _rebuild_arguments(parser: argparse.ArgumentParser) -> None:
         "--dry-run", action="store_true", help="Inspect the plan without changes"
     )
     parser.set_defaults(history_action="rebuild")
+
+
+def add_usage(subparsers: Any) -> None:
+    """Add ``kt usage``."""
+    usage = subparsers.add_parser(
+        "usage", help="What your sessions used and cost in the last days"
+    )
+    usage.add_argument(
+        "days",
+        nargs="?",
+        default="",
+        help="How many days, today included (default: 7)",
+    )
 
 
 def add_history_subparsers(subparsers: Any) -> None:

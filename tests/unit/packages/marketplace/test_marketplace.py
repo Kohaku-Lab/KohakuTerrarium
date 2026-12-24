@@ -651,9 +651,7 @@ class TestInstallSpecCommitPreferred:
         def fake_resolve(spec: str):
             return entry, version
 
-        def fake_install(
-            source, *, editable, name_override, ref=None, deps="auto", intent=None
-        ):
+        def fake_install(source, *, editable, name_override, ref=None, **_more):
             captured["ref"] = ref
             return name_override
 
@@ -684,9 +682,7 @@ class TestInstallSpecCommitPreferred:
         )
         captured: dict[str, object] = {}
 
-        def fake_install(
-            source, *, editable, name_override, ref=None, deps="auto", intent=None
-        ):
+        def fake_install(source, *, editable, name_override, ref=None, **_more):
             captured["ref"] = ref
             return name_override
 

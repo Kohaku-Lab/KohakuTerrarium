@@ -53,7 +53,7 @@ export function startNotices() {
   }
 
   const stop = watch(() => gems.gems, notice, { immediate: true })
-  if (!gems.loaded) void gems.load()
+  if (!gems.loaded) void gems.load({ join: true })
   let stopFollowing = null
   const stopFirst = watch(
     () => gems.gems.length > 0,
@@ -63,7 +63,10 @@ export function startNotices() {
     },
     { immediate: true },
   )
-  const timer = setInterval(() => document.hidden && gems.gems.length && gems.load(), LOOK_MS)
+  const timer = setInterval(
+    () => document.hidden && gems.gems.length && gems.load({ join: true }),
+    LOOK_MS,
+  )
   return () => {
     stop()
     stopFirst()

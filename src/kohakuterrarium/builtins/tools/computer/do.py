@@ -42,9 +42,9 @@ _TYPES: dict[str, dict[str, Any]] = {
 }
 _CONDITION = {
     "type": "object",
-    "description": 'e.g. {"text_gone": "Loading"}; or '
-    + ", ".join(kind for kind in CONDITIONS if kind != "text_gone")
-    + "; may add region",
+    "description": 'Goes on once it holds: {"text_gone": "Loading"}, {"changed": true}, '
+    '{"still": 500} for ms; region beside it where other parts always move; or '
+    + ", ".join(k for k in CONDITIONS if k not in ("text_gone", "changed", "still")),
 }
 _NOTES = {
     "with": "Keys held meanwhile, e.g. ctrl+shift",
@@ -94,7 +94,8 @@ class ComputerDoTool(ComputerTool):
         return {
             "steps": {
                 "type": "array",
-                "description": "Any number, done in order; ends early where one fails",
+                "description": "Any number, done in order; ends early where one fails. "
+                "The picture after them waits until the screen is still, 1.5 s at most",
                 "items": {
                     "type": "object",
                     "properties": {
@@ -153,7 +154,11 @@ class ComputerDoTool(ComputerTool):
 def _field(name: str) -> dict[str, Any]:
     kind = FIELDS[name]
     if kind == CONDITION:
-        return _CONDITION
+        return (
+            {**_CONDITION, "description": "As in until"}
+            if name == "that"
+            else _CONDITION
+        )
     field = dict(_TYPES.get(kind, {"type": "string"}))
     if name == "button":
         field["enum"] = list(BUTTONS)

@@ -19,7 +19,7 @@ from kohakuterrarium.llm.profiles.companies import info
 from kohakuterrarium.llm.recovery.service import service_refusal, told_of
 from kohakuterrarium.utils.refusal import Refusal
 
-_PROVIDER = "grok-subscription"
+PROVIDER = "grok-subscription"
 
 
 class GrokMediaError(RuntimeError):
@@ -54,13 +54,13 @@ class GrokMediaError(RuntimeError):
 
 def said_no(exc: Exception) -> str:
     """The text of a failed request: what it means, then what KT knows of it."""
-    grok = info(_PROVIDER).name
+    grok = info(PROVIDER).name
     if isinstance(exc, GrokAuthError):
-        refusal = Refusal("sign_in", grok, _PROVIDER)
+        refusal = Refusal("sign_in", grok, PROVIDER)
     else:
-        refusal = service_refusal(exc, grok, _PROVIDER, signed_in=True)
+        refusal = service_refusal(exc, grok, PROVIDER, signed_in=True)
     if refusal is None and getattr(exc, "status_code", 0) is None:
-        refusal = Refusal("away", grok, _PROVIDER)
+        refusal = Refusal("away", grok, PROVIDER)
     told = told_of(refusal, exc)
     return f"{told}\n{exc}" if isinstance(exc, GrokMediaError) and refusal else told
 

@@ -25,6 +25,7 @@ from kohakuterrarium.session.store.records.channels import ChannelRecordsMixin
 from kohakuterrarium.session.store.records.conversation import (
     ConversationRecordsMixin,
 )
+from kohakuterrarium.session.store.records.guests import GuestRecordsMixin
 from kohakuterrarium.session.store.records.jobs import JobRecordsMixin
 from kohakuterrarium.session.store.records.pearls import PearlDeletionsMixin
 from kohakuterrarium.session.store.records.questions import QuestionRecordsMixin
@@ -50,6 +51,7 @@ class SessionStore(
     StateRowsMixin,
     JobRecordsMixin,
     QuestionRecordsMixin,
+    GuestRecordsMixin,
     PearlDeletionsMixin,
     StoreMetaMixin,
     JoinedNamesMixin,

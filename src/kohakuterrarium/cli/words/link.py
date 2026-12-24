@@ -92,12 +92,19 @@ WORDS: dict[str, tuple[str, ...]] = {
         "메시지를 기다리는 중",
         "wartet auf Nachrichten",
     ),
-    "seen {minutes} min ago": (
-        "{minutes} 分鐘前來過",
-        "{minutes} 分钟前来过",
-        "{minutes} 分前にいました",
-        "{minutes}분 전에 있었음",
-        "vor {minutes} Min. da",
+    "not listening since {since}": (
+        "從 {since} 起沒在聽",
+        "从 {since} 起没在听",
+        "{since} から待機していません",
+        "{since}부터 듣고 있지 않음",
+        "hört seit {since} nicht zu",
+    ),
+    "busy since {since}": (
+        "從 {since} 起在忙",
+        "从 {since} 起在忙",
+        "{since} から作業中",
+        "{since}부터 작업 중",
+        "beschäftigt seit {since}",
     ),
     "Invitations not used yet: {count}": (
         "還沒用掉的邀請：{count}",

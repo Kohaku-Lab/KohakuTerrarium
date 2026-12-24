@@ -7,11 +7,11 @@ the same).
 """
 
 import asyncio
-from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
 from kohakutui.ui import Cell, Markdown, Node, Text
 
+from kohakuterrarium.builtins.ktui.format import said_at
 from kohakuterrarium.builtins.ktui.remote_errors import RemoteError
 from kohakuterrarium.builtins.ktui.transcript import CATCH_UP_CELLS, Transcript
 from kohakuterrarium.builtins.ktui.view_inbound import answered_line
@@ -46,9 +46,7 @@ def _row(message: Any) -> dict[str, Any]:
 
 
 def _key(row: dict[str, Any]) -> str:
-    return str(
-        row.get("message_id") or f"{row.get('timestamp')} {row.get('sender', '')}"
-    )
+    return str(row.get("message_id") or f"{said_at(row)} {row.get('sender', '')}")
 
 
 def _text(content: Any) -> str:
@@ -81,16 +79,10 @@ def _missing(sent: SentToChannel) -> str:
     return " · ".join(said)
 
 
-def _clock(when: Any) -> str | None:
-    """HH:MM of a message time (a datetime or an ISO string), None when unknown."""
-    if isinstance(when, str):
-        try:
-            when = datetime.fromisoformat(when)
-        except ValueError:
-            return None
-    if not isinstance(when, datetime):
-        return None
-    return when.astimezone().strftime("%H:%M")
+def _clock(row: dict[str, Any]) -> str | None:
+    """HH:MM of a message, None when that is unknown."""
+    at = said_at(row)
+    return at.strftime("%H:%M") if at is not None else None
 
 
 def open_channels(graph: Any) -> list[str]:
@@ -300,7 +292,7 @@ class ChannelView:
             title=(
                 None
                 if role == "user"
-                else " · ".join(filter(None, (sender, _clock(row.get("timestamp")))))
+                else " · ".join(filter(None, (sender, _clock(row))))
             ),
             children=said,
         )

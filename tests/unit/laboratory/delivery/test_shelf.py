@@ -49,6 +49,32 @@ def test_a_message_that_another_process_sent_is_gone(tmp_path):
     theirs.shelf.close()
 
 
+def test_threads_that_read_at_once_get_their_own_answers(tmp_path):
+    shelf = _line(tmp_path / "waiting.db")
+    here = [shelf.put({"text": str(n)}) for n in range(5)]
+    gone = shelf.put({"text": "gone"})
+    shelf.take_off(gone)
+    wrong = []
+
+    def read(turn):
+        for n in range(1500):
+            try:
+                if shelf.is_gone(here[(turn + n) % 5]) or not shelf.is_gone(gone):
+                    wrong.append("another answer")
+                if n % 10 == 0 and [one.number for one in shelf.everything()] != here:
+                    wrong.append("another list")
+            except Exception as exc:
+                wrong.append(repr(exc))
+
+    threads = [threading.Thread(target=read, args=(turn,)) for turn in range(8)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    shelf.shelf.close()
+    assert set(wrong) == set()
+
+
 def test_a_disk_that_fails_only_keeps_nothing(tmp_path):
     path = tmp_path / "waiting.db"
     path.write_bytes(b"not a database, and long enough to be looked at" * 10)

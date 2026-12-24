@@ -127,7 +127,7 @@ def session_media_path(url: str, *, session_path: Path) -> Path | None:
         return resolve_artifact_file(own, filename)
 
 
-def _image_mime(data: bytes) -> str | None:
+def image_mime(data: bytes) -> str | None:
     """Identify raster MIME types by signature without decoding pixels."""
     if data.startswith(b"\x89PNG\r\n\x1a\n"):
         return "image/png"
@@ -142,7 +142,7 @@ def _image_mime(data: bytes) -> str | None:
 
 def media_type(path: Path, data: bytes) -> str:
     """The MIME type of the media file ``path`` that holds ``data``."""
-    return _image_mime(data) or _ARTIFACT_MIME_BY_EXT.get(
+    return image_mime(data) or _ARTIFACT_MIME_BY_EXT.get(
         path.suffix.lower(), "application/octet-stream"
     )
 
