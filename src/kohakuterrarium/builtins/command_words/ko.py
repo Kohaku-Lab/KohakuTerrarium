@@ -569,6 +569,15 @@ WORDS = {
     "size unknown": "크기 알 수 없음",
     "session {id}": "세션 {id}",
     "No model is connected": "연결된 모델이 없습니다",
+    "Model profile not found: {name}": "'{name}' 라는 모델이 없습니다.",
+    "Unknown built-in tool: '{name}'": ("'{name}' 라는 기본 도구가 없습니다"),
+    "{place}: `system_prompt_file` names {path}, which is not there": (
+        "{place}: `system_prompt_file`에 적힌 {path}이(가) 없습니다"
+    ),
+    "{place}: `{key}` is a key KT does not know; did you mean `{meant}`?": (
+        "{place}: KT 는 `{key}` 설정을 모릅니다. `{meant}` 인가요?"
+    ),
+    "The service of the model cannot be reached": "모델 서비스에 연결할 수 없습니다",
     "Connect one with {command}, then send the message again. The conversation is kept.": (
         "{command}(으)로 모델을 연결한 뒤 메시지를 다시 보내세요. 대화는 그대로 남아 있습니다."
     ),
