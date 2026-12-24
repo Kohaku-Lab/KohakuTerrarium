@@ -104,6 +104,7 @@ class SmallServer:
                 row["max_model_len"] = self.room
             if self.kind == "llamacpp":
                 row["meta"] = {"n_ctx": self.room, "n_ctx_train": self.most}
+                row["architecture"] = {"input_modalities": ["text", "audio"]}
             return 200, {"object": "list", "data": [row]}
         match self.kind, path:
             case "ollama", "/api/ps":

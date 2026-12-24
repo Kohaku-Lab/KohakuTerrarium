@@ -191,11 +191,15 @@ the guidance is left out while none of the listed renderers is attached.
 
 ### Media in tool results
 
+An `ImagePart` shows the model a picture. A `FilePart` with the `path` of a sound or a video, or with its bytes in
+`data_base64` and its `mime`, plays it to a model that takes it, and gives others its length, loudness and
+pictures from it. `start` and `seconds` choose a part.
+
 A tool that returns `ImagePart` / `FilePart` media declares a
 `MediaPolicy` (`kohakuterrarium.modules.tool.media_policy`) with three
 independent switches:
 
-- `persist` (default `True`): inline `data:` images are copied into the
+- `persist` (default `True`): inline `data:` images and the bytes of files are copied into the
   session's artifact store and listed under "Saved artifacts". With
   `persist=False`, nothing is written and the part travels through as-is.
 - `pinned` (default `True`): the preview stays visible under the tool

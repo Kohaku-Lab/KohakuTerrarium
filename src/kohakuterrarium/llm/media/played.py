@@ -1,0 +1,195 @@
+"""Sounds and videos in a request: which of them a model gets, and what the others become.
+
+A part KT made is ``{"type": "input_audio", "input_audio": {"url", "format"}}`` or
+``{"type": "video_url", "video_url": {"url"}}``. Its ``meta`` has ``bytes``, ``start``,
+``seconds`` and ``of``, the length of the whole recording. That of a video also has
+``frames``, pictures from it, with their ``times``, and its ``sound``.
+"""
+
+from collections.abc import Collection, Iterable
+from typing import Any
+
+SOUND, VIDEO = "audio", "video"
+PLAYED = frozenset({SOUND, VIDEO})
+PART_TYPES = {"input_audio": SOUND, "video_url": VIDEO}
+# Services take 20 MB for a request, 20 minutes of sound, and base64 adds a third.
+REQUEST_BYTES = 10 * 1024 * 1024
+REQUEST_SECONDS = 20 * 60
+# What a second takes at the services that tell it.
+SOUND_TOKENS, VIDEO_TOKENS = 32, 300
+
+_NOT_HEARD = "[You do not hear sounds, so it is not played to you.]"
+_NOT_SEEN = "[You see neither videos nor pictures, so it is not shown to you.]"
+_NOT_PLAYED = "[It could not be prepared for you.]"
+_NO_MORE = (
+    "[Not played here: a request holds only so much sound and video. "
+    "The read tool plays it.]"
+)
+
+Part = dict[str, Any]
+
+
+def kind_of(part: Any) -> str:
+    """``SOUND``, ``VIDEO``, or empty for any other part."""
+    return PART_TYPES.get(part.get("type"), "") if isinstance(part, dict) else ""
+
+
+def played_in(messages: Iterable[Part]) -> list[Part]:
+    """The sounds and videos of ``messages``."""
+    return [
+        part
+        for message in messages
+        for part in _content(message)
+        if kind_of(part) in PLAYED
+    ]
+
+
+def clock(seconds: float) -> str:
+    """A time in a recording: ``0:05`` or ``1:02:10``."""
+    minutes, rest = divmod(int(seconds), 60)
+    hours, minutes = divmod(minutes, 60)
+    return f"{hours}:{minutes:02}:{rest:02}" if hours else f"{minutes}:{rest:02}"
+
+
+def as_taken(
+    messages: list[Part], kinds: Collection[str], *, pictures: bool = True
+) -> list[Part]:
+    """``messages`` for a model that takes ``kinds``: pictures from a video, or words, stand
+    for what it does not take."""
+    return _replaced(
+        messages,
+        lambda part: [*_range(part, kinds), *_taken(part, kinds, pictures)],
+    )
+
+
+def only_kinds(messages: list[Part], kinds: Collection[str]) -> list[Part]:
+    """What :func:`as_taken` made, once more for a way that takes fewer ``kinds``."""
+    return _replaced(messages, lambda part: _taken(part, kinds, True))
+
+
+def within_request(messages: list[Part]) -> list[Part]:
+    """``messages`` without what was played before, once it is too much for a request.
+
+    All of it goes at once, so the next requests begin alike.
+    """
+    size = seconds = 0.0
+    first = at = 0
+    for at, part in enumerate(played_in(messages)):
+        meta = part.get("meta") or {}
+        size += meta.get("bytes") or 0
+        seconds += meta.get("seconds") or 0
+        if at and (size > REQUEST_BYTES or seconds > REQUEST_SECONDS):
+            first, size, seconds = at, meta.get("bytes") or 0, meta.get("seconds") or 0
+    if not first:
+        return messages
+    left = iter(range(at + 1))
+    return _replaced(
+        messages, lambda part: [_text(_NO_MORE)] if next(left) < first else [part]
+    )
+
+
+def played_tokens(parts: Iterable[Any], kinds: Collection[str]) -> int:
+    """About how many tokens the sounds and videos among ``parts`` take."""
+    size = 0.0
+    for part in parts:
+        meta = (part.get("meta") or {}) if (kind := kind_of(part)) else {}
+        if kind and kind in kinds:
+            rate = SOUND_TOKENS if kind == SOUND else VIDEO_TOKENS
+            size += rate * (meta.get("seconds") or 0)
+        elif kind == VIDEO and meta.get("sound"):
+            size += played_tokens([meta["sound"]], kinds)
+    return int(size)
+
+
+def chat_part(part: Part) -> Part:
+    """A sound or a video as Chat Completions has it; one still to be read stays."""
+    kind = part["type"]
+    held = part[kind]
+    url = held.get("url") if isinstance(held, dict) else None
+    if kind != "input_audio" or not url or not url.startswith("data:"):
+        return {"type": kind, kind: held}
+    sound = {"data": url.partition(",")[2], "format": held["format"]}
+    return {"type": kind, kind: sound}
+
+
+def sound_url(part: Part) -> str:
+    """The bytes of a sound as a data URL, whichever way ``part`` has them."""
+    held = part.get("input_audio") or {}
+    if url := held.get("url") or held.get("audio_url"):
+        return url
+    kind = held.get("format") or "mp3"
+    mime = "audio/mpeg" if kind == "mp3" else f"audio/{kind}"
+    return f"data:{mime};base64,{held.get('data') or ''}"
+
+
+def _content(message: Part) -> list[Any]:
+    content = message.get("content")
+    return content if isinstance(content, list) else []
+
+
+def _replaced(messages: list[Part], change: Any) -> list[Part]:
+    """``messages`` with ``change`` of each sound and video in its place."""
+    out, changed = [], False
+    for message in messages:
+        parts: list[Any] = []
+        for part in _content(message):
+            parts += change(part) if kind_of(part) else [part]
+        if parts != _content(message):
+            message, changed = {**message, "content": parts}, True
+        out.append(message)
+    return out if changed else messages
+
+
+def _text(said: str) -> Part:
+    return {"type": "text", "text": said}
+
+
+def _taken(part: Part, kinds: Collection[str], pictures: bool) -> list[Part]:
+    kind, meta = kind_of(part), part.get("meta")
+    # One that a program put into a request itself goes as it is.
+    if meta is None or (kind in kinds and part[part["type"]].get("url")):
+        return [part]
+    if kind == SOUND:
+        return [_text(_NOT_PLAYED if kind in kinds else _NOT_HEARD)]
+    if pictures and meta.get("frames"):
+        times = ", ".join(map(clock, meta.get("times") or ()))
+        out = [_text(f"Pictures from it, at {times}:"), *meta["frames"]]
+    else:
+        out = [_text(_NOT_PLAYED if pictures else _NOT_SEEN)]
+    if (sound := meta.get("sound")) and SOUND in kinds:
+        out += [_text("Its sound:"), *_range(sound, kinds), sound]
+        out[-1:] = _taken(sound, kinds, pictures)
+    return out
+
+
+def _range(part: Part, kinds: Collection[str]) -> list[Part]:
+    """Which part of a recording is played, when it is not all of it."""
+    if kind_of(part) not in kinds:
+        return []
+    meta = part.get("meta") or {}
+    start, seconds, whole = (meta.get(key) or 0 for key in ("start", "seconds", "of"))
+    if start < 0.5 and start + seconds > whole - 0.5:
+        return []
+    said = f"Played to you: {clock(start)} to {clock(start + seconds)}."
+    if start + seconds <= whole - 0.5:
+        said += (
+            f" The read tool goes on with offset={int(start + seconds)}, in seconds."
+        )
+    return [_text(said)]
+
+
+__all__ = [
+    "PART_TYPES",
+    "PLAYED",
+    "SOUND",
+    "VIDEO",
+    "as_taken",
+    "chat_part",
+    "clock",
+    "kind_of",
+    "only_kinds",
+    "played_in",
+    "played_tokens",
+    "sound_url",
+    "within_request",
+]

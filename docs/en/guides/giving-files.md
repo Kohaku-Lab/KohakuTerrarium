@@ -31,8 +31,11 @@ Text you paste stays text, however long it is.
 | A text, a table, code | The whole text up to 96 KB or 2,000 lines; of a longer one the beginning, and the creature reads on. |
 | A PDF of up to 20 pages | Its pages |
 | A longer PDF | Its name, place and number of pages; the creature reads the pages it needs. |
-| A video, a sound | Its name, place and size. No model hears or watches it by itself; a creature with commands can work on the file. |
-| An archive, a program, any file over 10 MB | Its name, place and size |
+| A sound, to a model that hears | The sound: up to 20 minutes, and the creature plays on from there with `read` |
+| A sound, to any other model | Its length, loudness (LUFS) and true peak, measured on your computer, with its name and place |
+| A video, to a model that watches | The video, made small: up to 3 minutes, and `read` goes on |
+| A video, to any other model | Up to 12 pictures from it, its length and loudness, and its sound if the model hears |
+| An archive, a program, any other file over 10 MB | Its name, place and size |
 | A folder | Its place and the names of what is in it. ktui takes one of its own computer; a browser cannot, so attach the files or write the path. |
 
 Whatever a model will not get, KT says before you send: under the attached files on the page, and
@@ -41,6 +44,25 @@ in a notice in ktui.
 A file is read once, with the message that brings it. Later turns send the same text again, also
 after you change the file or resume the session, so the provider's cache stays valid. To show a
 changed file, attach it again or ask the creature to read it.
+
+## Sound and video
+
+The same holds for a voice message from Discord, Telegram or QQ and for a file the creature opens
+with `read`, such as a mix a program has just saved. It can read a part again, from any second on, and
+then gets more pictures of that part.
+
+- **Which models.** Gemini and some others on OpenRouter hear and watch; GPT-6.3 Astra hears, also with a
+  ChatGPT subscription; Claude does neither. KT knows it of its own models, asks llama.cpp, and
+  reads what a provider says of the models in its list. For any other model, choose it under
+  Settings → **Models** → the model → **All settings** → **Takes beside text**.
+- **When a service refuses it,** KT goes on with what other models get and says so in the chat.
+- **Tokens.** A minute of sound takes about 2,000 tokens, a minute of video about 18,000. They count again with
+  every turn, mostly at the lower price of the cache. One request holds 20 minutes and 10 MB of recordings;
+  when there is more, the earlier ones are left out, and the creature can play them again.
+- **What stays.** What was played is kept with the session, so a resumed one is the same. A model you change to gets
+  what it takes. A compaction keeps what was said about a recording, not the recording.
+
+On Android KT opens WAV and MP3 only; of others the creature gets the name and place.
 
 ## Large files and other machines
 

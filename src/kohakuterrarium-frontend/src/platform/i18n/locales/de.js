@@ -924,8 +924,9 @@ export default {
   "chat.attachmentTooLarge":
     "{name} ist {size} groß, mehr als die {limit}, die ein Anhang haben darf.",
   "chat.given.picture": "Dieses Modell sieht keine Bilder: Es bekommt Name und Ort von {name}.",
-  "chat.given.sound":
-    "{name}: Die Kreatur bekommt Name und Ort; sie sieht oder hört den Inhalt nicht selbst.",
+  "chat.given.sound": "{name}: Dieses Modell hört nicht; es bekommt Name, Ort, Länge und Lautheit.",
+  "chat.given.frames": "{name}: Dieses Modell sieht keine Videos; es bekommt Bilder daraus.",
+  "chat.given.video": "{name}: Dieses Modell sieht keine Videos; es bekommt Name, Ort und Länge.",
   "chat.given.pages": "{name}: Aus einem langen PDF liest die Kreatur die Seiten, die sie braucht.",
   "chat.given.rest": "{name}: Die Kreatur bekommt den Anfang und liest weiter, wo sie es braucht.",
   "chat.given.content": "{name}: Die Kreatur bekommt Name und Ort und öffnet, was sie braucht.",

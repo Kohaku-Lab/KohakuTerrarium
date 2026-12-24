@@ -333,7 +333,8 @@ Places, who is heard and `kt gems chat` work as in Discord. What differs:
   read all of them, at the same place on a phone.
 - What you write while KT is off is not kept by QQ: write it again.
 - Pictures and stickers appear as pictures, videos up to 30 MB as videos, everything else up
-  to 200 MB as a file. Voice messages come with the words QQ has understood. A bot cannot put
+  to 200 MB as a file. Voice messages come with the words QQ has understood, and as sound for a
+  model that hears. A bot cannot put
   reactions on messages in QQ.
 - A bot has one reader. Use one that no other program uses.
 

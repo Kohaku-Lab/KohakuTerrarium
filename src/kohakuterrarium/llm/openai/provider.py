@@ -27,6 +27,7 @@ from kohakuterrarium.llm.base import (
 from kohakuterrarium.llm.client_slot import ClientSlot, SdkClientMixin
 from kohakuterrarium.llm.endpoint import is_near
 from kohakuterrarium.llm.media.artifacts import resolve_message_image_urls
+from kohakuterrarium.llm.media.played import PLAYED, SOUND, only_kinds
 from kohakuterrarium.llm.openai.helpers import (
     TOOL_CALL_EXTRA_KEY,
     collect_tool_call_extra,
@@ -36,6 +37,7 @@ from kohakuterrarium.llm.openai.helpers import (
     log_token_usage,
     merge_reasoning_detail_stream,
     move_tool_result_images,
+    move_tool_result_recordings,
     normalize_stateful_assistant_fields,
     pack_reasoning_fields,
     restore_tool_call_extra,
@@ -194,6 +196,21 @@ class OpenAIProvider(SdkClientMixin, BaseLLMProvider):
             and model_takes_added_tools(self.config.model)
         )
 
+    @property
+    def plays(self) -> frozenset[str]:
+        """The Responses API has a place for sounds, Chat Completions for both."""
+        return frozenset({SOUND}) if self._websocket_mode else self._chat_plays()
+
+    def _chat_plays(self) -> frozenset[str]:
+        """The kinds of recordings that Chat Completions of this service takes."""
+        if self.api_dialect == "anthropic":
+            return frozenset()
+        if "api.openai.com" in self.base_url.lower():
+            # The models from GPT-6 on hear only through the Responses API.
+            hears = not self.config.model.startswith("gpt-6")
+            return frozenset({SOUND}) if hears else frozenset()
+        return frozenset({SOUND}) if self.api_dialect == "gemini" else PLAYED
+
     def _new_client(self) -> Any:
         """Build an SDK client for the current key and endpoint."""
         return AsyncOpenAI(
@@ -340,7 +357,9 @@ class OpenAIProvider(SdkClientMixin, BaseLLMProvider):
 
     def _prepare_messages(self, messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
         """Resolve local images, strip internal fields, and add eligible cache markers."""
+        messages = only_kinds(messages, self._chat_plays())
         messages = resolve_message_image_urls(messages)
+        messages = move_tool_result_recordings(messages)
         if self.api_dialect == "gemini":
             messages = restore_tool_call_extra(messages)
             messages = move_tool_result_images(messages)
@@ -394,7 +413,7 @@ class OpenAIProvider(SdkClientMixin, BaseLLMProvider):
         model = self.config.model
         served = await ask_server(self.base_url, model, self._api_key or "", load=True)
         if served is not None:
-            self.told_window = served.room
+            self.told_window, self.told_takes = served.room, served.takes
             if not served.calls_tools:
                 manners_of(self.base_url, model).traits.add(CALLS_IN_TEXT)
         return served

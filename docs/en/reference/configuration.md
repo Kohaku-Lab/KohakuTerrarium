@@ -1295,6 +1295,7 @@ presets:
     api_dialect: str           # optional; the backend's without it
     provider_native_tools: [str, ...]  # optional; the backend's without it
     background: true | false   # optional; the small model for work beside a creature
+    takes: [image, audio, video]  # optional; what the model gets beside text; without it KT finds out
     context_window: int        # optional; size of the model's window, only shown
     context_aliases:           # optional; names for @context=<name>
       <name>: int

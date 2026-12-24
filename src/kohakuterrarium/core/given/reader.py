@@ -9,13 +9,11 @@ from copy import deepcopy
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from kohakuterrarium.core.given.files import (
-    PICTURES,
-    inline_bytes,
-    keep_file,
-    keep_given,
-)
+from kohakuterrarium.core.given.files import PICTURES, keep_given
 from kohakuterrarium.core.given.part import READ_BYTES, is_picture, smaller_picture
+from kohakuterrarium.core.given.played.parts import described, filled, lacks
+from kohakuterrarium.core.given.played.recording import NotPlayable, may_be_played
+from kohakuterrarium.core.given.shelf import called, inline_bytes, keep_file
 from kohakuterrarium.core.given.unseen import picture_place, picture_text
 from kohakuterrarium.core.pointing import is_pointing, pointing_text
 from kohakuterrarium.errors import ArtifactDeletedError
@@ -27,6 +25,7 @@ from kohakuterrarium.llm.message import (
     content_part_from_dict,
     content_parts_to_dicts,
 )
+from kohakuterrarium.llm.senses import senses_of
 from kohakuterrarium.modules.tool.base import resolve_tool_path
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.media_types import media_type
@@ -89,6 +88,17 @@ def _only_named(path: Path) -> str:
     return ""
 
 
+def _recorded(path: Path, part: FilePart) -> Parts:
+    """What a sound or a video is; nothing for any other file (blocking)."""
+    if not may_be_played(path):
+        return []
+    try:
+        return described(path, part.start or 0, part.seconds or 0)
+    except NotPlayable as exc:
+        logger.debug("Not played", path=str(path), error=str(exc))
+        return []
+
+
 class GivenFiles:
     """The files in the conversation of one controller."""
 
@@ -140,11 +150,23 @@ class GivenFiles:
         if not part.path or part.path.startswith(_LOCAL_ADDRESSES):
             self._allow(path)
         if known is None:
-            part.shown = {"path": path, "parts": await self._read(path)}
+            part.shown = {"path": path, "parts": await self._read(path, part)}
         elif known["path"] != path:
             part.shown = {**known, "path": path}
+        await self._play(part)
         head = _text(f"Attached file: {label}\nPath: {path}")
         return [head, *deepcopy(part.shown["parts"])]
+
+    async def _play(self, part: FilePart) -> None:
+        """Add to a sound or a video what the present model gets of it."""
+        controller, shown = self._controller, part.shown
+        senses = senses_of(controller.llm)
+        if not lacks(shown["parts"], senses):
+            return
+        parts = deepcopy(shown["parts"])
+        await asyncio.to_thread(filled, Path(shown["path"]), parts, senses)
+        parts = await keep_given(parts, controller.session_store)
+        part.shown = {**shown, "parts": parts}
 
     async def _placed(self, part: ImagePart) -> Parts:
         """The name and place of a given picture; nothing for any other."""
@@ -170,7 +192,11 @@ class GivenFiles:
             return f"[The user deleted this file: {label}]"
         except Exception as exc:
             return f"[File could not be read: {label}: {fault_text(exc)}]"
-        return f"Attached file: {label}\nPath: {path}" if path else f"[file: {label}]"
+        if not path:
+            return f"[file: {label}]"
+        where = Path(path)
+        about = [one["text"] for one in _recorded(where, part) if "text" in one]
+        return "\n".join([f"Attached file: {label}", f"Path: {path}", *about])
 
     def cleanup(self) -> None:
         """Take back the paths that were opened, and the files without a session."""
@@ -204,9 +230,9 @@ class GivenFiles:
             return None
         if store is None and self._shelf is None:
             self._shelf = _Shelf()
-        return str(keep_file(raw, part.name or "", store or self._shelf)[1])
+        return str(keep_file(raw, called(part), store or self._shelf)[1])
 
-    async def _read(self, path: str) -> Parts:
+    async def _read(self, path: str, part: FilePart) -> Parts:
         """The content of a file as the ``read`` tool gives it, or why it is not here."""
         controller = self._controller
         executor = controller.executor
@@ -215,6 +241,8 @@ class GivenFiles:
         try:
             where = resolve_tool_path(path, context)
             said = guard.check(str(where)) if guard is not None else None
+            if not said and (played := await asyncio.to_thread(_recorded, where, part)):
+                return played
             said = said or await asyncio.to_thread(_only_named, where)
             smaller = None if said else await asyncio.to_thread(smaller_picture, where)
         except OSError as exc:

@@ -37,10 +37,10 @@ KohakuTerrarium 随附的所有内置工具、子代理、输入、输出、用�
 
 ### 文件操作
 
- **`read`**：读取文本、图片或 PDF 内容。会记录每个文件的读取状态。图片会以 `base64` data URL 返回。PDF 支持需要
-`pymupdf`。直接执行。
+ **`read`**：读取文本、图片、PDF、声音或视频。会记录每个文件的读取状态。图片会以 `base64` data URL 返回。PDF 支持需要
+`pymupdf`。声音和视频会直接给听得懂、看得懂的模型；其他模型收到长度和响度，视频另有从中截取的图片（[说明](../guides/giving-files.md)）。直接执行。
 
-- 参数：`path`（str）、`offset`（int，可选）、`limit`（int，可选）。
+- 参数：`path`（str）、`offset`（int，可选）、`limit`（int，可选）：行数、PDF 的页数，或录音与视频的秒数。
 
  **`write`**：创建或覆盖文件。会创建父目录。除非先读取过文件，否则会阻止覆盖。直接执行。
 

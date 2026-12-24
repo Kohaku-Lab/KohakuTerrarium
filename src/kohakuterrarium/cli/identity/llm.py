@@ -25,6 +25,7 @@ from kohakuterrarium.llm.profiles.resolve import (
     load_backends,
     unresolved_model,
 )
+from kohakuterrarium.llm.profiles.takes import takes_of, takes_word, takes_words
 from kohakuterrarium.studio.identity.llm.default import (
     get_default,
     resolve_and_set_default,
@@ -163,6 +164,13 @@ def add_or_update_cli(name: str | None = None) -> int:
             for field, label, ask, default in _ASKED
             for now in [getattr(existing, field) if existing else default]
         },
+        takes=takes_of(
+            _prompt_choice(
+                "Takes beside text (auto: KT finds out)",
+                takes_words(existing_preset.takes if existing_preset else None),
+                takes_word(existing_preset.takes if existing_preset else None),
+            )
+        ),
         extra_body=_prompt_optional_json(
             "Extra body JSON", existing.extra_body if existing else None
         ),

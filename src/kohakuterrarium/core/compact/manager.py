@@ -154,9 +154,9 @@ class CompactManager:
         # A compaction that ended while the request was out has made it smaller.
         if not self.is_compacting and not compacted_since_sent(host):
             if not self.config.enabled or not self.trigger_compact():
-                return request_again(host) if renewed else None
+                return await request_again(host) if renewed else None
         await self.wait_for_current()
-        return request_again(host)
+        return await request_again(host)
 
     # ── the way in ──────────────────────────────────────────────────
 

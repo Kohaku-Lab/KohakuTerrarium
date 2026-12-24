@@ -987,6 +987,7 @@ presets:
     api_dialect: str           # 選用，沒寫時用 backend 的
     provider_native_tools: [str, ...]  # 選用，沒寫時用 backend 的
     background: true | false   # 選用，在生物旁邊做事的小模型
+    takes: [image, audio, video]  # 選用，模型除了文字還收什麼；沒寫就由 KT 判斷
     context_window: int        # 選用，模型的視窗大小，只供顯示
     context_aliases:           # 選用，給 @context=<name> 用的名稱
       <name>: int

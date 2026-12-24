@@ -31,6 +31,18 @@ LEFT_OUT_SIDE = (
     "{service} refused {n} picture, so the side question goes on without it.",
     "{service} refused {n} pictures, so the side question goes on without them.",
 )
+NOT_PLAYED = (
+    "{service} refused {n} recording, so the creature goes on without it.",
+    "{service} refused {n} recordings, so the creature goes on without them.",
+)
+NOT_PLAYED_BY = (
+    "{service} refused {n} recording, so the sub-agent {agent} goes on without it.",
+    "{service} refused {n} recordings, so the sub-agent {agent} goes on without them.",
+)
+NOT_PLAYED_SIDE = (
+    "{service} refused {n} recording, so the side question goes on without it.",
+    "{service} refused {n} recordings, so the side question goes on without them.",
+)
 ALONE = (
     "{machine} went on by itself from {since} to {until}: {n} message.",
     "{machine} went on by itself from {since} to {until}: {n} messages.",
@@ -94,12 +106,15 @@ def _without_key(note: dict) -> str:
 
 def _left_out(note: Mapping[str, Any]) -> Iterator[str]:
     service, reason = note["service"], note.get("said")
+    played = note.get("recording")
     if note.get("side"):
-        yield many(note["count"], *LEFT_OUT_SIDE, service=service)
-    elif agent := note.get("subagent"):
-        yield many(note["count"], *LEFT_OUT_BY, service=service, agent=agent)
+        words = NOT_PLAYED_SIDE if played else LEFT_OUT_SIDE
+    elif note.get("subagent"):
+        words = NOT_PLAYED_BY if played else LEFT_OUT_BY
     else:
-        yield many(note["count"], *LEFT_OUT, service=service)
+        words = NOT_PLAYED if played else LEFT_OUT
+    agent = note.get("subagent") or ""
+    yield many(note["count"], *words, service=service, agent=agent)
     if reason:
         yield say("{service} said: {said}", service=service, said=reason)
 

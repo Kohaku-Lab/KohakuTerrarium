@@ -15,7 +15,8 @@ import { MediaImage } from "@/features/chat/markdown/MediaPreview.js"
 import { computeRenderGroups } from "@/features/chat/tools/chatToolGrouping.js"
 import ToolCallBatch from "@/features/chat/tools/ToolCallBatch.vue"
 import ToolCallBlock from "@/features/chat/tools/ToolCallBlock.vue"
-import VideoFilePreview from "@/features/chat/message/VideoFilePreview.vue"
+import GivenFile from "@/features/chat/message/GivenFile.vue"
+import { isRecording } from "@/features/chat/markdown/mediaRefs.js"
 import UIEventBlock from "@/features/chat/message/UIEventBlock.vue"
 import WidgetBlock from "@/features/chat/widgets/WidgetBlock.vue"
 import { useSharedLocale, useSharedT } from "@/platform/i18n/sharedT"
@@ -216,10 +217,10 @@ export default defineComponent({
           name: part.meta?.source_name || part.file?.name || "",
         })
       } else if (!content && part.type === "file") {
-        // The single production video leaf is shared with the Dashboard; the
+        // The single production leaf is shared with the Dashboard; the
         // host-neutral resolver decides direct URL vs Host-spooled URI.
-        content = part.file?.mime?.startsWith("video/")
-          ? h(VideoFilePreview, { file: part.file })
+        content = isRecording(part)
+          ? h(GivenFile, { file: part.file })
           : h(
               "div",
               { class: "kt-conversation-file" },

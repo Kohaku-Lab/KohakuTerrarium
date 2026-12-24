@@ -91,6 +91,12 @@ export default {
       `${service} refused ${count === 1 ? "a picture" : `${count} pictures`}, so the sub-agent ${agent} goes on without ${count === 1 ? "it" : "them"}.`,
     "chat.fileNote.pictureLeftOutSide": ({ service, count }) =>
       `${service} refused ${count === 1 ? "a picture" : `${count} pictures`}, so the side question goes on without ${count === 1 ? "it" : "them"}.`,
+    "chat.fileNote.recordingLeftOut": ({ service, count }) =>
+      `${service} refused ${count === 1 ? "a recording" : `${count} recordings`}, so the creature goes on without ${count === 1 ? "it" : "them"}.`,
+    "chat.fileNote.recordingLeftOutBy": ({ service, count, agent }) =>
+      `${service} refused ${count === 1 ? "a recording" : `${count} recordings`}, so the sub-agent ${agent} goes on without ${count === 1 ? "it" : "them"}.`,
+    "chat.fileNote.recordingLeftOutSide": ({ service, count }) =>
+      `${service} refused ${count === 1 ? "a recording" : `${count} recordings`}, so the side question goes on without ${count === 1 ? "it" : "them"}.`,
     "chat.fileNote.littleRoom":
       "{program} gives {model} only {room} tokens of context. KT leaves out what does not fit, so the creature knows less at a time. This gives it more: {setting}",
     "chat.fileNote.lessRoom":
@@ -227,6 +233,11 @@ export default {
       "{service} 拒絕了 {count} 張圖片，所以子代理 {agent} 略過繼續做下去。",
     "chat.fileNote.pictureLeftOutSide":
       "{service} 拒絕了 {count} 張圖片，所以「順便問一下」略過繼續做下去。",
+    "chat.fileNote.recordingLeftOut": "{service} 拒絕了 {count} 段錄音或影片，所以生物略過繼續做下去。",
+    "chat.fileNote.recordingLeftOutBy":
+      "{service} 拒絕了 {count} 段錄音或影片，所以子代理 {agent} 略過繼續做下去。",
+    "chat.fileNote.recordingLeftOutSide":
+      "{service} 拒絕了 {count} 段錄音或影片，所以「順便問一下」略過繼續做下去。",
     "chat.fileNote.littleRoom":
       "{program} 只給 {model} {room} Token 的上下文。放不下的 KT 會省略，所以這隻生物一次知道得比較少。這樣可以給它更多：{setting}",
     "chat.fileNote.lessRoom":
@@ -358,6 +369,11 @@ export default {
       "{service} 拒绝了 {count} 张图片，所以子代理 {agent} 跳过继续做下去。",
     "chat.fileNote.pictureLeftOutSide":
       "{service} 拒绝了 {count} 张图片，所以“顺便问一下”跳过继续做下去。",
+    "chat.fileNote.recordingLeftOut": "{service} 拒绝了 {count} 段录音或视频，所以生物跳过继续做下去。",
+    "chat.fileNote.recordingLeftOutBy":
+      "{service} 拒绝了 {count} 段录音或视频，所以子代理 {agent} 跳过继续做下去。",
+    "chat.fileNote.recordingLeftOutSide":
+      "{service} 拒绝了 {count} 段录音或视频，所以“顺便问一下”跳过继续做下去。",
     "chat.fileNote.littleRoom":
       "{program} 只给 {model} {room} Token 的上下文。放不下的 KT 会省略，所以这只生物一次知道得比较少。这样可以给它更多：{setting}",
     "chat.fileNote.lessRoom":
@@ -496,6 +512,12 @@ export default {
       "{service} が画像 {count} 枚を拒否したため、サブエージェント {agent} はそれなしで続けます。",
     "chat.fileNote.pictureLeftOutSide":
       "{service} が画像 {count} 枚を拒否したため、「ちなみに」の質問はそれなしで続けます。",
+    "chat.fileNote.recordingLeftOut":
+      "{service} が音声・動画 {count} 件を拒否したため、クリーチャーはそれなしで続けます。",
+    "chat.fileNote.recordingLeftOutBy":
+      "{service} が音声・動画 {count} 件を拒否したため、サブエージェント {agent} はそれなしで続けます。",
+    "chat.fileNote.recordingLeftOutSide":
+      "{service} が音声・動画 {count} 件を拒否したため、「ちなみに」の質問はそれなしで続けます。",
     "chat.fileNote.littleRoom":
       "{program} は {model} に {room} トークンのコンテキストしか与えていません。入りきらないものは KT が省くため、このクリーチャーが一度に把握できることは少なくなります。増やす設定：{setting}",
     "chat.fileNote.lessRoom":
@@ -636,6 +658,12 @@ export default {
       "{service}에서 사진 {count}장을 거부해 서브 에이전트 {agent}이(가) 그것 없이 계속합니다.",
     "chat.fileNote.pictureLeftOutSide":
       "{service}에서 사진 {count}장을 거부해 곁가지 질문이 그것 없이 계속합니다.",
+    "chat.fileNote.recordingLeftOut":
+      "{service}에서 음성·동영상 {count}개를 거부해 크리처가 그것 없이 계속합니다.",
+    "chat.fileNote.recordingLeftOutBy":
+      "{service}에서 음성·동영상 {count}개를 거부해 서브 에이전트 {agent}이(가) 그것 없이 계속합니다.",
+    "chat.fileNote.recordingLeftOutSide":
+      "{service}에서 음성·동영상 {count}개를 거부해 곁가지 질문이 그것 없이 계속합니다.",
     "chat.fileNote.littleRoom":
       "{program}이(가) {model}에 주는 컨텍스트는 {room} 토큰뿐입니다. 들어가지 않는 것은 KT가 빼므로 이 크리처가 한 번에 아는 것이 줄어듭니다. 늘리는 설정: {setting}",
     "chat.fileNote.lessRoom":
@@ -780,6 +808,12 @@ export default {
       `${service} hat ${count === 1 ? "ein Bild" : `${count} Bilder`} abgelehnt, darum macht der Subagent ${agent} ohne ${count === 1 ? "es" : "sie"} weiter.`,
     "chat.fileNote.pictureLeftOutSide": ({ service, count }) =>
       `${service} hat ${count === 1 ? "ein Bild" : `${count} Bilder`} abgelehnt, darum geht die Nebenfrage ohne ${count === 1 ? "es" : "sie"} weiter.`,
+    "chat.fileNote.recordingLeftOut": ({ service, count }) =>
+      `${service} hat ${count === 1 ? "eine Aufnahme" : `${count} Aufnahmen`} abgelehnt, darum macht die Kreatur ohne sie weiter.`,
+    "chat.fileNote.recordingLeftOutBy": ({ service, count, agent }) =>
+      `${service} hat ${count === 1 ? "eine Aufnahme" : `${count} Aufnahmen`} abgelehnt, darum macht der Subagent ${agent} ohne sie weiter.`,
+    "chat.fileNote.recordingLeftOutSide": ({ service, count }) =>
+      `${service} hat ${count === 1 ? "eine Aufnahme" : `${count} Aufnahmen`} abgelehnt, darum geht die Nebenfrage ohne sie weiter.`,
     "chat.fileNote.littleRoom":
       "{program} gibt {model} nur {room} Token Kontext. Was nicht hineinpasst, lässt KT weg; die Kreatur weiß also weniger auf einmal. Damit bekommt es mehr: {setting}",
     "chat.fileNote.lessRoom":

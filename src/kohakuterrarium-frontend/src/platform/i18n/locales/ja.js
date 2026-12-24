@@ -542,8 +542,9 @@ export default {
     "会話コンテキストを消去しますか？ チャット履歴はセッションに保存されたままになります。",
   "chat.attachmentTooLarge": "{name} は {size} で、添付の上限 {limit} を超えています。",
   "chat.given.picture": "このモデルは画像を見られません。{name} は名前と場所だけが届きます。",
-  "chat.given.sound":
-    "{name}：クリーチャーには名前と場所だけが届き、中身を直接見たり聞いたりはしません。",
+  "chat.given.sound": "{name}：このモデルは音を聞けません。名前、場所、長さ、音量が届きます。",
+  "chat.given.frames": "{name}：このモデルは動画を見られません。そこから取り出した画像が届きます。",
+  "chat.given.video": "{name}：このモデルは動画を見られません。名前、場所、長さが届きます。",
   "chat.given.pages": "{name}：長い PDF では、クリーチャーは必要なページだけを読みます。",
   "chat.given.rest": "{name}：クリーチャーには冒頭が届き、必要なら続きを読みます。",
   "chat.given.content": "{name}：クリーチャーには名前と場所が届き、必要なものを自分で開きます。",

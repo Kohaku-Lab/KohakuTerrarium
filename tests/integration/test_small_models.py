@@ -13,6 +13,7 @@ import pytest
 from kohakuterrarium.llm.profiles.api_keys import save_api_key
 from kohakuterrarium.llm.profiles.resolve import save_backend, save_profile
 from kohakuterrarium.llm.profiles.types import LLMBackend, LLMPreset
+from kohakuterrarium.llm.senses import senses_of
 from kohakuterrarium.session.file_note import CALLS_AS_TEXT, FILE_NOTE, LITTLE_ROOM
 from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.testing.llm_seam import real_llm_providers
@@ -112,6 +113,9 @@ async def test_a_creature_works_within_the_context_of(
             store = host.agent.session_store
             saved, name = store.path, host.agent.config.name
             events = store.get_events(name)
+            senses = senses_of(host.agent.llm)
+            told = kind == "llamacpp" and tells
+            assert (senses.pictures, senses.sound) == (not told, told)
             notes = {e["kind"]: e for e in events if e["type"] == FILE_NOTE}
 
         async with await Terrarium.resume(str(saved), pwd=str(work)) as engine:

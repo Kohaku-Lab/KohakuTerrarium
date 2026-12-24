@@ -160,11 +160,13 @@ class ShowBoardTool(BaseTool):
 
 ### 工具結果裡的媒體
 
+`ImagePart` 讓模型看到圖片。`FilePart` 帶著聲音或影片的 `path`，或把內容放在 `data_base64` 並寫上 `mime`，就會直接給聽得懂、看得懂的模型；其他模型收到長度、響度和從中擷取的圖片。`start` 與 `seconds` 可以只選一段。
+
 回傳 `ImagePart` / `FilePart` 媒體的工具，可用
 `media_policy = MediaPolicy(...)` (`kohakuterrarium.modules.tool.media_policy`)
 宣告三個獨立開關：
 
-- `persist` (預設 `True`)：內嵌的 `data:` 圖片會複製進工作階段的 artifact
+- `persist` (預設 `True`)：內嵌的 `data:` 圖片和檔案內容會複製進工作階段的 artifact
   store，並列在「已儲存的 artifacts」裡。`persist=False` 則什麼都不寫，part 原樣傳遞。
 - `pinned` (預設 `True`)：預覽常駐在工具區塊下方。`pinned=False` 則把預覽摺進
   區塊的展開內容裡。

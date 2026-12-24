@@ -51,6 +51,7 @@ from kohakuterrarium.llm.codex.rate_limits import (
 )
 from kohakuterrarium.llm.codex.stream import process_codex_event, stream_codex_ws_turn
 from kohakuterrarium.llm.codex.ws import CodexWSMixin
+from kohakuterrarium.llm.media.played import SOUND
 from kohakuterrarium.llm.profiles.login_consent import unread_hint
 from kohakuterrarium.llm.responses.messages import host_takes_phases
 from kohakuterrarium.llm.responses.models import model_caches_only_input
@@ -97,6 +98,7 @@ class CodexOAuthProvider(CodexWSMixin, BaseLLMProvider):
     # Native-tool compatibility key; image generation is enabled unless opted out.
     provider_name = "codex"
     provider_native_tools = frozenset({"image_gen"})
+    plays = frozenset({SOUND})
 
     def __init__(
         self,

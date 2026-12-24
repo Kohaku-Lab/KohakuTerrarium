@@ -2,12 +2,23 @@
  * What the model will not get of the files of a message, told before it is sent.
  *
  * `rules` come from the server with the model of a creature (`given_rules`):
- * `pictures`, `whole_text`, `lines`, `line_chars` and `read_bytes`. What they do not say is not told.
+ * `pictures`, `sound`, `video`, `frames`, `converts`, `whole_text`, `lines`, `line_chars` and
+ * `read_bytes`. What they do not say is not told.
  */
 
 import { asPicture, MAX_IMAGE_BYTES, messageRoom, PICTURE_TYPES } from "./chatAttachments.js"
 
 const SAMPLE_BYTES = 8192
+const RECORDING = /^(video|audio)\//
+// Sounds that a server without a converter plays too.
+const PLAIN_SOUND = /^audio\/(mpeg|mp3|wav|x-wav|wave|vnd\.wave)$/
+
+function notPlayed(type, rules) {
+  if (!rules.converts && (rules.converts === undefined || !PLAIN_SOUND.test(type))) return "content"
+  if (type.startsWith("audio/")) return rules.sound ? "" : "sound"
+  if (rules.video) return ""
+  return rules.frames ? "frames" : "video"
+}
 
 async function isText(file) {
   const bytes = new Uint8Array(await file.slice(0, SAMPLE_BYTES).arrayBuffer())
@@ -22,12 +33,12 @@ async function isWhole(file, rules) {
   return lines.length <= rules.lines && lines.every((line) => line.length <= rules.line_chars)
 }
 
-/** `picture`, `sound`, `pages`, `rest`, `content`, or "" when it gets all of `file`. */
+/** `picture`, `sound`, `frames` (pictures from a video), `video`, `pages`, `rest`, `content`, or "" when it gets all of `file`. */
 export async function whatIsMissing(file, rules = {}) {
   const type = file.type || ""
   if (PICTURE_TYPES.includes(type) || (type.startsWith("image/") && (await asPicture(file))))
     return rules.pictures === false ? "picture" : ""
-  if (/^(video|audio)\//.test(type)) return "sound"
+  if (RECORDING.test(type)) return notPlayed(type, rules)
   if (rules.read_bytes && file.size > rules.read_bytes) return "content"
   if (type === "application/pdf") return "pages"
   if (!(await isText(file))) return "content"

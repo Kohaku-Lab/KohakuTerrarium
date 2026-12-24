@@ -63,7 +63,12 @@ def test_what_a_chat_app_refuses_is_said_in_the_language_of_the_user(
     server, typed, capsys, problem, words
 ):
     _asked, answers = server
-    app = {**APP, "errors_i18n": {"zh-TW": {"token": "[這裡](https://x)不認得這個 token，第 {n} 次"}}}
+    app = {
+        **APP,
+        "errors_i18n": {
+            "zh-TW": {"token": "[這裡](https://x)不認得這個 token，第 {n} 次"}
+        },
+    }
     refused = {"detail": problem["text"], "problem": problem}
     answers[CHAT] = (200, {"apps": [app], "links": []})
     answers[f"{CHAT}/links"] = (400, refused)
