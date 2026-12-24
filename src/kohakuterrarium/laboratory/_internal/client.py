@@ -8,6 +8,7 @@ every failure is followed by another attempt, with exponential backoff.
 import asyncio
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
+from enum import Enum
 from typing import Any
 
 from kohakuterrarium.laboratory.config import (
@@ -155,6 +156,15 @@ def checked_reply(reply: Any, *, to_node: str, namespace: str, type: str) -> Any
 InboundHandler = Callable[[Envelope], Awaitable[None]]
 
 
+class LinkChange(Enum):
+    """What happened to the connection of a worker."""
+
+    CONNECTED = "connected"
+    LOST = "lost"
+    # No connection is made, for a reason that was not told yet; it is tried on.
+    NOT_YET = "not_yet"
+
+
 class ClientConnector:
     """Maintain an outbound connection to a Laboratory host."""
 
@@ -164,8 +174,11 @@ class ClientConnector:
         transport: Transport,
         *,
         framework_version: str = "",
+        on_change: Callable[[LinkChange, str], None] = lambda _change, _reason: None,
     ) -> None:
         self._config = config
+        # Told when a connection is made or lost, and why none is made.
+        self._on_change = on_change
         self._transport = transport
         self._framework_version = framework_version
         self._client_id: str | None = None
@@ -426,7 +439,14 @@ class ClientConnector:
         backoff = self._config.reconnect_initial_delay_seconds
         first_attempt = True
         reconnect_attempt = 0
-        refusal = ""
+        told = ""
+
+        def is_new(reason: str) -> bool:
+            """Whether there was no connection for another reason before."""
+            nonlocal told
+            before, told = told, reason
+            return reason != before
+
         try:
             while not self._stopped:
                 # Teardown tasks may set this event after cleanup; clear it for
@@ -441,12 +461,14 @@ class ClientConnector:
                             attempts=reconnect_attempt,
                         )
                         reconnect_attempt = 0
-                    refusal = ""
+                    told = ""
                     backoff = self._config.reconnect_initial_delay_seconds
                     if first_attempt:
                         first_attempt = False
                         self._first_connect_done.set()
+                    self._on_change(LinkChange.CONNECTED, "")
                     await self._disconnect_event.wait()
+                    self._on_change(LinkChange.LOST, "")
                     _log.info(
                         "lab client connection dropped; will reconnect",
                         client_name=self._config.client_name,
@@ -459,7 +481,7 @@ class ClientConnector:
                     ProtocolMismatchError,
                 ) as exc:
                     # Later the host may take this worker again, with what it runs.
-                    if first_attempt or refusal != str(exc):
+                    if is_new_refusal := is_new(str(exc)):
                         _log.error(
                             "the host refuses this worker",
                             client_name=self._config.client_name,
@@ -467,20 +489,23 @@ class ClientConnector:
                             detail=str(exc),
                             trying_on=not first_attempt,
                         )
-                    refusal = str(exc)
                     if first_attempt:
                         self._first_connect_error = exc
                         self._first_connect_done.set()
                         return
+                    if is_new_refusal:
+                        self._on_change(LinkChange.NOT_YET, str(exc))
                 except (ConnectionRefused, OSError, ConnectionClosed) as exc:
-                    _log.debug("transient connect error: %s", exc)
+                    if is_new(str(exc)):
+                        _log.warning("no connection to the host", reason=str(exc))
+                        self._on_change(LinkChange.NOT_YET, str(exc))
                 except Exception:
                     _log.exception("unexpected error in client main loop")
                 if self._stopped:
                     break
                 await self._tear_down_connection()
                 reconnect_attempt += 1
-                _log.warning(
+                _log.debug(
                     "lab client reconnect attempt",
                     client_name=self._config.client_name,
                     attempt=reconnect_attempt,
@@ -564,7 +589,10 @@ class ClientConnector:
                 self._connection = None
                 match reject.reason:
                     case "auth_failed":
-                        raise AuthFailedError(reject.detail or "auth failed")
+                        raise AuthFailedError(
+                            "the host does not take this pass code: copy the line in "
+                            f"Settings, Machines again ({reject.detail})"
+                        )
                     case "protocol_mismatch":
                         raise ProtocolMismatchError(
                             "the host is older than this machine: update "
@@ -575,10 +603,13 @@ class ClientConnector:
                     case "blocked":
                         raise BlockedError(
                             "this machine is blocked on the host; it can be "
-                            f"unblocked in Settings, Sites ({reject.detail})"
+                            f"unblocked in Settings, Machines ({reject.detail})"
                         )
                     case "name_conflict":
-                        raise NameConflictError(reject.detail or "name conflict")
+                        raise NameConflictError(
+                            "another machine is connected under this name: choose one "
+                            f"with --name ({reject.detail})"
+                        )
                     case _:
                         raise ClientError(
                             f"host rejected: {reject.reason} ({reject.detail})"
