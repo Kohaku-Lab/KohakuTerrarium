@@ -35,6 +35,13 @@ def split_version_id(widget_id: Any) -> tuple[str, int] | None:
     return (found[1], int(found[2])) if found else None
 
 
+def is_question_id(name: str) -> bool:
+    """Whether ``name`` is the id of a question or of one version of it."""
+    return split_version_id(name) is not None or (
+        split_version_id(version_id(name, 1)) is not None
+    )
+
+
 def takes_yes(spec: dict[str, Any]) -> bool:
     """Whether a plain yes answers it: something is handed in, not asked for."""
     if spec.get("options"):
@@ -216,6 +223,7 @@ __all__ = [
     "as_card",
     "as_text",
     "in_full",
+    "is_question_id",
     "left_open",
     "named",
     "new_question_id",

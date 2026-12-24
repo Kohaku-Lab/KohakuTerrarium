@@ -171,6 +171,7 @@ async def _written_to(shop, word):
     woken = await shop.woken("Take it in?")
     asked = re.search(r"answer with kt_send to (\S+)", woken)[1]
     assert asked in await shop.gem("kt_look", at="waiting")
+    assert f"asks {asked}: Take it in?" in await shop.gem("kt_look")
     assert "has your answer" in await shop.gem("kt_send", to=asked, text="Gladly")
     await wait_until(lambda: "Gladly" in shop.said_to(shop.far()))
     assert "Nobody waits" in await shop.gem("kt_look", at="waiting")
@@ -331,6 +332,19 @@ async def _resumed_there(shop, word):
     assert "has it" in said, said
     shop.only_there(word)
     await shop.woken(word, "Work finished: 42.")
+
+    # A question outlives the end of its session; the answer brings that back.
+    await shop.asks_before_tools(False)
+    await shop.gem("kt_send", to=word, text="hand it in")
+    await shop.woken("Take it in?")
+    await shop.gem("kt_change", action="stop", at=word)
+    waiting = await shop.gem("kt_look", at="waiting")
+    asked = re.search(rf"({word}/q_\S+) .*does not run.*Take it in", waiting)[1]
+    said = await shop.gem("kt_send", to=asked, text="With pleasure")
+    assert "has your answer" in said, said
+    shop.only_there(word)
+    await wait_until(lambda: "With pleasure" in shop.said_to(shop.far()), timeout=30)
+    assert "Nobody waits" in await shop.gem("kt_look", at="waiting")
 
     await shop.gem("kt_change", action="stop", at=word)
     await shop.cluster.stop_worker("w1")

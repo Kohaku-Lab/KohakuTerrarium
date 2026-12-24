@@ -105,6 +105,13 @@ class Pending:
         return one_line(self.question, TITLE_LIMIT)
 
     @property
+    def _untitled(self) -> str:
+        """What the title leaves out of the question."""
+        shown = self.title.removesuffix("…")
+        rest = self.question.strip().removeprefix(shown)
+        return f"…{rest.strip()}" if rest and self.title.endswith("…") else rest
+
+    @property
     def about(self) -> str:
         """What the question is about: the whole command, file or card."""
         payload = self.event.payload or {}
@@ -114,9 +121,9 @@ class Pending:
 
     @property
     def body(self) -> str:
-        """What its notice says: :attr:`about` or the choices, after the question itself when
-        the title cuts it."""
-        parts = [self.question] if self.title != self.question else []
+        """What its notice says: :attr:`about` or the choices, after the rest of the question
+        when the title cuts it."""
+        parts = [self._untitled]
         if about := (self.event.payload or {}).get("about"):
             parts.append(str(about))
         elif self.event.type == "selection" and self.spec is None:

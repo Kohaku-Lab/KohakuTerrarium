@@ -74,7 +74,7 @@ async def test_a_waiting_question_with_its_choices_can_be_found(desk):
     turn = asyncio.create_task(creature.agent.run("[direct from me] ask first"))
     await wait_until(lambda: question_of(creature))
     text = (await desk("kt_look", at="waiting")).text
-    assert text.endswith("Blue or red?") and "helper" not in text.split(" from ")[0]
+    assert "Blue or red? (stands still" in text and "helper" not in text.split(" from ")[0]
     question = text.split(" from ")[0]
     assert question in (await desk("kt_look")).text
     assert (await desk("kt_send", to=question, text="blue")).did["do"] == "answered"

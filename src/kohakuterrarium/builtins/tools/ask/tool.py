@@ -112,6 +112,7 @@ class AskTool(BaseTool):
             payload=spec,
         )
         if spec["wait"]:
+            spec["job_id"] = str(getattr(context, "job_id", "") or "")
             return await self._wait(router, event, args.get("timeout_s"))
         await router.emit(event)
         said = f"Asked, id {question_id}. The answer comes as a message."

@@ -7,7 +7,12 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.core.turn import ReplyCapture
-from kohakuterrarium.errors import ConflictError, InvalidRequestError
+from kohakuterrarium.errors import (
+    ConflictError,
+    InvalidRequestError,
+    NotFoundError,
+)
+from kohakuterrarium.modules.output.questions.model import is_question_id
 from kohakuterrarium.studio._runtime import as_engine
 from kohakuterrarium.studio.manage.afar import link
 from kohakuterrarium.studio.manage.caller import Book, Caller, Outcome, Post, Reach
@@ -67,7 +72,13 @@ async def send(
         )
     views = await sessions(service)
     # The id alone says which question it is; an address may stand before it.
-    if (asked := _asked(views, to.rpartition("/")[2])) is not None:
+    session, _, named = to.rpartition("/")
+    asked = _asked(views, named)
+    if asked is None and session and is_question_id(named):
+        asked = _asked([await targets.bring_back(session)], named)
+        if asked is None:
+            raise NotFoundError(f"{named} has been answered or closed already")
+    if asked is not None:
         return await _answer(service, caller, book, *asked, text)
 
     target = await targets.resolve(to, views)
