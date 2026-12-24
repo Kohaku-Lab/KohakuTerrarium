@@ -180,7 +180,8 @@ def _served(sessions: Path) -> Iterator[str]:
 
 async def _go_on_there(url: str, session_id: str) -> None:
     """Inline, a session shown after another one begins with the creature's name. Nothing
-    was said in it yet: the name is all of it, also when the link comes back."""
+    was said in it yet: the name is all of it, also when the link comes back before the
+    terminal has drawn anything."""
     app = App(backend="test", size=(100, 30), interrupt="event", mode="inline")
     session = RemoteSession(url, session_id)
     await session.open()
@@ -199,9 +200,11 @@ async def _go_on_there(url: str, session_id: str) -> None:
     link = asyncio.create_task(session.run())
     run = asyncio.create_task(shell.run())
     try:
-        await _until(lambda: len(drawn) == 1, "the link")
-        await session.drop()
-        await _until(lambda: len(drawn) == 2, "the link again")
+        await shell.mounted.wait()
+        with app.batch():
+            await _until(lambda: len(drawn) == 1, "the link")
+            await session.drop()
+            await _until(lambda: len(drawn) == 2, "the link again")
         app.sync()
         shown = [line for line in app.history() if line.strip()]
         name = f"── {creature.name} ──"
@@ -2301,7 +2304,13 @@ class TestKtuiWorkflow:
             return [i for i, m in shown if m.kind == "assistant"]
 
         await _until(lambda: bool(replies()), "the reply complete")
+        app.inject({"key": "ctrl+up"})
+        app.inject({"key": "up"})
+        await _until(lambda: "e edit" in screen(), "the keys of what was just sent")
+        app.inject({"key": "esc"})
         shell.messages.handle("msg:retry", replies()[-1])
+        await _until(lambda: "served answer" not in screen(), "the old reply gone")
+        assert said() == ["hello"]
         await _until(lambda: "served again" in screen(), "the re-run")
         await _until(lambda: "version 2/2" in screen(), "the version mark")
         # /branch typed by hand: the transcript shows the chosen version
@@ -2693,7 +2702,7 @@ async def test_a_long_session_opens_at_its_end_and_loads_what_is_older(
         await _until(lambda: "Another way." in screen(), "the new answer")
         await _until(lambda: "version 2/2" in screen(), "the mark of the new version")
         assert "Question 60. Or not?" in screen() and "Question 61." not in screen()
-        assert await _up_to(app, "21 older turns not shown") == list(range(21, 61))
+        assert await _up_to(app, "20 older turns not shown") == list(range(20, 61))
         assert not whole, "the whole history was read"
     finally:
         for shell in shells:
@@ -2734,10 +2743,26 @@ def test_a_long_session_in_a_server_is_read_back_to_its_beginning(
     with _served(sessions) as url:
         resumed = httpx.post(f"{url}/api/sessions/long/resume", timeout=60)
         assert resumed.status_code == 200, resumed.text
-        asyncio.run(_read_back(url, resumed.json()["session"]["session_id"]))
+        there = resumed.json()["session"]["session_id"]
+        asyncio.run(_read_back(url, there, monkeypatch))
 
 
-async def _read_back(url: str, session_id: str) -> None:
+def _every_frame(monkeypatch, app: App) -> list[str]:
+    """The screen after every single thing drawn into a transcript, as a slow machine
+    shows it."""
+    frames: list[str] = []
+    render = ktui_view.CreatureView.render
+
+    def seen(view, method, *args) -> None:
+        render(view, method, *args)
+        app.sync()
+        frames.append("\n".join(app.screen()))
+
+    monkeypatch.setattr(ktui_view.CreatureView, "render", seen)
+    return frames
+
+
+async def _read_back(url: str, session_id: str, monkeypatch) -> None:
     app = App(
         backend="test",
         size=(100, 30),
@@ -2788,8 +2813,38 @@ async def _read_back(url: str, session_id: str) -> None:
         await _until(lambda: "Another way." in screen(), "the end")
         assert await _up_to(app, "Question 0.") == list(range(61))
 
+        app.inject({"key": "ctrl+end"})
+        app.sync()
+        # What ktui does with the answer waits until the reader has gone up from it.
+        read, asked = solo.agent.refresh_events, asyncio.Event()
+
+        async def later() -> None:
+            app.sync()
+            if "A third way." in screen():
+                asked.set()
+                await gone_up.wait()
+            await read()
+
+        gone_up = asyncio.Event()
+        monkeypatch.setattr(solo.agent, "refresh_events", later)
+        frames = _every_frame(monkeypatch, app)
         await _edit(app, shell, "Question 30.", " Why?")
         await _until(lambda: "A third way." in screen(), "the new answer")
+        assert not any("Question 0." in one for one in frames), "drawn bit by bit"
+        await asyncio.wait_for(asked.wait(), 20)
+        for _ in range(3):
+            app.inject({"key": "pageup"})
+        app.sync()
+        said = lambda: re.findall(r"(?:Question|Answer) \d+\.", screen())  # noqa: E731
+        place = said()
+        assert place and "Question 30." not in place
+        gone_up.set()
+        versions = lambda: shell.focused.view.versions  # noqa: E731
+        await _until(lambda: 31 in versions(), "the end of the edit")
+        app.sync()
+        assert said() == place, "the reader was moved"
+        app.inject({"key": "ctrl+end"})
+        await _until(lambda: "version 2/2" in screen(), "the mark of the new version")
         assert await _up_to(app, "Question 0.") == list(range(31))
     finally:
         shell.exit()

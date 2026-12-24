@@ -174,19 +174,21 @@ class KtuiOutput(BaseOutputModule):
         self.view.render("user_message", text, None)
 
     async def on_resume(self, events: list[dict]) -> None:
-        replay(
-            self.view,
-            events,
-            branch_view=shown_branches(self.agent),
-            last_turns=RESUME_TURNS,
-            running=getattr(self.agent, "processing", False),
-        )
+        with self.shell.app.batch():
+            replay(
+                self.view,
+                events,
+                branch_view=shown_branches(self.agent),
+                last_turns=RESUME_TURNS,
+                running=getattr(self.agent, "processing", False),
+            )
         self._count_unshown()
         self.shell.refresh()
 
     def on_saved(self, part: Part) -> None:
         """Draws the last turns of a session that was resumed."""
-        draw(self.view, part, True, getattr(self.agent, "processing", False))
+        with self.shell.app.batch():
+            draw(self.view, part, True, getattr(self.agent, "processing", False))
         self._count_unshown()
         self.shell.refresh()
 
@@ -225,9 +227,10 @@ class KtuiOutput(BaseOutputModule):
                 self._shown.add(args[1])
         if new is None:
             view.usage = Usage(**known)
-            view.reset(self.shell.chrome.chatting)
-            view.jobs.clear()
-            self.on_saved(part_of(events, turns=RESUME_TURNS, **how))
+            with self.shell.app.batch():
+                view.reset(self.shell.chrome.chatting)
+                view.jobs.clear()
+                self.on_saved(part_of(events, turns=RESUME_TURNS, **how))
             self._keep_children(before)
             return True
         view.versions = recorded.versions

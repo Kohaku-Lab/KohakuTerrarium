@@ -6,7 +6,8 @@ message, esc or an empty message cancels), ``r`` retry (a new reply to that mess
 turn with several versions ``[`` / ``]`` to switch between them.
 
 Edit and retry start a new branch of that turn, as the web does: the transcript is redrawn
-from the session's history up to that message, then the new reply streams in below it.
+from the session's history up to that message, then the new reply streams in below it and
+the message says which version it is.
 Switching versions redraws the whole transcript on the chosen branch.
 """
 
@@ -153,6 +154,7 @@ class MessageActions:
             self.shell.app.notify(say("edit cancelled"), "info")
             return True
         agent = entry.agent
+        await _fresh(agent)
         self._redraw(entry, until=(turn, False))
         await self._run(
             entry,
@@ -165,6 +167,7 @@ class MessageActions:
 
     async def retry(self, entry: "Entry", turn: int) -> None:
         agent = entry.agent
+        await _fresh(agent)
         self._redraw(entry, until=(turn, True))
         await self._run(
             entry,
@@ -206,8 +209,9 @@ class MessageActions:
         view = entry.view
         used, view.usage = view.usage, Usage(model=view.usage.model)
         part = current_part(entry.agent, turns=turns, until=until)
-        view.reset(self.shell.chrome.chatting)
-        draw(view, part, running=running)
+        with self.shell.app.batch():
+            view.reset(self.shell.chrome.chatting)
+            draw(view, part, running=running)
         # What was used stays; what fills the context is that of the branch.
         if used.tokens_in or used.tokens_out:
             used.last_prompt = view.usage.last_prompt
@@ -219,11 +223,12 @@ class MessageActions:
         cid = entry.creature.creature_id
         shell._sending[cid] = shell._sending.get(cid, 0) + 1
         shell.refresh()
+        failed = ""
         try:
             await coro
         except Exception as exc:
             logger.warning("ktui rerun failed", error=str(exc), exc_info=True)
-            entry.view.render("error", f"{type(exc).__name__}: {exc}")
+            failed = f"{type(exc).__name__}: {exc}"
         finally:
             shell._sending[cid] = max(0, shell._sending.get(cid, 1) - 1)
         # the new version is the one shown now: drop the choices from this turn on
@@ -231,10 +236,15 @@ class MessageActions:
         if isinstance(view, dict):
             for t in [t for t in view if t >= turn]:
                 view.pop(t)
-        # the whole branch again, now with its version marks
         if shell.mode == "fullscreen" and cid in shell.entries:
             await _fresh(entry.agent)
-            self._redraw(entry)
+            if failed:
+                # what was taken away for the new version
+                self._redraw(entry)
+            else:
+                entry.view.mark_versions(current_part(entry.agent, turns=1).versions)
+        if failed:
+            entry.view.render("error", failed)
         shell.refresh()
 
 
