@@ -349,9 +349,7 @@ class _SlowBackgroundTool(BaseTool):
 class _FailingTool(BaseTool):
     """DIRECT tool that always returns an error result.
 
-    Drives the executor's error-result path and the
-    ``_emit_direct_completion_activity`` / ``_format_text_results``
-    error branches — distinct from a tool that *raises*.
+    Drives the executor's error-result path, distinct from a tool that *raises*.
     """
 
     @property
@@ -3389,12 +3387,14 @@ class TestCoreIntegration:
                 start=True,
             )
             agent = builder.agent
-            waits = []
+            waits, moved = [], []
             notify = agent.output_router.notify_activity
 
             def seen(kind, detail, metadata=None):
                 if kind == "tool_waiting":
                     waits.append(metadata["waiting_for"])
+                if kind == "task_promoted":
+                    moved.append(metadata["job_id"])
                 notify(kind, detail, metadata)
 
             monkeypatch.setattr(agent.output_router, "notify_activity", seen)
@@ -3411,6 +3411,7 @@ class TestCoreIntegration:
             assert (workspace / "behind.txt").exists()
             assert (workspace / "note.txt").exists()
             assert waits == [job_id, ""]
+            assert moved == [job_id]
             (workspace / "go").touch()
             await wait_until(lambda: agent.llm.call_count == 4, timeout=15)
             assert "built" in str(agent.llm.call_log[3])

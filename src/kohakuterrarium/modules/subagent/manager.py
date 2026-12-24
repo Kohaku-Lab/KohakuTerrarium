@@ -35,7 +35,7 @@ from kohakuterrarium.modules.tool.base import DEFAULT_MAX_OUTPUT
 from kohakuterrarium.parsing.events import SubAgentCallEvent
 from kohakuterrarium.utils.limits import current_limits, under
 from kohakuterrarium.utils.logging import get_logger
-from kohakuterrarium.utils.text import says_yes
+from kohakuterrarium.utils.text import fault_text, says_yes
 
 logger = get_logger(__name__)
 
@@ -538,7 +538,7 @@ class SubAgentManager(SideConversationMixin, LiveChildrenMixin):
 
         except Exception as e:
             logger.error("Sub-agent failed", job_id=job_id, error=str(e))
-            result = job.subagent.build_result(str(e))
+            result = job.subagent.build_result(fault_text(e))
             self._keep_result(job_id, job, result)
             self._results[job_id] = result
             self.job_store.update_status(

@@ -2,6 +2,8 @@
 
 import pytest
 
+from kohakuterrarium.core.jobs.ending import ending_of
+from kohakuterrarium.core.jobs.job import USER_STOPPED
 from kohakuterrarium.session.history import branch_paths
 from kohakuterrarium.session.history import replay as history
 from kohakuterrarium.session.store.events import duplicates
@@ -507,7 +509,7 @@ class TestReplayConversation:
             **flag,
         }
         out = replay_conversation([event])
-        assert out[0]["content"] == "[Tool job1 cancelled]"
+        assert out[0]["content"].endswith(f"ed: {USER_STOPPED}")
 
     @pytest.mark.parametrize(
         "output", ["partial", [{"type": "text", "text": "partial"}]]
@@ -525,7 +527,7 @@ class TestReplayConversation:
             **flag,
         }
         content = replay_conversation([event])[0]["content"]
-        expected = "[Tool job1 cancelled]"
+        expected = ending_of("job1", flag).told()
         if isinstance(output, list):
             assert content == [{"type": "text", "text": expected}, *output]
         else:
@@ -566,7 +568,7 @@ class TestReplayConversation:
             "interrupted": True,
         }
         content = replay_conversation([event])[0]["content"]
-        assert content == "[Tool job1 cancelled]"
+        assert content == f"Interrupted: {USER_STOPPED}"
 
     def test_successful_structured_tool_result_unchanged(self):
         output = [

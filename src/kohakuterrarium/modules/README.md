@@ -55,10 +55,7 @@ Output modules deliver agent output to destinations.
 
 - `OutputModule`: Protocol with `write()`, `write_stream()`, `flush()`
 - `BaseOutputModule`: ABC with common lifecycle hooks
-- `OutputRouter` (`router.py`): State machine that routes parse events to the
-  correct output module. Handles normal text, tool blocks (suppressed), and
-  named output targets (`[/output_name]...[output_name/]`).
+- `OutputRouter` (`router.py`): Sends text to every output, named blocks
+  (`[/output_name]...[output_name/]`) to theirs, and typed events to all.
 - `MultiOutputRouter` (`router.py`): Router variant that dispatches to multiple
   output modules simultaneously.
-- `OutputState` (`router.py`): Enum tracking the router's current state
-  (normal, inside tool block, inside output block).

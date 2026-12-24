@@ -3,7 +3,7 @@
 import asyncio
 from collections.abc import Callable
 from contextlib import AbstractContextManager, nullcontext
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from typing import Any
 
@@ -23,6 +23,7 @@ from kohakuterrarium.core.compact.window import (
 from kohakuterrarium.core.conversation.conversation import Conversation
 from kohakuterrarium.core.conversation.context_snapshot import ContextSnapshot
 from kohakuterrarium.llm.media.reference import session_media_scope, store_media_scope
+from kohakuterrarium.core.jobs.ending import Ending, ending_of, put_before
 from kohakuterrarium.core.jobs.executor import Executor
 from kohakuterrarium.core.jobs.job import USER_STOPPED
 from kohakuterrarium.core.known_files.handover import task_note, with_note
@@ -33,6 +34,7 @@ from kohakuterrarium.core.tools.native_calls import read_native_calls
 from kohakuterrarium.core.tools.output import (
     cut_error,
     RECORDED_TOOLS,
+    NormalizedToolOutput,
     discard_raw_output_file,
     most_output,
     normalize_tool_output,
@@ -61,7 +63,7 @@ from kohakuterrarium.modules.subagent.result import (  # noqa: F401
     SubAgentResult,
     build_subagent_framework_hints,
 )
-from kohakuterrarium.modules.tool.base import BaseTool
+from kohakuterrarium.modules.tool.base import BaseTool, ToolResult
 from kohakuterrarium.modules.tool.media_policy import resolve_media_policy
 from kohakuterrarium.parsing import ParserConfig, StreamParser, TextEvent, ToolCallEvent
 from kohakuterrarium.parsing.format import BRACKET_FORMAT, XML_FORMAT, ToolCallFormat
@@ -86,6 +88,21 @@ class _BrokenAnswer:
 
     text: str
     output: list[str]
+
+
+def _shown(normalized: NormalizedToolOutput) -> str | list[ContentPart]:
+    """An output for a sub-agent, which sees pictures and text only."""
+    output = normalized.output
+    if isinstance(output, str) or not any(isinstance(p, ImagePart) for p in output):
+        return normalized.text
+    return [
+        (
+            part
+            if isinstance(part, (TextPart, ImagePart))
+            else TextPart(text=render_content_text([part]))
+        )
+        for part in output
+    ]
 
 
 class SubAgent:
@@ -579,7 +596,7 @@ class SubAgent:
         for call in calls:
             args = {**call.args, "_tool_call_id": call.id}
             event = ToolCallEvent(call.name, args, call.arguments, call.fault)
-            tool_calls.append(settled_call(event, self.registry))
+            tool_calls.append(settled_call(event, self.registry, self.working_folder()))
             logger.info(
                 "Sub-agent native tool call",
                 subagent_name=self.config.name,
@@ -614,7 +631,11 @@ class SubAgent:
                     assistant_content += chunk
                     for event in self._parser.feed(chunk):
                         if isinstance(event, ToolCallEvent):
-                            tool_calls.append(settled_call(event, self.registry))
+                            tool_calls.append(
+                                settled_call(
+                                    event, self.registry, self.working_folder()
+                                )
+                            )
                         elif isinstance(event, TextEvent):
                             output_parts.append(event.text)
         except (Exception, asyncio.CancelledError) as exc:
@@ -625,7 +646,9 @@ class SubAgent:
 
         for event in self._parser.flush():
             if isinstance(event, ToolCallEvent):
-                tool_calls.append(settled_call(event, self.registry))
+                tool_calls.append(
+                    settled_call(event, self.registry, self.working_folder())
+                )
             elif isinstance(event, TextEvent):
                 output_parts.append(event.text)
 
@@ -736,23 +759,27 @@ class SubAgent:
 
         return await self._execute_tools(tool_calls)
 
-    def _report_ended(
-        self, call: ToolCallEvent, content: Any, change: dict[str, Any] | None
-    ) -> None:
-        """Tell the parent how one call ended and what it changed in a file."""
+    def _report_ended(self, call: ToolCallEvent, ending: Ending) -> None:
+        """Tell the plugins and the parent how one call ended."""
+        if self.plugins is not None:
+            args = {k: v for k, v in call.args.items() if not k.startswith("_")}
+            self._ended_calls.append(
+                CallEnd(
+                    "tool",
+                    call.name,
+                    args,
+                    not ending.refused,
+                    ending.ok,
+                    ending.error,
+                )
+            )
         if not self.on_tool_activity:
             return
-        result = render_content_text(content)
-        prefix = f"[{call.name}]"
+        change = ending.metadata.get("change")
         extra = [{"change": change}] if change else []
-        if not result.startswith(prefix):
-            self.on_tool_activity("tool_done", call.name, "")
-        elif result.startswith(f"{prefix} Error:"):
-            error_msg = result.split("Error:", 1)[-1].strip()[:100]
-            self.on_tool_activity("tool_error", call.name, error_msg, *extra)
-        else:
-            preview = result[len(prefix) :].strip()[:100]
-            self.on_tool_activity("tool_done", call.name, preview, *extra)
+        line = (ending.text if ending.ok else ending.error).strip()[:100]
+        kind = "tool_done" if ending.ok else "tool_error"
+        self.on_tool_activity(kind, call.name, line, *extra)
 
     def _append_tool_results(
         self,
@@ -869,16 +896,6 @@ class SubAgent:
             metadata={"tools_used": list(self._tools_used), **metadata},
         )
 
-    def _note_call(
-        self, call: ToolCallEvent, error: str = "", *, ran: bool = True
-    ) -> None:
-        if self.plugins is None:
-            return
-        args = {k: v for k, v in call.args.items() if not k.startswith("_")}
-        self._ended_calls.append(
-            CallEnd("tool", call.name, args, ran, not error, error)
-        )
-
     async def _stopped_by_plugin(self) -> StopTurn | None:
         """Report the finished calls; a plugin may end the run."""
         ended, self._ended_calls = self._ended_calls, []
@@ -901,20 +918,22 @@ class SubAgent:
             tool = self.registry.get_tool(call.name)
             ordered = isinstance(tool, BaseTool) and not tool.is_concurrency_safe
             async with in_order if ordered else nullcontext():
-                content, change = await self._execute_tool(call)
-            self._report_ended(call, content, change)
-            return content
+                ending = await self._execute_tool(call)
+            self._report_ended(call, ending)
+            if ending.ok:
+                return put_before(f"[{call.name}]", ending.output or "(no output)")
+            return put_before(f"[{call.name}] Error: {ending.error}", ending.output)
 
         return await asyncio.gather(*(run(call) for call in tool_calls))
 
-    async def _execute_tool(
-        self, tool_call: ToolCallEvent
-    ) -> tuple[str | list[ContentPart], dict[str, Any] | None]:
-        """The formatted result of one call, and what it changed in a file."""
-        change: dict[str, Any] | None = None
+    async def _execute_tool(self, tool_call: ToolCallEvent) -> Ending:
+        """Run one call and tell how it ended."""
+
+        def failed(error: str, refused: bool = True) -> Ending:
+            return Ending("", "error", error, metadata={"refused": refused})
+
         if tool_call.fault:
-            self._note_call(tool_call, tool_call.fault, ran=False)
-            return f"[{tool_call.name}] Error: {tool_call.fault}", change
+            return failed(tool_call.fault)
         tool = self.registry.get_tool(tool_call.name)
         if tool is None:
             logger.warning(
@@ -922,9 +941,7 @@ class SubAgent:
                 subagent_name=self.config.name,
                 tool_name=tool_call.name,
             )
-            content = f"[{tool_call.name}] Error: Tool not available"
-            self._note_call(tool_call, "Tool not available", ran=False)
-            return content, change
+            return failed("Tool not available")
 
         args_preview = str(tool_call.args)[:100]
         logger.debug(
@@ -960,28 +977,18 @@ class SubAgent:
             try:
                 result = await exec_fn(tool_call.args, context=context)
             except PluginBlockError as block:
-                content = f"[{tool_call.name}] Error: {str(block)}"
-                self._note_call(tool_call, str(block) or "blocked", ran=False)
                 logger.info(
                     "Sub-agent tool blocked by plugin",
                     subagent_name=self.config.name,
                     tool_name=tool_call.name,
                 )
-                return content, change
+                return failed(str(block) or "blocked by a plugin")
             # Preserve compatibility with tools predating the ToolResult contract.
             if isinstance(result, str):
-                normalized = normalize_tool_output(
-                    result,
-                    max_output=most_output(tool),
-                    tool_name=tool_call.name,
-                )
-                content = f"[{tool_call.name}]\n{normalized.text}"
-                self._note_call(tool_call)
-                return content, change
+                result = ToolResult(output=result)
             result_metadata = (
                 result.metadata if isinstance(result.metadata, dict) else {}
             )
-            change = result_metadata.get("change")
             normalized = normalize_tool_output(
                 result.output,
                 max_output=most_output(tool),
@@ -995,58 +1002,32 @@ class SubAgent:
                         guard.allow_session_path(whole)
             elif tool_call.name in RECORDED_TOOLS:
                 discard_raw_output_file(result_metadata)
-            self._note_call(
-                tool_call,
-                "" if result.success else result.error or "failed",
-                ran=not result_metadata.get("refused"),
-            )
-            if result.success:
-                text_output = normalized.text
-                output = normalized.output
-                prefix = f"[{tool_call.name}]\n"
-                if isinstance(output, list) and any(
-                    isinstance(part, ImagePart) for part in output
-                ):
-                    parts = [
-                        (
-                            part
-                            if isinstance(part, (TextPart, ImagePart))
-                            else TextPart(text=render_content_text([part]))
-                        )
-                        for part in output
-                    ]
-                    content = [TextPart(text=prefix), *parts]
-                else:
-                    content = prefix + (text_output or "(no output)")
+            ending = replace(ending_of("", result), output=_shown(normalized))
+            if ending.ok:
                 logger.debug(
                     "Sub-agent tool success",
                     subagent_name=self.config.name,
                     tool_name=tool_call.name,
-                    output_preview=(text_output or "")[:100].replace("\n", " "),
+                    output_preview=ending.text[:100].replace("\n", " "),
                 )
-            else:
-                error = cut_error(result.error or "Unknown error", tool)
-                content = f"[{tool_call.name}] Error: {error}"
-                if normalized.text:
-                    content += f"\n{normalized.text}"
-                logger.warning(
-                    "Sub-agent tool failed",
-                    subagent_name=self.config.name,
-                    tool_name=tool_call.name,
-                    error=error,
-                )
+                return ending
+            ending = replace(ending, error=cut_error(ending.error, tool))
+            logger.warning(
+                "Sub-agent tool failed",
+                subagent_name=self.config.name,
+                tool_name=tool_call.name,
+                error=ending.error,
+            )
+            return ending
         except (Exception, SystemExit) as e:
             fault = cut_error(fault_text(e), tool)
-            content = f"[{tool_call.name}] Error: {fault}"
-            self._note_call(tool_call, fault)
             logger.error(
                 "Sub-agent tool exception",
                 subagent_name=self.config.name,
                 tool_name=tool_call.name,
                 error=fault,
             )
-
-        return content, change
+            return failed(fault, refused=False)
 
     def _calculate_duration(self) -> float:
         """Calculate elapsed time."""

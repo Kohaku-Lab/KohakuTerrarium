@@ -1452,9 +1452,7 @@ class TestDispatchSubAgentEventDirect:
         )
         await agent.start()
         try:
-            await agent._dispatch_subagent_event(
-                evt, agent.controller, {}, [], {}, True
-            )
+            await agent._dispatch_subagent_event(evt, agent.controller, {}, [], {})
             handle = agent._active_handles[jid]
             assert handle.promoted
             placeholder = agent.controller.conversation.get_messages()[-1]
@@ -1524,7 +1522,6 @@ class TestDispatchSubAgentEventDirect:
                 {},
                 [],
                 {},
-                False,
             )
             start = next(call for call in calls if call[0] == "subagent_start")
             assert start[2]["model"] == "gpt-child-actual"
@@ -1554,9 +1551,7 @@ class TestDispatchSubAgentEventDirect:
         handles = {}
         await agent.start()
         try:
-            await agent._dispatch_subagent_event(
-                evt, agent.controller, handles, [], {}, False
-            )
+            await agent._dispatch_subagent_event(evt, agent.controller, handles, [], {})
             (handle,) = handles.values()
             assert (await handle.wait()).error == "blocked"
         finally:
@@ -1915,7 +1910,7 @@ class TestMidTurnBatchDrain:
                 for m in agent.controller.conversation.get_messages()
                 if getattr(m, "role", None) == "user"
             )
-            assert "Running in background" in all_user
+            assert "running in background as job hangbg_" in all_user
             assert "another turn to act" not in all_user
             assert "controller" not in all_user
             assert "hangbg" in all_user

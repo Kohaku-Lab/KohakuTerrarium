@@ -1080,7 +1080,6 @@ async def test_background_jobs_off_starts_sub_agents_in_the_foreground(
             handles,
             order,
             {},
-            True,
         )
         assert seen == [passed]
         assert ("agent_probe" in handles) is (not background_jobs)

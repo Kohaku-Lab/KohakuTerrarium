@@ -8,6 +8,7 @@ from kohakuterrarium.core.compact.branch import (
 )
 from kohakuterrarium.core.conversation.locator import INBOUND_KIND
 from kohakuterrarium.core.conversation.slips import bind_slip, replay_slip
+from kohakuterrarium.core.jobs.ending import ending_of
 from kohakuterrarium.core.jobs.label import canonical_tool_name, make_job_label
 from kohakuterrarium.core.memory.compaction import NOTES_CHARS
 from kohakuterrarium.core.memory.model import CHANGED_EVENT, SEEN_EVENT
@@ -29,6 +30,7 @@ from kohakuterrarium.session.history.branch_paths import (  # noqa: F401 - re-ex
     resolve_branch_view_strict,
 )
 from kohakuterrarium.session.history.selection import SelectionCompatibility
+from kohakuterrarium.session.history.subagent_calls import as_function_calls
 from kohakuterrarium.session.store.events.digest import REWOUND_EVENT
 from kohakuterrarium.session.store.events.duplicates import (  # noqa: F401 - re-exported
     dedupe_adjacent_duplicate_events,
@@ -415,7 +417,7 @@ def replay_conversation(
     system prompts remain ordered, and compaction ranges become one summary.
     Unknown observability events are ignored.
     """
-    events_list = dedupe_adjacent_duplicate_events(events)
+    events_list = as_function_calls(dedupe_adjacent_duplicate_events(events))
     parent_paths = index_parent_paths(events_list)
     # Nested branch ancestry determines the live event set and the selected
     # branch projection compaction rules are validated against.
@@ -668,20 +670,7 @@ def replay_conversation(
                 )
         elif etype == "tool_result":
             job_id = evt.get("call_id", "") or evt.get("job_id", "")
-            content = evt.get("output", "") or ""
-            final_state = str(evt.get("final_state", "")).lower()
-            prefix = f"Error: {evt['error']}" if evt.get("error") else ""
-            if (
-                evt.get("cancelled")
-                or evt.get("interrupted")
-                or final_state in {"cancelled", "interrupted"}
-            ):
-                prefix = f"[Tool {job_id} cancelled]"
-            if prefix:
-                if isinstance(content, list):
-                    content = [{"type": "text", "text": prefix}, *content]
-                else:
-                    content = f"{prefix}\n{content}" if content else prefix
+            content = ending_of(str(job_id), evt).told()
             result_key = (str(job_id), evt.get("turn_index"), evt.get("branch_id"))
             provider_id = (
                 provider_ids.get(result_key)
@@ -820,9 +809,8 @@ def _inject_synthetic_announcements(
             result.append(evt)
             continue
 
-        if etype == "subagent_call":
-            # Sub-agent dispatches can interleave with calls from the same assistant
-            # message and therefore do not delimit the pending call group.
+        if etype in {"text_chunk", "subagent_call"}:
+            # Neither delimits the calls of one answer.
             result.append(evt)
             continue
 

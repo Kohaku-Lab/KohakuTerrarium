@@ -5,7 +5,6 @@ tool format, and SubAgentJob's job-status / job-result derivation from
 the underlying SubAgentResult.
 """
 
-from kohakuterrarium.core.jobs.job import JobState, JobType
 from kohakuterrarium.modules.subagent.result import (
     SUBAGENT_FRAMEWORK_HINTS,
     SubAgentJob,
@@ -13,18 +12,6 @@ from kohakuterrarium.modules.subagent.result import (
     build_subagent_framework_hints,
 )
 from kohakuterrarium.parsing.format import BRACKET_FORMAT
-
-
-class TestSubAgentResultTruncation:
-    def test_short_output_returned_whole(self):
-        result = SubAgentResult(output="short text")
-        assert result.truncated(max_chars=100) == "short text"
-
-    def test_long_output_truncated_with_note(self):
-        result = SubAgentResult(output="x" * 5000)
-        out = result.truncated(max_chars=2000)
-        assert out.startswith("x" * 2000)
-        assert "3000 more chars" in out
 
 
 class TestFrameworkHints:
@@ -65,40 +52,6 @@ class _FakeSubAgent:
     @property
     def is_running(self):
         return self._running
-
-
-class TestSubAgentJobStatus:
-    def test_done_status_when_finished_successfully(self):
-        job = SubAgentJob(_FakeSubAgent(), "j1")
-        job._result = SubAgentResult(output="line1\nline2", success=True)
-        status = job.to_job_status()
-        assert status.job_id == "j1"
-        assert status.job_type is JobType.SUBAGENT
-        assert status.state is JobState.DONE
-        # output_lines counts newlines + 1.
-        assert status.output_lines == 2
-        assert status.output_bytes == len("line1\nline2")
-
-    def test_error_status_when_failed(self):
-        job = SubAgentJob(_FakeSubAgent(), "j2")
-        job._result = SubAgentResult(success=False, error="boom")
-        status = job.to_job_status()
-        assert status.state is JobState.ERROR
-        assert status.error == "boom"
-
-    def test_cancelled_status_when_interrupted(self):
-        job = SubAgentJob(_FakeSubAgent(), "j3")
-        job._result = SubAgentResult(success=False, interrupted=True)
-        assert job.to_job_status().state is JobState.CANCELLED
-
-    def test_running_status_when_no_result_yet(self):
-        job = SubAgentJob(_FakeSubAgent(running=True), "j4")
-        # No result, sub-agent still running → RUNNING.
-        assert job.to_job_status().state is JobState.RUNNING
-
-    def test_cancelled_status_when_no_result_but_cancelled_flag(self):
-        job = SubAgentJob(_FakeSubAgent(cancelled=True), "j5")
-        assert job.to_job_status().state is JobState.CANCELLED
 
 
 class TestSubAgentJobResult:

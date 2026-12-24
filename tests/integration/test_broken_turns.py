@@ -8,6 +8,7 @@ import asyncio
 import contextlib
 import json
 import re
+import shutil
 import sys
 import time
 from contextlib import asynccontextmanager
@@ -229,6 +230,70 @@ async def test_a_session_saved_with_broken_calls_goes_on(tmp_path, version):
         ]
         assert requests[1][: len(requests[0])] == requests[0]
         assert path.read_bytes() == saved
+
+
+@pytest.mark.parametrize("background", [False, True])
+@pytest.mark.parametrize("tool_format", ["native", "bracket"])
+async def test_after_a_kill_the_model_knows_every_call_and_its_end(
+    tmp_path, tool_format, background
+):
+    """A tool and a sub-agent ended, then the process was killed in the next answer."""
+
+    @kt_tool
+    async def echo(msg: str) -> str:
+        """Say it again."""
+        return f"echo:{msg}"
+
+    config = _write_config(tmp_path, tool_format=tool_format)
+    where = "true" if background else "false"
+    first = ScriptEntry(
+        f"First.\n[/echo]\n@@msg=A\n[echo/]\nThen.\n[/helper]\n"
+        f"@@run_in_background={where}\nlook around\n[helper/]"
+    )
+    if tool_format == "native":
+        task = {"task": "look around", "run_in_background": background}
+        first = ScriptEntry("", calls=[("echo", {"msg": "A"}), ("helper", task)])
+    slow = ScriptEntry("x" * 4000, delay_per_chunk=0.05)
+    llm = ScriptedLLM([first, ScriptEntry("CHILD SAID", match="look around")])
+    llm.script += [slow, slow]
+    copy = tmp_path / "copy"
+    copy.mkdir()
+    async with Terrarium(session_dir=str(tmp_path / "sessions")) as engine:
+        creature = await engine.add_creature(config, pwd=str(tmp_path), llm=llm)
+        agent = creature.agent
+        agent.add_tool(echo)
+        agent.add_subagent(
+            SubAgentConfig(name="helper", description="Helps.", system_prompt="Help.")
+        )
+        turn = asyncio.create_task(agent.run("go", timeout=60))
+        store = agent.session_store
+
+        def ended():
+            store.flush()
+            kinds = [event["type"] for event in store.get_events("alice")]
+            return {"tool_result", "subagent_result"} <= set(kinds)
+
+        await wait_until(lambda: ended() and llm.call_count >= 3, timeout=30)
+        for part in (tmp_path / "sessions").glob("*.kohakutr*"):
+            if part.name.endswith((".lock", "-shm")):
+                continue
+            shutil.copy(part, copy / part.name)
+        agent.interrupt()
+        await turn
+
+    [saved] = copy.glob("*.kohakutr")
+    again = ScriptedLLM(["Going on."])
+    async with await Terrarium.resume(
+        str(saved), pwd=str(tmp_path), llm=again
+    ) as engine:
+        [creature] = engine.list_creatures()
+        await creature.agent.run("go on", timeout=60)
+    sent = again.call_log[-1]
+    _check_strictly(sent)
+    told = "\n".join(str(message["content"]) for message in sent)
+    calls = str([message.get("tool_calls") for message in sent])
+    assert told.count("echo:A") == 1 and told.count("CHILD SAID") == 1, sent
+    assert "look around" in (calls if tool_format == "native" else told + calls)
 
 
 class _StopsAtOpening(BasePlugin):

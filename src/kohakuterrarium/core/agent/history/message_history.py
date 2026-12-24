@@ -33,6 +33,7 @@ from kohakuterrarium.session.history.replay import (
     resolve_branch_view_strict,
     select_live_event_ids,
 )
+from kohakuterrarium.session.history.subagent_calls import as_function_calls
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.progress import work_done
 
@@ -544,6 +545,7 @@ def replay_with_settled_tools(
     resumable: bool = False,
 ) -> list[dict[str, Any]]:
     """Replay a branch, keeping completed results with their live calls."""
+    events = as_function_calls(events)
     parent_paths = index_parent_paths(events)
     live_event_ids = select_live_event_ids(
         events, branch_view=branch_view, parent_paths=parent_paths
@@ -580,6 +582,7 @@ def snapshot_needs_settled_tool_replay(
     """Whether the snapshot still lacks a completed result for a live call."""
     if not events:
         return False
+    events = as_function_calls(events)
     parent_paths = index_parent_paths(events)
     live_ids = select_live_event_ids(
         events, branch_view=branch_view, parent_paths=parent_paths
@@ -680,6 +683,7 @@ def reload_conversation_under_branch_view(
             events, branch_view=branch_view, include_metadata=True
         )
     else:
+        events = as_function_calls(events)
         live_event_ids = select_live_event_ids(events, branch_view=branch_view)
         covered_ids = compact_covered_event_ids(events, branch_view)
         replay_events = include_settled_tool_results(

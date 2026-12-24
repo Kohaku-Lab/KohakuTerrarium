@@ -6,6 +6,8 @@ from datetime import datetime
 from itertools import islice
 from typing import Any
 
+from kohakuterrarium.session.store.events.tally import event_failed
+
 OPEN_QUESTIONS = "open_questions"
 # How far back a command that proves something is looked for.
 RUNS_LOOKED_AT = 4000
@@ -55,8 +57,7 @@ class QuestionRecordsMixin:
         for event in newest:
             call = str(event.get("call_id") or "")
             if event.get("type") == "tool_result":
-                failed = bool(event.get("error") or event.get("exit_code"))
-                worked.setdefault(call, not failed)
+                worked.setdefault(call, not event_failed(event))
             elif event.get("type") == "tool_call" and call in worked:
                 args = event.get("args")
                 said = args.get("command") if isinstance(args, dict) else None

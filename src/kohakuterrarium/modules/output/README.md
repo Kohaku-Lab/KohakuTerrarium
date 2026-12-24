@@ -1,20 +1,18 @@
 # modules/output/
 
-Output module protocol, base class, and output routing state machine. Output
-modules handle the final delivery of agent output to destinations (terminal,
-TTS, TUI, API). The `OutputRouter` is a state machine that receives parse
-events from the streaming parser and routes text to the correct output module,
-suppressing tool blocks and dispatching named output targets.
+Output module protocol, base class, and routing. Output modules deliver what an
+agent says to destinations (terminal, TTS, TUI, API). The `OutputRouter` sends
+text to every output, a named block to its own output, and typed events to all.
 
 ## Files
 
 | File          | Description                                                                                                     |
 | ------------- | --------------------------------------------------------------------------------------------------------------- |
-| `__init__.py` | Re-exports protocol, base class, router, and state enum                                                         |
+| `__init__.py` | Re-exports protocol, base class, and routers                                                                    |
 | `base.py`     | `OutputModule` protocol (`write`, `write_stream`, `flush`) and `BaseOutputModule` ABC                           |
-| `router.py`   | `OutputRouter` (single-output state machine), `MultiOutputRouter`, `OutputState` enum, `CompletedOutput` record |
+| `router.py`   | `OutputRouter`, `MultiOutputRouter`, `CompletedOutput` record                                                    |
 
 ## Dependencies
 
-- `kohakuterrarium.parsing` (ParseEvent types: TextEvent, ToolCallEvent, BlockStartEvent, etc.)
+- `kohakuterrarium.parsing` (ParseEvent types: TextEvent, OutputCallEvent, AssistantImageEvent)
 - `kohakuterrarium.utils.logging`

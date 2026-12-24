@@ -11,6 +11,7 @@ from kohakuterrarium.builtins.command_words.trigger import trigger_name
 from kohakuterrarium.builtins.command_words.turn_error import (
     said_error,
     said_service_error,
+    said_subagent_error,
 )
 from kohakuterrarium.builtins.kt_ui.inline_text import inline_ui_text
 from kohakuterrarium.builtins.tui.tool_args import (
@@ -26,6 +27,7 @@ from kohakuterrarium.builtins.tui.widgets import (
     UserMessage,
 )
 from kohakuterrarium.core.compact.shown import signed_summary, skipped_words
+from kohakuterrarium.core.jobs.ending import ending_of
 from kohakuterrarium.llm.message import content_display_text
 from kohakuterrarium.session.file_note import file_note_text
 from kohakuterrarium.session.history.inbound import as_shown
@@ -204,22 +206,21 @@ def _build_turn_widgets(
         elif step_type == "tool_result":
             call_id = data.get("call_id", "")
             name = pending_tools.pop(call_id, _clean_name(data.get("name", "tool")))
-            error = data.get("error")
-            output = data.get("output", "")
-            if output.strip() in ("OK", ""):
-                output = ""
+            ending = ending_of(call_id, data)
+            output = "" if ending.text.strip() == "OK" else ending.text
 
             if current_subagent:
                 current_subagent.update_tool_line(
-                    name, done=not error, error=bool(error)
+                    name, done=ending.ok, error=not ending.ok
                 )
             else:
                 matched = _find_matching_block(widgets, name, call_id)
                 if matched is not None:
-                    if error:
-                        matched.mark_error(said_service_error(str(error), name))
-                    else:
+                    if ending.ok:
                         matched.mark_done(output)
+                    else:
+                        said = said_service_error(ending.error, name)
+                        matched.mark_error(said, output)
 
         elif step_type == "subagent_call":
             # Finalize any leftover sub-agent tools from previous sub-agent
@@ -240,14 +241,17 @@ def _build_turn_widgets(
                 for tn in list(sa_pending_tools):
                     current_subagent.update_tool_line(tn, done=True)
                 sa_pending_tools.clear()
-            if current_subagent:
+            ending = ending_of("", data)
+            if current_subagent and not ending.ok:
+                current_subagent.mark_error(said_subagent_error(ending.error))
+            elif current_subagent:
                 current_subagent.mark_done(
-                    output=data.get("output", ""),
+                    output=ending.text,
                     tools_used=data.get("tools_used"),
                     turns=data.get("turns", 0),
                     duration=data.get("duration", 0),
                 )
-                current_subagent = None
+            current_subagent = None
 
         elif step_type == "subagent_tool":
             tool_name = data.get("tool_name", "")

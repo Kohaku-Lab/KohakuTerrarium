@@ -1,16 +1,17 @@
 import time
+from dataclasses import replace
 from typing import Any
 
+from kohakuterrarium.core.agent.tools.metrics import emit_completion_metrics
 from kohakuterrarium.core.controller.controller import Controller
 from kohakuterrarium.core.event_inbox import EventEnvelope
 from kohakuterrarium.core.events import TriggerEvent
 from kohakuterrarium.core.pending_input import stamp_pending_id
-from kohakuterrarium.core.jobs.job import FINAL_STATE_LABELS, failed_final_state
+from kohakuterrarium.core.jobs.ending import Ending, ending_of, goes_on, run_of
+from kohakuterrarium.core.jobs.job import JobStatus, JobType
 from kohakuterrarium.core.jobs.label import make_job_label
 from kohakuterrarium.core.token_ledger import ledger_for
-from kohakuterrarium.core.tools.output import render_content_text
-from kohakuterrarium.llm.cost import add_cost, cost_fields
-from kohakuterrarium.llm.message import content_parts_to_dicts
+from kohakuterrarium.llm.cost import add_cost
 from kohakuterrarium.parsing import (
     CommandResultEvent,
     SubAgentCallEvent,
@@ -19,15 +20,6 @@ from kohakuterrarium.parsing import (
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
-
-
-_make_job_label = make_job_label
-
-
-def _kept_change(result_metadata: Any) -> dict[str, Any]:
-    """The lines a tool changed in a file, also when it failed in part."""
-    change = isinstance(result_metadata, dict) and result_metadata.get("change")
-    return {"change": change} if change else {}
 
 
 class AgentRuntimeToolsMixin:
@@ -64,7 +56,7 @@ class AgentRuntimeToolsMixin:
         tool_call_id: str | None = None,
     ) -> None:
         """Notify output of a tool start with a human-readable preview."""
-        _, label = _make_job_label(job_id)
+        _, label = make_job_label(job_id)
         full_args, arg_parts = {}, []
         for k, v in (parse_event.args or {}).items():
             if k.startswith("_"):
@@ -156,8 +148,7 @@ class AgentRuntimeToolsMixin:
             meta.setdefault("stop_asked_at", time.monotonic())
 
     def _reset_output_state(self) -> None:
-        """Reset output router and default output for a new iteration."""
-        self.output_router.reset()
+        """Have the default output begin a new iteration."""
         if hasattr(self.output_router.default_output, "reset"):
             self.output_router.default_output.reset()
 
@@ -213,115 +204,55 @@ class AgentRuntimeToolsMixin:
         else:
             self._job_spawn_turn.pop(job_id, None)
 
+    def _job_status(self, job_id: str) -> JobStatus | None:
+        """What is known of a tool or sub-agent that was started."""
+        return self.executor.job_store.get_status(
+            job_id
+        ) or self.subagent_manager.get_status(job_id)
+
+    def _called_name(self, job_id: str) -> str:
+        """The function that the model called for a job."""
+        status = self._job_status(job_id)
+        return status.type_name if status else make_job_label(job_id)[0]
+
+    def _goes_on(self, job_id: str) -> str:
+        """What the model is told of a call that its turn no longer waits for."""
+        return goes_on(
+            self._called_name(job_id),
+            job_id,
+            self.executor.background_note(job_id),
+            waits=self.executor.waits_for_user(job_id),
+        )
+
+    def _tell_ended(self, ending: Ending) -> None:
+        """Tell plugins, limits, outputs, the session log and the counters of an end."""
+        job_id = ending.job_id
+        status = self._job_status(job_id)
+        name = self._called_name(job_id)
+        subagent = job_id.startswith("agent_")
+        if status is not None:
+            subagent = status.job_type is JobType.SUBAGENT
+        kept = (self.subagent_manager if subagent else self.executor).get_result(job_id)
+        self._end_call(ending)
+        if (checker := getattr(self, "_termination_checker", None)) is not None:
+            checker.record_tool_result(kept or ending)
+        if subagent:
+            run = ending.run or run_of(kept) or {}
+            ending = replace(
+                ending, run={**run, "subagent": run.get("subagent") or name}
+            )
+        kind, line, data = ending.activity(subagent)
+        self.output_router.notify_activity(kind, line, metadata=data)
+        spent_ms = status.duration * 1000 if status is not None else 0.0
+        emit_completion_metrics(subagent, name, ending.state, spent_ms)
+
     def _on_bg_complete(self, event: TriggerEvent) -> None:
         """Handle background tool/sub-agent completion."""
         job_id = getattr(event, "job_id", "")
         cleared = job_id in getattr(self, "_cleared_job_ids", set())
         if not self._running and not cleared:
             return
-        self._end_call(job_id, event)
-        is_subagent = job_id.startswith("agent_")
-        context = event.context or {}
-        error = context.get("error")
-        exit_code = context.get("exit_code")
-        try:
-            failed_exit = exit_code is not None and int(exit_code) != 0
-        except (TypeError, ValueError):
-            failed_exit = False
-        if failed_exit and not error:
-            error = f"Tool exited with code {exit_code}"
-        content = render_content_text(event.content)
-        structured_result = (
-            content_parts_to_dicts(event.content)
-            if isinstance(event.content, list)
-            else content
-        )
-        _, label = _make_job_label(job_id)
-        activity_done, activity_error = (
-            ("subagent_done", "subagent_error")
-            if is_subagent
-            else ("tool_done", "tool_error")
-        )
-        sa_meta = event.context.get("subagent_metadata", {}) if event.context else {}
-        tools_used = sa_meta.get("tools_used", [])
-
-        if error:
-            interrupted = (
-                bool(event.context.get("interrupted")) if event.context else False
-            )
-            cancelled = bool(event.context.get("cancelled")) if event.context else False
-            final_state = failed_final_state(
-                interrupted, cancelled, context.get("result_metadata")
-            )
-            self.output_router.notify_activity(
-                activity_error,
-                f"[{label}] {FINAL_STATE_LABELS[final_state]}{error}",
-                metadata={
-                    "job_id": job_id,
-                    "subagent": sa_meta.get("subagent", ""),
-                    "llm_name": sa_meta.get("llm_name", ""),
-                    "model": sa_meta.get("model", ""),
-                    "error": error,
-                    "exit_code": exit_code,
-                    "interrupted": interrupted,
-                    "cancelled": cancelled,
-                    "final_state": final_state,
-                    "result": content if is_subagent else structured_result,
-                    **_kept_change(context.get("result_metadata")),
-                    "tools_used": tools_used,
-                    "turns": sa_meta.get("turns", 0),
-                    "duration": sa_meta.get("duration", 0),
-                    "total_tokens": sa_meta.get("total_tokens", 0),
-                    "prompt_tokens": sa_meta.get("prompt_tokens", 0),
-                    "completion_tokens": sa_meta.get("completion_tokens", 0),
-                    "cached_tokens": sa_meta.get("cached_tokens", 0),
-                    **cost_fields(sa_meta),
-                },
-            )
-        elif is_subagent:
-            tools_summary = ", ".join(tools_used[:10]) if tools_used else "none"
-            self.output_router.notify_activity(
-                activity_done,
-                f"[{label}] tools: {tools_summary}",
-                metadata={
-                    "job_id": job_id,
-                    "subagent": sa_meta.get("subagent", ""),
-                    "llm_name": sa_meta.get("llm_name", ""),
-                    "model": sa_meta.get("model", ""),
-                    "tools_used": tools_used,
-                    "result": content,
-                    "turns": sa_meta.get("turns", 0),
-                    "duration": sa_meta.get("duration", 0),
-                    "total_tokens": sa_meta.get("total_tokens", 0),
-                    "prompt_tokens": sa_meta.get("prompt_tokens", 0),
-                    "completion_tokens": sa_meta.get("completion_tokens", 0),
-                    "cached_tokens": sa_meta.get("cached_tokens", 0),
-                    **cost_fields(sa_meta),
-                },
-            )
-        else:
-            result_metadata = context.get("result_metadata", {})
-            metadata = {
-                "job_id": job_id,
-                "result": structured_result,
-                "output": event.content,
-                "output_preview": content[:5000],
-                "exit_code": exit_code,
-                **_kept_change(result_metadata),
-            }
-            if isinstance(result_metadata, dict):
-                canvas_preview = result_metadata.get("canvas_preview")
-                if canvas_preview:
-                    metadata["canvas_preview"] = canvas_preview
-                session_metadata = result_metadata.get("session_metadata")
-                if isinstance(session_metadata, dict):
-                    metadata["tool_metadata"] = dict(session_metadata)
-            self.output_router.notify_activity(
-                activity_done,
-                f"[{label}] DONE",
-                metadata=metadata,
-            )
-
+        self._tell_ended(ending_of(job_id, event))
         logger.info("Background job completed", job_id=job_id)
         # Stamp the spawn turn BEFORE the tracking pops: a notification
         # queued after its job finished (and after the spawn entry is gone)

@@ -4,8 +4,7 @@ import asyncio
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
-from kohakuterrarium.core.constants import TOOL_OUTPUT_PREVIEW_CHARS
-from kohakuterrarium.core.jobs.job import JobResult, JobState, JobStatus, JobType
+from kohakuterrarium.core.jobs.job import JobResult
 from kohakuterrarium.parsing.format import (
     BRACKET_FORMAT,
     ToolCallFormat,
@@ -82,12 +81,6 @@ class SubAgentResult:
     cost: dict[str, float] = field(default_factory=dict)
     metadata: dict[str, Any] = field(default_factory=dict)
 
-    def truncated(self, max_chars: int = 2000) -> str:
-        """Get truncated output with note if truncated."""
-        if len(self.output) <= max_chars:
-            return self.output
-        return f"{self.output[:max_chars]}\n... ({len(self.output) - max_chars} more chars)"
-
 
 class SubAgentJob:
     """Adapt a sub-agent run to the shared background-job model."""
@@ -102,32 +95,6 @@ class SubAgentJob:
         """Run the sub-agent and return result."""
         self._result = await self.subagent.run(task)
         return self._result
-
-    def to_job_status(self) -> JobStatus:
-        """Create job status for this sub-agent run."""
-        if self._result and (self._result.interrupted or self._result.cancelled):
-            state = JobState.CANCELLED
-        elif self._result and not self._result.success:
-            state = JobState.ERROR
-        elif not self._result and self.subagent._cancelled:
-            state = JobState.CANCELLED
-        elif self.subagent.is_running:
-            state = JobState.RUNNING
-        else:
-            state = JobState.DONE
-
-        return JobStatus(
-            job_id=self.job_id,
-            job_type=JobType.SUBAGENT,
-            type_name=self.subagent.config.name,
-            state=state,
-            output_lines=self._result.output.count("\n") + 1 if self._result else 0,
-            output_bytes=len(self._result.output) if self._result else 0,
-            preview=(
-                self._result.output[:TOOL_OUTPUT_PREVIEW_CHARS] if self._result else ""
-            ),
-            error=self._result.error if self._result else None,
-        )
 
     def to_job_result(self) -> JobResult | None:
         """Convert to JobResult for compatibility."""

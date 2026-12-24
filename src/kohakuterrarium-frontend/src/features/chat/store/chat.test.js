@@ -1966,6 +1966,13 @@ describe("chat store — interrupted task handling", () => {
     expect(live.status).toBe("error")
     expect(live.result).toEqual(shown)
 
+    if (typeof output === "string") {
+      const other = { ...activity, job_id: "job_2", result: undefined, output }
+      chat._handleActivity("main", other)
+      const plain = chat._findToolPart("main", chat.messagesByTab.main, "bash", "job_2")
+      expect(plain.result).toEqual(shown)
+    }
+
     const start = { type: "processing_start" }
     const call = { type: "tool_call", name: "bash", call_id: "job_1", args: {} }
     const saved = { type: "tool_result", name: "bash", call_id: "job_1", error: "exit 2", output }

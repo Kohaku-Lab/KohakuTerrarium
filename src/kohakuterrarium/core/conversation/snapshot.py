@@ -14,6 +14,7 @@ from kohakuterrarium.session.history.replay import (
     compact_covered_event_ids,
     select_live_event_ids,
 )
+from kohakuterrarium.session.history.subagent_calls import as_function_calls
 from kohakuterrarium.session.store.events.digest import STUB_FLAG
 from kohakuterrarium.session.store.records.snapshot import load_records
 
@@ -342,6 +343,7 @@ def replay_context(
     parent_paths: dict[int, tuple[tuple[int, int], ...]] | None = None,
 ) -> list[dict]:
     """Replay the selected branches after ``cutoff``, with calls whose results came later."""
+    events = as_function_calls(events)
     live_ids = select_live_event_ids(
         events, branch_view=selected, parent_paths=parent_paths
     )
@@ -773,6 +775,7 @@ def prepare_snapshot(
         records = load_records(store, namespace)
     if not records:
         return None
+    events = as_function_calls(events)
     # Every recorded turn counts: trigger- and background-opened turns have no
     # user_message yet still sit on a checkpoint's branch path.
     raw_pairs = {

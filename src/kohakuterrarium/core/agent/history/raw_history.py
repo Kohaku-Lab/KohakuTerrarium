@@ -31,6 +31,7 @@ from kohakuterrarium.session.history.replay import (
     normalize_tool_call_events,
     replay_conversation,
 )
+from kohakuterrarium.session.history.subagent_calls import as_function_calls
 from kohakuterrarium.session.history.raw import (
     RawHistoryPrefix,
     UserMessageSelector,
@@ -291,6 +292,7 @@ def prepare_raw_prefix_for_target(
     # restore stream order so replay sees a monotonic event stream (its
     # pending-summary flush/drop logic assumes one).
     raw_events.sort(key=lambda evt: evt.get("event_id", 0))
+    raw_events = as_function_calls(raw_events)
     prepared = prepare_snapshot(
         agent.session_store,
         agent.config.name,

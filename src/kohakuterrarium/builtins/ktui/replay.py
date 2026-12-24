@@ -39,6 +39,7 @@ from kohakuterrarium.builtins.ktui.ui.tool_widgets import RENDERER
 from kohakuterrarium.builtins.ktui.view_inbound import inbound_of
 from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.core.compact.shown import COMPACTION_ENDS, shown_summary
+from kohakuterrarium.core.jobs.ending import ending_of
 from kohakuterrarium.llm.message import content_display_text
 from kohakuterrarium.session.history.inbound import as_shown
 from kohakuterrarium.session.file_note import ANSWERING
@@ -233,25 +234,16 @@ class _Replay:
                 name, detail, args = self.calls.pop(
                     call_id, (str(data.get("name", "")), "", None)
                 )
-                error = data.get("error")
-                exit_code = data.get("exit_code", 0)
+                ending = ending_of(call_id, data)
                 raw = data.get("output", "") or ""
                 # a tool that returned parts (pictures, files) keeps them as a list
                 parts = raw if isinstance(raw, list) else data.get("result")
                 output = (
                     content_display_text(raw) if isinstance(raw, list) else str(raw)
                 )
-                failed = error or exit_code not in (0, None)
-                message = (
-                    str(error or output or say("exit {code}", code=exit_code))
-                    if failed
-                    else ""
-                )
                 view.render("tool_start", call_id, name, detail, False)
-                ended = str(data.get("final_state") or "")
-                view.render(
-                    "tool_end", call_id, name, output, message, 0.0, args, ended
-                )
+                ended = (name, output, ending.error, 0.0, args, ending.state)
+                view.render("tool_end", call_id, *ended)
                 for media, url, label in media_of(parts):
                     if media == "image":
                         view.render("image", url, label)
@@ -273,7 +265,7 @@ class _Replay:
                     self.subagents.pop(job_id, ("", ""))[1],
                     False,
                 )
-                error = said_subagent_error(str(data.get("error") or ""))
+                error = said_subagent_error(ending_of(job_id, data).error)
                 view.render(
                     "subagent_end",
                     job_id,

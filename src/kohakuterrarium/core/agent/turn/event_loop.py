@@ -19,7 +19,7 @@ from kohakuterrarium.core.agent.turn.pictures import keep_waiting_pictures
 from kohakuterrarium.core.agent.turn.startup_output import StartupOutput, output_turn
 from kohakuterrarium.core.asyncio_compat import cancellation_requested
 from kohakuterrarium.core.controller.context import declare_message_origin
-from kohakuterrarium.core.agent.tools.runtime_tools import _make_job_label
+from kohakuterrarium.core.jobs.label import make_job_label
 from kohakuterrarium.core.event_inbox import (
     EventEnvelope,
     EventInbox,
@@ -544,7 +544,7 @@ class AgentEventLoopMixin:
                 if evt.type == "subagent_output" or job_id.startswith("agent_")
                 else "tool"
             )
-            _, label = _make_job_label(job_id)
+            _, label = make_job_label(job_id)
             jobs.append({"job_id": job_id, "kind": kind, "label": label})
             labels.append(label)
             kinds.add(kind)

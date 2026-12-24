@@ -96,8 +96,8 @@ class AppOutputMixin:
             self.committer.block_renderable(committed)
         self._invalidate()
 
-    def on_tool_error(self, job_id: str, error: str = "") -> None:
-        committed = self.live_region.update_tool_error(job_id, error)
+    def on_tool_error(self, job_id: str, error: str = "", output: str = "") -> None:
+        committed = self.live_region.update_tool_error(job_id, error, output)
         if committed is not None:
             self.committer.block_renderable(committed)
         self._invalidate()
