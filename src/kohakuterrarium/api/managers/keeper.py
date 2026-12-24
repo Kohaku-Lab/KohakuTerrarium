@@ -179,22 +179,31 @@ class Keeper:
     def _account(self, user: User | None, service: Any) -> dict[str, Any]:
         """What the operations have to know of an account."""
         if user is None:
+            facts = server_facts(self._app, None, service)
             return {
                 "session_dir": str(self._folder(None)),
                 "folders": None,
-                "server": server_facts(self._app, None, service),
+                "server": facts,
+                "own_server": self._own_server(facts),
             }
         with connection() as conn:
             now = get_user_by_id(conn, user.id)
         paths = self._paths_now(now)
+        facts = server_facts(self._app, now, service)
         return {
-            "server": server_facts(self._app, now, service),
+            "server": facts,
+            "own_server": self._own_server(facts),
             "session_dir": str(self._folder(user)),
             "owner": str(user.id),
             "user_id": user.id,
             "folder": str(account_folder(user.id) or ""),
             "folders": None if paths.everything else paths.scope.given,
         }
+
+    def _own_server(self, facts: dict[str, Any]) -> dict[str, Any] | None:
+        """How the server was started, for an account that sees the settings of the KT."""
+        server = getattr(self._app.state, "at_login", None)
+        return server.given if server is not None and facts["runs_host"] else None
 
     def _paths_now(self, user: User | None) -> HostPaths:
         """What an account may name at present; its administrator can change it."""

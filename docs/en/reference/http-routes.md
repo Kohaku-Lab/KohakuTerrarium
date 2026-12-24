@@ -534,6 +534,8 @@ server shows the types.
 
 | Route | Purpose | Takes |
 |---|---|---|
+| `GET /api/app/at-login` | Whether it can start at login, whether it does, and whether the caller may switch it. |  |
+| `PUT /api/app/at-login` | Switch it; the server itself runs on. | `{on*}` |
 | `POST /api/app/check` | Probe what would be installed without doing it. |  |
 | `POST /api/app/feeds/probe` | Fetch the channel manifest and list compatible releases newest first. |  |
 | `POST /api/app/open-session` | Make a `.kohakutr` file of the server's machine available as a saved session. | `?wait, operation` `{path*}` |

@@ -766,7 +766,7 @@ kt serve at-login [on | off | status] [start 的旗标]
 ```
 
 旗标和 `start` 相同，但没有 `--dev`、`--foreground` 与 `--lab-token`。`on` 会记住它们，以及说明 KT 的文件在哪里、谁能连进来的 `KT_*` 变量。不加字时说明目前的状态。
-它只属于这位用户，不需要管理员权限：在 Windows 是启动应用，在 macOS 是 launch agent，
+它只属于这位用户，不需要管理员权限：在 Windows 是名为 **KohakuTerrarium** 的启动应用，在 macOS 是 launch agent，
 在 Linux 是用户的 systemd unit。崩溃后服务器会再次启动；`kt serve stop` 之后则停到下次登录。
 
 #### `kt serve logs`

@@ -21,7 +21,7 @@ vi.mock("@/platform/api/api", () => {
     setDefaultModel: vi.fn(),
   }
   const configAPI = { getModels: vi.fn() }
-  return { configAPI, settingsAPI }
+  return { default: { get: vi.fn().mockResolvedValue({}) }, configAPI, settingsAPI }
 })
 
 const { requestAttentionAudioUnlock, requestNotificationPermission } = vi.hoisted(() => ({
