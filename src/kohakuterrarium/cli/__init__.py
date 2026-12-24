@@ -6,6 +6,7 @@ import sys
 
 from kohakuterrarium.cli.commands import COMMANDS, build_parser
 from kohakuterrarium.cli.words import say
+from kohakuterrarium.utils.console import is_terminal
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.fd_limit import raise_fd_limit
 from kohakuterrarium.utils.interpreter import executable_is_stub
@@ -33,7 +34,7 @@ guest_side = deferred("kohakuterrarium.link.client:main")
 
 def _opened_as_app() -> bool:
     """Whether the packaged application was opened by its icon, not in a terminal."""
-    return executable_is_stub() and not (sys.stdin and sys.stdin.isatty())
+    return executable_is_stub() and not is_terminal(sys.stdin)
 
 
 def _show_version(verbose: bool) -> int:
