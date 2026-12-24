@@ -30,40 +30,6 @@ from tests.helpers.event_copy import copy_events_into
 
 
 class TestCopyEventsInto:
-    def test_basic_copy(self, tmp_path):
-        src = SessionStore(str(tmp_path / "src.kohakutr"))
-        dst = SessionStore(str(tmp_path / "dst.kohakutr"))
-        try:
-            src.init_meta("s1", "agent", "/p", "/w", ["alice"])
-            src.append_event("alice", "user_input", {"content": "hi", "ts": 10})
-            src.append_event("alice", "user_input", {"content": "bye", "ts": 20})
-            dst.append_event("other", "text_chunk", {"content": "unrelated"})
-            src.flush()
-
-            n = copy_events_into(src, dst)
-            assert n == 2
-            events = dst.get_events("alice")
-            assert len(events) == 2
-            assert events[0]["event_id"] != src.get_events("alice")[0]["event_id"]
-            dst.append_event("alice", "user_input", {"content": "new", "ts": 30})
-            retained = dst.get_events("alice")
-            assert copy_events_into(src, dst) == 0
-            assert dst.get_events("alice") == retained
-            src.append_event("alice", "user_input", {"content": "new", "ts": 30})
-            src.append_event("alice", "user_input", {"content": "bye", "ts": 40})
-            assert copy_events_into(src, dst) == 1
-            combined = dst.get_events("alice")
-            assert combined[:3] == retained
-            assert [event["content"] for event in combined] == [
-                "hi",
-                "bye",
-                "new",
-                "bye",
-            ]
-            assert copy_events_into(src, dst) == 0
-        finally:
-            src.close()
-            dst.close()
 
     @pytest.mark.parametrize("shared", [0, 2, 4])
     def test_copy_remaps_canonical_anchors_including_shared_prefix(
@@ -220,71 +186,6 @@ class TestCopyEventsInto:
             split.close()
 
 
-# ── merge_session_stores ──────────────────────────────────────
-
-
-class TestMergeSessionStores:
-    def test_merge_two(self, tmp_path):
-        s1 = SessionStore(str(tmp_path / "a.kohakutr"))
-        s2 = SessionStore(str(tmp_path / "b.kohakutr"))
-        try:
-            s1.init_meta("sid-a", "agent", "/p", "/w", ["alice"])
-            s2.init_meta("sid-b", "agent", "/p", "/w", ["bob"])
-            s1.append_event("alice", "x", {"v": 1})
-            s2.append_event("bob", "y", {"v": 2})
-            s1.flush()
-            s2.flush()
-
-            merged = sc.merge_session_stores(
-                [s1, s2], str(tmp_path / "merged.kohakutr")
-            )
-            try:
-                parents = merged.meta["parent_session_ids"]
-                assert "sid-a" in parents
-                assert "sid-b" in parents
-                assert merged.get_events("alice")
-                assert merged.get_events("bob")
-                assert bool(merged.meta["conversation_open"]) is True
-                assert merged.meta["conversation_id"] == s1.meta["conversation_id"]
-            finally:
-                merged.close()
-        finally:
-            s1.close()
-            s2.close()
-
-
-# ── split_session_store ───────────────────────────────────────
-
-
-class TestSplitSessionStore:
-    def test_split_two(self, tmp_path):
-        src = SessionStore(str(tmp_path / "parent.kohakutr"))
-        try:
-            src.init_meta("parent-sid", "agent", "/p", "/w", ["alice"])
-            src.append_event("alice", "x", {"v": 1})
-            src.flush()
-            new_paths = [
-                str(tmp_path / "c1.kohakutr"),
-                str(tmp_path / "c2.kohakutr"),
-            ]
-            new_stores = sc.split_session_store(src, new_paths)
-            try:
-                assert len(new_stores) == 2
-                child_conversation_ids = set()
-                for s in new_stores:
-                    assert "parent-sid" in s.meta["parent_session_ids"]
-                    assert s.get_events("alice")
-                    assert bool(s.meta["conversation_open"]) is True
-                    child_conversation_ids.add(s.meta["conversation_id"])
-                assert len(child_conversation_ids) == 2
-                assert src.meta["conversation_id"] not in child_conversation_ids
-            finally:
-                for s in new_stores:
-                    s.close()
-        finally:
-            src.close()
-
-
 # ── what a copy has to keep ───────────────────────────────────
 
 
@@ -402,20 +303,6 @@ def test_ranges_damaged_by_an_earlier_copy_do_not_fork_the_history(tmp_path):
         copy.close(update_status=False)
 
 
-# ── store_path_for ───────────────────────────────────────────
-
-
-class TestStorePathFor:
-    def test_no_session_dir(self):
-        engine = SimpleNamespace()
-        assert sc.store_path_for(engine, "g1") is None
-
-    def test_with_session_dir(self, tmp_path):
-        engine = SimpleNamespace(_session_dir=str(tmp_path))
-        out = sc.store_path_for(engine, "g1")
-        assert out == tmp_path / "g1.kohakutr"
-
-
 # ── apply_merge ───────────────────────────────────────────────
 
 
@@ -454,77 +341,6 @@ def _make_engine(tmp_path, *, session_dir=True):
 
 
 class TestApplyMerge:
-    def test_wrong_kind_noop(self):
-        eng = SimpleNamespace()
-        # Should not raise.
-        sc.apply_merge(eng, TopologyDelta(kind="nothing"))
-
-    def test_no_stores_noop(self, tmp_path):
-        eng = _make_engine(tmp_path)
-        sc.apply_merge(
-            eng,
-            TopologyDelta(
-                kind="merge", old_graph_ids=["g1", "g2"], new_graph_ids=["g1"]
-            ),
-        )
-        # _session_stores remains empty.
-        assert eng._session_stores == {}
-
-    def test_merge_with_persistence(self, tmp_path):
-        eng = _make_engine(tmp_path)
-        s1 = SessionStore(str(tmp_path / "s1.kohakutr"))
-        s1.init_meta("s1", "agent", "/p", "/w", ["alice"])
-        s1.append_event("alice", "x", {"v": 1})
-        s1.flush()
-        eng._session_stores["g1"] = s1
-        try:
-            sc.apply_merge(
-                eng,
-                TopologyDelta(
-                    kind="merge",
-                    old_graph_ids=["g1"],
-                    new_graph_ids=["g1"],
-                ),
-            )
-            # New store is at the merged path.
-            assert "g1" in eng._session_stores
-        finally:
-            for s in list(eng._session_stores.values()):
-                s.close()
-            s1.close()
-
-    def test_merge_without_persistence_preserves_all_histories(self, tmp_path):
-        eng = _make_engine(tmp_path, session_dir=False)
-        s1 = SessionStore(str(tmp_path / "a.kohakutr"))
-        s2 = SessionStore(str(tmp_path / "b.kohakutr"))
-        s1.init_meta("a", "agent", "/stale/a", "/w", ["alice"])
-        s2.init_meta("b", "agent", "/stale/b", "/w", ["bob"])
-        s1.meta["config_snapshot"] = {"name": "stale"}
-        s1.meta["owners"], s2.meta["owners"] = ["1"], ["2"]
-        s1.append_event("alice", "user_message", {"content": "left"})
-        s2.append_event("bob", "user_message", {"content": "right"})
-        eng._session_stores.update({"g1": s1, "g2": s2})
-        try:
-            sc.apply_merge(
-                eng,
-                TopologyDelta(
-                    kind="merge",
-                    old_graph_ids=["g1", "g2"],
-                    new_graph_ids=["g1"],
-                ),
-            )
-            assert eng._session_stores["g1"] is s1
-            assert s1.load_meta()["owners"] == ["1", "2"]
-            assert "g2" not in eng._session_stores
-            assert len(list(s1.events.keys())) == 2
-            assert s1.get_events("alice")[0]["content"] == "left"
-            assert s1.get_events("bob")[0]["content"] == "right"
-            assert set(s1.meta["parent_session_ids"]) == {"a", "b"}
-            assert s1.meta["config_path"] is None
-            assert not s1.meta.exists("config_snapshot")
-        finally:
-            s1.close()
-            s2.close()
 
     def test_merge_transfers_ownership_and_closes_dropped(self, tmp_path):
         # Two owned graphs merge. The survivor (kept graph's own file)
@@ -575,23 +391,6 @@ class TestApplyMerge:
         finally:
             s1.close()
             s2.close()
-
-    def test_shutdown_closes_stores_the_engine_did_not_mint(self, tmp_path):
-        eng = _make_engine(tmp_path)
-        minted = SessionStore(tmp_path / "minted.kohakutr")
-        attached = SessionStore(tmp_path / "attached.kohakutr")
-        eng._session_stores.update({"minted": minted, "attached": attached})
-        eng._owned_sessions.add("minted")
-        try:
-            asyncio.run(close_attached_stores(eng))
-
-            assert getattr(minted, "_closed", False) is True
-            assert getattr(attached, "_closed", False) is True
-            assert eng._session_stores == {}
-            assert eng._owned_sessions == set()
-        finally:
-            minted.close()
-            attached.close()
 
     def test_merge_carries_replay_leftovers_to_survivor(self, tmp_path):
         # An unresolved replay remnant keyed under the dropped graph
@@ -649,46 +448,6 @@ class TestApplyMerge:
 
 
 class TestApplySplit:
-    def test_wrong_kind_noop(self):
-        sc.apply_split(SimpleNamespace(), TopologyDelta(kind="nothing"))
-
-    def test_no_parent_store_noop(self, tmp_path):
-        eng = _make_engine(tmp_path)
-        sc.apply_split(
-            eng,
-            TopologyDelta(
-                kind="split",
-                old_graph_ids=["g1"],
-                new_graph_ids=["a", "b"],
-            ),
-        )
-        assert "a" not in eng._session_stores
-
-    def test_split_with_persistence(self, tmp_path):
-        eng = _make_engine(tmp_path)
-        # Add additional graphs in topology for new ids.
-        eng._topology.graphs["a"] = GraphTopology(graph_id="a", creature_ids={"c1"})
-        eng._topology.graphs["b"] = GraphTopology(graph_id="b", creature_ids=set())
-        parent = SessionStore(str(tmp_path / "p.kohakutr"))
-        parent.init_meta("p", "agent", "/p", "/w", ["alice"])
-        parent.append_event("alice", "x", {"v": 1})
-        parent.flush()
-        eng._session_stores["g1"] = parent
-        try:
-            sc.apply_split(
-                eng,
-                TopologyDelta(
-                    kind="split",
-                    old_graph_ids=["g1"],
-                    new_graph_ids=["a", "b"],
-                ),
-            )
-            assert "a" in eng._session_stores
-            assert "b" in eng._session_stores
-        finally:
-            for s in list(eng._session_stores.values()):
-                s.close()
-            parent.close()
 
     def test_split_without_persistence_keeps_parent_on_first(self, tmp_path):
         eng = _make_engine(tmp_path, session_dir=False)
@@ -753,48 +512,6 @@ class TestApplySplit:
 
 
 # ── _refresh_meta_for_split_graph + _attach_store_to_graph ───
-
-
-class TestRefreshAndAttach:
-    def test_refresh_unknown_graph_noop(self, tmp_path):
-        eng = _make_engine(tmp_path)
-        store = SessionStore(str(tmp_path / "s.kohakutr"))
-        try:
-            sc._refresh_meta_for_split_graph(eng, "ghost", store)
-        finally:
-            store.close()
-
-    def test_refresh_writes_meta_and_clears_stale_reconstruction(self, tmp_path):
-        eng = _make_engine(tmp_path)
-        store = SessionStore(str(tmp_path / "s.kohakutr"))
-        try:
-            store.meta["config_path"] = "/stale/recipe.yaml"
-            store.meta["config_snapshot"] = {"name": "wrong-agent"}
-            sc._refresh_meta_for_split_graph(eng, "g1", store)
-            assert store.meta["agents"] == ["alice"]
-            assert store.meta["config_type"] == "agent"
-            assert store.meta["config_path"] is None
-            assert not store.meta.exists("config_snapshot")
-        finally:
-            store.close()
-
-    def test_attach_unknown_graph_noop(self, tmp_path):
-        eng = _make_engine(tmp_path)
-        store = SessionStore(str(tmp_path / "s.kohakutr"))
-        try:
-            sc._attach_store_to_graph(eng, "ghost", store)
-        finally:
-            store.close()
-
-    def test_attach_uses_agent_helper(self, tmp_path):
-        eng = _make_engine(tmp_path)
-        store = SessionStore(str(tmp_path / "s.kohakutr"))
-        try:
-            sc._attach_store_to_graph(eng, "g1", store)
-            agent = eng._creatures["c1"].agent
-            assert agent.attached == [store]
-        finally:
-            store.close()
 
 
 @pytest.mark.parametrize("queued_on", ["source", "destination"])

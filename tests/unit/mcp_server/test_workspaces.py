@@ -148,6 +148,26 @@ async def test_shutdown_cancels_pending_first_load(
             )
 
 
+async def test_a_call_that_arrives_after_its_client_was_removed_starts_nothing(
+    tmp_path, registry
+):
+    """It was let in just before; nobody would ever end what it starts."""
+    registry.add("project", tmp_path)
+    async with WorkspacePool(GlobalToolsConfig(), registry) as pool:
+
+        async def writes(caller):
+            async with pool.use("project", caller) as runtime:
+                args = {"path": f"{caller}.txt", "content": "here"}
+                return await runtime.call("write", args, caller=caller)
+
+        calls = [asyncio.create_task(writes(who)) for who in ("goes", "stays")]
+        await pool.end_caller("goes")
+        with pytest.raises(ValueError, match="removed"):
+            await calls[0]
+        assert (await calls[1]).success
+        assert not (tmp_path / "goes.txt").exists()
+
+
 async def test_missing_directory_is_local_failure_and_registration_is_dynamic(
     tmp_path, registry
 ):

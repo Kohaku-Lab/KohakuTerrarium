@@ -1,8 +1,10 @@
 """What the plugin of a Gem works with: its words, its list, and the whole KT."""
 
 from functools import partial
+from pathlib import Path
 from typing import Any, Callable
 
+from kohakuterrarium.core.agent.turn.startup_output import output_turn
 from kohakuterrarium.errors import InvalidRequestError
 from kohakuterrarium.studio._runtime import as_engine
 from kohakuterrarium.studio.gems.record.folder import GemFolder
@@ -14,7 +16,7 @@ from kohakuterrarium.studio.gems.rhythm.times import (
     zone_of,
 )
 from kohakuterrarium.studio.gems.talk.prompt import prompt
-from kohakuterrarium.studio.manage.caller import Caller, Outcome
+from kohakuterrarium.studio.manage.caller import Caller, Outcome, Post
 from kohakuterrarium.studio.manage.manage import Manage
 from kohakuterrarium.studio.manage.record.entries import (
     given_values,
@@ -43,6 +45,7 @@ class Desk:
         now: Callable[[], float],
         home: Callable[[], str],
         changed: Callable[[], None],
+        saw: Callable[[str, list[str]], None],
     ) -> None:
         self._service = service
         self._folder = folder
@@ -52,11 +55,14 @@ class Desk:
         self._now = now
         self._home = home
         self._changed = changed
+        self._saw = saw
         self.agent: Any = None
         # Its chat apps; set by the Gem.
         self.places: Any = None
         # What it did that is not in the diary yet.
         self.did: list[dict[str, Any]] = []
+        # The turns it did that in.
+        self.turns: set[int] = set()
         # The files of the sessions whose letters it reads in the turn it is in.
         self.wrote: set[str] = set()
 
@@ -67,8 +73,17 @@ class Desk:
 
     def prompt(self) -> str:
         everywhere = as_engine(self._service).limits is None
-        own = prompt(self._gem, everywhere=everywhere)
-        return "\n\n".join(filter(None, (own, self.places.prompt())))
+        return prompt(self._gem, self._changes(), everywhere=everywhere)
+
+    def ways(self) -> str:
+        return self.places.page()
+
+    def _changes(self) -> str:
+        """Where it works on ideas of its own: its folder, or a part of the account's."""
+        own, reach = str(self._folder.changes), self._manage.reach
+        if reach.folder and reach.protects(own):
+            return str(Path(reach.folder) / ".gems" / self._gem.id)
+        return own
 
     async def call(self, name: str, args: dict[str, Any]) -> Outcome:
         """Carry out one tool call of the Gem."""
@@ -81,12 +96,13 @@ class Desk:
             if place := did.pop("at", ""):
                 did["place"] = place
             self.did = [*self.did, {**did, "at": self._now()}][-DID_KEPT:]
+            self.turns.add(output_turn(self.agent)[0] or 0)
         self._changed()
         return outcome
 
     def take_did(self) -> list[dict[str, Any]]:
         """What it did since the last entry of the diary; it counts as written down."""
-        did, self.did = self.did, []
+        did, self.did, self.turns = self.did, [], set()
         return did
 
     # The book
@@ -110,11 +126,8 @@ class Desk:
             },
         )
 
-    def post(self, address: str, text: str, files: list[str]) -> Outcome | None:
-        return self.places.post(address, text, files)
-
-    def react(self, address: str, emoji: str) -> Outcome:
-        return self.places.react(address, emoji)
+    async def post(self, address: str, post: Post) -> Outcome | None:
+        return await self.places.post(address, post)
 
     def follow(self, path: str, *, always: bool) -> bool:
         """Hear from a session; one it only answers writes again when it wants more."""
@@ -125,6 +138,9 @@ class Desk:
 
     def unfollow(self, path: str) -> None:
         self._watcher.unfollow(path)
+
+    def saw(self, path: str, creatures: list[str]) -> None:
+        self._saw(path, creatures)
 
     def work(self, args: dict[str, Any]) -> Outcome:
         """Show the list, change an entry of it, or choose the next wake-up."""

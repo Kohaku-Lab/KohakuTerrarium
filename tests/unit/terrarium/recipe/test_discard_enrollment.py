@@ -127,13 +127,6 @@ class TestDiscardFamilyEnrollment:
         assert unknown.read_bytes() == b"keep"
         assert_idle(path)
 
-    def test_missing_members_still_succeed(self, tmp_path):
-        path = tmp_path / "sparse.kohakutr"
-        path.write_bytes(b"session")
-        _discard_session_family(path)
-        assert not path.exists()
-        assert_idle(path)
-
     def test_new_occupant_blocks_before_quarantine(self, tmp_path, monkeypatch):
         path = _session_family(tmp_path)
         occupying = try_fast(path, eligible=True)

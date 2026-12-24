@@ -10,6 +10,7 @@ import re
 import pytest
 
 from kohakuterrarium.cli import open_in_app
+from kohakuterrarium.serving import ending
 from kohakuterrarium.serving.at_login.server import ServerStart
 from kohakuterrarium.serving.at_login.worker import LoginStart
 from kohakuterrarium.session.files import name_with_version
@@ -43,6 +44,14 @@ def _rust_const(file: str, name: str) -> str:
     match = re.search(rf'const {name}: &str = "([^"]+)";', _rust(file))
     assert match, f"{name} not found in {file}"
     return match[1]
+
+
+def test_the_shell_gives_the_server_the_time_it_may_take_to_save():
+    """A shorter wait would kill it in the middle of saving the sessions."""
+    limit = re.search(
+        r"END_TIMEOUT: Duration = Duration::from_secs\((\d+)\)", _rust("backend.rs")
+    )
+    assert float(limit[1]) == ending.END_SECONDS
 
 
 def _all_rust(pattern: str) -> set[str]:

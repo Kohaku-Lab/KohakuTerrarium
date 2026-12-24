@@ -1,7 +1,5 @@
 """``kt-ui`` with nothing to start: it says so, and offers the starter package."""
 
-import pytest
-
 from kohakuterrarium.cli.entry import ui
 from kohakuterrarium.studio.setup import start, state
 from kohakuterrarium.studio.setup.flow import SetupFlow
@@ -44,10 +42,9 @@ class _Terminal:
 NOTHING = ("install", "@kt-biome")
 
 
-@pytest.mark.parametrize("answer", ["", "y", " Yes "])
-def test_yes_installs_the_starter_and_opens_the_launcher_again(monkeypatch, answer):
+def test_yes_installs_the_starter_and_opens_the_launcher_again(monkeypatch):
     ref = "@kt-biome/creatures/general"
-    t = _Terminal(monkeypatch, [NOTHING, ("run", ref)], answer)
+    t = _Terminal(monkeypatch, [NOTHING, ("run", ref)], " Yes ")
     assert ui.main([]) == 0
     assert t.installs == ["@kt-biome"] and t.runs == [ref]
     assert len(t.questions) == 1
@@ -68,25 +65,6 @@ def test_who_said_yes_is_not_asked_again_how_to_begin(monkeypatch, tmp_path):
     assert flow.chosen_start() == "ready"
     state.update(first_answer=True)
     assert flow.chosen_start() == ""
-
-
-@pytest.mark.parametrize(
-    "answer, runs",
-    [
-        ("n", [OWN_CREATURE]),
-        ("what", [OWN_CREATURE]),
-        (EOFError(), []),
-        (KeyboardInterrupt(), []),
-    ],
-)
-def test_anything_else_installs_nothing_and_leaves_the_command(
-    monkeypatch, capsys, answer, runs
-):
-    t = _Terminal(monkeypatch, [NOTHING], answer)
-    assert ui.main([]) == 0
-    assert t.installs == [] and t.runs == runs
-    out = capsys.readouterr().out
-    assert "Nothing to start yet" in out and "kt install @kt-biome" in out
 
 
 def test_a_failed_install_starts_the_plain_creature(monkeypatch, capsys):

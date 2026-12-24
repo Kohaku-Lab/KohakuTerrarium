@@ -9,7 +9,7 @@ import pytest
 
 from kohakuterrarium.mcp_server import service
 from kohakuterrarium.mcp_server.records import write_json
-from kohakuterrarium.mcp_server.service import connection_url, start, status, stop
+from kohakuterrarium.mcp_server.service import connection, start, status, stop
 from kohakuterrarium.mcp_server.setup import SetupSession
 from kohakuterrarium.utils.file.lock import FileLock, FileLockBusy
 from kohakuterrarium.utils.interpreter import python_command
@@ -102,11 +102,20 @@ def test_running_snapshot_survives_reconfiguration(store, record):
         assert set(snapshot["pending_changes"]) == {"public_origin", "port"}
         assert snapshot["configured"]["public_origin"] == "https://new.example"
         assert record.secret not in str(snapshot)
-        assert connection_url(store) == record.url
-        assert connection_url(store, configured=True) == store.load().url
+        assert connection(store).url == record.url
+        assert connection(store, configured=True).url == store.load().url
         with pytest.raises(ValueError, match="Active configuration"):
             store.load_active("another run")
-    assert connection_url(store) == store.load().url
+    assert connection(store).url == store.load().url
+
+
+def test_a_temporary_run_is_refused_beside_a_running_setup(store, record):
+    store.save_active("run", record)
+    write_json(store.runtime_path, {"run_id": "run", "state": "ready"})
+    with store.instance_lock:
+        with pytest.raises(RuntimeError, match="stop"):
+            start(store, temporary=True)
+        assert start(store)["public_origin"] == record.public_origin
 
 
 def test_rotate_preserves_configuration_and_invalidates_stale_setup(tmp_path, store):
@@ -140,9 +149,21 @@ def test_rotate_refuses_owned_instance_even_with_stopped_runtime(store, record):
     assert store.load() == record and not store.stop_path.exists()
 
 
-@pytest.mark.parametrize("command", [service.rotate, start])
-@pytest.mark.parametrize("state", ["missing", "corrupt", "foreign"])
-def test_a_command_needs_the_record_of_this_environment(store, record, command, state):
+@pytest.mark.parametrize(
+    ("command", "state"),
+    [
+        (service.rotate, "missing"),
+        (service.rotate, "corrupt"),
+        (service.rotate, "foreign"),
+        (start, "corrupt"),
+        (start, "foreign"),
+    ],
+)
+def test_a_command_needs_the_record_of_this_environment(
+    store, record, monkeypatch, command, state
+):
+    # A server that starts here would open a public address.
+    monkeypatch.setattr(subprocess, "Popen", None)
     if state == "missing":
         store.record_path.unlink()
     elif state == "corrupt":

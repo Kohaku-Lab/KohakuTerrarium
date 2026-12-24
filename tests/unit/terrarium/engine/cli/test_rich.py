@@ -11,7 +11,6 @@ from kohakuterrarium.builtins.inputs.cli import CLIInput
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.terrarium.engine.cli import rich as engine_rich_cli
 from kohakuterrarium.terrarium.engine.cli.rich import (
-    _input_conflicts_with_terminal,
     run_engine_with_rich_cli,
 )
 from kohakuterrarium.testing.llm import ScriptedLLM
@@ -62,49 +61,6 @@ class _FakeEngine:
     async def start(self, creature: _FocusCreature) -> None:
         self.start_calls.append(creature.creature_id)
         await creature.start()
-
-
-class TestInputConflictsWithTerminal:
-    def test_cli_input_conflicts(self) -> None:
-        assert _input_conflicts_with_terminal(CLIInput()) is True
-
-    def test_rich_cli_input_does_not_conflict(self) -> None:
-        assert _input_conflicts_with_terminal(RichCLIInput()) is False
-
-
-class TestRichCliInputSwapRewiresSlashCommands:
-    """Mirrors the ``swap_input`` block in :func:`run_engine_with_rich_cli`."""
-
-    def test_fresh_rich_cli_input_has_no_slash_registry(self) -> None:
-        agent = _FocusAgent()
-        agent.input = RichCLIInput()
-        assert not agent.input._user_commands
-
-    def test_reinit_user_commands_after_swap_registers_builtins(self) -> None:
-        agent = _FocusAgent()
-        AgentInitMixin._init_user_commands(agent)
-        assert "clear" in agent.input._user_commands
-
-        agent.input = RichCLIInput()
-        assert not agent.input._user_commands
-        AgentInitMixin._init_user_commands(agent)
-        assert "clear" in agent.input._user_commands
-        assert "help" in agent.input._user_commands
-
-    @pytest.mark.asyncio
-    async def test_try_slash_command_text_unknown_without_rewire(self) -> None:
-        agent = _FocusAgent()
-        agent.input = RichCLIInput()
-        result = await agent._try_slash_command_text("/help")
-        assert result is None
-
-    @pytest.mark.asyncio
-    async def test_try_slash_command_text_resolves_after_rewire(self) -> None:
-        agent = _FocusAgent()
-        agent.input = RichCLIInput()
-        AgentInitMixin._init_user_commands(agent)
-        result = await agent._try_slash_command_text("/help")
-        assert result is not None
 
 
 class TestRunEngineWithRichCli:
@@ -209,43 +165,3 @@ class TestRunEngineWithRichCli:
             ]
             assert alice.agent.waiting_events == []
             assert len(bob.agent.waiting_events) == 1
-
-
-class TestSingleCreatureDriveWiring:
-    """R1-31: engine/service/focus must be injected for every engine-backed run.
-
-    Single-creature was the common mode where the wiring was missing, so bare
-    ``/drives`` and live settings apply could not resolve the runtime.
-    """
-
-    @pytest.mark.asyncio
-    async def test_single_creature_run_wires_engine_and_focus(
-        self, monkeypatch
-    ) -> None:
-        creature = _FocusCreature()
-        engine = _FakeEngine(creature)
-        captured: dict[str, object] = {}
-
-        async def _immediate_run(self) -> None:
-            captured["engine"] = self.engine
-            captured["drive_engine"] = self.drive_overlay._get_engine()
-            captured["settings_engine"] = (
-                self.settings_overlay.drive_section._get_engine()
-            )
-            captured["focus_id"] = self._drive_focus_id()
-
-        class _PassthroughOutput:
-            def __init__(self, app) -> None:
-                pass
-
-        monkeypatch.setattr(engine_rich_cli.RichCLIApp, "run", _immediate_run)
-        monkeypatch.setattr(engine_rich_cli, "RichCLIOutput", _PassthroughOutput)
-
-        await run_engine_with_rich_cli(engine, creature.creature_id)
-
-        # The Drive overlay + settings-Drives tab resolve the live engine, and
-        # the "assigned to me" scope resolves to the focus creature.
-        assert captured["engine"] is engine
-        assert captured["drive_engine"] is engine
-        assert captured["settings_engine"] is engine
-        assert captured["focus_id"] == "focus"

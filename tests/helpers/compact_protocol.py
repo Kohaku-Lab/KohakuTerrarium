@@ -72,19 +72,6 @@ def compact_successors(state: CompactState) -> dict[str, CompactState]:
     return transitions
 
 
-def compact_traces() -> list[tuple[str, ...]]:
-    """Enumerate all complete paths through the bounded acyclic specification."""
-    pending, traces = [(CompactState(), ())], []
-    while pending:
-        state, prefix = pending.pop()
-        following = compact_successors(state)
-        if not following:
-            traces.append(prefix)
-        for action, target in following.items():
-            pending.append((target, prefix + (action,)))
-    return sorted(traces)
-
-
 def generation(number: int) -> str:
     """The summary of attempt ``number``, without an exact value in it."""
     return f"COMPACT_GENERATION_{'ABCDEFGH'[number]}"

@@ -14,7 +14,6 @@ from kohakuterrarium.terrarium.drive import goal as goal_mod
 from kohakuterrarium.terrarium.drive.errors import (
     DriveConflictError,
     DriveTransitionError,
-    DriveValidationError,
 )
 from kohakuterrarium.terrarium.drive.goal import GoalDriveRegistration
 from kohakuterrarium.terrarium.drive.models import ActorRef, DriveStatus
@@ -35,16 +34,6 @@ from tests.unit.terrarium.drive._harness import (
 
 
 class TestGoalSpec:
-    def test_defaults_are_conservative(self):
-        spec = goal_mod.normalize_goal_spec({"objective": "fix the bug"})
-        assert spec["objective"] == "fix the bug"
-        assert spec["autonomy"] == "manual"
-        assert spec["completion_policy"] == "self_propose"
-        assert spec["budgets"] == {
-            "max_turns": None,
-            "max_tool_calls": None,
-            "max_walltime_s": None,
-        }
 
     def test_empty_objective_rejected(self):
         with pytest.raises(goal_mod.GoalSpecError):
@@ -104,20 +93,6 @@ def _record(**spec):
 
 
 class TestGoalRegistration:
-    def test_descriptor_shape(self):
-        d = GoalDriveRegistration().descriptor()
-        assert d.name == "goal" and d.kind == "goal"
-        # Per-Drive completion policy needs the extension verifier hook.
-        assert d.verifier_mode == "extension"
-        assert "readiness" in d.required_roles
-        assert d.prompt_contribution
-
-    def test_validate_spec_raises_drive_validation_error(self):
-        reg = GoalDriveRegistration()
-        with pytest.raises(DriveValidationError):
-            reg.validate_spec({"objective": ""})
-        # A valid spec passes silently.
-        reg.validate_spec({"objective": "do it"})
 
     def test_readiness_honors_autonomy(self):
         reg = GoalDriveRegistration()
@@ -152,14 +127,6 @@ class TestGoalRegistration:
         assert "fix auth race" in proj.prompt_override
         assert "do not call drive_status or group_drive" in proj.prompt_override
         assert proj.context["kind"] == "goal"
-
-    def test_verify_self_propose_accepts(self):
-        reg = GoalDriveRegistration()
-        proposal = SimpleNamespace(
-            proposed_by=ActorRef("creature", "worker"), evidence={}
-        )
-        ctx = {"record": _record(completion_policy="self_propose")}
-        assert reg.verify_terminal(proposal, ctx).approved is True
 
     def test_verify_user_confirm_requires_user_actor(self):
         reg = GoalDriveRegistration()

@@ -699,7 +699,7 @@ kt web [flags]
 |---|---|---|---|
 | `--host` | str | `127.0.0.1` | 绑定 host。 |
 | `--port` | int | `8001` | 绑定 port。被占用会自动递增。 |
-| `--dev` | flag | （无） | 只起 API (前端自己用 `vite dev` 起)。 |
+| `--dev` | flag | （无） | 不需要先 build 前端（另外执行 `vite dev`）。 |
 | `--log-level` | 同 `kt run` | | |
 
 ### `kt app`
@@ -730,7 +730,7 @@ kt serve start [flags]
 |---|---|---|---|
 | `--host` | str | `127.0.0.1` | 绑定 host。 |
 | `--port` | int | `8001` | 绑定 port。 |
-| `--dev` | flag | （无） | 只起 API，同 `kt web`。 |
+| `--dev` | flag | （无） | 同 `kt web`。 |
 | `--log-level` | 同 `kt run` | | |
 | `-f`、`--foreground` | flag | （无） | 在这个终端里运行，不 detach。`status` 与 `stop` 也找得到它。 |
 | `--no-resume` | flag | （无） | 不恢复 server 上次停止时正在运行的会话。 |
@@ -994,11 +994,11 @@ kt mcp logout <name> [--agent <path>]
 | 指令 | 说明 |
 |---|---|
 | `kt mcp-serve setup [flags]` | 问答式配置，或用 `--non-interactive` 搭配下列旗标。 |
-| `kt mcp-serve start [--wait 30]` | `--wait`：等待公开地址响应的秒数。会把当前目录注册为工作区。 |
-| `kt mcp-serve restart [--wait 30]` | 应用变更后的配置。 |
+| `kt mcp-serve start [--temporary] [--download] [--wait 30]` | 把当前目录注册为工作区，并以已保存的配置启动；没有配置或加上 `--temporary` 时，使用 Cloudflare 的临时网址。`--download`：不询问就下载它需要的 `cloudflared`。`--wait`：等待公开地址响应的秒数（默认 30，临时网址为 120）。 |
+| `kt mcp-serve restart [--download] [--wait 30]` | 应用变更后的配置。临时网址会换成新的。 |
 | `kt mcp-serve stop` | |
 | `kt mcp-serve status` | |
-| `kt mcp-serve url [--configured]` | 连接 URL。`--configured`：下次启动会使用的 URL。 |
+| `kt mcp-serve url [--configured]` | 连接 URL。`--configured`：下次启动会使用的 URL。`openai` 模式下显示要在 ChatGPT 中选择的隧道。 |
 | `kt mcp-serve rotate` | 换新密钥；端点必须已停止。 |
 | `kt mcp-serve workspace add <name> <path>` | 注册目录。 |
 | `kt mcp-serve workspace list` | |
@@ -1012,11 +1012,12 @@ kt mcp logout <name> [--agent <path>]
 | 旗标 | 说明 |
 |---|---|
 | `--non-interactive` | 不询问；没给的值沿用已保存的配置。 |
-| `--mode` | `ngrok`、`cloudflare` 或 `external`（HTTPS 入口由你自己维护）。 |
-| `--origin` | 公开的 HTTPS 地址，不含路径。 |
+| `--mode` | `cloudflare-quick`（临时网址，适合先试试）、`ngrok`、`cloudflare-fixed` 或 `cloudflare`（你自己的域名）、`openai`（OpenAI 自己的隧道，供 ChatGPT 使用）或 `external`（HTTPS 入口由你自己维护）。 |
+| `--origin` | 公开的 HTTPS 地址，不含路径。`cloudflare-quick` 与 `openai` 模式不使用。 |
 | `--port` | 本地 port。 |
 | `--ngrok-bin`、`--ngrok-config`、`--clear-ngrok-config` | ngrok 程序与配置文件。 |
 | `--cloudflared-bin`、`--cloudflare-tunnel-id`、`--cloudflare-credentials` | Cloudflare tunnel。 |
+| `--tunnel-client-bin`、`--openai-tunnel-id`、`--openai-key-file` | OpenAI 的隧道：它的程序、ID，以及只放密钥的文件。 |
 | `--probe-proxy`、`--clear-probe-proxy` | 检查公开地址时使用的本地 HTTP proxy。 |
 | `--config`、`--clear-config` | 列出要提供的工具与委派目标的 YAML 文件。 |
 

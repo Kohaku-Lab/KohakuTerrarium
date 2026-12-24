@@ -62,6 +62,10 @@ def machines(here: Here) -> list[str]:
             "Other machines can join once the server runs with --mode lab-host "
             "(guide/laboratory)."
         )
+    lines.append(
+        "Another machine may have an older or a newer KT than this one. Only its "
+        "laboratory version counts, a number of its own: not higher than the one here."
+    )
     return lines
 
 
@@ -267,11 +271,12 @@ ENTRIES = (
     setting(
         "setup",
         "learn",
-        "The tutorial and the demo that needs no key.",
+        "The tutorial for somebody new to KT, five short lessons in a practice folder, and "
+        "the demo that needs no key.",
         _tutorial,
         "settings",
         host=False,
-        words=("lesson", "demo"),
+        words=("lesson", "demo", "learn", "started", "beginner", "first"),
         by_user=NOTHING,
     ),
     setting(

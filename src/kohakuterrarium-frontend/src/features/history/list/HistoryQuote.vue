@@ -10,7 +10,7 @@
       </div>
       <div class="flex items-start gap-2">
         <span class="shrink-0 w-14" />
-        <p class="min-w-0 flex-1 m-0 pl-2 border-0 border-l-2 border-solid border-warm-300 dark:border-warm-600 kt-text-caption text-warm-600 dark:text-warm-300 whitespace-pre-wrap break-words line-clamp-4" :class="e.reply ? '' : 'italic text-warm-400'">{{ plainText(e.reply) || t("lab.history.noReply") }}</p>
+        <p class="min-w-0 flex-1 m-0 pl-2 border-0 border-l-2 border-solid border-warm-300 dark:border-warm-600 kt-text-caption whitespace-pre-wrap break-words line-clamp-4" :class="e.reply ? 'text-warm-600 dark:text-warm-300' : 'italic text-warm-400'">{{ plainText(e.reply) || t("lab.history.noReply") }}</p>
       </div>
     </div>
   </div>

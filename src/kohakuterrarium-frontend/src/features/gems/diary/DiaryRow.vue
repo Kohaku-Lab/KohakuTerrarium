@@ -75,7 +75,7 @@ const files = computed(() => [...new Set(done.value.told.flatMap((one) => one.fi
 const why = computed(() => props.entry.why.map((one) => whyText(one, t)).join(t("gems.diary.and")))
 /** Whether its small deeds are all there is to show. */
 const bare = computed(() => props.entry.outcome === "done" && !props.entry.said && !["told", "sessions", "set"].some((kind) => done.value[kind].length))
-/** How long it took and what it read and wrote; of a conversation the chat has it. */
+/** How long it took and what it read and wrote. */
 const took = computed(() => {
   const { in: read = 0, out = 0 } = props.entry.tokens || {}
   if (!read && !out) return ""

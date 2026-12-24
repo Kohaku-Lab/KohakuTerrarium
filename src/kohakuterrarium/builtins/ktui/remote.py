@@ -94,9 +94,10 @@ class RemoteSession(FrameDispatch):
         self._rejoin_wanted = False
         # whether the server runs the session
         self.running = True
-        # set by the launcher: told about connection changes and errors; draws the
-        # conversations before the first frame of a connection
+        # set by the launcher: told about errors; told that the connection went or is back;
+        # draws the conversations before the first frame of a connection
         self.on_state: Callable[[str, str], None] = lambda level, text: None
+        self.on_link: Callable[[str, str], None] = lambda level, text: None
         self.on_connect: Callable[[], Any] | None = None
         # told the id of a message that the server did not take
         self.on_refused: Callable[[str], Any] = lambda pending_id: None
@@ -464,7 +465,7 @@ class RemoteSession(FrameDispatch):
                             )
                         )
                         if not first and not self._rejoining:
-                            self.on_state("success", say("reconnected"))
+                            self.on_link("success", say("reconnected"))
                         self._rejoining = False
                         if self.on_connect is not None:
                             try:
@@ -490,7 +491,7 @@ class RemoteSession(FrameDispatch):
                 if self._closed:
                     break
                 if self.connected and not self._rejoining:
-                    self.on_state("warning", say("connection lost · reconnecting…"))
+                    self.on_link("warning", say("connection lost · reconnecting…"))
                 if not self.connected:
                     # an attempt failed: whatever comes next is a real reconnect
                     self._rejoining = False

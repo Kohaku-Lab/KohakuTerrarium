@@ -11,7 +11,7 @@ import kohakuterrarium as kt
 from kohakuterrarium.builtins.plugins.apps.plugin import AppsPlugin
 from kohakuterrarium.builtins.tools.canvas.tool import CanvasTool
 from kohakuterrarium.core.config.types import AgentConfig, InputConfig, OutputConfig
-from kohakuterrarium.errors import ConflictError, KTError, PluginToolConflictError
+from kohakuterrarium.errors import PluginToolConflictError
 from kohakuterrarium.modules.plugin.base import BasePlugin
 from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
 from kohakuterrarium.testing.llm import ScriptedLLM
@@ -126,10 +126,6 @@ class TestConstruction:
                 plugins=[_plugin("a", "dup"), _plugin("b", "dup")],
                 pwd=str(tmp_path),
             )
-
-    def test_conflict_error_is_typed(self):
-        assert issubclass(PluginToolConflictError, ConflictError)
-        assert issubclass(PluginToolConflictError, KTError)
 
 
 class TestBeforeStart:

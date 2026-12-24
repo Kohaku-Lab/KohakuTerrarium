@@ -203,7 +203,12 @@ class RemoteAgent:
         if isinstance(content, list):
             # attachments travel as content-part dicts
             content = [p.to_dict() if hasattr(p, "to_dict") else p for p in content]
-        frame = {"type": "input", "content": content, "target": self.config.name}
+        frame = {
+            "type": "input",
+            "content": content,
+            "target": self.config.name,
+            "by": "ktui",
+        }
         if pending_id:
             frame["event_id"] = pending_id
         away = absence_of(self.session.creatures.get(self.creature_id))
@@ -211,7 +216,7 @@ class RemoteAgent:
             self.session.send_frame(frame)
             return
         # the socket reaches only who is there; the server keeps this one
-        body = {"content": content, "event_id": pending_id or uuid4().hex}
+        body = {"content": content, "event_id": pending_id or uuid4().hex, "by": "ktui"}
         self.session.spawn(self._send_later(body, away.machine))
 
     async def _send_later(self, body: dict[str, Any], machine: str) -> None:

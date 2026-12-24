@@ -24,7 +24,7 @@
       <!-- Counts -->
       <div class="card p-4 flex flex-col gap-2">
         <div class="kt-text-micro uppercase tracking-wider text-warm-400">{{ t("sessionViewer.overview.counts") }}</div>
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 kt-text-body">
+        <div class="grid grid-cols-[repeat(auto-fill,minmax(max(9.5rem,25%-0.75rem),1fr))] gap-3 kt-text-body">
           <Stat :label="t('sessionViewer.overview.turns')" :value="totals.turns" />
           <Stat :label="t('sessionViewer.overview.toolCalls')" :value="totals.tool_calls" />
           <Stat :label="t('sessionViewer.overview.errors')" :value="totals.errors" tone="error" />
@@ -37,7 +37,7 @@
       <!-- Tokens + cost -->
       <div class="card p-4 flex flex-col gap-2">
         <div class="kt-text-micro uppercase tracking-wider text-warm-400">{{ t("sessionViewer.overview.tokens") }} / {{ t("sessionViewer.overview.cost") }}</div>
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 kt-text-body">
+        <div class="grid grid-cols-[repeat(auto-fill,minmax(max(9.5rem,25%-0.75rem),1fr))] gap-3 kt-text-body">
           <Stat :label="t('common.in')" :value="formatTokens(totals.tokens && totals.tokens.prompt)" />
           <Stat :label="t('common.completion')" :value="formatTokens(totals.tokens && totals.tokens.completion)" />
           <Stat :label="t('common.cached')" :value="formatTokens(totals.tokens && totals.tokens.cached)" />

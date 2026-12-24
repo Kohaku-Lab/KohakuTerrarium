@@ -23,6 +23,14 @@ TOOL = 'class Knock:\n    """Knocks."""\n'
 CONFIG = "name: helper\ndescription: Helps the crew.\nsystem_prompt: You help.\n"
 
 
+def _read(file):
+    """What ``file`` holds; nothing while Windows has it closed for being replaced."""
+    try:
+        return file.read_text("utf-8")
+    except PermissionError:
+        return ""
+
+
 def test_a_creature_of_a_package_is_changed_in_a_copy(tmp_path, browser):
     kt = Kt(tmp_path / "home", [{"response": "Nothing to do."}])
     package = tmp_path / "home" / "kt" / "packages" / "crew"
@@ -67,7 +75,7 @@ def test_a_creature_of_a_package_is_changed_in_a_copy(tmp_path, browser):
 
         mine = project / "creatures" / "helper"
         wait_until_sync(
-            lambda: "Helps me." in (mine / "config.yaml").read_text("utf-8"),
+            lambda: "Helps me." in _read(mine / "config.yaml"),
             what="the saved copy",
             timeout=SHOWN / 1000,
         )

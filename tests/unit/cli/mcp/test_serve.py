@@ -54,8 +54,9 @@ def test_json_status_of_unconfigured_workspace(tmp_path, capsys):
             "--json",
         ]
     )
-    assert mcp_serve_cli(args) == 1
-    assert "error" in json.loads(capsys.readouterr().out)
+    assert mcp_serve_cli(args) == 0
+    said = json.loads(capsys.readouterr().out)
+    assert (said["state"], said["configured"]) == ("stopped", None)
 
 
 def test_status_prints_management_failure_separately_from_ingress(tmp_path, capsys):
@@ -121,6 +122,9 @@ def test_restart_uses_start_readiness_contract(tmp_path, monkeypatch, capsys):
         ["mcp-serve", "restart", "--home-dir", str(tmp_path), "--wait", "12", "--json"]
     )
     calls = []
+    EndpointStore(tmp_path).configure(
+        public_origin="https://example.com", tunnel="external"
+    )
 
     def restart(store, *, wait):
         calls.append(wait)
@@ -200,7 +204,10 @@ def test_start_makes_the_current_folder_a_workspace(tmp_path, monkeypatch, capsy
     monkeypatch.setattr(
         mcp_serve,
         "start",
-        lambda store, *, wait: {"state": "offline", "home_dir": str(store.home_dir)},
+        lambda store, *, temporary, wait: {
+            "state": "offline",
+            "home_dir": str(store.home_dir),
+        },
     )
     project, user = tmp_path / "my project", tmp_path / "user"
     twin, inner = tmp_path / "b" / "my project", project / "src"
@@ -214,9 +221,9 @@ def test_start_makes_the_current_folder_a_workspace(tmp_path, monkeypatch, capsy
         out = capsys.readouterr().out
         return out, {name: e.path for name, e in store.registry.read().items()}
 
-    out, entries = run_in(project)
-    assert "setup first" in out and entries == {}, "nothing before setup"
     store.configure(public_origin="https://example.com", tunnel="external")
+    out, entries = run_in(user)
+    assert "no workspace yet" in out and entries == {}
     out, entries = run_in(project)
     assert "now the workspace my-project." in out
     assert entries == {"my-project": workspace_identity(project)}

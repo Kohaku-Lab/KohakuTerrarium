@@ -13,6 +13,9 @@ const saved = ({ session, creature, pearl_id: pearlId }) =>
 const one = (scope, pearlId, versionId) =>
   `${base(scope)}/${encodeURIComponent(pearlId)}/versions/${encodeURIComponent(versionId)}`
 
+// A deletion arrives even when the page is closed right after it.
+const OUTLIVES_PAGE = { adapter: "fetch", fetchOptions: { keepalive: true } }
+
 // The contents being read, by address.
 const onTheWay = new Map()
 
@@ -25,7 +28,7 @@ export const pearlsAPI = {
   async session(session) {
     return (await api.get(`/sessions/${encodeURIComponent(session)}/pearls`)).data.creatures
   },
-  /** The newest version of every pearl of all sessions: `{pearls, sessions, total, unread}`. */
+  /** The newest version of every pearl of all sessions: `{pearls, sessions, projects, total, unread}`. */
   async everywhere(params) {
     return (await api.get("/pearls", { params })).data
   },
@@ -64,15 +67,27 @@ export const pearlsAPI = {
   },
   /** Delete a pearl with every version; returns the updated list. */
   async remove(scope, pearlId) {
-    return (await api.delete(`${base(scope)}/${encodeURIComponent(pearlId)}`)).data
+    const url = `${base(scope)}/${encodeURIComponent(pearlId)}`
+    return (await api.delete(url, OUTLIVES_PAGE)).data
   },
   /** The newest version that this computer has of `{session, creature, pearl_id}`, by their saved names. */
   async saved(pearl) {
     return (await api.get(saved(pearl))).data
   },
-  /** Delete a pearl of any session; with `node_waits`, the machines in `node` do it once they are back. */
+  /**
+   * Delete a pearl from each of its `in_sessions` that still has it; with `node_waits`,
+   * the machines in `node` do it once they are back.
+   */
   async removeSaved(pearl) {
-    return (await api.delete(saved(pearl))).data
+    const asked = pearl.in_sessions.map((session) =>
+      api.delete(saved({ ...pearl, session }), OUTLIVES_PAGE),
+    )
+    const answers = await Promise.allSettled(asked)
+    const failed = answers.find(({ reason }) => reason && reason.response?.status !== 404)
+    if (failed) throw failed.reason
+    const nodes = answers.map(({ value }) => value?.data.node_waits && value.data.node)
+    const node = [...new Set(nodes.filter(Boolean))].join(", ")
+    return { node, node_waits: !!node }
   },
   /** Tell the creature the script errors `[{message, line}]` of its page; `false` for an earlier version. */
   async failed(scope, pearlId, versionId, errors) {

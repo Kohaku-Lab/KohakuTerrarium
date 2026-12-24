@@ -2,20 +2,20 @@
   <div class="settings-pane flex flex-col gap-3 max-w-4xl kt-text-body">
     <p class="kt-text-caption text-warm-400 mb-2">{{ t("advanced.description") }}</p>
 
-    <div class="kt-v2-card overflow-x-auto">
+    <div class="advanced-files kt-v2-card overflow-x-auto">
       <table class="w-full kt-text-caption">
         <thead>
           <tr class="text-left text-warm-400 kt-text-caption">
             <th class="px-3 py-2">{{ t("advanced.colName") }}</th>
-            <th v-if="!isCompact" class="px-3 py-2">{{ t("advanced.colKind") }}</th>
+            <th v-if="!isCompact" class="advanced-more px-3 py-2">{{ t("advanced.colKind") }}</th>
             <th v-if="!isCompact" class="px-3 py-2 text-right">{{ t("advanced.colSize") }}</th>
-            <th v-if="!isCompact" class="px-3 py-2">{{ t("advanced.colMtime") }}</th>
+            <th v-if="!isCompact" class="advanced-time px-3 py-2">{{ t("advanced.colMtime") }}</th>
             <th class="px-3 py-2 text-right">{{ t("advanced.colActions") }}</th>
           </tr>
         </thead>
         <tbody>
           <tr v-for="f in files" :key="f.name" class="border-t border-warm-100 dark:border-warm-800 align-middle">
-            <td class="px-3 py-2 font-mono" :class="isCompact ? '' : 'w-full max-w-0'">
+            <td class="px-3 py-2 font-mono" :class="isCompact ? '' : 'w-full max-w-0 min-w-40'">
               {{ f.name }}
               <span v-if="isCompact" class="block kt-text-caption text-warm-400 break-all">{{ f.path }}</span>
               <span v-else class="block text-warm-400 text-left truncate [direction:rtl]" :title="f.path"
@@ -23,17 +23,17 @@
               >
               <span v-if="isCompact && !f.exists" class="block kt-text-caption text-warm-400 font-sans">{{ t("advanced.notExist") }}</span>
             </td>
-            <td v-if="!isCompact" class="px-3 py-2">{{ f.kind }}</td>
+            <td v-if="!isCompact" class="advanced-more px-3 py-2">{{ f.kind }}</td>
             <td v-if="!isCompact" class="px-3 py-2 text-right text-warm-400 whitespace-nowrap">{{ f.exists ? formatSize(f.size) : "—" }}</td>
-            <td v-if="!isCompact" class="px-3 py-2 text-warm-400 whitespace-nowrap">{{ f.exists ? formatTime(f.mtime) : t("advanced.notExist") }}</td>
+            <td v-if="!isCompact" class="advanced-time px-3 py-2 text-warm-400 whitespace-nowrap">{{ f.exists ? formatTime(f.mtime) : t("advanced.notExist") }}</td>
             <td class="px-3 py-2 text-right whitespace-nowrap">
               <el-button size="small" plain :aria-label="t('common.edit')" @click="openFile(f)">
                 <span class="i-carbon-edit" :class="isCompact ? '' : 'mr-1'" />
-                <span v-if="!isCompact">{{ t("common.edit") }}</span>
+                <span v-if="!isCompact" class="advanced-more">{{ t("common.edit") }}</span>
               </el-button>
               <el-button size="small" plain :aria-label="t('advanced.download')" :disabled="!f.exists" @click="downloadFile(f)">
                 <span class="i-carbon-download" :class="isCompact ? '' : 'mr-1'" />
-                <span v-if="!isCompact">{{ t("advanced.download") }}</span>
+                <span v-if="!isCompact" class="advanced-more">{{ t("advanced.download") }}</span>
               </el-button>
             </td>
           </tr>
@@ -166,3 +166,20 @@ function downloadFile(f) {
 
 load()
 </script>
+
+<style scoped>
+.advanced-files {
+  container-type: inline-size;
+}
+/* Without room the buttons are signs alone and the kind is left to the file name. */
+@container (max-width: 40rem) {
+  .advanced-more {
+    display: none;
+  }
+}
+@container (max-width: 34rem) {
+  .advanced-time {
+    display: none;
+  }
+}
+</style>

@@ -1,6 +1,6 @@
 <template>
   <div v-if="creature.spawn" class="flex flex-col" :class="touch ? '' : 'gap-1.5'">
-    <div v-if="creature.privileged" class="text-xs text-warm-500" :class="touch ? 'px-4 py-2' : ''">{{ t("graph.team.livingFree", { n: creature.below }) }}</div>
+    <div v-if="creature.privileged" class="kt-text-caption text-warm-500" :class="touch ? 'px-4 py-2' : ''">{{ t("graph.team.livingFree", { n: creature.below }) }}</div>
     <SpawnRule :limits="limits" :labels="labels" :change="change" :touch="touch" />
     <FullBadge :creature="creature" :change="actions.setSpawnBudget" :touch="touch" wide class="self-start" :class="touch ? 'mx-4 my-2' : ''" />
   </div>

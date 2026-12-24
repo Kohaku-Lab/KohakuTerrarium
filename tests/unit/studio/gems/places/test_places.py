@@ -70,7 +70,6 @@ async def talk(life, ruby, monkeypatch):  # noqa: F811
 
 async def test_nothing_runs_for_a_gem_without_links(life, ruby):  # noqa: F811
     assert ruby.places._task is None
-    assert "Chat apps" not in ruby.desk.prompt()
     assert not (ruby.folder.path / "chat").exists()
 
 
@@ -90,19 +89,85 @@ async def test_a_letter_from_a_group(talk, life):  # noqa: F811
     (wake,) = life.wakes(start)
     assert wake["nothing"]
     assert wake["reasons"] == ["somebody wrote to you in a chat, see below"]
-    line = (
-        '- #work "fake Office": bo, cy writes to you > "bo: lunch?\ncy (to you): yes!"'
-    )
+    line = '- #work: bo, cy writes to you > "bo: lunch?\ncy (to you): yes!"'
     assert line in talk.minds.read[-1]
     assert "#work" in talk.chat.typed
     assert talk.places.door.record.heard == []
     assert len(talk.chat.messages["#work"]) == 3, "silence is an answer"
 
 
-async def test_the_words_of_the_gem_know_the_places(talk, ruby):  # noqa: F811
-    assert "- #work (Fake Office): ann" in ruby.desk.prompt()
-    await talk.places.door.remove_place(talk.places.door.find("#work").key)
-    assert "- #work" not in ruby.desk.prompt()
+async def test_an_answer_goes_to_the_message_it_names(talk, ruby):  # noqa: F811
+    """One of several messages is meant, by its first words; the last one by default."""
+    lunch = talk.write("dm", "ann", "Lunch: ramen or rice?")
+    soup = talk.write("dm", "ann", "the best lunch: soup")
+    talk.write("dm", "ann", "> ann: Lunch: ramen or rice?\nand buy milk")
+    await talk.hear("Yes.")
+    await talk.shown("Ruby: Yes.")
+    ask = ruby.desk.call
+    await ask("kt_send", {"text": "Ramen.", "reply_to": "lunch: RAMEN …"})
+    await talk.shown("Ruby: Ramen.")
+    sent = talk.chat.sent[talk.chat.messages["dm"][-1].id]
+    assert sent.reply_to == lunch.id
+    await ask("kt_send", {"to": "user", "react": "🍜", "reply_to": "lunch"})
+    await until(lambda: talk.chat.reactions)
+    assert talk.chat.reactions == [("dm", lunch.id, "🍜")]
+    await ask("kt_send", {"text": "Soup.", "reply_to": "best lunch"})
+    await talk.shown("Ruby: Soup.")
+    sent = talk.chat.sent[talk.chat.messages["dm"][-1].id]
+    assert sent.reply_to == soup.id, "words from the middle find it as well"
+    lost = await ask("kt_send", {"text": "x", "reply_to": "dinner"})
+    assert lost.failed and '"and buy milk"' in lost.text
+
+
+async def test_what_only_a_chat_has_is_not_done_in_kt(talk, ruby):  # noqa: F811
+    """The user went on in KT: a reaction would land on something long past."""
+    talk.minds.gem = ["Sure."]
+    await ruby.session.creature.agent.inject_input("and now?", source="web")
+    refused = await ruby.desk.call("kt_send", {"react": "👍"})
+    assert refused.failed and "is in KT" in refused.text
+    await talk.shown("Ruby: Sure.")
+    await talk.life.end()
+    await talk.life.begin()
+    await until(lambda: talk.chat.online)
+    refused = await talk.life.ruby.desk.call("kt_send", {"react": "👍"})
+    assert refused.failed, "it is known after a restart too"
+    assert talk.chat.reactions == []
+
+
+async def test_the_user_writes_on_during_the_answer(talk, life):  # noqa: F811
+    """What comes in between is read in the same turn, and nothing is put on a
+    message that was not read yet."""
+
+    async def write_on(text):
+        talk.minds.hold, talk.minds.held = asyncio.Event(), False
+        message = talk.write("dm", "ann", text)
+        await until(lambda: any(not h.handed for h in talk.places.door.record.heard))
+        await life.clock.advance(10, lambda: asyncio.sleep(0.05))
+        await until(lambda: all(h.handed for h in talk.places.door.record.heard))
+        return message
+
+    react = call("kt_send", react="👌")
+    talk.minds.gem = [react, react, "Tea then."]
+    first = await write_on("make coffee")
+    await until(lambda: talk.minds.held)
+    unread = talk.minds.hold
+    second = await write_on("no, tea")
+    unread.set()
+    await until(lambda: talk.minds.held and talk.chat.reactions)
+    assert talk.chat.reactions == [("dm", first.id, "👌")]
+    talk.minds.release()
+    await talk.shown("Ruby: Tea then.")
+    await until(lambda: not talk.places.door.record.heard)
+    assert talk.chat.reactions[1:] == [("dm", second.id, "👌")]
+    assert talk.chat.texts("dm").count("Ruby: Tea then.") == 1
+
+
+async def test_a_reaction_is_not_said_again_in_words(talk):
+    talk.write("dm", "ann", "good night")
+    await talk.hear(call("kt_send", to="user", react="❤️"), "❤")
+    await until(lambda: talk.chat.reactions and not talk.places.door.record.heard)
+    await talk.life.settled()
+    assert talk.chat.texts("dm")[-1] == "ann: good night"
 
 
 async def test_kt_send_to_a_place_with_files(talk, ruby, tmp_path):  # noqa: F811
@@ -301,14 +366,16 @@ async def test_nothing_is_lost_or_twice_when_the_session_moves_in_one_moment(tmp
     for store in stores:
         agent.session_store = store
         await places._read_on()
-    assert found == ["Said", "Said", "TurnOver"]
+    assert found == ["Said", "HasRead", "Said", "TurnOver"]
     for store in stores:
         store.close(update_status=False)
 
 
 async def test_removing_the_gem_takes_its_token_along(talk, life):  # noqa: F811
     assert any(name.startswith("chat:") for name in list_api_keys())
+    folder = life.ruby.folder.path
     await life.host.remove("Ruby")
+    assert not folder.exists()
     assert not any(name.startswith("chat:") for name in list_api_keys())
     assert talk.chat.online == []
 

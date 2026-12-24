@@ -6,7 +6,7 @@ from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, PlainTextResponse
 
 from kohakuterrarium import __version__
 from kohakuterrarium.api._io_executor import run_in_io_executor
@@ -243,7 +243,8 @@ def create_app(
         creatures_dirs: Directories to scan for creature configs.
         terrariums_dirs: Directories to scan for terrarium configs.
         static_dir: Path to built web frontend (web_dist/).
-            When provided, serves the SPA at / with API at /api/*.
+            When provided, serves the SPA at / with API at /api/*; a folder that
+            is not there is answered with how to build it.
         lab_mode: ``"standalone"`` (default) or ``"lab-host"``.
         lab_bind: ``host:port`` for the Lab WebSocket transport
             (lab-host only).
@@ -279,7 +280,9 @@ def create_app(
 
     # Use from other devices: closed until somebody opens it.
     public_requests = PublicRequests(app.state)
-    app.state.remote_access = RemoteAccess(app, public=public_requests)
+    app.state.remote_access = RemoteAccess(
+        app, public=public_requests, keeper=lambda: app.state.symbiont_keeper
+    )
 
     app.add_middleware(JsonCompressionMiddleware)
 
@@ -529,6 +532,8 @@ def create_app(
     # Static file serving for built web frontend (SPA)
     if static_dir and static_dir.is_dir():
         _mount_spa(app, static_dir)
+    elif static_dir:
+        _say_page_is_not_built(app)
     answer_unknown_routes(app)
 
     return app
@@ -738,6 +743,19 @@ def _mount_phase0_stubs(app: FastAPI) -> None:
     # Attach — policy hints (informational; consumed by the macro shell's
     # Inspector Overview "IO bindings" line — never used to gate UI).
     app.include_router(attach_policies.router, prefix="/api/attach", tags=["attach"])
+
+
+def _say_page_is_not_built(app: FastAPI) -> None:
+    """Tell a browser at ``/`` how this KT gets its page."""
+
+    @app.get("/", include_in_schema=False)
+    async def page_is_not_built() -> PlainTextResponse:
+        return PlainTextResponse(
+            "This KT runs from its source and its page is not built yet.\n"
+            "Build it once, then restart KT:\n\n"
+            "npm run build --prefix src/kohakuterrarium-frontend\n",
+            status_code=503,
+        )
 
 
 def _mount_spa(app: FastAPI, static_dir: Path) -> None:

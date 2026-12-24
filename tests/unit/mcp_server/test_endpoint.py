@@ -8,7 +8,7 @@ import pytest
 from kohakuterrarium.mcp_server import records
 from kohakuterrarium.mcp_server.endpoint import EndpointStore
 from kohakuterrarium.mcp_server.records import write_json
-from kohakuterrarium.mcp_server.service import connection_url, status
+from kohakuterrarium.mcp_server.service import connection, status
 
 UNAVAILABLE = "Active configuration unavailable"
 each_record = pytest.mark.parametrize("name", ["runtime", "active"])
@@ -47,7 +47,7 @@ def test_transient_record_read_denial_preserves_identity(
 ):
     record, snapshot = running
     left = _refuse(monkeypatch, getattr(store, f"{name}_path"))
-    assert connection_url(store) == record.url
+    assert connection(store).url == record.url
     assert not left and store.runtime() == snapshot
 
 
@@ -65,7 +65,7 @@ def test_read_recovery_revalidates_replaced_run_identity(
 
     left = _refuse(monkeypatch, getattr(store, f"{name}_path"), meanwhile=replace)
     with pytest.raises(ValueError, match=UNAVAILABLE):
-        connection_url(store)
+        connection(store).url
     assert not left
 
 
@@ -95,14 +95,14 @@ def test_unavailable_state_is_not_replaced_with_a_previous_identity(
     store, running, name, payload
 ):
     path = getattr(store, f"{name}_path")
-    assert connection_url(store) == running[0].url
+    assert connection(store).url == running[0].url
     if payload is None:
         path.unlink()
     else:
         path.write_text(payload)
     _unavailable(store, name)
     with pytest.raises(ValueError, match=UNAVAILABLE):
-        connection_url(store)
+        connection(store).url
 
 
 def test_a_change_inside_the_tools_file_asks_for_a_restart(tmp_path, store):

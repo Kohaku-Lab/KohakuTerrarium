@@ -69,12 +69,20 @@ def _address(host: str, port: int | None) -> str:
 
 
 def _remote(overview: dict[str, Any]) -> dict[str, Any]:
+    agents = overview["agents"]
     return {
         "state": overview["state"],
         "way": overview["way"],
         "address": overview["address"],
         "devices": [one["page"] or one["name"] for one in overview["devices"]],
         "public": overview["public"]["allowed"],
+        "agents": {
+            "state": agents["state"],
+            "way": agents["way"],
+            "address": agents["address"],
+            "names": [one["name"] for one in agents["agents"]],
+            "folders": [one["path"] for one in agents["folders"]],
+        },
     }
 
 

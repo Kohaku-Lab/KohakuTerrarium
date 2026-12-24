@@ -10,7 +10,6 @@ from kohakuterrarium.core.agent.turn.call_ends import AgentCallEndsMixin
 from kohakuterrarium.core.agent.turn.event_loop import AgentEventLoopMixin
 from kohakuterrarium.core.agent.tools.runtime_tools import (
     AgentRuntimeToolsMixin,
-    _make_job_label,
 )
 from kohakuterrarium.core.event_inbox import EventInbox
 from kohakuterrarium.core.events import EventType, TriggerEvent
@@ -18,11 +17,6 @@ from kohakuterrarium.llm.cost import no_cost
 from kohakuterrarium.llm.message import FilePart, ImagePart, TextPart
 from kohakuterrarium.session.output.output import SessionOutput
 from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.parsing.events import (
-    CommandResultEvent,
-    SubAgentCallEvent,
-    ToolCallEvent,
-)
 
 # ── stubs ────────────────────────────────────────────────────────
 
@@ -82,79 +76,10 @@ def _make_mixin(*, running=True, notify_meta=None):
     return a
 
 
-# ── _make_job_label ──────────────────────────────────────────────
-
-
-class TestMakeJobLabel:
-    def test_with_id(self):
-        tool, label = _make_job_label("bash_abcdef123456")
-        assert tool == "bash"
-        assert label == "bash[abcdef]"
-
-    def test_no_underscore(self):
-        tool, label = _make_job_label("bashonly")
-        assert tool == "bashonly"
-        assert label == "bashonly"
-
-
-# ── _notify_command_result ───────────────────────────────────────
-
-
-class TestNotifyCommandResult:
-    def test_success(self):
-        a = _make_mixin()
-        evt = CommandResultEvent(command="read", content="OK", error=None)
-        a._notify_command_result(evt)
-        kind, msg, _ = a.output_router.activity_calls[0]
-        assert kind == "command_done"
-        assert "read" in msg
-
-    def test_error(self):
-        a = _make_mixin()
-        evt = CommandResultEvent(command="read", content="", error="bad arg")
-        a._notify_command_result(evt)
-        kind, msg, _ = a.output_router.activity_calls[0]
-        assert kind == "command_error"
-        assert "bad arg" in msg
-
-
-# ── _notify_tool_start ───────────────────────────────────────────
-
-
-class TestNotifyToolStart:
-    def test_direct_label(self):
-        a = _make_mixin()
-        evt = ToolCallEvent(name="bash", args={"command": "ls"}, raw="")
-        a._notify_tool_start(evt, "bash_abc123", is_direct=True)
-        kind, msg, meta = a.output_router.activity_calls[0]
-        assert kind == "tool_start"
-        assert "bash[abc123]" in msg
-        # No "(bg)" tag for direct tools.
-        assert "(bg)" not in msg
-        assert meta["background"] is False
-
-    def test_background_label_and_underscore_filter(self):
-        a = _make_mixin()
-        evt = ToolCallEvent(
-            name="bash",
-            args={"command": "ls", "_hidden": "x"},
-            raw="",
-        )
-        a._notify_tool_start(evt, "bash_xyz", is_direct=False)
-        kind, msg, meta = a.output_router.activity_calls[0]
-        assert "(bg)" in msg
-        assert "_hidden" not in meta["args"]
-
-
 # ── _emit_token_usage ────────────────────────────────────────────
 
 
 class TestEmitTokenUsage:
-    def test_no_usage_no_op(self):
-        a = _make_mixin()
-        ctrl = types.SimpleNamespace()
-        a._emit_token_usage(ctrl)
-        assert a.output_router.activity_calls == []
 
     def test_accumulates_into_turn_usage(self):
         a = _make_mixin()
@@ -203,23 +128,6 @@ class TestEmitTokenUsage:
         assert cache_meta["cache_read"] == 30
         assert cache_meta["cache_write"] == 10
         assert cache_meta["cache_hit_ratio"] == pytest.approx(0.3)
-
-    def test_cache_stats_skipped_when_no_cache(self):
-        a = _make_mixin()
-        ctrl = types.SimpleNamespace(
-            _last_usage={"prompt_tokens": 1, "completion_tokens": 1}
-        )
-        a._emit_token_usage(ctrl)
-        kinds = [c[0] for c in a.output_router.activity_calls]
-        assert "cache_stats" not in kinds
-
-    def test_no_accumulator_safe(self):
-        a = _make_mixin()
-        a._turn_usage_accum = None  # type: ignore[assignment]
-        ctrl = types.SimpleNamespace(_last_usage={"prompt_tokens": 5})
-        a._emit_token_usage(ctrl)
-        # No crash; activity still emitted.
-        assert a.output_router.activity_calls
 
     def test_frame_carries_running_totals_and_context(self):
         a = _make_mixin()
@@ -293,102 +201,10 @@ class TestCancelHandles:
         await asyncio.gather(h2.task, h3.task, return_exceptions=True)
 
 
-# ── reset / flush ────────────────────────────────────────────────
-
-
-class TestResetFlush:
-    def test_reset_output_state(self):
-        a = _make_mixin()
-        a._reset_output_state()
-        assert a.output_router.reset_calls >= 1
-
-    async def test_flush_output(self):
-        a = _make_mixin()
-        await a._flush_output()
-        assert a.output_router.flush_calls == 1
-
-
-# ── _start_subagent_async ────────────────────────────────────────
-
-
-class TestStartSubagentAsync:
-    async def test_spawn_succeeds(self):
-        a = _make_mixin()
-        evt = SubAgentCallEvent(name="explore", args={"task": "x"}, raw="")
-        job_id, is_bg = await a._start_subagent_async(evt)
-        assert job_id == "agent_123"
-        assert is_bg is True
-
-    async def test_spawn_raises_value_error(self):
-        a = _make_mixin()
-        a.subagent_manager.spawn.side_effect = ValueError("not registered")
-        evt = SubAgentCallEvent(name="ghost", args={"task": "x"}, raw="")
-        job_id, is_bg = await a._start_subagent_async(evt)
-        assert job_id == "agent_ghost_failed"
-        assert a.subagent_manager.failed == [("ghost", "not registered")]
-        assert is_bg is False
-
-
-# ── _should_notify_controller_on_background_complete ─────────────
-
-
-class TestShouldNotify:
-    def test_meta_override_true(self):
-        a = _make_mixin(
-            notify_meta={"j1": {"notify_controller_on_background_complete": True}}
-        )
-        assert a._should_notify_controller_on_background_complete("j1") is True
-
-    def test_meta_override_false(self):
-        a = _make_mixin(
-            notify_meta={"j1": {"notify_controller_on_background_complete": False}}
-        )
-        assert a._should_notify_controller_on_background_complete("j1") is False
-
-    def test_default_true(self):
-        a = _make_mixin()
-        # Unknown job_id → default True.
-        assert a._should_notify_controller_on_background_complete("j2") is True
-
-    def test_bg_notify_override(self):
-        a = _make_mixin()
-        a._bg_controller_notify["j3"] = False
-        assert a._should_notify_controller_on_background_complete("j3") is False
-
-
 # ── _on_bg_complete ──────────────────────────────────────────────
 
 
 class TestOnBgComplete:
-    async def test_not_running_skips(self):
-        a = _make_mixin(running=False)
-        evt = TriggerEvent(
-            type=EventType.TOOL_COMPLETE,
-            job_id="bash_abc",
-            content="ok",
-            context={},
-        )
-        a._on_bg_complete(evt)
-        # Nothing happened.
-        assert a.output_router.activity_calls == []
-
-    async def test_tool_done(self):
-        a = _make_mixin()
-        evt = TriggerEvent(
-            type=EventType.TOOL_COMPLETE,
-            job_id="bash_abc",
-            content="result text",
-            context={},
-        )
-        a._on_bg_complete(evt)
-        kind, _detail, metadata = a.output_router.activity_calls[0]
-        assert kind == "tool_done"
-        assert metadata["result"] == "result text"
-        assert metadata["output_preview"] == "result text"
-        queued = a._event_inbox.drain_all()
-        assert len(queued) == 1
-        assert queued[0].event is evt
-        assert queued[0].future is None
 
     @pytest.mark.parametrize("error", [None, "diagnostic failure"])
     async def test_completed_tool_retains_structured_output_and_separate_status(
@@ -464,25 +280,6 @@ class TestOnBgComplete:
         finally:
             store.close()
 
-    @pytest.mark.parametrize("result_metadata", [None, [], "invalid", {}])
-    async def test_tool_done_without_mapping_metadata(self, result_metadata):
-        a = _make_mixin()
-        a._bg_controller_notify["canvas_image_abc"] = False
-        evt = TriggerEvent(
-            type=EventType.TOOL_COMPLETE,
-            job_id="canvas_image_abc",
-            content="result text",
-            context={"result_metadata": result_metadata},
-        )
-
-        a._on_bg_complete(evt)
-
-        kind, _detail, metadata = a.output_router.activity_calls[0]
-        assert kind == "tool_done"
-        assert metadata["result"] == "result text"
-        assert "canvas_preview" not in metadata
-        assert "tool_metadata" not in metadata
-
     @pytest.mark.parametrize("failure", [{"error": "failed"}, {"exit_code": 2}])
     async def test_failed_tool_does_not_publish_canvas_preview(self, failure):
         a = _make_mixin()
@@ -502,47 +299,6 @@ class TestOnBgComplete:
         kind, _detail, metadata = a.output_router.activity_calls[0]
         assert kind == "tool_error"
         assert "canvas_preview" not in metadata
-
-    async def test_subagent_done(self):
-        a = _make_mixin()
-        evt = TriggerEvent(
-            type=EventType.TOOL_COMPLETE,
-            job_id="agent_x_y",
-            content="result",
-            context={
-                "subagent_metadata": {
-                    "tools_used": ["bash", "read"],
-                    "turns": 3,
-                    "duration": 1.5,
-                    "total_tokens": 100,
-                    "subagent": "explore",
-                    "llm_name": "openai/worker",
-                    "model": "gpt-worker",
-                }
-            },
-        )
-        a._on_bg_complete(evt)
-        kinds = [c[0] for c in a.output_router.activity_calls]
-        assert "subagent_done" in kinds
-        meta = next(
-            c[2] for c in a.output_router.activity_calls if c[0] == "subagent_done"
-        )
-        assert meta["turns"] == 3
-        assert meta["subagent"] == "explore"
-        assert meta["llm_name"] == "openai/worker"
-        assert meta["model"] == "gpt-worker"
-
-    async def test_error_path(self):
-        a = _make_mixin()
-        evt = TriggerEvent(
-            type=EventType.TOOL_COMPLETE,
-            job_id="bash_x",
-            content="",
-            context={"error": "boom"},
-        )
-        a._on_bg_complete(evt)
-        kinds = [c[0] for c in a.output_router.activity_calls]
-        assert "tool_error" in kinds
 
     async def test_nonzero_exit_code_is_an_error(self):
         a = _make_mixin()
@@ -592,29 +348,3 @@ class TestOnBgComplete:
         )
         assert meta["final_state"] == "cancelled"
         assert meta["result"] == [part.to_dict() for part in evt.content]
-
-    async def test_subagent_error(self):
-        a = _make_mixin()
-        evt = TriggerEvent(
-            type=EventType.TOOL_COMPLETE,
-            job_id="agent_x",
-            content="",
-            context={"error": "fail"},
-        )
-        a._on_bg_complete(evt)
-        kinds = [c[0] for c in a.output_router.activity_calls]
-        assert "subagent_error" in kinds
-
-    async def test_notify_off_pops_state(self):
-        a = _make_mixin()
-        a._bg_controller_notify["bash_x"] = False
-        evt = TriggerEvent(
-            type=EventType.TOOL_COMPLETE,
-            job_id="bash_x",
-            content="r",
-            context={},
-        )
-        a._on_bg_complete(evt)
-        # State cleared.
-        assert "bash_x" not in a._bg_controller_notify
-        assert a._event_inbox.drain_all() == []

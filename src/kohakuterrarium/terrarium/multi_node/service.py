@@ -1051,8 +1051,10 @@ class MultiNodeTerrariumService(
                 for key in ("kind", "created_at", "config_path"):
                     if key in meta and key not in graph:
                         graph[key] = meta[key]
-                if graph.get("name") in (None, "", graph.get("graph_id")):
-                    graph["name"] = meta.get("name") or leading_name(graph)
+                if meta.get("name"):
+                    graph["name"] = meta["name"]
+                elif graph.get("name") in (None, "", graph.get("graph_id")):
+                    graph["name"] = leading_name(graph)
         return {"version": version, "graphs": clustered}
 
     def _fold_clusters(

@@ -11,6 +11,11 @@ TEXTS: dict[str, tuple[str, str]] = {
         "At {address} only paired devices get in ({devices} so far). Each of them can "
         "do what you can do here, the terminal too.",
     ),
+    "reach.agents": (
+        "Agents elsewhere can use this computer",
+        "Only agents you allowed get in at {address} ({agents} so far). They can "
+        "change files and run commands on this computer.",
+    ),
     "reach.home": (
         "Paired devices on your own network can use this computer",
         "At {address} only paired devices get in ({devices} so far). Each of them can "

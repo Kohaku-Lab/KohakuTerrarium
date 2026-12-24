@@ -29,7 +29,7 @@
         <h3 :class="CAP">{{ t("touch.model.all") }}</h3>
         <div class="flex gap-2 overflow-x-auto scrollbar-none px-4 pb-2" data-test="model-providers" @wheel="wheelAlong">
           <button v-for="p in providers" :key="p.name" type="button" class="h-11 px-4 shrink-0 rounded-full border flex items-center gap-1.5 text-sm whitespace-nowrap" :class="[p.name === provider ? 'bg-iolite/12 border-iolite/60 text-iolite dark:text-iolite-light font-medium' : 'kt-v2-edge text-warm-700 dark:text-warm-200', p.available ? '' : 'opacity-60']" :aria-pressed="p.name === provider" :data-test="`model-provider-${p.name}`" @click="picked = p.name">
-            {{ providerName(p.name) }}<span class="text-xs text-warm-500">{{ p.count }}</span>
+            {{ providerName(p.name) }}<span class="text-xs text-warm-500 dark:text-warm-400">{{ p.count }}</span>
           </button>
         </div>
         <ModelRow v-for="m in presets" :key="keyOf(m)" :name="m.name" :detail="about(m)" :current="m === currentEntry" :busy="going === keyOf(m)" :disabled="!!going" :data-test="`model-${m.name}`" @click="use(m)" />

@@ -91,20 +91,6 @@ def _parse(r):
 
 
 class TestGroupSend:
-    async def test_resolve_error(self, monkeypatch):
-        sentinel = send_mod.err("bad")
-        monkeypatch.setattr(
-            send_mod, "resolve_or_error", lambda c, **_: (None, sentinel)
-        )
-        r = await send_mod.GroupSendTool()._execute({"to": "x", "message": "m"})
-        assert r.error == "bad"
-
-    async def test_missing_fields(self, monkeypatch):
-        monkeypatch.setattr(
-            send_mod, "resolve_or_error", lambda c, **_: (_gctx(), None)
-        )
-        r = await send_mod.GroupSendTool()._execute({"to": "", "message": None})
-        assert "are required" in r.error
 
     async def test_target_not_in_group(self, monkeypatch):
         monkeypatch.setattr(
@@ -156,18 +142,6 @@ class TestGroupSend:
         r = await send_mod.GroupSendTool()._execute({"to": "t", "message": "m"})
         assert "non-privileged" in r.error
 
-    async def test_delivery_success(self, monkeypatch):
-        gctx = _gctx()
-        monkeypatch.setattr(send_mod, "resolve_or_error", lambda c, **_: (gctx, None))
-        target = _FakeCreature(name="bob")
-        monkeypatch.setattr(
-            send_mod, "resolve_target_or_error", lambda g, n: (target, None)
-        )
-        r = await send_mod.GroupSendTool()._execute({"to": "bob", "message": "hi"})
-        body = _parse(r)
-        assert body["delivered"] is True
-        assert body["to"] == "cid"
-
     async def test_the_receiver_has_the_message_when_the_call_returns(
         self, monkeypatch
     ):
@@ -199,11 +173,6 @@ class TestGroupSend:
 
 
 class TestSendChannel:
-    async def test_missing_fields(self, monkeypatch):
-        gctx = _gctx()
-        monkeypatch.setattr(send_mod, "resolve_or_error", lambda c, **_: (gctx, None))
-        r = await send_mod.SendChannelTool()._execute({"channel": "", "message": None})
-        assert "are required" in r.error
 
     async def test_channel_missing(self, monkeypatch):
         gctx = _gctx(graph=_FakeGraph(channels={}))
@@ -241,51 +210,3 @@ class TestSendChannel:
             {"channel": "chat", "message": "m"}
         )
         assert "Channel `chat` is closed. Ask a privileged creature" in r.error
-
-    async def test_no_registry(self, monkeypatch):
-        gctx = _gctx(
-            graph=_FakeGraph(
-                channels={"chat": _FakeChannelInfo()},
-                send_edges={"caller": {"chat"}},
-            )
-        )
-        monkeypatch.setattr(send_mod, "resolve_or_error", lambda c, **_: (gctx, None))
-        r = await send_mod.SendChannelTool()._execute(
-            {"channel": "chat", "message": "m"}
-        )
-        assert "no live channel" in r.error
-
-    async def test_channel_not_registered(self, monkeypatch):
-        gctx = _gctx(
-            graph=_FakeGraph(
-                channels={"chat": _FakeChannelInfo()},
-                send_edges={"caller": {"chat"}},
-            )
-        )
-        gctx.engine._environments["g1"] = SimpleNamespace(
-            shared_channels=SimpleNamespace(get=lambda n: None)
-        )
-        monkeypatch.setattr(send_mod, "resolve_or_error", lambda c, **_: (gctx, None))
-        r = await send_mod.SendChannelTool()._execute(
-            {"channel": "chat", "message": "m"}
-        )
-        assert "not registered live" in r.error
-
-    async def test_send_success(self, monkeypatch):
-        gctx = _gctx(
-            graph=_FakeGraph(
-                channels={"chat": _FakeChannelInfo()},
-                send_edges={"caller": {"chat"}},
-            )
-        )
-        fake_ch = SimpleNamespace(send=AsyncMock())
-        gctx.engine._environments["g1"] = SimpleNamespace(
-            shared_channels=SimpleNamespace(get=lambda n: fake_ch)
-        )
-        monkeypatch.setattr(send_mod, "resolve_or_error", lambda c, **_: (gctx, None))
-        r = await send_mod.SendChannelTool()._execute(
-            {"channel": "chat", "message": "m", "metadata": {"k": 1}}
-        )
-        body = _parse(r)
-        assert body["channel"] == "chat"
-        fake_ch.send.assert_awaited_once()

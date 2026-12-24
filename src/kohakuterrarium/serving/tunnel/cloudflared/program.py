@@ -35,6 +35,11 @@ def _sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
+def kept_program(home: Path) -> "CloudflaredProgram":
+    """The program of the KT folder ``home``, one for all that KT opens with it."""
+    return CloudflaredProgram(home / "remote-access" / "programs")
+
+
 class CloudflaredProgram:
     """KT's own checked copy in ``folder``, or one the user installed."""
 
@@ -115,4 +120,4 @@ class CloudflaredProgram:
                     path.unlink()
 
 
-__all__ = ["CloudflaredProgram", "ProgramError"]
+__all__ = ["CloudflaredProgram", "ProgramError", "kept_program"]

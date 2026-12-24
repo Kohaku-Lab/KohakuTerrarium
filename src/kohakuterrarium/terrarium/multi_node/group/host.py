@@ -103,6 +103,11 @@ class GroupHost:
             return True
         return may_return(self.service, graph_id)
 
+    async def runs_on(self, session_id: str) -> str:
+        """The connected worker that runs a session now, empty for none."""
+        await self.service.list_creatures()
+        return graph_homes(self.service).get(session_id, "")
+
     async def parts(self, machine: str, creature_id: str) -> list[dict[str, Any]]:
         """Every part of the graph a creature is in, its own one first.
 

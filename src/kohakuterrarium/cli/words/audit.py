@@ -29,6 +29,20 @@ WORDS: dict[str, tuple[str, ...]] = {
         "{address}에는 페어링한 기기만 들어올 수 있습니다(현재 {devices}대). 각 기기는 터미널을 포함해 여기서 할 수 있는 모든 일을 할 수 있습니다.",
         "Unter {address} kommen nur gekoppelte Geräte herein (bisher {devices}). Jedes davon kann alles, was du hier kannst, auch das Terminal benutzen.",
     ),
+    "Agents elsewhere can use this computer": (
+        "外面的 agent 能使用這台電腦",
+        "外面的 agent 能使用这台电脑",
+        "外部のエージェントがこのコンピューターを使えます",
+        "외부 에이전트가 이 컴퓨터를 사용할 수 있습니다",
+        "Agenten von außen können diesen Computer benutzen",
+    ),
+    "Only agents you allowed get in at {address} ({agents} so far). They can change files and run commands on this computer.": (
+        "在 {address}，只有你允許過的 agent 進得來（目前 {agents} 個）。它們能在這台電腦上修改檔案、執行指令。",
+        "在 {address}，只有你允许过的 agent 进得来（目前 {agents} 个）。它们能在这台电脑上修改文件、执行命令。",
+        "{address} に入れるのは許可したエージェントだけです（現在 {agents} 件）。このコンピューターでファイルの変更とコマンドの実行ができます。",
+        "{address}에는 허용한 에이전트만 들어올 수 있습니다(현재 {agents}개). 이 컴퓨터에서 파일을 고치고 명령을 실행할 수 있습니다.",
+        "Unter {address} kommen nur Agenten herein, die du erlaubt hast (bisher {agents}). Sie können auf diesem Computer Dateien ändern und Befehle ausführen.",
+    ),
     "Paired devices on your own network can use this computer": (
         "你自己網路裡配對過的裝置能使用這台電腦",
         "你自己网络里配对过的设备能使用这台电脑",

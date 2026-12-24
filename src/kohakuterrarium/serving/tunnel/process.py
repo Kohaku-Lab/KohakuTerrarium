@@ -1,6 +1,7 @@
 """One running tunnel program: what it prints, that it ended, and ending it."""
 
 import asyncio
+import json
 import os
 import signal
 import subprocess
@@ -8,7 +9,7 @@ import threading
 from collections.abc import Callable
 from contextlib import suppress
 
-from kohakuterrarium.serving.tunnel.owner import ALONE, OWNER
+from kohakuterrarium.serving.tunnel.owner import ALONE, GIVEN, OWNER
 from kohakuterrarium.utils.interpreter import python_command
 
 _STOP_SECONDS = 10
@@ -19,6 +20,7 @@ _LAST_LINES_SECONDS = 2
 class TunnelProcess:
     """A tunnel program that ends with KT; ``on_line`` gets each line it prints.
 
+    ``given`` are variables for it alone; of KT's own it gets the harmless ones.
     With ``opens_browser`` only the program itself is ended, never what it started.
     """
 
@@ -28,6 +30,7 @@ class TunnelProcess:
         on_line: Callable[[str], None],
         *,
         opens_browser: bool = False,
+        given: dict[str, str] | None = None,
     ) -> None:
         self._on_line = on_line
         self._loop = asyncio.get_running_loop()
@@ -40,6 +43,7 @@ class TunnelProcess:
             stdout=subprocess.DEVNULL,
             stderr=subprocess.PIPE,
             close_fds=True,
+            env={**os.environ, GIVEN: json.dumps(given or {})},
             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
             start_new_session=os.name == "posix",
         )

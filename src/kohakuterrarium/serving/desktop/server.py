@@ -12,6 +12,7 @@ from kohakuterrarium.cli.shims import refresh_installed_shims
 from kohakuterrarium.laboratory.node.apart.process import start_early
 from kohakuterrarium.serving.desktop.shell_process import ShellProcess
 from kohakuterrarium.serving.desktop.stay.server import StayingServer
+from kohakuterrarium.serving.ending import wait_ended
 from kohakuterrarium.serving.interpreter import tune_server_interpreter
 from kohakuterrarium.serving.web import (
     WEB_DIST_DIR,
@@ -62,12 +63,6 @@ class _BoundServer:
         """The shell deletes the state file."""
 
 
-def _join_server(server, timeout: float = 5.0) -> None:
-    thread = getattr(server, "_kt_thread", None)
-    if thread is not None:
-        thread.join(timeout)
-
-
 def create_app(**kwargs):
     start_early()
     from kohakuterrarium.api.app import create_app as factory
@@ -100,7 +95,7 @@ def start_desktop_server(port: int, log_level: str, *, source: bool = False):
     app = create_app(
         creatures_dirs=creatures_dirs,
         terrariums_dirs=terrariums_dirs,
-        static_dir=None if source else WEB_DIST_DIR,
+        static_dir=WEB_DIST_DIR,
     )
     app.state.desktop_source = source
     mark_startup("desktop_app_created", surface="desktop")
@@ -163,7 +158,7 @@ def run_server_child(
                 server.should_exit = True
                 break
             time.sleep(0.2)
-        _join_server(server)
+        wait_ended(server)
         life.end()
         return 0
     except (Exception, SystemExit) as exc:

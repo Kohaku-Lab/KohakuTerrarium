@@ -1,9 +1,10 @@
 <template>
   <div class="flex flex-col gap-1" :data-test="`context-bar-${row.name}`">
-    <div class="flex items-center gap-1.5 kt-text-body">
-      <span class="truncate" :class="active ? 'font-semibold text-iolite dark:text-iolite-light' : 'text-warm-700 dark:text-warm-200'">{{ row.name }}</span>
-      <span v-if="row.privileged" class="i-carbon-security kt-text-body text-iolite/80 shrink-0" />
-      <span class="flex-1" />
+    <div class="flex flex-wrap items-center gap-x-1.5 kt-text-body">
+      <span class="min-w-0 flex-auto flex items-center gap-1.5">
+        <span class="truncate" :title="row.name" :class="active ? 'font-semibold text-iolite dark:text-iolite-light' : 'text-warm-700 dark:text-warm-200'">{{ row.name }}</span>
+        <span v-if="row.privileged" class="i-carbon-security kt-text-body text-iolite/80 shrink-0" />
+      </span>
       <span v-if="row.maxContext" class="font-mono kt-text-caption shrink-0" :class="TONE[row.tone]">{{ formatTokens(row.lastPrompt) }} / {{ formatTokens(row.limit) }} · {{ row.pct }}%</span>
       <span v-else class="font-mono kt-text-caption text-warm-400 shrink-0">{{ formatTokens(row.lastPrompt) }}</span>
     </div>

@@ -1,15 +1,15 @@
 <template>
   <div class="ui-event-card" :class="['accent-' + (spec.accent || 'neutral'), { 'ui-event-done': isResolved && hasActions }]">
-    <div class="ui-event-header">
+    <div class="ui-event-header flex-wrap">
       <span v-if="spec.icon" class="kt-text-body">{{ spec.icon }}</span>
-      <span class="kt-text-body font-semibold flex-1">{{ spec.title || "" }}</span>
+      <span class="min-w-0 kt-text-body font-semibold flex-auto break-words">{{ spec.title || "" }}</span>
       <span v-if="spec.subtitle" class="kt-text-caption text-warm-500">{{ spec.subtitle }}</span>
     </div>
     <div v-if="spec.body" class="kt-text-body py-2 px-1">
       <MarkdownRenderer :content="spec.body" :breaks="true" :origin="markdownOrigin" />
     </div>
-    <div v-if="(spec.fields || []).length" class="grid gap-x-3 gap-y-1 my-2 px-1" :style="{ gridTemplateColumns: anyInlineField ? '1fr 1fr' : '1fr' }">
-      <div v-for="(f, i) in spec.fields" :key="i" class="kt-text-caption" :style="!f.inline ? { gridColumn: '1 / -1' } : {}">
+    <div v-if="(spec.fields || []).length" class="grid gap-x-3 gap-y-1 my-2 px-1" :style="{ gridTemplateColumns: anyInlineField ? 'repeat(2, minmax(0, 1fr))' : 'minmax(0, 1fr)' }">
+      <div v-for="(f, i) in spec.fields" :key="i" class="min-w-0 kt-text-caption" :style="!f.inline ? { gridColumn: '1 / -1' } : {}">
         <span class="font-semibold text-warm-500">{{ f.label }}:</span> {{ f.value }}
       </div>
     </div>

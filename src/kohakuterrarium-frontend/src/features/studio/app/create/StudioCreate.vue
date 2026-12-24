@@ -37,7 +37,7 @@
                 <button v-for="m in MODES" :key="m" type="button" role="radio" :aria-checked="modeSel === m" class="h-7 px-3" :class="modeSel === m ? 'bg-iolite text-white' : 'text-warm-600 dark:text-warm-300 hover:bg-warm-100 dark:hover:bg-warm-800'" :data-test="`create-mode-${m}`" @click="modeSel = m">{{ t(`studioApp.create.mode.${m}`) }}</button>
               </div>
               <div v-if="modeSel === 'starter'" class="flex flex-col gap-1.5" role="radiogroup">
-                <button v-for="s in starters" :key="s.id" type="button" role="radio" :aria-checked="starterSel === s.id" class="kt-v2-line border rounded-lg px-3 py-2 text-left flex items-start gap-2.5 transition-colors" :class="starterSel === s.id ? 'border-iolite bg-iolite/8' : 'hover:border-iolite/50'" :data-test="`create-starter-${s.id}`" @click="starterSel = s.id">
+                <button v-for="s in starters" :key="s.id" type="button" role="radio" :aria-checked="starterSel === s.id" class="kt-v2-b border rounded-lg px-3 py-2 text-left flex items-start gap-2.5 transition-colors" :class="starterSel === s.id ? 'border-iolite bg-iolite/8' : 'kt-v2-line hover:border-iolite/50'" :data-test="`create-starter-${s.id}`" @click="starterSel = s.id">
                   <span class="kt-v2-b mt-1 w-3.5 h-3.5 rounded-full border-2 shrink-0" :class="starterSel === s.id ? 'border-iolite bg-iolite-mark' : 'border-warm-300 dark:border-warm-600'" />
                   <span class="min-w-0">
                     <span class="block kt-text-body font-medium text-warm-800 dark:text-warm-100">{{ starterText(kindSel, s.id, "label", s.label) }}</span>

@@ -56,6 +56,7 @@ async def test_an_input_runs_once_and_waits_on_disk_meanwhile(tmp_path, monkeypa
         creature.agent._consumer_resume.clear()
         for number, text in enumerate(("first", "second", "third"), 2):
             frame = {"viewing": {"path": "cart.py"}} if text == "first" else {}
+            frame["by"] = "phone"
             await _type(
                 service, creature, text, f"p{number}", confirm=f"s{number}", **frame
             )
@@ -84,6 +85,10 @@ async def test_an_input_runs_once_and_waits_on_disk_meanwhile(tmp_path, monkeypa
         said = str(_said(creature)[1:])
         assert said.index("first") < said.index("changed") and "third" not in said
         await wait_until(lambda: "cart.py" in str(llm.last_messages))
+        # Its record says from where it was sent, the first one says nothing of it.
+        rows = await store.run(store.get_events, "a")
+        ways = [r.get("way") for r in rows if r["type"].startswith("user_input")]
+        assert ways == [None, "phone", "phone"]
     finally:
         await engine.shutdown()
 
