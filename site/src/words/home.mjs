@@ -89,9 +89,9 @@ export default {
   'see.p': ['Five moments from one small plant shop.', '一家小植物店的五個時刻。', '一家小植物店的五个时刻。'],
   'see.ask': ['It hands in its work', '做好了，拿給你看', '做好了，拿给你看'],
   'see.ask.p': [
-    'The changed lines open beside the chat. Click one, write what you think, and the next version comes. A yes runs only the commands on the card.',
-    '改了哪幾行，就攤在聊天旁邊。點一行寫下意見，它會交出下一版。按「是」，只會執行卡片上列的指令。',
-    '改了哪几行，就摊在聊天旁边。点一行写下意见，它会交出下一版。按“是”，只会执行卡片上列的命令。',
+    'The changed lines open beside the chat. Click one, write what you think, and the next version comes. After your yes, the commands on the card run without asking again.',
+    '改了哪幾行，就攤在聊天旁邊。點一行寫下意見，它會交出下一版。按「是」之後，卡片上列的指令不會再問一次。',
+    '改了哪几行，就摊在聊天旁边。点一行写下意见，它会交出下一版。按“是”之后，卡片上列的命令不会再问一次。',
   ],
   'see.screen': ['It has a browser and a desktop of its own', '它有自己的瀏覽器和桌面', '它有自己的浏览器和桌面'],
   'see.screen.p': [
@@ -101,9 +101,9 @@ export default {
   ],
   'see.machines': ['One team on several computers', '一隊生物，住在幾台電腦裡', '一队生物，住在几台电脑里'],
   'see.machines.p': [
-    'Paste one line on the second computer, and it joins. A creature there works with the files and programs there, and you talk to all of them in one place.',
-    '在另一台電腦貼一行指令，它就加入。那裡的生物用那裡的檔案和程式，你還是在同一個地方跟全部說話。',
-    '在另一台电脑贴一行命令，它就加入。那里的生物用那里的文件和程序，你还是在同一个地方跟全部说话。',
+    'Install KT on the second computer, paste one line, and it joins. A creature there works with the files and programs there, and you talk to all of them in one place.',
+    '另一台電腦裝好 KT，貼一行指令就加入。那裡的生物用那裡的檔案和程式，你還是在同一個地方跟全部說話。',
+    '另一台电脑装好 KT，贴一行命令就加入。那里的生物用那里的文件和程序，你还是在同一个地方跟全部说话。',
   ],
   'see.outside': ['Scan a code, and your phone is in', '手機掃一下就進來', '手机扫一下就进来'],
   'see.outside.p': [
@@ -113,9 +113,9 @@ export default {
   ],
   'see.gems': ['A Gems looks after all of it', '養一隻 Gems 顧著全部', '养一只 Gems 看着全部'],
   'see.gems.p': [
-    'It wakes by itself every day, starts what needs doing, and writes when something is worth knowing, also on Discord or Telegram.',
-    '它每天自己醒來，該做的就去做，有值得知道的事才寫給你，在 Discord 或 Telegram 上也可以。',
-    '它每天自己醒来，该做的就去做，有值得知道的事才写给你，在 Discord 或 Telegram 上也可以。',
+    'It wakes by itself at least once a day, starts what needs doing, and writes when something is worth knowing, also on Discord or Telegram.',
+    '它每天至少自己醒來一次，該做的就去做，有值得知道的事才寫給你，在 Discord 或 Telegram 上也可以。',
+    '它每天至少自己醒来一次，该做的就去做，有值得知道的事才写给你，在 Discord 或 Telegram 上也可以。',
   ],
   'see.to.proposals': ['Proposals', '提案', '提案'],
   'see.to.browser': ['Browser', '瀏覽器', '浏览器'],

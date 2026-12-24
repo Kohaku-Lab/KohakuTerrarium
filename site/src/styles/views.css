@@ -85,10 +85,32 @@
   .views figure {
     grid-row: 1 / -1;
     grid-column: 2;
+    align-self: start;
   }
 }
 
 @media (max-width: 999px) {
+  .views .said {
+    padding-inline-end: 48px;
+  }
+
+  /* Closed texts point down: a picture is below them. */
+  .views label::before {
+    position: absolute;
+    top: 22px;
+    inset-inline-end: 22px;
+    width: 9px;
+    height: 9px;
+    border: solid var(--kg-muted);
+    border-width: 0 2px 2px 0;
+    content: "";
+    transform: rotate(45deg);
+  }
+
+  .views article:has(:checked) label::before {
+    visibility: hidden;
+  }
+
   .views article + article {
     margin-top: 4px;
   }

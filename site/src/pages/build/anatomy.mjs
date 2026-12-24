@@ -15,12 +15,12 @@ const PARTS = { left: ['subagents', 'triggers', 'plugins', 'tools', 'session'], 
 const CODE = { tools: TOOL, session: SESSION }
 const FIRST = 'tools'
 
-const parts = { tools: 18, triggers: 2, subagents: 2 }
+const parts = { tools: 17, triggers: 2, subagents: 2 }
 /** Four creatures of one line: who it is, and what it wears. */
 const KIN = {
   base: ['general', { parts }],
   prompt: ['researcher', { parts, own: { prompt: true } }],
-  tool: ['watcher', { parts: { ...parts, tools: 19 }, own: { tools: 1 } }],
+  tool: ['watcher', { parts: { ...parts, tools: 18 }, own: { tools: 1 } }],
   sub: ['planner', { parts: { ...parts, subagents: 3 }, own: { subagents: 1 } }],
 }
 

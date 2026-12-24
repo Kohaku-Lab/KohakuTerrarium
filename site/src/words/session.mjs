@@ -28,9 +28,9 @@ export default {
   ],
   'ses.2': ['It becomes work for three', '變成三隻生物的工作', '变成三只生物的工作'],
   'ses.2.p': [
-    '`root` posts the task on #tasks and `swe` picks it up. The same session in a browser, as a graph: green lines are channels, blue ones are wires, which carry each answer to the next creature.',
-    '`root` 把工作貼到 #tasks，`swe` 接手。同一個 session 在瀏覽器裡畫成關係圖：綠線是頻道，藍線是接線，把每次的回答送給下一隻。',
-    '`root` 把工作贴到 #tasks，`swe` 接手。同一个 session 在浏览器里画成关系图：绿线是频道，蓝线是接线，把每次的回答送给下一只。',
+    '`root` posts the task on #tasks and `swe` picks it up. The same session in a browser, as a graph: the thin lines run through channels, the thick blue ones are wires, which carry each answer to the next creature.',
+    '`root` 把工作貼到 #tasks，`swe` 接手。同一個 session 在瀏覽器裡畫成關係圖：細線連著頻道，粗藍線是接線，把每次的回答送給下一隻。',
+    '`root` 把工作贴到 #tasks，`swe` 接手。同一个 session 在浏览器里画成关系图：细线连着频道，粗蓝线是接线，把每次的回答送给下一只。',
   ],
   'ses.2.c': [
     'Taken at +13 s: `root` is idle again and `swe` waits for your answer.',

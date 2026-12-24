@@ -83,9 +83,9 @@ export default {
   'shelf.qq': ['Sits in a group chat', '待在群組裡', '待在群里'],
   'shelf.source': ['Look inside', '打開來看', '打开来看'],
   'shelf.note': [
-    'Recorded on 23 December 2026 from the development version. What the creatures say was scripted so that the run can be repeated; recipes, channels, tools and results are real. The replays here leave out steps, shorten the sentences and give you time to read.',
-    '2026 年 12 月 23 日用開發版錄製。生物說的話是預先寫好的，這樣每次重跑都一樣；配方、頻道、工具和結果都是真的。這裡的重播省略了一些步驟，句子縮短過，也留了時間讓你看。',
-    '2026 年 12 月 23 日用开发版录制。生物说的话是预先写好的，这样每次重跑都一样；配方、频道、工具和结果都是真的。这里的重播省略了一些步骤，句子缩短过，也留了时间让你看。',
+    'Recorded on 23 December 2026 from the development version. What the creatures say was scripted so that the run can be repeated; recipes, channels, tools and results are real. The drawing of the research team leaves out the channel all five share and the copies `root` gets. The replays here leave out steps, shorten the sentences and give you time to read.',
+    '2026 年 12 月 23 日用開發版錄製。生物說的話是預先寫好的，這樣每次重跑都一樣；配方、頻道、工具和結果都是真的。研究團隊的圖省略了五隻共用的頻道，和送給 `root` 的副本。這裡的重播省略了一些步驟，句子縮短過，也留了時間讓你看。',
+    '2026 年 12 月 23 日用开发版录制。生物说的话是预先写好的，这样每次重跑都一样；配方、频道、工具和结果都是真的。研究团队的图省略了五只共用的频道，和送给 `root` 的副本。这里的重播省略了一些步骤，句子缩短过，也留了时间让你看。',
   ],
   'shelf.session': ['Follow this team through terminal, browser and phone', '看這一隊怎麼在終端機、瀏覽器和手機之間工作', '看这一队怎么在终端、浏览器和手机之间工作'],
 }

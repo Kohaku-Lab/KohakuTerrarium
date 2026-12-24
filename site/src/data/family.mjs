@@ -1,5 +1,5 @@
 /** Creatures of kt-biome and the example of the creature guide. `own` is what each did not inherit, `at` its place in the tree. */
-const general = { tools: 18, triggers: 2, subagents: 2 }
+const general = { tools: 17, triggers: 2, subagents: 2 }
 
 export default {
   general: { parts: general, at: [0, 1.5] },
@@ -33,7 +33,7 @@ export default {
   },
   'my-swe': {
     base: 'swe',
-    parts: { ...general, tools: 19 },
+    parts: { ...general, tools: 18 },
     own: { tools: 1 },
     at: [2, 2.1],
     file: 'name: my-swe\nbase_config: "@kt-biome/creatures/swe"\ntools:\n  - name: my_tool\n    type: custom\n    module: ./tools/my_tool.py\n    class: MyTool',
