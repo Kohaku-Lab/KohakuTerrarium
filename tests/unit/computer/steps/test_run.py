@@ -155,6 +155,14 @@ async def test_a_failed_script_ends_the_list(desktop, answer, says):
     assert desktop.kinds() == ["run"]
 
 
+async def test_a_script_that_waits_for_its_program_does_not_end_the_list(desktop):
+    answer = {"exit": None, "text": "opened", "cut": False, "waits": True}
+    desktop.on["run"] = lambda desk, step: answer
+    report = await go(desktop, {"do": "run", "code": "x"}, KEY)
+    assert not report.stopped and desktop.kinds() == ["run", "key"]
+    assert "opened" in report.notes[0]
+
+
 async def test_the_gate_ends_a_running_wait(desktop):
     asked = 0
 

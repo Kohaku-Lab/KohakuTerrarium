@@ -68,6 +68,7 @@ from kohakuterrarium.core.conversation.source import (
     prepare_branch_source,
 )
 from kohakuterrarium.core.viewing import carry_viewing
+from kohakuterrarium.core.ways import carry_ways
 from kohakuterrarium.core.conversation.settled_refresh import (
     needs_saved_results,
     prepare_mutation_prefix,
@@ -771,6 +772,7 @@ class AgentMessagesMixin:
         cur_path = [(t, b) for (t, b) in cur_path if t < self._turn_index]
         self._parent_branch_path = cur_path
         carry_viewing(self, replaced)
+        carry_ways(self, replaced)
         if self.session_store is not None:
             ppath = [tuple(p) for p in cur_path]
             await self.session_store.run(

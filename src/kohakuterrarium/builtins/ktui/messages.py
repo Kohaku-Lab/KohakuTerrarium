@@ -14,6 +14,7 @@ Switching versions redraws the whole transcript on the chosen branch.
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.builtins.ktui.absence import absence_of
+from kohakuterrarium.builtins.ktui.notices import EDIT, tell_about
 from kohakuterrarium.builtins.ktui.replay import draw, draw_above
 from kohakuterrarium.builtins.ktui.spent import Usage
 from kohakuterrarium.builtins.ktui.turns import (
@@ -71,10 +72,11 @@ class MessageActions:
                 self.editing = (entry.creature.creature_id, msg.turn)
                 shell.composer.update(value=msg.text)
                 shell.composer.focus()
-                shell.app.notify(
+                tell_about(
+                    shell.app,
+                    EDIT,
                     say("editing · enter re-runs from this message · esc cancels"),
-                    "info",
-                    6,
+                    ttl=6,
                 )
                 shell.refresh()
             case "retry" if self._ready(entry, msg):
@@ -136,7 +138,7 @@ class MessageActions:
             return False
         self.editing = None
         self.shell.composing.end_edit()
-        self.shell.app.notify(say("edit cancelled"), "info")
+        tell_about(self.shell.app, EDIT, say("edit cancelled"))
         return True
 
     async def submit_edit(self, text: str) -> bool:
@@ -151,7 +153,7 @@ class MessageActions:
         self.editing = None
         self.shell.composing.end_edit()
         if entry is None or not text.strip():
-            self.shell.app.notify(say("edit cancelled"), "info")
+            tell_about(self.shell.app, EDIT, say("edit cancelled"))
             return True
         agent = entry.agent
         await _fresh(agent)

@@ -12,7 +12,7 @@
       <span v-if="place"> · </span><a v-if="view.page" :href="`/?open=${view.page}`" class="kt-tap-around text-iolite dark:text-iolite-light hover:underline" data-test="symbiont-set">{{ said[0] }}</a
       ><template v-else>{{ said[0] }}</template
       ><button v-if="said.length > 1" type="button" class="kt-tap-around max-w-full align-bottom truncate text-iolite dark:text-iolite-light hover:underline" data-test="symbiont-session" @click="$emit('open', view.session)">{{ view.who }}</button>{{ said[1] }}
-      <button v-if="view.text" type="button" class="block w-full text-left whitespace-pre-line select-text text-warm-700 dark:text-warm-300" :class="open ? '' : 'line-clamp-2'" :aria-expanded="open" @click="open = !open">{{ view.text }}</button>
+      <button v-if="view.text" type="button" class="w-full text-left whitespace-pre-line select-text text-warm-700 dark:text-warm-300" :class="open ? 'block' : 'line-clamp-2'" :aria-expanded="open" @click="open = !open">{{ view.text }}</button>
     </span>
     <time class="shrink-0 pt-px font-mono kt-text-caption tabular-nums">{{ time }}</time>
   </li>

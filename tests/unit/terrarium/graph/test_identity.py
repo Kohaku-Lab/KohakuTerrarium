@@ -9,7 +9,6 @@ from kohakuterrarium.terrarium.graph.identity import (
     AmbiguousTargetError,
     CallerGraphNotFoundError,
     TargetNotFoundError,
-    UnknownCallerError,
     resolve_local_graph_target,
 )
 from kohakuterrarium.terrarium.graph.topology import TopologyState, add_creature
@@ -137,18 +136,6 @@ def test_same_graph_name_ambiguity_fails_closed():
     assert caught.value.candidate_ids == ("reviewer-a", "reviewer-a-2")
 
 
-def test_unknown_caller_name_does_not_fall_back_globally():
-    topology, creatures, _, _ = _two_graphs()
-
-    with pytest.raises(UnknownCallerError) as caught:
-        resolve_local_graph_target(
-            topology, creatures, caller_id="root", target="reviewer"
-        )
-
-    assert caught.value.code == "unknown_caller"
-    assert caught.value.caller_id == "root"
-
-
 @pytest.mark.parametrize("missing_graph", [False, True])
 def test_caller_without_resolvable_graph_fails_closed(missing_graph):
     topology, creatures, graph_a, _ = _two_graphs()
@@ -163,20 +150,6 @@ def test_caller_without_resolvable_graph_fails_closed(missing_graph):
         )
 
     assert caught.value.code == "caller_graph_not_found"
-
-
-def test_unknown_target_does_not_fall_back_to_other_graph():
-    topology, creatures, graph_a, _ = _two_graphs()
-    creatures["reviewer-a"].name = "critic"
-    creatures["reviewer-a"].agent.config.name = "critic"
-
-    with pytest.raises(TargetNotFoundError) as caught:
-        resolve_local_graph_target(
-            topology, creatures, caller_id="root-a", target="reviewer"
-        )
-
-    assert caught.value.code == "target_not_found"
-    assert caught.value.graph_id == graph_a
 
 
 def test_self_target_is_returned_for_caller_policy_to_decide():

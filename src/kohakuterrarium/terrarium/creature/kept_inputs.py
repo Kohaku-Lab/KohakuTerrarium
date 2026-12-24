@@ -20,7 +20,7 @@ from kohakuterrarium.utils.logging import get_logger
 logger = get_logger(__name__)
 
 # What a kept input consists of beside its id.
-KEPT_FIELDS = ("content", "branch_view", "viewing")
+KEPT_FIELDS = ("content", "branch_view", "viewing", "way")
 
 # Input that still runs; it belongs to the engine and outlives its client.
 _running: set[asyncio.Task] = set()
@@ -178,12 +178,17 @@ async def _inject(creature: Any, kept: KeptInput, entry: dict[str, Any]) -> None
 
 
 async def inject_typed(
-    creature: Any, content: Any, source: str, input_id: str = ""
+    creature: Any,
+    content: Any,
+    source: str,
+    input_id: str = "",
+    answered: Callable[[], Any] = lambda: None,
 ) -> bool:
     """Give a creature what was typed at a terminal, as ``Agent.inject_input`` does.
 
     It stays in the session file until a turn had it, also when this call fails or
     is cancelled. ``input_id`` names it for ``edit_pending`` and ``cancel_pending``.
+    ``answered`` is called when its turn is over, before the session file is written.
     """
     kept = KeptInput(creature, input_id or uuid4().hex)
     if not (isinstance(content, str) and content.startswith("/")):
@@ -193,6 +198,7 @@ async def inject_typed(
     ran = await creature.agent.inject_input(
         content, source=source, pending_id=kept.input_id
     )
+    answered()
     if ran:
         await kept.settle()
     return ran

@@ -1505,6 +1505,7 @@ export default {
   "graph.toolbar.channelHubs": "Channel hubs",
   "graph.toolbar.channelInline": "Channels inline",
   "graph.toolbar.search": "Find creature or channel",
+  "graph.toolbar.searchShort": "Search",
   "graph.toolbar.focusHint": "Fade everything outside the selection's neighbourhood",
   "graph.toolbar.focus": "Focus",
   "graph.toolbar.sampleHint": "Preview the graph with generated sample data",

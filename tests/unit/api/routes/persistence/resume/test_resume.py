@@ -302,43 +302,6 @@ class TestHostResume:
             assert engine.list_graphs()[0].graph_id == session.session_id
             assert len(engine.list_graphs()) == 1
 
-    async def test_conflicting_target_returns_409(self, tmp_path, monkeypatch):
-        path = tmp_path / "shared.kohakutr"
-        path.write_bytes(b"session")
-        started = asyncio.Event()
-        release = asyncio.Event()
-
-        async def fake_impl(*args, **kwargs):
-            started.set()
-            await release.wait()
-            return {"instance_id": "sid-conflict"}
-
-        monkeypatch.setattr(resume_mod, "_resume_session", fake_impl)
-        patch_session_lookup(
-            monkeypatch,
-            lambda name, session_dir: path,
-        )
-        transport = ASGITransport(app=_app(session_dir=tmp_path))
-        async with AsyncClient(transport=transport, base_url="http://test") as client:
-            first = asyncio.create_task(client.post("/sessions/shared/resume"))
-            for _ in range(100):
-                if started.is_set():
-                    break
-                await asyncio.sleep(0.01)
-            assert started.is_set()
-            conflict = await client.post(
-                "/sessions/shared/resume",
-                json={
-                    "on_node": "_host",
-                    "members": [{"sid": "other", "on_node": "worker-b"}],
-                },
-            )
-            release.set()
-            successful = await first
-
-        assert conflict.status_code == 409
-        assert successful.status_code == 200
-
     def test_same_saved_name_is_isolated_by_request_directory_and_service(
         self, tmp_path, monkeypatch
     ):

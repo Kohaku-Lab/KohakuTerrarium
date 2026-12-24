@@ -32,14 +32,14 @@
       <SettingsGroup data-place="agents-ways" :title="t('remote.agents.ways.title')" :description="t('remote.agents.ways.hint')" role="radiogroup">
         <div v-for="one in ways" :key="one.id" :data-agents-way="one.id">
           <button type="button" role="radio" :aria-checked="chosen === one.id" class="w-full px-4 py-3 flex items-start gap-3 text-left bg-transparent border-none cursor-pointer hover:bg-warm-100/60 dark:hover:bg-warm-800/40" :data-control="`agents.way:${one.id}`" @click="chosen = one.id">
-            <span class="mt-0.5 shrink-0 text-base" :class="chosen === one.id ? 'i-carbon-radio-button-checked text-iolite dark:text-iolite-light' : 'i-carbon-radio-button text-warm-400'" />
+            <span class="mt-0.5 shrink-0 kt-text-emphasis" :class="chosen === one.id ? 'i-carbon-radio-button-checked text-iolite dark:text-iolite-light' : 'i-carbon-radio-button text-warm-400'" />
             <span class="flex-1 min-w-0">
               <span class="block kt-text-body font-medium text-warm-800 dark:text-warm-100"
                 >{{ t(`remote.way.${one.id}`) }}<span v-if="one.experimental" class="chip-amber ml-2">{{ t("remote.experimental") }}</span></span
               >
               <span class="block mt-0.5 kt-text-caption text-warm-500">{{ t(`remote.agents.way.${one.id}`) }}</span>
               <span v-if="one.address" class="block mt-1 kt-text-caption font-mono break-all text-warm-700 dark:text-warm-200">{{ one.address }}</span>
-              <span v-if="one.missing === 'setup_needed'" class="block mt-1 kt-text-caption text-warm-500">{{ t("remote.reason.setup_needed") }}</span>
+              <span v-if="one.setup" class="block mt-1 kt-text-caption text-warm-500">{{ t("remote.reason.setup_needed") }}</span>
             </span>
           </button>
           <KButton v-if="chosen === one.id && one.fixed && !one.setup" size="sm" variant="ghost" class="mb-2 ml-8" :disabled="remote.busy" :data-control="`agents.set-up-again:${one.id}`" data-action="set-up-again" @click="remote.forgetSetup(one.id)">{{ t("remote.agents.setupAgain") }}</KButton>

@@ -44,6 +44,7 @@ describe("what counts as newly opened", () => {
   })
 
   it("leaves out what the user has just chosen knowingly, and nothing else", async () => {
+    useAuthStore().capabilitiesByHost = { _same_origin: {} }
     const audit = await looked()
     answer(lasting("approvals.off"), lasting("approvals.off", "gpu"), lasting("b"))
     await audit.accept("approvals.off")
@@ -67,6 +68,7 @@ describe("what counts as newly opened", () => {
   })
 
   it("is each package the user installed, and none that KohakuTerrarium brought itself", async () => {
+    useAuthStore().capabilitiesByHost = { _same_origin: {} }
     const packages = (...items) => ({ ...lasting("packages.full_access"), items })
     const brought = { label: "kt-biome", brought: true }
     const audit = await looked()
@@ -114,6 +116,16 @@ describe("the look in the background", () => {
     await audit.loadQuietly()
     expect(auditAPI.read).not.toHaveBeenCalled()
     host({ multi_user: { enabled: true }, admin_token: { enabled: true } }, { role: "admin" })
+    await audit.loadQuietly()
+    expect(audit.findings).toHaveLength(1)
+  })
+
+  it("waits until the page knows what the host asks for", async () => {
+    answer(lasting("a"))
+    const audit = useAuditStore()
+    await audit.loadQuietly()
+    expect(audit.host).toBe("")
+    host({})
     await audit.loadQuietly()
     expect(audit.findings).toHaveLength(1)
   })

@@ -13,6 +13,7 @@ from kohakuterrarium.core.controller.context import format_events_for_context
 from kohakuterrarium.core.conversation.locator import INBOUND_KIND
 from kohakuterrarium.core.events import EventType, TriggerEvent, message_source
 from kohakuterrarium.core.pending_input import pending_id_of
+from kohakuterrarium.core.ways import way_said
 from kohakuterrarium.llm.message import content_parts_to_dicts
 from kohakuterrarium.utils.logging import get_logger
 
@@ -98,6 +99,8 @@ def input_row(agent: Any, event: TriggerEvent, content: Any) -> dict:
         payload["pending_id"] = pending_id
     if source := message_source(event):
         payload["source"] = source
+    if way := way_said(event):
+        payload["way"] = way
     return _joined_row(
         INPUT_EVENT,
         payload,

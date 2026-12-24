@@ -21,6 +21,7 @@ from kohakuterrarium.llm.message import ImagePart
 from kohakuterrarium.llm.media.artifacts import resolve_artifact_url
 from kohakuterrarium.mcp_server.config import GlobalToolsConfig, MCPToolsConfig
 from kohakuterrarium.mcp_server.origins import transport_security
+from kohakuterrarium.mcp_server.records import CALLER_SCOPE_KEY
 from kohakuterrarium.mcp_server.runtime import (
     JobOperationResult,
     ToolCatalog,
@@ -30,7 +31,10 @@ from kohakuterrarium.mcp_server.registry import WorkspaceRegistry
 from kohakuterrarium.mcp_server.workspaces import WorkspacePool
 
 _JOB_DESCRIPTIONS = {
-    "job_status": "Read a retained job, or list this instance's jobs when job_id is omitted.",
+    "job_status": (
+        "Read a retained job of yours, or list them when job_id is omitted. "
+        "Of other agents the list names only what runs now."
+    ),
     "job_wait": "Wait up to timeout seconds for a job; timeout/disconnect does not cancel execution.",
     "job_cancel": (
         "Cancel a running job in this instance. A Creature delegation uses KT stop: "
@@ -198,7 +202,8 @@ def create_app(
             )
             + "Workspace is the default directory, "
             "not a sandbox. Read existing files before modifying them; stale reads require rereading. "
-            "Jobs and file-read state belong to each workspace runtime, shared across its authenticated clients. "
+            "Jobs and file-read state belong to each workspace runtime. Each agent sees the results of its own jobs; "
+            "clients that use the same secret count as one agent. "
             "Use run_in_background for long bash/python work, or job_promote for an already running job. "
             "Use job_status/job_wait to retrieve results; background completion cannot send an automatic reply. "
             "Job history is bounded and lost on restart. Never resubmit a write merely because its HTTP reply was lost."
@@ -232,7 +237,7 @@ def create_app(
             tools += await more.list(server.request_context.request.scope)
         return tools
 
-    async def dispatch(runtime, name, arguments):
+    async def dispatch(runtime, name, arguments, caller=""):
         args = arguments or {}
         if config.delegation and (name == "delegate" or name.startswith("delegation_")):
             try:
@@ -245,9 +250,10 @@ def create_app(
                     name.removeprefix("job_"),
                     args.get("job_id"),
                     timeout=args.get("timeout", 10),
+                    caller=caller,
                 )
             )
-        result = await runtime.call(name, args)
+        result = await runtime.call(name, args, caller=caller)
         if isinstance(result, PromotionResult):
             return _reply(
                 {
@@ -269,21 +275,22 @@ def create_app(
     @server.call_tool()
     async def call_tool(name, arguments):
         args = dict(arguments or {})
+        scope = server.request_context.request.scope
+        caller = scope.get(CALLER_SCOPE_KEY, "")
         if more is not None:
-            scope = server.request_context.request.scope
             answer = await more.call(scope, name, args)
             if answer is not None:
                 return answer
         if pool is None:
-            return await dispatch(owner, name, args)
+            return await dispatch(owner, name, args, caller)
         if name == "workspaces":
             return _reply({"instance_id": pool.instance_id, "workspaces": pool.list()})
         workspace_id = args.pop("workspace_id", None)
         if not isinstance(workspace_id, str) or not workspace_id:
             return _reply({"error": "workspace_id is required; call workspaces first"})
         try:
-            async with pool.use(workspace_id) as runtime:
-                result = await dispatch(runtime, name, args)
+            async with pool.use(workspace_id, caller) as runtime:
+                result = await dispatch(runtime, name, args, caller)
                 if result.structuredContent is not None:
                     result.structuredContent.update(
                         workspace_id=workspace_id,

@@ -1373,6 +1373,7 @@ export default {
   "graph.toolbar.channelHubs": "频道枢纽",
   "graph.toolbar.channelInline": "频道内嵌",
   "graph.toolbar.search": "查找生物或频道",
+  "graph.toolbar.searchShort": "查找",
   "graph.toolbar.focusHint": "淡化选中项邻近以外的一切",
   "graph.toolbar.focus": "聚焦",
   "graph.toolbar.sampleHint": "用生成的示例数据预览图",

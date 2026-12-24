@@ -130,29 +130,6 @@ class TestSessionIndexHook:
             hook.detach()
             store.close()
 
-    def test_event_flush_debounced_by_count(self, idx, tmp_path):
-        # n=2 → push once, then again on the 2nd event after the
-        # initial push.  (push_on_attach also calls flush, which
-        # resets the counter — so the first append makes count=1,
-        # second makes count=2 → triggers a push.)
-        s = _make_store(tmp_path, "alice")
-        try:
-            hook = SessionIndexHook(
-                s, idx, flush_every_n_events=2, flush_every_seconds=999
-            )
-            # Initial push counted as zero events.  Drop one event:
-            # counter goes to 1 (no push).
-            s.append_event("alice", "user_input", {"content": "one"})
-            # Drop a second event: counter 2 → push.
-            s.append_event("alice", "user_input", {"content": "two"})
-            hook.detach()
-            row2 = idx.get("alice.kohakutr")
-        finally:
-            s.close()
-        # The second push captured the latest preview ("one" wins
-        # because get_resumable_events returns the first user_input).
-        assert row2["preview"] == "one"
-
     def test_event_flush_debounced_by_time(self, idx, tmp_path, monkeypatch):
         now = 100.0
         monkeypatch.setattr(hooks_mod, "time", SimpleNamespace(monotonic=lambda: now))

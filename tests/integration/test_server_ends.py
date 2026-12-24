@@ -1,0 +1,184 @@
+"""Integration suite for how a server ends: its start, its open connections, its sessions.
+
+One workflow, for each way to start a server without ``kt serve``: a creature is in a
+turn, the browser that watches it is cut off, another caller still waits for its answer,
+and the server is asked to end. The server is a real process with a scripted model.
+"""
+
+import json
+import os
+import socket
+import struct
+import subprocess
+import sys
+import threading
+from contextlib import suppress
+from pathlib import Path
+
+import httpx
+import pytest
+from websockets.sync.client import connect
+
+from kohakuterrarium.serving.desktop.stay.record import new_record, read_record
+from kohakuterrarium.serving.ending import END_SECONDS, REQUESTS_SECONDS
+from kohakuterrarium.session.run_state import STOP_SHUTDOWN, stop_reason
+from kohakuterrarium.session.readonly.reader import SessionReader
+from tests.helpers.waiting import wait_until_sync
+
+pytestmark = pytest.mark.timeout(240)
+
+CREATURE = """\
+name: worker
+system_prompt: You work.
+input: {type: none}
+output: {type: none}
+"""
+# Far longer than a server may take to end.
+LONG = {"response": "one more step. " * 2000, "delay_per_chunk": 0.05, "chunk_size": 5}
+# The open requests, the sessions, and a slow computer.
+MAY_TAKE = REQUESTS_SECONDS + END_SECONDS
+
+
+# Ctrl+C for a process without a console: it presses it itself once a file is there.
+API_MAIN = """
+import os, runpy, signal, sys, threading, time
+
+def press():
+    while not os.path.exists("ctrl-c"):
+        time.sleep(0.05)
+    signal.raise_signal(signal.SIGINT)
+
+threading.Thread(target=press, daemon=True).start()
+sys.argv = ["main", "--host", "127.0.0.1", "--port", sys.argv[1]]
+runpy.run_module("kohakuterrarium.api.main", run_name="__main__")
+"""
+
+
+class _ApiMain:
+    """``python -m kohakuterrarium.api.main``, ended with Ctrl+C."""
+
+    def __init__(self, log) -> None:
+        with socket.socket() as free:
+            free.bind(("127.0.0.1", 0))
+            self.port = free.getsockname()[1]
+        command = [sys.executable, "-c", API_MAIN, str(self.port)]
+        self.process = subprocess.Popen(command, stdout=log, stderr=log)
+
+    def end(self) -> None:
+        Path("ctrl-c").touch()
+
+
+class _AppServer:
+    """The server of the desktop app, ended by its window."""
+
+    def __init__(self, log) -> None:
+        self._record = new_record()
+        command = [sys.executable, "-m", "kohakuterrarium.serving.desktop.server"]
+        command += ["--source", "--port", "0", "--state-path", str(self._record)]
+        command += ["--parent-pid", str(os.getpid())]
+        self.process = subprocess.Popen(command, stdout=log, stderr=log)
+
+    @property
+    def port(self) -> int:
+        """The port it found free; 0 until it has one."""
+        return read_record(self._record).get("port", 0)
+
+    def end(self) -> None:
+        self._record.write_text(json.dumps({"status": "shutdown"}), encoding="utf-8")
+
+
+def _answers(server) -> bool:
+    """Whether the server takes requests; it fails at once for one that has ended."""
+    assert server.process.poll() is None
+    if not server.port:
+        return False
+    try:
+        address = f"http://127.0.0.1:{server.port}/healthz"
+        return httpx.get(address, trust_env=False).status_code == 200
+    except httpx.TransportError:
+        return False
+
+
+def _hears_it_work(page) -> str:
+    """What a page is told until the creature is well into its turn."""
+    said = ""
+    while said.count("step") < 3:
+        frame = json.loads(page.recv(timeout=60))
+        said += frame["content"] if frame["type"] == "text" else ""
+    return said
+
+
+def _cut_off(browser) -> None:
+    """Break a connection as a killed browser does: with a reset, not a goodbye."""
+    browser.socket.setsockopt(
+        socket.SOL_SOCKET,
+        socket.SO_LINGER,
+        struct.pack("hh" if os.name == "nt" else "ii", 1, 0),
+    )
+    browser.socket.close()
+
+
+@pytest.mark.parametrize("start", [_ApiMain, _AppServer])
+def test_a_server_ends_in_time_and_keeps_the_turn_that_ran(
+    tmp_path, monkeypatch, start
+):
+    sessions = tmp_path / "sessions"
+    script = tmp_path / "script.json"
+    script.write_text(json.dumps({"script": [LONG, LONG]}), encoding="utf-8")
+    for name, value in {
+        "KT_CONFIG_DIR": tmp_path / "kt",
+        "KT_SESSION_DIR": sessions,
+        "KT_SECRET_STORE": "file",
+        "KT_TEST_LLM_SCRIPT": script,
+    }.items():
+        monkeypatch.setenv(name, str(value))
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "worker").mkdir()
+    (tmp_path / "worker" / "config.yaml").write_text(CREATURE, encoding="utf-8")
+
+    log_path = tmp_path / "server.log"
+    with log_path.open("w", encoding="utf-8") as log:
+        server = start(log)
+        try:
+            wait_until_sync(lambda: _answers(server))
+            site = f"127.0.0.1:{server.port}"
+            client = httpx.Client(
+                base_url=f"http://{site}/api/sessions", trust_env=False, timeout=120
+            )
+
+            def begin():
+                body = {"config_path": str(tmp_path / "worker"), "pwd": str(tmp_path)}
+                made = client.post("/active/agents", json=body).json()
+                return f"/{made['session_id']}/creatures/{made['agent_id']}/chat"
+
+            def ask(chat):
+                with suppress(httpx.HTTPError):
+                    client.post(chat, json={"message": "work"})
+
+            watched, asked = begin(), begin()
+            pages = f"ws://{site}/ws/sessions"
+            with connect(pages + watched) as browser, connect(pages + asked) as page:
+                browser.send(json.dumps({"type": "input", "content": "work"}))
+                threading.Thread(target=ask, args=(asked,), daemon=True).start()
+                heard = [_hears_it_work(browser), _hears_it_work(page)]
+                _cut_off(browser)
+                server.end()
+                server.process.wait(MAY_TAKE)
+            assert server.process.returncode == 0
+        finally:
+            if server.process.poll() is None:
+                server.process.kill()
+            server.process.wait()
+
+    saved = sorted(sessions.glob("*.kohakutr"))
+    assert len(saved) == 2
+    for path in saved:
+        with SessionReader(path) as reader:
+            # It was open when the server ended, so the next start opens it again.
+            assert stop_reason(reader.meta["lifecycle"]) == STOP_SHUTDOWN
+            events = reader.events()
+        kinds = [event["type"] for event in events]
+        assert kinds[-1] == "processing_end"
+        assert "activity:interrupt" in kinds
+        said = "".join(e["content"] for e in events if e["type"] == "text_chunk")
+        assert any(said.startswith(part) for part in heard)

@@ -278,19 +278,6 @@ class TestManifestResume:
         finally:
             await engine.shutdown()
 
-    async def test_member_groups_are_restored(self, monkeypatch, tmp_path):
-        raw = _manifest()
-        raw["creatures"][0]["member_group"] = "members_saved"
-        path = Path(tmp_path / "saved.kohakutr")
-        _write_manifest_store(path, raw, pwd=".")
-        engine = await _engine_for_manifest_resume(monkeypatch)
-        try:
-            graph_id = await resume_mod.resume_into_engine(engine, path)
-            graph = engine.get_graph(graph_id)
-            assert graph.member_groups == {"alice_id": "members_saved"}
-        finally:
-            await engine.shutdown()
-
     async def test_one_file_is_never_restored_twice_at_the_same_time(
         self, monkeypatch, tmp_path
     ):

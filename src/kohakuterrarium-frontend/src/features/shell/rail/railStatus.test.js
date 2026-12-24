@@ -109,8 +109,8 @@ it("says that a turn was stopped in amber, apart from a failed one", () => {
     wrapper.unmount()
     return seen
   }
-  expect(shown("stopped")).toEqual(["Turn stopped1:05", "text-amber-shadow"])
-  expect(shown("failed")).toEqual(["Turn failed1:05", "text-coral-shadow"])
+  expect(shown("stopped")).toEqual(["Stopped1:05", "text-amber-shadow"])
+  expect(shown("failed")).toEqual(["Failed1:05", "text-coral-shadow"])
 })
 
 it("keeps a session whose machine is away among the live ones", () => {

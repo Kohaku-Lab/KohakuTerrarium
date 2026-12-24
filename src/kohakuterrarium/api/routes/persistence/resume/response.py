@@ -6,9 +6,9 @@ from typing import Any
 
 from kohakuterrarium.studio.sessions.handles import Session
 from kohakuterrarium.studio.sessions.lifecycle import now_iso, register_session_meta
-from kohakuterrarium.studio.sessions.naming import name_in_meta
 from kohakuterrarium.terrarium.multi_node.routing import bind_home
 from kohakuterrarium.terrarium.service.service import TerrariumService
+from kohakuterrarium.terrarium.session.shown_name import name_in_meta
 
 
 def build_single_remote_response(

@@ -1,8 +1,15 @@
-"""Regression coverage for enhanced-keyboard escape decoding."""
+"""What the keys of a terminal do in the composer, and how they are decoded."""
 
+import asyncio
+
+import pytest
+from prompt_toolkit.application import Application, create_app_session
+from prompt_toolkit.input import create_pipe_input
 from prompt_toolkit.input.ansi_escape_sequences import ANSI_SEQUENCES
 from prompt_toolkit.input.vt100_parser import Vt100Parser
 from prompt_toolkit.keys import Keys
+from prompt_toolkit.layout import Layout
+from prompt_toolkit.output import DummyOutput
 
 import kohakuterrarium.builtins.cli_rich.composer as composer
 
@@ -13,6 +20,53 @@ def _decode(sequence: str) -> list:
     parser.feed(sequence)
     parser.flush()
     return keys
+
+
+MARKED = "\x1b[200~a\rb\x1b[201~"
+
+
+@pytest.mark.parametrize(
+    "reads, sent, draft",
+    [
+        (["Tell me a story\r"], ["Tell me a story"], ""),
+        (["one\rtwo"], [], "one\ntwo"),
+        (["\tone\r"], ["focus", "one"], ""),
+        (["if a:\r\tb\tc\r"], [], "if a:\n\tb\tc\n"),
+        (["one\rtwo\r"], [], "one\ntwo\n"),
+        (["one\rtw", "o\r"], [], "one\ntwo\n"),
+        ([MARKED], [], "a\nb"),
+        ([MARKED + "\rtwo\rthree\r"], ["a\nb", "two", "three"], ""),
+        ([MARKED + "\r", "one\rtwo\r"], ["a\nb", "one", "two"], ""),
+    ],
+    ids=[
+        "typed ahead",
+        "unmarked paste",
+        "tab typed ahead",
+        "tabs in a paste",
+        "its last line ends too",
+        "it comes in pieces",
+        "marked paste",
+        "typed behind a marked paste",
+        "typed after one",
+    ],
+)
+async def test_enter_sends_unless_it_is_a_line_of_a_paste(reads, sent, draft):
+    said: list[str] = []
+    box = composer.Composer(
+        on_submit=said.append, on_focus_next=lambda: said.append("focus") or True
+    )
+    with create_pipe_input() as pipe, create_app_session(pipe, DummyOutput()):
+        app = Application(layout=Layout(box.text_area), key_bindings=box.key_bindings)
+        keys, taken = app.key_processor, asyncio.Event()
+        keys.after_key_press += lambda _: keys.input_queue or taken.set()
+        running = asyncio.create_task(app.run_async())
+        for piece in reads:
+            taken.clear()
+            pipe.send_text(piece)
+            await asyncio.wait_for(taken.wait(), 10)
+        app.exit()
+        await running
+    assert (said, box.text_area.text) == (sent, draft)
 
 
 def test_existing_enhanced_keyboard_families_remain_registered() -> None:

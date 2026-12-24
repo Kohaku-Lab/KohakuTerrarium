@@ -6,6 +6,7 @@ from typing import Any, Callable
 import yaml
 from PIL import Image
 
+from kohakuterrarium.studio.chat.apps import chat_app_class
 from kohakuterrarium.testing.chat_app import FakeChat, FakeChatApp
 from kohakuterrarium.utils.config_dir import config_dir
 
@@ -27,6 +28,47 @@ def install_fake_chat(monkeypatch: Any) -> FakeChat:
     manifest = {"name": "chat-package", "version": "1.0", "chat_apps": [entry]}
     (root / "kohaku.yaml").write_text(yaml.safe_dump(manifest), encoding="utf-8")
     return chat
+
+
+DRUM = """\
+from kohakuterrarium.modules.chat_app import REPLY, ChatAction
+from kohakuterrarium.testing.chat_app import FakeChat, FakeChatApp
+
+
+class Drum(FakeChatApp):
+    chat = FakeChat()
+    can = frozenset({REPLY})
+    actions = (
+        ChatAction(
+            "smoke",
+            "to call everybody to the hill",
+            {"colour": "green or red", "puffs": "how many, 3 as a rule"},
+            optional=("puffs",),
+        ),
+    )
+
+    async def act(self, place, name, arguments):
+        if arguments["colour"] == "pink":
+            raise RuntimeError("there is no pink wood")
+        self.chat.places[place + "/" + name] = arguments
+        return f"{arguments['colour']} smoke stands over the hill."
+"""
+
+
+def install_drum() -> FakeChat:
+    """A package with an app of its own kind: no files, no reactions, one action."""
+    root = config_dir() / "packages" / "drum-package"
+    root.mkdir(parents=True, exist_ok=True)
+    (root / "drum_chat.py").write_text(DRUM, encoding="utf-8")
+    entry = {
+        "name": "drum",
+        "title": "Drums",
+        "module": "drum_chat",
+        "class": "Drum",
+    }
+    manifest = {"name": "drum-package", "version": "1.0", "chat_apps": [entry]}
+    (root / "kohaku.yaml").write_text(yaml.safe_dump(manifest), encoding="utf-8")
+    return chat_app_class("drum").chat
 
 
 def picture_bytes(frames: int = 1, size: tuple[int, int] = (44, 42)) -> bytes:

@@ -10,7 +10,7 @@ import {
 } from "@/features/attention/store/attention"
 import { useChatStore } from "@/features/chat/store/chat"
 import { useConversationsStore } from "@/features/shell/store/conversations"
-import { useInstancesStore } from "@/features/shell/store/instances"
+import { useSessionNames } from "@/features/shell/store/useSessionNames"
 import { useLocaleStore } from "@/platform/i18n/locale"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { translate } from "@/platform/i18n/i18n"
@@ -23,7 +23,7 @@ let shared = null
 
 function create() {
   const conversations = useConversationsStore()
-  const instances = useInstancesStore()
+  const { nameOf } = useSessionNames()
   const tabs = useTabsStore()
   const open = ref(false)
   const targets = shallowRef([])
@@ -67,9 +67,7 @@ function create() {
 
   /** What the session with this id is called. */
   function sessionName(id) {
-    const row = conversations.liveRows.find((r) => r.runtime_id === id)
-    const instance = instances.list.find((it) => it.id === id || it.graph_id === id)
-    return row?.title || row?.config_name || instance?.config_name || ""
+    return nameOf(id)
   }
 
   /** Answer `item`; false, and said so, when the session cannot be reached now. */

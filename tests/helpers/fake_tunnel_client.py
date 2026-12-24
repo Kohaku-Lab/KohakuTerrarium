@@ -1,8 +1,8 @@
 """Stands in for OpenAI's ``tunnel-client``: takes its arguments and has its local pages.
 
 ``POST /ask`` there plays a request that comes from ChatGPT. The folder named by
-``FAKE_TUNNEL_CLIENT``, or the current one, gets ``client-seen.json``, how it was started,
-and may hold ``openai-answers.json``, what OpenAI answers it instead of "ok".
+``FAKE_TUNNEL_CLIENT``, or the one a copy of this file is in, gets ``client-seen.json``,
+how it was started, and may hold ``openai-answers.json``, what OpenAI answers it instead of "ok".
 """
 
 import json
@@ -12,7 +12,7 @@ import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-FOLDER = Path(os.environ.get("FAKE_TUNNEL_CLIENT") or ".")
+FOLDER = Path(os.environ.get("FAKE_TUNNEL_CLIENT") or Path(__file__).parent)
 KEY = "sk-stand-in-0123456789"
 
 

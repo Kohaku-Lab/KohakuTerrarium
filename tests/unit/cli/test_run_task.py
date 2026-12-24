@@ -21,7 +21,7 @@ from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResul
 class Late(BaseTool):
     tool_name = "late"
     description = "Answers late."
-    execution_mode = ExecutionMode.DIRECT
+    execution_mode = ExecutionMode["MODE"]
     supports_background = True
 
     async def _execute(self, args, **_context):
@@ -111,8 +111,9 @@ def test_a_task_comes_from_a_file_or_the_input_too(
         (("--task-foreground",), 0.05, "It is released.", ""),
     ],
 )
+@pytest.mark.parametrize("mode", ["DIRECT", "BACKGROUND"])
 def test_a_task_lasts_as_long_as_its_background_work_may(
-    creature, kt, model, options, seconds, answers, waited
+    creature, kt, model, mode, options, seconds, answers, waited
 ):
     call = f"[/late]\n@@run_in_background=true\n@@seconds={seconds}\n[late/]"
     model(
@@ -126,7 +127,7 @@ def test_a_task_lasts_as_long_as_its_background_work_may(
     )
     tool = {"name": "late", "type": "custom", "module": "./late.py", "class": "Late"}
     folder = creature(tool_format="bracket", tools=[tool])
-    (folder / "late.py").write_text(LATE, encoding="utf-8")
+    (folder / "late.py").write_text(LATE.replace("MODE", mode), encoding="utf-8")
     code, out, err = kt(folder, "--no-session", "--task", "go", *options)
     assert code == 0 and answers.splitlines()[-1] in out
     assert ("released" in out) is ("released" in answers)
@@ -154,17 +155,18 @@ async def _last_forever():
 
 
 @pytest.mark.parametrize(
-    ("end", "code", "reason"), [(_refuse, 1, "wrong key"), (_last_forever, 124, "")]
+    ("end", "limit", "code", "reason"),
+    [(_refuse, "60", 1, "wrong key"), (_last_forever, "0.3", 124, "")],
 )
 def test_a_failed_task_has_its_exit_code_and_its_session_ends_well(
-    creature, kt, model, tmp_path, caplog, end, code, reason
+    creature, kt, model, tmp_path, caplog, end, limit, code, reason
 ):
     model(_Model(end))
     session = tmp_path / "task.kohakutr"
     root = logging.getLogger("kohakuterrarium")
     root.addHandler(caplog.handler)
     try:
-        words = ("--session", session, "--task", "hi", "--task-timeout", "0.3")
+        words = ("--session", session, "--task", "hi", "--task-timeout", limit)
         ended, out, err = kt(creature(), *words)
     finally:
         root.removeHandler(caplog.handler)

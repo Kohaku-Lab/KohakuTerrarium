@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { symbiontsAPI } from "@/features/symbionts/api"
 import SymbiontPage from "@/features/symbionts/page/SymbiontPage.vue"
-import { UNDO_MS } from "@/features/symbionts/store/useForget"
+import { UNDO_MS } from "@/features/attention/deleteWithUndo"
 import { useNotificationsStore } from "@/features/attention/store/notifications"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 

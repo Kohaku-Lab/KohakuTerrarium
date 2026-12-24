@@ -3,10 +3,14 @@
 import asyncio
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from itertools import count
 from typing import Any
 
 from PIL import Image
 
+from kohakuterrarium.computer.windows.hand.arrivals import Arrivals
+from kohakuterrarium.computer.windows.hand.desk import WindowsDesk
+from kohakuterrarium.computer.windows.hand.documents import Document, Documents
 from kohakuterrarium.computer.windows.hand.driver import Answer
 
 USERS, OURS = 10, 77
@@ -26,6 +30,8 @@ class FakeWindow:
     # asks about unsaved work instead of closing
     unsaved: bool = False
     furniture: bool = False
+    # the frame of a packaged program, before the program is in it
+    empty: bool = False
     # a push button of a dialog of Windows, on the monitor; pressing it closes the dialog
     button: tuple[int, int, int, int] | None = None
 
@@ -41,11 +47,16 @@ class FakeApi:
     # Windows lets a process that is not in front set the front once
     may_set_front: int = 1
     idle: int = 60_000
+    # the clock, in seconds
+    now: float = 0.0
     pointer_at: tuple[int, int] = (0, 0)
     button: bool = False
     running: dict[int, int] = field(default_factory=lambda: {OURS: 1})
     bound: bool = True
     flashed: list[int] = field(default_factory=list)
+    # the file of a program and when it began, in seconds since 1970
+    files: dict[int, str] = field(default_factory=dict)
+    began: dict[int, float] = field(default_factory=dict)
 
     def open(self, window: int, *args: Any, **values: Any) -> FakeWindow:
         self.there[window] = FakeWindow(*args, **values)
@@ -61,6 +72,21 @@ class FakeApi:
 
     def unbind_children(self):
         self.bound = False
+
+    def rebind_children(self):
+        self.bound = True
+
+    def all_windows(self):
+        return list(self.there)
+
+    def program_of(self, window):
+        return 0 if self.there[window].empty else self.there[window].process
+
+    def path(self, process):
+        return self.files.get(process, "")
+
+    def started(self, process):
+        return self.began.get(process, 0.0)
 
     def parents(self):
         return {**self.running, USERS: 1}
@@ -123,10 +149,21 @@ class FakeApi:
     def is_minimised(self, window):
         return self.there[window].minimised
 
-    def show_behind(self, window):
+    def is_shown(self, window):
+        return window in self.order
+
+    def show_behind(self, window, above=0):
         self.there[window].minimised = False
         self.order.remove(window)
-        self.order.append(window)
+        place = self.order.index(above) + 1 if above else len(self.order)
+        self.order.insert(place, window)
+
+    def raise_front(self, window):
+        """A program brings its window to the front by itself."""
+        self.there[window].minimised = False
+        self.order.remove(window)
+        self.order.insert(0, window)
+        self.front_window = window
 
     def put(self, window, box):
         self.there[window].box = box
@@ -146,12 +183,44 @@ class FakeApi:
 
     def minimise(self, window):
         self.there[window].minimised = True
-        if self.front_window == window:
-            left = [w for w in self.order if not self.there[w].minimised]
+        if self.main_of(self.front_window) == window:
+            left = [w for w in self.order if not self._is_away(w)]
             self.front_window = left[0] if left else 0
+
+    def _is_away(self, window):
+        return self.there[self.main_of(window)].minimised
 
     def idle_ms(self):
         return self.idle
+
+
+@dataclass
+class FakeTabs:
+    """The tabs of windows; closing one that is ``unsaved`` leaves it there."""
+
+    there: dict[int, list[Document]] = field(default_factory=dict)
+    unsaved: set[str] = field(default_factory=set)
+    # windows of programs that do not answer
+    silent: set[int] = field(default_factory=set)
+    # what a program does when one of its tabs closes
+    on_close: Callable[[int], None] = lambda window: None
+
+    def read(self, window):
+        if window in self.silent:
+            return None
+        return list(self.there.get(window, []))
+
+    def close(self, window, document):
+        if document.name not in self.unsaved:
+            self.there[window].remove(document)
+        self.on_close(window)
+        return True
+
+
+def desk_of(api: FakeApi, arrivals: Arrivals | None = None, tabs=None) -> WindowsDesk:
+    # each question comes a second after the one before
+    documents = Documents(tabs or FakeTabs(), count(step=1.0).__next__)
+    return WindowsDesk(api, arrivals or Arrivals(api), documents)
 
 
 @dataclass

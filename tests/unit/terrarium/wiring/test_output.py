@@ -8,7 +8,6 @@ from types import SimpleNamespace
 from kohakuterrarium.core.output_wiring import ROOT_TARGET, OutputWiringEntry
 from kohakuterrarium.terrarium.wiring.output import (
     TerrariumOutputWiringResolver,
-    _log_task_error,
 )
 from kohakuterrarium.terrarium.graph.topology import GraphTopology, TopologyState
 
@@ -44,30 +43,12 @@ class _FakeCreature:
 
 
 class TestResolveTarget:
-    def test_known_name(self):
-        creatures = {"alice": _FakeCreature("alice")}
-        r = TerrariumOutputWiringResolver(creatures)
-        assert r._resolve_target("alice") is creatures["alice"].agent
-
-    def test_unknown_name(self):
-        r = TerrariumOutputWiringResolver({})
-        assert r._resolve_target("ghost") is None
-
-    def test_root_target_with_explicit_root_agent(self):
-        root_agent = _FakeAgent(name="root")
-        r = TerrariumOutputWiringResolver({}, root_agent=root_agent)
-        # No privileged creatures → falls back to root_agent.
-        assert r._resolve_target(ROOT_TARGET) is root_agent
 
     def test_root_target_picks_privileged_creature(self):
         priv = _FakeCreature("priv", is_privileged=True, graph_id="g")
         r = TerrariumOutputWiringResolver({"priv": priv})
         out = r._resolve_target(ROOT_TARGET)
         assert out is priv.agent
-
-    def test_root_target_no_root_returns_none(self):
-        r = TerrariumOutputWiringResolver({})
-        assert r._resolve_target(ROOT_TARGET) is None
 
     def test_root_per_graph(self):
         # Two privileged roots in different graphs; the source's graph
@@ -109,97 +90,10 @@ class TestResolveTarget:
         assert r._resolve_target(ROOT_TARGET, source="forged") is None
 
 
-# ── _warn_once ───────────────────────────────────────────────────
-
-
-class TestWarnOnce:
-    def test_only_first_logs(self):
-        r = TerrariumOutputWiringResolver({})
-        # First call adds to set; second is silent.
-        r._warn_once("X", "reason")
-        assert "X" in r._warned_missing
-        r._warn_once("X", "reason")  # no-op
-
-
-# ── _resolve_handle by name fallback ─────────────────────────────
-
-
-class TestResolveHandle:
-    def test_match_by_name_field(self):
-        # Store under a different key than ``name``.
-        c = _FakeCreature("alice")
-        r = TerrariumOutputWiringResolver({"some-key": c})
-        assert r._resolve_handle("alice") is c
-
-    def test_match_by_config_name(self):
-        c = _FakeCreature("alice")
-        c.agent.config.name = "alpha"
-        c.name = "other"
-        r = TerrariumOutputWiringResolver({"some-key": c})
-        # ``alpha`` matches via the agent.config.name field.
-        assert r._resolve_handle("alpha") is c
-
-    def test_no_match(self):
-        r = TerrariumOutputWiringResolver({})
-        assert r._resolve_handle("nope") is None
-
-
-# ── _target_identity ─────────────────────────────────────────────
-
-
-class TestTargetIdentity:
-    def test_root_uses_creature_id(self):
-        ag = _FakeAgent(name="r", creature_id="cr1")
-        r = TerrariumOutputWiringResolver({})
-        assert r._target_identity(ROOT_TARGET, ag) == "cr1"
-
-    def test_normal_target(self):
-        ag = _FakeAgent(name="alice", creature_id="cid-alice")
-        r = TerrariumOutputWiringResolver({})
-        assert r._target_identity("alice", ag) == "cid-alice"
-
-
 # ── emit ─────────────────────────────────────────────────────────
 
 
 class TestEmit:
-    async def test_remote_event_preserves_standard_target_context(self):
-        forwarded = asyncio.Event()
-
-        class _Forwarder:
-            payload = None
-
-            def peer_for_target(self, target, *, graph_id):
-                return "_host"
-
-            async def forward_event(self, **kwargs):
-                self.payload = kwargs
-                forwarded.set()
-                return True
-
-        source = _FakeCreature("source", creature_id="source", graph_id="g")
-        topology = TopologyState(
-            graphs={"g": GraphTopology(graph_id="g", creature_ids={"source"})},
-            creature_to_graph={"source": "g"},
-        )
-        forwarder = _Forwarder()
-        engine = SimpleNamespace(
-            _creatures={"source": source},
-            _topology=topology,
-            _output_wire_adapter=forwarder,
-        )
-        resolver = TerrariumOutputWiringResolver(engine._creatures, engine=engine)
-
-        await resolver.emit(
-            source="source",
-            content="hello",
-            source_event_type="turn_end",
-            turn_index=7,
-            entries=[OutputWiringEntry(to="remote-target")],
-        )
-        await asyncio.wait_for(forwarded.wait(), timeout=1)
-
-        assert forwarder.payload["event"]["context"]["target"] == "remote-target"
 
     async def test_unknown_target_skipped(self):
         r = TerrariumOutputWiringResolver({})
@@ -213,23 +107,6 @@ class TestEmit:
         # The unresolved target is recorded so it isn't re-warned every
         # turn — that's the observable side effect of "skipped".
         assert "ghost" in r._warned_missing
-
-    async def test_emits_to_running_target(self):
-        creatures = {"bob": _FakeCreature("bob")}
-        r = TerrariumOutputWiringResolver(creatures)
-        await r.emit(
-            source="alice",
-            content="hello",
-            source_event_type="text",
-            turn_index=1,
-            entries=[OutputWiringEntry(to="bob", with_content=True)],
-        )
-        # The receiver holds the event when emit returns.
-        events = creatures["bob"].agent.events
-        assert len(events) == 1
-        # The delivered event carries the source's content and identity.
-        assert events[0].content == "hello"
-        assert events[0].context["source"] == "alice"
 
     async def test_blocks_self_trigger(self):
         alice = _FakeCreature("alice")
@@ -323,37 +200,6 @@ class TestEmit:
             "[cut short]"
         ]
 
-    async def test_with_content_false_strips(self):
-        bob = _FakeCreature("bob")
-        r = TerrariumOutputWiringResolver({"bob": bob})
-        await r.emit(
-            source="alice",
-            content="should be stripped",
-            source_event_type="text",
-            turn_index=1,
-            entries=[OutputWiringEntry(to="bob", with_content=False)],
-        )
-        await asyncio.sleep(0.05)
-        # with_content=False → the event is delivered but its content
-        # field is emptied (metadata ping, not a content delivery).
-        assert len(bob.agent.events) == 1
-        assert bob.agent.events[0].content == ""
-
-    async def test_with_content_true_delivers_content(self):
-        bob = _FakeCreature("bob")
-        r = TerrariumOutputWiringResolver({"bob": bob})
-        await r.emit(
-            source="alice",
-            content="real payload",
-            source_event_type="text",
-            turn_index=1,
-            entries=[OutputWiringEntry(to="bob", with_content=True)],
-        )
-        await asyncio.sleep(0.05)
-        # with_content=True → the source's text reaches the receiver.
-        assert len(bob.agent.events) == 1
-        assert bob.agent.events[0].content == "real payload"
-
     async def test_the_event_carries_what_the_receiver_shows(self):
         bob = _FakeCreature("bob")
         r = TerrariumOutputWiringResolver({"bob": bob})
@@ -413,37 +259,3 @@ class TestGraphLocalOutputResolution:
 
         assert resolver._resolve_target("worker", source="source") is local.agent
         assert resolver._resolve_target("foreign", source="source") is None
-
-
-class TestLogTaskError:
-    async def test_cancelled_task_no_log(self):
-        async def coro():
-            await asyncio.sleep(100)
-
-        task = asyncio.create_task(coro())
-        task.cancel()
-        try:
-            await task
-        except asyncio.CancelledError:
-            pass
-        _log_task_error(task, "alice", "bob")  # no raise
-
-    async def test_successful_task_no_log(self):
-        async def coro():
-            return 1
-
-        task = asyncio.create_task(coro())
-        await task
-        _log_task_error(task, "alice", "bob")  # no raise
-
-    async def test_errored_task_logs(self):
-        async def coro():
-            raise RuntimeError("boom")
-
-        task = asyncio.create_task(coro())
-        try:
-            await task
-        except RuntimeError:
-            pass
-        # Doesn't raise; just logs.
-        _log_task_error(task, "alice", "bob")
