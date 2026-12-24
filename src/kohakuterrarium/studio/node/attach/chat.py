@@ -176,25 +176,6 @@ def _channel_frame(channel: str, message: Any) -> dict[str, Any]:
     }
 
 
-def _register_channel_callbacks(env: Any, queue: FrameSink) -> list[tuple[Any, Any]]:
-    """Subscribe the client to every shared channel in an environment."""
-
-    def deliver(channel_name: str, message: Any) -> None:
-        queue.put_nowait(_channel_frame(channel_name, message))
-
-    channels = list(env.shared_channels._channels.values())
-    for channel in channels:
-        channel.on_send(deliver)
-    return [(channel, deliver) for channel in channels]
-
-
-def _send_channel_history(queue: FrameSink, env: Any) -> None:
-    """Replay the shared-channel messages that predate this connection."""
-    for channel in env.shared_channels._channels.values():
-        for message in channel.history:
-            queue.put_nowait({**_channel_frame(channel.name, message), "history": True})
-
-
 class ChatConnection:
     """One client at a creature: outgoing frames, siblings, channels and input."""
 
@@ -222,7 +203,9 @@ class ChatConnection:
         self._sink = HeldFrames(port)
         self._output = self._new_output(self._name, self._agent)
         self._siblings: dict[str, tuple[Any, StreamOutput]] = {}
-        self._channels: list[tuple[Any, Any]] = []
+        self._channels: list[Any] = []
+        # One object, by which a channel knows the callback again.
+        self._deliver = self._put_channel_message
         self._watching: asyncio.Task | None = None
 
     def _new_output(self, name: str, agent: Any) -> StreamOutput:
@@ -236,11 +219,8 @@ class ChatConnection:
         self._output.put_open_text()
         self._output.put_open_draft()
         siblings = list(self._sync_siblings())
-        self._watching = asyncio.create_task(self._watch_siblings())
-        env = self._engine._environments.get(self._creature.graph_id)
-        if env is not None and env.shared_channels.list_channels():
-            self._channels = _register_channel_callbacks(env, self._sink)
-            _send_channel_history(self._port, env)
+        self._watching = asyncio.create_task(self._watch_graph())
+        self._sync_channels(self._port)
         self._port.put_nowait(
             {**session_info_frame(self._creature), "source": self._name}
         )
@@ -267,13 +247,8 @@ class ChatConnection:
             )
         for creature_id in list(self._siblings):
             self._detach(creature_id)
-        for channel, callback in self._channels:
-            try:
-                channel.remove_on_send(callback)
-            except Exception as e:
-                logger.warning(
-                    "Failed to remove channel callback", error=str(e), exc_info=True
-                )
+        for channel in self._channels:
+            channel.remove_on_send(self._deliver)
         if self._watching is not None:
             await asyncio.wait({self._watching})
 
@@ -283,6 +258,25 @@ class ChatConnection:
             owner.output_router.remove_secondary(module)
         except Exception:
             logger.warning("Failed to remove sibling secondary output", exc_info=True)
+
+    def _put_channel_message(self, channel: str, message: Any) -> None:
+        self._sink.put_nowait(_channel_frame(channel, message))
+
+    def _sync_channels(self, sink: FrameSink) -> None:
+        """Follow the graph's channels; ``sink`` gets what was said in a new one so far."""
+        env = self._engine._environments.get(self._creature.graph_id)
+        current = list(env.shared_channels._channels.values()) if env else []
+        known, self._channels = self._channels, current
+        for channel in known:
+            if not any(channel is one for one in current):
+                channel.remove_on_send(self._deliver)
+        for channel in current:
+            if any(channel is one for one in known):
+                continue
+            channel.on_send(self._deliver)
+            for message in list(channel.history):
+                frame = _channel_frame(channel.name, message)
+                sink.put_nowait({**frame, "history": True})
 
     def _graph_siblings(self) -> dict[str, Any]:
         """The other members of the graph the creature is in now."""
@@ -321,7 +315,7 @@ class ChatConnection:
                 continue
             yield sibling
 
-    async def _watch_siblings(self) -> None:
+    async def _watch_graph(self) -> None:
         events = self._engine.subscribe(
             EventFilter(
                 kinds={
@@ -333,11 +327,14 @@ class ChatConnection:
                 }
             )
         )
+        self._follow_graph()
+        async for _ in events:
+            self._follow_graph()
+
+    def _follow_graph(self) -> None:
         for sibling in self._sync_siblings():
             self._introduce(sibling, self._sink)
-        async for _ in events:
-            for sibling in self._sync_siblings():
-                self._introduce(sibling, self._sink)
+        self._sync_channels(self._sink)
 
     async def serve(self) -> None:
         """Handle the client's frames until it leaves.

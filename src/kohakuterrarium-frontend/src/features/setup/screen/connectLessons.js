@@ -16,7 +16,8 @@ const step = (control, text, done, unless = [], values = {}) => ({
 /** From an attempt that runs to a model that answered. */
 const result = (done = "done", values) => [
   step("setup.models", "models", "click", RESULT),
-  step("setup.problem", "problem", "next", ["setup.done"]),
+  step("setup.problem", "problem", "next", ["setup.models", "setup.done"]),
+  step("setup.models", "models", "click", ["setup.done"]),
   step("setup.done", done, "next", [], values),
 ]
 
