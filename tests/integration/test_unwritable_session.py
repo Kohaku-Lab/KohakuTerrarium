@@ -198,6 +198,55 @@ async def test_the_team_and_the_answers_change_while_the_disk_is_full(tmp_path):
         assert [one["creature_id"] for one in team] == [creature.creature_id]
 
 
+@pytest.mark.parametrize("locked", ["alice", "bob"])
+async def test_a_team_joins_and_parts_once_the_file_is_free(tmp_path, locked):
+    sessions = tmp_path / "sessions"
+    async with Terrarium(session_dir=sessions) as engine:
+        people = {
+            name: await engine.add_creature(
+                _alice(tmp_path, name=name), llm=ScriptedLLM(["yes"] * 4)
+            )
+            for name in ("alice", "bob")
+        }
+        alice, bob = people.values()
+
+        def graphs():
+            return {name: person.graph_id for name, person in people.items()}
+
+        def path_of(person):
+            return engine._session_stores[person.graph_id].path
+
+        for person in people.values():
+            await _say(person, "before")
+
+        apart = graphs()
+        with _locked(path_of(people[locked])):
+            await _say(people[locked], "meanwhile")
+            with pytest.raises(Exception, match="locked"):
+                await engine.connect(alice, bob, channel="talk")
+            assert graphs() == apart
+        await engine.connect(alice, bob, channel="talk")
+        assert alice.graph_id == bob.graph_id
+
+        together = graphs()
+        with _locked(path_of(alice)):
+            await _say(people[locked], "meanwhile")
+            with pytest.raises(Exception, match="locked"):
+                await engine.disconnect(alice, bob, channel="talk")
+            assert graphs() == together
+        await engine.disconnect(alice, bob, channel="talk")
+        assert alice.graph_id != bob.graph_id
+        for person in people.values():
+            await _say(person, "after")
+        paths = {name: path_of(person) for name, person in people.items()}
+
+    for name, path in paths.items():
+        with closing(SessionStore.open_readonly(path)) as store:
+            said = _said(store.get_events(name))
+        middle = ["meanwhile", "yes"] * 2 if name == locked else []
+        assert said == ["before", "yes", *middle, "after", "yes"]
+
+
 async def test_ktui_shows_a_message_that_waits_for_the_file(tmp_path, monkeypatch):
     monkeypatch.setenv("LC_ALL", "C.UTF-8")
     app = App(backend="test", size=(100, 30), interrupt="event")

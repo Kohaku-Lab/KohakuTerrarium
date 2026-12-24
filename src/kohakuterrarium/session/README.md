@@ -15,7 +15,7 @@ saved state; engine-level terrarium resume lives in `terrarium/resume/resume.py`
 | `__init__.py`       | Lazy facade: `SessionStore`                                                                                                  |
 | `store/`            | `SessionStore` (8 table groups via KohakuVault), assembled from parts, plus its internals: key index, branch index, table policy, format version, artifacts, rollups, snapshots, identity, token views; see `store/README.md` |
 | `vault/`            | `handles` (release native table handles), `io` (batched reads/copies), `read` (read-only table opens), `pages` (page size of the files), `lenient` (damaged rows read as absent), `held` (rows wait in memory while the file cannot be written) |
-| `occupancy/`        | Process-local admission and occupancy: `gate` (resource gate), `registry` (open stores; on Linux and macOS closing any handle on a file drops the locks of the whole process, so a second handle beside an open store ends with `close_beside`), `family` (sidecar identities), `mutation` (cancellation-safe mutation workers) |
+| `occupancy/`        | Process-local admission and occupancy: `gate` (resource gate), `registry` (open stores; on Linux and macOS closing any handle on a file drops the locks of the whole process, which `utils/file/hold.py` withstands on Linux; elsewhere a second handle beside an open store ends with `close_beside`), `family` (sidecar identities), `mutation` (cancellation-safe mutation workers) |
 | `readonly/`         | `metadata` (strict metadata reads), `view` (selective queries), `reader` (`SessionReader`), `candidate` (admission-controlled reads), `live` (whole-log reads of an open store) |
 | `history/`          | `replay` (normalize, branch-select, replay events), `paging`, `page_paths`, `records`, `selection`, `raw`, `assistant`, `branch_paths`      |
 | `resume/`           | `resume` (rebuild and restore stages), `async_flow` (`resume_agent_async` and its blocking form `resume_agent`), `branch`, `build`, `open`, `target` (retired-file resolution) |
@@ -34,9 +34,10 @@ saved state; engine-level terrarium resume lives in `terrarium/resume/resume.py`
 
 - **A converted session whose metadata is destroyed, and that an older KT went on
   with.** `repair/mend.py` tells by the metadata of the `-v4` file how much of the
-  older file it has already. Without it the two parts cannot be told apart: the
-  mended session holds the turns of both, some event ids twice, and the older KT's
-  part does not become a session of its own.
+  older file it has already. Without it the mended session mixes both: where both
+  wrote at the same place only the newer KT's turn is there, some event ids are there
+  twice, and the older KT's part does not become a session of its own. The older file
+  still holds all of its turns.
 - **A session whose metadata is destroyed, with no older file beside it.** Its history
   can be read. It cannot be continued, because its creature and working directory
   are recorded nowhere else.

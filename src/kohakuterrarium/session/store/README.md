@@ -136,7 +136,7 @@ for SQLite's five seconds. Reads through the store see these rows; a second hand
 the file does not. `HeldWrites` tries again every second and writes the tables in one
 order: branch paths, events, then the rest, so that a checkpoint is never ahead of its
 events. Rows put together with `put_many` are committed together. One table keeps at
-most 256 MB. `store.flush()` makes an attempt of its own and raises when it fails;
+most 256 MB; what goes beyond it is lost. `store.flush()` makes an attempt of its own and raises when it fails;
 `store.flush_or_hold()` and every read leave the rows waiting. The chat shows one line
 (`session/output/saving.py`). What waits is lost when the store is closed
 or the process ends before that.

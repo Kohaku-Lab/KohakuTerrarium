@@ -69,6 +69,7 @@ from kohakuterrarium.terrarium.drive.wire import (
     unpack_drive_record,
     unpack_transition_proposal,
 )
+from kohakuterrarium.utils.file.hold import FileHold
 from kohakuterrarium.utils.file.look import file_key
 from kohakuterrarium.utils.logging import get_logger
 
@@ -392,6 +393,7 @@ class SqliteDriveRepository(BaseDriveRepository):
         self._snapshot: OfflineDriveSnapshot | None = None
         self._executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="drive")
         self._conn: sqlite3.Connection | None = None
+        self._hold: FileHold | None = None
         self._opened = False
         self._closed = False
         # Read-only access must not create the database or its parent directory.
@@ -460,6 +462,7 @@ class SqliteDriveRepository(BaseDriveRepository):
             (str(DRIVE_SCHEMA_VERSION),),
         )
         self._conn = conn
+        self._hold = FileHold(self._path)
 
     def _open_conn_readonly(self) -> None:
         if self._offline_session_path is None:
@@ -530,11 +533,15 @@ class SqliteDriveRepository(BaseDriveRepository):
     def _close_conn(self) -> None:
         """Close on the worker after any queued connection initialization."""
         try:
+            if self._hold is not None:
+                self._hold.release()
             if self._snapshot is not None:
                 self._snapshot.close()
             elif self._conn is not None:
                 self._conn.close()
         finally:
+            if self._hold is not None:
+                self._hold.close()
             self._snapshot = None
             self._conn = None
 
