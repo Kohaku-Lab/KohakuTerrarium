@@ -18,10 +18,10 @@ tags:
 - Python（只有 Python 3.12 以上经过测试），并已安装 `kohakuterrarium` 与 `kt` / `kt-aio` 命令脚本（在 `PATH` 中）：
 
   ```bash
-  sudo pip install --break-system-packages kohakuterrarium==1.5.0
+  sudo pip install --break-system-packages kohakuterrarium
   # 或
   python3 -m venv /opt/kohakuterrarium
-  /opt/kohakuterrarium/bin/pip install kohakuterrarium==1.5.0
+  /opt/kohakuterrarium/bin/pip install kohakuterrarium
   sudo ln -s /opt/kohakuterrarium/bin/kt /usr/local/bin/kt
   sudo ln -s /opt/kohakuterrarium/bin/kt-aio /usr/local/bin/kt-aio
   ```

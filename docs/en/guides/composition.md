@@ -59,11 +59,11 @@ Combinators and methods:
 
 ## `agent`, `factory` and `step`
 
-Two of them make a creature for the pipeline, with the same keywords:
+Two of them make a creature for the pipeline; all but `config` go by keyword:
 
 ```python
-await agent(config, *, engine=None, pwd=None, llm=None, io="none")   # -> AgentRunnable
-factory(config, *, engine=None, pwd=None, llm=None, io="none")       # -> AgentFactory
+await agent(config, engine=None, pwd=None, llm=None, io="none")   # -> AgentRunnable
+factory(config, engine=None, pwd=None, llm=None, io="none")       # -> AgentFactory
 ```
 
 - `config`: an `AgentConfig`, a filesystem path, or an

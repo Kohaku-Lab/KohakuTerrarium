@@ -170,12 +170,12 @@ tools:
 
 用 `/module set web_search backend deepseek_api` 与 `/module set web_fetch backend deepseek` 切换运行中的生物。网页版与桌面版：
 
-- **会话设置 → 工具与插件**：编辑所选生物当前的设置。修改会自动保存，套用到之后的调用，保存与恢复后仍在。
-- **全域设置 → 工具与插件**：设置新的 Studio 会话的默认值，包括生态瓶成员与在 laboratory worker 上创建的会话。生物明确写出的选项与插件开关优先。
+- 会话的**设置 → 工具与插件**：编辑所选生物当前的设置。修改会自动保存，套用到之后的调用，保存与恢复后仍在。
+- 左下的**设置 → 工具与插件**：设置新的 Studio 会话的默认值，包括生态瓶成员与在 laboratory worker 上创建的会话。生物明确写出的选项与插件开关优先。
 
-全域默认值不会改变已存在、恢复或复制的会话。会话的修改只更新所选生物与写出的字段。默认值只设置已有的组件，不会加入工具或安装插件。全域目录列出可设置的内置工具与找到的插件；会话设置还包含已加载的可设置自定义工具。
+全局默认值不会改变已存在、恢复或复制的会话。会话的修改只更新所选生物与写出的字段。默认值只设置已有的组件，不会加入工具或安装插件。全局目录列出可设置的内置工具与找到的插件；会话设置还包含已加载的可设置自定义工具。
 
-默认值存在 `~/.kohakuterrarium/module-defaults.json`（设置了 `KT_CONFIG_DIR` 时在该目录下）。启用管理令牌时，保存全域设置需要它。Textual TUI 按 **F2 → Tools**，选工具后按 **Save**。Rich CLI 也可以用 `/module edit web_search` 与 `/module edit web_fetch`。
+默认值存在 `~/.kohakuterrarium/module-defaults.json`（设置了 `KT_CONFIG_DIR` 时在该目录下）。启用管理令牌时，保存全局设置需要它。Textual TUI 按 **F2 → Tools**，选工具后按 **Save**。Rich CLI 也可以用 `/module edit web_search` 与 `/module edit web_fetch`。
 
 搜索接受 `max_results`（1–50）、`need_content` 与可选的 `ori_question`（1–128 个字符）；可选的 `localization` 是 IP 地址，不是地区码。获取接受 `max_length`（1–100000），默认 backend 是 `auto`（一串获取器）。设置 `fallback: auto` 时，DeepSeek 暂时失败后会改用这一串；政策拒绝与找不到页面不会触发。
 
@@ -379,12 +379,12 @@ mcp_servers:
     env: { API_KEY: "${DOCS_API_KEY}" }
 ```
 
-全域 (`~/.kohakuterrarium/mcp_servers.yaml`) 用同一份 schema。请看 [MCP 指南](mcp.md)。
+全局 (`~/.kohakuterrarium/mcp_servers.yaml`) 用同一份 schema。请看 [MCP 指南](mcp.md)。
 
 ## 怎么换工具调用格式？
 
 ```yaml
-tool_format: bracket        # 默认：[/name]@@arg=value\n[name/]
+tool_format: bracket        # [/name]@@arg=value\n[name/]
 # 或
 tool_format: xml            # <name arg="value"></name>
 # 或

@@ -415,11 +415,11 @@ kt config provider delete <name> [--presets | --no-presets]
 
 #### `kt config llm list`
 
-顯示 Name、Provider、Model、Groups 欄位 (variation group 名稱，用逗號分隔；沒有就空)、Default 標記。預設只列使用者定義的 preset。
+每個模型一行：`provider/name`、供應商自己的名稱、可用的變體（在 `@` 後面），以及哪一個是預設。列出你自己的 preset，加上已有金鑰或已登入的供應商的內建 preset。
 
 | 旗標 | 型別 | 預設 | 說明 |
 |---|---|---|---|
-| `--all` | flag |（無）| 一併列出所有內建 preset。列會分組 (使用者 preset / 內建 preset)；Legend 會標出哪些條目已有 API key / OAuth 設定。 |
+| `--all` | flag |（無）| 列出所有內建 preset。`✓` 表示可以使用，`·` 表示它的供應商還沒有金鑰。 |
 
 #### `kt config llm show`
 
@@ -560,10 +560,10 @@ kt login <provider> [--device-auth]
 
 ### `kt model`
 
-`kt config llm` 的薄包裝、為了向後相容保留。新文件建議用 `kt config llm`；`kt model` 以 one-liner 別名繼續存在。
+`kt config llm list`、`default`、`show` 的簡短寫法。
 
 ```
-kt model list
+kt model list [--all]
 kt model default <name>
 kt model show <name>
 ```
@@ -745,7 +745,7 @@ kt serve stop [--timeout 30]
 
 #### `kt serve restart`
 
-先 `stop` 再 `start`。接受 `stop` 的 `--timeout` 與 `start` 的所有旗標；執行中 server 的旗標不會被記住，請再給一次。
+先 `stop`，再用執行中的 server 啟動時的旗標 `start`。接受 `stop` 的 `--timeout` 與 `start` 的所有旗標；這次給的旗標會取代之前的。`--no-resume` 只對這次重新啟動有效。
 
 ```
 kt serve restart [--timeout 30] [flags of start]
@@ -882,6 +882,7 @@ Web server 的存取 token、使用者帳號與邀請。見[驗證](../guides/au
 | `kt admin users grant <username>` / `kt admin users demote <username>` | 把使用者升為管理員，或把管理員降為使用者。 |
 | `kt admin users trust <username>` | 這個帳戶什麼都能用。 |
 | `kt admin users limit <username> [--folder PATH]` | 限制為自己的工作資料夾和每個 `--folder`，不能執行指令。正在執行的生物會停止。 |
+| `kt admin users reset-password <username>` | 詢問兩次新密碼，並讓該使用者登出。工作階段都保留。 |
 | `kt admin users disable <username>` / `kt admin users enable <username>` | 停用時也會撤銷該使用者的登入。 |
 | `kt admin users delete <username> [--yes]` | 一併刪除該使用者的登入階段與 API token。`--yes` 略過確認。 |
 | `kt admin invitations list` | 未使用的邀請。 |

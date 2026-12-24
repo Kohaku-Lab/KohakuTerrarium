@@ -294,7 +294,7 @@ Response:
   "sessions": [
     {
       "name": "...", "filename": "...", "config_type": "agent|terrarium",
-      "config_path": "...", "agents": [...], "terrarium_name": "...",
+      "config_path": "...", "agents": ["..."], "terrarium_name": "...",
       "status": "...", "created_at": "...", "last_active": "...",
       "preview": "...", "pwd": "...",
       "project": {"id": "p_1a2b3c4d5e6f", "name": "repo-x"}

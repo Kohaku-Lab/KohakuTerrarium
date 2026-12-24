@@ -18,7 +18,7 @@ tags:
 - `python -m kohakuterrarium`：同上。
 - 不加子指令时，`kt` 打开终端界面（`kt ui`）；新安装会先接上模型。没有终端时（脚本、管道）打印帮助。`kt app` 打开桌面窗口；双击图标打开打包版也一样。
 
-## 全域旗标
+## 全局旗标
 
 | 旗标 | 用途 |
 |---|---|
@@ -415,11 +415,11 @@ kt config provider delete <name> [--presets | --no-presets]
 
 #### `kt config llm list`
 
-显示 Name、Provider、Model、Groups 栏位 (该 preset 的 variation group 名称，以逗号分隔；没有就空) 以及 Default 标记。默认只列使用者定义的 preset。
+每个模型一行：`provider/name`、供应商自己的名称、可用的变体（在 `@` 后面），以及哪一个是默认。列出你自己的 preset，加上已有密钥或已登录的供应商的内置 preset。
 
 | 旗标 | 型别 | 默认 | 说明 |
 |---|---|---|---|
-| `--all` | flag | （无） | 也包含所有内置 preset。会分组显示 (User presets / Built-in presets)；Legend 会标示哪些条目已配置 API key / OAuth。 |
+| `--all` | flag | （无） | 列出所有内置 preset。`✓` 表示可以使用，`·` 表示它的供应商还没有密钥。 |
 
 #### `kt config llm show`
 
@@ -487,7 +487,7 @@ kt config key delete <provider>
 
 ### `kt config mcp`
 
-管理全域 MCP server 目录 (`~/.kohakuterrarium/mcp_servers.yaml`)。
+管理全局 MCP server 目录 (`~/.kohakuterrarium/mcp_servers.yaml`)。
 
 - `list`：显示文件路径与 server 清单。
 - `add [name]`：互动式。会问 transport（`stdio`、`streamable_http` 或 `sse`；`http` 作为 `sse` 的旧名称仍被接受）、command、args JSON、env JSON、URL、headers JSON。未知的 transport 会被拒绝并列出可选值。
@@ -560,10 +560,10 @@ kt login <provider> [--device-auth]
 
 ### `kt model`
 
-`kt config llm` 的薄向后兼容包装。新文件请优先使用 `kt config llm` 形式；`kt model` 保留作为一行别名。
+`kt config llm list`、`default`、`show` 的简短写法。
 
 ```
-kt model list
+kt model list [--all]
 kt model default <name>
 kt model show <name>
 ```
@@ -747,7 +747,7 @@ kt serve stop [--timeout 30]
 
 #### `kt serve restart`
 
-先 `stop` 再 `start`。接受 `stop` 的 `--timeout` 与 `start` 的所有旗标；运行中 server 的旗标不会被记住，请再给一次。
+先 `stop`，再用运行中的 server 启动时的旗标 `start`。接受 `stop` 的 `--timeout` 与 `start` 的所有旗标；这次给的旗标会取代之前的。`--no-resume` 只对这次重新启动有效。
 
 ```
 kt serve restart [--timeout 30] [flags of start]
@@ -884,6 +884,7 @@ Web server 的访问 token、用户账号与邀请。见[认证](../guides/authe
 | `kt admin users grant <username>` / `kt admin users demote <username>` | 把用户升为管理员，或把管理员降为用户。 |
 | `kt admin users trust <username>` | 这个账户什么都能用。 |
 | `kt admin users limit <username> [--folder PATH]` | 限制为自己的工作文件夹和每个 `--folder`，不能运行命令。正在运行的生物会停止。 |
+| `kt admin users reset-password <username>` | 询问两次新密码，并让该用户登出。会话都保留。 |
 | `kt admin users disable <username>` / `kt admin users enable <username>` | 停用时也会吊销该用户的登录。 |
 | `kt admin users delete <username> [--yes]` | 一并删除该用户的登录会话与 API token。`--yes` 跳过确认。 |
 | `kt admin invitations list` | 未使用的邀请。 |
@@ -958,7 +959,7 @@ kt extension new <name> [--ui] [--dir .]
 kt mcp list --agent <path>
 ```
 
-MCP server 也可以放在 `~/.kohakuterrarium/mcp_servers.yaml` 全域目录，由 [`kt config mcp`](#kt-config-mcp) 管理。两边登记互不相干：per-agent 条目在代理启动时挂上；目录条目不会自动挂，但可以依名称参照。
+MCP server 也可以放在 `~/.kohakuterrarium/mcp_servers.yaml` 全局目录，由 [`kt config mcp`](#kt-config-mcp) 管理。两边登记互不相干：per-agent 条目在代理启动时挂上；目录条目不会自动挂，但可以依名称参照。
 
 ### `kt mcp logout`
 
@@ -1012,7 +1013,7 @@ kt mcp logout <name> [--agent <path>]
 | `~/.kohakuterrarium/` | Home。 |
 | `~/.kohakuterrarium/llm_profiles.yaml` | LLM preset 与 provider。 |
 | `~/.kohakuterrarium/api_keys.yaml` | 存储的 API key。 |
-| `~/.kohakuterrarium/mcp_servers.yaml` | 全域 MCP server 目录。 |
+| `~/.kohakuterrarium/mcp_servers.yaml` | 全局 MCP server 目录。 |
 | `~/.kohakuterrarium/ui_prefs.json` | UI 偏好配置。 |
 | `~/.kohakuterrarium/codex-auth.json` | Codex OAuth token。 |
 | `~/.kohakuterrarium/sessions/*.kohakutr` | 存起来的会话 (旧的 `*.kt` 也接受)。 |

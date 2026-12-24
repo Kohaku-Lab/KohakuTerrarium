@@ -858,7 +858,6 @@ terrarium:
   max_creatures: int     # default 0: no cap
   root:                  # optional: designate the privileged user-facing node
     base_config: str     # or any AgentConfig field inline
-    ...
   creatures:
     - name: str
       base_config: str   # legacy alias: `config:`
@@ -868,7 +867,7 @@ terrarium:
         can_send: [str]
       output_log: bool         # default false
       output_log_size: int     # default 100
-      ...                      # any AgentConfig override
+                               # and any AgentConfig override
   channels:
     <name>:
       description: str
@@ -1355,7 +1354,7 @@ Global MCP registry, an alternative to per-agent `mcp_servers:`.
 - name: web_api
   transport: streamable_http
   url: https://mcp.example.com/mcp
-  env: { API_KEY: ${MCP_API_KEY} }
+  env: { API_KEY: "${MCP_API_KEY}" }
 ```
 
 Fields:

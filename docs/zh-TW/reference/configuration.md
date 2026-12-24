@@ -638,7 +638,6 @@ terrarium:
   max_creatures: int     # 預設 0：不限
   root:                  # 選用：指定圖中面向使用者的特權節點
     base_config: str     # 或任何 AgentConfig 欄位直接行內寫
-    ...
   creatures:
     - name: str
       base_config: str   # 舊別名：`config:`
@@ -648,7 +647,7 @@ terrarium:
         can_send: [str]
       output_log: bool         # 預設 false
       output_log_size: int     # 預設 100
-      ...                      # 任何 AgentConfig 覆寫
+                               # 以及任何 AgentConfig 覆寫
   channels:
     <name>:
       description: str
@@ -983,7 +982,7 @@ Anthropic backend preset 可以透過 `extra_body` 傳遞 SDK request field；pr
 - name: web_api
   transport: streamable_http
   url: https://mcp.example.com/mcp
-  env: { API_KEY: ${MCP_API_KEY} }
+  env: { API_KEY: "${MCP_API_KEY}" }
 ```
 
 欄位：

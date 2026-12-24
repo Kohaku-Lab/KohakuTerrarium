@@ -38,7 +38,7 @@ tags:
 
 在工作階段裡選模型只改那一隻生物；工作階段裡的其他生物與新的工作階段都不變。
 
-模型寫成 `provider/name`，例如 `codex/gpt-6-sol`。`kt model list` 列出全部；推理強度這類變體接在 `@` 後面：`anthropic/claude-opus-4.7@reasoning=xhigh`。
+模型寫成 `provider/name`，例如 `codex/gpt-6-sol`。`kt model list` 列出你有金鑰可用的，`kt model list --all` 列出全部；推理強度這類變體接在 `@` 後面：`anthropic/claude-opus-4.7@reasoning=xhigh`。
 
 ## 金鑰放在哪裡
 

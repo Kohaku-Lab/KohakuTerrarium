@@ -458,7 +458,7 @@ output_wiring:
 
 ### 生物 config 里的 MCP server
 
-每只代理自己的 MCP server。代理启动时连接。在 `~/.kohakuterrarium/mcp_servers.yaml` 有一份全域目录 (由 `kt config mcp` 管理) 用的是同一套 schema；代理在各自 config 里声明要用哪些。
+每只代理自己的 MCP server。代理启动时连接。在 `~/.kohakuterrarium/mcp_servers.yaml` 有一份全局目录 (由 `kt config mcp` 管理) 用的是同一套 schema；代理在各自 config 里声明要用哪些。
 
 | 字段 | 类型 | 默认 | 说明 |
 |---|---|---|---|
@@ -638,7 +638,6 @@ terrarium:
   max_creatures: int     # 默认 0：不限
   root:                  # 选用：指定图中面向用户的特权节点
     base_config: str     # 或任何 AgentConfig 字段直接行内写
-    ...
   creatures:
     - name: str
       base_config: str   # 旧别名：`config:`
@@ -648,7 +647,7 @@ terrarium:
         can_send: [str]
       output_log: bool         # 默认 false
       output_log_size: int     # 默认 100
-      ...                      # 任何 AgentConfig 覆盖
+                               # 以及任何 AgentConfig 覆盖
   channels:
     <name>:
       description: str
@@ -860,7 +859,7 @@ subagent_models:
   worker: codex/gpt-6-sol
 
 # 选用：group_add_node 的子 creature 默认模型。
-# 键是正规化后的 @pkg/...；default 是全域 child 默认。
+# 键是正规化后的 @pkg/...；default 是全局 child 默认。
 child_models:
   default: openrouter/mimo-v2.6-pro
   "@kt-biome/creatures/swe": codex/gpt-6-sol
@@ -904,7 +903,7 @@ presets:
 
 `subagent_models` 让用户不用修改上游生物包，就能设置各 subagent 的默认模型。键会与最终的 `SubAgentConfig.name` 精确匹配。命中的用户设置会覆盖未设置的模型，以及 `parent`、`inherit`、`default`、`subagent-default`、`subagent_default`。直接写在该 subagent 设置上的具体 selector 仍然优先；没有命中时继承父 LLM。此映射在创建 subagent 时读取，因此修改只影响之后创建的 job。Conversation 与 Inspector Trace 会记录每个新 job 实际绑定的模型，优先显示正规化 profile selector，缺少时 fallback 到 raw model id。
 
-`child_models` 为 `group_add_node` 提供同类的用户默认模型。它不影响 `kt run`、Studio、recipe 与直接 Python API。本次调用的 `llm` 参数优先。具名 `@pkg/...` 设置会覆盖具体模型，但表内 `default` 不会；它只用于未写模型或 `parent`、`inherit`、`default`。结果返回 `requested_llm`、`llm`、`llm_source`、`matched_key`、`llm_fallback_from` 与 `fallback_reason`。查表时按正规化的 `@pkg/...`，从当前生物到 `base_config` 祖先，由近到远使用第一个命中的键。键不匹配 `config.name`、spawn 的 `name` 或本机路径。表内 `default` 是全域 child 默认，与设置哨兵 `default` 不是同一个意思。表中的 selector 不可用时，回退到调用者模型，再回退到 `default_model`。工具返回 `llm`、`llm_source` 与 `llm_fallback_from`。文件在 spawn 时读取，修改只影响之后的 spawn。
+`child_models` 为 `group_add_node` 提供同类的用户默认模型。它不影响 `kt run`、Studio、recipe 与直接 Python API。本次调用的 `llm` 参数优先。具名 `@pkg/...` 设置会覆盖具体模型，但表内 `default` 不会；它只用于未写模型或 `parent`、`inherit`、`default`。结果返回 `requested_llm`、`llm`、`llm_source`、`matched_key`、`llm_fallback_from` 与 `fallback_reason`。查表时按正规化的 `@pkg/...`，从当前生物到 `base_config` 祖先，由近到远使用第一个命中的键。键不匹配 `config.name`、spawn 的 `name` 或本机路径。表内 `default` 是全局 child 默认，与设置哨兵 `default` 不是同一个意思。表中的 selector 不可用时，回退到调用者模型，再回退到 `default_model`。工具返回 `llm`、`llm_source` 与 `llm_fallback_from`。文件在 spawn 时读取，修改只影响之后的 spawn。
 
 ### 为单一生物覆盖模型设置
 
@@ -921,7 +920,7 @@ child_models:
 键与模型选择器都必须是非空字符串。`base_config` 依键合并；区域项目只覆盖 `llm_profiles.yaml` 中的同名键。运行时创建的子生物不会继承调用端的对照表来决定自己后续调用的模型。
 
 - `subagents[].model` 指定的具体模型优先。否则即使写了 `inherit`，也会先依 Subagent 名称查表，未命中才继承父模型。`subagent_models.default` 不是通用默认值。
-- 创建时明确传入的 `llm` 优先。合并后由近到远比对包参照，因此全域精确参照优先于区域祖先参照。子生物自身的具体模型优先于 `child_models.default`。
+- 创建时明确传入的 `llm` 优先。合并后由近到远比对包参照，因此全局精确参照优先于区域祖先参照。子生物自身的具体模型优先于 `child_models.default`。
 
 ### OpenAI 兼容的重试
 
@@ -972,7 +971,7 @@ Anthropic backend preset 可以通过 `extra_body` 传递 SDK request field；pr
 
 ## MCP server 目录 (`~/.kohakuterrarium/mcp_servers.yaml`)
 
-全域 MCP registry，用来替代每只代理的 `mcp_servers:`。
+全局 MCP registry，用来替代每只代理的 `mcp_servers:`。
 
 ```yaml
 - name: sqlite
@@ -983,7 +982,7 @@ Anthropic backend preset 可以通过 `extra_body` 传递 SDK request field；pr
 - name: web_api
   transport: streamable_http
   url: https://mcp.example.com/mcp
-  env: { API_KEY: ${MCP_API_KEY} }
+  env: { API_KEY: "${MCP_API_KEY}" }
 ```
 
 字段：

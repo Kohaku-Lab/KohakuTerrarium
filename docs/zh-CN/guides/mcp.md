@@ -50,7 +50,7 @@ mcp_servers:
 
 只有这只生物会连上这些服务器。
 
-### 全域宣告
+### 全局宣告
 
 在 `~/.kohakuterrarium/mcp_servers.yaml`：
 
@@ -75,7 +75,7 @@ kt config mcp edit sqlite
 kt config mcp delete sqlite
 ```
 
-每只生物都会得到全域服务器。生物自己的配置里有同名服务器时，以它自己的为准。
+每只生物都会得到全局服务器。生物自己的配置里有同名服务器时，以它自己的为准。
 
 注册表条目的 `command`、`args`、`env`、`url` 和 `headers` 可以使用 `${VAR}` 与
 `${VAR:default}`，这样令牌不必写在文件里：
@@ -117,7 +117,7 @@ kt config mcp delete sqlite
 - `mcp_list_resources` / `mcp_read_resource`：查找并读取服务器的资源。
 - `mcp_connect` / `mcp_disconnect`：执行时管理连线。
 
-只要生物有 MCP 服务器（来自自己的配置或全域宣告），就会自动得到 `mcp_list` 和
+只要生物有 MCP 服务器（来自自己的配置或全局宣告），就会自动得到 `mcp_list` 和
 `mcp_call`；已连线的服务器有资源时，也会得到两个资源工具。没有服务器的生物一个都不会有。
 需要自己管理连线的生物，请在 `tools:` 中列出 `mcp_connect` 与 `mcp_disconnect`。
 

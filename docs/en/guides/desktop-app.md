@@ -115,7 +115,8 @@ window, right-click a session in the left rail and choose **Open in new window**
 **Session: pop out into its own window** from the search (Ctrl+K). The session
 opens alone in a second window, handy for a second monitor; each session gets one
 window, and doing it again raises it. The window shows the same live session as the
-tab it came from and has a **Return to main window** button. Session windows that are
+tab it came from. Close it, or drag it onto the tabs of the main window, and the session
+is a tab there again. Session windows that are
 open when you quit come back at the next start (**Reopen session windows**, on by
 default).
 

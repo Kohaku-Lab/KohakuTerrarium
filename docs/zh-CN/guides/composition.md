@@ -63,8 +63,8 @@ Agent 系统时，用 [生态瓶](terrariums.md)。
 前两个会为流水线生成一只生物，接受同样的关键字参数：
 
 ```python
-await agent(config, *, engine=None, pwd=None, llm=None, io="none")   # -> AgentRunnable
-factory(config, *, engine=None, pwd=None, llm=None, io="none")       # -> AgentFactory
+await agent(config, engine=None, pwd=None, llm=None, io="none")   # -> AgentRunnable
+factory(config, engine=None, pwd=None, llm=None, io="none")       # -> AgentFactory
 ```
 
 - `config`：`AgentConfig`、文件系统路径，或

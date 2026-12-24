@@ -416,7 +416,7 @@ API 權杖和邀請由 CSPRNG 產生並以雜湊形式儲存，DB 洩漏無法�
 
 ## TLS
 
-框架在 1.5.0 中**不**自己終止 TLS。營運者在前面放置反向代理
+框架**不**自己終止 TLS。營運者在前面放置反向代理
 （Caddy / nginx / Traefik）來處理 HTTPS。請參閱
 [反向代理部署](deployment-reverse-proxy.md)。
 

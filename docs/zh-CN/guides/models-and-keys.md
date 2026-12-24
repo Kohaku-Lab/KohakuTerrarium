@@ -38,7 +38,7 @@ tags:
 
 在会话里选模型只改那一只生物；会话里的其他生物与新的会话都不变。
 
-模型写成 `provider/name`，例如 `codex/gpt-6-sol`。`kt model list` 列出全部；推理强度这类变体接在 `@` 后面：`anthropic/claude-opus-4.7@reasoning=xhigh`。
+模型写成 `provider/name`，例如 `codex/gpt-6-sol`。`kt model list` 列出你有密钥可用的，`kt model list --all` 列出全部；推理强度这类变体接在 `@` 后面：`anthropic/claude-opus-4.7@reasoning=xhigh`。
 
 ## 密钥放在哪里
 

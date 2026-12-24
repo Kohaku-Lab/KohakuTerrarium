@@ -81,7 +81,7 @@ kt serve logs --follow          # tail the daemon log
 kt serve logs --lines 200
 kt serve stop                   # ends in order, and is ended after 30 s
 kt serve stop --timeout 60       # give it longer
-kt serve restart                # stop then start
+kt serve restart                # stop, then start with the same options
 kt serve at-login on            # start it whenever you log in; off by default
 ```
 

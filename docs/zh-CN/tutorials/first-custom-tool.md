@@ -168,28 +168,32 @@ controller 应该会用 `text="hello world foo bar"` 调用 `wordcount`，并显
 ```python
 import asyncio
 
-from kohakuterrarium.core.agent import Agent
-from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
+from kohakuterrarium import Agent
+from kohakuterrarium.core.config.load import load_agent_config
+from kohakuterrarium.testing.llm import ScriptedLLM
 
 
 async def test_wordcount() -> None:
-    agent = Agent.from_path("creatures/tutorial-creature")
-    agent.llm = ScriptedLLM([
-        ScriptEntry('[/wordcount]{"text": "one two three"}[wordcount/]'),
-        ScriptEntry("Done: 3 words."),
+    config = load_agent_config("creatures/tutorial-creature")
+    config.tool_format = "bracket"
+    llm = ScriptedLLM([
+        '[/wordcount]{"text": "one two three"}[wordcount/]',
+        "Done: 3 words.",
     ])
-
+    agent = await Agent.build(config, llm=llm, io="headless")
     await agent.start()
     try:
-        await agent.inject_input("count words in 'one two three'")
+        result = await agent.run("count words in 'one two three'")
     finally:
         await agent.stop()
+    assert [call.kind for call in result.tool_calls] == ["tool_start", "tool_done"]
+    assert result.text.endswith("Done: 3 words.")
 
 
 asyncio.run(test_wordcount())
 ```
 
-脚本中的工具调用语法取决于该生物的 `tool_format`（`bracket` / `xml` / `native`）。如果是 native function calling，请使用对应 provider 的调用格式；如果是 `bracket`（SWE 生物祖先的默认值），则使用 `[/name]{json}[name/]`。
+脚本的回复是纯文本，所以测试把 `tool_format` 设为 `bracket`：工具调用就是 `[/name]{json}[name/]` 这种文本。生物本身仍使用默认的 `native`。
 
 `OutputRecorder`、`EventRecorder` 和 `TestAgentBuilder` 可参考 `src/kohakuterrarium/testing/`。
 

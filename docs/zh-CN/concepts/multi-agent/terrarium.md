@@ -111,26 +111,26 @@ tags:
 ```yaml
 terrarium:
   name: my-team
-  root:  # 可选；位于团队外、面向用户的 Agent
-  base_config: "@pkg/creatures/general"
-  system_prompt_file: prompts/root.md  # 团队专用的委派提示词
+  root:                         # 可选；位于团队外、面向用户的 Agent
+    base_config: "@pkg/creatures/general"
+    system_prompt_file: prompts/root.md   # 团队专用的委派提示词
   creatures:
-  - name: swe
-  base_config: "@pkg/creatures/swe"
-  output_wiring: [reviewer]  # 确定性边 → reviewer
+    - name: swe
+      base_config: "@pkg/creatures/swe"
+      output_wiring: [reviewer]           # 确定性边 → reviewer
+      channels:
+        listen:    [tasks, feedback]
+        can_send:  [status]
+    - name: reviewer
+      base_config: "@pkg/creatures/swe"   # reviewer 角色来自 prompt，而不是专用生物
+      system_prompt_file: prompts/reviewer.md
+      channels:
+        listen:    [status]
+        can_send:  [feedback, status]     # 条件式：approve vs. revise 仍走频道
   channels:
-  listen:  [tasks, feedback]
-  can_send:  [status]
-  - name: reviewer
-  base_config: "@pkg/creatures/swe"  # reviewer 角色来自 prompt，而不是专用Creature
-  system_prompt_file: prompts/reviewer.md
-  channels:
-  listen:  [status]
-  can_send:  [feedback, status]  # 条件式：approve vs. revise 仍走频道
-  channels:
-  tasks:    "团队拉取的工作项"
-  feedback: "送回写者的审阅备注"
-  status:   "广播的状态 ping"
+    tasks:    "团队拉取的工作项"
+    feedback: "送回写者的审阅备注"
+    status:   "广播的状态 ping"
 ```
 
 所有频道都是广播：每个监听者都收到每一次 send。运行时会自动为每个

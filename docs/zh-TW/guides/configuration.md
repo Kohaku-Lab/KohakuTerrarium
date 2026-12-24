@@ -170,8 +170,8 @@ tools:
 
 用 `/module set web_search backend deepseek_api` 與 `/module set web_fetch backend deepseek` 切換執行中的生物。網頁版與桌面版：
 
-- **工作階段設定 → 工具與外掛**：編輯所選生物目前的設定。修改會自動儲存，套用到之後的呼叫，儲存與恢復後仍在。
-- **全域設定 → 工具與外掛**：設定新的 Studio 工作階段的預設值，包括生態瓶成員與在 laboratory worker 上建立的工作階段。生物明確寫出的選項與外掛開關優先。
+- 工作階段的**設定 → 工具與外掛**：編輯所選生物目前的設定。修改會自動儲存，套用到之後的呼叫，儲存與恢復後仍在。
+- 左下的**設定 → 工具與外掛**：設定新的 Studio 工作階段的預設值，包括生態瓶成員與在 laboratory worker 上建立的工作階段。生物明確寫出的選項與外掛開關優先。
 
 全域預設值不會改變已存在、恢復或複製的工作階段。工作階段的修改只更新所選生物與寫出的欄位。預設值只設定已有的元件，不會加入工具或安裝外掛。全域目錄列出可設定的內建工具與找到的外掛；工作階段設定還包含已載入的可設定自訂工具。
 
@@ -384,7 +384,7 @@ mcp_servers:
 ## 怎麼換工具呼叫格式？
 
 ```yaml
-tool_format: bracket        # 預設：[/name]@@arg=value\n[name/]
+tool_format: bracket        # [/name]@@arg=value\n[name/]
 # 或
 tool_format: xml            # <name arg="value"></name>
 # 或

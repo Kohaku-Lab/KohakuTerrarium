@@ -467,7 +467,7 @@ What auth does **not** defend against:
 
 ## TLS
 
-The framework does NOT terminate TLS itself in 1.5.0.  Operators put
+The framework does NOT terminate TLS itself.  Operators put
 a reverse proxy (Caddy / nginx / Traefik) in front for HTTPS.  See
 [Reverse-proxy deployment](deployment-reverse-proxy.md).
 

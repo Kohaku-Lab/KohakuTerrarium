@@ -134,6 +134,6 @@ agent 工作目录下的 PTY shell。消息格式如下：
 
 Studio 在它的 `ChatTranscriptSection` 实例上加 `kt-conversation-host`，提供共享的对话配色。共享的对话组件沿用宿主的 token，不自己创建另一个配色范围。
 
-在 scoped 的 Vue 样式里使用全域暗色选择器时，把完整的选择器放进 `:global(...)`，例如 `:global(html.dark .kt-chat-composer__shell)`。把 `:global(.dark) :deep(...)` 组合起来，可能编译成单独的 `.dark` 规则而失去目标组件的选择器。
+在 scoped 的 Vue 样式里使用全局暗色选择器时，把完整的选择器放进 `:global(...)`，例如 `:global(html.dark .kt-chat-composer__shell)`。把 `:global(.dark) :deep(...)` 组合起来，可能编译成单独的 `.dark` 规则而失去目标组件的选择器。
 
 Vditor 与 xterm.js 各自有主题系统，两边都 watch `themeStore.dark`、调用它们各自的主题切换 API。

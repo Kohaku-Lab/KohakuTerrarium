@@ -265,10 +265,10 @@ Use `/module set web_search backend deepseek_api` and
 `/module set web_fetch backend deepseek` to switch a running creature.
 In the web and desktop GUI:
 
-- **Session Settings → Tools & Plugins** edits the selected creature's current
+- **Settings → Tools & Plugins** of a session edits the selected creature's current
   configuration. Changes save automatically, apply to subsequent calls, and
   persist across save/resume.
-- **Global Settings → Tools & Plugins** sets defaults for new Studio sessions,
+- **Settings → Tools & Plugins** in the sidebar sets defaults for new Studio sessions,
   including terrarium members and sessions created on laboratory workers.
   Explicit creature options and plugin enablement take precedence.
 
@@ -527,7 +527,7 @@ Global (`~/.kohakuterrarium/mcp_servers.yaml`) uses the same schema. See [MCP](m
 ## How do I change the tool call format?
 
 ```yaml
-tool_format: bracket        # default: [/name]@@arg=value\n[name/]
+tool_format: bracket        # [/name]@@arg=value\n[name/]
 # or
 tool_format: xml            # <name arg="value"></name>
 # or
