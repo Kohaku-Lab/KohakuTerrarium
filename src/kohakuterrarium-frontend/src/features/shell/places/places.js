@@ -57,9 +57,17 @@ const PLACES = {
     view === "pearls"
       ? PLACES.pearls(tabs)
       : tabs.openTab({ kind: "catalog", id: "catalog", view: LIBRARY.includes(view) ? view : "" }),
+  lab: (tabs) => tabs.openTab({ kind: "dashboard", id: "dashboard" }),
+  // The one that was open last; without one there is nothing to go to.
+  session: (tabs) => {
+    if (tabs.activeTab?.kind === "attach") return
+    const open = tabs.tabs.filter((tab) => tab.kind === "attach")
+    if (open.length) tabs.activateTab(open.at(-1).id)
+  },
   history: (tabs) => tabs.openTab({ kind: "saved-sessions", id: "saved-sessions" }),
   pearls: (tabs) => tabs.openTab({ kind: "pearls", id: "pearls" }),
   gems: () => useGemsStore().openFirst(),
+  symbionts: (tabs) => tabs.openTab({ kind: "symbiont", id: "symbiont" }),
   admin: (tabs) => tabs.openTab({ kind: "admin", id: "admin" }),
   studio: () => {},
   guide: (_tabs, ...page) =>

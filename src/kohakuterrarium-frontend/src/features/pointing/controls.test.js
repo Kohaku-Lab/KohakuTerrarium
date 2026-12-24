@@ -39,15 +39,19 @@ const namesIn = (text) => [...text.matchAll(NAMES)].map((found) => found[1] || f
 it("finds every listed control in a page, and lists every control of the pages", () => {
   const listed = Object.keys(CONTROLS)
   // `setup.value:key` written out is one of `setup.value:`.
-  const inPages = filesOfPage()
-    .flatMap(namesIn)
-    .map((name) => listed.find((one) => CONTROLS[one] === controlOf(name)) || name)
+  const files = filesOfPage()
+  const parts = files.some((text) => /<SettingsGroup data-place=/.test(text)) ? ["setting:"] : []
+  const inPages = [...parts, ...files.flatMap(namesIn)].map(
+    (name) => listed.find((one) => CONTROLS[one] === controlOf(name)) || name,
+  )
   expect([...new Set(inPages)].sort()).toEqual(listed.sort())
 })
 
 it("knows for every control where it is, what it does and what ends a step on it", () => {
   for (const [name, control] of Object.entries(CONTROLS)) {
-    expect(control.place, name).toMatch(/^(settings|library|gems|admin)(\/|$)/)
+    expect(control.place, name).toMatch(
+      /^(settings|library|gems|symbionts|admin|lab|session|history|pearls|studio)(\/|$)/,
+    )
     expect(DONE, name).toContain(control.done)
     expect(control.what, name).toBeTruthy()
     if (control.behind) expect(CONTROLS, name).toHaveProperty([control.behind])

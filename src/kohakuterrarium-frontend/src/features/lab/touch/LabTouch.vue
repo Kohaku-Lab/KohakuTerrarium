@@ -63,7 +63,7 @@
     </div>
 
     <footer class="kt-v2-chrome kt-v2-edge shrink-0 border-t px-3 py-2">
-      <button type="button" class="kt-v2-edge kt-v2-card w-full h-[50px] !rounded-[14px] border pl-4 pr-1 flex items-center gap-2.5 text-left text-[15.5px] text-warm-600 dark:text-warm-400" data-test="lab-new" @click="$emit('new', null)">
+      <button type="button" class="kt-v2-edge kt-v2-card w-full h-[50px] !rounded-[14px] border pl-4 pr-1 flex items-center gap-2.5 text-left text-[15.5px] text-warm-600 dark:text-warm-400" data-test="lab-new" data-control="session.new" @click="$emit('new', null)">
         <span class="flex-1 min-w-0 leading-snug line-clamp-2">{{ t("touch.lab.start") }}</span>
         <span class="w-10 h-10 shrink-0 rounded-[10px] bg-iolite text-white flex items-center justify-center"><span class="i-carbon-add-large" /></span>
       </button>
