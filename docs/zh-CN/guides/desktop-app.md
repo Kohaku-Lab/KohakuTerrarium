@@ -33,7 +33,7 @@ tags:
 
 ## 已安装的应用包含什么
 
-一个解释器、启动器，以及一个 KohakuTerrarium 发布版本。首次启动时，它会把该版本解压到 `~/.kohakuterrarium/runtime`，并在窗口中显示进度。之后的启动直接复用；更新会换入较新的版本，而不需要重新安装应用。会启动 Python 的工具（`python` 工具、MCP 服务器、包的依赖安装）使用随应用打包的解释器。
+一个解释器、启动器，以及一个 KohakuTerrarium 发布版本。首次启动时，它会把该版本解压到 `~/.kohakuterrarium/runtime`，并在窗口中显示进度。之后的启动直接复用；更新会换入较新的版本，而不需要重新安装应用。会启动 Python 的工具（`python` 工具、MCP 服务器、包的依赖安装）使用随应用打包的解释器。`.AppImage` 只在应用运行时打开，所以那里的解释器是 `~/.kohakuterrarium/runtime/image` 中的一份副本。
 
 ## 更新
 

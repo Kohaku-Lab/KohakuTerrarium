@@ -39,7 +39,8 @@ An interpreter, the launcher, and one release of KohakuTerrarium. On first start
 unpacks that release into `~/.kohakuterrarium/runtime` and shows the progress in
 the window. Later starts reuse it; updates swap in a newer release without
 reinstalling the app. Tools that start Python (the `python` tool, MCP servers,
-package installs) use the bundled interpreter.
+package installs) use the bundled interpreter. An `.AppImage` is only open while the
+app runs, so there the interpreter is a copy in `~/.kohakuterrarium/runtime/image`.
 
 ## Updates
 
