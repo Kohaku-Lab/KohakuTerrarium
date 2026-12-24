@@ -93,6 +93,7 @@ from kohakuterrarium.parsing import (
     ToolCallEvent,
 )
 from kohakuterrarium.parsing.format import BRACKET_FORMAT, XML_FORMAT
+from kohakuterrarium.utils.limits import current_limits
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.text import fault_text
 
@@ -206,6 +207,7 @@ class Controller:
         self.config = config or ControllerConfig()
         self.executor = executor
         self.registry = registry or Registry()
+        self.limits = current_limits()
 
         # Conversation history (with limits from config)
         conv_config = ConversationConfig(
@@ -455,7 +457,8 @@ class Controller:
     def _chat_with_recovery(
         self, messages: list[dict], **kwargs: Any
     ) -> AsyncIterator[str]:
-        """Bind this controller's output router to its model request."""
+        """Bind this controller's output router and limits to its model request."""
+        kwargs["limits"] = self.limits
         kwargs["media_session_path"] = getattr(self.session_store, "path", None)
         kwargs.setdefault("reports", CallReports(self.output_router, self.registry))
         return chat_with_recovery(self.llm, self.output_router, messages, **kwargs)

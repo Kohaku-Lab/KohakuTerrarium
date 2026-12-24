@@ -4,13 +4,12 @@ from functools import partial
 from pathlib import Path
 from typing import Any
 
-from kohakuvault import KVault
-
 from kohakuterrarium.session.store.events.path_codec import coded_events, writes_nodes
 from kohakuterrarium.session.store.lifecycle.table_policy import TablePolicy
 from kohakuterrarium.session.store.records.storage import ConversationTable
 from kohakuterrarium.session.vault.held import HeldWrites
 from kohakuterrarium.session.vault.lenient import LenientTable
+from kohakuterrarium.session.vault.library import KVault
 from kohakuterrarium.session.vault.pages import PAGE_SIZE
 from kohakuterrarium.session.vault.read import open_read_table_or_absent
 from kohakuterrarium.session.vault.watched import WatchedTable

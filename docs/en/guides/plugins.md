@@ -169,6 +169,9 @@ should survive session resume. New writes are private to the creature name and
 plugin name, even when several creatures share one session store. Without an
 attached store, reads return `None` and writes are no-ops.
 
+A value is plain data: texts, numbers, lists, dicts, and also sets, dates, paths and arrays
+of numpy. An object of a class of your own cannot be read back; save its fields.
+
 The state goes along when the session is opened on another machine. A path or a
 process number in it may mean nothing there, or something else: check that it is
 yours before you use it.

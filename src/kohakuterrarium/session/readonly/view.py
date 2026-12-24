@@ -11,8 +11,6 @@ from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 
-from kohakuvault import KVault
-
 from kohakuterrarium.session.errors import SessionNotReadyError, SessionViewClosedError
 from kohakuterrarium.session.moved import followed_meta
 from kohakuterrarium.session.occupancy.registry import live_store_for
@@ -37,6 +35,7 @@ from kohakuterrarium.session.store.records.storage import ConversationTable
 from kohakuterrarium.session.vault.handles import dispose
 from kohakuterrarium.session.vault.io import key_text, read_values, scan_keys
 from kohakuterrarium.session.vault.lenient import LenientTable
+from kohakuterrarium.session.vault.library import KVault
 from kohakuterrarium.session.vault.read import AbsentTable, OpenedOnUse, open_read_table
 from kohakuterrarium.utils.file.path import coerce_fs_path
 from kohakuterrarium.utils.logging import get_logger

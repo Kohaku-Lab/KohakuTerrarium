@@ -7,8 +7,6 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from kohakuvault import KVault
-
 from kohakuterrarium.session.building import (
     building_name,
     copy_artifacts,
@@ -49,6 +47,7 @@ from kohakuterrarium.session.vault.io import (
     scan_keys,
     write_rows,
 )
+from kohakuterrarium.session.vault.library import KVault
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)

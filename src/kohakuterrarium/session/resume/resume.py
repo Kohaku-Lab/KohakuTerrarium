@@ -15,7 +15,7 @@ from kohakuterrarium.core.agent.history.message_history import replay_with_settl
 from kohakuterrarium.core.agent.history.selection import restore_selections
 from kohakuterrarium.core.conversation.continuation import load_persisted_branch_view
 from kohakuterrarium.core.config.load import AgentConfig, load_agent_config
-from kohakuterrarium.core.config.serde import unpack_agent_config
+from kohakuterrarium.core.config.saved import saved_agent_config
 from kohakuterrarium.core.conversation.elide import (
     elide_stale_tool_results,
     estimate_tokens,
@@ -708,7 +708,7 @@ def _rebuild_agent(
             f"Agent config folder not found at {config_path!r} and the "
             "session has no config_snapshot to rebuild from"
         )
-    cfg = unpack_agent_config(config_snapshot)
+    cfg = saved_agent_config(config_snapshot)
     llm = llm or _pick_of(saved_model, cfg)
     return Agent(cfg, llm=llm, pwd=pwd, strict=False, **io_kwargs)
 

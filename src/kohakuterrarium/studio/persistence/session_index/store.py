@@ -20,8 +20,6 @@ from threading import Event, RLock
 from typing import Any
 from uuid import uuid4
 
-from kohakuvault import KVault, TextVault
-
 from kohakuterrarium.session.files import (
     lasting_path,
     name_with_version,
@@ -30,6 +28,7 @@ from kohakuterrarium.session.files import (
 from kohakuterrarium.session.machines import MIRROR_FOLDER
 from kohakuterrarium.session.vault.handles import dispose, let_go
 from kohakuterrarium.session.vault.io import read_prefix, scan_keys
+from kohakuterrarium.session.vault.library import KVault, TextVault
 from kohakuterrarium.session.vault.pages import PAGE_SIZE, shrink_pages
 from kohakuterrarium.session.search.query import searched_words, typing_expressions
 from kohakuterrarium.studio.persistence.session_index.entry import (

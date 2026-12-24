@@ -18,6 +18,7 @@ from kohakuterrarium.session.search.results import (
     keywords_only,
 )
 from kohakuterrarium.session.search.write_lock import IndexBusyError
+from kohakuterrarium.utils.limits import keeping_limits
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -243,7 +244,8 @@ class LiveHistoryIndex:
         return (done, total) if done < total else None
 
     async def _load_model(self, create: Callable, config: dict | None) -> None:
-        embedder = await asyncio.wrap_future(self._model.submit(create, config))
+        loading = self._model.submit(keeping_limits(create), config)
+        embedder = await asyncio.wrap_future(loading)
         if not self._closed:
             await self._store.run(self._history.attach_embedder, embedder)
             await self._store.run(self._history.remember_model, config or {})

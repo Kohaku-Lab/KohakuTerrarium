@@ -5,6 +5,7 @@ from dataclasses import asdict, astuple, dataclass, replace
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.core.config.load import AgentConfig
+from kohakuterrarium.core.config.saved import saved_agent_config
 from kohakuterrarium.core.config.serde import pack_agent_config, unpack_agent_config
 from kohakuterrarium.core.config.types import SpawnConfig
 from kohakuterrarium.errors import (
@@ -658,7 +659,7 @@ def _raw_from_store(store: Any) -> tuple[bool, object]:
 
 def unpack_creature_config(creature: ManifestCreature) -> AgentConfig:
     """Unpack one manifest creature's authoritative resolved config."""
-    return unpack_agent_config(creature.config_snapshot)
+    return saved_agent_config(creature.config_snapshot)
 
 
 def load_manifest(store: "SessionStore") -> GraphManifest | None:

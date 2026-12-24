@@ -14,6 +14,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from kohakuterrarium.errors import ClosedPathError
 from kohakuterrarium.session.search import embedding as emb_mod
 from kohakuterrarium.session.search.embedding import (
     APIEmbedder,
@@ -31,6 +32,8 @@ from kohakuterrarium.session.search.embedding import (
     session_embedding,
     list_embedding_presets,
 )
+from kohakuterrarium.utils.file.scope import FolderScope
+from kohakuterrarium.utils.limits import Limits, under
 
 # ── _resolve_preset ───────────────────────────────────────────────
 
@@ -301,8 +304,10 @@ class _SentenceModel:
     """Like transformers: a model class refuses an argument it does not know."""
 
     tasks = {}
+    trusted = {}
 
     def __init__(self, name, *, device, trust_remote_code, model_kwargs=None):
+        self.trusted[name] = trust_remote_code
         task = (model_kwargs or {}).get("default_task")
         if task and "jina" not in name:
             raise TypeError("__init__() got an unexpected argument 'default_task'")
@@ -343,6 +348,20 @@ class TestSentenceTransformerEmbedder:
         assert emb.encode(["a", "b"]).shape == (2, 2)
         with pytest.raises(TypeError, match="another mistake"):
             SentenceTransformerEmbedder("broken-model")
+
+    def test_a_limited_creature_runs_no_program_of_a_model(self, monkeypatch, tmp_path):
+        module = SimpleNamespace(SentenceTransformer=_SentenceModel)
+        monkeypatch.setitem(sys.modules, "sentence_transformers", module)
+        offered = ST_PRESETS["nomic"]["model"]
+        SentenceTransformerEmbedder("some/model")
+        assert _SentenceModel.trusted["some/model"] is True
+        with under(Limits(FolderScope)):
+            for name in ("some/model", offered):
+                SentenceTransformerEmbedder(name)
+            with pytest.raises(ClosedPathError):
+                SentenceTransformerEmbedder(str(tmp_path))
+        assert _SentenceModel.trusted["some/model"] is False
+        assert _SentenceModel.trusted[offered] is True
 
 
 # ── APIEmbedder.encode (mocked HTTP) ─────────────────────────────
