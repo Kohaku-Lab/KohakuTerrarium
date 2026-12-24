@@ -91,11 +91,11 @@ class OpenSockets:
 
     def __init__(self) -> None:
         self._lock = threading.Lock()
-        self._open: dict[int, set[_Socket]] = {}
+        self._open: dict[int | None, set[_Socket]] = {}
 
     @contextmanager
-    def of(self, user_id: int) -> Iterator[_Socket]:
-        """Count a new connection of ``user_id`` as open while inside."""
+    def of(self, user_id: int | None) -> Iterator[_Socket]:
+        """Count a new connection of ``user_id``, or of nobody, as open while inside."""
         socket = _Socket()
         with self._lock:
             self._open.setdefault(user_id, set()).add(socket)
@@ -112,6 +112,13 @@ class OpenSockets:
         """End every open connection of ``user_id``."""
         with self._lock:
             sockets = list(self._open.get(user_id, ()))
+        for socket in sockets:
+            socket.end()
+
+    def end_all(self) -> None:
+        """End every open connection."""
+        with self._lock:
+            sockets = [socket for group in self._open.values() for socket in group]
         for socket in sockets:
             socket.end()
 
