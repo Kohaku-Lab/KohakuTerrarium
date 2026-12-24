@@ -20,5 +20,5 @@ tags:
 - [插件 Hook 参考](plugin-hooks.md)：插件可注册的全部生命周期 Hook、触发时机和 payload 内容。
 - [HTTP API 参考](http.md)：`kt serve` 的 REST 端点与 WebSocket 通道，以及 request / response 结构。
 - [HTTP 路由](http-routes.md)：所有路由的清单，以及各自接受的字段。
-- [2.2 的模块位置](../../en/reference/module-layout-2.2.md)（英文）：哪些模块搬到哪里，插件、工具与包的 import 怎么改。
+- [2.2 的模块位置](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/docs/en/reference/module-layout-2.2.md)（英文）：哪些模块搬到哪里，插件、工具与包的 import 怎么改。
 - [v1.3.0 发布说明](release-notes-1.3.0.md)：最终 changelog、兼容性说明、发布流程与验证摘要。
