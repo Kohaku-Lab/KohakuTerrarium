@@ -3,6 +3,7 @@
 # In the order zh-TW, zh-CN, ja, ko, de.
 WORDS: dict[str, tuple[str, ...]] = {
     "reason": ("原因", "原因", "理由", "이유", "Grund"),
+    "blocked": ("卡住", "卡住", "停滞", "막힘", "blockiert"),
     "stopped": (
         "停住了",
         "停住了",

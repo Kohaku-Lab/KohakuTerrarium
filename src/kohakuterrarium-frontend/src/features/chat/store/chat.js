@@ -3720,10 +3720,15 @@ const _chatStoreOptions = {
       if (generation !== this._instanceGeneration) return
       this._historyLoaded = true
       if (this._wsBuffer) {
-        for (const data of this._wsBuffer) {
-          this._onMessage(data)
-        }
+        const frames = this._wsBuffer
         this._wsBuffer = []
+        for (const data of frames) {
+          try {
+            this._onMessage(data)
+          } catch (err) {
+            console.error("A frame could not be shown:", err)
+          }
+        }
       }
       this._askQueueAgain()
       // A message that comes before the answer would leave what was asked to the background.

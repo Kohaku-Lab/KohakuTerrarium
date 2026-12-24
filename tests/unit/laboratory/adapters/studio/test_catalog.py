@@ -3,6 +3,7 @@
 from kohakuterrarium.laboratory._internal.app.app import AppMessage
 from kohakuterrarium.laboratory.adapters.studio import catalog as mod
 from kohakuterrarium.laboratory.adapters.studio.catalog import StudioCatalogAdapter
+from kohakuterrarium.studio.catalog.packages.packages import Installed
 
 
 class _FakeNode:
@@ -50,7 +51,7 @@ class TestConstruction:
 
 class TestListType:
     async def test_list_returns_packages(self, monkeypatch):
-        monkeypatch.setattr(mod, "list_installed_packages", lambda: [{"name": "p1"}])
+        monkeypatch.setattr(mod, "packages_with_state", lambda: [{"name": "p1"}])
         node = _FakeNode()
         adapter = StudioCatalogAdapter(node)
         out = await adapter._dispatch(_msg("list"))
@@ -91,15 +92,15 @@ class TestWorkerAdapterRunsMutation:
 
         def fake_install(source, *, editable, name):
             captured.append((source, editable, name))
-            return "installed-name"
+            return Installed("installed-name", complete=False)
 
-        monkeypatch.setattr(mod, "install_package_op", fake_install)
+        monkeypatch.setattr(mod, "install_and_tell", fake_install)
         node = _FakeNode()
         adapter = StudioCatalogAdapter(node, is_host=False)
         out = await adapter._dispatch(
             _msg("install", {"source": "git://x", "editable": True})
         )
-        assert out == {"installed": "installed-name"}
+        assert out == {"installed": "installed-name", "complete": False, "notes": []}
         assert captured == [("git://x", True, None)]
 
     async def test_install_validates_source(self, monkeypatch):
@@ -115,11 +116,11 @@ class TestWorkerAdapterRunsMutation:
         assert out["error"]["kind"] == "invalid"
 
     async def test_uninstall_calls_op(self, monkeypatch):
-        monkeypatch.setattr(mod, "uninstall_package_op", lambda n: True)
+        monkeypatch.setattr(mod, "uninstall_package_op", lambda n, report: True)
         node = _FakeNode()
         adapter = StudioCatalogAdapter(node, is_host=False)
         out = await adapter._dispatch(_msg("uninstall", {"name": "p"}))
-        assert out == {"removed": True}
+        assert out["removed"] is True
 
     async def test_uninstall_validates_name(self):
         node = _FakeNode()
@@ -136,7 +137,7 @@ class TestErrorMapping:
         def boom():
             raise KeyError("missing")
 
-        monkeypatch.setattr(mod, "list_installed_packages", boom)
+        monkeypatch.setattr(mod, "packages_with_state", boom)
         node = _FakeNode()
         adapter = StudioCatalogAdapter(node)
         out = await adapter._dispatch(_msg("list"))

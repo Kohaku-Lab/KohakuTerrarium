@@ -89,12 +89,13 @@ _EXPORTS = {
     "install_package": "kohakuterrarium.packages.install",
     "install_package_spec": "kohakuterrarium.packages.install",
     "update_package": "kohakuterrarium.packages.install",
-    "untried_note": "kohakuterrarium.packages.install",
+    "untried_note": "kohakuterrarium.packages.installed.record",
     "uninstall_package": "kohakuterrarium.packages.install",
     # manifest
     "get_package_framework_hints": "kohakuterrarium.packages.manifest",
     # typed errors
     "PackageError": "kohakuterrarium.errors",
+    "PackageLibrariesError": "kohakuterrarium.errors",
     "PackageRefError": "kohakuterrarium.errors",
     "PackageNotInstalledError": "kohakuterrarium.errors",
     "PackagePathNotFoundError": "kohakuterrarium.errors",

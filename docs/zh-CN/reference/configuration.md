@@ -188,9 +188,13 @@ Responses 传输（`codex` 用 HTTP 或 WebSocket，`openai` 设了 `websocket_m
 
 一次回答可以有几则消息，先是进度，再是结果。它们显示为同一段文字里的不同段落。送回 ChatGPT 订阅、OpenAI 与 Azure OpenAI 时，每则各自成为一则消息，并带着自己的 `phase`（`commentary` 或 `final_answer`）；其他端点收到的文字不带它。
 
+这三者也会交出加密的推理（`reasoning.encrypted_content`）。KT 把它和回答一起保存，并放回原来的位置送回，所以重新启动之后、换了连接或在 fork 里重新送出整段对话时，内容和服务端原本持有的对话相同。如果服务端读不了它（例如它是用另一个账号产生的），就会收到不带推理的对话。provider 自己执行的工具（例如网页搜索）的输出不会再送回。
+
 这项设置不会打开模型的思考、不会补回缺少的推理，也不会把推理摘要或加密状态变成纯文字。它在发送请求前删除，不影响 Chat Completions 的推理处理，包括退回 HTTP 时。把它设在目标 preset 上；换到不接受纯文字推理的目标时用 `false`。程序中的 `with_model()` 会保留 `extra_body`，所以新模型的能力不同时要更新这项设置。
 
 从 GPT-6.2 起，OpenAI 不缓存 Responses 请求顶层的 `instructions`。对这些模型，KT 把 system prompt 作为 input 的第一条 `developer` 消息发送，它在那里和其余内容一样会被缓存。使用 ChatGPT 订阅（没有 API key 的 `codex`）时，它仍在 `instructions` 里。
+
+重新启动、换到另一个进程、导入文件或 fork 之后继续的会话，从开头起送出和之前相同的字节，并使用同一个 `prompt_cache_key`；creature 加入或离开 graph 时也保留自己的 key。缓存还在不在由 provider 决定：过一段时间就会失效，它的另一台机器上也可能没有。
 
 ### Responses WebSocket 传输
 
@@ -315,7 +319,7 @@ Dict 字段：`{type, module?, class?, options?, ...类型专属 key}`。
 | `class` | str |（无）| `custom`/`package` 要 instantiate 的类。YAML key 是 `class`；存到 dataclass 属性 `class_name`。 |
 | `doc_mode` | str | 生物的 `tool_doc_mode` | `brief`、`standard` 或 `full`，只用于这个工具。 |
 | `doc` | str | — | 没有作用。旧 config 写了它会加载并给出警告。要给工具写自己的文档，放在生物文件夹的 `prompts/tools/<name>.md`。 |
-| `options` | dict | `{}` | 工具专属选项。对内置工具，`timeout`、`background_after`、`max_output`、`working_dir`、`env` 与 `notify_controller_on_background_complete` 这类顶层 key 会对映到 `ToolConfig`；`working_dir` 是 `bash` 与 `python` 命令运行的文件夹：相对路径以生物的工作目录为准，`~` 与变量会展开，指到的不是文件夹时生物不会加载，并说明原因；`background_after`（默认 60 秒，0 = 关闭）是没给 `timeout` 的 `bash` 或 `python` 转到后台的时间；`timeout` 默认 60 秒，`max_output` 默认 262144 字节，`bash` 与 `python` 为 32768（开头与结尾）；其余的 key 留在 `config.extra`。 |
+| `options` | dict | `{}` | 工具专属选项。对内置工具，`timeout`、`background_after`、`max_output`、`working_dir`、`env` 与 `notify_controller_on_background_complete` 这类顶层 key 会对映到 `ToolConfig`；`working_dir` 是 `bash` 与 `python` 命令运行的文件夹：相对路径以生物的工作目录为准，`~` 与变量会展开，指到的不是文件夹时生物不会加载，并说明原因；`background_after`（默认 60 秒，0 = 关闭）是没给 `timeout` 的 `bash` 或 `python` 转到后台的时间；`timeout` 默认 60 秒，`max_output` 是生物拿到的回答最多多少字节，0 为全部：默认 98304（约 25,000 token；每字节 token 较多的文字，如中文或数字，会更早截断），`bash` 与 `python` 默认 32768，给出开头与结尾，截断时回答里会写明存有全部内容的文件；其余的 key 留在 `config.extra`。 |
 
 工具类型：
 
@@ -646,7 +650,7 @@ spawn:
   生物生成的那只。没写的就用整个 KT 的值。
 - `limit`：只给这只生物的数字，取代规则。特权生物没有上限，会忽略它。
 
-整个 KT 的值在设置里 (网页的「生物运行」、`kt ui` 的 Spawned creatures)，也可以用
+整个 KT 的值在设置里 (网页的「行为」、`kt ui` 的 Spawned creatures)，也可以用
 [`kt config spawn`](cli.md#kt-config-spawn) 改，存在 `~/.kohakuterrarium/spawn.json`：
 
 ```json
@@ -661,7 +665,7 @@ spawn:
 ## 节点进程 (`node.json`)
 
 服务器（`kt web`、`kt serve`、`kt app`）让生物在单独的进程里运行，也可以在服务器自己的进程里运行。
-在设置（生物运行 → 生物在哪里运行）、用 [`kt config node`](cli.md#kt-config-node)
+在设置（行为 → 高级 → 生物在哪里运行）、用 [`kt config node`](cli.md#kt-config-node)
 或在 `~/.kohakuterrarium/node.json` 里选择：
 
 ```json
@@ -698,7 +702,7 @@ spawn:
 
 KT 的每个进程有东西要记录时，会在 `~/.kohakuterrarium/logs/` 里建立一个文件。会运行一段时间的
 程序（服务器、worker、终端里的会话）在启动半分钟后、之后每天一次，在后台删掉旧的文件。
-在设置（网页：软件；`kt ui`：Log files）、用 [`kt config logs`](cli.md#kt-config-logs)
+在设置（网页：文件；`kt ui`：Log files）、用 [`kt config logs`](cli.md#kt-config-logs)
 或在 `~/.kohakuterrarium/logs.json` 里改天数：
 
 ```json
@@ -875,7 +879,7 @@ registrations:                    # 省略：这两项；写出：只有写到�
 
 `unconditional_wake` 是框架的规则，和扩展自己的 `options` 分开。默认 `false`：没有 `not_before` 或 `dependency_ids` 时，Drive 停在 `waiting`，直到明确恢复。设为 `true` 时，那个注册项的 kind 会自动从 `waiting` 进入 `active`。明确的时间与依赖条件仍然决定何时进入；`paused` 与送达的就绪状态不受影响。就绪 callback 仍会收到 active 的记录，即使它们自己的送达条件还没满足。
 
-设置 → 生物运行会在每张注册卡片显示 **无条件自动唤醒**。保存会存下选择；只改这一项时，应用 不需重启就发布新的运行中 registry 快照。停用注册项或修改运行时调校仍依一般规则需要重启。
+设置 → 行为 → 高级 → 驱力，每个已启用的种类都有 **自己开始**。选择会立刻保存；只改这一项时，不需重启就发布新的运行中 registry 快照。停用注册项或修改运行时调校仍依一般规则需要重启。
 
 自己创建引擎时，先设置注册项，再传给 `Terrarium(drive_registrations=[registration])`：
 
@@ -892,7 +896,8 @@ apply_registration_wake_policy(registration, unconditional_wake=True)
 ### 保存不是套用
 
 持久化设置和把它们套用到一个运行中的引擎是 **两个分离的操作**，所以 UI
-绝不能把「已为下次启动保存」冒充成「现在正在运行」：
+绝不能把「已为下次启动保存」冒充成「现在正在运行」。网页在每次更改后
+两件都做，并在更改要等下次启动时说明：
 
 - **保存** 校验并原子写入文件（`save_settings`）。它由一个内容哈希
   `revision` 做乐观并发保护；一次陈旧的写会丢冲突错误，调用者必须重新

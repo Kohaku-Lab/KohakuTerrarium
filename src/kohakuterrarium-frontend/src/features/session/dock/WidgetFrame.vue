@@ -14,12 +14,14 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref } from "vue"
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from "vue"
 
 import { dockPanelComponent, dockPanelTitle } from "@/ext/kinds/dockPanels"
 import { WIDGETS } from "@/features/session/model/registry"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { useV2T } from "@/features/session/model/v2Strings"
+import { enterPage } from "@/platform/keyboard/focus/regions"
+import { isShown } from "@/platform/keyboard/focus/stops"
 
 /**
  * The window a dock widget opens in: title, pin, close. It lies over the page, as high as
@@ -44,7 +46,11 @@ onMounted(() => {
   if (!holdsFocus() && !before?.closest?.("input, textarea, [contenteditable='true']")) rootEl.value.focus({ preventScroll: true })
 })
 onBeforeUnmount(() => {
-  if (holdsFocus() && before?.isConnected) before.focus({ preventScroll: true })
+  if (!holdsFocus()) return
+  const page = rootEl.value.closest("[data-page]")
+  if (before?.isConnected && isShown(before)) before.focus({ preventScroll: true })
+  // It was opened from another page.
+  else if (page) void nextTick(() => enterPage(page))
 })
 
 // An editor inside that takes Esc for itself prevents the default.

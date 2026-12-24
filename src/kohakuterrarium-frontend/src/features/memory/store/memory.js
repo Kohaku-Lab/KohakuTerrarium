@@ -49,11 +49,19 @@ export const useMemoryStore = defineStore("memory", () => {
   async function write(session, creature, note) {
     const key = keyOf(session, creature)
     const answer = await memoryAPI.write(session, creature, note)
-    requests.set(key, (requests.get(key) || 0) + 1)
-    const { notes, kept, team } = answer
-    patch(key, { notes, kept, team, loading: false, error: "" })
+    take(key, answer)
     return answer.conflict
   }
 
-  return { entries, getFor, forget, load, write }
+  /** Give the project the kept notes it had while its folder was `folder`. */
+  async function takeOver(session, creature, folder) {
+    take(keyOf(session, creature), await memoryAPI.takeOver(session, creature, folder))
+  }
+
+  function take(key, { notes, kept, team }) {
+    requests.set(key, (requests.get(key) || 0) + 1)
+    patch(key, { notes, kept, team, loading: false, error: "" })
+  }
+
+  return { entries, getFor, forget, load, write, takeOver }
 })

@@ -460,19 +460,15 @@ class TestLookupSkillRegistry:
 class _RegistryContext:
     """Context exposing registry-style accessors for InfoCommand."""
 
-    def __init__(self, tool_infos=None, tools=None, subagent_infos=None):
+    def __init__(self, tool_infos=None, tools=None):
         self._tool_infos = tool_infos or {}
         self._tools = tools or {}
-        self._subagent_infos = subagent_infos or {}
 
     def get_tool_info(self, name):
         return self._tool_infos.get(name)
 
     def get_tool(self, name):
         return self._tools.get(name)
-
-    def get_subagent_info(self, name):
-        return self._subagent_infos.get(name)
 
 
 class TestInfoCommand:
@@ -538,11 +534,6 @@ class TestInfoCommand:
         ctx = _RegistryContext(tool_infos={"t_xyz": info}, tools={"t_xyz": _Tool()})
         result = await InfoCommand().execute("t_xyz", context=ctx)
         assert result.content == "INSTANCE FULL DOC"
-
-    async def test_subagent_info_used_when_no_tool(self):
-        ctx = _RegistryContext(subagent_infos={"sa_xyz": "SUBAGENT INFO TEXT"})
-        result = await InfoCommand().execute("sa_xyz", context=ctx)
-        assert result.content == "SUBAGENT INFO TEXT"
 
     async def test_procedural_skill_resolved_via_skills_registry(self):
         skills = SkillRegistry()

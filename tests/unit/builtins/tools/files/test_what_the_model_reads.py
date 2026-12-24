@@ -38,7 +38,7 @@ async def test_a_long_file_is_read_to_its_end_by_what_each_answer_says(call, tmp
     offset, seen = 1, []
     for _ in range(20):
         output = (await call(ReadTool, path="long.txt", offset=offset)).output
-        rows = re.findall(r"^\s*(\d+)→(.*)$", output, re.M)
+        rows = re.findall(r"^(\d+)\t(.*)$", output, re.M)
         assert [int(n) for n, _ in rows] == list(range(offset, offset + len(rows)))
         seen += [text for _, text in rows]
         further = re.search(r"offset=(\d+) goes on", output)
@@ -79,7 +79,7 @@ async def test_text_that_is_not_there_is_answered_with_the_closest_place(
     change = {"old": "  def size(self):\n    return 2", "new": "pass"}
     args = change if tool is EditTool else {"edits": [change]}
     result = await call(tool, path="box.py", **args)
-    assert "2→    def size(self):" in result.error
+    assert "2\t    def size(self):" in result.error
     assert target.read_text(encoding="utf-8") == SOURCE
 
 

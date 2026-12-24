@@ -9,13 +9,14 @@ from kohakuterrarium.builtins.plugins.permgate.arguments import (
     shown_args,
 )
 from kohakuterrarium.builtins.tools.arguments import bool_arg
-from kohakuterrarium.builtins.tools.ask.shown import Shelf, shown_items
+from kohakuterrarium.builtins.tools.ask.shown import Shelf, is_diff, shown_items
 from kohakuterrarium.modules.output.event import OutputEvent
 from kohakuterrarium.modules.output.questions.calls import MAX_CALLS, read_call
 from kohakuterrarium.modules.output.questions.desk import OpenQuestion
 from kohakuterrarium.modules.output.questions.model import (
     MAX_TITLE,
     as_text,
+    is_proposal,
     new_question_id,
     split_version_id,
     takes_yes,
@@ -35,6 +36,8 @@ async def question_event(
     question_id, number = new_question_id(), 1
     if former is not None:
         question_id, number = former.question_id, split_version_id(former.id)[1] + 1
+        if not (args.get("yes") or args.get("then")):
+            args = args | {"yes": former.spec.get("yes")}
     spec = await _spec(args, shelf, question_id, number)
     spec["title"] = title_of(args) or (former.spec["title"] if former else "")
     spec["prompt"] = as_text(spec)
@@ -69,7 +72,16 @@ async def _spec(
             name: text for name in _TEXTS if (text := str(args.get(name) or "").strip())
         },
     }
-    if show := await shown_items(_entries(args.get("show")), shelf, question_id):
+    shown = _entries(args.get("show"))
+    handed_in = is_proposal({"show": shown, "options": options})
+    if handed_in and not (then or spec.get("yes")):
+        raise ValueError("`yes` is missing: what happens after the user's yes")
+    if args.get("then") is None and any(map(is_diff, shown)):
+        raise ValueError(
+            "`then` is missing: the commands that bring this change in after a yes, "
+            "commit and merge; none runs before it"
+        )
+    if show := await shown_items(shown, shelf, question_id):
         spec["show"] = show
     if options:
         spec["options"] = options
@@ -103,6 +115,8 @@ async def _options(raw: Any, shelf: Shelf, question_id: str) -> list[dict[str, A
         if show := await shown_items(_entries(one.get("show")), shelf, question_id):
             option["show"] = show
         found.append(option)
+    if len(found) == 1:
+        raise ValueError("one option is no choice: leave `options` out, a yes is there")
     return found
 
 

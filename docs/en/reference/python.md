@@ -616,7 +616,8 @@ bumps `last_active` or flips `status`. Context-manager friendly.
 - `reader.search(query, *, mode="fts", k=10, agent=None) -> list[SearchResult]`:
   `mode` is `"fts"` (words), `"semantic"` (vectors, when they were built),
   `"hybrid"` (both) or `"auto"`; a session without an index returns no hits.
-- `reader.index() -> int`: build the FTS index for `search` ad hoc.
+- `reader.index() -> int`: build the FTS index for `search` ad hoc, in a file
+  of its own in `.kt-search` beside the session.
 - `reader.close()`: or use `with SessionReader(...) as r:`.
 
 ```python

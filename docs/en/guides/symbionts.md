@@ -31,7 +31,7 @@ the other harness. A symbiont was started by you or somebody else and belongs to
 
 KT must run as a server (`kt serve`, or the desktop app).
 
-In the web UI, open the graph of the session and choose **Add**, then **Invite an agent**; in the chat, press **+** in the list of agents and choose **Outside agent**. In ktui, type `/invite`, or press `i` on the Graph page; ktui has to be attached to the server (`kt attach`, or `kt ui --daemon <creature>`). Or in a terminal:
+In the web UI, open the graph of the session and choose **Add**, then **Invite an agent**; in the chat, press **+** in the list of agents and choose **Outside agent**. In ktui, type `/invite`, or press `i` on the Graph page; the agent comes in through the KT server, so when the session runs in ktui itself, ktui offers to let it go on in the server, which it starts. Or in a terminal:
 
 ```
 kt link invite                  # rights of a normal creature

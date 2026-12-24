@@ -220,7 +220,7 @@ class AgentInitMixin:
 
     def _init_executor(self) -> None:
         """Initialize background executor."""
-        self.executor = Executor(queue_completion_events=False)
+        self.executor = Executor()
         self.executor.background_mover = self._background_mover
 
         for tool_name in self.registry.list_tools():

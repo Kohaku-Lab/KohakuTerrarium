@@ -3,6 +3,8 @@
 Such a machine still lists and deletes files below its settings folder.
 """
 
+import asyncio
+import time
 from collections.abc import Collection
 from typing import Any
 
@@ -11,6 +13,9 @@ from kohakuterrarium.session.resume.staged import STAGING_FOLDER, sent_name
 from kohakuterrarium.studio.persistence.viewer.paths import is_session_file_name
 
 _SECONDS = 60.0
+# How long a file that something there still reads is tried again.
+_IN_USE_SECONDS = 5.0
+_AGAIN_SECONDS = 0.2
 _SCOPE = "config://"
 _FOLDERS = ("sessions", STAGING_FOLDER)
 
@@ -40,10 +45,21 @@ async def delete_there(
     for path in sorted(files):
         if path.endswith(".artifacts") and not artifacts:
             continue
-        answer = await _ask(host, node, "files", "delete", {"path": path})
-        if (error := _message(answer)) and "no such path" not in error:
-            raise KTError(f"{path!r} was not deleted on {node!r}: {error}")
+        await _delete_file(host, node, path)
     return True
+
+
+async def _delete_file(host: Any, node: str, path: str) -> None:
+    """Delete one file there, once the machine has read the rest of a stopped session."""
+    until = time.monotonic() + _IN_USE_SECONDS
+    while True:
+        answer = await _ask(host, node, "files", "delete", {"path": path})
+        error = _message(answer)
+        if not error or "no such path" in error:
+            return
+        if time.monotonic() > until:
+            raise KTError(f"{path!r} was not deleted on {node!r}: {error}")
+        await asyncio.sleep(_AGAIN_SECONDS)
 
 
 def _session_of(path: str) -> str:

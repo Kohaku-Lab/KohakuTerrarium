@@ -4,7 +4,6 @@ import { afterEach, expect, it } from "vitest"
 import { h } from "vue"
 import { ElSwitch } from "element-plus"
 import OverlaysSettings from "@/ext/overlay/OverlaysSettings.vue"
-import { OVERLAY_SETTINGS_ID, registerOverlaySettings } from "@/ext/overlay/overlaySettings"
 import {
   registerOverlay,
   clearOverlays,
@@ -29,7 +28,6 @@ import { extState } from "@/ext/host/state"
 afterEach(() => {
   unregisterAllContributions()
   clearOverlays()
-  unregisterSettingsSection(OVERLAY_SETTINGS_ID)
   unregisterSettingsSection("ext:pet/preferences")
   unregisterSettingsSection("ext:other/preferences")
 })
@@ -142,12 +140,10 @@ it("accepts a local settings reference in registration and rejects cross-package
   expect(overlays.get("ext:pet/companion").options.settingsSection).toBe("preferences")
 })
 
-it("localizes overlays settings page and nav labelKey under zh-CN", () => {
+it("localizes the overlays under zh-CN", () => {
   setActivePinia(createPinia())
   localStorage.clear()
   useLocaleStore().setLocale("zh-CN")
-  registerOverlaySettings()
-  expect(settingsSections.get(OVERLAY_SETTINGS_ID)?.labelKey).toBe("overlays.section.title")
   registerOverlay({
     key: "ext:hud/panel",
     pkg: "hud",

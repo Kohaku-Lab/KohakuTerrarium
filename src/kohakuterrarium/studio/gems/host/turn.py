@@ -22,7 +22,7 @@ from kohakuterrarium.utils.refusal import Refusal
 SAID_CHARS = 2000
 # Tools that change files; the tools of a Gem note themselves what they did.
 CHANGING = frozenset({"write", "edit", "multi_edit", "notebook_edit"})
-# Events that say what a turn, its sub-agents, pictures and a compaction used.
+# Events that say what a turn, its sub-agents, helpers and pictures and a compaction used.
 _USED = frozenset({"turn_token_usage"}) | CHILD_TOKEN_TYPES | COMPACTION_ENDS
 
 
@@ -109,7 +109,9 @@ async def run_turn(
             await _until_settled(agent, called)
     finally:
         store.unsubscribe(count)
-    report.take_use(used)
+    # A job that still runs counts where its result arrives.
+    running = agent.awaited_background
+    report.take_use([one for one in used if one.get("job_id") not in running])
     state = (creature.turn_status() or {}).get("state")
     if state == "failed":
         report.outcome = "failed"

@@ -168,6 +168,14 @@ class PackageError(KTError, RuntimeError):
     """Base class for package-system errors."""
 
 
+class PackageLibrariesError(PackageError):
+    """A package is in place, but the Python libraries it needs could not be installed."""
+
+    def __init__(self, message: str, *, package: str = "") -> None:
+        super().__init__(message)
+        self.package = package
+
+
 class PackageRefError(PackageError, ValueError):
     """A package reference is malformed or escapes its package root."""
 

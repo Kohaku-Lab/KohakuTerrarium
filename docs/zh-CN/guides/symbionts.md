@@ -29,7 +29,7 @@ tags:
 
 KT 必须以服务器运行（`kt serve` 或桌面 app）。
 
-在网页打开该会话的图，按**添加**，再选**邀请 Agent**；在聊天里则按 Agent 列表的 **+**，选**外面的 Agent**。在 ktui 输入 `/invite`，或在关系图页按 `i`；ktui 要接在服务器上（`kt attach`，或 `kt ui --daemon <creature>`）。或在终端：
+在网页打开该会话的图，按**添加**，再选**邀请 Agent**；在聊天里则按 Agent 列表的 **+**，选**外面的 Agent**。在 ktui 输入 `/invite`，或在关系图页按 `i`；Agent 是通过 KT 服务器进来的，所以会话直接在 ktui 里运行时，ktui 会问要不要让它在服务器里继续，并启动服务器。或在终端：
 
 ```
 kt link invite                  # 普通 Creature 的权限

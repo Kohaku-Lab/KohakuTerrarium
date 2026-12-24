@@ -27,6 +27,7 @@ from kohakuterrarium.terrarium.service.direct import (
 )
 from kohakuterrarium.testing.llm import ScriptedLLM
 
+from tests.helpers.git_tree import Tree
 from tests.helpers.waiting import wait_until
 
 
@@ -181,17 +182,29 @@ async def test_a_question_is_answered_before_and_after_the_creature_went_on(tmp_
 
     # What it says it ran stands beside how that ended, the newest run of each.
     await talk.rests()
-    ran = ["git --version   # fine", "exit 3", "pytest -q"]
+    ran = [
+        "git --version   # fine",
+        "exit 3",
+        "pytest -q",
+        "false",
+        "true && echo 'a; b'",
+        "echo once",
+    ]
     talk.llm.script += ScriptedLLM(
         [
-            _bash("git --version") + "\n" + _bash("exit 3"),
+            _bash("echo once"),
+            # The exit code of a chain says nothing of what stood before a ";", and
+            # one that failed not what failed in it, though it worked before.
+            _bash("false; git --version && true && echo 'a; b'"),
+            _bash("echo once && exit 4"),
+            _bash("exit 3"),
             _ask(title="Good enough?", ran=ran),
             "Handed in.",
         ]
     ).script
     await talk.say("prove it")
     spec = next(e for e in talk.open_events() if e.payload["title"] == "Good enough?")
-    assert spec.payload["ran_worked"] == [True, False, None]
+    assert spec.payload["ran_worked"] == [True, False, None, None, True, None]
     await talk.engine.shutdown()
 
 
@@ -361,6 +374,49 @@ async def test_a_message_beside_an_approval_leaves_the_call_waiting(tmp_path):
     await talk.hears("Written.")
     await turn
     assert file.read_text() == "one" and job.waiting_for == ""
+    await talk.engine.shutdown()
+
+
+async def test_work_on_a_branch_goes_in_after_one_yes(tmp_path):
+    talk = _Talk(tmp_path)
+    tree = Tree(tmp_path)
+    tree.write(".gitignore", "sessions/\n")
+    tree.commit(**{"lamp.txt": "dim\n"})
+    tree.git("switch", "-q", "-c", "lamp")
+    tree.write("lamp.txt", "bright\n")
+    tree.write("shade.txt", "nobody added me\n")
+    into = [
+        "git add lamp.txt shade.txt && git commit -q -m lamp",
+        "git switch -q main && git merge -q lamp",
+    ]
+    look = {"title": "Take the lamp?", "show": ["git diff main"]}
+    await talk.begin(
+        # A yes that brings nothing in, and a choice of one, come back to the creature.
+        _ask(**look, yes="It is in main."),
+        _ask(title="Take the lamp?", options=["Yes"]),
+        _ask(**look, then=[into[0], f"bash {json.dumps({'command': into[1]})}"]),
+        "Handed in.",
+        _bash(into[0]),
+        _bash(into[1]),
+        "It is in.",
+        plugins=[{"name": "permgate", "options": {"gated_tools": ["bash"]}}],
+    )
+    await talk.say("a better lamp")
+    question = await talk.asked("Take the lamp?")
+    await talk.rests()
+    assert "`then` is missing" in talk.heard() and "no choice" in talk.heard()
+    [card] = talk.open_events()
+    assert [one["shown"] for one in card.payload["then"]] == into
+    [shown] = card.payload["show"]
+    assert shown["name"] == "lamp.diff"
+    [copy] = (tmp_path / "sessions").rglob("lamp.diff")
+    patch = copy.read_text(encoding="utf-8")
+    assert "+bright" in patch and "+nobody added me" in patch
+
+    assert talk.press(question.id, "yes") == "accepted"
+    await talk.hears("It is in.")
+    assert question_of(talk.ada) is None
+    assert tree.git("show", "main:shade.txt") == "nobody added me"
     await talk.engine.shutdown()
 
 

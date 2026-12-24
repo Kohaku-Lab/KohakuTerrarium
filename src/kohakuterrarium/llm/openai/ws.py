@@ -28,6 +28,11 @@ from kohakuterrarium.llm.responses.ws_recovery import ResponsesWSError, WSRecove
 from kohakuterrarium.llm.responses.ws_options import FRAMEWORK_KNOBS
 
 
+def takes_sealed(provider: Any) -> bool:
+    """Whether the endpoint gets the reasoning back that it handed over sealed."""
+    return host_takes_phases(provider.base_url) and not provider.sealed_refused
+
+
 def build_ws_request(
     provider: Any,
     messages: list[dict[str, Any]],
@@ -51,6 +56,7 @@ def build_ws_request(
         model=model,
         replay_reasoning=merged_extra.get("responses_reasoning_replay"),
         phases=host_takes_phases(provider.base_url),
+        sealed=takes_sealed(provider),
     )
 
     event: dict[str, Any] = {
@@ -111,6 +117,7 @@ def record_ws_assistant_echo(
         model=kwargs.get("model", provider.config.model),
         replay_reasoning=kwargs["extra_body"].get("responses_reasoning_replay"),
         phases=bool(kwargs.get("phases")),
+        sealed=bool(kwargs.get("sealed")),
     )
     session.record_assistant_echo(items)
 
@@ -200,5 +207,6 @@ async def stream_ws_turn(
             "model": model,
             "extra_body": extra_body,
             "phases": host_takes_phases(provider.base_url),
+            "sealed": takes_sealed(provider),
         },
     )

@@ -42,6 +42,7 @@ session_embedding = deferred(
 )
 record_tokens_in = deferred("kohakuterrarium.session.search.spent:record_tokens_in")
 HistoryIndex = deferred("kohakuterrarium.session.search.index:HistoryIndex")
+saved_history = deferred("kohakuterrarium.session.search.saved:saved_history")
 live_history_for_store = deferred(
     "kohakuterrarium.session.search.async_search:live_history_for_store"
 )
@@ -125,12 +126,16 @@ def _search_session_sync(
                 store = live_store
                 store.flush_or_hold()
             else:
-                store = SessionStore.open_to_read(path)
+                store = SessionStore.open_readonly(path)
                 # Close owned SQLite handles promptly so Windows can delete stopped sessions;
                 # a live creature retains ownership of its shared SessionStore.
                 stack.callback(store.close, update_status=False)
 
-            history = HistoryIndex(str(path), store=store)
+            history = (
+                HistoryIndex(str(path), store=store)
+                if live_store
+                else saved_history(path, store)
+            )
             stack.callback(history.close)
             names = store.load_meta().get("agents", [])
             reading = None if wait is None else _index_saved(history, names, wait)
@@ -223,9 +228,9 @@ def _encode_saved(history: Any, seconds: float) -> tuple[int, int] | None:
 
 def _prepare_saved(path: Path, seconds: float) -> tuple[int, int] | None:
     with ExitStack() as stack:
-        store = SessionStore.open_to_read(path)
+        store = SessionStore.open_readonly(path)
         stack.callback(store.close, update_status=False)
-        history = HistoryIndex(str(path), store=store)
+        history = saved_history(path, store)
         stack.callback(history.close)
         names = store.load_meta().get("agents", [])
         return _index_saved(history, names, seconds)
@@ -284,8 +289,8 @@ async def prepare_search(
 ) -> dict[str, int]:
     """Bring the search index of a session on; ``{done, total}`` events, or empty.
 
-    That of a running session is completed in the background. That of a saved one
-    only comes on during the call, so that its file is free in between.
+    That of a running session is completed in the background. That of a saved one,
+    which is kept beside its file, only comes on during the call.
     """
     path = Path(path)
     if not path.exists():

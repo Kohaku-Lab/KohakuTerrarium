@@ -273,7 +273,7 @@ do it; with accounts it takes the admin role or the admin token. `lang` is `en`,
 
 ## What is open
 
-The list of **Settings → Check**; with accounts it takes the admin role or the admin
+The list of **Settings → Security check**; with accounts it takes the admin role or the admin
 token. Nothing is refused because of a finding.
 
 | Route | |
@@ -551,9 +551,11 @@ note also `creature:<name>`, and `outside` when a kept note's file was edited by
 `masked` when a key was replaced and `maybe` when the text may hold a password; `after_web` says it was written after
 content from the web was read. `where` is `session`, `team` or `kept`. Beside the
 notes, `kept` says who shares the kept ones and in which folder they lie:
-`{"kind": "project" | "creature" | "folder", "name", "path"}`, or `null` when
-nothing can be kept; `team` is true while others in the graph would see a team
-note.
+`{"kind": "project" | "creature" | "folder", "name", "path", "unread",
+"former"}`, or `null` when nothing can be kept. `unread` names files that are no
+readable note, `former` (`[{"name", "folder", "notes"}]`) projects beside this one whose folder
+is gone, while this one has no kept notes; `POST .../memory/take-over` with
+`{"folder"}` gives it theirs. `team` is true while others in the graph would see a team note.
 
 `PUT` takes `{"name", "text", "base", "where"}` and returns the notes; a note of
 the session saved with `"where": "team"` or `"kept"` moves there; `text: null`

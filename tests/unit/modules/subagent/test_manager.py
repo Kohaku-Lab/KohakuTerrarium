@@ -10,7 +10,7 @@ import asyncio
 import pytest
 
 from kohakuterrarium.core.budget import IterationBudget
-from kohakuterrarium.core.jobs.job import JobState, JobType
+from kohakuterrarium.core.jobs.job import JobState, JobStore, JobType
 from kohakuterrarium.core.registry import Registry
 from kohakuterrarium.modules.plugin.manager.manager import PluginManager
 from kohakuterrarium.modules.subagent.config import SubAgentConfig
@@ -203,15 +203,6 @@ class TestSubAgentConversationRead:
         # back to the persisted snapshot instead of erroring.
         assert _manager().get_subagent_conversation("never-spawned") is None
 
-    async def test_conversation_gone_after_cleanup(self):
-        mgr = _manager(ScriptedLLM(["done"]))
-        mgr.register(SubAgentConfig(name="explore", max_turns=1))
-        job_id = await mgr.spawn("explore", "task", background=False)
-        mgr.cleanup(job_id)
-        # Cleanup drops the live job; the live read now misses (persisted
-        # snapshot is the fallback, owned by the caller).
-        assert mgr.get_subagent_conversation(job_id) is None
-
 
 class TestChildModelResolution:
     @pytest.mark.parametrize(
@@ -286,25 +277,17 @@ class TestWaitAndCancel:
         assert await _manager().cancel_all() == 0
 
 
-class TestCleanup:
-    async def test_cleanup_removes_job_but_keeps_result(self):
-        mgr = _manager(ScriptedLLM(["cleanup result"]))
-        mgr.register(SubAgentConfig(name="explore", max_turns=2))
-        job_id = await mgr.spawn("explore", "task", background=False)
-        mgr.cleanup(job_id)
-        assert job_id not in mgr._jobs
-        assert job_id not in mgr._tasks
-        # The result survives cleanup for later inspection.
-        assert mgr.get_result(job_id) is not None
-
-    async def test_cleanup_all_completed_counts_removed(self):
+class TestFinishedRuns:
+    async def test_runs_the_job_store_forgot_are_let_go(self):
+        # Each holds its whole conversation, for as long as the creature lives.
         mgr = _manager(ScriptedLLM(["x"]))
+        mgr.job_store = JobStore(max_completed=2)
         mgr.register(SubAgentConfig(name="explore", max_turns=2))
-        job_id = await mgr.spawn("explore", "task", background=False)
-        # The task is done after a synchronous spawn.
-        removed = mgr.cleanup_all_completed()
-        assert removed == 1
-        assert job_id not in mgr._tasks
+        ids = [await mgr.spawn("explore", "task", background=False) for _ in range(5)]
+        known = [mgr.get_subagent_conversation(job_id) is not None for job_id in ids]
+        assert known == [False, False, True, True, True]
+        assert [mgr.get_result(job_id) is not None for job_id in ids] == known
+        assert set(await mgr.wait_all()) == set(ids[2:])
 
     async def test_get_running_jobs_filters_to_subagents(self):
         mgr = _manager(ScriptedLLM(["x"]))

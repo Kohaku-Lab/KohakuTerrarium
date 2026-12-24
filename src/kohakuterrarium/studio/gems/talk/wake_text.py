@@ -31,6 +31,8 @@ _HAPPENED = {
     "interrupted": "the user interrupted {creature}",
     "stopped": "the user stopped the session",
     "gone": "the session ended with KT on its machine; a message resumes it there",
+    "cut_off": "{creature} was at work when KT ended on its machine and is back without "
+    "going on; a message has it go on",
     "message": "{creature} writes to you",
 }
 
@@ -75,12 +77,12 @@ def wake_text(
             "\nNothing has come in, so this time is your own. Look closely at one part of "
             "a project you have not been through yet; your memory says which you have. "
             "When there is none left and nothing changed, end your turn with one short "
-            "sentence."
+            "sentence to your user."
         )
     else:
         lines.append(
             "\nNow do what is useful, as your instructions say. If nothing is, end your "
-            "turn with one short sentence."
+            "turn with one short sentence to your user."
         )
     return "\n".join(lines)
 

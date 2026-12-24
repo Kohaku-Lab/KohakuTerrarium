@@ -28,11 +28,11 @@ BUSY_SECONDS = 5.0
 
 
 @contextmanager
-def _work() -> Iterator[Give]:
+def _work(busy: float = BUSY_SECONDS) -> Iterator[Give]:
     """Who takes the orders of ``program.Work``: ``give(order, *values)``."""
-    child = _start() if _LOCKS_OF_THE_PROCESS else None
+    child = _start(busy) if _LOCKS_OF_THE_PROCESS else None
     if child is None:
-        with closing(program.Work(BUSY_SECONDS)) as work:
+        with closing(program.Work(busy)) as work:
             yield lambda order, *values: getattr(work, order)(*values)
         return
     with child:
@@ -45,10 +45,10 @@ def _work() -> Iterator[Give]:
             raise
 
 
-def _start() -> subprocess.Popen | None:
+def _start(busy: float) -> subprocess.Popen | None:
     """The process; None where a program cannot start another one."""
     command = [*python_command(), "-I", "-S", program.__file__]
-    command.append(str(BUSY_SECONDS))
+    command.append(str(busy))
     pipe = subprocess.PIPE
     try:
         return subprocess.Popen(command, stdin=pipe, stdout=pipe)
@@ -71,9 +71,12 @@ def _ask(child: subprocess.Popen, order: str, values: tuple) -> Any:
     raise answer
 
 
-def run_apart(order: str, *values: Any) -> Any:
-    """Have one order of ``program.Work`` done; its error is raised here."""
-    with _work() as give:
+def run_apart(order: str, *values: Any, busy: float = BUSY_SECONDS) -> Any:
+    """Have one order of ``program.Work`` done; its error is raised here.
+
+    A file that somebody else has locked is waited for ``busy`` seconds.
+    """
+    with _work(busy) as give:
         return give(order, *(_plain(value) for value in values))
 
 

@@ -24,6 +24,22 @@ function remembered() {
 
 export const activeSection = ref(remembered())
 
+// Cards that a link of before may look for in another section, and a section that is one of them now.
+const MOVED = {
+  approvals: "runtime",
+  "open-file": "runtime",
+  "first-model": "providers",
+  usage: "providers",
+  logs: "storage",
+  overlays: "appearance",
+}
+
+/** Where a link to `section` and `anchor` leads: a card that has moved is found in its section of now. */
+export function whereIs(section, anchor = "") {
+  if (section === "overlays") return { section: MOVED.overlays, anchor: "overlays" }
+  return { section: MOVED[anchor] || section, anchor }
+}
+
 /** The card somebody was led to last, for a section that has to show the part it is in. */
 export const askedAnchor = ref("")
 
@@ -98,12 +114,18 @@ export function openSettingsPage() {
  * Open the settings tab on ``id``, scrolling to ``anchor`` once it has rendered: the
  * ``data-place`` of a card, or the id of an element.
  */
-export function openSettingsSection(id, { anchor = "" } = {}) {
+export function openSettingsSection(id, { anchor: asked = "" } = {}) {
+  const { section, anchor } = whereIs(id, asked)
   const tabs = useTabsStore()
-  tabs.openTab({ kind: "settings", id: "settings", section: id })
+  tabs.openTab({ kind: "settings", id: "settings", section })
   tabs.activateTab("settings")
   markDirectOpen()
-  selectSection(id)
+  selectSection(section)
+  leadTo(anchor)
+}
+
+/** Show the card `anchor` of the section that is open. */
+export function leadTo(anchor) {
   askedAnchor.value = anchor
   if (anchor) revealAnchor(anchor)
 }

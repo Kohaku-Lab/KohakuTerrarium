@@ -109,6 +109,41 @@ def is_dirty(target: Path) -> bool:
     )
 
 
+def changed_files(target: Path) -> dict[str, bool]:
+    """The files that differ from the commit a checkout is at, and whether git has them.
+
+    Empty when that cannot be told.
+    """
+    if _has_native_git():
+        proc = subprocess.run(
+            [
+                *("git", "-C", str(target), "status", "--porcelain", "-z"),
+                *("--no-renames", "-uall"),
+            ],
+            capture_output=True,
+        )
+        lines = proc.stdout.decode(errors="replace").split("\0")
+        return {line[3:]: line[:2] != "??" for line in lines if line}
+    try:
+        status = _import_dulwich().status(str(target), untracked_files="all")
+    except Exception:
+        return {}
+    staged = [name for names in (status.staged or {}).values() for name in names]
+    found = {os.fsdecode(name): True for name in (*staged, *(status.unstaged or ()))}
+    return {**{os.fsdecode(name): False for name in status.untracked or ()}, **found}
+
+
+def restore(target: Path) -> None:
+    """Undo every change in the files of a checkout; files git does not have stay."""
+    if _has_native_git():
+        try:
+            _git("-C", str(target), "reset", "--hard")
+        except subprocess.CalledProcessError as exc:
+            raise RuntimeError(f"Git reset failed: {_why(exc)}") from exc
+        return
+    _import_dulwich().reset(str(target), "hard")
+
+
 def is_detached(target: Path) -> bool:
     """Report whether HEAD points at a commit rather than a branch.
 
@@ -143,6 +178,11 @@ def head_commit(target: Path) -> str:
         )
         return proc.stdout.decode().strip() if proc.returncode == 0 else ""
     return (_head_sha_dulwich(target) or b"").decode()
+
+
+def origin(target: Path) -> str:
+    """The address a checkout was cloned from; empty when it cannot be read."""
+    return _origin(target) if _has_native_git() else _origin_dulwich(target)
 
 
 def pull_repo(target: Path) -> None:

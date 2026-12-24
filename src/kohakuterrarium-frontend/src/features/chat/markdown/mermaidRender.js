@@ -100,6 +100,14 @@ export async function renderMermaid(source, doc = null) {
   }
 }
 
+/** Puts the diagram in its place, where it opens large by a click or a key. */
+function place(el, svg) {
+  el.innerHTML = svg
+  el.setAttribute("data-state", "done")
+  el.setAttribute("role", "button")
+  el.setAttribute("tabindex", "0")
+}
+
 /** Fill every ``.kt-mermaid`` placeholder under ``root`` that has no diagram yet. */
 export function hydrateMermaid(root) {
   if (!root?.querySelectorAll) return
@@ -109,16 +117,14 @@ export function hydrateMermaid(root) {
     const source = el.getAttribute("data-source") || ""
     const cached = cachedMermaid(source, theme)
     if (cached) {
-      el.innerHTML = cached
-      el.setAttribute("data-state", "done")
+      place(el, cached)
       continue
     }
     el.setAttribute("data-state", "loading")
     renderMermaid(source, doc)
       .then((svg) => {
         if (!el.isConnected) return
-        el.innerHTML = svg
-        el.setAttribute("data-state", "done")
+        place(el, svg)
       })
       .catch(() => {
         if (el.isConnected) el.setAttribute("data-state", "error")

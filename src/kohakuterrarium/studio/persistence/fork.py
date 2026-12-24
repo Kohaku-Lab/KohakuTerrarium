@@ -183,7 +183,7 @@ async def fork_session_handler(
     owned = store is None
     try:
         if store is None:
-            store = await open_owned_store(SessionStore, str(session_path))
+            store = await open_owned_store(SessionStore.open_to_read, session_path)
         fork_point_event = await store.run(find_fork_point, store, at_event_id)
         if fork_point_event is None:
             raise InvalidRequestError(
