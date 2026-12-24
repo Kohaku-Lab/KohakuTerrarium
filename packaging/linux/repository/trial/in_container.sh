@@ -138,12 +138,15 @@ if [ -n "$newer" ]; then
     [ -n "$command" ] || fail "kt self-update names no command"
     bash -c "$command" < <(yes)
     runs "$newer"
+    kt model list
     library
 
     step "back to the version before, by its number"
     if [ $manager = apt ]; then apt-get install -y --allow-downgrades "$(exact "$package" "$(cat /srv-now)")"
     else dnf downgrade -y "$(exact "$package" "$(cat /srv-now)")"; fi
     runs "$version"
+    kt model list
+    library
 fi
 
 step "remove"

@@ -31,9 +31,9 @@ from kohakuterrarium.launcher.splash_server import SplashServer
 from kohakuterrarium.launcher.splash_window import run_with_splash
 from kohakuterrarium.launcher.tree_ops import (
     TreeOpError,
+    highest_runnable,
     read_active_pointer,
     read_manifest,
-    runnable_versions,
     runs_here,
 )
 from kohakuterrarium.launcher.trust import trust_as_windows_does
@@ -224,8 +224,12 @@ def prepare(
 
     version = pointer.version
     if not runs_here(version_dir(version)):
-        version = _version_for_this_python()
-        if version is None:
+        # The desktop app and the terminal share the releases; one of them may have
+        # moved to a newer Python already.
+        found = highest_runnable()
+        if found is not None:
+            version = found.version
+        else:
             result = run_update(progress)
             if not result.ok:
                 error = f"No installed release runs with this Python: {result.error}"
@@ -247,12 +251,6 @@ def prepare(
         site_packages=site,
         version=version,
     )
-
-
-def _version_for_this_python() -> str | None:
-    """The newest installed release for this Python: the desktop app and the terminal
-    share the releases, and one of them may have moved to a newer Python already."""
-    return next((found.version for found in runnable_versions()), None)
 
 
 def _prepare_package(

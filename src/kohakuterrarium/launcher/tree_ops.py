@@ -23,6 +23,7 @@ from kohakuterrarium.launcher.paths import (
     version_dir,
     versions_dir,
 )
+from kohakuterrarium.launcher.versions import version_key
 
 
 class TreeOpError(RuntimeError):
@@ -163,8 +164,14 @@ def runs_here(version_root: Path) -> bool:
 
 
 def runnable_versions() -> list[ActivePointer]:
-    """The installed versions this Python can run, newest first."""
+    """The installed versions this Python can run, newest install first."""
     return [p for p in list_installed_versions() if runs_here(version_dir(p.version))]
+
+
+def highest_runnable() -> ActivePointer | None:
+    """The installed release with the highest version that this Python can run."""
+    rank = lambda pointer: version_key(pointer.version) or ()
+    return max(runnable_versions(), key=rank, default=None)
 
 
 def _read_version_manifest(version_root: Path) -> ActivePointer | None:
@@ -289,6 +296,7 @@ __all__ = [
     "sweep_stale_partials",
     "list_installed_versions",
     "runnable_versions",
+    "highest_runnable",
     "runs_here",
     "smoke_test_tree",
     "gc_old_versions",

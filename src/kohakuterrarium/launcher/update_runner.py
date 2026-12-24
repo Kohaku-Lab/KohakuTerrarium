@@ -41,13 +41,13 @@ from kohakuterrarium.launcher.tree_ops import (
     TreeOpError,
     clear_active_pointer,
     gc_old_versions,
+    highest_runnable,
     partial_dir_for,
     promote_partial,
     read_active_pointer,
     read_manifest,
     remove_partial,
     revert_active_pointer,
-    runnable_versions,
     runs_here,
     smoke_test_tree,
     sweep_stale_partials,
@@ -311,8 +311,8 @@ def _first_install_locked(progress: ProgressCallback) -> UpdateResult:
 def adopt_newer_bundle(progress: ProgressCallback | None = None) -> UpdateResult:
     """Activate the bundled release when it is newer than the active one.
 
-    An active release for another Python gives way to the newest one this Python runs,
-    bundled or installed.
+    An active release for another Python gives way to the highest version this Python
+    runs, bundled or installed.
 
     An installed shell carries a release; a runtime left by an earlier install
     must not hold the app on an older one.
@@ -324,7 +324,7 @@ def adopt_newer_bundle(progress: ProgressCallback | None = None) -> UpdateResult
         return UpdateResult(ok=True, skipped_reason="nothing-to-adopt")
     version = _bundled_version_from_filename(tarball)
     if not runs_here(version_dir(active.version)):
-        active = next(iter(runnable_versions()), None)
+        active = highest_runnable()
         if active is not None and not is_newer(version, active.version):
             write_active_pointer(active.version, active.build_id)
     if active is not None and not is_newer(version, active.version):
