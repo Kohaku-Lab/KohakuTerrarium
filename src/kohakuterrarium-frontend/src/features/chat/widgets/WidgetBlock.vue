@@ -16,7 +16,7 @@
     <el-button v-if="canReveal" size="small" link type="primary" data-test="widget-stub-open" @click="reveal">{{ t("chat.widget.open") }}</el-button>
   </div>
   <div v-else-if="placement !== 'hidden'" class="ui-event-wrapper" :class="{ 'ui-event-collapsed-wrapper': collapsed, 'widget-closed': widget.closed && !isLegacy && !bare, 'widget-fill': fill }" :data-widget="widget.renderer">
-    <button v-if="canMoveToCanvas" class="widget-to-canvas kt-tap-around" :title="t('chat.openInCanvas')" data-test="widget-open-in-canvas" @click="host.openInCanvas()">
+    <button v-if="canMoveToCanvas" class="widget-to-canvas" :title="t('chat.openInCanvas')" data-test="widget-open-in-canvas" @click="host.openInCanvas()">
       <span class="i-carbon-launch" />
     </button>
     <button v-if="collapsed && folded" type="button" class="widget-folded" :title="t('chat.widget.expand')" aria-expanded="false" data-test="widget-folded" @click="collapsed = false">
@@ -26,7 +26,7 @@
       <span class="shrink-0 max-w-[50%] truncate">{{ folded.ending }}</span>
       <span class="i-carbon-chevron-down shrink-0 kt-text-micro" />
     </button>
-    <button v-else-if="!bare" class="ui-event-minimize kt-tap-around" :title="t(collapsed ? 'chat.widget.expand' : 'chat.widget.minimize')" :aria-expanded="!collapsed" @click="collapsed = !collapsed">
+    <button v-else-if="!bare" class="ui-event-minimize" :title="t(collapsed ? 'chat.widget.expand' : 'chat.widget.minimize')" :aria-expanded="!collapsed" @click="collapsed = !collapsed">
       <span :class="collapsed ? 'i-carbon-add' : 'i-carbon-subtract'" />
     </button>
     <div v-if="collapsed && !folded" class="ui-event-collapsed-summary">

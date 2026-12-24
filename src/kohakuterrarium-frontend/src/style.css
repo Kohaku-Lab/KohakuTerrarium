@@ -406,7 +406,7 @@ body {
   .kt-tap input:is([type="text"], [type="search"], :not([type])):not(.el-input__inner) {
     min-height: 44px;
   }
-  :is(.kt-tap button[class*="i-carbon-"], button.kt-icon-tap) {
+  .kt-tap button[class*="i-carbon-"] {
     box-sizing: content-box;
     margin: -14px;
     padding: 14px;
