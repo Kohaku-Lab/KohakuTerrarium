@@ -2,9 +2,25 @@ import { createPinia, setActivePinia } from "pinia"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { useChatStore } from "./chat.js"
+import { terrariumAPI } from "@/platform/api/api"
+
+const ALICE = {
+  id: "graph_2",
+  graph_id: "graph_2",
+  type: "terrarium",
+  creatures: [{ name: "alice" }],
+}
 
 let sockets
 let chat
+
+/** The page is closed as it is and opened again; it shows the session of `ALICE`. */
+function openAgain() {
+  chat._cancelReconnect()
+  setActivePinia(createPinia())
+  chat = useChatStore()
+  chat.initForInstance(ALICE)
+}
 
 /** Connect as a session does; the history is empty and loads at once. */
 function connect() {
@@ -37,6 +53,7 @@ function lose(code = 1006) {
 }
 
 beforeEach(() => {
+  localStorage.clear()
   setActivePinia(createPinia())
   vi.useFakeTimers()
   sockets = []
@@ -68,12 +85,7 @@ afterEach(() => {
 })
 
 it("holds what is said before the first connection and sends it once, in order", async () => {
-  chat.initForInstance({
-    id: "graph_2",
-    graph_id: "graph_2",
-    type: "terrarium",
-    creatures: [{ name: "alice" }],
-  })
+  chat.initForInstance(ALICE)
   await chat.send("one", { tab: "alice" })
   await chat.send("two", { tab: "alice" })
   expect(chat.messagesByTab.alice).toMatchObject([{ content: "one" }])
@@ -136,5 +148,82 @@ describe("a message whose connection ends before the server answers it", () => {
     lose()
     open()
     expect(carried(last())).toEqual([])
+  })
+})
+
+describe("a message whose page is closed before the server answers it", () => {
+  const PICTURE = { type: "image_url", image_url: { url: "data:image/png;base64,AAAA" } }
+
+  it("stands as not sent when the session is opened again, until it is sent or taken back", async () => {
+    chat.initForInstance(ALICE)
+    await chat.send([{ type: "text", text: "look" }, PICTURE], { tab: "alice" })
+    await chat.send("never mind", { tab: "alice" })
+    openAgain()
+    open()
+    await vi.waitFor(() => expect(queue()).toHaveLength(2))
+    expect(queue()).toMatchObject([
+      { content: "look", unsent: true },
+      { content: "never mind", unsent: true },
+    ])
+    expect(carried(last())).toEqual([])
+    const [look, mind] = queue().map((row) => row.eventId)
+    expect(await chat.cancelQueuedMessage("alice", mind)).toBe(true)
+    chat.editQueuedMessage("alice", look, [{ type: "text", text: "look here" }, PICTURE])
+
+    openAgain()
+    open()
+    await vi.waitFor(() => expect(queue()).toMatchObject([{ content: "look here" }]))
+    chat.sendUnsentMessage("alice", look)
+    const [frame] = last()
+      .send.mock.calls.map(([sent]) => JSON.parse(sent))
+      .slice(-1)
+    expect(frame).toMatchObject({ type: "input", target: "alice", event_id: look })
+    expect(frame.content[1]).toEqual(PICTURE)
+    const answer = { type: "user_input", source: "alice", content: frame.content, event_id: look }
+    last().onmessage({ data: JSON.stringify(answer) })
+
+    openAgain()
+    open()
+    await vi.waitFor(() => expect(chat._historyLoaded).toBe(true))
+    expect(queue()).toEqual([])
+  })
+
+  it("is forgotten when the server had it all the same", async () => {
+    chat.initForInstance(ALICE)
+    open()
+    await vi.waitFor(() => expect(chat._historyLoaded).toBe(true))
+    await chat.send("hello", { tab: "alice" })
+    const [{ event_id }] = last()
+      .send.mock.calls.map(([sent]) => JSON.parse(sent))
+      .slice(-1)
+    const said = { type: "user_message", turn_index: 1, branch_id: 1, content: "hello" }
+    vi.spyOn(terrariumAPI, "getHistoryPage").mockResolvedValue({
+      events: [{ ...said, event_id: 1, pending_id: event_id, _history_key: "e:1" }],
+      messages: [],
+      history_page: { version: 1, stream: "events", history_id: "h1", before: "b1", after: "a1" },
+      live_job_ids: [],
+      is_processing: false,
+    })
+    openAgain()
+    open()
+    await vi.waitFor(() => expect(chat.messagesByTab.alice).toHaveLength(1))
+    expect(queue()).toEqual([])
+    vi.restoreAllMocks()
+    openAgain()
+    open()
+    await vi.waitFor(() => expect(chat._historyLoaded).toBe(true))
+    expect(queue()).toEqual([])
+  })
+
+  it("keeps its words when the device has no room for its picture", async () => {
+    chat.initForInstance(ALICE)
+    const large = {
+      type: "image_url",
+      image_url: { url: `data:image/png;base64,${"A".repeat(6e6)}` },
+    }
+    await chat.send([{ type: "text", text: "look" }, large], { tab: "alice" })
+    openAgain()
+    open()
+    await vi.waitFor(() => expect(queue()).toMatchObject([{ content: "look", unsent: true }]))
   })
 })

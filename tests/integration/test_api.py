@@ -3554,17 +3554,23 @@ terrarium:
         resp = client.post(add_url, json={"name": "x", "config_yaml": "- a\n- b"})
         assert resp.status_code == 400
         assert "mapping" in resp.json()["detail"]
-        resp = client.post(
-            add_url,
-            json={
-                "name": "dora",
-                "config_yaml": (
-                    'system_prompt: "You are dora."\n'
-                    "input: {type: none}\noutput: {type: stdout}\n"
-                ),
-            },
-        )
-        assert resp.status_code == 200
+        # A page that watches the session hears of the newcomer long before the next look.
+        monkeypatch.setattr(ws_changes, "BEAT_SECONDS", 3600.0)
+        with client.websocket_connect("/ws/changes") as ws:
+            ws.send_json({"watch": [f"session:{session_id}"]})
+            assert ws.receive_json()["type"] == "watching"
+            resp = client.post(
+                add_url,
+                json={
+                    "name": "dora",
+                    "config_yaml": (
+                        'system_prompt: "You are dora."\n'
+                        "input: {type: none}\noutput: {type: stdout}\n"
+                    ),
+                },
+            )
+            assert resp.status_code == 200
+            assert ws.receive_json()["kinds"] == [f"session:{session_id}"]
         assert resp.json()["status"] == "running"
         # The dialog wires channels after the add, through the topology route.
         resp = client.post(

@@ -13,8 +13,9 @@ import sys
 from kohakuterrarium.builtins.ktui.config import KtuiConfig
 from kohakuterrarium.builtins.ktui.launcher import pick_running
 from kohakuterrarium.builtins.ktui.remote import RemoteError, RemoteSession
+from kohakuterrarium.builtins.ktui.remote_proxies import RemoteCreature
 from kohakuterrarium.builtins.ktui.servers import running_sessions, server_url
-from kohakuterrarium.builtins.ktui.shell import KtuiShell
+from kohakuterrarium.builtins.ktui.shell import Entry, KtuiShell
 from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.llm.scripted_server import require_scripted_server
 from kohakuterrarium.terrarium.creature.naming import as_member, root_id
@@ -102,10 +103,7 @@ async def _attach_once(
     shell.follows_another = jumped
     for c in [focus, *(c for c in creatures if c is not focus)]:
         shell.attach(c)
-    session.on_state = lambda level, text: shell.app.notify(text, level)
-
-    session.on_refused = shell.give_back
-    session.on_connect = lambda: draw(session, shell)
+    show_in(shell, session)
     shell.chrome.capture()
     link = asyncio.get_running_loop().create_task(session.run())
     try:
@@ -120,20 +118,45 @@ async def _attach_once(
     return 0, left, shell.next_attach
 
 
+def show_in(shell: KtuiShell, session: RemoteSession) -> None:
+    """What the server says of the session is drawn in ``shell``."""
+    session.on_state = lambda level, text: shell.app.notify(text, level)
+    session.on_refused = shell.give_back
+    session.on_connect = lambda: draw(session, shell)
+    session.on_join = lambda creature: draw_newcomer(session, shell, creature)
+
+
 async def draw(session: RemoteSession, shell: KtuiShell) -> None:
     """Every transcript as the server's history has it, when the link is up (again)."""
     await shell.mounted.wait()
     again = False
     for entry in list(shell.entries.values()):
-        anew = await entry.output.on_rejoin(await session.history(entry.creature))
-        if entry.agent.processing and not entry.view.processing:
-            await entry.output.on_processing_start()
-        elif entry.view.processing and not entry.agent.processing:
-            await entry.output.on_processing_end()
+        anew = await _draw_one(session, entry)
         again |= anew and entry is shell.focused
     if again:
         shell.splits.tell_again()
     shell.refresh()
+
+
+async def draw_newcomer(
+    session: RemoteSession, shell: KtuiShell, creature: RemoteCreature
+) -> None:
+    """The conversation of a creature that joined the session while the link is up."""
+    await shell.mounted.wait()
+    shell.sync_creatures()
+    if (entry := shell.entries.get(creature.creature_id)) is not None:
+        await _draw_one(session, entry)
+        shell.refresh()
+
+
+async def _draw_one(session: RemoteSession, entry: Entry) -> bool:
+    """Whether the whole transcript was drawn anew."""
+    anew = await entry.output.on_rejoin(await session.history(entry.creature))
+    if entry.agent.processing and not entry.view.processing:
+        await entry.output.on_processing_start()
+    elif entry.view.processing and not entry.agent.processing:
+        await entry.output.on_processing_end()
+    return anew
 
 
 def attach_note(url: str, session_id: str) -> str:
