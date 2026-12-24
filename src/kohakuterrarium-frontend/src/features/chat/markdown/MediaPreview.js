@@ -1,8 +1,10 @@
-// A picture of a message, taken through the media resolver (``mediaResolver.js``).
+// A picture of a message, taken through the media resolver (``mediaResolver.js``);
+// a click shows it over the whole window.
 // Videos are drawn by ``VideoFilePreview.vue``.
 import { defineComponent, h } from "vue"
 
 import { useI18n } from "@/platform/i18n/i18n"
+import { openImageLightbox } from "@/platform/links/imageLightbox"
 
 import { useMediaResource } from "./mediaResolver.js"
 
@@ -31,10 +33,11 @@ export const MediaImage = defineComponent({
       if (!media.url.value) return media.state.value === "loading" ? status(loading) : null
       const { url, failed } = media
       return h("img", {
-        class: props.imageClass,
+        class: [props.imageClass, "cursor-zoom-in"],
         src: url.value,
         alt: props.alt,
         onError: failed,
+        onClick: () => openImageLightbox(url.value),
       })
     }
   },

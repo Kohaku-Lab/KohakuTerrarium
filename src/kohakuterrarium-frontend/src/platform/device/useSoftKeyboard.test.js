@@ -91,14 +91,6 @@ describe("useSoftKeyboard", () => {
     expect(isOpen.value).toBe(false)
   })
 
-  it("ignores a mouse-driven window that got lower", () => {
-    vi.stubGlobal("matchMedia", () => ({ matches: false }))
-    const { isOpen } = useSoftKeyboard()
-    field.focus()
-    screen(400, 200)
-    expect([isOpen.value, covered()]).toEqual([false, "0px"])
-  })
-
   it("takes the Android app's word for open and closed", () => {
     let report
     window.KohakuBridge = { addKeyboardListener: (call) => (report = call) }

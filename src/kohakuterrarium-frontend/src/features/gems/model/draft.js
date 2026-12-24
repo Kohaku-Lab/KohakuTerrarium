@@ -41,6 +41,7 @@ export const emptyDraft = (t, taken) => ({
 })
 
 const SETTINGS = [
+  "timezone",
   "rhythm",
   "slots",
   "own_ideas",

@@ -172,13 +172,13 @@ server shows the types.
 | Route | Purpose | Takes |
 |---|---|---|
 | `GET /api/sessions` | List indexed sessions with search, sorting, facets, and pagination. | `?limit, offset, search, refresh, full_rescan, sort, order, status, config_type, node_id, project` |
-| `GET /api/sessions/disk-usage` | Return separate session, retained-artifact, and total disk usage. |  |
+| `GET /api/sessions/disk-usage` | Return the session, retained-artifact and total disk usage of the caller's folders. |  |
 | `GET /api/sessions/left-files` | The files that sessions left behind and no saved session shows any more. |  |
 | `POST /api/sessions/left-files/delete` | Delete the left files of these `ids`; returns the list, and `kept` ids. | `{ids*}` |
 | `GET /api/sessions/old-files` | The files of an older format whose sessions go on in a newer file beside them. |  |
 | `POST /api/sessions/old-files/delete` | Delete the old files of these `ids`; returns the list, and what is `kept`. | `{ids*}` |
 | `GET /api/sessions/reading` | How far the first look at the session files after a start is. |  |
-| `GET /api/sessions/stats` | Return aggregations from the cached session-index sidecar. |  |
+| `GET /api/sessions/stats` | Return aggregations over the sessions of the caller's list. |  |
 | `DELETE /api/sessions/{session_name}` | Delete every file belonging to one logical saved session. | `?artifacts, team, wait, operation` |
 | `GET /api/sessions/{session_name}/artifact-path/{filepath}` | Report the absolute local path of a session artifact. |  |
 | `GET /api/sessions/{session_name}/artifacts/{filepath}` | Serve a session artifact while enforcing directory containment. |  |
@@ -226,7 +226,7 @@ server shows the types.
 | Route | Purpose | Takes |
 |---|---|---|
 | `GET /api/gems` |  |  |
-| `POST /api/gems` |  | `{name, creature, model, look, purpose, looks_after, settings}` |
+| `POST /api/gems` |  | `{name, creature, model, look, purpose, looks_after, settings, page_zone}` |
 | `GET /api/gems/options` |  |  |
 | `DELETE /api/gems/{gem_id}` |  |  |
 | `GET /api/gems/{gem_id}` |  |  |
@@ -274,7 +274,7 @@ server shows the types.
 
 | Route | Purpose | Takes |
 |---|---|---|
-| `GET /api/files/browse` | Return browsable directories, with the caller's own folder first among the roots. | `?path` |
+| `GET /api/files/browse` | Return browsable directories, on this server with the caller's own folder first. | `?path, node` |
 | `POST /api/files/delete` | Delete a file, or a directory with all it holds. | `?node` `{path*}` |
 | `GET /api/files/find` | Find files below a folder by a part of their name, the best match first. | `?root*, query, node` |
 | `POST /api/files/mkdir` | Create a directory, including parent directories. | `?node` `{path*}` |
@@ -416,6 +416,7 @@ server shows the types.
 | `GET /api/settings/computer/desks` |  | `?node` |
 | `DELETE /api/settings/computer/desks/{place}/{desk}` |  | `?node` |
 | `DELETE /api/settings/computer/places/{place}` | Delete all desks of a place and what was set up for it. | `?node` |
+| `POST /api/settings/computer/places/{place}/control` | Use a control that only this place has. | `?node` `{name*, value*}` |
 | `GET /api/settings/computer/places/{place}/licences` | The licences of others that have to be accepted before the place is set up. | `?node` |
 | `POST /api/settings/computer/places/{place}/set-up` | Begin to set a place up; `GET` tells its stage and how it ended. | `?node` `{accepted}` |
 | `GET /api/settings/config-files` | List whitelisted configuration files without blocking the event loop. |  |
@@ -571,7 +572,7 @@ server shows the types.
 | `GET /api/app/at-login` | Whether it can start at login, whether it does, and whether the caller may switch it. |  |
 | `PUT /api/app/at-login` | Switch it; the server itself runs on. | `{on*}` |
 | `POST /api/app/check` | Probe what would be installed without doing it. |  |
-| `POST /api/app/feeds/probe` | Fetch the channel manifest and list compatible releases newest first. |  |
+| `POST /api/app/feeds/probe` | Fetch the channel manifest and list compatible releases newest first; for a package those for every Python, as it brings its own. |  |
 | `GET /api/app/old-copies` | Releases of KT and libraries for another Python that this KT no longer uses. |  |
 | `POST /api/app/old-copies/delete` | Delete them; the new list, with the ids of those a program uses in `kept`. | `{ids*}` |
 | `POST /api/app/open-session` | Make a `.kohakutr` file of the server's machine available as a saved session. | `?wait, operation` `{path*}` |
@@ -648,13 +649,13 @@ server shows the types.
 | `POST /api/persistence/resume/{session_name}/resume` | Resume a session once, for all who ask for it. | `?wait, operation` `{on_node, members, pwd, workspace_overrides, member_workspace_overrides, member_pwd_overrides, image_repair_confirmation, member_image_repair_confirmations}` |
 | `POST /api/persistence/resume/{session_name}/resume/preflight` | Inspect local session workspaces without creating a runtime. | `{on_node, members, pwd, workspace_overrides, member_workspace_overrides, member_pwd_overrides}` |
 | `GET /api/persistence/saved` | List indexed sessions with search, sorting, facets, and pagination. | `?limit, offset, search, refresh, full_rescan, sort, order, status, config_type, node_id, project` |
-| `GET /api/persistence/saved/disk-usage` | Return separate session, retained-artifact, and total disk usage. |  |
+| `GET /api/persistence/saved/disk-usage` | Return the session, retained-artifact and total disk usage of the caller's folders. |  |
 | `GET /api/persistence/saved/left-files` | The files that sessions left behind and no saved session shows any more. |  |
 | `POST /api/persistence/saved/left-files/delete` | Delete the left files of these `ids`; returns the list, and `kept` ids. | `{ids*}` |
 | `GET /api/persistence/saved/old-files` | The files of an older format whose sessions go on in a newer file beside them. |  |
 | `POST /api/persistence/saved/old-files/delete` | Delete the old files of these `ids`; returns the list, and what is `kept`. | `{ids*}` |
 | `GET /api/persistence/saved/reading` | How far the first look at the session files after a start is. |  |
-| `GET /api/persistence/saved/stats` | Return aggregations from the cached session-index sidecar. |  |
+| `GET /api/persistence/saved/stats` | Return aggregations over the sessions of the caller's list. |  |
 | `DELETE /api/persistence/saved/{session_name}` | Delete every file belonging to one logical saved session. | `?artifacts, team, wait, operation` |
 | `GET /api/persistence/saved/{session_name}/deletion` | What deleting a session concerns: its other files, its pearls, its machine. | `?team` |
 | `GET /api/persistence/viewer/{session_name}/diff` | Return a structured diff of one conversation against another session. | `?other*, agent` |

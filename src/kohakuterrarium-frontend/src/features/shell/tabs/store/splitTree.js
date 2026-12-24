@@ -128,15 +128,3 @@ export function setRatioAt(tree, path, ratio) {
 export function leafTree(id) {
   return { type: "leaf", id }
 }
-
-/** True when every leaf id is present in ``validIds`` (a Set or array
- *  with ``.includes``). Used by stores to validate a restored tree
- *  against their group/panel registry before adopting it. */
-export function treeLeavesValid(tree, validIds) {
-  const has = validIds instanceof Set ? (id) => validIds.has(id) : (id) => validIds?.includes?.(id)
-  let ok = true
-  walkTree(tree, (id) => {
-    if (!has(id)) ok = false
-  })
-  return ok
-}

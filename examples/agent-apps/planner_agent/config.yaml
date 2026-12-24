@@ -1,18 +1,11 @@
-# Planner Agent Configuration
-# Plan-and-execute pattern with memory and review loop
+# A creature that plans first, lets sub-agents work and has every step reviewed.
+#
+#   kt run examples/agent-apps/planner_agent
 
 name: planner_agent
 version: "1.0"
 
-# It runs on your default model; `--llm NAME` picks another one.
-controller:
-  temperature: 0.7
-
 system_prompt_file: prompts/system.md
-
-input:
-  type: cli
-  prompt: "Task: "
 
 tools:
   - name: read
@@ -28,8 +21,6 @@ tools:
   - name: grep
     type: builtin
   - name: tree
-    type: builtin
-  - name: memory
     type: builtin
 
 subagents:
@@ -52,9 +43,3 @@ subagents:
       Review the completed step against the original plan.
       Check: correctness, completeness, side effects.
       Output: PASS or FAIL with specific issues.
-  - name: summarize
-    type: builtin
-
-
-output:
-  type: stdout

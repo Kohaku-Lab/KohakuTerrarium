@@ -23,7 +23,7 @@ class JoinedIndex:
         self._parts = parts
 
     def placed(self, **query: Any) -> list[tuple[SessionIndex, dict[str, Any]]]:
-        """The rows of :meth:`_matching`, each with the index it is from."""
+        """The rows of :meth:`matching`, each with the index it is from."""
         rows: list[tuple[SessionIndex, dict[str, Any]]] = []
         taken: set[str] = set()
         for index, owner in self._parts:
@@ -37,7 +37,7 @@ class JoinedIndex:
                 taken |= index.names()
         return rows
 
-    def _matching(self, **query: Any) -> list[dict[str, Any]]:
+    def matching(self, **query: Any) -> list[dict[str, Any]]:
         """Stored rows of every folder that ``query`` selects and this list shows."""
         return [row for _, row in self.placed(**query)]
 
@@ -52,7 +52,7 @@ class JoinedIndex:
     ) -> SessionIndexPage:
         """One page over all folders; ``query`` is that of ``SessionIndex.matching``."""
         limit, offset = max(1, int(limit)), max(0, int(offset))
-        rows = self._matching(reach=limit + offset, **query)
+        rows = self.matching(reach=limit + offset, **query)
         return page_of(rows, sort=sort, order=order, limit=limit, offset=offset)
 
     def count(self) -> int:
@@ -66,7 +66,7 @@ class JoinedIndex:
 
     def location_counts(self) -> dict[tuple[str, str], tuple[int, str]]:
         """Listed sessions and latest ``last_active`` per ``(node_id, pwd)``."""
-        return count_locations(self._matching())
+        return count_locations(self.matching())
 
 
 def as_one_index(*parts: tuple[SessionIndex, str | None]) -> SessionIndex | JoinedIndex:

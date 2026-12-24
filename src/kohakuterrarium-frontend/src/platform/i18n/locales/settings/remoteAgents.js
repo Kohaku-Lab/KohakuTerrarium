@@ -36,7 +36,7 @@ export default {
       "Let an agent such as ChatGPT work in folders on this computer: read and change files, run commands.",
     "remote.agents.ask.compare": "The page of the agent must show the same number:",
     "remote.agents.ask.here": "It asks from a program on the computer where that page is open.",
-    "remote.agents.ask.host": "It goes back to {host}.",
+    "remote.agents.ask.host": "It says that it goes back to {host}. Only the number proves it.",
     "remote.agents.ask.means":
       "It can then change files and run commands on this computer. Refuse if you did not just add an agent.",
     "remote.agents.ask.there": "Answer at the computer KT runs on.",
@@ -83,8 +83,8 @@ export default {
     "remote.agents.nothing": "It has not done anything since KT started.",
     "remote.agents.screen": "Use a screen",
     "remote.agents.screen.hint":
-      "It sees a screen and uses mouse and keyboard, in the places chosen under “Computer use”.",
-    "remote.agents.screen.none": "First choose a place under “Computer use” in Settings.",
+      "It sees a screen and uses mouse and keyboard, in the places chosen under “Computer and browser”.",
+    "remote.agents.screen.none": "First choose a place under “Computer and browser” in Settings.",
     "remote.agents.manage": "Manage KT",
     "remote.agents.manage.hint":
       "It sees every session, starts and stops creatures, writes to them and answers their questions.",
@@ -137,7 +137,7 @@ export default {
     "remote.agents.intro": "讓 ChatGPT 這類 agent 在這台電腦的資料夾裡工作：讀寫檔案、執行指令。",
     "remote.agents.ask.compare": "agent 打開的頁面上必須顯示相同的數字：",
     "remote.agents.ask.here": "請求來自打開那個頁面的電腦上的程式。",
-    "remote.agents.ask.host": "允許後會回到 {host}。",
+    "remote.agents.ask.host": "它自稱允許後會回到 {host}，只有數字能證明。",
     "remote.agents.ask.means":
       "允許後，它可以在這台電腦上修改檔案、執行指令。如果你剛才沒有加入 agent，請拒絕。",
     "remote.agents.ask.there": "請到執行 KT 的那台電腦上回答。",
@@ -180,8 +180,8 @@ export default {
     "remote.agents.less": "收起",
     "remote.agents.nothing": "KT 啟動後，它還沒有做過任何事。",
     "remote.agents.screen": "使用螢幕",
-    "remote.agents.screen.hint": "看得到螢幕，也能用滑鼠和鍵盤，在設定的「電腦操作」選的地方。",
-    "remote.agents.screen.none": "要先到設定的「電腦操作」選一個地方。",
+    "remote.agents.screen.hint": "看得到螢幕，也能用滑鼠和鍵盤，在設定的「電腦和瀏覽器」選的地方。",
+    "remote.agents.screen.none": "要先到設定的「電腦和瀏覽器」選一個地方。",
     "remote.agents.manage": "管理 KT",
     "remote.agents.manage.hint":
       "看得到所有工作階段，能啟動和停止生物、傳訊息給它們、回答它們的問題。",
@@ -231,7 +231,7 @@ export default {
     "remote.agents.intro": "让 ChatGPT 这类 agent 在这台电脑的文件夹里工作：读写文件、执行命令。",
     "remote.agents.ask.compare": "agent 打开的页面上必须显示相同的数字：",
     "remote.agents.ask.here": "请求来自打开那个页面的电脑上的程序。",
-    "remote.agents.ask.host": "允许后会回到 {host}。",
+    "remote.agents.ask.host": "它自称允许后会回到 {host}，只有数字能证明。",
     "remote.agents.ask.means":
       "允许后，它可以在这台电脑上修改文件、执行命令。如果你刚才没有加入 agent，请拒绝。",
     "remote.agents.ask.there": "请到运行 KT 的那台电脑上回答。",
@@ -274,8 +274,8 @@ export default {
     "remote.agents.less": "收起",
     "remote.agents.nothing": "KT 启动后，它还没有做过任何事。",
     "remote.agents.screen": "使用屏幕",
-    "remote.agents.screen.hint": "看得到屏幕，也能用鼠标和键盘，在设置的「电脑操作」选的地方。",
-    "remote.agents.screen.none": "要先到设置的「电脑操作」选一个地方。",
+    "remote.agents.screen.hint": "看得到屏幕，也能用鼠标和键盘，在设置的「电脑和浏览器」选的地方。",
+    "remote.agents.screen.none": "要先到设置的「电脑和浏览器」选一个地方。",
     "remote.agents.manage": "管理 KT",
     "remote.agents.manage.hint": "看得到所有会话，能启动和停止生物、给它们发消息、回答它们的问题。",
     "remote.agents.refresh": "改了之后，要在 ChatGPT 或 Claude 里刷新 KT 的工具，它才看得到。",
@@ -329,7 +329,8 @@ export default {
       "ChatGPT のようなエージェントに、このコンピューターのフォルダーで作業させます。ファイルの読み書きとコマンドの実行ができます。",
     "remote.agents.ask.compare": "エージェントが開いたページに同じ数字が出ているはずです:",
     "remote.agents.ask.here": "そのページを開いているコンピューター上のプログラムからの要求です。",
-    "remote.agents.ask.host": "許可すると {host} に戻ります。",
+    "remote.agents.ask.host":
+      "許可すると {host} に戻ると名乗っています。証明になるのは数字だけです。",
     "remote.agents.ask.means":
       "許可すると、このコンピューターでファイルの変更とコマンドの実行ができます。いまエージェントを追加していないなら拒否してください。",
     "remote.agents.ask.there": "KT が動いているコンピューターで答えてください。",
@@ -377,8 +378,8 @@ export default {
     "remote.agents.nothing": "KT の起動後、まだ何もしていません。",
     "remote.agents.screen": "画面を使う",
     "remote.agents.screen.hint":
-      "画面を見て、マウスとキーボードを使います。場所は「コンピューター操作」で選んだものです。",
-    "remote.agents.screen.none": "先に設定の「コンピューター操作」で場所を選んでください。",
+      "画面を見て、マウスとキーボードを使います。場所は「コンピューターとブラウザー」で選んだものです。",
+    "remote.agents.screen.none": "先に設定の「コンピューターとブラウザー」で場所を選んでください。",
     "remote.agents.manage": "KT を管理する",
     "remote.agents.manage.hint":
       "すべてのセッションを見て、クリーチャーを起動・停止し、メッセージを送り、質問に答えます。",
@@ -438,7 +439,7 @@ export default {
       "ChatGPT 같은 에이전트가 이 컴퓨터의 폴더에서 일하게 합니다. 파일을 읽고 고치고 명령을 실행합니다.",
     "remote.agents.ask.compare": "에이전트가 연 페이지에 같은 숫자가 보여야 합니다:",
     "remote.agents.ask.here": "그 페이지가 열려 있는 컴퓨터의 프로그램이 요청했습니다.",
-    "remote.agents.ask.host": "허용하면 {host}(으)로 돌아갑니다.",
+    "remote.agents.ask.host": "허용하면 {host}(으)로 돌아간다고 합니다. 숫자만이 이를 증명합니다.",
     "remote.agents.ask.means":
       "허용하면 이 컴퓨터에서 파일을 고치고 명령을 실행할 수 있습니다. 방금 에이전트를 추가하지 않았다면 거절하세요.",
     "remote.agents.ask.there": "KT가 실행 중인 컴퓨터에서 답하세요.",
@@ -485,8 +486,8 @@ export default {
     "remote.agents.nothing": "KT가 시작된 뒤로 아직 아무것도 하지 않았습니다.",
     "remote.agents.screen": "화면 사용",
     "remote.agents.screen.hint":
-      "화면을 보고 마우스와 키보드를 씁니다. 장소는 ‘컴퓨터 조작’에서 고른 곳입니다.",
-    "remote.agents.screen.none": "먼저 설정의 ‘컴퓨터 조작’에서 장소를 고르세요.",
+      "화면을 보고 마우스와 키보드를 씁니다. 장소는 ‘컴퓨터와 브라우저’에서 고른 곳입니다.",
+    "remote.agents.screen.none": "먼저 설정의 ‘컴퓨터와 브라우저’에서 장소를 고르세요.",
     "remote.agents.manage": "KT 관리",
     "remote.agents.manage.hint":
       "모든 세션을 보고 크리처를 시작하고 멈추며 메시지를 보내고 질문에 답합니다.",
@@ -545,7 +546,8 @@ export default {
     "remote.agents.ask.compare": "Die Seite des Agenten muss dieselbe Zahl zeigen:",
     "remote.agents.ask.here":
       "Die Anfrage kommt von einem Programm auf dem Computer, auf dem diese Seite offen ist.",
-    "remote.agents.ask.host": "Danach geht es zurück zu {host}.",
+    "remote.agents.ask.host":
+      "Nach eigener Angabe geht es danach zurück zu {host}. Nur die Zahl beweist es.",
     "remote.agents.ask.means":
       "Er kann dann auf diesem Computer Dateien ändern und Befehle ausführen. Lehne ab, wenn du nicht gerade einen Agenten hinzufügst.",
     "remote.agents.ask.there": "Antworte an dem Computer, auf dem KT läuft.",
@@ -594,9 +596,9 @@ export default {
     "remote.agents.nothing": "Seit KT läuft, hat er noch nichts getan.",
     "remote.agents.screen": "Einen Bildschirm benutzen",
     "remote.agents.screen.hint":
-      "Er sieht einen Bildschirm und benutzt Maus und Tastatur, an den unter „Computernutzung“ gewählten Orten.",
+      "Er sieht einen Bildschirm und benutzt Maus und Tastatur, an den unter „Computer und Browser“ gewählten Orten.",
     "remote.agents.screen.none":
-      "Wähle zuerst in den Einstellungen unter „Computernutzung“ einen Ort.",
+      "Wähle zuerst in den Einstellungen unter „Computer und Browser“ einen Ort.",
     "remote.agents.manage": "KT verwalten",
     "remote.agents.manage.hint":
       "Er sieht jede Sitzung, startet und stoppt Kreaturen, schreibt ihnen und beantwortet ihre Fragen.",

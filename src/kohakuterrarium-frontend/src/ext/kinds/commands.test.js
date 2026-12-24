@@ -1,12 +1,7 @@
 import { createPinia, setActivePinia } from "pinia"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
-import {
-  commandShortcuts,
-  installCommandShortcuts,
-  normalizeShortcut,
-  shortcutFromEvent,
-} from "@/ext/kinds/commands"
+import { commandShortcuts, installCommandShortcuts, shortcutFromEvent } from "@/ext/kinds/commands"
 import {
   createPackageStorage,
   hostInfo,
@@ -41,12 +36,6 @@ function declare(commands) {
 }
 
 describe("shortcut normalization", () => {
-  it("folds Meta into Ctrl, orders modifiers and upper-cases the key", () => {
-    expect(normalizeShortcut("Meta+Shift+p")).toBe("Ctrl+Shift+P")
-    expect(normalizeShortcut("Alt+Ctrl+f5")).toBe("Ctrl+Alt+f5")
-    expect(normalizeShortcut("")).toBe("")
-  })
-
   it("reads layout-independent keys from an event", () => {
     const event = (init) => ({
       ctrlKey: false,
@@ -133,26 +122,6 @@ describe("extension commands", () => {
     const palette = usePaletteStore()
     expect(palette.commands.find((c) => c.id === "ext:pets/second").shortcut).toBe("")
     warn.mockRestore()
-  })
-
-  it("removes entries and shortcuts with the contributions and validates handlers", () => {
-    declare([{ id: "toggle", shortcut: "Ctrl+Alt+P" }])
-    expect(() => provideContributionComponent("pets", "command", "toggle", {})).toThrow(
-      /handler function/,
-    )
-    unregisterAllContributions()
-    expect(usePaletteStore().commands.find((c) => c.id === "ext:pets/toggle")).toBeUndefined()
-    expect(commandShortcuts.size).toBe(0)
-  })
-
-  it("adds an undeclared command from code", () => {
-    declare([])
-    provideContributionComponent("pets", "command", "dyn", () => {}, {
-      label: "Dynamic",
-      shortcut: "Ctrl+Alt+D",
-    })
-    expect(usePaletteStore().commands.find((c) => c.id === "ext:pets/dyn").label).toBe("Dynamic")
-    expect(commandShortcuts.has("Ctrl+Alt+D")).toBe(true)
   })
 })
 

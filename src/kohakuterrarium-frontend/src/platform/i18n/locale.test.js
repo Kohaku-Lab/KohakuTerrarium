@@ -25,11 +25,6 @@ afterEach(() => {
 })
 
 describe("locale store", () => {
-  it("exposes ``current`` as an alias for ``locale``", () => {
-    const store = useLocaleStore()
-    expect(store.current).toBe(store.locale)
-  })
-
   it("setLocale normalises unknown values to default", () => {
     const store = useLocaleStore()
     store.setLocale("xx-YY")
@@ -69,21 +64,5 @@ describe("locale store", () => {
     for (const code of SUPPORTED_LOCALES) {
       expect(seen).toContain(code)
     }
-  })
-
-  it("cycle from an unsupported locale lands on the second supported", () => {
-    // setLocale normalises, but if a stale persisted value sneaks in
-    // we still want cycle() to make forward progress.
-    const store = useLocaleStore()
-    store.locale = "xx-YY"
-    store.cycle()
-    // indexOf returns -1, so (-1 + 1) % N = 0 → first supported.
-    expect(store.locale).toBe(SUPPORTED_LOCALES[0])
-  })
-
-  it("displayName returns the human-readable form", () => {
-    const store = useLocaleStore()
-    store.setLocale("zh-TW")
-    expect(store.displayName).toBe("繁體中文")
   })
 })

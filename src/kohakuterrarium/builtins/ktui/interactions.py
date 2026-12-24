@@ -1,13 +1,19 @@
 """Approvals and questions from every creature: announced, then answered when asked for.
 
-An interactive event (``confirm``, ``ask_text``, ``selection``, a replyable ``card``) never
-takes the keys by itself; only ktui's own question at the very first start does. It is
-announced by a notice above the input, which keeps the keys and the draft. F2 (or its entry in the board, inline in the active row) opens the announced one
-as a dialog at the input; esc or "Later" closes that again with the agent still waiting. alt+j
-announces the next one. When an item goes away the keys return to the input and the next one
-is only announced. Answers go back to the waiting router as a ``UIReply``; a supersede or the
-event's own timeout removes the item. A text typed for a question is there again when it is
-opened again, and is shown in the conversation when the question goes without it.
+An interactive event (``confirm``, ``ask_text``, ``selection``, a replyable ``card``) is
+announced by a notice above the input, which keeps the keys and the draft. F2 (or its entry in
+the board, inline in the active row) opens the announced one as a dialog at the input; esc or
+"Later" closes that again with the agent still waiting. alt+j announces the next one.
+
+After an answer the oldest one that waits opens by itself, unless a message is begun in the
+input; for a moment it takes no key. So does one that arrives shortly after the answer, unless
+something was pressed since. Nothing else takes the keys by itself but ktui's own
+question at the very first start: when an item goes without an answer from here, the keys
+return to the input and the next one is only announced.
+
+Answers go back to the waiting router as a ``UIReply``; a supersede or the event's own timeout
+removes the item. A text typed for a question is there again when it is opened again, and is
+shown in the conversation when the question goes without it.
 """
 
 import asyncio
@@ -17,11 +23,16 @@ import uuid
 from typing import TYPE_CHECKING, Any
 
 from kohakutui import Event
-from kohakutui.ui import Cell, Node, Text
+from kohakutui.ui import Cell, Component, Node, Text
 
-from kohakuterrarium.builtins.ktui.pending import LATER, SHOW_ALL, Pending, clip_rows
+from kohakuterrarium.builtins.ktui import asked
+from kohakuterrarium.builtins.ktui.asked import LATER, OWN_WORDS, SHOW_ALL
+from kohakuterrarium.builtins.ktui.change import drawn
+from kohakuterrarium.builtins.ktui.pending import Pending, clip_rows
 from kohakuterrarium.builtins.ktui.words import many, say
+from kohakuterrarium.builtins.plugins.permgate.asking import LET_THROUGH
 from kohakuterrarium.modules.output.event import OutputEvent, UIReply
+from kohakuterrarium.modules.output.questions.model import NO
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -32,7 +43,13 @@ logger = get_logger(__name__)
 
 # F2 this soon after the announced item changed by itself was meant for the one before
 SETTLE_SECONDS = 0.5
+# a key this soon after a question opened by itself was meant for the one before
+UNSEEN_SECONDS = 0.3
+# a question that arrives this soon after an answer follows it like one that waited
+FOLLOWS_SECONDS = 2.0
 NOTICE_ROWS = 5
+# of a question its creature goes on without
+GOES_ON_ROWS = 2
 
 
 def away_at(pending: Pending) -> str:
@@ -67,6 +84,17 @@ class Interactions:
         self._notice: Node | None = None
         self._clipped = False
         self._open: tuple[Pending, asyncio.Task] | None = None
+        # its dialog as it is drawn, and the title of that
+        self._dialog: Node | None = None
+        self._head = ""
+        # the one that opened by itself after an answer
+        self._followed: Pending | None = None
+        # when the last answer was given here, None once something was pressed after it, and
+        # whether the Work page showed what it answered
+        self._answered_at: float | None = None
+        self._on_page = False
+        # how many were answered here since the queue was empty
+        self._answered = 0
         self._timers: dict[str, asyncio.TimerHandle] = {}
         # answered here, until it is known which answer counted
         self._sent: dict[str, tuple[Pending, str, dict]] = {}
@@ -81,6 +109,11 @@ class Interactions:
         """How many can be answered now: not those of a machine that is away."""
         return sum(not away_at(p) for p in self.items)
 
+    @property
+    def _standing(self) -> int:
+        """How many a creature stands still for."""
+        return sum(p.waits for p in self.items)
+
     def find(self, item_id: str) -> Pending | None:
         return next((p for p in self.items if p.id == item_id), None)
 
@@ -90,7 +123,7 @@ class Interactions:
         if not event.id or any(p.id == event.id for p in self.items):
             return
         pending = Pending(event, router, view)
-        self.items.append(pending)
+        self._queue(pending)
         pending.hold_call(True)
         if event.timeout_s:
             loop = asyncio.get_running_loop()
@@ -98,11 +131,70 @@ class Interactions:
                 event.timeout_s, self.supersede, pending.id, say("timed out")
             )
         self.app.bell()
-        if self.current is None:
+        first = self.current is None or (
+            pending.waits and not self.current.waits and self._open is None
+        )
+        if first:
             self._announce(pending)
         else:
             self.redraw()
         self.shell.refresh()
+        at = self._answered_at
+        if at is None or isinstance(router, LocalRouter) or self._open is not None:
+            return
+        if not pending.waits:
+            return
+        if time.monotonic() - at < FOLLOWS_SECONDS:
+            self._go_on()
+
+    def pressed(self) -> None:
+        """The user does something else: what arrives from now on is only announced."""
+        self._answered_at = None
+
+    def _queue(self, pending: Pending) -> None:
+        """Those a creature waits with stand before those it goes on without."""
+        at = self._standing if pending.waits else len(self.items)
+        self.items.insert(at, pending)
+
+    def goes_on(self, event_id: str) -> None:
+        """The creature waits no longer for the answer to a question that stays open."""
+        pending = self.find(event_id)
+        if pending is None or pending.spec is None:
+            return
+        pending.spec["wait"] = False
+        self.items.remove(pending)
+        self._queue(pending)
+        if self.current is pending and self._open is None:
+            self._announce(self.items[0])
+        self.redraw()
+        self.shell.refresh()
+
+    def remarked(self, event_id: str, said: list[dict[str, str]]) -> None:
+        """A manager said something to a question, which stays open."""
+        pending = self.find(event_id)
+        if pending is not None and pending.spec is not None:
+            pending.spec["said"] = said
+            self.redraw()
+            self.shell.refresh()
+
+    def hold(
+        self,
+        view: "CreatureView",
+        router: Any,
+        questions: list[OutputEvent],
+        read_at: float | None = None,
+    ) -> None:
+        """All that a creature asks with ``ask``, as it was at ``read_at``."""
+        ids = {event.id for event in questions}
+        for pending in list(self.items):
+            over = pending.view is view and pending.spec and pending.id not in ids
+            if over and (read_at is None or pending.created < read_at):
+                self.supersede(pending.id)
+        for event in questions:
+            self.add(event, router, view)
+            pending = self.find(str(event.id))
+            if pending is not None and (since := event.payload.get("asked_at")):
+                pending.created = time.monotonic() - max(0.0, time.time() - since)
 
     async def ask(
         self,
@@ -148,9 +240,17 @@ class Interactions:
         self._show_unsent(pending)
 
     def answered(self, event_id: str, action_id: str, values: dict) -> None:
-        """A question has its answer; one that was not given here is shown."""
+        """A question has its answer; one that was given elsewhere is shown."""
         sent, *given = self._sent.pop(event_id, (None,))
         pending = self.find(event_id)
+        if pending is not None and values.get(LET_THROUGH):
+            # an answer given here may settle the one after it too
+            following = self._open if pending is self._followed else None
+            self._drop(pending)
+            if following is not None:
+                # once its dialog is closed
+                following[1].add_done_callback(lambda _: self._go_on())
+            return
         shown = pending or sent
         if shown is None or given == [action_id, values]:
             return
@@ -189,6 +289,8 @@ class Interactions:
             timer.cancel()
         if self._open is not None and self._open[0] is pending:
             self._close_dialog()
+        if not self._standing:
+            self._answered = 0
         if self.current is pending:
             following = self.items[index:] or self.items
             self._announce(following[0] if following else None)
@@ -219,32 +321,54 @@ class Interactions:
         pending = self.current
         if pending is None or not self.app.running:
             return
+        self._title()
         if self.shell.chrome.reads(f"ask:{pending.id}"):
             # the Work page shows all of it
             self._clipped = False
             return
         opened = self._open is not None and self._open[0] is pending
         width, rows = self._room(opened)
-        body, hidden = clip_rows(pending.body, width, rows)
-        self._clipped = hidden > 0
-        lines = [Text(body)] if body else []
+        if not (pending.waits or opened):
+            rows = min(rows, GOES_ON_ROWS)
+        said = pending.lines(context=1 if opened else 0)
+        body, hidden = clip_rows("\n".join(text for text, _ in said), width, rows)
+        self._clipped = hidden > 0 or len(said) < len(pending.lines())
+        shown = body.split("\n") if body else []
+        tones = [tone for _, tone in said]
+        lines: list[Component] = [drawn(zip(shown, tones))] if shown else []
         if hidden:
             more = many(hidden, "… {n} more line", "… {n} more lines")
             lines.append(Text(more, tone="muted"))
         lines.append(Text(self._hint(pending, opened), tone="muted"))
-        place = say("{at} of {n}", at=self.items.index(pending) + 1, n=self.count)
         spec = Cell(
             role="system",
             icon="!",
             title=pending.title,
-            detail=" · ".join(
-                p for p in (pending.view.name, place if self.count > 1 else "") if p
-            )
+            detail=" · ".join(p for p in (pending.view.name, self._place(pending)) if p)
             or None,
             tone="attention",
             children=lines,
         )
         self._notice = self.app.live.add(spec, index=0)
+
+    def _place(self, pending: Pending) -> str:
+        """Such as "2 of 3" among those answered since the queue was empty and those that
+        a creature stands still for."""
+        whole = self._answered + self._standing
+        if not pending.waits or whole < 2:
+            return ""
+        at = self._answered + self.items.index(pending) + 1
+        return say("{at} of {n}", at=at, n=whole)
+
+    def _title(self) -> None:
+        """The open dialog says which one of how many it is, also when that changes."""
+        if self._dialog is None or self._open is None:
+            return
+        pending = self._open[0]
+        head = pending.head(self._place(pending))
+        if head != self._head:
+            self._head = head
+            self._dialog.update(**{pending.HEAD[self._dialog.kind]: head})
 
     def _hint(self, pending: Pending, opened: bool) -> str:
         machine = away_at(pending)
@@ -252,6 +376,8 @@ class Interactions:
             said = [say("answer once {machine} is back", machine=machine)]
         else:
             said = [say("answer below") if opened else say("F2 to answer")]
+            if not pending.waits:
+                said.append(say("it goes on without the answer"))
         if self.count > 1 and not opened:
             said.append(say("alt+j the next one"))
         if not machine and (until := pending.deadline()):
@@ -286,8 +412,9 @@ class Interactions:
         else:
             self.open(self.current)
 
-    def open(self, pending: Pending | None) -> None:
-        """Opens ``pending``'s dialog in place of the open one."""
+    def open(self, pending: Pending | None, unseen: float = 0.0) -> None:
+        """Opens ``pending``'s dialog in place of the open one; for ``unseen`` seconds it
+        takes no key."""
         if pending is None or pending not in self.items:
             return
         if away_at(pending):
@@ -295,11 +422,22 @@ class Interactions:
             return
         self._close_dialog()
         self.current = pending
-        task = asyncio.create_task(self._ask(pending))
+        task = asyncio.create_task(self._ask(pending, unseen))
         self._open = (pending, task)
         self._tasks.add(task)
         task.add_done_callback(self._tasks.discard)
         self.redraw()
+
+    def _go_on(self) -> None:
+        """After an answer: opens the oldest one that a creature stands still for, unless a
+        message is begun. The Work page goes on to it if it showed the answered one."""
+        ready = next((p for p in self.items if p.waits and not away_at(p)), None)
+        if ready is None or self.shell.dialogs or self.shell.composing.has_draft:
+            return
+        if self._on_page:
+            self.shell.chrome.choose(f"ask:{ready.id}")
+        self.open(ready, UNSEEN_SECONDS)
+        self._followed = ready
 
     def next(self) -> None:
         """alt+j: announces the item after the current one (an open dialog closes)."""
@@ -318,49 +456,68 @@ class Interactions:
             timer.cancel()
         self._timers.clear()
         self.items.clear()
+        self._answered = 0
         self.current = None
         self.redraw()
 
     def _close_dialog(self) -> None:
         if self._open is not None:
             _, task = self._open
-            self._open = None
+            self._open = self._dialog = self._followed = None
             task.cancel()
 
-    async def _ask(self, pending: Pending) -> None:
+    async def _ask(self, pending: Pending, unseen: float = 0.0) -> None:
         answer: Any = SHOW_ALL
+        spec = pending.spec or {}
+        more = any(map(spec.get, ("show", "ran", "undo")))
+        # a question with nothing to pick and nothing more to read is answered at once
+        pending.in_words = asked.only_words(spec) and not (more or self._clipped)
 
         def typed(event: Event) -> None:
             if "draft" in (event.value or {}):
                 pending.typed = str(event.value["draft"])
 
         def opened(node: Node) -> None:
+            self._dialog = node
+            self._title()
             self.app.on("change", node)(typed)
 
         try:
-            while answer == SHOW_ALL:
-                spec = pending.dialog(self._clipped)
-                answer = await self.shell.dialog(spec, on_open=opened)
+            while answer in (SHOW_ALL, OWN_WORDS):
+                place = self._place(pending)
+                self._head = pending.head(place)
+                shown = pending.dialog(self._clipped or more, place)
+                answer = await self.shell.dialog(shown, opened, unseen)
+                unseen = 0.0
                 if answer == SHOW_ALL:
                     if self.shell.mode == "fullscreen":
                         # read there, answered from there
                         self.shell.chrome.choose(f"ask:{pending.id}")
                         answer = LATER
+                    elif pending.spec is not None:
+                        await self._show_parts(pending, pending.spec)
                     else:
                         self._show_all(pending)
+                elif answer == OWN_WORDS:
+                    pending.in_words = True
         finally:
             self.app.off(typed)
             if self._open is not None and self._open[1] is asyncio.current_task():
-                self._open = None
+                self._open = self._dialog = self._followed = None
         if pending not in self.items:
             return
         if away_at(pending) and answer not in (None, LATER):
             self.app.notify(self._hint(pending, False), "warning")
-            if pending.event.type == "ask_text":
+            if pending.in_words or (
+                pending.event.type == "ask_text" and pending.spec is None
+            ):
                 pending.typed = str(answer)
             answer = LATER
         if answer is None or answer == LATER:
             self.redraw()
+            return
+        if pending.spec is not None:
+            self._answer_asked(pending, str(answer))
             return
 
         match pending.event.type:
@@ -378,9 +535,27 @@ class Interactions:
             case _:
                 self._reply(pending, str(answer), {"action_id": str(answer)})
 
+    def _answer_asked(self, pending: Pending, answer: str) -> None:
+        if pending.in_words:
+            pending.typed = answer
+            self._reply(pending, "submit", {"text": answer})
+            return
+        action_id, values = asked.reply_of(answer)
+        self._reply(pending, action_id, values)
+        if action_id == NO and not pending.waits:
+            text = f"{pending.title} · {pending.answer(action_id, values)}"
+            pending.view.render("notice", text, "muted", None)
+
+    async def _show_parts(self, pending: Pending, spec: dict[str, Any]) -> None:
+        """Writes the question with its files into the conversation on screen."""
+        parts = await asked.whole(spec, pending.view, self.shell)
+        parts += map(Text, asked.said_lines(spec))
+        self.shell.chrome.to_chat()
+        self.shell.focused.view.render("parts_notice", pending.title, parts)
+
     def _show_all(self, pending: Pending) -> None:
         """Writes the whole question into the conversation on screen."""
-        body = pending.body
+        body = "\n".join(text for text, _ in pending.lines())
         if pending.event.type != "card":
             fence = "```"
             while fence in body:
@@ -391,7 +566,15 @@ class Interactions:
         view.render("markdown_notice", pending.title, body, False)
 
     def _reply(self, pending: Pending, action_id: str, values: dict) -> None:
+        self._on_page = self.shell.chrome.reads(f"ask:{pending.id}")
+        self._answered += pending.waits
         self._drop(pending)
+        self._send(pending, action_id, values)
+        if not isinstance(pending.router, LocalRouter):
+            self._answered_at = time.monotonic()
+            self._go_on()
+
+    def _send(self, pending: Pending, action_id: str, values: dict) -> None:
         router = pending.router
         if router is None:
             logger.warning("ktui reply without a router", event_id=pending.id)

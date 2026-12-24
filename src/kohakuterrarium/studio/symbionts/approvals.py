@@ -16,7 +16,7 @@ async def decide(service: Any, caller: Caller, address: str, allow: bool) -> Out
     view, creature = await _find(service, address)
     question, word = creature.question, view.word
     if creature.creature is None:
-        await answer_there(service, caller.name, creature, allow=allow)
+        await answer_there(service, caller.name, question, allow=allow)
     else:
         answer_approval(question, allow, user=caller.name)
     done = "allowed" if allow else "denied"

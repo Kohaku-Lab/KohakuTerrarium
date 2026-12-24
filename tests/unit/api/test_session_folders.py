@@ -383,8 +383,16 @@ class TestLists:
             assert [total for _, total in pages] == [5, 5]
             assert listed(client, ann, "search=marker") == (names, 5)
             assert listed(client, ann, "search=only") == (["only-ann"], 1)
-            # A name that is not listed still opens the session.
-            assert _owners(client, ann, "by-ben", "only-shared") == ["ben", "shared"]
+            # What names no owner opens by its full name; another account's by none.
+            names = ("only-shared", "only-shar", "by-ben", "by-be", "by-tw")
+            assert _owners(client, ann, *names) == ["shared", "", "", "", "two"]
+            for name in ("by-ben", "by-be"):
+                art = client.get(f"/api/sessions/{name}/artifacts/a.png", headers=ann)
+                assert art.status_code == 404
+                gone = client.delete(f"/api/sessions/{name}", headers=ann)
+                assert gone.status_code == 404
+            art = client.get("/api/sessions/by-ann/artifacts/a.png", headers=ann)
+            assert art.status_code == 200
             everything = ["by-ann", "by-ben", "by-two", "only-shared"]
             assert listed(client, _bearer(BOSS)) == (
                 sorted([*everything, "only-boss", "same"]),
@@ -453,13 +461,14 @@ class TestLists:
                 answer = client.get(url, headers=ann)
                 assert answer.status_code == 200, url
                 assert not re.search(r"(of|only)-(ben|boss|shared)", answer.text), url
-            for base in ("/api/sessions", "/api/persistence/saved"):
-                stats = client.get(f"{base}/stats", headers=ann).json()
-                assert stats["count"] == 3
-                usage = client.get(f"{base}/disk-usage", headers=ann).json()
-                assert usage["count"] == 3
-                usage = client.get(f"{base}/disk-usage", headers=_bearer(BOSS)).json()
-                assert usage["count"] == 2
+            # The list of the administrator shows one of two files with the same name.
+            for user, listed, files in ((ANN, 3, 3), (BOSS, 3, 4)):
+                login = _bearer(user)
+                assert client.get(lists[0], headers=login).json()["total"] == listed
+                for base in ("/api/sessions", "/api/persistence/saved"):
+                    for sums, count in (("stats", listed), ("disk-usage", files)):
+                        told = client.get(f"{base}/{sums}", headers=login).json()
+                        assert told["count"] == count, (user, sums)
 
 
 class TestWithoutAccounts:

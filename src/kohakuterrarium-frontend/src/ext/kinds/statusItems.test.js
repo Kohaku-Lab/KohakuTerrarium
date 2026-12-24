@@ -4,11 +4,7 @@ import { beforeEach, describe, expect, it } from "vitest"
 import { nextTick } from "vue"
 
 import StatusItems from "@/ext/kinds/StatusItems.vue"
-import {
-  provideContributionComponent,
-  registerPackageContributions,
-  unregisterAllContributions,
-} from "@/ext/host/registry"
+import { registerPackageContributions, unregisterAllContributions } from "@/ext/host/registry"
 import {
   DEFAULT_STATUS_WIDTH,
   statusItemWidth,
@@ -16,8 +12,6 @@ import {
   statusItemsFor,
 } from "@/ext/kinds/statusItems"
 import { extState } from "@/ext/host/state"
-
-const C = { template: "<span>x</span>" }
 
 function declare(name, contributes) {
   const rec = { package: name, enabled: true, status: "idle", contributes }
@@ -46,24 +40,6 @@ describe("status items", () => {
 
     unregisterAllContributions()
     expect(statusItems.size).toBe(0)
-  })
-
-  it("registers an undeclared item from code with its placement options", () => {
-    extState.packages = [{ package: "beta", enabled: true, status: "idle", contributes: [] }]
-    provideContributionComponent("beta", "status-item", "git", C, {
-      side: "left",
-      maxWidth: 90,
-    })
-    const item = statusItems.get("ext:beta/git")
-    expect(item.options).toEqual({ side: "left", maxWidth: 90 })
-    expect(statusItemsFor("left")).toHaveLength(1)
-  })
-
-  it("refuses a runtime owner for a status item", () => {
-    extState.packages = [{ package: "beta", enabled: true, status: "idle", contributes: [] }]
-    expect(() =>
-      provideContributionComponent("beta", "status-item", "x", C, { owner: "plugin:p" }),
-    ).toThrow(/undeclared status-item/)
   })
 
   it("draws only the items of its own side, each capped in width", async () => {

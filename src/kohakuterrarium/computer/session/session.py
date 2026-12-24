@@ -26,6 +26,7 @@ from kohakuterrarium.computer.places.protocol import (
     SETTING_UP,
     AtWork,
     Desk,
+    Guarded,
     Place,
     Region,
     Screen,
@@ -123,14 +124,17 @@ class ComputerSession:
         self._screen: Screen | None = None
         self._shown: bytes | None = None
         self._stopped_round = -1
+        # what the screen said of itself when the creature was told last
+        self._noted = ""
 
     @property
     def where(self) -> str:
         return self.place.id
 
     def about(self) -> dict[str, Any]:
-        """The window worked in, on a desktop the user works at too."""
-        return {"window": asdict(self.at_work) if self.at_work else None}
+        """The window worked in, on a desktop the user works at too, and slow programs."""
+        window = asdict(self.at_work) if self.at_work else None
+        return {"window": window, "cards": self.cards}
 
     async def glance(self) -> Glance:
         """The window worked in, where there is one; a desktop tells nothing of its fields."""
@@ -162,6 +166,7 @@ class ComputerSession:
             else:
                 part = checked_region(region, screen.size)
             look = await self._look(screen, part, words)
+            self._noted = screen.note
             look.note = " ".join(filter(None, (screen.note, self._news, look.note)))
             return look
 
@@ -198,13 +203,20 @@ class ComputerSession:
             if report.stopped:
                 self._stopped_round = asked_in
             look = await self._look(screen, None, words)
-            look.note = " ".join(filter(None, (self._news, look.note)))
+            new = screen.note if screen.note != self._noted else ""
+            self._noted = screen.note
+            look.note = " ".join(filter(None, (new, self._news, look.note)))
             return Done(report, look)
 
     @property
     def at_work(self) -> AtWork | None:
         """The window worked in last, on a desktop the user works at too."""
         return getattr(self._screen, "at_work", None)
+
+    @property
+    def cards(self) -> list[dict[str, Any]]:
+        """Programs that draw on a slower graphics card than the computer has."""
+        return getattr(self._screen, "cards", [])
 
     async def viewer(self) -> Screen:
         """A second connection to the desk, for the user's panel; starts it if needed."""
@@ -216,7 +228,10 @@ class ComputerSession:
         async with self._opening:
             if self._screen is None:
                 raise ScreenLostError("the computer was shut down")
-            return await self.place.open(self.desk)
+            screen = await self.place.open(self.desk)
+            if isinstance(screen, Guarded):
+                screen.guarded = False
+            return screen
 
     @property
     def running(self) -> bool:
@@ -266,6 +281,8 @@ class ComputerSession:
                         yield screen
                     except ScreenLostError as exc:
                         await self._forget(screen)
+                        if not self.place.features.resets:
+                            raise
                         then = STARTS_AGAIN if has_owner(self.desk) else STARTS_NEW
                         raise ScreenLostError(f"{exc}; {then}") from exc
             finally:
@@ -320,6 +337,8 @@ class ComputerSession:
                 + (f" ({state.detail})" if state.detail else "")
                 + "; it takes a few minutes"
             )
+        if state.status == CAN_SET_UP and state.told_creature:
+            raise PlaceUnavailableError(state.told_creature)
         if state.status == CAN_SET_UP:
             raise PlaceUnavailableError(
                 f"{self.place.id} is not set up yet; the user can do it in the settings"

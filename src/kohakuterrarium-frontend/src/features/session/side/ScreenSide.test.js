@@ -98,6 +98,18 @@ afterEach(() => {
 })
 
 describe("ScreenSide", () => {
+  it("names a program on the slower graphics card, and a seat only the user can open", async () => {
+    open()
+    const cards = [{ program: "krita.exe", card: "Slow", better: "Fast" }]
+    await say(PLACES, state({ cards }), FRAME)
+    expect(part("screen-card").text()).toBe("krita runs on Slow, not on the stronger Fast.")
+    await say(state({ cards: [] }))
+    expect(part("screen-card").exists()).toBe(false)
+    const error = "the second Windows seat is not open; only the user can open it"
+    await say(state({ running: false, error }))
+    expect(wrapper.text()).toContain("Open it in the settings")
+  })
+
   it("shows the screen of the creature it was opened for and starts it once by itself", async () => {
     open({ creature: "bob" })
     expect(socket().path).toBe("/ws/sessions/g1/creatures/bob/screen")

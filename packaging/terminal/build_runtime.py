@@ -66,7 +66,9 @@ def pack(root: Path, out: Path, platform: str) -> Path:
         with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as zf:
             for path in sorted(root.rglob("*")):
                 if path.is_file():
-                    zf.write(path, f"{ARCHIVE_ROOT}/{path.relative_to(root).as_posix()}")
+                    zf.write(
+                        path, f"{ARCHIVE_ROOT}/{path.relative_to(root).as_posix()}"
+                    )
     else:
         with tarfile.open(target, "w:gz") as tar:
             tar.add(root, arcname=ARCHIVE_ROOT)

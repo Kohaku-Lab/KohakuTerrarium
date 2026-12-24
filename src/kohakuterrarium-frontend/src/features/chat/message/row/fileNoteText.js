@@ -1,0 +1,41 @@
+import { awayText, isOpenQuestion } from "@/features/chat/message/fileNote.js"
+import { inPageLanguage } from "@/platform/api/said.js"
+import { refusalReason } from "./refusal.js"
+import { saidOfService } from "./refusedTool.js"
+
+/** The line of a note about the session: what its file lacks, or what happened elsewhere. */
+export function fileNoteText(t, note) {
+  if (note.kind === "away") return awayText(t, note)
+  if (isOpenQuestion(note)) {
+    const cut = t("chat.fileNote.answering", { machine: note.machine })
+    return note.waits ? `${cut} ${t("chat.fileNote.answerWaits")}` : cut
+  }
+  if (note.kind === "goes_on_here") return t("chat.fileNote.goesOnHere", { machine: note.machine })
+  if (note.kind === "went_on") return t("chat.fileNote.wentOn", { session: note.session || "" })
+  if (note.kind === "damaged") {
+    return t(note.from_old ? "chat.fileNote.damagedWithOld" : "chat.fileNote.damaged")
+  }
+  if (note.kind === "cut_off") return t("node.turnCutOff")
+  if (note.kind === "new_conversation") {
+    return t(note.elsewhere ? "chat.fileNote.newElsewhere" : "chat.fileNote.newConversation")
+  }
+  if (note.kind === "picture_left_out") {
+    const named = { service: note.service, count: note.count, agent: note.subagent }
+    const by = note.side ? "Side" : note.subagent ? "By" : ""
+    const left = t(`chat.fileNote.pictureLeftOut${by}`, named)
+    return [left, refusalReason(t, note)].filter(Boolean).join(" ")
+  }
+  if (note.kind === "mcp_missing") {
+    const missing = t("chat.fileNote.mcpMissing", { server: note.server })
+    return [missing, saidOfService(t, note.error) || note.error].join("\n")
+  }
+  if (note.kind === "folder_gone") return t("chat.fileNote.folderGone", { folder: note.folder })
+  if (note.kind === "not_saved") {
+    return t("chat.fileNote.notSaved", { error: inPageLanguage(note, "error") })
+  }
+  const parts = []
+  if (note.entries) parts.push(t("chat.fileNote.entries", { count: note.entries }))
+  if (note.others) parts.push(t("chat.fileNote.others", { count: note.others }))
+  if (note.conversation) parts.push(t("chat.fileNote.conversation"))
+  return [t("chat.fileNote.unreadable"), ...parts.map((part) => `· ${part}`)].join("\n")
+}

@@ -363,7 +363,7 @@ host-loop 檢查，因此仍需 `compact.auto` 才能自動壓縮。兩種情況
 |--------|------|------|------|
 | `gated_tools` | list[str] | `[]` | 需要批准的工具。空清單 = 每個工具；`"*"` 也符合每個工具。 |
 | `allowlist` | list[str] | `[]` | 永遠不需要批准的工具，即使也列在 `gated_tools` 中。 |
-| `skip_unchanging` | bool | `false` | 不詢問不改動任何東西的呼叫（工具類別上的 `changes_nothing`，或單次呼叫的 `only_reads(args)`）：讀取、搜尋、筆記、訊息、只是給你看的內容（`canvas`、`show_card`），以及 `group_channel` 的讀取。寫在 `gated_tools` 裡的工具照樣詢問。 |
+| `skip_unchanging` | bool | `false` | 不詢問不改動任何東西的呼叫（工具類別上的 `changes_nothing`，或單次呼叫的 `only_reads(args)`）：讀取、搜尋、筆記、訊息、只是給你看的內容（`canvas`），以及 `group_channel` 的讀取。寫在 `gated_tools` 裡的工具照樣詢問。 |
 | `timeout_s` | float | null | 等待使用者的秒數；null = 一直等。逾時沒有回應就拒絕。 |
 | `surface` | `modal` / `chat` | `modal` | 批准提示出現的位置。 |
 
@@ -371,12 +371,13 @@ host-loop 檢查，因此仍需 `compact.auto` 才能自動壓縮。兩種情況
 
 `pre_tool_execute` 在設定的 `surface` 上發出可互動的 `confirm` 輸出
 事件，然後等待回覆。內容寫明工具（`tool`）、提問的子代理（`subagent`，生物本身時為空）、執行的資料夾（`cwd`）與每一個
-參數：`detail` 是文字，`args` 是 `{name, value}` 的清單。看不見的字元與控制
+參數：`detail` 是文字，`args` 是 `{name, value}` 的清單；值是物件清單時
+（例如 `multi_edit` 的 `edits`）另有 `items`，每個物件各一份同樣的清單。看不見的字元與控制
 字元會寫成跳脫序列。超過 64 KB 的值會截斷：該項帶有 `truncated: true` 與
 `size`（整個值的位元組數），`detail` 在那個值的最後一行寫明，整份內容的
 `truncated` 也為 true。選項為 `allow_once`、
 `allow_session`（「Always allow」）、`deny` 與 `never_ask`（「Allow everything, never ask again」）。
-`allow_session` 讓整個工作階段不再詢問該工具：其中每隻生物與子代理都算，恢復後也一樣。
+`allow_session` 讓整個工作階段不再詢問該工具：其中每隻生物與子代理都算，恢復後也一樣，它們已經在問的也會放行。
 `never_ask` 讓[整個 KT](../guides/asking-before-changes.md) 不再詢問。其他任何結果（拒絕、取消、
 `timeout_s` 內沒有回應、bus 錯誤）都會拋 `PluginBlockError`，讓 agent
 把它當成普通工具失敗處理。
@@ -499,7 +500,7 @@ plugins:
 
 | 選項 | 預設 | 說明 |
 | --- | --- | --- |
-| `places` | `[]` | 只給這隻生物的地方：`linux.docker`、`linux.wsl`、`linux.direct`、`android`、`windows.background`。空的就用設定裡的。 |
+| `places` | `[]` | 只給這隻生物的地方：`linux.docker`、`linux.wsl`、`linux.direct`、`android`、`windows.background`、`windows.seat`。空的就用設定裡的。 |
 
 slash 指令 `/computer` 列出保留的桌面，`/computer reset` 讓這隻生物的桌面重新開始，
 `/computer delete <id>` 刪除一個。請見[指南](../guides/computer-use.md)。

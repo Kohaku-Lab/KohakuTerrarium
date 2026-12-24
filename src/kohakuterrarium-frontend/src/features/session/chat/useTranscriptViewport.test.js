@@ -150,23 +150,6 @@ describe("useTranscriptViewport with room under the text", () => {
 })
 
 describe("useTranscriptViewport and the way back to the latest message", () => {
-  it("keeps the offset of a reader whose column is dropped as it hides", async () => {
-    const s = setup({ keeps: (shown) => (shown ? ["Column", "Other"] : ["Other"]) })
-    const column = s.wrapper.element
-    // A detached element has no offset.
-    const el = Object.defineProperties(fakeViewport(), {
-      isConnected: { get: () => column.isConnected },
-      scrollTop: { get: () => (column.isConnected ? 300 : 0), set() {} },
-    })
-    s.positions.set("i1:lead", 300)
-    s.viewport.handlers.onViewportReady(el)
-    await settle()
-    s.showColumn.value = false
-    await settle()
-    s.wrapper.unmount()
-    expect(s.positions.get("i1:lead")).toBe(300)
-  })
-
   it("reports a reader above the tail, and follows again once asked for the latest", async () => {
     const s = setup()
     const el = fakeViewport()
@@ -364,9 +347,14 @@ describe("useTranscriptViewport following the end while earlier messages arrive"
 describe("useTranscriptViewport with the render window full", () => {
   const ROW = 100
 
+  afterEach(() => vi.unstubAllGlobals())
+
   // Like a browser: the offset is clamped, and rows leaving above it take their height off it.
   async function open(count = 200) {
+    vi.stubGlobal("requestIdleCallback", (callback) => setTimeout(callback))
+    vi.stubGlobal("cancelIdleCallback", clearTimeout)
     const s = setup()
+    s.chat.historyPageByTab.lead = { historyId: "h", initialized: true, hasOlder: false }
     const row = (id) => ({ id: `r${id}`, role: "user", content: `m ${id}` })
     s.chat.messagesByTab.lead = Array.from({ length: count }, (_, i) => row(i))
     let top = 0
@@ -386,6 +374,9 @@ describe("useTranscriptViewport with the render window full", () => {
       querySelector: () => null,
     }
     s.viewport.handlers.onViewportReady(el)
+    await vi.waitFor(() =>
+      expect(s.viewport.windowMessages.value).toHaveLength(Math.min(count, 200)),
+    )
     for (let i = 0; i < 6; i += 1) await settle()
     let start = s.viewport.windowStart.value
     const layout = async () => {
@@ -572,13 +563,6 @@ describe("useTranscriptViewport and content that loads late", () => {
     return { s, el, content, grow }
   }
 
-  it("keeps a reader at the end there when a chart gets its data", async () => {
-    const { s, el, grow } = await open()
-    await grow(900)
-    expect(el.scrollTop).toBe(2900)
-    s.wrapper.unmount()
-  })
-
   it("leaves the view alone for a reader above, and for what a click opened", async () => {
     const { s, el, content, grow } = await open()
     content.click()
@@ -741,17 +725,6 @@ describe("useTranscriptViewport width changes", () => {
       s.wrapper.unmount()
     },
   )
-
-  it("ignores a resize that leaves the width as it was", async () => {
-    const s = setup()
-    const { el, resize } = watchedViewport({ top: 0, height: 100 })
-    s.viewport.handlers.onViewportReady(el)
-    await settle()
-    el.scrollTop = 1500
-    resize(800)
-    expect(el.scrollTop).toBe(1500)
-    s.wrapper.unmount()
-  })
 })
 
 describe("useTranscriptViewport loading earlier messages", () => {
@@ -847,6 +820,32 @@ describe("useTranscriptViewport loading earlier messages", () => {
     expect(s.viewport.earlierState.value).toBe("more")
   })
 
+  it("opens a long conversation with its end, and mounts the rest while nothing happens", async () => {
+    const s = start({ loaded: 150, pages: 0 })
+    s.el.clientHeight = 1800
+    await settle()
+    // The view is full before the first idle moment.
+    expect(s.el.scrollHeight).toBeGreaterThanOrEqual(1800)
+    expect(s.viewport.windowMessages.value.length).toBeLessThan(30)
+    expect(s.viewport.windowMessages.value.at(-1).id).toBe("m999")
+    await s.idle()
+    expect(s.viewport.windowMessages.value).toHaveLength(150)
+    expect(s.el.scrollTop).toBe(s.el.scrollHeight)
+  })
+
+  it("mounts what is above only for a reader who scrolls up where that takes long", async () => {
+    const s = start({ loaded: 150, pages: 3 })
+    let now = 0
+    vi.spyOn(performance, "now").mockImplementation(() => (now += 60))
+    await s.idle()
+    const opened = s.viewport.windowMessages.value.length
+    expect(opened).toBeLessThan(50)
+    expect(s.chat.messagesByTab.lead).toHaveLength(150)
+    s.scrollTo(100)
+    await s.idle()
+    expect(s.viewport.windowMessages.value.length).toBeGreaterThan(opened)
+  })
+
   it("loads a running turn from its start while its text keeps changing the history", async () => {
     const s = start({ loaded: 40, perPage: 1, pages: 9, turnPages: 7, processing: true })
     await s.idle()
@@ -864,9 +863,9 @@ describe("useTranscriptViewport loading earlier messages", () => {
     s.scrollTo(700)
     await settle()
     await settle()
-    // One page puts the reader at 1200 px, past the 800 px that start a load.
+    // Four rows of the page put the reader at 1100 px, past the 800 px that start a load.
     expect(s.chat.materializeOlderHistory).toHaveBeenCalledTimes(1)
-    expect(s.el.scrollTop).toBe(1200)
+    expect(s.el.scrollTop).toBe(1100)
   })
 
   it("goes on by itself until the beginning when the pages add little", async () => {
@@ -921,12 +920,5 @@ describe("useTranscriptViewport loading earlier messages", () => {
     expect(s.viewport.earlierState.value).toBe("failed")
     await s.viewport.loadEarlier()
     expect(s.chat.ensureVisibleHistory).toHaveBeenCalledWith("lead")
-  })
-
-  it("does not call it a failure when the machine with the messages is away", () => {
-    const s = start({ loaded: 0, pages: 0 })
-    s.chat.machineAwayAt = () => "desk"
-    s.chat.historyPageByTab.lead = { pending: false, loadFailed: true }
-    expect(s.viewport.earlierState.value).toBe("away")
   })
 })

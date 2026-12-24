@@ -60,6 +60,17 @@ class JsonReadTool(BaseTool):
     """Read and query JSON files with path expressions."""
 
     needs_context = True
+    parameters = {
+        "type": "object",
+        "properties": {
+            "path": {"type": "string", "description": "The JSON file"},
+            "query": {
+                "type": "string",
+                "description": "Where to look, such as users[0].name (default: all)",
+            },
+        },
+        "required": ["path"],
+    }
 
     @property
     def tool_name(self) -> str:
@@ -67,7 +78,7 @@ class JsonReadTool(BaseTool):
 
     @property
     def description(self) -> str:
-        return "Read and query JSON files"
+        return "Read one place of a JSON file. Use it when the whole file is too much."
 
     @property
     def execution_mode(self) -> ExecutionMode:

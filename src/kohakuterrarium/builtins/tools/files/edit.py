@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.builtins.tools.files.binary import is_not_text
-from kohakuterrarium.builtins.tools.files.missing import file_not_found
+from kohakuterrarium.builtins.tools.files.missing import file_not_found, not_allowed
 from kohakuterrarium.builtins.tools.files.packaged import package_note
 from kohakuterrarium.builtins.tools.registry import register_builtin
 from kohakuterrarium.modules.tool.base import (
@@ -348,7 +348,7 @@ class EditTool(BaseTool):
             )
 
         except PermissionError:
-            return ToolResult(error=f"Permission denied: {path}")
+            return ToolResult(error=not_allowed(path))
         except Exception as e:
             logger.error("Edit (search/replace) failed", error=str(e))
             return ToolResult(error=str(e))
@@ -432,7 +432,7 @@ class EditTool(BaseTool):
             )
 
         except PermissionError:
-            return ToolResult(error=f"Permission denied: {path}")
+            return ToolResult(error=not_allowed(path))
         except Exception as e:
             logger.error("Edit failed", error=str(e))
             return ToolResult(error=str(e))

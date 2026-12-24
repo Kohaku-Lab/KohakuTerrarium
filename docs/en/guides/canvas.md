@@ -75,11 +75,13 @@ The line at the top of the canvas holds:
 | **Open by itself** | [Shows the pearl on a tab of its own](#open-one-by-itself). |
 | **More** → **Delete** | [Deletes the pearl](#delete-one) with all its versions. |
 
-A page cannot reach the internet on its own, your files or the rest of KT. A creature whose page asks for a
-file is told so when it makes the page. A page loads scripts, styles and
-fonts from a [list of known hosts](chat-widgets.md#sandbox-and-network). What you do in it can reach the
-creature as a message, only after you click in the page. The chat then has a line with the name of the page
-and of the message; click it to see what was sent.
+A page cannot reach the internet on its own or the rest of KT. Of your files it shows only pictures from the
+creature's working folder that it names itself, read while the session runs; a download takes them along.
+When a page asks for something that will not load, the creature is told so as it makes the page. Links ask
+you before they open. What a page stores, such as a high score or a list, is kept with it. A page loads
+scripts, styles and fonts from a [list of known hosts](chat-widgets.md#sandbox-and-network). What you do in
+it can reach the creature as a message, only after you click in the page. The chat then has a line with the
+name of the page and of the message; click it to see what was sent.
 
 When a page does not work, a line above it says so; click it for the errors. You need not copy them: the
 creature reads them with your next message.

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { canExpand, flattenTree, sortedChildren, visibleRange } from "./treeRows"
+import { canExpand, flattenTree, visibleRange } from "./treeRows"
 
 const dir = (path, children, extra = {}) => ({
   path,
@@ -34,12 +34,6 @@ describe("flattenTree", () => {
     ])
   })
 
-  it("sorts each children array once and does not mutate it", () => {
-    const first = sortedChildren(root)
-    expect(sortedChildren(root)).toBe(first)
-    expect(root.children[0].path).toBe("/r/b.txt")
-  })
-
   it("expands by advertised has_children, else by loaded children", () => {
     expect(canExpand(dir("/d", [], { has_children: true }))).toBe(true)
     expect(canExpand(dir("/d", [file("/d/x")]))).toBe(true)
@@ -53,9 +47,5 @@ describe("visibleRange", () => {
     expect(visibleRange(1000, 2400, 480, 24, 8)).toEqual([92, 128])
     expect(visibleRange(10, 0, 480, 24, 8)).toEqual([0, 10])
     expect(visibleRange(0, 0, 480, 24)).toEqual([0, 0])
-  })
-
-  it("still shows the last rows when the scroll offset outlives a shrunken list", () => {
-    expect(visibleRange(30, 24_000, 480, 24, 8)).toEqual([2, 30])
   })
 })

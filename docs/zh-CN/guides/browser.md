@@ -231,7 +231,7 @@ ref 只对模型最后一次看到的页面有效。每次批量操作前，会�
 
 ### 启动顺序
 
-设置了 `executable_path` 时只尝试那一个浏览器；设置了 `channel` 时只尝试那个 channel。两者都没设时，插件依次尝试 Playwright 自带的 Chromium、已安装的 Google Chrome、Microsoft Edge。没有主机资源的生物（见下文「多用户主机」）只尝试自带的 Chromium。页面始终使用固定视口，设备缩放比例为 1。
+设置了 `executable_path` 时只尝试那一个浏览器；设置了 `channel` 时只尝试那个 channel。两者都没设时，插件依次尝试 KohakuTerrarium 下载的 Chromium、Playwright 自带的 Chromium、已安装的 Google Chrome、Microsoft Edge。这只用在生物自己的浏览器；共用的浏览器由设置里的**使用的浏览器**决定。没有主机资源的生物（见下文「多用户主机」）只尝试自带的 Chromium。页面始终使用固定视口，设备缩放比例为 1。
 
 ## 网络策略
 
@@ -390,7 +390,7 @@ async def summarize_page(url: str, context) -> str:
 - 每个动作之后，会话会等待页面安静下来（150 毫秒内没有 DOM 变化，最多等 2 秒）。它看不到尚未触发的定时器：页面稍后才更新时，加一个 `wait`，等你期待的文字出现。
 - **只有原生工具调用才能把截图送到模型。** 在文本工具格式（`bracket`、`xml`）下，工具结果以文本形式传回，所以模型只拿到截图的文字行（截了什么、存在哪里），看不到图片。需要截图时请使用 `tool_format: native`，或者用 `path` 把截图存下来。
 - 密钥一步设置，只有 `input` 和 `change` 事件，没有按键事件，所以需要按键事件的输入框无法接收密钥。密钥只会输入到 `input` 和 `textarea`，不会输入到富文本编辑器。
-- 每只生物一个浏览器；它上面的调用一次执行一个。
+- 一只生物和它的子代理的调用一次执行一个。共用浏览器的生物可以同时工作，各用自己的标签页。
 - 只支持经由 Playwright 驱动的 Chromium。
 - 下载上限约束的是会话保留的文件。超过上限的文件会先被完整下载再删除，所以它们不约束下载进行中的磁盘占用和流量；Chromium 自己的临时下载文件、profile 和缓存也不在上限之内。
 - 网络隔离靠的是过滤代理、DNS 固定（每个连接都连到经过检查的那个地址）和 Chromium 的启动参数。Chromium 以运行生物的用户身份作为普通进程运行，没有操作系统级的进程、文件系统或网络隔离。
@@ -408,7 +408,7 @@ kt run examples/agent-apps/web_tester --llm <model>
 
 ## 疑难排解
 
-- **"the browser tools need Playwright" 或 "no usable Chromium was found"。** 按下**设置 > 电脑和浏览器**里的按钮，或者用 `executable_path` 或 `channel` 指向一个已安装的 Chromium 系浏览器。
+- **"there is no browser here that can be used" 或 "no usable browser was found"。** 按下**设置 > 电脑和浏览器**里的按钮，或者用 `executable_path` 或 `channel` 指向一个已安装的 Chromium 系浏览器。
 - **"the user is signing in to websites in the browser right now"。** **开窗口登录**打开的窗口还开着。关掉它，或在页面上按**好了**。
 - **"a browser window with the kept logins is still open on this computer"。** 先关掉那个窗口；两个浏览器用同一份 profile 会损坏它。
 - **"the browser needs the Proactor event loop on Windows"。** Playwright 以子进程方式启动它的驱动，而只有 Proactor 事件循环支持子进程。进程里有东西换成了 selector 循环：最常见的是带 `--reload` 启动的服务器（在 Windows 上，uvicorn 会让重载后的应用跑在 selector 循环上），或者设置了 `WindowsSelectorEventLoopPolicy` 的代码。去掉 `--reload` 启动服务器，或移除那个 policy。

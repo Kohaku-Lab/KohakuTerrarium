@@ -215,6 +215,7 @@ plugins:
 
 應用的樣式請用介面的變數：`--kt-bg`、`--kt-fg`、`--kt-muted`、`--kt-card`、`--kt-border`、`--kt-accent`（配白字的按鈕）、
 `--kt-accent-text`（強調色的文字）、`--kt-font`、`--kt-mono`。
+核取方塊、輸入欄與捲軸會配合頁面自己畫的底色：淺色底就用淺色，深色主題下也一樣。頁面自己設定 `color-scheme` 時由頁面決定。
 
 工具沒有在等的訊息，會以一般的 `widget_event` 觸發送到生物那裡，並標為不可信的內容。使用 `wait_for` 時，工具呼叫會直接
 返回第一則符合的訊息，或應用在等待期間發生的腳本錯誤。
@@ -226,6 +227,11 @@ plugins:
 
 - 框架是 `sandbox="allow-scripts allow-forms"`，來源不透明：沒有 cookie、沒有介面的儲存空間、碰不到外層頁面，也不能帶著
   憑證呼叫 API。
+- 頁面裡的 `localStorage` 是替代品：最多 48 KB，和 `kt.state` 一樣跟著頁面保留；`sessionStorage` 只到頁面重新載入為止。
+  連到網路的連結與 `window.open` 會經過 `kt.openLink`；`navigator.clipboard.writeText` 在點擊之後可用。`alert`、`confirm`
+  和 `prompt` 不會顯示任何東西。
+- `<img src="photos/lake.png">` 會顯示生物工作資料夾裡的圖片，條件是檔名出現在頁面或它的 `data` 裡。頁面只拿到那張圖片，
+  不能讀取或列出檔案。
 - Content-Security-Policy 放在應用自己的標記之前。`connect-src` 永遠是 `'none'`：應用不能 fetch、不能打開 WebSocket，也
   不能送 beacon。應用自己宣告的政策只能讓它更嚴格。
 - `allowed_hosts` 開放從列出的主機載入腳本、樣式、字型與圖片。預設集有 `common`（jsDelivr、cdnjs、unpkg、esm.sh、

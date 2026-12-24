@@ -9,6 +9,7 @@ from typing import Any
 from kohakuterrarium.errors import WorkspaceFileError
 from kohakuterrarium.laboratory.delivery.pace import Pace
 from kohakuterrarium.terrarium.service.node.stream import NodeStream
+from kohakuterrarium.utils.async_utils import end_tasks
 
 # ``ask(offset, size)`` reads one piece of a file.
 Ask = Callable[[int, int], Awaitable[dict[str, Any]]]
@@ -49,8 +50,7 @@ async def pieces_in_order(
         left = [asking]
         while not asked.empty():
             left.append(asked.get_nowait())
-            left[-1].cancel()
-        await asyncio.gather(*left, return_exceptions=True)
+        await end_tasks(*left)
 
 
 def _paced(ask: Ask, offset: int, size: int, pace: Pace) -> asyncio.Task:
@@ -92,9 +92,7 @@ async def send_in_pieces(
             await sending
         return await reading
     finally:
-        sending.cancel()
-        reading.cancel()
-        await asyncio.gather(sending, reading, return_exceptions=True)
+        await end_tasks(sending, reading)
         for size, _ in on_the_way:
             pace.give_back(size)
 

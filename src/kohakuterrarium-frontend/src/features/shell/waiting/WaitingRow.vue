@@ -1,6 +1,6 @@
 <template>
   <button type="button" class="kt-v2-line w-full min-h-14 flex items-center gap-3 px-4 py-2 border-x-0 border-t-0 border-b text-left active:bg-warm-200/60 dark:active:bg-warm-800" :data-test="`waiting-row-${item.key}`">
-    <span class="i-carbon-warning-alt kt-text-title text-amber shrink-0" />
+    <span class="kt-text-title shrink-0" :class="isPatient(item) ? 'i-carbon-help text-warm-500' : 'i-carbon-warning-alt text-amber'" />
     <span class="flex-1 min-w-0">
       <span class="block kt-text-emphasis leading-[21px] text-warm-800 dark:text-warm-100"><PromptTitle :item="item" wrap /></span>
       <span v-if="line" class="block truncate kt-text-body leading-[18px] text-warm-600 dark:text-warm-400" :class="ask?.tool ? 'font-mono !kt-text-body' : ''">{{ line }}</span>
@@ -15,7 +15,7 @@ import { computed } from "vue"
 
 import PromptTitle from "@/features/shell/waiting/PromptTitle.vue"
 import { askOf } from "@/features/shell/waiting/approval"
-import { openCount } from "@/features/shell/waiting/model"
+import { isPatient, openCount } from "@/features/shell/waiting/model"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /** One waiting question as a row: who asks for what, and the start of it, or its session when only who waits is known; "+2" says how many more the same creature asks. */

@@ -343,8 +343,9 @@ options，以及停用後再啟用外掛。它只認得這個行程啟動的瀏�
 ### 啟動
 
 設了 `executable_path` 時只會試那一個瀏覽器；設了 `channel` 時只試那個 channel。
-兩者都沒設時，外掛依序嘗試 Playwright 內附的 Chromium、已安裝的 Google Chrome、
-Microsoft Edge。沒有主機資源的生物（見[多使用者主機](#多使用者主機)）只試內附的
+兩者都沒設時，外掛依序嘗試 KohakuTerrarium 下載的 Chromium、Playwright 內附的 Chromium、
+已安裝的 Google Chrome、Microsoft Edge。這只用在生物自己的瀏覽器；共用的瀏覽器由設定裡的
+**使用的瀏覽器** 決定。沒有主機資源的生物（見[多使用者主機](#多使用者主機)）只試內附的
 Chromium。頁面一律使用固定的 viewport，device scale factor 為 1。
 
 ## 網路政策
@@ -638,7 +639,7 @@ async def summarize_page(url: str, context) -> str:
   存下來。
 - 密鑰一步設定，只有 `input` 與 `change` 事件、沒有按鍵事件，所以需要按鍵事件的
   欄位無法接收密鑰。密鑰只會輸入到 `input` 與 `textarea`，不會輸入到富文字編輯器。
-- 每隻生物一個瀏覽器；它的呼叫一次只跑一個。
+- 一隻生物和它的子代理的呼叫一次只跑一個。共用瀏覽器的生物可以同時工作，各用自己的分頁。
 - 只支援 Chromium，透過 Playwright。
 - 下載上限約束的是工作階段保留的檔案。超過上限的檔案會先完整下載再刪除，所以它們
   不約束下載進行中的磁碟用量與流量；Chromium 自己的暫存下載檔、設定檔與快取也不在
@@ -668,7 +669,7 @@ kt run examples/agent-apps/web_tester --llm <model>
 
 ## 疑難排解
 
-- **「the browser tools need Playwright」或「no usable Chromium was found」。** 按下**設定 >
+- **「there is no browser here that can be used」或「no usable browser was found」。** 按下**設定 >
   電腦和瀏覽器**裡的按鈕，或把 `executable_path` 或 `channel` 指向已安裝的 Chromium 系瀏覽器。
 - **「the user is signing in to websites in the browser right now」。** **開視窗登入**打開的視窗
   還開著。關掉它，或在頁面上按**好了**。

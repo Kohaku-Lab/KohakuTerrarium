@@ -1,6 +1,6 @@
 <template>
   <section :data-provider="group.name">
-    <header class="mb-1.5 px-1 flex items-center gap-2 min-h-7">
+    <header class="mb-1.5 flex items-center gap-2 min-h-7">
       <h4 class="kt-text-body font-medium text-warm-800 dark:text-warm-100 [overflow-wrap:anywhere]">{{ group.label }}</h4>
       <span class="flex-1 kt-text-micro text-warm-500 tabular-nums">{{ group.models.length || "" }}</span>
       <button v-if="group.listed && group.models.length" type="button" class="btn-icon !w-7 !h-7" :title="t('settings.models.add')" :aria-label="t('settings.models.add')" data-provider-add @click="emit('add', group.name)"><span class="i-carbon-add" /></button>

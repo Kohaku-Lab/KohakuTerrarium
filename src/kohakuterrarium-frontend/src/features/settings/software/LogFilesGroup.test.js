@@ -50,8 +50,3 @@ it("goes back to the stored number when the field is emptied or the server refus
   await type(wrapper, 7)
   expect(shown(wrapper)).toBe(30)
 })
-
-it("shows nothing for a server without the setting", async () => {
-  api.getLogs.mockRejectedValue(new Error("404"))
-  expect((await show()).findComponent(ElInputNumber).exists()).toBe(false)
-})

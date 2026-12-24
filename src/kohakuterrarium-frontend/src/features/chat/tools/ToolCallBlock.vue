@@ -1,7 +1,7 @@
 <template>
   <div class="rounded-lg overflow-hidden min-w-0" :class="tc.kind === 'subagent' ? 'border border-taaffeite/25 dark:border-taaffeite/30' : 'border border-sapphire/20 dark:border-sapphire/25'">
     <!-- Header -->
-    <div role="button" tabindex="0" :aria-expanded="expanded" :aria-label="`${t(tc.kind === 'subagent' ? 'chat.call.subagent' : 'chat.call.tool')} ${name}`" class="flex items-center gap-2 kt-text-caption px-3 py-1 min-h-8 cursor-pointer select-none min-w-0" :class="tc.kind === 'subagent' ? 'bg-taaffeite/8 dark:bg-taaffeite/12' : 'bg-sapphire/8 dark:bg-sapphire/12'" @click="$emit('toggle')" @keydown.enter="$emit('toggle')" @keydown.space.prevent="$emit('toggle')">
+    <div role="button" tabindex="0" :aria-expanded="expanded" :aria-label="`${t(tc.kind === 'subagent' ? 'chat.call.subagent' : 'chat.call.tool')} ${name}`" class="kt-tap flex items-center gap-2 kt-text-caption px-3 py-1 min-h-8 cursor-pointer select-none min-w-0" :class="tc.kind === 'subagent' ? 'bg-taaffeite/8 dark:bg-taaffeite/12' : 'bg-sapphire/8 dark:bg-sapphire/12'" @click="$emit('toggle')" @keydown.enter="$emit('toggle')" @keydown.space.prevent="$emit('toggle')">
       <span :class="statusIcon.class">{{ statusIcon.icon }}</span>
       <span class="font-semibold font-mono truncate min-w-0" :class="tc.kind === 'subagent' ? 'text-taaffeite dark:text-taaffeite-light' : 'text-iolite dark:text-iolite-light'">
         {{ tc.kind === "subagent" ? `[sub] ${name}` : name }}
@@ -79,6 +79,7 @@
           <SubagentConversationPanel v-if="convOpen" class="m-2" :session-id="conversationSessionId" :parent="messageTab || chat.activeTab || ''" :job-id="tc.jobId || ''" :name="tc.name" :run="tc.run" :status="away ? 'away' : tc.status" :away="awayAt" :depth="depth" :live="conversationLive" />
         </div>
       </template>
+      <RefusedRow v-else-if="refusedCall" :message="refusedCall" :tool="tc.name" class="bg-sapphire/4 dark:bg-sapphire/6 text-warm-600 dark:text-warm-300" />
       <!-- A UI extension owning this tool renders its body. -->
       <component :is="toolRenderer.component" v-else-if="toolRenderer" :call="tc" />
       <template v-else>
@@ -138,7 +139,8 @@ import { builtinToolBody } from "./bodies/builtinToolBodies.js"
 import { isMediaPinned } from "./pinnedMedia.js"
 import { toolName } from "./chatToolGrouping.js"
 import { plainEnd } from "./callEnd.js"
-import { saidInResult } from "@/features/chat/message/row/refusal.js"
+import RefusedRow from "@/features/chat/message/row/RefusedRow.vue"
+import { refusalInResult, refusalTitle, saidInResult } from "@/features/chat/message/row/refusal.js"
 import { toolArgPieces } from "./toolArgs.js"
 import { dragToolImageOut } from "./toolImageDrag.js"
 import { MediaImage } from "@/features/chat/markdown/MediaPreview.js"
@@ -275,7 +277,7 @@ watch(
 )
 
 // The call stands still until the user answers what it asks.
-const asks = computed(() => (chat.messagesByTab?.[unref(messageTab) || chat.activeTab] || []).some((message) => holdsTurn(message) && (message.payload?.tool || "ask_user") === name.value))
+const asks = computed(() => (chat.messagesByTab?.[unref(messageTab) || chat.activeTab] || []).some((message) => holdsTurn(message) && (message.payload?.tool || "ask") === name.value))
 
 // Offer the background to running direct tasks after 1 second. We
 // re-read elapsed.value so this computed is invalidated whenever the
@@ -296,9 +298,13 @@ const ended = computed(() => {
 
 const refusedChild = computed(() => (props.tc.kind === "subagent" && props.tc.status === "error" ? saidInResult(t, props.tc.result) : ""))
 
+/** A tool call that a service or a server refused: `{refusal, rest}`. */
+const refusedCall = computed(() => (props.tc.kind !== "subagent" && props.tc.status === "error" ? refusalInResult(props.tc.result) : null))
+
 /** Why the call failed, in its first line; the opened row says it whole. */
 const failure = computed(() => {
   if (refusedChild.value || props.tc.status !== "error" || ended.value || props.expanded || typeof props.tc.result !== "string") return ""
+  if (refusedCall.value) return refusalTitle(t, refusedCall.value.refusal)
   return props.tc.result
     .trim()
     .replace(/^ERROR: /, "")

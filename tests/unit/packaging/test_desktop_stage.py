@@ -182,6 +182,25 @@ def test_pruning_drops_test_suites_and_caches_but_keeps_the_library(stage, tmp_p
         assert not (lib / "asyncio" / "__pycache__").exists()
 
 
+@pytest.mark.skipif(os.name == "nt", reason="the Python of Windows has no links")
+def test_an_app_ships_the_interpreter_once(stage, tmp_path):
+    """An installer stores a link as a copy of the whole file."""
+    for folder, real, links in (
+        ("bin", "python3.13", ("python", "python3")),
+        ("lib", "libpython3.13.so.1.0", ("libpython3.13.so",)),
+    ):
+        (tmp_path / folder).mkdir()
+        (tmp_path / folder / real).write_text(real, encoding="utf-8")
+        for link in links:
+            (tmp_path / folder / link).symlink_to(real)
+
+    stage.prune_python(tmp_path)
+
+    assert (tmp_path / "bin" / "python3").read_text(encoding="utf-8") == "python3.13"
+    left = {path.name for path in tmp_path.rglob("*") if path.is_file()}
+    assert left == {"python3", "libpython3.13.so.1.0"}
+
+
 def test_python_writes_nothing_into_a_tree_with_its_bytecode(stage, tmp_path):
     """A file written into the signed macOS app would break its signature."""
     module = tmp_path / "package" / "module.py"
@@ -270,10 +289,14 @@ def test_release_staging_copies_archives_and_refuses_an_empty_directory(
     (source / "kohakuterrarium-2.3.0-win-x64-py3.13.tar.zst").write_bytes(b"tree")
     (source / "notes.txt").write_text("ignored", encoding="utf-8")
 
-    copied = stage.stage_release(source, tmp_path / "stage" / "bundled-release")
+    staged = tmp_path / "stage" / "bundled-release"
+    copied = stage.stage_release(source, staged, "3.13")
 
     assert [path.name for path in copied] == [
         "kohakuterrarium-2.3.0-win-x64-py3.13.tar.zst"
     ]
     with pytest.raises(FileNotFoundError):
-        stage.stage_release(tmp_path / "nothing", tmp_path / "stage2")
+        stage.stage_release(tmp_path / "nothing", tmp_path / "stage2", "3.13")
+    # a release for another Python than the one the app brings would not start
+    with pytest.raises(FileNotFoundError):
+        stage.stage_release(source, tmp_path / "stage3", "3.14")

@@ -8,6 +8,10 @@ from typing import Any
 from kohakuterrarium.core.turn import ReplyCapture
 from kohakuterrarium.errors import InvalidRequestError, NotFoundError
 from kohakuterrarium.modules.output.event import ACTION_TIMEOUT, UIReply
+from kohakuterrarium.modules.output.questions.model import (
+    is_proposal,
+    split_version_id,
+)
 from kohakuterrarium.terrarium.tools.deliver import deliver_direct
 
 _YES_NO = ({"id": "confirm", "label": "Yes"}, {"id": "cancel", "label": "No"})
@@ -25,10 +29,26 @@ class Question:
     detail: str = ""
     # Ids and labels to choose from; empty when any words are an answer.
     choices: tuple[dict[str, Any], ...] = field(default=())
+    # Whether words of one's own are an answer beside the choices.
+    own_words: bool = False
+    # Whether its creature stands still for the answer.
+    waits: bool = True
+    # Whether only the user decides it; words of others are kept as remarks on it.
+    for_user: bool = False
+
+    def is_called(self, name: str) -> bool:
+        """Whether ``name`` is its id, or the id all versions of it share."""
+        return name in (self.id, *(split_version_id(self.id) or ())[:1])
 
     @property
     def is_approval(self) -> bool:
         return bool(self.tool)
+
+
+def waits_with(question: Question) -> dict[str, Any]:
+    """What a sender is told of the question that keeps their words waiting."""
+    row = {"id": question.id, "text": question.text}
+    return {**row, "for_user": True} if question.for_user else row
 
 
 def send_direct(
@@ -67,13 +87,42 @@ def question_of(creature: Any) -> Question | None:
         tool=ask.get("tool") or "",
         detail=str(spec.get("detail") or "") if ask.get("tool") else "",
         choices=tuple(c for c in choices if isinstance(c, dict)),
+        own_words=split_version_id(ask["id"]) is not None,
+        for_user=is_proposal(spec),
     )
 
 
+def open_questions_of(creature: Any) -> list[Question]:
+    """What ``creature`` waits with, then what it asked and goes on without."""
+    waiting = question_of(creature)
+    desk = creature.agent.output_router.widgets.questions
+    return ([waiting] if waiting else []) + [
+        Question(
+            id=one.id,
+            creature=creature,
+            text=str(one.spec.get("prompt") or one.spec.get("title") or ""),
+            choices=tuple(one.spec.get("options") or ()),
+            own_words=True,
+            waits=False,
+            for_user=is_proposal(one.spec),
+        )
+        for one in desk.own()
+        if waiting is None or one.id != waiting.id
+    ]
+
+
 def answer_question(question: Question, text: str, *, user: str) -> None:
-    """Answer in words; where there are choices, by the id or label of one."""
+    """Answer in words; where only choices are an answer, by the id or label of one.
+
+    What is for the user to decide stays open and keeps the words as a remark.
+    """
+    if question.for_user:
+        desk = question.creature.agent.output_router.widgets.questions
+        if not desk.remark(question.id, text, user):
+            raise NotFoundError("The user has decided this already")
+        return
     action, values = "submit", {"text": text}
-    if question.choices:
+    if question.choices and not question.own_words:
         chosen = _choice(question, text)
         record = _record(question)
         if record is not None and record.legacy == "selection":
@@ -136,6 +185,7 @@ __all__ = [
     "answer_approval",
     "answer_question",
     "close_question",
+    "open_questions_of",
     "question_of",
     "send_direct",
 ]

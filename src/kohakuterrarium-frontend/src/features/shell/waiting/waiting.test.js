@@ -27,6 +27,7 @@ import {
   waitLine,
 } from "./approval"
 import { isOpenPrompt, openCount, waitingItems } from "./model"
+import PromptTitle from "./PromptTitle.vue"
 import WaitingPill from "./WaitingPill.vue"
 import WaitingRow from "./WaitingRow.vue"
 import { _resetWaitingForTests, useWaiting } from "./useWaiting"
@@ -174,6 +175,23 @@ describe("what waits", () => {
     const rows = [row("g1", ["lead", "coder"])]
     const items = waitingItems({ targets, rows, chatOf: () => away })
     expect(items.map((i) => i.who)).toEqual(["coder"])
+  })
+
+  it.each([
+    ["_host", ""],
+    ["desk", "desk"],
+  ])("has the machine of a creature on %s as %j", (home_node, machine) => {
+    setActivePinia(createPinia())
+    const open = { ...chat, machineOfTab: () => machine }
+    const rows = [{ ...row("g2", ["solo"]), creatures: [{ name: "solo", home_node }] }]
+    const targets = [{ scope: "s", tab: "root" }]
+    const items = waitingItems({ targets, rows, chatOf: () => open })
+    expect(items.map((i) => [i.who, i.machine])).toEqual([
+      ["lead", machine],
+      ["solo", machine],
+    ])
+    const title = mount(PromptTitle, { props: { item: items[0], wrap: true } })
+    expect(title.text().includes("desk")).toBe(!!machine)
   })
 
   it("drops a creature from a list that is older than its answer", () => {

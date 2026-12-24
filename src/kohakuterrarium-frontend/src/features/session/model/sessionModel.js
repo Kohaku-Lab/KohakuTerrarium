@@ -60,11 +60,19 @@ export function configNameOf(creature) {
   return config === creature?.name ? "" : config
 }
 
-/** The same for a session that is one creature, beside the session's `name`. */
-export function soleConfigName(instance, name) {
+/** The machine of a creature that runs on another one than the server; "" otherwise. */
+export function otherMachine(creature) {
+  const node = creature?.home_node || ""
+  return node === "_host" ? "" : node
+}
+
+/** What stands beside the `name` of a session that is one creature: its config and its other machine. */
+export function besideSoleName(instance, name) {
   const creatures = instance?.creatures || []
-  const config = creatures.length === 1 ? configNameOf(creatures[0]) : ""
-  return config === name ? "" : config
+  if (creatures.length !== 1) return ""
+  const config = configNameOf(creatures[0])
+  const parts = [config === name ? "" : config, otherMachine(creatures[0])]
+  return parts.filter(Boolean).join(" · ")
 }
 
 /**

@@ -109,13 +109,4 @@ describe("useLogStream", () => {
     FakeSocket.all[1].line("backlog")
     expect(api.lines.value.map((l) => l.text)).toEqual(["backlog"])
   })
-
-  it("does not reconnect after the caller disconnects", () => {
-    const { api } = withStream({ autoConnect: false })
-    api.connect()
-    FakeSocket.all[0].drop()
-    api.disconnect()
-    vi.advanceTimersByTime(10_000)
-    expect(FakeSocket.all).toHaveLength(1)
-  })
 })

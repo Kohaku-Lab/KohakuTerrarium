@@ -462,31 +462,69 @@ _BUILTIN_SCHEMAS: dict[str, dict] = {
         },
         "required": ["query"],
     },
-    "ask_user": {
+    "ask": {
         "type": "object",
         "properties": {
-            "question": {"type": "string", "description": "Question to ask the user"},
-            "placeholder": {
+            "title": {"type": "string", "description": "The question in one line"},
+            "text": {
                 "type": "string",
-                "description": "Optional grey hint text shown inside the input box.",
+                "description": "What and why; what you are unsure of",
             },
-            "multiline": {
+            "show": {
+                "type": "array",
+                "items": {"type": "string"},
+                "description": "What they look at: pearl ids, files, links",
+            },
+            "options": {
+                "type": "array",
+                "description": "To pick one from",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "name": {"type": "string"},
+                        "note": {"type": "string"},
+                        "show": {"type": "array", "items": {"type": "string"}},
+                    },
+                    "required": ["name"],
+                },
+            },
+            "wait": {
                 "type": "boolean",
-                "description": "Render a multi-line text area instead of a single line.",
-            },
-            "timeout_s": {
-                "type": "number",
                 "description": (
-                    "Seconds to wait for a reply. Default null = wait forever."
+                    "True only if you cannot go on without the answer. Else it comes "
+                    "as a message"
                 ),
             },
-            "surface": {
+            "yes": {
                 "type": "string",
-                "enum": ["chat", "modal"],
-                "description": "Where to render the prompt. Default 'chat'.",
+                "description": "What a yes does, one sentence",
+            },
+            "then": {
+                "type": "array",
+                "items": {"type": "string"},
+                "description": (
+                    "Calls you make after a yes, exact: a command, or TOOL {json "
+                    "arguments}"
+                ),
+            },
+            "ran": {
+                "type": "array",
+                "items": {"type": "string"},
+                "description": "Commands you ran that prove it",
+            },
+            "undo": {"type": "string", "description": "How to undo it, if you can"},
+            "until": {"type": "string", "description": "When it is too late to answer"},
+            "id": {
+                "type": "string",
+                "description": "Earlier one, this is a new version",
+            },
+            "close": {
+                "type": "string",
+                "description": (
+                    "Ends id: their answer in the chat, or why it is settled"
+                ),
             },
         },
-        "required": ["question"],
     },
     "canvas": {
         "type": "object",
@@ -561,68 +599,6 @@ _BUILTIN_SCHEMAS: dict[str, dict] = {
                 "description": "With view: the revision from the listing",
             },
         },
-    },
-    "show_card": {
-        "type": "object",
-        "properties": {
-            "title": {"type": "string", "description": "Card header"},
-            "subtitle": {
-                "type": "string",
-                "description": "Smaller line after the title",
-            },
-            "icon": {"type": "string", "description": "Emoji shown before the title"},
-            "accent": {
-                "type": "string",
-                "enum": [
-                    "primary",
-                    "info",
-                    "success",
-                    "warning",
-                    "danger",
-                    "neutral",
-                ],
-                "description": "Border/header color matching the meaning",
-            },
-            "body": {"type": "string", "description": "Markdown body; keep it short"},
-            "fields": {
-                "type": "array",
-                "description": "Key/value rows",
-                "items": {
-                    "type": "object",
-                    "properties": {
-                        "label": {"type": "string"},
-                        "value": {"type": "string"},
-                        "inline": {"type": "boolean"},
-                    },
-                    "required": ["label", "value"],
-                },
-            },
-            "footer": {"type": "string", "description": "Small closing line"},
-            "actions": {
-                "type": "array",
-                "description": "Buttons; 2-4 max. Returns the clicked id",
-                "items": {
-                    "type": "object",
-                    "properties": {
-                        "id": {"type": "string"},
-                        "label": {"type": "string"},
-                        "style": {
-                            "type": "string",
-                            "enum": ["primary", "secondary", "danger", "link"],
-                            "description": "'link' opens url without a reply",
-                        },
-                        "url": {"type": "string", "description": "Required for 'link'"},
-                    },
-                    "required": ["id", "label"],
-                },
-            },
-            "wait_for_reply": {
-                "type": "boolean",
-                "description": "Default true when actions exist",
-            },
-            "timeout_s": {"type": "number", "description": "Bound the wait"},
-        },
-        "required": ["title"],
     },
     "stop_task": {
         "type": "object",

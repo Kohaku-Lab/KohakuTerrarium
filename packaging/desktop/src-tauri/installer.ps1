@@ -13,6 +13,15 @@ function Stop-Workers {
     foreach ($one in $keepers) { taskkill /PID $one.ProcessId /T /F }
 }
 
+# Removes the app's Python when the one to be installed (KT_NEW_PYTHON) is another version, so that their files do not mix.
+# The libraries of packages in it are for the old one; KT installs them again.
+function Remove-OtherPython {
+    $new = ([IO.File]::ReadAllText($env:KT_NEW_PYTHON) | ConvertFrom-Json).python -split '\.'
+    $old = @(Get-ChildItem -Path "$($python)python3?*.dll" -ErrorAction SilentlyContinue)
+    if (-not $old -or ($old.Count -eq 1 -and $old[0].BaseName -eq "python$($new[0])$($new[1])")) { return }
+    cmd /d /c rd /s /q "\\?\$($python.TrimEnd('\'))"
+}
+
 # Removes the starts at login of workers and the server that name the app's Python.
 function Remove-Starts {
     $run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
@@ -73,5 +82,6 @@ function Remove-Releases {
 
 switch ($Action) {
     'before' { Stop-Workers }
+    'before-install' { Stop-Workers; Remove-OtherPython }
     'removed' { Remove-Starts; Remove-Commands; Remove-Compiled; Remove-Releases }
 }

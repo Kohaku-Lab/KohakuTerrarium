@@ -9,11 +9,13 @@ from collections.abc import Collection
 from functools import lru_cache
 
 from kohakuterrarium.core.config.words import (
+    computer,
     files,
     kinds,
     notes,
     parts,
     pieces,
+    recipes,
     settings,
 )
 from kohakuterrarium.utils.language import system_language
@@ -36,7 +38,13 @@ def _ordered(table: Table) -> Table:
 
 
 SENTENCES = _ordered(
-    files.WORDS | kinds.WORDS | notes.WORDS | parts.WORDS | settings.WORDS
+    computer.WORDS
+    | files.WORDS
+    | kinds.WORDS
+    | notes.WORDS
+    | parts.WORDS
+    | recipes.WORDS
+    | settings.WORDS
 )
 PIECES = _ordered(pieces.WORDS)
 

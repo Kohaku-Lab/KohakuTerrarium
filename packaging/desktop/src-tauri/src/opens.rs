@@ -2,12 +2,13 @@
 //! (file association), a folder passed on the command line, or the same handed to a
 //! running instance.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::Mutex;
 
 use serde_json::{json, Value};
 use tauri::{AppHandle, Manager, State};
 
+use crate::os::image;
 use crate::window;
 
 /// Page event that tells the app new things are waiting in [`PendingOpens`].
@@ -91,11 +92,10 @@ pub fn deliver(app: &AppHandle, targets: Vec<Value>) {
     }
 }
 
-/// The program's own arguments as targets, relative to the current directory.
+/// The program's own arguments as targets, relative to the folder it was started in.
 pub fn from_launch() -> Vec<Value> {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
-    let directory = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
-    from_arguments(&arguments, &directory)
+    from_arguments(&arguments, &image::started_in())
 }
 
 impl PendingOpens {
@@ -112,6 +112,8 @@ pub fn take_pending_opens(pending: State<PendingOpens>) -> Vec<Value> {
 
 #[cfg(test)]
 mod tests {
+    use std::path::PathBuf;
+
     use super::*;
 
     fn scratch(name: &str) -> PathBuf {

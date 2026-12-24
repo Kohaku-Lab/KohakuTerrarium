@@ -23,6 +23,7 @@ tools:
   - { name: glob, type: builtin }
   - { name: grep, type: builtin }
   - { name: tree, type: builtin }
+  - { name: ask, type: builtin }
   - { name: info, type: builtin }
   - { name: skill, type: builtin }
   - { name: search_history, type: builtin }

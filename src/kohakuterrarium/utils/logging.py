@@ -111,6 +111,25 @@ class FlushingStreamHandler(logging.StreamHandler):
             self.handleError(record)
 
 
+# What a record has of its own, and what its handlers add to it.
+_RECORD_FIELDS = frozenset(logging.makeLogRecord({}).__dict__) | {
+    "asctime",
+    "kt_forwarded",
+    "message",
+    "taskName",
+}
+
+
+def extra_fields(record: logging.LogRecord) -> str:
+    """What was logged beside the message, as `` [name=value, ...]``, or nothing."""
+    extras = [
+        _mask_tokens(f"{key}={value}")
+        for key, value in record.__dict__.items()
+        if key not in _RECORD_FIELDS
+    ]
+    return f" [{', '.join(extras)}]" if extras else ""
+
+
 class ColoredFormatter(logging.Formatter):
     """Custom formatter that adds colors and structured format."""
 
@@ -133,37 +152,7 @@ class ColoredFormatter(logging.Formatter):
         # Base message
         message = _mask_tokens(record.getMessage())
 
-        # Add any extra fields (passed via logger.info("msg", extra_field=value))
-        extras = []
-        for key, value in record.__dict__.items():
-            if key not in (
-                "name",
-                "msg",
-                "args",
-                "created",
-                "filename",
-                "funcName",
-                "levelname",
-                "levelno",
-                "lineno",
-                "module",
-                "msecs",
-                "pathname",
-                "process",
-                "processName",
-                "relativeCreated",
-                "stack_info",
-                "exc_info",
-                "exc_text",
-                "thread",
-                "threadName",
-                "taskName",
-                "message",
-            ):
-                extras.append(_mask_tokens(f"{key}={value}"))
-
-        if extras:
-            message = f"{message} [{', '.join(extras)}]"
+        message += extra_fields(record)
 
         line = f"[{time_str}] [{module}] [{level}] {message}"
         if self.use_color:

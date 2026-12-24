@@ -27,6 +27,7 @@ from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.errors import InvalidRequestError, NotFoundError
 from kohakuterrarium.studio.node.sessions.here import ask_here
 from kohakuterrarium.terrarium.service.service import TerrariumService
+from kohakuterrarium.utils.async_utils import end_tasks
 from kohakuterrarium.utils.deferred import deferred, deferred_module
 
 if TYPE_CHECKING:
@@ -197,8 +198,7 @@ async def _lines(attempt: "Attempt") -> AsyncIterator[str]:
             yield _line(event)
     finally:
         _running.pop(name, None)
-        task.cancel()
-        await asyncio.gather(task, return_exceptions=True)
+        await end_tasks(task)
 
 
 def _line(event: dict) -> str:

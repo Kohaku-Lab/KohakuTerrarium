@@ -27,6 +27,7 @@ vi.mock("@/features/session/add/ConfigPicker.vue", () => ({
 
 import StudioCreate from "./StudioCreate.vue"
 import { _resetStudioRouteForTests, useStudioRoute } from "@/features/studio/app/useStudioRoute"
+import { useAccessStore } from "@/platform/hosts/access"
 import { useStudioWorkspaceStore } from "@/features/studio/store/workspace"
 
 const STARTERS = {
@@ -113,6 +114,19 @@ describe("StudioCreate", () => {
       kind: "tools",
       name: "my_tool_2",
     })
+  })
+
+  it("says to a limited account that its code does not run, and nothing about a creature", async () => {
+    useAccessStore().limited = true
+    for (const [kind, said] of [
+      ["tools", true],
+      ["creatures", false],
+    ]) {
+      const w = mount(StudioCreate, { props: { kind } })
+      await settle()
+      expect(w.find("[data-test='limited-code']").exists()).toBe(said)
+      expect(w.find("[data-test='create-submit']").exists()).toBe(true)
+    }
   })
 
   it("refuses a taken or unusable name before asking the server", async () => {

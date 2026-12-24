@@ -1,17 +1,4 @@
-/**
- * URL ↔ tabs round-trip.
- *
- * Format: `/?tabs=<csv-of-ids>&active=<index>`
- *
- * Examples:
- *   /?tabs=dashboard
- *   /?tabs=dashboard,attach%3Aalice,inspect%3Aalice&active=1
- *   /?tabs=studio%3Aagents-pack%3Aalice,attach%3Agraph_a3b1&active=1
- *
- * Unknown ids are silently skipped per design §7.5; callers should
- * also filter by registered kinds before mounting (so URL stays a
- * source of truth even when a registered plugin has unloaded).
- */
+/** What a tab is, by its id. An id of a kind the page does not know is no tab. */
 
 import { readPearlTab } from "@/features/canvas/alone/pearlTab"
 
@@ -21,48 +8,12 @@ const SINGLETONS = new Set([
   "settings",
   "saved-sessions",
   "pearls",
+  "waiting",
   "stats",
   "graph",
   "gem",
   "symbiont",
 ])
-
-/** Encode the tab list and active id into a query-string fragment. */
-export function encodeTabsToQuery(tabs, activeId) {
-  if (!tabs || tabs.length === 0) return ""
-  const ids = tabs.map((t) => t.id).join(",")
-  const idx = Math.max(
-    0,
-    tabs.findIndex((t) => t.id === activeId),
-  )
-  return `tabs=${encodeURIComponent(ids)}&active=${idx}`
-}
-
-/**
- * Parse a Vue-router query object back into `{tabs, activeIndex}`.
- *
- * `query` is the shape `useRoute().query` produces — string-valued
- * keys, missing keys are `undefined`.
- *
- * Vue-router decodes the query value once before handing it back,
- * so we do NOT call `decodeURIComponent` again here — that would
- * double-decode any percent escapes the tab id deliberately carries
- * (e.g. studio ids that wrap a Windows workspace path with
- * encodeURIComponent so the path's `:` and `\` don't collide with
- * the studio id schema's own `:` separator).
- */
-export function decodeTabsFromQuery(query) {
-  const raw = query?.tabs ?? ""
-  const ids = raw.split(",").filter(Boolean)
-  const tabs = []
-  for (const id of ids) {
-    const tab = parseTabId(id)
-    if (tab) tabs.push(tab)
-  }
-  const requested = parseInt(query?.active ?? "0", 10) || 0
-  const activeIndex = tabs.length === 0 ? 0 : Math.min(requested, tabs.length - 1)
-  return { tabs, activeIndex }
-}
 
 /** Map a fully-decoded tab id back to its `Tab` shape. */
 export function parseTabId(id) {

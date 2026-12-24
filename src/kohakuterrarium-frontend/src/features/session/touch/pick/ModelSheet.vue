@@ -12,6 +12,10 @@
         <button type="button" class="w-11 h-11 shrink-0 flex items-center justify-center rounded-xl text-warm-500 active:bg-warm-200/60 dark:active:bg-warm-800" :aria-label="t('touch.model.refresh')" :disabled="inventory.refreshing.value" @click="inventory.refresh()"><span class="i-carbon-renew text-lg" :class="inventory.refreshing.value ? 'animate-spin' : ''" /></button>
       </div>
       <p v-if="error" class="m-0 px-4 pb-2 text-sm text-coral-shadow dark:text-coral-light break-words" role="alert" data-test="model-error">{{ error }}</p>
+      <div v-if="keyless" class="px-4 pb-3 flex items-center gap-3" role="alert" data-test="model-no-key">
+        <p class="m-0 flex-1 min-w-0 kt-text-body text-warm-800 dark:text-warm-100 break-words">{{ t("touch.model.needsKey", { model: keyless.name, provider: nameOf(keyless) }) }}</p>
+        <KButton v-if="auth.mayChangeHost" size="sm" variant="primary" class="shrink-0 min-h-11" data-test="model-connect" @click="openSettingsSection('providers')">{{ t("chat.noModel.open") }}</KButton>
+      </div>
 
       <template v-if="searching">
         <ModelRow v-for="m in found" :key="keyOf(m)" :name="m.name" :detail="about(m, true)" :current="m === currentEntry" :busy="going === keyOf(m)" :disabled="!!going" :data-test="`model-${m.name}`" @click="use(m)" />
@@ -42,6 +46,7 @@
 import { ElMessage } from "element-plus"
 import { computed, onMounted, ref } from "vue"
 
+import KButton from "@/design/ActionButton.vue"
 import ChoiceRow from "@/design/choice/ChoiceRow.vue"
 import AppSheet from "@/design/sheet/AppSheet.vue"
 import { buildSelector, findEntry, parseSelector, presetsFor, providerList, providerOf } from "@/features/session/model/phone/modelPick"
@@ -55,6 +60,8 @@ import { eachModelOnce, recentModels } from "@/features/session/touch/pick/recen
 import { useForNewCreatures } from "@/features/models/choice/forNewCreatures"
 import { useModelInventory } from "@/features/models/inventory/useModelInventory"
 import { providerName } from "@/features/models/inventory/providerName"
+import { openSettingsSection } from "@/features/settings/store/settingsNav"
+import { useAuthStore } from "@/platform/hosts/auth"
 import { useI18n } from "@/platform/i18n/i18n"
 import { accessOf, selectableRows } from "@/features/models/inventory/modelAccess"
 
@@ -71,6 +78,7 @@ const RECENT_SHOWN = 4
 const { t } = useI18n()
 const ctx = useSessionV2()
 const inventory = useModelInventory()
+const auth = useAuthStore()
 
 const agents = computed(() => creatureNames(ctx.instance.value))
 const agent = ref(agents.value.includes(props.initialAgent) ? props.initialAgent : agents.value.length === 1 ? agents.value[0] : "")
@@ -79,6 +87,8 @@ const query = ref("")
 const picked = ref("")
 const going = ref("")
 const error = ref("")
+// The model that was not switched to because its provider has no key.
+const keyless = ref(null)
 const saveForNew = useForNewCreatures()
 const used = ref(recentModels())
 
@@ -116,13 +126,16 @@ async function switchTo(selector, within = "") {
   const name = agent.value
   going.value = within || selector
   error.value = ""
+  keyless.value = null
   try {
     const canonical = await switchCreatureModel(ctx, name, selector)
     if (within) return
     ElMessage.success(t("touch.model.switched", { name, model: parseSelector(canonical).name }))
     ctx.closeSheet()
   } catch (err) {
-    error.value = t("touch.model.failed", { error: err?.response?.data?.detail || err?.message || String(err) })
+    const entry = findEntry(models.value, selector)
+    if (entry && !entry.available && !entry.provider_missing) keyless.value = entry
+    else error.value = t("touch.model.failed", { error: err?.response?.data?.detail || err?.message || String(err) })
   } finally {
     going.value = ""
   }

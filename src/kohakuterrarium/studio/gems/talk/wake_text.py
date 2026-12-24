@@ -17,6 +17,8 @@ NEWS_SHOWN = 20
 _FREE = {MORNING, LOOK}
 _HAPPENED = {
     "asks": "{creature} asks, answer with kt_send to {question}",
+    "hands_in": "{creature} hands in {question} for the user to decide; what you send to "
+    "it with kt_send is kept on its card",
     "ended": "{creature} has finished its turn",
     "failed": "{creature} has failed; kt_look shows how far it came",
     "interrupted": "the user interrupted {creature}",
@@ -75,7 +77,8 @@ def wake_text(
 
 
 def _news_line(entry: dict[str, Any]) -> str:
-    what = _HAPPENED[entry["kind"]].format_map({"question": "", **entry})
+    kind = "hands_in" if entry.get("for_user") else entry["kind"]
+    what = _HAPPENED[kind].format_map({"question": "", **entry})
     where = (
         f'{entry["session"]} "{cut(entry["title"], 60)}": ' if entry["title"] else ""
     )

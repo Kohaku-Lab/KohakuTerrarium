@@ -201,6 +201,13 @@ WORDS: dict[str, tuple[str, ...]] = {
         "{name}이(가) 아직 설치되어 있지 않습니다. 먼저 실행하세요: {command}",
         "{name} ist noch nicht installiert. Führe zuerst aus: {command}",
     ),
+    "Searching by keywords only.": (
+        "只用關鍵字搜尋。",
+        "只用关键词搜索。",
+        "キーワードだけで検索します。",
+        "키워드로만 검색합니다.",
+        "Es wird nur nach Wörtern gesucht.",
+    ),
     "Error: {error}": (
         "錯誤：{error}",
         "错误：{error}",
@@ -271,6 +278,13 @@ WORDS: dict[str, tuple[str, ...]] = {
         "「{name}」というプロバイダーはありません。あるもの: {names}",
         "'{name}' 공급자가 없습니다. 있는 것: {names}",
         "Einen Anbieter '{name}' gibt es nicht. Es gibt: {names}",
+    ),
+    "{name} has a sign-in of its own. Run: {command}": (
+        "{name} 有自己的登入。請執行：{command}",
+        "{name} 有自己的登录。请运行：{command}",
+        "{name} には独自のサインインがあります。実行してください: {command}",
+        "{name}에는 자체 로그인이 있습니다. 실행하세요: {command}",
+        "{name} hat eine eigene Anmeldung. Führe aus: {command}",
     ),
     "{name} is signed in to through its package {package}; KT keeps no key for it.": (
         "{name} 由它的套件 {package} 負責登入；KT 不保存它的金鑰。",

@@ -18,44 +18,43 @@ const file = (call) => toolArgPieces(call).find((p) => p.file)?.file || null
 describe("toolArgPieces", () => {
   it("keeps the summary text and marks the file", () => {
     const call = { name: "read", args: { path: "src/a b.py", offset: 19, limit: 5 } }
-    expect(text(call)).toBe("path=src/a b.py offset=19 limit=5")
+    expect(text(call)).toBe("src/a b.py offset=19 limit=5")
     expect(file(call)).toEqual({ path: "src/a b.py", line: 20, endLine: 24 })
   })
 
   it("keeps the whole path behind a shortened one, and reads JSON arguments", () => {
     const path = `${"deep/".repeat(50)}x.py`
-    expect(text({ name: "edit", args: { path } })).toBe(`path=${path.slice(0, 200)}...`)
+    expect(text({ name: "edit", args: { path } })).toBe(`${path.slice(0, 200)}...`)
     expect(file({ name: "edit", args: { path } }).path).toBe(path)
     expect(
       file({ name: "write", args: JSON.stringify({ file_path: "src/b.ts", content: "" }) }).path,
     ).toBe("src/b.ts")
   })
 
-  it("puts the file or the command first, whatever the order of the arguments", () => {
+  it("puts what the call is about first and without its name, whatever the order of the arguments", () => {
     const edits = [{ old: "a", new: "b" }]
-    expect(text({ name: "multi_edit", args: { edits, path: "a.py" } })).toMatch(/^path=a\.py/)
-    expect(text({ name: "bash", args: { timeout: 9, command: "ls" } })).toMatch(/^command=ls/)
+    expect(text({ name: "multi_edit", args: { edits, path: "a.py" } })).toMatch(/^a\.py edits=/)
+    expect(text({ name: "bash", args: { timeout: 9, command: "ls" } })).toMatch(/^ls timeout=9$/)
+    expect(text({ name: "grep", args: { path: "src", pattern: "low" } })).toBe("low path=src")
   })
 
   it("names only what a tool with its own card made", () => {
     const html = "<h1>x</h1>"
-    expect(text({ name: "show_app", args: { title: "Plan", html } })).toBe("title=Plan")
-    expect(text({ name: "show_app", args: JSON.stringify({ title: "Plan", html }) })).toBe(
-      "title=Plan",
-    )
+    expect(text({ name: "show_app", args: { title: "Plan", html } })).toBe("Plan")
+    expect(text({ name: "show_app", args: JSON.stringify({ title: "Plan", html }) })).toBe("Plan")
     expect(text({ name: "show_app", args: '{"title": "Pl' })).toBe("")
     const made = { action: "make", kind: "page", title: "Plan", content: html }
-    expect(text({ name: "canvas", args: made })).toBe("title=Plan")
+    expect(text({ name: "canvas", args: made })).toBe("Plan")
     // Beside its card the title is not said again.
     const row = (status, carded = true) =>
       toolArgPieces({ name: "canvas", args: { ...made, path: "a.html" }, status }, { carded })
         .map((piece) => piece.text)
         .join("")
         .trim()
-    expect(row("done")).toBe("path=a.html")
+    expect(row("done")).toBe("a.html")
     for (const said of [row("running"), row("error"), row("done", false)])
-      expect(said).toBe("title=Plan path=a.html")
-    expect(text({ name: "canvas_image", args: { path: "a.png" } })).toBe("path=a.png")
+      expect(said).toBe("Plan path=a.html")
+    expect(text({ name: "canvas_image", args: { path: "a.png" } })).toBe("a.png")
   })
 
   it("links no folder, pattern, share or partial JSON", () => {
@@ -105,7 +104,7 @@ describe("tool header", () => {
   it("shows plain text where the host opens no files", () => {
     const w = block(null)
     expect(w.find("[data-testid=tool-file-link]").exists()).toBe(false)
-    expect(w.text()).toContain("path=src/a.py")
+    expect(w.text()).toContain("src/a.py")
   })
 })
 

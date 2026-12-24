@@ -130,6 +130,8 @@ async def search_session_route(
         key: _joined_reading([one.get(key) or {} for one in per_member])
         for key in ("reading", "meaning")
     }
+    warned = dict.fromkeys(filter(None, (one.get("warning") for one in per_member)))
+    behind["warning"] = "\n".join(warned)
     return {
         "session_name": session_name,
         "query": q,

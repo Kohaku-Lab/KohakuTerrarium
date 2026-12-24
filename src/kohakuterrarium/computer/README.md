@@ -205,3 +205,64 @@ python-xlib, because nothing else of KohakuTerrarium is in the desktop.
   input, done after five, and ten seconds after the panel is gone.
 - A desktop keeps its files and programs until it is reset. The one of a session
   that is not saved is removed with its creature.
+
+## The second Windows seat
+
+`windows.seat` is a child session of Windows: a second sign-in of the same user, shown by a
+connection of Remote Desktop from this computer to itself. It belongs to the user, not to a
+desk, and outlives sessions and KohakuTerrarium.
+
+- **The holder** (`windows/seat/holder/holder.ps1`) owns that connection in a window beyond
+  every monitor. Windows asks for the password in its own dialog; the script only names the
+  user. It is a process of its own, as each new connection costs a password, and is found
+  again by its number and start time. `sound.txt` tells it whether the seat is heard, and
+  `holder.log` holds what it says. It ends when the connection does.
+- **The hand** (`windows/seat/hand/`) is started by the Explorer of the seat, which
+  `start.ps1` asks through COM, so there is no task and no entry in the registry. It gets
+  only the variables of `windows/environment.py`. It has no job: programs outlive it.
+- **The line** is a named pipe that only this user may open and that the network cannot
+  reach. KohakuTerrarium checks that its server runs in the seat. Each screen has a line and
+  a hand of its own; a second KohakuTerrarium is refused while the first has one. A hand of
+  other code than this KohakuTerrarium's is asked to quit and started anew.
+- **In front.** Windows keeps programs started by a hidden one behind the others. The hand
+  turns that off for its session, in memory.
+- **Graphics cards.** `hand/cards.py` adds up, from the counters of Windows, how long each
+  program with a window drew on each card, and names those on another than the one with the
+  most memory. The creature gets the two ways to choose the card in `screen.note`.
+- **The user's pointer** (`windows/seat/pointer.py`). The seat has a pointer of its own.
+  While a creature works there, KohakuTerrarium looks every 4 ms at the place of the user's
+  pointer and at the time of their last input, on their side, and ends the work when the
+  seat moves it. Input of the user in the panel is not watched. It stops at once at
+  - a move without an input of the user: Windows tells of none in the last 60 ms, beside
+    the time between two looks;
+  - a jump, more than 400 pixels between two looks at most 30 ms apart, or a move that ends
+    within 2.5 pixels of the place used last in the seat, whatever the user does.
+
+  A step of one or two pixels within half a second of the user's own movement, whose input
+  Windows tells later than that, is counted and does not stop. After a stop no step is done
+  until the user presses **Go on**.
+- **Not reached** are the questions of Windows for an administrator, which show on a desktop
+  no program may touch.
+
+### Repairing the seat
+
+- **Its files** lie in `computer/seat/` of the KT folder: `holder.json` (number and start time
+  of the holder), `holder.log` (`connected`, `signed in`, `ended <reason>` with the words of
+  Windows), `sound.txt`, `start.json` (what the hand is started with) and `fault.txt` (the
+  error of a hand that did not start; its last line is in the message of the creature).
+- **Ending the holder** leaves the programs of the seat running, but Windows draws nothing
+  for them until the user has typed the password again. Ending the hand costs nothing: the
+  next use starts one. Changing any `.py` below `computer/` has the hand started anew.
+- **Without a seat**: `tests/unit/computer/windows/seat/`, and `holder.ps1 -Check` with the
+  other parameters, which builds the window of the holder and connects nothing.
+- **With a seat**, hold the user's pointer, front window and clipboard against their last
+  input the whole time, and look at what is under a point before clicking on it.
+- **Pictures** of the live view come from comparing the screen. Windows itself brings a 3D
+  program in the seat to 26 to 32 new pictures a second, mostly 31 to 32, also with every
+  processor of the computer busy. How many of them reach the panel is not measured.
+- **Input times** of Windows come in steps of about 16 ms. With a hand on the mouse the
+  oldest of 9,512 was 62 ms old, and one move of a pixel in another half hour 79 ms.
+- **Not tried on a real seat**: the question for an administrator, the password with this
+  holder, its sound switch, signing out, switching seats off, a lock, sleep, monitors that
+  come and go, more than a few minutes of work with this hand, and the watch of the pointer
+  with a hand on the mouse.

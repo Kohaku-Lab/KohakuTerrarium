@@ -275,7 +275,7 @@ agent = await kt.Agent.build(cfg, tools=[check_stock])
     `"stopped"`（插件结束了该轮；`error` 写明原因）|
     `"rejected"`（这一轮没有运行：agent 已停止或暂停）。
   - `ok: bool`：属性，即 `status == "ok"`。
-  - `text: str`：拼接后的助手文本。
+  - `text: str`：生物说的全部文字，工具调用前后的话之间空一行。流里的 `TextChunk` 则是模型写出来的原样。
   - `error: str | None`：status 非 ok 时的失败详情。
   - `tool_calls: list[Activity]`：`tool_start` / `tool_done` / `tool_error` 活动。
   - `activities: list[Activity]`：该轮次的所有非文本事件。
@@ -289,7 +289,7 @@ agent = await kt.Agent.build(cfg, tools=[check_stock])
 - `Activity`：`kind: str`、`detail: str`、`metadata: dict`；
   非文本事件（`tool_start`、`tool_done`、`tool_error`、
   `subagent_start`、`subagent_done`、`processing_start`、
-  `processing_end`、`processing_error`、`session_info`、`ask_user`、
+  `processing_end`、`processing_error`、`session_info`、`ask_text`、
   带有 `url` 的 `assistant_image` 等）。
 - `TurnEnded`：`result: TurnResult`；`run_stream` 的终结事件。
 - `TurnEvent = TextChunk | Activity | TurnEnded`：流产出的联合类型。
@@ -801,7 +801,10 @@ async with await agent("@kt-biome/creatures/swe", llm="default") as swe:
 - `validate.creature(path, *, llm_binding=None) -> ValidationReport`：
   完整的干跑构建（`strict=True`、headless IO、从不启动）。
   `ValidationReport`：`name`、`config_path`、`model_identifier`、
-  `tools`、`plugins`、`subagents`、`warnings`（没有意义的子代理字段）。
+  `tools`、`plugins`、`subagents`、`warnings`（配置里写了但 KT 不会用到的内容）。
+- `await validate.terrarium(path, *, llm_binding=None) -> TeamReport`：
+  对配方的整个团队做同样的检查，接线与实际运行时相同。`TeamReport`：`name`、
+  `config_path`、`creatures`（每个成员一份 `ValidationReport`）、`channels`、`warnings`。
 - `await validate.ping(selector_or_provider=None, *, timeout=30.0) -> str`：
   跑一次最小的 LLM 往返；返回回复文本。
 - `await validate.answers(selector, *, timeout=20.0) -> str`：发送一个短请求，返回最先收到的文字；

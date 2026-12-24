@@ -223,7 +223,7 @@ class TestTokenReload:
         )
         monkeypatch.setattr(cp, "refresh_tokens", _refresh)
 
-        with pytest.raises(RuntimeError, match="No refresh token available"):
+        with pytest.raises(LLMNotConfiguredError, match="No refresh token available"):
             await p._ensure_valid_token()
 
     async def test_refresh_success_rebuilds_client(self, monkeypatch):

@@ -15,7 +15,7 @@
       </figure>
     </div>
     <DiffView v-else-if="shown.other" class="flex-1 min-h-0" :text-size="textSize('canvas')" :original="diff.original" :modified="diff.modified" :language="diff.language" wrap fold :overview="false" />
-    <div v-else-if="source || pearl.kind === 'code'" class="flex-1 min-h-0"><CodeFileView :style="textZoom('canvas')" :text="textOf(shown.detail)" :language="pearlLanguage(pearl)" :wrap="pearl.kind === 'doc'" :picking="pointing" @pick="$emit('pointed', linesPlace(textOf(shown.detail), $event))" /></div>
+    <div v-else-if="source || pearl.kind === 'code'" class="flex-1 min-h-0"><CodeFileView :style="textZoom('canvas')" :text="textOf(shown.detail)" :language="pearlLanguage(pearl)" :wrap="isCompact || pearl.kind === 'doc'" :picking="pointing" @pick="$emit('pointed', linesPlace(textOf(shown.detail), $event))" /></div>
     <div v-else-if="pearl.kind === 'doc'" class="flex-1 min-h-0 overflow-auto" :style="textZoom('canvas')" data-test="pearl-doc">
       <div class="pearl-doc md-document max-w-3xl mx-auto px-5 py-4 kt-text-emphasis text-warm-800 dark:text-warm-200"><MarkdownRenderer :content="shown.detail.text" :can-pin="false" /></div>
     </div>
@@ -34,6 +34,7 @@ import { placePointer } from "@/features/chat/widgets/app/placePointer"
 import { useSessionCanvas } from "@/features/session/model/canvas/sessionCanvas"
 import CodeFileView from "@/features/session/side/file/CodeFileView.vue"
 import DiffView from "@/features/session/workspace/DiffView.vue"
+import { useDensity } from "@/platform/device/useDensity"
 import { useI18n } from "@/platform/i18n/i18n"
 import { pearlsAPI } from "@/features/canvas/store/pearlsApi"
 import { textSize, textZoom } from "@/platform/textSize/sizes"
@@ -56,6 +57,7 @@ const props = defineProps({
 const emit = defineEmits(["pointed"])
 
 const canvas = useSessionCanvas()
+const { isCompact } = useDensity()
 const { t } = useI18n()
 const frame = ref(null)
 const failed = ref("")
@@ -141,6 +143,8 @@ onBeforeUnmount(() => pointer?.destroy())
 defineExpose({
   reload: () => frame.value?.reload(),
   openInTab: () => (frame.value ? frame.value.openInTab() : globalThis.open?.(shown.value?.detail.url, "_blank", "noopener")),
+  /** The pictures of the folder that the running page shows, by path. */
+  pictures: () => frame.value?.pictures || {},
   fullscreen: () => frame.value?.enterFullscreen(),
 })
 </script>

@@ -64,6 +64,8 @@ export default {
     "studioApp.create.model": "Model",
     "studioApp.create.defaultModel": "The default model",
     "studioApp.create.plugInto": "Plug it into",
+    "studioApp.limited.code":
+      "Your account is limited on this server, so your creatures start without code of your own. You can write it here, but it will not run. An administrator can change what your account may do.",
     "studioApp.create.noCreatures": "No creatures in this workspace yet; you can plug it in later.",
     "studioApp.create.submit": "Create {noun}",
     "studioApp.create.preview": "What it writes",
@@ -176,6 +178,8 @@ export default {
     "studioApp.create.model": "模型",
     "studioApp.create.defaultModel": "預設模型",
     "studioApp.create.plugInto": "接到",
+    "studioApp.limited.code":
+      "你的帳號在這台伺服器上受限，你的生物啟動時不會載入你自己寫的程式碼。你可以在這裡撰寫，但它不會執行。管理員可以更改你的帳號可以做什麼。",
     "studioApp.create.noCreatures": "這個工作區還沒有生物，之後再接上也可以。",
     "studioApp.create.submit": "建立{noun}",
     "studioApp.create.preview": "會寫入的內容",
@@ -280,6 +284,8 @@ export default {
     "studioApp.create.model": "模型",
     "studioApp.create.defaultModel": "默认模型",
     "studioApp.create.plugInto": "接入",
+    "studioApp.limited.code":
+      "你的账号在这台服务器上受限，你的生物启动时不会载入你自己写的代码。你可以在这里编写，但它不会运行。管理员可以更改你的账号可以做什么。",
     "studioApp.create.noCreatures": "这个工作区还没有生物，之后再接入也可以。",
     "studioApp.create.submit": "创建{noun}",
     "studioApp.create.preview": "将写入的内容",
@@ -384,6 +390,8 @@ export default {
     "studioApp.create.model": "モデル",
     "studioApp.create.defaultModel": "既定のモデル",
     "studioApp.create.plugInto": "組み込み先",
+    "studioApp.limited.code":
+      "このサーバーではアカウントが制限付きのため、クリーチャーは自作のコードなしで起動します。ここで書くことはできますが、実行はされません。できることは管理者が変更できます。",
     "studioApp.create.noCreatures":
       "このワークスペースにはまだクリーチャーがいません。あとから組み込めます。",
     "studioApp.create.submit": "{noun}を作成",
@@ -496,6 +504,8 @@ export default {
     "studioApp.create.model": "모델",
     "studioApp.create.defaultModel": "기본 모델",
     "studioApp.create.plugInto": "연결할 곳",
+    "studioApp.limited.code":
+      "이 서버에서 계정이 제한되어 있어 크리처가 직접 만든 코드 없이 시작합니다. 여기서 작성할 수는 있지만 실행되지는 않습니다. 계정이 할 수 있는 일은 관리자가 바꿀 수 있습니다.",
     "studioApp.create.noCreatures":
       "이 워크스페이스에는 아직 크리처가 없습니다. 나중에 연결할 수 있습니다.",
     "studioApp.create.submit": "{noun} 만들기",
@@ -606,6 +616,8 @@ export default {
     "studioApp.create.model": "Modell",
     "studioApp.create.defaultModel": "Das Standardmodell",
     "studioApp.create.plugInto": "Einbinden in",
+    "studioApp.limited.code":
+      "Dein Konto ist auf diesem Server eingeschränkt, deshalb starten deine Kreaturen ohne eigenen Code. Du kannst ihn hier schreiben, aber er läuft nicht. Ein Administrator kann ändern, was dein Konto darf.",
     "studioApp.create.noCreatures":
       "In diesem Arbeitsbereich gibt es noch keine Kreaturen; einbinden kannst du es später.",
     "studioApp.create.submit": "{noun} anlegen",

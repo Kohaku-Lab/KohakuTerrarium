@@ -16,6 +16,7 @@ from urllib.parse import urlencode
 from kohakutui.ui import Cell, Component, Diff, Image, Stack, Text
 from rich.cells import cell_len
 
+from kohakuterrarium.builtins.ktui.change import compared, counts
 from kohakuterrarium.builtins.ktui.format import one_line, result_summary
 from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.llm.media.reference import (
@@ -53,16 +54,18 @@ def tool_body(name: str, args: Any, output: str) -> Component | None:
             edits = [e for e in args["edits"] if isinstance(e, dict) and "old" in e]
             if not edits:
                 return None
-            # the path titles the first change; each change is its own short diff
-            diffs: list[Component] = [
+            # one title for all changes; each change is its own short diff
+            texts = [(str(e.get("old", "")), str(e.get("new", ""))) for e in edits]
+            changed = [line for text in texts for line in compared(*text, 0)]
+            diffs: list[Component] = [_title(path, *counts(changed))] if path else []
+            diffs += [
                 Diff(
-                    old=str(e.get("old", "")),
-                    new=str(e.get("new", "")),
-                    path=_name(path) if i == 0 else None,
-                    start=_line_of(path, str(e.get("new", ""))),
+                    old=old,
+                    new=new,
+                    start=_line_of(path, new),
                     max_lines=DIFF_LINES // 2,
                 )
-                for i, e in enumerate(edits)
+                for old, new in texts
             ]
             return Stack(children=diffs)
         case "write" if "content" in args:
@@ -120,6 +123,17 @@ def _sent(output: str) -> dict[str, Any]:
 
 # files larger than this are not read to number a diff
 NUMBER_MAX_BYTES = 2 * 1024 * 1024
+
+
+def _title(path: str, comes: int, goes: int) -> Text:
+    """The line a ``Diff`` with a path begins with."""
+    return Text(
+        spans=[
+            {"text": _name(path) or path, "bold": True},
+            {"text": f"  +{comes}", "tone": "ok"},
+            {"text": f" -{goes}", "tone": "danger"},
+        ]
+    )
 
 
 def _name(path: str) -> str | None:
@@ -189,6 +203,11 @@ def _target(url: str, path: Path | None, place: MediaPlace | None) -> str:
         query = urlencode({"path": written_path(url), **shown})
         return f"{server}/api/files/raw?{query}"
     return server + url if url.startswith("/") else url
+
+
+def link_of(url: str, place: MediaPlace | None) -> str:
+    """What opening a file of the session opens."""
+    return _target(url, media_path(url, place), place)
 
 
 def image_cell(

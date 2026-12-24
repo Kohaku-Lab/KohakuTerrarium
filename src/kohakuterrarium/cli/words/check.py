@@ -64,6 +64,20 @@ WORDS: dict[str, tuple[str, ...]] = {
         "크리처를 만들 수 있음({name})",
         "Kreatur lässt sich bauen ({name})",
     ),
+    "recipe builds ({name})": (
+        "建得起配方的團隊（{name}）",
+        "建得起配方的团队（{name}）",
+        "レシピのチームを組み立てられる（{name}）",
+        "레시피의 팀을 만들 수 있음({name})",
+        "Team des Rezepts lässt sich bauen ({name})",
+    ),
+    "{name} [creatures: {creatures}, channels: {channels}]": (
+        "{name}［生物：{creatures}，頻道：{channels}］",
+        "{name}［生物：{creatures}，频道：{channels}］",
+        "{name} [クリーチャー: {creatures}、チャンネル: {channels}]",
+        "{name} [크리처: {creatures}, 채널: {channels}]",
+        "{name} [Kreaturen: {creatures}, Kanäle: {channels}]",
+    ),
     "llm ping ({name})": (
         "模型有回答（{name}）",
         "模型有回答（{name}）",
@@ -294,6 +308,14 @@ WORDS: dict[str, tuple[str, ...]] = {
         "KT {version} は専用インストーラーで入れたものではないため、自分では更新しません。",
         "KT {version}은(는) 전용 설치 프로그램으로 설치되지 않아 스스로 업데이트하지 않습니다.",
         "KT {version} wurde nicht mit dem eigenen Installer installiert und aktualisiert sich deshalb nicht selbst.",
+    ),
+    "KT runs in a container here. To update it, get the new image and make "
+    "the container again with the same volume, which holds the data.": (
+        "KT 在容器裡執行。更新時請取得新的映像檔，再用原來的 volume 重新建立容器，資料就在這個 volume 裡。",
+        "KT 在容器里运行。更新时请获取新的镜像，再用原来的卷重新创建容器，数据就在这个卷里。",
+        "KT はコンテナの中で動いています。更新するには新しいイメージを取得し、データが入っている同じボリュームでコンテナを作り直してください。",
+        "KT가 컨테이너에서 실행 중입니다. 업데이트하려면 새 이미지를 받아, 데이터가 들어 있는 같은 볼륨으로 컨테이너를 다시 만드세요.",
+        "KT läuft hier in einem Container. Zum Aktualisieren hole das neue Image und lege den Container mit demselben Volume neu an, in dem die Daten liegen.",
     ),
     "Update it the way you installed it:": (
         "請用當初安裝的方式更新：",

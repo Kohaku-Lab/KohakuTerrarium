@@ -180,6 +180,7 @@ ENTRIES = (
             "mouse",
             "docker",
             "wsl",
+            "second seat",
             "computer use",
         ),
         cards=("computer-browser", "computer-new", "computer-desks"),

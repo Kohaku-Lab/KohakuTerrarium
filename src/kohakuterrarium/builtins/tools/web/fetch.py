@@ -3,6 +3,7 @@
 import time
 from collections.abc import Awaitable
 from typing import Any
+from urllib.parse import urlsplit
 
 from kohakuterrarium.builtins.tools.network import HopRefused, policy_of
 from kohakuterrarium.builtins.tools.web.deepseek import (
@@ -22,11 +23,25 @@ from kohakuterrarium.builtins.tools.web.page.markdown import (
     page_text,
     whole_page,
 )
+from kohakuterrarium.llm.recovery.service import service_refusal
 from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
+from kohakuterrarium.utils.deferred import deferred_module
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.refusal import Refusal
+
+httpx = deferred_module("httpx")
 
 logger = get_logger(__name__)
 
+# What the status of a site's answer says of the page.
+_BY_STATUS = {
+    401: "blocked",
+    403: "blocked",
+    404: "gone",
+    410: "gone",
+    429: "busy",
+    451: "blocked",
+}
 MAX_CONTENT_SIZE = 100_000  # Bound fetched pages before adding them to context.
 
 
@@ -162,7 +177,7 @@ class WebFetchTool(BaseTool):
         if answer is not None and answer.is_html:
             if text := whole_page(answer.text):
                 return reading.done("httpx", text)
-        return ToolResult(error=f"Failed to fetch {url}. {reading.why()}")
+        return ToolResult(error=reading.why())
 
 
 class _Reading:
@@ -171,6 +186,8 @@ class _Reading:
     def __init__(self, url: str) -> None:
         self._url = url
         self._failed: list[str] = []
+        # The error of asking the site itself; the reader service speaks of itself.
+        self._of_site: Exception | None = None
 
     async def attempt(self, way: str, reading: Awaitable[Any]) -> Any:
         """What ``reading`` gives; ``None``, noted, when it does not work."""
@@ -181,6 +198,8 @@ class _Reading:
         except Exception as exc:
             reason = str(exc).partition("\n")[0] or type(exc).__name__
             self._failed.append(f"{way}: {reason}")
+            if way == "httpx":
+                self._of_site = exc
             logger.debug(
                 "Web fetch backend failed, trying next",
                 backend=way,
@@ -199,7 +218,24 @@ class _Reading:
         return ToolResult(output=text, exit_code=0, metadata={"backend": way})
 
     def why(self) -> str:
-        return "; ".join(self._failed) or "It holds no text."
+        """What the site said no with, then what each way met."""
+        refusal = _refusal_of(self._url, self._of_site)
+        met = "; ".join(self._failed) or "It holds no text."
+        return f"{refusal.plain()}\nNot read: {self._url}. {met}"
+
+
+def _refusal_of(url: str, error: Exception | None) -> Refusal:
+    """What the site of ``url`` said no with; without an error it has no text."""
+    host = urlsplit(url).netloc
+    if error is None:
+        return Refusal("empty", host)
+    if isinstance(error, httpx.HTTPStatusError):
+        status = error.response.status_code
+        kind = _BY_STATUS.get(status, "away" if status >= 500 else "refused")
+        return Refusal(kind, host, said=f"HTTP {status}")
+    return service_refusal(error, host) or Refusal(
+        "unreached", host, said=str(error) or type(error).__name__
+    )
 
 
 __all__ = ["MAX_CONTENT_SIZE", "WebFetchTool"]

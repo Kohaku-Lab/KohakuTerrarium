@@ -11,7 +11,12 @@ from typing import Any
 from kohakuterrarium.session.search.embedding import BaseEmbedder, NullEmbedder
 from kohakuterrarium.session.search.index import HistoryIndex
 from kohakuterrarium.session.search.navigation import HistoryNavigator
-from kohakuterrarium.session.search.results import HistoryFilter, SearchHits, fuse
+from kohakuterrarium.session.search.results import (
+    HistoryFilter,
+    SearchHits,
+    fuse,
+    keywords_only,
+)
 from kohakuterrarium.session.search.write_lock import IndexBusyError
 from kohakuterrarium.utils.logging import get_logger
 
@@ -320,7 +325,7 @@ class LiveHistoryIndex:
                 if self._closed or (mode == "semantic" and not semantic_fallback):
                     raise
                 reason = str(exc) or type(exc).__name__
-                notices.append(f"Embedding unavailable; using keyword search: {reason}")
+                notices.append(keywords_only(exc))
                 logger.warning("History search uses keywords only", error=reason)
         if meaning is None:
             hits = await self._store.run(self._by_keyword, query, k, wanted)

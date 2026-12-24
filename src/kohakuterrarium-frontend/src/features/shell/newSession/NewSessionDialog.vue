@@ -24,13 +24,13 @@
 
           <SitePicker v-model="onNode" :label="t('cluster.spawn.label')" execution-target />
 
-          <LocalPathField :model-value="pwd" :label="t('lab.new.pwd')" placeholder="/home/user/my-project" :browse-label="t('lab.new.browse')" test-id="new-pwd" :projects="nodeProjects" :project-list-label="t('lab.new.projectList')" @update:model-value="setPwd" />
+          <LocalPathField :on-node="onNode" :model-value="pwd" :label="t('lab.new.pwd')" placeholder="/home/user/my-project" :browse-label="t('lab.new.browse')" test-id="new-pwd" :projects="nodeProjects" :project-list-label="t('lab.new.projectList')" @update:model-value="setPwd" />
 
           <div class="flex flex-col gap-1 h-64 shrink-0">
             <span class="kt-text-body font-medium text-warm-600 dark:text-warm-300">{{ t(kind === "creature" ? "lab.new.config" : "lab.new.recipe") }}</span>
             <ConfigPicker v-model="configPath" :kind="kind" :on-node="onNode" site-required class="flex-1" @left="$emit('close')" />
           </div>
-          <LocalPathField v-model="configPath" :label="t(kind === 'creature' ? 'lab.new.localConfig' : 'lab.new.localRecipe')" :placeholder="kind === 'creature' ? '/path/to/folder · @pkg/creatures/name' : '/path/to/folder · @pkg/terrariums/name'" :browse-label="t('lab.new.browse')" test-id="new-config-path" />
+          <LocalPathField :on-node="onNode" v-model="configPath" :label="t(kind === 'creature' ? 'lab.new.localConfig' : 'lab.new.localRecipe')" :placeholder="kind === 'creature' ? '/path/to/folder · @pkg/creatures/name' : '/path/to/folder · @pkg/terrariums/name'" :browse-label="t('lab.new.browse')" test-id="new-config-path" />
 
           <div v-if="!silent" class="flex flex-wrap items-center gap-2 kt-text-body">
             <span class="text-warm-500">{{ t("lab.new.openAfter") }}</span>
