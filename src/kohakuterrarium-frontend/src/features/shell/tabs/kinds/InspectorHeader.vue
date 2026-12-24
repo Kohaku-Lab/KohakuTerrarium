@@ -37,7 +37,6 @@ import { useStatusStore } from "@/features/session/store/status"
 import { costIn } from "@/platform/cost/cost"
 import { useCostWords } from "@/platform/cost/costWords"
 import { useI18n } from "@/platform/i18n/i18n"
-import { relativeTime } from "@/platform/time/relativeTime"
 
 const nameOfModel = useModelNames()
 const props = defineProps({
