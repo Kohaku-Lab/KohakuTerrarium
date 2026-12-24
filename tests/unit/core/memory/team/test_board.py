@@ -81,9 +81,9 @@ def test_every_note_has_its_row_and_comes_back(store):
     plan = _change("a:b", "one", at=2.0)
     board.put(plan)
     board.put(_change("a:b", None, at=3.0, change_id=gone_id(plan.id)))
-    assert set(store.state.keys()) == {b"team_note:before", b"team_note:a:b"} or set(
-        store.state.keys()
-    ) == {"team_note:before", "team_note:a:b"}
+    keys = {key.decode() if isinstance(key, bytes) else key for key in store.state}
+    rows = {key for key in keys if key.startswith("team_note:")}
+    assert rows == {"team_note:before", "team_note:a:b"}
     store.state["team_note:broken"] = {"note": "broken"}
 
     again = TeamBoard()

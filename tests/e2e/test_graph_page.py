@@ -750,12 +750,10 @@ def test_a_person_connects_creatures_on_the_graph(tmp_path, browser):
         page.get_by_role("radio", name="Network").click()
         node("Otto").wait_for(timeout=SHOWN)
 
-        # The session is stopped from the empty canvas, after a question.
+        # The session is stopped from the empty canvas, at once: no creature works.
         canvas = page.locator(".kt-graph-canvas").bounding_box()
         page.mouse.click(canvas["x"] + 40, canvas["y"] + 40, button="right")
         page.get_by_role("menuitem", name="Stop session").click()
-        assert graph()["creatures"], "stopped before the question was answered"
-        page.locator("[data-test=confirm-run]").click()
         wait_until_sync(
             lambda: not server.get("/api/runtime/graph")["graphs"],
             what="the session is stopped",

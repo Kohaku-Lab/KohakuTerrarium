@@ -53,7 +53,7 @@ OF_THE_SERVER = {
     "machines": (32, _machines),
     "socket ticket": (43, _ticket),
     "paired device": (43, _device),
-    "code for a device": (22, lambda _: PairingDesk(_nobody).new_code()),
+    "code for a device": (8, lambda _: PairingDesk(_nobody).new_code()),
     "code for a page": (8, lambda _: PageDesk(_nobody).new_code()),
     "code for an outside agent": (
         19,

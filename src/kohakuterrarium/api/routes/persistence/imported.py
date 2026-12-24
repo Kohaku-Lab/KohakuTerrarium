@@ -5,7 +5,6 @@ import tempfile
 from collections.abc import AsyncIterable
 from pathlib import Path
 
-import aiofiles
 from fastapi import Depends, HTTPException, Request
 
 from kohakuterrarium.api.routes.persistence._executor import (
@@ -17,7 +16,9 @@ from kohakuterrarium.studio.persistence.import_file import (
     SessionImportError,
     import_upload,
 )
+from kohakuterrarium.utils.deferred import deferred_module
 
+aiofiles = deferred_module("aiofiles")
 router = Router()
 
 

@@ -73,6 +73,13 @@ WORDS: dict[str, tuple[str, ...]] = {
         "0에서 1 사이의 숫자",
         "eine Zahl von 0 bis 1",
     ),
+    "a whole number from 1": (
+        "1 以上的整數",
+        "1 以上的整数",
+        "1 以上の整数",
+        "1 이상의 정수",
+        "eine ganze Zahl ab 1",
+    ),
     "a whole number from 0 or {word}": (
         "0 以上的整數，或 {word}",
         "0 以上的整数，或 {word}",

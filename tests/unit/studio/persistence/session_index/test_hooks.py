@@ -149,6 +149,29 @@ class TestSessionIndexHook:
         row = idx.get("alice.kohakutr")
         assert row["preview"] == "after gate"
 
+    def test_the_end_of_a_short_turn_is_written_though_nothing_follows(
+        self, idx, tmp_path, monkeypatch
+    ):
+        written = threading.Event()
+        upsert = idx.upsert
+
+        def watched_upsert(entry):
+            upsert(entry)
+            if entry.preview == "hello":
+                written.set()
+
+        monkeypatch.setattr(idx, "upsert", watched_upsert)
+        store = _make_store(tmp_path, "short")
+        hook = SessionIndexHook(
+            store, idx, flush_every_n_events=999, flush_every_seconds=0.05
+        )
+        try:
+            store.append_event("alice", "user_input", {"content": "hello"})
+            assert written.wait(5), "the row still shows the state before the turn"
+        finally:
+            hook.detach()
+            store.close(update_status=False)
+
 
 class TestSharedIndexWriter:
     def test_sessions_share_writer_and_detach_keeps_peers_working(

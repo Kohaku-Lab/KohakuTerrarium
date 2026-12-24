@@ -3,7 +3,8 @@
 ``kt serve`` runs a team of three. Without the mouse the person goes from the first page
 past the rail, looks into a dialog and out of it, opens a conversation, hears an answer once
 and as a whole, answers a question, and on the graph goes from node to node, connects two
-and opens the conversation in one.
+and opens the conversation in one. A pane is made wider by its grip and stays so. On the
+phone what lies behind a sheet is out of reach, and closing it leads back to where it was.
 
 Needs what ``test_page.py`` needs.
 """
@@ -14,6 +15,7 @@ import pytest
 
 from tests.e2e._kt import Kt
 from tests.e2e.test_graph_page import TEAM, WRITER
+from tests.e2e.test_page import SCREENS
 from tests.helpers.waiting import wait_until_sync
 
 pytestmark = pytest.mark.timeout(240)
@@ -125,6 +127,22 @@ def test_a_person_uses_kt_without_a_mouse(tmp_path, browser):
         dialog.wait_for(state="hidden")
         comes_to("[data-test=rail-new-session]")
 
+        # The rail made wider by its grip is as wide after a reload.
+        grip = page.locator("[data-test=rail-grip]")
+        usual = int(grip.get_attribute("aria-valuenow"))
+        go_to("[data-test=rail-grip]")
+        for _ in range(2):
+            page.keyboard.press("ArrowRight")
+        page.reload()
+        grip.wait_for(timeout=30_000)
+        assert int(grip.get_attribute("aria-valuenow")) == usual + 32
+        assert round(grip.locator("..").bounding_box()["width"]) == usual + 32
+        go_to("[data-test=rail-grip]")
+        page.keyboard.press("Enter")
+        assert int(grip.get_attribute("aria-valuenow")) == usual
+        page.locator("[data-test=lab-tile-open]").wait_for(timeout=30_000)
+        page.evaluate(HEAR)
+
         # Past the rail to the page, a look inside the session and back, and into it.
         go_to("[data-test=skip]", "Shift+Tab")
         page.keyboard.press("Enter")
@@ -185,4 +203,45 @@ def test_a_person_uses_kt_without_a_mouse(tmp_path, browser):
         assert (
             on_node().endswith("Otto") or creature("Otto")["creature_id"] in on_node()
         )
+
+        # The phone: a page over a sheet over the conversation, and the way back.
+        page = browser.new_page(locale="en-US", **SCREENS[1][2])
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.goto(server.url)
+        page.locator("[data-test^=lab-session-graph]").first.tap(timeout=30_000)
+
+        def reached(part):
+            return page.locator(part).evaluate("(one) => !one.closest('[inert]')")
+
+        page.locator("[data-test=strip-jar]").tap(timeout=30_000)
+        comes_to("[data-test=inside-sheet]")
+        assert not reached("[data-test=touch-main]")
+
+        def activate(part, does):
+            """As a screen reader does it; what just opened takes nothing for a moment."""
+            press = (
+                "(all) => all.forEach((one) => one.checkVisibility() && one.click())"
+            )
+
+            def done():
+                return does() or page.locator(part).evaluate_all(press)
+
+            wait_until_sync(done, what=f"{part} to do what it does")
+
+        files = page.locator("[data-test=files-page]")
+        activate("[data-test=inside-tool-files]", files.count)
+        comes_to("[data-test=files-page]")
+        assert not reached("[data-test=inside-sheet]")
+        back = "[data-test=files-page] [data-test=touch-back]"
+        activate(back, lambda: not files.count())
+        comes_to("[data-test=inside-tool-files]")
+        assert reached("[data-test=inside-sheet]")
+        assert not reached("[data-test=touch-main]")
+        sheet = page.locator("[data-test=inside-sheet]")
+        activate(
+            "[data-test=inside-sheet] [data-test=sheet-close]",
+            lambda: not sheet.count(),
+        )
+        comes_to("[data-test=strip-jar]")
+        assert reached("[data-test=touch-main]")
     assert errors == []

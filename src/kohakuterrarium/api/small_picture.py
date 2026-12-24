@@ -33,7 +33,12 @@ def small_answer(path: Path) -> Response | None:
             image.draft("RGB", (SIDE, SIDE))
             has_holes = image.has_transparency_data
             picture = image.convert("RGBA" if has_holes else "RGB")
-    except (OSError, ValueError, PIL.UnidentifiedImageError, Image.DecompressionBombError):
+    except (
+        OSError,
+        ValueError,
+        PIL.UnidentifiedImageError,
+        Image.DecompressionBombError,
+    ):
         return None
     picture.thumbnail((SIDE, SIDE), Image.Resampling.LANCZOS)
     made = io.BytesIO()

@@ -1,6 +1,6 @@
 <template>
   <Teleport v-if="step" to="body">
-    <div class="kt-v2 kt-point" data-test="point">
+    <div class="kt-v2 kt-point" data-over-all data-test="point">
       <div v-show="box" class="kt-point__frame" :style="box?.frame" aria-hidden="true" data-test="point-frame" />
       <section v-show="box" ref="note" class="kt-point__note kt-v2-float kt-v2-edge border" :style="box?.note" role="status" data-test="point-note">
         <p class="m-0 kt-point__text text-warm-800 dark:text-warm-100">{{ first ? t("point.first") : step.text }}</p>
@@ -28,6 +28,7 @@ import { aboveBars, around } from "@/features/pointing/where"
 import { useI18n } from "@/platform/i18n/i18n"
 import { useShellKind } from "@/platform/device/useShellKind"
 import { useSoftKeyboard } from "@/platform/device/useSoftKeyboard"
+import { smoothScroll } from "@/platform/device/motion"
 
 /** The frame around the control of the step, with its line of text; everything stays usable. */
 const { t } = useI18n()
@@ -103,8 +104,7 @@ function meet(control) {
 
 function bring(control) {
   broughtAt = performance.now()
-  const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches
-  control.scrollIntoView({ block: "center", behavior: calm ? "auto" : "smooth" })
+  control.scrollIntoView({ block: "center", behavior: smoothScroll() })
 }
 
 /** Whether it can be seen from top to bottom, or is too tall for that. */
