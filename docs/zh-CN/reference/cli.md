@@ -226,12 +226,13 @@ kt setup --check [--json]
 检查环境：配置目录、已安装套件、终端指令、桌面窗口支持、默认模型。全部通过时退出码才是 `0`。检查之后会列出现在开放的内容，和 **设置 → 检查** 是同一份清单：读取这台电脑上正在运行的服务器；没有服务器时，只看这台电脑本身。这份清单不影响退出码。
 
 ```
-kt doctor [target] [--llm NAME] [--ping]
+kt doctor [target] [--llm NAME] [--ping] [--home-dir PATH]
 ```
 
 - `target`：要以严格检查构建的生物目录或套件参照。没有意义的子代理字段，以及 KT 没有的内置子代理，以 `!` 列出，不算失败。
 - `--llm`：改检查这个模型，而不是默认模型。
 - `--ping`：另外进行一次真实（会计费）的模型调用。
+- `--home-dir`: 服务器的文件夹，如果它启动时另外指定了（`--home-dir` 或 `KT_CONFIG_DIR`）。
 
 ### `kt open`
 
@@ -246,9 +247,9 @@ kt open <path>...
 邀请在 KT 外面运行的 Agent（Claude Code、Codex 等）进入运行中服务器的一个会话，或管理整个 KT。见[共生者](../guides/symbionts.md)。
 
 ```
-kt link invite [--privileged] [--at URL] [--session NAME | --kt] [--url URL]
-kt link list [--session NAME | --kt] [--url URL]
-kt link remove NAME [--session NAME | --kt] [--url URL]
+kt link invite [--privileged] [--at URL] [--session NAME | --kt] [--url URL] [--home-dir PATH]
+kt link list [--session NAME | --kt] [--url URL] [--home-dir PATH]
+kt link remove NAME [--session NAME | --kt] [--url URL] [--home-dir PATH]
 ```
 
 - `invite`：打印要交给 Agent 的那一行。代码只能用一次，10 分钟内有效。
@@ -259,6 +260,7 @@ kt link remove NAME [--session NAME | --kt] [--url URL]
 - `--session`：会话的 id 或名称；开着好几个时，`invite` 需要它。
 - `--kt`：不是一个会话，而是整个 KT：Agent 和 Gems 一样管理它。
 - `--url`：要询问的 KT 服务器；默认是这台机器上 `kt serve` 启动的那个。
+- `--home-dir`: 服务器的文件夹，如果它启动时另外指定了（`--home-dir` 或 `KT_CONFIG_DIR`）。
 
 Agent 自己用的是 `kt-link`（`kt link` 后面接 `join`、`who`、`send`、`ask`、`wait`、`read` 等是同一个程序）；
 `kt-link --help` 列出它的命令。
@@ -738,12 +740,13 @@ kt serve start [flags]
 服务器保存会话后结束；有生物在工作时，命令会写出它们的名字。超过 `--timeout` 秒，服务器不管在做什么都会被结束。
 
 ```
-kt serve stop [--timeout 30]
+kt serve stop [--timeout 30] [--home-dir PATH]
 ```
 
 | 旗标 | 型别 | 默认 | 说明 |
 |---|---|---|---|
 | `--timeout` | float | `30` | 有序结束可以用的秒数。 |
+| `--home-dir` | path | `~/.kohakuterrarium` | 服务器的文件夹，如果它启动时另外指定了（`--home-dir` 或 `KT_CONFIG_DIR`）。 |
 
 #### `kt serve restart`
 
@@ -756,6 +759,12 @@ kt serve restart [--timeout 30] [flags of start]
 #### `kt serve status`
 
 打印服务器是否在运行，以及地址、进程编号、版本、git commit 和日志文件。上一个服务器没有收尾就结束时会说明，并以 1 结束。
+
+```
+kt serve status [--home-dir PATH]
+```
+
+- `--home-dir`: 服务器的文件夹，如果它启动时另外指定了（`--home-dir` 或 `KT_CONFIG_DIR`）。
 
 #### `kt serve at-login`
 
@@ -774,13 +783,14 @@ kt serve at-login [on | off | status] [start 的旗标]
 读 `~/.kohakuterrarium/run/web.log`。
 
 ```
-kt serve logs [--follow] [--lines 80]
+kt serve logs [--follow] [--lines 80] [--home-dir PATH]
 ```
 
 | 旗标 | 型别 | 默认 | 说明 |
 |---|---|---|---|
 | `--follow` | flag | （无） | Tail log。 |
 | `--lines` | int | `80` | 一开始印的行数。 |
+| `--home-dir` | path | `~/.kohakuterrarium` | 服务器的文件夹，如果它启动时另外指定了（`--home-dir` 或 `KT_CONFIG_DIR`）。 |
 
 #### `kt serve tunnel`
 
@@ -871,6 +881,8 @@ kt service {install | uninstall | status | edit} {--host | --client | --all} [fl
 ### `kt admin`
 
 Web server 的访问 token、用户账号与邀请。见[认证](../guides/authentication.md)。
+
+每个命令都接受 `--home-dir PATH`：服务器的文件夹，如果它启动时另外指定了（`--home-dir` 或 `KT_CONFIG_DIR`）。
 
 | 指令 | 说明 |
 |---|---|

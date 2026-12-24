@@ -419,7 +419,7 @@ python -c "import secrets;print(secrets.token_hex(32))" | \
 sudo systemctl daemon-reload
 sudo systemctl restart kohakuterrarium-host
 
-sudo -u kohakuterrarium-host kt admin users add operator --role admin
+sudo kt admin users add operator --role admin --home-dir /var/lib/kohakuterrarium/host
 ```
 
 The drop-in uses `LoadCredential=` so secrets never appear in

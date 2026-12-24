@@ -272,7 +272,7 @@ Check**, read from the servers that run on this computer, or from the computer
 itself when none runs. The list never changes the exit code.
 
 ```
-kt doctor [target] [--llm NAME] [--ping]
+kt doctor [target] [--llm NAME] [--ping] [--home-dir PATH]
 ```
 
 - `target`: a creature folder or package reference to build with strict checks. A
@@ -280,6 +280,7 @@ kt doctor [target] [--llm NAME] [--ping]
   have, is listed with `!` and fails nothing.
 - `--llm`: check this model instead of the default one.
 - `--ping`: also make one real, billed model call.
+- `--home-dir`: folder of the server, when it was started with one of its own (`--home-dir` or `KT_CONFIG_DIR`).
 
 ### `kt open`
 
@@ -296,9 +297,9 @@ Invite an agent that runs outside KT (Claude Code, Codex, ...) into a session of
 server, or to manage the whole KT. See [Symbionts](../guides/symbionts.md).
 
 ```
-kt link invite [--privileged] [--at URL] [--session NAME | --kt] [--url URL]
-kt link list [--session NAME | --kt] [--url URL]
-kt link remove NAME [--session NAME | --kt] [--url URL]
+kt link invite [--privileged] [--at URL] [--session NAME | --kt] [--url URL] [--home-dir PATH]
+kt link list [--session NAME | --kt] [--url URL] [--home-dir PATH]
+kt link remove NAME [--session NAME | --kt] [--url URL] [--home-dir PATH]
 ```
 
 - `invite`: print the line to give to the agent. The code works once, for 10 minutes.
@@ -309,6 +310,7 @@ kt link remove NAME [--session NAME | --kt] [--url URL]
 - `--session`: id or name of the session; `invite` needs it when several are open.
 - `--kt`: the whole KT instead of a session: the agent manages it, as a Gems does.
 - `--url`: the KT server to ask; default: the one `kt serve` started here.
+- `--home-dir`: folder of the server, when it was started with one of its own (`--home-dir` or `KT_CONFIG_DIR`).
 
 The agent itself uses `kt-link` (`kt link` followed by `join`, `who`, `send`, `ask`, `wait`,
 `read`, ... is the same program); `kt-link --help` lists its commands.
@@ -846,12 +848,13 @@ The server saves its sessions and ends; while creatures are at work, the command
 names them. After `--timeout` seconds the server is ended whatever it does.
 
 ```
-kt serve stop [--timeout 30]
+kt serve stop [--timeout 30] [--home-dir PATH]
 ```
 
 | Flag | Type | Default | Description |
 |---|---|---|---|
 | `--timeout` | float | `30` | Seconds it may take to end in order. |
+| `--home-dir` | path | `~/.kohakuterrarium` | Folder of the server, when it was started with one of its own (`--home-dir` or `KT_CONFIG_DIR`). |
 
 #### `kt serve restart`
 
@@ -867,6 +870,12 @@ kt serve restart [--timeout 30] [flags of start]
 
 Print whether the server is running, and its address, process id, version, git
 commit and log. After a server that ended without notice it says so, and exits with 1.
+
+```
+kt serve status [--home-dir PATH]
+```
+
+- `--home-dir`: folder of the server, when it was started with one of its own (`--home-dir` or `KT_CONFIG_DIR`).
 
 #### `kt serve at-login`
 
@@ -888,13 +897,14 @@ stays stopped until the next login.
 Read `~/.kohakuterrarium/run/web.log`.
 
 ```
-kt serve logs [--follow] [--lines 80]
+kt serve logs [--follow] [--lines 80] [--home-dir PATH]
 ```
 
 | Flag | Type | Default | Description |
 |---|---|---|---|
 | `--follow` | flag | (none) | Tail the log. |
 | `--lines` | int | `80` | Initial lines to print. |
+| `--home-dir` | path | `~/.kohakuterrarium` | Folder of the server, when it was started with one of its own (`--home-dir` or `KT_CONFIG_DIR`). |
 
 #### `kt serve tunnel`
 
@@ -995,6 +1005,9 @@ in one service). `--name` picks the worker of `--client`: `worker-1` when it is 
 
 Access tokens, user accounts and invitations of the web server. See
 [Authentication](../guides/authentication.md).
+
+Every command takes `--home-dir PATH`: the folder of the server, when it was started with one of its own
+(`--home-dir` or `KT_CONFIG_DIR`).
 
 | Command | Notes |
 |---|---|
