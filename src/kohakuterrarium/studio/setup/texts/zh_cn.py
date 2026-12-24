@@ -38,7 +38,7 @@ TEXTS: dict[str, str] = {
     "api.openai": "兼容 OpenAI（大多数供应商）",
     "api.responses": "OpenAI Responses",
     "api.anthropic": "兼容 Anthropic",
-    "notice.request": "KT 接下来会向 {provider} 发送一个很短的请求，确认模型真的会回答。",
+    "notice.request": "为了确认模型真的会回答，KT 会向 {provider} 发送一个很短的请求。",
     "check.credentials": "已读取登录",
     "check.service": "已连上 {provider}",
     "check.answer": "{model} 已回答",
@@ -62,7 +62,7 @@ TEXTS: dict[str, str] = {
     "done.creature": "已连接。新的会话会用生物 {creature} 开始。",
     "note.small_context": "{model} 目前只能容纳 {tokens} Token。KT 建议至少 32,000。如果是 Ollama，请设置 OLLAMA_CONTEXT_LENGTH=32768 再重新启动。",
     "note.address": "地址是 {address}。",
-    "note.no_tools": "{model} 在这个服务器上不能调用工具，生物只能聊天。请换一个模型，或打开服务器的工具功能：llama.cpp 加上 --jinja，vLLM 加上 --enable-auto-tool-choice。",
+    "note.no_tools": "{model} 在这个服务器上不接受工具调用，所以 KT 让它用文字写出调用，效果会差一些。更好的做法是换一个模型，或打开服务器的工具功能：llama.cpp 加上 --jinja，vLLM 加上 --enable-auto-tool-choice。",
     # A look at a saved provider
     "look.ok": "{provider} 有回应，模型数：{count}",
     "look.no_list": "{provider} 有回应，但没有列出模型。请照它的写法输入模型名称。",

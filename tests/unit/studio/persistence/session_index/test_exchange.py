@@ -97,6 +97,7 @@ def test_latest_exchange_counts_prompts_and_takes_the_last_one():
         "last_user": "third question",
         "last_reply": "third [image]",
         "turn_count": 3,
+        "said": "third question\nsecond question\nfirst question",
     }
     assert latest_exchange([]) == EMPTY_EXCHANGE
     assert latest_exchange([_feedback("only feedback")]) == EMPTY_EXCHANGE

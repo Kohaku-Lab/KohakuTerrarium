@@ -35,13 +35,13 @@ const idOf = (message) => String(message?.id ?? message?.eventId ?? message?.cli
 const rowOf = (node) =>
   (node?.nodeType === 1 ? node : node?.parentElement)?.closest("[data-message-key]")
 
-/** The row at the top of the view as `{ id, offset }`, `offset` in px on the screen, or null. */
+/** The row at the top of the view as `{ id, offset }`, `offset` in px of the view, or null. */
 export function placeOf(el, anchor) {
   if (!anchor || !el.contains(anchor.element)) return null
   const row = rowOf(anchor.element) || el.querySelector("[data-message-key]")
   if (!row) return null
   const offset = row.getBoundingClientRect().top - el.getBoundingClientRect().top
-  return { id: row.dataset.messageKey, offset }
+  return { id: row.dataset.messageKey, offset: offset / cssZoom(el) }
 }
 
 export function createRowsAround({ messages, rows, view, end, ahead, slow, moved, idle }) {
@@ -85,7 +85,7 @@ export function createRowsAround({ messages, rows, view, end, ahead, slow, moved
     const row = nodeOf(el, id)
     if (!row) return false
     const at = row.getBoundingClientRect().top - el.getBoundingClientRect().top
-    el.scrollTop += (at - offset) / cssZoom(el)
+    el.scrollTop += at / cssZoom(el) - offset
     moved(el)
     return true
   }

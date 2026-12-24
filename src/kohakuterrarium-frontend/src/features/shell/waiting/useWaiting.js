@@ -2,7 +2,7 @@ import { ElMessage } from "element-plus"
 import { computed, effectScope, reactive, ref, shallowRef, watch } from "vue"
 
 import { creatureNameFor, tabKeyFor } from "@/features/session/model/creatureKeys"
-import { isPatient, waiterKey, waitingItems } from "@/features/shell/waiting/model"
+import { driveKey, isPatient, waiterKey, waitingItems } from "@/features/shell/waiting/model"
 import {
   askingTargets,
   followedScopes,
@@ -111,6 +111,15 @@ function create() {
     ),
   )
   const items = computed(() => all.value.filter((item) => !isPatient(item)))
+  // What holds up the session on the screen is asked there.
+  const beside = ({ sessionId, scope }) =>
+    !tabs.showsSession(scope) && !tabs.showsSession(sessionId)
+  const elsewhere = computed(() => all.value.filter((item) => isPatient(item) || beside(item)))
+  /** The user decided about the drive `id` here: no older list brings it back. */
+  function decided(id) {
+    settled.set(driveKey(id), Date.now() + FETCH_MS)
+    setTimeout(() => conversations.fetchAll(), FETCH_MS)
+  }
   const asked = computed(() => list([]).map((item) => waiterKey(item.sessionId, item.who)))
 
   // An answered question leaves the server's list only at its next read.
@@ -198,11 +207,13 @@ function create() {
     open,
     all,
     items,
+    elsewhere,
     unsent,
     unsentCount,
     finished,
     sessionName,
     answer,
+    decided,
     decline,
     show,
     stop,
@@ -212,6 +223,7 @@ function create() {
 /**
  * What waits for the user in any session, shared by the pill, the sheet, the Lab and the
  * session: `items` those someone stands still for, `all` also the questions left open,
+ * `elsewhere` is `all` without what holds up the session on the screen,
  * `unsent` the sessions with answers that KT does not have yet.
  */
 export function useWaiting() {

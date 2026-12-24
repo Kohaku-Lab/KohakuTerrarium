@@ -17,6 +17,7 @@ from kohakuterrarium.terrarium.tools.permission import (
 @register_builtin("group_wire")
 class GroupWireTool(GroupTool):
     across = True
+    changes_nothing = True
 
     @property
     def tool_name(self) -> str:

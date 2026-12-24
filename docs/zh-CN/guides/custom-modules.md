@@ -597,7 +597,7 @@ subagents:
           tool_call_budget: [75, 100]
 ```
 
-子代理里面要跑的是别的框架或你自己写的 Agent 时，就继承 `SubAgent` 实现 `async run(input_text) -> SubAgentResult`。见 [子代理](../concepts/modules/sub-agent.md)。
+要把工作交给别的框架或你自己写的 Agent 时，写一个执行它的工具，或把它加成[外部生物](external-creatures.md)。见 [子代理](../concepts/modules/sub-agent.md)。
 
 ## 打包自定义模块
 

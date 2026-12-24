@@ -150,6 +150,8 @@ tags:
 | `POST /api/sessions/{session_id}/drives/{drive_id}/assign` | Assign or reassign a Drive to a graph member. | `{assignee_creature_id*, assignee_graph_id, expected_revision*, idempotency_key}` |
 | `GET /api/sessions/{session_id}/drives/{drive_id}/audit` | Return the ACL-gated canonical mutation history. |  |
 | `GET /api/sessions/{session_id}/drives/{drive_id}/deliveries` | Return ACL-gated retry, recovery, and dead-letter history. |  |
+| `POST /api/sessions/{session_id}/drives/{drive_id}/finish` | End a Drive as done, also one that waits for this approval. |  |
+| `POST /api/sessions/{session_id}/drives/{drive_id}/go-on` | Give a Drive that stopped its next turn, with `more` of a used-up budget. | `{more}` |
 | `POST /api/sessions/{session_id}/drives/{drive_id}/owner` | Transfer Drive ownership through an explicit audited mutation. | `{new_owner*, expected_revision*, idempotency_key}` |
 | `GET /api/sessions/{session_id}/drives/{drive_id}/progress` | Return ACL-gated, append-only progress observations. |  |
 | `POST /api/sessions/{session_id}/drives/{drive_id}/progress` | Append a progress observation without requiring a revision. | `{summary*, evidence, idempotency_key}` |
@@ -541,8 +543,9 @@ tags:
 | `DELETE /api/auth/tokens/{token_id}` |  |  |
 | `GET /api/auth/users` |  |  |
 | `POST /api/auth/users` |  | `{username*, password*, role, kind, folders}` |
+| `GET /api/auth/users/space` | What KT keeps for each account on the disk, deleted ones included; reads every folder. |  |
 | `DELETE /api/auth/users/{user_id}` |  |  |
-| `PATCH /api/auth/users/{user_id}` | Change an account; its running creatures follow at once. | `{role, is_active, kind, folders}` |
+| `PATCH /api/auth/users/{user_id}` | Change an account; its running creatures follow at once. | `{role, is_active, kind, folders, password}` |
 
 ## 从其他设备使用
 
@@ -776,3 +779,9 @@ tags:
 | Route | Purpose | Takes |
 |---|---|---|
 | `GET /api/sidebar` | `{open, projects, recent}`. | `?recent` |
+
+## `/api/usage`
+
+| Route | Purpose | Takes |
+|---|---|---|
+| `GET /api/usage` | Return tokens and cost since a moment, in total and by session, largest first. | `?since*` |

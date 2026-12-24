@@ -267,7 +267,7 @@ class HostToolsMixin:
         except Exception as exc:
             logger.warning("External sub-agent spawn failed", error=str(exc))
             return ExternalToolResult(text=str(exc), is_error=True)
-        job_task = manager._tasks[job_id]
+        job_task = manager.get_task(job_id)
         self._track(job_id, "subagent", name, job_task)
         subagent = manager.get_live_subagent(job_id)
         provider = getattr(subagent, "llm", None)
@@ -313,7 +313,6 @@ class HostToolsMixin:
                 continue
             self._interrupted.add(job_id)
             if kind == "subagent":
-                job = manager._jobs.get(job_id)
-                if job is not None and hasattr(job, "subagent"):
-                    job.subagent.cancel()
-            request_cancellation(task)
+                manager.request_cancel(job_id)
+            else:
+                request_cancellation(task)

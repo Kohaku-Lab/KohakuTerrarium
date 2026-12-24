@@ -21,6 +21,8 @@ describe("paths in prose", () => {
     ["請看docs/報告/說明.md。", ["docs/報告/說明.md"]],
     ["請看 報告/說明.md，謝謝", ["報告/說明.md"]],
     ["在src/a.py:10行和src/b.py裡", ["src/a.py:10", "src/b.py"]],
+    ["寫進 清單.md，寫好了：待辦.txt", ["清單.md", "待辦.txt"]],
+    ["看.gitignore，再把清單.md給我", [".gitignore"]],
     ["報告/說明.md", ["報告/說明.md"]],
     ['the file "docs/my report.md" is new', ["docs/my report.md"]],
     ["the file “docs/my report.md:4” is new", ["docs/my report.md:4"]],
