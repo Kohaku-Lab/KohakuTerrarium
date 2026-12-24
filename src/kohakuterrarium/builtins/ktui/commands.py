@@ -43,7 +43,7 @@ LOCAL_COMMANDS = [
         "desc": "start another creature or a team in a session of its own (this one is saved)",
     },
     {"name": "resume", "desc": "continue another saved session (this one is saved)"},
-    {"name": "older", "desc": "load the older turns not shown"},
+    {"name": "older", "args": "[all]", "desc": "load the older turns not shown"},
     {"name": "setup", "desc": "connect a model: what was found, and every other way"},
     {"name": "login", "desc": "sign in to a provider: /login <provider>"},
     {
@@ -209,7 +209,7 @@ async def run_command(shell: Any, text: str, echo: bool = True) -> None:
             await show_how(shell)
             return
         case "older":
-            await shell.messages.load_older(entry)
+            await shell.messages.load_older(entry, everything=args.strip() == "all")
             return
         case "rename":
             await shell.sessions.rename(args)

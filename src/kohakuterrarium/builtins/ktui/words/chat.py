@@ -242,12 +242,19 @@ WORDS = {
         "이전 턴 {turns}개는 표시하지 않음",
         "{turns} ältere Durchgänge nicht gezeigt",
     ),
-    "/older (or a click, or ctrl+↑ then l) loads more · /export saves all": (
-        "/older（或點一下，或 ctrl+↑ 再按 l）載入更多 · /export 儲存全部",
-        "/older（或点一下，或 ctrl+↑ 再按 l）加载更多 · /export 保存全部",
-        "/older（クリック、または ctrl+↑ のあと l）でさらに読み込み · /export で全部を保存",
-        "/older(또는 클릭, 또는 ctrl+↑ 후 l)로 더 불러오기 · /export로 전체 저장",
-        "/older (oder ein Klick, oder ctrl+↑, dann l) lädt mehr · /export speichert alles",
+    "/older (or a click) loads more, /older all everything": (
+        "/older（或點一下）載入更多，/older all 載入全部",
+        "/older（或点一下）加载更多，/older all 加载全部",
+        "/older（またはクリック）でさらに、/older all で全部を読み込み",
+        "/older(또는 클릭)로 더, /older all로 전부 불러오기",
+        "/older (oder ein Klick) lädt mehr, /older all alles",
+    ),
+    "ctrl+f finds only what is loaded here": (
+        "ctrl+f 只找得到已載入的內容",
+        "ctrl+f 只找得到已加载的内容",
+        "ctrl+f はここに読み込んだ内容だけを検索します",
+        "ctrl+f는 여기에 불러온 내용만 찾습니다",
+        "ctrl+f findet nur, was hier geladen ist",
     ),
     "no older turns than these": (
         "沒有更早的回合了",
