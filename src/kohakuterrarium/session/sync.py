@@ -59,6 +59,8 @@ from kohakuterrarium.session.run_state import LIFECYCLE_KEY, read_lifecycle, sto
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.repair.mark import SOURCE_KEY
 from kohakuterrarium.session.resume.target import SUCCESSOR_KEY, current_file
+from kohakuterrarium.session.run_sync.receive import RunReceiver
+from kohakuterrarium.session.run_sync.send import RunTee
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.lifecycle.open import finish_owned, open_owned_store
 from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
@@ -104,7 +106,7 @@ class SessionEventTee:
     events the queue has no room for are read from the store later. After a lost
     connection the mirror is asked what it has, and gets the rest of the store
     before anything newer. The artifacts follow on their own, so that events never
-    wait for a large file.
+    wait for a large file, and the sub-agent runs go when nothing else has to.
 
     ``held`` is how many events of each namespace the mirror already has; the
     rest is sent first. None means it has everything recorded so far.
@@ -154,13 +156,16 @@ class SessionEventTee:
         self._final: tuple[dict[str, int], dict[str, Any], dict[str, int]] | None = None
         self._last_meta: dict[str, Any] | None = None
         self._artifacts: ArtifactTee | None = None
+        self._runs: RunTee | None = None
+        # Set while the queue holds nothing and nothing out of it is on its way.
+        self._quiet = asyncio.Event()
         self._channels = ChannelTee(self._ask_channels, self._read, self._send_channel)
         # Whether the queue has an item for the channels.
         self._channels_wait = False
         # Set once the mirror has every record of a session that has ended.
         self.records_sent = asyncio.Event()
-        # Whether the controller has all artifacts as well.
-        self.artifacts_sent = True
+        # Whether the controller has all artifacts and sub-agent runs as well.
+        self.rest_sent = True
         # What the metadata said of the session's run before it ran here.
         self.lifecycle_before: dict[str, Any] = {}
 
@@ -192,10 +197,13 @@ class SessionEventTee:
         self._store.subscribe_channels(self._on_channels)
         if self._store.channel_ends():
             self._enqueue_channels()
-        self._pump_task = self._loop.create_task(self._pump())
+        self._pump_task = self._loop.create_task(self._run_pump())
         if self._link is not None:
             self._artifacts = self._send_artifacts()
             self._store.subscribe_artifacts(self._artifacts.note)
+            if not is_part(self._session_id):
+                self._runs = self._send_runs()
+                self._store.subscribe_runs(self._runs.note)
         self._attached = True
 
     def _send_artifacts(self) -> ArtifactTee:
@@ -204,6 +212,22 @@ class SessionEventTee:
             self._session_id, folder, self._node, NAMESPACE, self._target
         )
 
+    def _send_runs(self) -> RunTee:
+        return RunTee(
+            self._session_id,
+            self._read,
+            self._node,
+            NAMESPACE,
+            self._target,
+            free=self._nothing_to_send,
+        )
+
+    async def _nothing_to_send(self) -> None:
+        """Wait until no record and no artifact has to be sent."""
+        while not self._quiet.is_set() or not self._artifacts.idle.is_set():
+            await self._quiet.wait()
+            await self._artifacts.idle.wait()
+
     def _follow_no_more(self) -> None:
         self._attached = False
         self._store.unsubscribe(self._on_event)
@@ -211,6 +235,8 @@ class SessionEventTee:
         self._store.unsubscribe_channels(self._on_channels)
         if self._artifacts is not None:
             self._store.unsubscribe_artifacts(self._artifacts.note)
+        if self._runs is not None:
+            self._store.unsubscribe_runs(self._runs.note)
 
     def send_meta(self) -> None:
         """Queue the metadata that changed since it was last queued."""
@@ -246,9 +272,10 @@ class SessionEventTee:
     def finish(self) -> asyncio.Task | None:
         """Follow the store no longer, and return the pump.
 
-        The pump ends once the mirror was sent all events, the last metadata and the
-        artifacts, and raises when they cannot be read. A store finished before it closes
-        is only read again for events the queue had no room for.
+        The pump ends once the mirror was sent all events, the last metadata, the
+        artifacts and the sub-agent runs, and raises when the events cannot be read. A
+        store finished before it closes is only read again for events the queue had no
+        room for, and for the runs.
         """
         if self._attached:
             self._follow_no_more()
@@ -266,10 +293,14 @@ class SessionEventTee:
         """Idempotently unsubscribe from the store and stop the outbound pump."""
         if self._attached:
             self._follow_no_more()
-        if self._artifacts is not None:
-            self._artifacts.stop()
+        self._stop_followers()
         if self._pump_task is not None and not self._pump_task.done():
             self._pump_task.cancel()
+
+    def _stop_followers(self) -> None:
+        for follower in (self._artifacts, self._runs):
+            if follower is not None:
+                follower.stop()
 
     def _on_event(self, key: str, data: dict) -> None:
         try:
@@ -336,6 +367,7 @@ class SessionEventTee:
         store instead, before any newer one, and queued metadata becomes one item.
         Metadata right behind metadata joins it.
         """
+        self._quiet.clear()
         if item[0] == "meta" and self._last_queued is not None:
             self._last_queued["meta"] |= item[1]["meta"]
             return
@@ -356,8 +388,17 @@ class SessionEventTee:
                 return
         self._queue.put_nowait(item)
 
+    async def _run_pump(self) -> None:
+        """Pump until the end; what follows the records does not outlive it."""
+        try:
+            await self._pump()
+        finally:
+            self._stop_followers()
+
     async def _pump(self) -> None:
         while True:
+            if self._queue.empty():
+                self._quiet.set()
             wire_type, body = await self._queue.get()
             if body is self._last_queued:
                 self._last_queued = None
@@ -369,8 +410,11 @@ class SessionEventTee:
                     await self._continue_over_new_link()
             if wire_type == "end":
                 self.records_sent.set()
+                self._quiet.set()
                 if self._artifacts is not None:
-                    self.artifacts_sent = await self._artifacts.finish()
+                    self.rest_sent = await self._artifacts.finish()
+                if self._runs is not None:
+                    self.rest_sent &= await self._runs.finish()
                 return
 
     async def _send_item(self, wire_type: str, body: dict[str, Any]) -> None:
@@ -507,11 +551,15 @@ class SessionEventTee:
         if self._link is not None:
             await mirror_ends(self._node, self._session_id, target_node=self._target)
             self.records_sent.set()
-            artifacts = self._send_artifacts()
+            self._quiet.set()
+            self._artifacts = self._send_artifacts()
             try:
-                self.artifacts_sent = await artifacts.finish()
+                self.rest_sent = await self._artifacts.finish()
+                if not is_part(self._session_id):
+                    self._runs = self._send_runs()
+                    self.rest_sent &= await self._runs.finish()
             finally:
-                artifacts.stop()
+                self._stop_followers()
 
     async def undo(self) -> None:
         """Give a mirror that is no longer fed its ``lifecycle_before`` back."""
@@ -745,9 +793,9 @@ async def complete_mirror(
 
     A mirror that another machine continues is left alone. One that holds events the
     file does not, because this machine died before it wrote them, keeps its events
-    and is told why the session ended. ``records_sent`` is set when only artifacts are
-    still to come. False when some of those were not taken. Raises when the
-    controller does not answer.
+    and is told why the session ended. ``records_sent`` is set when only artifacts and
+    sub-agent runs are still to come. False when some of those were not taken. Raises
+    when the controller does not answer.
     """
     ends = await mirror_ends(node, session_id)
     if ends is None:
@@ -765,7 +813,7 @@ async def complete_mirror(
             tee.records_sent = records_sent
         await tee.send_rest(events=whole)
         await mirror_ends(node, session_id)
-        return tee.artifacts_sent
+        return tee.rest_sent
     finally:
         await asyncio.to_thread(store.close, update_status=False)
 
@@ -876,6 +924,7 @@ class SessionMirrorWriter:
             lambda session_id: artifacts_folder(self.path_of(session_id)),
             self.store_for,
         )
+        self._runs = RunReceiver(self.store_for)
         lab_node.register_app_extension(NAMESPACE, self._dispatch)
 
     @property
@@ -1260,7 +1309,8 @@ class SessionMirrorWriter:
     async def _dispatch(self, msg: AppMessage) -> dict[str, Any] | None:
         body = msg.body or {}
         artifacts = msg.type in ArtifactReceiver.TYPES
-        if not artifacts and msg.type not in _TYPES:
+        runs = msg.type in RunReceiver.TYPES
+        if not (artifacts or runs) and msg.type not in _TYPES:
             return {
                 "error": {
                     "kind": "unknown_type",
@@ -1292,6 +1342,10 @@ class SessionMirrorWriter:
             return await self._artifacts.handle(
                 msg.type, session_id, body, msg.sender_node
             )
+        if runs:
+            if is_part(session_id) or not self._is_from(session_id, msg.sender_node):
+                return {"runs": None, "kept": False}
+            return await self._runs.handle(msg.type, session_id, body)
         if msg.type == "ends":
             return await self._ends(
                 session_id, msg.sender_node, channels=bool(body.get(ASK_KEY))

@@ -9,6 +9,7 @@ import asyncio
 import contextlib
 import json
 import logging
+import os
 import re
 import socket
 import subprocess
@@ -20,6 +21,7 @@ from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 
 import httpx
+import psutil
 import pytest
 import uvicorn
 from kohakutui import App
@@ -44,6 +46,7 @@ from kohakuterrarium.builtins.ktui.remote import RemoteSession
 from kohakuterrarium.builtins.ktui.setup import lessons
 from kohakuterrarium.builtins.ktui.words import WORDS, say
 from kohakuterrarium.builtins.tools.bash.bash import BashTool
+from kohakuterrarium.builtins.tools.subprocess import terminal
 from kohakuterrarium.core.agent import Agent
 from kohakuterrarium.core.config.types import AgentConfig, InputConfig, OutputConfig
 from kohakuterrarium.core.jobs.job import JobState
@@ -865,7 +868,15 @@ async def _read_a_running_job(shell: KtuiShell, app: App, name: str) -> None:
         return [line for line in lines() if "more · ctrl+end" in line]
 
     await _type(app, "print please")
-    await _until(lambda: shell.focused.view.jobs, "the running call")
+    jobs = shell.focused.view.jobs
+    await _until(lambda: jobs, "the running call")
+    # a line of the user after it is what one ctrl+c stops
+    wait = f'!"{Path(sys.executable).as_posix()}" -c "import time; time.sleep(60)"'
+    app.inject({"text": wait}, {"key": "enter"})
+    await _until(lambda: len(jobs) == 2, "a line of the user beside it")
+    app.inject({"key": "ctrl+c"})
+    await _until(lambda: len(jobs) == 1, "the end of that line")
+    assert [job.name for job in jobs.values()] == ["bash"]
     app.inject({"key": "alt+3"})
     await _until(lambda: "late" in "".join(printed()[-1:]), "its newest line")
     screen = "\n".join(app.screen())
@@ -895,6 +906,108 @@ async def _read_a_running_job(shell: KtuiShell, app: App, name: str) -> None:
     app.inject({"key": "esc"})
     await _until(lambda: shell.chrome.page == "chat", "the conversation again")
     assert shell.focused.view.name == name and "> xyz" not in "\n".join(app.screen())
+
+
+# Leaves two programs behind, notes them and its own group, and may stay or talk on.
+LEAVES_TWO = """
+import os, subprocess, sys, time
+if sys.argv[1] == "start":
+    quiet = dict.fromkeys(("stdin", "stdout", "stderr"), subprocess.DEVNULL)
+    wait = [sys.executable, "-c", "import time; time.sleep(60)"]
+    print(*(subprocess.Popen(wait, **quiet).pid for _ in "ab"), flush=True)
+else:
+    group = os.getpgrp() if hasattr(os, "getpgrp") else 0
+    left = subprocess.check_output([sys.executable, __file__, "start"], text=True)
+    open(sys.argv[2], "w").write(f"{left.strip()} {group}")
+    print("noted by", sys.argv[1], flush=True)
+    if sys.argv[1] == "talk":
+        for number in range(100_000_000):
+            print("said", number, flush=True)
+    time.sleep(0 if sys.argv[1] == "go" else 60)
+"""
+
+
+class _Lines:
+    """The user's ``!`` lines: each leaves a helper and a program that has a window. Neither
+    has a process group of its own, which would freeze a ``sudo`` that asks in the terminal.
+    """
+
+    def __init__(self, shell: KtuiShell, app: App, folder: Path, monkeypatch) -> None:
+        self.shell, self.app, self.folder = shell, app, folder
+        self.open: set[int] = set()
+        (folder / "leaves.py").write_text(LEAVES_TWO, encoding="utf-8")
+        monkeypatch.setattr(terminal, "with_window", lambda these: self.open & {*these})
+
+    async def left_by(self, how: str) -> tuple[psutil.Process, psutil.Process]:
+        """Types a line and waits until it said so, while it may still run."""
+        note = self.folder / f"left by {how}"
+        note.unlink(missing_ok=True)
+        python, script = Path(sys.executable).as_posix(), self.folder / "leaves.py"
+        line = f'!"{python}" "{script.as_posix()}" {how} "{note.as_posix()}"'
+        self.app.inject({"text": line}, {"key": "enter"})
+        await _until(lambda: note.exists() and note.read_text(), f"the line to {how}")
+        helper, shown, group = note.read_text(encoding="utf-8").split()
+        assert int(group) == (os.getpgrp() if hasattr(os, "getpgrp") else 0)
+        self.open.add(int(shown))
+        await _until(
+            lambda: "noted by" in self._screen(), f"what the line to {how} says"
+        )
+        return psutil.Process(int(helper)), psutil.Process(int(shown))
+
+    async def ended(self, left: tuple[psutil.Process, psutil.Process]) -> None:
+        helper, shown = left
+        await _until(lambda: not _alive(helper), "the end of the helper")
+        assert _alive(shown), "a program with a window stays open"
+        shown.kill()
+
+    def runs(self) -> list[str]:
+        return [job.name for job in self.shell.focused.view.jobs.values()]
+
+    def _screen(self) -> str:
+        return "\n".join(self.app.screen())
+
+    async def one_after_the_other(self) -> None:
+        """One that ends leaves both running; stopped by key and on the Work page only the
+        program with a window stays. One that talks without an end is shown as it talks.
+        """
+        app, screen = self.app, self._screen
+        kept = await self.left_by("go")
+        await _until(lambda: not self.runs(), "its end")
+        assert all(map(_alive, kept))
+        for one in kept:
+            one.kill()
+
+        left = await self.left_by("stay")
+        assert self.runs() == ["!"] and "esc esc" in screen()
+        app.inject({"key": "esc"})
+        await _until(lambda: "esc again" in _key_line(app), "the first press")
+        assert self.runs() == ["!"]
+        app.inject({"key": "esc"})
+        await _until(lambda: not self.runs(), "the stop by key")
+        await self.ended(left)
+
+        def newest() -> int:
+            return max(map(int, re.findall(r"said (\d+)", screen())), default=0)
+
+        left = await self.left_by("talk")
+        await _until(lambda: newest() > 2000, "what it says, as it comes")
+        assert "output left out" in screen()
+        app.inject({"key": "alt+3"})
+        await _until(lambda: "› ⚙ !" in screen() and newest(), "it on the Work page")
+        seen = newest()
+        await _until(lambda: newest() > seen, "its next lines")
+        app.inject({"key": "s"})
+        await _until(lambda: not self.runs(), "the stop on the page")
+        await self.ended(left)
+        app.inject({"key": "alt+1"})
+        await _until(lambda: self.shell.chrome.page == "chat", "the conversation")
+
+
+def _alive(process: psutil.Process) -> bool:
+    try:
+        return process.is_running() and process.status() != psutil.STATUS_ZOMBIE
+    except psutil.NoSuchProcess:
+        return False
 
 
 async def _change_a_note(shell: KtuiShell, app: App) -> None:
@@ -2454,7 +2567,9 @@ class TestKtuiWorkflow:
         await _until(lambda: "ops" not in wired()[0], "undone in the server")
         await _invite_an_outside_agent(shell, app, url)
         app.inject({"key": "alt+1"})
-        await _until(lambda: "back again" in screen(), "the conversation")
+        await _until(lambda: shell.chrome.page == "chat", "the conversation")
+        lines = _Lines(shell, app, tmp_path, monkeypatch)
+        await lines.one_after_the_other()
 
         # /plugin without a name opens the Settings page there; what it sets is set in the server
         await _type(app, "/plugin")
@@ -2527,12 +2642,15 @@ class TestKtuiWorkflow:
         await _go_on_there(url, there.session_id)
         await _begins_with_the_leader(url, tmp_path)
 
+        # leaving ends a line that still runs, as a stop does
+        left = await lines.left_by("stay")
         # /stop: confirmed, the session stops in the server (it stays saved), ktui leaves;
         # /exit would have left it running
         await _type(app, "/stop")
         await _until(lambda: "in the server, then leave?" in screen(), "the confirm")
         app.inject({"key": "y"})
         await asyncio.wait_for(run, 10)
+        await lines.ended(left)
         assert not [
             s for s in await running_sessions(url) if s["session_id"] == session_id
         ]

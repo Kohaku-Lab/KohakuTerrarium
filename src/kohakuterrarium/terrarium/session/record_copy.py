@@ -27,6 +27,7 @@ from kohakuterrarium.session.store.records.artifacts import (
     artifacts_dir_for,
     artifacts_folder,
     deleted_state,
+    is_incoming,
     put_artifact,
     state,
     was_deleted,
@@ -551,7 +552,7 @@ class ArtifactCopy:
         into = artifacts_dir_for(Path(self.dst.path))
         for item in self._root.rglob("*"):
             name = item.relative_to(self._root).as_posix()
-            if not item.is_file() or name.startswith(f"{INCOMING_FOLDER}/"):
+            if not item.is_file() or is_incoming(name):
                 continue
             stat = item.stat()
             now = (stat.st_size, stat.st_mtime_ns)

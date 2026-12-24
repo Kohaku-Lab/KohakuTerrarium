@@ -16,6 +16,7 @@ config / context surfaces too.
 
 import asyncio
 import os
+import sys
 
 import pytest
 
@@ -47,6 +48,12 @@ def _make_tool() -> PythonTool:
 
 
 class TestPythonToolInProcessOnMobile:
+    async def test_the_code_has_no_input(self):
+        before = sys.stdin
+        result = await _make_tool()._execute({"code": "input()"}, context=_Ctx())
+        assert "EOFError" in result.output
+        assert sys.stdin is before
+
     @pytest.mark.asyncio
     async def test_captures_stdout(self):
         tool = _make_tool()

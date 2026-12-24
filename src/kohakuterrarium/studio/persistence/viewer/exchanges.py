@@ -47,6 +47,6 @@ def build_exchanges_payload(
         "stop_reason": run_state.saved_stop_reason(
             {**meta, "node_id": meta.get("on_node")}
         ),
-        "turn_count": len(every),
+        "turn_count": every[-1]["turn"] if every else 0,
         "exchanges": every[-count:],
     }

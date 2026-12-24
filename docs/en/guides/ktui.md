@@ -63,11 +63,11 @@ Drag a divider to change a width; ktui remembers it.
 | `shift+enter`, `alt+enter` | New line. |
 | `↑` | What you sent before. `ctrl+r` searches it. |
 | `@` | Name a file or a creature. The creature is told where the file is and reads it itself. |
-| `!` | Run a shell command in the creature's folder. |
+| `!` | Run a shell command in the creature's folder. It runs until it ends or you stop it: `esc` twice or `ctrl+c` while it is what runs last, else `s` on the Work page or `ctrl+b`. Its output shows as it comes, and only the newest part is kept. Stopping it, or closing the terminal UI, ends everything it started except programs with a window of their own; what a finished command left running goes on. |
 | `alt+v` | Attach the picture on the clipboard. `/attach <path>` attaches a file. |
 | `ctrl+g` | Write the message in `$EDITOR`. |
 | `esc` | One step back: close, leave a page, clear the draft. |
-| `esc` `esc` | Stop the creature you see. |
+| `esc` `esc` | Stop what runs last: the creature you see, or your `!` command. |
 | `ctrl+c` | Clear the draft, otherwise stop at once. Twice when nothing runs: leave. |
 
 The last line of the screen shows the keys that work where you are. `F1` lists all of them.
