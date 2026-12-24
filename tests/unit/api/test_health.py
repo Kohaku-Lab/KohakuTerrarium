@@ -1,11 +1,4 @@
-"""Unit tests for the ``/healthz`` and ``/readyz`` endpoints.
-
-These endpoints drive Docker HEALTHCHECK, reverse-proxy active health
-probes, and load-balancer rotation, so the status-code contract is
-load-bearing.  Each test wires only the health routers onto a
-minimal :class:`FastAPI` app — no lifespan, no real door — so a
-``lab-host`` simulation does not require an actual Lab transport.
-"""
+"""``/healthz``, ``/readyz`` and the state of the laboratory, as a proxy and a page read them."""
 
 from types import SimpleNamespace
 
@@ -18,6 +11,8 @@ from kohakuterrarium.api.routes import health as health_route
 from kohakuterrarium.api.routes import lab_status as lab_status_route
 from kohakuterrarium.terrarium.multi_node.record import HostRecord
 
+BIND = "127.0.0.1:8100"
+
 
 @pytest.fixture(autouse=True)
 def _own_node():
@@ -26,98 +21,52 @@ def _own_node():
     set_service(None)
 
 
-def _mini_app(*, lab_mode: str = "standalone", door_open: bool = False) -> FastAPI:
+def _client(mode: str, door_open: bool) -> TestClient:
     app = FastAPI()
-    app.state.lab_mode = lab_mode
-    app.state.lab_bind = "127.0.0.1:8100"
-    if door_open:
-        app.state.lab_door = SimpleNamespace(is_open=True)
+    app.state.lab_mode = mode
+    app.state.lab_bind = BIND
+    app.state.lab_door = SimpleNamespace(is_open=door_open)
     app.include_router(health_route.router)
     app.include_router(lab_status_route.router, prefix="/api/lab")
-    return app
+    return TestClient(app)
 
 
-class TestHealthz:
-    def test_standalone_healthz_ok(self):
-        with TestClient(_mini_app()) as c:
-            r = c.get("/healthz")
-        assert r.status_code == 200
-        assert r.json() == {"status": "ok"}
-
-    def test_lab_host_healthz_ok_even_without_a_door(self):
-        """Liveness must not depend on the lab transport — only on the
-        process being up.
-        """
-        with TestClient(_mini_app(lab_mode="lab-host")) as c:
-            r = c.get("/healthz")
-        assert r.status_code == 200
-
-
-class TestReadyz:
-    def test_standalone_readyz_ready(self):
-        with TestClient(_mini_app()) as c:
-            r = c.get("/readyz")
-        assert r.status_code == 200
-        body = r.json()
-        assert body["status"] == "ready"
-        assert body["mode"] == "standalone"
-
-    def test_lab_host_readyz_503_while_the_door_is_closed(self):
-        """In ``lab-host`` mode while no worker can connect, readyz
-        returns 503 so a reverse-proxy keeps traffic away while the
-        AIO entry script is still mid-boot.
-        """
-        with TestClient(_mini_app(lab_mode="lab-host")) as c:
-            r = c.get("/readyz")
-        assert r.status_code == 503
-        body = r.json()
-        assert body["status"] == "not_ready"
-        assert body["mode"] == "lab-host"
-
-    def test_lab_host_readyz_200_with_an_open_door(self):
-        with TestClient(_mini_app(lab_mode="lab-host", door_open=True)) as c:
-            r = c.get("/readyz")
-        assert r.status_code == 200
-        body = r.json()
-        assert body["status"] == "ready"
-        assert body["lab_bind"] == "127.0.0.1:8100"
+@pytest.mark.parametrize(
+    "mode, door_open, ready, bind",
+    [
+        ("standalone", False, True, None),
+        ("lab-host", True, True, BIND),
+        ("lab-host", False, False, BIND),
+    ],
+)
+def test_a_host_no_worker_can_reach_is_alive_but_not_ready(
+    mode, door_open, ready, bind
+):
+    client = _client(mode, door_open)
+    assert client.get("/healthz").json() == {"status": "ok"}
+    answer = client.get("/readyz")
+    assert answer.status_code == (200 if ready else 503)
+    assert answer.json()["status"] == ("ready" if ready else "not_ready")
+    status = client.get("/api/lab/status").json()
+    assert (status["mode"], status["lab_bind"]) == (mode, bind)
+    assert status["clients"] == status["away"] == []
 
 
-class TestLabStatus:
-    def test_standalone_lab_status_empty(self):
-        with TestClient(_mini_app()) as c:
-            r = c.get("/api/lab/status")
-        assert r.status_code == 200
-        body = r.json()
-        assert body["mode"] == "standalone"
-        assert body["lab_bind"] is None
-        assert body["clients"] == body["away"] == []
-
-    def test_a_worker_that_left_is_listed_as_away(self, monkeypatch):
-        app = _mini_app(lab_mode="lab-host", door_open=True)
-        node = shared_node()
-        monkeypatch.setattr(node.laboratory, "alive_clients", lambda: {"w2"})
-        node.service._record = HostRecord(
-            away={"cat": ("w1", "g1"), "g1": ("w1", "g1")}, left={"w1": 12.5}
-        )
-        with TestClient(app) as c:
-            body = c.get("/api/lab/status").json()
-        assert [one["node_id"] for one in body["clients"]] == ["w2"]
-        assert body["away"] == [
-            {
-                "node_id": "w1",
-                "last_seen": 12.5,
-                "sessions": ["g1"],
-                "removed": [],
-                "creatures": {},
-                "stopping": {},
-            }
-        ]
-
-    def test_lab_host_lab_status_reports_bind(self):
-        with TestClient(_mini_app(lab_mode="lab-host")) as c:
-            r = c.get("/api/lab/status")
-        assert r.status_code == 200
-        body = r.json()
-        assert body["mode"] == "lab-host"
-        assert body["lab_bind"] == "127.0.0.1:8100"
+def test_a_worker_that_left_is_listed_as_away(monkeypatch):
+    node = shared_node()
+    monkeypatch.setattr(node.laboratory, "alive_clients", lambda: {"w2"})
+    node.service._record = HostRecord(
+        away={"cat": ("w1", "g1"), "g1": ("w1", "g1")}, left={"w1": 12.5}
+    )
+    body = _client("lab-host", True).get("/api/lab/status").json()
+    assert [one["node_id"] for one in body["clients"]] == ["w2"]
+    assert body["away"] == [
+        {
+            "node_id": "w1",
+            "last_seen": 12.5,
+            "sessions": ["g1"],
+            "removed": [],
+            "creatures": {},
+            "stopping": {},
+        }
+    ]

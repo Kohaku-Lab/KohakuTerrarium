@@ -1300,7 +1300,6 @@ export default {
   "cluster.pill.tooltip": ({ n }) => `컴퓨터 ${n}대 연결됨 — 자세히 보려면 클릭`,
   "cluster.popover.title": "연결된 컴퓨터",
   "cluster.popover.close": "닫기",
-  "cluster.site.host": "호스트",
   "cluster.site.creatureCount": ({ n }) => `크리처 ${n}개`,
   "cluster.chat.crossSiteBadge": "컴퓨터 간",
   "cluster.spawn.label": "실행 위치",

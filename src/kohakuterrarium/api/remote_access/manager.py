@@ -22,7 +22,7 @@ from kohakuterrarium.api.remote_access.pairing.desk import PairingDesk
 from kohakuterrarium.api.remote_access.pairing.devices import DeviceStore
 from kohakuterrarium.api.remote_access.pairing.qr import qr_path
 from kohakuterrarium.api.remote_access.ways.base import Way, WayError
-from kohakuterrarium.utils.config_dir import config_path
+from kohakuterrarium.utils.config_dir import config_path, with_home
 from kohakuterrarium.utils.deferred import deferred
 
 if TYPE_CHECKING:
@@ -30,6 +30,7 @@ if TYPE_CHECKING:
     from kohakuterrarium.api.remote_access.ways.setup.base import WaySetup
 
 all_ways = deferred("kohakuterrarium.api.remote_access.ways.all:all_ways")
+runs_at = deferred("kohakuterrarium.mcp_server.service:runs_at")
 
 
 def _no_keeper() -> "Keeper":
@@ -130,6 +131,7 @@ class RemoteAccess:
                 timing=self._timing,
                 check=lambda origin, proof: self._check(origin, proof),
                 changed=self._note_change,
+                shared=lambda: self._is_shared(way),
             )
             opening.audiences.append(audience)
             audience.use(opening)
@@ -147,6 +149,22 @@ class RemoteAccess:
             await opening.stop()
         audience.use(None)
         await audience.closed()
+
+    def _is_shared(self, way: Way) -> bool:
+        """Whether ``kt mcp-serve`` has the fixed address of a way open."""
+        address = way.setup.address() if way.setup else None
+        return address is not None and runs_at(self.folder.parent, address)
+
+    def _other_program(self, way: Way) -> str | None:
+        """The command that stops the other program at the address of a way in use."""
+        in_use = any(
+            opening.way is way
+            and (opening.state != "closed" or opening.reason == "ngrok_refused")
+            for audience in self._audiences
+            if (opening := audience.opening)
+        )
+        stop = with_home("kt mcp-serve stop")
+        return stop if in_use and self._is_shared(way) else None
 
     def _entrance(self, opening: Opening) -> Entrance:
         gate = EntranceGate(self._app, self.desk, self.devices, self.connections)
@@ -319,6 +337,7 @@ class RemoteAccess:
                     "fixed": way.setup is not None,
                     "setup": way.setup.status() if way.setup else None,
                     "address": way.setup.address() if way.setup else None,
+                    "stop_other": self._other_program(way),
                 }
                 for way in self._ways.values()
             ],

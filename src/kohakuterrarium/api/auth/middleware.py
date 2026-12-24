@@ -77,11 +77,6 @@ class HostTokenMiddleware:
             await self._app(scope, receive, send)
             return
 
-        # Preflight carries no application credentials; the subsequent request is gated.
-        if scope["type"] == "http" and scope.get("method", "").upper() == "OPTIONS":
-            await self._app(scope, receive, send)
-            return
-
         # The entrance for paired devices has checked this request already.
         if device_of(scope) is not None:
             await self._app(scope, receive, send)

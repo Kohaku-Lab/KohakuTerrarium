@@ -434,6 +434,13 @@ WORDS: dict[str, tuple[str, ...]] = {
         "내려받지 않았습니다. 답하려면 터미널에서 실행하세요.",
         "Nicht heruntergeladen: Führe es in einem Terminal aus, um zu antworten.",
     ),
+    "Not downloaded. Run this in a terminal to answer, or add --download to agree.": (
+        "沒有下載。請在終端機裡執行，才能回答；或加上 --download 表示同意。",
+        "没有下载。请在终端里执行，才能回答；或加上 --download 表示同意。",
+        "ダウンロードしていません。ターミナルで実行して答えるか、--download を付けて同意してください。",
+        "내려받지 않았습니다. 터미널에서 실행해 답하거나, --download를 붙여 동의하세요.",
+        "Nicht heruntergeladen. Führe es in einem Terminal aus, um zu antworten, oder stimme mit --download zu.",
+    ),
     "Download it? [y/N] ": (
         "要下載嗎？[y/N] ",
         "要下载吗？[y/N] ",
@@ -520,6 +527,20 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Falls sich kein Browser geöffnet hat, öffne diese Seite: {url}",
     ),
     # Status
+    "`kt mcp-serve` has this address open too, so a device may reach either of the two. To stop that one: {command}": (
+        "`kt mcp-serve` 也開著這個網址，所以裝置可能連到兩者中的任何一個。要停止那一個：{command}",
+        "`kt mcp-serve` 也开着这个网址，所以设备可能连到两者中的任何一个。要停止那一个：{command}",
+        "`kt mcp-serve` もこのアドレスを開いているため、端末がどちらにつながるかは決まりません。そちらを止めるには: {command}",
+        "`kt mcp-serve`도 이 주소를 열고 있어 기기가 둘 중 어느 쪽에든 연결될 수 있습니다. 그쪽을 멈추려면: {command}",
+        "`kt mcp-serve` hat diese Adresse auch offen, ein Gerät kann also bei jedem der beiden landen. Das andere beenden: {command}",
+    ),
+    "`kt mcp-serve` has this address open too, and ngrok leads it to only one of the two. To stop that one: {command}": (
+        "`kt mcp-serve` 也開著這個網址，而 ngrok 只會把它連到兩者中的一個。要停止那一個：{command}",
+        "`kt mcp-serve` 也开着这个网址，而 ngrok 只会把它连到两者中的一个。要停止那一个：{command}",
+        "`kt mcp-serve` もこのアドレスを開いていますが、ngrok がつなぐのは片方だけです。そちらを止めるには: {command}",
+        "`kt mcp-serve`도 이 주소를 열고 있는데, ngrok은 둘 중 하나로만 연결합니다. 그쪽을 멈추려면: {command}",
+        "`kt mcp-serve` hat diese Adresse auch offen, und ngrok führt nur zu einem der beiden. Das andere beenden: {command}",
+    ),
     "Use from other devices is open.": (
         "其他裝置可以使用這台電腦的 KT。",
         "其他设备可以使用这台电脑的 KT。",

@@ -1,22 +1,27 @@
 """The user's panel: it shows, starts nothing unasked, and never disturbs a list."""
 
 import asyncio
+import io
 from contextlib import asynccontextmanager
 
 import pytest
+from PIL import Image
 
 from kohakuterrarium.computer.errors import StepUnsureError
 from kohakuterrarium.computer.places.protocol import CAN_SET_UP, Desk, PlaceState
 from kohakuterrarium.computer.session import control, panel
 from kohakuterrarium.computer.session.panel import Panel
 from kohakuterrarium.computer.session.session import ComputerSession
+from kohakuterrarium.computer.shared import watch
 from tests.helpers.fake_computer import FakePlace
 
 
 @pytest.fixture(autouse=True)
 def quick(monkeypatch):
-    monkeypatch.setattr(panel, "WATCH_EVERY_S", 0.01)
-    monkeypatch.setattr(panel, "WORK_EVERY_S", 0.01)
+    monkeypatch.setattr(panel, "TELL_EVERY_S", 0.01)
+    monkeypatch.setattr(panel, "UNPACED_EVERY_S", 0.01)
+    monkeypatch.setattr(panel, "SETTLED_S", 0.05)
+    monkeypatch.setattr(watch, "LOOK_EVERY_S", 0.01)
     monkeypatch.setattr(control, "LEFT_AFTER_S", 0)
 
 
@@ -89,6 +94,51 @@ async def test_it_shows_the_screen_and_only_what_changed(place, session):
                 await asyncio.sleep(0.005)
     # its own connection is closed, the creature's is not
     assert [screen.closed for screen in place.screens] == [False, True]
+
+
+async def test_a_slow_line_gets_the_newest_picture_and_never_a_row_of_old_ones(
+    place, session
+):
+    await session.look()
+    async with opened(session) as client:
+        client.say(type="view", fit=[200, 200])
+        for left in range(0, 200, 10):
+            place.desktop.paint((left, 0, left + 9, 99), "black")
+            await asyncio.sleep(0.01)
+        # nobody has shown a picture yet
+        assert client.pictures() <= panel.AHEAD + 1
+        seen = client.pictures()
+        client.say(type="shown")
+        async with asyncio.timeout(5):
+            while client.pictures() == seen:
+                await asyncio.sleep(0.005)
+        newest = Image.open(io.BytesIO(client.frames[-1]["jpeg"]))
+        assert newest.size == (200, 150)
+        assert newest.convert("L").getpixel((97, 20)) < 40
+
+
+async def test_a_screen_that_comes_to_rest_is_shown_sharp(place, session):
+    await session.look()
+    async with opened(session) as client:
+        client.say(type="view", fit=None)
+        viewer = place.screens[0]
+        async with asyncio.timeout(5):
+            while len(place.screens) < 2 or not place.screens[1].asked:
+                client.say(type="shown")
+                await asyncio.sleep(0.005)
+            viewer = place.screens[1]
+            for left in range(0, 300, 20):
+                place.desktop.paint((left, 0, left + 9, 99), "red")
+                client.say(type="shown")
+                await asyncio.sleep(0.01)
+            assert panel.MOVING_QUALITY in [quality for _, quality in viewer.asked]
+            while viewer.asked[-1][1] == panel.MOVING_QUALITY:
+                client.say(type="shown")
+                await asyncio.sleep(0.005)
+        seen = client.pictures()
+        client.say(type="shown")
+        await asyncio.sleep(0.2)
+        assert client.pictures() == seen
 
 
 async def test_a_quiet_screen_is_used_at_once_and_the_creature_hears_of_it(

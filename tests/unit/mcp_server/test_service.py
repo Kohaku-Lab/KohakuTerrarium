@@ -216,29 +216,22 @@ def test_rotate_write_failure_preserves_record_and_releases_locks(
         pass
 
 
-@pytest.mark.parametrize("diagnostic_race", [False, True])
+@pytest.mark.parametrize("lock_is_busy", [False, True])
 def test_start_timeout_reaps_child_before_instance_lock_handoff(
-    tmp_path, monkeypatch, diagnostic_race
+    tmp_path, monkeypatch, lock_is_busy
 ):
     store = EndpointStore(tmp_path / "home")
     store.configure(public_origin="https://example.invalid", tunnel="external")
     original = subprocess.Popen
     boot_gate, boot_marker = tmp_path / "boot-gate", tmp_path / "boot-marker"
     children = []
-    diagnostic_threads = []
+    threads = []
     held, released = threading.Event(), threading.Event()
-    original_release = FileLock.release
 
-    def release_probe(lock):
-        if (
-            threading.current_thread().name == "mcp-status-probe"
-            and lock.path == store.instance_lock.path
-        ):
+    def hold_lock():
+        with FileLock(store.instance_lock.path):
             held.set()
             released.wait(5)
-        original_release(lock)
-
-    monkeypatch.setattr(FileLock, "release", release_probe)
 
     def delayed_start(command, **kwargs):
         child = original(
@@ -256,15 +249,13 @@ def test_start_timeout_reaps_child_before_instance_lock_handoff(
             **kwargs,
         )
         children.append(child)
-        if diagnostic_race:
-            diagnostic = threading.Thread(
-                target=status, args=(store,), name="mcp-status-probe"
-            )
-            diagnostic_threads.append(diagnostic)
-            diagnostic.start()
+        if lock_is_busy:
+            holder = threading.Thread(target=hold_lock)
+            threads.append(holder)
+            holder.start()
             assert held.wait(5)
             timer = threading.Timer(2, released.set)
-            diagnostic_threads.append(timer)
+            threads.append(timer)
             timer.start()
         return child
 
@@ -284,7 +275,7 @@ def test_start_timeout_reaps_child_before_instance_lock_handoff(
     finally:
         boot_gate.touch()
         released.set()
-        for thread in diagnostic_threads:
+        for thread in threads:
             thread.join(timeout=5)
         for child in children:
             if child.poll() is None:

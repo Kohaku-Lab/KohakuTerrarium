@@ -5,13 +5,18 @@ from pathlib import Path
 
 from fastapi import HTTPException
 from kohakuterrarium.errors import SessionNotResumableError
+from kohakuterrarium.session.readonly.view import SessionReadView
 from kohakuterrarium.session.resume.target import resolve_resume_path
 
 
 def canonical_resume_path(path: Path, session_dir: Path) -> Path:
     """Resolve within the request namespace before preflight or coordination."""
     try:
-        return resolve_resume_path(path, session_dir=session_dir)
+        found = resolve_resume_path(path, session_dir=session_dir)
+        with SessionReadView(found) as view:
+            if not view.has_rows("meta"):
+                raise SessionNotResumableError(f"There is no session in {found.name}")
+        return found
     except FileNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except SessionNotResumableError as exc:
