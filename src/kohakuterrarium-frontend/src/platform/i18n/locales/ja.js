@@ -1445,8 +1445,8 @@ export default {
   "software.status.unmanaged":
     "このインストールは KT が自分で更新しません。インストールしたときの方法で更新してください（例: pip install -U kohakuterrarium）。",
   "software.package.updates": "KT は {manager} で入れたので、更新も {manager} で行います:",
-  "software.package.noSource": "{manager} にはまだ KT の配布元が登録されていません。",
-  "software.package.addSource": "登録の方法",
+  "software.package.noSource":
+    "{manager} にはまだ KT の配布元が登録されていません。一度登録すれば、KT はシステムと一緒に更新されます:",
   "software.status.unknown": "まだ確認していません",
   "software.status.checked": "{time} に確認",
   "software.action.check": "更新を確認",

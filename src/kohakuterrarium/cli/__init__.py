@@ -25,9 +25,13 @@ PROMPTING_COMMANDS = frozenset(
     {"admin", "config", "history", "login", "memory", "service"}
 )
 
+# Commands that run creatures or look at the models and modules of packages
+USES_PACKAGES = frozenset({"run", "resume", "model", *TERMINAL_DOORS})
+
 # Commands that work in the folder of ``--home-dir``. Others look for a server with it.
 WORKS_IN_HOME_DIR = frozenset({"admin", "config", "doctor", "login", "setup"})
 
+ready_libraries = deferred("kohakuterrarium.cli.libraries:ready_libraries")
 format_version_report = deferred("kohakuterrarium.cli.version:format_version_report")
 start_cli = deferred("kohakuterrarium.cli.entry.start:main")
 guest_side = deferred("kohakuterrarium.link.client:main")
@@ -48,6 +52,7 @@ def _start() -> int:
     """``kt`` alone."""
     trust_as_windows_does()
     mark_startup("dispatch_selected", surface="ktui", command="start")
+    ready_libraries()
     return start_cli(lambda: build_parser().print_help())
 
 
@@ -57,6 +62,8 @@ def _run(args: argparse.Namespace) -> int:
     mark_startup("dispatch_selected", surface=args.command, command=args.command)
     if args.command in WORKS_IN_HOME_DIR and (home := getattr(args, "home_dir", "")):
         os.environ["KT_CONFIG_DIR"] = home
+    if args.command in USES_PACKAGES:
+        ready_libraries()
     try:
         return COMMANDS[args.command](args)
     except (EOFError, KeyboardInterrupt):

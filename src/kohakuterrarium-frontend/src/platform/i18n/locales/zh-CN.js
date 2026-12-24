@@ -258,8 +258,8 @@ export default {
   "software.status.unmanaged":
     "KT 不会自己更新这个安装。请用当初安装的方式更新，例如 pip install -U kohakuterrarium。",
   "software.package.updates": "KT 是用 {manager} 安装的，也由它更新：",
-  "software.package.noSource": "{manager} 还没有我们的软件源。",
-  "software.package.addSource": "如何添加",
+  "software.package.noSource":
+    "{manager} 还没有我们的软件源。添加一次，之后 KT 就会随系统一起更新：",
   "software.status.unknown": "尚未检查",
   "software.status.checked": "检查于 {time}",
   "software.action.check": "检查更新",

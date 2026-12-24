@@ -318,6 +318,14 @@ Response：`{"status": "deleted", "name", "files", "artifacts", "node", "node_wa
 
 刪除 `{"ids": [...]}` 所列各項的舊檔案，工作階段本身保留。刪除前會先把每個新檔案完整讀過一遍。回傳新的清單與 `kept`：`{"id", "name", "reason"}`，`reason` 是 `in_use`（使用中）、`changed`（舊版 KT 寫入過舊檔案）或 `damaged`（新檔案已損壞）。
 
+### `GET /api/app/old-copies`
+
+這台電腦上 KT 自己不再使用的東西：`{"items", "bytes"}`。每項有 `id`、`kind`、`version`、`path` 與 `bytes`。`kind` 是 `release`（由 apt 或 dnf 安裝之前的 KT）或 `libraries`（套件為另一個 Python 裝的函式庫，`version` 是那個 Python 的版本）。僅限管理員。
+
+### `POST /api/app/old-copies/delete`
+
+刪除 `{"ids": [...]}` 所列各項。回傳新的清單，`kept` 是仍有程式在使用而留下的 id。
+
 ### `POST /api/sessions/{session_name}/resume`
 
 恢復一個已存的工作階段，以及團隊中機器已連線的其他成員。

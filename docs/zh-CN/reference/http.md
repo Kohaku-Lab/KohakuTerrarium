@@ -315,6 +315,14 @@ Response：`{"status": "deleted", "name", "files", "artifacts", "node", "node_wa
 
 删除 `{"ids": [...]}` 所列各项的旧文件，会话本身保留。删除前会先把每个新文件完整读一遍。返回新的列表和 `kept`：`{"id", "name", "reason"}`，`reason` 是 `in_use`（正在使用）、`changed`（旧版 KT 写入过旧文件）或 `damaged`（新文件已损坏）。
 
+### `GET /api/app/old-copies`
+
+这台电脑上 KT 自己不再使用的东西：`{"items", "bytes"}`。每项有 `id`、`kind`、`version`、`path` 和 `bytes`。`kind` 是 `release`（由 apt 或 dnf 安装之前的 KT）或 `libraries`（包为另一个 Python 装的库，`version` 是那个 Python 的版本）。仅限管理员。
+
+### `POST /api/app/old-copies/delete`
+
+删除 `{"ids": [...]}` 所列各项。返回新的列表，`kept` 是仍有程序在使用而留下的 id。
+
 ### `POST /api/sessions/{session_name}/resume`
 
 恢复一个已存的会话，以及团队中机器已连接的其他成员。

@@ -245,8 +245,8 @@ export default {
   "software.status.unmanaged":
     "KT does not update this install itself. Update it the way you installed it, for example with pip install -U kohakuterrarium.",
   "software.package.updates": "KT was installed by {manager}, which also updates it:",
-  "software.package.noSource": "{manager} does not know our source yet.",
-  "software.package.addSource": "How to add it",
+  "software.package.noSource":
+    "{manager} does not know our source yet. Add it once; from then on KT is updated together with your system:",
   "software.status.unknown": "Not checked yet",
   "software.status.checked": "Checked {time}",
   "software.action.check": "Check for updates",

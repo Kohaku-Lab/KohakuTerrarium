@@ -40,6 +40,8 @@ dependencies = [
     "rich>=14.0.0",
     "prompt_toolkit>=3.0.0",
     "pyyaml>=6.0.0",
+    # Reads the python_dependencies of packages.
+    "packaging>=24.0",
     "ruamel.yaml>=0.18.0",
     "jinja2>=3.1.0",
     # Wide pin: PyPI 1.x on desktop, Chaquopy's 0.3.23 on Android; the cst.*
