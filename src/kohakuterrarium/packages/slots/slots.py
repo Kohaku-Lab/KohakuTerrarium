@@ -276,6 +276,14 @@ def iter_package_chat_app_entries() -> list[tuple[str, dict]]:
     return _iter_named_entries("chat_apps")
 
 
+def iter_package_sticker_entries() -> list[tuple[str, dict]]:
+    """Return ``(package_name, entry)`` for every named ``stickers:`` entry.
+
+    ``path`` in an entry is the folder of the pack in the package.
+    """
+    return _iter_named_entries("stickers")
+
+
 def _iter_named_entries(kind: str) -> list[tuple[str, dict]]:
     return [
         (pkg.get("name", "?"), entry)

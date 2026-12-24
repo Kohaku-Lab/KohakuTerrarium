@@ -190,6 +190,21 @@ def ensure_module_importable(module_path: str) -> bool:
     return ensure_package_importable(name)
 
 
+def declared_names(kind: str) -> list[str]:
+    """The names that installed packages list under ``kind`` of their manifests."""
+    entries = (one for pkg in list_packages() for one in pkg.get(kind) or ())
+    return [one["name"] for one in entries if isinstance(one, dict) and "name" in one]
+
+
+def declared_by(kind: str, name: str) -> tuple[str, dict] | None:
+    """The first package that lists ``name`` under ``kind``, with that entry."""
+    for pkg in list_packages():
+        for entry in pkg.get(kind) or ():
+            if isinstance(entry, dict) and entry.get("name") == name:
+                return pkg.get("name", ""), entry
+    return None
+
+
 def resolve_package_tool(tool_name: str) -> tuple[str, str] | None:
     """Scan installed packages for a tool with the given name.
 

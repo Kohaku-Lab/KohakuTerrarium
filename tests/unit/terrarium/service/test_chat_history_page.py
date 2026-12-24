@@ -197,7 +197,7 @@ async def test_a_head_read_and_the_later_frames_make_one_whole_reply(store):
     router = OutputRouter(OutputRecorder())
     queue: asyncio.Queue = asyncio.Queue()
     # The viewer is attached before the session output, as after a store swap.
-    router.add_secondary(StreamOutput("ag", queue, [], agent=agent))
+    router.add_secondary(StreamOutput("ag", queue, agent=agent))
     agent._session_output = SessionOutput("ag", store, agent)
     router.add_secondary(agent._session_output, first=True)
     service = LocalTerrariumService(engine)

@@ -1,5 +1,6 @@
 """What the server answers about a session file that is damaged."""
 
+import os
 from io import BytesIO
 from zipfile import ZipFile
 
@@ -53,6 +54,7 @@ def test_every_view_of_a_damaged_session_says_so_and_it_can_be_saved_and_deleted
     data = _session(tmp_path / "good.kohakutr")
     broken = break_it(data)
     path.write_bytes(broken)
+    os.utime(path, (1_700_000_000, 1_700_000_000))
     with TestClient(create_app(), raise_server_exceptions=False) as client:
 
         def listed():

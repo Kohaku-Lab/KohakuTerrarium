@@ -23,6 +23,7 @@ from typing import Any
 
 from kohakuvault import KVault
 
+import kohakuterrarium.session.run_state as run_state
 from kohakuterrarium.session.vault.io import read_prefix
 from kohakuterrarium.session.vault.pages import PAGE_SIZE, shrink_pages
 from kohakuterrarium.utils.config_dir import config_dir
@@ -40,6 +41,12 @@ _open: dict[str, "LiveSessions"] = {}
 def path_key(path: str | Path) -> str:
     """The row key for a session file: resolved, case-folded on case-insensitive filesystems."""
     return file_key(path)
+
+
+def hosted_by_another_server(row: dict) -> bool:
+    """Whether ``row`` belongs to a different server sharing this config dir."""
+    server = row.get("server")
+    return bool(server and run_state.SERVER_KEY and server != run_state.SERVER_KEY)
 
 
 class LiveSessions:
@@ -129,6 +136,8 @@ class LiveSessions:
         """Nothing hosts the sessions of ``session_dir`` now; this boot may restore them."""
         here = path_key(session_dir)
         for row in self.rows():
+            if hosted_by_another_server(row):
+                continue
             if row.get("session_dir") and path_key(row["session_dir"]) == here:
                 self.update(row["path"], boot_id=None, claimed_by=None)
 

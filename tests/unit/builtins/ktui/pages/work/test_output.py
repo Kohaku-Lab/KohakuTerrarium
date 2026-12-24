@@ -1,10 +1,18 @@
 """Unit tests for :mod:`kohakuterrarium.builtins.ktui.pages.work.output`: what a terminal
-program writes, read as text in pieces."""
+program writes, read as text in pieces, and how a call that did not run ends."""
+
+import asyncio
+from types import SimpleNamespace
 
 import pytest
 
-from kohakuterrarium.builtins.ktui.pages.work.output import Plain, command_text
+from kohakuterrarium.builtins.ktui.pages.work.output import (
+    JobDetail,
+    Plain,
+    command_text,
+)
 from kohakuterrarium.builtins.ktui.view_state import Job
+from kohakuterrarium.builtins.plugins.permgate import refusal
 
 COLOURED = (
     "\x1b[31mred\x1b[0m \x1b]0;a title\x07ok\x1b]8;;http://x\x1b\\link\x1b]8;;\x1b\\\n"
@@ -35,3 +43,24 @@ def test_line_ends_keep_their_meaning():
 def test_a_call_is_shown_with_everything_it_was_given(args, shown):
     job = Job(job_id="j", name="read", kind="tool", detail="x.py", args=args)
     assert command_text(job) == shown
+
+
+@pytest.mark.parametrize("place", ["text", "error"])
+async def test_a_refused_call_ends_in_words_for_the_user(place):
+    found = {"start": 0, "cursor": 0, "text": "", "error": "", "running": False}
+    found |= {"live": False, place: refusal.blocked("bash", "deny")}
+    drawn = []
+
+    def add(part):
+        drawn.append(part)
+        return SimpleNamespace(remove=lambda: drawn.remove(part))
+
+    shell = SimpleNamespace(
+        app=SimpleNamespace(add_document=lambda: SimpleNamespace(add=add))
+    )
+    job = Job(job_id="j", name="bash", kind="tool", detail="", args={"command": "ls"})
+    job.by_user = SimpleNamespace(output=lambda after: found)
+    detail = JobDetail(shell, job, "coder", "c")
+    await asyncio.sleep(0)
+    detail.close()
+    assert [part.value for part in drawn] == ["ls", "You said no to bash."]

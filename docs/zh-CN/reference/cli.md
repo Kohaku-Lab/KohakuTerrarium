@@ -1026,8 +1026,8 @@ kt mcp logout <name> [--agent <path>]
 | 指令 | 说明 |
 |---|---|
 | `kt mcp-serve setup [flags]` | 问答式配置，或用 `--non-interactive` 搭配下列旗标。 |
-| `kt mcp-serve start [--temporary] [--download] [--wait 30]` | 把当前目录注册为工作区，并以已保存的配置启动；没有配置或加上 `--temporary` 时，使用 Cloudflare 的临时网址。`--download`：不询问就下载它需要的 `cloudflared`。`--wait`：等待公开地址响应的秒数（1 到 120；默认 30，临时地址为 120）。 |
-| `kt mcp-serve restart [--download] [--wait 30]` | 应用变更后的配置。临时网址会换成新的。 |
+| `kt mcp-serve start [--temporary] [--download] [--wait SECONDS]` | 把当前目录注册为工作区，并以已保存的配置启动；没有配置或加上 `--temporary` 时，使用 Cloudflare 的临时网址。`--download`：不询问就下载它需要的 `cloudflared`。`--wait`：等待公开地址响应的秒数（1 到 120）。不加时，固定地址几次检查失败后就不再等待，最多 30 秒；临时地址为 120 秒。地址没有响应时退出码为 1，即使服务已在本机运行。 |
+| `kt mcp-serve restart [--download] [--wait SECONDS]` | 应用变更后的配置。临时网址会换成新的。 |
 | `kt mcp-serve stop` | |
 | `kt mcp-serve status` | |
 | `kt mcp-serve url [--configured]` | 连接 URL。`--configured`：下次启动会使用的 URL。`openai` 模式下显示要在 ChatGPT 中选择的隧道。 |

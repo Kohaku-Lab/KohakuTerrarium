@@ -660,6 +660,29 @@
       "name": "a list that is only a flag",
       "source": "<ui><tabs items={true}><tab label=\"A\">x</tab></tabs></ui>",
       "spec": {"root": {"type": "tabs", "children": [{"type": "tab", "label": "A", "children": [{"type": "text", "value": "x"}]}]}}
+    },
+    {
+      "name": "a name that is missing after Math.",
+      "source": "<ui><text>Half is {Math.}</text><stat value={Math.} label=\"L\" /></ui>",
+      "spec": {"root": {"type": "stack", "gap": "md", "children": [{"type": "text", "value": "Half is {Math.}"}, {"type": "stat", "value": "L"}]}},
+      "lost": ["<stat value>: bad expression 'Math.': expected name"]
+    },
+    {
+      "name": "a chart whose rows are empty",
+      "source": "<ui><chart data={[{}]} /><text>after</text></ui>",
+      "spec": {"root": {"type": "stack", "gap": "md", "children": [{"type": "left_out", "what": "chart", "why": "it says nothing that can be drawn"}, {"type": "text", "value": "after"}]}},
+      "lost": ["<chart>: it says nothing that can be drawn"]
+    },
+    {
+      "name": "numbers too large to be one",
+      "source": "<ui><grid columns=\"9999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999\"><text>{1e999}</text></grid><timer label=\"T\" seconds=\"9999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999:00:00\" /></ui>",
+      "spec": {"root": {"type": "stack", "gap": "md", "children": [{"type": "grid", "children": [{"type": "text", "value": "{1e999}"}]}, {"type": "text", "value": "T"}]}},
+      "lost": ["<grid columns>: is no number: '9999999999999999999999999999999999999999999999999999999999999999999999999999999…'", "<timer seconds>: is no number: '9999999999999999999999999999999999999999999999999999999999999999999999999999999…'", "<timer>: it says nothing that can be drawn"]
+    },
+    {
+      "name": "a tag where a value should be",
+      "source": "<ui><card title=<badge>new</badge></card></ui>",
+      "spec": {"root": {"type": "card", "children": [{"type": "badge", "value": "new"}]}}
     }
   ]
 }

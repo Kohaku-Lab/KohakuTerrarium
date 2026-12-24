@@ -28,6 +28,7 @@ from kohakuterrarium.errors import (
     HistoryMutationConflictError,
     InvalidRequestError,
 )
+from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 
 pytestmark = pytest.mark.asyncio
@@ -807,13 +808,14 @@ class TestPR3ResumeAfterBackground:
         from kohakuterrarium.core.agent.history.message_history import (
             replay_with_settled_tools,
         )
-        from kohakuterrarium.modules.tool.base import BaseTool, ToolResult
         from kohakuterrarium.session.store import SessionStore
 
         store = SessionStore(str(tmp_path / "session.kohakutr"))
         release = asyncio.Event()
 
         class SlowTool(BaseTool):
+            execution_mode = ExecutionMode.BACKGROUND
+
             @property
             def tool_name(self) -> str:
                 return "slow_echo"
@@ -900,13 +902,14 @@ class TestPR3ResumeAfterBackground:
         from kohakuterrarium.core.agent.history.message_history import (
             replay_with_settled_tools,
         )
-        from kohakuterrarium.modules.tool.base import BaseTool, ToolResult
         from kohakuterrarium.session.store import SessionStore
 
         store = SessionStore(str(tmp_path / "session2.kohakutr"))
         release = asyncio.Event()
 
         class SlowTool(BaseTool):
+            execution_mode = ExecutionMode.BACKGROUND
+
             @property
             def tool_name(self) -> str:
                 return "slow_echo"

@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 
 import kohakuterrarium
+from kohakuterrarium.builtins.tools.web.missing import DEEPSEEK_KEY
 from kohakuterrarium.core.config.words import (
     LANGUAGES,
     PIECES,
@@ -14,6 +15,7 @@ from kohakuterrarium.core.config.words import (
     in_all_languages,
     translated,
 )
+from kohakuterrarium.utils.config_dir import speaks_from
 
 SOURCE = Path(kohakuterrarium.__file__).parent
 # Where a config file is read and what it names is built.
@@ -76,3 +78,18 @@ def test_what_nobody_translated_stays_as_it_is():
 def test_the_unknown_reason_inside_a_known_sentence_stays():
     said = translated("a.yaml: Failed to load plugin 'p' (m.C): boom: 5", "zh-TW")
     assert said.startswith("a.yaml: 無法載入外掛") and said.endswith("boom: 5")
+
+
+def test_the_command_of_a_server_with_its_own_folder_is_translated_whole(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path / "own"))
+    undo = speaks_from("server")
+    try:
+        said = f"The options of the tool 'web_search' do not work: {DEEPSEEK_KEY}"
+    finally:
+        undo()
+    assert "For FOLDER" in said
+    for text in in_all_languages(said).values():
+        assert "kt config key set deepseek --home-dir FOLDER" in text
+        assert "For FOLDER" not in text and "server was started" not in text

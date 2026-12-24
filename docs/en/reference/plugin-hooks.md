@@ -27,6 +27,10 @@ For task-oriented walkthroughs, see
 - **Callback hooks** (`on_*`): return value is ignored; they are
   fire-and-forget.
 
+A hook that raises, or returns another type than its table names, counts as
+failed: its result is dropped, the turn goes on, and the session says once which
+hook of which plugin failed and why (an `Activity` of kind `file_note`).
+
 ## Blocking
 
 Any `pre_*` hook may raise `PluginBlockError` to short-circuit the

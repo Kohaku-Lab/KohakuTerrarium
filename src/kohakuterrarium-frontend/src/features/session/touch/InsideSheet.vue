@@ -20,6 +20,7 @@
           <span v-if="row.waits" class="i-carbon-warning-alt text-amber" />
           <CreatureMark v-else :state="creatureState(row.status, row.busy)" />
         </span>
+        <LookFace v-if="row.creature?.look" :id="row.creature.look" :size="30" class="shrink-0" />
         <span class="flex-1 min-w-0">
           <span class="flex items-center gap-1.5 text-[15.5px] leading-[21px]" :class="row.status === 'away' ? 'text-warm-500' : 'text-warm-800 dark:text-warm-100'"
             ><span class="truncate" :class="row.active ? 'font-semibold' : ''">{{ row.name }}</span
@@ -76,6 +77,7 @@ import TextSizeSteps from "@/design/textSize/TextSizeSteps.vue"
 import { useMachineTexts } from "@/features/cluster/away/useMachineTexts"
 import { buildSessions } from "@/features/lab/model/labSessions"
 import LabMiniGraph from "@/features/lab/shared/LabMiniGraph.vue"
+import LookFace from "@/features/looks/figure/LookFace.vue"
 import { useSessionCanvas } from "@/features/session/model/canvas/sessionCanvas"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { creatureState, rosterPending } from "@/features/session/model/sessionModel"

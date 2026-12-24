@@ -21,6 +21,7 @@ from kohakuterrarium.modules.plugin.base import (
     ToolVisibility,
 )
 from kohakuterrarium.modules.plugin.manager.manager import PluginManager
+from kohakuterrarium.modules.tool.base import ToolResult
 from kohakuterrarium.modules.user_command.aggregate import UserCommandCollisionError
 
 # ── Test plugins ───────────────────────────────────────────────────
@@ -50,7 +51,7 @@ class _RewritePostPlugin(BasePlugin):
         self._suffix = suffix
 
     async def post_tool_execute(self, result, **kwargs):
-        return result + self._suffix
+        return ToolResult(output=result.output + self._suffix)
 
 
 class _BlockingPlugin(BasePlugin):
@@ -227,11 +228,11 @@ class TestWrapMethod:
         mgr.register(_RewritePostPlugin("p2", priority=20, suffix="-2"))
 
         async def original(args):
-            return "base"
+            return ToolResult(output="base")
 
         wrapped = mgr.wrap_method("pre_tool_execute", "post_tool_execute", original)
         result = await wrapped({})
-        assert result == "base-1-2"
+        assert result.output == "base-1-2"
 
     async def test_block_error_propagates_out_of_wrapper(self):
         mgr = PluginManager()

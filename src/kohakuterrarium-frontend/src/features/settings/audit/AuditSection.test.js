@@ -39,7 +39,7 @@ const finding = (id, more = {}) => ({
 const REACH = finding("reach.no_login", {
   level: "others",
   values: { address: "0.0.0.0" },
-  fix: "guide",
+  fix: "login",
 })
 
 async function show(findings, silent = []) {
@@ -68,7 +68,7 @@ describe("AuditSection", () => {
     expect(page.find('[data-test="audit-none-others"]').exists()).toBe(false)
     expect(page.get('[data-test="audit-silent"]').text()).toContain("pi")
     await row(page, "reach.no_login").get("button").trigger("click")
-    expect(openExternal.mock.calls[0][0]).toMatch(/docs\/en\/guides\/authentication\.md$/)
+    expect(openSettingsSection).toHaveBeenCalledWith("account", { anchor: "people" })
   })
 
   it("names the machines without encryption and opens the guide for them", async () => {

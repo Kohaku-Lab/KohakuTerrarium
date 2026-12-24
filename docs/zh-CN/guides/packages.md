@@ -124,8 +124,7 @@ my-pack/
   terrariums/research_team/terrarium.yaml
   prompts/house-rules.md
   skills/repo-surgery/SKILL.md
-  my_pack/                     # installable python package
-    __init__.py
+  my_pack/                     # 你的 Python 代码；KT 从这里导入，不用 pip 安装
     tools/my_tool.py
     plugins/my_guard.py
     io/mail.py
@@ -136,6 +135,24 @@ my-pack/
 
 Python 模块按点路径解析（`my_pack.tools.my_tool:MyTool`）。配置经
 `@my-pack/creatures/researcher` 解析。
+
+这个包或别的包里的生物，用 `name` 加上 `type: package` 使用清单列出的东西：
+
+```yaml
+# creatures/researcher/config.yaml
+tools:
+  - name: my_tool
+    type: package
+plugins:
+  - name: my_guard
+    type: package
+    options:
+      limit: 5
+```
+
+改了之后：配置从下一个使用那只生物的会话生效。Python 代码和 `kohaku.yaml` 从 KT 的进程下次启动时生效：`kt run` 就是下一次命令；服务器用 `kt serve restart`；生物有自己的进程时，也可以用设置 → **生物运行** → **重新启动生物**。
+
+[第一个包](../tutorials/first-package.md)会带你完整走一遍。
 
 `python_dependencies`（加上 `requirements.txt`，如果有）由
 `kt install` 通过 `sys.executable -m pip` 安装，也就是装进
@@ -153,6 +170,7 @@ KohakuTerrarium 自己运行的环境。在 launcher 管理的安装（桌面应
 
 - `io:`：经包解析的输入/输出模块类
 - `chat_apps:`：用来联系 Gems 的聊天应用（[自定义模块](custom-modules.md#聊天应用)）
+- `stickers:`：[贴纸包](stickers.md#自己的贴纸包)，写 `name` 和文件夹的 `path`
 - `triggers:`：经包解析的触发器类
 - `skills:`：可被生物发现的过程性技能包（`SKILL.md`）
 - `commands:`：控制器的 `##name##` 命令

@@ -595,6 +595,8 @@ src/kohakuterrarium/
 │   ├── gems/                 # Gems: creatures that wake by themselves and look after KT
 │   └── symbionts/            # agents outside KT that manage it through kt-link
 │
+├── stickers/                 # sticker packs: reading, finding one by a mood, KT's own to download
+│
 ├── link/                     # client of kt-link: an outside agent joins a session or KT
 │
 ├── laboratory/               # Network layer between a host and its workers (see README.md):

@@ -6,7 +6,7 @@ from kohakuterrarium.core.conversation.continuation import selected_branch_view
 from kohakuterrarium.external.types import is_guest
 from kohakuterrarium.session.pearls.book import pearl_book
 from kohakuterrarium.session.pearls.read import list_pearls
-from kohakuterrarium.studio.manage.unattended import started_by
+from kohakuterrarium.studio.manage.unattended import asks_first, started_by
 from kohakuterrarium.studio.persistence.session_index.exchange import recent_exchanges
 from kohakuterrarium.studio.sessions.registry import session_pwd
 from kohakuterrarium.terrarium.creature.screens import screens_of
@@ -24,6 +24,12 @@ def live_exchanges(
     conversation = creature.agent.controller.conversation
     messages = conversation.snapshot_messages(preserve_pending_tail=True)
     return recent_exchanges(messages, count, limit)
+
+
+def model_of(agent: Any) -> str:
+    """The model of a creature as ``provider/name``, empty for one without a name."""
+    name = getattr(agent, "llm_identifier", None)
+    return (name() or "") if callable(name) else ""
 
 
 def newest_pearls(store: Any, name: str, view: dict | None = None) -> dict[str, Any]:
@@ -70,6 +76,8 @@ def member_row(creature: Any, exchanges: int = 0, limit: int = EXCHANGE) -> dict
         "turn": creature.turn_status() or {},
         "problem": creature.turn_problem,
         "screens": screens_of(creature.agent),
+        "model": model_of(creature.agent),
+        "asks": asks_first(creature),
         # A host that does not know ``questions`` reads the one that waits.
         "question": waiting and _question_row(waiting),
         "questions": [
@@ -111,6 +119,7 @@ __all__ = [
     "graph_row",
     "live_exchanges",
     "member_row",
+    "model_of",
     "newest_pearls",
     "pearls_of",
 ]

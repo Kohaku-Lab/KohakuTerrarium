@@ -14,6 +14,14 @@ WORDS = {
     "channels": ("頻道", "频道", "チャンネル", "채널", "Kanäle"),
     "plugin": ("外掛", "插件", "プラグイン", "플러그인", "Plugin"),
     "page": ("頁面", "页面", "ページ", "페이지", "Seite"),
+    "folder": ("資料夾", "文件夹", "フォルダー", "폴더", "Ordner"),
+    "{name}: {value}": (
+        "{name}：{value}",
+        "{name}：{value}",
+        "{name}: {value}",
+        "{name}: {value}",
+        "{name}: {value}",
+    ),
     "command": ("命令", "命令", "コマンド", "명령", "Befehl"),
     "settings": ("設定", "设置", "設定", "설정", "Einstellungen"),
     "sub-agents": (

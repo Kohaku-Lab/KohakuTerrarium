@@ -326,7 +326,7 @@ supported operating conditions.
 
 ```bash
 kt resume --last            # most recent session
-kt resume                   # interactive picker (10 most-recent shown)
+kt resume                   # the 10 most recent; Enter takes the newest
 kt resume "Shopping list"  # by title, or a part of it
 kt resume graph_1a2b        # by file name, or a part of it
 kt resume ~/backup/run.kohakutr

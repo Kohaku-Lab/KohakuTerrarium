@@ -24,10 +24,8 @@ def readable_refusals(where: str) -> Iterator[None]:
     """Say what to do when the machine is too old to answer."""
     try:
         yield
-    except NodeOperationError:
-        raise WorkspaceFileError(
-            "remote", f"Update KohakuTerrarium on {where} to use its files from here"
-        ) from None
+    except NodeOperationError as exc:
+        raise WorkspaceFileError("remote", str(exc)) from None
 
 
 async def send_upload(

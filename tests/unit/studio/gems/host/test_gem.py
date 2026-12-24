@@ -4,7 +4,6 @@ import asyncio
 import shutil
 import sqlite3
 from pathlib import Path
-from collections import deque
 
 import pytest
 
@@ -61,7 +60,7 @@ async def test_the_gem_of_kt_makes_a_page_while_nobody_looks(life):
 
 async def test_its_chat_says_why_it_woke(life, ruby):
     agent, frames = ruby.session.creature.agent, asyncio.Queue()
-    agent.output_router.add_secondary(StreamOutput("web", frames, deque()))
+    agent.output_router.add_secondary(StreamOutput("web", frames))
     ruby.wake_now()
     await life.settled()
     live = [frames.get_nowait() for _ in range(frames.qsize())]

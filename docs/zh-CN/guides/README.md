@@ -58,6 +58,7 @@ tags:
 
 - [画布](canvas.md)：查看、比较与保存生物做出来的网页、文档、代码与图片。
 - [提案](proposals.md)：回答生物的问题，看它交出来的东西，指出要改的地方。
+- [贴纸](stickers.md)：发送贴纸、让 Gems 用贴纸回答，以及制作自己的贴纸包。
 - [聊天小工具](chat-widgets.md)：行内 UI、生物怎么使用 `canvas`，以及包的小工具渲染器。
 - [UI 扩展](ui-extensions.md)：在网页界面加入自己的标签页、面板与渲染器。
 - [包指南](packages.md)：通过 `kt install` 安装、`kohaku.yaml` manifest、`@pkg/` 参照、发布你自己的包。

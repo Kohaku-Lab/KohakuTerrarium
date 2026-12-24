@@ -15,6 +15,7 @@ from pathlib import Path
 
 from kohakuterrarium.computer.android.phone.programs import Program
 from kohakuterrarium.computer.errors import ScreenError, ScreenLostError
+from kohakuterrarium.utils.local_port import open_local
 
 START_S = 15.0
 ANSWER_S = 30.0
@@ -143,7 +144,7 @@ class AdbServer:
     ) -> tuple[asyncio.StreamReader, asyncio.StreamWriter]:
         try:
             reader, writer = await asyncio.wait_for(
-                asyncio.open_connection("127.0.0.1", port or self._port, limit=1 << 24),
+                open_local(port or self._port, limit=1 << 24),
                 ANSWER_S,
             )
         except (OSError, asyncio.TimeoutError) as exc:

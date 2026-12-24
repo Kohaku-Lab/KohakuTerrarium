@@ -1,6 +1,7 @@
 """Bridge Windows shells through ConPTY with a subprocess-pipe fallback."""
 
 import asyncio
+import ctypes
 import json
 import os
 import signal
@@ -74,6 +75,14 @@ async def _until_one_ends(
         await asyncio.shield(ending)
 
 
+def _let_ctrl_c_through() -> None:
+    """Have the shells started from here end a program at Ctrl+C.
+
+    A KT that was started in a process group of its own ignores it, and hands that on.
+    """
+    ctypes.WinDLL("kernel32").SetConsoleCtrlHandler(None, False)
+
+
 async def conpty_session(websocket: WebSocket, cwd: str) -> None:
     """Run a Windows shell through the low-level ``winpty.PTY`` interface.
 
@@ -93,6 +102,7 @@ async def conpty_session(websocket: WebSocket, cwd: str) -> None:
     os.environ.setdefault("COLORTERM", "truecolor")
 
     try:
+        _let_ctrl_c_through()
         pty = _WinPTY(80, 24)
         spawned = pty.spawn(shell, cwd=cwd)
         if not spawned:

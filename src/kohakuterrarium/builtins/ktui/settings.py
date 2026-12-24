@@ -1,9 +1,9 @@
 """ktui's and KT's settings: what they are now, and setting them. The Settings page shows them;
 inline, ``/config`` (``/settings``) lists them in one categorised picker.
 
-The same picker as ``/model``, docked at the input with a section column:
+The list is docked at the input with a section column:
 
-    display    layout, colours, tool-call detail: ←/→ changes, enter applies (remembered)
+    display    layout, colours, tool-call detail: enter switches, or lists the options (remembered)
     models     the session's model (opens /model) and the default for new sessions
     keys       API keys per provider: enter asks for the key (typed hidden; empty removes)
     providers  backends: enter signs in, edits or deletes; "+ add a provider"
@@ -34,6 +34,7 @@ from kohakuterrarium.builtins.ktui.config_edit import (
     model_rows,
     provider_rows,
 )
+from kohakuterrarium.builtins.ktui.format import one_line
 from kohakuterrarium.builtins.ktui.frame.look import paint
 from kohakuterrarium.builtins.ktui.models.items import model_id
 from kohakuterrarium.builtins.ktui.models.picker import ModelPicker
@@ -44,6 +45,7 @@ from kohakuterrarium.builtins.ktui.sign_in import KEYLESS, signs_in_with_browser
 from kohakuterrarium.builtins.ktui.words import many, say
 from kohakuterrarium.core.config.types import UNLIMITED
 from kohakuterrarium.llm.profiles.api_keys import (
+    NO_KEY,
     PROVIDER_KEY_MAP,
     get_api_key,
 )
@@ -70,16 +72,7 @@ if TYPE_CHECKING:
 logger = get_logger(__name__)
 
 # groups whose heading is not their name
-GROUP_NAMES = {"approvals": "asking", "keys": "API keys"}
-# the display settings with more to choose from than on and off
-OPTIONS = {
-    "renderer": RENDERERS,
-    "theme": tuple(THEMES),
-    "language": LANGUAGES,
-    "verbosity": VERBOSITY,
-    "links": LINKS,
-}
-
+GROUP_NAMES = {"approvals": "asking", "keys": "API keys", "mcp": "MCP servers"}
 # how the setting reads while no model for compaction is chosen
 OWN = "the creature's own model"
 EACH_FIRST = "how many may be alive below each one a privileged one made"
@@ -88,6 +81,8 @@ EACH_FIRST = "how many may be alive below each one a privileged one made"
 def mask(key: str) -> str:
     if not key:
         return say("(not set)")
+    if key == NO_KEY:
+        return say("needs no key")
     return f"{key[:4]}…{key[-4:]}" if len(key) > 8 else "•" * len(key)
 
 
@@ -109,7 +104,7 @@ class Settings:
                 "logs",
                 "keys",
                 "providers",
-                say("your models"),
+                "your models",
                 "mcp",
             )
             for item in _safe(lambda: self.items_of(group), group)
@@ -262,26 +257,46 @@ class Settings:
         return items
 
     async def open(self, group: str | None = None) -> None:
-        """``/config``: every setting in one list, opened on ``group``."""
-        shell = self.shell
-        spec = Picker(
-            items=[_shown(item) for item in self.items()],
-            title=say("Settings · ←→ change · enter apply"),
-            placeholder=say("type to filter settings"),
-            sidebar=True,
-            section=say(GROUP_NAMES.get(group, group)) if group else None,
-            max_visible=10,
-        )
-        answer = await shell.panel(spec)
-        if not answer:
-            return
-        value = answer.get("value") if isinstance(answer, dict) else answer
-        choices = answer.get("choices", {}) if isinstance(answer, dict) else {}
-        kind, _, rest = str(value).partition(":")
-        if kind == "set":
-            await self.apply(rest, _option_of(rest, str(choices.get(rest, ""))))
-        else:
-            await self.act(str(value))
+        """``/config``: every setting in one list, opened on ``group``. After a display setting
+        changed the list is back, on that setting."""
+        shell, changed = self.shell, ""
+        while True:
+            items = {item["value"]: item for item in self.items()}
+            spec = Picker(
+                items=[_shown(item, changed) for item in items.values()],
+                title=say("Settings"),
+                placeholder=say("type to filter settings"),
+                sidebar=True,
+                section=say(GROUP_NAMES.get(group, group)) if group else None,
+                max_visible=10,
+            )
+            value = str(await shell.panel(spec) or "")
+            kind, _, name = value.partition(":")
+            if kind != "set":
+                break
+            if option := await self._option(items[value]):
+                await self.apply(name, option)
+                if name == "renderer":
+                    return
+            changed, group = value, None
+        if value:
+            await self.act(value)
+
+    async def _option(self, item: dict) -> str:
+        """The new value of a display setting: the other one of two, else the one chosen in a
+        list; empty when none was."""
+        [[name, options]] = item["choices"]
+        now = item["chosen"][name]
+        if len(options) == 2:
+            return next(option for option in options if option != now)
+        rows = [
+            {"label": option_name(name, o), "value": o, "current": o == now}
+            for o in options
+        ]
+        said = " · ".join(filter(None, (item["label"], item["detail"])))
+        title = one_line(said, self.shell.size[0] - 4)
+        picker = Picker(items=rows, title=title, placeholder=" ", esc=say("back"))
+        return str(await self.shell.panel(picker) or "")
 
     async def act(self, value: str) -> None:
         """Acts on a settings entry that is not a choice (the picker and the Settings page)."""
@@ -586,22 +601,18 @@ def _by_generation(limits: SpawnSettings) -> str:
     return say("{listed} for each", listed=listed) if limits.ratio == 1 else listed
 
 
-def _shown(item: dict) -> dict:
-    """The item as the picker shows it: its group and its options by name."""
-    item = {**item, "group": say(GROUP_NAMES.get(item["group"], item["group"]))}
-    if "choices" in item:
-        choices = item["choices"]
-        item["choices"] = [
-            [n, [option_name(n, o) for o in opts]] for n, opts in choices
-        ]
-        item["chosen"] = {n: option_name(n, o) for n, o in item["chosen"].items()}
-    return item
-
-
-def _option_of(name: str, shown: str) -> str:
-    """The option of a display setting that is shown as ``shown``."""
-    options = OPTIONS.get(name, ("on", "off"))
-    return next((o for o in options if option_name(name, o) == shown), shown)
+def _shown(item: dict, changed: str) -> dict:
+    """The item as the picker shows it: its group by name, and its value where it has
+    options, with what there is to know about a switch. ``changed``: the one it opens on.
+    """
+    shown = {**item, "group": say(GROUP_NAMES.get(item["group"], item["group"]))}
+    shown["current"] = item["value"] == changed
+    if options := shown.pop("choices", None):
+        [[name, offered]] = options
+        value = option_name(name, shown.pop("chosen")[name])
+        hint = item["detail"] if len(offered) == 2 else ""
+        shown["detail"] = " · ".join(filter(None, (value, hint)))
+    return shown
 
 
 def _logs_item() -> dict:
