@@ -407,7 +407,7 @@ Side effect：未建索引的事件会索引起来 (幂等)；代理执行中会
 
 #### `POST /api/sessions/{session_id}/creatures/{creature_id}/modules/{module_type}/{name}/toggle`
 
-切换模块。插件的响应为 `{"name", "enabled"}`。对 `tool` / `native_tool`，会为此生物
+打开或关闭模块：`{"enabled": true}` 或 `{"enabled": false}` 是它应有的状态，没有请求体时则翻转。插件的响应为 `{"name", "enabled"}`。对 `tool` / `native_tool`，会为此生物
 关闭或开启该工具（对模型隐藏、调用时拒绝、随会话保存），并返回
 `{"name": "lab_query", "enabled": false, "warning": ""}`；关闭框架工具（`info`、`skill`、
 `send_channel`、`group_send`）时 `warning` 不为空。找不到该类型与名称的模块时返回 404
@@ -435,7 +435,7 @@ Side effect：未建索引的事件会索引起来 (幂等)；代理执行中会
 | `DELETE /api/sessions/active/{session_id}/creatures/{creature_id}` | 移除一只生物。它的孩子与频道交给它的创建者；加上 `?subtree=true` 会把它下面的全部一起移除。回应中的 `waiting` 列出要等机器回来才会移除的生物（`name`、`machine`）。 |
 | `PUT /api/sessions/active/{session_id}/creatures/{creature_id}/spawn` | 变更它的上限：body 为 `limit`（这只生物；特权生物返回 400）、`first` 与／或 `ratio`（整条线）。数量是从 0 起的整数或 `"unlimited"`，`ratio` 为 0 到 1，`"default"` 清除设定。返回 `{"spawn"}`。 |
 | `PATCH /api/sessions/topology/{session_id}/channels/{channel}` | 变更频道：body 为 `description` 与／或 `closed`。返回该频道。 |
-| `POST /api/sessions/topology/{session_id}/channels/{channel}/send` | 发送消息：body 为 `content`、`sender`（默认 `"human"`）与 `reply_to`（所回复消息的 id）。返回 `message_id`，以及尚未收到的机器 `held_for` / `not_delivered_to`。 |
+| `POST /api/sessions/topology/{session_id}/channels/{channel}/send` | 发送消息：body 为 `content`、`sender`（默认 `"human"`）与 `reply_to`（所回复消息的 id）。带上 `message_id`（消息应有的 id）时，重复发送的消息只算一次。返回 `message_id`，以及尚未收到的机器 `held_for` / `not_delivered_to`。 |
 | `GET /api/sessions/{session_id}/creatures/ch:{channel}/history` | 频道消息的一页；`around=<message_id>` 返回包含该消息的那一页。回复其他消息的消息带有 `reply_to` 与 `quote`（`sender`、`sender_id` 与前 120 个字符）。 |
 
 ### 运行中生物的 job
@@ -1026,7 +1026,7 @@ KT 几天后删除[自己的日志文件](configuration.md#日志文件-logsjson
 
 #### `PATCH /api/settings/mcp/{name}`
 
-body 为 `MCPServerPatch`（`MCPServerRequest` 中除 `name` 外的任意字段）。Response：`{"status": "saved", "name", "server"}`。
+body 为 `MCPServerPatch`（`MCPServerRequest` 中除 `name` 外的任意字段）。`based_on` 是修改时所依据的列表条目：服务器在此期间已变更时返回 409，不保存。Response：`{"status": "saved", "name", "server"}`。
 
 #### `POST /api/settings/mcp/{name}/test`
 
@@ -1254,6 +1254,8 @@ Request / response 用到的 Pydantic 模型。
 |---|---|---|---|
 | `content` | `str \| list[ContentPartPayload]` | 是 | |
 | `sender` | str | 否 | `"human"` |
+| `reply_to` | `str \| None` | 否 | `null` |
+| `message_id` | str | 否 | `""` |
 
 ### `WireChannel`
 

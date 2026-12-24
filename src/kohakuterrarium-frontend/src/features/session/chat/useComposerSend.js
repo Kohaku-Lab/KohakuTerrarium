@@ -1,6 +1,6 @@
 /**
  * Composer state and actions of the v2 chat column: the draft (persisted
- * per conversation under the same key as `ChatPanel`), attachments,
+ * per conversation), attachments,
  * the slash-command menu, and sending — slash commands, inline command
  * results, compact, clear and confirm flows — through the chat store.
  *
@@ -22,6 +22,7 @@ import { useV2T } from "@/features/session/model/v2Strings"
 import { useSideConversation } from "@/features/chat/subagent/useSideConversation"
 import { _parseSlashCommand } from "@/features/chat/store/chat"
 import { runsAsCommand } from "@/features/chat/store/commandResults"
+import { forgetUnsure, placeIn } from "@/features/chat/store/sentAgain"
 import { useConversationsStore } from "@/features/shell/store/conversations"
 import { terrariumAPI } from "@/platform/api/api"
 import { attachmentSaver } from "@/features/chat/composer/attachmentSaver"
@@ -86,7 +87,14 @@ export function useComposerSend({
   }
   watch([draftKey, instanceKey, ownerKey], restoreDraft, { immediate: true })
   // At once, so that text never lands in the draft of a conversation that opens in the same moment.
-  watch(inputText, persistDraft, { flush: "sync" })
+  watch(
+    inputText,
+    (text) => {
+      persistDraft()
+      if (!text && !attachments.value.length) forgetUnsure(placeIn(chat, tabKey.value))
+    },
+    { flush: "sync" },
+  )
 
   const processing = computed(() => {
     if (!tabKey.value?.startsWith("ch:") && _parseSlashCommand(inputText.value)?.command === "btw")

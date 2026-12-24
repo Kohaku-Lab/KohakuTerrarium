@@ -454,6 +454,9 @@ export default {
   "settings.mcp.usageNone": "Not referenced by any installed creature or terrarium.",
   "settings.mcp.saved": ({ name }) => `MCP server "${name}" saved`,
   "settings.mcp.saveFailed": "Failed to save MCP server",
+  "settings.mcp.newer":
+    "This server was changed elsewhere since you opened it. Saving overwrites that change.",
+  "settings.mcp.loadNewer": "Load the newer settings",
   "settings.mcp.removeFailed": "Failed to remove",
   "settings.mcp.transportStdio": "stdio (subprocess)",
   "settings.mcp.transportStreamableHttp": "Streamable HTTP (recommended for remote)",

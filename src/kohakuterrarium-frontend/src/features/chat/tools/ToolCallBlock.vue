@@ -198,7 +198,7 @@ function toggleChild(index) {
 }
 
 // ── Follow-mode auto-scroll for the two internal scroll containers. ──
-// Logic mirrors ChatPanel's outer scroller: we auto-stick to the bottom
+// Logic mirrors the transcript's own scroller: we auto-stick to the bottom
 // while the user hasn't manually scrolled up. Once they do, we stop
 // following until they scroll back within ~32 px of the bottom.
 const NEAR_BOTTOM_PX = 32

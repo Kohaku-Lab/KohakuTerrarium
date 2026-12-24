@@ -352,6 +352,9 @@ export default {
   "settings.mcp.usageNone": "설치된 크리처나 테라리움에서 참조되지 않습니다.",
   "settings.mcp.saved": ({ name }) => `MCP 서버 "${name}"이(가) 저장되었습니다`,
   "settings.mcp.saveFailed": "MCP 서버 저장 실패",
+  "settings.mcp.newer":
+    "이 서버를 연 뒤에 다른 곳에서 설정이 바뀌었습니다. 저장하면 그 변경을 덮어씁니다.",
+  "settings.mcp.loadNewer": "새 설정 불러오기",
   "settings.mcp.removeFailed": "제거 실패",
   "settings.mcp.transportStdio": "stdio(하위 프로세스)",
   "settings.mcp.transportStreamableHttp": "Streamable HTTP(원격에 권장)",
