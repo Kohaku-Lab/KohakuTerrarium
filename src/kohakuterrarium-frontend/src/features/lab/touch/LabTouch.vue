@@ -77,7 +77,7 @@
 </template>
 
 <script setup>
-import { computed, inject, ref } from "vue"
+import { computed, inject, onBeforeUnmount, onMounted, ref } from "vue"
 
 import UpdateLine from "@/features/shell/update/UpdateLine.vue"
 import SitePill from "@/features/cluster/SitePill.vue"
@@ -146,6 +146,9 @@ const items = waiting.items
 const ready = computed(() => conversations.runningKnown || conversations.rows.length > 0)
 // The same for the sessions below the projects.
 const settled = computed(() => projects.loaded || !!projects.error)
+// Asked for together with the sessions, since the list waits for both.
+onMounted(() => projects.startPolling())
+onBeforeUnmount(() => projects.stopPolling())
 const { line } = useIndexReading(() => !ready.value || !settled.value || props.recent.loading.value)
 const sitesOpen = ref(false)
 const moreId = ref(null)
