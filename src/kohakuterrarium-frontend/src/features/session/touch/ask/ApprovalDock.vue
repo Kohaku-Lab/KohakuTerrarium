@@ -1,5 +1,5 @@
 <template>
-  <div class="kt-tap shrink-0" :class="shown ? 'px-2.5 pt-1.5 pb-2' : ''" data-test="approval-dock">
+  <div class="kt-tap shrink-0" :class="shown ? 'px-4 pt-1.5 pb-2' : ''" data-test="approval-dock">
     <template v-if="shown">
       <PromptCard v-if="shown.as === 'card'" :key="ask.key" class="kt-ask-card" collapsible :item="ask" @answer="(id, values) => waiting.answer(ask, id, values)" @read="read(ask)" @collapse="putAway(ask)" />
       <button v-else type="button" class="kt-ask-line kt-v2-b w-full min-h-[46px] px-3 rounded-xl border border-amber/50 flex items-center gap-2 text-left text-sm text-warm-800 dark:text-warm-100" data-test="approval-line" @mousedown.prevent @click="open(ask)">

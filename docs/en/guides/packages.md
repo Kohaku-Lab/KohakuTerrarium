@@ -235,6 +235,22 @@ class MyProvider(BaseLLMProvider):
 - `credentials: external` (or `none`) means the backend handles its own
   sign-in: KohakuTerrarium never asks for, stores or checks an API key for
   it, and `kt login <name>` only prints a notice.
+- An error may say what it is in an attribute `refusal`, a dict. The chat, the
+  terminal and the first run then show a heading and what helps, in the
+  language of the user:
+
+  ```python
+  error = LLMNotConfiguredError("my-program is not signed in")
+  error.refusal = {"kind": "sign_in", "command": "my-program login"}
+  raise error
+  ```
+
+  `kind` is `sign_in` (with the `command` to run in a terminal), `program` (it is
+  missing, too old or does not start), `credit`, `limit`, `model` or another
+  kind of `kohakuterrarium.utils.refusal.OF_A_MODEL`. `said` holds the
+  words of the service, `note` those of the package. An error without it is judged by
+  its `status_code` and its text. When a limit comes back is read from
+  `error.body = {"error": {"type": "usage_limit_reached", "resets_at": 1790000000}}`.
 - Listing installed backend types reads the manifest. Requesting a model catalog
   loads the provider class and calls the optional async hook with its configured
   `LLMBackend`. It needs no chat instance. Return stable inference IDs and any

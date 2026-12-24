@@ -14,7 +14,6 @@ from kohakuterrarium.mcp.client import (
     MCPClientManager,
     MCPServerConfig,
 )
-from kohakuterrarium.mcp.refused import said_no
 from kohakuterrarium.studio.identity.mcp.record import MCPServerPatch, MCPServerRequest
 from kohakuterrarium.studio.identity.mcp.servers import (
     delete_server,
@@ -24,8 +23,9 @@ from kohakuterrarium.studio.identity.mcp.servers import (
 )
 from kohakuterrarium.studio.identity.mcp.usage import find_creatures_using_server
 from kohakuterrarium.utils.deferred import deferred
-from kohakuterrarium.utils.refusal import Refusal
 
+said_no = deferred("kohakuterrarium.mcp.refused:said_no")
+Refusal = deferred("kohakuterrarium.utils.refusal:Refusal")
 leaf_exceptions = deferred("kohakuterrarium.mcp.diagnose:leaf_exceptions")
 
 router = APIRouter()

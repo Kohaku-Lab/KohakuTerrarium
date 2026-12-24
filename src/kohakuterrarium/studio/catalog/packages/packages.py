@@ -13,9 +13,9 @@ from kohakuterrarium.packages.locations import packages_dir as _locations_packag
 from kohakuterrarium.packages.resolve import resolve_any_path, resolve_package_path
 from kohakuterrarium.packages.walk import list_packages
 from kohakuterrarium.utils.deferred import deferred
-from kohakuterrarium.utils.refusal import told_apart
 from kohakuterrarium.utils.secrets import hide_logins
 
+told_apart = deferred("kohakuterrarium.utils.refusal:told_apart")
 can_update = deferred("kohakuterrarium.packages.install:can_update")
 head_commit = deferred("kohakuterrarium.packages.git_backend:head_commit")
 installs_again = deferred("kohakuterrarium.packages.install:installs_again")

@@ -1,12 +1,12 @@
 <template>
   <div class="kt-v2 flex flex-col py-1" data-test="studio-rail">
     <StudioWorkspaceMenu />
-    <button type="button" class="mx-3 mb-1.5 h-8 rounded-lg bg-iolite text-white hover:bg-iolite-shadow flex items-center justify-center gap-1.5 kt-text-body font-medium" data-test="studio-rail-new" data-control="creature.new" @click="goStudio({ view: 'new' })"><span class="i-carbon-add-large" />{{ t("studioApp.nav.new") }}</button>
+    <button type="button" class="ml-3 mb-1.5 h-8 rounded-lg bg-iolite text-white hover:bg-iolite-shadow flex items-center justify-center gap-1.5 kt-text-body font-medium" data-test="studio-rail-new" data-control="creature.new" @click="goStudio({ view: 'new' })"><span class="i-carbon-add-large" />{{ t("studioApp.nav.new") }}</button>
     <button type="button" :class="itemClass(route.view === 'overview')" data-test="studio-rail-overview" @click="goStudio({ view: 'overview' })"><span class="i-carbon-dashboard shrink-0" />{{ t("studioApp.nav.overview") }}</button>
 
     <div :class="HEAD">
       <span class="flex-1">{{ t("studioApp.nav.creatures") }}</span>
-      <button type="button" class="i-carbon-add w-4 h-4 hover:text-iolite" :title="t('studioApp.create.title', { noun: t('studioApp.kind.creatures.noun') })" data-test="studio-rail-new-creature" @click="goStudio({ view: 'new', kind: 'creatures' })" />
+      <button type="button" class="-mr-0.5 i-carbon-add w-4 h-4 hover:text-iolite" :title="t('studioApp.create.title', { noun: t('studioApp.kind.creatures.noun') })" data-test="studio-rail-new-creature" @click="goStudio({ view: 'new', kind: 'creatures' })" />
     </div>
     <p v-if="ws.isOpen && !ws.creatures.length" :class="EMPTY">{{ t("studioApp.nav.noCreatures") }}</p>
     <button v-for="c in ws.creatures" :key="c.name" type="button" :class="itemClass(route.view === 'creature' && route.name === c.name)" :data-test="`studio-rail-creature-${c.name}`" @click="goStudio({ view: 'creature', name: c.name })">
@@ -25,7 +25,7 @@
 
     <div :class="HEAD">
       <span class="flex-1">{{ t("studioApp.nav.modules") }}</span>
-      <button type="button" class="i-carbon-add w-4 h-4 hover:text-iolite" :title="t('studioApp.nav.new')" data-test="studio-rail-new-module" @click="goStudio({ view: 'new' })" />
+      <button type="button" class="-mr-0.5 i-carbon-add w-4 h-4 hover:text-iolite" :title="t('studioApp.nav.new')" data-test="studio-rail-new-module" @click="goStudio({ view: 'new' })" />
     </div>
     <p v-if="ws.isOpen && !modules.length" :class="EMPTY">{{ t("studioApp.nav.noModules") }}</p>
     <template v-for="group in groups" :key="group.kind">

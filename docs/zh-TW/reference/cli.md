@@ -679,7 +679,7 @@ kt drive --session <id> [--json] {list | show | create | assign | transition | d
 ## Gems：`kt gems`
 
 [Gems](../guides/gems.md) 是照看你整個 KT、會自己醒來的生物。Gems 住在 KT server
-裡：每個指令都向執行中的 server 發出，沒有就在背景啟動一個。
+裡：每個指令都向執行中的 server 發出，沒有就在背景啟動一個。舊名 `kt gem` 仍可使用。
 
 ```
 kt gems [--json] {list | new | show | open | wake | rest | diary | work | connect | chat | set | remove}

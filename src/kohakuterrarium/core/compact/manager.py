@@ -47,10 +47,11 @@ from kohakuterrarium.core.memory.compaction import (
     with_notes,
 )
 from kohakuterrarium.core.token_ledger import count_beside, reset_context_tokens
-from kohakuterrarium.llm.recovery.refusal import refusal_of
 from kohakuterrarium.utils.async_utils import let_loop_run
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
 
+refusal_of = deferred("kohakuterrarium.llm.recovery.refusal:refusal_of")
 logger = get_logger(__name__)
 
 # Defaults for auto-compaction.

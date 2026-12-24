@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING, Any
 from kohakuterrarium.errors import LLMNotConfiguredError
 from kohakuterrarium.llm.profiles.companies import PROVIDERS, info
 from kohakuterrarium.llm.recovery.errors import own_words
-from kohakuterrarium.llm.recovery.refusal import refusal_kind
+from kohakuterrarium.llm.recovery.refusal import refusal_kind, stated_refusal
 from kohakuterrarium.utils.deferred import deferred_module
 from kohakuterrarium.utils.refusal import Refusal
 
@@ -25,6 +25,7 @@ _FOR_THE_USER = frozenset(
     {
         "key",
         "sign_in",
+        "expired",
         "no_key",
         "no_sign_in",
         "denied",
@@ -75,6 +76,8 @@ def service_refusal(
     """
     names = {"provider": provider, "model": model, "own": own}
     for cause in _chain(exc):
+        if stated := stated_refusal(cause):
+            return Refusal.of({**names, **stated, "service": service})
         if isinstance(cause, LLMNotConfiguredError):
             return Refusal("no_sign_in" if signed_in else "no_key", service, **names)
         if isinstance(
