@@ -17,7 +17,6 @@ from kohakuterrarium.core.environment import Environment
 from kohakuterrarium.external.types import is_guest
 from kohakuterrarium.looks import pick
 from kohakuterrarium.modules.output.router.router import OutputRouter
-from kohakuterrarium.packages.libraries.restore import bring_back
 from kohakuterrarium.packages.libraries.state import is_wanting
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.terrarium.creature.host import (
@@ -35,11 +34,14 @@ from kohakuterrarium.terrarium.spawn.budget import (
     privileged_by_default,
     restore,
 )
+from kohakuterrarium.utils.deferred import deferred
 
 if TYPE_CHECKING:
     from kohakuterrarium.terrarium.engine.engine import Terrarium
     from kohakuterrarium.terrarium.graph.topology import GraphTopology
 
+
+bring_back = deferred("kohakuterrarium.packages.libraries.restore:bring_back")
 
 # What the new creature is given, or how to tell from the one that was built.
 CreatureSettings = Mapping[str, Any] | Callable[[Creature], Mapping[str, Any]]
