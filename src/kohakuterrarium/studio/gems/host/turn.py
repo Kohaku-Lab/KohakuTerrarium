@@ -93,4 +93,17 @@ async def run_turn(
     return report
 
 
-__all__ = ["TurnReport", "run_turn"]
+def cost_of(store: Any, agent: str, turns: list[int]) -> TurnReport:
+    """What these turns of a creature cost, as its session has recorded them."""
+    report, calls = TurnReport(), store.event_digest(agent).tally.turns
+    for turn in turns:
+        used = store.get_turn_rollup(agent, turn) or {}
+        report.tokens_in += used.get("tokens_in") or 0
+        report.tokens_cached += used.get("tokens_cached") or 0
+        report.tokens_out += used.get("tokens_out") or 0
+        with store.digest_lock:
+            report.calls += calls[turn][1] if turn in calls else 0
+    return report
+
+
+__all__ = ["TurnReport", "cost_of", "run_turn"]

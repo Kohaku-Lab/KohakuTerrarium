@@ -67,7 +67,8 @@ It also wakes when
   reaches them with `group_send`;
 - you wake it.
 
-A session you started yourself does not wake it. A wake that fails, for instance
+A session you started yourself does not wake it, and neither does an answer it has
+already read by looking at the session. A wake that fails, for instance
 because the model cannot be reached, is tried again after 5, 30 and 120 minutes
 and then at the usual times.
 
