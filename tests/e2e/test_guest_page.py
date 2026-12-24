@@ -90,10 +90,24 @@ def test_an_agent_from_outside_is_invited_stopped_and_sent_away(tmp_path, browse
         row.click()
         part("guest-presence").click(timeout=SHOWN)
         part("guest-stop").click()
+        # Nothing of it listens: that stands under the words until it has read them.
+        note = part("unheard-note")
+        note.wait_for(timeout=SHOWN)
+        assert "claude has not been listening since" in note.inner_text()
         heard = link("wait", "--for", "20")
         assert "Stop what you are doing" in heard.stdout, heard.stderr
+        note.wait_for(state="hidden", timeout=SHOWN)
 
-        part("guest-presence").click()
+        # A client that is killed: nobody says for long that it still waits.
+        presence = part("guest-presence")
+        waits = subprocess.Popen(
+            [sys.executable, str(CLIENT), "wait"], env=env, cwd=tmp_path
+        )
+        presence.get_by_text("waiting for messages").wait_for(timeout=SHOWN)
+        waits.kill()
+        presence.get_by_text("not listening since").wait_for(timeout=12_000)
+
+        presence.click()
         part("guest-leave").click()
         row.wait_for(state="hidden", timeout=SHOWN)
         # Another conversation takes the place of the one that is gone.

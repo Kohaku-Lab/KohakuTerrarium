@@ -40,6 +40,11 @@ class TimeLines:
         # when the running turn began
         self._turn_at: float | None = None
 
+    @property
+    def turn_open(self) -> bool:
+        """Whether a turn began that has not ended here."""
+        return self._turn_at is not None
+
     def turn_starts(self) -> None:
         self._turn_at = self._turn_at or time.time()
 

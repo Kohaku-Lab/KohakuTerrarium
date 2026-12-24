@@ -57,6 +57,7 @@ agent 和 async 函式都可以當成積木。四個運算子 `>>`、`&`、`|`�
 
 前兩個會為 pipeline 生出一隻生物，吃同樣的關鍵字參數：
 
+<!-- kt-docs: not run: the arguments, not a call -->
 ```python
 await agent(config, engine=None, pwd=None, llm=None, io="none")   # -> AgentRunnable
 factory(config, engine=None, pwd=None, llm=None, io="none")       # -> AgentFactory
@@ -82,9 +83,9 @@ async with await agent("@kt-biome/creatures/swe", llm="default") as swe:
     r1 = await swe("Read the repo.")
     r2 = await swe("Now fix the auth bug.")   # 同一段對話
 
-coder = factory(some_config)
-r1 = await coder("Task 1")                    # 全新的 agent
-r2 = await coder("Task 2")                    # 又是另一個全新的 agent
+coder = factory("@kt-biome/creatures/swe")
+r1 = await coder("Task 1")                    # 全新的生物
+r2 = await coder("Task 2")                    # 又一個全新的生物
 ```
 
 建構是嚴格的：壞路徑拋 `ConfigNotFoundError`、未安裝的套件拋
@@ -100,9 +101,9 @@ from kohakuterrarium import Terrarium
 from kohakuterrarium.compose import step
 
 async with Terrarium(session_dir="sessions") as engine:
-    await engine.apply_recipe("my-team")
-    draft = step(engine["writer"]) >> step(engine["reviewer"])
-    print(await draft("Write a label for the fern."))
+    await engine.apply_recipe("@kt-biome/terrariums/swe_team")
+    draft = step(engine["swe"]) >> step(engine["reviewer"])
+    print(await draft("Fix the off-by-one in pagination.py."))
 ```
 
 這個團隊的兩隻生物存在同一個工作階段裡，之後可以在網頁、ktui 或用
@@ -136,7 +137,12 @@ asyncio.run(main())
 `.until()` 把輸出回灌成下一次輸入。每一輪還想多做點事時，用 `.iterate()` 把同樣的迴圈交給 `async for`：
 
 ```python
-async for feedback in pipeline.iterate("Write a haiku about coding."):
+from kohakuterrarium.compose import factory
+
+writer = factory(make("writer", "You are a writer."))
+reviewer = factory(make("reviewer", "Strict reviewer. Say APPROVED when good."))
+
+async for feedback in (writer >> reviewer).iterate("Write a haiku about coding."):
     print(f"Reviewer: {feedback[:120]}")
     if "APPROVED" in feedback:
         break
@@ -194,7 +200,8 @@ best = await ensemble("What is recursion?")
 ```python
 from kohakuterrarium.compose import first
 
-quick = first(factory(config, llm="claude-haiku-5.5"), factory(config, llm="gpt-6-luna"))
+config = make("brief", "Answer in one sentence.")
+quick = first(factory(config, llm="anthropic/claude-haiku-5.5"), factory(config, llm="openai/gpt-6-luna"))
 answer = await quick("What is recursion?")
 ```
 
@@ -203,6 +210,9 @@ answer = await quick("What is recursion?")
 昂貴的專家試兩次，然後退回便宜的通才：
 
 ```python
+expert = factory(make("expert", "Explain in depth."), llm="anthropic/claude-opus-5.6")
+generalist = factory(make("generalist", "Explain simply."), llm="anthropic/claude-haiku-5.5")
+
 safe = (expert * 2) | generalist
 result = await safe("Explain JSON-RPC.")
 ```
@@ -228,12 +238,21 @@ pipeline = cheap | deep            # fast 回覆少於 50 字元就試 deep
 `>>` 右邊放 dict 會變成 `Router`：
 
 ```python
-router = classifier >> {
-    "code":   coder,
-    "math":   solver,
-    "prose":  writer,
-    "_default": generalist,       # 選用的 catch-all
+from typing import Literal
+
+from kohakuterrarium.compose import pure
+
+kind = ask("Code, math or prose?") >> creature.returns(Literal["code", "math", "prose"])
+
+async def classify(task):
+    return await kind(task), task
+
+router = pure(classify) >> {
+    "code": factory(make("coder", "You write code.")),
+    "math": factory(make("solver", "You solve problems step by step.")),
+    "_default": generalist,       # 可省略；接住其餘的
 }
+print(await router("Write a function that reverses a string."))
 ```
 
 Router 用上游輸出決定分支：2-tuple `(key, payload)` 會把
@@ -289,13 +308,20 @@ async for event in audit.stream("src/"):
 普通 callable 會自動包成 `Pure`：
 
 ```python
+from pathlib import Path
+
+async def save_review(text):
+    Path("review.md").write_text(text, encoding="utf-8")
+    return text
+
 pipeline = (
     writer
-    >> str.strip                      # 對輸出套用普通 callable
+    >> str.strip                      # 對輸出套用一般函式
     >> (lambda t: f"Review:\n{t}")    # lambda
     >> reviewer
     >> save_review                    # 你自己的 async 函式
 )
+print(await pipeline("Write a haiku about coding."))
 ```
 
 同步、非同步的 callable 都行；async 會自動 await。

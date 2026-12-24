@@ -16,11 +16,7 @@
         <SettingsRow v-for="row in rows" :key="row.key" :title="row.label" :hint="ratesOf(row.model)" data-test="cost-row">
           <div class="flex flex-col items-end gap-0.5 kt-text-caption text-right tight:items-start tight:text-left">
             <CostAmount :cost="row.cost" />
-            <span class="flex gap-3 font-mono kt-text-caption text-warm-500">
-              <span>{{ t("set.cost.in") }} {{ formatTokens(row.prompt) }}</span>
-              <span>{{ t("set.cost.out") }} {{ formatTokens(row.completion) }}</span>
-              <span class="text-aquamarine">{{ t("set.cost.cached") }} {{ formatTokens(row.cached) }}</span>
-            </span>
+            <span v-if="row.prompt || row.completion" class="kt-text-caption tabular-nums text-warm-500">{{ tokenWords({ in: row.prompt, cached: row.cached, out: row.completion }) }}</span>
           </div>
         </SettingsRow>
         <div v-if="!rows.length" class="px-4 py-6 text-center kt-text-body text-warm-400">{{ t("set.cost.empty") }}</div>
@@ -43,6 +39,7 @@ import SettingsRow from "@/design/settings/SettingsRow.vue"
 import { noCost } from "@/platform/cost/cost"
 import CostAmount from "@/platform/cost/CostAmount.vue"
 import { useModelPrices } from "@/platform/cost/modelPrice"
+import { useTokenWords } from "@/platform/cost/tokenWords"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /** What the session used and cost: in total, for each conversation, and for the sub-agents together. */
@@ -70,8 +67,9 @@ const conversations = computed(() =>
     })),
 )
 
-const { totals, subagentTokens } = useUsage(session)
-const subagents = computed(() => (subagentTokens.value ? [{ key: "sub-agents", label: t("set.cost.subagents"), model: "", ...chat.subagentUsage }] : []))
+const tokenWords = useTokenWords()
+const { totals, subagentsUsed } = useUsage(session)
+const subagents = computed(() => (subagentsUsed.value ? [{ key: "sub-agents", label: t("set.cost.subagents"), model: "", ...chat.subagentUsage }] : []))
 const rows = computed(() => [...conversations.value, ...subagents.value])
 
 const priceOf = useModelPrices(() => conversations.value.map((row) => row.model))

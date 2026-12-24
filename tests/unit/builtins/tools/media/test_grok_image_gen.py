@@ -10,11 +10,11 @@ class _Client:
     def __init__(self):
         self.generated = []
 
-    async def generate(self, args):
+    async def generate(self, args, told=None):
         self.generated.append(args)
         return [ImagePart(url="data:image/jpeg;base64,abc")]
 
-    async def edit(self, args):
+    async def edit(self, args, told=None):
         raise AssertionError("not expected")
 
 

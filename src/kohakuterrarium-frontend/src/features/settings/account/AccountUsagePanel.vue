@@ -1,5 +1,5 @@
 <template>
-  <div class="flex flex-col gap-4 empty:hidden">
+  <div class="flex flex-col gap-6 empty:hidden">
     <CodexUsageCard v-if="codexShown" :usage="codex.usage.value" :loading="codex.loading.value" :initial="codex.initial.value" :error="codex.error.value" :stale="codex.stale.value" :stale-at="codex.staleAt.value" :redeeming-id="redeemingId" @login="emit('login')" @refresh="codex.refresh(props.node)" @redeem="redeemResetCredit" />
     <GrokUsageCard v-if="grokShown" :usage="grok.usage.value" :loading="grok.loading.value" :initial="grok.initial.value" :error="grok.error.value" :stale="grok.stale.value" :stale-at="grok.staleAt.value" @refresh="grok.refresh(props.node)" />
   </div>

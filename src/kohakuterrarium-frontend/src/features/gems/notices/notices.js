@@ -53,8 +53,8 @@ export function startNotices() {
   }
 
   const stop = watch(() => gems.gems, notice, { immediate: true })
-  if (!gems.loaded) void gems.load()
-  const timer = setInterval(() => gems.gems.length && gems.load(), LOOK_MS)
+  if (!gems.loaded) void gems.load({ join: true })
+  const timer = setInterval(() => gems.gems.length && gems.load({ join: true }), LOOK_MS)
   return () => {
     stop()
     clearInterval(timer)

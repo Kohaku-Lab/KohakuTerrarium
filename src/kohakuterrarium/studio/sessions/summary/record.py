@@ -57,6 +57,13 @@ def write_summary(store: Any, text: str, source: str, at_turn: int) -> dict:
     return record
 
 
+def tried_at(store: Any, turn: int) -> None:
+    """Note that no better summary could be written at ``turn`` (requires blocking)."""
+    held = store.meta.get(SUMMARY_KEY)
+    if isinstance(held, dict) and held.get("source") != USER:
+        store.meta[SUMMARY_KEY] = {**held, "at_turn": int(turn)}
+
+
 def clear_summary(store: Any) -> None:
     """Drop the summary so automatic writing starts over (requires blocking)."""
     store.meta[SUMMARY_KEY] = {}

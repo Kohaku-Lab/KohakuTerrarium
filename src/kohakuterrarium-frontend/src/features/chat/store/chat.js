@@ -77,7 +77,7 @@ import { useNotificationsStore } from "@/features/attention/store/notifications"
 import { useStatusStore } from "@/features/session/store/status"
 import { agentAPI, sessionAPI, terrariumAPI } from "@/platform/api/api"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
-import { costIn, sumCosts, sumUsage } from "@/platform/cost/cost"
+import { costIn, madeMedia, sumCosts, sumUsage } from "@/platform/cost/cost"
 import { createHistoryPageController } from "@/features/chat/store/history/pageController"
 import { carriedEvents } from "@/features/chat/store/carry"
 import { backgroundResultFields } from "@/features/chat/message/backgroundResult"
@@ -2762,7 +2762,8 @@ const _chatStoreOptions = {
     subagentUsage: (state) => {
       const seen = sumUsage(Object.values(state.subagentUsageByJob || {}))
       const saved = state.savedSubagentUsage
-      return saved && saved.total > seen.total ? saved : seen
+      if (!saved || saved.total < seen.total) return seen
+      return saved.total > seen.total || madeMedia(saved.cost) > madeMedia(seen.cost) ? saved : seen
     },
     /**
      * Session token totals INCLUDING sub-agents: every creature's own
@@ -3275,8 +3276,7 @@ const _chatStoreOptions = {
       )
       if (isCommand) return { type: "command", name: parsed.command }
       const skill = inventory.skills?.find(
-        (entry) =>
-          entry.enabled && !entry.invocation_blocked && entry.name.toLowerCase() === parsed.command,
+        (entry) => entry.enabled && entry.name.toLowerCase() === parsed.command,
       )
       return skill ? { type: "skill", name: skill.name } : null
     },

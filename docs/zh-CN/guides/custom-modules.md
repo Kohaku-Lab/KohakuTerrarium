@@ -457,9 +457,12 @@ class MyChat(ChatApp):
 `ChatRefused` 也可以用用户的语言说话：`key` 指到 `errors_i18n` 里的句子（先按语言，再按 key），`{名称}` 换成 `values` 里的值；没有那个语言或 key 时，页面显示英文的那一句。
 
 ```python
-errors_i18n = {"zh-CN": {"token": "不认得这个 token。[在这里]({page})再复制一次。"}}
+class MyChat(ChatApp):
+    errors_i18n = {"zh-CN": {"token": "不认得这个 token。[在这里]({page})再复制一次。"}}
 
-raise ChatRefused("The token is wrong.", "Copy it again.", key="token", values={"page": PAGE})
+    async def check(self):
+        page = "https://chat.example.com/bots"
+        raise ChatRefused("The token is wrong.", "Copy it again.", key="token", values={"page": page})
 ```
 
 - `receive()` 建立连接并产出消息。每次新连接后先产出 `Connected()`，KT 会用 `history()`
@@ -492,7 +495,10 @@ raise ChatRefused("The token is wrong.", "Copy it again.", key="token", values={
 from kohakuterrarium.modules.chat_app import ChatSymbol, replace_tokens
 
 wave = ChatSymbol(":wave:", key="emoji/7", ref={"url": "https://chat.example.com/e/7"})
-ChatMessage(..., text="hi :wave:", symbols=(wave,))
+ChatMessage(
+    id="8", place="garden", author_id="u1", author="Eve",
+    text="hi :wave:", at=time.time(), symbols=(wave,),
+)
 ```
 
 - `picture(symbol)` 只从该应用自己的服务器读取。没有写的话 KT 会调用 `fetch()`。

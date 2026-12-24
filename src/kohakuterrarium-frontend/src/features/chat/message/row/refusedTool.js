@@ -21,6 +21,7 @@ const HELPED = [
 const MCP_HELP = {
   program: "mcpCommand",
   ended: "mcpCommand",
+  starting: "mcpStarting",
   no_server: "mcpAddress",
   unreached: "mcpAddress",
   away: "mcpAddress",

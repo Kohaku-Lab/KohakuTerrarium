@@ -14,7 +14,7 @@ from kohakuterrarium.core.events import TriggerEvent
 from kohakuterrarium.core.jobs.job import USER_STOPPED
 from kohakuterrarium.core.jobs.label import make_job_label
 from kohakuterrarium.core.tools.output import render_content_text
-from kohakuterrarium.llm.message import ContentPart, ImagePart, TextPart
+from kohakuterrarium.llm.message import ContentPart, ImagePart, Message, TextPart
 from kohakuterrarium.modules.plugin.calls import CallEnd
 from kohakuterrarium.utils.text import fault_text
 
@@ -51,28 +51,28 @@ def _ending(result: Any) -> _Ending:
     return _Ending(state, error, output, 0)
 
 
-def add_native_results(
+def _answer_native(
     conversation: Conversation,
-    order: Iterable[str],
+    jobs: Iterable[str],
     results: Mapping[str, Any],
     call_ids: Mapping[str, str],
-) -> None:
-    """Answer the native calls of the jobs in ``order`` that have a result."""
-    for job_id in order:
-        if job_id not in results:
-            continue
+) -> list[Message]:
+    messages = []
+    for job_id in jobs:
         ended = _ending(results[job_id])
         content = ended.output
         if ended.state:
             words = render_content_text(ended.output)
             content = f"{ended.state}: {ended.error}" + (f"\n{words}" if words else "")
-        conversation.append(
+        message = conversation.append(
             "tool",
             content,
             tool_call_id=call_ids.get(job_id, job_id),
             name=make_job_label(job_id)[0],
             metadata={"job_id": job_id, "tool_result_phase": "final"},
         )
+        messages.append(message)
+    return messages
 
 
 def text_results(order: Iterable[str], results: Mapping[str, Any]) -> Piece:
@@ -98,19 +98,23 @@ def put_results(
     call_ids: Mapping[str, str],
     *,
     native: bool,
-) -> None:
-    """Put the results of the jobs in ``order`` into the conversation."""
+) -> list[Message]:
+    """Put the results of the jobs in ``order`` into the conversation, and return them.
+
+    Jobs without a result yet are left out. The metadata of a message names its jobs.
+    """
     ended = [job_id for job_id in order if job_id in results]
     if native:
-        add_native_results(conversation, ended, results, call_ids)
-    elif told := text_results(ended, results):
-        feedback = {
-            "origin_known": False,
-            "kind": TOOL_FEEDBACK_KIND,
-            "job_ids": ended,
-            "tool_result_phase": "final",
-        }
-        conversation.append("user", told, metadata=feedback)
+        return _answer_native(conversation, ended, results, call_ids)
+    if not (told := text_results(ended, results)):
+        return []
+    feedback = {
+        "origin_known": False,
+        "kind": TOOL_FEEDBACK_KIND,
+        "job_ids": ended,
+        "tool_result_phase": "final",
+    }
+    return [conversation.append("user", told, metadata=feedback)]
 
 
 def joined(pieces: Iterable[Piece]) -> Piece:
@@ -143,7 +147,7 @@ def call_end(kind: str, name: str, args: dict[str, Any], result: Any) -> CallEnd
         success = not error and facts.get("exit_code") in (None, 0)
         stopped = facts.get("cancelled") or facts.get("interrupted")
     elif isinstance(result, BaseException):
-        metadata, error, success = None, str(result), False
+        metadata, error, success = None, fault_text(result), False
         stopped = not isinstance(result, Exception)
     else:
         metadata = getattr(result, "metadata", None)
@@ -161,7 +165,6 @@ def call_end(kind: str, name: str, args: dict[str, Any], result: Any) -> CallEnd
 
 __all__ = [
     "Piece",
-    "add_native_results",
     "call_end",
     "joined",
     "put_results",

@@ -5,7 +5,7 @@ import api from "@/platform/api/api"
 const base = (sessionId) => `/sessions/${encodeURIComponent(sessionId)}/guests`
 
 export const guestsAPI = {
-  /** `{guests: [{guest_id, name, privileged, here, last_seen, waiting}], invitations: [{guest_id, privileged, expires_at}]}` */
+  /** `{guests: [{guest_id, name, privileged, here, last_seen, waiting, deaf_since, works, unheard}], invitations: [{guest_id, privileged, expires_at}]}` */
   async list(sessionId) {
     return (await api.get(base(sessionId))).data
   },

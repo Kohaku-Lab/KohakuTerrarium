@@ -91,7 +91,7 @@ class AgentEventLoopMixin:
         self._startup_output = StartupOutput()
         # Live chat reply captures this agent still writes into.
         self._reply_captures: set[ReplyCapture] = set()
-        self._bg_dispatch_acks: list[str] = []
+        self._bg_dispatch_acks: dict[str, str] = {}
         self._command_answers = CommandAnswers()
         # The single infinite event queue + its one consumer (queue-first
         # event system — see ``core/event_inbox.py`` + this module).

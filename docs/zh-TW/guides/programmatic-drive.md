@@ -47,16 +47,16 @@ asyncio.run(main())
 - 其他建立引擎的寫法也都接受這三個參數：
 
 ```python
+drives = {
+    "drive_config": DriveRuntimeConfig(max_active_per_creature=2),
+    "drive_registrations": default_registrations(),
+}
 engine = await Terrarium.from_recipe(
-    "team.yaml",
-    drive_config=drive_config,
-    drive_registrations=registrations,
+    "@kt-biome/terrariums/swe_team", session="runs/run.kohakutr", **drives
 )
-engine = await Terrarium.resume(
-    "run.kohakutr",
-    drive_config=drive_config,
-    drive_registrations=registrations,
-)
+await engine.shutdown()
+
+engine = await Terrarium.resume("runs/run.kohakutr", **drives)
 ```
 
 配方裡沒有驅力的欄位（見[配方只管圖的結構](terrariums.md)）。同一份配方放進兩個引擎，能用的驅力可能不同，因為那是引擎的參數決定的。
@@ -154,6 +154,7 @@ await service.report_drive_progress(
 生物和 operator 都**不能**直接把驅力標成完成或失敗。它們只能**提議**，等該檢查的都檢查過了才算：
 
 ```python
+view = await service.get_drive(drive_id, actor=operator)   # 喚醒時 revision 變了
 result = await service.propose_drive_transition(
     drive_id, DriveStatus.COMPLETED,
     evidence={"tests": "green", "run": "ci#4821"},
@@ -230,6 +231,8 @@ runs/run.kohakutr.drives   <- 驅力
 `Terrarium.resume(...)` 接受和建立時**一樣的**驅力參數，打開存下的驅力，再和現在的圖對一遍。配方不會建立驅力，所以恢復時也不會多出新的。
 
 ```python
+await engine.shutdown()        # 一個檔案同時只能由一個引擎開著
+
 engine = await Terrarium.resume(
     "runs/run.kohakutr",
     drive_config=DriveRuntimeConfig(enabled=True),

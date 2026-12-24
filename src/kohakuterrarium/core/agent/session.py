@@ -180,6 +180,9 @@ class AgentSessionMixin:
         if store is None:
             self._announced_store = None
             return
+        embedding = history_embedding(self.config)
+        if embedding and store.state.get("embedding_config") is None:
+            store.state["embedding_config"] = embedding
         sync_pinned_with_store(self, store)
         self.load_waiting_slips()
         load_known_files(self)
@@ -235,6 +238,7 @@ class AgentSessionMixin:
         wire_scratchpad_observer(self)
         wire_plugin_hook_timing(self)
         self._announce_session_attach()
+        self.missing_keys.tell(self)
         logger.debug("Session store attached", agent=self.config.name)
 
     def _announce_session_attach(self) -> None:

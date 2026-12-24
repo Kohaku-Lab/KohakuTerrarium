@@ -15,7 +15,6 @@ import kohakuterrarium.terrarium.wiring.wiring as _wiring
 from kohakuterrarium.core.agent.tools.gate import one_prompt_refresh
 from kohakuterrarium.core.environment import Environment
 from kohakuterrarium.external.types import is_guest
-from kohakuterrarium.looks import pick
 from kohakuterrarium.modules.output.router.router import OutputRouter
 from kohakuterrarium.packages.libraries.state import is_wanting
 from kohakuterrarium.session.store import SessionStore
@@ -26,6 +25,7 @@ from kohakuterrarium.terrarium.creature.host import (
     build_creature,
 )
 from kohakuterrarium.terrarium.creature.kept_inputs import run_detached, run_kept
+from kohakuterrarium.terrarium.creature.looks import first_look
 from kohakuterrarium.terrarium.creature.naming import claim_record_key
 from kohakuterrarium.terrarium.events import EngineEvent, EventKind
 from kohakuterrarium.terrarium.spawn.budget import (
@@ -137,7 +137,7 @@ async def add_creature(
         await engine._recipe_identities.release_exact(creature.creature_id)
     creature.graph_id = gid
     if not creature.look and not is_guest(creature):
-        creature.look = _look_for(engine, gid)
+        creature.look = first_look(engine, creature, gid)
     if parent_creature_id is not None:
         creature.parent_creature_id = parent_creature_id
     if is_privileged is None:
@@ -227,15 +227,6 @@ def expect_settings(creature: Creature, settings: CreatureSettings) -> None:
     """Record with ``creature`` what it has to be given; nothing when that is empty."""
     found = settings(creature) if callable(settings) else settings
     creature.unsettled = dict(found) if any(found.values()) else None
-
-
-def _look_for(engine: "Terrarium", graph_id: str) -> str:
-    """A look for a new creature of a graph."""
-    members = engine._topology.graphs[graph_id].creature_ids
-    near, elsewhere = [], []
-    for creature_id, creature in engine._creatures.items():
-        (near if creature_id in members else elsewhere).append(creature.look)
-    return pick(near, engine.looks_taken(), elsewhere)
 
 
 def _tell_turn(engine: "Terrarium", creature: Creature, is_processing: bool) -> None:

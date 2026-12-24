@@ -8,7 +8,7 @@
 import { computed } from "vue"
 
 import { savedSessionName } from "@/features/session/model/savedSession"
-import { noCost } from "@/platform/cost/cost"
+import { madeMedia, noCost } from "@/platform/cost/cost"
 import { contextRows, usageRows } from "./statusModel"
 import { keepSubagentUsage } from "./subagentUsage"
 
@@ -33,7 +33,11 @@ export function useContextFill(ctx, tabKey = () => ctx.chat.activeTab) {
   return { contexts, activeContext }
 }
 
-/** `totals` with their `cost`, `rows` for the conversations and `subagentTokens` beside them. */
+/**
+ * `totals` with their `cost`, `rows` for the conversations and `subagentTokens`
+ * beside them. `anyUsed` and `subagentsUsed` are also true for pictures and
+ * videos, which have no tokens.
+ */
 export function useUsage(ctx, wanted = () => true) {
   const chat = ctx.chat
   keepSubagentUsage(chat, () => savedSessionName(ctx), wanted)
@@ -43,5 +47,9 @@ export function useUsage(ctx, wanted = () => true) {
   )
   const rows = computed(() => usageRows(chat.tokenUsage || {}))
   const subagentTokens = computed(() => chat.subagentUsage?.total || 0)
-  return { totals, totalTokens, rows, subagentTokens }
+  const anyUsed = computed(() => totalTokens.value + madeMedia(totals.value.cost) > 0)
+  const subagentsUsed = computed(
+    () => subagentTokens.value + madeMedia(chat.subagentUsage?.cost) > 0,
+  )
+  return { totals, totalTokens, rows, subagentTokens, anyUsed, subagentsUsed }
 }

@@ -9,11 +9,11 @@ tags:
 
 这篇文档就是运行时地图。建议你一边阅读，一边对照 `src/kohakuterrarium/` 中的代码。`../concepts/` 下的文档解释的是为什么这样设计，这篇只说明内容放在哪里、流程如何运转。
 
-这里一共整理了 16 条流程，分为三组：
+下面的流程分为三组：
 
-1. **Agent runtime**：生命周期、控制器循环、tool pipeline、子代理、触发器、提示词聚合、插件。
+1. **Agent runtime**：生命周期、控制器循环、tool pipeline、子代理、触发器、提示词聚合、插件、等待模型服务。
 2. **Persistence & memory**：会话持久化、压缩。
-3. **Multi-agent & serving**：terrarium runtime、频道、environment 和会话的区别、serving 层、compose 代数、package 系统、MCP。
+3. **Multi-agent & serving**：terrarium runtime、频道、environment 和会话的区别、serving 层、compose 代数、package 系统、MCP、机器与进程、服务器、保留登录的浏览器。
 
 最后还有一节 [跨流程不变量](#跨流程不变量)，专门列出整个系统都必须遵守的硬规则。
 
@@ -25,7 +25,7 @@ tags:
 
 CLI 入口在 `cli/run.py:run_agent_cli()`。它会验证配置文件路径、挑一种 I/O 模式 (`cli` / TUI)，然后一切都走 Terrarium 引擎：`Terrarium(pwd=…)` 加 `engine.add_creature(…)` (配方则用 `engine.apply_recipe(…)`)，再把引擎交给 `run_engine_with_rich_cli()` / `run_engine_with_tui()`。程序化嵌入则直接用 `await Agent.build(…)` 构建 Agent。
 
-`Agent.__init__` (`src/kohakuterrarium/core/agent/assembly.py`) 会依固定顺序跑一连串 bootstrap：`_init_llm`、`_init_registry`、`_init_executor`、`_init_subagents`、`_init_output`、`_init_controller`、`_init_input`、`_init_user_commands`、`_init_triggers`。Mixin 的堆叠是 `AgentInitMixin` (`bootstrap/agent_init.py`) + `AgentHandlersMixin` (`core/agent/turn/handlers.py`) + `AgentToolsMixin` (`core/agent/tools/dispatch.py`)，再加上：`AgentConstructMixin` (`Agent.build` / `Agent.from_path`)、`AgentTurnMixin` (有类型的 `run` / `run_stream`)、`AgentExtensionsMixin`、`AgentMessagesMixin`、`AgentModelMixin`、`AgentCompactMixin`、`AgentLifecycleMixin`。
+`Agent.__init__` (`src/kohakuterrarium/core/agent/assembly.py`) 会依固定顺序跑一连串 bootstrap：`_init_llm`、`_init_registry`、`_init_executor`、`_init_plugins`、`_init_subagents`、`_init_output`、`_init_skills`、`_init_controller`、`_init_input`、`_init_user_commands`、`_init_triggers`。这个类由每个主题一个 mixin 组成，各自的用途见 `core/agent/README.md`。
 
 Registry 初始化有三个阶段：接上生物声明的工具、丢掉当前供应商不支持的 provider-native 工具，再自动注入该供应商声明的 provider-native 工具 (除非生物明确退出)。
 
@@ -62,9 +62,9 @@ Executor (`core/jobs/executor.py`) 把 `{job_id: asyncio.Task}` 存起来，并�
 
 三种模式：
 
-- **Direct**：在同一轮 await 完成。结果会批次塞进下一个控制器反馈事件。
+- **Direct**：在同一轮 await 完成；没有写 `execution_mode` 的工具就是这种。结果会批次塞进下一个控制器反馈事件。
 - **Background**：调用时设 `run_in_background=true`。Task 继续跑，完成时发出未来的 `tool_complete` 事件。命令（`moves_to_background`）会先在轮次里停留 `Executor.start_seconds`，让模型读到它怎么启动的。
-- **Stateful**：子代理这类长期存在的 handle。结果会存在 `jobs` 里，用 `wait` 框架命令取回。
+- **Stateful**：跨好几轮保持打开的工具。它结束时不会自己开始新的一轮。
 
 不变条件 (在 `core/agent/turn/handlers.py` 与 `core/jobs/executor.py` 里强制)：
 
@@ -100,7 +100,7 @@ Executor (`core/jobs/executor.py`) 把 `{job_id: asyncio.Task}` 存起来，并�
 
 `prompt/aggregator.py:aggregate_system_prompt` 组出最终的系统提示词：先是 `system.md`，用 `render_template_safe` 渲染（未定义的变量变成空字符串），再加上这只生物真的用得到的框架段落。关于频道与团队的文字来自 `terrarium/runtime_prompt.py`，图变更时重新组合；已读过提示词的模型会得知差异。
 
-这些部分会用双换行拼接。`system.md` 中 **不要自己写** 工具列表、tool call 语法或完整工具文档。这些内容要么由框架自动拼接，要么通过框架命令 `info` 按需获取。
+这些部分会用双换行拼接。`system.md` 中 **不要自己写** 工具列表、tool call 语法或完整工具文档。这些内容要么由框架自动拼接，要么用 `info` 工具按需获取。
 
 相关文档见 [impl-notes/prompt-aggregation.md](../concepts/impl-notes/prompt-aggregation.md)。
 
@@ -118,13 +118,17 @@ LLM 之后的路径是一条改写链：插件可以改写最终的助手文字�
 
 细节参考 [concepts/modules/plugin.md](../concepts/modules/plugin.md)。
 
+### 1.8 等待模型服务
+
+`llm/recovery/outage.py` 分辨哪些错误会自己过去（连不上、服务过载、有明确结束时间的频率限制），哪些需要人处理（没有额度、密钥错误）。遇到会自己过去的错误时，这一轮不会失败：生物的 `OutageDesk` (`core/outage.py`) 会留住它，每次等得更久一点再问一次；同一个进程里等同一个服务的生物会轮流问。子代理在它所属生物的 `OutageDesk` 等。客户端从 `service_outage` activity 读到状态，也可以结束等待或立刻再问。等待期间，工作的时间限制会停住 (`utils/work_clock.py`)。每个提供商要等多久是一项设置 (`llm/profiles/outage.py`)。
+
 ---
 
 ## 2. Persistence & memory
 
 ### 2.1 Session 持久化
 
-一个会话是一个 `.kohakutr` 文件，底下是 KohakuVault (SQLite)。数据表 (`session/store/lifecycle/tables.py`)：`meta`、`state`、`events` (append-only)、`channels` (消息历史)、`subagents` (销毁前的快照)、`jobs`、`messages` (保存的对话，切成共用的段)。搜索索引是 `.kt-search` 里单独的文件 (`session/search/beside.py`)。二进制 artifact 放在数据库旁边的 `<session>.artifacts/`，由 `session/store/records/artifacts.py` 管理。
+一个会话是一个 `.kohakutr` 文件，底下是 KohakuVault (SQLite)，格式版本是 4 (`session/store/lifecycle/version.py`)。较旧格式的文件会在旁边转换成一个新文件 (`session/migrations/`)，原来的文件不变。数据表 (`session/store/lifecycle/tables.py`)：`meta`、`state`、`events` (append-only)、`channels` (消息历史)、`subagents` (销毁前的快照)、`jobs`、`messages` (保存的对话，切成共用的段)。搜索索引是 `.kt-search` 里单独的文件 (`session/search/beside.py`)。二进制 artifact 放在数据库旁边的 `<session>.artifacts/`，由 `session/store/records/artifacts.py` 管理。
 
 写入发生的时机：
 
@@ -167,7 +171,7 @@ Resume (`session/resume/resume.py`)：加载 `meta`、每个 Agent 的 conversat
 
 **会话合并 / 分裂**。会话的单位是图的连通分量。不影响图成员的拓扑变更会沿用既有的 store。`terrarium/session/coord.py` 实现两条分支并发出 `TOPOLOGY_CHANGED` 事件。
 
-**事件 bus**。`terrarium/events.py:EngineEvent` 是统一的可观测面。kind 涵盖 text chunk、频道消息、拓扑变更、session fork、生物生命周期、processing start / end、error。`Terrarium.subscribe(filter)` 返回与 `EventFilter` 匹配的事件 async iterator。每个订阅者各有一个 queue；取消 iterator 会自动撤销订阅。
+**事件 bus**。`terrarium/events.py:EngineEvent` 说明结构发生了什么事：拓扑与接线的变更、生物生命周期、频道消息、Drive，以及生物是否正在一个轮次里。单个生物的文字、工具活动与错误则走 `Creature.run_stream` / `Creature.attach`。`Terrarium.subscribe(filter)` 返回与 `EventFilter` 匹配的事件 async iterator。每个订阅者各有一个 queue；取消 iterator 会自动撤销订阅。
 
 HTTP route 走 `api/deps.py:get_service()` 与 Studio 的 route / 会话模块。
 
@@ -239,6 +243,26 @@ HTTP route 走 `api/deps.py:get_service()` 与 Studio 的 route / 会话模块�
 
 Transport：`stdio` (子进程走 stdin/stdout) 与 `streamable_http`、`http` / `sse`。
 
+### 3.8 机器与进程
+
+`HostNode` (`laboratory/node/host.py`) 是一个账号 (或没有账号的服务器) 的引擎，以及服务它的 worker 的部分。默认情况下，这个引擎在网页服务器旁边自己的进程里运行 (`laboratory/node/apart/`)，死掉时会被重新启动；两者之间的连接，与 host 和另一台电脑上的 worker 之间的相同。
+
+要对生物做任何事，都是问 `TerrariumService` (`terrarium/service/`)，由它找到生物所在的机器。在那里执行的是 `studio/node/` 的一个操作，用 `@node_op` 以名称注册。worker 记录自己的会话，host 保留每一份的副本 (`session/sync.py`)，所以 worker 不在时仍然可以读取与恢复。
+
+相关文档见 [concepts/laboratory.md](../concepts/laboratory.md)。
+
+### 3.9 服务器
+
+`api/lifespan.py` 对每种模式都用同一个顺序启动和停止服务器的各部分。`api/account_mode.py` 管理取决于账号的部分，并在服务器运行中开启或关闭账号。`api/routes/` 的模块声明的是 `api/routing.py` 的 `Router`：FastAPI 在第一次请求时才分析它的路由，好几百条路由因此不会拖慢启动。
+
+每个控制台命令都从 `doors.py` 开始，它只需要标准库：安装不完整时，会用句子说明。
+
+### 3.10 保留登录的浏览器
+
+一个账号的登录状态放在一个浏览器里 (`browser/kept/`)，由它的生物的会话共用。每个会话拿到一份租约，只看得到自己的标签页。最后一个会话结束时，浏览器也结束；有自己网络规则的会话会得到自己的浏览器。
+
+见 `browser/README.md`。
+
 ---
 
 ## 跨流程不变量
@@ -251,7 +275,7 @@ Transport：`stdio` (子进程走 stdin/stdout) 与 `streamable_http`、`http` /
 - **略过 provider-native 工具。** Provider-native 工具绝不能进入 executor 运行。
 - **非阻塞压缩。** 对话的替换是原子的，而且只发生在轮次之间。控制器绝对不会在 LLM 调用中间看到消息消失。
 - **事件可堆叠性。** 一连串同类的可堆叠事件会合并成一条 user message；不可堆叠事件永远会切断批次。
-- **Backpressure。** 队列满时，`controller.push_event` 会 await。失控的触发器会被节流，而不是丢事件。
+- **不丢事件。** Agent 的收件箱没有上限；等待中的事件看得到，在 `agent.waiting_events`。
 - **生态瓶的会话隔离。** 生物绝不碰别人的会话。共享状态一律走 `environment.shared_channels`，没有例外。
 
 如果你改了上面任何一条流程，请回头检查这些不变条件。

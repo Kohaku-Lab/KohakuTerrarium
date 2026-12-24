@@ -11,6 +11,7 @@ from kohakuterrarium.core.token_ledger import ledger_for
 from kohakuterrarium.core.tools.output import render_content_text
 from kohakuterrarium.llm.cost import add_cost
 from kohakuterrarium.llm.message import content_parts_to_dicts
+from kohakuterrarium.llm.usage import take_lost_usage
 from kohakuterrarium.modules.subagent.result import run_facts
 from kohakuterrarium.parsing import (
     CommandResultEvent,
@@ -90,13 +91,21 @@ class AgentRuntimeToolsMixin:
         )
 
     def _emit_token_usage(self, controller: Controller) -> None:
-        """Emit and accumulate usage from the last LLM turn.
+        """Emit and accumulate usage from the last LLM turn."""
+        self._count_usage(getattr(controller, "_last_usage", {}))
+
+    def _emit_lost_usage(self, controller: Controller) -> None:
+        """Count what requests that were stopped, broke off or gave nothing used."""
+        for usage in take_lost_usage(getattr(controller, "llm", None)):
+            self._count_usage(usage)
+
+    def _count_usage(self, usage: dict[str, Any]) -> None:
+        """Emit and accumulate the usage of one request.
 
         The frame carries the per-call usage and cost plus the agent's running
         ``totals`` and ``context_tokens``. The accumulated usage supports one
         turn-level event; provider cache counts are emitted separately.
         """
-        usage = getattr(controller, "_last_usage", {})
         if not usage:
             return
         if getattr(self, "_termination_checker", None):
@@ -129,7 +138,11 @@ class AgentRuntimeToolsMixin:
                 )
             add_cost(accum, cost)
 
-        cache_write = int(usage.get("cache_creation_input_tokens", 0) or 0)
+        cache_write = int(
+            usage.get("cache_write_tokens", 0)
+            or usage.get("cache_creation_input_tokens", 0)
+            or 0
+        )
         cache_read = int(
             usage.get("cached_tokens", 0)
             or usage.get("cache_read_input_tokens", 0)

@@ -33,6 +33,7 @@ from kohakuterrarium.llm.base import LLMProvider, fork_llm
 from kohakuterrarium.llm.cost import add_cost, call_cost, identity, no_cost
 from kohakuterrarium.llm.recovery.context_repair import ContextRepair
 from kohakuterrarium.llm.recovery.outage import passing_fault
+from kohakuterrarium.llm.usage import take_lost_usage
 from kohakuterrarium.modules.plugin.base import PluginContext
 from kohakuterrarium.modules.plugin.manager.manager import PluginManager
 from kohakuterrarium.modules.subagent.calls import ChildCalls
@@ -200,7 +201,7 @@ class SubAgent:
             manager._controller = controller
             manager._agent_name = self.config.name
             manager._plugins = self.plugins
-            manager.on_used = self._count
+            manager.on_used = self._add_spent
             controller.fit_context = manager.ensure_fits
         return controller
 
@@ -500,8 +501,10 @@ class SubAgent:
                         words += [None, await self._picture(event)]
             if controller.rewritten_answer is not None:
                 words = [controller.words_of(controller.rewritten_answer)]
-            self._count(self._usage())
+            self._count(controller._last_usage)
         finally:
+            for lost in take_lost_usage(self.llm):
+                self._count(lost)
             for piece in words:
                 self._said.part() if piece is None else self._said.add(piece)
 
@@ -557,13 +560,12 @@ class SubAgent:
         if self.on_tool_activity is not None:
             self.on_tool_activity(kind, tool, detail, extra)
 
-    def _usage(self) -> dict[str, Any]:
-        """What the last request took, with its price."""
-        usage = self.controller._last_usage
-        return {**usage, **call_cost(self.llm, usage)} if usage else {}
-
     def _count(self, used: dict[str, Any]) -> None:
-        """Add tokens, with the cost they carry, to those of this run."""
+        """Add what a request used, with its price, to what this run spent."""
+        if used:
+            self._add_spent({**used, **call_cost(self.llm, used)})
+
+    def _add_spent(self, used: dict[str, Any]) -> None:
         spent = self._spent
         for name in _TOKENS:
             spent[name] += used.get(name) or 0
