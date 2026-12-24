@@ -5,6 +5,8 @@
  */
 
 const FILE = `${import.meta.env.BASE_URL}notices-sw.js`
+// Where a browser may still hold another worker of KT for notifications.
+const UNUSED_SCOPE = "/notices/"
 const KEPT = 50
 
 // By the id of the notification: what it was about.
@@ -28,6 +30,9 @@ export async function readyNotices() {
   const workers = container()
   if (!workers) return null
   await workers.register(FILE)
+  const held = await workers.getRegistrations()
+  const unused = held.filter(({ scope }) => new URL(scope).pathname === UNUSED_SCOPE)
+  await Promise.all(unused.map((one) => one.unregister()))
   return workers.ready
 }
 
