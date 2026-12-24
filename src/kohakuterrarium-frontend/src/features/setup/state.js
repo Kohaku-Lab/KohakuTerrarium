@@ -44,10 +44,10 @@ function whereNow() {
 /**
  * Open Settings on the ways to connect a model; `own` lets the user choose the folder after
  * it, `show` offers to lead through a way. Leaving them goes back to where the user was; the
- * tab `from` waits for the model and is shown again as soon as there is one.
+ * tab `from` waits for the model and is shown again as soon as there is one, which calls `then`.
  */
-export function connectModel({ own = false, show = false, from = null } = {}) {
-  before = { tab: from || whereNow(), pages: currentPages(), returns: Boolean(from) }
+export function connectModel({ own = false, show = false, from = null, then = null } = {}) {
+  before = { tab: from || whereNow(), pages: currentPages(), returns: Boolean(from), then }
   showing.value = show
   connecting.value = true
   ownFolder.value = own
@@ -71,7 +71,12 @@ export function backToBefore() {
 }
 
 /** Go back to the tab that waits for a model; false when none does. */
-export const backToAsker = () => Boolean(before?.returns) && backToBefore()
+export function backToAsker() {
+  const { returns, then } = before || {}
+  if (!returns || !backToBefore()) return false
+  then?.()
+  return true
+}
 
 /** Open another page from here with `open`; Back leads from it to where the user was. */
 export async function onwards(open) {
