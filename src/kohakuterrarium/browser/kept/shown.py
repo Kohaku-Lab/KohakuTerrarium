@@ -25,8 +25,8 @@ CLOSE_S = 5.0
 class KeptWindow:
     """One window and the pages in it; an event sink of the browser that shows it.
 
-    Files that its pages download are saved in ``downloads``. A dialog of a page is not
-    drawn in the window: it waits in ``dialog``, and its page waits for the answer.
+    Files that its pages download are saved in ``downloads``. A dialog of a page is drawn
+    in the window, and whoever works there answers it.
     """
 
     def __init__(
@@ -43,7 +43,6 @@ class KeptWindow:
         self._work: set[asyncio.Task] = set()
         self.pid = 0
         self.window_id = 0
-        self.dialog: DialogDriver | None = None
         run.windows.add(self)
         run.routing.join(self)
 
@@ -79,12 +78,6 @@ class KeptWindow:
         """Its place, size and state, as the browser counts them."""
         asked = {"windowId": self.window_id}
         return (await self.send("Browser.getWindowBounds", asked))["bounds"]
-
-    async def answer(self, accept: bool, text: str | None = None) -> None:
-        """Answer the dialog that a page waits for."""
-        dialog, self.dialog = self.dialog, None
-        if dialog is not None:
-            await (dialog.accept(text) if accept else dialog.dismiss())
 
     async def close(self) -> None:
         """Close its pages; the browser goes with whoever uses it last."""
@@ -157,7 +150,7 @@ class KeptWindow:
         """Nobody reads notices here."""
 
     def dialog_opened(self, page: PageDriver, dialog: DialogDriver) -> None:
-        self.dialog = dialog
+        """It is answered in the window."""
 
     def navigation_started(self, page: PageDriver, url: str | None = None) -> None:
         """Where a page goes is seen in the window."""

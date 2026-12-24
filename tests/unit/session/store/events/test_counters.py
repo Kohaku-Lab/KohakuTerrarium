@@ -2,6 +2,7 @@
 
 from kohakuvault import KVault
 
+from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.events.counters import (
     EXACT_EVENT_ID_KEY,
     MAX_EVENT_ID_KEY,
@@ -83,6 +84,23 @@ class TestPersistedCounters:
         finally:
             events.close()
             state.close()
+
+    def test_events_committed_before_a_kill_keep_their_ids(self, tmp_path):
+        """Events reach the file before the counters that cover them."""
+        path = tmp_path / "s.kohakutr"
+        store = SessionStore(path)
+        store.append_event("alpha", "user_message", {"content": "one"})
+        store.append_event("beta", "user_message", {"content": "two"})
+        store.close()
+        events = _make_table(path, "events")
+        events["alpha:e000001"] = {"type": "user_message", "event_id": 3}
+        events.close()
+
+        store = SessionStore(path)
+        store.append_event("beta", "user_message", {"content": "four"})
+        ids = [event["event_id"] for _, event in store.get_all_events()]
+        store.close()
+        assert sorted(ids) == [1, 2, 3, 4]
 
     def test_reservation_only_raises_the_watermark(self, tmp_path):
         state = _make_table(tmp_path / "ev.kohakutr", "state")

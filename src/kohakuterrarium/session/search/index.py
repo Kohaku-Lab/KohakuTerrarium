@@ -35,7 +35,7 @@ from kohakuterrarium.session.search.results import (
 )
 from kohakuterrarium.session.search.source_events import ListedEvents, StoredEvents
 from kohakuterrarium.session.search.tables import keywords as keyword_table
-from kohakuterrarium.session.search.tables import vectors as vector_table
+from kohakuterrarium.session.search.tables.stored_vectors import TABLE as VECTORS
 from kohakuterrarium.session.search.tables.keywords import (
     KeywordTable,
     facet_tokens,
@@ -143,7 +143,7 @@ class HistoryIndex:
             )
         )
         self._vectors = VectorTable(
-            self._resources.open(KVault, db_path, table=vector_table.TABLE)
+            self._resources.open(KVault, db_path, table=VECTORS)
         )
         self._index = IndexState(self._state)
         self._previous = PreviousIndex(self._resources, db_path, self._state)

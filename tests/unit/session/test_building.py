@@ -1,11 +1,14 @@
-"""Artifacts that follow a session into its new version."""
+"""Artifacts that follow a session into its new file."""
 
 import shutil
+from contextlib import closing
 
 import pytest
 
-from kohakuterrarium.session.migrations import artifacts
-from kohakuterrarium.session.migrations.artifacts import copy_artifacts
+from kohakuterrarium.session import building as module
+from kohakuterrarium.session.building import copy_artifacts
+from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.store.records.artifacts import INCOMING_FOLDER
 
 
 @pytest.fixture
@@ -50,13 +53,24 @@ def test_versions_with_one_directory_and_sessions_without_need_nothing(files):
     assert [path.name for path in into.iterdir()] == ["a.txt"]
 
 
+def test_files_that_have_not_arrived_yet_are_left_out_of_a_fork(files):
+    (files / "s.artifacts" / INCOMING_FOLDER).mkdir()
+    (files / "s.artifacts" / INCOMING_FOLDER / "half.png").write_text("half")
+    with closing(SessionStore(files / "s.kohakutr")) as source:
+        event_id = source.append_event("a", "user_message", {"content": "hi"})[1]
+        source.fork(str(files / "child.kohakutr"), at_event_id=event_id).close()
+    into = files / "child.artifacts"
+    names = {path.relative_to(into).as_posix() for path in into.rglob("*")}
+    assert names == {"sub", "sub/nested.txt", "sub/old.txt", "top.txt"}
+
+
 def test_a_failed_copy_leaves_no_files_behind(files, monkeypatch):
-    def half(origin, building):
+    def half(origin, building, **_):
         building.mkdir()
         shutil.copy2(origin / "top.txt", building)
         raise OSError("disk full")
 
-    monkeypatch.setattr(artifacts.shutil, "copytree", half)
+    monkeypatch.setattr(module.shutil, "copytree", half)
     with pytest.raises(OSError, match="disk full"):
         _copy(files)
     assert not (files / "s.kohakutr.artifacts").exists()

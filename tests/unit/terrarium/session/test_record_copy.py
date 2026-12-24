@@ -145,12 +145,17 @@ class TestAgentState:
         src.state["alice:open_text"] = {"pieces": 1, "tail": "already"}
         src.state["alice:open_text:0"] = "an event"
         src.state["resume:clean_checkpoint"] = {"alice": 1}
+        # The former index itself lies in tables that are not copied.
+        src.state["vec_dimensions"] = 64
+        src.state["alice:indexed_events"] = 1
         src.state["embedding_config"] = {"provider": "model2vec"}
         src.state["plugin:legacy:key"] = 1
         _copy(src, dst, ["alice"])
         assert dst.state.get("alice:open_text") is None
         assert dst.state.get("alice:open_text:0") is None
         assert dst.state.get("resume:clean_checkpoint") is None
+        assert dst.state.get("vec_dimensions") is None
+        assert dst.state.get("alice:indexed_events") is None
         assert dst.state["embedding_config"] == {"provider": "model2vec"}
         # Another creature's plugin would fall back to it.
         assert dst.state.get("plugin:legacy:key") is None

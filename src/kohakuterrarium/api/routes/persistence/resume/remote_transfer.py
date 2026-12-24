@@ -21,7 +21,8 @@ from kohakuterrarium.laboratory.file_transfer import (
     stream_write_path,
 )
 from kohakuterrarium.laboratory.passing import WorkerBusyError
-from kohakuterrarium.session.migrations.v4.copying import building_name, copy_drives
+from kohakuterrarium.session.building import building_name
+from kohakuterrarium.session.migrations.v4.copying import copy_drives
 from kohakuterrarium.session.resume.held import held_as_it_is
 from kohakuterrarium.session.resume.staged import staged_path
 from kohakuterrarium.session.run_sync.leave_out import (

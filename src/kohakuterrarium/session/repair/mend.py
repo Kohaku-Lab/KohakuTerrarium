@@ -4,21 +4,22 @@ import os
 import sqlite3
 import time
 from collections.abc import Mapping
-from contextlib import ExitStack, closing
+from contextlib import ExitStack
 from pathlib import Path
 
 from kohakuvault import KVault
 
 from kohakuterrarium.errors import SessionLockedError
-from kohakuterrarium.session.file_note import DAMAGED
-from kohakuterrarium.session.files import version_in_name
-from kohakuterrarium.session.migrations.v4.copying import (
+from kohakuterrarium.session.building import (
     building_name,
-    copy_database,
     discard,
     discard_abandoned,
+    fold_in,
     is_being_built,
 )
+from kohakuterrarium.session.file_note import DAMAGED
+from kohakuterrarium.session.files import version_in_name
+from kohakuterrarium.session.migrations.v4.copying import copy_database
 from kohakuterrarium.session.migrations.v4.migrate import convert_copy
 from kohakuterrarium.session.occupancy.registry import live_store_for
 from kohakuterrarium.session.readonly.metadata import read_session_meta
@@ -52,10 +53,7 @@ from kohakuterrarium.session.store.lifecycle.version import (
     detect_format_version,
 )
 from kohakuterrarium.session.store.records.snapshot import forget_checkpoints
-from kohakuterrarium.session.vault.apart.process import (
-    connect_private,
-    run_apart,
-)
+from kohakuterrarium.session.vault.apart.process import run_apart
 from kohakuterrarium.session.vault.handles import dispose
 from kohakuterrarium.session.vault.io import copy_rows, key_text, scan_keys
 from kohakuterrarium.session.vault.read import wal_path
@@ -273,8 +271,7 @@ def _swap(building: Path, path: Path, aside: Path) -> None:
     A session file lies at ``path`` at every moment. The damaged file's write-ahead
     data goes with it, so that it is never applied to the new one.
     """
-    with closing(connect_private(building)) as db:
-        db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+    fold_in(building)
     require_whole(building)
     wal, kept_wal = wal_path(path), wal_path(aside)
     _keep(path, aside)

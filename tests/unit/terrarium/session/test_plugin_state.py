@@ -5,6 +5,7 @@ from types import SimpleNamespace
 from kohakuterrarium.modules.plugin.base import PluginContext
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.terrarium.session.plugin_state import copy_plugin_state
+from kohakuterrarium.terrarium.session.record_copy import RecordCopy
 
 
 def test_copy_plugin_state_replaces_only_the_moving_creatures_keys(tmp_path):
@@ -47,9 +48,7 @@ def test_copy_plugin_state_replaces_only_the_moving_creatures_keys(tmp_path):
         assert source.state["plugin:p:legacy"] == 99
 
 
-def test_unreadable_plugin_state_preserves_destination_and_other_creatures(
-    tmp_path, caplog
-):
+def test_unreadable_plugin_state_is_told_and_that_of_other_creatures_comes(tmp_path):
     with (
         closing(SessionStore(tmp_path / "source.kohakutr")) as source,
         closing(SessionStore(tmp_path / "destination.kohakutr")) as destination,
@@ -63,8 +62,9 @@ def test_unreadable_plugin_state_preserves_destination_and_other_creatures(
         source.state[good_key] = 9
         destination.state[bad_key] = 7
 
-        copy_plugin_state(source, destination, ["alice", "bob"])
+        RecordCopy(source, destination).finish(["alice", "bob"], {}, duplicate=False)
 
         assert destination.state[bad_key] == 7
         assert destination.state[good_key] == 9
-        assert "Failed to migrate creature plugin state" in caplog.text
+        [note] = destination.get_events("alice")
+        assert (note["type"], note["file"]) == ("file_note", str(source.path))

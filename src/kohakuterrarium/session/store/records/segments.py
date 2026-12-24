@@ -379,5 +379,10 @@ class Segments:
         batch += [(f"c:{n}", _GONE) for n in released if self._used[n] <= 0]
         self._used = +self._used
         self._groups.pop(agent, None)
-        if batch:
+        if not batch:
+            return
+        try:
             self._table.put_many(batch)
+        except BaseException:
+            self.forget()
+            raise

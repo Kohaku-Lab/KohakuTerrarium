@@ -1,16 +1,17 @@
 """Build a migrated session beside its source and place it when it is complete."""
 
-import os
-import shutil
 import sqlite3
-import time
 from collections.abc import Callable
 from contextlib import ExitStack, closing
-from hashlib import blake2b
 from pathlib import Path
-from uuid import uuid4
 
-from kohakuterrarium.session.migrations.artifacts import copy_artifacts
+from kohakuterrarium.session.building import (
+    building_name,
+    copy_artifacts,
+    discard,
+    discard_abandoned,
+    place,
+)
 from kohakuterrarium.session.occupancy.gate import acquire_legacy, occupied
 from kohakuterrarium.session.occupancy.registry import live_store_for
 from kohakuterrarium.session.vault.apart.process import (
@@ -21,19 +22,14 @@ from kohakuterrarium.session.vault.apart.process import (
 from kohakuterrarium.session.vault.apart.program import is_corruption
 from kohakuterrarium.session.vault.pages import PAGE_SIZE
 from kohakuterrarium.session.vault.read import is_snapshot_target
-from kohakuterrarium.session.vault.whole import require_whole
 from kohakuterrarium.utils.drive_migration_lock import drive_sidecar_path
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.progress import report_progress
 
 logger = get_logger(__name__)
 
-# Not a session file name, so listings and indexes skip a copy in progress.
-BUILDING_SUFFIX = ".migrating"
 # Tables of a former format that nothing reads any more.
 UNUSED_TABLES = ("fts", "fts_values")
-# A copy in progress untouched for this long belongs to a migration that died.
-ABANDONED_SECONDS = 6 * 3600
 # How often a source that is written to meanwhile is copied before that is accepted.
 COPIES = 3
 
@@ -83,21 +79,6 @@ def migrate_copy(source: Path, target: Path, rewrite: Callable[[Path], None]) ->
         place(packed if packed.exists() else building, target)
 
 
-def _mark(target: Path) -> str:
-    """The part of a building file's name that says what it will become."""
-    return blake2b(target.name.encode(), digest_size=8).hexdigest()
-
-
-def building_name(target: Path) -> Path:
-    """A new name for a file that will become ``target``; no listing shows it."""
-    return target.with_name(f".{_mark(target)}-{uuid4().hex}{BUILDING_SUFFIX}")
-
-
-def is_being_built(target: Path) -> bool:
-    """Whether a copy that will be ``target`` lies beside it, unfinished."""
-    return any(target.parent.glob(f".{_mark(target)}-*{BUILDING_SUFFIX}"))
-
-
 def copy_database(source: Path, target: Path, *, snapshot: bool = False) -> None:
     """Copy ``source`` with what a live store of this process has still in memory.
 
@@ -118,17 +99,6 @@ def copy_drives(source: Path, building: Path) -> Path | None:
     copy = Path(drive_sidecar_path(building))
     database_copy(drives, copy)
     return copy
-
-
-def place(copy: Path, target: Path) -> None:
-    """Give a finished copy its final name, without another file's leftovers.
-
-    One that is not whole without its write-ahead log is refused.
-    """
-    require_whole(copy)
-    for leftover in (*_sidecars(copy), *_sidecars(target)):
-        leftover.unlink(missing_ok=True)
-    os.replace(copy, target)
 
 
 def _seal(building: Path, packed: Path) -> None:
@@ -162,32 +132,3 @@ def _seal(building: Path, packed: Path) -> None:
         released = True
     finally:
         lease.finish(source_released=released)
-
-
-def discard(path: Path) -> None:
-    for leftover in (path, *_sidecars(path)):
-        leftover.unlink(missing_ok=True)
-
-
-def discard_abandoned(target: Path) -> None:
-    """Remove what killed migrations left: of ``target`` all, of others the old.
-
-    The caller holds what ``target`` is made from, so nothing else is making it.
-    """
-    mark = _mark(target)
-    cutoff = time.time() - ABANDONED_SECONDS
-    for leftover in target.parent.glob(f".*{BUILDING_SUFFIX}*"):
-        try:
-            own = leftover.name.startswith(f".{mark}-")
-            if not own and leftover.stat().st_mtime >= cutoff:
-                continue
-            if leftover.is_dir():
-                shutil.rmtree(leftover)
-            else:
-                leftover.unlink()
-        except OSError:
-            continue
-
-
-def _sidecars(path: Path) -> list[Path]:
-    return [Path(f"{path}{suffix}") for suffix in ("-wal", "-shm", "-journal")]

@@ -12,7 +12,10 @@ _Stamp = tuple[tuple[int, int], ...]
 
 
 def _stamp(path: str) -> _Stamp:
-    """Size and time of the file and of its write-ahead log."""
+    """Size and time of the file and of its write-ahead log.
+
+    Neither has to change with a small event.
+    """
     found = []
     for name in (path, f"{path}-wal"):
         try:
@@ -24,7 +27,7 @@ def _stamp(path: str) -> _Stamp:
 
 
 class SharedDigests:
-    """Finished digests by file and agent, each good while its file stays as it was.
+    """Finished digests by file and agent, each good while both stay as they were.
 
     Readers of the same file wait for the one that builds. A reader never changes a
     digest, so all of them hold the same one.
@@ -33,7 +36,7 @@ class SharedDigests:
     def __init__(self) -> None:
         self._lock = threading.Lock()
         self._building: defaultdict[str, threading.Lock] = defaultdict(threading.Lock)
-        self._kept: OrderedDict[tuple[str, str], tuple[_Stamp, EventDigest]] = (
+        self._kept: OrderedDict[tuple[str, str], tuple[_Stamp, int, EventDigest]] = (
             OrderedDict()
         )
 
@@ -43,9 +46,11 @@ class SharedDigests:
         agent: str,
         build: Callable[[], EventDigest | None],
         least_events: int,
+        following: int,
     ) -> EventDigest | None:
         """The digest of ``agent``, from ``build`` when none is kept for the file.
 
+        ``following`` is the number that the reader found for the agent's next event.
         One of fewer than ``least_events`` events is not kept.
         """
         with self._lock:
@@ -54,14 +59,14 @@ class SharedDigests:
             stamp = _stamp(path)
             with self._lock:
                 kept = self._kept.get((path, agent))
-                if kept is not None and kept[0] == stamp:
+                if kept is not None and kept[:2] == (stamp, following):
                     self._kept.move_to_end((path, agent))
-                    return kept[1]
+                    return kept[2]
             digest = build()
             if digest is None or digest.count < least_events or _stamp(path) != stamp:
                 return digest
             with self._lock:
-                self._kept[path, agent] = (stamp, digest)
+                self._kept[path, agent] = (stamp, following, digest)
                 self._kept.move_to_end((path, agent))
                 while len(self._kept) > _MOST_KEPT:
                     self._kept.popitem(last=False)
