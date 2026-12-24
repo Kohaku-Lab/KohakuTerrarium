@@ -65,6 +65,14 @@ class Resumed:
     known: Mapping[str, int] | None
 
 
+@dataclass(frozen=True)
+class Asked:
+    """One list of creatures: its place in the order of asking, and who was known."""
+
+    number: int
+    known: Mapping[str, Collection[str]]
+
+
 @dataclass
 class HostRecord:
     """The memory of one ``MultiNodeTerrariumService``."""
@@ -79,6 +87,9 @@ class HostRecord:
     creatures: dict[str, tuple["CreatureInfo", ...]] = field(default_factory=dict)
     # A graph that ended -> the one its creatures were in after that.
     went_on: dict[str, str] = field(default_factory=dict)
+    # How many lists were asked for, and worker -> the newest one it answered.
+    lists: int = 0
+    answered: dict[str, int] = field(default_factory=dict)
     # Connected workers that said what they run since they joined.
     listed: set[str] = field(default_factory=set)
     resumed: dict[str, Resumed] = field(default_factory=dict)
@@ -148,6 +159,28 @@ class HostRecord:
         """Know a creature that was just started, before its worker lists it."""
         self.drop_creature(info.creature_id)
         self.creatures[node_id] = (*self.creatures.get(node_id, ()), info)
+
+    def ask(self) -> Asked:
+        """Begin a list; its answers may come after those of a later one."""
+        self.lists += 1
+        known = {n: {o.creature_id for o in on} for n, on in self.creatures.items()}
+        return Asked(self.lists, known)
+
+    def current(
+        self,
+        node_id: str,
+        asked: Asked,
+        answer: "tuple[CreatureInfo, ...] | BaseException",
+    ) -> "tuple[CreatureInfo, ...] | BaseException":
+        """What a node runs by its answer and by what is known since it was asked."""
+        now = self.creatures.get(node_id, ())
+        if self.answered.get(node_id, 0) > asked.number:
+            return now
+        if isinstance(answer, BaseException):
+            return answer
+        self.answered[node_id] = asked.number
+        before = {o.creature_id for o in answer} | set(asked.known.get(node_id, ()))
+        return (*answer, *(o for o in now if o.creature_id not in before))
 
     def listed_by(self, node_id: str, infos: Collection["CreatureInfo"]) -> None:
         """Take in the creatures of a node, and where those of ended graphs are now."""
