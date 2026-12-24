@@ -3,6 +3,7 @@
 import asyncio
 import contextlib
 import os
+import re
 import signal
 import subprocess
 import sys
@@ -20,6 +21,11 @@ logger = get_logger(__name__)
 
 # The job of each command started here (Windows), until the command is forgotten.
 _jobs: WeakKeyDictionary[Any, ProcessJob] = WeakKeyDictionary()
+
+_NO_INPUT = (
+    "[Commands have no input: a program that waits for some gets the end of it at "
+    "once. Put the answer into the command.]"
+)
 
 
 def windows_process_kwargs() -> dict[str, Any]:
@@ -46,12 +52,20 @@ def windows_process_kwargs() -> dict[str, Any]:
 async def start_process_tree(*argv: str, **options: Any) -> asyncio.subprocess.Process:
     """Start a program whose whole tree ``terminate_process_tree`` can end.
 
-    It gets a job of its own on Windows and a session of its own elsewhere. What it
-    leaves running when it ends by itself goes on. Cancelled meanwhile, it ends too.
+    It gets a job of its own on Windows and a session of its own elsewhere, and
+    without ``stdin`` an empty input, never the one of KT itself. What it leaves
+    running when it ends by itself goes on. Cancelled meanwhile, it ends too.
     """
+    if options.get("stdin") is None:
+        options["stdin"] = subprocess.DEVNULL
     if sys.platform == "win32":
         options |= windows_process_kwargs()
         options["creationflags"] |= CREATE_SUSPENDED
+        # Python takes NUL for a terminal, and its newer prompt never sees the end.
+        options["env"] = {
+            "PYTHON_BASIC_REPL": "1",
+            **(options.get("env") or os.environ),
+        }
     else:
         options["start_new_session"] = True
     starting = asyncio.ensure_future(_start(argv, options))
@@ -61,6 +75,22 @@ async def start_process_tree(*argv: str, **options: Any) -> asyncio.subprocess.P
         with contextlib.suppress(OSError):
             await terminate_process_tree(await starting)
         raise
+
+
+def with_input_note(command: str, output: str, exit_code: int) -> str:
+    """The output, with a word on the missing input where that may explain it.
+
+    That is output which ends in a question, and none at all from a command that
+    failed or that is a program without arguments (``python``, ``cat``). A command
+    with an input of its own (``|``, ``<``) gets none.
+    """
+    if "|" in command or "<" in command:
+        return output
+    if output.strip():
+        asked = re.search(r"[?:>)\]] \s*\Z", output)
+        return f"{output}\n{_NO_INPUT}" if asked else output
+    last = re.split(r"&&|[;\n]", command.strip())[-1].split()
+    return _NO_INPUT if exit_code or len(last) == 1 else output
 
 
 async def _start(
