@@ -42,11 +42,12 @@ A creature that wakes by itself does so while it runs: KT is open and a session 
 started with the button for that at the top of the page. Tell the user so when you gave it
 a trigger, and tell the creature in its prompt that its time is set already.
 
-When the user says that something was wrong, find the part it came from, change that part
-and leave the others as they are. Then send the message that went wrong again, in the same
-conversation, so that the user sees the new answer below the old one. Begin a fresh one
-for a case that has nothing to do with it. The user may change the files too: read a file again
-before you change it.
+What the user tried with the creature stands before their next message to you. When they
+say that something was wrong, it is mostly about that. Find the part it came from, change that part and leave
+the others as they are. Then send that same message again, in the same conversation, so
+that the user sees the new answer below the old one. Begin a fresh one for a case that has
+nothing to do with it. The user may change the files too: read a file again before you
+change it.
 
 ## The folder
 
