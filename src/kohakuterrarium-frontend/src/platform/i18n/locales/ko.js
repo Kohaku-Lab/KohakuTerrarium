@@ -94,6 +94,7 @@ export default {
   "sessions.resumeFailed": "재개 실패: {message}",
   "sessions.deleteConfirm": '세션 "{name}"을(를) 삭제할까요?',
   "sessions.deleted": "세션이 삭제되었습니다",
+  "sessions.deletedNamed": "세션 “{name}”이(가) 삭제되었습니다",
   "sessions.deleteFailed": "삭제 실패: {message}",
   "sessions.buildEmbeddings": "임베딩 빌드",
   "sessions.rebuildEmbeddings": "임베딩 다시 빌드",
@@ -1669,6 +1670,5 @@ export default {
   "studioApp.nav.creatures": "크리처",
   "studioApp.nav.modules": "모듈",
   "studioApp.nav.noCreatures": "아직 크리처가 없습니다.",
-  "studioApp.nav.noModules": "아직 모듈이 없습니다.",
   "studioApp.nav.terrariums": "테라리움",
 }

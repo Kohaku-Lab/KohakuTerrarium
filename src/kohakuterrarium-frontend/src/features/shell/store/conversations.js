@@ -459,6 +459,7 @@ function mapConversation(data, hostScope) {
     questions: data.questions || [],
     stop_reason: data.stop_reason || "",
     return_failed: data.return_failed || [],
+    stopped_drives: data.stopped_drives || [],
     pwd_change_pending: Boolean(data.pwd_change_pending),
     pwd_change_error: data.pwd_change_error || null,
     _receivedAt: Date.now(),

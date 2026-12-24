@@ -33,6 +33,7 @@ from typing import Any
 
 from kohakuterrarium.core.conversation.continuation import encode_branch_view
 from kohakuterrarium.errors import (
+    ChannelRenameError,
     ConflictError,
     HistoryMutationConflictError,
     InvalidRequestError,
@@ -919,9 +920,12 @@ class RemoteTerrariumService(
         return unpack_channel_info(body["channel"])
 
     async def rename_channel(self, graph_id: str, old: str, new: str) -> str:
-        return await self.node_call(
-            "group.rename_channel", {"graph_id": graph_id, "old": old, "new": new}
-        )
+        body = {"graph_id": graph_id, "name": old, "new_name": new}
+        answer = await self._req("rename_channel", body)
+        error = answer.get("error")
+        if error and error.get("kind") == "conflict" and error.get("code"):
+            raise ChannelRenameError(error["code"], error.get("message", ""))
+        return _maybe_raise(answer)["name"]
 
     async def update_channel(
         self,

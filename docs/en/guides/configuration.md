@@ -429,6 +429,9 @@ triggers:
   - type: timer
     options: { interval: 300 }
     prompt: "Check for pending tasks."
+  - type: schedule
+    options: { daily_at: "09:00" }
+    prompt: "Say what is planned for today."
   - type: channel
     options: { channel: alerts }
   - type: context
@@ -436,11 +439,11 @@ triggers:
     prompt: "Context changed; re-plan if needed."
 ```
 
-Built-ins: `timer`, `context`, `channel`, `custom`, `package`. `prompt`
+Built-ins: `timer`, `schedule`, `context`, `channel`, `custom`, `package`. `prompt`
 is injected as the `TriggerEvent.prompt_override` when the trigger fires.
-For a clock-aligned scheduler, expose `SchedulerTrigger` as a setup tool
-instead; see [How do I add a tool?](#how-do-i-add-a-tool) and the
-`add_schedule` entry in [reference/builtins](../reference/builtins.md#setup-able-triggers-exposed-as-tools-via-type-trigger).
+`schedule` goes by the clock: `daily_at`, `hourly_at` or `every_minutes`. A creature that
+shall set its own times gets the `add_schedule` tool; see [How do I add a tool?](#how-do-i-add-a-tool) and
+[reference/builtins](../reference/builtins.md#setup-able-triggers-exposed-as-tools-via-type-trigger).
 
 ## How do I set up compaction?
 

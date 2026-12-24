@@ -61,6 +61,7 @@
 
       <LabCap v-if="extensionGroups.length" :title="t('touch.lab.more')" />
       <component :is="group.component" v-for="group in extensionGroups" :key="group.id" :data-rail-group="group.id" />
+      <LabCostLine touch class="px-4 pt-4" />
       <div class="h-3" />
     </div>
 
@@ -86,6 +87,7 @@ import LabRestoreBanner from "@/features/lab/LabRestoreBanner.vue"
 import { useUsedOrder } from "@/features/lab/composables/useUsedOrder"
 import { recentHeadline, recentTitle } from "@/features/lab/model/recentRow"
 import AwayRows from "@/features/lab/touch/AwayRows.vue"
+import LabCostLine from "@/features/lab/cost/LabCostLine.vue"
 import LabCap from "@/features/lab/touch/LabCap.vue"
 import LabProjects from "@/features/lab/touch/LabProjects.vue"
 import SessionRow from "@/features/lab/touch/SessionRow.vue"

@@ -536,16 +536,12 @@ class AgentEventLoopMixin:
         labels: list[str] = []
         kinds: set[str] = set()
         for evt in events:
-            if evt.type not in ("tool_complete", "subagent_output"):
+            if evt.type != "tool_complete":
                 continue
             job_id = getattr(evt, "job_id", "") or ""
             if not job_id:
                 continue
-            kind = (
-                "subagent"
-                if evt.type == "subagent_output" or job_id.startswith("agent_")
-                else "tool"
-            )
+            kind = "subagent" if job_id.startswith("agent_") else "tool"
             _, label = _make_job_label(job_id)
             jobs.append({"job_id": job_id, "kind": kind, "label": label})
             labels.append(label)
@@ -611,8 +607,7 @@ class AgentEventLoopMixin:
             getattr(evt, "type", None) == "tool_complete" for evt in events
         )
         carries_results = any(
-            getattr(evt, "type", None) in {"tool_complete", "subagent_output"}
-            for evt in events
+            getattr(evt, "type", None) == "tool_complete" for evt in events
         )
         return {
             "turn_index": turn_index,

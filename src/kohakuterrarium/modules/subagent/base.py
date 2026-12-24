@@ -43,6 +43,7 @@ from kohakuterrarium.modules.subagent.executor import ChildExecutor
 from kohakuterrarium.modules.subagent.fork_policy import ForkToolPolicy
 from kohakuterrarium.modules.subagent.result import SubAgentResult
 from kohakuterrarium.modules.subagent.side import Side
+from kohakuterrarium.modules.tool.doc_mode import DEFAULT_DOC_MODE, DOC_MODE_BRIEF
 from kohakuterrarium.parsing import (
     AssistantImageEvent,
     CommandResultEvent,
@@ -184,6 +185,7 @@ class SubAgent:
                 include_tools_list=False,
                 max_messages=0,
                 tool_format=tool_format,
+                tool_doc_mode=self._tool_doc_mode(),
                 background_jobs=False,
             ),
             self.executor,
@@ -385,11 +387,21 @@ class SubAgent:
         self.controller.request_tools = lambda: tools
         self._checkpoint()
 
+    def _tool_doc_mode(self) -> str:
+        """How much is said of each tool: as for the creature, but never with a word to
+        look up what the sub-agent has no ``info`` for."""
+        config = getattr(self._host_agent, "config", None)
+        mode = getattr(config, "tool_doc_mode", DEFAULT_DOC_MODE)
+        if mode == DOC_MODE_BRIEF and self.registry.get_tool("info") is None:
+            return DEFAULT_DOC_MODE
+        return mode
+
     def _system_prompt(self) -> str:
         prompt = aggregate_system_prompt(
             self.config.load_prompt(self.agent_path),
             self.registry,
             tool_format=self.controller.config.tool_format,
+            tool_doc_mode=self.controller.config.tool_doc_mode,
             runtime_plugins=self.plugins,
             plugin_context=self.plugin_context(),
             visibility=self.controller.tool_visibility(),

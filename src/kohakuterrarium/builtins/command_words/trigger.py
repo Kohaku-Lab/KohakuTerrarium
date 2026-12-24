@@ -9,6 +9,7 @@ from kohakuterrarium.utils.language import system_language
 _KINDS = {
     "timer": "timer",
     "TimerTrigger": "timer",
+    "schedule": "schedule",
     "SchedulerTrigger": "schedule",
     "channel": "channel",
     "ChannelTrigger": "channel",

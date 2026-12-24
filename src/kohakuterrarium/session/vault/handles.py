@@ -6,9 +6,8 @@ A wrapper names the table it stands for ``raw``.
 import gc
 from typing import Any
 
-from kohakuvault import KVault, TextVault, VectorKVault
-
 from kohakuterrarium.session.vault.lenient import is_file_damage
+from kohakuterrarium.session.vault.library import KVault, TextVault, VectorKVault
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)

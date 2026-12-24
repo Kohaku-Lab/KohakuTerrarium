@@ -1,6 +1,5 @@
 """What the user always allows in a session, for a team on several machines."""
 
-
 from kohakuterrarium.builtins.plugins.permgate import remembered
 from kohakuterrarium.modules.plugin.base import PluginContext
 from kohakuterrarium.terrarium.service.node.registry import node_op

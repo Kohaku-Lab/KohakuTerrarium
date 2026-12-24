@@ -1,4 +1,4 @@
-"""Adapt the generic Drive runtime into Goal guidance and a ``/goal`` command.
+"""Give the generic Drive runtime a ``/goal`` command.
 
 The plugin owns no Goal state and does not enable Goal drive registration.
 Command reads and mutations always use the live Drive service resolved from the
@@ -9,8 +9,7 @@ from typing import Any
 
 from kohakuterrarium.builtins.command_words import Say
 from kohakuterrarium.builtins.command_words.drive import last_change
-from kohakuterrarium.core.tools.gate import all_put_aside
-from kohakuterrarium.modules.plugin.base import BasePlugin, PluginContext
+from kohakuterrarium.modules.plugin.base import BasePlugin
 from kohakuterrarium.modules.user_command.base import (
     BaseUserCommand,
     CommandLayer,
@@ -39,39 +38,21 @@ from kohakuterrarium.terrarium.drive.goal import (
 from kohakuterrarium.terrarium.drive.models import ActorRef, DriveStatus
 from kohakuterrarium.terrarium.drive.requests import CreateDriveRequest
 from kohakuterrarium.terrarium.drive.status_change import change_to_dict
-from kohakuterrarium.terrarium.drive.tools.self_service import SELF_SERVICE_TOOL_NAMES
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
-
-# Current objectives arrive through Drive events, so the static prompt only
-# explains durable completion and budget semantics.
-_PLUGIN_PROMPT = (
-    "You may be assigned durable Goal drives. A Goal is a continuing "
-    "commitment, not a one-shot request: pursue it across turns, report "
-    "material progress with evidence, and propose completion with evidence "
-    "rather than asserting it. Completion is authoritative only through the "
-    "goal's completion policy — a user_confirm goal completes only when the "
-    "human confirms via /goal complete. If a budget is exhausted, stop pursuit "
-    "and report the state — a budget never means success; once its owner "
-    "raised it, wake the goal. When a Goal event starts a turn, its "
-    "objective and ID are already in that event: act directly instead of calling "
-    "drive_status or group_drive just to rediscover the assigned Goal."
-)
 
 
 class GoalPlugin(BasePlugin):
-    """Contributes the ``/goal`` command + Goal completion-semantics prompt."""
+    """Contributes the ``/goal`` command; the Drive runtime explains goals itself."""
 
     name = "goal"
-    description = "Optional /goal command + Goal prompt guidance over Drive."
+    description = (
+        "The /goal command: give a creature a goal it keeps at over many turns."
+    )
     priority = 50
+    copied_to_subagents = False  # A sub-agent takes no commands.
 
     def contribute_user_commands(self) -> dict[str, Any]:
         return {"goal": GoalCommand()}
-
-    def get_prompt_content(self, context: PluginContext) -> str | None:
-        if all_put_aside(context.host_agent, SELF_SERVICE_TOOL_NAMES):
-            return None
-        return _PLUGIN_PROMPT
 
 
 _SUBCOMMANDS = frozenset(

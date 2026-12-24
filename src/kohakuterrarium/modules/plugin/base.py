@@ -86,7 +86,10 @@ _SHARED_STATE = "plugin_session_state"
 
 
 class PluginContext:
-    """Expose host runtime state and safe helper operations to a loaded plugin."""
+    """Expose host runtime state and safe helper operations to a loaded plugin.
+
+    ``working_dir``, ``model`` and ``session_id`` are those the creature has now.
+    """
 
     def __init__(
         self,
@@ -99,9 +102,9 @@ class PluginContext:
         _spawn_child_agent_helper: Callable[..., Any] | None = None,
     ) -> None:
         self.agent_name = agent_name
-        self.working_dir = working_dir if working_dir is not None else Path.cwd()
-        self.session_id = session_id
-        self.model = model
+        self._working_dir = working_dir if working_dir is not None else Path.cwd()
+        self._session_id = session_id
+        self._model = model
         self._host_agent = _host_agent
         self._plugin_name = _plugin_name
         # A running agent brings its own, so that every context of it has one.
@@ -115,6 +118,42 @@ class PluginContext:
             f"session_id={self.session_id!r}, model={self.model!r}, "
             f"plugin={self._plugin_name!r})"
         )
+
+    def scoped(self, plugin_name: str) -> "PluginContext":
+        """This context as ``plugin_name`` has it, with the state of that plugin."""
+        return PluginContext(
+            agent_name=self.agent_name,
+            working_dir=self._working_dir,
+            session_id=self._session_id,
+            model=self._model,
+            _host_agent=self._host_agent,
+            _plugin_name=plugin_name,
+            _spawn_child_agent_helper=self._spawn_child_agent_helper,
+        )
+
+    @property
+    def working_dir(self) -> Path:
+        """The folder the creature works in."""
+        executor = getattr(self._host_agent, "executor", None)
+        now = getattr(executor, "_working_dir", None)
+        return Path(now) if isinstance(now, (str, Path)) else self._working_dir
+
+    @property
+    def model(self) -> str:
+        """The id of the model that the creature uses."""
+        now = getattr(getattr(self._host_agent, "llm", None), "model", "")
+        return now if now and isinstance(now, str) else self._model
+
+    @property
+    def session_id(self) -> str:
+        """The id of the saved session, empty while nothing is saved."""
+        if self._session_id or self.session_store is None:
+            return self._session_id
+        try:
+            return str(self.session_store.session_id)
+        except Exception as exc:  # noqa: BLE001 - a session that is being closed
+            logger.debug("The session has no id now", error=str(exc))
+            return ""
 
     @property
     def host_agent(self) -> "Agent | None":

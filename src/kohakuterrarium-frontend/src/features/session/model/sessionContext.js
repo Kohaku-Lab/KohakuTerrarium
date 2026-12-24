@@ -125,6 +125,16 @@ export function createSessionV2({
     if (phone.value) over.retargetSide(payload)
     else beside.value = { ...beside.value, payload }
   }
+  // A channel seen beside the chat may get another name in any window.
+  watch(
+    () => instance.value?.channels,
+    (channels) => {
+      const key = side.value?.kind === "peek" ? side.value.payload.key : ""
+      if (!key.startsWith("ch:") || channels?.some((one) => `ch:${one.name}` === key)) return
+      const now = channels?.find((one) => one.former_names?.includes(key.slice(3)))
+      if (now) retargetSide({ ...side.value.payload, key: `ch:${now.name}` })
+    },
+  )
 
   function setTab(id) {
     if (!sessionTabs(phone.value).some((s) => s.id === id)) return
@@ -155,12 +165,13 @@ export function createSessionV2({
     sessionId,
     canRenameChannel(channel) {
       const current = instance.value
-      const homes = [current?.home_node, ...(current?.creatures || []).map((c) => c.home_node)]
+      const home = current?.home_node
+      const homes = [home, ...(current?.creatures || []).map((c) => c.home_node || home)]
       return (
         !!current &&
         current.state !== "paused" &&
         current.is_live !== false &&
-        !!useClusterStore().oneThere(homes.filter(Boolean).length ? homes.filter(Boolean) : [""]) &&
+        !!useClusterStore().oneThere(homes) &&
         visibleChannels(current).some((c) => c.name === channel?.name)
       )
     },
