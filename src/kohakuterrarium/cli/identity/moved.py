@@ -1,6 +1,7 @@
 """``kt config moved``: where folders are that were moved, for the paths KT saved."""
 
 import os
+import sys
 
 from kohakuterrarium.cli.words import say
 from kohakuterrarium.utils.file.path import coerce_fs_path
@@ -13,19 +14,23 @@ from kohakuterrarium.utils.moved import (
 
 
 def moved_cli(old: str, new: str) -> int:
-    """Remember that the folder ``old`` is at ``new``; without them, list what is known."""
+    """Remember that the folder ``old`` is at ``new``; without them, list what is known.
+
+    ``old`` for both forgets it.
+    """
     if not old:
         return _show()
     if not new:
-        print(say("Name both: where the folder was, and where it is now."))
+        both = "Name both: where the folder was, and where it is now."
+        print(say(both), file=sys.stderr)
         return 1
     # The old place may be one of another system, which is no path here.
     was = old if is_absolute(old) else os.path.abspath(coerce_fs_path(old))
-    now = os.path.abspath(coerce_fs_path(new))
-    if not os.path.isdir(now):
-        print(say("There is nothing at {path}.", path=now))
+    now = was if new == old else os.path.abspath(coerce_fs_path(new))
+    if now != was and not os.path.isdir(now):
+        print(say("There is nothing at {path}.", path=now), file=sys.stderr)
         return 1
-    tell_moved(str(pure_path(was)), now)
+    tell_moved(str(pure_path(was)), str(pure_path(now)))
     return _show()
 
 

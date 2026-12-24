@@ -5,6 +5,7 @@ from pathlib import Path, PureWindowsPath
 
 import pytest
 
+from kohakuterrarium.cli.identity.moved import moved_cli
 from kohakuterrarium.utils import moved
 from kohakuterrarium.utils.config_dir import config_path
 from kohakuterrarium.utils.project_key import project_key
@@ -100,3 +101,12 @@ def test_nothing_is_followed_or_written_before_kt_has_a_folder(tmp_path, monkeyp
     monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path / "none"))
     moved.note_place()
     assert not config_path().exists() and not moved.has_moved()
+
+
+@pytest.mark.parametrize("old", [f"{ALICE}\\gone", "/srv/gone"])
+def test_a_told_folder_is_forgotten_although_it_is_not_there(me, tmp_path, old):
+    assert moved_cli(old, str(tmp_path / "nowhere")) == 1
+    assert moved_cli(old, str(tmp_path)) == 0
+    assert moved.now_at(old) == str(tmp_path)
+    assert moved_cli(old, old) == 0
+    assert moved.told() == {}
