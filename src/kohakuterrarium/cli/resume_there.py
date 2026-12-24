@@ -16,6 +16,7 @@ from kohakuterrarium.terrarium.engine.cli.ktui_support import (
     ktui_unavailable,
     typed_session,
 )
+from kohakuterrarium.utils.console import is_terminal
 from kohakuterrarium.utils.deferred import deferred, deferred_module
 
 if TYPE_CHECKING:
@@ -176,7 +177,7 @@ def _detail(answer: Any) -> dict[str, Any]:
 def _other_folder(detail: dict[str, Any]) -> str:
     """The folder on the machine to work in, as the one it had is gone there."""
     print(reason(detail["message"]))
-    if not sys.stdin.isatty():
+    if not is_terminal(sys.stdin):
         raise _NotResumed(say("Name another folder of that machine with --pwd."))
     entered = input(say("Go on in which folder? (Enter leaves) ")).strip()
     if not entered:
