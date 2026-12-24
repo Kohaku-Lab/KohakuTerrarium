@@ -237,6 +237,7 @@ def _dormant_row(
         "pwd_change_error": row.get("pwd_change_error"),
         "kept_by": kept.get(saved_name),
         "started_by": str(row.get("started_by") or ""),
+        "questions": row.get("questions") or [],
     }
 
 
@@ -499,8 +500,8 @@ async def _node_turns(
 
 
 async def _attach_turns(service: TerrariumService, rows: list[dict]) -> None:
-    """Add each live row's ``turn``, the creatures ``waiting`` for a person and
-    what they ask (``asks``)."""
+    """Add each live row's ``turn``, the creatures ``waiting`` for a person, what
+    they ask (``asks``) and all open ``questions`` of the tool ``ask``."""
     live = [row for row in rows if row["is_live"]]
     if not live:
         return
@@ -543,8 +544,14 @@ async def _attach_turns(service: TerrariumService, rows: list[dict]) -> None:
             for turn in waiting
             if turn.get("ask")
         ]
+        row["questions"] = [
+            {"creature": turn["creature"], **question}
+            for turn in turns
+            for question in (turn or {}).get("questions") or ()
+        ]
         if row["turn"] is not None:
             row["turn"].pop("ask", None)
+            row["turn"].pop("questions", None)
 
 
 async def open_session_rows(
@@ -572,6 +579,7 @@ async def open_session_rows(
         for row in rows:
             if row["is_live"]:
                 row["turn"], row["waiting"], row["asks"] = None, [], []
+                row["questions"] = []
     return rows
 
 

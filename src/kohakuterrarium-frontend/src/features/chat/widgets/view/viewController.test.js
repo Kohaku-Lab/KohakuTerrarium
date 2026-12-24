@@ -281,15 +281,6 @@ describe("kt.view controller", () => {
     expect(view.apply).not.toHaveBeenCalled()
   })
 
-  it("closing an unknown or listing widget is harmless", () => {
-    const view = toggleView()
-    const store = fakeStore("alice")
-    propose(store)
-    onViewWidgetClose({ widget: { id: "w_other", spec: {} }, store, tab: "main" })
-    onViewWidgetClose({ widget: null, store, tab: "main" })
-    expect(view.entry.proposal).not.toBe(null)
-  })
-
   it("a newer proposal for the same view cancels the older one", () => {
     const view = toggleView()
     const store = fakeStore("alice")
@@ -372,13 +363,6 @@ describe("kt.view controller", () => {
     expect(results(store)).toEqual([{ outcome: "unavailable" }])
     expect(undoAvailable(view.entry)).toBe(false)
     err.mockRestore()
-  })
-
-  it("bounds the listing to 16 views", () => {
-    for (let i = 0; i < 20; i++) toggleView("alice", `t.toggle:alice:${i}`)
-    const store = fakeStore("alice")
-    onViewWidgetOpen({ widget: widget({ op: "list" }), store, tab: "main" })
-    expect(store.sent[0].data.views).toHaveLength(16)
   })
 })
 

@@ -38,6 +38,7 @@ from kohakuterrarium.utils.limits import current_limits, runs_code, under
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.mobile_sandbox import default_workdir
 from kohakuterrarium.utils.timeouts import resolve_timeout_arg
+from kohakuterrarium.utils.tool_names import REMOVED_TOOLS
 from kohakuterrarium.utils.work_clock import WorkClock, counting, within
 
 logger = get_logger(__name__)
@@ -123,7 +124,9 @@ class Executor(ExecutorContextMixin):
         """
         tool = self._tools.get(tool_name)
         if tool is None:
-            raise ValueError(f"Tool not registered: {tool_name}")
+            raise ValueError(
+                REMOVED_TOOLS.get(tool_name) or f"Tool not registered: {tool_name}"
+            )
 
         if job_id is None:
             job_id = generate_job_id(

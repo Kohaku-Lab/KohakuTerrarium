@@ -4,7 +4,7 @@ import { flushPromises, mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
 import { expect, it, vi } from "vitest"
 
-const server = vi.hoisted(() => ({ state: {} }))
+const server = vi.hoisted(() => ({ state: {}, probe: {} }))
 vi.mock("@/platform/ws/serverChanges/feed", () => ({ watchKind: () => () => {} }))
 vi.mock("@/platform/api/api", async (original) => ({
   ...(await original()),
@@ -14,11 +14,12 @@ vi.mock("@/platform/api/api", async (original) => ({
 vi.mock("@/features/shell/update/appUpdateApi", () => ({
   appUpdateAPI: {
     getState: async () => server.state,
-    probeFeed: async () => ({ latest_version: "3.1.0", update_available: true }),
+    probeFeed: async () => server.probe,
   },
 }))
 
 import SoftwareSection from "./SoftwareSection.vue"
+import { useAuthStore } from "@/platform/hosts/auth"
 
 const launcher = {
   active: { version: "3.0.0" },
@@ -38,6 +39,7 @@ it.each([
   ],
 ])("shows how %s gets the newer version", async (_, installed, shown) => {
   server.state = { ...launcher, package: installed }
+  server.probe = { latest_version: "3.1.0", update_available: true }
   setActivePinia(createPinia())
   const stubs = ["ElInputNumber", "ElSelect", "ElSegmented", "ElSwitch"]
   const page = mount(SoftwareSection, { global: { stubs } })
@@ -49,5 +51,46 @@ it.each([
   expect(command.exists() && command.text()).toBe(shown.command && update)
   const adding = page.find("[data-add-source] [data-test='command']")
   expect(adding.exists() && adding.text()).toBe(shown.source && source)
+  page.unmount()
+})
+
+it("sends to the website when only a new installation brings the newest version", async () => {
+  const site = "https://example.invalid"
+  server.state = { ...launcher, package: null }
+  server.probe = { latest_version: "3.0.0", update_available: false, reinstall: "3.5.0", site }
+  setActivePinia(createPinia())
+  const stubs = ["ElInputNumber", "ElSelect", "ElSegmented", "ElSwitch"]
+  const page = mount(SoftwareSection, { global: { stubs } })
+  await flushPromises()
+  expect(page.find("[data-status]").attributes("data-status")).toBe("reinstall")
+  expect(page.find("[data-status]").text()).toContain("3.5.0")
+  expect(page.find("[data-reinstall] a").attributes("href")).toBe(site)
+  expect(page.find("[data-action='update']").exists()).toBe(false)
+  page.unmount()
+})
+
+it("says in a container that the image is what gets newer", async () => {
+  server.state = { active: { version: "3.0.0" }, launcher_install: false, container: true }
+  setActivePinia(createPinia())
+  const page = mount(SoftwareSection)
+  await flushPromises()
+  expect(page.find("[data-status]").attributes("data-status")).toBe("container")
+  expect(page.find("[data-status]").text()).toContain("new image")
+  expect(page.find("[data-place='updates']").exists()).toBe(false)
+  page.unmount()
+})
+
+it("shows somebody who may not update it the version alone", async () => {
+  server.state = { active: { version: "3.0.0" }, launcher_install: false }
+  setActivePinia(createPinia())
+  useAuthStore().$patch({
+    capabilitiesByHost: { _same_origin: { multi_user: { enabled: true } } },
+    sameOriginUser: { id: 2, username: "tom", role: "user" },
+  })
+  const page = mount(SoftwareSection)
+  await flushPromises()
+  expect(page.text()).toContain("3.0.0")
+  for (const part of ["[data-status]", "[data-package]", "[data-place='details']"])
+    expect(page.find(part).exists()).toBe(false)
   page.unmount()
 })

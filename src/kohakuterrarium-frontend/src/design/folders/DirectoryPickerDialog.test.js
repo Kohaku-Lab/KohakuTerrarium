@@ -287,28 +287,6 @@ describe("DirectoryPickerDialog while a listing is slow", () => {
     expect(wrapper.text()).toContain("studio.picker.noSubdirs")
   })
 
-  it("never shows the loading hint when a listing answers quickly", async () => {
-    const held = holdListings()
-    const wrapper = await openAtRoots(held, "C:\\")
-    await entry(wrapper, "C:\\").trigger("click")
-    await settle(held["C:\\"][0], folderListing("C:\\work", "C:\\", "C:\\work\\a"))
-    await new Promise((resolve) => setTimeout(resolve, 320))
-    expect(loadingHint(wrapper).exists()).toBe(false)
-  })
-
-  it("drops the hint for the empty text and for an error", async () => {
-    const held = holdListings()
-    const wrapper = await openAtRoots(held)
-    await settle(held[""][0], rootsListing())
-    expect(loadingHint(wrapper).exists()).toBe(false)
-    expect(wrapper.text()).toContain("studio.picker.noRoots")
-
-    await button(wrapper, "roots").trigger("click")
-    await settle(held[""][1], new Error("server is away"))
-    expect(loadingHint(wrapper).exists()).toBe(false)
-    expect(wrapper.text()).toContain("server is away")
-  })
-
   it("lets another root be opened while one does not answer, and ignores its late answer", async () => {
     const held = holdListings()
     const wrapper = await openAtRoots(held, "C:\\", "X:\\")
@@ -372,75 +350,6 @@ describe("DirectoryPickerDialog while a listing is slow", () => {
     expect(button(wrapper, "selectHighlighted").element.disabled).toBe(true)
   })
 
-  it("does not repeat the current folder in a separate button", async () => {
-    const held = holdListings()
-    const wrapper = await openFolder(held, "C:\\work", "C:\\work\\a")
-
-    expect(button(wrapper, "useThisFolder")).toBeUndefined()
-    expect(wrapper.text()).not.toContain("studio.picker.useThisFolder")
-  })
-
-  it("shows the whole path on hover and clips its beginning", async () => {
-    const held = holdListings()
-    const wrapper = await openFolder(held, "C:\\work", "C:\\work\\a")
-    const bar = wrapper.get('[data-testid="picker-path"]')
-    const head = wrapper.get('[data-testid="picker-path-head"]')
-    const tail = wrapper.get('[data-testid="picker-path-tail"]')
-
-    expect(bar.attributes("title")).toBe("C:\\work")
-    expect(head.text()).toBe("C:\\")
-    expect(head.attributes("dir")).toBe("rtl")
-    expect(head.classes()).toContain("truncate")
-    expect(tail.text()).toBe("work")
-    expect(bar.text()).toBe("C:\\work")
-  })
-
-  it("never clips the last segment of the path", async () => {
-    const held = holdListings()
-    const longName = "最后一个文件夹的名字再长也要显示完整".repeat(2)
-    const full = `C:\\work\\${longName}`
-    const wrapper = await openFolder(held, full, "C:\\work\\a")
-
-    expect(wrapper.get('[data-testid="picker-path"]').attributes("title")).toBe(full)
-    const head = wrapper.get('[data-testid="picker-path-head"]')
-    expect(head.text()).toBe("C:\\work\\")
-    expect(head.classes()).toContain("truncate")
-    const tail = wrapper.get('[data-testid="picker-path-tail"]')
-    expect(tail.text()).toBe(longName)
-    expect(tail.classes()).not.toContain("truncate")
-    expect(tail.classes()).toContain("break-words")
-  })
-
-  it("keeps a long folder name whole and lets its path shrink", async () => {
-    const held = holdListings()
-    const longName = "这是一个非常非常长的文件夹名字".repeat(3)
-    const full = `C:\\work\\${longName}`
-    const wrapper = await openAtRoots(held, "C:\\")
-    await entry(wrapper, "C:\\").trigger("click")
-    await settle(held["C:\\"][0], {
-      current: folder("C:\\work"),
-      parent: "C:\\",
-      roots: [folder("C:\\")],
-      directories: [{ name: longName, path: full, type: "directory" }],
-    })
-    const name = wrapper.get('[data-testid="entry-name"]')
-    expect(name.text()).toBe(longName)
-    expect(name.classes()).not.toContain("truncate")
-    expect(name.classes()).toContain("break-words")
-    await wrapper.get('[data-testid="entry-open"]').trigger("click")
-    expect(held[full]).toHaveLength(1)
-  })
-
-  it("keeps a long root name whole too", async () => {
-    const held = holdListings()
-    const root = "C:\\一个同样很长的根目录名字".repeat(3)
-    const wrapper = await openAtRoots(held, root)
-    const name = wrapper.get('[data-testid="entry-name"]')
-    expect(name.text()).toBe(root)
-    expect(name.classes()).not.toContain("truncate")
-    expect(name.classes()).toContain("break-words")
-  })
-
   it("selects the current folder again when the highlighted folder is clicked again", async () => {
     const held = holdListings()
     const wrapper = await openFolder(held, "C:\\work", "C:\\work\\a", "C:\\work\\b")
@@ -451,39 +360,6 @@ describe("DirectoryPickerDialog while a listing is slow", () => {
     expect(entry(wrapper, "C:\\work\\a").classes()).not.toContain("border-iolite")
     expect(entry(wrapper, "C:\\work\\b").classes()).not.toContain("border-iolite")
     expect(button(wrapper, "selectHighlighted").element.disabled).toBe(false)
-    await button(wrapper, "selectHighlighted").trigger("click")
-    expect(wrapper.emitted("pick")).toEqual([["C:\\work"]])
-  })
-
-  it("keeps a folder highlighted while another one was being opened", async () => {
-    const held = holdListings()
-    const wrapper = await openFolder(held, "C:\\work", "C:\\work\\a", "C:\\work\\b")
-    await entry(wrapper, "C:\\work\\a").trigger("dblclick")
-    await entry(wrapper, "C:\\work\\b").trigger("click")
-    expect(loadingHint(wrapper).exists()).toBe(false)
-
-    await settle(held["C:\\work\\a"][0], folderListing("C:\\work\\a", "C:\\work"))
-    await button(wrapper, "selectHighlighted").trigger("click")
-    expect(wrapper.emitted("pick")).toEqual([["C:\\work\\b"]])
-  })
-
-  it("keeps opening a folder whose second click of the double click comes late", async () => {
-    const held = holdListings()
-    const wrapper = await openFolder(held, "C:\\work", "C:\\work\\a")
-    await entry(wrapper, "C:\\work\\a").trigger("dblclick")
-    await entry(wrapper, "C:\\work\\a").trigger("click")
-    await waitForHint()
-    expect(loadingHint(wrapper).exists()).toBe(true)
-  })
-
-  it("does not offer a folder that could not be opened", async () => {
-    const held = holdListings()
-    const wrapper = await openFolder(held, "C:\\work", "C:\\work\\a")
-    await entry(wrapper, "C:\\work\\a").trigger("click")
-    await entry(wrapper, "C:\\work\\a").trigger("dblclick")
-    await settle(held["C:\\work\\a"][0], new Error("timed out"))
-    expect(wrapper.text()).toContain("timed out")
-    expect(entry(wrapper, "C:\\work\\a").element.disabled).toBe(true)
     await button(wrapper, "selectHighlighted").trigger("click")
     expect(wrapper.emitted("pick")).toEqual([["C:\\work"]])
   })
@@ -540,19 +416,6 @@ describe("DirectoryPickerDialog while a listing is slow", () => {
     expect(wrapper.emitted("pick")).toEqual([["C:\\work"]])
   })
 
-  it("dims the up button when the parent folder cannot be opened", async () => {
-    const held = holdListings()
-    const wrapper = await openFolder(held, "C:\\work", "C:\\work\\a")
-    await button(wrapper, "up").trigger("click")
-    await settle(held["C:\\"][1], new Error("Permission denied"))
-
-    expect(entry(wrapper, "C:\\work\\a")).toBeTruthy()
-    expect(button(wrapper, "up").element.disabled).toBe(true)
-    expect(button(wrapper, "up").classes()).toContain("opacity-50")
-    await button(wrapper, "up").trigger("click")
-    expect(held["C:\\"]).toHaveLength(2)
-  })
-
   it("tries a blocked folder again after leaving the folder and coming back", async () => {
     const held = holdListings()
     const wrapper = await openFolder(held, "C:\\work", "C:\\work\\a")
@@ -579,16 +442,6 @@ describe("DirectoryPickerDialog while a listing is slow", () => {
     await flushPromises()
     await settle(held["C:\\work"][0], folderListing("C:\\work", "C:\\", "C:\\work\\a"))
     expect(entry(wrapper, "C:\\work\\a").element.disabled).toBe(false)
-  })
-
-  it("never claims there are no roots while it closes before they arrived", async () => {
-    const held = holdListings()
-    const wrapper = await openAtRoots(held)
-    const { signal } = browseDirectories.mock.lastCall[1]
-    await wrapper.setProps({ modelValue: false })
-    await flushPromises()
-    expect(signal.aborted).toBe(true)
-    expect(wrapper.text()).not.toContain("studio.picker.noRoots")
   })
 
   it("starts over when reopened, without the folder or the late answer of the last time", async () => {

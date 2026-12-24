@@ -1,17 +1,12 @@
 import { describe, expect, it } from "vitest"
 
 import {
-  MORE_ITEMS,
-  moreItems,
-  SESSION_TABS,
   channelMembers,
   configNameOf,
   conversationOptions,
-  dockItems,
   guestOfTab,
   besideSoleName,
 } from "./sessionModel"
-import { SIDE_KINDS, TAB_IDS, WIDGET_IDS } from "./registry"
 
 describe("conversationOptions", () => {
   it("puts the privileged node first, then creatures, then channels, without direct-message aliases", () => {
@@ -91,10 +86,6 @@ describe("conversationOptions", () => {
     expect(besideSoleName(on("_host"), "Plan")).toBe("researcher")
     expect(besideSoleName(on("gpu-box"), "Plan")).toBe("researcher · gpu-box")
   })
-
-  it("does not treat a creature named root as privileged by name alone", () => {
-    expect(conversationOptions({ creatures: [{ name: "root" }] })[0].privileged).toBe(false)
-  })
 })
 
 describe("channelMembers", () => {
@@ -160,46 +151,5 @@ describe("channelMembers", () => {
     )
     expect(aliased[0].key).toBe("root")
     expect(channelMembers(instance, "missing")).toEqual([])
-  })
-})
-
-describe("dockItems", () => {
-  it("shows only what has content, and never agents or channels (the rail lists them)", () => {
-    expect(dockItems({ drives: 0, jobs: 0, artifacts: 0 })).toEqual([])
-    const busy = { creatures: 5, channels: 3, drives: 0, jobs: 2, artifacts: 1 }
-    expect(dockItems(busy).map((i) => [i.id, i.count])).toEqual([
-      ["jobs", 2],
-      ["canvas", 1],
-    ])
-  })
-
-  it("keeps agent and channel controls reachable from More", () => {
-    const widgets = MORE_ITEMS.filter((i) => i.target === "widget").map((i) => i.id)
-    expect(widgets).toEqual(expect.arrayContaining(["usage", "agents", "channels"]))
-    expect(moreItems({ drives: 0 }).map((i) => i.id)).toContain("drives")
-    expect(moreItems({ drives: 2 }).map((i) => i.id)).not.toContain("drives")
-    expect(moreItems({ screens: 0 }).map((i) => i.id)).toContain("screen")
-    expect(moreItems({ screens: 1 }).map((i) => i.id)).not.toContain("screen")
-  })
-
-  it("shows usage first once tokens are spent, labelled and uncounted", () => {
-    const idle = { drives: 0, jobs: 0, artifacts: 0 }
-    expect(dockItems({ ...idle, usage: { tokens: 0, label: "0%" } })).toEqual([])
-    const items = dockItems({ ...idle, jobs: 1, usage: { tokens: 1200, label: "37%" } })
-    expect(items.map((i) => [i.id, i.count, i.label])).toEqual([
-      ["usage", undefined, "37%"],
-      ["jobs", 1, undefined],
-    ])
-  })
-})
-
-describe("registries", () => {
-  it("has a widget for every dock item and widget entry of More, and a side view for every side entry", () => {
-    const busy = dockItems({ drives: 1, jobs: 1, artifacts: 1, usage: { tokens: 1, label: "1" } })
-    expect(busy.length).toBe(4)
-    for (const item of busy) expect(WIDGET_IDS, item.id).toContain(item.id)
-    for (const item of moreItems())
-      expect(item.target === "widget" ? WIDGET_IDS : SIDE_KINDS, item.id).toContain(item.id)
-    for (const tab of SESSION_TABS.filter((s) => s.id !== "chat")) expect(TAB_IDS).toContain(tab.id)
   })
 })

@@ -78,7 +78,7 @@ printf 'What changed?\nWrite it down.\n' | kt run @kt-biome/creatures/general > 
 - 还会被触发器唤醒的生物，或另有自己输入来源的团队，会继续运行到你停止为止；
   除非那些行里有 `/exit`。
 - 模型的服务没有响应时，回合会失败，除非设置要它[等待](configuration.md#服务没有响应时)。
-- 答案写到 stdout；错误与会话提示写到 stderr。`ask_user` 的问题会得到“没有人在”
+- 答案写到 stdout；错误与会话提示写到 stderr。`ask` 的问题会得到“没有人在”
   的回复；`permgate` 的问题会等待，stderr 会写出是哪一个。
 
 执行一个任务后退出（`--task` / `--task-file`）：
@@ -238,7 +238,7 @@ kt setup --check [--json]
 kt doctor [target] [--llm NAME] [--ping] [--home-dir PATH]
 ```
 
-- `target`：要以严格检查构建的生物目录或套件参照。看起来像写错的未知字段、没有意义的子代理字段，以及 KT 没有的内置子代理，以 `!` 列出，不算失败。
+- `target`：要以严格检查构建的生物目录、配方或套件参照。看起来像写错的未知字段、没有意义的子代理字段，KT 没有的内置子代理，以及配方写了但团队里没有的频道或生物，以 `!` 列出，不算失败。
 - `--llm`：改检查这个模型，而不是默认模型。
 - `--ping`：另外进行一次真实（会计费）的模型调用。
 - `--home-dir`: 服务器的文件夹，如果它启动时另外指定了（`--home-dir` 或 `KT_CONFIG_DIR`）。

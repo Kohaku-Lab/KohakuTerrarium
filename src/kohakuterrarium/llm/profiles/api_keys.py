@@ -15,6 +15,7 @@ from kohakuterrarium.llm.endpoint import is_near
 from kohakuterrarium.llm.profiles import secret_store
 from kohakuterrarium.utils.config_dir import config_path
 from kohakuterrarium.utils.env_interp import interpolate_env_vars
+from kohakuterrarium.utils.file.computer import why_unreadable
 from kohakuterrarium.utils.file.parsed import ParsedFile
 from kohakuterrarium.utils.file.private import restrict_to_owner, write_private_text
 from kohakuterrarium.utils.logging import get_logger
@@ -262,6 +263,11 @@ def _write_file_keys(keys: dict[str, str]) -> None:
     write_private_text(path, yaml.dump(keys, default_flow_style=False))
 
 
+def check_keys_readable() -> None:
+    """Raise ``ConfigError`` when there is a key file that cannot be read."""
+    _file_keys_to_change()
+
+
 def _load_file_keys() -> dict[str, str]:
     """Load API keys from file; none when it cannot be read."""
     try:
@@ -283,9 +289,7 @@ def _file_keys_to_change() -> dict[str, str]:
     except FileNotFoundError:
         return {}
     except (OSError, yaml.YAMLError, ValueError) as exc:
-        raise ConfigError(
-            f"Cannot read {path.name}. Check the YAML and file permissions."
-        ) from exc
+        raise ConfigError(why_unreadable(path, exc)) from exc
     if data is not None and not isinstance(data, dict):
         raise ConfigError(f"Cannot read {path.name}: it is not a list of keys by name.")
     return data or {}

@@ -85,7 +85,7 @@ def add_doctor_subparser(subparsers) -> None:
         "target",
         nargs="?",
         default=None,
-        help="Also check this creature: a folder, or @package/creatures/name",
+        help="Also check this creature or recipe: a folder, or @package/creatures/name",
     )
     p.add_argument(
         "--llm",

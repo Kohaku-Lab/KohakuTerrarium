@@ -29,6 +29,8 @@ const WIDE = 22 * REM
 const NARROW = 17 * REM
 // The least height worth a place below the composer.
 const LOW = 12 * REM
+// Up to this far from the edge the composer's right end is where the dock ends too.
+const NEAR = 6 * REM
 // The dock's own bottom where no composer lifts it, its height, and what the column adds above its composer.
 const DOCK_BOTTOM = 5.75 * REM
 const DOCK = 38
@@ -93,8 +95,18 @@ export function useWindowPlace(els, { open, second, empty, floor, size }) {
     const free = sizes.value.column + spare.value - textEnd.value - 2 * GAP
     return Math.round(Math.max(NARROW, Math.min(WIDE, free)))
   })
+  /** How far dock and window stand from the edge: with the composer's right end, where that is near. */
+  const edge = computed(() => {
+    const pad = PAD * size.value
+    const room = sizes.value.column - 2 * pad
+    const free = pad + (room - Math.min(room, READ * size.value)) / 2
+    const away = Math.round(free + (second.value ? 0 : sizes.value.rest))
+    return empty.value || !sizes.value.composer || away > NEAR ? GAP : Math.max(GAP, away)
+  })
   /** How much of the column's right side lies under the window. */
-  const over = computed(() => (open.value ? Math.max(0, width.value + GAP - spare.value) : 0))
+  const over = computed(() =>
+    open.value ? Math.max(0, width.value + edge.value - spare.value) : 0,
+  )
   const frees = computed(() => textEnd.value + GAP <= sizes.value.column - over.value)
   /** How far the right end of the lines has to stay away from the column's paddings. */
   const covered = computed(() =>
@@ -141,7 +153,7 @@ export function useWindowPlace(els, { open, second, empty, floor, size }) {
     under,
     dock: computed(() => ({
       "--kt-v2-window": `${width.value}px`,
-      right: `${GAP + (second.value ? sizes.value.rest : 0)}px`,
+      right: `${edge.value + (second.value ? sizes.value.rest : 0)}px`,
       ...limits.value,
     })),
     column: computed(() =>

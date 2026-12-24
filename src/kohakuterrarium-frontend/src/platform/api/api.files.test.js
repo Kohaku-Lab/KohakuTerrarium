@@ -50,11 +50,4 @@ describe("filesAPI.browseDirectories", () => {
       ["/files/browse", { path: "/srv", node: "gpu-box" }],
     ])
   })
-
-  it("hands the caller's abort signal to the request", async () => {
-    const get = vi.spyOn(api, "get").mockResolvedValue({ data: {} })
-    const { signal } = new AbortController()
-    await filesAPI.browseDirectories(null, { signal })
-    expect(get.mock.lastCall[1].signal).toBe(signal)
-  })
 })

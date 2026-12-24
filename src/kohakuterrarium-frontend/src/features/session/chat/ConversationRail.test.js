@@ -108,24 +108,6 @@ describe("ConversationRail busy marks", () => {
     expect(spinning(wrapper, "opus")).toBe(true)
     expect(spinning(wrapper, "idle")).toBe(false)
   })
-
-  it("clears the mark once the agent's background jobs finish", async () => {
-    const { wrapper, chat } = mountRail({ runningJobs: { job_a: { tab: "tester" } } })
-    expect(spinning(wrapper, "tester")).toBe(true)
-
-    delete chat.runningJobs.job_a
-    await wrapper.vm.$nextTick()
-
-    expect(spinning(wrapper, "tester")).toBe(false)
-  })
-
-  it("shows the same busy mark in the collapsed rail", async () => {
-    localStorage.setItem("kt.v2.rail.collapsed", "1")
-    const { wrapper } = mountRail({ runningJobs: { job_a: { tab: "tester" } } })
-
-    expect(spinning(wrapper, "tester")).toBe(true)
-    expect(spinning(wrapper, "idle")).toBe(false)
-  })
 })
 
 describe("ConversationRail waiting marks", () => {

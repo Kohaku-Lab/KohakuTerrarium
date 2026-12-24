@@ -572,6 +572,12 @@ WORDS = {
     "/computer [list] shows the desktops that are kept, /computer reset starts this creature's desktop over, /computer delete <id> removes one": (
         "/computer [list]는 보관된 데스크톱을 보여 주고, /computer reset은 이 크리처의 데스크톱을 새로 시작하며, /computer delete <id>는 하나를 삭제합니다"
     ),
+    (
+        "This desktop is yours and is not started over; sign it out in "
+        "Settings > Computer and browser."
+    ): (
+        "이 데스크톱은 사용자의 것이라 새로 시작하지 않습니다. 설정의 ‘컴퓨터와 브라우저’에서 로그아웃하세요."
+    ),
     "The next use starts a new desktop.": "다음에 쓸 때 새 데스크톱으로 시작합니다.",
     "No desktop is kept.": "보관된 데스크톱이 없습니다.",
     "There is no desktop {name!r}.": "{name!r} 데스크톱이 없습니다.",
@@ -592,5 +598,6 @@ WORDS = {
     "The service of {service} does not answer {who}.": "{service} 서비스가 {who}에 응답하지 않습니다.",
     "Trying again at {time} ({nth} of {of}).": "{time}에 다시 시도합니다({of}번 중 {nth}번째).",
     "Trying again at {time} (try {nth}).": "{time}에 다시 시도합니다({nth}번째).",
+    "The conversation could not be compacted; it is unchanged": "대화를 압축하지 못했습니다. 내용은 그대로입니다",
     "The service answers again at {time}.": "서비스는 {time}에 다시 응답합니다.",
 }

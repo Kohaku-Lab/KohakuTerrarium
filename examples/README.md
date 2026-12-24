@@ -11,15 +11,14 @@ kt run examples/agent-apps/<name>
 
 | Agent | Pattern | Key Feature |
 |-------|---------|-------------|
-| discord_bot | Group chat bot | Custom Discord I/O, ephemeral, native tool calling |
-| planner_agent | Plan-execute-reflect | Memory tracking, critic review |
-| monitor_agent | Trigger-driven monitoring | No user input, timer triggers |
-| conversational | Streaming ASR/TTS | Whisper input, TTS output, memory |
-| rp_agent | Character roleplay | Memory-first, startup trigger |
+| [discord_bot](agent-apps/discord_bot/README.md) | Group chat bot | Custom Discord input, output, tools and a plugin with a trigger; needs `discord.py` |
+| planner_agent | Plan-execute-reflect | Sub-agents that plan, work and review |
+| monitor_agent | Trigger-driven monitoring | No user input, a timer, a custom alert tool |
+| conversational | Streaming ASR/TTS | Custom input and output; runs in the console, Whisper optional |
+| rp_agent | Character roleplay | Character in a file of its own, startup trigger, lasting memory |
 | compact_test | Compaction stress test | Auto-compact with small context |
 | web_tester | Browser QA | `browser` plugin limited to localhost, native tool calls |
-| swe_agent | Coding agent | `kt-biome`'s `swe`, inherited |
-| bounded_agent | Turn budget | `max_iterations`, shared with sub-agents |
+| bounded_agent | Inheriting | `kt-biome`'s `swe` with a limit of its own, `max_iterations` |
 
 They run on your default model; `--llm NAME` picks another one. Those with a
 `base_config` need `kt install @kt-biome`.
@@ -32,6 +31,8 @@ Multi-agent configurations demonstrating creature coordination.
 kt ui examples/terrariums/<name>
 ```
 
+All but `novel_terrarium` need `kt install @kt-biome`.
+
 | Terrarium | Topology | Creatures |
 |-----------|----------|-----------|
 | novel_terrarium | Pipeline with feedback loop | brainstorm → planner → writer |
@@ -42,19 +43,19 @@ kt ui examples/terrariums/<name>
 
 ## Plugins (`plugins/`)
 
-Educational plugin examples demonstrating every hook type in the plugin API.
-See [`plugins/README.md`](plugins/README.md) for the full reference.
+Educational plugin examples, one kind of hook after the other.
+See [`plugins/README.md`](plugins/README.md) for what each kind may do.
 
 | Plugin | Hooks | Difficulty |
 |--------|-------|------------|
 | hello_plugin | Lifecycle: `on_load`, `on_agent_start/stop` | Beginner |
 | tool_timer | `pre/post_tool_execute`, state persistence | Beginner |
 | tool_guard | `pre_tool_execute`, `PluginBlockError` (blocking) | Intermediate |
-| prompt_injector | `pre_llm_call` (message modification) | Intermediate |
+| prompt_injector | `get_prompt_content`, `pre_llm_call` (message modification) | Intermediate |
 | response_logger | `post_llm_call`, `on_event`, `on_interrupt`, `on_compact_end` | Intermediate |
-| budget_enforcer | `post_llm_call` + `pre_llm_call` (blocking), state | Advanced |
+| budget_enforcer | `post_llm_call`, `on_call_end` (stopping), `pre_llm_call` (blocking), state | Advanced |
 | subagent_tracker | `pre/post_subagent_run`, `on_task_promoted` | Advanced |
-| webhook_notifier | All callbacks, `inject_event`, `switch_model` | Advanced |
+| webhook_notifier | `on_turn_end`, `on_interrupt`, `on_compact_start/end` | Intermediate |
 | turn_journal | `on_turn_end`, `background_model`, `data_dir` | Advanced |
 | [json_tools](plugins/json_tools/README.md) | Two custom tools, not a plugin | Intermediate |
 
@@ -123,7 +124,6 @@ reports = await (find.returns(list[str]) >> check.each(limit=8))(task)
 | programmatic_chat | Agent as library (baseline) | `Agent.build`, `run` → TurnResult, `run_stream` |
 | batch_grading | N work folders, one engine | `add_creature(llm=, pwd=, session=)`, `TurnResult` |
 | custom_tools | Tools from plain functions | `@kt.tool`, `add_creature(tools=)`, `SessionReader` |
-| terrarium_solo | Single creature on the engine | `Terrarium.with_creature`, `chat` streaming |
 | terrarium_recipe | Run a terrarium from code | `Terrarium.from_recipe`, `engine.channel`, `subscribe` |
 | terrarium_flow | Creatures of a terrarium in a fixed order | `step()`, `.until()`, `.stream()` |
 | terrarium_hotplug | Live graph merge / split | `add_creature`, `connect` / `disconnect`, events |

@@ -10,6 +10,7 @@ from typing import Any
 from kohakuterrarium.core.agent.turn.budget_recovery import (
     apply_context_repair,
     apply_emergency_drop,
+    picture_note,
 )
 from kohakuterrarium.core.budget import (
     BudgetExhausted,
@@ -28,6 +29,7 @@ from kohakuterrarium.core.jobs.job import USER_STOPPED
 from kohakuterrarium.core.known_files.handover import task_note, with_note
 from kohakuterrarium.core.outage import GO_ON_TEXT, OutageDesk, Tries
 from kohakuterrarium.core.registry import Registry
+from kohakuterrarium.core.spoken import SpokenText
 from kohakuterrarium.core.tools.output import (
     discard_raw_output_file,
     normalize_tool_output,
@@ -37,8 +39,8 @@ from kohakuterrarium.core.tools.text_arguments import body_arguments, decode_too
 from kohakuterrarium.llm.base import LLMProvider, fork_llm
 from kohakuterrarium.llm.cost import add_cost, call_cost, no_cost
 from kohakuterrarium.llm.message import ContentPart, ImagePart, TextPart
+from kohakuterrarium.llm.recovery.context_repair import ContextRepair
 from kohakuterrarium.llm.recovery.outage import passing_fault
-from kohakuterrarium.llm.recovery.refusal import refusal_of
 from kohakuterrarium.llm.stream.closing import closed_after
 from kohakuterrarium.llm.tools.build import build_tool_schemas
 from kohakuterrarium.modules.plugin.base import (
@@ -65,10 +67,12 @@ from kohakuterrarium.prompt.aggregator import (
     works_in_folder,
 )
 from kohakuterrarium.prompt.framework_hints import working_folder_line
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.limits import current_limits, under
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.work_clock import within
 
+refusal_of = deferred("kohakuterrarium.llm.recovery.refusal:refusal_of")
 logger = get_logger(__name__)
 
 
@@ -117,6 +121,8 @@ class SubAgent:
 
         self.on_tool_activity: Any = None
         self.on_checkpoint: Any = None
+        # Hears a line for the user about this run, a dict like that of a ``file_note``.
+        self.on_note: Callable[[dict[str, Any]], None] | None = None
         self._fork_policy: Any = None
         self._usage_offset: dict[str, int] = {}
 
@@ -145,14 +151,9 @@ class SubAgent:
                 self.executor.register_tool(tool)
 
         self.conversation = Conversation()
-        # The sub-agent's own provider fork reports refused content to this conversation.
-        if hasattr(llm, "on_context_repair"):
-            llm.on_context_repair(
-                lambda repair: apply_context_repair(self.conversation, repair)
-            )
 
         self._measured_prompt: Any = None
-        self._wire_overflow_recovery()
+        self._wire_recovery()
 
         # Messages are admitted between turns without changing task completion semantics.
         self._inbox: asyncio.Queue = asyncio.Queue()
@@ -192,8 +193,10 @@ class SubAgent:
             tool_format=tool_format or "bracket",
         )
 
-    def _wire_overflow_recovery(self) -> None:
-        """Keep the conversation in step when the provider shortens a refused request."""
+    def _wire_recovery(self) -> None:
+        """Keep the conversation in step with what the provider changes in a refused request."""
+        if hasattr(self.llm, "on_context_repair"):
+            self.llm.on_context_repair(self._repair_content)
         # A provider shared with another host already reports to that host.
         if getattr(self.llm, "_emergency_drop_callbacks", None) != []:
             return
@@ -203,6 +206,14 @@ class SubAgent:
         manager = self.compact_manager
         if manager is not None:
             self.llm._overflow_rescue = lambda: rescue_overflow(manager, self)
+
+    def _repair_content(self, repair: ContextRepair) -> None:
+        changed = apply_context_repair(self.conversation, repair)
+        if changed and repair.kind == "strip_media" and self.on_note is not None:
+            note = picture_note(self.llm, changed, repair.reason)
+            if self._audience == "user":
+                note["side"] = True
+            self.on_note({**note, "subagent": self.config.name})
 
     @staticmethod
     def _resolve_parser_format(tool_format: str | None) -> ToolCallFormat:
@@ -364,7 +375,7 @@ class SubAgent:
                 build_tool_schemas(self.registry)
             )
 
-        output_parts: list[str] = []
+        said = SpokenText()
         tools_used = self._tools_used = []
 
         while self.config.max_turns == 0 or self._turns < self.config.max_turns:
@@ -392,7 +403,9 @@ class SubAgent:
 
             with self._media_scope():
                 tool_calls, turn_output = await self._ask_model(native_tool_schemas)
-            output_parts.extend(turn_output)
+            said.part()
+            for piece in turn_output:
+                said.add(piece)
             if self.on_checkpoint:
                 self.on_checkpoint()
 
@@ -409,7 +422,7 @@ class SubAgent:
                 stop = await self._stopped_by_plugin()
                 if stop is not None and not self._inbox_has_pending():
                     return self._build_result(
-                        output_parts,
+                        said.text,
                         tools_used,
                         error=f"Stopped: {stop.reason}; work may be incomplete.",
                         limit_reached="stopped",
@@ -426,13 +439,13 @@ class SubAgent:
             break
         else:
             return self._build_result(
-                output_parts,
+                said.text,
                 tools_used,
                 error=f"Sub-agent reached its turn limit ({self.config.max_turns}); work may be incomplete.",
                 limit_reached="max_turns",
             )
 
-        return self._build_result(output_parts, tools_used)
+        return self._build_result(said.text, tools_used)
 
     def _setup_conversation(self, task: str) -> None:
         """Initialize conversation with system prompt and task."""
@@ -504,7 +517,7 @@ class SubAgent:
             await old.close()
         else:
             await release_forked_llm(old)
-        self._wire_overflow_recovery()
+        self._wire_recovery()
 
     async def _run_single_turn(
         self, native_tool_schemas: Any
@@ -855,14 +868,14 @@ class SubAgent:
 
     def _build_result(
         self,
-        output_parts: list[str],
+        said: str,
         tools_used: list[str],
         *,
         error: str | None = None,
         limit_reached: str | None = None,
     ) -> SubAgentResult:
         """Build the final SubAgentResult, saving conversation if possible."""
-        final_output = "".join(output_parts).strip()
+        final_output = said.strip()
         metadata = {"tools_used": tools_used}
         if limit_reached:
             metadata["limit_reached"] = limit_reached

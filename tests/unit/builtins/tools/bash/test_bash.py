@@ -3,6 +3,7 @@
 import asyncio
 import os
 import sys
+import time
 from pathlib import Path
 
 import psutil
@@ -117,6 +118,7 @@ def typed():
 # How rg decides to search its input and not the folder.
 SEARCHED = """
 import os, stat, sys
+import time
 kind = os.fstat(0).st_mode
 print(stat.S_ISREG(kind) or stat.S_ISFIFO(kind), repr(sys.stdin.read()))
 """
@@ -202,6 +204,11 @@ class TestBashOutputFileLifecycle:
         bash_module._resolve_shell_executable("sh") is None,
         reason="POSIX shell is unavailable",
     )
+    @pytest.mark.parametrize("asleep, tells", [(0, False), (3600, True)])
+    def test_a_limit_met_while_the_computer_slept_says_so(self, asleep, tells):
+        began = time.monotonic() - 20 - asleep
+        assert ("slept" in bash_module.timed_out("Command", 20, began)) is tells
+
     async def test_complete_timeout_output_is_removed(self, tmp_path, monkeypatch):
         paths = _capture_output_files(monkeypatch, tmp_path)
         command = "printf waiting; while :; do :; done"

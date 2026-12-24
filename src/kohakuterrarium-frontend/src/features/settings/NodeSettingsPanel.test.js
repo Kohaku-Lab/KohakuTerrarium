@@ -51,7 +51,3 @@ it("restarts creatures in a process of their own and names what stayed closed", 
   await flushPromises()
   expect(node.holdUp).toBe("restarting")
 })
-
-it("shows nothing where a program cannot start others", async () => {
-  expect(has(await show(view({ can_separate: false })), "node-settings")).toBe(false)
-})

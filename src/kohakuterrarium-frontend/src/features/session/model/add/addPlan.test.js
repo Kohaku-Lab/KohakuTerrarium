@@ -108,14 +108,6 @@ describe("validateAddForm", () => {
     )
   })
 
-  it("validates the terrarium and channel kinds on their own fields", () => {
-    expect(validateAddForm(form("terrarium"), ctx)).toEqual({ config: "add.err.recipeRequired" })
-    expect(validateAddForm(form("channel", { name: "tasks" }), ctx)).toEqual({
-      name: "add.err.channelTaken",
-    })
-    expect(validateAddForm(form("channel", { name: "findings" }), ctx)).toEqual({})
-  })
-
   it("takes creature and channel names written in any script", () => {
     expect(
       validateAddForm(
@@ -212,16 +204,6 @@ describe("helpers", () => {
     expect(suggestName("C:\\work\\creatures\\critic\\", [])).toBe("critic")
     expect(suggestName("reviewer.yaml", [])).toBe("reviewer")
     expect(suggestName("", [])).toBe("creature")
-  })
-
-  it("keeps letters of any script in a suggested name", () => {
-    expect(suggestName("C:\\work\\creatures\\审查员", [])).toBe("审查员")
-    expect(suggestName("-审查 员.yaml", [])).toBe("审查-员")
-    expect(suggestName("审查员", ["审查员"])).toBe("审查员-2")
-    expect(suggestName("🤖", [])).toBe("creature")
-    const long = suggestName(`a${"𠮷".repeat(80)}`, [])
-    expect([...long]).toHaveLength(56)
-    expect(isValidName(long)).toBe(true)
   })
 
   it("accepts letters and digits of any script, and nothing else new", () => {

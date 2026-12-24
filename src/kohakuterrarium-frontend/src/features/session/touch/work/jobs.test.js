@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { durationLabel, findJob, jobLine, jobList, jobText } from "./jobs"
+import { findJob, jobLine, jobList, jobText } from "./jobs"
 import { waitingText } from "@/features/chat/tools/jobWaiting"
 
 const call = (name, id, extra = {}) => ({
@@ -106,16 +106,5 @@ describe("the text of a job", () => {
     expect(jobText({ args: { path: "a.py", limit: 5, note: null } })).toBe("path: a.py\nlimit: 5")
     expect(jobLine({ args: { code: "\n\nimport os\nprint()" } })).toBe("import os")
     expect(jobText(undefined)).toBe("")
-  })
-
-  it("shows how long it took", () => {
-    expect([null, 0, 0.44, 42, 59.7, 185].map(durationLabel)).toEqual([
-      "",
-      "0.0s",
-      "0.4s",
-      "42s",
-      "1m 0s",
-      "3m 5s",
-    ])
   })
 })

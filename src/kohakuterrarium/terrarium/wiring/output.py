@@ -23,6 +23,7 @@ from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.core.events import EventNotice, create_creature_output_event
 from kohakuterrarium.core.output_wiring import (
+    NOTHING_SAID,
     ROOT_TARGET,
     OutputWiringEntry,
     render_prompt,
@@ -87,6 +88,19 @@ class TerrariumOutputWiringResolver:
                 self._warn_once(target, "no such creature in the source graph")
             return None
         return handle.agent
+
+    def reaches(self, target: str, source: str, *, elsewhere: bool = True) -> bool:
+        """Whether a wire of ``source`` to ``target`` ends at a creature now.
+
+        With ``elsewhere``, one that may be on another machine counts too.
+        """
+        if target == ROOT_TARGET:
+            found = self._resolve_graph_root_agent(source)
+        else:
+            found = self._resolve_handle(target, source=source)
+        if found is not None or not elsewhere:
+            return found is not None
+        return self._has_cross_node_peer(target, source)
 
     def _has_cross_node_peer(self, target: str, source: str | None) -> bool:
         """Return True iff a cross-node forwarder claims this target.
@@ -230,7 +244,10 @@ class TerrariumOutputWiringResolver:
         """
         sender = self._creatures.get(source)
         shown = str(getattr(sender, "name", "") or source)
+        unfinished = note
         for entry in entries:
+            silent = entry.with_content and not content.strip()
+            note = unfinished or (NOTHING_SAID if silent else "")
             target_agent = self._resolve_target(entry.to, source=source)
             if target_agent is None:
                 # Cross-node fallback: a remote forwarder may know

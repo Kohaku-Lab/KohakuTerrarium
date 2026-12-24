@@ -23,6 +23,7 @@ from kohakuterrarium.bootstrap.llm import (
     coerce_llm_provider,
     create_llm_provider,
 )
+from kohakuterrarium.bootstrap.tools import is_removed
 from kohakuterrarium.builtins.inputs.none import NoneInput
 from kohakuterrarium.builtins.outputs.none import NoneOutput
 from kohakuterrarium.core.agent import Agent
@@ -42,6 +43,7 @@ from kohakuterrarium.llm.profiles.backend_registry import (
     ensure_unbound,
     load_creature_class,
 )
+from kohakuterrarium.llm.profiles.backends import check_profiles_readable
 from kohakuterrarium.llm.profiles.resolve import (
     get_default_model,
     profile_to_identifier,
@@ -49,6 +51,8 @@ from kohakuterrarium.llm.profiles.resolve import (
     unresolved_model,
 )
 from kohakuterrarium.terrarium.config import TerrariumConfig, load_terrarium_config
+from kohakuterrarium.terrarium.creature.config_notes import notes_of_team
+from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.utils.config_dir import to_run
 from kohakuterrarium.utils.logging import get_logger
 
@@ -68,6 +72,21 @@ class ValidationReport:
     tools: list[str] = field(default_factory=list)
     plugins: list[str] = field(default_factory=list)
     subagents: list[str] = field(default_factory=list)
+    warnings: list[str] = field(default_factory=list)
+
+
+@dataclass
+class TeamReport:
+    """Result of a successful :func:`terrarium` dry-run build.
+
+    ``warnings`` names what the recipe and the configs of its members say and KT
+    does not use.
+    """
+
+    name: str
+    config_path: str
+    creatures: list[ValidationReport] = field(default_factory=list)
+    channels: list[str] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
 
 
@@ -104,6 +123,7 @@ def llm(selector: str | None = None) -> str:
     if profile is None:
         if named := selector or get_default_model():
             raise unresolved_model(named)
+        check_profiles_readable()
         raise LLMNotConfiguredError(
             f"No model is connected yet — run: {to_run('kt setup')}"
         )
@@ -150,6 +170,39 @@ def creature(path: "str | Path", *, llm_binding: Any = None) -> ValidationReport
         output_module=NoneOutput(),
         strict=True,
     )
+    return _report_of(agent)
+
+
+async def terrarium(path: "str | Path", *, llm_binding: Any = None) -> TeamReport:
+    """Build but do not start the team of a recipe, wired as it would run.
+
+    Args:
+        path: Recipe file, its folder, or a package reference.
+        llm_binding: Optional provider, selector, or profile for every member.
+
+    Returns:
+        A :class:`TeamReport` with one :class:`ValidationReport` for each member.
+    """
+    recipe = load_terrarium_config(path)
+    async with Terrarium() as engine:
+        await engine.apply_recipe(
+            recipe, llm=llm_binding, start=False, session=False, io="headless"
+        )
+        members = engine.list_creatures()
+        for member in members:
+            _check_native_tool_support(member.agent.config, llm_binding)
+        return TeamReport(
+            name=recipe.name,
+            config_path=recipe.place,
+            creatures=[_report_of(member.agent) for member in members],
+            channels=[channel.name for channel in recipe.channels],
+            warnings=notes_of_team(members),
+        )
+
+
+def _report_of(agent: Agent) -> ValidationReport:
+    """What was built for ``agent``; raises for what would fail at its first turn."""
+    cfg = agent.config
     _check_credentials(agent.llm)
     if not isinstance(agent, ExternalCreature):
         with told_with(cfg.config_place):
@@ -164,8 +217,16 @@ def creature(path: "str | Path", *, llm_binding: Any = None) -> ValidationReport
         tools=sorted(agent.registry.list_tools()),
         plugins=plugin_names,
         subagents=sorted(agent.subagent_manager.list_subagents() or []),
-        warnings=agent.config_notes,
+        warnings=[*agent.config_notes, *_removed_tools(agent, cfg)],
     )
+
+
+def _removed_tools(agent: Agent, cfg: AgentConfig) -> list[str]:
+    """One line for each tool the config names that KT had once."""
+    gone = [tool.name for tool in cfg.tools if is_removed(tool)]
+    can_ask = agent.registry.get_tool("ask") is not None
+    hint = "" if can_ask else "; add `ask` if the creature should ask the user"
+    return [f"`{name}` no longer exists and is left out{hint}" for name in gone]
 
 
 def _check_native_tool_support(cfg: AgentConfig, llm_binding: Any) -> None:

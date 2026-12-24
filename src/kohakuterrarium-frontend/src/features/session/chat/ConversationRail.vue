@@ -1,7 +1,7 @@
 <template>
   <aside ref="panelEl" class="kt-v2-panel kt-v2-edge h-full shrink-0 flex flex-col border-r" :class="[collapsed ? 'w-12' : '', floating ? 'absolute left-0 top-0 z-40 max-w-full shadow-lg' : 'relative']" :style="collapsed ? null : { width: `${width}px` }" data-test="conversation-rail">
     <div v-if="!collapsed" class="kt-v2-grip -right-[5px]" :class="{ 'is-dragging': dragging }" data-test="conversation-rail-grip" @pointerdown="startDrag" />
-    <header class="h-10 shrink-0 flex items-center px-2" :class="collapsed ? 'justify-center' : 'justify-end'">
+    <header class="h-10 shrink-0 flex items-center" :class="collapsed ? 'justify-center' : 'justify-end pr-3'">
       <button class="w-7 h-7 rounded-md flex items-center justify-center text-warm-400 hover:text-warm-700 dark:hover:text-warm-200 hover:bg-warm-100 dark:hover:bg-warm-800" :title="collapsed ? t('rail.expand') : t('rail.collapse')" data-test="conversation-rail-toggle" @click="toggle">
         <span :class="collapsed ? 'i-carbon-side-panel-open' : 'i-carbon-side-panel-close'" />
       </button>

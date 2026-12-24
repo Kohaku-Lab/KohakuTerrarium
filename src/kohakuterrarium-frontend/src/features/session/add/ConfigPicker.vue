@@ -32,6 +32,7 @@ import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { configAPI } from "@/platform/api/api"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { useI18n } from "@/platform/i18n/i18n"
+import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
 
 /**
  * A filterable single-choice list of creature configs (`kind="creature"`) or
@@ -70,14 +71,14 @@ function openLibrary() {
 let request = 0
 async function load() {
   const id = ++request
-  rows.value = []
   error.value = ""
   if (props.siteRequired && !props.onNode) {
     loading.value = false
+    rows.value = []
     error.value = t("add.err.site")
     return
   }
-  loading.value = true
+  loading.value = !rows.value.length
   try {
     const data = props.kind === "terrarium" ? await configAPI.listTerrariums() : props.onNode ? await configAPI.listCreatures({ onNode: props.onNode }) : await configAPI.listCreatures()
     if (id === request) rows.value = Array.isArray(data) ? data : []
@@ -95,7 +96,14 @@ watch(
     if (row) emit("picked", row)
   },
 )
-watch(() => [props.kind, props.onNode, props.siteRequired], load)
+watch(
+  () => [props.kind, props.onNode, props.siteRequired],
+  () => {
+    rows.value = []
+    load()
+  },
+)
+useServerChanged(["packages"], load)
 onMounted(load)
 onBeforeUnmount(() => {
   request += 1

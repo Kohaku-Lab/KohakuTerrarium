@@ -90,7 +90,7 @@ export function createConversationMedia(files, t, scope, away) {
         (url) => ({ url, resourceId: url }),
         (error) => {
           const text = files.errorText(error)
-          throw Object.assign(new Error(text), { userText: text })
+          throw Object.assign(new Error(text), { userText: text, code: error.code })
         },
       )
     },

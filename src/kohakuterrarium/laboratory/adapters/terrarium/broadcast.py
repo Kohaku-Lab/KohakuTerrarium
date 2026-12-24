@@ -8,7 +8,7 @@ but are marked so the persistence hook does not broadcast them again.
 import asyncio
 import time
 from collections.abc import Collection, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from typing import Any
 
@@ -408,18 +408,46 @@ class TerrariumBroadcastAdapter(SubscribesOthers):
                 self._subs.pop((graph_id, channel), None)
 
     def _follow(self, peer: str, graph_id: str, channel: str, heard_in: str) -> None:
-        """Send what waits for ``heard_in`` to ``peer``, where it was resumed."""
-        listened = self._hearers.only_in(graph_id, channel, heard_in) | {
-            before
-            for (own, name, before), graphs in self._heard_in.items()
-            if (own, name) == (graph_id, channel) and graphs == {heard_in}
-        }
-        for before in listened - {peer}:
-            waiting = (before, graph_id, channel)
-            if self._held.has_waiting(waiting):
-                self._moved[waiting] = (peer, graph_id)
-                self._not_yet.discard(waiting)
-            self._unsubscribe(before, graph_id, channel)
+        """Send what waits for ``heard_in`` to ``peer``, where it was resumed.
+
+        Where other sessions of its machine before hear the channel, it waits for
+        them too.
+        """
+        heard = self._hearers.sessions(graph_id, channel)
+        for (own, name, node), graphs in self._heard_in.items():
+            if (own, name) == (graph_id, channel):
+                heard.setdefault(node, set()).update(graphs)
+        for before, sessions in heard.items():
+            if before == peer or heard_in not in sessions:
+                continue
+            waiting = self._waiting_for(before, graph_id, channel)
+            if sessions == {heard_in}:
+                for key in waiting:
+                    self._moved[key] = (peer, graph_id)
+                    self._not_yet.discard(key)
+                self._unsubscribe(before, graph_id, channel)
+                continue
+            self._hears_less(before, graph_id, channel, [heard_in])
+            for forward in [one for key in waiting for one in self._held.waiting(key)]:
+                copy = replace(forward, waited=True, doubted_at=None)
+                self._held.put((peer, graph_id, channel), copy)
+
+    def _waiting_for(self, peer: str, graph_id: str, channel: str) -> list[Key]:
+        """The keys of the messages that wait to go to ``peer`` by this graph id."""
+        return [
+            key
+            for key in self._held.targets()
+            if key[2] == channel and self._moved.get(key, key[:2]) == (peer, graph_id)
+        ]
+
+    def _hears_less(
+        self, peer: str, graph_id: str, channel: str, left: Collection[str]
+    ) -> None:
+        """Sessions of a peer do not hear a channel any more, others there do."""
+        self._hearers.leave(graph_id, channel, peer, left)
+        heard_in = self._heard_in.get((graph_id, channel, peer))
+        if heard_in is not None:
+            heard_in.difference_update(left)
 
     def _follow_own(self, peer: str, graph_id: str, channel: str) -> None:
         """Send what waits for ``peer`` by the id it knows this graph by from now on."""
@@ -584,10 +612,7 @@ class TerrariumBroadcastAdapter(SubscribesOthers):
             case "hears_less":
                 graph_id, channel = msg.body["graph_id"], msg.body["channel"]
                 left = msg.body["left"]
-                self._hearers.leave(graph_id, channel, msg.sender_node, left)
-                heard_in = self._heard_in.get((graph_id, channel, msg.sender_node))
-                if heard_in is not None:
-                    heard_in.difference_update(left)
+                self._hears_less(msg.sender_node, graph_id, channel, left)
                 return {"known": True}
             case "proxy_subscribe":
                 # The proxy must subscribe itself so the peer records the
@@ -627,8 +652,8 @@ class TerrariumBroadcastAdapter(SubscribesOthers):
 
     def _local_channels(
         self, sender_node: str, graph_id: str, channel: str
-    ) -> list[Any]:
-        """Return the local channels that subscribed to one peer graph's channel.
+    ) -> dict[str, Any]:
+        """The local channels that subscribed to one peer graph's, by their graph.
 
         A subscribed graph that merged or split is followed through its creatures.
         A subscription without a target counts only when one graph has the channel.
@@ -648,9 +673,11 @@ class TerrariumBroadcastAdapter(SubscribesOthers):
                 chosen.update(g for g in local if members & self._members(g))
             elif len(local) == 1:
                 chosen.update(local)
-        return [local[gid] for gid in sorted(chosen)]
+        return {gid: local[gid] for gid in sorted(chosen)}
 
-    def _listening(self, sender_node: str, graph_id: str, channel: str) -> list[Any]:
+    def _listening(
+        self, sender_node: str, graph_id: str, channel: str
+    ) -> dict[str, Any]:
         """As :meth:`_local_channels`, and why there are none."""
         channels = self._local_channels(sender_node, graph_id, channel)
         if channels:
@@ -665,15 +692,20 @@ class TerrariumBroadcastAdapter(SubscribesOthers):
         """Replay a peer's send through the local channels subscribed to it.
 
         Local listeners run normally; the injected marker prevents the
-        persistence callback from forwarding the message again.
+        persistence callback from forwarding the message again. One that comes again
+        goes only to the graphs that did not have it.
         """
         channel_name = body["channel"]
         message = body.get("message") or {}
         msg_id = message.get("message_id") or ""
-        key = (sender_node, body.get("graph_id", ""), channel_name, msg_id)
-        if msg_id and key in self._seen:
+        place = (sender_node, body.get("graph_id", ""), channel_name)
+        had = self._seen.had_by((*place, msg_id)) if msg_id else frozenset()
+        found = self._local_channels(*place) if had else self._listening(*place)
+        # A graph that merged or split since is known by its creatures.
+        known = {gid: {gid, *self._members(gid)} for gid in found}
+        channels = [found[gid] for gid, who in known.items() if had.isdisjoint(who)]
+        if not channels:
             return {"injected": True}
-        channels = self._listening(sender_node, body.get("graph_id", ""), channel_name)
         # Preserve the local message shape for listener filters. ChannelMessage
         # is not slotted, allowing the persistence hook's runtime marker.
         ts_raw = message.get("timestamp", "")
@@ -687,7 +719,7 @@ class TerrariumBroadcastAdapter(SubscribesOthers):
                 stamped = datetime.now()
         else:
             stamped = datetime.now()
-        with self._seen.taking(key):
+        with self._seen.taking((*place, msg_id), set().union(*known.values())):
             await self._send_into(channels, message, stamped)
         return {"injected": True}
 

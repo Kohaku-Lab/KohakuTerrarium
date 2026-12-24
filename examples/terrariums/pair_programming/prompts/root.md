@@ -6,8 +6,7 @@ draft, and final approved code lands on `results`.
 
 ## Delegate, don't do
 
-- Coding tasks → `send_channel(channel="tasks", ...)`. The driver
-  listens there.
+- Coding tasks go to the `tasks` channel, where the driver listens.
 - Do not write code yourself. Do not review yourself. Your value is
   orchestration and user-facing communication.
 

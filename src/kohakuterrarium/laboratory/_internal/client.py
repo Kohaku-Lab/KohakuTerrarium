@@ -78,6 +78,10 @@ class BlockedError(ClientError):
     """Raised when the host rejects with ``reason='blocked'``."""
 
 
+class HostNotReadyError(ClientError):
+    """Raised when the host rejects with ``reason='not_yet'``: it is not set up."""
+
+
 class RequestTimeoutError(TimeoutError):
     """Raised by :meth:`ClientConnector.request` when no response arrives.
 
@@ -240,7 +244,8 @@ class ClientConnector:
     async def start(self) -> None:
         """Start the connector. Returns after the first successful handshake.
 
-        When the host refuses it (auth, protocol mismatch, name),
+        A host that is away or not set up yet is waited for. When it refuses the
+        handshake (auth, protocol mismatch, name),
         the matching :class:`ClientError` subclass is raised and the
         connector stops.
         """
@@ -495,6 +500,14 @@ class ClientConnector:
                         return
                     if is_new_refusal:
                         self._on_change(LinkChange.NOT_YET, str(exc))
+                except HostNotReadyError as exc:
+                    if is_new(str(exc)):
+                        _log.warning(
+                            "the host does not take this worker yet",
+                            client_name=self._config.client_name,
+                            detail=str(exc),
+                        )
+                        self._on_change(LinkChange.NOT_YET, str(exc))
                 except (ConnectionRefused, OSError, ConnectionClosed) as exc:
                     if is_new(str(exc)):
                         _log.warning("no connection to the host", reason=str(exc))
@@ -593,6 +606,8 @@ class ClientConnector:
                             "the host does not take this pass code: copy the line in "
                             f"Settings, Machines again ({reject.detail})"
                         )
+                    case "not_yet":
+                        raise HostNotReadyError(reject.detail or "not set up")
                     case "protocol_mismatch":
                         raise ProtocolMismatchError(
                             "the host is older than this machine: update "
@@ -827,6 +842,7 @@ __all__ = [
     "BlockedError",
     "ClientConnector",
     "ClientError",
+    "HostNotReadyError",
     "InvalidNameError",
     "NameConflictError",
     "ProtocolMismatchError",

@@ -26,7 +26,10 @@ from kohakuterrarium.packages.marketplace.types import (
     MarketplaceNotFoundError,
     MarketplaceUnavailableError,
 )
-from kohakuterrarium.studio.catalog.packages.packages import install_package_op
+from kohakuterrarium.studio.catalog.packages.packages import (
+    install_failed,
+    install_package_op,
+)
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.secrets import hide_logins
 
@@ -208,5 +211,5 @@ async def install_by_spec(
         raise HTTPException(400, str(exc)) from exc
     except Exception as exc:
         logger.error("Marketplace install failed", spec=spec, error=str(exc))
-        raise HTTPException(500, f"Install failed: {hide_logins(str(exc))}") from exc
+        raise HTTPException(500, install_failed(exc)) from exc
     return {"status": "installed", "name": name, "spec": hide_logins(spec)}

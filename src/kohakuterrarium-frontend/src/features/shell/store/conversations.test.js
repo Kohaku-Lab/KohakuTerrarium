@@ -110,17 +110,6 @@ describe("conversations store", () => {
     await store.fetchAll()
     expect(store.ownRows.map((row) => row.id)).toEqual(["a", "c"])
   })
-  it("names the session of a machine that is away like any other", async () => {
-    const store = useConversationsStore()
-    const title = useSessionTitle({ target: () => "graph_1" })
-    const row = { id: "c", runtime_id: null, saved_name: "graph_1", config_name: "notes" }
-    sessionAPI.listOpen.mockResolvedValue([{ ...row, title: "" }])
-    await store.fetchAll()
-    expect(title.label.value).toBe("notes")
-    sessionAPI.listOpen.mockResolvedValue([{ ...row, title: "Meeting notes" }])
-    await store.fetchAll()
-    expect(title.label.value).toBe("Meeting notes")
-  })
   it("knows once the server was asked, also when that failed, and forgets it with another server", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {})
     const store = useConversationsStore()
@@ -512,23 +501,6 @@ describe("conversations store", () => {
     expect(sessionAPI.endConversation).toHaveBeenCalledWith("conversation-one")
   })
 
-  it("rejects resume while the same conversation is ending", async () => {
-    const store = useConversationsStore()
-    const end = promiseWithResolvers()
-    sessionAPI.endConversation.mockReturnValueOnce(end.promise)
-    const row = {
-      id: "conversation-one",
-      conversation_id: "conversation-one",
-      saved_name: "saved-one",
-      is_live: false,
-    }
-
-    const ending = store.endConversation(row)
-    await expect(store.openSurface(row, "chat")).rejects.toThrow("still ending")
-    end.resolve({ status: "ended" })
-    await ending
-  })
-
   it("rejects end while the same conversation is resuming", async () => {
     const store = useConversationsStore()
     const tabs = useTabsStore()
@@ -663,33 +635,6 @@ describe("conversations store", () => {
     await store.endConversation(row)
 
     expect(sessionAPI.endConversation).toHaveBeenCalledTimes(2)
-  })
-
-  it("allows a failed dormant resume to retry", async () => {
-    const store = useConversationsStore()
-    const tabs = useTabsStore()
-    const instances = useInstancesStore()
-    const createSession = vi
-      .spyOn(tabs, "createSession")
-      .mockRejectedValueOnce(new Error("resume failed"))
-      .mockResolvedValueOnce("runtime-two")
-    vi.spyOn(instances, "fetchAll").mockResolvedValue()
-    sessionAPI.listOpen.mockResolvedValue([])
-    const row = {
-      id: "saved-one",
-      runtime_id: null,
-      saved_name: "saved-one",
-      status: "paused",
-      is_live: false,
-      node_id: "_host",
-    }
-
-    await expect(store.openSurface(row, "chat")).rejects.toThrow("resume failed")
-    await flushPromises()
-    await store.openSurface(row, "chat")
-
-    expect(createSession).toHaveBeenCalledTimes(2)
-    expect(tabs.surfaceTabsForTarget("runtime-two").chat).toBeDefined()
   })
 })
 

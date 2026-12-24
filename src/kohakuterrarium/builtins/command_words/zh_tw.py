@@ -562,6 +562,10 @@ WORDS = {
     "/computer [list] shows the desktops that are kept, /computer reset starts this creature's desktop over, /computer delete <id> removes one": (
         "/computer [list] 列出保留的桌面，/computer reset 讓這個生物的桌面重新開始，/computer delete <id> 刪除一個"
     ),
+    (
+        "This desktop is yours and is not started over; sign it out in "
+        "Settings > Computer and browser."
+    ): ("這個桌面是你的，不會重新開始；要結束它，請到設定的「電腦和瀏覽器」裡登出。"),
     "The next use starts a new desktop.": "下次使用會開始新的桌面。",
     "No desktop is kept.": "沒有保留的桌面。",
     "There is no desktop {name!r}.": "沒有 {name!r} 這個桌面。",
@@ -582,5 +586,6 @@ WORDS = {
     "The service of {service} does not answer {who}.": "{service} 的服務沒有回應 {who}。",
     "Trying again at {time} ({nth} of {of}).": "{time} 再試一次（第 {nth} 次，共 {of} 次）。",
     "Trying again at {time} (try {nth}).": "{time} 再試一次（第 {nth} 次）。",
+    "The conversation could not be compacted; it is unchanged": "對話無法壓縮，內容沒有變動",
     "The service answers again at {time}.": "服務會在 {time} 恢復。",
 }

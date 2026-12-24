@@ -144,6 +144,17 @@ be downloaded as it is (**Download the file**) and deleted. When its newest chan
 still in a `-wal` file beside it, the download is a zip archive of both; keep the two
 together. KohakuTerrarium removes no damaged session by itself.
 
+### When this computer says no
+
+A full disk, a file held by an antivirus or a sync program such as OneDrive, a read-only folder or a drive that is not there: KT names the file and the reason, on the page, in ktui and in the terminal.
+
+- **While a session runs**: a line in the chat says that it could not be saved. KT keeps what is said in memory, tries again by itself, and takes the line away once everything is in the file. Closing the session or KT before that loses the latest messages.
+- **A setting**: the old file stays as it is. Save again once the file can be written.
+- **A new session**: it does not start when its file cannot be made. Free the folder, or choose another one with `KT_SESSION_DIR`.
+- **The working folder is gone**: a line in the chat says so before the answer. The creature goes on; its commands fail until the folder is back or you choose another.
+- **The computer slept**: the turn goes on after it wakes. A command whose time limit ran out meanwhile tells the creature that the computer slept.
+- **`kt run --task`** prints these lines on stderr, beside the answer.
+
 ### Older session formats
 
 Opening a session of an older format to continue it writes a new file beside it,
@@ -465,9 +476,10 @@ The search covers all saved sessions, not only the ones on the screen.
 
 ## Projects
 
-A project is a working folder. The Sessions history page groups saved and
-running sessions by project, so the history of one repository is in one
-place:
+A project is a working folder. The sidebar lists them under **Projects**, each with its
+running and saved sessions, so the history of one repository is in one place. **History**
+lists all sessions, the last used first; **Group by project** sorts them by project, and
+its filter shows one project only.
 
 - Every distinct session folder (`pwd`) is a **found** project. Nothing is
   stored for it. A session in a subfolder of a known project folder belongs
@@ -477,6 +489,12 @@ place:
   `users/<id>/projects.json`, when multi-user auth is on).
 - **Forget** removes only the saved record. The sessions stay, and a folder
   that still has sessions shows again as a found project.
+- **Order:** pinned projects first, then those used last. Drag a project to put it where
+  you want it; a new one then comes first. The sessions of a project are dragged the same way.
+- **Move a session to another project** by dragging it there: its creatures work in that
+  folder from then on. A running one moves when its turn has ended. Not possible for
+  sessions on other machines, with [external creatures](external-creatures.md), with
+  creatures in different folders, or with a sandbox that locks the folder.
 - Sessions with no folder (older sessions, terrariums whose creatures use
   different folders) are listed as **unassigned**.
 

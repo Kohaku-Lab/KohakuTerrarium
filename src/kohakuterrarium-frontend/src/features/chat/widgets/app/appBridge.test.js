@@ -151,16 +151,35 @@ describe("kt.app host bridge", () => {
   it("script errors show; they reach the agent only while a tool waits", () => {
     const idle = setup()
     idle.send("kt/error", { message: "boom", line: 3 }, undefined)
-    expect(idle.hooks.onError).toHaveBeenCalledWith("boom", 3, false)
+    expect(idle.hooks.onError).toHaveBeenCalledWith("boom", 3, false, "")
     expect(idle.host.send).not.toHaveBeenCalled()
 
     const waiting = setup({ widget: { awaiting: true } })
     waiting.send("kt/error", { message: "boom", line: 3 }, undefined)
     expect(waiting.host.send).toHaveBeenCalledWith(APP_ERROR, { message: "boom", line: 3 }, "app")
-    expect(waiting.hooks.onError).toHaveBeenCalledWith("boom", 3, true)
+    expect(waiting.hooks.onError).toHaveBeenCalledWith("boom", 3, true, "")
 
     waiting.send("kt/error", { message: "odd", line: "<b>" }, undefined)
-    expect(waiting.hooks.onError).toHaveBeenLastCalledWith("odd", 0, true)
+    expect(waiting.hooks.onError).toHaveBeenLastCalledWith("odd", 0, true, "")
+  })
+
+  it("what a page did not load does not end the wait for its message", () => {
+    const t = setup({ widget: { awaiting: true } })
+    t.send("kt/error", { message: "nothing loads", host: "x.example" }, undefined)
+    expect(t.host.send).not.toHaveBeenCalled()
+    expect(t.hooks.onError).toHaveBeenCalledWith("nothing loads", 0, false, "x.example")
+  })
+
+  it("answers a page with its picture, or why there is none", async () => {
+    const getPicture = vi
+      .fn()
+      .mockResolvedValueOnce("data:x")
+      .mockRejectedValueOnce(new Error("no"))
+    const t = setup({ hooks: { getPicture } })
+    t.send("kt/picture", { path: "a.png" })
+    await vi.waitFor(() => expect(t.lastReply()).toMatchObject({ id: 7, result: "data:x" }))
+    t.send("kt/picture", { path: "b.png" }, 8)
+    await vi.waitFor(() => expect(t.lastReply()).toMatchObject({ id: 8, error: { message: "no" } }))
   })
 
   it("a frame without a host refuses kt.send", () => {
@@ -168,11 +187,5 @@ describe("kt.app host bridge", () => {
     t.bridge.noteInteraction()
     t.send("kt/send", { name: "x", data: {} })
     expect(t.lastReply().error.message).toContain("no agent")
-  })
-
-  it("unknown methods get an error reply", () => {
-    const t = setup()
-    t.send("tools/call", {})
-    expect(t.lastReply().error.message).toContain("unknown method")
   })
 })

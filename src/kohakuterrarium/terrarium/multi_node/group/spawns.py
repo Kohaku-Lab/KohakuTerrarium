@@ -117,11 +117,16 @@ class HostSpawns:
         folder: str,
         files: WireFiles,
     ) -> dict[str, Any]:
-        """Pass on files of a config folder that a spawn names afterwards."""
+        """Pass on files of a config folder that a spawn names afterwards.
+
+        What a creature there wrote into the folder stays.
+        """
         await self._group._joined(machine, creature_id)
         try:
             await self._require_machine(to)
-            root = await push_bundle(self._group.service.host, to, folder, files)
+            root = await push_bundle(
+                self._group.service.host, to, folder, files, keep_changed=True
+            )
         except SpawnRefused as exc:
             return {"refused": str(exc)}
         except ServiceNotAvailableError:

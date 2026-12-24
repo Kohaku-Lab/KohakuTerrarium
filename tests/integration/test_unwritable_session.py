@@ -59,7 +59,7 @@ def _locked(path):
     pipes = {"stdin": subprocess.PIPE, "stdout": subprocess.PIPE}
     with subprocess.Popen(command, **pipes) as other:
         assert other.stdout.readline().strip() == b"held"
-        yield "locked"
+        yield "Another program is using"
 
 
 @contextmanager
@@ -152,7 +152,9 @@ async def test_what_is_said_while_the_file_cannot_be_written_is_kept(
             assert _on_disk(path) == whole[: 2 * len(earlier)]
         # Nobody says anything more, and then the process is killed.
         await wait_until(lambda: _on_disk(path) == whole, what="the rows on disk")
-        assert why in (await _notes(frames))[0]["error"]
+        [told] = await _notes(frames)
+        assert why in told["error"] and path in told["error"]
+        assert told["error"] not in told["said"].values()
         page = await service.chat_history_page(creature.creature_id)
         assert page["saving"] and _said(page["events"]) == whole
         assert _unsaved(page["events"]) == []

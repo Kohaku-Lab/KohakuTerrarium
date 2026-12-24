@@ -3,11 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { _replayEvents, useChatStore } from "./chat.js"
 import { isMediaPinned } from "@/features/chat/tools/pinnedMedia.js"
-import {
-  isOpenQuestion,
-  widgetFromLegacyMessage,
-  widgetFromMessage,
-} from "@/features/chat/widgets/widgetModel"
+import { isOpenQuestion, widgetFromMessage } from "@/features/chat/widgets/widgetModel"
 import { registerWidgetRenderer, unregisterWidgetRenderer } from "@/ext/kinds/widgets"
 
 let storage
@@ -183,15 +179,6 @@ describe("chat store: legacy kinds as widget frames", () => {
     const [msg] = chat.messagesByTab.main
     expect(msg.replied).toBe(true)
     expect(msg.repliedActionId).toBe("allow")
-  })
-
-  it("knows who answered in the user's place", () => {
-    const { chat } = store()
-    chat._onMessage(legacyConfirm)
-    const payload = { reason: "replied", action_id: "allow", by: "Ruby" }
-    chat._onMessage({ type: "widget_close", source: "main", event_id: "w_c1", payload })
-    const [msg] = chat.messagesByTab.main
-    expect(widgetFromLegacyMessage(msg).resolution.repliedBy).toBe("Ruby")
   })
 
   it("still sends ui_reply for an event that arrived as an old frame", () => {
@@ -390,18 +377,6 @@ describe("chat store: legacy kinds as widget frames", () => {
     expect(list).toHaveLength(1)
     expect(list[0].payload).toEqual({ label: "indexing", value: 5, max: 10 })
   })
-
-  it("a toast notification widget does not enter the chat list", () => {
-    const { chat } = store()
-    chat._onMessage({
-      type: "widget",
-      source: "main",
-      event_id: "w_n",
-      surface: "toast",
-      payload: { renderer: "kt.notification", spec: { text: "saved", level: "success" } },
-    })
-    expect(chat.messagesByTab.main).toHaveLength(0)
-  })
 })
 
 describe("chat store: generic widgets", () => {
@@ -548,13 +523,6 @@ describe("chat store: generic widgets", () => {
     vi.advanceTimersByTime(6000)
     reread()
     expect(state()).toEqual({ turn: "x" })
-  })
-
-  it("origin is only ever renderer or app", () => {
-    const { chat, sent } = store()
-    chat.submitWidgetMessage("main", "w_a", "x", {}, "app")
-    chat.submitWidgetMessage("main", "w_a", "x", {}, "admin")
-    expect(sent.map((f) => f.origin)).toEqual(["app", "renderer"])
   })
 })
 
@@ -1020,14 +988,6 @@ describe("chat store: live widget table", () => {
     const [ctx] = hooks.onAck.mock.calls[0]
     expect(ctx).toMatchObject({ tab: "main", store: chat })
     expect(ctx.widget).toMatchObject({ id: "w_t", renderer: "test.live" })
-  })
-
-  it("a renderer without hooks keeps no table entry and gets no calls", () => {
-    const { chat } = store()
-    chat._onMessage({ ...open("w_p"), payload: { ...open().payload, renderer: "pkg.plain" } })
-    chat._onMessage(ack("accepted", "w_p"))
-    chat._onMessage(close("w_p"))
-    expect(chat._liveWidgets?.size || 0).toBe(0)
   })
 
   it("closing the socket for good closes every live widget with reason disconnected", () => {

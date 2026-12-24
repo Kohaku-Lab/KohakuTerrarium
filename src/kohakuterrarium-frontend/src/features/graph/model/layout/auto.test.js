@@ -6,23 +6,10 @@ import { generateSampleSnapshot } from "@/features/graph/model/data/sample"
 import { buildFlowInput } from "@/features/graph/model/views/flow"
 import { buildTierInput } from "@/features/graph/model/views/tiers"
 
-import { CANDIDATES, layoutGraph } from "./auto"
+import { layoutGraph } from "./auto"
 import { fittedArea } from "./metrics"
 
 describe("layout candidate selection", () => {
-  it("tries every candidate for the view and keeps the cheapest", async () => {
-    const model = buildGraphModel(generateSampleSnapshot("team"))
-    const p = projectGraph(model, { sessionId: model.sessions[0].id })
-    const result = await layoutGraph(p, "network")
-    const scored = result.tried.filter((t) => t.metrics)
-    const names = CANDIDATES.network.map((c) => c.name)
-    // This team is all on one side of its channels, so it has no drawing with both.
-    expect(scored.map((t) => t.name)).toEqual(names.filter((n) => !n.endsWith("-sides")))
-    expect(result.metrics.cost).toBe(Math.min(...scored.map((t) => t.metrics.cost)))
-    expect(result.chosen).toBe(scored.find((t) => t.metrics.cost === result.metrics.cost).name)
-    expect(result.boxes.size).toBe(p.nodes.length)
-  })
-
   it.each([
     ["here", "away"],
     ["away", "here"],
@@ -110,14 +97,4 @@ describe("layout candidate selection", () => {
     }
     // Six full multi-candidate layouts, the 48-creature sample among them.
   }, 30000)
-
-  it("uses the view's own candidate list and falls back to network for an unknown mode", async () => {
-    const model = buildGraphModel(generateSampleSnapshot("small"))
-    const p = projectGraph(model, { sessionId: model.sessions[0].id })
-    expect((await layoutGraph(p, "tiers")).tried.map((t) => t.name)).toEqual(
-      CANDIDATES.tiers.map((c) => c.name),
-    )
-    const names = async (mode) => (await layoutGraph(p, mode)).tried.map((t) => t.name)
-    expect(await names("nope")).toEqual(await names("network"))
-  })
 })

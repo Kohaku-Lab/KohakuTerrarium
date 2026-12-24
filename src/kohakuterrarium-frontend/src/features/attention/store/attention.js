@@ -1,5 +1,3 @@
-import { computed } from "vue"
-
 const snapshots = new Map()
 const workPeriods = new Map()
 const listeners = new Set()
@@ -18,7 +16,41 @@ export function createAttentionState() {
     processing: false,
     seen: new Set(),
     pending: new Set(),
+    // Questions of `ask` whose creature goes on without the answer.
+    asked: new Set(),
   }
+}
+
+/** The question of the tool `ask` that ``event`` puts, or null. */
+function questionOf(event) {
+  const spec = event.payload?.spec ?? event.spec ?? event.payload
+  return spec?.question_id ? spec : null
+}
+
+/** ``state`` with the question ``id`` open, waited for or not. */
+function withOpen(state, id, waits) {
+  const [pending, asked] = [new Set(state.pending), new Set(state.asked)]
+  pending.delete(id)
+  asked.delete(id)
+  ;(waits ? pending : asked).add(id)
+  return { ...state, seen: new Set([...state.seen, id]), pending, asked }
+}
+
+/**
+ * ``state`` with the open questions of `ask` as the server names them (`{id, payload}` each).
+ * One that a fork inherited counts where it was asked, unless somebody stands still for it.
+ */
+export function adoptQuestions(state, questions) {
+  const others = [...state.pending].filter((id) => !/^q_[0-9a-f]{6}-\d+$/.test(id))
+  const cleared = { ...state, pending: new Set(others), asked: new Set() }
+  const own = questions.filter(({ payload }) => !payload.inherited || payload.wait !== false)
+  return own.reduce((now, { id, payload }) => withOpen(now, id, payload.wait !== false), cleared)
+}
+
+/** Whether ``event`` says that nobody stands still any more for a question that stays open. */
+function leavesOpen(event) {
+  if (event.type === "widget_update") return event.patch?.left_open === true
+  return event.type === "widget" && !!event.update_target && event.payload?.left_open === true
 }
 
 /** Whether ``event`` reports a turn that failed. */
@@ -65,8 +97,14 @@ function closesAttention(event) {
 export function reduceAttention(state, event) {
   if (event?.type === "activity") event = { ...event, type: event.activity_type }
   if (!event || event.replay) return state
+  if (leavesOpen(event)) {
+    const id = event.widget_id ?? event.update_target
+    return state.pending.has(id) ? withOpen(state, id, false) : state
+  }
   if (event.history) {
     const eventId = attentionEventId(event)
+    if (opensAttention(event) && questionOf(event)?.wait === false && eventId)
+      return state.seen.has(eventId) ? state : withOpen(state, eventId, false)
     if (opensAttention(event) && eventId && !state.seen.has(eventId)) {
       return {
         ...state,
@@ -75,15 +113,24 @@ export function reduceAttention(state, event) {
       }
     }
     if (eventId && closesAttention(event)) {
-      const pending = new Set(state.pending)
+      const [pending, asked] = [new Set(state.pending), new Set(state.asked)]
       pending.delete(eventId)
-      return { ...state, pending }
+      asked.delete(eventId)
+      return { ...state, pending, asked }
     }
     return state
   }
-  const next = { ...state, seen: new Set(state.seen), pending: new Set(state.pending) }
+  const next = {
+    ...state,
+    seen: new Set(state.seen),
+    pending: new Set(state.pending),
+    asked: new Set(state.asked),
+  }
   if (opensAttention(event)) {
     const eventId = attentionEventId(event)
+    const question = questionOf(event)
+    // Of questions the same one can be open again, after its answer was taken back.
+    if (question && eventId) return withOpen(state, eventId, question.wait !== false)
     if (eventId && !next.seen.has(eventId)) {
       next.seen.add(eventId)
       next.pending.add(eventId)
@@ -127,7 +174,10 @@ export function reduceAttention(state, event) {
 
   if (closesAttention(event)) {
     const eventId = attentionEventId(event)
-    if (eventId) next.pending.delete(eventId)
+    if (eventId) {
+      next.pending.delete(eventId)
+      next.asked.delete(eventId)
+    }
   }
   return next
 }
@@ -156,7 +206,8 @@ export function reduceAttentionEdge(state, event, target = {}) {
 
   const eventId = attentionEventId(event)
   let kind = null
-  if (next.pending.size > state.pending.size && eventId && !state.pending.has(eventId)) {
+  const waits = (one) => one.pending.has(eventId) || one.asked?.has(eventId)
+  if (eventId && waits(next) && !waits(state)) {
     kind = "waiting-input"
   } else if (next.completed > state.completed) {
     kind = "completed"
@@ -208,6 +259,7 @@ export function restoreAttentionFromHistory(events, current = createAttentionSta
     ...current,
     seen: new Set([...current.seen, ...rebuilt.seen]),
     pending: rebuilt.pending,
+    asked: rebuilt.asked,
   }
 }
 
@@ -308,6 +360,18 @@ export function attentionOverview() {
   return overview
 }
 
+/** The conversations with a question that is open, whether or not someone waits: `[{ scope, tab, pending, asked }]`. */
+export function askingTargets() {
+  return [...snapshots.values()]
+    .map(({ scope, tab, state }) => ({
+      scope,
+      tab,
+      pending: state?.pending?.size ?? 0,
+      asked: state?.asked?.size ?? 0,
+    }))
+    .filter(({ pending, asked }) => pending || asked)
+}
+
 /** The scopes with something waiting for the user: `[{ scope, tab, pending }]`, in registration order. */
 export function waitingAttentionTargets() {
   const targets = []
@@ -355,9 +419,6 @@ export function markAttentionRead(state) {
     errors: 0,
     seen: new Set(state.seen),
     pending: new Set(state.pending),
+    asked: new Set(state.asked),
   }
-}
-
-export function useAttentionRegistry() {
-  return computed(totalAttention)
 }

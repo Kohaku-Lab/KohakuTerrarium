@@ -61,7 +61,7 @@ def groups(
 
 
 def waiting(shell: "KtuiShell") -> list[Entry]:
-    """Approvals and questions, the oldest first."""
+    """Approvals and questions, those that somebody stands still for first."""
     now = time.monotonic()
     return [
         Entry(
@@ -69,18 +69,19 @@ def waiting(shell: "KtuiShell") -> list[Entry]:
             about=p.title,
             kind=clock(now - p.created),
             action=f"ask:{p.id}",
-            icon="!",
-            tone="attention",
+            icon="!" if p.waits else "?",
+            tone="attention" if p.waits else "accent",
         )
         for p in shell.interactions.items
     ]
 
 
-def running(shell: "KtuiShell") -> list[Entry]:
-    """Tool calls and sub-agents at work, the oldest first."""
-    now = time.monotonic()
+def running(shell: "KtuiShell", of: str = "") -> list[Entry]:
+    """Tool calls and sub-agents at work, the oldest first (``of``: only one creature's)."""
     found = []
     for cid, entry in shell.entries.items():
+        if of and cid != of:
+            continue
         for job in entry.view.jobs.values():
             if job.asks:
                 continue
@@ -88,7 +89,7 @@ def running(shell: "KtuiShell") -> list[Entry]:
             made = Entry(
                 name=job.name,
                 about=one_line(job.where if job.waiting_for else job.detail, 120),
-                kind=clock(now - job.started),
+                kind=clock(job.so_far()),
                 action=f"{'trace' if agent else 'job'}:{cid}:{job.job_id}",
                 icon="◆" if agent else "⚙",
                 tone="running",

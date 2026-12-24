@@ -25,15 +25,15 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref } from "vue"
+import { computed, ref } from "vue"
 
 import AppSheet from "@/design/sheet/AppSheet.vue"
 import { whenLabel } from "@/features/history/list/historyRows"
 import { lastUsed } from "@/features/lab/model/lastProjects"
 import LabCap from "@/features/lab/touch/LabCap.vue"
-import RailProjects from "@/features/shell/rail/RailProjects.vue"
 import { newHereBlocker } from "@/features/shell/rail/projectMenu"
 import { isRemoteProject, useProjectsStore } from "@/features/shell/store/projects"
+import { RailProjects } from "@/features/shell/touch/lazyParts"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /**
@@ -57,9 +57,6 @@ function about(p) {
   const node = isRemoteProject(p) ? p.node : ""
   return [node, running, all, running ? "" : whenLabel(p.last_active, t)].filter(Boolean).join(" · ")
 }
-
-onMounted(() => projects.startPolling())
-onBeforeUnmount(() => projects.stopPolling())
 </script>
 
 <style scoped>

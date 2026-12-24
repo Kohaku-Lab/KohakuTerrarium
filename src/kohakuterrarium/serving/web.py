@@ -183,8 +183,8 @@ def start_uvicorn_with_port_fallback(
         )
         thread.start()
 
-        deadline = time.time() + startup_timeout
-        while time.time() < deadline:
+        deadline = time.monotonic() + startup_timeout
+        while time.monotonic() < deadline:
             if server.started:
                 actual_port = port
                 try:
@@ -458,6 +458,7 @@ def run_web_server(
     # The requested port names this server even if the bound port drifts.
     run_state.SERVER_KEY = f"port:{port}"
     # Probe forward so direct web serving can tolerate a busy requested port.
+    asked = port
     try:
         port = find_free_port(start=port, host=host)
     except RuntimeError as e:
@@ -465,6 +466,10 @@ def run_web_server(
         sys.exit(1)
 
     url, *notes = server_address_lines(app, host, port)
+    if port != asked:
+        notes.append(
+            f"Port {asked} is used by another program, so KT took port {port}."
+        )
 
     if dev:
         print(f"API-only mode on {url}")
@@ -473,12 +478,12 @@ def run_web_server(
             "npm run dev --prefix src/kohakuterrarium-frontend"
         )
     else:
-        print(f"KohakuTerrarium web UI: {url}")
+        print(f"KohakuTerrarium web UI: {url}", flush=True)
 
     join_lines = worker_join_lines(app)
     # The output of a background server is a log, which holds no secrets.
     for note in notes + join_lines if in_terminal or not state_path else notes:
-        print(f"  {note}")
+        print(f"  {note}", flush=True)
 
     mark_startup("web_server_run", surface="web", host=host, port=port)
     _forget_once_made(app, state_path, notes + join_lines)

@@ -259,11 +259,27 @@ def _transport_error(
     return err
 
 
+# What a missing command of an MCP server is a part of.
+_NODE = "Node.js, https://nodejs.org"
+_UV = "uv, https://docs.astral.sh/uv"
+_PART_OF = {
+    "npx": _NODE,
+    "npm": _NODE,
+    "node": _NODE,
+    "uvx": _UV,
+    "uv": _UV,
+    "docker": "Docker, https://docs.docker.com",
+}
+
+
 def _stdio_error(config: Any, exc: BaseException) -> MCPConnectionError | None:
     name = config.name
     if isinstance(exc, FileNotFoundError):
+        owner = _PART_OF.get(str(config.command).lower().removesuffix(".cmd"))
+        part = f" ({owner})" if owner else ""
         err: MCPConnectionError = MCPCommandNotFoundError(
-            f"MCP server {name}: command not found: {config.command}", server=name
+            f"MCP server {name}: command not found: {config.command}{part}",
+            server=name,
         )
     elif isinstance(exc, PermissionError):
         err = MCPConnectionError(

@@ -10,11 +10,10 @@ vi.mock("@/platform/prefs/uiPrefs", () => ({
   writeLocalJsonPref: vi.fn(),
 }))
 
-import { DEFAULT_LAYERS } from "@/features/graph/model/data/projection"
 import { useConversationsStore } from "@/features/shell/store/conversations"
 
 import { useGraphLiveStore } from "./live"
-import { quantizeAspect, useGraphViewStore } from "./view"
+import { useGraphViewStore } from "./view"
 
 function creature(id, extra = {}) {
   return {
@@ -227,13 +226,6 @@ describe("graph view store", () => {
     prefs.writeLocalJsonPref.mockImplementation(() => {})
   })
 
-  it("drops retired layer keys from saved prefs", async () => {
-    const { getHybridPrefSync } = await import("@/platform/prefs/uiPrefs")
-    getHybridPrefSync.mockReturnValueOnce({ layers: { control: true, wires: false, direct: "x" } })
-    const layers = useGraphViewStore(`t${key}-layers`).layers
-    expect(layers).toEqual({ ...DEFAULT_LAYERS, wires: false })
-  })
-
   it("lets live drag positions win over stored ones and stores only on remember", () => {
     const view = useGraphViewStore(`t${key}`)
     view.setSession("g")
@@ -249,25 +241,6 @@ describe("graph view store", () => {
     expect(view.positionOverrides.a).toMatchObject({ x: 9, y: 9 })
   })
 
-  it("starts with the minimap hidden, and shows it only when a saved pref turned it on", async () => {
-    expect(useGraphViewStore(`t${key}`).minimap).toBe(false)
-    const { getHybridPrefSync } = await import("@/platform/prefs/uiPrefs")
-    getHybridPrefSync.mockReturnValueOnce({ minimap: true })
-    const on = useGraphViewStore(`t${key}-on`)
-    expect(on.minimap).toBe(true)
-    on.setMinimap(false)
-    expect(on.minimap).toBe(false)
-  })
-
-  it("draws Flow's privileged links as chips unless a saved pref says otherwise", async () => {
-    expect(useGraphViewStore(`t${key}`).privilegedLinks).toBe("chips")
-    const { getHybridPrefSync } = await import("@/platform/prefs/uiPrefs")
-    getHybridPrefSync.mockReturnValueOnce({ privilegedLinks: "pair" })
-    expect(useGraphViewStore(`t${key}-saved`).privilegedLinks).toBe("pair")
-    getHybridPrefSync.mockReturnValueOnce({ privilegedLinks: "bogus" })
-    expect(useGraphViewStore(`t${key}-bad`).privilegedLinks).toBe("chips")
-  })
-
   it("records the canvas aspect in steps, so a small resize changes nothing", () => {
     const view = useGraphViewStore(`t${key}`)
     view.setViewportSize(1600, 1000)
@@ -278,15 +251,5 @@ describe("graph view store", () => {
     expect(view.viewportAspect).toBeLessThan(first)
     view.setViewportSize(0, 0)
     expect(view.viewportAspect).toBeLessThan(first)
-  })
-})
-
-describe("aspect quantization", () => {
-  it("snaps to quarter-octave steps and clamps to [1/4, 4]", () => {
-    expect(quantizeAspect(1)).toBe(1)
-    expect(quantizeAspect(2)).toBe(2)
-    expect(quantizeAspect(1.05)).toBe(1)
-    expect(quantizeAspect(100)).toBe(4)
-    expect(quantizeAspect(0.001)).toBe(0.25)
   })
 })

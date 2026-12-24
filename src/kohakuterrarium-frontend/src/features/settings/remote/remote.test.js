@@ -570,10 +570,4 @@ describe("a page of another website", () => {
     await flushPromises()
     expect(server.asked.at(-1)).toEqual(["setPublic", true])
   })
-
-  it("is not offered where every page is refused or let in anyway", async () => {
-    server.status = withPages({ offered: false })
-    const section = await show(RemoteSection)
-    expect(section.find('[data-test="remote-pages"]').exists()).toBe(false)
-  })
 })

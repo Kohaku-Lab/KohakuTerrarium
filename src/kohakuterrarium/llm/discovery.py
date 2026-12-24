@@ -12,7 +12,10 @@ from kohakuterrarium.llm.catalog_endpoints import (
     looks_like_bearer_endpoint,
 )
 from kohakuterrarium.errors import LLMNotConfiguredError
-from kohakuterrarium.llm.codex.auth import valid_subscription_tokens
+from kohakuterrarium.llm.codex.auth import (
+    LoginServiceError,
+    valid_subscription_tokens,
+)
 from kohakuterrarium.llm.codex.claims import account_id_from_id_token
 from kohakuterrarium.llm.codex.effort import CODEX_CLIENT_MODES
 from kohakuterrarium.llm.codex.image.budget import CODEX_BASE_URL
@@ -33,8 +36,10 @@ from kohakuterrarium.llm.profiles.backend_registry import (
     package_backend,
 )
 from kohakuterrarium.llm.profiles.types import LLMBackend
-from kohakuterrarium.utils.deferred import deferred_module
+from kohakuterrarium.utils.deferred import deferred, deferred_module
 from kohakuterrarium.utils.env_interp import interpolate_env_vars
+
+stated_refusal = deferred("kohakuterrarium.llm.recovery.refusal:stated_refusal")
 
 httpx = deferred_module("httpx")
 
@@ -482,6 +487,8 @@ async def _catalog_connection(backend, kind, base_url):
             tokens = await valid_subscription_tokens()
         except LLMNotConfiguredError as exc:
             raise ModelDiscoveryError(str(exc), 409) from None
+        except LoginServiceError as exc:
+            raise ModelDiscoveryError(str(exc), 503) from exc
         headers["Authorization"] = f"Bearer {tokens.access_token}"
         account = tokens.account_id or account_id_from_id_token(tokens.id_token)
         if account:
@@ -657,10 +664,12 @@ async def discover_models(
         try:
             cls = await asyncio.to_thread(load_backend_class, backend.backend_type)
             models = await cls.discover_models(backend)
-        except Exception:
-            raise ModelDiscoveryError(
-                "The package could not read its model list."
-            ) from None
+        except Exception as exc:
+            said = "The package could not read its model list."
+            # Only an error that states what it is has a text meant for the user.
+            if stated_refusal(exc):
+                said = f"{said} {exc}"
+            raise ModelDiscoveryError(said) from None
         if not isinstance(models, list) or not all(
             isinstance(model, DiscoveredModel)
             and isinstance(model.id, str)

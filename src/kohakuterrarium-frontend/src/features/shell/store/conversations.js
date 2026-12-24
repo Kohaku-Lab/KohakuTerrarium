@@ -429,6 +429,7 @@ function mapConversation(data, hostScope) {
     turn: data.turn || null,
     waiting: data.waiting || [],
     asks: data.asks || [],
+    questions: data.questions || [],
     pwd_change_pending: Boolean(data.pwd_change_pending),
     pwd_change_error: data.pwd_change_error || null,
     _receivedAt: Date.now(),

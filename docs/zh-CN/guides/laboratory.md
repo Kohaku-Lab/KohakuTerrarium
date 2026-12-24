@@ -35,9 +35,9 @@ Laboratory 层让一个 **主机**（host）进程协调跑在远端 **工作节
 
 - 你希望生物跑在和 UI 不同的机器上（GPU 服务器、沙箱 VM、云
   节点）。
-- 你需要每只生物拥有 **自己的** OAuth 登录（Codex、ChatGPT 订
-  阅）。OAuth 是进程绑定的，因此无法共享；工作节点上的本地
-  优先 identity 模型意味着每个工作节点都能持有自己的 token。
+- 你希望某台机器用**自己的**登录（例如另一份 Codex 或 ChatGPT
+  订阅）。没有自己登录的工作节点会借用
+  [主机的登录](#每工作节点的-provider-凭据)。
 - 你希望某只生物的文件系统操作（工作区文件、子进程 shell、
   MCP 服务器）落在和 dashboard 不同的主机上。
 
@@ -107,7 +107,8 @@ kt serve start --mode lab-host \
   接。生物照常在主机上运行，除非你为它选择一个工作节点。
 - `--lab-bind host:port`：工作节点连过来的 WebSocket
   endpoint。请使用工作节点能访问到的 bind 地址；生产环境请
-  放在带 TLS 卸载的 nginx / Cloudflare 后面。
+  放在带 TLS 卸载的 nginx / Cloudflare 后面。默认是
+  `127.0.0.1:8100`，只有这台电脑连得到。
 - `--lab-token`：共享密钥。每个工作节点在 Hello 握手中出示
   这个；token 不匹配会被拒绝。未指定时主机会自己生成一个，保存在
   `<KT_CONFIG_DIR>/host-token`，并显示工作节点加入所用的命令。启用用户账户时，
@@ -119,6 +120,11 @@ kt serve start --mode lab-host \
 Web UI 仍然在 `--host:--port`（默认 `127.0.0.1:8001`）上提供
 服务，与独立模式完全一致；`--lab-bind` 是用于工作节点连接的
 *第二个* 监听端口。
+
+`kt host` 是简短的写法，给一开始就要让其他机器连到的服务器用：它留在前台，网页在
+`0.0.0.0:8001`，工作节点的端口在 `0.0.0.0:8100`。`kt serve start` 的旗标，以及
+`kt host` 的端口、token 和配置文件夹，也可以写在环境变量或 `host.yaml` 里，见
+[不用旗标的服务器设置](../reference/cli.md#不用旗标的服务器设置)。
 
 ## 连接一个工作节点
 
@@ -146,6 +152,11 @@ kt lab-client \
   session 文件相互冲突。这是从工作节点使用 Codex 的唯一可靠
   方式。
 - `--session-dir`：可选覆盖；默认为 `<home-dir>/sessions`。
+- `--heartbeat-interval`：两次心跳之间的秒数，默认 5。
+- `--log-level`：工作节点写进日志的级别，默认 `INFO`。
+
+`kt client` 是同一个命令。地址、token、名称和其他设置也可以来自环境变量或 `client.yaml`，见
+[不用旗标的服务器设置](../reference/cli.md#不用旗标的服务器设置)。
 
 工作节点连上后，会出现在设置 → **机器**，以及每一个**运行于**列表里。
 
@@ -170,7 +181,8 @@ KohakuTerrarium on the host"。所以更新时先更新主机。`GET
 之前它是关着的。打开的方式有三种：
 
 - 设置 → **机器**：每台已连接的机器有一个开关。
-- **启动客户端…** 窗口：勾选之后会写出下面的命令。
+- 设置 → **机器** → **加一台机器** → **名称与启动…**：勾选**每次登录那台电脑时，自己连回来**，
+  复制到的命令就会这样做。
 - 在工作节点的电脑上：
 
 ```bash
@@ -231,8 +243,8 @@ macOS 保存在 `~/Library/LaunchAgents`。在 macOS 的“登录项”里关掉
 - **Host**：key + Codex token 落在主机（lab-host 进程的
   `--home-dir`）。
 - **某个工作节点名**：key + Codex login 通过 Lab APP 路由
-  到该工作节点；工作节点写到自己的
-  `--home-dir/api_keys.yaml`，并启动自己的 OAuth 浏览器流程。
+  到该工作节点；工作节点写到自己的 `--home-dir`。登录
+  [Codex](#在工作节点上使用-codex) 时，页面会显示工作节点的网址和代码。
 
 本地优先的查找意味着 `worker-gpu-1` 上的生物查找它的 OpenAI
 key 时按这个顺序：
@@ -670,7 +682,8 @@ WARNING 级别记录在工作节点侧，不会出现在主机的 log 里。
 | 生物运行在主机而不是工作节点上 | 请求没有带 `on_node`。请选择该工作节点；recipe 会完整运行在所选的机器上，不会自动拆分到多台机器。 |
 | 工作节点连上后立刻断开 | Token 不匹配。Hello/Welcome 握手会在 INFO 级别记录拒绝。 |
 | `worker 'X' resume failed: Session has no config_path or config_snapshot in metadata` | 保存的文件没有记录是哪一只生物。请重新启动那只生物。 |
-| Codex `re-login due to process mismatch` 错误 | 工作节点自己的 Codex 登录已在别处更新。请通过设置 → **供应商**（把**管理位置**设为该工作节点）**在工作节点上** 登录 Codex。 |
+| `The host has no valid Codex login to lend to this machine` | 工作节点没有自己的 Codex 登录，主机的又不存在或已过期。在主机上登录（`kt login codex`），再选一次模型；或者[在工作节点上登录](#在工作节点上使用-codex)。 |
+| `Codex subscription login expired. Run: kt login codex` | 工作节点自己的登录已经失效。请再[在工作节点上登录](#在工作节点上使用-codex)一次。 |
 | `worker 'X' is not a connected lab node`（resume） | 工作节点已断开。通过 `kt lab-client …` 重新连接后重试。 |
 | 远端生成时路径形式 `add_creature("./creature/")` 失败 | 工作节点看不到该路径。请共享文件系统，或者先 `studio.deploy.deploy_creature_to_node(...)`。 |
 

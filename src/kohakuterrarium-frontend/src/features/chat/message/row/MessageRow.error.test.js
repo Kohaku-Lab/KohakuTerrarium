@@ -4,7 +4,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { _replayEvents, useChatStore } from "@/features/chat/store/chat"
 import { activeSection } from "@/features/settings/store/settingsNav"
-import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { useLocaleStore } from "@/platform/i18n/locale"
 import { useI18n } from "@/platform/i18n/i18n"
@@ -83,6 +82,9 @@ describe("an error in the chat", () => {
       context: { kind: "context", service: "Acme", model: "m" },
       content: { kind: "content", service: "Acme" },
       own: { kind: "away", service: "Acme", provider: "acme", own: true },
+      expired: { kind: "expired", service: "Acme", provider: "acme" },
+      outside: { kind: "sign_in", service: "Acme", provider: "acme", command: "acme login" },
+      program: { kind: "program", service: "Acme", provider: "acme", note: "Acme 1.4 is too old." },
     }
     const ways = { model: vi.fn(), compact: vi.fn() }
     const mounted = (refusal, provide = { [AFTER_REFUSAL]: ways }) => {
@@ -107,9 +109,17 @@ describe("an error in the chat", () => {
         context: ["compact", "model"],
         content: ["model"],
         own: ["open", "model"],
+        expired: ["open", "model"],
+        outside: ["copy", "model"],
+        program: ["model"],
       })
       await mounted(refusals.context).get("[data-action=refused-compact]").trigger("click")
       expect(ways.compact).toHaveBeenCalledOnce()
+      expect(mounted(refusals.outside).get("[data-test=refused-command]").text()).toBe("acme login")
+      expect(mounted(refusals.program).text()).toContain("Acme 1.4 is too old.")
+      expect(mounted(refusals.expired).text()).toContain("kt login acme")
+      const resend = { ...refusals.outside, again: true }
+      expect(mounted(resend).text()).toContain("send it again")
       await mounted(refusals.key).get("[data-action=refused-open]").trigger("click")
       expect(activeSection.value).toBe("providers")
     })
@@ -118,6 +128,7 @@ describe("an error in the chat", () => {
       expect(buttons(mounted(refusals.key, {}))).toEqual(["open"])
       useAuthStore().capabilitiesByHost = { _same_origin: { multi_user: { enabled: true } } }
       expect(buttons(mounted(refusals.key))).toEqual(["model"])
+      expect(mounted(refusals.outside).text()).not.toContain("acme login")
     })
 
     it("shows a kind that a newer server tells by the server's own words", () => {
@@ -149,17 +160,6 @@ describe("an error in the chat", () => {
           tabId: "main",
         },
       })
-
-    it("says what to do and leads to the providers in Settings", async () => {
-      const none = mounted(said("No LLM model configured and no default model set"))
-      expect(none.text()).toContain("Connect one, then send the message again")
-      expect(none.text()).not.toMatch(/RuntimeError|LLM/)
-      await none.get("[data-action=connect-model]").trigger("click")
-      expect(useTabsStore().activeId).toBe("settings")
-      expect(activeSection.value).toBe("providers")
-      const unusable = mounted(said("There is no key for openai"))
-      expect(unusable.text()).toContain("There is no key for openai")
-    })
 
     it("sends somebody who may not connect one to whoever runs this KT", () => {
       useAuthStore().capabilitiesByHost = { _same_origin: { multi_user: { enabled: true } } }

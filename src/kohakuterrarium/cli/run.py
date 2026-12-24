@@ -37,12 +37,15 @@ from kohakuterrarium.cli.recipe_terminal import (
 )
 from kohakuterrarium.cli.run_end import RunEnd
 from kohakuterrarium.cli.session_file import session_dir
+from kohakuterrarium.cli.task_notes import TaskNotes
 from kohakuterrarium.cli.words import reason, say
 from kohakuterrarium.core.config.load import load_agent_config
 from kohakuterrarium.external.types import is_guest
 from kohakuterrarium.llm.profiles.resolve import check_picked_model, choose_login_of
 from kohakuterrarium.packages.resolve import resolve_any_path
 from kohakuterrarium.studio.hooks import register_group_hooks
+from kohakuterrarium.terrarium.config import is_recipe, load_terrarium_config
+from kohakuterrarium.terrarium.creature.config_notes import notes_of_team
 from kohakuterrarium.terrarium.creature.naming import as_member, record_key, root_id
 from kohakuterrarium.utils.console import is_terminal
 from kohakuterrarium.utils.deferred import deferred
@@ -221,7 +224,7 @@ def _task_refusal(task: str, path: str, io_mode: str | None) -> str:
         return "--task needs a non-empty task"
     if io_mode in ("cli", "tui", "ktui"):
         return f"--task runs without a terminal surface; drop --mode {io_mode}"
-    if _looks_like_recipe(path):
+    if is_recipe(path):
         return "--task runs a single creature, not a recipe"
     return ""
 
@@ -343,14 +346,13 @@ async def _run(
     from kohakuterrarium.studio.identity.drive_settings import (
         settings as drive_settings,
     )
-    from kohakuterrarium.terrarium.config import load_terrarium_config
     from kohakuterrarium.terrarium.engine.engine import Terrarium
 
     register_group_hooks()
     if task is not None:
         wait_only_if_set()
     pwd = str(Path.cwd())
-    is_recipe = _looks_like_recipe(agent_path)
+    from_recipe = is_recipe(agent_path)
     on_screen = io_mode in ("cli", "tui", "ktui")
     approvals = TerminalApprovals(io_mode)
     choose_login_of(llm)
@@ -374,7 +376,7 @@ async def _run(
         store: SessionStore | None = None
         focus_creature_id = ""
 
-        if is_recipe:
+        if from_recipe:
             cfg = load_terrarium_config(agent_path)
             # Interactive runs defer missing model credentials so the user can
             # rebind the model from the active surface.
@@ -423,13 +425,17 @@ async def _run(
                 # otherwise both consumers race for stdin. Configured I/O modes
                 # require the creature to start immediately.
                 # Piped lines are all there at once: read them when the team is complete.
-                start=not (on_screen or piped or plain),
+                # A task starts below, when its notes have somebody who prints them.
+                start=not (on_screen or piped or plain or task is not None),
                 # A task is the only input and its reply is printed once at the
                 # end: the configured input and default output stay unmounted.
                 io="headless" if task is not None else "config",
             )
             focus_creature_id = creature.creature_id
             graph_id = creature.graph_id
+            if task is not None:
+                creature.agent.output_router.add_secondary(TaskNotes())
+                await engine.start(focus_creature_id)
             if plain:
                 talk_plainly(creature.agent)
             if piped:
@@ -452,7 +458,7 @@ async def _run(
                 )
 
         await approvals.apply_to_graph(engine, graph_id)
-        if is_recipe and (talk or on_screen):
+        if from_recipe and (talk or on_screen):
             if piped:
                 waiting_members = member_ids
             else:
@@ -473,9 +479,8 @@ async def _run(
         if store is not None:
             run_end.ready(engine, graph_id)
         if io_mode != "ktui":
-            for member in engine.list_creatures():
-                for note in getattr(member.agent, "config_notes", ()):
-                    _warn(reason(note))
+            for note in notes_of_team(engine.list_creatures()):
+                _warn(reason(note))
             prompt_line.again()
         if only_errors and (
             task is not None
@@ -640,25 +645,6 @@ async def _apply_cli_topology(
                     error=str(exc),
                     exc_info=True,
                 )
-
-
-def _looks_like_recipe(path: str) -> bool:
-    """Return whether a path appears to describe a terrarium recipe."""
-    p = Path(path)
-    candidates = (
-        p / "terrarium.yaml",
-        p / "terrarium.yml",
-        p / "recipe.yaml",
-    )
-    if any(c.exists() for c in candidates):
-        return True
-    if p.is_file() and p.suffix.lower() in (".yaml", ".yml"):
-        try:
-            text = p.read_text(encoding="utf-8")
-        except Exception:
-            return False
-        return "creatures:" in text and ("channels:" in text or "root:" in text)
-    return False
 
 
 def _pick_focus_creature(engine: "Terrarium", graph_id: str) -> str:

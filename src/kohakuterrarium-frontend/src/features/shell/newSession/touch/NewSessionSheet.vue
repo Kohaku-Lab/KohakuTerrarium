@@ -52,6 +52,7 @@ import { configAPI, sessionAPI } from "@/platform/api/api"
 import { useDensity } from "@/platform/device/useDensity"
 import { useI18n } from "@/platform/i18n/i18n"
 import { readLocalPref, writeLocalPref } from "@/platform/prefs/uiPrefs"
+import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
 import { ChatComposer } from "@kohakuterrarium/chat-ui"
 
 /**
@@ -193,6 +194,7 @@ async function loadCatalog() {
   if (node === onNode.value) loading.value = false
 }
 watch(onNode, loadCatalog)
+useServerChanged(["packages"], loadCatalog)
 onMounted(() => {
   composerEl.value?.focus?.()
   loadChoices()

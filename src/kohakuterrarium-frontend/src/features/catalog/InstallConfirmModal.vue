@@ -65,7 +65,7 @@
 
       <section v-if="phase === 'error'" class="flex items-start gap-2 py-2 text-coral kt-text-caption">
         <span class="i-carbon-warning-alt-filled kt-text-body shrink-0 mt-0.5" />
-        <span class="font-mono break-words">{{ errorMessage }}</span>
+        <span class="break-words" :class="refused ? 'whitespace-pre-line' : 'font-mono'">{{ refused || errorMessage }}</span>
       </section>
     </div>
 
@@ -86,6 +86,7 @@
 import { computed, ref, watch } from "vue"
 
 import { useMarketplaceStore } from "@/features/catalog/store/marketplace"
+import { saidOfService } from "@/features/chat/message/row/refusedTool.js"
 import { useI18n } from "@/platform/i18n/i18n"
 
 const props = defineProps({
@@ -102,6 +103,7 @@ const marketplace = useMarketplaceStore()
 
 const phase = ref("idle") // idle | installing | success | error
 const errorMessage = ref("")
+const refused = computed(() => saidOfService(t, errorMessage.value))
 const installedName = ref("")
 const selectedTag = ref("")
 

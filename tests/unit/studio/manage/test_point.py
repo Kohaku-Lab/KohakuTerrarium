@@ -58,6 +58,7 @@ def _reach(tmp_path, **about) -> Reach:
         ([{**GOOD, "control": "provider.nam"}], "Near it: provider.name"),
         ([{**GOOD, "control": "provider.name:mine"}], "no control"),
         ([{**GOOD, "control": "key.edit:"}], "needs a name behind it"),
+        ([{**GOOD, "control": "way.open"}], "way.open: needs a name behind it"),
         ([{**GOOD, "unless": ["provider.save", "nothing"]}], "no control 'nothing'"),
     ],
 )

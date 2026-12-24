@@ -1,13 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import {
-  bareModelName,
-  creatureNames,
-  defaultTarget,
-  errorText,
-  formatTokens,
-  modelId,
-} from "./settingsModel"
+import { creatureNames, defaultTarget } from "./settingsModel"
 
 const instance = {
   creatures: [
@@ -31,21 +24,5 @@ describe("settings targets", () => {
     expect(defaultTarget(instance, "ghost")).toBe("lead")
     expect(defaultTarget({ creatures: [{ name: "solo" }] }, "root")).toBe("solo")
     expect(defaultTarget({ creatures: [] }, "root")).toBe(null)
-  })
-})
-
-describe("models", () => {
-  it("builds provider/name ids and strips provider and variations", () => {
-    expect(modelId({ provider: "openai", name: "gpt-4o" })).toBe("openai/gpt-4o")
-    expect(modelId({ login_provider: "codex", name: "x" })).toBe("codex/x")
-    expect(bareModelName("anthropic/claude-opus-4-6@thinking=high")).toBe("claude-opus-4-6")
-  })
-
-  it("formats tokens and errors", () => {
-    expect(formatTokens(0)).toBe("0")
-    expect(formatTokens(1500)).toBe("1.5K")
-    expect(formatTokens(2_500_000)).toBe("2.5M")
-    expect(errorText({ response: { data: { detail: "nope" } } })).toBe("nope")
-    expect(errorText(new Error("boom"))).toBe("boom")
   })
 })

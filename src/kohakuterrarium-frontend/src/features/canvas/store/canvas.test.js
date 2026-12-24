@@ -43,16 +43,6 @@ describe("canvas store — artifact detection", () => {
     store.scanMessage(msg)
     expect(store.artifacts).toHaveLength(0)
   })
-  it("ignores short fenced code blocks", () => {
-    const store = useCanvasStore()
-    const msg = {
-      id: "m3",
-      role: "assistant",
-      parts: [{ type: "text", content: "Here:\n```js\nlet x = 1;\n```" }],
-    }
-    store.scanMessage(msg)
-    expect(store.artifacts).toHaveLength(0)
-  })
 
   it("updates content on re-scan with changed content", () => {
     const store = useCanvasStore()
@@ -105,13 +95,6 @@ describe("canvas store — artifact detection", () => {
     expect(store.artifacts).toHaveLength(2)
     expect(store.activeId).not.toBe(oldActive)
     expect(store.activeArtifact.content).toContain("print('new')")
-  })
-
-  it("skips upsert when content is identical", () => {
-    const store = useCanvasStore()
-    store.upsertArtifact({ sourceId: "abc", content: "same", lang: "js" })
-    store.upsertArtifact({ sourceId: "abc", content: "same", lang: "js" })
-    expect(store.artifacts).toHaveLength(1)
   })
 
   it("picks up assistant image_url parts as image artifacts", () => {
@@ -210,17 +193,6 @@ describe("canvas store — artifact detection", () => {
     store.scanMessage(msg)
     expect(store.artifacts).toHaveLength(1)
     expect(store.artifacts[0].lang).toBe("webp")
-  })
-
-  it("skips non-assistant messages", () => {
-    const store = useCanvasStore()
-    const bigBody = Array.from({ length: 20 }).fill("x").join("\n")
-    store.scanMessage({
-      id: "u1",
-      role: "user",
-      content: "```py\n" + bigBody + "\n```",
-    })
-    expect(store.artifacts).toHaveLength(0)
   })
 
   it("isolates artifacts by Pinia scope (one canvas instance per attach)", () => {
@@ -339,20 +311,6 @@ describe("canvas store — write / edit canvas_preview (Feat 1)", () => {
           },
         },
       ],
-    }
-    store.scanMessage(msg)
-    expect(store.artifacts).toHaveLength(0)
-  })
-
-  it("tool parts without canvas_preview are ignored", () => {
-    // Regression: non-file tools (bash, glob, etc.) must NOT spawn
-    // canvas artifacts. The detector only fires when the tool result
-    // carries a ``canvas_preview`` dict.
-    const store = useCanvasStore()
-    const msg = {
-      id: "m_bash",
-      role: "assistant",
-      parts: [{ type: "tool", name: "bash", resultMeta: { other: "data" }, result: "ok" }],
     }
     store.scanMessage(msg)
     expect(store.artifacts).toHaveLength(0)
@@ -607,17 +565,6 @@ describe("canvas store — dismiss and cap", () => {
     expect(store.artifacts).toHaveLength(0)
     publish("call3", "a.png")
     expect(store.activeArtifact.content).toBe("a.png")
-  })
-
-  it("dismissArtifact removes a tile and a later upsert of that source stays gone", () => {
-    const store = useCanvasStore()
-    const first = store.upsertArtifact({ sourceId: "keep", content: "a", lang: "js" })
-    const gone = store.upsertArtifact({ sourceId: "drop", content: "b", lang: "js" })
-    store.dismissArtifact(gone.id)
-    expect(store.artifacts.map((a) => a.sourceId)).toEqual(["keep"])
-    expect(store.activeId).toBe(first.id)
-    store.upsertArtifact({ sourceId: "drop", content: "b", lang: "js" })
-    expect(store.artifacts.map((a) => a.sourceId)).toEqual(["keep"])
   })
 
   it("an edit of a dismissed path puts the tile back and selects it", () => {

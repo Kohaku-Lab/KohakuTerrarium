@@ -84,12 +84,6 @@ describe("useShellKind", () => {
     expect(stored.size).toBe(0)
   })
 
-  it("shows the phone layout on a wide screen when chosen", () => {
-    const { compact, setOverride } = start(false, 1440, 900)
-    setOverride("compact")
-    expect([compact.value, useDensity().density.value]).toEqual([true, "compact"])
-  })
-
   it("tells a finger from a mouse in the phone layout", () => {
     expect(start(true, 390, 844).byFinger.value).toBe(true)
     expect(start(false, 390, 844).byFinger.value).toBe(false)

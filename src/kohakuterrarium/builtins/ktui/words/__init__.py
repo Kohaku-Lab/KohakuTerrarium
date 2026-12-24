@@ -11,6 +11,7 @@ import kohakutui
 
 from kohakuterrarium.builtins.command_words import translations
 from kohakuterrarium.builtins.ktui.words import (
+    asked,
     blocks,
     chat,
     debug,
@@ -30,12 +31,14 @@ from kohakuterrarium.session.repair import words as damage_words
 from kohakuterrarium.studio.gems.talk import kinds
 from kohakuterrarium.session import machine_words
 from kohakuterrarium.terrarium.service.node import words as unanswered_words
+from kohakuterrarium.utils.file.computer import computer_refusal
 from kohakuterrarium.utils.language import system_language
 from kohakuterrarium.utils.template import values_of
 
 # the order of the translations of a sentence
 LANGUAGES = ("zh-TW", "zh-CN", "ja", "ko", "de")
 TABLES = (
+    asked,
     states,
     keys,
     chat,
@@ -85,6 +88,11 @@ def said_by_server(detail: str) -> str:
         if (values := values_of(known, detail)) is not None:
             return say(known, **values)
     return config_words.translated(detail)
+
+
+def reason_of(error: BaseException) -> str:
+    """Why something did not work, in the language of the user where that is known."""
+    return said_by_server(str(computer_refusal(error) or error) or type(error).__name__)
 
 
 def many(n: int, one: str, more: str, /, **values: Any) -> str:

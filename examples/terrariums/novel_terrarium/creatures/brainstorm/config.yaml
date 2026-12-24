@@ -15,7 +15,3 @@ input:
 
 output:
   type: stdout
-
-tools:
-  - name: send_message
-    type: builtin

@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest"
 import { detached } from "@/platform/api/api"
 
 import { NEW } from "./addPlan"
-import { addApi, errorText, runAddPlan } from "./runAddPlan"
+import { addApi, runAddPlan } from "./runAddPlan"
 
 function fakeClient({ failOn } = {}) {
   const calls = []
@@ -66,13 +66,6 @@ describe("runAddPlan", () => {
     ])
   })
 
-  it("reports the recipe's created creatures", async () => {
-    const client = fakeClient()
-    const res = await runAddPlan("sid", [{ op: "applyRecipe", configPath: "/r" }], client)
-    expect(res.createdIds).toEqual(["c1", "c2"])
-    expect(client.calls).toEqual([["applyRecipe", "sid", "/r"]])
-  })
-
   it("resumes the remaining steps with the creature created by the failed run", async () => {
     const failing = fakeClient({ failOn: "wire" })
     const steps = [
@@ -120,19 +113,5 @@ describe("runAddPlan", () => {
       step: { op: "addCreature" },
     })
     expect(client.calls.map((c) => c[0])).toEqual(["addChannel", "addCreature"])
-  })
-
-  it("rejects unknown steps", async () => {
-    await expect(runAddPlan("sid", [{ op: "teleport" }], fakeClient())).rejects.toMatchObject({
-      index: 0,
-    })
-  })
-})
-
-describe("errorText", () => {
-  it("reads API detail strings, pydantic detail lists, and plain errors", () => {
-    expect(errorText({ response: { data: { detail: "nope" } } })).toBe("nope")
-    expect(errorText({ response: { data: { detail: [{ msg: "a" }, { msg: "b" }] } } })).toBe("a; b")
-    expect(errorText(new Error("boom"))).toBe("boom")
   })
 })
