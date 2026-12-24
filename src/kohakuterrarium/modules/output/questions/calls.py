@@ -15,11 +15,16 @@ _NOT_COMPARED_IN_SHELL = frozenset({"timeout", "allow_concurrent"})
 
 def call_key(tool: str, args: dict[str, Any]) -> str:
     """One text for all calls that do the same."""
+    kept = _compared(tool, args)
+    return json.dumps(kept, sort_keys=True, ensure_ascii=False, default=str)
+
+
+def _compared(tool: str, args: dict[str, Any]) -> dict[str, Any]:
     left_out = _NOT_COMPARED | (_NOT_COMPARED_IN_SHELL if tool == SHELL else set())
     kept = {key: value for key, value in args.items() if key not in left_out}
     if tool == SHELL and kept.get("type") == SHELL:
         del kept["type"]
-    return json.dumps(kept, sort_keys=True, ensure_ascii=False, default=str)
+    return kept
 
 
 def read_call(
@@ -42,7 +47,10 @@ def read_call(
             args = json.loads(found[2])
         except ValueError:
             args = None
-        if isinstance(args, dict) and (call := current_call(found[1], args)):
+        call = current_call(found[1], args) if isinstance(args, dict) else None
+        if call and (plain := _plain_command(*call)):
+            text = plain
+        elif call:
             shown = f"{call[0]}\n{describe(call[1])}"
             return {"tool": call[0], "call": call_key(*call), "shown": shown}
     shown = describe({"command": text}).removeprefix("command: ")
@@ -54,6 +62,14 @@ def read_call(
         "shown": text,
         "cwd": cwd,
     }
+
+
+def _plain_command(tool: str, args: dict[str, Any]) -> str:
+    """The command of a shell call that says nothing else, else ""."""
+    kept = _compared(tool, args)
+    command = kept.get("command")
+    alone = tool == SHELL and len(kept) == 1 and isinstance(command, str)
+    return command.strip() if alone else ""
 
 
 __all__ = ["MAX_CALLS", "SHELL", "call_key", "read_call"]

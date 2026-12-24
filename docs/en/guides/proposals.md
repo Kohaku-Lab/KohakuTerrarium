@@ -12,6 +12,10 @@ A creature asks you with one tool, `ask`: a question, a choice between things yo
 work it hands in for your yes. All of them are one card in the chat, the same in the page, in ktui and in
 the plain terminal.
 
+A creature hands work in when the next step is yours to order: a change on a branch of its own that could
+go into main, a report or message somebody else will get, something to buy. What you asked it to change
+right in your files, it just does. The card says what is new, what is uncertain and what a yes does.
+
 ## Answer
 
 - Press **Yes** or **No, or not now**, pick an option, or say it in your own words. Own words are always
@@ -29,14 +33,16 @@ always yours to decide: what they say to it stands on the card under their name,
 ## Look and talk to a place
 
 The card opens beside the chat with everything there is to look at: diffs, files, pictures, links and
-pearls. Files are copied when the creature asks, so you see what it handed in.
+pearls. Files are copied when the creature asks, so you see what it handed in. A branch is shown as one diff of
+everything it holds that main does not, uncommitted and new files included.
 
 Click a line, or click or drag on a picture, and write what you think of that place. Your remarks go to the
 creature together. The next version takes the place of the card; **Only what is new** shows what changed
 since the last one.
 
 A creature can name the commands it ran as proof. KT looks up the newest run of each in the session and
-marks it as worked or failed; one without a mark has no run there.
+marks it as worked or failed, also when it was one of several in a call that worked; one without a mark
+has no run there that says how it ended.
 
 ## What a yes allows
 

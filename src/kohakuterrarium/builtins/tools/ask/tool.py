@@ -11,7 +11,7 @@ from kohakuterrarium.builtins.plugins.permgate.arguments import (
     shown_args,
 )
 from kohakuterrarium.builtins.tools.arguments import bool_arg
-from kohakuterrarium.builtins.tools.ask.shown import shown_items
+from kohakuterrarium.builtins.tools.ask.shown import is_diff, shown_items
 from kohakuterrarium.builtins.tools.registry import register_builtin
 from kohakuterrarium.modules.output.event import OutputEvent, UIReply
 from kohakuterrarium.modules.output.questions.calls import MAX_CALLS, read_call
@@ -23,6 +23,7 @@ from kohakuterrarium.modules.output.questions.model import (
     new_question_id,
     read_answer,
     split_version_id,
+    is_proposal,
     takes_yes,
     version_id,
 )
@@ -56,8 +57,8 @@ class AskTool(BaseTool):
     @property
     def description(self) -> str:
         return (
-            "Ask the user: a question, a choice, or finished work for their yes. Use "
-            "it when what comes next is theirs to decide. Not for a teammate - use "
+            "Hand in finished work for the user's yes, or ask a question or a choice. "
+            "Use it when the next step is theirs to decide. Not for a teammate - use "
             "send_channel."
         )
 
@@ -67,10 +68,18 @@ class AskTool(BaseTool):
 
     def prompt_contribution(self) -> str | None:
         return (
-            "Ask when only the user has the fact or preference, when work that "
-            "stands apart from their files is ready to go in, or before something "
-            "leaves this computer or costs money. What they told you to do, just do. "
-            "Without `wait`, go on with the rest, then end your turn."
+            "End with `ask` when you finished work on a branch of its own, or a "
+            "report, document or message that somebody else will get, and before "
+            "you buy anything: the next step is the user's to order, and their yes "
+            'orders it, a commit and a merge too. For a branch: title "Merge the '
+            'faster search into main?", show ["git diff main"], then ["git add src '
+            'tests && git commit -m ...", "git switch main && git merge '
+            'faster-search"], yes "The change is in main; nothing is pushed." '
+            "Commands in `then` are how you ask for them: none runs before the yes, "
+            "and after it they run unasked. Where only the user can take the step, "
+            "`yes` says so. The card is the report: add one sentence at most. A "
+            "change right in the files the user works in needs no card. Ask a "
+            "question when only the user has the fact or preference."
         )
 
     async def _execute(
@@ -187,7 +196,17 @@ async def _spec(
             name: text for name in _TEXTS if (text := str(args.get(name) or "").strip())
         },
     }
-    if show := await shown_items(_entries(args.get("show")), context, question_id):
+    shown = _entries(args.get("show"))
+    if is_proposal({"show": shown, "options": options}) and not (
+        then or spec.get("yes")
+    ):
+        raise ValueError("`yes` is missing: what happens after the user's yes")
+    if args.get("then") is None and any(map(is_diff, shown)):
+        raise ValueError(
+            "`then` is missing: the commands that bring this change in after a yes, "
+            "commit and merge; none runs before it"
+        )
+    if show := await shown_items(shown, context, question_id):
         spec["show"] = show
     if options:
         spec["options"] = options
@@ -226,6 +245,8 @@ async def _options(
         if show := await shown_items(_entries(one.get("show")), context, question_id):
             option["show"] = show
         found.append(option)
+    if len(found) == 1:
+        raise ValueError("one option is no choice: leave `options` out, a yes is there")
     return found
 
 

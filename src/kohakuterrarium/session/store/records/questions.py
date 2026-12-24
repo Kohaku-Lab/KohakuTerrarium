@@ -10,6 +10,10 @@ OPEN_QUESTIONS = "open_questions"
 # How far back a command that proves something is looked for.
 RUNS_LOOKED_AT = 4000
 _REMARK = re.compile(r"\s+#\s.*$")
+# A command, or what joins it to the next one; quoted text belongs to its command.
+_JOINED = re.compile(
+    r"""(?:"(?:\\.|[^"\\])*"|'[^']*'|\\.|[^"'\\;&\n]|&(?!&))+|&&|;|\n"""
+)
 
 
 class QuestionRecordsMixin:
@@ -55,10 +59,11 @@ class QuestionRecordsMixin:
             elif event.get("type") == "tool_call" and call in worked:
                 args = event.get("args")
                 said = args.get("command") if isinstance(args, dict) else None
-                if said and (command := _bare(str(said))) in wanted:
-                    ended.setdefault(command, worked[call])
-                    if len(ended) == len(wanted):
-                        break
+                for command, went in _runs(str(said or ""), worked[call]):
+                    if command in wanted:
+                        ended.setdefault(command, went)
+                if len(ended) == len(wanted):
+                    break
         return [ended.get(_bare(one)) for one in commands]
 
     def forked_at(self) -> float:
@@ -76,6 +81,18 @@ class QuestionRecordsMixin:
 def _bare(command: str) -> str:
     """A command without a remark behind it and without spare spaces."""
     return " ".join(_REMARK.sub("", command.strip()).split())
+
+
+def _runs(said: str, worked: bool) -> list[tuple[str, bool]]:
+    """How a shell call ended, and each command that its success shows to have worked."""
+    joined: list[str] = []
+    for part in _JOINED.findall(said) if worked else ():
+        if part in (";", "\n"):
+            # The exit code says nothing of what stood before.
+            joined.clear()
+        elif part != "&&":
+            joined.append(_bare(part))
+    return [(_bare(said), worked), *((one, True) for one in joined)]
 
 
 def open_questions_in(meta: Mapping[str, Any]) -> list[dict[str, Any]]:

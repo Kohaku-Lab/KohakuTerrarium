@@ -130,6 +130,23 @@ def resolve_head(
         raise GitViewError("failed", f"HEAD is unreadable: {exc}") from exc
 
 
+def named_commit(repo: Repo, name: str) -> str | None:
+    """The commit of a branch or tag of the repository's files, None for no such name."""
+    if ".." in name:
+        return None
+    for ref in (f"refs/heads/{name}", f"refs/tags/{name}", f"refs/remotes/{name}"):
+        if not _REF.match(ref):
+            return None
+        try:
+            data = read_small(repo.common_dir / ref, _REF_LIMIT)
+            text = (data or b"").decode("utf-8", "replace").strip()
+            if found := text if _OID.match(text) else _packed(repo.common_dir, ref):
+                return found
+        except OSError as exc:
+            raise GitViewError("failed", f"{ref} is unreadable: {exc}") from exc
+    return None
+
+
 def branch_name(repo: Repo) -> str | None:
     """Return the branch a ``HEAD`` file names, for labelling a repository."""
     try:

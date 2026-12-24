@@ -3,13 +3,13 @@
     <div class="flex-1 min-h-0 flex flex-col" :class="item ? '' : 'overflow-y-auto'">
       <nav v-if="files.length" class="shrink-0 flex items-center gap-1 px-2 py-1.5 border-b kt-v2-line overflow-x-auto" :aria-label="t('question.look')">
         <button type="button" class="kt-question-tab" :class="item ? '' : 'is-on'" :aria-pressed="!item" data-test="question-tab-text" @click="key = ''">{{ t("question.whole") }}</button>
-        <button v-for="one in files" :key="one.key" type="button" class="kt-question-tab" :class="item?.key === one.key ? 'is-on' : ''" :aria-pressed="item?.key === one.key" :title="one.name" :data-test="`question-tab-${one.key}`" @click="key = one.key"><span :class="shownIcon(one)" />{{ baseName(one.name) }}</button>
+        <button v-for="one in files" :key="one.key" type="button" class="kt-question-tab" :class="item?.key === one.key ? 'is-on' : ''" :aria-pressed="item?.key === one.key" :title="one.name" :data-test="`question-tab-${one.key}`" @click="key = one.key"><span :class="shownIcon(one)" />{{ one.path ? baseName(one.name) : one.name }}</button>
       </nav>
       <ShownFile v-if="item" :key="`${message.eventId}:${item.key}`" class="flex-1" :item="item" :former="formerOf(item, message, versions)" :marks="marks" :closed="!open" :picking="picking" @pick="picking = $event" />
       <div v-else class="px-4 py-3">
         <h3 class="m-0 mb-2 kt-text-title font-semibold text-warm-800 dark:text-warm-100">{{ spec.title }}</h3>
         <QuestionText full :spec="spec"><ShownList :items="shown" @open="openItem" /></QuestionText>
-        <details v-if="earlier.length" class="mt-4 kt-text-caption" data-test="question-earlier">
+        <details v-if="earlier.length" open class="mt-4 kt-text-caption" data-test="question-earlier">
           <summary class="cursor-pointer text-warm-500">{{ t("question.earlier", { n: earlier.length }) }}</summary>
           <ol class="m-0 mt-1.5 p-0 list-none flex flex-col gap-1.5">
             <li v-for="one in earlier" :key="one.eventId">

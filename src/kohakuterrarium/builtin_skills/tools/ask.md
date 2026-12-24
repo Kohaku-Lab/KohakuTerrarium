@@ -1,42 +1,43 @@
 ---
 name: ask
-description: 'Ask the user: a question, a choice, or finished work for their yes. Use it when what comes next is theirs to decide. Not for a teammate - use send_channel.'
+description: "Hand in finished work for the user's yes, or ask a question or a choice. Use it when the next step is theirs to decide. Not for a teammate - use send_channel."
 category: builtin
 tags: [interaction]
 ---
 
 # ask
 
-Puts a card before the user. They press a button or answer in their own words.
+A card for the user, who presses a button or answers.
 
 ## Arguments
 
 | Arg | Type | Req | Description |
 | --- | --- | --- | --- |
-| title | string | no | The question in one line; may be left out with `id` |
-| text | string | no | What and why, and what you are unsure of |
-| show | array | no | What they look at: pearl ids, files, links |
-| options | array | no | `{name, note?, show?}`; the user picks one |
-| wait | boolean | no | `true` returns the answer as the result; else it comes as a message |
-| yes | string | no | What a yes does |
-| then | array | no | Calls you make after a yes, word for word |
-| ran | array | no | Commands you ran as proof |
+| title | string | no | What the user decides, as a question |
+| text | string | no | For a reader new to it: what was wrong or wanted, what is new, what is uncertain |
+| show | array | no | Files, pearl ids, links, `git diff main` |
+| options | array | no | Alternatives `{name, note?, show?}`, not yes and no |
+| wait | boolean | no | `true`: the result is the answer |
+| yes | string | no | What a yes does, in plain words |
+| then | array | no | Up to 10 calls you make after a yes, exact |
+| ran | array | no | Commands that prove it, as you ran them |
 | undo | string | no | How to undo it |
-| until | string | no | When it is too late to answer |
-| id | string | no | An open question: this is its next version, or with `close` its end |
-| close | string | no | Ends `id`: what the user answered in the chat, or why it is settled |
+| until | string | no | Latest time to answer |
+| id | string | no | An earlier question: this is its next version |
+| close | string | no | Ends `id`: their answer, or why |
 
 ## Behavior
 
-- Without `wait` the call returns an id. The answer comes later as a message that
-  names it, also after a restart.
-- A pressed yes lets each call of `then` run once unasked, exactly as listed.
-- Files in `show` are copied as they are now.
+- Without `wait` the answer comes later as a message.
+- After a pressed yes each call of `then` runs once unasked.
+- `show` is copied as it is now; `git diff main` with uncommitted and new files.
+- Asked to change what you handed in, do it, then call `ask` with its `id`: `text`
+  says what is different now, then the whole again.
 
 ## Limits
 
-- `then` takes up to 10 calls and does not go with `options`.
-- `ask` always reaches the user. What a teammate asked for goes to the teammate.
+- `then` does not go with `options`. What is handed in needs `yes` or `then`.
+- What a teammate asked for goes to the teammate.
 
 ## Reference
 
