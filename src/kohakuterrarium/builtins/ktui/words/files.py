@@ -92,6 +92,27 @@ WORDS = {
         "이 세션은 {machine}에 있었고 이제 여기서 이어집니다. {machine}에서 더 진행된 내용은 다시 연결되면 브랜치로 들어옵니다. {machine}에서 이어 가려면 KT 앱이나 페이지에서 여세요.",
         "Diese Sitzung lag auf {machine} und geht jetzt hier weiter. Was auf {machine} noch geschieht, kommt als Zweig dazu, sobald sie wieder verbunden ist. Um auf {machine} weiterzuarbeiten, öffne sie in der App oder auf der Seite von KT.",
     ),
+    "{service} refused {n} picture, so the creature goes on without it.": (
+        "{service} 拒絕了 {n} 張圖片，所以生物略過它繼續做下去。",
+        "{service} 拒绝了 {n} 张图片，所以生物跳过它继续做下去。",
+        "{service} が画像 {n} 枚を拒否したため、クリーチャーはそれなしで続けます。",
+        "{service}에서 사진 {n}장을 거부해 크리처가 그것 없이 계속합니다.",
+        "{service} hat {n} Bild abgelehnt, darum macht die Kreatur ohne es weiter.",
+    ),
+    "{service} refused {n} pictures, so the creature goes on without them.": (
+        "{service} 拒絕了 {n} 張圖片，所以生物略過它們繼續做下去。",
+        "{service} 拒绝了 {n} 张图片，所以生物跳过它们继续做下去。",
+        "{service} が画像 {n} 枚を拒否したため、クリーチャーはそれらなしで続けます。",
+        "{service}에서 사진 {n}장을 거부해 크리처가 그것들 없이 계속합니다.",
+        "{service} hat {n} Bilder abgelehnt, darum macht die Kreatur ohne sie weiter.",
+    ),
+    "This creature works without the MCP server “{server}”.": (
+        "這個生物現在沒有 MCP 伺服器「{server}」可用。",
+        "这个生物现在没有 MCP 服务器“{server}”可用。",
+        "このクリーチャーは MCP サーバー「{server}」なしで動いています。",
+        "이 크리처는 MCP 서버 ‘{server}’ 없이 작동합니다.",
+        "Diese Kreatur arbeitet ohne den MCP-Server „{server}“.",
+    ),
     "This turn was cut off before it was done.": (
         "這個回合還沒完成就中斷了。",
         "这个回合还没完成就中断了。",

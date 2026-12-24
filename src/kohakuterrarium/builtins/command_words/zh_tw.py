@@ -584,5 +584,9 @@ WORDS = {
     "The service of {service} does not answer {who}.": "{service} 的服務沒有回應 {who}。",
     "Trying again at {time} ({nth} of {of}).": "{time} 再試一次（第 {nth} 次，共 {of} 次）。",
     "Trying again at {time} (try {nth}).": "{time} 再試一次（第 {nth} 次）。",
+    "The conversation could not be compacted; it is unchanged": "對話無法壓縮，內容沒有變動",
+    "The options of the tool '{name}' do not work: {reason}": "工具 {name} 的選項用不了：{reason}",
+    "DeepSeek API key is not configured. Run: {command}": "還沒有 DeepSeek 的金鑰。執行：{command}",
+    "Codex subscription is not connected. Run: {command}": "還沒有登入 ChatGPT。執行：{command}",
     "The service answers again at {time}.": "服務會在 {time} 恢復。",
 }

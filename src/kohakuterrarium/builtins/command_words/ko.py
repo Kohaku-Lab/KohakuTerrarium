@@ -594,5 +594,9 @@ WORDS = {
     "The service of {service} does not answer {who}.": "{service} 서비스가 {who}에 응답하지 않습니다.",
     "Trying again at {time} ({nth} of {of}).": "{time}에 다시 시도합니다({of}번 중 {nth}번째).",
     "Trying again at {time} (try {nth}).": "{time}에 다시 시도합니다({nth}번째).",
+    "The conversation could not be compacted; it is unchanged": "대화를 압축하지 못했습니다. 내용은 그대로입니다",
+    "The options of the tool '{name}' do not work: {reason}": "도구 {name}의 옵션을 쓸 수 없습니다: {reason}",
+    "DeepSeek API key is not configured. Run: {command}": "저장된 DeepSeek 키가 없습니다. 실행: {command}",
+    "Codex subscription is not connected. Run: {command}": "ChatGPT에 로그인되어 있지 않습니다. 실행: {command}",
     "The service answers again at {time}.": "서비스는 {time}에 다시 응답합니다.",
 }

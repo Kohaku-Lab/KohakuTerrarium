@@ -600,5 +600,9 @@ WORDS = {
     "The service of {service} does not answer {who}.": "{service} のサービスが {who} に応答しません。",
     "Trying again at {time} ({nth} of {of}).": "{time} に再試行します（{of} 回中 {nth} 回目）。",
     "Trying again at {time} (try {nth}).": "{time} に再試行します（{nth} 回目）。",
+    "The conversation could not be compacted; it is unchanged": "会話を圧縮できませんでした。内容は変わっていません",
+    "The options of the tool '{name}' do not work: {reason}": "ツール {name} のオプションが使えません：{reason}",
+    "DeepSeek API key is not configured. Run: {command}": "DeepSeek のキーが保存されていません。実行：{command}",
+    "Codex subscription is not connected. Run: {command}": "ChatGPT にサインインしていません。実行：{command}",
     "The service answers again at {time}.": "サービスは {time} に再開します。",
 }

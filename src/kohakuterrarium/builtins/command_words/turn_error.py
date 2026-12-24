@@ -6,17 +6,27 @@ from typing import Any
 
 from kohakuterrarium.builtins.command_words import Say
 from kohakuterrarium.builtins.command_words.refused import said_in_result, said_refusal
+from kohakuterrarium.builtins.command_words.refused_tools import (
+    said_title,
+    said_tool_error,
+)
 from kohakuterrarium.llm.deferred_provider import NO_MODEL_CHOSEN, NO_USABLE_MODEL
-from kohakuterrarium.llm.recovery.refusal import Refusal
 from kohakuterrarium.utils.language import system_language
+from kohakuterrarium.utils.refusal import Refusal, told_apart
 from kohakuterrarium.utils.template import values_of
 
+# The type of the error of a compaction, and its heading.
+NOT_COMPACTED = "CompactError"
+_NOT_COMPACTED = "The conversation could not be compacted; it is unchanged"
 # What a provider's library says without a connection.
 _UNREACHED = "Connection error."
 # What KT finds wrong with the settings of a creature.
 _KNOWN = (
     "Model profile not found: {name}",
     "Unknown built-in tool: '{name}'",
+    "The options of the tool '{name}' do not work: {reason}",
+    "DeepSeek API key is not configured. Run: {command}",
+    "Codex subscription is not connected. Run: {command}",
     "{place}: `{key}` is a key KT does not know; did you mean `{meant}`?",
     "{place}: `system_prompt_file` names {path}, which is not there",
 )
@@ -28,11 +38,13 @@ def said_reason(error: str, say: Say | None = None) -> str:
     say = say or Say(system_language())
     for sentence in _KNOWN:
         if (values := values_of(sentence, error)) is not None:
+            if "reason" in values:
+                values["reason"] = said_reason(values["reason"], say)
             return say(sentence, **values)
     # one that names the file first
     if (named := _IN_FILE.fullmatch(error)) is not None:
         return named["file"] + said_reason(named["reason"], say)
-    return error
+    return said_tool_error(error, say)
 
 
 def returns_line(returns_at: str) -> str:
@@ -62,6 +74,8 @@ def said_error(
         title, text = said_refusal(told, Say(system_language()), setup, script)
         return title, f"{returns_line(returns_at)}\n{text}" if returns_at else text
     say = Say(system_language())
+    if kind == NOT_COMPACTED:
+        return say(_NOT_COMPACTED), said_tool_error(error, say)
     if error == _UNREACHED:
         return say("The service of the model cannot be reached"), kind or error
     if not error.startswith(NO_USABLE_MODEL):
@@ -82,4 +96,24 @@ def said_subagent_error(text: str) -> str:
     return said_in_result(text, Say(system_language()))
 
 
-__all__ = ["returns_line", "said_error", "said_reason", "said_subagent_error"]
+def said_service_error(text: str, tool: str = "") -> str:
+    """An error of ``tool``, a search or an install, with a refusal in it translated."""
+    return said_tool_error(text, Say(system_language()), tool)
+
+
+def said_in_short(text: str) -> str:
+    """An error inside a sentence: of a refusal only what the service refused."""
+    found = told_apart(text)
+    if found is None:
+        return text
+    return said_title(found[0], Say(system_language()))
+
+
+__all__ = [
+    "returns_line",
+    "said_error",
+    "said_in_short",
+    "said_reason",
+    "said_service_error",
+    "said_subagent_error",
+]

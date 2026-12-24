@@ -668,5 +668,9 @@ WORDS = {
     "The service of {service} does not answer {who}.": "Der Dienst von {service} antwortet {who} nicht.",
     "Trying again at {time} ({nth} of {of}).": "Nächster Versuch um {time} ({nth} von {of}).",
     "Trying again at {time} (try {nth}).": "Nächster Versuch um {time} (Versuch {nth}).",
+    "The conversation could not be compacted; it is unchanged": "Das Gespräch ließ sich nicht verdichten; es ist unverändert",
+    "The options of the tool '{name}' do not work: {reason}": "Die Optionen des Werkzeugs {name} funktionieren nicht: {reason}",
+    "DeepSeek API key is not configured. Run: {command}": "Für DeepSeek ist kein Schlüssel gespeichert. Ausführen: {command}",
+    "Codex subscription is not connected. Run: {command}": "Bei ChatGPT ist niemand angemeldet. Ausführen: {command}",
     "The service answers again at {time}.": "Der Dienst antwortet wieder ab {time}.",
 }

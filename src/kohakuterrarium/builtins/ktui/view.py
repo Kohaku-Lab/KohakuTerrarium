@@ -27,6 +27,7 @@ from kohakutui.ui import (
 
 from kohakuterrarium.builtins.kt_ui.spec import SpecError, validate_spec
 from kohakuterrarium.builtins.command_words.outage import outage_line
+from kohakuterrarium.builtins.command_words.turn_error import said_service_error
 from kohakuterrarium.builtins.ktui.above import Above, PlaceAbove
 from kohakuterrarium.builtins.ktui.call_ends import plain_end
 from kohakuterrarium.builtins.ktui.drawn import Drawn
@@ -635,7 +636,7 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells):
             return
         cell = self._cells.pop(job_id, None)
         plain = plain_end(error)
-        error = plain or error
+        error = plain or said_service_error(error, name)
         status = "error" if error else "ok"
         if plain:
             status = "interrupted"
