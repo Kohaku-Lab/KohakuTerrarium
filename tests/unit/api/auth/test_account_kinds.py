@@ -474,6 +474,7 @@ class TestStudio:
         app = _app()
         ann, tess = _as(app, ANN), _as(app, TESS)
         about = {"name": "crew", "on_update": "stop", "shared": True}
+        about["linked"] = False
         for client, writable in ((ann, False), (tess, True)):
             opened = client.post(self.OPEN, json={"path": "@crew"}).json()
             assert opened["package"] == about | {"writable": writable}
