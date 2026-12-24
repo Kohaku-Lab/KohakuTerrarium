@@ -1,7 +1,7 @@
 """The code blocks of the documentation can be used as they are printed.
 
-Every Python piece compiles and finds what it imports from KohakuTerrarium, and every
-configuration block can be read.
+Every Python piece compiles and finds what it imports from KohakuTerrarium, every
+configuration block can be read, and those of a creature are the config of one.
 """
 
 import ast
@@ -15,6 +15,8 @@ from pathlib import Path
 
 import pytest
 import yaml
+
+from kohakuterrarium.core.config.load import build_agent_config
 
 ROOT = Path(__file__).resolve().parents[3]
 PAGES = [ROOT / "README.md", *(ROOT / "docs").rglob("*.md")]
@@ -82,4 +84,28 @@ def test_configuration_blocks_can_be_read(language: str) -> None:
             wrong.append(f"{where}: {e}")
         except yaml.YAMLError as e:
             wrong.append(f"{where}: {e}")
+    assert not wrong, "\n".join(wrong)
+
+
+# Keys that only the config of a creature has at its top level.
+OF_A_CREATURE = {
+    *("base_config", "controller", "input", "output", "subagents", "termination"),
+    *("compact", "history", "startup_trigger", "tool_format", "tools", "triggers"),
+}
+
+
+def test_the_configs_of_creatures_are_loaded(tmp_path: Path) -> None:
+    wrong, read = [], 0
+    for where, _, text in blocks("yaml", "yml"):
+        for config in yaml.safe_load_all(text):
+            if not isinstance(config, dict) or not OF_A_CREATURE & set(config):
+                continue
+            if "creatures" in config:  # the manifest of a package
+                continue
+            read += 1
+            try:
+                build_agent_config({**config, "base_config": None}, tmp_path)
+            except Exception as e:
+                wrong.append(f"{where}: {type(e).__name__}: {e}")
+    assert read > 100
     assert not wrong, "\n".join(wrong)

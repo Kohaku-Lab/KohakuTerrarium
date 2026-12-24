@@ -416,7 +416,7 @@ skill_discovery:
 
 只檢查符合的條目是否寫了不存在的範圍或來源。檔案無法解析，或需要的條目不合規則時，代理會記錄警告並以空的 skill registry 繼續。Studio 目錄會顯示錯誤，不會列出未選目錄裡的 skill。
 
-## 怎麼選 dynamic 或 static skill mode？
+## 提示詞裡放多少工具說明？
 
 ```yaml
 tool_doc_mode: standard   # 預設：需要時用 `info` 載入完整文件

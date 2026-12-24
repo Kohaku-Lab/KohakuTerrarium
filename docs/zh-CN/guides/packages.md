@@ -436,12 +436,12 @@ git 仓库，直接 URL 安装路径没有变。市场是叠在其上的发现�
 ### 版本管理
 
 让 `kohaku.yaml` 的 `version:` 和 git 标签保持同步。`kt update` 会把
-市场包换成上述规则选出的版本；普通 git 克隆则做 `git pull`；锁定到标签的使用者可以
-手动 checkout：
+市场包换成上述规则选出的版本；普通 git 克隆则做 `git pull`。指名版本安装的包（`kt install @pkg@v1.2.0`）会留在
+那个版本，`kt update` 会这样告诉你；要换版本就再安装一次：
 
 ```bash
-cd ~/.kohakuterrarium/packages/my-pack
-git checkout v0.1.0
+kt install @my-pack@v0.2.0   # exactly this version, and stay on it
+kt install @my-pack          # the newest one, and `kt update` works again
 ```
 
 ## 运行时的扩展发现
@@ -483,6 +483,10 @@ triggers:
   要检查 `.link` 文件指向的目录还在。
 - **`kt update my-pack` 显示 “skipped”。** 可编辑安装和非 git 包没法
   用 `kt update` 更新。改源（可编辑）或重装（复制）。
+- **`kt update` 说 "installed at pinned version"。** 你安装时指名了那个版本。执行
+  `kt install @my-pack@<新版本>`，要最新的就用 `kt install @my-pack`。
+- **`kt update` 说 "local modifications"。** 有东西（多半是 Studio 编辑器）改了已安装包
+  里的文件。提交或丢弃这些修改，或重新安装。
 - **`python_dependencies` 没装上。** 确认 `kt install` 在当前环境有
   安装包的权限（用 virtualenv 或 `pip install --user`）。在 launcher
   管理的安装里，如果解释器的 site-packages 不可写或属于 macOS 应用，依赖会装进配置

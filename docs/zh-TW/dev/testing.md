@@ -155,7 +155,7 @@ from kohakuterrarium.testing import (
 llm = ScriptedLLM(["Hello.", "I'll use a tool.", "Done."])
 
 # 進階：用 ScriptEntry 做條件選擇與串流控制。
-# 工具呼叫語法必須符合 parser 的 tool_format（預設 bracket 格式）：
+# 回覆是文字，所以工具呼叫需要 tool_format: bracket 的 agent：
 # [/name]@@arg=value\nbody[name/]
 llm = ScriptedLLM([
     ScriptEntry("I'll search.", match="find"),   # 上一個 user message 含 "find" 時才觸發

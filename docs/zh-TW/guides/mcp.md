@@ -137,7 +137,7 @@ disable_provider_tools: [mcp_read_resource]
 
 執行時的 `mcp_connect` / `mcp_disconnect` 會同步重新整理這個 prompt 區段。把生物的 `mcp_tool_listing` 設為 `full` 可恢復舊的啟動文件（列出每台 server、工具與參數），它與 `tool_doc_mode` 相互獨立。
 
-接著用 `server`、`tool`、`args` 呼叫 `mcp_call`。在預設 bracket 格式下會長這樣：
+接著用 `server`、`tool`、`args` 呼叫 `mcp_call`。在 bracket 格式下會長這樣：
 
 ```
 [/mcp_call]

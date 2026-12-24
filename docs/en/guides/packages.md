@@ -452,11 +452,11 @@ Listing on TerrariumMarket is **not required**: packages are still just git repo
 
 ### Versioning
 
-Keep `version:` in sync with git tags. `kt update` re-resolves a marketplace package to its newest version whose author names your KohakuTerrarium (or, when none does, to the newest one, and says so) and swaps it in transactionally; a plain git clone is fast-forwarded. A package installed with an explicit version (`kt install @pkg@v1.2.0`) is refused, because that is what a pin means — move it with `kt install @pkg@<newversion>`:
+Keep `version:` in sync with git tags. `kt update` re-resolves a marketplace package to its newest version whose author names your KohakuTerrarium (or, when none does, to the newest one, and says so) and swaps it in transactionally; a plain git clone is fast-forwarded. A package installed with an explicit version (`kt install @pkg@v1.2.0`) stays at it, and `kt update` says so; move it by installing again:
 
 ```bash
-cd ~/.kohakuterrarium/packages/my-pack
-git checkout v0.1.0
+kt install @my-pack@v0.2.0   # exactly this version, and stay on it
+kt install @my-pack          # the newest one, and `kt update` works again
 ```
 
 ## Extension discovery at runtime
@@ -496,7 +496,7 @@ This lets a creature inside one package reference extensions declared in another
 
 - **`@my-pack/...` fails to resolve.** `kt list` to confirm the package is installed. For editable installs, check the `.link` file points at an existing directory.
 - **`kt update my-pack` says "skipped".** Editable and non-git packages can't be updated through `kt update`. Edit the source (editable) or reinstall (copy).
-- **`kt update` refuses with "installed at pinned version".** You asked for that exact version at install time. Run `kt install @my-pack@<newversion>`.
+- **`kt update` refuses with "installed at pinned version".** You asked for that exact version at install time. Run `kt install @my-pack@<newversion>`, or `kt install @my-pack` for the newest.
 - **`kt update` refuses with "local modifications".** Something (often a Studio editor) changed files inside the installed package. Commit or discard them, or reinstall.
 - **`python_dependencies` didn't install.** Confirm `kt install` had permission to install packages in the current environment (use a virtualenv or `pip install --user`). In a launcher-managed install the dependencies go to `runtime/package-deps/<abi>` under the config directory when the interpreter's site-packages is read-only or part of a macOS app; make sure that config directory is writable. A package that needs a different version of a library the release ships fails with a `PackageError` naming the conflict.
 - **Package tool shadows a builtin.** Built-in tools are resolved first. Rename the package tool if you want yours to win.

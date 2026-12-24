@@ -404,11 +404,11 @@ kt edit @my-pack/creatures/researcher
 
 ### 版本管理
 
-讓 `version:` 跟 git tag 保持同步。`kt update` 會把市集套件換成上述規則選出的版本；一般的 git clone 則做 `git pull`；鎖定在某個 tag 的使用者可以手動 checkout：
+讓 `version:` 跟 git tag 保持同步。`kt update` 會把市集套件換成上述規則選出的版本；一般的 git clone 則做 `git pull`。指名版本安裝的套件（`kt install @pkg@v1.2.0`）會留在那個版本，`kt update` 會這樣告訴你；要換版本就再安裝一次：
 
 ```bash
-cd ~/.kohakuterrarium/packages/my-pack
-git checkout v0.1.0
+kt install @my-pack@v0.2.0   # exactly this version, and stay on it
+kt install @my-pack          # the newest one, and `kt update` works again
 ```
 
 ## 執行期的擴充探索
@@ -447,6 +447,8 @@ triggers:
 
 - **`@my-pack/...` 解析失敗。** 先 `kt list` 確認套件有裝。Editable 安裝的話，檢查 `.link` 檔指向的目錄還存在。
 - **`kt update my-pack` 說 "skipped"。** Editable 和非 git 的套件不能透過 `kt update` 更新。Editable 直接改原始目錄，複製安裝就重裝。
+- **`kt update` 說 "installed at pinned version"。** 你安裝時指名了那個版本。執行 `kt install @my-pack@<新版本>`，要最新的就用 `kt install @my-pack`。
+- **`kt update` 說 "local modifications"。** 有東西（多半是 Studio 編輯器）改了已安裝套件裡的檔案。提交或捨棄這些修改，或重新安裝。
 - **`python_dependencies` 沒裝起來。** 確認 `kt install` 在目前環境有安裝套件的權限 (用 virtualenv 或 `pip install --user`)。在 launcher 管理的安裝裡，如果解譯器的 site-packages 不可寫或屬於 macOS 應用程式，依賴會裝進設定目錄下的 `runtime/package-deps/<abi>`，確認該設定目錄可寫。套件要求的版本和 release 自帶的套件庫版本衝突時，會拋出附衝突說明的 `PackageError`。
 - **套件工具被內建工具遮蔽。** 內建工具優先解析。想讓你的版本勝出，就改名。
 

@@ -86,7 +86,7 @@ session 或圖的共用 environment 裡。一個 `send_channel` 工具加上
 
 LLM 在一個回合中可以發出的行內指示，用來和框架溝通而不發動一次完整的工具 round-trip。它們和工具呼叫**用同一套語法家族**：生物設定的 `tool_format` (bracket / XML / native) 是哪一種，它們就長什麼樣。「指令」這個詞指的是**意圖** (和框架對話，而不是執行工具)，不是說它有另一套語法。
 
-預設 bracket 格式裡：
+`tool_format: bracket` 時如下（`native` 的生物用的是 `info` 與 `skill` 工具）：
 
 - `[/info]工具或子代理名[info/]`：按需載入某個工具或子代理的完整文件。
 - `[/read_job]job_id[read_job/]`：讀取執行中或已完成的背景 job 輸出 (body 支援 `--lines N` 與 `--offset M` 旗標)。

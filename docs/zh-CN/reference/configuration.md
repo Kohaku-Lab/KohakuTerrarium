@@ -56,7 +56,7 @@ Config 里指到其他文件或包的字段，解析顺序：
 | `termination` | dict | `null` | 否 | 终止条件。见 [终止](#终止)。 |
 | `sanitize_orphan_tool_calls` | bool | `true` | 否 | 发送历史给 provider 前，删除孤立的 tool-call / tool-result 片段。 |
 | `pwd_guard` | str | `"warn"` | 否 | 工作目录之外的文件访问：`warn` (放行；第一次用到某个路径时，结果会注明)、`block` (一律拒绝) 或 `off` (不检查)。工作目录只是默认位置，不是沙箱；需要真正的能力限制请用 `sandbox` 插件。 |
-| `tool_format` | str \| dict | `"bracket"` | 否 | `bracket`、`xml`、`native`，或自定义 dict 格式。`native` 需要设置的 LLM provider 支持结构化的 tool calling。 |
+| `tool_format` | str \| dict | `"native"` | 否 | `bracket`、`xml`、`native`，或自定义 dict 格式。`native` 需要设置的 LLM provider 支持结构化的 tool calling。 |
 | `mcp_servers` | list | `[]` | 否 | 每只代理的 MCP server。见 [MCP server](#生物-config-里的-mcp-server)。 |
 | `plugins` | list | `[]` | 否 | 插件。见 [插件](#插件)。 |
 | `no_inherit` | list[str] | `[]` | 否 | 改成**取代**而非合并的 key。例如 `[tools, subagents]`。 |

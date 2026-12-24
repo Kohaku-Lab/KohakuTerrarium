@@ -157,7 +157,7 @@ connections change. Set `mcp_tool_listing: full` on the creature to restore
 the legacy startup listing of every server, tool, and parameter; it is
 independent of `tool_doc_mode`.
 
-The LLM calls `mcp_call` with `server`, `tool`, and `args`. In the default
+The LLM calls `mcp_call` with `server`, `tool`, and `args`. In the
 bracket format that reads:
 
 ```

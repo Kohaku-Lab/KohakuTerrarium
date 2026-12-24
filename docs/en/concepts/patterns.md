@@ -153,7 +153,7 @@ be visible as separate creatures.
 
 **Shape.** Inside a turn, the controller emits small inline directives that talk to the framework: the `info` command loads a tool's full docs on demand, `read_job` reads partial output from a running background tool, `jobs` lists pending work, `wait` blocks on a stateful sub-agent. These run inline, with no new LLM round-trip.
 
-The syntax is whichever `tool_format` the creature is configured with; in the default bracket form, a command call looks like `[/info]tool_name[info/]`.
+This is for the text formats of `tool_format`; in the bracket form, a command call looks like `[/info]tool_name[info/]`.
 
 **Why it works.** Framework commands are a parser-level affordance,
 not tools. They cost nothing to invoke.

@@ -157,7 +157,7 @@ tool calls**: whatever `tool_format` the creature is configured with
 *intent* (talking to the framework rather than running a tool), not
 about a different syntax.
 
-In the default bracket format:
+With `tool_format: bracket` (a `native` creature uses the tools `info` and `skill`):
 
 - `[/info]tool_or_subagent_name[info/]`: load full documentation for a tool or sub-agent on demand.
 - `[/read_job]job_id[read_job/]`: read output from a running or completed background job (supports `--lines N` and `--offset M` flags in the body).

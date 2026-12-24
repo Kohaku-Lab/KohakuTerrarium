@@ -86,7 +86,7 @@ LLM 可以带参数调用的具名能力。shell 指令、文件编辑、网页�
 
 LLM 在一个回合中可以发出的行内指示，用来和框架沟通而不发动一次完整的工具 round-trip。它们和工具调用 **用同一套语法家族**：生物配置的 `tool_format` (bracket / XML / native) 是哪一种，它们就长什么样。「指令」这个词指的是 **意图** (和框架对话，而不是执行工具)，不是说它有另一套语法。
 
-预设 bracket 格式里：
+`tool_format: bracket` 时如下（`native` 的生物用的是 `info` 与 `skill` 工具）：
 
 - `[/info]工具或子代理名[info/]`：按需加载某个工具或子代理的完整文件。
 - `[/read_job]job_id[read_job/]`：读取执行中或已完成的背景 job 输出 (body 支持 `--lines N` 与 `--offset M` 旗标)。

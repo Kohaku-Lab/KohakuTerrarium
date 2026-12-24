@@ -574,7 +574,7 @@ cannot be parsed or a required entry is invalid, the agent logs a discovery
 warning and continues with an empty skill registry. The Studio catalog reports
 discovery errors instead of listing skills from unselected directories.
 
-## How do I choose dynamic vs static skill mode?
+## How much tool documentation goes into the prompt?
 
 ```yaml
 tool_doc_mode: standard   # default; `info` loads the full docs on demand

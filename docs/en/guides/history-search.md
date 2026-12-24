@@ -179,7 +179,7 @@ search was cancelled, and continues where it stopped after a restart. A model
 call that is still running is never repeated: later searches use keywords until
 it ends. Keyword and vector indexing keep separate progress.
 
-Tool args (shape; concrete syntax depends on your `tool_format`; default bracket shown):
+Tool args (shape; concrete syntax depends on your `tool_format`; bracket shown):
 
 ```
 [/search_history]

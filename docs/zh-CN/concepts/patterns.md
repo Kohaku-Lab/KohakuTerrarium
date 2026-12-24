@@ -100,7 +100,7 @@ triggers:
 
 **怎么组成：** 在同一轮内，controller 可以送出一些直接跟框架对话的小型 inline 指令：`info` 可按需加载某个 tool 的完整文档，`read_job` 可读取执行中后台工具的部分输出，`jobs` 可列出待处理工作，`wait` 可等待某个 stateful sub-agent。这些都是 inline 执行，不需要新的 LLM round-trip。
 
-语法取决于生物配置的 `tool_format`；在默认的 bracket 形式下，一条 command 调用会写成 `[/info]tool_name[info/]`。
+这是给文本形式的 `tool_format` 用的；在 bracket 形式下，一条 command 调用会写成 `[/info]tool_name[info/]`。
 
 **为什么能这样用：** framework commands 是 parser 层级的 affordance，不是 tools，所以调用它们本身几乎没有成本。
 

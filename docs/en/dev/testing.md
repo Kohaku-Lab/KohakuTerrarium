@@ -166,8 +166,8 @@ API. Feed it a list of responses and it hands them out in order.
 llm = ScriptedLLM(["Hello.", "I'll use a tool.", "Done."])
 
 # Advanced: ScriptEntry with match-based selection and streaming control.
-# Tool-call syntax must match the parser's tool_format; the default is
-# bracket: [/name]@@arg=value\nbody[name/]
+# A reply is text, so a tool call needs an agent with tool_format: bracket:
+# [/name]@@arg=value\nbody[name/]
 llm = ScriptedLLM([
     ScriptEntry("I'll search.", match="find"),   # only fires if last user msg contains "find"
     ScriptEntry("Sorry, can't.", match="help"),

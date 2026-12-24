@@ -156,8 +156,8 @@ from kohakuterrarium.testing import (
 llm = ScriptedLLM(["Hello.", "I'll use a tool.", "Done."])
 
 # 复杂一点：使用 ScriptEntry，支持按 match 选择，也能控制流式输出。
-# tool call 语法必须与 parser 的 tool_format 一致，默认是
-# bracket: [/name]@@arg=value\nbody[name/]
+# 回复是文本，所以工具调用需要 tool_format: bracket 的 agent：
+# [/name]@@arg=value\nbody[name/]
 llm = ScriptedLLM([
     ScriptEntry("I'll search.", match="find"),   # 只有最后一条用户消息里包含 "find" 才会触发
     ScriptEntry("Sorry, can't.", match="help"),

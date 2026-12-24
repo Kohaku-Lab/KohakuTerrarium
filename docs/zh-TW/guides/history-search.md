@@ -129,7 +129,7 @@ history:
 搜尋被取消時也一樣，重啟後從中斷處接著做。模型失敗或太慢時，`auto` 和 `hybrid`
 改用關鍵字並說明；明確指定 `semantic` 時則回傳錯誤。
 
-工具參數（形狀；實際語法取決於你的 `tool_format`，下面示範預設 bracket 格式）：
+工具參數（形狀；實際語法取決於你的 `tool_format`，下面以 bracket 格式示範）：
 
 ```
 [/search_history]
