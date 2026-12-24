@@ -214,7 +214,7 @@ Cut the conversation off at a message without answering. Returns
 
 | Method + path | Purpose |
 |---|---|
-| `GET {creature}/history` | A page of the history. `{creature_id}` may be `ch:<channel>`. Query: `limit`, `before`, `after`, `stream`, `history_id`, `since_event_id`; `shared_paths=true` sends each branch path once. A request for the whole log at once is refused. |
+| `GET {creature}/history` | A page of the history. `{creature_id}` may be `ch:<channel>`. Query: `limit`, `before`, `after`, `stream`, `history_id`, `since_event_id`; `shared_paths=true` sends each branch path once. `saving` is false while the session file cannot be written. A request for the whole log at once is refused. |
 | `GET {creature}/history/detail` | A value the page only previewed: `stream`, `ref`, `history_id`. |
 | `GET {creature}/events/{event_id}` | One event in full, such as the whole output of a tool. |
 | `GET {creature}/branches` | The branches of each turn: `{"turns": [{"turn_index", "branches", "latest_branch"}]}`. |
@@ -353,7 +353,8 @@ may show them, so they stay), `pearls`, `node` (the machines with a copy) and
 
 The files that sessions left on the disk and no saved session shows as its own:
 `{"items", "files", "bytes"}`, the largest item first. An item has `id`, `kind`,
-`name`, `title`, `files`, `bytes`, `last_changed`, `maybe_shown` and `samples` (up to
+`name`, `title` (the name of the session, else its summary or what was said first; empty
+for a deleted one), `creature`, `files`, `bytes`, `last_changed`, `maybe_shown` and `samples` (up to
 four pictures as `{"session", "artifact"}`). `kind` is `deleted_session`, or
 `before_upgrade` for the older copies of a session that goes on in a newer file
 while its first file is gone. With `maybe_shown` another saved session may still show
@@ -368,7 +369,7 @@ the ids that could not be deleted in `kept`.
 
 The old files of sessions that go on in a newer file beside them (`s.kohakutr` beside
 `s.kohakutr-v4`): `{"items", "bytes"}`, the largest item first. An item has `id`,
-`name`, `title`, `bytes` and `last_active` (of the session). KT 2.x needs the old file
+`name`, `title` and `creature` (as above), `bytes` and `last_active` (of the session). KT 2.x needs the old file
 to open the session, and KT mends a damaged newer file from it. A session whose old
 file somebody wrote since is not listed.
 

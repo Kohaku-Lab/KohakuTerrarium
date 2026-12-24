@@ -11,6 +11,7 @@ import { ElMessage } from "element-plus"
 
 import SettingsGroup from "@/design/settings/SettingsGroup.vue"
 import OldFilesRow from "@/features/settings/storage/OldFilesRow.vue"
+import { calledOf } from "@/features/settings/storage/calledOf"
 import StoredFilesRow from "@/features/settings/storage/StoredFilesRow.vue"
 import { savedPicture } from "@/features/canvas/store/pearlsApi"
 import { formatBytes } from "@/features/chat/composer/chatAttachments"
@@ -30,7 +31,7 @@ const summary = computed(() => {
   const count = left.value.items.length
   return count ? `${amount(left.value)} · ${t("settings.left.sessions", { n: count })}` : t("settings.left.none")
 })
-const items = computed(() => left.value.items.map((item) => ({ id: item.id, name: item.name, title: item.title, lines: linesOf(item), pictures: item.samples.map(savedPicture) })))
+const items = computed(() => left.value.items.map((item) => ({ id: item.id, name: item.name, title: calledOf(item, (item.last_changed || NaN) * 1000, locale.value), lines: linesOf(item), pictures: item.samples.map(savedPicture) })))
 
 const ask = computed(() => {
   const shown = left.value.items.some((item) => item.maybe_shown)
