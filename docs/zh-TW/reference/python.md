@@ -175,9 +175,9 @@ except kt.errors.KTError as e:
 
 - `await agent.run(content, *, timeout=None, source="programmatic", raise_on_error=True, commands=False) -> TurnResult`：`commands=True` 會把 `/` 開頭的文字當成斜線指令。不需要輪次的指令得到空的結果。
 - `agent.run_stream(content, *, timeout=None, source="programmatic", commands=False) -> AsyncIterator[TurnEvent]`
-- `await agent.run_until_settled(content, *, timeout=None, idle_timeout=None, on_wait=None, wait_notice_every=None, source="programmatic", raise_on_error=True) -> TurnResult`：
+- `await agent.run_until_settled(content, *, timeout=None, idle_timeout=None, on_wait=None, wait_notice_every=None, enough=None, source="programmatic", raise_on_error=True) -> TurnResult`：
   這一輪，以及它的背景工作之後帶回來的每一輪。`await agent.wait_until_settled(...)` 只等待、不送出內容；
-  `agent.settled` 表示是否沒有剩下的事。
+  `agent.settled` 表示是否沒有剩下的事。只剩背景工作時，每隔幾秒會呼叫一次 `enough`，回傳 `True` 就不再等。
 - `await agent.run_event(event, *, timeout=None, raise_on_error=False) -> TurnResult`：由一個 `TriggerEvent` 開始的輪次。
 
 執行期擴充 (模型從下一次請求起知道每一項)：

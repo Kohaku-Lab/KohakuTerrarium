@@ -77,6 +77,8 @@ class ToolContext:
     job_id: str = ""
     # a tool whose command writes to a file tells which one, so its output can be read live
     report_output_file: Callable[[Path], None] | None = None
+    # and which process runs it
+    report_process: Callable[[Any], None] | None = None
 
     @property
     def channels(self) -> Any:
