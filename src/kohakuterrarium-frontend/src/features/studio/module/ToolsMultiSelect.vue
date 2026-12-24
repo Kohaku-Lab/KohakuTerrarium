@@ -15,7 +15,7 @@
       <div v-else-if="!filteredTools.length" class="px-3 py-2 kt-text-caption text-warm-500 italic">
         {{ t("studio.module.tools.empty") }}
       </div>
-      <ul v-else class="py-1">
+      <ul v-else class="list-none py-1">
         <li v-for="tool in filteredTools" :key="tool.name">
           <label :class="['flex items-center gap-2 px-3 py-1 kt-text-body cursor-pointer transition-colors', isSelected(tool.name) ? 'bg-iolite/10 text-iolite dark:text-iolite-light' : 'hover:bg-warm-100 dark:hover:bg-warm-900']">
             <input type="checkbox" :checked="isSelected(tool.name)" class="shrink-0" @change="toggle(tool.name)" />

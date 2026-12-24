@@ -3,7 +3,7 @@
     <header class="kt-v2-line border-b shrink-0 h-12 flex items-center gap-2 px-4 min-w-0">
       <span class="i-carbon-folder text-warm-500 shrink-0" />
       <h1 class="kt-text-emphasis font-semibold text-warm-800 dark:text-warm-100 shrink-0 max-w-[40%] truncate">{{ label }}</h1>
-      <button v-if="ws.summary?.ref_prefix" type="button" class="chip-iolite font-mono shrink-0" :title="t('studioApp.overview.copyRef')" data-test="studio-ref" @click="copy(ws.summary.ref_prefix)">{{ ws.summary.ref_prefix }}</button>
+      <button v-if="ws.summary?.ref_prefix" type="button" class="h-7 px-1.5 shrink-0 rounded-md flex items-center gap-1 kt-text-body font-mono text-iolite dark:text-iolite-light hover:bg-iolite/10" :title="t('studioApp.overview.copyRef')" data-test="studio-ref" @click="copy(ws.summary.ref_prefix)">{{ ws.summary.ref_prefix }}<span class="i-carbon-copy kt-text-caption opacity-70" /></button>
       <span class="kt-text-caption text-warm-500 font-mono truncate min-w-0" :title="ws.root">{{ ws.root }}</span>
       <span class="flex-1" />
       <button type="button" :class="GHOST" data-test="studio-refresh" @click="ws.refresh()"><span class="i-carbon-renew" />{{ t("studioApp.overview.refresh") }}</button>
@@ -122,7 +122,7 @@ import { useI18n } from "@/platform/i18n/i18n"
  * module by what it does) and what this workspace already holds, with how
  * its modules are wired.
  */
-const GHOST = "kt-v2-edge kt-v2-panel h-8 px-2.5 rounded-lg border kt-text-body text-warm-700 dark:text-warm-200 hover:border-iolite/50 flex items-center gap-1.5"
+const GHOST = "kt-v2-edge kt-v2-panel h-8 px-2.5 rounded-lg border kt-text-body text-warm-700 dark:text-warm-200 hover:border-iolite/50 shrink-0 whitespace-nowrap flex items-center gap-1.5"
 
 const { t, starterText } = useI18n()
 const ws = useStudioWorkspaceStore()

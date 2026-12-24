@@ -4,7 +4,7 @@
 
     <component :is="group.advanced ? 'details' : 'div'" v-for="group in groups" :key="String(group.advanced)" :class="group.advanced ? 'border-t kt-v2-line pt-3' : ''">
       <summary v-if="group.advanced" class="cursor-pointer kt-text-caption font-medium text-warm-500 py-1">{{ layout.advancedLabel }}</summary>
-      <div class="grid grid-cols-1 sm:grid-cols-2" :class="[layout.spacious ? 'gap-x-5 gap-y-5' : 'gap-x-3 gap-y-2.5', group.advanced ? 'pt-4' : '']">
+      <div class="grid grid-cols-2 tight:grid-cols-1" :class="[layout.spacious ? 'gap-x-5 gap-y-5' : 'gap-x-3 gap-y-2.5', group.advanced ? 'pt-4' : '']">
         <div v-for="entry in group.entries" :key="entry.key" class="flex flex-col min-w-0" :class="[layout.spacious ? 'gap-2' : 'gap-1', isWide(entry) || entry.ui.wide ? 'col-span-full' : 'col-span-1']" :data-field="entry.key">
           <label class="font-medium flex items-center gap-1 min-w-0" :class="layout.spacious ? 'kt-text-body text-warm-600 dark:text-warm-300' : 'kt-text-body text-warm-500'">
             <span :class="entry.ui.label ? '' : 'font-mono'" class="truncate">{{ entry.ui.label || entry.key }}</span>

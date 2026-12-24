@@ -47,7 +47,7 @@
     <!-- Token usage breakdown -->
     <div v-if="tokens" class="shrink-0 flex flex-col gap-1">
       <div class="kt-text-micro uppercase tracking-wider text-warm-400">{{ t("sessionViewer.detail.tokens") }}</div>
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 font-mono">
+      <div class="grid grid-cols-2 tight:grid-cols-1 gap-2 font-mono">
         <div v-if="tokens.in != null">
           <span class="text-warm-400">{{ t("common.in") }}:</span> {{ tokens.in }}
         </div>

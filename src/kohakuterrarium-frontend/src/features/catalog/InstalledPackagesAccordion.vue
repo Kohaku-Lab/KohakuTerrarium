@@ -5,12 +5,12 @@
            ``$event.stopPropagation()`` on each button so clicking
            Update / Uninstall doesn't also toggle the expand state. -->
       <template #title>
-        <div class="flex items-center gap-2 w-full pr-2 max-sm:gap-y-0" :class="pkg.editable ? '' : 'max-sm:flex-wrap'">
+        <div class="flex items-center gap-2 w-full pr-2 tight:gap-y-0" :class="pkg.editable ? '' : 'tight:flex-wrap'">
           <div class="w-7 h-7 rounded-md flex items-center justify-center shrink-0 bg-gradient-to-br" :class="gradientFor(pkg)">
             <span class="i-carbon-cube text-white kt-text-body" aria-hidden="true" />
           </div>
 
-          <div class="flex-1 min-w-0 flex items-center gap-2 flex-wrap max-sm:basis-[calc(100%-2.25rem)]">
+          <div class="flex-1 min-w-0 flex items-center gap-2 flex-wrap tight:basis-[calc(100%-2.25rem)]">
             <span class="kt-text-body font-semibold text-warm-800 dark:text-warm-200 truncate">
               {{ packageName(pkg, t) }}
             </span>
@@ -31,7 +31,7 @@
             </span>
           </div>
 
-          <div v-if="auth.mayChangeHost" class="flex items-center gap-1 shrink-0" :class="pkg.editable ? '' : 'max-sm:w-full max-sm:pl-7'" @click.stop>
+          <div v-if="auth.mayChangeHost" class="flex items-center gap-1 shrink-0" :class="pkg.editable ? '' : 'tight:w-full tight:pl-7'" @click.stop>
             <el-switch v-if="uiRecord(pkg)" size="small" data-test="ui-toggle" :model-value="uiRecord(pkg).enabled" :loading="uiBusy.has(pkg.name)" :disabled="Boolean(uiRecord(pkg).error)" :title="t('library.ui.allow', { name: pkg.name })" @change="(value) => toggleUi(pkg, value)" />
             <button v-if="pkg.editable && !compact" type="button" class="btn-ghost !kt-text-body" data-test="open-studio" @click="$emit('open-studio', pkg)">
               <span class="i-carbon-tool-box kt-text-body mr-1" />
