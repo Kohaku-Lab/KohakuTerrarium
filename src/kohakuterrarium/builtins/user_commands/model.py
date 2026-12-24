@@ -12,6 +12,7 @@ from kohakuterrarium.modules.user_command.base import (
     ui_notify,
     ui_select,
 )
+from kohakuterrarium.utils.config_dir import to_run
 
 
 @register_user_command("model")
@@ -74,7 +75,7 @@ class ModelCommand(BaseUserCommand):
                 )
         else:
             lines.append(say("No models with API keys configured."))
-            lines.append(say("Run: {command}", command="kt login <provider>"))
+            lines.append(say("Run: {command}", command=to_run("kt login <provider>")))
         lines.append("")
         lines.append(
             say(

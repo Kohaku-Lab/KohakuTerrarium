@@ -225,6 +225,29 @@ class TestRecordedServer:
         assert self_uninstall.self_uninstall_cli(uninstall) == 0
         assert process.poll() is None
 
+    @pytest.mark.parametrize("run", ["usual", "own"])
+    def test_home_dir_finds_the_server_of_that_folder(
+        self, monkeypatch, capsys, process, tmp_path, run
+    ):
+        """Its record is where it was started from, or in the folder itself."""
+        usual, own, third = (str(tmp_path / n) for n in ("usual", "own", "third"))
+        monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path / run))
+        process.record(process=identity(process.pid), home=own)
+        parser = argparse.ArgumentParser()
+        add_serve_subparser(parser.add_subparsers(dest="command"))
+
+        def kt(*words):
+            monkeypatch.setenv("KT_CONFIG_DIR", usual)
+            monkeypatch.setenv("KT_SERVER_RUN_DIR", "")
+            return serve.serve_cli(parser.parse_args(["serve", *words]))
+
+        assert kt("status", "--home-dir", own) == 0
+        assert str(process.pid) in capsys.readouterr().out
+        assert kt("stop", "--home-dir", third) == 0
+        assert process.poll() is None, "the server of another folder"
+        assert kt("stop", "--home-dir", own) == 0
+        assert process.wait(10) is not None
+
     def test_two_starts_at_once_make_one_server(self, monkeypatch, process):
         spawned = []
 

@@ -65,6 +65,11 @@ ON_LINE = """(part) => {
   return [p.x, p.y]
 }"""
 
+PATHS = """() => [...document.querySelectorAll(".vue-flow__edge-path")].map((e) => e.getAttribute("d"))"""
+
+# Height of a letter of a chat in a node, on the screen.
+WORDS = """(e) => parseFloat(getComputedStyle(e).fontSize) * e.getBoundingClientRect().width / e.offsetWidth"""
+
 WRITER = """name: writer
 system_prompt: You write.
 tool_format: bracket
@@ -196,7 +201,10 @@ def test_a_person_connects_creatures_on_the_graph(tmp_path, browser):
         page.mouse.down()
         page.mouse.move(start[0] + by[0], start[1] + by[1], steps=6)
         shows(now, step)
+        lines = page.evaluate(PATHS)
         page.mouse.up()
+        page.wait_for_timeout(300)
+        assert page.evaluate(PATHS) == lines, f"lines jump at the end: {step}"
 
     with kt.serve() as server:
         made = server.http.post(
@@ -289,6 +297,46 @@ def test_a_person_connects_creatures_on_the_graph(tmp_path, browser):
             (50, -40),
             "while sizing",
         )
+        # Text that is selected neither keeps the node large nor a line in its port.
+        chat = node("Otto").locator(".kt-graph-chat")
+        page.evaluate("getSelection().selectAllChildren(document.body)")
+        large = node("Otto").bounding_box()
+        drag(
+            _middle(node("Otto").locator("[data-test=graph-node-size]").bounding_box()),
+            (-120, -90),
+            "while sizing with text selected",
+        )
+        small = node("Otto").bounding_box()
+        assert large["width"] - small["width"] > 100, "the node stays large"
+        assert large["height"] - small["height"] > 70, "the node stays large"
+        for view in ("Flow", "Network"):
+            page.get_by_role("radio", name=view).click()
+            node("Otto").locator(".kt-graph-chat").wait_for(timeout=SHOWN)
+            page.wait_for_timeout(500)
+            page.evaluate("getSelection().selectAllChildren(document.body)")
+            x, y = port("Otto", "give")
+            page.mouse.move(x, y)
+            page.mouse.down()
+            page.mouse.move(x + 60, y + 40, steps=8)
+            pulled = page.locator(".vue-flow__connection, [data-test=graph-pull-words]")
+            assert pulled.count(), f"no line from a port in {view}"
+            page.mouse.move(x, y, steps=4)
+            page.mouse.up()
+            page.keyboard.press("Escape")
+
+        # Chats in nodes have a size of their own, smaller than that of the Chat tab.
+        words = chat.get_by_text("One page is enough.")
+        first = words.evaluate(WORDS)
+        node("Otto").locator("[data-test=text-size-graphChat]").click()
+        page.locator("[data-test=text-size-larger]").click()
+        assert words.evaluate(WORDS) > first
+        for _ in range(2):
+            page.locator("[data-test=text-size-smaller]").click()
+        page.keyboard.press("Escape")
+        assert words.evaluate(WORDS) < first
+        tab = page.locator("[data-test=graph-opened-chat]")
+        share = words.evaluate(WORDS) / tab.evaluate(WORDS)
+        shows(now, "sized the text")
         drag(
             _middle(node("Mika").locator(".kt-graph-head").bounding_box()),
             (90, 30),
@@ -380,10 +428,11 @@ def test_a_person_connects_creatures_on_the_graph(tmp_path, browser):
                 assert joined == {("say", "hear"), ("give", "take")}, runs
             closed = head.bounding_box()
             head.dblclick(position={"x": 40, "y": 12})
-            page.locator(place).get_by_text("One page is enough.").wait_for(
-                timeout=SHOWN
-            )
+            words = page.locator(place).get_by_text("One page is enough.")
+            words.wait_for(timeout=SHOWN)
             page.wait_for_timeout(300)
+            kept = words.evaluate(WORDS) / tab.evaluate(WORDS)
+            assert abs(kept - share) < 0.03, f"the size of the text is lost in {view}"
             opened = head.bounding_box()
             zoom = page.locator(place).evaluate(
                 "e => e.getBoundingClientRect().width / e.offsetWidth"

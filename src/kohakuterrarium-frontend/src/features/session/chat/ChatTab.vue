@@ -15,7 +15,7 @@
         </section>
         <SecondColumn v-if="second.shown.value" @close="second.close" />
       </div>
-      <MembersPanel v-if="membersBeside" :channel="activeChannel" @hide="setMembersOpen(false)" />
+      <MembersPanel v-if="membersBeside" class="relative" :channel="activeChannel" @hide="setMembersOpen(false)" />
       <div v-if="!isCompact" class="kt-v2-dock-stack absolute z-30 flex flex-col items-end justify-end pointer-events-none" :style="place.dock.value" data-test="v2-dock-stack">
         <Transition name="kt-v2-window"
           ><div v-if="ctx.widget.value" ref="windowEl" class="kt-v2-window min-h-0 flex flex-col pointer-events-auto"><WidgetFrame :id="ctx.widget.value" :key="ctx.widget.value" /></div

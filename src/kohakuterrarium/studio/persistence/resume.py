@@ -6,8 +6,7 @@ layer adds lifecycle metadata and returns a ``Session`` handle.
 
 import asyncio
 import os
-from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
-from contextlib import contextmanager
+from collections.abc import Callable, Collection, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 from weakref import WeakValueDictionary
@@ -24,7 +23,7 @@ from kohakuterrarium.session.resume.target import resolve_resume_path
 from kohakuterrarium.session.unanswered import cut_short, note_unanswered
 from kohakuterrarium.studio.node.sessions.handles import session_handle
 from kohakuterrarium.studio.node.sessions.here import job_here, running_here
-from kohakuterrarium.studio.persistence.one_resume import one_resume
+from kohakuterrarium.studio.persistence.one_resume import FileResumes, one_resume
 from kohakuterrarium.studio.persistence.running import running_session
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 from kohakuterrarium.studio.sessions.handles import Session, now_iso as _now_iso
@@ -51,33 +50,8 @@ from kohakuterrarium.studio._runtime import as_engine
 logger = get_logger(__name__)
 
 
-class _FileResumes:
-    """The resumes of one session file: one at a time, heard by all who wait for it."""
-
-    def __init__(self) -> None:
-        self.turn = asyncio.Lock()
-        self._listeners: list[Callable[..., None]] = []
-        self._last: dict[str, Any] | None = None
-
-    def report(self, phase: str, done: int | None, total: int | None) -> None:
-        self._last = {"phase": phase, "done": done, "total": total}
-        for tell in tuple(self._listeners):
-            tell(**self._last)
-
-    @contextmanager
-    def heard_by(self, tell: Callable[..., None]) -> Iterator[None]:
-        """Tell ``tell`` where the running resume is, now and as it goes on."""
-        self._listeners.append(tell)
-        if self._last is not None:
-            tell(**self._last)
-        try:
-            yield
-        finally:
-            self._listeners.remove(tell)
-
-
-# The session files that are being resumed.
-_resuming: WeakValueDictionary[str, _FileResumes] = WeakValueDictionary()
+# By session file: what the engine of this process is resuming.
+_resuming: WeakValueDictionary[str, FileResumes] = WeakValueDictionary()
 
 
 async def resume_session(
@@ -99,14 +73,14 @@ async def resume_session(
     record says ``stopped`` are stopped again after adoption. ``closed_members`` are
     creatures that may not resume in their saved folder. A session that a worker ran
     before belongs to this computer from then on, under the same id. One that runs
-    already, here or on a worker, stays as it is and is the answer.
+    already, here or on a worker, stays as it is and is the answer. Who asks for a
+    file while it is being resumed hears how far that is and gets its session.
     """
     path = Path(path)
     # Reject missing paths before the resume layer can create an empty SQLite
     # file as a side effect of opening it.
     if not path.exists() and not discover_versions(path):
         raise SessionNotFoundError(f"Session not found: {path}")
-    path = await asyncio.to_thread(resolve_resume_path, path)
     async with one_resume(path):
         path = await asyncio.to_thread(resolve_resume_path, path)
         if (running := await running_session(service, path)) is not None:
@@ -160,9 +134,14 @@ async def resume_on_node(
     and gets its session.
     """
     file = Path(request["path"])
-    resumes = _resuming.setdefault(session_key(file), _FileResumes())
-    with resumes.heard_by(progress), progress_sink(resumes.report):
-        async with resumes.turn:
+    resumes = _resuming.setdefault(session_key(file), FileResumes())
+
+    def report(phase: str, done: int | None, total: int | None) -> None:
+        progress(phase=phase, done=done, total=total)
+        resumes.report(phase, done, total)
+
+    async with resumes.turn(progress):
+        with progress_sink(report):
             running = running_here(service, file)
             if running is not None and running[0] in meta_for(service):
                 return session_handle(as_engine(service), running[0]).to_dict()

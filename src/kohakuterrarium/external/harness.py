@@ -4,7 +4,8 @@ The harness opens after the agent starts and closes after it stops. With
 ``resume`` declared, ``harness_state()`` is saved in the session after every
 turn and on stop, tagged with the turn and branch it is current to, and handed
 to ``restore_harness`` before the first turn of a resumed session. A state from
-a later turn or another branch (a fork cut earlier) is not restored.
+a later turn or another branch (a fork cut earlier) is not restored, nor is one
+from another machine. The user is told with the first turn that began anew.
 """
 
 import asyncio
@@ -12,6 +13,12 @@ from typing import Any, ClassVar
 
 from kohakuterrarium.errors import ExternalCreatureUnsupportedError
 from kohakuterrarium.external.types import ExternalInput
+from kohakuterrarium.laboratory.machine_id import machine_id
+from kohakuterrarium.session.file_note import (
+    FILE_NOTE,
+    NEW_CONVERSATION,
+    file_note_text,
+)
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -23,6 +30,8 @@ class ExternalHarnessMixin:
     """Hook defaults plus harness open / restore / save / close."""
 
     interfaces: ClassVar[frozenset[str]]
+    # Whether ``restore_harness`` can go on with a state saved on another machine.
+    resumes_anywhere: ClassVar[bool] = False
     config: Any
     session_store: Any
     output_router: Any
@@ -31,6 +40,8 @@ class ExternalHarnessMixin:
         self._harness_open = False
         self._harness_restore_pending = True
         self._harness_lock = asyncio.Lock()
+        # What the user is told with the next turn, as the former state was not used.
+        self._new_conversation: dict[str, Any] | None = None
 
     async def open_harness(self) -> None:
         """Start the harness (process, connection, session); called after start."""
@@ -57,7 +68,11 @@ class ExternalHarnessMixin:
         raise ExternalCreatureUnsupportedError("resume is not declared")
 
     async def restore_harness(self, state: dict[str, Any]) -> None:
-        """Continue from a saved ``harness_state()`` (``resume``)."""
+        """Continue from a saved ``harness_state()`` (``resume``).
+
+        Raise when that is not possible; the harness then goes on with a new
+        conversation, and KT tells the user.
+        """
         raise ExternalCreatureUnsupportedError("resume is not declared")
 
     async def set_model(self, model: str, options: dict[str, Any]) -> None:
@@ -100,33 +115,66 @@ class ExternalHarnessMixin:
     async def _restore_saved_harness(self) -> None:
         if not self.supports("resume"):
             return
-        state = await _on_store(
+        self._new_conversation = None
+        record = await _on_store(
             self.session_store,
             _load_record,
             self.session_store,
             self._harness_state_key,
-            self._turn_index,
-            self._branch_id,
         )
-        if state is None:
+        elsewhere = record is not None and await asyncio.to_thread(
+            _is_from_elsewhere, record
+        )
+        usable = record is not None and _is_current(
+            record, self._turn_index, self._branch_id
+        )
+        if usable and elsewhere:
+            usable = self.resumes_anywhere
+        if record is not None and not usable:
+            self._begin_anew(elsewhere)
+        if not usable:
             logger.info(
                 "No restorable harness state; the harness starts fresh",
                 creature=self.config.name,
             )
             return
         try:
-            await self.restore_harness(state)
+            await self.restore_harness(record["state"])
         except Exception as exc:
+            self._begin_anew(elsewhere)
             logger.warning(
                 "restore_harness() failed; the harness continues fresh",
                 creature=self.config.name,
                 error=str(exc),
             )
 
+    def _begin_anew(self, elsewhere: bool) -> None:
+        self._new_conversation = {"kind": NEW_CONVERSATION, "elsewhere": elsewhere}
+
+    def _tell_new_conversation(self) -> None:
+        """Tell, once, that the harness does not know what was said before this turn."""
+        note, self._new_conversation = self._new_conversation, None
+        if note is not None:
+            self.output_router.notify_activity(
+                FILE_NOTE, file_note_text(note), metadata={"note": note}
+            )
+
+    async def _has_unread_state(self) -> bool:
+        """Whether the session has a state and no turn came that would restore it."""
+        if not self._harness_restore_pending:
+            return False
+        store, key = self.session_store, self._harness_state_key
+        return await _on_store(store, _load_record, store, key) is not None
+
     async def _save_harness_state(self) -> None:
-        """Persist ``harness_state()`` with the turn and branch it is current to."""
+        """Persist ``harness_state()`` with the turn, branch and machine it is of.
+
+        A state that was not used, or not looked at yet, stays until a turn has begun.
+        """
         store = self.session_store
         if store is None or not self.supports("resume") or not self._harness_open:
+            return
+        if self._new_conversation is not None or await self._has_unread_state():
             return
         try:
             state = self.harness_state()
@@ -141,6 +189,7 @@ class ExternalHarnessMixin:
             "state": state,
             "turn_index": self._turn_index,
             "branch_id": self._branch_id,
+            "machine": await asyncio.to_thread(machine_id),
         }
         try:
             await _on_store(store, _save_record, store, self._harness_state_key, record)
@@ -185,21 +234,27 @@ def _save_record(store: Any, key: str, record: dict) -> None:
     store.state[key] = record
 
 
-def _load_record(store: Any, key: str, turn_index: int, branch_id: int) -> dict | None:
-    """The saved state, or ``None`` when absent or from a later turn / other branch."""
+def _load_record(store: Any, key: str) -> dict | None:
+    """The saved record, or ``None`` when there is none with a state."""
     try:
         record = store.state.get(key)
     except Exception:
         return None
     if not isinstance(record, dict) or not isinstance(record.get("state"), dict):
         return None
+    return record
+
+
+def _is_current(record: dict, turn_index: int, branch_id: int) -> bool:
+    """Whether a record is neither of a later turn nor of another branch of this one."""
     saved_turn = record.get("turn_index")
-    if isinstance(saved_turn, int):
-        if saved_turn > turn_index:
-            return None
-        if saved_turn == turn_index and record.get("branch_id") not in (
-            None,
-            branch_id,
-        ):
-            return None
-    return record["state"]
+    if not isinstance(saved_turn, int) or saved_turn < turn_index:
+        return True
+    return saved_turn == turn_index and record.get("branch_id") in (None, branch_id)
+
+
+def _is_from_elsewhere(record: dict) -> bool:
+    """Whether a record names another machine than this one (requires blocking)."""
+    saved = record.get("machine")
+    here = machine_id() if saved else ""
+    return bool(here) and saved != here

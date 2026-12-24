@@ -68,7 +68,6 @@ import { useBrowserLanguage } from "@/features/setup/browserLanguage"
 import { useFollowSettings } from "@/features/settings/store/followSettings"
 import { useAttentionEffects } from "@/features/attention/store/useAttentionEffects"
 import { useKeyboardShortcuts } from "@/features/shell/commands/useKeyboardShortcuts"
-import { provideCodePin } from "@/features/chat/markdown/codePin"
 import { useAccess } from "@/platform/hosts/useAccess"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { useInstancesStore } from "@/features/shell/store/instances"
@@ -151,10 +150,6 @@ useWaitingNotices()
 useWaitingPearls()
 useFollowSettings()
 useBuiltinCommands()
-provideCodePin(async (block) => {
-  const { useCanvasStore } = await loadPart(() => import("@/features/canvas/store/canvas"))
-  useCanvasStore().pinBlock(block)
-})
 
 // Host picker state — accessed by ``HostChip`` via a global
 // event so we don't have to thread a prop through every shell

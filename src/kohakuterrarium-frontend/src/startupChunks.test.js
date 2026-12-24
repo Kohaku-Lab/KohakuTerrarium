@@ -8,6 +8,7 @@ import { describe, expect, it, onTestFinished } from "vitest"
 import {
   foreignAssets,
   lazyAtStartup,
+  missingAssets,
   assetsOf,
   shellAssets,
   startupAssets,
@@ -15,6 +16,7 @@ import {
 } from "../scripts/check-startup-assets.mjs"
 import { compressAssets } from "../scripts/compress-assets.mjs"
 import { shellHints } from "../scripts/vite-first-shell.mjs"
+import { namePage, partIcons } from "../scripts/vite-later-icons.mjs"
 import { startupLeaks } from "../scripts/vite-startup-guard.mjs"
 import { viewStages } from "../scripts/vite-view-chunks.mjs"
 import { DESKTOP_MEDIA, TOUCH_MEDIA } from "@/platform/device/shellRule"
@@ -322,6 +324,16 @@ describe("startup check", () => {
     expect(foreignAssets(put.dist)).toEqual(["https://fonts.example/css", "//cdn.example/x.js"])
   })
 
+  it("finds a file that a script names and the build does not have", () => {
+    const put = files()
+    put("index.html", '<script src="/assets/index-a.js"></script>')
+    put("assets/index-a.js", 'load("assets/view-b.js", ["assets/utilities-c.css"])')
+    put("assets/view-b.js", "")
+    expect(missingAssets(put.dist)).toEqual(["utilities-c.css"])
+    put("assets/utilities-c.css", "")
+    expect(missingAssets(put.dist)).toEqual([])
+  })
+
   it("finds a lazy chunk another startup chunk pulls in", () => {
     const put = files()
     const { dist } = put
@@ -365,6 +377,34 @@ describe("startup check", () => {
       [TOUCH_MEDIA]: ["assets/touchScreen-a.js", "assets/touch-a.js"],
       [DESKTOP_MEDIA]: ["assets/desk-a.js", "assets/desk-parts-a.js"],
     })
+  })
+})
+
+describe("the icons of later views", () => {
+  const icon = (names) => `${names}{--un-icon:url("data:image/svg+xml,<svg style='a{b}'/>")}`
+
+  it("leave the first sheet, which keeps its rules in their order", () => {
+    const [tab, tabOn, both] = [
+      icon(".i-carbon-tab"),
+      icon(".i-carbon-tab-on"),
+      icon(".i-a-x,.i-a-y"),
+    ]
+    const rest = "@media print{.p-1{margin:0}}.i-later-looking .p-2{margin:0}"
+    const css = `@layer a;:root{--a:1}${tab}${tabOn}${both}${rest}`
+    expect(partIcons(css, 'h("i",{class:"i-carbon-tab mr-1"}),"i-a-y"')).toEqual({
+      first: `@layer a;:root{--a:1}${tab}${both}${rest}`,
+      later: tabOn,
+    })
+  })
+
+  it("are named by the page, which does not load them at the start", () => {
+    const put = files()
+    const html = '<link rel="stylesheet" crossorigin href="/assets/utilities-x1.css">'
+    const names = ["assets/utilities-x1.css", "assets/utilities-x2.css", "assets/icons-x3.css"]
+    put("index.html", namePage(html, ...names))
+    expect(readFileSync(join(put.dist, "index.html"), "utf8")).toContain("/assets/icons-x3.css")
+    expect(startupAssets(put.dist)).toEqual(["assets/utilities-x2.css"])
+    expect(utilitiesLast(put.dist)).toBe(true)
   })
 })
 

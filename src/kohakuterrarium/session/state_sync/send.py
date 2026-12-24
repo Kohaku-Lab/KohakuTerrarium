@@ -1,4 +1,4 @@
-"""The worker's end: send what plugins keep and the controller's copy lacks."""
+"""The worker's end: send what creatures keep and the controller's copy lacks."""
 
 import asyncio
 import time
@@ -10,9 +10,12 @@ from typing import Any
 from kohakuterrarium.laboratory._internal.client import RequestFailedError
 from kohakuterrarium.laboratory.delivery.pace import last_to
 from kohakuterrarium.session.following import Follower, NotTakenError
-from kohakuterrarium.session.plugin_sync.values import MOST_BYTES, digest, to_text
+from kohakuterrarium.session.state_sync.values import MOST_BYTES, digest, to_text
 from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.session.store.records.plugin_state import plugin_rows
+from kohakuterrarium.session.store.records.state_rows import (
+    keys_for_copy,
+    rows_for_copy,
+)
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -21,14 +24,16 @@ logger = get_logger(__name__)
 _JOIN_SECONDS = 1.0
 
 Read = Callable[[Callable[[SessionStore], Any]], Awaitable[Any]]
+# Whether each row is there, and those that can be read.
+Kept = tuple[dict[str, bool], dict[str, Any]]
 
 
-class PluginStateTee(Follower):
-    """Sends each row a plugin wrote to the controller's copy of a session.
+class StateTee(Follower):
+    """Sends each row of the ``state`` table that belongs to a copy of the session.
 
     ``read`` calls a function with the session's store. ``free`` is waited for before
     each piece, so that the records go first. Only the last value of a row is sent,
-    and none that the copy has.
+    and none that the copy has. A deleted row goes from the copy too.
     """
 
     def __init__(
@@ -43,7 +48,7 @@ class PluginStateTee(Follower):
     ) -> None:
         self._read = read
         self._free = free
-        self._at_close: dict[str, Any] | None = None
+        self._at_close: Kept | None = None
         # The digest of each row as the copy has it.
         self._held: dict[str, str] = {}
         # The rows that were said to stay here.
@@ -51,11 +56,11 @@ class PluginStateTee(Follower):
         self._sent_at = -_JOIN_SECONDS
         self._ends = asyncio.Event()
         self._last = last_to(node, target)
-        super().__init__(session_id, node, namespace, target, what="plugin state")
+        super().__init__(session_id, node, namespace, target, what="kept state")
 
     def closing(self, store: SessionStore) -> None:
         """Note the rows of a store that closes, whose file is not opened again."""
-        self._at_close = plugin_rows(store)
+        self._at_close = _kept(store)
 
     async def finish(self) -> bool:
         self._ends.set()
@@ -65,17 +70,23 @@ class PluginStateTee(Follower):
         if named is not None:
             await self._join()
         await self._free()
-        if (rows := self._at_close) is None:
-            try:
-                rows = await self._read(partial(plugin_rows, named=named))
-            except Exception as exc:
-                self._not_there(exc)
-                return False
+        try:
+            there, rows = self._at_close or await self._read(
+                partial(_kept, named=named)
+            )
+            if named is not None and not all(there.values()):
+                named = None
+                there, rows = await self._read(_kept)
+        except Exception as exc:
+            self._not_there(exc)
+            return False
         texts = await asyncio.to_thread(self._texts, rows)
         try:
             if named is None:
                 marks = {key: mark for key, (_, mark) in texts.items()}
-                answer = await self._ask("plugin_state", marks=marks)
+                # Rows that cannot be sent stay in the copy as they are.
+                unsent = sorted(there.keys() - marks.keys())
+                answer = await self._ask("state", marks=marks, unsent=unsent)
                 if answer["lacks"] is None:
                     raise NotTakenError(self._session_id)
                 lacks = set(answer["lacks"])
@@ -93,7 +104,7 @@ class PluginStateTee(Follower):
 
     def _not_there(self, exc: Exception) -> None:
         logger.warning(
-            "plugin state not in the controller's copy",
+            "kept state not in the controller's copy",
             session_id=self._session_id,
             error=str(exc),
         )
@@ -117,7 +128,7 @@ class PluginStateTee(Follower):
                 if key not in self._told:
                     self._told.add(key)
                     logger.warning(
-                        "plugin state stays on this machine",
+                        "kept state stays on this machine",
                         session_id=self._session_id,
                         key=key,
                         error=str(exc),
@@ -132,7 +143,7 @@ class PluginStateTee(Follower):
         async def send(room: int) -> tuple[int, dict[str, Any]]:
             data = text[at : at + room]
             body = {**about, "offset": at, "data": data}
-            return len(data), await self._ask("plugin_state_piece", **body)
+            return len(data), await self._ask("state_piece", **body)
 
         at = 0
         while True:
@@ -146,4 +157,8 @@ class PluginStateTee(Follower):
             at = answer["held"]
 
 
-__all__ = ["PluginStateTee"]
+def _kept(store: SessionStore, named: set[str] | None = None) -> Kept:
+    return keys_for_copy(store, named=named), rows_for_copy(store, named)
+
+
+__all__ = ["StateTee"]

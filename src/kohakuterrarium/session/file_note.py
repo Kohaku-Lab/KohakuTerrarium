@@ -28,6 +28,10 @@ AWAY = "away"
 # elsewhere; ``waits`` while its answer may still come.
 ANSWERING = "answering"
 
+# The program behind a creature began a new conversation with the turn above: its former one
+# is on another machine (``elsewhere``) or could not be gone on with.
+NEW_CONVERSATION = "new_conversation"
+
 # The command that has the last message answered again.
 ANSWER_AGAIN = "/regen"
 
@@ -127,6 +131,16 @@ def file_note_text(note: dict) -> str:
             )
         case "cut_off":
             return "This turn was cut off before it was done."
+        case "new_conversation" if note.get("elsewhere"):
+            return (
+                "The former conversation of this creature is on another machine, so it "
+                "began a new one here. It does not know what was said before."
+            )
+        case "new_conversation":
+            return (
+                "This creature could not go on with its former conversation, so it began "
+                "a new one. It does not know what was said before."
+            )
         case "not_saved":
             return (
                 f"This session could not be saved: {note.get('error') or ''}. KT keeps "

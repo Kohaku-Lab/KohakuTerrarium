@@ -117,6 +117,56 @@ class TestResume:
                     pass
                 assert again.restored is None and "restore" not in again.calls
 
+    @pytest.mark.parametrize(
+        ("anywhere", "fails", "told"),
+        [(False, False, [True]), (True, False, []), (True, True, [True])],
+        ids=["of its machine", "of a service", "of a service that lost it"],
+    )
+    async def test_a_state_from_another_machine(
+        self, tmp_path, monkeypatch, store, anywhere, fails, told
+    ):
+        class Program(ScriptedExternalCreature):
+            resumes_anywhere = anywhere
+
+            async def restore_harness(self, state):
+                if fails:
+                    raise LookupError("no such conversation")
+                await super().restore_harness(state)
+
+        monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path / "one"))
+        first, _ = build(Program)
+        first.attach_session_store(store)
+        async with first:
+            await first.run("a")
+        monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path / "other"))
+        second, out = build(Program)
+        second.attach_session_store(store)
+        second._turn_index, second._branch_id = 1, 1  # as resume restores them
+        async with second:
+            assert (await second.run("b")).text == "echo: b"
+            await second.run("c")
+        notes = [one["note"] for one in out.of("file_note")]
+        assert [note["elsewhere"] for note in notes] == told
+        assert {note["kind"] for note in notes} <= {"new_conversation"}
+        assert (second.restored is None) == bool(told)
+
+    async def test_a_conversation_that_is_gone_is_told(self, store):
+        class Program(ScriptedExternalCreature):
+            async def restore_harness(self, state):
+                raise LookupError("no such conversation")
+
+        first, _ = build()
+        first.attach_session_store(store)
+        async with first:
+            await first.run("a")
+        second, out = build(Program)
+        second.attach_session_store(store)
+        second._turn_index, second._branch_id = 1, 1  # as resume restores them
+        async with second:
+            await second.run("b")
+        [note] = [one["note"] for one in out.of("file_note")]
+        assert (note["kind"], note["elsewhere"]) == ("new_conversation", False)
+
     async def test_restore_ignores_event_id_renumbering(self, store):
         store.state[KEY] = {
             "state": {"counter": 3},

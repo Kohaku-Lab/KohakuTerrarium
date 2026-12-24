@@ -24,7 +24,8 @@
 }
 
 .kt-transcript-reconnect__icon,
-.kt-transcript-processing__dot {
+.kt-transcript-processing__dot,
+.kt-transcript-processing__label {
   animation: kt-transcript-pulse 1.5s steps(22, jump-none) infinite;
 }
 
@@ -191,7 +192,8 @@
 @media (prefers-reduced-motion: reduce) {
   .kt-transcript-top__spinner,
   .kt-transcript-reconnect__icon,
-  .kt-transcript-processing__dot {
+  .kt-transcript-processing__dot,
+  .kt-transcript-processing__label {
     animation: none;
   }
 }

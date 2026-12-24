@@ -22,7 +22,7 @@ from kohakuterrarium.builtins.tools.web.deepseek import (
     validate_url,
 )
 from kohakuterrarium.builtins.tools.registry import register_builtin
-from kohakuterrarium.llm.profiles.api_keys import has_api_key
+from kohakuterrarium.builtins.tools.web.missing import unusable
 from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
 from kohakuterrarium.utils.deferred import deferred, deferred_module
 from kohakuterrarium.utils.logging import get_logger, log_dir
@@ -63,19 +63,12 @@ class WebFetchTool(BaseTool):
         self.refresh_runtime_options(dict(self.config.extra))
 
     def runtime_option_schema(self) -> dict[str, dict[str, Any]]:
-        disabled = (
-            {}
-            if has_api_key("deepseek")
-            else {
-                "deepseek": "DeepSeek API key is not configured. Run: kt config key set deepseek"
-            }
-        )
         return {
             "backend": {
                 "type": "enum",
                 "values": ["auto", "deepseek"],
                 "default": "auto",
-                "disabled_values": disabled,
+                **unusable(deepseek=("deepseek",)),
                 "doc": "auto uses the existing extractor chain; deepseek uses Fetch API.",
             },
             "fallback": {

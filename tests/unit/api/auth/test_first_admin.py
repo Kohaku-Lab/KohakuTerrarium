@@ -12,6 +12,7 @@ from kohakuterrarium.api.auth.db import (
     ensure_migrated,
 )
 from kohakuterrarium.api.auth.entrance_mark import ENTRANCE_SCOPE_KEY, PairedDevice
+from kohakuterrarium.api.auth.first_admin import COMMAND
 from kohakuterrarium.api.auth.users import create_user, list_users
 from kohakuterrarium.api.deps import set_service
 from tests.helpers.one_loop_client import one_loop_client
@@ -82,7 +83,7 @@ def test_only_at_the_computer_or_with_a_token(server, peer, headers, settings, m
         answer = client.post(ROUTE, json=ACCOUNT, headers=headers)
         assert answer.status_code == (200 if may else 403), answer.text
         if not may:
-            assert "kt admin users add NAME --role admin" in answer.text
+            assert COMMAND in answer.text
     with connection() as conn:
         assert [user.role for user in list_users(conn)] == ["admin"] * may
 
@@ -99,6 +100,29 @@ def test_only_at_the_computer_or_with_a_token(server, peer, headers, settings, m
 def test_what_arrives_from_here_for_somebody_else(server, marks):
     with server(wrap=_arrives_with(**marks)) as client:
         assert client.post(ROUTE, json=ACCOUNT).status_code == 403
+
+
+@pytest.mark.parametrize("own", [True, False], ids=["own folder", "usual folder"])
+def test_the_command_finds_the_folder_of_the_server(server, monkeypatch, tmp_path, own):
+    """The console says the whole line; who has no login hears of the option only."""
+    if not own:
+        for name in ("HOME", "USERPROFILE"):
+            monkeypatch.setenv(name, str(tmp_path))
+        monkeypatch.delenv("KT_CONFIG_DIR")
+    with server("192.0.2.7") as client:
+        told = client.app.state.missing_admin.command()
+        assert told == COMMAND + (f" --home-dir {tmp_path}" if own else "")
+        refused = client.post(ROUTE, json=ACCOUNT)
+        assert refused.status_code == 403
+        able = client.get("/api/auth/capabilities")
+        asked = client.get("/api/setup")
+        assert able.json()["auth"].get("own_home", False) is own
+        for answer in (refused, asked):
+            assert (
+                COMMAND in answer.text and ("--home-dir FOLDER" in answer.text) is own
+            )
+        for answer in (refused, able, asked):
+            assert tmp_path.name not in answer.text
 
 
 def test_it_is_gone_once_there_is_one(server):
