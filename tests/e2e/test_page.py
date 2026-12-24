@@ -767,6 +767,7 @@ def test_a_person_works_in_the_page(tmp_path, browser):
         shows(KEPT[1])
         page.reload()
         shows(KEPT[1])
+        shows(WORDS[0])
         assert not unsent.count()
         assert talk() == [*WORDS, *CUT, *CUT_AT_WORK, *LATER, *KEPT]
         a_window_lies_over_the_text()
