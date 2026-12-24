@@ -31,6 +31,7 @@ from kohakuterrarium.llm.profiles.resolve import (
 from kohakuterrarium.packages.locations import shown_name
 from kohakuterrarium.packages.walk import list_packages
 from kohakuterrarium.utils.config_dir import config_dir
+from kohakuterrarium.utils.cpp_runtime import missing_cpp_runtime
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -79,7 +80,7 @@ def _compiled_packages() -> str:
         except ImportError as exc:
             broken.append(f"{name}: {exc}")
     if broken:
-        raise ImportError("; ".join(broken))
+        raise ImportError("; ".join([*broken, *filter(None, [missing_cpp_runtime()])]))
     return ", ".join(loaded)
 
 

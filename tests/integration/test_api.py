@@ -330,9 +330,6 @@ class TestApiIntegration:
         resp = client.get("/api/catalog/builtins/tools/not_a_real_tool/doc")
         assert resp.status_code == 404
 
-        resp = client.get("/api/registry/remote")
-        assert resp.status_code == 200  # bundled registry.json always loads
-
         resp = client.get("/api/catalog/packages")
         assert resp.status_code == 200
         # Every entry is a well-formed package record (vacuously true

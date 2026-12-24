@@ -950,6 +950,9 @@ kt self-uninstall [--purge] [-y|--yes]
 - `--purge`：連同設定、工作階段與套件一起移除（整個 `~/.kohakuterrarium`）。
 - `-y`、`--yes`：不詢問。
 
+用 pip 或 pipx 安裝的 KohakuTerrarium 會留下，請用 `pip uninstall kohakuterrarium` 或
+`pipx uninstall kohakuterrarium` 移除。
+
 ---
 
 ## Extension
