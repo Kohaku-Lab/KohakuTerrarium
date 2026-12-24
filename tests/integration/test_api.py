@@ -846,6 +846,31 @@ class TestApiIntegration:
         assert [(m["provider"], m["name"]) for m in resp.json() if m["is_default"]] == [
             ("acme", "acme-fast")
         ]
+
+        # A default with an option of the model is still that model. A built-in model
+        # the user changed keeps its name, and is itself again once that is deleted.
+        def opus():
+            rows = client.get("/api/configs/models").json()
+            [row] = [r for r in rows if r["is_default"]]
+            named = (row["provider"], row["name"]) == ("anthropic", "claude-opus-4.8")
+            return named, row["source"], row["built_in"], row["max_context"]
+
+        chosen = {"name": "anthropic/claude-opus-4.8@reasoning=high"}
+        client.post("/api/settings/default-model", json=chosen)
+        shipped = opus()
+        assert shipped[:3] == (True, "preset", True)
+        changed = {
+            "name": "claude-opus-4.8",
+            "provider": "anthropic",
+            "model": "claude-opus-4-8",
+            "max_context": 123_456,
+        }
+        client.post("/api/settings/profiles", json=changed)
+        assert opus() == (True, "user", True, 123_456)
+        client.delete("/api/settings/profiles/anthropic/claude-opus-4.8")
+        assert opus() == shipped
+        chosen = {"name": "acme/acme-fast"}
+        client.post("/api/settings/default-model", json=chosen)
         # The model for compactions is chosen the same way; none is the creature's own.
         for name, kept in (("acme-fast", "acme/acme-fast"), ("", "")):
             resp = client.post("/api/settings/compact-model", json={"name": name})

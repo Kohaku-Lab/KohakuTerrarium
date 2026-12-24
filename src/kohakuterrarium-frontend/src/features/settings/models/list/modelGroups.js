@@ -1,0 +1,73 @@
+import { presetKey, providerOf } from "@/features/settings/models/presetModel"
+import { providerName, signsIn } from "@/features/models/inventory/providerName"
+
+const bare = (text) =>
+  String(text || "")
+    .split("/")
+    .at(-1)
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, "")
+
+/** Whether the provider's id of a model says more than its name. */
+export const idDiffers = (model) => bare(model.model) !== bare(model.name)
+
+/** The models of one provider: those in use, then the user's own, then the others as they are listed. */
+function ordered(models, inUse) {
+  const rank = (model) => (inUse.has(presetKey(model)) ? 0 : model.source === "user" ? 1 : 2)
+  return [...models].sort((a, b) => rank(a) - rank(b))
+}
+
+/**
+ * What the Models page lists, as `{ ready, locked, gone }`: the providers that can be used and
+ * those that cannot yet, each `{ name, label, models, listed, signIn }`, and the models whose
+ * provider was deleted. `listed` says that the provider can be asked for its models. With a
+ * `query` only what it finds stays; a provider found by its name keeps all its models.
+ */
+export function modelGroups(models, backends, { query = "", inUse = [] } = {}) {
+  const needle = query.trim().toLowerCase()
+  const used = new Set(inUse)
+  const has = (...texts) => texts.join(" ").toLowerCase().includes(needle)
+  const groups = new Map(
+    backends.map((backend) => [
+      backend.name,
+      {
+        name: backend.name,
+        label: providerName(backend.name, backend.built_in !== false),
+        ready: backend.available !== false,
+        listed: Boolean(backend.model_discovery),
+        signIn: signsIn(backend),
+        models: [],
+      },
+    ]),
+  )
+  const gone = []
+  for (const model of models) {
+    const name = providerOf(model)
+    if (model.provider_missing) {
+      gone.push(model)
+      continue
+    }
+    if (!groups.has(name))
+      groups.set(name, { name, label: name, ready: false, listed: false, models: [] })
+    const group = groups.get(name)
+    group.ready ||= model.available !== false
+    group.models.push(model)
+  }
+  const found = [...groups.values()]
+    .map((group) => ({
+      ...group,
+      models: ordered(
+        group.models.filter(
+          (model) => has(group.name, group.label) || has(model.name, model.model || ""),
+        ),
+        used,
+      ),
+    }))
+    .filter((group) => !needle || group.models.length || has(group.name, group.label))
+    .sort((a, b) => a.label.localeCompare(b.label))
+  return {
+    ready: found.filter((group) => group.ready),
+    locked: found.filter((group) => !group.ready),
+    gone: gone.filter((model) => has(model.name, model.model || "", providerOf(model))),
+  }
+}

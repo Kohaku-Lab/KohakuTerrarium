@@ -25,7 +25,7 @@
         <h3 :class="CAP">{{ t("touch.model.all") }}</h3>
         <div class="flex gap-2 overflow-x-auto scrollbar-none px-4 pb-2" data-test="model-providers" @wheel="wheelAlong">
           <button v-for="p in providers" :key="p.name" type="button" class="h-11 px-4 shrink-0 rounded-full border flex items-center gap-1.5 text-sm whitespace-nowrap" :class="[p.name === provider ? 'bg-iolite/12 border-iolite/60 text-iolite dark:text-iolite-light font-medium' : 'kt-v2-edge text-warm-700 dark:text-warm-200', p.available ? '' : 'opacity-60']" :aria-pressed="p.name === provider" :data-test="`model-provider-${p.name}`" @click="picked = p.name">
-            {{ p.name }}<span class="text-xs text-warm-500">{{ p.count }}</span>
+            {{ providerName(p.name) }}<span class="text-xs text-warm-500">{{ p.count }}</span>
           </button>
         </div>
         <ModelRow v-for="m in presets" :key="keyOf(m)" :name="m.name" :detail="about(m)" :current="m === currentEntry" :busy="going === keyOf(m)" :disabled="!!going" :data-test="`model-${m.name}`" @click="use(m)" />
@@ -53,6 +53,7 @@ import CurrentModel from "@/features/session/touch/pick/CurrentModel.vue"
 import ModelRow from "@/features/session/touch/pick/ModelRow.vue"
 import { eachModelOnce, recentModels } from "@/features/session/touch/pick/recentModels"
 import { useModelInventory } from "@/features/models/inventory/useModelInventory"
+import { providerName } from "@/features/models/inventory/providerName"
 import { useI18n } from "@/platform/i18n/i18n"
 import { accessOf, selectableRows } from "@/features/models/inventory/modelAccess"
 
@@ -94,12 +95,12 @@ const recents = computed(() =>
     .map((selector) => ({ selector, entry: findEntry(models.value, selector) }))
     .filter(({ entry }) => entry && entry !== currentEntry.value)
     .slice(0, RECENT_SHOWN)
-    .map(({ selector, entry }) => ({ selector, name: entry.name, detail: [providerOf(entry), selector.split("@")[1]?.replaceAll(",", " · ")].filter(Boolean).join(" · ") })),
+    .map(({ selector, entry }) => ({ selector, name: entry.name, detail: [providerName(providerOf(entry)), selector.split("@")[1]?.replaceAll(",", " · ")].filter(Boolean).join(" · ") })),
 )
 
 const keyOf = (m) => buildSelector(providerOf(m), m.name)
 function about(m, withProvider = false) {
-  return [withProvider && providerOf(m), m.model !== m.name && m.model, m.is_default && t("touch.model.default"), !m.available && t(m.provider_missing ? "switcher.providerMissing" : "touch.model.noKey")].filter(Boolean).join(" · ")
+  return [withProvider && providerName(providerOf(m)), m.model !== m.name && m.model, m.is_default && t("touch.model.default"), !m.available && t(m.provider_missing ? "switcher.providerMissing" : "touch.model.noKey")].filter(Boolean).join(" · ")
 }
 
 function use(m) {

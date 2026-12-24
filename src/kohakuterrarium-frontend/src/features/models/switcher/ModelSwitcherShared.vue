@@ -14,11 +14,11 @@
     <button type="button" class="model-pill" :class="{ 'is-disabled': !canPickModel }" :disabled="!canPickModel" :title="currentModel" @click="popoverVisible = !popoverVisible">
       <span v-if="loading && !models.length" class="text-warm-400 text-[11px]">{{ t("switcher.loadingModels") }}</span>
       <template v-else>
-        <span class="font-mono text-[11px] truncate max-w-[18rem]">{{ currentLabel || t("switcher.noModel") }}</span>
+        <span class="font-mono text-[11px] truncate max-w-[18rem]">{{ currentLabel || toValue(ctx.noModel) || t("switcher.noModel") }}</span>
         <span v-if="currentVariationSummary" class="model-pill-variation text-[10px] text-warm-400 shrink-0">
           {{ currentVariationSummary }}
         </span>
-        <el-icon class="shrink-0 text-warm-400"><ArrowDown /></el-icon>
+        <el-icon class="shrink-0 ml-auto text-warm-400"><ArrowDown /></el-icon>
       </template>
     </button>
     <el-drawer v-model="popoverVisible" :direction="drawerDirection" :with-header="false" :size="drawerSize" :modal="true" :close-on-click-modal="true" :destroy-on-close="false" append-to-body class="model-switcher-drawer">
@@ -35,7 +35,7 @@
             <div :id="`${uid}-providers-label`" class="model-switcher-heading">{{ t("switcher.provider") }}</div>
             <div role="tablist" :aria-labelledby="`${uid}-providers-label`" class="provider-tabs scrollbar-none" data-test="model-provider-tabs" @keydown="moveTabFocus">
               <button v-for="(provider, index) in providerOptions" :key="provider.name" type="button" role="tab" :aria-selected="draftProvider === provider.name" :aria-controls="`${uid}-list`" :tabindex="providerTabIndex(provider.name, index)" :title="provider.name" class="provider-tab" :class="{ 'is-active': draftProvider === provider.name, 'is-unavailable': !provider.available }" @click="selectProvider(provider.name)">
-                <span class="truncate">{{ provider.name }}</span>
+                <span class="truncate">{{ provider.label }}</span>
                 <span v-if="!provider.discoverable" class="provider-tab-count">{{ provider.count }}</span>
               </button>
             </div>
@@ -135,6 +135,7 @@ import { ArrowDown } from "@element-plus/icons-vue"
 
 import { useContextDraft } from "@/features/models/inventory/useContextDraft"
 import { modelName } from "@/features/models/inventory/modelName"
+import { providerName } from "@/features/models/inventory/providerName"
 import { useDensity } from "@/platform/device/useDensity"
 import { formatContext, takeContext, withContext } from "@/features/models/inventory/contextLength"
 import { useSharedT } from "@/platform/i18n/sharedT"
@@ -179,7 +180,7 @@ const drawerSize = computed(() => (isCompact.value ? "85%" : "min(640px, 90vw)")
 const draftProvider = ref("")
 const draftPreset = ref("")
 const draftSelections = reactive({})
-const catalog = useSwitcherCatalog(ctx.inventory, popoverVisible, draftProvider)
+const catalog = useSwitcherCatalog(ctx.inventory, popoverVisible, draftProvider, Boolean(ctx.setting))
 const catalogLimit = ref(50)
 watch([draftProvider, searchQuery, popoverVisible], () => {
   catalogLimit.value = 50
@@ -238,9 +239,11 @@ const providerOptions = computed(() => {
   for (const backend of catalog.providers.value) {
     if (rowSelectable(backend, access.value)) map.set(backend.name, { name: backend.name, available: backend.available, discoverable: true })
   }
-  return Array.from(map.values()).sort((a, b) => {
+  const own = new Set(catalog.providers.value.filter((backend) => backend.built_in === false).map((backend) => backend.name))
+  const labelled = Array.from(map.values(), (entry) => ({ ...entry, label: providerName(entry.name, !own.has(entry.name)) }))
+  return labelled.sort((a, b) => {
     if (a.available !== b.available) return a.available ? -1 : 1
-    return a.name.localeCompare(b.name)
+    return a.label.localeCompare(b.label)
   })
 })
 
@@ -260,7 +263,7 @@ const filteredPresets = computed(() => {
     })
     .sort((a, b) => {
       if (a.available !== b.available) return a.available ? -1 : 1
-      return a.name.localeCompare(b.name)
+      return Number(b.source === "user") - Number(a.source === "user")
     })
 })
 
@@ -526,6 +529,7 @@ function onPickTarget(target) {
 
 const buttonLabel = computed(() => {
   if (needsUpdate.value) return t("switcher.updateSwitch")
+  if (ctx.setting) return t("switcher.use")
   return needsSave.value ? t("switcher.saveSwitch") : t("switcher.switch")
 })
 

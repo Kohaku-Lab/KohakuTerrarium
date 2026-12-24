@@ -61,7 +61,7 @@ describe("deleting a provider", () => {
       without_model: [{ kind: "subagent", name: "explore", model: "acme/big" }],
     })
     const done = await ask(PROFILES, (question) => {
-      expect(box(question).text()).toContain("Also delete its presets (2)")
+      expect(box(question).text()).toContain("Also delete its models (2)")
       expect(
         box(question)
           .findAll("li")
@@ -76,7 +76,7 @@ describe("deleting a provider", () => {
       duration: 0,
       lines: [
         "Deleted provider: acme",
-        "Presets without a provider now: acme/fast, acme/big",
+        "Models without a provider now: acme/fast, acme/big",
         "Without a working model now, choose another one for:",
         "· Sub-agent explore (acme/big)",
       ],
@@ -97,7 +97,7 @@ describe("deleting a provider", () => {
     expect(api.deleteBackend).toHaveBeenLastCalledWith("acme", { presets: true })
     expect(said().lines).toEqual([
       "Deleted provider: acme",
-      "Deleted presets: acme/fast",
+      "Deleted models: acme/fast",
       "Without a working model now, choose another one for:",
       "· Default model (acme/fast)",
       "· Gem Amber (acme/fast)",

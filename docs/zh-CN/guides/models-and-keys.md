@@ -20,8 +20,8 @@ tags:
 | 用订阅登录 | 设置 → **供应商** | `/login <provider>` | `kt login codex` |
 | 加入供应商，或自己的模型服务器 | 设置 → **供应商** | `ctrl+k` → **Providers** | `kt config provider add` |
 | 删除供应商；每个地方都会问要不要连它的 preset 一起删 | 设置 → **供应商** | `ctrl+k` → **Providers** | `kt config provider delete <name>` |
-| 把模型存成 preset | 设置 → **模型** | `ctrl+k` → **Your models** | `kt config llm add` |
-| 选择默认模型 | 设置 → **模型** → 那个 preset → **设为默认** | `ctrl+k` → **Default model** | `kt model default <name>` |
+| 把模型存成 preset | 设置 → **模型** → **新增模型** | `ctrl+k` → **Your models** | `kt config llm add` |
+| 选择默认模型 | 设置 → **模型** → **默认模型** | `ctrl+k` → **Default model** | `kt model default <name>` |
 | 更换运行中生物的模型 | 聊天里的模型名称 | `/model` | |
 | 只这一次用别的模型启动 | | | `kt-ui`、`kt run` 或 `kt resume` 加上 `--llm <name>` |
 | 检查能不能用 | | | `kt doctor`；`kt doctor --ping` 会发送一次真正的请求 |

@@ -75,7 +75,7 @@ def _models(here: Here) -> str:
             for r in rows
             if r["is_default"]
         ),
-        "no preset has this name" if default != "none" else "",
+        "no model has this name" if default != "none" else "",
     )
     default += f" ({state})" if state else ""
     return f"default {default}; {works} of {len(rows)} usable, {own} saved by the user"
@@ -88,7 +88,7 @@ def _compactions(here: Here) -> str:
     rows = {f"{row['provider']}/{row['name']}": row for row in list_all()}
     row = rows.get(model.partition("@")[0])
     if row is None:
-        return f"{model} (no preset has this name)"
+        return f"{model} (no model has this name)"
     return f"{model} ({'usable' if row['available'] else _why_not(row)})"
 
 
@@ -164,11 +164,11 @@ ENTRIES = (
     setting(
         "models",
         "models",
-        "The model new creatures use, and the presets to choose from.",
+        "The model new creatures use, and all the models to choose from.",
         _models,
         "models-and-keys",
         more=_models_by_provider,
-        words=("default model", "preset", "add a model"),
+        words=("default model", "preset", "add a model", "reasoning effort"),
         matters_in=("cost", "creatures"),
         write=running.MODELS,
     ),

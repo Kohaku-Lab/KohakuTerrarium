@@ -66,18 +66,25 @@ the workspace ID from Model Studio. OpenCode Go offers a public catalog before
 sign-in and a workspace catalog when a Go key is configured. OpenRouter
 uses its public catalog before sign-in and its user-filtered catalog with a key.
 
-Open **Settings → Models → Browse provider models**, choose a provider, and
-search by name or model ID. Pick a model to review its context and output
-limits in the preset editor, then save it. Selecting a model with an existing
-preset opens that preset. Opening the picker, choosing a provider, or pressing
-**Refresh** reads only the selected provider. Paginated catalogs are fetched
-one page at a time. If the endpoint rejects listing, the picker shows the error.
-Saved presets stay local and can be selected by their full `provider/name`
-even when the catalog is offline.
+**Settings → Models** starts with the default model and the model for compaction,
+then lists the models of every provider that can be used. Providers without a key
+or sign-in stand below, one line each. **Add a model** (or **+** beside a
+provider) lists what a provider offers: one press adds a model and opens it, and
+one that KT has already is only opened. Opening the list, choosing a provider, or
+pressing **Refresh** reads only the selected provider. Paginated catalogs are
+fetched one page at a time. If the endpoint rejects listing, the error is shown,
+and **Describe one by hand** still adds a model. Saved presets stay local and can
+be selected by their full `provider/name` even when the catalog is offline.
+
+Open a model to choose what it usually does: reasoning, speed, cache, context
+length and output. Each choice is kept at once and holds wherever the model is
+used. A built-in model you changed keeps its name and is marked **changed**; it no
+longer follows later KT versions until **Back to the original** in its **…** menu.
+**All settings** has the other fields, the options to choose from and `extra_body`.
 
 In the desktop or web chat switcher, a provider with user presets opens on
-**Saved presets**. Choose **Provider models** to browse the endpoint, or
-**Saved presets** to choose a local configuration. The switcher keeps your
+**In KT**. Choose **Provider models** to browse the endpoint, or
+**In KT** to choose a local configuration. The switcher keeps your
 explicit choice when you move to another provider that supports it.
 Saved presets remain visible when discovery is offline.
 
@@ -107,12 +114,12 @@ then uses the values of the endpoint.
 A saved preset is identified by `provider/name`. When a catalog suggestion
 has the same name as your preset, switching uses your preset's model and
 settings. Multiple names can point to the same model ID with different
-context limits or variations. Choose the desired name in **Saved presets**.
+context limits or variations. Choose the desired name under **In KT**.
 **Save & switch** creates a preset when you select a new model.
-To keep both targets after a name collision, open **Settings → Models → New →
-Blank preset**. Choose the same provider, enter a different preset name and
-the model ID from the catalog, then save. You can now switch between the two
-names in **Saved presets**.
+To keep both targets after a name collision, open **Settings → Models → Add a
+model → Describe one by hand**. Choose the same provider, enter a different name
+and the model ID from the catalog, then save. You can now switch between the two
+names under **In KT**.
 
 You can delete a provider you added together with its presets or without them.
 Presets that stay are marked, and using one says that its provider is gone; they

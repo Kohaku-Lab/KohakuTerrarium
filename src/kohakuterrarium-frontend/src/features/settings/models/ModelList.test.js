@@ -1,31 +1,90 @@
 import { mount } from "@vue/test-utils"
 import ElementPlus from "element-plus"
 import { createPinia, setActivePinia } from "pinia"
-import { expect, it } from "vitest"
+import { beforeEach, expect, it } from "vitest"
 
 import "@/platform/i18n/settingsTexts"
+import { modelGroups } from "./list/modelGroups"
 import ModelList from "./ModelList.vue"
-import { groupPresets } from "./presetModel"
 
-it("marks the presets whose provider is gone, unlike those that only lack a key", () => {
-  setActivePinia(createPinia())
-  const preset = (provider, more) => ({ provider, name: "m", model: "m", source: "user", ...more })
-  const groups = groupPresets([
-    preset("gone", { available: false, provider_missing: true }),
-    preset("locked", { available: false }),
-    preset("ready", { available: true }),
-  ])
-  const list = mount(ModelList, { props: { groups }, global: { plugins: [ElementPlus] } })
-  const marks = Object.fromEntries(
-    list.findAll("[data-provider]").map((group) => {
-      const mark = group.find("[data-provider-missing]")
-      const title = group.find("h3 [title]").attributes("title")
-      return [group.attributes("data-provider"), [title, mark.exists() && mark.text()]]
-    }),
-  )
-  expect(marks).toEqual({
-    gone: ["Provider missing", "Provider missing"],
-    locked: ["no key", false],
-    ready: ["Provider ready", false],
+const model = (provider, name, more) => ({
+  provider,
+  name,
+  model: name,
+  source: "preset",
+  built_in: true,
+  available: true,
+  ...more,
+})
+const MODELS = [
+  ...["a", "b", "c", "d", "e", "f", "g", "h", "i"].map((name) => model("openai", `gpt-${name}`)),
+  model("openai", "gpt-own", { source: "user", built_in: false }),
+  model("gemini", "gemini-pro", { available: false }),
+  model("office", "mixtral", { source: "user", available: false, provider_missing: true }),
+]
+const BACKENDS = [
+  { name: "gemini", backend_type: "openai", built_in: true, available: false },
+  {
+    name: "house",
+    backend_type: "openai",
+    built_in: false,
+    available: true,
+    model_discovery: true,
+  },
+  {
+    name: "openai",
+    backend_type: "openai",
+    built_in: true,
+    available: true,
+    model_discovery: true,
+  },
+]
+
+function show(query = "") {
+  const inUse = "openai/gpt-i"
+  return mount(ModelList, {
+    props: {
+      groups: modelGroups(MODELS, BACKENDS, { query, inUse: [inUse] }),
+      usesOf: (one) => (`${one.provider}/${one.name}` === inUse ? ["default"] : []),
+      query,
+    },
+    global: { plugins: [ElementPlus] },
   })
+}
+const names = (part) => part.findAll("[data-model-row]").map((row) => row.get("span > span").text())
+
+beforeEach(() => setActivePinia(createPinia()))
+
+it("shows what can be used first, a long provider by its first models with the ones in use on top", async () => {
+  const list = show()
+  expect(list.findAll("[data-provider]").map((one) => one.attributes("data-provider"))).toEqual([
+    "house",
+    "openai",
+  ])
+  const openai = list.get("[data-provider=openai]")
+  expect(names(openai)).toEqual(["gpt-i", "gpt-own", "gpt-a", "gpt-b", "gpt-c", "gpt-d"])
+  await openai.get("[data-more-models]").trigger("click")
+  expect(names(openai)).toHaveLength(10)
+  await list.get("[data-provider=house] [data-provider-add]").trigger("click")
+  expect(list.emitted("add")).toEqual([["house"]])
+})
+
+it("keeps a provider without a key on one line, apart from models whose provider is gone", async () => {
+  const list = show()
+  const locked = list.get("[data-locked-provider=gemini]")
+  expect(names(locked)).toEqual([])
+  await locked.get("[data-connect]").trigger("click")
+  expect(list.emitted("configure")).toEqual([["gemini"]])
+  expect(list.findAll("[data-gone-model]").map((one) => one.attributes("data-gone-model"))).toEqual(
+    ["office/mixtral"],
+  )
+})
+
+it("finds a model of any provider, says what is missing for it, and offers to add one that is not there", async () => {
+  expect(names(show("gemini-p").get("[data-locked-provider=gemini]"))).toEqual(["gemini-pro"])
+  expect(names(show("gpt-h"))).toEqual(["gpt-h"])
+  expect(names(show("openai"))).toHaveLength(10)
+  const none = show("nowhere")
+  await none.get("[data-no-match] button").trigger("click")
+  expect(none.emitted("add")).toEqual([[""]])
 })

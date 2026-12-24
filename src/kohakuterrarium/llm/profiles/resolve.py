@@ -889,6 +889,8 @@ def list_all() -> list[dict[str, Any]]:
             "variation_groups": deepcopy(preset.variation_groups if preset else {}),
             "selected_variations": dict(profile.selected_variations or {}),
             "background": bool(preset and preset.background),
+            # whether KT or a package ships a model of this name, also under a changed one
+            "built_in": (profile.provider, profile.name) in catalog,
         }
 
     catalog = get_all_presets()
@@ -909,7 +911,8 @@ def list_all() -> list[dict[str, Any]]:
         if profile is not None:
             result.append(_entry(profile, preset, "preset"))
 
-    default = _default_model(_available)
+    # The default may name variations; the model it means is the part before them.
+    default = _default_model(_available).split("@", 1)[0]
     default_provider, default_bare = _split_provider_prefix(default)
     for entry in result:
         is_default = False

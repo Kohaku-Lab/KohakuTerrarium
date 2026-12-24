@@ -2,11 +2,11 @@
 export default {
   en: {
     "deleteProvider.question": 'Delete the provider "{name}"?',
-    "deleteProvider.presets": "Also delete its presets ({n})",
+    "deleteProvider.presets": "Also delete its models ({n})",
     "deleteProvider.presetsStay":
       "Otherwise they stay in the list and work again when a provider of this name is added.",
-    "deleteProvider.deletedToo": "Deleted presets: {names}",
-    "deleteProvider.waiting": "Presets without a provider now: {names}",
+    "deleteProvider.deletedToo": "Deleted models: {names}",
+    "deleteProvider.waiting": "Models without a provider now: {names}",
     "deleteProvider.choose": "Without a working model now, choose another one for:",
     "deleteProvider.follows": "These use the model of their creature again:",
     "deleteProvider.use.default": "Default model ({model})",
@@ -22,11 +22,11 @@ export default {
   },
   "zh-TW": {
     "deleteProvider.question": "要刪除供應商「{name}」嗎？",
-    "deleteProvider.presets": "一併刪除它的預設集（{n} 個）",
+    "deleteProvider.presets": "一併刪除它的模型（{n} 個）",
     "deleteProvider.presetsStay":
       "不勾選的話，它們會留在清單裡，重新加入同名的供應商後就能繼續使用。",
-    "deleteProvider.deletedToo": "已刪除的預設集：{names}",
-    "deleteProvider.waiting": "現在沒有供應商的預設集：{names}",
+    "deleteProvider.deletedToo": "已刪除的模型：{names}",
+    "deleteProvider.waiting": "現在沒有供應商的模型：{names}",
     "deleteProvider.choose": "以下項目現在沒有可用的模型，請另選一個：",
     "deleteProvider.follows": "以下項目會改回使用生物自己的模型：",
     "deleteProvider.use.default": "預設模型（{model}）",
@@ -42,11 +42,11 @@ export default {
   },
   "zh-CN": {
     "deleteProvider.question": "要删除供应商“{name}”吗？",
-    "deleteProvider.presets": "同时删除它的预设（{n} 个）",
+    "deleteProvider.presets": "同时删除它的模型（{n} 个）",
     "deleteProvider.presetsStay":
       "不勾选的话，它们会留在列表里，重新添加同名的供应商后就能继续使用。",
-    "deleteProvider.deletedToo": "已删除的预设：{names}",
-    "deleteProvider.waiting": "现在没有供应商的预设：{names}",
+    "deleteProvider.deletedToo": "已删除的模型：{names}",
+    "deleteProvider.waiting": "现在没有供应商的模型：{names}",
     "deleteProvider.choose": "以下项目现在没有可用的模型，请另选一个：",
     "deleteProvider.follows": "以下项目会改回使用生物自己的模型：",
     "deleteProvider.use.default": "默认模型（{model}）",
@@ -62,11 +62,11 @@ export default {
   },
   ja: {
     "deleteProvider.question": "プロバイダー「{name}」を削除しますか？",
-    "deleteProvider.presets": "このプロバイダーのプリセットも削除する（{n} 件）",
+    "deleteProvider.presets": "このプロバイダーのモデルも削除する（{n} 件）",
     "deleteProvider.presetsStay":
       "選ばない場合は一覧に残り、同じ名前のプロバイダーを追加するとまた使えます。",
-    "deleteProvider.deletedToo": "削除したプリセット：{names}",
-    "deleteProvider.waiting": "プロバイダーがなくなったプリセット：{names}",
+    "deleteProvider.deletedToo": "削除したモデル：{names}",
+    "deleteProvider.waiting": "プロバイダーがなくなったモデル：{names}",
     "deleteProvider.choose": "次の項目には使えるモデルがありません。別のモデルを選んでください：",
     "deleteProvider.follows": "次の項目は、クリーチャー自身のモデルを使う設定に戻ります：",
     "deleteProvider.use.default": "既定のモデル（{model}）",
@@ -82,11 +82,11 @@ export default {
   },
   ko: {
     "deleteProvider.question": "제공자 “{name}”을(를) 삭제할까요?",
-    "deleteProvider.presets": "이 제공자의 프리셋도 삭제 ({n}개)",
+    "deleteProvider.presets": "이 제공자의 모델도 삭제 ({n}개)",
     "deleteProvider.presetsStay":
       "선택하지 않으면 목록에 남으며, 같은 이름의 제공자를 추가하면 다시 쓸 수 있습니다.",
-    "deleteProvider.deletedToo": "삭제한 프리셋: {names}",
-    "deleteProvider.waiting": "이제 제공자가 없는 프리셋: {names}",
+    "deleteProvider.deletedToo": "삭제한 모델: {names}",
+    "deleteProvider.waiting": "이제 제공자가 없는 모델: {names}",
     "deleteProvider.choose": "다음 항목에는 쓸 수 있는 모델이 없습니다. 다른 모델을 고르세요:",
     "deleteProvider.follows": "다음 항목은 다시 크리처 자신의 모델을 사용합니다:",
     "deleteProvider.use.default": "기본 모델 ({model})",
@@ -102,11 +102,11 @@ export default {
   },
   de: {
     "deleteProvider.question": "Den Anbieter „{name}“ löschen?",
-    "deleteProvider.presets": "Auch seine Vorgaben löschen ({n})",
+    "deleteProvider.presets": "Auch seine Modelle löschen ({n})",
     "deleteProvider.presetsStay":
       "Sonst bleiben sie in der Liste und funktionieren wieder, sobald ein Anbieter mit diesem Namen hinzugefügt wird.",
-    "deleteProvider.deletedToo": "Gelöschte Vorgaben: {names}",
-    "deleteProvider.waiting": "Vorgaben, die jetzt keinen Anbieter haben: {names}",
+    "deleteProvider.deletedToo": "Gelöschte Modelle: {names}",
+    "deleteProvider.waiting": "Modelle, die jetzt keinen Anbieter haben: {names}",
     "deleteProvider.choose": "Jetzt ohne nutzbares Modell, bitte ein anderes wählen für:",
     "deleteProvider.follows": "Diese nutzen wieder das Modell ihrer Kreatur:",
     "deleteProvider.use.default": "Standardmodell ({model})",

@@ -33,12 +33,13 @@
 import { computed } from "vue"
 import { ElMessageBox } from "element-plus"
 import { useI18n } from "@/platform/i18n/i18n"
+import { providerName } from "@/features/models/inventory/providerName"
 import ProviderRow from "./ProviderRow.vue"
 // `isNew`: it was just made, so a guide finds it without knowing its name.
 const props = defineProps({ backend: { type: Object, required: true }, isNew: Boolean, editing: Boolean, modelValue: { type: String, default: "" } })
 const emit = defineEmits(["update:modelValue", "edit", "save", "cancel", "delete"])
 const { t } = useI18n()
-const displayName = computed(() => (props.backend.built_in ? { deepseek: "DeepSeek", qwen: "Qwen · DashScope", "opencode-go": "OpenCode Go", minimax: "MiniMax", openai: "OpenAI", openrouter: "OpenRouter", anthropic: "Anthropic", gemini: "Gemini", mimo: "MiMo", "kimi-code": "Kimi Code", "glm-coding": "GLM Coding" }[props.backend.name] || props.backend.name : props.backend.name))
+const displayName = computed(() => providerName(props.backend.name, props.backend.built_in))
 async function confirmRemove() {
   try {
     await ElMessageBox.confirm(t("settings.keys.deleteConfirm", { provider: props.backend.name }), { type: "warning", confirmButtonText: t("common.delete"), cancelButtonText: t("common.cancel") })

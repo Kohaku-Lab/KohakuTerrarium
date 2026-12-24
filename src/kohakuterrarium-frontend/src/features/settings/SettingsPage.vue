@@ -68,7 +68,7 @@
         </SectionShell>
 
         <!-- ════════════════════════ Models ════════════════════════ -->
-        <ModelsSection v-if="section.id === 'models'" data-place="models" :title="sectionTitle(section)" :hint="sectionHint(section)" :backends="backends" :stored-in="presetsPlace" @configure="configureDiscovery" />
+        <ModelsSection v-if="section.id === 'models'" data-place="models" :title="sectionTitle(section)" :hint="sectionHint(section)" :backends="backends" @configure="configureDiscovery" />
 
         <!-- ════════════════════════ MCP Servers ════════════════════════ -->
         <SectionShell v-if="section.id === 'mcp'" :title="sectionTitle(section)" :hint="sectionHint(section)" bare>
@@ -352,9 +352,7 @@ const providerNode = ref("_host")
 
 // Where the server keeps them; empty: keys are in the keychain of the system.
 const KEYS_FILE = "api_keys.yaml"
-const PRESETS_FILE = "llm_profiles.yaml"
 const keysPlace = ref(KEYS_FILE)
-const presetsPlace = ref(PRESETS_FILE)
 
 function configureDiscovery(name) {
   providerNode.value = "_host"
@@ -507,7 +505,6 @@ async function loadBackends() {
   try {
     const data = await settingsAPI.getBackends()
     backends.value = data.backends || []
-    presetsPlace.value = data.stored_in || PRESETS_FILE
   } catch {
     /* ignore */
   }
