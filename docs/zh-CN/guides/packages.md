@@ -71,6 +71,10 @@ plugins:
     module: my_pack.plugins.my_guard
     class: MyGuard
 
+subagents:
+  - name: mapper               # a SubAgentConfig in the module
+    module: my_pack.subagents.mapper
+
 io:
   - name: mail_input
     module: my_pack.io.mail
@@ -490,6 +494,40 @@ kt edit @my-pack/creatures/researcher
 用 `$EDITOR` 打开 `config.yaml`（回退到 `$VISUAL`，再到 `nano`；Windows 上是记事本）。
 可编辑安装改的是源；普通安装改的是
 `~/.kohakuterrarium/packages/` 下的副本。
+
+## 检查包
+
+`kt validate` 在别人安装之前检查整个包：`kohaku.yaml` 能不能读、列出的每个部分能不能加载而且种类正确、每只生物和每份配方能不能组装。它不调用模型，也不需要密钥。
+
+```bash
+kt validate              # 当前文件夹里的包
+kt validate ./my-pack
+```
+
+```text
+kohaku.yaml:14: my_pack.tools.my_tool 里没有 MyTol；你是不是要写 MyTool？
+creatures/researcher/config.yaml:6: 没有“raed”这个内置工具
+my-pack：2 个错误
+```
+
+每个错误一行，退出码是 `1`。能用但可能出乎意料的事，例如技能没有 `description`，会以“提醒：”列出，不影响退出码。包的代码会被导入，所以只检查你也愿意安装的包。在 CI 里：
+
+```yaml
+# .github/workflows/check.yml
+on: [push, pull_request]
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install kohakuterrarium
+      - run: kt validate
+```
+
+`python_dependencies` 列出的库在那里也要装好：检查之前先执行 `kt install .`。
 
 ## 发布
 

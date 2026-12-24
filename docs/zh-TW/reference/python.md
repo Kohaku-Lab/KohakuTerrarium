@@ -813,6 +813,9 @@ async with await agent("@kt-biome/creatures/swe", llm="default") as swe:
 - `await validate.terrarium(path, *, llm_binding=None) -> TeamReport`：
   對配方的整個團隊做同樣的檢查，接線與實際執行時相同。`TeamReport`：`name`、
   `config_path`、`creatures`（每個成員一份 `ValidationReport`）、`channels`、`warnings`。
+- `validate.package(path=".") -> Checked`：套件資料夾，連同它列出的每個部分、生物和配方；
+  不必先安裝，程式碼會被匯入。有錯誤時拋出 `PackageError`，每個錯誤一行。`Checked`：`name`、
+  `parts`（每種各有幾個）、`faults`、`warnings`（各有 `file`、`line`、`text`）。
 - `await validate.ping(selector_or_provider=None, *, timeout=30.0) -> str`：
   跑一次最小的 LLM 來回；回傳回覆文字。
 - `await validate.answers(selector, *, timeout=20.0) -> str`：送出一個短請求，回傳最先收到的文字；
