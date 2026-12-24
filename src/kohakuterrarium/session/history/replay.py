@@ -31,6 +31,7 @@ from kohakuterrarium.session.history.branch_paths import (  # noqa: F401 - re-ex
     resolve_branch_view_strict,
 )
 from kohakuterrarium.session.history.selection import SelectionCompatibility
+from kohakuterrarium.session.store.events.digest import REWOUND_EVENT
 
 # Parent paths identify the selected branches of earlier turns. Legacy events
 # derive this ancestry from event order when no explicit path was persisted.
@@ -422,10 +423,6 @@ def compact_covered_event_ids(
         } and isinstance(event.get("event_id"), int):
             covered.add(event["event_id"])
     return covered
-
-
-# Messages from a place in a turn onward were taken out of the conversation.
-REWOUND_EVENT = "context_rewound"
 
 
 def _bind_replayed_slip(

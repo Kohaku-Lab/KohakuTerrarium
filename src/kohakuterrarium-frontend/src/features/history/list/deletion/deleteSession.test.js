@@ -11,6 +11,7 @@ vi.mock("element-plus", () => ({
 }))
 
 import { useI18n } from "@/platform/i18n/i18n"
+import { keepText, readTexts } from "@/features/canvas/waiting/waitingTexts"
 import { deleteSession } from "./deleteSession"
 
 const nothing = {
@@ -76,6 +77,21 @@ describe("deleting a session", () => {
     await deleteSession(useI18n().t, "assistant_e907267a", "bright-comet")
     expect(api.describeDeletion).toHaveBeenLastCalledWith("assistant_e907267a")
     expect(api.delete).toHaveBeenLastCalledWith("assistant_e907267a", { artifacts: false })
+  })
+
+  it("names what is written in its pearls and not saved, which goes with it", async () => {
+    const text = { basedOn: "v1", title: "Shopping", content: "flour", waits: true }
+    keepText("s1", "pearl:bay:p1", text)
+    keepText("s2", "pearl:bay:p2", text)
+    api.delete.mockRejectedValueOnce(new Error("in use"))
+    await ask({}, (question) => {
+      expect(part(question, "unsaved").text()).toContain("Shopping")
+    })
+    expect(readTexts("s1")).toEqual({ "pearl:bay:p1": text })
+    await ask({})
+    expect(readTexts("s1")).toEqual({})
+    expect(readTexts("s2")).toEqual({ "pearl:bay:p2": text })
+    await ask({}, (question) => expect(part(question, "unsaved").exists()).toBe(false))
   })
 
   it("shows a box only where it does something", async () => {

@@ -10,7 +10,8 @@ from typing import Any, Callable, NamedTuple
 from kohakuterrarium.core.compact.branch import compact_rule_from_event
 from kohakuterrarium.core.conversation.continuation import load_persisted_branch_view
 from kohakuterrarium.core.conversation.snapshot import prepare_snapshot
-from kohakuterrarium.session.history.replay import index_parent_paths
+from kohakuterrarium.session.history.prefix_window import StandInNeededError
+from kohakuterrarium.session.history.replay import REWOUND_EVENT, index_parent_paths
 from kohakuterrarium.session.store.events.digest import (
     COMPACT_TYPES,
     RESULT_TYPES,
@@ -31,14 +32,10 @@ class ResumeWindow(NamedTuple):
     skipped: int
 
 
-class _StubReplayed(Exception):
-    """A stand-in reached a replay, so the window cannot answer."""
-
-
 def _guarded(replay: Callable) -> Callable:
     def run(events: list[dict], **kwargs: Any) -> list[dict]:
         if any(event.get(STUB_FLAG) for event in events):
-            raise _StubReplayed
+            raise StandInNeededError
         return replay(events, **kwargs)
 
     return run
@@ -118,12 +115,12 @@ def read_resume_window(
         replaced = set() if rule is None else rule.path
         standing, standing_results = digest.unreplaced_jobs(floor, replaced)
         calls = digest.calls_below(floor, (tail_results | standing_results) - {""})
-        wanted = {*standing, *calls, *digest.summaries_below(floor)}
+        rewinds = [seq for (seq,) in digest.rewinds if seq < floor]
+        wanted = {*standing, *calls, *digest.summaries_below(floor), *rewinds}
     kept = store.get_events_at_seqs(namespace, sorted(wanted))
     older = {**stubs, **kept}
-    real = [
-        kept[seq] for seq in sorted(kept) if kept[seq].get("type") not in COMPACT_TYPES
-    ]
+    apart = {*COMPACT_TYPES, REWOUND_EVENT}
+    real = [kept[seq] for seq in sorted(kept) if kept[seq].get("type") not in apart]
     events = [*(older[seq] for seq in sorted(older)), *tail]
     try:
         prepared = prepare_snapshot(
@@ -138,7 +135,7 @@ def read_resume_window(
             keep_delivered_pending=True,
             replay_without_candidate=False,
         )
-    except _StubReplayed:
+    except StandInNeededError:
         return None
     if prepared is None:
         return None

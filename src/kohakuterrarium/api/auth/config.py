@@ -2,7 +2,8 @@
 
 Each load returns a fresh immutable snapshot. Field precedence is environment,
 secret file, TOML, then default; an explicitly empty token disables its gate and
-must not fall through to a lower-precedence secret.
+must not fall through to a lower-precedence secret. A value nobody knows counts as
+not given.
 """
 
 import os
@@ -10,16 +11,24 @@ import tomllib
 from dataclasses import dataclass
 from pathlib import Path
 
+from kohakuterrarium.utils import switches
 from kohakuterrarium.utils.config_dir import config_dir
 from kohakuterrarium.utils.file.private import restrict_to_owner
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.switches import Unread, unread
 
 logger = get_logger(__name__)
 
-_VALID_MULTI_USER_MODES: frozenset[str] = frozenset({"off", "optional", "required"})
-_VALID_REGISTRATION_MODES: frozenset[str] = frozenset(
-    {"open", "invite_only", "admin_only"}
-)
+# Every field of the policy that is no secret, by its name in config.toml.
+_SWITCHES = {
+    "multi_user": switches.ACCOUNTS,
+    "registration": switches.REGISTRATION,
+    "loopback_bypass": switches.LOOPBACK_BYPASS,
+    "refuse_public_without_login": switches.REFUSE_PUBLIC,
+    "session_expire_hours": switches.SESSION_EXPIRE_HOURS,
+    "session_idle_minutes": switches.SESSION_IDLE_MINUTES,
+    "bcrypt_rounds": switches.BCRYPT_ROUNDS,
+}
 
 
 @dataclass(frozen=True)
@@ -100,7 +109,7 @@ class AuthConfig:
         }
 
 
-# Configuration source readers and coercion rules.
+# Configuration source readers.
 
 
 def _read_secret_file(path_str: str) -> str:
@@ -149,35 +158,6 @@ def _read_toml_auth_section() -> dict[str, object]:
     return section
 
 
-def _coerce_bool(value: object, default: bool) -> bool:
-    """Permissive bool coercion for env vars + TOML."""
-    if isinstance(value, bool):
-        return value
-    if isinstance(value, (int, float)):
-        return bool(value)
-    if isinstance(value, str):
-        lowered = value.strip().lower()
-        if lowered in {"1", "true", "yes", "on"}:
-            return True
-        if lowered in {"0", "false", "no", "off", ""}:
-            return False
-    return default
-
-
-def _coerce_int(value: object, default: int) -> int:
-    """Permissive int coercion; falls back to default on parse error."""
-    if isinstance(value, bool):
-        return int(value)
-    if isinstance(value, int):
-        return value
-    if isinstance(value, str):
-        try:
-            return int(value.strip())
-        except ValueError:
-            return default
-    return default
-
-
 def _resolve_secret(*, env_var: str, env_file_var: str, toml_value: object) -> str:
     """Resolve a secret while preserving explicit empty environment values.
 
@@ -190,30 +170,6 @@ def _resolve_secret(*, env_var: str, env_file_var: str, toml_value: object) -> s
     if file_path:
         return _read_secret_file(file_path)
     return str(toml_value or "").strip()
-
-
-def _validate_multi_user(value: object, default: str) -> str:
-    if isinstance(value, str) and value in _VALID_MULTI_USER_MODES:
-        return value
-    if value is not None and value != "":
-        logger.warning(
-            "auth: invalid multi_user value, falling back to default",
-            value=str(value),
-            default=default,
-        )
-    return default
-
-
-def _validate_registration(value: object, default: str) -> str:
-    if isinstance(value, str) and value in _VALID_REGISTRATION_MODES:
-        return value
-    if value is not None and value != "":
-        logger.warning(
-            "auth: invalid registration value, falling back to default",
-            value=str(value),
-            default=default,
-        )
-    return default
 
 
 def load_auth_config() -> AuthConfig:
@@ -234,69 +190,19 @@ def load_auth_config() -> AuthConfig:
         toml_value=toml_section.get("admin_token", ""),
     )
 
-    # Enumerated modes use environment, TOML, then validated defaults.
-    multi_user_raw = os.environ.get(
-        "KT_AUTH_MULTI_USER", toml_section.get("multi_user", defaults.multi_user)
-    )
-    multi_user = _validate_multi_user(multi_user_raw, defaults.multi_user)
-
-    registration_raw = os.environ.get(
-        "KT_AUTH_REGISTRATION",
-        toml_section.get("registration", defaults.registration),
-    )
-    registration = _validate_registration(registration_raw, defaults.registration)
-
-    # Scalar policy values tolerate common environment and TOML representations.
-    loopback_bypass = _coerce_bool(
-        os.environ.get(
-            "KT_AUTH_LOOPBACK_BYPASS",
-            toml_section.get("loopback_bypass", defaults.loopback_bypass),
-        ),
-        defaults.loopback_bypass,
-    )
-    refuse_public_without_login = _coerce_bool(
-        os.environ.get(
-            "KT_AUTH_REFUSE_PUBLIC_WITHOUT_LOGIN",
-            toml_section.get(
-                "refuse_public_without_login", defaults.refuse_public_without_login
-            ),
-        ),
-        defaults.refuse_public_without_login,
-    )
-    session_expire_hours = _coerce_int(
-        os.environ.get(
-            "KT_AUTH_SESSION_EXPIRE_HOURS",
-            toml_section.get("session_expire_hours", defaults.session_expire_hours),
-        ),
-        defaults.session_expire_hours,
-    )
-    session_idle_minutes = _coerce_int(
-        os.environ.get(
-            "KT_AUTH_SESSION_IDLE_MINUTES",
-            toml_section.get("session_idle_minutes", defaults.session_idle_minutes),
-        ),
-        defaults.session_idle_minutes,
-    )
-    bcrypt_rounds = _coerce_int(
-        os.environ.get(
-            "KT_AUTH_BCRYPT_ROUNDS",
-            toml_section.get("bcrypt_rounds", defaults.bcrypt_rounds),
-        ),
-        defaults.bcrypt_rounds,
-    )
-
-    cfg = AuthConfig(
-        host_token=host_token,
-        admin_token=admin_token,
-        multi_user=multi_user,
-        registration=registration,
-        loopback_bypass=loopback_bypass,
-        refuse_public_without_login=refuse_public_without_login,
-        session_expire_hours=session_expire_hours,
-        session_idle_minutes=session_idle_minutes,
-        bcrypt_rounds=bcrypt_rounds,
-    )
-    return cfg
+    chosen = {
+        field: switch.read(getattr(defaults, field), toml_section.get(field))
+        for field, switch in _SWITCHES.items()
+    }
+    return AuthConfig(host_token=host_token, admin_token=admin_token, **chosen)
 
 
-__all__ = ["AuthConfig", "load_auth_config"]
+def unread_settings() -> list[Unread]:
+    """What the environment and ``config.toml`` say that nobody knows."""
+    section = _read_toml_auth_section()
+    stored = {f"config.toml: {field}": value for field, value in section.items()}
+    named = [(f"config.toml: {field}", one) for field, one in _SWITCHES.items()]
+    return [*unread(), *unread(stored, named)]
+
+
+__all__ = ["AuthConfig", "load_auth_config", "unread_settings"]

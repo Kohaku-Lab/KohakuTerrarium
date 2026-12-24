@@ -91,21 +91,29 @@ class NoticeCells:
         self._assistant_end()
         self._seal(Cell(role="error", children=[Text(text)]))
 
-    def _older(self, turns: int, index: int | None = None) -> None:
+    def mark_older(self, turns: int, index: int | None = None) -> None:
         """The mark where a long history starts (``index``: its place in the document): its
-        keys load the turns before it."""
+        keys load turns before it. Without their number while not all of them are read.
+        """
         spec = Cell(
             role="system",
             icon="↑",
-            title=say("{turns} older turns not shown", turns=turns),
+            title=(
+                say("older turns not shown")
+                if self.goes_back
+                else say("{turns} older turns not shown", turns=turns)
+            ),
             detail=say(
-                "/older (or a click, or ctrl+↑ then l) loads them · /export saves all"
+                "/older (or a click, or ctrl+↑ then l) loads more · /export saves all"
             ),
             actions=[{"key": "l", "label": say("load older"), "value": "msg:older"}],
         )
         node = self.doc.add_mark(spec, turns, index)
         node.seal()
         self.messages[node.id] = Message("older", "", None, node)
+
+    def _older(self, turns: int) -> None:
+        self.mark_older(turns)
 
     def _artifact(self, kind: str, url: str, name: str) -> None:
         if all(a[1] != url for a in self.artifacts):

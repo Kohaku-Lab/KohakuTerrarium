@@ -15,10 +15,11 @@ from kohakuterrarium.utils.config_dir import config_dir
 from kohakuterrarium.utils.language import LANGUAGES as OFFERED
 from kohakuterrarium.utils.language import prefer
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.switches import RENDERER
 
 logger = get_logger(__name__)
 
-RENDERERS = ("inline", "hybrid", "fullscreen")
+RENDERERS = RENDERER.choices
 VERBOSITY = ("low", "medium", "high")
 # attention switches and their defaults
 ATTENTION = {

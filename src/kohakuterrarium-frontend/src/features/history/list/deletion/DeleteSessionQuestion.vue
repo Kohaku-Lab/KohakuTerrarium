@@ -1,6 +1,7 @@
 <template>
   <div class="flex flex-col gap-2" data-test="delete-session-question">
     <p class="m-0 break-words">{{ t("sessions.deleteConfirm", { name: label }) }}</p>
+    <p v-if="unsaved" class="m-0 break-words" data-test="delete-unsaved">{{ t("sessionDelete.unsaved", { titles: unsaved }) }}</p>
     <template v-if="about">
       <p v-if="about.files && about.shown_elsewhere" class="m-0 text-xs text-secondary" data-test="delete-files-shared">{{ t("sessionDelete.shared") }}</p>
       <div v-if="offers.length" class="flex flex-col gap-0.5">
@@ -22,6 +23,7 @@
 import { computed, onMounted, ref } from "vue"
 
 import { sessionAPI } from "@/platform/api/api"
+import { textTitles } from "@/features/canvas/waiting/waitingTexts"
 import { formatBytes } from "@/features/chat/composer/chatAttachments"
 import { useI18n } from "@/platform/i18n/i18n"
 
@@ -30,6 +32,7 @@ const props = defineProps({ name: { type: String, required: true }, label: { typ
 defineEmits(["artifacts"])
 const { t } = useI18n()
 const about = ref(null)
+const unsaved = textTitles(props.name, { all: true })
 const files = computed(() => (about.value?.shown_elsewhere ? 0 : about.value?.files))
 /** What the box deletes: its files, the desktops of its creatures, what a machine that is away may have. */
 const offers = computed(() => {

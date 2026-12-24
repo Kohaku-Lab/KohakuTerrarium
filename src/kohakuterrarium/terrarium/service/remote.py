@@ -954,8 +954,12 @@ class RemoteTerrariumService(
     @property
     def knows_message_ids(self) -> bool:
         """Whether the worker takes a message that is sent again only once."""
+        return self._worker_knows(MESSAGE_IDS_SINCE)
+
+    def _worker_knows(self, since: str) -> bool:
+        """Whether the worker has what came with the laboratory version ``since``."""
         version = getattr(self._sender, "lab_version_of", lambda _node: "")
-        return host_can_serve(MESSAGE_IDS_SINCE, version(self._target_node))
+        return host_can_serve(since, version(self._target_node))
 
     async def send_channel_message(
         self,

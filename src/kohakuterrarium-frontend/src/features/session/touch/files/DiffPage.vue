@@ -39,7 +39,7 @@ import UnifiedDiff from "@/design/diff/UnifiedDiff.vue"
 import { countChanges, movePick, partOf } from "@/design/diff/diffLines"
 import { placeName, quoteLines } from "@/features/canvas/pointing/fileReference"
 import { creaturePlace } from "@/features/session/model/files/reference/creaturePlace"
-import { creatureNameFor } from "@/features/session/model/creatureKeys"
+import { creatureNameFor, tabKeyFor } from "@/features/session/model/creatureKeys"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { baseName } from "@/features/session/model/workspace/languageOf"
 import SayAbout from "@/features/session/touch/files/SayAbout.vue"
@@ -116,6 +116,13 @@ const asked = computed(() => {
   return who[who.length - 1] || (shown && !shown.startsWith("ch:") ? shown : props.payload.creature)
 })
 
+/** What to say when the files of `creature` cannot be asked for: what the chat has of them is shown while its machine is away. */
+function failure(creature, said) {
+  const machine = said && ctx.chat.machineAwayAt?.(tabKeyFor(creature, ctx.chat._rootSourceName))
+  if (!machine) return said
+  return callHunks(written.value?.calls).length ? "" : t("machine.away", { machine })
+}
+
 /** Find the file among the changes and read its difference; `keep` leaves what is shown until then. */
 async function load({ keep = false } = {}) {
   const mine = ++request
@@ -134,9 +141,9 @@ async function load({ keep = false } = {}) {
     entry.value = found || null
     // A file too long to compare has a reason but no status of its own.
     diff.value = answer && { ...answer, status: answer.status || (answer.reason ? found.status : null) }
-    error.value = problem
+    error.value = failure(creature, problem)
   } catch (err) {
-    if (mine === request) error.value = err?.response?.data?.detail || err?.message || String(err)
+    if (mine === request) error.value = failure(creature, err?.response?.data?.detail || err?.message || String(err))
   } finally {
     if (mine === request) loading.value = false
   }

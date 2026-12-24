@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import os
 import re
 import shutil
 from contextlib import asynccontextmanager, suppress
@@ -299,6 +300,60 @@ async def test_a_pearl_of_another_machine_is_deleted_there_and_in_the_copy_here(
         assert gone.json() == {"node": "", "node_waits": False}
         assert [texts(one) for one in folders] == [{"# Fourth"}] * 2
         assert await titles() == {"Fourth"}
+
+
+@pytest.mark.parametrize("late", ["artifacts", "artifact_end"])
+async def test_what_a_stopped_session_still_sends_brings_no_deleted_pearl_back(
+    tmp_path, monkeypatch, late
+):
+    """Its machine compares the files, or sends one, while the pearl is deleted here."""
+    async with host_and_worker(tmp_path, monkeypatch) as one, _library(one) as http:
+        there = await lifecycle.start_creature(
+            one.service, config=AgentConfig(name="far"), on_node="w1"
+        )
+        far = one.engine.get_creature(there.creatures[0]["creature_id"])
+        for title in ("Old", "Kept"):
+            made = await one.service.make_pearl(
+                far.creature_id, kind="doc", title=title, content=f"# {title}"
+            )
+            if title == "Old":
+                old = made["pearl_id"]
+        folder = far.agent.session_store.artifacts_dir
+        copy = one.sessions / "mirror" / f"{there.session_id}.artifacts"
+        await wait_until(lambda: texts(copy) == {"# Old", "# Kept"})
+        # A file with another time is sent again after the stop.
+        [file] = [f for f in folder.rglob("*.md") if f.read_text("utf-8") == "# Old"]
+        os.utime(file, (1, 1))
+
+        request, node_call = one.client.request, one.service.node_call
+        deleted_here, waits, sent = asyncio.Event(), asyncio.Event(), asyncio.Event()
+        shown = []
+
+        async def held_request(*args, **kwargs):
+            if kwargs["type"] == late:
+                waits.set()
+                await deleted_here.wait()
+            answer = await request(*args, **kwargs)
+            if deleted_here.is_set() and kwargs["type"] == "ends":
+                sent.set()
+            return answer
+
+        async def held_call(op, *args, **kwargs):
+            if op == "sessions.delete_pearl_copies":
+                here = [texts(copy)]
+                deleted_here.set()
+                await sent.wait()
+                shown.extend([*here, texts(copy)])
+            return await node_call(op, *args, **kwargs)
+
+        monkeypatch.setattr(one.client, "request", held_request)
+        monkeypatch.setattr(one.service, "node_call", held_call)
+        await lifecycle.stop_session(one.service, there.session_id)
+        await waits.wait()
+        gone = await http.delete(f"/api/pearls/{there.session_id}/far/{old}")
+        assert gone.json() == {"node": "", "node_waits": False}
+        # Also before its machine deleted it, and while that still sends.
+        assert [*shown, texts(folder), texts(copy)] == [{"# Kept"}] * 4
 
 
 async def test_a_deleted_pearl_stays_away_wherever_its_session_goes_on(

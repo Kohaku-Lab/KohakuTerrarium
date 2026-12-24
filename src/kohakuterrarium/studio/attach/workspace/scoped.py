@@ -24,6 +24,9 @@ from kohakuterrarium.studio.attach.workspace.source import (
     file_in_parts,
 )
 from kohakuterrarium.studio.node.sessions.here import is_creature_here
+from kohakuterrarium.terrarium.multi_node.record import record_of
+from kohakuterrarium.terrarium.multi_node.routing import unheard_creature
+from kohakuterrarium.terrarium.multi_node.service import MultiNodeTerrariumService
 
 if TYPE_CHECKING:
     from kohakuterrarium.terrarium import TerrariumService
@@ -33,12 +36,25 @@ if TYPE_CHECKING:
 MAX_SHOWN_BYTES = 32 * 1024 * 1024
 
 
+def _away_with(service: "TerrariumService", session_id: str, name: str) -> str:
+    """The machine that is away with a creature, or with its whole session."""
+    if not isinstance(service, MultiNodeTerrariumService):
+        return ""
+    if one := unheard_creature(service, name, session_id):
+        return "" if one.connected else one.node
+    return record_of(service).holder(session_id) or ""
+
+
 async def _addressed(
     service: "TerrariumService", session_id: str, name: str
 ) -> tuple["TerrariumService", str, bool]:
     """The service to ask, the id of the creature, and whether it runs on this computer."""
     creature = await find_session_creature(service, session_id, name)
     if creature is None:
+        if machine := _away_with(service, session_id, name):
+            raise WorkspaceFileError(
+                "away", f"These files are on {machine}, which is not connected"
+            )
         raise WorkspaceFileError(
             "not_running", "Start this session to use the files of its folder."
         )

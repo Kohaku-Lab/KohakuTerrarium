@@ -207,7 +207,7 @@ async def test_a_branch_view_edit_reruns_the_selected_branch(agent, monkeypatch)
         if attempt == 1:
             _note(agent)
 
-    preparation = Preparation(monkeypatch, meanwhile, step="_reload_branch_view")
+    preparation = Preparation(monkeypatch, meanwhile)
     no_log_read_on_the_loop(monkeypatch, agent.session_store)
     await asyncio.wait_for(
         agent.edit_and_rerun(-1, "EDITED", turn_index=2, branch_view={1: 1, 2: 1}), WAIT

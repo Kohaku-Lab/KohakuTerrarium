@@ -48,6 +48,9 @@ export default {
     "audit.reach.token_local.title": "This computer is not asked for the server token",
     "audit.reach.token_local.meaning":
       "Requests from this computer are answered without it, also those of a website open in a browser here. Other computers need the token.",
+    "audit.settings.unread.title": "Settings with a value that KohakuTerrarium does not know",
+    "audit.settings.unread.meaning":
+      "They count as not set. Behind each is what it takes: correct it where KohakuTerrarium is started, or in config.toml, and start it again.",
     "audit.accounts.open_registration.title": "Anyone who can open the page can make an account",
     "audit.accounts.open_registration.meaning":
       "Registration is open. With an invitation link you decide who joins.",
@@ -118,6 +121,9 @@ export default {
     "audit.reach.token_local.title": "這台電腦不用伺服器權杖",
     "audit.reach.token_local.meaning":
       "從這台電腦發出的請求不用權杖就會得到回應，在這裡的瀏覽器裡開著的網站也一樣。別的電腦需要權杖。",
+    "audit.settings.unread.title": "有設定的值 KohakuTerrarium 看不懂",
+    "audit.settings.unread.meaning":
+      "這些設定當作沒有設。後面是可以用的值：到啟動 KohakuTerrarium 的地方或 config.toml 改好，再重新啟動。",
     "audit.accounts.open_registration.title": "能打開頁面的人都能自己註冊帳號",
     "audit.accounts.open_registration.meaning": "註冊是開放的。改用邀請連結，就由你決定誰能加入。",
     "audit.lab.unencrypted.title": "沒有加密就連上的機器",
@@ -187,6 +193,9 @@ export default {
     "audit.reach.token_local.title": "这台电脑不用服务器令牌",
     "audit.reach.token_local.meaning":
       "从这台电脑发出的请求不用令牌就会得到回应，在这里的浏览器里开着的网站也一样。别的电脑需要令牌。",
+    "audit.settings.unread.title": "有设置的值 KohakuTerrarium 看不懂",
+    "audit.settings.unread.meaning":
+      "这些设置当作没有设。后面是可以用的值：到启动 KohakuTerrarium 的地方或 config.toml 改好，再重新启动。",
     "audit.accounts.open_registration.title": "能打开页面的人都能自己注册账号",
     "audit.accounts.open_registration.meaning": "注册是开放的。改用邀请链接，就由你决定谁能加入。",
     "audit.lab.unencrypted.title": "没有加密就连上的机器",
@@ -262,6 +271,9 @@ export default {
     "audit.reach.token_local.title": "このコンピューターではサーバートークンを求めません",
     "audit.reach.token_local.meaning":
       "このコンピューターからのリクエストには、ここのブラウザで開いているサイトのものも含めて、トークンなしで応答します。ほかのコンピューターにはトークンが必要です。",
+    "audit.settings.unread.title": "KohakuTerrarium が理解できない値の設定があります",
+    "audit.settings.unread.meaning":
+      "設定されていないものとして扱います。後ろにあるのが使える値です。KohakuTerrarium を起動する場所か config.toml で直して、もう一度起動してください。",
     "audit.accounts.open_registration.title": "ページを開ける人は誰でもアカウントを作れます",
     "audit.accounts.open_registration.meaning":
       "登録が開放されています。招待リンクを使えば、誰が参加するかを決められます。",
@@ -337,6 +349,9 @@ export default {
     "audit.reach.token_local.title": "이 컴퓨터에는 서버 토큰을 요구하지 않습니다",
     "audit.reach.token_local.meaning":
       "이 컴퓨터에서 온 요청에는 토큰 없이 응답하며, 여기 브라우저에 열린 웹사이트의 요청도 마찬가지입니다. 다른 컴퓨터에는 토큰이 필요합니다.",
+    "audit.settings.unread.title": "KohakuTerrarium이 알 수 없는 값의 설정이 있습니다",
+    "audit.settings.unread.meaning":
+      "설정하지 않은 것으로 봅니다. 뒤에 있는 것이 쓸 수 있는 값입니다. KohakuTerrarium을 시작하는 곳이나 config.toml에서 고친 뒤 다시 시작하세요.",
     "audit.accounts.open_registration.title":
       "페이지를 열 수 있는 사람은 누구나 계정을 만들 수 있습니다",
     "audit.accounts.open_registration.meaning":
@@ -414,12 +429,15 @@ export default {
     "audit.reach.token_local.title": "Dieser Computer wird nicht nach dem Server-Token gefragt",
     "audit.reach.token_local.meaning":
       "Anfragen von diesem Computer werden ohne Token beantwortet, auch die einer Website, die hier in einem Browser offen ist. Andere Computer brauchen das Token.",
+    "audit.settings.unread.title": "Einstellungen mit einem Wert, den KohakuTerrarium nicht kennt",
+    "audit.settings.unread.meaning":
+      "Sie gelten als nicht gesetzt. Dahinter steht, was möglich ist: Berichtige sie dort, wo KohakuTerrarium gestartet wird, oder in config.toml, und starte es neu.",
     "audit.accounts.open_registration.title": "Wer die Seite öffnen kann, kann ein Konto anlegen",
     "audit.accounts.open_registration.meaning":
       "Die Registrierung ist offen. Mit einem Einladungslink entscheidest du, wer dazukommt.",
     "audit.lab.unencrypted.title": "Ohne Verschlüsselung verbundene Maschinen",
     "audit.lab.unencrypted.meaning":
-      "Andere im Netz dazwischen können mitlesen, was gesendet wird: das Token des Labors, Unterhaltungen und Modell-Anmeldungen. In einem VPN spielt das keine Rolle.",
+      "Andere im Netz dazwischen können mitlesen, was gesendet wird: das Token des Labors, Gespräche und Modell-Anmeldungen. In einem VPN spielt das keine Rolle.",
     "audit.approvals.off.title": "Neue Sitzungen fragen nicht, bevor Kreaturen etwas ändern",
     "audit.approvals.off.meaning":
       "Dateien werden geändert und Befehle ausgeführt, ohne dich zu fragen.",

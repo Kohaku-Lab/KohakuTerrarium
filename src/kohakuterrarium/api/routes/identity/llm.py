@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from kohakuterrarium.api.auth import verify_admin_token
+from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
 from kohakuterrarium.api.deps import all_session_dirs
 from kohakuterrarium.llm.discovery import ModelDiscoveryError
 from kohakuterrarium.llm.profiles.compact_model import get_compact_model
@@ -26,6 +27,7 @@ from kohakuterrarium.studio.identity.llm.default import (
     set_default,
 )
 from kohakuterrarium.studio.identity.llm.native_tools import list_native_tools
+from kohakuterrarium.studio.identity.settings import config_paths
 from kohakuterrarium.studio.identity.llm.prices import model_price
 from kohakuterrarium.studio.identity.llm.profiles import (
     list_profiles_payload,
@@ -90,9 +92,10 @@ class DefaultModelRequest(BaseModel):
 
 
 @router.get("/backends")
-async def get_backends():
-    """Return all configured LLM backends."""
-    return {"backends": list_backends()}
+async def get_backends(paths: HostPaths = Depends(get_host_paths)):
+    """Return all configured LLM backends, and the file they and the presets are in."""
+    place = paths.shown(str(config_paths()["llm_profiles"]))
+    return {"backends": list_backends(), "stored_in": place}
 
 
 @router.post("/backends/{name}/models", dependencies=[Depends(verify_admin_token)])

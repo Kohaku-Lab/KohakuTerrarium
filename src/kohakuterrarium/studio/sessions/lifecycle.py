@@ -473,6 +473,36 @@ async def get_session_async(service: "TerrariumService", session_id: str) -> Ses
     return session
 
 
+def away_session(service: "TerrariumService", session_id: str) -> Session:
+    """A session whose machine is away, with its team, as it was known last.
+
+    Raises :class:`KeyError` when no machine is away with it.
+    """
+    record = record_of(service)
+    _, session_id = record.away.get(session_id, ("", session_id))
+    rows = cluster_fold.absent_members(service, session_id)
+    lead = next((row for row in rows if row["graph_id"] == session_id), None)
+    if lead is None:
+        raise KeyError(f"no machine is away with session {session_id!r}")
+    meta = meta_for(service).get(session_id) or {}
+    names = {
+        name
+        for row in rows
+        for name in (*row["listen_channels"], *row["send_channels"])
+    }
+    return Session(
+        session_id=session_id,
+        name=meta.get("name") or lead["name"],
+        creatures=with_root(rows),
+        channels=[{"name": name, "type": "broadcast"} for name in sorted(names)],
+        has_root=bool(meta.get("has_root", False)),
+        pwd=meta.get("pwd", ""),
+        created_at=meta.get("created_at", ""),
+        config_path=meta.get("config_path", ""),
+        home_node=lead["home_node"],
+    )
+
+
 def _reachable_part(service: "TerrariumService", session_id: str) -> str:
     """``session_id``, or a part of its team that runs while its machine is away."""
     record = record_of(service)

@@ -45,7 +45,7 @@ export default {
   "common.light": "ライト",
   "common.loading": "読み込み中...",
   "common.out": "出力",
-  "common.refresh": "更新",
+  "common.refresh": "再読み込み",
   "common.remove": "削除",
   "common.reset": "リセット",
   "common.resume": "再開",
@@ -193,7 +193,7 @@ export default {
   "settings.prefs.attentionHint": "入力が必要なときや応答が完了したときの通知方法を選択します。",
   "settings.prefs.inAppIndicators": "アプリ内表示",
   "settings.prefs.inAppIndicatorsHint":
-    "ページタイトル、会話タブ、ブラウザーアイコンに状態を表示します。",
+    "ページタイトル、セッションのタブ、ブラウザーアイコンに状態を表示します。",
   "settings.prefs.allowNotifications": "通知を許可",
   "settings.prefs.notificationEnabledHint": "システム通知が有効です。",
   "settings.prefs.desktopOnly": "kt app のみ",
@@ -215,9 +215,10 @@ export default {
   "settings.prefs.dynamicTitleHint":
     "入力待ちと未読の完了数をウィンドウまたはブラウザータブのタイトルに表示します。",
   "settings.prefs.completionBadge": "完了バッジ",
-  "settings.prefs.completionBadgeHint": "新しい応答が完了し、まだ確認していない会話を示します。",
+  "settings.prefs.completionBadgeHint":
+    "新しい応答が完了し、まだ確認していないセッションを示します。",
   "settings.prefs.inputRequiredBadge": "入力待ちバッジ",
-  "settings.prefs.inputRequiredBadgeHint": "回答または承認を待っている会話を示します。",
+  "settings.prefs.inputRequiredBadgeHint": "回答または承認を待っているセッションを示します。",
   "settings.prefs.desktopZoom": "デスクトップズーム",
   "settings.prefs.systemNotifications": "システム通知",
   "settings.prefs.notifyWaiting": "入力待ちを通知",
@@ -293,7 +294,8 @@ export default {
   "settings.prefs.readingSize.larger": "大きめ",
 
   "settings.prefs.mobileZoom": "モバイルズーム",
-  "settings.keys.storageHint": "API キーは ~/.kohakuterrarium/api_keys.yaml に保存されます",
+  "settings.keys.storageHint": "API キーは {place} に保存されます",
+  "settings.keys.inKeychain": "API キーはシステムのキーチェーンに保存されます",
   "settings.grok.hint": "ローカルの Grok CLI または OpenCode xAI ログインを再利用します",
   "settings.keys.enterKey": "API キーを入力",
   "settings.keys.setKey": "キーを設定",
@@ -304,8 +306,7 @@ export default {
     `${provider} の保存済み API キーを削除しますか？`,
   "settings.keys.deleted": ({ provider }) => `${provider} の API キーを削除しました`,
   "settings.keys.deleteFailed": "API キーの削除に失敗しました",
-  "settings.models.storageHint":
-    "自分のプリセットは ~/.kohakuterrarium/llm_profiles.yaml に保存されます",
+  "settings.models.storageHint": "自分のプリセットは {place} に保存されます",
   "settings.models.deleteConfirm": "このプリセットを削除しますか？",
 
   "settings.models.saved": "プリセット「{name}」を保存しました",
@@ -378,7 +379,7 @@ export default {
   "settings.account.overageLimitReached": "超過上限に達しました",
   "settings.account.notLoggedIn": "Codex にログインしていません。",
   "settings.account.noDataYet":
-    "使用量データはまだありません。Codex プロバイダーでチャットターンを1回送信してください — データは応答ヘッダーに乗って届きます（専用エンドポイントはありません）。",
+    "使用量データはまだありません。再読み込みすると最新の状態を取得します。",
   "settings.account.defaultLimit": "デフォルト制限",
   "settings.account.resetCredit": "レート制限のリセット",
   "settings.account.resetRedeem": "使う",
@@ -398,9 +399,9 @@ export default {
   "settings.account.grok.extraCreditsLabel": "追加クレジット",
   "settings.account.grok.cliSignIn": "Grok CLI でのログイン",
   "settings.account.codex.title": "Codex",
-  "settings.account.codex.loadFailed": "Codex の使用量を更新できませんでした。",
+  "settings.account.codex.loadFailed": "Codex の使用量を再読み込みできませんでした。",
   "settings.account.codex.stale":
-    "{value} 時点の Codex の使用量を表示しています。更新に失敗しました。",
+    "{value} 時点の Codex の使用量を表示しています。再読み込みに失敗しました。",
   "settings.account.grok.title": "Grok",
   "settings.account.grok.weekly": "週ごとの共有枠",
   "settings.account.grok.monthly": "月ごとの共有枠",
@@ -411,9 +412,9 @@ export default {
   "settings.account.grok.unknown": "不明",
   "settings.account.grok.source": "取得元: {value}",
   "settings.account.grok.sharedPool": "上の枠はすべての製品で共有されます。",
-  "settings.account.grok.loadFailed": "Grok の使用量を更新できませんでした。",
+  "settings.account.grok.loadFailed": "Grok の使用量を再読み込みできませんでした。",
   "settings.account.grok.stale":
-    "{value} 時点の Grok の使用量を表示しています。更新に失敗しました。",
+    "{value} 時点の Grok の使用量を表示しています。再読み込みに失敗しました。",
   "settings.account.grok.notLoggedIn":
     "Grok にログインしていません。このマシンの Grok CLI でログインしてください。",
   "settings.account.grok.authExpired":
@@ -930,7 +931,7 @@ export default {
   "studio.dashboard.noCreatures": "クリーチャーはまだありません。",
   "studio.dashboard.noModules": "モジュールはまだありません。",
   "studio.dashboard.switchWorkspace": "ワークスペースを切り替え",
-  "studio.dashboard.refreshing": "更新",
+  "studio.dashboard.refreshing": "再読み込み",
   "studio.dashboard.deleteCreature": "クリーチャーを削除",
   "studio.dashboard.deleteConfirmTitle": "クリーチャーを削除",
   "studio.dashboard.deleteConfirmBody":
@@ -1044,7 +1045,7 @@ export default {
   // ─── Model picker (status footer) ───────────────────────────
   "studio.model.pickerTitle": "モデルを選択",
   "studio.model.search": "モデルまたはプロバイダーを検索…",
-  "studio.model.refresh": "更新",
+  "studio.model.refresh": "再読み込み",
   "studio.model.letUserChoose": "ユーザーが選択（既定値を継承）",
   "studio.model.letUserChooseHint":
     "モデルを固定しません。実行時にはユーザーの既定値（`kt model default`）を使います。",
@@ -1335,7 +1336,7 @@ export default {
   "cluster.settings.headers.site": "マシン",
   "cluster.settings.headers.status": "ステータス",
   "cluster.settings.headers.creatures": "クリーチャー数",
-  "cluster.settings.refresh": "更新",
+  "cluster.settings.refresh": "再読み込み",
   "cluster.settings.headers.actions": "操作",
   "cluster.settings.disconnect": "切断",
   "cluster.settings.disconnectConfirm":
@@ -1499,9 +1500,9 @@ export default {
   "shell.rail.openInspector": "インスペクターを開く",
   "shell.rail.closeInspector": "インスペクターを閉じる",
   "shell.rail.detachAll": "すべてのタブを切り離す",
-  "shell.rail.endConversation": "会話を終了",
-  "shell.rail.endConfirm": "この会話を終了しますか？保存された履歴は残ります。",
-  "shell.rail.endError": "会話を終了できませんでした",
+  "shell.rail.endConversation": "セッションを終了",
+  "shell.rail.endConfirm": "このセッションを終了しますか？保存された履歴は残ります。",
+  "shell.rail.endError": "セッションを終了できませんでした",
   "shell.rail.commandPalette": "検索とコマンド（Cmd/Ctrl+K）",
   "shell.rail.themeToLight": "ライトモードに切り替え",
   "shell.rail.themeToDark": "ダークモードに切り替え",
@@ -1513,8 +1514,8 @@ export default {
   "shell.quick.studio": "Studio",
   "shell.quick.settings": "設定",
   "shell.quick.admin": "管理",
-  "shell.tab.refresh": "内容を更新",
-  "shell.tab.refreshTip": "タブを閉じずに内容を更新",
+  "shell.tab.refresh": "内容を再読み込み",
+  "shell.tab.refreshTip": "タブを閉じずに内容を再読み込み",
   "shell.tab.close": "閉じる",
   "shell.tab.closeTab": "タブを閉じる",
   "shell.tab.closeAll": "すべてのタブを閉じる",
@@ -1531,7 +1532,7 @@ export default {
   "shell.stats.title": "統計",
   "shell.stats.subtitle":
     "プロセス全体の状態を一目で。このタブを開いている間、数値は更新されます。",
-  "shell.stats.refresh": "更新",
+  "shell.stats.refresh": "再読み込み",
   "shell.stats.storage": "ストレージ",
   "shell.stats.savedSessions": "保存済みセッション",
   "shell.stats.sessionData": "セッションのデータ",
@@ -1555,7 +1556,8 @@ export default {
   "shell.stats.errors": "エラー",
   "shell.stats.latency": "応答時間",
   "shell.stats.latencyWindow": "直近 5 分",
-  "shell.stats.latencyEmpty": "まだ計測がありません。一度ターンを実行してから更新してください。",
+  "shell.stats.latencyEmpty":
+    "まだ計測がありません。一度ターンを実行してから再読み込みしてください。",
   "shell.stats.tokens": "トークン",
   "shell.stats.tokensSinceUptime": "起動から · 稼働 {uptime}",
   "shell.stats.tokensEmpty": "トークンの使用はまだありません。",

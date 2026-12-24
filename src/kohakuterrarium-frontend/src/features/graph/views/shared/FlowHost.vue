@@ -62,6 +62,8 @@ const edgeTypes = { graph: markRaw(GraphEdge) }
 const canvasColors = computed(() => (theme.dark ? { grid: "#3A3632", mask: "rgba(26, 24, 22, 0.7)" } : { grid: "#C5BFB7", mask: "rgba(239, 236, 231, 0.7)" }))
 
 const rootEl = ref(null)
+// The area of a port for a finger follows the zoom (see graph.css).
+watch([rootEl, () => viewport.value.zoom], ([el, zoom]) => el?.style.setProperty("--kt-graph-zoom", zoom))
 const canvasSize = shallowRef({ width: 0, height: 0 })
 
 let resizeObserver = null
