@@ -206,3 +206,20 @@ class TestDulwichRealRefCheckout:
         # master tip carries both commits.
         assert (target / "v1.txt").exists()
         assert (target / "v2.txt").exists()
+
+    def test_what_the_repository_has_beyond_a_clone(self, tmp_path):
+        """The newest commit is asked for without a fetch, and told from one that is here."""
+        bare_url, refs = _build_bare_repo(tmp_path)
+        target = tmp_path / "out_behind"
+        git_backend.clone_repo(bare_url, target)
+        assert git_backend.upstream_commit(target) == refs["v2"]
+        assert git_backend.contains(target, refs["v2"])
+
+        repo = Repo(str(target))
+        repo.refs[b"refs/heads/master"] = refs["v1"].encode()
+        repo.close()
+        assert git_backend.upstream_commit(target) == refs["v2"]
+        assert not git_backend.contains(target, refs["v2"])
+
+        shutil.rmtree(bare_url)
+        assert git_backend.upstream_commit(target) == ""

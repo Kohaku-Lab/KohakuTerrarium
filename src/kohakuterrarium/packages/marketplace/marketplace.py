@@ -59,10 +59,10 @@ __all__ = [
     *("MarketplaceEntry", "MarketplaceSource", "MarketplaceVersion"),
     *("add_source", "remove_source", "reset_sources", "list_sources"),
     *("fetch_marketplace", "fetch_marketplace_sync", "invalidate_cache"),
-    "stored_at",
+    *("stored_at", "stored_entries"),
     "unanswered_sources",
     *("search", "search_sync", "resolve", "resolve_sync"),
-    *("fits", "tried_with", "untried_note"),
+    *("fits", "newest", "tried_with", "untried_note"),
     *("parse_spec", "is_spec", "install_url"),
 ]
 
@@ -389,12 +389,15 @@ def _parse_entries(
     return out
 
 
-async def fetch_marketplace(*, force: bool = False) -> list[MarketplaceEntry]:
+async def fetch_marketplace(
+    *, force: bool = False, quiet: bool = False
+) -> list[MarketplaceEntry]:
     """Merge every configured source into a single entry list.
 
     Honors the cache (in-memory + on-disk) unless ``force=True`` is
     passed.  Network failures fall back to cached data with a warning
     log; cold-cache failure raises :class:`MarketplaceUnavailableError`.
+    ``quiet`` is for what KT asks by itself: a silent source is no warning then.
 
     Returns ALL entries un-deduplicated — same-name entries from
     different sources are returned together so :func:`resolve` can
@@ -442,14 +445,14 @@ async def fetch_marketplace(*, force: bool = False) -> list[MarketplaceEntry]:
             except (httpx.HTTPError, MarketplaceError) as exc:
                 silent[source.url] = hide_logins(str(exc)) or type(exc).__name__
                 if existing is not None:
-                    logger.warning(
+                    (logger.debug if quiet else logger.warning)(
                         "Marketplace fetch failed; using cached copy",
                         url=source.url,
                         error=str(exc),
                     )
                     any_success = True  # cached data is still usable
                 else:
-                    logger.error(
+                    (logger.debug if quiet else logger.error)(
                         "Marketplace fetch failed and no cache available",
                         url=source.url,
                         error=str(exc),
@@ -499,6 +502,11 @@ def stored_at(source: MarketplaceSource) -> float | None:
     """When the stored list of ``source`` was last confirmed by it, if there is one."""
     entry = _load_disk_cache().get(source.url)
     return entry.fetched_at if entry is not None else None
+
+
+def stored_entries() -> list[MarketplaceEntry]:
+    """The entries of the lists that are stored, however old; asks nobody (blocking)."""
+    return _project(_load_disk_cache(), list_sources())
 
 
 def _project(
@@ -716,10 +724,9 @@ async def resolve(spec: str) -> tuple[MarketplaceEntry, MarketplaceVersion]:
             f"available: {', '.join(v.tag for v in entry.versions)}"
         )
 
-    listed = [v for v in entry.versions if not v.yanked]
-    if not listed:
+    chosen = newest(entry)
+    if chosen is None:
         raise IncompatibleFrameworkError(f"{name}: every listed version is yanked")
-    chosen = next((v for v in listed if fits(entry, v)), listed[0])
     if not fits(entry, chosen):
         logger.warning(
             "No listed version names this KohakuTerrarium; taking the newest",
@@ -729,6 +736,13 @@ async def resolve(spec: str) -> tuple[MarketplaceEntry, MarketplaceVersion]:
             running=str(current),
         )
     return entry, chosen
+
+
+def newest(entry: MarketplaceEntry) -> MarketplaceVersion | None:
+    """What an install without a version takes: the newest that names the running
+    KohakuTerrarium, else the newest; None when every version was withdrawn."""
+    listed = [v for v in entry.versions if not v.yanked]
+    return next((v for v in listed if fits(entry, v)), listed[0] if listed else None)
 
 
 def fits(entry: MarketplaceEntry, version: MarketplaceVersion) -> bool:

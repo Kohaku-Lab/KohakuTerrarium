@@ -16,6 +16,7 @@ from kohakuterrarium.builtins.ktui.format import one_line
 from kohakuterrarium.builtins.ktui.keys.stack import DETAIL, MAIN, Place
 from kohakuterrarium.builtins.ktui.models.items import model_id
 from kohakuterrarium.builtins.ktui.pages.frame import AROUND, HEAD, ListDetail
+from kohakuterrarium.builtins.ktui.pages.settings.facts import installed_rows
 from kohakuterrarium.builtins.ktui.pages.settings.modules import Modules
 from kohakuterrarium.builtins.ktui.pages.settings.rows import (
     Row,
@@ -37,6 +38,8 @@ from kohakuterrarium.builtins.ktui.pages.settings.sections import (
 )
 from kohakuterrarium.builtins.ktui.palette.entry import Entry as ListEntry
 from kohakuterrarium.builtins.ktui.words import reason_of, say
+from kohakuterrarium.packages.installed.newer import newer_packages
+from kohakuterrarium.packages.walk import list_packages
 from kohakuterrarium.studio.catalog.packages.scan import scan_catalog
 from kohakuterrarium.utils.logging import get_logger
 
@@ -54,6 +57,11 @@ AROUND_ROWS = 6
 MARGIN = 4
 # cells a value leaves to the section's name
 NAME_ROOM = 10
+
+
+def _installed() -> list[Row]:
+    packages = [one for one in list_packages() if not one["local"]]
+    return installed_rows(packages, newer_packages(packages))
 
 
 class SettingsPage:
@@ -155,6 +163,7 @@ class SettingsPage:
         await self.modules.load(self.entry().creature.creature_id)
         if self.source.packages is None:
             try:
+                self.source.installed = await asyncio.to_thread(_installed)
                 self.source.packages = list(await asyncio.to_thread(scan_catalog))
             except Exception as exc:
                 logger.debug("packages not listed", error=str(exc))

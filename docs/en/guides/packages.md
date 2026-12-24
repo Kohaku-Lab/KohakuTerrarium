@@ -382,6 +382,22 @@ kt install ./my-pack -e
 
 Writes `~/.kohakuterrarium/packages/my-pack.link` pointing at the source directory. Edits in the source are visible immediately, with no re-install needed. Great for iterating during development.
 
+### When something newer is there
+
+Once a day at most, while KT runs, it asks whether your packages are behind: the marketplace for its
+own, the repository for one from a git address. Without an answer nothing is said, and nothing is
+installed by itself. A package that is behind shows it where you meet it:
+
+- **Library** → **Installed**: "0.4.8 is there" in its row, with **Update** beside it.
+- The list of models of a chat and **Settings** → **Models**, at a provider that comes from the
+  package. When it cannot show the provider's own list of models yet, the line says that the newer
+  one can.
+- `kt list` and `kt doctor`, with the command that brings it; **Settings** → **Packages** in ktui.
+
+`kt list` asks nobody and says what is known. For a linked folder (`-e`) KT names the version that is
+out and offers no update, for the folder is yours. One you installed at an exact version says it too;
+**Update** in its row then takes the newest one.
+
 ### Files you changed
 
 **An update keeps them.** A file that the new version did not change stays as you left it. When

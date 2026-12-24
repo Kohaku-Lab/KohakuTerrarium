@@ -49,6 +49,7 @@
               <button type="button" role="tab" :aria-selected="showSaved" :aria-controls="`${uid}-list`" :tabindex="showSaved ? 0 : -1" :title="t('switcher.savedPresets')" class="source-tab" :class="{ 'is-active': showSaved }" @click="showSaved = true">{{ t("switcher.savedPresets") }}</button>
             </div>
             <div v-else class="model-switcher-heading">{{ t("switcher.savedPresets") }}</div>
+            <OlderPackage v-if="behind" :provider="behind" class="px-2 pb-2" @leave="popoverVisible = false" />
             <div :id="`${uid}-list`" ref="list" :key="[draftProvider, showCatalog].join('/')" :role="catalogBackend ? 'tabpanel' : 'region'" :aria-label="t(showCatalog ? 'switcher.providerModels' : 'switcher.savedPresets')" class="min-h-0 flex-1 overflow-y-auto" @keydown="moveInRows($event, list, { leave: focusSearch, apply: applySelection })">
               <div v-if="providersError" class="text-warm-500 kt-text-caption p-2" role="status">{{ providersError }}</div>
               <div v-if="inventoryError" class="text-coral kt-text-caption p-2" role="alert">{{ t("switcher.savedFailed", { error: inventoryError }) }}</div>
@@ -150,6 +151,7 @@ import { rowSelectable, selectableRows } from "@/features/models/inventory/model
 import { useModelSwitcherContext } from "./modelSwitcherContext"
 import { moveTabFocus } from "@/features/shell/tabs/strip/tabFocus"
 import { enterRows, moveInRows, showChosen } from "./rowKeys"
+import OlderPackage from "@/features/models/inventory/OlderPackage.vue"
 import { useSwitcherCatalog } from "./useSwitcherCatalog"
 
 // The model picker. Which instance it is for, how a switch is sent and which
@@ -196,7 +198,7 @@ watch([draftProvider, searchQuery, popoverVisible], () => {
   catalogLimit.value = 50
   allPresets.value = false
 })
-const { visible: catalogVisible, showSaved, selectedId, busy: catalogBusy, error: catalogError, providersError } = catalog
+const { behind, visible: catalogVisible, showSaved, selectedId, busy: catalogBusy, error: catalogError, providersError } = catalog
 const catalogBackend = computed(() => (catalog.backend.value && rowSelectable(catalog.backend.value, access.value) ? catalog.backend.value : undefined))
 const showCatalog = computed(() => catalogVisible.value && !!catalogBackend.value)
 const filteredCatalog = computed(() => {

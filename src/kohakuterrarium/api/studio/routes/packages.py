@@ -59,7 +59,7 @@ async def list_all_packages(
     service: Any = Depends(get_service),
 ) -> list[dict]:
     """Return a summary of every kt package installed on this or another machine, with
-    whether it ``updates`` and the Python libraries it ``lacks``.
+    whether it ``updates``, what is ``newer`` and the Python libraries it ``lacks``.
 
     ``with_missing`` adds the linked ones of this machine whose folder is not there,
     ``missing`` true.
