@@ -1759,7 +1759,7 @@ export default {
   "lab.history.projectEmpty": "이 프로젝트에 저장된 세션이 없습니다.",
   "lab.history.openAll": "전체 기록",
   "lab.restore.restoring": "서버를 다시 시작한 뒤 세션 {n}개를 복원하는 중…",
-  "lab.restore.failed": "서버를 다시 시작한 뒤 세션 {n}개를 되살리지 못했습니다",
+  "lab.restore.failed": "세션 {n}개를 되살리지 못했습니다",
   "lab.restore.killed":
     "다시 시작하면서 백그라운드 작업 {n}개가 종료되었습니다. 해당 크리처에게 알렸습니다",
   "lab.restore.retry": "다시 시도",

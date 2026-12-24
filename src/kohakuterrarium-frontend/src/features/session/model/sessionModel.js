@@ -140,10 +140,11 @@ export function creatureStatus(c) {
   return c?.running === false || c?.status === "stopped" ? "stopped" : "running"
 }
 
-/** `{absence: {awaySince, held, silent}}` of a mapped creature whose machine is away, else `{}`. */
+/** `{absence: {awaySince, held, silent, notBack}}` of a mapped creature that is away, else `{}`. */
 export function absenceIn(c) {
   if (creatureStatus(c) !== "away") return {}
-  return { absence: { awaySince: c.awaySince, held: c.held, silent: c.silent } }
+  const { awaySince, held, silent, notBack } = c
+  return { absence: { awaySince, held, silent, notBack } }
 }
 
 /** Whether the creature of chat tab `key` streams or has a tool or sub-agent running. */

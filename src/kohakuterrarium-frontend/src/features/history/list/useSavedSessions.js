@@ -18,6 +18,7 @@ import { sessionAPI } from "@/platform/api/api"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { useI18n } from "@/platform/i18n/i18n"
 import { loadPart } from "@/platform/pageVersion/lazyView"
+import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
 
 export const PAGE = 30
 /** The most the server gives in one reply; an `endless` list under project headings reads this much. */
@@ -125,6 +126,7 @@ export function useSavedSessions(tab, { endless = false, place = null } = {}) {
   }
 
   useComingBack(rows, () => fetchSessions(false, true))
+  useServerChanged(["returns"], () => fetchSessions(false, true))
   // An endless list is read again by its own page whenever a session starts or ends.
   watch(
     () => [...conversations.liveBySavedName.keys()].sort().join("\n"),

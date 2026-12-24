@@ -11,7 +11,10 @@
           <GuestMark v-if="c.guest" class="kt-text-caption" />
           <SiteChip v-if="mode === 'side'" :node-id="c.home_node || '_host'" />
         </div>
-        <div v-if="creatureStatus(c) === 'away'" class="kt-text-caption text-warm-500 truncate" :title="absentLine(c)">{{ absentLine(c) }}</div>
+        <ReturnFailed v-if="c.notBack" :failed="c.notBack" @done="ctx.refresh()">
+          <div class="kt-text-caption text-warm-500">{{ absentLine(c) }}</div>
+        </ReturnFailed>
+        <div v-else-if="creatureStatus(c) === 'away'" class="kt-text-caption text-warm-500 truncate" :title="absentLine(c)">{{ absentLine(c) }}</div>
         <div v-else class="kt-text-caption text-warm-500 truncate font-mono" :title="creatureModel(c)">{{ c.guest ? it("guests.mark") : nameOfModel(creatureModel(c)) || t("widget.noModel") }}</div>
       </div>
       <button class="h-6 max-md:h-10 px-2 max-md:px-3 rounded kt-text-body text-iolite dark:text-iolite-light hover:bg-iolite/10 shrink-0" :data-test="`v2-agent-chat-${c.name}`" @click="openChat(c)">{{ t("widget.openChat") }}</button>
@@ -26,6 +29,7 @@ import { computed, reactive, ref } from "vue"
 
 import SiteChip from "@/features/cluster/SiteChip.vue"
 import { offeredAction } from "@/features/cluster/away/absent"
+import ReturnFailed from "@/features/cluster/away/ReturnFailed.vue"
 import { useMachineTexts } from "@/features/cluster/away/useMachineTexts"
 import { useWaitingToast } from "@/features/cluster/away/useWaitingToast"
 import CreatureMark from "@/design/CreatureMark.vue"

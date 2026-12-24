@@ -328,6 +328,13 @@ describe("a session while its machine is away", () => {
     expect(last().send).not.toHaveBeenCalled()
     expect(queue()).toMatchObject([{ waitsFor: "desk" }])
 
+    // The machine is there again, but the creature did not come back on it.
+    const missed = { name: "alice", status: "away", home_node: "desk", notBack: { error: "no" } }
+    chat._noteAway({ creatures: [missed] })
+    await flush()
+    expect(chat.machineAwayAt("alice")).toBe("alice")
+    expect(queue()).toMatchObject([{ waitsFor: "alice" }])
+
     // It is back and has the message, which its history shows.
     const [sent] = queue()
     held = []

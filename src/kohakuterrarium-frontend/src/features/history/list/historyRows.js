@@ -3,6 +3,7 @@
  * resume runs.
  */
 
+import { notBackOf } from "@/features/cluster/away/absent"
 import { extractTextPreview } from "@/features/chat/message/multimodal"
 import { plainLine } from "@/features/chat/message/plainText"
 import { savedSessionLabel } from "@/features/shell/store/sessionLabels"
@@ -87,6 +88,21 @@ export function awayOn({ status, node, parts }) {
 }
 
 /**
+ * Why a session, or parts of its team, did not come back after a restart:
+ * `{error, againAt, path, who}` each. `who` names the creatures of a part and
+ * their machine, "" for a session of one part.
+ */
+function notBackIn(session) {
+  const whoIs = ({ agents, node_id: node }) =>
+    [(agents || []).join(", "), node === HOST ? "" : node].filter(Boolean).join(" · ")
+  const parts = session?.parts?.length > 1 ? session.parts : [session]
+  return parts
+    .map((part) => ({ part, why: notBackOf(part) }))
+    .filter(({ why }) => why)
+    .map(({ part, why }) => ({ ...why, who: part === session ? "" : whoIs(part) }))
+}
+
+/**
  * Display fields of one saved session. `label` is the session's name, else
  * its one-line summary, else the recipe/creature it started from
  * (`labelFrom` says which); `key` is the storage name, never shown. `chip` is the
@@ -142,6 +158,7 @@ export function historyRow(session) {
     // The sessions of a team, one for each of its machines.
     parts: session?.parts || [],
     status: sessionStatus(session),
+    notBack: notBackIn(session),
     gemId,
     // The machine whose own part this is, when the session went on on another one.
     keptFrom: session?.kept_from || "",
