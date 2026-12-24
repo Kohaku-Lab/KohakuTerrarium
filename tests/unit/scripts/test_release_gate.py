@@ -85,3 +85,12 @@ def test_package_managers_hear_of_files_that_are_there(publisher):
 @pytest.mark.parametrize("build", sorted(BUILDS))
 def test_builds_do_not_wait_for_publishers(build):
     assert not _needs(build) & PUBLISHERS
+
+
+def test_the_package_lists_start_no_build_of_the_site():
+    """Cloudflare Pages builds each branch that is pushed without its mark in front."""
+    steps = JOBS["publish-package-indexes"]["steps"]
+    pushes = [step["run"] for step in steps if "package-index" in step.get("run", "")]
+    messages = re.findall(r'git commit .*-m "([^"]*)"', "\n".join(pushes))
+    assert messages
+    assert all(message.lower().startswith("[cf-pages-skip]") for message in messages)
