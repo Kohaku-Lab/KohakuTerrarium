@@ -75,12 +75,12 @@ def wake_text(
             "\nNothing has come in, so this time is your own. Look closely at one part of "
             "a project you have not been through yet; your memory says which you have. "
             "When there is none left and nothing changed, end your turn with one short "
-            "sentence."
+            "sentence to your user."
         )
     else:
         lines.append(
             "\nNow do what is useful, as your instructions say. If nothing is, end your "
-            "turn with one short sentence."
+            "turn with one short sentence to your user."
         )
     return "\n".join(lines)
 

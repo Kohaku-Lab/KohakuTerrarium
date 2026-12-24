@@ -1,6 +1,5 @@
 """Speak to a creature of this engine under one's own name, and answer what it asks."""
 
-import time
 from dataclasses import dataclass, field
 from types import SimpleNamespace
 from typing import Any
@@ -167,13 +166,7 @@ def _choice(question: Question, text: str) -> str:
 
 
 def _submit(question: Question, action: str, values: dict, user: str) -> bool:
-    reply = UIReply(
-        event_id=question.id,
-        action_id=action,
-        values=values,
-        user=user,
-        timestamp=time.time(),
-    )
+    reply = UIReply(event_id=question.id, action_id=action, values=values, user=user)
     accepted, _status = question.creature.agent.output_router.submit_reply_with_status(
         reply
     )
