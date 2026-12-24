@@ -39,11 +39,17 @@ from kohakuterrarium.api.routes.persistence._executor import (
 )
 from kohakuterrarium.api.routes.persistence.kept import kept_names
 from kohakuterrarium.api.routes.persistence.resume.coordinator import detachable
+from kohakuterrarium.api.routes.persistence.saved_parts import member_files_or_404
 from kohakuterrarium.api.routes.persistence.worker_rows import judge_worker_rows
 from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
+from kohakuterrarium.session.machines import MIRROR_FOLDER
 from kohakuterrarium.studio.persistence.leftovers import (
     delete_leftovers,
     find_leftovers,
+)
+from kohakuterrarium.studio.persistence.old_files import (
+    delete_old_files,
+    find_old_files,
 )
 from kohakuterrarium.studio.persistence.projects import (
     annotate_rows,
@@ -64,8 +70,7 @@ from kohakuterrarium.studio.persistence.store import (
 )
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 from kohakuterrarium.studio.sessions import live as _live
-from kohakuterrarium.studio.sessions.deleting import delete_session as _delete
-from kohakuterrarium.studio.sessions.deleting import describe as _describe
+from kohakuterrarium.studio.sessions.deleting import delete_team, describe_team
 from kohakuterrarium.studio.sessions.lifecycle import end_session
 from kohakuterrarium.studio.sessions.registry import release_stale_store
 from kohakuterrarium.terrarium.multi_node.record import awaited_graphs
@@ -81,7 +86,7 @@ MAX_LIST_LIMIT = 500
 
 
 class LeftFilesRequest(BaseModel):
-    """Which rows of ``GET /left-files`` to delete."""
+    """Which rows of ``GET /left-files`` or ``GET /old-files`` to delete."""
 
     ids: list[str]
 
@@ -135,6 +140,35 @@ def _left_files(folders: SessionFolders) -> dict:
         "files": sum(item["files"] for item in items),
         "bytes": sum(item["bytes"] for item in items),
     }
+
+
+@router.get("/old-files")
+async def list_old_files(folders: SessionFolders = Depends(get_session_folders)):
+    """The files of an older format whose sessions go on in a newer file beside them.
+
+    Only of sessions whose older files nobody wrote since. An older KT needs them to
+    open these sessions, and KT to mend a damaged newer file.
+    """
+    return await run_in_persistence_executor(_old_files, folders)
+
+
+@router.post("/old-files/delete")
+async def delete_old_session_files(
+    req: LeftFilesRequest, folders: SessionFolders = Depends(get_session_folders)
+):
+    """Delete the old files of these ``ids``; returns the list, and what is ``kept``."""
+
+    def delete() -> dict:
+        kept = delete_old_files(_own_folders(folders), req.ids)
+        return {**_old_files(folders), "kept": kept}
+
+    return await run_in_persistence_executor(delete)
+
+
+def _old_files(folders: SessionFolders) -> dict:
+    items = [one.describe() for one in find_old_files(_own_folders(folders))]
+    items.sort(key=lambda item: item["bytes"], reverse=True)
+    return {"items": items, "bytes": sum(item["bytes"] for item in items)}
 
 
 @router.get("/stats")
@@ -262,6 +296,22 @@ async def list_sessions(
     return found
 
 
+async def _names(
+    session_name: str,
+    team: bool,
+    session_dir: Path,
+    service: Any,
+    folders: SessionFolders,
+) -> list[str]:
+    """The sessions of ``session_dir`` a request means: the one it names, or its team."""
+    if not team:
+        return [session_name]
+    members = await member_files_or_404(session_name, service, folders)
+    near = (session_dir.resolve(), (session_dir / MIRROR_FOLDER).resolve())
+    names = [name for name, path in members if path.parent.resolve() in near]
+    return names if len(names) > 1 else [session_name]
+
+
 async def _stop_live_session_holders(
     session_name: str, session_dir: Path, service: Any
 ) -> None:
@@ -304,13 +354,18 @@ def _release_copy(service: Any, session_id: str) -> None:
 @router.get("/{session_name}/deletion")
 async def describe_deletion(
     session_name: str,
+    team: bool = False,
     service: Any = Depends(get_service),
     folders: SessionFolders = Depends(get_session_folders),
 ):
-    """What deleting a session concerns: its other files, its pearls, its machine."""
+    """What deleting a session concerns: its other files, its pearls, its machine.
+
+    With ``team`` that of its parts on all machines together.
+    """
     session_dir = await run_in_persistence_executor(folders.folder_of, session_name)
-    found = await _describe(
-        service, session_name, session_dir, run=run_in_persistence_executor
+    names = await _names(session_name, team, session_dir, service, folders)
+    found = await describe_team(
+        service, names, session_dir, run=run_in_persistence_executor
     )
     if found is None:
         raise HTTPException(404, f"Session not found: {session_name}")
@@ -322,6 +377,7 @@ async def describe_deletion(
 async def delete_session(
     session_name: str,
     artifacts: bool = False,
+    team: bool = False,
     service: Any = Depends(get_service),
     folders: SessionFolders = Depends(get_session_folders),
 ):
@@ -333,14 +389,17 @@ async def delete_session(
     released before the file family is detached. With ``artifacts`` its pictures,
     videos and other files go too, unless another session may show them, and its
     desktops. The copies on the machines that ran it go now, or when the machine
-    is back.
+    is back. With ``team`` the sessions that are one with it on other machines, which
+    the list shows as one row, are deleted too.
     """
     session_dir = await run_in_persistence_executor(folders.folder_of, session_name)
-    await _stop_live_session_holders(session_name, session_dir, service)
+    names = await _names(session_name, team, session_dir, service, folders)
+    for name in names:
+        await _stop_live_session_holders(name, session_dir, service)
     try:
-        done, waiting = await _delete(
+        done, waiting = await delete_team(
             service,
-            session_name,
+            names,
             session_dir,
             artifacts=artifacts,
             run=run_in_persistence_executor,
@@ -380,6 +439,6 @@ async def delete_session(
         "files": [p.name for p in deleted_paths],
         "artifacts": done.artifacts,
         "desks_left": done.desks_left,
-        "node": ", ".join(waiting or [copy.node for copy in done.workers]),
+        "node": ", ".join(waiting or dict.fromkeys(copy.node for copy in done.workers)),
         "node_waits": bool(waiting),
     }

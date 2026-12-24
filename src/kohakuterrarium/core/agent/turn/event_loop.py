@@ -407,7 +407,15 @@ class AgentEventLoopMixin:
         if opener is not None:
             self._advance_turn_for_user_input()
             if self.session_store is not None:
-                await self._record_primary_user_input(opener)
+                try:
+                    await self._record_primary_user_input(opener)
+                except Exception as exc:
+                    # The creature answers all the same, and the user hears of it.
+                    logger.warning(
+                        "User input not recorded", error=str(exc), exc_info=True
+                    )
+                    if self._session_output is not None:
+                        self._session_output.not_saved(exc)
 
         if (
             primary.type == "user_input"

@@ -9,6 +9,7 @@ from kohakuvault import KVault
 from kohakuterrarium.session.store.events.path_codec import coded_events, writes_nodes
 from kohakuterrarium.session.store.lifecycle.table_policy import TablePolicy
 from kohakuterrarium.session.store.records.storage import ConversationTable
+from kohakuterrarium.session.vault.held import HeldWrites
 from kohakuterrarium.session.vault.lenient import LenientTable
 from kohakuterrarium.session.vault.pages import PAGE_SIZE
 from kohakuterrarium.session.vault.read import open_read_table_or_absent
@@ -29,14 +30,23 @@ TABLE_NAMES: tuple[str, ...] = (
 )
 
 
+# What a table refers to is written before it; the rest follows in open order.
+_WRITTEN_FIRST = ("event_paths", "events")
+
+
 def _never() -> bool:
     return False
 
 
 def open_store_tables(
-    store: Any, path: str, *, read_only: bool, policy: dict[str, TablePolicy]
+    store: Any,
+    path: str,
+    *,
+    read_only: bool,
+    policy: dict[str, TablePolicy],
+    writes: HeldWrites,
 ) -> None:
-    """Assign every table on ``store``.
+    """Assign every table on ``store``; those of a writable one belong to ``writes``.
 
     Read-only tables never write: a table missing from the file reads as empty.
     """
@@ -51,6 +61,10 @@ def open_store_tables(
             table = KVault(path, table=name, page_size=PAGE_SIZE, **options)
             table.enable_auto_pack()
         setattr(store, name, table)
+    if not read_only:
+        for name in sorted(TABLE_NAMES, key=lambda name: name not in _WRITTEN_FIRST):
+            table = getattr(store, name)
+            setattr(store, name, writes.table(table, buffers=name == "events"))
     store.meta = LenientTable(store.meta)
     store.state = LenientTable(store.state)
     store.messages = LenientTable(store.messages)

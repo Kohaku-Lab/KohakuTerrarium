@@ -52,6 +52,8 @@ const _sessionDetailOptions = {
     /** The one-line summary the session is listed with, "" without one. */
     summaryLine: "",
     targets: [],
+    /** The parts of a team on several machines, `{name, node_id, agents, state}`. */
+    parts: [],
     viewerAgents: [],
     unfilteredSummary: null,
     tree: null,
@@ -184,6 +186,7 @@ const _sessionDetailOptions = {
         this.bindingGeneration++
         this.meta = null
         this.targets = []
+        this.parts = []
         this.viewerAgents = []
         this.tree = null
         this.summary = null
@@ -210,6 +213,7 @@ const _sessionDetailOptions = {
         this.meta = data.meta || null
         this.summaryLine = data.summary || ""
         this.targets = data.targets || []
+        this.parts = data.parts || []
         this.viewerAgents = agentNames(data.viewer_agents || [])
         this.metaStatus = "success"
       } catch (err) {

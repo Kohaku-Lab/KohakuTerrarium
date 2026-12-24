@@ -34,6 +34,7 @@ from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.shell import KtuiShell
+    from kohakuterrarium.builtins.ktui.view_state import Job
 
 logger = get_logger(__name__)
 
@@ -54,6 +55,8 @@ class WorkPage:
         self.at = ""
         self._groups: Groups = []
         self._detail: tuple[str, Detail] | None = None
+        # the entry of the call read last and the call, which its creature may keep no more
+        self._call: tuple[str, Job | None] = ("", None)
 
     # -- showing --------------------------------------------------------
 
@@ -70,6 +73,7 @@ class WorkPage:
     def hide(self) -> None:
         if self.frame.shown:
             self._close_detail()
+            self._call = ("", None)
             self.frame.hide()
             self.shell.interactions.redraw()
 
@@ -111,7 +115,9 @@ class WorkPage:
 
     def _read(self) -> None:
         self.drives.poll(self.shell.refresh)
-        self._groups = groups(self.shell, self.drives.rows)
+        at, call = self._call
+        read = call if at == self.at else None
+        self._groups = groups(self.shell, self.drives.rows, self.at, read)
 
     def _actions(self) -> list[str]:
         return [e.action for _, entries in self._groups for e in entries]
@@ -159,8 +165,10 @@ class WorkPage:
                 if trace is not None:
                     return TraceDetail(shell, trace, entry.view)
             case "job" if entry is not None:
-                job = entry.view.job(job_id)
+                at, call = self._call
+                job = entry.view.job(job_id) or (call if at == item else None)
                 if job is not None:
+                    self._call = (item, job)
                     return JobDetail(shell, job, entry.view.name, cid)
             case "art" if entry is not None and job_id.isdigit():
                 art = entry.view.artifacts

@@ -4,12 +4,12 @@ import asyncio
 from pathlib import Path
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, Query
 
 from kohakuterrarium.api.deps import get_service
+from kohakuterrarium.api.routes.persistence.saved_parts import member_files_or_404
 from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
 from kohakuterrarium.studio.persistence.live import SessionNotLiveError, ask_live
-from kohakuterrarium.studio.sessions.cluster import fold as cluster_fold
 from kohakuterrarium.terrarium.service.service import TerrariumService
 from kohakuterrarium.utils.deferred import deferred
 
@@ -18,24 +18,6 @@ search_session_history = deferred(
 )
 
 router = APIRouter()
-
-
-def _resolve_cluster_member_paths(
-    session_sid: str, service: TerrariumService, folders: SessionFolders
-) -> list[tuple[str, Path]]:
-    """Resolve materialized session paths for every reachable cluster member.
-
-    Missing mirrors are skipped; standalone sessions resolve to their own single path.
-    """
-    primary = cluster_fold.sid_to_primary(service).get(session_sid, session_sid)
-    members = cluster_fold.cluster_groups(service).get(primary, {session_sid})
-    out: list[tuple[str, Path]] = []
-    for member_sid in sorted(members):
-        path = folders.find(member_sid)
-        if path is None:
-            continue
-        out.append((member_sid, path))
-    return out
 
 
 def _merge_member_results(
@@ -81,23 +63,18 @@ async def search_session_route(
     same path with one member.
     """
     query = {"q": q, "mode": mode, "k": k, "agent": agent, "types": types, "tool": tool}
-    try:
-        return await ask_live(service, "sessions.search_history", session_name, **query)
-    except SessionNotLiveError:
-        member_paths = await asyncio.to_thread(
-            _resolve_cluster_member_paths, session_name, service, folders
-        )
-    if not member_paths:
-        raise HTTPException(404, f"Session not found: {session_name}")
+    members = await member_files_or_404(session_name, service, folders)
 
+    async def search(name: str, path: Path) -> dict[str, Any]:
+        try:
+            return await ask_live(service, "sessions.search_history", name, **query)
+        except SessionNotLiveError:
+            return await search_session_history(path, **query)
+
+    if len(members) == 1:
+        return await search(session_name, members[0][1])
     # Each member contributes up to k candidates before the global trim.
-    per_member = await asyncio.gather(
-        *(search_session_history(path, **query) for _sid, path in member_paths)
-    )
-
-    # Preserve the standalone payload fields exactly when no merge is required.
-    if len(per_member) == 1:
-        return per_member[0]
+    per_member = await asyncio.gather(*(search(*member) for member in members))
 
     merged = _merge_member_results(list(per_member), k)
     return {

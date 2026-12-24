@@ -13,8 +13,8 @@ logger = get_logger(__name__)
 class SavingWatchMixin:
     """Shows a line in the chat when writes to the session file begin to fail.
 
-    The line is a ``file_note``, recorded like others when the file takes it. The next
-    one comes only after a turn that was saved.
+    The line is a ``file_note``, recorded like others when the file takes it. A turn
+    gets one at most, and none when the turn before had one and nothing was saved since.
     """
 
     _agent: Any
@@ -23,6 +23,13 @@ class SavingWatchMixin:
     def _init_saving_watch(self) -> None:
         self._told_unsaved = False
         self._failing = False
+        # Whether rows wait in memory for the file.
+        self._waiting = False
+        # Whether all that waited was written since the last line.
+        self._written = False
+        self._in_turn = False
+        # Why nothing was saved before the first turn, which tells of it.
+        self._untold = ""
         self._loop: asyncio.AbstractEventLoop | None = None
         self._unwatch: Callable[[], None] | None = None
         self._watch_saving()
@@ -32,7 +39,7 @@ class SavingWatchMixin:
         self.stop_watching()
         watch = getattr(self._store, "watch_saving", None)
         if callable(watch):
-            self._unwatch = watch(self._not_saved)
+            self._unwatch = watch(self._saving_changed)
 
     def stop_watching(self) -> None:
         """Hear of no failures any more, as this output is done."""
@@ -42,15 +49,39 @@ class SavingWatchMixin:
 
     def _saving_turn_started(self) -> None:
         self._loop = asyncio.get_running_loop()
+        self._in_turn = True
+        untold, self._untold = self._untold, ""
+        if untold:
+            self._told_unsaved = True
+            self._tell_unsaved(untold)
 
     def _saving_turn_ended(self) -> None:
+        self._in_turn = False
         self._told_unsaved = self._told_unsaved and self._failing
-        self._failing = False
+        self._failing = self._waiting
+        self._may_tell_again()
 
-    def _not_saved(self, error: Exception) -> None:
+    def _may_tell_again(self) -> None:
+        if self._written and not self._waiting and not self._in_turn:
+            self._told_unsaved = self._written = False
+
+    def _saving_changed(self, error: Exception | None) -> None:
+        """Hear that a write failed, or with None that all is in the file."""
+        self._waiting = error is not None
+        self._written = self._written or error is None
+        if error is None:
+            self._untold = ""
+            self._may_tell_again()
+        else:
+            self.not_saved(error)
+
+    def not_saved(self, error: Exception) -> None:
         """Tell of a failed write; any thread may call it."""
         self._failing = True
-        if self._told_unsaved or self._loop is None:
+        if self._told_unsaved:
+            return
+        if self._loop is None:
+            self._untold = str(error)
             return
         self._told_unsaved = True
         try:

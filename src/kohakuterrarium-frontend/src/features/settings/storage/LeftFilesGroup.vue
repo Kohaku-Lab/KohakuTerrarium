@@ -1,6 +1,7 @@
 <template>
   <SettingsGroup v-if="left" data-place="left-files" :title="t('settings.stored.title')">
     <StoredFilesRow :title="t('settings.left.row')" :hint="t('settings.left.hint')" :summary="summary" :items="items" :busy="busy" :ask="ask" @remove="remove" />
+    <OldFilesRow />
   </SettingsGroup>
 </template>
 
@@ -9,6 +10,7 @@ import { computed, onActivated, onMounted, ref } from "vue"
 import { ElMessage } from "element-plus"
 
 import SettingsGroup from "@/design/settings/SettingsGroup.vue"
+import OldFilesRow from "@/features/settings/storage/OldFilesRow.vue"
 import StoredFilesRow from "@/features/settings/storage/StoredFilesRow.vue"
 import { savedPicture } from "@/features/canvas/store/pearlsApi"
 import { formatBytes } from "@/features/chat/composer/chatAttachments"

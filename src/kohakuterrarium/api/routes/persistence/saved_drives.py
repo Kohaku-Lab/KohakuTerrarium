@@ -16,6 +16,7 @@ from typing import Any
 from fastapi import APIRouter, Depends, HTTPException
 
 from kohakuterrarium.api.deps import get_service
+from kohakuterrarium.api.routes.persistence.saved_parts import member_files_or_404
 from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
 from kohakuterrarium.errors import SessionError
 from kohakuterrarium.studio.persistence.live import SessionNotLiveError, ask_live
@@ -100,21 +101,20 @@ async def saved_session_drives(
     Saved sessions resolve only within the folders open to the caller. Missing
     sessions return 404, while locked or corrupt saved sidecars return 409.
     """
-    try:
-        live = await ask_live(service, "sessions.path", session_name)
-    except SessionNotLiveError:
-        live = None
-    if live is not None:
+    members = await member_files_or_404(session_name, service, folders)
+    rows = []
+    for name, path in members:
         try:
-            return {"drives": await _read_saved_drives(live)}
-        except (SessionError, DriveError):
-            return {"drives": []}
-
-    path = await asyncio.to_thread(folders.find, session_name)
-    if path is None:
-        raise HTTPException(404, f"Session not found: {session_name}")
-    try:
-        rows = await _read_saved_drives(path)
-    except (SessionError, DriveError) as exc:
-        raise HTTPException(409, f"session is not readable offline: {exc}")
+            rows += await _read_saved_drives(path)
+        except (SessionError, DriveError) as exc:
+            if not await _is_live(service, name if len(members) > 1 else session_name):
+                raise HTTPException(409, f"session is not readable offline: {exc}")
     return {"drives": rows}
+
+
+async def _is_live(service: TerrariumService, name: str) -> bool:
+    try:
+        await ask_live(service, "sessions.path", name)
+    except SessionNotLiveError:
+        return False
+    return True

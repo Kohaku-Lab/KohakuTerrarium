@@ -22,12 +22,12 @@ WORDS = {
         "이 세션의 파일이 손상되었습니다. 읽을 수 있는 내용과 이전 파일의 내용이 여기에 있습니다.",
         "Die Datei dieser Sitzung war beschädigt. Was noch lesbar war und was die ältere Datei enthält, ist hier.",
     ),
-    "This session could not be saved: {error}. What is said from here on may be missing when it is opened again.": (
-        "這個工作階段無法儲存：{error}。從這裡開始的對話，下次開啟時可能不在。",
-        "这个会话无法保存：{error}。从这里开始的对话，下次打开时可能不在。",
-        "このセッションを保存できませんでした：{error}。ここから先の会話は、次に開いたときに残っていない可能性があります。",
-        "이 세션을 저장할 수 없습니다: {error}. 이후의 대화는 다음에 열 때 없을 수 있습니다.",
-        "Diese Sitzung konnte nicht gespeichert werden: {error}. Was ab hier gesagt wird, fehlt vielleicht, wenn sie wieder geöffnet wird.",
+    "This session could not be saved: {error}. KT keeps trying by itself. If the session or KT is closed before that works, the latest messages are lost.": (
+        "這個工作階段無法儲存：{error}。KT 會自動重試；若在成功之前關閉這個工作階段或 KT，最近的對話會遺失。",
+        "这个会话无法保存：{error}。KT 会自动重试；如果在成功之前关闭这个会话或 KT，最近的对话会丢失。",
+        "このセッションを保存できませんでした：{error}。KT は自動で再試行します。成功する前にこのセッションか KT を終了すると、最近の会話は失われます。",
+        "이 세션을 저장할 수 없습니다: {error}. KT가 자동으로 다시 시도합니다. 성공하기 전에 이 세션이나 KT를 닫으면 최근 대화가 사라집니다.",
+        "Diese Sitzung konnte nicht gespeichert werden: {error}. KT versucht es von selbst weiter. Wird die Sitzung oder KT vorher beendet, gehen die letzten Nachrichten verloren.",
     ),
     "Part of this session could not be read:": (
         "這個工作階段有一部分無法讀取：",

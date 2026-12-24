@@ -29,7 +29,7 @@ Gem 住在 KT server 裡（`kt serve`、`kt web` 或桌面應用程式）。serv
 
 | 要做的事 | 網頁、桌面應用程式 | ktui | 命令列 |
 |---|---|---|---|
-| 設定一隻 Gem | 側邊欄的 **Gem** 那一行 → **設定一隻** | | `kt gem new <name> --for "<what>"` |
+| 設定一隻 Gem | 側邊欄的 **Gem** 那一行 → **設定一隻** | `/gem` 告訴你怎麼做 | `kt gem new <name> --for "<what>"` |
 | 看牠的日記與清單 | 牠那一行 → **日記**、**清單** | | `kt gem diary <name>`、`kt gem work <name>` |
 | 和牠聊天 | 牠那一行 → **聊天** | | `kt gem open <name>` |
 | 叫醒牠，或讓牠今天休息 | 牠那一行 → **現在醒來**、**今天休息** | | `kt gem wake <name>`、`kt gem rest <name>` |

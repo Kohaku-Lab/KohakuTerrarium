@@ -13,14 +13,13 @@ from weakref import WeakValueDictionary
 
 from kohakuterrarium.errors import SessionNotFoundError
 from kohakuterrarium.session.files import session_key
-from kohakuterrarium.session.machines import TEAM_KEY, given_to
+from kohakuterrarium.session.machines import is_of_worker, take_from_worker
 from kohakuterrarium.session.migrations import discover_versions
 from kohakuterrarium.session.readonly.ends import saved_event_ends
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.resume.resume import _open_store_with_migration
 from kohakuterrarium.session.resume.images import MissingImagesPolicy
 from kohakuterrarium.session.resume.target import resolve_resume_path
-from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.node.sessions.handles import session_handle
 from kohakuterrarium.studio.node.sessions.here import job_here, running_here
 from kohakuterrarium.studio.persistence.running import running_session
@@ -81,7 +80,8 @@ async def resume_session(
     path = await asyncio.to_thread(resolve_resume_path, path)
     if (running := await running_session(service, path)) is not None:
         return running
-    from_worker = await asyncio.to_thread(_is_of_worker, path)
+    owner = await asyncio.to_thread(read_session_meta, path, keys=("on_node",))
+    from_worker = is_of_worker(owner)
     known = await asyncio.to_thread(saved_event_ends, path) if from_worker else None
     resumed = await job_here(
         service,
@@ -172,7 +172,7 @@ async def _resume(
     # treat them like newly started sessions.
     store = engine._session_stores.get(sid)
     if from_worker and store is not None:
-        await store.run(_take_from_worker, store, ends)
+        await store.run(take_from_worker, store.meta, ends)
     meta = await store.run(store.load_meta) if store is not None else {}
     kind = _resolve_session_kind(meta)
     meta_for(service)[sid] = {
@@ -205,18 +205,6 @@ async def _resume(
         path=path,
     )
     return session_handle(engine, sid).to_dict()
-
-
-def _is_of_worker(path: Path) -> bool:
-    """Whether a worker has a saved session. Reads the file."""
-    node = read_session_meta(path, keys=("on_node",)).get("on_node")
-    return bool(node) and node != HOST_NODE
-
-
-def _take_from_worker(store: SessionStore, ends: Mapping[str, int] | None) -> None:
-    """Have the file of a session name this computer, without its former team."""
-    store.meta.update(given_to(store.meta, HOST_NODE, ends))
-    store.meta[TEAM_KEY] = []
 
 
 def _read_runs(path: Path) -> tuple[dict[str, str], dict[str, list[dict]]]:

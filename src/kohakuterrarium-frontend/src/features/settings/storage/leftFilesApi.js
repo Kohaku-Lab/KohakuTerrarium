@@ -1,13 +1,21 @@
-/** Files on disk that no saved session shows any more: `{items, files, bytes}`. */
+/** Files on disk the user may delete: of deleted sessions, and old ones of upgraded sessions. */
 
 import api from "@/platform/api/api"
+import { SLOW_READ_TIMEOUT_MS } from "@/platform/api/apiDeadlines"
 
-export const leftFilesAPI = {
+/** `list` gives `{items, bytes}`; `remove` deletes what these rows stand for and gives the new list and `kept`. */
+const filesAt = (address) => ({
   async list() {
-    return (await api.get("/sessions/left-files")).data
+    return (await api.get(address, { timeout: SLOW_READ_TIMEOUT_MS })).data
   },
-  /** Delete the files of these rows; the answer is the new list, and `kept` ids. */
+  // Every session is read through before its old file goes, which takes as long as it takes.
   async remove(ids) {
-    return (await api.post("/sessions/left-files/delete", { ids })).data
+    return (await api.post(`${address}/delete`, { ids }, { timeout: 0 })).data
   },
-}
+})
+
+/** What no saved session shows any more; `kept` are ids. */
+export const leftFilesAPI = filesAt("/sessions/left-files")
+
+/** What an older KT needs of sessions that go on in a newer file; `kept` are `{id, name, reason}`. */
+export const oldFilesAPI = filesAt("/sessions/old-files")

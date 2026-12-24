@@ -83,19 +83,15 @@ def resolve_session_path(
     if not session_dir.exists() or Path(session_name).name != session_name:
         return None
 
-    versions = sorted(
-        (
-            (version_in_name(p), p)
-            for p in session_dir.glob(f"{session_name}.kohakutr[.-]v*")
-            if version_in_name(p)
-        ),
-        reverse=True,
-    )
-    if versions:
-        return versions[0][1]
-
-    for ext in (".kohakutr", ".kt"):
-        candidate = session_dir / f"{session_name}{ext}"
+    for ending in (".kohakutr", ".kt"):
+        versions = [
+            path
+            for path in session_dir.glob(f"{session_name}{ending}[.-]v*")
+            if version_in_name(path)
+        ]
+        if versions:
+            return max(versions, key=version_in_name)
+        candidate = session_dir / f"{session_name}{ending}"
         if candidate.exists():
             return candidate
 

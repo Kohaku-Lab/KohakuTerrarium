@@ -201,7 +201,7 @@ class TestPersistenceSaved:
         async def boom(*_args, **_options):
             raise error
 
-        monkeypatch.setattr(saved_mod, "_delete", boom)
+        monkeypatch.setattr(saved_mod, "delete_team", boom)
         client = TestClient(_app(saved_mod.router))
         assert client.delete("/saved/foo").status_code == status
 

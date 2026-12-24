@@ -72,6 +72,25 @@ def test_connect_without_an_app(server, typed, capsys):
     assert "--app: discord, tele" in capsys.readouterr().err
 
 
+@pytest.mark.parametrize("said", ["2", "tele", "TELEGRAM"])
+def test_who_sits_at_a_terminal_picks_the_app_and_reads_its_steps(
+    server, typed, capsys, monkeypatch, said
+):
+    asked, answers = server
+    terminal = io.StringIO(f"{said}\n")
+    terminal.isatty = lambda: True
+    monkeypatch.setattr("sys.stdin", terminal)
+    monkeypatch.setattr(chat_module.getpass, "getpass", lambda _question: "secret")
+    tele = {**APP, "name": "tele", "title": "Telegram"}
+    tele["steps_i18n"] = {"zh-TW": ["打開 **BotFather**。"], "ja": ["開く"]}
+    answers[CHAT] = (200, {"apps": [APP, tele], "links": []})
+    answers[f"{CHAT}/links"] = (200, {**LINK, "app": "tele", "places": [PLACE]})
+    assert run("connect", "ruby") == 0
+    assert asked[1][2]["app"] == "tele"
+    err = capsys.readouterr().err
+    assert "1. 打開 BotFather。" in err and "開く" not in err
+
+
 def test_who_is_heard(server, capsys):
     asked, answers = server
     answers[CHAT] = (200, {"apps": [], "links": [{**LINK, "places": [PLACE]}]})

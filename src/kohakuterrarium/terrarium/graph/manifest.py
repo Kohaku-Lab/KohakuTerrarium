@@ -733,7 +733,7 @@ def save_manifest(store: "SessionStore", manifest: GraphManifest) -> None:
     payload = manifest_to_dict(manifest)
     try:
         store.meta[MANIFEST_KEY] = payload
-        flush = getattr(store, "flush", None)
+        flush = getattr(store, "flush_or_hold", None)
         if flush is not None:
             flush()
     except Exception as exc:

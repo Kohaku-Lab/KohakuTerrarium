@@ -10,7 +10,8 @@ import gc
 import os
 import shutil
 import time
-from contextlib import ExitStack
+from collections.abc import Iterable, Iterator
+from contextlib import ExitStack, contextmanager
 from functools import partial
 from pathlib import Path
 from typing import Any
@@ -353,13 +354,49 @@ def session_targets_of(
     return targets
 
 
+@contextmanager
+def held_for_deletion(targets: list[Path]) -> Iterator[None]:
+    """Hold these session files and their Drives; raises when somebody writes them."""
+    writer_paths = _unique_lock_authorities(targets, ".lock")
+    migration_paths = _unique_lock_authorities(targets, ".drives.migrate-lock")
+    with ExitStack() as guards:
+        _enroll_delete_targets(guards, targets)
+        for key in writer_paths:
+            lock = acquire_writer_lock(key)
+            guards.callback(release_writer_lock, lock)
+        for key in migration_paths:
+            guards.enter_context(drive_migration_lock.drive_migration_guard(key))
+        yield
+
+
+def files_beside(path: Path) -> list[Path]:
+    """The session file at ``path`` and what is there of its Drives and its database."""
+    return [
+        path,
+        *_sidecars_for(path),
+        *_drive_sidecars_for(path),
+        *path.parent.glob(f"{path.name}.drives.split-intent.json*"),
+    ]
+
+
+def remove_files(targets: list[Path], more: Iterable[Path] = ()) -> list[Path]:
+    """Delete held session files with what is beside them, and ``more``: all or none."""
+    family = [file for path in targets for file in files_beside(path)]
+    detached = detach_file_family([*family, *more])
+    return remove_detached_family(detached, _unlink_with_retry)
+
+
 def delete_session_files(
-    session_name: str, session_dir: Path | None = None, *, artifacts: bool = False
+    session_name: str,
+    session_dir: Path | None = None,
+    *,
+    artifacts: bool = False,
+    shared: bool | None = None,
 ) -> list[Path]:
     """Delete a session file family; return the removed files.
 
     With ``artifacts`` its pictures, videos and other files go too, unless
-    another saved session may show them.
+    another saved session may show them, which ``shared`` says when it is known.
     Legacy raw stems use fuzzy resolution. An empty result means no matching
     session exists. Index entries are purged immediately so list and stats
     views do not retain deleted sessions until reconciliation. Occupancy uses
@@ -370,25 +407,10 @@ def delete_session_files(
     if not targets:
         return []
 
-    writer_paths = _unique_lock_authorities(targets, ".lock")
-    migration_paths = _unique_lock_authorities(targets, ".drives.migrate-lock")
-
-    with ExitStack() as guards:
-        _enroll_delete_targets(guards, targets)
-        for key in writer_paths:
-            lock = acquire_writer_lock(key)
-            guards.callback(release_writer_lock, lock)
-        for key in migration_paths:
-            guards.enter_context(drive_migration_lock.drive_migration_guard(key))
-
-        kept = not artifacts or shown_elsewhere(targets)
-        family = []
-        for path in targets:
-            family.extend([path, *_sidecars_for(path), *_drive_sidecars_for(path)])
-            family.extend(path.parent.glob(f"{path.name}.drives.split-intent.json*"))
-            family.extend(damaged_files(path))
-        detached = detach_file_family(family)
-        deleted = remove_detached_family(detached, _unlink_with_retry)
+    with held_for_deletion(targets):
+        kept = not artifacts or (shown_elsewhere(targets) if shared is None else shared)
+        aside = [file for path in targets for file in damaged_files(path)]
+        deleted = remove_files(targets, aside)
         for path in () if kept else targets:
             _remove_artifacts(path)
 

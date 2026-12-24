@@ -3127,7 +3127,7 @@ class TestModulesIntegration:
                 ScriptEntry("build is green", match="a wake you scheduled is due"),
                 ScriptEntry("Finished: shipped.", match="say so in one line"),
                 ScriptEntry(
-                    "[/wake_later]@@seconds=0.05\n@@note=second look\n[wake_later/]",
+                    "[/wake_later]@@seconds=0.2\n@@note=second look\n[wake_later/]",
                     match="one more pass",
                 ),
                 ScriptEntry(

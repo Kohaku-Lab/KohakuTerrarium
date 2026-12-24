@@ -357,16 +357,25 @@ async def test_a_deleted_pearl_stays_away_wherever_its_session_goes_on(
         (deleted,) = found["deleted"]
         assert deleted in agent.waiting_slip("canvas", deleted).text
 
-        await one.come_back()
-        await wait_until_true(
-            titles, {"ended": {"Kept", "Late"}, "lost": {"Kept"}, "moved": {"Kept"}}
-        )
         here, there = one.sessions / "mirror", ended[2].parent
+        left = {"# Late", *(f"# Kept of {name}" for name in ("ended", "lost", "moved"))}
 
-        kept = {f"# Kept of {name}" for name in ("ended", "lost", "moved")}
-        await wait_until(
-            lambda: texts(here) | texts(there) == {"# Late", *kept}, timeout=10
-        )
+        async def said() -> set[str]:
+            return texts(here) | texts(there)
+
+        async def said_by_any() -> set[str]:
+            return await said() - {""}
+
+        # Somebody reads one while it is deleted there: its text goes all the same.
+        [old] = [f for f in there.rglob("*.md") if f.read_text() == "# Old of ended"]
+        with old.open("rb") as reader:
+            await one.come_back()
+            await wait_until_true(
+                titles, {"ended": {"Kept", "Late"}, "lost": {"Kept"}, "moved": {"Kept"}}
+            )
+            await wait_until_true(said_by_any, left)
+            reader.read()
+        await wait_until_true(said, left)
 
 
 def recorded(path: Path) -> list[tuple]:

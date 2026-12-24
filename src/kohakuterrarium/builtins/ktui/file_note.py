@@ -37,8 +37,9 @@ def file_note_line(note: Mapping[str, Any]) -> str:
         case "not_saved":
             said = [
                 say(
-                    "This session could not be saved: {error}. "
-                    "What is said from here on may be missing when it is opened again.",
+                    "This session could not be saved: {error}. KT keeps trying by "
+                    "itself. If the session or KT is closed before that works, the "
+                    "latest messages are lost.",
                     error=note.get("error") or "",
                 )
             ]
