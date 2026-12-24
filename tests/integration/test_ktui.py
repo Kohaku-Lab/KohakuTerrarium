@@ -1732,6 +1732,13 @@ class TestKtuiWorkflow:
             save_prefs({"theme": "light"})
             await asyncio.sleep(5 * everywhere.LOOKS_EVERY)
             assert KtuiConfig.load().theme == "tokyo-night", "chosen here, it stays"
+            # the page's light or dark says nothing about this terminal
+            await _type(app, "/theme auto")
+            save_prefs(
+                {"theme": "dark", "kt.attention.attentionSound": False}, everywhere=True
+            )
+            await _until(lambda: not KtuiConfig.load().attention["bell"], "no bell")
+            assert KtuiConfig.load().theme == "auto", "it still follows the terminal"
             await _type(app, "/definitely-not-a-command")
             await _until(
                 lambda: "unknown command" in _seen(app), "the unknown-command error"

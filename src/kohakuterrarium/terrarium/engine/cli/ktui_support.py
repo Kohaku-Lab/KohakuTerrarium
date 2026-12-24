@@ -25,8 +25,8 @@ normalize_session_stem = deferred(
 # what ktui uses of kohakutui: names, and parameters of ``App``
 REQUIRED = ("Matrix", "Frame", "Heatmap", "App.open_url", "App(report_keys)")
 INSTALL = (
-    'ktui needs a newer kohakutui: pip install -U "kohakuterrarium[ktui]", or '
-    "KohakuTUI from source: pip install -e <path to KohakuTUI>."
+    'pip install -U "kohakuterrarium[ktui]", or KohakuTUI from source: '
+    "pip install -e <path to KohakuTUI>."
 )
 
 
@@ -40,17 +40,17 @@ def _has(module: ModuleType, name: str) -> bool:
 
 
 def ktui_unavailable() -> str | None:
-    """Why ``--mode ktui`` cannot run here, or None when it can."""
+    """Why ktui cannot run here, or None when it can."""
     try:
         module = importlib.import_module("kohakutui")
     except ImportError:
-        return f"--mode ktui: kohakutui is not installed. {INSTALL}"
+        return f"ktui needs kohakutui, which is not installed: {INSTALL}"
     missing = [name for name in REQUIRED if not _has(module, name)]
     if missing:
         version = getattr(module, "__version__", "?")
         return (
-            f"--mode ktui: the installed kohakutui {version} is too old "
-            f"(no {', '.join(missing)}). {INSTALL}"
+            f"ktui needs a newer kohakutui than the installed {version} "
+            f"(it has no {', '.join(missing)}): {INSTALL}"
         )
     return None
 
