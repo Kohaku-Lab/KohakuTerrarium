@@ -33,7 +33,7 @@ const status = computed(() => {
   const gigabytes = ((size || 0) / 1000).toFixed(1)
   if (now === "ready") {
     const newer = reason && t(`computer.reason.${reason}`, { size: gigabytes })
-    return [newer, failed.value && t("computer.failed", { detail }), shared && t("computer.shared"), !walled && t("computer.unwalled")].filter(Boolean).join(" ")
+    return [newer, shared && t("computer.shared"), !walled && t("computer.unwalled"), failed.value && t("computer.failed", { detail })].filter(Boolean).join(" ")
   }
   if (now === "setting_up") return [t("computer.settingUp"), stageText(detail, t)].filter(Boolean).join(" ")
   if (failed.value) return t("computer.failed", { detail })
