@@ -1,21 +1,25 @@
 <template>
-  <div class="kt-graph-channel group relative h-full w-full rounded-full flex items-center gap-1.5 pl-3 pr-2 transition-opacity duration-150" :class="[frameClass, data.dimmed ? 'opacity-25' : '', pulsing ? 'kt-graph-pulse-node' : '']" :title="tooltip">
-    <Handle id="in" type="target" :position="Position.Left" class="kt-graph-port kt-graph-port--in" />
-    <Handle id="out" type="source" :position="Position.Right" class="kt-graph-port kt-graph-port--send" :title="t('graph.channel.dragHint')" />
-    <span class="i-carbon-flow-stream shrink-0" :class="lod === 'far' ? 'text-lg' : 'text-sm'" />
-    <span class="font-mono font-semibold truncate" :class="lod === 'far' ? 'text-xl' : 'text-xs'">{{ ch.name }}</span>
-    <span v-if="ch.closed && lod !== 'far'" class="i-carbon-locked text-[11px] opacity-80 shrink-0" :title="t('graph.team.closed')" />
-    <span class="flex-1" />
-    <GraphSlots v-if="lod !== 'far'" variant="badge" kind="channel" :item="ch" />
-    <span v-if="lod !== 'far' && ch.messageCount" class="text-[10px] font-mono opacity-80 shrink-0">{{ ch.messageCount }}</span>
-    <button v-if="lod !== 'far'" class="nodrag kt-graph-more kt-graph-more--on-fill" :title="t('graph.menu.more')" @click.stop="openMenu($event, id)"><span class="i-carbon-overflow-menu-horizontal" /></button>
+  <div class="kt-graph-channel group relative h-full w-full rounded-full transition-opacity duration-150" :class="[frameClass, data.dimmed ? 'opacity-25' : '', pulsing ? 'kt-graph-pulse-node' : '', data.open ? 'is-open' : '']" :title="data.open ? undefined : tooltip">
+    <NodePorts :node-id="id" kind="channel" :name="ch.name" :direction="data.direction" :lit="data.litPort" />
+    <div class="kt-graph-head h-full flex items-center gap-1.5 pl-3 pr-2">
+      <span class="i-carbon-flow-stream shrink-0" :class="lod === 'far' ? 'text-lg' : 'text-sm'" />
+      <span class="font-mono font-semibold truncate" :class="lod === 'far' ? 'text-xl' : 'text-xs'">{{ ch.name }}</span>
+      <span v-if="ch.closed && lod !== 'far'" class="i-carbon-locked text-[11px] opacity-80 shrink-0" :title="t('graph.team.closed')" />
+      <span class="flex-1" />
+      <GraphSlots v-if="lod !== 'far'" variant="badge" kind="channel" :item="ch" />
+      <span v-if="lod !== 'far' && ch.messageCount" class="text-[10px] font-mono opacity-80 shrink-0" :title="t('graph.channel.summary', { senders: ch.senders.length, listeners: ch.listeners.length, messages: ch.messageCount })">{{ ch.messageCount }}</span>
+      <button v-if="lod !== 'far'" class="nodrag kt-graph-more kt-graph-more--on-fill" :title="t('graph.menu.more')" @click.stop="openMenu($event, id)"><span class="i-carbon-overflow-menu-horizontal" /></button>
+    </div>
+    <OpenedNode v-if="data.open" class="kt-graph-channel-body" :node-id="id" kind="channel" :item="ch" />
   </div>
 </template>
 
 <script setup>
 import { computed, inject, onBeforeUnmount, ref, watch } from "vue"
-import { Handle, Position, useVueFlow } from "@vue-flow/core"
+import { useVueFlow } from "@vue-flow/core"
 
+import NodePorts from "@/features/graph/canvas/ports/NodePorts.vue"
+import OpenedNode from "@/features/graph/canvas/opened/OpenedNode.vue"
 import { lodForZoom } from "@/features/graph/graphTheme"
 import GraphSlots from "@/ext/kinds/GraphSlots.vue"
 import { useI18n } from "@/platform/i18n/i18n"

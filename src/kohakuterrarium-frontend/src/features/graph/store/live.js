@@ -26,6 +26,19 @@ export const REFRESH_EVENTS = new Set([
   "session_kind_changed",
 ])
 
+/** `snapshot` with the facts of `turns` in their creatures; everything else is the same object. */
+function withTurns(snapshot, turns) {
+  if (!turns.size) return snapshot
+  const graphs = (snapshot.graphs || []).map((graph) => {
+    if (!graph.creatures?.some((c) => turns.has(c.creature_id))) return graph
+    const creatures = graph.creatures.map((c) =>
+      turns.has(c.creature_id) ? { ...c, ...turns.get(c.creature_id).facts } : c,
+    )
+    return { ...graph, creatures }
+  })
+  return { ...snapshot, graphs }
+}
+
 const REFRESH_DEBOUNCE_MS = 150
 const STATUS_POLL_MS = 4000
 const BACKOFF_MIN_MS = 500
@@ -49,6 +62,10 @@ export const useGraphLiveStore = defineStore("graphLive", () => {
   let inflight = null
   let poll = null
   let lastSnapshotText = ""
+  // What the socket told of each creature's turn, and after how many requests it came:
+  // an answer asked for before that may not know it.
+  const turns = new Map()
+  let requests = 0
   let runtimeGeneration = 0
 
   watch(
@@ -58,6 +75,7 @@ export const useGraphLiveStore = defineStore("graphLive", () => {
       inflight = null
       snapshot.value = null
       lastSnapshotText = ""
+      turns.clear()
       loading.value = false
       error.value = ""
       for (const id of Object.keys(lastMessages)) delete lastMessages[id]
@@ -66,20 +84,35 @@ export const useGraphLiveStore = defineStore("graphLive", () => {
     { flush: "sync" },
   )
 
+  /** Show a snapshot, with the turns told since it was asked for by request number `asked`. */
+  function take(data, asked) {
+    for (const [id, told] of turns) if (told.after < asked) turns.delete(id)
+    const text = JSON.stringify(data)
+    if (text === lastSnapshotText) return
+    lastSnapshotText = turns.size ? "" : text
+    snapshot.value = withTurns(data, turns)
+  }
+
+  /** A turn began, asks the user, goes on or ended: only its creature changes. */
+  function tookTurn({ creature_id: id, payload }) {
+    if (!id || !payload) return
+    turns.set(id, { after: requests, facts: payload })
+    if (!snapshot.value) return
+    lastSnapshotText = ""
+    snapshot.value = withTurns(snapshot.value, new Map([[id, turns.get(id)]]))
+  }
+
   /** Read the snapshot; resolves to `false` when it was not replaced. */
   async function refresh() {
     if (inflight) return inflight
     const generation = runtimeGeneration
     loading.value = !snapshot.value
+    const asked = ++requests
     const request = runtimeGraphAPI
       .snapshot()
       .then((data) => {
         if (generation !== runtimeGeneration) return false
-        const text = JSON.stringify(data)
-        if (text !== lastSnapshotText) {
-          lastSnapshotText = text
-          snapshot.value = data
-        }
+        take(data, asked)
         error.value = ""
         return true
       })
@@ -108,10 +141,11 @@ export const useGraphLiveStore = defineStore("graphLive", () => {
   function handleEvent(event) {
     if (!event || typeof event !== "object") return
     if (event.type === "snapshot" && event.snapshot) {
-      lastSnapshotText = JSON.stringify(event.snapshot)
-      snapshot.value = event.snapshot
+      // It comes before every event of its socket.
+      take(event.snapshot, Infinity)
       return
     }
+    if (event.type === "creature_turn") return tookTurn(event)
     if (event.type === "channel_message") {
       const sessionId = model.value.memberToSession[event.graph_id] || event.graph_id
       const id = channelNodeId(sessionId, event.channel)

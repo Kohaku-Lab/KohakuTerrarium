@@ -1,0 +1,87 @@
+<template>
+  <div class="kt-graph-chat" data-test="graph-node-chat" @focusin="focused = true" @focusout="focused = false">
+    <p v-if="sample" class="kt-graph-chat-note">{{ t("graph.chat.sample") }}</p>
+    <ChatColumn v-else-if="instance && tab" :tab="tab" :strip="false" narrow />
+    <p v-else class="kt-graph-chat-note">{{ loading ? t("graph.chat.loading") : t("graph.chat.unavailable") }}</p>
+  </div>
+</template>
+
+<script setup>
+import { computed, onBeforeUnmount, onMounted, onUnmounted, ref, toRef, watch } from "vue"
+
+import { useChatStore } from "@/features/chat/store/chat"
+import ChatColumn from "@/features/session/chat/ChatColumn.vue"
+import { tabKeyFor } from "@/features/session/model/creatureKeys"
+import { createSessionV2, provideSessionV2 } from "@/features/session/model/sessionContext"
+import { useInstancesStore } from "@/features/shell/store/instances"
+import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+import { useI18n } from "@/platform/i18n/i18n"
+import { acquireScope, provideScope, releaseScope } from "@/platform/scope/useScope"
+import { createChangePoller, sessionKind } from "@/platform/ws/serverChanges/poller"
+
+/**
+ * The conversation inside an opened node: of a creature, or the room of a
+ * channel. All opened nodes of a session read one chat store, each its own
+ * conversation of it. Pages and dialogs belong to the session and open there.
+ */
+const props = defineProps({
+  sessionId: { type: String, required: true },
+  creature: { type: Object, default: null },
+  channel: { type: Object, default: null },
+  sample: { type: Boolean, default: false },
+})
+
+const { t } = useI18n()
+const instances = useInstancesStore()
+const tabs = useTabsStore()
+
+provideScope(props.sessionId)
+acquireScope(props.sessionId)
+const chat = useChatStore(props.sessionId)
+const instance = ref(null)
+const loading = ref(true)
+const focused = ref(false)
+
+const tab = computed(() => (props.channel ? `ch:${props.channel.name}` : tabKeyFor(props.creature.name, chat._rootSourceName)))
+
+const ctx = createSessionV2({ instance, instanceId: toRef(props, "sessionId"), chat, focused, refresh: () => load() })
+const openSession = () => tabs.openSurface(ctx.sessionId.value, "chat", { initialTab: tab.value })
+for (const way of ["setTab", "openSettings", "openWidget", "openSide", "openSheet", "openAdd"]) ctx[way] = openSession
+provideSessionV2(ctx)
+
+async function load() {
+  if (props.sample) return
+  try {
+    const loaded = await instances.fetchOne(props.sessionId)
+    instance.value = loaded || null
+    if (!loaded) return
+    const same = chat._instanceId === loaded.id || chat._instanceId === loaded.graph_id
+    if (chat._instanceId && !same) chat.resetForRouteSwitch()
+    chat.initForInstance(loaded)
+  } finally {
+    loading.value = false
+  }
+}
+
+let release = null
+watch(
+  () => instance.value && tab.value,
+  (key) => {
+    release?.()
+    release = key ? chat.showTab(key) : null
+  },
+)
+
+let poll = null
+onMounted(() => {
+  void load()
+  if (props.sample) return
+  poll = createChangePoller(sessionKind(props.sessionId), () => load(), 5000)
+  poll.start()
+})
+onBeforeUnmount(() => release?.())
+onUnmounted(() => {
+  poll?.stop()
+  releaseScope(props.sessionId)
+})
+</script>

@@ -55,6 +55,12 @@ export function useGraphActions(view) {
     return members.every((c) => changeWaits(c)) ? members[0] : null
   }
 
+  // Who has to be there for a change at one end of a connection.
+  const attendantOf = (end) => end.creature || unattended(end.channel.sessionId)
+
+  /** Why a connection at this end (`{creature}` or `{channel}`) cannot be changed now, "" when it can. */
+  const endWaits = (end) => changeWaits(attendantOf(end))
+
   async function run(label, fn) {
     if (view.isSample) {
       notify.push({ level: "info", title: t("graph.toast.sampleReadOnly") })
@@ -78,8 +84,7 @@ export function useGraphActions(view) {
   }
 
   async function connect(intent, source, target) {
-    const ends = [source, target].map((end) => end.creature || unattended(end.channel.sessionId))
-    if (mustWait(...ends)) return null
+    if (mustWait(...[source, target].map(attendantOf))) return null
     switch (intent) {
       case "send":
         return run(t("graph.toast.connectFailed"), () =>
@@ -277,6 +282,7 @@ export function useGraphActions(view) {
   }
 
   return {
+    endWaits,
     connect,
     setChannelMembership,
     setMembership,

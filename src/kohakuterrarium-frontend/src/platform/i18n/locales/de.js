@@ -1416,7 +1416,6 @@ export default {
   "graph.empty.hint": "Starte eine Sitzung oder wähle in der Werkzeugleiste Beispieldaten.",
   "graph.empty.noChannels": "Keine Kanäle in dieser Sitzung.",
   "graph.empty.noWires": "Keine Ausgabeverbindungen.",
-  "graph.empty.noSessions": "Keine laufenden Sitzungen.",
   "graph.layoutFailed": "Anordnen fehlgeschlagen: {error}",
   "graph.view.flow": "Fluss",
   "graph.view.tiers": "Stammbaum",
@@ -1473,7 +1472,6 @@ export default {
   "graph.menu.openChannel": "Kanal-Chat öffnen",
   "graph.menu.post": "Nachricht schreiben…",
   "graph.menu.edit": "Bearbeiten…",
-  "graph.channel.dragHint": "Auf eine Kreatur ziehen, damit sie zuhört",
   "graph.view.flowHint":
     "Wie die Arbeit wandert: privilegierte Knoten am Anfang, dann die übrigen der Reihe nach, mit den Kanälen dazwischen.",
   "graph.view.tiersHint":
@@ -1547,42 +1545,20 @@ export default {
   "graph.section.members": "Mitglieder",
   "graph.summary.counts": ({ creatures, busy, channels, wires }) =>
     `${creatures === 1 ? "1 Kreatur" : `${creatures} Kreaturen`} · ${busy} ${busy === 1 ? "arbeitet" : "arbeiten"} · ${channels === 1 ? "1 Kanal" : `${channels} Kanäle`} · ${wires === 1 ? "1 Verbindung" : `${wires} Verbindungen`}`,
-  "graph.summary.allSessions": ({ n }) =>
-    n === 1 ? "1 laufende Sitzung" : `${n} laufende Sitzungen`,
   "graph.summary.hosts": ({ n }) => (n === 1 ? "1 Host" : `${n} Hosts`),
   "graph.summary.sample": "Beispieldaten",
   "graph.summary.sampleData": "Beispiel",
   "graph.summary.keys":
     "Anschluss ziehen zum Verbinden · Entf entfernt · Enter Chat · F einpassen · / suchen",
-  "graph.legend.title": "Legende",
-  "graph.legend.membership": "Kanalmitgliedschaft (Pfeil = Richtung der Nachrichten)",
-  "graph.legend.handoff":
-    "Übergabe: Arbeit, die über einen Kanal geht (die Beschriftung nennt ihn)",
-  "graph.legend.control":
-    "Kanal, den ein privilegierter Knoten hört oder in den er sendet (violett)",
-  "graph.legend.direct": "Direkte Verbindung: schreibt der Kreatur am Pfeil, ohne Kanal",
-  "graph.legend.bundle": "Kanal, über den alle Pfeile eines Fächers gehen, nur einmal benannt",
   "graph.legend.wire": "Ausgabeverbindung: der Text am Rundenende geht an eine andere Kreatur",
   "graph.legend.ping": "Nur Ping: eine Verbindung ohne Inhalt",
-  "graph.legend.back": "Rückweg: Arbeit, die an eine frühere Stufe zurückgeht (blass)",
-  "graph.legend.lineage": "Erzeugt von",
-  "graph.legend.spawn": "Erzeugt: oben die Erzeugerin, unten die Kinder",
-  "graph.legend.group": "Gruppe privilegierter Knoten (an der Kopfzeile ziehen)",
-  "graph.legend.hub": "Gemeinsamer Anfang der Verbindungen aller privilegierten Knoten",
-  "graph.legend.room": "Raum: ein Kanal, in dem alle senden und zuhören",
-  "graph.legend.privilegedChip": "↓ / ↑ Kanal von / zu den privilegierten Knoten",
-  "graph.legend.wireChip": "Ausgabeverbindung zur genannten Kreatur",
-  "graph.legend.busListen": "Hört den Kanal",
-  "graph.legend.busSend": "Sendet in den Kanal",
   "graph.legend.sendPort":
     "Sendeanschluss: auf einen Kanal ziehen, oder auf eine Kreatur für einen neuen Kanal",
   "graph.legend.wirePort": "Ausgabeanschluss: auf eine Kreatur ziehen, um die Ausgabe zu verbinden",
   "graph.chat.loading": "Wird geladen…",
   "graph.chat.unavailable": "Diese Sitzung läuft nicht.",
   "graph.chat.sample": "Mit Beispieldaten ist kein Chat möglich.",
-  "graph.chat.pick": "Wähle eine Kreatur oder einen Kanal zum Chatten.",
   "graph.dock.close": "Bereich schließen",
-  "graph.dock.open": "Bereich öffnen",
   "graph.dock.details": "Details",
   "graph.dock.chat": "Chat",
   "graph.toolbar.scope": "Welche Sitzungen gezeigt werden",

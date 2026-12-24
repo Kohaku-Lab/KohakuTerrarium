@@ -82,8 +82,23 @@ function edgeItems(e, t) {
   return items
 }
 
+function sessionItems(t) {
+  return [
+    { id: "open-tab", label: t("graph.action.openTab"), icon: "i-carbon-launch" },
+    { id: "inspect", label: t("graph.action.inspect"), icon: "i-carbon-search-locate" },
+    divider("session"),
+    {
+      id: "stop-session",
+      label: t("graph.action.stopSession"),
+      icon: "i-carbon-power",
+      danger: true,
+    },
+  ]
+}
+
 function groupItems(g, t) {
   const items = [
+    { id: "details", label: t("graph.dock.details"), icon: "i-carbon-information" },
     {
       id: "toggle-collapse",
       label: g.collapsed ? t("graph.group.expand") : t("graph.group.collapse"),
@@ -93,20 +108,13 @@ function groupItems(g, t) {
   if (g.kind === "session") {
     items.push(
       { id: "focus-session", label: t("graph.action.focusSession"), icon: "i-carbon-zoom-in-area" },
-      { id: "open-tab", label: t("graph.action.openTab"), icon: "i-carbon-launch" },
-      divider("d1"),
-      {
-        id: "stop-session",
-        label: t("graph.action.stopSession"),
-        icon: "i-carbon-power",
-        danger: true,
-      },
+      ...sessionItems(t),
     )
   }
   return items
 }
 
-function paneItems(view, t) {
+function paneItems(session, view, t) {
   const disabled = view.isSample || !view.model.sessions.length
   return [
     { id: "add-creature", label: t("graph.action.addCreature"), icon: "i-carbon-bot", disabled },
@@ -120,10 +128,14 @@ function paneItems(view, t) {
     divider("d1"),
     { id: "fit", label: t("graph.toolbar.fit"), icon: "i-carbon-fit-to-screen" },
     { id: "relayout", label: t("graph.toolbar.relayout"), icon: "i-carbon-renew" },
+    ...(session && !view.isSample ? [divider("d2"), ...sessionItems(t)] : []),
   ]
 }
 
-/** Items for `target` = {kind, item}; returns [] for unknown targets. */
+/**
+ * Items for `target` = {kind, item}; returns [] for unknown targets. The item
+ * of the empty canvas (`pane`) is the session it shows, when it shows one.
+ */
 export function menuItemsFor(target, view, t) {
   switch (target?.kind) {
     case "creature":
@@ -135,7 +147,7 @@ export function menuItemsFor(target, view, t) {
     case "group":
       return groupItems(target.item, t)
     case "pane":
-      return paneItems(view, t)
+      return paneItems(target.item, view, t)
     default:
       return []
   }

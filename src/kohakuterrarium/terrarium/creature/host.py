@@ -198,6 +198,14 @@ class Creature:
     _turn_observer: TurnObserver | None = field(
         default=None, init=False, repr=False, compare=False
     )
+    # Called when a turn begins, waits for the user, goes on or ends.
+    on_turn: Callable[["Creature", bool], None] | None = field(
+        default=None, init=False, repr=False, compare=False
+    )
+    # The number of the turn, whether it ran and whether it asked, as last told.
+    _turn_told: tuple[int, bool, bool] = field(
+        default=(0, False, False), init=False, repr=False, compare=False
+    )
 
     # ------------------------------------------------------------------
     # lifecycle
@@ -218,6 +226,17 @@ class Creature:
             # Another turn has started since.
             self.cut_off = None
         return turn
+
+    def _turn_changed(self) -> None:
+        """Tell ``on_turn`` when the turn or the question is another than it was told."""
+        in_turn = self._turn_observer.in_turn
+        asks = self.agent.output_router.widgets.has_pending_reply()
+        now = (self._turn_observer.number, in_turn, asks)
+        if now == self._turn_told:
+            return
+        self._turn_told = now
+        if self.on_turn is not None:
+            self.on_turn(self, in_turn)
 
     def go_on(self) -> bool:
         """Have it go on with what was cut off; whether there was something."""
@@ -274,7 +293,7 @@ class Creature:
                 if self._turn_observer is None:
                     router = getattr(self.agent, "output_router", None)
                     if isinstance(router, OutputRouter):
-                        self._turn_observer = TurnObserver()
+                        self._turn_observer = TurnObserver(self._turn_changed)
                         router.add_secondary(self._turn_observer)
                 await self.agent.start()
             except BaseException:

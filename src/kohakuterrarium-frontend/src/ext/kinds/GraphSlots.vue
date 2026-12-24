@@ -14,7 +14,7 @@ import { badgesFor, graphNodeInfo, panelsFor } from "@/ext/kinds/graphSlots"
 import { GRAPH_NODE_INJECT_KEY } from "@/ext/sdk/keys"
 
 const props = defineProps({
-  /** `badge` (on a canvas node) or `panel` (in the dock details). */
+  /** `badge` (on a canvas node) or `panel` (in the details). */
   variant: { type: String, required: true },
   /** Node kind: `creature`, `channel` or `group`. */
   kind: { type: String, required: true },

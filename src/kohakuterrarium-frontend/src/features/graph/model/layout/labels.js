@@ -8,9 +8,9 @@
 
 import { segmentHitsBox } from "@/features/graph/model/layout/metrics"
 import {
-  GROUP_PAD,
   flowEndpoints,
   groupBackdrops,
+  groupTop,
   labelSize,
 } from "@/features/graph/model/layout/place/elk"
 
@@ -140,7 +140,7 @@ export function labelObstacles(boxes, routes, groups) {
       })
   }
   for (const d of groupBackdrops(groups, boxes)) {
-    box({ x: d.x, y: d.y, width: d.width, height: GROUP_PAD.top })
+    box({ x: d.x, y: d.y, width: d.width, height: groupTop(d.group) })
     const c = [
       { x: d.x, y: d.y },
       { x: d.x + d.width, y: d.y },

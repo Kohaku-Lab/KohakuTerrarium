@@ -1,21 +1,24 @@
 <template>
-  <div class="kt-graph-creature group relative h-full w-full rounded-lg border bg-white dark:bg-warm-900 flex overflow-hidden transition-opacity" :class="[frameClass, c.status === 'away' ? 'kt-graph-creature--away' : '', data.dimmed ? 'opacity-25' : '']" :title="t('graph.flow.privilegedHint')">
-    <Handle id="in" type="target" :position="Position.Top" class="kt-graph-port kt-graph-port--hidden" :connectable="false" />
-    <Handle id="out" type="source" :position="Position.Bottom" class="kt-graph-port kt-graph-port--hidden" :connectable="false" />
-    <span class="w-1.5 shrink-0" :class="status.dot" />
-    <div class="flex-1 min-w-0 flex flex-col justify-center px-2.5">
-      <div class="flex items-center gap-1.5 min-w-0">
-        <span class="i-carbon-security text-xs text-iolite shrink-0" />
-        <span class="text-[13px] font-semibold text-warm-800 dark:text-warm-100 truncate">{{ c.name }}</span>
-        <GuestMark v-if="c.guest" class="text-xs" />
-        <span class="flex-1" />
-        <button class="nodrag kt-graph-more" :title="t('graph.menu.more')" @click.stop="openMenu($event, id)"><span class="i-carbon-overflow-menu-horizontal" /></button>
-      </div>
-      <div class="text-[11px] truncate">
-        <span :class="status.text">{{ statusText(c) }}</span
-        ><span class="text-warm-400"> · {{ c.model || c.configName }}</span>
+  <div class="kt-graph-creature group relative h-full w-full rounded-lg border bg-white dark:bg-warm-900 overflow-hidden transition-opacity" :class="[frameClass, c.status === 'away' ? 'kt-graph-creature--away' : '', data.dimmed ? 'opacity-25' : '', data.open ? 'is-open' : '']">
+    <div class="kt-graph-head relative h-full flex" :title="t('graph.flow.privilegedHint')" :style="data.open ? { flexBasis: `${data.headHeight}px` } : null">
+      <Handle id="in" type="target" :position="Position.Top" class="kt-graph-port kt-graph-port--hidden" :connectable="false" />
+      <Handle id="out" type="source" :position="Position.Bottom" class="kt-graph-port kt-graph-port--hidden" :connectable="false" />
+      <span class="w-1.5 shrink-0" :class="status.dot" />
+      <div class="flex-1 min-w-0 flex flex-col justify-center px-2.5">
+        <div class="flex items-center gap-1.5 min-w-0">
+          <span class="i-carbon-security text-xs text-iolite shrink-0" />
+          <span class="text-[13px] font-semibold text-warm-800 dark:text-warm-100 truncate">{{ c.name }}</span>
+          <GuestMark v-if="c.guest" class="text-xs" />
+          <span class="flex-1" />
+          <button class="nodrag kt-graph-more" :title="t('graph.menu.more')" @click.stop="openMenu($event, id)"><span class="i-carbon-overflow-menu-horizontal" /></button>
+        </div>
+        <div class="text-[11px] truncate">
+          <span :class="status.text">{{ statusText(c) }}</span
+          ><span class="text-warm-400"> · {{ c.model || c.configName }}</span>
+        </div>
       </div>
     </div>
+    <OpenedNode v-if="data.open" :node-id="id" kind="creature" :item="c" />
   </div>
 </template>
 
@@ -24,7 +27,8 @@ import { computed, inject } from "vue"
 import { Handle, Position } from "@vue-flow/core"
 
 import GuestMark from "@/design/GuestMark.vue"
-import { statusStyle } from "@/features/graph/graphTheme"
+import OpenedNode from "@/features/graph/canvas/opened/OpenedNode.vue"
+import { shownStatus, statusStyle } from "@/features/graph/graphTheme"
 import { useStatusText } from "@/features/graph/useStatusText"
 import { useI18n } from "@/platform/i18n/i18n"
 
@@ -38,7 +42,7 @@ const { t } = useI18n()
 const openMenu = inject("ktGraphMenu", () => {})
 const c = computed(() => props.data.creature)
 const statusText = useStatusText()
-const status = computed(() => statusStyle(c.value.status))
+const status = computed(() => statusStyle(shownStatus(c.value)))
 const frameClass = computed(() => {
   if (props.selected) return "border-iolite ring-2 ring-iolite/40"
   if (props.data.lit) return "border-iolite/60"

@@ -6,8 +6,7 @@ import { defineComponent, h, reactive, ref } from "vue"
 vi.mock("@/features/graph/GraphSurface.vue", () => ({
   default: {
     name: "GraphSurface",
-    props: { storeKey: String, sessionId: String, lockSession: Boolean, embeddedChat: Boolean },
-    emits: ["open-chat"],
+    props: { storeKey: String, sessionId: String, lockSession: Boolean },
     template: "<div data-test='surface' />",
   },
 }))
@@ -40,30 +39,13 @@ describe("GraphTab", () => {
     expect(TABS.graph).toBeTruthy()
   })
 
-  it("shows the live graph locked to this session, chat opening in the Chat tab", () => {
+  it("shows the live graph locked to this session", () => {
     const { wrapper } = mountTab({ id: "g1", graph_id: "g1" })
     const surface = wrapper.findComponent({ name: "GraphSurface" })
     expect(surface.props()).toEqual({
       storeKey: "v2-tab:g1",
       sessionId: "g1",
       lockSession: true,
-      embeddedChat: false,
     })
-  })
-
-  it("opening a creature or channel switches to its conversation in the Chat tab", async () => {
-    const { wrapper, chat, ctx } = mountTab({ id: "g1", graph_id: "g1" })
-    const surface = wrapper.findComponent({ name: "GraphSurface" })
-    surface.vm.$emit("open-chat", { kind: "creature", item: { name: "lead" } })
-    expect(chat.openTab).toHaveBeenLastCalledWith("root")
-    expect(ctx().tab.value).toBe("chat")
-    ctx().setTab("graph")
-    surface.vm.$emit("open-chat", { kind: "channel", item: { name: "tasks" } })
-    expect(chat.openTab).toHaveBeenLastCalledWith("ch:tasks")
-    expect(ctx().tab.value).toBe("chat")
-    ctx().setTab("graph")
-    surface.vm.$emit("open-chat", { kind: "edge", item: {} })
-    expect(chat.openTab).toHaveBeenCalledTimes(2)
-    expect(ctx().tab.value).toBe("graph")
   })
 })

@@ -43,6 +43,9 @@ export function edgeElement(
     source,
     target,
     points = null,
+    ports = null,
+    line = "orthogonal",
+    direction = "right",
     labelPos = null,
     bend = 0,
     selected = false,
@@ -50,6 +53,7 @@ export function edgeElement(
     lit = false,
     pulseAt = 0,
     label = "",
+    told = false,
     menu = true,
   },
 ) {
@@ -87,11 +91,15 @@ export function edgeElement(
       implicit: !!e.implicit,
       bend,
       points,
+      ports,
+      line,
+      direction,
       labelPos,
       dimmed,
       lit,
       pulseAt,
       label,
+      told,
     },
   }
 }

@@ -1,82 +1,99 @@
 <template>
-  <div class="kt-bus h-full w-full overflow-auto" tabindex="0" @keydown="onKeydown" @contextmenu.self.prevent>
-    <div v-if="!bus.columns.length" class="h-full flex items-center justify-center text-sm text-warm-500">{{ t("graph.empty.title") }}</div>
-    <div v-else class="kt-bus-grid relative" :style="{ width: `${HEAD + bus.columns.length * COL + 24}px` }">
-      <div v-if="bus.bands.length" class="kt-bus-sticky-top flex" :style="{ paddingLeft: `${HEAD}px` }">
-        <div v-for="(band, i) in bus.bands" :key="band.id" class="kt-bus-band-head" :style="{ width: `${band.span * COL}px`, marginLeft: i ? 0 : `${band.start * COL}px` }">
-          <span :class="[groupIcon(band.kind), band.kind === 'control' ? 'text-iolite' : '']" />
-          <span class="truncate">{{ band.group ? groupTitle(band.group, t) : band.label }}</span>
-        </div>
-      </div>
-
-      <div class="kt-bus-sticky-top kt-bus-colheads flex" :style="{ top: bus.bands.length ? '28px' : '0' }">
-        <div class="kt-bus-corner shrink-0" :style="{ width: `${HEAD}px` }">
-          <span class="text-[10px] uppercase tracking-wider text-warm-500">{{ t("graph.bus.creatures") }}</span>
-        </div>
-        <div v-for="col in bus.columns" :key="col.id" class="shrink-0 p-1" :style="{ width: `${COL}px` }">
-          <div class="kt-bus-colcard group" :class="[isSelected(col.id) ? 'kt-bus-colcard--selected' : '', col.creature.status === 'away' ? 'kt-graph-creature--away' : '', dim(col.id)]" role="button" tabindex="0" @click="select('creature', col.id)" @dblclick="openChat('creature', col.id)" @contextmenu.prevent="menu($event, { kind: 'creature', item: col.creature }, col.id)">
-            <div class="flex items-center gap-1 min-w-0">
-              <span class="w-2 h-2 rounded-full shrink-0" :class="statusStyle(col.creature.status).dot" />
-              <span class="text-xs font-semibold truncate">{{ col.creature.name }}</span>
-              <span v-if="col.creature.privileged" class="i-carbon-security text-[10px] text-iolite shrink-0" />
-              <GuestMark v-if="col.creature.guest" class="text-[10px]" />
-              <span class="flex-1" />
-              <button class="kt-graph-more" :title="t('graph.menu.more')" @click.stop="menu($event, { kind: 'creature', item: col.creature }, col.id)"><span class="i-carbon-overflow-menu-horizontal" /></button>
-            </div>
-            <div v-if="col.creature.status === 'away'" class="text-[10px] text-warm-500 truncate" :title="statusText(col.creature)">{{ statusText(col.creature) }}</div>
-            <FullBadge v-else-if="col.creature.full" :creature="col.creature" />
-            <div v-else class="text-[10px] text-warm-500 truncate font-mono">{{ col.creature.model || col.creature.configName }}</div>
+  <div ref="rootEl" class="relative h-full w-full">
+    <div ref="scrollEl" class="kt-bus h-full w-full overflow-auto" tabindex="0" @keydown="onKeydown" @contextmenu.self.prevent>
+      <div v-if="!bus.columns.length" class="h-full flex items-center justify-center text-sm text-warm-500">{{ t("graph.empty.title") }}</div>
+      <div v-else class="kt-bus-grid relative" :style="{ width: `${HEAD + across + 24}px` }">
+        <div v-if="bus.bands.length" class="kt-bus-sticky-top flex" :style="{ paddingLeft: `${HEAD}px` }">
+          <div v-for="(band, i) in bus.bands" :key="band.id" class="kt-bus-band-head" :style="bandStyle(band, i)">
+            <span :class="[groupIcon(band.kind), band.kind === 'control' ? 'text-iolite' : '']" />
+            <span class="truncate">{{ band.group ? groupTitle(band.group, t) : band.label }}</span>
           </div>
         </div>
-      </div>
 
-      <div class="kt-bus-section" :style="{ width: `${HEAD}px` }">{{ t("graph.bus.channels") }}</div>
-      <div v-for="row in bus.channelRows" :key="row.id" class="kt-bus-row relative flex" :class="[isSelected(row.id) ? 'kt-bus-row--selected' : '', dim(row.id)]">
-        <div class="kt-bus-rowhead shrink-0" :style="{ width: `${HEAD}px` }">
-          <div class="kt-graph-channel group h-7 rounded-full flex items-center gap-1.5 pl-2.5 pr-1 cursor-pointer min-w-0" :class="isSelected(row.id) ? 'kt-graph-channel--selected' : ''" role="button" tabindex="0" @click="select('channel', row.id)" @dblclick="openChat('channel', row.id)" @contextmenu.prevent="menu($event, { kind: 'channel', item: row.channel }, row.id)">
-            <span class="i-carbon-flow-stream text-sm shrink-0" />
-            <span class="font-mono text-xs font-semibold truncate">{{ row.channel.name }}</span>
-            <span class="flex-1" />
-            <button class="kt-graph-more kt-graph-more--on-fill" :title="t('graph.menu.more')" @click.stop="menu($event, { kind: 'channel', item: row.channel }, row.id)"><span class="i-carbon-overflow-menu-horizontal" /></button>
+        <div class="kt-bus-sticky-top kt-bus-colheads flex" :style="{ top: bus.bands.length ? '28px' : '0' }">
+          <div class="kt-bus-corner shrink-0" :style="{ width: `${HEAD}px` }">
+            <span class="text-[10px] uppercase tracking-wider text-warm-500">{{ t("graph.bus.creatures") }}</span>
           </div>
-        </div>
-        <div v-if="row.span" class="kt-bus-rail kt-bus-rail--channel" :class="pulsing(row.id) ? 'kt-bus-rail-pulse' : ''" :style="railStyle(row.span)" />
-        <button v-for="col in bus.columns" :key="col.id" class="kt-bus-cell shrink-0" :class="col.control ? 'kt-bus-cell--control' : ''" :style="{ width: `${COL}px` }" :title="cellTitle(row, col)" :disabled="view.isSample" @click="cycle(row, col)" @contextmenu.prevent="cellMenu($event, row, col)">
-          <span class="kt-bus-tap" :class="`kt-bus-tap--${row.cells.get(col.id)?.mode || 'none'}`" />
-        </button>
-      </div>
-
-      <template v-if="bus.wireRows.length">
-        <div class="kt-bus-section kt-bus-section--wire" :style="{ width: `${HEAD}px` }">{{ t("graph.bus.wires") }}</div>
-        <div v-for="row in bus.wireRows" :key="row.id" class="kt-bus-row relative flex" :class="[isSelected(row.id) ? 'kt-bus-row--selected' : '', dim(row.id)]">
-          <div class="kt-bus-rowhead shrink-0" :style="{ width: `${HEAD}px` }">
-            <div class="kt-bus-wirechip group" :class="isSelected(row.id) ? 'kt-bus-wirechip--selected' : ''" role="button" tabindex="0" @click="select('edge', row.id)" @contextmenu.prevent="menu($event, { kind: 'edge', item: row.edge }, row.id)">
-              <span class="kt-bus-diamond shrink-0" />
-              <span class="truncate">{{ nameAt(row.from) }} → {{ nameAt(row.to) }}</span>
-              <span v-if="row.edge.withContent === false" class="text-[9px] opacity-70 shrink-0">{{ t("graph.edge.ping") }}</span>
+          <div v-for="(col, i) in bus.columns" :key="col.id" class="kt-bus-col" :class="opened[col.id] ? 'is-open' : ''" :style="{ width: `${widths[i]}px` }">
+            <div class="kt-bus-colcard group" :class="[isSelected(col.id) ? 'kt-bus-colcard--selected' : '', col.creature.status === 'away' ? 'kt-graph-creature--away' : '', dim(col.id)]" :style="opened[col.id] ? { height: `${opened[col.id].height}px` } : null" :data-node="col.id">
+              <div class="kt-graph-head" role="button" tabindex="0" @click="toggle($event, 'creature', col.id)" @contextmenu.prevent="menu($event, { kind: 'creature', item: col.creature }, col.id)">
+                <div class="flex items-center gap-1 min-w-0">
+                  <span class="w-2 h-2 rounded-full shrink-0" :class="statusStyle(shownStatus(col.creature)).dot" :title="statusText(col.creature)" />
+                  <span class="text-xs font-semibold truncate">{{ col.creature.name }}</span>
+                  <span v-if="col.creature.privileged" class="i-carbon-security text-[10px] text-iolite shrink-0" :title="t('graph.node.privileged')" />
+                  <GuestMark v-if="col.creature.guest" class="text-[10px]" />
+                  <span class="flex-1" />
+                  <button class="kt-graph-more" :title="t('graph.menu.more')" @click.stop="menu($event, { kind: 'creature', item: col.creature }, col.id)"><span class="i-carbon-overflow-menu-horizontal" /></button>
+                </div>
+                <div v-if="col.creature.status === 'away'" class="text-[10px] text-warm-500 truncate" :title="statusText(col.creature)">{{ statusText(col.creature) }}</div>
+                <FullBadge v-else-if="col.creature.full" :creature="col.creature" />
+                <div v-else class="text-[10px] text-warm-500 truncate font-mono">{{ col.creature.model || col.creature.configName }}</div>
+              </div>
+              <OpenedNode v-if="opened[col.id]" :node-id="col.id" kind="creature" :item="col.creature" />
             </div>
           </div>
-          <div class="kt-bus-rail kt-bus-rail--wire" :class="row.edge.withContent === false ? 'kt-bus-rail--ping' : ''" :style="railStyle(row.span)" />
-          <div v-for="(col, i) in bus.columns" :key="col.id" class="kt-bus-cell shrink-0" :style="{ width: `${COL}px` }">
-            <span v-if="i === row.from" class="kt-bus-diamond kt-bus-diamond--source" />
-            <span v-else-if="i === row.to" class="kt-bus-arrowhead" :class="row.to < row.from ? 'kt-bus-arrowhead--left' : ''" />
-          </div>
         </div>
-      </template>
+
+        <div class="kt-bus-section" :style="{ width: `${HEAD}px` }">{{ t("graph.bus.channels") }}</div>
+        <template v-for="row in bus.channelRows" :key="row.id">
+          <div class="kt-bus-row relative flex" :class="[isSelected(row.id) ? 'kt-bus-row--selected' : '', dim(row.id)]">
+            <div class="kt-bus-rowhead shrink-0" :style="{ width: `${HEAD}px` }">
+              <div class="kt-graph-channel kt-graph-head group h-7 rounded-full flex items-center gap-1.5 pl-2.5 pr-1 cursor-pointer min-w-0" :class="isSelected(row.id) ? 'kt-graph-channel--selected' : ''" role="button" tabindex="0" :data-node="row.id" @click="toggle($event, 'channel', row.id)" @contextmenu.prevent="menu($event, { kind: 'channel', item: row.channel }, row.id)">
+                <span class="i-carbon-flow-stream text-sm shrink-0" />
+                <span class="font-mono text-xs font-semibold truncate">{{ row.channel.name }}</span>
+                <span class="flex-1" />
+                <button class="kt-graph-more kt-graph-more--on-fill" :title="t('graph.menu.more')" @click.stop="menu($event, { kind: 'channel', item: row.channel }, row.id)"><span class="i-carbon-overflow-menu-horizontal" /></button>
+              </div>
+            </div>
+            <div v-if="row.span" class="kt-bus-rail kt-bus-rail--channel" :class="pulsing(row.id) ? 'kt-bus-rail-pulse' : ''" :style="railStyle(row.span)" />
+            <button v-for="(col, i) in bus.columns" :key="col.id" class="kt-bus-cell shrink-0" :class="col.control ? 'kt-bus-cell--control' : ''" :style="{ width: `${widths[i]}px` }" :title="cellTitle(row, col)" :disabled="view.isSample" @click="cycle(row, col)" @contextmenu.prevent="cellMenu($event, row, col)">
+              <span class="kt-bus-tap" :class="`kt-bus-tap--${row.cells.get(col.id)?.mode || 'none'}`" />
+            </button>
+          </div>
+          <div v-if="opened[row.id]" class="kt-bus-room" :data-room="row.id">
+            <div class="kt-graph-channel is-open" :style="{ width: `${opened[row.id].width}px`, height: `${opened[row.id].height}px` }">
+              <OpenedNode class="kt-graph-channel-body" :node-id="row.id" kind="channel" :item="row.channel" />
+            </div>
+          </div>
+        </template>
+
+        <template v-if="bus.wireRows.length">
+          <div class="kt-bus-section kt-bus-section--wire" :style="{ width: `${HEAD}px` }">{{ t("graph.bus.wires") }}</div>
+          <div v-for="row in bus.wireRows" :key="row.id" class="kt-bus-row relative flex" :class="[isSelected(row.id) ? 'kt-bus-row--selected' : '', dim(row.id)]" :title="wireTitle(row)">
+            <div class="kt-bus-rowhead shrink-0" :style="{ width: `${HEAD}px` }">
+              <div class="kt-bus-wirechip group" :class="isSelected(row.id) ? 'kt-bus-wirechip--selected' : ''" role="button" tabindex="0" @click="openLine($event, row.id)" @contextmenu.prevent="menu($event, { kind: 'edge', item: row.edge }, row.id)">
+                <span class="kt-bus-diamond shrink-0" />
+                <span class="truncate">{{ nameAt(row.from) }} → {{ nameAt(row.to) }}</span>
+                <span v-if="row.edge.withContent === false" class="text-[9px] opacity-70 shrink-0">{{ t("graph.edge.ping") }}</span>
+              </div>
+            </div>
+            <div class="kt-bus-rail kt-bus-rail--wire" :class="row.edge.withContent === false ? 'kt-bus-rail--ping' : ''" :style="railStyle(row.span)" />
+            <div v-for="(col, i) in bus.columns" :key="col.id" class="kt-bus-cell shrink-0" :style="{ width: `${widths[i]}px` }">
+              <span v-if="i === row.from" class="kt-bus-diamond kt-bus-diamond--source" />
+              <span v-else-if="i === row.to" class="kt-bus-arrowhead" :class="row.to < row.from ? 'kt-bus-arrowhead--left' : ''" />
+            </div>
+          </div>
+        </template>
+      </div>
     </div>
+    <PlaceCard v-if="card && (subject || card.request)" :view="view" :actions="actions" :at="card.at" :subject="subject" :request="card.request" @ask="ask" @close="closeCard" @went="(id) => goTo(id)" />
   </div>
 </template>
 
 <script setup>
-import { computed } from "vue"
+import { computed, nextTick, ref } from "vue"
 
 import GuestMark from "@/design/GuestMark.vue"
 import { useMachineTexts } from "@/features/cluster/away/useMachineTexts"
-import { groupIcon, groupTitle, statusStyle } from "@/features/graph/graphTheme"
+import OpenedNode from "@/features/graph/canvas/opened/OpenedNode.vue"
+import PlaceCard from "@/features/graph/canvas/opened/PlaceCard.vue"
+import { usePlaceCard } from "@/features/graph/canvas/opened/usePlaceCard"
+import { groupIcon, groupTitle, shownStatus, statusStyle } from "@/features/graph/graphTheme"
 import FullBadge from "@/features/graph/team/FullBadge.vue"
 import { useStatusText } from "@/features/graph/useStatusText"
 import { useGraphLiveStore } from "@/features/graph/store/live"
 import { busModel, nextMembership } from "@/features/graph/model/layout/place/bus"
+import { lineWords } from "@/features/graph/model/line"
 import { buttonMenuAnchor, contextMenuAnchor } from "@/design/menu/useFloatingMenu"
 import { useI18n } from "@/platform/i18n/i18n"
 
@@ -84,16 +101,28 @@ const props = defineProps({
   view: { type: Object, required: true },
   actions: { type: Object, required: true },
 })
-const emit = defineEmits(["open-chat", "request-delete", "menu"])
+const emit = defineEmits(["request-delete", "menu"])
 
 const HEAD = 208
 const COL = 112
+const COL_PAD = 8
+const HEADS = 88
+const EDGE = 12
 
 const { t } = useI18n()
 const statusText = useStatusText()
 const { changeWaits } = useMachineTexts()
 const live = useGraphLiveStore()
 const bus = computed(() => busModel(props.view.projection))
+
+const rootEl = ref(null)
+const scrollEl = ref(null)
+const opened = computed(() => props.view.opened || {})
+
+// The column of an opened creature is as wide as its chat.
+const widths = computed(() => bus.value.columns.map((col) => (opened.value[col.id] ? opened.value[col.id].width + COL_PAD : COL)))
+const across = computed(() => startOf(bus.value.columns.length))
+const startOf = (index) => widths.value.slice(0, index).reduce((sum, width) => sum + width, 0)
 
 function isSelected(id) {
   return props.view.selection?.id === id
@@ -107,9 +136,72 @@ function select(kind, id) {
   props.view.select(kind, id)
 }
 
-function openChat(kind, id) {
-  props.view.select(kind, id)
-  emit("open-chat")
+// ── opening in place ────────────────────────────────────────────────
+
+function toggle(event, kind, id) {
+  select(kind, id)
+  // The second click of a double click does not close what the first one opened.
+  if (event.detail > 1) return
+  if (opened.value[id]) props.view.closeNode(id)
+  else openNode(id)
+}
+
+const kindOf = (id) => (bus.value.columns.some((c) => c.id === id) ? "creature" : bus.value.channelRows.some((r) => r.id === id) ? "channel" : null)
+
+/** Open a creature or channel below its head, on the tab `tab`; false for anything else. */
+function openNode(id = props.view.selection?.id, tab = "chat") {
+  const kind = kindOf(id)
+  if (!kind) return false
+  const { clientWidth, clientHeight } = scrollEl.value
+  props.view.openNode(id, kind, tab, { width: clientWidth - 2 * EDGE, height: clientHeight - HEADS })
+  void reveal(id)
+  return true
+}
+
+/** Scroll the head of `id`, and what is open below it, into view beside the fixed heads. */
+async function reveal(id) {
+  await nextTick()
+  const box = scrollEl.value
+  const column = bus.value.columns.findIndex((c) => c.id === id)
+  if (column >= 0) {
+    const [left, width] = [HEAD + startOf(column), widths.value[column]]
+    const most = left + width - box.clientWidth + EDGE
+    box.scrollLeft = Math.max(most, Math.min(box.scrollLeft, left - Math.min(HEAD, Math.max(0, box.clientWidth - width))))
+    return
+  }
+  const row = box.querySelector(`[data-node="${CSS.escape(id)}"]`)
+  if (!row) return
+  const top = row.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop
+  const height = 40 + (opened.value[id]?.height || 0)
+  box.scrollTop = Math.min(top - HEADS, Math.max(box.scrollTop, top + height - box.clientHeight + EDGE))
+}
+
+const { card, subject, show, close: closeCard, ask } = usePlaceCard(props.view)
+
+/** The card of a line, group or question at a point of the window, else in the middle. */
+function showCard(at, { id = null, request = null } = {}) {
+  const { left, top, width, height } = rootEl.value.getBoundingClientRect()
+  show(at ? { x: at.x - left, y: at.y - top } : { x: width / 2, y: height / 3 }, { id, request })
+}
+
+function openLine(event, id) {
+  select("edge", id)
+  showCard({ x: event.clientX, y: event.clientY }, { id })
+}
+
+function goTo(id, at = null) {
+  if (kindOf(id)) void reveal(id)
+  else showCard(at, { id })
+}
+
+function wireTitle(row) {
+  const nameOf = (id) => props.view.index?.get(id)?.item?.name || id
+  return lineWords(row.edge, { nameOf, itemOf: () => null, t }).join("\n")
+}
+
+function bandStyle(band, i) {
+  const start = startOf(band.start)
+  return { width: `${startOf(band.start + band.span) - start}px`, marginLeft: i ? 0 : `${start}px` }
 }
 
 function menu(event, target, id) {
@@ -123,7 +215,8 @@ function nameAt(index) {
 }
 
 function railStyle(span) {
-  return { left: `${HEAD + span[0] * COL + COL / 2}px`, width: `${(span[1] - span[0]) * COL}px` }
+  const middle = (index) => startOf(index) + widths.value[index] / 2
+  return { left: `${HEAD + middle(span[0])}px`, width: `${middle(span[1]) - middle(span[0])}px` }
 }
 
 function pulsing(id) {
@@ -150,8 +243,11 @@ function cellMenu(event, row, col) {
 }
 
 function onKeydown(e) {
+  if (e.target?.closest?.(".kt-graph-opened")) return
   if (e.key === "Escape") props.view.select(null)
   if ((e.key === "Delete" || e.key === "Backspace") && props.view.selection) emit("request-delete")
-  if (e.key === "Enter" && props.view.selection) emit("open-chat")
+  if (e.key === "Enter" && props.view.selection && !openNode()) showCard(null, { id: props.view.selection.id })
 }
+
+defineExpose({ fit: () => scrollEl.value?.scrollTo(0, 0), openNode, showCard, goTo })
 </script>

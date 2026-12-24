@@ -2,7 +2,7 @@
   <div class="flex flex-col gap-4">
     <header class="flex flex-col gap-1">
       <div class="flex items-center gap-2 min-w-0">
-        <span class="text-base leading-none" :class="status.text">{{ status.glyph }}</span>
+        <span class="text-base leading-none" :class="status.text" :title="statusText(creature)">{{ status.glyph }}</span>
         <span class="text-base font-semibold text-warm-800 dark:text-warm-100 truncate">{{ creature.name }}</span>
         <span v-if="creature.privileged" class="i-carbon-security text-sm text-iolite" :title="t('graph.node.privileged')" />
         <GuestMark v-if="creature.guest" class="text-sm" />
@@ -101,11 +101,11 @@ import GuestMark from "@/design/GuestMark.vue"
 import { offeredAction } from "@/features/cluster/away/absent"
 import { useMachineTexts } from "@/features/cluster/away/useMachineTexts"
 import SiteChip from "@/features/cluster/SiteChip.vue"
-import { statusStyle } from "@/features/graph/graphTheme"
+import { shownStatus, statusStyle } from "@/features/graph/graphTheme"
 import { useStatusText } from "@/features/graph/useStatusText"
-import { creatureDeleteRequest } from "@/features/graph/dock/details/deleteRequests"
-import CreatureModelPicker from "@/features/graph/dock/details/CreatureModelPicker.vue"
-import SpawnLimits from "@/features/graph/dock/details/SpawnLimits.vue"
+import { creatureDeleteRequest } from "@/features/graph/details/deleteRequests"
+import CreatureModelPicker from "@/features/graph/details/CreatureModelPicker.vue"
+import SpawnLimits from "@/features/graph/details/SpawnLimits.vue"
 import { formatTokens, percentOf } from "@/features/session/model/status/statusModel"
 import { getRuntimeScope } from "@/platform/scope/runtimeScope"
 import { channelNodeId, childrenOf } from "@/features/graph/model/data/model"
@@ -129,7 +129,7 @@ const waits = computed(() => changeWaits(props.creature))
 const action = computed(() => offeredAction(props.creature))
 // What tools and output wires it has is not known while its machine is away.
 const isAway = computed(() => props.creature.status === "away")
-const status = computed(() => statusStyle(props.creature.status))
+const status = computed(() => statusStyle(shownStatus(props.creature)))
 const sessionName = computed(() => props.view.model.sessions.find((s) => s.id === props.creature.sessionId)?.name || props.creature.sessionId)
 const tabKey = computed(() => (props.creature.root ? "root" : props.creature.name))
 const contextLabel = computed(() => {

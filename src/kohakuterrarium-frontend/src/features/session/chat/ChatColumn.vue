@@ -98,6 +98,8 @@ import { serverSilent } from "@/platform/ws/serverSilent"
 const props = defineProps({
   // The conversation beside the active one instead of the active one.
   second: { type: Boolean, default: false },
+  // A conversation of its own choice instead of the active one.
+  tab: { type: String, default: "" },
   narrow: { type: Boolean, default: false },
   strip: { type: Boolean, default: true },
   // Keeps the right lane free for an open floating widget.
@@ -109,7 +111,7 @@ const slots = useSlots()
 const chat = ctx.chat
 const { t: it } = useI18n()
 const t = useV2T()
-const tabKey = computed(() => (props.second ? chat.secondTab : chat.activeTab) || null)
+const tabKey = computed(() => props.tab || (props.second ? chat.secondTab : chat.activeTab) || null)
 const column = props.second ? ctx.secondColumn : ctx.column
 const instanceId = computed(() => ctx.instance.value?.id || chat._instanceId || null)
 provideConversationFiles(ctx, () => tabKey.value)
@@ -135,7 +137,7 @@ const viewport = useTranscriptViewport({ chat, tabKey, instanceId, positions: co
 const movePending = computed(() => chat.isWorkspaceMovePending?.(instanceId.value) ?? false)
 const composer = useComposerSend({ chat, tabKey, instance: ctx.instance, attachments: column.attachments, movePending, pages: commandPages(ctx, tabKey), answering: room.answering, viewing: ctx.viewing, named: useNamedFiles(ctx, tabKey), onSent: () => viewport.followAfterSend() })
 room.useViewport(viewport)
-if (!props.second) useFirstMessage({ chat, tabKey, composer })
+if (!props.second && !props.tab) useFirstMessage({ chat, tabKey, composer })
 
 const columnEl = ref(null)
 const composerColumnEl = ref(null)

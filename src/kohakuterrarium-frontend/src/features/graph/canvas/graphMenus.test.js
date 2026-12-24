@@ -69,7 +69,7 @@ describe("graph context menus", () => {
   it("only offers session actions on session groups and disables adding without a session", () => {
     expect(
       ids(menuItemsFor({ kind: "group", item: { kind: "host", collapsed: false } }, view(), t)),
-    ).toEqual(["toggle-collapse"])
+    ).not.toContain("stop-session")
     expect(
       ids(menuItemsFor({ kind: "group", item: { kind: "session", collapsed: true } }, view(), t)),
     ).toContain("stop-session")
@@ -77,4 +77,16 @@ describe("graph context menus", () => {
     expect(pane.find((i) => i.id === "add-creature").disabled).toBe(true)
     expect(menuItemsFor({ kind: "unknown" }, view(), t)).toEqual([])
   })
+
+  it.each([
+    ["the one session it shows", { id: "g" }, false, true],
+    ["several sessions", null, false, false],
+    ["sample data", { id: "g" }, true, false],
+  ])(
+    "of the empty canvas with %s offers to stop it only when there is one",
+    (_, item, isSample, can) => {
+      const shown = ids(menuItemsFor({ kind: "pane", item }, view({ isSample }), t))
+      expect(shown.includes("stop-session")).toBe(can)
+    },
+  )
 })

@@ -2150,6 +2150,16 @@ class TestLaboratoryAdapterDirect:
 
                 coord = Terrarium(session_dir=str(tmp_path / "coord"))
                 svc = MultiNodeTerrariumService(host=host, engine=coord)
+                turns = []
+
+                async def hear_turns():
+                    async for ev in svc.subscribe():
+                        if ev.kind.value == "creature_turn":
+                            turns.append((ev.creature_id, ev.payload["is_processing"]))
+
+                # Who listened before the worker joined hears it too.
+                hearing = asyncio.create_task(hear_turns())
+                await asyncio.sleep(0.05)
                 remote = svc.add_remote("evt-w1")
                 acfg = load_agent_config(str(cdir))
                 info = await remote.add_creature(acfg)
@@ -2168,6 +2178,12 @@ class TestLaboratoryAdapterDirect:
                 # forwards provider chunks verbatim rather than buffering
                 # them through the text parser.
                 assert "streamed-reply" in "".join(chunks), f"got chunks: {chunks!r}"
+                for _ in range(100):
+                    if len(turns) == 2:
+                        break
+                    await asyncio.sleep(0.02)
+                assert turns == [(info.creature_id, True), (info.creature_id, False)]
+                hearing.cancel()
                 worker = engine.get_creature(info.creature_id)
                 missing = [
                     {"type": "text", "text": "keep the admitted branch"},

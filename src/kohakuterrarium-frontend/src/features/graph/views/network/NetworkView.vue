@@ -1,31 +1,50 @@
 <template>
-  <FlowHost ref="host" :flow-id="flowId" :view="view" :actions="actions" :nodes="nodes" :edges="edges" :node-types="nodeTypes" :fit-signal="fitSignal" :layout-error="layoutError" connectable @hover="hoverId = $event" @hover-edge="hoverEdgeId = $event" @menu="$emit('menu', $event)" @open-chat="$emit('open-chat')" @request-delete="$emit('request-delete')" @quick-add="$emit('quick-add', $event)" @focus-search="$emit('focus-search')" />
+  <FlowHost ref="host" :flow-id="flowId" :view="view" :actions="actions" :nodes="nodes" :edges="edges" :node-types="nodeTypes" :fit-signal="fitSignal" :layout-error="layoutError" :elevate="false" :line-words="wordsOf" @hover="hoverId = $event" @hover-edge="hoverEdgeId = $event" @menu="$emit('menu', $event)" @open-chat="onOpen" @pane-click="pull.cancel()" @show-card="showCard" @request-delete="$emit('request-delete')" @quick-add="$emit('quick-add', $event)" @focus-search="$emit('focus-search')">
+    <template #zoom>
+      <svg v-if="pulled" class="kt-graph-pull" aria-hidden="true"><path class="vue-flow__connection-path" :d="pulled" fill="none" /></svg>
+    </template>
+    <div v-if="pullWords.length" class="kt-graph-pull-words" role="status" :style="pullWordsAt" data-test="graph-pull-words">
+      <span v-for="line in pullWords" :key="line">{{ line }}</span>
+    </div>
+    <PlaceCard v-if="card && (subject || card.request)" :view="view" :actions="actions" :at="cardAt" :subject="subject" :request="card.request" @ask="ask" @close="closeCard" @went="goTo" />
+  </FlowHost>
 </template>
 
 <script setup>
-import { computed, markRaw, ref } from "vue"
+import { computed, markRaw, provide, ref } from "vue"
 
 import AggregateNode from "@/features/graph/canvas/nodes/AggregateNode.vue"
 import ChannelNode from "@/features/graph/canvas/nodes/ChannelNode.vue"
 import CreatureNode from "@/features/graph/canvas/nodes/CreatureNode.vue"
 import GroupNode from "@/features/graph/canvas/nodes/GroupNode.vue"
+import PlaceCard from "@/features/graph/canvas/opened/PlaceCard.vue"
+import { useInPlace } from "@/features/graph/canvas/opened/useInPlace"
+import { usePortPull } from "@/features/graph/canvas/ports/usePortPull"
 import FlowHost from "@/features/graph/views/shared/FlowHost.vue"
 import { backdropElements, edgeElement } from "@/features/graph/views/shared/elements"
+import { groupTitle, shownStatus } from "@/features/graph/graphTheme"
 import { useViewLayout } from "@/features/graph/live/useViewLayout"
 import { useGraphLiveStore } from "@/features/graph/store/live"
 import { layoutGraph } from "@/features/graph/model/layout/auto"
 import { controlDock } from "@/features/graph/model/layout/place/dock"
 import { sizeOf } from "@/features/graph/model/layout/place/elk"
-import { edgeBends, hoverNeighbourhood } from "@/features/graph/model/layout/route/edges"
-import { orthogonalRoute } from "@/features/graph/model/layout/route/route"
+import { hoverNeighbourhood } from "@/features/graph/model/layout/route/edges"
+import { curvedPath, straightPath } from "@/features/graph/model/layout/route/lines"
+import { directionOf, portRoute, portRoutes, throughPorts, withHeadroom } from "@/features/graph/model/layout/route/ports"
+import { orthogonalRoute, roundedPath } from "@/features/graph/model/layout/route/route"
+import { joinOf, joinedSessions } from "@/features/graph/model/join"
+import { lineWords } from "@/features/graph/model/line"
+import { PORTS, portPoint, withPorts } from "@/features/graph/model/ports"
+import { useI18n } from "@/platform/i18n/i18n"
 
 const props = defineProps({
   view: { type: Object, required: true },
   actions: { type: Object, required: true },
   flowId: { type: String, required: true },
 })
-defineEmits(["request-delete", "quick-add", "open-chat", "focus-search", "menu"])
+const emit = defineEmits(["request-delete", "quick-add", "focus-search", "menu"])
 
+const { t } = useI18n()
 const live = useGraphLiveStore()
 const host = ref(null)
 const hoverId = ref(null)
@@ -40,25 +59,56 @@ const nodeTypes = {
 
 const projection = computed(() => props.view.projection)
 
-const structure = computed(() => {
+// Nodes that come or go are laid out anew; a connection made or cut leaves all where they are.
+const placement = computed(() => {
   const p = projection.value
-  return `${p.groupBy}|${p.nodes.map((n) => `${n.id}@${n.parent || ""}`).join(",")}|${p.edges
-    .filter((e) => e.kind !== "lineage")
-    .map((e) => e.id)
-    .join(",")}|${props.view.layoutNonce}`
+  return `${p.groupBy}|${p.nodes.map((n) => `${n.id}@${n.parent || ""}`).join(",")}|${props.view.layoutNonce}`
 })
+const structure = computed(
+  () =>
+    `${placement.value}|${projection.value.edges
+      .filter((e) => e.kind !== "lineage")
+      .map((e) => e.id)
+      .join(",")}`,
+)
 const fitScope = computed(() => `${props.view.effectiveSessionId || "*"}|${projection.value.groupBy}|${props.view.layoutNonce}|${props.view.sample || ""}`)
 
-const { boxes, routes, layoutError, fitSignal } = useViewLayout({
+const {
+  boxes: closedBoxes,
+  routes,
+  chosen,
+  layoutError,
+  fitSignal,
+} = useViewLayout({
   view: props.view,
   input: projection,
   structure,
-  run: (p, ctx) => layoutGraph({ ...p, dock: controlDock(p) }, "network", ctx),
+  placement,
+  run: async (p, ctx) => throughPorts(p, await layoutGraph({ ...p, dock: controlDock(p), ports: true }, "network", ctx), ctx),
   sizeOf,
   fitScope,
 })
 
-const hoverLit = computed(() => (hoverId.value ? hoverNeighbourhood(hoverId.value, projection.value) : null))
+// Inputs and outputs lie on the edges the layout runs along; the lines join them.
+const direction = computed(() => directionOf(chosen.value))
+const groups = computed(() => withHeadroom(projection.value.groups, direction.value))
+const lines = computed(() => withPorts(projection.value, closedBoxes.value, direction.value))
+
+const nodeById = computed(() => new Map(projection.value.nodes.map((n) => [n.id, n])))
+const kindOf = (id) => {
+  const kind = nodeById.value.get(id)?.kind
+  return kind === "creature" || kind === "channel" ? kind : null
+}
+const { boxes, heldId, card, subject, cardAt, closeCard, ask, showCard, goTo, onOpen, exposed } = useInPlace({
+  view: props.view,
+  host,
+  closed: closedBoxes,
+  kindOf,
+  lines: () => projection.value.edges,
+  drawn: () => ({ nodes: nodes.value, edges: edges.value }),
+})
+
+const hoverLit = computed(() => (hoverId.value && !pull.state.from ? hoverNeighbourhood(hoverId.value, projection.value) : null))
 const multiHost = computed(() => projection.value.stats.hosts > 1 && projection.value.groupBy !== "host")
 
 function isDim(id) {
@@ -67,6 +117,7 @@ function isDim(id) {
 }
 
 function isLit(id) {
+  if (hoveredEdge.value && !pull.state.from && (hoveredEdge.value.source === id || hoveredEdge.value.target === id)) return true
   return !!hoverLit.value && hoverLit.value.has(id) && hoverId.value !== id
 }
 
@@ -75,14 +126,20 @@ const groupStatuses = computed(() => {
   for (const g of projection.value.groups)
     map.set(
       g.id,
-      g.creatureIds.map((id) => props.view.index.get(id)?.item?.status || "idle"),
+      g.creatureIds.map((id) => shownStatus(props.view.index.get(id)?.item || { status: "idle" })),
     )
   return map
 })
 
+// The two ports of the line under the pointer, or of the one whose card is shown.
+const litPorts = computed(() => {
+  const line = lines.value.find((e) => e.id === (hoverEdgeId.value || card.value?.id))
+  return new Map((line?.ends || []).map((end) => [end.id, end.port]))
+})
+
 const nodes = computed(() => {
   const p = projection.value
-  const out = backdropElements(p.groups, boxes.value, props.view)
+  const out = backdropElements(groups.value, boxes.value, props.view)
   for (const n of p.nodes) {
     const box = boxes.value.get(n.id)
     if (!box) continue
@@ -92,9 +149,10 @@ const nodes = computed(() => {
       position: { x: box.x, y: box.y },
       style: { width: `${box.width}px`, height: `${box.height}px` },
       selected: props.view.selection?.id === n.id,
-      connectable: n.kind !== "aggregate",
+      connectable: false,
+      zIndex: props.view.opened[n.id] ? 5 : 1,
     }
-    const common = { dimmed: isDim(n.id), lit: isLit(n.id) }
+    const common = { dimmed: isDim(n.id), lit: isLit(n.id), litPort: litPorts.value.get(n.id), open: !!props.view.opened[n.id], direction: direction.value }
     if (n.kind === "creature") {
       node.data = { ...common, target: { kind: "creature", item: n.creature }, creature: n.creature, showHost: multiHost.value }
     } else if (n.kind === "channel") {
@@ -107,34 +165,116 @@ const nodes = computed(() => {
   return out
 })
 
-const edges = computed(() => {
-  const p = projection.value
-  // Vue Flow drops edges whose endpoints are not nodes yet, so only placed endpoints are passed.
-  const placed = p.edges.filter((e) => boxes.value.has(e.source) && boxes.value.has(e.target))
-  const bends = edgeBends(placed, boxes.value)
-  return placed.map((e) => {
-    const listen = e.kind === "channel" && e.mode === "listen"
-    const source = listen ? e.target : e.source
-    const target = listen ? e.source : e.target
-    const bend = bends.get(e.id) || 0
-    let points = null
-    if (props.view.edgeStyle === "orthogonal") {
-      // Keep the placement's own route until either endpoint is moved by hand.
-      const moved = props.view.positionOverrides[source] || props.view.positionOverrides[target]
-      points = (!moved && routes.value.get(e.id)) || orthogonalRoute(boxes.value.get(source), boxes.value.get(target), bend / 2)
-    }
-    return edgeElement(e, {
-      source,
-      target,
-      points,
-      bend: props.view.edgeStyle === "curved" ? bend : 0,
-      selected: props.view.selection?.id === e.id,
-      dimmed: isDim(e.id),
-      lit: hoverEdgeId.value === e.id || (!!hoverLit.value && hoverLit.value.has(e.id)),
-      pulseAt: e.kind === "channel" ? live.pulses[e.target] || 0 : 0,
-    })
-  })
+// A route laid out with the nodes holds while its two ends lie where they were and nothing lies on it.
+// While a node is dragged only the lines it touches are led anew.
+const ways = computed((before) => {
+  if (props.view.edgeStyle !== "orthogonal") return new Map()
+  const quick = !!heldId.value && !!before?.size
+  return portRoutes(lines.value, boxes.value, quick ? before : routes.value, direction.value, { quick, groups: groups.value })
 })
 
-defineExpose({ fit: () => host.value?.fit() })
+const edges = computed(() =>
+  lines.value
+    // Vue Flow drops edges whose endpoints are not nodes yet, so only placed endpoints are passed.
+    .filter((e) => boxes.value.has(e.source) && boxes.value.has(e.target))
+    .map((e) => {
+      const [source, target] = e.ends ? e.ends.map((end) => end.id) : [e.source, e.target]
+      return edgeElement(e, {
+        source,
+        target,
+        ports: e.ends?.map((end) => portPoint(boxes.value.get(end.id), end, direction.value)),
+        points: e.ends || props.view.edgeStyle !== "orthogonal" ? ways.value.get(e.id) : orthogonalRoute(boxes.value.get(source), boxes.value.get(target)),
+        line: props.view.edgeStyle,
+        direction: direction.value,
+        selected: props.view.selection?.id === e.id,
+        dimmed: isDim(e.id),
+        lit: hoverEdgeId.value === e.id || (!!hoverLit.value && hoverLit.value.has(e.id)),
+        told: hoverEdgeId.value === e.id,
+        pulseAt: e.kind === "channel" ? live.pulses[e.target] || 0 : 0,
+      })
+    }),
+)
+
+// ── pulling a line ──────────────────────────────────────────────────
+
+function pullNode(id) {
+  const n = nodeById.value.get(id)
+  return n?.creature || n?.channel ? { id, kind: n.kind, creature: n.creature || null, channel: n.channel || null } : null
+}
+
+// What a line dropped on the empty canvas makes there.
+const NEW_AT = { say: "send", give: "wire" }
+
+const pull = usePortPull({
+  nodeOf: pullNode,
+  boxes,
+  direction,
+  edges: computed(() => props.view.model.edges),
+  flowPoint: (e) => host.value.toFlow({ x: e.clientX, y: e.clientY }),
+  zoom: () => host.value.zoom(),
+  act: {
+    allowed: () => !props.view.isSample,
+    waits: props.actions.endWaits,
+    join: ({ intent, source, target }) => props.actions.connect(intent, source, target),
+    empty: ({ node, port }) => {
+      if (NEW_AT[port]) emit("quick-add", { context: { creatureId: node.id, handle: NEW_AT[port] } })
+    },
+  },
+})
+provide("ktPortPull", pull)
+
+const middleOf = ({ node, port }) => portPoint(boxes.value.get(node.id), { kind: node.kind, port }, direction.value)
+
+/** The line being pulled, in the shape it will have. */
+const pulled = computed(() => {
+  const { from, to, point } = pull.state
+  const free = to ? middleOf(to) : point
+  if (!from || !free) return ""
+  const outward = PORTS[from.node.kind][from.port].out
+  const [a, b] = outward ? [middleOf(from), free] : [free, middleOf(from)]
+  if (props.view.edgeStyle === "straight") return straightPath(a, b).path
+  if (props.view.edgeStyle === "curved") return curvedPath(a, b, direction.value).path
+  return roundedPath(portRoute(a, b, direction.value, to ? [...boxes.value.values()] : []))
+})
+
+const sessionName = (id) => props.view.model.sessions.find((s) => s.id === id)?.name || id
+
+/** What letting go does, said before. */
+const pullWords = computed(() => {
+  const { from, to, armed, bare, waits } = pull.state
+  if (!from) return []
+  if (waits) return [waits]
+  if (to) {
+    const join = joinOf(from, to)
+    const { intent, source, target } = join
+    const joined = joinedSessions(join)
+    const words = [t(`graph.join.${intent}`, { source: (source.creature || source.channel).name, target: (target.creature || target.channel).name })]
+    if (joined) words.push(t("graph.join.sessions", { a: sessionName(joined[0]), b: sessionName(joined[1]) }))
+    return words
+  }
+  if (armed) return [t("graph.join.pick")]
+  if (!bare || !NEW_AT[from.port]) return []
+  return [t(`graph.join.new.${from.port}`, { name: from.node.creature.name })]
+})
+const pullWordsAt = computed(() => {
+  const { from, to, point, finger } = pull.state
+  return from && host.value.beside(point || middleOf(to || from), finger)
+})
+
+// ── the line under the pointer ──────────────────────────────────────
+
+const hoveredEdge = computed(() => (hoverEdgeId.value && projection.value.edges.find((e) => e.id === hoverEdgeId.value)) || null)
+const itemOf = (id) => props.view.index.get(id)?.item
+const nameOf = (id) => itemOf(id)?.name || groupName(id)
+function groupName(id) {
+  const group = projection.value.groups.find((g) => g.id === id)
+  return group ? groupTitle(group, t) : id
+}
+function wordsOf(id) {
+  const edge = projection.value.edges.find((e) => e.id === id)
+  if (!edge || pull.state.from || card.value?.id === id) return []
+  return lineWords(edge, { nameOf, itemOf, t })
+}
+
+defineExpose(exposed)
 </script>

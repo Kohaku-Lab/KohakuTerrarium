@@ -11,6 +11,7 @@ import {
   GROUP_PAD,
   flowEndpoints,
   groupBackdrops,
+  groupTop,
   labelSize,
   sizeOf,
 } from "@/features/graph/model/layout/place/elk"
@@ -114,7 +115,7 @@ export function dockBlock(base, projection, side) {
   const block = packBlock(sizes, side, span)
   const cx = (b.x0 + b.x1) / 2
   const cy = (b.y0 + b.y1) / 2
-  const pad = GROUP_PAD
+  const pad = dockPad(projection)
   const [roomX, roomY] = labelRoom(projection)
   const m = MARGIN + (side === "left" || side === "right" ? roomX : roomY)
   const origin = {
@@ -131,6 +132,13 @@ export function dockBlock(base, projection, side) {
     right: b.x1 + m - MARGIN / 2,
   }[side]
   return placeBlock(base, projection, ids, sizes, block, origin, () => [{ side, gutter }])
+}
+
+function dockPad(projection) {
+  return {
+    ...GROUP_PAD,
+    top: groupTop(projection.groups.find((g) => g.id === projection.dock.groupId)),
+  }
 }
 
 function dockMembers(projection) {
@@ -271,7 +279,7 @@ export function slotDocks(base, projection, aspect, limit = 3) {
       height: d.height,
     })),
   ]
-  const pad = GROUP_PAD
+  const pad = dockPad(projection)
   const shapes = ["top", "left"].map((shape) =>
     packBlock(sizes, shape, shape === "top" ? Math.max(b.x1 - b.x0, 1) : Math.max(b.y1 - b.y0, 1)),
   )
