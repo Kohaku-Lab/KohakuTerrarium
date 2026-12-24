@@ -25,11 +25,11 @@ const summary = computed(() => {
   const n = old.value.items.length
   return n ? t("settings.old.sessions", { n, size: formatBytes(old.value.bytes) }) : t("settings.left.none")
 })
-const items = computed(() => old.value.items.map((item) => ({ id: item.id, name: item.name, title: item.title, lines: [lineOf(item)] })))
+const items = computed(() => old.value.items.map((item) => ({ id: item.id, name: item.name, title: item.title, lines: [partsOf(item)] })))
 
-function lineOf(item) {
+function partsOf(item) {
   const age = relativeTime(item.last_active, locale.value)
-  return [t("settings.old.file", { size: formatBytes(item.bytes) }), age && t("settings.old.used", { age })].filter(Boolean).join(" · ")
+  return [t("settings.old.file", { size: formatBytes(item.bytes) }), age && t("settings.old.used", { age })].filter(Boolean)
 }
 
 async function remove(chosen) {

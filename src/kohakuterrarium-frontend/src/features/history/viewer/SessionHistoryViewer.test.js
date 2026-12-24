@@ -5,6 +5,8 @@ import { afterEach, expect, it, vi } from "vitest"
 import SessionHistoryViewer from "./SessionHistoryViewer.vue"
 import { useChatStore } from "@/features/chat/store/chat"
 import { sessionAPI } from "@/platform/api/api"
+import SiteChip from "@/features/cluster/SiteChip.vue"
+import { useClusterStore } from "@/features/cluster/store/cluster"
 import { useSessionDetailStore } from "@/features/history/store/sessionDetail"
 
 let wrapper
@@ -220,4 +222,30 @@ it("loads a creature chosen from the tabs of the conversation, and the first one
   await flushPromises()
   expect(pages.mock.calls.map((call) => call[1])).toEqual(["lead", "coder"])
   expect(chat.messagesByTab.coder.map((message) => message.content)).toEqual(["to coder"])
+})
+
+it("names the machine of each creature of a saved team, and none it does not know", async () => {
+  const pinia = createPinia()
+  setActivePinia(pinia)
+  const cluster = useClusterStore()
+  cluster.mode = "lab-host"
+  cluster.sites = [{ nodeId: "_host", isHost: true }, { nodeId: "desk" }]
+  const detail = useSessionDetailStore()
+  detail.name = "team"
+  detail.parts = [
+    { name: "a", node_id: "_host", agents: ["architect"], state: "" },
+    { name: "b", node_id: "desk", agents: ["tester"], state: "" },
+  ]
+  const targets = ["architect", "tester", "stranger"]
+  vi.spyOn(sessionAPI, "getHistoryIndex").mockResolvedValue({ meta: { agents: targets }, targets })
+  vi.spyOn(sessionAPI, "getHistoryPage").mockResolvedValue({
+    messages: [],
+    events: [],
+    history_page: { version: 1, stream: "snapshot", history_id: "h1", has_older: false },
+  })
+  wrapper = mount(SessionHistoryViewer, { global: { plugins: [pinia] } })
+  await flushPromises()
+
+  const chips = wrapper.findAllComponents(SiteChip).map((chip) => chip.props("nodeId"))
+  expect(chips).toEqual(["_host", "desk"])
 })

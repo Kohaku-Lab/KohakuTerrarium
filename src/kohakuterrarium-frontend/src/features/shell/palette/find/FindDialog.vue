@@ -120,6 +120,10 @@ function focusAfterTrap() {
 </script>
 
 <style>
+/* No buttons below: the list goes on to the edge. */
+.find-dialog.el-dialog {
+  padding-bottom: 0;
+}
 .find-dialog .el-dialog__header {
   padding: 12px 16px 10px;
   border-bottom: 1px solid var(--el-border-color-lighter);
@@ -133,6 +137,10 @@ function focusAfterTrap() {
 }
 /* The width at which a dialog fills the screen (style.css). */
 @media (max-width: 767px), (pointer: coarse) and (max-height: 480px) {
+  .find-dialog .el-dialog__body {
+    max-height: calc(100dvh - 72px - env(safe-area-inset-top) - var(--kt-keyboard, 0px));
+    padding-bottom: calc(16px + env(safe-area-inset-bottom));
+  }
   .find-dialog .kt-find-list {
     height: auto;
   }

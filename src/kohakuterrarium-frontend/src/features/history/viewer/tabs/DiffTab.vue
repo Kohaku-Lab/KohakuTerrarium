@@ -1,5 +1,5 @@
 <template>
-  <div class="h-full min-h-0 overflow-hidden flex flex-col gap-3 p-4">
+  <div class="h-full min-h-0 overflow-hidden flex flex-col gap-3 p-4 max-sm:px-0">
     <!-- Picker row -->
     <div class="flex flex-wrap items-center gap-2 text-[12px]">
       <span class="text-warm-400">{{ t("sessionViewer.diff.pickOther") }}:</span>
@@ -10,7 +10,7 @@
       <el-select v-if="agents.length > 1" v-model="agent" size="small" clearable style="width: 140px">
         <el-option v-for="a in agents" :key="a" :value="a" :label="a" />
       </el-select>
-      <el-button size="small" type="primary" :loading="loading" :disabled="!otherName" @click="run">{{ t("sessionViewer.diff.pickOther") }}</el-button>
+      <el-button size="small" type="primary" :loading="loading" :disabled="!otherName" @click="run">{{ t("sessionViewer.diff.run") }}</el-button>
     </div>
 
     <!-- Body -->

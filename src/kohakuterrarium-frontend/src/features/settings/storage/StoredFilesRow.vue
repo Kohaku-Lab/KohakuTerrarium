@@ -6,10 +6,15 @@
   </SettingsRow>
   <ul v-if="open && rows.length" class="max-h-[60vh] overflow-y-auto divide-y divide-[var(--v2-line)]">
     <li v-for="{ item, gone } in rows" :key="item.id" class="px-4 py-3 flex items-center gap-3" data-test="stored-item">
-      <div class="flex-1 min-w-0" :class="gone && 'opacity-50'">
-        <div class="kt-text-body text-warm-800 dark:text-warm-100 truncate" :title="item.name">{{ item.title || item.name }}</div>
-        <div v-for="(line, at) in item.lines" :key="at" class="kt-text-caption text-warm-500" :class="gone && at && 'invisible'">{{ gone && !at ? t("settings.stored.gone") : line }}</div>
-        <div v-if="shownOf(item).length" class="mt-2 flex gap-1.5">
+      <div class="flex-1 min-w-0">
+        <div class="kt-text-body truncate" :class="gone ? 'text-warm-500' : 'text-warm-800 dark:text-warm-100'" :title="item.name">{{ item.title || item.name }}</div>
+        <div v-for="(line, at) in item.lines" :key="at" class="kt-text-caption text-warm-500" :class="gone && at && 'invisible'">
+          <template v-if="gone && !at">{{ t("settings.stored.gone") }}</template>
+          <template v-else
+            ><span v-for="(part, i) in line" :key="i" class="inline-block mr-1">{{ i < line.length - 1 ? `${part} ·` : part }}</span></template
+          >
+        </div>
+        <div v-if="shownOf(item).length" class="mt-2 flex gap-1.5" :class="gone && 'opacity-50'">
           <img v-for="url in shownOf(item)" :key="url" :src="url" loading="lazy" alt="" class="h-12 w-12 rounded object-cover" @error="gone || broken.add(url)" />
         </div>
       </div>
@@ -33,7 +38,8 @@ import "@/platform/i18n/settingsTexts"
 
 /**
  * Files on the disk the user may delete: what they are, how much, and a list that opens.
- * `items` are `{id, name, title, lines, pictures}`; `remove` names those to delete.
+ * `items` are `{id, name, title, lines, pictures}`, each line a list of parts that stay
+ * whole where it breaks; `remove` names those to delete.
  * Deleting one asks nothing; deleting all asks `ask` first, if there is one.
  * What is gone keeps its place in the open list, so that no other row comes under the pointer.
  */

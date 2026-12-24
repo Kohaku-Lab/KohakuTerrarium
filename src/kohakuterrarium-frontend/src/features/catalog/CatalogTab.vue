@@ -192,6 +192,7 @@ const loading = computed(() => (activeTab.value === "browse" ? marketplace.loadi
 const errorText = computed(() => {
   const err = activeTab.value === "browse" ? marketplace.error : installedError.value
   if (!err) return ""
+  if (err?.response?.status === 503) return t("library.sources.noAnswer")
   return typeof err === "string" ? err : err?.response?.data?.detail || err?.message || String(err)
 })
 
