@@ -21,8 +21,11 @@ from kohakuterrarium.mcp_server.management import (
     serve_management,
     stop_requested,
 )
-from kohakuterrarium.mcp_server.openai_tunnel import probe_openai
+from kohakuterrarium.mcp_server.origins import answer_at
 from kohakuterrarium.mcp_server.records import write_json
+from kohakuterrarium.serving.tunnel.cloudflared.program import kept_program
+from kohakuterrarium.serving.tunnel.cloudflared.temporary import TemporaryAddress
+from kohakuterrarium.serving.tunnel.openai.client import probe_client
 from kohakuterrarium.utils import host_api
 from kohakuterrarium.utils.file.lock import FileLockBusy
 from kohakuterrarium.utils.interpreter import python_command
@@ -73,8 +76,36 @@ async def probe_public(record, instance_id: str) -> tuple[bool, str | None]:
 async def _probe(store, record, instance_id: str) -> tuple[bool, str | None]:
     """Whether a client outside reaches this instance through the chosen way in."""
     if record.tunnel == "openai":
-        return await probe_openai(store.openai_url_path)
+        return await probe_client(store.openai_url_path)
     return await probe_public(record, instance_id)
+
+
+class _Guarded:
+    """A tunnel program behind its guardian, which leads a known address here."""
+
+    origin = None
+
+    def __init__(self, process: subprocess.Popen) -> None:
+        self._process = process
+        self.pid = process.pid
+
+    @property
+    def ended(self) -> str | None:
+        code = self._process.poll()
+        return None if code is None else f"Owned tunnel exited with code {code}"
+
+    async def close(self) -> None:
+        # The guardian ends the tunnel when this pipe closes; if this process
+        # crashes, the system closes it.
+        self._process.stdin.close()
+        await asyncio.to_thread(self._process.wait, 10)
+
+
+def _open_way(store: EndpointStore, record, run_id: str):
+    if record.tunnel == "cloudflare_quick":
+        config = store.directory / "cloudflared-quick.json"
+        return TemporaryAddress(kept_program(store.home_dir), record.port, config)
+    return _Guarded(_start_tunnel(store, run_id))
 
 
 def _start_tunnel(store: EndpointStore, run_id: str):
@@ -100,9 +131,25 @@ def _start_tunnel(store: EndpointStore, run_id: str):
         )
 
 
-async def _monitor(store, record, server, serving, snapshot, management, health):
-    tunnel = None
-    probing = None
+async def _note_address(store, record, run_id: str, security, origin) -> bool:
+    """Answer at the address a temporary tunnel has now, and tell it to ``status``."""
+    try:
+        await asyncio.to_thread(store.note_active_origin, run_id, origin)
+    except (OSError, ValueError):
+        logger.warning("The MCP address could not be written down; trying again")
+        if origin:
+            return False
+    record.public_origin = origin
+    answer_at(security, record.port, origin or "")
+    return True
+
+
+async def _monitor(
+    store, record, server, serving, snapshot, management, health, security=None
+):
+    temporary = record.tunnel == "cloudflare_quick"
+    given = 0
+    tunnel = probing = None
     next_probe = next_start = 0.0
     retry_delay = 1.0
     snapshot.update(
@@ -113,7 +160,7 @@ async def _monitor(store, record, server, serving, snapshot, management, health)
             now = time.monotonic()
             snapshot["local_ready"] = bool(server.started)
             if record.tunnel != "external":
-                if tunnel is not None and tunnel.poll() is not None:
+                if tunnel is not None and (ended := tunnel.ended) is not None:
                     if probing is not None:
                         probing.cancel()
                         await asyncio.gather(probing, return_exceptions=True)
@@ -122,16 +169,20 @@ async def _monitor(store, record, server, serving, snapshot, management, health)
                     snapshot.update(
                         tunnel_state="reconnecting",
                         public_ready=False,
-                        error=f"Owned tunnel exited with code {tunnel.returncode}",
+                        error=ended,
                         tunnel_pid=None,
                     )
-                    tunnel.stdin.close()
+                    await tunnel.close()
                     tunnel = None
+                    if temporary and record.public_origin:
+                        await _note_address(
+                            store, record, snapshot["run_id"], security, None
+                        )
                     next_start = now + retry_delay
                     retry_delay = min(retry_delay * 2, 30)
                 if tunnel is None and now >= next_start and server.started:
                     try:
-                        tunnel = _start_tunnel(store, snapshot["run_id"])
+                        tunnel = _open_way(store, record, snapshot["run_id"])
                     except OSError:
                         snapshot.update(
                             tunnel_pid=None,
@@ -145,11 +196,27 @@ async def _monitor(store, record, server, serving, snapshot, management, health)
                         snapshot.update(
                             tunnel_pid=tunnel.pid, tunnel_state="connecting"
                         )
+                        if temporary and not snapshot.get("error"):
+                            snapshot["error"] = "Waiting for the temporary address"
+                if (
+                    temporary
+                    and tunnel is not None
+                    and tunnel.origin
+                    and not record.public_origin
+                    and await _note_address(
+                        store, record, snapshot["run_id"], security, tunnel.origin
+                    )
+                ):
+                    given += 1
+                    snapshot["address_changed"] = given > 1
+                    next_probe = 0.0
             ingress_alive = record.tunnel == "external" or tunnel is not None
+            has_address = not temporary or record.public_origin is not None
             if (
                 probing is None
                 and server.started
                 and ingress_alive
+                and has_address
                 and now >= next_probe
             ):
                 probing = asyncio.create_task(
@@ -185,10 +252,7 @@ async def _monitor(store, record, server, serving, snapshot, management, health)
             probing.cancel()
             await asyncio.gather(probing, return_exceptions=True)
         if tunnel is not None:
-            # Closing the ownership pipe asks the guardian to reap the tunnel. A
-            # supervisor crash closes the same pipe in the OS automatically.
-            tunnel.stdin.close()
-            await asyncio.to_thread(tunnel.wait, 10)
+            await tunnel.close()
 
 
 async def serve(store: EndpointStore, run_id: str) -> None:
@@ -245,7 +309,16 @@ async def serve(store: EndpointStore, run_id: str) -> None:
         management = asyncio.create_task(
             serve_management(store, run_id, app.state.workspace_pool, health=health)
         )
-        await _monitor(store, record, server, serving, snapshot, management, health)
+        await _monitor(
+            store,
+            record,
+            server,
+            serving,
+            snapshot,
+            management,
+            health,
+            app.state.mcp_security,
+        )
         if serving.done():
             await serving
             if not stop_requested(store, run_id):

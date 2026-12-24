@@ -9,6 +9,10 @@ from typing import Any
 
 import httpx
 
+from kohakuterrarium.cli.program_download import (
+    agreed_to_download,
+    show_progress,
+)
 from kohakuterrarium.cli.qr_terminal import print_qr
 from kohakuterrarium.cli.words import say
 from kohakuterrarium.cli.words.layout import facts, wrapped
@@ -231,27 +235,13 @@ def _have_program(server: _Server, status: dict[str, Any], way: str) -> bool:
         return False
     if download is None:
         return True
-    size = download["size"] / 1e6
-    _print_wrapped(
-        "This way needs {name}, a program by Cloudflare. KT would download it from "
-        "{source} ({size} MB) and check its fingerprint. Cloudflare's terms apply: "
-        "cloudflare.com/website-terms",
-        name=download["name"],
-        source=download["source"],
-        size=f"{size:.0f}",
-    )
-    if not sys.stdin.isatty():
-        print(say("Not downloaded: run this in a terminal to answer."))
+    if not agreed_to_download(download["name"], download["source"], download["size"]):
         return False
-    if input(say("Download it? [y/N] ")).strip().lower() not in ("y", "yes"):
-        print(say("Not downloaded."))
-        return False
+    size = download["size"]
     status = server.ask("POST", f"/ways/{way}/download")
     download = _part(status, way, "download")
     while download is not None and download["done"] is not None:
-        done, whole = f"{download['done'] / 1e6:.0f}", f"{size:.0f}"
-        far = say("{done} of {size} MB", done=done, size=whole)
-        print(f"\r  {far}", end="", flush=True)
+        show_progress(download["done"], size)
         time.sleep(_POLL_SECONDS)
         download = _part(server.ask("GET"), way, "download")
     print()

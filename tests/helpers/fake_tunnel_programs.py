@@ -3,7 +3,8 @@
 Whatever address it announces leads to this computer only; nothing leaves it.
 ``launcher(folder, name)`` makes a program that writes to and is steered by files in
 ``folder``: ``about.json`` says how it was started, ``again`` makes it connect again,
-``end`` ends it, ``refuse`` makes it fail, and ``past_the_entrance`` names another port.
+``end`` ends it, ``refuse`` makes it fail, ``name`` holds another temporary name, and
+``past_the_entrance`` names another port.
 """
 
 import json
@@ -163,7 +164,9 @@ def cloudflared(folder: Path, args: list[str]) -> None:
         assert config == {}
         _forward(folder, args, _after(args, "--url"))
         _say("INF Requesting new quick Tunnel on trycloudflare.com...")
-        _say(f"INF |  https://{NAME}.trycloudflare.com  |")
+        named = folder / "name"
+        name = named.read_text(encoding="utf-8") if named.exists() else NAME
+        _say(f"INF |  https://{name}.trycloudflare.com  |")
         connected()
         _stay(folder, connected)
 

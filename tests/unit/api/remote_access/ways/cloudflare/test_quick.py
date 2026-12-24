@@ -10,7 +10,6 @@ from kohakuterrarium.api.remote_access.ways import tunneled
 from kohakuterrarium.api.remote_access.ways.base import WayError
 from kohakuterrarium.api.remote_access.ways.cloudflare.quick import CloudflareQuickWay
 from kohakuterrarium.api.remote_access.ways.download import ProgramDownload
-from kohakuterrarium.api.remote_access.ways.tunneled import wait_for_name
 from kohakuterrarium.serving.tunnel.cloudflared.program import ProgramError
 
 from tests.helpers.fake_internet import FakeInternet
@@ -163,26 +162,3 @@ async def test_closing_while_it_connects_leaves_no_program(opened, tmp_path):
     port = about(tmp_path)["port"]
     with pytest.raises(OSError):
         await asyncio.open_connection("127.0.0.1", port)
-
-
-async def test_a_new_name_is_waited_for_and_then_given_up(monkeypatch):
-    answers = [{"Status": 3}, {"Status": 0, "Answer": [{"data": "104.16.0.1"}]}]
-    asked = []
-
-    def handle(request):
-        asked.append(request.url.params["name"])
-        return httpx.Response(200, json=answers[min(len(asked), len(answers)) - 1])
-
-    client = httpx.AsyncClient
-    monkeypatch.setattr(
-        tunneled.httpx,
-        "AsyncClient",
-        lambda **_: client(transport=httpx.MockTransport(handle)),
-    )
-    real = asyncio.sleep
-    monkeypatch.setattr(tunneled.asyncio, "sleep", lambda _: real(0))
-    await wait_for_name("a.trycloudflare.com")
-    assert asked == ["a.trycloudflare.com"] * 2
-    answers[1] = "not what was asked for"
-    monkeypatch.setattr(tunneled, "_NAME_SECONDS", 0.05)
-    await wait_for_name("b.trycloudflare.com")

@@ -66,6 +66,24 @@ def test_wizard_for_openais_tunnel_asks_no_address(tmp_path, monkeypatch, capsys
     assert "Public HTTPS origin" not in said and "sk-stand-in" not in said
 
 
+def test_wizard_offers_the_temporary_address_first(tmp_path, monkeypatch):
+    store = EndpointStore(tmp_path / "state")
+    parser = argparse.ArgumentParser()
+    add_mcp_serve_subparser(parser.add_subparsers())
+    args = parser.parse_args(["mcp-serve", "setup", "--home-dir", str(store.home_dir)])
+    for answers, tunnel in (
+        (["", "", "", "y"], "cloudflare_quick"),
+        (["5", "https://kt.example.com", "", "", "y"], "external"),
+        (["1", "", "", "y"], "cloudflare_quick"),
+    ):
+        monkeypatch.setattr("sys.stdin", TerminalInput("\n".join(answers) + "\n"))
+        assert mcp_serve_cli(args) == 0
+        assert store.load().tunnel == tunnel
+    assert store.load().url is None
+    monkeypatch.setattr("sys.stdin", TerminalInput("6\n"))
+    assert mcp_serve_cli(args) == 1
+
+
 def test_wizard_cannot_overwrite_another_save_during_review(
     tmp_path, monkeypatch, capsys
 ):

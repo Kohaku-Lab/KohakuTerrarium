@@ -1,12 +1,10 @@
-"""OpenAI's Secure MCP Tunnel: how ``tunnel-client`` is run and asked for its state."""
+"""OpenAI's Secure MCP Tunnel through ``tunnel-client``, which the user installs."""
 
 import re
 from pathlib import Path
 from urllib.parse import urlsplit
 
 import httpx
-
-from kohakuterrarium.mcp_server.records import SECRET_HEADER
 
 TUNNEL_ID = re.compile(r"tunnel_(?:[a-z0-9]{4}_)?[a-z0-9]{32}")
 
@@ -47,13 +45,15 @@ def check_key_file(path: Path) -> None:
         raise ValueError("The OpenAI key file must hold the key alone, as plain text")
 
 
-def openai_command(record, url_file: Path) -> list[str]:
-    """Run ``tunnel-client`` for the tunnel of ``record``; it writes where it listens."""
+def run_command(
+    program: str, tunnel_id: str, key_file: str, url_file: Path
+) -> list[str]:
+    """Run ``tunnel-client`` for one tunnel; it writes to ``url_file`` where it listens."""
     return [
-        record.tunnel_client_bin,
+        program,
         "run",
-        f"--control-plane.tunnel-id={record.openai_tunnel_id}",
-        f"--control-plane.api-key=file:{record.openai_key_file}",
+        f"--control-plane.tunnel-id={tunnel_id}",
+        f"--control-plane.api-key=file:{key_file}",
         # An idle poll counts as answered only when it ends.
         "--control-plane.initial-poll-timeout=2s",
         "--health.listen-addr=127.0.0.1:0",
@@ -64,8 +64,14 @@ def openai_command(record, url_file: Path) -> list[str]:
     ]
 
 
-def openai_environment(env: dict[str, str], record) -> dict[str, str]:
-    """The environment of ``tunnel-client``: the way to this server, no other target."""
+def run_environment(
+    env: dict[str, str], url: str, secret_header: tuple[str, str]
+) -> dict[str, str]:
+    """The environment of ``tunnel-client``: the way to the server at ``url`` alone.
+
+    ``secret_header`` is what the server asks for, by name and value.
+    """
+    name, secret = secret_header
     kept = {
         key: value
         for key, value in env.items()
@@ -77,14 +83,14 @@ def openai_environment(env: dict[str, str], record) -> dict[str, str]:
     return {
         **kept,
         # The client shows this URL in its log and on its pages, never the header.
-        "MCP_SERVER_URL": f"http://127.0.0.1:{record.port}/mcp",
-        "MCP_EXTRA_HEADERS": f"{SECRET_HEADER}: env:{_SECRET}",
-        _SECRET: record.secret,
+        "MCP_SERVER_URL": url,
+        "MCP_EXTRA_HEADERS": f"{name}: env:{_SECRET}",
+        _SECRET: secret,
         "MCP_OAUTH_DISCOVERY": "disabled",
     }
 
 
-async def probe_openai(url_file: Path) -> tuple[bool, str | None]:
+async def probe_client(url_file: Path) -> tuple[bool, str | None]:
     """Whether the running ``tunnel-client`` reaches this server and OpenAI answers it."""
     try:
         base = url_file.read_text(encoding="utf-8").strip().rstrip("/")
@@ -119,7 +125,7 @@ async def probe_openai(url_file: Path) -> tuple[bool, str | None]:
 __all__ = [
     "TUNNEL_ID",
     "check_key_file",
-    "openai_command",
-    "openai_environment",
-    "probe_openai",
+    "probe_client",
+    "run_command",
+    "run_environment",
 ]

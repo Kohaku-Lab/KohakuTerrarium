@@ -2,12 +2,17 @@
 
 import os
 import secrets
+import socket
 import subprocess
 import time
-from contextlib import nullcontext
+from contextlib import nullcontext, suppress
 
 from kohakuterrarium.mcp_server.endpoint import Endpoint, EndpointStore
-from kohakuterrarium.mcp_server.records import lifecycle_command, write_json
+from kohakuterrarium.mcp_server.records import (
+    lifecycle_command,
+    workspace_identity,
+    write_json,
+)
 from kohakuterrarium.utils.file.lock import FileLock, FileLockBusy
 from kohakuterrarium.utils.interpreter import python_command
 
@@ -24,10 +29,11 @@ def is_running(store: EndpointStore) -> bool:
 
 
 def status(store: EndpointStore) -> dict:
-    record = store.load()
+    """What runs and what is set up; ``configured`` is None when nothing is."""
+    record, _ = store.read_configuration()
     snapshot = store.runtime()
     running = is_running(store)
-    if not snapshot:
+    if not snapshot and running:
         snapshot = {
             "state": "unresponsive",
             "local_ready": False,
@@ -41,16 +47,20 @@ def status(store: EndpointStore) -> dict:
             public_ready=False,
             pid=None,
             tunnel_pid=None,
-            tunnel_state="external" if record.tunnel == "external" else "stopped",
+            tunnel_state=(
+                "external" if record and record.tunnel == "external" else "stopped"
+            ),
             management={"protocol_version": 1, "state": "stopped"},
         )
     elif snapshot.get("updated_at") and time.time() - snapshot["updated_at"] > 30:
         snapshot.update(state="unresponsive", public_ready=False)
-    configured = store.configuration_summary(record)
+    configured = store.configuration_summary(record) if record else None
     active = None
+    from_setup = True
     if running:
         try:
             active = store.active_summary(snapshot.get("run_id", ""))
+            from_setup = store.runs_saved(snapshot.get("run_id", ""))
         except ValueError:
             snapshot.update(
                 state="unresponsive",
@@ -61,16 +71,17 @@ def status(store: EndpointStore) -> dict:
         {
             key: {"running": active[key], "configured": value}
             for key, value in configured.items()
-            if active[key] != value
+            if active[key] != value and not (key == "public_origin" and value is None)
         }
-        if active is not None
+        if active is not None and configured is not None and from_setup
         else {}
     )
     effective = active if running else configured
     return {
         **snapshot,
         "running": running,
-        "home_dir": record.home_dir,
+        "home_dir": workspace_identity(store.home_dir),
+        "from_setup": from_setup,
         "public_origin": effective["public_origin"] if effective else None,
         "port": effective["port"] if effective else None,
         "tunnel": effective["tunnel"] if effective else None,
@@ -114,20 +125,80 @@ def rotate(store: EndpointStore) -> dict:
             lock.release()
 
 
-def start(store: EndpointStore, *, wait: float = 30) -> dict:
-    return _start(store, wait=wait)
+def start(
+    store: EndpointStore, *, temporary: bool = False, wait: float | None = None
+) -> dict:
+    """Start the saved setup, or, without one or if wanted, a temporary address."""
+    return _start(store, temporary=temporary, wait=wait)
 
 
-def _start(store: EndpointStore, *, wait: float, locked: bool = False) -> dict:
+def next_start(
+    store: EndpointStore, *, temporary: bool = False, again: bool = False
+) -> tuple[Endpoint, bool]:
+    """What the next start runs, and whether that is the saved setup.
+
+    ``again`` is a restart: a temporary run stays one.
+    """
+    if again and is_running(store):
+        run_id = store.runtime().get("run_id", "")
+        with suppress(ValueError):
+            if not store.runs_saved(run_id):
+                return store.temporary(store.load_active(run_id).port), False
+    saved, _ = store.read_configuration()
+    if saved is not None and not temporary:
+        return saved, True
+    port = saved.port if saved else 8765
+    return store.temporary(port if _is_free(port) else _free_port()), False
+
+
+def _is_free(port: int) -> bool:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+        if os.name == "nt":
+            probe.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        else:
+            probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        try:
+            probe.bind(("127.0.0.1", port))
+        except OSError:
+            return False
+    return True
+
+
+def _free_port() -> int:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+        probe.bind(("127.0.0.1", 0))
+        return probe.getsockname()[1]
+
+
+def _seconds(wait: float | None, record: Endpoint) -> float:
+    if wait is None:
+        # A new address needs time until its name can be looked up.
+        return 120 if record.tunnel == "cloudflare_quick" else 30
     if not 1 <= wait <= 120:
         raise ValueError("Startup wait must be between 1 and 120 seconds")
-    with nullcontext() if locked else lifecycle_command(store.command_lock):
+    return wait
+
+
+def _start(
+    store: EndpointStore,
+    *,
+    temporary: bool = False,
+    wait: float | None = None,
+    planned: tuple[Endpoint, bool] | None = None,
+) -> dict:
+    with nullcontext() if planned else lifecycle_command(store.command_lock):
         if is_running(store):
-            return status(store)
-        record = store.load()
+            current = status(store)
+            if temporary and current["tunnel"] != "cloudflare_quick":
+                raise RuntimeError(
+                    "MCP runs with the saved setup; run kt mcp-serve stop first"
+                )
+            return current
+        record, saved = planned or next_start(store, temporary=temporary)
+        wait = _seconds(wait, record)
         store.validate(record)
         run_id = secrets.token_hex(16)
-        store.save_active(run_id, record)
+        store.save_active(run_id, record, saved=saved)
         write_json(
             store.runtime_path,
             {
@@ -209,13 +280,14 @@ def stop(store: EndpointStore, *, wait: float = 20) -> dict:
     return _stop(store, wait=wait)
 
 
-def restart(store: EndpointStore, *, wait: float = 30) -> dict:
-    if not 1 <= wait <= 120:
-        raise ValueError("Startup wait must be between 1 and 120 seconds")
+def restart(store: EndpointStore, *, wait: float | None = None) -> dict:
+    """Stop and start again; a temporary run gets a new address."""
     with lifecycle_command(store.command_lock):
-        store.validate(store.load())
+        planned = next_start(store, again=True)
+        _seconds(wait, planned[0])
+        store.validate(planned[0])
         _stop(store, wait=20, locked=True)
-        return _start(store, wait=wait, locked=True)
+        return _start(store, wait=wait, planned=planned)
 
 
 def _stop(store: EndpointStore, *, wait: float, locked: bool = False) -> dict:

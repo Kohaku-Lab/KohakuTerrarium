@@ -1114,8 +1114,8 @@ Offer KT's tools to other programs as an authenticated MCP server. See
 | Command | Notes |
 |---|---|
 | `kt mcp-serve setup [flags]` | Questions and answers, or the flags below with `--non-interactive`. |
-| `kt mcp-serve start [--wait 30]` | `--wait`: seconds to wait until the public address answers. Registers the current folder as a workspace. |
-| `kt mcp-serve restart [--wait 30]` | Applies changed settings. |
+| `kt mcp-serve start [--temporary] [--download] [--wait 30]` | Registers the current folder as a workspace and starts the saved setup; without one, or with `--temporary`, at a temporary Cloudflare address. `--download`: get `cloudflared` for it without asking. `--wait`: seconds to wait until the public address answers (default 30, with a temporary address 120). |
+| `kt mcp-serve restart [--download] [--wait 30]` | Applies changed settings. A temporary address becomes a new one. |
 | `kt mcp-serve stop` | |
 | `kt mcp-serve status` | |
 | `kt mcp-serve url [--configured]` | The connection URL. `--configured`: the one the next start will use. In the `openai` mode, the tunnel to choose in ChatGPT. |
@@ -1133,8 +1133,8 @@ All of them take `--home-dir <path>` (another config folder), and all except
 | Flag | Description |
 |---|---|
 | `--non-interactive` | Ask nothing; unset values keep what is saved. |
-| `--mode` | `ngrok`, `cloudflare`, `external` (you run the HTTPS entry yourself) or `openai` (OpenAI's own tunnel, for ChatGPT). |
-| `--origin` | Public HTTPS address, without a path. Not in the `openai` mode. |
+| `--mode` | `cloudflare-quick` (a temporary address, to try it out), `ngrok`, `cloudflare-fixed` or `cloudflare` (your own domain), `openai` (OpenAI's own tunnel, for ChatGPT) or `external` (you run the HTTPS entry yourself). |
+| `--origin` | Public HTTPS address, without a path. Not in the modes `cloudflare-quick` and `openai`. |
 | `--port` | Local port. |
 | `--ngrok-bin`, `--ngrok-config`, `--clear-ngrok-config` | ngrok program and config file. |
 | `--cloudflared-bin`, `--cloudflare-tunnel-id`, `--cloudflare-credentials` | Cloudflare tunnel. |

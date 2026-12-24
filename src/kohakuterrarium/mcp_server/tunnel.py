@@ -7,8 +7,8 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from kohakuterrarium.mcp_server.endpoint import EndpointStore
-from kohakuterrarium.mcp_server.openai_tunnel import openai_command, openai_environment
-from kohakuterrarium.mcp_server.records import write_json
+from kohakuterrarium.mcp_server.records import SECRET_HEADER, write_json
+from kohakuterrarium.serving.tunnel.openai.client import run_command, run_environment
 from kohakuterrarium.utils.owned_child import run_owned
 
 
@@ -81,8 +81,14 @@ def main() -> int:
                     env.pop(key)
             command = ngrok_command(record)
         elif record.tunnel == "openai":
-            env = openai_environment(env, record)
-            command = openai_command(record, store.openai_url_path)
+            url = f"http://127.0.0.1:{record.port}/mcp"
+            env = run_environment(env, url, (SECRET_HEADER, record.secret))
+            command = run_command(
+                record.tunnel_client_bin,
+                record.openai_tunnel_id,
+                record.openai_key_file,
+                store.openai_url_path,
+            )
         else:
             env = cloudflare_environment(env)
             command = cloudflare_command(record, store.directory / "cloudflared.json")

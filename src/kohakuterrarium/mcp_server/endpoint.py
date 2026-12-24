@@ -13,7 +13,6 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from kohakuterrarium.mcp_server.config import GlobalToolsConfig, load_global_config
-from kohakuterrarium.mcp_server.openai_tunnel import TUNNEL_ID, check_key_file
 from kohakuterrarium.mcp_server.records import (
     https_origin,
     read_json,
@@ -21,6 +20,7 @@ from kohakuterrarium.mcp_server.records import (
     write_json,
 )
 from kohakuterrarium.mcp_server.registry import WorkspaceRegistry
+from kohakuterrarium.serving.tunnel.openai.client import TUNNEL_ID, check_key_file
 from kohakuterrarium.utils.config_dir import config_dir
 from kohakuterrarium.utils.file.lock import FileLock
 
@@ -35,6 +35,11 @@ MODE_SETTINGS = {
     "openai": ("tunnel_client_bin", "openai_tunnel_id", "openai_key_file"),
 }
 _MODE_NAMES = {"ngrok": "ngrok", "cloudflare": "Cloudflare", "openai": "OpenAI"}
+# Modes that need no address of the user's.
+NO_ORIGIN = {
+    "cloudflare_quick": "The temporary address is given at every start",
+    "openai": "The openai mode has no public address",
+}
 _PATHS = {"tools_config", "ngrok_config", "cloudflare_credentials", "openai_key_file"}
 _PROGRAMS = {"ngrok_bin", "cloudflared_bin", "tunnel_client_bin"}
 
@@ -46,7 +51,9 @@ class Endpoint(BaseModel):
     public_origin: str | None = None
     secret: str = Field(repr=False, pattern=r"^[A-Za-z0-9_-]{43,128}$")
     port: int = Field(default=8765, ge=1, le=65535)
-    tunnel: Literal["ngrok", "cloudflare", "external", "openai"] = "ngrok"
+    tunnel: Literal["ngrok", "cloudflare", "cloudflare_quick", "external", "openai"] = (
+        "ngrok"
+    )
     ngrok_bin: str = "ngrok"
     ngrok_config: str | None = None
     cloudflared_bin: str = "cloudflared"
@@ -65,8 +72,10 @@ class Endpoint(BaseModel):
 
     @model_validator(mode="after")
     def validate_way_in(self):
-        if (self.public_origin is None) != (self.tunnel == "openai"):
-            raise ValueError("every mode but openai has a public origin")
+        if self.public_origin is None and self.tunnel not in NO_ORIGIN:
+            raise ValueError("this mode has a public origin")
+        if self.public_origin is not None and self.tunnel == "openai":
+            raise ValueError("the openai mode has no public origin")
         return self
 
     @field_validator("probe_proxy")
@@ -96,7 +105,7 @@ class Endpoint(BaseModel):
 
     @property
     def url(self) -> str | None:
-        """The URL for the client; OpenAI's tunnel has none."""
+        """The URL for the client; None while there is no public address."""
         return self.public_origin and self.public_origin + "/mcp/" + self.secret
 
     def serialized(self):
@@ -157,7 +166,10 @@ class EndpointStore:
     def load(self):
         record, _ = self.read_configuration()
         if record is None:
-            raise ValueError("No saved endpoint; run kt mcp-serve setup first")
+            raise ValueError(
+                "Nothing runs and nothing is set up; kt mcp-serve start opens a "
+                "temporary address, kt mcp-serve setup a lasting one"
+            )
         return record
 
     def configure(self, **options):
@@ -200,12 +212,14 @@ class EndpointStore:
                     value = str(Path(value).expanduser().resolve())
                 data[name] = value
         mode = data.get("tunnel", "ngrok")
-        if mode == "openai":
-            if options.get("public_origin") or options.get("probe_proxy"):
-                raise ValueError(
-                    "The openai mode has no public address: leave out --origin and --probe-proxy"
-                )
-            data.update(public_origin=None, probe_proxy=None)
+        if mode in NO_ORIGIN:
+            if options.get("public_origin"):
+                raise ValueError(f"{NO_ORIGIN[mode]}: leave out --origin")
+            data["public_origin"] = None
+            if mode == "openai":
+                if options.get("probe_proxy"):
+                    raise ValueError(f"{NO_ORIGIN[mode]}: leave out --probe-proxy")
+                data["probe_proxy"] = None
         elif not data.get("public_origin"):
             raise ValueError("This mode requires --origin, the public HTTPS address")
         for flag, name in (
@@ -228,6 +242,16 @@ class EndpointStore:
             return Endpoint.model_validate(data)
         except ValueError:
             raise ValueError("Invalid MCP endpoint settings") from None
+
+    def temporary(self, port: int | None = None) -> Endpoint:
+        """The saved settings, if any, with a temporary address and a secret of its own.
+
+        Nothing is saved.
+        """
+        saved, _ = self.read_configuration()
+        record = self.build(saved, tunnel="cloudflare_quick", port=port)
+        record.secret = secrets.token_urlsafe(32)
+        return record
 
     def validate(self, record):
         self.tools(record)
@@ -304,15 +328,23 @@ class EndpointStore:
             "tools_revision": self._tools_revision(self.active_tools(run_id)),
         }
 
-    def save_active(self, run_id, record):
+    def save_active(self, run_id, record, *, saved=True):
+        """Keep what a run started with; ``saved`` is whether it is the saved setup."""
         write_json(
             self.active_path,
             {
                 "run_id": run_id,
+                "saved": saved,
                 "connection": record.serialized(),
                 "tools": self.tools(record).model_dump(by_alias=True),
             },
         )
+
+    def note_active_origin(self, run_id, origin):
+        """Keep the address a running temporary tunnel has now, or None."""
+        data, record = self._active(run_id)
+        record.public_origin = origin
+        write_json(self.active_path, {**data, "connection": record.serialized()})
 
     def _active(self, run_id):
         try:
@@ -328,6 +360,10 @@ class EndpointStore:
 
     def load_active(self, run_id):
         return self._active(run_id)[1]
+
+    def runs_saved(self, run_id):
+        """Whether the run was started with the saved setup."""
+        return self._active(run_id)[0].get("saved", True)
 
     def active_tools(self, run_id):
         return GlobalToolsConfig.model_validate(self._active(run_id)[0]["tools"])

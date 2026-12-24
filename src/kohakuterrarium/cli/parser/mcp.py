@@ -4,6 +4,15 @@ import argparse
 from pathlib import Path
 from typing import Any
 
+# What a user calls a way in, and the name it is saved under.
+MODE_NAMES = {
+    "cloudflare-quick": "cloudflare_quick",
+    "ngrok": "ngrok",
+    "cloudflare-fixed": "cloudflare",
+    "openai": "openai",
+    "external": "external",
+}
+
 
 def add_mcp(subparsers: Any) -> None:
     parser = subparsers.add_parser("mcp", help="MCP server management")
@@ -85,8 +94,20 @@ def add_mcp_serve_subparser(subparsers):
             child.add_argument(
                 "--wait",
                 type=float,
-                default=30,
-                help="Seconds to wait for verified public readiness (1-120)",
+                help="Seconds to wait until the public address answers (1-120; "
+                "default 30, with a temporary address 120)",
+            )
+            child.add_argument(
+                "--download",
+                action="store_true",
+                help="Get cloudflared for a temporary address without asking",
+            )
+        if command == "start":
+            child.add_argument(
+                "--temporary",
+                action="store_true",
+                help="Open a temporary Cloudflare address, also when another way is "
+                "set up; the setup stays as it is",
             )
         if command == "setup":
             add_setup_arguments(child)
@@ -94,10 +115,18 @@ def add_mcp_serve_subparser(subparsers):
 
 def add_setup_arguments(parser):
     parser.add_argument("--non-interactive", action="store_true")
-    parser.add_argument("--mode", choices=("ngrok", "cloudflare", "external", "openai"))
+    parser.add_argument(
+        "--mode",
+        choices=(*MODE_NAMES, "cloudflare"),
+        help="cloudflare-quick: a temporary address, to try it out; ngrok: the fixed "
+        "address of an ngrok account; cloudflare-fixed (or cloudflare): a name of your "
+        "own domain; openai: OpenAI's own tunnel, for ChatGPT only; external: an HTTPS "
+        "address you run yourself",
+    )
     parser.add_argument(
         "--origin",
-        help="Stable HTTPS origin, without the MCP path (not in the openai mode)",
+        help="Stable HTTPS origin, without the MCP path (not for cloudflare-quick and "
+        "openai)",
     )
     parser.add_argument("--port", type=int)
     parser.add_argument("--ngrok-bin")

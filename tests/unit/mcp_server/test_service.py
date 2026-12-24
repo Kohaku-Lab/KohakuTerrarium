@@ -49,8 +49,8 @@ def test_restart_prevalidates_and_serializes_stop_and_start(tmp_path, monkeypatc
             FileLock(store.command_lock.path).acquire()
         calls.append("stop")
 
-    def started(store, *, wait, locked):
-        assert locked and wait == 40
+    def started(store, *, wait, planned):
+        assert planned[0].public_origin == "https://example.com" and wait == 40
         calls.append("start")
         return {"state": "ready"}
 
@@ -125,11 +125,15 @@ def test_running_snapshot_survives_reconfiguration(tmp_path):
     assert connection(store).url == store.load().url
 
 
-def test_unconfigured_start_does_not_write_configuration(tmp_path):
+def test_a_temporary_run_is_refused_beside_a_running_setup(tmp_path):
     store = EndpointStore(tmp_path / "home")
-    with pytest.raises(ValueError, match="setup"):
-        start(store)
-    assert not store.record_path.exists()
+    record = store.configure(public_origin="https://example.com", tunnel="external")
+    store.save_active("run", record)
+    write_json(store.runtime_path, {"run_id": "run", "state": "ready"})
+    with store.instance_lock:
+        with pytest.raises(RuntimeError, match="stop"):
+            start(store, temporary=True)
+        assert start(store)["public_origin"] == "https://example.com"
 
 
 def test_rotate_preserves_configuration_and_invalidates_stale_setup(tmp_path):
