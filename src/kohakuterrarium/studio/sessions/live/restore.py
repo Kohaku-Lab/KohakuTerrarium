@@ -118,7 +118,7 @@ async def restore_row(
     }
 
 
-def _hosted_by_another_server(row: dict) -> bool:
+def hosted_by_another_server(row: dict) -> bool:
     """Whether ``row`` belongs to a different server sharing this config dir."""
     server = row.get("server")
     return bool(server and run_state.SERVER_KEY and server != run_state.SERVER_KEY)
@@ -178,7 +178,7 @@ async def restore_live_sessions(
         if (
             row.get("claimed_by") == run_state.BOOT_ID
             or row.get("boot_id") == run_state.BOOT_ID
-            or _hosted_by_another_server(row)
+            or hosted_by_another_server(row)
             or _held_elsewhere(row["path"])
         ):
             continue

@@ -383,6 +383,7 @@ class TestMigrate:
         cfg = Path(cli_env)
         # Seed shared state.
         (cfg / "ui_prefs.json").write_text('{"theme": "dark"}', encoding="utf-8")
+        (cfg / "projects.json").write_text("[]", encoding="utf-8")
         (cfg / "sessions").mkdir()
         (cfg / "sessions" / "alpha.kohakutr").write_bytes(b"hello-session")
         # A converted session has its new file, its Drives and its pictures too.
@@ -404,6 +405,8 @@ class TestMigrate:
         )
         assert rc == 0
         assert not (cfg / "ui_prefs.json").exists()
+        assert not (cfg / "projects.json").exists()
+        assert (cfg / "users" / str(user.id) / "projects.json").is_file()
         assert not (cfg / "sessions" / "alpha.kohakutr").exists()
         dst_prefs = cfg / "users" / str(user.id) / "ui_prefs.json"
         dst_session = cfg / "users" / str(user.id) / "sessions" / "alpha.kohakutr"
