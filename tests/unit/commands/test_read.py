@@ -321,20 +321,20 @@ class TestWaitCommand:
 
 class TestSkillRenderHelpers:
     def test_format_skill_for_info_no_tags_returns_body_unchanged(self):
-        from kohakuterrarium.prompt.skill_loader import SkillDoc
+        from kohakuterrarium.skill_docs import SkillDoc
 
         doc = SkillDoc(name="x", description="d", content="body text", tags=[])
         assert _format_skill_for_info(doc, "body text") == "body text"
 
     def test_format_skill_for_info_prepends_tag_line(self):
-        from kohakuterrarium.prompt.skill_loader import SkillDoc
+        from kohakuterrarium.skill_docs import SkillDoc
 
         doc = SkillDoc(name="x", description="d", content="body", tags=["io", "file"])
         out = _format_skill_for_info(doc, "body text")
         assert out == "Tags: io, file\n\nbody text"
 
     def test_format_skill_for_info_tags_only_when_body_empty(self):
-        from kohakuterrarium.prompt.skill_loader import SkillDoc
+        from kohakuterrarium.skill_docs import SkillDoc
 
         doc = SkillDoc(name="x", description="d", content="", tags=["only"])
         assert _format_skill_for_info(doc, "") == "Tags: only"

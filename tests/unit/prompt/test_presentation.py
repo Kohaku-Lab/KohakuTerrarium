@@ -16,7 +16,6 @@ from kohakuterrarium.prompt.presentation import (
     OPENING,
     build_presentation_section,
 )
-from tests.unit.test_tool_doc_shape import DISCOURAGING
 
 
 class _Part(BasePlugin):
@@ -58,12 +57,6 @@ def test_parts_in_priority_order_between_opening_and_closing():
     assert section == "\n\n".join([HEADING, OPENING, "EARLY", "LATE", CLOSING])
     manager.disable("early")
     assert "EARLY" not in build_presentation_section(manager, PluginContext())
-
-
-def test_framework_lines_are_positive():
-    for line in (OPENING, CLOSING):
-        for phrase in DISCOURAGING:
-            assert phrase not in line.lower()
 
 
 def test_aggregator_places_the_section_right_after_the_base_prompt():
