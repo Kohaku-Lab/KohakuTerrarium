@@ -4,9 +4,9 @@ from collections.abc import Callable
 from datetime import datetime, timezone
 from typing import Any
 
-from kohakuterrarium.llm.recovery.refusal import Refusal
 from kohakuterrarium.modules.output.base import BaseOutputModule
 from kohakuterrarium.modules.output.event import OutputEvent
+from kohakuterrarium.utils.refusal import Refusal
 
 # Its ``outage`` tells which service a creature waits for, None when it does not.
 OUTAGE_ACTIVITY = "service_outage"

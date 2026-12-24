@@ -18,7 +18,7 @@ from kohakuterrarium.core.output_wiring import OutputWiringEntry
 from kohakuterrarium.llm.profiles.api_keys import save_api_key
 from kohakuterrarium.llm.profiles.resolve import save_backend, save_profile
 from kohakuterrarium.llm.profiles.types import LLMBackend, LLMPreset
-from kohakuterrarium.llm.recovery.refusal import TITLES, Refusal, told_apart
+from kohakuterrarium.utils.refusal import TITLES, Refusal, told_apart
 from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.testing.llm_seam import real_llm_providers
 from tests.helpers.fake_model_server import Answer, fake_model_server
