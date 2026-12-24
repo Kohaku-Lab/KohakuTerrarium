@@ -417,7 +417,8 @@ def get_session(service: "TerrariumService", session_id: str) -> Session:
     meta = meta_registry.get(session_id)
     if meta is not None and meta.get("on_node"):
         home = meta.get("on_node", "_host") or "_host"
-        remote_meta.need_running(service, session_id, meta)
+        if remote_meta.is_missing(service, session_id, meta):
+            raise remote_meta.missing_error(service, session_id, meta)
         # A cluster Session exposes every member creature while preserving each
         # creature's home node.
         clustered = cluster_fold.fold_session_creatures(
@@ -886,7 +887,8 @@ def list_creatures(service: "TerrariumService", session_id: str) -> list[dict]:
     # Remote-spawn metadata supplies the listing when no local graph exists.
     meta = meta_for(service).get(session_id)
     if meta is not None and meta.get("on_node"):
-        remote_meta.need_running(service, session_id, meta)
+        if remote_meta.is_missing(service, session_id, meta):
+            raise remote_meta.missing_error(service, session_id, meta)
         return cluster_fold.worker_creatures(service, session_id, meta)
     raise KeyError(f"session {session_id!r} not found")
 

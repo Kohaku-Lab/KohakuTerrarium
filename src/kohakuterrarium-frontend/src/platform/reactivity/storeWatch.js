@@ -4,7 +4,8 @@ import { effect } from "vue"
  * Like `watch`, for a store. The `watch` of Vue belongs to the component that used the
  * store first and keeps it, with its page, for as long as the store lives.
  *
- * `source` is a ref, a getter or an array of them; `flush` is "pre" (once, after the code
+ * `source` is a ref, a getter or an array of them, and only another value counts as a
+ * change, not one inside an object; `flush` is "pre" (once, after the code
  * that made the changes) or "sync".
  */
 export function storeWatch(source, changed, { immediate = false, flush = "pre" } = {}) {

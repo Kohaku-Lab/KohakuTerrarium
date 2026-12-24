@@ -1,4 +1,5 @@
-"""Which questions to the user are open, kept where lists of sessions read it."""
+"""Which questions to the user are open, and which Drives need the user, kept where
+lists of sessions read it."""
 
 import re
 from collections.abc import Mapping
@@ -7,6 +8,7 @@ from itertools import islice
 from typing import Any
 
 OPEN_QUESTIONS = "open_questions"
+STOPPED_DRIVES = "stopped_drives"
 # How far back a command that proves something is looked for.
 RUNS_LOOKED_AT = 4000
 _REMARK = re.compile(r"\s+#\s.*$")
@@ -28,6 +30,13 @@ class QuestionRecordsMixin:
         if rows:
             kept[agent] = rows
         self.meta[OPEN_QUESTIONS] = kept
+        self.tell_choice()
+
+    def note_stopped_drives(self, rows: dict[str, list[dict[str, Any]]]) -> None:
+        """Keep ``rows``, by creature, as all Drives that stopped and need the user."""
+        if (self.meta.get(STOPPED_DRIVES) or {}) == rows:
+            return
+        self.meta[STOPPED_DRIVES] = rows
         self.tell_choice()
 
     def last_question_row(self, agent: str, prefix: str) -> dict[str, Any] | None:
@@ -112,7 +121,16 @@ def _within(wanted: list[list[str]], chain: list[str]) -> bool:
 
 def open_questions_in(meta: Mapping[str, Any]) -> list[dict[str, Any]]:
     """Every open question of the session's creatures, each with its ``creature``."""
-    kept, there = meta.get(OPEN_QUESTIONS), meta.get("agents")
+    return _by_creature(meta, OPEN_QUESTIONS)
+
+
+def stopped_drives_in(meta: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """The Drives of the session that need the user, each with its ``creature``."""
+    return _by_creature(meta, STOPPED_DRIVES)
+
+
+def _by_creature(meta: Mapping[str, Any], key: str) -> list[dict[str, Any]]:
+    kept, there = meta.get(key), meta.get("agents")
     return [
         {"creature": creature, **row}
         for creature, rows in (kept.items() if isinstance(kept, dict) else ())
@@ -121,4 +139,10 @@ def open_questions_in(meta: Mapping[str, Any]) -> list[dict[str, Any]]:
     ]
 
 
-__all__ = ["OPEN_QUESTIONS", "QuestionRecordsMixin", "open_questions_in"]
+__all__ = [
+    "OPEN_QUESTIONS",
+    "STOPPED_DRIVES",
+    "QuestionRecordsMixin",
+    "open_questions_in",
+    "stopped_drives_in",
+]

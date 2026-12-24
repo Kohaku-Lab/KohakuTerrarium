@@ -21,10 +21,9 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from kohakuvault import KVault
-
 import kohakuterrarium.session.run_state as run_state
 from kohakuterrarium.session.vault.io import read_prefix
+from kohakuterrarium.session.vault.library import KVault
 from kohakuterrarium.session.vault.pages import PAGE_SIZE, shrink_pages
 from kohakuterrarium.utils.config_dir import config_dir
 from kohakuterrarium.utils.file.hold import FileHold

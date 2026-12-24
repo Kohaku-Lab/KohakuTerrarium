@@ -1,12 +1,13 @@
 <template>
   <button type="button" class="kt-v2-line w-full min-h-14 flex items-center gap-3 px-4 py-2 border-x-0 border-t-0 border-b text-left active:bg-warm-200/60 dark:active:bg-warm-800" :data-test="`waiting-row-${item.key}`">
-    <span class="kt-text-title shrink-0" :class="isPatient(item) ? 'i-carbon-help text-warm-500' : 'i-carbon-warning-alt text-amber'" />
+    <span class="kt-text-title shrink-0" :class="item.drive ? 'i-carbon-stop-outline text-warm-500' : isPatient(item) ? 'i-carbon-help text-warm-500' : 'i-carbon-warning-alt text-amber'" />
     <span class="flex-1 min-w-0">
       <span class="block kt-text-emphasis leading-[1.3125rem] text-warm-800 dark:text-warm-100" :class="beside ? 'max-sm:flex max-sm:items-baseline max-sm:gap-2' : ''"
         ><PromptTitle :item="item" wrap :class="beside ? 'max-sm:flex-1' : ''" /><span v-if="beside && since" class="sm:hidden shrink-0 font-normal kt-text-caption text-warm-500">{{ since }}</span></span
       >
       <PathText v-if="isPath" class="font-mono kt-text-body leading-[1.125rem] text-warm-600 dark:text-warm-400" :path="line" />
-      <span v-else-if="line" class="kt-text-body leading-[1.125rem] text-warm-600 dark:text-warm-400" :class="ask?.tool ? 'block truncate font-mono !kt-text-body' : 'line-clamp-2'">{{ line }}</span>
+      <span v-if="item.drive" class="block truncate kt-text-caption text-warm-500">{{ stoppedLine(item.drive) }}</span>
+      <span v-else-if="line && !isPath" class="kt-text-body leading-[1.125rem] text-warm-600 dark:text-warm-400" :class="ask?.tool ? 'block truncate font-mono !kt-text-body' : 'line-clamp-2'">{{ line }}</span>
       <SinceAsked v-if="now" :now="now" />
     </span>
     <span v-if="more" class="shrink-0 kt-text-body font-semibold text-amber-shadow dark:text-amber-light" :aria-label="t('touch.waiting.open', { n: more + 1 })" data-test="waiting-more">+{{ more }}</span>
@@ -22,6 +23,7 @@ import PathText from "@/design/PathText.vue"
 import { baseName } from "@/design/folders/paths"
 import { parseLocalPath } from "@/features/chat/markdown/localPaths"
 import { whenLabel } from "@/features/history/list/historyRows"
+import { useDriveText } from "@/features/drives/store/useDriveText"
 import PromptTitle from "@/features/shell/waiting/PromptTitle.vue"
 import SinceAsked from "@/features/shell/waiting/SinceAsked.vue"
 import { askOf, deedOf } from "@/features/shell/waiting/approval"
@@ -31,6 +33,7 @@ import { useI18n } from "@/platform/i18n/i18n"
 /** One waiting question as a row: who asks for what, since when, and the start of it, or its session when only who waits is known; "+2" says how many more the same creature asks. `now` is what became of its work, see `useSinceAsked`. `beside` leaves room on a phone for a control next to it. */
 const props = defineProps({ item: { type: Object, required: true }, session: { type: String, default: "" }, now: { type: Object, default: null }, beside: Boolean })
 const { t } = useI18n()
+const { stoppedLine } = useDriveText()
 const since = computed(() => whenLabel(askedAt(props.item), t))
 const more = computed(() => openCount([props.item]) - 1)
 const ask = computed(() => askOf(props.item))

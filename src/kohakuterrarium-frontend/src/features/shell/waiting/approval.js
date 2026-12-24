@@ -179,6 +179,10 @@ export function askOf(item) {
 export function waitLine(item, name, t) {
   const ask = askOf(item) || {}
   const { tool = "", text = "" } = ask
+  if (item.drive) {
+    const line = t("drive.stop.line", { status: t("drive.status.stopped"), why: text })
+    return item.who === name ? line : `${item.who} · ${line}`
+  }
   // Of a command its beginning says more than that it is one.
   const what =
     (DEEDS[tool] !== COMMAND && deedOf(ask, t)) ||

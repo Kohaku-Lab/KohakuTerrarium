@@ -250,6 +250,13 @@ function loadPearls(ctx, pearls, tabOf) {
     () => creatures.value.map((creature) => [creature, stamp(creature)]),
     (rows) => {
       const names = rows.map(([creature]) => creature.name)
+      for (const [{ id, name }] of rows) {
+        const [before, kept] = [...seen].find(([, one]) => one.id === id) || []
+        if (!before || before === name || seen.has(name) || names.includes(before)) continue
+        pearls.renameCreature(before, name)
+        seen.delete(before)
+        seen.set(name, kept)
+      }
       pearls.keepOnly(names)
       for (const name of seen.keys()) if (!names.includes(name)) seen.delete(name)
       let isNew = false
@@ -307,8 +314,8 @@ function showWanted(ctx, canvas) {
 
 /**
  * Open the canvas again when it was open before a reload, and for the first entry a
- * creature makes or begins; both only while the side is free or has a pinned window, and
- * never on a phone. When nothing came of what it began, close it again.
+ * creature makes or begins, but nobody is taken to the chat for that; both only while the
+ * side is free or has a pinned window, and never on a phone. When nothing came of what it began, close it again.
  */
 function openWhenFirst(ctx, canvas, ready, phone) {
   const { pearls, entries, settled } = canvas
@@ -357,7 +364,7 @@ function openWhenFirst(ctx, canvas, ready, phone) {
       onlyDrafts = !kept
       if (hadEntries) return
       hadEntries = true
-      if (free() && !phone.value) canvas.show(entries.value[0].key)
+      if (free() && !phone.value && ctx.tab.value === "chat") canvas.show(entries.value[0].key)
     },
     { immediate: true },
   )
