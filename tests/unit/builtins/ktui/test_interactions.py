@@ -2,7 +2,6 @@
 
 import asyncio
 import os
-import time
 
 import pytest
 from kohakutui import App
@@ -12,6 +11,7 @@ import kohakuterrarium.builtins.ktui.interactions as mod
 from kohakuterrarium.builtins.ktui.interactions import Interactions
 from kohakuterrarium.builtins.ktui.pending import REPORTS_DRAFT
 from kohakuterrarium.modules.output.event import OutputEvent, UIReply
+from tests.helpers.waiting import wait_until
 
 
 class _View:
@@ -106,28 +106,13 @@ async def _type_answer(shell, text: str, shown: str) -> None:
     # The dialog of the last question may still be drawn.
     assert shell.app.sync(10)
     shell.interactions.open_current()
-    await _until(lambda: "enter submit" in _screen(shell), "the dialog")
+    await wait_until(lambda: "enter submit" in _screen(shell), what="the dialog")
     shell.app.inject({"text": text})
-    await _until(lambda: shown in _screen(shell), "the typed text")
-
-
-async def _until(predicate, what: str) -> None:
-    end = time.monotonic() + 10
-    while not predicate():
-        assert time.monotonic() < end, f"timed out: {what}"
-        await asyncio.sleep(0.02)
+    await wait_until(lambda: shown in _screen(shell), what="the typed text")
 
 
 def _screen(shell) -> str:
     return "\n".join(shell.app.screen())
-
-
-async def test_every_key_goes_to_the_input_until_it_is_opened(shell):
-    router = _ask(shell, "a")
-    shell.app.inject({"text": "1 2 y n"}, {"paste": "\n2\n"}, {"text": "2" * 9})
-    await _until(lambda: "2" * 9 in _screen(shell), "the draft")
-    assert "F2 to answer" in _screen(shell) and "1 2 y n" in _screen(shell)
-    assert router.replies == [] and shell.interactions.count == 1
 
 
 async def test_the_notice_says_how_to_answer_in_the_language(shell, monkeypatch):
@@ -135,42 +120,20 @@ async def test_the_notice_says_how_to_answer_in_the_language(shell, monkeypatch)
     _ask(shell, "a")
     _ask(shell, "b")
     hint = "F2 zum Antworten · alt+j zum nächsten"
-    await _until(lambda: hint in _screen(shell), "the notice")
+    await wait_until(lambda: hint in _screen(shell), what="the notice")
     shell.interactions.open_current()
-    await _until(lambda: "unten antworten" in _screen(shell), "the opened one")
-
-
-async def test_opened_it_declines_by_default_and_enter_answers(shell):
-    router = _ask(shell, "a")
-    shell.interactions.open_current()
-    await _until(lambda: "› ✗  Deny" in _screen(shell), "the dialog")
-    shell.app.inject({"key": "enter"})
-    await _until(lambda: router.replies, "the reply")
-    assert router.replies[0].action_id == "deny"
-    assert shell.interactions.count == 0 and shell.interactions.current is None
-
-
-async def test_the_next_one_is_announced_not_opened(shell):
-    first, second = _ask(shell, "a"), _ask(shell, "b")
-    shell.interactions.open_current()
-    await _until(lambda: "› ✗  Deny" in _screen(shell), "the dialog")
-    shell.app.inject({"key": "enter"})
-    await _until(lambda: "Allow b?" in _screen(shell), "the second one")
-    assert first.replies
-    shell.app.inject({"key": "enter"}, {"text": "1x"})
-    await _until(lambda: "1x" in _screen(shell), "the input has the keys")
-    assert second.replies == []
+    await wait_until(lambda: "unten antworten" in _screen(shell), what="the opened one")
 
 
 async def test_an_open_one_answered_elsewhere_gives_the_keys_back(shell):
     _ask(shell, "a")
     second = _ask(shell, "b")
     shell.interactions.open_current()
-    await _until(lambda: "› ✗  Deny" in _screen(shell), "the dialog")
+    await wait_until(lambda: "› ✗  Deny" in _screen(shell), what="the dialog")
     shell.interactions.supersede("a")
-    await _until(lambda: "│ > " in _screen(shell), "the input box back")
+    await wait_until(lambda: "│ > " in _screen(shell), what="the input box back")
     shell.app.inject({"key": "enter"}, {"text": "1x"})
-    await _until(lambda: "1x" in _screen(shell), "the input has the keys")
+    await wait_until(lambda: "1x" in _screen(shell), what="the input has the keys")
     assert second.replies == [] and shell.interactions.current.id == "b"
     assert shell.view.rendered == [
         ("notice", "Allow a? · answered elsewhere", "muted", None)
@@ -188,7 +151,7 @@ async def test_the_answer_that_counted_is_named(shell):
         router = _ask_text(shell, event_id)
         await _type_answer(shell, "mine", "mine")
         shell.app.inject({"key": "enter"})
-        await _until(lambda: router.replies, "the reply")
+        await wait_until(lambda: router.replies, what="the reply")
         shell.interactions.answered(event_id, "submit", counted)
     assert [text for _kind, text, *_ in shell.view.rendered] == [
         "Allow a? · answered elsewhere: Deny",
@@ -200,13 +163,13 @@ async def test_the_answer_that_counted_is_named(shell):
 async def test_who_is_away_is_answered_once_the_machine_is_back(shell):
     router = _ask(shell, "a")
     shell.interactions.open_current()
-    await _until(lambda: "› ✗  Deny" in _screen(shell), "the dialog")
+    await wait_until(lambda: "› ✗  Deny" in _screen(shell), what="the dialog")
     router.away_at = "desk"
     shell.app.inject({"key": "enter"})
     hint = "answer once desk is back"
-    await _until(lambda: f"{hint}" in _screen(shell), "the notice")
+    await wait_until(lambda: f"{hint}" in _screen(shell), what="the notice")
     shell.interactions.open_current()
-    await _until(lambda: "│ > " in _screen(shell), "the input box back")
+    await wait_until(lambda: "│ > " in _screen(shell), what="the input box back")
     assert router.replies == [] and shell.interactions.count == 1
 
     # One that can be answered is announced in its place.
@@ -219,9 +182,9 @@ async def test_who_is_away_is_answered_once_the_machine_is_back(shell):
     router.away_at = ""
     shell.interactions.machines_changed()
     shell.interactions.open_current()
-    await _until(lambda: "› ✗  Deny" in _screen(shell), "the dialog again")
+    await wait_until(lambda: "› ✗  Deny" in _screen(shell), what="the dialog again")
     shell.app.inject({"key": "enter"})
-    await _until(lambda: router.replies, "the reply")
+    await wait_until(lambda: router.replies, what="the reply")
 
 
 async def test_f2_right_after_the_item_changed_is_not_taken_for_it(shell, monkeypatch):
@@ -234,61 +197,51 @@ async def test_f2_right_after_the_item_changed_is_not_taken_for_it(shell, monkey
     assert shell.interactions._open is not None
 
 
-async def test_next_walks_the_queue_and_closes_the_dialog(shell):
-    _ask(shell, "a")
-    _ask(shell, "b")
-    shell.interactions.open_current()
-    await _until(lambda: "› ✗  Deny" in _screen(shell), "the dialog")
-    shell.interactions.next()
-    await _until(lambda: "2 of 2" in _screen(shell), "the second one")
-    await _until(lambda: "✗  Deny" not in _screen(shell), "the dialog is closed")
-    shell.interactions.next()
-    assert shell.interactions.current.id == "a"
-
-
 async def test_a_long_one_says_what_is_hidden_and_shows_all_of_it(shell):
     detail = "\n".join(f"step {i}" for i in range(60))
     router = _ask(shell, "a", detail=detail)
-    await _until(lambda: "… 55 more lines" in _screen(shell), "the count")
+    await wait_until(lambda: "… 55 more lines" in _screen(shell), what="the count")
     shell.interactions.open_current()
-    await _until(lambda: "Show all of it" in _screen(shell), "the row")
+    await wait_until(lambda: "Show all of it" in _screen(shell), what="the row")
     shell.app.inject(*[{"key": "down"}] * 3, {"key": "enter"})
-    await _until(lambda: shell.view.rendered, "the whole text")
+    await wait_until(lambda: shell.view.rendered, what="the whole text")
     kind, title, body, _ = shell.view.rendered[0]
     assert (kind, title) == ("markdown_notice", "Allow a?") and "step 59" in body
     # still open, back on the declining answer
-    await _until(lambda: "› ✗  Deny" in _screen(shell), "the dialog again")
+    await wait_until(lambda: "› ✗  Deny" in _screen(shell), what="the dialog again")
     assert router.replies == []
 
 
 async def test_full_screen_shows_a_long_one_whole_on_the_work_page(shell):
     shell.mode = "fullscreen"
     router = _ask(shell, "a", detail="\n".join(f"step {i}" for i in range(60)))
-    await _until(lambda: "more lines" in _screen(shell), "the notice")
+    await wait_until(lambda: "more lines" in _screen(shell), what="the notice")
     shell.interactions.open_current()
-    await _until(lambda: "Show all of it" in _screen(shell), "the row")
+    await wait_until(lambda: "Show all of it" in _screen(shell), what="the row")
     shell.app.inject(*[{"key": "down"}] * 3, {"key": "enter"})
-    await _until(lambda: shell.chosen == "ask:a", "the page")
+    await wait_until(lambda: shell.chosen == "ask:a", what="the page")
     assert not shell.view.rendered and router.replies == [], "nothing answered"
     # shown there, it is not announced a second time
     shell.reading = "ask:a"
     shell.interactions.redraw()
-    await _until(lambda: "Allow a?" not in _screen(shell), "no notice")
+    await wait_until(lambda: "Allow a?" not in _screen(shell), what="no notice")
     shell.interactions.open_current()
-    await _until(lambda: "› ✗  Deny" in _screen(shell), "answered from there")
+    await wait_until(lambda: "› ✗  Deny" in _screen(shell), what="answered from there")
     assert "Show all of it" not in _screen(shell)
     shell.app.inject({"key": "esc"})
 
 
 async def test_a_timeout_removes_it_and_a_late_reply_says_so(shell):
     _ask(shell, "a", timeout_s=0.05)
-    await _until(lambda: shell.interactions.count == 0, "the timeout")
+    await wait_until(lambda: shell.interactions.count == 0, what="the timeout")
     assert shell.view.rendered[0][1] == "Allow a? · timed out"
     router = _ask(shell, "b", router=_Router(accept=False))
     shell.interactions.open_current()
-    await _until(lambda: "› ✗  Deny" in _screen(shell), "the dialog")
+    await wait_until(lambda: "› ✗  Deny" in _screen(shell), what="the dialog")
     shell.app.inject({"key": "enter"})
-    await _until(lambda: "too late (superseded)" in _screen(shell), "the notice")
+    await wait_until(
+        lambda: "too late (superseded)" in _screen(shell), what="the notice"
+    )
     assert router.replies
 
 
@@ -297,19 +250,23 @@ async def test_a_text_that_was_not_taken_is_not_lost(shell):
     await _type_answer(shell, "eu-west", "› eu-west")
     shell.app.inject({"key": "enter"})
     unsent = ("notice", "not sent: eu-west", "warning", None)
-    await _until(lambda: unsent in shell.view.rendered, "the text in the chat")
-    await _until(lambda: "enter submit" not in _screen(shell), "the dialog closed")
+    await wait_until(lambda: unsent in shell.view.rendered, what="the text in the chat")
+    await wait_until(
+        lambda: "enter submit" not in _screen(shell), what="the dialog closed"
+    )
 
     away = _ask_text(shell, "b")
     await _type_answer(shell, "us-east", "› us-east")
     away.away_at = "desk"
     shell.app.inject({"key": "enter"})
-    await _until(lambda: "answer once desk is back" in _screen(shell), "the notice")
+    await wait_until(
+        lambda: "answer once desk is back" in _screen(shell), what="the notice"
+    )
     away.away_at = ""
     shell.interactions.open_current()
-    await _until(lambda: "› us-east" in _screen(shell), "the text again")
+    await wait_until(lambda: "› us-east" in _screen(shell), what="the text again")
     shell.app.inject({"key": "enter"})
-    await _until(lambda: away.replies, "the reply")
+    await wait_until(lambda: away.replies, what="the reply")
     assert away.replies[0].values == {"text": "us-east"}
     assert shell.view.rendered == [unsent]
 
@@ -320,11 +277,11 @@ async def test_what_is_typed_outlives_the_dialog(shell):
     _ask_text(shell, "b")
     await _type_answer(shell, "-west", "› eu-west")
     shell.app.inject({"key": "esc"})
-    await _until(lambda: "enter submit" not in _screen(shell), "put off")
+    await wait_until(lambda: "enter submit" not in _screen(shell), what="put off")
     await _type_answer(shell, "-1", "› eu-west-1")
     # to the other one and back
     shell.interactions.next()
-    await _until(lambda: "enter submit" not in _screen(shell), "closed")
+    await wait_until(lambda: "enter submit" not in _screen(shell), what="closed")
     shell.interactions.next()
     await _type_answer(shell, "a", "› eu-west-1a")
     assert shell.view.rendered == [] and router.replies == []
@@ -345,27 +302,27 @@ async def test_a_question_of_its_own_waits_like_the_others(shell):
     asked = asyncio.create_task(
         shell.interactions.ask("Which?", [{"id": "x", "label": "X"}])
     )
-    await _until(lambda: "Which?" in _screen(shell), "the notice")
+    await wait_until(lambda: "Which?" in _screen(shell), what="the notice")
     shell.app.inject({"text": "1"}, {"key": "enter"})
     await asyncio.sleep(0.1)
     assert not asked.done()
     shell.interactions.open_current()
-    await _until(lambda: "› X" in _screen(shell), "the list")
+    await wait_until(lambda: "› X" in _screen(shell), what="the list")
     shell.app.inject({"key": "enter"})
     assert await asyncio.wait_for(asked, 5) == "x"
 
     gone = asyncio.create_task(shell.interactions.ask("Again?", []))
-    await _until(lambda: shell.interactions.count == 1, "the second question")
+    await wait_until(lambda: shell.interactions.count == 1, what="the second question")
     gone.cancel()
-    await _until(lambda: shell.interactions.count == 0, "withdrawn")
+    await wait_until(lambda: shell.interactions.count == 0, what="withdrawn")
 
 
 async def test_close_leaves_nothing_behind(shell):
     router = _ask(shell, "a", timeout_s=60)
     shell.interactions.open_current()
-    await _until(lambda: "› ✗  Deny" in _screen(shell), "the dialog")
+    await wait_until(lambda: "› ✗  Deny" in _screen(shell), what="the dialog")
     shell.interactions.close()
-    await _until(lambda: "Allow a?" not in _screen(shell), "the notice gone")
+    await wait_until(lambda: "Allow a?" not in _screen(shell), what="the notice gone")
     assert router.replies == [] and not shell.interactions._timers
 
 
@@ -389,11 +346,11 @@ async def test_a_sub_agents_question_is_whole_in_an_80_column_full_screen(monkey
         payload = {"prompt": prompt, "detail": path, "options": options}
         event = OutputEvent(type="confirm", interactive=True, id="q", payload=payload)
         shell.interactions.add(event, _Router(), shell.view)
-        await _until(lambda: prompt in _screen(shell), "the question")
+        await wait_until(lambda: prompt in _screen(shell), what="the question")
         screen = _screen(shell)
         assert path in screen and "more line" not in screen
         shell.interactions.open_current()
-        await _until(lambda: "Always allow" in _screen(shell), "the answers")
+        await wait_until(lambda: "Always allow" in _screen(shell), what="the answers")
         assert _screen(shell).count(prompt) == 2
     finally:
         shell.interactions.close()

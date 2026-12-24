@@ -1,105 +1,113 @@
-"""Unit tests for :mod:`kohakuterrarium.builtins.ktui.keys.arming`: no key stops by accident."""
+"""No key stops by accident: what one press and the next one do."""
 
 import pytest
 
 from kohakuterrarium.builtins.ktui.keys.arming import SECONDS, Arm, ctrl_c, escape
 from kohakuterrarium.builtins.ktui.keys.state import KeyState
 
-BUSY = KeyState(working="coder")
+IDLE, BUSY = KeyState(), KeyState(working="coder")
+DRAFT = KeyState(working="coder", draft=True)
+PAGES = ("graph", "work", "debug", "settings")
+LIST = {"picking": True, "covered": True}
 
 
-def test_two_esc_stop_and_the_first_says_so():
+@pytest.mark.parametrize(
+    "presses",
+    [
+        pytest.param(presses, id=name)
+        for name, *presses in (
+            (
+                "two esc stop and a third starts again",
+                (escape, BUSY, 10.0, "arm"),
+                (escape, BUSY, 11.0, "stop"),
+                (escape, BUSY, 11.1, "arm"),
+            ),
+            (
+                "the wait ends",
+                (escape, BUSY, 0.0, "arm"),
+                (escape, BUSY, SECONDS, "arm"),
+            ),
+            (
+                "another creature",
+                (escape, BUSY, 0.0, "arm"),
+                (escape, KeyState(working="lead"), 0.1, "arm"),
+            ),
+            (
+                "a draft goes first",
+                (escape, DRAFT, 0.0, "clear"),
+                (escape, BUSY, 0.1, "arm"),
+            ),
+            (
+                "a step back in between",
+                (escape, BUSY, 0.0, "arm"),
+                (escape, KeyState(working="coder", editing=True), 0.1, "cancel_edit"),
+                (escape, BUSY, 0.2, "arm"),
+            ),
+            (
+                "esc on a page",
+                *(
+                    (escape, KeyState(page=p, opened=True, working="coder"), t, "back")
+                    for p in PAGES
+                    for t in (0.0, 0.1, 0.2)
+                ),
+            ),
+            (
+                "the palette closes first",
+                (escape, KeyState(**LIST, working="coder"), 0.0, "close"),
+                (escape, KeyState(picking=True, draft=True), 0.1, "close"),
+                (escape, KeyState(**LIST, page="graph", opened=True), 0.2, "close"),
+                (ctrl_c, KeyState(**LIST), 0.3, "close"),
+                (ctrl_c, KeyState(**LIST, working="coder"), 0.4, "stop"),
+            ),
+            (
+                "a block is left first",
+                (escape, KeyState(block="slider", working="coder"), 0.0, "out"),
+                (escape, BUSY, 0.1, "arm"),
+                (escape, KeyState(block="text", draft=True, editing=True), 0.2, "out"),
+                (escape, BUSY, 0.3, "arm"),
+            ),
+            (
+                "ctrl+c in a block keeps the draft",
+                (ctrl_c, KeyState(block="text", draft=True), 0.0, "arm"),
+                (ctrl_c, KeyState(block="text", draft=True, working="a"), 0.1, "stop"),
+            ),
+            (
+                "ctrl+c on a page keeps the hidden draft",
+                (ctrl_c, KeyState(page="graph", opened=True, draft=True, working="a"))
+                + (0.0, "stop"),
+            ),
+            (
+                "ctrl+c clears, stops and leaves",
+                (ctrl_c, DRAFT, 0.0, "clear"),
+                (ctrl_c, BUSY, 2.0, "stop"),
+                (ctrl_c, IDLE, 4.0, "arm"),
+                (ctrl_c, IDLE, 5.0, "leave"),
+            ),
+            (
+                "esc and ctrl+c do not count for each other",
+                (ctrl_c, IDLE, 0.0, "arm"),
+                (escape, BUSY, 0.1, "arm"),
+                (ctrl_c, IDLE, 0.2, "arm"),
+            ),
+            ("nothing to stop", (escape, IDLE, 0.0, "rest")),
+        )
+    ],
+)
+def test_what_each_press_does(presses):
     arm = Arm()
-    assert escape(BUSY, arm, 10.0) == "arm"
-    assert arm.text(10.1) == "esc again stops coder"
-    assert escape(BUSY, arm, 11.0) == "stop"
-    assert arm.text(11.0) == ""
-    assert escape(BUSY, arm, 11.1) == "arm", "a third starts again"
+    assert [press(state, arm, at) for press, state, at, _ in presses] == [
+        done for *_, done in presses
+    ]
 
 
-def test_the_wait_ends_by_time_by_a_key_and_by_another_creature():
+def test_the_first_press_says_what_the_second_does_until_another_key():
     arm = Arm()
     escape(BUSY, arm, 0.0)
-    assert arm.text(SECONDS) == ""
-    assert escape(BUSY, arm, SECONDS) == "arm"
+    assert arm.text(0.1) == "esc again stops coder" and arm.text(SECONDS) == ""
     assert arm.clear() and not arm.clear()
-    assert escape(BUSY, arm, SECONDS + 0.1) == "arm"
-    assert escape(KeyState(working="lead"), arm, SECONDS + 0.2) == "arm"
-
-
-@pytest.mark.parametrize("page", ["graph", "work", "debug", "settings"])
-def test_esc_on_a_page_never_stops(page):
-    arm, state = Arm(), KeyState(page=page, opened=True, working="coder")
-    assert [escape(state, arm, t / 10) for t in range(5)] == ["back"] * 5
-
-
-def test_two_esc_with_a_draft_clear_it_and_do_not_stop():
-    arm = Arm()
-    assert escape(KeyState(working="coder", draft=True), arm, 0.0) == "clear"
-    assert escape(BUSY, arm, 0.1) == "arm"
-
-
-def test_a_step_back_in_between_disarms():
-    arm = Arm()
-    escape(BUSY, arm, 0.0)
-    assert escape(KeyState(working="coder", editing=True), arm, 0.1) == "cancel_edit"
     assert escape(BUSY, arm, 0.2) == "arm"
-
-
-def test_the_palette_closes_before_anything_else():
-    for state in (
-        KeyState(picking=True, covered=True, working="coder"),
-        KeyState(picking=True, draft=True, working="coder"),
-        KeyState(picking=True, covered=True, page="graph", opened=True),
-    ):
-        assert escape(state, Arm(), 0.0) == "close", state
-    # ctrl+c still stops at once; idle it closes the list instead of leaving
-    busy = KeyState(picking=True, covered=True, working="coder")
-    assert ctrl_c(busy, Arm(), 0.0) == "stop"
-    assert ctrl_c(KeyState(picking=True, covered=True), Arm(), 0.0) == "close"
-
-
-def test_esc_leaves_a_block_before_anything_else():
-    arm = Arm()
-    for state in (
-        KeyState(block="slider", working="coder"),
-        KeyState(block="text", working="coder", draft=True, editing=True),
-    ):
-        assert escape(state, arm, 0.0) == "out"
-        assert escape(KeyState(working="coder"), arm, 0.1) == "arm", "the first one"
-        arm.clear()
-
-
-def test_ctrl_c_in_a_block_stops_and_keeps_the_draft():
-    state = KeyState(block="text", draft=True, working="coder")
-    assert ctrl_c(state, Arm(), 0.0) == "stop"
-    assert ctrl_c(KeyState(block="text", draft=True), Arm(), 0.0) == "arm"
-
-
-def test_idle_esc_does_nothing_and_a_channel_has_nothing_to_stop():
-    assert escape(KeyState(), Arm(), 0.0) == "rest"
-
-
-def test_ctrl_c_clears_stops_and_leaves():
-    arm = Arm()
-    draft = KeyState(working="coder", draft=True)
-    assert ctrl_c(draft, arm, 0.0) == "clear"
-    assert ctrl_c(BUSY, arm, 2.0) == "stop"
-    assert ctrl_c(KeyState(), arm, 4.0) == "arm"
+    ctrl_c(IDLE, arm, 4.0)
     assert arm.text(4.1) == "ctrl+c again leaves"
-    assert ctrl_c(KeyState(), arm, 5.0) == "leave"
-
-
-def test_ctrl_c_on_a_page_stops_and_keeps_the_hidden_draft():
-    state = KeyState(page="graph", opened=True, draft=True, working="coder")
-    assert ctrl_c(state, Arm(), 0.0) == "stop"
-
-
-def test_esc_and_ctrl_c_do_not_count_for_each_other():
-    arm = Arm()
-    assert ctrl_c(KeyState(), arm, 0.0) == "arm"
-    assert escape(BUSY, arm, 0.1) == "arm"
-    assert ctrl_c(KeyState(), arm, 0.2) == "arm"
 
 
 def test_three_ctrl_c_in_a_row_always_leave():

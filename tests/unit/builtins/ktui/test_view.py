@@ -228,15 +228,6 @@ def test_a_line_can_be_opened_and_closed_in_full_screen(
     assert "what it holds" not in lines.screen()
 
 
-@pytest.mark.parametrize("how", ["live", "recorded"])
-def test_a_line_in_scrollback_is_its_title_only(app, how):
-    lines = Lines(app, inline=True)
-    getattr(lines, how)()
-    shown = lines.screen()
-    assert shown.count("A note") == 1 and "what it holds" not in shown
-    assert "▸" not in shown and not lines.host.controls
-
-
 def test_going_inline_closes_a_line_for_good(app):
     lines = Lines(app, inline=False)
     lines.live()

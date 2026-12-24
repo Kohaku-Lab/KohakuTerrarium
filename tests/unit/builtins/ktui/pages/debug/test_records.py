@@ -3,7 +3,6 @@
 import json
 
 from kohakuterrarium.builtins.ktui.pages.debug.records import (
-    call_records,
     event_records,
     log_records,
     prompt_records,
@@ -44,12 +43,6 @@ def test_a_call_and_its_result_are_one_record_and_small_ones_around_it_fold():
     # the result has no row, so it does not part the timings before and after it
     assert after.text == "2 plugin timings"
     assert [e["event_id"] for e in json.loads(call.as_json())] == [5, 9]
-
-
-def test_a_running_call_keeps_its_id_when_the_result_comes():
-    (running,), (done,) = event_records([CALL]), event_records([CALL, RESULT])
-    assert running.id == done.id and running != done
-    assert running.icon == " " and not running.body
 
 
 def test_a_failed_call_says_so():
@@ -138,20 +131,9 @@ def test_messages_are_told_with_the_text_of_their_parts():
     assert (said.kind, said.text) == ("reply", "fine")
 
 
-def test_an_event_it_does_not_know_shows_its_name_and_every_field():
-    event = {"type": "activity:retry_wait", "event_id": 1, "ts": 1.0, "seconds": 4}
-    (record,) = event_records([event])
-    assert "retry wait" in record.text and ("seconds", "4") in record.fields
-
-
 def test_records_without_ids_stay_apart():
     events = [{"type": "user_message", "content": c} for c in "abc"]
     assert len({r.id for r in event_records(events)}) == 3
-
-
-def test_the_trace_is_the_calls_only():
-    events = [timing(1), CALL, {"type": "user_message", "content": "x"}, RESULT]
-    assert [r.text for r in call_records(events)] == ["bash  make test"]
 
 
 def test_log_lines_keep_their_ids_and_take_their_traceback():

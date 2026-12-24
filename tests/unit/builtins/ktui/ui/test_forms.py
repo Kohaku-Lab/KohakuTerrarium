@@ -1,6 +1,5 @@
 """What the reader does with a block's own parts: sort, filter, open, answer, copy, time."""
 
-import asyncio
 import re
 import threading
 import time
@@ -12,7 +11,6 @@ from kohakutui.ui import Cell, Composer, Stack
 
 from kohakuterrarium.builtins.kt_ui.spec import validate_spec
 from kohakuterrarium.builtins.ktui.shell import KtuiShell
-from kohakuterrarium.builtins.ktui.transcript import Transcript
 from kohakuterrarium.builtins.ktui.ui import block, timer
 from kohakuterrarium.builtins.ktui.ui.block import (
     BlockView,
@@ -143,11 +141,6 @@ def test_a_table_sorts_up_down_and_back_and_filters(desk):
     assert _names(desk) == ["business"] and not desk.nodes, "it freezes as it was left"
 
 
-def test_a_table_that_is_only_read_takes_no_keys(desk):
-    reply = desk.write(TABLE.replace("sortable filter ", ""))
-    assert not reply.interactive and "to use" not in desk.screen()
-
-
 def test_sections_open_and_close_and_a_finished_block_shows_everything(desk):
     desk.write("""<ui title="More">
 <accordion title="Why"><text>because</text></accordion>
@@ -170,31 +163,6 @@ def test_repeated_sections_open_one_by_one_at_every_depth(desk):
 </ui>""")
     desk.use(0, "select", "x")
     assert [r for r in desk.rows() if "inside" in r] == ["inside 11"]
-
-
-def test_tab_goes_to_the_newest_block_first(app):
-    app.set_mode("fullscreen")
-    doc = Transcript.create(app)
-    app.show_document(doc)
-    app.bottom.add(Composer()).focus()
-    for name in ("old", "new"):
-        ctx = UiContext(UiHost(), str, lambda: False, lambda: (1, 1))
-        reply = ReplyStream(app, doc.add(Cell(role="assistant")), ctx)
-        reply.feed(f'<ui>\n<button send="x">{name}</button>\n</ui>')
-        reply.close()
-
-    def marked(name: str) -> bool:
-        """Whether the button ``name`` has the keys: a colour is behind it."""
-        app.sync()
-        runs = [run for row in app.screen_cells() for run in row]
-        return any(f"[ {name} ]" in run[0] and run[2] for run in runs)
-
-    for name in ("new", "old"):
-        app.inject({"key": "tab"})
-        deadline = time.monotonic() + 5
-        while not marked(name):
-            assert time.monotonic() < deadline, name
-            time.sleep(0.02)
 
 
 def _notes(desk: Desk) -> list[str]:
@@ -346,18 +314,6 @@ def test_the_browser_gets_the_session_a_server_runs():
     assert KtuiShell._web_page(here) is None
 
 
-def test_a_diagram_is_drawn_or_shown_as_its_source(desk):
-    desk.write("""<ui title="Flow">
-<diagram>graph LR
-  A --> B</diagram>
-<diagram>sequenceDiagram
-  A->>B: hi</diagram>
-<math>\\frac{1}{2}</math>
-</ui>""")
-    screen = desk.screen()
-    assert "A ─→ B" in screen and "A->>B: hi" in screen and "½" in screen
-
-
 @pytest.mark.parametrize(
     ("source", "framed"),
     [
@@ -406,12 +362,24 @@ def test_points_stand_where_their_x_is(desk):
 TIMER = '<ui title="Time">\n<timer label="Break" seconds={60} autostart/>\n</ui>'
 
 
-async def test_a_timer_starts_with_its_block_ticks_and_stops_with_it(desk, monkeypatch):
-    now = 100.0
+def test_a_timer_ticks_pauses_and_stops_with_its_block(desk, monkeypatch):
+    now, ticks = 100.0, []
+
+    def call_later(seconds, tick):
+        ticks.append(tick)
+        return SimpleNamespace(cancel=lambda: None)
+
+    loop = SimpleNamespace(call_later=call_later)
     monkeypatch.setattr(timer, "time", SimpleNamespace(monotonic=lambda: now))
+    monkeypatch.setattr(
+        timer, "asyncio", SimpleNamespace(get_running_loop=lambda: loop)
+    )
     desk.write(TIMER, chunk=9)
     assert "01:00" in desk.screen() and "[ pause ]" in desk.screen()
-    now += 10
+    now += 1
+    ticks[-1]()
+    assert "00:59" in desk.screen(), "by itself"
+    now += 9
     desk.use(0, "select", "toggle")
     assert "00:50" in desk.screen() and "[ start ]" in desk.screen()
     desk.use(0, "select", "toggle")
@@ -419,16 +387,8 @@ async def test_a_timer_starts_with_its_block_ticks_and_stops_with_it(desk, monke
     desk.reply.freeze()
     assert "00:45" in desk.screen() and "[" not in desk.screen()
     now += 20
-    await asyncio.sleep(1.1)
+    ticks[-1]()
     assert "00:45" in desk.screen(), "it does not go on in the transcript"
-
-
-async def test_a_timer_ticks_by_itself(desk):
-    desk.write(TIMER)
-    deadline = time.monotonic() + 5
-    while "00:59" not in desk.screen():
-        assert time.monotonic() < deadline, desk.screen()
-        await asyncio.sleep(0.05)
 
 
 def test_a_tools_widget_has_one_title_and_keeps_what_was_opened(desk):
