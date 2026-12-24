@@ -8,6 +8,7 @@ from typing import Any
 
 from kohakuterrarium.errors import InvalidRequestError, NotFoundError
 from kohakuterrarium.modules.output.widgets.service import WidgetMessage
+from kohakuterrarium.session.pearls.begun import write_out
 from kohakuterrarium.session.pearls.deletion import delete_saved_pearl, deletion_made
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.resume.target import SUCCESSOR_KEY, noted_file
@@ -87,7 +88,11 @@ async def change_pearl(
                 )
             case "state":
                 widgets = running.agent.output_router.widgets
-                return {"status": widgets.submit_state(pearl_id, what["state"])}
+                status = widgets.submit_state(pearl_id, what["state"])
+                if status == "accepted":
+                    await asyncio.wait([widgets.sending_state])
+                    await store.run(write_out, store)
+                return {"status": status}
             case "message":
                 widgets = running.agent.output_router.widgets
                 message = WidgetMessage(widget_id=pearl_id, **what)

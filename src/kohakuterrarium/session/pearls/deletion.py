@@ -8,6 +8,7 @@ from kohakuterrarium.core.slips.model import SLIP_EVENT
 from kohakuterrarium.core.slips.saved import leave_slip, saved_rows
 from kohakuterrarium.errors import NotFoundError
 from kohakuterrarium.session.machines import HIDDEN_PEARLS
+from kohakuterrarium.session.pearls.begun import write_out
 from kohakuterrarium.session.pearls.read import (
     deletions,
     ever_deleted,
@@ -95,6 +96,7 @@ def delete_saved_pearl(
     """
     found = deletion_in(store, agent, pearl_id, version_id)
     _record(store, agent, found.record, recorded=found.recorded)
+    write_out(store)
     delete_files(store, found.files)
 
 

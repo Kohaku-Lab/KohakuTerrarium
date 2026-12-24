@@ -31,7 +31,7 @@ from kohakuterrarium.terrarium.creature.naming import (
     saved_first_name,
     show_name,
 )
-from kohakuterrarium.terrarium.creature.pearls import delete_hidden_pearls
+from kohakuterrarium.terrarium.creature.pearls import catch_up_pearls
 from kohakuterrarium.terrarium.resume.not_restored import tell_not_restored
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.progress import reporter
@@ -292,7 +292,7 @@ async def _resume_reserved_manifest(
             setter(True)
         store.update_status("running")
         store.checkpoint()
-        await delete_hidden_pearls(created, store)
+        await catch_up_pearls(created, store)
         for creature in created:
             release_turns = getattr(creature.agent, "release_turns", None)
             if release_turns is not None:

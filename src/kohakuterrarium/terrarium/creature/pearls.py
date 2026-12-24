@@ -2,7 +2,8 @@
 
 import asyncio
 import hashlib
-from collections.abc import Iterable
+from collections.abc import AsyncIterator, Iterable
+from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
 
@@ -14,6 +15,12 @@ from kohakuterrarium.builtins.tools.canvas.page import (
 from kohakuterrarium.builtins.tools.canvas.picture import load_picture
 from kohakuterrarium.core.conversation.continuation import selected_branch_view
 from kohakuterrarium.errors import InvalidRequestError, NotFoundError
+from kohakuterrarium.session.pearls.begun import (
+    begin_change,
+    end_change,
+    untold_changes,
+    write_out,
+)
 from kohakuterrarium.session.pearls.book import KeptVersion, PearlBook, pearl_book
 from kohakuterrarium.session.pearls.deletion import (
     delete_files,
@@ -87,7 +94,7 @@ async def restore_pearl(
     A page also becomes the document of the running widget.
     """
     book, key = _own_book(creature), record_key(creature)
-    async with book.lock:
+    async with _changing(book, store):
         newest = await book.version(pearl_id)
         made = await store.run(
             restored_version, store, key, newest, pearl_id, version_id
@@ -112,7 +119,7 @@ async def save_pearl(
     nothing is saved and :class:`ConflictError` is raised.
     """
     book = _own_book(creature)
-    async with book.lock:
+    async with _changing(book, store):
         newest = await book.version(pearl_id)
         made = await store.run(
             changed_version, store, book.creature, newest, based_on, content, title
@@ -130,12 +137,30 @@ async def _add_own(
     made: OwnVersion,
 ) -> None:
     """Record the user's version, show it where the pearl is open, tell the creature."""
-    record = made.record
-    if record["kind"] == "page":
-        await _show_page(agent, store, record["pearl_id"], record, made.content)
+    record, name = made.record, book.creature
+    pearl_id = record["pearl_id"]
+    await store.run(begin_change, store, name, newest, record)
     kept = await book.add(record, made.content)
+    await store.run(write_out, store)
+    if record["kind"] == "page":
+        await _show_page(agent, store, pearl_id, record, made.content)
     if newest is not None:
         await tell_change(agent, book, newest, kept)
+        await store.run(end_change, store, name, pearl_id)
+
+
+@asynccontextmanager
+async def _changing(book: PearlBook, store: Any) -> AsyncIterator[None]:
+    """Hold ``book`` for a change by the user, over once the session's file has it.
+
+    So it is for a change that was made before: whoever asks again is told of the
+    newer version only when that is in the file.
+    """
+    async with book.lock:
+        try:
+            yield
+        finally:
+            await store.run(write_out, store)
 
 
 async def delete_pearl(
@@ -152,15 +177,16 @@ async def delete_pearl(
         )
         if not found.recorded:
             await _record_deletion(agent, found.record)
+        await store.run(write_out, store)
         await store.run(delete_files, store, found.files)
     return await creature_pearls(creature, store)
 
 
-async def delete_hidden_pearls(creatures: Iterable[Any], store: Any) -> None:
+async def catch_up_pearls(creatures: Iterable[Any], store: Any) -> None:
     """Delete what was hidden in a copy of a session that goes on from here.
 
     ``creatures`` are the running ones of it; each reads of it with its next message,
-    and of what was deleted before without a word to it.
+    and of what the user deleted or changed before without a word to it.
     """
     agents = {record_key(creature): creature.agent for creature in creatures}
     for row in await store.run(hidden_pearls, store):
@@ -171,6 +197,9 @@ async def delete_hidden_pearls(creatures: Iterable[Any], store: Any) -> None:
     for name, agent in agents.items():
         for record in await store.run(untold_deletions, store, name):
             tell_deletion(agent, record)
+        for before, now in await store.run(untold_changes, store, name):
+            await tell_change(agent, pearl_book(agent), before, now)
+            await store.run(end_change, store, name, now.pearl_id)
     everyone = await store.run(session_agents, store, next(iter(agents), ""))
     await store.run(leave_untold, store, [n for n in everyone if n and n not in agents])
 
@@ -238,7 +267,7 @@ async def make_pearl(
     else:
         raise InvalidRequestError(f"Unknown kind of pearl: {kind}")
     digest, view = hashlib.sha256(raw).hexdigest(), selected_branch_view(agent)
-    async with book.lock:
+    async with _changing(book, store):
         known = await store.run(
             pearl_with_content, store, book.creature, digest, view, kind
         )

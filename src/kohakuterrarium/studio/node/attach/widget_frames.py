@@ -5,11 +5,13 @@ Shared by the local attach (``io.py``) and the worker-side lab adapter, which
 each resolve the addressed creature and pass in a frame-put callable.
 """
 
+import asyncio
 import time
 from collections.abc import Callable, Iterable
 from typing import Any
 
 from kohakuterrarium.modules.output.widgets.service import WidgetMessage
+from kohakuterrarium.session.pearls.begun import write_out
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -19,6 +21,8 @@ CONFIRMS = "confirm"
 WIDGET_CLIENT_FRAMES = frozenset(
     {"client_hello", "widget_msg", "widget_state", "inline_ui_state"}
 )
+# Answers that wait for the session's file.
+_WAITING: set[asyncio.Task] = set()
 
 
 def apply_client_hello(frame: dict, outputs: Iterable[Any]) -> None:
@@ -54,6 +58,25 @@ def _ack(
         )
     except Exception:
         logger.debug("widget_ack dropped", exc_info=True)
+
+
+def _ack_once_written(sending: asyncio.Task, agent: Any, *answer: Any) -> None:
+    """Answer an accepted state when the session's file has it; not at all when it fails."""
+
+    async def wait() -> None:
+        await asyncio.wait([sending])
+        store = getattr(agent, "session_store", None)
+        if store is not None:
+            try:
+                await store.run(write_out, store)
+            except Exception as e:
+                logger.warning("What a widget shows is not written", error=str(e))
+                return
+        _ack(*answer)
+
+    task = asyncio.get_running_loop().create_task(wait())
+    _WAITING.add(task)
+    task.add_done_callback(_WAITING.discard)
 
 
 def handle_widget_msg(
@@ -96,7 +119,7 @@ def handle_widget_state(
     source_name: str,
     put: Callable[[dict], None],
 ) -> None:
-    """Merge one ``widget_state`` frame; ack when it was not accepted or asks for that."""
+    """Merge one ``widget_state`` frame; ack it when it was not accepted or asks for that."""
     event_id = frame.get("event_id")
     if not isinstance(event_id, str) or not event_id:
         return
@@ -117,8 +140,11 @@ def handle_widget_state(
     except Exception as e:
         logger.warning("widget state failed", error=str(e), exc_info=True)
         status = "unknown"
-    if status != "accepted" or frame.get(CONFIRMS):
-        _ack(put, frame, event_id, "state", status, source_name)
+    answer = put, frame, event_id, "state", status, source_name
+    if status != "accepted":
+        _ack(*answer)
+    elif frame.get(CONFIRMS):
+        _ack_once_written(service.sending_state, agent, *answer)
 
 
 def handle_inline_ui_state(
@@ -142,9 +168,12 @@ def handle_inline_ui_state(
         except Exception as e:
             logger.warning("inline ui state failed", error=str(e), exc_info=True)
             status = "unknown"
-    if status != "accepted" or frame.get(CONFIRMS):
-        about = f"{turn}:{branch}:{block}"
-        _ack(put, frame, about, "inline_ui_state", status, source_name)
+    about = f"{turn}:{branch}:{block}"
+    answer = put, frame, about, "inline_ui_state", status, source_name
+    if status != "accepted":
+        _ack(*answer)
+    elif frame.get(CONFIRMS):
+        _ack_once_written(service.sending_state, agent, *answer)
 
 
 def handle_widget_frame(

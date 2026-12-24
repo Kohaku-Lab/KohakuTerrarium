@@ -24,6 +24,7 @@ HOOK_TIMING = "plugin_hook_timing"
 # Events that are on disk when ``append_event`` returns.
 WRITTEN_AT_ONCE = frozenset(
     {"user_message", "tool_result", "processing_end", "processing_error"}
+    | {"widget_state", "inline_ui_state"}
 )
 
 
