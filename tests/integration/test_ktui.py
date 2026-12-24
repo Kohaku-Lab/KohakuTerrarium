@@ -1031,7 +1031,8 @@ class _Lines:
             one.kill()
 
         left = await self.left_by("stay")
-        assert self.runs() == ["!"] and "esc esc" in screen()
+        await _until(lambda: "esc esc" in screen(), "how to stop it")
+        assert self.runs() == ["!"]
         app.inject({"key": "esc"})
         await _until(lambda: "esc again" in _key_line(app), "the first press")
         assert self.runs() == ["!"]
