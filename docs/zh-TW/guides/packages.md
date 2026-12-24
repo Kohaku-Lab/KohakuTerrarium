@@ -116,8 +116,7 @@ my-pack/
   terrariums/research_team/terrarium.yaml
   prompts/house-rules.md
   skills/repo-surgery/SKILL.md
-  my_pack/                     # installable python package
-    __init__.py
+  my_pack/                     # 你的 Python 程式碼；KT 從這裡匯入，不用 pip 安裝
     tools/my_tool.py
     plugins/my_guard.py
     io/mail.py
@@ -127,6 +126,24 @@ my-pack/
 ```
 
 Python 模組用點分路徑解析 (`my_pack.tools.my_tool:MyTool`)。設定檔用 `@my-pack/creatures/researcher` 解析。
+
+這個套件或別的套件裡的生物，用 `name` 加上 `type: package` 使用 manifest 列出的東西：
+
+```yaml
+# creatures/researcher/config.yaml
+tools:
+  - name: my_tool
+    type: package
+plugins:
+  - name: my_guard
+    type: package
+    options:
+      limit: 5
+```
+
+改了之後：設定檔從下一個使用那隻生物的工作階段生效。Python 程式碼和 `kohaku.yaml` 從 KT 的程序下次啟動時生效：`kt run` 就是下一次指令；伺服器用 `kt serve restart`；生物有自己的程序時，也可以用設定 → **生物執行** → **重新啟動生物**。
+
+[第一個套件](../tutorials/first-package.md)會帶你完整走一遍。
 
 `python_dependencies` (加上 `requirements.txt`，若存在的話) 由
 `kt install` 透過 `sys.executable -m pip` 安裝，也就是裝進

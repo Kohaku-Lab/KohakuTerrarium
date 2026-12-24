@@ -79,6 +79,7 @@ class Keeper:
 
     def start(self, after: asyncio.Task | None = None) -> None:
         """Bring everyone in, once ``after`` has restored the sessions."""
+        self._has_looked = False
         self._task = asyncio.create_task(self._keep(after), name=type(self).__name__)
 
     def has_any(self) -> bool:

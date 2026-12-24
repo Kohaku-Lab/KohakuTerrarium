@@ -406,15 +406,16 @@ class HostPathMiddleware:
             or not scope.get("path", "").startswith(("/api/", "/ws/"))
             # Checked with the rights of the account behind the invitation or key.
             or scope["path"] in LINK_PATHS
-            or not get_auth_config(HTTPConnection(scope)).multi_user_enabled
         ):
             await self._app(scope, receive, send)
             return
         conn = HTTPConnection(scope)
-        paths = await run_in_threadpool(self._paths_of, conn)
-        user = scope[USER_SCOPE_KEY]
-        if scope["type"] == "websocket" and user is not None:
-            with open_sockets(conn.app).of(user.id) as socket:
+        paths, user = HostPaths(everything=True), None
+        if get_auth_config(conn).multi_user_enabled:
+            paths = await run_in_threadpool(self._paths_of, conn)
+            user = scope[USER_SCOPE_KEY]
+        if scope["type"] == "websocket":
+            with open_sockets(conn.app).of(user.id if user else None) as socket:
                 await self._checked(conn, paths, *socket.wrap(receive, send))
             return
         await self._checked(conn, paths, receive, send)

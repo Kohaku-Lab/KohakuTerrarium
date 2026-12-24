@@ -79,6 +79,8 @@ export default {
     "chat.fileNote.folderGone":
       "The working folder {folder} is not there. What this creature does with files or commands fails until it is back or another is chosen.",
     "chat.fileNote.mcpMissing": "This creature works without the MCP server “{server}”.",
+    "chat.fileNote.pluginFailed":
+      "The plugin “{plugin}” failed in {hook}, so it did nothing there.",
     "chat.row.notCompacted": "Not compacted",
     "chat.fileNote.unreadable": "Part of this session could not be read:",
     "chat.fileNote.entries": ({ count }) =>
@@ -185,6 +187,7 @@ export default {
     "chat.fileNote.folderGone":
       "工作資料夾 {folder} 不在了。在它回來或換一個之前，這個生物的檔案操作和指令都會失敗。",
     "chat.fileNote.mcpMissing": "這個生物現在沒有 MCP 伺服器「{server}」可用。",
+    "chat.fileNote.pluginFailed": "外掛「{plugin}」在 {hook} 出錯，所以沒有起作用。",
     "chat.row.notCompacted": "沒有壓縮",
     "chat.fileNote.unreadable": "這個工作階段有一部分無法讀取：",
     "chat.fileNote.entries": "{count} 筆歷史紀錄",
@@ -287,6 +290,7 @@ export default {
     "chat.fileNote.folderGone":
       "工作文件夹 {folder} 不在了。在它回来或换一个之前，这个生物的文件操作和命令都会失败。",
     "chat.fileNote.mcpMissing": "这个生物现在没有 MCP 服务器“{server}”可用。",
+    "chat.fileNote.pluginFailed": "插件“{plugin}”在 {hook} 出错，所以没有起作用。",
     "chat.row.notCompacted": "没有压缩",
     "chat.fileNote.unreadable": "这个会话有一部分无法读取：",
     "chat.fileNote.entries": "{count} 条历史记录",
@@ -395,6 +399,8 @@ export default {
     "chat.fileNote.folderGone":
       "作業フォルダー {folder} がありません。戻るか別のフォルダーを選ぶまで、このクリーチャーのファイル操作やコマンドは失敗します。",
     "chat.fileNote.mcpMissing": "このクリーチャーは MCP サーバー「{server}」なしで動いています。",
+    "chat.fileNote.pluginFailed":
+      "プラグイン「{plugin}」は {hook} で失敗し、そこでは何もしませんでした。",
     "chat.row.notCompacted": "圧縮できませんでした",
     "chat.fileNote.unreadable": "このセッションの一部を読み取れませんでした：",
     "chat.fileNote.entries": "履歴 {count} 件",
@@ -504,6 +510,8 @@ export default {
     "chat.fileNote.folderGone":
       "작업 폴더 {folder}이(가) 없습니다. 돌아오거나 다른 폴더를 고를 때까지 이 크리처의 파일 작업과 명령은 실패합니다.",
     "chat.fileNote.mcpMissing": "이 크리처는 MCP 서버 ‘{server}’ 없이 작동합니다.",
+    "chat.fileNote.pluginFailed":
+      "플러그인 ‘{plugin}’이(가) {hook}에서 실패해 그곳에서 아무 일도 하지 않았습니다.",
     "chat.row.notCompacted": "압축하지 못함",
     "chat.fileNote.unreadable": "이 세션의 일부를 읽을 수 없습니다:",
     "chat.fileNote.entries": "기록 {count}개",
@@ -616,6 +624,8 @@ export default {
     "chat.fileNote.folderGone":
       "Der Arbeitsordner {folder} ist nicht da. Bis er zurück ist oder ein anderer gewählt wird, schlägt fehl, was diese Kreatur mit Dateien oder Befehlen tut.",
     "chat.fileNote.mcpMissing": "Diese Kreatur arbeitet ohne den MCP-Server „{server}“.",
+    "chat.fileNote.pluginFailed":
+      "Das Plugin „{plugin}“ ist in {hook} gescheitert und hat dort nichts getan.",
     "chat.row.notCompacted": "Nicht verdichtet",
     "chat.fileNote.unreadable": "Ein Teil dieser Sitzung war nicht lesbar:",
     "chat.fileNote.entries": ({ count }) =>

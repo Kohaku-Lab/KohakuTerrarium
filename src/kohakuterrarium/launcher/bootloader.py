@@ -176,7 +176,8 @@ def _prepare(
         return PrepareResult(exit_code=_run_splash_demo(log), done=True)
 
     # Legacy cleanup is idempotent and must precede settings-driven setup.
-    _migration.wipe_legacy_venv()
+    if (wiped := _migration.wipe_legacy_venv()) is not None:
+        log.info("launcher: removed the environment of an older KT at %s", wiped)
 
     cfg = _settings.load()
 

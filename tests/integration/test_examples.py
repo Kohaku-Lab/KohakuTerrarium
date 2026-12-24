@@ -9,12 +9,14 @@ import runpy
 import shutil
 import sys
 import textwrap
+import time
 import types
 from importlib.util import find_spec
 from pathlib import Path
 
 import pytest
 import yaml
+from fastapi.testclient import TestClient
 
 from kohakuterrarium import Agent, validate
 from kohakuterrarium.bootstrap.plugins import init_plugins
@@ -33,6 +35,8 @@ RECIPES = sorted(path.parent for path in EXAMPLES.rglob("terrarium.yaml"))
 SCRIPTS = sorted((EXAMPLES / "code").glob("*.py"))
 # It runs only as a bot of Discord.
 BOT = "discord_adventure_bot"
+# It serves until it is stopped.
+SERVICE = "team_web_service"
 
 # The creatures kt-biome ships; a base_config naming any other one is an error.
 BIOME_CREATURES = ("general", "researcher", "swe")
@@ -274,13 +278,43 @@ def _run(script: Path, answers, tmp_path, monkeypatch) -> None:
     runpy.run_path(str(script), run_name="__main__")
 
 
-@pytest.mark.parametrize("name", sorted({path.stem for path in SCRIPTS} - {BOT}))
+@pytest.mark.parametrize(
+    "name", sorted({path.stem for path in SCRIPTS} - {BOT, SERVICE})
+)
 def test_a_script_does_what_it_is_for(name, tmp_path, monkeypatch, capsys):
     copy = Path(shutil.copy(EXAMPLES / "code" / f"{name}.py", tmp_path))
     (tmp_path / "submissions" / "first").mkdir(parents=True)
     answers, printed = RUNS[name]
     _run(copy, answers, tmp_path, monkeypatch)
     assert printed in capsys.readouterr().out
+
+
+def test_the_web_service_has_a_team_for_each_open_page(monkeypatch):
+    """The page hears the member it wrote to and the one that reads after it."""
+    install_llm_seam(
+        monkeypatch, lambda: _model(("a fern", "Water it."), "Good for the fern.")
+    )
+    script = EXAMPLES / "code" / f"{SERVICE}.py"
+    app = runpy.run_path(str(script), run_name=SERVICE)["app"]
+    with TestClient(app) as client:
+        assert "WebSocket" in client.get("/").text
+        engine = app.state.engine
+        for _ in range(2):
+            with client.websocket_connect("/team") as page:
+                page.send_text("I bought a fern.")
+                said = []
+                while sum(part["kind"] == "text" for part in said) < 2:
+                    said.append(page.receive_json())
+                assert [
+                    (part["who"], part["text"])
+                    for part in said
+                    if part["kind"] == "text"
+                ] == [("clerk", "Water it."), ("checker", "Good for the fern.")]
+                page.close()
+                deadline = time.monotonic() + 20
+                while engine.list_creatures() and time.monotonic() < deadline:
+                    time.sleep(0.02)
+                assert engine.list_creatures() == []
 
 
 def test_the_novel_terrarium_writes_its_book(tmp_path, monkeypatch, capsys):
