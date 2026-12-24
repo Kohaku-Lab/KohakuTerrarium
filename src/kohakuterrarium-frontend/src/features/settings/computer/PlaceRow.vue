@@ -3,7 +3,7 @@
     <template v-if="isSeat" #detail><SeatPart :place="place" :busy="busy" @control="(name, value) => $emit('control', name, value)" /></template>
     <el-popconfirm v-if="(place.status === 'ready' && place.installs) || place.reason === 'seat_closed'" :title="clearing" width="280" @confirm="$emit('clear')">
       <template #reference>
-        <KButton size="sm" variant="ghost" :disabled="busy" data-action="clear">{{ t(isSeat ? "computer.seat.off" : "computer.clear") }}</KButton>
+        <KButton size="sm" variant="ghost" class="tight:-ml-2 tight:[@media(pointer:coarse)]:!-ml-4" :disabled="busy" data-action="clear">{{ t(isSeat ? "computer.seat.off" : "computer.clear") }}</KButton>
       </template>
     </el-popconfirm>
     <KButton v-if="place.status === 'can_set_up'" size="sm" variant="primary" :disabled="busy" data-action="set-up" :data-control="isSeat ? 'seat.open' : undefined" @click="$emit('set-up')">{{ t(isSeat ? "computer.seat.open" : "computer.setUp") }}</KButton>

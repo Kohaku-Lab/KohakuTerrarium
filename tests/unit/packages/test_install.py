@@ -57,6 +57,22 @@ class TestInstallFromLocalCopy:
         assert name == "renamed"
         assert (pkg_dir / "renamed").is_dir()
 
+    @pytest.mark.parametrize("name", ["..", ".", "../other", "a/../.."])
+    def test_a_manifest_cannot_name_a_folder_outside(
+        self, pkg_dir, tmp_path, no_deps, name
+    ):
+        """Installing replaces the folder of that name: here the user's own files."""
+        src = _source_pkg(tmp_path / "from")
+        (src / "kohaku.yaml").write_text(f"name: {name}\n")
+        (pkg_dir / "a").mkdir(parents=True)
+        (tmp_path / "other").mkdir()
+        (tmp_path / "other" / "keys").write_text("mine")
+        for editable in (False, True):
+            with pytest.raises(PackageError):
+                install_package(str(src), editable=editable)
+        assert (tmp_path / "other" / "keys").read_text() == "mine"
+        assert sorted(path.name for path in pkg_dir.iterdir()) == ["a"]
+
     def test_reinstall_replaces_existing_copy(self, pkg_dir, tmp_path, no_deps):
         src = _source_pkg(tmp_path)
         install_package(str(src), editable=False)

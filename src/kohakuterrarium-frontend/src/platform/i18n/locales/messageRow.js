@@ -74,6 +74,10 @@ export default {
       `${service} refused ${count === 1 ? "a picture" : `${count} pictures`}, so the creature goes on without ${count === 1 ? "it" : "them"}.`,
     "chat.fileNote.pictureLeftOutBy": ({ service, count, agent }) =>
       `${service} refused ${count === 1 ? "a picture" : `${count} pictures`}, so the sub-agent ${agent} goes on without ${count === 1 ? "it" : "them"}.`,
+    "chat.fileNote.pictureLeftOutSide": ({ service, count }) =>
+      `${service} refused ${count === 1 ? "a picture" : `${count} pictures`}, so the side question goes on without ${count === 1 ? "it" : "them"}.`,
+    "chat.fileNote.folderGone":
+      "The working folder {folder} is not there. What this creature does with files or commands fails until it is back or another is chosen.",
     "chat.fileNote.mcpMissing": "This creature works without the MCP server “{server}”.",
     "chat.fileNote.pluginFailed":
       "The plugin “{plugin}” failed in {hook}, so it did nothing there.",
@@ -178,6 +182,10 @@ export default {
     "chat.fileNote.pictureLeftOut": "{service} 拒絕了 {count} 張圖片，所以生物略過繼續做下去。",
     "chat.fileNote.pictureLeftOutBy":
       "{service} 拒絕了 {count} 張圖片，所以子代理 {agent} 略過繼續做下去。",
+    "chat.fileNote.pictureLeftOutSide":
+      "{service} 拒絕了 {count} 張圖片，所以「順便問一下」略過繼續做下去。",
+    "chat.fileNote.folderGone":
+      "工作資料夾 {folder} 不在了。在它回來或換一個之前，這個生物的檔案操作和指令都會失敗。",
     "chat.fileNote.mcpMissing": "這個生物現在沒有 MCP 伺服器「{server}」可用。",
     "chat.fileNote.pluginFailed": "外掛「{plugin}」在 {hook} 出錯，所以沒有起作用。",
     "chat.row.notCompacted": "沒有壓縮",
@@ -277,6 +285,10 @@ export default {
     "chat.fileNote.pictureLeftOut": "{service} 拒绝了 {count} 张图片，所以生物跳过继续做下去。",
     "chat.fileNote.pictureLeftOutBy":
       "{service} 拒绝了 {count} 张图片，所以子代理 {agent} 跳过继续做下去。",
+    "chat.fileNote.pictureLeftOutSide":
+      "{service} 拒绝了 {count} 张图片，所以“顺便问一下”跳过继续做下去。",
+    "chat.fileNote.folderGone":
+      "工作文件夹 {folder} 不在了。在它回来或换一个之前，这个生物的文件操作和命令都会失败。",
     "chat.fileNote.mcpMissing": "这个生物现在没有 MCP 服务器“{server}”可用。",
     "chat.fileNote.pluginFailed": "插件“{plugin}”在 {hook} 出错，所以没有起作用。",
     "chat.row.notCompacted": "没有压缩",
@@ -382,6 +394,10 @@ export default {
       "{service} が画像 {count} 枚を拒否したため、クリーチャーはそれなしで続けます。",
     "chat.fileNote.pictureLeftOutBy":
       "{service} が画像 {count} 枚を拒否したため、サブエージェント {agent} はそれなしで続けます。",
+    "chat.fileNote.pictureLeftOutSide":
+      "{service} が画像 {count} 枚を拒否したため、「ちなみに」の質問はそれなしで続けます。",
+    "chat.fileNote.folderGone":
+      "作業フォルダー {folder} がありません。戻るか別のフォルダーを選ぶまで、このクリーチャーのファイル操作やコマンドは失敗します。",
     "chat.fileNote.mcpMissing": "このクリーチャーは MCP サーバー「{server}」なしで動いています。",
     "chat.fileNote.pluginFailed":
       "プラグイン「{plugin}」は {hook} で失敗し、そこでは何もしませんでした。",
@@ -489,6 +505,10 @@ export default {
       "{service}에서 사진 {count}장을 거부해 크리처가 그것 없이 계속합니다.",
     "chat.fileNote.pictureLeftOutBy":
       "{service}에서 사진 {count}장을 거부해 서브 에이전트 {agent}이(가) 그것 없이 계속합니다.",
+    "chat.fileNote.pictureLeftOutSide":
+      "{service}에서 사진 {count}장을 거부해 곁가지 질문이 그것 없이 계속합니다.",
+    "chat.fileNote.folderGone":
+      "작업 폴더 {folder}이(가) 없습니다. 돌아오거나 다른 폴더를 고를 때까지 이 크리처의 파일 작업과 명령은 실패합니다.",
     "chat.fileNote.mcpMissing": "이 크리처는 MCP 서버 ‘{server}’ 없이 작동합니다.",
     "chat.fileNote.pluginFailed":
       "플러그인 ‘{plugin}’이(가) {hook}에서 실패해 그곳에서 아무 일도 하지 않았습니다.",
@@ -599,6 +619,10 @@ export default {
       `${service} hat ${count === 1 ? "ein Bild" : `${count} Bilder`} abgelehnt, darum macht die Kreatur ohne ${count === 1 ? "es" : "sie"} weiter.`,
     "chat.fileNote.pictureLeftOutBy": ({ service, count, agent }) =>
       `${service} hat ${count === 1 ? "ein Bild" : `${count} Bilder`} abgelehnt, darum macht der Subagent ${agent} ohne ${count === 1 ? "es" : "sie"} weiter.`,
+    "chat.fileNote.pictureLeftOutSide": ({ service, count }) =>
+      `${service} hat ${count === 1 ? "ein Bild" : `${count} Bilder`} abgelehnt, darum geht die Nebenfrage ohne ${count === 1 ? "es" : "sie"} weiter.`,
+    "chat.fileNote.folderGone":
+      "Der Arbeitsordner {folder} ist nicht da. Bis er zurück ist oder ein anderer gewählt wird, schlägt fehl, was diese Kreatur mit Dateien oder Befehlen tut.",
     "chat.fileNote.mcpMissing": "Diese Kreatur arbeitet ohne den MCP-Server „{server}“.",
     "chat.fileNote.pluginFailed":
       "Das Plugin „{plugin}“ ist in {hook} gescheitert und hat dort nichts getan.",

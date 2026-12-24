@@ -10,6 +10,7 @@ import markdownItCjkFriendly from "markdown-it-cjk-friendly"
 import { applyExternalLinkRule } from "../../../platform/links/externalLinks.js"
 import { highlightCode } from "./codeHighlight.js"
 import { applyFileLinkRule } from "./fileLinks.js"
+import { applyLongCellRule } from "./longCells.js"
 import { applyMentionRule } from "./mentions.js"
 import { cachedMermaid, mermaidFailure, pageTheme } from "./mermaidRender.js"
 import { applySymbolRule } from "./symbols.js"
@@ -161,6 +162,7 @@ function create({ breaks, pinnable, origin, openFile, mentions, symbols, label }
   // CommonMark flanking rules leave unrendered.
   md.use(markdownItCjkFriendly)
   applyTaskListRule(md)
+  applyLongCellRule(md)
 
   if (typeof katexPlugin === "function") {
     md.use(katexPlugin)

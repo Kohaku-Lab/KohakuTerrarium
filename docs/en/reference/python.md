@@ -313,7 +313,8 @@ the package root). The typed observation surface returned / yielded by
     `"stopped"` (a plugin ended the turn; `error` says why) | `"rejected"` (the turn
     never ran: the agent is stopped or paused).
   - `ok: bool`: property, `status == "ok"`.
-  - `text: str`: concatenated assistant text.
+  - `text: str`: all that the creature said, with a paragraph between what comes
+    before and after a tool call. The `TextChunk`s of a stream come as the model writes them.
   - `error: str | None`: failure detail when status != ok.
   - `tool_calls: list[Activity]`: the `tool_start` / `tool_done` / `tool_error` activities.
   - `activities: list[Activity]`: every non-text event of the turn.
@@ -327,7 +328,7 @@ the package root). The typed observation surface returned / yielded by
 - `Activity`: `kind: str`, `detail: str`, `metadata: dict`; a
   non-text event (`tool_start`, `tool_done`, `tool_error`,
   `subagent_start`, `subagent_done`, `processing_start`,
-  `processing_end`, `processing_error`, `session_info`, `ask_user`,
+  `processing_end`, `processing_error`, `session_info`, `ask_text`,
   `assistant_image` with its `url`, `file_note` for what the session has to say
   beside the answer, such as a plugin that failed, ...).
 - `TurnEnded`: `result: TurnResult`; terminal event of a `run_stream`.

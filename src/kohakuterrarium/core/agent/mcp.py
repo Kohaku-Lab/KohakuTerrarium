@@ -20,15 +20,16 @@ from kohakuterrarium.mcp.listing import (
     one_line,
     server_instructions,
 )
-from kohakuterrarium.mcp.refused import said_no
 from kohakuterrarium.session.file_note import (
     FILE_NOTE,
     MCP_MISSING,
     file_note_text,
 )
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.limits import limits_of, under
 from kohakuterrarium.utils.logging import get_logger
 
+said_no = deferred("kohakuterrarium.mcp.refused:said_no")
 logger = get_logger(__name__)
 
 MAX_PROMPT_SERVERS = 20

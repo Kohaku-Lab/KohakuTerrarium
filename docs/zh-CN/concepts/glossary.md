@@ -56,7 +56,7 @@ LLM 可以带参数调用的具名能力。shell 指令、文件编辑、网页�
 
 ## creature_output (事件型别)
 
-框架在每个 `output_wiring` entry 的回合结束时发出的 TriggerEvent 型别。context 带着 `source`、`target`、`with_content`、`source_event_type`、以及每个来源生物独立累加的 `turn_index`；来源没有完成那个回合时，另有一个 `note`。目标生物上注册的插件会透过正常的 `on_event` hook 收到它。
+框架在每个 `output_wiring` entry 的回合结束时发出的 TriggerEvent 型别。context 带着 `source`、`target`、`with_content`、`source_event_type`、以及每个来源生物独立累加的 `turn_index`；来源没有完成那个回合、或一句话也没说时，另有一个 `note`。目标生物上注册的插件会透过正常的 `on_event` hook 收到它。
 
 ## Session / 会话
 

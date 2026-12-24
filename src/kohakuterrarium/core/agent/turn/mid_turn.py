@@ -39,6 +39,7 @@ from kohakuterrarium.core.turn import ReplyCapture
 from kohakuterrarium.core.viewing import note_viewing
 from kohakuterrarium.core.ways import note_ways
 from kohakuterrarium.llm.message import content_parts_to_dicts, join_user_contents
+from kohakuterrarium.modules.output.questions.model import ANSWER_PREFIX
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -90,9 +91,12 @@ class AgentMidTurnMixin:
 
     def cancel_pending(self, pending_id: str) -> bool:
         """Drop a queued or unsent message, ``False`` if already claimed."""
-        if self.take_unsent(pending_id) is not None:
-            return True
-        return self._drop_queued(lambda event: pending_id_of(event) == pending_id)
+        dropped = self.take_unsent(pending_id) is not None or self._drop_queued(
+            lambda event: pending_id_of(event) == pending_id
+        )
+        if dropped and pending_id.startswith(ANSWER_PREFIX):
+            self.output_router.widgets.questions.taken_back(pending_id)
+        return dropped
 
     def withdraw_queued(self, correlation_id: str) -> bool:
         """Drop a queued event by its correlation id; ``False`` once a turn has it."""

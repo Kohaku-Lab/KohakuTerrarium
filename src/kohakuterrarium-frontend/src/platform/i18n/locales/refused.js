@@ -2,7 +2,8 @@
 export default {
   en: {
     "chat.refused.title.key": "{service} does not accept the key",
-    "chat.refused.title.sign_in": "The sign-in to {service} is no longer valid",
+    "chat.refused.title.sign_in": "{service} needs you to sign in",
+    "chat.refused.title.expired": "Your sign-in at {service} has expired",
     "chat.refused.title.credit": "The account at {service} has no credit left",
     "chat.refused.title.limit": "The limit of the account at {service} is used up",
     "chat.refused.title.model": "{service} does not offer {model} to this account",
@@ -27,7 +28,12 @@ export default {
     "chat.refused.title.no_server": "What answers at the address of {service} is not an MCP server",
     "chat.refused.title.repository": "{service} has no such repository, or it is private",
     "chat.refused.help.key": "Enter it again.",
-    "chat.refused.help.sign_in": "Sign in again.",
+    "chat.refused.help.sign_in": "Sign in in its settings.",
+    "chat.refused.help.expired": "Sign in again in its settings, or with {command} in a terminal.",
+    "chat.refused.help.outside":
+      "Sign in with this command, in a terminal on the computer where the creature works:",
+    "chat.refused.help.program":
+      "Install or update it on the computer where the creature works, or choose another model.",
     "chat.refused.help.credit": "Pay for it there, or choose another model.",
     "chat.refused.help.limit":
       "It comes back later, or you raise it in your account. Until then another model can go on.",
@@ -43,6 +49,7 @@ export default {
     "chat.refused.askHost":
       "Only whoever runs this KT can change that; you can choose another model.",
     "chat.refused.kept": "Your message is kept; Continue goes on with it.",
+    "chat.refused.again": "This message did not get through: send it again once it works.",
     "chat.refused.said": "{service} said: {said}",
     "chat.refused.open": "Open its settings",
     "chat.refused.pay": "Open the account page",
@@ -51,7 +58,8 @@ export default {
   },
   "zh-TW": {
     "chat.refused.title.key": "{service} 不接受這把金鑰",
-    "chat.refused.title.sign_in": "{service} 的登入已經失效",
+    "chat.refused.title.sign_in": "{service} 需要登入",
+    "chat.refused.title.expired": "你在 {service} 的登入已經過期",
     "chat.refused.title.credit": "{service} 的帳戶沒有餘額了",
     "chat.refused.title.limit": "{service} 帳戶的用量已經用完",
     "chat.refused.title.model": "{service} 不讓這個帳戶使用 {model}",
@@ -76,7 +84,10 @@ export default {
     "chat.refused.title.no_server": "{service} 的網址上回應的不是 MCP 伺服器",
     "chat.refused.title.repository": "{service} 沒有這個儲存庫，或它是私人的",
     "chat.refused.help.key": "重新輸入一次。",
-    "chat.refused.help.sign_in": "重新登入。",
+    "chat.refused.help.sign_in": "到它的設定裡登入。",
+    "chat.refused.help.expired": "到它的設定裡重新登入，或在終端機執行 {command}。",
+    "chat.refused.help.outside": "在生物所在的電腦上打開終端機，用這個指令登入：",
+    "chat.refused.help.program": "在生物所在的電腦上安裝或更新它，或換一個模型。",
     "chat.refused.help.credit": "到那裡儲值，或換一個模型。",
     "chat.refused.help.limit":
       "之後會恢復，你也可以在帳戶裡提高上限。在那之前可以換一個模型接著做。",
@@ -90,6 +101,7 @@ export default {
     "chat.refused.help.own": "確認它正在執行，網址也沒有錯。",
     "chat.refused.askHost": "這只有管理這個 KT 的人能改；你可以換一個模型。",
     "chat.refused.kept": "你的訊息還在，按「繼續」就會接著做。",
+    "chat.refused.again": "這則訊息沒有送到：能用之後請再送一次。",
     "chat.refused.said": "{service} 的原話：{said}",
     "chat.refused.open": "打開它的設定",
     "chat.refused.pay": "打開帳戶頁面",
@@ -98,7 +110,8 @@ export default {
   },
   "zh-CN": {
     "chat.refused.title.key": "{service} 不接受这把密钥",
-    "chat.refused.title.sign_in": "{service} 的登录已经失效",
+    "chat.refused.title.sign_in": "{service} 需要登录",
+    "chat.refused.title.expired": "你在 {service} 的登录已经过期",
     "chat.refused.title.credit": "{service} 的账户没有余额了",
     "chat.refused.title.limit": "{service} 账户的用量已经用完",
     "chat.refused.title.model": "{service} 不让这个账户使用 {model}",
@@ -123,7 +136,10 @@ export default {
     "chat.refused.title.no_server": "{service} 的地址上回应的不是 MCP 服务器",
     "chat.refused.title.repository": "{service} 没有这个仓库，或它是私有的",
     "chat.refused.help.key": "重新输入一次。",
-    "chat.refused.help.sign_in": "重新登录。",
+    "chat.refused.help.sign_in": "到它的设置里登录。",
+    "chat.refused.help.expired": "到它的设置里重新登录，或在终端运行 {command}。",
+    "chat.refused.help.outside": "在生物所在的电脑上打开终端，用这个命令登录：",
+    "chat.refused.help.program": "在生物所在的电脑上安装或更新它，或换一个模型。",
     "chat.refused.help.credit": "到那里充值，或换一个模型。",
     "chat.refused.help.limit":
       "之后会恢复，你也可以在账户里提高上限。在那之前可以换一个模型接着做。",
@@ -137,6 +153,7 @@ export default {
     "chat.refused.help.own": "确认它正在运行，地址也没有错。",
     "chat.refused.askHost": "这只有管理这个 KT 的人能改；你可以换一个模型。",
     "chat.refused.kept": "你的消息还在，按“继续”就会接着做。",
+    "chat.refused.again": "这条消息没有送到：能用之后请再发一次。",
     "chat.refused.said": "{service} 的原话：{said}",
     "chat.refused.open": "打开它的设置",
     "chat.refused.pay": "打开账户页面",
@@ -145,7 +162,8 @@ export default {
   },
   ja: {
     "chat.refused.title.key": "{service} がこのキーを受け付けません",
-    "chat.refused.title.sign_in": "{service} へのサインインは無効になっています",
+    "chat.refused.title.sign_in": "{service} へのサインインが必要です",
+    "chat.refused.title.expired": "{service} へのサインインの期限が切れました",
     "chat.refused.title.credit": "{service} のアカウントに残高がありません",
     "chat.refused.title.limit": "{service} のアカウントは利用上限に達しました",
     "chat.refused.title.model": "{service} ではこのアカウントで {model} を使えません",
@@ -171,7 +189,12 @@ export default {
     "chat.refused.title.no_server": "{service} のアドレスで応答したのは MCP サーバーではありません",
     "chat.refused.title.repository": "{service} にそのリポジトリはないか、非公開です",
     "chat.refused.help.key": "もう一度入力してください。",
-    "chat.refused.help.sign_in": "もう一度サインインしてください。",
+    "chat.refused.help.sign_in": "設定でサインインしてください。",
+    "chat.refused.help.expired": "設定か、端末の {command} でもう一度サインインしてください。",
+    "chat.refused.help.outside":
+      "クリーチャーが動いているコンピューターの端末で、このコマンドを使ってサインインしてください：",
+    "chat.refused.help.program":
+      "クリーチャーが動いているコンピューターにインストールするか更新するか、別のモデルを選んでください。",
     "chat.refused.help.credit": "そこで支払うか、別のモデルを選んでください。",
     "chat.refused.help.limit":
       "あとで戻ります。アカウントで上限を上げることもできます。それまでは別のモデルで続けられます。",
@@ -188,6 +211,8 @@ export default {
     "chat.refused.help.own": "動いていることと、アドレスが正しいことを確かめてください。",
     "chat.refused.askHost": "これを変えられるのはこの KT の管理者だけです。別のモデルは選べます。",
     "chat.refused.kept": "メッセージは残っています。「続ける」で再開します。",
+    "chat.refused.again":
+      "このメッセージは届いていません。使えるようになったら、もう一度送ってください。",
     "chat.refused.said": "{service} からの返事：{said}",
     "chat.refused.open": "設定を開く",
     "chat.refused.pay": "アカウントのページを開く",
@@ -196,7 +221,8 @@ export default {
   },
   ko: {
     "chat.refused.title.key": "{service}에서 이 키를 받아들이지 않습니다",
-    "chat.refused.title.sign_in": "{service} 로그인이 더 이상 유효하지 않습니다",
+    "chat.refused.title.sign_in": "{service}에 로그인해야 합니다",
+    "chat.refused.title.expired": "{service} 로그인이 만료되었습니다",
     "chat.refused.title.credit": "{service} 계정에 잔액이 없습니다",
     "chat.refused.title.limit": "{service} 계정의 사용 한도를 다 썼습니다",
     "chat.refused.title.model": "{service}에서 이 계정으로는 {model}을(를) 쓸 수 없습니다",
@@ -221,7 +247,11 @@ export default {
     "chat.refused.title.no_server": "{service} 주소에서 응답한 것은 MCP 서버가 아닙니다",
     "chat.refused.title.repository": "{service}에 그런 저장소가 없거나 비공개입니다",
     "chat.refused.help.key": "다시 입력하세요.",
-    "chat.refused.help.sign_in": "다시 로그인하세요.",
+    "chat.refused.help.sign_in": "설정에서 로그인하세요.",
+    "chat.refused.help.expired": "설정이나 터미널의 {command}(으)로 다시 로그인하세요.",
+    "chat.refused.help.outside": "크리처가 일하는 컴퓨터의 터미널에서 이 명령으로 로그인하세요:",
+    "chat.refused.help.program":
+      "크리처가 일하는 컴퓨터에 설치하거나 업데이트하거나, 다른 모델을 고르세요.",
     "chat.refused.help.credit": "그곳에서 결제하거나 다른 모델을 고르세요.",
     "chat.refused.help.limit":
       "나중에 회복되며, 계정에서 한도를 올릴 수도 있습니다. 그때까지는 다른 모델로 계속할 수 있습니다.",
@@ -237,6 +267,8 @@ export default {
     "chat.refused.askHost":
       "이것은 이 KT를 운영하는 사람만 바꿀 수 있습니다. 다른 모델은 고를 수 있습니다.",
     "chat.refused.kept": "메시지는 그대로 있습니다. ‘계속’을 누르면 이어서 합니다.",
+    "chat.refused.again":
+      "이 메시지는 전달되지 않았습니다. 다시 쓸 수 있게 되면 한 번 더 보내세요.",
     "chat.refused.said": "{service}의 답: {said}",
     "chat.refused.open": "설정 열기",
     "chat.refused.pay": "계정 페이지 열기",
@@ -245,7 +277,8 @@ export default {
   },
   de: {
     "chat.refused.title.key": "{service} nimmt den Schlüssel nicht an",
-    "chat.refused.title.sign_in": "Die Anmeldung bei {service} gilt nicht mehr",
+    "chat.refused.title.sign_in": "{service} braucht deine Anmeldung",
+    "chat.refused.title.expired": "Deine Anmeldung bei {service} ist abgelaufen",
     "chat.refused.title.credit": "Das Konto bei {service} hat kein Guthaben mehr",
     "chat.refused.title.limit": "Das Limit des Kontos bei {service} ist aufgebraucht",
     "chat.refused.title.model": "{service} bietet diesem Konto {model} nicht an",
@@ -271,7 +304,13 @@ export default {
     "chat.refused.title.repository":
       "Dieses Repository gibt es bei {service} nicht, oder es ist privat",
     "chat.refused.help.key": "Gib ihn noch einmal ein.",
-    "chat.refused.help.sign_in": "Melde dich noch einmal an.",
+    "chat.refused.help.sign_in": "Melde dich in den Einstellungen an.",
+    "chat.refused.help.expired":
+      "Melde dich in den Einstellungen oder in einem Terminal mit {command} neu an.",
+    "chat.refused.help.outside":
+      "Melde dich mit diesem Befehl an, in einem Terminal auf dem Computer, auf dem die Kreatur arbeitet:",
+    "chat.refused.help.program":
+      "Installiere oder aktualisiere es auf dem Computer, auf dem die Kreatur arbeitet, oder wähle ein anderes Modell.",
     "chat.refused.help.credit": "Lade es dort auf, oder wähle ein anderes Modell.",
     "chat.refused.help.limit":
       "Es kommt später wieder, oder du erhöhst es in deinem Konto. Bis dahin kann ein anderes Modell weitermachen.",
@@ -288,6 +327,7 @@ export default {
     "chat.refused.askHost":
       "Das kann nur ändern, wer dieses KT betreibt; du kannst ein anderes Modell wählen.",
     "chat.refused.kept": "Deine Nachricht bleibt erhalten; Fortsetzen macht damit weiter.",
+    "chat.refused.again": "Diese Nachricht kam nicht an: Schick sie noch einmal, sobald es geht.",
     "chat.refused.said": "{service} sagt: {said}",
     "chat.refused.open": "Einstellungen öffnen",
     "chat.refused.pay": "Kontoseite öffnen",

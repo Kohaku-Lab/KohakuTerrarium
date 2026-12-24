@@ -116,6 +116,7 @@ class TestExternalIntegration:
             script = [("text", "report ready")]
             if full:
                 script.insert(0, ("tool", "glob", {"pattern": "*.txt"}))
+                script.insert(0, ("text", "I look."))
             agent.queue(script)
             env = engine._environments[ext.graph_id]
             ops = env.shared_channels.get("ops")
@@ -137,9 +138,10 @@ class TestExternalIntegration:
             else:
                 with pytest.raises(ExternalCreatureUnsupportedError):
                     await agent.host.execute_tool("glob", {"pattern": "*"})
+            wired = "I look.\n\nreport ready" if full else "report ready"
             await _until(
                 lambda: any(
-                    "report ready" in str(m.get("content"))
+                    wired in str(m.get("content"))
                     for m in alice.agent.conversation_history
                 )
             )
@@ -157,6 +159,20 @@ class TestExternalIntegration:
                         )
                     )
                 )
+
+            # --- a harness whose program is signed out says what to run ---
+            signed_out = RuntimeError("not signed in")
+            signed_out.refusal = {"kind": "sign_in", "command": "fake login"}
+
+            async def fails_to_start(_creature, _inputs):
+                raise signed_out
+
+            agent.queue([fails_to_start])
+            result = await agent.run("again", raise_on_error=False)
+            told = result.error_details["refusal"]
+            assert (told["kind"], told["command"]) == ("sign_in", "fake login")
+            # It never got the message, so there is nothing to go on with.
+            assert told["again"] and not ext.turn_status().get("cut_off")
 
             # --- interrupt ----------------------------------------------
             agent.queue([("wait",), ("text", "late")])

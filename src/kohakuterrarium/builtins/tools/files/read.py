@@ -1,5 +1,6 @@
 """Read text, images, and PDFs into tool-result content."""
 
+import asyncio
 import base64
 import io
 import os
@@ -8,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.builtins.tools.files.binary import is_not_text
-from kohakuterrarium.builtins.tools.files.missing import file_not_found
+from kohakuterrarium.builtins.tools.files.missing import file_not_found, not_allowed
 from kohakuterrarium.builtins.tools.registry import register_builtin
 from kohakuterrarium.llm.message import ImagePart, TextPart
 from kohakuterrarium.modules.tool.base import (
@@ -31,6 +32,21 @@ logger = get_logger(__name__)
 
 MAX_DEFAULT_LINES = 2000
 MAX_IMAGE_BYTES = 20 * 1024 * 1024
+
+
+def _lines_of(path: Path, start: int, stop: int) -> tuple[list[str], int]:
+    """The lines ``start`` to ``stop`` of a file and how many it has (blocking).
+
+    No more than those are kept, however large the file is.
+    """
+    kept: list[str] = []
+    total = 0
+    with path.open(encoding="utf-8", errors="replace") as file:
+        for line in file:
+            if start <= total < stop:
+                kept.append(line)
+            total += 1
+    return kept, total
 
 
 @register_builtin("read")
@@ -99,24 +115,11 @@ class ReadTool(BaseTool):
 
         max_output_bytes = int(self.config.extra.get("max_output_bytes", 256 * 1024))
         try:
-            async with aiofiles.open(
-                file_path, encoding="utf-8", errors="replace"
-            ) as f:
-                content = await f.read()
-            lines = content.splitlines(keepends=True)
-
-            total_lines = len(lines)
-
-            # Apply offset and limit
-            if offset > 0:
-                lines = lines[offset:]
-            if limit > 0:
-                lines = lines[:limit]
-            elif total_lines > MAX_DEFAULT_LINES:
-                # guard against unbounded full reads: cap the default read
-                # so huge files don't flood the context; the notice below
-                # tells the model how to navigate with offset/limit
-                lines = lines[:MAX_DEFAULT_LINES]
+            offset = max(offset, 0)
+            wanted = limit if limit > 0 else MAX_DEFAULT_LINES
+            lines, total_lines = await asyncio.to_thread(
+                _lines_of, file_path, offset, offset + wanted
+            )
 
             # Format with line numbers
             output_lines = []
@@ -169,7 +172,7 @@ class ReadTool(BaseTool):
             return ToolResult(output=output, exit_code=0)
 
         except PermissionError:
-            return ToolResult(error=f"Permission denied: {path}")
+            return ToolResult(error=not_allowed(path))
         except Exception as e:
             logger.error("Read failed", error=str(e))
             return ToolResult(error=str(e))

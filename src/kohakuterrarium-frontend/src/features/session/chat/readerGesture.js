@@ -2,6 +2,7 @@
  * Whether the reader moves a scroll view themselves: a wheel or a key upwards, a
  * finger, the scroll bar, or a selection drawn past the edge. A scroll the reader
  * set going (a flick, a smooth key step) belongs to the gesture until it rests.
+ * `toEnd` is called for a key that asks for the end of the view.
  */
 
 // How long after its last sign a gesture may still move the view.
@@ -11,9 +12,13 @@ const UP_KEYS = ["ArrowUp", "PageUp", "Home"]
 export const isUpKey = (event) =>
   UP_KEYS.includes(event.key) || (event.key === " " && !!event.shiftKey)
 
-export function createReaderGesture() {
+const isEndKey = (event) => event.key === "End" || (event.metaKey && event.key === "ArrowDown")
+const isWriting = (target) => !!target.closest?.("input, textarea, [contenteditable=true]")
+
+export function createReaderGesture({ toEnd } = {}) {
   let view = null
   let held = false
+  let onBar = false
   let lastAt = -Infinity
 
   const sign = () => (lastAt = performance.now())
@@ -21,11 +26,12 @@ export function createReaderGesture() {
 
   function onDown(event) {
     held = !!view?.contains(event.target)
+    if (event.type === "pointerdown") onBar = event.pointerType === "mouse" && event.target === view
     if (held) sign()
   }
   function onRelease() {
     if (held) sign()
-    held = false
+    held = onBar = false
   }
   // A finger that scrolls ends its pointer at once and is held until it leaves the screen.
   function onCancel(event) {
@@ -33,7 +39,9 @@ export function createReaderGesture() {
   }
   // After a click on its text a view scrolls by keys that arrive at the page's body.
   function onKey(event) {
-    if (isUpKey(event) && (event.target === document.body || view?.contains(event.target))) sign()
+    if (event.target !== document.body && !view?.contains(event.target)) return
+    if (isUpKey(event)) sign()
+    else if (isEndKey(event) && !isWriting(event.target)) toEnd?.()
   }
   const LISTENERS = [
     ["pointerdown", onDown],
@@ -48,7 +56,7 @@ export function createReaderGesture() {
   function detach() {
     for (const [name, listener] of LISTENERS) document.removeEventListener(name, listener, true)
     view = null
-    held = false
+    held = onBar = false
   }
 
   function attach(viewport) {
@@ -63,5 +71,5 @@ export function createReaderGesture() {
     if (acting()) sign()
   }
 
-  return { acting, attach, detach, movedUp, sign }
+  return { acting, attach, detach, movedUp, pullsBar: () => onBar, sign }
 }

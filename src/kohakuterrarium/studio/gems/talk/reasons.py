@@ -51,6 +51,8 @@ _TROUBLE = {CUT: "cut", TOO_LONG: "long", OUTSIDE: "outside"}
 _REFUSED = {
     "key": "key",
     "sign_in": "key",
+    "expired": "key",
+    "program": "program",
     "credit": "credit",
     "limit": "limit",
     "busy": "limit",
@@ -114,7 +116,8 @@ def trouble(error: str) -> dict[str, str] | None:
     if found := told_apart(error):
         refusal = found[0]
         if refusal.kind in _REFUSED:
-            return {"kind": _REFUSED[refusal.kind], "text": refusal.said}
+            text = refusal.said or found[1]
+            return {"kind": _REFUSED[refusal.kind], "text": text}
         return {"kind": "other", "text": error}
     return {"kind": _kind_of(error), "text": error}
 

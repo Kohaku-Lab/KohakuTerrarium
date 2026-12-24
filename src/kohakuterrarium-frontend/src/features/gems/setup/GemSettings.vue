@@ -4,7 +4,7 @@
       <WhoPart v-model:draft="draft" :creatures="choices.creatures" :models="choices.models" :standard="choices.standard" />
       <p class="m-0" :class="HINT" data-test="gem-reach">{{ t(reachText(choices.everywhere)) }}</p>
       <CarePart v-model:draft="draft" :projects="choices.projects" :git="choices.git" />
-      <DayPart v-model:draft="draft" :slots="choices.slots" :standard="choices.standard" />
+      <DayPart v-model:draft="draft" :slots="choices.slots" :standard="choices.standard" :offset="gem.utc_offset ?? null" />
       <TellPart v-model:draft="draft"><ChatApps :id="gem.id" :begin="beginChat" @begun="$emit('chat-begun')" /></TellPart>
       <div class="flex items-center gap-2">
         <button type="button" class="h-9 px-4 rounded-lg kt-text-body font-medium bg-iolite text-white hover:bg-iolite-shadow disabled:opacity-50" :disabled="!changed || !canSend(draft)" data-test="gem-save" @click="$emit('save', draft)">{{ t("common.save") }}</button>

@@ -31,8 +31,10 @@ from kohakuterrarium.launcher.splash_server import SplashServer
 from kohakuterrarium.launcher.splash_window import run_with_splash
 from kohakuterrarium.launcher.tree_ops import (
     TreeOpError,
+    highest_runnable,
     read_active_pointer,
     read_manifest,
+    runs_here,
 )
 from kohakuterrarium.launcher.trust import trust_as_windows_does
 from kohakuterrarium.launcher.update_runner import (
@@ -198,11 +200,11 @@ def prepare(
             return PrepareResult(exit_code=7, error="post-install pointer absent")
     else:
         adopted = adopt_newer_bundle(progress)
-        if adopted.ok and adopted.skipped_reason is None:
-            log.info("launcher: adopted bundled release %s", adopted.version)
-            pointer = read_active_pointer() or pointer
-        elif not adopted.ok:
+        if not adopted.ok:
             log.warning("launcher: bundled release not adopted (%s)", adopted.error)
+        elif adopted.skipped_reason is None:
+            log.info("launcher: adopted bundled release %s", adopted.version)
+        pointer = read_active_pointer() or pointer
         update_result = maybe_update(progress)
         if not update_result.ok:
             log.warning(
@@ -220,7 +222,24 @@ def prepare(
                 log.error("launcher: post-update pointer absent")
                 return PrepareResult(exit_code=7, error="post-update pointer absent")
 
-    target = version_dir(pointer.version)
+    version = pointer.version
+    if not runs_here(version_dir(version)):
+        # The desktop app and the terminal share the releases; one of them may have
+        # moved to a newer Python already.
+        found = highest_runnable()
+        if found is not None:
+            version = found.version
+        else:
+            result = run_update(progress)
+            if not result.ok:
+                error = f"No installed release runs with this Python: {result.error}"
+                log.error("launcher: %s", error)
+                return PrepareResult(exit_code=5, error=error)
+            version = result.version
+        log.warning(
+            "launcher: %s is for another Python; running %s", pointer.version, version
+        )
+    target = version_dir(version)
     site = site_packages_dir(target)
     if not site.is_dir():
         log.error("launcher: site-packages missing at %s", site)
@@ -230,7 +249,7 @@ def prepare(
         exit_code=0,
         version_root=target,
         site_packages=site,
-        version=pointer.version,
+        version=version,
     )
 
 

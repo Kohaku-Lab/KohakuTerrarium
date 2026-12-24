@@ -1,6 +1,7 @@
 /** Why the server refuses something about accounts, by the code it answers with. */
 export default {
   en: {
+    "refusal.account_off": "Your account is switched off. An administrator can switch it on again.",
     "refusal.username_taken": "The name {username} is taken. Choose another one.",
     "refusal.username_invalid":
       "A user name has 2 to 64 characters: letters a to z, digits, - and _.",
@@ -21,6 +22,7 @@ export default {
       "KT cannot write this config.toml without losing a part of it. Put every setting under a [section] and try again.",
   },
   "zh-CN": {
+    "refusal.account_off": "你的账号已停用。管理员可以重新启用。",
     "refusal.username_taken": "用户名 {username} 已经有人用了，请换一个。",
     "refusal.username_invalid": "用户名需要 2 到 64 个字符：字母 a 到 z、数字、- 和 _。",
     "refusal.folder_missing": "{folder} 不是这台服务器上的文件夹。",
@@ -39,6 +41,7 @@ export default {
       "KT 写入这个 config.toml 会丢失其中一部分。请把每个设置放到某个 [section] 下，再试一次。",
   },
   "zh-TW": {
+    "refusal.account_off": "你的帳號已停用。管理員可以重新啟用。",
     "refusal.username_taken": "使用者名稱 {username} 已經有人用了，請換一個。",
     "refusal.username_invalid": "使用者名稱需要 2 到 64 個字元：字母 a 到 z、數字、- 和 _。",
     "refusal.folder_missing": "{folder} 不是這台伺服器上的資料夾。",
@@ -57,6 +60,7 @@ export default {
       "KT 寫入這個 config.toml 會遺失其中一部分。請把每個設定放到某個 [section] 下，再試一次。",
   },
   ja: {
+    "refusal.account_off": "このアカウントは停止中です。管理者が再開できます。",
     "refusal.username_taken":
       "ユーザー名 {username} はすでに使われています。別の名前を選んでください。",
     "refusal.username_invalid": "ユーザー名は 2～64 文字で、a～z の英字、数字、-、_ が使えます。",
@@ -77,6 +81,7 @@ export default {
       "この config.toml を書き換えると一部が失われます。すべての設定を [section] の下に置いて、もう一度お試しください。",
   },
   ko: {
+    "refusal.account_off": "계정이 꺼져 있습니다. 관리자가 다시 켤 수 있습니다.",
     "refusal.username_taken":
       "사용자 이름 {username}은(는) 이미 쓰이고 있습니다. 다른 이름을 고르세요.",
     "refusal.username_invalid": "사용자 이름은 2~64자이며 영문자 a~z, 숫자, -, _를 쓸 수 있습니다.",
@@ -97,6 +102,8 @@ export default {
       "이 config.toml을 쓰면 일부가 사라집니다. 모든 설정을 [section] 아래에 두고 다시 시도하세요.",
   },
   de: {
+    "refusal.account_off":
+      "Dein Konto ist abgeschaltet. Ein Administrator kann es wieder einschalten.",
     "refusal.username_taken": "Der Name {username} ist vergeben. Wähle einen anderen.",
     "refusal.username_invalid":
       "Ein Name hat 2 bis 64 Zeichen: Buchstaben a bis z, Ziffern, - und _.",

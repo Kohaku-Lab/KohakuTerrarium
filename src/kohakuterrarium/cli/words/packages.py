@@ -1,6 +1,20 @@
 """What ``kt install`` and the other commands about packages say."""
 
 WORDS: dict[str, tuple[str, ...]] = {
+    "KohakuTerrarium {version} needs another Python than the one installed here. "
+    "Install it from {site} over this one: sessions, settings and packages stay.": (
+        "KohakuTerrarium {version} 需要和這裡不同版本的 Python。請從 {site} "
+        "直接安裝在現有的上面；工作階段、設定和套件都會保留。",
+        "KohakuTerrarium {version} 需要和这里不同版本的 Python。请从 {site} "
+        "直接安装在现有的上面；会话、设置和包都会保留。",
+        "KohakuTerrarium {version} には、ここに入っているものとは別の Python が必要です。"
+        "{site} から上書きで入れ直してください。セッション、設定、パッケージは残ります。",
+        "KohakuTerrarium {version}에는 여기에 설치된 것과 다른 Python이 필요합니다. "
+        "{site}에서 지금 것 위에 다시 설치하세요. 세션, 설정, 패키지는 그대로 남습니다.",
+        "KohakuTerrarium {version} braucht ein anderes Python als das hier "
+        "installierte. Installiere es von {site} über das vorhandene: Sitzungen, "
+        "Einstellungen und Pakete bleiben erhalten.",
+    ),
     "Error: {error}": (
         "錯誤：{error}",
         "错误：{error}",

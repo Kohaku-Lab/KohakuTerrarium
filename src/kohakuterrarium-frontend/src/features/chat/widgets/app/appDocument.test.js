@@ -76,7 +76,7 @@ describe("kt.app frame document", () => {
       const posted = []
       const listeners = {}
       const win = { addEventListener: (name, fn) => (listeners[name] = fn) }
-      const script = doc.split("<script>").at(-2).split("</script>")[0]
+      const script = doc.split("<script>").at(-3).split("</script>")[0]
       const page = { documentElement: { style: { setProperty() {} } } }
       new Function("window", "parent", "document", "ResizeObserver", script)(
         win,
@@ -322,7 +322,7 @@ describe("kt.app frame document", () => {
     }
     const deliver = (source, data) => listeners.message.forEach((fn) => fn({ source, data }))
     win.postMessage = (data) => queueMicrotask(() => deliver(win, data))
-    for (const script of scripts)
+    for (const script of scripts.slice(0, 2))
       new Function("window", "document", "ResizeObserver", "confirm", script)(
         win,
         { documentElement: { scrollHeight: 1, style: {} } },

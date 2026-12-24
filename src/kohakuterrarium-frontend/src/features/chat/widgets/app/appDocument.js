@@ -7,6 +7,7 @@
  * script, style, font and image loading from bare HTTPS hosts.
  */
 
+import { fitPage } from "./page/fitPage.js"
 import { placePointer } from "./placePointer.js"
 
 const HOST_RE = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/
@@ -78,6 +79,18 @@ const THEME_FALLBACK = Object.freeze({
   "--kt-mono": "ui-monospace, monospace",
 })
 
+/** Other names that pages use for a theme variable. */
+const THEME_SYNONYMS = [
+  ["--kt-text", "--kt-fg"],
+  ["--kt-foreground", "--kt-fg"],
+  ["--kt-background", "--kt-bg"],
+  ["--kt-surface", "--kt-card"],
+  ["--kt-panel", "--kt-card"],
+  ["--kt-text-muted", "--kt-muted"],
+]
+  .map(([name, meant]) => `${name}:var(${meant})`)
+  .join(";")
+
 /** ``{scheme, vars}`` from the dashboard's current CSS tokens. */
 export function readTheme(doc = globalThis.document) {
   const vars = { ...THEME_FALLBACK }
@@ -93,17 +106,23 @@ export function readTheme(doc = globalThis.document) {
   return { scheme, vars }
 }
 
+/**
+ * The theme in front of the page's own styles. The margin of the body stays the
+ * browser's, and its ground covers the whole frame, so both are the page's to change.
+ */
 export function themeCss(theme) {
   const vars = Object.entries(theme?.vars || {})
     .filter(([k, v]) => /^--kt-[a-z-]+$/.test(k) && !/[;{}<>]/.test(String(v)))
     .map(([k, v]) => `${k}:${v}`)
     .join(";")
   const scheme = theme?.scheme === "dark" ? "dark" : "light"
-  return `:root{${vars};color-scheme:${scheme}}html,body{background:var(--kt-bg);color:var(--kt-fg);font-family:var(--kt-font);margin:0}body{padding:8px}`
+  return `:root{${vars};${THEME_SYNONYMS};--kt-accent-fg:#fff;color-scheme:${scheme};color:var(--kt-fg);font-family:var(--kt-font)}body{background:var(--kt-bg)}`
 }
 
 /**
  * Bootstrap that runs inside the frame before the app: ``window.kt`` and the JSON-RPC bridge.
+ *
+ * ``fitScript`` follows it and takes ``window.__ktInside``, its way to the host.
  *
  * A page that is not a frame (a VS Code editor-tab webview) installs
  * ``window.__ktTransport = {post, accept}`` first; the bootstrap takes it and
@@ -127,7 +146,7 @@ state:{get:function(){return JSON.parse(JSON.stringify(state))},set:function(pat
 send:function(name,data){return call("kt/send",{name:String(name),data:data===undefined?{}:data})},
 openLink:function(url){note("kt/openLink",{url:String(url)})},
 on:function(name,fn){(listeners[name]=listeners[name]||[]).push(fn)}};
-window.kt=kt;
+window.kt=kt;window.__ktInside={call:call,note:note,files:init.files||{},alone:!!tx};
 window.addEventListener("message",function(e){if(tx?!tx.accept(e):e.source!==parent)return;var m=e.data;if(!m||m.jsonrpc!=="2.0")return;
 if(m.id&&pending[m.id]){var p=pending[m.id];delete pending[m.id];if(m.error)p.fail(new Error(m.error.message||"failed"));else p.ok(m.result);return}
 if(m.method==="kt/theme"){kt.theme=m.params;applyTheme(m.params);emit("theme",m.params)}
@@ -146,6 +165,11 @@ window.addEventListener("DOMContentLoaded",size);
 window.addEventListener("load",size);
 kt.ready=call("ui/initialize",{protocolVersion:"kt-app/1"}).then(function(r){if(r&&r.viewport){kt.viewport=r.viewport;emit("viewport",r.viewport)}return r},function(){return init});
 })();`
+}
+
+/** Runs after the bootstrap and hides its way to the host from the app's own code. */
+export function fitScript() {
+  return `(function(){var inside=window.__ktInside;delete window.__ktInside;(${fitPage})(window,inside)})();`
 }
 
 /** Lets the host ask for a place in the page: `kt/point` turns pointing on, `kt/pointed` answers. */
@@ -167,7 +191,12 @@ export function buildSrcdoc({ html, hosts, init, theme, bridge = true, pointable
     `<meta charset="utf-8">`,
     `<style>${themeCss(theme)}</style>`,
     ...(pointable ? [`<script>${pointerScript()}</script>`] : []),
-    ...(bridge ? [`<script>${bootstrapScript(init, linesBefore)}</script>`] : []),
+    ...(bridge
+      ? [
+          `<script>${bootstrapScript(init, linesBefore)}</script>`,
+          `<script>${fitScript()}</script>`,
+        ]
+      : []),
   ]
   const linesBefore = head(0).join("").split("\n").length - 1
   return head(linesBefore).join("") + String(html ?? "")
@@ -245,6 +274,7 @@ export function buildPageFile({ html, hosts, init, title }) {
     `<style>${themeCss(init?.theme)}</style>`,
     `<script>${fileHostScript(init)}</script>`,
     `<script>${bootstrapScript(init)}</script>`,
+    `<script>${fitScript()}</script>`,
     source,
   ].join("\n")
 }

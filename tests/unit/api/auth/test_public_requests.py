@@ -35,6 +35,7 @@ def _scope(**headers):
         {"Host": "localhost", "X_Forwarded_For": "8.8.8.8"},
         {"Host": "localhost", "X_Forwarded_For": "127.0.0.1, 8.8.8.8:4711"},
         {"Host": "localhost", "X_Real_IP": "2606:4700::1111"},
+        {"Host": "localhost", "X_Real_IP": "::ffff:8.8.8.8"},
         {"Host": "localhost", "Forwarded": 'proto=https;for="[2606:4700::1111]:80"'},
     ],
 )
@@ -58,6 +59,7 @@ def test_what_a_tunnel_or_public_proxy_leaves_behind(headers):
         # A server reached at its own public address is no tunnel.
         {"Host": "8.8.8.8:8001"},
         {"Host": "192.168.1.5", "X_Forwarded_For": "192.168.1.9, 10.0.0.1"},
+        {"Host": "192.168.1.5", "X_Forwarded_For": "::ffff:192.168.1.9"},
         {"Host": "localhost", "X_Forwarded_For": "unknown, _hidden"},
     ],
 )

@@ -340,6 +340,7 @@ class OutputRouter(
 
     async def on_processing_start(self) -> None:
         """Notify all output modules that processing is starting."""
+        self.widgets.questions.look()
         await self.default_output.on_processing_start()
         for output in self.named_outputs.values():
             await output.on_processing_start()
@@ -348,6 +349,7 @@ class OutputRouter(
 
     async def on_processing_end(self) -> None:
         """Notify all output modules that processing has ended."""
+        self.widgets.questions.look()
         await self._clear_model_recovery()
         await self.default_output.on_processing_end()
         for output in self.named_outputs.values():

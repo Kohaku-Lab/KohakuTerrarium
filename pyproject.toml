@@ -98,6 +98,8 @@ dependencies = [
     "tokenizers>=0.20,<0.24",
     # Windows PTY for the terminal panel.
     "pywinpty>=2.0.0; sys_platform == 'win32'",
+    # Time zones by name, which Windows does not have.
+    "tzdata>=2024.1; sys_platform == 'win32'",
 ]
 
 [project.urls]
@@ -170,7 +172,7 @@ keychain = [
 # ktui, the terminal front end (kt-ui; kt-cli / kt-tui open it too). Release trees and the
 # one-line installers include it.
 ktui = [
-    "kohakutui>=0.3.8",
+    "kohakutui>=0.3.9",
 ]
 
 full = [
