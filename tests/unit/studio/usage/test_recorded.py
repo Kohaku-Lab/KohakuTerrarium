@@ -7,6 +7,7 @@ import pytest
 
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.persistence.session_index import close_session_index
+from kohakuterrarium.studio.persistence.session_index.current import current_index
 from kohakuterrarium.studio.persistence.viewer.rollups import graph_total_usage
 from kohakuterrarium.studio.usage import recorded as reading
 from kohakuterrarium.studio.usage.recorded import recorded, recorded_in
@@ -122,10 +123,10 @@ def test_a_broken_file_is_told_and_the_others_count(tmp_path, monkeypatch):
     (tmp_path / "lost.kohakutr").write_bytes(b"\0" * 9000)
     read = reading.recorded_in
 
-    def one_fails(path):
+    def one_fails(path, index):
         if path == bad:
             raise OSError("gone")
-        return read(path)
+        return read(path, index)
 
     monkeypatch.setattr("kohakuterrarium.studio.usage.spent.recorded_in", one_fails)
     found = spent([tmp_path], NOW)
@@ -134,11 +135,15 @@ def test_a_broken_file_is_told_and_the_others_count(tmp_path, monkeypatch):
 
 def test_a_file_is_read_again_only_when_it_changed(tmp_path, monkeypatch):
     path = _busy(tmp_path).close()
-    first = recorded_in(path)
-    assert recorded_in(path) is first
+    first = recorded_in(path, current_index(tmp_path))
+    close_session_index()
+    index = current_index(tmp_path)
+    with monkeypatch.context() as closed:
+        closed.setattr(SessionStore, "open_readonly", None)
+        assert recorded_in(path, index) == first
     store = SessionStore(path)
     store.append_event("ann", "turn_token_usage", {"ts": 1.0, "prompt_tokens": 2})
     store.flush()
     # The writer still has it open.
-    assert len(recorded_in(path)) == len(first) + 1
+    assert len(recorded_in(path, index)) == len(first) + 1
     store.close()

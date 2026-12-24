@@ -91,17 +91,17 @@ def spent(session_dirs: Iterable[Path], now: datetime, days: int = 7) -> Spent:
     for folder in session_dirs:
         index = current_index(folder)
         rows += [
-            (index.path_of(row["filename"]), row)
+            (index.path_of(row["filename"]), row, index)
             for row in index.matching(every_file=True)
         ]
     # The latest session comes first and keeps what others are copies of.
     rows.sort(key=lambda one: one[1].get("last_active") or "", reverse=True)
     marks: set[tuple[Any, ...]] = set()
-    for path, row in rows:
+    for path, row, index in rows:
         if not path.is_file() or row.get("file_mtime", 0) < start:
             continue
         try:
-            found = recorded_in(path)
+            found = recorded_in(path, index)
         except Exception as exc:  # noqa: BLE001 - the other sessions still count
             if row.get("damage") or shows_damage(exc):
                 continue

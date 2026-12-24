@@ -152,6 +152,8 @@ class SessionIndex:
         self._pearls.enable_auto_pack()
         self._pearl_texts = KVault(self._path, table="pearl_texts", page_size=PAGE_SIZE)
         self._pearl_texts.enable_auto_pack()
+        self._use = KVault(self._path, table="token_use", page_size=PAGE_SIZE)
+        self._use.enable_auto_pack()
         self._closed = False
         # The rows of ``entries`` by filename. What another process writes there is
         # missing: the next look at the files finds that they changed.
@@ -338,6 +340,7 @@ class SessionIndex:
             self._mark_changed(filename)
             self._pearls.delete(filename)
             self._pearl_texts.delete(filename)
+            self._use.delete(filename)
             self._kept().pop(filename, None)
             existing = self._entries.get(filename, _ABSENT)
             if existing is _ABSENT:
@@ -374,8 +377,11 @@ class SessionIndex:
             try:
                 self._pearls.clear()
                 self._pearl_texts.clear()
+                self._use.clear()
             except Exception as exc:  # noqa: BLE001
-                logger.warning("clear pearls failed", error=str(exc), exc_info=True)
+                logger.warning(
+                    "clear pearls and token use failed", error=str(exc), exc_info=True
+                )
 
     def get(self, filename: str) -> dict[str, Any] | None:
         entry = self._kept().get(filename)
@@ -573,6 +579,16 @@ class SessionIndex:
     def meta_put(self, key: str, value: Any) -> None:
         self._meta.put(key, value)
 
+    def known_use(self, filename: str) -> dict[str, Any] | None:
+        """What :meth:`keep_use` stored for a session file."""
+        return self._use.get(filename, None)
+
+    def keep_use(self, filename: str, record: dict[str, Any]) -> None:
+        """Store the token use of a session file that is still in the index."""
+        with self._write_lock:
+            if filename in self._kept():
+                self._use.put(filename, record)
+
     def known_pearls(self, filename: str) -> dict[str, Any] | None:
         """What :meth:`keep_pearls` stored for a session file."""
         return self._pearls.get(filename, None)
@@ -639,6 +655,7 @@ class SessionIndex:
             self._meta,
             self._pearls,
             self._pearl_texts,
+            self._use,
         ):
             try:
                 dispose(table)
