@@ -1274,6 +1274,9 @@ class TestSessionIntegration:
         interrupted_text = "interrupted async response" * 512
         try:
             interrupted_output = SessionOutput("scribe", interrupted, None)
+            for _ in range(40):
+                await interrupted_output.write_stream("an answer that ended" * 30)
+            await interrupted_output.flush()
             for offset in range(0, len(interrupted_text), 512):
                 await interrupted_output.write_stream(
                     interrupted_text[offset : offset + 512]

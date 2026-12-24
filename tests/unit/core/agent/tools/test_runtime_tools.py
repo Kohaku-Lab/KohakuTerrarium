@@ -7,8 +7,8 @@ import pytest
 
 from kohakuterrarium.core.agent.turn.call_ends import AgentCallEndsMixin
 from kohakuterrarium.core.agent.turn.event_loop import AgentEventLoopMixin
-from kohakuterrarium.core.agent.tools.runtime_tools import (
-    AgentRuntimeToolsMixin,
+from kohakuterrarium.core.agent.tools.dispatch import (
+    AgentToolsMixin,
 )
 from kohakuterrarium.core.event_inbox import EventInbox
 from kohakuterrarium.core.events import EventType, TriggerEvent
@@ -56,13 +56,14 @@ class _Mgr:
 
 
 def _make_mixin(*, running=True, notify_meta=None):
-    class _Agent(AgentRuntimeToolsMixin, AgentCallEndsMixin, AgentEventLoopMixin):
+    class _Agent(AgentToolsMixin, AgentCallEndsMixin, AgentEventLoopMixin):
         pass
 
     a = _Agent()
     a._init_call_ends_state()
     a._direct_job_meta = dict(notify_meta or {})
     a._bg_controller_notify = {}
+    a._active_handles = {}
     a.output_router = _Router()
     a.subagent_manager = _Mgr()
     a.executor = types.SimpleNamespace(

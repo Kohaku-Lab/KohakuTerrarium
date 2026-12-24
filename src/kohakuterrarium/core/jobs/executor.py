@@ -13,6 +13,7 @@ from kohakuterrarium.core.tools.execution_context import (
     ExecutionBinding,
     ExecutorContextMixin,
 )
+from kohakuterrarium.core.conversation.text_size import closer_tokens
 from kohakuterrarium.core.jobs.call_order import CallOrder, OrderedCall
 from kohakuterrarium.core.events import TriggerEvent
 from kohakuterrarium.core.jobs.durable import commit_records
@@ -35,9 +36,11 @@ from kohakuterrarium.core.tools.output import (
     cut_error,
     normalize_tool_result,
     noted,
+    render_content_text,
     with_note,
 )
 from kohakuterrarium.llm.media.reference import store_media_scope
+from kohakuterrarium.llm.room import Room, enter_room
 from kohakuterrarium.modules.output.event import NobodyAnsweredError
 from kohakuterrarium.modules.plugin.base import PluginBlockError
 from kohakuterrarium.modules.tool.base import BaseTool, Tool, ToolResult
@@ -100,6 +103,8 @@ class Executor(ExecutorContextMixin):
         self._memory_path: Path | None = None
         self._file_read_state: Any = None  # FileReadState, set by agent
         self._path_guard: Any = None  # PathBoundaryGuard, set by agent
+        # The context of the model that reads the results of the present answer.
+        self.answer_room = Room()
         self._processes: WeakValueDictionary[str, Any] = WeakValueDictionary()
 
     def register_tool(self, tool: Tool) -> None:
@@ -317,6 +322,32 @@ class Executor(ExecutorContextMixin):
         beside: bool = False,
     ) -> JobResult:
         """Run a tool and update status."""
+        room = self.answer_room
+        enter_room(room)
+        if room.round is not None:
+            room.round.begin()
+        used = 0.0
+        try:
+            ended = await self._run_in_room(
+                job_id, tool, args, is_direct, call, asker, beside
+            )
+            if room.round is not None:
+                used = closer_tokens(render_content_text(ended.output))
+            return ended
+        finally:
+            if room.round is not None:
+                room.round.end(used)
+
+    async def _run_in_room(
+        self,
+        job_id: str,
+        tool: Tool,
+        args: dict[str, Any],
+        is_direct: bool,
+        call: OrderedCall | None,
+        asker: str,
+        beside: bool,
+    ) -> JobResult:
         try:
             others = tool.stands_for(args) if isinstance(tool, BaseTool) else ()
             names = (tool.tool_name, *others)

@@ -14,7 +14,10 @@
       </div>
     </div>
 
-    <p v-if="auth.registrationMode === 'admin_only'" class="kt-text-caption text-amber-shadow dark:text-amber" data-test="invitations-closed">{{ t("admin.invitations.closed") }}</p>
+    <div v-if="auth.registrationMode === 'admin_only'" class="flex flex-wrap items-center gap-2 kt-text-caption text-amber-shadow dark:text-amber" data-test="invitations-closed">
+      {{ t("admin.invitations.closed") }}
+      <el-button size="small" data-test="invitations-open" @click="letIn">{{ t("admin.invitations.letIn") }}</el-button>
+    </div>
 
     <!-- One-time link display -->
     <div v-if="createdLink" class="card p-3 border-l-3 border-l-amber flex flex-col gap-2">
@@ -117,6 +120,7 @@ import { kindForm, kindRequest } from "@/features/accounts/admin/accountKind"
 import AccountRow from "@/features/accounts/admin/touch/AccountRow.vue"
 import InvitationSheet from "@/features/accounts/admin/touch/InvitationSheet.vue"
 import { useAdminStore } from "@/features/accounts/store/admin"
+import { authApi } from "@/features/accounts/store/authApi"
 import { useShellKind } from "@/platform/device/useShellKind"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { useHostsStore } from "@/platform/hosts/hosts"
@@ -174,6 +178,15 @@ async function onCreate() {
     createError.value = refusalText(e, t)
   } finally {
     createBusy.value = false
+  }
+}
+
+async function letIn() {
+  try {
+    await authApi.inviteOnly()
+    await auth.check()
+  } catch (e) {
+    ElMessage.error(refusalText(e, t))
   }
 }
 

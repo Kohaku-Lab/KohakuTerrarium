@@ -380,9 +380,9 @@ class AgentLifecycleMixin:
             if callable(persist_snapshot):
                 await self._run_stage(state, "persist_snapshot", persist_snapshot())
         controller = getattr(self, "controller", None)
-        cleanup_inline_files = getattr(controller, "cleanup_inline_files", None)
-        if callable(cleanup_inline_files):
-            cleanup_inline_files()
+        given = getattr(controller, "given", None)
+        if given is not None:
+            given.cleanup()
         jobs = getattr(getattr(self, "executor", None), "job_store", None)
         if jobs is not None:
             jobs.discard_outputs()

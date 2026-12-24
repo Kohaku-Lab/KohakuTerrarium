@@ -7,6 +7,7 @@ from kohakuterrarium.core.controller.controller import Controller
 from kohakuterrarium.core.events import EventType, TriggerEvent
 from kohakuterrarium.core.jobs.ending import Ending
 from kohakuterrarium.core.jobs.label import make_job_label
+from kohakuterrarium.core.tools.results import call_end
 from kohakuterrarium.modules.plugin.calls import CallEnd, StopTurn
 
 _OWN_WORK = frozenset({EventType.TOOL_COMPLETE, EventType.SUBAGENT_OUTPUT})
@@ -64,14 +65,13 @@ class AgentCallEndsMixin:
         return lines
 
     def _end_call(self, ending: Ending) -> None:
-        """Note the end of a call; a stopped one says nothing about the call."""
+        """Note the end of a call for the plugins."""
         call = self._forget_call(ending.job_id)
-        if call is None or ending.stopped:
+        if call is None:
             return
         kind, name, args = call
-        self._ended_calls.append(
-            CallEnd(kind, name, args, not ending.refused, ending.ok, ending.error)
-        )
+        if (ended := call_end(kind, name, args, ending)) is not None:
+            self._ended_calls.append(ended)
 
     def _note_turn_events(self, events: list[TriggerEvent]) -> None:
         """Remember that something from outside waits for the model's answer."""

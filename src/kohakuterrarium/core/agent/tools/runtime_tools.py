@@ -7,7 +7,7 @@ from kohakuterrarium.core.controller.controller import Controller
 from kohakuterrarium.core.event_inbox import EventEnvelope
 from kohakuterrarium.core.events import TriggerEvent
 from kohakuterrarium.core.pending_input import stamp_pending_id
-from kohakuterrarium.core.jobs.ending import Ending, ending_of, goes_on, run_of
+from kohakuterrarium.core.jobs.ending import Ending, ending_of, goes_on
 from kohakuterrarium.core.jobs.job import JobStatus, JobType
 from kohakuterrarium.core.jobs.label import make_job_label
 from kohakuterrarium.core.token_ledger import ledger_for
@@ -208,7 +208,7 @@ class AgentRuntimeToolsMixin:
         manager = getattr(self, "subagent_manager", None)
         tracked = (
             (executor is not None and job_id in getattr(executor, "_tasks", {}))
-            or (manager is not None and job_id in getattr(manager, "_tasks", {}))
+            or (manager is not None and manager.get_task(job_id) is not None)
             or (task is not None and not task.done())
             or job_id in getattr(self, "_active_handles", {})
         )
@@ -250,7 +250,7 @@ class AgentRuntimeToolsMixin:
         if (checker := getattr(self, "_termination_checker", None)) is not None:
             checker.record_tool_result(kept or ending)
         if subagent:
-            run = ending.run or run_of(kept) or {}
+            run = ending.run or (kept.facts() if kept is not None else {})
             ending = replace(
                 ending, run={**run, "subagent": run.get("subagent") or name}
             )
@@ -264,6 +264,7 @@ class AgentRuntimeToolsMixin:
         job_id = getattr(event, "job_id", "")
         cleared = job_id in getattr(self, "_cleared_job_ids", set())
         if not self._running and not cleared:
+            self._clear_direct_job_tracking(job_id)
             return
         self._tell_ended(ending_of(job_id, event))
         logger.info("Background job completed", job_id=job_id)
@@ -293,10 +294,8 @@ class AgentRuntimeToolsMixin:
             # its turn is being discarded, so drop instead of enqueue.
             self._clear_direct_job_tracking(job_id)
             return
-        if hasattr(self, "_job_spawn_turn"):
-            self._job_spawn_turn.pop(job_id, None)
-        if self._should_notify_controller_on_background_complete(job_id):
+        reports = self._should_notify_controller_on_background_complete(job_id)
+        self._clear_direct_job_tracking(job_id)
+        if reports:
             stamp_pending_id(event)
             self._event_inbox.put(EventEnvelope(event))
-        else:
-            self._bg_controller_notify.pop(job_id, None)

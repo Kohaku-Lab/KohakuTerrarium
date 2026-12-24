@@ -49,9 +49,7 @@ def read_lines(agent: "Agent") -> None:
     if type(agent.input) is not CLIInput:
         replace_input(agent, CLIInput(prompt=""))
     if agent.config.output.type == "tui":
-        plain = StdoutOutput()
-        plain.supports_interactive = False
-        agent.output_router.default_output = plain
+        agent.output_router.default_output = StdoutOutput()
 
 
 class WaitNotes(BaseOutputModule):

@@ -32,14 +32,6 @@ PREVIEW_CHARS = 5000
 
 _ANSI_ESCAPE = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]")
 _WORDS = {"interrupted": "Interrupted", "cancelled": "Cancelled"}
-_USED = (
-    "turns",
-    "duration",
-    "total_tokens",
-    "prompt_tokens",
-    "completion_tokens",
-    "cached_tokens",
-)
 
 
 @dataclass(frozen=True, slots=True)
@@ -171,21 +163,13 @@ def ending_of(job_id: str, result: Any) -> Ending:
             names = ("error", "exit_code", "interrupted", "cancelled", "success")
             facts = {name: getattr(result, name, None) for name in names}
             metadata = getattr(result, "metadata", None)
-            return _read(job_id, facts, result.output, metadata, run_of(result))
+            return _read(job_id, facts, result.output, metadata, _run_of(result))
     return Ending(job_id, output=str(result))
 
 
-def run_of(result: Any) -> dict[str, Any] | None:
-    """What a sub-agent used for its result; ``None`` when a tool gave the result."""
-    if not hasattr(result, "turns"):
-        return None
-    metadata = getattr(result, "metadata", None) or {}
-    return {
-        "tools_used": metadata.get("tools_used", []),
-        **{name: metadata.get(name, "") for name in ("subagent", "llm_name", "model")},
-        **{name: getattr(result, name, 0) for name in _USED},
-        **(getattr(result, "cost", None) or {}),
-    }
+def _run_of(result: Any) -> dict[str, Any] | None:
+    """Who ran for a result and at what price; ``None`` when a tool gave it."""
+    return result.facts() if hasattr(result, "facts") else None
 
 
 def _read(
@@ -229,7 +213,7 @@ def _plain(error: str) -> str:
 def put_before(line: str, output: Any) -> Any:
     """``output`` of text or content parts below ``line``."""
     if isinstance(output, list) and output:
-        head = TextPart(text=line)
+        head = TextPart(text=f"{line}\n")
         return [head.to_dict() if isinstance(output[0], dict) else head, *output]
     return f"{line}\n{output}" if output else line
 
@@ -243,4 +227,4 @@ def goes_on(name: str, job_id: str, note: str = "", *, waits: bool = False) -> s
     )
 
 
-__all__ = ["Ending", "OK", "ending_of", "goes_on", "put_before", "run_of"]
+__all__ = ["Ending", "OK", "ending_of", "goes_on", "put_before"]

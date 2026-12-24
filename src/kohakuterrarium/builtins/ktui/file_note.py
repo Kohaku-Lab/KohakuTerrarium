@@ -36,6 +36,10 @@ ALONE = (
     "{machine} went on by itself from {since} to {until}: {n} messages.",
 )
 
+LITTLE_ROOM = "{program} gives {model} only {room} tokens of context. KT leaves out what does not fit, so the creature knows less at a time. This gives it more: {setting}"
+LESS_ROOM = "{program} gives {model} only {room} of the {most} tokens of context it can have. KT leaves out what does not fit, so the creature knows less at a time. This gives it more: {setting}"
+AS_TEXT = "{model} takes no tool calls where it runs, so KT has it write them as text. That works less well than with a model that takes them."
+
 
 def _away(note: Mapping[str, Any]) -> Iterator[str]:
     since, until = away_times(note)
@@ -56,6 +60,12 @@ def _answering(note: Mapping[str, Any]) -> Iterator[str]:
     if note.get("waits"):
         yield say("If it finishes, the answer comes when it is back.")
     yield say("{command} answers again here.", command=ANSWER_AGAIN)
+
+
+def _little_room(note: Mapping[str, Any]) -> str:
+    sizes = {"room": f"{note['room']:,}", "most": f"{note['most']:,}"}
+    named = {key: note[key] for key in ("program", "model", "setting")}
+    return say(LESS_ROOM if note["most"] else LITTLE_ROOM, **named, **sizes)
 
 
 def _without_key(note: dict) -> str:
@@ -177,6 +187,10 @@ def file_note_line(note: Mapping[str, Any]) -> str:
                 say(line, server=note["server"]),
                 said_service_error(note["error"]),
             ]
+        case "little_room":
+            said = [_little_room(note)]
+        case "calls_as_text":
+            said = [say(AS_TEXT, model=note["model"])]
         case "key_missing":
             said = [_without_key(note)]
         case "plugin_failed":

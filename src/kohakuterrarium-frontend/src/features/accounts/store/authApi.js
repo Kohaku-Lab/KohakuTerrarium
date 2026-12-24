@@ -78,9 +78,9 @@ export const authApi = {
     return data.user
   },
 
-  /** Patch role / is_active / kind / folders.  Backend guards the last active admin. */
-  async patchUser(userId, { role, isActive, kind, folders } = {}) {
-    const body = { kind, folders }
+  /** Patch role / is_active / kind / folders / password.  Backend guards the last active admin. */
+  async patchUser(userId, { role, isActive, kind, folders, password } = {}) {
+    const body = { kind, folders, password }
     if (role !== undefined) body.role = role
     if (isActive !== undefined) body.is_active = isActive
     const { data } = await api.patch(`${PREFIX}/users/${userId}`, body)
@@ -91,6 +91,13 @@ export const authApi = {
     const { data } = await api.delete(`${PREFIX}/users/${userId}`)
     return data
   },
+
+  /** `{ accounts: [{ id, username, folder, bytes }], free }`; a deleted account has no `username`. */
+  accountSpace: async () => (await api.get(`${PREFIX}/users/space`, { timeout: 0 })).data,
+
+  /** New accounts need an invitation, whose link works from now on. */
+  inviteOnly: async () =>
+    (await api.put(`${PREFIX}/admin/registration`, { mode: "invite_only" })).data,
 
   // ── Admin: invitations ─────────────────────────────────────────
   async listInvitations() {

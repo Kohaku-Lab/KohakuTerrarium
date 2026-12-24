@@ -149,7 +149,7 @@ kt ui creatures/my-swe
 > 创建 demo.ipynb，放一个打印 1 到 5 的平方的单元格
 ```
 
-它会照你写的规则做事，并调用新工具 `notebook_edit`。做完离开就好，会话会自动保存。
+它会照你写的规则做事，并调用新工具 `notebook_edit`。生物要改东西之前，KT 会先问你：按 `F2`，用方向键选**允许一次**，再按 Enter。哪些事会问、怎么关掉，见[改东西前先询问](../guides/asking-before-changes.md)。做完离开就好，会话会自动保存。
 
 ## 你学到了什么
 

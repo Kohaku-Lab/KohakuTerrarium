@@ -38,6 +38,15 @@ a running sub-agent gets one the same way. `group_send` and
 `group_add_node` do the same; a creature in another folder or on another machine
 is told whose folder the files are in, with absolute paths.
 
+## When one is stopped
+
+You can stop one in the interface; the creature does it with `stop_task`. Its open
+tool calls are stopped with it, and the creature is told who stopped it and reads
+what the sub-agent had said so far. When the model does not answer, a sub-agent
+waits and tries again like its creature, and goes on with the creature's new model
+when you choose another one. After KT was killed, the session holds what a
+sub-agent had done until at most 15 seconds before; the run counts as stopped.
+
 ## Builtin task helpers
 
 ```yaml

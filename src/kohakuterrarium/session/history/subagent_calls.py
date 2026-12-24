@@ -3,6 +3,8 @@
 from collections.abc import Iterable
 from typing import Any
 
+from kohakuterrarium.session.history.told import JOB_TOLD
+
 _KINDS = {"subagent_call": "tool_call", "subagent_result": "tool_result"}
 
 
@@ -14,6 +16,12 @@ def as_function_calls(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """
     if not any(event.get("type") in _KINDS for event in events):
         return events
+    answered = {
+        job: event["tool_call_id"]
+        for event in events
+        if event.get("type") == JOB_TOLD and event.get("tool_call_id")
+        for job in (*event["jobs"], *event["running"])
+    }
     announced = _announced_ids(events)
     shown = []
     for event in events:
@@ -23,8 +31,11 @@ def as_function_calls(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
         event = {**event, "type": kind, "call_id": event.get("job_id") or ""}
         if kind == "tool_call":
             event.setdefault("args", {"task": event.get("task") or ""})
+        if kind == "tool_call" and not event.get("tool_call_id"):
             waiting = announced.get(_place(event), {}).get(event.get("name"))
-            if waiting and not event.get("tool_call_id"):
+            if event["call_id"] in answered:
+                event["tool_call_id"] = answered[event["call_id"]]
+            elif waiting:
                 event["tool_call_id"] = waiting.pop(0)
         shown.append(event)
     return shown

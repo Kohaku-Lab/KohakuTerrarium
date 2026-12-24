@@ -19,6 +19,7 @@ import yaml
 from kohakuterrarium import tool as kt_tool
 from kohakuterrarium.core.agent.tools import dispatch
 from kohakuterrarium.core.events import EventType, TriggerEvent
+from kohakuterrarium.core.turn import ReplyCapture
 from kohakuterrarium.llm.message import FilePart, TextPart
 from kohakuterrarium.llm.profiles.api_keys import save_api_key
 from kohakuterrarium.llm.profiles.resolve import save_backend, save_profile
@@ -26,7 +27,10 @@ from kohakuterrarium.llm.profiles.types import LLMBackend, LLMPreset
 from kohakuterrarium.modules.output.base import BaseOutputModule
 from kohakuterrarium.modules.plugin.base import BasePlugin
 from kohakuterrarium.modules.subagent.config import SubAgentConfig
+from kohakuterrarium.modules.tool.base import ExecutionMode
 from kohakuterrarium.terrarium import LocalTerrariumService, Terrarium
+from kohakuterrarium.terrarium.guest.talk import answer_text
+from kohakuterrarium.terrarium.tools.deliver import deliver_direct
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 from kohakuterrarium.testing.llm_seam import real_llm_providers
 from tests.helpers.fake_model_server import Answer, fake_model_server
@@ -537,6 +541,9 @@ async def test_a_stop_or_a_fault_at_any_moment_keeps_every_message(
         result = await agent.run("eighth", raise_on_error=False)
         assert result.status == "error" and "the screen is gone" in result.error
         assert plugin.ended[-1] == "eighth"
+        # One who only sends hears that its turn is over, not that it still waits.
+        output.breaks_at = "start"
+        assert await agent.inject_input("eighth again") is True
         await answered("ninth")
 
         async def stopped_in_a_deaf_tool(text: str) -> None:
@@ -573,3 +580,75 @@ async def test_a_stop_or_a_fault_at_any_moment_keeps_every_message(
         wanted += ("eighth", "ninth", "tenth", "held up", "tick", "tock", "twelfth")
         said = "\n".join(text for role, text in told() if role == "user")
         assert [word for word in wanted if word not in said] == []
+
+
+async def test_work_that_goes_on_is_neither_forgotten_nor_waited_for_in_vain(tmp_path):
+    release, begun = asyncio.Event(), asyncio.Event()
+
+    async def work() -> str:
+        """Work for a while."""
+        begun.set()
+        await release.wait()
+        return "the work is done"
+
+    llm, moved = FedLLM(), []
+
+    class _Moves(BaseOutputModule):
+        async def write(self, content: str) -> None:
+            pass
+
+        def on_activity(self, activity_type: str, detail: str) -> None:
+            if activity_type == "task_promoted":
+                moved.append(detail)
+
+    async with Terrarium() as engine, _set_at_the_end(release):
+        config = _write_config(tmp_path, tool_format="bracket")
+        creature = await engine.add_creature(config, pwd=str(tmp_path), llm=llm)
+        other = await engine.add_creature(
+            config, creature_id="bob", pwd=str(tmp_path), llm=FedLLM()
+        )
+        agent = creature.agent
+        agent.add_tool(kt_tool(work, name="work"))
+        agent.add_tool(
+            kt_tool(work, name="paint", execution_mode=ExecutionMode.BACKGROUND)
+        )
+        agent.output_router.add_secondary(_Moves())
+        service = LocalTerrariumService(engine)
+
+        async def begins(text: str, call: str) -> asyncio.Task:
+            begun.clear()
+            llm.replies[text] = f"[/{call}][{call}/]"
+            turn = asyncio.create_task(agent.run(text, raise_on_error=False))
+            await asyncio.wait_for(begun.wait(), 10)
+            return turn
+
+        # Moved to the background right before a stop: said once, and still owed.
+        turn = await begins("start", "work")
+        (job,) = await service.list_jobs(creature.creature_id)
+        assert await service.promote_job(creature.creature_id, job["job_id"])
+        agent.interrupt()
+        await turn
+        settled = asyncio.create_task(agent.wait_until_settled())
+        assert not agent.settled
+        release.set()
+        await asyncio.wait_for(settled, 10)
+        assert "the work is done" in llm.requests[-1]
+        assert len(moved) == 1
+
+        # Stopped with a tool in the background: after a start nothing is owed.
+        release.clear()
+        await (await begins("paint it", "paint"))
+        assert not agent.settled
+        await creature.stop()
+        await creature.start()
+        await asyncio.wait_for(agent.run_until_settled("hello"), 10)
+
+        # A question asked during a pause is answered after it.
+        creature.pause()
+        reply = ReplyCapture()
+        deliver_direct(other, creature, "how much?", "group_send", reply=reply)
+        answer = asyncio.create_task(answer_text(reply))
+        await asyncio.sleep(0)
+        assert not answer.done()
+        creature.resume()
+        assert "how much?" in await asyncio.wait_for(answer, 10)

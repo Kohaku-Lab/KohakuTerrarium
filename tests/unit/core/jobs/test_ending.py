@@ -39,7 +39,7 @@ def _tool(**result):
         (
             _tool(error="boom", output=[PICTURE]),
             "error",
-            [TextPart(text="Error: boom"), PICTURE],
+            [TextPart(text="Error: boom\n"), PICTURE],
         ),
         (_tool(error="\x1b[31mred\x1b[0m"), "error", "Error: red"),
         (_tool(error=LONG), "error", f"Error: {LONG}"),
@@ -111,7 +111,7 @@ def test_an_end_in_the_background_reaches_the_model_with_its_reason(result, line
         (_tool(error="boom"), "## bash_x - ERROR\nError: boom"),
         (
             _tool(output=[PICTURE]),
-            [TextPart(text="## bash_x - OK"), PICTURE],
+            [TextPart(text="## bash_x - OK\n"), PICTURE],
         ),
     ],
 )

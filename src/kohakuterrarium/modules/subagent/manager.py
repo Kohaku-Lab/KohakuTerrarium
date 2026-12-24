@@ -1,36 +1,49 @@
-"""Manage sub-agent lifecycle, jobs, and results."""
+"""Start, follow and stop the sub-agents of one creature.
+
+How a run lives is told in ``README.md``.
+"""
 
 import asyncio
-from collections.abc import Collection
-from copy import deepcopy
+from collections.abc import Awaitable, Callable, Collection
+from dataclasses import dataclass, field, replace
+from functools import partial
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 from kohakuterrarium.core.asyncio_compat import request_cancellation
 from kohakuterrarium.core.budget import IterationBudget
 from kohakuterrarium.core.conversation.context_snapshot import ContextSnapshot
-from kohakuterrarium.modules.subagent.side import SideConversationMixin, side_title
 from kohakuterrarium.core.jobs.durable import commit_records
-from kohakuterrarium.core.jobs.job import JobState, JobStatus, JobStore, JobType
-from kohakuterrarium.core.jobs.job import generate_job_id
+from kohakuterrarium.core.jobs.job import (
+    USER_STOPPED,
+    JobResult,
+    JobState,
+    JobStatus,
+    JobStore,
+    JobType,
+    generate_job_id,
+)
 from kohakuterrarium.core.known_files.handover import task_note, with_note
-from kohakuterrarium.core.known_files.record import KnownFiles
 from kohakuterrarium.core.loader import ModuleLoader
 from kohakuterrarium.core.registry import Registry
 from kohakuterrarium.core.tools.output import truncate_text_utf8
 from kohakuterrarium.llm.base import LLMProvider
-from kohakuterrarium.modules.subagent.base import SubAgent, SubAgentJob, SubAgentResult
+from kohakuterrarium.llm.room import room_of
+from kohakuterrarium.modules.subagent.base import SubAgent
 from kohakuterrarium.modules.subagent.config import SubAgentConfig, SubAgentInfo
 from kohakuterrarium.modules.subagent.fork_policy import ForkToolPolicy
 from kohakuterrarium.modules.subagent.live import LiveChildrenMixin
+from kohakuterrarium.modules.subagent.model_resolve import (
+    release_llm,
+    resolve_subagent_llm,
+)
+from kohakuterrarium.modules.subagent.record import RunRecord
+from kohakuterrarium.modules.subagent.result import SubAgentResult
 from kohakuterrarium.modules.subagent.runtime_builders import (
     build_compact_manager,
     build_plugin_manager,
-    child_tool_context,
-    load_and_wrap_plugins,
-    resolve_llm,
 )
-from kohakuterrarium.modules.subagent.model_resolve import release_forked_llm
+from kohakuterrarium.modules.subagent.side import Side, SideConversationMixin
 from kohakuterrarium.modules.tool.base import DEFAULT_MAX_OUTPUT
 from kohakuterrarium.parsing.events import SubAgentCallEvent
 from kohakuterrarium.utils.limits import current_limits, under
@@ -38,6 +51,37 @@ from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.text import fault_text, says_yes
 
 logger = get_logger(__name__)
+
+_NO_WORDS = "The sub-agent ended without an answer in words."
+_STATES = {True: JobState.DONE, False: JobState.ERROR}
+
+
+@dataclass
+class SubAgentJob:
+    """One run that the manager follows; one that never started has no ``subagent``.
+
+    ``models`` are the model connections that belong to this run alone.
+    """
+
+    job_id: str
+    name: str
+    subagent: SubAgent | None = None
+    record: RunRecord | None = None
+    models: list[LLMProvider] = field(default_factory=list)
+    task: asyncio.Task[SubAgentResult] | None = None
+    result: SubAgentResult | None = None
+    # Whether its work has begun, and whether that is over and only kept now.
+    begun: bool = False
+    settling: bool = False
+
+    @property
+    def running(self) -> bool:
+        return self.task is not None and not self.task.done()
+
+    @property
+    def for_user(self) -> bool:
+        """Whether it is a side conversation, of which the creature hears nothing."""
+        return self.subagent is not None and self.subagent.side is not None
 
 
 class SubAgentManager(SideConversationMixin, LiveChildrenMixin):
@@ -52,12 +96,11 @@ class SubAgentManager(SideConversationMixin, LiveChildrenMixin):
         tool_format: str | None = None,
         default_plugin_specs: list[dict[str, Any]] | None = None,
         strict: bool = False,
-        working_dir: Path | None = None,
         *,
         subagent_models: dict[str, str] | None = None,
         init_plugins: Callable[..., Any] | None = None,
     ):
-        """Initialize parent resources, depth limits, and job tracking."""
+        """Keep what the runs share; the creature sets the rest once it is built."""
         self._init_plugins = init_plugins
         self._subagent_models = subagent_models
         self.parent_registry = parent_registry
@@ -65,19 +108,16 @@ class SubAgentManager(SideConversationMixin, LiveChildrenMixin):
         self.job_store = job_store or JobStore()
         self.agent_path = agent_path
         self._strict = strict
-        self._working_dir = working_dir
         self._tool_format: str | None = tool_format
         self._default_plugin_specs = default_plugin_specs or []
         self._loader = ModuleLoader(agent_path=agent_path)
         self._limits = current_limits()
 
-        self._on_complete: Callable[[Any], None] | None = None
-        self._on_tool_activity: Callable[[str, str, str, str], None] | None = None
+        self._on_tool_activity: Callable[..., None] | None = None
         self.on_note: Callable[[dict[str, Any]], None] | None = None
         self._parent_executor: Any = None
         self._host_agent: Any = None
         self._capture_context: Any = None
-        self._side_locks: dict[str, asyncio.Lock] = {}
         # Parent post-run hooks execute at result collection without rebinding jobs.
         self._parent_plugins: Any = None
         # The legacy iteration budget is separate from plugin-owned budget state.
@@ -88,14 +128,21 @@ class SubAgentManager(SideConversationMixin, LiveChildrenMixin):
         self._configs: dict[str, SubAgentConfig] = {}
 
         self._jobs: dict[str, SubAgentJob] = {}
-        self._tasks: dict[str, asyncio.Task] = {}
-        self._results: dict[str, SubAgentResult] = {}
+        self._init_sides()
 
-    def _resolve_subagent_llm(self, config: SubAgentConfig) -> LLMProvider:
-        return resolve_llm(self.llm, config, subagent_models=self._subagent_models)
+    def _model_for(
+        self, config: SubAgentConfig, models: list[LLMProvider]
+    ) -> LLMProvider:
+        """The model of a sub-agent; noted in ``models`` when it is not the creature's."""
+        model = resolve_subagent_llm(
+            self.llm, config, subagent_models=self._subagent_models
+        )
+        if model is not self.llm:
+            models.append(model)
+        return model
 
     def _model_follower(
-        self, config: SubAgentConfig, isolated: bool
+        self, config: SubAgentConfig, models: list[LLMProvider], isolated: bool
     ) -> Callable[[], LLMProvider | None]:
         """What gives a sub-agent its model anew, or None while the creature kept its own."""
         seen = self.llm
@@ -105,7 +152,7 @@ class SubAgentManager(SideConversationMixin, LiveChildrenMixin):
             if self.llm is seen:
                 return None
             seen = self.llm
-            model = self._resolve_subagent_llm(config)
+            model = self._model_for(config, models)
             return None if isolated and model is self.llm else model
 
         return follow
@@ -159,13 +206,6 @@ class SubAgentManager(SideConversationMixin, LiveChildrenMixin):
         """List registered sub-agent names."""
         return list(self._configs.keys())
 
-    def get_subagent_info(self, name: str) -> SubAgentInfo | None:
-        """Get sub-agent info for system prompt."""
-        config = self._configs.get(name)
-        if config:
-            return SubAgentInfo.from_config(config)
-        return None
-
     def get_subagents_prompt(self, visible: Callable[[str], bool] | None = None) -> str:
         """Generate sub-agents section for system prompt.
 
@@ -213,156 +253,109 @@ class SubAgentManager(SideConversationMixin, LiveChildrenMixin):
         background: bool = True,
         *,
         snapshot: ContextSnapshot | None = None,
-        audience: str = "controller",
-        continuation: bool = False,
-        run_index: int | None = None,
-        inherited_message_count: int | None = None,
+        side: Side | None = None,
     ) -> str:
-        """Spawn a registered sub-agent and optionally await its completion.
+        """Start a registered sub-agent and optionally await its end.
 
         Names in ``task`` that lead to no file but fit known ones are explained in a
-        line below it; the sub-agent's ``task_text`` holds both.
+        line below it; the sub-agent's ``task_text`` holds both. ``side`` makes it a
+        conversation of the user.
         """
         config = self._configs.get(name)
         if config is None:
             raise ValueError(f"Sub-agent not registered: {name}")
-
-        if job_id is None:
-            job_id = generate_job_id(f"agent_{name}")
-
-        if audience not in {"controller", "user"}:
-            raise ValueError("Invalid sub-agent audience")
         if config.fork_context and snapshot is None:
             if self._capture_context is None:
                 raise ValueError("Parent context capture is unavailable")
             snapshot = self._capture_context()
-        if audience == "user":
-            config = deepcopy(config)
-            config.budget_inherit = False
-            config.budget_allocation = None
-        effective_tool_format = config.tool_format or self._tool_format
+        if side is not None:
+            config = replace(config, budget_inherit=False, budget_allocation=None)
 
-        plugin_manager = build_plugin_manager(
+        job = SubAgentJob(job_id or generate_job_id(f"agent_{name}"), name)
+        child = job.subagent = self._build(config, job.models, snapshot, side)
+        try:
+            if child.plugins:
+                await child.plugins.load_all(
+                    child.plugin_context(), strict=self._strict
+                )
+        except BaseException:
+            await self._release(job)
+            raise
+
+        if snapshot is None:
+            known = getattr(self._host_agent, "known_files", None)
+            task = with_note(task, task_note(task, known))
+        child.task_text = task
+        job.record = RunRecord(
+            child,
+            job.job_id,
+            lambda: (self._session_store, self._parent_name),
+            run=side.run if side is not None else None,
+        )
+        self._listen_to(job)
+        self._let_go_of_finished()
+        self._follow(job)
+        job.task = asyncio.create_task(self._run(job))
+        logger.info("Sub-agent started", subagent_name=name, job_id=job.job_id)
+        if not background:
+            await job.task
+        return job.job_id
+
+    def _build(
+        self,
+        config: SubAgentConfig,
+        models: list[LLMProvider],
+        snapshot: ContextSnapshot | None,
+        side: Side | None,
+    ) -> SubAgent:
+        """The sub-agent of a run, with everything but its loaded plugins."""
+        plugins = build_plugin_manager(
             config,
             self._loader,
             self._child_plugin_specs(),
             strict=self._strict,
             init_plugins=self._init_plugins,
         )
-        llm = self._resolve_subagent_llm(config)
+        llm = self._model_for(config, models)
         if snapshot is not None and llm is self.llm:
             raise ValueError(
                 "This provider cannot create an isolated context fork; implement fork()"
             )
-        compact_manager = build_compact_manager(config, llm)
-
         with under(self._limits):
-            subagent = SubAgent(
+            child = SubAgent(
                 config=config,
                 parent_registry=self.parent_registry,
                 llm=llm,
                 agent_path=self.agent_path,
-                tool_format=effective_tool_format,
-                plugin_manager=plugin_manager,
-                compact_manager=compact_manager,
+                tool_format=config.tool_format or self._tool_format,
+                plugin_manager=plugins,
+                compact_manager=build_compact_manager(config, llm),
                 snapshot=snapshot,
-                audience=audience,
-                continuation=continuation,
+                side=side,
+                host=self._parent_executor,
+                policy=ForkToolPolicy(self._parent_plugins, config.name),
+                known_files=getattr(self._host_agent, "known_files", None),
+                store=lambda: self._session_store,
             )
-        if inherited_message_count is not None:
-            subagent._inherited_message_count = inherited_message_count
-
-        subagent._job_id = job_id
+        child.new_compact_manager = partial(build_compact_manager, config)
         desk = getattr(self._host_agent, "outage", None)
-        subagent.wait_at(desk, self._model_follower(config, snapshot is not None))
-        subagent._fork_policy = ForkToolPolicy(self._parent_plugins, config.name)
+        child.wait_at(desk, self._model_follower(config, models, snapshot is not None))
+        child.iteration_budget = self._resolve_child_budget(config)
+        return child
 
-        # Preserve the legacy shared-budget contract when configured.
-        subagent.iteration_budget = self._resolve_child_budget(config)
-        try:
-            await load_and_wrap_plugins(
-                plugin_manager,
-                subagent,
-                llm,
-                self._working_dir or self.agent_path,
-                strict=self._strict,
-            )
-        except BaseException:
-            await plugin_manager.unload_all()
-            if compact_manager is not None:
-                await compact_manager.cancel()
-            if llm is not self.llm:
-                await llm.close()
-            raise
+    def _listen_to(self, job: SubAgentJob) -> None:
+        """Let the record and the displays follow the run."""
+        child = job.subagent
+        child.on_checkpoint = job.record.save
+        child.on_note = self.on_note
+        if job.for_user or self._on_tool_activity is None:
+            return
+        told = self._on_tool_activity
 
-        if self._on_tool_activity and audience == "controller":
-            sa_name = name
-            sa_job_id = job_id
-            parent_cb = self._on_tool_activity
+        def forward(kind: str, tool: str, detail: str, extra: Any = None) -> None:
+            told(job.name, kind, tool, detail, job.job_id, extra)
 
-            def _forward_activity(activity_type, tool_name, detail, extra=None):
-                parent_cb(sa_name, activity_type, tool_name, detail, sa_job_id, extra)
-
-            subagent.on_tool_activity = _forward_activity
-
-        subagent.on_note = self.on_note
-
-        known = getattr(self._host_agent, "known_files", None)
-        if snapshot is None:
-            task = with_note(task, task_note(task, known))
-        subagent._task_text = task
-        if self._parent_executor:
-            builder = self._parent_executor._build_tool_context
-            subagent.working_folder = lambda: getattr(
-                self._parent_executor, "working_folder", None
-            )
-            subagent.known_files = KnownFiles(
-                lambda: subagent.conversation.get_messages(),
-                subagent.working_folder,
-                known,
-            )
-            subagent._build_tool_context = child_tool_context(
-                builder, subagent, forked=snapshot is not None
-            )
-
-        if self._session_store:
-            subagent._session_store = self._session_store
-            subagent._parent_name = self._parent_name
-            subagent._run_index = (
-                run_index
-                if run_index is not None
-                else self._session_store.next_subagent_run(self._parent_name, name)
-            )
-
-        if audience == "user":
-            subagent._side_title = side_title(task)
-            subagent.on_checkpoint = lambda: self._persist_side(job_id, subagent)
-        self._let_go_of_finished()
-        job = SubAgentJob(subagent, job_id)
-        self._jobs[job_id] = job
-
-        status = JobStatus(
-            job_id=job_id,
-            job_type=JobType.SUBAGENT,
-            type_name=name,
-            state=JobState.RUNNING,
-        )
-        self.job_store.register(status)
-
-        task_obj = asyncio.create_task(self._run_subagent(job_id, job, task))
-        self._tasks[job_id] = task_obj
-
-        if not background:
-            await task_obj
-
-        logger.info(
-            "Spawned sub-agent",
-            subagent_name=name,
-            job_id=job_id,
-            background=background,
-        )
-
-        return job_id
+        child.on_tool_activity = forward
 
     async def spawn_from_event(self, event: SubAgentCallEvent) -> tuple[str, bool]:
         """Spawn from a parsed call while preserving the model's wait intent."""
@@ -373,254 +366,175 @@ class SubAgentManager(SideConversationMixin, LiveChildrenMixin):
 
     def fail_start(self, name: str, error: str) -> str:
         """Record a call that could not start as a finished, failed job."""
-        job_id = generate_job_id(f"agent_{name}")
         result = SubAgentResult(success=False, error=error)
         result.metadata.update(subagent=name, refused=True)
-        self._results[job_id] = result
-        self.job_store.register(
-            JobStatus(
-                job_id=job_id,
-                job_type=JobType.SUBAGENT,
-                type_name=name,
-                state=JobState.ERROR,
-                error=error,
-            )
-        )
-        self._tasks[job_id] = asyncio.create_task(self._finished(result))
-        return job_id
+        job = SubAgentJob(generate_job_id(f"agent_{name}"), name)
+        job.result, job.settling = result, True
+        self._follow(job)
+        self._note_state(job, JobState.ERROR)
+        job.task = asyncio.create_task(self._finished(result))
+        return job.job_id
 
     @staticmethod
     async def _finished(result: SubAgentResult) -> SubAgentResult:
         return result
 
-    def _update_persisted_result(self, job_id: str, result: SubAgentResult) -> None:
-        """Keep canonical persisted metadata aligned with transformed results."""
-        store = self._session_store
-        find_run = (
-            getattr(store, "find_subagent_run", None) if store is not None else None
-        )
-        if not callable(find_run):
-            return
-        row = find_run(job_id, parent=self._parent_name)
-        if row is None:
-            return
-        meta = dict(row.get("meta") or {})
-        meta.update(
-            {
-                "success": result.success,
-                "error": result.error,
-                "interrupted": result.interrupted,
-                "cancelled": result.cancelled,
-                "turns": result.turns,
-                "duration": result.duration,
-                "total_tokens": result.total_tokens,
-                "prompt_tokens": result.prompt_tokens,
-                "completion_tokens": result.completion_tokens,
-                "cached_tokens": result.cached_tokens,
-                **result.cost,
-            }
-        )
-        store.save_subagent(
-            parent=str(row["parent"]),
-            name=str(row["name"]),
-            run=int(row["run"]),
-            meta=meta,
+    def _follow(self, job: SubAgentJob) -> None:
+        """Track ``job`` as one that runs."""
+        self._jobs[job.job_id] = job
+        self.job_store.register(
+            JobStatus(
+                job_id=job.job_id,
+                job_type=JobType.SUBAGENT,
+                type_name=job.name,
+                state=JobState.RUNNING,
+            )
         )
 
-    @staticmethod
-    def _stamp_model_metadata(result: SubAgentResult, subagent: SubAgent) -> None:
-        result.metadata.update(
-            {
-                "subagent": subagent.config.name,
-                "llm_name": getattr(subagent.llm, "_llm_identifier", "") or "",
-                "model": getattr(subagent.llm, "model", "")
-                or getattr(getattr(subagent.llm, "config", None), "model", "")
-                or "",
-            }
+    def _note_state(self, job: SubAgentJob, state: JobState) -> None:
+        """Show how ``job`` ended; what a side conversation says stays private."""
+        result = None if job.for_user else job.result
+        output = result.output if result is not None else ""
+        self.job_store.update_status(
+            job.job_id,
+            state=state,
+            output_lines=output.count("\n") + 1 if output else 0,
+            output_bytes=len(output),
+            preview=output[:200],
+            error=result.error if result is not None else None,
         )
+        if result is not None:
+            self.job_store.store_result(
+                JobResult(
+                    job_id=job.job_id,
+                    output=output,
+                    exit_code=0 if result.success else 1,
+                    error=result.error,
+                    metadata={"turns": result.turns, "duration": result.duration},
+                )
+            )
 
-    def _keep_result(
-        self, job_id: str, job: SubAgentJob, result: SubAgentResult
-    ) -> None:
-        """Save how a run ended, with its conversation and what it cost."""
-        self._stamp_model_metadata(result, job.subagent)
-        job.subagent.keep(result)
-        self._update_persisted_result(job_id, result)
+    # ── one run ─────────────────────────────────────────────────────
+
+    async def _run(self, job: SubAgentJob) -> SubAgentResult:
+        """Run a sub-agent to its end, whatever that is, and keep how it ended."""
+        child = job.subagent
+        try:
+            job.begun = True
+            if child.stop_reason is not None:
+                raise asyncio.CancelledError
+            await commit_records(self._session_store)
+            result = await child.run(child.task_text)
+        except asyncio.CancelledError:
+            reason = child.stop_reason
+            how = {"interrupted": True} if reason else {"cancelled": True}
+            result = child.build_result(reason or USER_STOPPED, **how)
+        except Exception as e:
+            logger.error("Sub-agent failed", job_id=job.job_id, error=str(e))
+            result = child.build_result(fault_text(e))
+        job.settling = True
+        try:
+            return await self._settle(job, result)
+        finally:
+            await self._release(job)
+
+    async def _settle(self, job: SubAgentJob, result: SubAgentResult) -> SubAgentResult:
+        """Give the plugins, the session and the creature or the user the result."""
+        child = job.subagent
+        result = await self._tell_plugins(job, result)
+        result.metadata.update(child.runs_on())
+        await _step("late messages", child.take_late_messages())
+        job.record.save(result)
+        if not job.for_user:
+            if result.success and not result.output.strip():
+                result.output = _NO_WORDS
+            result.output, _ = truncate_text_utf8(
+                result.output,
+                DEFAULT_MAX_OUTPUT.fitted(room_of(self.llm)),
+                tool_name=job.name,
+            )
+        job.result = result
+        state = JobState.CANCELLED if result.stopped else _STATES[result.success]
+        self._note_state(job, state)
+        logger.info(
+            "Sub-agent ended",
+            job_id=job.job_id,
+            state=state.value,
+            turns=result.turns,
+            reason=result.error or "",
+        )
+        if job.for_user:
+            said = result.output or result.error or "Side conversation finished"
+            self._notify_side("btw_result", said, job.record.meta(result))
+        return result
 
     async def _tell_plugins(
-        self, job_id: str, job: SubAgentJob, result: SubAgentResult
+        self, job: SubAgentJob, result: SubAgentResult
     ) -> SubAgentResult:
-        """Let the plugins of the parent see the result; they may replace it."""
+        """Let the plugins of the creature see the result; they may replace it.
+
+        That of a stopped run stays what it is.
+        """
         plugins = self._parent_plugins
-        if plugins is None or job.subagent._audience != "controller":
+        if plugins is None or job.for_user:
             return result
-        try:
-            rewritten = await plugins.run_pre_hooks(
-                "post_subagent_run",
-                result,
-                name=job.subagent.config.name,
-                job_id=job_id,
-            )
-        except Exception as exc:  # pragma: no cover - defensive
-            logger.warning(
-                "post_subagent_run hook failed",
-                job_id=job_id,
-                error=str(exc),
-                exc_info=True,
-            )
+        told = plugins.run_pre_hooks(
+            "post_subagent_run", result, name=job.name, job_id=job.job_id
+        )
+        rewritten = await _step("post_subagent_run", told)
+        if result.stopped or not isinstance(rewritten, SubAgentResult):
             return result
-        return rewritten if isinstance(rewritten, SubAgentResult) else result
+        return rewritten
 
-    async def _run_subagent(
-        self,
-        job_id: str,
-        job: SubAgentJob,
-        task: str,
-    ) -> SubAgentResult:
-        """Run sub-agent and update status."""
-        try:
-            await commit_records(self._session_store)
-            result = await self._tell_plugins(job_id, job, await job.run(task))
-            self._keep_result(job_id, job, result)
-            if job.subagent._audience == "controller" and result.output:
-                result.output, _ = truncate_text_utf8(
-                    result.output,
-                    DEFAULT_MAX_OUTPUT,
-                    tool_name=job.subagent.config.name,
-                )
-            self._results[job_id] = result
+    @staticmethod
+    async def _release(job: SubAgentJob) -> None:
+        """Give back everything the run held; one part that fails keeps no other."""
+        child = job.subagent
+        if child.plugins:
+            await _step("plugins", child.plugins.unload_all())
+        if (compaction := child.compact_manager) is not None:
+            await _step("compaction", compaction.cancel())
+            if compaction._llm is not child.llm:
+                await _step("model", release_llm(compaction._llm))
+        for model in job.models:
+            await _step("model", release_llm(model))
+        child.controller.given.cleanup()
 
-            if result.interrupted or result.cancelled:
-                state = JobState.CANCELLED
-            elif result.success:
-                state = JobState.DONE
-            else:
-                state = JobState.ERROR
-            public_output = (
-                result.output if job.subagent._audience == "controller" else ""
-            )
-            self.job_store.update_status(
-                job_id,
-                state=state,
-                output_lines=public_output.count("\n") + 1 if public_output else 0,
-                output_bytes=len(public_output),
-                preview=public_output[:200],
-                error=result.error if job.subagent._audience == "controller" else None,
-            )
-
-            job_result = job.to_job_result()
-            if job_result and job.subagent._audience == "controller":
-                self.job_store.store_result(job_result)
-
-            logger.info(
-                "Sub-agent completed",
-                job_id=job_id,
-                success=result.success,
-                turns=result.turns,
-            )
-            return result
-
-        except asyncio.CancelledError:
-            reason = getattr(job.subagent, "cancel_reason", "")
-            error_msg = reason or "Background sub-agent was cancelled by user."
-            logger.info("Sub-agent cancelled", job_id=job_id, reason=error_msg)
-            how = {"interrupted": True} if reason else {"cancelled": True}
-            result = job.subagent.build_result(error_msg, **how)
-            self._keep_result(job_id, job, result)
-            self._results[job_id] = result
-            self.job_store.update_status(
-                job_id,
-                state=JobState.CANCELLED,
-                error=error_msg,
-            )
-            await self._tell_plugins(job_id, job, result)
-            return result
-
-        except Exception as e:
-            logger.error("Sub-agent failed", job_id=job_id, error=str(e))
-            result = job.subagent.build_result(fault_text(e))
-            self._keep_result(job_id, job, result)
-            self._results[job_id] = result
-            self.job_store.update_status(
-                job_id,
-                state=JobState.ERROR,
-                error=(
-                    str(e)
-                    if job.subagent._audience == "controller"
-                    else "Side conversation failed"
-                ),
-            )
-            return result
-
-        finally:
-            if job.subagent._audience == "user":
-                try:
-                    self._finish_side(job_id, job.subagent, self._results.get(job_id))
-                except Exception as exc:
-                    logger.error(
-                        "Side conversation delivery failed",
-                        job_id=job_id,
-                        error=str(exc),
-                    )
-            if hasattr(job.subagent, "plugins") and job.subagent.plugins:
-                await job.subagent.plugins.unload_all()
-            compaction = job.subagent.compact_manager
-            if compaction is not None:
-                await compaction.cancel()
-                if compaction._llm is not job.subagent.llm:
-                    await release_forked_llm(compaction._llm)
-            if job.subagent._snapshot is not None:
-                await job.subagent.llm.close()
-            else:
-                await release_forked_llm(job.subagent.llm)
+    def is_running(self, job_id: str) -> bool:
+        """Whether a run has not come to its end yet."""
+        job = self._jobs.get(job_id)
+        return job is not None and job.running
 
     def get_task(self, job_id: str) -> asyncio.Task | None:
         """Return the task tracking ``job_id``, if present."""
-        return self._tasks.get(job_id)
+        job = self._jobs.get(job_id)
+        return job.task if job is not None else None
 
     async def wait_for(
-        self,
-        job_id: str,
-        timeout: float | None = None,
+        self, job_id: str, timeout: float | None = None
     ) -> SubAgentResult | None:
-        """Wait for one sub-agent result or return none on timeout."""
-        task = self._tasks.get(job_id)
-        if task is None:
-            return self._results.get(job_id)
+        """The result of one run once it is over; None while it goes on or is unknown."""
+        if self.is_running(job_id):
+            await asyncio.wait({self.get_task(job_id)}, timeout=timeout)
+        return self.get_result(job_id)
 
-        try:
-            return await asyncio.wait_for(task, timeout=timeout)
-        except asyncio.TimeoutError:
-            logger.warning("Wait timed out", job_id=job_id)
-            return None
+    def request_cancel(self, job_id: str, reason: str = "") -> bool:
+        """Ask a run to stop, without waiting for it; whether it was still there.
 
-    async def wait_all(
-        self,
-        timeout: float | None = None,
-    ) -> dict[str, SubAgentResult]:
-        """Wait for all tracked tasks within one total timeout."""
-        if not self._tasks:
-            return {}
-
-        try:
-            results = await asyncio.wait_for(
-                asyncio.gather(*self._tasks.values(), return_exceptions=True),
-                timeout=timeout,
-            )
-
-            return {
-                job_id: (
-                    result
-                    if isinstance(result, SubAgentResult)
-                    else SubAgentResult(error=str(result))
-                )
-                for job_id, result in zip(self._tasks.keys(), results)
-            }
-        except asyncio.TimeoutError:
-            return {
-                job_id: self._results.get(job_id, SubAgentResult(error="Timeout"))
-                for job_id in self._tasks.keys()
-            }
+        ``reason`` is what its result says when the user did not ask for it. A run
+        that is over and only being kept is left alone.
+        """
+        job = self._jobs.get(job_id)
+        if job is None or not job.running:
+            return False
+        if job.settling:
+            return True
+        if job.subagent.stop_reason is None:
+            job.subagent.stop_reason = reason
+        # One that has not begun sees that by itself, so that it is kept too.
+        if job.begun:
+            request_cancellation(job.task)
+        return True
 
     def request_cancel_all(
         self, reason: str = "", skip: Collection[str] = ()
@@ -629,14 +543,11 @@ class SubAgentManager(SideConversationMixin, LiveChildrenMixin):
 
         ``reason`` is what their results say; those in ``skip`` go on.
         """
-        pending: dict[str, asyncio.Task] = {}
-        for job_id, task in list(self._tasks.items()):
-            if not task.done() and job_id not in skip:
-                if (job := self._jobs.get(job_id)) and hasattr(job, "subagent"):
-                    job.subagent.cancel(reason)
-                request_cancellation(task)
-                pending[job_id] = task
-        return pending
+        return {
+            job_id: job.task
+            for job_id, job in list(self._jobs.items())
+            if job_id not in skip and self.request_cancel(job_id, reason)
+        }
 
     async def cancel_all(self) -> int:
         """Cancel and join all children before owner resources can close."""
@@ -646,21 +557,8 @@ class SubAgentManager(SideConversationMixin, LiveChildrenMixin):
         return len(pending)
 
     async def cancel(self, job_id: str, reason: str = "") -> bool:
-        """Request cooperative cancellation and cancel the backing task.
-
-        ``reason`` is what its result says when the user did not ask for it.
-        """
-        task = self._tasks.get(job_id)
-        if task is None or task.done():
-            return False
-
-        job = self._jobs.get(job_id)
-        if job and hasattr(job, "subagent"):
-            job.subagent.cancel(reason)
-
-        request_cancellation(task)
-        logger.debug("Cancelled sub-agent", job_id=job_id)
-        return True
+        """:meth:`request_cancel` for callers that await it."""
+        return self.request_cancel(job_id, reason)
 
     def get_status(self, job_id: str) -> JobStatus | None:
         """Get sub-agent job status."""
@@ -668,7 +566,8 @@ class SubAgentManager(SideConversationMixin, LiveChildrenMixin):
 
     def get_result(self, job_id: str) -> SubAgentResult | None:
         """Get sub-agent result (if completed)."""
-        return self._results.get(job_id)
+        job = self._jobs.get(job_id)
+        return job.result if job is not None else None
 
     def get_running_jobs(self) -> list[JobStatus]:
         """Get all running sub-agent jobs."""
@@ -683,15 +582,25 @@ class SubAgentManager(SideConversationMixin, LiveChildrenMixin):
 
         A side conversation that no session keeps stays.
         """
-        for job_id, task in list(self._tasks.items()):
-            if not task.done() or self.job_store.get_status(job_id) is not None:
-                continue
-            job = self._jobs.get(job_id)
-            if (
-                job is not None
-                and job.subagent._audience == "user"
-                and self._session_store is None
-            ):
-                continue
-            for kept in (self._tasks, self._jobs, self._results):
-                kept.pop(job_id, None)
+        for job_id, job in list(self._jobs.items()):
+            forgotten = self.job_store.get_status(job_id) is None
+            only_here = job.for_user and self._session_store is None
+            if forgotten and not job.running and not only_here:
+                del self._jobs[job_id]
+
+
+async def _step(what: str, step: Awaitable[Any]) -> Any:
+    """Await one step of the end of a run; a fault in it keeps none of the others."""
+    try:
+        return await step
+    except (Exception, asyncio.CancelledError) as exc:
+        logger.warning(
+            "A step at the end of a sub-agent failed",
+            step=what,
+            error=str(exc),
+            exc_info=True,
+        )
+        return None
+
+
+__all__ = ["SubAgentJob", "SubAgentManager"]

@@ -22,7 +22,11 @@
    ],
    "width": 1.313,
    "height": 1.266,
-   "tall": 1.212
+   "tall": 1.212,
+   "again": [
+    6,
+    14
+   ]
   },
   "busy": {
    "columns": 4,
@@ -71,6 +75,15 @@
    "width": 1.417,
    "height": 1.366,
    "tall": 1.282
+  },
+  "sleep": {
+   "columns": 1,
+   "ms": [
+    60000
+   ],
+   "width": 1.11,
+   "height": 0.9,
+   "tall": 0.9
   }
  },
  "black-jade": {
@@ -96,7 +109,11 @@
    ],
    "width": 1.252,
    "height": 1.208,
-   "tall": 1.152
+   "tall": 1.152,
+   "again": [
+    5,
+    15
+   ]
   },
   "busy": {
    "columns": 4,
@@ -121,6 +138,15 @@
    "width": 1.409,
    "height": 1.358,
    "tall": 1.35
+  },
+  "sleep": {
+   "columns": 1,
+   "ms": [
+    60000
+   ],
+   "width": 1.073,
+   "height": 0.93,
+   "tall": 0.93
   }
  },
  "celestite": {
@@ -146,7 +172,11 @@
    ],
    "width": 1.252,
    "height": 1.208,
-   "tall": 1.133
+   "tall": 1.133,
+   "again": [
+    6,
+    1
+   ]
   },
   "busy": {
    "columns": 4,
@@ -171,6 +201,15 @@
    "width": 1.252,
    "height": 1.208,
    "tall": 1.181
+  },
+  "sleep": {
+   "columns": 1,
+   "ms": [
+    60000
+   ],
+   "width": 1.033,
+   "height": 0.88,
+   "tall": 0.88
   }
  },
  "coral": {
@@ -196,7 +235,11 @@
    ],
    "width": 1.252,
    "height": 1.208,
-   "tall": 1.144
+   "tall": 1.144,
+   "again": [
+    7,
+    1
+   ]
   },
   "busy": {
    "columns": 4,
@@ -221,6 +264,15 @@
    "width": 1.409,
    "height": 1.358,
    "tall": 1.35
+  },
+  "sleep": {
+   "columns": 1,
+   "ms": [
+    60000
+   ],
+   "width": 1.15,
+   "height": 0.72,
+   "tall": 0.72
   }
  },
  "fluorite": {
@@ -246,7 +298,11 @@
    ],
    "width": 1.417,
    "height": 1.366,
-   "tall": 1.333
+   "tall": 1.333,
+   "again": [
+    6,
+    13
+   ]
   },
   "busy": {
    "columns": 4,
@@ -271,6 +327,15 @@
    "width": 1.426,
    "height": 1.375,
    "tall": 1.35
+  },
+  "sleep": {
+   "columns": 1,
+   "ms": [
+    60000
+   ],
+   "width": 1.067,
+   "height": 0.9,
+   "tall": 0.9
   }
  },
  "iolite": {
@@ -296,7 +361,11 @@
    ],
    "width": 1.346,
    "height": 1.298,
-   "tall": 1.242
+   "tall": 1.242,
+   "again": [
+    6,
+    15
+   ]
   },
   "busy": {
    "columns": 4,
@@ -321,6 +390,15 @@
    "width": 1.346,
    "height": 1.298,
    "tall": 1.234
+  },
+  "sleep": {
+   "columns": 1,
+   "ms": [
+    60000
+   ],
+   "width": 1.15,
+   "height": 0.87,
+   "tall": 0.87
   }
  },
  "jade": {
@@ -346,7 +424,11 @@
    ],
    "width": 1.252,
    "height": 1.208,
-   "tall": 1.193
+   "tall": 1.193,
+   "again": [
+    6,
+    14
+   ]
   },
   "busy": {
    "columns": 4,
@@ -371,6 +453,15 @@
    "width": 1.468,
    "height": 1.416,
    "tall": 1.35
+  },
+  "sleep": {
+   "columns": 1,
+   "ms": [
+    60000
+   ],
+   "width": 0.9,
+   "height": 0.94,
+   "tall": 0.94
   }
  },
  "kohaku": {
@@ -396,7 +487,11 @@
    ],
    "width": 1.478,
    "height": 1.425,
-   "tall": 1.35
+   "tall": 1.35,
+   "again": [
+    5,
+    1
+   ]
   },
   "busy": {
    "columns": 4,
@@ -518,7 +613,11 @@
    ],
    "width": 1.252,
    "height": 1.208,
-   "tall": 1.152
+   "tall": 1.152,
+   "again": [
+    6,
+    1
+   ]
   },
   "busy": {
    "columns": 4,
@@ -640,7 +739,11 @@
    ],
    "width": 1.224,
    "height": 1.18,
-   "tall": 1.089
+   "tall": 1.089,
+   "again": [
+    4,
+    13
+   ]
   },
   "busy": {
    "columns": 4,
@@ -665,6 +768,15 @@
    "width": 1.478,
    "height": 1.425,
    "tall": 1.35
+  },
+  "sleep": {
+   "columns": 1,
+   "ms": [
+    60000
+   ],
+   "width": 1.115,
+   "height": 0.9,
+   "tall": 0.9
   }
  },
  "moss-agate": {
@@ -690,7 +802,11 @@
    ],
    "width": 1.381,
    "height": 1.331,
-   "tall": 1.315
+   "tall": 1.315,
+   "again": [
+    6,
+    1
+   ]
   },
   "busy": {
    "columns": 4,
@@ -739,6 +855,15 @@
    "width": 1.44,
    "height": 1.389,
    "tall": 1.35
+  },
+  "sleep": {
+   "columns": 1,
+   "ms": [
+    60000
+   ],
+   "width": 1.09,
+   "height": 0.86,
+   "tall": 0.86
   }
  },
  "obsidian": {
@@ -764,7 +889,11 @@
    ],
    "width": 1.122,
    "height": 1.082,
-   "tall": 1.018
+   "tall": 1.018,
+   "again": [
+    5,
+    1
+   ]
   },
   "busy": {
    "columns": 4,
@@ -813,6 +942,15 @@
    "width": 1.197,
    "height": 1.154,
    "tall": 1.147
+  },
+  "sleep": {
+   "columns": 1,
+   "ms": [
+    60000
+   ],
+   "width": 1.154,
+   "height": 0.8,
+   "tall": 0.8
   }
  },
  "onyx": {
@@ -838,7 +976,11 @@
    ],
    "width": 1.381,
    "height": 1.331,
-   "tall": 1.155
+   "tall": 1.155,
+   "again": [
+    4,
+    1
+   ]
   },
   "wait": {
    "columns": 4,
@@ -863,6 +1005,15 @@
    "width": 1.455,
    "height": 1.403,
    "tall": 1.057
+  },
+  "sleep": {
+   "columns": 1,
+   "ms": [
+    60000
+   ],
+   "width": 1.144,
+   "height": 0.82,
+   "tall": 0.82
   }
  },
  "opal": {
@@ -888,7 +1039,11 @@
    ],
    "width": 1.313,
    "height": 1.266,
-   "tall": 1.239
+   "tall": 1.239,
+   "again": [
+    4,
+    0
+   ]
   },
   "busy": {
    "columns": 4,
@@ -913,6 +1068,15 @@
    "width": 1.575,
    "height": 1.519,
    "tall": 1.35
+  },
+  "sleep": {
+   "columns": 1,
+   "ms": [
+    60000
+   ],
+   "width": 1.15,
+   "height": 0.82,
+   "tall": 0.82
   }
  },
  "rubellite": {
@@ -938,7 +1102,11 @@
    ],
    "width": 1.313,
    "height": 1.266,
-   "tall": 1.184
+   "tall": 1.184,
+   "again": [
+    7,
+    14
+   ]
   },
   "busy": {
    "columns": 4,
@@ -963,6 +1131,15 @@
    "width": 1.413,
    "height": 1.363,
    "tall": 1.35
+  },
+  "sleep": {
+   "columns": 1,
+   "ms": [
+    60000
+   ],
+   "width": 1.062,
+   "height": 0.95,
+   "tall": 0.95
   }
  },
  "sapphire": {
@@ -988,7 +1165,11 @@
    ],
    "width": 1.252,
    "height": 1.208,
-   "tall": 1.174
+   "tall": 1.174,
+   "again": [
+    4,
+    15
+   ]
   },
   "busy": {
    "columns": 4,
@@ -1013,6 +1194,15 @@
    "width": 1.445,
    "height": 1.393,
    "tall": 1.35
+  },
+  "sleep": {
+   "columns": 1,
+   "ms": [
+    60000
+   ],
+   "width": 1.15,
+   "height": 0.82,
+   "tall": 0.82
   }
  },
  "shell": {
@@ -1038,7 +1228,11 @@
    ],
    "width": 1.224,
    "height": 1.18,
-   "tall": 1.151
+   "tall": 1.151,
+   "again": [
+    7,
+    14
+   ]
   },
   "wait": {
    "columns": 4,
@@ -1063,6 +1257,15 @@
    "width": 1.44,
    "height": 1.389,
    "tall": 1.35
+  },
+  "sleep": {
+   "columns": 1,
+   "ms": [
+    60000
+   ],
+   "width": 1.135,
+   "height": 1.1,
+   "tall": 1.1
   }
  },
  "sunstone": {
@@ -1088,7 +1291,11 @@
    ],
    "width": 1.282,
    "height": 1.236,
-   "tall": 1.179
+   "tall": 1.179,
+   "again": [
+    7,
+    15
+   ]
   },
   "busy": {
    "columns": 4,
@@ -1113,6 +1320,15 @@
    "width": 1.381,
    "height": 1.331,
    "tall": 1.274
+  },
+  "sleep": {
+   "columns": 1,
+   "ms": [
+    60000
+   ],
+   "width": 1.075,
+   "height": 0.9,
+   "tall": 0.9
   }
  },
  "taaffeite": {
@@ -1138,7 +1354,11 @@
    ],
    "width": 1.197,
    "height": 1.154,
-   "tall": 1.093
+   "tall": 1.093,
+   "again": [
+    6,
+    13
+   ]
   },
   "busy": {
    "columns": 4,
@@ -1187,6 +1407,15 @@
    "width": 1.487,
    "height": 1.434,
    "tall": 1.35
+  },
+  "sleep": {
+   "columns": 1,
+   "ms": [
+    60000
+   ],
+   "width": 1.14,
+   "height": 0.86,
+   "tall": 0.86
   }
  }
 }

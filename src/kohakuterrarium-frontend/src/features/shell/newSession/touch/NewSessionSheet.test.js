@@ -12,7 +12,7 @@ const cluster = vi.hoisted(() => ({
 }))
 vi.mock("@/platform/api/api", () => ({
   configAPI: { getServerInfo: vi.fn(), listCreatures: vi.fn(), listTerrariums: vi.fn() },
-  filesAPI: { browseDirectories: vi.fn() },
+  filesAPI: { browseDirectories: vi.fn(), makeFolder: vi.fn() },
   projectsAPI: { list: vi.fn() },
   sessionAPI: { list: vi.fn() },
   settingsAPI: { getUIPrefs: vi.fn(), updateUIPrefs: vi.fn().mockResolvedValue({ values: {} }) },
@@ -242,6 +242,22 @@ describe("the phone's New session sheet", () => {
     await flushPromises()
     await click($("new-folder-use"))
     expect(w.emitted("pick")).toEqual([["/srv/other"]])
+  })
+
+  it("makes a folder in the open one and goes into it", async () => {
+    const made = []
+    filesAPI.browseDirectories.mockImplementation(async (path) => {
+      if (path !== "/srv" && !made.includes(path)) throw new Error("no such folder")
+      return { current: { path }, parent: "/", directories: [] }
+    })
+    filesAPI.makeFolder.mockImplementation(async (path) => made.push(path))
+    w = mount(FolderSheet, { props: { initial: "/srv" }, attachTo: document.body })
+    await flushPromises()
+    await click($("new-folder-new"))
+    await type($("new-folder-name"), "recipes")
+    await click($("new-folder-make"))
+    await click($("new-folder-use"))
+    expect(w.emitted("pick")).toEqual([["/srv/recipes"]])
   })
 
   it("looks into the folders of another machine", async () => {

@@ -79,9 +79,9 @@ Executor (`core/jobs/executor.py`) 把 `{job_id: asyncio.Task}` 存起來，並�
 
 ### 1.4 子代理派發
 
-子代理由 `modules/subagent/manager.py:spawn` 產生。子代理不能再產生子代理，因此沒有深度設定。新的 `SubAgent` (`modules/subagent/base.py`) 共用父代理的 registry、LLM、工具格式，但維護自己的對話。
+子代理由 `modules/subagent/manager.py:spawn` 產生。子代理不能再產生子代理，因此沒有深度設定。新的 `SubAgent` (`modules/subagent/base.py`) 使用父代理的工具、LLM 和工具格式，並有自己的 `Controller` 和 `Executor`。每一步做什麼、在那一步被停止時會怎樣，見 `modules/subagent/README.md`。
 
-執行完成後會推一個 `subagent_output` 事件回父控制器。
+在背景執行的子代理，結果和工具一樣以 `tool_complete` 事件送到父代理。
 
 共用的迭代預算由 `SubAgentManager._resolve_child_budget` 決定：`budget_allocation` 建立子代理自己的新預算；否則父代理有預算物件時，`budget_inherit` 重用它。
 
@@ -91,7 +91,7 @@ Executor (`core/jobs/executor.py`) 把 `{job_id: asyncio.Task}` 存起來，並�
 
 `modules/trigger/base.py` 定義 `BaseTrigger`：一個產生 `TriggerEvent` 的 async generator。`to_resume_dict()` / `from_resume_dict()` 負責持久化。
 
-內建的有 `TimerTrigger`、`SchedulerTrigger`、`ChannelTrigger` 與 `ContextUpdateTrigger`。`TriggerManager` (`core/trigger_manager.py`) 拿一個 dict 存每個觸發器與它的背景 task。啟動時，它為每個觸發器開一個 task，不斷呼叫 `fire()` 並把事件推進 agent 的佇列。`CallableTriggerTool` (`modules/trigger/callable.py`) 把每個通用觸發器類別包起來，這樣 agent 就可以在執行期熱插拔觸發器。
+內建的有 `TimerTrigger`、`SchedulerTrigger`、`ChannelTrigger` 與 `ContextUpdateTrigger`。`TriggerManager` (`core/trigger_manager.py`) 拿一個 dict 存每個觸發器與它的背景 task。啟動時，它為每個觸發器開一個 task，不斷呼叫 `wait_for_trigger()` 並把事件推進 agent 的佇列。`CallableTriggerTool` (`modules/trigger/callable.py`) 把每個通用觸發器類別包起來，這樣 agent 就可以在執行期熱插拔觸發器。
 
 恢復時，觸發器的狀態會從工作階段儲存的 `state[agent:triggers]`重新建回來。
 

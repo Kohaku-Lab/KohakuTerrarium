@@ -377,9 +377,11 @@ class SessionReplay:
             activity = data.get("activity", "")
             tool_name = data.get("tool_name", "")
             detail = data.get("detail", "")
+            call = data.get("call", "")
             if activity == "tool_start":
+                own = call or f"{tool_name}::{len(parent.children)}"
                 child = ToolCallBlock(
-                    job_id=f"{parent_id}::sub::{tool_name}::{len(parent.children)}",
+                    job_id=f"{parent_id}::sub::{own}",
                     name=tool_name,
                     args_preview=detail,
                     kind="tool",
@@ -388,6 +390,8 @@ class SessionReplay:
                 parent.add_child(child)
             elif activity in ("tool_done", "tool_error"):
                 for child in parent.children:
+                    if call and child.job_id != f"{parent_id}::sub::{call}":
+                        continue
                     if child.name == tool_name and child.status == "running":
                         if activity == "tool_error":
                             child.set_error(said_service_error(detail, tool_name))

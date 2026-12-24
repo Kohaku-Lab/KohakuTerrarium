@@ -398,6 +398,7 @@ ENTRIES = (
         "sessions",
         words=("disk", "space", "size", "large", "full"),
         by_user=NOTHING,
+        cards=("people-space",),
     ),
     setting(
         "storage",

@@ -211,6 +211,7 @@ class TestAgentLifecycle:
         a.executor.get_running_jobs = lambda: [status] if status.is_running else []
         a._active_handles = {"job": types.SimpleNamespace(promoted=True)}
         a._direct_job_meta = {}
+        a._should_notify_controller_on_background_complete = lambda job_id: False
         conv = Conversation()
         a.controller = types.SimpleNamespace(conversation=conv)
         calls = [
@@ -239,9 +240,7 @@ class TestAgentLifecycle:
             conv.append("assistant", "new round")
 
         def collect():
-            AgentToolsMixin._handle_promotion(
-                a, "job", a.controller, {"job": "id"}, True
-            )
+            AgentToolsMixin._handle_promotion(a, "job")
 
         if first == "collector":
             collect()

@@ -113,21 +113,21 @@ class AppOutputMixin:
         self._invalidate()
 
     def on_subagent_tool_start(
-        self, parent_id: str, tool_name: str, args_preview: str = ""
+        self, parent_id: str, tool_name: str, args_preview: str = "", call: str = ""
     ) -> None:
-        self.live_region.add_subagent_tool(parent_id, tool_name, args_preview)
+        self.live_region.add_subagent_tool(parent_id, tool_name, args_preview, call)
         self._invalidate()
 
     def on_subagent_tool_done(
-        self, parent_id: str, tool_name: str, output: str = ""
+        self, parent_id: str, tool_name: str, output: str = "", call: str = ""
     ) -> None:
-        self.live_region.update_subagent_tool_done(parent_id, tool_name, output)
+        self.live_region.update_subagent_tool_done(parent_id, tool_name, output, call)
         self._invalidate()
 
     def on_subagent_tool_error(
-        self, parent_id: str, tool_name: str, error: str = ""
+        self, parent_id: str, tool_name: str, error: str = "", call: str = ""
     ) -> None:
-        self.live_region.update_subagent_tool_error(parent_id, tool_name, error)
+        self.live_region.update_subagent_tool_error(parent_id, tool_name, error, call)
         self._invalidate()
 
     def on_subagent_tokens(

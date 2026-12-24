@@ -93,7 +93,7 @@ from kohakuterrarium.modules.subagent.base import SubAgent
 from kohakuterrarium.modules.subagent.config import (
     SubAgentConfig,
 )
-from kohakuterrarium.modules.subagent.runtime_builders import child_tool_context
+from kohakuterrarium.modules.subagent.executor import ChildExecutor
 from kohakuterrarium.modules.trigger.base import BaseTrigger
 from kohakuterrarium.modules.trigger.callable import CallableTriggerTool
 from kohakuterrarium.modules.trigger.scheduler import SchedulerTrigger
@@ -917,12 +917,10 @@ class TestModulesIntegration:
             def services(build=agent.executor._build_tool_context) -> dict:
                 return build().runtime_services
 
-            fork = SimpleNamespace(config=SimpleNamespace(name="fork"))
+            fork = ChildExecutor("fork", agent.executor, forked=True)
             for build in (
                 agent.executor._build_tool_context,
-                child_tool_context(
-                    agent.executor._build_tool_context, fork, forked=True
-                ),
+                fork._build_tool_context,
             ):
                 assert services(build)["network_policy"] is policy
                 assert services(build)["write_policy"] is writes
@@ -1258,10 +1256,7 @@ class TestModulesIntegration:
         )
         agent.attach_session_store(store)
         assert "worker" in agent.subagent_manager.list_subagents()
-        # The registered config is retrievable + projects a SubAgentInfo.
         assert agent.subagent_manager.get_config("worker") is worker_cfg
-        info = agent.subagent_manager.get_subagent_info("worker")
-        assert info is not None and info.description == "Background worker sub-agent."
 
         await agent.start()
         try:
@@ -1278,9 +1273,9 @@ class TestModulesIntegration:
             )
 
             # The sub-agent ran its own loop and produced a result.
-            results = list(agent.subagent_manager._results.values())
-            assert len(results) == 1
-            sa_result = results[0]
+            persisted = store.list_subagent_runs(parent="modules_agent", name="worker")
+            ((first_job_id, run),) = [(row["job_id"], row["run"]) for row in persisted]
+            sa_result = agent.subagent_manager.get_result(first_job_id)
             assert sa_result.success is True
             assert "logs look healthy" in sa_result.output
 
@@ -1294,15 +1289,9 @@ class TestModulesIntegration:
             last = agent.controller.conversation.get_last_assistant_message()
             assert last is not None
             assert "worker finished" in last.get_text_content()
-            first_job_id = next(iter(agent.subagent_manager._results))
-            persisted = store.list_subagent_runs(parent="modules_agent", name="worker")
-            assert [(row["run"], row["job_id"]) for row in persisted] == [
-                (0, first_job_id)
-            ]
-            assert (
-                store.load_subagent_conversation("modules_agent", "worker", 0)
-                is not None
-            )
+            assert run == 0
+            saved = store.load_subagent_conversation("modules_agent", "worker", run)
+            assert "logs look healthy" in saved
 
             # ── Programmatic spawn path (background=False) ──
             # The same SubAgentManager also drives a direct spawn: the
@@ -1384,6 +1373,40 @@ class TestModulesIntegration:
             )
             assert agent.subagent_manager.get_result(fine) is not None
             assert "Known files" not in str(reader_llm.call_log[-1][1]["content"])
+            # The record names the call of each step, so that two overlapping ones
+            # keep their own ends.
+            (tmp_path / "other.py").write_text("another one\n", encoding="utf-8")
+            reader_llm.script = [
+                ScriptEntry(
+                    "[/read]@@path=src/deep dir/设计.py\n[read/]"
+                    "[/read]@@path=other.py\n[read/]",
+                    match="Read both",
+                ),
+                ScriptEntry("read it"),
+            ]
+            both = await agent.subagent_manager.spawn(
+                "reader", "Read both.", background=False
+            )
+            steps = [
+                row
+                for row in store.get_events("modules_agent")
+                if row["type"] == "subagent_tool" and row["job_id"] == both
+            ]
+            asked = {
+                row["call"]: row["detail"]
+                for row in steps
+                if row["activity"] == "tool_start"
+            }
+            ends = {
+                row["call"]: row["detail"]
+                for row in steps
+                if row["activity"] == "tool_done"
+            }
+            assert len(asked) == 2 and set(asked) == set(ends)
+            assert all(
+                ("other.py" in asked[call]) is ("another one" in detail)
+                for call, detail in ends.items()
+            )
             # What a user types to it while it runs is explained the same way.
             typed = await agent.subagent_manager.spawn("reader", "Wait.")
             agent.subagent_manager.get_live_subagent(typed).push_message("See 设计.py")
