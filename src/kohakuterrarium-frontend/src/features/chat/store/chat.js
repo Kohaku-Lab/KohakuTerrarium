@@ -112,6 +112,8 @@ function _triggerMessage(data, id, timestamp) {
     channel,
     sender,
     messageId: data.message_id || "",
+    replyTo: data.reply_to || "",
+    quote: data.quote || null,
     timestamp,
   }
 }
@@ -2630,7 +2632,7 @@ const _chatStoreOptions = {
     unreadCounts: {},
     /** @type {Object<string, string>} The first message of a channel that came while it was not shown */
     firstUnreadByTab: {},
-    /** @type {?{tab: string, answerTo: string}} A chat being opened at its answer to a channel message */
+    /** @type {?{tab: string, message?: string, answerTo?: string}} A chat being opened, at a message or at its answer to one */
     landing: null,
     attentionByTab: {},
     /**
