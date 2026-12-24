@@ -24,6 +24,8 @@ from kohakuterrarium.api.auth.link_paths import LINK_PATHS
 PUBLIC_PATHS: frozenset[str] = frozenset(
     {
         "/api/auth/capabilities",
+        # Judges who asks by itself, and is gone once there is an administrator.
+        "/api/auth/first-admin",
         "/api/auth/host",
         "/api/auth/login",
         "/api/auth/logout",

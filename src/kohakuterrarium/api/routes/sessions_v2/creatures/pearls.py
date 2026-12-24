@@ -11,20 +11,27 @@ from pydantic import BaseModel, Field
 from kohakuterrarium.api.content_headers import untrusted_content_headers
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.routes.sessions_v2._helpers import (
+    machine_of,
     place_to_read,
     resolve_creature_id,
 )
 from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
 from kohakuterrarium.errors import InvalidRequestError, NotFoundError
 from kohakuterrarium.session.history.branch_paths import InvalidBranchViewError
+from kohakuterrarium.session.machines import HOST_NODE
 from kohakuterrarium.studio.persistence.kept_copy import kept_copies
 from kohakuterrarium.terrarium.multi_node.record import record_of
+from kohakuterrarium.terrarium.multi_node.routing import creature_graph_id
 from kohakuterrarium.terrarium.service.service import TerrariumService
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
 
 delete_pearl_of = deferred(
     "kohakuterrarium.studio.sessions.pearl_deletion:delete_pearl_of"
+)
+
+delete_pearl_there = deferred(
+    "kohakuterrarium.studio.sessions.pearl_deletion:delete_pearl_there"
 )
 
 logger = get_logger(__name__)
@@ -272,12 +279,12 @@ async def delete_pearl(
     """Delete a pearl with every version; returns the pearls left.
 
     What the chat says of making it stays, and the creature reads of the deletion
-    with its next message. With ``node_waits`` the machines in ``node`` are away and
-    delete it once they are back.
+    with its next message. With ``node_waits`` the machines in ``node`` delete it
+    once they are back.
     """
     cid, copy = await place_to_read(service, session_id, creature_id)
     if copy is None:
-        return await _answer(service.delete_pearl(cid, pearl_id=pearl_id))
+        return await _answer(_delete_running(service, cid, pearl_id))
     path, folder = await asyncio.to_thread(folders.locate, copy.graph_id)
     if path is None:
         raise HTTPException(404, f"Session not found: {session_id}")
@@ -285,3 +292,23 @@ async def delete_pearl(
     waiting = await _answer(delete_pearl_of(service, path, folder, key, pearl_id))
     left = await copy.list_pearls()
     return {**left, "node": ", ".join(waiting), "node_waits": bool(waiting)}
+
+
+async def _delete_running(
+    service: TerrariumService, creature_id: str, pearl_id: str
+) -> dict:
+    """Delete a pearl where its creature runs, and from the copy here."""
+    node = await machine_of(service, creature_id)
+    done = None
+    if node != HOST_NODE:
+        graph_id = await creature_graph_id(service, creature_id)
+        done = await delete_pearl_there(service, node, graph_id, creature_id, pearl_id)
+    if done is None:
+        return await service.delete_pearl(creature_id, pearl_id=pearl_id)
+    waiting, copy = done
+    try:
+        pearls = await service.list_pearls(creature_id)
+    except (KeyError, ConnectionError, TimeoutError):
+        # The machine left meanwhile.
+        pearls = await copy.list_pearls()
+    return {**pearls, "node": ", ".join(waiting), "node_waits": bool(waiting)}

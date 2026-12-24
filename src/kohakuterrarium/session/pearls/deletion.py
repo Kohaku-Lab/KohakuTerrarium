@@ -1,5 +1,6 @@
 """Delete one pearl of a session: its versions go, the record of making it stays."""
 
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -9,10 +10,17 @@ from kohakuterrarium.session.machines import HIDDEN_PEARLS
 from kohakuterrarium.session.pearls.read import (
     every_pearl,
     hidden_pearls,
+    recorded_version,
     session_agents,
 )
 from kohakuterrarium.session.pearls.record import EVENT_TYPE, deletion_of, own_file
 from kohakuterrarium.session.pearls.told import NOTED_BY, deletion_slip
+from kohakuterrarium.session.store.records.artifacts import (
+    FileState,
+    deleted_state,
+    state,
+    was_deleted,
+)
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -49,11 +57,17 @@ def deletion_in(
     return PearlDeletion(record, tuple(files))
 
 
-def delete_files(store: Any, files: tuple[str, ...]) -> None:
-    """Delete the content files of a deleted pearl (requires blocking)."""
+def delete_files(
+    store: Any, files: Iterable[str], known: Mapping[str, Any] | None = None
+) -> None:
+    """Delete the content files of a deleted pearl (requires blocking).
+
+    ``known`` are the states they had on the machine that deleted them first.
+    """
     for name in files:
         try:
-            store.delete_artifact(name)
+            was = (known or {}).get(name)
+            store.delete_artifact(name, FileState(*was) if was else None)
         except (OSError, ValueError) as exc:
             logger.warning("Pearl file not deleted", artifact=name, error=str(exc))
 
@@ -83,9 +97,64 @@ def hide_pearl(store: Any, agent: str, pearl_id: str, version_id: str) -> None:
     The files go; the pearl reads as deleted until that machine's record arrives.
     """
     found = deletion_in(store, agent, pearl_id, version_id)
-    row = {**found.record, "type": EVENT_TYPE, "creature": agent}
-    store.meta[HIDDEN_PEARLS] = [*hidden_pearls(store), row]
+    _hide(store, agent, found.record)
     delete_files(store, found.files)
+
+
+def _hide(store: Any, agent: str, record: dict[str, Any]) -> None:
+    row = {**record, "type": EVENT_TYPE, "creature": agent}
+    store.meta[HIDDEN_PEARLS] = [*hidden_pearls(store), row]
+
+
+def deletion_made(store: Any, agent: str, version_id: str) -> dict[str, Any] | None:
+    """What this file recorded under ``version_id``, for a copy (requires blocking).
+
+    ``files`` are the states of the content files that went, by name.
+    """
+    record = recorded_version(store, agent, version_id)
+    if record is None:
+        return None
+    folder = store.artifacts_dir
+    gone = [name for name in record["artifacts"] if was_deleted(folder, name)]
+    return {
+        **{key: record[key] for key in ("kind", "title", "artifacts")},
+        "files": {name: deleted_state(folder, name) for name in gone},
+    }
+
+
+def follow_deletion(
+    store: Any,
+    agent: str,
+    pearl_id: str,
+    version_id: str,
+    made: Mapping[str, Any] | None,
+) -> None:
+    """Delete a pearl from the copy of a session that runs on another machine (blocking).
+
+    ``made`` is what :func:`deletion_made` said there, None when it is not known.
+    """
+    recorded = recorded_version(store, agent, version_id) is not None
+    if made is not None:
+        if not recorded:
+            told = (made["kind"], made["title"], made["artifacts"], version_id)
+            _hide(store, agent, deletion_of(pearl_id, *told))
+        gone = [n for n, was in made["files"].items() if not _made_again(store, n, was)]
+        delete_files(store, gone, made["files"])
+    elif not recorded:
+        try:
+            hide_pearl(store, agent, pearl_id, version_id)
+        except NotFoundError:
+            # What was made of it is still on its way.
+            _hide(store, agent, deletion_of(pearl_id, "doc", "", (), version_id))
+
+
+def _made_again(store: Any, name: str, was: Sequence[int] | None) -> bool:
+    """Whether the copy already has what was written after the deletion of ``was``."""
+    try:
+        here = state(store.artifacts_dir / name)
+    except OSError:
+        return False
+    return was is not None and here.modified > FileState(*was).modified
 
 
 def show_hidden(store: Any, version_id: str) -> None:
@@ -113,6 +182,8 @@ __all__ = [
     "delete_files",
     "delete_saved_pearl",
     "deletion_in",
+    "deletion_made",
+    "follow_deletion",
     "hidden_record",
     "hide_pearl",
     "record_hidden",

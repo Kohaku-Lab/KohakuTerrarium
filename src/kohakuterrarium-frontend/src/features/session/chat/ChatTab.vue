@@ -108,7 +108,7 @@ const dockFloor = useBottomFootprint(columnHostEl, composerColumnEl, "--kt-v2-do
 /* 6rem above the column bottom, or on a composer it would cover, but never so high that the dock's
    More menu (it opens upward, about 17.5rem with the pill) or an open widget would leave the column. */
 .kt-v2-dock-stack {
-  bottom: min(var(--kt-v2-dock-floor, 5.75rem) + 0.25rem, 100% - 18rem);
+  bottom: calc(var(--kt-v2-dock-floor, 5.75rem) + 0.25rem);
 }
 .kt-v2-dock-stack--open {
   bottom: min(var(--kt-v2-dock-floor, 5.75rem) + 0.25rem, 100% - 50vh - 3.5rem);

@@ -36,6 +36,7 @@ def entries(shell: "KtuiShell") -> list[Entry]:
         creatures,
         running,
         channels,
+        adding,
         commands,
         models,
         plugins,
@@ -125,6 +126,17 @@ def channels(shell: "KtuiShell") -> list[Entry]:
         )
         for name in ChannelView.names(shell.engine, shell.focused)
         if shown is None or shown.name != name
+    ]
+
+
+def adding(shell: "KtuiShell") -> list[Entry]:
+    """What the graph on screen can get; a channel is named on the Graph page."""
+    offered = [("Add a creature", "creature")]
+    if shell.mode == "fullscreen":
+        offered.append(("Add a channel", "channel"))
+    return [
+        Entry(name=say(name), about="", kind=say(kind), action=f"add:{kind}", icon="+")
+        for name, kind in offered
     ]
 
 

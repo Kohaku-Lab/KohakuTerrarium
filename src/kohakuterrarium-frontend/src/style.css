@@ -32,8 +32,8 @@
   --kt-fs-title: 1.125rem; /* card title */
   --kt-fs-h2: 1.25rem;
   --kt-fs-h1: 1.5rem;
-  --kt-chat-code-size: 0.95rem;
-  --kt-chat-code-meta-size: 0.8rem;
+  --kt-chat-code-size: 0.875em;
+  --kt-chat-code-meta-size: 0.75em;
   --kt-chat-code-line-height: 1.55;
 
   /* Light mode surfaces ("stone"): page under white cards, framed by the stone shell. */

@@ -56,6 +56,7 @@ from kohakuterrarium.api.auth.namespace import (
 )
 from kohakuterrarium.api.auth.sessions import delete_user_sessions
 from kohakuterrarium.cli.admin.qr import show_host_qr
+from kohakuterrarium.studio.persistence.projects.store import projects_path
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -477,7 +478,7 @@ def _invitations_revoke(invite_id: int) -> int:
 
 
 def _migrate(args: argparse.Namespace) -> int:
-    """Move shared UI preferences and sessions into a user namespace."""
+    """Move shared UI preferences, projects and sessions into a user namespace."""
     if not args.from_shared_state:
         print(
             "this verb currently supports only --from-shared-state",
@@ -496,7 +497,10 @@ def _migrate(args: argparse.Namespace) -> int:
     dst_ui_prefs = user_ui_prefs_path(target.id)
     dst_sessions = user_session_dir(target.id)
 
+    projects = "projects.json", projects_path(), projects_path(target.id)
     plan: list[tuple[str, Path, Path]] = []
+    if projects[1].is_file():
+        plan.append(projects)
     if src_ui_prefs.is_file():
         plan.append(("ui_prefs.json", src_ui_prefs, dst_ui_prefs))
     if src_sessions.is_dir():

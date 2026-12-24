@@ -18,7 +18,8 @@ from kohakuterrarium.builtins.tools.bash.bash import (
 )
 from kohakuterrarium.builtins.tools.registry import register_builtin
 from kohakuterrarium.builtins.tools.subprocess.shell_utils import (
-    windows_process_kwargs,
+    start_process_tree,
+    terminate_process_tree,
 )
 from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
 from kohakuterrarium.utils.interpreter import python_command
@@ -115,12 +116,11 @@ class PythonTool(BaseTool):
                         metadata={"timeout": timeout},
                     )
             else:
-                process = await asyncio.create_subprocess_exec(
+                process = await start_process_tree(
                     *python_cmd,
                     stdout=asyncio.subprocess.PIPE,
                     stderr=asyncio.subprocess.STDOUT,
                     cwd=cwd,
-                    **windows_process_kwargs(),
                 )
 
                 try:
@@ -129,8 +129,7 @@ class PythonTool(BaseTool):
                         timeout=_wait_timeout(timeout),
                     )
                 except asyncio.TimeoutError:
-                    process.kill()
-                    await process.wait()
+                    await terminate_process_tree(process)
                     return ToolResult(
                         error=(
                             "Python execution timed out after "
@@ -140,11 +139,7 @@ class PythonTool(BaseTool):
                         metadata={"timeout": timeout},
                     )
                 except asyncio.CancelledError:
-                    # The hidden-window child no longer shares the parent
-                    # console, so console signals cannot end it for us.
-                    with contextlib.suppress(ProcessLookupError):
-                        process.kill()
-                    await process.wait()
+                    await terminate_process_tree(process)
                     raise
 
                 output = stdout.decode("utf-8", errors="replace") if stdout else ""

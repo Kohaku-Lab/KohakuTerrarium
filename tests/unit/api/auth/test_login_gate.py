@@ -38,6 +38,8 @@ REFUSAL = {
 # What a client needs before it can log in, or to log out.
 PUBLIC = {
     "/api/auth/capabilities",
+    # makes the first administrator, for somebody at the computer or with a token
+    "/api/auth/first-admin",
     "/api/auth/host",
     "/api/auth/login",
     "/api/auth/logout",
@@ -80,6 +82,7 @@ FOR_USERS = {
     "/api/gems/": "own Gems",
     "/api/symbionts/": "own Symbionts",
     "/api/auth/login": "own account",
+    "/api/auth/first-admin": "own account",
     "/api/auth/logout": "own account",
     "/api/auth/register": "own account",
     "/api/auth/me/password": "own account",

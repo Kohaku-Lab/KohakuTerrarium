@@ -13,6 +13,7 @@ from kohakutui import Event
 from kohakutui.ui import Composer, Node, Text, Tree
 
 from kohakuterrarium.builtins.ktui.keys.stack import CHAT, DETAIL, Place
+from kohakuterrarium.builtins.ktui.pages.graph.graph import GRAPH, NAME
 from kohakuterrarium.builtins.ktui.palette.entry import COMMAND, Entry, row
 from kohakuterrarium.builtins.ktui.palette.rank import SLASH, found
 from kohakuterrarium.builtins.ktui.palette.sources import commands, entries
@@ -310,6 +311,11 @@ class Palette:
                 shell.chrome.open(entry.action)
             case "job" | "trace":
                 shell.chrome.choose(entry.action)
+            case "add" if which == "channel":
+                shell.chrome.go(Place(page=GRAPH, area=NAME))
+            case "add":
+                edits = shell.chrome.pages.graph.edits
+                edits.start(edits.add_creature())
             case "fill":
                 shell.chrome.to_chat()
                 self._fill(entry)

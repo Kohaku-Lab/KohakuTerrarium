@@ -70,7 +70,7 @@ async def start(
 async def _is_saved_session(service: Any, reach: Reach, name: str) -> bool:
     if name in running(service):
         return True
-    return await saved_file(reach.session_dir, name) is not None
+    return await saved_file(reach, name) is not None
 
 
 async def _new_session(

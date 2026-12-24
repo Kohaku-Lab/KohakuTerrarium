@@ -10,7 +10,6 @@ files outside a tool call.
 import asyncio
 import os
 import shlex
-import sys
 from dataclasses import dataclass
 from pathlib import Path, PureWindowsPath
 from typing import Any
@@ -23,8 +22,8 @@ from kohakuterrarium.builtins.plugins.sandbox.confine import (
 )
 from kohakuterrarium.builtins.plugins.sandbox.roots import workspace_roots
 from kohakuterrarium.builtins.tools.subprocess.shell_utils import (
+    start_process_tree,
     terminate_process_tree,
-    windows_process_kwargs,
 )
 from kohakuterrarium.modules.plugin.base import (
     BasePlugin,
@@ -785,14 +784,8 @@ async def _run_plain_subprocess(
     pass_fds: tuple[int, ...] = (),
 ) -> dict[str, Any]:
     """Run a subprocess and return bounded byte streams and timeout state."""
-    spawn_kwargs: dict[str, Any] = (
-        windows_process_kwargs()
-        if sys.platform == "win32"
-        else {"start_new_session": True}
-    )
-    if pass_fds:
-        spawn_kwargs["pass_fds"] = pass_fds
-    process = await asyncio.create_subprocess_exec(
+    spawn_kwargs: dict[str, Any] = {"pass_fds": pass_fds} if pass_fds else {}
+    process = await start_process_tree(
         *argv,
         cwd=str(cwd) if cwd is not None else None,
         env=env,

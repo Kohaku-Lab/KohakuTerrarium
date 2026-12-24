@@ -3,10 +3,12 @@
 import re
 from collections import deque
 from collections.abc import Callable, Iterable, Iterator, Mapping
+from contextlib import suppress
 from dataclasses import replace
 from pathlib import Path
 from shutil import copy2
 from typing import Any
+from uuid import uuid4
 
 import kohakuterrarium.session.store.lifecycle.tables as _tables
 from kohakuterrarium.core.memory.team.board import ROW_PREFIX
@@ -20,8 +22,14 @@ from kohakuterrarium.session.store.events.counters import (
 from kohakuterrarium.session.store.events.digest_store import is_digest_key
 from kohakuterrarium.session.store.joined.state import retarget_trigger
 from kohakuterrarium.session.store.records.artifacts import (
+    DELETED_SUFFIX,
+    INCOMING_FOLDER,
     artifacts_dir_for,
     artifacts_folder,
+    deleted_state,
+    put_artifact,
+    state,
+    was_deleted,
 )
 from kohakuterrarium.session.store.records.plugin_state import (
     PLUGIN_STATE_PREFIX,
@@ -522,34 +530,58 @@ def _copy_tables(
 
 
 class ArtifactCopy:
-    """Copy every artifact file whose relative path ``dst`` does not use."""
+    """Copy every artifact file whose relative path ``dst`` does not use.
 
-    def __init__(self, src: SessionStore, dst: SessionStore) -> None:
+    A file that one of two sessions deleted stays when the other has it. ``same`` says
+    that both are one session: what either deleted is gone.
+    """
+
+    def __init__(
+        self, src: SessionStore, dst: SessionStore, *, same: bool = False
+    ) -> None:
         self._root = artifacts_folder(Path(src.path))
+        self._same = same
         self.dst = dst
-        # Size and mtime of each source file when it was copied.
-        self._copied: dict[Path, tuple[int, int]] = {}
+        # The state of each source file when it was copied.
+        self._copied: dict[str, tuple[int, int]] = {}
 
     def warm(self) -> Iterator[None]:
         if not self._root.is_dir():
             return
         into = artifacts_dir_for(Path(self.dst.path))
         for item in self._root.rglob("*"):
-            if not item.is_file():
+            name = item.relative_to(self._root).as_posix()
+            if not item.is_file() or name.startswith(f"{INCOMING_FOLDER}/"):
                 continue
-            name = item.relative_to(self._root)
             stat = item.stat()
-            state = (stat.st_size, stat.st_mtime_ns)
-            target = into / name
-            if self._copied.get(name) == state or (
-                name not in self._copied and target.exists()
-            ):
+            now = (stat.st_size, stat.st_mtime_ns)
+            if self._copied.get(name) == now or not self._is_wanted(name, into):
                 continue
-            target.parent.mkdir(parents=True, exist_ok=True)
-            copy2(item, target)
-            self._copied[name] = state
+            partial = into / INCOMING_FOLDER / uuid4().hex
+            partial.parent.mkdir(parents=True, exist_ok=True)
+            copy2(item, partial)
+            put_artifact(into, name, partial)
+            self._copied[name] = now
             yield
+
+    def _is_wanted(self, name: str, into: Path) -> bool:
+        """Whether ``dst`` takes the file ``name``, or the mark of a deleted one."""
+        file = name.removesuffix(DELETED_SUFFIX)
+        gone, there = was_deleted(into, file), (into / file).is_file()
+        if name != file:
+            if gone or not there or file in self._copied:
+                return True
+            was = deleted_state(self._root, file)
+            return self._same and was in (None, state(into / file))
+        if was_deleted(self._root, file):
+            return False
+        if gone and self._same:
+            was = deleted_state(into, file)
+            return was not in (None, state(self._root / file))
+        return gone or not there or file in self._copied
 
     def finish(self) -> None:
         for _ in self.warm():
             pass
+        with suppress(OSError):
+            (artifacts_folder(Path(self.dst.path)) / INCOMING_FOLDER).rmdir()

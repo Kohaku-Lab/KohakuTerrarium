@@ -1,6 +1,6 @@
 <template>
   <div class="h-full flex flex-col min-h-0" data-test="v2-tab-graph-page">
-    <GraphSurface v-if="sessionId" class="flex-1 min-h-0" :store-key="`v2-tab:${sessionId}`" :session-id="sessionId" lock-session />
+    <GraphSurface v-if="sessionId" class="!bg-[var(--v2-canvas)] flex-1 min-h-0" :store-key="`v2-tab:${sessionId}`" :session-id="sessionId" lock-session />
     <div v-else class="flex-1 flex items-center justify-center text-xs text-warm-400">{{ t("side.graph.none") }}</div>
   </div>
 </template>

@@ -38,6 +38,7 @@ from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.studio.sessions.live import live_sessions
 from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.testing.clock import FakeClock
+from kohakuterrarium.utils.file.atomic import read_json
 from kohakuterrarium.utils.logging import LOG_NAME
 from tests.helpers.lab_sockets import Wire, join
 from tests.helpers.two_workers import read_by
@@ -770,7 +771,7 @@ class TestNodeProcessIntegration:
             (opal,) = (tmp_path / "config" / "users").glob("*/gems/opal/gem.json")
 
             def lives_in():
-                return json.loads(opal.read_text("utf-8"))["state"]["boot_id"]
+                return read_json(opal)["state"]["boot_id"]
 
             before = lives_in()
             assert ben.post("/api/node/restart").status_code == 200
