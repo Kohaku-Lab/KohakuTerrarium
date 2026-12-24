@@ -141,7 +141,7 @@ kt-ui @kt-biome/creatures/swe
 
 [終端機介面](ktui.md)會打開，裡面是寫程式的生物 `swe`。說你要什麼，它就在目前的資料夾裡執行指令、讀檔案、改檔案。按兩次 Esc 可以讓它停下來。它閒著的時候，按兩次 Ctrl+C 或輸入 `/exit` 離開；離開時會印出回到這次對話的指令。`F1` 列出所有按鍵。之後只要輸入 `kt`，就會用你在設定時選的生物打開同樣的介面。
 
-在腳本或 CI 裡沒有人坐在終端機前面，就直接給它一件工作，回答會寫到 stdout：
+[在腳本或 CI 裡](scripts.md)沒有人坐在終端機前面，就直接給它一件工作，回答會寫到 stdout：
 
 ```bash
 kt run @kt-biome/creatures/swe --task "summarize the README"
