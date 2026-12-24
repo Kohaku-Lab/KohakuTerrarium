@@ -6,18 +6,17 @@ Apple's refuses.
 """
 
 import base64
-import importlib.util
 import json
 import plistlib
 import struct
 import subprocess
-import sys
 from pathlib import Path
 
 import pytest
 
-ROOT = Path(__file__).resolve().parents[3]
-SCRIPT = ROOT / "packaging" / "desktop" / "macos" / "signing.py"
+from tests.helpers.scripts import load_script
+
+signing = load_script("packaging/desktop/macos/signing.py")
 
 DEVELOPER_ID = "Developer ID Application: Somebody (ABCDE12345)"
 LIBRARY_VALIDATION = "com.apple.security.cs.disable-library-validation"
@@ -35,15 +34,6 @@ ACCOUNT = {
     "APPLE_APP_PASSWORD": "app-secret",
     "APPLE_TEAM_ID": "ABCDE12345",
 }
-
-
-@pytest.fixture(scope="module")
-def signing():
-    spec = importlib.util.spec_from_file_location("macos_signing", SCRIPT)
-    module = importlib.util.module_from_spec(spec)
-    sys.modules["macos_signing"] = module
-    spec.loader.exec_module(module)
-    return module
 
 
 def thin(kind: int) -> bytes:
@@ -225,7 +215,7 @@ def app(tmp_path):
     return app
 
 
-def package(signing, monkeypatch, mac, app, env):
+def package(monkeypatch, mac, app, env):
     for name in (*SECRETS, *API, *ACCOUNT):
         monkeypatch.delenv(name, raising=False)
     for name, value in env.items():
@@ -238,11 +228,9 @@ def package(signing, monkeypatch, mac, app, env):
 @pytest.mark.parametrize(
     "way", [API, ACCOUNT, API | ACCOUNT], ids=["key", "id", "both"]
 )
-def test_with_an_account_apple_accepts_the_app_and_its_image(
-    signing, monkeypatch, app, way
-):
+def test_with_an_account_apple_accepts_the_app_and_its_image(monkeypatch, app, way):
     mac = Mac()
-    dmg = package(signing, monkeypatch, mac, app, SECRETS | way)
+    dmg = package(monkeypatch, mac, app, SECRETS | way)
 
     assert mac.tickets == {app, dmg}
     entitled = {
@@ -262,10 +250,10 @@ def test_with_an_account_apple_accepts_the_app_and_its_image(
 
 
 def test_without_an_account_the_app_is_whole_and_nothing_goes_to_apple(
-    signing, monkeypatch, app
+    monkeypatch, app
 ):
     mac = Mac()
-    dmg = package(signing, monkeypatch, mac, app, {name: "" for name in SECRETS | API})
+    dmg = package(monkeypatch, mac, app, {name: "" for name in SECRETS | API})
 
     assert dmg.is_file()
     assert {signature["by"] for signature in mac.signatures.values()} == {"-"}
@@ -287,11 +275,11 @@ def test_without_an_account_the_app_is_whole_and_nothing_goes_to_apple(
     ids=["no notary", "no certificate", "half an account", "blank value"],
 )
 def test_a_part_of_the_secrets_is_an_error_that_names_the_rest(
-    signing, monkeypatch, app, env, missing
+    monkeypatch, app, env, missing
 ):
     mac = Mac()
     with pytest.raises(signing.SigningError) as error:
-        package(signing, monkeypatch, mac, app, env)
+        package(monkeypatch, mac, app, env)
     assert str(error.value).split(": ")[1].split(", ") == missing
     assert mac.signatures == {}
 
@@ -305,29 +293,27 @@ def test_a_part_of_the_secrets_is_an_error_that_names_the_rest(
     ],
     ids=["wrong kind", "expired", "no private key"],
 )
-def test_an_unusable_certificate_is_explained_and_removed(
-    signing, monkeypatch, app, mac, names
-):
+def test_an_unusable_certificate_is_explained_and_removed(monkeypatch, app, mac, names):
     with pytest.raises(signing.SigningError, match=names):
-        package(signing, monkeypatch, mac, app, SECRETS | API)
+        package(monkeypatch, mac, app, SECRETS | API)
     assert mac.keychains == {"/login.keychain-db"}
 
 
-def test_a_refusal_carries_what_apple_objects_to(signing, monkeypatch, app):
+def test_a_refusal_carries_what_apple_objects_to(monkeypatch, app):
     mac = Mac()
     monkeypatch.setattr(signing, "sign_app", lambda signer, app: None)
     with pytest.raises(signing.SigningError, match="Invalid(.|\n)*libpython3.13.dylib"):
-        package(signing, monkeypatch, mac, app, SECRETS | API)
+        package(monkeypatch, mac, app, SECRETS | API)
     assert mac.tickets == set()
     assert mac.keychains == {"/login.keychain-db"}
 
 
 @pytest.mark.parametrize("step", ["import", "set-key-partition-list", "submit"])
-def test_an_error_never_shows_a_secret(signing, monkeypatch, app, step):
+def test_an_error_never_shows_a_secret(monkeypatch, app, step):
     mac = Mac()
     mac.fail = step
     with pytest.raises(signing.SigningError) as error:
-        package(signing, monkeypatch, mac, app, SECRETS | ACCOUNT)
+        package(monkeypatch, mac, app, SECRETS | ACCOUNT)
     assert "it did not work" in str(error.value)
     assert "secret" not in str(error.value)
 
@@ -350,7 +336,7 @@ def test_an_error_never_shows_a_secret(signing, monkeypatch, app, step):
         *("java class", "cut universal", "cut thin", "script", "empty"),
     ],
 )
-def test_mach_o_files_are_known_by_their_content(signing, tmp_path, data, kind):
+def test_mach_o_files_are_known_by_their_content(tmp_path, data, kind):
     path = tmp_path / "file"
     path.write_bytes(data)
     assert signing.mach_o_type(path) == kind
