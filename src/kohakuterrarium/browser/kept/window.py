@@ -1,0 +1,118 @@
+"""A plain window of a browser on a profile, for the user's own hands."""
+
+import asyncio
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+from kohakuterrarium.browser.errors import BrowserLaunchError
+from kohakuterrarium.utils.logging import get_logger
+
+logger = get_logger(__name__)
+
+CLOSE_S = 5.0
+# A program that cannot show a window has ended by then.
+START_S = 1.0
+SET_UP_S = 30.0
+START_PAGE = "about:blank"
+# The logins are stored in the way the browser reads them when it is driven.
+_ARGS = (
+    "--no-first-run",
+    "--no-default-browser-check",
+    "--disable-background-mode",
+    "--password-store=basic",
+    "--use-mock-keychain",
+)
+
+
+class Window:
+    """One started program with its window; nothing drives it."""
+
+    def __init__(self, process: subprocess.Popen) -> None:
+        self._process = process
+
+    @property
+    def pid(self) -> int:
+        return self._process.pid
+
+    def open(self) -> bool:
+        return self._process.poll() is None
+
+    async def closed(self) -> None:
+        await asyncio.to_thread(self._process.wait)
+
+    async def close(self) -> None:
+        """Ask it to close as its own button does, and end it when it does not."""
+        if not self.open():
+            return
+        if sys.platform == "win32":
+            await asyncio.to_thread(_ask_windows, self._process.pid)
+        else:
+            self._process.terminate()
+        try:
+            await asyncio.to_thread(self._process.wait, CLOSE_S)
+        except subprocess.TimeoutExpired:
+            self._process.kill()
+
+
+def has_screen() -> bool:
+    """Whether a window can be shown on this computer."""
+    if not sys.platform.startswith("linux"):
+        return True
+    return bool(os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"))
+
+
+async def open_window(
+    program: Path, profile: Path, own: bool, page: str = ""
+) -> Window:
+    """Start ``program`` on ``profile``; ``own`` is one that KohakuTerrarium fetched."""
+    if not has_screen():
+        raise BrowserLaunchError("this computer has no screen to show a window on")
+    profile.mkdir(parents=True, exist_ok=True)
+    await asyncio.to_thread(_let_sandbox_read, program)
+    arguments = [str(program), f"--user-data-dir={profile}", *_ARGS]
+    if own and sys.platform.startswith("linux"):
+        # its sandbox needs rights that only an installed package gets
+        arguments.append("--no-sandbox")
+    try:
+        process = subprocess.Popen(
+            [*arguments, page or START_PAGE],
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+    except OSError as exc:
+        raise BrowserLaunchError(f"the browser did not start: {exc}") from exc
+    window = Window(process)
+    await asyncio.sleep(START_S)
+    if not window.open():
+        raise BrowserLaunchError("the browser ended before it showed a window")
+    return window
+
+
+def _let_sandbox_read(program: Path) -> None:
+    """Let the sandbox of an unpacked Chromium read its folder; its own set-up does it.
+
+    Without that its window opens on Windows and never loads a page.
+    """
+    set_up = program.with_name("setup.exe")
+    if sys.platform != "win32" or not set_up.is_file():
+        return
+    try:
+        subprocess.run(
+            [str(set_up), f"--configure-browser-in-directory={program.parent}"],
+            capture_output=True,
+            timeout=SET_UP_S,
+            creationflags=subprocess.CREATE_NO_WINDOW,
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        logger.warning("The browser's folder was not prepared", error=str(exc))
+
+
+def _ask_windows(pid: int) -> None:
+    subprocess.run(
+        ["taskkill", "/PID", str(pid)],
+        capture_output=True,
+        creationflags=subprocess.CREATE_NO_WINDOW,
+    )

@@ -98,6 +98,9 @@ class PageDriver(Protocol):
 
     def is_closed(self) -> bool: ...
 
+    async def set_viewport(self, size: tuple[int, int]) -> None:
+        """Give the page another width and height, in CSS pixels."""
+
     async def title(self, timeout: float) -> str: ...
 
     async def goto(self, url: str, timeout: float) -> NavResponse: ...
@@ -268,6 +271,9 @@ class EventSink(Protocol):
         can start; a launch that fails without it started none.
         """
 
+    def notice(self, text: str) -> None:
+        """Something about this launch that the agent has to know."""
+
     def page_opened(self, page: PageDriver) -> None: ...
 
     def page_closed(self, page: PageDriver) -> None: ...
@@ -307,6 +313,11 @@ class BrowserDriver(Protocol):
         """Ids of every browser process, the browser process first."""
 
     async def new_page(self, timeout: float) -> PageDriver: ...
+
+    async def passing_cookies(self) -> list[dict]:
+        """The cookies the browser forgets when it closes."""
+
+    async def add_cookies(self, cookies: list[dict]) -> None: ...
 
     async def close_context(self) -> None: ...
 

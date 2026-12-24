@@ -22,11 +22,24 @@ RUNTIME = {
     "driver",
     "egress",
     "errors",
+    "kept",
+    "kept.browser",
+    "kept.driver",
+    "kept.folder",
+    "kept.routing",
+    "kept.run",
+    "kept.window",
     "launch",
     "options",
     "policy",
     "processes",
     "profiles",
+    "program",
+    "program.chromium",
+    "program.here",
+    "program.installed",
+    "program.playwright",
+    "program.wheels",
     "protocol",
     "proxy",
     "read",
@@ -61,7 +74,7 @@ AGENT_FACING = {
     "session.observing",
     "session.tab_ops",
 }
-COMPOSITION = {"", "session", "session.assembly"}
+COMPOSITION = {"", "kept.session", "session", "session.assembly"}
 KNOWN_EXCEPTIONS = {
     ("session.lifecycle", "observe"),
     ("session.lifecycle", "refs"),

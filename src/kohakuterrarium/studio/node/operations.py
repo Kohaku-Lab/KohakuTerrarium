@@ -129,6 +129,18 @@ LATER: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
         ("audit.ask", "audit.forget", "audit.look"),
         (),
     ),
+    "kohakuterrarium.studio.node.browser": (
+        (
+            "browser.empty",
+            "browser.remove",
+            "browser.save",
+            "browser.set_up",
+            "browser.settings",
+            "browser.sign_in",
+            "browser.signed_in",
+        ),
+        (),
+    ),
     "kohakuterrarium.studio.node.computer": (
         (
             "computer.clear",

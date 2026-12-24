@@ -19,6 +19,17 @@ TIMEOUT_RANGE = (0.0, 3600.0)
 IDLE_CLOSE_RANGE = (0.0, 86400.0)
 SNAPSHOT_CHARS_RANGE = (1000, 1_000_000)
 
+# What a browser is started with, so that one of its own is needed to differ.
+OWN_BROWSER = (
+    "channel",
+    "executable_path",
+    "profile_dir",
+    "allow_hosts",
+    "block_hosts",
+    "allow_loopback",
+    "allow_private",
+    "allow_host_api",
+)
 _VIEWPORT_TEXT = re.compile(r"\s*(\d+)\s*[xX]\s*(\d+)\s*")
 
 
@@ -31,6 +42,7 @@ class BrowserOptions:
     executable_path: str | None = None
     viewport: tuple[int, int] = (1280, 800)
     profile_dir: str | None = None
+    fresh: bool = False
     allow_hosts: tuple[str, ...] = ()
     block_hosts: tuple[str, ...] = ()
     allow_loopback: bool = True
@@ -76,6 +88,13 @@ class BrowserOptions:
             allow_private=self.allow_private and not public_only,
             external_check=external_check,
             own_server=None if self._reaches_own(public_only) else is_own_server,
+        )
+
+    def shareable(self) -> bool:
+        """Whether the kept browser serves these options: nothing of its own is asked."""
+        usual = BrowserOptions()
+        return not self.fresh and all(
+            getattr(self, name) == getattr(usual, name) for name in OWN_BROWSER
         )
 
     def _reaches_own(self, public_only: bool) -> bool:
@@ -170,6 +189,7 @@ _PARSERS = {
     "executable_path": _optional_text,
     "viewport": _viewport,
     "profile_dir": _optional_text,
+    "fresh": _bool,
     "allow_hosts": _hosts,
     "block_hosts": _hosts,
     "allow_loopback": _bool,

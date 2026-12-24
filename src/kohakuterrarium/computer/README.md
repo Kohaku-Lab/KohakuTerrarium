@@ -8,7 +8,6 @@ chosen places, for every creature. Without a place no creature has the tools.
 | --- | --- |
 | `places/protocol.py` | `Place` (state, set up, open, stop, remove) and `Screen` (picture, windows, words, perform) |
 | `places/known.py` | the places of this version |
-| `places/setup.py` | setting a place up: once at a time, its stage, its last failure |
 | `places/holds.py` | who has a place that exists once for the whole computer |
 | `steps/` | reading, checking and doing a list of steps; conditions |
 | `session/session.py` | one creature at one desk: `look`, `do`, stopping and starting over |

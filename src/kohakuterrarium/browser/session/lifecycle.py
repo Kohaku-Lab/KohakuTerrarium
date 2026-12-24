@@ -94,6 +94,7 @@ class SessionLifecycleMixin:
         self._stack: Stack | None = None
         self._stale: list[Stack] = []
         self._lost: str | None = None
+        self._launch_notices: list[str] = []
         self._launch_task: asyncio.Task | None = None
         self._idle_task: asyncio.Task | None = None
         self._close_task: asyncio.Task | None = None
@@ -277,11 +278,16 @@ class SessionLifecycleMixin:
     def _note_lost(self, op: Op) -> None:
         """Tell ``op`` once that the previous browser's state was lost."""
         if self._lost and not op.quiet:
+            keeps = getattr(self._driver, "keeps_logins", False)
+            gone = "refs and page state" if keeps else "refs, logins and page state"
             op.notes.append(
                 f"Browser state was lost ({self._lost}); a fresh browser was started, so "
-                "earlier tabs, refs, logins and page state are gone."
+                f"earlier tabs, {gone} are gone."
             )
             self._lost = None
+        if not op.quiet:
+            op.notes.extend(self._launch_notices)
+            self._launch_notices.clear()
 
     async def _launch(self, generation: int) -> Stack:
         claim = None

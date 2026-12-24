@@ -556,6 +556,12 @@ class SandboxPlugin(BasePlugin):
         """The network level in force: ``allow`` or ``deny``."""
         return self._profile.network if self._enabled else "allow"
 
+    def judges_hosts(self) -> bool:
+        """Whether this policy has a rule about which hosts may be reached."""
+        return self._enabled and (
+            self._profile.network == "deny" or bool(self._network_allowlist)
+        )
+
     def leaves_commands_free(self) -> bool:
         """Whether this policy is on and yet no system rule holds back a command."""
         if not self._enabled or self._audit or self._os_enforce == "require":
@@ -583,7 +589,8 @@ class SandboxNetworkPolicy:
     held instance follows ``set_options``; a plugin-manager disable leaves it
     on the last options. ``check(host, port)`` returns ``None`` to allow or a
     short reason to refuse; in audit mode it logs the violation and allows.
-    ``mode`` is the network level in force. ``requires_os_confinement`` is true while
+    ``mode`` is the network level in force; ``judges_hosts`` is false while every
+    host may be reached. ``requires_os_confinement`` is true while
     ``os_enforce=require`` is enforced: a process launched outside
     ``run_subprocess_exec`` would escape the kernel confinement it demands.
     """
@@ -597,6 +604,10 @@ class SandboxNetworkPolicy:
     @property
     def mode(self) -> str:
         return self._plugin.network_mode()
+
+    @property
+    def judges_hosts(self) -> bool:
+        return self._plugin.judges_hosts()
 
     @property
     def requires_os_confinement(self) -> bool:
