@@ -142,6 +142,8 @@ my-pack/
     user_commands/deploy.py
 ```
 
+你的包以前有、现在没有的插件，把它的条目留在清单里，写上 `replaced_by: <现在该用的插件>`。设置里还写着它的生物照样启动，用户会读到该换成哪一个，各处的列表不再列出旧的。
+
 Python 模块按点路径解析（`my_pack.tools.my_tool:MyTool`）。配置经
 `@my-pack/creatures/researcher` 解析。
 

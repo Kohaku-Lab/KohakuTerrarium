@@ -134,6 +134,8 @@ my-pack/
     user_commands/deploy.py
 ```
 
+你的套件以前有、現在沒有的外掛，把它的項目留在清單裡，寫上 `replaced_by: <現在該用的外掛>`。設定裡還寫著它的生物照樣啟動，使用者會讀到該換成哪一個，各處的列表不再列出舊的。
+
 Python 模組用點分路徑解析 (`my_pack.tools.my_tool:MyTool`)。設定檔用 `@my-pack/creatures/researcher` 解析。
 
 這個套件或別的套件裡的生物，用 `name` 加上 `type: package` 使用 manifest 列出的東西：

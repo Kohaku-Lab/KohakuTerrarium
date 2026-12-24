@@ -229,6 +229,11 @@ approval is pending, the invocation is blocked with a retry error rather than
 executed under stale approval. Parent budget accounting, context hooks, and
 lifecycle hooks are not inherited.
 
+A guard with `guards_calls = True`, as `sandbox` and `permgate` have it, is told of when it
+fails: a call of the creature itself goes on when `pre_tool_execute` raises anything but
+`PluginBlockError`, and the user reads for each such call that it was not checked. A call of
+a sub-agent is refused then.
+
 The builtin `sandbox` and `permgate` opt in. `permgate` honors live parent policy,
 and "Always allow" counts for the whole session: parent, sub-agents and the other
 creatures of the graph.

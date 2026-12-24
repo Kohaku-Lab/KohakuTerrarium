@@ -78,6 +78,7 @@ class PermGatePlugin(BasePlugin):
     description = "Asks you before a tool runs, and waits for your answer."
     priority = 100  # Approval sees the arguments after earlier plugins rewrite them.
     inherit_fork_policy = True
+    guards_calls = True
     copied_to_subagents = False  # Only the parent has an output to ask on.
 
     @classmethod
