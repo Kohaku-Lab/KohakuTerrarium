@@ -99,7 +99,7 @@ function madeAt(seconds) {
 }
 
 function versionDetail(item) {
-  const maker = item.made_by === "user" ? t("pearl.byYou") : props.active.pearl.creature
+  const maker = item.made_by === "user" ? t("pearl.byYou") : item.by || props.active.pearl.creature
   return [maker, madeAt(item.made_at), item === props.active.pearl.latest ? t("pearl.latest") : ""].filter(Boolean).join(" · ")
 }
 </script>

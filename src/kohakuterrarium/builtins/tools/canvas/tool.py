@@ -18,6 +18,7 @@ from kohakuterrarium.builtins.tools.canvas.call import (
     parse_call,
     shortened_arguments,
 )
+from kohakuterrarium.builtins.tools.canvas.desk import Desk, desk_of
 from kohakuterrarium.builtins.tools.canvas.hosts import parse_allowed_hosts
 from kohakuterrarium.builtins.tools.canvas.page import (
     RENDERER,
@@ -190,7 +191,9 @@ class CanvasTool(BaseTool):
                 case "read":
                     return await self._read(call, book)
                 case "edit":
-                    return await self._edit(call, book, context)
+                    return await self._edit(
+                        call, await desk_of(call.pearl, context), book
+                    )
                 case _ if call.kind == "page":
                     return await self._make_page(call, book, context)
                 case _:
@@ -313,7 +316,11 @@ class CanvasTool(BaseTool):
             return await self._make_image(call, context)
 
     async def _make_image(
-        self, call: CanvasCall, context: ToolContext | None, pearl_id: str = ""
+        self,
+        call: CanvasCall,
+        context: ToolContext | None,
+        pearl_id: str = "",
+        desk: Desk | None = None,
     ) -> ToolResult:
         """Show an image file; the same file again is the next version of its pearl.
 
@@ -326,6 +333,9 @@ class CanvasTool(BaseTool):
         agent = getattr(context, "agent", None)
         book = pearl_book(agent) if agent is not None else None
         store = getattr(agent, "session_store", None)
+        by = desk.by if desk is not None else ""
+        if by:
+            book, store = desk.book, desk.book.store
         url, artifact = keep_picture(store, picture)
         resolved = str(file.resolve())
         size = f"{len(picture.data) // 1024}KB, {picture.suffix}"
@@ -344,6 +354,7 @@ class CanvasTool(BaseTool):
                 artifact,
                 media_type=picture.media_type,
                 size=len(picture.data),
+                by=by,
             )
             kept = await book.add(version, picture.data)
             self._saw(kept)
@@ -353,25 +364,22 @@ class CanvasTool(BaseTool):
         return ToolResult(
             output=[TextPart(text=said), _image_part(url, file.name)],
             exit_code=0,
-            metadata={"canvas_preview": preview},
+            # The picture of another creature's pearl shows with that creature.
+            metadata={} if by else {"canvas_preview": preview},
         )
 
     # -- edit -----------------------------------------------------------
 
     async def _edit(
-        self, call: CanvasCall, book: PearlBook, context: ToolContext
+        self, call: CanvasCall, desk: Desk, caller: PearlBook
     ) -> ToolResult:
+        book, context = desk.book, desk.context
         async with book.lock:
             newest = await book.version(call.pearl)
             if newest is None:
-                return ToolResult(error=await book.missing(call.pearl))
-            if newest.creature != book.creature:
-                return ToolResult(
-                    error=f"{newest.creature} made this pearl and changes it; send "
-                    "it a message, or make one of your own"
-                )
+                return ToolResult(error=await caller.missing(call.pearl))
             meanwhile = ""
-            if call.changes and not self._is_based_on(call, newest):
+            if call.changes and not self._is_based_on(call, newest, caller.creature):
                 carried = await self._carried(call, book, newest)
                 if carried is None:
                     self._saw(newest)
@@ -383,12 +391,17 @@ class CanvasTool(BaseTool):
                 if call.edits is not None or call.content is not None:
                     raise ValueError("an image changes only by the path of a new file")
                 if call.path:
-                    return await self._make_image(call, context, newest.pearl_id)
+                    shown = await self._make_image(call, context, newest.pearl_id, desk)
+                    await desk.tell(newest)
+                    return shown
                 return ToolResult(error="an edit of an image needs a path")
             if call.wait_for and newest.kind != "page":
                 raise ValueError("wait_for works with a page")
-            handle = self._page_handle(newest, context)
-            kept = await self._change(call, book, newest, handle, context)
+            if call.wait_for and not desk.is_there:
+                raise ValueError(f"{newest.creature} has left, so its page is not open")
+            handle = self._page_handle(newest, context) if desk.is_there else None
+            kept = await self._change(call, desk, newest, handle)
+            await desk.tell(newest)
         if kept is newest:
             said = f"{newest.kind} {newest.pearl_id} stays at version {newest.number}"
             if call.title:
@@ -399,7 +412,7 @@ class CanvasTool(BaseTool):
                 meanwhile += self._faults(kept.text, context)
         return await self._shown(handle, call, said + meanwhile, context)
 
-    def _is_based_on(self, call: CanvasCall, newest: KeptVersion) -> bool:
+    def _is_based_on(self, call: CanvasCall, newest: KeptVersion, caller: str) -> bool:
         """Whether the creature knows the newest version it is about to change."""
         whole = call.edits is None and (call.content is not None or bool(call.path))
         if whole and newest.pearl_id in self._unread:
@@ -410,7 +423,8 @@ class CanvasTool(BaseTool):
         if seen is None:
             # Since a restart: its own version takes edits, whose texts must match.
             only_edits = call.edits is not None and not whole and call.data is None
-            return only_edits and newest.made_by == "creature"
+            made_it = (newest.by or newest.creature) == caller
+            return only_edits and newest.made_by == "creature" and made_it
         return not set(seen.ids).isdisjoint(newest.ids)
 
     async def _carried(
@@ -438,7 +452,7 @@ class CanvasTool(BaseTool):
     def _meanwhile(self, newest: KeptVersion, changes: str) -> str:
         """What to tell about the version that edits of an older one were applied to."""
         said = (
-            f"; the {newest.made_by} had made version {newest.number} meanwhile and "
+            f"; {newest.who} had made version {newest.number} meanwhile and "
             "your edits are applied to that one"
         )
         if len(changes) <= MAX_SHOWN_CHANGES:
@@ -462,12 +476,12 @@ class CanvasTool(BaseTool):
     async def _change(
         self,
         call: CanvasCall,
-        book: PearlBook,
+        desk: Desk,
         newest: KeptVersion,
         handle: Any,
-        context: ToolContext,
     ) -> KeptVersion:
         """Add what ``call`` changes as a version; ``newest`` itself when it is equal."""
+        book, context = desk.book, desk.context
         text = newest.text
         if call.edits is not None and call.content is None:
             text = self._checked(apply_edits(text, call.edits))
@@ -502,6 +516,7 @@ class CanvasTool(BaseTool):
             data,
             newest.surface,
             change,
+            desk.by,
         )
         return kept if changed else newest
 
@@ -516,6 +531,7 @@ class CanvasTool(BaseTool):
         data: Any = None,
         surface: str = "canvas",
         change: dict[str, Any] | None = None,
+        by: str = "",
     ) -> KeptVersion:
         content = text.encode("utf-8")
         version = new_version(
@@ -526,6 +542,7 @@ class CanvasTool(BaseTool):
             media_type=TEXT_TYPES[kind],
             size=len(content),
             change=change,
+            by=by,
             data=data,
             allowed_hosts=list(self.allowed_hosts),
             surface=surface,
@@ -603,7 +620,7 @@ def _content(kept: KeptVersion, store: Any, note: str = "") -> ToolResult:
     head = f'{note}{kept.kind} {kept.pearl_id} "{kept.title}" version {kept.number}'
     if kept.number != kept.latest:
         head += f" (the newest is {kept.latest})"
-    head += f", {len(kept.content)} bytes, last changed by the {kept.made_by}"
+    head += f", {len(kept.content)} bytes, last changed by {kept.who}"
     if kept.data is not None:
         head += f"\ndata: {json.dumps(kept.data, ensure_ascii=False)}"
     if kept.kind != "image":
@@ -623,8 +640,8 @@ def _behind(newest: KeptVersion, based_on: int | None, store: Any) -> ToolResult
         else "which you have not seen yet"
     )
     note = (
-        f"Nothing was changed: the newest is version {newest.number}, made by the "
-        f"{newest.made_by}, {known}. It is below; repeat your change on it with "
+        f"Nothing was changed: the newest is version {newest.number}, made by "
+        f"{newest.who}, {known}. It is below; repeat your change on it with "
         f"version={newest.number}.\n\n"
     )
     result = _content(newest, store, note)
