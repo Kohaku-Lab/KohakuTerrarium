@@ -10,6 +10,8 @@ from pathlib import Path
 from typing import IO, Any
 
 PATIENCE = 10
+# DACL_SECURITY_INFORMATION
+_ACCESS_LIST = 4
 
 
 def write_atomic(path: Path, data: bytes, *, keep_access: bool = False) -> None:
@@ -82,14 +84,21 @@ def remove_file(path: Path) -> None:
     path.unlink(missing_ok=True)
 
 
+def _copy_access_list(source: Path, target: str) -> None:
+    """Give ``target`` who may use ``source`` on Windows, as far as it can be read."""
+    security = ctypes.WinDLL("advapi32")
+    size = ctypes.c_ulong()
+    asked = (ctypes.c_wchar_p(str(source)), _ACCESS_LIST)
+    security.GetFileSecurityW(*asked, None, 0, ctypes.byref(size))
+    held = ctypes.create_string_buffer(size.value)
+    if size.value and security.GetFileSecurityW(*asked, held, size, ctypes.byref(size)):
+        security.SetFileSecurityW(ctypes.c_wchar_p(target), _ACCESS_LIST, held)
+
+
 def _replace_keeping_access(source: str, target: Path) -> None:
     if os.name == "nt":
-        # ReplaceFileW gives the new file the access list of the old one.
-        replaced = ctypes.windll.kernel32.ReplaceFileW(
-            ctypes.c_wchar_p(str(target)), ctypes.c_wchar_p(source), None, 0, None, None
-        )
-        if replaced:
-            return
+        # ReplaceFileW would do both, but leaves a moment without any file.
+        _copy_access_list(target, source)
     else:
         old, new = target.stat(), os.stat(source)
         if (old.st_uid, old.st_gid) != (new.st_uid, new.st_gid):

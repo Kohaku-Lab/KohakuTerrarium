@@ -115,3 +115,24 @@ def test_keep_access_keeps_the_access_list(tmp_path):
     assert rules() == before
     write_atomic(path, b"newer")
     assert rules() != before
+
+
+@pytest.mark.skipif(os.name != "nt", reason="a rename has no gap elsewhere")
+def test_a_saved_file_is_never_missing(tmp_path):
+    """A creature that loads its config at that moment would say it has none."""
+    path = tmp_path / "config.yaml"
+    path.write_bytes(b"0")
+    saved, missing = threading.Event(), []
+
+    def look():
+        while not saved.is_set():
+            if not os.path.lexists(path):
+                missing.append(1)
+
+    looking = threading.Thread(target=look)
+    looking.start()
+    for number in range(300):
+        write_atomic(path, str(number).encode(), keep_access=True)
+    saved.set()
+    looking.join()
+    assert not missing
