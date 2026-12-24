@@ -9,6 +9,7 @@ from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
 from kohakuterrarium.api.routes.catalog._deps import (
     get_workspace,
     get_workspace_to_read,
+    not_written,
 )
 from kohakuterrarium.studio.editors.codegen.contract import (
     NotPythonError,
@@ -248,6 +249,8 @@ async def save_module(
     _check_kind(kind)
     try:
         return _loaded(ws, ws.save_module(kind, name, body.model_dump()))
+    except OSError as e:
+        raise not_written(e)
     except ValueError as e:
         raise _refused(e)
 
@@ -291,6 +294,8 @@ async def save_module_doc(
                 "message": f"{kind}/{name} not found — create the module first",
             },
         )
+    except OSError as e:
+        raise not_written(e)
     except ValueError as e:
         raise HTTPException(400, detail={"code": "invalid_name", "message": str(e)})
 

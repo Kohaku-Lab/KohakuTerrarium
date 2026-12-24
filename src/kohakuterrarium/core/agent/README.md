@@ -89,7 +89,11 @@ active conversation and the configuration used for new controllers stay in sync.
 (`llm/recovery/outage.py`) it waits inside the turn, then sends the same request again,
 or, after half an answer, a `service_back` event that says where to go on. The desk tells
 the output `service_outage` with each wait; a user message, a stop, a model switch and the
-buttons end it. Sub-agents wait at the desk of their creature.
+buttons end it. Sub-agents wait at the desk of their creature, and take over the
+creature's new model. A service that says it returns only after more than six hours ends the
+turn; the error carries the time as `returns_at`. The limits of `core/termination.py` and the
+idle time of `run_until_settled` stand still with `OutageDesk.waits`. A request that is only
+sent again begins no new round, so the tries leave nothing in the session.
 
 ## Constructor order
 

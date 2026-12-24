@@ -91,7 +91,9 @@ keys directly. Your mouse, your keyboard and the window you are in stay yours.
 
 | Works | Mostly does not work |
 | --- | --- |
-| Clicks, straight drags, typing, single keys | Shortcuts with Ctrl or Alt, the mouse wheel, menus |
+| Clicks, straight drags, typing, single keys | Shortcuts that no menu names |
+| In programs with an ordinary Windows menu bar: its menus and the shortcuts written in them | Menus a program draws itself, except by clicks |
+| Scrolling in ordinary lists and text fields | The mouse wheel in other programs |
 | Dialogs, buttons, tool bars | Curved drags in one stroke |
 | Reading words in Latin, Chinese and Japanese letters | Reading Korean and Russian |
 
@@ -137,6 +139,9 @@ bottom right, and a phone has it at the end of the strip above the composer. It 
 the screen beside the chat and starts the desktop if it does not run. The button with a
 screen on a `computer_do` or `computer_look` card leads there too. Several screens are
 tabs.
+
+The picture follows what changes on the screen. On a slow line you see fewer pictures, but
+always the present one.
 
 Click or type in the picture and it goes to the desktop at once. Until five seconds
 after your last input the creature leaves the screen to you, and it is told that you

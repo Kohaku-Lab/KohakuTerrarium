@@ -33,6 +33,7 @@ from kohakuterrarium.llm.profiles.backends import (
 )
 from kohakuterrarium.llm.codex.image.budget import valid_image_count
 from kohakuterrarium.utils.config_dir import config_dir
+from kohakuterrarium.utils.file.atomic import replace_file
 from kohakuterrarium.utils.file.private import ensure_private_file
 from kohakuterrarium.utils.logging import get_logger
 
@@ -259,7 +260,7 @@ def _write_sync(name: str, body: ConfigFileWrite) -> dict:
             tmp = path.with_suffix(path.suffix + ".kt-tmp")
             ensure_private_file(tmp)
             tmp.write_bytes(new_bytes)
-            tmp.replace(path)
+            replace_file(tmp, path)
     return {
         "status": "ok",
         "name": name,

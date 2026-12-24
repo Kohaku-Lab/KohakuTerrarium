@@ -535,7 +535,6 @@ src/kohakuterrarium/
 │   │                         #   backend check), chrome / titlebar / attention (native chrome)
 │   ├── tunnel/               # Tunnel programs for api/remote_access: owner process, cloudflared
 │   │                         #   (release fingerprints, download, both addresses), ngrok
-│   ├── events.py             # Legacy serving event dataclasses
 │   └── process_metrics.py    # Process-wide metrics aggregator (canonical subscriber)
 │
 ├── terrarium/                # Terrarium runtime engine (multi-agent graphs)

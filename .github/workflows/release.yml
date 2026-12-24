@@ -355,7 +355,7 @@ jobs:
   # Every publishing job needs this one, so a build that failed or got no
   # runner leaves nothing published.
   release-ready:
-    needs: [meta, build-wheel, build-release-tree, build-terminal-runtime, build-desktop-tauri]
+    needs: [meta, build-wheel, build-release-tree, build-terminal-runtime, build-desktop-tauri, build-linux-packages, build-portable, package-indexes]
     runs-on: ubuntu-latest
     steps:
       - run: echo "every platform of ${VERSION} is built" | tee -a "$GITHUB_STEP_SUMMARY"
@@ -672,8 +672,8 @@ jobs:
           exe=$(find "${app}/Contents/MacOS" -type f | head -n 1)
           python packaging/desktop/installed_smoke.py --exe "${exe}" --resources "${app}/Contents/Resources"
 
-      # The AppImage is the self-updating Linux package; deb and rpm are
-      # updated by downloading a newer one.
+      # The AppImage updates itself. The .deb is what build-linux-packages makes the
+      # packages for apt and dnf from.
       - name: Build packages (Linux)
         if: matrix.platform == 'linux'
         working-directory: packaging/desktop/src-tauri
@@ -685,7 +685,7 @@ jobs:
         run: |
           extra=()
           if [ -n "${TAURI_SIGNING_PRIVATE_KEY}" ]; then extra=(--config tauri.updater.conf.json); fi
-          tauri build --bundles deb,rpm,appimage "${extra[@]}"
+          tauri build --bundles deb,appimage "${extra[@]}"
 
       - name: Install and self-check (Linux deb)
         if: matrix.platform == 'linux'
@@ -705,7 +705,7 @@ jobs:
             \( -name '*.msi' -o -name '*-setup.exe' -o -name '*.dmg' \
                -o -name '*.msi.sig' -o -name '*-setup.exe.sig' \
                -o -name '*_aarch64.app.tar.gz' -o -name '*_aarch64.app.tar.gz.sig' \
-               -o -name '*.deb' -o -name '*.rpm' -o -name '*.AppImage' -o -name '*.AppImage.sig' \) \
+               -o -name '*.AppImage' -o -name '*.AppImage.sig' \) \
             -exec cp {} artifacts/ \;
           ls -la artifacts/
           test -n "$(find artifacts -maxdepth 1 -type f | head -n 1)"
@@ -714,6 +714,265 @@ jobs:
         with:
           name: desktop-tauri-${{ matrix.plat_tag }}
           path: artifacts/
+
+      - uses: actions/upload-artifact@v4
+        if: matrix.platform == 'linux'
+        with:
+          name: tauri-deb-${{ matrix.plat_tag }}
+          path: packaging/desktop/src-tauri/target/release/bundle/deb/*.deb
+
+  # ── Packages for apt and dnf: `kt` and `kohakuterrarium` ───────────
+  build-linux-packages:
+    needs: [meta, build-release-tree, build-terminal-runtime, build-desktop-tauri]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-22.04, arch: x64 }
+          - { os: ubuntu-22.04-arm, arch: arm64 }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.meta.outputs.ref }}
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-tree-linux-${{ matrix.arch }}-cp313
+          path: release-tree/
+      - uses: actions/download-artifact@v4
+        with:
+          name: terminal-runtime-linux-${{ matrix.arch }}
+          path: terminal-runtime/
+      - uses: actions/download-artifact@v4
+        with:
+          name: tauri-deb-linux-${{ matrix.arch }}
+          path: tauri-deb/
+
+      - name: Build the packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y rpm zstd xvfb
+          build() {
+            python packaging/linux/build_packages.py "$@" \
+              --version "${{ needs.meta.outputs.version }}" --arch "${{ matrix.arch }}" \
+              --release-tree release-tree --out dist/linux
+          }
+          build kt --runtime "terminal-runtime/kt-runtime-linux-${{ matrix.arch }}.tar.gz"
+          build kohakuterrarium --desktop-deb tauri-deb/*.deb
+
+      - name: Install and self-check
+        run: |
+          sudo apt-get install -y ./dist/linux/*.deb
+          kt --version
+          xvfb-run -a python packaging/desktop/installed_smoke.py \
+            --exe /usr/bin/kohakuterrarium --resources /usr/lib/KohakuTerrarium
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: unsigned-linux-packages-${{ matrix.arch }}
+          path: dist/linux/
+
+  # ── `kt` for winget and Homebrew ───────────────────────────────────
+  build-portable:
+    needs: [meta, build-release-tree, build-terminal-runtime]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, plat: win-x64, runtime: kt-runtime-win-x64.zip }
+          - { os: macos-latest, plat: macos-arm64, runtime: kt-runtime-macos-arm64.tar.gz }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.meta.outputs.ref }}
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-tree-${{ matrix.plat }}-cp313
+          path: release-tree/
+      - uses: actions/download-artifact@v4
+        with:
+          name: terminal-runtime-${{ matrix.plat }}
+          path: terminal-runtime/
+
+      - name: Build the archive
+        shell: bash
+        run: |
+          python packaging/terminal/build_portable.py \
+            --platform "${{ matrix.plat }}" --version "${{ needs.meta.outputs.version }}" \
+            --runtime "terminal-runtime/${{ matrix.runtime }}" \
+            --release-tree release-tree --out dist/portable
+
+      - name: Run it from a folder with a space in its name (Windows)
+        if: matrix.plat == 'win-x64'
+        shell: pwsh
+        run: |
+          $env:KT_CONFIG_DIR = "$env:RUNNER_TEMP\kt home"
+          Expand-Archive dist/portable/*.zip "$env:RUNNER_TEMP\kt packed"
+          $said = & "$env:RUNNER_TEMP\kt packed\kt.exe" --version
+          $said
+          if (-not ($said -match 'winget package KohakuLab.kt')) { throw "not the packaged KT" }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: portable-${{ matrix.plat }}
+          path: dist/portable/
+
+  # ── Signatures and lists for the package managers ──────────────────
+  # Made before anything is published and sent out after the release exists
+  # (publish-package-indexes). A dry run signs with a key of its own and goes
+  # through install, upgrade and removal with it; the real key is only checked.
+  package-indexes:
+    needs: [meta, build-linux-packages, build-portable, build-desktop-tauri]
+    runs-on: ubuntu-24.04
+    outputs:
+      signed: ${{ steps.key.outputs.signed }}
+      index_sha: ${{ steps.index.outputs.sha }}
+    env:
+      VERSION: ${{ needs.meta.outputs.version }}
+      TAG: ${{ needs.meta.outputs.tag }}
+      SUITE: ${{ needs.meta.outputs.channel }}
+      KEYS: packaging/linux/repository/keys.py
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.meta.outputs.ref }}
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: assets
+          pattern: unsigned-linux-packages-*
+          merge-multiple: true
+      - uses: actions/download-artifact@v4
+        with:
+          path: assets
+          pattern: portable-*
+          merge-multiple: true
+      - uses: actions/download-artifact@v4
+        with:
+          path: assets
+          pattern: desktop-tauri-*
+          merge-multiple: true
+
+      - name: Install the tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gnupg rpm createrepo-c zstd
+
+      - name: Choose the key
+        id: key
+        env:
+          PACKAGE_SIGNING_KEY: ${{ secrets.PACKAGE_SIGNING_KEY }}
+          KEYRING: ${{ vars.PACKAGE_SIGNING_KEYRING }}
+          PUBLISH: ${{ needs.meta.outputs.publish }}
+        run: |
+          signed=false
+          keyring="${RUNNER_TEMP}/keyring.asc"
+          home="${RUNNER_TEMP}/gnupg"
+          if [ -n "${PACKAGE_SIGNING_KEY}" ]; then
+            printf '%s\n' "${KEYRING}" > "${keyring}"
+            python "${KEYS}" check --keyring "${keyring}"
+          fi
+          if [ "${PUBLISH}" != "true" ]; then
+            key=$(python "${KEYS}" throwaway --home "${home}" --keyring "${keyring}")
+          elif [ -n "${PACKAGE_SIGNING_KEY}" ]; then
+            key=$(python "${KEYS}" load --home "${home}")
+            signed=true
+          else
+            key=""
+            echo "No PACKAGE_SIGNING_KEY: the packages go out unsigned, without apt and dnf lists" \
+              | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+          {
+            echo "GNUPGHOME=${home}"
+            echo "KEYRING_FILE=${keyring}"
+            echo "KEY=${key}"
+          } >> "$GITHUB_ENV"
+          echo "signed=${signed}" >> "$GITHUB_OUTPUT"
+
+      - name: Sign the .rpm files
+        if: env.KEY != ''
+        run: python "${KEYS}" sign --home "${GNUPGHOME}" --key "${KEY}" assets/*.rpm
+
+      - name: Write the apt and dnf lists
+        id: index
+        if: env.KEY != ''
+        env:
+          PUBLISH: ${{ needs.meta.outputs.publish }}
+        run: |
+          mkdir -p out/package-index
+          sha=""
+          # a dry run has another key, so it starts from nothing
+          if [ "${PUBLISH}" = "true" ]; then
+            sha=$(git ls-remote origin refs/heads/package-index | cut -f1)
+          fi
+          if [ -n "${sha}" ]; then
+            git fetch --depth 1 origin "${sha}"
+            git archive "${sha}" | tar -x -C out/package-index
+          fi
+          python packaging/linux/repository/build_index.py \
+            --packages assets --tag "${TAG}" --suite "${SUITE}" \
+            --download-url "https://github.com/${GITHUB_REPOSITORY}/releases/download" \
+            --index out/package-index --keyring "${KEYRING_FILE}" --key "${KEY}"
+          echo "sha=${sha}" >> "$GITHUB_OUTPUT"
+
+      - name: Write the Homebrew tap and the winget manifests
+        run: |
+          base="https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}"
+          python packaging/homebrew/write_tap.py --version "${VERSION}" \
+            --assets assets --base-url "${base}" --out out/homebrew-tap
+          python packaging/winget/write_manifests.py --version "${VERSION}" \
+            --assets assets --base-url "${base}" --out out/winget \
+            --notes-url "https://github.com/${GITHUB_REPOSITORY}/releases/tag/${TAG}"
+
+      - name: Install, run and remove the packages in fresh systems (dry run)
+        if: needs.meta.outputs.publish != 'true'
+        run: python packaging/linux/repository/trial/run.py --packages assets --version "${VERSION}"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-packages
+          path: |
+            assets/*.deb
+            assets/*.rpm
+      - uses: actions/upload-artifact@v4
+        with:
+          name: package-indexes
+          path: out/
+
+  # What only a Mac can show: the formula and the cask, from a server on the runner.
+  check-homebrew:
+    if: needs.meta.outputs.publish != 'true'
+    needs: [meta, package-indexes]
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.meta.outputs.ref }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: portable-macos-arm64
+          path: assets
+      - uses: actions/download-artifact@v4
+        with:
+          name: desktop-tauri-macos-arm64
+          path: assets
+      - name: Install, run and remove both
+        run: bash packaging/homebrew/check_on_mac.sh assets "${{ needs.meta.outputs.version }}"
 
   # ── Docker images ──────────────────────────────────────────────────
   # Built and pushed in one step, so this runs before the other publishing
@@ -820,7 +1079,7 @@ jobs:
   # ── GitHub Release (release-tree tarballs + desktop installers) ──
   github-release:
     if: needs.meta.outputs.publish == 'true'
-    needs: [meta, release-ready, publish-channel-manifests]
+    needs: [meta, release-ready, publish-channel-manifests, package-indexes]
     runs-on: ubuntu-latest
     steps:
       # Checkout first: the action cleans its destination directory, which
@@ -850,6 +1109,14 @@ jobs:
         with:
           path: all-artifacts
           pattern: desktop-*
+      - uses: actions/download-artifact@v4
+        with:
+          path: all-artifacts
+          pattern: portable-*
+      - uses: actions/download-artifact@v4
+        with:
+          path: all-artifacts/linux-packages
+          name: linux-packages
 
       - name: Collect release assets
         run: |
@@ -860,6 +1127,8 @@ jobs:
           find all-artifacts/release-tree-* -type f -exec cp {} release/ \;
           # Desktop installers
           find all-artifacts/desktop-* -type f -exec cp {} release/ \;
+          # Packages for apt, dnf, winget and Homebrew
+          find all-artifacts/linux-packages all-artifacts/portable-* -type f -exec cp {} release/ \;
           # The shell's updater reads this from the latest stable release; a
           # nightly carries one too so the signed path can be tried against it.
           if compgen -G "release/*.sig" > /dev/null; then
@@ -951,6 +1220,89 @@ jobs:
             echo "pruning ${tag}"
             gh release delete "${tag}" --cleanup-tag --yes -R "${GITHUB_REPOSITORY}"
           done
+
+  # ── Tell the package managers, once the files they fetch are there ──
+  # Each step does nothing without its secret. Homebrew and winget get stable
+  # releases only.
+  publish-package-indexes:
+    if: needs.meta.outputs.publish == 'true'
+    needs: [meta, package-indexes, github-release]
+    runs-on: ubuntu-latest
+    env:
+      TITLE: ${{ needs.meta.outputs.title }}
+      STABLE: ${{ needs.meta.outputs.channel == 'stable' && needs.meta.outputs.prerelease == 'false' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.meta.outputs.ref }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: package-indexes
+          path: out/
+
+      # One commit without a past: an index is only worth its newest state. The lease
+      # stops this run when another one published since the index was made.
+      - name: Publish the apt and dnf lists
+        if: needs.package-indexes.outputs.signed == 'true'
+        working-directory: out/package-index
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BEFORE: ${{ needs.package-indexes.outputs.index_sha }}
+        run: |
+          git init -q -b package-index
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          # Cloudflare Pages builds every pushed branch whose message has no such mark in front
+          git commit -q -m "[CF-Pages-Skip] ${TITLE}"
+          git push "--force-with-lease=package-index:${BEFORE}" \
+            "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}" package-index
+
+      - name: Update the Homebrew tap
+        env:
+          HOMEBREW_TAP_DEPLOY_KEY: ${{ secrets.HOMEBREW_TAP_DEPLOY_KEY }}
+        run: |
+          if [ "${STABLE}" != "true" ] || [ -z "${HOMEBREW_TAP_DEPLOY_KEY}" ]; then
+            echo "Homebrew: nothing to do (stable: ${STABLE}, or no HOMEBREW_TAP_DEPLOY_KEY)"
+            exit 0
+          fi
+          umask 077
+          printf '%s\n' "${HOMEBREW_TAP_DEPLOY_KEY}" > "${RUNNER_TEMP}/tap-key"
+          export GIT_SSH_COMMAND="ssh -i ${RUNNER_TEMP}/tap-key -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
+          git clone --depth 1 git@github.com:Kohaku-Lab/homebrew-tap.git tap
+          cp -r out/homebrew-tap/. tap/
+          cd tap
+          git add -A
+          git diff --cached --quiet && exit 0
+          git -c user.name="github-actions[bot]" \
+            -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -q -m "KohakuTerrarium ${TITLE}"
+          git push origin HEAD
+
+  publish-winget:
+    if: needs.meta.outputs.publish == 'true' && needs.meta.outputs.channel == 'stable' && needs.meta.outputs.prerelease == 'false'
+    needs: [meta, package-indexes, github-release]
+    runs-on: windows-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: package-indexes
+          path: out/
+      - name: Open the pull requests at winget-pkgs
+        shell: pwsh
+        env:
+          WINGET_CREATE_GITHUB_TOKEN: ${{ secrets.WINGET_TOKEN }}
+        run: |
+          if (-not $env:WINGET_CREATE_GITHUB_TOKEN) {
+            "winget: nothing to do, no WINGET_TOKEN" | Tee-Object -Append $env:GITHUB_STEP_SUMMARY
+            exit 0
+          }
+          Invoke-WebRequest https://aka.ms/wingetcreate/latest -OutFile wingetcreate.exe
+          foreach ($package in Get-ChildItem out/winget -Directory) {
+            $version = Get-ChildItem $package.FullName -Directory | Select-Object -First 1
+            .\wingetcreate.exe submit --no-open --prtitle "$($package.Name) $($version.Name)" $version.FullName
+            if ($LASTEXITCODE -ne 0) { throw "winget refused $($package.Name)" }
+          }
 
   # ── Android nightly (signed APK + AAB, added to the nightly release) ──
   # A formal release builds Android from its tag push instead. This runs

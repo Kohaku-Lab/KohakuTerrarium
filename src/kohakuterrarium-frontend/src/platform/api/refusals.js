@@ -9,6 +9,8 @@ import { reloadPage } from "@/platform/pageVersion/reloadPage"
 const TEXTS = {
   foreign_page: "remote.refused.foreignPage",
   page_not_allowed: "remote.refused.unknownPage",
+  auth_required: "remote.refused.loginNeeded",
+  admin_required: "remote.refused.adminNeeded",
 }
 
 // A request without an answer: the machine is gone, or it is only slow.

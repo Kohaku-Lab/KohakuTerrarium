@@ -1,5 +1,8 @@
 """What two sessions have in common, and where they part."""
 
+import pytest
+
+from kohakuterrarium.errors import NotFoundError
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.persistence.viewer.diff import (
     build_diff_payload,
@@ -28,6 +31,34 @@ class TestBuildDiffPayload:
         assert out["shared_prefix_length"] == 1
         assert len(out["a_only"]) == 1
         assert len(out["b_only"]) == 1
+
+
+def test_the_agent_that_is_compared(tmp_path):
+    """Who was asked for, else who was attached last, else the first one."""
+    path, attached = tmp_path / "a.kohakutr", "alice:attached:rev:0"
+    store = SessionStore(path)
+    store.init_meta("sess", "agent", "/p", "/w", ["alice", "bob"])
+    store.append_event(attached, "user_message", {"content": "hi"})
+    store.close()
+
+    def compared(agent=None):
+        return build_diff_payload(path, path, agent=agent)["a"]["agent"]
+
+    assert (compared(), compared("bob")) == ("alice", "bob")
+    store = SessionStore(path)
+    store.set_viewer_default_agent(attached)
+    store.close()
+    assert compared() == attached
+    with pytest.raises(NotFoundError):
+        compared("ghost")
+
+
+def test_a_file_that_is_not_there_is_not_made(tmp_path):
+    TestBuildDiffPayload()._seed(tmp_path / "a.kohakutr", ["hi"])
+    before = set(tmp_path.iterdir())
+    with pytest.raises(NotFoundError):
+        build_diff_payload(tmp_path / "a.kohakutr", tmp_path / "b.kohakutr", agent=None)
+    assert set(tmp_path.iterdir()) == before
 
 
 class TestMergeDiffPayload:

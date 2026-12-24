@@ -118,16 +118,14 @@ the launcher.
 
 Releases carry a `.deb`, an `.rpm` and an `.AppImage` for x64 and arm64 (the arm64 ones are
 built on Arm runners). They need WebKitGTK 4.1, so Ubuntu 22.04, Debian 12, Fedora 36 or later.
-Install by downloading the package for your distribution:
 
-```
-sudo apt install ./KohakuTerrarium_<version>_amd64.deb     # or sudo dnf install ./KohakuTerrarium-<version>-1.x86_64.rpm
-```
+The AppImage updates itself like the Windows and macOS builds. The `.deb` that Tauri writes is
+not released: `../linux/build_packages.py` makes the `.deb` and the `.rpm` from it, with the
+release unpacked, and apt or dnf updates them as a whole ([`../linux/README.md`](../linux/README.md)).
 
-The AppImage updates itself like the Windows and macOS builds. A `.deb` or `.rpm` install is
-updated by downloading and installing a newer package; Settings → Desktop app → Updates says
-a newer one exists and opens the releases page. Neither package is signed or served from a
-package repository. The Python runtime still updates through the launcher on every format.
+Those two carry `installed-by.json` beside `python/`: the launcher then runs the release of the
+package and leaves the versions of the home folder alone (`launcher/package_install.py`). The app
+from winget or the Homebrew cask is the setup or `.dmg` of the release and updates itself.
 
 Limits on Linux: the system-wide summon shortcut is unavailable under Wayland; close-to-tray
 needs a desktop that shows tray icons (GNOME needs the AppIndicator extension). Windows-only

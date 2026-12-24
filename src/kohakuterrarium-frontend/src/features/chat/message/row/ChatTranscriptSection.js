@@ -303,17 +303,21 @@ export default defineComponent({
             [
               h("span", { class: "kt-transcript-processing__dot", "aria-hidden": "true" }),
               h("span", { class: "kt-transcript-processing__label" }, props.processingLabel),
-              ...props.processingActions.map((action) =>
-                h(
-                  "button",
-                  {
-                    key: action.label,
-                    type: "button",
-                    class: "kt-transcript-processing__action",
-                    "data-test": "processing-action",
-                    onClick: () => action.run(),
-                  },
-                  action.label,
+              h(
+                "span",
+                { class: "kt-transcript-processing__actions" },
+                props.processingActions.map((action) =>
+                  h(
+                    "button",
+                    {
+                      key: action.label,
+                      type: "button",
+                      class: "kt-transcript-processing__action",
+                      "data-test": "processing-action",
+                      onClick: () => action.run(),
+                    },
+                    action.label,
+                  ),
                 ),
               ),
             ],

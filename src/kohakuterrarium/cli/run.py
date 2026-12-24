@@ -57,6 +57,7 @@ from kohakuterrarium.terrarium.engine.cli.terminal_input import (
     replace_input,
 )
 
+wait_only_if_set = deferred("kohakuterrarium.core.outage:wait_only_if_set")
 said_error = deferred("kohakuterrarium.builtins.command_words.turn_error:said_error")
 
 logger = get_logger(__name__)
@@ -324,6 +325,8 @@ async def _run(
     from kohakuterrarium.terrarium.engine.engine import Terrarium
 
     register_group_hooks()
+    if task is not None:
+        wait_only_if_set()
     pwd = str(Path.cwd())
     is_recipe = _looks_like_recipe(agent_path)
     on_screen = io_mode in ("cli", "tui", "ktui")
@@ -457,6 +460,7 @@ async def _run(
             if reads_terminal(focus.agent.input):
                 read_lines(focus.agent)
                 open_engine_commands(engine, focus)
+                wait_only_if_set(c.agent.outage for c in engine.list_creatures())
                 piped_run = PipedRun(engine, focus)
             for member in waiting_members:
                 await engine.start(member)

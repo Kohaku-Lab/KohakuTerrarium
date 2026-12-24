@@ -583,4 +583,5 @@ WORDS = {
     "The service of {service} does not answer {who}.": "{service} のサービスが {who} に応答しません。",
     "Trying again at {time} ({nth} of {of}).": "{time} に再試行します（{of} 回中 {nth} 回目）。",
     "Trying again at {time} (try {nth}).": "{time} に再試行します（{nth} 回目）。",
+    "The service answers again at {time}.": "サービスは {time} に再開します。",
 }

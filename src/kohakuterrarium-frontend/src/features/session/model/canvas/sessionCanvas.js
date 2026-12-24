@@ -4,21 +4,26 @@
  * is opened.
  */
 
-import { computed, inject, nextTick, onBeforeUnmount, provide, ref, watch } from "vue"
+import { computed, inject, nextTick, onBeforeUnmount, ref, watch } from "vue"
+import { ElMessage } from "element-plus"
 
 import { providePearlHost } from "@/features/canvas/cards/pearlHost"
 import { blockPearl } from "@/features/canvas/cards/blockPearl"
 import { provideCodePin } from "@/features/chat/markdown/codePin"
-import { findWidgetMessage } from "@/features/chat/widgets/widgetHost"
+import { findWidgetMessage, makeWidgetHost } from "@/features/chat/widgets/widgetHost"
 import { canvasEntries } from "@/features/session/model/canvas/canvasEntries"
+import { CANVAS, provideCanvas } from "@/features/session/model/canvas/canvasKey"
 import { creatureNameFor, tabKeyFor } from "@/features/session/model/creatureKeys"
 import { createPageErrors } from "@/features/canvas/store/pageErrors"
 import { useCanvasStore } from "@/features/canvas/store/canvas"
+import { pearlsAPI } from "@/features/canvas/store/pearlsApi"
 import { draftKey, localKey, pearlKey, usePearlStore } from "@/features/canvas/store/pearls"
 import { useWantedPearl } from "@/features/canvas/store/wantedPearl"
+import { pearlTab } from "@/features/canvas/alone/pearlTab"
+import { provideConversationFiles } from "@/features/session/model/files/conversationFiles"
+import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { useI18n } from "@/platform/i18n/i18n"
 
-const KEY = Symbol("kt-session-canvas")
 const RELOAD_DELAY_MS = 120
 
 /** Provide the canvas of `ctx`; while `phone` is true a new pearl does not open it. */
@@ -124,7 +129,22 @@ export function provideSessionCanvas(ctx, { phone }) {
   }
 
   const settled = ref(false)
+  /** The page of `pearl` alone, which goes on without this session. */
+  async function openAlone({ scope, pearl_id: pearl, title }) {
+    try {
+      useTabsStore().openTab(pearlTab({ ...(await pearlsAPI.savedAs(scope)), pearl, title }))
+    } catch (error) {
+      ElMessage.error(
+        t("pearl.loadFailed", { error: error.response?.data?.detail || error.message }),
+      )
+    }
+  }
+
   const canvas = {
+    ctx,
+    alone: null,
+    openAlone,
+    phone,
     pearls,
     locals,
     entries,
@@ -139,8 +159,25 @@ export function provideSessionCanvas(ctx, { phone }) {
     errorsOf,
     tabOf,
     awayFrom: (pearl) => ctx.chat.machineAwayAt?.(tabOf(pearl.creature)) || "",
+    /** How the page `pearl` reaches its creature. */
+    pageHost: (pearl, extra) =>
+      makeWidgetHost({
+        store: ctx.chat,
+        tab: () => tabOf(pearl.creature),
+        eventId: pearl.pearl_id,
+        extra,
+      }),
+    /** `{state, awaiting}` of the page as the conversation has it, or null. */
+    pageState(pearl) {
+      const { message } = findWidgetMessage(ctx.chat, pearl.pearl_id, tabOf(pearl.creature)) || {}
+      if (!message) return null
+      return { state: message.state, awaiting: message.awaiting === true && !message.closed }
+    },
+    /** Links and pictures below the calling component lead to the files the creature of `pearl()` sees. */
+    provideFiles: (pearl) =>
+      provideConversationFiles(ctx, () => tabOf(pearl().creature), { inSide: true }),
   }
-  provide(KEY, canvas)
+  provideCanvas(canvas)
   provideCodePin(keepBlock)
   providePearlHost({
     store: pearls,
@@ -168,7 +205,7 @@ export function provideSessionCanvas(ctx, { phone }) {
 }
 
 export function useSessionCanvas() {
-  const canvas = inject(KEY, null)
+  const canvas = inject(CANVAS, null)
   if (!canvas) throw new Error("useSessionCanvas() used outside the v2 session shell")
   return canvas
 }

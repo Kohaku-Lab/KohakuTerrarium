@@ -23,7 +23,7 @@ function mount(run) {
   const view = reactive({ viewportAspect: 1, positionOverrides: {}, layoutInfo: null })
   view.setLayoutInfo = (info) => (view.layoutInfo = info)
   const scope = effectScope()
-  scope.run(() =>
+  const layout = scope.run(() =>
     useViewLayout({
       view,
       input: computed(() => ({ nodes: [{ id: "a" }], edges: [], groups: [] })),
@@ -33,7 +33,7 @@ function mount(run) {
       fitScope: computed(() => "f"),
     }),
   )
-  return { view, scope }
+  return { view, scope, layout }
 }
 
 describe("useViewLayout", () => {
@@ -53,5 +53,11 @@ describe("useViewLayout", () => {
     await slow.promise
     await Promise.resolve()
     expect(view.layoutInfo.chosen).toBe("next view")
+  })
+
+  it("tells the end of a layout that failed, so nobody waits for its fit", async () => {
+    const { layout } = mount(() => Promise.reject(new Error("no room")))
+    await vi.waitFor(() => expect(layout.layoutEnds.value).toBe(1))
+    expect([layout.fitSignal.value, layout.layoutError.value]).toEqual([0, "graph.layoutFailed"])
   })
 })

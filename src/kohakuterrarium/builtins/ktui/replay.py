@@ -63,6 +63,7 @@ def draw(
     view.versions, view.begins = part.versions, part.begins
     view.goes_back = part.unread
     state = _Replay(view)
+    unread = view.unread
     if dividers and not part.is_cut:
         view.render("divider", say("resumed session"))
     for event in part.counted:
@@ -77,6 +78,8 @@ def draw(
     state.finish(running)
     if dividers and not running:
         view.render("divider", say("resume complete"))
+    # what was said before is not new
+    view.unread = unread
 
 
 async def draw_above(view: "CreatureView", part: Part) -> None:
@@ -273,7 +276,9 @@ class _Replay:
             case "processing_error":
                 self.flush_text()
                 kind = data.get("error_type") or say("Error")
-                said = said_error(kind, str(data.get("error", "")), "/setup")
+                said = said_error(
+                    kind, str(data.get("error", "")), "/setup", data.get("returns_at")
+                )
                 view.render("error", ": ".join(said))
             case "compact_complete":
                 round_num = int(data.get("round", 0) or 0)

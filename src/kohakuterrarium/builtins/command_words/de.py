@@ -651,4 +651,5 @@ WORDS = {
     "The service of {service} does not answer {who}.": "Der Dienst von {service} antwortet {who} nicht.",
     "Trying again at {time} ({nth} of {of}).": "Nächster Versuch um {time} ({nth} von {of}).",
     "Trying again at {time} (try {nth}).": "Nächster Versuch um {time} (Versuch {nth}).",
+    "The service answers again at {time}.": "Der Dienst antwortet wieder ab {time}.",
 }

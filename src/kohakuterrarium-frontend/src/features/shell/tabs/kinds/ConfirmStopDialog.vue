@@ -31,7 +31,7 @@ const props = defineProps({ instance: { type: Object, required: true } })
 const emit = defineEmits(["close", "stopped"])
 
 const { t } = useI18n()
-const question = computed(() => around((key, params) => t(key, { ...params, type: props.instance.type }), "stopDialog.question"))
+const question = computed(() => around(t, "stopDialog.question"))
 const tabs = useTabsStore()
 const stopping = ref(false)
 

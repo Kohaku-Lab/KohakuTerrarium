@@ -10,16 +10,16 @@
       >
       <SiteChip :node-id="homeNode" />
       <span class="flex-1" />
-      <KButton v-if="picture && usable && isCompact" size="sm" icon="i-carbon-keyboard" :aria-label="t('side.screen.keyboard')" @click="viewEl?.focus()" />
+      <KButton v-if="seen && usable && isCompact" size="sm" icon="i-carbon-keyboard" :aria-label="t('side.screen.keyboard')" @click="viewEl?.focus()" />
       <KButton v-if="mine" size="sm" variant="primary" data-action="give-back" @click="send({ type: 'give_back' })">{{ t("side.screen.giveBack") }}</KButton>
     </div>
-    <WorkWindowLine v-if="picture && screen.window" :title="screen.window.title" :users="screen.window.users" :job-id="jobId" class="shrink-0 px-3 py-1 border-b kt-v2-line" />
+    <WorkWindowLine v-if="seen && screen.window" :title="screen.window.title" :users="screen.window.users" :job-id="jobId" class="shrink-0 px-3 py-1 border-b kt-v2-line" />
     <div v-if="mine" class="shrink-0 flex items-center gap-2 px-3 py-1.5 kt-text-caption bg-amber/10 text-amber-shadow dark:text-amber-light" role="status" data-test="screen-held">
       <span class="flex-1 min-w-0">{{ heldText }}</span>
       <KButton v-if="screen.returns_in != null" size="sm" data-action="keep" @click="send({ type: 'keep' })">{{ t("side.screen.keep") }}</KButton>
     </div>
     <p v-if="missed" class="shrink-0 m-0 px-3 py-1.5 kt-text-caption bg-coral/10 text-coral-shadow dark:text-coral-light" role="alert" data-test="screen-missed">{{ t(`side.screen.${missed}`) }}</p>
-    <ScreenView v-if="picture" ref="viewEl" :picture="picture" :size="screen.size" :usable="usable" :held="held" :label="t('side.screen.keyboard')" @step="send({ type: 'input', step: $event })">
+    <ScreenView v-if="seen" ref="viewEl" :live="live" :size="screen.size" :usable="usable" :held="held" :label="t('side.screen.keyboard')" @step="send({ type: 'input', step: $event })" @fit="fit">
       <Transition name="kt-screen-take">
         <div v-if="!usable" class="kt-v2-float kt-v2-edge absolute bottom-4 left-1/2 -translate-x-1/2 max-w-[90%] flex items-center gap-2.5 rounded-lg border shadow-md pl-3 pr-1.5 py-1.5 kt-text-caption text-warm-700 dark:text-warm-200" data-test="screen-busy">
           <span class="min-w-0 truncate">{{ t("side.screen.working", { name: creature }) }}</span>
@@ -94,7 +94,8 @@ const path = computed(() => {
   const query = place.value ? `?place=${encodeURIComponent(place.value)}` : ""
   return `/ws/sessions/${encodeURIComponent(sid)}/creatures/${encodeURIComponent(creature.value)}/screen${query}`
 })
-const { link, places, screen, picture, error, missed, send, connect } = useScreenStream(path)
+const { link, places, screen, picture, seen, error, missed, send, fit, connect } = useScreenStream(path)
+const live = { picture }
 
 const shownPlace = computed(() => screen.value?.place || place.value || places.value[0] || "")
 /** A server that does not tell which screens there are names those of the shown creature. */

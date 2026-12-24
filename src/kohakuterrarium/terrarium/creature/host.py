@@ -830,12 +830,22 @@ class Creature:
     # output log helpers
     # ------------------------------------------------------------------
 
+    def keep_output_log(self, size: int) -> None:
+        """Keep the newest ``size`` texts and activities from now on."""
+        router = self.agent.output_router
+        if self.output_log is not None:
+            router.remove_secondary(self.output_log)
+        self.output_log = OutputLogCapture(size)
+        router.add_secondary(self.output_log)
+
     def get_log_entries(self, last_n: int = 20) -> list[LogEntry]:
+        """The newest entries of the output log; none without ``output_log``."""
         if self.output_log:
             return self.output_log.get_entries(last_n=last_n)
         return []
 
     def get_log_text(self, last_n: int = 10) -> str:
+        """The newest texts of the output log, without activities."""
         if self.output_log:
             return self.output_log.get_text(last_n=last_n)
         return ""
@@ -1068,7 +1078,7 @@ def _build_creature_from_config(
     if member is not None and reads_terminal(agent.input):
         replace_input(agent)
     shown = member or agent_config
-    return Creature(
+    creature = Creature(
         creature_id=creature_id or _safe_creature_id(shown.name),
         name=shown.name,
         agent=agent,
@@ -1082,6 +1092,9 @@ def _build_creature_from_config(
             injected_runtime=_runtime_injection_labels(llm, tools, plugins),
         ),
     )
+    if member is not None and member.output_log:
+        creature.keep_output_log(member.output_log_size)
+    return creature
 
 
 # ``_safe_creature_id`` / ``_clean_creature_name`` / ``_decode_creature_name``

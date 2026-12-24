@@ -7,7 +7,8 @@ woken there by the user.
 
 import asyncio
 import random
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from enum import Enum
@@ -16,11 +17,11 @@ from typing import Any
 from kohakuterrarium.core.events import EventNotice, EventType, TriggerEvent
 from kohakuterrarium.llm.profiles.outage import outage_policy
 from kohakuterrarium.llm.profiles.types import model_identity_for
-from kohakuterrarium.llm.recovery.outage import Turns, passing_fault
+from kohakuterrarium.llm.recovery.outage import LONGEST_WAIT_S, Turns, passing_fault
 from kohakuterrarium.session.history.inbound import SERVICE_BACK
 from kohakuterrarium.utils.clock import Clock
 from kohakuterrarium.utils.logging import get_logger
-from kohakuterrarium.utils.work_clock import waiting_for_service
+from kohakuterrarium.utils.work_clock import WaitGroup, waiting_for_service
 
 logger = get_logger(__name__)
 
@@ -34,6 +35,8 @@ _SPREAD = 0.1
 _MOST_SPREAD_S = 15.0
 
 _turns = Turns()
+# Whether the creatures built here wait when no setting says so.
+_unless_set: ContextVar[bool] = ContextVar("outage_unless_set", default=True)
 
 
 class Woken(Enum):
@@ -41,6 +44,7 @@ class Woken(Enum):
 
     TIME = "time"
     USER = "user"
+    MODEL = "model"
     STOPPED = "stopped"
 
 
@@ -91,6 +95,9 @@ class Tries:
     def answered(self) -> None:
         self._made = 0
 
+    def returns_at(self, exc: BaseException) -> str | None:
+        return self._desk.returns_at(exc)
+
     def wake(self) -> None:
         """Ask at once and count anew: the user has said something."""
         self._made = 0
@@ -101,14 +108,16 @@ class Tries:
         """Wait until the service may be asked again after ``exc``.
 
         Returns what ended the wait, or None when the fault stands: it does not
-        pass, the setting is off, the tries are used up, or the user gave up.
+        pass, or only after hours, the setting is off, the tries are used up, or
+        the user gave up.
         """
         desk = self._desk
         now = desk.clock.now()
         fault = passing_fault(exc, now)
-        if fault is None:
+        if fault is None or (fault.until or 0.0) - now > LONGEST_WAIT_S:
             return None
-        policy = outage_policy(model_identity_for(llm).provider or "", desk.own)
+        provider = model_identity_for(llm).provider or ""
+        policy = outage_policy(provider, desk.own, unless_set=desk.unless_set)
         attempt = self._made + 1
         if not policy.allows(attempt):
             return None
@@ -131,8 +140,18 @@ class Tries:
             woken = await desk.hold(self._wait)
         finally:
             self._wait = None
-        self._made = 0 if woken is Woken.USER else attempt
+        self._made = 0 if woken in (Woken.USER, Woken.MODEL) else attempt
         return None if woken is Woken.STOPPED else woken
+
+
+def wait_only_if_set(desks: "Iterable[OutageDesk]" = ()) -> None:
+    """A script runs these creatures: a fault ends the turn unless a setting says to wait.
+
+    Holds for ``desks`` and for every creature that is built in this context later.
+    """
+    _unless_set.set(False)
+    for desk in desks:
+        desk.unless_set = False
 
 
 class OutageDesk:
@@ -140,13 +159,16 @@ class OutageDesk:
 
     ``own`` is what the creature's config changes of the provider's setting;
     ``changed`` is called with :meth:`told` whenever that is another, and with it
-    everybody in ``watchers``.
+    everybody in ``watchers``. ``waits`` is paused while anything waits here.
+    ``unless_set`` is whether it waits when no setting says so.
     """
 
     def __init__(self, own: Any, changed: Callable[[dict[str, Any] | None], None]):
         self.own = own
+        self.unless_set = _unless_set.get()
         self.clock = Clock()
         self.watchers: set[Callable[[], None]] = set()
+        self.waits = WaitGroup()
         self._changed = changed
         self._waits: list[_Wait] = []
         self._waited = 0.0
@@ -188,6 +210,17 @@ class OutageDesk:
         """Ask at once and count anew."""
         self.wake(self._waits, Woken.USER)
 
+    def model_changed(self) -> None:
+        """Ask at once, and count anew: another service may answer."""
+        self.wake(self._waits, Woken.MODEL)
+
+    def returns_at(self, exc: BaseException | None) -> str | None:
+        """When the service said that it answers again after ``exc``, if it did."""
+        fault = passing_fault(exc, self.clock.now()) if exc is not None else None
+        if fault is None or fault.until is None:
+            return None
+        return datetime.fromtimestamp(fault.until, timezone.utc).isoformat()
+
     @staticmethod
     def wake(waits: list[_Wait], woken: Woken) -> bool:
         for wait in waits:
@@ -201,6 +234,7 @@ class OutageDesk:
         if not self._waits:
             self._since = self.clock.now()
         self._waits.append(wait)
+        self.waits.pause()
         self._tell()
         try:
             with waiting_for_service():
@@ -209,6 +243,7 @@ class OutageDesk:
         finally:
             waited = self.waited_s
             self._waits.remove(wait)
+            self.waits.resume()
             if not self._waits:
                 self._waited = waited
             self._tell()

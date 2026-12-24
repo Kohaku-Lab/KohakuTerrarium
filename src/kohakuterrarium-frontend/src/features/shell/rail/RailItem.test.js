@@ -96,6 +96,30 @@ describe("RailItem endConversation", () => {
     },
   )
 
+  it("does not count the time in which the model's service was waited for", async () => {
+    vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] })
+    try {
+      const at = (minute) => new Date(2031, 4, 6, 12, minute).toISOString()
+      vi.setSystemTime(new Date(at(30)))
+      const turn = { state: "running", started_at: at(0), now: at(30) }
+      const show = (more) => ({
+        instance: { ...liveInstance, _receivedAt: Date.now(), turn: { ...turn, ...more } },
+      })
+      wrapper = mount(RailItem, { props: show({ waits_since: at(12), waited_s: 600 }) })
+      expect(wrapper.text()).toContain("2:00")
+      vi.advanceTimersByTime(60_000)
+      await flushPromises()
+      expect(wrapper.text()).toContain("2:00")
+      await wrapper.setProps(show({ now: at(31), waits_since: null, waited_s: 1740 }))
+      expect(wrapper.text()).toContain("2:00")
+      vi.advanceTimersByTime(5_000)
+      await flushPromises()
+      expect(wrapper.text()).toContain("2:05")
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it("confirms through ElMessageBox when chosen from the desktop native menu", async () => {
     window.__TAURI_INTERNALS__ = { invoke: vi.fn(async () => true) }
     const confirm = vi.spyOn(ElMessageBox, "confirm").mockResolvedValue("confirm")

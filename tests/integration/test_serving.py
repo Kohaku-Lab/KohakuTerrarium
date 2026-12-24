@@ -16,8 +16,6 @@ real consumer still imports:
   resolves config dirs through ``_resolve_config_dirs``; ``run_web_server``
   binds a port with ``find_free_port`` then writes it back with
   ``_publish_actual_port``.
-* :mod:`serving.events` — the legacy ``ChannelEvent`` / ``OutputEvent``
-  compat dataclasses transport-facing code still constructs.
 
 Each method below drives a *complete* serving-layer workflow end to
 end. The metrics tests run a **real** :class:`Agent` hosted in a
@@ -57,7 +55,6 @@ from kohakuterrarium.core.config.types import (
     OutputConfig,
 )
 from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
-from kohakuterrarium.serving.events import ChannelEvent, OutputEvent
 from kohakuterrarium.serving import loop_watchdog
 from kohakuterrarium.serving.loop_watchdog import LoopWatchdog, WatchdogSettings
 from kohakuterrarium.serving.process_metrics import (
@@ -938,56 +935,6 @@ class TestServingIntegration:
         creatures2, terrariums2 = _resolve_config_dirs()
         assert creatures2 == []
         assert terrariums2 == []
-
-    def test_legacy_event_dataclasses_round_trip(self):
-        """The ``serving.events`` compat dataclasses transport-facing
-        code still constructs: a ``ChannelEvent`` for a message seen on
-        a terrarium channel and an ``OutputEvent`` for agent activity.
-
-        Mirrors: older WS/transport code importing
-        ``kohakuterrarium.serving.events`` — the shim must keep
-        constructing with the documented fields and sane defaults.
-        """
-        chan = ChannelEvent(
-            terrarium_id="terra-1",
-            channel="general",
-            sender="alice",
-            content="hello bob",
-            message_id="m-7",
-        )
-        assert chan.terrarium_id == "terra-1"
-        assert chan.channel == "general"
-        assert chan.sender == "alice"
-        assert chan.content == "hello bob"
-        assert chan.message_id == "m-7"
-        # Defaults: an auto timestamp and an empty (independent) metadata dict.
-        assert chan.metadata == {}
-        chan.metadata["seen"] = True
-        assert (
-            ChannelEvent(
-                terrarium_id="t",
-                channel="c",
-                sender="s",
-                content="x",
-                message_id="m",
-            ).metadata
-            == {}
-        )
-
-        out = OutputEvent(
-            agent_id="solo",
-            event_type="text_chunk",
-            content="streaming...",
-        )
-        assert out.agent_id == "solo"
-        assert out.event_type == "text_chunk"
-        assert out.content == "streaming..."
-        assert out.metadata == {}
-        # Two events constructed back-to-back get independent metadata
-        # dicts (a shared mutable default would be a classic bug).
-        out2 = OutputEvent(agent_id="a2", event_type="e", content="c")
-        out.metadata["k"] = "v"
-        assert out2.metadata == {}
 
     async def test_aggregator_reset_isolates_process_state(
         self, scripted_llm, fresh_metrics, tmp_path

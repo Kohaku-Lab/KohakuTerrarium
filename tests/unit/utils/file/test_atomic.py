@@ -2,12 +2,18 @@
 
 import os
 import subprocess
+import threading
 from pathlib import Path
 
 import pytest
 
 from kohakuterrarium.utils.file import atomic
-from kohakuterrarium.utils.file.atomic import read_json, write_atomic, write_json
+from kohakuterrarium.utils.file.atomic import (
+    read_json,
+    remove_file,
+    write_atomic,
+    write_json,
+)
 
 
 def test_write_makes_folders_and_leaves_no_temporary_file(tmp_path):
@@ -61,6 +67,17 @@ def test_a_reader_waits_while_the_file_is_replaced(tmp_path, monkeypatch):
 
     monkeypatch.setattr(Path, "open", refused_twice)
     assert read_json(path) == ["kept"]
+
+
+def test_a_file_is_deleted_once_its_writer_lets_go(tmp_path):
+    held = tmp_path / "out.log"
+    writer = held.open("wb")
+    letting_go = threading.Timer(0.05, writer.close)
+    letting_go.start()
+    remove_file(held)
+    letting_go.join()
+    assert not held.exists()
+    remove_file(held)
 
 
 def test_read_json_of_missing_and_broken_files(tmp_path):

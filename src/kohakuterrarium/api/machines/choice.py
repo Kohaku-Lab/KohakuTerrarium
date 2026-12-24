@@ -1,6 +1,7 @@
 """What the user chose about other machines, kept for the next start."""
 
 import ipaddress
+import re
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Literal
@@ -56,21 +57,26 @@ class Choice:
         )
 
 
+# It is copied into a command: nothing in it means anything to a shell.
+_IN_NAME = re.compile(r"[\w.-]+")
+_IN_URL = re.compile(r"[\w.\-:/\[\]~%]+")
+
+
 def _is_address(text: str) -> bool:
     if not text:
         return True
-    if any(one.isspace() for one in text):
+    if not _IN_URL.fullmatch(text):
         return False
     try:
         if "://" in text:
             url = urlsplit(text)
             # Reading the port raises for one that is no number.
             has_host = bool(url.hostname) and url.port != 0
-            return has_host and url.scheme in ("ws", "wss") and url.username is None
+            return has_host and url.scheme in ("ws", "wss")
         ipaddress.ip_address(text.strip("[]"))
         return True
     except ValueError:
-        return "://" not in text and not set(text) & set("/:@?#[]\"'`$;&|<>\\")
+        return "://" not in text and bool(_IN_NAME.fullmatch(text))
 
 
 class ChoiceFile:

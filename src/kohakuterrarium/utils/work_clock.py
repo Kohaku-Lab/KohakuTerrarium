@@ -118,10 +118,13 @@ class WaitGroup:
         finally:
             self._passing_on = False
 
-    @contextmanager
-    def followed(self, *clocks: Pausable) -> Iterator[None]:
+    def followed(self, *clocks: Pausable) -> AbstractContextManager[None]:
         """Pause ``clocks`` and the caller's own limits whenever this group pauses."""
-        members = (*_SCOPES.get(), *clocks)
+        return self.pausing(*_SCOPES.get(), *clocks)
+
+    @contextmanager
+    def pausing(self, *members: Pausable) -> Iterator[None]:
+        """Pause ``members`` whenever this group pauses."""
         for member in members:
             self.join(member)
         try:

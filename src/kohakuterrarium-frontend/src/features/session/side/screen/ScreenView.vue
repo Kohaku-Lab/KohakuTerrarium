@@ -1,6 +1,6 @@
 <template>
-  <div class="relative flex-1 min-h-0 flex items-center max-md:items-start justify-center p-2 bg-[var(--kg-code)]">
-    <img ref="imgEl" :src="picture" :width="size[0]" :height="size[1]" alt="" draggable="false" class="max-w-full max-h-full w-auto h-auto select-none rounded-sm" :class="[usable && 'touch-none', held ? 'ring-2 ring-amber' : 'ring-1 ring-warm-300 dark:ring-warm-700']" data-test="screen-picture" @pointerdown="down" @pointermove="move" @pointerup="up" @pointercancel="up" @wheel="wheel" @contextmenu="usable && $event.preventDefault()" />
+  <div ref="roomEl" class="relative flex-1 min-h-0 flex items-center max-md:items-start justify-center p-2 bg-[var(--kg-code)]">
+    <canvas ref="imgEl" class="select-none rounded-sm" :style="{ width: `${drawn[0]}px`, height: `${drawn[1]}px` }" :class="[usable && 'touch-none', held ? 'ring-2 ring-amber' : 'ring-1 ring-warm-300 dark:ring-warm-700']" data-test="screen-picture" @pointerdown="down" @pointermove="move" @pointerup="up" @pointercancel="up" @wheel="wheel" @contextmenu="usable && $event.preventDefault()" />
     <!-- Takes the keys, the text of input methods and what is pasted. -->
     <textarea ref="keysEl" class="absolute left-2 bottom-2 w-px h-px opacity-0 resize-none" autocapitalize="off" autocomplete="off" spellcheck="false" :aria-label="label" data-test="screen-keys" @keydown="keydown" @keyup.stop @beforeinput="beforeInput" @input="input" @compositionend="typed" @paste="paste" />
     <slot />
@@ -8,7 +8,7 @@
 </template>
 
 <script setup>
-import { onBeforeUnmount, ref } from "vue"
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
 
 import { buttonOf, isPaste, keyStep, pointAt, wheelNotches } from "@/features/session/side/screen/screenInput"
 
@@ -18,18 +18,62 @@ import { buttonOf, isPaste, keyStep, pointAt, wheelNotches } from "@/features/se
  * user has mouse and keyboard now. The slot lies over the picture.
  */
 const props = defineProps({
-  picture: { type: String, required: true },
+  // Holds the ref with the picture, so that a new one draws and renders nothing else.
+  live: { type: Object, required: true },
   size: { type: Array, required: true },
   usable: { type: Boolean, default: false },
   held: { type: Boolean, default: false },
   label: { type: String, default: "" },
 })
-const emit = defineEmits(["step"])
+const emit = defineEmits(["step", "fit"])
 
-const MOVE_MS = 40
+const MOVE_MS = 16
+const PADDING = 16
+/** A picture this much smaller than the screen is not worth the loss. */
+const NEARLY = 0.9
 const MAC = /Mac|iPhone|iPad/.test(navigator.platform || "")
 
+const roomEl = ref(null)
 const imgEl = ref(null)
+const room = ref([0, 0])
+/** The size it is drawn in: all of the screen within the room, never larger than it is. */
+const drawn = computed(() => {
+  const [width, height] = props.size
+  const share = room.value[0] ? Math.min(1, room.value[0] / width, room.value[1] / height) : 1
+  return [Math.max(1, Math.round(width * share)), Math.max(1, Math.round(height * share))]
+})
+let sizes = null
+let count = 0
+
+function draw(bitmap) {
+  const el = imgEl.value
+  if (!bitmap || !el) return
+  if (el.width !== bitmap.width) el.width = bitmap.width
+  if (el.height !== bitmap.height) el.height = bitmap.height
+  el.getContext("2d")?.drawImage(bitmap, 0, 0)
+  el.dataset.shown = String(++count)
+}
+
+function measure() {
+  const el = roomEl.value
+  room.value = [Math.max(0, el.clientWidth - PADDING), Math.max(0, el.clientHeight - PADDING)]
+}
+
+onMounted(() => {
+  measure()
+  sizes = new ResizeObserver(measure)
+  sizes.observe(roomEl.value)
+  watch(props.live.picture, draw, { immediate: true, flush: "sync" })
+  watch(
+    [drawn, () => props.size],
+    ([[width]]) => {
+      const share = (width * (window.devicePixelRatio || 1)) / props.size[0]
+      emit("fit", share >= NEARLY ? null : props.size.map((side) => Math.round(side * share)))
+    },
+    { immediate: true },
+  )
+})
+
 const keysEl = ref(null)
 const notches = wheelNotches()
 let waiting = null
@@ -112,6 +156,9 @@ function paste(event) {
 
 const focus = () => keysEl.value?.focus({ preventScroll: true })
 
-onBeforeUnmount(() => clearTimeout(timer))
+onBeforeUnmount(() => {
+  clearTimeout(timer)
+  sizes?.disconnect()
+})
 defineExpose({ focus })
 </script>

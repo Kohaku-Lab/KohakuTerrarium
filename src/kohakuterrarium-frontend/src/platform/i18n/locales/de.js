@@ -628,6 +628,7 @@ export default {
   "studio.frame.discard": "Verwerfen",
   "studio.frame.back": "Zurück",
   "studio.frame.unsaved": "ungespeichert",
+  "studio.frame.notSaved": "Nicht gespeichert, die Änderungen sind noch da: {reason}",
 
   "studio.common.loading": "Wird geladen…",
   "studio.common.error": "Fehler",
@@ -882,7 +883,6 @@ export default {
     `${n} ${n === 1 ? "Maschine" : "Maschinen"} verbunden — klicken für Details`,
   "cluster.popover.title": "Verbundene Maschinen",
   "cluster.popover.close": "Schließen",
-  "cluster.site.host": "Host",
   "cluster.site.creatureCount": ({ n }) => `${n} ${n === 1 ? "Kreatur" : "Kreaturen"}`,
   "chat.skillInstructions": "Anweisungen des Skills",
   "cluster.chat.crossSiteBadge": "maschinenübergreifend",
@@ -1138,6 +1138,10 @@ export default {
   "software.status.available": "Version {version} ist verfügbar",
   "software.status.unmanaged":
     "KT aktualisiert diese Installation nicht selbst. Aktualisiere sie so, wie du sie installiert hast, zum Beispiel mit pip install -U kohakuterrarium.",
+  "software.package.updates":
+    "KT wurde mit {manager} installiert und wird auch damit aktualisiert:",
+  "software.package.noSource": "{manager} kennt unsere Paketquelle noch nicht.",
+  "software.package.addSource": "So fügst du sie hinzu",
   "software.status.unknown": "Noch nicht geprüft",
   "software.status.checked": "Geprüft {time}",
   "software.action.check": "Nach Updates suchen",
@@ -1301,6 +1305,7 @@ export default {
   "settings.desktop.backendState.restarting": "startet neu",
   "settings.desktop.backendState.failed": "gestoppt",
   "settings.desktop.runtimeTitle": "Laufzeit",
+  "settings.desktop.runtimePackage": "{version}, installiert mit {manager}",
   "settings.desktop.runtimeSummary": "Aktiv {active}, mit dieser App geliefert {shipped}",
   "settings.desktop.runtimeNewer":
     "Diese App bringt {version} mit; sie ersetzt die aktive Laufzeit beim nächsten Neustart des Backends.",

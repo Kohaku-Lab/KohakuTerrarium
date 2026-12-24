@@ -9,7 +9,7 @@
           {{ t("lab.history.resumeOn") }}
           <el-select v-model="resumeOn" :placeholder="t('lab.history.lastRan')" size="small" class="!w-40" data-test="history-resume-on">
             <el-option value="" :label="t('lab.history.lastRan')" />
-            <el-option v-for="s in cluster.sites" :key="s.nodeId" :value="s.nodeId" :label="s.isHost ? t('cluster.site.host') : s.nodeId" />
+            <el-option v-for="s in cluster.sites" :key="s.nodeId" :value="s.nodeId" :label="machineName(s.nodeId, t)" />
           </el-select>
         </label>
         <button type="button" :class="GHOST" :disabled="loading" :title="t('lab.history.refresh')" data-test="history-refresh" @click="fetchSessions(true)"><span class="i-carbon-renew" :class="loading ? 'animate-spin' : ''" /></button>
@@ -128,6 +128,7 @@
 import { computed, ref } from "vue"
 
 import BuildEmbeddingsModal from "@/features/history/viewer/modals/BuildEmbeddingsModal.vue"
+import { machineName } from "@/features/cluster/machineName"
 import { useClusterStore } from "@/features/cluster/store/cluster"
 import HistoryQuote from "@/features/history/list/HistoryQuote.vue"
 import KeptFromChip from "@/features/history/list/KeptFromChip.vue"

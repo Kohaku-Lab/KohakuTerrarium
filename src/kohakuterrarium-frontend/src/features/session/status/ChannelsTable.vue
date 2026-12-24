@@ -11,8 +11,8 @@
         <span class="i-carbon-chevron-right text-warm-400 shrink-0" />
       </button>
     </div>
-    <table v-else class="w-full kt-text-body">
-      <thead class="whitespace-nowrap kt-text-caption text-warm-400 text-left">
+    <table v-else class="w-full kt-text-body whitespace-nowrap">
+      <thead class="kt-text-caption text-warm-400 text-left">
         <tr class="border-b kt-v2-line">
           <th class="font-medium px-4 py-2">{{ t("status.col.name") }}</th>
           <th class="font-medium px-2 py-2">{{ t("status.col.senders") }}</th>
@@ -30,7 +30,7 @@
             <span v-if="chat.unreadCounts[`ch:${row.name}`]" class="px-1.5 rounded-full bg-amber-shadow text-white kt-text-micro font-bold">{{ chat.unreadCounts[`ch:${row.name}`] }}</span>
           </td>
           <td class="px-4 py-1.5 text-right">
-            <button class="whitespace-nowrap px-2 py-0.5 rounded border kt-v2-line text-warm-600 dark:text-warm-300 hover:text-iolite hover:border-iolite/40" @click.stop="openChat(row.name)">{{ t("status.openChat") }}</button>
+            <button class="px-2 py-0.5 rounded border kt-v2-line text-warm-600 dark:text-warm-300 hover:text-iolite hover:border-iolite/40" @click.stop="openChat(row.name)">{{ t("status.openChat") }}</button>
           </td>
         </tr>
       </tbody>

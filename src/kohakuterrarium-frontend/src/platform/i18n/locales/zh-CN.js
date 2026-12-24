@@ -257,6 +257,9 @@ export default {
   "software.status.available": "有新版本 {version}",
   "software.status.unmanaged":
     "KT 不会自己更新这个安装。请用当初安装的方式更新，例如 pip install -U kohakuterrarium。",
+  "software.package.updates": "KT 是用 {manager} 安装的，也由它更新：",
+  "software.package.noSource": "{manager} 还没有我们的软件源。",
+  "software.package.addSource": "如何添加",
   "software.status.unknown": "尚未检查",
   "software.status.checked": "检查于 {time}",
   "software.action.check": "检查更新",
@@ -801,6 +804,7 @@ export default {
   "studio.frame.discard": "放弃",
   "studio.frame.back": "返回",
   "studio.frame.unsaved": "未保存",
+  "studio.frame.notSaved": "还没有保存，你的修改都还在：{reason}",
 
   "studio.common.loading": "加载中…",
   "studio.common.error": "错误",
@@ -1096,6 +1100,7 @@ export default {
   "settings.desktop.backendState.restarting": "重启中",
   "settings.desktop.backendState.failed": "已停止",
   "settings.desktop.runtimeTitle": "运行环境",
+  "settings.desktop.runtimePackage": "{version}，由 {manager} 安装",
   "settings.desktop.runtimeSummary": "当前 {active}，应用自带 {shipped}",
   "settings.desktop.runtimeNewer": "此应用自带 {version}，重启后端时将替换当前运行环境。",
   "settings.desktop.runtimeRepair": "修复运行环境",
@@ -1169,7 +1174,6 @@ export default {
   "cluster.pill.tooltip": ({ n }) => `已连接 ${n} 台机器 — 点击查看详情`,
   "cluster.popover.title": "已连接的机器",
   "cluster.popover.close": "关闭",
-  "cluster.site.host": "主机",
   "cluster.site.creatureCount": ({ n }) => `${n} 个生物`,
   "cluster.chat.crossSiteBadge": "跨机器",
   "cluster.spawn.label": "运行于",

@@ -9,7 +9,7 @@ tags:
 
 # 應用更新
 
-桌面應用程式與[一行安裝](terminal-commands.md)會自己更新 KohakuTerrarium：啟動器下載適合你系統的現成發布版，檢查後放在現有版本旁邊，下次啟動時切換過去。用 `pip`、`pipx` 或 `git` 安裝的，請用該工具更新。
+桌面應用程式與[一行安裝](terminal-commands.md)會自己更新 KohakuTerrarium：啟動器下載適合你系統的現成發布版，檢查後放在現有版本旁邊，下次啟動時切換過去。用 `pip`、`pipx` 或 `git` 安裝的，請用該工具更新；用 apt、dnf、winget 或 Homebrew 安裝的 `kt`，以及用 apt 或 dnf 安裝的桌面應用程式，由[該套件管理工具](package-managers.md)更新。
 
 更新時不會在你的電腦上執行 `pip`、`venv` 或 `git`。
 

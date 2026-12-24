@@ -126,6 +126,20 @@ class TestIdleTimeout:
         clock.tick(2.5)  # idle = 2.5, not 5.0
         assert c.should_terminate() is False
 
+    def test_a_wait_of_any_group_is_not_idle_time(self, clock):
+        c = TerminationChecker(TerminationConfig(idle_timeout=3.0, max_duration=3.0))
+        person, service = WaitGroup(), WaitGroup()
+        c.attach_waits(person, service)
+        c.start()
+        service.pause()
+        clock.tick(3600.0)
+        assert c.should_terminate() is False
+        service.resume()
+        clock.tick(2.5)
+        assert c.should_terminate() is False
+        clock.tick(1.0)
+        assert c.should_terminate() is True
+
 
 class TestKeywords:
 

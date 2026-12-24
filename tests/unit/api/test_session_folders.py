@@ -44,6 +44,8 @@ ANN, BEN, BOSS = 1, 2, 3
 PREFIX_RE = re.compile(r"^/(?:api|ws)/.*?\{session_name\}")
 
 _PEARL = "/{creature}/{pearl_id}"
+_VERSION = f"{_PEARL}/versions/{{version_id}}"
+_OWN_VERSION = {"based_on": "v1", "content": "edited", "title": "edited"}
 # What each route needs besides the name. ``{project}`` is a project of the caller.
 ROUTES: dict[tuple[str, str], dict] = {
     ("GET", "/artifacts/{filepath:path}"): {"path": "/artifacts/a.png"},
@@ -88,13 +90,28 @@ ROUTES: dict[tuple[str, str], dict] = {
     ("DELETE", ""): {},
     ("GET", _PEARL): {"path": "/alice/p1"},
     ("DELETE", _PEARL): {"path": "/alice/p1"},
+    ("GET", _VERSION): {"path": "/alice/p1/versions/v1"},
+    ("GET", f"{_VERSION}/content"): {"path": "/alice/p1/versions/v1/content"},
+    ("POST", f"{_PEARL}/versions"): {
+        "path": "/alice/p1/versions",
+        "json": _OWN_VERSION,
+    },
+    ("POST", f"{_VERSION}/restore"): {"path": "/alice/p1/versions/v1/restore"},
+    ("POST", f"{_PEARL}/state"): {
+        "path": "/alice/p1/state",
+        "json": {"state": {"a": 1}},
+    },
+    ("POST", f"{_PEARL}/messages"): {
+        "path": "/alice/p1/messages",
+        "json": {"name": "x"},
+    },
 }
 # The sessions of this test lack what these need, so their own answer is an error.
 INCOMPLETE = {
     "/history/{target}/detail",
     "/subagents/conversation",
     "/project",
-    _PEARL,
+    *(rest for _, rest in ROUTES if rest.startswith(_PEARL)),
 }
 # Reads the caller's own running sessions and opens no file.
 LIVE_ONLY = {("WS", "/events")}
@@ -230,43 +247,49 @@ class TestEveryRoute:
     def test_the_table_is_complete(self, host):
         assert set(_named_routes(_app())) == set(ROUTES) | LIVE_ONLY
 
-    @pytest.mark.parametrize("method,rest", ROUTES, ids=lambda part: str(part))
-    def test_a_name_opens_only_the_callers_own_session(self, host, method, rest):
+    def test_a_name_opens_only_the_callers_own_session(self, host):
         app, ann = _app(), _bearer(ANN)
-        spec = dict(ROUTES[method, rest])
         others = _files(host.ben, host.boss, host.shared)
         forks = itertools.count()
+        named = _named_routes(app)
         with TestClient(app) as client:
-            if "project_id" in spec.get("json", {}):
-                made = client.post(
-                    "/api/projects", json={"path": str(host.code)}, headers=ann
-                )
-                assert made.status_code == 200, made.text
-                spec["json"] = {"project_id": made.json()["id"]}
-            for prefix in _named_routes(app)[method, rest]:
+            made = client.post(
+                "/api/projects", json={"path": str(host.code)}, headers=ann
+            )
+            assert made.status_code == 200, made.text
+            # What deletes a session comes after all that need it.
+            for method, rest in sorted(ROUTES, key=lambda route: route[1] == ""):
+                spec = dict(ROUTES[method, rest])
+                if "project_id" in spec.get("json", {}):
+                    spec["json"] = {"project_id": made.json()["id"]}
+                for prefix in named[method, rest]:
 
-                def ask(name):
-                    if rest == "/fork":
-                        spec["json"] = {"at_event_id": 1, "name": f"f{next(forks)}"}
-                    url = prefix.format(session_name=name) + spec.get("path", rest)
-                    status, text = _ask(client, ann, method, url, spec)
-                    return status, text.replace(name, "NAME")
+                    def ask(name):
+                        if rest == "/fork":
+                            spec["json"] = {"at_event_id": 1, "name": f"f{next(forks)}"}
+                        url = prefix.format(session_name=name) + spec.get("path", rest)
+                        status, text = _ask(client, ann, method, url, spec)
+                        return status, text.replace(name, "NAME")
 
-                nobody = ask("nobody")
-                assert nobody[0] == 404, nobody
-                for name in ("only-ben", "only-boss", "only-shared"):
-                    assert ask(name) == nobody, name
-                if rest == "/diff":
-                    for name in ("only-ben", "only-shared"):
-                        spec["params"] = {"other": name}
-                        assert ask("only-ann")[0] == 404
-                    spec["params"] = {"other": "mine-too"}
-                for name in ("same", "only-ann"):
-                    if (host.ann / f"{name}.kohakutr").exists():
-                        answer = ask(name)
-                        assert answer != nobody, answer
-                        assert not re.search(r"of-(ben|boss|shared)", answer[1])
-                        assert answer[0] < 300 or rest in INCOMPLETE, answer
+                    where = f"{method} {prefix}{rest}"
+                    nobody = ask("nobody")
+                    assert nobody[0] == 404, (where, nobody)
+                    for name in ("only-ben", "only-boss", "only-shared"):
+                        assert ask(name) == nobody, (where, name)
+                    if rest == "/diff":
+                        for name in ("only-ben", "only-shared"):
+                            spec["params"] = {"other": name}
+                            assert ask("only-ann")[0] == 404
+                        spec["params"] = {"other": "mine-too"}
+                    for name in ("same", "only-ann"):
+                        if (host.ann / f"{name}.kohakutr").exists():
+                            answer = ask(name)
+                            assert answer != nobody, (where, answer)
+                            assert not re.search(r"of-(ben|boss|shared)", answer[1])
+                            assert answer[0] < 300 or rest in INCOMPLETE, (
+                                where,
+                                answer,
+                            )
         assert _files(host.ben, host.boss, host.shared) == others
 
 
