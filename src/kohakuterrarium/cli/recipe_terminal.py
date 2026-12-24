@@ -1,4 +1,4 @@
-"""Who takes what a person types while ``kt run`` runs a recipe without ``--mode``."""
+"""Who takes what a person types while ``kt run`` runs without an interface."""
 
 import os
 import sys
@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 from kohakuterrarium.bootstrap.io import create_input
 from kohakuterrarium.builtins.inputs.cli import CLIInput
 from kohakuterrarium.builtins.inputs.none import NoneInput
+from kohakuterrarium.builtins.outputs.stdout import StdoutOutput
 from kohakuterrarium.modules.trigger.channel import ChannelTrigger
 from kohakuterrarium.terrarium.engine.cli.terminal_input import replace_input
 
@@ -41,6 +42,13 @@ def wakes_itself_later(agent: "Agent") -> bool:
     """Whether a trigger other than a channel can give the running agent a turn."""
     triggers = agent.trigger_manager.iter_triggers()
     return any(not isinstance(trigger, ChannelTrigger) for trigger in triggers)
+
+
+def talk_plainly(agent: "Agent") -> None:
+    """Gives a not yet started agent typed lines and text on stdout, whatever its config names."""
+    replace_input(agent, CLIInput())
+    if type(agent.output_router.default_output) is not StdoutOutput:
+        agent.output_router.default_output = StdoutOutput()
 
 
 def let_person_talk(
