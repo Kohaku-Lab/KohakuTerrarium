@@ -134,3 +134,4 @@ class Distribution:
         self._done.unlink(missing_ok=True)
         if await self.exists():
             await wsl("--unregister", self.name, timeout=None)
+        await asyncio.to_thread(hide, self.name)

@@ -299,11 +299,14 @@ async def test_only_the_entries_of_our_own_system_are_deleted(monkeypatch, tmp_p
     listed = [known("Ubuntu"), {"DistributionName": "docker"}, known("KohakuTerrarium")]
     monkeypatch.setattr(entries, "distributions", lambda: iter(listed))
     (tmp_path / "KohakuTerrarium.lnk").unlink()
+    monkeypatch.setenv("APPDATA", str(tmp_path / "roaming"))
+    programs = tmp_path / "roaming" / entries.PROGRAMS
+    for name in ("Ubuntu", "KohakuTerrarium"):
+        (programs / name).mkdir(parents=True)
     entries.hide("KohakuTerrarium")
-    assert sorted(path.name for path in tmp_path.iterdir()) == [
-        "Ubuntu.json",
-        "Ubuntu.lnk",
-    ]
+    left = {path.name for path in tmp_path.iterdir()} - {"roaming"}
+    assert left == {"Ubuntu.json", "Ubuntu.lnk"}
+    assert [path.name for path in programs.iterdir()] == ["Ubuntu"]
 
 
 async def test_without_wsl_there_is_no_place_and_no_desk(fake, monkeypatch):

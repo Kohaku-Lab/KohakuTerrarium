@@ -63,8 +63,8 @@ the last step in WSL, so the desktop is there when only the reader of words cann
 fetched. Bringing the WSL distribution up to date ends its desks first, as they are layers
 over what changes; their files stay. `system/packages.sh` may be cut off at any point, by a
 lost network or the end of Windows: run again, it first finishes what `dpkg` had begun.
-WSL gives each distribution a start menu entry and a terminal profile; `wsl/entries.py`
-deletes both, and `wsl.conf` keeps its programs out of the start menu.
+WSL gives each distribution a start menu entry, a folder there and a terminal profile;
+`wsl/entries.py` deletes them, and `wsl.conf` keeps its programs out of the start menu.
 
 `linux.direct` gives programs only a few variables of KohakuTerrarium's environment, so
 that they see no keys. It cannot keep a desk from the network and refuses instead.
