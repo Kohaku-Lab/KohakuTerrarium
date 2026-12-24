@@ -1422,6 +1422,8 @@ export default {
   "software.status.reinstall": "새 버전 {version}은(는) 다시 설치해야 합니다",
   "software.reinstall.how":
     "더 새로운 Python이 필요한데 업데이트로는 설치되지 않습니다. 웹사이트에서 지금 KT 위에 다시 설치하세요. 세션, 설정, 패키지는 그대로 남습니다.",
+  "software.status.container":
+    "KT가 컨테이너에서 실행 중입니다. 업데이트하려면 새 이미지를 받아, 데이터가 들어 있는 같은 볼륨으로 컨테이너를 다시 만드세요.",
   "software.status.unmanaged":
     "KT가 이 설치를 스스로 업데이트하지 않습니다. 설치했던 방법으로 업데이트하세요. 예: pip install -U kohakuterrarium",
   "software.package.updates": "KT는 {manager}(으)로 설치되었고 업데이트도 {manager}(으)로 합니다:",

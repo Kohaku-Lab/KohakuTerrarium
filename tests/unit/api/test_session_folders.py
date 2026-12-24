@@ -461,13 +461,14 @@ class TestLists:
                 answer = client.get(url, headers=ann)
                 assert answer.status_code == 200, url
                 assert not re.search(r"(of|only)-(ben|boss|shared)", answer.text), url
-            for base in ("/api/sessions", "/api/persistence/saved"):
-                stats = client.get(f"{base}/stats", headers=ann).json()
-                assert stats["count"] == 3
-                usage = client.get(f"{base}/disk-usage", headers=ann).json()
-                assert usage["count"] == 3
-                usage = client.get(f"{base}/disk-usage", headers=_bearer(BOSS)).json()
-                assert usage["count"] == 2
+            # The list of the administrator shows one of two files with the same name.
+            for user, listed, files in ((ANN, 3, 3), (BOSS, 3, 4)):
+                login = _bearer(user)
+                assert client.get(lists[0], headers=login).json()["total"] == listed
+                for base in ("/api/sessions", "/api/persistence/saved"):
+                    for sums, count in (("stats", listed), ("disk-usage", files)):
+                        told = client.get(f"{base}/{sums}", headers=login).json()
+                        assert told["count"] == count, (user, sums)
 
 
 class TestWithoutAccounts:

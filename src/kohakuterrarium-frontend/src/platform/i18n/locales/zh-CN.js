@@ -258,6 +258,8 @@ export default {
   "software.status.reinstall": "新版本 {version} 需要重新安装",
   "software.reinstall.how":
     "它需要更新的 Python，而更新无法带来 Python。请从网站直接安装在现有的 KT 上面；会话、设置和包都会保留。",
+  "software.status.container":
+    "KT 在容器里运行。更新时请获取新的镜像，再用原来的卷重新创建容器，数据就在这个卷里。",
   "software.status.unmanaged":
     "KT 不会自己更新这个安装。请用当初安装的方式更新，例如 pip install -U kohakuterrarium。",
   "software.package.updates": "KT 是用 {manager} 安装的，也由它更新：",

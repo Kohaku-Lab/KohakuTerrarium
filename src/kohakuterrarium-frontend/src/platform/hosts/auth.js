@@ -442,6 +442,8 @@ export const useAuthStore = defineStore("auth", {
 
     /** Open the login prompt (used by AuthGate / 401 interceptor). */
     requestLogin() {
+      // Accounts are new to this page, which then has to know how they are made.
+      if (!this.multiUserEnabled) this.check()
       // Without a login nothing of this host works, so the gate asks for it.
       if (this.multiUserMode === "required")
         this.statusByHost = { ...this.statusByHost, [this._activeKey]: "login" }

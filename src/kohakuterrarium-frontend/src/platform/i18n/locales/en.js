@@ -245,6 +245,8 @@ export default {
   "software.status.reinstall": "Version {version} is out and has to be installed",
   "software.reinstall.how":
     "It needs a newer Python, which an update cannot bring. Install KT from the website over this one: sessions, settings and packages stay.",
+  "software.status.container":
+    "KT runs in a container here. To update it, get the new image and make the container again with the same volume, which holds the data.",
   "software.status.unmanaged":
     "KT does not update this install itself. Update it the way you installed it, for example with pip install -U kohakuterrarium.",
   "software.package.updates": "KT was installed by {manager}, which also updates it:",

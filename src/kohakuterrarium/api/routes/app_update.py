@@ -21,6 +21,7 @@ from pydantic import BaseModel
 
 from kohakuterrarium.api.auth.dependencies import require_operator
 from kohakuterrarium.api.routes._local import is_source_development
+from kohakuterrarium.utils.container import in_container
 from kohakuterrarium.utils.deferred import deferred, deferred_module
 
 if TYPE_CHECKING:
@@ -148,6 +149,7 @@ async def get_state(request: Request) -> dict[str, Any]:
         "settings": _launcher_settings.to_public_dict(cfg),
         "launcher_install": is_launcher_install(),
         "package": describe_package(package) if package else None,
+        "container": in_container(),
         "legacy_bundle": is_legacy_bundle(),
         "platform": current_platform_tag(),
         "py_abi": current_py_abi_tag(),

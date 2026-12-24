@@ -36,6 +36,7 @@ from kohakuterrarium.launcher.update_runner import (
     rollback,
     run_update,
 )
+from kohakuterrarium.utils.container import in_container
 
 
 def _print(line: str) -> None:
@@ -80,6 +81,14 @@ def _tell_other_ways(version: str) -> int:
         "KT {version} was not installed by its own installer, so it does not "
         "update itself."
     )
+    if in_container():
+        _print(
+            say(
+                "KT runs in a container here. To update it, get the new image and make "
+                "the container again with the same volume, which holds the data."
+            )
+        )
+        return 2
     _print(say(own, version=version))
     _print(say("Update it the way you installed it:"))
     _print("  pip install -U kohakuterrarium")

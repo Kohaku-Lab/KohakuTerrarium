@@ -35,6 +35,12 @@ class FoundFile:
     in_use: bool
 
 
+def listing_folder(path: str | Path) -> Path:
+    """The session folder that lists a file, also one of its copies of other machines."""
+    folder = Path(path).parent
+    return folder.parent if folder.name == MIRROR_FOLDER else folder
+
+
 def scan_session_files(session_dir: Path) -> list[FoundFile]:
     """Every session file of the main and mirror directories, looked at by listing them.
 
