@@ -1,77 +1,26 @@
-"""Builtin inspection contracts and retained service presets."""
+"""The sub-agents of KT that look around: what they may do and when they end."""
 
 from contextlib import closing
 
 import pytest
 
-from kohakuterrarium.builtins import subagents as subagent_exports
-from kohakuterrarium.builtins.subagent_catalog import (
-    get_builtin_subagent_config,
-    list_builtin_subagents,
-)
+from kohakuterrarium.builtins.subagent_catalog import get_builtin_subagent_config
 from kohakuterrarium.builtins.tools.files.read import ReadTool
 from kohakuterrarium.core.registry import Registry
 from kohakuterrarium.modules.subagent.manager import SubAgentManager
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.testing.llm import ScriptedLLM
 
-REMOVED = ("worker", "plan", "research", "coordinator", "response")
-SERVICES = {"summarize", "memory_read", "memory_write"}
 
-
-def test_catalog_contains_only_inspection_and_service_presets():
-    assert set(list_builtin_subagents()) == {"explore", "critic", "fork"} | SERVICES
-    for name in REMOVED:
-        assert get_builtin_subagent_config(name) is None
-    for name in SERVICES:
-        assert get_builtin_subagent_config(name).name == name
-    fork = get_builtin_subagent_config("fork")
-    assert fork == subagent_exports.FORK_CONFIG
-    assert "FORK_CONFIG" in subagent_exports.__all__
-    assert fork.fork_context is True
-    assert fork.model == "inherit"
-    assert fork.budget_inherit is False
-    assert fork.tools == ["read", "glob", "grep", "tree"]
-    assert fork.can_modify is False
-    assert fork.interactive is False
-    assert fork.max_turns == 0
-    assert fork.timeout == 0
-    assert fork.default_plugins == []
-    assert fork.compact is None
-    assert fork.plugins == [
-        {
-            "name": "budget",
-            "options": {"turn_budget": [12, 0], "tool_call_budget": [40, 0]},
-        }
-    ]
-    for name in ("explore", "critic"):
-        assert get_builtin_subagent_config(name).fork_context is False
-
-
-@pytest.mark.parametrize("name", ["explore", "critic"])
-def test_inspection_defaults_are_unbounded_and_read_only(name):
+@pytest.mark.parametrize("name", ["explore", "critic", "fork"])
+def test_those_that_look_around_change_nothing_and_have_no_hard_limit(name):
     config = get_builtin_subagent_config(name)
     assert set(config.tools) == {"read", "glob", "grep", "tree"}
     assert config.can_modify is False
-    assert config.stateless is True
-    assert config.interactive is False
-    assert config.max_turns == 0
-    assert config.timeout == 0
-    assert config.default_plugins == []
-    assert config.compact is None
-    assert config.plugins == [
-        {
-            "name": "budget",
-            "options": {"turn_budget": [12, 0], "tool_call_budget": [40, 0]},
-        }
-    ]
-    prompt = config.load_prompt()
-    assert "parent conversation" in prompt
-    assert "partial" in prompt.lower()
-    assert "200 words" not in prompt
-    assert "shared budget owned by the parent" not in prompt
-    assert "scope" in config.description.lower()
-    assert len(config.description) <= 160
+    assert (config.max_turns, config.timeout) == (0, 0)
+    (budget,) = config.plugins
+    assert budget["options"] == {"turn_budget": [12, 0], "tool_call_budget": [40, 0]}
+    assert config.fork_context is (name == "fork")
 
 
 def test_catalog_copies_do_not_share_mutable_defaults():

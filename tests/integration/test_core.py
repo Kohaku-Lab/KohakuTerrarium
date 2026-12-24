@@ -4770,9 +4770,14 @@ class TestCoreIntegration:
                 raw_before = list(store.get_events("settled"))
                 sibling_checkpoint = store.load_branch_snapshot("settled", sibling_view)
                 if notify:
+                    ledger = ledger_for(switch_agent)
+                    ledger.add({"prompt_tokens": 5000, "completion_tokens": 50})
                     await ClearCommand()._execute(
                         "--force", UserCommandContext(agent=switch_agent)
                     )
+                    # an empty context fills nothing, what was spent stays spent
+                    assert ledger.context_tokens == 0
+                    assert ledger.totals()["total"] >= 5050
                 else:
                     await switch_agent.rewind_to(0)
                 assert prefix(switch_agent.controller.conversation.to_messages()) == []
