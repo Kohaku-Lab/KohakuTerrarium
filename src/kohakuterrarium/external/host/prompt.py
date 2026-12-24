@@ -1,5 +1,9 @@
 """The system prompt KT offers a harness.
 
+It stays the same text for as long as the harness works with it: what changes in
+between comes in front of the next input, and ``system_prompt_changed`` brings a new
+prompt once it is built anew.
+
 Included: the creature's rendered ``system.md`` (or a prompt set with
 ``update_system_prompt(replace=True)``), the ``## Presenting your answer``
 section when a plugin contributes one (harness text goes through KT's
@@ -14,6 +18,7 @@ from typing import Any
 
 from kohakuterrarium.modules.plugin.base import PluginContext
 from kohakuterrarium.prompt.presentation import build_presentation_section
+from kohakuterrarium.prompt.sections import BASE, MANAGED, WHOLE, Section
 from kohakuterrarium.prompt.template import render_template_safe
 
 
@@ -24,22 +29,26 @@ class HostPromptMixin:
 
     def system_prompt(self) -> str:
         """The prompt for the harness; see the module docstring for its parts."""
+        return self.creature.harness_prompt()
+
+    def prompt_sections(self) -> list[Section]:
+        """The parts of the prompt as they hold now."""
         creature = self.creature
         override = getattr(creature, "_system_prompt_override", None)
         working_dir = str(getattr(creature.executor, "_working_dir", "") or "")
         model = getattr(creature.llm, "model", "")
         if override is not None:
-            parts = [override]
+            parts = [Section(WHOLE, override)]
         else:
-            parts = [
-                render_template_safe(
-                    creature.config.system_prompt or "",
-                    agent_name=creature.config.name,
-                    creature_name=creature.config.name,
-                    pwd=working_dir,
-                    model=model,
-                )
-            ]
+            base = render_template_safe(
+                creature.config.system_prompt or "",
+                agent_name=creature.config.name,
+                creature_name=creature.config.name,
+                pwd=working_dir,
+                model=model,
+            )
+            anywhere = base.replace(working_dir, "") if working_dir else base
+            parts = [Section(BASE, base, same_as=anywhere)]
             presentation = build_presentation_section(
                 creature.plugins,
                 PluginContext(
@@ -50,8 +59,9 @@ class HostPromptMixin:
                 ),
             )
             if presentation:
-                parts.append(presentation)
-        if self.supports("tools"):
-            parts.extend(getattr(creature, "_managed_prompt_sections", {}).values())
-        parts.extend(getattr(creature, "_system_prompt_appends", []))
-        return "\n\n".join(part.strip() for part in parts if part and part.strip())
+                parts.append(Section("presentation", presentation))
+        return parts + [
+            part
+            for part in creature.added_sections()
+            if self.supports("tools") or not part.key.startswith(MANAGED)
+        ]

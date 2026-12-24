@@ -20,6 +20,7 @@ from kohakuterrarium.llm.base import (
     LLMConfig,
     OverflowRecoveryState,
     ToolSchema,
+    added_schemas,
 )
 from kohakuterrarium.llm.client_slot import ClientSlot, SdkClientMixin
 from kohakuterrarium.llm.media.artifacts import resolve_message_image_urls
@@ -63,7 +64,10 @@ from kohakuterrarium.llm.responses.ws_recovery import (
     fresh_recovery,
     server_rejected,
 )
-from kohakuterrarium.llm.responses.tools import prepare_request_tools
+from kohakuterrarium.llm.responses.tools import (
+    model_takes_added_tools,
+    prepare_request_tools,
+)
 from kohakuterrarium.llm.stream.closing import closed_after
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
@@ -156,6 +160,13 @@ class OpenAIProvider(SdkClientMixin, BaseLLMProvider):
             "OpenAIProvider initialized (SDK)",
             model=model,
             base_url=base_url,
+        )
+
+    def takes_added_tools(self) -> bool:
+        return (
+            self._websocket_mode
+            and "api.openai.com" in self.base_url.lower()
+            and model_takes_added_tools(self.config.model)
         )
 
     def _new_client(self) -> Any:
@@ -457,7 +468,9 @@ class OpenAIProvider(SdkClientMixin, BaseLLMProvider):
         if self._ws_session is not None:
             self._ws_session.invalidate()
 
-        api_tools = [t.to_api_format() for t in tools] if tools else None
+        # This API has no place for tools within the messages.
+        added = [tool for message in messages for tool in added_schemas(message)]
+        api_tools = [t.to_api_format() for t in (*(tools or ()), *added)]
 
         create_kwargs: dict[str, Any] = {
             "model": kwargs.get("model", self.config.model),

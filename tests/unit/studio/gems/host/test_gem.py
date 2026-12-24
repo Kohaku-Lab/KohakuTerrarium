@@ -448,8 +448,7 @@ async def test_with_limits_it_starts_work_and_comes_back(life, ruby):
     creature = life.ruby.session.creature
     assert creature.creature_id == own and creature.agent.limits is not None
     # Its own folder is closed to it: it works on its ideas in that of the account.
-    words = str(creature.agent.controller.conversation.get_system_message().content)
-    assert str(life.folder / "work" / ".gems" / "ruby") in words
+    assert str(life.folder / "work" / ".gems" / "ruby") in life.minds.read[-1]
 
 
 async def test_a_wake_that_changed_a_file_did_not_do_nothing(life, tmp_path):

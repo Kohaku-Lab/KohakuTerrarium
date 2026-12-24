@@ -59,9 +59,6 @@ class AgentSessionMixin:
         self._announced_store: Any = None
         self._resume_events: list[dict] | None = None
         self._resume_events_loader: Callable[[], list[dict]] | None = None
-        self._system_prompt_override: str | None = None
-        self._system_prompt_appends: list[str] = []
-        self._managed_prompt_sections: dict[str, str] = {}
 
     @property
     def _pending_resume_events(self) -> list[dict] | None:
@@ -285,14 +282,13 @@ class AgentSessionMixin:
     detach_from_session = _detach_from_session
 
     def update_system_prompt(self, content: str, replace: bool = False) -> None:
-        """Update the system prompt of a running agent.
+        """Add ``content`` to the system prompt, or let it stand instead of all of it.
 
-        Args:
-            content: New content to append (or full replacement if replace=True)
-            replace: If True, replace entire system prompt. If False, append.
+        The next request has it: a prompt that was not sent yet is changed itself,
+        and of a sent one the model is told beside its newest message, with the
+        former text still in its context until the prompt is built anew.
         """
-        sys_msg = self.controller.conversation.get_system_message()
-        if sys_msg is None:
+        if self.controller.conversation.get_system_message() is None:
             return
 
         if replace:
@@ -301,26 +297,12 @@ class AgentSessionMixin:
             self._system_prompt_appends = []
             if self._mcp_start is not None:
                 self._mcp_start.lists_servers = False
-            sys_msg.content = content
-        elif isinstance(sys_msg.content, str):
-            self._system_prompt_appends = [
-                *getattr(self, "_system_prompt_appends", []),
-                content,
-            ]
-            sys_msg.content += "\n\n" + content
         else:
-            return
-        self._controller_config.system_prompt = sys_msg.content
+            self._system_prompt_appends = [*self._system_prompt_appends, content]
+        self.refresh_system_prompt()
         persist_prompt_edits(self)
 
         logger.info("System prompt updated", replace=replace, added_length=len(content))
-
-    def get_system_prompt(self) -> str:
-        """Get the current system prompt text."""
-        sys_msg = self.controller.conversation.get_system_message()
-        if sys_msg and isinstance(sys_msg.content, str):
-            return sys_msg.content
-        return ""
 
     def get_state(self) -> dict[str, Any]:
         """Get agent state for monitoring."""

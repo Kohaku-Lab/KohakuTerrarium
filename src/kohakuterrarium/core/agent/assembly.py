@@ -16,6 +16,7 @@ from kohakuterrarium.core.agent.history.messages import AgentMessagesMixin
 from kohakuterrarium.core.agent.lifecycle import AgentLifecycleMixin
 from kohakuterrarium.core.agent.model import AgentModelMixin
 from kohakuterrarium.core.agent.observability import init_branch_state, wire_memory
+from kohakuterrarium.core.agent.prompt.mixin import AgentPromptMixin
 from kohakuterrarium.core.agent.session import AgentSessionMixin
 from kohakuterrarium.core.agent.slips import AgentSlipsMixin
 from kohakuterrarium.core.agent.startup import AgentStartupMixin
@@ -59,6 +60,7 @@ class Agent(
     AgentRequestsMixin,
     AgentConstructMixin,
     AgentTurnMixin,
+    AgentPromptMixin,
     AgentExtensionsMixin,
     AgentInitMixin,
     AgentEventLoopMixin,
@@ -177,6 +179,7 @@ class Agent(
         self._explicit_pwd = pwd
 
         self._init_session_state()
+        self._init_prompt_state()
         self._init_interrupt_state()
         self._init_requests_state()
         self._init_call_ends_state()

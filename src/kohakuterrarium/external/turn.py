@@ -144,6 +144,7 @@ class ExternalTurnMixin:
         inputs = self._external_inputs(events)
         self._mirror_user_message(controller, events)
         await self.refresh_kept_notes()
+        self.settle_system_prompt()
         inputs = self._with_slips(inputs)
         await self.output_router.emit(
             OutputEvent(
@@ -193,6 +194,8 @@ class ExternalTurnMixin:
     async def _drive_external_turn(self, inputs: list[ExternalInput]) -> None:
         await self._ensure_harness_ready()
         await self._apply_pending_model()
+        self.open_system_prompt()
+        await self._prompt_taken()
         if not inputs or self._interrupt_requested:
             return
         self._tell_new_conversation()

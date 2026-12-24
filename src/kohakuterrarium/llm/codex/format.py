@@ -3,10 +3,12 @@
 import json as _json
 from typing import Any
 
+from kohakuterrarium.llm.base import added_schemas
 from kohakuterrarium.llm.media.artifacts import (
     resolve_artifact_url as _resolve_artifact_url,
 )
 from kohakuterrarium.llm.media.artifacts import resolve_message_image_urls
+from kohakuterrarium.llm.responses.tools import added_tools_item
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -34,6 +36,8 @@ def to_responses_input(
             item = _user_item(content)
             if item:
                 items.append(item)
+            if tools := added_schemas(msg):
+                items.append(added_tools_item(tools))
         elif role == "assistant":
             reasoning = msg.get("reasoning_content")
             if replay_reasoning and isinstance(reasoning, str) and reasoning:

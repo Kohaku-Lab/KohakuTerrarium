@@ -11,9 +11,12 @@ from typing import Any, AsyncIterator
 from kohakuterrarium.llm.anthropic.binding import (
     is_binding_refusal,
     tolerate_stale_thinking,
+    with_beta,
 )
 from kohakuterrarium.llm.anthropic.format import (
+    ADDED_TOOLS_BETA,
     ANTHROPIC_KNOWN_BODY_FIELDS,
+    CACHE_LIFETIMES,
     INTERNAL_EXTRA_KEYS,
     KT_CONTENT_KEY,
     SAMPLING_FIELDS,
@@ -36,7 +39,11 @@ from kohakuterrarium.llm.anthropic.images import (
     prepare_anthropic_images,
     prepare_anthropic_request,
 )
-from kohakuterrarium.llm.anthropic.models import fit_thinking, model_accepts_sampling
+from kohakuterrarium.llm.anthropic.models import (
+    fit_thinking,
+    model_accepts_sampling,
+    takes_system_between,
+)
 from kohakuterrarium.llm.anthropic.outcome import TRUNCATED, ensure_usable
 from kohakuterrarium.llm.profiles.api_keys import backend_api_key, get_api_key
 from kohakuterrarium.llm.base import (
@@ -144,6 +151,17 @@ class AnthropicProvider(SdkClientMixin, BaseLLMProvider):
             model=model,
             base_url=self.base_url,
             auth_as_bearer=self.auth_as_bearer,
+        )
+
+    def cache_lifetime(self) -> float:
+        if self.extra_body.get("disable_prompt_caching"):
+            return 0.0
+        lifetime = str(self.extra_body.get("prompt_cache_ttl") or "5m")
+        return CACHE_LIFETIMES.get(lifetime, CACHE_LIFETIMES["5m"])
+
+    def takes_added_tools(self) -> bool:
+        return is_anthropic_api_endpoint(self.base_url) and takes_system_between(
+            self.config.model
         )
 
     def _new_client(self) -> Any:
@@ -596,6 +614,10 @@ class AnthropicProvider(SdkClientMixin, BaseLLMProvider):
             )
         if merged_extra:
             create_kwargs["extra_body"] = merged_extra
+        if any(m["role"] == "system" for m in create_kwargs["messages"]):
+            create_kwargs = with_beta(
+                create_kwargs, self._extra_headers, ADDED_TOOLS_BETA
+            )
         if create_kwargs["model"] == self._stale_thinking_model:
             create_kwargs = tolerate_stale_thinking(create_kwargs, self._extra_headers)
         create_kwargs, self._last_request_measure = prepare_anthropic_request(

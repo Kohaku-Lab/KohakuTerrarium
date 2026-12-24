@@ -261,7 +261,11 @@ class PluginContext:
         return getattr(router, "widgets", None)
 
     def inject_message_before_llm(self, role: str, content: str | list) -> None:
-        """Queue a message before pre-call hooks so every plugin observes it."""
+        """Put a message into the next request only, beside its newest message.
+
+        Every ``pre_llm_call`` hook sees it. With the role ``system`` most providers
+        read it as part of the system prompt, which their cache then does not know.
+        """
         controller = self.controller
         if controller is None:
             return
@@ -274,7 +278,9 @@ class PluginContext:
     def pin_message(self, key: str, role: str, content: str | list) -> bool:
         """Pin a message right after the system prompt; compaction keeps it.
 
-        Replaces an existing pin with the same key. Returns False when the
+        In a conversation that is under way the model hears of the text beside its
+        newest message, and it stands behind the prompt from the next build of that
+        on. Replaces an existing pin with the same key. Returns False when the
         context is not bound to an agent.
         """
         agent = self._host_agent

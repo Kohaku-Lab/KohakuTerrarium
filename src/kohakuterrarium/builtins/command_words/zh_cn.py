@@ -209,6 +209,10 @@ WORDS = {
     ),
     "Failed to read system prompt: {error}": "无法读取系统提示：{error}",
     "(system prompt is empty)": "（系统提示为空）",
+    "The model was told of these parts beside its messages. They become "
+    "part of the sent prompt with the next compaction: {parts}": (
+        "模型已随消息得知以下部分。下次压缩时，它们会写进发送的提示本身：{parts}"
+    ),
     # /help
     "Available commands:": "可用的命令：",
     "Commands": "命令",

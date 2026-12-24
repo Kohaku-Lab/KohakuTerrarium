@@ -8,7 +8,7 @@ import json
 from dataclasses import dataclass, field
 from typing import Any, AsyncIterator, Callable, Protocol, runtime_checkable
 
-from kohakuterrarium.llm.message import Message
+from kohakuterrarium.llm.message import ADDED_TOOLS_KEY, Message
 from kohakuterrarium.llm.recovery.context_repair import (
     CONTENT_REPAIR_LADDER,
     ContextRepair,
@@ -30,6 +30,9 @@ from kohakuterrarium.llm.scripted_model import refuse_real_provider
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
+
+# How long a provider may still know the beginning of a conversation, in seconds.
+CACHE_LIFETIME = 24 * 60 * 60.0
 
 
 @dataclass
@@ -87,6 +90,11 @@ class ToolSchema:
                 "parameters": self.parameters,
             },
         }
+
+
+def added_schemas(message: dict[str, Any]) -> list[ToolSchema]:
+    """The tools that one request message brings."""
+    return [ToolSchema(**tool) for tool in message.get(ADDED_TOOLS_KEY) or ()]
 
 
 @dataclass
@@ -230,6 +238,17 @@ class BaseLLMProvider:
         # Host compaction gets one chance to shrink context before destructive recovery.
         self._overflow_rescue: Callable[[], Any] | None = None
         self._request_ceiling = RequestCeiling()
+
+    def cache_lifetime(self) -> float:
+        """Seconds after a request in which its prompt may still be in a cache."""
+        return CACHE_LIFETIME
+
+    def takes_added_tools(self) -> bool:
+        """Whether a user message may bring tools, as ``ADDED_TOOLS_KEY`` holds them.
+
+        Without it a new tool changes the tool list, which begins the cached prompt.
+        """
+        return False
 
     async def close(self) -> None:
         """No-op cleanup for providers without persistent resources."""

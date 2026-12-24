@@ -13,7 +13,8 @@ from kohakuterrarium.llm.media.artifacts import resolve_message_image_urls
 from kohakuterrarium.llm.catalog_endpoints import (
     looks_like_bearer_endpoint as looks_like_bearer_endpoint,
 )
-from kohakuterrarium.llm.base import NativeToolCall, ToolSchema
+from kohakuterrarium.llm.base import NativeToolCall, ToolSchema, added_schemas
+from kohakuterrarium.llm.message import ADDED_TOOLS_KEY
 
 # Preserve the historical import path; pairing logic lives in anthropic_pairing.
 __all__ = ["SYNTHETIC_TOOL_RESULT_TEXT", "fix_anthropic_tool_block_pairing"]
@@ -26,7 +27,8 @@ INTERNAL_EXTRA_KEYS = {
     "prompt_cache_ttl",
     "request_max_bytes",
 }
-CACHE_LIFETIMES = ("5m", "1h")
+CACHE_LIFETIMES = {"5m": 5 * 60.0, "1h": 60 * 60.0}
+ADDED_TOOLS_BETA = "inline-tools-2026-09-15"
 ANTHROPIC_KNOWN_BODY_FIELDS = {
     "metadata",
     "service_tier",
@@ -68,6 +70,8 @@ def prepare_messages(
             content = user_content(msg.get("content", ""))
             if content:
                 body.append({"role": "user", "content": content})
+                if tools := added_schemas(msg):
+                    body[-1][ADDED_TOOLS_KEY] = anthropic_tools(tools)
             continue
         if role == "assistant":
             assistant = assistant_message(msg)
@@ -77,8 +81,36 @@ def prepare_messages(
         if role == "tool":
             append_tool_result(body, msg)
     # Normalize every request because injected or branched history can break pairing.
-    body = fix_anthropic_tool_block_pairing(body)
+    body = _with_added_tools(fix_anthropic_tool_block_pairing(body))
     return "\n\n".join(system_parts), body
+
+
+def _with_added_tools(body: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Put tools that user messages bring into a system message behind the user's turn."""
+    result: list[dict[str, Any]] = []
+    waiting: list[dict[str, Any]] = []
+
+    def flush() -> None:
+        if waiting:
+            content = [
+                {
+                    "type": "tool_addition",
+                    "tool": {"type": "tool_definition", "definition": definition},
+                }
+                for definition in waiting
+            ]
+            result.append({"role": "system", "content": content})
+            waiting.clear()
+
+    for message in body:
+        if message["role"] != "user":
+            flush()
+        elif ADDED_TOOLS_KEY in message:
+            waiting += message[ADDED_TOOLS_KEY]
+            message = {k: v for k, v in message.items() if k != ADDED_TOOLS_KEY}
+        result.append(message)
+    flush()
+    return result
 
 
 def assistant_message(msg: dict[str, Any]) -> dict[str, Any]:

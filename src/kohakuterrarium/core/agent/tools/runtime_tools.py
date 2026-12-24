@@ -164,8 +164,10 @@ class AgentRuntimeToolsMixin:
     async def _start_subagent_async(self, event: SubAgentCallEvent) -> tuple[str, bool]:
         """Start a sub-agent and report whether the turn goes on without it.
 
-        One that cannot start is a failed job the turn waits for.
+        One that cannot start, or is hidden now, is a failed job the turn waits for.
         """
+        if (refusal := self._call_refusal(event.name)) is not None:
+            return self.subagent_manager.fail_start(event.name, refusal), False
         logger.info(
             "Starting sub-agent",
             subagent_type=event.name,
