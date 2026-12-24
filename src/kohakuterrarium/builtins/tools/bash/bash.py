@@ -139,8 +139,26 @@ def _create_output_file() -> tuple[Path, Any]:
     return Path(handle.name), handle
 
 
-def _read_output_file(path: Path) -> str:
-    return path.read_text(encoding="utf-8", errors="replace")
+async def _open_output_file() -> tuple[Path, Any]:
+    """A new output file, made in a thread; one that nobody waits for any more goes away."""
+    making = asyncio.ensure_future(asyncio.to_thread(_create_output_file))
+    try:
+        return await asyncio.shield(making)
+    except asyncio.CancelledError:
+        making.add_done_callback(_give_up_output_file)
+        raise
+
+
+def _give_up_output_file(making: asyncio.Future) -> None:
+    if making.cancelled() or making.exception() is not None:
+        return
+    path, handle = making.result()
+    handle.close()
+    _remove_output_file(path)
+
+
+async def _read_output_file(path: Path) -> str:
+    return await asyncio.to_thread(path.read_text, encoding="utf-8", errors="replace")
 
 
 def _has_output(path: Path | None) -> bool:
@@ -396,7 +414,7 @@ class ShellTool(BaseTool):
                         ),
                     )
             else:
-                output_path, output_handle = _create_output_file()
+                output_path, output_handle = await _open_output_file()
                 if report is not None:
                     report(output_path)
 
@@ -424,7 +442,7 @@ class ShellTool(BaseTool):
                     )
                 except asyncio.TimeoutError:
                     await terminate_process_tree(process)
-                    output = _read_output_file(output_path)
+                    output = await _read_output_file(output_path)
                     return ToolResult(
                         output=output,
                         error=timed_out("Command", timeout, began),
@@ -437,7 +455,7 @@ class ShellTool(BaseTool):
                     await terminate_process_tree(process)
                     raise
 
-                output = _read_output_file(output_path)
+                output = await _read_output_file(output_path)
                 exit_code = process.returncode or 0
 
             logger.debug(
@@ -481,7 +499,7 @@ class ShellTool(BaseTool):
             if process is not None:
                 await terminate_process_tree(process)
             error_output = (
-                _read_output_file(output_path)
+                await _read_output_file(output_path)
                 if output_path and output_path.exists()
                 else ""
             )
