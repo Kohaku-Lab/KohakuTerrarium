@@ -137,7 +137,10 @@ describe("a poller with the change feed", () => {
     last().say("changed", "projects")
     expect(ask).toHaveBeenCalledTimes(1)
     finish(true)
-    await pass(BEAT)
+    // At once, not on the next beat, and once for both.
+    await pass(0)
+    expect(ask).toHaveBeenCalledTimes(2)
+    await pass(2 * BEAT)
     expect(ask).toHaveBeenCalledTimes(2)
   })
 

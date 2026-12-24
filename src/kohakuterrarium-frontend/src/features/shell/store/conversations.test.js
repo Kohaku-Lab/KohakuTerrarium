@@ -403,6 +403,23 @@ describe("conversations store", () => {
     expect(store.loading).toBe(false)
   })
 
+  it("reads again when a poll finds an older read of somebody else under way", async () => {
+    const store = useConversationsStore()
+    const older = promiseWithResolvers()
+    sessionAPI.listOpen
+      .mockReturnValueOnce(older.promise)
+      .mockResolvedValueOnce([{ id: "newer", is_live: true, runtime_id: "newer" }])
+
+    void store.fetchAll()
+    store.startPolling()
+    older.resolve([{ id: "older", is_live: true, runtime_id: "older" }])
+    await flushPromises()
+    await flushPromises()
+    store.stopPolling()
+
+    expect(store.rows.map((row) => row.id)).toEqual(["newer"])
+  })
+
   it("ignores a poll response after the last subscriber stops", async () => {
     const store = useConversationsStore()
     const request = promiseWithResolvers()

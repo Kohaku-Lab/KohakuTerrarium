@@ -341,7 +341,8 @@ export const useConversationsStore = defineStore("conversations", {
       this._unsubscribeAuth = useAuthStore().$subscribe(refreshScope)
       this._pollInterval = createChangePoller(
         "open_sessions",
-        () => this.fetchAll(),
+        // A read that somebody else began may be older than the change.
+        () => this.fetchAll({ force: true }),
         POLL_INTERVAL_MS,
         { immediate: true },
       )
