@@ -21,12 +21,13 @@ from kohakuterrarium.computer.errors import (
     StepUnsureError,
 )
 from kohakuterrarium.computer.places.protocol import Region, Window, Words
+from kohakuterrarium.computer.shared.picture import VIEW_QUALITY, for_a_person
+from kohakuterrarium.computer.shared.watch import changed
 
 DRAG_MS, MOVE_MS = 500, 300
 SCRIPT_S = 60
 OUTPUT_BYTES = 20_000
 HOME = "/sdcard"
-VIEW_QUALITY = 80
 RGBA, HEAD_BYTES = 1, 16
 READ_S, READ_TIMES = 30.0, 3
 BACK_S = 15.0
@@ -102,12 +103,28 @@ class PhoneScreen:
         raw = await self._pixels()
         return await asyncio.to_thread(_png, raw, self._size, region)
 
-    async def view(self, *, fresh: bool = False) -> bytes | None:
-        raw = await self._pixels()
-        if raw == self._seen and not fresh:
+    async def view(
+        self,
+        *,
+        fresh: bool = False,
+        fit: tuple[int, int] | None = None,
+        quality: int = VIEW_QUALITY,
+        wait: float = 0.0,
+    ) -> bytes | None:
+        async def look() -> bytes | None:
+            raw = await self._pixels()
+            if raw == self._seen and not fresh:
+                return None
+            self._seen = raw
+            return raw
+
+        raw = await changed(look, wait)
+        if raw is None:
             return None
-        self._seen = raw
-        return await asyncio.to_thread(_jpeg, raw, self._size)
+        size = self._size
+        return await asyncio.to_thread(
+            lambda: for_a_person(_image(raw, size), fit, quality)
+        )
 
     async def windows(self) -> list[Window]:
         """The activity in front, and what the system shows over it."""
@@ -303,12 +320,6 @@ def _png(raw: bytes, size: tuple[int, int], region: Region | None) -> bytes:
         image = image.crop((x, y, x + width, y + height))
     out = io.BytesIO()
     image.save(out, "PNG", compress_level=3)
-    return out.getvalue()
-
-
-def _jpeg(raw: bytes, size: tuple[int, int]) -> bytes:
-    out = io.BytesIO()
-    _image(raw, size).save(out, "JPEG", quality=VIEW_QUALITY)
     return out.getvalue()
 
 
