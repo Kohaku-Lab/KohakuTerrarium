@@ -232,6 +232,8 @@ kt resume graph_1a2b        # 用檔名，或檔名的一部分
 kt resume ~/backup/run.kohakutr
 ```
 
+[worker](laboratory.md) 上的工作階段會透過這台電腦上執行中的 KT 在那個 worker 上繼續；清單會寫出它的機器。加上 `--here` 就在這台電腦上繼續。
+
 工作階段會連同所有生物、頻道與接線一起恢復。沒有指定 `--mode` 時在 ktui 裡開啟。
 
 旗標與 `kt run` 相同：`--mode`、`--llm`、`--log-level`，外加 `--pwd <dir>` 覆寫工作目錄。
