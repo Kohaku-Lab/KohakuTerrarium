@@ -17,7 +17,7 @@
         <span class="flex-1" />
         <GraphSlots variant="badge" kind="creature" :item="c" />
         <SiteChip v-if="data.showHost" data-soft :node-id="c.hostId" />
-        <button class="nodrag kt-graph-more" :title="t('graph.menu.more')" @click.stop="openMenu($event, id)"><span class="i-carbon-overflow-menu-horizontal" /></button>
+        <button class="nodrag kt-tap-around kt-graph-more" :title="t('graph.menu.more')" @click.stop="openMenu($event, id)"><span class="i-carbon-overflow-menu-horizontal" /></button>
       </div>
       <div class="flex items-center gap-1.5 min-w-0 kt-graph-text-line">
         <span data-words class="whitespace-nowrap" :class="[status.text, c.status === 'away' ? 'truncate shrink-0 max-w-[75%]' : 'shrink-0']">{{ statusLabel }}</span>
