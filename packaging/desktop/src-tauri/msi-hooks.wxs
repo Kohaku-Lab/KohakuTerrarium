@@ -3,11 +3,11 @@
   <Fragment>
     <!-- The folder that setup.exe wrote down, and the app in it when it is still there. -->
     <Property Id="KTSETUPDIR">
-      <RegistrySearch Id="KtSetupDir" Root="HKCU" Key="Software\{{manufacturer}}\{{product_name}}" Type="raw" />
+      <RegistrySearch Id="KtSetupDir" Root="HKCU" Key="Software\kohaku\KohakuTerrarium" Type="raw" />
     </Property>
     <Property Id="KTSETUPAPP">
-      <RegistrySearch Id="KtSetupAppDir" Root="HKCU" Key="Software\{{manufacturer}}\{{product_name}}" Type="directory">
-        <FileSearch Id="KtSetupApp" Name="{{main_binary_name}}.exe" />
+      <RegistrySearch Id="KtSetupAppDir" Root="HKCU" Key="Software\kohaku\KohakuTerrarium" Type="directory">
+        <FileSearch Id="KtSetupApp" Name="kohakuterrarium.exe" />
       </RegistrySearch>
     </Property>
 
