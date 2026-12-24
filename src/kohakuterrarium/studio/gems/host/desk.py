@@ -10,6 +10,7 @@ from kohakuterrarium.stickers import shelf, without_marks
 from kohakuterrarium.studio._runtime import as_engine
 from kohakuterrarium.studio.gems.record.folder import GemFolder
 from kohakuterrarium.studio.gems.record.model import Gem
+from kohakuterrarium.studio.gems.rhythm.plan import GIVEN
 from kohakuterrarium.studio.gems.rhythm.times import (
     parse_wake,
     say_rule,
@@ -17,6 +18,7 @@ from kohakuterrarium.studio.gems.rhythm.times import (
     zone_of,
 )
 from kohakuterrarium.studio.gems.talk.prompt import prompt
+from kohakuterrarium.studio.gems.talk.reasons import ASKED
 from kohakuterrarium.studio.manage.caller import Caller, Outcome, Post
 from kohakuterrarium.studio.manage.manage import Manage
 from kohakuterrarium.studio.manage.record.entries import (
@@ -82,6 +84,10 @@ class Desk:
             stickers=self._gem.settings.stickers and bool(shelf()),
         )
 
+    def user_writes(self) -> None:
+        """Whoever writes to it has seen the results that have rung."""
+        self._folder.results.seen(self._now())
+
     def ways(self) -> str:
         return self.places.page()
 
@@ -120,8 +126,13 @@ class Desk:
         self._changed()
 
     def _ring(self, text: str, files: list[str]) -> dict[str, Any]:
+        reasons = (self._gem.state.open_wake or {}).get("reasons", [])
         result = self._folder.results.add(
-            text, now=self._now(), settings=self._gem.settings, files=files
+            text,
+            now=self._now(),
+            settings=self._gem.settings,
+            files=files,
+            awaited=GIVEN in reasons or ASKED in reasons,
         )
         self.places.told(result)
         return result

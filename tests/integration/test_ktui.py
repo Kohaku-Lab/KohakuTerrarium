@@ -1402,7 +1402,7 @@ class TestKtuiWorkflow:
             await _until(
                 lambda: "gate" in "\n".join(app.screen()), "the running gate tool"
             )
-            # a call that waits for the lock of another job says for which one
+            # a call that waits for another job says for which one
             tell = creature.agent.output_router.notify_activity
             waits = {"job_id": next(iter(shell.focused.view.jobs))}
             held = {"waiting_for": "bash_6ebd80aa", "waiting_for_about": "npm run dev"}

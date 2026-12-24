@@ -1,6 +1,7 @@
 """Multimodal conversation history, retention, and serialization."""
 
 import json
+from collections.abc import Collection
 from dataclasses import dataclass, field
 from datetime import datetime
 from itertools import groupby
@@ -22,6 +23,7 @@ from kohakuterrarium.llm.message import (
     normalize_content_parts,
     says_nothing,
 )
+from kohakuterrarium.core.conversation.calls import sendable_calls
 from kohakuterrarium.core.conversation.locator import opens_reply
 from kohakuterrarium.core.conversation.slips import (
     SLIPS_KEY,
@@ -255,6 +257,7 @@ class Conversation:
         preserve_pending_tail: bool = False,
         include_metadata: bool = False,
         slips: bool = False,
+        known_names: Collection[str] = (),
     ) -> list[dict[str, Any]]:
         """Return provider message dictionaries with valid native tool pairs.
 
@@ -263,7 +266,8 @@ class Conversation:
         ``include_metadata`` is for session snapshots only; provider calls leave
         it disabled so internal message identity never reaches the wire.
         ``slips`` is for provider calls only; it puts the slips a message
-        carries into its text and leaves out answers that say nothing.
+        carries into its text, leaves out answers that say nothing and makes
+        calls saved with a fault sound; ``known_names`` of tools stay as they are.
         """
         messages = normalize_tool_names(messages_to_dicts(self._messages))
         if include_metadata:
@@ -274,6 +278,8 @@ class Conversation:
             messages, notices = self._with_notices(messages, slips)
             if notices:
                 messages = _coalesce_notices(messages, notices)
+        if slips:
+            messages = sendable_calls(messages, known_names)
         if self.config.sanitize_orphan_tool_calls:
             messages = self.sanitize_orphan_tool_pairs(
                 messages, preserve_pending_tail=preserve_pending_tail

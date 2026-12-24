@@ -11,7 +11,7 @@ import yaml
 
 from kohakuterrarium.packages.locations import packages_dir as _locations_packages_dir
 from kohakuterrarium.packages.resolve import resolve_any_path, resolve_package_path
-from kohakuterrarium.packages.walk import list_packages
+from kohakuterrarium.packages.walk import list_packages, missing_packages
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.secrets import hide_logins
 
@@ -31,6 +31,11 @@ invalidate_scan_caches = deferred(
 def list_installed_packages() -> list[dict]:
     """Return installed package manifests through the Studio catalog boundary."""
     return list_packages()
+
+
+def list_missing_packages() -> list[dict]:
+    """The packages that are links to a folder that is not there."""
+    return missing_packages()
 
 
 def packages_dir() -> Path:

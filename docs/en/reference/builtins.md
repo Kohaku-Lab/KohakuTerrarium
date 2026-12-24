@@ -31,18 +31,16 @@ config under `tools:` by bare name.
 stderr, truncated to a cap. Direct execution.
 
 - Args: `command` (required), `type` (shell, default `bash`),
-  `timeout` (seconds), `allow_concurrent` (skip the one-at-a-time lock).
+  `timeout` (seconds).
 - Without `timeout`, a command still running after 60 seconds goes on in the
   background and its result arrives in a later turn; `timeout` ends it instead.
   Nothing moves to the background in a sub-agent, with `background_jobs: false`,
   under an outside agent or in `kt mcp-serve`: there such a command ends after
   60 seconds.
-- One `bash`, `write`, `edit`, `multi_edit` or `notebook_edit` call runs at a
-  time, and a command in the background still counts. A call that waits 60
-  seconds for its turn does not start (the wait takes nothing from its
-  `timeout`); it answers with the job it waited for, so the creature can wait, use `stop_task`, or repeat the call with
-  `allow_concurrent=true`. The page and the terminal UI show "waiting for" with
-  that job meanwhile.
+- The `bash`, `write`, `edit`, `multi_edit` and `notebook_edit` calls of one answer
+  run in the order they are written; the wait takes nothing from a `timeout`, and
+  the page and the terminal UI show "waiting for" with the job meanwhile. What runs
+  in the background holds back no other call.
 
 **`python`**: Run a Python subprocess in the creature's working directory.
 Direct.

@@ -1269,6 +1269,9 @@ class TestScopesRetention:
     ):
         monkeypatch.setattr(scopes_module, "asyncio", _FastSleepAsyncio())
         clock = [1000.0]
+        with connection() as conn:
+            for number in range(1, 15):
+                create_user(conn, f"user{number}", "x", bcrypt_rounds=_TEST_ROUNDS)
         with TestClient(app) as client:
             pool = app.state.scopes
             pool._monotonic = lambda: clock[0]

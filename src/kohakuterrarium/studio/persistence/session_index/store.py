@@ -12,6 +12,7 @@ KohakuVault's WAL and busy retries. Entry updates are last-writer-wins.
 from collections.abc import Iterable, Iterator
 from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import asdict, dataclass
+from functools import cache
 from pathlib import Path
 from threading import Event, RLock
 from typing import Any
@@ -45,11 +46,13 @@ from kohakuterrarium.studio.persistence.session_index.folding import (
 )
 from kohakuterrarium.utils.file.hold import FileHold
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.moved import has_moved, now_at
 
 logger = get_logger(__name__)
 
 
 _ABSENT = object()
+_FOLDERS = ("pwd", "config_path")
 
 
 def _iter_kv_keys(kv: KVault) -> Iterator[str]:
@@ -388,9 +391,14 @@ class SessionIndex:
         return list(_iter_kv_keys(self._entries))
 
     def _entry_rows(self) -> Iterator[dict[str, Any]]:
+        """The entries; folders of this computer are where they are after a move of KT."""
+        moved, now = has_moved(), cache(now_at)
         for _, entry in read_prefix(self._entries, what="index entry"):
-            if isinstance(entry, dict):
-                yield entry
+            if not isinstance(entry, dict):
+                continue
+            if moved and not entry.get("node_id"):
+                entry |= {name: now(entry.get(name) or "") for name in _FOLDERS}
+            yield entry
 
     def iter_entries(self) -> Iterator[dict[str, Any]]:
         """Yield all entries without internal search fields.
