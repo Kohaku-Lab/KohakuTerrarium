@@ -10,6 +10,7 @@ vi.mock("@/features/canvas/store/pearlsApi", () => ({
 import { usePearlHost } from "@/features/canvas/cards/pearlHost"
 import { useCodePin } from "@/features/chat/markdown/codePin"
 import { provideSessionCanvas } from "./sessionCanvas.js"
+import CanvasMiniWidget from "@/features/session/dock/widgets/CanvasMiniWidget.vue"
 import { createSessionV2, provideSessionV2 } from "@/features/session/model/sessionContext"
 import { pearlsAPI } from "@/features/canvas/store/pearlsApi"
 import { useWantedPearl } from "@/features/canvas/store/wantedPearl"
@@ -71,7 +72,7 @@ async function open({ phone = false, creatures = [{ name: "lead", creature_id: "
     setup() {
       ctx = provideSessionV2(createSessionV2({ instance, instanceId: ref("g1"), chat }))
       canvas = provideSessionCanvas(ctx, { phone: ref(phone) })
-      return () => h(Pin)
+      return () => h("div", [h(Pin), h(CanvasMiniWidget)])
     },
   })
   wrapper = mount(Host)
@@ -167,6 +168,7 @@ describe("session canvas", () => {
       await flushPromises()
       expect(ctx.side.value.kind).toBe("canvas")
       expect(canvas.active.value).toMatchObject({ key: "draft:lead", name: "New" })
+      expect(wrapper.find('[data-test="canvas-mini-entry"]').text()).toBe("New")
       expect(host.isShown(host.draftKey("lead"))).toBe(true)
       canvas.select("draft:lead")
 
