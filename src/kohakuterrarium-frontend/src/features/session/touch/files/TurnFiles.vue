@@ -11,15 +11,15 @@
         </span>
         <span class="i-carbon-chevron-right text-warm-400 shrink-0" />
       </button>
-      <UndoButton :host="host" :items="itemsOf(path)" @problem="problem = $event" />
+      <UndoButton v-if="paths.length > 1" :host="host" :items="itemsOf(path)" @problem="problem = $event" />
     </div>
     <button v-if="paths.length > shown.length" type="button" class="kt-v2-line w-full min-h-11 px-3.5 border-x-0 border-b-0 border-t text-left text-sm font-medium text-iolite dark:text-iolite-light active:bg-warm-200/60 dark:active:bg-warm-800" data-test="turn-files-all" @click="all = true">{{ t("touch.files.showAll", { n: paths.length }) }}</button>
     <p v-if="problem" class="kt-v2-line m-0 px-3.5 py-2.5 border-t text-[13px] leading-[19px] text-[color:var(--kg-ink-amber)]" role="status" data-test="turn-files-problem">{{ problem }}</p>
-    <div v-if="items.length" class="kt-v2-line min-h-12 flex items-center gap-2 px-1.5 border-t">
+    <div v-if="changed" class="kt-v2-line min-h-12 flex items-center gap-2 px-1.5 border-t">
       <UndoButton :host="host" :items="items" :label="t('change.undoTurn')" @problem="problem = $event" />
       <ChangeCounts :counts="counts" />
     </div>
-    <CommandsStay v-if="items.length" :commands="turn.commands" class="px-3.5 pb-2.5 text-[13px] leading-[19px]" />
+    <CommandsStay v-if="changed" :commands="turn.commands" class="px-3.5 pb-2.5 text-[13px] leading-[19px]" />
   </div>
 </template>
 
@@ -29,6 +29,7 @@ import { computed, ref } from "vue"
 import ChangeCounts from "@/features/chat/tools/change/ChangeCounts.vue"
 import UndoButton from "@/features/chat/tools/change/UndoButton.vue"
 import { useChangeHost } from "@/features/chat/tools/change/changeHost"
+import { placesOf } from "@/features/chat/tools/change/changeHunks"
 import CommandsStay from "@/features/session/chat/CommandsStay.vue"
 import { useTurnChanges } from "@/features/session/model/changes/useTurnChanges"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
@@ -52,6 +53,8 @@ const all = ref(false)
 const host = useChangeHost()
 const problem = ref("")
 const { turn, items, counts, pwd } = useTurnChanges(props, host)
+// A file may be written again just as it was.
+const changed = computed(() => counts.value.added + counts.value.removed > 0 || items.value.some(({ change }) => placesOf(change).length))
 // Sessions from before changes were kept name only the paths.
 const paths = computed(() => {
   const named = turnPaths(props.messages, props.index, pwd.value)

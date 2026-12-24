@@ -1,6 +1,7 @@
 """Scripted LLM provider for deterministic testing."""
 
 import asyncio
+import re
 from dataclasses import dataclass
 from typing import Any, AsyncIterator
 
@@ -17,7 +18,8 @@ from kohakuterrarium.llm.media.reference import (
 class ScriptEntry:
     """Configure one response, optional user-text match, stream timing, and the
     provider usage (``prompt_tokens`` / ``completion_tokens`` / …) the call reports.
-    With ``breaks`` the connection breaks after the response."""
+    With ``breaks`` the connection breaks after the response. ``find`` is a pattern:
+    what its group finds in the last user message takes the place of ``{found}``."""
 
     response: str
     match: str | None = None
@@ -25,6 +27,7 @@ class ScriptEntry:
     chunk_size: int = 10
     usage: dict[str, int] | None = None
     breaks: bool = False
+    find: str | None = None
 
 
 class ScriptedLLM:
@@ -77,22 +80,24 @@ class ScriptedLLM:
             )
         return normalized
 
-    def _find_entry(self, messages: list[dict[str, Any]]) -> ScriptEntry:
-        """Select the next unused matching entry or sequential fallback."""
-        last_user = ""
+    @staticmethod
+    def _last_user(messages: list[dict[str, Any]]) -> str:
+        """The text of the last user message."""
         for msg in reversed(messages):
             if msg.get("role") == "user":
                 content = msg.get("content", "")
                 if isinstance(content, str):
-                    last_user = content
-                elif isinstance(content, list):
-                    last_user = " ".join(
-                        p.get("text", "")
-                        for p in content
-                        if isinstance(p, dict) and p.get("type") == "text"
-                    )
-                break
+                    return content
+                return " ".join(
+                    p.get("text", "")
+                    for p in content or ()
+                    if isinstance(p, dict) and p.get("type") == "text"
+                )
+        return ""
 
+    def _find_entry(self, messages: list[dict[str, Any]]) -> ScriptEntry:
+        """Select the next unused matching entry or sequential fallback."""
+        last_user = self._last_user(messages)
         # Match-gated entries take priority and are consumed once.
         for idx, entry in enumerate(self.script):
             if (
@@ -129,6 +134,9 @@ class ScriptedLLM:
         self.last_usage = dict(entry.usage) if entry.usage else {}
 
         response = entry.response
+        if entry.find:
+            found = re.search(entry.find, self._last_user(normalized))
+            response = response.replace("{found}", found[1] if found else "")
         chunk_size = entry.chunk_size
 
         for i in range(0, len(response), chunk_size):

@@ -45,7 +45,7 @@ MAX_STANDARD_CHARS = 16_000
 MAX_FULL_CHARS = 64_000
 
 MAX_CALLABLES = 20
-# One nested-array schema (show_card: fields + actions) legitimately needs
+# One nested-array schema (ask: options + show) legitimately needs
 # more than a flat one; the aggregate budget above is the real constraint.
 MAX_SCHEMA_CHARS = 1_500
 # A list of actions of many kinds, whose fields all stand in one item.

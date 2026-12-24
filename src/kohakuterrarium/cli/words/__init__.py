@@ -23,6 +23,7 @@ from kohakuterrarium.core.config import words as config_words
 from kohakuterrarium.session import machine_words
 from kohakuterrarium.session.repair import words as damage
 from kohakuterrarium.utils.deferred import deferred
+from kohakuterrarium.utils.file.computer import computer_refusal
 from kohakuterrarium.utils.language import system_language
 from kohakuterrarium.utils.template import values_of
 
@@ -79,6 +80,8 @@ _REASONS: Table = (
 
 def reason(error: object) -> str:
     """Why a command did not work, in the language of the user where a table has it."""
+    if isinstance(error, OSError):
+        error = computer_refusal(error) or error
     said = told(str(error), _REASONS, say)
     return said_reason(said) if said == str(error) else said
 

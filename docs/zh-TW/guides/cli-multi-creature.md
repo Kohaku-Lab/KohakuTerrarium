@@ -22,7 +22,7 @@ rich CLI，較早的行內前端：`kt run --mode cli`，或 `legacy-cli` 指令
 載入多隻生物時，輸入框上方會出現一行，焦點生物排在最前面：
 
 ```
-  ▸clawd ● Edit src/sprite.py   physics ○ idle   power-up ●3 ⚠ ask_user
+  ▸clawd ● Edit src/sprite.py   physics ○ idle   power-up ●3 ⚠ ask
 ──────────────────────────────────────────────────────────────────────
 › _
 ──────────────────────────────────────────────────────────────────────
@@ -34,7 +34,7 @@ rich CLI，較早的行內前端：`kt run --mode cli`，或 `legacy-cli` 指令
 |---|---|---|
 | `●` | working | LLM 正在生成，或工具 / 子代理正在執行 |
 | `○` | idle | 沒有進行中的活動 |
-| `⚠` | waiting | 生物正在等你回答（`ask_user`、permgate） |
+| `⚠` | waiting | 生物正在等你回答（`ask`、permgate） |
 | `✗` | failed | 上一輪發生例外 |
 | `■` | stopped | 已明確停止 |
 
@@ -46,7 +46,7 @@ rich CLI，較早的行內前端：`kt run --mode cli`，或 `legacy-cli` 指令
 如果空間不夠，idle / stopped 的生物會折疊為計數：
 
 ```
-  ▸power-up ⚠ ask_user   clawd ● Edit src...   collision ● bash...
+  ▸power-up ⚠ ask   clawd ● Edit src...   collision ● bash...
   +2 idle  +1 stopped
 ```
 
@@ -124,7 +124,7 @@ CLI 裡最慢的互動動作。
 │  Filter: (none)                    ││ Last 30s of output:              │
 │                                    ││                                  │
 │  Needs input                       ││   The box is hit from below.     │
-│    ⚠  power-up   ask_user          ││                                  │
+│    ⚠  power-up   ask               ││                                  │
 │                                    ││ What you type below goes to this │
 │  Working                           ││ creature.                        │
 │    ●  clawd      Edit src/sprite.py│╰──────────────────────────────────╯

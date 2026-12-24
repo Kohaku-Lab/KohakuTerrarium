@@ -61,7 +61,10 @@ def _words(entry: dict[str, Any], name: str) -> tuple[str, str, str]:
         case "asks":
             choices = " | ".join(entry.get("choices") or ())
             options = f" [{choices}]" if choices else ""
-            return _address(entry), name, f"asks {entry['question']}: {text}{options}"
+            asks = f"asks {entry['question']}"
+            if entry.get("for_user"):
+                asks = f"hands in {entry['question']} for the user to decide"
+            return _address(entry), name, f"{asks}: {text}{options}"
         case "gone":
             ended = "ended with KT on its machine. A message resumes it there"
             return entry["session"], name, ended

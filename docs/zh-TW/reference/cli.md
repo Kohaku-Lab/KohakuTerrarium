@@ -78,7 +78,7 @@ printf 'What changed?\nWrite it down.\n' | kt run @kt-biome/creatures/general > 
 - 還會被觸發器喚醒的生物，或另有自己輸入來源的團隊，會繼續執行到你停止為止；
   除非那些行裡有 `/exit`。
 - 模型的服務沒有回應時，turn 會失敗，除非設定要它[等待](configuration.md#服務沒有回應時)。
-- 答案寫到 stdout；錯誤與工作階段提示寫到 stderr。`ask_user` 的問題會得到「沒有人在」
+- 答案寫到 stdout；錯誤與工作階段提示寫到 stderr。`ask` 的問題會得到「沒有人在」
   的回覆；`permgate` 的問題會等待，stderr 會寫出是哪一個。
 
 執行一個任務後結束（`--task` / `--task-file`）：
@@ -1016,8 +1016,8 @@ kt mcp logout <name> [--agent <path>]
 | 指令 | 說明 |
 |---|---|
 | `kt mcp-serve setup [flags]` | 問答式設定，或用 `--non-interactive` 搭配下列旗標。 |
-| `kt mcp-serve start [--temporary] [--download] [--wait 30]` | 把目前目錄註冊為工作區，並以已儲存的設定啟動；沒有設定或加上 `--temporary` 時，使用 Cloudflare 的臨時網址。`--download`：不詢問就下載它需要的 `cloudflared`。`--wait`：等待公開位址回應的秒數（1 到 120；預設 30，臨時網址為 120）。 |
-| `kt mcp-serve restart [--download] [--wait 30]` | 套用變更後的設定。臨時網址會換成新的。 |
+| `kt mcp-serve start [--temporary] [--download] [--wait SECONDS]` | 把目前目錄註冊為工作區，並以已儲存的設定啟動；沒有設定或加上 `--temporary` 時，使用 Cloudflare 的臨時網址。`--download`：不詢問就下載它需要的 `cloudflared`。`--wait`：等待公開位址回應的秒數（1 到 120）。不加時，固定位址幾次檢查失敗後就不再等待，最多 30 秒；臨時網址為 120 秒。位址沒有回應時結束碼為 1，即使服務已在本機執行。 |
+| `kt mcp-serve restart [--download] [--wait SECONDS]` | 套用變更後的設定。臨時網址會換成新的。 |
 | `kt mcp-serve stop` | |
 | `kt mcp-serve status` | |
 | `kt mcp-serve url [--configured]` | 連線 URL。`--configured`：下次啟動會使用的 URL。`openai` 模式下顯示要在 ChatGPT 中選擇的通道。 |

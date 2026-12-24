@@ -88,7 +88,7 @@ WORDS = """(e) => parseFloat(getComputedStyle(e).fontSize) * e.getBoundingClient
 WRITER = """name: writer
 system_prompt: You write.
 tool_format: bracket
-tools: [{name: ask_user, type: builtin}, {name: canvas, type: builtin}]
+tools: [{name: ask, type: builtin}, {name: canvas, type: builtin}]
 """
 
 JOINS = {"say": "in", "out": "hear", "give": "take"}
@@ -134,7 +134,7 @@ def test_a_person_connects_creatures_on_the_graph(tmp_path, browser):
             {"match": "How long", "response": "One page is enough."},
             {
                 "match": "Which colour",
-                "response": "[/ask_user]\n@@question=Red or blue?\n[ask_user/]",
+                "response": "[/ask]\n@@title=Red or blue?\n@@wait=true\n[ask/]",
             },
             {
                 "match": "Draw us a map",
@@ -436,7 +436,7 @@ def test_a_person_connects_creatures_on_the_graph(tmp_path, browser):
         # Closed again, it is found by the count of those that wait.
         node("Otto").locator("[data-test=graph-opened-close]").click()
         page.locator("[data-test=graph-asks-next]").click()
-        reply = node("Otto").locator(".ui-event-card").get_by_role("textbox")
+        reply = node("Otto").locator("[data-test=question-words]")
         reply.fill("Blue")
         reply.press("Enter")
         node("Otto").get_by_text("Blue it is.").wait_for(timeout=SHOWN)
@@ -533,6 +533,24 @@ def test_a_person_connects_creatures_on_the_graph(tmp_path, browser):
         its_row.wait_for(timeout=SHOWN)
         assert its_row.inner_text() == "Draw us a map"
         phone.close()
+        # A tablet has room for the graph itself: a tap opens a creature's own chat in it,
+        # whose model button is about that creature.
+        tablet = browser.new_context(
+            viewport={"width": 1270, "height": 627},
+            has_touch=True,
+            is_mobile=True,
+            locale="en-US",
+        )
+        page = tablet.new_page()
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.goto(server.url)
+        page.locator("[data-test=lab-graph]:visible").tap(timeout=SHOWN)
+        node("Otto").locator(".kt-graph-head").tap(timeout=SHOWN)
+        model = node("Otto").locator("[data-test=phone-model-chip]")
+        model.wait_for(timeout=SHOWN)
+        assert "Otto" in model.inner_text()
+        shows(now, "opened on a tablet")
+        tablet.close()
         small = browser.new_context(
             viewport={"width": 390, "height": 844},
             has_touch=True,

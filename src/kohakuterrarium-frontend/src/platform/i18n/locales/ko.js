@@ -515,6 +515,8 @@ export default {
   "app.loading": "앱 불러오는 중…",
   "app.scriptError": "앱 오류: {error}",
   "app.errorAtLine": "{line}번째 줄: {message}",
+  "app.notLoaded":
+    "{host}에서 불러올 수 없습니다. 페이지는 네트워크가 없고 정해진 호스트만 쓸 수 있습니다.",
   "app.errorTold": "크리처도 이 오류를 봅니다.",
   "app.dismiss": "닫기",
   "app.openLinkTitle": "앱의 링크를 열까요?",

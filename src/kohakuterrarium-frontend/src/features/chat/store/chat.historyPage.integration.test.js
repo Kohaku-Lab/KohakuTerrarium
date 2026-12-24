@@ -662,6 +662,22 @@ describe("paged history consumers", () => {
     expect(chat.processingByTab.root).toBe(true)
   })
 
+  it("reads the history again when the server followed the creature only later", async () => {
+    const api = vi
+      .spyOn(terrariumAPI, "getHistoryPage")
+      .mockResolvedValueOnce(page([event(20)]))
+      .mockResolvedValue(page([event(20), event(21)]))
+    await chat._loadHistory("root")
+    expect(content(chat)).toEqual(["20"])
+    chat.tabs = ["root"]
+    chat.wsStatus = "open"
+    chat._historyLoaded = true
+    // Turn 21 came between the first read and this frame.
+    chat._onMessage({ type: "attached" })
+    await vi.waitFor(() => expect(content(chat)).toEqual(["20", "21"]))
+    expect(api).toHaveBeenCalledTimes(2)
+  })
+
   it("adds an older page above a reply that keeps streaming", async () => {
     const api = vi
       .spyOn(terrariumAPI, "getHistoryPage")

@@ -9,14 +9,15 @@ import contextlib
 import io
 import os
 import sys
+import time
 import traceback
 from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.builtins.tools.bash.bash import (
-    _format_timeout,
     _subprocess_runner,
     _wait_timeout,
+    timed_out,
 )
 from kohakuterrarium.builtins.tools.registry import register_builtin
 from kohakuterrarium.builtins.tools.subprocess.shell_utils import (
@@ -95,6 +96,7 @@ class PythonTool(BaseTool):
             return await self._execute_in_process(code, cwd, timeout)
 
         python_cmd = [*python_command(), "-c", code]
+        began = time.monotonic()
 
         try:
             runner = _subprocess_runner(context)
@@ -113,10 +115,7 @@ class PythonTool(BaseTool):
                 exit_code = int(result.get("returncode") or 0)
                 if result.get("timed_out"):
                     return ToolResult(
-                        error=(
-                            "Python execution timed out after "
-                            f"{_format_timeout(timeout)}"
-                        ),
+                        error=timed_out("Python execution", timeout, began),
                         exit_code=-1,
                         metadata={"timeout": timeout},
                     )
@@ -137,10 +136,7 @@ class PythonTool(BaseTool):
                 except asyncio.TimeoutError:
                     await terminate_process_tree(process)
                     return ToolResult(
-                        error=(
-                            "Python execution timed out after "
-                            f"{_format_timeout(timeout)}"
-                        ),
+                        error=timed_out("Python execution", timeout, began),
                         exit_code=-1,
                         metadata={"timeout": timeout},
                     )
@@ -169,6 +165,7 @@ class PythonTool(BaseTool):
     ) -> ToolResult:
         """Execute in the host interpreter with cooperative timeout semantics."""
         loop = asyncio.get_running_loop()
+        began = time.monotonic()
 
         def _run() -> tuple[str, int, str | None]:
             stdout = io.StringIO()
@@ -220,7 +217,7 @@ class PythonTool(BaseTool):
             )
         except asyncio.TimeoutError:
             return ToolResult(
-                error=f"Python execution timed out after {_format_timeout(timeout)}",
+                error=timed_out("Python execution", timeout, began),
                 exit_code=-1,
                 metadata={"timeout": timeout, "runtime": "in_process"},
             )

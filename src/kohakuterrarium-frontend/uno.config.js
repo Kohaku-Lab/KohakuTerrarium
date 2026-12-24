@@ -222,6 +222,11 @@ export default defineConfig({
       "px-2.5 py-1 rounded-lg kt-text-body text-warm-600 dark:text-warm-300 hover:bg-warm-200/60 dark:hover:bg-warm-700/40 transition-colors disabled:opacity-50 disabled:cursor-not-allowed",
     "btn-icon":
       "inline-flex items-center justify-center w-8 h-8 rounded-lg text-warm-600 dark:text-warm-400 hover:bg-warm-200/60 hover:text-warm-700 dark:hover:bg-warm-700/40 dark:hover:text-warm-200 transition-colors disabled:opacity-50 disabled:cursor-not-allowed",
+    // Drawn 1 px over the line it stands on, without moving what is beside it.
+    "round-left": "relative -left-px",
+    "round-right": "relative left-px",
+    // An icon that points to the right, alone in its button.
+    "points-right": "translate-x-px",
     "gem-badge": "inline-flex items-center px-2 py-0.5 rounded-full kt-text-caption font-medium",
     chip: "inline-flex items-center px-2 h-6 rounded-full kt-text-caption leading-none border border-solid transition-colors cursor-pointer",
     "chip-warm":

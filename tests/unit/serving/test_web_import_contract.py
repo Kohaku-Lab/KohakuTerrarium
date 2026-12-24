@@ -59,6 +59,7 @@ HEAVY_AT_START = (
     "kohakuterrarium.builtins.user_commands",
     "kohakuterrarium.cli.shims",
     "kohakuterrarium.computer",
+    "kohakuterrarium.launcher.feeds",
     "kohakuterrarium.launcher.update_runner",
     "kohakuterrarium.link.client",
     "kohakuterrarium.serving.at_login",
@@ -122,7 +123,7 @@ async def start():
 
 asyncio.run(start())
 """
-TOOLS = "read write edit multi_edit glob grep tree bash web_fetch web_search ask_user"
+TOOLS = "read write edit multi_edit glob grep tree bash web_fetch web_search ask"
 
 
 def _those_of(heavy: tuple[str, ...], loaded: set[str]) -> list[str]:

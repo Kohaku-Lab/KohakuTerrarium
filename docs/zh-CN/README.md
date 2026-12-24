@@ -34,6 +34,7 @@ KohakuTerrarium 是一个用于构建真正 Agent 的框架，而不只是 LLM �
 - [第一次 Python 嵌入](tutorials/first-python-embedding.md)
 - [第一个自定义工具](tutorials/first-custom-tool.md)
 - [第一个插件](tutorials/first-plugin.md)
+- [第一个包](tutorials/first-package.md)
 - [给你的主机加锁](tutorials/locking-down-your-host.md)
 
 ### Guides
@@ -52,6 +53,7 @@ KohakuTerrarium 是一个用于构建真正 Agent 的框架，而不只是 LLM �
 - [桌面应用](guides/desktop-app.md)：已安装的应用与 `kt app`、终端命令、本地服务如何受保护、首次运行的放行。
 - [VS Code](guides/vscode.md)：在代码旁边和生物一起工作，从编辑器安装与启动。
 - [画布](guides/canvas.md)：查看、比较与保存生物做出来的网页、文档、代码与图片。
+- [提案](guides/proposals.md)：回答生物的问题，看它交出来的东西，指出要改的地方。
 - [会话与恢复指南](guides/sessions.md)：`.kohakutr` 文件如何工作、如何恢复生物、如何回放对话历史。
 - [历史搜索指南](guides/history-search.md)：会话上的 FTS5 + vector 搜索、embedding 供应商、检索模式。
 

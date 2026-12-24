@@ -29,7 +29,7 @@ KohakuTerrarium 每個可擴充的介面都是一個 Python 協定。你實作�
 - 實作 `tool_name`、`description` 與 `_execute(args, **kwargs) -> ToolResult`
 - 在 `parameters` 用 JSON schema 向模型說明引數 (或由 `get_parameters_schema()` 回傳)
 - 需要 `context=ToolContext` 時設 `needs_context = True`
-- 選用：覆寫 `execution_mode`
+- 要跑好幾分鐘的工作設 `execution_mode = ExecutionMode.BACKGROUND`；沒有設定時，回合會等結果
 - 選用：以 `prompt_contribution()` 提供簡短的 prompt 提示
 - 選用：工具必須與其他不安全的工具依序執行時，標記 `is_concurrency_safe = False`
 - 選用：以 `media_policy = MediaPolicy(...)` 說明結果裡的圖片、影片、音訊如何存放與顯示
@@ -75,8 +75,8 @@ tools:
 
 工具執行模式（以 `BaseTool.execution_mode` 設定）：
 
-- **direct**：在同一回合 await，結果變成 `tool_complete` 事件。
-- **background** (預設)：送出後回傳 job id，結果晚點再到。
+- **direct** (預設)：在同一回合 await，結果變成 `tool_complete` 事件。
+- **background**：送出後回傳 job id，結果晚點再到。
 - **stateful**：類似 generator，跨回合 yield 中間結果。
 
 並行是另一個設定：工具會不安全地改動共用狀態時（破壞性的 shell 指令、寫入同一個資源等），設 `is_concurrency_safe = False`。executor 會用一把共用的鎖讓它們依序執行。
@@ -265,7 +265,7 @@ input:
 - `async on_processing_start()`、`async on_processing_end()`
 - `def on_activity(activity_type: str, detail: str)`：工具/子代理事件
 - 選用：`async on_user_input(text)`、`async on_resume(events)`
-- 類別屬性 `supports_interactive`：有人能在這個輸出上回答問題（審批、`ask_user`）時設為
+- 類別屬性 `supports_interactive`：有人能在這個輸出上回答問題（審批、`ask`）時設為
   `True`；問題等待回答期間，時間限制暫停計時。`False` 表示沒有人能回答
 
 ```python

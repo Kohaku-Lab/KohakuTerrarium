@@ -9,6 +9,7 @@ import json
 from dataclasses import replace
 from pathlib import Path
 from typing import Any, ClassVar
+from urllib.parse import unquote
 
 from kohakuterrarium.builtins.tools.canvas.call import (
     SURFACES,
@@ -20,9 +21,9 @@ from kohakuterrarium.builtins.tools.canvas.call import (
 from kohakuterrarium.builtins.tools.canvas.hosts import parse_allowed_hosts
 from kohakuterrarium.builtins.tools.canvas.page import (
     RENDERER,
-    files_asked,
     page_answer,
     page_fallback,
+    page_faults,
     page_spec,
 )
 from kohakuterrarium.builtins.tools.canvas.picture import keep_picture, load_picture
@@ -64,6 +65,10 @@ OPTIONS = {
     "default_surface": "canvas",
     "max_document_kb": 256,
 }
+# Files that a page shows in ``<img>``.
+PICTURES = frozenset(
+    (".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".avif", ".bmp")
+)
 NOBODY = "nobody is looking at the canvas right now"
 UNSEEN = f"kept in the session; {NOBODY}"
 NO_PLACE = "there is no session to keep it in; answer in text instead"
@@ -158,9 +163,13 @@ class CanvasTool(BaseTool):
             "pane (about 400px), in the chat or full screen: build it responsive "
             "(`kt.viewport` tells the size). "
             + network
-            + " Pass large data as `data` (read it as `kt.data`), style with the "
-            "`--kt-*` CSS variables, and call `kt.send(name, data)` for results you "
-            "must act on. Change a pearl with `edits`, not by writing it again."
+            + " `<img src>` also takes a picture's path in the working folder. Pass "
+            "large data as `data` (read it as `kt.data`), and call "
+            "`kt.send(name, data)` for results you must act on. The user may have a "
+            "dark theme: take a ground and the words on it both from `--kt-bg`, "
+            "`--kt-card`, `--kt-fg`, `--kt-muted`, `--kt-border`, `--kt-accent`, or "
+            "set both yourself. A `doc` is Markdown and draws Mermaid and formulas in "
+            "the user's theme. Change a pearl with `edits`, not by writing it again."
         )
 
     def compact_arguments(self, args: dict[str, Any]) -> dict[str, Any] | None:
@@ -233,6 +242,17 @@ class CanvasTool(BaseTool):
                 raise ValueError(f"data exceeds {MAX_DATA_BYTES // 1024} KB")
         return data
 
+    def _faults(self, html: str, context: ToolContext | None) -> str:
+        """What in a page will not work, to say in the result."""
+
+        def is_picture(name: str) -> bool:
+            try:
+                return self._file(unquote(name), context).suffix.lower() in PICTURES
+            except (OSError, ValueError):
+                return False
+
+        return page_faults(html, self.allowed_hosts, is_picture)
+
     # -- make -----------------------------------------------------------
 
     async def _make_page(
@@ -263,7 +283,7 @@ class CanvasTool(BaseTool):
         )
         shown = f"page {kept.pearl_id} version {kept.number} "
         shown += f"shown in {surface}" if looking else UNSEEN
-        shown += files_asked(html)
+        shown += self._faults(html, context)
         return await self._shown(handle, call, shown, context)
 
     async def _make_text(
@@ -376,7 +396,7 @@ class CanvasTool(BaseTool):
         else:
             said = f"{kept.kind} {kept.pearl_id} is now version {kept.number}"
             if kept.kind == "page" and kept.text != newest.text:
-                meanwhile += files_asked(kept.text)
+                meanwhile += self._faults(kept.text, context)
         return await self._shown(handle, call, said + meanwhile, context)
 
     def _is_based_on(self, call: CanvasCall, newest: KeptVersion) -> bool:

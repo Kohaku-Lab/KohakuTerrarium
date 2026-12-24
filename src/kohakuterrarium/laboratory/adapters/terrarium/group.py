@@ -1,5 +1,7 @@
 """The group tools of a graph on several machines, between the machines and the host."""
 
+import asyncio
+import uuid
 from collections.abc import Mapping
 from dataclasses import asdict, dataclass
 from typing import TYPE_CHECKING, Any
@@ -47,6 +49,7 @@ _RESERVE = "reserve"
 _RELEASE = "release"
 _FILES = "files"
 _SPAWN = "spawn"
+_CALL_OFF = "call_off"
 _NOT_THERE = "not_there"
 
 REQUEST_SECONDS = 15.0
@@ -97,7 +100,9 @@ class TerrariumGroupHostAdapter:
                     )
                 case "is_awaited":
                     return {"awaited": self._group.is_awaited(msg.sender_node, **body)}
-                case "machines" | "reserve" | "release" | "files" | "spawn":
+                case (
+                    "machines" | "reserve" | "release" | "files" | "spawn" | "call_off"
+                ):
                     return await self._spawning(msg.sender_node, msg.type, body)
         except PermissionError as exc:
             return error_body(_NOT_THERE, str(exc))
@@ -120,6 +125,9 @@ class TerrariumGroupHostAdapter:
             case "release":
                 spawns.release(machine, body["ticket"])
                 return {}
+            case "call_off":
+                await spawns.call_off(machine, body["order_id"])
+                return {}
             case "files":
                 return await spawns.take_files(
                     machine,
@@ -133,6 +141,7 @@ class TerrariumGroupHostAdapter:
             creature_id=body["creature_id"],
             to=body["to"],
             order=body["order"],
+            order_id=body.get("order_id", ""),
         )
 
 
@@ -172,6 +181,8 @@ class TerrariumGroupAdapter:
         self._held = HeldMessages(
             self._deliver, self._give_up, pack=_packed, unpack=_unpacked
         )
+        # What tells the host that a start is called off.
+        self._telling: set[asyncio.Task[Any]] = set()
         engine._group_link = self
 
     def detach(self) -> None:
@@ -315,8 +326,18 @@ class TerrariumGroupAdapter:
     ) -> dict[str, Any] | None:
         if not self._has_host():
             return None
+        order_id = uuid.uuid4().hex
         body = {"creature_id": caller.creature_id, "to": to, "order": order}
-        answer = await self._carry_out(_SPAWN, body, SPAWN_SECONDS)
+        body["order_id"] = order_id
+        try:
+            answer = await self._carry_out(_SPAWN, body, SPAWN_SECONDS)
+        except asyncio.CancelledError:
+            telling = asyncio.create_task(
+                self._look_up(_CALL_OFF, {"order_id": order_id})
+            )
+            self._telling.add(telling)
+            telling.add_done_callback(self._telling.discard)
+            raise
         if answer is None or not isinstance(answer.get("error"), dict):
             return answer
         return {"refused": answer["error"]["message"]}

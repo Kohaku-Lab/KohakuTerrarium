@@ -30,7 +30,7 @@ from kohakuterrarium.builtins.ktui.pages.work.memory import (
     NoteDetail,
 )
 from kohakuterrarium.builtins.ktui.pages.work.output import JobDetail
-from kohakuterrarium.builtins.ktui.words import say
+from kohakuterrarium.builtins.ktui.words import reason_of, say
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -312,7 +312,7 @@ class WorkPage:
             await coro
         except Exception as exc:
             logger.warning("Work page action failed", error=str(exc))
-            self.shell.app.notify(one_line(str(exc), 90), "error")
+            self.shell.app.notify(one_line(reason_of(exc), 300), "error")
         self.drives.again()
         self.shell.refresh()
 

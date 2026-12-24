@@ -177,6 +177,36 @@ async def test_with_a_message_begun_the_next_one_is_only_announced(shell):
     assert second.replies == []
 
 
+async def test_what_a_creature_goes_on_without_never_opens_by_itself(
+    shell, monkeypatch
+):
+    """Neither as the next one in the list nor as one that comes soon after an answer."""
+    monkeypatch.setattr(mod, "FOLLOWS_SECONDS", 600)
+    interactions, router = shell.interactions, _Router()
+
+    def handed_in(number: int) -> None:
+        asked = {"question_id": f"q_{number}", "title": f"Lamp {number}?"}
+        event = OutputEvent(
+            type="ask_text", interactive=True, id=f"q_{number}-1", payload=asked
+        )
+        interactions.add(event, router, shell.view)
+
+    handed_in(1)
+    _ask(shell, "a", router)
+    interactions.open_current()
+    await _until(lambda: "Allow a?" in _screen(shell) and shell.dialogs, "the dialog")
+    assert "of 2" not in _screen(shell)
+    shell.app.inject({"key": "enter"})
+    await _until(lambda: router.replies and not shell.dialogs, "answered")
+    handed_in(2)
+    await asyncio.sleep(0.05)
+    assert shell.dialogs == 0 and interactions.count == 2
+    # One that is waited for still does.
+    _ask(shell, "b", router)
+    await _until(lambda: shell.dialogs == 1, "opened by itself")
+    interactions.close()
+
+
 async def test_an_open_one_answered_elsewhere_gives_the_keys_back(shell):
     _ask(shell, "a")
     second = _ask(shell, "b")

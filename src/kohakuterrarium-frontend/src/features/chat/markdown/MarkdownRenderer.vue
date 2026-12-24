@@ -11,6 +11,7 @@ import { copyText } from "../../../platform/clipboard/clipboard.js"
 import { codeLanguages } from "./codeHighlight.js"
 import { useCodePin } from "./codePin.js"
 import { resolvePlatformLink } from "../../../platform/links/externalLinks.js"
+import { openDrawing, openImageLightbox } from "../../../platform/links/imageLightbox.js"
 import { fileLinkTarget, useFileLinks } from "./fileLinks.js"
 import { markdownEngine } from "./markdownEngine.js"
 import { IncrementalMarkdownRenderer } from "./markdownIncremental.js"
@@ -99,7 +100,12 @@ function onClick(e) {
   // replacing the page.
   if (e.defaultPrevented) return
   const anchor = e.target.closest?.("a[href]")
-  if (!anchor) return
+  if (!anchor) {
+    const drawing = e.target.closest?.('.kt-mermaid[data-state="done"]')?.querySelector("svg")
+    if (drawing) openDrawing(drawing)
+    else if (e.target.matches?.("img:not(.kt-symbol)")) openImageLightbox(e.target.src)
+    return
+  }
   const href = anchor.getAttribute("href")
   if (resolvePlatformLink(href, props.origin).unavailable) {
     e.preventDefault()
@@ -421,6 +427,12 @@ html.dark .md-content code {
   max-width: 100%;
   height: auto;
 }
+.md-content :is(.kt-mermaid[data-state="done"], img:not(.kt-symbol)) {
+  cursor: zoom-in;
+}
+.md-content a img {
+  cursor: inherit;
+}
 .md-content .code-block {
   margin: 0.6em 0;
   border-radius: 8px;
@@ -581,6 +593,9 @@ html.dark .md-content code {
 .md-content td {
   border: 1px solid var(--color-border);
   padding: 0.3em 0.6em;
+}
+.md-content .md-cell-long {
+  min-width: 9em;
 }
 .md-content th {
   background: rgba(0, 0, 0, 0.04);

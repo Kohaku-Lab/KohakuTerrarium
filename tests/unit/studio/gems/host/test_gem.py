@@ -337,7 +337,7 @@ async def test_a_gem_may_be_an_agent_that_keeps_its_own_conversation(kt_home, li
 
 
 async def test_its_own_question_is_closed_too(life, ruby):
-    life.minds.gem = [call("ask_user", question="May I?"), "I decided myself."]
+    life.minds.gem = [call("ask", title="May I?", wait=True), "I decided myself."]
     ruby.wake_now()
     await life.pass_time(31 * 60)
     assert life.wakes()[-1]["outcome"] == "done"
