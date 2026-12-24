@@ -569,7 +569,7 @@ tags:
 | `GET /api/app/at-login` | Whether it can start at login, whether it does, and whether the caller may switch it. |  |
 | `PUT /api/app/at-login` | Switch it; the server itself runs on. | `{on*}` |
 | `POST /api/app/check` | Probe what would be installed without doing it. |  |
-| `POST /api/app/feeds/probe` | Fetch the channel manifest and list compatible releases newest first. |  |
+| `POST /api/app/feeds/probe` | Fetch the channel manifest and list compatible releases newest first; for a package those for every Python, as it brings its own. |  |
 | `GET /api/app/old-copies` | Releases of KT and libraries for another Python that this KT no longer uses. |  |
 | `POST /api/app/old-copies/delete` | Delete them; the new list, with the ids of those a program uses in `kept`. | `{ids*}` |
 | `POST /api/app/open-session` | Make a `.kohakutr` file of the server's machine available as a saved session. | `?wait, operation` `{path*}` |

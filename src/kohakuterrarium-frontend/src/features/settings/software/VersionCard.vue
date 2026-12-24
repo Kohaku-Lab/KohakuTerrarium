@@ -28,6 +28,11 @@
       <KButton v-else-if="update.state.package && auth.mayChangeHost" size="sm" :disabled="update.busy.value" data-action="check" @click="update.checkNow()"><span v-if="update.busy.value" class="i-carbon-renew animate-spin" />{{ t("software.action.check") }}</KButton>
     </div>
 
+    <div v-if="update.status.value === 'reinstall'" class="flex flex-col gap-1" data-reinstall>
+      <p class="kt-text-caption text-warm-500">{{ t("software.reinstall.how") }}</p>
+      <a :href="update.probe.site" target="_blank" rel="noopener noreferrer" class="kt-text-caption text-iolite dark:text-iolite-light break-all">{{ update.probe.site }}</a>
+    </div>
+
     <div v-if="update.state.package" class="flex flex-col gap-2" data-package>
       <template v-if="update.state.package.add_source">
         <p class="kt-text-caption text-warm-500">{{ t("software.package.noSource", { manager: update.state.package.manager }) }}</p>
@@ -69,8 +74,8 @@ const meta = computed(() => {
   return parts
 })
 
-const statusIcon = computed(() => ({ current: "i-carbon-checkmark-filled", available: "i-carbon-upgrade", unknown: "i-carbon-help", unmanaged: "i-carbon-information" })[props.update.status.value])
-const statusTone = computed(() => ({ current: "text-aquamarine", available: "text-iolite dark:text-iolite-light" })[props.update.status.value] || "text-warm-400")
+const statusIcon = computed(() => ({ current: "i-carbon-checkmark-filled", available: "i-carbon-upgrade", reinstall: "i-carbon-upgrade", unknown: "i-carbon-help", unmanaged: "i-carbon-information" })[props.update.status.value])
+const statusTone = computed(() => ({ current: "text-aquamarine", available: "text-iolite dark:text-iolite-light", reinstall: "text-iolite dark:text-iolite-light" })[props.update.status.value] || "text-warm-400")
 
 const statusText = computed(() => {
   switch (props.update.status.value) {
@@ -78,6 +83,8 @@ const statusText = computed(() => {
       return t("software.status.current")
     case "available":
       return t("software.status.available", { version: props.update.target.value })
+    case "reinstall":
+      return t("software.status.reinstall", { version: props.update.probe.reinstall })
     case "unmanaged":
       return t("software.status.unmanaged")
     default:

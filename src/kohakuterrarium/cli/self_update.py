@@ -21,7 +21,7 @@ import sys
 from pathlib import Path
 
 from kohakuterrarium.cli.installs import several_lines, update_lines
-from kohakuterrarium.cli.words import say
+from kohakuterrarium.cli.words import reason, say
 from kohakuterrarium.launcher import settings as _launcher_settings
 from kohakuterrarium.launcher.feeds import (
     FeedError,
@@ -92,7 +92,7 @@ def _check(current: str) -> int:
     """Print the newest version; 0 when it is newer, 1 when it runs already, 2 unknown."""
     result = probe_only()
     if not result.ok:
-        _print(f"kt self-update: probe failed — {result.error}")
+        _print(f"kt self-update: probe failed — {reason(result.error)}")
         return 2
     _print(f"kt self-update: current={current}; latest={result.version}")
     return 0 if result.skipped_reason != "up-to-date" else 1
@@ -138,7 +138,7 @@ def self_update_cli(args: argparse.Namespace) -> int:
         try:
             target = resolve_feed(cfg, force_refresh=True)
         except FeedError as e:
-            _print(f"kt self-update: dry-run resolution failed — {e}")
+            _print(f"kt self-update: dry-run resolution failed — {reason(e)}")
             return 2
         ptr = read_active_pointer()
         active = ptr.version if ptr else "<none>"
@@ -150,7 +150,7 @@ def self_update_cli(args: argparse.Namespace) -> int:
 
     result = run_update()
     if not result.ok:
-        _print(f"kt self-update: failed — {result.error}")
+        _print(f"kt self-update: failed — {reason(result.error)}")
         return 1
     if result.skipped_reason == "up-to-date":
         _print(f"kt self-update: already on {result.version}; no change")
