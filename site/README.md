@@ -67,6 +67,8 @@ release, so they never need a deploy. `/apt/` and `/rpm/` follow
 - `/{lang}/build` is KT as a foundation: what stands on which layer, the body of a creature,
   code for eleven jobs, and the places that take one's own code.
 - `/{lang}/download` has every file.
+- `/{lang}/404` answers a wrong address below a language: Cloudflare Pages takes the nearest
+  `404.html`. An address without a language gets the one of kohaku-docs, in English.
 
 The menu holds pages only, never a place on a page. The bar marks the present page, and on a
 page below another one the page above it.

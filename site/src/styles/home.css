@@ -59,6 +59,57 @@
   height: 640px;
 }
 
+/* The creatures before the script of the graph: the same places and sizes as in `World`. */
+.before {
+  --r: calc(var(--wide) / 18);
+
+  position: absolute;
+  inset: 0;
+}
+
+.hero .stage:has(.before) {
+  position: relative;
+}
+
+.before .w-name {
+  top: calc(100% * var(--y) - 1.14 * var(--r));
+  left: calc(100% * var(--x));
+  transform: translateX(-50%);
+}
+
+.before .figure {
+  --size: calc(2.12 * var(--r)) !important;
+}
+
+@media (min-width: 980px) {
+  .before {
+    --text: 1.18;
+  }
+}
+
+/* A stage narrower than 820px, for which `World` has the same number. */
+@media (max-width: 891px) {
+  .hero .stage {
+    height: 640px;
+  }
+
+  .before {
+    --r: clamp(29px, var(--wide) / 18, 40px);
+  }
+
+  .before .w-name {
+    top: calc(100% * var(--ty) - 1.14 * var(--r));
+    left: calc(100% * var(--tx));
+  }
+}
+
+/* Room for the scenes and the buttons, which a script fills. */
+@media (scripting: enabled) {
+  .hero .under {
+    min-height: 124px;
+  }
+}
+
 /* The visitor's own jars need room below the first row. */
 .hero .stage.own:not(.narrow) {
   height: 440px;

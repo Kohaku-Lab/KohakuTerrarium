@@ -6,7 +6,7 @@ import { existsSync, readFileSync } from "node:fs"
 import docs from "../docs/docs.config.js"
 import release from "./src/data/release.json" with { type: "json" }
 import { MENU, SOURCE } from "./src/menu.mjs"
-import { wordsFor } from "./src/words/index.mjs"
+import { plain, wordsFor } from "./src/words/index.mjs"
 
 // ---------------------------------------------------------------------------
 // Sidebar: one tree for every locale. A group is [label key, ...entries]; a
@@ -237,7 +237,7 @@ const brand = {
     { text: "Terrarium", tone: "iolite" },
   ],
   homeUrl: "/{locale}",
-  favicon: "../docs/docs-assets/favicon.png",
+  favicon: "./src/assets/favicon.png",
   logo: "./src/assets/logo.webp",
 }
 
@@ -259,6 +259,7 @@ function around(locale, settings) {
     site: {
       ...settings.site,
       ...brand,
+      description: plain(wordsFor(locale)("home.lead")),
       image: `./src/assets/cards/home-${locale}.png`,
       nav: nav(locale),
       notice: notice(locale),

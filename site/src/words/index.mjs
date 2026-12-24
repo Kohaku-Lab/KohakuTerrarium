@@ -3,10 +3,11 @@ import download from './download.mjs'
 import examples from './examples.mjs'
 import home from './home.mjs'
 import menu from './menu.mjs'
+import missing from './missing.mjs'
 import session from './session.mjs'
 
 const AT = ['en', 'zh-TW', 'zh-CN']
-const all = { ...build, ...download, ...examples, ...home, ...menu, ...session }
+const all = { ...build, ...download, ...examples, ...home, ...menu, ...missing, ...session }
 
 const escape = (text) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;')
 

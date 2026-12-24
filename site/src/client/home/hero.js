@@ -71,6 +71,7 @@ export function hero(stage, bar, hands, legend) {
   }
   turn = toy(world, player, hands, begin, legend, resize)
   begin()
+  stage.querySelector('.before').remove()
 
   new ResizeObserver(() => {
     const changed = tall !== narrow(stage)

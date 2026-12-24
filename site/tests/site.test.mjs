@@ -95,6 +95,8 @@ test('the front page begins with both ways to install, apart, and everything on 
       assert.deepEqual(urls, kinds.map((kind) => release.files.find((file) => file.kind === kind).url), `${code} ${system}`)
     }
     assert.doesNotMatch(app.slice(app.indexOf('<div data-on="any">')), /releases\/download/)
+    const stage = page.slice(page.indexOf('id="stage"'), page.indexOf('class="under"'))
+    assert.equal(stage.match(/<img [^>]*fetchpriority="high"/g).length, 3)
     assert.equal(page.split('data-creature=').length - 1, Object.keys(family).length)
   }
 })
@@ -317,6 +319,17 @@ test('a shared link brings a picture in the language of the page', async () => {
     }
   }
   assert.match(await picture('index.html'), /home-en\.png$/)
+  const said = async (name) => pick(await read(name), /<meta property="og:description" content="([^"]+)">/)
+  assert.equal(await said('index.html'), await said('en.html'))
+})
+
+test('a wrong address gets a page in the language it has, with a way on', async () => {
+  for (const code of LANGUAGES) {
+    const page = await read(`${code}/404.html`)
+    assert.match(page, /<meta name="robots" content="noindex">/)
+    assert.ok(page.includes(`<html lang="${code}">`) && page.includes(`class="button main" href="/${code}"`), code)
+  }
+  assert.doesNotMatch(await read('sitemap.xml'), /404/)
 })
 
 test('every page of the site links its own styles, after those it shares', async () => {

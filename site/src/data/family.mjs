@@ -22,7 +22,7 @@ export default {
     parts: { tools: 3, triggers: 0, subagents: 0, privileged: true },
     own: { prompt: true, tools: 3 },
     at: [1, 3],
-    file: 'base_config: "@kt-biome/creatures/general"\nsystem_prompt_file: prompts/root.md\nno_inherit: [tools, subagents]\ntools:\n  - ask_user\n  - info\n  - stop_task',
+    file: 'base_config: "@kt-biome/creatures/general"\nsystem_prompt_file: prompts/root.md\nno_inherit: [tools, subagents]\ntools:\n  - ask\n  - info\n  - stop_task',
   },
   reviewer: {
     base: 'swe',

@@ -20,9 +20,9 @@ export const EVERY = Object.keys(known.girls)
 export const stillOf = (asset, name) => file(asset, CAST[name])
 export const faceOf = (asset, name) => file(asset, `${CAST[name]}-face`)
 
-/** A figure that stands still until `enliven` finds it. `state` is `idle`, `working` or `waiting`. */
-export const figure = (asset, name, { size = 92, state = 'idle' } = {}) =>
-  `<span class="figure" data-look="${CAST[name]}" data-state="${state}" style="--size:${size}px" aria-hidden="true"><img src="${stillOf(asset, name)}" alt="" width="${size}" height="${size}" loading="lazy" decoding="async"></span>`
+/** A figure that stands still until `enliven` finds it. `state` is `idle`, `working` or `waiting`; `first` loads its picture with the page. */
+export const figure = (asset, name, { size = 92, state = 'idle', first = false } = {}) =>
+  `<span class="figure" data-look="${CAST[name]}" data-state="${state}" style="--size:${size}px" aria-hidden="true"><img src="${stillOf(asset, name)}" alt="" width="${size}" height="${size}" ${first ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async"></span>`
 
 /** An axolotl (a sub-agent) or a fish (a command in the background) that does not move. */
 export function animal(asset, kind, height = 26) {

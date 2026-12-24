@@ -1,6 +1,7 @@
 import family from '../data/family.mjs'
 import printed from '../data/printed.json' with { type: 'json' }
-import { animal, EVERY, looksOf } from '../figures/pictures.mjs'
+import { TALL, WIDE } from '../client/home/places.mjs'
+import { animal, EVERY, figure, looksOf } from '../figures/pictures.mjs'
 import { gem, originOf } from '../figures/gems.mjs'
 import teams from '../data/teams.json' with { type: 'json' }
 import { plain, wordList, wordsFor } from '../words/index.mjs'
@@ -29,12 +30,19 @@ function sign(name, asset) {
   return ['axolotl', 'fish'].includes(name) ? animal(asset, name, name === 'fish' ? 18 : 22) : `<i class="k-${name}"></i>`
 }
 
+/** The creatures of the first scene where the graph puts them, until its script has loaded. */
+function waiting(t, asset) {
+  const at = (name, places, axis) => places.alone[name][axis]
+  const creatures = ['root', 'swe', 'reviewer'].map((name) => `<div class="w-name" data-state="idle" style="--x:${at(name, WIDE, 0)};--y:${at(name, WIDE, 1)};--tx:${at(name, TALL, 0)};--ty:${at(name, TALL, 1)}">${figure(asset, name, { first: true })}<span class="stand"><span><b>${name}</b><small><i class="dot-state"></i><span>${t('state.idle')}</span></small></span></span></div>`)
+  return `<div class="before" aria-hidden="true">${creatures.join('')}</div>`
+}
+
 function hero(t, code, asset) {
   return `<section class="hero" aria-labelledby="hero-h">
 <header><h1 id="hero-h"><span>${t('home.h1.a')}</span>${code === 'en' ? ' ' : ''}<span>${t('home.h1.b')}</span></h1>
 <p>${t('home.lead')}</p></header>
 ${install(t, code)}
-<div class="stage" id="stage" role="group" aria-label="${plain(t('home.stage'))}"></div>
+<div class="stage" id="stage" role="group" aria-label="${plain(t('home.stage'))}">${waiting(t, asset)}</div>
 <div class="under"><div id="scenes" hidden></div>
 <div id="toy" hidden><button type="button" class="button" data-play></button><button type="button" class="button" data-on>${t('toy.on')}</button><button type="button" class="button" data-off>${t('toy.off')}</button><button type="button" class="button" data-add>${t('toy.add')}</button><button type="button" class="button" data-spawn disabled>${t('toy.spawn')}</button><p data-say aria-live="polite"></p></div>
 <noscript><p>${t('home.nojs')}</p><ol>${SCENES.map((name) => `<li>${t(`scene.${name}`)}</li>`).join('')}</ol></noscript></div>
