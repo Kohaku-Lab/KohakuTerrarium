@@ -280,7 +280,7 @@ describe("DriveSettingsPanel — i18n", () => {
     await flushPromises()
     const text = w.text()
     expect(text).toContain("驱动运行时让生物能够持有跨越单轮对话的长期任务")
-    expect(text).toContain("已启用 — 此节点上的生物可以持有驱动。")
+    expect(text).toContain("已启用 — 这台机器上的生物可以持有驱动。")
     expect(text).toContain("调度器与限制")
     expect(text).toContain("重试与退避")
     expect(text).toContain("保留策略")
