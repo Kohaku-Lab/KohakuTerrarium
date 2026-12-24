@@ -741,6 +741,7 @@ function onOpenDrives() {
   justify-content: center;
   width: 24px;
   height: 24px;
+  margin-right: -7px;
   border-radius: 4px;
   color: var(--el-color-primary);
   cursor: pointer;

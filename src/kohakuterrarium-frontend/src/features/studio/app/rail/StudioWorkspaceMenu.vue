@@ -1,5 +1,5 @@
 <template>
-  <div ref="rootEl" class="relative mx-3 mb-1.5">
+  <div ref="rootEl" class="relative ml-3 mb-1.5">
     <button type="button" class="kt-v2-edge w-full min-h-9 py-1 px-2.5 rounded-lg border flex items-center gap-2 text-left hover:border-iolite/60 bg-[var(--kt-shell-rail)] dark:bg-warm-800/40" :title="ws.root || ''" :aria-expanded="open" data-test="studio-ws-switch" @click="open = !open">
       <span :class="ws.summary?.is_project ? 'i-carbon-home' : 'i-carbon-folder'" class="text-warm-500 shrink-0" />
       <span class="min-w-0 flex-1">

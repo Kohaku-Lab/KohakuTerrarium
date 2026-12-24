@@ -62,7 +62,7 @@ describe("RailPane scroll layout", () => {
     const handle = w.get(".cursor-col-resize")
     try {
       expect(handle.classes()).toEqual(expect.arrayContaining(["right-0", "w-[4px]"]))
-      expect(w.get(".overflow-y-auto").classes()).toContain("mr-[12px]")
+      expect(w.get(".overflow-y-auto").element.contains(handle.element)).toBe(false)
       expect(
         w
           .get(".overflow-y-auto")

@@ -5,15 +5,15 @@
       <span class="min-w-0 kt-text-body font-semibold flex-auto break-words">{{ spec.title || "" }}</span>
       <span v-if="spec.subtitle" class="kt-text-caption text-warm-500">{{ spec.subtitle }}</span>
     </div>
-    <div v-if="spec.body" class="kt-text-body py-2 px-1">
+    <div v-if="spec.body" class="kt-text-body py-2">
       <MarkdownRenderer :content="spec.body" :breaks="true" :origin="markdownOrigin" />
     </div>
-    <div v-if="(spec.fields || []).length" class="grid gap-x-3 gap-y-1 my-2 px-1" :style="{ gridTemplateColumns: anyInlineField ? 'repeat(2, minmax(0, 1fr))' : 'minmax(0, 1fr)' }">
+    <div v-if="(spec.fields || []).length" class="grid gap-x-3 gap-y-1 my-2" :style="{ gridTemplateColumns: anyInlineField ? 'repeat(2, minmax(0, 1fr))' : 'minmax(0, 1fr)' }">
       <div v-for="(f, i) in spec.fields" :key="i" class="min-w-0 kt-text-caption" :style="!f.inline ? { gridColumn: '1 / -1' } : {}">
         <span class="font-semibold text-warm-500">{{ f.label }}:</span> {{ f.value }}
       </div>
     </div>
-    <div v-if="spec.footer" class="kt-text-micro text-warm-400 mt-2 px-1 italic">{{ spec.footer }}</div>
+    <div v-if="spec.footer" class="kt-text-micro text-warm-400 mt-2 italic">{{ spec.footer }}</div>
     <div v-if="hasActions && !isResolved" class="flex gap-2 flex-wrap mt-2 items-center">
       <template v-for="entry in resolvedActions" :key="entry.action.id">
         <el-link v-if="entry.kind === 'link'" :href="entry.href" target="_blank" rel="noopener" type="primary" underline="hover" class="card-link">

@@ -2,7 +2,7 @@
   <SettingsRow :title="t(`computer.place.${place.id}`)" :hint="t(`computer.place.${place.id}.hint`)" :status="status" :tone="tone" :data-place="place.id">
     <el-popconfirm v-if="place.status === 'ready' && place.installs" :title="t(place.keeps === false ? 'computer.clear.confirm.open' : 'computer.clear.confirm')" width="280" @confirm="$emit('clear')">
       <template #reference>
-        <KButton size="sm" variant="ghost" :disabled="busy" data-action="clear">{{ t("computer.clear") }}</KButton>
+        <KButton size="sm" variant="ghost" class="tight:-ml-2 tight:[@media(pointer:coarse)]:!-ml-4" :disabled="busy" data-action="clear">{{ t("computer.clear") }}</KButton>
       </template>
     </el-popconfirm>
     <KButton v-if="place.status === 'can_set_up'" size="sm" variant="primary" :disabled="busy" data-action="set-up" @click="$emit('set-up')">{{ t("computer.setUp") }}</KButton>

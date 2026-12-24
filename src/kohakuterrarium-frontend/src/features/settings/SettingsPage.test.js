@@ -379,13 +379,10 @@ describe("SettingsPage model presets", () => {
         modelValue: "providers",
       },
     })
-    expect(layout.get("[data-settings-layout] > div").classes()).toContain(
-      "[scrollbar-gutter:stable]",
-    )
+    const gutter = () => layout.find('[class*="scrollbar-gutter:stable"]').exists()
+    expect(gutter()).toBe(true)
     await layout.setProps({ modelValue: "fill" })
-    expect(layout.get("[data-settings-layout] > div").classes()).not.toContain(
-      "[scrollbar-gutter:stable]",
-    )
+    expect(gutter()).toBe(false)
     layout.unmount()
     configAPI.getModels.mockResolvedValue([])
     settingsAPI.getBackends.mockResolvedValue({
