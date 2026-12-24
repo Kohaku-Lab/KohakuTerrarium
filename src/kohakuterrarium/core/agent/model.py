@@ -268,10 +268,8 @@ class AgentModelMixin:
         if subagent_manager is not None:
             subagent_manager.llm = new_llm
         if self.compact_manager:
-            self.compact_manager._llm = self._build_own_llm()
-            new_max = getattr(new_llm, "_profile_max_context", 0)
-            if new_max:
-                self.compact_manager.config.max_tokens = new_max
+            window = getattr(new_llm, "_profile_max_context", 0)
+            self.compact_manager.use_model(self._build_own_llm(), window)
             self._wire_overflow_rescue()
 
     def _announce_llm(self, identifier: str) -> None:

@@ -41,9 +41,11 @@ prompt 会超出模型的上下文预算。标准解法是进行压缩：
 
 流程如下：
 
-1. 每一轮结束后，compact manager 会检查
-  `prompt_tokens >= threshold * max_tokens`。
-2. 如果成立，就发出 `compact_start` 活动事件，并启动一个
+1. 每次回答之后和每一轮结束时，compact manager 会拿下一次请求的大小
+  与 `threshold * max_tokens` 比较。大小是供应商对上一次请求算出的数字，加上之后
+  新增内容的估计；历史被改动过时，就全部用估计。请求大过窗口，或供应商因为太长而
+  拒绝请求时，会先等压缩完成。
+2. 如果到了该压缩的大小，就发出 `compact_start` 活动事件，并启动一个
   背景 `asyncio.Task`。
 3. 这个任务会：
   - 对压缩区建立快照，
@@ -59,7 +61,7 @@ prompt 会超出模型的上下文预算。标准解法是进行压缩：
 5. 当摘要完成后，manager 会检查对话对象和先前取得的开头部分是否仍然一致，
    然后以**同步**方式把新摘要接在当前的即时区前面，不会等当前的轮次结束。
    开头部分若已改变，就放弃这次压缩，不会覆盖较新的历史。
-6. manager 发出 `compact_complete`，写出排队中的会话事件，并保存压缩后的
+6. manager 发出 `compact_complete`，并在之前排队的所有会话事件之后保存压缩后的
    checkpoint。这个事件报告的是内存中的结果，不保证保存已经完成。
 
 ## 维持不变的条件
@@ -80,6 +82,8 @@ prompt 会超出模型的上下文预算。标准解法是进行压缩：
 - **摘要模型读到什么**。 超过 500 个字符的工具结果会先缩短，
   只保留开头和结尾，并标明是哪个工具、哪个文件或命令。消息后面会说明对话仍在继续，并附上同一轮接下来的开头，
   这样已经回答的问题就不会被写成尚未回答。
+- **没有结果的压缩不会马上重来**。 下一次自动压缩会先等冷却时间，每多失败一次
+  就加倍，最长十分钟。`/compact` 和因为太长而被拒绝的请求不用等。
 - **可针对个别生物停用自动压缩**。`compact.enabled: false` 会关闭自动
   触发，但显式 `/compact` 命令仍可使用。
 
@@ -96,20 +100,20 @@ prompt 会超出模型的上下文预算。标准解法是进行压缩：
 
 ## 取消与终结事件
 
-设置了输出路由器时，每次派发的尝试都会发出 `compact_start`，接着恰好一个终结事件：`compact_complete` 或 `compact_skipped`。任务第一次运行之前就被取消时，仍会发出 `compact_skipped` 并释放该任务的 single-flight 租约。`compact_complete` 一旦发出，之后的取消或写入失败都不得再发出第二个终结事件，也不得把已应用的摘要改标为略过。任务在完成后的收尾期间仍算运行中。
+设置了输出路由器时，每次派发的尝试都会发出 `compact_start`，接着恰好一个终结事件：`compact_complete` 或 `compact_skipped`。任务第一次运行之前就被取消时，仍会发出 `compact_skipped`，下一次压缩可以开始。`compact_complete` 一旦发出，之后的取消或写入失败都不得再发出第二个终结事件，也不得把已应用的摘要改标为略过。任务在完成后的收尾期间仍算运行中。
 
-`CompactManager.cancel()` 取消它看到的那个任务并等待它结束。它的清理不能释放后继任务的租约。它不会回滚已应用的摘要，也不保证完成被中断的 checkpoint。
+`CompactManager.cancel()` 取消它看到的那个任务并等待它结束。它的清理不会影响后继任务。它不会回滚已应用的摘要，也不保证完成被中断的 checkpoint。
 
-`round` 字段是成功压缩的序号，不是每次尝试的唯一 ID：略过的尝试不会让计数增加，所以重试可能使用同一个号码。「恰好一个终结事件」的规则以每次派发的尝试计算。`too_short` 的事前检查可以只报告 `compact_skipped`，不派发新任务，也不发出 `compact_start`。
+`round` 字段是成功压缩的序号，不是每次尝试的唯一 ID：略过的尝试不会让计数增加，所以重试可能使用同一个号码。「恰好一个终结事件」的规则以每次派发的尝试计算。对话太短而无法压缩时，不派发任务，也不发出任何事件。KT 在压缩途中被强制结束时，日志里会有一个没有结尾的 `compact_start`；对话仍是压缩之前的样子，历史页面会写明 `compacting: false`。
 
 ## 代码中的位置
 
-- `src/kohakuterrarium/core/compact/manager.py`：带有
-  start/pending/done 状态机的 `CompactManager`。
+- `src/kohakuterrarium/core/compact/manager.py`：`CompactManager`，
+  决定何时压缩；旁边的 `round.py` 是一次压缩从开始到结束的过程。那里的 README 用表格列出整个过程。
 - `src/kohakuterrarium/core/agent/assembly.py`：`_init_compact_manager()` 会在
   `start()` 时把 manager 接到 Agent 上。
-- `src/kohakuterrarium/core/controller/controller.py`：每轮结束后的 hook，
-  会请 manager 评估是否需要压缩。
+- `src/kohakuterrarium/core/controller/controller.py`：记下供应商
+  对每次请求算出的大小。
 - `src/kohakuterrarium/builtins/user_commands/compact.py`：手动触发的
   `/compact`。
 

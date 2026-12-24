@@ -4,7 +4,8 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
-from kohakuterrarium.core.compact.manager import CompactConfig, CompactManager
+from kohakuterrarium.core.compact.config import CompactConfig, compact_config
+from kohakuterrarium.core.compact.manager import CompactManager
 from kohakuterrarium.core.loader import ModuleLoader
 from kohakuterrarium.llm.base import LLMProvider, fork_llm
 from kohakuterrarium.modules.plugin.base import PluginContext
@@ -79,28 +80,22 @@ async def load_and_wrap_plugins(
     await plugin_manager.load_all(ctx, strict=strict)
 
 
+# A sub-agent has fewer and longer turns than a creature.
+_COMPACT_DEFAULTS = {
+    "threshold": 0.75,
+    "keep_recent_turns": 4,
+    "cooldown_seconds": 20.0,
+}
+
+
 def build_compact_manager(
     config: SubAgentConfig, llm: LLMProvider
 ) -> CompactManager | None:
     """Create a CompactManager for sub-agents that opt into compaction."""
     if not config.compact:
         return None
-    data = config.compact
-    default_max = getattr(llm, "_profile_max_context", CompactConfig.max_tokens)
-    cm = CompactManager(
-        CompactConfig(
-            max_tokens=int(data.get("max_tokens") or default_max),
-            at_most=data.get("at_most"),
-            threshold=float(data.get("threshold", 0.75)),
-            target=float(data.get("target", CompactConfig.target)),
-            keep_recent_turns=int(data.get("keep_recent_turns", 4)),
-            enabled=bool(data.get("enabled", True)),
-            cooldown_seconds=float(
-                data.get("cooldown", data.get("cooldown_seconds", 20.0))
-            ),
-            compact_model=data.get("compact_model"),
-        )
-    )
+    window = getattr(llm, "_profile_max_context", CompactConfig.max_tokens)
+    cm = CompactManager(compact_config(config.compact, window, **_COMPACT_DEFAULTS))
     # Beside the turns of the sub-agent, which reads the usage of its own provider.
     cm._llm = fork_llm(llm)
     cm._agent_name = config.name

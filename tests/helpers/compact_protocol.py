@@ -81,8 +81,7 @@ def generation(number: int) -> str:
 class _Attempt:
     def __init__(self, number):
         self.number = number
-        self.task = self.lease = None
-        self.body_entered = False
+        self.task = None
         self.entered, self.summary_release = asyncio.Event(), asyncio.Event()
         self.flushing, self.flush_release = asyncio.Event(), asyncio.Event()
         self.provider = ScriptedLLM([generation(number)])
@@ -136,17 +135,11 @@ class _CompactRuntime:
         )
         original_notify = self.agent.output_router.notify_activity
         original_run = self.agent.session_store.run
-        original_compact = manager._run_compact
 
         def notify(kind, message, metadata=None):
             if kind in _KINDS:
                 self.events.append((kind, metadata["round"]))
             return original_notify(kind, message, metadata=metadata)
-
-        async def run_compact(*args):
-            attempt = next(a for a in self.attempts if a.task is asyncio.current_task())
-            attempt.body_entered = True
-            await original_compact(*args)
 
         async def store_run(function, *args, **kwargs):
             attempt = next(
@@ -158,7 +151,6 @@ class _CompactRuntime:
             return await original_run(function, *args, **kwargs)
 
         patch.setattr(self.agent.output_router, "notify_activity", notify)
-        patch.setattr(manager, "_run_compact", run_compact)
         patch.setattr(self.agent.session_store, "run", store_run)
 
     def start(self):
@@ -167,26 +159,17 @@ class _CompactRuntime:
         assert (
             self.manager.trigger_compact()
         ), "next attempt must be admitted after settlement"
-        attempt.task, attempt.lease = (
-            self.manager._compact_task,
-            self.manager._active_lease,
-        )
-        assert attempt.lease is not None
-        if len(self.attempts) == 2:
-            assert attempt.lease.token > self.attempts[0].lease.token
+        attempt.task = self.manager._round.task
         return attempt
 
     def assert_owner(self, attempt):
         manager = self.manager
-        assert manager._compact_task is attempt.task, "active task ownership"
-        assert manager._active_lease is attempt.lease, "active lease ownership"
+        assert manager._round.task is attempt.task, "active task ownership"
         assert manager.is_compacting, "active single-flight ownership"
 
     def assert_handoff(self, old, successor):
         assert old.task.done(), "successor requires old execution settlement"
-        assert (
-            not successor.body_entered
-        ), "default-loop handoff must precede successor entry"
+        assert not successor.calls, "handoff must precede the successor's request"
         self.assert_owner(successor)
 
     async def cancel(self, *, pair, handoff):
@@ -245,20 +228,14 @@ class _CompactRuntime:
         assert manager._compact_count == state.completed, "successful-compaction count"
         assert manager.is_compacting == state.active, "single-flight lifetime"
         assert len(self.attempts) == len(state.attempts)
-        for index, (attempt, phase) in enumerate(zip(self.attempts, state.attempts)):
+        for attempt, phase in zip(self.attempts, state.attempts):
             entered = phase not in {"created", "skipped_unentered"}
-            assert attempt.body_entered == entered, "coroutine entry count"
             assert attempt.calls == int(entered), "summary request count"
             assert attempt.task.done() == (phase not in _ACTIVE), "execution settlement"
-            if index < len(self.attempts) - 1:
-                assert (
-                    attempt.lease is not manager._active_lease
-                ), "retired lease revived"
         if state.active:
             self.assert_owner(self.attempts[-1])
             snapshot = (
-                manager._compact_task,
-                manager._active_lease,
+                manager._round,
                 deepcopy(self.events),
                 deepcopy(self.agent.controller.conversation.to_messages()),
             )
@@ -266,14 +243,12 @@ class _CompactRuntime:
                 not manager.trigger_compact()
             ), "busy trigger must not admit a third flight"
             assert snapshot == (
-                manager._compact_task,
-                manager._active_lease,
+                manager._round,
                 self.events,
                 self.agent.controller.conversation.to_messages(),
             ), "busy trigger changed the active attempt"
         else:
-            assert manager._compact_task is None, "settled task reference"
-            assert manager._active_lease is None, "settled lease reference"
+            assert manager._round is None, "settled reference"
         completed = [
             i + 1 for i, phase in enumerate(state.attempts) if phase in _COMPLETE
         ]

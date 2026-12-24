@@ -31,9 +31,5 @@ class AutoCompactPlugin(BasePlugin):
         usage: dict,
         **kwargs: Any,
     ) -> None:
-        if self._manager is None or not isinstance(usage, dict):
-            return None
-        prompt_tokens = int(usage.get("prompt_tokens") or 0)
-        if self._manager.should_compact(prompt_tokens):
-            self._manager.trigger_compact()
-        return None
+        if self._manager is not None:
+            self._manager.compact_if_due()

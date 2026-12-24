@@ -181,7 +181,7 @@ false）、`success` 與 `error`。被取消的呼叫不會通知。有外部新
 | `on_interrupt` | `async on_interrupt() -> None` | 使用者中斷 agent。 |
 | `on_session_attach` | `async on_session_attach() -> None` | 事件迴圈執行期間接上 session store（引擎可能在 `start()` 之後才接上）。 |
 | `on_task_promoted` | `async on_task_promoted(job_id: str, tool_name: str) -> None` | 直接執行的任務轉為背景。 |
-| `on_compact_start` | `async on_compact_start(context_length: int) -> bool \| None` | 壓縮之前。回傳 `False` 會否決這一次壓縮。 |
+| `on_compact_start` | `async on_compact_start(context_length: int) -> bool \| None` | 壓縮之前；子代理自己的外掛也會收到子代理的壓縮。回傳 `False` 會否決這一次壓縮。 |
 | `on_compact_end` | `async on_compact_end(summary: str, messages_removed: int) -> None` | 壓縮完成之後。 |
 
 ---
