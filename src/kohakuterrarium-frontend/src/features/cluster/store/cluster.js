@@ -43,10 +43,10 @@
 import { defineStore } from "pinia"
 import { computed, ref, watch } from "vue"
 
-import { createVisibilityInterval } from "@/platform/time/useVisibilityInterval"
 import { getRuntimeScope } from "@/platform/scope/runtimeScope"
 import { nodesAPI } from "@/platform/api/api"
 import { watchKind } from "@/platform/ws/serverChanges/feed"
+import { createChangePoller } from "@/platform/ws/serverChanges/poller"
 
 const POLL_INTERVAL_MS = 15_000
 const HOST_SITE_ID = "_host"
@@ -224,6 +224,7 @@ export const useClusterStore = defineStore("cluster", () => {
     lastHydratedAt.value = Date.now()
   }
 
+  /** Read the machines; resolves to `false` when the server gave no answer. */
   async function hydrate() {
     error.value = ""
     let known = null
@@ -244,7 +245,7 @@ export const useClusterStore = defineStore("cluster", () => {
       // in place so a transient hiccup doesn't flap the UI.
       error.value = e?.message || String(e)
       lastHydratedAt.value = Date.now()
-      return
+      return false
     }
     sites.value = (resp?.nodes || []).map((n) => ({
       nodeId: n.node_id,
@@ -266,7 +267,7 @@ export const useClusterStore = defineStore("cluster", () => {
       changed: refreshAway,
       down: () => {},
     })
-    interval = createVisibilityInterval(hydrate, POLL_INTERVAL_MS)
+    interval = createChangePoller("nodes", hydrate, POLL_INTERVAL_MS)
     interval.start()
   }
 

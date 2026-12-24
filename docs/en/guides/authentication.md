@@ -24,7 +24,7 @@ single-user open-host behaviour.
 | Set or replace the admin token | **Admin** → **Security** | `kt admin set-admin-token` |
 | Switch accounts on or off | **Settings** → **Account** | `multi_user` in `config.toml`, `KT_AUTH_MULTI_USER` |
 | Add an account, choose what it may do | **Admin** → **Users** | `kt admin users add`, `trust`, `limit` |
-| Set a new password for somebody who forgot theirs | | `kt admin users reset-password` |
+| Set a new password for somebody who forgot theirs | **Admin** → **Users** → **New password** | `kt admin users reset-password` |
 | Let people make their own account | **Admin** → **Invitations** | `kt admin invitations create` |
 | Connect the app to another server | The server name in the sidebar → **Add a server** | |
 
@@ -370,7 +370,8 @@ when creating it, or in the invitation, and can change it later in the account l
 |---|---|---|
 | Folders | all of them | its own work folder, its own Studio project and the folders you name |
 | Commands, terminal, code of its own | yes | no |
-| Server logs, environment variables | yes | no |
+| The log of the own creatures, environment variables | yes | no |
+| The log of the server, which tells what everybody does | administrators only | no |
 | [Computer use](computer-use.md#accounts), the [shared browser](browser.md#multi-user-hosts) and its logins | administrators only | no |
 
 A trusted account can in effect read everything on the host, because its creatures
@@ -476,6 +477,17 @@ kt admin users add operator --role admin --home-dir /srv/kt
 ```
 
 A server without an administrator prints the complete command in its console.
+
+## When somebody forgets the password or leaves
+
+An administrator gives a **New password** under **Admin** → **Users**. The browsers of that person
+have to log in again; their creatures go on, and API tokens stay. They change it under **Settings** →
+**Account**.
+
+An account that is switched off stops at once, creatures and Gems with it, and comes back whole. A
+deleted one does not come back, but its sessions and files stay in ``users/<user_id>/``, closed to
+everybody but administrators. **Settings** → **Files** shows administrators what every person uses on
+the disk, with the folders of deleted accounts; delete such a folder yourself when nobody needs it.
 
 ## Migrating an existing single-user host to multi-user
 

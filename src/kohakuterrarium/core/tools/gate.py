@@ -4,6 +4,7 @@ Native schemas and every prompt section that names tools read the catalog
 through :func:`visible_catalog`, so a tool hidden here is hidden everywhere.
 """
 
+from collections.abc import Iterable
 from typing import Any
 
 from kohakuterrarium.modules.plugin.base import ToolVisibility
@@ -75,13 +76,40 @@ def enabled_visibility(registry: Any) -> ToolVisibility | None:
     return ToolVisibility(allowed_tools=frozenset(enabled))
 
 
+def aside_visibility(registry: Any) -> ToolVisibility | None:
+    """Restriction hiding what a small context has no room for; None when all fits."""
+    aside = getattr(registry, "tools_aside", None)
+    if not isinstance(aside, frozenset) or not aside:
+        return None
+    subagents = frozenset(registry.list_subagents())
+    return ToolVisibility(
+        allowed_subagents=subagents - aside if subagents & aside else None,
+        hidden_tools=aside - subagents,
+    )
+
+
+def all_put_aside(agent: Any, names: Iterable[str]) -> bool:
+    """Whether ``agent`` has tools of these ``names`` and room for none of them."""
+    registry = getattr(agent, "registry", None)
+    aside = getattr(registry, "tools_aside", None)
+    if not isinstance(aside, frozenset) or not aside:
+        return False
+    there = [name for name in names if registry.get_tool(name) is not None]
+    return bool(there) and aside.issuperset(there)
+
+
 def visible_catalog(
     registry: Any,
     plugins: Any = None,
     router: Any = None,
     context: Any = None,
+    *,
+    aside: bool = False,
 ) -> ToolVisibility | None:
-    """Intersect plugin tool visibility, renderer availability and turned-off tools."""
+    """Intersect plugin tool visibility, renderer availability and turned-off tools.
+
+    ``aside`` keeps the tools that were put aside, which the model may call as well.
+    """
     visibility = None
     collect = getattr(plugins, "collect_tool_visibility", None)
     if callable(collect):
@@ -89,6 +117,7 @@ def visible_catalog(
     for restriction in (
         renderer_visibility(registry, router_renderers(router)),
         enabled_visibility(registry),
+        None if aside else aside_visibility(registry),
     ):
         if restriction is not None:
             visibility = merge_visibility(visibility, restriction)

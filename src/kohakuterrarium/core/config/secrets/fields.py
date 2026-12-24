@@ -8,10 +8,11 @@
 
 import re
 from collections.abc import Callable
+from functools import lru_cache
 from typing import Any
 
 from kohakuterrarium.utils.env_interp import ENV_VAR_PATTERN
-from kohakuterrarium.utils.secrets import hide_logins, mask_secrets
+from kohakuterrarium.utils.secrets import hide_logins, mask_keys
 
 # Where a value lies: the keys on the way, and the ``name`` of a list entry or its number.
 Place = tuple[str, ...]
@@ -39,11 +40,13 @@ _OPEN_HEADERS = frozenset({"accept", "content-type", "user-agent"})
 _TEXTS = frozenset(
     "description extra_prompt framework_hint_overrides notes prompt system_prompt".split()
 )
+_SHORTEST = 8
 _SWITCH = re.compile(r"true|false|yes|no|on|off|none|null|[\d.,:]*", re.IGNORECASE)
 _SCHEME = re.compile(r"\s*(?:basic|bearer|token)?\s*", re.IGNORECASE)
 _OPTION = re.compile(r"(-{0,2}[A-Za-z][\w.-]*)=(.+)", re.DOTALL)
 
 
+@lru_cache(maxsize=4096)
 def names_secret(name: str) -> bool:
     """Whether the value under ``name`` is a secret: ``api_key``, not ``api_key_env``."""
     words = [word.lower() for word in _WORDS.findall(name)]
@@ -125,7 +128,10 @@ def _without_secret(text: str, secret: bool) -> str | None:
     """``text`` as it may be shown, None when there is nothing secret in it."""
     if secret:
         return None if is_open(text) else ""
-    shown = mask_secrets(hide_logins(text))[0]
+    # The shortest key of a known shape and the shortest login are longer.
+    if len(text) < _SHORTEST:
+        return None
+    shown = mask_keys(hide_logins(text) if "://" in text or "=" in text else text)
     return None if shown == text else shown
 
 

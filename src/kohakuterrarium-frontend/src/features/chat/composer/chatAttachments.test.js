@@ -23,19 +23,14 @@ function file(name, type, content) {
 }
 
 describe("public chat attachment helpers", () => {
-  it("converts UTF-8 text and binary files", async () => {
-    expect(await genericFileToPart(file("readme.md", "", "héllo"))).toMatchObject({
-      file: {
-        content: "héllo",
-        data_base64: null,
-        encoding: "utf-8",
-        mime: "application/octet-stream",
-      },
+  it("gives the bytes of a file as they are, whatever it is", async () => {
+    const big5 = new Uint8Array([0xa4, 0xa4, 0xa4, 0xe5])
+    expect(await genericFileToPart(file("notes.txt", "text/plain", big5))).toMatchObject({
+      file: { data_base64: "pKSk5Q==", encoding: "base64", mime: "text/plain" },
     })
-    expect(
-      await genericFileToPart(file("data.bin", "application/octet-stream", "abc")),
-    ).toMatchObject({
-      file: { content: null, data_base64: "YWJj", encoding: "base64" },
+    expect((await genericFileToPart(file("readme.md", "", "abc"))).file).toMatchObject({
+      data_base64: "YWJj",
+      mime: "application/octet-stream",
     })
   })
 
@@ -124,7 +119,7 @@ describe("order-preserving inline editor helpers", () => {
     expect(edited[0].meta.source_name).toBe("replaced.png")
     expect(edited[0].image_url.url).toMatch(/^data:image\/png;base64,/)
     expect(edited[4].file).toMatchObject({ name: "note.txt", path: "/workspace/other.txt" })
-    expect(edited[5].file).toMatchObject({ name: "extra.txt", content: "TAIL" })
+    expect(edited[5].file).toMatchObject({ name: "extra.txt", data_base64: btoa("TAIL") })
     expect(original[2].file.path).toBe("/workspace/note.txt")
   })
 
@@ -199,7 +194,7 @@ describe("numeric file placeholder edit association", () => {
       }),
     )
     expect(edited[0].text).toBe("see [[file:1]]")
-    expect(edited[2].file.content).toBe("FILE-B2")
+    expect(edited[2].file.data_base64).toBe(btoa("FILE-B2"))
     expect(edited[1].file.content).toBe("FILE-A")
     expect(edited[3].file.content).toBe("FILE-C")
   })
@@ -306,17 +301,34 @@ describe("files a message does not carry itself", () => {
       ],
       { saveFile },
     )
-    expect(parts.map((p) => p.file.path)).toEqual([null, "/work/attachments/b.bin", null])
+    expect(parts.map((p) => p.file.path)).toEqual([undefined, "/work/attachments/b.bin", undefined])
     expect(parts[1]).toEqual({
       type: "file",
-      file: { name: "b.bin", mime: "application/zip", path: "/work/attachments/b.bin" },
+      file: {
+        name: "b.bin",
+        mime: "application/zip",
+        path: "/work/attachments/b.bin",
+        size: 6 * MB,
+      },
     })
     expect(saveFile).toHaveBeenCalledTimes(1)
   })
 
-  it("carries everything where nothing can be saved", async () => {
-    const [part] = await buildMessageParts("", [sized("a.txt", "text/plain", 600 * MB)])
-    expect(part.file.content).toBe("x")
+  it("says so where nothing can be saved, and does not send half", async () => {
+    const table = sized("table.csv", "text/csv", 200 * MB)
+    await expect(buildMessageParts("", [table])).rejects.toMatchObject({
+      code: "no-room",
+      name: "table.csv",
+    })
+  })
+
+  it("shows a picture of any kind the browser can draw, and gives an SVG as its text", async () => {
+    fitPicture.mockResolvedValueOnce(file("photo.jpg", "image/jpeg", "drawn"))
+    const parts = await buildMessageParts("", [
+      sized("photo.heic", "image/heic", 1),
+      sized("logo.svg", "image/svg+xml", 1),
+    ])
+    expect(parts.map((p) => p.type)).toEqual(["image_url", "file"])
   })
 
   it("makes a large image smaller, and takes it as a file when that fails", async () => {
@@ -331,7 +343,7 @@ describe("files a message does not carry itself", () => {
     fitPicture.mockImplementation(async (f) => f)
     const parts = await buildMessageParts("", [big, huge], { saveFile })
     expect(parts.map((p) => [p.type, p.file.path])).toEqual([
-      ["file", null],
+      ["file", undefined],
       ["file", "/work/attachments/huge.jpg"],
     ])
   })

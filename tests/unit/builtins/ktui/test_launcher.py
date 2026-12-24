@@ -152,6 +152,49 @@ async def test_what_can_be_started_stands_under_a_name_that_says_so(monkeypatch)
     task = asyncio.create_task(mod.launch("http://127.0.0.1:1", app))
     await wait_until(lambda: "swe" in "\n".join(app.screen()))
     shown = "\n".join(app.screen())
-    assert shown.count("start something new") == 1 and "kt-biome · " in shown
+    groups = [row for row in shown.splitlines() if "│ start something new" in row]
+    assert len(groups) == 1 and "kt-biome · " in shown
     app.inject({"key": "esc"})
     assert await asyncio.wait_for(task, 5) is None
+
+
+@pytest.fixture
+async def choose(monkeypatch, tmp_path):
+    """Opens the launcher on the sessions of ``tmp_path``; returns what the keys chose."""
+    monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path))
+    monkeypatch.setattr(mod, "_runnable_items", list)
+
+    async def run(*steps):
+        app = App(backend="test", size=(100, 24), interrupt="event")
+        task = asyncio.create_task(mod.launch("http://127.0.0.1:1", app))
+        await wait_until(lambda: app.running, what="the launcher")
+        try:
+            for shown, *keys in steps:
+                await wait_until(
+                    lambda text=shown: text in "\n".join(app.screen()), what=shown
+                )
+                app.inject(*({"key": key} for key in keys))
+            return await asyncio.wait_for(task, 10)
+        finally:
+            app.stop()
+
+    return run
+
+
+async def test_enter_goes_on_with_a_session_and_right_shows_what_else(choose, tmp_path):
+    path = _saved(tmp_path, "cat")
+    assert await choose(("hello", "enter")) == ("resume", str(path))
+    answer = await choose(
+        ("hello", "right"), ("delete", "esc"), ("type to search", "ctrl+c")
+    )
+    assert answer is None, "ctrl+c leaves as esc does"
+    assert path.exists()
+
+
+async def test_one_that_is_open_elsewhere_says_so_and_the_list_stays(choose, tmp_path):
+    store = SessionStore(str(_saved(tmp_path, "cat")), writer_lock=True)
+    try:
+        said = ("open in another window", "esc")
+        assert await choose(("hello", "enter"), said) is None
+    finally:
+        store.close()

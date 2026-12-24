@@ -2,7 +2,8 @@
 
 The page names the kinds it shows; the server reads them on a fixed beat with
 the functions below the HTTP routes, for the same user, and sends the kinds
-whose answer differs. It carries no content: the page asks the normal route.
+whose answer differs. It carries no content, only a stamp of each: the page asks the
+normal route, and after a gap only for the kinds that have another stamp than before.
 Kinds are read side by side; a slow one holds up neither the others nor ``alive``.
 The lists of running sessions are also read when a session of the user began, ended or
 changed members; one session and the open conversations also when an engine tells of
@@ -11,9 +12,11 @@ a turn: that it began, asks the user, goes on or ended.
 Wire format:
 
     client: {"watch": ["open_sessions", "session:<id>", ...]}   replaces the set
-    server: {"type": "watching", "kinds": [...]}   changes of these are seen from here on;
-                                                   sent again when a slow kind joins
-    server: {"type": "changed",  "kinds": [...]}   at most once per beat, and at news of sessions
+    server: {"type": "watching", "kinds": [...], "stamps": {kind: "..."}}
+                                       changes of these are seen from here on;
+                                       sent again when a slow kind joins
+    server: {"type": "changed", "kinds": [...], "stamps": {kind: "..."}}
+                                       at most once per beat, and at news of sessions
     server: {"type": "alive"}                      after ALIVE_SECONDS of silence
 """
 
@@ -33,8 +36,10 @@ from kohakuterrarium.api._io_executor import run_in_io_executor
 from kohakuterrarium.api.auth import User, get_optional_user
 from kohakuterrarium.api.auth.ws_auth import accept_with_auth_echo
 from kohakuterrarium.api.deps import get_node, get_service
-from kohakuterrarium.api.routes.gems import get_gems, list_gems
+from kohakuterrarium.api.errors import kt_error_status
+from kohakuterrarium.api.routes.gems import get_gems
 from kohakuterrarium.api.routes.metrics import read_metrics
+from kohakuterrarium.api.routes.nodes import node_rows, nodes_service
 from kohakuterrarium.api.routes.own_node import node_state
 from kohakuterrarium.api.routes.persistence.open_sessions import refreshed_open_list
 from kohakuterrarium.api.routes.persistence.projects import project_rows
@@ -44,8 +49,9 @@ from kohakuterrarium.api.routes.sessions_v2.active import (
     active_session_rows,
 )
 from kohakuterrarium.api.routes.sessions_v2.drives import drive_principal, drive_rows
-from kohakuterrarium.api.routes.symbionts import get_symbionts, list_symbionts
+from kohakuterrarium.api.routes.symbionts import get_symbionts, symbiont_rows
 from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
+from kohakuterrarium.errors import KTError
 from kohakuterrarium.packages.walk import packages_fingerprint
 from kohakuterrarium.studio.identity.changed import settings_stamp
 from kohakuterrarium.studio.identity.ui_prefs import load_prefs, set_everywhere
@@ -72,6 +78,11 @@ MAX_KINDS = 64
 _MAX_KIND_LENGTH = 512
 # Among what the client sends: the node process has news.
 _NEWS = object()
+# What only counts up says nothing about another run of the server.
+_THIS_RUN = uuid.uuid4().hex
+# So much of a page of a manager is watched, as it asks for.
+_DIARY = 40
+_LINES = 50
 
 
 @dataclass(frozen=True)
@@ -139,7 +150,45 @@ async def _node(caller: Caller, _: str) -> Any:
 
 async def _remote_access(caller: Caller, _: str) -> Any:
     """Counts what the switch for other devices shows."""
-    return caller.websocket.app.state.remote_access.version
+    return _THIS_RUN, caller.websocket.app.state.remote_access.version
+
+
+async def _nodes(caller: Caller, _: str) -> Any:
+    return await node_rows(nodes_service(caller.websocket, caller.service()))
+
+
+async def _gems(caller: Caller, _: str) -> Any:
+    return await (await get_gems(caller.websocket, caller.user)).ask("list")
+
+
+async def _gem(caller: Caller, gem_id: str) -> Any:
+    """What the page of one Gem shows."""
+    gems = await get_gems(caller.websocket, caller.user)
+    return [
+        await gems.ask("show", gem_id=gem_id),
+        await gems.ask("diary", gem_id=gem_id, limit=_DIARY, before=None),
+        await gems.ask("work", gem_id=gem_id),
+        await gems.ask("results", gem_id=gem_id, limit=_LINES),
+    ]
+
+
+async def _symbionts(caller: Caller, _: str) -> Any:
+    rows = await symbiont_rows(caller.websocket, caller.user)
+    for row in rows["symbionts"]:
+        # Told in minutes; one that listens is heard of all the time.
+        row["last_seen"] //= 60
+    return rows
+
+
+async def _symbiont(caller: Caller, symbiont_id: str) -> Any:
+    """What the page of one Symbiont shows besides its row."""
+    symbionts = await get_symbionts(caller.websocket, caller.user)
+    return [
+        await symbionts.ask(
+            "timeline", symbiont_id=symbiont_id, limit=_LINES, before=None
+        ),
+        await symbionts.ask("work", symbiont_id=symbiont_id),
+    ]
 
 
 async def _joining(caller: Caller, _: str) -> Any:
@@ -164,15 +213,6 @@ async def _returns(caller: Caller, _: str) -> Any:
     return failed_on_workers(caller.service())
 
 
-async def _gems(caller: Caller, _: str) -> Any:
-    return await list_gems(await get_gems(caller.websocket, caller.user))
-
-
-async def _symbionts(caller: Caller, _: str) -> Any:
-    theirs = await get_symbionts(caller.websocket, caller.user)
-    return await list_symbionts(caller.websocket, theirs, caller.user)
-
-
 async def _pearl(caller: Caller, address: str) -> Any:
     names = [unquote(part) for part in address.split("/")]
     if len(names) != 3:
@@ -183,7 +223,7 @@ async def _pearl(caller: Caller, address: str) -> Any:
 
 @dataclass(frozen=True)
 class Kind:
-    """How to read one kind of list, every how many beats, and whether it names a session.
+    """How to read one kind of list, every how many beats, and whether it names one thing.
 
     With ``news`` it is also read when a session began, ended or changed members,
     with ``turns`` when a turn of any session began, asks, goes on or ended.
@@ -191,7 +231,7 @@ class Kind:
 
     read: Callable[[Caller, str], Awaitable[Any]]
     beats: int = 1
-    of_session: bool = False
+    of_one: bool = False
     news: bool = False
     turns: bool = False
 
@@ -200,12 +240,17 @@ KINDS: dict[str, Kind] = {
     "runtime_graph": Kind(_runtime_graph, news=True),
     "active_sessions": Kind(_active_sessions, news=True),
     "open_sessions": Kind(_open_sessions, news=True, turns=True),
-    "session": Kind(_session, of_session=True, news=True, turns=True),
+    "session": Kind(_session, of_one=True, news=True, turns=True),
     # ``pearl:<session>/<creature>/<pearl>``, each part encoded like in a URL.
-    "pearl": Kind(_pearl, of_session=True, news=True, turns=True),
-    "drives": Kind(_drives, beats=2, of_session=True),
+    "pearl": Kind(_pearl, of_one=True, news=True, turns=True),
+    "drives": Kind(_drives, beats=2, of_one=True),
     "metrics": Kind(_metrics, beats=2),
     "projects": Kind(_projects, beats=7),
+    "nodes": Kind(_nodes, beats=4),
+    "gems": Kind(_gems, beats=2, news=True, turns=True),
+    "gem": Kind(_gem, of_one=True, turns=True),
+    "symbionts": Kind(_symbionts, beats=2),
+    "symbiont": Kind(_symbiont, of_one=True),
     "remote_access": Kind(_remote_access),
     "joining": Kind(_joining),
     "node": Kind(_node, news=True),
@@ -213,19 +258,17 @@ KINDS: dict[str, Kind] = {
     "prefs": Kind(_prefs),
     "settings": Kind(_settings),
     "packages": Kind(_packages),
-    "gems": Kind(_gems, beats=2),
-    "symbionts": Kind(_symbionts, beats=2),
 }
 
 
 def _split(name: str) -> tuple[Kind, str] | None:
-    """The kind and session id ``name`` stands for, or None when it names neither."""
-    base, colon, session_id = name.partition(":")
+    """The kind and the id ``name`` stands for, or None when it names neither."""
+    base, colon, one = name.partition(":")
     kind = KINDS.get(base)
     if kind is None:
         return None
-    valid = bool(session_id) if kind.of_session else not colon
-    return (kind, session_id) if valid else None
+    valid = bool(one) if kind.of_one else not colon
+    return (kind, one) if valid else None
 
 
 def _wanted(message: Any) -> list[str]:
@@ -243,7 +286,7 @@ def _wanted(message: Any) -> list[str]:
 
 def _digest(value: Any) -> str:
     text = json.dumps(value, sort_keys=True, default=str)
-    return hashlib.blake2b(text.encode("utf-8", "replace"), digest_size=16).hexdigest()
+    return hashlib.blake2b(text.encode("utf-8", "replace"), digest_size=8).hexdigest()
 
 
 async def _fingerprint(caller: Caller, name: str, look: Look) -> str:
@@ -252,14 +295,16 @@ async def _fingerprint(caller: Caller, name: str, look: Look) -> str:
     A list that cannot be read never equals its last reading, so the page goes
     back to asking the route on every beat.
     """
-    kind, session_id = _split(name)
+    kind, one = _split(name)
     try:
         with one_look(look):
-            content = await kind.read(caller, session_id)
+            content = await kind.read(caller, one)
         return await run_in_io_executor(_digest, content)
     except HTTPException as exc:
         return f"status:{exc.status_code}"
     except Exception as exc:
+        if isinstance(exc, KTError) and kt_error_status(exc) < 500:
+            return f"status:{kt_error_status(exc)}"
         logger.debug("Change check failed", kind=name, error=str(exc))
         return f"unread:{uuid.uuid4().hex}"
 
@@ -288,6 +333,10 @@ class Watch:
     def kinds(self) -> list[str]:
         """The kinds whose changes are seen now."""
         return [name for name in self._names if name in self._seen]
+
+    def told(self, kinds: list[str]) -> dict[str, Any]:
+        """``kinds`` with their stamps, for a message."""
+        return {"kinds": kinds, "stamps": {name: self._seen[name] for name in kinds}}
 
     def choose(self, names: list[str]) -> None:
         """Watch exactly ``names``; a kind that stays keeps its last reading."""
@@ -440,9 +489,9 @@ async def _run(
             _, changed = await watch.settle()
             joined = True
         if joined:
-            await send("watching", kinds=watch.kinds)
+            await send("watching", **watch.told(watch.kinds))
         if changed:
-            await send("changed", kinds=changed)
+            await send("changed", **watch.told(changed))
         if loop.time() - last_sent >= ALIVE_SECONDS:
             await send("alive")
 

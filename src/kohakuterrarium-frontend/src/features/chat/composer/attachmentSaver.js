@@ -13,7 +13,13 @@ export function attachmentSaver(chat, tab) {
   return async (file) => {
     const known = saved.get(file)
     if (known?.owner === owner) return known.path
-    const { path } = await filesAPI.saveAttachment({ session, creature: tab }, file)
+    let path
+    try {
+      ;({ path } = await filesAPI.saveAttachment({ session, creature: tab }, file))
+    } catch (error) {
+      if (error.response) throw error
+      throw Object.assign(new Error("not saved"), { code: "not-saved", name: file.name })
+    }
     saved.set(file, { owner, path })
     return path
   }

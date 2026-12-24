@@ -36,6 +36,8 @@ from kohakuterrarium.session.store.lifecycle.lock import (
 )
 from kohakuterrarium.session.store.lifecycle.version import SessionFormatError
 
+from tests.helpers.session_formats import store_whole
+
 from .former_index import write_former_index
 
 
@@ -121,6 +123,29 @@ def test_cli_rebuilds_all_agents_preserves_history_and_preferences(tmp_path, cap
             assert store.events[hit.source_ref]["content"] == marker
             assert hit.source_fingerprint
         assert not index.search("SOURCE_ALICE_MEMORY", mode="fts", agent="empty")
+
+
+@pytest.mark.parametrize("version", [2, 3])
+def test_a_session_of_an_older_format_goes_on_in_a_new_file(tmp_path, capsys, version):
+    path = tmp_path / "old.kohakutr"
+    seed(path)
+    said = "SOURCE_ALICE_MEMORY"
+    write_former_index(path, {"alice": [said]}, vectors={said: [1, 0, 0]})
+    store_whole(path, version=version)
+    before = digest(path)
+    assert rebuild_index_cli(str(path), dry_run=True) == 0
+    with pytest.raises(RebuildRefused, match="Existing vectors"):
+        rebuild_history_index(path)
+    # Nothing is converted before the choice.
+    assert not list(tmp_path.glob("*-v*"))
+    capsys.readouterr()
+    assert rebuild_index_cli(str(path), vectors="drop") == 0
+    new = Path(f"{path}-v{FORMAT_VERSION}")
+    assert str(new) in capsys.readouterr().out
+    assert digest(path) == before and not backups(path)
+    with opened_index(new) as (_, index):
+        assert index.search(said, mode="fts")[0].content == said
+    assert not inspect_index(new).vectors_present
 
 
 def test_vector_choice_dry_run_and_drop_all_dimensions(tmp_path, capsys, monkeypatch):
