@@ -15,12 +15,12 @@
             <span class="chip-warm !kt-text-caption shrink-0">{{ kindLabel(m.kind) }}</span>
             <span v-if="m.editable" class="chip-iolite !kt-text-caption shrink-0">{{ t("extensions.editable") }}</span>
             <span class="flex-1 tight:hidden" />
-            <span class="kt-text-caption font-mono text-warm-400 shrink-0 tight:shrink tight:break-all"
+            <span class="kt-text-caption font-mono text-warm-400 min-w-0 shrink-[4] truncate tight:shrink tight:break-all tight:whitespace-normal"
               >{{ m.package }}<template v-if="m.package_version">@{{ m.package_version }}</template></span
             >
           </div>
           <div v-if="m.description || m.module" class="flex items-center gap-2 tight:flex-col tight:items-start tight:gap-0 min-w-0 kt-text-caption text-warm-500">
-            <span v-if="m.description" class="truncate tight:line-clamp-2 tight:whitespace-normal">{{ m.description }}</span>
+            <span v-if="m.description" class="truncate tight:line-clamp-2 tight:whitespace-normal tight:[overflow-wrap:anywhere]">{{ m.description }}</span>
             <span v-if="m.module" class="font-mono text-warm-400 truncate shrink-0 max-w-[45%] tight:max-w-full" :title="m.module">{{ m.module }}</span>
           </div>
         </div>

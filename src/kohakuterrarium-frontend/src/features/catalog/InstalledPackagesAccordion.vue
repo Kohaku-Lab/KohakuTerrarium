@@ -58,10 +58,7 @@
           {{ pkg.description }}
         </p>
 
-        <div class="kt-text-caption font-mono text-warm-500 truncate" :title="pkg.path">
-          <span class="i-carbon-folder kt-text-body mr-0.5" />
-          {{ pkg.path }}
-        </div>
+        <div class="flex items-center gap-1 kt-text-caption font-mono text-warm-500"><span class="i-carbon-folder kt-text-body shrink-0" /><PathText :path="pkg.path" /></div>
 
         <div v-for="slot in nonEmptySlots(pkg)" :key="slot.key" class="flex flex-col gap-1">
           <div class="flex items-center gap-1.5 kt-text-micro uppercase tracking-wider text-warm-500">
@@ -70,7 +67,7 @@
             <span class="text-warm-400 dark:text-warm-500 normal-case tracking-normal">({{ slot.items.length }})</span>
           </div>
           <ul class="flex flex-col gap-0.5 pl-5">
-            <li v-for="(item, i) in slot.items" :key="`${slot.key}:${itemName(item) || i}`" class="kt-text-body text-warm-700 dark:text-warm-300">
+            <li v-for="(item, i) in slot.items" :key="`${slot.key}:${itemName(item) || i}`" class="kt-text-body text-warm-700 dark:text-warm-300 [overflow-wrap:anywhere]">
               <span class="font-medium">{{ itemName(item) || "?" }}</span>
               <span v-if="itemSubtitle(item)" class="text-warm-500 font-mono ml-2">
                 {{ itemSubtitle(item) }}
@@ -90,6 +87,7 @@
 import { reactive, ref } from "vue"
 import { ElMessage } from "element-plus"
 
+import PathText from "@/design/PathText.vue"
 import { setUiExtensionEnabled } from "@/ext/host/loader"
 import { findPackage } from "@/ext/host/state"
 import { packageName } from "@/features/catalog/packageName"
@@ -222,6 +220,9 @@ function gradientFor(pkg) {
   padding: 0.4rem 0.6rem;
   line-height: 1.3;
   font-size: var(--kt-fs-caption);
+}
+.installed-pkg-collapse :deep(.el-collapse-item__title) {
+  min-width: 0;
 }
 .installed-pkg-collapse :deep(.el-collapse-item__content) {
   padding: 0.5rem 1rem 0.75rem 2.5rem;

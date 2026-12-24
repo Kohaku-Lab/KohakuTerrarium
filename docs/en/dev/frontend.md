@@ -134,6 +134,12 @@ Words are never moved by their weight: "gypsy" would stand higher than "limiter"
 python scripts/page_lines/measure.py http://127.0.0.1:8001 --size 390 --click "[data-test=rail-settings]" --out page-lines
 ```
 
+## Names and paths without room
+
+A name is cut with its beginning readable: `truncate` or `line-clamp-*`, also for a name written from right to left.
+A line that joins several names with an arrow gets `dir="ltr"`. A path is cut with its end readable: use
+`design/PathText.vue`. The whole text is the tooltip of whatever is cut (`design/dom/cutWords.js`).
+
 ## Choosing one of several
 
 The form says how long the list is. Both are in `design/choice/`, scroll sideways when they do not fit, and tell what

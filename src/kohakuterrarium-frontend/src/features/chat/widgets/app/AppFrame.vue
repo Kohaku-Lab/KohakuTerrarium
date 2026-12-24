@@ -378,6 +378,7 @@ defineExpose({ bridge, enterFullscreen, exitFullscreen, openInTab, reload })
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+  unicode-bidi: plaintext;
   white-space: nowrap;
   font-weight: 500;
 }
@@ -476,6 +477,7 @@ defineExpose({ bridge, enterFullscreen, exitFullscreen, openInTab, reload })
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+  unicode-bidi: plaintext;
   white-space: nowrap;
 }
 [aria-expanded="true"] > .app-frame-error-text {

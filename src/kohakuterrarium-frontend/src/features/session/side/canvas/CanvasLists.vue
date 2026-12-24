@@ -179,12 +179,14 @@ function versionDetail(item) {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+  unicode-bidi: plaintext;
   white-space: nowrap;
 }
 .canvas-item-text > * {
   display: block;
   overflow: hidden;
   text-overflow: ellipsis;
+  unicode-bidi: plaintext;
 }
 .canvas-item-text > b {
   display: -webkit-box;

@@ -74,7 +74,7 @@ export default {
   "sessions.loading": "Sitzungen werden geladen...",
   "sessions.failedTitle": "Sitzungen konnten nicht geladen werden",
   "sessions.noSaved": "Keine gespeicherten Sitzungen",
-  "sessions.noSavedHint": "Sitzungen werden automatisch gespeichert, während Instanzen laufen.",
+  "sessions.noSavedHint": "KT speichert jede Sitzung von selbst. Beginne eine mit „Neue Sitzung“.",
   "sessions.searchPlaceholder":
     "Sitzungen nach Name, Konfiguration, Kreaturen oder Vorschau durchsuchen...",
   "sessions.noMatch": 'Keine Sitzungen für "{query}" gefunden',

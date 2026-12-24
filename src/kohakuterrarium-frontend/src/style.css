@@ -192,7 +192,14 @@ button {
   -webkit-appearance: none;
 }
 
+/* A cut name keeps its beginning, also one that is written from right to left. */
+.truncate:not([dir]),
+[class*="line-clamp-"]:not([dir]) {
+  unicode-bidi: plaintext;
+}
+
 html {
+  text-align: left;
   font-family: var(--font-sans);
   font-size: var(--kt-reading-root-size, 16px);
   line-height: 1.6;
@@ -903,6 +910,11 @@ html:not(.dark) .el-tag--plain.el-tag--info {
 .el-checkbox {
   --el-checkbox-input-border: 1px solid var(--kg-mark-off);
 }
+.el-dialog__title,
+.el-drawer__title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .el-radio {
   --el-radio-input-border: 1px solid var(--kg-mark-off);
 }
@@ -915,6 +927,7 @@ html:not(.dark) .el-tag--plain.el-tag--info {
 }
 input:placeholder-shown {
   text-overflow: ellipsis;
+  unicode-bidi: plaintext;
 }
 
 /* Element Plus specific component overrides */
