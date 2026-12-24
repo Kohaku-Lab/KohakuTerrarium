@@ -90,11 +90,11 @@ from kohakuterrarium.terrarium.spawn.budget import spawn_limit
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 from kohakuterrarium.testing.llm_seam import real_llm_providers
 from kohakuterrarium.utils import log_files
-from kohakuterrarium.utils.config_dir import config_dir
 from kohakuterrarium.utils.language import LANGUAGES, prefer
+from tests.helpers.browser_site import FixtureSite
 from tests.helpers.fake_model_server import fake_model_server
 from tests.helpers.local_http import LocalHTTPServer
-from tests.helpers.stickers import TIRED, write_pack
+from tests.helpers.stickers import TIRED, packed
 
 
 class _EchoTool(BaseTool):
@@ -1835,9 +1835,16 @@ class TestKtuiWorkflow:
             )
             await _until(lambda: not shell.is_busy(shell.focused), "the idle prompt")
 
-            # a sticker is chosen by its words, and sent as them
-            write_pack(config_dir() / "stickers" / "friends")
+            # the first time enter downloads the stickers; one is chosen by its words, and sent as them
+            pack, checksum = packed(tmp_path / "friends")
+            site = FixtureSite()
+            site.file("/pack.zip", pack, "application/zip")
+            address = f"{site.url('/pack.zip')}#sha256={checksum}"
+            monkeypatch.setenv("KT_STICKERS_URL", address)
             await _type(app, "/sticker")
+            await _until(lambda: "Download the" in _page_text(app), "the question")
+            await _settled()
+            app.inject({"key": "enter"})
             await _until(lambda: "Cat hugs you" in "\n".join(app.screen()), "the list")
             app.inject({"text": "tired"})
             await _until(
@@ -1845,6 +1852,7 @@ class TestKtuiWorkflow:
             )
             app.inject({"key": "enter"})
             await _until(lambda: f"› {TIRED}" in _seen(app), "the sticker sent")
+            site.close()
             await _until(lambda: not shell.is_busy(shell.focused), "its answer")
 
             # a sub-agent's trace: listed on the board, opened docked, live, then kept
