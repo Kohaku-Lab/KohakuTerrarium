@@ -860,8 +860,9 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
         all_round_text: list[str],
         *,
         publish_content: bool = True,
+        failure: str = "",
     ) -> None:
-        """Finalize: flush output, notify processing end."""
+        """Finalize: flush output, notify processing end; ``failure`` is why it failed."""
         await self._flush_output()
 
         # Channel-triggered event notification
@@ -933,7 +934,9 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
         # resolver is responsible for never raising back into this path;
         # we still wrap defensively so a buggy resolver can't break the
         # creature's main loop.
-        await self._emit_output_wiring(event, publish_content=publish_content)
+        await self._emit_output_wiring(
+            event, publish_content=publish_content, failure=failure
+        )
 
     def _maybe_trigger_compact(self, controller: Controller) -> None:
         """Fire auto-compact if the last LLM call hit the threshold.

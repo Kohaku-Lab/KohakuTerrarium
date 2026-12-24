@@ -35,6 +35,7 @@ from kohakuterrarium.errors import ResponseStreamError, UnusableResponseError
 from kohakuterrarium.session.history.raw import append_user_event_pair
 from kohakuterrarium.llm.message import content_parts_to_dicts
 from kohakuterrarium.llm.recovery.outage import passing_fault
+from kohakuterrarium.llm.recovery.refusal import refusal_of
 from kohakuterrarium.modules.output.event import OutputEvent
 from kohakuterrarium.modules.output.router.turn import OUTAGE_ACTIVITY
 from kohakuterrarium.skills.hints import inject_skill_path_hint
@@ -605,6 +606,7 @@ class AgentEventLoopMixin:
         primary = events[0]
         self._clear_rerun_execution_error(primary)
         self._bind_deferred_model()
+        await self._renew_refused_model()
         self._prepare_processing_cycle(primary, controller)
         # The controller turns this batch into one user message; declare the
         # branch it is written on so a later compaction can attribute its text.
@@ -632,6 +634,7 @@ class AgentEventLoopMixin:
         )
         self._processing_task = loop_task
         model_failed = response_stream_failed = False
+        failure = ""
         try:
             await loop_task
         except asyncio.CancelledError:
@@ -646,10 +649,15 @@ class AgentEventLoopMixin:
             self._record_rerun_execution_error(primary, e)
             logger.error("Processing error", error_type=error_type, error=error_msg)
             error_metadata = {"error_type": error_type, "error": error_msg}
-            if model_failed and passing_fault(e) is not None:
-                error_metadata["passing"] = True
+            failure = f"{error_type}: {error_msg}"
+            if model_failed:
+                if passing_fault(e) is not None:
+                    error_metadata["passing"] = True
                 if (returns_at := self.outage.returns_at(e)) is not None:
                     error_metadata["returns_at"] = returns_at
+                if (refusal := refusal_of(e, controller.llm)) is not None:
+                    error_metadata["refusal"] = refusal.to_dict()
+                    failure = refusal.plain()
             if isinstance(e, (ResponseStreamError, UnusableResponseError)):
                 model_failed = response_stream_failed = True
                 error_metadata["response_outcome"] = e.response_outcome
@@ -687,4 +695,5 @@ class AgentEventLoopMixin:
             controller,
             all_round_text,
             publish_content=not response_stream_failed,
+            failure=failure,
         )

@@ -239,6 +239,8 @@ agent = await kt.Agent.build(cfg, tools=[check_stock])
   - `activities: list[Activity]`：该轮次的所有非文本事件。
   - `usage: dict | None`：提供商上报的 token 用量（如果有）。
   - `duration_s: float`
+  - `error_details: dict`：失败时除了 `error` 之外知道的事。`refusal` 是模型的服务拒绝了什么：
+    `kind`（`key`、`credit`、`model`、`context` 等）与它的原话 `said`。
 - `TextChunk`：`text: str`；流式输出的一段助手文本。
 - `Activity`：`kind: str`、`detail: str`、`metadata: dict`；
   非文本事件（`tool_start`、`tool_done`、`tool_error`、

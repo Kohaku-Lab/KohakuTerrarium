@@ -268,6 +268,8 @@ the package root). The typed observation surface returned / yielded by
   - `activities: list[Activity]`: every non-text event of the turn.
   - `usage: dict | None`: token usage when the provider reported it.
   - `duration_s: float`
+  - `error_details: dict`: what is known of a failure besides `error`. `refusal` is what the
+    model's service said no to: its `kind` (`key`, `credit`, `model`, `context` ...) and what it `said`.
 - `TextChunk`: `text: str`; one streamed piece of assistant text.
 - `Activity`: `kind: str`, `detail: str`, `metadata: dict`; a
   non-text event (`tool_start`, `tool_done`, `tool_error`,

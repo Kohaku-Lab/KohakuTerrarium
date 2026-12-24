@@ -241,6 +241,8 @@ re-export)。`run`、`run_stream`、`attach` 回傳 / 產出的
   - `activities: list[Activity]`：該輪次的所有非文字事件。
   - `usage: dict | None`：provider 有回報時的 token 用量。
   - `duration_s: float`
+  - `error_details: dict`：失敗時除了 `error` 之外知道的事。`refusal` 是模型的服務拒絕了什麼：
+    `kind`（`key`、`credit`、`model`、`context` 等）與它的原話 `said`。
 - `TextChunk`：`text: str`；一段串流出來的 assistant 文字。
 - `Activity`：`kind: str`、`detail: str`、`metadata: dict`；
   非文字事件 (`tool_start`、`tool_done`、`tool_error`、
