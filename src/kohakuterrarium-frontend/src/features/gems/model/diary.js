@@ -10,13 +10,14 @@ export const whyText = (why, t) =>
     ? why.text
     : t(`gems.why.${why.kind}${why.text ? "Text" : ""}`, { text: why.text })
 
-/** The words for what kept a wake from its end. */
-export const troubleText = (trouble, t) =>
-  !trouble
-    ? ""
-    : trouble.kind === "other"
-      ? trouble.text.replace(/[.\s]+$/, "")
-      : t(`gems.trouble.${trouble.kind}`)
+/** The words for what kept a wake from its end; `whole` adds what the error itself says. */
+export function troubleText(trouble, t, { whole = false } = {}) {
+  if (!trouble) return ""
+  const said = (trouble.text || "").replace(/[.\s]+$/, "")
+  if (trouble.kind === "other") return said
+  const words = t(`gems.trouble.${trouble.kind}`)
+  return whole && said ? `${words} · ${said}` : words
+}
 
 const onlyQuiet = (day) => day.rows.length === 1 && !!day.rows[0].quiet
 

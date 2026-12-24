@@ -46,7 +46,9 @@ const what = ref("")
 const open = computed(() => props.items.filter((item) => OPEN.includes(item.state)).sort((a, b) => OPEN.indexOf(a.state) - OPEN.indexOf(b.state)))
 const done = computed(() => props.items.filter((item) => !OPEN.includes(item.state)).sort((a, b) => b.changed - a.changed))
 
-const about = (item) => [t(`gems.work.${item.state}`), ruleText(item.wake, t, locale.locale), item.source === "user" ? t("gems.work.yours") : "", item.note].filter(Boolean).join(" · ")
+/** Whether it comes back by itself, so that it is never begun or finished. */
+const comesBack = ({ state, wake }) => state === "open" && !!wake && wake.kind !== "once"
+const about = (item) => [comesBack(item) ? "" : t(`gems.work.${item.state}`), ruleText(item.wake, t, locale.locale), item.source === "user" ? t("gems.work.yours") : "", item.note].filter(Boolean).join(" · ")
 
 function add() {
   if (!what.value.trim()) return

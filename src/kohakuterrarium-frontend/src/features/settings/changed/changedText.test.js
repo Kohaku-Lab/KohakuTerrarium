@@ -16,11 +16,16 @@ it("tells a change in the words of the page, and names of things as they are", (
       { setting, text: "raw", changes: changes.map(([name, was, now]) => ({ name, was, now })) },
       t,
     )
-  expect(set("logs", ["keep_days", "30", "4"])).toBe("Delete after days: 30 → 4")
+  expect(set("logs", ["keep_days", "30", "4"])).toBe("Log files · Delete after days: 30 → 4")
   expect(set("look", ["theme", "system", "dark"], ["language", "en", "zh-TW"])).toBe(
     "Theme: As the system → Dark; Language: English → 繁體中文",
   )
-  expect(set("session-summary", ["source", "llm", "off"])).toBe("Written by: The model → off")
+  expect(set("session-summary", ["source", "llm", "off"])).toBe(
+    "Session summaries · Written by: The model → off",
+  )
+  expect(set("computer-places", ["places", "off", "on"], ["network", "off", "on"])).toBe(
+    "Where creatures work: off → on; Where creatures work · Internet: off → on",
+  )
   expect(set("modules", ["budget", "off", "on"])).toBe("budget: off → on")
   expect(set("packages", ["kt-biome", "not there", "1.2"])).toBe("kt-biome: not installed → 1.2")
   expect(
