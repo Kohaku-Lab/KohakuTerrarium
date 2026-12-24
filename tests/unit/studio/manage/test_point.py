@@ -87,7 +87,7 @@ async def test_every_setting_can_be_framed_where_its_part_is(tmp_path):
     node, owner = _Node(), _reach(tmp_path, runs_host=True)
     here = Here(node, owner)
     parts = [e for e in ENTRIES if e.page.startswith("settings/") and e.there(here)]
-    for few in (parts[:20], parts[20:]):
+    for few in (parts[i : i + 20] for i in range(0, len(parts), 20)):
         steps = [{"control": f"setting:{e.id}", "text": "Here."} for e in few]
         await point(node, owner, {"steps": steps})
         shown = pages_of(node).last_guide().steps
@@ -113,7 +113,7 @@ async def test_a_step_belongs_to_what_an_earlier_one_opened(tmp_path):
 @pytest.mark.parametrize(
     ("keys", "default", "last", "says"),
     [
-        ((), "", "key.save:deepseek", "Call kt_point again now"),
+        ((), "", "key.save:opencode-go", "Call kt_point again now"),
         ((), "other/m", "key.save:openrouter", "Call kt_point again now"),
         ((), "", "key.save:openrouter", "new creatures start with openrouter/"),
         (("openai",), "openai/m", "key.save:openrouter", "offer to show the rest"),

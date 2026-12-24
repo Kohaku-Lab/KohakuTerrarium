@@ -10,24 +10,26 @@
       {{ t("studio.creature.modules.empty") }}
     </div>
     <div v-else class="flex flex-col gap-0.5">
-      <ModuleSlotRow v-for="(slot, idx) in slots" :key="`${slot.kind}:${slot.name}:${idx}`" :kind="slot.kind" :name="slot.name" :type="slot.type" :inherited="slot.inherited" :entry="entryFor(slot) || {}" @hover="onHover(slot)" @leave="onLeave" @remove="$emit('remove', slot.kind, slot.name)" @override="$emit('override', slot.kind, slot.name)" @patch="(key, value) => $emit('patchEntry', slot.kind, slot.name, key, value)" />
+      <ModuleSlotRow v-for="(slot, idx) in slots" :key="`${slot.kind}:${slot.name}:${idx}`" :kind="slot.kind" :name="slot.name" :type="slot.type" :inherited="slot.inherited" :entry="entryFor(slot) || {}" :description="descriptionOf(slot)" :own="!!ownOf(slot)" @open="goStudio({ view: 'module', kind: `${slot.kind}s`, name: slot.name })" @remove="$emit('remove', slot.kind, slot.name)" @override="$emit('override', slot.kind, slot.name)" @patch="(key, value) => $emit('patchEntry', slot.kind, slot.name, key, value)" />
     </div>
-
-    <p class="mt-3 kt-text-caption text-warm-500">{{ t("studio.creature.modules.addHint") }}</p>
   </SectionCard>
 </template>
 
 <script setup>
 import { computed } from "vue"
 
-import { useStudioUiStore } from "@/features/studio/store/ui"
+import { workspaceModules } from "@/features/studio/app/studioKinds"
+import { goStudio } from "@/features/studio/app/useStudioRoute"
+import { useStudioCatalogStore } from "@/features/studio/store/catalog"
+import { useStudioWorkspaceStore } from "@/features/studio/store/workspace"
 import { useI18n } from "@/platform/i18n/i18n"
 
 import ModuleSlotRow from "./ModuleSlotRow.vue"
 import SectionCard from "./SectionCard.vue"
 
 const { t } = useI18n()
-const ui = useStudioUiStore()
+const catalog = useStudioCatalogStore()
+const ws = useStudioWorkspaceStore()
 
 const props = defineProps({
   tools: { type: Array, default: () => [] },
@@ -121,16 +123,13 @@ function entryFor(slot) {
   return null
 }
 
-function onHover(slot) {
-  ui.setHoverTarget({
-    source: "slot",
-    kind: slot.kind,
-    name: slot.name,
-    inherited: slot.inherited,
-  })
+/** The module of this workspace that the slot loads, when it is one. */
+function ownOf(slot) {
+  return workspaceModules(ws.summary).find((m) => m.kind === `${slot.kind}s` && m.name === slot.name)
 }
 
-function onLeave() {
-  ui.clearHoverTarget()
+function descriptionOf(slot) {
+  const known = { tool: catalog.toolByName, subagent: catalog.subagentByName, trigger: catalog.triggerByName }[slot.kind]
+  return ownOf(slot)?.description || known?.(slot.name)?.description || ""
 }
 </script>

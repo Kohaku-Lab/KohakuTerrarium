@@ -1,6 +1,6 @@
 ---
 title: 组合代数
-summary: 用顺序 / 并行 / 回退 / 重试运算符，在纯 Python 里把 Agent 和异步可调用对象拼起来。
+summary: 在 Python 里用四个运算子把 Agent 和函数串起来：接着做、同时做、失败换另一个、重试。
 tags:
   - guides
   - python
@@ -9,25 +9,21 @@ tags:
 
 # 组合
 
-写给想在纯 Python 里做多 Agent 编排、又不想搭一个生态瓶的读者。
+这一页给想在 Python 里让好几只 Agent 一起工作、又不需要一个生态瓶的人。
 
-组合代数把 Agent 和异步可调用对象当成可组合的单元。四个运算符
-（`>>`、`&`、`|`、`*`）覆盖顺序、并行、回退和重试。一切都返回
-`BaseRunnable`，可以继续往下组合。
+Agent 和 async 函数都可以当成积木。四个运算子 `>>`、`&`、`|`、`*` 分别是接着做、同时做、失败时换另一个、重试。结果还是一块积木（`BaseRunnable`），可以继续接下去。
 
 概念入门：[组合代数](../concepts/python-native/composition-algebra.md)、
 [Agent 作为 Python 对象](../concepts/python-native/agent-as-python-object.md)。
 
-当你想要的循环在生物 (creature) 外面时用这份指南：作者 ↔ 评审循环到
-通过为止、并行集成、从便宜到昂贵的回退链。需要共享频道的横向多
-Agent 系统时，用 [生态瓶](terrariums.md)。
+循环由你的程序控制时，用这一页的做法，例如 writer 和 reviewer 来回直到通过、同时问好几只，或先试便宜的再试贵的。要好几只生物用频道一直合作时，用[生态瓶](terrariums.md)。
 
 ## 运算符
 
 | 运算符 | 含义 |
 |---|---|
 | `a >> b` | 顺序：`b(a(x))`。自动展平。右侧是 dict 则变成 `Router`。 |
-| `a & b` | 并行：两个并发运行，返回结果**元组**。首个失败发生时，存活的兄弟会先被取消并 await 完毕，异常才向外传播。 |
+| `a & b` | 平行：两边并行运行，返回结果的 **tuple**。有一边失败时，会先停下另一边，再抛出异常。 |
 | `a \| b` | 回退：`a` 抛错时，用原始输入运行 `b`。`b` 也失败时，`a` 的异常作为 `__cause__` 链上。 |
 | `a * N` | 重试：出异常时最多尝试 `N` 次（立即重试，无延迟）。 |
 
@@ -62,6 +58,7 @@ Agent 系统时，用 [生态瓶](terrariums.md)。
 
 前两个会为流水线生成一只生物，接受同样的关键字参数：
 
+<!-- kt-docs: not run: the arguments, not a call -->
 ```python
 await agent(config, engine=None, pwd=None, llm=None, io="none")   # -> AgentRunnable
 factory(config, engine=None, pwd=None, llm=None, io="none")       # -> AgentFactory
@@ -69,12 +66,9 @@ factory(config, engine=None, pwd=None, llm=None, io="none")       # -> AgentFact
 
 - `config`：`AgentConfig`、文件系统路径，或
   `@pkg/creatures/<name>` 引用。
-- `engine`：要生成到的共享 `Terrarium`。省略时，每个包装器会
-  自己起一个私有引擎、并随 runnable 一起拆掉；传共享引擎可以在多个
-  compose Agent 之间摊薄启动成本（此时关闭 runnable 只移除它的生物，
-  绝不动你的引擎）。
-- `pwd`：生物的工作目录（无全局 chdir）。
-- `llm`：profile 名、`LLMProfile` 或提供商实例，与
+- `engine`：放进哪一个共用的 `Terrarium`。不写时，每一块各有自己的引擎，用完一起关掉。给它一个共用的引擎，就不必每次都等引擎启动；这时关掉积木只会移除它的生物，你的引擎不受影响。
+- `pwd`：生物的工作文件夹（无全局 chdir）。
+- `llm`：profile 名、`LLMProfile` 或供应商实例，与
   `Agent.build` / `Terrarium.add_creature` 的语法相同。
 - `io`：`"none"`（默认）不启动配置里的输入，`"headless"` 连输出也静音，
   `"config"` 两者都启动。
@@ -88,11 +82,11 @@ from kohakuterrarium.compose import agent, factory
 
 async with await agent("@kt-biome/creatures/swe", llm="default") as swe:
     r1 = await swe("Read the repo.")
-    r2 = await swe("Now fix the auth bug.")   # same conversation
+    r2 = await swe("Now fix the auth bug.")   # 同一段对话
 
-coder = factory(some_config)
-r1 = await coder("Task 1")                    # fresh agent
-r2 = await coder("Task 2")                    # another fresh agent
+coder = factory("@kt-biome/creatures/swe")
+r1 = await coder("Task 1")                    # 全新的生物
+r2 = await coder("Task 2")                    # 又一个全新的生物
 ```
 
 构造是严格的：错误路径抛 `ConfigNotFoundError`，未安装的包抛
@@ -108,15 +102,15 @@ from kohakuterrarium import Terrarium
 from kohakuterrarium.compose import step
 
 async with Terrarium(session_dir="sessions") as engine:
-    await engine.apply_recipe("my-team")
-    draft = step(engine["writer"]) >> step(engine["reviewer"])
-    print(await draft("Write a label for the fern."))
+    await engine.apply_recipe("@kt-biome/terrariums/swe_team")
+    draft = step(engine["swe"]) >> step(engine["reviewer"])
+    print(await draft("Fix the off-by-one in pagination.py."))
 ```
 
 这个团队的两只生物存在同一个会话里，之后可以在网页、ktui 或用
 `kt resume` 打开。流水线本身不会保存：再运行一次就是从第一步开始。
 
-一步就是生物的一个回合。生物留在后台运行的工作，下一步不会等。
+一步就是生物的一轮。生物留在后台运行的工作，下一步不会等。
 
 ## 作者 ↔ 评审循环
 
@@ -145,7 +139,12 @@ asyncio.run(main())
 把同样的循环交给 `async for`：
 
 ```python
-async for feedback in pipeline.iterate("Write a haiku about coding."):
+from kohakuterrarium.compose import factory
+
+writer = factory(make("writer", "You are a writer."))
+reviewer = factory(make("reviewer", "Strict reviewer. Say APPROVED when good."))
+
+async for feedback in (writer >> reviewer).iterate("Write a haiku about coding."):
     print(f"Reviewer: {feedback[:120]}")
     if "APPROVED" in feedback:
         break
@@ -196,17 +195,15 @@ ensemble = (fast & deep & creative) >> (lambda results: max(results, key=len))
 best = await ensemble("What is recursion?")
 ```
 
-三个并发运行，你付出的是最大延迟，不是延迟之和。
-积的结果是元组，按分支顺序排列。某个分支抛错时，其他分支会先被
-取消（并 await 完毕），异常才向外传播，不会留下脱缰的 Agent 继续
-烧 LLM 轮次。
+三只同时运行，所以等的是最慢的那一只，不是三只加起来。结果是一个 tuple，照你写的顺序。有一只失败时，会先停下其他的，再抛出异常，不会有 Agent 在后面继续花钱。
 
 只要有一个好答案就行时，问两个模型（名称见 `kt model list`），用最先答好的：
 
 ```python
 from kohakuterrarium.compose import first
 
-quick = first(factory(config, llm="claude-haiku-5.5"), factory(config, llm="gpt-6-luna"))
+config = make("brief", "Answer in one sentence.")
+quick = first(factory(config, llm="anthropic/claude-haiku-5.5"), factory(config, llm="openai/gpt-6-luna"))
 answer = await quick("What is recursion?")
 ```
 
@@ -215,6 +212,9 @@ answer = await quick("What is recursion?")
 昂贵的专家试两次，再回退到便宜的通才：
 
 ```python
+expert = factory(make("expert", "Explain in depth."), llm="anthropic/claude-opus-5.6")
+generalist = factory(make("generalist", "Explain simply."), llm="anthropic/claude-haiku-5.5")
+
 safe = (expert * 2) | generalist
 result = await safe("Explain JSON-RPC.")
 ```
@@ -240,12 +240,21 @@ pipeline = cheap | deep            # if fast returns < 50 chars, try deep
 `>>` 右侧的 dict 会变成 `Router`：
 
 ```python
-router = classifier >> {
-    "code":   coder,
-    "math":   solver,
-    "prose":  writer,
-    "_default": generalist,       # optional catch-all
+from typing import Literal
+
+from kohakuterrarium.compose import pure
+
+kind = ask("Code, math or prose?") >> creature.returns(Literal["code", "math", "prose"])
+
+async def classify(task):
+    return await kind(task), task
+
+router = pure(classify) >> {
+    "code": factory(make("coder", "You write code.")),
+    "math": factory(make("solver", "You solve problems step by step.")),
+    "_default": generalist,       # 可省略；接住其余的
 }
+print(await router("Write a function that reverses a string."))
 ```
 
 路由器根据上游输出选键：二元组 `(key, payload)` 把 `payload` 路由到
@@ -265,7 +274,7 @@ for at in trace.steps:             # 函数和生物都在，按开始的顺序
 
 流水线失败时 `trace` 不会抛错：`trace.ok` 是 false，`trace.error` 是原因，
 读 `trace.value` 才会抛出来，走到那里为止的每一步都在记录里。`at.turns` 是每个
-回合的 `TurnResult`，有工具、图片和 token。
+轮次的 `TurnResult`，有工具、图片和 Token。
 
 `stream` 边运行边给同样的内容，用的是 `run_stream` 的事件：
 
@@ -301,13 +310,20 @@ async for event in audit.stream("src/"):
 普通可调用对象自动包成 `Pure`：
 
 ```python
+from pathlib import Path
+
+async def save_review(text):
+    Path("review.md").write_text(text, encoding="utf-8")
+    return text
+
 pipeline = (
     writer
-    >> str.strip                      # plain callable on the output
+    >> str.strip                      # 对输出套用普通函数
     >> (lambda t: f"Review:\n{t}")    # lambda
     >> reviewer
-    >> save_review                    # 你自己的异步函数
+    >> save_review                    # 你自己的 async 函数
 )
+print(await pipeline("Write a haiku about coding."))
 ```
 
 同步、异步都行；异步会自动 await。
@@ -337,7 +353,7 @@ pipeline = (
   `>> (lambda results: ...)` 来收拢。
 - **`each() needs a list of items`。** 前一步返回的是文本或模型。用
   `.returns(list[str])`，或用函数把列表拿出来。
-- **重试不重试。**`* N` 只在异常时触发；Agent 这一步的回合失败时
+- **重试不重试。**`* N` 只在异常时触发；Agent 这一步的轮次失败时
   会抛出 `TurnError`。用
   `.fails_when(pred)` 把“看着不对的成功”变成异常。
 - **步骤之间类型不匹配。** 每一步的输出就是下一步的输入。插一个

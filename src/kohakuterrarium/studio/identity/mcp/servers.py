@@ -153,6 +153,7 @@ def prompt_server_dict(
         "url": url,
         "headers": headers,
         "connect_timeout": connect_timeout,
+        "cwd": existing.get("cwd", ""),
     }
 
 

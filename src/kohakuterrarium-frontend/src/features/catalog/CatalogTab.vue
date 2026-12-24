@@ -87,7 +87,7 @@
           {{ t("library.installedTitle") }}
           <span class="kt-text-caption font-normal text-warm-500"> ({{ currentList.length }}) </span>
         </h2>
-        <InstalledPackagesAccordion :packages="currentList" :marketplace-by-name="marketplaceByName" :updating-set="updatingSet" :elsewhere="elsewhere" @update="onUpdate" @uninstall="onUninstall" @edit-files="onEditFiles" @open-studio="onOpenStudio" />
+        <InstalledPackagesAccordion :packages="currentList" :marketplace-by-name="marketplaceByName" :updating-set="updatingSet" :elsewhere="elsewhere" :fresh="fresh" @run="toRun = $event" @update="onUpdate" @uninstall="onUninstall" @edit-files="onEditFiles" @open-studio="onOpenStudio" />
       </div>
     </div>
 
@@ -102,6 +102,7 @@
     <InstallConfirmModal :open="installOpen" :pkg="pendingInstall" :on-node="target" @close="installOpen = false" @installed="onInstalled" />
     <InstallFromSourceModal :open="installFromSourceOpen" :on-node="target" @close="installFromSourceOpen = false" @installed="onSourceInstalled" />
     <SourceListSettings :open="sourcesOpen" @close="sourcesOpen = false" />
+    <NewSessionDialog v-if="toRun" :mode="toRun.mode" :initial-config="toRun.config" @close="toRun = null" />
     <PackageFilesDrawer v-model="filesOpen" :package-name="filesTarget" />
   </div>
 </template>
@@ -122,9 +123,11 @@ import PackageFilesDrawer from "@/features/catalog/PackageFilesDrawer.vue"
 import SitePicker from "@/features/cluster/SitePicker.vue"
 import { packageName } from "@/features/catalog/packageName"
 import { usersOf } from "@/features/catalog/packageUse"
+import { updateFor } from "@/features/catalog/updates"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { useMarketplaceStore } from "@/features/catalog/store/marketplace"
 import { marketplaceAPI } from "@/features/catalog/store/marketplaceApi"
+import NewSessionDialog from "@/features/shell/newSession/NewSessionDialog.vue"
 import { setAppMode } from "@/features/shell/rail/useAppMode"
 import { useStudioWorkspace } from "@/features/shell/rail/useOpenStudio"
 import { packagesAPI, registryAPI, runtimeGraphAPI } from "@/platform/api/api"
@@ -169,6 +172,8 @@ const installFromSourceOpen = ref(false)
 const pendingInstall = ref(null)
 const filesOpen = ref(false)
 const filesTarget = ref("")
+const fresh = ref("")
+const toRun = ref(null)
 
 // Installed-packages list — one row per kt package (NOT per
 // creature/terrarium) so the Installed tab can render each package
@@ -309,16 +314,16 @@ function onInstall(pkg) {
   installOpen.value = true
 }
 
-async function onInstalled() {
+async function onInstalled(done) {
+  fresh.value = done?.name || ""
   await loadInstalled()
   activeTab.value = "installed"
 }
 
 // The dialog stays while it has something to tell.
-async function onSourceInstalled({ notes = [] }) {
-  if (!notes.length) installFromSourceOpen.value = false
-  await loadInstalled()
-  activeTab.value = "installed"
+async function onSourceInstalled(done) {
+  if (!done.notes?.length) installFromSourceOpen.value = false
+  await onInstalled(done)
 }
 
 async function onUninstall(pkg) {
@@ -359,8 +364,10 @@ async function onUpdate(pkg) {
   updatingSet.value = next
   try {
     const onNode = target.value
-    // A copied one has no address to ask, but the marketplace may have it.
-    const listed = pkg.updates === false && !pkg.lacks?.length ? listedAs(pkg) : null
+    // A copied one has no address to ask, but the marketplace may have it. One that was
+    // asked for by its version stays at it until it is installed without.
+    const asks = pkg.updates === false || (pkg.pinned && updateFor(pkg, listedAs(pkg)))
+    const listed = asks && !pkg.lacks?.length ? listedAs(pkg) : null
     const r = listed ? await marketplaceAPI.install({ spec: `@${listed.name}`, name: pkg.name, onNode }) : await registryAPI.update(pkg.name, { onNode })
     await loadInstalled()
     if (r?.status === "newest") ElMessage.info(t("library.update.newest", { name: pkg.name }))

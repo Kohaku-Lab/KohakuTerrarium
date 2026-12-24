@@ -61,7 +61,7 @@ import { ElMessage } from "element-plus"
 import { wheelAlong } from "@/design/dom/wheelAlong"
 import { useMachineTexts } from "@/features/cluster/away/useMachineTexts"
 import { useSessionMachine } from "@/features/cluster/away/useSessionMachine"
-import { forgetDeleted } from "@/features/history/list/deletion/forgetDeleted"
+import { forgetSaved } from "@/features/history/list/deletion/forgetSaved"
 import { historyRow } from "@/features/history/list/historyRows"
 import SessionDetail from "@/features/history/viewer/SessionDetail.vue"
 import SessionTreePane from "@/features/history/viewer/SessionTreePane.vue"
@@ -147,7 +147,7 @@ async function readAgain() {
   await detail.loadMeta()
   if (sessionName.value !== name) return
   if (gone.value) {
-    if (forgetDeleted(name)) ElMessage.info(t("sessions.deletedNamed", { name: called }))
+    if (forgetSaved([name])) ElMessage.info(t("sessions.deletedNamed", { name: called }))
   } else if (displayName.value !== called) useTabsStore().renameSavedViewer(name, displayName.value)
 }
 useServerChanged(["saved_sessions"], readAgain)
@@ -197,6 +197,11 @@ const tabs = computed(() => {
   return base
 })
 
+const openTabs = useTabsStore()
+/** What the page was opened to look for in the session; the search tab takes it. */
+const lookFor = computed(() => (props.live ? "" : openTabs.byId[`session:${sessionName.value}`]?.search || ""))
+watch(lookFor, (words) => words && detail.setTab("find"))
+
 // Bumped on every probe so a slow response for a previously-selected
 // session cannot commit to the shared ``hasDrives`` after the user has
 // switched tabs (mirrors the chat store's request-generation idiom).
@@ -236,7 +241,8 @@ watch(
     if (!name) return
     detail.live = live
     // On a touch screen a session opens at what was said.
-    const tab = touch.value && !detail.name ? "conv" : detail.activeTab
+    const first = touch.value && !detail.name ? "conv" : detail.activeTab
+    const tab = lookFor.value ? "find" : first
     detail.load(name, { tab })
     probeDrives(name)
   },

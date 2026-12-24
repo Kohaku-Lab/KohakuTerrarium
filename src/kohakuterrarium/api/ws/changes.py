@@ -23,7 +23,7 @@ import json
 import math
 import uuid
 from collections.abc import Awaitable, Callable, Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 from urllib.parse import unquote
 
@@ -35,7 +35,7 @@ from kohakuterrarium.api.auth.ws_auth import accept_with_auth_echo
 from kohakuterrarium.api.deps import get_node, get_service
 from kohakuterrarium.api.routes.metrics import read_metrics
 from kohakuterrarium.api.routes.own_node import node_state
-from kohakuterrarium.api.routes.persistence.open_sessions import open_session_rows
+from kohakuterrarium.api.routes.persistence.open_sessions import refreshed_open_list
 from kohakuterrarium.api.routes.persistence.pearls import pearls_shown
 from kohakuterrarium.api.routes.persistence.projects import project_rows
 from kohakuterrarium.api.routes.persistence.restore_state import failed_on_workers
@@ -65,6 +65,8 @@ ALIVE_SECONDS = 20.0
 SETTLE_SECONDS = 0.5
 # At least this long between two readings for news of sessions and turns.
 NEWS_SECONDS = 0.5
+# So old may a beat find what the beat of another window has read.
+SHARED_SECONDS = BEAT_SECONDS / 2
 MAX_KINDS = 64
 _MAX_KIND_LENGTH = 512
 # Among what the client sends: the node process has news.
@@ -79,6 +81,8 @@ class Caller:
     user: User | None
     folders: SessionFolders
     principal: tuple
+    # How old a reading may be that another window of the user began.
+    within: float = 0.0
 
     @property
     def user_id(self) -> int | None:
@@ -98,11 +102,10 @@ async def _active_sessions(caller: Caller, _: str) -> Any:
 
 
 async def _open_sessions(caller: Caller, _: str) -> Any:
-    rows = await open_session_rows(caller.service(), caller.folders, caller.user_id)
-    for row in rows:
-        # The server clock of the answer, not part of the turn.
-        (row.get("turn") or {}).pop("now", None)
-    return rows
+    kept = await refreshed_open_list(
+        caller.service(), caller.folders, caller.user_id, within=caller.within
+    )
+    return kept.mark
 
 
 async def _session(caller: Caller, session_id: str) -> Any:
@@ -304,7 +307,8 @@ class Watch:
     def beat(self, count: int) -> None:
         """Read the kinds due on beat ``count``."""
         self._follow()
-        self._read(name for name in self._names if not count % _split(name)[0].beats)
+        due = (name for name in self._names if not count % _split(name)[0].beats)
+        self._read(due, within=SHARED_SECONDS)
 
     def _those(self, which: Callable[[Kind], bool]) -> set[str]:
         return {name for name in self._names if which(_split(name)[0])}
@@ -334,16 +338,19 @@ class Watch:
         """Whether readings for news are still to be begun or taken."""
         return bool(self._due or self._awaited & self._reading.keys())
 
-    def _read(self, names: Iterable[str]) -> None:
+    def _read(self, names: Iterable[str], *, within: float = 0.0) -> None:
         # The readings of one beat share one look at the settings files.
         look = Look()
+        shared = replace(self._caller, within=within)
         for name in names:
             if name not in self._reading:
+                caller = shared
                 if name in self._due:
+                    caller = self._caller
                     self._due.discard(name)
                     self._awaited.add(name)
                 self._reading[name] = asyncio.create_task(
-                    _fingerprint(self._caller, name, look)
+                    _fingerprint(caller, name, look)
                 )
 
     async def settle(self) -> tuple[bool, list[str]]:

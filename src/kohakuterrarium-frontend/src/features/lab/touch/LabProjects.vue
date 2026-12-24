@@ -5,14 +5,16 @@
       <button type="button" class="flex-1 min-w-0 min-h-14 flex items-center gap-3 pl-4 pr-2 py-2 text-left active:bg-warm-200/60 dark:active:bg-warm-800" data-test="lab-project-open" @click="$emit('open', p)">
         <span class="shrink-0 text-[17px]" :class="p.exists === false ? 'i-carbon-folder-off text-coral' : isRemoteProject(p) ? 'i-carbon-cloud text-warm-500' : 'i-carbon-folder text-warm-500'" />
         <span class="flex-1 min-w-0">
-          <span class="block truncate text-[15.5px] leading-[21px] text-warm-800 dark:text-warm-100" data-test="lab-project-name">{{ p.name }}</span>
+          <span class="block truncate text-[15.5px] leading-[21px] text-warm-800 dark:text-warm-100" data-test="lab-project-name"
+            >{{ p.name }}<span v-if="p.above && p.above !== p.node" class="kt-text-caption text-warm-600 dark:text-warm-400">&nbsp; {{ p.above }}</span></span
+          >
           <span class="flex items-center gap-1.5 text-[13px] leading-[18px] text-warm-600 dark:text-warm-400">
             <span v-if="p.running_count" class="shrink-0 w-1.5 h-1.5 rounded-full bg-aquamarine" />
             <span class="min-w-0 truncate">{{ about(p) }}</span>
           </span>
         </span>
       </button>
-      <button v-if="!newHereBlocker(p, t)" type="button" class="shrink-0 w-12 h-14 flex items-center justify-center text-lg text-iolite dark:text-iolite-light active:bg-warm-200/60 dark:active:bg-warm-800" :aria-label="`${t('lab.rail.projects.newHere')}: ${p.name}`" data-test="lab-project-new" @click="$emit('new', p)"><span class="i-carbon-add" /></button>
+      <button v-if="!newHereBlocker(p, t)" type="button" class="shrink-0 w-12 h-14 flex items-center justify-center text-lg text-iolite dark:text-iolite-light active:bg-warm-200/60 dark:active:bg-warm-800" :aria-label="`${t('lab.rail.projects.newHere')}: ${projectLabel(p)}`" data-test="lab-project-new" @click="$emit('new', p)"><span class="i-carbon-add" /></button>
     </div>
     <button type="button" class="kt-v2-line w-full min-h-14 flex items-center gap-3 px-4 border-x-0 border-t-0 border-b text-left active:bg-warm-200/60 dark:active:bg-warm-800" data-test="lab-projects" @click="allOpen = true">
       <span class="i-carbon-folders text-[17px] text-warm-500 shrink-0" />
@@ -33,6 +35,7 @@ import AppSheet from "@/design/sheet/AppSheet.vue"
 import { whenLabel } from "@/features/history/list/historyRows"
 import { lastUsed } from "@/features/lab/model/lastProjects"
 import LabCap from "@/features/lab/touch/LabCap.vue"
+import { projectLabel } from "@/features/shell/store/projectName"
 import { newHereBlocker } from "@/features/shell/store/newHere"
 import { isRemoteProject, useProjectsStore } from "@/features/shell/store/projects"
 import { useI18n } from "@/platform/i18n/i18n"

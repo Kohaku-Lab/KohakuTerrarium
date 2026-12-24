@@ -28,8 +28,8 @@ config under `tools:` by bare name.
 **`bash`**: Run a shell command. Uses `bash` by default on every platform
 (Git Bash on Windows). Pass `type="..."` to select another supported shell:
 `bash`, `zsh`, `sh`, `fish`, `pwsh`, or `powershell`. Captures stdout and
-stderr; of more than 32 KB come the beginning, the end and the file that holds
-everything (`max_output` sets another size). Direct execution.
+stderr; of more than 32 KB (about 8,000 tokens) come the beginning, the end and the
+file that holds everything (`max_output` sets another size). Direct execution.
 
 - Args: `command` (required), `type` (shell, default `bash`),
   `timeout` (seconds).
@@ -218,9 +218,10 @@ Codex-backed creatures unless opted out with `disable_provider_tools:
 ordinary tool: the result carries the image and the session store persists
 the generated file into the session artifacts dir.
 
-- Args: `prompt`; `transparent_background`; for edits either
-  `referenced_image_paths` (up to 5 local files) or
-  `num_last_images_to_include` (1-5 recent conversation images); `gif`
+- Args: `prompt`; `title`, which also names the file; `pearl`, the image to
+  change, whose next version the result is; `transparent_background`; images to
+  work from (5 in all) as `referenced_image_paths` (local files or ids of images)
+  and `num_last_images_to_include` (recent conversation images); `gif`
   (`frame_count`, `frame_duration_ms`) when the tool option `gif: true` is set.
 - Size, quality and the still-image format are chosen by the backend.
 - A Codex backend with its own `base_url` / `api_key` (a private or enterprise

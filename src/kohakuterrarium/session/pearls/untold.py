@@ -11,7 +11,11 @@ from typing import Any
 from kohakuterrarium.core.slips.model import SLIP_EVENT, Slip
 from kohakuterrarium.core.slips.saved import leave_slip, saved_rows
 from kohakuterrarium.session.pearls.book import saved_version
-from kohakuterrarium.session.pearls.read import deletions, version_records
+from kohakuterrarium.session.pearls.read import (
+    deletions,
+    ever_deleted,
+    version_records,
+)
 from kohakuterrarium.session.pearls.told import (
     NOTED_BY,
     SOURCE,
@@ -37,6 +41,8 @@ def leave_untold(store: Any, agents: Iterable[str]) -> None:
 
 
 def _untold_deletions(store: Any, agent: str) -> list[dict[str, Any]]:
+    if not ever_deleted(store):
+        return []
     left = {record["pearl_id"]: record for record in deletions(store, agent)}
     for row in saved_rows(store, agent):
         if tells_deletion(row):

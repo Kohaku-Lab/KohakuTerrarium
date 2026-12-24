@@ -10,44 +10,31 @@
 
         <!-- ════════════════════════ Providers (custom backends) ════════════════════════ -->
         <SectionShell v-if="section.id === 'providers'" :title="sectionTitle(section)" :hint="sectionHint(section)" bare>
-          <template #aside><NodeScope v-model="providerNode" /></template>
-          <div class="flex flex-col gap-4">
-            <div v-if="providerNode === '_host'" class="flex flex-wrap items-center gap-x-4 gap-y-2" data-test="providers-show">
-              <p class="provider-section-hint !mt-0 flex-1 min-w-60">{{ t("connect.providers") }}</p>
-              <KButton @click="connectModel({ show: true })">{{ t("connect.show") }}</KButton>
-            </div>
-            <section v-if="oauthBackends.length" class="kt-v2-card p-4 provider-section" data-place="subscriptions" data-provider-section="oauth">
-              <h3 class="provider-section-title">{{ t("settings.providers.oauthTitle") }}</h3>
-              <p class="provider-section-hint">{{ t("settings.providers.oauthHint") }}</p>
+          <template #aside><NodeScope v-if="!connecting" v-model="providerNode" /></template>
+          <ConnectPart v-if="connecting" />
+          <div v-else class="flex flex-col gap-6">
+            <ConnectedGroup v-if="providerNode === '_host'" />
+            <SettingsGroup v-if="oauthBackends.length" :title="t('settings.providers.oauthTitle')" :description="t('settings.providers.oauthHint')" data-place="subscriptions" data-provider-section="oauth">
               <OAuthProviderRow v-for="backend in oauthBackends" :key="backend.name" :backend="backend" :node="providerNode" @login="runCodexLogin" />
-            </section>
-            <section class="kt-v2-card p-4 provider-section" data-place="keys" data-provider-section="keys">
-              <h3 class="provider-section-title">{{ t("settings.providers.keysTitle") }}</h3>
-              <div class="provider-section-hint flex items-start justify-between gap-3">
-                <p class="min-w-0 break-words">{{ keysPlace ? t("settings.keys.storageHint", { place: keysPlace }) : t("settings.keys.inKeychain") }}</p>
-                <button v-if="foldableKeyCount" type="button" class="provider-fold-toggle" :aria-expanded="showUnconfiguredKeys" :aria-label="foldToggleLabel" :title="foldToggleLabel" data-control="keys.unfold" data-test="keys-fold-toggle" @click="showUnconfiguredKeys = !showUnconfiguredKeys">
-                  <span class="w-4 h-4" :class="showUnconfiguredKeys ? 'i-carbon-chevron-up' : 'i-carbon-chevron-down'" aria-hidden="true" />
-                </button>
-              </div>
-              <template v-for="backend in shownKeyBackends" :key="backend.name">
+            </SettingsGroup>
+            <AccountUsagePanel :key="logins" data-place="usage" :node="providerNode" :active="true" @login="runCodexLogin" />
+            <SettingsGroup :title="t('settings.providers.keysTitle')" :description="keysPlace ? t('settings.keys.storageHint', { place: keysPlace }) : t('settings.keys.inKeychain')" class="[overflow-wrap:anywhere]" data-place="keys" data-provider-section="keys">
+              <div v-for="backend in shownKeyBackends" :key="backend.name">
                 <ProviderKeyRow v-model="keyInput" :backend="backend" :editing="editingKey === backend.name" @edit="startEditKey(backend.name)" @save="saveKey(backend.name)" @cancel="editingKey = ''" @delete="deleteKey(backend.name)" />
                 <ProviderLook :look="looks[backend.name]" />
                 <QwenEndpoint v-if="backend.built_in && backend.name === 'qwen' && providerNode === '_host'" :backend="backend" @saved="loadBackends" />
-              </template>
-            </section>
-            <section v-if="packageBackends.length" class="kt-v2-card p-4 provider-section" data-place="package-providers" data-provider-section="package">
-              <h3 class="provider-section-title">{{ t("settings.providers.packageTitle") }}</h3>
-              <p class="provider-section-hint">{{ t("settings.providers.packageHint") }}</p>
-              <PackageProviderRow v-for="backend in packageBackends" :key="backend.name" :backend="backend" />
-            </section>
-            <section class="kt-v2-card p-4 provider-section" data-place="own-providers" data-provider-section="custom">
-              <div class="flex items-center justify-between gap-3">
-                <h3 class="provider-section-title">{{ t("settings.providers.customTitle") }}</h3>
-                <el-button size="small" data-control="provider.add" @click="toggleBackendForm">{{ showBackendForm ? t("common.cancel") : t("settings.providers.addCustom") }}</el-button>
               </div>
-              <p class="provider-section-hint">{{ t("settings.providers.customHint") }}</p>
-              <p v-if="!customBackends.length && !showBackendForm" class="kt-text-caption text-warm-400 py-4">{{ t("settings.providers.noCustom") }}</p>
-              <div v-for="backend in customBackends" :key="backend.name" class="custom-provider-entry">
+              <button v-if="foldableKeyCount" type="button" class="w-full min-h-10 px-4 flex items-center gap-2 text-left kt-text-body text-warm-600 dark:text-warm-300 hover:bg-warm-200/60 dark:hover:bg-warm-800" :aria-expanded="showUnconfiguredKeys" data-control="keys.unfold" data-test="keys-fold-toggle" @click="showUnconfiguredKeys = !showUnconfiguredKeys"><span class="shrink-0" :class="showUnconfiguredKeys ? 'i-carbon-chevron-up' : 'i-carbon-chevron-down'" aria-hidden="true" />{{ foldToggleLabel }}</button>
+            </SettingsGroup>
+            <SettingsGroup v-if="packageBackends.length" :title="t('settings.providers.packageTitle')" :description="t('settings.providers.packageHint')" data-place="package-providers" data-provider-section="package">
+              <PackageProviderRow v-for="backend in packageBackends" :key="backend.name" :backend="backend" />
+            </SettingsGroup>
+            <SettingsGroup :title="t('settings.providers.customTitle')" :description="t('settings.providers.customHint')" data-place="own-providers" data-provider-section="custom">
+              <template #action>
+                <KButton size="sm" data-control="provider.add" @click="toggleBackendForm">{{ showBackendForm ? t("common.cancel") : t("settings.providers.addCustom") }}</KButton>
+              </template>
+              <p v-if="!customBackends.length && !showBackendForm" class="px-4 py-3 kt-text-caption text-warm-500">{{ t("settings.providers.noCustom") }}</p>
+              <div v-for="backend in customBackends" :key="backend.name">
                 <component :is="isOAuthBackend(backend) ? OAuthProviderRow : ProviderKeyRow" v-model="keyInput" :backend="backend" :is-new="backend.name === justSaved" :node="providerNode" :editing="editingKey === backend.name" @login="runCodexLogin" @edit="startEditKey(backend.name)" @save="saveKey(backend.name)" @no-key="saveKey(backend.name, NO_KEY)" @cancel="editingKey = ''" @delete="deleteKey(backend.name)">
                   <template #actions>
                     <el-button v-if="backend.base_url && providerNode === '_host'" size="small" data-look :loading="looks[backend.name]?.busy" @click="testBackend(backend.name)">{{ t("settings.providers.look") }}</el-button>
@@ -56,19 +43,21 @@
                   </template>
                 </component>
                 <ProviderLook :look="looks[backend.name]" />
-                <div v-if="showBackendForm && editingBackendName === backend.name" class="border-t border-warm-100 dark:border-warm-800 py-3">
+                <div v-if="showBackendForm && editingBackendName === backend.name" class="kt-v2-line border-t px-4 py-3">
                   <BackendForm :form="backendForm" :native-tool-catalog="nativeToolCatalog" :is-editing="true" @save="saveBackend" @cancel="closeBackendForm" @update-field="onBackendFormUpdate" />
                 </div>
               </div>
-              <div v-if="showBackendForm && !editingBackendName" class="mt-4 pt-3 border-t border-warm-100 dark:border-warm-800">
+              <div v-if="showBackendForm && !editingBackendName" class="px-4 py-3">
                 <BackendForm :form="backendForm" :native-tool-catalog="nativeToolCatalog" :is-editing="false" @save="saveBackend" @cancel="closeBackendForm" @update-field="onBackendFormUpdate" />
               </div>
-            </section>
-            <OutageSettings v-if="providerNode === '_host'" :backends="backends" @saved="loadBackends" />
+            </SettingsGroup>
+            <SettingsFold v-if="providerNode === '_host' && hasOutage(backends)" :inside="[t('settings.outage.title')]" :places="['service-outage']">
+              <OutageSettings :backends="backends" @saved="loadBackends" />
+            </SettingsFold>
           </div>
         </SectionShell>
 
-        <SectionShell v-if="section.id === 'modules'" :title="sectionTitle(section)" :hint="sectionHint(section)">
+        <SectionShell v-if="section.id === 'modules'" :title="sectionTitle(section)" :hint="sectionHint(section)" bare>
           <ModuleSettings data-place="modules" />
         </SectionShell>
 
@@ -76,78 +65,13 @@
         <ModelsSection v-if="section.id === 'models'" data-place="models" :title="sectionTitle(section)" :hint="sectionHint(section)" :backends="backends" @configure="configureDiscovery" />
 
         <!-- ════════════════════════ MCP Servers ════════════════════════ -->
-        <SectionShell v-if="section.id === 'mcp'" :title="sectionTitle(section)" :hint="sectionHint(section)" bare>
-          <div class="flex flex-col gap-3" data-place="mcp">
-            <div v-for="server in mcpServers" :key="server.name" class="kt-v2-card p-4">
-              <div class="flex flex-wrap items-center gap-2 mb-2">
-                <span class="font-medium text-warm-700 dark:text-warm-300 break-all">{{ server.name }}</span>
-                <span class="kt-text-caption px-1.5 py-0.5 rounded bg-sapphire/15 text-sapphire dark:text-sapphire-light font-mono">{{ server.transport }}</span>
-                <div class="ml-auto tight:ml-0 tight:basis-full flex gap-2 [&>.el-button]:!ml-0">
-                  <el-button size="small" plain @click="openMCPEdit(server)">
-                    <span class="i-carbon-edit mr-1" />
-                    {{ t("common.edit") }}
-                  </el-button>
-                  <el-popconfirm :title="t('settings.mcp.deleteConfirm')" @confirm="removeMCPServer(server.name)">
-                    <template #reference>
-                      <el-button size="small" type="danger" plain>{{ t("common.remove") }}</el-button>
-                    </template>
-                  </el-popconfirm>
-                </div>
-              </div>
-              <div class="kt-text-caption text-warm-500 font-mono [overflow-wrap:anywhere]">
-                <span v-if="server.command">{{ server.command }} {{ argsText(server.args) }}</span>
-                <span v-if="server.url">{{ server.url }}</span>
-              </div>
-            </div>
-
-            <div v-if="mcpServers.length === 0" class="text-warm-400 kt-text-body py-4 text-center">{{ t("settings.mcp.none") }}</div>
-
-            <div class="kt-v2-card p-4">
-              <div class="kt-text-body font-medium text-warm-700 dark:text-warm-300 mb-3">{{ t("settings.mcp.addServer") }}</div>
-              <div class="grid grid-cols-2 tight:grid-cols-1 gap-3">
-                <div>
-                  <label class="kt-text-body text-warm-500 mb-1 block">{{ t("settings.mcp.name") }}</label>
-                  <el-input :aria-label="t('settings.mcp.name')" v-model="mcpForm.name" data-control="mcp.name" size="small" placeholder="my-server" />
-                  <p v-if="mcpNameTaken" class="kt-text-caption text-amber-shadow dark:text-amber-light mt-1" role="status" data-test="mcp-name-taken">{{ t("settings.mcp.nameTaken") }}</p>
-                </div>
-                <div>
-                  <label class="kt-text-body text-warm-500 mb-1 block">{{ t("settings.mcp.transport") }}</label>
-                  <el-select :aria-label="t('settings.mcp.transport')" v-model="mcpForm.transport" data-control="mcp.transport" size="small" class="w-full">
-                    <el-option v-for="option in MCP_TRANSPORT_OPTIONS" :key="option.value" :value="option.value" :label="t(option.labelKey)" />
-                  </el-select>
-                  <p class="kt-text-caption text-warm-500 mt-1" data-test="mcp-add-transport-hint">{{ t(transportOption(mcpForm.transport).hintKey) }}</p>
-                </div>
-                <div v-if="mcpForm.transport === 'stdio'">
-                  <label class="kt-text-body text-warm-500 mb-1 block">{{ t("settings.mcp.command") }}</label>
-                  <el-input :aria-label="t('settings.mcp.command')" v-model="mcpForm.command" data-control="mcp.command" size="small" placeholder="npx" />
-                </div>
-                <div v-if="mcpForm.transport === 'stdio'">
-                  <label class="kt-text-body text-warm-500 mb-1 block">{{ t("settings.mcp.args") }}</label>
-                  <el-input :aria-label="t('settings.mcp.args')" v-model="mcpForm.argsStr" data-control="mcp.args" size="small" placeholder="-y @modelcontextprotocol/server-filesystem ./" />
-                </div>
-                <div v-if="mcpForm.transport !== 'stdio'" class="col-span-2 tight:col-span-1" data-test="mcp-add-url">
-                  <label class="kt-text-body text-warm-500 mb-1 block">{{ t("settings.mcp.url") }}</label>
-                  <el-input :aria-label="t('settings.mcp.url')" v-model="mcpForm.url" data-control="mcp.url" size="small" placeholder="https://mcp.example.com/mcp" />
-                </div>
-              </div>
-              <div class="flex gap-2 mt-3">
-                <el-button type="primary" size="small" :disabled="!mcpForm.name || (mcpForm.transport === 'stdio' ? !mcpForm.command : !mcpForm.url)" data-control="mcp.add" @click="addMCPServer">
-                  {{ t(mcpNameTaken ? "settings.mcp.replace" : "settings.mcp.addServerButton") }}
-                </el-button>
-              </div>
-            </div>
-          </div>
-        </SectionShell>
+        <McpSection v-if="section.id === 'mcp'" :title="sectionTitle(section)" :hint="sectionHint(section)" @not-loaded="sayNotLoaded" />
 
         <!-- ════════════════════════ Account ════════════════════════ -->
         <SectionShell v-if="section.id === 'account'" :title="sectionTitle(section)" :hint="sectionHint(section)" bare>
-          <template #aside><NodeScope v-model="providerNode" /></template>
-          <div class="flex flex-col gap-4">
+          <div class="flex flex-col gap-6">
             <PeopleSwitch v-if="auth.mayChangeHost" />
-            <!-- KohakuTerrarium account (L4) — only when logged into a
-               multi-user host. Provider usage follows below. -->
             <AccountSection v-if="auth.currentUser" data-place="account" />
-            <AccountUsagePanel v-if="auth.mayChangeHost" :key="logins" data-place="usage" :node="providerNode" :active="true" @login="runCodexLogin" />
           </div>
         </SectionShell>
 
@@ -157,28 +81,15 @@
         </SectionShell>
 
         <!-- ════════════════════════ Agent runtime: sessions + drives ════════════════════════ -->
-        <SectionShell v-if="section.id === 'runtime'" :title="sectionTitle(section)" :hint="sectionHint(section)" bare>
-          <div class="flex flex-col gap-6">
-            <SessionSummaryPanel />
-            <SettingsGroup data-place="image-context">
-              <SettingsRow :title="t('settings.imageContext.title')">
-                <el-input-number v-if="imageContext.ready" v-model="imageContext.count" :min="1" :max="Number.MAX_SAFE_INTEGER" :precision="0" :disabled="imageContext.busy" :aria-label="t('settings.imageContext.title')" data-test="image-context-count" @change="saveImageContext" />
-              </SettingsRow>
-            </SettingsGroup>
-            <SpawnSettingsPanel />
-            <NodeSettingsPanel />
-            <DriveSettingsPanel data-place="drives" @open-drives="onOpenDrives" />
-          </div>
-        </SectionShell>
+        <BehaviourSection v-if="section.id === 'runtime'" />
 
         <!-- ════════════════════════ Software: version, updates, install details ════════════════════════ -->
         <SoftwareSection v-if="section.id === 'software'" />
 
-        <!-- ════════════════════════ Storage: left files, config files ════════════════════════ -->
-        <SectionShell v-if="section.id === 'storage'" :title="sectionTitle(section)" :hint="sectionHint(section)" bare>
-          <LeftFilesGroup />
-          <AdvancedPanel v-if="auth.mayChangeHost" data-place="config-files" class="mt-6" />
-        </SectionShell>
+        <ComputerSection v-if="section.id === 'computer'" />
+
+        <!-- ════════════════════════ Files: where they are, what may go ════════════════════════ -->
+        <FilesSection v-if="section.id === 'storage'" />
 
         <AuditSection v-if="section.id === 'audit'" data-place="audit" :title="sectionTitle(section)" :hint="sectionHint(section)" />
 
@@ -190,72 +101,74 @@
         <RemoteSection v-if="section.id === 'remote'" />
       </template>
     </SettingsLayout>
-    <MCPServerEditModal v-model="mcpEditOpen" :server="mcpEditTarget" @saved="onMCPEditSaved" />
     <CodexLoginModal :open="codexModalOpen" :node="codexModalNode" @close="codexModalOpen = false" @done="onCodexLoginDone" />
   </div>
 </template>
 
 <script setup>
-import { computed, reactive, ref, onMounted, watch, onDeactivated, onBeforeUnmount } from "vue"
+import { computed, reactive, ref, onMounted, watch, onBeforeUnmount, watchEffect } from "vue"
 import { ElMessage, ElMessageBox } from "element-plus"
 
+import KButton from "@/design/ActionButton.vue"
+import SettingsGroup from "@/design/settings/SettingsGroup.vue"
 import AccountSection from "@/features/accounts/account/AccountSection.vue"
 import PeopleSwitch from "@/features/accounts/people/PeopleSwitch.vue"
 import AccountUsagePanel from "@/features/settings/account/AccountUsagePanel.vue"
-import AdvancedPanel from "@/features/settings/sections/AdvancedPanel.vue"
+import BehaviourSection from "@/features/settings/behaviour/BehaviourSection.vue"
 import ModuleSettings from "@/features/settings/modules/ModuleSettings.vue"
-import LeftFilesGroup from "@/features/settings/storage/LeftFilesGroup.vue"
+import FilesSection from "@/features/settings/storage/FilesSection.vue"
 import AuditSection from "@/features/settings/audit/AuditSection.vue"
 import BackendForm from "@/features/settings/providers/BackendForm.vue"
 import CodexLoginModal from "@/features/settings/providers/CodexLoginModal.vue"
 import DesktopAppSettings from "@/features/settings/sections/DesktopAppSettings.vue"
-import KButton from "@/design/ActionButton.vue"
-import SettingsGroup from "@/design/settings/SettingsGroup.vue"
-import SettingsRow from "@/design/settings/SettingsRow.vue"
 import { onShownAgain } from "@/design/settings/useSectionLoad"
-import { useHostsStore } from "@/platform/hosts/hosts"
-import DriveSettingsPanel from "@/features/drives/settings/DriveSettingsPanel.vue"
 import OAuthProviderRow from "@/features/settings/providers/OAuthProviderRow.vue"
 import OutageSettings from "@/features/settings/providers/OutageSettings.vue"
+import { hasOutage } from "@/features/settings/providers/outage"
 import PackageProviderRow from "@/features/settings/providers/PackageProviderRow.vue"
 import ProviderLook from "@/features/settings/providers/ProviderLook.vue"
 import { useProviderLooks } from "@/features/settings/providers/useProviderLooks"
 import QwenEndpoint from "@/features/settings/providers/QwenEndpoint.vue"
 import ProviderKeyRow from "@/features/settings/providers/ProviderKeyRow.vue"
-import { connectModel } from "@/features/setup/state"
+import ConnectPart from "@/features/setup/settings/ConnectPart.vue"
+import ConnectedGroup from "@/features/setup/settings/ConnectedGroup.vue"
+import { connecting } from "@/features/setup/state"
 import { deleteProvider } from "@/features/settings/providers/deletion/deleteProvider"
-import MCPServerEditModal from "@/features/settings/modals/MCPServerEditModal.vue"
+import McpSection from "@/features/settings/mcp/McpSection.vue"
 import SectionShell from "@/features/session/settings/SectionShell.vue"
 import AppearanceSection from "@/features/settings/sections/AppearanceSection.vue"
 import ModelsSection from "@/features/settings/sections/ModelsSection.vue"
 import NotificationsSection from "@/features/settings/sections/NotificationsSection.vue"
+import SettingsFold from "@/features/settings/layout/SettingsFold.vue"
 import SettingsLayout from "@/features/settings/layout/SettingsLayout.vue"
+import { step } from "@/features/pointing/pointing"
 import NodeScope from "@/features/cluster/NodeScope.vue"
 import SitesPane from "@/features/settings/sections/SitesPane.vue"
 import { registerBuiltinSettingsSections } from "@/features/settings/builtinSections"
 import RemoteSection from "@/features/settings/remote/RemoteSection.vue"
 import StartupSection from "@/features/settings/startup/StartupSection.vue"
 import { useServerStartStore } from "@/features/settings/startup/serverStart"
-import SessionSummaryPanel from "@/features/settings/sections/SessionSummaryPanel.vue"
-import NodeSettingsPanel from "@/features/settings/NodeSettingsPanel.vue"
-import SpawnSettingsPanel from "@/features/settings/SpawnSettingsPanel.vue"
 import SoftwareSection from "@/features/settings/software/SoftwareSection.vue"
 import { useDensity } from "@/platform/device/useDensity"
 import { LOOSE, score } from "@/features/shell/palette/find/match"
 import { usePlaces } from "@/features/shell/palette/find/places"
 import { useAuthStore } from "@/platform/hosts/auth"
-import { activeSection, askedAnchor, selectSection } from "@/features/settings/store/settingsNav"
+import { activeSection, askedAnchor, leadTo, selectSection, whereIs } from "@/features/settings/store/settingsNav"
 import { visibleSettingsGroups } from "@/features/settings/store/settingsSectionRegistry"
 import { useI18n } from "@/platform/i18n/i18n"
 import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
 import "@/platform/i18n/settingsTexts"
 import { invalidateProviderModels } from "@/platform/api/providerModels"
 
-const auth = useAuthStore()
-import { configAPI, settingsAPI } from "@/platform/api/api"
+import { settingsAPI } from "@/platform/api/api"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
-import { argsOf, argsText } from "@/features/settings/modules/commandArgs"
-import { MCP_TRANSPORT_OPTIONS, transportOption } from "@/features/settings/modules/mcpTransports"
+import { lazyView } from "@/platform/pageVersion/lazyView"
+
+const ComputerSection = lazyView(() => import("@/features/settings/computer/ComputerSection.vue"), {
+  prefetch: false,
+})
+
+const auth = useAuthStore()
 
 const { t } = useI18n()
 const { isCompact } = useDensity()
@@ -288,8 +201,10 @@ watch(
   () => [props.section, props.sectionRequest, sections.value.map((s) => s.id).join("|")],
   () => {
     const request = JSON.stringify([props.section, props.sectionRequest])
-    if (request !== appliedSectionRequest && sections.value.some((s) => s.id === props.section)) {
-      selectSection(props.section)
+    const { section, anchor } = whereIs(props.section)
+    if (request !== appliedSectionRequest && sections.value.some((s) => s.id === section)) {
+      selectSection(section)
+      if (anchor) leadTo(anchor)
       appliedSectionRequest = request
       revealRequest.value += 1
       emit("section-applied", { section: props.section, request: props.sectionRequest })
@@ -298,56 +213,11 @@ watch(
   { immediate: true },
 )
 
-const hosts = useHostsStore()
-const imageContext = ref({})
-const imageCount = (file) => (file.content.trim() ? JSON.parse(file.content).count : 50)
-async function loadImageContext() {
-  const form = reactive({ count: undefined, ready: false, busy: true })
-  imageContext.value = form
-  if (activeTab.value !== "runtime") return
-  try {
-    form.count = form.stored = imageCount(await settingsAPI.readConfigFile("image-context"))
-    form.ready = true
-  } catch (error) {
-    if (form === imageContext.value) ElMessage.error(String(error.response?.data?.detail || error.message))
-  } finally {
-    form.busy = false
-  }
-}
-/** Keep the number as soon as it is changed; one that is refused, or an emptied field, goes back to what is stored. */
-async function saveImageContext(count) {
-  const form = imageContext.value
-  if (!form.ready || form.busy || count === form.stored) return
-  if (!Number.isSafeInteger(count) || count < 1) {
-    form.count = form.stored
-    return
-  }
-  form.busy = true
-  try {
-    await settingsAPI.writeConfigFile("image-context", JSON.stringify({ count }))
-    form.stored = count
-    if (form === imageContext.value) ElMessage.success(t("common.status.done"))
-  } catch (error) {
-    form.count = form.stored
-    if (form === imageContext.value) ElMessage.error(String(error.response?.data?.detail || error.message))
-  } finally {
-    form.busy = false
-  }
-}
-watch(() => [activeTab.value, hosts.activeHostId, hosts.activeBaseURL, hosts.activeUserToken], loadImageContext, { immediate: true, flush: "sync" })
-onShownAgain(loadImageContext)
-/** Take a number somebody else set, unless one is being typed here. */
-async function followImageContext() {
-  const form = imageContext.value
-  if (!form.ready || form.busy || form.count !== form.stored) return
-  const file = await settingsAPI.readConfigFile("image-context").catch(() => null)
-  if (file && form === imageContext.value && form.count === form.stored) form.count = form.stored = imageCount(file)
-}
-onDeactivated(() => (imageContext.value = {}))
-onBeforeUnmount(() => (imageContext.value = {}))
-
 const sectionTitle = (section) => (section.labelKey ? t(section.labelKey) : section.label)
 const sectionHint = (section) => (section.descriptionKey ? t(section.descriptionKey) : section.description)
+
+// A guide to a model points at what stands on that page.
+watchEffect(() => activeTab.value === "providers" && step.value?.control.startsWith("setup.") && (connecting.value = true))
 
 // ───────── Provider auth state ─────────
 
@@ -458,11 +328,7 @@ async function onCodexLoginDone() {
   await loadBackends()
 }
 
-// Re-fetch keys whenever the user switches target node. Backends and
-// presets remain host-managed metadata; only the key + Codex-OAuth
-// state is per-node. Codex usage is per-node too, so refresh it when the
-// Account tab is open (otherwise it shows the old node's usage until a
-// manual Refresh) — UXI-13.
+// Backends and presets are the host's; keys and logins are each node's own.
 watch(providerNode, () => {
   loadKeys()
 })
@@ -645,94 +511,16 @@ async function deleteBackend(name) {
   await loadKeys()
 }
 
-// ───────── MCP ─────────
-
-const mcpServers = ref([])
-const mcpForm = reactive({
-  name: "",
-  transport: "stdio",
-  command: "",
-  argsStr: "",
-  url: "",
-})
-
-/** A server that has the name already is replaced when the form is saved. */
-const mcpNameTaken = computed(() => mcpServers.value.some((server) => server.name === mcpForm.name))
-
-const mcpEditOpen = ref(false)
-const mcpEditTarget = ref(null)
-
-function openMCPEdit(server) {
-  mcpEditTarget.value = server
-  mcpEditOpen.value = true
-}
-
-function onMCPEditSaved() {
-  loadMCP()
-}
-
-async function loadMCP() {
-  try {
-    const data = await settingsAPI.listMCP()
-    mcpServers.value = data.servers || []
-  } catch (err) {
-    sayNotLoaded(err)
-  }
-}
-
-async function addMCPServer() {
-  if (!mcpForm.name) return
-  const said = mcpNameTaken.value ? "settings.mcp.saved" : "settings.mcp.added"
-  try {
-    const stdio = mcpForm.transport === "stdio"
-    const payload = {
-      name: mcpForm.name,
-      transport: mcpForm.transport,
-      command: stdio ? mcpForm.command : "",
-      args: stdio ? argsOf(mcpForm.argsStr) : [],
-      url: stdio ? "" : mcpForm.url,
-    }
-    await settingsAPI.addMCP(payload)
-    ElMessage.success(t(said, { name: mcpForm.name }))
-    mcpForm.name = ""
-    mcpForm.command = ""
-    mcpForm.argsStr = ""
-    mcpForm.url = ""
-    await loadMCP()
-  } catch (err) {
-    ElMessage.error(err.response?.data?.detail || t("settings.mcp.addFailed"))
-  }
-}
-
-async function removeMCPServer(name) {
-  try {
-    await settingsAPI.removeMCP(name)
-    ElMessage.success(t("settings.mcp.removed", { name }))
-    await loadMCP()
-  } catch (err) {
-    ElMessage.error(err.response?.data?.detail || t("settings.mcp.removeFailed"))
-  }
-}
-
 // ───────── Lifecycle ─────────
 
 onMounted(async () => {
   await loadKeys()
   await loadBackends()
   await loadNativeTools()
-  await loadMCP()
 })
 useServerChanged(["settings", "packages"], () => {
   loadBackends()
-  loadMCP()
-  followImageContext()
 })
-
-// The Drives *record* panel lives in a workspace, not in global Settings.
-// Point the operator there rather than force a cross-context navigation.
-function onOpenDrives() {
-  ElMessage.info(t("settings.drive.openPanel"))
-}
 </script>
 
 <style>
@@ -746,43 +534,10 @@ function onOpenDrives() {
 }
 .settings-page .provider-row[data-place].kt-place-shown {
   outline-offset: -2px;
-  margin-inline: -0.6rem;
-  padding-inline: 0.6rem;
 }
 </style>
 
 <style scoped>
-.provider-section-title {
-  font-size: var(--kt-fs-body);
-  font-weight: 600;
-  color: var(--el-text-color-primary);
-}
-.provider-section-hint {
-  font-size: var(--kt-fs-caption);
-  line-height: 1.5;
-  margin-top: 0.4rem;
-  color: var(--el-text-color-secondary);
-}
-.provider-fold-toggle {
-  display: inline-flex;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  margin-right: -7px;
-  border-radius: 4px;
-  color: var(--el-color-primary);
-  cursor: pointer;
-}
-.provider-fold-toggle:hover,
-.provider-fold-toggle:focus-visible {
-  background: var(--el-fill-color-light);
-}
-.custom-provider-entry + .custom-provider-entry {
-  border-top: 1px solid var(--el-border-color-lighter);
-}
-
 /* ── Page-level flex chain ──
    The page is a non-scrolling flex column: header stays fixed, tabs fill
    the remaining viewport, and each tab pane manages its OWN scroll region.
@@ -797,44 +552,5 @@ function onOpenDrives() {
 /* The layout's content column scrolls; a pane only needs its natural height. */
 .settings-pane {
   padding-bottom: 1rem;
-}
-
-.attention-group {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-  border: 1px solid var(--el-border-color-lighter);
-  border-radius: 0.5rem;
-  padding: 0.75rem;
-}
-
-.attention-group-children {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-  border-top: 1px solid var(--el-border-color-lighter);
-  padding: 0.75rem 0 0 0.75rem;
-}
-
-.attention-setting-row,
-.attention-permission-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-}
-
-.attention-permission-row {
-  border-top: 1px solid var(--el-border-color-lighter);
-  padding-top: 0.75rem;
-}
-
-.attention-platform-badge {
-  border-radius: 0.25rem;
-  background: var(--el-fill-color-light);
-  color: var(--el-text-color-placeholder);
-  font-size: var(--kt-fs-micro);
-  line-height: 1rem;
-  padding: 0 0.375rem;
 }
 </style>

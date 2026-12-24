@@ -80,14 +80,16 @@ WORDS = {
         "MCP 서버",
         "MCP-Server",
     ),
-    "Tool servers new sessions can use.": (
-        "新的工作階段可以使用的工具伺服器。",
-        "新的会话可以使用的工具服务器。",
-        "新しいセッションで使えるツールサーバー。",
-        "새 세션에서 쓸 수 있는 도구 서버.",
-        "Werkzeug-Server für neue Sitzungen.",
+    "Servers with tools for every creature.": (
+        "提供工具給每個生物的伺服器。",
+        "提供工具给每个生物的服务器。",
+        "すべてのクリーチャーにツールを提供するサーバー。",
+        "모든 크리처에게 도구를 제공하는 서버.",
+        "Server mit Werkzeugen für alle Kreaturen.",
     ),
-    "Look": ("外觀", "外观", "外観", "모양", "Aussehen"),
+    "Appearance": ("外觀", "外观", "外観", "모양", "Darstellung"),
+    "Behaviour": ("行為", "行为", "動作", "동작", "Verhalten"),
+    "behaviour": ("行為", "行为", "動作", "동작", "Verhalten"),
     "Layout, colours and notices of this terminal.": (
         "這個終端機的版面、顏色與通知。",
         "这个终端的布局、颜色与通知。",
@@ -788,7 +790,13 @@ WORDS = {
         "0: ohne Ende",
     ),
     "Again after": ("每隔", "每隔", "更新の間隔", "갱신 간격", "Erneut nach"),
-    "Ask first": ("先詢問", "先询问", "先に確認する", "먼저 묻기", "Erst fragen"),
+    "Ask before changes": (
+        "更動前先詢問",
+        "更改前先询问",
+        "変更の前に確認する",
+        "변경 전에 묻기",
+        "Vor Änderungen fragen",
+    ),
     "Creatures in a process of their own": (
         "生物放在自己的程序裡",
         "生物放在自己的进程里",

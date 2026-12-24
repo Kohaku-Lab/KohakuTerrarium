@@ -383,3 +383,23 @@ class TestLocations:
         assert page.total == 1
         assert idx.list(locations=set()).total == 0
         assert idx.list(locations=None).total == 3
+
+
+def test_what_another_process_writes_is_in_the_next_list(tmp_path):
+    """The node beside the server writes rows; projects are counted without a scan."""
+    server = SessionIndex(tmp_path / "index.kvault")
+    node = SessionIndex(tmp_path / "index.kvault")
+    try:
+        server.upsert(_entry(filename="one.kohakutr", node_id="a"))
+        assert [set(ix.location_counts()) for ix in (server, node)] == [{("a", "")}] * 2
+        node.upsert(_entry(filename="one.kohakutr", node_id="b"))
+        node.upsert(_entry(filename="two.kohakutr", node_id="b"))
+        assert server.location_counts()[("b", "")][0] == 2
+        assert server.list().total == 2
+        server.delete("two.kohakutr")
+        assert node.names() == {"one"}
+        node.clear()
+        assert server.location_counts() == {}
+    finally:
+        server.close()
+        node.close()

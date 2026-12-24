@@ -90,7 +90,7 @@ class AgentEventLoopMixin:
         self._startup_output = StartupOutput()
         # Live chat reply captures this agent still writes into.
         self._reply_captures: set[ReplyCapture] = set()
-        self._bg_dispatch_acks: list[str] = []
+        self._bg_dispatch_acks: dict[str, str] = {}
         self._commands_answered: list[str] = []
         self._command_answers_given: set[tuple[str, str]] = set()
         # The single infinite event queue + its one consumer (queue-first
@@ -327,14 +327,15 @@ class AgentEventLoopMixin:
 
         A fault outside the rounds is raised once everybody has heard of the end."""
         primary = run[0].event
+        joins = not (run[0].alone or keeps_own_turn(primary))
         fault = None
         try:
-            if not keeps_own_turn(primary):
+            if joins:
                 self._join_claimed(self._claim_foldable())
             events = [env.event for env in run]
             begun = len(events)
             await self._begin_batch(events)
-            if not keeps_own_turn(primary):
+            if joins:
                 await self._take_late_arrivals(events)
             self._open_requests(events, begun)
             ending = await self._process_batch_with_controller(events, self.controller)

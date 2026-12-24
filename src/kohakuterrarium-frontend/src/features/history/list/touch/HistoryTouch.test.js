@@ -4,8 +4,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const api = vi.hoisted(() => ({
   list: vi.fn(),
+  choices: vi.fn(async () => ({ oldest: "", creatures: [{ name: "lead" }, { name: "bob" }] })),
   listOpen: vi.fn(async () => []),
   delete: vi.fn(),
+  deleteSeveral: vi.fn(),
   setTitle: vi.fn(),
 }))
 const messages = vi.hoisted(() => ({
@@ -297,6 +299,28 @@ describe("order and filter", () => {
     expect(w.get('[data-test="history-filter"]').attributes("aria-label")).toContain("app")
     await press("history-everywhere")
     expect(api.list.mock.lastCall[0]).not.toHaveProperty("project")
+  })
+
+  it("narrows to a creature, and deletes the rows that were tapped", async () => {
+    api.list.mockResolvedValue({ sessions: many(0, 3), total: 3 })
+    await mountPage()
+    await filter()
+    const creature = body("history-creature")
+    creature.value = "bob"
+    creature.dispatchEvent(new Event("change"))
+    await flushPromises()
+    expect(api.list.mock.lastCall[0]).toMatchObject({ creature: "bob" })
+    expect(w.get('[data-test="history-filter"]').attributes("aria-label")).toContain("bob")
+    await press("history-choose")
+    for (const key of ["s0", "s2"])
+      await row(key).get('[data-test="history-open"]').trigger("click")
+    messages.confirm.mockResolvedValueOnce()
+    api.deleteSeveral.mockResolvedValue({ deleted: ["s0", "s2"], failed: [] })
+    api.list.mockResolvedValue({ sessions: many(1, 1), total: 1 })
+    await press("history-delete-chosen")
+    expect(api.deleteSeveral.mock.calls.map(([names]) => names)).toEqual([["s0", "s2"]])
+    expect(w.find('[data-test="history-choosing"]').exists()).toBe(false)
+    expect(w.findAll('[data-test="history-open"]')).toHaveLength(1)
   })
 
   it("resumes on the machine picked there, and reads the whole list for headings by project", async () => {

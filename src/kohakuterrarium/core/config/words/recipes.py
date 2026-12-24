@@ -15,6 +15,27 @@ WORDS: dict[str, tuple[str, ...]] = {
         "`{where}`에 채널 '{name}'이(가) 있지만 이 레시피에는 선언되어 있지 않습니다. '{meant}'인가요?",
         "`{where}` nennt den Kanal „{name}“, den das Rezept nicht deklariert; ist „{meant}“ gemeint?",
     ),
+    "`{where}` names the creature '{name}', which the recipe does not declare": (
+        "`{where}` 寫了生物「{name}」，但這份配方沒有宣告它",
+        "`{where}` 写了生物“{name}”，但这份配方没有声明它",
+        "`{where}` にクリーチャー「{name}」がありますが、このレシピでは宣言されていません",
+        "`{where}`에 크리처 '{name}'이(가) 있지만 이 레시피에는 선언되어 있지 않습니다",
+        "`{where}` nennt die Kreatur „{name}“, die das Rezept nicht deklariert",
+    ),
+    "`{where}` names the creature '{name}', which the recipe does not declare; did you mean '{meant}'?": (
+        "`{where}` 寫了生物「{name}」，但這份配方沒有宣告它；你是不是要寫「{meant}」？",
+        "`{where}` 写了生物“{name}”，但这份配方没有声明它；你是不是要写“{meant}”？",
+        "`{where}` にクリーチャー「{name}」がありますが、このレシピでは宣言されていません。「{meant}」のことですか？",
+        "`{where}`에 크리처 '{name}'이(가) 있지만 이 레시피에는 선언되어 있지 않습니다. '{meant}'인가요?",
+        "`{where}` nennt die Kreatur „{name}“, die das Rezept nicht deklariert; ist „{meant}“ gemeint?",
+    ),
+    "`parent` leads in a circle: {names}": (
+        "`parent` 繞成了一圈：{names}",
+        "`parent` 绕成了一圈：{names}",
+        "`parent` が循環しています: {names}",
+        "`parent`가 서로 돌고 돕니다: {names}",
+        "`parent` läuft im Kreis: {names}",
+    ),
     "The output of '{name}' is wired to '{target}', and no creature of the team has that name": (
         "「{name}」的輸出接到「{target}」，但團隊裡沒有叫這個名稱的生物",
         "“{name}”的输出接到“{target}”，但团队里没有叫这个名称的生物",

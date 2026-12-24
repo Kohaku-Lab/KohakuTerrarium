@@ -3,7 +3,7 @@
     <p v-if="!entries.length" class="col-span-full kt-text-caption text-warm-400 italic">{{ layout.empty || "This module has no runtime-mutable options." }}</p>
 
     <component :is="group.advanced ? 'details' : 'div'" v-for="group in groups" :key="String(group.advanced)" :class="group.advanced ? 'border-t kt-v2-line pt-3' : ''">
-      <summary v-if="group.advanced" class="cursor-pointer kt-text-caption font-medium text-warm-500 py-1">{{ layout.advancedLabel }}</summary>
+      <FoldSummary v-if="group.advanced" class="kt-text-caption font-medium py-1">{{ layout.advancedLabel }}</FoldSummary>
       <div class="grid grid-cols-2 tight:grid-cols-1" :class="[layout.spacious ? 'gap-x-5 gap-y-5' : 'gap-x-3 gap-y-2.5', group.advanced ? 'pt-4' : '']">
         <div v-for="entry in group.entries" :key="entry.key" class="flex flex-col min-w-0" :class="[layout.spacious ? 'gap-2' : 'gap-1', isWide(entry) || entry.ui.wide ? 'col-span-full' : 'col-span-1']" :data-field="entry.key">
           <label class="font-medium flex items-center gap-1 min-w-0" :class="layout.spacious ? 'kt-text-body text-warm-600 dark:text-warm-300' : 'kt-text-body text-warm-500'">
@@ -37,7 +37,7 @@
           <p v-if="dictErrors[entry.key]" class="kt-text-micro text-coral font-mono">{{ layout.invalidJson || "Invalid JSON" }}: {{ dictErrors[entry.key] }}</p>
           <p v-if="entry.ui.hint || entry.spec?.hint" :class="layout.spacious ? 'kt-text-caption text-warm-500 leading-relaxed' : 'kt-text-micro text-warm-400'">{{ entry.ui.hint || entry.spec.hint }}</p>
           <details v-if="entry.ui.availability && Object.keys(entry.ui.disabledValues || entry.spec?.disabled_values || {}).length" class="kt-text-caption text-warm-500 leading-relaxed">
-            <summary class="cursor-pointer">{{ layout.availabilityLabel }}</summary>
+            <FoldSummary>{{ layout.availabilityLabel }}</FoldSummary>
             <div v-for="notice in unavailableNotices(entry)" :key="notice.reason" class="mt-2 pl-3 border-l kt-v2-line">
               <p class="font-medium">{{ notice.labels.join(" / ") }}</p>
               <p class="mt-1 break-words whitespace-pre-line">{{ notice.reason }}</p>
@@ -69,6 +69,7 @@
 
 <script setup>
 import { computed, onBeforeUnmount, ref, watch } from "vue"
+import FoldSummary from "@/design/text/FoldSummary.vue"
 
 /**
  * Auto-sync schema-driven options form for a single module.

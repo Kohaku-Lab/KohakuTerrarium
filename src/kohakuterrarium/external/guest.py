@@ -12,6 +12,7 @@ from typing import Any
 from kohakuterrarium.core.agent.turn.output_wiring import TurnEnding
 from kohakuterrarium.core.events import TriggerEvent
 from kohakuterrarium.external.assembly import ExternalCreature
+from kohakuterrarium.external.hearing import Hearing
 from kohakuterrarium.external.types import ExternalInput
 from kohakuterrarium.modules.output.event import OutputEvent
 
@@ -46,7 +47,9 @@ class GuestCreature(ExternalCreature):
         self.watcher: asyncio.Task | None = None
         self.left = False
         self._arrived = asyncio.Event()
-        self._waiting = 0
+        self.hearing = Hearing()
+        # When the user wrote what the agent has not read yet.
+        self._unread: list[float] = []
         self._to_ask: dict[str, OutputEvent] = {}
         self.last_seen = time.time()
         # What it did last: ``{at, what, to, text}``.
@@ -62,6 +65,8 @@ class GuestCreature(ExternalCreature):
                 await self.output_router.emit(question)
             elif self.on_direct is not None:
                 self.on_direct(item)
+                if item.kind == "user_input" and not item.channel:
+                    self._unread.append(time.time())
         self.announce()
 
     async def put_question(self, question: OutputEvent) -> None:
@@ -98,29 +103,32 @@ class GuestCreature(ExternalCreature):
         """Record contact from the outside agent."""
         self.last_seen = time.time()
 
+    def was_here(self, at: float) -> None:
+        """It was heard of last at the time ``at``, before this seat was made."""
+        self.last_seen = at
+        self.hearing = Hearing(since=at)
+
     def did(self, what: str, to: str, text: str) -> None:
         """Note what it did last, for lists of the agents outside KT."""
         text = " ".join(text.split())[:LAST_LETTERS]
         self.last = {"at": time.time(), "what": what, "to": to, "text": text}
 
-    def begin_wait(self) -> None:
-        self._waiting += 1
-        self.seen()
-
-    def end_wait(self) -> None:
-        self._waiting -= 1
-        self.seen()
+    def has_read(self, until: float) -> None:
+        """The agent was given every message up to the time ``until``."""
+        self._unread = [at for at in self._unread if at > until]
 
     @property
     def idle_for(self) -> float:
         """Seconds without contact; 0 while the agent waits for messages."""
-        return 0.0 if self._waiting else max(0.0, time.time() - self.last_seen)
+        return 0.0 if self.hearing.now else max(0.0, time.time() - self.last_seen)
 
     def presence(self) -> dict[str, Any]:
-        """What is known about the outside agent: last contact, if it waits, and what it
-        did last here."""
+        """What is known about the outside agent: last contact, whether it hears a message
+        now (:meth:`Hearing.facts`), since when it has not read words of the user
+        (``unheard``), and what it did last here."""
         return {
             "last_seen": self.last_seen,
-            "waiting": self._waiting > 0,
+            **self.hearing.facts(),
+            "unheard": self._unread[0] if self._unread else None,
             "last": self.last,
         }

@@ -17,6 +17,7 @@ from kohakuterrarium.core.config.load import AgentConfig
 from kohakuterrarium.core.loader import (
     CodeLeftOutError,
     ModuleLoader,
+    Part,
     make_instance,
     takes_option,
 )
@@ -35,6 +36,7 @@ from kohakuterrarium.utils.near_words import close_to
 
 logger = get_logger(__name__)
 
+A_TRIGGER = Part("trigger", BaseTrigger, ("wait_for_trigger",))
 _TYPES = ("timer", "context", "channel", "custom", "package")
 
 
@@ -154,10 +156,15 @@ def _load_trigger(
         cls = loader.load_class(module, class_name, module_type)
         options, prompt = trigger_config.options, trigger_config.prompt
         if takes_option(cls, "prompt") and "prompt" not in options:
-            return make_instance(cls, options, prompt=prompt)
-        if prompt is not None:
-            options = {"prompt": prompt, **options}
-        return make_instance(cls, options)
+            trigger = make_instance(cls, options, prompt=prompt)
+        else:
+            if prompt is not None:
+                options = {"prompt": prompt, **options}
+            trigger = make_instance(cls, options)
+        if not A_TRIGGER.fits(trigger):
+            place = loader.module_file(module, module_type) or module
+            raise A_TRIGGER.no_fit(class_name, place)
+        return trigger
     except CodeLeftOutError as e:
         logger.info("Trigger left out", trigger=shown, reason=str(e))
         return None

@@ -1,0 +1,174 @@
+"""Where the secrets of a saved config stay: its config file, or the key store of KT.
+
+A secret that the config file gives anyway gets a mark without a name. Any other is
+kept in the key store under a name of its own, and the mark says it (blocking).
+"""
+
+import secrets
+import threading
+from collections.abc import Mapping
+from pathlib import Path
+from typing import Any
+
+from kohakuterrarium.core.config.secrets.fields import Place
+from kohakuterrarium.core.config.secrets.marks import (
+    at_place,
+    fill,
+    hide,
+    mark,
+    read_mark,
+)
+from kohakuterrarium.utils.config_dir import config_path
+from kohakuterrarium.utils.deferred import deferred
+from kohakuterrarium.utils.logging import get_logger
+
+logger = get_logger(__name__)
+
+load_agent_config = deferred("kohakuterrarium.core.config.load:load_agent_config")
+pack_agent_config = deferred("kohakuterrarium.core.config.serde:pack_agent_config")
+_stored_keys = deferred("kohakuterrarium.llm.profiles.api_keys:stored_keys")
+_stored_key = deferred("kohakuterrarium.llm.profiles.api_keys:stored_key")
+_save_api_key = deferred("kohakuterrarium.llm.profiles.api_keys:save_api_key")
+
+# How the key store calls the secrets of sessions.
+KEPT = "session-key:"
+_REMEMBERED = 4096
+
+_lock = threading.Lock()
+# What was decided for a secret of a config, so that each save decides the same.
+_decided: dict[tuple[str, str, Place, str], str | None] = {}
+
+
+def new_name() -> str:
+    """A name for a secret of a session that nobody can guess."""
+    return f"{KEPT}{secrets.token_hex(8)}"
+
+
+def _kept_as(text: str) -> str | None:
+    """The name ``text`` has in the key store now, given to it if need be."""
+    known = _stored_keys().items()
+    name = next((n for n, key in known if n.startswith(KEPT) and key == text), None)
+    if name is None:
+        name = new_name()
+        _save_api_key(name, text)
+    return name
+
+
+def hidden_config(config: Any, *, file_wins: bool = False) -> Any:
+    """A packed creature config with its secrets kept elsewhere.
+
+    ``file_wins`` is for one saved earlier: what the config file has at the place of a
+    secret now counts, also when it is another one.
+    """
+    source = str(config.get("agent_path") or "") if isinstance(config, Mapping) else ""
+    read: list[Any] = []
+
+    def keep(place: Place, text: str) -> str | None:
+        known = (str(config_path()), source, place, text)
+        if known in _decided:
+            return _decided[known]
+        if not read:
+            read.append(file_config(source))
+        written = at_place(read[0], place)
+        if written == text or (file_wins and isinstance(written, str) and written):
+            name = None
+        else:
+            name = _kept_as(text)
+        if len(_decided) >= _REMEMBERED:
+            _decided.clear()
+        _decided[known] = name
+        return name
+
+    return _hidden(config, keep)
+
+
+def hidden_options(options: Any) -> Any:
+    """Options that the user set, with their secrets kept in the key store."""
+    return _hidden(options, lambda place, text: _kept_as(text))
+
+
+def _hidden(config: Any, keep: Any) -> Any:
+    def kept(place: Place, text: str) -> str | None:
+        try:
+            with _lock:
+                return keep(place, text)
+        except Exception as exc:
+            logger.warning(
+                "secret of a session not kept", at=".".join(place), error=str(exc)
+            )
+            return None
+
+    return hide(config, kept)
+
+
+def file_config(*sources: str | None) -> dict[str, Any] | None:
+    """The packed config that the first readable one of ``sources`` holds now."""
+    for source in filter(None, sources):
+        if not source.startswith("@") and not Path(source).exists():
+            continue
+        try:
+            return pack_agent_config(load_agent_config(source))
+        except Exception as exc:
+            logger.debug("config of a creature not read", source=source, error=str(exc))
+    return None
+
+
+def filled_config(
+    config: dict[str, Any], *sources: str | None
+) -> tuple[dict[str, Any], dict[Place, str]]:
+    """A saved config with its secrets, and the marks of those that are nowhere.
+
+    ``sources`` are further places of its config file, after its ``agent_path``. A
+    mark that comes back names what the user may keep the secret under.
+    """
+    read: list[Any] = []
+
+    def find(place: Place, name: str | None) -> str | None:
+        if name and (text := kept_secret(name)):
+            return text
+        if not read:
+            read.append(file_config(config.get("agent_path"), *sources))
+        written = at_place(read[0], place)
+        return written if isinstance(written, str) and written else None
+
+    filled, missing = fill(config, find)
+    return filled, {
+        place: mark(shown, name or new_name())
+        for place, (shown, name) in missing.items()
+    }
+
+
+def filled_options(options: Any) -> tuple[Any, dict[Place, str]]:
+    """Saved options with their secrets, and the marks of those that are nowhere.
+
+    Such an option is left out; an address stays without its login.
+    """
+    filled, missing = fill(options, lambda place, name: name and kept_secret(name))
+    for place in (place for place, (shown, _) in missing.items() if not shown):
+        holder = at_place(filled, place[:-1])
+        if isinstance(holder, dict):
+            holder.pop(place[-1], None)
+    return filled, {place: mark(*marked) for place, marked in missing.items()}
+
+
+def kept_secret(name: str) -> str | None:
+    """The secret kept under ``name``; None for a name that is not one of a session."""
+    return (_stored_key(name) or None) if name.startswith(KEPT) else None
+
+
+def name_of(marked: str) -> str:
+    """The name in a mark, empty when it has none."""
+    return (read_mark(marked) or ("", None))[1] or ""
+
+
+__all__ = [
+    "KEPT",
+    "file_config",
+    "filled_config",
+    "filled_options",
+    "hidden_config",
+    "hidden_options",
+    "kept_secret",
+    "name_of",
+    "new_name",
+]

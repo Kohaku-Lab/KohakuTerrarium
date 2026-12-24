@@ -67,6 +67,7 @@ from kohakuterrarium.llm.recovery.errors import (
 )
 from kohakuterrarium.llm.recovery.loading import Loading
 from kohakuterrarium.llm.recovery.outcome import declined_by_error
+from kohakuterrarium.llm.responses.sealed import refuses_sealed
 from kohakuterrarium.llm.responses.ws import ResponsesWSError, ResponsesWSSession
 from kohakuterrarium.llm.responses.ws_recovery import (
     WSRecovery,
@@ -127,6 +128,7 @@ class OpenAIProvider(SdkClientMixin, BaseLLMProvider):
             websocket_mode or self.extra_body.get("websocket_mode")
         )
         self._ws_session: ResponsesWSSession | None = None
+        self.sealed_refused = False
         self._ws_session_options = ws_options.build_ws_session_options(self.extra_body)
         self._request_max_bytes = ws_options.request_max_bytes(self.extra_body)
         self.echo_reasoning = bool(echo_reasoning)
@@ -239,6 +241,7 @@ class OpenAIProvider(SdkClientMixin, BaseLLMProvider):
         clone._request_max_bytes = self._request_max_bytes
         self.share_request_ceiling(clone)
         clone._ws_session = None
+        clone.sealed_refused = self.sealed_refused
         clone.echo_reasoning = self.echo_reasoning
         clone._retry_policy = self._retry_policy
         clone._api_key = self._api_key
@@ -432,6 +435,19 @@ class OpenAIProvider(SdkClientMixin, BaseLLMProvider):
                         raise declined from exc
                     if recovery is not None and recovery.delivered:
                         raise
+                    if (
+                        self._websocket_mode
+                        and not (emitted or self.sealed_refused)
+                        and refuses_sealed(exc)
+                    ):
+                        self.sealed_refused = True
+                        logger.warning(
+                            "Reasoning of earlier answers refused; going on without it",
+                            error=str(exc),
+                        )
+                        recovery = fresh_recovery(recovery, self._retry_policy)
+                        kwargs["_ws_recovery"] = recovery
+                        continue
                     cls = classify_openai_error(exc)
                     if not emitted and server_rejected(exc):
                         replacement = await self._recover_context(
@@ -554,7 +570,7 @@ class OpenAIProvider(SdkClientMixin, BaseLLMProvider):
             create_kwargs["messages"],
         )
 
-        self._last_usage = {}
+        self._begin_usage()
         tool_call_stream = ToolCallAccumulator()
         pending_calls = tool_call_stream.calls
         progress = ToolCallProgress()

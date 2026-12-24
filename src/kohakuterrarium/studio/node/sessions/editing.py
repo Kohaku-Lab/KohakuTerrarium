@@ -1,23 +1,16 @@
 """Name, summarize and fork running sessions."""
 
-import asyncio
 from pathlib import Path
 from typing import Any
 
 import kohakuterrarium.studio.sessions.summary.edit as _edit
 from kohakuterrarium.session.machines import TEAM_KEY
 from kohakuterrarium.session.store.owners import add_owners
+from kohakuterrarium.studio.node.sessions.listed import show_in_lists
 from kohakuterrarium.studio.node.sessions.members import rename_session
 from kohakuterrarium.studio.node.sessions.open_store import require_open_store
 from kohakuterrarium.studio.persistence.fork import fork_session_handler
-from kohakuterrarium.studio.sessions import index_hooks
 from kohakuterrarium.terrarium.service.node.registry import node_op
-
-
-async def _show_in_lists(graph_id: str) -> None:
-    hook = index_hooks.registry().get(graph_id)
-    if hook is not None:
-        await asyncio.to_thread(hook.flush)
 
 
 @node_op("sessions.set_summary")
@@ -25,7 +18,7 @@ async def set_summary(service: Any, *, name: str, text: str) -> dict[str, Any]:
     """Store a hand-written summary; empty text returns it to automatic writing."""
     graph_id, store = require_open_store(service.engine, name)
     record = await _edit.set_user_summary(store, text)
-    await _show_in_lists(graph_id)
+    await show_in_lists(graph_id)
     return record
 
 
@@ -34,7 +27,7 @@ async def refresh_summary(service: Any, *, name: str) -> dict[str, Any]:
     """Write the summary of a running session anew."""
     graph_id, store = require_open_store(service.engine, name)
     record = await _edit.regenerate(store)
-    await _show_in_lists(graph_id)
+    await show_in_lists(graph_id)
     return record
 
 
@@ -46,7 +39,7 @@ async def set_title(service: Any, *, name: str, title: str) -> dict[str, Any]:
         rename_session(service, graph_id, title)
     else:
         await _edit.set_title(store, title)
-    await _show_in_lists(graph_id)
+    await show_in_lists(graph_id)
     return {"title": title}
 
 
@@ -65,7 +58,7 @@ async def note_team(service: Any, *, name: str, members: list[Any]) -> None:
         await store.run(store.meta.update, {TEAM_KEY: members})
     else:
         await store.run(store.meta.pop, TEAM_KEY, None)
-    await _show_in_lists(graph_id)
+    await show_in_lists(graph_id)
 
 
 @node_op("sessions.fork")
@@ -73,7 +66,10 @@ async def fork_session(
     service: Any,
     *,
     name: str,
-    at_event_id: int,
+    at_event_id: int | None = None,
+    at_turn: int | None = None,
+    agent: str | None = None,
+    branch: int | None = None,
     mutate_kind: str | None = None,
     mutate_args: dict[str, Any] | None = None,
     fork_name: str | None = None,
@@ -84,6 +80,9 @@ async def fork_session(
     return await fork_session_handler(
         Path(store.path),
         at_event_id=at_event_id,
+        at_turn=at_turn,
+        agent=agent,
+        branch=branch,
         mutate_kind=mutate_kind,
         mutate_args=mutate_args,
         name=fork_name,

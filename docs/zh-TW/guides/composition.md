@@ -1,6 +1,6 @@
 ---
 title: 組合代數
-summary: 用 sequence / parallel / fallback / retry 運算子，在純 Python 裡把 agent 與 async callable 串接起來。
+summary: 在 Python 裡用四個運算子把 agent 和函式串起來：接著做、同時做、失敗換另一個、重試。
 tags:
   - guides
   - python
@@ -9,20 +9,20 @@ tags:
 
 # 組合
 
-寫給想在純 Python 裡做多代理編排、又不想先架一個生態瓶 (terrarium) 的讀者。
+這一頁給想在 Python 裡讓好幾隻 agent 一起工作、又不需要一個生態瓶的人。
 
-組合代數把 agent 與 async callable 都當成可組合的單元。四個運算子 (`>>`、`&`、`|`、`*`) 涵蓋序列、平行、fallback 與重試。所有結果都回傳一個可以繼續組合的 `BaseRunnable`。
+agent 和 async 函式都可以當成積木。四個運算子 `>>`、`&`、`|`、`*` 分別是接著做、同時做、失敗時換另一個、重試。結果還是一塊積木（`BaseRunnable`），可以繼續接下去。
 
 概念入門：[組合代數](../concepts/python-native/composition-algebra.md)、[Agent 作為 Python 物件](../concepts/python-native/agent-as-python-object.md)。
 
-當你想把迴圈放在生物 (creature) 外面時，用這份指南，例如 writer ↔ reviewer 跑到通過為止、平行 ensemble、由便宜到昂貴的 fallback 鏈。要的是有共享頻道的橫向多代理系統時，改用[生態瓶](terrariums.md)。
+迴圈由你的程式控制時，用這一頁的做法，例如 writer 和 reviewer 來回直到通過、同時問好幾隻，或先試便宜的再試貴的。要好幾隻生物用頻道一直合作時，用[生態瓶](terrariums.md)。
 
 ## 運算子
 
 | 運算子 | 意義 |
 |---|---|
 | `a >> b` | 序列：`b(a(x))`。自動攤平。右邊放 dict 會變成 `Router`。 |
-| `a & b` | 平行：兩邊並行執行，回傳結果的 **tuple**。第一個失敗發生時，其餘還活著的兄弟會先被取消並等待完成，例外才往上傳。 |
+| `a & b` | 平行：兩邊並行執行，回傳結果的 **tuple**。有一邊失敗時，會先停下另一邊，再丟出例外。 |
 | `a \| b` | Fallback：`a` 拋錯時，用原始輸入跑 `b`。`b` 也失敗時，`a` 的例外會以 `__cause__` 鏈上去。 |
 | `a * N` | 重試：遇到例外最多嘗試 `N` 次 (立即重試、不延遲)。 |
 
@@ -57,6 +57,7 @@ tags:
 
 前兩個會為 pipeline 生出一隻生物，吃同樣的關鍵字參數：
 
+<!-- kt-docs: not run: the arguments, not a call -->
 ```python
 await agent(config, engine=None, pwd=None, llm=None, io="none")   # -> AgentRunnable
 factory(config, engine=None, pwd=None, llm=None, io="none")       # -> AgentFactory
@@ -64,12 +65,9 @@ factory(config, engine=None, pwd=None, llm=None, io="none")       # -> AgentFact
 
 - `config`：`AgentConfig`、檔案系統路徑，或
   `@pkg/creatures/<name>` 參照。
-- `engine`：要生成進去的共用 `Terrarium`。省略時，每個包裝器
-  自己架一個私有引擎，並隨 runnable 一起收掉；傳共用引擎可以
-  把啟動成本攤平到多個 compose agent 上 (此時關閉 runnable
-  只會移除它的生物，不會動到你的引擎)。
-- `pwd`：生物的工作目錄 (不動全域 chdir)。
-- `llm`：profile 名稱、`LLMProfile` 或 provider 實例，文法同
+- `engine`：放進哪一個共用的 `Terrarium`。不寫時，每一塊各有自己的引擎，用完一起關掉。給它一個共用的引擎，就不必每次都等引擎啟動；這時關掉積木只會移除它的生物，你的引擎不受影響。
+- `pwd`：生物的工作資料夾 (不動全域 chdir)。
+- `llm`：profile 名稱、`LLMProfile` 或供應商實例，文法同
   `Agent.build` / `Terrarium.add_creature`。
 - `io`：`"none"` (預設) 不啟動設定裡的輸入，`"headless"` 連輸出也靜音，
   `"config"` 兩者都啟動。
@@ -85,9 +83,9 @@ async with await agent("@kt-biome/creatures/swe", llm="default") as swe:
     r1 = await swe("Read the repo.")
     r2 = await swe("Now fix the auth bug.")   # 同一段對話
 
-coder = factory(some_config)
-r1 = await coder("Task 1")                    # 全新的 agent
-r2 = await coder("Task 2")                    # 又是另一個全新的 agent
+coder = factory("@kt-biome/creatures/swe")
+r1 = await coder("Task 1")                    # 全新的生物
+r2 = await coder("Task 2")                    # 又一個全新的生物
 ```
 
 建構是嚴格的：壞路徑拋 `ConfigNotFoundError`、未安裝的套件拋
@@ -96,19 +94,19 @@ r2 = await coder("Task 2")                    # 又是另一個全新的 agent
 的當下就拋，而不是之後變成一個空回覆。
 
 第三個 `step(creature)` 用的是已經住在生態瓶裡的生物。它保有自己的對話、
-session 和在生態瓶裡的位置，pipeline 只決定什麼時候問它：
+工作階段和在生態瓶裡的位置，pipeline 只決定什麼時候問它：
 
 ```python
 from kohakuterrarium import Terrarium
 from kohakuterrarium.compose import step
 
 async with Terrarium(session_dir="sessions") as engine:
-    await engine.apply_recipe("my-team")
-    draft = step(engine["writer"]) >> step(engine["reviewer"])
-    print(await draft("Write a label for the fern."))
+    await engine.apply_recipe("@kt-biome/terrariums/swe_team")
+    draft = step(engine["swe"]) >> step(engine["reviewer"])
+    print(await draft("Fix the off-by-one in pagination.py."))
 ```
 
-這個團隊的兩隻生物存在同一個 session 裡，之後可以在網頁、ktui 或用
+這個團隊的兩隻生物存在同一個工作階段裡，之後可以在網頁、ktui 或用
 `kt resume` 打開。pipeline 本身不會存下來：再跑一次就是從第一步開始。
 
 一步就是生物的一個 turn。生物留在背景跑的工作，下一步不會等。
@@ -139,7 +137,12 @@ asyncio.run(main())
 `.until()` 把輸出回灌成下一次輸入。每一輪還想多做點事時，用 `.iterate()` 把同樣的迴圈交給 `async for`：
 
 ```python
-async for feedback in pipeline.iterate("Write a haiku about coding."):
+from kohakuterrarium.compose import factory
+
+writer = factory(make("writer", "You are a writer."))
+reviewer = factory(make("reviewer", "Strict reviewer. Say APPROVED when good."))
+
+async for feedback in (writer >> reviewer).iterate("Write a haiku about coding."):
     print(f"Reviewer: {feedback[:120]}")
     if "APPROVED" in feedback:
         break
@@ -190,17 +193,15 @@ ensemble = (fast & deep & creative) >> (lambda results: max(results, key=len))
 best = await ensemble("What is recursion?")
 ```
 
-三者並行執行，所以你付的是最大延遲，不是總和。
-Product 結果是一個 tuple，按分支順序排列。某個分支拋錯時，
-其他分支會先被取消 (並等待完成)，例外才往上傳，
-不會留下脫韁的 agent 繼續燒 LLM 輪次。
+三隻同時執行，所以等的是最慢的那一隻，不是三隻加起來。結果是一個 tuple，照你寫的順序。有一隻失敗時，會先停下其他的，再丟出例外，不會有 agent 在後面繼續花錢。
 
 只要有一個好答案就行時，問兩個模型（名稱見 `kt model list`），用最先答好的：
 
 ```python
 from kohakuterrarium.compose import first
 
-quick = first(factory(config, llm="claude-haiku-5.5"), factory(config, llm="gpt-6-luna"))
+config = make("brief", "Answer in one sentence.")
+quick = first(factory(config, llm="anthropic/claude-haiku-5.5"), factory(config, llm="openai/gpt-6-luna"))
 answer = await quick("What is recursion?")
 ```
 
@@ -209,6 +210,9 @@ answer = await quick("What is recursion?")
 昂貴的專家試兩次，然後退回便宜的通才：
 
 ```python
+expert = factory(make("expert", "Explain in depth."), llm="anthropic/claude-opus-5.6")
+generalist = factory(make("generalist", "Explain simply."), llm="anthropic/claude-haiku-5.5")
+
 safe = (expert * 2) | generalist
 result = await safe("Explain JSON-RPC.")
 ```
@@ -234,12 +238,21 @@ pipeline = cheap | deep            # fast 回覆少於 50 字元就試 deep
 `>>` 右邊放 dict 會變成 `Router`：
 
 ```python
-router = classifier >> {
-    "code":   coder,
-    "math":   solver,
-    "prose":  writer,
-    "_default": generalist,       # 選用的 catch-all
+from typing import Literal
+
+from kohakuterrarium.compose import pure
+
+kind = ask("Code, math or prose?") >> creature.returns(Literal["code", "math", "prose"])
+
+async def classify(task):
+    return await kind(task), task
+
+router = pure(classify) >> {
+    "code": factory(make("coder", "You write code.")),
+    "math": factory(make("solver", "You solve problems step by step.")),
+    "_default": generalist,       # 可省略；接住其餘的
 }
+print(await router("Write a function that reverses a string."))
 ```
 
 Router 用上游輸出決定分支：2-tuple `(key, payload)` 會把
@@ -259,7 +272,7 @@ for at in trace.steps:             # 函式和生物都在，依開始的順序
 
 pipeline 失敗時 `trace` 不會拋錯：`trace.ok` 是 false，`trace.error` 是原因，
 讀 `trace.value` 才會拋出來，走到那裡為止的每一步都在紀錄裡。`at.turns` 是每個
-turn 的 `TurnResult`，有工具、圖片和 token。
+turn 的 `TurnResult`，有工具、圖片和 Token。
 
 `stream` 邊跑邊給同樣的內容，用的是 `run_stream` 的事件：
 
@@ -295,13 +308,20 @@ async for event in audit.stream("src/"):
 普通 callable 會自動包成 `Pure`：
 
 ```python
+from pathlib import Path
+
+async def save_review(text):
+    Path("review.md").write_text(text, encoding="utf-8")
+    return text
+
 pipeline = (
     writer
-    >> str.strip                      # 對輸出套用普通 callable
+    >> str.strip                      # 對輸出套用一般函式
     >> (lambda t: f"Review:\n{t}")    # lambda
     >> reviewer
     >> save_review                    # 你自己的 async 函式
 )
+print(await pipeline("Write a haiku about coding."))
 ```
 
 同步、非同步的 callable 都行；async 會自動 await。
@@ -310,7 +330,7 @@ pipeline = (
 
 選生態瓶，當：
 
-- 生物需要*持續*運行，按自己的節奏對訊息做出反應。
+- 生物需要*持續*執行，按自己的節奏對訊息做出反應。
 - 你需要熱插拔生物或外部可觀測性。
 - 多隻生物共享工作空間 （記憶、頻道），需要 `Environment` 隔離。
 
@@ -320,7 +340,7 @@ pipeline = (
 - Pipeline 是短命的 (請求範圍，不是長駐)。
 - 你想要原生的 Python 控制流 (`for`、`if`、`try`、`gather`)。
 
-兩者可以混搭：`step()` 用的是運行中生態瓶裡的生物；給 `agent()` /
+兩者可以混搭：`step()` 用的是執行中生態瓶裡的生物；給 `agent()` /
 `factory()` 傳 `engine=`，它們的生物就會加進同一個引擎。
 
 ## 疑難排解
@@ -339,7 +359,7 @@ pipeline = (
 
 ## 另見
 
-- [程式化使用](programmatic-usage.md)：底層的 `Agent` / `Terrarium` / `Creature` API。
+- [從 Python 使用](programmatic-usage.md)：底層的 `Agent` / `Terrarium` / `Creature` API。
 - [概念 / 組合代數](../concepts/python-native/composition-algebra.md)：設計理路。
 - [參考 / Python API](../reference/python.md#compose)：匯出符號與運算子簽名。
 - [`examples/code/`](https://github.com/Kohaku-Lab/KohakuTerrarium/tree/main/examples/code)：`review_loop.py`、`ensemble_voting.py`、`debate_arena.py`、`smart_router.py`、`pipeline_transforms.py`、`terrarium_flow.py`。

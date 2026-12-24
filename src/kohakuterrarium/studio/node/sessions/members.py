@@ -1,4 +1,4 @@
-"""Change who is in a running session, and what it and its members are called."""
+"""Change who is in a running session, and how it and its members are called and look."""
 
 import asyncio
 from pathlib import Path
@@ -7,6 +7,7 @@ from typing import Any
 import kohakuterrarium.studio.sessions.naming as _naming
 from kohakuterrarium.errors import NotFoundError
 from kohakuterrarium.studio.node.sessions.handles import has_session, session_handle
+from kohakuterrarium.studio.node.sessions.listed import show_in_lists
 from kohakuterrarium.studio.node.sessions.names import file_meta
 from kohakuterrarium.studio.sessions.handles import Session
 from kohakuterrarium.studio.sessions.module_defaults import asking_first
@@ -15,6 +16,7 @@ from kohakuterrarium.studio.sessions.store_attach import (
     attach_session_store_for_creature,
 )
 from kohakuterrarium.terrarium.config import CreatureConfig
+from kohakuterrarium.terrarium.creature.looks import give_look
 from kohakuterrarium.terrarium.graph.identity import ensure_graph_name_available
 from kohakuterrarium.terrarium.service.node.registry import node_op
 from kohakuterrarium.terrarium.session.shown_name import shown_name
@@ -138,6 +140,7 @@ async def rename_session_op(
     """Rename a session; ``in_team`` is what a host with an older KT may add."""
     renamed = await asyncio.to_thread(rename_session, service, session_id, name)
     service.engine._runtime_prompt.name_changed(session_id)
+    await show_in_lists(session_id)
     return renamed.to_dict()
 
 
@@ -149,5 +152,19 @@ async def rename_creature_op(
         rename_creature, service, creature_id, name, in_team=in_team
     )
     engine = service.engine
-    engine._runtime_prompt.name_changed(engine.get_creature(creature_id).graph_id)
+    graph_id = engine.get_creature(creature_id).graph_id
+    engine._runtime_prompt.name_changed(graph_id)
+    await show_in_lists(graph_id)
     return status
+
+
+@node_op("sessions.set_look")
+async def set_look_op(service: Any, *, creature_id: str, look: str) -> dict[str, str]:
+    """Show a creature with another look; ``look`` is the id of one there is."""
+    creature = service.engine.get_creature(creature_id)
+    await give_look(service.engine, creature, look)
+    return {
+        "creature_id": creature.creature_id,
+        "graph_id": creature.graph_id,
+        "look": creature.look,
+    }

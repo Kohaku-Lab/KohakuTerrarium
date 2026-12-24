@@ -91,7 +91,11 @@ describe("LabRecentPanel", () => {
   it("leads each row with its summary, names it only by the user's title, and shows no config, members or id", async () => {
     const w = mountPanel()
     await flushPromises()
-    expect(api.list).toHaveBeenCalledWith({ limit: RECENT_LIMIT, sort: "last_active" })
+    expect(api.list).toHaveBeenCalledWith({
+      limit: RECENT_LIMIT,
+      sort: "last_active",
+      gems: false,
+    })
     expect(w.find("[data-test='lab-recent']").text()).toContain("40")
     const row = w.find("[data-test='lab-recent-saved_ab12']")
     expect(row.find("[data-test='lab-recent-headline']").text()).toBe("Triaging CI")
@@ -246,7 +250,7 @@ describe("LabRecentPanel", () => {
     api.list.mockReturnValueOnce(new Promise((resolve) => (release = resolve)))
     // Files that the list leaves out, such as converted originals, are on the disk too.
     statsAPI.diskUsage.mockResolvedValueOnce({ count: 80, total_bytes: 2048 })
-    useSessionDeleteStore().completed = { name: "saved_ab12" }
+    useSessionDeleteStore().completed = { names: ["saved_ab12"] }
     await flushPromises()
     expect(w.find("[data-test='lab-recent-saved_ab12']").exists()).toBe(false)
     expect(w.find("[data-test='lab-recent-plain_cd34']").exists()).toBe(true)

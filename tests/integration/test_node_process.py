@@ -9,7 +9,7 @@ import json
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 from functools import partial
 
 import psutil
@@ -578,34 +578,43 @@ class TestNodeProcessIntegration:
 
             # The process ends in the middle of an answer.
             world(SLOW)
-            graph_page = client.websocket_connect("/ws/runtime/graph").__enter__()
-            with _heard_at_once(client, "node"):
-                assert client.post("/api/node/restart").status_code == 200
-                _until(lambda: get("/api/node")["state"] == "ready")
-            assert keeper.status.pid != first_pid and not psutil.pid_exists(first_pid)
-            assert get("/api/node")["crashes"] == 0
-            _until(lambda: turn_of(sid).get("state") is not None)
-            # What came back is no longer listed as stopped with the server.
-            _until(
-                lambda: {r["stop_reason"] for r in get("/api/sessions")["sessions"]}
-                == {None}
-            )
-            at_work = partial(client.portal.call, sessions_at_work, client.app.state)
-            _until(lambda: not at_work())
-            with client.websocket_connect(chat) as ws:
-                ws.send_json({"type": "input", "content": "a long story"})
-                for _ in range(3):
-                    _read_until(ws, "text")
-                # An open graph page hears the process that came in its place.
-                began = _read_until(graph_page, "creature_turn")[-1]["payload"]
-                assert began["is_processing"] and began["turn"]["state"] == "running"
-                graph_page.__exit__(None, None, None)
-                assert at_work()
-                world("back again")
-                psutil.Process(keeper.status.pid).kill()
-                with pytest.raises(WebSocketDisconnect) as closed:
-                    while True:
-                        ws.receive_json()
+            with ExitStack() as pages:
+                graph_page = pages.enter_context(
+                    client.websocket_connect("/ws/runtime/graph")
+                )
+                with _heard_at_once(client, "node"):
+                    assert client.post("/api/node/restart").status_code == 200
+                    _until(lambda: get("/api/node")["state"] == "ready")
+                assert keeper.status.pid != first_pid and not psutil.pid_exists(
+                    first_pid
+                )
+                assert get("/api/node")["crashes"] == 0
+                _until(lambda: turn_of(sid).get("state") is not None)
+                # What came back is no longer listed as stopped with the server.
+                _until(
+                    lambda: {r["stop_reason"] for r in get("/api/sessions")["sessions"]}
+                    == {None}
+                )
+                at_work = partial(
+                    client.portal.call, sessions_at_work, client.app.state
+                )
+                _until(lambda: not at_work())
+                with client.websocket_connect(chat) as ws:
+                    ws.send_json({"type": "input", "content": "a long story"})
+                    for _ in range(3):
+                        _read_until(ws, "text")
+                    # An open graph page hears the process that came in its place.
+                    began = _read_until(graph_page, "creature_turn")[-1]["payload"]
+                    assert (
+                        began["is_processing"] and began["turn"]["state"] == "running"
+                    )
+                    pages.close()
+                    assert at_work()
+                    world("back again")
+                    psutil.Process(keeper.status.pid).kill()
+                    with pytest.raises(WebSocketDisconnect) as closed:
+                        while True:
+                            ws.receive_json()
             assert closed.value.code == 1012
             # The page still has its list, and the history as soon as it is back.
             assert sid in [row["session_id"] for row in get("/api/sessions/active")]

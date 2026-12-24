@@ -3,6 +3,8 @@
 import asyncio
 import time
 
+import pytest
+
 from kohakuterrarium.utils import clock as clock_module
 from kohakuterrarium.utils.clock import AwakeTime, Clock
 from kohakuterrarium.testing.clock import FakeClock
@@ -20,10 +22,27 @@ async def test_the_real_clock_returns_at_the_time_or_at_a_change():
 async def test_the_real_clock_looks_again_after_the_computer_slept(monkeypatch):
     monkeypatch.setattr(clock_module, "LOOK_AGAIN_S", 0.02)
     clock = Clock()
-    now = time.time()
-    times = iter([now, now, now + 7200])
-    monkeypatch.setattr(clock, "now", lambda: next(times))
-    await asyncio.wait_for(clock.wait_until(now + 3600, asyncio.Event()), 5)
+    now, slept = clock.now(), [0]
+    monkeypatch.setattr(clock, "now", lambda: now + slept[0])
+    monkeypatch.setattr(clock_module, "elapsed", lambda: slept[0])
+    waiting = asyncio.create_task(clock.wait_until(now + 3600, asyncio.Event()))
+    await asyncio.sleep(0.05)
+    assert not waiting.done()
+    slept[0] = 7200
+    await asyncio.wait_for(waiting, 5)
+
+
+@pytest.mark.parametrize(("moved", "over"), [(-30 * 24 * 3600, True), (-5, False)])
+async def test_a_wait_ends_when_the_clock_was_set_back(monkeypatch, moved, over):
+    monkeypatch.setattr(clock_module, "LOOK_AGAIN_S", 0.02)
+    clock, by = Clock(), [0]
+    monkeypatch.setattr(clock, "now", lambda: time.time() + by[0])
+    waiting = asyncio.create_task(clock.wait_until(clock.now() + 60, asyncio.Event()))
+    await asyncio.sleep(0.05)
+    by[0] = moved
+    done, _ = await asyncio.wait({waiting}, timeout=5 if over else 0.2)
+    assert bool(done) == over
+    waiting.cancel()
 
 
 async def test_a_sleep_counts_for_what_lasts_a_while(monkeypatch):

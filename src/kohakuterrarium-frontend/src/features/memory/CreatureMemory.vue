@@ -9,7 +9,11 @@
       </div>
       <div class="flex-1 min-h-0 overflow-y-auto px-3 py-2 flex flex-col gap-1.5">
         <div v-if="notes.length && !found.length" class="py-4 px-2 text-center text-warm-400" role="status">{{ t("memory.notFound") }}</div>
-        <div v-if="!notes.length && !loading && !adding" class="py-4 px-2 text-center text-warm-400">
+        <div v-for="one in keptFor?.former || []" :key="one.folder" class="rounded-md kt-v2-line border px-2 py-1.5 kt-text-caption leading-relaxed text-warm-600 dark:text-warm-300" data-test="memory-former">
+          {{ t("memory.former", { name: one.name, count: one.notes }) }}
+          <button class="text-iolite dark:text-iolite-light hover:underline" :title="one.folder" data-test="memory-take-over" @click="takeOver(one.folder)">{{ t("memory.former.take") }}</button>
+        </div>
+        <div v-if="!notes.length && !loading && !adding && !keptFor?.former?.length" class="py-4 px-2 text-center text-warm-400">
           <div class="text-warm-500">{{ t("memory.empty") }}</div>
           <div class="mt-1 kt-text-caption leading-relaxed">{{ t("memory.emptyHint", { name: creature }) }}</div>
         </div>
@@ -18,10 +22,6 @@
           <div class="mt-1.5 kt-text-micro text-warm-500" :title="t('memory.team.hint')" data-test="memory-team">{{ t("memory.team.title") }}</div>
           <MemoryNote v-for="note in team" :key="`team:${creature}:${note.name}`" :note="note" :write="write" :can-keep="!!keptFor" />
         </template>
-        <div v-for="one in keptFor?.former || []" :key="one.folder" class="mt-1.5 rounded-md kt-v2-line border px-2 py-1.5 kt-text-caption leading-relaxed text-warm-600 dark:text-warm-300" data-test="memory-former">
-          {{ t("memory.former", { name: one.name, count: one.notes }) }}
-          <button class="text-iolite dark:text-iolite-light hover:underline" :title="one.folder" data-test="memory-take-over" @click="takeOver(one.folder)">{{ t("memory.former.take") }}</button>
-        </div>
         <template v-if="kept.length">
           <div class="mt-1.5 kt-text-micro text-warm-500" :title="t('memory.kept.hint')" data-test="memory-kept">{{ keptTitle }}</div>
           <MemoryNote v-for="note in kept" :key="`kept:${creature}:${note.name}`" :note="note" :write="write" :can-share="hasTeam" />

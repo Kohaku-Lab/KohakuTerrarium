@@ -157,6 +157,17 @@ class HostRecord:
         """The graphs that their workers do not run yet, or only a part of."""
         return self.awaited | self.adopting
 
+    def is_expected(self, place: tuple[str, str]) -> bool:
+        """Whether a graph of a team ended with its worker's process and that, which is
+        there again, is about to bring it back or just does."""
+        returns = self.returns
+        if (
+            place not in self.awaited
+            or place in returns.failed.keys() | returns.given_up
+        ):
+            return False
+        return place[0] in returns.settling or self.is_rejoining(place)
+
     def is_rejoining(self, place: tuple[str, str]) -> bool:
         """Whether a graph of a team is just being brought back, and did not fail to."""
         out = self.returns.failed.keys() | self.returns.given_up
@@ -296,6 +307,7 @@ class HostRecord:
             ended = {held for held in left if held[1] not in runs}
             self.returns.cut_off |= ended
             self.returns.settling.add(node)
+            self.returns.left[node] = self.left.get(node, 0.0)
             self._keep_creatures(ended)
             if not unseen:
                 self.returns.asking |= ended

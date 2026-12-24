@@ -77,6 +77,13 @@ def feedback_jobs(messages: list[object]) -> set[str]:
     }
 
 
+def results_before(messages: list[object], index: int) -> int:
+    """Where the results begin that were handed over right before ``index``."""
+    while index and _user_role_kind(messages[index - 1]) == TOOL_FEEDBACK_KIND:
+        index -= 1
+    return index
+
+
 def turn_opening_index(messages: list[object], turn_index: int) -> int:
     """Index of the message that opened ``turn_index``, or -1 when none is known.
 

@@ -186,8 +186,7 @@ describe("AccountUsagePanel", () => {
     settingsAPI.getGrokUsage.mockResolvedValueOnce(grokOk({ status: "not_logged_in" }))
     await provider(wrapper, "grok").find("[data-refresh]").trigger("click")
     await flushPromises()
-    expect(provider(wrapper, "grok").text()).toContain("settings.account.grok.notLoggedIn")
-    expect(wrapper.text()).not.toContain("Build")
+    expect(provider(wrapper, "grok").exists()).toBe(false)
     expect(provider(wrapper, "codex").text()).toContain("ChatGPT")
   })
 
@@ -343,8 +342,8 @@ describe("AccountUsagePanel", () => {
     await wrapper.setProps({ active: false, node: "node-b" })
     await nextTick()
     expect(settingsAPI.getGrokUsage).toHaveBeenCalledTimes(1)
-    expect(provider(wrapper, "codex").text()).not.toContain("Weekly reset")
-    expect(provider(wrapper, "codex").find("[data-reset-redeem]").exists()).toBe(false)
+    expect(wrapper.text()).not.toContain("Weekly reset")
+    expect(wrapper.find("[data-reset-redeem]").exists()).toBe(false)
 
     firstA.resolve(grokOk({ products: [{ name: "GrokOld", used_percent: 9 }] }))
     redeem.resolve({ outcome: "reset" })
@@ -352,7 +351,6 @@ describe("AccountUsagePanel", () => {
     expect(wrapper.text()).not.toContain("GrokOld")
     expect(ElMessage.success).not.toHaveBeenCalled()
     expect(ElMessage.error).not.toHaveBeenCalled()
-    expect(provider(wrapper, "grok").find("[data-skeleton]").exists()).toBe(false)
 
     await wrapper.setProps({ node: "node-a" })
     await flushPromises()
@@ -363,7 +361,6 @@ describe("AccountUsagePanel", () => {
     settingsAPI.getGrokUsage.mockReturnValueOnce(lateA.promise)
     await wrapper.setProps({ active: true })
     await nextTick()
-    expect(provider(wrapper, "grok").find("[data-skeleton]").exists()).toBe(true)
     lateA.reject(new Error("replaced"))
     lateA.promise.catch(() => {})
     settingsAPI.getGrokUsage.mockClear()
@@ -373,8 +370,7 @@ describe("AccountUsagePanel", () => {
     expect(settingsAPI.getGrokUsage).not.toHaveBeenCalled()
     expect(settingsAPI.getCodexUsage).not.toHaveBeenCalled()
     expect(wrapper.text()).not.toContain("Old")
-    expect(provider(wrapper, "grok").find("[data-skeleton]").exists()).toBe(false)
-    expect(provider(wrapper, "codex").text()).not.toContain("settings.account.codex.loadFailed")
+    expect(wrapper.text()).not.toContain("loadFailed")
   })
 
   it("drops an in-flight result when the panel unmounts before it resolves", async () => {
@@ -459,11 +455,10 @@ describe("AccountUsagePanel", () => {
       .mockReturnValueOnce(secondA.promise)
     const wrapper = await mountPanel({ node: "node-a" })
     await nextTick()
-    expect(provider(wrapper, "grok").find("[data-skeleton]").exists()).toBe(true)
 
     await wrapper.setProps({ node: "node-b" })
     await nextTick()
-    expect(provider(wrapper, "grok").text()).not.toContain("Build")
+    expect(wrapper.text()).not.toContain("Build")
 
     await wrapper.setProps({ node: "node-a" })
     firstA.resolve(grokOk({ products: [{ name: "GrokOld", used_percent: 9 }] }))
@@ -473,13 +468,12 @@ describe("AccountUsagePanel", () => {
     await flushPromises()
     expect(wrapper.text()).not.toContain("GrokOld")
     expect(wrapper.text()).not.toContain("node-b secret")
-    expect(provider(wrapper, "grok").find("[data-skeleton]").exists()).toBe(true)
+    expect(provider(wrapper, "grok").exists()).toBe(false)
 
     secondA.resolve(grokOk({ products: [{ name: "GrokCurrent", used_percent: 4 }] }))
     await flushPromises()
     expect(wrapper.text()).toContain("Current")
     expect(wrapper.text()).not.toContain("Old")
-    expect(provider(wrapper, "grok").find("[data-skeleton]").exists()).toBe(false)
   })
 
   it("loads once when node and active change in the same update", async () => {

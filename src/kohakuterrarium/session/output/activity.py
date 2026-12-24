@@ -28,6 +28,11 @@ from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
+# How a record names the model that was asked.
+_MODEL = ("llm_name", "model")
+# What it made, too: the size of its pictures or its video.
+_MADE = (*_MODEL, "size")
+
 
 class SessionActivityMixin:
     """Translate routed activity events into persisted session events."""
@@ -51,7 +56,6 @@ class SessionActivityMixin:
         "processing_error": "_handle_processing_error",
         "context_cleared": "_handle_context_cleared",
         "tool_wait": "_handle_tool_wait",
-        "compact_decision": "_handle_compact_decision",
         "turn_token_usage": "_handle_turn_token_usage",
         "plugin_hook_timing": "_handle_plugin_hook_timing",
         "session_info": "_handle_session_info",
@@ -223,6 +227,7 @@ class SessionActivityMixin:
             {
                 "name": _subagent_name(name, metadata),
                 "job_id": metadata.get("job_id", ""),
+                **{key: metadata[key] for key in _MADE if metadata.get(key)},
                 **_token_metadata(metadata),
             },
         )
@@ -522,17 +527,6 @@ class SessionActivityMixin:
             },
         )
 
-    def _handle_compact_decision(self, name: str, detail: str, metadata: dict) -> None:
-        self._record(
-            "compact_decision",
-            {
-                "reason": metadata.get("reason", "unknown"),
-                "tokens_before": metadata.get("tokens_before", 0),
-                "tokens_after": metadata.get("tokens_after", 0),
-                "skipped": bool(metadata.get("skipped", False)),
-            },
-        )
-
     def _handle_turn_token_usage(self, name: str, detail: str, metadata: dict) -> None:
         self._record(
             "turn_token_usage",
@@ -684,7 +678,7 @@ def _change_of(metadata: dict) -> dict[str, Any]:
 
 def _written_by(metadata: dict) -> dict[str, Any]:
     """Which model wrote the summary of a compaction, and what it used."""
-    names = ("llm_name", "model", "failed_model")
+    names = (*_MODEL, "failed_model")
     said = {name: metadata[name] for name in names if metadata.get(name)}
     return said | (_token_metadata(metadata) if "prompt_tokens" in metadata else {})
 

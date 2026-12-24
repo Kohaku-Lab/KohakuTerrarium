@@ -1,8 +1,7 @@
 <template>
   <SectionCard :title="t('studio.creature.systemPrompt.title')" icon="i-carbon-quotes">
     <template #actions>
-      <span class="kt-text-caption font-mono text-warm-500">{{ fileName || "system_prompt" }}</span>
-      <span class="kt-text-caption text-warm-400">{{ t("studioApp.prompt.chars", { n: prompt.length }) }}</span>
+      <span class="kt-text-caption text-warm-400" :title="fileName">{{ t("studioApp.prompt.chars", { n: prompt.length }) }}</span>
     </template>
 
     <textarea ref="area" :value="prompt" class="kt-v2-edge w-full min-h-40 max-h-[60vh] rounded-lg border bg-[var(--v2-card)] px-3 py-2 font-mono kt-text-code leading-relaxed text-warm-800 dark:text-warm-100 outline-none focus:border-iolite resize-y" spellcheck="false" :placeholder="t('studio.creature.systemPrompt.none')" data-test="system-prompt" @input="onInput" />

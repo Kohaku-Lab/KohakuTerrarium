@@ -57,6 +57,8 @@ import "uno.css"
 import "./style.css"
 import "./print.css"
 import "./features/session/surfaces.css"
+import "./platform/theme/less-motion.css"
+import "./platform/theme/forced-colors.css"
 
 meetBrowser()
 const invitation = takeInvitation()

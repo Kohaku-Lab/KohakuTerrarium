@@ -24,7 +24,7 @@ import { computed, onMounted, onUnmounted, ref, watch, watchEffect } from "vue"
 import { ElMessage } from "element-plus"
 
 import { useSessionMachine } from "@/features/cluster/away/useSessionMachine"
-import { forgetDeleted } from "@/features/history/list/deletion/forgetDeleted"
+import { forgetSaved } from "@/features/history/list/deletion/forgetSaved"
 import { followed, isDemo } from "@/features/setup/state"
 import TouchHeader from "@/features/shell/touch/TouchHeader.vue"
 import { loadSessionShell } from "@/features/session/loadShell"
@@ -212,7 +212,7 @@ async function lookForSaved() {
   if (disposed || !gone.value) return
   unsaved.value = nothing
   const wasHere = thereWith === getRuntimeScope() && !removed.value
-  if (nothing && wasHere && forgetDeleted(name)) ElMessage.info(t("sessions.deletedNamed", { name: called }))
+  if (nothing && wasHere && forgetSaved([name])) ElMessage.info(t("sessions.deletedNamed", { name: called }))
 }
 useServerChanged(["saved_sessions"], () => gone.value && !machine.value && !loading.value && lookForSaved())
 

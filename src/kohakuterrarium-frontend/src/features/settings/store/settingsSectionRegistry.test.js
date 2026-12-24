@@ -5,7 +5,7 @@ import { registerBuiltinSettingsSections } from "@/features/settings/builtinSect
 import { useAuthStore } from "@/platform/hosts/auth"
 import { visibleSettingsSections } from "@/features/settings/store/settingsSectionRegistry"
 
-const SHARED = ["audit", "mcp", "models", "modules", "providers", "runtime"]
+const SHARED = ["audit", "mcp", "models", "modules", "providers"]
 const shown = () => visibleSettingsSections().map((section) => section.id)
 
 beforeEach(() => {
@@ -21,7 +21,7 @@ it("shows what all users share only to those who may change it", () => {
   }
   auth.sameOriginUser = { username: "ann", role: "user" }
   expect(shown().filter((id) => SHARED.includes(id))).toEqual([])
-  expect(shown()).toEqual(expect.arrayContaining(["account", "appearance", "software"]))
+  expect(shown()).toEqual(expect.arrayContaining(["account", "appearance", "runtime", "software"]))
   auth.sameOriginUser = { username: "root", role: "admin" }
   expect(shown()).toEqual(expect.arrayContaining(SHARED))
 })

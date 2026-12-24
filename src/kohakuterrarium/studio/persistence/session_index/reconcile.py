@@ -20,7 +20,7 @@ from typing import Any, NamedTuple
 
 from kohakuterrarium.session.errors import SessionNotReadyError
 from kohakuterrarium.session.files import lasting_path
-from kohakuterrarium.session.machines import workers_of
+from kohakuterrarium.session.machines import MIRROR_FOLDER, workers_of
 from kohakuterrarium.session.readonly.conversation import said_with
 from kohakuterrarium.session.readonly.view import SessionReadView
 from kohakuterrarium.session.repair.check import is_damaged
@@ -32,10 +32,18 @@ from kohakuterrarium.session.repair.damage import (
 )
 from kohakuterrarium.session.repair.mark import mark_of, wal_bytes
 from kohakuterrarium.session.repair.words import UNREADABLE
+from kohakuterrarium.session.search.index_files import (
+    has_vectors_beside,
+    index_files,
+    remove_index,
+)
+from kohakuterrarium.session.search.tables.previous_keys import DIMENSIONS_KEY
+from kohakuterrarium.session.search.tables.stored_vectors import STATE_TABLE
 from kohakuterrarium.session.search.tables.stored_vectors import TABLE as VECTORS
 from kohakuterrarium.session.search.tables.stored_vectors import has_vectors
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.joined.names import is_fork_of_2_x
+from kohakuterrarium.session.store.lifecycle.version import archive_family
 from kohakuterrarium.studio.persistence.session_index.entry import (
     SessionIndexEntry,
     _max_mtime_with_wal,
@@ -47,7 +55,10 @@ from kohakuterrarium.studio.persistence.session_index.exchange import (
     primary_agent,
     primary_run,
 )
-from kohakuterrarium.studio.persistence.session_index.first_said import first_said
+from kohakuterrarium.studio.persistence.session_index.first_said import (
+    first_said,
+    heard_before,
+)
 from kohakuterrarium.studio.persistence.session_index.store import SessionIndex
 from kohakuterrarium.studio.persistence.viewer.paths import (
     FoundFile,
@@ -139,16 +150,21 @@ def _replayed_conversations(path: Path, meta: dict) -> dict[str, list | None]:
         store.close(update_status=False)
 
 
-def _events_of(reader: SessionReadView, agent: str) -> Iterator[Any]:
-    return (event for _, event in reader.items("events", prefix=f"{agent}:e"))
+def _has_vector_index(reader: SessionReadView, path: Path) -> bool:
+    """Whether there are vectors, in the file, in that of KT 2.2 or beside it."""
+    return (
+        has_vectors(partial(reader.get, VECTORS))
+        or bool(reader.get(STATE_TABLE, DIMENSIONS_KEY))
+        or has_vectors_beside(path)
+    )
 
 
-def _has_vector_index(reader: SessionReadView) -> bool:
-    return has_vectors(partial(reader.get, VECTORS))
-
-
-def read_entry_from_disk(path: Path) -> SessionIndexEntry | None:
+def read_entry_from_disk(
+    path: Path, known: dict[str, Any] | None = None
+) -> SessionIndexEntry | None:
     """Build an index entry from a session file, or return ``None`` on failure.
+
+    ``known`` is its row so far: what that heard of the session is not read again.
 
     A damaged file has an entry that says so. Other failures are retried by later
     reconciliation. The fingerprint is captured
@@ -179,12 +195,14 @@ def read_entry_from_disk(path: Path) -> SessionIndexEntry | None:
             if workers_of(meta) or is_fork_of_2_x(meta.get):
                 replayed = _replayed_conversations(path, meta)
                 conversation = replayed.get if replayed else conversation
-            preview = first_said(meta, conversation, partial(_events_of, reader))
+            heard = heard_before(known, meta)
+            preview = first_said(meta, conversation, reader.events_from, heard=heard)
             return SessionIndexEntry.from_meta(
                 path=path,
                 meta=meta,
                 preview=preview,
-                has_vector_index=_has_vector_index(reader),
+                heard=heard,
+                has_vector_index=_has_vector_index(reader, path),
                 file_mtime=pre_mtime,
                 file_size=pre_size,
                 exchange=_listing_exchange(conversation, meta),
@@ -294,15 +312,16 @@ def _damage_met_since(index: SessionIndex, path: Path) -> bool:
 
 
 def _entries_of(
-    paths: list[Path], workers: int | None
+    paths: list[Path], workers: int | None, known: Callable[[str], dict | None]
 ) -> Iterator[SessionIndexEntry | None]:
     """The entry of each path; the paths not reached are left when this is closed."""
     count = workers if workers is not None else min(_worker_budget(), len(paths))
+    rows = (known(path.name) for path in paths)
     if count <= 1:
-        yield from map(read_entry_from_disk, paths)
+        yield from map(read_entry_from_disk, paths, rows)
         return
     with ThreadPoolExecutor(max_workers=count) as pool:
-        yield from pool.map(read_entry_from_disk, paths)
+        yield from pool.map(read_entry_from_disk, paths, rows)
 
 
 def _reconcile(
@@ -346,6 +365,9 @@ def _reconcile(
     gone = in_index - on_disk.keys()
     for fname in gone:
         index._delete_if_unchanged(fname, revision)
+        for path in (session_dir / fname, session_dir / MIRROR_FOLDER / fname):
+            if index_files(path) and not any(archive_family(path)):
+                remove_index(path)
 
     # WAL-aware mtimes invalidate active sessions before checkpointing updates
     # the main file, keeping preview, status, and activity metadata current.
@@ -381,7 +403,8 @@ def _reconcile(
     ended = False
     if on_read is not None:
         on_read(0, len(to_read))
-    with closing(_entries_of(to_read, workers)) as entries:
+    known = (lambda name: None) if full else index.stored_row
+    with closing(_entries_of(to_read, workers, known)) as entries:
         for done, entry in enumerate(entries, 1):
             if entry is not None:
                 entry = entry.with_known(index.get(entry.filename))

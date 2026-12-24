@@ -20,9 +20,9 @@ export default {
   "settings.oauth.adminRequired": "Zum Prüfen der Zugangsdaten sind Administratorrechte nötig.",
   "settings.oauth.checkFailed":
     "Die Zugangsdaten konnten nicht geprüft werden. Prüfe die Verbindung und versuche es erneut.",
-  "settings.providers.oauthTitle": "OAuth-Anmeldung",
+  "settings.providers.oauthTitle": "Abos",
   "settings.providers.oauthHint":
-    "Melde dich mit einem Konto an oder nutze die Zugangsdaten eines lokalen Clients mit.",
+    "Melde dich mit einem Abo an, das du hast, oder nutze die Anmeldung einer anderen App auf diesem Computer.",
   "settings.providers.keysTitle": "API-Schlüssel",
   "settings.providers.showUnconfigured": "Nicht eingerichtete Anbieter zeigen ({n})",
   "settings.providers.hideUnconfigured": "Nicht eingerichtete Anbieter ausblenden",
@@ -77,8 +77,7 @@ export default {
   "sessions.failedTitle": "Sitzungen konnten nicht geladen werden",
   "sessions.noSaved": "Keine gespeicherten Sitzungen",
   "sessions.noSavedHint": "KT speichert jede Sitzung von selbst. Beginne eine mit „Neue Sitzung“.",
-  "sessions.searchPlaceholder":
-    "Sitzungen nach Name, Konfiguration, Kreaturen oder Vorschau durchsuchen...",
+  "sessions.searchPlaceholder": "Titel, Zusammenfassung, Ordner, Kreaturen und Gesagtes",
   "sessions.noMatch": 'Keine Sitzungen für "{query}" gefunden',
   "sessions.agentCount": ({ count }) => `${count} Kreatur${count === 1 ? "" : "en"}`,
   "sessions.resuming": "Wird fortgesetzt...",
@@ -134,24 +133,22 @@ export default {
   "extensions.editable": "bearbeitbar",
   "extensions.panelAbsent": "Die Kreatur des offenen Gesprächs nutzt dieses Plugin nicht.",
 
-  "settings.languageHint": "Wähle die Anzeigesprache für die Weboberfläche.",
   "settings.sessionSummary.title": "Sitzungszusammenfassungen",
   "settings.sessionSummary.hint":
-    "Jede Sitzung bekommt eine einzeilige Zusammenfassung für den Verlauf. Sie entsteht nach der ersten Runde, dann alle paar Runden und nach jeder Verdichtung des Kontexts. Das Modell schreibt sie mit einem kurzen Aufruf im Hintergrund; die anderen Quellen kosten nichts.",
+    "Die Zeile, die im Verlauf für eine Sitzung steht. Ein Modell schreibt sie mit einem kurzen Aufruf im Hintergrund; die anderen Möglichkeiten brauchen keinen.",
   "settings.sessionSummary.source": "Geschrieben von",
   "settings.sessionSummary.source.llm": "Vom Modell",
   "settings.sessionSummary.source.compaction": "Aus der Verdichtung",
   "settings.sessionSummary.source.heuristic": "Erste Eingabe",
   "settings.sessionSummary.source.off": "Aus",
-  "settings.sessionSummary.every": "Alle N Runden erneuern",
+  "settings.sessionSummary.every": "Nach wie vielen Runden neu",
   "settings.sessionSummary.model": "Modell für Zusammenfassungen",
-  "settings.sessionSummary.modelHint": "Leer: das Modell der jeweiligen Sitzung.",
   "settings.sessionSummary.override":
     "Auf diesem Server überschrieben durch KT_SESSION_SUMMARY_SOURCE={value}.",
   "settings.sessionSummary.saved": "Gespeichert",
 
   "advanced.description":
-    "Direkter Zugriff auf die YAML- / JSON-Konfigurationsdateien des Frameworks. Änderungen werden vor dem Speichern validiert und Caches neu geladen.",
+    "Die Einstellungsdateien von KohakuTerrarium. Eine Datei wird vor dem Speichern geprüft und gilt sofort.",
   "advanced.colName": "Name",
   "advanced.colKind": "Typ",
   "advanced.colSize": "Größe",
@@ -164,16 +161,8 @@ export default {
   "advanced.notExist": "(nicht erstellt)",
   "about.installWrapper": "(wrapper-verwaltetes venv)",
   "about.installUser": "(Benutzerinstallation)",
-  "about.runtime": "Laufzeit",
   "about.platform": "Plattform",
   "about.installKind": "Installationsart",
-  "about.paths": "Pfade",
-  "about.pathHome": "Home",
-  "about.pathSessions": "Sitzungen",
-  "about.pathPackages": "Pakete",
-  "about.pathLogs": "Logs",
-  "about.pathVenv": "Venv",
-  "about.daemon": "Daemon",
   "about.uptime": "Laufzeit",
   "about.mode": "Modus",
   "about.labBind": "Lab-Bind",
@@ -181,7 +170,7 @@ export default {
   "about.copied": "Diagnoseinfo in die Zwischenablage kopiert",
   "about.copyFailed":
     "Zwischenablage nicht verfügbar — markiere das Panel + Strg-C funktioniert auch.",
-  "about.viewLogs": "Server-Log anzeigen",
+  "about.viewLogs": "Log ansehen",
 
   "serverLogs.title": "Server-Logs",
   "serverLogs.follow": "Folgen",
@@ -196,24 +185,15 @@ export default {
   "settings.tabs.models": "Modelle",
   "settings.tabs.mcp": "MCP-Server",
   "settings.tabs.account": "Konto",
-  "settings.prefs.attentionHint":
-    "Wähle, wie die App bei erforderlicher Eingabe oder abgeschlossenen Antworten erinnert.",
-  "settings.prefs.inAppIndicators": "Hinweise in der App",
+  "settings.prefs.inAppIndicators": "Markierungen auf der Seite",
   "settings.prefs.inAppIndicatorsHint":
-    "Status im Seitentitel, in den Tabs der Sitzungen und im Browser-Symbol anzeigen.",
+    "Im Titel, an den Tabs und am Symbol im Browser: welche Sitzungen auf dich warten oder eine neue Antwort haben.",
   "settings.prefs.allowNotifications": "Benachrichtigungen erlauben",
-  "settings.prefs.notificationEnabledHint": "Systembenachrichtigungen sind aktiviert.",
-  "settings.prefs.desktopOnly": "nur kt app",
-  "settings.prefs.notificationPermission.default": "Nicht autorisiert",
-  "settings.prefs.notificationPermission.granted": "Erlaubt",
   "settings.prefs.notificationPermission.denied": "Blockiert",
   "settings.prefs.notificationPermission.unsupported": "Nicht verfügbar",
   "settings.prefs.notificationPermission.homescreen": "Home-Bildschirm nötig",
-  "settings.prefs.notificationPermission.desktop": "Desktop-App",
   "settings.prefs.notificationPermissionHint.default":
     "Der Browser benötigt deine ausdrückliche Erlaubnis für Systembenachrichtigungen.",
-  "settings.prefs.notificationPermissionHint.granted":
-    "Der Browser erlaubt Systembenachrichtigungen.",
   "settings.prefs.notificationPermissionHint.denied":
     "Benachrichtigungen sind blockiert. Erlaube sie in den Website-Einstellungen des Browsers.",
   "settings.prefs.notificationPermissionHint.unsupported":
@@ -222,24 +202,13 @@ export default {
     "Safari auf iPhone und iPad zeigt Mitteilungen nur für Seiten auf dem Home-Bildschirm: Tippe auf „Teilen“, dann „Zum Home-Bildschirm“, und öffne KT von dort.",
   "settings.prefs.notificationPermissionHint.desktop":
     "Browser-Systembenachrichtigungen sind in kt app nicht verfügbar. Verwende unten die Desktop-Fenster-Aufmerksamkeit.",
-  "settings.prefs.dynamicTitle": "Dynamischer Fenstertitel",
-  "settings.prefs.dynamicTitleHint":
-    "Ausstehende Eingaben und ungelesene Abschlüsse im Fenster- oder Browsertitel anzeigen.",
-  "settings.prefs.completionBadge": "Abschlussmarkierungen",
-  "settings.prefs.completionBadgeHint":
-    "Sitzungen mit abgeschlossenen, noch nicht angesehenen Antworten markieren.",
-  "settings.prefs.inputRequiredBadge": "Eingabe-erforderlich-Markierungen",
-  "settings.prefs.inputRequiredBadgeHint":
-    "Sitzungen markieren, die auf eine Antwort oder Freigabe warten.",
+  "settings.prefs.dynamicTitle": "Zahlen im Fenstertitel",
+  "settings.prefs.completionBadge": "Markierungen für neue Antworten",
+  "settings.prefs.inputRequiredBadge": "Markierungen für das, was auf dich wartet",
   "settings.prefs.systemNotifications": "Systembenachrichtigungen",
-  "settings.prefs.notifyWaiting": "Bei erforderlicher Eingabe benachrichtigen",
-  "settings.prefs.notifyWaitingHint": "Benachrichtigt bei Fragen und Freigaben.",
-  "settings.prefs.notifyCompletion": "Bei Abschluss benachrichtigen",
-  "settings.prefs.notifyCompletionHint":
-    "Benachrichtigt auch bei gewöhnlich abgeschlossenen Antworten.",
-  "settings.prefs.notificationPreview": "Benachrichtigungsdetails",
-  "settings.prefs.notificationPreviewHint":
-    "Systembenachrichtigungen enthalten eine kurze Vorschau des Inhalts.",
+  "settings.prefs.notifyWaiting": "Benachrichtigen, wenn eine Kreatur auf dich wartet",
+  "settings.prefs.notifyCompletion": "Benachrichtigen, wenn eine Antwort fertig ist",
+  "settings.prefs.notificationPreview": "Den Anfang der Nachricht zeigen",
   "attention.notify.waitingTitle": "KohakuTerrarium wartet auf Eingabe",
   "attention.notify.waitingBody": "{target} wartet auf eine Antwort von dir.",
   "attention.notify.waitingBodySummary": "{target} wartet auf eine Antwort von dir: {summary}",
@@ -247,14 +216,9 @@ export default {
   "attention.notify.completedBody": "{target} hat eine neue Antwort bereit.",
   "attention.notify.completedBodySummary": "{target} hat eine neue Antwort bereit: {summary}",
   "settings.prefs.attentionSound": "Hinweistöne",
-  "settings.prefs.attentionSoundHint": "Spielt nach der Audiofreigabe einen kurzen lokalen Ton.",
-  "settings.prefs.soundWaiting": "Ton bei erforderlicher Eingabe",
-  "settings.prefs.soundWaitingHint": "Spielt den Ton bei Fragen und Freigaben.",
-  "settings.prefs.soundCompletion": "Ton bei Abschluss",
-  "settings.prefs.soundCompletionHint": "Spielt den Ton auch bei gewöhnlichen Abschlüssen.",
-  "settings.prefs.faviconBadge": "Favicon-Status",
-  "settings.prefs.faviconBadgeHint":
-    "Zeigt Eingabebedarf oder ungelesene Anzahl im Browser-Symbol.",
+  "settings.prefs.soundWaiting": "Ton, wenn eine Kreatur auf dich wartet",
+  "settings.prefs.soundCompletion": "Ton, wenn eine Antwort fertig ist",
+  "settings.prefs.faviconBadge": "Markierungen am Browser-Symbol",
   "settings.prefs.desktopAttention": "Desktop-Fenster hervorheben",
   "settings.prefs.desktopAttentionHint": "Markiert das inaktive kt-app-Fenster.",
   "settings.desktop.terminalTitle": "Terminalbefehl",
@@ -304,15 +268,13 @@ export default {
   "settings.desktop.updateDownload": "Download-Seite öffnen",
 
   "settings.desktop.updateFailed": "Die Update-Suche oder Installation ist fehlgeschlagen.",
-  "settings.prefs.readingSize": "Lesegröße",
-  "settings.prefs.readingSizeHint":
-    "Vergrößert den Text der Oberfläche und die Bedienelemente, die dazu passen müssen.",
+  "settings.prefs.readingSize": "Schriftgröße",
   "settings.prefs.readingSize.default": "Standard",
   "settings.prefs.readingSize.smaller": "Kleiner",
   "settings.prefs.readingSize.larger": "Größer",
 
-  "settings.prefs.desktopZoom": "Desktop-Zoom",
-  "settings.prefs.mobileZoom": "Mobile-Zoom",
+  "settings.prefs.desktopZoom": "Größe der ganzen Seite",
+  "settings.prefs.mobileZoom": "Größe der ganzen Seite auf dem Handy",
   "settings.keys.storageHint": "API-Schlüssel werden in {place} gespeichert",
   "settings.keys.inKeychain": "API-Schlüssel werden im System-Schlüsselbund gespeichert",
   "settings.grok.hint": "Verwendet eine lokale Grok-CLI- oder OpenCode-xAI-Anmeldung",
@@ -597,22 +559,14 @@ export default {
   "studio.creature.identity.reasoningHint":
     "Wie gründlich das Modell nachdenkt. Übernehmen = Standard des Modells.",
   "studio.creature.identity.toolFormatHint":
-    "Wie Werkzeugaufrufe übergeben werden – native nutzt die Werkzeug-API des Modells.",
+    "Wie sie Werkzeugaufrufe schreibt. native ist das, wofür heutige Modelle gemacht sind.",
   "studio.creature.identity.temperatureHint": "Leer: Standard des Modells.",
   "studio.creature.identity.temperatureDefault": "Standard (vom Modell)",
   "studio.creature.identity.maxMessages": "Max. Nachrichten",
   "studio.creature.identity.maxMessagesPlaceholder": "0 (unbegrenzt)",
-  "studio.creature.identity.modelHint":
-    "Das Modell wählst du unten in der Statusleiste. Ohne Auswahl entscheidet, wer die Kreatur startet.",
 
   // ─── Model picker (status footer) ───────────────────────────
-  "studio.model.pickerTitle": "Modell wählen",
   "studio.model.refresh": "Neu laden",
-  "studio.model.letUserChoose": "Beim Start wählen lassen (Standard übernehmen)",
-  "studio.model.letUserChooseHint":
-    "Kein Modell festlegen – es gilt der eingestellte Standard (`kt model default`).",
-  "studio.model.letUserChooseShort": "Standard der Nutzer",
-  "studio.model.orPick": "Oder eine bestimmte Vorgabe wählen",
   "studio.model.userDefault": "Standard",
   "studio.model.notAvailable": "(nicht verfügbar)",
 
@@ -637,44 +591,37 @@ export default {
 
   "studio.common.loading": "Wird geladen…",
   "studio.common.error": "Fehler",
-  "studio.common.empty": "Noch nichts hier.",
   "studio.common.cancel": "Abbrechen",
   "studio.common.confirm": "Bestätigen",
   "studio.common.delete": "Löschen",
   "studio.common.close": "Schließen",
 
-  "studio.creature.pool.title": "Modulsammlung",
+  "studio.creature.pool.title": "Was sie nutzen kann",
   "studio.creature.pool.noTools": "Keine Werkzeuge im Katalog.",
   "studio.creature.pool.noSubagents": "Keine Sub-Agenten im Katalog.",
   "studio.creature.pool.noTriggers": "Keine Trigger im Katalog.",
   "studio.creature.pool.noPlugins": "Keine Plugins im Katalog.",
 
-  "studio.creature.identity.title": "Steckbrief",
   "studio.creature.identity.name": "Name",
   "studio.creature.identity.version": "Version",
-  "studio.creature.identity.baseConfig": "Basiskonfiguration",
-  "studio.creature.identity.noBase": "(keine – eigenständige Kreatur)",
+  "studio.creature.identity.baseConfig": "Baut auf",
+  "studio.creature.identity.noBase": "(nichts, eigenständig)",
   "studio.creature.identity.description": "Beschreibung",
   "studio.creature.identity.noDescription": "(keine Beschreibung)",
-  "studio.creature.identity.controller": "Controller",
-  "studio.creature.identity.modelDefault": "(Standard aus `kt model default`)",
   "studio.creature.identity.reasoning": "Reasoning-Aufwand",
   "studio.creature.identity.toolFormat": "Werkzeugformat",
   "studio.creature.identity.temperature": "Temperature",
 
   "studio.creature.systemPrompt.title": "System-Prompt",
   "studio.creature.systemPrompt.none": "(kein System-Prompt eingerichtet)",
-  "studio.creature.systemPrompt.modeConcat": "concat – wird an den Prompt von {base} angefügt",
-  "studio.creature.systemPrompt.modeReplace": "replace – der Prompt der Basis wird verworfen",
+  "studio.creature.systemPrompt.modeConcat": "Folgt auf den Prompt von {base}",
+  "studio.creature.systemPrompt.modeReplace": "Ersetzt den Prompt der Kreatur, auf der sie aufbaut",
 
-  "studio.creature.modules.title": "Eingebundene Module",
-  "studio.creature.modules.empty":
-    "Keine Module eingebunden. Klicke links auf Einträge, um sie hinzuzufügen.",
-  "studio.creature.modules.addHint":
-    "Klicke in der Sammlung auf einen Eintrag, um ihn hinzuzufügen – oder nutze den Knopf „Hinzufügen“ im Bereich rechts.",
+  "studio.creature.modules.title": "Was sie nutzt",
+  "studio.creature.modules.empty": "Noch nichts. Ein Klick links fügt etwas hinzu.",
   "studio.creature.modules.remove": "Entfernen",
-  "studio.creature.modules.convertOverride": "In eigenen Eintrag umwandeln",
-  "studio.creature.modules.inheritedFrom": "geerbt von base_config",
+  "studio.creature.modules.convertOverride": "Für diese Kreatur einstellen",
+  "studio.creature.modules.inheritedFrom": "Kommt von der Kreatur, auf der sie aufbaut",
   "studio.creature.modules.expand": "Optionen aufklappen",
   "studio.creature.modules.collapse": "Einklappen",
 
@@ -685,24 +632,8 @@ export default {
   "studio.creature.advanced.mcp": "MCP-Server",
   "studio.creature.advanced.compact": "Verdichtung",
 
-  "studio.creature.detail.summary": "Zusammenfassung",
-  "studio.creature.detail.catalog": "Katalogeintrag",
-  "studio.creature.detail.slot": "Eingebundener Slot",
-  "studio.creature.detail.name": "Kreatur",
-  "studio.creature.detail.resolvedModel": "Wirksames Modell",
-  "studio.creature.detail.inheritance": "Vererbung",
-  "studio.creature.detail.tools": "Werkzeuge",
-  "studio.creature.detail.subagents": "Sub-Agenten",
-  "studio.creature.detail.triggers": "Trigger",
-  "studio.creature.detail.plugins": "Plugins",
-  "studio.creature.detail.hoverHint":
-    "Fahre in der Sammlung oder der Liste über einen Eintrag, um Einzelheiten zu sehen.",
-  "studio.creature.detail.noDescription": "(keine Beschreibung verfügbar)",
-  "studio.creature.detail.executionMode": "Ausführungsart",
-  "studio.creature.detail.needsContext": "Braucht Kontext",
   "studio.creature.detail.add": "Hinzufügen",
   "studio.creature.detail.remove": "Entfernen",
-  "studio.creature.detail.wired": "eingebunden",
 
   "studio.creature.validation.warnings": ({ count }) =>
     count === 1 ? "1 Einstellung ohne Wirkung" : `${count} Einstellungen ohne Wirkung`,
@@ -729,9 +660,9 @@ export default {
   // ─── Module editor (Phase 5) ────────────────────────────────
   "studio.module.mode.simple": "Formular",
   "studio.module.mode.simpleHint": "Formularbasierter Editor. Sicher für die meisten Werkzeuge.",
-  "studio.module.mode.raw": "Rohtext",
+  "studio.module.mode.raw": "Ganze Datei",
   "studio.module.mode.rawHint": "Den vollständigen Python-Quelltext direkt bearbeiten.",
-  "studio.module.raw.auto": "Rohmodus",
+  "studio.module.raw.auto": "nur als Datei",
   "studio.module.refused.body": "{part}, Zeile {line} ist kein gültiges Python: {reason}",
   "studio.module.refused.source": "Zeile {line} ist kein gültiges Python: {reason}",
   "studio.module.refused.toForm": "Das Formular kann diesen Quelltext nicht anzeigen: {reason}",
@@ -741,8 +672,7 @@ export default {
 
   "studio.module.simpleNotAvailable": ({ kind }) =>
     `Für ${kind} gibt es noch keinen formularbasierten Editor.`,
-  "studio.module.simpleNotAvailableHint":
-    "Wechsle oben in den Rohmodus, um den vollständigen Python-Quelltext direkt zu bearbeiten.",
+  "studio.module.simpleNotAvailableHint": "Wechsle oben zur ganzen Datei, um es zu bearbeiten.",
 
   "studio.module.guard.notEditable": ({ kind, name }) =>
     `${kind}/${name} ist hier nicht bearbeitbar.`,
@@ -751,41 +681,36 @@ export default {
 
   "studio.module.notFound.title": ({ kind, name }) =>
     `Keine Arbeitsbereichsdatei für ${kind}/${name}.`,
-  "studio.module.notFound.hint": "Erstelle es über das Dashboard oder prüfe den Namen.",
+  "studio.module.notFound.hint": "Erstelle es im Studio oder prüfe den Namen.",
 
-  "studio.module.preview.title": "Verbraucher-Vorschau",
-  "studio.module.preview.hint":
-    "Was eine Kreatur sieht, wenn sie dieses Modul einbindet. Wird nach jedem Speichern aktualisiert.",
-  "studio.module.preview.schemaTitle": "Optionsformular",
-  "studio.module.preview.noParams": "Keine konfigurierbaren Optionen für dieses Modul.",
+  "studio.module.preview.schemaTitle": "Optionen, die eine Kreatur setzen kann",
   "studio.module.preview.usedInTitle": "Genutzt von Kreaturen",
   "studio.module.preview.renameTitle": "Umbenennen trennt bestehende Einbindungen",
   "studio.module.preview.renameHint": ({ old, count }) =>
     `${count === 1 ? "1 Kreatur bindet" : `${count} Kreaturen binden`} derzeit ${old} ein. Ohne Anpassung dieser Einbindungen schlägt es nach dem Umbenennen zur Laufzeit fehl.`,
 
-  "studio.module.peers.empty": "Noch keine anderen Arbeitsbereichs-Module dieser Art.",
-
-  "studio.module.form.identity": "Steckbrief",
+  "studio.module.form.identity": "Grunddaten",
   "studio.module.form.toolName": "Werkzeugname",
   "studio.module.form.toolNameHint":
-    "snake_case. Dateiname ohne Endung und Kennung in Werkzeugaufrufen.",
+    "So ruft das Modell es auf, so heißt auch die Datei: like_this.",
   "studio.module.form.className": "Klassenname",
   "studio.module.form.classNameHint": "PascalCase. Leer: wird aus dem Werkzeugnamen abgeleitet.",
   "studio.module.form.description": "Beschreibung",
   "studio.module.form.descriptionHint":
-    "Eine Zeile, die der Controller bei der Werkzeugauswahl sieht.",
+    "Das liest das Modell, wenn es entscheidet, ob es das nutzt.",
   "studio.module.form.descriptionPlaceholder": "Was dieses Werkzeug tut.",
   "studio.module.form.behavior": "Verhalten",
   "studio.module.form.executionMode": "Ausführungsart",
   "studio.module.form.executionModeHint":
-    "direct = wartet auf das Ergebnis, background = läuft nebenher und meldet sich, stateful = über mehrere Runden.",
-  "studio.module.form.flags": "Schalter",
-  "studio.module.form.needsContext": "ToolContext übergeben (working_dir, session, …)",
-  "studio.module.form.requireManualRead": "Vor der Nutzung muss ##info## gelesen werden",
+    "direct: Die Kreatur wartet auf die Antwort. background: Sie macht weiter und erfährt es später. stateful: über mehrere Runden.",
+  "studio.module.form.needsContext":
+    "Der Code bekommt auch `context`: den Arbeitsordner, die Sitzung",
+  "studio.module.form.requireManualRead":
+    "Die Kreatur muss vor der ersten Nutzung die Dokumentation lesen",
   "studio.module.form.params": "Parameter",
-  "studio.module.form.executeBody": "Inhalt von _execute",
+  "studio.module.form.executeBody": "Code",
   "studio.module.form.executeBodyHint":
-    "Der Inhalt von `async def _execute(self, args)`. Gibt ein ToolResult zurück.",
+    'Python. args enthält die Parameter von oben; geantwortet wird mit return ToolResult(output="…").',
 
   "studio.module.params.empty": "Noch keine Parameter.",
   "studio.module.params.add": "Parameter hinzufügen",
@@ -796,12 +721,11 @@ export default {
   "studio.module.params.moveUp": "Nach oben",
   "studio.module.params.moveDown": "Nach unten",
 
-  "studio.module.doc.sectionTitle": "Skill-Dokumentation",
+  "studio.module.doc.sectionTitle": "Dokumentation",
   "studio.module.doc.edit": "Bearbeiten",
-  "studio.module.doc.empty":
-    "Noch keine begleitende .md-Datei; klicke auf Bearbeiten, um eine anzulegen. Das Framework stellt sie zur Laufzeit über `##info##` bereit.",
+  "studio.module.doc.empty": "Noch nichts geschrieben.",
   "studio.module.doc.hint":
-    "Markdown-Datei neben der Moduldatei. Die Kreatur liest sie, wenn sie die vollständige Dokumentation des Werkzeugs anfordert.",
+    "Das liest die Kreatur, wenn sie wissen will, wie man es benutzt. Eine Markdown-Datei neben dem Modul.",
   "studio.module.doc.tabLabel": "Dokumentation",
   "studio.module.doc.headTitle": "Dokumentation – {name}",
   "studio.module.doc.confirmClose":
@@ -970,6 +894,7 @@ export default {
   "chat.answerEnded": "Nicht gesendet: Die Frage ist beendet",
   "chat.answerEndedHint":
     "Deine Antwort wurde nicht gesendet: Die Frage endete, während KT nicht erreichbar war.",
+  "question.yourAnswer": "deine Antwort",
   "question.takeBack": "Antwort zurücknehmen",
   "remote.silentUnsent": "Noch zu senden: {n}.",
   "chat.awaitsLink": "wird gesendet, sobald verbunden",
@@ -1018,9 +943,6 @@ export default {
     `${count} ${count === 1 ? "Werkzeugaufruf" : "Werkzeugaufrufe"}`,
   "chat.toolBatchExpand": "Werkzeugaufrufe ausklappen",
   "chat.toolBatchCollapse": "Werkzeugaufrufe einklappen",
-  "chat.cumulativeInputTokens": "Eingabe-Token insgesamt",
-  "chat.cachedInputTokens": "Eingabe-Token aus dem Cache",
-  "chat.cumulativeOutputTokens": "Ausgabe-Token insgesamt",
   "chat.contextTitle": "Kontext: {current} / {limit}",
 
   "chat.inlineUi.firstRows": "Die ersten {n} von {total} Zeilen",
@@ -1113,34 +1035,34 @@ export default {
   "settings.group.general": "Allgemein",
   "settings.group.ai": "KI",
   "settings.group.agents": "Kreaturen",
-  "settings.group.account": "Konto und Netzwerk",
+  "settings.group.account": "Geräte und Personen",
   "settings.group.system": "System",
   "settings.group.extensions": "Erweiterungen",
   "settings.section.appearance": "Darstellung",
   "settings.section.notifications": "Mitteilungen",
   "settings.section.desktop": "Desktop",
-  "settings.section.runtime": "Laufzeit der Kreaturen",
-  "settings.section.software": "Software",
-  "settings.section.storage": "Speicher",
+  "settings.section.runtime": "Verhalten",
+  "settings.section.software": "Version und Updates",
+  "settings.section.storage": "Dateien",
   "settings.desc.appearance": "Design, Sprache, Schriftgröße und Zoom.",
   "settings.desc.notifications":
     "Wie die App sich meldet, wenn eine Sitzung dich braucht oder fertig ist.",
   "settings.desc.desktop": "Fenster, Start, Tastenkürzel und Terminal-Anbindung der Desktop-App.",
-  "settings.desc.providers": "API-Schlüssel, Anmeldung mit einem Abo und eigene Anbieter.",
+  "settings.desc.providers":
+    "Woher Modelle kommen: deine Abos und API-Schlüssel, und wie viel davon verbraucht ist.",
   "settings.desc.models": "Das Modell deiner Kreaturen und alle anderen zur Auswahl.",
   "settings.desc.mcp":
-    "MCP-Server, die Kreaturen aufrufen können. Laufende Kreaturen behalten die Server, mit denen sie gestartet sind.",
+    "MCP-Server geben Kreaturen weitere Werkzeuge, zum Beispiel deinen Kalender oder eine Datenbank. Ein neuer wirkt ab der nächsten Nachricht.",
   "settings.desc.runtime":
-    "Wie Sitzungen zusammengefasst werden und welche Drives Kreaturen haben dürfen.",
-  "settings.desc.account": "Dein Konto und die Nutzung bei den Anbietern.",
+    "Wann Kreaturen dich fragen, was sie von deinem Bildschirm wissen und wie groß ihre Teams werden dürfen.",
+  "settings.desc.account": "Wer sich bei diesem KohakuTerrarium anmelden kann.",
   "settings.desc.sites": "Andere Computer, deren Kreaturen mit denen hier zusammenarbeiten.",
-  "settings.desc.software": "Version, Updates, Installation und Diagnose.",
-  "settings.desc.storage": "Was KohakuTerrarium auf der Festplatte ablegt.",
+  "settings.desc.software":
+    "Die Version von KohakuTerrarium, Updates und was bei einem Problem hilft.",
+  "settings.desc.storage": "Wo KohakuTerrarium seine Dateien ablegt und was davon weg kann.",
   "settings.nav.search": "Einstellung suchen",
   "settings.nav.empty": "Keine passenden Einstellungen.",
-  "settings.appearance.look": "Aussehen",
   "settings.appearance.display": "Anzeige",
-  "settings.appearance.zoomHint": "Skaliert die gesamte Oberfläche auf diesem Gerät.",
   "settings.appearance.zoomOut": "Verkleinern",
   "settings.appearance.zoomIn": "Vergrößern",
   "software.loadFailed": "Der Update-Status konnte nicht geladen werden.",
@@ -1177,11 +1099,10 @@ export default {
   "software.action.rollback": "Zurück auf {version}",
   "software.updates.title": "Updates",
   "software.mode.title": "Automatische Updates",
-  "software.mode.hint": "Was die App beim Start mit neuen Versionen macht.",
-  "software.mode.manual": "Manuell – nie suchen",
+  "software.mode.manual": "Nicht von selbst suchen",
   "software.mode.notify-on-launch": "Beim Start melden",
   "software.mode.auto-on-launch": "Beim Start installieren",
-  "software.channel.title": "Update-Kanal",
+  "software.channel.title": "Welche Versionen",
   "software.channel.stable": "Stabil",
   "software.channel.beta": "Beta",
   "software.channel.nightly": "Nightly",
@@ -1190,9 +1111,6 @@ export default {
   "software.channel.nightly.desc": "Tägliche Builds. Ganz neu, nicht immer stabil.",
   "software.latest": "Neueste {version}",
   "software.advanced.title": "Erweitert",
-  "software.advanced.hint": "Bezugsquelle, festgelegte Version und installierte Versionen.",
-  "software.advanced.show": "Zeigen",
-  "software.advanced.hide": "Ausblenden",
   "software.source.title": "Bezugsquelle",
   "software.source.hint": "Woher die Versionslisten geladen werden.",
   "software.source.custom": "Eigener Spiegelserver",
@@ -1243,7 +1161,7 @@ export default {
   "shell.tab.closeLeft": "Tabs links davon schließen",
   "shell.tab.closeRight": "Tabs rechts davon schließen",
   "shell.tab.moveToWindow": "In neues Fenster verschieben",
-  "shell.tab.dashboardLocked": "Der Dashboard-Tab lässt sich nicht schließen",
+  "shell.tab.dashboardLocked": "Der Labor-Tab lässt sich nicht schließen",
   "shell.tab.suffix.talk": "Chat",
   "shell.tab.suffix.watch": "Beobachten",
   "shell.tab.suffix.creature": "Kreatur",
@@ -1256,6 +1174,8 @@ export default {
   "shell.stats.storage": "Speicher",
   "shell.stats.savedSessions": "Gespeicherte Sitzungen",
   "shell.stats.sessionData": "Sitzungsdaten",
+  "shell.stats.oldFiles": "Alte Sitzungsdateien",
+  "shell.stats.searchIndexes": "Suchindizes",
   "shell.stats.generatedMedia": "Erzeugte Medien",
   "shell.stats.totalOnDisk": "Insgesamt belegt",
   "shell.stats.oldest": "Älteste",
@@ -1636,102 +1556,6 @@ export default {
   "graph.toast.actionFailed": "Aktion fehlgeschlagen",
   "graph.toast.createFailed": "Anlegen fehlgeschlagen",
   "graph.toast.sendFailed": "Senden in den Kanal fehlgeschlagen",
-  "settings.drive.intro":
-    "Mit Drives verfolgen Kreaturen Vorhaben, die länger als eine Runde dauern. Hier steuerst du die Drive-Laufzeit und welche installierten Drive-Arten auf einer Maschine eingeschaltet sind – die laufenden Drives selbst verwaltest du im Drives-Bereich der Sitzung.",
-  "settings.drive.targetNode": "Maschine",
-  "settings.drive.nodeNote":
-    "Auswahl und Feineinstellung gelten für die Konfiguration dieser Maschine.",
-  "settings.drive.loading": "Drive-Einstellungen werden geladen…",
-  "settings.drive.retry": "Erneut versuchen",
-  "settings.drive.parseErrorTitle": "Die Einstellungsdatei konnte nicht gelesen werden",
-  "settings.drive.parseErrorHint":
-    "Unten beginnst du mit den Standardwerten; Speichern überschreibt die beschädigte Datei.",
-  "settings.drive.conflictChanged":
-    "Die Einstellungen auf der Festplatte haben sich seit dem Laden geändert. Vergleiche und versuche es erneut.",
-  "settings.drive.conflictReload":
-    "Die Einstellungen auf der Festplatte haben sich geändert. Lade neu, um die aktuellen Werte zu sehen.",
-  "settings.drive.conflictRevBefore": "Auf der Festplatte liegt jetzt Revision",
-  "settings.drive.conflictRevAfter":
-    ". Deine Änderungen bleiben erhalten – übernimm zum Vergleich die Fassung des Servers und trage deine Änderungen danach wieder ein.",
-  "settings.drive.loadServerCopy": "Fassung des Servers laden",
-  "settings.drive.dismiss": "Ausblenden",
-  "settings.drive.staleConflictNote":
-    "Die Einstellungen auf der Festplatte haben sich geändert – lade vor dem Speichern neu oder übernimm die Fassung des Servers. Deine Änderungen bleiben erhalten.",
-  "settings.drive.fileOnlyDurability":
-    "Die Einstellungen sind gespeichert, aber der Ordnereintrag ließ sich auf diesem System nicht fest absichern. Der Dateiinhalt ist sicher; bei einem Absturz direkt danach kann die Änderung verloren gehen.",
-  "settings.drive.runtimeTitle": "Drive-Laufzeit",
-  "settings.drive.runtimeEnabled":
-    "Eingeschaltet – Kreaturen auf dieser Maschine können Drives haben.",
-  "settings.drive.runtimeDisabled":
-    "Ausgeschaltet – Drive-Verwaltung, -Werkzeuge und -Zustellung laufen nicht.",
-  "settings.drive.running": "Läuft:",
-  "settings.drive.on": "an",
-  "settings.drive.off": "aus",
-  "settings.drive.durability": "Dauerhaftigkeit:",
-  "settings.drive.records": "Einträge:",
-  "settings.drive.section.limits": "Zeitplanung und Grenzen",
-  "settings.drive.section.retry": "Wiederholen und Warten",
-  "settings.drive.section.budgets": "Größengrenzen (Bytes)",
-  "settings.drive.field.dispatcherConcurrency": "Gleichzeitige Zustellungen",
-  "settings.drive.field.maxActivePerCreature": "Aktive je Kreatur, höchstens",
-  "settings.drive.field.maxPendingPerGraph": "Wartende je Graph, höchstens",
-  "settings.drive.field.maxConsecutiveDriveTurns": "Drive-Runden in Folge, höchstens",
-  "settings.drive.field.maxAttempts": "Versuche, höchstens",
-  "settings.drive.field.initialBackoff": "Erste Wartezeit (s)",
-  "settings.drive.field.maxBackoff": "Längste Wartezeit (s)",
-  "settings.drive.field.jitter": "Streuung (0–1)",
-  "settings.drive.field.specMaxBytes": "Beschreibung, max. Bytes",
-  "settings.drive.field.presentationMaxBytes": "Darstellung, max. Bytes",
-  "settings.drive.field.metadataMaxBytes": "Metadaten, max. Bytes",
-  "settings.drive.field.evidenceMaxBytes": "Nachweise, max. Bytes",
-  "settings.drive.registrationsTitle": "Drive-Arten",
-  "settings.drive.registrationsCount": "({enabled} eingeschaltet / {available} verfügbar)",
-  "settings.drive.noRegistrations":
-    "Auf dieser Maschine sind keine Drive-Arten installiert. Installiere ein Paket, das eine mitbringt, oder schalte die eingebaute Art generic ein.",
-  "settings.drive.noEnabledRegistration":
-    "Die Laufzeit ist eingeschaltet, aber keine Art – so lässt sich nicht speichern. Schalte mindestens eine ein.",
-  "settings.drive.pendingDisableBefore": "Das Ausschalten von",
-  "settings.drive.pendingDisableMiddle":
-    "kann aktive Drives ohne Bearbeitung lassen. Sieh sie dir vorher im",
-  "settings.drive.drivesPanelLink": "Drives-Bereich",
-  "settings.drive.pendingDisableAfter": "an.",
-  "settings.drive.unsavedChanges": "Ungespeicherte Änderungen",
-  "settings.drive.saved": "Gespeichert",
-  "settings.drive.validate": "Prüfen",
-  "settings.drive.discard": "Verwerfen",
-  "settings.drive.save": "Speichern",
-  "settings.drive.apply": "Anwenden",
-  "settings.drive.saveFirstTitle": "Zuerst speichern – angewendet wird die gespeicherte Datei",
-  "settings.drive.toast.valid": "Die Einstellungen sind gültig.",
-  "settings.drive.toast.saved": "Drive-Einstellungen gespeichert.",
-  "settings.drive.toast.conflict":
-    "Die Einstellungen auf der Festplatte haben sich geändert – vergleiche und versuche es erneut.",
-  "settings.drive.toast.saveFirst":
-    "Speichere zuerst deine Änderungen – angewendet wird die gespeicherte Datei.",
-  "settings.drive.toast.appliedLive": "Auf die laufende Laufzeit angewendet.",
-  "settings.drive.toast.restartRequired": "Gespeichert – wirkt erst nach einem Neustart.",
-  "settings.drive.toast.applyRejected": "Anwenden abgelehnt.",
-  "settings.drive.applyResult.appliedLive": "Auf die laufende Laufzeit angewendet",
-  "settings.drive.applyResult.restartRequired": "Neustart nötig",
-  "settings.drive.applyResult.rejected": "Anwenden abgelehnt",
-  "settings.drive.card.conflictFallback":
-    "Mehrere Pakete melden diese Art an; löse das, bevor du sie einschaltest.",
-  "settings.drive.card.loadFailed": "Auf dieser Maschine nicht ladbar: {error}",
-  "settings.drive.card.unknownImportError": "unbekannter Importfehler",
-  "settings.drive.card.promptContribution": "Beitrag zum Prompt",
-  "settings.drive.card.autoWake": "Ohne Bedingungen von selbst wecken",
-  "settings.drive.card.autoWakeHint":
-    "Wartende Drives ohne Startzeit und Abhängigkeiten werden von selbst aktiv. Ausgeschaltet warten sie, bis du sie fortsetzt. Die Zustellung folgt weiter den Regeln dieser Art.",
-  "settings.drive.card.autoWakeAria": "{name} ohne Bedingungen von selbst wecken",
-  "settings.drive.card.options": "Optionen",
-  "settings.drive.card.noOptionSchema":
-    "Diese Art beschreibt ihre Optionen nicht – bearbeite sie als JSON.",
-  "settings.drive.card.state.enabled": "Eingeschaltet",
-  "settings.drive.card.state.conflict": "Konflikt",
-  "settings.drive.card.state.loadError": "Ladefehler",
-  "settings.drive.card.state.available": "Verfügbar",
-  "settings.drive.card.jsonObjectRequired": "Optionen müssen ein JSON-Objekt sein.",
-  "settings.drive.card.invalidJson": "Ungültiges JSON.",
   "tray.show": "KohakuTerrarium zeigen",
   "tray.waiting": "Wartet auf dich",
   "tray.sessions": "Sitzungen",
@@ -1787,6 +1611,9 @@ export default {
   "lab.rail.projects.running": "{n} aktiv",
   "lab.rail.projects.sessions": ({ n }) => (n === 1 ? "1 Sitzung" : `${n} Sitzungen`),
   "lab.new.title": "Neue Sitzung",
+  "lab.new.run": "{name} ausführen",
+  "lab.studio.open": "{name} in Studio öffnen",
+  "lab.studio.edit": "In Studio ändern",
   "lab.new.mode.creature": "Aus einer Konfiguration",
   "lab.new.mode.creature.hint": "Mit einer Kreatur beginnen; sie kann ihr eigenes Team aufbauen",
   "lab.new.mode.terrarium": "Aus einem Rezept",

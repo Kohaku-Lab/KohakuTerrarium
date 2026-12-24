@@ -3,9 +3,12 @@
 import json
 from typing import TYPE_CHECKING, Any
 
-from kohakuterrarium.core.agent.history.settings import keep_setting
-from kohakuterrarium.core.agent.tools.enablement import tool_switch_state
+from kohakuterrarium.core.tools.switch import (
+    agent_tool_inventory as agent_tool_inventory,
+)
 from kohakuterrarium.core.agent.tools.gate import prompt_is_stale
+from kohakuterrarium.core.agent.history.settings import keep_setting
+from kohakuterrarium.core.agent.missing_keys import saved_options
 from kohakuterrarium.modules.tool.runtime_options import validate_tool_options
 from kohakuterrarium.utils.logging import get_logger
 
@@ -213,14 +216,14 @@ class ToolOptions:
                 raw = store.state.get(self._state_key())
             except (KeyError, TypeError):
                 raw = None
-            if isinstance(raw, dict):
-                return raw
             if isinstance(raw, str):
                 try:
-                    parsed = json.loads(raw)
+                    raw = json.loads(raw)
                 except ValueError:
                     return {}
-                return parsed if isinstance(parsed, dict) else {}
+                raw = raw if isinstance(raw, dict) else {}
+            if isinstance(raw, dict):
+                return saved_options(self._agent, raw)
         session = getattr(self._agent, "session", None)
         extra = getattr(session, "extra", None) if session is not None else None
         raw = extra.get(TOOL_OPTIONS_STATE_SUFFIX) if isinstance(extra, dict) else None
@@ -238,38 +241,6 @@ class ToolOptions:
                 extra[TOOL_OPTIONS_STATE_SUFFIX] = dict(persisted)
             else:
                 extra.pop(TOOL_OPTIONS_STATE_SUFFIX, None)
-
-
-def agent_tool_inventory(agent: Any) -> list[dict[str, Any]]:
-    """Return every ordinary (non provider-native) tool with origin and on/off state.
-
-    Tools without runtime options carry an empty ``option_schema``.
-    """
-    registry = getattr(agent, "registry", None)
-    if registry is None:
-        return []
-    helper = getattr(agent, "tool_options", None)
-    out: list[dict[str, Any]] = []
-    for name in registry.list_tools():
-        tool = registry.get_tool(name)
-        if tool is None or getattr(tool, "is_provider_native", False):
-            continue
-        schema_fn = getattr(tool, "runtime_option_schema", None)
-        try:
-            schema = schema_fn() if callable(schema_fn) else {}
-        except Exception:
-            schema = {}
-        out.append(
-            {
-                "name": name,
-                "description": getattr(tool, "description", "") or "",
-                "option_schema": schema or {},
-                "values": helper.get(name) if helper and schema else {},
-                **tool_switch_state(agent, name),
-            }
-        )
-    out.sort(key=lambda entry: entry["name"])
-    return out
 
 
 def agent_get_tool_options(agent: Any) -> dict[str, dict[str, Any]]:

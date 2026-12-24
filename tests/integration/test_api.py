@@ -395,7 +395,12 @@ class TestApiIntegration:
             "/api/registry/install", json={"url": str(pkg_src), "name": None}
         )
         assert resp.status_code == 200
-        assert resp.json() == {"status": "installed", "name": "shorthand-pkg"}
+        assert resp.json() == {
+            "status": "installed",
+            "name": "shorthand-pkg",
+            "complete": True,
+            "notes": [],
+        }
 
         resp = client.get("/api/registry")
         assert resp.status_code == 200

@@ -6,6 +6,7 @@ tests stay at the command level — engine internals are exercised by
 the integration suite.
 """
 
+from datetime import date
 from types import SimpleNamespace
 
 import pytest
@@ -15,7 +16,6 @@ from kohakuterrarium.builtins.user_commands import (
     ChannelsCommand,
     JobsCommand,
     MemoryCommand,
-    SpawnCommand,
     StartCommand,
     StopCommand,
     get_builtin_user_command,
@@ -24,6 +24,7 @@ from kohakuterrarium.core.memory.kept.notes import KeptHost, KeptNotes
 from kohakuterrarium.core.memory.model import CREATURE, USER
 from kohakuterrarium.core.session import Session
 from kohakuterrarium.modules.user_command.base import UserCommandContext
+from kohakuterrarium.builtins.user_commands.spawn import SpawnCommand
 from tests.helpers.team import join_team
 
 
@@ -237,7 +238,7 @@ class TestMemory:
         c.agent.session.scratchpad.set("skills.enabled", "{}")
 
         out = (await command.execute("", ctx)).output
-        assert out == f"## budget (you)\n300 EUR\n\n## plan\n{long}"
+        assert out == f"## plan\n{long}\n\n## budget (you)\n300 EUR"
         assert (await command.execute(" plan ", ctx)).output == long
         assert "no note 'x'" in (await command.execute("x", ctx)).error
 
@@ -287,7 +288,7 @@ class TestMemory:
         assert "no note 'plan'" in (await run("keep plan")).error
         agent.scratchpad.notes.write("plan", "one", CREATURE)
         assert "later sessions have it too" in (await run("keep plan")).output
-        assert (await run("")).output == "## plan (kept, you)\none"
+        assert (await run("")).output == f"## plan (kept, {date.today()}, you)\none"
         assert (await run("set plan two")).output == "Saved kept note 'plan'"
         assert (await run("plan")).output == "two"
         agent.scratchpad.notes.write("own", "x", CREATURE)
@@ -314,7 +315,7 @@ class TestMemory:
         assert agent.scratchpad.notes.get("plan").text == "one"
         team = join_team(agent, agent.scratchpad.notes)
         assert "every creature of the graph has it" in (await run("share plan")).output
-        assert (await run("")).output == "## plan (team, you)\none"
+        assert (await run("")).output == f"## plan (team, {date.today()}, you)\none"
         assert (await run("clear")).output == "Deleted 0 notes; 1 team note stays"
         assert (await run("delete plan")).output == "Deleted team note 'plan'"
         assert team.current() == {}

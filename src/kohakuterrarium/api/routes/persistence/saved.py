@@ -26,7 +26,7 @@ to preserve the session API URLs.
 
 import os
 from collections.abc import Sequence
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from pathlib import Path
 from typing import Any
 
@@ -39,6 +39,7 @@ from kohakuterrarium.api.routes.persistence._executor import (
     run_in_persistence_executor,
 )
 from kohakuterrarium.api.gems.coming import say_gems_coming
+from kohakuterrarium.api.link.keys import LinkKeys
 from kohakuterrarium.api.routes.persistence.coming_rows import say_coming
 from kohakuterrarium.api.routes.persistence.kept import kept_names
 from kohakuterrarium.api.routes.persistence.resume.coordinator import detachable
@@ -50,6 +51,9 @@ from kohakuterrarium.errors import SessionLockedError
 from kohakuterrarium.laboratory._internal.client import RequestTimeoutError
 from kohakuterrarium.laboratory.node.apart.keeper import NodeStoppedError
 from kohakuterrarium.session.machines import MIRROR_FOLDER
+from kohakuterrarium.session.readonly.metadata import read_session_meta
+from kohakuterrarium.session.resume.target import SUCCESSOR_KEY
+from kohakuterrarium.session.store.records.guests import GUESTS, guests_in
 from kohakuterrarium.studio.persistence.leftovers import (
     delete_leftovers,
     find_leftovers,
@@ -68,9 +72,21 @@ from kohakuterrarium.studio.persistence.session_index import (
     get_session_index_default,
     index_reading,
 )
-from kohakuterrarium.studio.persistence.session_index.joined import as_one_index
+from kohakuterrarium.studio.persistence.session_index.joined import (
+    JoinedIndex,
+    as_one_index,
+)
+from kohakuterrarium.studio.persistence.session_index.only import (
+    EVERYTHING,
+    Only,
+    choices,
+    moment,
+)
 from kohakuterrarium.studio.persistence.session_index.refresh import (
     reconcile_guarded as _reconcile_guarded,
+)
+from kohakuterrarium.studio.persistence.session_index.said.collect import (
+    collect_said,
 )
 from kohakuterrarium.studio.persistence.store import (
     all_versions_for_session,
@@ -92,6 +108,8 @@ logger = get_logger(__name__)
 router = Router()
 
 MAX_LIST_LIMIT = 500
+# How long one request reads what was said in sessions that a search has not seen yet.
+READ_SECONDS = 1.0
 
 
 class LeftFilesRequest(BaseModel):
@@ -102,7 +120,7 @@ class LeftFilesRequest(BaseModel):
 
 @router.get("/disk-usage")
 async def get_disk_usage(folders: SessionFolders = Depends(get_session_folders)):
-    """Return the session, retained-artifact and total disk usage of the caller's folders.
+    """What the caller's saved sessions take on the disk: files in use, old files, search, media.
 
     The filesystem-only directory walk runs on the dedicated persistence
     executor so it cannot occupy the default thread pool shared by unrelated
@@ -204,24 +222,28 @@ async def get_index_reading(folders: SessionFolders = Depends(get_session_folder
 
 def _list_via_index(
     *,
-    search: str,
-    sort: str,
-    order: str,
-    status: str | None,
-    config_type: str | None,
-    node_id: str | None,
-    limit: int,
-    offset: int,
-    refresh: bool,
-    full_rescan: bool,
+    search: str = "",
+    sort: str = "last_active",
+    order: str = "desc",
+    status: str | None = None,
+    config_type: str | None = None,
+    node_id: str | None = None,
+    limit: int = 20,
+    offset: int = 0,
+    refresh: bool = False,
+    full_rescan: bool = False,
     project: str | None = None,
     listed: Sequence[tuple[Path, str | None]],
     user_id: int | None = None,
+    only: Only = EVERYTHING,
+    of_gems: bool = True,
+    read_seconds: float = 0.0,
 ) -> dict:
     """List indexed sessions through one synchronous executor entrypoint.
 
     ``listed`` is ``SessionFolders.listed()``. ``project`` and ``user_id`` select
-    project membership from that user's saved projects.
+    project membership from that user's saved projects. For a search, what was said in
+    the sessions is read on for ``read_seconds``; ``unread`` counts those left over.
     """
     limit = max(1, min(limit, MAX_LIST_LIMIT))
     offset = max(0, offset)
@@ -237,6 +259,10 @@ def _list_via_index(
         kept = {name: by for name, by in kept.items() if name not in taken}
         kept |= kept_names(session_dir)
     index = as_one_index(*parts)
+    search = search.strip()
+    unread = collect_said(JoinedIndex(*parts), seconds=read_seconds) if search else None
+    if not of_gems:
+        only = replace(only, without=frozenset(kept))
     view, locations = session_scope(index, project, user_id=user_id)
     page = index.list(
         search=search,
@@ -248,8 +274,11 @@ def _list_via_index(
         limit=limit,
         offset=offset,
         locations=locations,
+        only=only,
     )
     result = page.to_dict()
+    if unread is not None:
+        result["unread"] = unread
     annotate_rows(view, result.get("sessions", []))
     # Only local working directories can be checked from this host. Remote
     # workers report their own ``pwd_exists`` value when resuming.
@@ -277,21 +306,32 @@ async def list_sessions(
     config_type: str | None = None,
     node_id: str | None = None,
     project: str | None = None,
+    after: str | None = None,
+    before: str | None = None,
+    creature: str = "",
+    gems: bool = True,
+    read: bool = False,
     folders: SessionFolders = Depends(get_session_folders),
     user: User | None = Depends(get_optional_user),
     service: Any = Depends(get_service),
 ):
     """List indexed sessions with search, sorting, facets, and pagination.
 
-    ``search`` covers name, title, summary, preview, latest exchange, config
-    path, agents, and working directory.
+    ``search`` covers name, title, summary, config path, agents, working directory and
+    what the user and the creatures said, as far as that is read; with ``read`` about a
+    second is spent on more of it, and ``unread`` counts the sessions left over.
     ``sort=relevance`` uses BM25 order; other sort fields reorder the matching
     set. ``refresh`` reconciles changed fingerprints before listing, while
     ``full_rescan`` rereads every session file to account for external edits.
     ``project`` is a project id, or ``none`` for sessions without a folder.
+    ``after`` and ``before`` are times of the last activity, ``creature`` a name in the
+    session, and without ``gems`` the sessions that Gems live in are left out.
     """
-    found = await run_in_persistence_executor(
-        _list_via_index,
+    return await saved_rows(
+        request.app,
+        service,
+        folders,
+        user.id if user is not None else None,
         search=search,
         sort=sort,
         order=order,
@@ -303,18 +343,48 @@ async def list_sessions(
         refresh=refresh,
         full_rescan=full_rescan,
         project=project,
-        listed=folders.listed(),
-        user_id=user.id if user is not None else None,
+        only=Only(_moment(after), _moment(before), creature),
+        of_gems=gems,
+        read_seconds=READ_SECONDS if read else 0.0,
     )
-    mirror = getattr(service, "mirror", None)
+
+
+async def saved_rows(
+    app: Any,
+    service: Any,
+    folders: SessionFolders,
+    user_id: int | None,
+    **query: Any,
+) -> dict:
+    """One page of the caller's saved sessions, see :func:`_list_via_index`."""
+    found = await run_in_persistence_executor(
+        _list_via_index, listed=folders.listed(), user_id=user_id, **query
+    )
     rows = found.get("sessions", [])
-    judge_worker_rows(rows, service, mirror)
-    await run_in_persistence_executor(say_coming, request.app, folders, rows)
-    await run_in_persistence_executor(say_gems_coming, request.app, folders, rows)
+    judge_worker_rows(rows, service, getattr(service, "mirror", None))
+    await run_in_persistence_executor(say_coming, app, folders, rows)
+    await run_in_persistence_executor(say_gems_coming, app, folders, rows)
     return found
 
 
-async def _names(
+def _moment(value: str | None) -> float | None:
+    if not value:
+        return None
+    at = moment(value)
+    if at is None:
+        raise HTTPException(400, f"Not a time: {value}")
+    return at
+
+
+@router.get("/choices")
+async def list_choices(folders: SessionFolders = Depends(get_session_folders)):
+    """What the list can be narrowed to: ``oldest``, a time, and ``creatures`` by name."""
+    return await run_in_persistence_executor(
+        lambda: choices(folders.index().matching())
+    )
+
+
+async def session_names(
     session_name: str,
     team: bool,
     session_dir: Path,
@@ -376,7 +446,7 @@ async def describe_deletion(
     With ``team`` that of its parts on all machines together.
     """
     session_dir = await run_in_persistence_executor(folders.folder_of, session_name)
-    names = await _names(session_name, team, session_dir, service, folders)
+    names = await session_names(session_name, team, session_dir, service, folders)
     found = await describe_team(
         service, names, session_dir, run=run_in_persistence_executor
     )
@@ -405,32 +475,68 @@ async def delete_session(
     the list shows as one row, are deleted too. A resume that still goes on is ended.
     """
     session_dir = await run_in_persistence_executor(folders.folder_of, session_name)
-    names = await _names(session_name, team, session_dir, service, folders)
+    names = await session_names(session_name, team, session_dir, service, folders)
+    return await delete_named(session_name, names, session_dir, service, artifacts)
+
+
+async def delete_named(
+    session_name: str,
+    names: list[str],
+    session_dir: Path,
+    service: Any,
+    artifacts: bool,
+    shared: bool | None = None,
+) -> dict[str, Any]:
+    """Delete the sessions ``names``, listed as ``session_name``, after their resumes.
+
+    ``shared`` says that another session may show their files, when that is known.
+    """
     files = await run_in_persistence_executor(
         lambda: [
             p for name in names for p in all_versions_for_session(name, session_dir)
         ]
     )
     async with one_deletion(*files):
-        return await _delete(session_name, names, session_dir, service, artifacts)
+        return await _delete(
+            session_name, names, session_dir, files, service, artifacts, shared
+        )
+
+
+def _guests_of(files: list[Path]) -> set[str]:
+    """The agents outside KT whose place goes with these files (requires blocking)."""
+    guests: set[str] = set()
+    for path in files:
+        try:
+            meta = read_session_meta(path, keys=(GUESTS, SUCCESSOR_KEY))
+        except Exception as error:  # noqa: BLE001 - a damaged file is deleted too
+            logger.warning("Its guests are not known", path=str(path), error=str(error))
+            continue
+        # Those of a file that a merge replaced sit in the merged session.
+        if not meta.get(SUCCESSOR_KEY):
+            guests |= {*guests_in(meta)}
+    return guests
 
 
 async def _delete(
     session_name: str,
     names: list[str],
     session_dir: Path,
+    files: list[Path],
     service: Any,
     artifacts: bool,
+    shared: bool | None,
 ) -> dict[str, Any]:
-    """Delete the sessions ``names``, which nobody resumes meanwhile."""
+    """Delete the sessions ``names`` with their ``files``, which nobody resumes meanwhile."""
     for name in names:
         await _stop_live_session_holders(name, session_dir, service)
+    guests = await run_in_persistence_executor(_guests_of, files)
     try:
         done, waiting = await delete_team(
             service,
             names,
             session_dir,
             artifacts=artifacts,
+            shared=shared,
             run=run_in_persistence_executor,
         )
     except (HTTPException, NodeLostError, NodeStoppedError, RequestTimeoutError):
@@ -450,6 +556,8 @@ async def _delete(
         raise HTTPException(
             status_code=404, detail=f"Session not found: {session_name}"
         )
+    if guests:
+        await run_in_persistence_executor(LinkKeys().forget, *guests)
     # A deleted session must not keep a live row: the history list reads those
     # rows and would otherwise show it as running — and un-deletable — until the
     # next boot prunes them.

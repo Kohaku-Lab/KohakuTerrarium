@@ -172,4 +172,25 @@ WORDS = {
         "대화에서 답함",
         "im Gespräch beantwortet",
     ),
+    "{n} for you to decide": (
+        "{n} 件等你決定",
+        "{n} 件等你决定",
+        "判断待ち {n} 件",
+        "결정할 일 {n}개",
+        "{n} für dich zu entscheiden",
+    ),
+    "Already in {branch}": (
+        "已經在 {branch} 裡了",
+        "已经在 {branch} 里了",
+        "もう {branch} に入っています",
+        "이미 {branch}에 들어 있습니다",
+        "Schon in {branch}",
+    ),
+    "{name} is gone": (
+        "{name} 已經不在了",
+        "{name} 已经不在了",
+        "{name} はもうありません",
+        "{name}이(가) 이제 없습니다",
+        "{name} gibt es nicht mehr",
+    ),
 }

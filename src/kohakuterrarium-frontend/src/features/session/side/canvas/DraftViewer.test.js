@@ -38,4 +38,14 @@ describe("DraftViewer", () => {
     expect(page.find("iframe").exists()).toBe(false)
     expect(page.find("script").exists()).toBe(false)
   })
+  it("draws a picture as far as it is written, and its source until there is one", () => {
+    const start = "<svg viewBox='0 0 4 4' onload='x()'><circle r='2'/><path d='M0 "
+    const image = mount(DraftViewer, { props: { draft: draft(start, "image") } })
+    const src = image.find("[data-test='pearl-draft-image']").attributes("src")
+    const svg = decodeURIComponent(src.split(",")[1])
+    expect(svg).toMatch(/<circle[^>]*>.*<\/svg>$/)
+    expect(svg).not.toContain("path")
+    const early = mount(DraftViewer, { props: { draft: draft("<sv", "image") } })
+    expect(early.text()).toContain("<sv")
+  })
 })

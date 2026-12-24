@@ -30,18 +30,21 @@ that takes both along.
 
 1. In the left list of the creature, under **This workspace**, choose **Make your own…**, then
    **A tool it can call**.
-2. Start from **Return a value** and name it `reserve`. The tick beside `clerk` is set: the
+2. Start from **Return a value** and name it `reserve`. Under **What is it for?** write *Reserve
+   plants for a customer.*: the model reads this when it decides whether to call it. The tick beside `clerk` is set: the
    tool is plugged into it.
 3. **Create Tool**. The tool works already: it gives back the text it got.
-4. In **Simple** you change the description, the parameters and the body. Give it the
-   description *Reserve plants for a customer.* and, as the last line of the body:
+4. Under **Form** you change the description, the parameters and the code. Make this the last
+   line of the code:
 
+   <!-- kt-docs: not run: one line of a function -->
    ```python
    return ToolResult(output=f"Reserved: {args['text']}", exit_code=0)
    ```
 
-5. **Save**, then **Check**. *Loads: ReserveTool* means that a creature can use it; otherwise
-   the line with the mistake stands there.
+5. On the right, under **Try it**, write *three ferns* for `text` and choose **Run it**. KT
+   saves the tool and calls it once: what it answers stands there, or the mistake with the
+   line it is in.
 
 ## Step 3: Try it
 

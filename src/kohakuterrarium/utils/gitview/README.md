@@ -13,6 +13,7 @@ cloned it from anywhere.
 | `patch.py` | Parses `--raw --numstat -z` and patches |
 | `related.py` | Linked worktrees, submodules and nested repositories |
 | `changes.py` | `list_changes`, `file_diff` |
+| `whole.py` | `whole_diff`: a branch against another one as one patch; `what_became`: whether a branch holds such a patch by now |
 
 ## Isolation
 

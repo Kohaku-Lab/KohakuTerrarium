@@ -17,6 +17,7 @@
 import { computed, provide, toRef, watch } from "vue"
 
 import MachineNotice from "@/features/cluster/away/MachineNotice.vue"
+import { provideContinueApart } from "@/features/history/apart/useContinueApart"
 import SessionBar from "@/features/session/bar/SessionBar.vue"
 import ConfigNotes from "@/features/session/ConfigNotes.vue"
 import SplitNotice from "@/features/session/SplitNotice.vue"
@@ -29,6 +30,7 @@ import { createSessionV2, provideSessionV2 } from "@/features/session/model/sess
 import { awayInstance } from "@/features/session/model/creatures"
 import { useSessionCommands } from "@/features/session/model/useSessionCommands"
 import { useUnseenWork } from "@/features/session/model/useUnseenWork"
+import { useConversationsStore } from "@/features/shell/store/conversations"
 import { firstMessageOf } from "@/features/shell/newSession/firstMessage"
 import { TouchSession } from "@/features/session/lazyTouch"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
@@ -70,6 +72,14 @@ const ctx = provideSessionV2(
     stop: () => emit("stop"),
   }),
 )
+const conversations = useConversationsStore()
+// The file of a session on another machine is there, and that of a Gem goes on with the Gem.
+provideContinueApart(() => {
+  const row = conversations.rows.find((one) => one.runtime_id === props.instanceId)
+  const nodes = [row?.node_id, ...(props.instance?.creatures || []).map((one) => one.home_node)]
+  const here = nodes.every((node) => !node || node === "_host")
+  return (row && here && !row.kept_by && row.saved_name) || ""
+})
 provideSessionQuestions(ctx, provideSessionCanvas(ctx, { phone: isCompact }))
 useUnseenWork(ctx)
 useEditorLink(ctx)

@@ -90,7 +90,8 @@ The types are exported from `kohakuterrarium.modules.plugin`.
 | Member | Gives |
 |---|---|
 | `await conversation()` | `list[ConversationRecord]`: what happened on the creature's current branch, oldest first. Empty when the session is not saved. |
-| `creature` | `CreatureInfo` with `name` (the name it was created with; a rename does not change it), `config_ref` (the reference it was built from, else the name of its config), `project_key`, `working_dir` and `called` (the name it has now). |
+| `creature` | `CreatureInfo` with `name` (the name it was created with; a rename does not change it), `config_ref` (the reference it was built from, a path as a whole one that stays the same after a move KT was told of; else the name of its config), `project_key`, `working_dir` and `called` (the name it has now). |
+| `await memory()` | `list[MemoryNote]`: the notes the creature has now, those of the session, of its team and the kept ones, each with `name`, `text`, `where`, `changed` and `whole`. `whole` is `False` when the creature gets only the name or the beginning of the note at the start of a session and after a compaction. |
 | `data_dir()` | A folder for the plugin's files that outlives sessions: `<account data>/plugins/<plugin name>`, created when missing. Without accounts it is in the config directory. A UI owner finds the same folder at `context.data_dir`. |
 | `background_model(selector="")` | `BackgroundModel` with `llm`, `name`, `is_own` and `parallel`, or `None` when the creature has no usable model. The caller closes `llm`. |
 | `record_usage(role, usage, llm=None)` | Adds `prompt_tokens`, `completion_tokens`, `cached_tokens` and `total_tokens` of one request to the session totals under `role`. They do not count as the creature's context. `llm` is the model that was asked: with it the tokens get their cost. |
@@ -122,7 +123,7 @@ KT knows for that provider and vendor, else the creature's own with the least
 reasoning (`is_own`). `parallel` is `False` when the server should not get a
 request beside the creature's own; wait for the end of the turn then.
 
-`examples/plugins/turn_journal.py` uses all five.
+`examples/plugins/turn_journal.py` uses all of them but `memory()`.
 
 ---
 
@@ -266,7 +267,7 @@ All callbacks are fire-and-forget. Their return value is ignored.
 | `on_interrupt` | `async on_interrupt() -> None` | The user interrupts the agent. |
 | `on_session_attach` | `async on_session_attach() -> None` | A session store is attached while the event loop runs (the engine may attach one after `start()`). |
 | `on_task_promoted` | `async on_task_promoted(job_id: str, tool_name: str) -> None` | A direct task is promoted to background. |
-| `on_compact_start` | `async on_compact_start(context_length: int) -> bool \| None` | Before compaction. Return `False` to veto this compaction cycle. |
+| `on_compact_start` | `async on_compact_start(context_length: int) -> bool \| None` | Before a compaction, of a sub-agent too for its own plugins. Return `False` to veto this one. |
 | `on_compact_end` | `async on_compact_end(summary: str, messages_removed: int) -> None` | After compaction finishes. |
 
 ---
@@ -277,18 +278,27 @@ All callbacks are fire-and-forget. Their return value is ignored.
 to the system prompt that `prompt/aggregator.py` assembles:
 
 ```python
-priority: int       # lower = earlier
-name: str
-prompt_renderers: frozenset[str]   # renderer ids whose attach/detach changes the text
-def get_prompt_content(self, context: PluginContext) -> str | None: ...
-def presentation_contribution(self, context: PluginContext) -> str | None: ...
+from kohakuterrarium.modules.plugin.base import BasePlugin, PluginContext
+
+class HouseRules(BasePlugin):
+    name = "house_rules"
+    priority = 50                      # lower = earlier
+    prompt_renderers = frozenset()     # renderer ids whose attach/detach changes the text
+
+    def get_prompt_content(self, context: PluginContext) -> str | dict[str, str] | None:
+        return "Answer in short sentences."
+
+    def presentation_contribution(self, context: PluginContext) -> str | None:
+        return None
 ```
 
-- `get_prompt_content(context) -> str | None`: Return the text block to
+- `get_prompt_content(context) -> str | dict[str, str] | None`: Return the text block to
   insert, or `None` to contribute nothing. KT asks before each request of a
   creature; a text that differs from the one the model has is told beside the newest
   message, and the system prompt has it from its next build on. Return the same text
-  while nothing changed, and answer quickly: the hook is not async.
+  while nothing changed, and answer quickly: the hook is not async. A `dict` holds
+  several parts by name, each told alone when it changes; begin each with a heading of
+  its own.
 - `presentation_contribution(context) -> str | None`: Return this plugin's
   part of `## Presenting your answer`, or `None`.
 - `priority`: ordering key among plugin contributions.

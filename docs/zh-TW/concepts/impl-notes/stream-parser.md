@@ -43,8 +43,8 @@ LLM 輸出的串流會逐塊送入 parser 狀態機。Parser 會依照目前設�
 - **Framework commands**：`info`、`jobs`、`wait`
   （以及在 parser 的 DEFAULT_COMMANDS 集合中的 `read_job`）。
   這些和工具呼叫共用相同的 bracket/XML 框架。關於格式如何設定，
-  請參閱 [modules/tool：formats](../modules/tool.md) 與
-  [modules/plugin](../modules/plugin.md)。
+  請參閱 [工具：formats](../modules/tool.md) 與
+  [外掛](../modules/plugin.md)。
 
 當一個區塊關閉時，parser 會在其輸出 generator 上發出事件。
 控制器接著做出反應：
@@ -80,7 +80,7 @@ LLM 輸出的串流會逐塊送入 parser 狀態機。Parser 會依照目前設�
 
 ## 另請參閱
 
-- [Composing an agent](../foundations/composing-an-agent.md)：從輪次層級
+- [組合一個 agent](../foundations/composing-an-agent.md)：從輪次層級
   理解本頁所放大的流程。
-- [Tool](../modules/tool.md)：執行模式（direct / background /
+- [工具](../modules/tool.md)：執行模式（direct / background /
   stateful）。

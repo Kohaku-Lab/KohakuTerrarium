@@ -1,9 +1,12 @@
 """The files a session made, given out or named."""
 
+import io
+
 import httpx
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from PIL import Image
 
 from kohakuterrarium.api import deps
 from kohakuterrarium.api.errors import kt_error_handler
@@ -34,6 +37,29 @@ def test_serves_exact_retained_namespace_without_session_file(monkeypatch, tmp_p
 
     assert response.status_code == 200
     assert response.content == b"retained"
+
+
+def test_a_card_gets_a_large_picture_small_and_the_rest_as_it_is(monkeypatch, tmp_path):
+    folder = tmp_path / "s.artifacts"
+    folder.mkdir()
+    large = Image.effect_noise((1600, 800), 90)
+    large.save(folder / "large.png")
+    Image.new("RGB", (900, 900), "red").save(folder / "light.png")
+    large.save(folder / "moves.gif", save_all=True, append_images=[large.rotate(180)])
+    (folder / "broken.png").write_bytes(b"x" * 400_000)
+    (folder / "clip.mp4").write_bytes(b"x" * 400_000)
+    monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path))
+    client = TestClient(_app())
+
+    def small(name):
+        answer = client.get(f"/sessions/s/artifacts/{name}", params={"small": True})
+        assert answer.status_code == 200
+        return answer.content
+
+    with Image.open(io.BytesIO(small("large.png"))) as shown:
+        assert (shown.format, shown.size) == ("WEBP", (720, 360))
+    for name in ("light.png", "moves.gif", "broken.png", "clip.mp4"):
+        assert small(name) == (folder / name).read_bytes(), name
 
 
 def test_a_session_in_a_newer_file_shows_what_it_made_since(monkeypatch, tmp_path):

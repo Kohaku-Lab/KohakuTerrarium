@@ -50,6 +50,8 @@ export default {
     "drive.why.deadLetter": "A delivery was dead-lettered; inspect the delivery history below.",
     "drive.proposed": "A terminal completion is proposed and awaiting verification.",
     "drive.proposedAct": "Approve or reject below.",
+    "drive.goesOn":
+      "Its last turns got nothing done, so it rests. It goes on {when}, or earlier when something else happens or you change it.",
     "drive.section.identity": "Identity & readiness",
     "drive.section.presentation": "Presentation",
     "drive.section.spec": "Spec",
@@ -132,7 +134,7 @@ export default {
     "drive.edit.loadServer": "Load server copy",
     "drive.edit.pickKind": "Select a kind",
     "drive.edit.noKinds":
-      "No enabled Drive registrations on this machine — enable one in Settings → Creature runtime first.",
+      "No enabled Drive registrations on this machine — enable one in Settings → Behaviour first.",
     "drive.edit.objective": "Objective",
     "drive.edit.objectiveHint": "What should the creature keep pursuing?",
     "drive.edit.autonomy": "Autonomy",
@@ -236,6 +238,8 @@ export default {
     "drive.why.deadLetter": "有一次遞送一直送不出去，請看下方的遞送紀錄。",
     "drive.proposed": "它說已經完成了，等待確認。",
     "drive.proposedAct": "請在下方接受或退回。",
+    "drive.goesOn":
+      "最近幾個回合沒有進展，所以先休息。{when}繼續；有別的事發生或你改了它，就會提早。",
     "drive.section.identity": "身分與就緒狀態",
     "drive.section.presentation": "呈現",
     "drive.section.spec": "規格",
@@ -317,7 +321,7 @@ export default {
       "伺服器上是第 {server} 版，你是從第 {base} 版開始編輯。請載入伺服器的版本比較，再重新套用你的變更。",
     "drive.edit.loadServer": "載入伺服器的版本",
     "drive.edit.pickKind": "選擇種類",
-    "drive.edit.noKinds": "這台機器沒有啟用任何種類的驅力，請先到「設定 → 生物運作」啟用。",
+    "drive.edit.noKinds": "這台機器沒有啟用任何種類的驅力，請先到「設定 → 行為」啟用。",
     "drive.edit.objective": "目標",
     "drive.edit.objectiveHint": "生物要一直朝什麼努力？",
     "drive.edit.autonomy": "自主程度",
@@ -420,6 +424,8 @@ export default {
     "drive.why.deadLetter": "有一次投递一直送不出去，请看下方的投递记录。",
     "drive.proposed": "它说已经完成了，等待确认。",
     "drive.proposedAct": "请在下方接受或退回。",
+    "drive.goesOn":
+      "最近几个回合没有进展，所以先休息。{when}继续；有别的事发生或你改了它，就会提早。",
     "drive.section.identity": "身份与就绪状态",
     "drive.section.presentation": "呈现",
     "drive.section.spec": "规格",
@@ -501,7 +507,7 @@ export default {
       "服务器上是第 {server} 版，你是从第 {base} 版开始编辑。请加载服务器的版本比较，再重新应用你的变更。",
     "drive.edit.loadServer": "加载服务器的版本",
     "drive.edit.pickKind": "选择种类",
-    "drive.edit.noKinds": "这台机器没有启用任何种类的驱力，请先到“设置 → 生物运行”启用。",
+    "drive.edit.noKinds": "这台机器没有启用任何种类的驱力，请先到“设置 → 行为”启用。",
     "drive.edit.objective": "目标",
     "drive.edit.objectiveHint": "生物要一直朝什么努力？",
     "drive.edit.autonomy": "自主程度",
@@ -604,6 +610,8 @@ export default {
     "drive.why.deadLetter": "届けられなかった配信があります。下の配信履歴を確認してください。",
     "drive.proposed": "完了したと報告され、確認を待っています。",
     "drive.proposedAct": "下で承認または差し戻してください。",
+    "drive.goesOn":
+      "直近のターンで進展がなかったため休んでいます。{when}に再開します。ほかの出来事や変更があれば早まります。",
     "drive.section.identity": "概要と準備状況",
     "drive.section.presentation": "表示内容",
     "drive.section.spec": "仕様",
@@ -686,7 +694,7 @@ export default {
     "drive.edit.loadServer": "サーバーの内容を読み込む",
     "drive.edit.pickKind": "種類を選ぶ",
     "drive.edit.noKinds":
-      "このマシンで有効なドライブの種類がありません。先に設定 → クリーチャー実行 で有効にしてください。",
+      "このマシンで有効なドライブの種類がありません。先に設定 → 動作 で有効にしてください。",
     "drive.edit.objective": "目標",
     "drive.edit.objectiveHint": "クリーチャーに何を追い続けてほしいですか？",
     "drive.edit.autonomy": "自律性",
@@ -790,6 +798,8 @@ export default {
     "drive.why.deadLetter": "끝내 전달하지 못한 것이 있습니다. 아래 전달 기록을 확인하세요.",
     "drive.proposed": "끝났다고 하며 확인을 기다립니다.",
     "drive.proposedAct": "아래에서 받아들이거나 돌려보내세요.",
+    "drive.goesOn":
+      "최근 턴에서 진전이 없어 쉬고 있습니다. {when} 계속합니다. 다른 일이 생기거나 내용을 바꾸면 더 일찍 계속합니다.",
     "drive.section.identity": "개요와 준비 상태",
     "drive.section.presentation": "표시 내용",
     "drive.section.spec": "명세",
@@ -871,8 +881,7 @@ export default {
       "서버는 {server}판이고, {base}판에서 편집을 시작했습니다. 서버의 내용을 불러와 비교한 뒤 변경을 다시 넣으세요.",
     "drive.edit.loadServer": "서버 내용 불러오기",
     "drive.edit.pickKind": "종류 고르기",
-    "drive.edit.noKinds":
-      "이 컴퓨터에 켜진 드라이브 종류가 없습니다. 먼저 설정 → 크리처 런타임에서 켜세요.",
+    "drive.edit.noKinds": "이 컴퓨터에 켜진 드라이브 종류가 없습니다. 먼저 설정 → 동작에서 켜세요.",
     "drive.edit.objective": "목표",
     "drive.edit.objectiveHint": "크리처가 무엇을 계속 추구해야 하나요?",
     "drive.edit.autonomy": "자율성",
@@ -978,6 +987,8 @@ export default {
       "Eine Zustellung ist endgültig gescheitert; siehe die Zustellungen unten.",
     "drive.proposed": "Er gilt als fertig und wartet auf eine Prüfung.",
     "drive.proposedAct": "Unten annehmen oder zurückgeben.",
+    "drive.goesOn":
+      "In den letzten Runden kam nichts voran, daher ruht er. Es geht {when} weiter, oder früher, wenn etwas anderes geschieht oder du ihn änderst.",
     "drive.section.identity": "Angaben und Bereitschaft",
     "drive.section.presentation": "Darstellung",
     "drive.section.spec": "Spezifikation",
@@ -1060,7 +1071,7 @@ export default {
     "drive.edit.loadServer": "Fassung vom Server laden",
     "drive.edit.pickKind": "Art wählen",
     "drive.edit.noKinds":
-      "Auf dieser Maschine ist keine Art von Drive eingeschaltet – zuerst unter Einstellungen → Laufzeit der Kreaturen einschalten.",
+      "Auf dieser Maschine ist keine Art von Drive eingeschaltet – zuerst unter Einstellungen → Verhalten einschalten.",
     "drive.edit.objective": "Ziel",
     "drive.edit.objectiveHint": "Was soll die Kreatur verfolgen?",
     "drive.edit.autonomy": "Selbstständigkeit",

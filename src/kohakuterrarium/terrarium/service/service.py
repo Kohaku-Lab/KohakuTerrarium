@@ -336,11 +336,12 @@ class TerrariumService(
     # === Per-creature control ===
 
     async def interrupt(
-        self, creature_id: str, *, send_now: bool = False, by_user: bool = True
+        self, creature_id: str, *, send_now: bool | str = False, by_user: bool = True
     ) -> None:
         """Interrupt the creature's current controller turn.
 
-        ``send_now`` makes way for a message of the user; the creature is told
+        ``send_now`` makes way for a message of the user, as its pending id for that
+        one alone while the others go on waiting; the creature is told
         which requests that cut off. Without it the turn is only stopped, and its
         conversation says that the user did it, unless not ``by_user``.
 
@@ -869,7 +870,7 @@ class LocalTerrariumService(
     # === Per-creature control ===
 
     async def interrupt(
-        self, creature_id: str, *, send_now: bool = False, by_user: bool = True
+        self, creature_id: str, *, send_now: bool | str = False, by_user: bool = True
     ) -> None:
         agent = self._engine.get_creature(creature_id).agent
         await agent.interrupt_and_wait(send_now=send_now, by_user=by_user)

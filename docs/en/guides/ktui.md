@@ -64,7 +64,7 @@ than 15 minutes.
 | Key | Does |
 | --- | --- |
 | `enter` | Send. While a turn runs, the message is queued. |
-| `ctrl+s`, `ctrl+enter` | Send now, ahead of the running turn. |
+| `ctrl+s`, `ctrl+enter` | Send now, ahead of the running turn. What is queued goes on waiting. `ctrl+s` in an empty input sends the last queued message now. |
 | `ctrl+x` | Cancel the last queued message. One that says "not sent" (KT stopped before a turn took it) goes back into the input. |
 | `shift+enter`, `alt+enter` | New line. |
 | `↑` | What you sent before. `ctrl+r` searches it. |
@@ -131,6 +131,22 @@ On the Graph page, the arrow keys move over the creatures, the channels and wher
 | `i` | Invite an agent from outside KT, a [Symbiont](symbionts.md). |
 | `u` | Undo the last change to a channel or to who sends or listens. |
 
+### On several machines
+
+The creatures of a session in a KT server may run on [several machines](laboratory.md). On the Graph page
+`a` asks first where the new one runs, then which one it is, its name, and its folder there. The Graph page
+names the machine of each creature that does not run on the server itself.
+
+While a machine is away, its creatures stay in the list with a `–`:
+
+- What you write to one waits at the server and arrives when the machine is back.
+- A call or a `!` command that ran there says that it waits for the machine. It may go on there meanwhile.
+- A question stays, and can be answered once the machine is back.
+- A `!` command that you type now is not kept: it says that it was not run.
+
+If a machine comes back but a creature cannot go on there, for example because its folder is gone, the Graph
+page says why.
+
 ## What runs
 
 The Work page shows an entry beside its list: a command with its output, the trace of a sub-agent, a
@@ -167,7 +183,7 @@ Besides the [commands every interface has](../reference/builtins.md#user-command
 
 ## Language
 
-ktui speaks [the language of the computer](../reference/builtins.md#user-commands). To choose another one, open **Look** → **Language** on the
+ktui speaks [the language of the computer](../reference/builtins.md#user-commands). To choose another one, open **Appearance** → **Language** on the
 Settings page: English, 繁體中文, 简体中文, 日本語, Deutsch or 한국어. The whole screen changes at once, and a
 thing has the same name as on the web page.
 

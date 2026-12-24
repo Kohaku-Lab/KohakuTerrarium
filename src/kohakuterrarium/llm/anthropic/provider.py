@@ -328,7 +328,7 @@ class AnthropicProvider(SdkClientMixin, BaseLLMProvider):
         **kwargs: Any,
     ) -> AsyncIterator[str]:
         self._last_tool_calls = []
-        self._last_usage = {}
+        self._begin_usage()
         self._last_assistant_extra_fields = {}
 
         create_kwargs = await asyncio.to_thread(
@@ -468,7 +468,7 @@ class AnthropicProvider(SdkClientMixin, BaseLLMProvider):
         **kwargs: Any,
     ) -> ChatResponse:
         self._last_tool_calls = []
-        self._last_usage = {}
+        self._begin_usage()
         self._last_assistant_extra_fields = {}
 
         create_kwargs = await asyncio.to_thread(

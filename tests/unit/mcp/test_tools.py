@@ -14,8 +14,10 @@ import pytest
 from mcp.types import ReadResourceResult
 from pydantic import ValidationError
 
+from kohakuterrarium.core.agent.mcp import inject_mcp_tools_into_prompt
 from kohakuterrarium.errors import MCPConnectionError
 from kohakuterrarium.llm.tools.schemas import _BUILTIN_SCHEMAS
+from kohakuterrarium.mcp.client import FIRST_START_SECONDS
 from kohakuterrarium.mcp.listing import MAX_LINE_CHARS
 from kohakuterrarium.mcp.tools import (
     MCPCallTool,
@@ -248,7 +250,7 @@ class TestMcpListTool:
     async def test_overview_paginates_servers(self):
         servers = [_server(f"server{i:02d}") for i in range(25)]
         mgr = _manager_with_servers(servers)
-        first = await MCPListTool().execute({}, context=_ctx(mgr))
+        first = await MCPListTool().execute({"limit": 10}, context=_ctx(mgr))
         assert "server00 (stdio, connected, 0 tools)" in first.output
         assert "server09 (stdio, connected, 0 tools)" in first.output
         assert "server10 (stdio, connected, 0 tools)" not in first.output
@@ -287,16 +289,16 @@ class TestMcpListTool:
     async def test_server_listing_paginates_and_caps_limit(self):
         tools = [{"name": f"tool_{i:03d}", "description": "desc"} for i in range(100)]
         mgr = _manager_with_servers([_server("big", tools)])
-        first = await MCPListTool().execute({"server": "big"}, context=_ctx(mgr))
+        first = await MCPListTool().execute(
+            {"server": "big", "limit": 10}, context=_ctx(mgr)
+        )
         assert "Total: 100 tools, showing 1-10." in first.output
         assert "  - tool_000 — desc" in first.output
         assert "  - tool_009 — desc" in first.output
         assert "tool_010" not in first.output
         assert "Next page: offset=10 limit=10" in first.output
 
-        capped = await MCPListTool().execute(
-            {"server": "big", "limit": 999}, context=_ctx(mgr)
-        )
+        capped = await MCPListTool().execute({"server": "big"}, context=_ctx(mgr))
         assert "Total: 100 tools, showing 1-50." in capped.output
         assert "Next page: offset=50 limit=50" in capped.output
         assert "tool_050" not in capped.output
@@ -533,7 +535,10 @@ class TestMcpListTool:
         partial = await MCPListTool().execute(
             {"query": "café missing"}, context=_ctx(mgr)
         )
-        assert partial.output == "No MCP tools matched 'café missing'."
+        assert "unicode / scan" in partial.output
+        nothing = await MCPListTool().execute({"query": "missing"}, context=_ctx(mgr))
+        assert nothing.output.startswith("No MCP tools matched 'missing'")
+        assert "scan" in nothing.output
 
     async def test_query_ranks_exact_name_first_and_keeps_stable_order(self):
         tools = [
@@ -564,7 +569,9 @@ class TestMcpListTool:
         no_match = await MCPListTool().execute(
             {"server": "math", "query": "file"}, context=_ctx(mgr)
         )
-        assert no_match.output == "No MCP tools matched 'file' on server 'math'."
+        assert no_match.output.startswith(
+            "No MCP tools matched 'file' on server 'math'."
+        )
         unknown = await MCPListTool().execute(
             {"server": "ghost", "query": "read"}, context=_ctx(mgr)
         )
@@ -573,15 +580,15 @@ class TestMcpListTool:
     async def test_query_paginates_with_total_and_next_page(self):
         tools = [{"name": f"tool_{i:03d}", "description": "common"} for i in range(60)]
         mgr = _manager_with_servers([_server("big", tools)])
-        first = await MCPListTool().execute({"query": "common"}, context=_ctx(mgr))
+        first = await MCPListTool().execute(
+            {"query": "common", "limit": 10}, context=_ctx(mgr)
+        )
         assert "Total: 60 tools, showing 1-10." in first.output
         assert "  - big / tool_000 — common" in first.output
         assert "tool_010" not in first.output
         assert "Next page: offset=10 limit=10" in first.output
 
-        capped = await MCPListTool().execute(
-            {"query": "common", "limit": 999}, context=_ctx(mgr)
-        )
+        capped = await MCPListTool().execute({"query": "common"}, context=_ctx(mgr))
         assert "Total: 60 tools, showing 1-50." in capped.output
         assert "Next page: offset=50 limit=50" in capped.output
         assert "tool_050" not in capped.output
@@ -641,7 +648,8 @@ class TestMcpListTool:
         assert empty.output == "No MCP servers connected. Use mcp_connect to add one."
         mgr._servers = [_server("beta", [{"name": "two", "description": "second"}])]
         after = await MCPListTool().execute({"query": "alpha"}, context=_ctx(mgr))
-        assert after.output == "No MCP tools matched 'alpha'."
+        assert after.output.startswith("No MCP tools matched 'alpha'.")
+        assert "alpha / one" not in after.output
 
     def test_metadata_is_stable(self):
         tool = MCPListTool()
@@ -869,7 +877,7 @@ class TestMcpConnectTool:
             context=_ctx(mgr),
         )
         assert result.exit_code == 0
-        assert result.output == "Connected to fs (2 tools available): read, write"
+        assert result.output == "Connected to fs, 2 tools: read, write"
         cfg = mgr.connect_calls[0]
         assert cfg.name == "fs"
         assert cfg.command == "fs-server"
@@ -942,7 +950,7 @@ class TestMcpConnectTool:
         )
         mgr = _FakeManager(connect_result=_ConnInfo(tools=[{"name": "run"}]))
         result = await MCPConnectTool().execute({"name": "sandbox"}, context=_ctx(mgr))
-        assert result.output == "Connected to sandbox (1 tools available): run"
+        assert result.output == "Connected to sandbox, 1 tool: run"
         sent = mgr.connect_calls[0]
         assert sent.transport == "streamable_http"
         assert sent.headers == {"Authorization": "Bearer s3cret"}
@@ -999,24 +1007,13 @@ class TestMcpConnectTool:
         )
         assert mgr.connect_calls[0].connect_timeout == 12.5
 
-    async def test_empty_timeout_string_becomes_none(self):
+    async def test_without_a_time_a_program_may_download_itself_first(self):
         mgr = _FakeManager(connect_result=_ConnInfo(tools=[]))
         await MCPConnectTool().execute(
             {"name": "s", "command": "c", "connect_timeout": ""},
             context=_ctx(mgr),
         )
-        assert mgr.connect_calls[0].connect_timeout is None
-
-    async def test_more_than_ten_tools_summary_truncated(self):
-        info = _ConnInfo(tools=[{"name": f"t{i}"} for i in range(13)])
-        mgr = _FakeManager(connect_result=info)
-        result = await MCPConnectTool().execute(
-            {"name": "big", "command": "c"}, context=_ctx(mgr)
-        )
-        assert result.output == (
-            "Connected to big (13 tools available): "
-            "t0, t1, t2, t3, t4, t5, t6, t7, t8, t9, ... (3 more)"
-        )
+        assert mgr.connect_calls[0].connect_timeout == FIRST_START_SECONDS
 
     async def test_import_error_gives_install_hint(self):
         mgr = _FakeManager(connect_result=ImportError("no mcp"))
@@ -1133,6 +1130,9 @@ class _PromptAgent:
         self.config = types.SimpleNamespace(mcp_tool_listing=mode)
         self._managed_prompt_sections = {}
         self.calls = []
+
+    def _inject_mcp_tools_into_prompt(self):
+        inject_mcp_tools_into_prompt(self)
 
     def set_system_prompt_section(self, owner, content):
         self.calls.append((owner, content))

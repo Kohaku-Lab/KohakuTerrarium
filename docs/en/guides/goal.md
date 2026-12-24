@@ -30,7 +30,7 @@ and APIs in the [programmatic guide](programmatic-drive.md).
 
 | To do | Web page, desktop app | ktui | Command line, files |
 |---|---|---|---|
-| Allow Drives with a goal on this KT, or not | Settings → **Creature runtime** → **Kinds of Drives** → `goal` | | `kt config drive set registration:goal off` |
+| Allow Drives with a goal on this KT, or not | Settings → **Behaviour** → **Advanced** → **Drives** → `goal` | | `kt config drive set registration:goal off` |
 | Take `/goal` from a creature | The session's **Settings** → **Tools & Plugins** → **Plugins** → `goal` | `/plugin` → `goal` | `plugins:` in its config |
 | Start a Drive | `/goal <objective>` in the chat, or **Drives** → **New Drive** | `/goal <objective>`, or `n` on the Work page (`alt+3`) | |
 | Pause, change or end it | **Drives** | Work | `kt drive` |
@@ -105,8 +105,9 @@ plugin's or the creature's identity — and resolves the
 `TerrariumService` plus the focused creature from trusted command
 context. It never accepts an actor string from the command text, and it
 stores no state of its own: every `show` / `list` reads live Drive
-state. `/goal set` with no explicit id operates on the creature's single
-most recent active Drive; give an id to disambiguate.
+state. A command without an id acts on the creature's most recent Drive
+that the command fits; give an id to choose another. `/goal set` always
+creates a new one.
 
 `/goal set` defaults to `autonomy=manual`: the creature works one turn
 now, and `/goal resume` wakes it for the next one. Pass
@@ -129,16 +130,16 @@ Drive created through `/goal` is identical to one created any other way.
 `goal` is a Drive kind, not a redefinition of Drive. Its `spec` is:
 
 ```python
-{
-    "objective": str,                       # required
-    "success_criteria": list[str],
-    "constraints": list[str],
-    "completion_policy": "self_propose" | "user_confirm" | "verifier",
-    "autonomy": "manual" | "continue_when_ready",
+spec = {
+    "objective": "Ship the release",              # required
+    "success_criteria": ["CI is green"],
+    "constraints": ["No new dependencies"],
+    "completion_policy": "self_propose",          # or "user_confirm", "verifier"
+    "autonomy": "manual",                         # or "continue_when_ready"
     "budgets": {
-        "max_turns": int | None,
-        "max_tool_calls": int | None,
-        "max_walltime_s": int | None,
+        "max_turns": 40,                          # each one a number or None
+        "max_tool_calls": None,
+        "max_walltime_s": None,
     },
 }
 ```
@@ -208,10 +209,10 @@ the `goal` registration's `completion_policy` decides what finalizes it:
 
 - **`self_propose`** — an authorized proposal is accepted directly. The
   creature can complete its own Drive when it judges the objective met.
-- **`user_confirm`** — only a **user-actor** proposal finalizes. A
-  creature proposing completion is *not* accepted; completion stays with
-  the human `/goal complete` path. This is how you keep a human in the
-  loop.
+- **`user_confirm`** — you decide. When the creature proposes completion,
+  the Drive waits: it gets no further turns, and the web page shows the
+  proposal with **Approve** and **Reject**. Rejecting blocks the Drive until
+  it is resumed. `/goal complete` completes it as well.
 - **`verifier`** — the proposal must carry non-empty evidence; an
   evidence-less completion is rejected.
 
@@ -224,10 +225,21 @@ Completing a paused Drive does not reactivate it or schedule another turn;
 the completion policy and authorization checks still apply. Without an ID,
 `/goal complete` selects the newest active or paused Drive on the focused creature.
 
+## A Drive that gets nothing done waits longer
+
+With `continue_when_ready` the next turn begins when the last one ends. A turn
+got nothing done when it ran no tool besides the Drive tools and said less than
+1000 characters. After two such turns in a row the Drive waits a minute before
+the next one, then two, four and so on, at most an hour. The web page shows
+when it goes on. It goes on at once when the creature gets any other turn, such
+as your message or a timer, when you change or wake the Drive, and after the next turn
+that does something the pause is over.
+
 ## Budgets pause, they never complete
 
 A Drive's `budgets` bound how far `continue_when_ready` autonomy runs
-before it must stop and check in. When a budget is exhausted:
+before it must stop and check in. Turns, tool calls and seconds are those of the
+turns the Drive itself started. When a budget is exhausted:
 
 - readiness stops re-arming, with an observable reason like
   `turn budget exhausted (3/3)`;

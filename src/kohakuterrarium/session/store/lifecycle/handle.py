@@ -15,12 +15,16 @@ from kohakuterrarium.session.store.events.counters import persist_event_counter
 from kohakuterrarium.session.store.records.resume_point import publish_point
 from kohakuterrarium.session.store.events.flush import EventFlushPipeline
 from kohakuterrarium.session.store.lifecycle.resources import OpenedAnew
-from kohakuterrarium.session.store.lifecycle.tables import open_store_tables
+from kohakuterrarium.session.store.lifecycle.tables import (
+    clean_settings,
+    open_store_tables,
+)
 from kohakuterrarium.session.store.lifecycle.table_policy import (
     TablePolicy,
     resolve_table_policy,
 )
 from kohakuterrarium.session.store.lifecycle.version import require_writable_format
+from kohakuterrarium.session.vault.aside import keep_aside, take_in
 from kohakuterrarium.session.vault.held import HeldWrites
 from kohakuterrarium.utils.file.path import coerce_fs_path
 from kohakuterrarium.utils.logging import get_logger
@@ -110,6 +114,8 @@ class StoreHandleMixin:
         self._hold.take()
         if self._readonly:
             return
+        take_in(self._path, self._writes)
+        clean_settings(self)
         self._flush = EventFlushPipeline(
             self._writes,
             every_n=self._flush_every_n_events,
@@ -258,6 +264,10 @@ class StoreHandleMixin:
                         error=str(e),
                         exc_info=True,
                     )
+            if waiting := self._writes.left():
+                keep_aside(self._path, waiting)
+                # Closing a table would wait for the file once more.
+                self._writes.let_go()
         except BaseException as primary:
             try:
                 self._close_enrolled_resources()

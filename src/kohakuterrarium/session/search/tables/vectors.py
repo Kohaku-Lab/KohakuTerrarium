@@ -14,6 +14,7 @@ import numpy as np
 
 from kohakuterrarium.session.search.tables.stored_vectors import (
     ACTIVE_KEY,
+    MODEL_KEY,
     space_row,
 )
 from kohakuterrarium.session.vault.io import key_text
@@ -213,12 +214,28 @@ class VectorTable:
     def _pack_key(space: dict, number: int) -> str:
         return f"pack:{space['key']}:{number:08d}"
 
+    @property
+    def model(self) -> dict | None:
+        """The embedding settings the vectors were made with last, if they are known."""
+        return self._vault.get(MODEL_KEY)
+
+    @model.setter
+    def model(self, settings: dict) -> None:
+        self._vault[MODEL_KEY] = settings
+
     def scan(
         self, space: dict, query: Any, allowed: VectorFilter, k: int
     ) -> VectorScan:
         """Prepare a search over one space."""
         keys = [self._pack_key(space, number) for number in range(space["packs"])]
         return VectorScan(self._vault, keys, query, allowed, k)
+
+    def vectors(self, space: dict) -> Iterator[tuple[int, np.ndarray, float]]:
+        """``(row id, signed bytes, scale factor)`` of every vector of a space."""
+        for number in range(space["packs"]):
+            if pack := self._vault.get(self._pack_key(space, number)):
+                scales = np.frombuffer(pack["scales"], dtype=np.float32)
+                yield from zip(_facts(pack)[0].tolist(), _data(pack), scales.tolist())
 
     def spaces(self) -> Iterator[dict]:
         """Every stored space."""

@@ -403,9 +403,12 @@ class RemoteTerrariumService(
     # ------------------------------------------------------------------
 
     async def interrupt(
-        self, creature_id: str, *, send_now: bool = False, by_user: bool = True
+        self, creature_id: str, *, send_now: bool | str = False, by_user: bool = True
     ) -> None:
-        body = {"creature_id": creature_id, **({"send_now": True} if send_now else {})}
+        body = {
+            "creature_id": creature_id,
+            **({"send_now": send_now} if send_now else {}),
+        }
         if not by_user:
             body["by_user"] = False
         _maybe_raise(await self._req("interrupt", body))

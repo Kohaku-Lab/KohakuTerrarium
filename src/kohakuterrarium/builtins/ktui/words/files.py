@@ -155,6 +155,27 @@ WORDS = {
         "이 크리처는 MCP 서버 ‘{server}’ 없이 작동합니다.",
         "Diese Kreatur arbeitet ohne den MCP-Server „{server}“.",
     ),
+    "This creature works without {key}, which is not on the computer it runs on: write it into {file}, then open the session again.": (
+        "這隻生物現在沒有 {key} 可用，因為它執行所在的電腦上沒有這個值：把它寫進 {file}，再重新開啟工作階段。",
+        "这只生物现在没有 {key} 可用，因为它运行所在的电脑上没有这个值：把它写进 {file}，再重新打开会话。",
+        "このクリーチャーは {key} なしで動いています。動いているコンピューターにその値がありません。{file} に書いてから、セッションを開き直してください。",
+        "이 크리처는 {key} 없이 작동합니다. 실행 중인 컴퓨터에 그 값이 없습니다. {file}에 적은 뒤 세션을 다시 여세요.",
+        "Diese Kreatur arbeitet ohne {key}, das auf ihrem Computer nicht vorhanden ist: Trag es in {file} ein und öffne die Sitzung dann neu.",
+    ),
+    "This creature works without {key}, which is not on the computer it runs on: give it there with “{command}”, then open the session again.": (
+        "這隻生物現在沒有 {key} 可用，因為它執行所在的電腦上沒有這個值：在那裡用「{command}」輸入，再重新開啟工作階段。",
+        "这只生物现在没有 {key} 可用，因为它运行所在的电脑上没有这个值：在那里用“{command}”输入，再重新打开会话。",
+        "このクリーチャーは {key} なしで動いています。動いているコンピューターにその値がありません。そこで「{command}」で入力してから、セッションを開き直してください。",
+        "이 크리처는 {key} 없이 작동합니다. 실행 중인 컴퓨터에 그 값이 없습니다. 그 컴퓨터에서 ‘{command}’로 입력한 뒤 세션을 다시 여세요.",
+        "Diese Kreatur arbeitet ohne {key}, das auf ihrem Computer nicht vorhanden ist: Gib es dort mit „{command}“ ein und öffne die Sitzung dann neu.",
+    ),
+    "This creature works without {key}, which is not on the computer it runs on: give it again in the options of “{options}”.": (
+        "這隻生物現在沒有 {key} 可用，因為它執行所在的電腦上沒有這個值：在「{options}」的選項裡再填一次。",
+        "这只生物现在没有 {key} 可用，因为它运行所在的电脑上没有这个值：在“{options}”的选项里再填一次。",
+        "このクリーチャーは {key} なしで動いています。動いているコンピューターにその値がありません。「{options}」のオプションでもう一度入力してください。",
+        "이 크리처는 {key} 없이 작동합니다. 실행 중인 컴퓨터에 그 값이 없습니다. ‘{options}’의 옵션에서 다시 입력하세요.",
+        "Diese Kreatur arbeitet ohne {key}, das auf ihrem Computer nicht vorhanden ist: Gib es in den Optionen von „{options}“ noch einmal ein.",
+    ),
     "The plugin “{plugin}” failed in {hook}, so it did nothing there.": (
         "外掛「{plugin}」在 {hook} 出錯，所以沒有起作用。",
         "插件“{plugin}”在 {hook} 出错，所以没有起作用。",
@@ -169,12 +190,12 @@ WORDS = {
         "이 턴은 끝나기 전에 끊겼습니다.",
         "Dieser Zug brach ab, bevor er fertig war.",
     ),
-    "This session could not be saved: {error}. KT keeps trying by itself. If the session or KT is closed before that works, the latest messages are lost.": (
-        "這個工作階段無法儲存：{error}。KT 會自動重試；若在成功之前關閉這個工作階段或 KT，最近的對話會遺失。",
-        "这个会话无法保存：{error}。KT 会自动重试；如果在成功之前关闭这个会话或 KT，最近的对话会丢失。",
-        "このセッションを保存できませんでした：{error}。KT は自動で再試行します。成功する前にこのセッションか KT を終了すると、最近の会話は失われます。",
-        "이 세션을 저장할 수 없습니다: {error}. KT가 자동으로 다시 시도합니다. 성공하기 전에 이 세션이나 KT를 닫으면 최근 대화가 사라집니다.",
-        "Diese Sitzung konnte nicht gespeichert werden: {error}. KT versucht es von selbst weiter. Wird die Sitzung oder KT vorher beendet, gehen die letzten Nachrichten verloren.",
+    "This session could not be saved: {error}. KT keeps trying by itself. If the session or KT is closed before that works, the latest messages are kept in another folder if there is room, and are back when KT opens the session again.": (
+        "這個工作階段無法儲存：{error}。KT 會自動重試；若在成功之前關閉這個工作階段或 KT，只要還有空間，最近的對話會放在另一個資料夾，下次開啟這個工作階段時就會回來。",
+        "这个会话无法保存：{error}。KT 会自动重试；如果在成功之前关闭这个会话或 KT，只要还有空间，最近的对话会放在另一个文件夹，下次打开这个会话时就会回来。",
+        "このセッションを保存できませんでした：{error}。KT は自動で再試行します。成功する前にこのセッションか KT を終了すると、空きがあれば最近の会話は別のフォルダーに置かれ、次にこのセッションを開くと戻ります。",
+        "이 세션을 저장할 수 없습니다: {error}. KT가 자동으로 다시 시도합니다. 성공하기 전에 이 세션이나 KT를 닫으면 공간이 있는 한 최근 대화를 다른 폴더에 두었다가 이 세션을 다시 열 때 되돌립니다.",
+        "Diese Sitzung konnte nicht gespeichert werden: {error}. KT versucht es von selbst weiter. Wird die Sitzung oder KT vorher beendet, liegen die letzten Nachrichten in einem anderen Ordner, sofern dort Platz ist, und sind wieder da, wenn KT die Sitzung öffnet.",
     ),
     "This session is saved again.": (
         "這個工作階段又能儲存了。",

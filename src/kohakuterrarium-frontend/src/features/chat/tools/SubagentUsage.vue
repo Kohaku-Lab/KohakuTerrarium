@@ -1,16 +1,12 @@
 <template>
-  <span v-if="call.prompt_tokens" data-testid="subagent-usage">
-    {{ t("common.in") }}: {{ call.prompt_tokens.toLocaleString() }}
-    <span v-if="call.cached_tokens > 0" class="text-aquamarine-shadow dark:text-aquamarine-light" :title="t('chat.cachedInputTokens')">(cache {{ call.cached_tokens.toLocaleString() }})</span>
-    {{ t("common.out") }}: {{ (call.completion_tokens || 0).toLocaleString() }}
-  </span>
+  <span v-if="call.prompt_tokens" data-testid="subagent-usage">{{ said({ in: call.prompt_tokens, cached: call.cached_tokens, out: call.completion_tokens }) }}</span>
 </template>
 
 <script setup>
-import { useI18n } from "@/platform/i18n/i18n"
+import { useTokenWords } from "@/platform/cost/tokenWords"
 
-/** The tokens a sub-agent has used so far, in the words of the chat's own usage line. */
+/** The tokens a sub-agent has used so far. */
 defineProps({ call: { type: Object, required: true } })
 
-const { t } = useI18n()
+const said = useTokenWords()
 </script>

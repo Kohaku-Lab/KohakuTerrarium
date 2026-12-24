@@ -77,6 +77,7 @@ from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.lifecycle.open import finish_owned, open_owned_store
 from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
 from kohakuterrarium.session.store.records.artifacts import artifacts_folder
+from kohakuterrarium.session.store.records.guests import GUESTS
 from kohakuterrarium.session.store.records.questions import OPEN_QUESTIONS
 from kohakuterrarium.session.store.records.key_order import (
     event_in_order,
@@ -922,11 +923,13 @@ def _told_meta(store: SessionStore) -> dict[str, Any]:
 
 
 def _choices(store: SessionStore) -> dict[str, Any]:
-    """Which branch each creature shows, its settings, and what it asks the user."""
+    """Which branch each creature shows, its settings, what it asks the user, and who
+    visits the session from outside."""
     return {
         _VIEWS_KEY: saved_branch_views(store),
         _SETTINGS_KEY: saved_settings(store),
         OPEN_QUESTIONS: store.open_questions_noted(),
+        GUESTS: store.guests_noted(),
     }
 
 

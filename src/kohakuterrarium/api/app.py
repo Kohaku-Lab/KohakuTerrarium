@@ -127,6 +127,7 @@ from kohakuterrarium.api.routes.identity import ui_prefs as identity_ui_prefs
 from kohakuterrarium.api.routes.persistence import artifacts as persistence_artifacts
 from kohakuterrarium.api.routes.persistence import fork as persistence_fork
 from kohakuterrarium.api.routes.persistence import history as persistence_history
+from kohakuterrarium.api.routes.persistence import imported as persistence_imported
 from kohakuterrarium.api.routes.persistence import (
     search_index as persistence_search_index,
 )
@@ -138,8 +139,11 @@ from kohakuterrarium.api.routes.persistence import (
 )
 from kohakuterrarium.api.routes.persistence.resume import resume as persistence_resume
 from kohakuterrarium.api.routes.persistence import saved as persistence_saved
+from kohakuterrarium.api.routes.persistence import several as persistence_several
+from kohakuterrarium.api.routes.persistence import sidebar as persistence_sidebar
 from kohakuterrarium.api.routes.persistence import subagents as persistence_subagents
 from kohakuterrarium.api.routes.persistence import (
+    questions as persistence_questions,
     summary_edit as persistence_summary_edit,
     workspace_move as persistence_workspace_move,
 )
@@ -399,10 +403,16 @@ def create_app(
         persistence_saved.router, prefix="/api/sessions", tags=["sessions"]
     )
     app.include_router(
+        persistence_several.router, prefix="/api/sessions", tags=["sessions"]
+    )
+    app.include_router(
         persistence_resume.router, prefix="/api/sessions", tags=["sessions"]
     )
     app.include_router(
         persistence_fork.router, prefix="/api/sessions", tags=["sessions"]
+    )
+    app.include_router(
+        persistence_imported.router, prefix="/api/sessions", tags=["sessions"]
     )
     app.include_router(
         persistence_history.router, prefix="/api/sessions", tags=["sessions"]
@@ -415,6 +425,9 @@ def create_app(
     )
     app.include_router(
         persistence_summary_edit.router, prefix="/api/sessions", tags=["sessions"]
+    )
+    app.include_router(
+        persistence_questions.router, prefix="/api/sessions", tags=["sessions"]
     )
     app.include_router(
         persistence_workspace_move.router, prefix="/api/sessions", tags=["sessions"]
@@ -432,6 +445,9 @@ def create_app(
     )
     app.include_router(
         persistence_projects.router, prefix="/api/projects", tags=["projects"]
+    )
+    app.include_router(
+        persistence_sidebar.router, prefix="/api/sidebar", tags=["sessions"]
     )
     app.include_router(persistence_pearls.router, prefix="/api/pearls", tags=["pearls"])
 

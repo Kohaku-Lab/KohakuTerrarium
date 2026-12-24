@@ -1,13 +1,13 @@
 <template>
-  <div class="space-y-3" data-test="overlays-settings">
+  <div class="space-y-2" data-test="overlays-settings">
     <p class="kt-text-caption text-warm-500">{{ t("overlays.description") }}</p>
     <section v-if="pets.length" class="kt-v2-card space-y-3 p-4" :aria-label="t('overlays.pet.title')" data-test="pet-selection">
-      <h3 class="kt-text-body font-semibold">{{ t("overlays.pet.title") }}</h3>
+      <h3 class="kt-text-body font-medium">{{ t("overlays.pet.title") }}</h3>
       <p class="kt-text-caption text-warm-500">{{ t("overlays.pet.hint") }}</p>
       <div class="flex flex-wrap items-end gap-4">
         <label class="flex min-w-48 flex-1 flex-col gap-2 kt-text-body"
           >{{ t("overlays.pet.type") }}
-          <select :value="choice.selected || ''" class="min-h-10 rounded border border-warm-300 bg-transparent px-3 dark:border-warm-600" data-test="pet-type" @change="selectPet($event.target.value)">
+          <select :value="choice.selected || ''" class="input-field min-h-10" data-test="pet-type" @change="selectPet($event.target.value)">
             <option v-if="!pets.some((o) => o.key === choice.selected)" :value="choice.selected || ''" disabled>{{ t("overlays.pet.unavailable") }}</option>
             <option v-for="pet in pets" :key="pet.key" :value="pet.key">{{ pet.label }}</option>
           </select>
@@ -19,23 +19,23 @@
       <div class="flex items-center justify-between gap-3">
         <div class="min-w-0">
           <div class="truncate kt-text-body font-medium">{{ overlay.label }}</div>
-          <div class="truncate kt-text-caption text-warm-500">{{ overlay.pkg }}</div>
+          <div v-if="!overlay.options.firstParty" class="truncate kt-text-caption text-warm-500">{{ overlay.pkg }}</div>
         </div>
         <div class="flex items-center gap-2">
-          <el-button size="small" data-test="overlay-reset" @click="reset(overlay.key)">{{ t("overlays.resetPosition") }}</el-button>
-          <el-switch :aria-label="overlay.label" v-if="!isPetOverlay(overlay)" :model-value="isOverlayVisible(overlay.key)" data-test="overlay-switch" @change="toggleOverlay(overlay.key)" />
+          <el-button v-if="isOverlayVisible(overlay.key)" size="small" data-test="overlay-reset" @click="reset(overlay.key)">{{ t("overlays.resetPosition") }}</el-button>
+          <el-switch v-if="!isPetOverlay(overlay)" :aria-label="overlay.label" :model-value="isOverlayVisible(overlay.key)" data-test="overlay-switch" @change="toggleOverlay(overlay.key)" />
         </div>
       </div>
       <div v-if="canUseWindow(overlay) && !overlay.options.firstParty" class="mt-2 flex items-center justify-between gap-3 kt-text-caption" data-test="overlay-window-row">
         <span>{{ t("overlays.showOnDesktop") }}</span>
-        <el-switch :aria-label="t('overlays.showOnDesktop')" :model-value="overlay.options.desktopPet ? windowPreference(overlay.key) !== false : isWindowAllowed(overlay.key)" data-test="overlay-window-switch" @change="(on) => setWindowAllowed(overlay.key, on)" />
+        <el-switch :model-value="overlay.options.desktopPet ? windowPreference(overlay.key) !== false : isWindowAllowed(overlay.key)" data-test="overlay-window-switch" @change="(on) => setWindowAllowed(overlay.key, on)" />
       </div>
       <p v-if="canUseWindow(overlay) && !overlay.options.firstParty" class="mt-1 kt-text-caption text-warm-500" data-test="overlay-window-note">{{ t("overlays.desktopNote") }}</p>
       <p v-if="windowFailure(overlay.key)" class="mt-2 kt-text-caption text-gem-amber" role="status">
         {{ windowFailure(overlay.key) }} <button type="button" class="underline" @click="retryOverlayWindow(overlay.key)">{{ t("overlays.retryDesktop") }}</button>
       </p>
       <details v-if="settingsFor(overlay)" class="mt-3 border-t border-warm-200 pt-3 dark:border-warm-700" data-test="overlay-settings" @toggle="(event) => (expanded[overlay.key] = event.target.open)">
-        <summary class="cursor-pointer kt-text-body">{{ settingsFor(overlay).label }}</summary>
+        <FoldSummary class="kt-text-body">{{ settingsFor(overlay).label }}</FoldSummary>
         <component :is="settingsFor(overlay).component" v-if="expanded[overlay.key]" :active="true" />
       </details>
     </div>
@@ -46,6 +46,7 @@
 <script setup>
 import { computed, reactive } from "vue"
 
+import FoldSummary from "@/design/text/FoldSummary.vue"
 import { isOverlayVisible, isWindowAllowed, overlays, resetOverlay, setWindowAllowed, toggleOverlay, isPetOverlay, petSelection, selectPet, showOverlay, hideOverlay } from "@/ext/overlay/overlays"
 import { resetNativeOverlay, retryOverlayWindow, wantsWindow, windowFailure } from "@/ext/overlay/overlayWindows"
 import { windowPreference } from "@/ext/overlay/overlays"

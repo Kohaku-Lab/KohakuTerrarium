@@ -131,6 +131,13 @@ WORDS: dict[str, tuple[str, ...]] = {
         "KT 서버(kt serve / kt web)에서 실행 중인 세션을 ktui로 열기",
         "Eine Sitzung, die in einem KT-Server läuft (kt serve / kt web), in ktui öffnen",
     ),
+    "Forget the sign-in kept on this computer for the server at --url": (
+        "忘記這台電腦為 --url 的伺服器記住的登入",
+        "忘记这台电脑为 --url 的服务器记住的登录",
+        "--url のサーバー用にこのコンピューターに保存したサインインを消す",
+        "이 컴퓨터에 저장된 --url 서버의 로그인 정보 지우기",
+        "Die auf diesem Computer gemerkte Anmeldung beim Server unter --url vergessen",
+    ),
     "Authenticate with a provider": (
         "登入一個供應商",
         "登录一个供应商",
@@ -221,6 +228,20 @@ WORDS: dict[str, tuple[str, ...]] = {
         "TerrariumMarket を見る、提供元を管理（kt install @<名前> が使います）",
         "TerrariumMarket 둘러보기와 출처 관리(kt install @<이름>이 사용)",
         "TerrariumMarket ansehen und Quellen verwalten (für kt install @<Name>)",
+    ),
+    "Start an MCP server once": (
+        "把 MCP 伺服器啟動一次試試",
+        "把 MCP 服务器启动一次试试",
+        "MCP サーバーを一度起動して試す",
+        "MCP 서버를 한 번 시작해 보기",
+        "Einen MCP-Server einmal starten",
+    ),
+    "what the README of the server gives; without it, kt asks": (
+        "伺服器的 README 給的內容；不給的話 kt 會問",
+        "服务器的 README 给的内容；不给的话 kt 会问",
+        "サーバーの README にある内容。なければ kt が尋ねます",
+        "서버의 README에 있는 내용. 없으면 kt가 묻습니다",
+        "was die README des Servers angibt; ohne das fragt kt",
     ),
     "MCP server management": (
         "管理 MCP 伺服器",

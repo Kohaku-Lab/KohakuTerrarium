@@ -67,6 +67,11 @@ class Features:
     resets: bool = True
 
 
+def steps_of(known: dict[str, "Place"], places: tuple[str, ...]) -> frozenset[str]:
+    """The kinds of steps that one or more of ``places`` can do."""
+    return frozenset().union(*(known[place].features.steps for place in places))
+
+
 class BrowserWindow(Protocol):
     """A window of KohakuTerrarium's own browser."""
 
@@ -224,7 +229,9 @@ class Screen(Protocol):
 
     async def words(self, region: Region | None = None) -> list[Words]: ...
 
-    async def exists(self, path: str) -> bool: ...
+    async def exists(self, path: str, text: str = "") -> bool:
+        """Whether the file is there and, with ``text``, has that in it."""
+        ...
 
     async def perform(self, step: dict[str, Any]) -> dict[str, Any] | None:
         """Do one checked step; ``run`` answers with ``exit``, ``text`` and ``cut``."""
@@ -298,13 +305,6 @@ class Controlled(Protocol):
     async def control(self, name: str, value: Any) -> None:
         """Use one of them; a wrong name or value raises ``InvalidRequestError``."""
         ...
-
-
-@runtime_checkable
-class Guarded(Protocol):
-    """A :class:`Screen` that ends a creature's step by itself, but no input of the user."""
-
-    guarded: bool
 
 
 @runtime_checkable

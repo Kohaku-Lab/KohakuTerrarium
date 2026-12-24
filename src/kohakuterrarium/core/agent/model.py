@@ -18,6 +18,7 @@ from kohakuterrarium.core.agent.history.selection import (
     load_model_selection,
     persist_model_selection,
 )
+from kohakuterrarium.core.agent.history.settings import keep_setting
 from kohakuterrarium.core.agent.observability import shown_name
 from kohakuterrarium.core.tools.provider_tools import sync_provider_tools
 from kohakuterrarium.core.token_ledger import context_figures
@@ -43,6 +44,7 @@ from kohakuterrarium.llm.profiles.resolve import (
     unresolved_model,
 )
 from kohakuterrarium.llm.profiles.types import ModelIdentity, model_identity_for
+from kohakuterrarium.session.store.identity import CACHE_KEY
 from kohakuterrarium.terrarium.creature.host_resources import host_resources_allowed
 from kohakuterrarium.utils.config_dir import to_run
 from kohakuterrarium.utils.logging import get_logger
@@ -108,10 +110,18 @@ class AgentModelMixin:
                     "Failed to read session ID for model routing", exc_info=True
                 )
         if session_id and hasattr(provider, "prompt_cache_key"):
-            provider.prompt_cache_key = session_id
+            provider.prompt_cache_key = self._cache_key(session_id)
         elif bind_ephemeral := getattr(provider, "bind_ephemeral_session", None):
             bind_ephemeral(self._ephemeral_model_session_id)
         return session_id
+
+    def _cache_key(self, session_id: str) -> str:
+        """What the provider finds this conversation by, also in a fork of the session."""
+        store, key = self.session_store, f"{self.config.name}:{CACHE_KEY}"
+        kept = store.state.get(key)
+        if not kept:
+            keep_setting(store, key, session_id)
+        return kept or session_id
 
     def switch_model(self, profile_name: str) -> str:
         """Switch the LLM provider to a different model profile.
@@ -268,10 +278,8 @@ class AgentModelMixin:
         if subagent_manager is not None:
             subagent_manager.llm = new_llm
         if self.compact_manager:
-            self.compact_manager._llm = self._build_own_llm()
-            new_max = getattr(new_llm, "_profile_max_context", 0)
-            if new_max:
-                self.compact_manager.config.max_tokens = new_max
+            window = getattr(new_llm, "_profile_max_context", 0)
+            self.compact_manager.use_model(self._build_own_llm(), window)
             self._wire_overflow_rescue()
 
     def _announce_llm(self, identifier: str) -> None:

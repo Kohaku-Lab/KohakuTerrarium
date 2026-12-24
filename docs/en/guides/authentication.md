@@ -114,7 +114,7 @@ affected. To reach KT from a phone, use [Use from outside](use-from-outside.md) 
 tunnel of your own.
 
 If something else checks the visitors, for example Cloudflare Access, a login at your reverse
-proxy, or an IP allow list, press **I protect it myself** in **Settings → Use from outside** at
+proxy, or an IP allow list, press **I protect it myself** in **Settings → Phone and remote** at
 the computer, or run `kt serve tunnel allow-public`. Both write this setting:
 
 ```toml
@@ -209,7 +209,7 @@ the token changes.
 by default (``loopback_bypass = true``).  This keeps the desktop app
 friction-free: your app doesn't need to know the token to talk to
 its own bundled host.  "This computer is never asked" includes every page
-open in a browser on it, those of other websites too; Settings → Check says so.
+open in a browser on it, those of other websites too; Settings → Security check says so.
 The switch is ``loopback_bypass`` in ``<config_dir>/config.toml`` (or
 ``KT_AUTH_LOOPBACK_BYPASS=0``).  Set it to ``false`` to have this computer asked
 as well, and always for a production deployment behind a reverse proxy:
@@ -507,7 +507,7 @@ so a DB leak cannot be replayed.
 
 ## Threat model
 
-**Settings → Check** lists what a host leaves open at the moment, such as a server
+**Settings → Security check** lists what a host leaves open at the moment, such as a server
 others reach without a login or open registration, with a button for each.
 `kt doctor` prints the same list, for a server that requires accounts only what the machine itself
 leaves open.

@@ -14,7 +14,7 @@ from kohakuterrarium.session.history.replay import (
     dedupe_adjacent_duplicate_events,
     select_live_event_ids,
 )
-from kohakuterrarium.session.search.index import HistoryIndex
+from kohakuterrarium.session.search.beside import history_beside, is_indexed
 from kohakuterrarium.session.search.results import SearchResult
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.utils.logging import get_logger
@@ -147,21 +147,24 @@ class SessionReader:
         """Full-text (or vector, if indexed) search over the session.
 
         Sessions without an existing index return no hits; call :meth:`index`
-        first for ad-hoc keyword search. An index of an earlier layout is
-        built again first.
+        first for ad-hoc keyword search. What an index lacks is added first.
         """
-        history = HistoryIndex(str(self._path), store=self._store)
+        if not is_indexed(self._path):
+            return []
+        history = history_beside(self._path, self._store)
         try:
-            if history.outdated:
-                for name in self.agents:
-                    history.update(name)
+            for name in self.agents:
+                history.update(name)
             return history.search(query, mode=mode, k=k, agent=agent)
         finally:
             history.close()
 
     def index(self) -> int:
-        """Index this session's events for :meth:`search` (FTS only)."""
-        history = HistoryIndex(str(self._path), store=self._store)
+        """Index this session's events for :meth:`search` (FTS only).
+
+        The index is a file of its own beside the session.
+        """
+        history = history_beside(self._path, self._store)
         try:
             return sum(history.update(name) for name in self.agents)
         finally:

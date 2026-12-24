@@ -18,11 +18,8 @@ from kohakuterrarium.core.agent.mcp_start import McpStart
 from kohakuterrarium.core.agent.observability import wire_plugin_failures
 from kohakuterrarium.core.agent.turn.budget_recovery import tell_note
 from kohakuterrarium.core.channel import quoted
-from kohakuterrarium.core.compact.manager import (
-    CompactConfig,
-    CompactManager,
-    compact_config,
-)
+from kohakuterrarium.core.compact.config import CompactConfig, compact_config
+from kohakuterrarium.core.compact.manager import CompactManager
 from kohakuterrarium.core.config.check.wording import told_with
 from kohakuterrarium.core.controller.plugins import register_plugin_and_package_commands
 from kohakuterrarium.core.events import EventNotice
@@ -43,6 +40,7 @@ class AgentStartupMixin:
     """Bring a built agent's modules up: ``start`` and the steps it runs."""
 
     _mcp_start: McpStart | None = None
+    spawn_for_plugin = staticmethod(spawn_child_agent)
 
     async def start(self) -> None:
         """Start all agent modules."""
@@ -82,8 +80,9 @@ class AgentStartupMixin:
         # A running agent keeps what its triggers bring until the consumer starts.
         await self.trigger_manager.start_all()
 
+        self.missing_keys.tell(self)
         make_mcp_manager(self)
-        self._mcp_start = McpStart(self) if self.config.mcp_servers else None
+        self._mcp_start = McpStart(self)
 
         self._init_compact_manager()
         if self.plugins and self.compact_manager is not None:
@@ -274,7 +273,6 @@ class AgentStartupMixin:
             working_dir=wd,
             model=getattr(self.llm, "model", ""),
             _host_agent=self,
-            _spawn_child_agent_helper=spawn_child_agent,
         )
         wire_plugin_failures(self)
         await self.plugins.load_all(ctx)

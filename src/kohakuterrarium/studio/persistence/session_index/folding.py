@@ -16,6 +16,8 @@ PLACES = "_places"
 PARTS = "parts"
 # How well a row answers a search; more is better.
 SCORE = "_fts_score"
+# Where in the session the words of a search were said, a ``SaidHit`` for each word.
+SAID = "_said"
 
 _PART_KEYS = ("name", "node_id", "agents", "status", "lifecycle", "merged_into")
 # What a list says about the talk of a session: all of it is that of one creature.
@@ -46,10 +48,37 @@ def fold(rows: Iterable[Row], every: Iterable[Row]) -> list[Row]:
             shown = row if home == name else by_name[home]
             if len(team := teams.get(home, ())) > 1:
                 shown = _one_row([by_name[one] for one in team])
-            score = {key: row[key] for key in (SCORE,) if key in row}
+            score = {key: row[key] for key in (SCORE, SAID) if key in row}
             where = places.get(home) or [_place_of(row)]
             listed[home] = {**shown, **score, PLACES: where}
     return list(listed.values())
+
+
+def with_forks(rows: list[Row]) -> list[Row]:
+    """``rows``, each with the forks that name it beside those it records itself.
+
+    A session in an older format records none, for its file stays as it was.
+    """
+    made: dict[str, dict[str, frozenset[str]]] = {}
+    for row in rows:
+        parent = str(row.get("parent_session_id") or "")
+        if parent and not row.get("kept_from"):
+            names = _names(row)
+            child = min(names - {row["name"]}, default=row["name"])
+            made.setdefault(parent, {})[child] = names
+    if not made:
+        return rows
+    out = []
+    for row in rows:
+        known = list(row.get("forked_children") or ())
+        found = {k: v for name in _names(row) for k, v in made.get(name, {}).items()}
+        more = [child for child, names in found.items() if names.isdisjoint(known)]
+        out.append({**row, "forked_children": known + more} if more else row)
+    return out
+
+
+def _names(row: Row) -> frozenset[str]:
+    return frozenset(((row.get("kin") or {}).get("names") or ())) | {row["name"]}
 
 
 def fold_words(found: Iterable[Iterable[Row]], every: Iterable[Row]) -> list[Row]:
@@ -61,7 +90,11 @@ def fold_words(found: Iterable[Iterable[Row]], every: Iterable[Row]) -> list[Row
     if not words:
         return []
     return [
-        {**row, SCORE: sum(word[name].get(SCORE, 0.0) for word in words)}
+        {
+            **row,
+            SCORE: sum(word[name].get(SCORE, 0.0) for word in words),
+            SAID: tuple(hit for word in words for hit in word[name].get(SAID, ())),
+        }
         for name, row in words[0].items()
         if all(name in word for word in words)
     ]
@@ -207,6 +240,7 @@ def _listed_as(
 __all__ = [
     "PARTS",
     "PLACES",
+    "SAID",
     "SCORE",
     "fold",
     "fold_words",
@@ -215,5 +249,6 @@ __all__ = [
     "merged_under",
     "nodes_of",
     "places_of",
+    "with_forks",
     "with_stop_reasons",
 ]

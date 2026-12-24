@@ -3,7 +3,12 @@
 They look at the diff beside the chat, mark a line, get the next version with what is
 new in it. An agent from outside that manages the KT leaves a remark on it, and the
 person still says yes: the listed command runs without another question. A second
-question is still in the list after the server was restarted, and is answered from there.
+question is still in the list after the server was restarted, and is answered from there
+on a phone, where its page opens each time and leaves with the answer. One that holds the
+creature up is answered on the phone in the conversation itself.
+
+Another person comes back to a list of old proposals: it says which are out of date, and
+each is ended from there, also one whose session does not run.
 
 Needs the built page, Playwright and a Chromium, as ``test_page.py``.
 """
@@ -15,6 +20,7 @@ import httpx
 import pytest
 
 from tests.e2e._kt import Kt
+from tests.helpers.git_tree import Tree
 
 pytestmark = pytest.mark.timeout(240)
 
@@ -60,6 +66,12 @@ SCRIPT = [
         "response": _ask(title="Which name?", options=["Fern", "Ivy"]),
     },
     {"match": 'picked "Ivy"', "response": "Ivy it is."},
+    {"match": "git version", "response": "The menu is in."},
+    {
+        "match": "Pick a pot",
+        "response": _ask(title="Which pot?", options=["Clay", "Tin"], wait=True),
+    },
+    {"match": 'picked "Clay"', "response": "Clay holds it."},
     {"response": "I am ready."},
 ]
 CREATURE = """name: maple
@@ -90,11 +102,41 @@ def _manager_says(server, words: str) -> str:
 
 
 def _press(button) -> None:
-    """Answer; buttons do nothing for a moment after a question came."""
+    """Press until it is gone; buttons do nothing for a moment after a page or a question came."""
     button.wait_for(timeout=SHOWN)
     while button.is_visible():
         button.click()
         button.page.wait_for_timeout(200)
+
+
+def _answers_on_a_phone(page, url: str) -> None:
+    """Answer the question in the list, then one that holds the creature up."""
+    whole = page.locator("[data-test=phone-side]")
+    waiting = page.locator("[data-test^=waiting-row]:visible").first
+    back = page.locator("[data-test=touch-session-header] [data-test=touch-back]")
+    page.goto(url)
+    for _ in range(2):
+        waiting.click(timeout=SHOWN)
+        title = whole.locator("[data-test=touch-title]")
+        title.wait_for(timeout=SHOWN)
+        assert title.inner_text().startswith("maple ")
+        assert whole.locator("[data-test=waiting-pill]").count() == 0
+        _press(whole.locator("[data-test=touch-back]"))
+        _press(back)
+    waiting.click(timeout=SHOWN)
+    _press(whole.locator("[data-test=question-option-2]"))
+    page.get_by_text("Ivy it is.").first.wait_for(timeout=SHOWN)
+
+    page.locator("[data-test=v2-composer-area] textarea").fill("Pick a pot")
+    page.get_by_role("button", name="Send message").click()
+    clay = page.locator("[data-test=question-option-1]:visible")
+    clay.wait_for(timeout=SHOWN)
+    _press(back)
+    waiting.click(timeout=SHOWN)
+    clay.wait_for(timeout=SHOWN)
+    assert whole.count() == 0
+    _press(clay)
+    page.get_by_text("Clay holds it.").first.wait_for(timeout=SHOWN)
 
 
 def test_a_person_changes_and_takes_what_a_creature_hands_in(tmp_path, browser):
@@ -149,7 +191,7 @@ def test_a_person_changes_and_takes_what_a_creature_hands_in(tmp_path, browser):
         # The command it listed runs, and nobody is asked for it.
         ran = page.get_by_role("button").filter(has_text="bash")
         ran.filter(has_text="git --version").first.wait_for(timeout=SHOWN)
-        page.get_by_text("I am ready.").last.wait_for(timeout=SHOWN)
+        page.get_by_text("The menu is in.").first.wait_for(timeout=SHOWN)
         assert page.locator("[data-test=rail-nav-waiting]").count() == 0
 
         composer.fill("Name it")
@@ -164,9 +206,103 @@ def test_a_person_changes_and_takes_what_a_creature_hands_in(tmp_path, browser):
         whole = page.locator("[data-test=question-view]")
         page.goto(f"{server.url}/?open=waiting")
         page.get_by_text("Which name?").first.click(timeout=SHOWN)
-        _press(whole.locator("[data-test=question-option-2]"))
-        page.get_by_text("Ivy it is.").first.wait_for(timeout=SHOWN)
+        whole.locator("[data-test=question-option-2]").wait_for(timeout=SHOWN)
+        phone = browser.new_page(
+            viewport={"width": 390, "height": 844},
+            locale="en-US",
+            has_touch=True,
+            is_mobile=True,
+        )
+        phone.on("pageerror", lambda error: errors.append(str(error)))
+        _answers_on_a_phone(phone, server.url)
+        page.get_by_text("Clay holds it.").first.wait_for(timeout=SHOWN)
         page.locator("[data-test=rail-nav-waiting]").wait_for(
             state="detached", timeout=SHOWN
         )
+        assert errors == []
+
+
+MERGE = {"then": ["git merge lamp"], "yes": "It is in main."}
+OLD = [
+    {"match": "or not now", "response": "Then I leave the lamp."},
+    {
+        "match": "the lamp",
+        "response": _ask(
+            title="Merge the lamp?", show=["git diff main...lamp"], **MERGE
+        ),
+    },
+    {
+        "match": "the paper",
+        "response": _ask(title="Is the paper ready?", show=["paper.md"], yes="Send it"),
+    },
+    {"match": "the name", "response": _ask(title="Which name?")},
+    {"response": "I am ready."},
+]
+
+
+def _says(server, session: str, text: str) -> str:
+    [creature] = server.get(f"/api/sessions/active/{session}/creatures")
+    chat = f"/api/sessions/{session}/creatures/{creature['creature_id']}/chat"
+    return server.post(chat, {"message": text})["response"]
+
+
+def test_old_proposals_are_ended_from_the_list(tmp_path, browser):
+    kt = Kt(tmp_path / "home", OLD)
+    creature = tmp_path / "maple"
+    creature.mkdir()
+    (creature / "config.yaml").write_text(CREATURE, encoding="utf-8")
+    tree = Tree(kt.work)
+    tree.commit(**{"lamp.txt": "dim\n"})
+    tree.git("switch", "-q", "-c", "lamp")
+    tree.commit(**{"lamp.txt": "bright\n"})
+    tree.git("switch", "-q", "main")
+    tree.write("paper.md", "All about lamps.\n")
+    errors = []
+
+    with kt.serve() as server:
+        made = server.post(
+            "/api/sessions/active/creature",
+            {"config_path": str(creature), "pwd": str(kt.work)},
+        )
+        active = f"/api/sessions/active/{made['session_id']}"
+        for said in ("the lamp", "the paper", "the name"):
+            _says(server, made["session_id"], said)
+        name = kt.sessions(".kohakutr")[0].name.partition(".")[0]
+        tree.git("merge", "-q", "--squash", "lamp")
+        tree.git("commit", "-q", "-m", "by hand")
+        (kt.work / "paper.md").unlink()
+
+        page = browser.new_page(locale="en-US")
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.goto(f"{server.url}/?open=waiting")
+        rows = page.locator("[data-test^=waiting-row-]")
+        row = lambda title: rows.filter(has_text=title)  # noqa: E731
+        row("Merge the lamp?").get_by_text("Already in main").wait_for(timeout=SHOWN)
+        row("Is the paper ready?").get_by_text("paper.md is gone").wait_for()
+        assert row("Which name?").locator("[data-test=waiting-now]").count() == 0
+
+        def end(title: str) -> None:
+            key = row(title).get_attribute("data-test").removeprefix("waiting-row-")
+            _press(page.locator(f"[data-test=waiting-decline-{key}]"))
+
+        end("Is the paper ready?")
+        assert server.get(active)["creatures"]
+        assert rows.count() == 2
+        assert server.http.delete(active).is_success
+        # It sleeps now, and is not started for an answer that asks for nothing.
+        page.reload()
+        row("Merge the lamp?").get_by_text("Already in main").wait_for(timeout=SHOWN)
+        end("Merge the lamp?")
+        page.reload()
+        row("Which name?").wait_for(timeout=SHOWN)
+        assert rows.count() == 1
+        end("Which name?")
+        rows.first.wait_for(state="detached", timeout=SHOWN)
+        assert server.get("/api/sessions/active") == []
+        left = server.http.post(f"/api/sessions/{name}/questions/q_000000-1/decline")
+        assert left.status_code == 404
+
+        # Once it is used again the creature reads what the user said.
+        back = server.post(f"/api/sessions/{name}/resume", {})
+        assert "leave the lamp" in _says(server, back["instance_id"], "what now?")
         assert errors == []

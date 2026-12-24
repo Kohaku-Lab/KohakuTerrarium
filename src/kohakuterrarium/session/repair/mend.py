@@ -252,6 +252,7 @@ def finish_mended(mended: Path, damaged: Path, *, from_old: bool = False) -> Non
         if from_old:
             store.meta["format_version"] = FORMAT_VERSION
         _forget_digests(store)
+        store.forget_pearls_deleted()
         write_missing_turns(store)
         add_file_note(store, DAMAGED, file=str(damaged), from_old=from_old)
         store.flush()

@@ -1,7 +1,7 @@
 <template>
   <label class="flex items-center justify-between gap-2">
     <span class="kt-text-caption text-warm-500 min-w-0">{{ label }}</span>
-    <el-input-number :model-value="modelValue" size="small" controls-position="right" :min="min" :max="max" :step="step" class="!w-28 shrink-0" @update:model-value="onUpdate" />
+    <el-input-number :model-value="modelValue" size="small" controls-position="right" :min="min" :max="max" :step="step" class="!w-28 shrink-0" @change="onChange" />
   </label>
 </template>
 
@@ -16,13 +16,6 @@ const props = defineProps({
 
 const emit = defineEmits(["update:modelValue"])
 
-function onUpdate(value) {
-  // el-input-number yields null when cleared; coerce back to the min (or 0)
-  // so the settings dict never carries a null where a number is required.
-  if (value == null || Number.isNaN(value)) {
-    emit("update:modelValue", props.min ?? 0)
-    return
-  }
-  emit("update:modelValue", value)
-}
+/** An emptied field is the least there may be. */
+const onChange = (value) => emit("update:modelValue", Number.isFinite(value) ? value : (props.min ?? 0))
 </script>
