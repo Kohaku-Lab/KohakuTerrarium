@@ -16,11 +16,15 @@ export const stickerToken = (words) => `[sticker: ${words}]`
  * `pictures` is a ref with the address of a picture by its token, null while they are not
  * loaded, and `want()` loads them. Where `chooses` is true the answers hold marks of a
  * Gems: `chosen(words)` is the picture for one, "" when there is none (yet), and
- * `choose(words)` finds it.
+ * `choose(words)` finds it; the ref `found` changes when it did.
  */
 export function provideStickers(host) {
   const seen = computed(() => ({ pictures: host.pictures.value, answer: false }))
-  const answers = computed(() => ({ pictures: host.pictures.value, answer: host.chooses.value }))
+  const answers = computed(() => ({
+    pictures: host.pictures.value,
+    answer: host.chooses.value,
+    found: host.found.value,
+  }))
   provide(STICKERS_KEY, { ...host, shown: seen, answers: { ...host, shown: answers } })
 }
 

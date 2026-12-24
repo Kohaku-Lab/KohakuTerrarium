@@ -5,6 +5,7 @@ import { stickerPicture } from "@/features/stickers/api"
 import {
   askMatch,
   loadStickers,
+  marksFound,
   matchOf,
   picturesByToken,
   stickersHere,
@@ -25,6 +26,7 @@ export function useStickerMarks(gem = () => null) {
     pictures: known,
     want: () => stickersHere() || loadStickers(),
     chooses: computed(() => speaker.value !== null),
+    found: computed(marksFound),
     /** The address of the picture for `words`; "" while there is none. */
     chosen(words) {
       const key = matchOf(speaker.value, words)

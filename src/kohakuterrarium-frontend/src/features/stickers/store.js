@@ -79,6 +79,9 @@ const markKey = (look, words) => `${hostNow()}\n${look}\n${words}`
 /** The key of the sticker for `words` of a Gems with `look`; undefined while it is not known. */
 export const matchOf = (look, words) => matched.get(markKey(look, words))
 
+/** How many marks were looked up; reactive. */
+export const marksFound = () => matched.size
+
 export function askMatch(look, words) {
   const key = markKey(look, words)
   if (matched.has(key) || asked.has(key)) return
