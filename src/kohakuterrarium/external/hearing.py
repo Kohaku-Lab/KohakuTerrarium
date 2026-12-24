@@ -9,6 +9,8 @@ from typing import Any
 WAIT_AT_MOST = 25.0
 #: So long after such a request the next one is on its way (seconds).
 _ASKS_AGAIN = 3.0
+#: Handed something so long ago, it was closed rather than busy (seconds).
+_WORKS_AT_MOST = 1800.0
 
 
 class Listening:
@@ -71,7 +73,9 @@ class Hearing:
         return {
             "waiting": now,
             "deaf_since": None if now else self._since,
-            "works": self._works and not now,
+            "works": self._works
+            and not now
+            and self._clock() - self._since < _WORKS_AT_MOST,
         }
 
 

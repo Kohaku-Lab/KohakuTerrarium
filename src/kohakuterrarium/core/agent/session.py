@@ -170,6 +170,8 @@ class AgentSessionMixin:
             self.output_router.add_secondary(self._session_output, first=True)
         else:
             self._session_output._capture_activity = capture_activity
+            # A session merged or split off lists what its creatures ask, too.
+            self.output_router.widgets.questions.look()
         if hasattr(self, "subagent_manager"):
             self.subagent_manager._session_store = store
             self.subagent_manager._parent_name = self.config.name

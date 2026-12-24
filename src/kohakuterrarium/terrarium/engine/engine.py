@@ -621,6 +621,9 @@ class Terrarium:
                 child.parent_creature_id = heir
             if is_guest(c) and not c.agent.left:
                 self._dismissed_guests.add(cid)
+                store = self._session_stores.get(old_gid)
+                if store is not None and not getattr(store, "_closed", False):
+                    store.submit(store.forget_guest, cid)
             _wiring.install_output_wiring_resolver(self)
             # Drop the environment + the graph's Drive manager if the graph went
             # away entirely (a split re-homes the manager instead).
