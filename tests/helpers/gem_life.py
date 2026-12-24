@@ -122,6 +122,8 @@ class Life:
 
     def __init__(self, folder: Path, clock: FakeClock) -> None:
         self.folder = folder
+        # What its account may reach besides the sessions.
+        self.reach: dict = {}
         self.clock = clock
 
     async def begin(self) -> None:
@@ -131,7 +133,9 @@ class Life:
         await self.engine.__aenter__()
         self.service = LocalTerrariumService(self.engine)
         self.restored = await restore_live_sessions(lambda _dir: self.service)
-        self.host = GemHost(self.service, Reach(session_dir=sessions), self.clock)
+        self.host = GemHost(
+            self.service, Reach(session_dir=sessions, **self.reach), self.clock
+        )
         await self.host.start()
 
     async def end(self) -> None:
