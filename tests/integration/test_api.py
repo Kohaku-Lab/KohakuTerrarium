@@ -1039,6 +1039,7 @@ class TestApiIntegration:
         assert resp.json() == []
         # Unknown id on the unified + legacy getters → 404.
         assert client.get("/api/sessions/active/ghost-id").status_code == 404
+        assert client.get("/api/sessions/active/ghost-id/away").status_code == 404
         assert client.get("/api/sessions/active/agents/ghost-id").status_code == 404
 
         # Metrics now reports one running solo creature.

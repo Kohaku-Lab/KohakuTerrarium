@@ -10,6 +10,7 @@ from kohakuterrarium.utils.deferred import lazy_exports
 _EXPORTS = {
     "AuthConfig": "kohakuterrarium.api.auth.config",
     "load_auth_config": "kohakuterrarium.api.auth.config",
+    "unread_settings": "kohakuterrarium.api.auth.config",
     "SESSION_COOKIE_NAME": "kohakuterrarium.api.auth.dependencies",
     "get_auth_config": "kohakuterrarium.api.auth.dependencies",
     "get_current_user": "kohakuterrarium.api.auth.dependencies",

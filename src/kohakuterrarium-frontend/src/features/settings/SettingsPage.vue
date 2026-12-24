@@ -23,7 +23,7 @@
             <section class="kt-v2-card p-4 provider-section" data-place="keys" data-provider-section="keys">
               <h3 class="provider-section-title">{{ t("settings.providers.keysTitle") }}</h3>
               <div class="provider-section-hint flex items-start justify-between gap-3">
-                <p class="min-w-0 break-words">{{ t("settings.keys.storageHint") }}</p>
+                <p class="min-w-0 break-words">{{ keysPlace ? t("settings.keys.storageHint", { place: keysPlace }) : t("settings.keys.inKeychain") }}</p>
                 <button v-if="foldableKeyCount" type="button" class="provider-fold-toggle" :aria-expanded="showUnconfiguredKeys" :aria-label="foldToggleLabel" :title="foldToggleLabel" data-control="keys.unfold" data-test="keys-fold-toggle" @click="showUnconfiguredKeys = !showUnconfiguredKeys">
                   <span class="w-4 h-4" :class="showUnconfiguredKeys ? 'i-carbon-chevron-up' : 'i-carbon-chevron-down'" aria-hidden="true" />
                 </button>
@@ -52,7 +52,7 @@
                     <el-button size="small" :aria-label="t('settings.providers.removeProvider')" @click="deleteBackend(backend.name)"><span class="i-carbon-trash-can" /></el-button>
                   </template>
                 </component>
-                <div v-if="showBackendForm && editingBackendName === backend.name" class="border-t border-warm-100 dark:border-warm-800 pt-3">
+                <div v-if="showBackendForm && editingBackendName === backend.name" class="border-t border-warm-100 dark:border-warm-800 py-3">
                   <BackendForm :form="backendForm" :native-tool-catalog="nativeToolCatalog" :is-editing="true" @save="saveBackend" @cancel="closeBackendForm" @update-field="onBackendFormUpdate" />
                 </div>
               </div>
@@ -68,7 +68,7 @@
         </SectionShell>
 
         <!-- ════════════════════════ Models ════════════════════════ -->
-        <ModelsSection v-if="section.id === 'models'" data-place="models" :title="sectionTitle(section)" :hint="sectionHint(section)" :backends="backends" @configure="configureDiscovery" />
+        <ModelsSection v-if="section.id === 'models'" data-place="models" :title="sectionTitle(section)" :hint="sectionHint(section)" :backends="backends" :stored-in="presetsPlace" @configure="configureDiscovery" />
 
         <!-- ════════════════════════ MCP Servers ════════════════════════ -->
         <SectionShell v-if="section.id === 'mcp'" :title="sectionTitle(section)" :hint="sectionHint(section)" bare>
@@ -350,6 +350,12 @@ const keyInput = ref("")
 // own ``--home-dir`` instead of the host's.
 const providerNode = ref("_host")
 
+// Where the server keeps them; empty: keys are in the keychain of the system.
+const KEYS_FILE = "api_keys.yaml"
+const PRESETS_FILE = "llm_profiles.yaml"
+const keysPlace = ref(KEYS_FILE)
+const presetsPlace = ref(PRESETS_FILE)
+
 function configureDiscovery(name) {
   providerNode.value = "_host"
   selectSection("providers")
@@ -360,6 +366,7 @@ async function loadKeys() {
   try {
     const data = await settingsAPI.getKeys(providerNode.value)
     providerKeys.value = data.providers || []
+    keysPlace.value = data.stored_in ?? KEYS_FILE
   } catch {
     providerKeys.value = []
   }
@@ -500,6 +507,7 @@ async function loadBackends() {
   try {
     const data = await settingsAPI.getBackends()
     backends.value = data.backends || []
+    presetsPlace.value = data.stored_in || PRESETS_FILE
   } catch {
     /* ignore */
   }

@@ -63,7 +63,7 @@ from kohakuterrarium.studio.sessions.store_attach import (
     attach_session_store_for_creature,  # noqa: F401 — re-export
 )
 from kohakuterrarium.studio.sessions.store_attach import mirror_dir
-from kohakuterrarium.studio.sessions.undone_start import undone_on_failure
+from kohakuterrarium.studio.sessions.undone_start import cut_off_told, undone_on_failure
 from kohakuterrarium.studio.setup.approvals import gate_defaults
 from kohakuterrarium.terrarium import TerrariumService
 from kohakuterrarium.terrarium.config import CreatureConfig, TerrariumConfig
@@ -144,20 +144,19 @@ async def start_creature(
     if spawn_payload is None:
         raise ValueError("Must provide config_path or config")
     # Package references are resolved against the worker's installed packages.
-    info = await service.add_creature(
-        spawn_payload,
-        is_privileged=True,
-        pwd=pwd,
-        llm=llm,
-        on_node=on_node,
-        name=name.strip() if name and name.strip() else None,
-        start=not defaults,
-    )
+    with cut_off_told(service, on_node, asked=False):
+        info = await service.add_creature(
+            spawn_payload,
+            is_privileged=True,
+            pwd=pwd,
+            llm=llm,
+            on_node=on_node,
+            name=name.strip() if name and name.strip() else None,
+            start=not defaults,
+        )
     sid = info.graph_id
-    async with undone_on_failure(lambda: service.undo_start(info.creature_id)):
-        await initialize_modules(service, info.creature_id, defaults)
-        if defaults:
-            await service.start_creature(info.creature_id)
+    if defaults:
+        await _start_added(service, info.creature_id, defaults, on_node)
     remote_session_path = ""
     conversation_id = ""
     host = getattr(service, "_host", None)
@@ -234,6 +233,24 @@ async def start_creature(
         config_path=config_path or "",
         home_node=on_node,
     )
+
+
+async def _start_added(
+    service: Any,
+    creature_id: str,
+    defaults: dict[str, Any],
+    on_node: str,
+    *,
+    start: bool = True,
+    joins: bool = False,
+) -> None:
+    """Give a creature just added on a worker its defaults, then start it."""
+    with cut_off_told(service, on_node, joins=joins):
+        async with undone_on_failure(lambda: service.undo_start(creature_id)):
+            await initialize_modules(service, creature_id, defaults)
+            if start:
+                with cut_off_told(service, on_node, joins=joins):
+                    await service.start_creature(creature_id)
 
 
 async def start_terrarium(
@@ -446,6 +463,36 @@ async def get_session_async(service: "TerrariumService", session_id: str) -> Ses
     absent = cluster_fold.absent_members(service, session_id)
     session.creatures = with_root([*session.creatures, *absent])
     return session
+
+
+def away_session(service: "TerrariumService", session_id: str) -> Session:
+    """A session whose machine is away, with its team, as it was known last.
+
+    Raises :class:`KeyError` when no machine is away with it.
+    """
+    record = record_of(service)
+    _, session_id = record.away.get(session_id, ("", session_id))
+    rows = cluster_fold.absent_members(service, session_id)
+    lead = next((row for row in rows if row["graph_id"] == session_id), None)
+    if lead is None:
+        raise KeyError(f"no machine is away with session {session_id!r}")
+    meta = meta_for(service).get(session_id) or {}
+    names = {
+        name
+        for row in rows
+        for name in (*row["listen_channels"], *row["send_channels"])
+    }
+    return Session(
+        session_id=session_id,
+        name=meta.get("name") or lead["name"],
+        creatures=with_root(rows),
+        channels=[{"name": name, "type": "broadcast"} for name in sorted(names)],
+        has_root=bool(meta.get("has_root", False)),
+        pwd=meta.get("pwd", ""),
+        created_at=meta.get("created_at", ""),
+        config_path=meta.get("config_path", ""),
+        home_node=lead["home_node"],
+    )
 
 
 def _reachable_part(service: "TerrariumService", session_id: str) -> str:
@@ -684,21 +731,27 @@ async def add_creature(
         raise InvalidRequestError(
             "a worker-hosted session takes a config path only; wire channels after adding"
         )
-    info = await service.add_creature(
-        data["base_config"],
-        graph_id=session_id,
-        on_node=meta["on_node"],
-        name=config.name,
-        is_privileged=is_privileged,
-        start=start and not watched,
-        pwd=session_pwd(service, session_id),
-        enroll=True,
-    )
+    on_node = meta["on_node"]
+    with cut_off_told(service, on_node, joins=True, asked=False):
+        info = await service.add_creature(
+            data["base_config"],
+            graph_id=session_id,
+            on_node=on_node,
+            name=config.name,
+            is_privileged=is_privileged,
+            start=start and not watched,
+            pwd=session_pwd(service, session_id),
+            enroll=True,
+        )
     if watched:
-        async with undone_on_failure(lambda: service.undo_start(info.creature_id)):
-            await initialize_modules(service, info.creature_id, gate_defaults())
-            if start:
-                await service.start_creature(info.creature_id)
+        await _start_added(
+            service,
+            info.creature_id,
+            gate_defaults(),
+            on_node,
+            start=start,
+            joins=True,
+        )
     return info.creature_id
 
 

@@ -280,7 +280,8 @@ export default {
     "computer.reason.wsl_not_installed":
       "まだ準備されていません。約 {size} GB 必要です。先に WSL をインストールします。Windows が管理者の許可を求め、再起動が必要な場合があります。",
     "computer.reason.docker_missing": "このコンピューターに Docker がありません。",
-    "computer.reason.docker_not_running": "Docker が動いていません。起動してから更新してください。",
+    "computer.reason.docker_not_running":
+      "Docker が動いていません。起動してから再読み込みしてください。",
     "computer.reason.docker_windows_containers":
       "Docker が Windows コンテナになっています。Linux コンテナが必要です。",
     "computer.reason.wsl_missing": "この Windows には WSL がありません。",
@@ -442,7 +443,7 @@ export default {
     "computer.reason.wsl_not_installed":
       "Noch nicht eingerichtet; braucht etwa {size} GB. Zuerst wird WSL installiert: Windows fragt nach einem Administrator und muss eventuell neu starten.",
     "computer.reason.docker_missing": "Docker ist auf diesem Computer nicht installiert.",
-    "computer.reason.docker_not_running": "Docker läuft nicht. Starte es und aktualisiere dann.",
+    "computer.reason.docker_not_running": "Docker läuft nicht. Starte es und lade dann neu.",
     "computer.reason.docker_windows_containers":
       "Docker ist auf Windows-Container eingestellt; hier braucht es Linux-Container.",
     "computer.reason.wsl_missing": "Dieses Windows hat kein WSL.",

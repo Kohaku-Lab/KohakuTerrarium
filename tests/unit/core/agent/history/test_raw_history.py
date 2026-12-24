@@ -8,9 +8,9 @@ import pytest
 from kohakuterrarium.core.agent.history.raw_history import (
     _accepted_native_prefix,
     prepare_held_prefix,
-    prepare_held_turn,
     prepare_raw_prefix_for_target,
     reload_raw_prefix_for_target,
+    shown_message,
 )
 from kohakuterrarium.core.conversation.conversation import (
     Conversation,
@@ -614,17 +614,16 @@ def test_a_target_the_conversation_holds_needs_no_whole_log(tmp_path, case):
         source = PreparedHistorySource.capture(agent)
         named = {"branch_view": {1: 1, 2: 1}, "source": source}
         held = prepare_held_prefix(agent, selector, **named)
-        found = prepare_held_turn(agent, 2, {1: 1}, source)
+        shown = shown_message(agent, 2, {1: 1})
+        assert shown == (None if case == "recorded twice" else (selector, {1: 1, 2: 1}))
         if case != "held":
-            assert (held, found) == (None, None)
+            assert held is None
             return
         whole = prepare_raw_prefix_for_target(agent, selector, **named)
         kept, expected = (
             prefix.conversation.to_messages(include_metadata=True)
             for prefix in (held, whole)
         )
-        assert found.conversation.to_messages(include_metadata=True) == expected
-        assert found.view == whole.view
         assert kept == expected and kept[-1]["content"] == "target"
         assert held.view == whole.view
         assert (held.cutoff, held.compact_state) == (whole.cutoff, whole.compact_state)

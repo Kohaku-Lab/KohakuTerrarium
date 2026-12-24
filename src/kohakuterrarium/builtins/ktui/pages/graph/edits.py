@@ -15,6 +15,7 @@ from kohakuterrarium.builtins.ktui.absence import absence_of
 from kohakuterrarium.builtins.ktui.format import one_line
 from kohakuterrarium.builtins.ktui.pages.graph import growth
 from kohakuterrarium.builtins.ktui.pages.graph.team import LISTEN, SEND, Team
+from kohakuterrarium.builtins.ktui.remote_errors import AddCutOff
 from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.studio.catalog.packages.scan import scan_catalog
 from kohakuterrarium.studio.sessions.module_defaults import ask_first
@@ -67,6 +68,8 @@ class GraphEdit:
                 await change
             except Refused as exc:
                 notify(str(exc), "info")
+            except AddCutOff as exc:
+                notify(str(exc), "warning")
             except Exception as exc:
                 logger.warning("graph edit failed", error=str(exc))
                 notify(say("not changed: {why}", why=one_line(str(exc), 90)), "error")

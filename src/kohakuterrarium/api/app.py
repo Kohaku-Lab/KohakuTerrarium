@@ -10,7 +10,7 @@ from fastapi.responses import FileResponse
 
 from kohakuterrarium import __version__
 from kohakuterrarium.api._io_executor import run_in_io_executor
-from kohakuterrarium.api.auth import load_auth_config
+from kohakuterrarium.api.auth import load_auth_config, unread_settings
 from kohakuterrarium.api.auth import router as auth_router
 from kohakuterrarium.api.auth.asset_token import new_asset_secret
 from kohakuterrarium.api.auth.dependencies import USER_SCOPE_KEY
@@ -270,6 +270,7 @@ def create_app(
     # Freeze one auth configuration per application instance so all requests
     # observe coherent policy even if process environment variables change.
     app.state.auth_config = load_auth_config()
+    app.state.unread_settings = unread_settings()
     # Signs the path-embedded tokens on package UI asset URLs.
     app.state.ui_asset_secret = new_asset_secret()
 

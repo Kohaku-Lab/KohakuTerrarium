@@ -63,7 +63,7 @@ async def stop_session(
     engine._session_stores.pop(session_id, None)
     if store is not None:
         _live.untrack_store(store)
-    await _leave_lists(session_id)
+    await asyncio.to_thread(index_hooks.detach, session_id)
     if store is not None:
         await _close(store, session_id)
     logger.info(
@@ -77,25 +77,6 @@ async def records_sent(service: Any, *, session_id: str) -> None:
     """Return once the host has every record of a session that ended on this node."""
     if (wait := service.engine._records_sent) is not None:
         await wait(session_id)
-
-
-async def _leave_lists(session_id: str) -> None:
-    """Write the last state of the session's row and stop following the session."""
-    hook = index_hooks.registry().pop(session_id, None)
-    if hook is None:
-        return
-    try:
-        try:
-            await asyncio.to_thread(hook.flush)
-        finally:
-            await asyncio.to_thread(hook.detach)
-    except Exception as exc:  # noqa: BLE001 - the session itself has stopped
-        logger.warning(
-            "Failed to detach session-index hook on stop",
-            session_id=session_id,
-            error=str(exc),
-            exc_info=True,
-        )
 
 
 async def _close(store: Any, session_id: str) -> None:

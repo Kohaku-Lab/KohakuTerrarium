@@ -474,6 +474,10 @@ def _paths_stay_inside_an_account(app, client, headers, me, other, config):
     assert [r["path"] for r in changed["files"]] == ["a.txt", "b.txt"]
     diff = ask("GET", f"{at}/diff", params={"path": "a.txt"})
     assert diff.status_code == 200 and diff.json()["hunks"]
+    # Where the operator keeps keys and presets is told by the name of the file alone.
+    for kept in ("keys", "backends"):
+        place = ask("GET", f"/api/settings/{kept}").json()["stored_in"]
+        assert place.endswith(".yaml") and place == Path(place).name
     assert snapshot() == before
 
 

@@ -41,7 +41,7 @@ class _Engine:
         self.allow_remove = asyncio.Event()
         self.block_remove = False
 
-    async def remove_creature(self, creature_id: str) -> None:
+    async def remove_creature(self, creature_id: str, *, split: bool) -> None:
         self.remove_started.set()
         if self.block_remove:
             await self.allow_remove.wait()

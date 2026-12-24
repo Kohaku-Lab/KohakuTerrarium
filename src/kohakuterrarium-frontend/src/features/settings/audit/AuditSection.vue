@@ -5,23 +5,25 @@
     </template>
     <p v-if="loaded && !others" class="kt-text-body text-warm-600 dark:text-warm-300" data-test="audit-none-others">{{ t("audit.noneForOthers") }}</p>
     <div v-if="audit.findings.length" class="kt-v2-card divide-y divide-[var(--v2-line)] overflow-hidden">
-      <article v-for="finding in audit.findings" :key="`${finding.id}@${finding.node}`" class="px-4 py-3 flex items-start gap-3" :data-finding="finding.id">
+      <article v-for="finding in audit.findings" :key="`${finding.id}@${finding.node}`" class="px-4 py-3 flex max-md:flex-wrap items-start gap-3" :data-finding="finding.id">
         <span class="mt-1.5 w-2 h-2 rounded-full shrink-0" :class="DOTS[finding.level] || DOTS.owner" role="img" :aria-label="t(`audit.level.${finding.level}`)" :title="t(`audit.level.${finding.level}`)" />
-        <div class="flex-1 min-w-0">
+        <div class="flex-1 min-w-0 max-md:basis-[calc(100%-1.25rem)]">
           <h3 class="kt-text-body font-medium text-warm-800 dark:text-warm-100">
             {{ say(finding, "title") }}<span v-if="finding.node" class="ml-2 chip-iolite">{{ finding.node }}</span>
           </h3>
           <p class="kt-text-caption mt-0.5 text-warm-500">{{ say(finding, "meaning") }}</p>
           <ul v-if="finding.items.length" class="mt-2 flex flex-col gap-1">
             <li v-for="item in shownItems(finding)" :key="item.device || `${item.creature}/${item.label}`" class="flex items-center gap-2 min-h-7 kt-text-caption text-warm-700 dark:text-warm-200">
-              <span class="min-w-0 truncate font-mono">{{ item.label }}</span>
-              <span v-if="item.detail" class="min-w-0 truncate text-warm-500">{{ item.detail }}</span>
+              <span class="min-w-0 flex flex-wrap gap-x-2 [&>*]:[overflow-wrap:anywhere]">
+                <span class="font-mono">{{ item.label }}</span>
+                <span v-if="item.detail" class="text-warm-500">{{ item.detail }}</span>
+              </span>
               <KButton v-if="ITEM_FIXES[finding.fix]" class="ml-auto shrink-0" size="sm" variant="ghost" :disabled="busy" :data-fix="finding.fix" @click="run(ITEM_FIXES[finding.fix], finding, item)">{{ t(`audit.fix.${finding.fix}`) }}</KButton>
             </li>
           </ul>
           <button v-if="finding.items.length > shownItems(finding).length" type="button" class="mt-1 kt-text-caption text-iolite dark:text-iolite-light hover:underline" data-test="audit-more" @click="opened.add(finding.id)">{{ t("audit.more", { n: finding.items.length - FEW }) }}</button>
         </div>
-        <KButton v-if="FIXES[finding.fix]" class="shrink-0" size="sm" :disabled="busy" :data-fix="finding.fix" @click="run(FIXES[finding.fix], finding)">{{ t(`audit.fix.${finding.fix}`) }}</KButton>
+        <KButton v-if="FIXES[finding.fix]" class="shrink-0 max-md:ml-5" size="sm" :disabled="busy" :data-fix="finding.fix" @click="run(FIXES[finding.fix], finding)">{{ t(`audit.fix.${finding.fix}`) }}</KButton>
       </article>
     </div>
     <p v-for="node in audit.silent" :key="node" class="kt-text-caption text-warm-500" data-test="audit-silent">{{ t("audit.silent", { node }) }}</p>

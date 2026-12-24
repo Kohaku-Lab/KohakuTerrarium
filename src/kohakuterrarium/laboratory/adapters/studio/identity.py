@@ -26,6 +26,7 @@ from kohakuterrarium.llm.profiles.compact_model import get_compact_model
 from kohakuterrarium.llm.profiles.resolve import unresolved_model
 from kohakuterrarium.studio.identity.api_keys import (
     get_existing_key,
+    keys_place,
     list_keys_payload,
     remove_key,
     set_key,
@@ -111,7 +112,7 @@ class StudioIdentityAdapter:
                 self._check_lent(msg, CODEX)
                 return await self._op_get_codex_token()
             case "list_keys":
-                return {"providers": list_keys_payload()}
+                return {"providers": list_keys_payload(), "stored_in": keys_place()}
             case "save_key":
                 return self._op_save_key(msg.body)
             case "remove_key":

@@ -200,8 +200,8 @@ WORDS = {
     "The settings overlay needs a terminal. Here, open the Settings page of the app.": (
         "设置面板需要终端。在这里请打开应用的设置页。"
     ),
-    "Settings overlay is only available in the Rich CLI.\nUse `kt config` from the shell for the same mutations, or\nedit ~/.kohakuterrarium/*.yaml directly.": (
-        "设置面板只在 Rich CLI 里有。\n可以在命令行用 `kt config` 做同样的修改，或\n直接编辑 ~/.kohakuterrarium/*.yaml。"
+    "Settings overlay is only available in the Rich CLI.\nUse `kt config` from the shell for the same mutations, or\nedit {files} directly.": (
+        "设置面板只在 Rich CLI 里有。\n可以在命令行用 `kt config` 做同样的修改，或\n直接编辑 {files}。"
     ),
     "Settings overlay unavailable in this frontend": "这个界面没有设置面板",
     "This creature does not expose get_system_prompt.": (

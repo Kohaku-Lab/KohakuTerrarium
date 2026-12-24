@@ -13,6 +13,7 @@ import { useClusterStore } from "@/features/cluster/store/cluster"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { sessionAPI, terrariumAPI, wiringAPI } from "@/platform/api/api"
+import { cutOffFrom } from "@/platform/api/refusals"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /**
@@ -71,7 +72,9 @@ export function useGraphActions(view) {
       await live.refresh()
       return result ?? true
     } catch (err) {
-      notify.push({ level: "error", title: label, body: apiErrorDetail(err) })
+      const machine = cutOffFrom(err)
+      const title = machine ? t("machine.lineBroke", { machine }) : label
+      notify.push({ level: machine ? "warning" : "error", title, body: apiErrorDetail(err) })
       return null
     }
   }
