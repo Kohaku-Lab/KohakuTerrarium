@@ -13,7 +13,11 @@ It behaves like a user, not like a saved member:
 - Nothing is held for it. Messages are session records; a returning guest reads
   them again from the point it knows (`record.py`).
 - It leaves when it says so, when it is removed, or after `LEAVES_AFTER` seconds
-  without contact and without an open question. Its next request seats it again under the same id.
+  without contact, without an open question and with every word of the user read. Its next
+  request seats it again under the same id.
+- The session file names its guests until they are gone for good (`session/store/records/guests.py`):
+  the door finds a merged session by that, and `seat_who_asks` seats those with an open
+  question again when the session is resumed.
 
 | File | Content |
 |---|---|

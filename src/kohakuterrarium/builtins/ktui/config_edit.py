@@ -6,7 +6,7 @@ same functions as ``kt config``, kt-cli's settings and the web settings page:
 * **Models**: add or edit a preset (name, provider, model id, context and output sizes,
   and what its provider sends of output size, temperature, reasoning effort and service
   tier), delete one of yours, make one the default.
-* **MCP servers**: add, edit, delete.
+* **MCP servers**: add (pasted or field by field), edit, test, delete.
 * **Drives**: create a drive with a goal for the focused creature.
 
 Each entry opens a menu of its actions, then a form (``forms.py``).
@@ -17,13 +17,14 @@ from collections.abc import Callable
 from dataclasses import replace
 from typing import TYPE_CHECKING, Any
 
-from kohakutui.ui import Confirm, Picker
+from kohakutui.ui import Confirm, Picker, Prompt
 
 from kohakuterrarium.builtins.ktui.format import one_line
 from kohakuterrarium.builtins.ktui.look import tell_look
 from kohakuterrarium.builtins.ktui.models.offers import model_label
 from kohakuterrarium.builtins.ktui.pages.settings.options import parse
-from kohakuterrarium.builtins.ktui.words import many, reason_of, say
+from kohakuterrarium.builtins.ktui.words import many, reason_of, said_by_server, say
+from kohakuterrarium.errors import MCPConfigError
 from kohakuterrarium.llm.discovery import discover_models, supports_discovery
 from kohakuterrarium.llm.profiles.efforts import REASONING_ORDER
 from kohakuterrarium.llm.profiles.backend_registry import MODEL_FIELDS, model_fields
@@ -39,7 +40,8 @@ from kohakuterrarium.llm.profiles.resolve import (
 )
 from kohakuterrarium.llm.profiles.types import LLMBackend, LLMPreset
 from kohakuterrarium.llm.recovery.outage import LIMITS, OutagePolicy
-from kohakuterrarium.mcp.transports import MCP_TRANSPORT_CHOICES, choice_for_transport
+from kohakuterrarium.mcp.entry.pasted import Blank
+from kohakuterrarium.mcp.transports import MCP_TRANSPORT_CHOICES
 from kohakuterrarium.studio.identity.api_keys import get_existing_key
 from kohakuterrarium.studio.identity.llm.backends import (
     list_backend_types,
@@ -48,7 +50,14 @@ from kohakuterrarium.studio.identity.llm.backends import (
 from kohakuterrarium.studio.identity.llm.default import resolve_and_set_default
 from kohakuterrarium.studio.identity.llm.profiles import save_discovered_model
 from kohakuterrarium.studio.identity.llm.uses import told
-from kohakuterrarium.studio.identity.mcp.servers import load_servers, save_servers
+from kohakuterrarium.studio.identity.mcp.form import (
+    fields_of,
+    offered,
+    save_all,
+    server_from,
+)
+from kohakuterrarium.studio.identity.mcp.managed import try_server
+from kohakuterrarium.studio.identity.mcp.servers import delete_server, load_servers
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -130,7 +139,24 @@ async def _check_model(values: dict[str, str]) -> dict[str, str]:
 
 async def _check_server(values: dict[str, str]) -> dict[str, str]:
     wrong = {} if values["name"].strip() else {"name": say("is needed")}
+    what = "command" if values.get("transport") == "stdio" else "url"
+    if not values.get(what, "").strip():
+        wrong[what] = say("is needed")
+    for key, example in (("env", "KEY=value"), ("headers", '"Name: value"')):
+        try:
+            server_from({key: values.get(key, ""), "transport": _KIND_WITH[key]})
+        except ValueError:
+            wrong[key] = say("takes {example}", example=example)
     return wrong | _check_number(values, "connect_timeout", say("takes seconds"))
+
+
+# a transport whose form has the field
+_KIND_WITH = {"env": "stdio", "headers": "sse"}
+
+
+def _blank_name(blank: Blank) -> str:
+    """How a form calls a place that a README leaves open."""
+    return blank.key if blank.field in ("env", "headers") else blank.field
 
 
 def _check_number(values: dict[str, str], name: str, why: str) -> dict[str, str]:
@@ -535,75 +561,140 @@ class ConfigEdit:
 
     async def mcp(self, name: str) -> None:
         shell = self.shell
-        servers = load_servers()
-        server = (
-            next((s for s in servers if s.get("name") == name), None) if name else None
+        server = next((s for s in load_servers() if s.get("name") == name), None)
+        if server is None:
+            await self._add_server()
+            return
+        choice = await self._menu(
+            say("MCP server {name}", name=name),
+            [("edit", say("edit")), ("test", say("test it"))]
+            + [("delete", say("delete"))],
         )
-        if server is not None:
-            choice = await self._menu(
-                say("MCP server {name}", name=name),
-                [("edit", say("edit")), ("delete", say("delete"))],
-            )
-            if choice == "delete":
-                if await shell.panel(
-                    Confirm(question=say("Delete MCP server {name}?", name=name))
-                ):
-                    save_servers([s for s in servers if s.get("name") != name])
-                    shell.app.notify(
-                        say("MCP server {name} deleted", name=name), "success"
-                    )
-                return
-            if choice != "edit":
-                return
-        server = server or {}
-        values = await shell.forms.ask(
-            say("Edit MCP server") if name else say("Add MCP server"),
+        if choice == "edit":
+            await self._server_form(server)
+        elif choice == "test":
+            shell.spawn(self._try_servers([name]))
+        elif choice == "delete":
+            question = say("Delete MCP server {name}?", name=name)
+            if await shell.panel(Confirm(question=question)):
+                delete_server(name)
+                shell.app.notify(say("MCP server {name} deleted", name=name), "success")
+
+    async def _add_server(self) -> None:
+        choice = await self._menu(
+            say("Add MCP server"),
             [
-                {"name": "name", "label": say("Name"), "value": name},
+                ("paste", say("paste what its README gives")),
+                ("form", say("fill in its fields")),
+            ],
+        )
+        if choice == "form":
+            await self._server_form(None)
+        elif choice == "paste":
+            await self._paste_servers()
+
+    async def _paste_servers(self) -> None:
+        shell, text = self.shell, ""
+        question = say(
+            "Paste the JSON for Claude or Cursor, the command, or the address of the server"
+        )
+        while True:
+            answer = await shell.panel(
+                Prompt(question=question, value=text or None, multiline=True)
+            )
+            if not (text := str(answer or "")).strip():
+                return
+            try:
+                offer = offered(text)
+                break
+            except MCPConfigError as e:
+                shell.app.notify(str(e), "error")
+        values: dict[str, str] | None = {}
+        if offer.blanks:
+            fields = [
                 {
-                    "name": "transport",
-                    "label": say("Transport"),
-                    "control": "select",
-                    "options": TRANSPORTS,
-                    "value": choice_for_transport(server.get("transport")),
-                },
-                {
-                    "name": "command",
-                    "label": say("Command"),
-                    "value": server.get("command", ""),
-                    "hint": say("stdio: the program to run"),
-                },
-                {
-                    "name": "url",
-                    "label": "URL",
-                    "value": server.get("url", ""),
-                    "hint": say("streamable_http / sse: the endpoint"),
-                },
-                {
-                    "name": "connect_timeout",
-                    "label": say("Timeout (s)"),
-                    "value": str(server.get("connect_timeout") or ""),
-                },
+                    "name": str(at),
+                    "label": f"{blank.server} · {_blank_name(blank)}",
+                    "hint": blank.value,
+                }
+                for at, blank in enumerate(offer.blanks)
+            ]
+            values = await shell.forms.ask(say("Still to fill in"), fields)
+            if values is None:
+                return
+        servers = offer.filled([values[str(at)] for at in range(len(offer.blanks))])
+        await self._keep_servers(servers)
+
+    async def _server_form(self, server: dict[str, Any] | None) -> None:
+        shown = fields_of(server or {})
+        is_program: dict[str, Any] = {"when": lambda v: v["transport"] == "stdio"}
+        is_address: dict[str, Any] = {"when": lambda v: v["transport"] != "stdio"}
+
+        def field(name: str, label: str, hint: str = "", **more: Any) -> dict:
+            value = shown[name]
+            return {"name": name, "label": label, "value": value, "hint": hint, **more}
+
+        values = await self.shell.forms.ask(
+            say("Edit MCP server") if server else say("Add MCP server"),
+            [
+                field("name", say("Name")),
+                field(
+                    "transport", say("Transport"), control="select", options=TRANSPORTS
+                ),
+                field(
+                    "command", say("Command"), say("the program to run"), **is_program
+                ),
+                field("args", say("Arguments"), **is_program),
+                field("env", say("Variables"), "KEY=value KEY2=value", **is_program),
+                field(
+                    "cwd",
+                    say("Folder"),
+                    say("the working folder if empty"),
+                    **is_program,
+                ),
+                field("url", "URL", **is_address),
+                field("headers", say("Headers"), '"Name: value"', **is_address),
+                field("connect_timeout", say("Timeout (s)")),
             ],
             _check_server,
         )
-        if not values:
-            return
-        new = values["name"].strip()
-        kept = [s for s in servers if s.get("name") not in {new, name}]
-        kept.append(
-            {
-                "name": new,
-                "transport": values["transport"],
-                "command": values["command"].strip(),
-                "url": values["url"].strip(),
-                "connect_timeout": _number(values["connect_timeout"]),
-                "args": server.get("args", []),
-                "env": server.get("env", {}),
-                "headers": server.get("headers", {}),
-            }
+        if values:
+            before = str((server or {}).get("name") or "")
+            await self._keep_servers([server_from(values)], before)
+
+    async def _keep_servers(
+        self, servers: list[dict[str, Any]], instead_of: str = ""
+    ) -> None:
+        """Save them and tell how their first start goes."""
+        save_all(servers, instead_of)
+        names = [one["name"] for one in servers]
+        said = say("MCP servers saved: {names}", names=", ".join(names))
+        self.shell.app.notify(said, "success")
+        self.shell.spawn(self._try_servers(names))
+
+    async def _try_servers(self, names: list[str]) -> None:
+        notify = self.shell.app.notify
+
+        async def one(name: str) -> None:
+            result = await try_server(name)
+            if result["ok"]:
+                count = result["tool_count"]
+                notify(
+                    many(
+                        count,
+                        "{name} works: {n} tool",
+                        "{name} works: {n} tools",
+                        name=name,
+                    ),
+                    "success",
+                )
+            else:
+                notify(said_by_server(result["error"]), "error")
+
+        notify(
+            say(
+                "Starting {names}. A first start may download it.",
+                names=", ".join(names),
+            )
         )
-        save_servers(kept)
-        shell.app.notify(
-            say("MCP server {new} saved · new sessions use it", new=new), "success"
-        )
+        await asyncio.gather(*map(one, names))

@@ -30,6 +30,8 @@ from tests.helpers.fake_grok import FILES, VIDEO, FakeGrok, fake_grok
 pytestmark = [pytest.mark.timeout(60), pytest.mark.real_llm_provider]
 
 SETTINGS = "/api/settings"
+# What xAI takes for a second of its standard video model.
+PER_SECOND = 0.08
 CREATURE = """\
 name: painter
 system_prompt: "You draw what is asked."
@@ -139,6 +141,16 @@ def _turn(ws, message: str) -> str:
                 text += frame["content"]
             case "processing_end" if not frame.get("awaiting_background"):
                 return text
+
+
+def _made(client: TestClient, where: str) -> dict:
+    """The pictures and videos of the session as the Cost section gets them."""
+    session = where.split("/")[1]
+    answer = client.get(
+        f"/api/sessions/{session}/summary", params={"only": "subagents"}
+    )
+    assert answer.status_code == 200, answer.text
+    return answer.json()["totals"]["subagents"]
 
 
 def _refusal(ws, message: str) -> dict:
@@ -265,6 +277,15 @@ def test_chatgpt_from_the_sign_in_to_a_login_that_ends(
         assert (made, first["prompt"]) == ("generations", "a red fish")
         assert (edited, second["prompt"]) == ("edits", "now blue")
         assert "data:image/png;base64," in json.dumps(second)
+        # Both are counted, with what they cost by API; the plan pays them.
+        made = _made(client, where)
+        assert (made["pictures"], made["covered_media"], made["unpriced_media"]) == (
+            2,
+            2,
+            0,
+        )
+        by_tokens = 2 * (100 * 5 + 1000 * 30) / 1_000_000
+        assert made["covered_usd"] == made["cost_usd"] == pytest.approx(by_tokens)
 
         # A search whose login ends after the model asked for it.
         def asks_for_a_search():
@@ -459,11 +480,17 @@ def test_grok_with_the_login_of_its_command_until_that_cannot_renew_it(
         assert client.get(video).content == VIDEO
         assert (FILES, "/video.mp4", "") in [r[:3] for r in grok.requests]
 
+        # The dollars that xAI names, and five seconds by its list.
+        made = _made(client, where)
+        assert (made["pictures"], made["videos"], made["covered_media"]) == (2, 1, 3)
+        assert made["covered_usd"] == pytest.approx(2 * 0.04 + 5 * PER_SECOND)
+
         # What xAI refuses to film is said to the creature.
         grok.video = [{"status": "failed", "error": {"code": "moderated"}}]
         grok.turns = [("video_gen", {"prompt": "no"}), "It was refused."]
         assert _turn(ws, "and this") == "It was refused."
         assert "code=moderated" in json.dumps(grok.chats[-1]["messages"][-1])
+        assert _made(client, where)["videos"] == 1
 
         # The command has no newer login: the one of OpenCode takes over.
         grok.good = {"open"}

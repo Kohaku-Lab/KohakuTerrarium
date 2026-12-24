@@ -114,7 +114,7 @@ class EventDigestMixin:
             yield seq_of[key], event
 
     def iter_events(
-        self, agent: str, start: int, stop: int
+        self, agent: str, start: int, stop: int | None = None
     ) -> Iterator[tuple[int, dict]]:
         """``(seq, event)`` for ``start <= seq < stop`` among committed rows."""
         return self._seq_events(agent, start, stop)

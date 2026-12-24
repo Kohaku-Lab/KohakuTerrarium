@@ -103,16 +103,16 @@ async with Terrarium(drive_registrations=[GenericDriveRegistration()]) as engine
 `goal` 是驱力的一个种类。它的 `spec` 是：
 
 ```python
-{
-    "objective": str,                       # 必填
-    "success_criteria": list[str],
-    "constraints": list[str],
-    "completion_policy": "self_propose" | "user_confirm" | "verifier",
-    "autonomy": "manual" | "continue_when_ready",
+spec = {
+    "objective": "Ship the release",              # 必填
+    "success_criteria": ["CI is green"],
+    "constraints": ["No new dependencies"],
+    "completion_policy": "self_propose",          # 或 "user_confirm"、"verifier"
+    "autonomy": "manual",                         # 或 "continue_when_ready"
     "budgets": {
-        "max_turns": int | None,
-        "max_tool_calls": int | None,
-        "max_walltime_s": int | None,
+        "max_turns": 40,                          # 每一项是数字或 None
+        "max_tool_calls": None,
+        "max_walltime_s": None,
     },
 }
 ```
@@ -153,16 +153,22 @@ async with Terrarium(drive_registrations=[GenericDriveRegistration()]) as engine
 完成都要先**提出**，`/goal complete` 也一样。能不能定案，看 `completion_policy`：
 
 - **`self_propose`**：提出就算完成。生物觉得目标达成时，可以自己结束。
-- **`user_confirm`**：只有你说完成才算。生物提出的不会被接受，要由你输入 `/goal complete`。想自己把关就用这个。
+- **`user_confirm`**：只有你说完成才算。生物提出完成后就停下来等你，网页上会出现这个提议，点**接受**或**退回**；也可以输入 `/goal complete`。退回后驱力会变成受阻，要有人让它继续。想自己把关就用这个。
 - **`verifier`**：提出时一定要附证据，没有就不接受。
 
 KT 不会判断目标是不是真的达成，只检查提出的人能不能提、有没有照规则。暂停中的驱力也可以直接完成，不必先继续。
+
+## 没有进展时会越等越久
+
+用 `continue_when_ready` 时，一轮结束，下一轮就开始。除了驱力的工具什么工具都没用，说的话又少于 1000 个字，这一轮就算没有进展。连续两轮这样之后，KT 会等一分钟才开始下一轮，再来是两分钟、四分钟，最多一小时。网页上看得到什么时候继续。
+
+你发了消息、计时器到了，或你改了、叫醒了这个驱力，它就马上继续。只要有一轮做了事，就不用再等。
 
 <a id="预算会暂停绝不完成"></a>
 
 ## 额度用完是暂停，不是完成
 
-`budgets` 限制 `continue_when_ready` 在停下来问你之前能做多少。用完时：
+`budgets` 限制 `continue_when_ready` 在停下来问你之前能做多少。只算驱力自己开始的那几轮，以及其中的工具调用和秒数。用完时：
 
 - 不再有下一轮，并写明原因，例如 `turn budget exhausted (3/3)`；
 - KT 会请生物**提出暂停或受阻**；

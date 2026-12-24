@@ -109,7 +109,9 @@ async def follow_sessions(
             continue
         members = sessions.get(session_id)
         if members is None:
-            await _drop_ended(service, session_id, meta)
+            # One that its worker is about to bring back stays known.
+            if not record_of(service).is_expected((node, session_id)):
+                await _drop_ended(service, session_id, meta)
         elif _take_members(meta, members):
             changed.setdefault(node, []).append(session_id)
     for node, session_ids in changed.items():

@@ -121,6 +121,15 @@ describe("SymbiontPage", () => {
     expect(wrapper.find('[role="alert"]').text()).toBe("it is gone")
   })
 
+  it("says that what the user wrote was not read, until it was", async () => {
+    Object.assign(row, { waiting: false, deaf_since: NOW, unheard: NOW })
+    await open()
+    expect(by(wrapper, "unheard-note").text()).toContain("claude has not been listening since")
+    Object.assign(row, { waiting: true, deaf_since: null, unheard: null })
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(by(wrapper, "unheard-note").exists()).toBe(false)
+  })
+
   it("shows a question as a card, answers it, and shows it whole when it was chosen elsewhere", async () => {
     const asks = (seq, number, extra) => ({
       seq,

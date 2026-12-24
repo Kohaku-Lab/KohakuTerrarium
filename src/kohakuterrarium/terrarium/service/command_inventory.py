@@ -41,6 +41,7 @@ class RuntimeSkill:
     source: str
     enabled: bool
     invocation_blocked: bool
+    user_invocable: bool = True
     description_i18n: dict[str, str] = field(default_factory=dict)
     type: Literal["skill"] = "skill"
 
@@ -51,6 +52,7 @@ class RuntimeSkill:
             "source": self.source,
             "enabled": self.enabled,
             "invocation_blocked": self.invocation_blocked,
+            "user_invocable": self.user_invocable,
             "description_i18n": dict(self.description_i18n),
         }
 
@@ -129,6 +131,7 @@ def build_command_inventory(agent: Any) -> RuntimeCommandInventory:
             source=skill.origin or "runtime",
             enabled=bool(skill.enabled),
             invocation_blocked=bool(skill.invocation_blocked),
+            user_invocable=bool(getattr(skill, "user_invocable", True)),
             description_i18n=_skill_description_i18n(skill),
         )
         for skill in sorted(skills, key=lambda item: item.name)

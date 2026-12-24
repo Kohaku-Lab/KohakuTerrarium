@@ -33,6 +33,8 @@ class EventKind(str, Enum):
     # A turn began, waits for an answer of the user, goes on or ended. Payload:
     # ``is_processing`` and ``turn`` as in the status of the creature.
     CREATURE_TURN = "creature_turn"
+    # It is shown with another picture. Payload: ``look``, the id of that.
+    CREATURE_LOOK = "creature_look"
     OUTPUT_WIRE_ADDED = "output_wire_added"
     OUTPUT_WIRE_REMOVED = "output_wire_removed"
     PARENT_LINK_CHANGED = "parent_link_changed"

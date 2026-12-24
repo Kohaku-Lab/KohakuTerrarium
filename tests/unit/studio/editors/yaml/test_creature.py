@@ -21,6 +21,34 @@ tools: []
 """
 
 
+@pytest.mark.parametrize(
+    "keys, left",
+    [
+        (["look"], ["look: onyx  # dark\n"]),
+        (["tools"], ["tools:\n  - name: read\n"]),
+        (["text"], ["text: |\n  one\n\n  # two\n"]),
+        (["engine", "model"], ["  model: big\n"]),
+        (["only", "one"], ["only:\n  one: 1\n"]),
+        (["nothing", "here"], []),
+    ],
+)
+def test_a_removed_setting_leaves_the_comments_of_the_others(tmp_path, keys, left):
+    text = (
+        "name: probe\n"
+        "text: |\n  one\n\n  # two\n"
+        "# How it looks\nlook: onyx  # dark\n\n"
+        "# What it can do\ntools:\n  - name: read\n"
+        "# How it thinks\nengine:\n  model: big\n  # Rarely needed\n  effort: low\n"
+        "only:\n  one: 1\n# The end\n"
+    )
+    path = tmp_path / "config.yaml"
+    path.write_text(text, encoding="utf-8")
+    save_creature_merged(path, {}, [keys])
+    for gone in left:
+        text = text.replace(gone, "")
+    assert path.read_text(encoding="utf-8") == text
+
+
 class TestFormerEmbeddingPlace:
     def test_a_file_reads_as_history(self, tmp_path):
         path = tmp_path / "config.yaml"

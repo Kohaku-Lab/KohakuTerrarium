@@ -2,6 +2,7 @@
 
 import asyncio
 import ipaddress
+import socket
 from urllib.parse import urlsplit
 
 _NEAR_NAMES = (".local", ".lan", ".internal", ".home.arpa")
@@ -54,11 +55,34 @@ async def listens(base_url: str) -> bool:
     """Whether something accepts connections at ``base_url``, known in two seconds."""
     url = urlsplit(base_url)
     port = url.port or (443 if url.scheme == "https" else 80)
-    # a name with several addresses is tried at all of them, not one after the other
-    opening = asyncio.open_connection(url.hostname, port, happy_eyeballs_delay=0.1)
     try:
-        _, writer = await asyncio.wait_for(opening, _KNOCK_SECONDS)
+        return await asyncio.wait_for(_answers(url.hostname, port), _KNOCK_SECONDS)
     except (OSError, asyncio.TimeoutError):
+        return False
+
+
+async def _answers(host: str | None, port: int) -> bool:
+    """Whether one of the addresses of ``host`` does; all are tried at once."""
+    loop = asyncio.get_running_loop()
+    found = await loop.getaddrinfo(host, port, type=socket.SOCK_STREAM)
+    knocks = [
+        asyncio.create_task(_knock(address, port))
+        for address in dict.fromkeys(str(sockaddr[0]) for *_, sockaddr in found)
+    ]
+    try:
+        for knock in asyncio.as_completed(knocks):
+            if await knock:
+                return True
+        return False
+    finally:
+        for knock in knocks:
+            knock.cancel()
+
+
+async def _knock(address: str, port: int) -> bool:
+    try:
+        _, writer = await asyncio.open_connection(address, port)
+    except OSError:
         return False
     writer.close()
     return True

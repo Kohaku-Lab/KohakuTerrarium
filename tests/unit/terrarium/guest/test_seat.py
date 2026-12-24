@@ -1,6 +1,7 @@
 """A guest takes a seat like a creature and leaves like a user."""
 
 import asyncio
+import time
 
 import pytest
 
@@ -169,10 +170,15 @@ class TestLeave:
         monkeypatch.setattr(seat_mod, "_LOOKS_EVERY", 0.01)
         monkeypatch.setattr(seat_mod, "LEAVES_AFTER", 0.05)
         guest = await seat(engine, ada)
-        guest.agent.begin_wait()
+        with guest.agent.hearing.listening():
+            await asyncio.sleep(0.15)
+            assert seat_of(engine, "guest_1") is guest
+            await guest.agent.inject_input("still there?", source="web")
+            await until(lambda: guest.agent.presence()["unheard"])
+        # Words of the user that it has not read keep its chat open.
         await asyncio.sleep(0.15)
         assert seat_of(engine, "guest_1") is guest
-        guest.agent.end_wait()
+        guest.agent.has_read(time.time())
         await until(lambda: seat_of(engine, "guest_1") is None)
         assert engine._dismissed_guests == set()
 

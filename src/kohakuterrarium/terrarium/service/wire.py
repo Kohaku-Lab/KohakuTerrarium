@@ -121,6 +121,7 @@ def pack_creature_info(c: CreatureInfo) -> dict[str, Any]:
         "capabilities": dict(c.capabilities),
         "place": c.place,
         "screens": list(c.screens),
+        "pwd": c.pwd,
         **({"prepared": True} if c.prepared else {}),
         **({"guest": dict(c.guest)} if c.guest else {}),
     }
@@ -162,6 +163,7 @@ def unpack_creature_info(d: dict[str, Any]) -> CreatureInfo:
         guest=dict(d["guest"]) if d.get("guest") else None,
         place=d.get("place"),
         screens=tuple(str(one) for one in d.get("screens") or ()),
+        pwd=str(d.get("pwd") or ""),
         prepared=bool(d.get("prepared")),
     )
 

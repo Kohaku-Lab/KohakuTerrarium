@@ -118,6 +118,13 @@ WORDS: dict[str, tuple[str, ...]] = {
         "여기에는 대답할 사람이 없습니다: {question}",
         "Hier ist niemand, der antwortet: {question}",
     ),
+    "Standard input was empty. The creature is asked what is piped in.": (
+        "標準輸入是空的。用管道傳進來的內容，就是要交給生物的事。",
+        "标准输入是空的。用管道传进来的内容，就是要交给生物的事。",
+        "標準入力は空でした。パイプで渡した内容が、クリーチャーへの依頼になります。",
+        "표준 입력이 비어 있었습니다. 파이프로 보낸 내용이 크리처에게 맡길 일입니다.",
+        "Die Standardeingabe war leer. Gefragt wird die Kreatur, was durch die Pipe kommt.",
+    ),
     "Standard input was empty. The creature is asked what is piped in, or --task.": (
         "標準輸入是空的。用管道傳進來的內容，或 --task 的內容，就是要交給生物的事。",
         "标准输入是空的。用管道传进来的内容，或 --task 的内容，就是要交给生物的事。",

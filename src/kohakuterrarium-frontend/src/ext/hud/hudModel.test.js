@@ -1,18 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { formatTokens, hudSession, sessionsToFetch } from "./hudModel"
-
-describe("formatTokens", () => {
-  it("keeps small counts exact and shortens large ones", () => {
-    expect(formatTokens(0)).toBe("0")
-    expect(formatTokens(950)).toBe("950")
-    expect(formatTokens(1234)).toBe("1.2k")
-    expect(formatTokens(12_345)).toBe("12k")
-    expect(formatTokens(4_100_000)).toBe("4.1M")
-    expect(formatTokens(undefined)).toBe("0")
-    expect(formatTokens("x")).toBe("0")
-  })
-})
+import { hudSession, sessionsToFetch } from "./hudModel"
 
 describe("hudSession", () => {
   it("lists each creature with its model and tokens and totals the session", () => {

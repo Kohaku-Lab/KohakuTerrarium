@@ -16,22 +16,20 @@ def extract_usage(usage: Any) -> dict[str, int | float]:
     if not usage:
         return {}
     details = delta_field(usage, "prompt_tokens_details")
-    cached = delta_field(details, "cached_tokens") if details else 0
+    prompt = _tokens(usage, "prompt_tokens")
+    total = _tokens(usage, "total_tokens")
+    # xAI and Gemini count reasoning in the total alone.
+    completion = max(_tokens(usage, "completion_tokens"), total - prompt)
     # Kimi and DeepSeek have names of their own for what was in the cache.
-    cached = cached or next(
-        filter(None, (delta_field(usage, name) for name in _CACHED)), 0
+    cached = _tokens(details, "cached_tokens") or next(
+        filter(None, (_tokens(usage, name) for name in _CACHED)), 0
     )
-    prompt = delta_field(usage, "prompt_tokens") or 0
-    completion = delta_field(usage, "completion_tokens") or 0
     result = {
         "prompt_tokens": prompt,
         "completion_tokens": completion,
-        "total_tokens": delta_field(usage, "total_tokens") or prompt + completion,
+        "total_tokens": total or prompt + completion,
         "cached_tokens": cached,
-        "cache_write_tokens": (
-            delta_field(details, "cache_write_tokens") if details else 0
-        )
-        or 0,
+        "cache_write_tokens": _tokens(details, "cache_write_tokens"),
     }
     completion_details = delta_field(usage, "completion_tokens_details")
     reasoning = delta_field(completion_details, "reasoning_tokens")
@@ -41,6 +39,11 @@ def extract_usage(usage: Any) -> dict[str, int | float]:
     if dollars is not None:
         result["cost_usd"] = dollars
     return result
+
+
+def _tokens(holder: Any, name: str) -> int:
+    count = delta_field(holder, name)
+    return count if type(count) is int and count > 0 else 0
 
 
 def _reported_dollars(usage: Any) -> float | None:

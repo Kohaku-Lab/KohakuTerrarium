@@ -202,6 +202,11 @@ def _output_wiring(key: str, value: Any) -> Mistakes:
             yield f"`{key}[{i}]`: {exc}"
 
 
+def _look(key: str, value: Any) -> Mistakes:
+    if not isinstance(value, str):
+        yield wrong_kind(key, value, A_NAME, f"{key}: jade")
+
+
 Rule = Callable[[str, Any], Mistakes]
 
 
@@ -214,6 +219,7 @@ def _if_set(rule: Rule) -> Rule:
 _RULES: dict[str, Rule] = {
     "base_config": _if_set(_base),
     "system_prompt_file": _if_set(_file),
+    "look": _if_set(_look),
     "controller": _controller,
     **dict.fromkeys(MODEL_KEYS, model_mistakes),
     "compact": compact_mistakes,

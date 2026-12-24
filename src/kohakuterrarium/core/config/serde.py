@@ -10,6 +10,9 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.core.config.history import move_former_embedding
+from kohakuterrarium.core.config.merge import (
+    _merge_identity_list as merge_identity_list,
+)
 from kohakuterrarium.core.config.types import (
     AgentConfig,
     InputConfig,
@@ -20,6 +23,7 @@ from kohakuterrarium.core.config.types import (
     ToolConfigItem,
     TriggerConfig,
 )
+from kohakuterrarium.core.mcp_registry import load_global_mcp_servers
 from kohakuterrarium.core.output_wiring import OutputWiringEntry
 
 _NESTED_LIST_FIELDS: dict[str, type] = {
@@ -53,12 +57,21 @@ _UNSTATED_KNOBS = {"temperature": 0.7, "reasoning_effort": "medium"}
 
 
 def pack_agent_config(c: AgentConfig) -> dict[str, Any]:
-    """Convert an agent configuration to wire-safe primitives."""
+    """Convert an agent configuration to wire-safe primitives.
+
+    The MCP servers for every creature are left out: they may hold keys, and wherever
+    the config is unpacked, those of that machine are taken as they are then.
+    """
     packed = stringify_paths(asdict(c))
     packed["subagents"] = [
         {k: v for k, v in item.items() if v is not None} for item in packed["subagents"]
     ]
     packed[_STATED_ONLY] = packed[_KNOBS_STATED_ONLY] = True
+    if packed["mcp_registry"] is not None:
+        shared, packed["mcp_registry"] = packed["mcp_registry"], []
+        packed["mcp_servers"] = [
+            one for one in packed["mcp_servers"] if one not in shared
+        ]
     return packed
 
 
@@ -80,6 +93,12 @@ def unpack_agent_config(d: dict[str, Any]) -> AgentConfig:
         if isinstance(payload.get(block), dict):
             payload[block] = dict(payload[block])
     move_former_embedding(payload)
+    # Earlier versions packed the shared servers too, and not which these were.
+    if payload.get("mcp_registry", []) is not None:
+        shared = load_global_mcp_servers()
+        payload["mcp_registry"] = shared
+        own = payload.get("mcp_servers") or []
+        payload["mcp_servers"] = merge_identity_list(shared, own, "name")
     if not d.get(_KNOBS_STATED_ONLY):
         for knob, unstated in _UNSTATED_KNOBS.items():
             if payload.get(knob) == unstated:

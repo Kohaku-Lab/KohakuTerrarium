@@ -36,6 +36,7 @@ from kohakuterrarium.llm.recovery.request_budget import (
     fit_request,
 )
 from kohakuterrarium.llm.scripted_model import refuse_real_provider
+from kohakuterrarium.llm.stream.closing import closed_after
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -195,6 +196,7 @@ class OverflowRecoveryState:
 _FORK_FRESH_STATE: dict[str, Callable[[], Any]] = {
     "_last_tool_calls": list,
     "_last_usage": dict,
+    "lost_usage": tuple,
     "_answer_cut": bool,
     "_last_assistant_parts": list,
     "_last_assistant_extra_fields": dict,
@@ -226,6 +228,9 @@ class BaseLLMProvider:
     # A fork uses its origin's SDK client; closing the fork leaves it open.
     _borrowed_client: bool = False
 
+    # What the last answer used, and what requests without one used, until it is counted.
+    _last_usage: dict[str, Any] = {}
+    lost_usage: tuple[dict[str, Any], ...] = ()
     # The context size that a refusal for length named; 0 until one did.
     told_window: int = 0
 
@@ -515,7 +520,13 @@ class BaseLLMProvider:
     @property
     def last_usage(self) -> dict[str, int]:
         """Return provider-specific token usage from the last completion."""
-        return getattr(self, "_last_usage", {})
+        return self._last_usage
+
+    def _begin_usage(self) -> None:
+        """A request begins or was given up: what the one before it used is lost."""
+        if self._last_usage:
+            self.lost_usage = (*self.lost_usage, self._last_usage)
+        self._last_usage = {}
 
     @property
     def answer_was_cut(self) -> bool:
@@ -594,8 +605,33 @@ class BaseLLMProvider:
     ) -> AsyncIterator[str]:
         """Normalize messages and delegate streaming or completion to the provider."""
         self._last_tool_calls = []
-        normalized = self._normalize_messages(messages)
+        self._last_usage = {}
+        answered = False
+        try:
+            asked = self._chat_chunks(
+                self._normalize_messages(messages),
+                stream,
+                tools,
+                provider_native_tools,
+                kwargs,
+            )
+            async with closed_after(asked):
+                async for chunk in asked:
+                    yield chunk
+            answered = True
+        finally:
+            if not answered:
+                self._begin_usage()
 
+    async def _chat_chunks(
+        self,
+        normalized: list[dict[str, Any]],
+        stream: bool,
+        tools: list[ToolSchema] | None,
+        provider_native_tools: list[Any] | None,
+        kwargs: dict[str, Any],
+    ) -> AsyncIterator[str]:
+        """Yield the answer, asked again where the endpoint refuses added tools."""
         if not stream:
             yield (await self._complete(normalized, kwargs)).content
             return
@@ -624,7 +660,15 @@ class BaseLLMProvider:
         **kwargs: Any,
     ) -> ChatResponse:
         """Default complete implementation."""
-        return await self._complete(self._normalize_messages(messages), kwargs)
+        self._last_usage = {}
+        answered = False
+        try:
+            answer = await self._complete(self._normalize_messages(messages), kwargs)
+            answered = True
+        finally:
+            if not answered:
+                self._begin_usage()
+        return answer
 
     async def _complete(
         self, messages: list[dict[str, Any]], kwargs: dict[str, Any]
