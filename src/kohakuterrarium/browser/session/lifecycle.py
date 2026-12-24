@@ -34,6 +34,7 @@ from kohakuterrarium.browser.protocol import (
 )
 from kohakuterrarium.browser.proxy import EgressRecord, FilteringProxy
 from kohakuterrarium.browser.refs import RefBook
+from kohakuterrarium.browser.session.live import USED
 from kohakuterrarium.browser.session.sink import LaunchSink
 from kohakuterrarium.browser.session.types import (
     CALL_MARGIN_S,
@@ -53,6 +54,8 @@ from kohakuterrarium.browser.session.types import (
 )
 from kohakuterrarium.browser.tabs import Tab, TabRegistry
 from kohakuterrarium.browser.tasks import discard
+from kohakuterrarium.screen.control import Control
+from kohakuterrarium.screen.steps import Steps
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -69,6 +72,10 @@ class SessionLifecycleMixin:
 
     options: BrowserOptions
     close_timeout: float
+    # owned by SessionLiveMixin
+    control: Control
+    steps: Steps
+    doing: bool
     # owned by SessionObserveMixin
     _last: dict[str, Observation]
     _blocked: list[EgressRecord]
@@ -94,6 +101,7 @@ class SessionLifecycleMixin:
         self._stack: Stack | None = None
         self._stale: list[Stack] = []
         self._lost: str | None = None
+        self._launch_notices: list[str] = []
         self._launch_task: asyncio.Task | None = None
         self._idle_task: asyncio.Task | None = None
         self._close_task: asyncio.Task | None = None
@@ -188,15 +196,25 @@ class SessionLifecycleMixin:
 
     @asynccontextmanager
     async def _operation(
-        self, *, launch: bool = True, quiet: bool = False
+        self, *, launch: bool = True, quiet: bool = False, steps: bool = False
     ) -> AsyncIterator[Op]:
-        """Hold the lock for one operation, launching first unless ``launch`` is false."""
+        """Hold the lock for one operation, launching first unless ``launch`` is false.
+
+        One of the creature waits for the user to be done; while it does ``steps``,
+        the user takes over first.
+        """
         self._require_open()
         op = Op(downloads_mark=self._downloads.started, quiet=quiet)
         async with self._lock:
             self._require_open()
             self._cancel_idle()
             try:
+                if not quiet:
+                    await self.control.free()
+                    self._require_open()
+                    self.doing = steps
+                    if self.control.was_used():
+                        op.notes.append(USED)
                 if launch:
                     await self._ensure_ready(op)
                 op.stack = self._stack
@@ -210,6 +228,9 @@ class SessionLifecycleMixin:
                     await self._drop_if_unresponsive(op)
                 raise self._operation_error(exc, op) from None
             finally:
+                if not quiet:
+                    self.doing = False
+                    self.steps.end()
                 self._schedule_idle()
 
     async def _drop_if_unresponsive(self, op: Op) -> None:
@@ -277,11 +298,16 @@ class SessionLifecycleMixin:
     def _note_lost(self, op: Op) -> None:
         """Tell ``op`` once that the previous browser's state was lost."""
         if self._lost and not op.quiet:
+            keeps = getattr(self._driver, "keeps_logins", False)
+            gone = "refs and page state" if keeps else "refs, logins and page state"
             op.notes.append(
                 f"Browser state was lost ({self._lost}); a fresh browser was started, so "
-                "earlier tabs, refs, logins and page state are gone."
+                f"earlier tabs, {gone} are gone."
             )
             self._lost = None
+        if not op.quiet:
+            op.notes.extend(self._launch_notices)
+            self._launch_notices.clear()
 
     async def _launch(self, generation: int) -> Stack:
         claim = None
@@ -421,6 +447,8 @@ class SessionLifecycleMixin:
 
     async def _idle_close(self, delay: float) -> None:
         await asyncio.sleep(delay)
+        while self.live_in_use():
+            await asyncio.sleep(delay)
         async with self._lock:
             if self._state != READY or self._idle_task is not asyncio.current_task():
                 return

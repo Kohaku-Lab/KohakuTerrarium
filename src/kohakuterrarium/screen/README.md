@@ -1,0 +1,41 @@
+# screen
+
+The screen a creature works at, shown to the user live and shared with them. A
+desktop (`computer/`) and a browser (`browser/`) are both a `Source`; the panel, the
+taking over and the wire format are the same for them. The package imports only
+`errors` and `utils`.
+
+| Module | What it holds |
+|--------|---------------|
+| `source.py` | `Source`, the screen of one creature, and `View`, one panel's connection to it |
+| `control.py` | `Control`: the creature or the user has mouse and keyboard |
+| `steps.py` | `Steps`: the step that runs and the last three, without what is typed |
+| `panel.py` | `Panel`: one open panel, with pictures, state and the user's input |
+| `errors.py` | an input that was left out, and one of which nobody knows |
+
+## Pictures
+
+Pictures are taken when the screen says that something changed, not by the clock.
+The panel says how large it shows the screen (`view`) and when a picture was shown
+(`shown`); at most two are on the way, so a slow line gets fewer pictures and never
+old ones. While something moves they are of quality 55, and once it rests a sharp one
+follows. Without a panel nothing is taken.
+
+A Linux desktop hears of changes from XDamage, a browser from Chromium's screencast.
+Chromium drops a change for good while two pictures are not acknowledged. After it may
+have, `browser/live/playwright.py` starts the screencast anew: the first picture of a
+screencast is the page as it is then.
+
+## Who has it
+
+- Nobody works there: the user's click or key simply works, and five seconds after the
+  last one the creature may go on.
+- The creature is in the middle of a list of steps (`doing`): the user takes over
+  first, which ends the list before its next step.
+- The next result tells the creature that the user worked there.
+
+## Beside the picture
+
+`Source.about()` is what a picture cannot show. A browser gives its tabs, a dialog of
+the page, that the field with the keyboard takes a password, and the choices of an
+opened list, which Chromium draws outside the page.

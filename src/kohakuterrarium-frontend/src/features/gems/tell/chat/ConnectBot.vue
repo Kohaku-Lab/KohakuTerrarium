@@ -1,8 +1,6 @@
 <template>
   <form class="kt-v2-card p-3 flex flex-col gap-3" data-test="gem-chat-connect" @submit.prevent="send">
-    <div v-if="apps.length > 1" class="flex flex-wrap gap-1.5" role="radiogroup" :aria-label="t('gems.chat.title')">
-      <button v-for="one in apps" :key="one.name" type="button" role="radio" :aria-checked="one.name === app.name" class="kt-v2-b h-8 px-3 rounded-full border kt-text-body" :class="one.name === app.name ? '!border-iolite text-iolite bg-iolite/6' : 'kt-v2-edge text-warm-700 dark:text-warm-200'" :data-test="`gem-chat-app-${one.name}`" @click="name = one.name">{{ one.title }}</button>
-    </div>
+    <Segments v-if="apps.length > 1" :model-value="app.name" :options="apps.map((one) => ({ id: one.name, label: one.title }))" :label="t('gems.chat.title')" test-id="gem-chat-app" @update:model-value="name = $event" />
     <ol class="m-0 pl-5 flex flex-col gap-1 kt-text-body text-warm-700 dark:text-warm-200">
       <li v-for="(step, i) in steps" :key="i"><MarkedText :text="step" /></li>
     </ol>
@@ -16,6 +14,7 @@
 <script setup>
 import { computed, ref } from "vue"
 
+import Segments from "@/design/choice/Segments.vue"
 import MarkedText from "@/features/gems/tell/chat/MarkedText.vue"
 import { useI18n } from "@/platform/i18n/i18n"
 import { useLocaleStore } from "@/platform/i18n/locale"

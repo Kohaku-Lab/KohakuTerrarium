@@ -1,7 +1,10 @@
 <template>
   <TouchPage :title="t('touch.drive.new')" test-id="drive-new-page" @back="$emit('back')">
     <form class="pb-[max(1.5rem,env(safe-area-inset-bottom))]" @submit.prevent="create">
-      <ChipRow v-if="kinds.length > 1" :title="words.t('field.kind')" :chips="kindChips" :picked="form.kind" test-id="drive-kind" @pick="(chip) => (form.kind = chip.key)" />
+      <template v-if="kinds.length > 1">
+        <span :class="LABEL">{{ words.t("field.kind") }}</span>
+        <Segments v-model="form.kind" class="mx-4" :options="kinds.map((kind) => ({ id: kind, label: kind }))" :label="words.t('field.kind')" test-id="drive-kind" />
+      </template>
       <label :class="LABEL" :for="`${uid}-what`">{{ words.t(isGoal ? "edit.objective" : "field.title") }}</label>
       <textarea :id="`${uid}-what`" ref="whatEl" v-model="form.what" rows="3" :class="FIELD" :placeholder="words.t(isGoal ? 'edit.objectiveHint' : 'edit.titleHint')" data-test="drive-what" />
       <ChipRow :title="t('touch.new.who')" :chips="who" :picked="form.creatureId" :empty="words.t('edit.noCreatures')" test-id="drive-who" @pick="(chip) => (form.creatureId = chip.key)" />
@@ -41,6 +44,7 @@
 <script setup>
 import { computed, nextTick, onMounted, reactive, ref, useId } from "vue"
 
+import Segments from "@/design/choice/Segments.vue"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { useSessionDrives } from "@/features/session/model/useSessionDrives"
 import { focusedCreature } from "@/features/session/model/widgets/widgetData"
@@ -76,7 +80,6 @@ const first = creatures.value.find((c) => c.name === focused) || creatures.value
 const form = reactive({ kind: kinds.value[0], what: "", creatureId: first?.creature_id || NOBODY, goesOn: false, confirm: false, criteria: "", constraints: "", maxTurns: "", spec: "{}" })
 
 const isGoal = computed(() => form.kind === "goal")
-const kindChips = computed(() => kinds.value.map((kind) => ({ key: kind, label: kind, icon: kind === "goal" ? "i-carbon-flag" : "i-carbon-task" })))
 const who = computed(() => [...creatures.value.map((c) => ({ key: c.creature_id, label: c.name, icon: "i-carbon-bot" })), ...(isGoal.value ? [] : [{ key: NOBODY, label: t("touch.drive.nobody"), icon: "i-carbon-unlink" }])])
 const badSpec = computed(() => !isGoal.value && !readSpec(form.spec))
 const request = computed(() => driveRequest(form))

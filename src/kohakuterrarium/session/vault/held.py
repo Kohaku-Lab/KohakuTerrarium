@@ -112,6 +112,12 @@ class HeldWrites:
             self._closed = True
             self._disarm()
 
+    def end(self) -> None:
+        """Close for good, before the tables are released."""
+        self.close()
+        # The frames of the error hold the connection of its table.
+        self.failure = None
+
     def _arm(self) -> None:
         if self._closed or self._timer is not None:
             return

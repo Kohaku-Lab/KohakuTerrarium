@@ -4,8 +4,8 @@
       <ActingFigure v-if="look" :look="played" situation="busy" :size="150" />
       <span v-else class="i-carbon-image text-3xl text-warm-500 self-center" />
     </div>
-    <div v-if="look" class="flex items-center gap-1.5 flex-wrap" role="radiogroup" :aria-label="t('gems.look.preview')">
-      <button v-for="act in acts" :key="act" type="button" role="radio" :aria-checked="act === shown" class="kt-tap-around h-7 px-2.5 rounded-full kt-text-caption" :class="act === shown ? 'bg-iolite/16 text-iolite dark:text-iolite-light font-medium' : 'text-warm-700 dark:text-warm-300 hover:bg-warm-300/50 dark:hover:bg-warm-700/50'" :data-test="`look-act-${act}`" @click="wanted = act">{{ t(`gems.look.part.${act}`) }}</button>
+    <div v-if="look" class="flex items-center gap-1.5 flex-wrap">
+      <Segments :model-value="shown" :options="acts.map((act) => ({ id: act, label: t(`gems.look.part.${act}`) }))" :label="t('gems.look.preview')" test-id="look-act" @update:model-value="wanted = $event" />
       <span class="ml-auto flex items-center gap-1.5">
         <span v-for="size in [32, 20]" :key="size" class="rounded-full overflow-hidden shrink-0" :style="{ width: `${size}px`, height: `${size}px`, backgroundColor: look.color }"><img :src="look.files.face || undefined" alt="" class="block w-full h-full" /></span>
       </span>
@@ -16,6 +16,7 @@
 <script setup>
 import { computed, ref } from "vue"
 
+import Segments from "@/design/choice/Segments.vue"
 import ActingFigure from "@/features/looks/figure/ActingFigure.vue"
 import { useI18n } from "@/platform/i18n/i18n"
 import "@/platform/i18n/gemsTexts"

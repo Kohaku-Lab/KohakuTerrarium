@@ -15,6 +15,20 @@ export default {
   "settings.modules.groupByOrigin": "Group by origin",
   "settings.modules.originHint":
     "Tools marked builtin run on this machine. When another source replaces a tool of the same name, the list shows the active one.",
+  "settings.modules.standing.browser.shared":
+    "Works in the shared browser, with the logins from the settings.",
+  "settings.modules.standing.browser.limited":
+    "Uses an empty browser of its own, because its network is limited. The logins from the settings do not count in it.",
+  "settings.modules.standing.browser.own":
+    "Uses a browser of its own, as its options say. The logins from the settings do not count in it.",
+  "settings.modules.standing.browser.apart":
+    "Uses an empty browser of its own, because its account may not use the programs of the computer.",
+  "settings.modules.standing.browser.closed": "The browser is not turned on.",
+  "settings.modules.standing.browser.missing": "The browser is turned on, but there is none yet.",
+  "settings.modules.standing.computer.closed": "No computer to work at is turned on.",
+  "settings.modules.standing.on":
+    "This creature runs on {machine}, so the switch for that machine counts.",
+  "settings.modules.standing.open": "Open settings",
   "settings.modules.off": "off",
   "settings.modules.toggleWarning": "{name} is off. {warning}",
   "settings.modules.toggleMissing": "{name} is no longer on this creature. The list was refreshed.",

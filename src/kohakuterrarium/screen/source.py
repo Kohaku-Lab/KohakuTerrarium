@@ -1,0 +1,69 @@
+"""What a screen must offer so that a panel can show it and let the user work on it."""
+
+from typing import Any, Protocol
+
+from kohakuterrarium.screen.control import Control
+from kohakuterrarium.screen.steps import Steps
+
+# For a still picture, and for one of many while something moves.
+STILL_QUALITY, MOVING_QUALITY = 85, 55
+
+
+class View(Protocol):
+    """A connection of one panel to a screen that runs."""
+
+    @property
+    def size(self) -> tuple[int, int]: ...
+
+    @property
+    def away(self) -> bool:
+        """Whether the connection is gone for now and being made again."""
+
+    async def view(
+        self,
+        *,
+        fresh: bool = False,
+        fit: tuple[int, int] | None = None,
+        quality: int = STILL_QUALITY,
+        wait: float = 0.0,
+    ) -> bytes | None:
+        """A JPEG no larger than ``fit``, or ``None`` when nothing changed within ``wait``.
+
+        ``fresh`` gives one in any case.
+        """
+
+    async def perform(self, step: dict[str, Any]) -> Any: ...
+
+    async def let_go(self) -> None:
+        """Release what is held down."""
+
+    async def close(self) -> None: ...
+
+
+class Source(Protocol):
+    """The screen of one creature, whether it runs now or not."""
+
+    where: str
+    control: Control
+    steps: Steps
+    # whether the creature is in the middle of a list of steps
+    doing: bool
+
+    @property
+    def running(self) -> bool: ...
+
+    @property
+    def over(self) -> bool:
+        """Whether this screen never runs again, as another took its place."""
+
+    @property
+    def size(self) -> tuple[int, int] | None: ...
+
+    def about(self) -> dict[str, Any]:
+        """What the panel shows beside the picture."""
+
+    def checked(self, step: Any, size: tuple[int, int]) -> list[dict[str, Any]]:
+        """An input of the user as steps of this screen; raises for one it does not know."""
+
+    async def viewer(self) -> View:
+        """A connection for a panel; starts the screen if needed."""

@@ -7,6 +7,7 @@ import { reduceModelRecovery } from "./recovery"
 import { inlineUiActions } from "./inlineUi"
 import { widgetStateActions } from "./widgetStates"
 import { chatNameActions } from "./names"
+import { releaseRoster, syncRoster } from "./roster"
 import { awayActions } from "./away"
 import { secondTabActions } from "./secondTab"
 import { shownTabActions } from "./shownTabs"
@@ -2555,6 +2556,8 @@ const _chatStoreOptions = {
      * @type {Object<string, {history_edit?: boolean} | null>}
      */
     capabilitiesByTab: {},
+    creatureIdsByTab: {},
+    _socketTab: null,
     /** Real creature name behind the ``root`` tab alias (recipe
      *  terrariums), so source-keyed WS events also refresh the
      *  ``root`` entry. @type {string | null} */
@@ -2924,22 +2927,15 @@ const _chatStoreOptions = {
       const willReInit = !this._ws || this._instanceId !== instance.id || typeChanged || hostChanged
       const preservedActiveTab = willReInit && !hostChanged ? this.activeTab : null
       if (this._instanceId === instance.id && this._ws && !typeChanged && !hostChanged) {
-        // Already inited; just switch the active tab if a hint was
-        // passed (used by the graph editor's "open chat" on inner
-        // creatures so the right sub-tab pops up without a reload).
+        syncRoster(this, instance)
         if (initialTab && initialTab !== this.activeTab) {
           this.openTab(initialTab)
         }
-        this._adoptCreatureUsage(instance)
-        this._noteAway(instance)
-        // Same instance, WS already up. Nothing to do — the live WS
-        // is already streaming any new events into ``messagesByTab``,
-        // so re-fetching ``/history`` here would be wasted work and
-        // (worse) would cause AttachTab's 5 s ``loadInstance`` poll
-        // to rebuild the message list every five seconds, tearing
-        // down + re-mounting every panel watching it.
+        // Same instance, WS already up: live WS frames stream new events, so
+        // only tabs that just changed owner reload history inside syncRoster.
         return
       }
+      if (this._instanceId !== instance.id || hostChanged) releaseRoster(this)
       if (this._instanceId !== instance.id) this._forgetSentInputs()
       this._cleanup()
       this.awaitsFirstConnection = true
@@ -3013,28 +3009,7 @@ const _chatStoreOptions = {
       // name so source-keyed WS events refresh both.
       this.modelByTab = {}
       this.capabilitiesByTab = {}
-      this._rootSourceName = null
-      for (const c of instance.creatures || []) {
-        if (!c?.name) continue
-        const info = {
-          model: c.model || "",
-          llmName: c.llm_name || c.model || "",
-          configName: c.config_name || "",
-          configRef: c.config_ref || "",
-          maxContext: c.max_context || 0,
-          contextWindow: c.context_window || null,
-          compactThreshold: c.compact_threshold || 0,
-          contextLimit: c.context_limit || 0,
-        }
-        this.modelByTab[c.name] = info
-        this.capabilitiesByTab[c.name] = c.capabilities || null
-        if (c.is_root && instance.has_root) {
-          this._rootSourceName = c.name
-          this.modelByTab["root"] = { ...info }
-          this.capabilitiesByTab["root"] = c.capabilities || null
-        }
-      }
-      this._adoptCreatureUsage(instance)
+      syncRoster(this, instance, true)
       this.takeKeptMessages()
 
       // Reset status store too. Actions run detached from any Vue
@@ -3376,7 +3351,13 @@ const _chatStoreOptions = {
     },
 
     async ensureVisibleHistory(tab) {
-      if (!tab || !this.tabs.includes(tab) || !this._instanceGraphId || !this._instanceId)
+      if (
+        !tab ||
+        this.tabsLeft.includes(tab) ||
+        !this.tabs.includes(tab) ||
+        !this._instanceGraphId ||
+        !this._instanceId
+      )
         return false
       if (this.wsStatus !== "open" || !this._historyLoaded) return false
       const controller = _historyPageMap(this).get(tab)
@@ -3430,7 +3411,11 @@ const _chatStoreOptions = {
       // Bind the WS to whichever tab was added first — the backend
       // routes per-message ``target`` so any sub-tab can drive its
       // own creature over this connection.
-      const target = this.tabs[0] || "root"
+      const target =
+        this.tabs.find((tab) => !tab.startsWith("ch:") && !this.tabsLeft.includes(tab)) ||
+        Object.keys(this.creatureIdsByTab).find((tab) => !this.tabsLeft.includes(tab)) ||
+        "root"
+      this._socketTab = target
       this._openWs({
         generation,
         path: `/ws/sessions/${terrariumId}/creatures/${target}/chat`,
@@ -3445,12 +3430,12 @@ const _chatStoreOptions = {
           const loads = []
           const seen = new Set()
           const enqueue = (tab) => {
-            if (!tab || seen.has(tab)) return
+            if (!tab || seen.has(tab) || this.tabsLeft.includes(tab)) return
             seen.add(tab)
             loads.push(this._loadHistory(tab, generation))
           }
           if (this.activeTab) enqueue(this.activeTab)
-          if (this.tabs[0]) enqueue(this.tabs[0])
+          enqueue(target)
           for (const tab of this.tabs) {
             if (allTabs || tab.startsWith("ch:")) enqueue(tab)
           }
@@ -7280,6 +7265,7 @@ const _chatStoreOptions = {
      * new live instance afterwards.
      */
     unbindFromInstance() {
+      releaseRoster(this)
       this._forgetSentInputs()
       this._cleanup()
       this._instanceGeneration++
@@ -7288,6 +7274,7 @@ const _chatStoreOptions = {
       this._instanceRuntimeScope = null
       this._instanceGraphId = null
       this._instanceType = null
+      this._socketTab = null
       this.tabs = []
       this.messagesByTab = {}
       this.inlineUiStateByTab = {}
@@ -7867,6 +7854,7 @@ function _factoryFor(scope) {
       registerScopeDisposer(scope, (pinia) => {
         try {
           removeAttentionScope(scope)
+          releaseRoster(useFn(pinia), pinia)
           useFn(pinia)._forgetSentInputs()
           useFn(pinia)._cleanup?.()
           disposeScopeStore(useFn(pinia), pinia)

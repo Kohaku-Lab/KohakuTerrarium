@@ -1,0 +1,49 @@
+"""What is said of a damaged session file, in the languages of the user.
+
+An English sentence is its own key; its translations are in the order zh-TW, zh-CN, ja,
+ko, de. The page has the same in ``platform/i18n/locales/historyList.js``.
+"""
+
+UNREADABLE = "unreadable"
+REPAIRABLE = "repairable"
+
+# By the kind of damage: a whole sentence, and what stands in a row beside the name.
+SENTENCES = {
+    UNREADABLE: "The file {name} is damaged and cannot be opened",
+    REPAIRABLE: "The file {name} is damaged; resuming the session recovers what can still be read",
+}
+ROWS = {
+    UNREADABLE: "the file is damaged and cannot be opened",
+    REPAIRABLE: "the file is damaged; resuming recovers what can still be read",
+}
+
+WORDS: dict[str, tuple[str, ...]] = {
+    SENTENCES[UNREADABLE]: (
+        "檔案 {name} 已損壞，無法開啟",
+        "文件 {name} 已损坏，无法打开",
+        "ファイル {name} は壊れていて開けません",
+        "파일 {name}이(가) 손상되어 열 수 없습니다",
+        "Die Datei {name} ist beschädigt und lässt sich nicht öffnen",
+    ),
+    SENTENCES[REPAIRABLE]: (
+        "檔案 {name} 已損壞；恢復這個工作階段時會救回還能讀到的內容",
+        "文件 {name} 已损坏；恢复这个会话时会救回还能读到的内容",
+        "ファイル {name} は壊れています。セッションを再開すると、まだ読める内容が復元されます",
+        "파일 {name}이(가) 손상되었습니다. 세션을 재개하면 아직 읽을 수 있는 내용을 복구합니다",
+        "Die Datei {name} ist beschädigt; beim Fortsetzen der Sitzung wird gerettet, was noch lesbar ist",
+    ),
+    ROWS[UNREADABLE]: (
+        "檔案已損壞，無法開啟",
+        "文件已损坏，无法打开",
+        "ファイルが壊れていて開けません",
+        "파일이 손상되어 열 수 없습니다",
+        "die Datei ist beschädigt und lässt sich nicht öffnen",
+    ),
+    ROWS[REPAIRABLE]: (
+        "檔案已損壞；恢復時會救回還能讀到的內容",
+        "文件已损坏；恢复时会救回还能读到的内容",
+        "ファイルが壊れています。再開すると、まだ読める内容が復元されます",
+        "파일이 손상되었습니다. 재개하면 아직 읽을 수 있는 내용을 복구합니다",
+        "die Datei ist beschädigt; beim Fortsetzen wird gerettet, was noch lesbar ist",
+    ),
+}

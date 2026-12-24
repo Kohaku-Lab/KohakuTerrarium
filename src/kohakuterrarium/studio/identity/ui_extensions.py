@@ -12,7 +12,7 @@ import time
 from pathlib import Path
 
 from kohakuterrarium.utils.config_dir import config_dir
-from kohakuterrarium.utils.file.atomic import write_atomic
+from kohakuterrarium.utils.file.atomic import read_json_to_change, write_atomic
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -35,14 +35,7 @@ def invalidate_choices() -> None:
 
 
 def _read(path: Path) -> dict[str, bool]:
-    try:
-        with open(path, encoding="utf-8") as f:
-            data = json.load(f)
-    except FileNotFoundError:
-        return {}
-    except (OSError, ValueError) as e:
-        logger.warning("Unreadable UI extension choices", path=str(path), error=str(e))
-        return {}
+    data = read_json_to_change(path)
     if not isinstance(data, dict):
         return {}
     return {str(k): v for k, v in data.items() if isinstance(v, bool)}
@@ -60,7 +53,11 @@ def load_choices() -> dict[str, bool]:
             and now - at < CHOICES_WINDOW_SECONDS
         ):
             return dict(_cache["choices"])
-    choices = _read(path)
+    try:
+        choices = _read(path)
+    except OSError as e:
+        logger.warning("Unreadable UI extension choices", path=str(path), error=str(e))
+        choices = {}
     with _lock:
         _cache.update(path=path, at=now, choices=choices)
     return dict(choices)

@@ -1824,8 +1824,8 @@ export default {
       : `${n} Sitzungen werden nach dem Neustart wiederhergestellt…`,
   "lab.restore.failed": ({ n }) =>
     n === 1
-      ? "1 Sitzung konnte nach dem Neustart nicht wiederhergestellt werden"
-      : `${n} Sitzungen konnten nach dem Neustart nicht wiederhergestellt werden`,
+      ? "1 Sitzung konnte nicht wiederhergestellt werden"
+      : `${n} Sitzungen konnten nicht wiederhergestellt werden`,
   "lab.restore.killed": ({ n }) =>
     n === 1
       ? "1 Hintergrundjob wurde durch den Neustart beendet; die Kreatur weiß Bescheid"

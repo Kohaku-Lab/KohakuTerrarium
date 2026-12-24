@@ -65,7 +65,7 @@ Flags:
 | `--add` | path or package ref | (none) | Add one more creature to the same graph, privileged like any creature the user adds. Repeatable. |
 | `--channel` | str | (none) | Create a shared channel that every creature in the graph listens to and can send to. Repeatable. |
 | `--task` | str | (none) | Run one creature on this input and exit when its work is done. See below. |
-| `--task-file` | path | (none) | Like `--task`, reading the input from a file (`-` = stdin). |
+| `--task-file` | path | (none) | Like `--task`, reading the input from a file (`-` = stdin). UTF-8, else the encoding of the system. |
 | `--task-foreground` | flag | (none) | With `--task`: run every tool and sub-agent call in the foreground; the model is not offered background execution. Same as `background_jobs: false` in the creature config. |
 | `--task-timeout` | seconds | (none) | Give up on the task after this long, background jobs and their follow-up turns included. A question nobody can answer counts too. |
 | `--task-background-wait` | seconds | (none) | Give up when only background jobs have been running for this long. `0` exits after the first turn. |
@@ -657,7 +657,7 @@ kt config drive {show | registrations | set <field> <value> | apply}
 Authenticate with a provider.
 
 ```
-kt login <provider> [--device-auth] [--home-dir PATH]
+kt login [<provider>] [--device-auth] [--home-dir PATH]
 ```
 
 - For `codex` backend with no `base_url`: signs in with ChatGPT in the

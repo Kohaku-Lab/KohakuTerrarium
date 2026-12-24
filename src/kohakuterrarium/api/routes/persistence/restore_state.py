@@ -1,19 +1,26 @@
 """The boot restore's state: what came back, what failed, Retry and Dismiss.
 
 ``GET /api/sessions/restore-state`` lists the live-session rows with their
-last outcome; ``POST .../retry`` resumes one failed row now;
-``POST .../dismiss`` drops a row so it is not restored again.
+last outcome, and the sessions of workers that did not come back; ``POST .../retry``
+resumes one failed row now; ``POST .../dismiss`` drops a row so it is not restored again.
 """
 
 from functools import partial
+from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 
 from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
 from kohakuterrarium.api.boot_restore import folder_refusal, service_resolver
+from kohakuterrarium.api.deps import get_present_service
 from kohakuterrarium.api.restore_setting import auto_resume_enabled
 from kohakuterrarium.api.routes.persistence.coming_rows import is_back, is_restoring
+from kohakuterrarium.api.routes.persistence.resume.absent import (
+    leave_to_user,
+    missed_sessions,
+    try_now,
+)
 from kohakuterrarium.api.routes.persistence.resume.coordinator import (
     detachable,
     resume_coordinator,
@@ -21,6 +28,8 @@ from kohakuterrarium.api.routes.persistence.resume.coordinator import (
 from kohakuterrarium.studio.node.sessions.here import ask_here, directory_of
 from kohakuterrarium.studio.sessions.live import live_sessions, path_key
 from kohakuterrarium.studio.sessions.live.restore import restore_row
+from kohakuterrarium.terrarium.multi_node.record import record_of
+from kohakuterrarium.terrarium.multi_node.returns import Place
 
 router = APIRouter()
 
@@ -39,9 +48,38 @@ def _row_view(row: dict) -> dict:
     }
 
 
+def failed_on_workers(service: Any) -> list[dict]:
+    """The rows of worker sessions that did not come back, with their machine."""
+    if service is None:
+        return []
+    return [
+        {
+            "path": why.path,
+            "session_id": graph_id,
+            "failed": why.error,
+            "restored_this_boot": False,
+            "added_at": why.at,
+            "node_id": node,
+            "names": [one.name for one in why.creatures],
+            "again_at": why.again_at,
+        }
+        for (node, graph_id), why in sorted(missed_sessions(service).items())
+    ]
+
+
+def _on_a_worker(service: Any, path: str) -> Place | None:
+    """Where the session of a failed row of :func:`failed_on_workers` ran."""
+    failed = {} if service is None else missed_sessions(service)
+    return next(
+        (at for at, why in failed.items() if path_key(why.path) == path_key(path)), None
+    )
+
+
 @router.get("/restore-state")
 async def restore_state(
-    request: Request, paths: HostPaths = Depends(get_host_paths)
+    request: Request,
+    paths: HostPaths = Depends(get_host_paths),
+    service: Any = Depends(get_present_service),
 ) -> dict:
     return {
         "enabled": auto_resume_enabled(),
@@ -55,17 +93,31 @@ async def restore_state(
             _row_view(row)
             for row in live_sessions().rows()
             if not paths.refuses(row.get("path") or "")
-        ],
+        ]
+        + failed_on_workers(service),
     }
 
 
 @router.post("/restore-state/retry")
 @detachable
-async def retry_restore(target: RestoreTarget, request: Request) -> dict:
+async def retry_restore(
+    target: RestoreTarget,
+    request: Request,
+    service: Any = Depends(get_present_service),
+) -> dict:
     """Resume one row again; requests for a row already being retried share it."""
-    return await resume_coordinator.run(
-        f"restore:{path_key(target.path)}", lambda: _retry_restore(target, request)
-    )
+
+    async def retry() -> dict:
+        if (place := _on_a_worker(service, target.path)) is None:
+            return await _retry_restore(target, request)
+        why = await try_now(service, place)
+        if place in record_of(service).returns.given_up:
+            return {"path": target.path, "status": "dismissed"}
+        if why is None:
+            return {"path": target.path, "status": "restored", "session_id": place[1]}
+        return {"path": target.path, "status": "failed", "error": why.error}
+
+    return await resume_coordinator.run(f"restore:{path_key(target.path)}", retry)
 
 
 async def _retry_restore(target: RestoreTarget, request: Request) -> dict:
@@ -94,5 +146,10 @@ async def _retry_restore(target: RestoreTarget, request: Request) -> dict:
 
 
 @router.post("/restore-state/dismiss")
-async def dismiss_restore(target: RestoreTarget) -> dict:
+async def dismiss_restore(
+    target: RestoreTarget, service: Any = Depends(get_present_service)
+) -> dict:
+    if (place := _on_a_worker(service, target.path)) is not None:
+        leave_to_user(service, place)
+        return {"removed": True}
     return {"removed": live_sessions().remove(target.path)}

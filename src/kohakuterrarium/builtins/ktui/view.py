@@ -383,9 +383,7 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells):
         # closes an open run first, so later calls never join a batch above the divider
         self._assistant_end()
         self._seal(
-            Cell(
-                role="system", icon="─", children=[Text(f"── {label} ──", tone="muted")]
-            )
+            Cell(role="system", icon="─", children=[Text(f"{label} ─", tone="muted")])
         )
 
     def _user_message(
@@ -615,6 +613,12 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells):
         if cell is not None:
             note = say("waiting for {name}", name=waiting_for) if waiting_for else ""
             cell.update(summary=note)
+
+    def _tool_asks(self, job_id: str, asks: bool) -> None:
+        """The call waits for the user, or goes on."""
+        cell = self._cells.get(job_id)
+        if cell is not None:
+            cell.update(summary=say("waiting for your answer") if asks else "")
 
     def _tool_end(
         self,

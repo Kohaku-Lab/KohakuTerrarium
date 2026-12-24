@@ -1,9 +1,10 @@
-"""Setting a place up: once at a time, with its stage and its last failure."""
+"""Setting a program up: once at a time, with its stage and its last failure."""
 
 import asyncio
 from collections.abc import Awaitable, Callable
 
-from kohakuterrarium.computer.places.protocol import Report
+# Called with what is being done now.
+Report = Callable[[str], None]
 
 
 class SetUp:

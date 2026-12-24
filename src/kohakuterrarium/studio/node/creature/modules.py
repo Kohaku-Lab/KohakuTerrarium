@@ -40,6 +40,7 @@ def _inventory_plugins(
             "options": entry.get("options", {}),
             "enabled": entry.get("enabled", True),
             "priority": entry.get("priority"),
+            "standing": entry.get("standing", ""),
         }
         for entry in creature_plugins.plugin_inventory(engine, session_id, creature_id)
     ]

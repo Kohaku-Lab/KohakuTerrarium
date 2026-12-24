@@ -11,7 +11,7 @@ from kohakuterrarium.core.events import TriggerEvent, create_user_input_event
 from kohakuterrarium.modules.input.base import BaseInputModule
 from kohakuterrarium.modules.user_command.base import UserCommandResult
 from kohakuterrarium.utils.logging import get_logger
-from kohakuterrarium.utils.stdin_line import next_line
+from kohakuterrarium.utils.stdin_line import next_line, piped_text
 
 logger = get_logger(__name__)
 
@@ -164,7 +164,7 @@ class CLIInput(BaseInputModule):
             line = stdin.readline()
             if not line:
                 return None
-            return line
+            return piped_text(line)
         except (KeyboardInterrupt, EOFError):
             return None
 
@@ -338,7 +338,7 @@ class NonBlockingCLIInput(BaseInputModule):
         except BaseException as error:
             self._read_results.put((False, error))
         else:
-            self._read_results.put((True, line))
+            self._read_results.put((True, piped_text(line)))
 
     def _try_read(self) -> str | None:
         """Read one POSIX line if select reports stdin readiness."""
@@ -353,4 +353,4 @@ class NonBlockingCLIInput(BaseInputModule):
         line = stdin.readline()
         if not line:
             raise EOFError
-        return line
+        return piped_text(line)

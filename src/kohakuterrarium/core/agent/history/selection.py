@@ -12,7 +12,7 @@ the default rather than failing the resume.
 import json
 from typing import Any
 
-from kohakuterrarium.builtins.plugin_catalog import NEW_SINCE_2
+from kohakuterrarium.builtins.plugin_catalog import NEW_SINCE_2, ONCE_OPT_IN
 from kohakuterrarium.core.agent.history.settings import keep_setting
 from kohakuterrarium.errors import ProviderMissingError
 from kohakuterrarium.utils.logging import get_logger
@@ -23,6 +23,8 @@ MODEL_SELECTION_STATE_KEY = "model_selection"
 PLUGIN_SELECTION_STATE_KEY = "plugin_selection"
 # Every plugin there was when the selection was saved, on or off.
 PLUGINS_KNOWN_STATE_KEY = "plugins_known"
+# Those of the enabled ones that nobody chose: they are on by default.
+PLUGINS_BY_DEFAULT_STATE_KEY = "plugins_by_default"
 TOOL_SELECTION_STATE_KEY = "disabled_tools"
 PROMPT_EDITS_STATE_KEY = "prompt_edits"
 
@@ -67,6 +69,8 @@ def persist_plugin_selection(agent: Any, enabled_names: list[str]) -> None:
         if manager is not None:
             known = sorted(p["name"] for p in manager.list_plugins())
             store.state[_state_key(agent, PLUGINS_KNOWN_STATE_KEY)] = json.dumps(known)
+            by_default = json.dumps(sorted(manager.default_on_names()))
+            store.state[_state_key(agent, PLUGINS_BY_DEFAULT_STATE_KEY)] = by_default
         keep_setting(store, key, json.dumps(sorted(enabled_names)))
     except Exception:  # pragma: no cover - persistence must never break a toggle
         logger.warning("plugin selection persist skipped", exc_info=True)
@@ -234,7 +238,9 @@ def restore_selections(
     # otherwise re-enable them on a fresh build).
     persisted = set(enabled)
     current = {p.get("name") for p in pm.list_plugins() if p.get("enabled")}
-    for name in sorted(persisted - current):
+    by_default, told = _load_name_list(agent, store, PLUGINS_BY_DEFAULT_STATE_KEY)
+    chosen = persisted - set(by_default) if told else persisted & ONCE_OPT_IN
+    for name in sorted((persisted - current) | (chosen & current)):
         if pm.get_plugin(name) is None:
             continue
         try:
@@ -246,7 +252,9 @@ def restore_selections(
                 exc_info=True,
             )
     known, known_ok = _load_name_list(agent, store, PLUGINS_KNOWN_STATE_KEY)
-    came_later = current - set(known) if known_ok else NEW_SINCE_2
+    came_later = current - set(known) if known_ok else set(NEW_SINCE_2)
+    if not told:
+        came_later |= ONCE_OPT_IN
     for name in sorted(current - persisted - came_later):
         if pm.get_plugin(name) is None:
             continue

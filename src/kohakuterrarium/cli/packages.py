@@ -7,7 +7,8 @@ so the HTTP API and the CLI cannot drift.
 
 from pathlib import Path
 
-from kohakuterrarium.cli.words import packages as sentences, say, told
+from kohakuterrarium.cli.nearby import refs_of, tell_meant
+from kohakuterrarium.cli.words import reason, say
 from kohakuterrarium.cli.words.layout import facts
 from kohakuterrarium.packages.locations import is_local_project, shown_name
 from kohakuterrarium.studio.catalog.packages.packages import (
@@ -27,12 +28,11 @@ from kohakuterrarium.utils.template import values_of
 untried_note = deferred("kohakuterrarium.packages.install:untried_note")
 
 
-def _reason(text: object) -> str:
-    return told(str(text), sentences.WORDS, say)
+_KINDS = ("creatures", "terrariums")
 
 
 def _refused(text: object) -> None:
-    print(say("Error: {error}", error=_reason(text)))
+    print(say("Error: {error}", error=reason(text)))
 
 
 def list_cli(agents_path: str = "agents") -> int:
@@ -47,11 +47,15 @@ def list_cli(agents_path: str = "agents") -> int:
             print(f"    {pkg['path']}")
             if pkg["description"]:
                 print(f"    {pkg['description']}")
-            for kind in ("creatures", "terrariums"):
+            for kind in _KINDS:
                 names = ", ".join(entry["name"] for entry in pkg[kind])
                 print("\n".join(facts([(say(kind), names)], "    ")), end="")
                 print("\n" if names else "", end="")
             print()
+        refs = [ref for pkg in packages for ref in refs_of(pkg).values()]
+        if refs:
+            start = "To start a creature: {command}"
+            print(say(start, command=f"kt ui {refs[0]}") + "\n")
     else:
         none = "No package is installed yet. Ready-made creatures: {command}"
         print(say(none, command="kt install @kt-biome"))
@@ -81,6 +85,7 @@ def show_agent_info_cli(agent_path: str) -> int:
     rc, payload = load_agent_info(agent_path)
     if rc != 0:
         _refused(payload)
+        tell_meant(agent_path, "kt info")
         return rc
 
     info: dict = payload  # type: ignore[assignment]
@@ -98,12 +103,14 @@ def show_agent_info_cli(agent_path: str) -> int:
 def _ways_to_start(pkg_name: str) -> list[str]:
     """The commands that run the first creature and the first terrarium of a package."""
     package = next((p for p in list_installed_packages() if p["name"] == pkg_name), {})
-    commands = []
-    for kind in ("creatures", "terrariums"):
-        if entries := package.get(kind):
-            path = entries[0].get("path") or f"{kind}/{entries[0]['name']}"
-            commands.append(f"kt ui @{pkg_name}/{path}")
-    return commands
+    refs = refs_of(package)
+    firsts = [package[kind][0]["name"] for kind in _KINDS if package.get(kind)]
+    return [f"kt ui {refs[name]}" for name in firsts]
+
+
+def _connects_models(pkg_name: str) -> bool:
+    package = next((p for p in list_installed_packages() if p["name"] == pkg_name), {})
+    return bool(package.get("llm_backends"))
 
 
 def install_cli(
@@ -114,6 +121,8 @@ def install_cli(
     ways: bool = True,
 ) -> int:
     """Install a creature/terrarium package; ``ways`` says how to start from it."""
+    if ways:
+        print(say("Installing {name}…", name=source), flush=True)
     try:
         pkg_name = install_package_op(
             source,
@@ -128,11 +137,14 @@ def install_cli(
         there = "{name} is installed; it is used where it is."
         print(say(there if editable else "{name} is installed.", name=pkg_name))
     if note := untried_note(pkg_name):
-        print(_reason(note))
+        print(reason(note))
     if not ways:
         return 0
     if commands := _ways_to_start(pkg_name):
         print("\n".join([say("Start with:"), *(f"  {one}" for one in commands)]))
+    elif _connects_models(pkg_name):
+        print(say("Connect a model with it: {command}", command="kt setup"))
+        return 0
     print(say("See what there is: {command}", command="kt list"))
     return 0
 
@@ -176,10 +188,10 @@ def _print_outcome(message: str) -> None:
     """What became of one update: a line about it, perhaps with a note below."""
     failed = values_of("Failed to update {name}: {error}", message)
     if failed:
-        failed["error"] = _reason(failed["error"])
+        failed["error"] = reason(failed["error"])
         print(say("Failed to update {name}: {error}", **failed))
         return
-    print("\n".join(map(_reason, message.split("\n"))))
+    print("\n".join(map(reason, message.split("\n"))))
 
 
 def edit_cli(target: str) -> int:
@@ -187,6 +199,7 @@ def edit_cli(target: str) -> int:
     rc, payload = resolve_edit_target(target)
     if rc != 0:
         _refused(payload)
+        tell_meant(target, "kt edit")
         return rc
     config_file: Path = payload  # type: ignore[assignment]
     print(say("Opening: {path}", path=config_file))

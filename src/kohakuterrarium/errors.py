@@ -268,6 +268,25 @@ class SessionNotResumableError(SessionError, ValueError):
     """A session cannot be resumed because its metadata is invalid or missing."""
 
 
+class SessionDamagedError(SessionNotResumableError, ConflictError):
+    """The file of a session is damaged.
+
+    ``damage`` is ``repairable`` when a resume makes a session of what is left, else
+    ``unreadable``.
+    """
+
+    def __init__(self, message: str, *, damage: str) -> None:
+        super().__init__(message)
+        self.damage = damage
+
+    def payload(self) -> dict[str, str]:
+        return {
+            "code": "session_damaged",
+            "detail": str(self),
+            "damage": self.damage,
+        }
+
+
 class GraphManifestError(SessionNotResumableError):
     """A live-graph manifest is malformed or cannot be used."""
 

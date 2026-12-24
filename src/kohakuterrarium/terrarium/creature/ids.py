@@ -6,7 +6,7 @@ coupling either module to the other's heavier import graph.
 """
 
 import re
-from collections.abc import Container
+from collections.abc import Container, Iterable
 from uuid import uuid4
 
 # A ``_safe_creature_id`` suffix: an underscore + 8 lowercase hex chars.
@@ -19,6 +19,14 @@ def next_free(name: str, taken: Container[str]) -> str:
     while candidate in taken:
         candidate, number = f"{name}_{number}", number + 1
     return candidate
+
+
+def is_minted_key(key: str, creature_id: str, former_ids: Iterable[str] = ()) -> bool:
+    """Whether ``key`` is ``creature_id``, a former id, or ``<id>_<n>``."""
+    return any(
+        key == own or bool(re.fullmatch(re.escape(own) + r"_\d+", key))
+        for own in (creature_id, *former_ids)
+    )
 
 
 def name_with_machine(name: str, node: str) -> str:

@@ -411,6 +411,8 @@ class BasePlugin(UIOwnerMixin):
     runs_code: bool | None = None
     # Whether a parent's default plugins give each sub-agent an instance of its own.
     copied_to_subagents: bool = True
+    # False while it is on only because it is on by default.
+    chosen: bool = True
 
     # An empty applicability filter enables the plugin for every context.
     applies_to: dict[str, list[str]] = {}
@@ -484,6 +486,11 @@ class BasePlugin(UIOwnerMixin):
     def turned_on_by_hand(self) -> None:
         """A user switched this plugin on in a running creature; ``on_load`` follows."""
         return None
+
+    def standing(self) -> str:
+        """What a page says beside this plugin of its state now: a key that it has
+        words for, or nothing."""
+        return ""
 
     def keeps_awake(self) -> bool:
         """Whether something of this plugin would be missed or lost if KT ended the

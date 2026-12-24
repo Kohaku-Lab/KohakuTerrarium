@@ -16,6 +16,7 @@ const settings = vi.hoisted(() => ({ openSettingsSection: vi.fn() }))
 vi.mock("@/features/settings/store/settingsNav", () => settings)
 
 import { useChatStore } from "@/features/chat/store/chat"
+import { useHostsStore } from "@/platform/hosts/hosts"
 import { createSessionV2, provideSessionV2 } from "@/features/session/model/sessionContext"
 
 import ScreenSide from "./ScreenSide.vue"
@@ -232,6 +233,87 @@ describe("ScreenSide", () => {
     expect(part("screen-held").text()).toContain("90 s")
     await part("[data-action='keep']").trigger("click")
     expect(sent()).toEqual([{ type: "keep" }])
+  })
+
+  const PAGE = {
+    place: "browser",
+    tab: "t1",
+    tabs: [
+      { id: "t1", title: "Shop", url: "https://shop.example/a" },
+      { id: "t2", title: "", url: "about:blank" },
+    ],
+    dialog: null,
+    field: null,
+    step: null,
+    past: [],
+  }
+  const steps = () => sent().map((one) => one.step)
+
+  it("has the tabs and the address of a browser, and what its page asks", async () => {
+    open({ creature: "bob", place: "browser" })
+    expect(socket().path).toBe("/ws/sessions/g1/creatures/bob/screen?place=browser")
+    await say({ ...PLACES, place: "browser", places: ["browser"] }, state(PAGE), FRAME)
+    const line = part("page-address")
+    expect(line.element.value).toBe("https://shop.example/a")
+    await line.trigger("focus")
+    await line.setValue("example.org ")
+    // a state that comes meanwhile leaves alone what is being typed
+    await say(state({ ...PAGE, waiting: true }))
+    expect(line.element.value).toBe("example.org ")
+    await wrapper.find("form").trigger("submit")
+    await wrapper.findAll("[data-test='page-tab']")[1].trigger("click")
+    await wrapper.findAll("[data-test='page-close']")[0].trigger("click")
+    await part("[data-action='back']").trigger("click")
+    expect(steps()).toEqual([
+      { do: "go", url: "example.org" },
+      { do: "tab", id: "t2" },
+      { do: "close_tab", id: "t1" },
+      { do: "history", step: "back" },
+    ])
+
+    socket().sent.length = 0
+    await say(state({ ...PAGE, dialog: { kind: "prompt", message: "Name?", default: "Ann" } }))
+    expect(part("page-dialog").text()).toContain("Name?")
+    await part("page-answer").setValue("Eve")
+    await part("page-dialog").find("form").trigger("submit")
+    await part("[data-action='page-cancel']").trigger("click")
+    await say(state({ ...PAGE, field: { kind: "select", choices: ["A", "B"], index: 0 } }))
+    await wrapper.findAll("[data-test='page-choice']")[1].trigger("click")
+    expect(steps()).toEqual([
+      { do: "answer", accept: true, text: "Eve" },
+      { do: "answer", accept: false },
+      { do: "choose", index: 1 },
+    ])
+    // what was refused stays to be read, though the next state comes at once
+    await say(state({ ...PAGE, error: "not allowed there" }), state({ ...PAGE, waiting: true }))
+    expect(part("screen-missed").text()).toBe("not allowed there")
+    await vi.advanceTimersByTimeAsync(6100)
+    expect(part("screen-missed").exists()).toBe(false)
+  })
+
+  it("says what the creature does, and keeps the page's controls still meanwhile", async () => {
+    open({ creature: "bob", place: "browser" })
+    const doing = { ...PAGE, doing: true, past: [{ kind: "type", target: "Name", length: 3 }] }
+    await say(PLACES, state({ ...doing, step: { kind: "click", target: "Send" } }), FRAME)
+    expect(part("screen-busy").text()).toContain("bob: clicks “Send”")
+    expect(part("screen-before").text()).toContain("types into “Name”")
+    expect(part("page-new").element.disabled).toBe(true)
+    expect(part("page-address").element.readOnly).toBe(true)
+    // a kind of a newer server has no words
+    await say(state({ ...doing, step: { kind: "levitate" } }))
+    expect(part("screen-busy").text()).toContain("bob is at work")
+  })
+
+  it.each([
+    ["http://192.168.1.20:8001", true],
+    ["https://some.example", false],
+    ["http://127.0.0.1:8001", false],
+  ])("at %s says that a password can be read on the way: %s", async (url, said) => {
+    const hosts = useHostsStore()
+    vi.spyOn(hosts, "loginHost", "get").mockReturnValue({ url })
+    open()
+    await say(PLACES, state({ ...PAGE, field: { kind: "password" } }), FRAME)
+    expect(part("screen-open-line").exists()).toBe(said)
   })
 
   it("leads to the settings when no place is chosen, and looks again afterwards", async () => {

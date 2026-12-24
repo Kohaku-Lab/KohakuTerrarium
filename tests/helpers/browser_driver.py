@@ -457,6 +457,12 @@ class ScriptedBrowser:
     def is_connected(self) -> bool:
         return self.connected
 
+    async def passing_cookies(self) -> list[dict]:
+        return []
+
+    async def add_cookies(self, cookies: list[dict]) -> None:
+        """Nothing here asks for a cookie."""
+
     async def process_ids(self) -> list[int]:
         return list(self.pids) if self.connected else []
 

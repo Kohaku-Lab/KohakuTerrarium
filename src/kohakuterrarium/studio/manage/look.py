@@ -11,6 +11,8 @@ from kohakuterrarium.core.conversation.continuation import selected_branch_view
 from kohakuterrarium.errors import NotFoundError
 from kohakuterrarium.session.pearls.book import pearl_book
 from kohakuterrarium.session.pearls.read import list_pearls
+from kohakuterrarium.session.repair.damage import damage_told
+from kohakuterrarium.session.repair.words import ROWS
 from kohakuterrarium.session.run_state import STOP_AWAY, STOP_CRASH, STOP_SHUTDOWN
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio._runtime import as_engine
@@ -243,13 +245,16 @@ def _channel_line(row: dict[str, Any]) -> str:
 
 
 def _file(path: Path, rest: str, last: int) -> str:
-    store = SessionStore.open_readonly(path)
-    try:
-        name = normalize_session_stem(path)
-        payload = build_exchanges_payload(store, name, agent=rest or None, limit=last)
-        made = _made(store, payload["agent"])
-    finally:
-        store.close(update_status=False)
+    name = normalize_session_stem(path)
+    with damage_told(path):
+        store = SessionStore.open_readonly(path)
+        try:
+            payload = build_exchanges_payload(
+                store, name, agent=rest or None, limit=last
+            )
+            made = _made(store, payload["agent"])
+        finally:
+            store.close(update_status=False)
     ended = _ENDED.get(payload["stop_reason"])
     state = "saved, not running" + (f": {ended}" if ended else "")
     lines = [f'{name} "{payload["title"]}" ({state}), {payload["agent"]}']
@@ -295,6 +300,8 @@ def _saved(reach: Reach, search: str, project: str | None, own: str) -> str:
             continue
         title = cut(row.get("title") or row.get("preview"), 60)
         about = cut(row.get("summary") or row.get("last_user"))
+        if damage := row.get("damage"):
+            about = f"{ROWS[damage]}. {about}".rstrip()
         place = view.ref_for(row.get("node_id"), row.get("pwd")) or {}
         where = f" [{place['name']}]" if place.get("name") else ""
         when = _local_minute(str(row.get("last_active") or ""))

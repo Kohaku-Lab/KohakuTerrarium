@@ -19,8 +19,9 @@ The built-in `browser` plugin gives a creature one long-lived Chromium and six
 and acts on those refs, and every request the page makes goes through a
 filtering proxy that keeps it away from your private network.
 
-It is different from `web_fetch`, which renders one page and returns its text
-with no session and no interaction. Use `web_fetch` to read; use the browser
+It is different from `web_fetch`, which returns the text of one address with no
+session and no interaction. That tool needs no switch: it reads the page plainly, and
+in an empty browser that closes again when the page shows its text only there. Use `web_fetch` to read; use the browser
 plugin when the creature has to do something on a site.
 
 Concept primer: [plugins](../concepts/modules/plugin.md) and
@@ -31,32 +32,66 @@ contributes the tools; nothing about it is built into the framework core.
 
 | To do | Web page, desktop app | ktui | Command line, files |
 |---|---|---|---|
-| Install what it needs | | | `pip install "kohakuterrarium[browser-use]"`, `playwright install chromium` |
+| Open the browser for every creature | Settings → **Computer and browser** → **Browser** | | |
+| Get Chromium, or delete it | the same place | | |
+| Sign in to websites, forget the logins | the same place | | |
 | Switch it on for a running creature, change its options | The session's **Settings** → **Tools & Plugins** → **Plugins** → `browser` | `/plugin` → `browser` | |
 | Default for every new session | Settings → **Tools & Plugins** → **Plugins** → `browser` | | |
 | Part of a creature | **Studio** → the creature | | `plugins:` in its config |
+| Watch it, work in it | **Screen** at the bottom right of the chat, or the screen button on a card | | |
 
-## Install
+## Open it
 
-The browser is an optional extra. A framework install without it starts
-normally; only the browser tools fail, with a message saying what to install.
+Open **Settings > Computer and browser** and turn on **Creatures have a browser**.
+Every creature has the six tools from its next answer on, those that run too; with
+the switch off no creature sees them, except one that has the browser by its own
+config.
 
-```bash
-pip install "kohakuterrarium[browser-use]"
-playwright install chromium
-```
+The page says which browser there is and gets what is missing:
 
-The first line installs Playwright. The second downloads the Chromium build
-Playwright drives. Without that download the plugin falls back to an installed
-Google Chrome, then Microsoft Edge (see [Launch](#launch)), except for a
-creature without host resources, which only ever runs the bundled Chromium. The
-`kohakuterrarium[full]` extra includes `browser-use`; the older `browser` extra
-is the Crawl4AI renderer behind `web_fetch` and does not install Playwright.
+- **Download Chromium** fetches it into the configuration folder, about 330 MB on
+  Windows and 220 MB elsewhere. A download that breaks off goes on where it was. On
+  Linux the page also names the one command an administrator runs when libraries of
+  the system are missing.
+- An installed **Google Chrome** or **Microsoft Edge** is used when there is no
+  Chromium. Only what drives it is fetched then, about 40 MB.
+- **Browser that is used** chooses between several. Logins belong to one browser: in
+  another one you sign in again, and the old ones stay until you empty them. The page
+  says so, also when a browser was uninstalled and another takes its place.
 
-## Enable it on a creature
+It works the same in the packaged apps and needs no `pip`. Who manages their own
+Python environment can bring both by hand: `pip install "kohakuterrarium[browser-use]"`
+and `playwright install chromium`. There is no browser for Android.
 
-The plugin is registered in the built-in catalog and **off by default**: a
-creature gets no browser tools until the plugin is on.
+### Logins
+
+Creatures share one browser with one kept profile, each with its own tabs. Where one
+creature signs in, the others are signed in too, and it stays so after a restart.
+
+- **Sign in to websites** opens a window of that browser on the computer
+  KohakuTerrarium runs on. Sign in there and close it; creatures wait with the
+  browser meanwhile. Tick "stay signed in" where a website offers it: a login that
+  a website keeps only until the browser closes ends with the window.
+- **Empty it** forgets every login and everything websites stored there.
+
+It is not your own browser: KohakuTerrarium never copies logins out of it and never
+closes it. With accounts on, each account has a profile of its own.
+
+The switch and the logins are those of one machine. For a creature on another machine,
+choose that machine at the top of the page. **Tools & Plugins** of a session says
+beside `browser` what holds for the creature: the shared browser with the logins, or an
+empty one of its own and why.
+
+A creature has a browser to itself, empty at every start, when it asks for that with
+`fresh: true`, and also when one shared browser cannot keep its rules: with options
+about the browser itself or about hosts, while its sandbox limits the network, and
+when it may not use the resources of the host (see [Multi-user hosts](#multi-user-hosts)).
+
+## For one creature
+
+A creature can have the browser whatever the settings say. The option `use` decides:
+`settings` (the default) follows the switch, `on` and `off` do not. Naming the plugin
+in the config, or enabling it for the creature, counts as `on` as well.
 
 ### In config
 
@@ -85,8 +120,8 @@ enabled again; no browser starts in between.
 
 Disabling the plugin starts closing the browser at once. The tools disappear
 from the creature, and enabling the plugin again starts a fresh browser on the
-next call, after the old one has closed (no tabs, cookies or logins carried
-over).
+next call, after the old one has closed. Its tabs are gone; the logins of the shared
+browser are not.
 
 ### From Python
 
@@ -294,11 +329,13 @@ the same role and name. Take a new snapshot and use the new refs.
 ### What the browser keeps, and when it starts over
 
 The browser starts on the first browser call (`browser_tabs` with `list` does
-not start it). It closes after `idle_close_s` without use, when it crashes,
+not start it). It closes after `idle_close_s` without use, unless you are
+watching it, when it crashes,
 or on `close_browser`; a browser that stops answering is killed together with
 every process it started. The next call starts a fresh one and says that state
-was lost. A fresh browser has a throwaway profile unless `profile_dir` is set,
-so logins do not survive a restart.
+was lost; the logins of the shared browser stay. The shared browser itself closes
+when the last creature has left it. A browser of a creature's own has a throwaway
+profile unless `profile_dir` is set, so its logins do not survive a restart.
 
 With `profile_dir`, a browser starts only once every browser that ran on that
 profile in this process is known to have exited: the processes it was started
@@ -319,6 +356,34 @@ new one behind your back.
 The creature's sub-agents share its browser. Calls from the creature and its
 sub-agents queue on the browser one at a time.
 
+## Watch it and work in it
+
+As soon as a creature of the session has a browser, the chat has **Screen** at its bottom
+right, and a phone has it at the end of the strip above the composer. It shows the browser
+live beside the chat, with its tabs and address, and starts it if it does not run. While a
+`browser_*` call runs, its card shows a small live picture that leads there too.
+
+- **Work in it.** Click, type, scroll, open an address or a tab: it goes to the page at
+  once. Until five seconds after your last input the creature leaves the browser to you,
+  and it is told that you worked there.
+- **Take over.** While the creature is in the middle of a list of actions, the picture
+  says what it does now and shows **Take over**. That ends the list before its next action;
+  the next call waits until you press **Give back**. After three minutes without input the
+  panel offers the return, after five it happens by itself, and ten seconds after you
+  close the panel.
+- **What a picture does not show** stands beside it: a dialog of the page, and the choices
+  of a list you clicked.
+- **What it did** is one line below the picture. It names the field that was typed into,
+  never the text, and never a secret.
+
+It works the same from a phone, and for a creature on another machine. When you click a
+password field and the connection to KohakuTerrarium is not encrypted, the view says so.
+
+You cannot choose a file for an upload there, a download of yours goes where those of the
+creature go, and the address line takes addresses, not words to search for. The
+[network policy](#network-policy) holds for you as for the creature. A limited account has
+no such view.
+
 ## Options
 
 Every option, with its default. Unknown option names are rejected when the
@@ -326,11 +391,13 @@ creature is built.
 
 | Option | Type | Default | Purpose |
 |---|---|---|---|
+| `use` | `settings`, `on`, `off` | `settings` | Whether this creature has the browser: as **Settings > Computer and browser** says, always, or never. |
+| `fresh` | bool | `false` | A browser of its own, empty at every start, without the kept logins. |
 | `headless` | bool | `true` | Run without a window. Set `false` to watch the browser work. |
 | `channel` | string | none | Use an installed browser channel such as `chrome` or `msedge`. |
 | `executable_path` | string | none | Path of a Chromium-based browser to run. |
 | `viewport` | `"WIDTHxHEIGHT"` or `[w, h]` | `1280x800` | Page size in CSS pixels; width 320–7680, height 200–4320. |
-| `profile_dir` | string | none | Persistent profile directory. None means a fresh throwaway profile each launch. |
+| `profile_dir` | string | none | A profile directory for this creature alone. None means the shared one. |
 | `allow_hosts` | list | `[]` | If not empty, the only hosts pages may reach. |
 | `block_hosts` | list | `[]` | Hosts pages may never reach. Checked before `allow_hosts`. |
 | `allow_loopback` | bool | `true` | Allow `localhost` and other loopback addresses (local dev servers). |
@@ -588,7 +655,7 @@ creature whose options ask for more (`headless: false`, `profile_dir`,
 `executable_path`, `channel` or `secrets`) gets an error on every browser
 call naming the refused options, before any browser starts. Such a creature
 never falls back to an installed Chrome or Edge: without the bundled Chromium
-the error says to run `playwright install chromium`, and a browser started
+the error says where to get it, and a browser started
 before the restriction applied is closed at the next call. Single-user hosts,
 `kt run` and the CLI are not restricted.
 
@@ -755,12 +822,13 @@ kt run examples/agent-apps/web_tester --llm <model>
 
 ## Troubleshooting
 
-- **"the browser tools need Playwright, which is not installed".** Install
-  the extra: `pip install "kohakuterrarium[browser-use]"`, then
-  `playwright install chromium`.
-- **"no usable Chromium was found".** Run `playwright install chromium`, or
-  point `executable_path` or `channel` at an installed Chromium-based
-  browser.
+- **"the browser tools need Playwright" or "no usable Chromium was found".** Press
+  the button under **Settings > Computer and browser**, or point `executable_path` or
+  `channel` at an installed Chromium-based browser.
+- **"the user is signing in to websites in the browser right now".** The window opened
+  by **Sign in to websites** is still open. Close it, or press **Done** on the page.
+- **"a browser window with the kept logins is still open on this computer".** Close
+  that window first; two browsers on one profile would damage it.
 - **"the browser needs the Proactor event loop on Windows".** Playwright starts
   its driver as a subprocess, which only the Proactor loop supports. Something
   in the process set the selector loop: most often a server started with

@@ -90,6 +90,20 @@ class DownloadDriver(Protocol):
         """Stop a download the session refuses to keep."""
 
 
+class CastDriver(Protocol):
+    """The pictures of one tab, one whenever something was drawn."""
+
+    quality: int
+
+    async def start(self, fit: tuple[int, int] | None, quality: int) -> bytes | None:
+        """The tab as it is now, as a JPEG within ``fit``; the next ones are like it."""
+
+    async def next(self, wait: float) -> bytes | None:
+        """The newest picture not given yet, once there is one within ``wait`` seconds."""
+
+    async def close(self) -> None: ...
+
+
 class PageDriver(Protocol):
     """One tab."""
 
@@ -97,6 +111,20 @@ class PageDriver(Protocol):
     def url(self) -> str: ...
 
     def is_closed(self) -> bool: ...
+
+    async def cast(self) -> CastDriver: ...
+
+    async def by_hand(self, step: dict[str, Any]) -> None:
+        """Do one input of the user's mouse or keyboard, checked by ``live.inputs``."""
+
+    async def let_go(self) -> None:
+        """Release the mouse button that :meth:`by_hand` left pressed."""
+
+    async def set_viewport(self, size: tuple[int, int]) -> None:
+        """Give the page another width and height, in CSS pixels."""
+
+    async def devtools(self, method: str, params: dict | None = None) -> dict:
+        """What the page answers to one command of the DevTools protocol."""
 
     async def title(self, timeout: float) -> str: ...
 
@@ -268,6 +296,9 @@ class EventSink(Protocol):
         can start; a launch that fails without it started none.
         """
 
+    def notice(self, text: str) -> None:
+        """Something about this launch that the agent has to know."""
+
     def page_opened(self, page: PageDriver) -> None: ...
 
     def page_closed(self, page: PageDriver) -> None: ...
@@ -307,6 +338,16 @@ class BrowserDriver(Protocol):
         """Ids of every browser process, the browser process first."""
 
     async def new_page(self, timeout: float) -> PageDriver: ...
+
+    async def new_window(
+        self, bounds: tuple[int, int, int, int] | None, timeout: float
+    ) -> PageDriver:
+        """A page in a window of its own, minimized without ``bounds``."""
+
+    async def passing_cookies(self) -> list[dict]:
+        """The cookies the browser forgets when it closes."""
+
+    async def add_cookies(self, cookies: list[dict]) -> None: ...
 
     async def close_context(self) -> None: ...
 

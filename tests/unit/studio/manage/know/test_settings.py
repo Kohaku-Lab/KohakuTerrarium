@@ -83,6 +83,7 @@ ROUTES = {
     "/api/settings/codex-login": "subscriptions",
     "/api/settings/codex-login-stream": "subscriptions",
     "/api/settings/codex-reset-consume": "usage",
+    "/api/settings/browser": "computer-places",
     "/api/settings/computer": "computer-places",
     "/api/settings/config-files": "config-files",
     "/api/settings/default-model": "models",
@@ -147,6 +148,8 @@ class _Node:
         return self
 
     async def node_call(self, name, args, *, node):
+        if name == "browser.settings":
+            return {"open": False, "program": {"status": "can_set_up", "uses": ""}}
         if name == "computer.settings":
             place = {"id": "wsl", "chosen": False, "status": "missing", "detail": "x"}
             return {"known": [place]}
@@ -224,7 +227,8 @@ def test_every_page_a_link_can_open_is_told_of():
     pages = set(re.findall(r"^  (\w+): ", listed.partition("\n}\n")[0], re.M))
     told = {entry.page.split("/")[0] for entry in ENTRIES if entry.page}
     told |= {control.place.split("/")[0] for control in controls().values()}
-    assert pages == told | {"guide"}
+    # One pearl is opened by its own link, from the page of all.
+    assert pages == told | {"guide", "pearl"}
     rail = (FRONTEND / "features/shell/rail/RailNav.vue").read_text("utf-8")
     assert set(re.findall(r'\{ id: "(\w+)", label', rail)) <= pages
 
@@ -491,7 +495,7 @@ CHANGES = {
         {"source": "http://mirror.example"},
     ),
     "computer-places": (
-        {"places": ["linux.docker"], "network": "off"},
+        {"browser": "on", "places": ["linux.docker"], "network": "off"},
         {"places": ["the moon"]},
     ),
     "at-login": ({"start_at_login": "on"}, {"start_at_login": "perhaps"}),
