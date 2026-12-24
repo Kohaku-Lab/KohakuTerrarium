@@ -1,6 +1,6 @@
 <template>
   <li class="flex items-start gap-3 py-2" :data-test="`look-part-${part}`">
-    <span class="w-9 h-9 mt-0.5 shrink-0 rounded-lg flex items-center justify-center" :class="state === 'good' ? 'bg-iolite/12 text-iolite dark:text-iolite-light' : state === 'bad' ? 'bg-coral/12 text-coral-shadow dark:text-coral-light' : 'bg-warm-300/40 dark:bg-warm-700/40 text-warm-600 dark:text-warm-400'"><span class="text-base" :class="reading ? 'i-carbon-renew animate-spin' : ICONS[state]" /></span>
+    <span class="w-9 h-9 mt-0.5 shrink-0 rounded-lg flex items-center justify-center" :class="state === 'good' ? 'bg-iolite/12 text-iolite dark:text-iolite-light' : state === 'bad' ? 'bg-coral/12 text-coral-shadow dark:text-coral-light' : 'bg-warm-300/40 dark:bg-warm-700/40 text-warm-600 dark:text-warm-400'"><span class="kt-text-emphasis" :class="reading ? 'i-carbon-renew animate-spin' : ICONS[state]" /></span>
     <div class="flex-1 min-w-0">
       <p class="m-0 flex flex-wrap items-baseline gap-x-2 kt-text-body text-warm-800 dark:text-warm-100">
         <span class="font-medium">{{ t(`gems.look.part.${part}`) }}</span>
