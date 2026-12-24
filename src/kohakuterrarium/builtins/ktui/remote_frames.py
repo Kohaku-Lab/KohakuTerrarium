@@ -210,6 +210,9 @@ class FrameDispatch:
                         payload=payload,
                     )
                 )
+            case "service_outage":
+                told = {"outage": frame.get("outage")}
+                out.on_activity_with_metadata(kind, "", told)
             case "model_recovery" | "tool_args_progress":
                 await out.emit(OutputEvent(type=kind, payload=dict(frame)))
             case "widget":

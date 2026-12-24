@@ -32,6 +32,7 @@ export const STATUS_STYLE = Object.freeze({
     ring: "ring-amber/50",
     dot: "bg-amber ring-2 ring-amber/45",
   },
+  outage: { glyph: "◷", text: "text-amber", ring: "ring-amber/40", dot: "bg-amber" },
   error: { glyph: "!", text: "text-coral", ring: "ring-coral/50", dot: "bg-coral" },
 })
 
@@ -39,15 +40,17 @@ export function statusStyle(status) {
   return STATUS_STYLE[status] || STATUS_STYLE.idle
 }
 
-/** What the sign of a creature shows: that it asks the user something goes before working and idle. */
+/** What the sign of a creature shows: that it asks the user something, or that its service does not answer, goes before working and idle. */
 export function shownStatus(creature) {
-  const { asks, status } = creature
-  return asks && (status === "busy" || status === "idle") ? "asks" : status
+  const { asks, outage, status } = creature
+  if (status !== "busy" && status !== "idle") return status
+  return asks ? "asks" : outage ? "outage" : status
 }
 
+const STATUS_KEY = Object.freeze({ asks: "touch.ask.waits", outage: "outage.state" })
+
 /** The words of a shown status. */
-export const statusKey = (status) =>
-  status === "asks" ? "touch.ask.waits" : `graph.status.${status}`
+export const statusKey = (status) => STATUS_KEY[status] || `graph.status.${status}`
 
 const GROUP_ICON = Object.freeze({
   host: "i-carbon-bare-metal-server",

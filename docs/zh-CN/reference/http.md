@@ -132,7 +132,7 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 | `POST {topology}/channels/{channel}/send` | 发送消息。内容：[`ChannelSend`](#channelsend)。返回 `{"message_id", "status": "sent"}`。`held_for` 是当前离线、回来后会收到的机器，`not_delivered_to` 是没有送达的。 |
 | `POST {topology}/creatures/{creature_id}/wire` | 让生物收听频道，或在频道上发言。内容：[`WireChannel`](#wirechannel)。 |
 | `DELETE {topology}/creatures/{creature_id}/wire` | 取消它，内容相同。 |
-| `POST {topology}/connect` | 连接两只生物：`{sender, receiver, channel?}`。来自两个会话的生物会让它们合成一个。 |
+| `POST {topology}/connect` | 连接两只生物：`{sender, receiver, channel?}`。来自两个会话的生物会让它们合成一个，名称沿用接收方的会话；用户取的名称优先于 KT 自动取的。 |
 | `POST {topology}/disconnect` | 切断连接，内容相同。 |
 | `POST /api/sessions/topology/{a_session_id}/merge/{b_session_id}` | 把两个会话合成一个。查询参数：`channel`，要使用的现有频道；再给 `creature`（会话 b 的一个生物）和 `direction`（`send` 或 `listen`），就只把这个生物接到会话 a 的频道上，而且只接这一个方向。不给 `creature` 时，两个会话各取一个生物相连。返回 `{"session_id", "merged"}`。 |
 | `GET \| POST {wiring}/outputs` | 生物的[输出接线](../guides/terrariums.md#输出接线)，或新增一条：`{to, with_content?, prompt?, prompt_format?, allow_self_trigger?}`。 |
@@ -554,6 +554,10 @@ job 不存在时返回 404。
 让生物接着做被中断的回合（其回合状态带有 `"cut_off": true`）。Response：
 `{"going": bool}`，没有这样的回合时为 `false`。
 
+### `POST /api/sessions/{session_id}/creatures/{creature_id}/outage`
+
+结束生物对模型服务的等待。Body `{"stop": bool}`：`false`（默认）立刻再问一次，`true` 不再尝试。Response：`{"waited": bool}`，没有在等时为 `false`。等待期间，生物的 `turn` 带有 `"outage": {"service", "at", "try", "of", "who"}`：下次尝试的时间、第几次、总共几次（0：没有上限），以及在等的子代理，没有则为空字符串。聊天 socket 以 `service_outage` frame 发送同样的内容，等待结束时为 `null`。
+
 ## Gems
 
 调用者账号的 [Gems](../guides/gems.md)。开启账号时，未登录得到 401。
@@ -889,6 +893,13 @@ Response：`{"status": "removed", "provider"}`。
 - Body：`BackendRequest` (`name`、`backend_type` 默认 `"openai"`、`base_url`、`api_key_env`、`provider_name`、`provider_native_tools`)。
 - Response：`{"status": "saved", "name"}`。
 
+#### `PUT /api/settings/backends/{name}/outage`
+
+修改供应商的[服务没有响应时](configuration.md#服务没有响应时)怎么做。Admin。
+
+- Body：`enabled`、`tries`（0 表示没有上限）、`first_wait`（秒）中的任何几项；`{}` 回到默认值。
+- Response：`{"name", "outage": {"enabled", "tries", "first_wait"}}`。`GET /api/settings/backends` 的每一行都有同样的 `outage`。
+
 #### `DELETE /api/settings/backends/{name}`
 
 删除用户自己的 provider 及其 key。内置 backend 不能删 (`400`)。
@@ -1207,6 +1218,7 @@ Request / response 用到的 Pydantic 模型。
 | `pwd` | str \| None | 否 | 工作目录；不写时是服务器的 `workdir`。 |
 | `name` | str \| None | 否 | |
 | `on_node` | str \| None | 否 | 机器；不写时是服务器自己。 |
+| `name_suggested` | bool | 否 | `false`。`name` 由客户端自动产生，不是用户输入的。 |
 | `watched` | bool | 否 | `false`。有人看着这个会话，可以被询问。 |
 
 ### `CreatureAdd`

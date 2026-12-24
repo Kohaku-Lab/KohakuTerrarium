@@ -822,7 +822,7 @@ Module: `kohakuterrarium.testing`.
   the instance via `llm=`: `Agent.build(cfg, llm=ScriptedLLM([...]))`,
   `engine.add_creature(path, llm=...)`, `compose.agent(cfg, llm=...)`.
   Assertion surface: `call_count`, `call_log`.
-  `ScriptEntry(response, match=None, delay_per_chunk=0, chunk_size=10)`.
+  `ScriptEntry(response, match=None, delay_per_chunk=0, chunk_size=10, usage=None, breaks=False)`.
 - `OutputRecorder` (`testing.output`): captures `chunks`, `writes`,
   `activities`, `all_text`.
 - `EventRecorder` (`testing.events`): `record`, `of_type`,

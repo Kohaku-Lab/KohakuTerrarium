@@ -46,6 +46,19 @@ describe("lab sessions", () => {
     expect(sessions[1].edges).toEqual([])
   })
 
+  it("says that a session waits for a model's service only while nobody else in it works", () => {
+    const outage = { service: "relay", at: "2026-01-01T00:00:00Z", try: 1, of: 20, who: "" }
+    const working = (id, told) =>
+      creature(id, { is_processing: true, turn: { state: "running", outage: told } })
+    const flags = (...creatures) =>
+      buildSessions(buildGraphModel({ graphs: [{ graph_id: "a", creatures }] }))[0].outage
+    expect(flags(working("w1", outage), creature("w2"))).toBe(true)
+    expect(flags(working("w1", outage), working("w2", null))).toBe(false)
+    // Only a sub-agent of it waits: the creature itself is at work.
+    expect(flags(working("w1", { ...outage, who: "explore" }))).toBe(false)
+    expect(flags(creature("w1"))).toBe(false)
+  })
+
   it("ranks error over busy over paused over idle over stopped", () => {
     expect(sessionStatus([{ status: "idle" }, { status: "error" }, { status: "busy" }])).toBe(
       "error",

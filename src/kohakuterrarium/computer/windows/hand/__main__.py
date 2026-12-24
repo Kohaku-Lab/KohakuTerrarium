@@ -21,7 +21,9 @@ from kohakuterrarium.computer.windows.hand.hand import (
     UserWorksError,
 )
 from kohakuterrarium.computer.windows.hand.leaving import close_programs
+from kohakuterrarium.computer.windows.hand.menus import Menus, WindowsMenus
 from kohakuterrarium.computer.windows.hand.scripts import run_script
+from kohakuterrarium.computer.windows.hand.scrolling import Scrolling
 from kohakuterrarium.computer.windows.hand.tabs import WindowTabs
 from kohakuterrarium.computer.windows.hand.user import (
     FrontGuard,
@@ -75,7 +77,8 @@ async def main() -> None:
     desk = WindowsDesk(api, arrivals, Documents(WindowTabs()))
     read = WordReader(Path(networks)).lines
     script = partial(run_script, api)
-    hand = Hand(desk, user, driver, script, stop, arrivals, read)
+    quiet = {"menus": Menus(WindowsMenus()), "scrolling": Scrolling(api)}
+    hand = Hand(desk, user, driver, script, stop, arrivals, read, **quiet)
     keep_looking(
         arrivals.look, FrontGuard(api, desk).look, user.look, closely=desk.is_at_work
     )

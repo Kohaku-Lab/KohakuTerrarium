@@ -46,7 +46,7 @@ user-facing UI (web / CLI / TUI / desktop)
 单进程、没有网络：没有端口等待工作节点，这台电脑上的生物也不会等待
 其他机器。这是 `kt serve` 默认启动的形态。`kt run` 直接使用引擎。
 
-### 有工作节点（`--mode lab-host` + lab-clients）
+### 有工作节点（设置 → 机器或 `--mode lab-host`，加上 lab-clients）
 
 ```
         ┌────────────────── HOST PROCESS ──────────────────┐
@@ -97,7 +97,7 @@ Studio 仍然只调用一个 `TerrariumService` Protocol。在 Protocol
 `laboratory/node/host.py:HostNode` 持有属于一个主机的一切：引擎、service、
 已连接的工作节点，以及它们会话的副本。没有账户的服务器只有一个。启用
 [用户账户](../guides/authentication.md#第-4-层用户账户)时每个账户有自己的，
-彼此不共享任何东西。`--mode lab-host` 为所有账户的工作节点打开同一个地址；
+彼此不共享任何东西。设置 → **机器** 的开关和 `--mode lab-host` 为所有账户的工作节点打开同一个地址；
 工作节点出示的 token 决定它加入哪一个主机。
 
 ## 为什么用 WebSocket

@@ -22,6 +22,7 @@ def _shell(mode="fullscreen"):
             usage=SimpleNamespace(model="openai/gpt-6-luna"),
             jobs={j.job_id: j for j in jobs},
             traces=SimpleNamespace(items={}),
+            outage=None,
         )
         agent = SimpleNamespace(
             llm_identifier=lambda: "openai/gpt-6-luna",

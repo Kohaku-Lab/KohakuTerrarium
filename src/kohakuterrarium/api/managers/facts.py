@@ -9,8 +9,10 @@ from typing import Any
 from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.api.auth.models import User
 from kohakuterrarium.api.deps import has_accounts
+from kohakuterrarium.api.machines.workers import has_workers
 from kohakuterrarium.api.routes.identity.audit import (
     account_findings,
+    joining_findings,
     login_findings,
     machine_findings,
     remote_findings,
@@ -50,8 +52,12 @@ def server_facts(app: Any, user: User | None, service: Any) -> dict[str, Any]:
         "host_token": config.host_token_enabled,
         "admin_token": config.admin_token_enabled,
     }
+    joining = getattr(state, "joining", None)
+    if joining is not None:
+        facts["machines"]["switch"] = joining.overview()
     findings = [
         *login_findings(config, bound or "127.0.0.1"),
+        *joining_findings(joining),
         *account_findings(users),
         *machine_findings(getattr(service, "host", None)),
     ]
@@ -87,7 +93,7 @@ def _remote(overview: dict[str, Any]) -> dict[str, Any]:
 
 
 def _machines(state: Any, service: Any) -> dict[str, Any]:
-    if getattr(state, "lab_mode", "") != "lab-host":
+    if not has_workers(state, service):
         return {"takes": False, "connected": [], "away": []}
     host = service.host
     readable = host.unencrypted_clients()
@@ -102,7 +108,7 @@ def _machines(state: Any, service: Any) -> dict[str, Any]:
     ]
     away = [one["node_id"] for one in record_of(service).absent_workers()]
     return {
-        "takes": True,
+        "takes": state.lab_mode == "lab-host",
         "connected": connected,
         "away": [name for name in away if name not in names],
     }

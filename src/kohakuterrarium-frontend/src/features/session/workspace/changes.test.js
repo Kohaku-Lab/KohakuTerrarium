@@ -211,6 +211,8 @@ const undoIn = async (where) => {
   await flushPromises()
 }
 
+const counts = (where) => wrapper.get(`${where} [data-test=change-counts]`).text()
+
 describe("what a creature changed", () => {
   it("is marked in the file, and one place, a file or the turn is taken back everywhere", async () => {
     expect(marks()).toEqual([
@@ -219,6 +221,8 @@ describe("what a creature changed", () => {
     ])
     const files = useFileMarks(ctx)
     expect(files.changed(CART)).toBe(true)
+    expect(counts("[data-test=change-body]")).toBe("+1\u00a0−2")
+    expect(counts("[data-test=turn-changes]")).toBe("+2\u00a0−2")
 
     // Unsaved text of the user goes on: the marks move with it, and it stays.
     const editor = useEditorStore()
@@ -237,6 +241,8 @@ describe("what a creature changed", () => {
       dirty: true,
     })
     expect(marks()).toEqual([[16, 15]])
+    expect(counts("[data-test=change-body]")).toBe("−1")
+    expect(counts("[data-test=turn-changes]")).toBe("+1\u00a0−1")
 
     // The user writes over the last place while it is on the way: the refusal is still said.
     refuse["e1:1"] = "changed"
@@ -257,10 +263,12 @@ describe("what a creature changed", () => {
     expect([...undone].sort()).toEqual(["e1:0", "e1:1", "m1:0"])
     expect(marks()).toEqual([])
     expect(files.changed(CART)).toBe(false)
+    expect(counts("[data-test=turn-changes]")).toBe("")
 
     // Made again, the new file brings its text along.
     await undoIn("[data-test=turn-changes]")
     expect(undone.size).toBe(0)
+    expect(counts("[data-test=turn-changes]")).toBe("+2\u00a0−2")
     const { changes } = terrariumAPI.undoChanges.mock.calls.at(-1)[2]
     expect(changes.map((one) => one.path)).toEqual([CART, "/w/new.py"])
     expect(changes[1].made.text).toBe("fresh\n")

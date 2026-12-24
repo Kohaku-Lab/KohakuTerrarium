@@ -52,15 +52,18 @@
       },
       {
         "command": "kohakuterrarium.ask",
-        "title": "%ask%"
+        "title": "%ask%",
+        "category": "KohakuTerrarium"
       },
       {
         "command": "kohakuterrarium.fix",
-        "title": "%fix%"
+        "title": "%fix%",
+        "category": "KohakuTerrarium"
       },
       {
         "command": "kohakuterrarium.explain",
-        "title": "%explain%"
+        "title": "%explain%",
+        "category": "KohakuTerrarium"
       },
       {
         "command": "kohakuterrarium.openTab",

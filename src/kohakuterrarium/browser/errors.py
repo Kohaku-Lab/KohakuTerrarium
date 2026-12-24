@@ -66,6 +66,10 @@ class NavigationError(BrowserError, RuntimeError):
     """A navigation failed for a reason other than the network policy."""
 
 
+class LoadFailedError(NavigationError):
+    """An address could not be loaded: the page or the network did not answer."""
+
+
 class PageNavigatingError(BrowserError, RuntimeError):
     """The page was still loading a new document after a bounded wait and one retry."""
 
@@ -76,6 +80,16 @@ class ActionSpecError(BrowserError, InvalidRequestError):
 
 class ActionFailedError(BrowserError):
     """One action could not be carried out; ``str()`` is the reason shown to the model."""
+
+
+class RefGoneError(ActionFailedError):
+    """A ref names nothing on the page any more; ``reason`` says it without advice."""
+
+    def __init__(self, reason: str, *, detail: str = "") -> None:
+        super().__init__(
+            f"{reason}; take a snapshot to get current refs", detail=detail
+        )
+        self.reason = reason
 
 
 class DialogOpenedError(DialogPendingError):

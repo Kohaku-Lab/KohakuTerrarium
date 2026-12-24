@@ -34,6 +34,7 @@ SITUATIONS = (
     {"draft": True},
     {"draft": True, "working": "coder"},
     {"working": "coder", "chats": 2, "waiting": 2, "queued": 1, "active": 1},
+    {"working": "coder", "outage": True},
     {"fullscreen": False},
     {"editing": True},
     {"opened": True},

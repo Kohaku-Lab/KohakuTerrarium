@@ -98,7 +98,7 @@ class TestServeAndReport:
         stub = _StubServer()
         captured = {}
 
-        def fake_start(app, *, requested_port, host, log_level):
+        def fake_start(app, *, requested_port, **_):
             captured["requested"] = requested_port
             # Simulate uvicorn picking the NEXT port after a busy 8001
             # (the framework's "port fallback" behaviour).
@@ -128,7 +128,7 @@ class TestServeAndReport:
         stub = _StubServer()
         captured = {}
 
-        def fake_start(app, *, requested_port, host, log_level):
+        def fake_start(app, *, requested_port, **_):
             captured["requested"] = requested_port
             return stub, requested_port
 
@@ -151,7 +151,7 @@ class TestServeAndReport:
         stub = _StubServer()
         captured = {}
 
-        def fake_start(app, *, requested_port, host, log_level):
+        def fake_start(app, *, requested_port, **_):
             captured["requested"] = requested_port
             return stub, requested_port
 

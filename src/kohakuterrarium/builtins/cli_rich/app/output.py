@@ -17,6 +17,7 @@ from typing import Any
 from rich.markup import escape
 from rich.panel import Panel
 
+from kohakuterrarium.builtins.command_words.outage import outage_line
 from kohakuterrarium.builtins.command_words.turn_error import said_error
 from kohakuterrarium.builtins.terminal_attention import set_attention
 from kohakuterrarium.core.compact.shown import skipped_words
@@ -179,6 +180,12 @@ class AppOutputMixin:
         self._flush_assistant_message()
         kind, text = map(escape, said_error(error_type, error))
         self.committer.text(f"[red]✗ {kind}:[/red] {text}")
+        self._invalidate()
+
+    def on_service_outage(self, told: dict[str, Any]) -> None:
+        """Commit when the silent service of a model is asked again."""
+        self._flush_assistant_message()
+        self.committer.text(f"[yellow]◷ {escape(outage_line(told))}[/yellow]")
         self._invalidate()
 
     def on_interrupt_notice(self, detail: str = "") -> None:

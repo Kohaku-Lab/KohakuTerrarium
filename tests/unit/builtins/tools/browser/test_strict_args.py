@@ -202,13 +202,13 @@ class TestPrecedence:
         cleared = self.one(kind="type", ref="e1", text="", secret="")
         assert (cleared.secret, cleared.text) == (None, "")
 
-    def test_wait_takes_until_then_text_then_text_gone_then_seconds(self):
-        until = self.one(kind="wait", until={"text_gone": "c"}, text="a").until
-        assert (until.text, until.gone) == ("c", True)
-        until = self.one(kind="wait", text="a", text_gone="b", seconds=2).until
-        assert (until.text, until.gone) == ("a", False)
-        gone = self.one(kind="wait", text="", text_gone="b", seconds=2)
-        assert (gone.until.text, gone.until.gone, gone.seconds) == ("b", True, None)
+    def test_the_seconds_of_a_wait_for_something_are_its_longest(self):
+        wait = self.one(kind="wait", until={"text_gone": "c"}, text="", seconds=0)
+        assert (wait.until.text, wait.until.gone, wait.timeout) == ("c", True, None)
+        wait = self.one(kind="wait", text="", text_gone="b", seconds=90)
+        assert (wait.until.text, wait.timeout, wait.seconds) == ("b", 90, None)
+        wait = self.one(kind="wait", text="a", seconds=2, timeout=30)
+        assert (wait.until.text, wait.timeout, wait.seconds) == ("a", 30, None)
         with pytest.raises(Exception, match="'text', 'text_gone' or 'seconds' above 0"):
             self.one(kind="wait", text="", text_gone="", seconds=0)
 

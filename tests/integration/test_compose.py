@@ -102,7 +102,7 @@ class _BreakingLLM(ScriptedLLM):
             self.call_count += 1
             if self.partial:
                 yield self.partial
-            raise RuntimeError("provider down")
+            raise ConnectionError("provider down")
         async for chunk in super().chat(messages, **kwargs):
             yield chunk
 
@@ -357,7 +357,8 @@ class TestComposeIntegration:
                 await flaky2.close()
 
             # A model that breaks off is a failure too, with or without a
-            # part of the answer: every attempt runs, then the fallback.
+            # part of the answer: no wait for it, every attempt runs, then the
+            # fallback.
             for partial in ("", "half an ans"):
                 broken = _BreakingLLM(partial)
                 async with await agent(_config("broken", tmp_path), llm=broken) as b:
