@@ -299,7 +299,7 @@ async def test_a_side_conversation_leaves_the_given_files_to_the_creature(tmp_pa
         side = await one.agent.subagent_manager.start_side("What is it about?")
         ended = await asyncio.wait_for(one.agent.subagent_manager.get_task(side), 20)
         assert ended.output == "It is about birds."
-        [listed] = (tmp_path / "sessions").rglob("list.txt")
+        [listed] = (tmp_path / "sessions").rglob("given_copies/*/list.txt")
         call = f"[/read]\n@@path={listed}\n[read/]"
         llm.script += [ScriptEntry(call), ScriptEntry("Done.")]
         await one.agent.run("Read it again.")
