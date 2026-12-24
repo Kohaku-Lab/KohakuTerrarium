@@ -1,6 +1,6 @@
 ---
 title: Serving
-summary: `kt serve` 提供 HTTP API + WebSocket + Web dashboard，另外還有 `kt app` 提供原生桌面版。
+summary: `kt serve` 提供 HTTP API + WebSocket + 網頁介面，另外還有 `kt app` 提供原生桌面版。
 tags:
   - guides
   - serving
@@ -85,7 +85,7 @@ kt serve restart                # 先 stop，再用同樣的選項 start
 kt serve at-login on            # 登入時自動啟動；預設關閉
 ```
 
-`stop` 與 `restart` 會讓伺服器儲存工作階段，並結束它們正在執行的東西。有生物在工作時，指令會寫出它們的名字。超過 `--timeout` 秒，伺服器不管在做什麼都會被結束。原本在執行的工作階段會在下次啟動時回來，回合進行到一半的生物會繼續做完。
+`stop` 與 `restart` 會讓伺服器儲存工作階段，並結束它們正在執行的東西。有生物在工作時，指令會寫出它們的名字。超過 `--timeout` 秒，伺服器不管在做什麼都會被結束。原本在執行的工作階段會在下次啟動時回來，一輪進行到一半的生物會繼續做完。
 
 狀態檔（設定了 `KT_CONFIG_DIR` 時位於該目錄下；`--home-dir` 只移動伺服器的資料，不移動這些檔案）：
 
@@ -126,7 +126,7 @@ npm run dev --prefix src/kohakuterrarium-frontend
 
 ## 伺服器停止回應時
 
-伺服器裡的所有工作階段共用一個事件迴圈，所以一段不讓出控制權的程式碼會卡住所有工作階段。伺服器行程（`kt web`、`kt serve`、`kt app`、lab worker）會監看自己的事件迴圈。迴圈超過 500 毫秒沒有回應時，會向該行程在 `~/.kohakuterrarium/logs/` 裡自己的記錄檔和伺服器的 stderr（`kt serve logs`）寫一筆警告：
+伺服器裡的所有工作階段共用一個事件迴圈，所以一段不讓出控制權的程式碼會卡住所有工作階段。伺服器程序（`kt web`、`kt serve`、`kt app`、lab worker）會監看自己的事件迴圈。迴圈超過 500 毫秒沒有回應時，會向該程序在 `~/.kohakuterrarium/logs/` 裡自己的日誌和伺服器的 stderr（`kt serve logs`）寫一筆警告：
 
 ```
 Event loop is not responding [loop_stack=... > my_tools/scan.py:31:_execute, stalled_ms=530, gc_pause_ms=0, busy_threads=kt-io_2: kohakuterrarium/session/history/replay.py:312:dedupe_adjacent_duplicate_events, stalls_not_logged=0]
@@ -148,9 +148,9 @@ Event loop is not responding [loop_stack=... > my_tools/scan.py:31:_execute, sta
 伺服器只負責頁面，每個帳號的生物在旁邊的一個程序裡執行；設定 [`node.process: same`](../reference/configuration.md#節點程序-nodejson) 則全部放在伺服器裡：
 
 - **它很忙。** 生物卡住程序超過 3 秒時顯示為忙碌。列表顯示最後知道的內容，訊息在那一步做完後才讀。
-- **它結束了。** KT 會重新啟動它並開啟它的工作階段。被中斷的回合會標出來，只有按下**繼續**（或傳送訊息）才會接著做。排在它後面的訊息會送出。還在啟動的工作階段會帶著啟動時的設定回來；如果啟動還沒進行到生物那一步，就什麼都不留下。
+- **它結束了。** KT 會重新啟動它並開啟它的工作階段。被中斷的輪次會標出來，只有按下**繼續**（或傳送訊息）才會接著做。排在它後面的訊息會送出。還在啟動的工作階段會帶著啟動時的設定回來；如果啟動還沒進行到生物那一步，就什麼都不留下。
 - **同一個工作階段在工作、啟動或開啟時它連續結束三次。** 那個工作階段保持關閉，直到你開啟它，還在排隊的訊息那時標示為**未傳送**；其他的會回來。
-- **十分鐘內結束三次，而找不到這樣的工作階段。** 它會停下來，KT 在 10 分鐘後再啟動它，之後隔一小時，接著每小時一次，直到它能執行滿十分鐘。頁面會寫出下次再試的時間；按**重新啟動**就立刻再試。已保存的工作階段仍在列表裡，伺服器的紀錄檔會寫出程序每次結束時在做什麼，例如正在帶回哪個工作階段或哪個 Gems。
+- **十分鐘內結束三次，而找不到這樣的工作階段。** 它會停下來，KT 在 10 分鐘後再啟動它，之後隔一小時，接著每小時一次，直到它能執行滿十分鐘。頁面會寫出下次再試的時間；按**重新啟動**就立刻再試。已保存的工作階段仍在列表裡，伺服器的日誌會寫出程序每次結束時在做什麼，例如正在帶回哪個工作階段或哪個 Gems。
 - **你重新啟動它**：設定 → 生物執行 → 重新啟動生物。頁面不受影響，正在工作的生物會自己接著做，和伺服器重新啟動之後一樣。
 
 有[帳號](authentication.md)時，帳號的程序 15 分鐘沒有人需要就會結束（[`idle_minutes`](../reference/configuration.md#節點程序-nodejson)），把記憶體讓出來。帳號的下一個頁面或請求會再啟動它，工作階段和之前一樣。只要裡面有事在進行，或有什麼可能自己醒來，它就不會結束：
@@ -164,7 +164,7 @@ Event loop is not responding [loop_stack=... > my_tools/scan.py:31:_execute, sta
 - 沒有保存的工作階段
 - 用 `keeps_awake()` 表示需要的外掛
 
-伺服器和這個程序各寫一個記錄檔，位於 `~/.kohakuterrarium/logs/`；程序結束時的結束碼在伺服器的那個裡。日誌檢視（工作階段的除錯頁）依時間一起顯示兩者，也可以只看其中一個。舊的記錄檔[在 30 天後刪除](../reference/configuration.md#記錄檔-logsjson)。
+伺服器和這個程序各寫一個日誌，位於 `~/.kohakuterrarium/logs/`；程序結束時的結束碼在伺服器的那個裡。日誌檢視（工作階段的除錯頁）依時間一起顯示兩者，也可以只看其中一個。舊的日誌[在 30 天後刪除](../reference/configuration.md#記錄檔-logsjson)。
 
 ## 疑難排解
 
@@ -173,7 +173,7 @@ Event loop is not responding [loop_stack=... > my_tools/scan.py:31:_execute, sta
 - **`kt serve status` 說無法確定伺服器是否在執行。** 記錄的 process id 正在使用中，但 `kt serve` 無法判斷那是不是它的 server。照印出的訊息處理：是 server 就手動結束它，不是就刪除 `~/.kohakuterrarium/run/web.json`。
 - **port 8001 被佔用。** `kt web` 與 `kt serve` 會用下一個空著的 port，並印出網址。要自己選就用 `--port`。
 - **`kt web` 沒有自動開瀏覽器。** 它只會印出 URL，請自己打開。
-- **從另一台主機連不到 daemon。** 你綁的是 `127.0.0.1`。請先設定登入（見[身份驗證](authentication.md)），再用 `--host 0.0.0.0` 重啟。啟動訊息會列出其他裝置可用的位址；未設定登入時會警告：能連到伺服器的任何人都能在這台電腦上執行命令。
+- **從另一台主機連不到 daemon。** 你綁的是 `127.0.0.1`。請先設定登入（見[身份驗證](authentication.md)），再用 `--host 0.0.0.0` 重啟。啟動訊息會列出其他裝置可用的位址；未設定登入時會警告：能連到伺服器的任何人都能在這台電腦上執行指令。
 - **`kt app` 沒有打開視窗。** 缺少 `pywebview` 時，終端機會寫出安裝它的指令；其他原因寫在 `~/.kohakuterrarium/app.log`。`kt web` 不需要視窗。
 
 ## 延伸閱讀

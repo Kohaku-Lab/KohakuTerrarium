@@ -1,6 +1,6 @@
 ---
 title: 给你的主机加锁
-summary: 一步步给 KohakuTerrarium 主机加上身份验证，从「局域网谁都能用」到「家人各自登录、只有我能改设置」。
+summary: 一步步给 KohakuTerrarium 主机加上身份验证，从“局域网谁都能用”到“家人各自登录、只有我能改设置”。
 tags:
   - tutorials
   - auth
@@ -178,11 +178,11 @@ curl -X POST http://localhost:8001/api/settings/keys \
 ## Level 3：多用户（再加 10 分钟）
 
 现在每个人用自己的用户名 + 密码登录。他们的聊天会话、标签页、
-UI 偏好都隔离到各自账户。共享资源（LLM key、配置文件、MCP 服务器、
+UI 偏好都隔离到各自账号。共享资源（LLM key、配置文件、MCP 服务器、
 已装包）继续共享，因为管理员只需要管理一次。
 
-**设置** → **账户** → **这个 KT 有好几个人用** 可以在网页上完成步骤 1 和 2，不用重新启动，见
-[在网页上启用账户](../guides/authentication.md#在网页上启用账户)。用文件的做法：
+**设置** → **账号** → **这个 KT 有好几个人用** 可以在网页上完成步骤 1 和 2，不用重新启动，见
+[在网页上启用账号](../guides/authentication.md#在网页上启用账户)。用文件的做法：
 
 ### 步骤 1：编辑 config.toml
 
@@ -273,7 +273,7 @@ curl -X POST http://你的主机:8001/api/auth/login \
 
 ### 把现有会话迁到你的用户命名空间
 
-如果你之前一直单用户用主机，想把现有对话保留在你的新账户下：
+如果你之前一直单用户用主机，想把现有对话保留在你的新账号下：
 
 ```bash
 kt admin migrate --from-shared-state --to-user operator --dry-run
@@ -317,7 +317,7 @@ kt admin users grant alice    # alice → 管理员
 kt admin users demote alice   # alice → 普通用户
 ```
 
-CLI 拒绝降级 / 禁用最后一个活跃管理员，避免你把自己锁在外面。
+CLI 拒绝降级 / 停用最后一个活跃管理员，避免你把自己锁在外面。
 
 ### 列出主机上的人
 

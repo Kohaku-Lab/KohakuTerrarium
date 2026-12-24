@@ -1,6 +1,6 @@
 ---
 title: 前端
-summary: Vue 3 dashboard 的版面、狀態 store、WebSocket 接線，以及怎麼貢獻 UI 變更。
+summary: Vue 3 網頁介面的版面、狀態 store、WebSocket 接線，以及怎麼貢獻 UI 變更。
 tags:
   - dev
   - frontend
@@ -8,7 +8,7 @@ tags:
 
 # 前端架構
 
-Vue 3 web dashboard 的開發者參考。包含元件樹、store 設計、WebSocket 協定，以及怎麼加新的檢視。
+Vue 3 網頁介面的開發者參考。包含元件樹、store 設計、WebSocket 協定，以及怎麼加新的檢視。
 
 ## 開發迴圈
 
@@ -146,13 +146,13 @@ python scripts/page_lines/measure.py http://127.0.0.1:8001 --size 390 --click "[
 
 由 `features/chat/store/chat.js` 管理。串流文字 chunk、工具的開始與結束、token 用量、session info 與壓縮事件。
 
-上游模型的恢復以暫時的 `type: "model_recovery"` frame 表示，帶有 `source`、`turn_index`、`branch_id`、`request_id`、`request_started_at`、`sequence` 與 `phase`（`"waiting"`、`"reconnecting"` 或 `null`）。本機與遠端接上時，`session_info.model_recovery` 欄位帶有目前的快照。`features/chat/store/recovery.js` 拒絕過時的 request / sequence 標記，並在回合結束時清除；chat store 只在所看的分支上顯示。這些 frame 不進入工作階段的對話記錄。它們描述的是與模型的連線，與瀏覽器的 `wsStatus` 無關。
+上游模型的恢復以暫時的 `type: "model_recovery"` frame 表示，帶有 `source`、`turn_index`、`branch_id`、`request_id`、`request_started_at`、`sequence` 與 `phase`（`"waiting"`、`"reconnecting"` 或 `null`）。本機與遠端接上時，`session_info.model_recovery` 欄位帶有目前的快照。`features/chat/store/recovery.js` 拒絕過時的 request / sequence 標記，並在一輪結束時清除；chat store 只在所看的分支上顯示。這些 frame 不進入工作階段的對話記錄。它們描述的是與模型的連線，與瀏覽器的 `wsStatus` 無關。
 
 ### Logs (`/ws/logs`)
 Server 程序的 log tail。訊息：`{type: "meta"|"line"|"error", ...}`。Line 會解析成 `{source, ts, level, module, text}`。
 
 ### Terminal (`/ws/sessions/{session_id}/creatures/{creature_id}/pty`)
-代理工作目錄下的 PTY shell。訊息：
+agent 工作資料夾下的 PTY shell。訊息：
 - Client → Server：`{type: "input", data: "..."}`、`{type: "resize", rows, cols}`
 - Server → Client：`{type: "output", data: "..."}`、`{type: "error", data: "..."}`
 
@@ -182,7 +182,7 @@ Server 程序的 log tail。訊息：`{type: "meta"|"line"|"error", ...}`。Line
 - `viewController.js` 是 `kt.view` renderer 的 `onOpen` / `onClose` / `onAck`。它只處理 `inputs` 由本 chat store 送出的 widget（`store.ownsInput(ids)`）；帶 `target()` 的檢視只提供給該生物的 chat 分頁（`store.creatureForTab(tab)` 會把 `root` 別名對應過去）。每個 widget 有一筆生命週期紀錄（open，送出成功後為 replied），關閉後留下墓碑，因此最多回覆一次。每個檢視最多一個待處理提議，新的提議會先取消舊的。
 - 套用會立即變更檢視並回覆 `applied`；收到該回覆的 `widget_ack`（狀態 `accepted`）才算確認（`dropped`、`unknown`、`rate_limited` 的 ack 單獨不作決定，因為叢集裡每個 worker 都可能各回一次）。送出失敗、`CONFIRM_GRACE_MS`（3 秒）內沒有 `accepted`、或 store 先斷線時，若檢視仍是套用後的狀態就回滾，提議列用一行說明。只有確認的變更才提供復原；revision 變動、關閉提示或套用下一個提議時復原消失。檢視 revision 來自 `nextViewRevision()`，同一視窗內只增不減。放棄連線的 store 會撤回待處理的提議，不作回覆。
 - `ViewProposalBar.vue` 顯示待處理的提議（套用 / 取消），套用後提供本地復原。檢視把它放在自己的控制項上方。
-- `register.js` 註冊 renderer。由 `main.js` 呼叫，所以 dashboard 會宣告 `kt.view`，共用 chat 套件不會。renderer 在所有視窗中都是 `hidden`：檢視上的提議列就是介面，工具呼叫區塊是聊天中的紀錄。
+- `register.js` 註冊 renderer。由 `main.js` 呼叫，所以網頁介面會宣告 `kt.view`，共用 chat 套件不會。renderer 在所有視窗中都是 `hidden`：檢視上的提議列就是介面，工具呼叫區塊是聊天中的紀錄。
 
 目前唯一的檢視是 Trace 分頁（`features/history/viewer/trace/traceView.js`）：`session.trace:<owner>`，狀態 `{errors_only, agent}`，target 是選擇器目前顯示的 agent，action `set_errors_only`。任何 Trace 篩選條件（包括選擇器）變動或重新綁定 session 時 revision 都會前進。選擇器的值是 session namespace，等於作為 chat 分頁名稱的生物名稱；附加 agent 的 namespace 不會對應到任何分頁，所以不會提供。新增檢視照同樣的方式：在 setup 中註冊、卸載時註銷，並透過檢視自己的狀態套用變更，讓使用者和生物走同一條路。
 

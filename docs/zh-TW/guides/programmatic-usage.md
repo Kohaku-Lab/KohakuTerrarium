@@ -11,7 +11,7 @@ tags:
 
 寫給想把 agent 嵌進自己 Python 程式的讀者。
 
-生物 (creature) 不是一個設定檔，設定檔只是描述它。運行中的
+生物 (creature) 不是一個設定檔，設定檔只是描述它。執行中的
 agent 是一個 async Python 物件，而整個程式化介面建立在三個承諾上：
 
 1. **有型別的輪次。** `run()` 回傳 `TurnResult` (status、text、
@@ -29,8 +29,8 @@ agent 是一個 async Python 物件，而整個程式化介面建立在三個承
 | 介面 | 什麼時候用 |
 |---|---|
 | `Agent` | 一個 agent、不需要引擎功能。`await Agent.build(...)` 之後 `run` / `run_stream`。 |
-| `Terrarium` | 執行期引擎。每隻生物獨立的工作目錄、session 檔、頻道、熱插拔、事件。只要跑超過一個 agent（或一個你想持久化的 agent）就用它。 |
-| `Creature` | 引擎內運行中的 agent：`run`、`run_stream`、`attach`、`get_status`。由 `add_creature` / `with_creature` 回傳。 |
+| `Terrarium` | 執行期引擎。每隻生物獨立的工作資料夾、session 檔、頻道、熱插拔、事件。只要跑超過一個 agent（或一個你想持久化的 agent）就用它。 |
+| `Creature` | 引擎內執行中的 agent：`run`、`run_stream`、`attach`、`get_status`。由 `add_creature` / `with_creature` 回傳。 |
 | `Studio` | 引擎之上的管理門面 (目錄、已儲存的工作階段、編輯器)。見 [Studio 使用指南](studio.md)。 |
 | `compose` | 請求範圍的 pipeline (`>>`、`&`、`\|`、`*`)，見[組合](composition.md)。 |
 
@@ -79,7 +79,7 @@ asyncio.run(main())
 
 ## 並行的請求與取消
 
-同一個 agent 上並行的 `run()`、`run_event()` 與 `run_stream()` 請求，依先進先出的順序各自成為一個回合，各有自己的結果。它們共用 agent 的對話歷史。一般的互動輸入與背景完成仍照平常的方式合併。
+同一個 agent 上並行的 `run()`、`run_event()` 與 `run_stream()` 請求，依先進先出的順序各自成為一輪，各有自己的結果。它們共用 agent 的對話歷史。一般的互動輸入與背景完成仍照平常的方式合併。
 
 取消呼叫方的 task 只會撤回它自己的請求。還在排隊的請求不會執行；進行中的請求會中斷它的控制器與前景 job。清理之後會重新拋出取消。明確放到背景的 job 不受影響。取消請求不會丟掉排隊中無關的 Drive 送達，也不會回報為使用者停止；那是 `agent.interrupt()` 的作用。
 
@@ -177,8 +177,8 @@ agent.add_subagent(subagent_cfg)
 
 ## 引擎：`Terrarium`
 
-每個行程一個引擎，托管所有生物；獨立 agent 就是一張單生物圖。
-需要每隻生物獨立的工作目錄、session 檔、頻道或執行期拓樸時，
+每個程序一個引擎，托管所有生物；獨立 agent 就是一張單生物圖。
+需要每隻生物獨立的工作資料夾、session 檔、頻道或執行期拓樸時，
 就拿出引擎。
 
 ### 標準批次模式

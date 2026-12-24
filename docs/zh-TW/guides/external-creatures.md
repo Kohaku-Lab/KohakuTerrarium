@@ -51,21 +51,21 @@ class MyHarnessCreature(ExternalCreature):
         await self.client.cancel()
 ```
 
-`run_turn` 在 harness 的回合結束時返回。harness 的所有輸出與動作都透過 `self.host` 回報；KT 把它們轉成與一般回合相同的輸出事件、活動與工作階段紀錄。
+`run_turn` 在 harness 的一輪結束時返回。harness 的所有輸出與動作都透過 `self.host` 回報；KT 把它們轉成與一般輪次相同的輸出事件、活動與工作階段紀錄。
 
 ## 子類別鉤子
 
 | 鉤子 | 介面 | 呼叫時機 |
 | --- | --- | --- |
-| `async open_harness()` | 一律 | Agent 啟動之後（失敗時於下一回合重試） |
+| `async open_harness()` | 一律 | Agent 啟動之後（失敗時於下一輪重試） |
 | `async close_harness()` | 一律 | Agent 停止之後 |
-| `async run_turn(inputs)` | `converse` | 每回合一次，參數是 `ExternalInput` 列表 |
-| `async steer(inputs)` | `steer` | 回合執行中到達的輸入；使用者的訊息以 KT 的附註開頭，說明手上的任務依然有效 |
-| `async interrupt_turn()` | `interrupt` | 使用者中斷正在執行的回合 |
-| `harness_state() -> dict` | `resume` | 每回合之後與停止時；儲存在工作階段中 |
-| `async restore_harness(state)` | `resume` | 恢復的工作階段的第一個回合之前，且在儲存狀態的那台機器上；無法用它繼續時拋出例外 |
-| `async set_model(model, options)` | `model` | 切換模型後的下一回合之前 |
-| `async system_prompt_changed(prompt)` | `system_prompt` | `host.system_prompt()` 換成新的文字時：第一個回合之前、harness 壓縮之後（`compact_done`）、`update_system_prompt(replace=True)` 之後、換了模型、沒有恢復儲存的狀態，以及一天沒有回合之後又有改變 |
+| `async run_turn(inputs)` | `converse` | 每一輪一次，參數是 `ExternalInput` 列表 |
+| `async steer(inputs)` | `steer` | 輪次執行中到達的輸入；使用者的訊息以 KT 的附註開頭，說明手上的任務依然有效 |
+| `async interrupt_turn()` | `interrupt` | 使用者中斷正在執行的輪次 |
+| `harness_state() -> dict` | `resume` | 每一輪之後與停止時；儲存在工作階段中 |
+| `async restore_harness(state)` | `resume` | 恢復的工作階段的第一輪之前，且在儲存狀態的那台機器上；無法用它繼續時拋出例外 |
+| `async set_model(model, options)` | `model` | 切換模型後的下一輪之前 |
+| `async system_prompt_changed(prompt)` | `system_prompt` | `host.system_prompt()` 換成新的文字時：第一輪之前、harness 壓縮之後（`compact_done`）、`update_system_prompt(replace=True)` 之後、換了模型、沒有恢復儲存的狀態，以及一天沒有輪次之後又有改變 |
 
 宣告了介面卻沒有實作對應鉤子、使用未知介面名稱、或缺少 `converse`，都會在定義類別時拋出 `TypeError`。
 
@@ -82,10 +82,10 @@ class MyHarnessCreature(ExternalCreature):
 | `tools` | `host.tools()` / `host.execute_tool()` | harness 不取得 KT 工具 |
 | `subagents` | `host.subagents()` / `host.run_subagent()` | 不提供子代理 |
 | `triggers` | 輸入攜帶原始訊息文字；`kind`、`channel`、`sender` 說明來源 | 觸發器與頻道事件仍作為對話輸入送達，格式與 KT 控制器相同 |
-| `steer` | 回合中的輸入交給 `steer()` | 回合中的輸入排隊，目前回合結束後作為下一回合送達 |
+| `steer` | 輪次中的輸入交給 `steer()` | 輪次中的輸入排隊，目前這一輪結束後作為下一輪送達 |
 | `plugin_hooks` | 對 harness 內建工具使用 `host.pre_tool_hook()` | 內建工具不經過 KT 外掛判定（透過 `execute_tool` 執行的 KT 工具一律經過外掛鏈） |
 | `approvals` | `host.request_approval()` | 沒有審核往返 |
-| `interrupt` | `interrupt_turn()` 要求 harness 停止 | 中斷只標記回合並取消它正在等待的 KT 工具呼叫；回合在 harness 結束時結束 |
+| `interrupt` | `interrupt_turn()` 要求 harness 停止 | 中斷只標記輪次並取消它正在等待的 KT 工具呼叫；輪次在 harness 結束時結束 |
 | `resume` | 儲存並恢復 harness 狀態；在另一台機器上，或 `restore_harness` 拋出例外時，會開始新的對話，聊天裡會說明（類別上的 `resumes_anywhere = True`：狀態在每台機器上都有效） | 恢復的工作階段啟動新的 harness；工作階段歷史仍可見 |
 | `model` | 允許的切換會呼叫 `set_model()` | 拒絕切換模型並給出明確訊息 |
 | `usage` | `host.emit_usage()` 更新 token 與上下文佔用；帶 `cost_usd` 時也更新代理程式回報的金額 | 沒有用量更新 |
@@ -127,7 +127,7 @@ llm_presets:
 ```
 
 - 選擇綁定後端的模型（`llm=`、`llm_profile:`、預設模型、recipe、恢復的工作階段）時，建構的是綁定的類別而不是一般生物。所有建構路徑都經過 `Agent(...)`，由它做出選擇。
-- 外部生物的 `agent.llm` 是一個身分句柄（模型名稱、識別碼、上下文大小），供狀態顯示使用。任何把它當作模型使用的嘗試都會拋出 `ExternalBackendBindingError`。存在時，provider `class` 用於模型列表（`model_discovery`）與 `kt doctor`；KT 從不把它建構為模型。
+- 外部生物的 `agent.llm` 是一個身分控制代碼（模型名稱、識別碼、上下文大小），供狀態顯示使用。任何把它當作模型使用的嘗試都會拋出 `ExternalBackendBindingError`。存在時，provider `class` 用於模型列表（`model_discovery`）與 `kt doctor`；KT 從不把它建構為模型。
 - KT 在其他地方都拒絕把綁定後端當作模型：一般生物的模型、壓縮或摘要模型、子代理模型、`validate.ping`。`validate.llm` / `kt doctor` 改為檢查生物類別能否匯入。
 
 ### 模型選擇旗標
@@ -149,8 +149,8 @@ llm_backends:
 
 - 每次切換模型都會檢查旗標：`agent.switch_model()`、CLI 與 TUI 中的 `/model`、Studio，以及 HTTP 切換路由（回傳 `400`）。拒絕時拋出 `ModelSelectionRestrictedError`（一種 `ValueError`），目前模型保持不變。
 - 選擇器使用同一規則。模型列表（`/api/settings/models`、`/api/configs/models`、profiles、後端記錄與類型、探索結果列）帶有 `exclusive_to`：`creature_class` 的 id，或 `null`。生物狀態帶有 `creature_class`（後端綁定了該生物的類別時為其 id）和 `locked_backend`（後端名稱，或 `null`）。Web 模型切換器隱藏 `exclusive_to` 與目前生物類別不同的後端；設定了 `locked_backend` 時只顯示該後端。`/model` 與 TUI 選擇器只列出可選擇的模型。
-- 兩個旗標都關閉時，KT 不加入任何選擇規則。一般生物選擇已綁定後端的模型時仍會進入 provider 建構流程，該流程拒絕已綁定的後端（`ExternalBackendBindingError`）。宣告了 `model` 的外部生物會在下一回合之前透過 `set_model()` 收到每次選擇（包括其他後端的模型），並可以在其中拒絕；失敗時恢復舊模型。未宣告 `model` 時，所有切換都會以 `ExternalCreatureUnsupportedError` 拒絕。
+- 兩個旗標都關閉時，KT 不加入任何選擇規則。一般生物選擇已綁定後端的模型時仍會進入 provider 建構流程，該流程拒絕已綁定的後端（`ExternalBackendBindingError`）。宣告了 `model` 的外部生物會在下一輪之前透過 `set_model()` 收到每次選擇（包括其他後端的模型），並可以在其中拒絕；失敗時恢復舊模型。未宣告 `model` 時，所有切換都會以 `ExternalCreatureUnsupportedError` 拒絕。
 
 ## 測試套件
 
-`kohakuterrarium.testing.external.ScriptedExternalCreature` 透過 host 播放回合腳本，並記錄 KT 交給它的內容。以較窄的 `interfaces` 子類別化它即可測試預設處理，或把它綁定到測試後端以端到端測試套件的綁定。
+`kohakuterrarium.testing.external.ScriptedExternalCreature` 透過 host 播放輪次腳本，並記錄 KT 交給它的內容。以較窄的 `interfaces` 子類別化它即可測試預設處理，或把它綁定到測試後端以端到端測試套件的綁定。

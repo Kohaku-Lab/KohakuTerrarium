@@ -133,7 +133,7 @@ Here is the split:
 </ui>
 ```
 
-- `src` 是相对于生物工作目录的路径，或绝对路径。同一个会话的 artifact 网址也可以。
+- `src` 是相对于生物工作文件夹的路径，或绝对路径。同一个会话的 artifact 网址也可以。
 - `table` 与 `chart` 读取 CSV、TSV、JSON（对象或列表组成的列表、`{columns, rows}` 对象，或由列表组成的对象）与
   JSON Lines。`columns` 以名称选择列并设置格式；`x` 与 `y` 指定图表的标签列与数值列。不写时，表格显示所有列，图表用
   第一列当标签，其他数值列各成一个系列。
@@ -141,7 +141,7 @@ Here is the split:
 - 网页界面在画出块时才读文件，所以刷新或恢复的会话会显示文件现在的内容。文件不存在或不能读取时，原位会显示
   消息。
 - 文件内容只留在浏览器的组件里，不会进入 `state` 或表达式，所以 `send` 带不走它。
-- 远程网址、`file:` 网址、工作目录以外的网络共享与其他会话的 artifact 都会被拒绝；只能用自己文件夹的账号看不到那以外的文件。
+- 远程网址、`file:` 网址、工作文件夹以外的网络共享与其他会话的 artifact 都会被拒绝；只能用自己文件夹的账号看不到那以外的文件。
   块无法加载远程的跟踪像素。
 - 文件在运行这只生物的机器上读取。
 - 终端会画出图片；`table` 与 `chart` 的文件只打印出文件名。
@@ -167,7 +167,7 @@ fmt pct range join keys values str num`。限制：每个表达式 64 KB、100 0
 - **Markdown** 可以直接写在能包含子组件的组件里。
 
 一个错误只影响它所在的部分。不认识的组件会显示它的子组件或文字；有属性读不懂的组件会略过那个属性照样画出来；画不出来的
-组件会留下一行小字，写出它的名称。只有完全没有东西可画的块，才会显示成折叠的源码。
+组件会留下一行小字，写出它的名称。只有完全没有东西可画的块，才会显示成收起的源码。
 
 生物只会得知没有送达用户的部分。它的下一次请求会带一段简短说明，写出第几个块、原因，以及最多三个相关组件的属性，例如
 `- block 2: <pie3>: there is no such component`。自动修正的地方不会提到。
@@ -181,7 +181,7 @@ fmt pct range join keys values str num`。限制：每个表达式 64 KB、100 0
 
 Rich CLI（`kt run --mode cli`）与 TUI 把每个完成的块打印成文字：数字、表格、列表、图表的系列，按钮则是 `[label]`。
 
-块还在产生时，终端会显示「building UI」，而不是原始标签。终端画不出网页，所以 `ui.apps` 在那里
+块还在产生时，终端会显示“building UI”，而不是原始标签。终端画不出网页，所以 `ui.apps` 在那里
 不提供 `canvas`；把 `canvas` 写进 `tools:`，它在每个客户端都有。
 
 ## 画布（`canvas`）
@@ -234,7 +234,7 @@ plugins:
 ### Sandbox 与网络
 
 - 框架是 `sandbox="allow-scripts allow-forms allow-downloads"`，来源不透明：没有 cookie、没有界面的存储、碰不到外层页面，也不能带着
-  凭证调用 API。
+  凭据调用 API。
 - 页面里的 `localStorage` 是替代品：最多 48 KB，和 `kt.state` 一样跟着页面保留；`sessionStorage` 只到页面重新加载为止。
   连到网络的链接与 `window.open` 会经过 `kt.openLink`；`navigator.clipboard.writeText` 在点击之后可用。`alert`、`confirm`
   和 `prompt` 不会显示任何东西。
@@ -310,7 +310,7 @@ plugins:
   - `onAck`：这种小工具的每个实时 `widget_ack` 都会运行，刚关闭之后也是；`ctx.status` 是 `accepted`、`dropped`、
     `unknown` 或 `rate_limited`，`ctx.kind` 是 `message` 或 `state`。
   - `hidden(widget)` 返回 `true` 时，聊天完全不画这个小工具，连框也没有；`bare(widget)` 返回 `true` 时只画组件本身，没有
-    按钮与「已关闭」的说明。
+    按钮与“已关闭”的说明。
 
   从历史重建的小工具不会运行前三个。包的 `kind: widget` 贡献不接受这些选项。
 - **压缩。** 工具可以重写 `BaseTool.compact_arguments(args)` 来缩短自己的旧调用；默认保持参数不变。

@@ -11,7 +11,7 @@ tags:
 # Studio 使用指南
 
 寫給想把 KohakuTerrarium 嵌進 Python 服務、自動化腳本或自製
-dashboard 的讀者。
+網頁介面的讀者。
 
 `Studio` 是 `Terrarium` 執行期引擎之上的管理門面。
 它包住一個引擎，把 CLI 指令和 HTTP 路由共用的操作整理成幾組：
@@ -418,7 +418,7 @@ HTTP 層 (`api/`) 用一個 adapter 統一轉換：`NotFoundError`
 在你的邊界做同樣的對應。
 
 兩個 Studio 實例彼此獨立：session 註冊表掛在實例上
-(錨定在它的引擎)，所以在一個行程裡嵌多個 studio（或在多使用者
+(錨定在它的引擎)，所以在一個程序裡嵌多個 studio（或在多使用者
 伺服器上一個請求一個）不會互相污染。
 
 ## Studio vs Terrarium

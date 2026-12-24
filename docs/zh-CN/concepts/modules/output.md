@@ -20,7 +20,7 @@ sink 可以不只一个。生物可以同时输出到 stdout、串流到 TTS、�
 
 ## 为什么它存在
 
-「把 LLM 回复打印到 stdout」只是最简单的情况。真实部署还得回答一些简单情况
+“把 LLM 回复打印到 stdout”只是最简单的情况。真实部署还得回答一些简单情况
 不会碰到的问题：
 
 - 当有三个 listener 时，串流中的 LLM chunk 要送去哪里？
@@ -28,7 +28,7 @@ sink 可以不只一个。生物可以同时输出到 stdout、串流到 TTS、�
 - 面向用户的文字与面向日志的文字，应不应该共享同一个 sink？
 - 如果生物跑在 web UI 里，究竟是谁在订阅这些事件？
 
-框架不想替每种介面各自特判，所以提供一个统一的 router，把每个 sink 都视为
+框架不想替每种界面各自特判，所以提供一个统一的 router，把每个 sink 都视为
 具名输出。
 
 ## 我们怎么定义它
@@ -39,16 +39,16 @@ sink 可以不只一个。生物可以同时输出到 stdout、串流到 TTS、�
 持有一组这类模块（一个默认输出，以及任意数量的 `named_outputs`），
 并把事件扇出出去。
 
-控制器的文字串流会流向默认输出。若要在途中改写文字（rewriter、安全过滤器、
+控制器的文字符串流会流向默认输出。若要在途中改写文字（rewriter、安全过滤器、
 摘要器），请把自订模块设为默认输出。
 
 ## 我们怎么实现它
 
 内建输出：
 
-- **`stdout`**：一般终端机输出，可配置 prefix / suffix / stream-suffix。
+- **`stdout`**：一般终端输出，可配置 prefix / suffix / stream-suffix。
 - **`stdout_prefixed`**：为每一行加上前缀的 stdout，适合标记侧边输出。
-- **`console_tts`**：仅限终端机的 TTS shim，会逐字打印文字，适合 demo 与测试。
+- **`console_tts`**：仅限终端的 TTS shim，会逐字打印文字，适合 demo 与测试。
 - **`dummy_tts`**：静默的 TTS 形态输出，适合测试与生命周期布线。
 - **`tui`**：当生物在 TUI 下执行时，使用 Textual 显示。
 - **（隐含）web streaming output**：当生物跑在 HTTP/WebSocket server
@@ -61,7 +61,7 @@ sink 可以不只一个。生物可以同时输出到 stdout、串流到 TTS、�
 
 ## 因此你可以做什么
 
-- **依用途分流 sink**。 把给用户看的回答送到 stdout，把除错笔记送到
+- **依用途分流 sink**。 把给用户看的回答送到 stdout，把调试笔记送到
   写档的 `logs` named output，把最终产物送到 Discord webhook。
 - **后处理文字**。 把自订模块设为默认输出，
   在控制器文字抵达用户之前先清理、翻译或加上浮水印。

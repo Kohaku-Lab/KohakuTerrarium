@@ -33,7 +33,7 @@ tags:
 - `to_resume_dict()` / `from_resume_dict()`，讓 trigger 能跨工作階段保存與恢復；
 - 一個 `trigger_id` 供定址使用（讓工具可以列出 / 取消它）。
 
-trigger manager 會為每個已註冊 trigger 啟動一個背景作業。每個作業都會反覆迭代 `fire()`，把每個事件立刻放進佇列，回合進行中也一樣。設了 `waits_for_turn = True` 的 trigger 類別（`timer`、`scheduler`、`context`）會等回應上一次觸發的回合結束後，才開始下一次等待，所以緩慢的回合不會積壓觸發。
+trigger manager 會為每個已註冊 trigger 啟動一個背景作業。每個作業都會反覆迭代 `fire()`，把每個事件立刻放進佇列，一輪進行中也一樣。設了 `waits_for_turn = True` 的 trigger 類別（`timer`、`scheduler`、`context`）會等回應上一次觸發的輪次結束後，才開始下一次等待，所以緩慢的輪次不會積壓觸發。
 
 ## 我們怎麼實作它
 
@@ -46,7 +46,7 @@ trigger manager 會為每個已註冊 trigger 啟動一個背景作業。每個�
 
 框架也內建了時鐘對齊的 `SchedulerTrigger`，但它是以 setup tool `add_schedule` 的形式暴露，而不是 `triggers:` 裡的設定期類型。
 
-接收端常見的 `TriggerEvent` 類型有：`user_input`（來自 input 模組）、`timer`、`channel_message`（來自 channel trigger）、`tool_complete`、`subagent_output`、`creature_output`（另一隻生物透過 `output_wiring` 在回合結束時送出的輸出；這是框架自動發出的，不是由模組觸發），以及 `error`。
+接收端常見的 `TriggerEvent` 類型有：`user_input`（來自 input 模組）、`timer`、`channel_message`（來自 channel trigger）、`tool_complete`、`subagent_output`、`creature_output`（另一隻生物透過 `output_wiring` 在一輪結束時送出的輸出；這是框架自動發出的，不是由模組觸發），以及 `error`。
 
 `TriggerManager`（`core/trigger_manager.py`）擁有這些執行中的作業，會把完成結果接回 agent 的事件 callback，並把 trigger 狀態持久化到工作階段儲存中，讓 `kt resume` 可以重新建立它們。
 
@@ -55,14 +55,14 @@ trigger manager 會為每個已註冊 trigger 啟動一個背景作業。每個�
 ## 因此你可以做什麼
 
 - **週期性 agent。** 每小時觸發一次的 `timer`，可以讓某隻生物定期重新整理它對檔案系統或某組指標的觀察。
-- **跨生物接線。** `channel` trigger 是讓以頻道為基礎的生態瓶通訊成立的機制。對於確定性的 pipeline 邊，框架也會在生物宣告 `output_wiring` 時，於回合結束發出 `creature_output` 事件，見 [生態瓶](../multi-agent/terrarium.md)。
+- **跨生物接線。** `channel` trigger 是讓以頻道為基礎的生態瓶通訊成立的機制。對於確定性的 pipeline 邊，框架也會在生物宣告 `output_wiring` 時，於輪次結束發出 `creature_output` 事件，見 [生態瓶](../multi-agent/terrarium.md)。
 - **由上下文驅動的摘要。** `context` trigger 可以對快速更新做 debounce，等共享狀態穩定後再派遣 `summarize` 子代理。
 - **執行期排程。** `add_schedule` setup tool 讓 agent 能在執行時安裝時鐘對齊的重複喚醒，而不必把它硬編碼進 `triggers:`。
 - **自適應監看器。** 某個自訂 trigger 的 `fire()` 若內部跑一隻小型巢狀 agent，就能依據判斷而不是固定規則來決定*何時*喚醒外層生物。參見 [patterns](../patterns.md)。
 
 ## 不要被它框住
 
-一隻生物可以沒有任何 trigger。也可以只有 trigger（沒有 input）。框架不替這些配置排高低，只是全部都支援。而且因為 trigger 本身就是一個 Python 物件，你完全可以把一隻 agent 塞進去，做出一個會*思考*是否該觸發，而不是照手寫規則執行的 watcher。這種模式讓「具 agent 特性的環境式行為」變得很便宜。
+一隻生物可以沒有任何 trigger。也可以只有 trigger（沒有 input）。框架不替這些設定排高低，只是全部都支援。而且因為 trigger 本身就是一個 Python 物件，你完全可以把一隻 agent 塞進去，做出一個會*思考*是否該觸發，而不是照手寫規則執行的 watcher。這種模式讓「具 agent 特性的環境式行為」變得很便宜。
 
 ## 另見
 

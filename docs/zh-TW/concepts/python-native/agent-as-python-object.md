@@ -11,7 +11,7 @@ tags:
 
 ## 它是什麼
 
-在 KohakuTerrarium 裡，agent 不是一份設定檔，設定檔只是描述它。主要的公開執行期句柄是一隻運行中的 `Creature`：一個由 `Terrarium` 引擎托管的 async Python 物件。子代理是同一套 Agent runtime 在父生物內部的巢狀實例。`Studio` 是引擎之上的管理 facade，負責 catalog、identity、active sessions、persistence、attach 與 editor 流程。更底層的 `kohakuterrarium.core.agent.Agent` 仍然存在，用於進階事件 / 輸出控制。
+在 KohakuTerrarium 裡，agent 不是一份設定檔，設定檔只是描述它。主要的公開執行期控制代碼是一隻執行中的 `Creature`：一個由 `Terrarium` 引擎托管的 async Python 物件。子代理是同一套 Agent runtime 在父生物內部的巢狀實例。`Studio` 是引擎之上的管理 facade，負責 catalog、identity、active sessions、persistence、attach 與 editor 流程。更底層的 `kohakuterrarium.core.agent.Agent` 仍然存在，用於進階事件 / 輸出控制。
 
 所有東西都可以被呼叫、被 await、被組合。
 
@@ -28,7 +28,7 @@ KohakuTerrarium 把這些層折疊起來：你可以直接 `import kohakuterrari
 
 ## 關鍵介面長什麼樣子
 
-應用程式碼優先從引擎層的 `Creature` 句柄開始。它有圖成員身份，也有 streaming chat：
+應用程式碼優先從引擎層的 `Creature` 控制代碼開始。它有圖成員身份，也有 streaming chat：
 
 ```python
 from kohakuterrarium import Terrarium

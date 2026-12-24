@@ -29,13 +29,13 @@ KohakuTerrarium 每個可擴充的介面都是一個 Python 協定。你實作�
 - 實作 `tool_name`、`description` 與 `_execute(args, **kwargs) -> ToolResult`
 - 在 `parameters` 用 JSON schema 向模型說明引數 (或由 `get_parameters_schema()` 回傳)
 - 需要 `context=ToolContext` 時設 `needs_context = True`
-- 要跑好幾分鐘的工作設 `execution_mode = ExecutionMode.BACKGROUND`；沒有設定時，回合會等結果
+- 要跑好幾分鐘的工作設 `execution_mode = ExecutionMode.BACKGROUND`；沒有設定時，輪次會等結果
 - 選用：以 `prompt_contribution()` 提供簡短的 prompt 提示
 - 選用：工具的呼叫必須與同一次回答裡其他不安全的工具保持順序時，標記 `is_concurrency_safe = False`
 - 選用：以 `media_policy = MediaPolicy(...)` 說明結果裡的圖片、影片、音訊如何存放與顯示
 - 選用：覆寫 `get_full_documentation()`（由 `info` 框架指令載入）
-- 如果呼叫只讀取、與使用者或隊伍對話、或只記代理自己的筆記，設 `changes_nothing = True`；審批（開了 `skip_unchanging` 的 `permgate`）便不會詢問它。工具只有一部分呼叫如此時，覆寫 `only_reads(args)`，對那些呼叫回傳 `True`
-- 選用：參數只有模型看得懂時，覆寫 `explained(args, context)`，呼叫前的詢問會顯示它的回傳值（`browser_act` 會在 ref 後面加上控制項的名稱）。工作與工作目錄無關時，設 `runs_in_folder = False`
+- 如果呼叫只讀取、與使用者或隊伍對話、或只記 agent 自己的筆記，設 `changes_nothing = True`；審批（開了 `skip_unchanging` 的 `permgate`）便不會詢問它。工具只有一部分呼叫如此時，覆寫 `only_reads(args)`，對那些呼叫回傳 `True`
+- 選用：參數只有模型看得懂時，覆寫 `explained(args, context)`，呼叫前的詢問會顯示它的回傳值（`browser_act` 會在 ref 後面加上控制項的名稱）。工作與工作資料夾無關時，設 `runs_in_folder = False`
 - 選用：幾個工具屬於同一組時，為它們設定 `allowed_as = "myfamily_*"`；使用者對其中一個選了「Always allow」，就等於允許符合這個樣式的每個工具（瀏覽器工具都是 `browser_*`）
 - 設 `shows_draft = True` 並實作 `draft(arguments)`，用戶端便能在模型還在寫呼叫時顯示已寫出的內容（例如 `canvas`）
 
@@ -77,9 +77,9 @@ tools:
 
 工具執行模式（以 `BaseTool.execution_mode` 設定）：
 
-- **direct** (預設)：在同一回合 await，結果變成 `tool_complete` 事件。
+- **direct** (預設)：在同一輪 await，結果變成 `tool_complete` 事件。
 - **background**：送出後回傳 job id，結果晚點再到。
-- **stateful**：類似 generator，跨回合 yield 中間結果。
+- **stateful**：類似 generator，跨輪 yield 中間結果。
 
 並行是另一個設定：工具會不安全地改動共用狀態時（破壞性的 shell 指令、寫入同一個資源等），設 `is_concurrency_safe = False`。executor 會按回答裡的順序執行這類工具的直接呼叫；轉到背景的不會擋住其他呼叫。
 
@@ -94,7 +94,7 @@ class UploadTool(BaseTool):
     path_arguments = {"media": "read", "save_to": "write"}
 ```
 
-內建的 `sandbox` 外掛會在工具執行前，對每個宣告的參數套用 `fs_read` / `fs_write` / `fs_deny` 策略。值可以是一個路徑或路徑清單；相對路徑以 agent 的工作目錄解析，與 `ToolContext.resolve_path` 相同。沒有宣告時沙箱看不到路徑，所以會碰檔案的套件工具都應該宣告。外掛會在 `pre_tool_execute` 的 `tool` 關鍵字參數收到工具實例。
+內建的 `sandbox` 外掛會在工具執行前，對每個宣告的參數套用 `fs_read` / `fs_write` / `fs_deny` 策略。值可以是一個路徑或路徑清單；相對路徑以 agent 的工作資料夾解析，與 `ToolContext.resolve_path` 相同。沒有宣告時沙箱看不到路徑，所以會碰檔案的套件工具都應該宣告。外掛會在 `pre_tool_execute` 的 `tool` 關鍵字參數收到工具實例。
 
 ### 宣告網路使用
 
@@ -131,7 +131,7 @@ class MirrorTool(BaseTool):
 
 ### 受限帳戶的使用
 
-啟用帳戶的伺服器可以有[受限帳戶](authentication.md)，其生物不能執行指令。來自套件的工具、
+啟用帳號的伺服器可以有[受限帳號](authentication.md)，其生物不能執行指令。來自套件的工具、
 外掛、觸發器、輸入、輸出或指令對它們會被略去，除非其類別宣告自己不啟動程式，也不執行傳入的程式碼：
 
 ```python
@@ -177,7 +177,7 @@ class ScreenshotViewer(BaseTool):
 單一結果可透過 `ToolResult(metadata={"media_policy": {"persist": True}})`
 覆寫類別預設值，只改它點名的鍵。內建的 `read` 工具以上面的策略回傳已驗證的圖片位元組快照。
 可以時 executor 會把它存成工作階段的 artifact，否則保持內嵌。刪除或覆寫來源檔案不會改變先前的工具結果。
-預覽仍會收合。
+預覽仍會收起。
 
 刻意要暴露即時檔案的工具可以回傳 `file://` URL（`Path(...).resolve().as_uri()`）。provider 在送出時重新讀取，
 web UI 則透過 `GET /api/files/raw?path=…` 提供；檔案是否存在、內容是什麼，由工具負責。
@@ -206,8 +206,8 @@ assert "Did the thing to x" in llm.last_user_message
 - `async start()` / `async stop()`
 - `async get_input() -> TriggerEvent | None`
 
-回傳 `None` 表示目前沒有輸入，代理會再問一次。之後不會再有輸入時，先設定
-`self.exit_requested = True` 再回傳：代理會做完手上的事並停止。
+回傳 `None` 表示目前沒有輸入，agent 會再問一次。之後不會再有輸入時，先設定
+`self.exit_requested = True` 再回傳：agent 會做完手上的事並停止。
 
 ```python
 # inputs/line_file.py
@@ -377,7 +377,7 @@ triggers:
 
 每個註冊的觸發器都透過 `bind_host(creature_id, agent_name, agent)` 得知它的宿主。觸發器管理員在加入觸發器時（來自設定、執行期、setup 工具或恢復）呼叫它，宿主身分改變時再呼叫一次。預設實作會存下 `self.host_creature_id`、`self.host_agent_name` 與對 agent 的弱參照，可由 `self.host_agent` 讀取（agent 消失後為 `None`）。由 Terrarium 托管時，`host_creature_id` 是引擎的生物 id；單獨的 agent 則是它的設定名稱；由同一份設定建立的兩隻生物有不同的 id。游標等各生物專屬的鍵請用它。覆寫時應呼叫 `super().bind_host(...)`。
 
-`universal: True` 標記這個類別可以由代理自己 setup。在類別上填 `setup_tool_name`、`setup_description`、`setup_param_schema`、(選用的) `setup_full_doc`；在生物 config 的 `tools:` 下放一筆 `type: trigger` + `name: <setup_tool_name>`。框架會把這個類別包成一個以 `setup_tool_name` 為名的工具，呼叫它時就透過代理的 `TriggerManager` 在背景裝設觸發器。
+`universal: True` 標記這個類別可以由 agent 自己 setup。在類別上填 `setup_tool_name`、`setup_description`、`setup_param_schema`、(選用的) `setup_full_doc`；在生物 config 的 `tools:` 下放一筆 `type: trigger` + `name: <setup_tool_name>`。框架會把這個類別包成一個以 `setup_tool_name` 為名的工具，呼叫它時就透過 agent 的 `TriggerManager` 在背景裝設觸發器。
 
 ## 聊天應用
 
@@ -589,7 +589,7 @@ subagents:
           tool_call_budget: [75, 100]
 ```
 
-如果子代理要包另一個完整的自訂代理 (例如接別的框架，或純 Python 實作)，就繼承 `SubAgent` 實作 `async run(input_text) -> SubAgentResult`。見 [concepts/modules/sub-agent](../concepts/modules/sub-agent.md)。
+如果子代理要包另一個完整的自訂 agent (例如接別的框架，或純 Python 實作)，就繼承 `SubAgent` 實作 `async run(input_text) -> SubAgentResult`。見 [concepts/modules/sub-agent](../concepts/modules/sub-agent.md)。
 
 ## 打包自訂模組
 

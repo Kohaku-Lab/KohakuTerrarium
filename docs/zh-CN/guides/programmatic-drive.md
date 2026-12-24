@@ -221,7 +221,7 @@ actor，并在每次调用上强制 owner / scope / ACL 与注册可用性，所
 ## 你能倚靠（和不能倚靠）的投递
 
 一个 Drive 作为普通的 `TriggerEvent`（`drive_ready` / `drive_resume` /
-`drive_recovery`）成为工作，经由公共生物入口投递，并像任何回合一样
+`drive_recovery`）成为工作，经由公共生物入口投递，并像任何轮次一样
 落定。保证是 **至少一次**，在逻辑上按 delivery ID、revision、lifecycle
 epoch、assignment ID 和 readiness generation 去重。
 
@@ -265,8 +265,8 @@ runs/run.kohakutr.drives   <- Drive 仓库（它自己的 SQLite 数据库）
 ## Resume 与校正
 
 `Terrarium.resume(...)` 取和构造函数 **相同的** 显式 Drive 参数，打开
-已持久化的 Drive 状态（从 sidecar），并校正它。它从不重新应用「recipe
-Drive 种子」，因为根本没有那种东西——recipe 从不创建 Drive。
+已持久化的 Drive 状态（从 sidecar），并校正它。它从不重新应用“recipe
+Drive 种子”，因为根本没有那种东西——recipe 从不创建 Drive。
 
 ```python
 engine = await Terrarium.resume(
@@ -280,14 +280,14 @@ resume 时，在生物通过 [恢复屏障](../concepts/multi-agent/drive.md)
 之前不投递任何 Drive：conversation / 记忆 / 插件 / session 状态
 已恢复、Drive 仓库已附着、拓扑已重放、生物已启动、其启动 trigger
 已落定。只有到那时管理器才校正指派并重新引入仍然当前的 Drive——干净停止
-用 `drive_resume`，半途被打断的尝试用 `drive_recovery`（带「可能已执行
-副作用」的警告）。
+用 `drive_resume`，半途被打断的尝试用 `drive_recovery`（带“可能已执行
+副作用”的警告）。
 
 如果一个被 resume 的 Drive 的注册项在这个引擎上未启用，记录 **不** 被
 删除或降级：它变为不可投递，带一个派生可用性 `registration_disabled` /
 `registration_unavailable` / `registration_incompatible`，保持可检视，并在
 一个兼容的注册项被启用的那一刻校正。见
-[概念 / Drive：当注册项被禁用](../concepts/multi-agent/drive.md)。
+[概念 / Drive：当注册项被停用](../concepts/multi-agent/drive.md)。
 
 ## Terrarium 不会做什么
 
@@ -296,7 +296,7 @@ resume 时，在生物通过 [恢复屏障](../concepts/multi-agent/drive.md)
   或生物接下来该做什么。
 - **自己完成一个 Drive。** 预算和错误可以 pause 或 block 一个 Drive；没有
   东西会悄悄把它标为完成。`completed` 需要一个被授权、被验证的提议。
-- **回滚副作用。** 取消一个 Drive 阻止未来的投递；它不会撤销先前回合已
+- **回滚副作用。** 取消一个 Drive 阻止未来的投递；它不会撤销先前轮次已
   执行的效果。
 
 ## 延伸阅读

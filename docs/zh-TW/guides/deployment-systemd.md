@@ -53,7 +53,7 @@ sudo systemctl status kohakuterrarium-all.service
 - `/etc/systemd/system/kohakuterrarium-all.service`：unit 檔
 - `/etc/kohakuterrarium/all.env`：`KT_HOST_TOKEN`
 
-後者屬 root、權限 `0600`：token 只在這裡，既不在 unit 裡，也不在行程參數裡。AIO 服務還會把它的 token 寫到自己的 log 和資料夾裡的 `host-token`。
+後者屬 root、權限 `0600`：token 只在這裡，既不在 unit 裡，也不在程序參數裡。AIO 服務還會把它的 token 寫到自己的 log 和資料夾裡的 `host-token`。
 
 確認健康端點：
 
@@ -143,7 +143,7 @@ kt service install --host --no-install \
 cat ./kohakuterrarium-host.service
 ```
 
-用它稽核安裝器會寫什麼,再把檔案放進你自己的配置管理 repo 中,透過 Ansible / Chef / Salt 散佈,避免在每台機器跑安裝器。
+用它稽核安裝器會寫什麼,再把檔案放進你自己的設定管理 repo 中,透過 Ansible / Chef / Salt 散佈,避免在每台機器跑安裝器。
 
 ## 更換設定
 
@@ -215,7 +215,7 @@ drop-in 使用 systemd 的 ``LoadCredential=`` 指令：密鑰讀入 unit
 
 ## 另請參閱
 
-- [身份驗證](authentication.md)：四層認證模型 + ``kt admin`` 營運者命令。
+- [身份驗證](authentication.md)：四層認證模型 + ``kt admin`` 營運者指令。
 - [Docker 部署](deployment-docker.md)：三種模式的容器化版本。
 - [反向代理部署](deployment-reverse-proxy.md)：在 `8001` / `8100` 前做 TLS 終止。
 - [Laboratory](laboratory.md)：unit 跑起來後,lab-host / lab-client 角色實際做什麼。

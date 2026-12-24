@@ -97,7 +97,7 @@ tags:
 - `<channel>.json` 清单放在 `<your-base-url>/<channel>.json`。
 - 清单里的 tarball URL 指向你放工件的位置（你的镜像、内网、对象存储…）。
 
-在 **设置 → 软件 → 高级 → 发布来源** 选 **自定义镜像** 并贴上 base URL，或运行：
+在 **设置 → 软件 → 高级 → 发布来源** 选 **自定义镜像** 并粘贴 base URL，或运行：
 
 ```
 kt self-update --feed-url https://internal.mirror/kt --channel stable

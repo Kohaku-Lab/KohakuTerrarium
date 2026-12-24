@@ -1,6 +1,6 @@
 ---
 title: 动态图
-summary: 生态瓶的图为何会在运行时变形：连通分量、自动合并 / 自动分裂、图内的「图编辑器」、以及 session 血缘的代价与好处。
+summary: 生态瓶的图为何会在运行时变形：连通分量、自动合并 / 自动分裂、图内的“图编辑器”、以及 session 血缘的代价与好处。
 tags:
   - concepts
   - multi-agent
@@ -17,17 +17,17 @@ tags:
 需要重启**、不会重新建立未受影响的生物、也不会丢历史。
 
 引擎把活动系统建模为一张由生物与频道组成的**图**。这张图的每个
-连通分量是一个独立的「graph id」，拥有自己的共享 environment 与自己
+连通分量是一个独立的“graph id”，拥有自己的共享 environment 与自己
 的 session store。当拓扑变化时，引擎做出反应：
 
-- 加入一只新生物 → 默认落在一个新的单点分量；若呼叫者明确指定，
+- 加入一只新生物 → 默认落在一个新的单点分量；若调用者明确指定，
   则加入指定分量。
 - 一条新接线跨越两个分量 → 它们**自动合并**为一个分量（与一个合并后
   的 session store）。
 - 生物或频道被移除 → 若连通性断开，分量**自动分裂**为新的连通
   片段（session store 复制到每一边）。
 
-这一切都是引擎在收到 mutation 呼叫时确定性地执行的结构性工作。图内
+这一切都是引擎在收到 mutation 调用时确定性地执行的结构性工作。图内
 的生物不做这些决定，引擎做。
 
 ## 为什么它存在
@@ -57,7 +57,7 @@ recipe 里特殊处理。
   `Environment` 里；只有图中的生物看得见。
 - **Session。** 一个 `.kohakutr` 文件撑住一个图。同一个图里的
   生物共享历史；不同图的不会。
-- **组工具。** 生成、移除、频道 CRUD、输出接线 CRUD 都作用于呼叫者的图。
+- **组工具。** 生成、移除、频道 CRUD、输出接线 CRUD 都作用于调用者的图。
 
 分量不需宣告。它们是从任意当下的频道相邻关系**推导**出来的。一次连
 通性变化就会重新推导。
@@ -73,10 +73,10 @@ recipe 里特殊处理。
 | `Terrarium.connect(a, b, ...)` | 若 `a`、`b` 在不同图 → 合并 | 合并 store；记下 `parent_session_ids` |
 | `Terrarium.disconnect(a, b, ...)` | 可能分裂 | 分裂侧的记账 |
 
-同样的 mutation 也透过[组工具](../glossary.md#group-tools--组工具)
+同样的 mutation 也通过[组工具](../glossary.md#group-tools--组工具)
 （`group_add_node`、`group_remove_node`、`group_control_node`、
-`group_channel`、`group_wire`）暴露给图中的
-生物。它们合在一起就是图内的**图编辑器**：生物靠呼叫工具在执行中
+`group_channel`、`group_wire`）提供给图中的
+生物。它们合在一起就是图内的**图编辑器**：生物靠调用工具在执行中
 演化自己的团队，[特权节点](privileged-node.md)则演化整张图，每一次 mutation
 都会发出 `EngineEvent`，让 observer 与运行时提示词保持同步。
 
@@ -85,7 +85,7 @@ recipe 里特殊处理。
 合并发生在跨图 connect 时。引擎会：
 
 1. 在拓扑层联集两张图（生物 id、频道宣告、listen / send 边）。
-2. 联集两个 `Environment`：每一个频道物件从被丢弃的图搬到存活的
+2. 联集两个 `Environment`：每一个频道对象从被丢弃的图搬到存活的
    environment，已存在的频道触发器对着存活的 env 重新注入。
 3. 把两个 session store 合并为存活图路径下一个新的 store。每一个事
    件从两个旧 store 复制到新 store；新 store 的 meta 记下
@@ -106,8 +106,8 @@ recipe 里特殊处理。
 3. 为每一个新分量分配新的 `Environment`，并把该分量的拓扑频道注册到
    新 env 里。
 4. 对每一只受影响的生物：把 `creature.graph_id` 指向它的新分
-   量、把它的 agent 与 executor 绑到新 env、把它的每一个频道监听触
-   发器对着新 env 的频道物件拆掉重注入（让讯息在正确的活动 registry
+   量、把它的 Agent 与 executor 绑到新 env、把它的每一个频道监听触
+   发器对着新 env 的频道对象拆掉重注入（让消息在正确的活动 registry
    上流动）。
 5. 把分裂前的 session store 复制到每一个新分量的路径下。每一个子
    store 都继承完整的分裂前历史，meta 记下 `parent_session_ids` 与
@@ -120,7 +120,7 @@ recipe 里特殊处理。
 
 ## Resume：图存在会话里
 
-会话保存图最后的样子：每只生物和它运行用的配置、工作目录与权限、谁创建了谁、有哪些频道、
+会话保存图最后的样子：每只生物和它运行用的配置、工作文件夹与权限、谁创建了谁、有哪些频道、
 谁监听、谁能发送，以及输出接线。`kt resume` 和其他恢复方式都照着它重建，再放回保存的对话。
 
 意思是：
@@ -150,9 +150,9 @@ recipe 里特殊处理。
 - `CREATURE_ADDED` / `CREATURE_TURN` / `CHANNEL_MESSAGE`
 
 订阅者用 `EventFilter` 在 kind、生物 id、graph id、channel 上过
-滤。网页 dashboard 用这条流来驱动 live 面板；运行时提示词订阅器用它
+滤。网页界面用这条流来驱动 live 面板；运行时提示词订阅器用它
 来在图变化时刷新受影响生物的 system prompt（这样特权节点的
-「图感知」区块永远当前）。
+“图感知”区块永远当前）。
 
 ## 不要被它框住
 

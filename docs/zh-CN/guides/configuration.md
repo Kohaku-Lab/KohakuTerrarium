@@ -13,7 +13,7 @@ tags:
 
 生物设置用 YAML (也支持 JSON/TOML)。每个顶层 key 对映到 `AgentConfig` 的一个字段；`controller`、`input`、`output` 这类子区块是自己的 dataclass、有自己的字段。这份指南以任务为导向，完整的字段清单请看 [配置参考](../reference/configuration.md)。
 
-相关概念：[生物指南](creatures.md)、[组合一个 agent](../concepts/foundations/composing-an-agent.md)。
+相关概念：[生物指南](creatures.md)、[组合一个 Agent](../concepts/foundations/composing-an-agent.md)。
 
 任何地方都能用环境变量插值：`${VAR}` 或 `${VAR:default}`。
 
@@ -61,7 +61,7 @@ controller:
 
 ### 浏览供应商的模型并添加
 
-先在 **设置 → 供应商** 设好密钥或登录。兼容 OpenAI 与 Anthropic 的 backend 从各自设置的端点读取。Gemini、Codex、Grok、OpenRouter、DeepSeek、MiMo、Qwen 与 OpenCode Go 使用自家服务的目录与凭证。MiniMax 是内置的 OpenAI 兼容供应商。包可以提供自己的目录 hook。Qwen（阿里云 Model Studio）要选择发出密钥的区域并保存它的端点，默认是维吉尼亚；其他区域还需要 Model Studio 的 workspace ID。OpenCode Go 在登录前提供公开目录，设好 Go 密钥后提供工作区目录。OpenRouter 在登录前使用公开目录，有密钥时使用依用户筛选的目录。
+先在 **设置 → 供应商** 设好密钥或登录。兼容 OpenAI 与 Anthropic 的 backend 从各自设置的端点读取。Gemini、Codex、Grok、OpenRouter、DeepSeek、MiMo、Qwen 与 OpenCode Go 使用自家服务的目录与凭据。MiniMax 是内置的 OpenAI 兼容供应商。包可以提供自己的目录 hook。Qwen（阿里云 Model Studio）要选择发出密钥的区域并保存它的端点，默认是维吉尼亚；其他区域还需要 Model Studio 的 workspace ID。OpenCode Go 在登录前提供公开目录，设好 Go 密钥后提供工作区目录。OpenRouter 在登录前使用公开目录，有密钥时使用依用户筛选的目录。
 
 **设置 → 模型** 最上面是默认模型与压缩用的模型，接着列出每个可用供应商的模型；还没有密钥或登录的供应商排在下面，一个一行。**新增模型**（或供应商旁的 **+**）列出供应商提供的模型：按一下就加入并打开，KT 里已经有的只会打开。打开列表、选择供应商或按 **刷新** 都只读取所选的供应商；分页的目录一次读一页。端点拒绝列出模型时会显示错误，仍可用 **自行填写** 加入。已保存的模型留在本机，目录离线时仍可用完整的 `provider/name` 选用。
 
@@ -79,7 +79,7 @@ controller:
 - KT 内置的模型优先于两者：只有 KT 没有这个模型或它的家族时，才套用 models.dev 的推理等级与上限。
 - 上下文与输出是原厂的上限；在模型的页面上可以用 `context=` 选更小的值。
 - 草稿没有自己的速度分组时，fast 与 ultrafast（以 `service_tier` 设置，models.dev 标为实验性）会成为一个速度分组。
-- 每台机器每天最多查一次，并带上存下的 ETag；连不上时延后再试（10 分钟，每次加倍，最长一天），手动刷新在一小时后可以再查。请求不带任何供应商凭证。连不上时，浏览最多等约 30 秒，然后只用端点的值。
+- 每台机器每天最多查一次，并带上存下的 ETag；连不上时延后再试（10 分钟，每次加倍，最长一天），手动刷新在一小时后可以再查。请求不带任何供应商凭据。连不上时，浏览最多等约 30 秒，然后只用端点的值。
 
 已保存的模型以 `provider/name` 识别。目录建议的名称和你的模型相同时，切换会使用你的模型 ID 与设置。同一个模型 ID 可以有多个名称，各有不同的上下文上限或 variation；在 **KT 里的模型** 里选你要的名称。选择新的模型时，**保存并切换** 会把它加入你的模型。同名而想两个都保留时，打开 **设置 → 模型 → 新增模型 → 自行填写**，选同一个供应商，另取名称并填入目录里的模型 ID，再保存。
 
@@ -187,7 +187,7 @@ tools:
 
 搜索接受 `max_results`（1–50）、`need_content` 与可选的 `ori_question`（1–128 个字符）；可选的 `localization` 是 IP 地址，不是地区码。获取接受 `max_length`（1–100000），默认 backend 是 `auto`（一串获取器）。设置 `fallback: auto` 时，DeepSeek 暂时失败后会改用这一串；政策拒绝与找不到页面不会触发。
 
-直连请求总时限 30 秒，最多三次尝试，并在进程内依端点限速；其他进程共享账户的远程额度。搜索与获取依成功且有结果的请求计费，见 [DeepSeek 说明](https://api-docs.deepseek.com/zh-cn/guides/search/)。
+直连请求总时限 30 秒，最多三次尝试，并在进程内依端点限速；其他进程共享账号的远程额度。搜索与获取依成功且有结果的请求计费，见 [DeepSeek 说明](https://api-docs.deepseek.com/zh-cn/guides/search/)。
 
 Codex 搜索的模型可以单独选择，例如：
 
@@ -306,7 +306,7 @@ triggers:
     prompt: "Context changed, re-plan if needed."
 ```
 
-内置：`timer`、`context`、`channel`、`custom`、`package`。触发器触发时 `prompt` 会塞进 `TriggerEvent.prompt_override`。若要时钟对齐的排程器，请改以 setup 工具的形式暴露 `SchedulerTrigger`，见 [怎么加工具？](#怎么加工具)，以及 [reference/builtins](../reference/builtins.md#可安装的-trigger以-type-trigger-形式暴露为工具) 里的 `add_schedule` 条目。
+内置：`timer`、`context`、`channel`、`custom`、`package`。触发器触发时 `prompt` 会塞进 `TriggerEvent.prompt_override`。若要时钟对齐的调度器，请改以 setup 工具的形式暴露 `SchedulerTrigger`，见 [怎么加工具？](#怎么加工具)，以及 [reference/builtins](../reference/builtins.md#可安装的-trigger以-type-trigger-形式暴露为工具) 里的 `add_schedule` 条目。
 
 ## 怎么设置压缩？
 
@@ -333,7 +333,7 @@ input:
     channel_id: 123456
 ```
 
-内置型别：`cli`、`cli_nonblocking`、`tui`、`none`。音频/ASR 输入应配置为 custom 或 package 模块；协议请看 conversational 示例与[自定义模块指南](custom-modules.md)。
+内置类型：`cli`、`cli_nonblocking`、`tui`、`none`。音频/ASR 输入应配置为 custom 或 package 模块；协议请看 conversational 示例与[自定义模块指南](custom-modules.md)。
 
 ## 怎么加 named output sink？
 
@@ -353,7 +353,7 @@ output:
       options: { webhook_url: "${DISCORD_WEBHOOK}" }
 ```
 
-内置 output 型别：`stdout`、`stdout_prefixed`、`console_tts`、`dummy_tts`、`tui`。没有纯 `tts` 型别：`console_tts` 与 `dummy_tts` 是出厂的 TTS 形态输出；更完整的 TTS 后端请以 `custom`/`package` 输出提供。
+内置 output 类型：`stdout`、`stdout_prefixed`、`console_tts`、`dummy_tts`、`tui`。没有纯 `tts` 类型：`console_tts` 与 `dummy_tts` 是出厂的 TTS 形态输出；更完整的 TTS 后端请以 `custom`/`package` 输出提供。
 
 ## 怎么用插件挡工具？
 
@@ -369,7 +369,7 @@ plugins:
       deny_patterns: ["rm -rf", "dd if="]
 ```
 
-插件类别怎么写请看 [插件指南](plugins.md)，参考实作在 [examples/plugins/tool_guard.py](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/examples/plugins/tool_guard.py)。
+插件类别怎么写请看 [插件指南](plugins.md)，参考实现在 [examples/plugins/tool_guard.py](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/examples/plugins/tool_guard.py)。
 
 ## 怎么注册 MCP server？
 
@@ -403,7 +403,7 @@ tool_format: native         # provider 原生的 function calling
 
 ## 怎么选择生物会扫描哪些 skill 目录？
 
-在创建代理的主机上创建 `~/.kohakuterrarium/skill-settings.yaml`（或 `$KT_CONFIG_DIR/skill-settings.yaml`）。例如，多数生物只用 KT 的 skill，但让工作用的生物也使用为其他工具安装的 skill：
+在创建 Agent 的主机上创建 `~/.kohakuterrarium/skill-settings.yaml`（或 `$KT_CONFIG_DIR/skill-settings.yaml`）。例如，多数生物只用 KT 的 skill，但让工作用的生物也使用为其他工具安装的 skill：
 
 ```yaml
 skill_discovery:
@@ -414,15 +414,15 @@ skill_discovery:
 
 每个范围取第一个明确写出的列表：先看生物的包参照，再看最近的、来自包的 `base_config` 祖先，最后看 `default`。如果 `reviewer` 继承自 `work`，它会扫描三个用户目录，不扫描任何项目目录。Studio 的工作区目录与开关使用 `default`，不看个别生物的条目。
 
-| 来源 | 用户（home） | 项目（工作目录） |
+| 来源 | 用户（home） | 项目（工作文件夹） |
 | --- | --- | --- |
 | `kt` | `.kohakuterrarium/skills` | `.kt/skills` |
 | `claude` | `.claude/skills` | `.claude/skills` |
 | `agents` | `.agents/skills` | `.agents/skills` |
 
-没有符合的列表时，三个来源都会扫描。列表只选择目录，不决定优先顺序：同名时表格里较下面的列优先，项目的 skill 覆盖用户的。包参照要写得和 `child_models` 一样精确，包括 `"@/creatures/work"` 这类本机项目参照。恢复时重建代理，它的 registry 使用当前的设置；恢复的 system 消息仍可能列出先前找到的 skill，要新的索引请开新的会话。这不限制文件系统的访问，也不影响 `prompts/skills` 或包 skill 的 `skills:` 声明。
+没有符合的列表时，三个来源都会扫描。列表只选择目录，不决定优先顺序：同名时表格里较下面的列优先，项目的 skill 覆盖用户的。包参照要写得和 `child_models` 一样精确，包括 `"@/creatures/work"` 这类本机项目参照。恢复时重建 Agent，它的 registry 使用当前的设置；恢复的 system 消息仍可能列出先前找到的 skill，要新的索引请开新的会话。这不限制文件系统的访问，也不影响 `prompts/skills` 或包 skill 的 `skills:` 声明。
 
-只检查符合的条目是否写了不存在的范围或来源。文件无法解析，或需要的条目不合规则时，代理会记录警告并以空的 skill registry 继续。Studio 目录会显示错误，不会列出未选目录里的 skill。
+只检查符合的条目是否写了不存在的范围或来源。文件无法解析，或需要的条目不合规则时，Agent 会记录警告并以空的 skill registry 继续。Studio 目录会显示错误，不会列出未选目录里的 skill。
 
 ## 提示词里放多少工具说明？
 
@@ -454,7 +454,7 @@ triggers:
     prompt: "Check for anomalies."
 ```
 
-`none` input 加任何一种触发器就是标准的 monitor agent 模式。
+`none` input 加任何一种触发器就是标准的 monitor Agent 模式。
 
 ## 怎么设运行上限？
 
@@ -466,9 +466,9 @@ termination:
   keywords: ["DONE", "ABORT"]
 ```
 
-任一条件符合就会停下代理。
+任一条件符合就会停下 Agent。
 
-如果你要的是「整棵代理树一共只有 N 次 LLM 调用」，用共享的次数预算：
+如果你要的是“整棵 Agent 树一共只有 N 次 LLM 调用”，用共享的次数预算：
 
 ```yaml
 max_iterations: 30
@@ -478,7 +478,7 @@ max_iterations: 30
 
 ## 怎么接一条确定性的 pipeline 边？
 
-当生物跑在生态瓶里时，`output_wiring` 会把每回合结束变成一个 `creature_output` 事件，直接落到另一只生物的 queue，完全绕过 channel：
+当生物跑在生态瓶里时，`output_wiring` 会把每一轮结束变成一个 `creature_output` 事件，直接落到另一只生物的 queue，完全绕过 channel：
 
 ```yaml
 output_wiring:
@@ -522,12 +522,12 @@ cd /path/to/project
 kt run /path/to/creature
 ```
 
-执行 `kt run` 时所在的目录就是工作目录，会作为 `pwd` 传进每个工具的 `ToolContext`。已保存的会话用 `kt resume --pwd <path>` 更改。
+执行 `kt run` 时所在的目录就是工作文件夹，会作为 `pwd` 传进每个工具的 `ToolContext`。已保存的会话用 `kt resume --pwd <path>` 更改。
 
 ## 疑难排解
 
 - **环境变量没展开。** 用 `${VAR}` (有大括号)。`$VAR` 会被当字面字符串。
-- **子 config「搞丢」了父层的某个工具。** 因为你写了 `no_inherit: [tools]`。拿掉就会改成延伸。
+- **子 config“搞丢”了父层的某个工具。** 因为你写了 `no_inherit: [tools]`。拿掉就会改成延伸。
 - **Config 加载成功但工具不见。** KT 不认识的工具会略过，并在日志里写一条警告。`kt doctor path/to/creature` 会指出是哪一个。
 - **供应商原生的工具没出现。** 确认 backend 在 `provider_native_tools` 里列出它，而且你没有用 `disable_provider_tools` 关掉。
 - **换模型时不确定会换到哪一个。** 用完整的 `provider/name`（`/model codex/gpt-6.2-sol`、`/model openai/gpt-6.2-sol`）。
@@ -535,6 +535,6 @@ kt run /path/to/creature
 
 ## 延伸阅读
 
-- [配置参考](../reference/configuration.md)：每个字段、型别、默认值。
+- [配置参考](../reference/configuration.md)：每个字段、类型、默认值。
 - [生物指南](creatures.md)：目录结构与解剖。
-- [插件指南](plugins.md)、[自定义模块指南](custom-modules.md)、[MCP 指南](mcp.md)、[历史搜索指南](history-search.md)：特定介面怎么接。
+- [插件指南](plugins.md)、[自定义模块指南](custom-modules.md)、[MCP 指南](mcp.md)、[历史搜索指南](history-search.md)：特定界面怎么接。

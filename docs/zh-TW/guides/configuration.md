@@ -63,7 +63,7 @@ controller:
 
 先在 **設定 → 供應商** 設好金鑰或登入。相容 OpenAI 與 Anthropic 的 backend 從各自設定的端點讀取。Gemini、Codex、Grok、OpenRouter、DeepSeek、MiMo、Qwen 與 OpenCode Go 使用自家服務的目錄與憑證。MiniMax 是內建的 OpenAI 相容供應商。套件可以提供自己的目錄 hook。Qwen（阿里雲 Model Studio）要選擇發出金鑰的區域並儲存它的端點，預設是維吉尼亞；其他區域還需要 Model Studio 的 workspace ID。OpenCode Go 在登入前提供公開目錄，設好 Go 金鑰後提供工作區目錄。OpenRouter 在登入前使用公開目錄，有金鑰時使用依使用者篩選的目錄。
 
-**設定 → 模型** 最上面是預設模型與壓縮用的模型，接著列出每個可用供應商的模型；還沒有金鑰或登入的供應商排在下面，一個一行。**新增模型**（或供應商旁的 **+**）列出供應商提供的模型：按一下就加入並打開，KT 裡已經有的只會打開。打開清單、選擇供應商或按 **重新整理** 都只讀取所選的供應商；分頁的目錄一次讀一頁。端點拒絕列出模型時會顯示錯誤，仍可用 **自行填寫** 加入。已儲存的模型留在本機，目錄離線時仍可用完整的 `provider/name` 選用。
+**設定 → 模型** 最上面是預設模型與壓縮用的模型，接著列出每個可用供應商的模型；還沒有金鑰或登入的供應商排在下面，一個一行。**新增模型**（或供應商旁的 **+**）列出供應商提供的模型：點一下就加入並打開，KT 裡已經有的只會打開。打開清單、選擇供應商或按 **重新整理** 都只讀取所選的供應商；分頁的目錄一次讀一頁。端點拒絕列出模型時會顯示錯誤，仍可用 **自行填寫** 加入。已儲存的模型留在本機，目錄離線時仍可用完整的 `provider/name` 選用。
 
 打開一個模型，可以選它平常的推理、速度、快取、上下文長度與輸出。每個選擇立刻儲存，使用這個模型的地方都會套用。改過的內建模型保留原名並標示 **已修改**。KT 只保存你改過的部分，其餘照樣跟著新版 KT 更新；在它的 **…** 選單按 **恢復原樣** 會移除你的修改。**所有設定** 裡有其他欄位、可選擇的選項與 `extra_body`。
 
@@ -187,7 +187,7 @@ tools:
 
 搜尋接受 `max_results`（1–50）、`need_content` 與選用的 `ori_question`（1–128 個字元）；選用的 `localization` 是 IP 位址，不是地區碼。擷取接受 `max_length`（1–100000），預設 backend 是 `auto`（一串擷取器）。設定 `fallback: auto` 時，DeepSeek 暫時失敗後會改用這一串；政策拒絕與找不到頁面不會觸發。
 
-直連請求總時限 30 秒，最多三次嘗試，並在程序內依端點限速；其他程序共用帳戶的遠端額度。搜尋與擷取依成功且有結果的請求計費，見 [DeepSeek 說明](https://api-docs.deepseek.com/zh-cn/guides/search/)。
+直連請求總時限 30 秒，最多三次嘗試，並在程序內依端點限速；其他程序共用帳號的遠端額度。搜尋與擷取依成功且有結果的請求計費，見 [DeepSeek 說明](https://api-docs.deepseek.com/zh-cn/guides/search/)。
 
 Codex 搜尋的模型可以單獨選擇，例如：
 
@@ -403,7 +403,7 @@ tool_format: native         # provider 原生的 function calling
 
 ## 怎麼選擇生物會掃描哪些 skill 目錄？
 
-在建立代理的主機上建立 `~/.kohakuterrarium/skill-settings.yaml`（或 `$KT_CONFIG_DIR/skill-settings.yaml`）。例如，多數生物只用 KT 的 skill，但讓工作用的生物也使用為其他工具安裝的 skill：
+在建立 agent 的主機上建立 `~/.kohakuterrarium/skill-settings.yaml`（或 `$KT_CONFIG_DIR/skill-settings.yaml`）。例如，多數生物只用 KT 的 skill，但讓工作用的生物也使用為其他工具安裝的 skill：
 
 ```yaml
 skill_discovery:
@@ -414,15 +414,15 @@ skill_discovery:
 
 每個範圍取第一個明確寫出的清單：先看生物的套件參照，再看最近的、來自套件的 `base_config` 祖先，最後看 `default`。如果 `reviewer` 繼承自 `work`，它會掃描三個使用者目錄，不掃描任何專案目錄。Studio 的工作區目錄與開關使用 `default`，不看個別生物的條目。
 
-| 來源 | 使用者（home） | 專案（工作目錄） |
+| 來源 | 使用者（home） | 專案（工作資料夾） |
 | --- | --- | --- |
 | `kt` | `.kohakuterrarium/skills` | `.kt/skills` |
 | `claude` | `.claude/skills` | `.claude/skills` |
 | `agents` | `.agents/skills` | `.agents/skills` |
 
-沒有符合的清單時，三個來源都會掃描。清單只選擇目錄，不決定優先順序：同名時表格裡較下面的列優先，專案的 skill 覆蓋使用者的。套件參照要寫得和 `child_models` 一樣精確，包括 `"@/creatures/work"` 這類本機專案參照。恢復時重建代理，它的 registry 使用目前的設定；恢復的 system 訊息仍可能列出先前找到的 skill，要新的索引請開新的工作階段。這不限制檔案系統的存取，也不影響 `prompts/skills` 或套件 skill 的 `skills:` 宣告。
+沒有符合的清單時，三個來源都會掃描。清單只選擇目錄，不決定優先順序：同名時表格裡較下面的列優先，專案的 skill 覆蓋使用者的。套件參照要寫得和 `child_models` 一樣精確，包括 `"@/creatures/work"` 這類本機專案參照。恢復時重建 agent，它的 registry 使用目前的設定；恢復的 system 訊息仍可能列出先前找到的 skill，要新的索引請開新的工作階段。這不限制檔案系統的存取，也不影響 `prompts/skills` 或套件 skill 的 `skills:` 宣告。
 
-只檢查符合的條目是否寫了不存在的範圍或來源。檔案無法解析，或需要的條目不合規則時，代理會記錄警告並以空的 skill registry 繼續。Studio 目錄會顯示錯誤，不會列出未選目錄裡的 skill。
+只檢查符合的條目是否寫了不存在的範圍或來源。檔案無法解析，或需要的條目不合規則時，agent 會記錄警告並以空的 skill registry 繼續。Studio 目錄會顯示錯誤，不會列出未選目錄裡的 skill。
 
 ## 提示詞裡放多少工具說明？
 
@@ -466,9 +466,9 @@ termination:
   keywords: ["DONE", "ABORT"]
 ```
 
-任一條件符合就會停下代理。
+任一條件符合就會停下 agent。
 
-如果你要的是「整棵代理樹一共只有 N 次 LLM 呼叫」，用共享的次數預算：
+如果你要的是「整棵 agent 樹一共只有 N 次 LLM 呼叫」，用共享的次數預算：
 
 ```yaml
 max_iterations: 30
@@ -478,7 +478,7 @@ max_iterations: 30
 
 ## 怎麼接一條確定性的 pipeline 邊？
 
-生物跑在生態瓶裡時，`output_wiring` 會把每一次回合結束變成一個 `creature_output` 事件，直接落到另一隻生物的佇列裡，完全繞過頻道：
+生物跑在生態瓶裡時，`output_wiring` 會把每一次輪次結束變成一個 `creature_output` 事件，直接落到另一隻生物的佇列裡，完全繞過頻道：
 
 ```yaml
 output_wiring:
@@ -522,7 +522,7 @@ cd /path/to/project
 kt run /path/to/creature
 ```
 
-執行 `kt run` 時所在的目錄就是工作目錄，會作為 `pwd` 傳進每個工具的 `ToolContext`。已儲存的工作階段用 `kt resume --pwd <path>` 變更。
+執行 `kt run` 時所在的目錄就是工作資料夾，會作為 `pwd` 傳進每個工具的 `ToolContext`。已儲存的工作階段用 `kt resume --pwd <path>` 變更。
 
 ## 疑難排解
 

@@ -21,7 +21,7 @@ tags:
 从结构上说，它就只是另一只生物：同样的配置、同样的模块、同样的生命周期。
 差别只在一个运行时旗标 `creature.is_privileged`。
 
-- **用户**加入的生物是特权：从网页、CLI、API，或在程序中呼叫
+- **用户**加入的生物是特权：从网页、CLI、API，或在程序中调用
   `Terrarium.add_creature(...)`。
 - **由另一只生物**生成的不是，而且有[生成额度](#团队可以长多大)。
 - **配方**自己写明：`root:` 节点与标记 `privileged: true` 的成员是特权，其他成员
@@ -38,13 +38,13 @@ tags:
    接线频道），所以面向用户的节点和特权节点常常是同一只。
 
 `root:` 配方关键字把第二种情况收为一行简写：宣告一个特权节点，并套上
-标准的「面向用户 root」接线（一条 `report_to_root` 频道供所有人汇报、
-root 监听图中其他每一条频道）。底层机制就是特权旗标加上接线；「root」
+标准的“面向用户 root”接线（一条 `report_to_root` 频道供所有人汇报、
+root 监听图中其他每一条频道）。底层机制就是特权旗标加上接线；“root”
 只是惯例。
 
 ## 谁可以做什么
 
-「自己的团队」指该生物本身与它下面的全部生物。
+“自己的团队”指该生物本身与它下面的全部生物。
 
 | 工具 | 一般生物 | 特权节点 |
 |---|---|---|
@@ -124,8 +124,8 @@ terrarium:
       privileged: true
 ```
 
-适用于「我要一个不是面向用户的特权成员」的情况，例如，旁边坐着几位工人的
-特权「主管」节点，独立于另一个面向用户的 root。
+适用于“我要一个不是面向用户的特权成员”的情况，例如，旁边坐着几位工人的
+特权“主管”节点，独立于另一个面向用户的 root。
 
 ### 3. 自己加入生物
 
@@ -148,25 +148,25 @@ async with Terrarium() as engine:
 ## 我们怎么实现它
 
 - **特权旗标：** `Creature.is_privileged` 是生物句柄的运行时属
-  性，与底层 agent 配置无关。
+  性，与底层 Agent 配置无关。
 - **规则：** 每个组工具都问 `terrarium/tools/permission.py`；谁在谁下面来自
   `terrarium/graph/ownership.py`，生成上限来自 `terrarium/spawn/budget.py`。
 - **工具注册：** `terrarium/tools/group.py:sync_group_tools` 给每只生物组工具，
   上限为 0 时收回 `group_add_node`。
-- **配方 `root:`：** 配方加载器在节点建立后呼叫 `assign_root_to`。
+- **配方 `root:`：** 配方加载器在节点建立后调用 `assign_root_to`。
   `terrarium/root.py:assign_root_to` 会确保 `report_to_root` 频道存
   在、把图中其他每一只生物接线为可送往该频道、让特权节点监听每一条已
   存在的频道，并把它标记为特权。
 - **拓扑刷新：** 运行时提示订阅器会监听 `TOPOLOGY_CHANGED` 事件，并为每一只
-  受影响的生物重新生成「图感知」区块：它的频道与接线、它带领谁的团队、那个团队
+  受影响的生物重新生成“图感知”区块：它的频道与接线、它带领谁的团队、那个团队
   还能长多大。成员清单由 `group_status` 列出。
 
 ## 因此你可以做什么
 
-- **面向用户的指挥者。** 用户对特权节点说：「叫 SWE 修 auth bug，再叫
-  reviewer 批准。」节点透过频道送讯息，并监看 `report_to_root` 得知完
+- **面向用户的指挥者。** 用户对特权节点说：“叫 SWE 修 auth bug，再叫
+  reviewer 批准。”节点通过频道送消息，并监看 `report_to_root` 得知完
   成情况。
-- **动态团队建构。** 生物呼叫 `group_add_node` 生成专家、
+- **动态团队建构。** 生物调用 `group_add_node` 生成专家、
   `group_channel` 宣告频道、`group_wire` 加入输出接线、
   `group_control_node` / `group_remove_node` 收掉成员。
 - **团队里的团队。** 主管生成专家，专家再生成自己的助手并为他们建立关闭的频道。
@@ -179,7 +179,7 @@ async with Terrarium() as engine:
 
 ## 不要被它框住
 
-完全没有特权节点的图也合理，像是无头 pipeline、cron 驱动的协调、批次作业。
+完全没有特权节点的图也合理，像是无头 pipeline、cron 驱动的协调、批量任务。
 其中的成员一样可以长出并管理自己的团队。
 
 ## 另见

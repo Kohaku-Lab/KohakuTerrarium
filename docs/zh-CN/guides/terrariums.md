@@ -11,9 +11,9 @@ tags:
 
 给想把多只生物组起来合作的读者。
 
- **生态瓶** 是托管行程内所有运行中生物的运行时引擎。一只独立的 Agent 就是引擎里只有一只生物的图；多生物团队则是用频道连起来的连通图。引擎负责生命周期、共用频道、热插拔、输出接线、以及在图变化时跟著走的拓扑 + session 记账。它本身不执行 LLM、也没有推理回圈，LLM 与推理都活在它内部的生物里。引擎**真正决定**的是结构：哪些生物共享一个连通分量、哪个频道触发器在哪只 agent 上点火、每个回合结束的输出送往何处、哪个 session store 撑住哪个图。生物本身不知道自己在生态瓶里，它们只知道自己 listen 哪些频道名字、能送到哪些频道名字，而引擎让那些名字变成真的。
+ **生态瓶** 是托管进程内所有运行中生物的运行时引擎。一只独立的 Agent 就是引擎里只有一只生物的图；多生物团队则是用频道连起来的连通图。引擎负责生命周期、共用频道、热插拔、输出接线、以及在图变化时跟著走的拓扑 + session 记账。它本身不执行 LLM、也没有推理循环，LLM 与推理都活在它内部的生物里。引擎**真正决定**的是结构：哪些生物共享一个连通分量、哪个频道触发器在哪只 Agent 上点火、每一轮结束的输出送往何处、哪个 session store 撑住哪个图。生物本身不知道自己在生态瓶里，它们只知道自己 listen 哪些频道名字、能送到哪些频道名字，而引擎让那些名字变成真的。
 
-`terrarium.yaml` 配置文件是一份 **recipe**：「加这些生物、宣告这些频道、接这些边」的序列，套用到引擎上。
+`terrarium.yaml` 配置文件是一份 **recipe**：“加这些生物、宣告这些频道、接这些边”的序列，套用到引擎上。
 
 相关概念：[生态瓶概念](../concepts/multi-agent/terrarium.md)、[特权节点](../concepts/multi-agent/privileged-node.md)、[动态图](../concepts/multi-agent/dynamic-graph.md)、[频道](../concepts/modules/channel.md)。
 
@@ -59,7 +59,7 @@ terrarium:
 
 - **`creatures`**：跟独立生物一样的继承与覆盖规则。多出 `channels.listen` / `channels.can_send`，加上选用的 `output_wiring`。
 - **`channels`**：用名字（与可选的一行描述）宣告。所有频道都是广播：每个监听者都收到每一次 send。引擎层不存在 queue / consume 模式。
-- **`output_wiring`**：每只生物的目标清单，回合结束时自动收到这只生物的输出。见 [输出接线](#输出接线)。
+- **`output_wiring`**：每只生物的目标清单，一轮结束时自动收到这只生物的输出。见 [输出接线](#输出接线)。
 - **`root`**：选用的面向用户节点，被指定为图中的特权节点；见下。kt-biome 不附通用 `root` 生物，每个生态瓶自带 `prompts/root.md`。
 
 字段参考：[配置参考](../reference/configuration.md)。
@@ -121,7 +121,7 @@ async with Terrarium(
 
 执行期一定会建：
 
-- 每只生物一条以它名字命名的频道，让别人可以透过 `send_channel` DM 它。
+- 每只生物一条以它名字命名的频道，让别人可以通过 `send_channel` DM 它。
 - 设了 `root` 时，多一条 `report_to_root` 频道，并把图中其他每只生物都接线为可送往该频道、只让 root 监听。
 
 这些不用自己宣告。
@@ -169,10 +169,10 @@ Recipe 里的 `root:` 关键字会把图内的一只生物提升为[特权节点
 - 收 `report_to_root`，其他每只生物都被接线为可送往该频道。
 - 能在图中的每一条频道上发送，和每只特权生物一样，不需要 `can_send`。
 - 在整张图上使用[组工具](../concepts/glossary.md#group-tools--组工具)。其他成员有同样的工具，用在自己的团队上。
-- 自动收到一段产生的「图感知」prompt，列出当前的生物、频道、listen / send 接线、输出接线边；该段会在拓扑变化时刷新。
-- 生态瓶跑 TUI/CLI 时，它就是面向用户的介面。
+- 自动收到一段产生的“图感知”prompt，列出当前的生物、频道、listen / send 接线、输出接线边；该段会在拓扑变化时刷新。
+- 生态瓶跑 TUI/CLI 时，它就是面向用户的界面。
 
-想要一个单一对话介面时用 root；纯背景合作的流程就不用。
+想要一个单一对话界面时用 root；纯背景合作的流程就不用。
 
 ```yaml
 terrarium:
@@ -181,13 +181,13 @@ terrarium:
     system_prompt_file: prompts/root.md   # 该团队专属的派工 prompt
 ```
 
-kt-biome 不附通用 `root` 生物。每个生态瓶自己拥有 `root:` 区块与对应的 `prompts/root.md`，prompt 可以直接点名真实的团员 (「写程式 → 送到 `driver`」)，因为它住在它 orchestrate 的团队旁边。框架会自动提供管理工具组与拓扑概况。
+kt-biome 不附通用 `root` 生物。每个生态瓶自己拥有 `root:` 区块与对应的 `prompts/root.md`，prompt 可以直接点名真实的团员 (“写程序 → 送到 `driver`”)，因为它住在它 orchestrate 的团队旁边。框架会自动提供管理工具组与拓扑概况。
 
 设计理由请看 [concepts/multi-agent/privileged-node](../concepts/multi-agent/privileged-node.md)。
 
 ## 执行期热插拔
 
-从 root (通过工具) 或写程式直接对引擎操作：
+从 root (通过工具) 或写程序直接对引擎操作：
 
 ```python
 from kohakuterrarium import Terrarium
@@ -209,7 +209,7 @@ async with Terrarium() as engine:
 
 频道接线、组消息和 output wiring 等路由操作只会在调用者当前的逻辑图内解析目标。请优先使用精确的运行时生物 ID；显示名或配置名只有在图内唯一时才会被接受，歧义、过期或属于其他图的目标都会被拒绝。这些操作不会隐式合并彼此断开的图；请先用精确端点调用 `connect()`。
 
-同样的 mutation 也开放给图中的生物透过组工具呼叫：`group_add_node`、`group_remove_node`、`group_control_node`、`group_channel`、`group_wire`。生物用它们演化自己的团队，特权节点则演化整张图。团队能长多大有上限，见[特权节点](../concepts/multi-agent/privileged-node.md#团队可以长多大)。
+同样的 mutation 也开放给图中的生物通过组工具调用：`group_add_node`、`group_remove_node`、`group_control_node`、`group_channel`、`group_wire`。生物用它们演化自己的团队，特权节点则演化整张图。团队能长多大有上限，见[特权节点](../concepts/multi-agent/privileged-node.md#团队可以长多大)。
 
 热插拔很适合临时补一个专员、又不用重启。既有频道会自动吸收新的 listener；新生物会在它的 system prompt 看到自己的频道拓扑。
 
@@ -250,9 +250,9 @@ asyncio.run(main())
 
 ## 输出接线
 
-频道依赖生物 **记得** 调用 `send_channel`。对于那种确定性的 pipeline 边（「每次 coder 写完，runner 就要跑它写的东西」），框架提供另一条路： **输出接线 (output wiring)**。
+频道依赖生物 **记得** 调用 `send_channel`。对于那种确定性的 pipeline 边（“每次 coder 写完，runner 就要跑它写的东西”），框架提供另一条路： **输出接线 (output wiring)**。
 
-生物在 config 宣告自己回合结束的输出要送去哪。每个回合边界，框架会对每个目标的事件伫列发一个 `creature_output` `TriggerEvent`。不用 `send_channel`、不用 `ChannelTrigger`、中间也没频道。
+生物在 config 宣告自己轮次结束的输出要送去哪。每一轮边界，框架会对每个目标的事件队列发一个 `creature_output` `TriggerEvent`。不用 `send_channel`、不用 `ChannelTrigger`、中间也没频道。
 
 ```yaml
 # terrarium.yaml 的 creature 区块
@@ -270,7 +270,7 @@ asyncio.run(main())
 
 - **`to: <creature-name>`** 指同一个生态瓶里的另一只生物。
 - **`to: root`** 是魔术字符串目标，解析为配方 `root:` 关键字指定的特权节点。做 lifecycle ping 很好用；即使 root 没在 listen 任何频道，也能看到这个事件。
-- **`with_content: false`** 送过去的事件 `content` 是空的，纯粹是「回合结束了」的 metadata 讯号。
+- **`with_content: false`** 送过去的事件 `content` 是空的，纯粹是“轮次结束了”的 metadata 信号。
 - **`prompt` / `prompt_format`** 客制接收端的 prompt-override 文字。
 
 ### 什么时候接线、什么时候用频道
@@ -279,7 +279,7 @@ asyncio.run(main())
 
 - 这条边是决定性的：某只生物的输出永远往下一站。
 - 你要 lifecycle 观察，但又不想生物自己记得调用 `send_channel`。
-- Pipeline 是线性的 (或是回圈型、但回圈回头仍然无条件)。
+- Pipeline 是线性的 (或是循环型、但循环回头仍然无条件)。
 
 以下情况留在 **频道**：
 
@@ -291,7 +291,7 @@ asyncio.run(main())
 
 ### 接收端看到接线事件时会怎样
 
-事件会落进目标生物的事件伫列，走跟其他触发器一样的路径：忙碌的接收端在下一个工具轮次边界取走它，空闲的接收端会开启一个回合。TUI 上接收端的 tab 会照一般回合的样子渲染 (prompt 注入、LLM 文字、工具)。注册在接收端的插件通过既有的 `on_event` hook 看得到这个事件，没有新的插件 API。
+事件会落进目标生物的事件队列，走跟其他触发器一样的路径：忙碌的接收端在下一个工具轮次边界取走它，空闲的接收端会开启一轮。TUI 上接收端的 tab 会照一般轮次的样子渲染 (prompt 注入、LLM 文字、工具)。注册在接收端的插件通过既有的 `on_event` hook 看得到这个事件，没有新的插件 API。
 
 ## 如实定位
 
@@ -299,7 +299,7 @@ asyncio.run(main())
 
 还在摸索的是惯用写法。Observer 面板与 TUI 对接线事件的呈现，比对频道流量薄。条件式边还是得走频道，因为接线不能分支；要不要加个小小的 `when:` filter，我们想通过实际使用慢慢弄清楚，而不是先设计出来。内容模式 (`last_round` 与 `all_rounds` 与 summary) 之后或许对想把草稿推理一起带著走的 pipeline 有用；目前不确定。开放问题整组在 [ROADMAP](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/ROADMAP.md)。
 
-当一个 parent 可以自己拆解的时候， **子代理** (单一生物内的垂直派工) 更单纯：对大多数「我只是想要 context 隔离」的直觉来说，这才是比较简单的答案。只有当你真的想要不同生物各自合作、而且希望这些生物还能保持可以独立执行的 config 时，才伸手去碰生态瓶。
+当一个 parent 可以自己拆解的时候， **子代理** (单一生物内的垂直派工) 更单纯：对大多数“我只是想要 context 隔离”的直觉来说，这才是比较简单的答案。只有当你真的想要不同生物各自合作、而且希望这些生物还能保持可以独立执行的 config 时，才伸手去碰生态瓶。
 
 ## 疑难排解
 
@@ -315,6 +315,6 @@ asyncio.run(main())
 ## 延伸阅读
 
 - [生物指南](creatures.md)：每一条生态瓶 entry 都是一只生物。
-- [组合代数开发指南](composition.md)：只需要小回圈、不需要整个生态瓶的时候，Python 端的替代方案。
+- [组合代数开发指南](composition.md)：只需要小循环、不需要整个生态瓶的时候，Python 端的替代方案。
 - [程序化使用指南](programmatic-usage.md)：`Terrarium` 引擎。
 - [概念 / 生态瓶](../concepts/multi-agent/terrarium.md)：生态瓶为什么长这样。

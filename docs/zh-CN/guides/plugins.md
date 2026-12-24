@@ -28,10 +28,10 @@ tags:
 ## 什么时候该写 plugin、tool 或 module
 
 - *tool* 是 LLM 可以用名字调用的东西。
-- *module*（input/output/trigger/sub-agent）是一整个执行时介面。
+- *module*（input/output/trigger/sub-agent）是一整个执行时界面。
 - *plugin* 是在它们*之间*执行的规则，像 guard、accounting、prompt injection、memory retrieval。
 
-如果你的需求是「每次在 X 前后，都做 Y」，答案几乎总是 plugin。
+如果你的需求是“每次在 X 前后，都做 Y”，答案几乎总是 plugin。
 
 ## Prompt 贡献
 
@@ -76,11 +76,11 @@ Priority 越低越早运行。用它把插件放到正确的位置。
 
 | Hook | Signature | 效果 |
 |---|---|---|
-| `on_load(context)` | agent 启动时初始化 |（无）|
+| `on_load(context)` | Agent 启动时初始化 |（无）|
 | `on_unload()` | 停止时清理 |（无）|
 | `on_disable()` | 同步；运行时停用生效后调用 | 只是通知，不是拆除屏障：释放插件持有的资源；管理器不会等待清理，需自行安排它与之后重新启用时 `on_load` 的顺序，并在 `on_unload` 中等待 |
 | `keeps_awake()` | 同步；返回 `bool` | [闲置的进程](serving.md#让生物在自己的进程里运行)现在结束的话，是否会错过或失去插件的什么。它的 task 与触发器会自动算进去；线程、程序和连接由它说明 |
-| `should_apply(context)` | 返回 `bool` | 依代理或模型动态决定是否适用 |
+| `should_apply(context)` | 返回 `bool` | 依 Agent 或模型动态决定是否适用 |
 | `pre_llm_call(messages, **kwargs)` | 返回 `list[dict] \| None` | 取代送往 LLM 的消息。请加在最后，[不要加在开头](../reference/plugin-hooks.md#llm-hooks) |
 | `post_llm_call(messages, response, usage, **kwargs)` | 返回 `str \| None` | 改写助手最后的文字 |
 | `pre_tool_dispatch(call, context)` | 返回改写后的调用，或 raise `PluginBlockError` | 在交给 executor 之前，改写或否决解析出的工具调用 |
@@ -194,7 +194,7 @@ class GlossaryPlugin(BasePlugin):
 
 固定消息不在对话历史里：
 
-- 压缩不会摘要或丢弃它们；压缩后的顺序是 system prompt、固定消息、摘要、近期回合；
+- 压缩不会摘要或丢弃它们；压缩后的顺序是 system prompt、固定消息、摘要、近期轮次；
 - edit、regenerate、rewind、切换分支与 `/clear` 都会保留它们，这些操作使用的消息索引也不计入它们；
 - 它们存在 session state 中，恢复时与在复制出的会话里各恢复一次；
 - fork 出来的子代理与旁支对话会继承它们，作为父代理上下文的一部分。
@@ -259,7 +259,7 @@ plugins:
 该轮（选项 `repeat_refusals`）。每次都改变参数的模型不会因此停下；需要时请设置
 `max_iterations` 或 `termination.max_turns`。
 
-插件也可以自己结束该轮：在 `on_call_end` 回传 `StopTurn(reason)`。用户会看到原因，agent
+插件也可以自己结束该轮：在 `on_call_end` 返回 `StopTurn(reason)`。用户会看到原因，Agent
 等待下一个输入。请见 [hook 参考](../reference/plugin-hooks.md)。
 
 ## 示例：token accounting
@@ -279,11 +279,11 @@ class TokenAccountant(BasePlugin):
 
 ## 示例：插件自己的模型与文件
 
-`examples/plugins/turn_journal.py` 为每个回合写一行，每个项目一个文件。它读 `context.conversation()`，问 `context.background_model()`，用 `context.record_usage("journal", usage, llm)` 报告 token，并写在 `context.data_dir()` 下面。见[插件可以向生物要什么](../reference/plugin-hooks.md#插件可以向生物要什么)。
+`examples/plugins/turn_journal.py` 为每一轮写一行，每个项目一个文件。它读 `context.conversation()`，问 `context.background_model()`，用 `context.record_usage("journal", usage, llm)` 报告 token，并写在 `context.data_dir()` 下面。见[插件可以向生物要什么](../reference/plugin-hooks.md#插件可以向生物要什么)。
 
 ## 示例：seamless memory（在插件里用 agent）
 
-做一个 `pre_llm_call` 插件，先取回相关的历史事件，再把它们加在最新消息后面：要让模型留着的用 `self.ctx.add_slip(text)`，只给这次请求的就附加一条 `user` 消息。放在 messages 开头会让供应商对整个对话的缓存失效。你甚至可以调用一个小型巢状 agent 来判断哪些内容相关；plugin 就是普通 Python，所以里面用 agent 完全合法。可参考 [concepts/python-native/agent-as-python-object 概念](../concepts/python-native/agent-as-python-object.md)。
+做一个 `pre_llm_call` 插件，先取回相关的历史事件，再把它们加在最新消息后面：要让模型留着的用 `self.ctx.add_slip(text)`，只给这次请求的就附加一条 `user` 消息。放在 messages 开头会让供应商对整个对话的缓存失效。你甚至可以调用一个小型嵌套 Agent 来判断哪些内容相关；plugin 就是普通 Python，所以里面用 Agent 完全合法。可参考 [concepts/python-native/agent-as-python-object 概念](../concepts/python-native/agent-as-python-object.md)。
 
 ## 内置运行时插件
 
@@ -292,14 +292,14 @@ class TokenAccountant(BasePlugin):
 | 名称 | 类型 | Hook | 用途 |
 |---|---|---|---|
 | `sandbox` | 插件 | `pre_tool_execute`、`runtime_services` | 硬性的能力限制：文件读写范围、网络允许列表、子进程的 syscall 等级。能力配置文件（`PURE` / `READ_ONLY` / `WORKSPACE` / `NETWORK` / `SHELL`）加上各轴的覆盖。运行中就能重新设置。 |
-| `budget` | 插件 | `pre_llm_call`、`post_llm_call`、`pre_tool_execute`、`post_tool_execute`、`pre_subagent_run`、`get_prompt_content` | 多轴的预算计数与运行（回合、工具调用、时间）。各轴写在 `options` 下。 |
+| `budget` | 插件 | `pre_llm_call`、`post_llm_call`、`pre_tool_execute`、`post_tool_execute`、`pre_subagent_run`、`get_prompt_content` | 多轴的预算计数与运行（轮次、工具调用、时间）。各轴写在 `options` 下。 |
 | `repeat_guard` | 插件 | `pre_tool_execute`、`post_tool_execute`、`on_call_end`、`on_event` | 默认打开。同一个调用被拒绝 10 次后结束这一轮（选项 `repeat_refusals`）。同一个工具调用以相同参数、相同错误连续失败 3 次后（选项 `repeat_failures`）阻挡它，直到参数改变或新的一轮开始。 |
-| `persistent` | 插件 | `contribute_tools`、`contribute_user_commands`、`get_prompt_content`、`on_turn_end` | 默认打开。`/persistent on` 让代理做到任务完成为止：模型用 `wake_later` 安排自己何时醒来；后台工作在运行而没有安排时，由插件唤醒它。见[参考](../reference/builtin-plugins.md#persistent)。 |
+| `persistent` | 插件 | `contribute_tools`、`contribute_user_commands`、`get_prompt_content`、`on_turn_end` | 默认打开。`/persistent on` 让 Agent 做到任务完成为止：模型用 `wake_later` 安排自己何时醒来；后台工作在运行而没有安排时，由插件唤醒它。见[参考](../reference/builtin-plugins.md#persistent)。 |
 | `permgate` | 插件 | `pre_tool_execute`、`on_load` | 工具调用由用户审批：把确认送到输出汇流排并等待回复。 |
 | `compact.auto` | 插件 | `post_llm_call`、`on_load` | LLM 调用的 token 用量高时触发上下文压缩。 |
 | `ui.apps` | 插件 | `contribute_tools`、`presentation_contribution` | 默认打开。加入 `canvas`：聊天旁边的网页、文档、代码与图片。见[聊天小工具](chat-widgets.md)。 |
-| `ui.declarative` | 插件 | `presentation_contribution`、`pre_llm_call` | 默认打开。行内 UI：代理在回答里写出表格、图表、示意图与控件。见[聊天小工具](chat-widgets.md#行内-ui)。 |
-| `ui.view` | 插件 | `contribute_tools` | 代理提出对网页某个视图的修改，由你应用。见[参考](../reference/builtin-plugins.md#uiview)。 |
+| `ui.declarative` | 插件 | `presentation_contribution`、`pre_llm_call` | 默认打开。行内 UI：Agent 在回答里写出表格、图表、示意图与控件。见[聊天小工具](chat-widgets.md#行内-ui)。 |
+| `ui.view` | 插件 | `contribute_tools` | Agent 提出对网页某个视图的修改，由你应用。见[参考](../reference/builtin-plugins.md#uiview)。 |
 | `computer` | 插件 | `contribute_tools`、`contribute_user_commands`、`get_tool_visibility`、`runtime_services`、`get_prompt_content`、`pre_llm_call` | 默认打开；在设置里打开一个地方之前什么都不显示。给生物工作用的桌面。见[电脑操作](computer-use.md)。 |
 | `browser` | 插件 | `contribute_tools`、`runtime_services`、`pre_tool_execute`、`get_prompt_content` | 给生物用的浏览器。见[浏览器](browser.md)。 |
 | `goal` | 插件 | `contribute_user_commands`、`get_prompt_content` | `/goal`：跨越许多轮的任务。KT 会自己加入。见 [驱力与 /goal](goal.md)。 |
@@ -347,7 +347,7 @@ subagents:
 
 ### sandbox 做了什么
 
-Sandbox 为代理声明一个**能力配置文件**：
+Sandbox 为 Agent 声明一个**能力配置文件**：
 
 | 配置文件 | 文件读取 | 文件写入 | 网络 | syscall |
 |-------------|---------|----------|---------|---------|
@@ -392,7 +392,7 @@ Slash 命令：
 /plugin toggle tool_guard
 ```
 
-插件只在 agent 启动时加载一次；enable/disable 是运行时的旗标，不是重新加载。重新启用时，管理器会再运行一次 `on_load()`。选项可以在生物运行时更改，在会话的**设置** → **工具与插件**；改过的配置文件从下次启动起生效。
+插件只在 Agent 启动时加载一次；enable/disable 是运行时的旗标，不是重新加载。重新启用时，管理器会再运行一次 `on_load()`。选项可以在生物运行时更改，在会话的**设置** → **工具与插件**；改过的配置文件从下次启动起生效。
 
 ## 工具来源与关闭工具
 
@@ -401,14 +401,14 @@ Slash 命令：
 | 标签 | 来源 |
 |------|------|
 | `builtin` | 框架工具：配置中声明的内置工具、trigger 工具、provider 原生工具，或框架自行注册的工具（`skill`、`send_channel`、`group_*`）。 |
-| `package:<pkg>` | 由已安装套件 `<pkg>` 提供的 `package` 或 `custom` 工具（`@<pkg>/...` 模块，或位于该套件文件夹内的模块文件）。没有任何已安装套件认领的 `package` 模块，以其顶层 Python 模块名称作为标签。 |
-| `custom:<creature>` | 来自所有已安装套件之外的模块文件的 `custom` 工具（例如生物自己的 `custom/` 文件夹）。 |
+| `package:<pkg>` | 由已安装包 `<pkg>` 提供的 `package` 或 `custom` 工具（`@<pkg>/...` 模块，或位于该包文件夹内的模块文件）。没有任何已安装包认领的 `package` 模块，以其顶层 Python 模块名称作为标签。 |
+| `custom:<creature>` | 来自所有已安装包之外的模块文件的 `custom` 工具（例如生物自己的 `custom/` 文件夹）。 |
 | `plugin:<name>` | 插件 `<name>` 通过 `contribute_tools()` 提供的工具。 |
 | `mcp:<server>` | 以 `ToolOrigin("mcp", "<server>")` 注册的工具，用于转发到 MCP 服务器的工具。 |
 | `runtime` | 从 Python 加入的工具：`Agent.build(tools=...)`，或未指定来源的 `agent.add_tool(tool)`。 |
 
 `/module` 列出每个工具的来源与状态（`●` 开启，`○` 关闭）。Provider 原生工具栏在
-*Native tools* 下，一般工具栏在 *Tools* 下。任何工具都可以针对单一 agent 关闭，
+*Native tools* 下，一般工具栏在 *Tools* 下。任何工具都可以针对单一 Agent 关闭，
 包括插件没有替换掉的工具：
 
 ```
@@ -423,9 +423,9 @@ Slash 命令：
 - 模型仍然调用时会被拒绝。调用会返回下列工具错误，工具本身不会执行：
   `Tool 'bash' is turned off for this agent. Use another tool, or turn it on with /module enable bash.`
 - 以名称保持关闭。被移除后再次注册的工具（插件停用后再启用、以相同名称调用 `add_tool`）仍然是关闭的。
-- 会随会话保存，恢复（resume）时在 agent 执行任何东西之前再次关闭。
+- 会随会话保存，恢复（resume）时在 Agent 执行任何东西之前再次关闭。
 
-这个开关只作用于该 agent。Sub-agent 依自己的配置建立工具集，保留它列出的每个工具。
+这个开关只作用于该 Agent。Sub-agent 依自己的配置建立工具集，保留它列出的每个工具。
 框架工具（`info`、`skill`、`send_channel`、`group_send`）也可以关闭；`/module`
 会显示警告，说明哪些功能会停止运作。`info` 关闭期间，原本需要先读取文档的工具不会被阻挡。
 

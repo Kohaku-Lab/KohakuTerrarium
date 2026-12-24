@@ -19,10 +19,10 @@ tags:
 `base_config` 的解析顺序：
 
 1. `@<pkg>/<path-inside-pkg>` → `~/.kohakuterrarium/packages/<pkg>/<path-inside-pkg>` (遇到 `<pkg>.link` 会跟着走，给 editable 安装用)。
-2. `creatures/<name>` → 从代理文件夹往上找，用第一个含有它的文件夹，最多往上十层。
-3. 其他情况相对于代理文件夹。
+2. `creatures/<name>` → 从 Agent 文件夹往上找，用第一个含有它的文件夹，最多往上十层。
+3. 其他情况相对于 Agent 文件夹。
 
-`system_prompt_file`、`module` 这类其他路径相对于代理文件夹；那里没有这个文件时，相对于 base config 的文件夹。`prompt_context_files` 的文件只在代理文件夹里找。
+`system_prompt_file`、`module` 这类其他路径相对于 Agent 文件夹；那里没有这个文件时，相对于 base config 的文件夹。`prompt_context_files` 的文件只在 Agent 文件夹里找。
 
 ---
 
@@ -40,7 +40,7 @@ tags:
 | `base_config` | str | `null` | 否 | 要继承的 parent config (`@package/path`、`creatures/<name>`、或相对路径)。 |
 | `controller` | dict | `{}` | 否 | LLM/控制器块。见 [Controller](#controller-块)。 |
 | `system_prompt` | str | `"You are a helpful assistant."` | 否 | 行内 system prompt。 |
-| `system_prompt_file` | str | `null` | 否 | Markdown prompt 文件路径，相对于代理文件夹。会沿继承链串接。 |
+| `system_prompt_file` | str | `null` | 否 | Markdown prompt 文件路径，相对于 Agent 文件夹。会沿继承链串接。 |
 | `prompt_context_files` | dict[str,str] | `{}` | 否 | Jinja 变量 → 文件路径；prompt 渲染时读进来插入。 |
 | `tool_doc_mode` | str | `"standard"` | 否 | `brief` (只有名称与描述，首次使用前需 `info`)、`standard` (再加完整参数 schema) 或 `full` (内联使用层文档)。单一工具可用 `tools:` 项目的 `doc_mode` 覆盖。 |
 | `background_jobs` | bool | `true` | 否 | `false` 时所有工具与子代理调用都在前景运行：工具 schema 不再提供 `run_in_background`，传入也会被忽略，提示词也不再提及后台工作。由用户移到后台的调用（从界面操作，或在调用运行时间发送消息）不受影响。 |
@@ -48,7 +48,7 @@ tags:
 | `include_tools_in_prompt` | bool | `true` | 否 | 是否纳入自动生成的工具栏表。 |
 | `include_hints_in_prompt` | bool | `true` | 否 | 是否纳入框架提示 (工具调用语法、`info` / `read_job` / `jobs` / `wait` 命令示例)。 |
 | `max_messages` | int | `0` | 否 | 对话上限。`0` = 无上限。 |
-| `ephemeral` | bool | `false` | 否 | 每回合后清空对话 (group-chat 模式)。 |
+| `ephemeral` | bool | `false` | 否 | 每一轮后清空对话 (group-chat 模式)。 |
 | `session_key` | str | `null` | 否 | 用 `Agent.build` 创建、写了同一个 key 的生物共享会话状态（memory 笔记、频道）。`null`：生物用自己的；`kt run`、网页与应用里的生物一律用自己的。 |
 | `input` | dict | `{}` | 否 | Input 模块设置。见 [Input](#input)。 |
 | `output` | dict | `{}` | 否 | Output 模块设置。见 [Output](#output)。 |
@@ -60,9 +60,9 @@ tags:
 | `startup_trigger` | dict \| str | `null` | 否 | 启动时触发一次的触发器。`{prompt: "..."}`，或只写文字。 |
 | `termination` | dict | `null` | 否 | 终止条件。见 [终止](#终止)。 |
 | `sanitize_orphan_tool_calls` | bool | `true` | 否 | 发送历史给 provider 前，删除孤立的 tool-call / tool-result 片段。 |
-| `pwd_guard` | str | `"warn"` | 否 | 工作目录之外的文件访问：`warn` (放行；第一次用到某个路径时，结果会注明)、`block` (一律拒绝) 或 `off` (不检查)。工作目录只是默认位置，不是沙箱；需要真正的能力限制请用 `sandbox` 插件。 |
+| `pwd_guard` | str | `"warn"` | 否 | 工作文件夹之外的文件访问：`warn` (放行；第一次用到某个路径时，结果会注明)、`block` (一律拒绝) 或 `off` (不检查)。工作文件夹只是默认位置，不是沙箱；需要真正的能力限制请用 `sandbox` 插件。 |
 | `tool_format` | str \| dict | `"native"` | 否 | `bracket`、`xml`、`native`，或自定义 dict 格式。`native` 需要设置的 LLM provider 支持结构化的 tool calling。 |
-| `mcp_servers` | list | `[]` | 否 | 每只代理的 MCP server。见 [MCP server](#生物-config-里的-mcp-server)。 |
+| `mcp_servers` | list | `[]` | 否 | 每只 Agent 的 MCP server。见 [MCP server](#生物-config-里的-mcp-server)。 |
 | `plugins` | list | `[]` | 否 | 插件。见 [插件](#插件)。 |
 | `default_plugins` | list[str] | `[]` | 否 | 内置插件的名称，或 `auto-compact`；用于这只生物与它所有的子代理。 |
 | `no_inherit` | list[str] | `[]` | 否 | 改成**取代**而非合并的 key。例如 `[tools, subagents]`。 |
@@ -70,7 +70,7 @@ tags:
 | `memory` | bool \| dict | `true` | 否 | `false` 不带 [`memory`](builtins.md) 工具；`{enabled: false}` 意思相同。`folder` 决定谁共享保留的笔记：`project`（默认，同一个项目文件夹的所有会话）、`creature`（这只生物的所有会话），或一个文件夹的路径（相对于生物的文件夹）。 |
 | `history` | dict | `{}` | 否 | 会话历史的搜索：`history.embedding` 的各个 key。见 [历史搜索](#历史搜索)。 |
 | `spawn` | dict | `{}` | 否 | 生物底下可以活着多少生物：`first`、`ratio`、`limit`。见 [生成上限](#生成上限)。 |
-| `output_wiring` | list | `[]` | 否 | 每只生物的回合输出自动路由。见 [输出接线](#输出接线)。 |
+| `output_wiring` | list | `[]` | 否 | 每只生物的轮次输出自动路由。见 [输出接线](#输出接线)。 |
 | `skills` | list[str] | `[]` | 否 | 要打开的包 skill。包的 skill 没列在这里就是停用；`"*"` 打开找到的所有包 skill。 |
 | `skill_index_budget_bytes` | int | `4096` | 否 | system prompt 里 skill 索引的字节上限。 |
 | `framework_hint_overrides` | dict[str,str] | `{}` | 否 | 取代 system prompt 中内置段落的文字；空字符串会拿掉那一段。Key 有 `framework.execution_model`、`framework.call_syntax`、`framework.output_model`、`framework.untrusted_content`、`framework.group_model`、`framework.group_growth`。`framework_hints` 是它的另一个名称，这个字段是空的时候才读。 |
@@ -103,7 +103,7 @@ tags:
 
 标准的模型识别字是 `provider/name[@group=option,...]`。运行时保存并显示这个完整识别字（用于 `/model`、会话信息事件与界面），所以 `/model openai/gpt-6.2-sol@reasoning=high` 来回之后仍相同。
 
-每回合解析顺序 (见 `llm/profiles/resolve.py:resolve_controller_llm`)：
+每一轮解析顺序 (见 `llm/profiles/resolve.py:resolve_controller_llm`)：
 
 1. CLI 旗标 `--llm` 胜过 YAML 里的 `controller.llm`。
 2. 否则用 `controller.llm` (preset 名称 + 可选的 `@group=option` selector)。
@@ -207,7 +207,7 @@ controller:
       ping_timeout: 120
 ```
 
-这些设置在创建 provider 时验证，并复制给每条连接。它们对那个 provider 实例固定不变，包括重新加载凭证与程序中 `with_model()` 的复本；单次调用的 `extra_body` 不会改变它们。两个框架 key 都会从发送的 HTTP 与 WebSocket 请求内容删除，退回 HTTP 时也一样。无效的值或未知的选项会使创建失败。
+这些设置在创建 provider 时验证，并复制给每条连接。它们对那个 provider 实例固定不变，包括重新加载凭据与程序中 `with_model()` 的副本；单次调用的 `extra_body` 不会改变它们。两个框架 key 都会从发送的 HTTP 与 WebSocket 请求内容删除，退回 HTTP 时也一样。无效的值或未知的选项会使创建失败。
 
 | 选项 | 默认 | 接受的值与行为 |
 |---|---|---|
@@ -228,9 +228,9 @@ controller:
 | `websocket_max_message_bytes` | `null` | 通过连接发送的 `response.create` 事件的最大大小；更大的一轮改走 HTTP。服务器以代码 1009（消息太大）关闭时，会自动降到被拒绝的大小。 |
 | `websocket_fallback_after` | `3` | 连续几轮 WebSocket 放弃而改用 HTTP 之后，这个对话就留在 HTTP。完成一轮 WebSocket 会归零；`0` 表示一直重试连接。 |
 
-因字节大小被拒绝的请求（任何 HTTP 413，包括代理的 HTML 页面；「payload too large」、「request_too_large」、「message too big」）会先把学到的上限降到被拒绝大小的 3/4，把图片压缩到它以下再重试；只要请求还在变小，最多三次。学到的上限之后适用于这个 provider、它的子代理与它的其他模型的每个请求，即使 `request_max_bytes: 0`。
+因字节大小被拒绝的请求（任何 HTTP 413，包括 Agent 的 HTML 页面；“payload too large”、“request_too_large”、“message too big”）会先把学到的上限降到被拒绝大小的 3/4，把图片压缩到它以下再重试；只要请求还在变小，最多三次。学到的上限之后适用于这个 provider、它的子代理与它的其他模型的每个请求，即使 `request_max_bytes: 0`。
 
-之后仍被拒绝，或因内容被拒绝（无效、不支持或过多的图片，超过长度的字段）的请求，会在有任何输出之前删除被拒绝的内容再重试：先是最新一条带图片的消息里的图片，再来是所有图片，最后是最新一轮工具。删除处放入一条附有供应商错误的注记，存下的对话也做同样的修改，所以之后的回合不会再发送它。经过这一切仍因大小被拒绝时，退到上下文压缩。
+之后仍被拒绝，或因内容被拒绝（无效、不支持或过多的图片，超过长度的字段）的请求，会在有任何输出之前删除被拒绝的内容再重试：先是最新一条带图片的消息里的图片，再来是所有图片，最后是最新一轮工具。删除处放入一条附有供应商错误的注记，存下的对话也做同样的修改，所以之后的轮次不会再发送它。经过这一切仍因大小被拒绝时，退到上下文压缩。
 
 OpenAI 与 Codex 的 provider 超时默认是 **300 秒**，或传给 provider Python 构造函数的 `timeout`。在这里设置 `open_timeout` 或 `ping_timeout` 只覆盖对应的连接期限。这些是连接与心跳的设置，不是完成生成的期限：有响应的 WebSocket 可以继续生成更久；上游的生成期限仍然适用。
 
@@ -242,7 +242,7 @@ OpenAI 与 Codex 的 provider 超时默认是 **300 秒**，或传给 provider P
 
 文字一交出，重试时段就结束，即使它还没出现在界面上：控制器可能已依它运行命令或分派工具。取消与服务器的最终错误会停止恢复。带 `background: true` 的已发送请求，或明确声明 `request_replay: forbid` 的服务器运行工具，在结果不明的失败后不会自动重送；不必等工具开始事件到达，这项保护就有效。明确的协议、政策、消息大小与应用专用的 WebSocket 关闭代码也是最终的；重试不会绕过这些限制。在响应事件之前以 `previous_response_not_found` 明确拒绝增量时，允许立刻以完整历史恢复。连接到期也立刻恢复；暂时的传输错误使用重试规则的退避与抖动。即使不允许重送，到期的连接也会关闭。
 
-重复运行服务器端的工具可能造成无法接受的副作用时，工具整合必须声明 `request_replay: forbid`。这是允许或不允许重新发送模型请求，不是宣称工具具有幂等性，也不是重试本机工具或整个用户回合。客户端函数调用会暂存到响应成功，所以它们的声明不会阻止交出文字之前的重送。直接使用 `ResponsesWSSession.stream_turn()` 的程序收到原始事件：任何交出的事件都会结束它的重送时段。
+重复运行服务器端的工具可能造成无法接受的副作用时，工具整合必须声明 `request_replay: forbid`。这是允许或不允许重新发送模型请求，不是宣称工具具有幂等性，也不是重试本机工具或整个用户轮次。客户端函数调用会暂存到响应成功，所以它们的声明不会阻止交出文字之前的重送。直接使用 `ResponsesWSSession.stream_turn()` 的程序收到原始事件：任何交出的事件都会结束它的重送时段。
 
 实现可以把类属性 `BaseTool.request_replay` 设为 `"allow"` 或 `"forbid"`。配置文件可以往两个方向覆盖这个默认：
 
@@ -315,7 +315,7 @@ Dict 字段：`{type, module?, class?, options?, ...类型专属 key}`。
 | `class` | str |（无）| `custom`/`package` 要 instantiate 的类。YAML key 是 `class`；存到 dataclass 属性 `class_name`。 |
 | `doc_mode` | str | 生物的 `tool_doc_mode` | `brief`、`standard` 或 `full`，只用于这个工具。 |
 | `doc` | str | — | 没有作用。旧 config 写了它会加载并给出警告。要给工具写自己的文档，放在生物文件夹的 `prompts/tools/<name>.md`。 |
-| `options` | dict | `{}` | 工具专属选项。对内置工具，`timeout`、`background_after`、`max_output`、`working_dir`、`env` 与 `notify_controller_on_background_complete` 这类顶层 key 会对映到 `ToolConfig`；`working_dir` 是 `bash` 与 `python` 命令运行的文件夹：相对路径以生物的工作目录为准，`~` 与变量会展开，指到的不是文件夹时生物不会加载，并说明原因；`background_after`（默认 60 秒，0 = 关闭）是没给 `timeout` 的 `bash` 或 `python` 转到后台的时间；`timeout` 默认 60 秒，`max_output` 默认 262144 字节，`bash` 与 `python` 为 32768（开头与结尾）；其余的 key 留在 `config.extra`。 |
+| `options` | dict | `{}` | 工具专属选项。对内置工具，`timeout`、`background_after`、`max_output`、`working_dir`、`env` 与 `notify_controller_on_background_complete` 这类顶层 key 会对映到 `ToolConfig`；`working_dir` 是 `bash` 与 `python` 命令运行的文件夹：相对路径以生物的工作文件夹为准，`~` 与变量会展开，指到的不是文件夹时生物不会加载，并说明原因；`background_after`（默认 60 秒，0 = 关闭）是没给 `timeout` 的 `bash` 或 `python` 转到后台的时间；`timeout` 默认 60 秒，`max_output` 默认 262144 字节，`bash` 与 `python` 为 32768（开头与结尾）；其余的 key 留在 `config.extra`。 |
 
 工具类型：
 
@@ -358,7 +358,7 @@ tools:
 | `system_prompt`、`prompt_file` | str | `""` | 角色文字，或写着它的文件。 |
 | `extra_prompt`、`extra_prompt_file` | str | `""` | 加在角色文字后面的文字。 |
 | `model` | str | 父代理的 | 模型 selector。 |
-| `max_turns` | int | `0` | 最多几个回合。`0`：不限。 |
+| `max_turns` | int | `0` | 最多几轮。`0`：不限。 |
 | `timeout` | float | `0` | 最多几秒。`0`：不限。 |
 | `plugins` | list | `[]` | 它的[插件](#插件)。 |
 | `default_plugins` | list[str] | `[]` | 内置插件的名称，或 `auto-compact`。 |
@@ -457,14 +457,14 @@ subagents:
 | `max_tokens` | int | 模型的 `max_context` | 窗口大小，下面的比例都以它计算。 |
 | `threshold` | float | `0.8` | 达到 `max_tokens` 多少比例时启动压缩。 |
 | `at_most` | int | 无 | 这个 Token 数小于窗口比例时，到这个数就开始压缩；`target` 也改以它计算比例。 |
-| `target` | float | `0.5` | 压缩后的目标比例；预算允许时近期回合仍原样保留。 |
-| `keep_recent_turns` | int | `8` | 原样保留的回合数。 |
+| `target` | float | `0.5` | 压缩后的目标比例；预算允许时近期轮次仍原样保留。 |
+| `keep_recent_turns` | int | `8` | 原样保留的轮次数。 |
 | `cooldown_seconds` | float | `30` | 两次自动压缩之间最短隔几秒。 |
 | `compact_model` | str | 设置里的 | 撰写摘要的模型。没有写时用设置里**压缩用的模型**（`llm_profiles.yaml` 的 `compact_model:`），再没有就用生物自己的；`inherit` 一律是生物自己的。 |
 
 ### 输出接线
 
-框架层级路由条目的 list。每回合结束时，框架会组一个 `creature_output` `TriggerEvent`，直接推进每个目标生物的事件队列，完全绕过频道。讨论见 [生态瓶指南：输出接线](../guides/terrariums.md#输出接线) 与 [patterns.md：pattern 1b](../concepts/patterns.md)；这一节是 config 参考。
+框架层级路由条目的 list。每一轮结束时，框架会组一个 `creature_output` `TriggerEvent`，直接推进每个目标生物的事件队列，完全绕过频道。讨论见 [生态瓶指南：输出接线](../guides/terrariums.md#输出接线) 与 [patterns.md：pattern 1b](../concepts/patterns.md)；这一节是 config 参考。
 
 条目字段：
 
@@ -478,9 +478,9 @@ subagents:
 
 模板变量 (两种格式都有)：`source`、`target`、`content`、`turn_index`、`source_event_type`、`with_content`。
 
-来源的回合失败、被插件停止或被中断时，不论用哪个模板，结果后面都会接一行说明，例如 `[Note: the sender did not finish this turn. It was interrupted.]`。正常结束的回合没有这行，除非它一句话也没说就结束了：那时这行会说明这一点。接成一圈的生物不会一直互相唤醒：因为自己通报过的失败而再次失败的生物，不会再通知别人。
+来源的轮次失败、被插件停止或被中断时，不论用哪个模板，结果后面都会接一行说明，例如 `[Note: the sender did not finish this turn. It was interrupted.]`。正常结束的轮次没有这行，除非它一句话也没说就结束了：那时这行会说明这一点。接成一圈的生物不会一直互相唤醒：因为自己通报过的失败而再次失败的生物，不会再通知别人。
 
-回合结束时，如果它的子代理或后台工具还在工作，就不发送任何东西；拿到它们结果的那个回合才会发送。继续运行的命令（例如服务器）不会挡住任何东西。
+一轮结束时，如果它的子代理或后台工具还在工作，就不发送任何东西；拿到它们结果的那一轮才会发送。继续运行的命令（例如服务器）不会挡住任何东西。
 
 简写：裸字符串等同于 `{to: <str>, with_content: true}`：
 
@@ -497,20 +497,20 @@ output_wiring:
 
 注意：
 
-- 只有生物跑在生态瓶里时才有意义。独立生物设了 `output_wiring` 也不会发出任何东西 (resolver 是生态瓶 runtime 挂上去的；独立代理拿到的是 no-op resolver，只会 log 一次)。
+- 只有生物跑在生态瓶里时才有意义。独立生物设了 `output_wiring` 也不会发出任何东西 (resolver 是生态瓶 runtime 挂上去的；独立 Agent 拿到的是 no-op resolver，只会 log 一次)。
 - 未知 / 停掉的目标会被 log 然后跳过；不会往源头生物的 turn finalisation 丢例外。
 - 源头的 `_finalize_processing` 会立刻跑完：事件会立刻排进每个目标的队列，不会因为某个接收者慢就把源头卡住。
 
 ### 终止
 
-任何非零门槛都会生效，从生物启动时算起。达到其中一个时，生物结束并说明是哪一个；重新启动后从零算起。输出含有关键字时，关键字比对会停下代理。
+任何非零门槛都会生效，从生物启动时算起。达到其中一个时，生物结束并说明是哪一个；重新启动后从零算起。输出含有关键字时，关键字比对会停下 Agent。
 
 | 字段 | 类型 | 默认 | 说明 |
 |---|---|---|---|
-| `max_turns` | int | `0` | 总共几个回合。 |
+| `max_turns` | int | `0` | 总共几轮。 |
 | `max_tokens` | int | `0` | 启动以来所有模型调用的输入与输出 token，含子代理与压缩。每次模型调用之前检查，所以最后一次可能超过。 |
 | `max_duration` | float | `0` | 秒，不含等待人回答的时间。 |
-| `idle_timeout` | float | `0` | 只在等待的秒数：没有回合、没有后台工作或子代理在运行、没有等你回答的问题、没有在等服务恢复，也没有暂停。 |
+| `idle_timeout` | float | `0` | 只在等待的秒数：没有轮次、没有后台工作或子代理在运行、没有等你回答的问题、没有在等服务恢复，也没有暂停。 |
 | `keywords` | list[str] | `[]` | 区分大小写的 substring 比对。 |
 
 ### 生物 config 里的 MCP server
@@ -628,7 +628,7 @@ creatures/<name>/
   subagents/            # 自定义子代理 config (惯例)
 ```
 
-这些子文件夹名称只是惯例。Loader 通过 `ModuleLoader` 依每个 `module:` 路径相对于代理文件夹解析（只有 base config 的文件夹才有该文件时，则相对于那里），并不会自动扫 `tools/` 或 `subagents/`，所以每个自定义模块都必须在 `config.yaml` 里声明。
+这些子文件夹名称只是惯例。Loader 通过 `ModuleLoader` 依每个 `module:` 路径相对于 Agent 文件夹解析（只有 base config 的文件夹才有该文件时，则相对于那里），并不会自动扫 `tools/` 或 `subagents/`，所以每个自定义模块都必须在 `config.yaml` 里声明。
 
 ### 生成上限
 
@@ -646,7 +646,7 @@ spawn:
   生物生成的那只。没写的就用整个 KT 的值。
 - `limit`：只给这只生物的数字，取代规则。特权生物没有上限，会忽略它。
 
-整个 KT 的值在设置里 (网页的「生物运行」、`kt ui` 的 Spawned creatures)，也可以用
+整个 KT 的值在设置里 (网页的“生物运行”、`kt ui` 的 Spawned creatures)，也可以用
 [`kt config spawn`](cli.md#kt-config-spawn) 改，存在 `~/.kohakuterrarium/spawn.json`：
 
 ```json
@@ -757,7 +757,7 @@ terrarium:
 |---|---|---|---|
 | `name` | str | `"terrarium"` | 生态瓶名称。 |
 | `max_creatures` | int | `0` | 图里最多有多少只生物，超过就拒绝生成。`0`：不限。 |
-| `root` | object | `null` | 选用的 inline agent 设置，被提升为图中面向用户的特权节点，带标准的 `report_to_root` 接线。也接受 `output_log` 与 `output_log_size`，和一般生物一样。 |
+| `root` | object | `null` | 选用的 inline Agent 设置，被提升为图中面向用户的特权节点，带标准的 `report_to_root` 接线。也接受 `output_log` 与 `output_log_size`，和一般生物一样。 |
 | `creatures` | list | `[]` | 跑在生态瓶里的生物。 |
 | `channels` | dict | `{}` | 共享频道声明。 |
 
@@ -766,13 +766,13 @@ terrarium:
 | 字段 | 类型 | 默认 | 说明 |
 |---|---|---|---|
 | `name` | str |（无）| 生物名称。 |
-| `base_config` (或 `config`) | str |（无）| Config 路径 (代理 config)。 |
+| `base_config` (或 `config`) | str |（无）| Config 路径 (Agent config)。 |
 | `privileged` | bool | `false` | 让这个成员成为[特权节点](../concepts/multi-agent/privileged-node.md)。没有它，成员只能管理自己生成的生物。 |
 | `channels.listen` | list[str] | `[]` | 生物消费的频道。 |
 | `channels.can_send` | list[str] | `[]` | 生物能发布的频道。特权生物能发布到每一条频道。 |
 | `output_log` | bool | `false` | 把生物最近说的和做的留在内存里，给把 KT 当成库使用的程序读：[`creature.get_log_entries()` 与 `creature.get_log_text()`](python.md)。记录留在生物运行的地方，resume 之后从空的开始。 |
 | `output_log_size` | int | `100` | 记录保留几条，超过时最旧的先丢掉。一条是一段文字或一个活动，例如一次工具调用。 |
-| `output_wiring` | list | `[]` | 框架层级把这只生物回合结束的输出自动送给其他生物。条目形状见 [输出接线](#输出接线)。 |
+| `output_wiring` | list | `[]` | 框架层级把这只生物轮次结束的输出自动送给其他生物。条目形状见 [输出接线](#输出接线)。 |
 
 配方写了团队里没有的东西时仍然会运行：`listen` 或 `can_send` 里的频道既没有声明、也不是成员的名称，或 `output_wiring` 的目标不是任何生物的名称。对话上方的一行字、`kt run`、`kt ui` 和 `kt doctor <recipe>` 都会说出来；看起来写错的键，以及 `root:` 底下的 `name`（root 永远叫做 `root`）也一样。
 
@@ -857,7 +857,7 @@ registrations:                    # 省略：这两项；写出：只有写到�
 | `enabled` | bool | `true` | 主开关。`false` = 引擎不拥有 Drive manager、tools、prompt 或分发器。 |
 | `max_active_per_creature` | int ≥ 1 | `8` | 每个受指派者并发活跃 Drive 的上限。 |
 | `max_pending_per_graph` | int ≥ 1 | `100` | 每个图待投递的背压上限。 |
-| `max_consecutive_drive_turns` | int ≥ 1 | `3` | 连续这么多个 Drive 回合后，分发让出一个位置给排队的 user / 频道 / trigger 工作。 |
+| `max_consecutive_drive_turns` | int ≥ 1 | `3` | 连续这么多个 Drive 轮次后，分发让出一个位置给排队的 user / 频道 / trigger 工作。 |
 | `dispatcher_concurrency` | int ≥ 1 | `4` | 并发投递认领的最大数。 |
 | `spec_max_bytes` / `presentation_max_bytes` / `metadata_max_bytes` / `evidence_max_bytes` | int ≥ 1 | `16384` / `8192` / `4096` / `16384` | 各载荷字段独立的字节限制。 |
 | `retry.max_attempts` | int ≥ 1 | `5` | 死信之前的投递尝试次数。 |
@@ -870,7 +870,7 @@ registrations:                    # 省略：这两项；写出：只有写到�
 `{ enabled: bool, unconditional_wake: bool, options: {...} }`。一个注册项必须被 **安装**（由某个包的
 [`drive_registrations:`](#包-manifest-kohakuyaml) manifest 槽位声明，或
 直接传给 `Terrarium`）*并且* 在这里启用，它的 `kind` 才能被创建、校验、
-投影或排程。仅安装绝不启用任何东西。启用运行时却没有已启用的注册项会被
+投影或调度。仅安装绝不启用任何东西。启用运行时却没有已启用的注册项会被
 拒绝。只有已启用的注册项才被 import，也只有它们贡献 prompt 散文。
 
 `unconditional_wake` 是框架的规则，和扩展自己的 `options` 分开。默认 `false`：没有 `not_before` 或 `dependency_ids` 时，Drive 停在 `waiting`，直到明确恢复。设为 `true` 时，那个注册项的 kind 会自动从 `waiting` 进入 `active`。明确的时间与依赖条件仍然决定何时进入；`paused` 与送达的就绪状态不受影响。就绪 callback 仍会收到 active 的记录，即使它们自己的送达条件还没满足。
@@ -892,7 +892,7 @@ apply_registration_wake_policy(registration, unconditional_wake=True)
 ### 保存不是套用
 
 持久化设置和把它们套用到一个运行中的引擎是 **两个分离的操作**，所以 UI
-绝不能把「已为下次启动保存」冒充成「现在正在运行」：
+绝不能把“已为下次启动保存”冒充成“现在正在运行”：
 
 - **保存** 校验并原子写入文件（`save_settings`）。它由一个内容哈希
   `revision` 做乐观并发保护；一次陈旧的写会丢冲突错误，调用者必须重新
@@ -1004,7 +1004,7 @@ presets:
 
 旧值 `codex-oauth` 为了向后兼容仍会被接受，读取时会正规化为 `codex`。
 
-`backend_type: openai` 的后端可用 `api_dialect` 指定网关实际接受的请求格式。模型预设中的同名字段优先于后端；两者皆省略时，沿用原有的 URL 侦测。`generic` 明确停用厂商专属处理；`gemini` 省略会话缓存键、还原工具调用的思考签章，并将工具返回的图片移到用户消息；`anthropic` 加上提示缓存标记；`opencode-go` 使用 Go 会话路由。这些选项不会更换客户端或凭证。同一网关服务多种模型时，可只在 Gemini 预设中设置 `api_dialect: gemini`，其他预设继续继承后端设置。
+`backend_type: openai` 的后端可用 `api_dialect` 指定网关实际接受的请求格式。模型预设中的同名字段优先于后端；两者皆省略时，沿用原有的 URL 检测。`generic` 明确停用厂商专属处理；`gemini` 省略会话缓存键、还原工具调用的思考签章，并将工具返回的图片移到用户消息；`anthropic` 加上提示缓存标记；`opencode-go` 使用 Go 会话路由。这些选项不会更换客户端或凭据。同一网关服务多种模型时，可只在 Gemini 预设中设置 `api_dialect: gemini`，其他预设继续继承后端设置。
 
 ```yaml
 backends:
@@ -1049,7 +1049,7 @@ child_models:
 
 ### OpenAI 兼容的重试
 
-`OpenAIProvider` 用框架的 `retry_policy` 重试速率限制、服务器错误与暂时失败，包括 HTTP 408/409 与带 `x-should-retry: true` 的响应。OpenAI SDK 自己的自动重试是停用的，所以重试预算 `N` 对可重试的失败最多允许 `N + 1` 次 HTTP 尝试。使用默认的重试类时，`Cannot load local files without --allowed-local-media-path` 这类本机媒体设置错误一次请求就失败。这适用于流式传输与非流式传输的聊天，重新加载凭证或切换模型之后也有效。
+`OpenAIProvider` 用框架的 `retry_policy` 重试速率限制、服务器错误与暂时失败，包括 HTTP 408/409 与带 `x-should-retry: true` 的响应。OpenAI SDK 自己的自动重试是停用的，所以重试预算 `N` 对可重试的失败最多允许 `N + 1` 次 HTTP 尝试。使用默认的重试类时，`Cannot load local files without --allowed-local-media-path` 这类本机媒体设置错误一次请求就失败。这适用于流式传输与非流式传输的聊天，重新加载凭据或切换模型之后也有效。
 
 `retry-after-ms` 与 `Retry-After`（秒数或 HTTP 日期）要求的延迟为正且不超过 60 秒时照它等待，与 SDK 的上限相同；否则使用规则的指数退避与抖动。
 
@@ -1069,18 +1069,18 @@ child_models:
 
 ### 服务没有响应时
 
-上面的重试只有几秒。用完之后，如果是会过去的问题，回合会继续开着：生物等待，然后再问一次。它说过的话和运行过的工具都留着。回答到一半中断时，会请它从中断的地方接着说，否则就再发送同一个请求。这适用于 KT 自己连接的每个供应商，也适用于子代理；子代理自己的时间上限在等待时不计。其他程序的 Agent（例如作为生物的 Claude Code）用自己的方式等待。
+上面的重试只有几秒。用完之后，如果是会过去的问题，轮次会继续开着：生物等待，然后再问一次。它说过的话和运行过的工具都留着。回答到一半中断时，会请它从中断的地方接着说，否则就再发送同一个请求。这适用于 KT 自己连接的每个供应商，也适用于子代理；子代理自己的时间上限在等待时不计。其他程序的 Agent（例如作为生物的 Claude Code）用自己的方式等待。
 
 | 问题 | 会怎么做 |
 |---|---|
 | 连不上、超时、`408`、`429`、`5xx`、过载、流中断 | 等待。 |
-| `Retry-After`，或说明配额何时恢复的 `429` | 等到那个时间，最多 6 小时；更久的话，回合以错误结束并说明那个时间。从第二次尝试起，比一般等待更短的时间不算。 |
-| 额度或配额用完，没有说时间 | 回合以错误结束。 |
-| 密钥被拒绝、模型不存在、请求被拒绝、上下文过长 | 回合以错误结束，或由它自己的修复处理。 |
+| `Retry-After`，或说明配额何时恢复的 `429` | 等到那个时间，最多 6 小时；更久的话，轮次以错误结束并说明那个时间。从第二次尝试起，比一般等待更短的时间不算。 |
+| 额度或配额用完，没有说时间 | 轮次以错误结束。 |
+| 密钥被拒绝、模型不存在、请求被拒绝、上下文过长 | 轮次以错误结束，或由它自己的修复处理。 |
 
-等待时间是 30 秒、1、2、5 分钟，之后每 10 分钟一次；20 次之后，回合以错误结束。等同一个服务的生物会一个接一个地问。用户的消息或停止会立刻结束等待；换了模型就立刻问新的模型。等待不计入 `termination` 的 `max_duration` 与 `idle_timeout`。在 [`compose`](../guides/composition.md) 流程里，只有设置写了 `outage` 的生物才会等待，因为流程有自己的重试与备援。没有人在场时，也就是 `kt run --task` 或从管道读输入，只有生物的设置写了 `outage`，或供应商有设置时才会等待，否则回合以错误结束。传给 `agent.run()` 的 `timeout` 在等待时照常计时。
+等待时间是 30 秒、1、2、5 分钟，之后每 10 分钟一次；20 次之后，轮次以错误结束。等同一个服务的生物会一个接一个地问。用户的消息或停止会立刻结束等待；换了模型就立刻问新的模型。等待不计入 `termination` 的 `max_duration` 与 `idle_timeout`。在 [`compose`](../guides/composition.md) 流程里，只有设置写了 `outage` 的生物才会等待，因为流程有自己的重试与备援。没有人在场时，也就是 `kt run --task` 或从管道读输入，只有生物的设置写了 `outage`，或供应商有设置时才会等待，否则轮次以错误结束。传给 `agent.run()` 的 `timeout` 在等待时照常计时。
 
-供应商的设置在 `~/.kohakuterrarium/llm_profiles.yaml`，由「设置 → **供应商**」与 [`kt config provider outage`](cli.md#kt-config-provider-outage) 写入。worker 机器上的生物在启动或换模型时取得这项设置。没写的字段用默认值：
+供应商的设置在 `~/.kohakuterrarium/llm_profiles.yaml`，由“设置 → **供应商**”与 [`kt config provider outage`](cli.md#kt-config-provider-outage) 写入。worker 机器上的生物在启动或换模型时取得这项设置。没写的字段用默认值：
 
 ```yaml
 outage:
@@ -1278,6 +1278,6 @@ Codex CLI 的登录（`~/.codex/auth.json`，或 `CODEX_HOME` 下）只有在你
 
 ## 延伸阅读
 
-- 概念：[边界](../concepts/boundaries.md)、[组合一个 agent](../concepts/foundations/composing-an-agent.md)、[多代理概览](../concepts/multi-agent/README.md)。
+- 概念：[边界](../concepts/boundaries.md)、[组合一个 Agent](../concepts/foundations/composing-an-agent.md)、[多代理概览](../concepts/multi-agent/README.md)。
 - 指南：[设置](../guides/configuration.md)、[撰写生物](../guides/creatures.md)、[生态瓶](../guides/terrariums.md)。
 - 参考：[CLI](cli.md)、[内置模块](builtins.md)、[Python API](python.md)。

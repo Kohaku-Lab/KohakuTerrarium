@@ -42,9 +42,9 @@ tags:
 | `goal` **注册项** | 确定性的 `kind="goal"` 策略：schema、感知 autonomy 的就绪、投影、终态验证器。 | [Drive 设置](../reference/configuration.md#drive-设置-drive-settingsyaml)；在 Python 里是不含它的 `Terrarium(drive_registrations=[...])`。 |
 | `GoalPlugin` | 内置插件，贡献 `/goal` 命令和一段说明这种驱力的简短 prompt。 | 插件面板（`/plugin`、会话的设置），或生物 `plugins:` 里的 `enabled: false`。不在 `Terrarium` 里的单独 `Agent` 启动时没有它。 |
 
-- **注册项被禁用** → `drive_create(kind="goal")` 和 `/goal set` 会带着
+- **注册项被停用** → `drive_create(kind="goal")` 和 `/goal set` 会带着
   清晰的消息 fail closed；store 里已有的任何 Drive 记录保持可检视。
-- **插件被禁用** → `/goal` 从每份命令清单里消失；先前创建的 Drive
+- **插件被停用** → `/goal` 从每份命令清单里消失；先前创建的 Drive
   在（仍启用的）注册项下继续运行，可通过通用 Drive 界面管理。
 
 这个分离是刻意的：运行时可执行的策略（注册项）是一个 operator/设置的
@@ -101,11 +101,11 @@ async with Terrarium(drive_registrations=[GenericDriveRegistration()]) as engine
 每次 `show` / `list` 都读取实时 Drive 状态。`/goal set` 不带显式 id 时
 作用于该生物最近一个活跃的 Drive；给一个 id 来消歧。
 
-`/goal set` 默认 `autonomy=manual`：生物现在推进一个回合，之后由
-`/goal resume` 唤醒下一个回合。传 `autonomy=continue_when_ready` 得到一个
+`/goal set` 默认 `autonomy=manual`：生物现在推进一轮，之后由
+`/goal resume` 唤醒下一轮。传 `autonomy=continue_when_ready` 得到一个
 自行持续的 Drive。`/goal list` 列出聚焦生物所在图里的所有存活 Drive
 并标出各自的受派者，所以派给其他生物的 Drive 也看得见。
-`/goal resume` 让一个 paused / waiting / blocked 的 Drive 继续并给它一个回合；
+`/goal resume` 让一个 paused / waiting / blocked 的 Drive 继续并给它一轮；
 对一个活跃的 manual Drive 它就只是唤醒。加上 id，它也能把一个已取消的 Drive
 连同原有的一切重新开始。在仍有其他存活 Drive 时设置新 Drive
 会把那些 Drive 报告出来；每只生物的活跃 Drive 上限由运行时强制执行，
@@ -141,17 +141,17 @@ Drive 继续，它的聊天里会有一张卡片告诉你，系统也会请它�
 
 只有 `objective` 是必填的；其他一切都保守地取默认（`manual` autonomy、
 `self_propose` 完成、无预算）。Drive 核心从不解析目标或判断标准——那是
-生物的活。生物每回合收到的投影告诉它这是一份*持续的承诺，而不是
+生物的活。生物每一轮收到的投影告诉它这是一份*持续的承诺，而不是
 让它发明一个新目标*，要带证据报告实质进度，并带证据*提议*完成而不是断言
 它。
 
 ### autonomy 驱动续跑（并没有 GoalRunner）
 
 - `manual` —— Drive 每次唤醒被推进一次然后等待；一个被授权的 actor 必须
-  再次唤醒它（`/goal resume`、界面上的「继续」，或某个依赖变就绪）。
-- `continue_when_ready` —— 每次回合落定后注册项的就绪重新武装，于是通用
+  再次唤醒它（`/goal resume`、界面上的“继续”，或某个依赖变就绪）。
+- `continue_when_ready` —— 每一轮落定后注册项的就绪重新武装，于是通用
   Drive 分发器发出下一个普通 Drive 事件。续跑是分发器对就绪的反应，
-  **而不是** 一个特殊的 agent 循环。
+  **而不是** 一个特殊的 Agent 循环。
 
 Drive 变成 `waiting` 时就停下来。定期扫描只在设了 `not_before` 或 `dependency_ids` 而且条件
 满足时唤醒它；没有这些条件时它会一直等。等的结果到了，受派者可以用当前的 revision 调用
@@ -205,22 +205,22 @@ Terrarium 从不判断目标是否真的达成。它只应用一个被授权、�
 - 生物被引导去 **提议一次 pause 或 block**；
 - Drive **绝不** 因为某个预算跑光而被标为 `completed`。
 
-预算耗尽是「停下来问」，不是成功。这是贯穿整个 Drive 运行时的硬规则。
+预算耗尽是“停下来问”，不是成功。这是贯穿整个 Drive 运行时的硬规则。
 
 ## 中断会暂停 Drive
 
-停就是停。当用户中断一个由 Drive 投递启动的回合时，运行时以
+停就是停。当用户中断一个由 Drive 投递启动的轮次时，运行时以
 `user_interrupted` 为原因确认该投递，并把 Drive 移到 `paused`，状态原因
 相同。因此一个 `continue_when_ready` Drive **不会** 在下一次就绪扫描时
-重新武装，而排在被中断回合后面、尚未执行的投递也以同样方式落定而不是
+重新武装，而排在被中断轮次后面、尚未执行的投递也以同样方式落定而不是
 重试。
 
 这个暂停持续到你回来为止。你发给该生物的下一条消息（或一次编辑、重新
-生成）会恢复 Drive，并在该回合之后重新投递，所以停掉一次回复不会让 Drive
+生成）会恢复 Drive，并在那一轮之后重新投递，所以停掉一次回复不会让 Drive
 悄悄终止。想让它保持停止，请自己用 `/goal pause` 暂停：你的下一条消息
 不会结束显式暂停。`/goal resume`（或通用 Drive 界面上的唤醒）同样可以恢复它。
-每个界面都会在对话记录里标出由 Drive 触发的回合的开始，带上
-Drive id 和投递原因，所以一个并非由用户输入开始的回合从不会悄无声息。
+每个界面都会在对话记录里标出由 Drive 触发的轮次的开始，带上
+Drive id 和投递原因，所以一个并非由用户输入开始的轮次从不会悄无声息。
 
 ## 恢复是诚实的
 

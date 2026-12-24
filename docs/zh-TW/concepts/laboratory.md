@@ -43,7 +43,7 @@ user-facing UI (web / CLI / TUI / desktop)
     Creatures           ← 真正的代理（LLM + 工具 + …）
 ```
 
-一個行程、沒有網路：沒有連接埠等待 worker，這台電腦上的生物也不會等待
+一個程序、沒有網路：沒有連接埠等待 worker，這台電腦上的生物也不會等待
 其他機器。這就是 `kt serve` 預設啟動的樣子。`kt run` 直接使用引擎。
 
 ### 有 worker（設定 → 機器或 `--mode lab-host`，加上 lab-clients）
@@ -95,9 +95,9 @@ Protocol 後面，`MultiNodeTerrariumService` 會把對單一生物的
 而不是接受連線。
 
 `laboratory/node/host.py:HostNode` 持有屬於一個主機的一切：引擎、service、
-已連線的 worker，以及它們工作階段的副本。沒有帳戶的伺服器只有一個。啟用
-[使用者帳戶](../guides/authentication.md#第-4-層使用者帳戶)時每個帳戶有自己的，
-彼此不共用任何東西。設定 → **機器** 的開關和 `--mode lab-host` 為所有帳戶的 worker 開啟同一個位址；
+已連線的 worker，以及它們工作階段的副本。沒有帳號的伺服器只有一個。啟用
+[使用者帳號](../guides/authentication.md#第-4-層使用者帳戶)時每個帳號有自己的，
+彼此不共用任何東西。設定 → **機器** 的開關和 `--mode lab-host` 為所有帳號的 worker 開啟同一個位址；
 worker 出示的 token 決定它加入哪一個主機。
 
 ## 為什麼用 WebSocket
@@ -110,7 +110,7 @@ gRPC、不是原始 TCP、也不是 QUIC。三個原因：
    也不必另開 signalling 通道。
 2. **瀏覽器會講這個。** Studio 的網頁 UI 與 worker client
    使用同一套線路格式與同一套 envelope codec；未來瀏覽器
-   dashboard 自己也可以當成 Lab client 出現，完全不需要
+  網頁介面自己也可以當成 Lab client 出現，完全不需要
    重新實作任何東西。
 3. **它是雙向且訊息成幀的。** L2 envelope 一對一地坐在 WebSocket
    的二進位 frame 裡；我們不需要在 byte stream 上重新發明
@@ -152,7 +152,7 @@ Header 是 msgpack（小、schema 彈性、快）。Payload 是任意 bytes，
 
 | 層級 | 關注點 | 關鍵檔案 |
 |------|---------|-----------|
-| **L1** Transport | 節點之間的 byte stream（WebSocket 或行程內） | `_internal/transport/ws.py`, `_internal/transport/inproc.py` |
+| **L1** Transport | 節點之間的 byte stream（WebSocket 或程序內） | `_internal/transport/ws.py`, `_internal/transport/inproc.py` |
 | **L2** Envelope | 成幀、路由 metadata、簽章 | `_internal/envelope.py` |
 | **L3** Connection | handshake、heartbeat、定址、成員管理 | `_internal/host.py`, `_internal/client.py`, `_internal/protocol.py` |
 | **L4** Verbs | 使用者可見的傳遞原語 + APP 命名空間 | `verbs.py` (`Channel`, `Topic`), `_internal/app/` (`AppMessage`) |
@@ -190,12 +190,12 @@ traceback 留在出錯節點的 log 裡；對方節點沒有連線或中途離�
 
 ## 透明化目標 1：Studio 看到單一系統
 
-Studio 永遠不需要知道一隻生物住在行程內還是遠端機器上。
+Studio 永遠不需要知道一隻生物住在程序內還是遠端機器上。
 `TerrariumService` Protocol
 （`src/kohakuterrarium/terrarium/service/service.py`）有 `add_creature`、
 `list_creatures`、`chat`、`connect` 之類的方法。三個實作滿足它：
 
-- `LocalTerrariumService`：直接呼叫行程內的 Terrarium。
+- `LocalTerrariumService`：直接呼叫程序內的 Terrarium。
 - `RemoteTerrariumService`：把參數封裝成 `terrarium.runtime`
   上的 APP 請求送出去、解開回應。每個已連線 worker 對應一個
   實例。
@@ -211,7 +211,7 @@ Studio 永遠不需要知道一隻生物住在行程內還是遠端機器上。
 
 頻道與圖拓樸也是單一命名空間。worker-1 上呼叫
 `send_channel("ch1", "hello")` 的生物應該要送達每個 listener，
-包括 worker-2 上的 listener，就好像兩隻生物住在同一個行程裡
+包括 worker-2 上的 listener，就好像兩隻生物住在同一個程序裡
 一樣。Lab 用兩個機制達成這點：
 
 - **跨節點 connect**（`terrarium/multi_node/replication.py`）。
@@ -240,8 +240,8 @@ Studio 永遠不需要知道一隻生物住在行程內還是遠端機器上。
 已連線 worker 上執行。
 
 孩子在別的節點時，主機檢查整張圖的規則與上限，先為它保留位置，再讓那個節點啟動它。
-生物的資料夾、模型選擇和創建者的外掛規則會一起送去；套件則必須已安裝在那裡。孩子有
-自己的引擎圖，主機把它和創建者的圖連在一起，所以不需要頻道也是同一個團隊。受限
+生物的資料夾、模型選擇和建立者的外掛規則會一起送去；套件則必須已安裝在那裡。孩子有
+自己的引擎圖，主機把它和建立者的圖連在一起，所以不需要頻道也是同一個團隊。受限
 帳號只能指名有資料夾開放給它的 worker。
 
 其他群組工具和 Drive 工具涵蓋整個圖。節點只知道自己的那一部分，所以會詢問主機
@@ -252,8 +252,8 @@ Studio 永遠不需要知道一隻生物住在行程內還是遠端機器上。
 - 變更需要的節點離線時，什麼都不會變更，回答會說明它從何時起離線；之後也不會補做。
   `group_send` 訊息則會等待。
 - 移除一隻生物時，如果它某個孩子所在的節點離線，那個孩子會在節點回來時交給上一層的
-  創建者。主機把這件事記在它的 session 資料夾裡，所以期間重新啟動也沒關係。
-  但如果重新啟動之後、節點回來之前，那位創建者也被移除，孩子可能就沒有創建者了。
+  建立者。主機把這件事記在它的 session 資料夾裡，所以期間重新啟動也沒關係。
+  但如果重新啟動之後、節點回來之前，那位建立者也被移除，孩子可能就沒有建立者了。
 - 你自己刪除頻道時，在線的節點會立即刪除它；離線的節點回來後再刪除，除非圖裡那時已有同名的新頻道。主機的 session 資料夾裡會留一筆記錄等它回來，主機重新啟動後也有效。
 - 沒有主機時，生物仍然可以變更團隊中位於自己節點的部分。
 - 圖在某個節點上的部分斷開，但其他節點上的生物仍把它們連在一起時，仍然是同一個圖。
@@ -280,7 +280,7 @@ worker 在掛上 store 的當下，也會安裝一個
    的 APP 訊息（snapshot 是 type `meta`、每次 append 是
    type `event`）泵送給主機。
 4. 每次圖檢查點之後，傳送有變動的 `meta` key，這樣之後加入的
-   成員和頻道在 resume 時也會回來。為生物選擇的內容（模型、插件、
+   成員和頻道在 resume 時也會回來。為生物選擇的內容（模型、外掛、
    工具及其選項、提示詞修改、所顯示的分支）一儲存就會送出。
 5. 送出每一則頻道訊息（type `channel`），編號與 worker 檔案裡的相
    同。送出前先詢問鏡像已有什麼。
@@ -568,7 +568,7 @@ host 從不直接編輯 worker 的檔案，也從不假裝 host 安裝的註冊�
 
 ## Cluster-wide 摺疊
 
-使用者在 dashboard 開啟一個 session 時，看到的是**一個**對話、
+使用者在網頁介面開啟一個 session 時，看到的是**一個**對話、
 **一份**生物清單，即使 cluster 橫跨三個 worker。摺疊發生在兩個
 地方：
 
@@ -585,8 +585,8 @@ host 從不直接編輯 worker 的檔案，也從不假裝 host 安裝的註冊�
 | 詞 | 意思 |
 |------|---------|
 | **Lab / Laboratory** | `kohakuterrarium.laboratory` 套件；網路層。 |
-| **Host / 主機** | 執行 `kt serve start --mode lab-host` 的行程。擁有 Studio + `HostEngine`，自己也作為節點 `_host` 執行生物。 |
-| **Worker / 工作節點** | 執行 `kt lab-client` 的行程。承載生物，透過 Lab adapter 暴露它們。 |
+| **Host / 主機** | 執行 `kt serve start --mode lab-host` 的程序。擁有 Studio + `HostEngine`，自己也作為節點 `_host` 執行生物。 |
+| **Worker / 工作節點** | 執行 `kt lab-client` 的程序。承載生物，透過 Lab adapter 暴露它們。 |
 | **Node / 節點** | 主機或 worker：任何說 Lab 協定的人。以 `node_id`（`_host` 或 client 的 `--name`）定址。 |
 | **Adapter / 轉接器** | 實作一個或多個 APP namespace 的 class（例如 `TerrariumRuntimeAdapter` 服務 `terrarium.runtime` namespace）。 |
 | **`TerrariumService`** | Studio 呼叫的 Protocol。三個實作：`Local`、`Remote`、`MultiNode`。 |

@@ -80,7 +80,7 @@ Priority 越低越早執行。用它把外掛放到正確的位置。
 | `on_unload()` | 停止時清理 |（無）|
 | `on_disable()` | 同步；執行期停用生效後呼叫 | 只是通知，不是拆除屏障：釋放外掛持有的資源；管理器不會等待清理，需自行安排它與之後重新啟用時 `on_load` 的順序，並在 `on_unload` 中等待 |
 | `keeps_awake()` | 同步；回傳 `bool` | [閒置的程序](serving.md#讓生物在自己的程序裡執行)現在結束的話，是否會錯過或失去外掛的什麼。它的 task 與觸發器會自動算進去；執行緒、程式與連線由它說明 |
-| `should_apply(context)` | 回傳 `bool` | 依代理或模型動態決定是否適用 |
+| `should_apply(context)` | 回傳 `bool` | 依 agent 或模型動態決定是否適用 |
 | `pre_llm_call(messages, **kwargs)` | 回傳 `list[dict] \| None` | 取代送往 LLM 的訊息。請加在最後，[不要加在開頭](../reference/plugin-hooks.md#llm-hooks) |
 | `post_llm_call(messages, response, usage, **kwargs)` | 回傳 `str \| None` | 改寫助理最後的文字 |
 | `pre_tool_dispatch(call, context)` | 回傳改寫後的呼叫，或 raise `PluginBlockError` | 在交給 executor 之前，改寫或否決解析出的工具呼叫 |
@@ -140,7 +140,7 @@ class ToolGuard(BasePlugin):
 
 要在恢復工作階段後仍然存在的狀態，用 `context.get_state(key)` 與 `context.set_state(key, value)`。寫入的內容只屬於這個生物名稱與這個外掛名稱，即使多隻生物共用一個 session store。沒有連上 store 時，讀取回傳 `None`，寫入不做任何事。
 
-工作階段在另一台機器上開啟時，這些狀態會一起過去。其中的路徑或行程編號在那裡可能沒有意義，或者指向別的東西：使用之前先確認它是你的。
+工作階段在另一台機器上開啟時，這些狀態會一起過去。其中的路徑或程序編號在那裡可能沒有意義，或者指向別的東西：使用之前先確認它是你的。
 
 工作階段的分支會得到這些狀態的複本。以 `not-in-forks:` 開頭的 key 只留在原本的工作階段，適合用來指向只有一份的東西。
 
@@ -194,7 +194,7 @@ class GlossaryPlugin(BasePlugin):
 
 固定訊息不在對話歷史裡：
 
-- 壓縮不會摘要或丟棄它們；壓縮後的順序是 system prompt、固定訊息、摘要、近期回合；
+- 壓縮不會摘要或丟棄它們；壓縮後的順序是 system prompt、固定訊息、摘要、近期輪次；
 - edit、regenerate、rewind、切換分支與 `/clear` 都會保留它們，這些操作使用的訊息索引也不計入它們；
 - 它們存在 session state 中，恢復時與在複製出的工作階段裡各恢復一次；
 - fork 出來的子代理與旁支對話會繼承它們，作為父代理上下文的一部分。
@@ -218,7 +218,7 @@ class Persona(BasePlugin):
 
 ## 範例：tool guard
 
-阻擋危險的 shell 命令。
+阻擋危險的 shell 指令。
 
 ```python
 # plugins/tool_guard.py
@@ -280,7 +280,7 @@ class TokenAccountant(BasePlugin):
 
 ## 範例：外掛自己的模型與檔案
 
-`examples/plugins/turn_journal.py` 為每個回合寫一行，每個專案一個檔案。它讀 `context.conversation()`，問 `context.background_model()`，用 `context.record_usage("journal", usage, llm)` 回報 token，並寫在 `context.data_dir()` 底下。見[外掛可以向生物要什麼](../reference/plugin-hooks.md#外掛可以向生物要什麼)。
+`examples/plugins/turn_journal.py` 為每一輪寫一行，每個專案一個檔案。它讀 `context.conversation()`，問 `context.background_model()`，用 `context.record_usage("journal", usage, llm)` 回報 token，並寫在 `context.data_dir()` 底下。見[外掛可以向生物要什麼](../reference/plugin-hooks.md#外掛可以向生物要什麼)。
 
 ## 範例：seamless memory（在外掛裡用 agent）
 
@@ -293,14 +293,14 @@ class TokenAccountant(BasePlugin):
 | 名稱 | 類型 | Hook | 用途 |
 |---|---|---|---|
 | `sandbox` | 外掛 | `pre_tool_execute`、`runtime_services` | 硬性的能力限制：檔案讀寫範圍、網路允許清單、子程序的 syscall 等級。能力設定檔（`PURE` / `READ_ONLY` / `WORKSPACE` / `NETWORK` / `SHELL`）加上各軸的覆寫。執行中就能重新設定。 |
-| `budget` | 外掛 | `pre_llm_call`、`post_llm_call`、`pre_tool_execute`、`post_tool_execute`、`pre_subagent_run`、`get_prompt_content` | 多軸的預算計數與執行（回合、工具呼叫、時間）。各軸寫在 `options` 下。 |
+| `budget` | 外掛 | `pre_llm_call`、`post_llm_call`、`pre_tool_execute`、`post_tool_execute`、`pre_subagent_run`、`get_prompt_content` | 多軸的預算計數與執行（輪次、工具呼叫、時間）。各軸寫在 `options` 下。 |
 | `repeat_guard` | 外掛 | `pre_tool_execute`、`post_tool_execute`、`on_call_end`、`on_event` | 預設開啟。同一個呼叫被拒絕 10 次後結束這一輪（選項 `repeat_refusals`）。同一個工具呼叫以相同參數、相同錯誤連續失敗 3 次後（選項 `repeat_failures`）阻擋它，直到參數改變或新的一輪開始。 |
-| `persistent` | 外掛 | `contribute_tools`、`contribute_user_commands`、`get_prompt_content`、`on_turn_end` | 預設開啟。`/persistent on` 讓代理做到任務完成為止：模型用 `wake_later` 安排自己何時醒來；背景工作在執行而沒有安排時，由外掛喚醒它。見[參考](../reference/builtin-plugins.md#persistent)。 |
+| `persistent` | 外掛 | `contribute_tools`、`contribute_user_commands`、`get_prompt_content`、`on_turn_end` | 預設開啟。`/persistent on` 讓 agent 做到任務完成為止：模型用 `wake_later` 安排自己何時醒來；背景工作在執行而沒有安排時，由外掛喚醒它。見[參考](../reference/builtin-plugins.md#persistent)。 |
 | `permgate` | 外掛 | `pre_tool_execute`、`on_load` | 工具呼叫由使用者核准：把確認送到輸出匯流排並等待回覆。 |
 | `compact.auto` | 外掛 | `post_llm_call`、`on_load` | LLM 呼叫的 token 用量高時觸發上下文壓縮。 |
 | `ui.apps` | 外掛 | `contribute_tools`、`presentation_contribution` | 預設開啟。加入 `canvas`：聊天旁邊的網頁、文件、程式碼與圖片。見[聊天小工具](chat-widgets.md)。 |
-| `ui.declarative` | 外掛 | `presentation_contribution`、`pre_llm_call` | 預設開啟。行內 UI：代理在回答裡寫出表格、圖表、示意圖與控制項。見[聊天小工具](chat-widgets.md#行內-ui)。 |
-| `ui.view` | 外掛 | `contribute_tools` | 代理提出對網頁某個檢視的修改，由你套用。見[參考](../reference/builtin-plugins.md#uiview)。 |
+| `ui.declarative` | 外掛 | `presentation_contribution`、`pre_llm_call` | 預設開啟。行內 UI：agent 在回答裡寫出表格、圖表、示意圖與控制項。見[聊天小工具](chat-widgets.md#行內-ui)。 |
+| `ui.view` | 外掛 | `contribute_tools` | agent 提出對網頁某個檢視的修改，由你套用。見[參考](../reference/builtin-plugins.md#uiview)。 |
 | `computer` | 外掛 | `contribute_tools`、`contribute_user_commands`、`get_tool_visibility`、`runtime_services`、`get_prompt_content`、`pre_llm_call` | 預設開啟；在設定裡開啟一個地方之前什麼都不顯示。給生物工作用的桌面。見[電腦操作](computer-use.md)。 |
 | `browser` | 外掛 | `contribute_tools`、`runtime_services`、`pre_tool_execute`、`get_prompt_content` | 給生物用的瀏覽器。見[瀏覽器](browser.md)。 |
 | `goal` | 外掛 | `contribute_user_commands`、`get_prompt_content` | `/goal`：跨越許多輪的任務。KT 會自己加入。見 [驅力與 /goal](goal.md)。 |
@@ -348,7 +348,7 @@ subagents:
 
 ### sandbox 做了什麼
 
-Sandbox 為代理宣告一個**能力設定檔**：
+Sandbox 為 agent 宣告一個**能力設定檔**：
 
 | 設定檔 | 檔案讀取 | 檔案寫入 | 網路 | syscall |
 |-------------|---------|----------|---------|---------|

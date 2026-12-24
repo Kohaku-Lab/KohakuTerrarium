@@ -26,10 +26,10 @@ tags:
 
 ## 为什么会有它
 
-在多 Agent 系统里，错误的默认是「所有东西都共享」。
+在多 Agent 系统里，错误的默认是“所有东西都共享”。
 如果每只生物都能写入其他生物的记忆，
-那你其实只是绕了一大圈做出「全局可变状态（Global Mutable State）」。
-除错会变得不可能。
+那你其实只是绕了一大圈做出“全局可变状态（Global Mutable State）”。
+调试会变得不可能。
 
 这个框架的默认刚好相反：**默认私有，必须明确 opt-in 才共享**。
 生物会保留自己的状态，除非它明确把数据送到共享 channel。
@@ -56,7 +56,7 @@ Session（每个 Creature一个）
 
 - 一只生物只会有一个 session。
 - environment 会在生物之间共享。独立生物可以不使用它。
-- 共享 channel 存在于 environment 上。生物透过为特定 channel 名称
+- 共享 channel 存在于 environment 上。生物通过为特定 channel 名称
   加上一个 `ChannelTrigger` 来 opt-in。
 - 记忆永远是 session 私有的。
 
@@ -72,7 +72,7 @@ Session（每个 Creature一个）
 
 ## 因此你可以做什么
 
-- **跨回合的私有记忆**。 每只生物都可以把记忆当成工作笔记本使用；
+- **跨轮的私有记忆**。 每只生物都可以把记忆当成工作笔记本使用；
   不会有数据外漏。
 - **共享汇合点**。 两个都在监听同一个共享 channel 的生物，
   可以在不了解彼此内部实现的情况下协调工作。
@@ -93,4 +93,4 @@ Session（每个 Creature一个）
 - [Channel](channel.md)：需要明确 opt-in 的共享原语。
 - [Drive](../multi-agent/drive.md)：在 session 旁边持久化的持久承诺运行时资源（在它自己的 sidecar 文件里）。
 - [多 Agent / 生态瓶](../multi-agent/terrarium.md)：environment 真正重要的地方。
-- [impl-notes/session-persistence](../impl-notes/session-persistence.md)：session 状态实际如何落在磁碟上。
+- [impl-notes/session-persistence](../impl-notes/session-persistence.md)：session 状态实际如何落在磁盘上。

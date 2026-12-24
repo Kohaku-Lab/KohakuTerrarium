@@ -221,7 +221,7 @@ kind 可以要求一個具名驗證器、一個特定的審批 actor 類別，�
 ## 你能倚靠（和不能倚靠）的投遞
 
 一個 Drive 作為普通的 `TriggerEvent`（`drive_ready` / `drive_resume` /
-`drive_recovery`）成為工作，經由公共生物入口投遞，並像任何回合一樣落定。
+`drive_recovery`）成為工作，經由公共生物入口投遞，並像任何輪次一樣落定。
 保證是 **至少一次**，在邏輯上按 delivery ID、revision、lifecycle epoch、
 assignment ID 和 readiness generation 去重。
 
@@ -257,7 +257,7 @@ runs/run.kohakutr.drives   <- Drive 倉庫（它自己的 SQLite 資料庫）
   一起複製。裸的 `.kohakutr` 不攜帶任何 Drive 狀態。
 - **fork 一個 session 不會 fork 它的 Drive。** fork 只複製 `.kohakutr`，
   所以它在建構上就帶著零個 Drive 出生——這避免兩個分支變更同一份承諾。
-  合併與分裂透過行拷貝掛鉤顯式攜帶 Drive。
+  合併與分裂透過行複製掛鉤顯式攜帶 Drive。
 
 在無法解析出持久後端時請求持久化會在引擎建構時失敗
 （`DrivePersistenceRequiredError`），而不是在一個 Drive 已經活躍之後。
@@ -296,7 +296,7 @@ resume 時，在生物通過 [還原屏障](../concepts/multi-agent/drive.md)
   或生物接下來該做什麼。
 - **自己完成一個 Drive。** 預算和錯誤可以 pause 或 block 一個 Drive；沒有
   東西會悄悄把它標為完成。`completed` 需要一個被授權、被驗證的提議。
-- **回滾副作用。** 取消一個 Drive 阻止未來的投遞；它不會撤銷先前回合已
+- **回滾副作用。** 取消一個 Drive 阻止未來的投遞；它不會撤銷先前輪次已
   執行的效果。
 
 ## 延伸閱讀

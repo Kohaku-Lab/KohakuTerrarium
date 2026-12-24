@@ -196,11 +196,11 @@ curl -sS -i --http1.1 --max-time 3 -H "Connection: Upgrade" -H "Upgrade: websock
 ## 加固清单
 
 - [x] 仅 HTTPS：HTTP listener `301` 跳转到 HTTPS。
-- [x] TLS 1.2+（优先 1.3）；禁用过时密码套件。
+- [x] TLS 1.2+（优先 1.3）；停用过时密码包。
 - [x] 待确认无混合内容回调后再启用 HSTS（`Strict-Transport-Security`），直接由 certbot 的 `--hsts` 提供。
 - [x] Studio（端口 `8001` 的 `/` 与 `/api/*`）限制在可信网络中或前置 auth proxy。
 - [x] Lab 路径（`/lab`）仅 worker 机器可达；若所有 worker 都在 NAT 后，按源 IP 限制。
-- [x] Cloudflare：Lab 路径关闭「Bot Fight Mode」，否则 Python 客户端的 WS 握手会被启发式拦截。
+- [x] Cloudflare：Lab 路径关闭“Bot Fight Mode”，否则 Python 客户端的 WS 握手会被启发式拦截。
 
 ## 另请参阅
 

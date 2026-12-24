@@ -11,7 +11,7 @@ tags:
 
 **问题** ： 你已经安装好 KohakuTerrarium，现在想要一只自己的生物。最快的做法是拿一只现成的来改，这一页就这样做。
 
-**完成状态** ： 你已经运行过一个现成的生物、恢复过工作会话、把生物 fork 到自己的文件夹、修改了 system prompt、添加了两个工具，然后再次运行它。
+**完成状态** ： 你已经运行过一个现成的生物、恢复过会话、把生物 fork 到自己的文件夹、修改了 system prompt、添加了两个工具，然后再次运行它。
 
 **先决条件** ： `PATH` 中已有 `kt`（可通过仓库执行 `uv pip install -e .` 安装，或安装已发布版本），并且机器可以访问相应 API。用 `pip` 安装时，`kt ui` 需要额外的 `ktui`：`pip install "kohakuterrarium[ktui]"`。
 
@@ -25,7 +25,7 @@ tags:
 kt install https://github.com/Kohaku-Lab/kt-biome.git
 ```
 
-`kt install` 可以接受 git URL 或本地路径。安装完成后，套件会位于 `~/.kohakuterrarium/packages/kt-biome/`，其他配置都可以通过 `@kt-biome/...` 引用它。
+`kt install` 可以接受 git URL 或本地路径。安装完成后，包会位于 `~/.kohakuterrarium/packages/kt-biome/`，其他配置都可以通过 `@kt-biome/...` 引用它。
 
 验证：
 
@@ -37,7 +37,7 @@ kt list
 
 ## 第 2 步：验证 LLM
 
-目标：选择一个 provider 并完成登录。SWE 生物使用默认模型，因此你需要配置对应凭证。
+目标：选择一个 provider 并完成登录。SWE 生物使用默认模型，因此你需要配置对应凭据。
 
 如果你有 ChatGPT 订阅并希望使用 OAuth：
 
@@ -72,17 +72,17 @@ kt ui @kt-biome/creatures/swe
 > 列出这个目录中的 python 文件
 ```
 
-你应该会看到它流式输出答案、调用工具（`glob`、`read`）并展示结果。使用 `/exit`，或在空闲时按两次 Ctrl+C 退出。退出时，`kt` 会打印类似 `kt resume <session-name>` 的恢复提示；工作会话会自动保存到 `~/.kohakuterrarium/sessions/*.kohakutr`。
+你应该会看到它流式输出答案、调用工具（`glob`、`read`）并展示结果。使用 `/exit`，或在空闲时按两次 Ctrl+C 退出。退出时，`kt` 会打印类似 `kt resume <session-name>` 的恢复提示；会话会自动保存到 `~/.kohakuterrarium/sessions/*.kohakutr`。
 
 ## 第 4 步：恢复工作会话
 
-目标：确认工作会话可以持久保存并恢复。
+目标：确认会话可以持久保存并恢复。
 
 ```bash
 kt resume --last
 ```
 
-这会恢复最近一次工作会话。你会回到同一段对话，并保留相同的记忆、工具历史和模型。确认后再退出即可。
+这会恢复最近一次会话。你会回到同一段对话，并保留相同的记忆、工具历史和模型。确认后再退出即可。
 
 ## 第 5 步：把生物 fork 到本地文件夹
 
@@ -149,13 +149,13 @@ kt ui creatures/my-swe
 > 创建 demo.ipynb，放一个打印 1 到 5 的平方的单元格
 ```
 
-你应该会看到 system prompt 中的 house rules 生效，以及新工具 `notebook_edit` 的调用。正常结束即可；工作会话会自动保存。
+你应该会看到 system prompt 中的 house rules 生效，以及新工具 `notebook_edit` 的调用。正常结束即可；会话会自动保存。
 
 ## 你学到了什么
 
 - 生物是 **一个带配置的文件夹**，而不只是一个 prompt。
 - `kt install` + `kt login` + `kt ui` 构成了完整的开箱即用流程。`kt run` 在脚本里启动同一只生物：`kt run creatures/my-swe --task "..."` 做完一件任务就结束。
-- `kt resume` 会从磁盘恢复完整工作会话。
+- `kt resume` 会从磁盘恢复完整会话。
 - `base_config: "@pkg/creatures/<name>"` 会继承全部内容；标量字段会被覆盖，`tools:` / `subagents:` 列表则会扩展。
 - `system_prompt_file` 会沿着继承链依次拼接。
 

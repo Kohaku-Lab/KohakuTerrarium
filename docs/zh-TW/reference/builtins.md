@@ -8,7 +8,7 @@ tags:
 
 # 內建模組
 
-KohakuTerrarium 隨附的所有內建工具、子代理、輸入、輸出、使用者命令、框架命令、LLM provider 與 LLM preset，都整理在這裡。
+KohakuTerrarium 隨附的所有內建工具、子代理、輸入、輸出、使用者指令、框架指令、LLM provider 與 LLM preset，都整理在這裡。
 
 如果你想了解工具與子代理各自的形狀，請閱讀
 [concepts/modules/tool](../concepts/modules/tool.md) 與
@@ -24,18 +24,18 @@ KohakuTerrarium 隨附的所有內建工具、子代理、輸入、輸出、使�
 
 ### Shell 與腳本
 
-**`bash`**：執行 shell 命令。所有平台預設使用 `bash`（Windows 上使用 Git Bash）。可透過 `type="..."` 選擇其他 shell：`bash`、`zsh`、`sh`、`fish`、`pwsh` 或 `powershell`。會擷取 stdout 與 stderr；超過 32 KB 時給出開頭、結尾，以及存有完整輸出的檔案（用 `max_output` 可改大小）。直接執行。
+**`bash`**：執行 shell 指令。所有平台預設使用 `bash`（Windows 上使用 Git Bash）。可透過 `type="..."` 選擇其他 shell：`bash`、`zsh`、`sh`、`fish`、`pwsh` 或 `powershell`。會擷取 stdout 與 stderr；超過 32 KB 時給出開頭、結尾，以及存有完整輸出的檔案（用 `max_output` 可改大小）。直接執行。
 
 - 參數：`command`（必填）、`type`（shell，預設 `bash`）、`timeout`（秒）。
-- 沒給 `timeout` 時，執行超過 60 秒的指令會轉到背景繼續跑，結果在之後的回合送達；給了
+- 沒給 `timeout` 時，執行超過 60 秒的指令會轉到背景繼續跑，結果在之後的輪次送達；給了
   `timeout` 則到時結束。子代理、`background_jobs: false`、外部 agent 與 `kt mcp-serve`
   沒有背景可轉，這種指令在 60 秒後結束。
-- `run_in_background=true` 用來啟動伺服器或耗時的指令：約三秒後回合繼續，並得到它目前的輸出、
+- `run_in_background=true` 用來啟動伺服器或耗時的指令：約三秒後輪次繼續，並得到它目前的輸出、
   輸出檔案與工作 id。`python` 也一樣。
 - 同一次回答裡的 `bash`、`write`、`edit`、`multi_edit`、`notebook_edit` 按寫下的順序執行；等待不算進
   `timeout`，期間網頁與終端介面會顯示在等哪個工作。在背景執行的不會擋住其他呼叫。
 
-**`python`**：執行 Python 子程序。在生物的工作目錄執行。直接執行。
+**`python`**：執行 Python 子程序。在生物的工作資料夾執行。直接執行。
 
 - 參數：`code`（必填）、`timeout`（秒）。沒給 `timeout` 時，和 shell 指令一樣會轉到背景，但不需要排隊。
 
@@ -64,7 +64,7 @@ KohakuTerrarium 隨附的所有內建工具、子代理、輸入、輸出、使�
 
 - 參數：`pattern`（必填）、`path`、`limit`（預設 100）、
   `gitignore`（預設 true）。
-- 輸出：從工作目錄開始的路徑，在它之外則是絕對路徑；`grep` 也一樣。來自同一個
+- 輸出：從工作資料夾開始的路徑，在它之外則是絕對路徑；`grep` 也一樣。來自同一個
   很深的資料夾的長列表只寫一次該資料夾（`.../ = src/deep/`），每條路徑以 `.../` 開頭。
 
 **`grep`**：跨檔案進行正規表示式搜尋。支援 `ignore_case`。會略過二進位檔案。直接執行。
@@ -152,7 +152,7 @@ Chromium，頁面來的文字會包在標記為不受信任的 `page_content` �
   `tab`（`select` / `close` 用）、`url`（`new` 用）。
 
 **`browser_eval`**：在頁面中執行 JavaScript 運算式或函式（可接收一個元素），回傳
-JSON 結果（在 10000 個字元處截斷；`path` 把完整結果寫入檔案）。指令碼以頁面的權限執行：它看得到頁面持有的一切，包括輸入過的密鑰，
+JSON 結果（在 10000 個字元處截斷；`path` 把完整結果寫入檔案）。腳本以頁面的權限執行：它看得到頁面持有的一切，包括輸入過的密鑰，
 也能改變頁面，並經由瀏覽器的代理發出請求。想在沒有它的情況下使用外掛，就關掉這個工具
 （`/module disable browser_eval`）。
 
@@ -244,9 +244,9 @@ JSON 結果（在 10000 個字元處截斷；`path` 把完整結果寫入檔案�
 也適用。機器離線時，仍可移除它的成員和頻道，也可停止、暫停或強制停止成員，等它回來就會執行；在那之前，啟動或繼續可以取消。其他變更不會做。
 
 - **`send_channel`**：把訊息廣播到呼叫者已接線為 send 的頻道。特權生物能在群組的每一條
-  頻道上發送，包括只有其他機器上的生物在用的頻道。
+  頻道上傳送，包括只有其他機器上的生物在用的頻道。
   參數：`channel`（必填）、`message`（必填）、`reply_to`、`metadata`。
-- **`group_send`**：繞過頻道，直接送訊息給一隻生物：呼叫者的創建者、自己的團隊或
+- **`group_send`**：繞過頻道，直接送訊息給一隻生物：呼叫者的建立者、自己的團隊或
   特權節點，在其他機器上也可以。那台機器離線時訊息會等待（`held_for`）。
   參數：`to`（必填）、`message`（必填）。
 - **`group_status`**：成員（狀態、由誰生成、底下可以有多少）、頻道（監聽者、發送者、由誰
@@ -258,12 +258,12 @@ JSON 結果（在 10000 個字元處截斷；`path` 把完整結果寫入檔案�
   參數：`config_path`（必填；路徑或 `@pkg/creatures/<name>`）、`name`、`task`、
   `channels`、`spawn_limit`、`llm`、`pwd`；主機連接多台機器時還有 `machine`：孩子在
   那台機器上執行，它的資料夾會一起送去。
-- **`group_remove_node`**：移除一隻生物。它的孩子與頻道交給它的創建者，除非
+- **`group_remove_node`**：移除一隻生物。它的孩子與頻道交給它的建立者，除非
   `subtree` 為 true。會把圖切成兩半的變更留給特權節點，此時圖會
   [自動分裂](../concepts/glossary.md#auto-split--auto-merge--自動分裂--自動合併)。
   參數：`creature_id`（必填）、`subtree`。
 - **`group_control_node`**：在不移除的前提下，改變一隻生物是否工作。
-  `pause` 讓它做完這個回合、不再開始新的，`resume` 讓它繼續；`stop` 取消它的工作，
+  `pause` 讓它做完這一輪、不再開始新的，`resume` 讓它繼續；`stop` 取消它的工作，
   `start` 讓它回來；`kill` 停止卡住的生物，並標示為已終止。
   參數：`creature_id`（必填）、`action`（必填：`pause`、`resume`、`stop`、
   `start` 或 `kill`）。
@@ -375,7 +375,7 @@ Slash 指令位於 `src/kohakuterrarium/builtins/user_commands/`，作用於你�
 | `/<skill-name> [args]` | | 執行已啟用的程序式 skill（沒有同名指令時）。 |
 | `/system_prompt` | `/sysprompt`, `/system-prompt` | 顯示模型實際收到的 system prompt。 |
 | `/triggers` | `/trigger` | 列出作用中的觸發器。 |
-| `/workspace [path]` | `/pwd`, `/cwd` | 顯示或切換工作目錄。 |
+| `/workspace [path]` | `/pwd`, `/cwd` | 顯示或切換工作資料夾。 |
 | `/env [filter]` | `/environment` | 列出環境變數。看起來像憑證的值會隱藏。 |
 | `/repair-images` | | 列出歷史裡遺失的圖片，經你確認後替換。 |
 | `/jobs` | | 列出這隻生物正在執行的作業。 |
@@ -393,7 +393,7 @@ Slash 指令位於 `src/kohakuterrarium/builtins/user_commands/`，作用於你�
 LLM 可輸出的內嵌指令，可取代工具呼叫。它們會直接與框架溝通（不經過工具往返）。定義於
 `src/kohakuterrarium/commands/`。
 
-框架命令使用與工具呼叫**同一語法家族**：它們存在於文字形式的 `tool_format`（bracket / XML）；`native` 的生物用的是 `info` 與 `skill` 工具。bracket 形式如下，佔位處是裸識別字：
+框架指令使用與工具呼叫**同一語法家族**：它們存在於文字形式的 `tool_format`（bracket / XML）；`native` 的生物用的是 `info` 與 `skill` 工具。bracket 形式如下，佔位處是裸識別字：
 
 - `[/info]tool_or_subagent[info/]`：按需載入某個工具、子代理或程序性技能的文件。
 - `[/read_job]job_id[read_job/]`：讀取背景 job 的輸出。內文支援 `--lines N` 與 `--offset M`。
@@ -401,7 +401,7 @@ LLM 可輸出的內嵌指令，可取代工具呼叫。它們會直接與框架�
 - `[/wait]job_id[wait/]`：阻塞目前這一輪，直到背景 job 完成。
 - `[/skill]skill_name [args][skill/]`：把程序性技能的內容交給模型，用於明確呼叫。
 
-命令名稱與工具名稱共用命名空間；為了避免與讀檔工具 `read` 衝突，讀取 job 輸出的命令命名為 `read_job`。定義於 `src/kohakuterrarium/commands/`。
+指令名稱與工具名稱共用命名空間；為了避免與讀檔工具 `read` 衝突，讀取 job 輸出的指令命名為 `read_job`。定義於 `src/kohakuterrarium/commands/`。
 
 ---
 
@@ -622,7 +622,7 @@ variation group 讓一個預設提供多個可調的選項，不必複製整個�
 | `a \| b` | Fallback (攔例外、試下一個)。 |
 | `a * N` | 重試 (額外 N 次)。 |
 
-Factory：`Pure`、`Sequence`、`Product`、`Fallback`、`Retry`、`Router`、`Iterator`。包裝 helper：`agent(config_path)` 給常駐代理，`factory(config)` 給每次呼叫都 ephemeral 的代理。
+Factory：`Pure`、`Sequence`、`Product`、`Fallback`、`Retry`、`Router`、`Iterator`。包裝 helper：`agent(config_path)` 給常駐 agent，`factory(config)` 給每次呼叫都 ephemeral 的 agent。
 
 Runnable 方法：`.map(f)` (輸出後處理)、`.contramap(f)` (輸入前處理)、`.fails_when(pred)` (依 predicate raise)。
 
@@ -639,7 +639,7 @@ Runnable 方法：`.map(f)` (輸出後處理)、`.contramap(f)` (輸入前處理
 - `mcp_connect`：連上 config 裡宣告的 server。
 - `mcp_disconnect`：拆掉連線。
 
-Server 摘要會在系統提示裡以 `## Available MCP Tools` 出現（預設由 `mcp_tool_listing: compact` 保持有界；設為 `full` 可恢復舊版完整清單）。Transport：`stdio`（子行程）、`streamable_http`（現代 HTTP MCP），以及舊式 `http`/`sse` SSE 端點。
+Server 摘要會在系統提示裡以 `## Available MCP Tools` 出現（預設由 `mcp_tool_listing: compact` 保持有界；設為 `full` 可恢復舊版完整清單）。Transport：`stdio`（子程序）、`streamable_http`（現代 HTTP MCP），以及舊式 `http`/`sse` SSE 端點。
 
 Python 介面：`kohakuterrarium.mcp` 的 `MCPServerConfig`、`MCPClientManager`。
 

@@ -91,7 +91,7 @@ class ReserveTool(BaseTool):
 
 要給模型讀的放進 `output`，出錯的原因放進 `error`。
 
-模型會等到結果出來才繼續。要跑好幾分鐘的工具請設 `execution_mode = ExecutionMode.BACKGROUND`：回合不等它，結果稍後以另一則訊息送來。
+模型會等到結果出來才繼續。要跑好幾分鐘的工具請設 `execution_mode = ExecutionMode.BACKGROUND`：輪次不等它，結果稍後以另一則訊息送來。
 
 ## 步驟 4：外掛和它的設定
 

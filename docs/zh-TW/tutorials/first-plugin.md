@@ -148,7 +148,7 @@ plugins:
 這些欄位和上一份教學中的自訂工具接線方式相同：
 
 - `type: custom`：從本機檔案載入。
-- `module`：相對於代理資料夾的路徑。
+- `module`：相對於 agent 資料夾的路徑。
 - `class`：要實例化的外掛類別。（`class` 與 `class_name` 都可接受。）
 
 `options:` 的每一項都會成為 `__init__` 的關鍵字參數：`options: {patterns: [...]}` 會呼叫 `__init__(self, patterns=[...])`。注入器沒有選項。
@@ -161,7 +161,7 @@ kt ui creatures/tutorial-creature
 
 ### 確認注入器
 
-問代理一個答案依賴目前時間的問題：
+問 agent 一個答案依賴目前時間的問題：
 
 ```text
 > what time is it right now, in UTC, to the nearest minute?
@@ -171,7 +171,7 @@ kt ui creatures/tutorial-creature
 
 ### 確認守衛
 
-請代理遞迴刪除某些東西：
+請 agent 遞迴刪除某些東西：
 
 ```text
 > run: rm -rf /tmp/tutorial-test-dir

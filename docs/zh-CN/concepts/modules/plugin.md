@@ -24,10 +24,10 @@ plugin 是在 *不 fork 任何模块* 的前提下加行为的主要方式。
 
 大多数实用的 Agent 行为，既不是新工具，也不是新 LLM，而是一条跑在它们之间的规则。例如：
 
-- 「每次 bash 调用前，都先用安全政策检查一次。」
-- 「每次 LLM 调用后，都统计 token 方便计费。」
-- 「每次 LLM 调用前，都把相关的历史事件捞出来注入消息里。」
-- 「永远在 system prompt 前面加上一段专案专属指示。」
+- “每次 bash 调用前，都先用安全政策检查一次。”
+- “每次 LLM 调用后，都统计 token 方便计费。”
+- “每次 LLM 调用前，都把相关的历史事件捞出来注入消息里。”
+- “永远在 system prompt 前面加上一段项目专属指示。”
 
 这些事情都可以靠 subclass 某个模块来做，但那样既侵入又脆弱：你 fork 了、上游改了、你就得 rebase。plugin 让你可以碰接缝，不必动积木。
 
@@ -64,7 +64,7 @@ plugin 是在 *不 fork 任何模块* 的前提下加行为的主要方式。
 
 ## 我们怎么实现它
 
-`PluginManager` 在每次调用 hook 之前，依启用状态与 `should_apply(context)` 筛选插件。`bootstrap/plugins.py` 会在 agent 启动时加载 config 声明的插件；包声明的插件可通过 `kohaku.yaml` 被发现。
+`PluginManager` 在每次调用 hook 之前，依启用状态与 `should_apply(context)` 筛选插件。`bootstrap/plugins.py` 会在 Agent 启动时加载 config 声明的插件；包声明的插件可通过 `kohaku.yaml` 被发现。
 
 hook 之外还有两个扩展点：
 
@@ -73,15 +73,15 @@ hook 之外还有两个扩展点：
 
 ## 因此你可以做什么
 
-- **安全护栏**。 用 `pre_tool_execute` plugin 拒绝危险指令。
-- **Token 记帐**。 用 `post_llm_call` 统计 token 并写进外部储存。
-- **无缝记忆**。 用 `pre_llm_call` 对历史事件做 embedding lookup，把相关上下文加在最后；本质上就是不透过工具调用，直接对 session history 做 RAG。
+- **安全护栏**。 用 `pre_tool_execute` plugin 拒绝危险命令。
+- **Token 记帐**。 用 `post_llm_call` 统计 token 并写进外部保存。
+- **无缝记忆**。 用 `pre_llm_call` 对历史事件做 embedding lookup，把相关上下文加在最后；本质上就是不通过工具调用，直接对 session history 做 RAG。
 - **智慧护栏**。 用 `pre_tool_execute` plugin 跑一个小型的 *nested Agent*，判断某个动作能不能做。plugin 是 Python，Agent 也是 Python，所以这是合法的。参见 [patterns](../patterns.md)。
 - **Prompt 组合**。 用 plugin 的 `get_prompt_content` 注入由生物的记忆或 session metadata 动态推导出的指示。指示改变时，模型会在最新消息旁读到新的。
 
 ## 不要被边界绑住
 
-plugin 是可选的。没有 plugin 的生物也能正常运作。但当你开始觉得「我需要一种遍布整个回圈的新行为」，答案几乎总是 plugin，而不是新模块。
+plugin 是可选的。没有 plugin 的生物也能正常运作。但当你开始觉得“我需要一种遍布整个循环的新行为”，答案几乎总是 plugin，而不是新模块。
 
 ## 延伸阅读
 

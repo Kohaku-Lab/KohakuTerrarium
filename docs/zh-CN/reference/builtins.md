@@ -24,15 +24,15 @@ KohakuTerrarium 随附的所有内置工具、子代理、输入、输出、用�
  **`bash`**：执行 shell 命令。所有平台默认使用 `bash`（Windows 上使用 Git Bash）。可通过 `type="..."` 选择其他 shell：`bash`、`zsh`、`sh`、`fish`、`pwsh` 或 `powershell`。会捕获 stdout 与 stderr；超过 32 KB 时给出开头、结尾，以及存有完整输出的文件（用 `max_output` 可改大小）。直接执行。
 
 - 参数：`command`（必填）、`type`（shell，默认 `bash`）、`timeout`（秒）。
-- 没给 `timeout` 时，执行超过 60 秒的命令会转到后台继续跑，结果在之后的回合送达；给了
-  `timeout` 则到时结束。子代理、`background_jobs: false`、外部 agent 与 `kt mcp-serve`
+- 没给 `timeout` 时，执行超过 60 秒的命令会转到后台继续跑，结果在之后的轮次送达；给了
+  `timeout` 则到时结束。子代理、`background_jobs: false`、外部 Agent 与 `kt mcp-serve`
   没有后台可转，这种命令在 60 秒后结束。
-- `run_in_background=true` 用来启动服务器或耗时的命令：约三秒后回合继续，并得到它目前的输出、
+- `run_in_background=true` 用来启动服务器或耗时的命令：约三秒后轮次继续，并得到它目前的输出、
   输出文件与任务 id。`python` 也一样。
 - 同一次回答里的 `bash`、`write`、`edit`、`multi_edit`、`notebook_edit` 按写下的顺序执行；等待不计入
   `timeout`，期间网页与终端界面会显示在等哪个任务。在后台执行的不会挡住其他调用。
 
- **`python`**：执行 Python 子进程。在生物的工作目录执行。直接执行。
+ **`python`**：执行 Python 子进程。在生物的工作文件夹执行。直接执行。
 
 - 参数：`code`（必填）、`timeout`（秒）。没给 `timeout` 时，和 shell 命令一样会转到后台，但不需要排队。
 
@@ -61,7 +61,7 @@ KohakuTerrarium 随附的所有内置工具、子代理、输入、输出、用�
 
 - 参数：`pattern`（必填）、`path`、`limit`（默认 100）、
   `gitignore`（默认 true）。
-- 输出：从工作目录开始的路径，在它之外则是绝对路径；`grep` 也一样。来自同一个
+- 输出：从工作文件夹开始的路径，在它之外则是绝对路径；`grep` 也一样。来自同一个
   很深的文件夹的长列表只写一次该文件夹（`.../ = src/deep/`），每条路径以 `.../` 开头。
 
  **`grep`**：跨文件进行正则表达式搜索。支持 `ignore_case`。会跳过二进制文件。直接执行。
@@ -119,7 +119,7 @@ Chromium，来自页面的文字放在标记为不可信的 `page_content` 元�
 - 参数：`url`（http 或 https）、`action`（默认 `goto`，以及 `back`、`forward`、
   `reload`；后三者忽略 `url`）。
 
-**`browser_snapshot`**：以带元素 ref（`e12`；标签页载入新页面后或 frame 内为 `f1e12` / `f2e12`）的无障碍树
+**`browser_snapshot`**：以带元素 ref（`e12`；标签页加载新页面后或 frame 内为 `f1e12` / `f2e12`）的无障碍树
 返回当前页面，ref 标在可交互元素、frame、对话框、表格、行、article 和有名称的容器上，frame 的 origin 与页面不同时写在它那一行，隐藏文字被丢弃，密码与密钥值被遮蔽，长度上限为插件的
 `snapshot_max_chars`。没有浏览器在运行时会启动它。
 
@@ -128,7 +128,7 @@ Chromium，来自页面的文字放在标记为不可信的 `page_content` 元�
 
 **`browser_act`**：在一个标签页上按顺序执行一批动作，遇到第一个失败即停止。
 每个动作返回一行状态，并附上页面变化（新增或改变的行、消失的部分、标为 `(moved)` 的元素、
-导航、新开的标签页及其文字、对话框、下载、被拦截的请求）；载入了新页面、或变化会隐藏的比显示的多时，改为显示整个页面。导向被拦截页面的动作会报告为失败并结束这批动作；卡住的动作（默认超过 60 秒）也会结束这批动作。动作数量不限，一批最多执行 10 分钟。
+导航、新开的标签页及其文字、对话框、下载、被拦截的请求）；加载了新页面、或变化会隐藏的比显示的多时，改为显示整个页面。导向被拦截页面的动作会报告为失败并结束这批动作；卡住的动作（默认超过 60 秒）也会结束这批动作。动作数量不限，一批最多执行 10 分钟。
 `click`、`hover`、`drag`、`scroll`、`upload` 也接受视口坐标（`x` / `y`、`to_x` / `to_y`）；
 非空的 `ref` 优先于坐标。
 
@@ -198,15 +198,15 @@ Chromium，来自页面的文字放在标记为不可信的 `page_content` 元�
 ### 内省
 
  **`info`**：按需加载任一工具或子代理的文件。会委派到
-`src/kohakuterrarium/builtin_skills/` 下面的 skill manifest，以及各 agent 的覆盖配置。直接执行。
+`src/kohakuterrarium/builtin_skills/` 下面的 skill manifest，以及各 Agent 的覆盖配置。直接执行。
 
 - 参数：`name`（必填，工具或子代理名称）。
 
- **`skill`**：浏览、搜索或载入过程式 skill。省略 `name` 时浏览，传入 `query` 时按名称与描述搜索模型可发现的 skill（不加载正文）；传入 `name` 与可选 `arguments` 时调用。直接执行。
+ **`skill`**：浏览、搜索或加载过程序 skill。省略 `name` 时浏览，传入 `query` 时按名称与描述搜索模型可发现的 skill（不加载正文）；传入 `name` 与可选 `arguments` 时调用。直接执行。
 
 - 参数：`name`、`arguments`、`query`、`offset`（默认 0）、`limit`（默认 10，最大 50）。
 
- **`stop_task`**：依 id 取消正在执行的后台作业。作业结束后才回答，之后不会再有它的消息。移除 trigger 用 `delete_trigger`。直接执行。
+ **`stop_task`**：依 id 取消正在执行的后台任务。任务结束后才回答，之后不会再有它的消息。移除 trigger 用 `delete_trigger`。直接执行。
 
 - 参数：`job_id`（必填，由启动它的调用返回）。
 
@@ -225,7 +225,7 @@ Chromium，来自页面的文字放在标记为不可信的 `page_content` 元�
  **`watch_channel`**（包装 `ChannelTrigger`）：监听具名 channel。
 
 - 参数：`channel_name`（必填）、`prompt`（可选，支持 `{content}`）、`filter_sender`（可选）。
-- agent 自己的名称会自动设置为 `ignore_sender`，以避免自我触发。
+- Agent 自己的名称会自动设置为 `ignore_sender`，以避免自我触发。
 
  **`add_schedule`**（包装 `SchedulerTrigger`）：与时钟对齐的调度。
 
@@ -233,7 +233,7 @@ Chromium，来自页面的文字放在标记为不可信的 `page_content` 元�
 
 ### 组工具（图编辑器）
 
-这些工具检查或变更呼叫者所在的[图](../concepts/glossary.md#graph--图)。生态瓶
+这些工具检查或变更调用者所在的[图](../concepts/glossary.md#graph--图)。生态瓶
 的每只生物都有，会造成变更的那些用在自己的团队上：自己、它生成的生物，
 以及它们再生成的生物。
 [特权节点](../concepts/glossary.md#privileged-node--特权节点)则用在整张图上，其他特权
@@ -241,17 +241,17 @@ Chromium，来自页面的文字放在标记为不可信的 `page_content` 元�
 [特权节点](../concepts/multi-agent/privileged-node.md#谁可以做什么)。其他机器上的成员
 也适用。机器离线时，仍可移除它的成员和频道，也可停止、暂停或强制停止成员，等它回来就会执行；在那之前，启动或继续可以取消。其他变更不会做。
 
-- **`send_channel`**：把消息广播到呼叫者已接线为 send 的频道。特权生物能在组的每一条
+- **`send_channel`**：把消息广播到调用者已接线为 send 的频道。特权生物能在组的每一条
   频道上发送，包括只有其他机器上的生物在用的频道。
   参数：`channel`（必填）、`message`（必填）、`reply_to`、`metadata`。
-- **`group_send`**：绕过频道，直接送消息给一只生物：呼叫者的创建者、自己的团队
+- **`group_send`**：绕过频道，直接送消息给一只生物：调用者的创建者、自己的团队
   或特权节点，在其他机器上也可以。那台机器离线时消息会等待（`held_for`）。
   参数：`to`（必填）、`message`（必填）。
 - **`group_status`**：成员（状态、由谁生成、下面可以有多少）、频道（监听者、发送者、由谁
   建立、是否关闭）、输出接线、还能生成多少，以及可生成的生物。列出所有机器上
   的成员，以及机器从何时起离线。
   参数：`include_history`、`history_limit`、`include_spawnable`。
-- **`group_add_node`**：生成一只生物作为呼叫者的孩子，可附上第一件任务。呼叫者
+- **`group_add_node`**：生成一只生物作为调用者的孩子，可附上第一件任务。调用者
   下面不能有生物时没有这个工具。配置文件中的 `group_spawn_child` 是同一个工具。
   参数：`config_path`（必填；路径或 `@pkg/creatures/<name>`）、`name`、`task`、
   `channels`、`spawn_limit`、`llm`、`pwd`；主机连接多台机器时还有 `machine`：孩子在
@@ -261,7 +261,7 @@ Chromium，来自页面的文字放在标记为不可信的 `page_content` 元�
   [自动分裂](../concepts/glossary.md#auto-split--auto-merge--自动分裂--自动合并)。
   参数：`creature_id`（必填）、`subtree`。
 - **`group_control_node`**：在不移除的前提下，改变一只生物是否工作。
-  `pause` 让它做完这个回合、不再开始新的，`resume` 让它继续；`stop` 取消它的工作，
+  `pause` 让它做完这一轮、不再开始新的，`resume` 让它继续；`stop` 取消它的工作，
   `start` 让它回来；`kill` 停止卡住的生物，并标示为已终止。
   参数：`creature_id`（必填）、`action`（必填：`pause`、`resume`、`stop`、
   `start` 或 `kill`）。
@@ -270,7 +270,7 @@ Chromium，来自页面的文字放在标记为不可信的 `page_content` 元�
   `channel`（必填）、`description`、`closed`、`creature_id`、`creature_ids`、
   `direction`（`send`、`listen` 或 `both`）。
 - **`group_wire`**：加入或移除一条输出接线。
-  参数：`action`（必填：`add` 或 `remove`）、`from`（默认为呼叫者）、`to`、
+  参数：`action`（必填：`add` 或 `remove`）、`from`（默认为调用者）、`to`、
   `edge_id`（`remove` 用）、`with_content`、`prompt`、`prompt_format`、
   `allow_self_trigger`。
 
@@ -293,7 +293,7 @@ Chromium，来自页面的文字放在标记为不可信的 `page_content` 元�
 | 名称 | 工具 | 用途 |
 |---|---|---|
 | `explore` | `glob`, `grep`, `read`, `tree` | 范围有限的工作区查询，附上证据。 |
-| `critic` | `read`, `glob`, `grep`, `tree` | 范围有限的独立审查；不修改，也不跑测试套件。 |
+| `critic` | `read`, `glob`, `grep`, `tree` | 范围有限的独立审查；不修改，也不跑测试包。 |
 | `fork` | `read`, `glob`, `grep`, `tree` | 带着父代理上下文快照的小型支线任务，默认启用。不能写入、不能用 shell、不能协调图，也不能再往下委派。 |
 | `memory_read` | 在 memory 文件夹上使用 `tree`、`read`、`grep` | 从记忆文件夹（`memory.path`）的文件里找出事实。 |
 | `memory_write` | `tree`, `read`, `write` | 把事实写进那些文件。 |
@@ -307,13 +307,13 @@ Chromium，来自页面的文字放在标记为不可信的 `page_content` 元�
 
  **`cli`**：Stdin 提示。选项：`prompt`、`exit_commands`。
 
- **`cli_nonblocking`**：与 `cli` 相同的接口，但会在按键之间把控制权交回事件回圈（当输入期间有 trigger 触发时很有用）。不读斜杠命令。选项：`prompt`、`exit_commands`、`timeout`（两次查看键盘之间的秒数，默认 `0.1`）。
+ **`cli_nonblocking`**：与 `cli` 相同的接口，但会在按键之间把控制权交回事件循环（当输入期间有 trigger 触发时很有用）。不读斜杠命令。选项：`prompt`、`exit_commands`、`timeout`（两次查看键盘之间的秒数，默认 `0.1`）。
 
- **`none`**：不接收输入。供仅使用 trigger 的 agent 使用。
+ **`none`**：不接收输入。供仅使用 trigger 的 Agent 使用。
 
 音频/ASR 实现不是内置输入。conversational 示例在 `examples/agent-apps/conversational/custom/` 下提供 opt-in 的 `ASRModule`/Whisper 自定义输入文件；请通过 `type: custom` 加载。
 
-另外两种输入型别会动态解析：
+另外两种输入类型会动态解析：
 
 - `tui`：在 TUI 模式下由 Textual app 挂载。
 - `custom` / `package`：通过 `module` + `class` 字段加载。
@@ -329,11 +329,11 @@ Chromium，来自页面的文字放在标记为不可信的 `page_content` 元�
 
  **`stdout_prefixed`**：加上每行前缀的 `stdout`，适合帮侧输出打标签。
 
- **`console_tts`**：只在 console 上的 TTS shim，会依可配置的 `char_delay` 一个字一个字地印出合成文本。给 demo 与测试用，没有音频后端。
+ **`console_tts`**：只在 console 上的 TTS shim，会依可配置的 `char_delay` 一个字一个字地打印出合成文本。给 demo 与测试用，没有音频后端。
 
  **`dummy_tts`**：沉默的 TTS，会触发一般的 TTS 生命周期事件但不产生任何输出。用于测试。
 
-其他路由型别：
+其他路由类型：
 
 - `tui`：渲染到 Textual TUI 的 widget 树。
 - `custom` / `package`：通过 `module` + `class` 加载。
@@ -354,7 +354,7 @@ Slash 命令位于 `src/kohakuterrarium/builtins/user_commands/`，作用于你�
 | 命令 | 别名 | 用途 |
 |---|---|---|
 | `/help` | `/h`, `/?` | 列出命令。 |
-| `/status` | `/info` | 模型、消息数、工具、作业、压缩状态。 |
+| `/status` | `/info` | 模型、消息数、工具、任务、压缩状态。 |
 | `/model [name]` | `/llm` | 显示当前的模型或切换。可以写 `provider/name[@variations]`。 |
 | `/settings` | `/config` | 打开设置：密钥、供应商、模型、MCP 服务器。 |
 | `/clear` | | 清除对话。会话的记录仍保留历史。 |
@@ -374,10 +374,10 @@ Slash 命令位于 `src/kohakuterrarium/builtins/user_commands/`，作用于你�
 | `/<skill-name> [args]` | | 运行已启用的程序式 skill（没有同名命令时）。 |
 | `/system_prompt` | `/sysprompt`, `/system-prompt` | 显示模型实际收到的 system prompt。 |
 | `/triggers` | `/trigger` | 列出活动中的触发器。 |
-| `/workspace [path]` | `/pwd`, `/cwd` | 显示或切换工作目录。 |
-| `/env [filter]` | `/environment` | 列出环境变量。看起来像凭证的值会隐藏。 |
+| `/workspace [path]` | `/pwd`, `/cwd` | 显示或切换工作文件夹。 |
+| `/env [filter]` | `/environment` | 列出环境变量。看起来像凭据的值会隐藏。 |
 | `/repair-images` | | 列出历史里丢失的图片，经你确认后替换。 |
-| `/jobs` | | 列出这只生物正在运行的作业。 |
+| `/jobs` | | 列出这只生物正在运行的任务。 |
 | `/channels` | | 列出这只生物所在的频道。 |
 | `/drives [list\|show\|create\|pause\|resume\|wake\|cancel\|progress]` | | 列出并修改 [Drive](../guides/programmatic-drive.md)。 |
 | `/spawn <recipe>` | | 从配置启动另一只生物。限特权生物。 |
@@ -606,7 +606,7 @@ variation group 让一个预设提供多个可调的选项，不必复制整个�
 
 `prompt/aggregator.py` 由带门控的框架区段组合出 system prompt：生物的基础 prompt、`## Available Functions` 与 `## Function Documentation`（文本工具格式或 `full` 文档模式）、`## Tool guidance`、插件贡献、`## Skills`、group 区块（仅限处于图中的生物）以及执行模型。主题不存在的区段不会输出。
 
-插件通过在 `BasePlugin` 子类上覆写 `get_prompt_content(context)` 来增加文本，并通过生物 config 里的 `plugins` 字段注册。hook 请见 [plugin-hooks.md](plugin-hooks.md)。工具通过 `prompt_contribution()` 向汇总的 `## Tool guidance` 区段贡献一行或短段落的指引。
+插件通过在 `BasePlugin` 子类上覆盖 `get_prompt_content(context)` 来增加文本，并通过生物 config 里的 `plugins` 字段注册。hook 请见 [plugin-hooks.md](plugin-hooks.md)。工具通过 `prompt_contribution()` 向汇总的 `## Tool guidance` 区段贡献一行或短段落的指引。
 
 ---
 
@@ -635,8 +635,8 @@ Runnable 方法：`.map(f)` (后处理输出)、`.contramap(f)` (前处理输入
 - `mcp_call`：调用某个 server 上的某个工具。
 - `mcp_list_resources`：列出某个 server 的资源与资源模板。
 - `mcp_read_resource`：在该 server 已打开的会话上按 URI 读取一个资源。
-- `mcp_connect`：连线到 config 里宣告的某个 server。
-- `mcp_disconnect`：切断连线。
+- `mcp_connect`：连接到 config 里宣告的某个 server。
+- `mcp_disconnect`：切断连接。
 
 Server 摘要在 system prompt 里以 `## Available MCP Tools` 章节呈现（默认由 `mcp_tool_listing: compact` 保持有界；设为 `full` 可恢复旧版完整清单）。Transport：`stdio`（子进程）、`streamable_http`（现代 HTTP MCP），以及旧式 `http`/`sse` SSE 端点。
 

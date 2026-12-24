@@ -10,7 +10,7 @@ tags:
 
 # Laboratory（多節點）
 
-Laboratory 層讓一個**主機**行程協調執行在遠端 **worker** 機器
+Laboratory 層讓一個**主機**程序協調執行在遠端 **worker** 機器
 上的生物。本指南是實用 how-to。設計理由請見
 [概念 → Laboratory](../concepts/laboratory.md)。
 
@@ -39,7 +39,7 @@ Laboratory 層讓一個**主機**行程協調執行在遠端 **worker** 機器
   訂閱）。沒有自己登入的 worker 會借用
   [主機的登入](#每個-worker-的-provider-憑證)。
 - 你想讓生物的檔案系統動作（workspace 檔案、subprocess shell、
-  MCP 伺服器）落在和 dashboard 不同的主機上。
+  MCP 伺服器）落在和網頁介面不同的主機上。
 
 其他情境（單使用者、單機）請繼續用 `kt serve` / `kt web` /
 `kt app`，它們比較簡單。
@@ -62,7 +62,7 @@ Laboratory 層讓一個**主機**行程協調執行在遠端 **worker** 機器
 
 **加一台機器** → **複製指令** 給你一行指令，貼到另一台電腦的終端機；位址和通行碼已經在
 裡面。那台電腦要先裝好 KT，安裝用的指令在 **名稱與啟動…** 裡。機器會用那台電腦的名稱；同一個
-視窗可以取別的名稱、換成另一個帳戶，或做一行也會[在登入時啟動](#登入時啟動-worker)的指令。
+視窗可以取別的名稱、換成另一個帳號，或做一行也會[在登入時啟動](#登入時啟動-worker)的指令。
 
 - **關掉時** 機器會斷線，上面的生物會在那邊繼續，頁面會先寫出有幾隻。機器顯示為不在線，
   再打開之後會自己回來。
@@ -79,7 +79,7 @@ Laboratory 層讓一個**主機**行程協調執行在遠端 **worker** 機器
 - **這台電腦上的第二個 KT**：選了 **在我家的網路裡** 時，要用頁面上顯示的位址加入，不能用
   `127.0.0.1`。`kt client` 在 `127.0.0.1` 找不到時，會說出正確的位址。
 
-啟用使用者帳戶時，只有管理員看得到開關，也只有管理員能改。設定 → **檢查** 會列出在你網路上
+啟用使用者帳號時，只有管理員看得到開關，也只有管理員能改。設定 → **檢查** 會列出在你網路上
 開著的位址，旁邊就有關掉它的按鈕。
 
 用 `--mode lab-host` 啟動的 KT 會照它的旗標開著，直到不加這個旗標重新啟動；這時頁面沒有開關。
@@ -112,8 +112,8 @@ kt serve start --mode lab-host \
 - `--lab-token`：shared secret。每個 worker 在 Hello
   handshake 中出示這個；token 不符會被拒絕。未指定時主機會自己產生
   一個，存在 `<KT_CONFIG_DIR>/host-token`，並顯示 worker 加入所用的
-  指令。啟用使用者帳戶時，每個帳戶有自己的 worker，見
-  [帳戶的 worker](authentication.md#第-4-層使用者帳戶)。
+  指令。啟用使用者帳號時，每個帳號有自己的 worker，見
+  [帳號的 worker](authentication.md#第-4-層使用者帳戶)。
 - `--home-dir`：重新指定 `KT_CONFIG_DIR`。API key、OAuth
   token、LLM profile、MCP 伺服器、session 都住在這底下。省略
   時預設 `~/.kohakuterrarium`。
@@ -242,7 +242,7 @@ worker 使用 `wss://` 位址。對 KohakuTerrarium 來說 VPN 和其他網路�
 設定 → **供應商** 有一個**管理位置**選單，用來挑選
 你正在編輯哪個節點的憑證儲存。
 
-- **Host**：key + Codex token 落在主機（lab-host 行程的
+- **Host**：key + Codex token 落在主機（lab-host 程序的
   `--home-dir`）。
 - **某個 worker 的名字**：key + Codex 登入透過 Lab APP 路由
   到該 worker；worker 寫到自己的 `--home-dir`。登入
@@ -325,7 +325,7 @@ curl -X POST http://localhost:8001/api/sessions/active/creature \
 
 #### A) 你**身處**執行中的 `kt serve start --mode lab-host` 內部
 
-例如：自訂的 HTTP route、外掛、或從同一個行程衍生出的背景
+例如：自訂的 HTTP route、外掛、或從同一個程序衍生出的背景
 任務。使用 FastAPI 的相依性注入來取得 active service：
 
 ```python
@@ -346,8 +346,8 @@ async def my_spawn(service: TerrariumService = Depends(get_service)):
     return {"creature_id": info.creature_id}
 ```
 
-被注入的 `service` 是發出請求的帳戶的 `MultiNodeTerrariumService`；
-沒有帳戶的伺服器只有一個。每種模式下都是同一個 class，沒有 worker 連線時
+被注入的 `service` 是發出請求的帳號的 `MultiNodeTerrariumService`；
+沒有帳號的伺服器只有一個。每種模式下都是同一個 class，沒有 worker 連線時
 `connected_nodes()` 是空的。**你不能在 module load 時就呼叫
 `get_service()`**：它是一個相依性 provider，需要一個請求。
 
@@ -573,15 +573,15 @@ POST /api/sessions/{primary_sid}/resume
   `group_status` 會讓生物看到它有幾則訊息在等待、傳給誰。
 - 已儲存的 session 列表把在那裡執行的標為 `機器不在線`。worker 回來後會
   恢復為執行中，它的程序在這期間重新啟動過也一樣。每個 session 執行之前，頁面會寫正在恢復，
-  `GET /api/lab/status` 的 `returning` 也會列出它。回合因此被中斷的生物會留著已回答的內容，
+  `GET /api/lab/status` 的 `returning` 也會列出它。輪次因此被中斷的生物會留著已回答的內容，
   等你按**繼續**。
   如果主機當時也停了（例如停電），這樣的生物會和主機上的一樣自己接著做。
   你先前停止的生物仍是停止的。`kt serve start --no-resume` 會同時關閉這兩者。
 - 沒能恢復的 session 會說明原因：在首頁和歷史中，團隊裡的生物還會顯示在圖和它的聊天裡
   （`沒能恢復`）。如果是可能會過去的問題，例如連線中斷或檔案仍被占用，會在 5 秒、15 秒、
   1 分鐘、3 分鐘和 10 分鐘後各再試一次，頁面會寫出下次的時間。資料夾不見了、檔案損壞，
-  或每次都失敗的，則等你處理。`重試` 會立刻恢復，被中斷的回合也會接著做；`略過` 則保持原樣，
-  之後仍可以從歷史恢復。這段時間寫給這個生物的訊息會等著它。
+  或每次都失敗的，則等你處理。`重試` 會立刻恢復，被中斷的輪次也會接著做；`略過` 則保持原樣，
+  之後仍可以從歷史恢復。這段時間寫給這隻生物的訊息會等著它。
 
 worker 也可能卡住，或者網路沒有斷開卻沒有任何回應。大約一個半心跳
 （7.5 秒）沒有動靜之後，讀取它的生物會以 "machine 'worker-1' does not
@@ -596,7 +596,7 @@ answer" 結束。worker 傳來的任何內容都算動靜，所以慢速線路�
 
 你不必等它：把它的 session 在另一個已連線的 worker 上 resume 即可。
 從那時起，這個 session 就屬於那個 worker（或主機）。原來的 worker 回來後會停下自己的那一份，
-並寫進自己的記錄檔。它獨自做的事會成為同一個對話裡的一個分支；即使它的行程中途結束過，或者
+並寫進自己的日誌。它獨自做的事會成為同一個對話裡的一個分支；即使它的程序中途結束過，或者
 這個 session 那時已經停止，也是一樣：
 
 - 如果 worker 正在回答時離線了，你的問題下面會有一行說明（`bay 正在回答這則訊息時離線了。`），
@@ -608,7 +608,7 @@ answer" 結束。worker 傳來的任何內容都算動靜，所以慢速線路�
   worker 離線時會說明。`kt resume 名稱 --here` 則改在 host 上繼續，並有一行說明它原本在哪個
   worker 上執行。
 - 如果之後沒有人說過話，對話就直接接著 worker 做的內容繼續，前面有同樣的一行。
-- 每次離線都有自己的一行和分支，每個生物也各有自己的。只執行團隊一部分的 worker，只帶回它
+- 每次離線都有自己的一行和分支，每隻生物也各有自己的。只執行團隊一部分的 worker，只帶回它
   自己那些生物的對話。
 - 圖片和珍珠會一起帶回來，子代理的對話稍後也會跟上。生物改過的檔案留在那個 worker 的資料夾裡，分支結尾有一條說明告訴生物
   這件事。它的 drive 和記憶在這期間的變化留在那個 worker 的檔案裡。
@@ -655,7 +655,7 @@ ssh gpu-box "kt lab-client --host ws://laptop.tailnet:8100 \
 ### 兩台筆電、共享 session
 
 兩台筆電都連到第三台跑 `kt serve start --mode lab-host` 的機器。
-任一台筆電的 dashboard 都看到同樣的 session 清單、同樣的生物，
+任一台筆電的網頁介面都看到同樣的 session 清單、同樣的生物，
 並透過主機對 worker session 檔案的鏡像跟它們聊天。（session
 檔案住在承載生物的那個 worker；鏡像在主機。）
 

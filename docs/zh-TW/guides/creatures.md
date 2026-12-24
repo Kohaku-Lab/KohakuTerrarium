@@ -19,7 +19,7 @@ tags:
 
 | 要做的事 | 網頁、桌面應用程式 | ktui | 命令列 |
 |---|---|---|---|
-| 做一隻新生物 | **Studio** → **新增** → **一個生物** | | `kt setup --start own`，或一個有 `config.yaml` 的資料夾 |
+| 做一隻新生物 | **Studio** → **新增** → **一隻生物** | | `kt setup --start own`，或一個有 `config.yaml` 的資料夾 |
 | 改它的提示詞、工具與外掛 | **Studio** → 那隻生物 | | 文字編輯器；套件裡的用 `kt edit @<package>/creatures/<name>` |
 | 啟動它 | **新工作階段** → **由設定** | 在工作階段裡 `/spawn <資料夾>` | `kt-ui <資料夾>` |
 | 只改執行中的這一隻 | 工作階段的**設定** | 全螢幕（`ctrl+t`）的設定（`alt+5`）的 **這個工作階段** 部分 | |
@@ -39,7 +39,7 @@ creatures/my-agent/
   memory/                # 可選的文字 / Markdown 記憶檔案 (慣例)
 ```
 
-查找順序為：`config.yaml` → `config.yml` → `config.json` → `config.toml`。環境變數插值（`${VAR}` 或 `${VAR:default}`）可在 YAML 任意位置使用。子資料夾名稱只是慣例：loader 會依每個 `module:` 路徑相對於代理資料夾解析，但並不會自動掃 `tools/` 或 `subagents/`。
+查找順序為：`config.yaml` → `config.yml` → `config.json` → `config.toml`。環境變數插值（`${VAR}` 或 `${VAR:default}`）可在 YAML 任意位置使用。子資料夾名稱只是慣例：loader 會依每個 `module:` 路徑相對於 agent 資料夾解析，但並不會自動掃 `tools/` 或 `subagents/`。
 
 ### 最小設定
 
@@ -161,7 +161,7 @@ KT 會自動加上生物需要知道的事：它的工具、執行方式與工�
 
 程序性的 skill 和工具文件是分開的。找到的套件 skill 預設停用，由生物用 `skills:` 打開；提示詞只得到一份有位元組上限的 skill 索引，不會放入每份 `SKILL.md` 的全文。
 
-用 `skill`、`info` 或 `/<skill-name>` 載入從檔案讀取的 skill 時，會附上它的絕對目錄。它附帶的參考資料、腳本與素材以那個目錄為準，工具呼叫請用絕對路徑。明確寫出的專案相對路徑仍指專案；載入 skill 不會改變工作目錄。`/skill show <name>` 顯示同樣的說明。附帶檔案只在需要時讀取。
+用 `skill`、`info` 或 `/<skill-name>` 載入從檔案讀取的 skill 時，會附上它的絕對目錄。它附帶的參考資料、腳本與素材以那個目錄為準，工具呼叫請用絕對路徑。明確寫出的專案相對路徑仍指專案；載入 skill 不會改變工作資料夾。`/skill show <name>` 顯示同樣的說明。附帶檔案只在需要時讀取。
 
 `skill` 工具也能不載入內文就找 skill。`skill()` 瀏覽已啟用且模型看得到的 skill；`skill(query="...")` 要求每個以空白分開的字都出現在完整名稱或說明裡（不分大小寫，名稱完全相同的排最前）。隱藏與停用的 skill 不列出；每個條目一行，完整名稱加上截短的說明，並附總數與下一頁的呼叫；`offset`（預設 0）與 `limit`（預設 10，最多 50）分頁。加上 `name` 與選用的 `arguments` 就是使用一個 skill。提示詞裡的索引放不下時，會提示改用瀏覽與搜尋。
 
@@ -181,7 +181,7 @@ description_i18n:
 ---
 ```
 
-`/` 選單按目前介面語言挑選項目；該語言缺少（或整個欄位缺少）時退回 `description`。任意字串 locale 鍵都會保留；格式不正確的值（`description_i18n` 不是映射、值不是字串、空鍵或空值）會被忽略。此欄位只由命令清單（command inventory）傳回：技能索引與模型看到的內容仍使用 `description`。
+`/` 選單按目前介面語言挑選項目；該語言缺少（或整個欄位缺少）時退回 `description`。任意字串 locale 鍵都會保留；格式不正確的值（`description_i18n` 不是映射、值不是字串、空鍵或空值）會被忽略。此欄位只由指令清單（command inventory）傳回：技能索引與模型看到的內容仍使用 `description`。
 
 ## 工具格式
 
@@ -281,7 +281,7 @@ termination:
   keywords: ["DONE", "SHUTDOWN"]
 ```
 
-只要任一條件達成，代理就會停止。`keywords` 會對控制器輸出做子字串比對。
+只要任一條件達成，agent 就會停止。`keywords` 會對控制器輸出做子字串比對。
 
 如果要的不是停止條件，而是父代理與子代理共用的輪次上限，在生物上用 `max_iterations`，在子代理上用 `budget_*` 選項。
 
@@ -309,7 +309,7 @@ session_key: shared_workspace
 
 指令名稱與工具名稱共用同一個命名空間；讀取作業輸出的指令叫 `read_job`，就是為了不和讀檔工具 `read` 衝突。
 
-代理用這些指令讀取串流的工具輸出、查詢沒記住的文件，以及和自己的背景工作同步。
+agent 用這些指令讀取串流的工具輸出、查詢沒記住的文件，以及和自己的背景工作同步。
 
 ## 使用者指令
 
@@ -431,7 +431,7 @@ kt run @my-creatures/creatures/my-agent
 
 ## 疑難排解
 
-- **代理不理會工具呼叫語法。** 檢查 `tool_format`。設成 `native` 時，底層供應商必須支援。
+- **agent 不理會工具呼叫語法。** 檢查 `tool_format`。設成 `native` 時，底層供應商必須支援。
 - **system prompt 裡有兩份工具清單。** 你在 `system.md` 裡寫了一份。刪掉它；聚合器會自動加入。
 - **繼承後子層蓋掉了全部。** 純量就是這樣。要保留父層的清單，就不要在子層重新宣告。
 - **`base_config: "@pkg/..."` 找不到。** 用 `kt list` 確認套件已安裝；套件參照位於 `~/.kohakuterrarium/packages/`。

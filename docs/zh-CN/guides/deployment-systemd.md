@@ -98,7 +98,7 @@ sudo systemctl enable --now kohakuterrarium-client@worker-b.service
 - `/etc/kohakuterrarium/host.env`
 - `/etc/kohakuterrarium/client.env`：共享（URL + token）
 
-`client.env` 承载 `KT_HOST_URL` + `KT_HOST_TOKEN`。对 `--client` 来说，`--home-dir` 是上层目录：每个 worker 的 home 是其下以 worker 名称命名的目录。要为单个 worker 覆写变量，请自行创建 `/etc/kohakuterrarium/client.<name>.env`；unit 会在它存在时读取。
+`client.env` 承载 `KT_HOST_URL` + `KT_HOST_TOKEN`。对 `--client` 来说，`--home-dir` 是上层目录：每个 worker 的 home 是其下以 worker 名称命名的目录。要为单个 worker 覆盖变量，请自行创建 `/etc/kohakuterrarium/client.<name>.env`；unit 会在它存在时读取。
 
 ### 模式 3：分布式（host 在边缘 VPS，worker 在别处）
 
@@ -206,7 +206,7 @@ sudo systemctl restart kohakuterrarium-host
 sudo kt admin users add operator --role admin --home-dir /var/lib/kohakuterrarium/host
 ```
 
-drop-in 使用 systemd 的 ``LoadCredential=`` 指令：密钥读入 unit
+drop-in 使用 systemd 的 ``LoadCredential=`` 命令：密钥读入 unit
 运行时凭据目录（``%d/...``）并通过 ``KT_AUTH_*_FILE`` 环境变量暴露。
 它们永远不会出现在 ``/proc/<pid>/environ`` 中。
 

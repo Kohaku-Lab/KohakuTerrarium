@@ -1,6 +1,6 @@
 ---
 title: 第一个生态瓶（Terrarium）
-summary: 用频道和输出连线组合两只生物，再加入 root 提供交互入口。
+summary: 用频道和输出接线组合两只生物，再加入 root 提供交互入口。
 tags:
   - tutorials
   - terrarium
@@ -14,7 +14,7 @@ tags:
 
 **前置条件** ： 先看过 [第一只生物](first-creature.md)。你还需要安装好 `kt-biome`，并且已经能用 `kt ui` 启动单只生物。
 
-生态瓶是**运行时引擎**：它持有频道图、生物生命周期、输出接线、以及在图变化时跟着走的拓扑 + session 记账。它本身不执行 LLM、也没有推理回圈，LLM 与推理都活在它内部的生物里。完整契约请参阅 [生态瓶概念](../concepts/multi-agent/terrarium.md)。
+生态瓶是**运行时引擎**：它持有频道图、生物生命周期、输出接线、以及在图变化时跟着走的拓扑 + session 记账。它本身不执行 LLM、也没有推理循环，LLM 与推理都活在它内部的生物里。完整契约请参阅 [生态瓶概念](../concepts/multi-agent/terrarium.md)。
 
 ## 第 1 步：创建文件夹
 
@@ -96,7 +96,7 @@ channel 里看得到原始消息流，生物的对话里看得到各自的推理
 
 channel 很适合处理条件式、可选式或广播式消息流。比如 reviewer 最终是“通过”还是“打回重写”，这种分支判断就很适合留在 channel 中。但 writer → reviewer 这条边其实是 **确定性的**：writer 每次一轮结束后，reviewer 都应该看到它刚写出的内容。依赖 writer 的 LLM 记得调用 `send_channel("review", ...)`，就是这类拓扑最常见的故障点。
 
-框架提供了一个更直接的方式：**输出路由**。你在生物配置中声明这条边，runtime 就会在回合结束时，直接向目标生物的事件队列写入一个 `creature_output` 事件，两边都不需要自己调用 `send_channel`。
+框架提供了一个更直接的方式：**输出路由**。你在生物配置中声明这条边，runtime 就会在一轮结束时，直接向目标生物的事件队列写入一个 `creature_output` 事件，两边都不需要自己调用 `send_channel`。
 
 把 `terrariums/writer-team.yaml` 改成这样：
 
@@ -161,7 +161,7 @@ terrarium:
 ## 你学到了什么
 
 - 生态瓶只负责接线，不负责思考。
-- 生物仍然各自独立；生态瓶只是规定谁能听见什么、谁能往哪里发送消息，以及谁在回合结束后把输出自动流向谁。
+- 生物仍然各自独立；生态瓶只是规定谁能听见什么、谁能往哪里发送消息，以及谁在一轮结束后把输出自动流向谁。
 - 横向协作有两种机制，而且可以混合使用：
   - **channel**：适合条件分支、可选消息和广播。
   - **输出路由**：适合确定性的流水线边；每轮结束自动触发，不依赖生物自己记得发送。
@@ -172,4 +172,4 @@ terrarium:
 - [生态瓶概念](../concepts/multi-agent/terrarium.md)：介绍生态瓶的边界与约定。
 - [特权节点概念](../concepts/multi-agent/privileged-node.md)：由 `root:` 指定、面向用户的那个特权生物。
 - [生态瓶指南](../guides/terrariums.md)：更偏实操的参考文档。
-- [Channel 概念](../concepts/modules/channel.md)：广播语意、observers，以及 channel 如何跨模块工作。
+- [Channel 概念](../concepts/modules/channel.md)：广播语义、observers，以及 channel 如何跨模块工作。

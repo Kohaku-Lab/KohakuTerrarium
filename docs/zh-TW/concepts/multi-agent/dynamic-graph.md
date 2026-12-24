@@ -75,7 +75,7 @@ recipe 放進同一個會話的生物）。圖是以下這些事情的單位：
 
 同樣的 mutation 也透過[群組工具](../glossary.md#group-tools--群組工具)
 （`group_add_node`、`group_remove_node`、`group_control_node`、
-`group_channel`、`group_wire`）暴露給圖中的生物。
+`group_channel`、`group_wire`）提供給圖中的生物。
 它們合在一起就是圖內的**圖編輯器**：生物靠呼叫工具在執行中演化自己的團隊，
 [特權節點](privileged-node.md)則演化整張圖，每一次 mutation
 都會發出 `EngineEvent`，讓 observer 與執行期提示詞保持同步。
@@ -120,7 +120,7 @@ recipe 放進同一個會話的生物）。圖是以下這些事情的單位：
 
 ## Resume：圖存在工作階段裡
 
-工作階段保存圖最後的樣子：每隻生物和它執行用的設定、工作目錄與權限、誰建立了誰、有哪些頻道、
+工作階段保存圖最後的樣子：每隻生物和它執行用的設定、工作資料夾與權限、誰建立了誰、有哪些頻道、
 誰監聽、誰能送，以及輸出接線。`kt resume` 和其他恢復方式都照著它重建，再放回保存的對話。
 
 意思是：
@@ -150,7 +150,7 @@ recipe 放進同一個會話的生物）。圖是以下這些事情的單位：
 - `CREATURE_ADDED` / `CREATURE_TURN` / `CHANNEL_MESSAGE`
 
 訂閱者用 `EventFilter` 在 kind、生物 id、graph id、channel 上過
-濾。網頁 dashboard 用這條流來驅動 live 面板；執行期提示詞訂閱器用它
+濾。網頁介面用這條流來驅動 live 面板；執行期提示詞訂閱器用它
 來在圖變化時刷新受影響生物的 system prompt（這樣特權節點的「圖感知」
 區塊永遠當前）。
 

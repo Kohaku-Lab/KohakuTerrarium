@@ -33,7 +33,7 @@ host 的兩個上游連接埠：
 
 - 升級 `Connection` + `Upgrade` 標頭（標準 WebSocket 流程）。
 - 關閉回應緩衝：Lab 訊框到達瞬間就要傳遞給 worker。
-- 不對 Lab 路徑設置請求逾時：連線合理地存活數日。
+- 不對 Lab 路徑設定請求逾時：連線合理地存活數日。
 
 ## 方案 1：nginx
 
@@ -141,7 +141,7 @@ location / {
 
 ## 方案 2：Cloudflare Tunnel
 
-Cloudflare Tunnel 讓你無需對外開放任何連接埠即可暴露服務。`cloudflared` 守護行程從 origin 撥號到 Cloudflare 邊緣,請求經由這條預建隧道送達。
+Cloudflare Tunnel 讓你無需對外開放任何連接埠即可暴露服務。`cloudflared` 守護程序從 origin 撥號到 Cloudflare 邊緣,請求經由這條預建隧道送達。
 
 ```bash
 # 1. 驗證

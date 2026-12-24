@@ -55,7 +55,7 @@ tags:
 - `state.creature_to_graph: dict[creature_id, graph_id]`：反向索
   引，回答「這隻生物在哪個圖？」。
 
-Mutation 是純函數：`add_creature`、`remove_creature`、
+Mutation 是純函式：`add_creature`、`remove_creature`、
 `add_channel`、`remove_channel`、`connect`、`disconnect`、
 `set_listen`、`set_send`。每個回傳一個 `TopologyDelta` 描述發生了什麼
 （`kind` ∈ {`nothing`, `merge`, `split`}，加 `old_graph_ids`、
@@ -102,12 +102,12 @@ callback 在每則訊息時才查所屬圖的 store。
 `EventCopy` 為每個 agent 回報每個複製事件的新 id
 （`event_ids.EventIdMap`），凡以 id 指向事件的欄位都用它轉換：壓縮範圍
 （`replaced_from_event_id` / `replaced_to_event_id`）、已摘要的結果、
-assistant 回合錨點、檢查點水位與 context cutoff，以及已存訊息的
+assistant 輪次錨點、檢查點水位與 context cutoff，以及已存訊息的
 metadata。接著 `record_copy.RecordCopy` 複製 store 在事件之外保存的
 內容：agent、外掛與執行狀態，檢查點與對話，頻道訊息，子代理執行，
-job，回合彙總與 artifact 檔案。每隻生物的資料以它當時所在的 store
+job，輪次彙總與 artifact 檔案。每隻生物的資料以它當時所在的 store
 為準，其他 store 裡的舊副本只補空缺。`handoff.hand_off_agent` 移動
-執行中的 agent：未結束的回合、壓縮、子代理執行與附加的 agent 都以新
+執行中的 agent：未結束的輪次、壓縮、子代理執行與附加的 agent 都以新
 id 在新 store 繼續。
 
 新種類的記錄不需要在這裡登記：`state` 的每個鍵、`lifecycle/tables.TABLE_NAMES`
@@ -133,7 +133,7 @@ store 自己的執行緒上複製：
 在第 3 步之前，來源始終是唯一權威。取消、失敗的複製與關閉引擎都讓圖保持原樣。
 第 2 步中途當機會留下來源與一個 `.copy.partial` 檔案；改名之後當機會留下來源與一份
 沒有 session 身分的完整副本。引擎開啟第一個 session 時，會清掉 session 目錄裡
-沒有任何行程持有寫入鎖的 `.copy.partial` 檔案。合併進保留圖自己的檔案時，會提早加入另一個 session
+沒有任何程序持有寫入鎖的 `.copy.partial` 檔案。合併進保留圖自己的檔案時，會提早加入另一個 session
 的資料；重複合併時會認出它們，不會再加一次。
 
 兩個圖的生物可能以同一個名稱記錄。合併 store 之前，除其中一隻外，其餘都改用
@@ -193,7 +193,7 @@ store 自己的執行緒上複製：
 
 ### 即時圖清單（`terrarium/graph/manifest.py`、`terrarium/resume/`）
 
-`meta["live_graph_manifest"]` 描述整張圖：每隻生物和打包好的 `AgentConfig`、工作目錄、權限與
+`meta["live_graph_manifest"]` 描述整張圖：每隻生物和打包好的 `AgentConfig`、工作資料夾、權限與
 建立者，頻道、listen / send 邊、輸出接線，以及血脈。套用 recipe 之後寫一次，之後圖每次變更都再寫。
 
 `resume_into_engine` 先讀它，照樣重建那張圖；接著由
@@ -219,7 +219,7 @@ store 自己的執行緒上複製：
 ## 它住在程式碼哪裡
 
 - `src/kohakuterrarium/terrarium/graph/topology.py`：`TopologyState`、
-  `GraphTopology`、`TopologyDelta`、純 mutation 函數、
+  `GraphTopology`、`TopologyDelta`、純 mutation 函式、
   `find_components`、`_normalize_components`、`_merge_graphs`。
 - `src/kohakuterrarium/terrarium/engine/engine.py`：`Terrarium` 編排。
   `add_creature`、`remove_creature`、`connect`、`disconnect`、
@@ -232,7 +232,7 @@ store 自己的執行緒上複製：
   `apply_split_bookkeeping`、頻道移除流程、environment 重新分配。
 - `src/kohakuterrarium/terrarium/session/coord.py`：`apply_merge`、
   `apply_split`、`merge_session_stores`、`split_session_store`、
-  meta 刷新輔助函數。
+  meta 刷新輔助函式。
 - `src/kohakuterrarium/terrarium/session/`：`precopy.topology_change`、
   `session_copy.SessionCopy`、`event_copy.EventCopy`、
   `record_copy.RecordCopy`。

@@ -39,7 +39,7 @@ tags:
 - **`modules/`**：協定與基底類別定義。像是 `BaseTool`、`BaseOutputModule`、`BaseTrigger` 等。不含實作，因此上層任何模組都能依賴它們。
 - **`core/`**：`Agent`、`Controller`、`Executor`、`Conversation`、`Environment`、`Session`、頻道、事件、registry。也就是 Creature runtime。`core/` 絕不能匯入 `terrarium/`、`studio/`、`builtins/`、`bootstrap/`、`serving/`、`cli/` 或 `api/`。這麼做會重新引入循環。
 - **`bootstrap/`**：從設定建立 `core/` 元件的工廠函式（LLM、工具、IO、子代理、觸發器）。會匯入 `core/` 與 `builtins/`。
-- **`builtins/`**：具體工具、子代理、輸入、輸出、TUI、使用者命令。內部 catalog（`tool_catalog`、`subagent_catalog`）是具有延遲載入器的葉模組。
+- **`builtins/`**：具體工具、子代理、輸入、輸出、TUI、使用者指令。內部 catalog（`tool_catalog`、`subagent_catalog`）是具有延遲載入器的葉模組。
 - **`terrarium/`**：生物 graph runtime。匯入 `core/`、`bootstrap/`、`builtins/`。但它們都不會反向匯入 `terrarium/`。
 - **`studio/`**：catalog、identity、active sessions、saved-session persistence、attach policy 與 editor 的管理 facade。依賴 `terrarium/` 以及更低層。
 - **`serving/`**：Web/desktop 的啟動 helper。管理用的程式碼放在 `studio/`。
@@ -103,7 +103,7 @@ python scripts/dep_graph.py --all
 - **SCCs**：應該永遠是空的。找到非平凡的 SCC 就表示執行期圖有循環；報告附上一條範例路徑與形成它的匯入敘述。
 - **Import hygiene**：`--lint-imports` 回報不允許的函式內匯入。選用與平台限定的匯入自動允許；刻意的例外列在 `scripts/dep_graph_allowlist.json`。
 
-`--plot` 把 `dep-graph.png` 寫到目前的工作目錄（群組層級，環狀排列），重構移動了許多邊時方便審查。
+`--plot` 把 `dep-graph.png` 寫到目前的工作資料夾（群組層級，環狀排列），重構移動了許多邊時方便審查。
 
 ### 什麼時候執行
 

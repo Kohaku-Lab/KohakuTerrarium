@@ -8,9 +8,9 @@ tags:
 
 # KohakuTerrarium 文件說明
 
-KohakuTerrarium 是一個用來建構真正代理的框架，而不只是 LLM 包裝器。
+KohakuTerrarium 是一個用來建構真正 agent 的框架，而不只是 LLM 包裝器。
 
-其中的一級抽象是 **生物**：一種可獨立運作的代理，擁有自己的控制器、工具、子代理、觸發器、提示詞與輸入/輸出。生物可以獨立執行、繼承自另一隻生物，或隨套件一同發布。**生態瓶** 是承載生物的執行引擎：一隻生物就是只有一個節點的圖，一隊生物是用頻道接起來的圖。只用一隻生物時，你不必直接操作引擎；要管理成員、接線與工作階段時再學它。所有內容都是 Python，你可以把其中任何部分嵌入自己的程式碼中。
+其中的一級抽象是 **生物**：一種可獨立運作的 agent，擁有自己的控制器、工具、子代理、觸發器、提示詞與輸入/輸出。生物可以獨立執行、繼承自另一隻生物，或隨套件一同發布。**生態瓶** 是承載生物的執行引擎：一隻生物就是只有一個節點的圖，一隊生物是用頻道接起來的圖。只用一隻生物時，你不必直接操作引擎；要管理成員、接線與工作階段時再學它。所有內容都是 Python，你可以把其中任何部分嵌入自己的程式碼中。
 
 這份文件分為四個層次：tutorials（教學式）、guides（任務導向）、concepts（心智模型）與 reference（完整查詢）。請依照你目前所在階段選擇適合的內容。
 
@@ -19,7 +19,7 @@ KohakuTerrarium 是一個用來建構真正代理的框架，而不只是 LLM �
 | 你現在是... | 從這裡開始 |
 |---|---|
 | **正在評估這個專案** | [Getting Started](guides/getting-started.md) · [What is an agent](concepts/foundations/what-is-an-agent.md) · [`kt-biome`](https://github.com/Kohaku-Lab/kt-biome) |
-| **正在操作 CLI / 儀表板** | [Getting Started](guides/getting-started.md) · [Serving](guides/serving.md) · [CLI Reference](reference/cli.md) |
+| **正在操作 CLI / 網頁介面** | [Getting Started](guides/getting-started.md) · [Serving](guides/serving.md) · [CLI Reference](reference/cli.md) |
 | **正在建立生物** | [生物](guides/creatures.md) · [Configuration](guides/configuration.md) · [Custom Modules](guides/custom-modules.md) |
 | **正在嵌入到 Python** | [Programmatic Usage](guides/programmatic-usage.md) · [Composition](guides/composition.md) · [Python API](reference/python.md) |
 | **正在為框架本身做出貢獻** | [Development](dev/README.md) · [Framework Internals](dev/internals.md) · [Testing](dev/testing.md) |
@@ -48,7 +48,7 @@ KohakuTerrarium 是一個用來建構真正代理的框架，而不只是 LLM �
 - [快速開始](guides/getting-started.md)：安裝框架、安裝 kt-biome、跑起一個 agent。
 - [模型與金鑰](guides/models-and-keys.md)：連接供應商、存放金鑰或登入、選擇模型。
 - [改東西前先詢問](guides/asking-before-changes.md)：生物在執行指令或改檔案之前要不要先問你。
-- [應用程式的設定](guides/settings.md)：主題、語言、通知、記錄檔、資料夾，以及哪些東西對外開放。
+- [應用程式的設定](guides/settings.md)：主題、語言、通知、日誌、資料夾，以及哪些東西對外開放。
 - [備份與搬家](guides/back-up-and-move.md)：複製 KT、換新電腦，以及換了位置的資料夾。
 - [費用](guides/cost.md)：一個工作階段花了多少，以及怎麼少花一點。
 - [終端機介面](guides/ktui.md)：ktui 的頁面、按鍵與指令。
@@ -73,8 +73,8 @@ KohakuTerrarium 是一個用來建構真正代理的框架，而不只是 LLM �
 **從其他裝置與在伺服器上**
 
 - [在外面使用](guides/use-from-outside.md)：用手機使用你的 KT，以 QR code 配對。
-- [Serving](guides/serving.md)：`kt serve` 提供的 HTTP API + WebSocket + 網頁 dashboard、`kt app` 提供桌面版。
-- [認證](guides/authentication.md)：主機權杖、管理權杖與使用者帳戶。
+- [Serving](guides/serving.md)：`kt serve` 提供的 HTTP API + WebSocket + 網頁介面、`kt app` 提供桌面版。
+- [認證](guides/authentication.md)：主機權杖、管理權杖與使用者帳號。
 - [Laboratory](guides/laboratory.md)：多節點部署：`kt serve start --mode lab-host` + `kt lab-client`、每個 worker 的憑證、多節點生態瓶、cluster resume。
 - [Docker 部署](guides/deployment-docker.md)：三種 compose 模式（AIO、host + worker、分散式），均使用 GHCR 官方映像。
 - [systemd 部署](guides/deployment-systemd.md)：透過 `kt service install` 安裝為強化後的 systemd 服務。
@@ -88,7 +88,7 @@ KohakuTerrarium 是一個用來建構真正代理的框架，而不只是 LLM �
 - [自訂模組](guides/custom-modules.md)：自訂輸入、觸發器、工具、輸出、子代理的寫法與註冊。
 - [外掛](guides/plugins.md)：lifecycle hook 與 prompt 貢獻的用法、組合、時機。
 - [子代理](guides/sub-agents.md)：內建與內聯專家、執行期預算外掛和自動壓縮。
-- [MCP](guides/mcp.md)：連接 Model Context Protocol 伺服器，把它們的工具暴露給生物。
+- [MCP](guides/mcp.md)：連接 Model Context Protocol 伺服器，把它們的工具提供給生物。
 - [套件](guides/packages.md)：透過 `kt install` 安裝、`kohaku.yaml` manifest、`@pkg/` 參照、發佈自己的套件。
 - [UI 擴充](guides/ui-extensions.md)：在網頁介面加入自己的分頁、面板與渲染器。
 
@@ -108,7 +108,7 @@ KohakuTerrarium 是一個用來建構真正代理的框架，而不只是 LLM �
 - [Foundations](concepts/foundations/README.md)
 - [Modules](concepts/modules/README.md)：controller、input、trigger、tool、sub-agent、output、channel、plugin、memory、session。
 - [Multi-agent](concepts/multi-agent/README.md)：生態瓶、特權節點、動態圖、channel topology。
-- [Python-native](concepts/python-native/README.md)：將代理視為 Python 值，以及組合代數。
+- [Python-native](concepts/python-native/README.md)：將 agent 視為 Python 值，以及組合代數。
 - [Patterns](concepts/patterns.md)：agent-inside-plugin、agent-inside-tool 與相關用法。
 - [Boundaries](concepts/boundaries.md)：何時該忽略這層抽象、何時這個框架不適合。
 - [Implementation notes](concepts/impl-notes/README.md)：串流解析、提示詞聚合與其他內部細節。

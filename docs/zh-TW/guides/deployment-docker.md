@@ -80,7 +80,7 @@ docker compose -f examples/deployment/compose-all.yml logs -f kt
 
 ## 模式 2：host + N 個同機 worker
 
-適用於你希望 worker 行程相互隔離（per-worker LLM 憑證 / per-worker 計算），但又不需要跨機器部署的情形。使用 Docker secret 讓共享 token 永遠不出現在 `docker inspect` 中。
+適用於你希望 worker 程序相互隔離（per-worker LLM 憑證 / per-worker 計算），但又不需要跨機器部署的情形。使用 Docker secret 讓共享 token 永遠不出現在 `docker inspect` 中。
 
 ```yaml
 # examples/deployment/compose-host-clients.yml（節錄）
@@ -203,7 +203,7 @@ volumes:
 - Kubernetes liveness / readiness 探針。
 - 反向代理上游健康檢查（滾動重啟時 nginx 會自動撤流）。
 
-`/healthz` 表示「行程存活」。`/readyz` 表示「Lab 傳輸已綁定並接受 worker」，以此作為負載平衡輪轉的依據。
+`/healthz` 表示「程序存活」。`/readyz` 表示「Lab 傳輸已綁定並接受 worker」，以此作為負載平衡輪轉的依據。
 
 ## 持久化狀態
 
@@ -291,7 +291,7 @@ AIO 映像檔內建的 worker 會等到有管理員之後再連線，並歸該�
 
 ## 另請參閱
 
-- [身份驗證](authentication.md)：四層認證模型 + ``kt admin`` 營運者命令。
+- [身份驗證](authentication.md)：四層認證模型 + ``kt admin`` 營運者指令。
 - [systemd 部署](deployment-systemd.md)：等價的非容器化方案。
 - [反向代理部署](deployment-reverse-proxy.md)：分散式模式的 TLS 終止。
 - [Laboratory](laboratory.md)：lab-host / lab-client 概念詳解。

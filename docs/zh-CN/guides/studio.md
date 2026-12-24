@@ -10,7 +10,7 @@ tags:
 
 # Studio 指南
 
-写给把 KohakuTerrarium 嵌进 Python 服务、自动化脚本或自定义仪表盘的
+写给把 KohakuTerrarium 嵌进 Python 服务、自动化脚本或自定义网页界面的
 读者。
 
 `Studio` 是 `Terrarium` 运行时引擎之上的管理门面。它包住一个引擎，

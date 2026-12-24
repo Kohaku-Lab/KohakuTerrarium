@@ -1,6 +1,6 @@
 ---
 title: Laboratory 层
-summary: KohakuTerrarium 如何跨越多台机器：基于 WebSocket 的传输、自定义 packet 系统，以及让 Studio 与 Terrarium 把远端节点当作本地节点对待的透明化技巧。
+summary: KohakuTerrarium 如何跨越多台机器：基于 WebSocket 的传输、自定义 packet 系统，以及让 Studio 与 Terrarium 把远程节点当作本地节点对待的透明化技巧。
 tags:
   - concepts
   - laboratory
@@ -11,7 +11,7 @@ tags:
 
 **Laboratory**（在代码库中是 `kohakuterrarium.laboratory`，非
 正式名称为 "Lab"）是一个网络层，让一台 KohakuTerrarium 主机能够
-协调跑在远端机器上的生物。它位于管理层（Studio）与运行时引擎
+协调跑在远程机器上的生物。它位于管理层（Studio）与运行时引擎
 （Terrarium）之间，它的全部工作就是让框架的其他部分 *察觉不到*
 网络的存在。
 
@@ -95,9 +95,9 @@ Studio 仍然只调用一个 `TerrariumService` Protocol。在 Protocol
 接受连接。
 
 `laboratory/node/host.py:HostNode` 持有属于一个主机的一切：引擎、service、
-已连接的工作节点，以及它们会话的副本。没有账户的服务器只有一个。启用
-[用户账户](../guides/authentication.md#第-4-层用户账户)时每个账户有自己的，
-彼此不共享任何东西。设置 → **机器** 的开关和 `--mode lab-host` 为所有账户的工作节点打开同一个地址；
+已连接的工作节点，以及它们会话的副本。没有账号的服务器只有一个。启用
+[用户账号](../guides/authentication.md#第-4-层用户账户)时每个账号有自己的，
+彼此不共享任何东西。设置 → **机器** 的开关和 `--mode lab-host` 为所有账号的工作节点打开同一个地址；
 工作节点出示的 token 决定它加入哪一个主机。
 
 ## 为什么用 WebSocket
@@ -105,11 +105,11 @@ Studio 仍然只调用一个 `TerrariumService` Protocol。在 Protocol
 Lab 的传输是普通的 WebSocket（生产环境中使用 `wss://`），不是
 gRPC、不是裸 TCP，也不是 QUIC。三个原因：
 
-1. **能原样穿越 Cloudflare / nginx / 企业代理。** 整个协议跑
+1. **能原样穿越 Cloudflare / nginx / 企业 Agent。** 整个协议跑
    在单条 TCP/443 上即可，不需要额外的防火墙规则、也不需要单
    独的信令通道。
 2. **浏览器原生支持。** Studio 的 web UI 与工作节点客户端使用
-   同一份 wire 格式与同一份 envelope codec，因此浏览器 dashboard
+   同一份 wire 格式与同一份 envelope codec，因此浏览器网页界面
    未来某个版本本身就可以充当 Lab 客户端，无需重新实现任何
    东西。
 3. **天然双向、消息成帧。** L2 envelope 与一个 WebSocket binary
@@ -191,7 +191,7 @@ traceback 留在出错节点的日志里；对方节点没有连接或中途离�
 
 ## 透明化目标 1：Studio 只看到一套系统
 
-Studio 永远不知道某只生物是跑在进程内、还是远端机器上。
+Studio 永远不知道某只生物是跑在进程内、还是远程机器上。
 `TerrariumService` Protocol（`src/kohakuterrarium/terrarium/service/service.py`）
 有 `add_creature`、`list_creatures`、`chat`、`connect` 这些方法。
 有三个实现：
@@ -233,7 +233,7 @@ Studio 永远不知道某只生物是跑在进程内、还是远端机器上。
 
 跨节点 connect 之后，两个工作节点的图就组成了一个 *集群*：
 一个跨机器分布的逻辑多生物图。主机的
-`MultiNodeTerrariumService` 用集群集合对列表进行折叠（fold）
+`MultiNodeTerrariumService` 用集群集合对列表进行收起（fold）
 （`list_creatures` 显示并集；`list_channels` 按名称去重），所
 以前端看到的是一个连通分量，即使每个工作节点都保留着自己的引
 擎图。
@@ -520,7 +520,7 @@ login**，会在 *那个工作节点上* 跑 OAuth 流程，所以浏览器在
 
 有些运行时配置是按 **执行节点** 的，而不是按集群。
 [Drive 运行时](./multi-agent/drive.md)是当前的例子，它遵循和 identity
-相同的「在运行它的节点上解析」规则。
+相同的“在运行它的节点上解析”规则。
 
 每个 worker 在它自己的 `KT_CONFIG_DIR` 下拥有自己的 `drive-settings.yaml`。
 一个 worker 在启动时从*它本地的* Studio 设置解析器构建它的 `Terrarium`；
@@ -572,8 +572,8 @@ host 从不直接编辑 worker 的文件，也从不假装 host 安装的注册�
 
 ## 集群范围的折叠
 
-用户在 dashboard 里打开一个 session，看到的是 **一个** 聊天和
-**一份** 生物列表，即使该集群横跨三个工作节点。折叠发生在两
+用户在网页界面里打开一个 session，看到的是 **一个** 聊天和
+**一份** 生物列表，即使该集群横跨三个工作节点。收起发生在两
 个地方：
 
 - **列表**（`studio.sessions.cluster_fold`）。已保存 session
@@ -596,7 +596,7 @@ host 从不直接编辑 worker 的文件，也从不假装 host 安装的注册�
 | **`TerrariumService`** | Studio 调用的 Protocol。三个实现：`Local`、`Remote`、`MultiNode`。 |
 | **Cluster / 集群** | 一组跨节点连接的图。由 `MultiNodeTerrariumService._cluster_links` 跟踪。从用户视角看就是一个逻辑 session。 |
 | **Mirror / 镜像** | 主机侧的工作节点 session 文件副本，由 `SessionEventTee` → `SessionMirrorWriter` 填充。所有读 API 的来源。 |
-| **Cluster fold / 集群折叠** | 对 `_cluster_links` 做并查集，把每个成员 sid 映射到集群的主 sid；在前端列出或寻址一个集群的所有地方都会用到。 |
+| **Cluster fold / 集群收起** | 对 `_cluster_links` 做并查集，把每个成员 sid 映射到集群的主 sid；在前端列出或寻址一个集群的所有地方都会用到。 |
 
 ## 延伸阅读
 

@@ -9,9 +9,9 @@ tags:
 
 # 历史搜索
 
-给想要搜索过去会话事件的读者：无论是从 CLI、从 Python，还是让 agent 在执行时自己查。
+给想要搜索过去会话事件的读者：无论是从 CLI、从 Python，还是让 Agent 在执行时自己查。
 
-会话的事件日志，同时也是一个小型的本地知识库。替它建立搜索索引后，你会得到 FTS 关键字搜索（免费、快速）、语意搜索（需要 embedder），以及融合关键字和语义排名的混合搜索。Agent 可以通过内置的 `search_history` 工具查询当前会话的历史。
+会话的事件日志，同时也是一个小型的本地知识库。替它建立搜索索引后，你会得到 FTS 关键字搜索（免费、快速）、语义搜索（需要 embedder），以及融合关键字和语义排名的混合搜索。Agent 可以通过内置的 `search_history` 工具查询当前会话的历史。
 
 概念先读：[历史与压缩](../concepts/modules/history-and-compaction.md)、[会话](sessions.md)。
 
@@ -33,13 +33,13 @@ View，未指定时使用主干默认选择。内容准入不依赖 Processing �
 Output 共同使用已有的索引长度预算。Round/Block 保留为兼容性分组标签，
 Source Anchor 用于定位确切物理事件。
 
-搜索会回传 `SearchResult` 记录，包含：
+搜索会返回 `SearchResult` 记录，包含：
 
 - `content`：命中的文字
 - `agent`：由哪只生物产生
 - `block_type`：`user` / `text` / `tool_call` / `tool_result` / `trigger` / `channel` / `subagent`
 - `round_num`, `block_num`：兼容性分组标签，不是精确事件定位符
-- `score`：命中品质
+- `score`：命中质量
 - `ts`：时间戳记
 
 ## Embedding 供应商
@@ -48,9 +48,9 @@ Source Anchor 用于定位确切物理事件。
 
 | Provider | 需要什么 | 说明 |
 |---|---|---|
-| `model2vec` | 不需要 torch、纯 NumPy | 极快，安装最精简。对接近关键字的检索品质不错，但长文本语意搜索较弱。 |
-| `sentence-transformer` | `torch` | 较慢，但语意品质强很多。也适合 GPU。 |
-| `api` | 网路 + API key | 兼容 OpenAI 的远端 embedder。品质最好，但按次计费。 |
+| `model2vec` | 不需要 torch、纯 NumPy | 极快，安装最精简。对接近关键字的检索质量不错，但长文本语义搜索较弱。 |
+| `sentence-transformer` | `torch` | 较慢，但语义质量强很多。也适合 GPU。 |
+| `api` | 网路 + API key | 兼容 OpenAI 的远程 embedder。质量最好，但按次计费。 |
 | `auto`（默认） | （无） | `model2vec`，它随 KT 一起安装；没有它就用 `sentence-transformer`，两者都没有就只用关键字。不会用到付费服务。 |
 
 预设模型名称。每个名称属于一个 provider，provider 没有的名称会出错：
@@ -96,7 +96,7 @@ kt history rebuild SESSION --vectors rebuild --provider sentence-transformer --m
 
 若存在旧向量，必须通过参数或交互提示明确选择：重新计算 Embedding
 （可能下载模型或产生 API 费用），或者舍弃旧向量，直到重新建立向量索引
-前禁用语义检索。没有向量时默认仅重建 FTS，并保留 Embedding 设置。
+前停用语义检索。没有向量时默认仅重建 FTS，并保留 Embedding 设置。
 
 重建恢复物理事件定位信息，以及旧投影规则遗漏的内容。它沿用当前选中
 分支，因此旧全分支索引的检索范围可能缩小。不会修改原始事件、ancestry
@@ -135,7 +135,7 @@ kt search "fix the login" "auth bug" --type tool_result --tool bash
 
 ## 从 agent 搜索
 
-内置的 `search_history` 工具，把同一套搜索引擎暴露给 controller：
+内置的 `search_history` 工具，把同一套搜索引擎提供给 controller：
 
 ```yaml
 # creatures/my-agent/config.yaml

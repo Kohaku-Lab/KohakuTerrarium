@@ -18,7 +18,7 @@ tags:
 - [快速開始](getting-started.md)：安裝框架、安裝 kt-biome、跑起一個 agent。
 - [模型與金鑰](models-and-keys.md)：連接供應商、存放金鑰或登入、選擇模型。
 - [改東西前先詢問](asking-before-changes.md)：生物在執行指令或改檔案之前要不要先問你。
-- [應用程式的設定](settings.md)：主題、語言、通知、記錄檔、資料夾，以及哪些東西對外開放。
+- [應用程式的設定](settings.md)：主題、語言、通知、日誌、資料夾，以及哪些東西對外開放。
 - [備份與搬家](back-up-and-move.md)：複製 KT、換新電腦，以及換了位置的資料夾。
 - [費用](cost.md)：一個工作階段花了多少，以及怎麼少花一點。
 - [終端機指令](terminal-commands.md)：一行指令安裝、`kt-ui` 與它的啟動畫面、關掉終端機後仍繼續的工作階段。
@@ -49,7 +49,7 @@ tags:
 - [外部生物](external-creatures.md)：把外部 agent harness 當作生物執行；介面、host 服務、後端綁定。
 - [共生者](symbionts.md)：用 `kt-link` 邀請 Claude Code、Codex 或其他 KT 外面的 agent 進入工作階段，或讓它管理整個 KT。
 - [自訂模組](custom-modules.md)：自訂輸入、觸發器、工具、輸出、子代理的寫法與註冊。
-- [MCP](mcp.md)：連接 Model Context Protocol 伺服器，把它們的工具暴露給生物。
+- [MCP](mcp.md)：連接 Model Context Protocol 伺服器，把它們的工具提供給生物。
 - [MCP 伺服器](mcp-server.md)：向外部 MCP 用戶端提供 KT 工具與本機任務委派。
 - [瀏覽器](browser.md)：`browser` 外掛：真正的 Chromium、六個工具、網路政策、sandbox 與 permgate。
 - [電腦操作](computer-use.md)：讓生物操作畫面：Docker、WSL 裡或 Linux 上你的螢幕旁邊的自己的螢幕、背景中的 Windows 程式，或 Android 手機。
@@ -62,9 +62,9 @@ tags:
 - [聊天小工具](chat-widgets.md)：行內 UI、生物怎麼使用 `canvas`，以及套件的小工具渲染器。
 - [UI 擴充](ui-extensions.md)：在網頁介面加入自己的分頁、面板與渲染器。
 - [套件](packages.md)：透過 `kt install` 安裝、`kohaku.yaml` manifest、`@pkg/` 參照、發佈自己的套件。
-- [Serving](serving.md)：`kt serve` 提供的 HTTP API + WebSocket + 網頁 dashboard、`kt app` 提供桌面版。
+- [Serving](serving.md)：`kt serve` 提供的 HTTP API + WebSocket + 網頁介面、`kt app` 提供桌面版。
 - [在外面使用](use-from-outside.md)：用手機使用你的 KT，以 QR code 配對。
-- [認證](authentication.md)：主機權杖、管理權杖與使用者帳戶。
+- [認證](authentication.md)：主機權杖、管理權杖與使用者帳號。
 - [Laboratory](laboratory.md)：多節點部署：`kt serve start --mode lab-host` + `kt lab-client`、每個 worker 的憑證、多節點生態瓶、cluster resume。
 - [Docker 部署](deployment-docker.md)：三種 compose 模式（AIO、host + worker、分散式），均使用 GHCR 官方映像。
 - [systemd 部署](deployment-systemd.md)：透過 `kt service install` 安裝為強化後的 systemd 服務。
@@ -75,7 +75,7 @@ tags:
 - [應用更新](app-update.md)：桌面應用程式與一行安裝怎麼更新自己。
 - [前端版面](frontend-layout.md)：網頁介面裡一個工作階段的各個頁面。
 - [同時看兩個對話](multi-chat.md)：在第一個對話旁邊打開第二個。
-- [拆分標籤頁](split-tabs.md)：並排多個分頁。
+- [拆分分頁](split-tabs.md)：並排多個分頁。
 - [網頁聊天的 slash 指令](web-chat-slash-commands.md)
 - [CLI 與 UI 對照](cli-and-ui-equivalents.md)：每個 `kt` 指令在網頁介面的位置。
 - [Rich CLI](cli-multi-creature.md)：較早的行內前端。

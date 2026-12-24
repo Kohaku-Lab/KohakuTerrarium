@@ -9,7 +9,7 @@ tags:
 
 # 第一個自訂工具
 
-**問題：** 你的代理需要某種內建工具沒有提供的能力。你想替它加入一個可供 LLM 呼叫的新函式。
+**問題：** 你的 agent 需要某種內建工具沒有提供的能力。你想替它加入一個可供 LLM 呼叫的新函式。
 
 **完成狀態：** 你會有一個 `BaseTool` 子類別，放在你的生物資料夾中，透過 `config.yaml` 接線，在執行時載入，並在收到請求時由 LLM 呼叫。
 
@@ -96,7 +96,7 @@ class WordCountTool(BaseTool):
 - 繼承 `BaseTool`。實作 `tool_name`、`description` 與 `_execute`。`BaseTool` 上公開的 `execute` 包裝器已經處理好 try/except，發生例外時會回傳 `ToolResult(error=...)`。
 - `parameters` 是與 JSON Schema 相容的 dict。controller 會用它來建立讓 LLM 看見的工具 schema。
 - `_execute` 是 async。請回傳 `ToolResult`。`output` 可以是字串，也可以是 `ContentPart` 清單，用於多模態結果。
-- 如果你的工具需要工作目錄 / 工作階段 / 記憶，請在類別上設定 `needs_context = True`，並在 `_execute` 中接受 `context` 關鍵字參數。完整的 `ToolContext` 介面請參考[工具概念](../concepts/modules/tool.md)。
+- 如果你的工具需要工作資料夾 / 工作階段 / 記憶，請在類別上設定 `needs_context = True`，並在 `_execute` 中接受 `context` 關鍵字參數。完整的 `ToolContext` 介面請參考[工具概念](../concepts/modules/tool.md)。
 
 ## 步驟 3：把它接進生物設定
 
@@ -119,7 +119,7 @@ tools:
 各欄位的作用：
 
 - `type: custom`：從本機 Python 檔案載入（而不是 `builtin` 或 `package`）。
-- `module`：`.py` 檔案的路徑，會以代理資料夾（`creatures/tutorial-creature/`）為相對基準解析。
+- `module`：`.py` 檔案的路徑，會以 agent 資料夾（`creatures/tutorial-creature/`）為相對基準解析。
 - `class`：該模組中的類別名稱。
 
 由於 `tools:` 會延伸繼承而來的清單，因此你會保留完整的 `general` 工具集，並在其上額外加入 `wordcount`。
@@ -154,8 +154,8 @@ controller 應該會以 `text="hello world foo bar"` 呼叫 `wordcount`，並顯
 | 模式 | 何時使用 | 內建範例 |
 |---|---|---|
 | `DIRECT` | 快速、純粹，且能在本輪內完成。結果會在下一次 LLM 呼叫前被等待完成。 | `wordcount`、`read`、`grep` |
-| `BACKGROUND` | 執行時間較長（數秒以上）。會回傳工作控制代碼；結果稍後會以事件形式抵達。LLM 可以繼續工作。 | `bash`（長命令）、sub-agents |
-| `STATEFUL` | 多輪互動。工具會 yield；代理回應；工具再 yield。 | 有狀態精靈、REPL |
+| `BACKGROUND` | 執行時間較長（數秒以上）。會回傳工作控制代碼；結果稍後會以事件形式抵達。LLM 可以繼續工作。 | `bash`（長指令）、sub-agents |
+| `STATEFUL` | 多輪互動。工具會 yield；agent 回應；工具再 yield。 | 有狀態精靈、REPL |
 
 預設是 `DIRECT`，所以範例也可以不寫 `execution_mode`。要跑好幾分鐘的工具請寫 `BACKGROUND`。KT 2.x 的預設是 `BACKGROUND`：還要支援它的套件，請在每個工具裡寫明模式。
 
@@ -206,6 +206,6 @@ asyncio.run(test_wordcount())
 
 ## 接下來讀什麼
 
-- [工具概念](../concepts/modules/tool.md)：工具*可以*是什麼（訊息匯流排、狀態控制代碼、代理包裝器等）。
+- [工具概念](../concepts/modules/tool.md)：工具*可以*是什麼（訊息匯流排、狀態控制代碼、agent 包裝器等）。
 - [自訂模組指南](../guides/custom-modules.md)：一起看工具、sub-agents、triggers 與 outputs。
 - [第一個外掛](first-plugin.md)：當你要的行為發生在模組之間的接縫，而不是單一模組內部時。

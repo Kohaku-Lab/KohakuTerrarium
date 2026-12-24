@@ -68,7 +68,7 @@ factory(config, engine=None, pwd=None, llm=None, io="none")       # -> AgentFact
   自己架一個私有引擎，並隨 runnable 一起收掉；傳共用引擎可以
   把啟動成本攤平到多個 compose agent 上 (此時關閉 runnable
   只會移除它的生物，不會動到你的引擎)。
-- `pwd`：生物的工作目錄 (不動全域 chdir)。
+- `pwd`：生物的工作資料夾 (不動全域 chdir)。
 - `llm`：profile 名稱、`LLMProfile` 或 provider 實例，文法同
   `Agent.build` / `Terrarium.add_creature`。
 - `io`：`"none"` (預設) 不啟動設定裡的輸入，`"headless"` 連輸出也靜音，
@@ -310,7 +310,7 @@ pipeline = (
 
 選生態瓶，當：
 
-- 生物需要*持續*運行，按自己的節奏對訊息做出反應。
+- 生物需要*持續*執行，按自己的節奏對訊息做出反應。
 - 你需要熱插拔生物或外部可觀測性。
 - 多隻生物共享工作空間 （記憶、頻道），需要 `Environment` 隔離。
 
@@ -320,7 +320,7 @@ pipeline = (
 - Pipeline 是短命的 (請求範圍，不是長駐)。
 - 你想要原生的 Python 控制流 (`for`、`if`、`try`、`gather`)。
 
-兩者可以混搭：`step()` 用的是運行中生態瓶裡的生物；給 `agent()` /
+兩者可以混搭：`step()` 用的是執行中生態瓶裡的生物；給 `agent()` /
 `factory()` 傳 `engine=`，它們的生物就會加進同一個引擎。
 
 ## 疑難排解

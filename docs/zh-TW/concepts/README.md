@@ -50,7 +50,7 @@ tags:
 
 ### 嵌入或做介面的人
 
-你想在自己的 Python 行程、服務或介面裡托管 KohakuTerrarium。
+你想在自己的 Python 程序、服務或介面裡托管 KohakuTerrarium。
 
 1. [生態瓶](multi-agent/terrarium.md)：執行期引擎與圖模型。
 2. [Studio](studio.md)：引擎之上的管理層。

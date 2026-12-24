@@ -1,6 +1,6 @@
 ---
 title: MCP
-summary: 連接 Model Context Protocol 伺服器（stdio / SSE / streamable HTTP），並把它們的工具暴露給你的生物。
+summary: 連接 Model Context Protocol 伺服器（stdio / SSE / streamable HTTP），並把它們的工具提供給你的生物。
 tags:
   - guides
   - mcp
@@ -13,7 +13,7 @@ tags:
 
 給想把 MCP（Model Context Protocol）伺服器接到生物上的讀者。
 
-MCP 是一種 client-server 協定，可透過 stdio 或 HTTP 暴露工具（以及其他原語）。KohakuTerrarium 是 client：你在設定裡註冊伺服器後，框架會啟動子程序或開啟 HTTP 連線，接著把該伺服器的工具，透過一組精簡的 meta-tool 暴露給 agent 呼叫。
+MCP 是一種 client-server 協定，可透過 stdio 或 HTTP 暴露工具（以及其他原語）。KohakuTerrarium 是 client：你在設定裡註冊伺服器後，框架會啟動子程序或開啟 HTTP 連線，接著把該伺服器的工具，透過一組精簡的 meta-tool 提供給 agent 呼叫。
 
 概念先讀：[tool](../concepts/modules/tool.md)，MCP 工具本質上「就只是工具」，只是以動態方式暴露。
 
@@ -186,7 +186,7 @@ disable_provider_tools: [mcp_read_resource]
 kt mcp list --agent path/to/creature
 ```
 
-會印出名稱、傳輸方式、命令、URL、參數、環境變數鍵名。
+會印出名稱、傳輸方式、指令、URL、參數、環境變數鍵名。
 
 ## 程式化使用
 
@@ -241,9 +241,9 @@ URL（不含查詢字串和憑證）以及原因。**測試連線**按鈕、`mcp
 | `TLS handshake with <url> failed: <reason>` | 憑證或 TLS 問題。 |
 | `timed out after Ns; last HTTP response was ...` | 伺服器有回應，但沒有完成 MCP 握手。 |
 | `command not found: <command>` | stdio 伺服器的 `command` 不在 `PATH` 裡。 |
-| `the server process exited before the handshake finished` | stdio 伺服器啟動時崩潰。在 shell 裡執行它的命令查看錯誤。 |
+| `the server process exited before the handshake finished` | stdio 伺服器啟動時崩潰。在 shell 裡執行它的指令查看錯誤。 |
 
-- **伺服器連不上（stdio）。** 先用 `kt config mcp list` 看解析後的命令。再把它直接拿去 shell 試跑（例如 `mcp-server-sqlite /path/to/db`），確認伺服器有正常印出 handshake。
+- **伺服器連不上（stdio）。** 先用 `kt config mcp list` 看解析後的指令。再把它直接拿去 shell 試跑（例如 `mcp-server-sqlite /path/to/db`），確認伺服器有正常印出 handshake。
 - **伺服器連不上（http / sse）。** 確認 URL 支援 SSE。有些伺服器同時提供 `/sse` 與 `/ws`；KohakuTerrarium 的 `http` / `sse` transport 需要 SSE 端點。
 - **伺服器連不上（streamable_http）。** 確認 URL 指向伺服器的 streamable HTTP 端點（例如 FastMCP 的 `streamable_http_app()` 路由），而不是舊式 SSE 路徑。
 - **找不到工具。** Meta-tool 清單是在連線當下計算的。如果伺服器在執行中熱新增了工具，請重新連線（`mcp_disconnect` + `mcp_connect`）。

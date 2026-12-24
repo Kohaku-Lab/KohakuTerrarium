@@ -22,8 +22,8 @@ tags:
 你想知道这个框架是什么、适不适合你。
 
 1. [为什么是 KohakuTerrarium](foundations/why-kohakuterrarium.md)
-2. [什么是 agent](foundations/what-is-an-agent.md)
-3. [组合一个 agent](foundations/composing-an-agent.md)
+2. [什么是 Agent](foundations/what-is-an-agent.md)
+3. [组合一个 Agent](foundations/composing-an-agent.md)
 4. [边界](boundaries.md)
 
 ### 建造的人（1 小时）
@@ -34,7 +34,7 @@ tags:
 2. [模块总览](modules/README.md)，再视需要读各模块的文档
 3. [Agent 作为 Python 对象](python-native/agent-as-python-object.md)
 4. [模式](patterns.md)
-5. [组合代数](python-native/composition-algebra.md)（想用程序把 agent 串起来时）
+5. [组合代数](python-native/composition-algebra.md)（想用程序把 Agent 串起来时）
 
 ### 使用多只生物的人
 
@@ -96,7 +96,7 @@ concepts/
 ## 概念文档尽量做到的事
 
 - **推导，而不是列清单。** 每个模块都有它存在的理由。
-- **没有哪个模块是必要的。** 每份文档最后都有「不要被它框住」。
+- **没有哪个模块是必要的。** 每份文档最后都有“不要被它框住”。
 - **对粗糙的地方诚实。** 框架还在实验的地方，文档会说明并连到 [ROADMAP](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/ROADMAP.md)。
 - **教学，而不是编目。** 目录见[参考](../reference/README.md)。
 

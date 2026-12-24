@@ -55,7 +55,7 @@ kt.__version__    # the version of KT
 
 - `KTError`：所有 KohakuTerrarium 错误的基类。
 - 设置：
-  - `ConfigError(KTError, ValueError)`：agent / 生态瓶设置内容无效。
+  - `ConfigError(KTError, ValueError)`：Agent / 生态瓶设置内容无效。
   - `ConfigNotFoundError(ConfigError, FileNotFoundError)`：设置路径或 `@pkg` 引用找不到。
   - `ClosedPathError(ConfigError, PermissionError)`：设置或它指到的文件位于不对生物开放的文件夹。
 - 包：
@@ -83,8 +83,8 @@ kt.__version__    # the version of KT
   - `TurnTimeoutError(TurnError, TimeoutError)`：轮次超出 `timeout=` 预算并被取消。
   - `FlowStoppedError(TurnError)`：有人停下了[流水线](#compose)其中一步的生物，整条流水线也跟着停。
   - `NotDoneError(TurnError)`：`.until()` 跑满了轮数；`last` 是最后一次的输出。
-  - `AgentNotRunningError(KTError, RuntimeError)`：操作需要已启动的 agent。
-  - `WrongLoopError(KTError, RuntimeError)`：从 agent 所在的 event loop 以外的 loop 请求一轮。
+  - `AgentNotRunningError(KTError, RuntimeError)`：操作需要已启动的 Agent。
+  - `WrongLoopError(KTError, RuntimeError)`：从 Agent 所在的 event loop 以外的 loop 请求一轮。
   - `ShutdownIncompleteError(KTError, TimeoutError)`：`stop` 在所有 task 结束之前就返回；`report` 是 `ShutdownReport`。
   - `ConversationSealedError(KTError, RuntimeError)`：这样停止之后还有东西要写进对话。
   - `HistoryMutationConflictError(ConflictError)`：现在不能编辑、重新生成或切换分支，例如轮次正在进行；带有 `code` 与 `data`。
@@ -130,7 +130,7 @@ except kt.errors.KTError as e:
 ## Agent
 
 模块：`kohakuterrarium.core.agent` (re-export 为
-`kohakuterrarium.Agent`)。单 agent 运行时：LLM 控制器、
+`kohakuterrarium.Agent`)。单 Agent 运行时：LLM 控制器、
 工具、触发器、子代理、I/O。
 
 构建：
@@ -152,7 +152,7 @@ except kt.errors.KTError as e:
     实例 (`kt.tool` adapter、`BasePlugin` 对象、`SubAgentConfig`)。
   - `outputs`：额外的具名输出 `{name: OutputModule}`；
     `user_commands`：额外的 slash 命令 `{name: UserCommand}`。
-  - 返回已设置好、但**尚未启动**的 agent。
+  - 返回已设置好、但**尚未启动**的 Agent。
 - `Agent.from_path(config_path, *, input_module=None, output_module=None, session=None, environment=None, llm=None, pwd=None, strict=True, tools=None, plugins=None) -> Agent`：
   同步的低级构造函数；新代码请优先用 `build`。
 
@@ -161,14 +161,14 @@ except kt.errors.KTError as e:
 - `async with agent:` 会启动它并在最后停止；也可以自己成对调用
   `await agent.start()` / `await agent.stop()`。
 - `await agent.run_forever()`：自主主循环
-  (由输入模块 + 触发器驱动 agent，直到输入结束)。
+  (由输入模块 + 触发器驱动 Agent，直到输入结束)。
   `kt run` 走的就是这条路；一次性脚本请改用 `run`。
 - `await agent.stop(*, grace=None, force=False) -> ShutdownReport`：没有 `grace` 时等到
   一切结束。有 `grace` (秒) 时，时间到就取消还在运行的；`force=True` 立刻取消。
   被迫取消了什么，或有东西没有结束时，抛出 `ShutdownIncompleteError`。
 - `agent.interrupt()`：取消进行中的轮次 (非阻塞)。加上 `send_now=True` 时，模型会随用户的下一条消息得知哪些请求被打断，以便回到那里。
 - `await agent.interrupt_and_wait(*, timeout=10.0, send_now=False)`：同上，并等到轮次结束。
-- `agent.pause()` / `agent.resume()`，以 `agent.paused` 读取：暂停的 agent 不开始任何轮次；
+- `agent.pause()` / `agent.resume()`，以 `agent.paused` 读取：暂停的 Agent 不开始任何轮次；
   收到的东西在队列里等。
 
 轮次驱动 (见[轮次结果与事件](#轮次结果与事件))：
@@ -183,9 +183,9 @@ except kt.errors.KTError as e:
 运行时扩展 (模型从下一次请求起知道每一项)：
 
 - `agent.add_tool(tool, origin=None)`：registry + executor + prompt 一次搞定；对 `tool_name` 幂等（重新加入会取代工具及其来源）。`origin` 是 `ToolOrigin`，默认为 `runtime`。
-- `agent.set_tool_enabled(name, enabled) -> bool`：为此 agent 关闭或打开工具（对模型隐藏、调用时拒绝、随会话保存）；返回状态是否改变。未注册的名称会抛出 `NotFoundError`。以 `agent.is_tool_enabled(name)` 与 `agent.disabled_tools` 读取。
+- `agent.set_tool_enabled(name, enabled) -> bool`：为此 Agent 关闭或打开工具（对模型隐藏、调用时拒绝、随会话保存）；返回状态是否改变。未注册的名称会抛出 `NotFoundError`。以 `agent.is_tool_enabled(name)` 与 `agent.disabled_tools` 读取。
 - `await agent.add_plugin(plugin, *, enabled=True)`：即使在 `start()` 之后加入，也会触发插件的 `on_load`。
-- `agent.add_subagent(config)`：注册一个 `SubAgentConfig`；模型从下一回合起即可调用。同名设置会被取代。
+- `agent.add_subagent(config)`：注册一个 `SubAgentConfig`；模型从下一轮起即可调用。同名设置会被取代。
 - `agent.remove_subagent(name) -> bool`：删除一个子代理；运行中的任务会继续完成。返回该子代理先前是否已注册。
 - `await agent.add_trigger(trigger, trigger_id=None) -> str` / `await agent.remove_trigger(id_or_trigger) -> bool`：加入并启动一个触发器，或停止并移除它。
 - `agent.set_system_prompt_section(owner, content)`：由 `owner` 管理的一段提示词；`content` 为空就移除。`agent.update_system_prompt(content, replace=False)` 加进提示词，或取代全部。
@@ -195,13 +195,13 @@ except kt.errors.KTError as e:
 
 其他运行时控制：
 
-- `agent.post_event(event) -> asyncio.Future | None`：立刻把一个 `TriggerEvent` 排进队列，可从 agent 事件循环中的任何 task 调用。取用该事件的回合结束时，future 随之完成；agent 不再接受事件时为 `None`。
-- `agent.waiting_events -> list[dict]`：正在等待运行中（或已暂停）agent 的事件，由旧到新：`id`、`kind`、`from`、`channel`、`preview`、`editable`。
+- `agent.post_event(event) -> asyncio.Future | None`：立刻把一个 `TriggerEvent` 排进队列，可从 Agent 事件循环中的任何 task 调用。取用该事件的一轮结束时，future 随之完成；Agent 不再接受事件时为 `None`。
+- `agent.waiting_events -> list[dict]`：正在等待运行中（或已暂停）Agent 的事件，由旧到新：`id`、`kind`、`from`、`channel`、`preview`、`editable`。
 - `await agent.inject_input(content, source="programmatic", pending_id=None) -> bool`：推入输入但不消费输出。由运行中的轮次一并带走、没有自己的轮次时为 `False`。
 - `agent.edit_pending(pending_id, content) -> bool` / `agent.cancel_pending(pending_id) -> bool`：修改或丢弃还在等待的消息。
-- `await agent.regenerate_last_response(...)`、`await agent.edit_and_rerun(message_idx, new_content, ...) -> bool`、`await agent.rewind_to(message_idx)`、`await agent.select_branch(turn_index=None, branch_id=None) -> int`：在新分支上重新回答、改一条消息再重跑、丢掉之后的内容、从记录过的分支继续。agent 忙碌时会抛出 `HistoryMutationConflictError`。
+- `await agent.regenerate_last_response(...)`、`await agent.edit_and_rerun(message_idx, new_content, ...) -> bool`、`await agent.rewind_to(message_idx)`、`await agent.select_branch(turn_index=None, branch_id=None) -> int`：在新分支上重新回答、改一条消息再重跑、丢掉之后的内容、从记录过的分支继续。Agent 忙碌时会抛出 `HistoryMutationConflictError`。
 - `await agent.conversation_records() -> list[ConversationRecord]`：当前分支上发生的事，由旧到新（[字段](plugin-hooks.md#插件可以向生物要什么)）。
-- `agent.turn_input_ids -> tuple[str, ...]`：当前回合已领取的新用户输入的 pending id，由旧到新排列；回合中途并入的输入从被领取起就列出，即使它最后是空的。没有回合在运行时为 `()`。重跑（regenerate / edit）与没有字符串 id 的输入不计入。
+- `agent.turn_input_ids -> tuple[str, ...]`：当前这一轮已领取的新用户输入的 pending id，由旧到新排列；轮次中途并入的输入从被领取起就列出，即使它最后是空的。没有轮次在运行时为 `()`。重跑（regenerate / edit）与没有字符串 id 的输入不计入。
 - `agent.switch_model(profile_name) -> str` / `agent.llm_identifier() -> str`
 - `agent.attach_session_store(store, *, capture_activity=True)`：接上一个 `SessionStore` sink。
 - `agent.set_output_handler(handler, replace_default=False)`
@@ -222,9 +222,9 @@ finally:
 ### 上下文快照
 
 - `agent.capture_context() -> ContextSnapshot` 是**同步**的，不要 await。它截取有效对话分支的独立、不可变快照，不改变父代理。未完成的原生工具调用组会排除在外，让截取的前缀对 provider 有效。
-- `creature.capture_context() -> ContextSnapshot` 与 `engine.capture_context(creature) -> ContextSnapshot` 同步转交给该生物的 agent。
+- `creature.capture_context() -> ContextSnapshot` 与 `engine.capture_context(creature) -> ContextSnapshot` 同步转交给该生物的 Agent。
 - `ContextSnapshot` 由 `kohakuterrarium` 导出。`messages` 与 `provenance` 返回新解码的容器，改动它们不会影响快照或父代理。`to_dict()` / `ContextSnapshot.from_dict(data)` 提供可序列化的往返。`conversation()` 创建另一个独立的 `Conversation`。
-- provenance 记录来源 agent、分支路径与视图、回合与分支 ID、事件水位、会话路径，以及可取得时的模型。它说明上下文从哪里来，不是指向来源分支的实时引用。
+- provenance 记录来源 Agent、分支路径与视图、轮次与分支 ID、事件水位、会话路径，以及可取得时的模型。它说明上下文从哪里来，不是指向来源分支的实时引用。
 
 ```python
 from kohakuterrarium import ContextSnapshot
@@ -274,13 +274,13 @@ agent = await kt.Agent.build(cfg, tools=[check_stock])
 - `TurnResult`：一个完整轮次的结果：
   - `status: str`：`"ok"` | `"error"` | `"timeout"` | `"interrupted"` |
     `"stopped"`（插件结束了该轮；`error` 写明原因）|
-    `"rejected"`（这一轮没有运行：agent 已停止或暂停）。
+    `"rejected"`（这一轮没有运行：Agent 已停止或暂停）。
   - `ok: bool`：属性，即 `status == "ok"`。
   - `text: str`：生物说的全部文字，工具调用前后的话之间空一行。流里的 `TextChunk` 则是模型写出来的原样。
   - `error: str | None`：status 非 ok 时的失败详情。
   - `tool_calls: list[Activity]`：`tool_start` / `tool_done` / `tool_error` 活动。
   - `activities: list[Activity]`：该轮次的所有非文本事件。
-  - `usage: dict | None`：提供商上报的 token 用量（如果有）。
+  - `usage: dict | None`：供应商上报的 token 用量（如果有）。
   - `duration_s: float`
   - `error_details: dict`：失败时除了 `error` 之外知道的事。`refusal` 是模型的服务拒绝了什么：
     `kind`（`key`、`credit`、`model`、`context` 等）与它的原话 `said`。
@@ -327,7 +327,7 @@ async for ev in agent.run_stream("Refactor utils.py"):
 
 模块：`kohakuterrarium.terrarium.engine.engine` (re-export 为
 `kohakuterrarium.Terrarium`)。多代理运行时引擎：托管进程内
-所有运行中的生物 (creature)；独立 agent 就是一张单生物图。
+所有运行中的生物 (creature)；独立 Agent 就是一张单生物图。
 
 构建：
 
@@ -518,7 +518,7 @@ async with kt.Terrarium(session_dir="runs/") as engine:
 生命周期 / 自省：
 
 - `await creature.start()` / `await creature.stop()`：幂等。
-- `creature.pause()` / `creature.resume()`：同它的 agent。
+- `creature.pause()` / `creature.resume()`：同它的 Agent。
 - `creature.get_status() -> dict`：model、provider、session_id、
   tools、subagents、pwd、channels、特权状态。
 - `creature.get_log_entries(last_n=20)` / `creature.get_log_text(last_n=10)`：配方里写了 [`output_log: true`](configuration.md) 的成员最近的条目（`timestamp`、`content`、`entry_type`、`metadata`）与最近的文字；其他生物是空的。
@@ -541,7 +541,7 @@ async with kt.Terrarium(session_dir="runs/") as engine:
 - `reader.events(agent=None) -> list[dict]`：追加式事件日志；
   `None` 则拼接所有 Agent 的事件。
 - `reader.conversation(agent=None) -> list[dict]`：最终的对话
-  快照 (OpenAI message dict)；`None` 表示第一个 agent 的。
+  快照 (OpenAI message dict)；`None` 表示第一个 Agent 的。
 - `reader.channel_messages(channel) -> list[dict]`：某个生态瓶
   频道的历史。
 - `reader.turns(agent=None) -> list[TurnView]`：从事件日志重组出的
@@ -665,7 +665,7 @@ for pkg in packages.list_packages():
   `reach() -> Reach` 说明网页以外还能打开什么；不给时全部可以。
 - `await session.read_page(url, *, max_chars=1_000_000) -> PageRead`：
   在一个会话其他操作看不到的临时标签页中加载 `url`，并以数据形式返回。
-  URL 检查、代理与网络策略都与 `navigate` 相同。这不是隔离的读取：这个标签页与会话共用
+  URL 检查、Agent 与网络策略都与 `navigate` 相同。这不是隔离的读取：这个标签页与会话共用
   cookie、存储、缓存和 service worker。
 - `await read_page(url, options=None, *, external_check=None, max_chars=1_000_000, driver=None) -> PageRead`：
   同上，但使用自己的浏览器，并在返回前关闭它。与 `BrowserSession` 一样，除了 `external_check`
@@ -684,7 +684,7 @@ for pkg in packages.list_packages():
   页面文字。
 - `BrowserOptions`：插件 options 的冻结 dataclass；
   `BrowserOptions.from_mapping(dict)` 校验普通数据。
-- `BrowserResult`：面向 agent 的操作（`navigate`、`snapshot`、`act`、
+- `BrowserResult`：面向 Agent 的操作（`navigate`、`snapshot`、`act`、
   `screenshot`、`evaluate`、`tab_*`）的返回值；`text` 是为模型排好版的文本。
 
 Agent 共享的会话：
@@ -695,7 +695,7 @@ Agent 共享的会话：
   的逐次调用检查。
 - `browser_access(context) -> BrowserAccess | None`
 - `await agent_session(context) -> BrowserSession | None`：一次工具调用所用的
-  agent 会话；没有加载 browser 插件时为 `None`。
+  Agent 会话；没有加载 browser 插件时为 `None`。
 
 类型化错误（都是 `BrowserError(KTError)`）：`BrowserUnavailableError`
 （缺少 Playwright 或 Chromium）、`BrowserLaunchError`、`BrowserClosedError`、
@@ -797,7 +797,7 @@ async with await agent("@kt-biome/creatures/swe", llm="default") as swe:
   `@pkg` 引用能以完全严格模式解析。
 - `validate.terrarium_config(path) -> TerrariumConfig`：验证生态瓶
   配方能解析。
-- `validate.llm(selector=None) -> str`：验证选择器能解析且提供商能构造
+- `validate.llm(selector=None) -> str`：验证选择器能解析且供应商能构造
   （凭据检查，不走网络）；返回规范的
   `provider/name[@variations]` 标识。抛
   `LLMNotConfiguredError` / `ValueError`。
@@ -829,7 +829,7 @@ await kt.validate.ping("openai/gpt-6.2-sol")
 模块：`kohakuterrarium.testing`。
 
 - `ScriptedLLM(script: list[ScriptEntry] | list[str] | None = None)`
-  （模块 `kohakuterrarium.testing.llm`）：确定性的提供商。
+  （模块 `kohakuterrarium.testing.llm`）：确定性的供应商。
   **优先直接注入**：每个构造入口都接受实例形式的 `llm=`：
   `Agent.build(cfg, llm=ScriptedLLM([...]))`、
   `engine.add_creature(path, llm=...)`、`compose.agent(cfg, llm=...)`。

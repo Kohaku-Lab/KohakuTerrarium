@@ -11,7 +11,7 @@ tags:
 
 给想要自己写工具、输入、输出、触发器、子代理的读者。
 
-KohakuTerrarium 每个可扩展的介面都是一个 Python 协议。你实作协议、在 config 指向你的模块，剩下框架会处理。不需要改框架原始码。
+KohakuTerrarium 每个可扩展的界面都是一个 Python 协议。你实现协议、在 config 指向你的模块，剩下框架会处理。不需要改框架原始码。
 
 相关概念：[模块索引](../concepts/modules/README.md)，以及 `../concepts/modules/` 下每个模块各自的页面。
 
@@ -19,7 +19,7 @@ KohakuTerrarium 每个可扩展的介面都是一个 Python 协议。你实作�
 
 每个模块就是一支 Python 档 (放哪都可以，通常放在生物目录里、或某个包里)。Config 用 `module: ./path/to/file.py` + `class: YourClass` 指过去。(每种模块的 YAML key 都是 `class`。插件另外为向后兼容接受 `class_name`；见 [插件指南](plugins.md)。)
 
-五种模块接线方式都一样。差别只在实作哪个协议。
+五种模块接线方式都一样。差别只在实现哪个协议。
 
 ## 工具
 
@@ -29,14 +29,14 @@ KohakuTerrarium 每个可扩展的介面都是一个 Python 协议。你实作�
 - 实现 `tool_name`、`description` 与 `_execute(args, **kwargs) -> ToolResult`
 - 在 `parameters` 用 JSON schema 向模型说明参数 (或由 `get_parameters_schema()` 返回)
 - 需要 `context=ToolContext` 时设 `needs_context = True`
-- 要跑好几分钟的工作设 `execution_mode = ExecutionMode.BACKGROUND`；没有设置时，回合会等结果
+- 要跑好几分钟的工作设 `execution_mode = ExecutionMode.BACKGROUND`；没有设置时，轮次会等结果
 - 选用：以 `prompt_contribution()` 提供简短的 prompt 提示
 - 选用：工具的调用必须与同一次回答里其他不安全的工具保持顺序时，标记 `is_concurrency_safe = False`
 - 选用：以 `media_policy = MediaPolicy(...)` 说明结果里的图片、视频、音频如何存放与显示
 - 选用：覆盖 `get_full_documentation()`（由 `info` 框架命令加载）
-- 如果调用只读取、与用户或队伍对话、或只记代理自己的笔记，设 `changes_nothing = True`；审批（开了 `skip_unchanging` 的 `permgate`）便不会询问它。工具只有一部分调用如此时，覆写 `only_reads(args)`，对那些调用返回 `True`
-- 选用：参数只有模型看得懂时，覆写 `explained(args, context)`，调用前的询问会显示它的返回值（`browser_act` 会在 ref 后面加上控件的名称）。工作与工作目录无关时，设 `runs_in_folder = False`
-- 选用：几个工具属于同一组时，为它们设置 `allowed_as = "myfamily_*"`；用户对其中一个选了「Always allow」，就等于允许符合这个样式的每个工具（浏览器工具都是 `browser_*`）
+- 如果调用只读取、与用户或队伍对话、或只记 Agent 自己的笔记，设 `changes_nothing = True`；审批（开了 `skip_unchanging` 的 `permgate`）便不会询问它。工具只有一部分调用如此时，覆盖 `only_reads(args)`，对那些调用返回 `True`
+- 选用：参数只有模型看得懂时，覆盖 `explained(args, context)`，调用前的询问会显示它的返回值（`browser_act` 会在 ref 后面加上控件的名称）。工作与工作文件夹无关时，设 `runs_in_folder = False`
+- 选用：几个工具属于同一组时，为它们设置 `allowed_as = "myfamily_*"`；用户对其中一个选了“Always allow”，就等于允许符合这个样式的每个工具（浏览器工具都是 `browser_*`）
 - 设 `shows_draft = True` 并实现 `draft(arguments)`，客户端便能在模型还在写调用时显示已写出的内容（例如 `canvas`）
 
 最小工具：
@@ -77,9 +77,9 @@ tools:
 
 工具运行模式（以 `BaseTool.execution_mode` 设置）：
 
-- **direct** (默认)：在同一回合 await，结果变成 `tool_complete` 事件。
+- **direct** (默认)：在同一轮 await，结果变成 `tool_complete` 事件。
 - **background**：发送后返回 job id，结果晚点再到。
-- **stateful**：类似 generator，跨回合 yield 中间结果。
+- **stateful**：类似 generator，跨轮 yield 中间结果。
 
 并发是另一个设置：工具会不安全地改动共享状态时（破坏性的 shell 命令、写入同一个资源等），设 `is_concurrency_safe = False`。executor 会按回答里的顺序运行这类工具的直接调用；转到后台的不会挡住其他调用。
 
@@ -94,7 +94,7 @@ class UploadTool(BaseTool):
     path_arguments = {"media": "read", "save_to": "write"}
 ```
 
-内置的 `sandbox` 插件会在工具运行前，对每个声明的参数应用 `fs_read` / `fs_write` / `fs_deny` 策略。值可以是一个路径或路径列表；相对路径以 agent 的工作目录解析，与 `ToolContext.resolve_path` 相同。没有声明时沙箱看不到路径，所以会碰文件的包工具都应该声明。插件会在 `pre_tool_execute` 的 `tool` 关键字参数收到工具实例。
+内置的 `sandbox` 插件会在工具运行前，对每个声明的参数应用 `fs_read` / `fs_write` / `fs_deny` 策略。值可以是一个路径或路径列表；相对路径以 Agent 的工作文件夹解析，与 `ToolContext.resolve_path` 相同。没有声明时沙箱看不到路径，所以会碰文件的包工具都应该声明。插件会在 `pre_tool_execute` 的 `tool` 关键字参数收到工具实例。
 
 ### 声明网络使用
 
@@ -111,18 +111,18 @@ class MirrorTool(BaseTool):
 
 - `url_arguments`：值可以是一个 URL 或 URL 列表。值会先去掉前后的空白与
   控制字符；不以 `http://` 或 `https://`（不分大小写）开头的值以
-  `https://` 检查。每个主机都要通过白名单，`network=deny` 时拒绝呼叫。
+  `https://` 检查。每个主机都要通过白名单，`network=deny` 时拒绝调用。
   设有白名单时，无法解析出主机的值（例如 `http://[::1`，或路径前出现
-  反斜线）也会拒绝呼叫；没有白名单时 sandbox 不验证 URL。主机比对不分
+  反斜线）也会拒绝调用；没有白名单时 sandbox 不验证 URL。主机比对不分
   大小写，其余按原样：
   `münchen.de` 与 `xn--mnchen-3ya.de` 是不同条目，`example.com` 与
   `example.com.` 也是。
 - `network_hosts`：每个主机以 `https://<host>/` 检查；无法解析的主机同样
   拒绝。
 - `network_access`：声明工具在执行时才决定要连的主机。`network=deny` 时
-  拒绝呼叫；白名单无法在呼叫前判断，hook 会放行。这类工具必须在每次连线
-  前呼叫 `context.runtime_services["network_policy"].check(host, port)`，
-  回传理由时拒绝该连线。没有启用 sandbox 时该服务不存在。
+  拒绝调用；白名单无法在调用前判断，hook 会放行。这类工具必须在每次连接
+  前调用 `context.runtime_services["network_policy"].check(host, port)`，
+  返回理由时拒绝该连接。没有启用 sandbox 时该服务不存在。
 
 这些声明会加到 sandbox 内建的工具名称表上，该表依名称管制 `web_fetch`
 与 `web_search`。其他三者都没声明的工具不受网络轴管制。`@kt.tool`
@@ -131,7 +131,7 @@ class MirrorTool(BaseTool):
 
 ### 受限账户的使用
 
-启用账户的服务器可以有[受限账户](authentication.md)，其生物不能运行命令。来自软件包的工具、
+启用账号的服务器可以有[受限账号](authentication.md)，其生物不能运行命令。来自软件包的工具、
 插件、触发器、输入、输出或命令对它们会被略去，除非其类声明自己不启动程序，也不运行传入的代码：
 
 ```python
@@ -161,7 +161,7 @@ class ShowBoardTool(BaseTool):
 声明三个独立开关：
 
 - `persist` (默认 `True`)：内嵌的 `data:` 图片会复制进会话的 artifact
-  store，并列在「已保存的 artifacts」里。`persist=False` 则什么都不写，part 原样传递。
+  store，并列在“已保存的 artifacts”里。`persist=False` 则什么都不写，part 原样传递。
 - `pinned` (默认 `True`)：预览常驻在工具块下方。`pinned=False` 则把预览折进
   块的展开内容里。
 - `inline_fallback` (默认 `False`)：没有存储或保存失败时，保留内嵌的图片字节。否则保存失败会变成文字占位。
@@ -206,8 +206,8 @@ assert "Did the thing to x" in llm.last_user_message
 - `async start()` / `async stop()`
 - `async get_input() -> TriggerEvent | None`
 
-返回 `None` 表示目前没有输入，代理会再问一次。之后不会再有输入时，先设置
-`self.exit_requested = True` 再返回：代理会做完手上的事并停止。
+返回 `None` 表示目前没有输入，Agent 会再问一次。之后不会再有输入时，先设置
+`self.exit_requested = True` 再返回：Agent 会做完手上的事并停止。
 
 ```python
 # inputs/line_file.py
@@ -373,9 +373,9 @@ triggers:
     prompt: "Check the dashboard."
 ```
 
-每个注册的触发器都通过 `bind_host(creature_id, agent_name, agent)` 得知它的宿主。触发器管理器在加入触发器时（来自设置、运行时、setup 工具或恢复）调用它，宿主身份改变时再调用一次。默认实现会存下 `self.host_creature_id`、`self.host_agent_name` 与对 agent 的弱引用，可由 `self.host_agent` 读取（agent 消失后为 `None`）。由 Terrarium 托管时，`host_creature_id` 是引擎的生物 id；单独的 agent 则是它的设置名称；由同一份设置创建的两只生物有不同的 id。游标等各生物专属的键请用它。覆盖时应调用 `super().bind_host(...)`。
+每个注册的触发器都通过 `bind_host(creature_id, agent_name, agent)` 得知它的宿主。触发器管理器在加入触发器时（来自设置、运行时、setup 工具或恢复）调用它，宿主身份改变时再调用一次。默认实现会存下 `self.host_creature_id`、`self.host_agent_name` 与对 Agent 的弱引用，可由 `self.host_agent` 读取（Agent 消失后为 `None`）。由 Terrarium 托管时，`host_creature_id` 是引擎的生物 id；单独的 Agent 则是它的设置名称；由同一份设置创建的两只生物有不同的 id。游标等各生物专属的键请用它。覆盖时应调用 `super().bind_host(...)`。
 
-`universal: True` 标记这个类可以由代理自己 setup。在类上填 `setup_tool_name`、`setup_description`、`setup_param_schema`、(选用的) `setup_full_doc`；在生物 config 的 `tools:` 下放一条 `type: trigger` + `name: <setup_tool_name>`。框架会把这个类包成一个以 `setup_tool_name` 为名的工具，调用它时就通过代理的 `TriggerManager` 在后台装设触发器。
+`universal: True` 标记这个类可以由 Agent 自己 setup。在类上填 `setup_tool_name`、`setup_description`、`setup_param_schema`、(选用的) `setup_full_doc`；在生物 config 的 `tools:` 下放一条 `type: trigger` + `name: <setup_tool_name>`。框架会把这个类包成一个以 `setup_tool_name` 为名的工具，调用它时就通过 Agent 的 `TriggerManager` 在后台装设触发器。
 
 ## 聊天应用
 
@@ -533,7 +533,7 @@ class MyChat(ChatApp):
 
 ## 子代理
 
-子代理由 `SubAgentConfig` (一个 config dataclass) 定义，你很少需要直接继承 `SubAgent`。通常的做法是写一支 Python 模块、export 一个 config 物件：
+子代理由 `SubAgentConfig` (一个 config dataclass) 定义，你很少需要直接继承 `SubAgent`。通常的做法是写一支 Python 模块、export 一个 config 对象：
 
 ```python
 # subagents/specialist.py
@@ -587,7 +587,7 @@ subagents:
           tool_call_budget: [75, 100]
 ```
 
-如果子代理要包另一个完整的自定义代理 (例如接别的框架，或纯 Python 实作)，就继承 `SubAgent` 实作 `async run(input_text) -> SubAgentResult`。见 [概念 / Sub-agent](../concepts/modules/sub-agent.md)。
+如果子代理要包另一个完整的自定义 Agent (例如接别的框架，或纯 Python 实现)，就继承 `SubAgent` 实现 `async run(input_text) -> SubAgentResult`。见 [概念 / Sub-agent](../concepts/modules/sub-agent.md)。
 
 ## 打包自定义模块
 
@@ -625,15 +625,15 @@ python_dependencies:
 
 ## 测试自定义模块
 
-建一只真的 agent，模型换成一份脚本，把你的模块交给它，就像上面[工具的测试](#工具)。`Agent.build` 接受 `tools=[...]`、`plugins=[...]`、`subagents=[...]`、`outputs={"name": ...}` 与 `input_module=`；触发器单独测，用 `await trigger.wait_for_trigger()`。
+建一只真的 Agent，模型换成一份脚本，把你的模块交给它，就像上面[工具的测试](#工具)。`Agent.build` 接受 `tools=[...]`、`plugins=[...]`、`subagents=[...]`、`outputs={"name": ...}` 与 `input_module=`；触发器单独测，用 `await trigger.wait_for_trigger()`。
 
 `ScriptedLLM`、`OutputRecorder` 与其他工具见[测试](../dev/testing.md)。
 
 ## 疑难排解
 
 - **Module not found**。 `module:` 路径是相对于生物目录。如果会有歧义就用绝对路径。
-- **工具没有出现在 prompt 里**。 跑 `kt info path/to/creature`。八成是被默默拒绝了，请确认 YAML 的 `class:` 值有对上模组里实际的 class 名称。(YAML key 是 `class`，不是 `class_name`；只有插件为了向后兼容也接受 `class_name`，tools/inputs/outputs/triggers/sub-agents 都必须用 `class`。)
-- **触发器不会 resume**。 在类别将 `resumable = True` 并实作 `to_resume_dict()`。
+- **工具没有出现在 prompt 里**。 跑 `kt info path/to/creature`。八成是被默默拒绝了，请确认 YAML 的 `class:` 值有对上模块里实际的 class 名称。(YAML key 是 `class`，不是 `class_name`；只有插件为了向后兼容也接受 `class_name`，tools/inputs/outputs/triggers/sub-agents 都必须用 `class`。)
+- **触发器不会 resume**。 在类别将 `resumable = True` 并实现 `to_resume_dict()`。
 
 ## 延伸阅读
 

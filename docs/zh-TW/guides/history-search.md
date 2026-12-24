@@ -128,7 +128,7 @@ kt search "fix the login" "auth bug" --type tool_result --tool bash
 
 ## 從 agent 搜尋
 
-內建的 `search_history` 工具，把同一套搜尋引擎暴露給 controller：
+內建的 `search_history` 工具，把同一套搜尋引擎提供給 controller：
 
 ```yaml
 # creatures/my-agent/config.yaml

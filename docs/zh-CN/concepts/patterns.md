@@ -69,23 +69,23 @@ terrarium:
 
 **怎么组成：** 一个 lifecycle plugin 挂在 `pre_tool_execute`。它的实现会跑一个嵌套的小 `Agent`，审查即将执行的 tool call，并返回 `allow` / `deny` / `rewrite`。plugin 再依此返回改写后的参数，或抛出 `PluginBlockError`。
 
-**为什么能这样用：** plugins 是 Python；agents 也是 Python。plugin 调用 agent，和调用任何 async 函数没有区别。
+**为什么能这样用：** plugins 是 Python；agents 也是 Python。plugin 调用 Agent，和调用任何 async 函数没有区别。
 
 **什么时候适合用：** 你需要基于策略的工具守门机制，而这个判断本身并不简单：太复杂，不能靠静态规则；又太偏领域，不适合用通用解法。
 
 ## 3. 用 agent-in-plugin 做无缝记忆
 
-**怎么组成：** 一个 `pre_llm_call` plugin 会跑一个小型 retrieval agent。retrieval agent 会搜寻 session store（或外部向量数据库）中和当前上下文相关的事件，整理命中结果，再把它们加在最新消息后面。外层生物不用调用任何 tool，prompt 就会悄悄变得更丰富。
+**怎么组成：** 一个 `pre_llm_call` plugin 会跑一个小型 retrieval Agent。retrieval Agent 会搜索 session store（或外部向量数据库）中和当前上下文相关的事件，整理命中结果，再把它们加在最新消息后面。外层生物不用调用任何 tool，prompt 就会悄悄变得更丰富。
 
 **为什么能这样用：** 生物本身不需要决定“我现在要不要检索某些东西”，plugin 会固定替它做，而 LLM 每一轮都看得到结果。
 
-**什么时候适合用：** RAG 风格记忆对你有帮助，但你不想让主 agent 为此消耗 tool 预算。
+**什么时候适合用：** RAG 风格记忆对你有帮助，但你不想让主 Agent 为此消耗 tool 预算。
 
 ## 4. 用 agent-in-trigger 做自适应监控器
 
-**怎么组成：** 一个自定义 trigger，其 `fire()` 内容会定时跑一个小型 judging agent。这个 agent 检查当前世界状态，返回 `fire / don't fire`。若决定触发，就向外层生物送出一个 event。
+**怎么组成：** 一个自定义 trigger，其 `fire()` 内容会定时跑一个小型 judging Agent。这个 Agent 检查当前世界状态，返回 `fire / don't fire`。若决定触发，就向外层生物送出一个 event。
 
-**为什么能这样用：** trigger 本质上只是异步的事件产生器。这个产生器要看什么，完全由你决定，而“内嵌一个迷你 agent”就是其中一种合法选项。
+**为什么能这样用：** trigger 本质上只是异步的事件产生器。这个产生器要看什么，完全由你决定，而“内嵌一个迷你 Agent”就是其中一种合法选项。
 
 **什么时候适合用：** 固定时间间隔太粗糙，固定规则太脆弱，但每个 tick 跑一次完整 LLM turn 的成本你还负担得起。
 
@@ -93,7 +93,7 @@ terrarium:
 
 **怎么组成：** 在同一个生态瓶内合作的两只生物，都把共享 environment 里的频道 当作汇合点：一方写入 `tasks_done: 3` 这种记录；另一方轮询它。或者，在生态瓶之外，它们设置相同的 `session_key`，共用同一份 `memory`。
 
-**为什么能这样用：** sessions 和 environments 本来就有 KV 存储。tools 只是把它们暴露给 LLM 使用。
+**为什么能这样用：** sessions 和 environments 本来就有 KV 存储。tools 只是把它们提供给 LLM 使用。
 
 **什么时候适合用：** 你需要粗粒度的协调，但不想为此设计一整套消息传递协议。
 
@@ -107,7 +107,7 @@ terrarium:
 
 ## 7. 用 framework commands 做 inline control
 
-**怎么组成：** 在同一轮内，controller 可以送出一些直接跟框架对话的小型 inline 指令：`info` 可按需加载某个 tool 的完整文档，`read_job` 可读取执行中后台工具的部分输出，`jobs` 可列出待处理工作，`wait` 可等待某个 stateful sub-agent。答案直接放进消息里、紧接在指令之后；消息在那里结束时，模型会在同一轮带着答案继续。
+**怎么组成：** 在同一轮内，controller 可以送出一些直接跟框架对话的小型 inline 命令：`info` 可按需加载某个 tool 的完整文档，`read_job` 可读取执行中后台工具的部分输出，`jobs` 可列出待处理工作，`wait` 可等待某个 stateful sub-agent。答案直接放进消息里、紧接在指令之后；消息在那里结束时，模型会在同一轮带着答案继续。
 
 这是给文本形式的 `tool_format` 用的；在 bracket 形式下，一条 command 调用会写成 `[/info]tool_name[info/]`。
 

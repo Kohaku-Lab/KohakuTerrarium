@@ -9,7 +9,7 @@ tags:
 
 # HTTP 与 WebSocket API
 
-套件内置 FastAPI server (`kt web`、`kt serve`、`python -m kohakuterrarium.api.main`) 如何从程序使用：对话、返回的内容与聊天协议。所有路由的清单在[另一页](http-routes.md)。这个 API 是 Vue SPA 的后端，任何想从程序外控制代理与生态瓶的 client 都可以用它。
+包内置 FastAPI server (`kt web`、`kt serve`、`python -m kohakuterrarium.api.main`) 如何从程序使用：对话、返回的内容与聊天协议。所有路由的清单在[另一页](http-routes.md)。这个 API 是 Vue SPA 的后端，任何想从程序外控制代理与生态瓶的 client 都可以用它。
 
 Serving 层和会话存储的结构请参见 [会话持久化概念](../concepts/impl-notes/session-persistence.md)。任务导向的用法请参见 [编程方式使用指南](../guides/programmatic-usage.md) 和 [前端布局指南](../guides/frontend-layout.md)。
 
@@ -37,7 +37,7 @@ Serving 层和会话存储的结构请参见 [会话持久化概念](../concepts
 - Payload 除非另注明，都是 JSON。
 - 错误体为 `{"detail": "<message>"}`。Studio 层抛类型化的 `kohakuterrarium.errors` 异常；`api/app.py` 里的单一适配器负责映射（`NotFoundError` → 404、`ConflictError` → 409、`InvalidRequestError`/`ValueError` → 400、其他 `KTError` → 500）。
 - 该做事的机器没有回应时，错误体是 `{"code", "detail", "machine"}`，没有人知道事情做了没有：`machine_lost` (`502`，它不在了)、`machine_slow` (`504`，太久没有回应，可能还会完成)。`machine_starting` (`503`) 表示什么都还没做。启动时的 code 是 `start_cut_off` 与 `start_slow`，生物加入会话时是 `add_cut_off` 与 `add_slow`。`machine` 为 `_host` 时，是这台电脑上运行生物的进程；KT 会自己重新启动它。它一再结束而停下时，返回 `503` 和 `{"code": "node_stopped", "detail", "time"}`，`time` 是下次再试的时间。
-- 启动、恢复、结束与汇入会话可能需要一段时间。这些路由接受 `wait=false`：回答会是 `202` 和一个 `operation` id，
+- 启动、恢复、结束与导入会话可能需要一段时间。这些路由接受 `wait=false`：回答会是 `202` 和一个 `operation` id，
   之后用同一个请求加上 `operation=<id>` 读取进度，完成时读到结果。不写时，请求会等到完成。
 - 设置了管理令牌时，修改设置、包、机器或这份安装的路由需要 `X-Admin-Token` 请求头；见
   [认证](../guides/authentication.md)。
@@ -46,7 +46,7 @@ Serving 层和会话存储的结构请参见 [会话持久化概念](../concepts
 
 ## 一次对话，一步一步来
 
-不需要客户端程式库。以下是一次完整对话用到的路由；其他全部列在 [HTTP 路由](http-routes.md)。
+不需要客户端程序库。以下是一次完整对话用到的路由；其他全部列在 [HTTP 路由](http-routes.md)。
 
 ```bash
 KT=http://127.0.0.1:8001
@@ -75,7 +75,7 @@ post /api/sessions/$SAVED_NAME/resume '{}'
 
 - 想在回答写出来的同时看到它，或回答问题与审批，请用
   [聊天 WebSocket](#ws-wssessionssession_idcreaturescreature_idchat)，不要用 `chat`。
-- 有登录时，用 `Authorization: Bearer <token>` 发送主机令牌；账户有自己的令牌。见
+- 有登录时，用 `Authorization: Bearer <token>` 发送主机令牌；账号有自己的令牌。见
   [认证](../guides/authentication.md)。
 
 第二只生物加入会话，再用一个频道连接两者：
@@ -134,7 +134,7 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 | `DELETE {topology}/creatures/{creature_id}/wire` | 取消它，内容相同。 |
 | `POST {topology}/connect` | 连接两只生物：`{sender, receiver, channel?}`。来自两个会话的生物会让它们合成一个，名称沿用接收方的会话；用户取的名称优先于 KT 自动取的。 |
 | `POST {topology}/disconnect` | 切断连接，内容相同。 |
-| `POST /api/sessions/topology/{a_session_id}/merge/{b_session_id}` | 把两个会话合成一个。查询参数：`channel`，要使用的现有频道；再给 `creature`（会话 b 的一个生物）和 `direction`（`send` 或 `listen`），就只把这个生物接到会话 a 的频道上，而且只接这一个方向。不给 `creature` 时，两个会话各取一个生物相连。返回 `{"session_id", "merged"}`。 |
+| `POST /api/sessions/topology/{a_session_id}/merge/{b_session_id}` | 把两个会话合成一个。查询参数：`channel`，要使用的现有频道；再给 `creature`（会话 b 的一只生物）和 `direction`（`send` 或 `listen`），就只把这只生物接到会话 a 的频道上，而且只接这一个方向。不给 `creature` 时，两个会话各取一只生物相连。返回 `{"session_id", "merged"}`。 |
 | `GET \| POST {wiring}/outputs` | 生物的[输出接线](../guides/terrariums.md#输出接线)，或新增一条：`{to, with_content?, prompt?, prompt_format?, allow_self_trigger?}`。 |
 | `DELETE {wiring}/outputs/{edge_id}` | 删除一条接线。 |
 | `GET {wiring}/sinks`、`DELETE {wiring}/sinks/{sink_id}` | 接在生物上的其他输出。列表永远是空的。 |
@@ -168,8 +168,8 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 
 修改用户的一条消息并重新回答，成为新的分支。内容：[`MessageEdit`](#messageedit)。
 
-- `on_busy: "reject"`（默认）在一轮、压缩、排队的输入或后台作业进行中时返回 409。`on_busy: "clear"`（网页界面使用）会停止
-  正在运行的一轮、进行中的压缩，以及被取代的各轮的作业，然后在排队的输入之前回答。较早各轮的作业会继续。
+- `on_busy: "reject"`（默认）在一轮、压缩、排队的输入或后台任务进行中时返回 409。`on_busy: "clear"`（网页界面使用）会停止
+  正在运行的一轮、进行中的压缩，以及被取代的各轮的任务，然后在排队的输入之前回答。较早各轮的任务会继续。
 - 这段期间到达的输入会在之后的一轮运行。
 - 被拒绝的修改返回 409，内容是 `detail: {"code", "message"}`。
 - 回答和 `regenerate` 相同，以上规则也适用于它。`capabilities` 写着 `history_edit: false` 的生物（例如外部 harness）两者都不能用。
@@ -188,8 +188,8 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 | `GET {creature}/branches` | 每一轮的分支：`{"turns": [{"turn_index", "branches", "latest_branch"}]}`。 |
 | `GET {creature}/subagents/conversation` | 子代理的对话，运行中的或已保存的：`job_id`，或 `name` 与 `run`。 |
 | `POST {creature}/subagents/{name}/send` | 写消息给运行中的子代理：`{content, job_id?}`。 |
-| `GET {creature}/jobs` | 运行中的作业。 |
-| `POST {creature}/tasks/{job_id}/stop` | 停止一个作业。 |
+| `GET {creature}/jobs` | 运行中的任务。 |
+| `POST {creature}/tasks/{job_id}/stop` | 停止一个任务。 |
 | `POST {creature}/promote/{job_id}` | 让运行中的调用改到后台继续。 |
 | `POST {creature}/shell-lines` | 在生物的文件夹、它所在的机器上运行用户的一行 shell 命令：`{id, line}`，`id` 由你自己取，同一个 `id` 再来一次不会重跑。返回 `machine` 与 `folder`。受限的账号不能用，下面两个也是。 |
 | `GET {creature}/shell-lines/{id}?after=` | 从第 `after` 个字符起的输出：`{start, text, cursor, running}`，结束时还有 `code`、`stopped` 或 `error`。会等几秒，看有没有新的内容。十分钟没有人来问的命令会被结束。 |
@@ -200,12 +200,12 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 | 方法 + 路径 | 用途 |
 |---|---|
 | `POST {creature}/model` | 切换模型：`{model}`。 |
-| `GET \| PUT {creature}/working-dir` | 工作目录：`{path, with_unused}`。 `with_unused` 让旁边在同一文件夹、还没开始工作的生物一起换。 |
+| `GET \| PUT {creature}/working-dir` | 工作文件夹：`{path, with_unused}`。 `with_unused` 让旁边在同一文件夹、还没开始工作的生物一起换。 |
 | `GET {creature}/plugins`、`POST {creature}/plugins/{plugin_name}/toggle` | 插件，以及打开或关闭其中一个：`{enabled}`。[模块](#运行中生物的模块)同时涵盖插件与工具。 |
 | `GET \| PUT {creature}/native-tool-options` | 由供应商运行的工具的选项：`{tool, values}`。 |
 | `GET {creature}/triggers` | 作用中的触发器：`trigger_id`、`trigger_type`、`running`、`created_at`。 |
 | `GET {creature}/system-prompt` | 模型实际收到的 system prompt：`{"text"}`。 |
-| `GET {creature}/env` | 它的机器的 `{"pwd", "env"}`，不含看起来像凭证的值。受限账户不能使用。 |
+| `GET {creature}/env` | 它的机器的 `{"pwd", "env"}`，不含看起来像凭据的值。受限账号不能使用。 |
 | `GET \| PATCH {creature}/scratchpad` | [记忆](#get--put-apisessionssession_idcreaturescreature_idmemory)，格式是 `{key: value}`；`null` 删除一个键。 |
 
 ---
@@ -230,14 +230,14 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 
 ## 开放了什么
 
-**设置 → 检查** 的清单；启用账户时需要管理员角色或管理员令牌。不会因为清单里的任何一项而拒绝什么。
+**设置 → 检查** 的清单；启用账号时需要管理员角色或管理员令牌。不会因为清单里的任何一项而拒绝什么。
 
 | 路由 | |
 |---|---|
 | `GET /api/audit` | `{findings, silent}`。每一项是 `{id, level, values, items, fix, title, meaning, node}`：`level` 为 `others`（别人能用到）或 `owner`；`items` 指出是哪里；随 KohakuTerrarium 附带且没有改过的包带有 `brought`；`node` 是已连接的机器，主机本身为空。`silent` 列出没有回应的机器。 |
 | `POST /api/audit/ask` | `{node?}` 上的新会话，在生物改动之前先询问。 |
 | `POST /api/audit/forget` | 会话对一个始终允许的工具再次询问：`{node?, creature, tool}`。 |
-| `PUT /api/auth/admin/registration` | 谁能创建账户，保存在 `config.toml`；需要管理员角色：`{mode}` 为 `open`、`invite_only` 或 `admin_only`。 |
+| `PUT /api/auth/admin/registration` | 谁能创建账号，保存在 `config.toml`；需要管理员角色：`{mode}` 为 `open`、`invite_only` 或 `admin_only`。 |
 
 ## 会话
 
@@ -354,7 +354,7 @@ Response：`{"status": "deleted", "name", "files", "artifacts", "node", "node_wa
 
 Query 参数：
 
-| 参数 | 型别 | 默认 | 说明 |
+| 参数 | 类型 | 默认 | 说明 |
 |---|---|---|---|
 | `q` | str | 必填 | Query。 |
 | `mode` | `auto\|fts\|semantic\|hybrid` | `auto` | 搜索模式。 |
@@ -588,12 +588,12 @@ job 不存在时返回 404。
 
 ### `POST /api/sessions/{session_id}/creatures/{creature_id}/go-on`
 
-让生物接着做被中断的回合（其回合状态带有 `"cut_off": true`）。Response：
-`{"going": bool}`，没有这样的回合时为 `false`。
+让生物接着做被中断的轮次（其轮次状态带有 `"cut_off": true`）。Response：
+`{"going": bool}`，没有这样的轮次时为 `false`。
 
 ### `POST /api/sessions/{session_id}/creatures/{creature_id}/outage`
 
-结束生物对模型服务的等待。Body `{"stop": bool}`：`false`（默认）立刻再问一次，`true` 不再尝试。Response：`{"waited": bool}`，没有在等时为 `false`。等待期间，生物的 `turn` 带有 `"outage": {"service", "at", "try", "of", "who"}`：下次尝试的时间、第几次、总共几次（0：没有上限），以及在等的子代理，没有则为空字符串。`waits_since`（或 null）与 `waited_s` 说明回合里有多少时间不是在工作。聊天 socket 以 `service_outage` frame 发送同样的内容，等待结束时为 `null`。
+结束生物对模型服务的等待。Body `{"stop": bool}`：`false`（默认）立刻再问一次，`true` 不再尝试。Response：`{"waited": bool}`，没有在等时为 `false`。等待期间，生物的 `turn` 带有 `"outage": {"service", "at", "try", "of", "who"}`：下次尝试的时间、第几次、总共几次（0：没有上限），以及在等的子代理，没有则为空字符串。`waits_since`（或 null）与 `waited_s` 说明轮次里有多少时间不是在工作。聊天 socket 以 `service_outage` frame 发送同样的内容，等待结束时为 `null`。
 
 ## Gems
 
@@ -618,7 +618,7 @@ job 不存在时返回 404。
 | `POST /api/gems/{gem_id}/chat/links` | 连接机器人：`app`、`token`、`language`。不行时是 400，并用一句话说明该按哪里。 |
 | `POST /api/gems/{gem_id}/chat/links/{link_id}/check` · `DELETE /api/gems/{gem_id}/chat/links/{link_id}` | 再问一次应用并重新连接；或移除机器人与它的 token。 |
 | `PATCH \| DELETE /api/gems/{gem_id}/chat/links/{link_id}/places/{place_id}` | 修改 `kind`（`mine`、`group`）、`everybody`、`people`（`{id: 名字}`）、`collect_seconds`（`null`：`mine` 为 2，`group` 为 10）、`shows_typing`；或忘掉这个地点。 |
-| `GET /api/looks` | 账户替 Gems 做的图，`{looks, limits}`：`id`（用在 `look`）、`name`、`color`、`pictures`、`loops`、`version`，以及文件的大小限制。 |
+| `GET /api/looks` | 账号替 Gems 做的图，`{looks, limits}`：`id`（用在 `look`）、`name`、`color`、`pictures`、`loops`、`version`，以及文件的大小限制。 |
 | `POST /api/looks/drafts` | 开始做一个。内容是放好图的 zip 文件，或空的。每次回答都是整份草稿：`id`、`parts`（每张图的 `file`、`fault`、`notes`）、`missing`、`unused`、`look`。`fault`（`code`、`text`）说明 zip 文件为什么不能用。 |
 | `PUT \| DELETE /api/looks/drafts/{draft}/{part}` | 把内容当成其中一张图（`still`、`work`、`wait`、`idle`、`sleep`、`face`；`?name=` 是文件名），或把它拿掉。 |
 | `POST /api/looks` | 留下草稿：`{draft, name}`。 |
@@ -704,7 +704,7 @@ Drive sidecar（`<name>.kohakutr.drives`）读取而不 resume 它。行是遮�
 |---|---|
 | `409` | revision 冲突 / 幂等冲突 |
 | `403` | 权限拒绝（actor 无此能力） |
-| `422` | 注册项被禁用 / 不兼容 / 未找到，或无效转换 |
+| `422` | 注册项被停用 / 不兼容 / 未找到，或无效转换 |
 | `404` | Drive / session 未找到 |
 | `400` | body 格式错误 |
 | `429` | 背压（超出每图 / 每生物限制） |
@@ -721,7 +721,7 @@ Drive sidecar（`<name>.kohakutr.drives`）读取而不 resume 它。行是遮�
 错误带有 `{"code", "detail"}`：`outside`、`denied` → `403`；`missing`、`not_running` → `404`；
 `exists` → `409`；`remote`（那台机器上的 KohakuTerrarium 版本太旧）→ `409`；`too_large` → `413`；
 `binary` → `415`；`no_space` → `507`；`invalid`、`directory`、`not_a_folder` → `400`；`failed` → `500`。
-对账户未开放的路径，有些会改为返回[认证](../guides/authentication.md)中说明的 `403`。
+对账号未开放的路径，有些会改为返回[认证](../guides/authentication.md)中说明的 `403`。
 
 ### `GET /api/files/tree`
 
@@ -741,7 +741,7 @@ Response：递回对象 `{"name", "path", "type": "directory"|"file", "children"
 
 ### `GET /api/files/browse`
 
-文件系统 UI 用的目录浏览。启用账户时，调用者自己的工作文件夹排在 `roots` 的第一位。
+文件系统 UI 用的目录浏览。启用账号时，调用者自己的工作文件夹排在 `roots` 的第一位。
 `node` 指定一台已连接的机器，列出那台机器的文件夹，而不是这台服务器的。
 
 Query 参数：`path` (选用)、`node` (选用)。
@@ -758,9 +758,9 @@ Response：`{"current": {...}, "parent": str|null, "roots": [...], "directories"
 - Query 参数：`path` (必填)、`session` 与 `creature` (可选，须同时提供)。
 - Response：`{"path", "content", "size", "modified", "language"}`。
 
-提供 `session` 与 `creature` 时，读的是该生物所指的文件：`path` 可以相对于其工作目录，
-也可以是该会话的 artifact URL；也可以在工作目录之外，只要调用者能读那里的文件。
-工作目录以外的网络共享以 `outside` 拒绝，URL 以 `invalid` 拒绝，超过 2 MB 的文本以 `too_large` 拒绝。生物只在发出请求的用户自己的 engine 中查找，
+提供 `session` 与 `creature` 时，读的是该生物所指的文件：`path` 可以相对于其工作文件夹，
+也可以是该会话的 artifact URL；也可以在工作文件夹之外，只要调用者能读那里的文件。
+工作文件夹以外的网络共享以 `outside` 拒绝，URL 以 `invalid` 拒绝，超过 2 MB 的文本以 `too_large` 拒绝。生物只在发出请求的用户自己的 engine 中查找，
 文件在运行该生物的机器上读取。
 
 ### `GET /api/files/raw`
@@ -794,9 +794,9 @@ Response：`{"current": {...}, "parent": str|null, "roots": [...], "directories"
 
 - Query 参数：`path` (必填)、`replace` (默认 `false`)。
 - Response：`{"success": true, "size"}`。
-- 带 `session` 和 `creature` 时，文件存进该生物的工作目录，在运行该生物的机器上，大小不限：`path` 是文件名，
-  `folder` 是目录里的文件夹 (默认 `attachments`，`.` 是工作目录本身)。不会覆盖同名文件，响应里的 `path`
-  是那里的完整路径。`folder` 在工作目录之外时会被拒绝。
+- 带 `session` 和 `creature` 时，文件存进该生物的工作文件夹，在运行该生物的机器上，大小不限：`path` 是文件名，
+  `folder` 是目录里的文件夹 (默认 `attachments`，`.` 是工作文件夹本身)。不会覆盖同名文件，响应里的 `path`
+  是那里的完整路径。`folder` 在工作文件夹之外时会被拒绝。
 - 错误：`path` 已存在且没有设置 `replace` → `409`。没有大小限制；
   磁盘写满时返回 `507`，不留下任何部分文件。
 
@@ -821,7 +821,7 @@ Response：`{"current": {...}, "parent": str|null, "roots": [...], "directories"
 
 ### `GET /api/sessions/{session_id}/creatures/{creature_id}/changes`
 
-列出生物工作目录中与最近一次提交不同的文件，不论是否已暂存，也包含新文件。
+列出生物工作文件夹中与最近一次提交不同的文件，不论是否已暂存，也包含新文件。
 在运行该生物的机器上读取；不会改动仓库，也不会执行仓库配置里指定的任何程序。
 
 Query 参数：`root` (选用)：`repos` 中的另一个仓库。
@@ -914,7 +914,7 @@ Response：`{"status": "removed", "provider"}`。
 
 #### `GET /api/settings/codex-usage`
 
-抓 Codex 过去 14 天的用量。状态：`200`、`401` (token refresh 失败)、`404` (没登入)。
+抓 Codex 过去 14 天的用量。状态：`200`、`401` (token refresh 失败)、`404` (没登录)。
 
 ### Backend
 
@@ -1008,7 +1008,7 @@ Response：`{"status": "deleted", "name"}`。
 
 #### `GET /api/settings/logs`、`PUT /api/settings/logs`
 
-KT 几天后删除[自己的日志文件](configuration.md#日志文件-logsjson)：`{"keep_days": 30}`，`0` 表示不删。
+KT 几天后删除[自己的日志](configuration.md#日志文件-logsjson)：`{"keep_days": 30}`，`0` 表示不删。
 `PUT` 的 body 里 `null` 恢复默认；不是 0 以上的整数则返回 `400`。设有管理令牌时，`PUT` 需要它。
 
 #### `GET /api/settings/module-defaults`
@@ -1062,7 +1062,7 @@ body 为 `MCPServerPatch`（`MCPServerRequest` 中除 `name` 外的任意字段�
 
 #### `POST /api/settings/mcp/{name}/test`
 
-连线、列出工具、断开。Response 为 `MCPTestResult`：`{"ok", "error", "tool_count", "elapsed_ms"}`；失败时 `ok: false`。KT 知道原因时，`error` 的第一行说明那是什么意思（`sandbox (MCP) does not let KT in without a valid sign-in.`），接着是细节（例如 `MCP server sandbox: HTTP 401 Unauthorized from http://host/mcp; check the headers/token`）。
+连接、列出工具、断开。Response 为 `MCPTestResult`：`{"ok", "error", "tool_count", "elapsed_ms"}`；失败时 `ok: false`。KT 知道原因时，`error` 的第一行说明那是什么意思（`sandbox (MCP) does not let KT in without a valid sign-in.`），接着是细节（例如 `MCP server sandbox: HTTP 401 Unauthorized from http://host/mcp; check the headers/token`）。
 
 #### `DELETE /api/settings/mcp/{name}`
 
@@ -1099,7 +1099,7 @@ Response：`{"status": "removed", "name"}`。
 
 ## 其他路由
 
-[HTTP 路由](http-routes.md) 列出每个路由与它的字段：目录、包与 Studio、查看已保存的会话、账户、从其他装置使用、
+[HTTP 路由](http-routes.md) 列出每个路由与它的字段：目录、包与 Studio、查看已保存的会话、账号、从其他装置使用、
 机器、更新、健康状态。用途写在指南里：[Studio](../guides/studio.md)、[包](../guides/packages.md)、
 [认证](../guides/authentication.md)、[Laboratory](../guides/laboratory.md)、[UI 扩展](../guides/ui-extensions.md)。
 
@@ -1155,7 +1155,7 @@ Response：`{"status": "removed", "name"}`。
   大小、token、`capabilities`，以及正在等待的内容。
 - `user_input`：一条消息，也包含其他客户端送的。`input_queued`：它在等运行中的这一轮。`input_waits`：它在等离线的机器。
 - `processing_start`、`text`（回答的一段）、`processing_end`、`idle`。
-- `activity`：工具调用、结果、token 等；见[事件型别](#事件型别)。
+- `activity`：工具调用、结果、token 等；见[事件类型](#事件型别)。
 - `tool_args_progress`：模型还在写的工具调用：`index`、`name`、`chars`。`canvas` 另有 `draft`：`kind`、`title`、`pearl`
   （要修改的那一颗）和 `text`，即第 `part` 段，接在前面各段之后；第 0 段表示文字重新开始。`whole: true` 时 `text` 是到目前为止的
   全部，给较晚连上的客户端。这些帧不会保存。
@@ -1168,7 +1168,7 @@ Response：`{"status": "removed", "name"}`。
 
 ### `WS /ws/sessions/{session_id}/creatures/{creature_id}/pty`
 
-生物工作目录里的终端，在生物的机器上。受限账户不能使用。
+生物工作文件夹里的终端，在生物的机器上。受限账号不能使用。
 
 - 客户端发送：`{"type": "input", "data": "ls\n"}` 与 `{"type": "resize", "rows", "cols"}`。
 - 服务器发送：`{"type": "output", "data"}` 与 `{"type": "error", "data"}`。
@@ -1190,7 +1190,7 @@ Response：`{"status": "removed", "name"}`。
 
 ### `WS /ws/files/{agent_id}`
 
-对代理工作目录做文件变动监看。
+对代理工作文件夹做文件变动监看。
 
 送出：
 
@@ -1204,10 +1204,10 @@ Response：`{"status": "removed", "name"}`。
 
 - 送入：`{watch: [kind, ...]}`，替换当前关注的集合。kind 有
   `runtime_graph`、`active_sessions`、`open_sessions`、`projects`、`metrics`、
-  `session:<id>`、`drives:<id>`、`pearl:<session>/<creature>/<pearl>`（以保存的名称，各自编码）、`prefs`（为用户的每个浏览器设置的值）、`settings`（整个 KT 的设置）、`returns`（其他机器上没能恢复的会话）、`packages`（已安装的套件）。未知的 kind 不会出现在应答中。
+  `session:<id>`、`drives:<id>`、`pearl:<session>/<creature>/<pearl>`（以保存的名称，各自编码）、`prefs`（为用户的每个浏览器设置的值）、`settings`（整个 KT 的设置）、`returns`（其他机器上没能恢复的会话）、`packages`（已安装的包）。未知的 kind 不会出现在应答中。
 - 送出：开始关注后发送 `{type: "watching", kinds}`，读取较慢的列表加入时会再发送一次；有变化时发送
   `{type: "changed", kinds}`；20 秒没有其他帧时发送 `{type: "alive"}`。列表每 4 秒读取一次；任何一台机器上的
-  回合开始、询问用户、继续或结束时，也会读取 `open_sessions` 和 `session:<id>`，最多每半秒一次。
+  轮次开始、询问用户、继续或结束时，也会读取 `open_sessions` 和 `session:<id>`，最多每半秒一次。
 - 列表以连接用户的身份读取，访问范围与各路由相同。
 
 ### `WS /ws/page`
@@ -1236,7 +1236,7 @@ Response：`{"status": "removed", "name"}`。
 ### `WS /ws/daemon/logs`
 
 后台服务器的日志，和 `kt serve logs --follow` 显示的相同：`{"line"}`。查询参数：`lines`（500，最多 5000）、`follow`
-（true）、`level`（`INFO`）。受限账户不能使用。
+（true）、`level`（`INFO`）。受限账号不能使用。
 
 ### `WS /ws/app/update`
 
@@ -1254,11 +1254,11 @@ Request / response 用到的 Pydantic 模型。
 
 ### `SessionStart`
 
-| 字段 | 型别 | 必填 | 默认 |
+| 字段 | 类型 | 必填 | 默认 |
 |---|---|---|---|
 | `config_path` | str | 是 | 路径或 `@package/...`。 |
 | `llm` | str \| None | 否 | 设置里的模型。 |
-| `pwd` | str \| None | 否 | 工作目录；不写时是服务器的 `workdir`。 |
+| `pwd` | str \| None | 否 | 工作文件夹；不写时是服务器的 `workdir`。 |
 | `name` | str \| None | 否 | |
 | `on_node` | str \| None | 否 | 机器；不写时是服务器自己。 |
 | `name_suggested` | bool | 否 | `false`。`name` 由客户端自动产生，不是用户输入的。 |
@@ -1268,7 +1268,7 @@ Request / response 用到的 Pydantic 模型。
 
 `config_path` 或 `config_yaml` 说明这是什么生物。
 
-| 字段 | 型别 | 必填 | 默认 |
+| 字段 | 类型 | 必填 | 默认 |
 |---|---|---|---|
 | `name` | str | 是 | |
 | `config_path` | str \| None | 否 | |
@@ -1279,7 +1279,7 @@ Request / response 用到的 Pydantic 模型。
 
 ### `ChannelAdd`
 
-| 字段 | 型别 | 必要 | 默认 |
+| 字段 | 类型 | 必要 | 默认 |
 |---|---|---|---|
 | `name` | str | 是 | |
 | `channel_type` | str | 否 | 兼容旧载荷保留，实际忽略（频道一律广播） |
@@ -1287,7 +1287,7 @@ Request / response 用到的 Pydantic 模型。
 
 ### `ChannelSend`
 
-| 字段 | 型别 | 必要 | 默认 |
+| 字段 | 类型 | 必要 | 默认 |
 |---|---|---|---|
 | `content` | `str \| list[ContentPartPayload]` | 是 | |
 | `sender` | str | 否 | `"human"` |
@@ -1296,14 +1296,14 @@ Request / response 用到的 Pydantic 模型。
 
 ### `WireChannel`
 
-| 字段 | 型别 | 必要 |
+| 字段 | 类型 | 必要 |
 |---|---|---|
 | `channel` | str | 是 |
 | `direction` | `"listen" \| "send"` | 是 |
 
 ### `AgentChat`
 
-| 字段 | 型别 | 必要 |
+| 字段 | 类型 | 必要 |
 |---|---|---|
 | `message` | str \| None | 否 |
 | `content` | list[ContentPartPayload] \| None | 否 |
@@ -1312,7 +1312,7 @@ Request / response 用到的 Pydantic 模型。
 
 ### `MessageEdit`
 
-| 字段 | 型别 | 必填 | 默认 |
+| 字段 | 类型 | 必填 | 默认 |
 |---|---|---|---|
 | `content` | `str \| list[ContentPartPayload]` | 是 | |
 | `turn_index` | int \| None | 否 | |
@@ -1324,7 +1324,7 @@ Request / response 用到的 Pydantic 模型。
 
 ### `SlashCommand`
 
-| 字段 | 型别 | 必要 | 默认 |
+| 字段 | 类型 | 必要 | 默认 |
 |---|---|---|---|
 | `command` | str | 是 | |
 | `args` | str | 否 | `""` |
@@ -1334,33 +1334,33 @@ Request / response 用到的 Pydantic 模型。
 
 ### `ModelSwitch`
 
-| 字段 | 型别 | 必要 |
+| 字段 | 类型 | 必要 |
 |---|---|---|
 | `model` | str | 是 |
 
 ### `FileWrite`
 
-| 字段 | 型别 | 必要 |
+| 字段 | 类型 | 必要 |
 |---|---|---|
 | `path` | str | 是 |
 | `content` | str | 是 |
 
 ### `FileRename`
 
-| 字段 | 型别 | 必要 |
+| 字段 | 类型 | 必要 |
 |---|---|---|
 | `old_path` | str | 是 |
 | `new_path` | str | 是 |
 
 ### `FileDelete`
 
-| 字段 | 型别 | 必要 |
+| 字段 | 类型 | 必要 |
 |---|---|---|
 | `path` | str | 是 |
 
 ### `FileMkdir`
 
-| 字段 | 型别 | 必要 |
+| 字段 | 类型 | 必要 |
 |---|---|---|
 | `path` | str | 是 |
 
@@ -1370,28 +1370,28 @@ Request / response 用到的 Pydantic 模型。
 
  **`TextPartPayload`**
 
-| 字段 | 型别 | 必要 |
+| 字段 | 类型 | 必要 |
 |---|---|---|
 | `type` | `"text"` | 是 |
 | `text` | str | 是 |
 
  **`ImageUrlPayload`**
 
-| 字段 | 型别 | 必要 | 默认 |
+| 字段 | 类型 | 必要 | 默认 |
 |---|---|---|---|
 | `url` | str | 是 | |
 | `detail` | `"auto" \| "low" \| "high"` | 否 | `"low"` |
 
  **`ContentMetaPayload`**
 
-| 字段 | 型别 | 必要 |
+| 字段 | 类型 | 必要 |
 |---|---|---|
 | `source_type` | str \| None | 否 |
 | `source_name` | str \| None | 否 |
 
  **`ImagePartPayload`**
 
-| 字段 | 型别 | 必要 |
+| 字段 | 类型 | 必要 |
 |---|---|---|
 | `type` | `"image_url"` | 是 |
 | `image_url` | ImageUrlPayload | 是 |
@@ -1399,7 +1399,7 @@ Request / response 用到的 Pydantic 模型。
 
  **`FilePayload`**
 
-| 字段 | 型别 | 必要 | 默认 |
+| 字段 | 类型 | 必要 | 默认 |
 |---|---|---|---|
 | `path` | str \| None | 否 | |
 | `name` | str \| None | 否 | |
@@ -1411,7 +1411,7 @@ Request / response 用到的 Pydantic 模型。
 
  **`FilePartPayload`**
 
-| 字段 | 型别 | 必要 |
+| 字段 | 类型 | 必要 |
 |---|---|---|
 | `type` | `"file"` | 是 |
 | `file` | FilePayload | 是 |
@@ -1422,7 +1422,7 @@ Request / response 用到的 Pydantic 模型。
 
 ### `ScratchpadPatch`
 
-| 字段 | 型别 | 必要 |
+| 字段 | 类型 | 必要 |
 |---|---|---|
 | `updates` | dict[str, str \| None] | 是 |
 
@@ -1430,14 +1430,14 @@ Request / response 用到的 Pydantic 模型。
 
 ### `ApiKeyRequest`
 
-| 字段 | 型别 | 必要 |
+| 字段 | 类型 | 必要 |
 |---|---|---|
 | `provider` | str | 是 |
 | `key` | str | 是 |
 
 ### `ProfileRequest`
 
-| 字段 | 型别 | 必要 | 默认 |
+| 字段 | 类型 | 必要 | 默认 |
 |---|---|---|---|
 | `name` | str | 是 | |
 | `model` | str | 是 | |
@@ -1462,32 +1462,32 @@ Request / response 用到的 Pydantic 模型。
 
 ### `DefaultModelRequest`
 
-| 字段 | 型别 | 必要 |
+| 字段 | 类型 | 必要 |
 |---|---|---|
 | `name` | str | 是 |
 
 ### `UIPrefsUpdateRequest`
 
-| 字段 | 型别 | 必要 | 默认 |
+| 字段 | 类型 | 必要 | 默认 |
 |---|---|---|---|
 | `values` | dict[str, Any] | 否 | `{}` |
 
 ### `InstallRequest`
 
-| 字段 | 型别 | 必要 |
+| 字段 | 类型 | 必要 |
 |---|---|---|
 | `url` | str | 是 |
 | `name` | str \| None | 否 |
 
 ### `UninstallRequest`
 
-| 字段 | 型别 | 必要 |
+| 字段 | 类型 | 必要 |
 |---|---|---|
 | `name` | str | 是 |
 
 ### `MCPServerRequest`
 
-| 字段 | 型别 | 必要 | 默认 |
+| 字段 | 类型 | 必要 | 默认 |
 |---|---|---|---|
 | `name` | str | 是 | |
 | `transport` | `"stdio"` \| `"streamable_http"` \| `"sse"` \| `"http"`（`sse` 的旧名称）；其他值返回 `422` | 否 | `"stdio"` |
@@ -1509,7 +1509,7 @@ Request / response 用到的 Pydantic 模型。
 - `activity: assistant_message_edited`：`post_llm_call` 插件改写最终的助手消息时发出。
 - `activity`：多种类型，以 `activity_type` 区分，例如 `session_info`、`tool_start`、`tool_done`、`tool_error`、`token_usage`、`subagent_start`、`subagent_done`、`trigger_fired`、`background_result`、`compact_start`、`compact_complete`、`processing_error`。
   - 其他字段视 `activity_type` 而定：`args`、`job_id`、`tools_used`、`result`、`output`、`turns`、`duration`、`task`、`trigger_id`、`event_type`、`channel`、`sender`、`content`、`prompt_tokens`、`completion_tokens`、`total_tokens`、`cached_tokens`、`reasoning_tokens`（仅在供应商报告时）、`round`、`summary`、`messages_compacted`、`notes_chars`（`summary` 结尾有多少字符是记忆的笔记）、`session_id`、`model`、`agent_name`、`max_context`、`compact_threshold`、`error_type`、`error`、`messages_cleared`、`background`、`subagent`、`tool`、`interrupted`、`final_state`（`error`、`interrupted`、`cancelled` 或 `not_started`）、`waiting_for`、`waiting_for_tool`、`waiting_for_about`、`returns_at`、`refusal`。
-  - 模型的服务拒绝时有 `refusal`：`kind`（`key`、`sign_in`、`credit`、`limit`、`model`、`region`、`context`、`content`、`picture`、`size`、`address`、`busy`、`away` 或 `refused`）、`service`、`provider`、`model`、`said`（服务的原话）、`page`（账户充值的页面）与 `own`（地址是用户自己填的）。空的字段不会出现。
+  - 模型的服务拒绝时有 `refusal`：`kind`（`key`、`sign_in`、`credit`、`limit`、`model`、`region`、`context`、`content`、`picture`、`size`、`address`、`busy`、`away` 或 `refused`）、`service`、`provider`、`model`、`said`（服务的原话）、`page`（账号充值的页面）与 `own`（地址是用户自己填的）。空的字段不会出现。
 - `processing_start`、`processing_end`。
 - `user_input`：`content: str | list[dict]`。
 - `channel_message`：`channel`、`sender`、`content`、`message_id`、`reply_to`、`quote`、`timestamp`。
@@ -1522,7 +1522,7 @@ Request / response 用到的 Pydantic 模型。
 
 - HTTP 聊天会等到完整的回答。要流式传输时，请用聊天 WebSocket。
 - 那个 socket 会先发送频道里已有的消息，它们带有 `"history": true`。
-- `/ws/files/{agent_id}` 需要有工作目录的生物。
+- `/ws/files/{agent_id}` 需要有工作文件夹的生物。
 - 终端的大小改变时，请发送 `resize` 帧。
 
 ## 延伸阅读

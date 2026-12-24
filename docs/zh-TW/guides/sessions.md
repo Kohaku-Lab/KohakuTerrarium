@@ -57,7 +57,7 @@ tags:
 | `subagents` | 以 parent + name + run 為 key 的子代理對話快照 |
 | `jobs` | 工具與子代理的 job 紀錄 |
 | `messages` | 各 agent 與分支儲存的對話，切成共用的段 (為了快速恢復) |
-| `conversation` | 每個代理最新儲存的對話由哪些訊息組成 |
+| `conversation` | 每個 agent 最新儲存的對話由哪些訊息組成 |
 | `event_paths` | 每個事件所在的分支 |
 | `turn_rollup` | 每一輪的 token 與花費 |
 | `history_blocks`, `history_vectors` | events 的關鍵字（FTS5）與向量索引 (給 `kt search` 用；向量由 `kt embedding` 建立) |
@@ -76,7 +76,7 @@ tags:
 - **設定**：舊檔案保持原樣。檔案能寫入之後再儲存一次。
 - **新的工作階段**：檔案建立不了就不會開始。讓資料夾可以寫入，或用 `KT_SESSION_DIR` 換一個。
 - **工作資料夾不見了**：回答之前，對話裡會有一行說明。生物會繼續，但它的指令會失敗，直到資料夾回來或你換一個。
-- **電腦睡眠過**：醒來後這個回合會繼續。如果某個指令的時限在睡眠中用完，生物會知道電腦睡眠過。
+- **電腦睡眠過**：醒來後這一輪會繼續。如果某個指令的時限在睡眠中用完，生物會知道電腦睡眠過。
 - **`kt run --task`** 會把這些訊息印在 stderr，不混進回答。
 
 ### 舊格式的工作階段
@@ -87,11 +87,11 @@ tags:
 
 有些較舊的寫入端記錄了帶事件、輪次與分支 ID 的標準訊息，卻沒有更新工作階段的格式標記。遷移會原樣保留這些事件日誌、快照與壓縮參照，不會再轉換一次。
 
-如果一個工作階段混有標準歷史與舊式歷史、只有快照的代理，或只有觀測事件的代理，遷移會在建立目標之前拒絕。重複或無效的事件 ID 也需要先明確修復。原本的工作階段保持完整；遷移不會猜測新的身分，也不會自動修復先前遷移過的檔案。
+如果一個工作階段混有標準歷史與舊式歷史、只有快照的 agent，或只有觀測事件的 agent，遷移會在建立目標之前拒絕。重複或無效的事件 ID 也需要先明確修復。原本的工作階段保持完整；遷移不會猜測新的身分，也不會自動修復先前遷移過的檔案。
 
 ### 壓縮後的編輯與重新產生
 
-壓縮會改變即時提示並寫入快速恢復快照，但不會刪除追加式事件日誌。Studio 使用持久化的 `event_id`、`turn_index` 和 `branch_id` 定位可編輯的使用者訊息。儲存並重新執行或重新產生時，會從目標歷程建立新分支，只重用來源歷程仍相容的摘要與快照，不重用依賴已修改內容的表示。舊分支及其後續事件仍可切換與恢復。定位缺失、歧義、指向回合中注入輸入或與所選分支衝突時，操作會在不修改歷程的情況下失敗。
+壓縮會改變即時提示並寫入快速恢復快照，但不會刪除追加式事件日誌。Studio 使用持久化的 `event_id`、`turn_index` 和 `branch_id` 定位可編輯的使用者訊息。儲存並重新執行或重新產生時，會從目標歷程建立新分支，只重用來源歷程仍相容的摘要與快照，不重用依賴已修改內容的表示。舊分支及其後續事件仍可切換與恢復。定位缺失、歧義、指向輪次中注入輸入或與所選分支衝突時，操作會在不修改歷程的情況下失敗。
 
 ### 多模態編輯、重新產生與分支
 
@@ -140,9 +140,9 @@ checkpoint 可能已包含經過省略的工具輸出，而原始歷程重建可
 
 `<name>` 由 KT 產生，例如 `graph_1a2b3c4d5e6f_7a8b9c0d`，不代表內容：要找工作階段就用標題。`kt run` 與 `kt resume` 結束時會印出這個名稱。`KT_SESSION_DIR` 會統一調整 CLI、Studio 與 web API 的根目錄；單次執行明確指定的 `--session <path>` 優先。產生的媒體存放在所屬執行的工作階段檔旁，包含自訂 `session=` 路徑或 `Terrarium(session_dir=...)` 指定的目錄；兩者不同時，不會改存到全域 `KT_SESSION_DIR` 下。目錄名稱固定為：provider 產生圖片使用 `generated_images/`，影片使用 `generated_videos/`，一般工具的二進位輸出仍使用 `tool_outputs/`。刪除工作階段不會刪除其產物，除非你選擇刪除：確認框裡有一個針對圖片、影片與其他檔案的選項，預設不勾選，並顯示數量與大小。即使勾選，如果另一個已儲存的工作階段可能還要顯示它們（分叉、合併或拆分出的工作階段，或同一團隊的工作階段），產物仍會保留。工作階段的珍珠會隨工作階段一起刪除；分叉保有自己的珍珠。留在執行 KT 的電腦上的檔案，連同大小列在「設定 → **儲存**」，可以在那裡刪除：單一工作階段的檔案直接刪除，全部刪除前會先詢問。使用 `--no-session` 可停用工作階段持久化。
 
-什麼都沒發生的 `kt run` 不會留下工作階段檔。只要有過一個回合、頻道裡有訊息、有 Drive、取了名稱、改動過圖，或還有訊息在等待，檔案就會保留。用 `--session <path>` 指定的檔案一律保留，無法讀取的檔案也是。
+什麼都沒發生的 `kt run` 不會留下工作階段檔。只要有過一輪、頻道裡有訊息、有 Drive、取了名稱、改動過圖，或還有訊息在等待，檔案就會保留。用 `--session <path>` 指定的檔案一律保留，無法讀取的檔案也是。
 
-已送出但還沒進入任何回合的訊息，在恢復工作階段後會標示為**未傳送**，停在輸入框上方。網頁與 ktui 可以在那裡傳送或收回它；`--mode cli` 與 `--mode tui` 會在開始時用一行說明：`/unsent` 列出這些訊息，`/unsent send` 傳送，`/unsent drop` 捨棄。
+已送出但還沒進入任何輪次的訊息，在恢復工作階段後會標示為**未傳送**，停在輸入框上方。網頁與 ktui 可以在那裡傳送或收回它；`--mode cli` 與 `--mode tui` 會在開始時用一行說明：`/unsent` 列出這些訊息，`/unsent send` 傳送，`/unsent drop` 捨棄。
 
 ### 執行期儲存邊界
 
@@ -185,14 +185,14 @@ python scripts/inspect_session.py /path/to/saved.kohakutr --all --search "query"
 
 開啟或重新整理已儲存工作階段檢視器的 **Conversation** 分頁時，會載入歷史索引、樹和
 歷史頁，不主動計算統計摘要。索引中的 `viewer_agents` 按**同一個 Store** 未篩選摘要的
-預設順序列出主代理和 attached 代理，不代表叢集合併摘要的完整目錄。歷史索引仍只對應
+預設順序列出主代理和 attached agent，不代表叢集合併摘要的完整目錄。歷史索引仍只對應
 一個 Store；`targets` 保留原有合法 Conversation 目標（含頻道），發現
 attached 命名空間不會自動將其變成新的 Conversation 目標。
 
 切換至 Trace、Overview 或 Cost 時，才按需請求目前的摘要；同一資料重新整理代次重用
-已成功或進行中的摘要請求。除非使用者明確選擇代理，Trace 仍等待未篩選摘要決定預設
+已成功或進行中的摘要請求。除非使用者明確選擇 agent，Trace 仍等待未篩選摘要決定預設
 選擇。Live Inspector 即使停留在 Conversation，也保持摘要與 header 總量更新。僅列舉
-key 的代理探索不會消除舊工作階段缺少持久化計數器時的 Store 初始化掃描。
+key 的 agent 探索不會消除舊工作階段缺少持久化計數器時的 Store 初始化掃描。
 
 ## 存了什麼
 
@@ -266,13 +266,13 @@ engine = await Terrarium.resume("runs/swe_20240101.kohakutr", pwd="/work", llm=N
 graph_id = await engine.adopt_session("runs/other.kohakutr")
 ```
 
-兩者都接受路徑或 `SessionStore`；`llm=` 可以不寫，用來指定模型，可以是選擇器字串或模型物件，優先於這個工作階段裡先前用 `/model` 選的模型。圖的工作階段為每隻生物各存一個工作目錄。恢復在取得可寫入的 store、建立執行期、登記生命週期或接入生物之前，先做唯讀的工作目錄檢查。存下的目錄不能用時，呼叫端必須提供新的目錄、以唯讀打開歷史，或取消；不會默默退回 KohakuTerrarium 程序的目錄。
+兩者都接受路徑或 `SessionStore`；`llm=` 可以不寫，用來指定模型，可以是選擇器字串或模型物件，優先於這個工作階段裡先前用 `/model` 選的模型。圖的工作階段為每隻生物各存一個工作資料夾。恢復在取得可寫入的 store、建立執行期、登記生命週期或接入生物之前，先做唯讀的工作資料夾檢查。存下的目錄不能用時，呼叫端必須提供新的目錄、以唯讀打開歷史，或取消；不會默默退回 KohakuTerrarium 程序的目錄。
 
 用 `workspace_overrides={"creature-id": "/new/path"}` 只替換指定的生物。多隻生物共用的失效路徑也可以用檢查回傳的 `gap_id` 指定，只替換那一組的成員。單一值的 `pwd=` 把同一個目錄用於所有成員，不能和 `workspace_overrides` 一起用。
 
-接入成功後，確認過的替換會寫回圖的 manifest 與舊式 metadata，之後的恢復都沿用。儲存 checkpoint 失敗時，恢復會還原原本的工作目錄 metadata；沒有完全還原時記為 `partial_dirty`，不會當作正常，之後的檢查與恢復都會拒絕，直到修復那個工作階段。遠端與叢集的工作階段在實際執行各成員的 worker 上驗證路徑，並在第一次接入之前檢查所有成員。叢集 API 的呼叫端可以用成員的工作階段 ID 限定替換，所以不同 worker 上相同的生物或路徑組可以指到不同目錄。
+接入成功後，確認過的替換會寫回圖的 manifest 與舊式 metadata，之後的恢復都沿用。儲存 checkpoint 失敗時，恢復會還原原本的工作資料夾 metadata；沒有完全還原時記為 `partial_dirty`，不會當作正常，之後的檢查與恢復都會拒絕，直到修復那個工作階段。遠端與叢集的工作階段在實際執行各成員的 worker 上驗證路徑，並在第一次接入之前檢查所有成員。叢集 API 的呼叫端可以用成員的工作階段 ID 限定替換，所以不同 worker 上相同的生物或路徑組可以指到不同目錄。
 
-檔案存在但無法恢復（未知的類型、metadata 缺少設定路徑，或工作目錄沒有解決）時，會丟出有型別的恢復錯誤。
+檔案存在但無法恢復（未知的類型、metadata 缺少設定路徑，或工作資料夾沒有解決）時，會丟出有型別的恢復錯誤。
 
 恢復做的事：
 
@@ -429,11 +429,11 @@ await engine.apply_recipe("@kt-biome/terrariums/swe_team", session="runs/team.ko
 
 兩者也接受 `workspace_overrides` 與 `missing_images`，見 [Python API](../reference/python.md#terrarium-引擎)。
 
-恢復會重建工作階段保存的圖，每隻生物使用自己的工作目錄；不會對你的程序做 `os.chdir`。目錄失效時怎麼替換，見 [CLI 恢復](#cli-恢復)。
+恢復會重建工作階段保存的圖，每隻生物使用自己的工作資料夾；不會對你的程序做 `os.chdir`。目錄失效時怎麼替換，見 [CLI 恢復](#cli-恢復)。
 
 檔案存不下 Python 物件。如果 creature 的模型、工具或外掛是以物件傳入的（`llm=provider`、`tools=[...]`），重新開啟後會用它設定裡的模型，也沒有那些工具和外掛；`NotRestoredWarning` 會說明少了什麼。在 `resume` 傳入 `llm=` 可以重新給所有 creature 一個模型，其他的用 `creature.agent.add_tool(...)` 和 `await creature.agent.add_plugin(...)` 加回來。
 
-以物件傳入模型的 creature，凡是設定裡沒有另外指定模型的地方都用這個物件：它自己的回合、壓縮、工作階段標題、子代理，以及它在同一台機器上啟動的 creature。物件沒辦法送到另一台機器；在那裡啟動的 creature 會用那台機器的預設模型，`group_add_node` 的結果會說明這一點。
+以物件傳入模型的 creature，凡是設定裡沒有另外指定模型的地方都用這個物件：它自己的輪次、壓縮、工作階段標題、子代理，以及它在同一台機器上啟動的 creature。物件沒辦法送到另一台機器；在那裡啟動的 creature 會用那台機器的預設模型，`group_add_node` 的結果會說明這一點。
 
 用 Python 建立、由較早版本儲存的團隊，檔案裡可能只有第一個 creature 的設定。其他 creature 會保留對話和最後的系統提示詞，並使用預設的模型和工具。
 
@@ -498,7 +498,7 @@ compact:
 
 ## 列表與搜尋工作階段
 
-`kt serve` 的網頁介面與 `GET /api/sessions` 使用一份 sidecar 索引：`<session_dir>/.kt-index.kvault` 這一個 SQLite 檔，快取每個工作階段列表所需的 metadata（名稱、狀態、最後活動時間、代理、預覽…），並對文字欄位提供 BM25 搜尋。你不需要直接碰它；伺服器重新啟動，或在伺服器沒開時用 `kt run` 開始的工作階段，它都能保持一致。
+`kt serve` 的網頁介面與 `GET /api/sessions` 使用一份 sidecar 索引：`<session_dir>/.kt-index.kvault` 這一個 SQLite 檔，快取每個工作階段列表所需的 metadata（名稱、狀態、最後活動時間、agent、預覽…），並對文字欄位提供 BM25 搜尋。你不需要直接碰它；伺服器重新啟動，或在伺服器沒開時用 `kt run` 開始的工作階段，它都能保持一致。
 
 `GET /api/sessions` 的查詢參數：
 
@@ -563,7 +563,7 @@ kt run @kt-biome/creatures/swe --no-session
 ## 疑難排解
 
 - **聊天裡說檔案損壞了。** 不必做什麼：KT 把損壞的檔案改名為 `<name>.damaged-<n>` 放在一旁，並用還能讀取的全部內容做出新檔，在上面繼續。
-- **恢復時說有歷史圖片無法使用。** 應用程式與終端在打開對話前檢查本機 `file://` 參照與工作階段產物參照。放回檔案後重試就能保留圖片；所有回報的參照都能安全替換時，也可以確認換成文字註記。Lab worker 檢查自己的檔案系統。終端腳本可以選 `--missing-images=ignore|warn|error`；Python 呼叫端可以把同樣的 `missing_images=` 傳給 `Terrarium.resume`、`adopt_session` 或 `Studio.resume`。Python 預設是 `warn`：歷史不變，下一次模型請求若需要那張圖仍可能失敗。`ignore` 略過檢查；`error` 在接入工作階段前丟出 `MissingResumeImagesError`，例外帶有 `report`，含數量與每一個參照。`inspect_resume_images(path)` 不啟動代理也能回傳這份報告。兩者都在 `kohakuterrarium.session.resume.images`。
+- **恢復時說有歷史圖片無法使用。** 應用程式與終端在打開對話前檢查本機 `file://` 參照與工作階段產物參照。放回檔案後重試就能保留圖片；所有回報的參照都能安全替換時，也可以確認換成文字註記。Lab worker 檢查自己的檔案系統。終端腳本可以選 `--missing-images=ignore|warn|error`；Python 呼叫端可以把同樣的 `missing_images=` 傳給 `Terrarium.resume`、`adopt_session` 或 `Studio.resume`。Python 預設是 `warn`：歷史不變，下一次模型請求若需要那張圖仍可能失敗。`ignore` 略過檢查；`error` 在接入工作階段前丟出 `MissingResumeImagesError`，例外帶有 `report`，含數量與每一個參照。`inspect_resume_images(path)` 不啟動 agent 也能回傳這份報告。兩者都在 `kohakuterrarium.session.resume.images`。
 - **恢復之後有圖片不見了。** 在一隻閒置、有持久化工作階段的生物上執行 `/repair-images`，再用 `/repair-images --apply <confirmation>`（或網頁上的確認）確認預覽。它只替換可識別、已完成的較早輪次裡缺少的原圖或工作階段產物。上下文或檔案有變動時需要重新預覽。修復會儲存目前分支的上下文；記錄的事件與其他分支保持完整。被中斷、未完成或無法識別的輪次裡的圖片，請放回或重新附上，不要自動替換。
 - **壓縮跑不完 / OOM。** 摘要由生物自己的重模型撰寫。在設定 → **模型**選一個便宜的**壓縮用的模型**。
 - **改了生物的設定，恢復的工作階段卻看不到。** 工作階段沿用開始時的設定。要用改過的設定，請開新的工作階段。

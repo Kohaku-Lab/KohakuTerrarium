@@ -92,7 +92,7 @@ kt.__version__    # the version of KT
   - `MCPError(KTError)`：MCP 伺服器條目與連線錯誤的基底類別。
   - `MCPConfigError(MCPError, ConfigError)`：條目無效（未知 transport、未設定的 `${VAR}`）。
   - `MCPConnectionError(MCPError, ConnectionError)`：伺服器無法連上或拒絕握手；帶有 `server`、`url`、`status`。
-  - `MCPCommandNotFoundError(MCPConnectionError, FileNotFoundError)`：stdio 伺服器的命令無法啟動。
+  - `MCPCommandNotFoundError(MCPConnectionError, FileNotFoundError)`：stdio 伺服器的指令無法啟動。
   - `MCPTimeoutError(MCPConnectionError, TimeoutError)`：握手沒有在 `connect_timeout` 內完成。
 - 請求形 (給 studio 層用；HTTP adapter 會對應到狀態碼)：
   `NotFoundError(KTError, KeyError)`、
@@ -185,7 +185,7 @@ except kt.errors.KTError as e:
 - `agent.add_tool(tool, origin=None)`：registry + executor + prompt 一次搞定；對 `tool_name` 冪等（重新加入會取代工具及其來源）。`origin` 是 `ToolOrigin`，預設為 `runtime`。
 - `agent.set_tool_enabled(name, enabled) -> bool`：為此 agent 關閉或開啟工具（對模型隱藏、呼叫時拒絕、隨工作階段儲存）；回傳狀態是否改變。未註冊的名稱會拋出 `NotFoundError`。以 `agent.is_tool_enabled(name)` 與 `agent.disabled_tools` 讀取。
 - `await agent.add_plugin(plugin, *, enabled=True)`：即使在 `start()` 之後加入，也會觸發外掛的 `on_load`。
-- `agent.add_subagent(config)`：註冊一個 `SubAgentConfig`；模型從下一回合起即可呼叫。同名設定會被取代。
+- `agent.add_subagent(config)`：註冊一個 `SubAgentConfig`；模型從下一輪起即可呼叫。同名設定會被取代。
 - `agent.remove_subagent(name) -> bool`：移除一個子代理；執行中的任務會繼續完成。回傳該子代理先前是否已註冊。
 - `await agent.add_trigger(trigger, trigger_id=None) -> str` / `await agent.remove_trigger(id_or_trigger) -> bool`：加入並啟動一個觸發器，或停止並移除它。
 - `agent.set_system_prompt_section(owner, content)`：由 `owner` 管理的一段提示詞；`content` 為空就移除。`agent.update_system_prompt(content, replace=False)` 加進提示詞，或取代全部。
@@ -195,13 +195,13 @@ except kt.errors.KTError as e:
 
 其他執行期控制：
 
-- `agent.post_event(event) -> asyncio.Future | None`：立刻把一個 `TriggerEvent` 排進佇列，可從 agent 事件迴圈中的任何 task 呼叫。取用該事件的回合結束時，future 隨之完成；agent 不再接受事件時為 `None`。
+- `agent.post_event(event) -> asyncio.Future | None`：立刻把一個 `TriggerEvent` 排進佇列，可從 agent 事件迴圈中的任何 task 呼叫。取用該事件的一輪結束時，future 隨之完成；agent 不再接受事件時為 `None`。
 - `agent.waiting_events -> list[dict]`：正在等待執行中（或已暫停）agent 的事件，由舊到新：`id`、`kind`、`from`、`channel`、`preview`、`editable`。
 - `await agent.inject_input(content, source="programmatic", pending_id=None) -> bool`：推入輸入但不消費輸出。由執行中的輪次一併帶走、沒有自己的輪次時為 `False`。
 - `agent.edit_pending(pending_id, content) -> bool` / `agent.cancel_pending(pending_id) -> bool`：修改或丟棄還在等待的訊息。
 - `await agent.regenerate_last_response(...)`、`await agent.edit_and_rerun(message_idx, new_content, ...) -> bool`、`await agent.rewind_to(message_idx)`、`await agent.select_branch(turn_index=None, branch_id=None) -> int`：在新分支上重新回答、改一則訊息再重跑、丟掉之後的內容、從記錄過的分支繼續。agent 忙碌時會拋出 `HistoryMutationConflictError`。
 - `await agent.conversation_records() -> list[ConversationRecord]`：目前分支上發生的事，由舊到新（[欄位](plugin-hooks.md#外掛可以向生物要什麼)）。
-- `agent.turn_input_ids -> tuple[str, ...]`：目前回合已領取的新使用者輸入的 pending id，由舊到新排列；回合中途併入的輸入從被領取起就列出，即使它最後是空的。沒有回合在執行時為 `()`。重跑（regenerate / edit）與沒有字串 id 的輸入不計入。
+- `agent.turn_input_ids -> tuple[str, ...]`：目前這一輪已領取的新使用者輸入的 pending id，由舊到新排列；輪次中途併入的輸入從被領取起就列出，即使它最後是空的。沒有輪次在執行時為 `()`。重跑（regenerate / edit）與沒有字串 id 的輸入不計入。
 - `agent.switch_model(profile_name) -> str` / `agent.llm_identifier() -> str`
 - `agent.attach_session_store(store, *, capture_activity=True)`：接上一個 `SessionStore` sink。
 - `agent.set_output_handler(handler, replace_default=False)`
@@ -224,7 +224,7 @@ finally:
 - `agent.capture_context() -> ContextSnapshot` 是**同步**的，不要 await。它擷取有效對話分支的獨立、不可變快照，不改變父代理。未完成的原生工具呼叫組會排除在外，讓擷取的前綴對 provider 有效。
 - `creature.capture_context() -> ContextSnapshot` 與 `engine.capture_context(creature) -> ContextSnapshot` 同步轉交給該生物的 agent。
 - `ContextSnapshot` 由 `kohakuterrarium` 匯出。`messages` 與 `provenance` 回傳新解碼的容器，改動它們不會影響快照或父代理。`to_dict()` / `ContextSnapshot.from_dict(data)` 提供可序列化的往返。`conversation()` 建立另一個獨立的 `Conversation`。
-- provenance 記錄來源 agent、分支路徑與檢視、回合與分支 ID、事件水位、工作階段路徑，以及可取得時的模型。它說明上下文從哪裡來，不是指向來源分支的即時參照。
+- provenance 記錄來源 agent、分支路徑與檢視、輪次與分支 ID、事件水位、工作階段路徑，以及可取得時的模型。它說明上下文從哪裡來，不是指向來源分支的即時參照。
 
 ```python
 from kohakuterrarium import ContextSnapshot
@@ -328,8 +328,8 @@ async for ev in agent.run_stream("Refactor utils.py"):
 ## Terrarium 引擎
 
 模組：`kohakuterrarium.terrarium.engine.engine` (re-export 為
-`kohakuterrarium.Terrarium`)。多代理執行期引擎：托管行程內
-所有運行中的生物 (creature)；獨立 agent 就是一張單生物圖。
+`kohakuterrarium.Terrarium`)。多代理執行期引擎：托管程序內
+所有執行中的生物 (creature)；獨立 agent 就是一張單生物圖。
 
 建構：
 
@@ -376,7 +376,7 @@ async for ev in agent.run_stream("Refactor utils.py"):
   - `llm` / `strict` / `tools` / `plugins`：契約同 `Agent.build`。
   - `name`：生成時的顯示名稱覆寫。
 - `await engine.remove_creature(creature, *, split=True, subtree=False)`：停止 + 移除；可能觸發
-  圖的自動分割 (`split=False` 讓它保持一張圖)。它的孩子與頻道交給它的創建者；`subtree=True`
+  圖的自動分割 (`split=False` 讓它保持一張圖)。它的孩子與頻道交給它的建立者；`subtree=True`
   會把它底下的全部一起移除。
 - `await engine.set_spawn_budget(creature, *, limit=..., first=..., ratio=...)`：變更它
   底下可以活著多少生物 (`limit`)，或整條線每一隻的規則 (`first`、`ratio`)。
@@ -388,7 +388,7 @@ async for ev in agent.run_stream("Refactor utils.py"):
 
 - `await engine.add_channel(graph, name, description="", *, direct=False, creator=None, closed=None) -> ChannelInfo`
 - `await engine.update_channel(graph, name, *, description=None, closed=None) -> ChannelInfo`：
-  `None` 表示不變。關閉的頻道只有創建者那一方與特權生物能加入成員。
+  `None` 表示不變。關閉的頻道只有建立者那一方與特權生物能加入成員。
 - `await engine.rename_channel(graph, old, new) -> str`
 - `await engine.remove_channel(graph, name) -> TopologyDelta`：可能觸發自動分割。
 - `await engine.connect(sender, receiver, *, channel=None) -> ConnectionResult`：
@@ -412,7 +412,7 @@ async for ev in agent.run_stream("Refactor utils.py"):
   `session` 遵循 `add_creature` 的契約，但會替整張圖建立一個
   生態瓶型的 store。
 - `await engine.adopt_session(store, *, pwd=None, workspace_overrides=None, llm=None, io="none", missing_images="warn", image_repair_confirmation=None, graph_id=None, closed_members=()) -> str`：
-  把已儲存的工作階段恢復進這個運行中的引擎；回傳 `graph_id`。儲存的 id 只要
+  把已儲存的工作階段恢復進這個執行中的引擎；回傳 `graph_id`。儲存的 id 只要
   沒被執行中的生物或圖占用就會保留，見[恢復後的 id](../guides/sessions.md#恢復後的-id)。
 - `await engine.attach_session(graph, store)`：把一個
   `SessionStore` 掛到圖上 (傳路徑則就地建立)。
@@ -487,7 +487,7 @@ async with kt.Terrarium(session_dir="runs/") as engine:
 ## Creature
 
 模組：`kohakuterrarium.terrarium.creature.host` (re-export 為
-`kohakuterrarium.Creature`)。引擎對一隻運行中 agent 的 handle。
+`kohakuterrarium.Creature`)。引擎對一隻執行中 agent 的 handle。
 由 `add_creature` / `with_creature` 回傳；不直接建構。
 
 屬性：`creature_id`、`name`、`agent: Agent`、`graph_id`、
@@ -577,7 +577,7 @@ with kt.SessionReader("runs/student-42.kohakutr") as r:
 - `await Terrarium.resume(store_or_path, ...)`：
   從已儲存的工作階段建一個新引擎。
 - `await engine.adopt_session(store_or_path, ...) -> str`：
-  恢復進運行中的引擎。
+  恢復進執行中的引擎。
 - `await engine.shutdown()` 會關閉引擎建立的每個 store
   (檔案不會再卡在 `status: "running"`)。
 
@@ -652,7 +652,7 @@ for pkg in packages.list_packages():
 ## Browser
 
 模組：`kohakuterrarium.browser`，惰性門面 (PEP 562)：import 它不會載入任何
-子模組，也絕不會 import Playwright。它是 `browser` 插件背後的執行環境，可以
+子模組，也絕不會 import Playwright。它是 `browser` 外掛背後的執行環境，可以
 單獨使用；見
 [guides/browser](../guides/browser.md#在你自己的工具或程式碼裡使用瀏覽器)。
 
@@ -668,7 +668,7 @@ for pkg in packages.list_packages():
   `reach() -> Reach` 說明網頁以外還能打開什麼；不給時全部可以。
 - `await session.read_page(url, *, max_chars=1_000_000) -> PageRead`：
   在一個工作階段其他操作看不到的暫時分頁中載入 `url`，以資料形式回傳。
-  URL 檢查、代理與網路政策都與 `navigate` 相同。這不是隔離的讀取：這個分頁與工作階段共用
+  URL 檢查、agent 與網路政策都與 `navigate` 相同。這不是隔離的讀取：這個分頁與工作階段共用
   cookie、儲存空間、快取與 service worker。
 - `await read_page(url, options=None, *, external_check=None, max_chars=1_000_000, driver=None) -> PageRead`：
   同上，但用自己的瀏覽器，並在回傳前關閉它。和 `BrowserSession` 一樣，除了 `external_check`
@@ -685,20 +685,20 @@ for pkg in packages.list_packages():
   `text`（`document.body.innerText`）、`html_truncated`、`text_truncated`。
   `options.secrets` 中設定的密鑰以及頁面密碼欄位的值會從每一項中遮蔽；除此之外內容都是不受信任的
   頁面文字。
-- `BrowserOptions`：插件 options 的凍結 dataclass；
+- `BrowserOptions`：外掛 options 的凍結 dataclass；
   `BrowserOptions.from_mapping(dict)` 驗證一般資料。
 - `BrowserResult`：面向 agent 的操作（`navigate`、`snapshot`、`act`、
   `screenshot`、`evaluate`、`tab_*`）的回傳值；`text` 是替模型排好的文字。
 
 Agent 共用的工作階段：
 
-- `BROWSER_SERVICE`：插件發布時用的 `runtime_services` 鍵（`"browser"`）。
+- `BROWSER_SERVICE`：外掛發布時用的 `runtime_services` 鍵（`"browser"`）。
 - `BrowserAccess`：具有 `session` 與
   `await prepare(context) -> BrowserSession` 的協定，`prepare` 會執行發布者
   的逐次呼叫檢查。
 - `browser_access(context) -> BrowserAccess | None`
 - `await agent_session(context) -> BrowserSession | None`：一次工具呼叫所用的
-  agent 工作階段；沒有載入 browser 插件時為 `None`。
+  agent 工作階段；沒有載入 browser 外掛時為 `None`。
 
 型別化錯誤（都是 `BrowserError(KTError)`）：`BrowserUnavailableError`
 （缺少 Playwright 或 Chromium）、`BrowserLaunchError`、`BrowserClosedError`、

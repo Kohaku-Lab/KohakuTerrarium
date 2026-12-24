@@ -76,11 +76,11 @@ docker compose -f examples/deployment/compose-all.yml logs -f kt
 ### 局限
 
 - 无法超出单容器 CPU / 内存。
-- 内嵌 worker 与 host 容器共享文件系统与凭证，没有 per-worker 隔离。
+- 内嵌 worker 与 host 容器共享文件系统与凭据，没有 per-worker 隔离。
 
 ## 模式 2：host + N 个同机 worker
 
-适用于你希望 worker 进程相互隔离（per-worker LLM 凭证 / per-worker 计算），但又不需要跨机器部署的情形。使用 Docker secret 让共享 token 永远不出现在 `docker inspect` 中。
+适用于你希望 worker 进程相互隔离（per-worker LLM 凭据 / per-worker 计算），但又不需要跨机器部署的情形。使用 Docker secret 让共享 token 永远不出现在 `docker inspect` 中。
 
 ```yaml
 # examples/deployment/compose-host-clients.yml（节选）
@@ -203,7 +203,7 @@ volumes:
 - Kubernetes liveness / readiness 探针
 - 反向代理上游健康检查（滚动重启时 nginx 会自动剔除该后端）
 
-`/healthz` 表示「进程存活」。`/readyz` 表示「Lab 传输已绑定并接受 worker」，用它作为负载均衡轮转的依据。
+`/healthz` 表示“进程存活”。`/readyz` 表示“Lab 传输已绑定并接受 worker”，用它作为负载均衡轮转的依据。
 
 ## 持久化状态
 

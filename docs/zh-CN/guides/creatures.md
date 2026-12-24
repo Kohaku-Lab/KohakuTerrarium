@@ -9,17 +9,17 @@ tags:
 
 # 生物
 
-给想要撰写、自定义或封装独立 agent 的读者。
+给想要撰写、自定义或封装独立 Agent 的读者。
 
-**生物**是一个自包含的 agent：拥有自己的控制器、工具、子代理、触发器、提示词与 I/O。一只生物可以独立运行（`kt run path/to/creature`）、继承自另一只生物，或封装在包中发布。它永远不会知道自己是否身处某个生态瓶中。
+**生物**是一个自包含的 Agent：拥有自己的控制器、工具、子代理、触发器、提示词与 I/O。一只生物可以独立运行（`kt run path/to/creature`）、继承自另一只生物，或封装在包中发布。它永远不会知道自己是否身处某个生态瓶中。
 
-概念预习：[什么是 agent](../concepts/foundations/what-is-an-agent.md)、[组合 agent](../concepts/foundations/composing-an-agent.md)、[模块索引](../concepts/modules/README.md)。
+概念预习：[什么是 Agent](../concepts/foundations/what-is-an-agent.md)、[组合 Agent](../concepts/foundations/composing-an-agent.md)、[模块索引](../concepts/modules/README.md)。
 
 ## 在哪里设置
 
 | 要做的事 | 网页、桌面应用 | ktui | 命令行 |
 |---|---|---|---|
-| 做一只新生物 | **Studio** → **新建** → **一个生物** | | `kt setup --start own`，或一个有 `config.yaml` 的文件夹 |
+| 做一只新生物 | **Studio** → **新建** → **一只生物** | | `kt setup --start own`，或一个有 `config.yaml` 的文件夹 |
 | 改它的提示词、工具与插件 | **Studio** → 那只生物 | | 文字编辑器；包里的用 `kt edit @<package>/creatures/<name>` |
 | 启动它 | **新会话** → **由配置** | 在会话里 `/spawn <文件夹>` | `kt-ui <文件夹>` |
 | 只改运行中的这一只 | 会话的**设置** | 全屏（`ctrl+t`）的设置（`alt+5`）的 **这个会话** 部分 | |
@@ -39,7 +39,7 @@ creatures/my-agent/
   memory/                # 可选的文字 / Markdown 记忆文件 (惯例)
 ```
 
-查找顺序为：`config.yaml` → `config.yml` → `config.json` → `config.toml`。环境变量插值（`${VAR}` 或 `${VAR:default}`）可在 YAML 任意位置使用。子文件夹名称只是惯例：loader 会依每个 `module:` 路径相对于代理文件夹解析，但并不会自动扫 `tools/` 或 `subagents/`。
+查找顺序为：`config.yaml` → `config.yml` → `config.json` → `config.toml`。环境变量插值（`${VAR}` 或 `${VAR:default}`）可在 YAML 任意位置使用。子文件夹名称只是惯例：loader 会依每个 `module:` 路径相对于 Agent 文件夹解析，但并不会自动扫 `tools/` 或 `subagents/`。
 
 ### 最小设置
 
@@ -161,7 +161,7 @@ KT 会自动加上生物需要知道的事：它的工具、运行方式与工�
 
 程序性的 skill 和工具文档是分开的。找到的包 skill 默认停用，由生物用 `skills:` 打开；提示词只得到一份有字节上限的 skill 索引，不会放入每份 `SKILL.md` 的全文。
 
-用 `skill`、`info` 或 `/<skill-name>` 加载从文件读取的 skill 时，会附上它的绝对目录。它附带的参考资料、脚本与素材以那个目录为准，工具调用请用绝对路径。明确写出的项目相对路径仍指项目；加载 skill 不会改变工作目录。`/skill show <name>` 显示同样的说明。附带文件只在需要时读取。
+用 `skill`、`info` 或 `/<skill-name>` 加载从文件读取的 skill 时，会附上它的绝对目录。它附带的参考资料、脚本与素材以那个目录为准，工具调用请用绝对路径。明确写出的项目相对路径仍指项目；加载 skill 不会改变工作文件夹。`/skill show <name>` 显示同样的说明。附带文件只在需要时读取。
 
 `skill` 工具也能不加载内文就找 skill。`skill()` 浏览已启用且模型看得到的 skill；`skill(query="...")` 要求每个以空白分开的字都出现在完整名称或说明里（不分大小写，名称完全相同的排最前）。隐藏与停用的 skill 不列出；每个条目一行，完整名称加上截短的说明，并附总数与下一页的调用；`offset`（默认 0）与 `limit`（默认 10，最多 50）分页。加上 `name` 与选用的 `arguments` 就是使用一个 skill。提示词里的索引放不下时，会提示改用浏览与搜索。
 
@@ -181,7 +181,7 @@ description_i18n:
 ---
 ```
 
-`/` 菜单按当前界面语言挑选项目；该语言缺少（或整个字段缺少）时退回 `description`。任意字符串 locale 键都会保留；格式不正确的值（`description_i18n` 不是映射、值不是字符串、空键或空值）会被忽略。此字段只由命令列表（command inventory）返回：技能索引与模型看到的内容仍使用 `description`。
+`/` 菜单按当前界面语言挑选项目；该语言缺少（或整个字段缺少）时退回 `description`。任意字符串 locale 键都会保留；格式不正确的值（`description_i18n` 不是映射、值不是字符串、空键或空值）会被忽略。此字段只由命令行表（command inventory）返回：技能索引与模型看到的内容仍使用 `description`。
 
 ## 工具格式
 
@@ -281,7 +281,7 @@ termination:
   keywords: ["DONE", "SHUTDOWN"]
 ```
 
-只要任一条件达成，代理就会停止。`keywords` 会对控制器输出做子字符串比对。
+只要任一条件达成，Agent 就会停止。`keywords` 会对控制器输出做子字符串比对。
 
 如果要的不是停止条件，而是父代理与子代理共享的轮次上限，在生物上用 `max_iterations`，在子代理上用 `budget_*` 选项。
 
@@ -302,14 +302,14 @@ session_key: shared_workspace
 它们存在于文本形式的 `tool_format`（bracket、XML），与它共享语法；`native` 的生物改用 `info` 与 `skill` 工具。以下是 bracket 例子，占位处以裸识别字表示：
 
 - `[/info]tool_or_subagent[info/]`：需要时加载完整文档。
-- `[/read_job]job_id[read_job/]`：读取后台作业的输出（内文接受 `--lines N` 与 `--offset M`）。
-- `[/jobs][jobs/]`：列出运行中的作业与其 ID。
-- `[/wait]job_id[wait/]`：这一轮等到后台作业完成。
+- `[/read_job]job_id[read_job/]`：读取后台任务的输出（内文接受 `--lines N` 与 `--offset M`）。
+- `[/jobs][jobs/]`：列出运行中的任务与其 ID。
+- `[/wait]job_id[wait/]`：这一轮等到后台任务完成。
 - `[/skill]skill_name [args][skill/]`：明确使用一个 skill。
 
-命令名称与工具名称共享同一个命名空间；读取作业输出的命令叫 `read_job`，就是为了不和读文件工具 `read` 冲突。
+命令名称与工具名称共享同一个命名空间；读取任务输出的命令叫 `read_job`，就是为了不和读文件工具 `read` 冲突。
 
-代理用这些命令读取流式传输的工具输出、查询没记住的文档，以及和自己的后台工作同步。
+Agent 用这些命令读取流式传输的工具输出、查询没记住的文档，以及和自己的后台工作同步。
 
 ## 用户命令
 
@@ -318,7 +318,7 @@ session_key: shared_workspace
 | 命令 | 别名 | 效果 |
 |---|---|---|
 | `/help` | `/h`, `/?` | 列出命令 |
-| `/status` | `/info` | 模型、消息、工具、作业、压缩状态 |
+| `/status` | `/info` | 模型、消息、工具、任务、压缩状态 |
 | `/clear` | | 清除对话 |
 | `/model [name]` | `/llm` | 列出或切换 LLM 配置文件 |
 | `/compact` | | 手动压缩 |
@@ -431,7 +431,7 @@ kt run @my-creatures/creatures/my-agent
 
 ## 疑难排解
 
-- **代理不理会工具调用语法。** 检查 `tool_format`。设成 `native` 时，底层供应商必须支持。
+- **Agent 不理会工具调用语法。** 检查 `tool_format`。设成 `native` 时，底层供应商必须支持。
 - **system prompt 里有两份工具栏表。** 你在 `system.md` 里写了一份。删掉它；聚合器会自动加入。
 - **继承后子层盖掉了全部。** 纯量就是这样。要保留父层的列表，就不要在子层重新声明。
 - **`base_config: "@pkg/..."` 找不到。** 用 `kt list` 确认包已安装；包参照位于 `~/.kohakuterrarium/packages/`。

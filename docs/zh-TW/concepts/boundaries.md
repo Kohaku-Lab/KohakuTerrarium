@@ -46,7 +46,7 @@ tags:
 
 - 你**已經很滿意某個現成 agent 產品**，而且你的需求也**很穩定**。如果 Claude Code、OpenClaw，或某個現成內部工具已經能滿足你的需求，而且你也不預期需求會變，切過來只會增加成本，不會帶來回報。
 - 你的**心智模型和框架對不上**。如果你對 agent 的理解無法自然映射到 controller / tools / triggers / sub-agents / channels，上硬套只會讓事情更糟，不會更好。這時候就用別的東西，或者自己寫另一個框架。
-- 你的工作負載需要**超低延遲**，你真的在意每個操作都低於 50 ms。KohakuTerrarium 優先優化的是正確性與靈活性；asyncio 開銷、事件佇列、output router、session persistence 都會帶來一些成本。大多數時候沒問題；有時候就是不行。
+- 你的工作負載需要**超低延遲**，你真的在意每個操作都低於 50 ms。KohakuTerrarium 優先最佳化的是正確性與靈活性；asyncio 開銷、事件佇列、output router、session persistence 都會帶來一些成本。大多數時候沒問題；有時候就是不行。
 - 你就是**不想用它**。這是完全合理的理由。若維護者對某個框架心生反感，那它就不該待在那個 codebase 裡。
 
 ## 把這一頁當成一種授權

@@ -35,7 +35,7 @@ KohakuTerrarium 的 `kt` CLI 和 网页界面是同一个引擎的两种界面�
 | `kt config mcp edit` | 设置 → MCP 服务器 → 行 **编辑** 按钮 → 弹窗 | ✅ |
 | `kt config spawn show/set` | 设置 → **生物运行** → 生成生物的空间 | ✅ |
 | `kt config node show/set` | 设置 → **生物运行** → 生物在哪里运行 | ✅ |
-| `kt config logs show/set` | 设置 → **软件** → 日志文件 | ✅ |
+| `kt config logs show/set` | 设置 → **软件** → 日志 | ✅ |
 | `kt config moved` | **资源库** → **已安装**会标出文件夹不在了的链接包 | 只有命令行 |
 | `kt config show / path` | 设置 → **存储** → 文件表 | ✅ |
 | `kt config edit <name>` | 设置 → 存储 → 行 **编辑** | ✅ |
@@ -53,7 +53,7 @@ KohakuTerrarium 的 `kt` CLI 和 网页界面是同一个引擎的两种界面�
 | `kt history search/index` | 和 `kt search`、`kt embedding` 相同 | ✅ |
 | `kt history rebuild` | 没有：会话必须在各处都关闭 | 🔧 |
 | `kt drive ...` | 打开的会话的 **驱力**；已保存的在 历史 → **查看** → **驱力** | ✅ |
-| `kt link invite/list/remove` | agent 列表旁的 **+** → **外面的 Agent**，见[共生者](symbionts.md) | ✅ |
+| `kt link invite/list/remove` | Agent 列表旁的 **+** → **外面的 Agent**，见[共生者](symbionts.md) | ✅ |
 | `kt gems ...` | 侧边栏的 **Gems**，见 [Gems](gems.md) | ✅ |
 
 ## 包管理（Packages）
@@ -93,7 +93,7 @@ KohakuTerrarium 的 `kt` CLI 和 网页界面是同一个引擎的两种界面�
 | `kt doctor` | 设置 → **检查** 列出对外开放和不问就运行的事；模型与文件夹的检查只在 CLI | ⚠️ |
 | `kt serve at-login` | 设置 → **启动** | ✅ |
 | `kt serve tunnel` | 设置 → **在外面使用** | ✅ |
-| `kt mcp-serve` | 设置 → 在外面使用 → **agent** | ✅ |
+| `kt mcp-serve` | 设置 → 在外面使用 → **Agent** | ✅ |
 | `kt shims` | 设置 → 桌面应用 → **终端命令** | ✅ |
 
 ## Lab / 多节点

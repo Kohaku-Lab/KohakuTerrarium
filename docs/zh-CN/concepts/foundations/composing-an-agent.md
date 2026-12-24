@@ -1,6 +1,6 @@
 ---
 title: 组合一个 Agent
-summary: 六只生物模块如何在运行时透过单一 TriggerEvent 信封互动。
+summary: 六只生物模块如何在运行时通过单一 TriggerEvent 信封互动。
 tags:
   - concepts
   - foundations
@@ -23,7 +23,7 @@ tags:
 - 上下文注入 → `TriggerEvent(type="context_update", ...)`
 - 错误 → `TriggerEvent(type="error", stackable=False, ...)`
 
-所有事情共享一个信封。控制器不需要为每一种来源各写一条不同的程序路径；它只要问：「我这一轮拿到了哪些事件？」这就是整个架构上的简化。
+所有事情共享一个信封。控制器不需要为每一种来源各写一条不同的程序路径；它只要问：“我这一轮拿到了哪些事件？”这就是整个架构上的简化。
 
 ## 事件队列
 
@@ -41,11 +41,11 @@ tags:
   +------------+
 ```
 
-每一个唤醒来源都会把事件推进同一个队列。多个「同时」到达的事件可以是 **stackable** 的：控制器会把它们合并成同一轮的用户消息，因此一波活动高峰不会直接变成一波 LLM 调用高峰。
+每一个唤醒来源都会把事件推进同一个队列。多个“同时”到达的事件可以是 **stackable** 的：控制器会把它们合并成同一轮的用户消息，因此一波活动高峰不会直接变成一波 LLM 调用高峰。
 
-不可堆叠的事件（错误、优先讯号）会打断这个批次。它们会在自己的轮次里单独处理。
+不可堆叠的事件（错误、优先信号）会打断这个批次。它们会在自己的轮次里单独处理。
 
-事件一产生就进入队列，回合进行中也一样。运行中的回合会在每个工具轮次的边界（工具返回之后、下一次 LLM 调用之前）取走等待中的事件。在那之前，客户端会把它列为等待中；它在对话里出现的位置，就是回合取走它的位置，不会插进还在书写的回复中间。
+事件一产生就进入队列，一轮进行中也一样。运行中的轮次会在每个工具轮次的边界（工具返回之后、下一次 LLM 调用之前）取走等待中的事件。在那之前，客户端会把它列为等待中；它在对话里出现的位置，就是轮次取走它的位置，不会插进还在书写的回复中间。
 
 ## 一轮的流程，逐步拆开
 
@@ -80,14 +80,14 @@ tags:
 
 - **输入 (Input)** 会把事件推进队列；除此之外它本身没有变。
 - **触发器 (Trigger)** 各自拥有一个背景 task，当条件成立时就把事件推进队列。
-- **工具与子代理** 透过 executor / sub-agent manager 执行。它们完成后会变成新的事件，回圈就这样闭合。
+- **工具与子代理** 通过 executor / sub-agent manager 执行。它们完成后会变成新的事件，循环就这样闭合。
 - **输出 (Output)** 消费控制器产生的文字与工具活动串流，并把它送往一个或多个 sink（stdout、TTS、Discord，或任何你配置的目的地）。
 
 ## 在这个层级，概念文件有涵盖与没涵盖什么
 
 本页是架构总览。每个模块更深入的故事，都在各自的模块文件里：
 
-- [Controller](../modules/controller.md)：回圈本身
+- [Controller](../modules/controller.md)：循环本身
 - [Input](../modules/input.md)：第一个触发器
 - [Trigger](../modules/trigger.md)：从世界到 Agent 的唤醒
 - [Output](../modules/output.md)：从 Agent 到世界
@@ -103,4 +103,4 @@ tags:
 
 - [Agent as a Python object](../python-native/agent-as-python-object.md)：这张图在嵌入式使用时，如何映射回一般 Python。
 - [impl-notes/stream-parser](../impl-notes/stream-parser.md)：为什么工具会在 LLM 停止之前就开始执行。
-- [impl-notes/prompt-aggregation](../impl-notes/prompt-aggregation.md)：驱动这个回圈的 system prompt 是怎么建出来的。
+- [impl-notes/prompt-aggregation](../impl-notes/prompt-aggregation.md)：驱动这个循环的 system prompt 是怎么建出来的。

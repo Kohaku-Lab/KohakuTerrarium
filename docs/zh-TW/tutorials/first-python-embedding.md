@@ -161,7 +161,7 @@ agent 加能力（`agent.add_tool(...)`、`await agent.add_plugin(...)`），
 
 ## 步驟 5：托管進引擎，帶一個 session 檔
 
-目標：每隻生物自己的工作目錄 + 一個可恢復的 session 檔，
+目標：每隻生物自己的工作資料夾 + 一個可恢復的 session 檔，
 完全沒有持久化儀式。
 
 ```python
@@ -211,7 +211,7 @@ with SessionReader("runs/clerk.kohakutr") as r:
 
 ## 步驟 7：恢復它
 
-目標：在新的行程裡把對話接回來。
+目標：在新的程序裡把對話接回來。
 
 ```python
 import asyncio

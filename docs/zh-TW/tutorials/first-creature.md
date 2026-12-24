@@ -15,7 +15,7 @@ tags:
 
 **先決條件：**`PATH` 中已有 `kt`（從 repo 執行 `uv pip install -e .`，或使用已發佈版本安裝），以及一台可呼叫 API 的機器。用 `pip` 安裝時，`kt ui` 需要額外的 `ktui`：`pip install "kohakuterrarium[ktui]"`。
 
-生物是一個獨立代理：controller + input + output + tools（+ 可選的 triggers、sub-agents、plugins）。本教學會走最短路徑，帶你碰到所有相關的核心組件。
+生物是一個獨立 agent：controller + input + output + tools（+ 可選的 triggers、sub-agents、plugins）。本教學會走最短路徑，帶你碰到所有相關的核心組件。
 
 ## 步驟 1：安裝預設套件
 
@@ -51,7 +51,7 @@ kt login codex
 kt config key set openai
 ```
 
-你也可以設定預設模型 preset，這樣每次執行命令時就不用帶 `--llm`：
+你也可以設定預設模型 preset，這樣每次執行指令時就不用帶 `--llm`：
 
 ```bash
 kt model list

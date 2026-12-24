@@ -73,8 +73,8 @@ factory(config, engine=None, pwd=None, llm=None, io="none")       # -> AgentFact
   自己起一个私有引擎、并随 runnable 一起拆掉；传共享引擎可以在多个
   compose Agent 之间摊薄启动成本（此时关闭 runnable 只移除它的生物，
   绝不动你的引擎）。
-- `pwd`：生物的工作目录（无全局 chdir）。
-- `llm`：profile 名、`LLMProfile` 或提供商实例，与
+- `pwd`：生物的工作文件夹（无全局 chdir）。
+- `llm`：profile 名、`LLMProfile` 或供应商实例，与
   `Agent.build` / `Terrarium.add_creature` 的语法相同。
 - `io`：`"none"`（默认）不启动配置里的输入，`"headless"` 连输出也静音，
   `"config"` 两者都启动。
@@ -116,7 +116,7 @@ async with Terrarium(session_dir="sessions") as engine:
 这个团队的两只生物存在同一个会话里，之后可以在网页、ktui 或用
 `kt resume` 打开。流水线本身不会保存：再运行一次就是从第一步开始。
 
-一步就是生物的一个回合。生物留在后台运行的工作，下一步不会等。
+一步就是生物的一轮。生物留在后台运行的工作，下一步不会等。
 
 ## 作者 ↔ 评审循环
 
@@ -265,7 +265,7 @@ for at in trace.steps:             # 函数和生物都在，按开始的顺序
 
 流水线失败时 `trace` 不会抛错：`trace.ok` 是 false，`trace.error` 是原因，
 读 `trace.value` 才会抛出来，走到那里为止的每一步都在记录里。`at.turns` 是每个
-回合的 `TurnResult`，有工具、图片和 token。
+轮次的 `TurnResult`，有工具、图片和 token。
 
 `stream` 边运行边给同样的内容，用的是 `run_stream` 的事件：
 
@@ -337,7 +337,7 @@ pipeline = (
   `>> (lambda results: ...)` 来收拢。
 - **`each() needs a list of items`。** 前一步返回的是文本或模型。用
   `.returns(list[str])`，或用函数把列表拿出来。
-- **重试不重试。**`* N` 只在异常时触发；Agent 这一步的回合失败时
+- **重试不重试。**`* N` 只在异常时触发；Agent 这一步的轮次失败时
   会抛出 `TurnError`。用
   `.fails_when(pred)` 把“看着不对的成功”变成异常。
 - **步骤之间类型不匹配。** 每一步的输出就是下一步的输入。插一个

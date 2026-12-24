@@ -9,7 +9,7 @@ tags:
 
 KohakuTerrarium 是一个用于构建真正 Agent 的框架，而不只是 LLM 包装器。
 
-其中的一级抽象是 **生物**：一种可独立运行的代理，拥有自己的控制器、工具、子代理、触发器、提示词以及输入/输出。生物可以独立运行、继承自另一只生物，或随套件一同发布。**生态瓶** 是承载生物的运行引擎：一只生物就是只有一个节点的图，一队生物是用频道接起来的图。只用一只生物时，你不必直接操作引擎；要管理成员、接线与会话时再学它。所有内容都以 Python 实现，你可以把其中任何部分嵌入自己的代码中。
+其中的一级抽象是 **生物**：一种可独立运行的 Agent，拥有自己的控制器、工具、子代理、触发器、提示词以及输入/输出。生物可以独立运行、继承自另一只生物，或随包一同发布。**生态瓶** 是承载生物的运行引擎：一只生物就是只有一个节点的图，一队生物是用频道接起来的图。只用一只生物时，你不必直接操作引擎；要管理成员、接线与会话时再学它。所有内容都以 Python 实现，你可以把其中任何部分嵌入自己的代码中。
 
 这份文档分为四个层次：tutorials（教程）、guides（任务导向）、concepts（心智模型）和 reference（完整查询）。请根据你当前所处的阶段选择合适的内容。
 
@@ -18,7 +18,7 @@ KohakuTerrarium 是一个用于构建真正 Agent 的框架，而不只是 LLM �
 | 你现在是... | 从这里开始 |
 |---|---|
 | **正在评估这个项目** | [快速开始](guides/getting-started.md) · [什么是 Agent](concepts/foundations/what-is-an-agent.md) · [`kt-biome`](https://github.com/Kohaku-Lab/kt-biome) |
-| **正在使用 CLI / 仪表板** | [快速开始](guides/getting-started.md) · [服务部署](guides/serving.md) · [CLI 参考](reference/cli.md) |
+| **正在使用 CLI / 网页界面** | [快速开始](guides/getting-started.md) · [服务部署](guides/serving.md) · [CLI 参考](reference/cli.md) |
 | **正在创建生物** | [生物](guides/creatures.md) · [配置](guides/configuration.md) · [自定义模块](guides/custom-modules.md) |
 | **正在嵌入到 Python** | [以编程方式使用](guides/programmatic-usage.md) · [组合](guides/composition.md) · [Python API](reference/python.md) |
 | **正在为框架本身做贡献** | [开发指南](dev/README.md) · [框架内部机制](dev/internals.md) · [测试](dev/testing.md) |
@@ -44,10 +44,10 @@ KohakuTerrarium 是一个用于构建真正 Agent 的框架，而不只是 LLM �
 
 **第一步**
 
-- [快速开始指南](guides/getting-started.md)：安装框架、安装 kt-biome、启动一个 agent。
+- [快速开始指南](guides/getting-started.md)：安装框架、安装 kt-biome、启动一个 Agent。
 - [模型与密钥](guides/models-and-keys.md)：连接供应商、存放密钥或登录、选择模型。
 - [改东西前先询问](guides/asking-before-changes.md)：生物在运行命令或改文件之前要不要先问你。
-- [应用的设置](guides/settings.md)：主题、语言、通知、日志文件、文件夹，以及哪些东西对外开放。
+- [应用的设置](guides/settings.md)：主题、语言、通知、日志、文件夹，以及哪些东西对外开放。
 - [备份与搬家](guides/back-up-and-move.md)：复制 KT、换新电脑，以及换了位置的文件夹。
 - [费用](guides/cost.md)：一个会话花了多少，以及怎么少花一点。
 - [终端界面](guides/ktui.md)：ktui 的页面、按键与命令。
@@ -67,13 +67,13 @@ KohakuTerrarium 是一个用于构建真正 Agent 的框架，而不只是 LLM �
 - [电脑操作](guides/computer-use.md)：生物自己的屏幕，在 Docker、WSL 里，或 Linux 上你的屏幕旁边。
 - [浏览器](guides/browser.md)：`browser` 插件：真正的 Chromium、它的六个工具、网络策略、sandbox 与 permgate。
 - [共生者](guides/symbionts.md)：用 `kt-link` 邀请 Claude Code、Codex 或其他 KT 外面的 Agent 进入会话，或让它管理整个 KT。
-- [外部生物](guides/external-creatures.md)：把外部 agent harness 作为生物运行；接口、host 服务、后端绑定。
+- [外部生物](guides/external-creatures.md)：把外部 Agent harness 作为生物运行；接口、host 服务、后端绑定。
 
 **从其他设备与在服务器上**
 
 - [在外面使用](guides/use-from-outside.md)：用手机使用你的 KT，以二维码配对。
-- [服务部署指南](guides/serving.md)：`kt serve` 提供的 HTTP API + WebSocket + Web Dashboard、`kt app` 提供桌面版。
-- [认证](guides/authentication.md)：主机令牌、管理令牌与用户账户。
+- [服务部署指南](guides/serving.md)：`kt serve` 提供的 HTTP API + WebSocket + 网页界面、`kt app` 提供桌面版。
+- [认证](guides/authentication.md)：主机令牌、管理令牌与用户账号。
 - [Laboratory 指南](guides/laboratory.md)：多节点部署：`kt serve start --mode lab-host` + `kt lab-client`、每工作节点凭据、多节点生态瓶、集群 resume。
 - [Docker 部署](guides/deployment-docker.md)：三种 compose 模式（AIO、host + worker、分布式），均基于 GHCR 官方镜像。
 - [systemd 部署](guides/deployment-systemd.md)：通过 `kt service install` 安装为加固后的 systemd 服务。
@@ -87,14 +87,14 @@ KohakuTerrarium 是一个用于构建真正 Agent 的框架，而不只是 LLM �
 - [自定义模块指南](guides/custom-modules.md)：自定义输入、触发器、工具、输出、子代理的写法与注册。
 - [插件指南](guides/plugins.md)：lifecycle hook 与 prompt 贡献的用法、组合方式与使用时机。
 - [子代理指南](guides/sub-agents.md)：内置与内联专家、运行时预算插件和自动压缩。
-- [MCP 指南](guides/mcp.md)：连接 Model Context Protocol 服务器，把它们的工具暴露给生物。
+- [MCP 指南](guides/mcp.md)：连接 Model Context Protocol 服务器，把它们的工具提供给生物。
 - [包指南](guides/packages.md)：通过 `kt install` 安装、`kohaku.yaml` manifest、`@pkg/` 参照、发布你自己的包。
 - [UI 扩展](guides/ui-extensions.md)：在网页界面加入自己的标签页、面板与渲染器。
 
 **从 Python 使用**
 
 - [程序化使用指南](guides/programmatic-usage.md)：在你自己的 Python 代码里驱动 `Terrarium`、`Creature`、`Studio` 与底层 `Agent`。
-- [组合代数](guides/composition.md)：用 Python 的 `>>`、`&`、`|`、`*` 把 agent 与 async callable 串起来。
+- [组合代数](guides/composition.md)：用 Python 的 `>>`、`&`、`|`、`*` 把 Agent 与 async callable 串起来。
 - [Studio](guides/studio.md)：目录、身份、会话、存储与编辑器的管理层。
 - [Programmatic Drive](guides/programmatic-drive.md)：长期工作背后的运行时，从 Python 使用：创建/管理 Drive、提议完成、sidecar 持久化、resume。
 - [示例指南](guides/examples.md)：内置示例生物、生态瓶、代码的阅读指引，建议先看哪些、为什么。
@@ -107,7 +107,7 @@ KohakuTerrarium 是一个用于构建真正 Agent 的框架，而不只是 LLM �
 - [基础概念](concepts/foundations/README.md)
 - [模块](concepts/modules/README.md)：controller、input、trigger、tool、sub-agent、output、channel、plugin、memory、session。
 - [多代理](concepts/multi-agent/README.md)：生态瓶、特权节点、动态图、channel topology。
-- [Python 原生](concepts/python-native/README.md)：将代理视为 Python 值，以及组合代数。
+- [Python 原生](concepts/python-native/README.md)：将 Agent 视为 Python 值，以及组合代数。
 - [模式](concepts/patterns.md)：agent-inside-plugin、agent-inside-tool 及相关用法。
 - [边界](concepts/boundaries.md)：何时应忽略这层抽象，以及何时这个框架并不适合。
 - [实现说明](concepts/impl-notes/README.md)：流解析、提示词聚合和其他内部细节。

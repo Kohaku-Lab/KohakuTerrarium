@@ -56,8 +56,8 @@ Positional：
 | `--task` | str |（無）| 讓一隻生物處理這段輸入，工作完成後結束。見下文。 |
 | `--task-file` | path |（無）| 同 `--task`，從檔案讀取輸入（`-` = stdin）。UTF-8，否則依系統的編碼。 |
 | `--task-foreground` | flag |（無）| 搭配 `--task`：所有工具與子代理呼叫都在前景執行，不向模型提供背景執行。等同於在生物設定裡寫 `background_jobs: false`。 |
-| `--task-timeout` | 秒 |（無）| 超過這個時間就放棄任務，背景工作及其後續回合也計入。沒有人能回答的問題也計入時間。 |
-| `--task-background-wait` | 秒 | 見下文 | 只剩背景工作在執行的時間超過這個值就放棄。`0` 表示第一個回合結束後就結束，`inf` 表示不論多久都等每一個工作。 |
+| `--task-timeout` | 秒 |（無）| 超過這個時間就放棄任務，背景工作及其後續輪次也計入。沒有人能回答的問題也計入時間。 |
+| `--task-background-wait` | 秒 | 見下文 | 只剩背景工作在執行的時間超過這個值就放棄。`0` 表示第一輪結束後就結束，`inf` 表示不論多久都等每一個工作。 |
 
 行為：
 
@@ -88,10 +88,10 @@ kt run @kt-biome/creatures/swe --llm anthropic/claude-sonnet-5.6 \
   --no-session --task-file task.md > result.md
 ```
 
-- 生物把輸入當作一個回合執行（包含工具與子代理）。仍在執行的背景工作會讓
-  行程繼續等待：工作的結果會開啟新的回合，沒有這類工作後行程才結束。只剩背景
+- 生物把輸入當作一輪執行（包含工具與子代理）。仍在執行的背景工作會讓
+  程序繼續等待：工作的結果會開啟新的輪次，沒有這類工作後程序才結束。只剩背景
   工作在執行時，stderr 會列出它們的名字，之後每小時再列一次。
-- 生物啟動的伺服器（例如開發伺服器）不會讓行程一直等：其他工作都結束後，它連續一分鐘
+- 生物啟動的伺服器（例如開發伺服器）不會讓程序一直等：其他工作都結束後，它連續一分鐘
   只在連接埠上等候、沒有人連上、什麼都沒輸出，stderr 就會寫出它的名字，執行以 `0` 結束，伺服器也一起結束。
   加上 `--task-background-wait inf` 就連它也等，直到你停下它。其他不會自己結束的指令
   （例如監看檔案的）一律會等。
@@ -104,7 +104,7 @@ kt run @kt-biome/creatures/swe --llm anthropic/claude-sonnet-5.6 \
   `kt config provider outage NAME on`，或在生物設定的 `controller:` 下寫 `outage: true`。
 - 只執行單一生物：不能與 recipe 或 `--mode cli|tui|ktui` 一起使用。
 - 超過時限時，或以 `--task-background-wait 0` 結束執行時，仍在執行的背景工作會
-  隨行程一起停止。
+  隨程序一起停止。
 
 ### `kt resume`
 
@@ -122,7 +122,7 @@ Positional：
 
 | 旗標 | 型別 | 預設 | 說明 |
 |---|---|---|---|
-| `--pwd` | path | 工作階段記錄的 cwd | 覆寫工作目錄。記錄的資料夾不見時，在終端機裡會詢問另一個；沒有終端機時要給這個旗標。 |
+| `--pwd` | path | 工作階段記錄的 cwd | 覆寫工作資料夾。記錄的資料夾不見時，在終端機裡會詢問另一個；沒有終端機時要給這個旗標。 |
 | `--last` | flag |（無）| 直接 resume 最近一個，不彈選單。 |
 | `--log-level` | 同 `kt run` | | |
 | `--log-stderr` | 同 `kt run` | `auto` | `on` 把日誌也顯示在終端機。 |
@@ -142,7 +142,7 @@ Positional：
 
 ### `kt list`
 
-列已安裝的套件與本地代理。
+列已安裝的套件與本地 agent。
 
 ```
 kt list [--path agents]
@@ -164,7 +164,7 @@ kt info <agent_path>
 
 ### `kt ui`、`kt cli`、`kt tui`
 
-在終端機前端 ktui 裡與代理工作。與 `kt-ui`、`kt-cli`、`kt-tui` 指令相同：`kt ui` 用上次記住的版面開啟，`kt cli` 為行內或混合，`kt tui` 為全螢幕。見[終端機指令](../guides/terminal-commands.md)。
+在終端機前端 ktui 裡與 agent 工作。與 `kt-ui`、`kt-cli`、`kt-tui` 指令相同：`kt ui` 用上次記住的版面開啟，`kt cli` 為行內或混合，`kt tui` 為全螢幕。見[終端機指令](../guides/terminal-commands.md)。
 
 ```
 kt ui [creature or recipe] [flags]
@@ -270,17 +270,17 @@ kt link list [--session NAME | --kt] [--url URL] [--home-dir PATH]
 kt link remove NAME [--session NAME | --kt] [--url URL] [--home-dir PATH]
 ```
 
-- `invite`：印出要交給代理的那一行。代碼只能用一次，10 分鐘內有效。
+- `invite`：印出要交給 agent 的那一行。代碼只能用一次，10 分鐘內有效。
 - `list`：邀請了誰、在哪個工作階段或管理整個 KT，以及最後一次看到的時間。
-- `remove`：請代理離開；它的金鑰隨即失效。
-- `--privileged`：代理可以改動整張圖，和你自己加入的生物相同。
-- `--at`：代理在另一台機器時，它連到這個伺服器的位址。
+- `remove`：請 agent 離開；它的金鑰隨即失效。
+- `--privileged`：agent 可以改動整張圖，和你自己加入的生物相同。
+- `--at`：agent 在另一台機器時，它連到這個伺服器的位址。
 - `--session`：工作階段的 id 或名稱；開著好幾個時，`invite` 需要它。
-- `--kt`：不是一個工作階段，而是整個 KT：代理和 Gems 一樣管理它。
+- `--kt`：不是一個工作階段，而是整個 KT：agent 和 Gems 一樣管理它。
 - `--url`：要詢問的 KT 伺服器；預設是這台機器上 `kt serve` 啟動的那個。
 - `--home-dir`: 伺服器的資料夾，如果它啟動時另外指定了（`--home-dir` 或 `KT_CONFIG_DIR`）。
 
-代理自己用的是 `kt-link`（`kt link` 後面接 `join`、`who`、`send`、`ask`、`wait`、`read` 等是同一個程式）；
+agent 自己用的是 `kt-link`（`kt link` 後面接 `join`、`who`、`send`、`ask`、`wait`、`read` 等是同一個程式）；
 `kt-link --help` 列出它的指令。
 
 ### `kt shims`
@@ -499,7 +499,7 @@ kt config llm default [name]
 
 #### `kt config key set`
 
-把 API key 存到 `~/.kohakuterrarium/api_keys.yaml`。沒給 `value` 時會遮罩提示輸入。這台電腦上執行中的 KT 會在下一回合採用。
+把 API key 存到 `~/.kohakuterrarium/api_keys.yaml`。沒給 `value` 時會遮罩提示輸入。這台電腦上執行中的 KT 會在下一輪採用。
 
 ```
 kt config key set <provider> [value]
@@ -546,7 +546,7 @@ kt config node {show | set process <same|separate|default> | set idle_minutes <�
 
 ### `kt config logs`
 
-顯示或設定 KT 幾天後刪除自己的[記錄檔](configuration.md#記錄檔-logsjson)；`0` 表示全部保留。
+顯示或設定 KT 幾天後刪除自己的[日誌](configuration.md#記錄檔-logsjson)；`0` 表示全部保留。
 
 ```
 kt config logs {show | set keep_days <天數|default>}
@@ -655,7 +655,7 @@ kt search <session> <query> [flags]
 | 旗標 | 型別 | 預設 | 說明 |
 |---|---|---|---|
 | `--mode` | `fts\|semantic\|hybrid\|auto` | `auto` | 搜尋模式。Auto 在有向量時使用 hybrid，否則使用 FTS。 |
-| `--agent` | str |（無）| 只看某隻代理的事件。 |
+| `--agent` | str |（無）| 只看某隻 agent 的事件。 |
 | `--type` | `user\|text\|tool_call\|tool_result\|trigger\|channel\|subagent` |（全部）| 只看這種類型的事件。可重複。 |
 | `--tool` | str |（無）| 只看這個工具或子代理的呼叫與結果。 |
 | `-k` | int | `10` | 最多回傳幾筆。 |
@@ -676,7 +676,7 @@ kt drive --session <id> [--json] {list | show | create | assign | transition | d
 - `--session <id>`（必填）：session 名稱/前綴或 `.kohakutr` 路徑。
 - `--json`：輸出 service DTO 形狀而非表格。
 
-| 子命令 | 形式 | 說明 |
+| 子指令 | 形式 | 說明 |
 |---|---|---|
 | `list` | `list [--status active,blocked] [--kind K] [--mine] [--graph ID]` | 遮蔽後的列。 |
 | `show` | `show <drive_id>` | 完整記錄（用它讀當前 revision）。 |
@@ -689,7 +689,7 @@ kt drive --session <id> [--json] {list | show | create | assign | transition | d
 變更（`assign`、`transition`）需要 `--revision N`；省略它會帶著重新拉取
 的指示失敗，而不是悄悄覆寫。exit code 對腳本有意義（見
 [Exit code](#exit-code)）。終態 `propose`/`approve`、`unassign` 與所有權
-轉移透過 HTTP API 和互動式 `/drives` 命令暴露，而不是這個頂層自動化 CLI。
+轉移透過 HTTP API 和互動式 `/drives` 指令暴露，而不是這個頂層自動化 CLI。
 
 ---
 
@@ -800,7 +800,7 @@ kt serve restart [--timeout 30] [flags of start]
 
 #### `kt serve status`
 
-印出伺服器是否在執行，以及位址、行程編號、版本、git commit 與記錄檔。上一個伺服器沒有收尾就結束時會說明，並以 1 結束。
+印出伺服器是否在執行，以及位址、程序編號、版本、git commit 與日誌。上一個伺服器沒有收尾就結束時會說明，並以 1 結束。
 
 ```
 kt serve status [--home-dir PATH]
@@ -849,7 +849,7 @@ kt serve tunnel [--way <way>] [--home-dir PATH] [status | close | remove <id> | 
 | `remove <id>` | 移除已配對的裝置並中斷它的連線。 |
 | `forget <way>` | 忘記 `cloudflare-fixed` 或 `ngrok` 的設定與它的裝置。已經建立的東西會留在你在該公司的帳號裡。 |
 | `page [<address>]` | 印出代碼，讓另一個 KT 的網頁使用這個 KT，並詢問是否允許。加上那個網頁的網址時，還會印出已填好代碼的連結。只用於沒有登入的 KT。 |
-| `allow-public`、`refuse-public` | KT 沒有登入時放行來自網際網路的請求，因為你自己的通道或代理會檢查誰能進來；以及改回拒絕。 |
+| `allow-public`、`refuse-public` | KT 沒有登入時放行來自網際網路的請求，因為你自己的通道或 agent 會檢查誰能進來；以及改回拒絕。 |
 | `--way` | 裝置如何連到這台電腦。`home`：家中網路。`cloudflare-quick`：透過 Cloudflare 的臨時網址（實驗功能），電腦上沒有 `cloudflared` 時會下載它。`cloudflare-fixed`：Cloudflare 上你自己網域的名稱。`ngrok`：你的 ngrok 帳號的網址。後兩種第一次使用時會詢問設定。 |
 | `--home-dir` | 伺服器以 `--home-dir` 啟動時，它的設定資料夾。 |
 
@@ -934,9 +934,9 @@ Web server 的存取 token、使用者帳號與邀請。見[驗證](../guides/au
 | `kt admin show-host-qr [--url URL]` | 讓手機與這個 host 配對的 QR code。看到畫面的人都能連進來。`--url` 是手機要用的位址（預設：這台機器的 LAN 位址，連接埠 `8001` 或 `KT_SERVE_PORT` 的值）。 |
 | `kt admin set-admin-token` | 產生並儲存 admin token。 |
 | `kt admin users list` | |
-| `kt admin users add <username> [--role user\|admin] [--limited] [--folder PATH]` | 預設角色：`user`。帳戶預設受信任：什麼都能用，實際上能讀取主機上的所有內容。加上 `--limited` 時只有自己的工作資料夾和每個 `--folder`，不能執行指令。`'<機器>: <路徑>'` 表示已連線機器上的資料夾。 |
+| `kt admin users add <username> [--role user\|admin] [--limited] [--folder PATH]` | 預設角色：`user`。帳號預設受信任：什麼都能用，實際上能讀取主機上的所有內容。加上 `--limited` 時只有自己的工作資料夾和每個 `--folder`，不能執行指令。`'<機器>: <路徑>'` 表示已連線機器上的資料夾。 |
 | `kt admin users grant <username>` / `kt admin users demote <username>` | 把使用者升為管理員，或把管理員降為使用者。 |
-| `kt admin users trust <username>` | 這個帳戶什麼都能用。 |
+| `kt admin users trust <username>` | 這個帳號什麼都能用。 |
 | `kt admin users limit <username> [--folder PATH]` | 限制為自己的工作資料夾和每個 `--folder`，不能執行指令。正在執行的生物會停止。 |
 | `kt admin users reset-password <username>` | 詢問兩次新密碼，並讓該使用者登出。工作階段都保留。 |
 | `kt admin users disable <username>` / `kt admin users enable <username>` | 停用時也會撤銷該使用者的登入。 |
@@ -1009,7 +1009,7 @@ kt extension new <name> [--ui] [--dir .]
 
 ### `kt mcp list`
 
-列某隻代理 `config.yaml` 的 `mcp_servers:` 區段裡宣告的 MCP server。每個都列出 transport、command、URL、args，以及環境變數與 header 的名稱。
+列某隻 agent `config.yaml` 的 `mcp_servers:` 區段裡宣告的 MCP server。每個都列出 transport、command、URL、args，以及環境變數與 header 的名稱。
 
 ```
 kt mcp list --agent <path>
@@ -1025,7 +1025,7 @@ MCP server 也可以放在 `~/.kohakuterrarium/mcp_servers.yaml` 的全域目錄
 kt mcp logout <name> [--agent <path>]
 ```
 
-`--agent` 會在該代理的設定裡查找 server，而不是全域目錄。
+`--agent` 會在該 agent 的設定裡查找 server，而不是全域目錄。
 
 ### `kt mcp-serve`
 
@@ -1076,7 +1076,7 @@ kt mcp logout <name> [--agent <path>]
 | `~/.kohakuterrarium/sessions/*.kohakutr` | 存起來的工作階段 (舊的 `*.kt` 也接受)。 |
 | `~/.kohakuterrarium/packages/` | 已安裝套件 (複製或 `.link` 指標)。 |
 | `~/.kohakuterrarium/run/web.{pid,json,log}` | Web daemon 狀態。 |
-| `~/.kohakuterrarium/logs/` | 記錄檔，每個程序一個；[`logs.json`](configuration.md#記錄檔-logsjson) 決定保留多久。 |
+| `~/.kohakuterrarium/logs/` | 日誌，每個程序一個；[`logs.json`](configuration.md#記錄檔-logsjson) 決定保留多久。 |
 | `~/.kohakuterrarium/config.toml`、`auth.db` | 伺服器的 token 與帳號；見[驗證](../guides/authentication.md)。 |
 | `~/.kohakuterrarium/host-token` | worker 向 lab host 出示的 token。 |
 | `~/.kohakuterrarium/host.yaml`、`client.yaml` | [不用旗標的伺服器設定](#不用旗標的伺服器設定)。 |
@@ -1092,10 +1092,10 @@ kt mcp logout <name> [--agent <path>]
 | `EDITOR`、`VISUAL` | `kt edit` / `kt config edit` 用的編輯器。 |
 | `VIRTUAL_ENV` | `kt --version --verbose` 會印出。 |
 | `<PROVIDER>_API_KEY` | 每個 provider 的 `api_key_env` 指到的變數。 |
-| `KT_LOOP_STALL_MS` | 伺服器行程：事件迴圈超過這麼多毫秒沒有回應時，記錄它停在哪裡。預設 `500`，最小 `20`；設為 `0` 則關閉。見[服務部署](../guides/serving.md#伺服器停止回應時)。 |
-| `KT_LOOP_STALL_LOG_SECONDS` | 伺服器行程：兩筆此類記錄之間的最短間隔（秒）。預設 `10`。 |
+| `KT_LOOP_STALL_MS` | 伺服器程序：事件迴圈超過這麼多毫秒沒有回應時，記錄它停在哪裡。預設 `500`，最小 `20`；設為 `0` 則關閉。見[服務部署](../guides/serving.md#伺服器停止回應時)。 |
+| `KT_LOOP_STALL_LOG_SECONDS` | 伺服器程序：兩筆此類記錄之間的最短間隔（秒）。預設 `10`。 |
 | `KT_SECRET_STORE` | API 金鑰存放的位置：`file` 或 `keychain`。優先於設定裡的開關，此時開關會鎖住。 |
-| `KT_NODE_PROCESS` | 伺服器行程：`separate` 讓生物在自己的程序裡執行，`same` 則在伺服器裡。優先於 `node.json`；見[節點程序](configuration.md#節點程序-nodejson)。 |
+| `KT_NODE_PROCESS` | 伺服器程序：`separate` 讓生物在自己的程序裡執行，`same` 則在伺服器裡。優先於 `node.json`；見[節點程序](configuration.md#節點程序-nodejson)。 |
 | `KT_<SHELL>_PATH` | 覆寫指定 shell 的 executable（例如 `KT_BASH_PATH`）；優先於 `KT_SHELL_PATH`。 |
 | `KT_SHELL_PATH` | 在沒有指定 shell 專用覆寫時，覆寫 `bash` 工具使用的 shell executable。 |
 | `KT_CONFIG_DIR` | 設定、金鑰、工作階段、套件與 web daemon 狀態檔所在的目錄（預設 `~/.kohakuterrarium`）。 |
@@ -1106,12 +1106,12 @@ kt mcp logout <name> [--agent <path>]
 | `KT_KTUI_RENDERER` | ktui 的版面：`inline`、`hybrid` 或 `fullscreen`。旗標優先於它，它優先於上次記住的版面。 |
 | `KT_SESSION_SUMMARY_SOURCE` | 工作階段的一行摘要從哪裡來：`llm`、`compaction`、`heuristic` 或 `off`。優先於設定裡的選擇。 |
 | `KT_SANDBOX_ALLOW_UNLOCK` | `1` 允許放寬已鎖定的 [sandbox](builtin-plugins.md)。 |
-| `KT_CREATURES_DIRS`、`KT_TERRARIUMS_DIRS` | 伺服器行程：另外尋找生物與 recipe 的資料夾，以逗號分隔。 |
+| `KT_CREATURES_DIRS`、`KT_TERRARIUMS_DIRS` | 伺服器程序：另外尋找生物與 recipe 的資料夾，以逗號分隔。 |
 | `KT_MARKETPLACE_SOURCES`、`KT_MARKETPLACE_CACHE_TTL` | marketplace 的來源（以逗號分隔），以及清單保留幾秒（預設 `3600`）。見[套件](../guides/packages.md)。 |
 | `KT_AUTH_*` | Token 與帳號：見[驗證](../guides/authentication.md)。 |
 | `KT_UI_DEV` | 開發 [UI 擴充](../guides/ui-extensions.md)時使用。 |
-| `KT_SWITCH_INTERVAL_MS` | 伺服器行程（`kt web`、`kt serve`、`kt app`、lab worker）：忙碌的 Python 執行緒佔用直譯器多久後讓給其他執行緒。預設 `0.1`；設為 `python` 則保留 Python 內建的 5 ms。數值越大，讀取長工作階段期間其他請求越慢。 |
-| `KT_GC_THRESHOLDS` | 伺服器行程：垃圾回收門檻，格式為 `gen0,gen1,gen2`。預設 `50000,20,10`；設為 `python` 則保留 Python 內建的值。一次完整回收會暫停所有執行緒，每百萬個物件約 0.1 秒。數值越大回收越少，互相參照成環的物件也會在記憶體中停留更久。 |
+| `KT_SWITCH_INTERVAL_MS` | 伺服器程序（`kt web`、`kt serve`、`kt app`、lab worker）：忙碌的 Python 執行緒佔用直譯器多久後讓給其他執行緒。預設 `0.1`；設為 `python` 則保留 Python 內建的 5 ms。數值越大，讀取長工作階段期間其他請求越慢。 |
+| `KT_GC_THRESHOLDS` | 伺服器程序：垃圾回收門檻，格式為 `gen0,gen1,gen2`。預設 `50000,20,10`；設為 `python` 則保留 Python 內建的值。一次完整回收會暫停所有執行緒，每百萬個物件約 0.1 秒。數值越大回收越少，互相參照成環的物件也會在記憶體中停留更久。 |
 | `KT_STARTUP_TRACE`、`KT_STARTUP_ORIGIN_NS` | 把啟動過程的各個時間點寫進檔案；見[測量啟動時間](../dev/testing.md#測量啟動時間)。 |
 
 ### 不用旗標的伺服器設定

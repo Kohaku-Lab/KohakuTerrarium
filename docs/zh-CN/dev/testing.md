@@ -1,6 +1,6 @@
 ---
 title: 测试
-summary: 测试目录结构、ScriptedLLM 与 TestAgentBuilder 辅助工具，以及如何编写确定性的代理测试。
+summary: 测试目录结构、ScriptedLLM 与 TestAgentBuilder 辅助工具，以及如何编写确定性的 Agent 测试。
 tags:
   - dev
   - testing
@@ -26,7 +26,7 @@ tags:
 
 ### `tests/integration/`：一个文件夹的一个工作流程
 
-按真实使用者调用它的方式，在一个函数里从头跑到尾。
+按真实用户调用它的方式，在一个函数里从头跑到尾。
 
 ### `tests/unit/`：只给 journey 不容易测到的地方
 
@@ -103,7 +103,7 @@ Chromium，访问一个回环地址上的 fixture 站点（`tests/helpers/browse
 页面放在 `tests/fixtures/browser/site/`）：
 
 - `tests/integration/test_browser.py`：`browser/` 的工作流。一个启用了 `browser`
-  插件、配有脚本化 LLM 的真实 agent 依次完成导航、快照、批量操作、回答对话框、在新
+  插件、配有脚本化 LLM 的真实 Agent 依次完成导航、快照、批量操作、回答对话框、在新
   标签页中操作、上传、下载、截图、执行脚本、触发网络策略、在动作中途被中断、运行时
   停用再启用、最后停止；测试检查 fixture 服务器的状态、磁盘上的文件，以及没有任何
   Chromium 进程残留。
@@ -120,7 +120,7 @@ playwright install chromium
 
 缺少任何一个时它们会跳过；其他启动失败则判为失败。CI 的
 `test-browser` job 会安装这两者，一旦跳过就算失败；其他 CI job 会跳过，
-`browser/driver.py` 属于覆盖率例外。即使测试套件重定向了 `HOME`，
+`browser/driver.py` 属于覆盖率例外。即使测试包重定向了 `HOME`，
 这些测试也会到操作者真实的主目录里找 Playwright 的浏览器缓存；设置
 `PLAYWRIGHT_BROWSERS_PATH` 可改用别的缓存，设置 `KT_CHROMIUM_PATH`（用于页面
 探测 fixture）可指定某个浏览器可执行文件。
@@ -313,14 +313,14 @@ er.assert_before("tool_complete", "channel_message")
 
 - `test_multinode_journey.py`：`{programmatic, HTTP+WS} ×
   多节点`，通过 `RealLabWorker` 用进程内的方式驱动两个真实
-  lab 工作节点，跑遍整个 dashboard 面：生成、聊天、跨节点
+  lab 工作节点，跑遍整个网页界面：生成、聊天、跨节点
   connect、热插拔、关闭、列出已保存、resume、cluster resume。
 - `test_prog_studio.py`、`test_prog_terrarium.py`：直接驱
   动 Studio + Terrarium API 的程序化 journey。
 - `test_page.py`：在真实服务器上，用 Chromium 打开真正的页面。
 - `test_kt_command.py`：`kt` 命令，从市场一路到得到回答。
 - `test_multinode_host_killed.py`：真正的主机与 worker 进程，途中主机被强制结束。
-- `test_api_creature.py`：单生物的 dashboard HTTP+WS 面。
+- `test_api_creature.py`：单生物的网页界面 HTTP+WS 面。
 
 ## 测试多节点代码
 

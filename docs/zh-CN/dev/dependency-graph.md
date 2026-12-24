@@ -103,7 +103,7 @@ python scripts/dep_graph.py --all
 - **SCCs**：应该永远是空的。找到非平凡的 SCC 就表示运行时图有循环；报告附上一条示例路径与形成它的导入语句。
 - **Import hygiene**：`--lint-imports` 报告不允许的函数内导入。选用与平台限定的导入自动允许；刻意的例外列在 `scripts/dep_graph_allowlist.json`。
 
-`--plot` 把 `dep-graph.png` 写到当前的工作目录（分组层级，环状排列），重构移动了许多边时方便审查。
+`--plot` 把 `dep-graph.png` 写到当前的工作文件夹（分组层级，环状排列），重构移动了许多边时方便审查。
 
 ### 什么时候运行
 

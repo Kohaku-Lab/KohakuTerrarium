@@ -52,11 +52,11 @@ session 或圖的共用 environment 裡。一個 `send_channel` 工具加上
 
 ## Output wiring / 輸出接線
 
-框架層級的設定，把生物回合結束的輸出自動送到指定的目標。在生物設定裡用 `output_wiring:` 宣告；每一個回合結束時，框架把一個 `creature_output` TriggerEvent 直接推進指定的目標生物的事件佇列。不需要呼叫 `send_channel`、也不經過頻道，它走的是和其他觸發器一樣的事件路徑。**確定性的 pipeline 邊**用輸出接線；條件性、廣播、觀察類的流量留給頻道。完整說明：[生態瓶使用指南：輸出接線](../guides/terrariums.md#輸出接線)。
+框架層級的設定，把生物輪次結束的輸出自動送到指定的目標。在生物設定裡用 `output_wiring:` 宣告；每一輪結束時，框架把一個 `creature_output` TriggerEvent 直接推進指定的目標生物的事件佇列。不需要呼叫 `send_channel`、也不經過頻道，它走的是和其他觸發器一樣的事件路徑。**確定性的 pipeline 邊**用輸出接線；條件性、廣播、觀察類的流量留給頻道。完整說明：[生態瓶使用指南：輸出接線](../guides/terrariums.md#輸出接線)。
 
 ## creature_output (事件型別)
 
-框架在每個 `output_wiring` entry 的回合結束時發出的 TriggerEvent 型別。context 帶著 `source`、`target`、`with_content`、`source_event_type`、以及每個來源生物獨立累加的 `turn_index`；來源沒有完成那個回合、或一句話也沒說時，另有一個 `note`。目標生物上註冊的外掛會透過正常的 `on_event` hook 收到它。
+框架在每個 `output_wiring` entry 的一輪結束時發出的 TriggerEvent 型別。context 帶著 `source`、`target`、`with_content`、`source_event_type`、以及每個來源生物獨立累加的 `turn_index`；來源沒有完成那一輪、或一句話也沒說時，另有一個 `note`。目標生物上註冊的外掛會透過正常的 `on_event` hook 收到它。
 
 ## Session / 工作階段
 
@@ -84,14 +84,14 @@ session 或圖的共用 environment 裡。一個 `send_channel` 工具加上
 
 ## Framework commands / 框架指令
 
-LLM 在一個回合中可以發出的行內指示，用來和框架溝通而不發動一次完整的工具 round-trip。它們和工具呼叫**用同一套語法家族**：生物設定的 `tool_format` (bracket / XML / native) 是哪一種，它們就長什麼樣。「指令」這個詞指的是**意圖** (和框架對話，而不是執行工具)，不是說它有另一套語法。
+LLM 在一輪中可以發出的行內指示，用來和框架溝通而不發動一次完整的工具 round-trip。它們和工具呼叫**用同一套語法家族**：生物設定的 `tool_format` (bracket / XML / native) 是哪一種，它們就長什麼樣。「指令」這個詞指的是**意圖** (和框架對話，而不是執行工具)，不是說它有另一套語法。
 
 `tool_format: bracket` 時如下（`native` 的生物用的是 `info` 與 `skill` 工具）：
 
 - `[/info]工具或子代理名[info/]`：按需載入某個工具或子代理的完整文件。
 - `[/read_job]job_id[read_job/]`：讀取執行中或已完成的背景 job 輸出 (body 支援 `--lines N` 與 `--offset M` 旗標)。
 - `[/jobs][jobs/]`：列出目前正在執行的背景 job (附 id)。
-- `[/wait]job_id[wait/]`：阻塞目前回合直到某個背景 job 完成。
+- `[/wait]job_id[wait/]`：阻塞目前這一輪直到某個背景 job 完成。
 
 指令名和工具名共用命名空間；「讀取 job 輸出」之所以叫 `read_job` 而不是 `read`，是為了避免和 `read` 檔案讀取工具撞名。
 
@@ -102,19 +102,19 @@ LLM 在一個回合中可以發出的行內指示，用來和框架溝通而不�
 `sessions`、`persistence`、`editors`、`attach`）暴露每個 UI 與自動化腳
 本本來都得自己重做的事：套件搜尋、LLM 設定檔與 API key、執行中 session
 的生命週期、保存的 session 的 resume / fork / export、工作區生物 / 模組
-CRUD、attach policy 公告。網頁 dashboard、桌面 app、`kt` CLI 與你自己的
+CRUD、attach policy 公告。網頁介面、桌面 app、`kt` CLI 與你自己的
 Python 程式碼全都委派給 Studio，而不是各自重新實作。Studio **不是** UI；
-dashboard 是它眾多 adapter 之一。完整說明：[Studio](studio.md)。
+網頁介面是它眾多 adapter 之一。完整說明：[Studio](studio.md)。
 
 ## Terrarium / 生態瓶
 
-托管行程內所有執行中生物的執行期引擎。一隻獨立 agent 就是引擎裡的
+托管程序內所有執行中生物的執行期引擎。一隻獨立 agent 就是引擎裡的
 只有一隻生物的[圖](#graph--圖)；多生物團隊則是用頻道連起來的連通圖。引擎
 擁有生物 CRUD、channel CRUD、輸出接線、[熱插拔](#hot-plug--熱插拔)、
 以及在圖變更時跟著走的拓樸 + session 記帳（[自動分裂 / 自動合併](#auto-split--auto-merge--自動分裂--自動合併)）。
 它**不**執行 LLM、也沒有自己的推理迴圈，那些都活在生物裡。它**真正
 決定**的是結構：哪些生物共享一個連通分量、哪個 session store 撐住哪個
-圖、每個回合結束的輸出該送往何處。生物不知道自己在生態瓶裡；同樣的設
+圖、每一輪結束的輸出該送往何處。生物不知道自己在生態瓶裡；同樣的設
 定仍然可以獨立執行。完整說明：[生態瓶](multi-agent/terrarium.md)。
 
 ## Recipe / 配方
@@ -166,7 +166,7 @@ YAML 設定檔。引擎本身永遠存在；配方只是「加入這些生物、
 在執行中的 [生態瓶](#terrarium--生態瓶) 裡加入或移除生物、頻道、
 接線邊，**不需要重啟**。引擎處理記帳：新成員的觸發器注入與持久化綁定；
 被移除的成員的觸發器拆除以及任何
-[自動分裂](#auto-split--auto-merge--自動分裂--自動合併)。可以透過命令
+[自動分裂](#auto-split--auto-merge--自動分裂--自動合併)。可以透過指令
 式 API（`Terrarium.add_creature`、`connect`、`disconnect`）或由生物
 呼叫的[群組工具](#group-tools--群組工具)使用。
 
@@ -194,11 +194,11 @@ session store 複製到每一邊。所有記帳都自動完成；observer 在
 
 ## MCP
 
-Model Context Protocol，一個把工具暴露給 LLM 的外部協定。KohakuTerrarium 透過 stdio、streamable HTTP 或舊式 HTTP/SSE 連到 MCP 伺服器、探索它們的工具、再用 meta 工具 (`mcp_call`、`mcp_list`…) 把它們暴露給 LLM。完整說明：[MCP 使用指南](../guides/mcp.md)。
+Model Context Protocol，一個把工具提供給 LLM 的外部協定。KohakuTerrarium 透過 stdio、streamable HTTP 或舊式 HTTP/SSE 連到 MCP 伺服器、探索它們的工具、再用 meta 工具 (`mcp_call`、`mcp_list`…) 把它們提供給 LLM。完整說明：[MCP 使用指南](../guides/mcp.md)。
 
 ## Compaction / 壓縮
 
-當上下文快滿時，把舊的對話回合摘要掉的背景流程。非阻塞：控制器在 summariser 工作時繼續執行，切換動作在回合之間原子地完成。完整說明：[非阻塞壓縮](impl-notes/non-blocking-compaction.md)。
+當上下文快滿時，把舊的對話輪次摘要掉的背景流程。非阻塞：控制器在 summariser 工作時繼續執行，切換動作在輪次之間原子地完成。完整說明：[非阻塞壓縮](impl-notes/non-blocking-compaction.md)。
 
 ## Laboratory (Lab)
 
@@ -209,19 +209,19 @@ Model Context Protocol，一個把工具暴露給 LLM 的外部協定。KohakuTe
 
 ## Host / 主機
 
-執行 `kt serve start --mode lab-host` 的行程。擁有 Studio + HostEngine
+執行 `kt serve start --mode lab-host` 的程序。擁有 Studio + HostEngine
 （Lab 的伺服器側）。接受 worker 連線，自己也執行生物：它就是節點
 `_host`。其他伺服器也是主機，只是沒有供 worker 連線的位址。
 
 ## Worker / 工作節點
 
-執行 `kt lab-client` 的行程。承載生物，透過 Lab adapter 把它們
-暴露給主機。有自己的檔案系統、自己的設定目錄、最好還有自己的
+執行 `kt lab-client` 的程序。承載生物，透過 Lab adapter 把它們
+提供給主機。有自己的檔案系統、自己的設定目錄、最好還有自己的
 憑證儲存。
 
 ## Node / 節點
 
-主機或 worker：任何說 Lab 協定的行程。以 `node_id` 定址
+主機或 worker：任何說 Lab 協定的程序。以 `node_id` 定址
 （主機是 `_host`，worker 是 client 的 `--name`）。
 
 ## Adapter / 轉接器

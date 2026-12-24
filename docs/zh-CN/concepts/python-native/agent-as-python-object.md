@@ -19,12 +19,12 @@ tags:
 
 大多数 Agent 系统都暴露两层：
 
-1. 一层配置层（YAML、JSON）来描述「这只 Agent」。
+1. 一层配置层（YAML、JSON）来描述“这只 Agent”。
 2. 一个 runtime（通常是 server 或 CLI）去读配置并产生行为。
 
 而你真正想建立在上面的行为，通常又得放进第三层：另一个 process、另一个 container、另一套 plugin system。为了做一件其实可以只是函数调用的事情，却多了很多跳跃。
 
-KohakuTerrarium 把这些层折叠起来：你可以直接 `import kohakuterrarium`、加载配置、启动生物、调用它，并且任意处理它吐出的事件。Agent 是一个 value；value 可以放进其他 value 里。
+KohakuTerrarium 把这些层收起：你可以直接 `import kohakuterrarium`、加载配置、启动生物、调用它，并且任意处理它吐出的事件。Agent 是一个 value；value 可以放进其他 value 里。
 
 ## 关键介面长什么样子
 
@@ -79,7 +79,7 @@ await agent.stop()
 
 ## 因此你可以做什么
 
-真正的回报不是「Agent 是 Python」，而是「因为 Agent 是 Python，而模块也是 Python，所以你可以把 Agent 放进任何模块里」。几个具体 pattern：
+真正的回报不是“Agent 是 Python”，而是“因为 Agent 是 Python，而模块也是 Python，所以你可以把 Agent 放进任何模块里”。几个具体 pattern：
 
 ### Plugin 里放 Agent（智慧护栏）
 
@@ -87,7 +87,7 @@ await agent.stop()
 
 ### Plugin 里放 Agent（无缝记忆）
 
-一个 `pre_llm_call` plugin 先跑一只很小的 retrieval Agent，去搜寻 session 的事件日志（或外部向量数据库），挑出相关的过去内容，然后把它注入 LLM 消息。从外层生物的角度看，它的记忆只是「自然地变好了」。
+一个 `pre_llm_call` plugin 先跑一只很小的 retrieval Agent，去搜索 session 的事件日志（或外部向量数据库），挑出相关的过去内容，然后把它注入 LLM 消息。从外层生物的角度看，它的记忆只是“自然地变好了”。
 
 ### Trigger 里放 Agent（自适应观察者）
 
@@ -103,11 +103,11 @@ await agent.stop()
 
 ## 这让哪些交叉引用成为可能
 
-[patterns](../patterns.md) 文件会用最小片段把这些做法逐一写开。这份概念文件存在的目的，是要讲清楚：*这些都不是特殊技巧*。它们只是「Agent 是第一等 Python value」的直接应用。
+[patterns](../patterns.md) 文件会用最小片段把这些做法逐一写开。这份概念文件存在的目的，是要讲清楚：*这些都不是特殊技巧*。它们只是“Agent 是第一等 Python value”的直接应用。
 
 ## 不要被边界绑住
 
-你不一定要用 Python 来建立生物，在大多数情况下，只靠配置文件就够了。但如果某份生物配置撞上墙，让你开始想要「在 Agent 正在执行的一个步骤里，再放进一只会做判断的 Agent」，那个 Python 基底其实早就在那里了，不需要再发明一套新的 plugin system。
+你不一定要用 Python 来建立生物，在大多数情况下，只靠配置文件就够了。但如果某份生物配置撞上墙，让你开始想要“在 Agent 正在执行的一个步骤里，再放进一只会做判断的 Agent”，那个 Python 基底其实早就在那里了，不需要再发明一套新的 plugin system。
 
 ## 延伸阅读
 

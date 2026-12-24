@@ -17,7 +17,7 @@ tags:
 1. **带类型的轮次。**`run()` 返回 `TurnResult`（状态、文本、工具调用、
    用量、耗时）；`run_stream()` 实时产出带类型的事件。
 2. **严格的错误。** 编程式构造函数和轮次会**抛出**类型化的
-   `kt.errors.*` 异常，而不是静默降级：提供商挂了就是异常，
+   `kt.errors.*` 异常，而不是静默降级：供应商挂了就是异常，
    不是一个干净的空回复。
 3. **引擎持有的会话。** 持久化是一个关键字参数
    （`session=`、`Terrarium(session_dir=...)`），不是一套仪式。
@@ -29,7 +29,7 @@ tags:
 | 接口 | 适用场景 |
 |---|---|
 | `Agent` | 单个 Agent，不需要引擎特性。`await Agent.build(...)` 然后 `run` / `run_stream`。 |
-| `Terrarium` | 运行时引擎。单生物工作目录、会话文件、频道、热插拔、事件。只要运行不止一个 Agent（或者一个想要持久化的 Agent）就该用它。 |
+| `Terrarium` | 运行时引擎。单生物工作文件夹、会话文件、频道、热插拔、事件。只要运行不止一个 Agent（或者一个想要持久化的 Agent）就该用它。 |
 | `Creature` | 引擎中运行的 Agent：`run`、`run_stream`、`attach`、`get_status`。由 `add_creature` / `with_creature` 返回。 |
 | `Studio` | 引擎之上的管理门面（目录、已保存会话、编辑器）。见 [Studio 指南](studio.md)。 |
 | `compose` | 请求级流水线（`>>`、`&`、`\|`、`*`），见[组合](composition.md)。 |
@@ -79,11 +79,11 @@ Agent，直到输入退出），`kt run` 用的就是它。脚本几乎总是应
 
 ## 并发的请求与取消
 
-同一个 agent 上并发的 `run()`、`run_event()` 与 `run_stream()` 请求，依先进先出的顺序各自成为一个回合，各有自己的结果。它们共享 agent 的对话历史。一般的交互输入与后台完成仍照平常的方式合并。
+同一个 Agent 上并发的 `run()`、`run_event()` 与 `run_stream()` 请求，依先进先出的顺序各自成为一轮，各有自己的结果。它们共享 Agent 的对话历史。一般的交互输入与后台完成仍照平常的方式合并。
 
 取消调用方的 task 只会撤回它自己的请求。还在排队的请求不会运行；进行中的请求会中断它的控制器与前台 job。清理之后会重新抛出取消。明确放到后台的 job 不受影响。取消请求不会丢掉排队中无关的 Drive 送达，也不会报告为用户停止；那是 `agent.interrupt()` 的作用。
 
-进行中的超时或取消最多再等十秒做清理。provider 或输出 sink 需要更久时，agent 会保持忙碌直到它真正结束；后面的请求继续等待。已经发生的副作用与已接受的会话写入不会回滚。
+进行中的超时或取消最多再等十秒做清理。provider 或输出 sink 需要更久时，Agent 会保持忙碌直到它真正结束；后面的请求继续等待。已经发生的副作用与已接受的会话写入不会回滚。
 
 提早停止迭代时，请明确关闭你拥有的流。关闭 `creature.attach()` 得到的观察者，只会卸下那个观察者。
 
@@ -166,10 +166,10 @@ agent.add_subagent(subagent_cfg)
 - 选择器字符串：profile / preset 名称、`provider/model[@variations]`，
   或代表你的默认模型的 `default`；
 - 一个 `LLMProfile` 实例；
-- 一个提供商实例，例如测试用的 `ScriptedLLM`。
+- 一个供应商实例，例如测试用的 `ScriptedLLM`。
 
 `io=` 决定配置里的 I/O 启动多少：`"config"`（按声明）、`"none"`
-（禁用输入）、`"headless"`（禁用输入且静音默认输出，批处理默认值，
+（停用输入）、`"headless"`（停用输入且静音默认输出，批处理默认值，
 这样 N 个并发 Agent 不会在控制台里交错刷屏）。自己打印
 `result.text` 的脚本请用 `"headless"`。在 recipe 里，`"config"`
 不启动读终端的输入。
@@ -177,7 +177,7 @@ agent.add_subagent(subagent_cfg)
 ## 引擎：`Terrarium`
 
 每个进程一个引擎，托管所有生物；单独运行的 Agent 就是一张单生物的图。
-当你需要单生物工作目录、会话文件、频道或运行时拓扑时，就用引擎。
+当你需要单生物工作文件夹、会话文件、频道或运行时拓扑时，就用引擎。
 
 ### 批处理的范式写法
 
@@ -265,7 +265,7 @@ if tasks is not None:
 ### 观察引擎事件
 
 引擎总线承载的是**结构**事件（生物添加 / 启动 / 停止、拓扑变化、
-频道消息、连线）；单只生物的文本和工具活动走轮次接口
+频道消息、接线）；单只生物的文本和工具活动走轮次接口
 （`run_stream` / `attach`）。
 
 ```python
@@ -401,7 +401,7 @@ await agent.stop()
 - **`await agent.run_forever()` 一直不返回。** 它是自治主循环；只有
   输入模块关闭或终止条件触发时才退出。一次性交互请用
   `run` / `run_stream`。
-- **第一次调用就 `TurnError: turn failed`。** 提供商调用失败了，先
+- **第一次调用就 `TurnError: turn failed`。** 供应商调用失败了，先
   跑 `kt.validate.llm("<selector>")` 和
   `await kt.validate.ping(...)`，再怀疑自己的代码。
 - **热插进来的生物收不到消息。** 用

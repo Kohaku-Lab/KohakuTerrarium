@@ -17,7 +17,7 @@ tags:
 
 - **已經安裝 KT**：沒有在執行就先啟動，然後打開頁面。
 - **還沒安裝 KT**：畫面上有 **安裝 KohakuTerrarium**。文字下方那一行就是按鈕會在終端機執行的內容，和[用一行指令安裝](terminal-commands.md#用一行指令安裝)相同。裝好之後頁面就會打開。
-- **KT 啟動失敗**：畫面會顯示 `kt` 說了什麼，還有 **再試一次** 與 **打開記錄檔**。
+- **KT 啟動失敗**：畫面會顯示 `kt` 說了什麼，還有 **再試一次** 與 **打開日誌**。
 
 由 VS Code 啟動的 KT，在 VS Code 關掉之後會繼續執行，你的生物也是。用 `kt serve stop` 結束它。
 
@@ -57,7 +57,7 @@ tags:
 | `kohakuterrarium.startAutomatically` | 打開畫面時，沒有 KT 在執行就啟動。預設開啟 |
 | `kohakuterrarium.command` | `kt` 的完整路徑，例如虛擬環境裡的那一個。留空就用 `PATH` 上的，或一行安裝放的那一個 |
 
-擴充功能會在連接埠 8001 到 8050，`kt serve start` 記下的網址，以及桌面應用程式裡尋找 KT。要用別的 KT，執行命令 **設定 KohakuTerrarium 的網址**；用 **自動尋找 KohakuTerrarium** 改回來。設了[主機權杖或帳戶](authentication.md)時，頁面會要你登入一次，並存在 VS Code 的秘密儲存區。
+擴充功能會在連接埠 8001 到 8050，`kt serve start` 記下的網址，以及桌面應用程式裡尋找 KT。要用別的 KT，執行指令 **設定 KohakuTerrarium 的網址**；用 **自動尋找 KohakuTerrarium** 改回來。設了[主機權杖或帳號](authentication.md)時，頁面會要你登入一次，並存在 VS Code 的秘密儲存區。
 
 ## 版本
 

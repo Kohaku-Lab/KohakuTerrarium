@@ -1,6 +1,6 @@
 ---
 title: 服务化部署 (Serving)
-summary: " `kt serve` 提供 HTTP API + WebSocket + Web dashboard，另外还有 `kt app` 提供原生桌面版。"
+summary: " `kt serve` 提供 HTTP API + WebSocket + 网页界面，另外还有 `kt app` 提供原生桌面版。"
 tags:
  - guides
  - serving
@@ -11,9 +11,9 @@ tags:
 
 给想执行 KohakuTerrarium Web UI、桌面 app，或长时间常驻 daemon 的读者。
 
-共有三个指令：`kt web`（前景 Web 服务器）、`kt app`（通过 pywebview 开桌面视窗）、`kt serve`（分离式 daemon）。它们共用同一个 FastAPI 后端与 Vue 前端；差别在生命周期与传输方式。
+共有三个命令：`kt web`（前景 Web 服务器）、`kt app`（通过 pywebview 开桌面窗口）、`kt serve`（分离式 daemon）。它们共用同一个 FastAPI 后端与 Vue 前端；差别在生命周期与传输方式。
 
-概念先读：[agent 作为 Python 物件](../concepts/python-native/agent-as-python-object.md)。serving 这层本质上只是核心 runtime 的另一个 consumer。
+概念先读：[Agent 作为 Python 对象](../concepts/python-native/agent-as-python-object.md)。serving 这层本质上只是核心 runtime 的另一个 consumer。
 
 ## 在哪里设置
 
@@ -34,7 +34,7 @@ tags:
 |---|---|---|
 | `kt web` | 前景执行；Ctrl+C 即结束 | 你想在本地浏览器打开 `http://127.0.0.1:8001`。 |
 | `kt app` | 自己的窗口；关闭就结束，除非里面住着 [Gems](gems.md) | 想把 KT 当成应用，而不是浏览器标签页。 |
-| `kt serve` | 分离式 daemon；关掉终端机后仍存活 | 长时间工作的 agent、SSH 工作、远端主机、持久化流程。 |
+| `kt serve` | 分离式 daemon；关掉终端后仍存活 | 长时间工作的 Agent、SSH 工作、远程主机、持久化流程。 |
 
 三者都使用相同的 API 与前端。请依生命周期需求选择。
 
@@ -85,7 +85,7 @@ kt serve restart                # 先 stop，再用同样的选项 start
 kt serve at-login on            # 登录时自动启动；默认关闭
 ```
 
-`stop` 和 `restart` 会让服务器保存会话，并结束它们正在运行的东西。有生物在工作时，命令会写出它们的名字。超过 `--timeout` 秒，服务器不管在做什么都会被结束。原来在运行的会话会在下次启动时回来，回合进行到一半的生物会继续做完。
+`stop` 和 `restart` 会让服务器保存会话，并结束它们正在运行的东西。有生物在工作时，命令会写出它们的名字。超过 `--timeout` 秒，服务器不管在做什么都会被结束。原来在运行的会话会在下次启动时回来，一轮进行到一半的生物会继续做完。
 
 状态档（设置了 `KT_CONFIG_DIR` 时位于该目录下；`--home-dir` 只移动服务器的数据，不移动这些文件）：
 
@@ -97,7 +97,7 @@ kt serve at-login on            # 登录时自动启动；默认关闭
 
 如果这些文件是已经结束的 server 留下的 (例如崩溃或重新开机之后)，`kt serve status` 会说上一个服务器没有收尾就结束了。`kt serve start`、`stop` 和 `restart` 会清理它们。
 
-这时系统可能已经把旧的 process id 分配给别的程序。`kt serve` 会比对进程的创建时间，不会结束不是自己 server 的程序。无法判断时，`status` 会回报 `unknown`，`stop`、`start` 和 `restart` 则不动那个进程，只印出它的 id 和手动结束它的命令。
+这时系统可能已经把旧的 process id 分配给别的程序。`kt serve` 会比对进程的创建时间，不会结束不是自己 server 的程序。无法判断时，`status` 会回报 `unknown`，`stop`、`start` 和 `restart` 则不动那个进程，只打印出它的 id 和手动结束它的命令。
 
 ### Dev daemon
 
@@ -106,13 +106,13 @@ kt serve start --dev
 npm run dev --prefix src/kohakuterrarium-frontend
 ```
 
-前端 HMR 会打到 daemon API，而 daemon 又能在终端机关闭后继续存活；两者就能同时兼得。
+前端 HMR 会打到 daemon API，而 daemon 又能在终端关闭后继续存活；两者就能同时兼得。
 
 ## 什么时候适合用 daemon
 
 - SSH session 常常断线：用 `kt serve start` 跑著，再通过 `ssh -L 8001:localhost:8001` 重连。
-- 远端机器上，你不想一直保留一个开著的终端机。
-- 长期监控型 agent，不该因为终端机消失就被杀掉。
+- 远程机器上，你不想一直保留一个开著的终端。
+- 长期监控型 Agent，不该因为终端消失就被终止。
 - 多个用户要连同一个实例（请先开启登录，见[身份验证](authentication.md)，再绑 `--host 0.0.0.0`）。
 
 ## API 本身
@@ -126,7 +126,7 @@ npm run dev --prefix src/kohakuterrarium-frontend
 
 ## 服务器停止响应时
 
-服务器里的所有会话共用一个事件循环，所以一段不让出控制权的代码会卡住所有会话。服务器进程（`kt web`、`kt serve`、`kt app`、lab worker）会监视自己的事件循环。循环超过 500 毫秒没有响应时，会向该进程在 `~/.kohakuterrarium/logs/` 里自己的日志文件和服务器的 stderr（`kt serve logs`）写一条警告：
+服务器里的所有会话共用一个事件循环，所以一段不让出控制权的代码会卡住所有会话。服务器进程（`kt web`、`kt serve`、`kt app`、lab worker）会监视自己的事件循环。循环超过 500 毫秒没有响应时，会向该进程在 `~/.kohakuterrarium/logs/` 里自己的日志和服务器的 stderr（`kt serve logs`）写一条警告：
 
 ```
 Event loop is not responding [loop_stack=... > my_tools/scan.py:31:_execute, stalled_ms=530, gc_pause_ms=0, busy_threads=kt-io_2: kohakuterrarium/session/history/replay.py:312:dedupe_adjacent_duplicate_events, stalls_not_logged=0]
@@ -148,7 +148,7 @@ Event loop is not responding [loop_stack=... > my_tools/scan.py:31:_execute, sta
 服务器只负责页面，每个账号的生物在旁边的一个进程里运行；设置 [`node.process: same`](../reference/configuration.md#节点进程-nodejson) 则全部放在服务器里：
 
 - **它很忙。**生物卡住进程超过 3 秒时显示为忙碌。列表显示最后知道的内容，消息在那一步做完后才读。
-- **它结束了。** KT 会重新启动它并打开它的会话。被中断的回合会标出来，只有按下**继续**（或发送消息）才会接着做。排在它后面的消息会发送。还在启动的会话会带着启动时的设置回来；如果启动还没进行到生物那一步，就什么都不留下。
+- **它结束了。** KT 会重新启动它并打开它的会话。被中断的轮次会标出来，只有按下**继续**（或发送消息）才会接着做。排在它后面的消息会发送。还在启动的会话会带着启动时的设置回来；如果启动还没进行到生物那一步，就什么都不留下。
 - **同一个会话在工作、启动或打开时它连续结束三次。** 那个会话保持关闭，直到你打开它，还在排队的消息那时标示为**未发送**；其他会话会回来。
 - **十分钟内结束三次，而找不到这样的会话。** 它会停下来，KT 在 10 分钟后再启动它，之后隔一小时，接着每小时一次，直到它能运行满十分钟。页面会写出下次再试的时间；按**重新启动**就立刻再试。已保存的会话仍在列表里，服务器的日志会写出进程每次结束时在做什么，例如正在带回哪个会话或哪个 Gems。
 - **你重新启动它**：设置 → 生物运行 → 重新启动生物。页面不受影响，正在工作的生物会自己接着做，和服务器重新启动之后一样。
@@ -157,20 +157,20 @@ Event loop is not responding [loop_stack=... > my_tools/scan.py:31:_execute, sta
 
 - 这个账号打开的页面、终端或已连接的机器
 - 正在工作的生物、还在运行的任务、等待中的消息或上下文压缩
-- Gems（休息中的也算），或受邀的 KT 外部 agent
+- Gems（休息中的也算），或受邀的 KT 外部 Agent
 - 进行中、等待中或受阻的 Drive
 - 触发器，例如定时器（只有频道不算），或包提供的输入，例如聊天软件
 - 打开的浏览器、已连接的 MCP 服务器，或包启动的任务
 - 没有保存的会话
 - 用 `keeps_awake()` 表示需要的插件
 
-服务器和这个进程各写一个日志文件，位于 `~/.kohakuterrarium/logs/`；进程结束时的退出码在服务器的那个里。日志视图（会话的调试页）按时间一起显示两者，也可以只看其中一个。旧的日志文件[在 30 天后删除](../reference/configuration.md#日志文件-logsjson)。
+服务器和这个进程各写一个日志，位于 `~/.kohakuterrarium/logs/`；进程结束时的退出码在服务器的那个里。日志视图（会话的调试页）按时间一起显示两者，也可以只看其中一个。旧的日志[在 30 天后删除](../reference/configuration.md#日志文件-logsjson)。
 
 ## 疑难排解
 
 - **`kt web` 说找不到 `web_dist`。** 请先做上面的 build，或用 `kt web --dev` 并另外执行 `npm run dev --prefix src/kohakuterrarium-frontend`。
 - **`kt serve status` 说上一个服务器没有收尾就结束了**。 它来不及清理 (崩溃、`kill -9`、重新开机)。再跑一次 `kt serve start`，它会删除旧文件。
-- **`kt serve status` 说无法确定服务器是否在运行**。 记录的 process id 正在使用中，但 `kt serve` 无法判断那是不是它的 server。照印出的信息处理：是 server 就手动结束它，不是就删除 `~/.kohakuterrarium/run/web.json`。
+- **`kt serve status` 说无法确定服务器是否在运行**。 记录的 process id 正在使用中，但 `kt serve` 无法判断那是不是它的 server。照打印出的信息处理：是 server 就手动结束它，不是就删除 `~/.kohakuterrarium/run/web.json`。
 - **port 8001 被占用。** `kt web` 与 `kt serve` 会用下一个空着的 port，并打印网址。要自己选就用 `--port`。
 - **`kt web` 没有自动打开浏览器**。 它只会打印 URL，请自己打开。
 - **从另一台主机连不到 daemon**。 你绑的是 `127.0.0.1`。请先设置登录（见[身份验证](authentication.md)），再用 `--host 0.0.0.0` 重启。启动信息会列出其他设备可用的地址；未设置登录时会警告：能连到服务器的任何人都能在这台电脑上执行命令。
