@@ -13,6 +13,7 @@ from kohakuterrarium.session.occupancy.gate import ResourceReleaseError
 from kohakuterrarium.session.vault.handles import dispose
 from kohakuterrarium.session.vault.read import open_read_table_or_absent
 from kohakuterrarium.utils.file.beside import using
+from kohakuterrarium.utils.file.names import names_starting
 from kohakuterrarium.utils.file.path import coerce_fs_path
 from kohakuterrarium.utils.logging import get_logger
 
@@ -69,19 +70,13 @@ def archive_family(path: str | Path) -> list[tuple[int | None, Path]]:
     source = coerce_fs_path(path)
     name = os.path.normcase(source.name)
     bare = source.with_name(lasting_path(name))
-    folder, start = bare.parent, bare.name
-    pattern = re.compile(re.escape(start) + r"(?:[.-]v([0-9]+))?$")
-    try:
-        entries = os.listdir(folder)
-    except FileNotFoundError:
-        return []
+    pattern = re.compile(re.escape(bare.name) + r"(?:[.-]v([0-9]+))?$")
     result = []
-    for entry in entries:
-        name = os.path.normcase(entry)
-        # A folder has thousands of files, and hardly any of this session.
-        if name.startswith(start) and (match := pattern.fullmatch(name)):
+    for entry in names_starting(bare.parent, bare.name):
+        match = pattern.fullmatch(os.path.normcase(entry))
+        if match:
             suffix = int(match[1]) if match[1] is not None else None
-            result.append((suffix, folder / entry))
+            result.append((suffix, bare.parent / entry))
     return result
 
 
@@ -95,7 +90,11 @@ def require_writable_format(path: str | Path) -> None:
             raise SessionFormatError(f"Missing session format target: {source}")
     else:
         _require_supported(source, detect_format_version(source))
-    families = dict.fromkeys(archive_family(source) + archive_family(source.resolve()))
+    families = dict.fromkeys(
+        member
+        for path in dict.fromkeys((source, source.resolve()))
+        for member in archive_family(path)
+    )
     for suffix, candidate in families:
         if suffix is not None:
             _require_supported(candidate, suffix)

@@ -122,7 +122,7 @@ async with Studio() as studio:
     session = await studio.sessions.start_creature(
         "@kt-biome/creatures/general",
         pwd="/tmp/my-project",
-        llm="openai/gpt-5.4-mini",     # profile / preset / 選擇器
+        llm="openai/gpt-6-luna",     # profile / preset / 選擇器
         name="scratch-helper",         # 顯示名稱覆寫
     )
 
@@ -142,7 +142,7 @@ async with Studio() as studio:
 session = await studio.sessions.start_terrarium(
     "@kt-biome/terrariums/swe_team",
     pwd="/tmp/my-project",
-    llm="openai/gpt-5.4-mini",
+    llm="openai/gpt-6-luna",
 )
 ```
 
@@ -213,7 +213,7 @@ print(studio.sessions.state.system_prompt(sid, cid)["text"])
 plugins = studio.sessions.plugins.list(sid, cid)
 await studio.sessions.plugins.toggle(sid, cid, "permgate")
 
-studio.sessions.model.switch(sid, cid, "openai/gpt-5.5")
+studio.sessions.model.switch(sid, cid, "openai/gpt-6.2-sol")
 options = studio.sessions.model.native_tool_options(sid, cid)
 await studio.sessions.command.execute(sid, cid, "status")
 ```
@@ -286,7 +286,7 @@ for backend in studio.identity.llm.list_backends():
     print(backend["name"], backend["backend_type"])
 
 print("default:", studio.identity.llm.get_default())
-studio.identity.llm.set_default("openai/gpt-5.4-mini")
+studio.identity.llm.set_default("openai/gpt-6-luna")
 
 profiles = studio.identity.llm.list_profiles()
 models = studio.identity.llm.list_models()

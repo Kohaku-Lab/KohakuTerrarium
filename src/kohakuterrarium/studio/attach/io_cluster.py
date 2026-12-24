@@ -13,7 +13,7 @@ from typing import Any
 
 from fastapi import WebSocket
 
-from kohakuterrarium.studio.attach.bridge import NODE_LOST_CLOSE_CODE
+from kohakuterrarium.studio.attach.bridge import NODE_LOST_CLOSE_CODE, next_frame
 from kohakuterrarium.studio.attach.held_inputs import ChatPlace
 from kohakuterrarium.studio.attach.inputs import TypedInputs
 from kohakuterrarium.studio.attach.session_creature import earlier_names, pick_creature
@@ -210,7 +210,7 @@ async def attach_io_cluster(
     tasks.append(asyncio.create_task(_forward_queue(queue, websocket)))
     try:
         while True:
-            frame = await websocket.receive_json()
+            frame = await next_frame(websocket)
             for member in _receivers(frame, routes, default, opened, queue):
                 await _send(inputs, member, frame)
     finally:
@@ -230,7 +230,8 @@ def _receivers(
     """The members a client frame goes to; an unknown target is answered at once."""
     kind = frame.get("type")
     if kind in ("ui_reply", "ui_dismiss") or kind in WIDGET_CLIENT_FRAMES:
-        return opened
+        home = routes.get(str(frame.get("target") or "").strip())
+        return [home] if home is not None else opened
     if kind not in ("input", "input_edit", "input_cancel", "input_send"):
         return []
     target = (frame.get("target") or "").strip()

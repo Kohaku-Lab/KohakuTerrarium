@@ -527,6 +527,8 @@ _STREAM_METADATA_KEYS = (
     "subagent",
     "tool",
     "interrupted",
+    # Who stopped a turn.
+    "stopped_by",
     # Output-wiring frames need endpoint and source-event context for visualization.
     "from",
     "to",

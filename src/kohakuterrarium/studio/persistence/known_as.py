@@ -45,7 +45,7 @@ def creature_in(session_id: str) -> str:
 
 
 def _first_words(path: Path, meta: dict[str, Any]) -> str:
-    store = SessionStore.open_readonly(path)
+    store = SessionStore.open_readonly(path, snapshot=True)
     try:
         return " ".join(first_said_in(store, meta).split())
     finally:

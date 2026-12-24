@@ -16,8 +16,10 @@ from kohakuterrarium.cli.config.prompts import (
 from kohakuterrarium.cli.config.prompts import (
     prompt_variation_groups as _prompt_variation_groups,
 )
+from kohakuterrarium.cli.identity.backend import print_look
 from kohakuterrarium.cli.words import say
 from kohakuterrarium.cli.words.layout import cells
+from kohakuterrarium.llm.presets.catalog import successor_of
 from kohakuterrarium.llm.profiles.backend_registry import model_fields
 from kohakuterrarium.llm.profiles.resolve import (
     load_backends,
@@ -49,14 +51,17 @@ _ASKED = (
 
 
 def list_cli(include_builtins: bool = False) -> int:
-    """List the user's presets and the built-in ones they can use, or every one."""
+    """List the user's presets and the first ones they can use, or every one."""
     entries = sorted(
         (
             entry
             for entry in list_all_models()
-            if include_builtins or entry["source"] == "user" or entry["available"]
+            if include_builtins
+            or entry["source"] == "user"
+            or entry["is_default"]
+            or (entry["available"] and entry["front"])
         ),
-        key=lambda entry: (entry["source"] != "user", entry["provider"], entry["name"]),
+        key=lambda entry: (entry["source"] != "user", entry["provider"]),
     )
     print(say("Models are kept in {path}", path=config_paths()["llm_profiles"]))
     print()
@@ -68,7 +73,7 @@ def list_cli(include_builtins: bool = False) -> int:
     print()
     if not include_builtins:
         command = "kt model list --all"
-        print(say("Those of every provider KT knows: {command}", command=command))
+        print(say("Every model of every provider: {command}", command=command))
     return 0
 
 
@@ -91,6 +96,8 @@ def _print_models(entries: list[dict[str, Any]]) -> None:
             line += f"  @{variations}"
         if entry["is_default"]:
             line += f"  * {say('default')}"
+        if entry["successor"]:
+            line += f"  ({say('newer: {model}', model=entry['successor'])})"
         if entry.get("provider_missing"):
             line += f"  ({say('its provider is gone')})"
         print(line.rstrip())
@@ -110,6 +117,8 @@ def show_cli(name: str) -> int:
         print(str(unresolved_model(name)))
         return 1
     print(_format_profile(profile))
+    if newer := successor_of(profile.provider, profile.name):
+        print(say("newer: {model}", model=newer))
     return 0
 
 
@@ -164,6 +173,7 @@ def add_or_update_cli(name: str | None = None) -> int:
     )
     identifier = f"{profile.provider}/{profile.name}"
     print(f"Saved model: {identifier}")
+    print_look(provider_name, model)
     if _confirm("Set as default model?", default=False):
         set_default(identifier)
         print(f"Default model set to: {identifier}")

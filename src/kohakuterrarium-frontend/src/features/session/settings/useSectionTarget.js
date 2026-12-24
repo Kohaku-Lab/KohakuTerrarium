@@ -1,20 +1,11 @@
 /**
- * Shared plumbing of the per-creature settings sections.
- *
- * - `useSectionTarget(session)`: the creature a section targets — the
- *   creature whose conversation is open in chat, until the user picks
- *   another; it follows the chat again when a different conversation is
- *   opened or the section is asked for from the chat, and falls back when
- *   its creature leaves the session.
- * - `useSectionLoad(load, deps)`: runs `load(isCurrent)` on mount, when
- *   `deps` change, and when the (kept-alive) Settings tab is shown again;
- *   `isCurrent()` turns false once a newer load started, so stale responses
- *   are dropped.
- * - `onShownAgain(fn)`: runs `fn` when a kept-alive section is shown after
- *   being hidden (never on first mount, which may come after activation).
+ * The creature a section of the session's settings is about: the one whose
+ * conversation is open in chat, until the user picks another. It follows the
+ * chat again when a different conversation is opened or the section is asked
+ * for from the chat, and falls back when its creature leaves the session.
  */
 
-import { computed, onActivated, onDeactivated, ref, watch } from "vue"
+import { computed, ref, watch } from "vue"
 
 import { creatureNames, defaultTarget } from "@/features/session/model/settings/settingsModel"
 
@@ -39,25 +30,4 @@ export function useSectionTarget(session) {
     () => (target.value = pick()),
   )
   return target
-}
-
-export function onShownAgain(fn) {
-  let hidden = false
-  onDeactivated(() => (hidden = true))
-  onActivated(() => {
-    if (!hidden) return
-    hidden = false
-    fn()
-  })
-}
-
-export function useSectionLoad(load, deps) {
-  let seq = 0
-  const run = () => {
-    const id = ++seq
-    return load(() => id === seq)
-  }
-  watch(deps, run, { immediate: true })
-  onShownAgain(run)
-  return run
 }

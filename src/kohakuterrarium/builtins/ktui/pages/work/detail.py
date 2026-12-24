@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, Any
 
 from kohakutui.ui import Cell, Code, Markdown, Node, Stack, Text
 
-from kohakuterrarium.builtins.ktui.asked import answers, said_lines, whole
+from kohakuterrarium.builtins.ktui.asked.card import answers, said_lines, whole
 from kohakuterrarium.builtins.ktui.call_ends import plain_end
 from kohakuterrarium.builtins.ktui.change import drawn
 from kohakuterrarium.builtins.ktui.format import clock
@@ -92,12 +92,20 @@ class Question(Detail):
         parts = [say(since, waited=waited)] + ([name] if name else [])
         if not pending.waits:
             parts.append(say("it goes on without the answer"))
+        if spec := pending.spec:
+            if (number := int(spec.get("number") or 1)) > 1:
+                parts.append(say("version {n}", n=number))
+        if count := len(pending.remarks):
+            kept = "{n} remark, sent with your answer"
+            parts.append(many(count, kept, "{n} remarks, sent with your answer"))
         if until := self.pending.deadline():
             parts.append(say("answer by {until}", until=until))
         return " · ".join(parts)
 
     async def _fill(self, spec: dict[str, Any]) -> None:
-        for part in await whole(spec, self.pending.view, self.shell):
+        for part in await whole(
+            spec, self.pending.view, self.shell, self.pending.former
+        ):
             self.doc.add(part)
         self._said = 0
         self.refresh()

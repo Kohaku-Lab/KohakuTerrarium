@@ -392,12 +392,19 @@ WORDS: dict[str, tuple[str, ...]] = {
         "설정하려면: {command}",
         "Einen einrichten: {command}",
     ),
-    "Those of every provider KT knows: {command}": (
-        "KT 認得的所有供應商的模型：{command}",
-        "KT 认得的所有供应商的模型：{command}",
-        "KT が対応するすべてのプロバイダーのモデル: {command}",
-        "KT가 아는 모든 제공자의 모델: {command}",
-        "Die aller Anbieter, die KT kennt: {command}",
+    "Every model of every provider: {command}": (
+        "所有供應商的全部模型：{command}",
+        "所有供应商的全部模型：{command}",
+        "すべてのプロバイダーの全モデル: {command}",
+        "모든 제공자의 모든 모델: {command}",
+        "Alle Modelle aller Anbieter: {command}",
+    ),
+    "newer: {model}": (
+        "有較新的：{model}",
+        "有更新的：{model}",
+        "新しいもの: {model}",
+        "더 새 모델: {model}",
+        "neuer: {model}",
     ),
     "default": ("預設", "默认", "既定", "기본값", "Standard"),
     "its provider is gone": (

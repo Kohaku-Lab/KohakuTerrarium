@@ -1,7 +1,7 @@
 <template>
   <div class="h-full flex flex-col overflow-hidden" data-test="studio-create">
     <header class="kt-v2-line border-b shrink-0 h-12 flex items-center gap-2 px-4">
-      <button type="button" class="h-8 px-2 rounded-lg flex items-center gap-1.5 kt-text-body text-warm-600 dark:text-warm-300 hover:bg-warm-100 dark:hover:bg-warm-800" data-test="create-back" @click="goStudio({ view: 'overview' })"><span class="i-carbon-arrow-left" />{{ t("studioApp.nav.overview") }}</button>
+      <button type="button" class="h-8 px-2 rounded-lg flex items-center gap-1.5 kt-text-body text-warm-600 dark:text-warm-300 hover:bg-warm-200/60 dark:hover:bg-warm-800" data-test="create-back" @click="goStudio({ view: 'overview' })"><span class="i-carbon-arrow-left" />{{ t("studioApp.nav.overview") }}</button>
       <span class="text-warm-400">/</span>
       <h1 class="kt-text-body font-semibold text-warm-800 dark:text-warm-100">{{ title }}</h1>
     </header>
@@ -35,7 +35,7 @@
                 <button v-if="!kind" type="button" class="kt-text-body text-iolite hover:underline" data-test="create-change-kind" @click="kindSel = null">{{ t("studioApp.create.changeKind") }}</button>
               </div>
               <div v-if="isCreature" class="kt-v2-edge flex rounded-lg border overflow-hidden kt-text-caption w-fit mb-3" role="radiogroup">
-                <button v-for="m in MODES" :key="m" type="button" role="radio" :aria-checked="modeSel === m" class="h-7 px-3" :class="modeSel === m ? 'bg-iolite text-white' : 'text-warm-600 dark:text-warm-300 hover:bg-warm-100 dark:hover:bg-warm-800'" :data-test="`create-mode-${m}`" @click="modeSel = m">{{ t(`studioApp.create.mode.${m}`) }}</button>
+                <button v-for="m in MODES" :key="m" type="button" role="radio" :aria-checked="modeSel === m" class="h-7 px-3" :class="modeSel === m ? 'bg-iolite text-white' : 'text-warm-600 dark:text-warm-300 hover:bg-warm-200/60 dark:hover:bg-warm-800'" :data-test="`create-mode-${m}`" @click="modeSel = m">{{ t(`studioApp.create.mode.${m}`) }}</button>
               </div>
               <div v-if="modeSel === 'starter'" class="flex flex-col gap-1.5" role="radiogroup">
                 <button v-for="s in starters" :key="s.id" type="button" role="radio" :aria-checked="starterSel === s.id" class="kt-v2-b border rounded-lg px-3 py-2 text-left flex items-start gap-2.5 transition-colors" :class="starterSel === s.id ? 'border-iolite bg-iolite/8' : 'kt-v2-line hover:border-iolite/50'" :data-test="`create-starter-${s.id}`" @click="starterSel = s.id">

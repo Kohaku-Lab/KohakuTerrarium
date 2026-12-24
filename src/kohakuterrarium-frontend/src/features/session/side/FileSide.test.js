@@ -210,6 +210,19 @@ describe("FileSide", () => {
     expect(wrapper.get("[data-test=file-error]").text()).toContain(words)
   })
 
+  it.each([
+    ["src/a.py", false],
+    ["/w/src/a.py", false],
+    ["../k.txt", true],
+    ["/etc/hosts.txt", true],
+    ["~/k.txt", true],
+  ])("tells of %s whether it lies outside the working folder", async (path, elsewhere) => {
+    files[path] = "x"
+    await open({ path }, { pwd: "/w" })
+    expect(wrapper.get("[data-test=file-code]").text()).toContain("x")
+    expect(wrapper.find("[data-test=file-elsewhere]").exists()).toBe(elsewhere)
+  })
+
   it("downloads a file that is too large to show", async () => {
     files["big.log"] = fail("too_large")
     await open({ path: "big.log" })

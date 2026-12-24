@@ -38,8 +38,8 @@
 
 <script setup>
 import { useSessionV2 } from "@/features/session/model/sessionContext"
-import { rosterPending } from "@/features/session/model/sessionModel"
-import { formatTokens } from "@/features/session/model/status/statusModel"
+import { rosterPending } from "@/features/session/model/creatures"
+import { formatTokens } from "@/design/format/usage"
 import { useContextFill, useUsage } from "@/features/session/model/status/useUsage"
 import { useV2T } from "@/features/session/model/v2Strings"
 import ContextBar from "@/features/session/status/ContextBar.vue"

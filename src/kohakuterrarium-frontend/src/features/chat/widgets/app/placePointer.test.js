@@ -171,7 +171,8 @@ it("works as the text the app frame gets", () => {
   const posted = []
   const listeners = {}
   const parent = { postMessage: (message) => posted.push(message) }
-  const frame = { addEventListener: (name, fn) => (listeners[name] = fn) }
+  const addEventListener = (name, fn) => (listeners[name] = fn)
+  const frame = { __proto__: globalThis, parent, addEventListener }
   new Function("window", "parent", pointerScript())(frame, parent)
   const ask = (source, on) =>
     listeners.message({ source, data: { jsonrpc: "2.0", method: "kt/point", params: { on } } })

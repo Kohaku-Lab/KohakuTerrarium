@@ -21,10 +21,10 @@ export default {
       "A device stays paired until you remove it. A removed device is cut off at once and has to pair again.",
     "remote.device.unused": "Not used for 90 days. Remove it if you no longer have it.",
     "remote.kept":
-      "A paired device can do everything you do here, the terminal included. Only a new device has to be allowed at this computer.",
-    "remote.self.hint": "It can do everything you do at the computer, except allow a new device.",
+      "A paired device can do everything you do here, the terminal included. It can also allow a new device.",
+    "remote.self.hint": "It can do everything you do at the computer.",
     "remote.pair.compareThere":
-      "The new device shows a number. Compare it at the computer KT runs on, and allow the device there.",
+      "The new device shows a number. Compare it and allow the device at the computer KT runs on, or on a paired device.",
     "remote.public.title": "Requests from the internet",
     "remote.public.refused": "Refused: a request through {name}",
     "remote.public.unnamed": "a tunnel",
@@ -42,8 +42,7 @@ export default {
     "remote.way.cloudflare_quick.hint":
       "From anywhere, without an account. The address is new each time. Everything passes through Cloudflare, which can read it, and Cloudflare does not promise that it keeps working.",
     "remote.download": "Download",
-    "remote.download.title": "Download cloudflared?",
-    "remote.download.confirm":
+    "remote.download.about":
       "KT downloads {name}, a program by Cloudflare, from {source} ({size} MB) and checks its fingerprint. Cloudflare's terms apply: cloudflare.com/website-terms",
     "remote.download.progress": "Downloading… {done} of {size} MB",
     "remote.way.cloudflare_fixed": "Your own domain at Cloudflare",
@@ -107,6 +106,8 @@ export default {
     "remote.pair.qr": "QR code for the device",
     "remote.pair.scan": "Scan the code with the camera of your phone.",
     "remote.pair.compare": "The phone shows a number. Compare it here and allow the phone.",
+    "remote.pair.type":
+      "Or enter this code there, as KT on the home screen of an iPhone or iPad asks for it:",
     "remote.pair.link": "Or open this link on the device:",
     "remote.pair.left": "Valid for {time}, for one device.",
     "remote.pair.voided": "The code was tried too often with wrong values and is no longer valid.",
@@ -133,7 +134,7 @@ export default {
     "remote.pages.allowHint": "For one website in one browser. The page asks for the code.",
     "remote.pages.show": "Show a code",
     "remote.pages.compareThere":
-      "The page shows a number. Compare it at the computer KT runs on, and allow the page there.",
+      "The page shows a number. Compare it and allow the page at the computer KT runs on, or on a paired device.",
     "remote.pages.qr": "QR code for the page",
     "remote.pages.enter": "On the other page, add this KT as a server and enter this code:",
     "remote.pages.left": "Valid for {time}, for one page.",
@@ -175,10 +176,10 @@ export default {
     "remote.devices.hint":
       "裝置配對後一直有效，直到你移除它。移除後它會立刻斷線，要再用就得重新配對。",
     "remote.device.unused": "90 天沒有使用。如果已經不在你手上，請移除。",
-    "remote.kept":
-      "配對過的裝置能做你在這裡能做的所有事，包括使用終端機。只有允許新裝置要在這台電腦上按。",
-    "remote.self.hint": "除了允許新裝置，在電腦上能做的事它都能做。",
-    "remote.pair.compareThere": "新裝置會顯示一組數字。請在執行 KT 的電腦上核對，並在那裡允許。",
+    "remote.kept": "配對過的裝置能做你在這裡能做的所有事，包括使用終端機和允許新裝置。",
+    "remote.self.hint": "在電腦上能做的事它都能做。",
+    "remote.pair.compareThere":
+      "新裝置會顯示一組數字。請在執行 KT 的電腦或配對過的裝置上核對，並在那裡允許。",
     "remote.public.title": "來自網際網路的請求",
     "remote.public.refused": "已拒絕：經由 {name} 的請求",
     "remote.public.unnamed": "通道",
@@ -194,8 +195,7 @@ export default {
     "remote.way.cloudflare_quick.hint":
       "在任何地方都能用，不需要帳號。每次開啟都是新的網址。所有內容都會經過 Cloudflare，它看得到；Cloudflare 也不保證網址一直能用。",
     "remote.download": "下載",
-    "remote.download.title": "要下載 cloudflared 嗎？",
-    "remote.download.confirm":
+    "remote.download.about":
       "KT 會從 {source} 下載 Cloudflare 的程式 {name}（{size} MB），並核對它的指紋。使用時適用 Cloudflare 的條款：cloudflare.com/website-terms",
     "remote.download.progress": "正在下載… {done} / {size} MB",
     "remote.way.cloudflare_fixed": "Cloudflare 上你自己的網域",
@@ -252,6 +252,7 @@ export default {
     "remote.pair.qr": "給裝置掃描的 QR code",
     "remote.pair.scan": "用手機的相機掃描 QR code。",
     "remote.pair.compare": "手機會顯示一組數字，在這裡核對後允許手機。",
+    "remote.pair.type": "或在裝置上輸入這個代碼；iPhone 或 iPad 主畫面上的 KT 會問它：",
     "remote.pair.link": "或在裝置上開啟這個連結：",
     "remote.pair.left": "還有 {time} 有效，只能用於一台裝置。",
     "remote.pair.voided": "輸入錯誤太多次，這個 QR code 已經失效。",
@@ -277,7 +278,8 @@ export default {
     "remote.pages.allow": "允許另一個網頁",
     "remote.pages.allowHint": "只對一個網站的一個瀏覽器有效。那個網頁會要求輸入代碼。",
     "remote.pages.show": "顯示代碼",
-    "remote.pages.compareThere": "那個網頁會顯示一組數字。請在執行 KT 的電腦上核對，並在那裡允許。",
+    "remote.pages.compareThere":
+      "那個網頁會顯示一組數字。請在執行 KT 的電腦或配對過的裝置上核對，並在那裡允許。",
     "remote.pages.qr": "給網頁用的 QR code",
     "remote.pages.enter": "在另一個網頁把這個 KT 新增為伺服器，然後輸入這個代碼：",
     "remote.pages.left": "還有 {time} 有效，只能用於一個網頁。",
@@ -317,10 +319,10 @@ export default {
     "remote.devices.hint":
       "设备配对后一直有效，直到你移除它。移除后它会立刻断开，要再用就得重新配对。",
     "remote.device.unused": "90 天没有使用。如果已经不在你手上，请移除。",
-    "remote.kept":
-      "配对过的设备能做你在这里能做的所有事，包括使用终端。只有允许新设备要在这台电脑上按。",
-    "remote.self.hint": "除了允许新设备，在电脑上能做的事它都能做。",
-    "remote.pair.compareThere": "新设备会显示一组数字。请在运行 KT 的电脑上核对，并在那里允许。",
+    "remote.kept": "配对过的设备能做你在这里能做的所有事，包括使用终端和允许新设备。",
+    "remote.self.hint": "在电脑上能做的事它都能做。",
+    "remote.pair.compareThere":
+      "新设备会显示一组数字。请在运行 KT 的电脑或配对过的设备上核对，并在那里允许。",
     "remote.public.title": "来自互联网的请求",
     "remote.public.refused": "已拒绝：经由 {name} 的请求",
     "remote.public.unnamed": "隧道",
@@ -336,8 +338,7 @@ export default {
     "remote.way.cloudflare_quick.hint":
       "在任何地方都能用，不需要账号。每次打开都是新的网址。所有内容都会经过 Cloudflare，它看得到；Cloudflare 也不保证网址一直能用。",
     "remote.download": "下载",
-    "remote.download.title": "要下载 cloudflared 吗？",
-    "remote.download.confirm":
+    "remote.download.about":
       "KT 会从 {source} 下载 Cloudflare 的程序 {name}（{size} MB），并核对它的指纹。使用时适用 Cloudflare 的条款：cloudflare.com/website-terms",
     "remote.download.progress": "正在下载… {done} / {size} MB",
     "remote.way.cloudflare_fixed": "Cloudflare 上你自己的域名",
@@ -394,6 +395,7 @@ export default {
     "remote.pair.qr": "给设备扫描的二维码",
     "remote.pair.scan": "用手机的相机扫描二维码。",
     "remote.pair.compare": "手机会显示一组数字，在这里核对后允许手机。",
+    "remote.pair.type": "或在设备上输入这个代码；iPhone 或 iPad 主屏幕上的 KT 会问它：",
     "remote.pair.link": "或在设备上打开这个链接：",
     "remote.pair.left": "还有 {time} 有效，只能用于一台设备。",
     "remote.pair.voided": "输入错误太多次，这个二维码已经失效。",
@@ -419,7 +421,8 @@ export default {
     "remote.pages.allow": "允许另一个网页",
     "remote.pages.allowHint": "只对一个网站的一个浏览器有效。那个网页会要求输入代码。",
     "remote.pages.show": "显示代码",
-    "remote.pages.compareThere": "那个网页会显示一组数字。请在运行 KT 的电脑上核对，并在那里允许。",
+    "remote.pages.compareThere":
+      "那个网页会显示一组数字。请在运行 KT 的电脑或配对过的设备上核对，并在那里允许。",
     "remote.pages.qr": "给网页用的二维码",
     "remote.pages.enter": "在另一个网页把这个 KT 添加为服务器，然后输入这个代码：",
     "remote.pages.left": "还有 {time} 有效，只能用于一个网页。",
@@ -462,10 +465,10 @@ export default {
       "端末は、削除するまでペアリングされたままです。削除した端末はすぐに切断され、使うにはもう一度ペアリングが必要です。",
     "remote.device.unused": "90 日間使われていません。手元にない場合は削除してください。",
     "remote.kept":
-      "ペアリング済みの端末は、ターミナルを含め、ここでできることをすべて行えます。新しい端末の許可だけは、このコンピューターで行います。",
-    "remote.self.hint": "新しい端末の許可を除き、コンピューターでできることはすべてできます。",
+      "ペアリング済みの端末は、ターミナルや新しい端末の許可を含め、ここでできることをすべて行えます。",
+    "remote.self.hint": "コンピューターでできることはすべてできます。",
     "remote.pair.compareThere":
-      "新しい端末に番号が表示されます。KT が動いているコンピューターで番号を確かめ、そこで許可してください。",
+      "新しい端末に番号が表示されます。KT が動いているコンピューターかペアリング済みの端末で番号を確かめ、そこで許可してください。",
     "remote.public.title": "インターネットからのリクエスト",
     "remote.public.refused": "拒否しました：{name} 経由のリクエスト",
     "remote.public.unnamed": "トンネル",
@@ -483,8 +486,7 @@ export default {
     "remote.way.cloudflare_quick.hint":
       "どこからでも、アカウントなしで使えます。アドレスは開くたびに変わります。通信はすべて Cloudflare を通り、Cloudflare はその内容を読めます。使い続けられる保証もありません。",
     "remote.download": "ダウンロード",
-    "remote.download.title": "cloudflared をダウンロードしますか？",
-    "remote.download.confirm":
+    "remote.download.about":
       "KT は Cloudflare のプログラム {name} を {source} からダウンロードし（{size} MB）、フィンガープリントを確認します。Cloudflare の規約が適用されます：cloudflare.com/website-terms",
     "remote.download.progress": "ダウンロード中… {done} / {size} MB",
     "remote.way.cloudflare_fixed": "Cloudflare の自分のドメイン",
@@ -551,6 +553,8 @@ export default {
     "remote.pair.scan": "スマートフォンのカメラで QR コードを読み取ります。",
     "remote.pair.compare":
       "スマートフォンに番号が表示されます。ここで同じ番号か確かめて許可します。",
+    "remote.pair.type":
+      "または端末でこのコードを入力します。iPhone や iPad のホーム画面の KT が尋ねます:",
     "remote.pair.link": "または端末でこのリンクを開きます:",
     "remote.pair.left": "残り {time}、1 台だけに使えます。",
     "remote.pair.voided": "間違ったコードが何度も試されたため、このコードは無効になりました。",
@@ -578,7 +582,7 @@ export default {
       "1 つのサイトの 1 つのブラウザーだけに有効です。ページがコードを尋ねます。",
     "remote.pages.show": "コードを表示",
     "remote.pages.compareThere":
-      "ページに番号が表示されます。KT が動いているコンピューターで番号を確かめ、そこで許可してください。",
+      "ページに番号が表示されます。KT が動いているコンピューターかペアリング済みの端末で番号を確かめ、そこで許可してください。",
     "remote.pages.qr": "ページ用の QR コード",
     "remote.pages.enter":
       "別のページでこの KT をサーバーとして追加し、このコードを入力してください:",
@@ -623,10 +627,10 @@ export default {
       "기기는 제거할 때까지 페어링된 상태로 남습니다. 제거한 기기는 바로 연결이 끊기며, 다시 쓰려면 새로 페어링해야 합니다.",
     "remote.device.unused": "90일 동안 사용하지 않았습니다. 더 이상 갖고 있지 않다면 제거하세요.",
     "remote.kept":
-      "페어링한 기기는 터미널을 포함해 여기서 할 수 있는 모든 일을 할 수 있습니다. 새 기기를 허용하는 것만 이 컴퓨터에서 해야 합니다.",
-    "remote.self.hint": "새 기기를 허용하는 것 말고는 컴퓨터에서 하는 모든 일을 할 수 있습니다.",
+      "페어링한 기기는 터미널과 새 기기 허용을 포함해 여기서 할 수 있는 모든 일을 할 수 있습니다.",
+    "remote.self.hint": "컴퓨터에서 하는 모든 일을 할 수 있습니다.",
     "remote.pair.compareThere":
-      "새 기기에 숫자가 나타납니다. KT가 실행되는 컴퓨터에서 비교하고 거기서 허용하세요.",
+      "새 기기에 숫자가 나타납니다. KT가 실행되는 컴퓨터나 페어링한 기기에서 비교하고 거기서 허용하세요.",
     "remote.public.title": "인터넷에서 온 요청",
     "remote.public.refused": "거부함: {name}을(를) 거친 요청",
     "remote.public.unnamed": "터널",
@@ -644,8 +648,7 @@ export default {
     "remote.way.cloudflare_quick.hint":
       "어디서나 계정 없이 쓸 수 있습니다. 주소는 열 때마다 바뀝니다. 모든 내용이 Cloudflare를 거치며 Cloudflare가 읽을 수 있고, 계속 작동한다는 보장도 없습니다.",
     "remote.download": "다운로드",
-    "remote.download.title": "cloudflared를 다운로드할까요?",
-    "remote.download.confirm":
+    "remote.download.about":
       "KT가 Cloudflare의 프로그램 {name}을(를) {source}에서 다운로드하고({size} MB) 지문을 확인합니다. Cloudflare 약관이 적용됩니다: cloudflare.com/website-terms",
     "remote.download.progress": "다운로드 중… {done} / {size} MB",
     "remote.way.cloudflare_fixed": "Cloudflare의 내 도메인",
@@ -707,6 +710,8 @@ export default {
     "remote.pair.qr": "기기로 스캔할 QR 코드",
     "remote.pair.scan": "휴대폰 카메라로 QR 코드를 스캔하세요.",
     "remote.pair.compare": "휴대폰에 숫자가 나타납니다. 여기서 비교한 뒤 허용하세요.",
+    "remote.pair.type":
+      "또는 기기에서 이 코드를 입력하세요. iPhone이나 iPad 홈 화면의 KT가 묻습니다:",
     "remote.pair.link": "또는 기기에서 이 링크를 여세요:",
     "remote.pair.left": "{time} 동안 기기 한 대에만 유효합니다.",
     "remote.pair.voided": "잘못된 코드가 너무 많이 시도되어 이 코드는 더 이상 유효하지 않습니다.",
@@ -734,7 +739,7 @@ export default {
       "한 사이트의 한 브라우저에만 적용됩니다. 그 페이지가 코드를 묻습니다.",
     "remote.pages.show": "코드 표시",
     "remote.pages.compareThere":
-      "페이지에 숫자가 나타납니다. KT가 실행되는 컴퓨터에서 비교하고 거기서 허용하세요.",
+      "페이지에 숫자가 나타납니다. KT가 실행되는 컴퓨터나 페어링한 기기에서 비교하고 거기서 허용하세요.",
     "remote.pages.qr": "페이지용 QR 코드",
     "remote.pages.enter": "다른 페이지에서 이 KT를 서버로 추가하고 이 코드를 입력하세요:",
     "remote.pages.left": "{time} 동안 페이지 하나에만 유효합니다.",
@@ -779,10 +784,10 @@ export default {
       "Ein Gerät bleibt gekoppelt, bis du es entfernst. Ein entferntes Gerät wird sofort getrennt und muss neu gekoppelt werden.",
     "remote.device.unused": "Seit 90 Tagen nicht genutzt. Entferne es, wenn du es nicht mehr hast.",
     "remote.kept":
-      "Ein gekoppeltes Gerät kann alles, was du hier kannst, auch das Terminal nutzen. Nur ein neues Gerät muss an diesem Computer erlaubt werden.",
-    "remote.self.hint": "Es kann alles, was du am Computer kannst, nur kein neues Gerät erlauben.",
+      "Ein gekoppeltes Gerät kann alles, was du hier kannst, auch das Terminal nutzen. Es kann auch ein neues Gerät erlauben.",
+    "remote.self.hint": "Es kann alles, was du am Computer kannst.",
     "remote.pair.compareThere":
-      "Das neue Gerät zeigt eine Zahl. Vergleiche sie an dem Computer, auf dem KT läuft, und erlaube das Gerät dort.",
+      "Das neue Gerät zeigt eine Zahl. Vergleiche sie an dem Computer, auf dem KT läuft, oder an einem gekoppelten Gerät, und erlaube das Gerät dort.",
     "remote.public.title": "Anfragen aus dem Internet",
     "remote.public.refused": "Abgelehnt: eine Anfrage über {name}",
     "remote.public.unnamed": "einen Tunnel",
@@ -800,8 +805,7 @@ export default {
     "remote.way.cloudflare_quick.hint":
       "Von überall, ohne Konto. Die Adresse ist jedes Mal neu. Alles läuft über Cloudflare, das mitlesen kann, und Cloudflare verspricht nicht, dass sie dauerhaft funktioniert.",
     "remote.download": "Herunterladen",
-    "remote.download.title": "cloudflared herunterladen?",
-    "remote.download.confirm":
+    "remote.download.about":
       "KT lädt {name}, ein Programm von Cloudflare, von {source} herunter ({size} MB) und prüft den Fingerabdruck. Es gelten die Bedingungen von Cloudflare: cloudflare.com/website-terms",
     "remote.download.progress": "Wird heruntergeladen… {done} von {size} MB",
     "remote.way.cloudflare_fixed": "Eigene Domain bei Cloudflare",
@@ -870,6 +874,8 @@ export default {
     "remote.pair.scan": "Scanne den Code mit der Kamera deines Handys.",
     "remote.pair.compare":
       "Das Handy zeigt eine Zahl. Vergleiche sie hier und erlaube dann das Handy.",
+    "remote.pair.type":
+      "Oder gib dort diesen Code ein; KT auf dem Startbildschirm eines iPhones oder iPads fragt danach:",
     "remote.pair.link": "Oder öffne diesen Link auf dem Gerät:",
     "remote.pair.left": "Noch {time} gültig, für ein Gerät.",
     "remote.pair.voided":
@@ -897,7 +903,7 @@ export default {
     "remote.pages.allowHint": "Für eine Website in einem Browser. Die Seite fragt nach dem Code.",
     "remote.pages.show": "Code anzeigen",
     "remote.pages.compareThere":
-      "Die Seite zeigt eine Zahl. Vergleiche sie an dem Computer, auf dem KT läuft, und erlaube die Seite dort.",
+      "Die Seite zeigt eine Zahl. Vergleiche sie an dem Computer, auf dem KT läuft, oder an einem gekoppelten Gerät, und erlaube die Seite dort.",
     "remote.pages.qr": "QR-Code für die Seite",
     "remote.pages.enter":
       "Füge dieses KT auf der anderen Seite als Server hinzu und gib diesen Code ein:",

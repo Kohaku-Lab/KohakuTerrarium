@@ -1,5 +1,6 @@
 """Which rows of the ``state`` table belong to a copy of the session, and who follows them."""
 
+import re
 from collections.abc import Callable, Collection, Iterable
 from typing import Any
 
@@ -16,22 +17,27 @@ from kohakuterrarium.session.store.records.resume_point import POINT_KEY
 from kohakuterrarium.session.store.records.snapshot import CHECKPOINT_STATE
 from kohakuterrarium.session.vault.io import key_text, read_values, scan_keys
 
-# Rows of a file about itself, which its copy makes for itself.
-_OF_THE_FILE = frozenset(
-    {
-        MAX_EVENT_ID_KEY,
-        EXACT_EVENT_ID_KEY,
-        POINT_KEY,
-        "embedding_config",
-        "summary:turns",
-    }
-)
+# Rows about the event log of one file and its last close.
+_OF_THE_LOG = frozenset({MAX_EVENT_ID_KEY, EXACT_EVENT_ID_KEY, POINT_KEY})
+# The text of an answer that has no event yet.
+_OPEN_TEXT = re.compile(r":open_text(:\d+)?\Z")
+# Rows of a machine about its file, which another one makes for its own.
+_OF_THE_MACHINE = frozenset({"embedding_config", "summary:turns"})
 # Rows ``<creature>:<name>``: the choices, which go in order with the events, and what
 # describes the conversations and the damage of one file.
 _NAMES_OF_ELSEWHERE = frozenset(
-    {*SETTINGS, "branch_view", *CHECKPOINT_STATE, "noted_damage", "open_text"}
+    {*SETTINGS, "branch_view", *CHECKPOINT_STATE, "noted_damage"}
 )
-_OPEN_TEXT_PIECE = ":open_text:"
+
+
+def is_of_one_file(key: str) -> bool:
+    """Whether the row ``key`` is true of its file only, so that no copy may have it."""
+    return (
+        key in _OF_THE_LOG
+        or is_digest_key(key)
+        or is_previous_index_key(key)
+        or _OPEN_TEXT.search(key) is not None
+    )
 
 
 def belongs_to_copy(key: str) -> bool:
@@ -42,12 +48,10 @@ def belongs_to_copy(key: str) -> bool:
     if is_plugin_row(key):
         return True
     # A copy reads the notes of the team out of the events.
-    if key in _OF_THE_FILE or key.startswith(ROW_PREFIX):
+    if key in _OF_THE_MACHINE or key.startswith(ROW_PREFIX):
         return False
-    if is_digest_key(key) or is_previous_index_key(key):
-        return False
-    return key.rpartition(":")[2] not in _NAMES_OF_ELSEWHERE and (
-        _OPEN_TEXT_PIECE not in key
+    return not is_of_one_file(key) and (
+        key.rpartition(":")[2] not in _NAMES_OF_ELSEWHERE
     )
 
 
@@ -95,4 +99,10 @@ class StateRowsMixin:
             self._state_subscribers.remove(callback)
 
 
-__all__ = ["StateRowsMixin", "belongs_to_copy", "keys_for_copy", "rows_for_copy"]
+__all__ = [
+    "StateRowsMixin",
+    "belongs_to_copy",
+    "is_of_one_file",
+    "keys_for_copy",
+    "rows_for_copy",
+]

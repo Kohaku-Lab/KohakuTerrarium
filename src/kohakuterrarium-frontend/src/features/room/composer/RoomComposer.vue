@@ -44,7 +44,8 @@ import { PROJECT_MOVE_HINT } from "@/features/shell/store/projectMove"
 import { pastedPaths } from "@/platform/desktop/useDesktopFileDrop"
 import { useDensity } from "@/platform/device/useDensity"
 import { useI18n } from "@/platform/i18n/i18n"
-import { ChatComposer, shouldSendOnEnter } from "@kohakuterrarium/chat-ui"
+import ChatComposer from "@/features/chat/composer/ChatComposer.vue"
+import { shouldSendOnEnter } from "@/features/chat/composer/chatInput"
 
 /**
  * The composer of a channel, one line high until the text needs more: files,

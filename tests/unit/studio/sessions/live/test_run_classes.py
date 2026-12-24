@@ -228,11 +228,11 @@ def test_read_killed_jobs_without_a_hosting_mark_uses_the_last_turn(tmp_path):
 def test_nudge_text_names_the_cut_off_turn_and_each_killed_job():
     assert nudge_text(True, []) == CONTINUE_NUDGE
     both = nudge_text(True, [_job("bg")])
-    assert both.startswith("[The server restarted while you were in the middle")
+    assert both.startswith("[KT, which runs you, restarted in the middle")
     assert "- tool `bash` (command='sleep 9'), job bg" in both
     assert both.endswith("Rerun any you still need, or carry on without them.]")
     idle = nudge_text(False, [_job("sa", "explore", "subagent", "map it")])
-    assert idle.startswith("[The server restarted. These jobs you started were killed")
+    assert idle.startswith("[KT, which runs you, restarted. These jobs you")
     assert "- sub-agent `explore` (map it), job sa" in idle
 
 
@@ -266,7 +266,7 @@ async def test_idle_creature_with_killed_jobs_is_told_once_and_jobs_marked(
         )
         users = _user_messages(keep)
         assert len(users) == 1 and "job bg" in users[0]
-        assert users[0].startswith("[The server restarted. These jobs")
+        assert users[0].startswith("[KT, which runs you, restarted. These jobs")
         assert job_reaper.reaped_ids(store, "keep") == {"bg"}
         assert job_reaper.reaped_ids(store, "halt") == set()
         assert halt.is_running is False

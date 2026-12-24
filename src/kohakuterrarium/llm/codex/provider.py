@@ -99,7 +99,7 @@ class CodexOAuthProvider(CodexWSMixin, BaseLLMProvider):
 
     def __init__(
         self,
-        model: str = "gpt-6-sol",
+        model: str = "gpt-6.2-sol",
         *,
         reasoning_effort: str = "medium",
         service_tier: str | None = None,

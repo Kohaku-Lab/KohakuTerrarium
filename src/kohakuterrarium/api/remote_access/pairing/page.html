@@ -16,6 +16,12 @@ h1{font-size:1.25rem;line-height:1.4;font-weight:600;margin:0}
 .wrong h1{color:var(--coral)}
 #number{font:600 3.25rem/1.2 "JetBrains Mono","Cascadia Mono",ui-monospace,Menlo,Consolas,monospace;letter-spacing:.08em;color:var(--amber);margin:.75rem 0}
 #hint{margin:.75rem 0 0;color:var(--muted)}
+form{margin:1.5rem 0 0;display:flex;gap:.5rem}
+input,button{font:inherit;height:3rem;border-radius:.625rem;border:1px solid var(--muted);color:inherit}
+input{flex:1;min-width:0;padding:0 .75rem;background:transparent;font-family:"JetBrains Mono","Cascadia Mono",ui-monospace,Menlo,Consolas,monospace;letter-spacing:.08em;text-align:center}
+input::placeholder{color:var(--muted);opacity:.7}
+button{padding:0 1rem;font-weight:600;border-color:transparent;background:var(--amber);color:var(--canvas)}
+:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
 [hidden]{display:none}
 </style>
 </head>
@@ -25,11 +31,17 @@ h1{font-size:1.25rem;line-height:1.4;font-weight:600;margin:0}
 <h1 id="title">Scan the code on the computer</h1>
 <p id="number" hidden></p>
 <p id="hint">On the computer: Settings, Use from outside.</p>
+<form id="typed" hidden>
+<input id="code" type="text" placeholder="ABCD-2345" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="go">
+<button id="go" type="submit"></button>
+</form>
 </main>
 <script>
 "use strict"
 const TEXTS = {
   en: {
+    home: ["Enter the code from the computer", "KT on the home screen is paired once by itself. On the computer, open Settings, then Use from outside."],
+    typed: ["Code", "Connect"],
     scan: ["Scan the code on the computer", "On the computer, open Settings, then Use from outside."],
     connecting: ["Connecting", ""],
     waiting: ["Waiting for the computer", "Check that the computer shows the same number, then choose Allow there."],
@@ -40,6 +52,8 @@ const TEXTS = {
     offline: ["No connection to the computer", "Trying again."],
   },
   "zh-TW": {
+    home: ["輸入電腦上的代碼", "主畫面上的 KT 要自己配對一次。在電腦上打開「設定」，再選「在外面使用」。"],
+    typed: ["代碼", "連線"],
     scan: ["掃描電腦上的 QR code", "在電腦上打開「設定」，再選「在外面使用」。"],
     connecting: ["連線中", ""],
     waiting: ["等電腦允許", "確認電腦上是同一個號碼，再按「允許」。"],
@@ -50,6 +64,8 @@ const TEXTS = {
     offline: ["連不到電腦", "正在重試。"],
   },
   "zh-CN": {
+    home: ["输入电脑上的代码", "主屏幕上的 KT 要自己配对一次。在电脑上打开“设置”，再选“在外面使用”。"],
+    typed: ["代码", "连接"],
     scan: ["扫描电脑上的二维码", "在电脑上打开“设置”，再选“在外面使用”。"],
     connecting: ["连接中", ""],
     waiting: ["等待电脑允许", "确认电脑上是同一个号码，再点“允许”。"],
@@ -60,6 +76,8 @@ const TEXTS = {
     offline: ["连不上电脑", "正在重试。"],
   },
   ja: {
+    home: ["パソコンのコードを入力してください", "ホーム画面の KT は、一度だけ別にペアリングします。パソコンで「設定」の「外から使う」を開きます。"],
+    typed: ["コード", "接続"],
     scan: ["パソコンの QR コードを読み取ってください", "パソコンで「設定」の「外から使う」を開きます。"],
     connecting: ["接続中", ""],
     waiting: ["パソコンでの許可を待っています", "パソコンに同じ番号が出ていることを確かめて、「許可」を押してください。"],
@@ -70,6 +88,8 @@ const TEXTS = {
     offline: ["パソコンに接続できません", "再試行しています。"],
   },
   ko: {
+    home: ["컴퓨터에 표시된 코드를 입력하세요", "홈 화면의 KT는 따로 한 번 페어링합니다. 컴퓨터에서 설정의 '밖에서 사용'을 여세요."],
+    typed: ["코드", "연결"],
     scan: ["컴퓨터에 표시된 QR 코드를 스캔하세요", "컴퓨터에서 설정의 '밖에서 사용'을 여세요."],
     connecting: ["연결 중", ""],
     waiting: ["컴퓨터의 허용을 기다리는 중", "컴퓨터에 같은 번호가 보이는지 확인하고 '허용'을 누르세요."],
@@ -80,6 +100,8 @@ const TEXTS = {
     offline: ["컴퓨터에 연결할 수 없습니다", "다시 시도하는 중입니다."],
   },
   de: {
+    home: ["Den Code vom Computer eingeben", "KT auf dem Startbildschirm wird einmal für sich gekoppelt. Am Computer unter Einstellungen „Von unterwegs nutzen“ öffnen."],
+    typed: ["Code", "Verbinden"],
     scan: ["Den Code am Computer scannen", "Am Computer unter Einstellungen „Von unterwegs nutzen“ öffnen."],
     connecting: ["Verbinden", ""],
     waiting: ["Warten auf den Computer", "Prüfen, ob der Computer dieselbe Nummer zeigt, und dort „Erlauben“ wählen."],
@@ -92,6 +114,9 @@ const TEXTS = {
 }
 const POLL_MS = 1500
 const WRONG = new Set(["refused", "invalid", "gone", "offline"])
+const TYPED = new Set(["scan", "home", "refused", "invalid", "gone"])
+// A page on the home screen of an iPhone shares nothing with its Safari, where a scanned code opens.
+const AT_HOME = navigator.standalone === true || matchMedia("(display-mode: standalone)").matches
 
 function pickLanguage(wanted) {
   for (const tag of wanted) {
@@ -113,6 +138,7 @@ function show(state, number) {
   element("box").className = WRONG.has(state) ? "wrong" : ""
   element("number").hidden = !number
   element("number").textContent = number || ""
+  element("typed").hidden = !TYPED.has(state)
 }
 
 async function ask(path, body) {
@@ -168,8 +194,19 @@ function start() {
   const code = new URLSearchParams(location.hash.slice(1)).get("pair")
   history.replaceState(null, "", location.pathname)
   if (code) pair(code)
-  else if (!attempt) show("scan")
+  else if (!attempt) show(AT_HOME ? "home" : "scan")
 }
+
+const [codeWord, goWord] = TEXTS[language].typed
+element("code").setAttribute("aria-label", codeWord)
+element("go").textContent = goWord
+element("typed").addEventListener("submit", (event) => {
+  event.preventDefault()
+  // The whole link may be pasted as well.
+  const typed = element("code").value.split("pair=").pop().trim()
+  element("code").value = ""
+  if (typed) pair(typed)
+})
 
 addEventListener("hashchange", start)
 start()

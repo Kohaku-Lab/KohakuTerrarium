@@ -54,10 +54,10 @@ const address = ref("")
 
 const pages = computed(() => remote.status.pages)
 const code = computed(() => pages.value?.code)
-/** A page waits for its answer, which only somebody at the computer can give. */
-const waitsThere = computed(() => remote.status.request?.page && !remote.self.at_computer)
-/** The same at the computer, once the question was put off. */
-const asks = computed(() => (remote.self.at_computer && remote.status.request?.page ? remote.status.request : null))
+/** A page waits for its answer, which this page cannot give. */
+const waitsThere = computed(() => remote.status.request?.page && !remote.mayAnswer)
+/** The same where this page can, once the question was put off. */
+const asks = computed(() => (remote.mayAnswer && remote.status.request?.page ? remote.status.request : null))
 const refusedName = computed(() => (pages.value.refused.name === "null" ? t("remote.pages.nameless") : pages.value.refused.name))
 const left = useSecondsLeft((status) => (status?.pages?.code ?? status?.request)?.seconds_left)
 const time = computed(() => `${Math.floor((left.value || 0) / 60)}:${String((left.value || 0) % 60).padStart(2, "0")}`)

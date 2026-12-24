@@ -9,9 +9,9 @@ const GATEWAY_ERRORS = [502, 503, 504]
 export const PAGE_NOT_ALLOWED = "page_not_allowed"
 
 /** The answer of a server, or null when none arrives. */
-async function ask(url, headers = {}) {
+async function ask(url, headers = {}, patience = TIMEOUT_MS) {
   const stop = new AbortController()
-  const timer = setTimeout(() => stop.abort(), TIMEOUT_MS)
+  const timer = setTimeout(() => stop.abort(), patience)
   try {
     const answer = await fetch(url, { headers, signal: stop.signal, cache: "no-store" })
     if (GATEWAY_ERRORS.includes(answer.status)) return null
@@ -24,8 +24,9 @@ async function ask(url, headers = {}) {
   }
 }
 
-/** Whether a KT server answers there, whatever it says; an empty `url` is the page's own server. */
-export const isReachable = async (url = "") => (await ask(`${url}/api/auth/capabilities`)) !== null
+/** Whether a KT server answers there within `patience` ms, whatever it says; an empty `url` is the page's own server. */
+export const isReachable = async (url = "", patience = TIMEOUT_MS) =>
+  (await ask(`${url}/api/auth/capabilities`, {}, patience)) !== null
 
 const wantsAccount = (answer) => answer?.body?.detail?.error === "auth_required"
 

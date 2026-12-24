@@ -2,7 +2,7 @@
   <!-- Above the picture viewer, which covers the whole window. -->
   <div ref="backdropEl" class="fixed inset-0 z-[10001]" @click.stop="emit('close')" @contextmenu.prevent.stop="emit('close')">
     <div ref="menuEl" class="kt-v2-float kt-v2-edge absolute min-w-48 max-w-72 p-1 rounded-xl border shadow-lg kt-text-body" role="menu" data-test="picture-menu" @click.stop @contextmenu.prevent.stop>
-      <button v-for="row in ROWS" :key="row.id" type="button" role="menuitem" class="w-full min-h-8 flex items-center gap-2.5 px-2.5 rounded-lg border-0 bg-transparent text-left text-warm-800 dark:text-warm-100 hover:bg-warm-100 dark:hover:bg-warm-800" :data-test="`picture-${row.id}`" @click="choose(row)">
+      <button v-for="row in ROWS" :key="row.id" type="button" role="menuitem" class="w-full min-h-8 flex items-center gap-2.5 px-2.5 rounded-lg border-0 bg-transparent text-left text-warm-800 dark:text-warm-100 hover:bg-warm-200/60 dark:hover:bg-warm-800" :data-test="`picture-${row.id}`" @click="choose(row)">
         <span :class="row.icon" class="w-4 text-center text-warm-500 shrink-0" /><span class="truncate">{{ t(row.label) }}</span>
       </button>
     </div>

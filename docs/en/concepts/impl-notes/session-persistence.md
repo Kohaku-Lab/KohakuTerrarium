@@ -140,6 +140,11 @@ one line in the chat says what is wrong. KT tries again every second and then wr
 everything. Only what was said since is lost if the session or KT is closed before that. A locked file
 holds up the first message for about five seconds, the ones after it not at all.
 
+The same holds for a session folder on a drive that is pulled out or drops off the
+network: the conversation goes on, and everything is written once the drive is back.
+When KT starts while the drive is not there, the sessions that ran wait with the
+reason and come back by themselves once it is connected.
+
 The source stays for KohakuTerrarium 2.x. That is why the name ends in `-v4` and
 not in `.v4`: 2.2 refuses a session with a `.vN` file it does not know. The new
 file notes the state of every older one; what 2.x adds to one of them later becomes

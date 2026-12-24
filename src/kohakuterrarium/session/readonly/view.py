@@ -17,6 +17,7 @@ from kohakuterrarium.session.errors import SessionNotReadyError, SessionViewClos
 from kohakuterrarium.session.moved import followed_meta
 from kohakuterrarium.session.occupancy.registry import live_store_for
 from kohakuterrarium.session.occupancy.gate import ResourceLease, acquire_legacy
+from kohakuterrarium.session.search.tables.stored_vectors import TABLE as VECTORS
 from kohakuterrarium.session.store.events.discovery import (
     discover_agents as find_agents,
     discover_namespaces,
@@ -41,7 +42,16 @@ from kohakuterrarium.utils.logging import get_logger
 logger = get_logger(__name__)
 
 _TABLES = frozenset(
-    {"meta", "events", "state", "conversation", "messages", "channels", "subagents"}
+    {
+        "meta",
+        "events",
+        "state",
+        "conversation",
+        "messages",
+        "channels",
+        "subagents",
+        VECTORS,
+    }
 )
 _LENIENT = frozenset({"meta", "state", "messages"})
 _PATHS = "event_paths"

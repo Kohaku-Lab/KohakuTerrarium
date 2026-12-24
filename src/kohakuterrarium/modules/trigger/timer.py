@@ -5,6 +5,7 @@ from typing import Any
 
 from kohakuterrarium.core.events import EventType, TriggerEvent
 from kohakuterrarium.modules.trigger.base import BaseTrigger
+from kohakuterrarium.utils.clock import Clock
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -74,6 +75,7 @@ class TimerTrigger(BaseTrigger):
         super().__init__(prompt=prompt, **options)
         self.interval = interval
         self.immediate = immediate
+        self.clock = Clock()
         self._first_trigger = True
         self._stop_event: asyncio.Event | None = None
 
@@ -111,18 +113,11 @@ class TimerTrigger(BaseTrigger):
         self._first_trigger = False
 
         self._ensure_events()
-        try:
-            await asyncio.wait_for(
-                self._stop_event.wait(),
-                timeout=self.interval,
-            )
+        await self.clock.wait(self.interval, self._stop_event)
+        if self._stop_event.is_set() or not self._running:
             return None
-        except asyncio.TimeoutError:
-            if not self._running:
-                return None
-
-            return self._create_event(
-                EventType.TIMER,
-                content=self.prompt or f"Timer fired (interval={self.interval}s)",
-                context={"trigger": "timer", "interval": self.interval},
-            )
+        return self._create_event(
+            EventType.TIMER,
+            content=self.prompt or f"Timer fired (interval={self.interval}s)",
+            context={"trigger": "timer", "interval": self.interval},
+        )

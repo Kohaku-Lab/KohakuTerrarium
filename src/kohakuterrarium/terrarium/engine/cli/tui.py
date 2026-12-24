@@ -36,6 +36,7 @@ from kohakuterrarium.terrarium.creature.kept_inputs import inject_typed
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.engine.cli.commands import (
     _build_command_aliases,
+    _creature_of_tab,
     _dispatch_active_engine_command,
     _engine_command_context,
 )
@@ -231,13 +232,10 @@ async def run_engine_with_tui(
     # Per-tab agent resolution: F3 model picker, F2 modules, and the
     # slash intercepts act on the ACTIVE tab's creature. Tab keys are
     # creature_ids, so the engine lookup is direct; anything outside
-    # this graph (or unknown) resolves to None → host_agent fallback.
+    # the graph the focus is in now resolves to None → host_agent fallback.
     def _tab_agent(tab: str):
-        try:
-            creature = engine.get_creature(tab)
-        except KeyError:
-            return None
-        return creature.agent if creature.graph_id == graph_id else None
+        creature = _creature_of_tab(engine, focus_creature_id, tab)
+        return creature.agent if creature is not None else None
 
     tui.resolve_tab_agent = _tab_agent
 
@@ -378,7 +376,7 @@ async def run_engine_with_tui(
                 # are seen and both the service target and rendered notice follow
                 # that tab.
                 if await _dispatch_active_engine_command(
-                    text, tui, engine, focus, focus_creature_id, graph_id, commands
+                    text, tui, engine, focus, focus_creature_id, commands
                 ):
                     continue
             active_tab = tui.get_active_tab()
@@ -386,6 +384,7 @@ async def run_engine_with_tui(
                 tui.set_active_target(focus_creature_id)
                 _spawn_inject(inject_typed(focus_creature, text, "tui"))
             elif active_tab.startswith("#"):
+                env = engine._environments[focus_creature.graph_id]
                 await _send_to_channel_tab(tui, env, active_tab, text)
             else:
                 tui.set_active_target(active_tab)
