@@ -15,6 +15,8 @@ The page does the same while the server runs, with a machine that is connected.
 Needs the built page, Playwright and a Chromium, as ``test_page.py``.
 """
 
+import contextlib
+import json
 import os
 from pathlib import Path
 
@@ -427,7 +429,9 @@ def test_three_people_share_one_server(tmp_path, browser):
 
     A machine that came before there was an administrator waits for them. Each sees and
     counts the own sessions only, also what came back after a restart; a team is saved
-    with its owner. A Gems lives by the clock of its browser. The limited one is offered
+    with its owner. Each does everything with the own sessions, the log of the server is
+    the administrator's. Who forgot the password gets a new one; who leaves leaves a
+    folder the administrator is told of. A Gems lives by the clock of its browser. The limited one is offered
     no closed command, and reads that the account is off when it is.
     """
     creature = _ruby(tmp_path)
@@ -476,6 +480,10 @@ def test_three_people_share_one_server(tmp_path, browser):
         offered = _commands(jo)
         assert "clear" in offered and "env" not in offered
 
+        _drives_of_their_own(mira)
+        _the_log_is_for_administrators(server, ada, mira)
+        _a_new_password(browser, server, ada, mira)
+
         path = f"/api/auth/users/{limited['id']}"
         assert ada.http.patch(path, json={"is_active": False}).is_success
         password = jo.account["password"]
@@ -484,7 +492,8 @@ def test_three_people_share_one_server(tmp_path, browser):
         assert ada.http.patch(path, json={"is_active": True}).is_success
 
     with kt.serve(*lab, port=port) as server:
-        ada, mira = (_Person(server, name).signs_in() for name in ("ada", "mira"))
+        ada.http.base_url = mira.http.base_url = server.url
+        ada.signs_in(), mira.signs_in()
         wait_until_sync(
             lambda: "pair" in {row["name"] for row in mira.get("/api/sessions/active")},
             what="the team to come back to its owner",
@@ -497,6 +506,76 @@ def test_three_people_share_one_server(tmp_path, browser):
         )
         assert refused.status_code == 404
         assert _state_paths(mira) == {came_back}
+
+        assert ada.http.delete(path).is_success
+        assert mira.http.get("/api/auth/users/space").status_code == 403
+        rows = ada.get("/api/auth/users/space")["accounts"]
+        space = {row["username"]: row for row in rows}
+        assert space["mira"]["bytes"] > space[None]["bytes"] > 0
+        assert Path(space[None]["folder"]).is_dir()
+
+
+def _drives_of_their_own(person: _Person) -> None:
+    """``person``, no administrator, makes, reads and ends a Drive in the own session."""
+    session = person.get("/api/sessions/active")[0]["session_id"]
+    path = f"/api/sessions/{session}/drives"
+    body = {"kind": "generic", "title": "water the garden", "spec": {}}
+    made = person.post(path, body)
+    one = f"{path}/{made['drive_id']}"
+    assert person.get(f"{one}/audit")
+    end = {"target_status": "cancelled", "expected_revision": made["revision"]}
+    assert person.post(f"{one}/transition", end)["status"] == "cancelled"
+    elsewhere = person.http.post("/api/sessions/none/drives", json=body)
+    assert elsewhere.status_code == 404
+
+
+def _log_sources(server, person: _Person) -> set[str]:
+    """Whose lines ``person`` is sent of the log."""
+    cookies = "; ".join(
+        f"{name}={value}" for name, value in person.http.cookies.items()
+    )
+    address = f"{server.url.replace('http', 'ws', 1)}/ws/logs"
+    sources = set()
+    with connect(address, additional_headers={"Cookie": cookies}) as log:
+        with contextlib.suppress(TimeoutError):
+            while "server" not in sources:
+                sources.add(json.loads(log.recv(timeout=3))["source"])
+    return sources
+
+
+def _the_log_is_for_administrators(server, ada: _Person, mira: _Person) -> None:
+    assert "server" in _log_sources(server, ada)
+    assert "server" not in _log_sources(server, mira)
+
+
+def _a_new_password(browser, server, ada: _Person, mira: _Person) -> None:
+    """The page says whom to ask, and what the administrator sets is the only one."""
+    [account] = [
+        u for u in ada.get("/api/auth/users")["users"] if u["username"] == "mira"
+    ]
+    page = browser.new_page(locale="en-US")
+    page.goto(f"{server.url}/#invite=old")
+    page.locator("[data-test=login-closed]").wait_for(timeout=30_000)
+    assert "invitation" in page.locator("[data-test=login-closed]").inner_text()
+    page.locator("[data-test=login-username]").fill("mira")
+    page.locator("[data-test=login-password]").fill("what was it")
+    assert not page.locator("[data-test=login-forgot]").count()
+    page.locator("[data-test=login-submit]").click()
+    page.locator("[data-test=login-forgot]").wait_for()
+    running = set(_running(mira))
+    new = {"password": "roses-pass-2"}
+    path = f"/api/auth/users/{account['id']}"
+    assert mira.http.patch(path, json=new).status_code == 403
+    assert ada.http.patch(path, json=new).is_success
+    assert mira.http.get("/api/sessions/active").status_code == 401
+    old = mira.http.post("/api/auth/login", json=mira.account)
+    assert old.status_code == 401
+    mira.account.update(new)
+    page.locator("[data-test=login-password]").fill(new["password"])
+    page.locator("[data-test=login-submit]").click()
+    page.locator("[data-test=login-pane]").wait_for(state="detached")
+    page.close()
+    assert set(_running(mira.signs_in())) == running
 
 
 def _switched_off_and_on(kt, server, ada: _Person, mira: _Person, creature) -> None:

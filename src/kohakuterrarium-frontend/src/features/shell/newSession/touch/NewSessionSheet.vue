@@ -7,6 +7,7 @@
       <ChatComposer ref="composerEl" v-model="text" v-model:attachments="attachments" compact-mode host-attach managed-submit :send-on-enter="!byFinger" :show-context-actions="false" :disabled="starting" :placeholder="t('touch.new.what')" :labels="labels" :attachment-transform="namePastedFile" @attach="open('attach')" @submit="start" @error="(e) => ElMessage.error(attachmentErrorText(e, t))">
         <template #toolbar><span class="flex-1" /></template>
         <template #attachment-icon="{ attachment }"><AttachmentMark :attachment="attachment" /></template>
+        <template #attachments-note><GivenNotes :attachments="attachments" /></template>
         <template #remove-icon><span class="i-carbon-close" /></template>
         <template #more-icon><span class="i-carbon-add" /></template>
         <template #send-icon><span :class="starting ? 'i-carbon-circle-dash animate-spin' : 'i-carbon-send points-right'" /></template>
@@ -39,6 +40,7 @@ import { computed, nextTick, onMounted, ref, watch } from "vue"
 import SitePicker from "@/features/cluster/SitePicker.vue"
 import AppSheet from "@/design/sheet/AppSheet.vue"
 import { quickStarts } from "@/features/lab/model/quickStarts"
+import GivenNotes from "@/features/chat/composer/GivenNotes.vue"
 import { attachmentErrorText, namePastedFile } from "@/features/chat/composer/chatAttachments"
 import AttachmentMark from "@/features/session/chat/AttachmentMark.vue"
 import AttachSheet from "@/features/session/touch/pick/AttachSheet.vue"

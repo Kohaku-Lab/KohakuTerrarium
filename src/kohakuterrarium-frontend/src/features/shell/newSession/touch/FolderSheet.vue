@@ -17,6 +17,14 @@
       </template>
       <h3 :class="CAP">{{ here ? t("touch.new.inside", { name: nameOf(here) }) : machineName(node, t) }}</h3>
       <p v-if="error" class="m-0 px-4 py-3 text-sm text-coral-shadow dark:text-coral-light break-words" role="alert" data-test="new-folder-error">{{ error }}</p>
+      <form v-if="naming" class="kt-v2-line px-4 py-2 flex items-center gap-2 border-b" @submit.prevent="makeFolder">
+        <input ref="nameEl" v-model="folderName" class="kt-v2-edge kt-v2-panel flex-1 min-w-0 h-11 px-3 rounded-xl border text-base text-warm-800 dark:text-warm-100 placeholder:text-warm-500 focus:outline-none focus:border-iolite" :placeholder="t('studio.picker.folderName')" :aria-label="t('studio.picker.folderName')" autocomplete="off" enterkeyhint="done" data-test="new-folder-name" />
+        <button type="submit" class="min-h-11 px-3 rounded-xl text-[15.5px] font-medium text-iolite dark:text-iolite-light disabled:opacity-40" :disabled="making || !folderName.trim()" data-test="new-folder-make">{{ t("studio.picker.makeFolder") }}</button>
+      </form>
+      <button v-else-if="here" type="button" :class="ROW" data-test="new-folder-new" @click="nameFolder">
+        <span class="i-carbon-folder-add text-[17px] text-iolite dark:text-iolite-light shrink-0" />
+        <span class="flex-1 min-w-0 text-[15.5px] leading-[21px] text-iolite dark:text-iolite-light">{{ t("studio.picker.newFolder") }}</span>
+      </button>
       <button v-for="d in folders" :key="d.path" type="button" :class="ROW" :data-test="`new-dir-${d.name}`" @click="browse(d.path)">
         <span class="i-carbon-folder text-[17px] text-amber shrink-0" />
         <span class="flex-1 min-w-0 break-words text-[15.5px] leading-[21px] text-warm-800 dark:text-warm-100">{{ d.name }}</span>
@@ -36,6 +44,7 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue"
 
+import { folderIn } from "@/design/folders/paths"
 import AppSheet from "@/design/sheet/AppSheet.vue"
 import { machineName } from "@/features/cluster/machineName"
 import { baseName } from "@/features/history/list/historyRows"
@@ -69,11 +78,16 @@ const parent = ref(null)
 const folders = ref([])
 const loading = ref(false)
 const error = ref("")
+const naming = ref(false)
+const making = ref(false)
+const folderName = ref("")
+const nameEl = ref(null)
 let request = null
 
 const nameOf = (path) => baseName(path) || path
 // The end of a long path says where one is.
 watch(here, async () => {
+  naming.value = false
   await nextTick()
   if (pathEl.value) pathEl.value.scrollLeft = pathEl.value.scrollWidth
 })
@@ -103,6 +117,30 @@ async function browse(path) {
     return false
   } finally {
     if (!mine.signal.aborted) loading.value = false
+  }
+}
+
+async function nameFolder() {
+  folderName.value = ""
+  naming.value = true
+  await nextTick()
+  nameEl.value?.focus()
+}
+
+/** Make the named folder in the open one and go into it. */
+async function makeFolder() {
+  const name = folderName.value.trim()
+  if (!name || making.value) return
+  const made = folderIn(here.value, name)
+  making.value = true
+  error.value = ""
+  try {
+    await (props.node === "_host" ? filesAPI : filesAPI.at(props.node)).makeFolder(made)
+    await browse(made)
+  } catch (err) {
+    error.value = err?.response?.data?.detail || err?.message || String(err)
+  } finally {
+    making.value = false
   }
 }
 

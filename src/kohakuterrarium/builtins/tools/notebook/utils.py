@@ -58,6 +58,18 @@ def load_notebook(path: Path) -> NotebookData:
     return NotebookData(path=path, raw_content=content, form=form, data=data)
 
 
+def new_notebook(path: Path) -> NotebookData:
+    """An empty Python notebook for a ``path`` where no file is yet."""
+    kernel = {"display_name": "Python 3", "language": "python", "name": "python3"}
+    data = {
+        "cells": [],
+        "metadata": {"kernelspec": kernel, "language_info": {"name": "python"}},
+        "nbformat": 4,
+        "nbformat_minor": NBFORMAT_CELL_ID_MINOR,
+    }
+    return NotebookData(path=path, raw_content="", form=TextForm(), data=data)
+
+
 def write_notebook(path: Path, data: dict[str, Any], form: TextForm) -> str:
     """Write notebook JSON in a stable, Jupyter-friendly format, in the file's own form."""
     content = json.dumps(data, indent=1, ensure_ascii=False)

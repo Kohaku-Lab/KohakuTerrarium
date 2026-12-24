@@ -113,6 +113,7 @@ def test_tools_that_run_or_change_something_are_asked_about():
     passing = {name for name, tool in tools.items() if not gate._gates_tool(name, tool)}
     assert {"read", "glob", "grep", "tree", "info", "ask"} <= passing
     assert {"send_channel", "group_send", "web_search", "web_fetch"} <= passing
+    assert {"group_channel", "group_wire"} <= passing
     changing = {"bash", "python", "write", "edit", "multi_edit", "notebook_edit"}
     changing |= {"mcp_call", "group_add_node", "group_remove_node", "browser_act"}
     assert changing <= set(tools) - passing

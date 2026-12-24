@@ -14,6 +14,8 @@ imports when you move a package to 2.2. A package that requires 2.2 and runs
 on 3.0 too says so with `framework: ">=2.2.0,<4.0.0"` in `kohaku.yaml` and
 `kohakuterrarium>=2.2.0` in its dependencies.
 
+What changes from 2.2 to 3.0 is in [From 2.2 to 3.0](../guides/from-2-to-3.md).
+
 ## The rule
 
 A family of files that shared a prefix became a package with the prefix

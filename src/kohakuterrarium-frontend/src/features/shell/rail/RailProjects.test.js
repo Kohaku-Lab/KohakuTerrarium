@@ -177,12 +177,19 @@ describe("RailProjects: list", () => {
     w.unmount()
   })
 
-  it("re-reads when the number of running sessions changes", async () => {
+  it("re-reads when a running session begins, but not for one a Gem lives in", async () => {
     const w = mountRail()
     await flushPromises()
     const calls = api.projects.list.mock.calls.length
     const conversations = useConversationsStore()
     conversations.rows = [{ id: "c1", saved_name: "live_s", is_live: true, runtime_id: "rt1" }]
+    await flushPromises()
+    expect(api.projects.list.mock.calls.length).toBe(calls + 1)
+    const kept_by = { kind: "gem", id: "ruby" }
+    conversations.rows = [
+      ...conversations.rows,
+      { id: "c2", saved_name: "ruby_1", is_live: true, runtime_id: "rt2", kept_by },
+    ]
     await flushPromises()
     expect(api.projects.list.mock.calls.length).toBe(calls + 1)
     w.unmount()

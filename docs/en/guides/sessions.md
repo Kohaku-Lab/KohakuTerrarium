@@ -289,7 +289,7 @@ On each turn KohakuTerrarium records:
 
 - **Conversation snapshots**: raw message dicts via msgpack, in segments that branches share. Preserves `tool_calls`, multimodal content, and metadata.
 - **Event log**: one entry per chunk, tool call, sub-agent output, trigger fire, channel message, compact, interrupt, or error. This is the canonical history.
-- **Sub-agent conversations**: saved before the sub-agent is destroyed, so you can inspect what it did after the fact.
+- **Sub-agent conversations**: saved while the sub-agent works and when it ends, so you can inspect what it did after the fact.
 - **Memory and channel messages**: per-agent and per-channel.
 - **Job records**: outputs of long-running tools and sub-agents.
 - **Resumable triggers**: any `BaseTrigger` subclass with `resumable: True` serializes to `state` and restores on resume.
@@ -338,6 +338,7 @@ kt resume --last            # most recent session
 kt resume                   # the 10 most recent; Enter takes the newest
 kt resume "Shopping list"  # by title, or a part of it
 kt resume graph_1a2b        # by file name, or a part of it
+kt resume "retry timeout"   # by words you said in it, when no name fits
 kt resume ~/backup/run.kohakutr
 ```
 
@@ -876,7 +877,7 @@ No `.kohakutr` is created. This also disables compaction's ability to recover pr
 - **`kt resume` can't find a session I just saw.** Sessions are found by their title or file name in `~/.kohakuterrarium/sessions/`. If you moved the file, pass the full path.
 - **Generated images are missing after copying a session.** Copy the sibling `<session>.artifacts/` directory too, not just the `.kohakutr` file.
 - **Large `.kohakutr` files.** The event log is append-only; long sessions grow. Archive old ones or split work across sessions. Compaction shrinks the live conversation but keeps the full event history for search.
-- **Sub-agent output missing from resume.** Sub-agent conversations are saved when the sub-agent completes. If the parent was interrupted mid-sub-agent, the latest snapshot is whatever was persisted at the last checkpoint.
+- **Sub-agent output missing from resume.** A sub-agent is saved when it starts, at most every 15 seconds while it works, and when it ends. If KT was killed meanwhile, you find what it had done until the last of these.
 
 ## See also
 

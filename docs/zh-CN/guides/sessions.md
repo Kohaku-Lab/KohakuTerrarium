@@ -240,6 +240,7 @@ kt resume --last            # 最近的会话
 kt resume                   # 最近 10 个；按 Enter 选最新的
 kt resume 购物清单         # 用标题，或标题的一部分
 kt resume graph_1a2b        # 用文件名，或文件名的一部分
+kt resume "retry timeout"   # 没有符合的名称时，用你在里面说过的话
 kt resume ~/backup/run.kohakutr
 ```
 

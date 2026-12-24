@@ -18,7 +18,9 @@ from kohakuterrarium.builtins.ktui.format import age, one_line
 from kohakuterrarium.builtins.ktui.palette.entry import Entry
 from kohakuterrarium.builtins.ktui.remote_errors import RemoteError
 from kohakuterrarium.builtins.ktui.words import many, say
+from kohakuterrarium.errors import SessionLockedError
 from kohakuterrarium.session.files import normalize_session_stem, same_session
+from kohakuterrarium.session.resume.held import held_as_it_is
 from kohakuterrarium.session.repair.words import ROWS, SENTENCES, UNREADABLE
 from kohakuterrarium.studio.persistence.listed.reach import away_words, out_of_reach
 from kohakuterrarium.studio.persistence.listed.rows import (
@@ -47,7 +49,8 @@ if TYPE_CHECKING:
 
 logger = get_logger(__name__)
 
-RECENT = 60
+# as many as the launcher lists
+RECENT = 300
 
 
 def session_dir() -> Path:
@@ -106,7 +109,7 @@ def _marked(row: Row, marks: SessionMarks, apart: bool) -> list[str]:
 
 def _words(saved: SessionIndexEntry) -> str:
     """What a search in the list finds the session by."""
-    said = (saved.title, saved.summary, saved.last_user, saved.preview)
+    said = (saved.title, saved.summary, saved.preview, saved.last_user, saved.said)
     return " ".join((*said, saved.last_reply, saved.config_path, saved.pwd))
 
 
@@ -153,6 +156,7 @@ def recent_sessions() -> list[dict]:
             "detail": " · ".join(p for p in (e.about, e.kind) if p),
             "value": e.action,
             "group": say("hidden sessions" if e.apart else "recent"),
+            "words": e.words,
         }
         for e in saved_sessions(RECENT)
     ]
@@ -200,6 +204,21 @@ def damage_in(path: str) -> str:
     return saved.damage if saved else ""
 
 
+def why_not_here(path: str) -> str:
+    """Why the session at ``path`` cannot go on in this terminal: somebody has it open; ""
+    when it can, or when it goes on on another machine. Blocking."""
+    row = row_in(session_dir(), Path(path))
+    if row is not None and row.machines:
+        return ""
+    try:
+        with held_as_it_is(Path(path)):
+            return ""
+    except SessionLockedError:
+        return say(
+            "It is open in another window: go on there, or close it there first."
+        )
+
+
 def damaged_line(path: str, damage: str = UNREADABLE) -> str:
     """The sentence about a damaged file, with its name."""
     return say(SENTENCES[damage], name=Path(path).name)
@@ -239,6 +258,9 @@ class Sessions:
             return
         if getattr(shell.engine, "keeps_running", False):
             await self._resume_there(Path(picked))
+            return
+        if why := await asyncio.to_thread(why_not_here, picked):
+            shell.app.notify(why, "warning", 8)
             return
         shell.next_session = str(picked)
         shell.exit()

@@ -243,6 +243,7 @@ def _dormant_row(
         "kept_by": kept.get(saved_name),
         "started_by": str(row.get("started_by") or ""),
         "questions": row.get("questions") or [],
+        "stopped_drives": row.get("stopped_drives") or [],
     }
 
 
@@ -517,14 +518,21 @@ async def _node_turns(
     for creature in creatures:
         turn = creature.turn
         by_graph.setdefault(creature.graph_id, []).append(
-            {**turn, "creature": creature.name} if turn is not None else None
+            {
+                **turn,
+                "creature": creature.name,
+                "stopped_drives": creature.stopped_drives,
+            }
+            if turn is not None
+            else None
         )
     return by_graph
 
 
 async def _attach_turns(service: TerrariumService, rows: list[dict]) -> None:
     """Add each live row's ``turn``, the creatures ``waiting`` for a person, what
-    they ask (``asks``) and all open ``questions`` of the tool ``ask``."""
+    they ask (``asks``), all open ``questions`` of the tool ``ask`` and the
+    ``stopped_drives`` that need the user."""
     live = [row for row in rows if row["is_live"]]
     if not live:
         return
@@ -572,9 +580,14 @@ async def _attach_turns(service: TerrariumService, rows: list[dict]) -> None:
             for turn in turns
             for question in (turn or {}).get("questions") or ()
         ]
+        row["stopped_drives"] = [
+            {"creature": turn["creature"], **drive}
+            for turn in turns
+            for drive in (turn or {}).get("stopped_drives") or ()
+        ]
         if row["turn"] is not None:
-            row["turn"].pop("ask", None)
-            row["turn"].pop("questions", None)
+            for key in ("ask", "questions", "stopped_drives"):
+                row["turn"].pop(key, None)
 
 
 async def open_session_rows(
@@ -602,7 +615,7 @@ async def open_session_rows(
         for row in rows:
             if row["is_live"]:
                 row["turn"], row["waiting"], row["asks"] = None, [], []
-                row["questions"] = []
+                row["questions"], row["stopped_drives"] = [], []
     return rows
 
 

@@ -897,12 +897,26 @@ WORDS = {
         "{session_id} 중지됨",
         "{session_id} gestoppt",
     ),
-    "kt-ui · start, resume or attach": (
-        "kt-ui · 啟動、恢復或連接",
-        "kt-ui · 启动、恢复或连接",
-        "kt-ui · 開始、再開、接続",
-        "kt-ui · 시작, 이어서 하기, 연결",
-        "kt-ui · starten, fortsetzen oder verbinden",
+    "Go on, or start something new": (
+        "繼續之前的，或開始新的",
+        "继续之前的，或开始新的",
+        "続ける、または新しく始める",
+        "이어서 하거나 새로 시작",
+        "Weitermachen oder Neues beginnen",
+    ),
+    "It is open in another window: go on there, or close it there first.": (
+        "它在另一個視窗裡開著：到那裡繼續，或先在那裡關掉。",
+        "它在另一个窗口里开着：到那里继续，或先在那里关掉。",
+        "別のウィンドウで開いています。そちらで続けるか、先に閉じてください。",
+        "다른 창에서 열려 있습니다. 거기서 계속하거나 먼저 닫으세요.",
+        "Sie ist in einem anderen Fenster offen: dort weitermachen oder sie dort zuerst schließen.",
+    ),
+    "rename, pin, hide, delete": (
+        "改名、釘選、隱藏、刪除",
+        "重命名、置顶、隐藏、删除",
+        "名前の変更、ピン留め、隠す、削除",
+        "이름 변경, 고정, 숨기기, 삭제",
+        "umbenennen, anheften, ausblenden, löschen",
     ),
     "Attach · {url}": (
         "連接 · {url}",

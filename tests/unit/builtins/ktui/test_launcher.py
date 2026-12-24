@@ -140,34 +140,6 @@ async def test_a_session_on_two_machines_is_deleted_whole(dialog, tmp_path):
     assert [copy.session_ids for copy in waiting_copies(tmp_path)] == [("far",)]
 
 
-async def test_a_session_is_pinned_put_away_and_brought_back(monkeypatch, tmp_path):
-    monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path))
-    monkeypatch.setattr(mod, "_runnable_items", list)
-    _saved(tmp_path, "one")
-    app = App(backend="test", size=(100, 30), interrupt="event")
-    task = asyncio.create_task(mod.launch("http://127.0.0.1:1", app))
-
-    def screen() -> str:
-        return "\n".join(app.screen())
-
-    async def choose(entry: str, down: int) -> None:
-        """Open the only session and pick ``entry``, ``down`` steps below the first."""
-        await wait_until(lambda: "resume or attach" in screen())
-        app.inject({"key": "enter"})
-        await wait_until(lambda: entry in screen() and "rename" in screen())
-        app.inject(*({"key": "down"} for _ in range(down)), {"key": "enter"})
-
-    await choose("pin", 2)
-    await wait_until(lambda: session_marks().pinned == {"one"})
-    await choose("hide", 3)
-    await wait_until(lambda: "hidden sessions" in screen())
-    await choose("unhide", 3)
-    await wait_until(lambda: not session_marks().hidden)
-    await wait_until(lambda: "hidden sessions" not in screen())
-    app.inject({"key": "esc"})
-    assert await asyncio.wait_for(task, 5) is None
-
-
 async def test_what_can_be_started_stands_under_a_name_that_says_so(monkeypatch):
     """Not under the names of the packages it comes from."""
     ready = [
@@ -181,6 +153,69 @@ async def test_what_can_be_started_stands_under_a_name_that_says_so(monkeypatch)
     task = asyncio.create_task(mod.launch("http://127.0.0.1:1", app))
     await wait_until(lambda: "swe" in "\n".join(app.screen()))
     shown = "\n".join(app.screen())
-    assert shown.count("start something new") == 1 and "kt-biome · " in shown
+    groups = [row for row in shown.splitlines() if "│ start something new" in row]
+    assert len(groups) == 1 and "kt-biome · " in shown
     app.inject({"key": "esc"})
     assert await asyncio.wait_for(task, 5) is None
+
+
+@pytest.fixture
+async def choose(monkeypatch, tmp_path):
+    """Opens the launcher on the sessions of ``tmp_path``; returns what the keys chose."""
+    monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path))
+    monkeypatch.setattr(mod, "_runnable_items", list)
+
+    async def run(*steps):
+        app = App(backend="test", size=(100, 24), interrupt="event")
+        task = asyncio.create_task(mod.launch("http://127.0.0.1:1", app))
+        await wait_until(lambda: app.running, what="the launcher")
+        try:
+            for shown, *keys in steps:
+                await wait_until(
+                    lambda text=shown: text in "\n".join(app.screen()), what=shown
+                )
+                app.inject(*({"key": key} for key in keys))
+            return await asyncio.wait_for(task, 10)
+        finally:
+            app.stop()
+
+    return run
+
+
+async def test_enter_goes_on_with_a_session_and_right_shows_what_else(choose, tmp_path):
+    path = _saved(tmp_path, "cat")
+    assert await choose(("hello", "enter")) == ("resume", str(path))
+    answer = await choose(
+        ("hello", "right"), ("delete", "esc"), ("type to search", "ctrl+c")
+    )
+    assert answer is None, "ctrl+c leaves as esc does"
+    assert path.exists()
+
+
+async def test_a_session_is_pinned_put_away_and_brought_back(choose, tmp_path):
+    _saved(tmp_path, "cat")
+
+    def entry(place: int) -> tuple[str, ...]:
+        return ("Session hello", *["down"] * place, "enter")
+
+    answer = await choose(
+        ("type to search", "right"),
+        entry(2),
+        ("pinned ·", "right"),
+        entry(3),
+        ("hidden sessions", "right"),
+        entry(3),
+        ("recent", "esc"),
+    )
+    assert answer is None
+    marks = session_marks()
+    assert (marks.pinned, marks.hidden) == ({"cat"}, set())
+
+
+async def test_one_that_is_open_elsewhere_says_so_and_the_list_stays(choose, tmp_path):
+    store = SessionStore(str(_saved(tmp_path, "cat")), writer_lock=True)
+    try:
+        said = ("open in another window", "esc")
+        assert await choose(("hello", "enter"), said) is None
+    finally:
+        store.close()

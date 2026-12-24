@@ -3,9 +3,9 @@
     ><span class="min-w-0 truncate"
       ><b class="font-semibold">{{ item.who }}</b
       ><template v-if="ask?.subagent"> ({{ ask.subagent }})</template></span
-    >{{ " " }}<span class="shrink-0">{{ t(ask?.tool ? "touch.ask.wantsToRun" : ask ? "touch.ask.asksYou" : "touch.ask.waits") }}</span
+    >{{ " " }}<span class="shrink-0">{{ t(says) }}</span
     ><template v-if="ask?.tool"
-      >{{ " " }}<b class="shrink-0 truncate font-semibold" :class="wrap ? 'max-w-full' : 'max-w-1/2'" data-test="prompt-tool">{{ ask.tool }}</b></template
+      >{{ " " }}<b class="shrink-0 truncate font-semibold" :class="wrap ? 'max-w-full' : 'max-w-[70%]'" data-test="prompt-tool">{{ deed || ask.tool }}</b></template
     ><SiteChip v-if="wrap && item.machine" :node-id="item.machine" always-show class="self-center" data-test="prompt-machine"
   /></span>
 </template>
@@ -14,7 +14,7 @@
 import { computed } from "vue"
 
 import SiteChip from "@/features/cluster/SiteChip.vue"
-import { askOf } from "@/features/shell/waiting/approval"
+import { askOf, deedOf } from "@/features/shell/waiting/approval"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /**
@@ -24,4 +24,11 @@ import { useI18n } from "@/platform/i18n/i18n"
 const props = defineProps({ item: { type: Object, required: true }, wrap: Boolean })
 const { t } = useI18n()
 const ask = computed(() => askOf(props.item))
+const deed = computed(() => (ask.value?.tool ? deedOf(ask.value, t) : ""))
+const says = computed(() => {
+  if (props.item.drive) return "drive.stop.of"
+  if (deed.value) return "touch.ask.wantsTo"
+  if (!ask.value) return "touch.ask.waits"
+  return ask.value.tool ? "touch.ask.wantsToRun" : "touch.ask.asksYou"
+})
 </script>

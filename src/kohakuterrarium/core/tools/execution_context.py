@@ -84,6 +84,10 @@ class ExecutorContextMixin:
             },
         )
 
+    def _run_of(self, tool: Tool) -> Callable[..., Any]:
+        """What runs ``tool`` once every plugin hook has seen the arguments."""
+        return tool.execute
+
     def _wrap_tool_execute(
         self,
         tool: Tool,
@@ -101,11 +105,11 @@ class ExecutorContextMixin:
             context = self._build_tool_context()
         plugins = self._execution_plugins
         if plugins is None:
-            return tool.execute
+            return self._run_of(tool)
         return plugins.wrap_method(
             "pre_tool_execute",
             "post_tool_execute",
-            tool.execute,
+            self._run_of(tool),
             input_kwarg="args",
             extra_kwargs={
                 "tool_name": tool.tool_name,

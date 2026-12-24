@@ -95,7 +95,6 @@ class EventType:
     TIMER = "timer"
     CONTEXT_UPDATE = "context_update"
     TOOL_COMPLETE = "tool_complete"
-    SUBAGENT_OUTPUT = "subagent_output"
     CHANNEL_MESSAGE = "channel_message"
     CREATURE_OUTPUT = "creature_output"
     MONITOR = "monitor"

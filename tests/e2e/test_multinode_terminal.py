@@ -107,7 +107,7 @@ def test_a_session_of_a_worker_in_a_terminal_of_the_host(tmp_path, monkeypatch):
         rows = "\n".join(screen.app.screen())
         if rows.index(other) < rows.index(wanted):
             screen.app.inject({"key": "down"})
-        screen.app.inject({"key": "enter"})
+        screen.app.inject({"key": "right"})
         await screen.shows("rename", "‹ back")
 
     async def renames_and_deletes(app: App) -> None:
@@ -128,7 +128,7 @@ def test_a_session_of_a_worker_in_a_terminal_of_the_host(tmp_path, monkeypatch):
     async def stops(app: App) -> None:
         screen = Screen(app)
         await screen.shows("Pier plan", "running    1")
-        app.inject({"key": "enter"})
+        app.inject({"key": "right"})
         await screen.shows("attach", "‹ back")
         app.inject({"key": "down"}, {"key": "enter"})
         # Nobody works in it, so nothing is asked.

@@ -919,5 +919,6 @@ def _strip_internal(e: dict[str, Any]) -> dict[str, Any]:
     e.pop(PLACES, None)
     e.pop("team", None)
     e.pop("kin", None)
+    e.pop("said", None)
     e.pop("heard", None)
     return with_stop_reasons(e)

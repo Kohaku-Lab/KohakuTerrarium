@@ -1,12 +1,12 @@
 /** One Gem on its page: its row, diary and list, asked for again while the page shows. */
 
-import { computed, ref, watch } from "vue"
+import { computed, onBeforeUnmount, ref, watch } from "vue"
 
-import { useVisibilityInterval } from "@/platform/time/useVisibilityInterval"
 import { gemsAPI } from "@/features/gems/api"
 import { useGemsStore } from "@/features/gems/store/gems"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { useI18n } from "@/platform/i18n/i18n"
+import { createChangePoller } from "@/platform/ws/serverChanges/poller"
 
 const LOOK_MS = 5000
 const PAGE = 40
@@ -44,7 +44,7 @@ export function useGem(id) {
   }
 
   async function load() {
-    if (leaving || gone.value) return
+    if (leaving || gone.value) return undefined
     try {
       const [whole, diary, list, told] = await Promise.all([
         gemsAPI.get(id),
@@ -61,10 +61,11 @@ export function useGem(id) {
       work.value = list
       results.value = told
       error.value = ""
+      return true
     } catch (err) {
-      if (leaving) return
-      if (err?.response?.status === 404) lost()
-      else failed(err)
+      if (!leaving && err?.response?.status === 404) lost()
+      else if (!leaving) failed(err)
+      return false
     } finally {
       loaded.value = true
     }
@@ -116,12 +117,15 @@ export function useGem(id) {
     gems.load()
   }
 
-  useVisibilityInterval(load, LOOK_MS, { immediate: true })
+  const poller = createChangePoller(`gem:${id}`, load, LOOK_MS, { immediate: true })
+  poller.start()
+  onBeforeUnmount(poller.stop)
+  // Removed somewhere else.
   watch(
     () => gems.byId(id)?.state,
     (now, before) => {
       if (!before || now === before) return
-      load()
+      if (!now) load()
       if (before === "working") count()
     },
   )

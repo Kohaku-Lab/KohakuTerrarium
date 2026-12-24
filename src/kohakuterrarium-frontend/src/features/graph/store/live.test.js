@@ -83,8 +83,10 @@ describe("graph live store", () => {
     live.acquire()
     expect(FakeSocket.instances).toHaveLength(1)
     expect(FakeSocket.instances[0].url).toBe("ws://test/ws/runtime/graph")
-    await vi.runOnlyPendingTimersAsync()
+    FakeSocket.instances[0].onopen()
+    FakeSocket.instances[0].onmessage({ data: JSON.stringify({ type: "snapshot", snapshot }) })
     expect(live.model.creatures.map((c) => c.id)).toEqual(["a"])
+    expect(runtimeGraphAPI.snapshot).not.toHaveBeenCalled()
     live.release()
     expect(FakeSocket.instances[0].closed).toBe(false)
     live.release()
@@ -100,8 +102,30 @@ describe("graph live store", () => {
     expect(live.wsStatus).toBe("open")
     first.onclose()
     expect(live.wsStatus).toBe("reconnecting")
-    await vi.advanceTimersByTimeAsync(600)
+    // What the lost socket does not tell is read.
+    await vi.advanceTimersByTimeAsync(0)
+    expect(live.model.creatures.map((c) => c.id)).toEqual(["a"])
+    await vi.advanceTimersByTimeAsync(1100)
     expect(FakeSocket.instances).toHaveLength(2)
+    live.release()
+  })
+
+  it("holds no socket while hidden, and takes one of its own for another host", async () => {
+    const live = useGraphLiveStore()
+    const look = (value) => {
+      Object.defineProperty(document, "visibilityState", { configurable: true, value })
+      document.dispatchEvent(new Event("visibilitychange"))
+    }
+    live.acquire()
+    look("hidden")
+    expect(FakeSocket.instances[0].closed).toBe(true)
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(FakeSocket.instances).toHaveLength(1)
+    look("visible")
+    expect(FakeSocket.instances).toHaveLength(2)
+    changeRuntime("host")
+    expect(FakeSocket.instances[1].closed).toBe(true)
+    expect(FakeSocket.instances).toHaveLength(3)
     live.release()
   })
 

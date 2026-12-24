@@ -25,6 +25,10 @@ from kohakuterrarium.session.search.rebuild import (
 from kohakuterrarium.session.search.results import HistoryFilter
 from kohakuterrarium.session.search.spent import record_tokens_in
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.store.lifecycle.version import (
+    FORMAT_VERSION,
+    detect_format_version,
+)
 from kohakuterrarium.studio.sessions.search.build import build_index
 from kohakuterrarium.utils.console import is_terminal
 from kohakuterrarium.utils.counted import counted
@@ -117,7 +121,12 @@ def rebuild_index_cli(
             "Plan: build the Search index of all creatures again, beside the "
             "Session, and compact the file."
         )
-        print("Source history will remain unchanged; original database is backed up.")
+        if detect_format_version(path) < FORMAT_VERSION:
+            print(
+                "This file is of an older format: it stays as it is, and the "
+                "Session goes on in a new file beside it."
+            )
+        print("Source history will remain unchanged; the database is backed up.")
         if dry_run:
             if current.vectors_present and vectors == "auto":
                 print("Action required: choose --vectors rebuild or --vectors drop.")
@@ -157,7 +166,13 @@ def rebuild_index_cli(
         )
         if result.vector_policy == "drop":
             print("Old vector index explicitly disabled; re-embed later to restore it.")
-        print(f"Original database backup: {result.backup}")
+        if result.converted_from:
+            print(
+                f"The Session goes on in {result.path}. The older file "
+                f"{result.converted_from.name} beside it was not changed; "
+                "2.x can still open it."
+            )
+        print(f"Database backup: {result.backup}")
         print("Done. Search and Anchor metadata now use the current index format.")
         return 0
     except Exception as exc:

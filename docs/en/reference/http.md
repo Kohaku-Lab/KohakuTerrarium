@@ -1479,7 +1479,10 @@ From the server:
 
 - First the messages the channels already had (`history: true`), then an `activity`
   with `activity_type: "session_info"` for each creature: model, context size,
-  tokens, `capabilities` and what waits.
+  tokens, `capabilities`, what waits, and `given`: what the model gets of files: `pictures`
+  (whether it sees them), `whole_text`, `lines`, `line_chars` (up to so many bytes,
+  lines and characters in a line it gets all of a text) and
+  `read_bytes` (above it only the place of a file is told).
 - `user_input`: a message, also of another client. `input_queued`: it waits
   for the running turn. `input_waits`: it waits for a machine that is away.
 - `processing_start`, `text` (a piece of the answer), `processing_end`, `idle`.
@@ -1539,17 +1542,20 @@ Outbound:
 ### `WS /ws/changes`
 
 Says that one of the lists a page shows changed, so the page asks its normal
-route again instead of polling it. No content is sent.
+route again instead of polling it. No content is sent, only a stamp of each list. After a
+gap a list with the same stamp as before does not have to be read again.
 
 - Inbound: `{watch: [kind, ...]}`, replacing the watched set. Kinds:
   `runtime_graph`, `active_sessions`, `open_sessions`, `projects`, `metrics`,
   `session:<id>`, `drives:<id>`, `pearl:<session>/<creature>/<pearl>` (by the names it is
   saved under, each URL-encoded), `prefs` (values set for every browser of the user),
   `settings` (those of the whole KT), `returns` (sessions of other machines that did
-  not come back), `packages` (the installed ones). Unknown kinds are left out of the answer.
-- Outbound: `{type: "watching", kinds}` once the kinds are watched, and
+  not come back), `packages` (the installed ones), `node`, `nodes`, `remote_access`,
+  `joining`, `gems`, `symbionts`, `gem:<id>` and `symbiont:<id>` (what the page of that one
+  shows). Unknown kinds are left out of the answer.
+- Outbound: `{type: "watching", kinds, stamps}` once the kinds are watched, and
   again when a list that was slow to read joins them,
-  `{type: "changed", kinds}`, `{type: "alive"}` after 20 seconds without another
+  `{type: "changed", kinds, stamps}` (`stamps`: `{kind: text}`), `{type: "alive"}` after 20 seconds without another
   frame. The lists are read every 4 seconds. `open_sessions` and `session:<id>` are also read,
   at most every half second, when a turn on any machine begins, asks the user, goes on or ends.
 - The lists are read as the connected user, with the same access as the routes.
@@ -1581,13 +1587,14 @@ Outbound:
 
 The server first replays the last ~200 lines of each file, then streams new ones. The files
 of the last three node processes are followed, so the end of one that crashed is there. A
-file is made with its first line; until then only `meta` is sent.
+file is made with its first line; until then only `meta` is sent. With accounts, the lines of
+the server go to administrators only.
 
 ### `WS /ws/daemon/logs`
 
 The log of the background server, as `kt serve logs --follow` shows it:
 `{"line"}`. Query: `lines` (500, at most 5000), `follow` (true), `level` (`INFO`).
-Not for limited accounts.
+With accounts, for administrators only.
 
 ### `WS /ws/app/update`
 

@@ -24,9 +24,7 @@ INPUT_EVENT = "user_input_injected"
 # Events that add a message to a turn that is already open.
 JOINED_EVENTS = frozenset({INBOUND_EVENT, INPUT_EVENT})
 # These have records of their own.
-_RECORDED_TYPES = frozenset(
-    {EventType.USER_INPUT, EventType.TOOL_COMPLETE, EventType.SUBAGENT_OUTPUT}
-)
+_RECORDED_TYPES = frozenset({EventType.USER_INPUT, EventType.TOOL_COMPLETE})
 
 
 def is_inbound(event: TriggerEvent) -> bool:

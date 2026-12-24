@@ -6,6 +6,7 @@
         <span class="max-w-52 truncate">{{ attachment.name }}</span>
         <button class="i-carbon-close shrink-0 text-warm-400 hover:text-coral" :title="t('chat.removeAttachment', { name: attachment.name })" :aria-label="t('chat.removeAttachment', { name: attachment.name })" @click="attachments = attachments.filter((_, i) => i !== index)" />
       </span>
+      <GivenNotes :attachments="attachments" :chat="chat" :tab="tab" />
     </div>
     <div class="flex items-center gap-2">
       <input ref="box" v-model="text" :readonly="draft.textRestricted" class="flex-1 min-w-0 kt-v2-b bg-transparent border border-amber/30 rounded px-2 py-0.5 kt-text-body text-warm-800 dark:text-warm-100 focus:outline-none focus:border-amber" @keydown.enter.prevent="save" @keydown.esc.stop.prevent="emit('cancel')" />
@@ -19,8 +20,9 @@
 import { ElMessage } from "element-plus"
 import { ref } from "vue"
 
-import { attachmentErrorText, buildEditedMessageParts, contentToEditableDraft, namePastedFile } from "@/features/chat/composer/chatAttachments"
+import { attachmentErrorText, buildEditedMessageParts, unsentFileText, contentToEditableDraft, namePastedFile } from "@/features/chat/composer/chatAttachments"
 import { useGivenFiles } from "@/features/chat/composer/useGivenFiles"
+import GivenNotes from "@/features/chat/composer/GivenNotes.vue"
 import { attachmentIcon } from "@/features/session/chat/composerAttachments"
 import { useV2T } from "@/features/session/model/v2Strings"
 import { pastedPaths } from "@/platform/desktop/useDesktopFileDrop"
@@ -29,6 +31,8 @@ import { useI18n } from "@/platform/i18n/i18n"
 /** The box in which a queued message is changed: its text and what goes with it. Emits `save` with the new parts, and `cancel`. */
 const props = defineProps({
   message: { type: Object, required: true },
+  chat: { type: Object, default: null },
+  tab: { type: String, default: "" },
   // Stores a file the message cannot carry, as for `buildMessageParts`.
   saveFile: { type: Function, default: null },
 })
@@ -57,7 +61,7 @@ async function save() {
   try {
     emit("save", await buildEditedMessageParts(draft.sourceContent, text.value, attachments.value, { saveFile: props.saveFile }))
   } catch (error) {
-    sayError({ code: "read-failed", error })
+    sayError(unsentFileText(error, t) ? error : { code: "read-failed", error })
   }
 }
 </script>
