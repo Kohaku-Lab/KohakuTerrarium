@@ -45,6 +45,7 @@ from kohakuterrarium.modules.sandbox.profile import (
 from kohakuterrarium.modules.tool.base import resolve_tool_path
 from kohakuterrarium.utils.file.path import real_path
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.secrets import hide_logins
 from kohakuterrarium.utils.switches import SANDBOX_UNLOCK
 from kohakuterrarium.utils.tool_names import current_tool_name, current_tool_names
 
@@ -589,7 +590,7 @@ class SandboxPlugin(BasePlugin):
         return self._enabled and not self._audit and self._os_enforce == "require"
 
     def _violate(self, axis: str, requested: str, message: str) -> None:
-        full = f"SandboxViolation[{axis}]: {message} ({requested})"
+        full = f"SandboxViolation[{axis}]: {message} ({hide_logins(requested)})"
         if self._audit:
             logger.warning(full)
             return

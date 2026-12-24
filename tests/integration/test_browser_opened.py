@@ -226,7 +226,7 @@ async def test_the_user_opens_the_browser(site, tmp_path, monkeypatch):
         "browser_navigate", url=note.as_uri()
     )
     refused = await named.call("browser_navigate", url=with_login)
-    assert "embedded credentials" in refused and "tulip" not in refused
+    assert "SandboxViolation" in refused and "tulip" not in refused
     assert "Welcome back" not in await named.call(
         "browser_navigate", url=site.url("/home")
     )
