@@ -107,7 +107,7 @@ export default {
     "setup.after.phone.detail": "工作階段繼續在這裡執行，手機可以看，也可以回答詢問。",
     "setup.after.canvas.title": "看生物做出來的東西",
     "setup.after.canvas.detail":
-      "請牠做一個網頁或一份文件，就會在畫布上打開。生物做出來的東西叫珍珠，全都收在資源庫的「珍珠」。",
+      "請它做一個網頁或一份文件，就會在畫布上打開。生物做出來的東西叫珍珠，全都收在資源庫的「珍珠」。",
     "setup.after.gems.title": "請 Gem 照顧 KT",
     "setup.after.gems.detail": "Gem 會自己醒來，開工作階段、檢查結果，再告訴你做出了什麼。",
     "setup.after.agents.title": "請你已經在用的 agent 來幫忙",

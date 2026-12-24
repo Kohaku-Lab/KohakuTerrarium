@@ -111,8 +111,8 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Eine Sitzung fortsetzen (Titel, Name oder Pfad; ohne: Liste der letzten)",
     ),
     "Connect a model: sign in, use a key or a local server, then start": (
-        "接上模型：登入、用金鑰或這台電腦上的模型，然後就能開始",
-        "接上模型：登录、用密钥或这台电脑上的模型，然后就能开始",
+        "連接模型：登入、用金鑰或這台電腦上的模型，然後就能開始",
+        "连接模型：登录、用密钥或这台电脑上的模型，然后就能开始",
         "モデルに接続：サインイン、キー、手元のサーバーのどれかで、すぐ始められます",
         "모델 연결: 로그인, 키 또는 이 컴퓨터의 모델로 연결하고 바로 시작",
         "Ein Modell verbinden: anmelden, Schlüssel oder eigener Server, dann loslegen",

@@ -95,8 +95,8 @@ r2 = await coder("Task 2")                    # 又是另一個全新的 agent
 `LLMNotConfiguredError`，在 `agent()` / 第一次呼叫 `factory`
 的當下就拋，而不是之後變成一個空回覆。
 
-第三個 `step(creature)` 用的是已經住在生態瓶裡的生物。牠保有自己的對話、
-session 和在生態瓶裡的位置，pipeline 只決定什麼時候問牠：
+第三個 `step(creature)` 用的是已經住在生態瓶裡的生物。它保有自己的對話、
+session 和在生態瓶裡的位置，pipeline 只決定什麼時候問它：
 
 ```python
 from kohakuterrarium import Terrarium
@@ -324,7 +324,7 @@ pipeline = (
 - 你想要原生的 Python 控制流 (`for`、`if`、`try`、`gather`)。
 
 兩者可以混搭：`step()` 用的是運行中生態瓶裡的生物；給 `agent()` /
-`factory()` 傳 `engine=`，牠們的生物就會加進同一個引擎。
+`factory()` 傳 `engine=`，它們的生物就會加進同一個引擎。
 
 ## 疑難排解
 

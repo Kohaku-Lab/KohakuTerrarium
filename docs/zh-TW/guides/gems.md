@@ -18,9 +18,9 @@ kt gem list
 kt gem open Ruby
 ```
 
-Gem 看得到你 KT 裡的每個工作階段和每個專案，以後新增的也是，這台電腦上任何地方的檔案牠都能讀，
-不需要指定資料夾。想讓牠先看某個地方，可以請牠特別留意：`--folder ~/code/project`，或牠頁面上的
-**特別留意**；其他的牠一樣看得到。啟用帳戶時，Gem 看得到的是自己帳戶的工作階段，以及那個帳戶能開的檔案。
+Gem 看得到你 KT 裡的每個工作階段和每個專案，以後新增的也是，這台電腦上任何地方的檔案它都能讀，
+不需要指定資料夾。想讓它先看某個地方，可以請它特別留意：`--folder ~/code/project`，或它頁面上的
+**特別留意**；其他的它一樣看得到。啟用帳戶時，Gem 看得到的是自己帳戶的工作階段，以及那個帳戶能開的檔案。
 
 Gem 住在 KT server 裡（`kt serve`、`kt web` 或桌面應用程式）。server 停了它就停；再次啟動時
 它會繼續，中間錯過的時間合成一次醒來，並告訴它晚了多久。
@@ -33,12 +33,12 @@ Gem 住在 KT server 裡（`kt serve`、`kt web` 或桌面應用程式）。serv
 | 要做的事 | 網頁、桌面應用程式 | ktui | 命令列 |
 |---|---|---|---|
 | 設定一隻 Gem | 側邊欄的 **Gem** 那一行 → **設定一隻** | `/gem` 告訴你怎麼做 | `kt gem new [name] --for "<what>"` |
-| 看牠的日記與清單 | 牠那一行 → **日記**、**清單** | | `kt gem diary <name>`、`kt gem work <name>` |
-| 和牠聊天 | 牠那一行 → **聊天** | | `kt gem open <name>` |
-| 叫醒牠，或讓牠今天休息 | 牠那一行 → **現在醒來**、**今天休息** | | `kt gem wake <name>`、`kt gem rest <name>` |
-| 改模型、節奏、時間或安靜時段 | 牠那一行 → **設定** | | `kt gem set <name> <key>=<value>` |
-| 從聊天軟體聯絡牠 | 牠那一行 → **設定** → **聊天軟體** | | `kt gem connect <name>`、`kt gem chat <name>` |
-| 移除 | 牠那一行 → **設定** → **移除** | | `kt gem remove <name>` |
+| 看它的日記與清單 | 它那一行 → **日記**、**清單** | | `kt gem diary <name>`、`kt gem work <name>` |
+| 和它聊天 | 它那一行 → **聊天** | | `kt gem open <name>` |
+| 叫醒它，或讓它今天休息 | 它那一行 → **現在醒來**、**今天休息** | | `kt gem wake <name>`、`kt gem rest <name>` |
+| 改模型、節奏、時間或安靜時段 | 它那一行 → **設定** | | `kt gem set <name> <key>=<value>` |
+| 從聊天軟體聯絡它 | 它那一行 → **設定** → **聊天軟體** | | `kt gem connect <name>`、`kt gem chat <name>` |
+| 移除 | 它那一行 → **設定** → **移除** | | `kt gem remove <name>` |
 
 ## 什麼時候醒來
 

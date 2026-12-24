@@ -3,8 +3,8 @@
 WORDS: dict[str, tuple[str, ...]] = {
     # kt setup
     "Connect a model. Asks in a terminal; with --source it asks nothing.": (
-        "接上模型。在終端機裡會一步步問你；加上 --source 就不問。",
-        "接上模型。在终端里会一步步问你；加上 --source 就不问。",
+        "連接模型。在終端機裡會一步步問你；加上 --source 就不問。",
+        "连接模型。在终端里会一步步问你；加上 --source 就不问。",
         "モデルに接続します。ターミナルでは順に質問します。--source を付けると質問しません。",
         "모델을 연결합니다. 터미널에서는 차례로 묻고, --source를 붙이면 묻지 않습니다.",
         "Ein Modell verbinden. Im Terminal mit Fragen, mit --source ohne.",
@@ -73,8 +73,8 @@ WORDS: dict[str, tuple[str, ...]] = {
         "fünf kurze Lektionen in einem Übungsordner; ohne Modell als Demo",
     ),
     "only say whether a model is connected": (
-        "只說有沒有接上模型",
-        "只说有没有接上模型",
+        "只說有沒有連接模型",
+        "只说有没有连接模型",
         "モデルに接続済みかどうかだけを表示",
         "모델이 연결되어 있는지만 표시",
         "nur sagen, ob ein Modell verbunden ist",

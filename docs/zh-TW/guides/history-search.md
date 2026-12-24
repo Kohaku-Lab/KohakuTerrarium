@@ -22,7 +22,7 @@ tags:
 | 搜尋已保存的工作階段 | **歷史** → **檢視** → **Find** | | `kt search <session> <query>` |
 | 建立依意思搜尋用的索引 | **歷史** → **檢視** → **Find** → **建立嵌入向量** | | `kt embedding <session>` |
 | 選擇生物用的嵌入模型 | **Studio** → 該生物 → **歷史搜尋 / 嵌入** | | 生物設定的 `history.embedding` |
-| 讓生物自己搜尋 | 直接請牠找；牠的工具是 `search_history` | 相同 | |
+| 讓生物自己搜尋 | 直接請它找；它的工具是 `search_history` | 相同 | |
 
 ## 哪些內容可搜尋
 

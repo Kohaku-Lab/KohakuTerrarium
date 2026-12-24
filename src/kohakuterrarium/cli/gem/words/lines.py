@@ -51,14 +51,14 @@ WORDS = {
         "Zuletzt nicht fertig geworden: {error}",
     ),
     "It cannot work yet: no model is connected. Connect one, then wake it:": (
-        "牠還不能工作：還沒有連接模型。先連接一個，再叫醒牠：",
+        "它還不能工作：還沒有連接模型。先連接一個，再叫醒它：",
         "它还不能工作：还没有连接模型。先连接一个，再叫醒它：",
         "まだ働けません。モデルが接続されていません。接続してから起こしてください:",
         "아직 일할 수 없습니다. 연결된 모델이 없습니다. 하나를 연결한 뒤 깨우세요:",
         "Es kann noch nicht arbeiten: Kein Modell ist verbunden. Verbinde eines und wecke es dann:",
     ),
     "Talk with it: {command}": (
-        "跟牠說話：{command}",
+        "跟它說話：{command}",
         "跟它说话：{command}",
         "話しかける: {command}",
         "대화하기: {command}",
@@ -72,14 +72,14 @@ WORDS = {
         "Auch in Discord oder Telegram: {command}",
     ),
     "It lives in the KT server, which runs in the background now.": (
-        "牠住在 KT 伺服器裡，伺服器現在在背景執行。",
+        "它住在 KT 伺服器裡，伺服器現在在背景執行。",
         "它住在 KT 服务器里，服务器现在在后台运行。",
         "KT サーバーの中で暮らします。サーバーは今バックグラウンドで動いています。",
         "KT 서버 안에서 살며, 서버는 지금 백그라운드에서 실행 중입니다.",
         "Es lebt im KT-Server, der jetzt im Hintergrund läuft.",
     ),
     "After a restart of the computer it sleeps until KT runs again: {command}": (
-        "電腦重新開機後，牠會睡到 KT 再次執行：{command}",
+        "電腦重新開機後，它會睡到 KT 再次執行：{command}",
         "电脑重启后，它会睡到 KT 再次运行：{command}",
         "コンピューターを再起動すると、KT がまた動くまで眠ります: {command}",
         "컴퓨터를 다시 시작하면 KT가 다시 실행될 때까지 잡니다: {command}",
@@ -114,7 +114,7 @@ WORDS = {
         "{name} wacht jetzt auf.",
     ),
     "What it did, once it is done: {command}": (
-        "牠做完後，看牠做了什麼：{command}",
+        "它做完後，看它做了什麼：{command}",
         "它做完后，看它做了什么：{command}",
         "終わったら、したことを見る: {command}",
         "끝나면 한 일을 볼 수 있습니다: {command}",
@@ -186,7 +186,7 @@ WORDS = {
         "verworfen",
     ),
     "Removed. Its sessions are still in the history.": (
-        "已移除。牠的工作階段還在歷史裡。",
+        "已移除。它的工作階段還在歷史裡。",
         "已移除。它的会话还在历史里。",
         "削除しました。セッションは履歴に残っています。",
         "제거했습니다. 세션은 기록에 남아 있습니다.",
