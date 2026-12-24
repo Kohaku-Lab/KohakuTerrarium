@@ -16,6 +16,7 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
+from kohakuterrarium.cli.install.told import described
 from kohakuterrarium.cli.serve import serve_stop_cli, state_path
 from kohakuterrarium.cli.shims import build_plan
 from kohakuterrarium.cli.uninstall.commands import leave_path, own_commands
@@ -239,7 +240,7 @@ def _last_steps(purge: bool) -> list[str]:
 
 def self_uninstall_cli(args: argparse.Namespace) -> int:
     """Remove what KT put here (``--purge``: also all sessions and settings)."""
-    others = [one.described() for one in other_commands()]
+    others = [described(one) for one in other_commands()]
     plan, keeps = asyncio.run(_find(args.purge))
     services, last = service_commands(), _last_steps(args.purge)
     _listed(say("This goes:"), _going(plan))
