@@ -186,12 +186,20 @@ export function dockItems(facts) {
       title: usage.title,
       show: usage.tokens > 0,
     },
+    { id: "screen", icon: "i-carbon-screen", target: "side", show: facts.screens > 0 },
     { id: "drives", icon: "i-carbon-task", count: facts.drives, show: facts.drives > 0 },
     { id: "jobs", icon: "i-carbon-in-progress", count: facts.jobs, show: facts.jobs > 0 },
     { id: "canvas", icon: "i-carbon-image", count: facts.artifacts, show: facts.artifacts > 0 },
   ]
     .filter((i) => i.show)
     .map(({ show: _show, ...rest }) => rest)
+}
+
+/** Every screen the creatures of a session have, as `{ creature, place }`. */
+export function screensOf(instance) {
+  return (instance?.creatures || []).flatMap((c) =>
+    c?.name ? (c.screens || []).map((place) => ({ creature: c.name, place })) : [],
+  )
 }
 
 /**
@@ -212,7 +220,8 @@ export const MORE_ITEMS = [
 
 const DRIVES_ITEM = { id: "drives", icon: "i-carbon-task", target: "widget" }
 
-/** The "More" menu now: with no drive yet the dock shows no Drives item, so the menu is the way to the first one. */
+/** The "More" menu now: what the dock shows no button for, such as Drives before there is one. */
 export function moreItems(facts = {}) {
-  return facts.drives ? MORE_ITEMS : [DRIVES_ITEM, ...MORE_ITEMS]
+  const items = facts.screens ? MORE_ITEMS.filter((item) => item.id !== "screen") : MORE_ITEMS
+  return facts.drives ? items : [DRIVES_ITEM, ...items]
 }

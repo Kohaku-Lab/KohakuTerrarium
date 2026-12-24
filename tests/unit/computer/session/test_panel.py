@@ -1,4 +1,4 @@
-"""The user's panel: it shows, starts nothing unasked, and gives input only in control."""
+"""The user's panel: it shows, starts nothing unasked, and never disturbs a list."""
 
 import asyncio
 from contextlib import asynccontextmanager
@@ -91,18 +91,54 @@ async def test_it_shows_the_screen_and_only_what_changed(place, session):
     assert [screen.closed for screen in place.screens] == [False, True]
 
 
-async def test_input_counts_only_while_the_user_has_control(place, session):
-    move = {"do": "move", "x": 5, "y": 6}
+async def test_a_quiet_screen_is_used_at_once_and_the_creature_hears_of_it(
+    place, session, monkeypatch
+):
+    monkeypatch.setattr(control, "QUIET_AFTER_S", 0.2)
+    move, click = {"do": "move", "x": 5, "y": 6}, {"do": "click", "x": 5, "y": 6}
     async with opened(session) as client:
-        client.say(type="input", step=move)
-        client.say(type="take")
-        await client.until(state(holder="user", running=True))
+        client.say(type="start")
+        await client.until(state(running=True))
+        # the pointer on its way over the picture is nothing the creature waits for
         client.say(type="input", step=move)
         client.say(type="input", step={"do": "click", "x": 9999, "y": 1})
         client.say(type="input", step={"do": "run", "code": "rm -rf ~"})
+        assert session.control.holder == control.CREATURE
+        client.say(type="input", step=click)
+        await client.until(state(holder="user", in_passing=True))
+        assert place.desktop.steps == [move, click]
+        async with asyncio.timeout(5):
+            assert "has worked on this screen" in (await session.look()).note
+            assert (await session.look()).note == ""
+
+
+async def test_a_running_list_is_ended_by_taking_over_and_by_no_stray_click(
+    place, session
+):
+    going, stray = asyncio.Event(), {"do": "click", "x": 7, "y": 7}
+
+    async def key(desktop, step):
+        await going.wait()
+
+    async with opened(session) as client:
+        client.say(type="start")
+        await client.until(state(running=True, doing=False))
+        place.desktop.on["key"] = key
+        keys = [{"do": "key", "keys": "a"}, {"do": "key", "keys": "b"}]
+        working = asyncio.create_task(session.do(keys))
+        await client.until(state(doing=True, holder="creature"))
+        client.say(type="input", step=stray)
+        client.say(type="take")
+        await client.until(state(holder="user", in_passing=False))
+        client.say(type="input", step=stray)
+        going.set()
+        done = await asyncio.wait_for(working, 5)
+        assert "took over" in done.report.stopped
+        assert [step["do"] for step in place.desktop.steps].count("key") == 1
+        await client.until(state(doing=False))
         client.say(type="give_back")
-        await client.until(state(holder="creature", running=True))
-        assert place.desktop.steps == [move]
+        await client.until(state(holder="creature"))
+        assert place.desktop.steps.count(stray) == 1
         assert place.desktop.let_go == 1
 
 
