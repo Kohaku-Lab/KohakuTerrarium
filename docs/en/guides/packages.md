@@ -394,8 +394,8 @@ installed by itself. A package that is behind shows it where you meet it:
 
 - **Library** → **Installed**: "0.4.8 is there" in its row, with **Update** beside it.
 - The list of models of a chat and **Settings** → **Models**, at a provider that comes from the
-  package. When it cannot show the provider's own list of models yet, the line says that the newer
-  one can.
+  package. When it cannot show the provider's own list of models yet, the line says that a
+  newer version may bring it.
 - `kt list` and `kt doctor`, with the command that brings it; **Settings** → **Packages** in ktui.
 
 `kt list` asks nobody and says what is known. For a linked folder (`-e`) KT names the version that is
