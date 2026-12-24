@@ -254,7 +254,6 @@ _BINARY_EXTENSIONS: set[str] = {
     ".bmp",
     ".ico",
     ".webp",
-    ".svg",
     ".tiff",
     ".tif",
     ".psd",

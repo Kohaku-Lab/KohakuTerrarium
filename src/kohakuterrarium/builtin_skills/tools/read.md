@@ -30,7 +30,7 @@ per-page text plus rendered images for PDFs.
 ## Limits
 
 - Text is decoded as UTF-8 with invalid bytes replaced.
-- Image formats: png, jpg, jpeg, gif, webp. Convert anything else first.
+- Image formats: png, jpg, jpeg, gif, webp. An svg is read as text. Convert anything else first.
 - Lines longer than 2000 characters are truncated with a notice.
 
 ## Reference
