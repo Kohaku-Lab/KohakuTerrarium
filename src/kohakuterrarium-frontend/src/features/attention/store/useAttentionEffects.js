@@ -45,6 +45,9 @@ export async function requestNotificationPermission() {
   }
 }
 
+// The browsers of phones and tablets show only the notifications of a worker.
+const byFinger = () => !!window.matchMedia?.("(pointer: coarse)").matches
+
 export function useAttentionEffects() {
   const prefs = useAttentionPrefs()
   const shell = useShellSettings()
@@ -82,7 +85,7 @@ export function useAttentionEffects() {
     if (!AudioContext) return
     try {
       audioContext ||= new AudioContext()
-      if (audioContext.state === "suspended") void audioContext.resume?.().catch(() => {})
+      if (audioContext.state !== "running") void audioContext.resume?.().catch(() => {})
     } catch {
       audioContext = null
     }
@@ -93,7 +96,7 @@ export function useAttentionEffects() {
       prefs.state.attentionSound &&
       ((kind === "waiting-input" && prefs.state.soundWaiting) ||
         (kind === "completed" && prefs.state.soundCompletion))
-    if (!enabled || !audioContext || audioContext.state === "suspended") return
+    if (!enabled || !audioContext || audioContext.state !== "running") return
     try {
       const oscillator = audioContext.createOscillator()
       const gain = audioContext.createGain()
@@ -154,19 +157,20 @@ export function useAttentionEffects() {
     if (!wanted(event)) return
 
     const { title, body } = notificationContent(event)
-    let notification
-    try {
-      notification = new Notification(title, { body })
-    } catch {
-      // On a phone only a worker may show one.
-      showNotice(title, body, event).catch((err) => console.warn("Notification not shown:", err))
-      return
+    if (!byFinger()) {
+      try {
+        const notification = new Notification(title, { body })
+        notification.onclick = () => {
+          window.focus()
+          show(event)
+          notification.close()
+        }
+        return
+      } catch {
+        // This browser leaves notifications to a worker.
+      }
     }
-    notification.onclick = () => {
-      window.focus()
-      show(event)
-      notification.close()
-    }
+    showNotice(title, body, event).catch((err) => console.warn("Notification not shown:", err))
   }
 
   function notifyEditor(event) {
@@ -304,7 +308,7 @@ export function useAttentionEffects() {
     document.addEventListener(AUDIO_UNLOCK_EVENT, unlockAudio)
     stopHostReady = onHostReady(detectDesktopSurface)
     stopNotices = onNoticeTapped(({ event, scope, tab }) => show(event || { scope, tab }))
-    if (mayNotify() && window.matchMedia?.("(pointer: coarse)").matches)
+    if (mayNotify() && byFinger())
       readyNotices().catch((err) => console.warn("No notifications here:", err))
     window.addEventListener(FOCUS_ATTENTION_EVENT, openFirstAttention)
     editorStops = [

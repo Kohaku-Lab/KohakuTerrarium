@@ -143,7 +143,7 @@
     <div v-if="!readonly" class="shrink-0 border-t border-warm-200 dark:border-warm-700 px-3 py-2 flex flex-col gap-2">
       <!-- Progress input -->
       <div v-if="has('report_progress')" class="flex items-center gap-2">
-        <el-input v-model="progressText" size="small" :placeholder="t('do.report')" @keyup.enter="submitProgress" />
+        <el-input v-model="progressText" size="small" :placeholder="t('do.report')" @keydown.enter="submitProgress" />
         <el-button size="small" :disabled="!progressText.trim()" @click="submitProgress">{{ t("do.add") }}</el-button>
       </div>
       <div class="flex flex-wrap gap-1.5">
