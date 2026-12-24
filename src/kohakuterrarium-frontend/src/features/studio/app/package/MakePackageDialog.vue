@@ -3,7 +3,7 @@
     <section class="kt-v2-float kt-v2-edge w-[min(560px,100%)] max-h-full rounded-2xl border shadow-2xl flex flex-col overflow-hidden" role="dialog" aria-modal="true" :aria-label="t('studioApp.away.dialog')">
       <h2 class="px-5 pt-4 kt-text-body font-semibold text-warm-800 dark:text-warm-100">{{ made ? t("studioApp.away.done", { name: made.name }) : t("studioApp.away.dialog") }}</h2>
 
-      <div v-if="made" class="px-5 py-4 overflow-y-auto"><PackageAway :root="made.root" :needs="made.needs" /></div>
+      <div v-if="made" class="px-5 py-4 overflow-y-auto"><PackageAway :root="made.root" :needs="made.needs" :brings="made.brings" /></div>
       <fieldset v-else class="px-5 py-4 flex flex-col gap-4 min-h-0 min-w-0 m-0 border-none overflow-y-auto" :disabled="making">
         <label class="flex flex-col gap-1">
           <span :class="LABEL">{{ t("studioApp.away.name") }}</span>

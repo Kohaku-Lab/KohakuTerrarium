@@ -82,18 +82,21 @@ async def bring_package(service: Any, node: str, name: str) -> None:
         raise HTTPException(404, f"Package not found: {name}")
     source = await run_in_io_executor(installs_again, name)
 
-    async def install() -> str:
-        where = source or await _sent_package(service, node, name, root)
+    async def install() -> dict[str, Any]:
+        where = source or await send_package(service, node, name, root)
         return await install_there(service, node, where, None if source else name)
 
     identity = f"{node}:{install_identity(source or name, name)}"
     try:
-        await install_flight.run(identity, source or name, install)
+        done = await install_flight.run(identity, source or name, install)
     except InstallConflictError as exc:
         raise HTTPException(409, str(exc)) from exc
+    if not done["complete"]:
+        why = "\n".join(note["text"] for note in done["notes"])
+        raise HTTPException(502, f"{node}: {why}")
 
 
-async def _sent_package(service: Any, node: str, name: str, root: Path) -> str:
+async def send_package(service: Any, node: str, name: str, root: Path) -> str:
     """Send the folder of a package; its path on ``node``."""
     try:
         files = await run_in_io_executor(lambda: wire_files(read_folder(root)))
@@ -169,4 +172,5 @@ __all__ = [
     "offered_there",
     "package_of",
     "packages_there",
+    "send_package",
 ]
