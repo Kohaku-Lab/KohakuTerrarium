@@ -1199,7 +1199,7 @@ Response：`{"status": "removed", "name"}`。
   `session:<id>`、`drives:<id>`、`pearl:<session>/<creature>/<pearl>`（以保存的名称，各自编码）、`prefs`（为用户的每个浏览器设置的值）、`settings`（整个 KT 的设置）、`returns`（其他机器上没能恢复的会话）、`packages`（已安装的套件）。未知的 kind 不会出现在应答中。
 - 送出：开始关注后发送 `{type: "watching", kinds}`，读取较慢的列表加入时会再发送一次；有变化时发送
   `{type: "changed", kinds}`；20 秒没有其他帧时发送 `{type: "alive"}`。列表每 4 秒读取一次；任何一台机器上的
-  回合开始、询问用户、继续或结束时，也会读取 `open_sessions`，最多每半秒一次。
+  回合开始、询问用户、继续或结束时，也会读取 `open_sessions` 和 `session:<id>`，最多每半秒一次。
 - 列表以连接用户的身份读取，访问范围与各路由相同。
 
 ### `WS /ws/page`

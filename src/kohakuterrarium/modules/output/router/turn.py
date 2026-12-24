@@ -108,7 +108,9 @@ class TurnObserver(BaseOutputModule):
         if fails_turn(activity_type, metadata):
             self.outcome = "failed"
             refusal = Refusal.of(metadata.get("refusal") or {})
-            self.service_failed = bool(metadata.get("passing") or refusal)
+            self.service_failed = bool(
+                metadata.get("passing") or refusal and not refusal.again
+            )
             self.why = (
                 refusal.plain() if refusal else str(metadata.get("error") or detail)
             )

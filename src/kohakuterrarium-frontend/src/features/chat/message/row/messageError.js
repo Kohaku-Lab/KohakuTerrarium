@@ -42,15 +42,21 @@ const HELP_OF = { region: "model", refused: "content", away: "busy" }
 // Going on as it is would only be refused again.
 const CHANGES = ["content", "picture", "size", "refused"]
 
-/** What helps after a refusal, when the service answers again, and that the message is kept where `goesOn`. */
+/** That the message is kept, or has to be sent again; "" where that is of no use. */
+export function refusalKept(t, { kind, again }) {
+  if (CHANGES.includes(kind)) return ""
+  return t(again ? "chat.refused.again" : "chat.refused.kept")
+}
+
+/** What helps after a refusal, when the service answers again, and that the message is kept where `goesOn`; a refusal with a command ends with what that command is for. */
 export function refusalText(t, message, locale, { mayChange = true, goesOn = false } = {}) {
-  const { kind, own } = message.refusal
-  const settings = inSettings(message.refusal)
-  const help = kind === "away" && own ? "own" : HELP_OF[kind] || kind
+  const { kind, own, command } = message.refusal
+  const help = command ? "outside" : kind === "away" && own ? "own" : HELP_OF[kind] || kind
+  const others = !mayChange && (command || inSettings(message.refusal))
   return [
     message.returnsAt && t("outage.returns", { time: returnTime(message, locale) }),
-    settings && !mayChange ? t("chat.refused.askHost") : t(`chat.refused.help.${help}`),
-    goesOn && !CHANGES.includes(kind) && t("chat.refused.kept"),
+    t(others ? "chat.refused.askHost" : `chat.refused.help.${help}`),
+    goesOn && (others || !command) && refusalKept(t, message.refusal),
   ]
     .filter(Boolean)
     .reduce((said, more) => said + (/[。？！]$/.test(said) ? "" : " ") + more)
@@ -61,8 +67,9 @@ const returnTime = (message, locale) => momentLabel(Date.parse(message.returnsAt
 /** The text of the box, `content` unless there is a better one; when the service answers again stands first, as only that line shows. */
 export function errorText(t, message, content, locale) {
   if (noModelReason(content) === null && knowsRefusal(message.refusal)) {
-    const help = refusalText(t, message, locale)
-    return [help, refusalReason(t, message.refusal)].filter(Boolean).join("\n")
+    const { note, command } = message.refusal
+    const lines = [refusalText(t, message, locale), command, note]
+    return [...lines, refusalReason(t, message.refusal)].filter(Boolean).join("\n")
   }
   const text =
     stopReason(t, message) ||
