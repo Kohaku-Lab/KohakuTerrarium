@@ -2,6 +2,7 @@
 
 import asyncio
 from dataclasses import replace
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -32,6 +33,7 @@ from kohakuterrarium.llm.profiles.types import LLMBackend
 from kohakuterrarium.llm.profiles.variations import parse_variation_selector
 from kohakuterrarium.session.history.raw import UserMessageSelector
 from kohakuterrarium.session.readonly.models import config_models
+from kohakuterrarium.studio.sessions.module_defaults import initialize_modules
 from kohakuterrarium.terrarium.creature.host import Creature
 from kohakuterrarium.terrarium.creature.changes import (
     agent_workspace_changes,
@@ -84,6 +86,12 @@ class _NotHostedHere(KeyError):
     Remaining a :class:`KeyError` subtype preserves generic error handling while
     allowing the controller to retry stale home-node routing safely.
     """
+
+
+def _added(creature: Creature, defaults: dict[str, Any] | None) -> dict[str, Any]:
+    """What the host is told of a creature it asked for, with ``defaults`` or without."""
+    info = replace(creature_to_info(creature), prepared=bool(defaults))
+    return pack_creature_info(info)
 
 
 class TerrariumRuntimeAdapter:
@@ -221,17 +229,52 @@ class TerrariumRuntimeAdapter:
         if await end_failed_session(self._engine, graph_id, created, names):
             await attacher.withdraw(graph_id, names)
 
-    async def _start_spawned(self, creature: Creature, prepare: Prepare) -> None:
+    async def _start_spawned(
+        self, creature: Creature, prepare: Prepare, start: bool = True
+    ) -> None:
         """Prepare and start a creature, with a session where this worker keeps them."""
         if self._session_attacher is not None:
-            await self._attach_then_start(creature, True, prepare)
+            await self._attach_then_start(creature, start, prepare)
             return
         try:
             await prepare(creature)
-            await self._engine.start(creature.creature_id)
+            if start:
+                await self._engine.start(creature.creature_id)
         except BaseException:
             await self._undo_add(creature)
             raise
+
+    async def _give_defaults(self, defaults: dict[str, Any], one: Creature) -> None:
+        """Give an added creature the module defaults of the host that asked for it."""
+        await initialize_modules(self._local_service(), one.creature_id, defaults)
+
+    async def _start_recipe(
+        self, members: list[Creature], graph_id: str, defaults: dict[str, Any]
+    ) -> None:
+        """Start the creatures of a recipe with ``defaults``; a failure discards all."""
+        try:
+            for creature in members:
+                await self._give_defaults(defaults, creature)
+            for creature in members:
+                await self._engine.start(creature.creature_id)
+        except BaseException:
+            await self._discard_recipe(graph_id)
+            raise
+
+    async def _discard_recipe(self, graph_id: str) -> None:
+        """Remove a recipe that was just applied, with its session here and at the host."""
+        names = [record_key(one) for one in self._members_of(graph_id)]
+        attacher = self._session_attacher
+        await discard_recipe_graph_shielded(
+            self._engine,
+            graph_id,
+            before_store_close=lambda: attacher and attacher.discard_graph(graph_id),
+        )
+        if attacher is not None:
+            await attacher.withdraw(graph_id, names)
+
+    def _members_of(self, graph_id: str) -> list[Creature]:
+        return [c for c in self._engine.list_creatures() if c.graph_id == graph_id]
 
     async def _prewarm_identity(self, config: Any) -> None:
         """Best-effort preload remote profiles and credentials for LLM creation."""
@@ -423,34 +466,18 @@ class TerrariumRuntimeAdapter:
                         session=True if persist else False,
                         io="hosted",
                     )
-                creatures = [
-                    pack_creature_info(creature_to_info(creature))
-                    for creature in self._engine.list_creatures()
-                    if creature.graph_id == graph.graph_id
-                ]
+                members = self._members_of(graph.graph_id)
+                if defaults := msg.body.get("defaults"):
+                    await self._start_recipe(members, graph.graph_id, defaults)
                 return {
                     "graph": pack_graph_topology(graph),
-                    "creatures": creatures,
+                    "creatures": [_added(one, defaults) for one in members],
                 }
             case "discard_recipe":
                 graph_id = str(msg.body.get("graph_id") or "")
                 if not graph_id:
                     raise ValueError("graph_id is required")
-                names = [
-                    record_key(creature)
-                    for creature in self._engine.list_creatures()
-                    if creature.graph_id == graph_id
-                ]
-                attacher = self._session_attacher
-                await discard_recipe_graph_shielded(
-                    self._engine,
-                    graph_id,
-                    before_store_close=(
-                        lambda: attacher and attacher.discard_graph(graph_id)
-                    ),
-                )
-                if attacher is not None:
-                    await attacher.withdraw(graph_id, names)
+                await self._discard_recipe(graph_id)
                 return {}
             case "add_creature":
                 config = unpack_creature_build_input(msg.body["config"])
@@ -478,11 +505,15 @@ class TerrariumRuntimeAdapter:
                     session=False,
                 )
                 # The tee keeps worker persistence and the controller mirror consistent.
-                if self._session_attacher is not None:
+                if defaults := msg.body.get("defaults"):
+                    prepare = partial(self._give_defaults, defaults)
+                    starts = bool(msg.body.get("start_prepared"))
+                    await self._start_spawned(creature, prepare, starts)
+                elif self._session_attacher is not None:
                     await self._attach_then_start(creature, start)
                 if msg.body.get("enroll"):
                     await self._engine.enroll_members(creature.graph_id)
-                return {"creature_info": pack_creature_info(creature_to_info(creature))}
+                return {"creature_info": _added(creature, defaults)}
 
             case "spawn_creature":
                 creature = await spawn_creature(
@@ -513,10 +544,6 @@ class TerrariumRuntimeAdapter:
                 cid = msg.body["creature_id"]
                 self._require_hosted(cid)
                 await self._engine.start(cid)
-                return {}
-
-            case "undo_start":
-                await self._undo_add(self._require_hosted(msg.body["creature_id"]))
                 return {}
 
             case "stop_creature":

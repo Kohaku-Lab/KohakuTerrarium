@@ -509,18 +509,27 @@ class Terrarium:
         deepest first. ``split=False`` keeps the remaining members in one graph;
         it is for undoing an add that just happened, so the graph returns exactly
         to how it was. What a guest leaves behind always stays in one graph.
+        With the last creature of a graph its guests leave, and its session is
+        paused and closed; after an undone add that is up to the caller.
         Raises ``KeyError`` when the creature is not in the engine.
         """
         cid = self._resolve_creature_id(creature)
         c = self._creatures.get(cid)
         if c is None:
             raise KeyError(f"creature {cid!r} not in engine")
+        ends_session = split
         if is_guest(c):
             split = False
+        ran = c.is_running
         if subtree:
             await c.stop(requested=False)
             while below := descendants(self.get_graph(c.graph_id), cid):
                 await self.remove_creature(below[-1], split=split)
+        graph = self._topology.graphs.get(c.graph_id)
+        if ends_session and graph is not None and set(graph.resident_ids) == {cid}:
+            for guest in graph.creature_ids - {cid}:
+                self._creatures[guest].agent.left = True
+                await self.remove_creature(guest)
         old_gid = c.graph_id
         await c.stop(requested=False)
         # A creature-scoped Drive orphans-and-blocks on removal,
@@ -569,6 +578,10 @@ class Terrarium:
             # away entirely (a split re-homes the manager instead).
             if old_gid not in self._topology.graphs:
                 self._environments.pop(old_gid, None)
+                if ends_session:
+                    await _autosession.pause_emptied_session(
+                        self, old_gid, record_key(c) if ran else None
+                    )
                 await _checkpoint.checkpoint(self, old_gid)
                 _checkpoint.discard(self, old_gid)
                 if self._drive_runtime is not None:
@@ -598,6 +611,8 @@ class Terrarium:
             if left is not None and len(_topo.find_components(left)) > 1:
                 await self.enroll_members(old_gid)
         await self._drain_drive_topology()
+        if ends_session:
+            await _autosession.close_emptied_session(self, old_gid)
 
     def capture_context(self, creature: CreatureRef) -> ContextSnapshot:
         """Capture the immutable context of a creature hosted by this engine."""

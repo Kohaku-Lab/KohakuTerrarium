@@ -152,7 +152,8 @@ def resolve_resume_path(
             )
             if required_agents - agents:
                 raise SessionNotResumableError(
-                    "Resume successor membership changed after a split or rename; choose the current session explicitly"
+                    "This session was joined with another one, which was divided"
+                    " since; open one of the sessions that came of it"
                 )
             return current
         if not isinstance(successor, dict):
@@ -168,7 +169,7 @@ def resolve_resume_path(
             or len(targets) != 1
         ):
             raise SessionNotResumableError(
-                "Session has split successors; choose a current session explicitly"
+                "This session was divided; open one of the sessions that came of it"
             )
         target = targets[0]
         if (

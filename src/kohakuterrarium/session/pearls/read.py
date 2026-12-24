@@ -4,12 +4,16 @@ import re
 from pathlib import Path
 from typing import Any
 
+from kohakuterrarium.core.conversation.continuation import load_persisted_branch_view
 from kohakuterrarium.errors import NotFoundError
 from kohakuterrarium.session.history.branch_paths import _coerce_branch_view
 from kohakuterrarium.session.machines import HIDDEN_PEARLS
 from kohakuterrarium.session.pearls.fold import fold_pearls, read_pearls
 from kohakuterrarium.session.pearls.record import own_file
-from kohakuterrarium.session.store.records.artifacts import resolve_artifact_file
+from kohakuterrarium.session.store.records.artifacts import (
+    resolve_artifact_file,
+    was_deleted,
+)
 
 _LISTED = (
     "version_id",
@@ -45,6 +49,20 @@ def hidden_pearls(store: Any) -> list[dict[str, Any]]:
     ]
 
 
+def recorded_version(store: Any, agent: str, version_id: str) -> dict[str, Any] | None:
+    """The event that recorded ``version_id``, on any branch."""
+    rows = _recorded(store, agent, None, every=True)
+    return next((row for row in rows if row.get("version_id") == version_id), None)
+
+
+def hidden_files(store: Any) -> set[str]:
+    """The artifacts that went with a deletion this file knows and does not record."""
+    if not store.meta.get(HIDDEN_PEARLS):
+        return set()
+    named = {name for row in hidden_pearls(store) for name in row["artifacts"]}
+    return {name for name in named if was_deleted(store.artifacts_dir, name)}
+
+
 def _not_in(events: list, store: Any, agent: str) -> list[dict[str, Any]]:
     rows = [
         row for row in store.meta.get(HIDDEN_PEARLS) or [] if row["creature"] == agent
@@ -60,12 +78,15 @@ def _recorded(
 ) -> list[dict[str, Any]]:
     """What the session records of pearls.
 
-    An app keeps one state for all branches, so state events always count.
+    Without ``branch_view`` the branch counts that the session shows. An app keeps one
+    state for all branches, so state events always count.
     """
+    shown = branch_view or load_persisted_branch_view(store, agent)
+    view = _coerce_branch_view(shown)
     digest = store.event_digest(agent)
     with store.digest_lock:
         seqs = digest.pearl_seqs() if digest.complete else None
-        selected = {} if every else digest.select(_coerce_branch_view(branch_view))
+        selected = {} if every else digest.select(view)
     if seqs is None:
         events = store.get_events(agent)
     else:
@@ -210,6 +231,33 @@ def version_content(store: Any, version: dict[str, Any]) -> bytes:
     return resolve_artifact_file(
         Path(store.artifacts_dir), version["artifact"]
     ).read_bytes()
+
+
+def pearl_lists(
+    store: Any, agent: str, branch_view: dict | None = None
+) -> dict[str, Any]:
+    """The answer for a client: ``pearls`` and ``deleted`` of :func:`listed_pearls`."""
+    pearls, deleted = listed_pearls(store, agent, branch_view)
+    return {"recorded": True, "pearls": pearls, "deleted": deleted}
+
+
+def read_version(
+    store: Any, agent: str, pearl_id: str, version_id: str
+) -> dict[str, Any]:
+    """The answer for a client that opens one version, see :func:`version_detail`."""
+    pearl, version = find_version(store, agent, pearl_id, version_id)
+    return version_detail(pearl, version, version_content(store, version))
+
+
+def read_content(
+    store: Any, agent: str, pearl_id: str, version_id: str
+) -> dict[str, Any]:
+    """The bytes and media type of one version's content file."""
+    _, version = find_version(store, agent, pearl_id, version_id)
+    return {
+        "content": version_content(store, version),
+        "media_type": version["media_type"],
+    }
 
 
 def version_detail(

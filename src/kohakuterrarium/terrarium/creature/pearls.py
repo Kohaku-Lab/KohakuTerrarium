@@ -29,10 +29,11 @@ from kohakuterrarium.session.pearls.failed import tell_failure
 from kohakuterrarium.session.pearls.read import (
     find_version,
     hidden_pearls,
-    listed_pearls,
+    pearl_lists,
     pearl_with_content,
+    read_content,
+    read_version,
     version_content,
-    version_detail,
 )
 from kohakuterrarium.session.pearls.record import (
     image_pearl_id,
@@ -57,35 +58,23 @@ async def creature_pearls(
     if store is None:
         return {"recorded": False, "pearls": [], "deleted": {}}
     view = branch_view or selected_branch_view(creature.agent)
-    pearls, deleted = await store.run(listed_pearls, store, record_key(creature), view)
-    return {"recorded": True, "pearls": pearls, "deleted": deleted}
+    return await store.run(pearl_lists, store, record_key(creature), view)
 
 
 async def pearl_version(
     creature: Any, store: Any, pearl_id: str, version_id: str
 ) -> dict[str, Any]:
     """One version: its text, a page's data and saved state, or image facts."""
-
-    def read() -> dict[str, Any]:
-        pearl, version = find_version(store, record_key(creature), pearl_id, version_id)
-        return version_detail(pearl, version, version_content(store, version))
-
-    return await store.run(read)
+    key = record_key(creature)
+    return await store.run(read_version, store, key, pearl_id, version_id)
 
 
 async def pearl_content(
     creature: Any, store: Any, pearl_id: str, version_id: str
 ) -> dict[str, Any]:
     """The bytes and media type of one version's content file."""
-
-    def read() -> dict[str, Any]:
-        _, version = find_version(store, record_key(creature), pearl_id, version_id)
-        return {
-            "content": version_content(store, version),
-            "media_type": version["media_type"],
-        }
-
-    return await store.run(read)
+    key = record_key(creature)
+    return await store.run(read_content, store, key, pearl_id, version_id)
 
 
 async def restore_pearl(
@@ -191,7 +180,8 @@ async def delete_pearl(
         found = await store.run(
             deletion_in, store, record_key(creature), pearl_id, version_id
         )
-        await _record_deletion(agent, found.record)
+        if not found.recorded:
+            await _record_deletion(agent, found.record)
         await store.run(delete_files, store, found.files)
     return await creature_pearls(creature, store)
 

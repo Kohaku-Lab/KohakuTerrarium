@@ -71,6 +71,9 @@ const blocks = computed(() => subagentBlocks(messages.value))
 // Running while its job is still in the chat store's running list.
 const running = computed(() => !!(props.payload.jobId && ctx.chat.runningJobs?.[props.payload.jobId]))
 
+// The machine of the sub-agent, while it is away; it may not have sent the transcript.
+const away = computed(() => ctx.chat.machineAwayAt?.(props.payload.parent || "root") || "")
+
 // The run as a call of the chat, which knows what it has used.
 const call = computed(() => {
   const { jobId, parent } = props.payload
@@ -115,7 +118,7 @@ async function fetchOnce(silent) {
     error.value = ""
   } catch (err) {
     if (mine !== generation || silent) return
-    error.value = err?.response?.data?.detail || t("side.subagent.unavailable")
+    error.value = away.value ? tGlobal("machine.away", { machine: away.value }) : err?.response?.data?.detail || t("side.subagent.unavailable")
   } finally {
     if (mine === generation && !silent) loading.value = false
   }
@@ -159,6 +162,7 @@ watch(
   },
   { immediate: true },
 )
+watch(away, () => error.value && load(false))
 watch(running, (now) => {
   if (now) startPolling()
 })

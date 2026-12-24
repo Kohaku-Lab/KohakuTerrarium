@@ -6,30 +6,59 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.errors import NotFoundError
-from kohakuterrarium.session.pearls.deletion import delete_saved_pearl
+from kohakuterrarium.session.pearls.deletion import delete_saved_pearl, deletion_made
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.resume.target import SUCCESSOR_KEY
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.node.sessions.deleting import files_of
-from kohakuterrarium.studio.node.sessions.open_store import require_open_store
+from kohakuterrarium.studio.node.sessions.open_store import (
+    SessionNotLiveError,
+    open_store_entry,
+    require_open_store,
+)
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 from kohakuterrarium.terrarium.creature.naming import graph_members, record_key
 from kohakuterrarium.terrarium.service.node.registry import node_op
+from kohakuterrarium.utils.logging import get_logger
+
+logger = get_logger(__name__)
 
 
 @node_op("sessions.delete_pearl")
 async def delete_pearl(
     service: Any, *, name: str, creature: str, pearl_id: str, version_id: str = ""
-) -> None:
-    """Delete a pearl of ``creature``, by the name the session records it under."""
+) -> dict[str, Any] | None:
+    """Delete a pearl of ``creature``, by the name the session records it under.
+
+    Returns what a copy of the session needs to do the same. When the session stops
+    meanwhile it is :class:`SessionNotLiveError`, and its file may still have the pearl.
+    """
     graph_id, store = require_open_store(service.engine, name)
-    for member in graph_members(service.engine, graph_id):
-        if record_key(member) == creature:
-            await service.delete_pearl(
-                member.creature_id, pearl_id=pearl_id, version_id=version_id
-            )
-            return
-    await store.run(delete_saved_pearl, store, creature, pearl_id, version_id)
+    what = {"creature": creature, "pearl_id": pearl_id, "version_id": version_id}
+    try:
+        return await _delete_running(service, graph_id, store, **what)
+    except Exception as exc:
+        if open_store_entry(service.engine, graph_id) is None:
+            raise SessionNotLiveError(f"Session stopped: {name}") from exc
+        raise
+
+
+async def _delete_running(
+    service: Any,
+    graph_id: str,
+    store: SessionStore,
+    creature: str,
+    pearl_id: str,
+    version_id: str,
+) -> dict[str, Any] | None:
+    members = graph_members(service.engine, graph_id)
+    running = next((one for one in members if record_key(one) == creature), None)
+    if running is not None:
+        what = {"pearl_id": pearl_id, "version_id": version_id}
+        await service.delete_pearl(running.creature_id, **what)
+    else:
+        await store.run(delete_saved_pearl, store, creature, pearl_id, version_id)
+    return await store.run(deletion_made, store, creature, version_id)
 
 
 @node_op("sessions.delete_pearl_copies")
@@ -59,18 +88,28 @@ async def delete_pearl_copies(
         if path.resolve() in done or not path.exists():
             continue
         done.add(path.resolve())
-        running = _running(engine, path)
         try:
-            if running:
-                await delete_pearl(service, name=running, **what)
-            else:
-                await asyncio.to_thread(_delete_in_file, path, **what)
-                engine._send_added(session_id, path)
+            await _delete_in_copy(service, session_id, path, what)
             had_it = True
         except NotFoundError:
             pass
         left |= await asyncio.to_thread(_successors, path)
     return {"copies": len(done), "had_it": had_it}
+
+
+async def _delete_in_copy(
+    service: Any, session_id: str, path: Path, what: dict[str, str]
+) -> None:
+    """Delete a pearl from the session that runs from ``path``, else from the file."""
+    engine = service.engine
+    if running := _running(engine, path):
+        try:
+            await delete_pearl(service, name=running, **what)
+            return
+        except SessionNotLiveError:
+            logger.info("Session stopped while its pearl was deleted", session=running)
+    await asyncio.to_thread(_delete_in_file, path, **what)
+    engine._send_added(session_id, path)
 
 
 def _running(engine: Any, path: Path) -> str:

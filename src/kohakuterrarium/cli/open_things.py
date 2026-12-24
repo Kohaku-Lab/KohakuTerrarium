@@ -4,9 +4,9 @@ from typing import Any
 
 import httpx
 
-from kohakuterrarium.api.auth.config import load_auth_config
+from kohakuterrarium.api.auth.config import load_auth_config, unread_settings
 from kohakuterrarium.cli.words import WORDS, say, told
-from kohakuterrarium.studio.audit.finding import OTHERS
+from kohakuterrarium.studio.audit.finding import OTHERS, unread_findings
 from kohakuterrarium.studio.audit.machine import machine_findings
 from kohakuterrarium.utils.host_api import ports
 
@@ -33,6 +33,8 @@ def open_things_lines() -> list[str]:
         ]
     if not findings:
         findings = [{**f.as_dict(), "node": ""} for f in machine_findings()]
+    here = [{**f.as_dict(), "node": ""} for f in unread_findings(unread_settings())]
+    findings += [found for found in here if found not in findings]
     count = say("What is open: {count}", count=len(findings))
     lines = [count if findings else say("What is open: nothing")]
     for finding in sorted(findings, key=lambda found: found["level"] != OTHERS):

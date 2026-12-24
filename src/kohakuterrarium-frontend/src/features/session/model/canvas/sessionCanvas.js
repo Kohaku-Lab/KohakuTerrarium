@@ -138,6 +138,7 @@ export function provideSessionCanvas(ctx, { phone }) {
     canRestore,
     errorsOf,
     tabOf,
+    awayFrom: (pearl) => ctx.chat.machineAwayAt?.(tabOf(pearl.creature)) || "",
   }
   provide(KEY, canvas)
   provideCodePin(keepBlock)
@@ -185,7 +186,9 @@ function loadPearls(ctx, pearls, tabOf) {
 
   function stamp({ name, id }) {
     const revision = ctx.chat.pearlRevisionByTab?.[tabOf(name)] || 0
-    return JSON.stringify([ctx.sessionId.value, id, revision])
+    // A machine that was away may bring pearls along.
+    const away = ctx.chat.machineAwayAt?.(tabOf(name)) || ""
+    return JSON.stringify([ctx.sessionId.value, id, revision, away])
   }
 
   function browsed(name) {

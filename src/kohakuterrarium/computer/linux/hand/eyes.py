@@ -9,6 +9,7 @@ from typing import Any
 
 from PIL import Image, ImageChops, ImageDraw
 from Xlib import X, Xatom, error
+from Xlib.ext import res
 
 from kohakuterrarium.computer.linux.hand.hands import HandError
 from kohakuterrarium.computer.shared.reader import Reader, open_reader
@@ -99,6 +100,16 @@ class Eyes:
                 }
             )
         return found
+
+    def programs(self) -> set[int]:
+        """The processes that have a window, also one that is not shown yet."""
+        windows = {window.id for window in self._root.query_tree().children}
+        windows.update(self._values(self._root, "_NET_CLIENT_LIST"))
+        asked = [
+            {"client": window, "mask": res.LocalClientPIDMask} for window in windows
+        ]
+        answer = self._display.res_query_client_ids(asked)
+        return {number for one in answer.ids for number in one.value}
 
     def words(self, region: Region | None = None) -> list[dict[str, Any]]:
         """Each line of text that can be read, with the box it stands in.

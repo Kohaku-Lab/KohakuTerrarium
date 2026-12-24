@@ -2,26 +2,14 @@
 
 from collections.abc import Iterable
 from pathlib import Path
-from typing import NamedTuple
 
-from kohakuterrarium.session.store.records.artifacts import was_deleted
-
-# Files on their way in, below the artifact folder they belong to.
-INCOMING_FOLDER = ".incoming"
-
-
-class FileState(NamedTuple):
-    """Tells a file's present content from an earlier one."""
-
-    size: int
-    # Whole milliseconds, which every filesystem here keeps.
-    modified: int
-
-
-def state(path: Path) -> FileState:
-    """The state of the file at ``path``."""
-    found = path.stat()
-    return FileState(found.st_size, found.st_mtime_ns // 1_000_000)
+from kohakuterrarium.session.store.records.artifacts import (
+    INCOMING_FOLDER,
+    FileState,
+    is_incoming,
+    state,
+    was_deleted,
+)
 
 
 def folder_files(folder: Path, named: Iterable[str] | None) -> dict[str, FileState]:
@@ -36,7 +24,7 @@ def folder_files(folder: Path, named: Iterable[str] | None) -> dict[str, FileSta
         named = [path.relative_to(folder).as_posix() for path in paths]
     files = {}
     for name in named:
-        if name.partition("/")[0] == INCOMING_FOLDER or was_deleted(folder, name):
+        if is_incoming(name) or was_deleted(folder, name):
             continue
         try:
             files[name] = state(folder / name)

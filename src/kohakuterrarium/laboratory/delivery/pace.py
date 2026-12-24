@@ -3,6 +3,8 @@
 import asyncio
 import time
 from collections import deque
+from collections.abc import Awaitable, Callable
+from typing import Any
 from weakref import WeakKeyDictionary
 
 # One message on a connection; base64 and its envelope come on top.
@@ -13,6 +15,10 @@ _AT_FIRST = 128 * 1024
 
 # How long a piece may wait behind others on the line.
 _WAIT_SECONDS = 0.4
+
+# What comes last goes in pieces that keep the line busy about this long.
+_LAST_SECONDS = 0.1
+_SMALLEST_LAST = 4 * 1024
 
 
 class Pace:
@@ -75,6 +81,42 @@ class Pace:
                 turn.set_result(size)
 
 
+class LastInLine:
+    """What nobody waits for, one small piece at a time.
+
+    A message that is sent meanwhile waits behind one piece at most. The pieces grow
+    until they take noticeably longer than the smallest one did.
+    """
+
+    def __init__(self) -> None:
+        self._turn = asyncio.Lock()
+        self._size = _SMALLEST_LAST
+        self._quickest = float("inf")
+        self._link: Any = None
+
+    async def send(
+        self, link: Any, send: Callable[[int], Awaitable[tuple[int, Any]]]
+    ) -> Any:
+        """Have ``send`` send up to the bytes it is given, and return its answer.
+
+        It returns how many it sent as well. ``link`` tells one connection from the next.
+        """
+        async with self._turn:
+            if link != self._link:
+                self._link, self._size = link, _SMALLEST_LAST
+                self._quickest = float("inf")
+            room, began = self._size, time.monotonic()
+            sent, answer = await send(room)
+            took = time.monotonic() - began
+            self._quickest = min(self._quickest, took)
+            longer = took - self._quickest
+            if longer > 1.5 * _LAST_SECONDS:
+                self._size = max(_SMALLEST_LAST, room // 2)
+            elif longer < 0.5 * _LAST_SECONDS and sent == room:
+                self._size = min(PIECE_BYTES, room * 2)
+            return answer
+
+
 _PACES: WeakKeyDictionary[object, dict[str, Pace]] = WeakKeyDictionary()
 
 
@@ -86,4 +128,12 @@ def pace_to(node: object, target: str) -> Pace:
     return _PACES.setdefault(node, {}).setdefault(target, Pace())
 
 
-__all__ = ["PIECE_BYTES", "Pace", "pace_to"]
+_LAST: WeakKeyDictionary[object, dict[str, LastInLine]] = WeakKeyDictionary()
+
+
+def last_to(node: object, target: str) -> LastInLine:
+    """The one line of everything ``node`` sends to ``target`` last."""
+    return _LAST.setdefault(node, {}).setdefault(target, LastInLine())
+
+
+__all__ = ["PIECE_BYTES", "LastInLine", "Pace", "last_to", "pace_to"]

@@ -179,6 +179,25 @@ class TestRestore:
         assert agent.plugins.is_enabled("budget")
         assert agent.plugins.is_enabled("other") is False
 
+    def test_a_plugin_that_came_later_is_not_taken_for_turned_off(self):
+        store = _Store()
+        saved = _Agent(store=store, plugins=_PluginManager(["budget", "other"]))
+        saved.plugins.disable("other")
+        persist_plugin_selection(saved, ["budget"])
+        agent = _Agent(store=store, plugins=_PluginManager(["budget", "other", "new"]))
+        restore_selections(agent)
+        assert not agent.plugins.is_enabled("other")
+        assert agent.plugins.is_enabled("new")
+
+    def test_a_selection_of_kt_2_does_not_turn_off_what_kt_3_brought(self):
+        store = _Store()
+        store.state["alice:plugin_selection"] = json.dumps(["ui.apps"])
+        names = ["ui.apps", "repeat_guard", "persistent", "computer"]
+        agent = _Agent(store=store, plugins=_PluginManager(names))
+        restore_selections(agent)
+        on = [name for name in names if agent.plugins.is_enabled(name)]
+        assert on == ["ui.apps", "persistent", "computer"]
+
     def test_restore_no_plugin_snapshot_keeps_defaults(self):
         agent = _Agent(plugins=_PluginManager(["budget"]))
         restore_selections(agent)

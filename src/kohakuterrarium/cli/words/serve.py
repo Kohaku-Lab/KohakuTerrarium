@@ -71,6 +71,20 @@ WORDS: dict[str, tuple[str, ...]] = {
         "주의: 로그인이 설정되어 있지 않습니다. 이 주소에 닿는 사람은 누구나 이 컴퓨터에서 명령을 실행할 수 있습니다. 인증 안내를 보거나 --host 127.0.0.1을 쓰세요.",
         "ACHTUNG: Es ist keine Anmeldung eingerichtet. Wer diese Adresse erreicht, kann auf diesem Computer Befehle ausführen. Sieh in die Anleitung zur Anmeldung oder nutze --host 127.0.0.1.",
     ),
+    "WARNING: {setting} is not understood and counts as not set. It takes: {values}": (
+        "注意：看不懂 {setting}，當作沒有設定。可以用的值：{values}",
+        "注意：看不懂 {setting}，当作没有设置。可以用的值：{values}",
+        "注意: {setting} は理解できないため、設定されていないものとして扱います。使える値: {values}",
+        "주의: {setting}을(를) 알 수 없어 설정하지 않은 것으로 봅니다. 쓸 수 있는 값: {values}",
+        "ACHTUNG: {setting} ist unverständlich und gilt als nicht gesetzt. Möglich sind: {values}",
+    ),
+    "WARNING: accounts are on, and there is no administrator yet. Open the page on this computer to make one, or run: {command}": (
+        "注意：帳號已開啟，但還沒有管理員。請在這台電腦上打開網頁建立一個，或執行：{command}",
+        "注意：账号已开启，但还没有管理员。请在这台电脑上打开网页创建一个，或运行：{command}",
+        "注意: アカウントは有効ですが、管理者がまだいません。このコンピューターでページを開いて作成するか、次を実行してください: {command}",
+        "주의: 계정이 켜져 있지만 아직 관리자가 없습니다. 이 컴퓨터에서 페이지를 열어 만들거나 다음을 실행하세요: {command}",
+        "ACHTUNG: Konten sind eingeschaltet, aber es gibt noch keinen Administrator. Öffne die Seite auf diesem Computer, um einen anzulegen, oder führe aus: {command}",
+    ),
     "workers join with: {command}": (
         "其他機器用這個加入：{command}",
         "其他机器用这个加入：{command}",

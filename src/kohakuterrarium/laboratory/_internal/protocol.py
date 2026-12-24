@@ -37,6 +37,13 @@ It goes up when a worker comes to need something that older hosts lack.
 MESSAGE_IDS_SINCE = "1.1"
 """From this laboratory version on a worker takes a message sent twice only once."""
 
+_SERVICES_SINCE_1_1 = frozenset(
+    {"terrarium.directory", "terrarium.group", "terrarium.node", "terrarium.team"}
+)
+
+SHARED_PATHS_SINCE = "1.1"
+"""From this laboratory version on a worker sends each branch path of a page once."""
+
 HOST_NODE_ID = "_host"
 """Sentinel NodeId for the host. Both sides know this convention.
 
@@ -70,6 +77,14 @@ def host_can_serve(worker: str, host: str = LAB_PROTOCOL_VERSION) -> bool:
         return _numbers(worker) <= _numbers(host)
     except ValueError:
         return False
+
+
+def may_answer(worker: str, namespace: str) -> bool:
+    """Whether a worker of this laboratory version may answer a request to ``namespace``.
+
+    One older than 1.1 says nothing when it does not have a service.
+    """
+    return namespace not in _SERVICES_SINCE_1_1 or not host_can_serve(worker, "1.0")
 
 
 def _numbers(version: str) -> tuple[int, ...]:
@@ -385,6 +400,7 @@ __all__ = [
     "HelloPayload",
     "LAB_PROTOCOL_VERSION",
     "MESSAGE_IDS_SINCE",
+    "SHARED_PATHS_SINCE",
     "ProtocolError",
     "RejectPayload",
     "WelcomePayload",

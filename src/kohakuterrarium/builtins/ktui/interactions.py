@@ -6,7 +6,8 @@ announced by a notice above the input, which keeps the keys and the draft. F2 (o
 as a dialog at the input; esc or "Later" closes that again with the agent still waiting. alt+j
 announces the next one. When an item goes away the keys return to the input and the next one
 is only announced. Answers go back to the waiting router as a ``UIReply``; a supersede or the
-event's own timeout removes the item.
+event's own timeout removes the item. A text typed for a question is there again when it is
+opened again, and is shown in the conversation when the question goes without it.
 """
 
 import asyncio
@@ -15,6 +16,7 @@ import time
 import uuid
 from typing import TYPE_CHECKING, Any
 
+from kohakutui import Event
 from kohakutui.ui import Cell, Node, Text
 
 from kohakuterrarium.builtins.ktui.pending import LATER, SHOW_ALL, Pending, clip_rows
@@ -139,12 +141,23 @@ class Interactions:
             return
         self._drop(pending)
         pending.view.render("notice", f"{pending.title} · {say(reason)}", "muted", None)
+        self._show_unsent(pending)
 
     def left(self, view: "CreatureView") -> None:
         """Lets go what a creature asked that is no longer in the session."""
         for pending in [p for p in self.items if p.view is view]:
             if not isinstance(pending.router, LocalRouter):
                 self._drop(pending)
+                self._show_unsent(pending, self.shell.focused.view)
+
+    def _show_unsent(
+        self, pending: Pending, view: "CreatureView | None" = None
+    ) -> None:
+        """Writes what was typed for a question that went without it, to be copied."""
+        text, pending.typed = pending.typed or "", None
+        if text.strip():
+            said = say("not sent: {text}", text=text)
+            (view or pending.view).render("notice", said, "warning", None)
 
     def _drop(self, pending: Pending) -> None:
         if pending not in self.items:
@@ -296,9 +309,18 @@ class Interactions:
 
     async def _ask(self, pending: Pending) -> None:
         answer: Any = SHOW_ALL
+
+        def typed(event: Event) -> None:
+            if "draft" in (event.value or {}):
+                pending.typed = str(event.value["draft"])
+
+        def opened(node: Node) -> None:
+            self.app.on("change", node)(typed)
+
         try:
             while answer == SHOW_ALL:
-                answer = await self.shell.dialog(pending.dialog(self._clipped))
+                spec = pending.dialog(self._clipped)
+                answer = await self.shell.dialog(spec, on_open=opened)
                 if answer == SHOW_ALL:
                     if self.shell.mode == "fullscreen":
                         # read there, answered from there
@@ -307,12 +329,15 @@ class Interactions:
                     else:
                         self._show_all(pending)
         finally:
+            self.app.off(typed)
             if self._open is not None and self._open[1] is asyncio.current_task():
                 self._open = None
         if pending not in self.items:
             return
         if away_at(pending) and answer not in (None, LATER):
             self.app.notify(self._hint(pending, False), "warning")
+            if pending.event.type == "ask_text":
+                pending.typed = str(answer)
             answer = LATER
         if answer is None or answer == LATER:
             self.redraw()
@@ -320,7 +345,8 @@ class Interactions:
 
         match pending.event.type:
             case "ask_text":
-                self._reply(pending, "submit", {"text": str(answer)})
+                pending.typed = str(answer)
+                self._reply(pending, "submit", {"text": pending.typed})
             case "selection":
                 # like the web and kt-cli: a list for multi-select, one id otherwise
                 selected = (
@@ -366,7 +392,9 @@ class Interactions:
                     ),
                     "warning",
                 )
+                self._show_unsent(pending)
         except Exception as exc:
             logger.warning(
                 "ktui reply failed", event_id=pending.id, error=str(exc), exc_info=True
             )
+            self._show_unsent(pending)

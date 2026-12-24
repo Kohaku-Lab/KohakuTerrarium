@@ -33,7 +33,7 @@ export default {
     "audit.devices.unused.meaning":
       "They can still get in. The date is the last use; remove a device you no longer have.",
     "audit.accounts.full.title": ({ count }) =>
-      `${count} account${count === 1 ? "" : "s"} besides the administrators may do everything here`,
+      `${count} account${Number(count) === 1 ? "" : "s"} besides the administrators may do everything here`,
     "audit.accounts.full.meaning":
       "They can run commands and in effect read everything on this computer. A limited account gets only the folders you name.",
     "audit.level.note": "Only for your information",
@@ -48,6 +48,9 @@ export default {
     "audit.reach.token_local.title": "This computer is not asked for the server token",
     "audit.reach.token_local.meaning":
       "Requests from this computer are answered without it, also those of a website open in a browser here. Other computers need the token.",
+    "audit.settings.unread.title": "Settings with a value that KohakuTerrarium does not know",
+    "audit.settings.unread.meaning":
+      "They count as not set. Behind each is what it takes: correct it where KohakuTerrarium is started, or in config.toml, and start it again.",
     "audit.accounts.open_registration.title": "Anyone who can open the page can make an account",
     "audit.accounts.open_registration.meaning":
       "Registration is open. With an invitation link you decide who joins.",
@@ -118,11 +121,14 @@ export default {
     "audit.reach.token_local.title": "這台電腦不用伺服器權杖",
     "audit.reach.token_local.meaning":
       "從這台電腦發出的請求不用權杖就會得到回應，在這裡的瀏覽器裡開著的網站也一樣。別的電腦需要權杖。",
+    "audit.settings.unread.title": "有設定的值 KohakuTerrarium 看不懂",
+    "audit.settings.unread.meaning":
+      "這些設定當作沒有設。後面是可以用的值：到啟動 KohakuTerrarium 的地方或 config.toml 改好，再重新啟動。",
     "audit.accounts.open_registration.title": "能打開頁面的人都能自己註冊帳號",
     "audit.accounts.open_registration.meaning": "註冊是開放的。改用邀請連結，就由你決定誰能加入。",
     "audit.lab.unencrypted.title": "沒有加密就連上的機器",
     "audit.lab.unencrypted.meaning":
-      "中間網路上的其他人讀得到傳輸的內容：laboratory 的 token、對話和模型登入資訊。在 VPN 裡則沒有影響。",
+      "中間網路上的其他人讀得到傳輸的內容：實驗室的 token、對話和模型登入資訊。在 VPN 裡則沒有影響。",
     "audit.approvals.off.title": "新的工作階段裡，生物要改東西時不會先問",
     "audit.approvals.off.meaning": "它們會直接改檔案、執行指令，不會先問你。",
     "audit.creatures.free.title": "這些正在跑的生物不問就改東西",
@@ -187,11 +193,14 @@ export default {
     "audit.reach.token_local.title": "这台电脑不用服务器令牌",
     "audit.reach.token_local.meaning":
       "从这台电脑发出的请求不用令牌就会得到回应，在这里的浏览器里开着的网站也一样。别的电脑需要令牌。",
+    "audit.settings.unread.title": "有设置的值 KohakuTerrarium 看不懂",
+    "audit.settings.unread.meaning":
+      "这些设置当作没有设。后面是可以用的值：到启动 KohakuTerrarium 的地方或 config.toml 改好，再重新启动。",
     "audit.accounts.open_registration.title": "能打开页面的人都能自己注册账号",
     "audit.accounts.open_registration.meaning": "注册是开放的。改用邀请链接，就由你决定谁能加入。",
     "audit.lab.unencrypted.title": "没有加密就连上的机器",
     "audit.lab.unencrypted.meaning":
-      "中间网络上的其他人能读到传输的内容：laboratory 的 token、对话和模型登录信息。在 VPN 里则没有影响。",
+      "中间网络上的其他人能读到传输的内容：实验室的 token、对话和模型登录信息。在 VPN 里则没有影响。",
     "audit.approvals.off.title": "新的会话里，生物要改动时不会先问",
     "audit.approvals.off.meaning": "它们会直接修改文件、执行命令，不会先问你。",
     "audit.creatures.free.title": "这些正在运行的生物不问就改动",
@@ -262,12 +271,15 @@ export default {
     "audit.reach.token_local.title": "このコンピューターではサーバートークンを求めません",
     "audit.reach.token_local.meaning":
       "このコンピューターからのリクエストには、ここのブラウザで開いているサイトのものも含めて、トークンなしで応答します。ほかのコンピューターにはトークンが必要です。",
+    "audit.settings.unread.title": "KohakuTerrarium が理解できない値の設定があります",
+    "audit.settings.unread.meaning":
+      "設定されていないものとして扱います。後ろにあるのが使える値です。KohakuTerrarium を起動する場所か config.toml で直して、もう一度起動してください。",
     "audit.accounts.open_registration.title": "ページを開ける人は誰でもアカウントを作れます",
     "audit.accounts.open_registration.meaning":
       "登録が開放されています。招待リンクを使えば、誰が参加するかを決められます。",
     "audit.lab.unencrypted.title": "暗号化なしで接続しているマシン",
     "audit.lab.unencrypted.meaning":
-      "途中のネットワークにいる人が、laboratory のトークン、会話、モデルのログイン情報など、送られる内容を読めます。VPN の中であれば問題ありません。",
+      "途中のネットワークにいる人が、ラボのトークン、会話、モデルのログイン情報など、送られる内容を読めます。VPN の中であれば問題ありません。",
     "audit.approvals.off.title": "新しいセッションでは、クリーチャーが変更の前に確認しません",
     "audit.approvals.off.meaning": "確認なしでファイルを変更し、コマンドを実行します。",
     "audit.creatures.free.title": "実行中のクリーチャーのうち、確認せずに変更するもの",
@@ -337,13 +349,16 @@ export default {
     "audit.reach.token_local.title": "이 컴퓨터에는 서버 토큰을 요구하지 않습니다",
     "audit.reach.token_local.meaning":
       "이 컴퓨터에서 온 요청에는 토큰 없이 응답하며, 여기 브라우저에 열린 웹사이트의 요청도 마찬가지입니다. 다른 컴퓨터에는 토큰이 필요합니다.",
+    "audit.settings.unread.title": "KohakuTerrarium이 알 수 없는 값의 설정이 있습니다",
+    "audit.settings.unread.meaning":
+      "설정하지 않은 것으로 봅니다. 뒤에 있는 것이 쓸 수 있는 값입니다. KohakuTerrarium을 시작하는 곳이나 config.toml에서 고친 뒤 다시 시작하세요.",
     "audit.accounts.open_registration.title":
       "페이지를 열 수 있는 사람은 누구나 계정을 만들 수 있습니다",
     "audit.accounts.open_registration.meaning":
       "가입이 열려 있습니다. 초대 링크를 쓰면 누가 들어올지 직접 정할 수 있습니다.",
     "audit.lab.unencrypted.title": "암호화 없이 연결된 기기",
     "audit.lab.unencrypted.meaning":
-      "중간 네트워크에 있는 다른 사람이 laboratory 토큰, 대화, 모델 로그인 정보 등 전송되는 내용을 읽을 수 있습니다. VPN 안에서는 문제가 되지 않습니다.",
+      "중간 네트워크에 있는 다른 사람이 랩 토큰, 대화, 모델 로그인 정보 등 전송되는 내용을 읽을 수 있습니다. VPN 안에서는 문제가 되지 않습니다.",
     "audit.approvals.off.title": "새 세션에서 크리처가 바꾸기 전에 묻지 않습니다",
     "audit.approvals.off.meaning": "묻지 않고 파일을 바꾸고 명령을 실행합니다.",
     "audit.creatures.free.title": "묻지 않고 바꾸는 실행 중인 크리처",
@@ -399,7 +414,7 @@ export default {
     "audit.devices.unused.meaning":
       "Sie kommen weiterhin herein. Das Datum ist die letzte Nutzung; entferne Geräte, die du nicht mehr hast.",
     "audit.accounts.full.title": ({ count }) =>
-      `${count === 1 ? "1 Konto außer den Administratoren darf" : `${count} Konten außer den Administratoren dürfen`} hier alles`,
+      `${Number(count) === 1 ? "1 Konto außer den Administratoren darf" : `${count} Konten außer den Administratoren dürfen`} hier alles`,
     "audit.accounts.full.meaning":
       "Sie können Befehle ausführen und praktisch alles auf diesem Computer lesen. Ein eingeschränktes Konto bekommt nur die Ordner, die du nennst.",
     "audit.level.note": "Nur zur Information",
@@ -414,12 +429,15 @@ export default {
     "audit.reach.token_local.title": "Dieser Computer wird nicht nach dem Server-Token gefragt",
     "audit.reach.token_local.meaning":
       "Anfragen von diesem Computer werden ohne Token beantwortet, auch die einer Website, die hier in einem Browser offen ist. Andere Computer brauchen das Token.",
+    "audit.settings.unread.title": "Einstellungen mit einem Wert, den KohakuTerrarium nicht kennt",
+    "audit.settings.unread.meaning":
+      "Sie gelten als nicht gesetzt. Dahinter steht, was möglich ist: Berichtige sie dort, wo KohakuTerrarium gestartet wird, oder in config.toml, und starte es neu.",
     "audit.accounts.open_registration.title": "Wer die Seite öffnen kann, kann ein Konto anlegen",
     "audit.accounts.open_registration.meaning":
       "Die Registrierung ist offen. Mit einem Einladungslink entscheidest du, wer dazukommt.",
     "audit.lab.unencrypted.title": "Ohne Verschlüsselung verbundene Maschinen",
     "audit.lab.unencrypted.meaning":
-      "Andere im Netz dazwischen können mitlesen, was gesendet wird: das Token des Laboratory, Unterhaltungen und Modell-Anmeldungen. In einem VPN spielt das keine Rolle.",
+      "Andere im Netz dazwischen können mitlesen, was gesendet wird: das Token des Labors, Gespräche und Modell-Anmeldungen. In einem VPN spielt das keine Rolle.",
     "audit.approvals.off.title": "Neue Sitzungen fragen nicht, bevor Kreaturen etwas ändern",
     "audit.approvals.off.meaning":
       "Dateien werden geändert und Befehle ausgeführt, ohne dich zu fragen.",

@@ -361,11 +361,11 @@ export default {
       "KT hat noch kein Modell. Ohne eines kann es nach dem Aufwachen nichts tun.",
     "gems.setup.connect": "Modell verbinden",
     "gems.setup.standardModel": "Das Standardmodell ({name})",
-    "gems.setup.length": "Länge seiner Unterhaltung",
+    "gems.setup.length": "Länge seines Gesprächs",
     "gems.setup.lengthTokens": "Bis zu {n}K Token",
     "gems.setup.lengthWhole": "So lang, wie das Modell sie fasst",
     "gems.setup.lengthHint":
-      "Bei jedem Aufwachen liest es die ganze Unterhaltung neu, eine kürzere kostet also weniger. Ältere Teile werden zusammengefasst; Gedächtnis und Liste bleiben.",
+      "Bei jedem Aufwachen liest es das ganze Gespräch neu, ein kürzeres kostet also weniger. Ältere Teile werden zusammengefasst; Gedächtnis und Liste bleiben.",
     "gems.setup.purpose": "Wofür es da ist",
     "gems.setup.purposeStart":
       "Kümmere dich um dieses KT. Finde, was besser sein könnte, und tu es.",

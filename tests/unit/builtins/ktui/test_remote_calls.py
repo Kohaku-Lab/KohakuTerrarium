@@ -3,12 +3,14 @@
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
 
+import httpx
 import pytest
 
 from kohakuterrarium.builtins.ktui.channels import ChannelView
 from kohakuterrarium.builtins.ktui.pages.graph.growth import Growth, growth
 from kohakuterrarium.builtins.cli_rich.dialogs.drive.format import project_view
 from kohakuterrarium.builtins.ktui.pages.work.goals import _history
+from kohakuterrarium.builtins.ktui.remote import RemoteSession
 from kohakuterrarium.builtins.ktui.remote_drives import RemoteDrives, view_of
 from kohakuterrarium.builtins.ktui.remote_errors import RemoteError
 from kohakuterrarium.builtins.ktui.remote_parts import RemoteChannel
@@ -17,7 +19,10 @@ from kohakuterrarium.builtins.ktui.remote_proxies import (
     RemoteCreature,
     RemoteEngine,
 )
+from kohakuterrarium.modules.output.event import UIReply
 from kohakuterrarium.terrarium.drive.requests import DrivePatch
+from kohakuterrarium.terrarium.service.node import unanswered
+from kohakuterrarium.utils.language import prefer
 
 
 class _Session:
@@ -197,3 +202,51 @@ async def test_a_channel_message_names_the_machines_that_do_not_have_it():
     assert level == "warning"
     await ChannelView.send(view, "again")
     assert notify.call_count == 1
+
+
+@pytest.mark.parametrize(
+    ("code", "machine", "german"),
+    [
+        (unanswered.ADD_CUT, "box", "Die Verbindung zu box brach ab"),
+        (unanswered.ADD_SLOW, "box", "box braucht lange, um diese Kreatur"),
+        (unanswered.ADD_CUT, "_host", "Der Prozess, in dem die Kreaturen laufen, end"),
+        (unanswered.SLOW, "_host", "Der Prozess, in dem die Kreaturen laufen, brau"),
+        (unanswered.STARTING, "_host", "Der Prozess, in dem die Kreaturen laufen, st"),
+    ],
+)
+async def test_a_call_nobody_answered_is_told_in_the_users_words(code, machine, german):
+    told = unanswered.not_answered(code, machine)
+    answer = httpx.Response(502, json=told.payload())
+    session = RemoteSession("http://server", "s1", token="")
+    await session.http.aclose()
+    session.http = httpx.AsyncClient(
+        base_url="http://server", transport=httpx.MockTransport(lambda _: answer)
+    )
+    async with session.http:
+        with pytest.raises(RemoteError) as said:
+            await session.engine.add_creature("@kt-biome/creatures/general")
+        assert str(said.value) == str(told)
+        prefer("de")
+        try:
+            with pytest.raises(RemoteError, match=f"^{german}"):
+                await session.engine.add_creature("@kt-biome/creatures/general")
+        finally:
+            prefer(None)
+
+
+async def test_a_typed_answer_that_did_not_arrive_is_shown_again():
+    session = RemoteSession("http://server", "s1", token="")
+    noted = []
+    session.on_state = lambda level, text: noted.append(text)
+    scout = RemoteCreature(session, {"creature_id": "c1", "name": "scout"})
+    session.creatures = {"c1": scout}
+    router = scout.agent.output_router
+    for event_id, status in (("e1", "accepted"), ("e2", "unknown")):
+        values = {"text": f"typed for {event_id}"}
+        router.submit_reply_with_status(UIReply(event_id, "submit", values))
+        await session.dispatch(
+            {"type": "ui_reply_ack", "event_id": event_id, "status": status}
+            | {"source": "scout"}
+        )
+    await session.http.aclose()
+    assert noted == ["your answer did not arrive: typed for e2"]

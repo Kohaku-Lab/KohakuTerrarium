@@ -26,6 +26,7 @@ from kohakuterrarium.builtins.ktui.words import (
 )
 from kohakuterrarium.laboratory.node.apart import words as node_words
 from kohakuterrarium.studio.gems.talk import kinds
+from kohakuterrarium.terrarium.service.node import words as unanswered_words
 from kohakuterrarium.utils.language import system_language
 from kohakuterrarium.utils.template import values_of
 
@@ -46,7 +47,10 @@ TABLES = (
     files,
     kinds,
     node_words,
+    unanswered_words,
 )
+# what the server says by itself
+OF_THE_SERVER = (*node_words.WORDS, *unanswered_words.WORDS)
 WORDS: dict[str, tuple[str, ...]] = {
     english: translated
     for table in TABLES
@@ -68,7 +72,7 @@ def say(sentence: str, /, **values: Any) -> str:
 
 def said_by_server(detail: str) -> str:
     """Why the server refused, in the language of the user where that is known."""
-    for known in node_words.WORDS:
+    for known in OF_THE_SERVER:
         if (values := values_of(known, detail)) is not None:
             return say(known, **values)
     return detail

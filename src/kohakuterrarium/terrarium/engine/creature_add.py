@@ -192,7 +192,9 @@ async def add_creature(
             await minted.discard()
         if engine._creatures.get(creature.creature_id) is not creature:
             raise
-        cleanup = asyncio.create_task(engine.remove_creature(creature.creature_id))
+        cleanup = asyncio.create_task(
+            engine.remove_creature(creature.creature_id, split=False)
+        )
         try:
             await asyncio.shield(cleanup)
         except asyncio.CancelledError:

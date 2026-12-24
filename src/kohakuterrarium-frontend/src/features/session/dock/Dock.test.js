@@ -99,6 +99,15 @@ describe("Dock pill", () => {
 })
 
 describe("Dock more menu", () => {
+  it("is no higher than the room above the dock", async () => {
+    vi.spyOn(HTMLElement.prototype, "offsetTop", "get").mockReturnValue(160)
+    const { wrapper } = mountDock()
+    await wrapper.find("[data-test='v2-dock-more']").trigger("click")
+    const menu = wrapper.find("[data-test='v2-dock-more-menu']").element
+    expect(parseInt(menu.style.maxHeight)).toBeLessThanOrEqual(160)
+    vi.restoreAllMocks()
+  })
+
   it("floats over the widget above it instead of taking layout space", async () => {
     const { wrapper, ctx } = mountDock()
     ctx().openWidget("usage")

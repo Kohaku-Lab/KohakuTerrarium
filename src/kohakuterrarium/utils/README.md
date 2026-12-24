@@ -15,6 +15,7 @@ for timeouts, retries, concurrency limiting, and thread offloading.
 | `kt_logger.py`   | `KTLogger`: `Logger` subclass whose level methods take structured fields as keyword arguments                                     |
 | `async_utils.py` | `run_with_timeout`, `gather_with_concurrency`, `retry_async`, `collect_async_iterator`, `first_result`, `AsyncQueue`, `to_thread`, `start_in_daemon_thread` |
 | `stdin_line.py` | `next_line`: one line of stdin; a read that nobody waits for any more never holds the process, and its line goes to the next caller |
+| `switches.py` | `Switch`, `unread`: every environment variable of KT that takes a word, a yes or no or a number, how it is read, and which values nobody knows |
 | `clock.py` | `Clock`: waits for a time of day, and notices a computer that slept or a clock that was changed; its double is `testing/clock.py` |
 | `language.py` | `LANGUAGES`, `closest`, `system_language`: which of the web page's languages a person reads; `prefer` sets another one for the whole process |
 | `media_types.py` | `media_type`: the media type of a file by its name, the same on every machine; the only module that uses `mimetypes` |
@@ -25,7 +26,7 @@ for timeouts, retries, concurrency limiting, and thread offloading.
 | `file/hold.py` | `FileHold`: keeps an open SQLite file with a write-ahead log locked for its readers, whatever else this process closes (Linux only) |
 | `file/private.py` | `write_private_text`, `restrict_to_owner`, `ensure_private_file`: secret files only their owner can read (POSIX) |
 | `process_identity.py` | Whether a recorded process id still names the process it was recorded for (`identity`, `match`): ids are reused |
-| `process_job.py` | `join_own_job` (Windows): what this process starts, and what that leaves behind, ends with it |
+| `process_job.py` | Windows. `join_own_job`: what this process starts, and what that leaves behind, ends with it. `resume_in_job`: a command in a job of its own, which ends all of it; a program that asks to leave its job (`CREATE_BREAKAWAY_FROM_JOB`) may, and is still ended, but behind Git's shell it is refused when KT computes without a pause in the moment it asks |
 | `file/guard.py`, `file/lock.py`, `file/path.py` | Read-before-write guard, file locks, filesystem path coercion |
 
 ## Dependencies

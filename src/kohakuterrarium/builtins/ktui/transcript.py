@@ -42,12 +42,30 @@ class Transcript(Node):
 
     def add_mark(self, spec: Component, turns: int, index: int | None = None) -> Node:
         """A cell standing for ``turns`` turns that are not in the document."""
-        node = super().add(spec, index=index)
-        if index is None:
-            self._record(node, turns)
-        else:
-            self._pending.insert(0, (node, turns))
+        if index is not None:
+            return self.insert(spec, index, turns)
+        node = super().add(spec)
+        self._record(node, turns)
         return node
+
+    def insert(self, spec: Component, index: int, turns: int = 0) -> Node:
+        """A cell at a place that scrollback lacks; it counts as ``turns`` turns."""
+        node = super().add(spec, index=index)
+        self._pending.insert(index - self._printed, (node, turns))
+        return node
+
+    def place_of(self, node_id: int) -> int | None:
+        """Where a cell stands; None when scrollback has a part of the document."""
+        if self.printing or self._printed:
+            return None
+        ids = [node.id for node, _ in self._pending]
+        return ids.index(node_id) if node_id in ids else None
+
+    def count_turns(self, turns: Collection[int]) -> None:
+        """Have each of the cells ``turns`` count as one turn."""
+        self._pending = [
+            (node, 1 if node.id in turns else count) for node, count in self._pending
+        ]
 
     def discard(self, node: Node) -> None:
         """Takes a cell that is not finished out again."""

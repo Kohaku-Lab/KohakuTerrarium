@@ -60,3 +60,12 @@ it.each([
   expect(before).toEqual({ offered, to, waits })
   expect(made).toEqual(result)
 })
+
+it("a finger between two nodes takes the port it is closest to, whichever area it touched", () => {
+  const { state, onPress } = canvas()
+  const lower = portPoint(BOXES.get("near"), { kind: "creature", port: "take" }, "down")
+  const finger = { x: lower.x + 6, y: lower.y - 20 }
+  onPress(at("pointerdown", finger), "here", "give")
+  window.dispatchEvent(at("pointerup", finger))
+  expect([state.from.node.id, state.from.port]).toEqual(["near", "take"])
+})

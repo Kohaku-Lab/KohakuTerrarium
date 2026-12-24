@@ -3,10 +3,30 @@
 import asyncio
 import contextlib
 import os
+import re
 import signal
 import subprocess
 import sys
+from collections.abc import Awaitable, Callable, Coroutine
 from typing import Any
+from weakref import WeakKeyDictionary
+
+from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.process_job import (
+    CREATE_SUSPENDED,
+    ProcessJob,
+    resume_in_job,
+)
+
+logger = get_logger(__name__)
+
+# The job of each command started here (Windows), until the command is forgotten.
+_jobs: WeakKeyDictionary[Any, ProcessJob] = WeakKeyDictionary()
+
+_NO_INPUT = (
+    "[Commands have no input: a program that waits for some gets the end of it at "
+    "once. Put the answer into the command.]"
+)
 
 
 def windows_process_kwargs() -> dict[str, Any]:
@@ -14,7 +34,7 @@ def windows_process_kwargs() -> dict[str, Any]:
 
     ``CREATE_NO_WINDOW`` detaches the child from the parent console, so console
     control events no longer reach it; callers must terminate children
-    explicitly (``terminate_process_tree`` uses ``taskkill``).
+    explicitly (``terminate_process_tree``).
     """
     if sys.platform != "win32":
         return {}
@@ -28,6 +48,92 @@ def windows_process_kwargs() -> dict[str, Any]:
             subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.CREATE_NO_WINDOW
         ),
     }
+
+
+async def start_process_tree(*argv: str, **options: Any) -> asyncio.subprocess.Process:
+    """Start a program whose whole tree ``terminate_process_tree`` can end.
+
+    It gets a job of its own on Windows and a session of its own elsewhere, and
+    without ``stdin`` an empty input, never the one of KT itself. What it leaves
+    running when it ends by itself goes on. Cancelled meanwhile, it ends too.
+    """
+    if options.get("stdin") is None:
+        options["stdin"] = subprocess.DEVNULL
+    if sys.platform == "win32":
+        options |= windows_process_kwargs()
+        starting = _in_job(asyncio.create_subprocess_exec, argv, options)
+    else:
+        options["start_new_session"] = True
+        starting = asyncio.create_subprocess_exec(*argv, **options)
+    return await finish_start(starting, terminate_process_tree)
+
+
+async def start_shell_in_job(
+    line: str, options: dict[str, Any]
+) -> asyncio.subprocess.Process:
+    """Windows: start a shell line in KT's own console, and in a job of its own."""
+    return await _in_job(asyncio.create_subprocess_shell, (line,), options)
+
+
+async def finish_start(
+    starting: Coroutine[Any, Any, asyncio.subprocess.Process],
+    end: Callable[[asyncio.subprocess.Process], Awaitable[None]],
+) -> asyncio.subprocess.Process:
+    """The process that is starting; cancelled meanwhile, it is ended first."""
+    task = asyncio.ensure_future(starting)
+    try:
+        return await asyncio.shield(task)
+    except asyncio.CancelledError:
+        with contextlib.suppress(OSError):
+            await end(await task)
+        raise
+
+
+def with_input_note(command: str, output: str, exit_code: int) -> str:
+    """The output, with a word on the missing input where that may explain it.
+
+    That is output which ends in a question, and none at all from a command that
+    failed or that is a program without arguments (``python``, ``cat``). A command
+    with an input of its own (``|``, ``<``) gets none.
+    """
+    if "|" in command or "<" in command:
+        return output
+    if output.strip():
+        asked = re.search(r"[?:>)\]] \s*\Z", output)
+        return f"{output}\n{_NO_INPUT}" if asked else output
+    last = re.split(r"&&|[;\n]", command.strip())[-1].split()
+    return _NO_INPUT if exit_code or len(last) == 1 else output
+
+
+async def _in_job(
+    create: Callable[..., Awaitable[asyncio.subprocess.Process]],
+    argv: tuple[str, ...],
+    options: dict[str, Any],
+) -> asyncio.subprocess.Process:
+    options["creationflags"] = options.get("creationflags", 0) | CREATE_SUSPENDED
+    # Python takes NUL for a terminal, and its newer prompt never sees the end.
+    options["env"] = {"PYTHON_BASIC_REPL": "1", **(options.get("env") or os.environ)}
+    process = await create(*argv, **options)
+    try:
+        job = resume_in_job(process.pid)
+    except OSError:
+        process.kill()
+        await process.wait()
+        raise
+    if job is None:
+        logger.warning("Windows gave the command no job", pid=process.pid)
+    else:
+        _jobs[process] = job
+    return process
+
+
+async def _end_job(process: asyncio.subprocess.Process, job: ProcessJob) -> None:
+    """End everything the command started, and return when it is gone."""
+    job.terminate()
+    deadline = asyncio.get_running_loop().time() + 5
+    await asyncio.wait_for(process.wait(), timeout=5)
+    while job.running() and asyncio.get_running_loop().time() < deadline:
+        await asyncio.sleep(0.02)
 
 
 async def _wait_for_process_group_exit(pgid: int, deadline: float) -> bool:
@@ -49,6 +155,9 @@ async def _wait_for_process_group_exit(pgid: int, deadline: float) -> bool:
 async def terminate_process_tree(process: asyncio.subprocess.Process) -> None:
     """Terminate a process tree, escalating after bounded graceful waits."""
     try:
+        if (job := _jobs.pop(process, None)) is not None:
+            await _end_job(process, job)
+            return
         if process.returncode is not None and sys.platform == "win32":
             return
         group_deadline: float | None = None

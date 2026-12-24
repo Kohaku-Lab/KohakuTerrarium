@@ -203,7 +203,7 @@ async def topology_change(
         yield
         return
     async with engine._topology_lock:
-        prepared = PreparedCopies()
+        prepared, done = PreparedCopies(), False
         delta = plan_change(engine, graph_ids, change)
         try:
             if delta is not None:
@@ -215,6 +215,7 @@ async def topology_change(
                     engine._topology.reserved_graph_ids = delta.new_graph_ids[1:]
             engine._prepared_copies = prepared
             yield
+            done = True
         finally:
             engine._prepared_copies = None
             engine._merging_graphs = ()
@@ -222,6 +223,8 @@ async def topology_change(
             engine._retired_stores.extend(prepared.retired)
             if prepared.fresh:
                 await finish_owned(asyncio.to_thread(prepared.discard_unclaimed))
+            if not done:
+                await drain_retired(engine)
 
 
 async def close_retired(engine: "Terrarium") -> None:

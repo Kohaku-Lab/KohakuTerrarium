@@ -2,6 +2,8 @@
 
 Runs once per app start as a background task, so startup never waits on it. Each
 live-session row maps to the node that hosted it: the only one, or that of an account.
+Where every caller needs an account, the sessions from before there were accounts are
+those of the first administrator, and wait until there is one.
 A node process brings its sessions back itself; here it is only asked how that went.
 """
 
@@ -12,21 +14,33 @@ from functools import partial
 from pathlib import Path
 from typing import Any
 
-from kohakuterrarium.api.deps import _session_dir, get_service_legacy, has_accounts
+import kohakuterrarium.session.run_state as run_state
+from kohakuterrarium.api.deps import (
+    _session_dir,
+    get_service_legacy,
+    has_accounts,
+    needs_login,
+)
 from kohakuterrarium.terrarium.multi_node.record import record_of
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.api.auth.config import AuthConfig
-from kohakuterrarium.api.auth.scopes import user_id_for_session_dir
+from kohakuterrarium.api.auth.first_admin import first_admin
+from kohakuterrarium.api.auth.scopes import _user_session_dir, user_id_for_session_dir
 from kohakuterrarium.api.auth.db import connection
 from kohakuterrarium.api.auth.host_paths import user_paths
 from kohakuterrarium.api.auth.models import User
 from kohakuterrarium.api.auth.users import get_user_by_id
+from kohakuterrarium.api.restore_setting import auto_resume_enabled
 from kohakuterrarium.api.routes.persistence.resume.absent import bring_back
 from kohakuterrarium.laboratory.node.settings import runs_separate
 from kohakuterrarium.studio.node.sessions.here import ask_here
 from kohakuterrarium.studio.persistence.saved_folders import saved_folders
 from kohakuterrarium.studio.sessions.live import live_sessions, path_key
-from kohakuterrarium.studio.sessions.live.restore import restore_live_sessions
+from kohakuterrarium.studio.sessions.live.restore import (
+    drop_merged,
+    hosted_by_another_server,
+    restore_live_sessions,
+)
 
 logger = get_logger(__name__)
 
@@ -43,12 +57,56 @@ def service_resolver(app: Any):
             matched, user_id = user_id_for_session_dir(session_dir)
             if not matched:
                 return None
+            if user_id is None and needs_login(app.state):
+                first = first_admin()
+                if first is None:
+                    return None
+                user_id = first.id
             return app.state.scopes.get_or_create(user_id).service
         if path_key(session_dir) == shared:
             return get_service_legacy()
         return None
 
     return resolve
+
+
+def _folder_with(path: str | Path) -> Path:
+    """The session folder of a file, also of one in its copies of other machines."""
+    folder = Path(path).parent
+    return folder.parent if folder.name == "mirror" else folder
+
+
+def _new_home(app: Any) -> Callable[[dict], Path | None]:
+    """The session folder a row of the shared folder changes to; None keeps its own."""
+    shared = Path(_session_dir())
+
+    def is_shared(folder: str | Path) -> bool:
+        return path_key(folder) == path_key(shared)
+
+    if not has_accounts(app.state):
+        return lambda row: shared if is_shared(_folder_with(row["path"])) else None
+    first = first_admin() if needs_login(app.state) else None
+    if first is None:
+        return lambda row: None
+    own = _user_session_dir(first.id)
+    return lambda row: own if is_shared(row.get("session_dir") or "") else None
+
+
+def settle_rows(app: Any) -> list[str]:
+    """Note which node has the sessions of the shared folder now (requires blocking).
+
+    Only the list of what runs changes, no session file. Returns the files whose
+    sessions have another node than before.
+    """
+    home_of, moved = _new_home(app), []
+    for row in live_sessions().rows():
+        if run_state.is_this_boot(row.get("boot_id")) or hosted_by_another_server(row):
+            continue
+        home = home_of(row)
+        if home and path_key(home) != path_key(row.get("session_dir") or "."):
+            live_sessions().update(row["path"], session_dir=str(home))
+            moved.append(row["path"])
+    return moved
 
 
 @contextmanager
@@ -107,10 +165,9 @@ async def _rejoin_teams(resolve: Callable[[str], Any], restored: list[dict]) -> 
     """Bring back the members on other machines of the sessions that came back."""
     for outcome in restored:
         path = Path(outcome["path"])
-        session_dir = path.parent
-        if session_dir.name == "mirror":
-            session_dir = session_dir.parent
-        service = await asyncio.to_thread(resolve, str(session_dir))
+        row = live_sessions().get(path) or {}
+        session_dir = row.get("session_dir") or str(_folder_with(path))
+        service = await asyncio.to_thread(resolve, session_dir)
         if service is not None:
             await bring_back(service, path)
 
@@ -143,5 +200,56 @@ async def restore_on_boot(app: Any) -> list[dict]:
     if outcomes:
         logger.info(
             "Boot session restore done", restored=len(restored), failed=len(failed)
+        )
+    return outcomes
+
+
+async def take_over(app: Any) -> None:
+    """Bring back what waited for the first administrator, once there is one."""
+    moved = await asyncio.to_thread(settle_rows, app)
+    if not moved or not auto_resume_enabled():
+        return
+    before = getattr(app.state, "restore_task", None)
+    app.state.restore_task = asyncio.create_task(_bring_over(app, moved, before))
+    await app.state.restore_task
+
+
+async def _bring_over(app: Any, moved: list[str], before: asyncio.Task | None) -> None:
+    """Restore the sessions of the files ``moved`` once the restore ``before`` ended."""
+    if before is not None:
+        await asyncio.wait([before])
+    rows = [row for path in moved if (row := live_sessions().get(path)) is not None]
+    with _gathering(app) as resolve:
+        if runs_separate():
+            outcomes = await _brought_later(resolve, rows)
+        else:
+            outcomes = await restore_live_sessions(
+                resolve, partial(folder_refusal, app), rows=rows
+            )
+        known = {path_key(outcome["path"]) for outcome in outcomes}
+        others = [
+            outcome
+            for outcome in app.state.restore_outcomes
+            if path_key(outcome["path"]) not in known
+        ]
+        app.state.restore_outcomes = [*others, *outcomes]
+        restored = [o for o in outcomes if o.get("status") == "restored"]
+        await _rejoin_teams(resolve, restored)
+    logger.info("The first administrator has the sessions", restored=len(restored))
+
+
+async def _brought_later(resolve: Callable[[str], Any], rows: list[dict]) -> list[dict]:
+    """Have a node process that may run already bring back these rows."""
+    rows, outcomes = await asyncio.to_thread(drop_merged, rows)
+    for row in rows:
+        service = await asyncio.to_thread(resolve, row["session_dir"])
+        # What it brought back when it started is not brought back twice.
+        found = {
+            path_key(outcome["path"]): outcome
+            for outcome in await ask_here(service, "sessions.brought_back")
+        }
+        outcomes.append(
+            found.get(path_key(row["path"]))
+            or await ask_here(service, "sessions.bring_one_back", path=row["path"])
         )
     return outcomes

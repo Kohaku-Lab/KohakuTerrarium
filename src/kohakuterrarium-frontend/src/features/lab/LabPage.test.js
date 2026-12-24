@@ -491,6 +491,23 @@ describe("LabPage on a desktop", () => {
     expect(chip()).toBe(false)
   })
 
+  it("reads the recent list again while the server still brings a session back", async () => {
+    vi.useFakeTimers()
+    sessionApi.list.mockResolvedValue({
+      total: 1,
+      sessions: [{ name: "s_1", stop_reason: "coming" }],
+    })
+    const { w } = await mountLab()
+    expect(w.find("[data-test='lab-recent-status-coming']").exists()).toBe(true)
+    sessionApi.list.mockResolvedValue({
+      total: 1,
+      sessions: [{ name: "s_1", stop_reason: "crash" }],
+    })
+    await vi.advanceTimersByTimeAsync(15000)
+    vi.useRealTimers()
+    expect(w.find("[data-test='lab-recent-status-crashed']").exists()).toBe(true)
+  })
+
   it("re-reads the recent list when the running set changes", async () => {
     const { live } = await mountLab()
     expect(sessionApi.list).toHaveBeenCalledTimes(1)

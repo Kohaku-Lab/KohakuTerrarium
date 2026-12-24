@@ -88,6 +88,12 @@ def manifest_entry_rel_path(entry, kind: str) -> str | None:
     return None
 
 
+def manifest_entry_description(entry) -> str:
+    """What the manifest says an entry is for, or an empty string."""
+    said = entry.get("description") if isinstance(entry, dict) else ""
+    return said if isinstance(said, str) else ""
+
+
 def _build_package_root_map() -> dict[str, str]:
     """Map resolved package roots to names for portable reference rendering."""
     return package_root_map()
@@ -225,7 +231,7 @@ def scan_catalog() -> list[CatalogEntry]:
     results: list[CatalogEntry] = []
     seen_paths: set[str] = set()
 
-    def _add_creature(config_dir: Path, source: str = "") -> None:
+    def _add_creature(config_dir: Path, source: str = "", said: str = "") -> None:
         key = str(config_dir.resolve())
         if key in seen_paths:
             return
@@ -233,9 +239,10 @@ def scan_catalog() -> list[CatalogEntry]:
         entry = _parse_creature_detail(config_dir)
         if entry is not None:
             entry.source = source
+            entry.description = entry.description or said
             results.append(entry)
 
-    def _add_terrarium(config_dir: Path, source: str = "") -> None:
+    def _add_terrarium(config_dir: Path, source: str = "", said: str = "") -> None:
         key = str(config_dir.resolve())
         if key in seen_paths:
             return
@@ -243,6 +250,7 @@ def scan_catalog() -> list[CatalogEntry]:
         entry = _parse_terrarium_detail(config_dir)
         if entry is not None:
             entry.source = source
+            entry.description = entry.description or said
             results.append(entry)
 
     # Manifest declarations define package visibility, including editable installs.
@@ -252,11 +260,13 @@ def scan_catalog() -> list[CatalogEntry]:
         for c in pkg.get("creatures", []):
             rel = manifest_entry_rel_path(c, "creatures")
             if rel:
-                _add_creature(pkg_path / rel, source=pkg_name)
+                said = manifest_entry_description(c)
+                _add_creature(pkg_path / rel, source=pkg_name, said=said)
         for t in pkg.get("terrariums", []):
             rel = manifest_entry_rel_path(t, "terrariums")
             if rel:
-                _add_terrarium(pkg_path / rel, source=pkg_name)
+                said = manifest_entry_description(t)
+                _add_terrarium(pkg_path / rel, source=pkg_name, said=said)
 
     # Conventional workspace directories supplement installed package entries.
     cwd = Path.cwd()
@@ -304,7 +314,7 @@ def scan_creatures_in_dirs(base_dirs: list[Path]) -> list[dict]:
     seen: set[str] = set()
     package_roots = _build_package_root_map()
 
-    def _emit(config_dir: Path) -> None:
+    def _emit(config_dir: Path, said: str = "") -> None:
         # Resolved paths unify package declarations, symlinks, and overlapping
         # configured roots under one identity.
         try:
@@ -324,7 +334,7 @@ def scan_creatures_in_dirs(base_dirs: list[Path]) -> list[dict]:
             {
                 "name": minimal["name"],
                 "path": to_ref(config_dir, package_roots),
-                "description": minimal["description"],
+                "description": minimal["description"] or said,
             }
         )
 
@@ -336,7 +346,7 @@ def scan_creatures_in_dirs(base_dirs: list[Path]) -> list[dict]:
             rel = manifest_entry_rel_path(c, "creatures")
             if not rel:
                 continue
-            _emit(pkg_path / rel)
+            _emit(pkg_path / rel, manifest_entry_description(c))
 
     # Additional roots support workspace and environment-specific discovery;
     # each direct child is a candidate creature directory.
@@ -369,7 +379,7 @@ def scan_terrariums_in_dirs(base_dirs: list[Path]) -> list[dict]:
     seen: set[str] = set()
     package_roots = _build_package_root_map()
 
-    def _emit(config_dir: Path) -> None:
+    def _emit(config_dir: Path, said: str = "") -> None:
         try:
             resolved = str(config_dir.resolve())
         except OSError:
@@ -387,7 +397,7 @@ def scan_terrariums_in_dirs(base_dirs: list[Path]) -> list[dict]:
             {
                 "name": minimal["name"],
                 "path": to_ref(config_dir, package_roots),
-                "description": minimal["description"],
+                "description": minimal["description"] or said,
             }
         )
 
@@ -398,7 +408,7 @@ def scan_terrariums_in_dirs(base_dirs: list[Path]) -> list[dict]:
             rel = manifest_entry_rel_path(t, "terrariums")
             if not rel:
                 continue
-            _emit(pkg_path / rel)
+            _emit(pkg_path / rel, manifest_entry_description(t))
 
     # Additional roots supplement package discovery with local terrariums.
     for base_dir in base_dirs:

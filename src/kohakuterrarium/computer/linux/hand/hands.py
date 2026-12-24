@@ -109,6 +109,18 @@ class Hands:
         while self._held_keys:
             self._fake(X.KeyRelease, self._held_keys.pop())
 
+    def let_all_go(self) -> None:
+        """Release what is pressed on the screen, whoever pressed it."""
+        self.let_go()
+        pressed = self._root.query_pointer().mask
+        for number in BUTTONS.values():
+            if pressed & (X.Button1Mask << (number - 1)):
+                self._fake(X.ButtonRelease, number)
+        for place, bits in enumerate(self._display.query_keymap()):
+            for bit in range(8):
+                if bits & (1 << bit):
+                    self._fake(X.KeyRelease, place * 8 + bit)
+
     def _go_on(self) -> None:
         if self._stop.is_set():
             raise HandError("stopped")

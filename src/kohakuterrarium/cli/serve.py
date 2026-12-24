@@ -30,6 +30,7 @@ from kohakuterrarium.utils.process_identity import (
     is_running,
     match,
 )
+from kohakuterrarium.utils.switches import AUTO_RESUME
 
 at_login_line = deferred("kohakuterrarium.cli.at_login.switch:at_login_line")
 serve_at_login_cli = deferred("kohakuterrarium.cli.at_login.switch:serve_at_login_cli")
@@ -230,7 +231,7 @@ def _write_started_state(
             "python": sys.executable,
             "log_path": str(log_path()),
             "version": get_package_version(),
-            "git_commit": git.get("short_commit", "") or git.get("summary", ""),
+            "git_commit": git.get("short_commit", ""),
         }
     )
     server_run_dir().mkdir(parents=True, exist_ok=True)
@@ -359,7 +360,7 @@ def _apply_host_layered_config(args: argparse.Namespace) -> None:
     home = cfg.get("home_dir") or ""
     if home and not getattr(args, "home_dir", ""):
         args.home_dir = home
-    if str(cfg.get("auto_resume", True)).strip().lower() in ("0", "false", "off", "no"):
+    if AUTO_RESUME.understood(cfg.get("auto_resume")) is False:
         args.no_resume = True
 
 

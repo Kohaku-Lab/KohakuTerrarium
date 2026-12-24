@@ -1,5 +1,5 @@
 <template>
-  <div v-if="absent" class="kt-ext-notice" data-test="ext-owner-absent" :data-ext="key"><span class="i-carbon-plug" />{{ t("extensions.panelAbsent") }}</div>
+  <div v-if="absent" class="kt-ext-notice" data-test="ext-owner-absent" :data-ext="key"><span class="i-carbon-plug" />{{ scope.away ? t("machine.away", { machine: scope.away }) : t("extensions.panelAbsent") }}</div>
   <div v-else-if="elsewhere" class="kt-ext-notice" data-test="ext-elsewhere">
     <span class="i-carbon-application-web" />
     <div class="min-w-0 flex flex-col items-start gap-2">
@@ -71,7 +71,8 @@ const inline = computed(() => INLINE_KINDS.includes(props.contribution.kind))
 const madeForOther = computed(() => !inline.value && findPackage(props.pkg)?.fits === false)
 const openLibrary = () => useTabsStore().openTab({ kind: "catalog", id: "catalog", view: "installed" })
 
-const owner = createOwnerClient(props.contribution.owner || `package:${props.pkg}`, useOwnerScope())
+const scope = useOwnerScope()
+const owner = createOwnerClient(props.contribution.owner || `package:${props.pkg}`, scope)
 provide(OWNER_INJECT_KEY, owner)
 
 // A plugin's side panel shows its content only while the focused creature has that plugin loaded.

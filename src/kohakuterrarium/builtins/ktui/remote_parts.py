@@ -1,5 +1,5 @@
 """Smaller stand-ins for a session in a KT server (``remote_proxies.py`` holds the agent and the
-engine): the history events message actions read, the trigger list, tool widgets' messages
+engine): the trigger list, tool widgets' messages
 and state, ``<ui>`` block state, a channel, and the modules routes.
 """
 
@@ -12,16 +12,6 @@ from kohakuterrarium.terrarium.service.dto import SentToChannel
 if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.remote import RemoteSession
     from kohakuterrarium.builtins.ktui.remote_proxies import RemoteAgent
-
-
-class RemoteEvents:
-    """``agent.session_store`` as message actions read it: the events of the history."""
-
-    def __init__(self) -> None:
-        self.events: list[dict] = []
-
-    def get_events(self, name: str) -> list[dict]:
-        return list(self.events)
 
 
 class RemoteTriggers:

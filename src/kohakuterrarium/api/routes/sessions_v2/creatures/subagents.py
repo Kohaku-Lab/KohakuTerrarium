@@ -1,11 +1,18 @@
 """Read sub-agent conversations and message live sub-agent runs."""
 
+from contextlib import suppress
+from typing import Any
+
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 
 from kohakuterrarium.api.deps import get_service
-from kohakuterrarium.api.routes.sessions_v2._helpers import resolve_creature_id
+from kohakuterrarium.api.routes.sessions_v2._helpers import (
+    place_to_read,
+    resolve_creature_id,
+)
 from kohakuterrarium.errors import ConflictError, InvalidRequestError, NotFoundError
+from kohakuterrarium.studio.persistence.kept_copy import copy_of_connected
 from kohakuterrarium.studio.sessions.creature.subagents import (
     read_subagent_conversation_async as read_subagent_conversation,
     send_to_subagent,
@@ -34,13 +41,16 @@ async def read_subagent_conversation_route(
     """Return a live or persisted sub-agent conversation.
 
     Job IDs select exact runs; names select saved runs. Completed user-side
-    threads can receive follow-up messages.
+    threads can receive follow-up messages. A run that its machine has no more, or
+    that is away, is read from this server's copy.
     """
-    cid = await resolve_creature_id(service, creature_id, session_id)
+    cid, copy = await place_to_read(service, session_id, creature_id)
+    which = {"job_id": job_id, "name": name, "run": run}
     try:
-        return await read_subagent_conversation(
-            service, session_id, cid, job_id=job_id, name=name, run=run
-        )
+        if copy is None:
+            return await _where_it_runs(service, session_id, cid, which)
+        found = await copy.subagent(**which)
+        return {**found, "session_id": session_id, "creature_id": cid}
     except NotFoundError as exc:
         raise HTTPException(404, str(exc))
     except InvalidRequestError as exc:
@@ -49,6 +59,25 @@ async def read_subagent_conversation_route(
         raise HTTPException(409, str(exc))
     except KeyError:
         raise HTTPException(404, f"creature {creature_id!r} not found")
+
+
+async def _where_it_runs(
+    service: TerrariumService, session_id: str, cid: str, which: dict[str, Any]
+) -> dict[str, Any]:
+    """What the creature's machine has of a run, else what this server's copy has."""
+    found, missing = None, None
+    try:
+        found = await read_subagent_conversation(service, session_id, cid, **which)
+    except NotFoundError as exc:
+        missing = exc
+    if found is not None and (found.get("live") or found["messages"]):
+        return found
+    if (copy := await copy_of_connected(service, cid)) is not None:
+        with suppress(NotFoundError):
+            found = await copy.subagent(**which)
+    if found is None:
+        raise missing
+    return {**found, "session_id": session_id, "creature_id": cid}
 
 
 @router.post("/{session_id}/creatures/{creature_id}/subagents/{name}/send")

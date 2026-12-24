@@ -2,14 +2,17 @@
 
 from fastapi import HTTPException
 
-from kohakuterrarium.errors import error_text
 from kohakuterrarium.studio.attach.session_creature import earlier_names
+from kohakuterrarium.studio.persistence.kept_copy import KeptCopy, kept_copy
 from kohakuterrarium.terrarium.multi_node.cluster import session_scope
+from kohakuterrarium.terrarium.multi_node.record import record_of
 from kohakuterrarium.terrarium.multi_node.routing import (
     creatures_in,
+    graph_homes,
     unheard_creature,
 )
 from kohakuterrarium.terrarium.multi_node.service import MultiNodeTerrariumService
+from kohakuterrarium.terrarium.service.node.unanswered import text_of
 from kohakuterrarium.terrarium.service.service import TerrariumService
 
 
@@ -28,7 +31,7 @@ async def resolve_connect_target_id(
     try:
         creatures = await service.list_creatures()
     except Exception as exc:  # noqa: BLE001 — all service failures map to 503
-        raise HTTPException(503, f"service unavailable: {error_text(exc)}") from exc
+        raise HTTPException(503, f"service unavailable: {text_of(exc)}") from exc
     for info in creatures:
         if info.creature_id == name_or_id:
             return info.creature_id
@@ -62,7 +65,7 @@ async def resolve_creature_id(
         else:
             creatures = await service.list_creatures()
     except Exception as exc:  # noqa: BLE001 — all service failures map to 503
-        raise HTTPException(503, f"service unavailable: {error_text(exc)}") from exc
+        raise HTTPException(503, f"service unavailable: {text_of(exc)}") from exc
 
     named = [info.creature_id for info in creatures if info.name == name_or_id]
     for info in creatures:
@@ -99,4 +102,41 @@ async def resolve_creature_id(
     raise HTTPException(404, f"creature {name_or_id!r} not found")
 
 
-__all__ = ["machine_of", "resolve_connect_target_id", "resolve_creature_id"]
+def part_there(service: TerrariumService, session_id: str) -> str:
+    """The session, or a part of its team that is there while its machine is away.
+
+    Raises ``404`` naming the machine when none is.
+    """
+    record, homes = record_of(service), graph_homes(service)
+    machine = None if session_id in homes else record.holder(session_id)
+    if machine is None:
+        return session_id
+    team = sorted(record.team_of(service, session_id))
+    there = next(
+        (one for one in team if one in homes or record.holder(one) is None), None
+    )
+    if there is None:
+        raise HTTPException(404, f"machine {machine!r} is not connected")
+    return there
+
+
+async def place_to_read(
+    service: TerrariumService, session_id: str, name: str
+) -> tuple[str, KeptCopy | None]:
+    """The id of a creature, and this server's copy of it while its machine is away."""
+    try:
+        return await resolve_creature_id(service, name, session_id), None
+    except HTTPException:
+        copy = await kept_copy(service, session_id, name)
+        if copy is None:
+            raise
+        return copy.creature_id, copy
+
+
+__all__ = [
+    "machine_of",
+    "part_there",
+    "place_to_read",
+    "resolve_connect_target_id",
+    "resolve_creature_id",
+]

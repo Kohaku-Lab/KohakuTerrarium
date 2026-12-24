@@ -51,7 +51,7 @@ export const WORDS = {
   "model.name": "settings.models.field.name",
   "model.id": "settings.models.field.model",
   "model.provider": "settings.models.field.provider",
-  "model.save": ["settings.models.create", "settings.models.update"],
+  "model.save": ["settings.models.create", "common.save"],
   "model.search": "settings.models.search",
   "model.pick:": [],
   "model.default": "settings.models.setAsDefault",

@@ -20,13 +20,13 @@ tags:
 | 用訂閱登入 | 設定 → **供應商** | `/login <provider>` | `kt login codex` |
 | 加入供應商，或自己的模型伺服器 | 設定 → **供應商** | `ctrl+k` → **供應商** | `kt config provider add` |
 | 刪除供應商；每個地方都會問要不要連它的 preset 一起刪 | 設定 → **供應商** | `ctrl+k` → **供應商** | `kt config provider delete <name>` |
-| 把模型存成 preset | 設定 → **自訂模型** | `ctrl+k` → **你的模型** | `kt config llm add` |
-| 選擇預設模型 | 設定 → **自訂模型** → 那個 preset → **設為預設** | `ctrl+k` → **預設模型** | `kt model default <name>` |
+| 把模型存成 preset | 設定 → **模型** | `ctrl+k` → **你的模型** | `kt config llm add` |
+| 選擇預設模型 | 設定 → **模型** → 那個 preset → **設為預設** | `ctrl+k` → **預設模型** | `kt model default <name>` |
 | 更換執行中生物的模型 | 聊天裡的模型名稱 | `/model` | |
 | 只這一次用別的模型啟動 | | | `kt-ui`、`kt run` 或 `kt resume` 加上 `--llm <name>` |
 | 檢查能不能用 | | | `kt doctor`；`kt doctor --ping` 會送出一次真正的請求 |
 
-啟用[帳戶](authentication.md)時，只有管理員看得到「供應商」與「自訂模型」。KT 有[多台機器](laboratory.md)時，「供應商」裡的 **管理位置** 決定你改的是哪一台的金鑰。
+啟用[帳戶](authentication.md)時，只有管理員看得到「供應商」與「模型」。KT 有[多台機器](laboratory.md)時，「供應商」裡的 **管理位置** 決定你改的是哪一台的金鑰。
 
 ## 生物使用哪個模型
 

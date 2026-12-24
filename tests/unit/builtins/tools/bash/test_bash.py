@@ -1,11 +1,16 @@
 """Unit tests for Bash output-file lifecycle behavior."""
 
 import asyncio
+import os
+import sys
+from pathlib import Path
 
+import psutil
 import pytest
 
 from kohakuterrarium.builtins.tools.bash import bash as bash_module
 from kohakuterrarium.builtins.tools.bash.bash import ShellTool
+from kohakuterrarium.builtins.tools.python import PythonTool
 from kohakuterrarium.core.jobs.executor import Executor
 from kohakuterrarium.core.jobs.output import job_output
 from kohakuterrarium.modules.tool.base import ToolConfig, ToolContext
@@ -22,6 +27,145 @@ def _capture_output_files(monkeypatch, tmp_path):
 
     monkeypatch.setattr(bash_module, "_create_output_file", _create_output_file)
     return paths
+
+
+# The launcher of a virtual environment puts its program into a job that lets go.
+PYTHON = Path(getattr(sys, "_base_executable", sys.executable)).as_posix()
+
+# Starts a program and ends before it, so nothing alive says who started that.
+LEAVE_ONE = """
+import subprocess, sys
+quiet = dict.fromkeys(("stdout", "stderr"), subprocess.DEVNULL)
+wait = [sys.executable, "-c", "import time; time.sleep(60)"]
+flags = getattr(subprocess, sys.argv[1], 0)
+left = subprocess.Popen(wait, creationflags=flags, **quiet)
+open("pid", "w").write(str(left.pid))
+"""
+
+
+@pytest.mark.parametrize("stopped", [True, False], ids=["stopped", "ends by itself"])
+@pytest.mark.parametrize("name", ["bash", "python"])
+@pytest.mark.parametrize(
+    "asks",
+    [
+        pytest.param("nothing", id="plain"),
+        pytest.param(
+            "CREATE_BREAKAWAY_FROM_JOB",
+            id="asks to leave the job",
+            marks=pytest.mark.skipif(os.name != "nt", reason="Windows has jobs"),
+        ),
+    ],
+)
+async def test_a_stop_ends_what_the_command_started_and_only_a_stop(
+    tmp_path, name, stopped, asks
+):
+    """A server that a finished command left running stays; a stop leaves nothing."""
+    if name == "bash" and bash_module._resolve_shell_executable("sh") is None:
+        pytest.skip("POSIX shell is unavailable")
+    (tmp_path / "leave.py").write_text(LEAVE_ONE, encoding="utf-8")
+    if name == "bash":
+        command = f"'{PYTHON}' leave.py {asks} > log" + (
+            "; sleep 60" if stopped else ""
+        )
+        args = {"command": command, "type": "sh"}
+    else:
+        run = "import subprocess, sys, time\n"
+        start = [PYTHON, "leave.py", asks]
+        run += f"subprocess.run({start!r}, stdout=open('log', 'w'))\n"
+        args = {"code": run + ("time.sleep(60)" if stopped else "")}
+    executor = Executor()
+    executor._working_dir = tmp_path
+    executor.register_tool(ShellTool(ToolConfig(timeout=60)))
+    executor.register_tool(PythonTool(ToolConfig(timeout=60)))
+    job = await executor.submit(name, args)
+    pid = tmp_path / "pid"
+    await wait_until(lambda: pid.exists() and pid.read_text(), timeout=20)
+    left = psutil.Process(int(pid.read_text()))
+    try:
+        if stopped:
+            assert await executor.cancel(job) is True
+        await executor.wait_for(job)
+        if stopped:
+            await wait_until(lambda: not _runs(left), timeout=10)
+        else:
+            assert _runs(left)
+    finally:
+        if _runs(left):
+            left.kill()
+
+
+def _runs(process: psutil.Process) -> bool:
+    try:
+        return process.is_running() and process.status() != psutil.STATUS_ZOMBIE
+    except psutil.NoSuchProcess:
+        return False
+
+
+@pytest.fixture
+def typed():
+    """What stands in KT's own input, which stays open: the keys of a person."""
+    read, write = os.pipe()
+    kept = os.dup(0)
+    os.dup2(read, 0)
+    os.write(write, b"typed")
+    yield lambda: os.read(read, 5)
+    os.dup2(kept, 0)
+    for end in (read, write, kept):
+        os.close(end)
+
+
+# How rg decides to search its input and not the folder.
+SEARCHED = """
+import os, stat, sys
+kind = os.fstat(0).st_mode
+print(stat.S_ISREG(kind) or stat.S_ISFIFO(kind), repr(sys.stdin.read()))
+"""
+
+
+@pytest.mark.parametrize("name", ["bash", "python"])
+async def test_a_command_reads_nothing_and_leaves_the_input_of_kt(
+    tmp_path, typed, name
+):
+    if name == "bash" and bash_module._resolve_shell_executable("sh") is None:
+        pytest.skip("POSIX shell is unavailable")
+    (tmp_path / "look.py").write_text(SEARCHED, encoding="utf-8")
+    python = Path(sys.executable).as_posix()
+    call = {"command": f"'{python}' look.py", "type": "sh", "code": SEARCHED}
+    executor = Executor()
+    executor._working_dir = tmp_path
+    executor.register_tool(ShellTool(ToolConfig(timeout=20)))
+    executor.register_tool(PythonTool(ToolConfig(timeout=20)))
+    result = await executor.wait_for(await executor.submit(name, call))
+    assert (result.error, result.output.strip()) == (None, "False ''")
+    assert typed() == b"typed"
+
+
+@pytest.mark.skipif(
+    bash_module._resolve_shell_executable("sh") is None,
+    reason="POSIX shell is unavailable",
+)
+@pytest.mark.parametrize(
+    ("command", "told"),
+    [
+        ("cat", True),
+        ("grep word", True),
+        (f"'{PYTHON}'", True),
+        ("printf 'name? '; read name", True),
+        ("printf 'done\\n'; read name", False),
+        ("mkdir new", False),
+        ("echo pear | grep apple", False),
+    ],
+)
+async def test_a_command_that_waits_for_input_ends_and_its_result_tells_why(
+    tmp_path, typed, command, told
+):
+    executor = Executor()
+    executor._working_dir = tmp_path
+    executor.register_tool(ShellTool(ToolConfig(timeout=20)))
+    job = await executor.submit("bash", {"command": command, "type": "sh"})
+    result = await executor.wait_for(job)
+    assert result.exit_code != -1
+    assert ("no input" in result.output) is told
 
 
 class TestBashOutputFileLifecycle:
@@ -61,7 +205,7 @@ class TestBashOutputFileLifecycle:
     async def test_complete_timeout_output_is_removed(self, tmp_path, monkeypatch):
         paths = _capture_output_files(monkeypatch, tmp_path)
         command = "printf waiting; while :; do :; done"
-        spawn = asyncio.create_subprocess_exec
+        spawn = bash_module.start_process_tree
 
         async def marker_written(process):
             while paths[0].read_bytes() != b"waiting":
@@ -78,7 +222,7 @@ class TestBashOutputFileLifecycle:
                     raise
             return process
 
-        monkeypatch.setattr(asyncio, "create_subprocess_exec", start_ready)
+        monkeypatch.setattr(bash_module, "start_process_tree", start_ready)
         executor = Executor()
         executor._working_dir = tmp_path
         executor.register_tool(ShellTool(ToolConfig(timeout=0.05, max_output=1024)))
@@ -118,12 +262,15 @@ class TestBashOutputFileLifecycle:
         bash_module._resolve_shell_executable("sh") is None,
         reason="POSIX shell is unavailable",
     )
-    async def test_output_is_readable_while_it_runs_and_after_a_stop(self, tmp_path):
+    @pytest.mark.parametrize("rest", ["sleep 60", "sleep 60 & sleep 60"])
+    async def test_output_is_readable_while_it_runs_and_after_a_stop(
+        self, tmp_path, rest
+    ):
         executor = Executor()
         executor._working_dir = tmp_path
         executor.register_tool(ShellTool(ToolConfig(timeout=60)))
         job = await executor.submit(
-            "bash", {"command": "echo first; sleep 60", "type": "sh"}
+            "bash", {"command": f"echo first; {rest}", "type": "sh"}
         )
 
         async with asyncio.timeout(20):
@@ -141,8 +288,8 @@ class TestBashOutputFileLifecycle:
             executor.job_store.discard_outputs()
             return not kept.exists()
 
-        # Windows keeps the file while the stopped command's children end.
-        await wait_until(discarded, what="the output file to be deleted")
+        # Windows keeps the file as long as anything the command started runs.
+        await wait_until(discarded, what="the output file to be deleted", timeout=10)
 
     async def test_a_sandboxed_command_names_no_file(self, tmp_path):
         class _Runner:
@@ -188,9 +335,7 @@ class TestBashOutputFileLifecycle:
         monkeypatch.setattr(
             bash_module, "_resolve_shell_executable", lambda _shell: "/fake/sh"
         )
-        monkeypatch.setattr(
-            bash_module.asyncio, "create_subprocess_exec", _create_subprocess
-        )
+        monkeypatch.setattr(bash_module, "start_process_tree", _create_subprocess)
         monkeypatch.setattr(bash_module, "terminate_process_tree", _terminate)
         monkeypatch.setattr(bash_module, "_create_output_file", _create_output_file)
 
@@ -226,9 +371,7 @@ class TestBashOutputFileLifecycle:
         monkeypatch.setattr(
             bash_module, "_resolve_shell_executable", lambda _shell: "/fake/sh"
         )
-        monkeypatch.setattr(
-            bash_module.asyncio, "create_subprocess_exec", _create_subprocess
-        )
+        monkeypatch.setattr(bash_module, "start_process_tree", _create_subprocess)
         monkeypatch.setattr(bash_module, "_create_output_file", _create_output_file)
 
         result = await ShellTool()._execute({"command": "echo", "type": "sh"})

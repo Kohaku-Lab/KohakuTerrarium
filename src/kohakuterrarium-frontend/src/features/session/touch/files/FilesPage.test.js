@@ -309,6 +309,20 @@ describe("DiffPage", () => {
     expect(find(wrapper, "unified-diff").text()).toContain("second")
   })
 
+  it("shows what the chat has of a file while its machine is away", async () => {
+    terrariumAPI.getChanges.mockRejectedValue(new Error("machine 'desk' is not connected"))
+    const chat = chatWith({ worker: [answer(write("gone.py", "first\nsecond"))] })
+    chat.machineAwayAt = () => "desk"
+    const known = open(1, chat).wrapper
+    await flushPromises()
+    expect(find(known, "diff-body").find("[role=alert]").exists()).toBe(false)
+    expect(find(known, "unified-diff").text()).toContain("second")
+
+    const { wrapper } = open(0, chat)
+    await flushPromises()
+    expect(find(wrapper, "diff-body").find("[role=alert]").text()).toBe("desk is away.")
+  })
+
   it("does not show a late answer for the file before", async () => {
     let late
     terrariumAPI.getDiff.mockReturnValueOnce(new Promise((done) => (late = done)))

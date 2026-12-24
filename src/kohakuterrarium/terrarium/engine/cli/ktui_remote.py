@@ -7,7 +7,6 @@ the session keeps running in the server.
 """
 
 import asyncio
-import os
 import sys
 
 from kohakuterrarium.builtins.ktui.config import KtuiConfig
@@ -20,10 +19,10 @@ from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.llm.scripted_server import require_scripted_server
 from kohakuterrarium.terrarium.creature.naming import as_member, root_id
 from kohakuterrarium.terrarium.engine.cli.ktui_support import (
-    RENDERER_ENV,
     ktui_unavailable,
 )
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.switches import RENDERER
 
 logger = get_logger(__name__)
 
@@ -60,7 +59,7 @@ async def _attach_once(
     (session, creature, draft). ``jumped``: from another session, shown before."""
     config = KtuiConfig.load()
     config.speak()
-    renderer = renderer or os.environ.get(RENDERER_ENV)
+    renderer = renderer or RENDERER.read()
     if renderer:
         config.renderer = renderer
         config.normalized()

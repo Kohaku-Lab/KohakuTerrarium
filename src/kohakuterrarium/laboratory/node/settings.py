@@ -8,7 +8,6 @@ account needs it again; 0 lets it run.
 
 import json
 import math
-import os
 import sys
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -16,11 +15,10 @@ from typing import Any
 
 from kohakuterrarium.errors import ConfigError
 from kohakuterrarium.utils.config_dir import config_dir, config_path
+from kohakuterrarium.utils.switches import NODE_PROCESS
 
-SAME = "same"
-SEPARATE = "separate"
-CHOICES = (SAME, SEPARATE)
-VARIABLE = "KT_NODE_PROCESS"
+CHOICES = (SAME, SEPARATE) = NODE_PROCESS.choices
+VARIABLE = NODE_PROCESS.name
 IDLE_MINUTES = 15
 
 
@@ -80,7 +78,7 @@ def can_separate() -> bool:
 
 def process_from_environment() -> str | None:
     """What ``KT_NODE_PROCESS`` chooses; None when it says nothing."""
-    return os.environ.get(VARIABLE) or None
+    return NODE_PROCESS.read()
 
 
 def runs_separate() -> bool:

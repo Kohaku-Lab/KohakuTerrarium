@@ -55,6 +55,7 @@ class TestStartRemoteTerrarium:
         remote = RemoteRecipeService()
         service = SimpleNamespace(
             host=object(),
+            take_in=lambda _creature, _node: None,
             _home={},
             connected_nodes=lambda: ("worker-1",),
             service_for=lambda node: remote,
@@ -183,6 +184,7 @@ class TestStartRemoteTerrarium:
         service = SimpleNamespace(
             host=object(),
             _home={},
+            take_in=lambda _creature, _node: None,
             _id_claims=[],
             _creature_name_cache={},
             list_creatures=_no_creatures,

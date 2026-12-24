@@ -22,6 +22,9 @@ CHECK_S = 2.0
 # a window needs a moment to appear after the click that opens it
 WINDOW_MOMENT_S = 0.03
 SETTLE_STILL_MS = 250.0
+OUT_OF_TIME = (
+    "the script ran out of time and was ended; what it opened with a window stays open"
+)
 SETTLE_S = 1.5
 REPEAT_TIMES = 100
 
@@ -207,7 +210,7 @@ class StepRun:
         if result.get("cut"):
             text = "[start left out]\n" + text
         if result.get("exit") is None:
-            raise StepStopped(f"the script ran out of time and was ended\n{text}")
+            raise StepStopped(f"{OUT_OF_TIME}\n{text}")
         if result["exit"]:
             raise StepStopped(f"the script ended with code {result['exit']}\n{text}")
         self.report.notes.append(f"{where} run: {text or 'done, no output'}")

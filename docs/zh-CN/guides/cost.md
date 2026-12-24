@@ -20,7 +20,7 @@ tags:
 | 看已保存会话每一轮的 token | **历史** → **查看** → **Cost** | | |
 | 看 Codex 或 Grok 订阅还剩多少 | 设置 → **账户** | | |
 | 换便宜一点的模型 | [模型与密钥](models-and-keys.md) | `/model` | `kt model default <name>` |
-| 压缩改用便宜的模型 | 设置 → **自定义模型** → **压缩用的模型** | 全屏的 Settings → **Model for compaction** | |
+| 压缩改用便宜的模型 | 设置 → **模型** → **压缩用的模型** | 全屏的 Settings → **Model for compaction** | |
 | 会话摘要由谁撰写 | 设置 → **生物运行** → **会话摘要** | | |
 | 让生物在上限停下来 | 会话的设置 → **工具与插件** → **插件** → `budget` | `/plugin` → `budget` | `plugins:` 底下的 [`budget`](../reference/builtin-plugins.md#budget) |
 

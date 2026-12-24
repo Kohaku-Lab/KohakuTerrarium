@@ -38,8 +38,10 @@ from kohakuterrarium.laboratory._internal.app.rights import (
 )
 from kohakuterrarium.laboratory._internal.auth import TokenAuth
 from kohakuterrarium.laboratory._internal.client import (
+    NodeStartingError,
     RequestAbortedError,
     RequestTimeoutError,
+    ServiceNotAvailableError,
     checked_reply,
 )
 from kohakuterrarium.laboratory._internal.backpressure import (
@@ -69,6 +71,7 @@ from kohakuterrarium.laboratory._internal.protocol import (
     WelcomePayload,
     build_welcome,
     is_node_name,
+    may_answer,
 )
 from kohakuterrarium.laboratory._internal.transport.base import (
     Connection,
@@ -395,8 +398,9 @@ class HostEngine:
         try:
             await asyncio.wait_for(self._own_node_comes(), within)
         except asyncio.TimeoutError as exc:
-            raise RequestTimeoutError(
-                f"the node of this computer did not start within {within}s"
+            raise NodeStartingError(
+                f"the node of this computer did not start within {within}s",
+                node=HOST_NODE_ID,
             ) from exc
 
     def on_node_disconnect(self, callback: Callable[[str], None]) -> None:
@@ -458,7 +462,7 @@ class HostEngine:
                 reply = await asyncio.wait_for(self._serve_self(message), timeout)
             except asyncio.TimeoutError as exc:
                 raise RequestTimeoutError(
-                    f"{namespace}/{type} took longer than {timeout}s"
+                    f"{namespace}/{type} took longer than {timeout}s", node=to_node
                 ) from exc
             return checked_reply(reply, to_node=to_node, namespace=namespace, type=type)
         if to_node == HOST_NODE_ID and (
@@ -467,6 +471,11 @@ class HostEngine:
             await self._own_node_is_there(timeout)
         if to_node not in self._clients:
             raise KeyError(f"unknown client {to_node!r}")
+        if not may_answer(self.lab_version_of(to_node), namespace):
+            raise ServiceNotAvailableError(
+                f"{to_node!r} runs an older KohakuTerrarium that cannot do this yet;"
+                " update KohakuTerrarium on that machine"
+            )
         request_id = new_request_id()
         loop = asyncio.get_event_loop()
         future: asyncio.Future = loop.create_future()
@@ -499,7 +508,8 @@ class HostEngine:
             )
             raise RequestTimeoutError(
                 f"no response for {namespace}/{type} (request_id={request_id})"
-                f" within {timeout}s"
+                f" within {timeout}s",
+                node=to_node,
             ) from exc
         finally:
             self._pending_requests.pop(request_id, None)
@@ -785,7 +795,8 @@ class HostEngine:
                 future.set_exception(
                     RequestAbortedError(
                         f"client {client.client_id!r} disconnected before "
-                        f"responding to request {request_id}"
+                        f"responding to request {request_id}",
+                        node=client.client_id,
                     )
                 )
                 aborted += 1

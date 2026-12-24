@@ -103,7 +103,7 @@ Coordinates are viewport CSS pixels, as in a screenshot or a
   time; check the page and send the remaining actions again.
 - **dialog pending**: an alert, confirm or prompt opened. Only the `dialog`
   action is accepted until you answer it; `alert` dialogs are accepted for you
-  and reported.
+  and reported. If `not started`, answer it and send the action again.
 - **failed — it led to host:port, which the browser network policy
   blocked**: the action's page did not load, the actions after it are not
   executed, and the result says `Navigation blocked`. Other refused requests are listed under `Blocked N requests`; a

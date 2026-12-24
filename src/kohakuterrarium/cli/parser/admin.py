@@ -134,12 +134,12 @@ def add_admin_subparser(subparsers: argparse._SubParsersAction) -> None:
 
     migrate = admin_sub.add_parser(
         "migrate",
-        help="Move shared-state UI prefs / sessions into a user namespace",
+        help="Move shared-state UI prefs, projects and sessions into a user namespace",
     )
     migrate.add_argument(
         "--from-shared-state",
         action="store_true",
-        help="Migrate the shared <config_dir>/ui_prefs.json + sessions/ dir",
+        help="Migrate the shared <config_dir>/ui_prefs.json, projects.json and sessions/ dir",
     )
     migrate.add_argument(
         "--to-user",

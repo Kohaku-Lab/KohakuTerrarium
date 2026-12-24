@@ -27,6 +27,7 @@ class Reach:
     ``protects`` those it may not change, and ``server`` tells what only the server knows of its settings.
     ``own_server`` gives the server itself, None where the account does not run it. It
     holds a token: nothing of it is told but the state of its start at login.
+    ``earlier_dirs`` are session folders from before there were accounts.
     """
 
     session_dir: Path
@@ -37,6 +38,12 @@ class Reach:
     protects: Callable[[str], bool] = lambda path: False
     server: Callable[[], Mapping[str, Any]] = dict
     own_server: Callable[[], RunningServer | None] = lambda: None
+    earlier_dirs: tuple[Path, ...] = ()
+
+    @property
+    def session_dirs(self) -> tuple[Path, ...]:
+        """Every folder with sessions of the account, the one of new sessions first."""
+        return self.session_dir, *self.earlier_dirs
 
 
 @dataclass(frozen=True)

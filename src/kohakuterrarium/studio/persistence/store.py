@@ -10,7 +10,7 @@ import gc
 import os
 import shutil
 import time
-from collections.abc import Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from contextlib import ExitStack, contextmanager
 from functools import partial
 from pathlib import Path
@@ -420,6 +420,16 @@ def delete_session_files(
     for path in targets:
         _live.forget(path)
     return deleted
+
+
+def delete_when(path: Path, unneeded: Callable[[], bool]) -> bool:
+    """Delete one session file if ``unneeded`` says so while nobody else can write it."""
+    with held_for_deletion([path]):
+        if not unneeded():
+            return False
+        remove_files([path])
+    _purge_index_entries([path], path.parent)
+    return True
 
 
 def _remove_artifacts(path: Path) -> None:

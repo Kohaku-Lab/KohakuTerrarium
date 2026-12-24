@@ -9,6 +9,7 @@ const pending = vi.hoisted(() => ({
   start: vi.fn(),
   review: vi.fn(),
   away: "",
+  known: null,
 }))
 
 vi.mock("@/features/shell/store/instances", () => ({
@@ -16,6 +17,7 @@ vi.mock("@/features/shell/store/instances", () => ({
     current: null,
     list: [],
     fetchOne: vi.fn(async () => (pending.load === undefined ? INSTANCE : pending.load)),
+    peekAway: vi.fn(async () => pending.known),
   }),
 }))
 vi.mock("@/features/chat/store/chat", () => ({
@@ -63,6 +65,7 @@ vi.mock("@/features/setup/lessons/SetupBar.vue", () => ({
   default: { props: ["kind"], template: "<div data-test='setup-bar'>{{ kind }}</div>" },
 }))
 
+import { keepText } from "@/features/canvas/waiting/waitingTexts"
 import AttachTab from "./AttachTab.vue"
 import { follow, followedReturns } from "@/features/setup/state"
 import { _resetDensityForTests, useDensity } from "@/platform/device/useDensity"
@@ -77,6 +80,7 @@ beforeEach(() => {
   setActivePinia(createPinia())
   pending.load = undefined
   pending.away = ""
+  pending.known = null
   pending.review.mockClear()
   sessionAPI.describeDeletion.mockReset()
   pending.init.mockClear()
@@ -198,6 +202,16 @@ describe("AttachTab while the session's machine is away", () => {
     w.unmount()
   })
 
+  it("shows a session opened meanwhile as the server knew it last", async () => {
+    pending.load = null
+    pending.known = INSTANCE
+    cluster.away = AWAY
+    const w = await open()
+    expect(w.find("[data-test='shell-v2']").attributes("data-machine")).toBe("desk")
+    expect(pending.init).toHaveBeenCalledWith(INSTANCE, { initialTab: null })
+    w.unmount()
+  })
+
   it("keeps an open session readable, and lets go of it when the machine is back without it", async () => {
     const w = await open()
     pending.load = null
@@ -246,7 +260,10 @@ describe("AttachTab while the session's machine is away", () => {
     const conversations = useConversationsStore()
     conversations.rows = [{ id: "c", saved_name: "sid", node_id: "lab-pc", is_live: false }]
     const resume = vi.spyOn(conversations, "resume").mockResolvedValue("sid")
+    const text = { basedOn: "v1", title: "Shopping", content: "flour", waits: true }
+    keepText("sid", "pearl:alice:p1", text)
     const w = await open()
+    expect(w.find("[data-test='attach-text-waits']").text()).toContain("Shopping")
     pending.load = INSTANCE
     await w.find("[data-test='attach-resume']").trigger("click")
     await flushPromises()

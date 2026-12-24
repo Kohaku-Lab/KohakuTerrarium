@@ -2,7 +2,8 @@
 
 :func:`track` subscribes to the engine's session stores (new sessions, merge
 and split children) and records each as live; :func:`untrack_store` is the
-user stop / end path and :func:`forget` the delete path. Server shutdown and
+user stop / end path, also taken when the last creature is removed, and
+:func:`forget` the delete path. Server shutdown and
 crashes never touch the list, so boot finds what was running.
 """
 
@@ -11,7 +12,12 @@ from typing import Any
 
 import kohakuterrarium.session.run_state as run_state
 from kohakuterrarium.session.files import same_session, session_key
+from kohakuterrarium.session.readonly.metadata import read_session_meta
+from kohakuterrarium.session.resume.target import SUCCESSOR_KEY
+from kohakuterrarium.studio.sessions import index_hooks
 from kohakuterrarium.studio.sessions.live.registry import live_sessions
+from kohakuterrarium.studio.sessions.live.starting import file_made, store_opened
+from kohakuterrarium.studio.sessions.registry import registry_for
 from kohakuterrarium.terrarium.session.observers import observe_session_stores
 from kohakuterrarium.utils.logging import get_logger
 
@@ -84,26 +90,69 @@ def mark_live(engine: Any, graph_id: str, store: Any) -> dict | None:
     return live_sessions().add(
         path,
         session_id=graph_id,
-        session_dir=str(getattr(engine, "_session_dir", None) or Path(path).parent),
+        session_dir=_session_dir_of(engine, path),
         boot_id=run_state.BOOT_ID,
         server=run_state.SERVER_KEY,
     )
 
 
+def _session_dir_of(engine: Any, path: str | Path) -> str:
+    return str(getattr(engine, "_session_dir", None) or Path(path).parent)
+
+
 def track(engine: Any) -> None:
-    """Record every current and future session store of ``engine`` as live."""
+    """Record every current and future session store of ``engine`` as live.
+
+    A session whose last creature is removed is forgotten like a stopped one, and
+    so is one that a merge made part of another, once that one is saved.
+    """
     if engine is None:
         return
     listener = getattr(engine, _LISTENER_ATTR, None)
     if listener is None:
+        hosted: set[str] = set()
+
+        def opening(graph_id: str, path: Path) -> None:
+            file_made(graph_id, path, _session_dir_of(engine, path))
 
         def listener(graph_id: str, store: Any) -> None:
             mark_live(engine, graph_id, store)
+            if (path := _store_path(store)) is not None:
+                hosted.add(path)
+                store_opened(store)
+
+        def emptied(graph_id: str, store: Any) -> None:
+            untrack_store(store)
+            sessions = registry_for(engine)
+            sessions.meta.pop(graph_id, None)
+            sessions.stores.pop(graph_id, None)
+            index_hooks.detach(graph_id)
+
+        def saved(graph_id: str, store: Any) -> None:
+            held = {_store_path(one) for one in stores.values()}
+            hosted.difference_update([path for path in hosted - held if _settled(path)])
 
         setattr(engine, _LISTENER_ATTR, listener)
+        stores = observe_session_stores(
+            engine, listener, opening=opening, saved=saved, emptied=emptied
+        )
     stores = observe_session_stores(engine, listener)
     for graph_id, store in list(stores.items()):
-        mark_live(engine, graph_id, store)
+        listener(graph_id, store)
+
+
+def _settled(path: str) -> bool:
+    """Drop the row of a session that is part of another; False while that is pending."""
+    try:
+        marker = read_session_meta(path).get(SUCCESSOR_KEY)
+    except Exception:  # noqa: BLE001 - its row stays, and the boot looks at it again
+        return True
+    if not isinstance(marker, dict) or marker.get("kind") != "merge":
+        return True
+    if marker.get("state") != "ready":
+        return False
+    live_sessions().remove(path)
+    return True
 
 
 def untrack_store(store: Any, *, reason: str = run_state.STOP_USER) -> None:

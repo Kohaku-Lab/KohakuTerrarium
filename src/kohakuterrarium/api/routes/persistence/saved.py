@@ -38,11 +38,14 @@ from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.routes.persistence._executor import (
     run_in_persistence_executor,
 )
+from kohakuterrarium.api.routes.persistence.coming_rows import say_coming
 from kohakuterrarium.api.routes.persistence.kept import kept_names
 from kohakuterrarium.api.routes.persistence.resume.coordinator import detachable
 from kohakuterrarium.api.routes.persistence.saved_parts import member_files_or_404
 from kohakuterrarium.api.routes.persistence.worker_rows import judge_worker_rows
 from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
+from kohakuterrarium.laboratory._internal.client import RequestTimeoutError
+from kohakuterrarium.laboratory.node.apart.keeper import NodeStoppedError
 from kohakuterrarium.session.machines import MIRROR_FOLDER
 from kohakuterrarium.studio.persistence.leftovers import (
     delete_leftovers,
@@ -78,6 +81,7 @@ from kohakuterrarium.studio.sessions.registry import release_stale_store
 from kohakuterrarium.terrarium.multi_node.record import awaited_graphs
 from kohakuterrarium.terrarium.multi_node.replication import forget_graphs
 from kohakuterrarium.terrarium.multi_node.routing import graph_homes
+from kohakuterrarium.terrarium.service.node.link import NodeLostError
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -306,7 +310,9 @@ async def list_sessions(
         user_id=user.id if user is not None else None,
     )
     mirror = getattr(service, "mirror", None)
-    judge_worker_rows(found.get("sessions", []), service, mirror)
+    rows = found.get("sessions", [])
+    judge_worker_rows(rows, service, mirror)
+    await run_in_persistence_executor(say_coming, request.app, folders, rows)
     return found
 
 
@@ -418,7 +424,7 @@ async def delete_session(
             artifacts=artifacts,
             run=run_in_persistence_executor,
         )
-    except HTTPException:
+    except (HTTPException, NodeLostError, NodeStoppedError, RequestTimeoutError):
         raise
     except (PermissionError, OSError) as e:
         # An open SQLite or WAL handle makes deletion a transient resource

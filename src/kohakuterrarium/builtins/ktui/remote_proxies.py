@@ -17,9 +17,9 @@ from uuid import uuid4
 from kohakuterrarium.builtins.ktui.absence import Absence, absence_in, absence_of
 from kohakuterrarium.builtins.ktui.remote_drives import RemoteDrives
 from kohakuterrarium.builtins.ktui.remote_errors import RemoteError
+from kohakuterrarium.builtins.ktui.remote_history import RemoteHistory
 from kohakuterrarium.builtins.ktui.remote_parts import (
     RemoteChannel,
-    RemoteEvents,
     RemoteInlineStates,
     RemoteModules,
     RemoteTriggers,
@@ -111,6 +111,8 @@ class RemoteRouter:
         return away.machine if away is not None else ""
 
     def submit_reply_with_status(self, reply: Any) -> tuple[bool, str]:
+        if text := (reply.values or {}).get("text"):
+            self.agent.session.typed_answers[reply.event_id] = str(text)
         self.agent.session.send_frame(
             {
                 "type": "ui_reply",
@@ -162,7 +164,7 @@ class RemoteAgent:
         self.workspace = RemoteWorkspace(self)
         self.executor = SimpleNamespace(_working_dir=self.pwd)
         # the history last read from the server, for message actions and versions
-        self.session_store = RemoteEvents()
+        self.session_store = RemoteHistory()
         # the version chosen per turn, as last read from the server with the history
         self._branch_view: dict[int, int] = {}
         self.input = SimpleNamespace(_user_commands={})
@@ -285,10 +287,17 @@ class RemoteAgent:
         )
 
     async def refresh_events(self) -> None:
-        """The history again (after a re-run or a version switch)."""
+        """What came to the history (after a re-run or a version switch)."""
+        await self._read_history(anew=False)
+
+    async def read_back(self, turns: int) -> None:
+        """Reads the history further back, until ``turns`` turns of it are held."""
+        await self._read_history(turns=turns)
+
+    async def _read_history(self, **how: Any) -> None:
         for creature in list(self.session.creatures.values()):
             if creature.agent is self:
-                await self.session.history(creature)
+                await self.session.history(creature, **how)
 
     async def export(self, fmt: str) -> str:
         return await self.session.export(self.config.name, fmt)

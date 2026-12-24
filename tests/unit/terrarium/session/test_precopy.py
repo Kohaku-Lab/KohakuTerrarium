@@ -4,7 +4,7 @@ import asyncio
 import os
 import shutil
 import threading
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, closing
 from pathlib import Path
 
 import pytest
@@ -201,10 +201,14 @@ async def test_an_endpoint_removed_during_the_copy_refuses_the_merge(
         hold = _Hold(monkeypatch)
         merge = asyncio.create_task(engine.connect("alice", "bob", channel="ab"))
         await hold.wait()
+        bob = _store(engine, "bob").path
         await engine.remove_creature("bob")
         hold.release.set()
         with pytest.raises(KeyError, match="bob"):
             await merge
+        # Its session is closed once nothing reads it.
+        with closing(SessionStore(bob, writer_lock=True)) as ended:
+            assert ended.meta["status"] == "paused"
         assert _store(engine, "alice") is store and not store._closed
         assert _files(tmp_path) <= before
 
