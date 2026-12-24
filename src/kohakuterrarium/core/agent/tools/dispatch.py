@@ -105,6 +105,7 @@ class AgentToolsMixin(AgentRuntimeToolsMixin):
                     if not handle.promoted and handle.promote():
                         # `git add` still ends before the `git commit` behind it.
                         self.executor.let_go_later(jid, ORDER_AFTER_MESSAGE_S)
+                        self._handle_promotion(jid)
             arrival = asyncio.create_task(self._event_inbox.wait_put())
             try:
                 try:
@@ -122,9 +123,7 @@ class AgentToolsMixin(AgentRuntimeToolsMixin):
                 await asyncio.gather(*waiters.values(), return_exceptions=True)
                 for jid, handle in pending.items():
                     if handle.promoted:
-                        self._handle_promotion(
-                            jid, controller, tool_call_ids, native_mode
-                        )
+                        self._handle_promotion(jid)
                         self._direct_job_meta.pop(jid, None)
                 if results:
                     put_told(
@@ -147,7 +146,7 @@ class AgentToolsMixin(AgentRuntimeToolsMixin):
                     result = exc
 
                 if isinstance(result, PromotionResult):
-                    self._handle_promotion(jid, controller, tool_call_ids, native_mode)
+                    self._handle_promotion(jid)
                     self._direct_job_meta.pop(jid, None)
                     had_promotions = True
                 elif result is _GOES_ON:
@@ -198,14 +197,15 @@ class AgentToolsMixin(AgentRuntimeToolsMixin):
             metadata={"interrupted": True, "final_state": "interrupted"},
         )
 
-    def _handle_promotion(
-        self,
-        job_id: str,
-        controller: Controller,
-        tool_call_ids: dict[str, str],
-        native_mode: bool,
-    ) -> None:
-        """Handle a task that was promoted to background mid-wait."""
+    def _handle_promotion(self, job_id: str) -> None:
+        """Answer and announce a direct job at the moment it moves to the background."""
+        meta = self._direct_job_meta.get(job_id)
+        if meta is None or meta.get("background"):
+            return
+        meta["background"] = True
+        meta["interruptible"] = False
+        if self._should_notify_controller_on_background_complete(job_id):
+            self._expect_background_report(job_id)
         tool_name, label = _make_job_label(job_id)
         logger.info("Task promoted to background", job_id=job_id)
 
@@ -214,16 +214,12 @@ class AgentToolsMixin(AgentRuntimeToolsMixin):
         # definitive — the real output arrives later as a separate,
         # unpaired message (the background-dispatch model), so no
         # response slot stays open for a later completion to pair into.
-        tool_call_id = tool_call_ids.get(job_id)
-        meta = self._direct_job_meta.get(job_id)
-        if (
-            native_mode
-            and tool_call_id
-            and controller.conversation.unanswered_tool_call(tool_call_id) is not None
-        ):
+        tool_call_id = meta.get("tool_call_id")
+        conversation = self.controller.conversation
+        if tool_call_id and conversation.unanswered_tool_call(tool_call_id) is not None:
             waits = self.executor.waits_for_user(job_id)
             state = "not done yet; it is" if waits else "running in background as"
-            word = controller.conversation.append(
+            word = conversation.append(
                 "tool",
                 f"[{tool_name} {state} job {job_id}. "
                 "The result will arrive as a separate message when it ends."
@@ -240,10 +236,6 @@ class AgentToolsMixin(AgentRuntimeToolsMixin):
                     "on_task_promoted", job_id=job_id, tool_name=tool_name
                 )
             )
-
-        if meta is not None:
-            meta["background"] = True
-            meta["interruptible"] = False
 
         self.output_router.notify_activity(
             "task_promoted",
@@ -596,7 +588,6 @@ class AgentToolsMixin(AgentRuntimeToolsMixin):
             )
 
         self._on_bg_complete(event)
-        self._clear_direct_job_tracking(job_id)
 
     def _emit_direct_completion_activity(self, job_id: str, result: Any) -> None:
         """Emit terminal activity immediately when a direct job finishes."""
