@@ -15,6 +15,15 @@ DAMAGED = "damaged"
 # Writing to the file failed with ``error`` while the session ran.
 NOT_SAVED = "not_saved"
 
+# What a running session sends once its file takes writes again. It is not recorded.
+SAVED_AGAIN = "session_saved"
+
+
+def is_saving_note(event: dict) -> bool:
+    """Whether an event tells of a failed write. In the file it is saved with the rest,
+    so it holds only while rows wait for the file."""
+    return event.get("type") == FILE_NOTE and event.get("kind") == NOT_SAVED
+
 
 def file_note_text(note: dict) -> str:
     """The line of a note, in English."""

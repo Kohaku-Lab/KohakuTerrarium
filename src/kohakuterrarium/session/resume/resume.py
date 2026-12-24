@@ -23,6 +23,7 @@ from kohakuterrarium.errors import SessionNotResumableError
 from kohakuterrarium.modules.input.base import InputModule
 from kohakuterrarium.modules.output.base import OutputModule
 from kohakuterrarium.packages.resolve import resolve_any_path
+from kohakuterrarium.session.file_note import is_saving_note
 from kohakuterrarium.session.repair.note import note_unreadable
 from kohakuterrarium.session.history.replay import (
     dedupe_adjacent_duplicate_events,
@@ -610,7 +611,9 @@ def inject_saved_state(
         resume_events = store.get_resumable_events(agent_name)
     else:
         resume_events = normalize_resumable_events(
-            dedupe_adjacent_duplicate_events(events)
+            dedupe_adjacent_duplicate_events(
+                [event for event in events if not is_saving_note(event)]
+            )
         )
     if resume_events:
         agent._pending_resume_events = resume_events

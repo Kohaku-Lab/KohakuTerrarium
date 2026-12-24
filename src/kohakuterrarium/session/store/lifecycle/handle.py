@@ -83,6 +83,11 @@ class StoreHandleMixin:
         return self._readonly
 
     @property
+    def waits_for_file(self) -> bool:
+        """Whether rows wait in memory because the file cannot be written."""
+        return self._writes.failure is not None
+
+    @property
     def is_ready(self) -> bool:
         """Whether the tables finished opening (readers must wait until then)."""
         return self._ready

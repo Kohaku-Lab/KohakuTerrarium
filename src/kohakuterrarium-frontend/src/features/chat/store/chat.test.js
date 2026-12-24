@@ -7453,13 +7453,15 @@ describe("chat store — concurrent history resyncs apply in order", () => {
   })
 })
 
-it("shows at once that a session could not be saved", () => {
+it("shows at once that a session could not be saved, until it is", () => {
   const chat = useChatStore()
   chat.messagesByTab = { main: [{ id: "m1", role: "assistant", parts: [] }] }
   chat.activeTab = "main"
   const note = { kind: "not_saved", error: "the disk is full" }
   chat._handleActivity("main", { type: "activity", activity_type: "file_note", note })
   expect(chat.messagesByTab.main.at(-1)).toMatchObject({ role: "file_note", note })
+  chat._handleActivity("main", { type: "activity", activity_type: "session_saved" })
+  expect(chat.messagesByTab.main.map((row) => row.id)).toEqual(["m1"])
 })
 
 describe("chat store — drive-turn transcript marker", () => {
