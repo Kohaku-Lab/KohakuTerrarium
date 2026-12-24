@@ -881,7 +881,6 @@ export default {
     `${n} ${n === 1 ? "Maschine" : "Maschinen"} verbunden — klicken für Details`,
   "cluster.popover.title": "Verbundene Maschinen",
   "cluster.popover.close": "Schließen",
-  "cluster.site.host": "Host",
   "cluster.site.creatureCount": ({ n }) => `${n} ${n === 1 ? "Kreatur" : "Kreaturen"}`,
   "chat.skillInstructions": "Anweisungen des Skills",
   "cluster.chat.crossSiteBadge": "maschinenübergreifend",

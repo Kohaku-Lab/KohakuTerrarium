@@ -1168,7 +1168,6 @@ export default {
   "cluster.pill.tooltip": ({ n }) => `已连接 ${n} 台机器 — 点击查看详情`,
   "cluster.popover.title": "已连接的机器",
   "cluster.popover.close": "关闭",
-  "cluster.site.host": "主机",
   "cluster.site.creatureCount": ({ n }) => `${n} 个生物`,
   "cluster.chat.crossSiteBadge": "跨机器",
   "cluster.spawn.label": "运行于",

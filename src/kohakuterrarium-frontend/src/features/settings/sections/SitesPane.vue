@@ -28,7 +28,6 @@
               <tr :class="line(site.nodeId)" class="hover:bg-warm-100/50 dark:hover:bg-warm-800/30">
                 <td class="py-2 px-3">
                   <SiteChip :node-id="site.nodeId" always-show />
-                  <span v-if="site.isHost" class="ml-2 text-warm-700 dark:text-warm-200 font-mono kt-text-caption">{{ site.nodeId }}</span>
                 </td>
                 <td class="py-2 px-3">
                   <span class="inline-flex items-center gap-1 whitespace-nowrap">

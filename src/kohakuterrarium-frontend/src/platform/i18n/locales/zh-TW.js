@@ -1167,7 +1167,6 @@ export default {
   "cluster.pill.tooltip": ({ n }) => `已連接 ${n} 台機器 — 點擊查看詳情`,
   "cluster.popover.title": "已連接的機器",
   "cluster.popover.close": "關閉",
-  "cluster.site.host": "主機",
   "cluster.site.creatureCount": ({ n }) => `${n} 個生物`,
   "cluster.chat.crossSiteBadge": "跨機器",
   "cluster.spawn.label": "執行於",

@@ -1,5 +1,5 @@
 <template>
-  <span v-if="!hidden" class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full kt-text-micro font-medium leading-none shrink-0" :class="chipClasses" :title="title">
+  <span v-if="!hidden" class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full kt-text-micro font-medium leading-none shrink-0" :class="chipClasses" :title="label">
     <span class="w-1.5 h-1.5 rounded-full shrink-0" :class="dotColor" />
     <span class="truncate py-0.5 -my-0.5">{{ label }}</span>
   </span>
@@ -8,6 +8,7 @@
 <script setup>
 import { computed } from "vue"
 
+import { machineName } from "@/features/cluster/machineName"
 import { useClusterStore } from "@/features/cluster/store/cluster"
 import { useI18n } from "@/platform/i18n/i18n"
 
@@ -30,9 +31,7 @@ const hidden = computed(() => {
   return !cluster.isCluster || cluster.siteCount < 2
 })
 
-const isHost = computed(() => props.nodeId === "_host" || cluster.getSite(props.nodeId)?.isHost)
-
-const label = computed(() => (isHost.value ? t("cluster.site.host") : props.nodeId))
+const label = computed(() => machineName(props.nodeId, t))
 
 const palette = computed(() => cluster.colorFor(props.nodeId))
 
@@ -83,6 +82,4 @@ const dotColor = computed(() => {
       return "bg-warm-500"
   }
 })
-
-const title = computed(() => props.nodeId)
 </script>
