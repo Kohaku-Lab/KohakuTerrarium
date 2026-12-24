@@ -44,6 +44,8 @@ class ChannelInfo:
     closed: bool = False
     # Who joined and left, oldest first; None when nobody recorded it.
     attendance: tuple[Attendance, ...] | None = None
+    # The names it had before in this run, oldest first.
+    former: tuple[str, ...] = ()
 
 
 def direct_channel_description(creature_name: str) -> str:
@@ -379,7 +381,8 @@ def rename_channel(
         return info
     if new in graph.channels:
         raise ValueError(f"channel {new!r} already declared in graph {graph_id!r}")
-    renamed = replace(info, name=new)
+    before = [name for name in info.former if name != new]
+    renamed = replace(info, name=new, former=(*before, old))
     graph.channels[new] = renamed
     del graph.channels[old]
     for edges in (graph.listen_edges, graph.send_edges):
