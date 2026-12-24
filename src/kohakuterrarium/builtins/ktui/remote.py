@@ -410,8 +410,9 @@ class RemoteSession(FrameDispatch):
             seen.add(cid)
             self.moved.pop(cid, None)
             if (creature := self.creatures.get(cid)) is not None:
-                was_away = absence_of(creature) is not None
+                was_away, heard = absence_of(creature) is not None, creature.hearing
                 creature.update(info)
+                changed = changed or creature.hearing != heard
                 away = absence_of(creature) is not None
                 if away:
                     creature.agent.processing = False

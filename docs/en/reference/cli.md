@@ -351,7 +351,7 @@ kt link remove NAME [--session NAME | --kt] [--url URL] [--home-dir PATH]
 ```
 
 - `invite`: print the line to give to the agent. The code works once, for 10 minutes.
-- `list`: who was invited, into which session or to manage the whole KT, and when each was last seen.
+- `list`: who was invited, into which session or to manage the whole KT, and whether each listens now or since when not.
 - `remove`: take an agent out; its key stops working.
 - `--privileged`: the agent may change the whole graph, like a creature you add.
 - `--at`: the address the agent reaches this server at, when it is on another machine.
