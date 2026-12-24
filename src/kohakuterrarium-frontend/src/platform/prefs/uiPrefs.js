@@ -1,5 +1,3 @@
-import { settingsAPI } from "@/platform/api/api"
-
 // ── Hybrid UI-preference storage ─────────────────────────────────────
 //
 // localStorage is ALWAYS the primary store: reads are synchronous and
@@ -14,6 +12,14 @@ import { settingsAPI } from "@/platform/api/api"
 // High-frequency ephemeral state (chat input drafts, per-instance tab
 // state) must NOT go through the hybrid setters — use the local-only
 // helpers below. One keystroke must never become one HTTP request.
+
+/** The two calls that read and write the copy on the server; null until `platform/api` gives them. */
+let server = null
+
+/** Keep the copy of the preferences with `calls`: `getUIPrefs()` and `updateUIPrefs(values)`. */
+export function keepPrefsOn(calls) {
+  server = calls
+}
 
 const backendCache = new Map()
 let loadPromise = null
@@ -106,7 +112,7 @@ function scheduleBackendFlush(delay = FLUSH_IDLE_MS) {
 }
 
 async function flushPendingNow() {
-  if (backendWriteDisabled || flushInFlight || pending.size === 0) return
+  if (!server || backendWriteDisabled || flushInFlight || pending.size === 0) return
   flushInFlight = true
   if (saveTimer != null) {
     clearTimeout(saveTimer)
@@ -116,7 +122,7 @@ async function flushPendingNow() {
   pending.clear()
   firstPendingAt = 0
   try {
-    const data = await settingsAPI.updateUIPrefs(values)
+    const data = await server.updateUIPrefs(values)
     const merged = data?.values || {}
     for (const [key, value] of Object.entries(merged)) backendCache.set(key, value)
     // Keys we asked the backend to delete don't come back in the
@@ -209,7 +215,7 @@ export function onPrefsReplaced(listener) {
 export async function refreshPrefs() {
   await ensureUIPrefsLoaded()
   try {
-    takeEverywhere((await settingsAPI.getUIPrefs())?.values || {})
+    takeEverywhere((await server.getUIPrefs())?.values || {})
   } catch {
     /* The next change or the next start asks again. */
   }
@@ -218,8 +224,9 @@ export async function refreshPrefs() {
 export async function ensureUIPrefsLoaded(opts = {}) {
   const { timeoutMs = 0 } = opts
   shown ??= takenHere()
+  if (!server) return {}
   if (!loadPromise) {
-    loadPromise = settingsAPI
+    loadPromise = server
       .getUIPrefs()
       .then((data) => {
         const values = data?.values || {}

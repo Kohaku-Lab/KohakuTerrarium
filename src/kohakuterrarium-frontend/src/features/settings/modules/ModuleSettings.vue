@@ -49,7 +49,7 @@ import PluginStanding from "./PluginStanding.vue"
 import ToolOriginBadge from "./ToolOriginBadge.vue"
 
 import ModuleEditForm from "@/features/settings/modules/ModuleEditForm.vue"
-import { useSectionLoad } from "@/features/session/settings/useSectionTarget"
+import { useSectionLoad } from "@/design/settings/useSectionLoad"
 import { moduleAPI, moduleDefaultsAPI } from "@/platform/api/api"
 import { useI18n } from "@/platform/i18n/i18n"
 import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"

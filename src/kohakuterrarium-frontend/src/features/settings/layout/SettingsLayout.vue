@@ -19,7 +19,7 @@
       <template v-if="outside.length">
         <div class="px-4 pt-4 pb-1 kt-text-micro uppercase tracking-wider text-warm-400">{{ t("find.elsewhere") }}</div>
         <button v-for="entry in outside" :key="entry.id" type="button" class="kt-v2-line border-x-0 border-t-0 w-full min-h-14 flex items-center gap-3 px-4 border-b text-left active:bg-warm-200/60 dark:active:bg-warm-800" :data-elsewhere="entry.id" @click="entry.run()">
-          <EntryIcon :entry="entry" class="kt-text-title text-warm-500 w-5" />
+          <EntryIcon :entry="entry" class="kt-text-title text-warm-500 w-5"><slot name="face" :entry="entry" /></EntryIcon>
           <span class="flex-1 min-w-0 kt-text-emphasis text-warm-800 dark:text-warm-100">{{ entry.label }}</span>
           <span class="i-carbon-arrow-up-right text-warm-400 shrink-0" />
         </button>
@@ -45,7 +45,7 @@
       <template v-if="outside.length">
         <div class="px-3 pt-3 pb-1 kt-text-micro uppercase tracking-wider text-warm-400">{{ t("find.elsewhere") }}</div>
         <button v-for="entry in outside" :key="entry.id" type="button" class="min-h-9 px-3 py-1.5 rounded-lg flex items-center gap-2.5 kt-text-body text-left text-warm-600 dark:text-warm-300 hover:bg-warm-200/60 dark:hover:bg-warm-800 transition-colors" :title="entry.description" :data-elsewhere="entry.id" @click="entry.run()">
-          <EntryIcon :entry="entry" class="w-4" />
+          <EntryIcon :entry="entry" class="w-4"><slot name="face" :entry="entry" /></EntryIcon>
           <span class="flex-1 min-w-0">{{ entry.label }}</span>
           <span class="i-carbon-arrow-up-right text-warm-400 shrink-0" />
         </button>
@@ -82,7 +82,7 @@ const props = defineProps({
   revealRequest: { type: Number, default: 0 },
   // On a phone, ends the list with the host this device is connected to and the admin page.
   device: { type: Boolean, default: false },
-  // What a search finds besides the sections: `(text)` → entries with `run`.
+  // What a search finds besides the sections: `(text)` → entries with `run`; the slot `face` draws a Gems among them.
   elsewhere: { type: Function, default: () => [] },
 })
 const emit = defineEmits(["update:modelValue"])

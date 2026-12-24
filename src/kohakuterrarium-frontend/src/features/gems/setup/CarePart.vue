@@ -39,7 +39,7 @@ import { computed, ref } from "vue"
 
 import PathText from "@/design/PathText.vue"
 import DirectoryPickerDialog from "@/design/folders/DirectoryPickerDialog.vue"
-import { FolderSheet } from "@/features/shell/touch/lazyParts"
+import { FolderSheet } from "@/features/shell/newSession/lazySheets"
 import { useDensity } from "@/platform/device/useDensity"
 import { nameOf } from "@/features/gems/model/diary"
 import { branchOf } from "@/features/gems/model/draft"

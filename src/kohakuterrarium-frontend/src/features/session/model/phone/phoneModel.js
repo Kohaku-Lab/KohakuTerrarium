@@ -1,7 +1,7 @@
 /** Rows of a phone session: its conversations and what each creature runs on, from the instance and the chat store. */
 
 import { creatureNameFor } from "@/features/session/model/creatureKeys"
-import { conversationOptions, creatureWork } from "@/features/session/model/sessionModel"
+import { conversationOptions, creatureWork } from "@/features/session/model/creatures"
 
 /** The model a creature runs, live from the chat store first. */
 export function modelOfCreature(instance, chat, name) {

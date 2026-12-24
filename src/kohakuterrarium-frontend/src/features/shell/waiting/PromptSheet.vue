@@ -31,7 +31,7 @@ import { computed } from "vue"
 
 import AppSheet from "@/design/sheet/AppSheet.vue"
 import WholeWords from "@/design/text/WholeWords"
-import { UIEventBlock } from "@/features/shell/touch/lazyParts"
+import { UIEventBlock } from "@/features/chat/message/lazyBlock"
 import PromptTitle from "@/features/shell/waiting/PromptTitle.vue"
 import { allowedName, approvalOf } from "@/features/shell/waiting/approval"
 import { useSettledTap } from "@/features/shell/waiting/useSettledTap"

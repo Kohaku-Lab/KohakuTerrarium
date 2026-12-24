@@ -1,6 +1,7 @@
 <template>
   <div class="kt-v2 settings-page">
     <SettingsLayout :groups="groups" :model-value="activeTab" :reveal-request="revealRequest" :elsewhere="elsewhere" device @update:model-value="selectSection">
+      <template #face="{ entry }"><slot name="face" :entry="entry" /></template>
       <template v-for="section in activeSections" :key="section.id">
         <!-- ════════════════════════ Registered (non-inline) sections ════════════════════════ -->
         <SectionShell v-if="!section.inline" :title="sectionTitle(section)" :hint="sectionHint(section)" bare>
@@ -211,7 +212,7 @@ import DesktopAppSettings from "@/features/settings/sections/DesktopAppSettings.
 import KButton from "@/design/ActionButton.vue"
 import SettingsGroup from "@/design/settings/SettingsGroup.vue"
 import SettingsRow from "@/design/settings/SettingsRow.vue"
-import { onShownAgain } from "@/features/session/settings/useSectionTarget"
+import { onShownAgain } from "@/design/settings/useSectionLoad"
 import { useHostsStore } from "@/platform/hosts/hosts"
 import DriveSettingsPanel from "@/features/drives/settings/DriveSettingsPanel.vue"
 import OAuthProviderRow from "@/features/settings/providers/OAuthProviderRow.vue"

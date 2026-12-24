@@ -1,6 +1,6 @@
 /** Dragging a file of the workspace into a chat. */
 
-import { fullPath, pathKey } from "@/features/session/touch/files/changes"
+import { fullPath, pathKey } from "@/features/session/model/files/paths"
 
 const FILE_DRAG = "application/x-kt-file"
 // In the desktop app the drag is the system's and brings back a path only.

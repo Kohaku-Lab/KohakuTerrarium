@@ -27,8 +27,9 @@ import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref }
 
 import { useSessionCanvas } from "@/features/session/model/canvas/sessionCanvas"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
-import { dockItems, moreItems, screensOf } from "@/features/session/model/sessionModel"
-import { formatTokens } from "@/features/session/model/status/statusModel"
+import { dockItems, moreItems } from "@/features/session/model/sessionModel"
+import { screensOf } from "@/features/session/model/creatures"
+import { formatTokens } from "@/design/format/usage"
 import { useContextFill, useUsage } from "@/features/session/model/status/useUsage"
 import { useSessionDrives } from "@/features/session/model/useSessionDrives"
 import { useV2T } from "@/features/session/model/v2Strings"

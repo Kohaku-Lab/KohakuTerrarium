@@ -4,22 +4,11 @@
  * tells who waits and the start of the question. Pure functions.
  */
 
-import { isOpenQuestion } from "@/features/chat/widgets/widgetModel"
 import { withQuestionsBeside } from "@/features/chat/store/questions"
 import { goesOn } from "@/features/questions/model"
 import { creatureNameFor } from "@/features/session/model/creatureKeys"
-import { otherMachine } from "@/features/session/model/sessionModel"
-
-const PROMPTS = new Set(["confirm", "ask_text", "selection", "card"])
-
-/** Whether `message` is a question that still waits for its answer. */
-export function isOpenPrompt(message) {
-  return !!message && PROMPTS.has(message.uiEventType) && isOpenQuestion(message)
-}
-
-/** Whether the turn stands still until `message` is answered; a card only offers something, and some questions are left open. */
-export const holdsTurn = (message) =>
-  isOpenPrompt(message) && message.uiEventType !== "card" && !goesOn(message)
+import { otherMachine } from "@/features/session/model/creatures"
+import { isOpenPrompt } from "@/features/questions/open"
 
 /** Whether the creature of `item` goes on without its answer. */
 export const isPatient = (item) =>

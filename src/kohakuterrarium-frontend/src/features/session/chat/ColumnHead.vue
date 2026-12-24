@@ -18,7 +18,7 @@ import CreatureMark from "@/design/CreatureMark.vue"
 import SiteChip from "@/features/cluster/SiteChip.vue"
 import LookFace from "@/features/looks/figure/LookFace.vue"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
-import { channelMembers, conversationOptions, creatureState, creatureWork, otherMachine } from "@/features/session/model/sessionModel"
+import { channelMembers, conversationOptions, creatureState, creatureWork, otherMachine } from "@/features/session/model/creatures"
 import { useV2T } from "@/features/session/model/v2Strings"
 
 /** Names the conversation of one column while two are shown. */

@@ -30,10 +30,12 @@ function makeContext(overrides = {}) {
     has_root: true,
     creatures: [{ name: "root", is_root: true }, { name: "beta" }],
   })
-  const inventory = createModelInventory({
-    getHostKey: () => overrides.hostKey?.value || "host-a",
-    fetchModels: async () => overrides.models || MODELS,
-  })
+  const inventory =
+    overrides.inventory ||
+    createModelInventory({
+      getHostKey: () => overrides.hostKey?.value || "host-a",
+      fetchModels: async () => overrides.models || MODELS,
+    })
   return {
     instance,
     isTerrarium: computed(() => instance.value?.type === "terrarium"),
@@ -884,5 +886,69 @@ describe("shared ModelSwitcher backend selection flags", () => {
       "ext/e-1",
     )
     expect(tabs(locked)).toEqual(["ext"])
+  })
+})
+
+describe("shared ModelSwitcher while its list or host changes", () => {
+  const CURRENT = { provider: "codex", name: "current", model: "current", available: true }
+  const OTHER = { provider: "codex", name: "other", model: "other", available: true }
+
+  /** An inventory in the hands of the test: `revalidated` settles its background reload. */
+  function heldInventory() {
+    const models = ref([CURRENT, OTHER])
+    let revalidated
+    const reload = new Promise((resolve) => (revalidated = () => resolve(models.value)))
+    return {
+      models,
+      initialLoading: ref(false),
+      refreshing: ref(false),
+      ensureLoaded: async () => models.value,
+      revalidateIfStale: () => reload,
+      refresh: async () => (models.value = [CURRENT]),
+      revalidated,
+    }
+  }
+  const pickOther = (wrapper) =>
+    wrapper
+      .findAll(".model-row")
+      .find((row) => row.text().includes("other"))
+      .trigger("click")
+
+  it("keeps a chosen model when a reload in the background ends", async () => {
+    const inventory = heldInventory()
+    const context = makeContext({ inventory })
+    const wrapper = mountShared(context)
+    await openDrawer(wrapper)
+    await pickOther(wrapper)
+    inventory.revalidated()
+    await flushPromises()
+    await buttonByText(wrapper, "Switch").trigger("click")
+    await flushPromises()
+    expect(context.switchModel).toHaveBeenCalledWith({ target: "beta", selector: "codex/other" })
+  })
+
+  it("goes back to the current model when a refresh takes the chosen one away", async () => {
+    const wrapper = mountShared(makeContext({ inventory: heldInventory() }))
+    await openDrawer(wrapper)
+    await pickOther(wrapper)
+    await buttonByText(wrapper, "Refresh").trigger("click")
+    await flushPromises()
+    expect(wrapper.text()).not.toContain("other")
+    expect(buttonByText(wrapper, "Switch").attributes("disabled")).toBeDefined()
+  })
+
+  it("closes when the host changes", async () => {
+    const context = makeContext({ inventory: heldInventory() })
+    let hostChanged
+    context.onHostChange = (callback) => {
+      hostChanged = callback
+      return () => {}
+    }
+    const wrapper = mountShared(context)
+    await openDrawer(wrapper)
+    expect(wrapper.text()).toContain("Refresh")
+    hostChanged()
+    await flushPromises()
+    expect(wrapper.text()).not.toContain("Refresh")
   })
 })
