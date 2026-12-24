@@ -13,11 +13,13 @@ import asyncio
 import os
 import sys
 import time
+from pathlib import Path
 from typing import TYPE_CHECKING, Literal
 
 from kohakuterrarium.cli.kept_aside import tell_unsaved
 from kohakuterrarium.cli.leaving import Leaving
 from kohakuterrarium.cli.missing_pictures import NotRepaired, ask_about
+from kohakuterrarium.cli.notes import packages_watched, tell_config_notes
 from kohakuterrarium.cli.piped_input import PipedRun, stdin_is_piped
 from kohakuterrarium.cli.resume_progress import progress_line
 from kohakuterrarium.cli.session_file import (
@@ -27,6 +29,8 @@ from kohakuterrarium.cli.session_file import (
     session_dir,
     shown_title,
 )
+from kohakuterrarium.cli.stopped import StoppedRun
+from kohakuterrarium.cli.task.given import Task
 from kohakuterrarium.cli.words import reason, say
 from kohakuterrarium.studio.hooks import register_group_hooks
 from kohakuterrarium.utils.console import is_terminal
@@ -62,6 +66,7 @@ resolve_drive_kwargs = deferred(
     "kohakuterrarium.studio.identity.drive_settings.settings:resolve_drive_kwargs"
 )
 resume_there = deferred("kohakuterrarium.cli.resume_there:resume_there")
+TaskRun = deferred("kohakuterrarium.cli.task.work:TaskRun")
 wait_only_if_set = deferred("kohakuterrarium.core.outage:wait_only_if_set")
 _run_classes = deferred_module("kohakuterrarium.studio.sessions.live.run_classes")
 check_picked_model = deferred("kohakuterrarium.llm.profiles.resolve:check_picked_model")
@@ -107,6 +112,7 @@ def resume_cli(
     log_stderr: str = "auto",
     missing_images: "MissingImagesPolicy | None" = None,
     here: bool = False,
+    task: Task | None = None,
 ) -> int:
     """Resume an agent or terrarium session via the engine.
 
@@ -115,7 +121,8 @@ def resume_cli(
 
     ``io_mode`` selects the resumed surface (see the module); no mode opens
     ktui. ``log_stderr="auto"`` skips stderr mirroring because every surface
-    owns the terminal.
+    owns the terminal. ``task`` is given to the creature that would be talked to, in
+    place of a surface, as ``run_agent_cli`` does it.
     """
     configure_utf8_stdio(log=True)
     raise_fd_limit(log=True)
@@ -123,6 +130,11 @@ def resume_cli(
 
     if log_stderr == "on":
         enable_stderr_logging(log_level)
+    if task is not None and io_mode not in (None, "plain"):
+        text = f"--task runs without a terminal surface; drop --mode {io_mode}"
+        print(say("Error: {error}", error=reason(text)), file=sys.stderr)
+        return 2
+    by_script = task is not None or _reads_lines(io_mode)
     if io_mode == "ktui" and (missing := ktui_unavailable()):
         print(missing, file=sys.stderr)
         return 1
@@ -148,7 +160,7 @@ def resume_cli(
             llm=llm,
             io_mode=io_mode,
             missing_images=missing_images,
-            reads_lines=_reads_lines(io_mode),
+            by_script=by_script,
         )
         if code is not None:
             return code
@@ -161,7 +173,7 @@ def resume_cli(
     except Exception as exc:
         print(say("Error: {error}", error=reason(exc)), file=sys.stderr)
         return 1
-    if io_mode is None and not _reads_lines(None):
+    if io_mode is None and not by_script:
         io_mode = "ktui"
         if missing := ktui_unavailable():
             print(missing, file=sys.stderr)
@@ -169,23 +181,30 @@ def resume_cli(
     mark_startup("session_found", surface=io_mode or "lines")
     resolved_pwd = _resolve_missing_pwd(path, pwd_override)
     if resolved_pwd is False:
+        if not is_terminal(sys.stdin):
+            return 1
         print(say("Resume cancelled."))
         return 0
 
     since = time.time()
+    stopped = StoppedRun(by_script=by_script)
     try:
         check_picked_model(llm)
-        result = asyncio.run(_run(path, resolved_pwd, llm, io_mode, missing_images))
+        with stopped.watched(signals=by_script):
+            result = asyncio.run(
+                _run(path, resolved_pwd, llm, io_mode, missing_images, task)
+            )
     except KeyboardInterrupt:
-        print(say("\nInterrupted"))
-        return 0
+        result = stopped.told()
+        if not by_script:
+            return result
     except NotRepaired as exc:
         return exc.code
     except Exception as exc:
         print(say("Error: {error}", error=reason(exc)), file=sys.stderr)
         return 1
-    notes = sys.stderr if _reads_lines(io_mode) else sys.stdout
-    if not tell_unsaved(since, notes) and result == 0 and path.exists():
+    notes = sys.stderr if by_script else sys.stdout
+    if not tell_unsaved(since, notes) and (result == 0 or task) and path.exists():
         title, shown = _title(path), shown_title(path)
         note = resume_note(path, session_dir(), title, shown)
         print(f"\n{note}", file=notes)
@@ -225,7 +244,7 @@ def _resolve_missing_pwd(path, pwd_override: str | None) -> str | None | Literal
         gone = (
             "The folder of this session is gone: {path}. Name another one with --pwd."
         )
-        print(say(gone, path=saved))
+        print(say(gone, path=saved), file=sys.stderr)
         return False
     print(say("The folder of this session is gone: {path}", path=saved))
     while True:
@@ -243,12 +262,13 @@ async def _run(
     llm,
     io_mode: str | None,
     missing_images: "MissingImagesPolicy | None" = None,
+    task: Task | None = None,
 ) -> int:
-    """Resume the engine and run the selected interactive surface."""
+    """Resume the engine and run the task or the selected interactive surface."""
     surface = io_mode or "lines"
     mark_startup("engine_create_begin", surface=surface)
     register_group_hooks()
-    if _reads_lines(io_mode):
+    if task is not None or _reads_lines(io_mode):
         wait_only_if_set()
     last_run = await asyncio.to_thread(_run_classes.read_last_run, path)
     # Whoever opens a session in a terminal wants its creatures to work.
@@ -272,11 +292,13 @@ async def _run(
             break
         except _images.MissingResumeImagesError as exc:
             confirmation = ask_about(exc.detail, missing_images)
-    async with Leaving() as leaving, engine:
+    lines = _reads_lines(io_mode)
+    shown = io_mode != "ktui" and not lines and task is None
+    async with Leaving() as leaving, packages_watched(shown), engine:
         mark_startup("engine_entered", surface=surface)
         graph_id = next(iter(engine._topology.graphs.keys()), None)
         if graph_id is None:
-            print(say("This session is empty."))
+            print(say("This session is empty."), file=sys.stderr)
             return 1
         store = engine._session_stores[graph_id]
         focus = _pick_focus(engine, graph_id)
@@ -287,7 +309,19 @@ async def _run(
         # it, so neither launcher's stdin-swap fires; both drive input
         # via ``inject_input``. ``plain`` has no distinct engine surface
         # — alias it to the rich inline CLI.
-        if _reads_lines(io_mode):
+        if io_mode != "ktui":
+            tell_config_notes(engine.list_creatures())
+        if task is not None:
+            members = engine.list_creatures()
+            for member in members:
+                await member.wait_restoration_ready()
+            replaced = engine.get_creature(focus).agent.output_router.default_output
+            task_run = TaskRun(engine, engine.get_creature(focus), task)
+            await replaced.stop()
+            for member in members:
+                task_run.take_in(member)
+            return await task_run.done(Path(store.path))
+        if lines:
             piped_run = PipedRun(engine, engine.get_creature(focus))
             await piped_run.hand_over()
             return await piped_run.wait()

@@ -48,6 +48,7 @@ BODY_OF = {
     "POST pearls/{pearl_id}/versions": {"based_on": "v", "content": "x"},
     "POST shell-lines": {"id": "line-one", "line": "x"},
     "POST memory/take-over": {"folder": "x"},
+    "POST active/look": {"look": "coral"},
     "POST undo": {"changes": [{"id": "c", "path": "x", "hunks": []}]},
 }
 MUTATIONS = {

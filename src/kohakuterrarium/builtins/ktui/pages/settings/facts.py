@@ -16,6 +16,7 @@ from kohakuterrarium.builtins.ktui.words import many, say
 from kohakuterrarium.llm.cost import add_cost, made_media, no_cost
 from kohakuterrarium.packages.installed.newer import Newer
 from kohakuterrarium.terrarium.creature.ops import agent_env
+from kohakuterrarium.utils.language import system_language
 
 if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.shell import KtuiShell
@@ -94,7 +95,7 @@ def package_rows(packages: list[Any]) -> list[Row]:
     """The installed packages' parts, by kind."""
     groups: dict[str, list[Row]] = {}
     for p in packages:
-        row = Row(p.name, one_line(p.description or "", VALUE_MAX))
+        row = Row(p.name, one_line(p.described(system_language()) or "", VALUE_MAX))
         groups.setdefault(str(p.type), []).append(row)
     rows: list[Row] = []
     for kind, parts in sorted(groups.items()):

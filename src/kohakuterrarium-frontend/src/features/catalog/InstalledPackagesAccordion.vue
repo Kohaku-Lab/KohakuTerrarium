@@ -66,8 +66,8 @@
       <!-- Body — contributions grouped by manifest slot.  Shown only
            when expanded (default Element Plus accordion behavior). -->
       <div class="flex flex-col gap-3 px-1 pt-1 pb-2 kt-text-caption">
-        <p v-if="pkg.description" class="text-warm-600 dark:text-warm-400 leading-snug break-words">
-          {{ pkg.description }}
+        <p v-if="describe(pkg)" class="text-warm-600 dark:text-warm-400 leading-snug break-words">
+          {{ describe(pkg) }}
         </p>
 
         <div class="flex items-center gap-1 kt-text-caption font-mono text-warm-500"><span class="i-carbon-folder kt-text-body shrink-0" /><PathText :path="pkg.path" /></div>
@@ -131,7 +131,7 @@ defineEmits(["update", "uninstall", "edit-files", "open-studio", "run"])
 const auth = useAuthStore()
 // The compact shell has no Studio.
 const { compact } = useShellKind()
-const { t } = useI18n()
+const { t, describe } = useI18n()
 
 // Empty array — accordion starts fully collapsed.  Multi-open mode is
 // the default for el-collapse without :accordion="true", so users can
@@ -200,7 +200,7 @@ function itemSubtitle(item) {
 }
 function itemDescription(item) {
   if (!item || typeof item !== "object") return ""
-  const d = item.description
+  const d = describe(item)
   return typeof d === "string" ? d : ""
 }
 

@@ -30,8 +30,11 @@ class ChannelsCommand(BaseUserCommand):
             creature = engine.get_creature(cid)
         except Exception:
             return UserCommandResult(error=say("unknown creature: {name}", name=cid))
-        listen = list(getattr(creature, "listen_channels", []) or [])
-        send = list(getattr(creature, "send_channels", []) or [])
+        known = engine.get_graph(creature.graph_id).channels
+        listen, send = (
+            [name for name in names or () if not (name in known and known[name].direct)]
+            for names in (creature.listen_channels, creature.send_channels)
+        )
         if not listen and not send:
             return UserCommandResult(
                 output=say(

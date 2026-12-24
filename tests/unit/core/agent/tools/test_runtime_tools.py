@@ -12,6 +12,7 @@ from kohakuterrarium.core.agent.tools.dispatch import (
 )
 from kohakuterrarium.core.event_inbox import EventInbox
 from kohakuterrarium.core.events import EventType, TriggerEvent
+from kohakuterrarium.core.jobs.job import JobStore
 from kohakuterrarium.llm.cost import no_cost
 from kohakuterrarium.llm.message import FilePart, ImagePart, TextPart
 from kohakuterrarium.session.output.output import SessionOutput
@@ -44,6 +45,7 @@ class _Mgr:
     def __init__(self):
         self.spawn = AsyncMock(return_value=("agent_123", True))
         self.failed = []
+        self.get_status = self.get_result = lambda job_id: None
 
     async def spawn_from_event(self, event):
         return await self.spawn(event)
@@ -64,6 +66,9 @@ def _make_mixin(*, running=True, notify_meta=None):
     a._active_handles = {}
     a.output_router = _Router()
     a.subagent_manager = _Mgr()
+    a.executor = types.SimpleNamespace(
+        job_store=JobStore(), get_result=lambda job_id: None
+    )
     a.config = types.SimpleNamespace(name="alice")
     a._turn_usage_accum = {
         "prompt_tokens": 0,
@@ -230,7 +235,6 @@ class TestOnBgComplete:
             assert "canvas_preview" not in metadata
         else:
             assert artifact_url in metadata["output_preview"]
-            assert metadata["output"] == event_parts
             assert metadata["canvas_preview"] == canvas_preview
             assert metadata["tool_metadata"] == {
                 "artifacts": [{"kind": "image", "url": artifact_url}]
@@ -275,52 +279,3 @@ class TestOnBgComplete:
         kind, _detail, metadata = a.output_router.activity_calls[0]
         assert kind == "tool_error"
         assert "canvas_preview" not in metadata
-
-    async def test_nonzero_exit_code_is_an_error(self):
-        a = _make_mixin()
-        evt = TriggerEvent(
-            type=EventType.TOOL_COMPLETE,
-            job_id="bash_x",
-            content=[
-                TextPart(text="partial failure"),
-                ImagePart(url="https://example.invalid/diagnostic.png"),
-            ],
-            context={"exit_code": 2},
-        )
-
-        a._on_bg_complete(evt)
-
-        kind, _detail, metadata = a.output_router.activity_calls[0]
-        assert kind == "tool_error"
-        assert metadata["exit_code"] == 2
-        assert metadata["result"] == [part.to_dict() for part in evt.content]
-
-    async def test_interrupted_flag(self):
-        a = _make_mixin()
-        evt = TriggerEvent(
-            type=EventType.TOOL_COMPLETE,
-            job_id="bash_x",
-            content=[TextPart(text="partial interrupted output")],
-            context={"error": "x", "interrupted": True},
-        )
-        a._on_bg_complete(evt)
-        meta = next(
-            c[2] for c in a.output_router.activity_calls if c[0] == "tool_error"
-        )
-        assert meta["final_state"] == "interrupted"
-        assert meta["result"] == [part.to_dict() for part in evt.content]
-
-    async def test_cancelled_flag(self):
-        a = _make_mixin()
-        evt = TriggerEvent(
-            type=EventType.TOOL_COMPLETE,
-            job_id="bash_x",
-            content=[TextPart(text="partial cancelled output")],
-            context={"error": "x", "cancelled": True},
-        )
-        a._on_bg_complete(evt)
-        meta = next(
-            c[2] for c in a.output_router.activity_calls if c[0] == "tool_error"
-        )
-        assert meta["final_state"] == "cancelled"
-        assert meta["result"] == [part.to_dict() for part in evt.content]

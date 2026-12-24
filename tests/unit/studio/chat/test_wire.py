@@ -302,3 +302,22 @@ async def test_nothing_that_was_answered_is_heard_again(house, chat, monkeypatch
     Post.letters.append(house.write("dm", "ann", "three"))
     texts = [texts for _, texts, _ in await _heard(house, 3)]
     assert texts == [["one"], ["two"], ["three"]]
+
+
+async def test_a_person_with_another_id_in_every_place(house, chat, monkeypatch):
+    """The owner links a group by a code of KT; it is good for one, and not to be guessed."""
+    monkeypatch.setattr(FakeChatApp, "ids_differ", True)
+    await house.link()
+    code = house.door.show()[0]["place_code"]
+    house.write("#work", "ann-there", "it is me", to_bot=True)
+    house.write("#work", "eve", f"no, me: {code}")
+    house.write("#work", "ann-there", f"{code} hello", to_bot=True)
+    await until(lambda: house.listener.heard)
+    assert house.listener.heard == [("#work", ["hello"], False)]
+    house.write("#work", "eve", f"{code} me too", to_bot=True)
+    await until(lambda: house.door.show()[0]["places"][0]["passers_by"])
+    (row,) = house.door.show()
+    assert row["places"][0]["people"] == {"ann-there": "ann-there"}
+    assert row["place_code"] not in ("", code)
+    house.write("#work", "bo", f"{row['place_code']} hi", to_bot=True)
+    await until(lambda: "bo" in house.door.show()[0]["places"][0]["people"])

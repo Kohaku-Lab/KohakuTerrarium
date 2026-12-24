@@ -2,17 +2,20 @@
 the launcher of a named server: those of its machines too."""
 
 import time
+from collections.abc import AsyncIterator
 from datetime import datetime
 from typing import Any
 from urllib.parse import quote
 
 from kohakuterrarium.builtins.ktui.format import age, one_line
-from kohakuterrarium.builtins.ktui.palette.entry import Entry
+from kohakuterrarium.builtins.ktui.said_search import Look, SavedEntry
 from kohakuterrarium.builtins.ktui.servers import client_of, refusal
 from kohakuterrarium.builtins.ktui.words import many, say
 from kohakuterrarium.session.machines import HOST_NODE
 from kohakuterrarium.session.run_state import STOP_AWAY, STOP_COMING
+from kohakuterrarium.session.search.query import searched_words
 from kohakuterrarium.studio.persistence.listed.reach import away_words, out_of_reach
+from kohakuterrarium.studio.persistence.session_index.said.finding import SaidPlaces
 from kohakuterrarium.utils.deferred import deferred_module
 
 httpx = deferred_module("httpx")
@@ -20,6 +23,7 @@ httpx = deferred_module("httpx")
 # as many as a server gives at once
 MOST = 500
 RESUME_SECONDS = 120
+CONNECT_SECONDS = 3
 Row = dict[str, Any]
 
 
@@ -28,8 +32,9 @@ async def rows_of(url: str) -> list[Row] | None:
     not list them."""
     try:
         async with client_of(url) as http:
+            patience = httpx.Timeout(30, connect=CONNECT_SECONDS)
             response = await http.get(
-                "/api/sessions", params={"limit": MOST}, timeout=30
+                "/api/sessions", params={"limit": MOST}, timeout=patience
             )
             listed = response.raise_for_status().json()["sessions"]
     except (httpx.HTTPError, ValueError, KeyError):
@@ -61,7 +66,7 @@ def _where(row: Row) -> str:
     return say("on {machine}", machine=machines)
 
 
-def entry_of(row: Row) -> Entry:
+def entry_of(row: Row) -> SavedEntry:
     """The session as a line of a list; its action is the name the server knows it by."""
     who = row.get("terrarium_name") or ", ".join((row.get("creatures") or [])[:3])
     who = who or ", ".join((row.get("agents") or [])[:3])
@@ -70,14 +75,15 @@ def entry_of(row: Row) -> Entry:
     asks = len(row.get("questions") or ())
     waits = many(asks, "{n} for you to decide", "{n} for you to decide") if asks else ""
     said = (waits, who, turns if shown else say("nothing said yet"), _where(row))
-    keys = ("title", "summary", "preview", "last_user", "said", "last_reply")
+    keys = ("title", "summary", "preview", "last_user", "last_reply")
     words = (*(row.get(key) for key in keys), row.get("config_path"), row.get("pwd"))
-    return Entry(
+    return SavedEntry(
         name=called(row),
         about=" · ".join(filter(None, said)),
         kind=_ago(row.get("last_active")),
         action=str(row["name"]),
         words=" ".join(str(one) for one in words if one),
+        files=(str(row["name"]),),
     )
 
 
@@ -89,17 +95,37 @@ def _ago(moment: Any) -> str:
     return age(max(0.0, time.time() - then))
 
 
-def items_of(rows: list[Row]) -> list[dict[str, Any]]:
-    """The rows as items of the launcher's list."""
-    return [
-        {
-            "label": one.name,
-            "detail": " · ".join(filter(None, (one.about, one.kind))),
-            "value": one.action,
-            "words": one.words,
-        }
-        for one in map(entry_of, rows)
-    ]
+def _part_of(row: Row, query: str) -> str:
+    """Where the words of ``query`` were said; a server names no place for what its page
+    shows of the session."""
+    if said := row.get("said"):
+        return str(said.get("text") or "")
+    words = searched_words(query.casefold())
+    texts = (str(row.get(key) or "") for key in ("preview", "last_user", "last_reply"))
+    return next((t for t in texts if any(w in t.casefold() for w in words)), "")
+
+
+def said_at(url: str) -> Look:
+    """What was said in the sessions that the server at ``url`` lists."""
+
+    async def look(query: str) -> AsyncIterator[SaidPlaces]:
+        asked, before = {"search": query, "limit": MOST, "read": "true"}, None
+        while query.strip():
+            async with client_of(url) as http:
+                try:
+                    response = await http.get("/api/sessions", params=asked, timeout=30)
+                    body = response.raise_for_status().json()
+                    left, rows = int(body.get("unread") or 0), body["sessions"]
+                except (httpx.HTTPError, ValueError, KeyError):
+                    return
+            parts = {str(row["name"]): _part_of(row, query) for row in rows}
+            yield SaidPlaces(parts, left)
+            # files that cannot be read now stay among those that are left
+            if not left or left == before:
+                return
+            before = left
+
+    return look
 
 
 def _path_of(name: str) -> str:
@@ -159,8 +185,8 @@ __all__ = [
     "called",
     "deletion_of",
     "entry_of",
-    "items_of",
     "machines_of",
     "resume",
     "rows_of",
+    "said_at",
 ]

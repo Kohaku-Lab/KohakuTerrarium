@@ -14,7 +14,7 @@ logger = get_logger(__name__)
 
 def chat_apps() -> list[dict[str, Any]]:
     """Every app that can be chosen: ``name``, ``title``, ``package``, ``steps``,
-    ``steps_i18n``, ``errors_i18n``."""
+    ``steps_i18n``, ``errors_i18n``, ``token_parts``."""
     rows = []
     for name, (package, entry) in sorted(_entries().items()):
         try:
@@ -28,6 +28,7 @@ def chat_apps() -> list[dict[str, Any]]:
                 "title": app_title(entry),
                 "package": package,
                 "steps": list(app.steps),
+                "token_parts": list(app.token_parts),
                 "steps_i18n": {
                     lang: list(said) for lang, said in app.steps_i18n.items()
                 },

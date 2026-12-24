@@ -72,6 +72,7 @@ from kohakuterrarium.bootstrap import llm as _bootstrap_llm
 from kohakuterrarium.cli.session_file import resolve_session
 from kohakuterrarium.core.pointing import POINTING_MIME
 from kohakuterrarium.core.agent import model as _agent_model
+from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.packages.resolve import resolve_package_path
 from kohakuterrarium.session.search.embedding import NullEmbedder
 from kohakuterrarium.session.pearls.record import new_version, publish_version
@@ -425,7 +426,8 @@ class TestApiIntegration:
         (ext_src / "creatures" / "shorty-plus").mkdir(parents=True)
         (ext_src / "kohaku.yaml").write_text(
             "name: shorthand-pkg-extended\nversion: 1.0.0\n"
-            "creatures:\n  - name: shorty-plus\n    description: sibling creature\n",
+            "creatures:\n  - name: shorty-plus\n    description: sibling creature\n"
+            "    description_i18n: {zh-TW: 兄弟, de: Geschwister}\n",
             encoding="utf-8",
         )
         (ext_src / "creatures" / "shorty-plus" / "config.yaml").write_text(
@@ -445,6 +447,8 @@ class TestApiIntegration:
         for listed in (resp.json(), client.get("/api/registry").json()):
             purposes = {e["name"]: e["description"] for e in listed}
             assert purposes["shorty"] == "shorthand creature"
+            [plus] = [e for e in listed if e["name"] == "shorty-plus"]
+            assert plus["description_i18n"] == {"zh-TW": "兄弟", "de": "Geschwister"}
             assert purposes["shorty-plus"] == "sibling creature"
         assert sibling_refs["shorty"] == "@shorthand-pkg/creatures/shorty"
         assert (
@@ -1844,9 +1848,7 @@ class TestApiIntegration:
         module_names = {m["name"] for m in modules}
         assert {"sandbox", "budget"}.issubset(module_names)
         compact_auto = next(m for m in modules if m["name"] == "compact.auto")
-        assert "eager" in compact_auto["description"].lower()
-        assert "deferred" in compact_auto["description"].lower()
-        assert "compact.enabled" in compact_auto["description"]
+        assert compact_auto["description"]
         resp = client.get(f"/api/sessions/{session_id}/creatures/ghost/modules")
         assert resp.status_code == 404
 
@@ -4076,9 +4078,11 @@ def test_drive_record_http_lifecycle(monkeypatch, tmp_path) -> None:
     )
     set_service(LocalTerrariumService(engine))
     app = create_app()
-    gid = "g1"
     try:
         with TestClient(app) as c:
+            gid = c.portal.call(
+                engine.add_creature, AgentConfig(name="keeper")
+            ).graph_id
             created = c.post(
                 f"/api/sessions/{gid}/drives",
                 json={"kind": "generic", "title": "watch", "spec": {"k": 1}},

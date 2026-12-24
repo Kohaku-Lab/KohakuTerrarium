@@ -13,8 +13,6 @@ markers included, is in ``test_every_cut.py``; here is what a call carries.
 import pytest
 
 from kohakuterrarium.parsing.events import (
-    BlockEndEvent,
-    BlockStartEvent,
     CommandEvent,
     OutputCallEvent,
     SubAgentCallEvent,
@@ -40,7 +38,6 @@ def _cfg(*, fmt: ToolCallFormat = BRACKET_FORMAT, **kw) -> ParserConfig:
         known_subagents=kw.pop("known_subagents", {"agent"}),
         known_commands=kw.pop("known_commands", {"info", "read_job"}),
         known_outputs=kw.pop("known_outputs", set()),
-        emit_block_events=kw.pop("emit_block_events", False),
     )
     for k, v in kw.items():
         setattr(c, k, v)
@@ -190,26 +187,32 @@ class TestXmlTool:
         assert tool.name == "read"
         assert tool.args == {"path": "x.py"}
 
-
-# ── block_events emission ────────────────────────────────────────────
-
-
-class TestBlockEvents:
-    def test_emits_block_start_and_end(self):
-        cfg = _cfg(known_tools={"bash"}, emit_block_events=True)
-        ev = _events("[/bash]ls[bash/]", cfg)
-        starts = [e for e in ev if isinstance(e, BlockStartEvent)]
-        ends = [e for e in ev if isinstance(e, BlockEndEvent)]
-        assert len(starts) == 1
-        assert len(ends) == 1
-        assert starts[0].block_type == "bash"
-
-    def test_xml_self_close_also_emits_block_start_and_end(self):
-        cfg = _cfg(fmt=XML_FORMAT, known_tools={"read"}, emit_block_events=True)
-        ev = _events('<read path="x"/>', cfg)
-        # Block start + tool + block end.
-        assert any(isinstance(e, BlockStartEvent) for e in ev)
-        assert any(isinstance(e, BlockEndEvent) for e in ev)
+    @pytest.mark.parametrize("size", [1, 7, 500])
+    @pytest.mark.parametrize(
+        "written, args",
+        [
+            ('<bash command="a > b"/>', {"command": "a > b"}),
+            ("<bash command='say \"hi\"'/>", {"command": 'say "hi"'}),
+            ('<bash command="ls /"/>', {"command": "ls /"}),
+            (
+                '<bash cwd="a/b">x && y</bash>',
+                {"cwd": "a/b", "command": "x && y"},
+            ),
+            (
+                '<bash command="a &lt; b &amp;&amp; say &quot;c&quot;"/>',
+                {"command": 'a < b && say "c"'},
+            ),
+        ],
+    )
+    def test_xml_attributes_hold_what_xml_allows(self, written, args, size):
+        # Fault: the tag ended at the first ">" or "/" inside a quoted value.
+        parser = StreamParser(_cfg(fmt=XML_FORMAT, known_tools={"bash"}))
+        text = f"Look. {written} Done."
+        pieces = [text[i : i + size] for i in range(0, len(text), size)]
+        events = [e for piece in pieces for e in parser.feed(piece)] + parser.flush()
+        assert [e.args for e in events if isinstance(e, ToolCallEvent)] == [args]
+        said = "".join(e.text for e in events if isinstance(e, TextEvent))
+        assert said == "Look.  Done."
 
 
 # ── parse_full convenience ───────────────────────────────────────────

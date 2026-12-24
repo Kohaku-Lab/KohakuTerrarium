@@ -14,7 +14,9 @@ chosen places, for every creature. Without a place no creature has the tools.
 | `desks.py` | the desks that are kept, whose they are now, and deleting those of a session |
 | `linux/` | the Linux screen; `hand/` runs beside it, `system/` is the recipe of the desktop; the places are `docker/`, `wsl/` and `direct/` |
 | `android/` | virtual phones; `sdk/` gets Google's programs, `phone/` starts, copies and reaches the phones, `hand/` has mouse and keyboard |
-| `windows/` | programs of the user's Windows behind their own windows; `hand/` holds them, `package.py` gets the driver |
+| `behind/` | what programs behind the user's own have in common on Windows and macOS: the place, the screen, the driver and its download, KohakuTerrarium's browser on the desk |
+| `windows/` | programs of the user's Windows behind their own windows; `hand/` holds them |
+| `macos/` | the same on a Mac; `permissions.py` has the two switches of macOS |
 | `shared/` | getting files, and talking to a program beside a screen |
 | `settings.py`, `access.py` | the user's choice; how a tool finds the session |
 
@@ -161,15 +163,24 @@ picture is put together from the windows of the desk alone.
   other program.
 - **Websites.** Chrome and Edge keep their entrance shut on the user's own profile. A
   website, a page on disk or a browser that an `open` step names therefore opens in a
-  window of KohakuTerrarium's own browser (`windows/browser.py`, `browser/kept/`), which
+  window of KohakuTerrarium's own browser (`behind/browser.py`, `browser/kept/`), which
   the desk shows and drives like any other window. The `Desk` brings what opens it, so
   nothing here imports the browser. With switches in `arguments`, without a part in that
   browser, or while it cannot open, the user's browser opens, and the creature is told.
 - **What the driver leaves out.** `hand/own/` posts keys, text and clicks to the part of
   a window that listens, with Ctrl, Shift and Alt set only for its thread; scrolls pages
-  through UI Automation; and draws menus the driver gives no picture of. Typed text
-  counts only when it is seen in the picture. The pointer, the front and the keyboard of
-  the user are not used.
+  through UI Automation; and draws menus the driver gives no picture of. The pointer, the
+  front and the keyboard of the user are not used.
+- **Keys and text** go through `hand/own/keyboard.py` first, as the driver calls keys sent
+  that never arrived. A character that has a key is posted as that key, as MuseScore and
+  games take nothing else; an input method leaves posted keys alone. Before a key that
+  needs Shift, and between keys and characters without one, it waits until the program
+  took what came before. A program that reads the keyboard itself (raw input), such as
+  Blender, gets no keys here.
+- **Without an effect.** `shared/effect.py` compares the window before and after `type`
+  and `key`, here and on a Linux desktop; when nothing changed the creature gets a
+  sentence, and the list goes on. On Linux `linux/hand/method.py` switches fcitx or ibus
+  to plain letters while keys are pressed.
 - **Words** are read from the picture of the desk by `shared/reader.py`, in the hand.
   Setting up fetches onnxruntime (MIT) for this Python and the two PP-OCRv6 networks
   (Apache 2.0) with fixed checksums; numpy comes with KohakuTerrarium. When they cannot
@@ -190,6 +201,38 @@ picture is put together from the windows of the desk alone.
   the user's and a game in front: clicks, typing and drags reach both while the pointer,
   the clipboard and the time of the last input stay as they are, and a step waits while
   the user draws. A text typed without a pause arrives whole while two programs open.
+
+## Mac programs in the background
+
+`macos.background` is made like `windows.background`: one process for each desk,
+`macos/hand/`, the same lines, the same driver. `hand/system/` holds every call into macOS
+(ctypes) and loads only there; the rest is tested with a Mac made of plain values
+(`tests/helpers/fake_mac.py`).
+
+- **Permissions.** macOS counts Accessibility and Screen Recording for the app that answers
+  for a process: KohakuTerrarium.app, or the terminal `kt` was started in. A running
+  process is not told of a change, so `hand/asking.py` runs anew for each question. Without
+  both the place is `CAN_SET_UP` with `permissions_missing`; its `controls` lead to the two
+  pages of System Settings. An app without a signature loses both at every update while the
+  switch stays on.
+- **Whose windows.** On a Mac one program has windows of the user and of the creature, so
+  the desk owns windows and not programs (`hand/owners.py`): those of programs it started,
+  and in a program that ran before only those that came with a step. The programs of a
+  script are told by their session (`getsid`), as they lose their parent.
+- **Opening** starts a program that the user has open a second time. Browsers, Finder,
+  System Settings, App Store, Mail and Messages exist once and get a window more.
+- **Quitting.** Cmd+Q, Cmd+H and the like act on a whole program. Where one has a window of
+  the user they are not sent, and the creature is told to close its own window.
+- **Typing.** Text goes to the text field through Accessibility or as characters to the one
+  process. Keys need a plain layout: `hand/writing.py` turns one on when they are sent, not
+  while the user types, and the user's input method comes back after that.
+- **Pictures.** The driver takes each window by itself, also a covered one. macOS tells
+  nobody that a window changed, so the live view asks: ten times a second while something
+  moves, twice for the top one, every two seconds for the others.
+- **The menu bar** belongs to the program in front and is not on the desk; a `menu` step
+  chooses from it by name through Accessibility.
+- **Words** need the onnxruntime wheel for Apple silicon and macOS 14.
+- **Tried** so far with tests alone. `scripts/mac_trial/` does the steps on GitHub's Macs.
 
 ## The program beside a Linux screen
 

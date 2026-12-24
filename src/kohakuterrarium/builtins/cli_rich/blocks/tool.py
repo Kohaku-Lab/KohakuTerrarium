@@ -140,9 +140,10 @@ class ToolCallBlock:
             self.prompt_tokens = metadata.get("prompt_tokens", 0) or 0
             self.completion_tokens = metadata.get("completion_tokens", 0) or 0
 
-    def set_error(self, error: str = "") -> None:
+    def set_error(self, error: str = "", output: str = "") -> None:
         self.status = "error"
         self.error = error or "unknown error"
+        self.output = "" if output.strip() == self.error.strip() else output
         self.finished_at = time.monotonic()
 
     def promote_to_background(self) -> None:
@@ -257,7 +258,11 @@ class ToolCallBlock:
             error_text = Text()
             error_text.append(GUTTER_GLYPH, style="bright_black")
             error_text.append(self.error or "error", style=COLOR_ERROR)
-            return error_text
+            printed = self._committed_output()
+            return error_text if printed is None else Group(error_text, printed)
+        return self._committed_output()
+
+    def _committed_output(self) -> RenderableType | None:
 
         base = _normalise_tool_name(self.name)
         limit = _commit_line_limit(base, COMMITTED_PREVIEW_LINES)

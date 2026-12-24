@@ -3,6 +3,7 @@
 import asyncio
 import logging
 import time
+from types import SimpleNamespace
 
 import httpx
 import pytest
@@ -140,13 +141,17 @@ async def test_a_silent_worker_does_not_make_the_lists_change(
     ):
         meta_for(service)[sid] = {"name": sid, "on_node": node, "creature_id": one}
     monkeypatch.setattr(changes, "SETTLE_SECONDS", 10)
+    monkeypatch.setattr(changes, "SHARED_SECONDS", 0)
     monkeypatch.setattr(changes, "get_service", lambda *_: service)
     # The first read takes in what the workers run; from then on nothing changes.
     await active.active_session_rows(service)
     names = ["runtime_graph", "active_sessions", "open_sessions", "projects"]
     names += [f"session:{alice.graph_id}", f"session:{lost}"]
     watch = changes.Watch(
-        changes.Caller(None, None, SessionFolders(tmp_path), ()), lambda: None
+        changes.Caller(
+            SimpleNamespace(app=FastAPI()), None, SessionFolders(tmp_path), ()
+        ),
+        lambda: None,
     )
     watch.choose(names)
     assert await watch.settle() == (True, [])

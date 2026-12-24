@@ -149,11 +149,13 @@ class LiveRegion:
         block.set_done(output, **metadata)
         return self._finalize_block(block)
 
-    def update_tool_error(self, job_id: str, error: str = "") -> RenderableType | None:
+    def update_tool_error(
+        self, job_id: str, error: str = "", output: str = ""
+    ) -> RenderableType | None:
         block = self.tool_blocks.get(job_id)
         if block is None:
             return None
-        block.set_error(error)
+        block.set_error(error, output)
         return self._finalize_block(block)
 
     def _finalize_block(self, block: ToolCallBlock) -> RenderableType | None:

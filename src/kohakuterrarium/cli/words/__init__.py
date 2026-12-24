@@ -11,6 +11,7 @@ from kohakuterrarium.cli.words import (
     check,
     errors,
     link,
+    models,
     packages,
     run,
     serve,
@@ -52,6 +53,7 @@ WORDS: Table = (
     | errors.WORDS
     | link.WORDS
     | machine_words.WORDS
+    | models.WORDS
     | newer_words.WORDS
     | packages.WORDS
     | run.WORDS
