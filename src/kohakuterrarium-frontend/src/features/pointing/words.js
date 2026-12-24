@@ -30,6 +30,7 @@ export const WORDS = {
   "setup.models": [],
   "setup.problem": [],
   "setup.done": [],
+  "lessons.begin": "setup.startTutorial",
   "subscription.sign-in:": ["settings.oauth.login", "settings.oauth.relogin"],
   "keys.unfold": ["settings.providers.showUnconfigured"],
   "key.edit:": ["settings.keys.setKey", "settings.providers.changeKey"],

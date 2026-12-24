@@ -12,6 +12,7 @@
   "setup.models": {"place": "settings/setup/first-model", "done": "click", "what": "The models to choose from, when there are several"},
   "setup.problem": {"place": "settings/setup/first-model", "done": "next", "what": "Says what went wrong; leave it out with unless=setup.done"},
   "setup.done": {"place": "settings/setup/first-model", "done": "next", "what": "A model has answered; the last step of every way here"},
+  "lessons.begin": {"place": "settings/setup/learn", "done": "click", "what": "Begins the tutorial, five short lessons in a practice folder where nothing can break; the best start for somebody new to KT"},
   "subscription.sign-in:": {"place": "settings/providers/subscriptions", "done": "click", "what": "Starts the sign-in with a subscription; NAME is codex; its models work then. model.pick: and model.default choose the one new creatures start with", "then": ["model.pick:", "model.default"]},
   "keys.unfold": {"place": "settings/providers/keys", "done": "click", "what": "Shows the providers without a key", "opens": true},
   "key.edit:": {"place": "settings/providers/keys", "done": "click", "what": "Opens the field for the key of a provider, such as openrouter or an own one", "opens": true, "behind": "keys.unfold"},
