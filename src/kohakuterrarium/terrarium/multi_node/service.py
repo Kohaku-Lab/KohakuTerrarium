@@ -211,8 +211,8 @@ class MultiNodeTerrariumService(
         # The starts and resumes now running, with the creature ids they claim.
         self._id_claims: list[IdClaim] = []
         # Cross-node subscription bookkeeping — keyed by
-        # ``(my_node, peer_node, graph_id, channel)`` to a refcount.
-        self._cross_subs: dict[tuple[str, str, str, str], int] = {}
+        # ``(my_node, peer_node, graph_id, channel)`` to my graphs that hear.
+        self._cross_subs: dict[tuple[str, str, str, str], frozenset[str]] = {}
         # Cluster-graph linkage: a set of unordered pairs of
         # ``(node_id, engine_graph_id)`` tuples that have been linked
         # by a cross-node channel replication.  ``runtime_graph_snapshot``

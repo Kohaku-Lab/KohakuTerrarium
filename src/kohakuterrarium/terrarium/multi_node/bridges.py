@@ -9,6 +9,7 @@ from collections.abc import Iterable, Mapping
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.terrarium.multi_node.group.returned import settle_told
+from kohakuterrarium.terrarium.multi_node.hearing import hearing, note_hearing
 from kohakuterrarium.terrarium.multi_node.left_behind import carry_out
 from kohakuterrarium.terrarium.multi_node.names import is_here
 from kohakuterrarium.terrarium.multi_node.record import (
@@ -54,8 +55,7 @@ async def learn_bridges(
         if any(record.saved_owner(graph) not in ("", node) for node, graph in ends):
             continue
         channels.setdefault(bridge.link, set()).add(bridge.channel)
-        if bridge.subscription not in service._cross_subs:
-            record.subscriptions.setdefault(bridge.subscription, 1)
+        note_hearing(service, bridge.subscription, bridge.hearer[1])
         if HOST_NODE in (bridge.hearer[0], bridge.sender[0]):
             record.unheard.add(bridge)
     for link, names in channels.items():
@@ -107,6 +107,8 @@ async def hear_again(service: "MultiNodeTerrariumService") -> None:
             logger.exception("a channel between nodes is not heard", bridge=str(bridge))
         else:
             waiting.discard(bridge)
+            if hearing(service, bridge.subscription):
+                note_hearing(service, bridge.subscription, bridge.hearer[1])
 
 
 async def end_subscriptions(service: "MultiNodeTerrariumService") -> None:
@@ -116,7 +118,7 @@ async def end_subscriptions(service: "MultiNodeTerrariumService") -> None:
         if not set(key[:2]) <= set(service.connected_nodes()):
             continue
         del record.unended[key]
-        if key not in service._cross_subs and key not in record.subscriptions:
+        if not hearing(service, key):
             await unsubscribe(service, key, target_graph)
 
 
