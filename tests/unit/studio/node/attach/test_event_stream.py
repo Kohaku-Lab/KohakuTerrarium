@@ -7,7 +7,7 @@ import pytest
 
 from kohakuterrarium.core.compact.manager import CompactConfig
 from kohakuterrarium.core.jobs.executor import Executor
-from kohakuterrarium.core.jobs.serial_lock import LockedCall
+from kohakuterrarium.core.jobs.call_order import OrderedCall
 from kohakuterrarium.llm.cost import no_cost
 from kohakuterrarium.modules.output.event import OutputEvent
 from kohakuterrarium.modules.output.router.router import OutputRouter
@@ -166,7 +166,7 @@ def test_a_long_output_is_sent_as_its_preview():
     assert activity["output"] == own["output"] == full[:5000]
 
 
-def test_a_wait_for_the_lock_reaches_the_page_with_the_job_that_holds_it():
+def test_a_wait_for_another_call_reaches_the_page_with_that_call():
     q: asyncio.Queue = asyncio.Queue()
     so = StreamOutput("src", q)
     agent = SimpleNamespace(
@@ -174,8 +174,8 @@ def test_a_wait_for_the_lock_reaches_the_page_with_the_job_that_holds_it():
     )
     executor = Executor()
     executor._agent = agent
-    call = LockedCall("edit_1", "edit", "a.py")
-    executor._emit_waiting_for(call, LockedCall("bash_9", "bash", "npm run dev"))
+    call = OrderedCall("edit_1", "edit", "a.py")
+    executor._emit_waiting_for(call, OrderedCall("bash_9", "bash", "npm run dev"))
     msg = q.get_nowait()
     assert (msg["activity_type"], msg["job_id"]) == ("tool_waiting", "edit_1")
     assert (

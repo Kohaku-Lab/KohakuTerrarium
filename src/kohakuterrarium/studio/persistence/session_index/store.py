@@ -13,6 +13,7 @@ from collections.abc import Iterable, Iterator
 from concurrent.futures import Future, ThreadPoolExecutor
 from contextlib import suppress
 from dataclasses import asdict, dataclass
+from functools import cache
 from pathlib import Path
 from threading import Event, RLock
 from typing import Any
@@ -52,11 +53,13 @@ from kohakuterrarium.utils.file.computer import (
 )
 from kohakuterrarium.utils.file.hold import FileHold
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.moved import has_moved, now_at
 
 logger = get_logger(__name__)
 
 
 _ABSENT = object()
+_FOLDERS = ("pwd", "config_path")
 
 
 def _iter_kv_keys(kv: KVault) -> Iterator[str]:
@@ -450,9 +453,14 @@ class SessionIndex:
         return list(_iter_kv_keys(self._entries))
 
     def _entry_rows(self) -> Iterator[dict[str, Any]]:
+        """The entries; folders of this computer are where they are after a move of KT."""
+        moved, now = has_moved(), cache(now_at)
         for _, entry in read_prefix(self._entries, what="index entry"):
-            if isinstance(entry, dict):
-                yield entry
+            if not isinstance(entry, dict):
+                continue
+            if moved and not entry.get("node_id"):
+                entry |= {name: now(entry.get(name) or "") for name in _FOLDERS}
+            yield entry
 
     def iter_entries(self) -> Iterator[dict[str, Any]]:
         """Yield all entries without internal search fields.
@@ -463,13 +471,14 @@ class SessionIndex:
         for entry in self._entry_rows():
             yield _strip_internal(entry)
 
-    def as_one(self, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
-        """``rows`` of :meth:`iter_entries` with those of one team as one row."""
-        kept = {str(row.get("filename") or "") for row in rows}
-        entries = [
-            one for one in self._entry_rows() if str(one.get("filename") or "") in kept
-        ]
-        return [_strip_internal(row) for row in fold(entries, entries)]
+    def stored(self) -> list[dict[str, Any]]:
+        """All rows as they are stored, to choose from for :meth:`as_one`."""
+        return list(self._entry_rows())
+
+    @staticmethod
+    def as_one(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """``rows`` of :meth:`stored` as listing rows, those of one team as one."""
+        return [_strip_internal(row) for row in fold(rows, rows)]
 
     def home_of(self, name: str) -> dict[str, Any] | None:
         """The entry whose folder and machine the listed row of session ``name`` has."""

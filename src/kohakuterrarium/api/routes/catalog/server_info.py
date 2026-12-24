@@ -13,10 +13,11 @@ from importlib.metadata import version as _pkg_version
 from pathlib import Path
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import Depends, HTTPException, Request
 
 from kohakuterrarium.api.account_folder import get_account_folder
 from kohakuterrarium.api.deps import get_service
+from kohakuterrarium.api.routing import Router
 from kohakuterrarium.api.work_folders import WorkFolders, get_work_folders
 from kohakuterrarium.launcher.migration import is_launcher_install
 from kohakuterrarium.utils.config_dir import config_dir, saved_sessions_dir
@@ -27,7 +28,7 @@ logger = get_logger(__name__)
 
 package_install = deferred("kohakuterrarium.launcher.package_install:package_install")
 
-router = APIRouter()
+router = Router()
 
 
 # Import time is the stable baseline for daemon uptime.

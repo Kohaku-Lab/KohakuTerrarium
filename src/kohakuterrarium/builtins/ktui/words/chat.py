@@ -949,6 +949,20 @@ WORDS = {
         "이 세션에서 {tool} 항상 허용",
         "{tool} in dieser Sitzung immer erlauben",
     ),
+    "all browser tools": (
+        "所有瀏覽器工具",
+        "所有浏览器工具",
+        "すべてのブラウザーツール",
+        "모든 브라우저 도구",
+        "Alle Browser-Werkzeuge",
+    ),
+    "all computer tools": (
+        "所有電腦工具",
+        "所有电脑工具",
+        "すべてのコンピューターツール",
+        "모든 컴퓨터 도구",
+        "Alle Computer-Werkzeuge",
+    ),
     "Always allow {tool} in this run": (
         "這次執行都允許 {tool}",
         "这次执行都允许 {tool}",
@@ -1202,6 +1216,13 @@ WORDS = {
         "KT のスタンプをダウンロードしますか（{size}）？",
         "KT 스티커를 다운로드할까요({size})?",
         "KT-Sticker herunterladen ({size})?",
+    ),
+    "the stickers cannot be reached right now, try again later": (
+        "目前連不到貼圖，請稍後再試",
+        "目前连不到贴纸，请稍后再试",
+        "いまはスタンプを取得できません。あとでもう一度お試しください",
+        "지금은 스티커를 받을 수 없습니다. 나중에 다시 시도하세요",
+        "die Sticker sind gerade nicht erreichbar, bitte später noch einmal versuchen",
     ),
     "the stickers were not downloaded: {why}": (
         "貼圖沒有下載完成：{why}",

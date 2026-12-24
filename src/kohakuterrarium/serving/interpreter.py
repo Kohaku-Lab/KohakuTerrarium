@@ -5,6 +5,7 @@ import os
 import sys
 
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.math_threads import import_numpy
 
 logger = get_logger(__name__)
 
@@ -42,6 +43,18 @@ def _setting(name, parse, default):
     except ValueError:
         logger.warning("Ignoring an invalid setting", setting=name, value=text)
         return default
+
+
+def begin_loading() -> None:
+    """Before a server imports its modules: nothing of them is garbage."""
+    import_numpy()
+    gc.disable()
+
+
+def end_loading() -> None:
+    """After them: collect garbage again, and leave out what is there now."""
+    gc.freeze()
+    gc.enable()
 
 
 def tune_server_interpreter() -> None:

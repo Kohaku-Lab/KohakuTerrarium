@@ -1,6 +1,6 @@
 <template>
   <AppSheet v-if="isCompact" full :title="t('stickers.title')" body-class="flex flex-col" test-id="stickers" @close="emit('close')"><StickerPanel class="flex-1 min-h-0 px-3 pt-3" touch @pick="pick" /></AppSheet>
-  <section v-else ref="panelEl" class="sticker-float kt-v2-float kt-v2-edge rounded-xl border shadow-xl" role="dialog" :aria-label="t('stickers.title')" :style="{ height: `${height}px` }" data-test="stickers"><StickerPanel class="h-full min-h-0 p-3 pb-0" @pick="pick" /></section>
+  <section v-else ref="panelEl" class="sticker-float kt-v2-float kt-v2-edge rounded-xl border shadow-xl" role="dialog" :aria-label="t('stickers.title')" :style="{ height: `${height}px` }" data-over-composer data-test="stickers"><StickerPanel class="h-full min-h-0 p-3 pb-0" @pick="pick" /></section>
 </template>
 
 <script setup>

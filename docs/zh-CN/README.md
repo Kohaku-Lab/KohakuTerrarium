@@ -35,6 +35,7 @@ KohakuTerrarium 是一个用于构建真正 Agent 的框架，而不只是 LLM �
 - [第一个自定义工具](tutorials/first-custom-tool.md)
 - [第一个插件](tutorials/first-plugin.md)
 - [第一个包](tutorials/first-package.md)
+- [在 Studio 做第一个包](tutorials/first-package-in-studio.md)
 - [给你的主机加锁](tutorials/locking-down-your-host.md)
 
 ### Guides
@@ -47,6 +48,7 @@ KohakuTerrarium 是一个用于构建真正 Agent 的框架，而不只是 LLM �
 - [模型与密钥](guides/models-and-keys.md)：连接供应商、存放密钥或登录、选择模型。
 - [改东西前先询问](guides/asking-before-changes.md)：生物在运行命令或改文件之前要不要先问你。
 - [应用的设置](guides/settings.md)：主题、语言、通知、日志文件、文件夹，以及哪些东西对外开放。
+- [备份与搬家](guides/back-up-and-move.md)：复制 KT、换新电脑，以及换了位置的文件夹。
 - [费用](guides/cost.md)：一个会话花了多少，以及怎么少花一点。
 - [终端界面](guides/ktui.md)：ktui 的页面、按键与命令。
 - [终端命令](guides/terminal-commands.md)：一行命令安装、`kt-ui` 与它的启动画面、关掉终端后仍继续的会话。

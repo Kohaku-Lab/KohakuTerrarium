@@ -5,7 +5,7 @@ import json
 from collections.abc import Awaitable
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi import Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
 from kohakuterrarium.api.content_headers import untrusted_content_headers
@@ -16,6 +16,7 @@ from kohakuterrarium.api.routes.sessions_v2._helpers import (
     place_to_read,
     resolve_creature_id,
 )
+from kohakuterrarium.api.routing import Router
 from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
 from kohakuterrarium.errors import InvalidRequestError, NotFoundError
 from kohakuterrarium.session.history.branch_paths import InvalidBranchViewError
@@ -40,7 +41,7 @@ saved_as = deferred("kohakuterrarium.studio.sessions.pearls.reading:saved_as")
 
 logger = get_logger(__name__)
 
-router = APIRouter()
+router = Router()
 
 # How long one creature may keep the pearls of the others waiting.
 SESSION_READ_SECONDS = 3.0

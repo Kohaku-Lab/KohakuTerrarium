@@ -130,6 +130,12 @@ def named(widget_id: str, spec: dict[str, Any]) -> str:
     return f'{question[0] if question else widget_id} "{spec.get("title") or ""}"'
 
 
+def may_answer_hint(asked: str, closes_with: str) -> str:
+    """Tells beside words of the user which open question, :func:`named`, they may answer."""
+    how = closes_with.format(id=asked.partition(" ")[0])
+    return f"[Your question {asked} is open. If this answers it, {how}]"
+
+
 def answer_message(
     widget_id: str, spec: dict[str, Any], answer: Answer, by: str = ""
 ) -> str:
@@ -229,6 +235,7 @@ __all__ = [
     "is_proposal",
     "is_question_id",
     "left_open",
+    "may_answer_hint",
     "named",
     "new_question_id",
     "ran_lines",

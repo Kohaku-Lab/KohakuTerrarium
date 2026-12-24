@@ -119,12 +119,14 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown, true))
   line-height: 1.25;
   text-align: left;
   text-overflow: ellipsis;
+  unicode-bidi: plaintext;
   white-space: nowrap;
 }
 .canvas-title-text > * {
   display: block;
   overflow: hidden;
   text-overflow: ellipsis;
+  unicode-bidi: plaintext;
 }
 .canvas-title-text > b {
   font-weight: 500;

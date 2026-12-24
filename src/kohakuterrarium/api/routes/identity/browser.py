@@ -5,15 +5,16 @@ Everything takes ``node`` for a connected machine; without it this one is meant.
 
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import Depends, HTTPException
 from pydantic import BaseModel
 
 from kohakuterrarium.api.auth import verify_admin_token
 from kohakuterrarium.api.deps import get_service
+from kohakuterrarium.api.routing import Router
 from kohakuterrarium.errors import KTError
 from kohakuterrarium.terrarium.service.service import TerrariumService
 
-router = APIRouter(dependencies=[Depends(verify_admin_token)])
+router = Router(dependencies=[Depends(verify_admin_token)])
 
 
 async def _ask(service: TerrariumService, node: str, name: str, **args: Any) -> Any:

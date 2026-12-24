@@ -11,7 +11,7 @@
       <KButton v-if="program.fetched && !going" size="sm" variant="ghost" :disabled="busy" data-action="remove" @click="run(() => browserAPI.remove(node))">{{ t("browser.program.remove") }}</KButton>
       <KButton v-for="one in offers" :key="one.key" size="sm" :variant="one.first ? 'primary' : 'secondary'" :disabled="busy" :data-action="one.key" @click="fetchIt(one.chromium)">{{ one.label }}</KButton>
     </SettingsRow>
-    <SettingsRow v-if="ready || logins.used" :title="t('browser.logins')" :hint="t('browser.logins.hint')" :status="loginsText" :tone="logins.elsewhere?.length ? 'warn' : 'muted'" data-test="browser-logins">
+    <SettingsRow v-if="ready || logins.used" :title="t('browser.logins')" :hint="t('browser.logins.hint')" :status="loginsText" :tone="logins.elsewhere?.length ? 'warn' : signedIn ? 'ok' : 'muted'" data-test="browser-logins">
       <el-popconfirm v-if="logins.used" :title="t('browser.logins.empty.confirm')" width="280" @confirm="run(() => browserAPI.empty(node))">
         <template #reference>
           <KButton size="sm" variant="ghost" :disabled="busy" data-action="empty">{{ t("browser.logins.empty") }}</KButton>
@@ -19,10 +19,10 @@
       </el-popconfirm>
       <KButton v-if="logins.signing_in" size="sm" variant="primary" :disabled="busy" data-action="signed-in" @click="run(() => browserAPI.signedIn(node))">{{ t("browser.logins.done") }}</KButton>
       <KButton v-else-if="ready && logins.window" size="sm" :disabled="busy" data-action="sign-in" @click="run(() => browserAPI.signIn(node))">{{ t("browser.logins.signIn") }}</KButton>
-      <KButton v-if="ready && !logins.signing_in" size="sm" :aria-pressed="here" data-action="sign-in-here" @click="here = !here">{{ t(here ? "browser.logins.hereDone" : "browser.logins.here") }}</KButton>
+      <KButton v-if="ready && !logins.signing_in && !here" size="sm" data-action="sign-in-here" @click="here = true">{{ t("browser.logins.here") }}</KButton>
     </SettingsRow>
   </SettingsGroup>
-  <SignInHere v-if="here && ready && !logins.signing_in" :key="node" :node="node" />
+  <SignInHere v-if="here && ready && !logins.signing_in" :key="node" :node="node" @done="here = false" />
 </template>
 
 <script setup>
@@ -46,7 +46,7 @@ const NAMES = { chromium: "Chromium", chrome: "Google Chrome", msedge: "Microsof
 const { t } = useI18n()
 const { value, error, busy, take, run } = usePolled(
   () => browserAPI.read(props.node),
-  (now) => now.program.status === "setting_up" || now.logins.signing_in,
+  (now) => now.program.status === "setting_up" || now.logins.signing_in || now.logins.signing_in_here,
 )
 /** The user signs in on this page. */
 const here = ref(false)
@@ -88,11 +88,17 @@ const offers = computed(() => {
   return found.map((one, index) => ({ ...one, first: index === 0 && !ready.value }))
 })
 
+/** The websites that were signed in to on this page. */
+const signedIn = computed(() => {
+  const sites = (logins.value.signed_in_to || []).join(", ")
+  return sites && t("browser.logins.signedIn", { sites })
+})
+
 const loginsText = computed(() => {
   if (logins.value.signing_in) return t("browser.logins.open")
   const others = (logins.value.elsewhere || []).map((name) => NAMES[name] || name).join(", ")
-  if (others) return t("browser.logins.elsewhere", { others, name: programName.value })
-  return logins.value.window ? "" : t("browser.logins.noScreen")
+  if (others) return [signedIn.value, t("browser.logins.elsewhere", { others, name: programName.value })].filter(Boolean).join(" ")
+  return signedIn.value || (logins.value.window ? "" : t("browser.logins.noScreen"))
 })
 
 /** Getting a browser means that creatures shall use it; another one beside it does not. */

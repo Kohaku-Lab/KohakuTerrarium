@@ -955,7 +955,11 @@ class Controller:
         if self.before_send is not None:
             self.before_send()
         prompt_head = context_head(self.conversation)
-        messages = self.pinned.apply(self.conversation.to_messages(slips=True))
+        messages = self.pinned.apply(
+            self.conversation.to_messages(
+                slips=True, known_names=self.registry.known_names()
+            )
+        )
         messages = await self._resolve_message_files(messages)
 
         # They belong to this request only, so they stand beside its newest message.

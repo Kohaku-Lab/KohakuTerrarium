@@ -99,7 +99,8 @@ def test_without_kohakutui_the_surface_before_it_opens(
 
 def test_kt_ui_says_what_is_missing(opened, without_kohakutui, capsys):
     assert ui.main(["general"]) == 1 and opened == []
-    assert "kohakutui is not installed" in capsys.readouterr().err
+    said = capsys.readouterr().err
+    assert "not installed" in said and "kohakutui" in said.splitlines()[-1]
 
 
 def test_without_a_name_one_chooses_from_the_list(

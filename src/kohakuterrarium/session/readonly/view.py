@@ -14,6 +14,7 @@ from typing import Any
 from kohakuvault import KVault
 
 from kohakuterrarium.session.errors import SessionNotReadyError, SessionViewClosedError
+from kohakuterrarium.session.moved import followed_meta
 from kohakuterrarium.session.occupancy.registry import live_store_for
 from kohakuterrarium.session.occupancy.gate import ResourceLease, acquire_legacy
 from kohakuterrarium.session.store.events.discovery import (
@@ -199,7 +200,7 @@ class SessionReadView:
             found = find_agents(self._namespaces())
             known += [name for name in found if name not in known]
         meta["agents"] = known
-        return self._joined_names().meta(meta)
+        return followed_meta(self._joined_names().meta(meta))
 
     def _namespaces(self) -> list[str]:
         """Every event namespace; a store writing the file here knows them already."""

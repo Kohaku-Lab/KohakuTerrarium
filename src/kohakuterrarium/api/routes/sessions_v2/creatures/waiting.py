@@ -7,10 +7,11 @@ through these routes. A creature that can be reached gets it at once.
 import asyncio
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import Depends, HTTPException
 from pydantic import BaseModel
 
 from kohakuterrarium.api.deps import get_command_authority, get_service
+from kohakuterrarium.api.routing import Router
 from kohakuterrarium.api.schemas import ContentPartPayload
 from kohakuterrarium.errors import error_text
 from kohakuterrarium.laboratory.delivery.held import Delivery
@@ -34,7 +35,7 @@ from kohakuterrarium.terrarium.multi_node.service import (
 )
 from kohakuterrarium.terrarium.service.service import TerrariumService
 
-router = APIRouter()
+router = Router()
 
 
 class TypedInput(BaseModel):

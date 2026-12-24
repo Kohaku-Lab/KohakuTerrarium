@@ -54,7 +54,7 @@ def import_session_file(source: Path, session_dir: Path) -> str:
     target = session_dir / f"{name}{SESSION_SUFFIX}"
     if not looks_broken(source):
         try:
-            copy_database(source, target)
+            copy_database(source, target, snapshot=True)
             return name
         except sqlite3.DatabaseError as exc:
             target.unlink(missing_ok=True)

@@ -108,7 +108,7 @@ function open(name) {
   background: none;
   color: inherit;
   font: inherit;
-  text-align: start;
+  text-align: left;
   cursor: pointer;
 }
 .room-member__who {

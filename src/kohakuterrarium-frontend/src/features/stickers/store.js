@@ -52,6 +52,31 @@ export async function downloadStickers() {
 /** The list, null until somebody has asked for it; reactive. */
 export const stickersHere = () => (shelf.value.host === hostNow() ? shelf.value : null)
 
+/**
+ * `stickers` so that those of one figure stand apart: always one of the figure with the
+ * most left that is none of the last two, or not the last where one figure has too many.
+ */
+export function mixFigures(stickers) {
+  const left = new Map()
+  for (const one of stickers) {
+    const figure = one.who[0] || ""
+    left.set(figure, [...(left.get(figure) || []), one])
+  }
+  const most = (names) => names.reduce((a, b) => (left.get(b).length > left.get(a).length ? b : a))
+  const out = []
+  let last = []
+  while (left.size) {
+    const names = [...left.keys()]
+    const many = left.get(most(names)).length * 3 - 2 > stickers.length - out.length
+    const apart = names.filter((name) => !last.slice(many ? -1 : -2).includes(name))
+    const next = most(apart.length ? apart : names)
+    out.push(left.get(next).shift())
+    if (!left.get(next).length) left.delete(next)
+    last = [last.at(-1), next]
+  }
+  return out
+}
+
 /** The words of a sticker in `locale`. */
 export const wordsOf = ({ says }, locale) => says[locale] || says.en || Object.values(says)[0]
 export const tokenOf = (sticker, locale) => stickerToken(wordsOf(sticker, locale))

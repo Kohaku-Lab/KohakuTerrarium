@@ -157,7 +157,7 @@ def self_update_cli(args: argparse.Namespace) -> int:
         )
         return 0
 
-    result = run_update()
+    result = run_update(ahead=True)
     if not result.ok:
         _print(f"kt self-update: failed — {reason(result.error)}")
         return 1

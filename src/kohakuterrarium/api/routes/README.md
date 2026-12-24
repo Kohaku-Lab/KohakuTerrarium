@@ -1,7 +1,7 @@
 # api/routes/
 
 REST endpoint handlers, grouped by Studio namespace. Each module (or
-subpackage) exports a `router: APIRouter` that `api/app.py` mounts under the
+subpackage) exports a `router: Router` that `api/app.py` mounts under the
 appropriate prefix.
 
 ## Files
