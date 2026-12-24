@@ -1,13 +1,18 @@
 import { flushPromises, mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
-import { beforeAll, beforeEach, expect, it, vi } from "vitest"
+import { beforeAll, beforeEach, expect, it } from "vitest"
 
 import GemFace from "@/features/gems/face/GemFace.vue"
 import { gemRow } from "@/features/gems/testing"
 import ActingFigure from "@/features/looks/figure/ActingFigure.vue"
 import { lookOf } from "@/features/looks/store/catalog"
 
-beforeAll(() => vi.waitFor(() => expect(lookOf("onyx")).toBeTruthy()))
+// The looks come after the first screen.
+beforeAll(async () => {
+  lookOf("onyx")
+  await import("@/features/looks/store/ownLooks")
+  await flushPromises()
+})
 beforeEach(() => setActivePinia(createPinia()))
 
 /** What the figure of a Gems with these values in its row is to act. */

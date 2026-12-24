@@ -3,17 +3,17 @@
 A look is the small dragon girl that stands for a creature or a Gems and acts out what it is doing.
 `src/kohakuterrarium/looks/` says which there are and gives them out; this folder draws them.
 
-| Folder      | What is in it                                                                                                                                                       |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `store/`    | the set (`catalog.js`, fetched after the first screen), what the account has made (`madeLooks.js`), the switch and the sizes (`shown.js`)                           |
-| `choose/`   | the choice of a look: `LookChoice.vue` for a Gems, a creature that runs (`askForLook()` opens `CreatureLook.vue`) and one in Studio                                 |
-| `own/`      | where a user makes one: `useMaker.js` holds the draft, `example/` is what `scripts/looks/example.py` makes                                                          |
+| Folder      | What is in it                                                                                                                                                                                                                                              |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `store/`    | the set (`catalog.js`, fetched after the first screen), what the account has made (`madeLooks.js`), the switch and the sizes (`shown.js`)                                                                                                                  |
+| `choose/`   | the choice of a look: `LookChoice.vue` for a Gems, a creature that runs (`askForLook()` opens `CreatureLook.vue`) and one in Studio                                                                                                                        |
+| `own/`      | where a user makes one: `useMaker.js` holds the draft, `example/` is what `scripts/looks/example.py` makes                                                                                                                                                 |
 | `play/`     | what a figure acts (`situation.js`), when it plays what (`tempo.js`), small moves of a whole picture (`moves.js`) and which of them each look likes (`nature.js`), when it notices the pointer (`visit.js`), how many of a crowd move at once (`stage.js`) |
-| `figure/`   | the figure itself, the face for small places, the clock all of them move by; it sleeps until a picture is due                                                       |
-| `chat/`     | the figure leaning on the composer                                                                                                                                  |
-| `graph/`    | the figure on or in a card of the graph                                                                                                                             |
-| `helpers/`  | an axolotl for each sub-agent, a fish for each command in the background                                                                                            |
-| `pictures/` | what `scripts/looks/build.py` makes of the drawings; never edited by hand                                                                                           |
+| `figure/`   | the figure itself, the face for small places, the clock all of them move by; it sleeps until a picture is due                                                                                                                                              |
+| `chat/`     | the figure leaning on the composer                                                                                                                                                                                                                         |
+| `graph/`    | the figure on or in a card of the graph                                                                                                                                                                                                                    |
+| `helpers/`  | an axolotl for each sub-agent, a fish for each command in the background                                                                                                                                                                                   |
+| `pictures/` | what `scripts/looks/build.py` makes of the drawings; never edited by hand                                                                                                                                                                                  |
 
 ## Who has which
 

@@ -50,7 +50,8 @@ _FIGURE = """
 
 **Your figure** stands for you on your page, in your chat and in the graph. It works while
 you work; with `figure` in a kt_work call you choose what it does afterwards, until you wake
-again. Let it show how the wake went or what you feel like: {acts}."""
+again. Make that call along with others, not in a step of its own. Let it show how the
+wake went or what you feel like: {acts}."""
 _TEXT = """\
 ## Your life as a Gems
 
