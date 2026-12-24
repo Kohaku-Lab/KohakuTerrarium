@@ -18,6 +18,7 @@ from typing import Any
 from kohakuterrarium.core.conversation.slips import without_slips
 from kohakuterrarium.session.repair.mend import damaged_files
 from kohakuterrarium.session.occupancy.gate import acquire_legacy
+from kohakuterrarium.session.search.saved_files import index_files
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.joined.names import MANIFEST_KEY
 from kohakuterrarium.session.store.lifecycle.lock import (
@@ -130,6 +131,7 @@ def disk_usage(session_dir: Path | None = None) -> dict[str, Any]:
             oldest = st.st_mtime
         if newest is None or st.st_mtime > newest:
             newest = st.st_mtime
+        session_bytes += sum(map(_size_of, index_files(path)))
         # Sidecars are part of the session's observable disk footprint.
         for suffix in ("-wal", "-shm"):
             sidecar = str(path) + suffix
@@ -151,6 +153,13 @@ def disk_usage(session_dir: Path | None = None) -> dict[str, Any]:
         "newest_at": newest,
         "session_dir": str(session_dir),
     }
+
+
+def _size_of(path: Path) -> int:
+    try:
+        return path.stat().st_size
+    except OSError:
+        return 0
 
 
 def disk_usage_of(folders: Sequence[Path]) -> dict[str, Any]:
@@ -431,6 +440,8 @@ def delete_session_files(
             elsewhere = asks and shown_elsewhere(targets)
         kept = not artifacts or elsewhere
         aside = [file for path in targets for file in damaged_files(path)]
+        # One index serves every format of a session.
+        aside += dict.fromkeys(file for path in targets for file in index_files(path))
         deleted = remove_files(targets, aside)
         for path, pictures in zip(targets, screens):
             if kept:
@@ -451,7 +462,7 @@ def delete_when(path: Path, unneeded: Callable[[], bool]) -> bool:
     with held_for_deletion([path]):
         if not unneeded():
             return False
-        remove_files([path])
+        remove_files([path], index_files(path))
     _purge_index_entries([path], path.parent)
     return True
 
