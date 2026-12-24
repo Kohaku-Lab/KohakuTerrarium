@@ -13,7 +13,7 @@ from kohakuterrarium.core.slips.saved import leave_slip, saved_rows
 from kohakuterrarium.session.pearls.book import saved_version
 from kohakuterrarium.session.pearls.read import (
     deletions,
-    ever_deleted,
+    ever_by_others,
     version_records,
 )
 from kohakuterrarium.session.pearls.told import (
@@ -29,6 +29,8 @@ from kohakuterrarium.session.pearls.told import (
 
 def untold(store: Any, agent: str) -> list[Slip]:
     """What ``agent`` is to read, neither read nor waiting: deletions, then changes."""
+    if not ever_by_others(store):
+        return []
     gone = [deletion_slip(record) for record in _untold_deletions(store, agent)]
     return gone + _untold_changes(store, agent)
 
@@ -41,8 +43,6 @@ def leave_untold(store: Any, agents: Iterable[str]) -> None:
 
 
 def _untold_deletions(store: Any, agent: str) -> list[dict[str, Any]]:
-    if not ever_deleted(store):
-        return []
     left = {record["pearl_id"]: record for record in deletions(store, agent)}
     for row in saved_rows(store, agent):
         if tells_deletion(row):

@@ -1508,10 +1508,10 @@ class TestKtuiWorkflow:
             picture = tmp_path / "a shot.png"
             picture.write_bytes(b"an image")
             app.inject({"paste": f'"{picture}"'})
-            await _until(lambda: "a shot.png]" in screen(), "the image")
+            await _until(lambda: "a shot.png · 8 B]" in screen(), "the image")
             assert str(tmp_path) not in "".join(screen().split())
             app.inject({"key": "backspace"})
-            await _until(lambda: "a shot.png]" not in screen(), "no image")
+            await _until(lambda: "a shot.png · 8 B]" not in screen(), "no image")
 
             # F2 opens one that only just came up too; what is pressed with it is lost
             monkeypatch.setattr(interactions, "SETTLE_SECONDS", 600)

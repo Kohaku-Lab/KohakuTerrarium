@@ -488,7 +488,7 @@ describe("chat store: generic widgets", () => {
 
   it("keeps a state the history cannot hold yet, until the server has a newer one", () => {
     vi.useFakeTimers()
-    const { chat } = store()
+    const { chat, sent } = store()
     chat._onMessage(appFrame)
     const state = () => chat.messagesByTab.main[0].state
     const reread = () =>
@@ -520,9 +520,42 @@ describe("chat store: generic widgets", () => {
     expect(state()).toEqual({ turn: "x" })
 
     chat.setWidgetState("main", "w_a", { n: 4 })
+    vi.advanceTimersByTime(600)
+    said({ type: "widget_ack", kind: "state", status: "accepted", confirm: sent.at(-1).confirm })
+    reread()
+    expect(state()).toEqual({ turn: "x", n: 4 })
     vi.advanceTimersByTime(6000)
     reread()
     expect(state()).toEqual({ turn: "x" })
+  })
+
+  it("sends a state again over a new connection until the server has written it", () => {
+    vi.useFakeTimers()
+    const { chat, sent } = store()
+    chat._onMessage(appFrame)
+    const states = () => sent.filter((f) => f.type === "widget_state").map((f) => f.state)
+    chat.setWidgetState("main", "w_a", { n: 1 })
+    vi.advanceTimersByTime(600)
+    const first = sent.at(-1).confirm
+    chat.setWidgetState("main", "w_a", { page: 2 })
+    window.dispatchEvent(new Event("pagehide"))
+    expect(states()).toEqual([{ n: 1 }, { n: 1, page: 2 }])
+    const written = (confirm) =>
+      chat._onMessage({
+        type: "widget_ack",
+        source: "main",
+        event_id: "w_a",
+        kind: "state",
+        status: "accepted",
+        confirm,
+      })
+    written(first)
+    vi.advanceTimersByTime(60_000)
+    chat._sendStatesAgain()
+    expect(states().at(-1)).toEqual({ n: 1, page: 2 })
+    written(sent.at(-1).confirm)
+    chat._sendStatesAgain()
+    expect(states()).toHaveLength(3)
   })
 })
 
