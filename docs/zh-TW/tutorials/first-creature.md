@@ -1,6 +1,6 @@
 ---
 title: 第一隻生物
-summary: 撰寫生物設定、在 CLI / TUI / Web 中執行，並自訂提示詞與工具。
+summary: 拿一隻現成的生物來執行，再換上自己的提示詞、加上工具，變成自己的。
 tags:
   - tutorials
   - creature
@@ -9,9 +9,9 @@ tags:
 
 # 第一隻生物
 
-**問題：** 你已經安裝好 KohakuTerrarium，現在想從零開始做出一個可自訂、可執行，而且你自己也能理解的生物。
+**問題：** 你已經安裝好 KohakuTerrarium，現在想要一隻自己的生物。最快的做法是拿一隻現成的來改，這一頁就這樣做。
 
-**完成狀態：** 你已經執行過一個現成生物、恢復過工作階段、把生物 fork 到自己的資料夾、修改了 system prompt、加入一個工具，然後再次執行它。
+**完成狀態：** 你已經執行過一個現成生物、恢復過工作階段、把生物 fork 到自己的資料夾、修改了 system prompt、加入兩個工具，然後再次執行它。
 
 **先決條件：**`PATH` 中已有 `kt`（從 repo 執行 `uv pip install -e .`，或使用已發佈版本安裝），以及一台可呼叫 API 的機器。
 
@@ -161,6 +161,7 @@ kt run creatures/my-swe --mode cli
 
 ## 接下來讀什麼
 
+- [它收到了訊息，為什麼群組裡沒有回音？](thinking-in-modules.md)：讓一隻生物待在群組裡，每則訊息都讀，但不必每則都回。
 - [生物](../guides/creatures.md)：在脈絡中理解每個設定欄位。
 - [Configuration reference](../guides/configuration.md)：精確的 schema 與繼承規則。
 - [First custom tool](first-custom-tool.md)：當 `builtin` 不夠用時該怎麼做。
