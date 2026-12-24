@@ -228,12 +228,12 @@ async def test_a_call_nobody_answered_is_told_in_the_users_words(code, machine, 
     )
     async with session.http:
         with pytest.raises(RemoteError) as said:
-            await session.engine.add_creature("@kt-biome/creatures/general")
+            await session.engine.adding.add("@kt-biome/creatures/general", None)
         assert str(said.value) == str(told)
         prefer("de")
         try:
             with pytest.raises(RemoteError, match=f"^{german}"):
-                await session.engine.add_creature("@kt-biome/creatures/general")
+                await session.engine.adding.add("@kt-biome/creatures/general", None)
         finally:
             prefer(None)
 

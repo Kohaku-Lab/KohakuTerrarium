@@ -58,10 +58,10 @@ kt config mcp add https://mcp.deepwiki.com/mcp
 
 ```yaml
 mcp_servers:
-  - name: sqlite
+  - name: git
     transport: stdio
-    command: mcp-server-sqlite
-    args: ["/var/db/my.db"]
+    command: uvx
+    args: ["mcp-server-git"]
   - name: docs_api
     transport: streamable_http
     url: https://mcp.example.com/mcp
@@ -69,6 +69,8 @@ mcp_servers:
     headers:
       Authorization: "Bearer ${DOCS_API_KEY}"
 ```
+
+`uvx` 是 [uv](https://docs.astral.sh/uv/) 的一部分，第一次啟動時會下載這個伺服器。
 
 `headers` 用於 `sse` 和 `streamable_http`；`env` 和 `cwd` 用於 `stdio`。`mcp_servers:` 也可以像其他程式那樣，用名稱當鍵來寫：
 
@@ -86,10 +88,10 @@ mcp_servers:
 寫在 `~/.kohakuterrarium/mcp_servers.yaml`：
 
 ```yaml
-- name: sqlite
+- name: git
   transport: stdio
-  command: mcp-server-sqlite
-  args: ["/var/db/my.db"]
+  command: uvx
+  args: ["mcp-server-git"]
 
 - name: filesystem
   transport: stdio
@@ -102,9 +104,9 @@ mcp_servers:
 ```bash
 kt config mcp list
 kt config mcp add              # 貼上 README 給的內容；直接按 Enter 則逐項詢問
-kt config mcp test sqlite      # 啟動一次並列出它的工具
-kt config mcp edit sqlite
-kt config mcp delete sqlite
+kt config mcp test git         # 啟動一次並列出它的工具
+kt config mcp edit git
+kt config mcp delete git
 ```
 
 每隻生物都會得到這些伺服器。生物自己的設定裡有同名的伺服器時，用它自己的。
@@ -145,7 +147,7 @@ kt config mcp delete sqlite
 
 網頁（設定 → **MCP 伺服器**）、`kt config mcp add`、命令列介面和 ktui 都有這三種可以選。以前寫成 `http` 的會顯示為 SSE。HTTP API 接受 `stdio`、`streamable_http`、`sse` 和 `http`，其他的回傳 `422`。
 
-在這台電腦上執行的（sqlite、filesystem、git）選 stdio；遠端的先試 `streamable_http`；伺服器只有舊的 SSE 位址時才選 `sse`。
+在這台電腦上執行的（git、filesystem）選 stdio；遠端的先試 `streamable_http`；伺服器只有舊的 SSE 位址時才選 `sse`。
 
 選錯也沒關係：伺服器不接受其中一種 HTTP 方式時，KT 會改試另一種。
 
@@ -175,9 +177,9 @@ disable_provider_tools: [mcp_read_resource]
 系統提示詞裡只寫伺服器的名稱、它自我介紹的第一行、有幾個工具和部分工具的名稱（約 400 個字以內），以及怎麼找工具（`mcp_tool_listing: compact`，預設）。模型需要時再用 `mcp_list` 查：
 
 - `mcp_list()`：有哪些伺服器。
-- `mcp_list(server="sqlite")`：這個伺服器有哪些工具。
+- `mcp_list(server="git")`：這個伺服器有哪些工具。
 - `mcp_list(query="query sql")`：在所有伺服器裡搜尋工具的名稱和說明，加上 `server=` 就只找一個。不分大小寫。每個詞都有的排前面；一個都沒有時，列出符合最多詞的。用 `offset`（預設 0）和 `limit`（預設 50，最多 200）翻頁。
-- `mcp_list(server="sqlite", tool="query")`：這個工具的參數，和伺服器的說明。
+- `mcp_list(server="git", tool="git_log")`：這個工具的參數，和伺服器的說明。
 
 在執行中連線或中斷後，提示詞也會跟著更新。想把每個工具和參數都寫進提示詞，把生物的 `mcp_tool_listing` 設為 `full`。它和 `tool_doc_mode` 無關。
 
@@ -185,9 +187,9 @@ disable_provider_tools: [mcp_read_resource]
 
 ```
 [/mcp_call]
-@@server=sqlite
-@@tool=query
-@@args={"sql": "SELECT 1"}
+@@server=git
+@@tool=git_status
+@@args={"repo_path": "."}
 [mcp_call/]
 ```
 
@@ -223,20 +225,21 @@ kt mcp list --agent path/to/creature
 
 ## 在 Python 裡使用
 
+<!-- kt-docs: not run: loads an MCP server from the network -->
 ```python
 from kohakuterrarium.mcp import MCPClientManager, MCPServerConfig
 
 manager = MCPClientManager()
 await manager.connect(MCPServerConfig(
-    name="sqlite",
+    name="git",
     transport="stdio",
-    command="mcp-server-sqlite",
-    args=["/tmp/db.sqlite"],
+    command="uvx",
+    args=["mcp-server-git"],
 ))
 
-tools = manager.get_server_tools("sqlite")
-result = await manager.call_tool("sqlite", "query", {"sql": "SELECT 1"})
-await manager.disconnect("sqlite")
+tools = manager.get_server_tools("git")
+result = await manager.call_tool("git", "git_status", {"repo_path": "."})
+await manager.disconnect("git")
 ```
 
 生物用的也是這個類別。
@@ -261,7 +264,7 @@ await manager.disconnect("sqlite")
 | `the server process exited before the handshake finished` | 伺服器一啟動就結束了。它最後寫的話就在下面。 |
 | `timed out after Ns ...; it wrote so far: ...` | 程式還沒有回應。第一次啟動時可能還在下載：再測試一次，或把 `connect_timeout` 設長一點。 |
 
-- **連不上（stdio）。** 用 `kt config mcp list` 看指令，再直接在終端機執行一次（例如 `mcp-server-sqlite /path/to/db`），看它能不能啟動。
+- **連不上（stdio）。** 用 `kt config mcp list` 看指令，再直接在終端機執行一次（例如 `uvx mcp-server-git`），看它能不能啟動。
 - **找不到工具。** 說找不到之前，KT 會再讀一次工具清單，並列出名稱相近的工具。也可以用 `mcp_list(query=...)` 搜尋。
 - **環境變數沒有換成值。** 變數要設定在執行 KT 的環境裡（用網頁時是 `kt serve` 或 `kt app`），只設在你的終端機裡沒有用。
 - **伺服器中途當掉。** 正在執行的那次呼叫會失敗，不會自動重做；下一次呼叫會重新啟動伺服器。原因看伺服器自己的日誌。

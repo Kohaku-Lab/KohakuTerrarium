@@ -299,7 +299,7 @@ def check_stock(item: str) -> str:
     """Look up how many units of an item are in stock."""
     return f"{item}: 3 in stock"
 
-agent = await kt.Agent.build(cfg, tools=[check_stock])
+agent = await kt.Agent.build("@kt-biome/creatures/general", tools=[check_stock])
 ```
 
 ---
@@ -356,14 +356,15 @@ Semantics worth knowing:
   `contextlib.aclosing`, so that the turn is interrupted at once.
 
 ```python
-async for ev in agent.run_stream("Refactor utils.py"):
-    match ev:
-        case kt.TextChunk(text=t):
-            print(t, end="", flush=True)
-        case kt.Activity(kind="tool_start", detail=d):
-            print(f"\n[tool] {d}")
-        case kt.TurnEnded(result=r):
-            print(f"\n[done: {r.status}]")
+async with await kt.Agent.build("@kt-biome/creatures/general", io="headless") as agent:
+    async for ev in agent.run_stream("Refactor utils.py"):
+        match ev:
+            case kt.TextChunk(text=t):
+                print(t, end="", flush=True)
+            case kt.Activity(kind="tool_start", detail=d):
+                print(f"\n[tool] {d}")
+            case kt.TurnEnded(result=r):
+                print(f"\n[done: {r.status}]")
 ```
 
 ---
@@ -531,8 +532,8 @@ The engine bus carries **structure** events only; per-creature content
 import kohakuterrarium as kt
 
 async with kt.Terrarium(session_dir="runs/") as engine:
-    alice = await engine.add_creature("@kt-biome/creatures/general")
-    bob = await engine.add_creature("@kt-biome/creatures/general")
+    alice = await engine.add_creature("@kt-biome/creatures/general", name="alice")
+    bob = await engine.add_creature("@kt-biome/creatures/general", name="bob")
 
     # Subscribe BEFORE mutating: events emitted between subscribe()
     # and the first await are buffered, so none are lost.
@@ -566,9 +567,10 @@ Turn drivers (delegate to the underlying `Agent`):
   channel messages) too:
 
   ```python
-  async with creature.attach() as stream:
-      async for ev in stream:
-          ...
+  async def listen(creature):
+      async with creature.attach() as stream:
+          async for ev in stream:
+              print(ev)
   ```
 
 - `creature.chat(message) -> AsyncIterator[str]`: text only (`async for piece in
@@ -623,6 +625,12 @@ bumps `last_active` or flips `status`. Context-manager friendly.
 
 ```python
 import kohakuterrarium as kt
+
+async with kt.Terrarium() as engine:
+    creature = await engine.add_creature(
+        "@kt-biome/creatures/general", session="runs/student-42.kohakutr", io="headless"
+    )
+    await creature.run("Hello")
 
 with kt.SessionReader("runs/student-42.kohakutr") as r:
     print(r.meta["status"], r.agents)
@@ -786,6 +794,7 @@ Typed errors (all `BrowserError(KTError)`): `BrowserUnavailableError`
 `BrowserStateLostError`, `NavigationBlockedError` (also a
 `PermissionError`), `NavigationError`, `PageNavigatingError`.
 
+<!-- kt-docs: not run: opens example.com -->
 ```python
 from kohakuterrarium import browser
 
@@ -913,9 +922,9 @@ on the first problem; `kt doctor` is the CLI wrapper.
 ```python
 import kohakuterrarium as kt
 
-kt.validate.config("./scoring-agent")
+kt.validate.config("@kt-biome/creatures/general")
 kt.validate.llm("openai/gpt-6.2-sol@reasoning=high")
-report = kt.validate.creature("./scoring-agent")
+report = kt.validate.creature("@kt-biome/creatures/general")
 await kt.validate.ping("openai/gpt-6.2-sol")
 ```
 
@@ -955,7 +964,9 @@ recipes).
 import kohakuterrarium as kt
 from kohakuterrarium.testing.llm import ScriptedLLM
 
-agent = await kt.Agent.build(cfg, llm=ScriptedLLM(["Hello!"]), io="headless")
+agent = await kt.Agent.build(
+    "@kt-biome/creatures/general", llm=ScriptedLLM(["Hello!"]), io="headless"
+)
 await agent.start()
 result = await agent.run("hi")
 assert result.text == "Hello!"

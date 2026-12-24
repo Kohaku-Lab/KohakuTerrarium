@@ -1,8 +1,9 @@
-"""Unit tests for ``whole_diff``: the patch a person decides on is all of a branch."""
+"""Unit tests for the patch a person decides on: it is all of a branch, and is found again
+in the branch it went into, however it got there."""
 
 import pytest
 
-from kohakuterrarium.utils.gitview import whole_diff
+from kohakuterrarium.utils.gitview import what_became, whole_diff
 from kohakuterrarium.utils.gitview.process import GitViewError
 
 
@@ -47,3 +48,39 @@ def test_a_name_that_is_no_commit_is_refused(tree, name):
     with pytest.raises(GitViewError):
         whole_diff(str(tree.root), name)
     assert not list(tree.root.parent.rglob("stolen"))
+
+
+@pytest.mark.parametrize(
+    "by_hand, became",
+    [
+        ([], ""),
+        ([("merge", "-q", "--no-ff", "lamp")], "in"),
+        ([("merge", "-q", "--squash", "lamp"), ("commit", "-qm", "all")], "in"),
+        ([("cherry-pick", "main..lamp"), ("branch", "-D", "lamp")], "in"),
+        ([("cherry-pick", "lamp~1")], ""),
+        ([("branch", "-D", "lamp")], "gone"),
+    ],
+)
+def test_what_became_of_a_branch(tree, by_hand, became):
+    tree.git("switch", "-q", "-c", "lamp")
+    tree.commit(**{"lamp.txt": "dim\n"})
+    tree.commit(**{"shade.txt": "red\n", "lamp.txt": "bright\n"})
+    _, patch = whole_diff(str(tree.root), "main")
+    tree.git("switch", "-q", "main")
+    tree.commit(**{"other.txt": "main went on\n"})
+    # What lies in the folder and is in no commit does not count.
+    tree.write("lamp.txt", "bright\n") if not by_hand else None
+    for step in by_hand:
+        tree.git(*step)
+    before = tree.git("status", "--short")
+    assert what_became(str(tree.root), "main", "lamp", patch) == became
+    assert tree.git("status", "--short") == before
+
+
+def test_changes_beside_the_last_commit_are_in_once_they_are_committed(tree):
+    tree.write("lamp.txt", "bright\n")
+    branch, patch = whole_diff(str(tree.root))
+    assert what_became(str(tree.root), branch, branch, patch) == ""
+    tree.git("add", "-A")
+    tree.git("commit", "-qm", "lamp")
+    assert what_became(str(tree.root), branch, branch, patch) == "in"
