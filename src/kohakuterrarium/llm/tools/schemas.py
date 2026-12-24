@@ -22,13 +22,6 @@ _BUILTIN_SCHEMAS: dict[str, dict] = {
                     "Unset, it moves to the background after 60 s."
                 ),
             },
-            "allow_concurrent": {
-                "type": "boolean",
-                "description": (
-                    "True skips the shared bash/write/edit lock for this call. "
-                    "Use only for independent work. Background calls lock by default."
-                ),
-            },
         },
         "required": ["command"],
     },

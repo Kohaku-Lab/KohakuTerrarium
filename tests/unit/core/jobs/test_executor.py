@@ -9,7 +9,7 @@ from typing import Any
 import pytest
 
 from kohakuterrarium.core.tools.execution_context import ExecutionBinding
-from kohakuterrarium.core.jobs import serial_lock
+from kohakuterrarium.core.jobs import call_order
 from kohakuterrarium.core.jobs.executor import Executor
 from kohakuterrarium.core.jobs.job import JobState, JobStore
 from kohakuterrarium.core.registry import Registry
@@ -572,7 +572,7 @@ class TestCancel:
         assert task.cancel_calls == 1
 
 
-# ── concurrency-safety serial lock ───────────────────────────────
+# ── the order of one answer ───────────────────────────────
 
 
 class TestExecutorException:
@@ -596,99 +596,98 @@ class TestExecutorException:
         assert status.state == JobState.ERROR
 
 
-class TestSerialLock:
-    async def test_unsafe_tools_serialised(self):
-        ex = Executor()
-        tool = _UnsafeTool(hold_seconds=0.03)
-        ex.register_tool(tool)
-        await asyncio.gather(
-            ex.submit("unsafe", {}),
-            ex.submit("unsafe", {}),
-            ex.submit("unsafe", {}),
-        )
-        results = await ex.wait_all(timeout=5.0)
-        assert len(results) == 3
-        assert len(tool.starts) == 3
-        assert tool.max_active == 1
-
-    async def test_allow_concurrent_skips_serial_lock(self):
-        ex = Executor()
-        gate = asyncio.Event()
-        tool = _UnsafeTool(gate=gate)
-        ex.register_tool(tool)
-        first = await ex.submit("unsafe", {})
+async def _settled():
+    """Let every task that can go on do so."""
+    for _ in range(50):
         await asyncio.sleep(0)
-        concurrent = await ex.submit("unsafe", {"allow_concurrent": True})
+
+
+class TestCallOrder:
+    """Calls named a, b, c that go on until their gate opens."""
+
+    @pytest.fixture
+    def calls(self):
+        ex = Executor()
+        tools = {name: _UnsafeTool(name=name, gate=asyncio.Event()) for name in "abcd"}
+        for tool in tools.values():
+            ex.register_tool(tool)
+        return ex, tools
+
+    async def test_direct_calls_run_in_the_order_of_the_answer(self, calls):
+        ex, tools = calls
+        jobs = [await ex.submit(name, {}, is_direct=True) for name in "abc"]
+        for at, name in enumerate("abc"):
+            await _settled()
+            assert [bool(tool.starts) for tool in tools.values()] == [
+                other <= at for other in range(4)
+            ]
+            tools[name].gate.set()
+        await asyncio.gather(*(ex.wait_for(job, timeout=5.0) for job in jobs))
+
+    async def test_a_background_call_waits_for_those_before_and_holds_nobody(
+        self, calls
+    ):
+        ex, tools = calls
+        await ex.submit("a", {}, is_direct=True)
+        await ex.submit("b", {}, is_direct=False)
+        await ex.submit("c", {}, is_direct=True)
+        await _settled()
+        assert not tools["b"].starts and not tools["c"].starts
+        tools["a"].gate.set()
+        await _settled()
+        assert tools["b"].active == 1 and tools["c"].active == 1
+
+    @pytest.mark.parametrize("said", [True, "true"])
+    async def test_an_older_call_that_wants_no_order_has_none(self, calls, said):
+        ex, tools = calls
+        await ex.submit("a", {}, is_direct=True)
+        await ex.submit("b", {"allow_concurrent": said}, is_direct=True)
+        await _settled()
+        assert tools["b"].active == 1, "it waited"
+        tools["a"].gate.set()
+        await ex.submit("c", {}, is_direct=True)
+        await _settled()
+        assert tools["c"].active == 1, "it held another one back"
+
+    async def test_another_answer_and_another_client_wait_for_nobody(self, calls):
+        ex, tools = calls
+        await ex.submit("a", {}, is_direct=True, asker="one")
+        await ex.submit("b", {}, is_direct=True, asker="two")
+        ex.begin_answer()
+        await ex.submit("c", {}, is_direct=True, asker="one")
+        await _settled()
+        assert [tools[name].active for name in "abc"] == [1, 1, 1]
+
+    async def test_a_call_that_moves_to_the_background_lets_the_next_one_start(
+        self, calls
+    ):
+        ex, tools = calls
+        long = _LongTool(ToolConfig(background_after=0.02), gate=asyncio.Event())
+        ex.register_tool(long)
+        ex.background_mover = lambda job_id: lambda: True
+        await ex.submit("bash", {}, is_direct=True)
+        await ex.submit("b", {}, is_direct=True)
+        await _settled()
+        assert not tools["b"].starts
         for _ in range(100):
-            if len(tool.starts) == 2:
+            if tools["b"].starts:
                 break
             await asyncio.sleep(0.01)
-        assert tool.max_active == 2, "allow_concurrent waited for the serial lock"
-        gate.set()
-        await ex.wait_for(concurrent, timeout=5.0)
-        await ex.wait_for(first, timeout=5.0)
+        assert tools["b"].active == 1 and long.active == 1
 
-    async def test_text_allow_concurrent_skips_serial_lock(self):
-        ex = Executor()
-        tool = _UnsafeTool(hold_seconds=0.03)
-        ex.register_tool(tool)
-        await ex.submit("unsafe", {})
-        await asyncio.sleep(0)
-        concurrent = await ex.submit("unsafe", {"allow_concurrent": "true"})
-        await ex.wait_for(concurrent, timeout=1.0)
+    async def test_a_stop_of_one_call_keeps_the_order_of_the_others(self, calls):
+        ex, tools = calls
+        first, second, _ = [await ex.submit(n, {}, is_direct=True) for n in "abc"]
+        await _settled()
+        await ex.cancel(second)
+        await _settled()
+        assert not tools["c"].starts, "the first one still runs"
+        await ex.cancel(first)
+        await _settled()
+        assert not tools["b"].starts and tools["c"].active == 1
 
-        assert len(tool.starts) == 2
-
-    @pytest.mark.parametrize("args", [{}, {"timeout": 0.01}, {"timeout": 0}])
-    async def test_a_command_waits_for_the_lock_as_long_whatever_its_timeout(
-        self, args
-    ):
-        ex = Executor()
-        ex.lock_wait_seconds = 0.03
-        gate = asyncio.Event()
-        ex.register_tool(_UnsafeTool(name="write", gate=gate))
-        bash = _UnsafeTool(hold_seconds=0, name="bash")
-        ex.register_tool(bash)
-        holder = await ex.submit("write", {})
-        await asyncio.sleep(0.01)
-        late = await ex.wait_for(await ex.submit("bash", dict(args)), timeout=5.0)
-        assert late.metadata["waited_for"] == holder
-        assert bash.calls == []
-
-        ex.lock_wait_seconds = 60
-        patient = await ex.submit("bash", dict(args))
-        await asyncio.sleep(0.02)
-        gate.set()
-        assert (await ex.wait_for(patient, timeout=5.0)).output == "ok"
-        # The wait took nothing from the limit; approval cards show it as asked.
-        assert bash.calls == [args]
-
-    async def test_a_call_stops_waiting_and_names_the_holder(self):
-        ex = Executor()
-        ex.lock_wait_seconds = 0.05
-        gate = asyncio.Event()
-        ex.register_tool(_UnsafeTool(name="bash", gate=gate))
-        edit = _UnsafeTool(hold_seconds=0, name="edit")
-        ex.register_tool(edit)
-        server = await ex.submit("bash", {"command": "npm  run\n dev"})
-        await asyncio.sleep(0.01)
-        result = await ex.wait_for(await ex.submit("edit", {"path": "a"}), timeout=5.0)
-
-        assert edit.starts == []
-        assert f"{server} (bash: npm run dev)" in result.error
-        assert f'stop_task(job_id="{server}")' in result.error
-        assert "allow_concurrent=true" in result.error
-        assert result.metadata["command_started"] is False
-        assert result.metadata["waited_for"] == server
-
-        gate.set()
-        assert (await ex.wait_for(server, timeout=5.0)).output == "ok"
-        after = await ex.submit("edit", {"path": "a"})
-        assert (await ex.wait_for(after, timeout=5.0)).output == "ok"
-        assert not ex._serial_lock.locked()
-
-    async def test_the_wait_for_the_lock_is_shown_while_it_lasts(self, monkeypatch):
-        monkeypatch.setattr(serial_lock, "SHOW_AFTER_SECONDS", 0.02)
+    async def test_a_wait_is_shown_while_it_lasts(self, calls, monkeypatch):
+        monkeypatch.setattr(call_order, "SHOW_AFTER_SECONDS", 0.02)
         shown = []
         router = types.SimpleNamespace(
             notify_activity=lambda kind, detail, metadata=None: (
@@ -697,56 +696,35 @@ class TestSerialLock:
                 else None
             )
         )
-        ex = Executor()
+        ex, tools = calls
         ex._agent = types.SimpleNamespace(output_router=router)
-        gates = [asyncio.Event(), asyncio.Event()]
-        ex.register_tool(_UnsafeTool(name="bash", gate=gates[0]))
-        ex.register_tool(_UnsafeTool(name="write", gate=gates[1]))
-        ex.register_tool(_UnsafeTool(hold_seconds=0, name="edit"))
-        first = await ex.submit("bash", {})
-        await asyncio.sleep(0.005)
-        second = await ex.submit("write", {})
-        last = await ex.submit("edit", {})
+        # The last one is in the background: its wait is shown as well.
+        first, second, last = [
+            await ex.submit(name, {}, is_direct=name != "c") for name in "abc"
+        ]
         await asyncio.sleep(0.1)
         assert sorted(shown) == sorted([(second, first), (last, first)])
         assert ex.get_status(last).to_dict()["waiting_for"] == first
-        holder = {"id": first, "tool": "bash", "about": ""}
-        assert ex.lock_waits() == {second: holder, last: holder}
+        other = {"id": first, "tool": "a", "about": ""}
+        assert ex.call_waits() == {second: other, last: other}
 
         shown.clear()
-        gates[0].set()
-        await ex.wait_for(first, timeout=5.0)
-        await asyncio.sleep(0.02)
+        tools["a"].gate.set()
+        await _settled()
         assert sorted(shown) == sorted([(second, ""), (last, second)])
-        gates[1].set()
-        await ex.wait_for(last, timeout=5.0)
+        tools["b"].gate.set()
+        await _settled()
         assert shown[-1] == (last, "")
-        assert ex.get_status(last).waiting_for == ""
-        assert ex.lock_waits() == {}
+        assert ex.get_status(last).waiting_for == "" and ex.call_waits() == {}
 
-    async def test_a_short_wait_is_not_shown(self):
-        shown = []
-        ex = Executor()
-        ex._serial_lock = serial_lock.SerialLock(lambda *change: shown.append(change))
-        ex.register_tool(_UnsafeTool(hold_seconds=0.02))
-        await asyncio.gather(ex.submit("unsafe", {}), ex.submit("unsafe", {}))
-        await ex.wait_all(timeout=5.0)
-        assert shown == []
-
-    async def test_cancelled_lock_wait_leaves_the_lock_usable(self):
-        ex = Executor()
-        gate = asyncio.Event()
-        ex.register_tool(_UnsafeTool(name="bash", gate=gate))
-        first = await ex.submit("bash", {})
-        await asyncio.sleep(0.01)
-        blocked = await ex.submit("bash", {"timeout": 30})
-        await asyncio.sleep(0.01)
-        await ex.cancel(blocked)
-        gate.set()
-        await ex.wait_for(first, timeout=5.0)
-        last = await ex.wait_for(await ex.submit("bash", {}), timeout=5.0)
-        assert last.error is None
-        assert not ex._serial_lock.locked()
+        shown.clear()
+        ex.begin_answer()
+        await ex.submit("d", {}, is_direct=True)
+        soon = await ex.submit("a", {}, is_direct=True)
+        await _settled()
+        tools["d"].gate.set()
+        await ex.wait_for(soon, timeout=5.0)
+        assert shown == [], "a short wait is not worth showing"
 
     @pytest.mark.parametrize("args", [{"timeout": 60}, {"timeout": 0.5}, {}])
     async def test_bash_timeout_is_passed_as_asked_without_a_wait(self, args):
@@ -1159,12 +1137,10 @@ class TestMovingToBackground:
         job_id = await ex.submit("bash", {})
         await asyncio.sleep(0.1)
         assert moved == [job_id] and tool.active == 1
-        assert f'stop_task(job_id="{job_id}")' in ex.background_note(job_id)
         assert ex.background_note("another") == ""
         ex._set_output_file(job_id, Path("out.log"))
         assert "Its output so far: out.log." in ex.background_note(job_id)
         assert (await ex.wait_for(job_id, timeout=5.0)).output == "ok"
-        assert "lock" not in ex.background_note(job_id)
         assert tool.open_ended == [True] and moved == [job_id]
 
     @pytest.mark.parametrize(
@@ -1189,7 +1165,7 @@ class TestMovingToBackground:
         await ex.wait_for(await ex.submit("bash", {}), timeout=5.0)
         assert tool.open_ended == [False]
 
-    async def test_neither_the_lock_nor_a_question_counts_as_work(self):
+    async def test_neither_the_turn_of_others_nor_a_question_counts_as_work(self):
         asked = asyncio.Event()
 
         class _Asking(_LongTool):
@@ -1199,10 +1175,10 @@ class TestMovingToBackground:
                 return ToolResult(output="ok")
 
         ex, moved = self._executor(_Asking(ToolConfig(background_after=0.05)))
-        asking = await ex.submit("bash", {})
+        asking = await ex.submit("bash", {}, is_direct=True)
         await asyncio.sleep(0.01)
         ex.register_tool(_LongTool(ToolConfig(background_after=0.05), hold=0))
-        queued = await ex.submit("bash", {})
+        queued = await ex.submit("bash", {}, is_direct=True)
         await asyncio.sleep(0.15)
         assert moved == []
         asked.set()

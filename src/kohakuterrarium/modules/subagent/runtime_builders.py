@@ -19,15 +19,18 @@ from kohakuterrarium.utils.logging import get_logger
 logger = get_logger(__name__)
 
 
-def fork_tool_context(builder, child):
-    """Keep location guards while isolating a child's read-before-write state."""
+def child_tool_context(builder, child, forked):
+    """The parent's context for tools of ``child``, with a record of its own reads.
+
+    A fork also goes by its own name.
+    """
     read_state = FileReadState()
 
     def build():
         context = builder()
         return replace(
             context,
-            agent_name=child.config.name,
+            agent_name=child.config.name if forked else context.agent_name,
             file_read_state=read_state,
             runtime_services=dict(context.runtime_services),
         )

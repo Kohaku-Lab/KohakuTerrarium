@@ -31,7 +31,7 @@ Contract (`kohakuterrarium.modules.tool.base`):
 - set `needs_context = True` if you want `context=ToolContext`
 - set `execution_mode = ExecutionMode.BACKGROUND` for work of minutes; without it the turn waits for the result
 - optionally provide `prompt_contribution()` for a short prompt hint
-- optionally mark `is_concurrency_safe = False` if this tool should be serialized against other unsafe tools
+- optionally mark `is_concurrency_safe = False` if its calls must keep their order with those of other unsafe tools in the same answer
 - set `changes_nothing = True` when a call only reads, talks to the user or the team, or keeps the agent's own notes; approvals (`permgate` with `skip_unchanging`) then let it run without asking. When only some calls of the tool do, override `only_reads(args)` and return `True` for those
 - set `shows_draft = True` and override `draft(arguments)` to let clients show what a call writes while the model still writes it (`canvas` does)
 - optionally set `media_policy = MediaPolicy(...)` to say how images / video / audio in results are stored and shown
@@ -81,7 +81,8 @@ Tool execution modes (set via `BaseTool.execution_mode`):
 
 Concurrency is a separate knob: set `is_concurrency_safe = False` on tools
 that mutate shared state unsafely (destructive shell commands, writes to the
-same resource, etc.). The executor will serialize those behind one shared lock.
+same resource, etc.). The executor runs the direct calls of such tools in the order of the answer; what
+goes to the background holds back no other call.
 
 Provider-native tools are a different category again. If you build one, set
 `is_provider_native = True` and `provider_support = frozenset({...})`; the
