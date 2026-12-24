@@ -67,7 +67,7 @@ DeepSeek 与 Qwen 已经在供应商列表里，直接输入密钥。其他的�
 
 在会话里选模型只改那一只生物；会话里的其他生物与新的会话都不变。
 
-模型写成 `provider/name`，例如 `codex/gpt-6-sol`。`kt model list` 列出你有密钥可用的，`kt model list --all` 列出全部；推理强度这类变体接在 `@` 后面：`anthropic/claude-opus-4.7@reasoning=xhigh`。
+模型写成 `provider/name`，例如 `codex/gpt-6.2-sol`。`kt model list` 列出你有密钥的供应商里 KT 推荐的几个，`kt model list --all` 列出全部。界面和 ktui 的列表也一样：其他的在“更多”后面，搜索能找到全部。已有后继的模型仍可使用，旁边写着较新的。推理强度这类变体接在 `@` 后面：`anthropic/claude-opus-5.6@reasoning=xhigh`。
 
 ## 密钥放在哪里
 
