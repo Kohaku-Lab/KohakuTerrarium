@@ -142,6 +142,13 @@ WORDS = {
         "{seconds}초 후 중지됨",
         "nach {seconds} s gestoppt",
     ),
+    "still running: {names}": (
+        "仍在執行：{names}",
+        "仍在运行：{names}",
+        "まだ実行中：{names}",
+        "아직 실행 중: {names}",
+        "läuft noch: {names}",
+    ),
     "exit {code}": (
         "結束代碼 {code}",
         "退出码 {code}",

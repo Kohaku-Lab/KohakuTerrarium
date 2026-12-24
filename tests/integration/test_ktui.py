@@ -9,6 +9,7 @@ import asyncio
 import contextlib
 import json
 import logging
+import os
 import re
 import socket
 import subprocess
@@ -20,6 +21,7 @@ from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 
 import httpx
+import psutil
 import pytest
 import uvicorn
 from kohakutui import App
@@ -37,6 +39,7 @@ from kohakuterrarium.builtins.ktui.pages.graph.growth import Growth, growth
 from kohakuterrarium.builtins.ktui import everywhere, guests, interactions
 from kohakuterrarium.builtins.ktui import remote as ktui_remote
 from kohakuterrarium.builtins.ktui import shell as ktui_shell
+from kohakuterrarium.builtins.ktui import shell_extras
 from kohakuterrarium.builtins.ktui import sign_in as ktui_sign_in
 from kohakuterrarium.builtins.ktui import view as ktui_view
 from kohakuterrarium.builtins.ktui.pages.work import output as output_page
@@ -865,6 +868,56 @@ async def _read_a_running_job(shell: KtuiShell, app: App, name: str) -> None:
     app.inject({"key": "esc"})
     await _until(lambda: shell.chrome.page == "chat", "the conversation again")
     assert shell.focused.view.name == name and "> xyz" not in "\n".join(app.screen())
+
+
+# Leaves a program behind whose parent is gone, notes it and its own group, and may stay.
+LEAVES_ONE = """
+import os, subprocess, sys, time
+if sys.argv[1] == "start":
+    quiet = dict.fromkeys(("stdin", "stdout", "stderr"), subprocess.DEVNULL)
+    wait = [sys.executable, "-c", "import time; time.sleep(60)"]
+    print(subprocess.Popen(wait, **quiet).pid, flush=True)
+else:
+    group = os.getpgrp() if hasattr(os, "getpgrp") else 0
+    left = subprocess.check_output([sys.executable, __file__, "start"], text=True)
+    open(sys.argv[2], "w").write(f"{left} {group}")
+    print("noted by", sys.argv[1], flush=True)
+    time.sleep(60 if sys.argv[1] == "stay" else 0)
+"""
+
+
+async def _shell_lines(shell: KtuiShell, app: App, folder: Path, monkeypatch) -> None:
+    """``!``: a line that ends leaves its server running, a stop ends all of it. Neither has
+    a process group of its own, which would freeze a ``sudo`` that asks in the terminal.
+    """
+    script = folder / "leaves.py"
+    script.write_text(LEAVES_ONE, encoding="utf-8")
+    python = Path(sys.executable).as_posix()
+
+    async def left_by(how: str, shown: str) -> psutil.Process:
+        note = folder / how
+        line = f'!"{python}" "{script.as_posix()}" {how} "{note.as_posix()}"'
+        app.inject({"text": line}, {"key": "enter"})
+        await _until(lambda: note.exists() and note.read_text(), f"the line to {how}")
+        left, group = note.read_text(encoding="utf-8").split()
+        assert int(group) == (os.getpgrp() if hasattr(os, "getpgrp") else 0)
+        process = psutil.Process(int(left))
+        await _until(lambda: shown in _seen(app), f"the end of the line to {how}")
+        return process
+
+    kept = await left_by("go", "noted by go")
+    assert kept.is_running()
+    kept.kill()
+    monkeypatch.setattr(shell_extras, "SHELL_TIMEOUT", 2.0)
+    stopped = await left_by("stay", "stopped after 2 s")
+    await _until(lambda: not _alive(stopped), "the end of what it had started")
+
+
+def _alive(process: psutil.Process) -> bool:
+    try:
+        return process.is_running() and process.status() != psutil.STATUS_ZOMBIE
+    except psutil.NoSuchProcess:
+        return False
 
 
 async def _change_a_note(shell: KtuiShell, app: App) -> None:
@@ -2422,6 +2475,7 @@ class TestKtuiWorkflow:
         await _invite_an_outside_agent(shell, app, url)
         app.inject({"key": "alt+1"})
         await _until(lambda: "back again" in screen(), "the conversation")
+        await _shell_lines(shell, app, tmp_path, monkeypatch)
 
         # /plugin without a name opens the Settings page there; what it sets is set in the server
         await _type(app, "/plugin")

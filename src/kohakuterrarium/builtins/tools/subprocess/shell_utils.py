@@ -7,6 +7,7 @@ import re
 import signal
 import subprocess
 import sys
+from collections.abc import Awaitable, Callable, Coroutine
 from typing import Any
 from weakref import WeakKeyDictionary
 
@@ -60,20 +61,31 @@ async def start_process_tree(*argv: str, **options: Any) -> asyncio.subprocess.P
         options["stdin"] = subprocess.DEVNULL
     if sys.platform == "win32":
         options |= windows_process_kwargs()
-        options["creationflags"] |= CREATE_SUSPENDED
-        # Python takes NUL for a terminal, and its newer prompt never sees the end.
-        options["env"] = {
-            "PYTHON_BASIC_REPL": "1",
-            **(options.get("env") or os.environ),
-        }
+        starting = _in_job(asyncio.create_subprocess_exec, argv, options)
     else:
         options["start_new_session"] = True
-    starting = asyncio.ensure_future(_start(argv, options))
+        starting = asyncio.create_subprocess_exec(*argv, **options)
+    return await finish_start(starting, terminate_process_tree)
+
+
+async def start_shell_in_job(
+    line: str, options: dict[str, Any]
+) -> asyncio.subprocess.Process:
+    """Windows: start a shell line in KT's own console, and in a job of its own."""
+    return await _in_job(asyncio.create_subprocess_shell, (line,), options)
+
+
+async def finish_start(
+    starting: Coroutine[Any, Any, asyncio.subprocess.Process],
+    end: Callable[[asyncio.subprocess.Process], Awaitable[None]],
+) -> asyncio.subprocess.Process:
+    """The process that is starting; cancelled meanwhile, it is ended first."""
+    task = asyncio.ensure_future(starting)
     try:
-        return await asyncio.shield(starting)
+        return await asyncio.shield(task)
     except asyncio.CancelledError:
         with contextlib.suppress(OSError):
-            await terminate_process_tree(await starting)
+            await end(await task)
         raise
 
 
@@ -93,12 +105,15 @@ def with_input_note(command: str, output: str, exit_code: int) -> str:
     return _NO_INPUT if exit_code or len(last) == 1 else output
 
 
-async def _start(
-    argv: tuple[str, ...], options: dict[str, Any]
+async def _in_job(
+    create: Callable[..., Awaitable[asyncio.subprocess.Process]],
+    argv: tuple[str, ...],
+    options: dict[str, Any],
 ) -> asyncio.subprocess.Process:
-    process = await asyncio.create_subprocess_exec(*argv, **options)
-    if sys.platform != "win32":
-        return process
+    options["creationflags"] = options.get("creationflags", 0) | CREATE_SUSPENDED
+    # Python takes NUL for a terminal, and its newer prompt never sees the end.
+    options["env"] = {"PYTHON_BASIC_REPL": "1", **(options.get("env") or os.environ)}
+    process = await create(*argv, **options)
     try:
         job = resume_in_job(process.pid)
     except OSError:
