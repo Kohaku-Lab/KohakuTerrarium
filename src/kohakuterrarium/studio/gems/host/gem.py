@@ -52,6 +52,8 @@ DAY_S = 86400
 AGAIN_AFTER_ERROR_S = 60
 # For so long a provider may still have its conversation in the cache.
 CACHE_KEPT_S = HOUR_S
+# Tools whose results are words of its user or its own notes.
+NOTES = frozenset({"ask", "memory", "kt_work"})
 BUSY_LOOK_S = 5
 STOP_PATIENCE_S = 60
 STOP_LOOK_S = 0.05
@@ -433,11 +435,11 @@ class LivingGem:
         state, told, kept = self.gem.state, self.folder.news.last_seq, []
         news, began = self._news(state.news_seen), time.time()
         self.desk.wrote = {e["path"] for e in news if is_letter(e)}
-        replaced = ""
+        replaced, shortened = "", 0
         try:
             creature = await self.session.ready()
             if now - max(state.last_end or 0, self.desk.talked_at) >= CACHE_KEPT_S:
-                creature.agent.shorten_old_results()
+                shortened = creature.agent.shorten_old_results(keep=NOTES)
             replaced = self.session.take_replaced()
             text = wake_text(
                 self.gem,
@@ -448,6 +450,7 @@ class LivingGem:
                 items=self.folder.work,
                 states=await self._session_states(),
                 held=self.places.tell_held(),
+                shortened=bool(shortened),
                 unopened=self.folder.results.unopened(),
             )
             if replaced:

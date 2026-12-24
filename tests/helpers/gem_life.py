@@ -34,6 +34,8 @@ input: {{type: none}}
 output: {{type: stdout}}
 tools:
   - {{name: ask, type: builtin}}
+  - {{name: read, type: builtin}}
+  - {{name: search_history, type: builtin}}
 subagents:
   - {{name: explore, type: builtin}}
 plugins:
@@ -41,8 +43,8 @@ plugins:
 """
 
 
-def call(tool: str, body: str = "", **args: str) -> str:
-    """A tool call in the bracket format."""
+def call(tool: str, body: str = "", /, **args: str) -> str:
+    """A call of a tool in the bracket format."""
     lines = [f"@@{key}={value}" for key, value in args.items()]
     return "\n".join([f"[/{tool}]", *lines, *([body] if body else []), f"[{tool}/]"])
 

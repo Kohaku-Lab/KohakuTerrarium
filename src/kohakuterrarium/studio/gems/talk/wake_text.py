@@ -16,6 +16,10 @@ NEWS_SHOWN = 20
 UNOPENED_SHOWN = 5
 # Wakes for nothing in particular.
 _FREE = {MORNING, LOOK}
+_SHORTENED = """
+Of what your tools returned at earlier wakes only the first lines are left above. What has
+changed since you learn from what is there now, held against your notes, the history of the
+project or the full text in search_history."""
 _FIRST = """
 This is your first wake, and your user is probably looking at your page. Look around and
 do a first piece of work if there is one. End your turn with two or three sentences to
@@ -50,13 +54,15 @@ def wake_text(
     items: Iterable[WorkItem],
     states: dict[str, str],
     held: Iterable[str] = (),
+    shortened: bool = False,
     unopened: Sequence[str] = (),
 ) -> str:
     """The text of one wake: time, why, what happened, and the list.
 
     ``since`` is when the earliest reason was due; ``states`` tells for a session
     file what its session does now; ``held`` says what of its words waits in KT.
-    ``unopened`` are the results nobody opened yet, newest first.
+    ``unopened`` are the results nobody opened yet, newest first. ``shortened``:
+    of what its tools returned earlier only the first lines are left.
     """
     zone = zone_of(gem.settings.timezone)
     moment = local(now, zone)
@@ -85,6 +91,8 @@ def wake_text(
         lines += [f'- "{cut(text, 160)}"' for text in unopened[:UNOPENED_SHOWN]]
         if len(unopened) > UNOPENED_SHOWN:
             lines.append(f"- and {len(unopened) - UNOPENED_SHOWN} older ones")
+    if shortened:
+        lines.append(_SHORTENED)
     if FIRST in reasons:
         lines.append(_FIRST)
     elif not news and _FREE.issuperset(reasons):

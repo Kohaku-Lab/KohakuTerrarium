@@ -20,6 +20,7 @@ from kohakuterrarium.studio.manage import letters
 from kohakuterrarium.studio.manage.catalog import OWN_KIND
 from kohakuterrarium.studio.manage.unattended import started_by
 from kohakuterrarium.studio.node.attach.event_stream import StreamOutput
+from kohakuterrarium.studio.sessions.creature.chat import history
 from kohakuterrarium.studio.sessions.live.registry import live_sessions
 from kohakuterrarium.studio.sessions.live.tracking import mark_live
 from kohakuterrarium.studio.sessions.module_defaults import session_defaults
@@ -730,21 +731,73 @@ async def test_a_deed_in_a_turn_no_user_began_has_its_cost(life, ruby):
 
 @pytest.mark.parametrize("pause", ["long", "short"])
 async def test_what_it_read_at_earlier_wakes_is_not_paid_for_again(life, ruby, pause):
-    for number in range(30):
-        ruby.folder.work.add(f"entry {number} " + "x" * 80, now=0, by="gem")
-    life.minds.gem = [call("kt_work"), "I read my list."]
-    ruby.wake_now()
-    await life.settled()
+    await _reads(life, ruby, "I read it.")
     await life.pass_time(2 * HOUR if pause == "long" else 60)
     if pause == "short":
         await ruby.session.creature.agent.run("how are you?")
     ruby.wake_now()
     await life.settled()
-    listed = life.minds.given.split("I read my list.")[0].split("You wake up")[-1]
-    listed = listed.split("[/kt_work]")[-1]
-    assert ("entry 29" in listed) is (pause == "short")
-    assert ("search_history" in listed) is (pause == "long")
-    assert "entry 0" in listed
+    got = life.minds.given.split("I read it.")[0].split("[/read]")[-1]
+    assert ("line 77 of" in got) is (pause == "short")
+    assert ("search_history" in got) is (pause == "long")
+    told = "only the first lines are left" in life.minds.read[-1]
+    assert told is (pause == "long")
+    assert "line 0 of" in got
+
+
+async def _reads(life, ruby, says: str) -> str:
+    """Wake it to read a long file; what its model was given last."""
+    page = life.folder / "page.txt"
+    page.write_text("\n".join(f"line {n} of the page" for n in range(99)), "utf-8")
+    life.minds.gem = [call("read", path=page.as_posix()), says]
+    ruby.wake_now()
+    await life.settled()
+    return life.minds.given
+
+
+@pytest.mark.parametrize("between", ["nothing", "a restart"])
+async def test_what_was_shortened_stays_as_it_is_and_can_be_read_again(
+    life, ruby, between
+):
+    given = []
+    for number in range(3):
+        if between == "a restart" and number == 2:
+            await life.end()
+            await life.begin()
+        given.append(await _reads(life, life.ruby, f"I read it {number}."))
+        await life.pass_time(2 * HOUR)
+    before, after = (
+        text[text.index("You wake up") :].split("I read it 0.")[0] for text in given[1:]
+    )
+    assert before == after and "line 77 of" not in before
+
+    life.minds.gem = [call("search_history", query="line 77 of the page", tool="read")]
+    life.ruby.wake_now()
+    await life.settled()
+    assert "line 78 of the page" in life.minds.read[-1]
+    creature = life.ruby.session.creature
+    shown = await history(life.service, life.ruby.session.id, creature.creature_id)
+    assert str(shown["events"]).count("line 77 of the page") >= 3
+
+
+async def test_its_notes_and_the_words_of_its_user_stay_whole(life, ruby):
+    for number in range(30):
+        ruby.folder.work.add(f"entry {number} " + "x" * 80, now=0, by="gem")
+    long = "and then " * 60
+    life.minds.gem = [
+        call("kt_work"),
+        call("memory", long + "the note ends", action="write", name="shop"),
+        call("memory", action="read", name="shop"),
+        "I read my notes.",
+    ]
+    ruby.wake_now()
+    await life.settled()
+    await life.pass_time(2 * HOUR)
+    ruby.wake_now()
+    await life.settled()
+    earlier = life.minds.given.split("I read my notes.")[0]
+    assert "entry 29" in earlier.split("[/kt_work]")[1]
+    assert "the note ends" in earlier.split("[/memory]")[-1]
 
 
 async def test_a_letter_is_its_reason_and_never_nothing(life, ruby):

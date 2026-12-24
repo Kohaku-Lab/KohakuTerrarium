@@ -42,5 +42,6 @@ gems/
   file; without that, and without a deed, the diary calls the wake `nothing`.
 - A wake after an hour's pause begins with `Agent.shorten_old_results`: no provider has the
   conversation in its cache any more, and the tool results of earlier wakes are most of it.
+  Results of `NOTES` stay whole, what was shortened stays as it is, and the wake says so.
 - `view.py` lists under `ringing` the unread results whose time has come. Each page shows
   them as notifications (`features/gems/notices`) and remembers which it has shown.
