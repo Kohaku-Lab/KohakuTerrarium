@@ -357,8 +357,9 @@ async def _fetch_catalog(client, kind, base_url):
             max_output=_positive(row.get("max_output_tokens")),
             input_modalities=_taken_in(row),
             output_modalities=_strings(row.get("output_modalities")),
-            reasoning_levels=_strings(
-                _object(row.get("effort")).get("supported_levels")
+            reasoning_levels=(
+                _strings(_object(row.get("effort")).get("supported_levels"))
+                or _strings(row.get("reasoning_efforts"))
             ),
             default_reasoning_level=_reasoning_level(
                 _object(row.get("effort")).get("default_level")
