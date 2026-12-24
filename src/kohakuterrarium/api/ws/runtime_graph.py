@@ -91,7 +91,8 @@ async def runtime_graph_stream(
     finally:
         for task in tasks:
             task.cancel()
-        await asyncio.gather(*tasks, return_exceptions=True)
+        if tasks:
+            await asyncio.wait(tasks)
 
 
 async def _until_gone(websocket: WebSocket) -> None:
