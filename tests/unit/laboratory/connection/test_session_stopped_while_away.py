@@ -247,7 +247,9 @@ async def test_what_was_asked_of_an_away_part_wins_over_its_return(
 
 async def test_who_manages_kt_is_told_that_it_waits(tmp_path, monkeypatch):
     async with _team_apart(tmp_path, monkeypatch) as (one, _http, lead, far):
-        subject = Subject(lead.graph_id, "lead", lead.graph_id, lead.creature_id, "lead")
+        subject = Subject(
+            lead.graph_id, "lead", lead.graph_id, lead.creature_id, "lead"
+        )
         for change, what in ((sessions.stop, "stops"), (sessions.end, "ends")):
             if change is sessions.end:
                 subject = replace(subject, session_id=far.graph_id)

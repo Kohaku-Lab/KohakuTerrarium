@@ -1161,7 +1161,7 @@ class TestModulesIntegration:
             # The installed scheduler's resume-dict round-trips back to an
             # equivalent trigger — the contract session persistence relies on.
             resumed = SchedulerTrigger.from_resume_dict(installed.to_resume_dict())
-            assert resumed.every_minutes == "30"
+            assert resumed.every_minutes == 30
             assert resumed.prompt == "cron tick"
 
             # ── SchedulerTrigger clock math: each mode computes a positive

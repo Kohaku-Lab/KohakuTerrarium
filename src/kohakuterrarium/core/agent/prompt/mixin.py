@@ -8,6 +8,7 @@ change the provider cannot take as an addition, and once the provider's cache is
 """
 
 import time
+from collections.abc import Callable
 from typing import Any
 
 from kohakuterrarium.core.agent.mcp import sync_mcp_prompt_section
@@ -72,6 +73,8 @@ class AgentPromptMixin:
         self._system_prompt_override: str | None = None
         self._system_prompt_appends: list[str] = []
         self._managed_prompt_sections: dict[str, str] = {}
+        # Asked before each request for the section of its owner; None leaves it as it is.
+        self.prompt_sources: dict[str, Callable[[], str | None]] = {}
         # What holds now, whether or not the model has read it.
         self._prompt_sections: list[Section] = []
         # The tool list of the sent prompt, by the id of that prompt.
@@ -155,6 +158,15 @@ class AgentPromptMixin:
             label for key, _, label in record.sections if key not in present
         ]
 
+    def follow_prompt_sources(self) -> None:
+        """Take over the sections whose owners say something else now."""
+        for owner, source in self.prompt_sources.items():
+            text = source()
+            if text is not None and text != self._managed_prompt_sections.get(
+                owner, ""
+            ):
+                self.set_system_prompt_section(owner, text)
+
     def follow_working_folder(self) -> None:
         """Compose again when the prompt tells of another folder than the present one."""
         told = getattr(self, "_prompt_folder", None)
@@ -206,6 +218,7 @@ class AgentPromptMixin:
         message = self._system_message()
         if message is None:
             return
+        self.follow_prompt_sources()
         messages = self.controller.conversation.get_messages()
         now = time.time()
         live = self._live_schemas()
