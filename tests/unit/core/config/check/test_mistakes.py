@@ -1,0 +1,221 @@
+"""Mistakes in the files of a creature or a recipe: which file and key is named."""
+
+import pytest
+
+from kohakuterrarium.bootstrap.triggers import create_trigger
+from kohakuterrarium.core.agent import Agent
+from kohakuterrarium.core.config.load import load_agent_config
+from kohakuterrarium.errors import ConfigError
+from kohakuterrarium.modules.trigger import TimerTrigger
+from kohakuterrarium.terrarium.config import load_terrarium_config
+from kohakuterrarium.testing.llm import ScriptedLLM
+
+BUILDS_ON_BASE = "base_config: ./base\n"
+
+
+def _creature(folder, own, base=None):
+    """A creature folder; ``base`` is the config of the one it builds on."""
+    (folder / "config.yaml").write_text(own, encoding="utf-8")
+    if base is not None:
+        (folder / "base").mkdir()
+        (folder / "base" / "config.yaml").write_text(base, encoding="utf-8")
+    return folder
+
+
+# What is written, and the key the sentence must name.
+UNREADABLE = [
+    ("tools: 5", "tools"),
+    ("tools: {read: {}}", "tools"),
+    ("tools: [read, 5]", "tools[1]"),
+    ("tools: [read, ]\nsubagents: [null]", "subagents[0]"),
+    ("triggers: timer", "triggers"),
+    ("triggers: [timer, 7]", "triggers[1]"),
+    ("triggers: [channel]", "channel"),
+    ("triggers: [custom]", "module"),
+    ("triggers: [{type: channel, channel: [a]}]", "channel"),
+    ("plugins: [[budget]]", "plugins[0]"),
+    ("input: cli", "input"),
+    ("output: stdout", "output"),
+    ("output: {named_outputs: {log: file}}", "output.named_outputs.log"),
+    ("output: {type: [stdout]}", "output.type"),
+    ("controller: my-model", "controller"),
+    ("mcp_servers: 5", "mcp_servers"),
+    ("memory: on it", "memory"),
+    ("termination: 5", "termination"),
+    ("termination: {max_turns: many}", "termination.max_turns"),
+    ("system_prompt: [a, b]", "system_prompt"),
+    ("system_prompt_file: [a.md]", "system_prompt_file"),
+    ("prompt_context_files: {rules: 5}", "prompt_context_files.rules"),
+    ("base_config: [a]", "base_config"),
+    ("max_messages: few", "max_messages"),
+    ("tool_format: {begin: x}", "tool_format.begin"),
+    ("output_wiring: [{with_content: true}]", "output_wiring[0]"),
+    ("- tools", "the file"),
+    ("name: x\ntools: [read", "line 2"),
+]
+
+
+@pytest.mark.parametrize(("text", "key"), UNREADABLE, ids=lambda one: str(one)[:40])
+def test_an_unreadable_part_is_named_with_its_file(tmp_path, text, key):
+    folder = _creature(tmp_path, text)
+    with pytest.raises(ConfigError) as told:
+        Agent(load_agent_config(folder), llm=ScriptedLLM(["ok"]))
+    said = str(told.value)
+    assert said.startswith(str(folder / "config.yaml")) and key in said
+
+
+@pytest.mark.parametrize(
+    ("own", "base", "file"),
+    [
+        ("tools: [read]\n", "tools: [bash, 5]\n", "base/config.yaml"),
+        ("tools: [read, 5]\n", "tools: [bash]\n", "config.yaml"),
+        ("", "base_config: 5\n", "base/config.yaml"),
+        ("", "- tools\n", "base/config.yaml"),
+        ("no_inherit: 5\n", "tools: [bash]\n", "config.yaml"),
+    ],
+)
+def test_the_file_with_the_mistake_is_named(tmp_path, own, base, file):
+    folder = _creature(tmp_path, BUILDS_ON_BASE + own, base)
+    with pytest.raises(ConfigError) as told:
+        load_agent_config(folder)
+    assert str(told.value).startswith(f"{folder / file}: ")
+
+
+def test_a_limit_of_the_base_is_told_with_the_file_of_the_base(tmp_path):
+    folder = _creature(tmp_path, BUILDS_ON_BASE, "termination: {max_turns: many}\n")
+    with pytest.raises(ConfigError) as told:
+        Agent(load_agent_config(folder), llm=ScriptedLLM(["ok"]))
+    assert str(folder / "base" / "config.yaml") in str(told.value)
+
+
+def test_a_mistake_in_the_base_that_the_creature_replaces_does_no_harm(tmp_path):
+    own = BUILDS_ON_BASE + "output: {type: none}\nno_inherit: [tools]\n"
+    base = "output: stdout\ntools: [[a]]\ntriggers: [timer]\n"
+    config = load_agent_config(_creature(tmp_path, own, base))
+    assert (config.output.type, config.tools) == ("none", [])
+    assert [t.type for t in config.triggers] == ["timer"]
+
+
+def _plain(folder):
+    (folder / "plain").mkdir()
+    return _creature(folder / "plain", "name: plain\n")
+
+
+def test_an_empty_block_counts_as_not_written(tmp_path):
+    empty = """controller:
+input:
+output: {named_outputs: }
+triggers:
+tools:
+subagents:
+plugins:
+compact: {threshold: }
+termination: {max_turns: }
+system_prompt:
+max_messages:
+output_wiring:
+subagent_models:
+skill_index_budget_bytes:
+"""
+    config = load_agent_config(_creature(tmp_path, empty))
+    plain = load_agent_config(_plain(tmp_path))
+    for key in ("tools", "triggers", "subagents", "system_prompt", "max_messages"):
+        assert getattr(config, key) == getattr(plain, key)
+    assert config.skill_index_budget_bytes == plain.skill_index_budget_bytes
+    Agent(config, llm=ScriptedLLM(["ok"]))
+
+
+def test_a_trigger_may_be_a_name_alone(tmp_path):
+    config = load_agent_config(_creature(tmp_path, "triggers: [timer, context]\n"))
+    timer, context = (
+        create_trigger(entry, None, None, strict=True) for entry in config.triggers
+    )
+    assert isinstance(timer, TimerTrigger) and type(context) is not type(timer)
+
+
+def test_a_trigger_class_says_which_option_it_needs(tmp_path):
+    (tmp_path / "own.py").write_text(
+        "from kohakuterrarium.modules.trigger import TimerTrigger\n"
+        "class Feed(TimerTrigger):\n"
+        "    def __init__(self, url):\n"
+        "        super().__init__()\n",
+        encoding="utf-8",
+    )
+    entry = "{type: custom, module: ./own.py, class: Feed%s}"
+    folder = _creature(tmp_path, f"triggers: [{entry % ''}]\n")
+    with pytest.raises(ConfigError, match="`url`"):
+        Agent(load_agent_config(folder), llm=ScriptedLLM(["ok"]))
+    # It has no place for a prompt, and none is given.
+    _creature(tmp_path, f"triggers: [{entry % ', url: here'}]\n")
+    Agent(load_agent_config(folder), llm=ScriptedLLM(["ok"]))
+
+
+@pytest.mark.parametrize(
+    ("text", "key", "meant"),
+    [
+        ("trigers: [timer]", "trigers", "triggers"),
+        ("controller: {temprature: 1}", "controller.temprature", "temperature"),
+        ("compact: {treshold: 0.5}", "compact.treshold", "threshold"),
+        (
+            "triggers: [{type: timer, intervall: 5}]",
+            "triggers[0].intervall",
+            "interval",
+        ),
+        ("triggers: [{type: channel}]", "triggers[0]", "channel"),
+        ("mcp_servers: [files]", "mcp_servers[0]", "command"),
+        ("plugins: {budget: {}}", "plugins", "[budget]"),
+    ],
+)
+def test_what_has_no_effect_is_noted_and_loads(tmp_path, text, key, meant):
+    folder = _creature(tmp_path, text)
+    [note] = load_agent_config(folder).notes
+    assert note.startswith(str(folder / "config.yaml"))
+    assert f"`{key}`" in note and meant in note
+
+
+def test_known_and_unlike_keys_get_no_note(tmp_path):
+    text = "tools: [read]\nmy_own_notes: 5\ninput: {type: cli, exit_commands: [bye]}\n"
+    assert load_agent_config(_creature(tmp_path, text)).notes == []
+
+
+@pytest.mark.parametrize(
+    ("text", "names"),
+    [
+        ("- a", ["the file"]),
+        ("terrarium: 5", ["terrarium"]),
+        ("terrarium: {creatures: 5}", ["creatures"]),
+        ("terrarium: {creatures: {a: {}}}", ["creatures"]),
+        ("terrarium: {creatures: [a]}", ["creatures[0]"]),
+        ("terrarium: {creatures: [{base_config: ./a}]}", ["creatures[0]", "name"]),
+        ("terrarium: {creatures: [{name: a, channels: [b]}]}", ["'a'", "channels"]),
+        (
+            "terrarium: {creatures: [{name: a, channels: {listen: 5}}]}",
+            ["'a'", "channels.listen"],
+        ),
+        ("terrarium: {channels: [tasks]}", ["channels"]),
+        ("terrarium: {root: lead}", ["root"]),
+        ("terrarium: {max_creatures: many}", ["max_creatures"]),
+        ("terrarium: {creatures: [", ["line 1"]),
+    ],
+)
+def test_a_mistake_in_a_recipe_is_named_with_its_file(tmp_path, text, names):
+    path = tmp_path / "terrarium.yaml"
+    path.write_text(text, encoding="utf-8")
+    with pytest.raises(ConfigError) as told:
+        load_terrarium_config(path)
+    said = str(told.value)
+    assert said.startswith(str(path)) and all(name in said for name in names)
+
+
+def test_empty_blocks_and_slips_of_a_recipe_load(tmp_path):
+    path = tmp_path / "terrarium.yaml"
+    path.write_text(
+        "terrarium:\n  creatures:\n    - name: a\n      channels: {listen: }\n"
+        "    - name: b\n      channels: {send: [tasks]}\n  channels:\n  chanels: {}\n",
+        encoding="utf-8",
+    )
+    recipe = load_terrarium_config(path)
+    assert [c.listen_channels for c in recipe.creatures] == [[], []]
+    assert recipe.channels == []
+    slip, send = recipe.notes
+    assert "`channels`" in slip and "`can_send`" in send

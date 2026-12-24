@@ -12,8 +12,7 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
-import yaml
-
+from kohakuterrarium.core.config.check.wording import PlacedConfigError
 from kohakuterrarium.errors import InvalidRequestError, NotFoundError
 from kohakuterrarium.studio.node.sessions.handles import has_session
 from kohakuterrarium.studio.sessions.registry import session_pwd
@@ -50,7 +49,7 @@ async def apply_recipe(
         source = local if local.is_absolute() else Path(pwd) / local
     try:
         recipe = load_terrarium_config(source)
-    except (yaml.YAMLError, AttributeError, TypeError, KeyError) as e:
+    except PlacedConfigError as e:
         raise InvalidRequestError(f"not a valid terrarium recipe: {e}") from e
     if not recipe.creatures and recipe.root is None:
         raise InvalidRequestError(f"{config_path!r} defines no creatures")

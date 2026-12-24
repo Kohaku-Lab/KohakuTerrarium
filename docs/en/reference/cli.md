@@ -276,8 +276,8 @@ kt doctor [target] [--llm NAME] [--ping]
 ```
 
 - `target`: a creature folder or package reference to build with strict checks. A
-  sub-agent setting that means nothing, or a built-in sub-agent that KT does not
-  have, is listed with `!` and fails nothing.
+  key that KT does not know but that looks like one it knows, a sub-agent setting
+  that means nothing, or a built-in sub-agent that KT does not have, is listed with `!` and fails nothing.
 - `--llm`: check this model instead of the default one.
 - `--ping`: also make one real, billed model call.
 

@@ -388,6 +388,8 @@ subagents:
 | `prompt` | str |（無）| 觸發器觸發時注入的預設 prompt。 |
 | `options` | dict | `{}` | 觸發器專屬選項。 |
 
+條目可以只寫名稱：`triggers: [timer]`，已安裝的套件提供的觸發器也可以。`channel`、`custom` 和 `package` 只寫名稱不夠。
+
 各型別常見選項：
 
 - `timer`：`interval` (秒)、`immediate` (bool，預設 `false`)。
