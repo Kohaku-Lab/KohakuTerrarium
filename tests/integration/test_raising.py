@@ -248,6 +248,38 @@ def test_the_keeper_builds_a_creature(studio):
     # The user sees what the keeper tried, and goes on with it.
     assert "(2)" in studio.say("trial", "And black?")
 
+    # What it changed can be compared, under the new name, and is taken back.
+    path = f"/studio/raise/creatures/{studio.name}"
+    was = studio.ask("GET", f"{path}/before")
+    assert was["id"] == studio.raising()["before"] != ""
+    assert (was["config"]["name"], was["config"]["tools"]) == ("new-creature", [])
+    assert was["files"] == {"tools/brew.py": {"before": None, "now": BREW}}
+    made = studio.folder() / "tools" / "brew.py"
+    by_keeper = made.read_bytes()
+    made.write_text(BREW + "# mine\n", encoding="utf-8")
+    studio.ask("POST", f"{path}/restore", files=["tools/brew.py"])
+    assert made.exists(), "what the user wrote since stays"
+    made.write_bytes(by_keeper)
+    studio.ask("POST", f"{path}/restore", files=["tools/brew.py", "../x"])
+    assert not made.exists()
+
+    # The next request begins with the files as they are then.
+    made.write_bytes(by_keeper)
+    brew = "creatures/tea-friend/tools/brew.py"
+    change = {"path": brew, "old": "4 minutes", "new": "5 minutes"}
+    _Model.keeper += [
+        ScriptEntry(calls=[("read", {"path": brew})]),
+        ScriptEntry(calls=[("edit", change)]),
+        ScriptEntry("It takes longer now."),
+    ]
+    studio.say("keeper", "A bit longer")
+    assert "5 minutes" in made.read_text(encoding="utf-8")
+    studio.ask("POST", f"{path}/restore", files=["tools/brew.py"])
+    assert made.read_bytes() == by_keeper
+    assert studio.raising()["before"] == ""
+    studio.raising("/start-over", kind="keeper")
+    assert not list((studio.root.parent / "studio" / "before").iterdir())
+
 
 def test_a_session_becomes_a_creature_and_a_team(studio):
     folder = studio.root / "creatures" / "scout"

@@ -26,6 +26,10 @@ class Raised:
     taken: str = ""
     # The folder the trial works in.
     works_in: str = ""
+    # The state of its files when the user last asked the keeper for something, and
+    # the name of the file that has them.
+    before: str = ""
+    before_in: str = ""
     # The name its folder has now, once it was renamed.
     moved_to: str = ""
 
@@ -88,6 +92,12 @@ class Records:
         path = Path(folder)
         mark = hashlib.sha256(_key(folder).encode()).hexdigest()[:8]
         return self.home / "trials" / f"{path.name}-{mark}"
+
+    def before_file(self, one: Raised) -> Path:
+        """Where its files are kept as they were; the same place under a new name."""
+        if not one.before_in:
+            one.before_in = f"{self.work_folder(one.folder).name}.json"
+        return self.home / "before" / one.before_in
 
     def is_work_folder(self, folder: str | Path) -> bool:
         """Whether ``folder`` is one that was made for a trial."""

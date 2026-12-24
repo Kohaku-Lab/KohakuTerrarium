@@ -15,14 +15,14 @@
       </div>
 
       <PartOpen v-if="opened" class="flex-1 min-h-0" :part="opened" @close="$emit('open', '')" @team="$emit('run-team', $event)">
-        <PartChange v-if="changes.has(opened.id)" :id="opened.id" :before="was.find((one) => one.id === opened.id)" :now="opened" :texts="changes.get(opened.id)" :busy="busy === opened.id" @take-back="takeBack(opened.id)" />
+        <PartChange v-if="changes.has(opened.id)" :id="opened.id" :before="was.find((one) => one.id === opened.id)" :now="opened" :texts="changes.get(opened.id)" :busy="busy === opened.id" :disabled="building" @take-back="takeBack(opened.id)" />
       </PartOpen>
       <div v-else class="flex-1 min-h-0 overflow-y-auto">
         <PackageNote v-if="ws.summary?.package" :pkg="ws.summary.package" class="m-3">
           <KButton size="sm" variant="secondary" icon="i-carbon-copy" :disabled="copying || store.saving" data-test="creature-copy" @click="$emit('copy')">{{ t(copyTexts(ws.summary.package).button) }}</KButton>
         </PackageNote>
         <ValidationBanner v-if="store.validationErrors.length" class="m-3" :errors="store.validationErrors" />
-        <PartsColumn :parts="parts" :unsaved="unsaved" :changes="changes" :before="was" :busy="busy" :creature="store.name" @open="$emit('open', $event)" @take-back="takeBack" />
+        <PartsColumn :parts="parts" :unsaved="unsaved" :changes="changes" :before="was" :busy="busy" :building="building" @open="$emit('open', $event)" @take-back="takeBack" />
       </div>
 
       <footer v-if="store.dirty" class="kt-v2-line shrink-0 px-4 py-2.5 flex items-center gap-2 border-t" data-test="raise-unsaved">
@@ -62,6 +62,8 @@ const props = defineProps({
   copying: { type: Boolean, default: false },
   /** Another one for every state the keeper began to work on, "" without one. */
   beforeId: { type: String, default: "" },
+  /** The keeper works on the files; what it changed is taken back later. */
+  building: { type: Boolean, default: false },
   /** Writes the creature; answers whether that worked. */
   save: { type: Function, required: true },
 })

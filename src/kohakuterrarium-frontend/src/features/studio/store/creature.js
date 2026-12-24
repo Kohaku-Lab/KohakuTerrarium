@@ -47,7 +47,7 @@ function removedFrom(before, after, above = []) {
 }
 
 /** A loaded creature with every module entry as an object; a config may name one by a string. */
-function withNamedEntries(data) {
+export function withNamedEntries(data) {
   const config = data?.config
   if (!config) return data
   const lists = {}

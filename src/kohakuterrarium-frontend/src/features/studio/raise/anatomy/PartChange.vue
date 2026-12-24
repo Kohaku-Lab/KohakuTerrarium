@@ -2,7 +2,7 @@
   <div class="flex flex-col gap-2" :data-test="`raise-change-${id}`">
     <div class="flex items-center gap-1">
       <button type="button" class="h-8 -ml-2 px-2 rounded-lg kt-text-caption font-medium text-iolite dark:text-iolite-light hover:bg-iolite/10 flex items-center gap-1.5" :aria-expanded="open" :data-test="`raise-before-${id}`" @click="open = !open"><span :class="open ? 'i-carbon-chevron-down' : 'i-carbon-compare'" aria-hidden="true" />{{ t("raise.change.show") }}</button>
-      <button type="button" class="h-8 px-2 rounded-lg kt-text-caption text-warm-600 dark:text-warm-300 hover:bg-iolite/10 disabled:opacity-50 flex items-center gap-1.5" :disabled="busy" :data-test="`raise-take-back-${id}`" @click="$emit('take-back')"><span :class="busy ? 'i-carbon-circle-dash animate-spin' : 'i-carbon-undo'" aria-hidden="true" />{{ t("raise.change.back") }}</button>
+      <button type="button" class="h-8 px-2 rounded-lg kt-text-caption text-warm-600 dark:text-warm-300 hover:bg-iolite/10 disabled:opacity-50 flex items-center gap-1.5" :disabled="busy || disabled" :data-test="`raise-take-back-${id}`" @click="$emit('take-back')"><span :class="busy ? 'i-carbon-circle-dash animate-spin' : 'i-carbon-undo'" aria-hidden="true" />{{ t("raise.change.back") }}</button>
     </div>
     <div v-if="open" class="flex flex-col gap-2" :data-test="`raise-compared-${id}`">
       <template v-if="worded">
@@ -13,7 +13,7 @@
       </template>
       <div v-for="text in shown" :key="text.name" class="kt-v2-card rounded-lg overflow-hidden">
         <p class="px-3 py-1.5 font-mono kt-text-caption text-warm-600 dark:text-warm-300 truncate" :title="text.name">{{ text.name }}</p>
-        <UnifiedDiff :hunks="textHunks(text.before, text.now)" class="max-h-96 overflow-y-auto" />
+        <UnifiedDiff :hunks="textHunks(lines(text.before), lines(text.now))" class="max-h-96 overflow-y-auto" />
       </div>
     </div>
   </div>
@@ -36,11 +36,14 @@ const props = defineProps({
   /** The texts behind it, of `changedParts()`. */
   texts: { type: Array, default: () => [] },
   busy: { type: Boolean, default: false },
+  disabled: { type: Boolean, default: false },
 })
 defineEmits(["take-back"])
 
 const { t } = useI18n()
 const open = ref(false)
+/** The last line end begins no line of its own. */
+const lines = (text) => text.replace(/\n$/, "")
 
 const wordsOf = (part) => JSON.stringify([part?.lead, part?.lines?.map(({ label, text }) => [label, text]), part?.from])
 const worded = computed(() => !!props.before && wordsOf(props.before) !== wordsOf(props.now))

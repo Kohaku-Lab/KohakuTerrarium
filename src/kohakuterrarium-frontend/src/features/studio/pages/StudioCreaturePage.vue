@@ -9,7 +9,7 @@
       <template #try><TalkBody kind="trial" :raised="raised" /></template>
       <template #try-tools><TalkTools kind="trial" :raised="raised" /></template>
       <template #parts>
-        <PartsAside :part="part" :saves="raised.saves.value" :differs="raised.differs.value" :copying="copying" :before-id="raised.state.value?.before || ''" :save="raised.save" @open="part = $event" @retry="raised.reload" @take-files="raised.takeFiles" @discard="raised.discard" @copy="onCopy" @run-team="(team) => (run = { mode: 'terrarium', config: team.ref })" />
+        <PartsAside :part="part" :saves="raised.saves.value" :differs="raised.differs.value" :copying="copying" :before-id="raised.state.value?.before || ''" :building="!!raised.state.value?.keeper?.busy" :save="raised.save" @open="part = $event" @retry="raised.reload" @take-files="raised.takeFiles" @discard="raised.discard" @copy="onCopy" @run-team="(team) => (run = { mode: 'terrarium', config: team.ref })" />
       </template>
     </RaiseFrame>
     <NewSessionDialog v-if="run.config" :mode="run.mode" :initial-config="run.config" @started="(started) => started.opened && setAppMode('terrarium')" @close="run = {}" />

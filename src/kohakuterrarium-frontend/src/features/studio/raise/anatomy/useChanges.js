@@ -1,10 +1,11 @@
 /** What the last answer of the keeper changed in the creature that is open, and taking it back. */
 
 import { computed, ref, shallowRef, watch } from "vue"
+import { ElMessage } from "element-plus"
 
 import { raiseAPI } from "@/features/studio/api/api"
 import { changedParts, takenBack } from "@/features/studio/raise/anatomy/change"
-import { useStudioCreatureStore } from "@/features/studio/store/creature"
+import { useStudioCreatureStore, withNamedEntries } from "@/features/studio/store/creature"
 
 /**
  * `beforeId()` is another one for every state the keeper began with, "" without one.
@@ -23,7 +24,7 @@ export function useChanges(beforeId, save) {
     }
     try {
       const found = await raiseAPI.before(of)
-      if (creature.name === of) before.value = found
+      if (creature.name === of) before.value = withNamedEntries(found)
     } catch {
       // Without it the parts are shown without what they were.
       before.value = null
@@ -47,6 +48,8 @@ export function useChanges(beforeId, save) {
       for (const [file, text] of prompts) creature.setPromptFile(file, text)
       if (creature.dirty && !apart) await save()
       else await load()
+    } catch (err) {
+      ElMessage.error(err?.message || String(err))
     } finally {
       busy.value = ""
     }

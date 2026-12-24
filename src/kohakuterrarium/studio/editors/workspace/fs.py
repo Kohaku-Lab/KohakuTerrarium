@@ -556,6 +556,13 @@ def _collect_prompts(creature_dir: Path) -> dict[str, str]:
     return prompts
 
 
+def creature_texts(creature_dir: Path) -> tuple[dict[str, Any], dict[str, str]]:
+    """The config of the creature in ``creature_dir`` as its file has it, and its prompts."""
+    config = _find_config_file(creature_dir)
+    data = load_creature_file(config) if config is not None else {}
+    return _coerce_plain(data), _collect_prompts(creature_dir)
+
+
 def _coerce_plain(obj: Any) -> Any:
     if isinstance(obj, dict):
         return {k: _coerce_plain(v) for k, v in obj.items()}

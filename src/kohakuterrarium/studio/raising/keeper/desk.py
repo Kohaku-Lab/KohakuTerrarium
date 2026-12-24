@@ -43,6 +43,13 @@ class KeeperDesk:
         except ValueError:
             return self.folder.as_posix()
 
+    async def keep(self) -> None:
+        """Keep its files as they are now, for the user to compare and take back."""
+        await self._raising.keep_before()
+
+    async def note_made(self) -> None:
+        await self._raising.note_made()
+
     # ── looking ──────────────────────────────────────────────────
 
     async def look(self) -> str:
