@@ -3,7 +3,7 @@
  * way the drawing runs, around whatever lies between. Pure.
  */
 
-import { measureLayout, segmentsCross, sharedRun } from "@/features/graph/model/layout/metrics"
+import { measureLayout } from "@/features/graph/model/layout/metrics"
 import { groupBackdrops } from "@/features/graph/model/layout/place/elk"
 import { portPoint, withPorts } from "@/features/graph/model/ports"
 
@@ -20,6 +20,7 @@ const CLOSE = 600
 const BEND = 24
 const CROSSING = 160
 const SHARED = 4
+const TOGETHER = 0.95
 const TITLE = 36
 
 const near = (a, b) => Math.abs(a - b) < 0.5
@@ -50,14 +51,47 @@ const meets = ([a, b], box, gap) =>
 
 const segments = (points) => points.slice(1).map((p, i) => [points[i], p])
 
+/** A right-angled stretch as the row or column (`flat` or not) it lies in, `at`, and its span. */
+function laneOf([a, b]) {
+  const flat = near(a.y, b.y)
+  const [from, to, at] = flat ? [a.x, b.x, a.y] : [a.y, b.y, a.x]
+  return { flat, at, lo: Math.min(from, to), hi: Math.max(from, to) }
+}
+
+const lanesOf = (points) => segments(points).map(laneOf)
+
+/** How far two spans run along each other. */
+const shared = (a, b) => Math.max(0, Math.min(a.hi, b.hi) - Math.max(a.lo, b.lo))
+
+/** Routes that belong together: the rows and columns they lie in, and how much of a stretch runs along them. */
+function bundleOf(lanes) {
+  const lying = { row: new Map(), column: new Map() }
+  for (const l of lanes) {
+    const at = l.flat ? lying.row : lying.column
+    if (!at.has(l.at)) at.set(l.at, [])
+    at.get(l.at).push(l)
+  }
+  return {
+    columns: [...lying.column.keys()],
+    rows: [...lying.row.keys()],
+    along(l) {
+      let run = 0
+      for (const o of (l.flat ? lying.row : lying.column).get(l.at) || [])
+        run = Math.max(run, shared(l, o))
+      return run
+    },
+  }
+}
+
 const turn = ({ x, y }) => ({ x: y, y: x })
 const turnBox = (b) => ({ ...b, x: b.y, y: b.x, width: b.height, height: b.width })
 
 /**
  * Route from `from` to `to`, leaving the one and entering the other in
  * `direction`. `boxes`: every node, the two ends included, and with `title`
- * what a line had better not cover; `others`: routes drawn already, `{points, joined}`; one that is `joined` shares a port and
- * its kind with this one and may share its way.
+ * what a line had better not cover; `others`: routes drawn already,
+ * `{points, joined}`; one that is `joined` shares a port and its kind
+ * with this one and had better share its way.
  */
 export function portRoute(from, to, direction, boxes = [], others = []) {
   if (direction !== "down") return routeRight(from, to, boxes, others)
@@ -85,7 +119,11 @@ function routeRight(from, to, boxes, others) {
       { x: from.x + span / 2, y: to.y },
       to,
     ])
-  const rows = new Set([(from.y + to.y) / 2])
+  const bundle = bundleOf(others.filter((o) => o.joined).flatMap((o) => lanesOf(o.points)))
+  for (const x of bundle.columns)
+    if (x >= from.x + CLEAR && x <= to.x - CLEAR)
+      candidates.push([from, { x, y: from.y }, { x, y: to.y }, to])
+  const rows = new Set([(from.y + to.y) / 2, ...bundle.rows])
   for (const b of boxes)
     for (const l of lanes) rows.add(b.y - CLEAR - l).add(b.y + b.height + CLEAR + l)
   const around = (x0, x1) => {
@@ -100,8 +138,12 @@ function routeRight(from, to, boxes, others) {
       ])
   }
   for (const l of lanes) around(from.x + STUB + l, to.x - STUB - l)
+  for (const x of bundle.columns) {
+    if (x >= from.x + CLEAR) around(x, to.x - STUB)
+    if (x <= to.x - CLEAR) around(from.x + STUB, x)
+  }
   const score = scorer(from, to, boxes, others)
-  const best = cheapest(candidates, score)
+  const best = cheapest(candidates, score, bundle)
   if (best.score < HIT) return best.points
   // A node lies beside an end: the line first passes it, then turns to the other end.
   candidates.length = 0
@@ -109,34 +151,35 @@ function routeRight(from, to, boxes, others) {
     if (x <= to.x - CLEAR) around(from.x + STUB, x)
     if (x >= from.x + CLEAR) around(x, to.x - STUB)
   }
-  return cheapest(candidates, score, best).points
+  return cheapest(candidates, score, bundle, best).points
 }
 
-function cheapest(candidates, score, best = { score: Infinity }) {
+/** The best of `candidates`; what one runs along the `bundle` counts for little of its length. */
+function cheapest(candidates, score, bundle, best = { score: Infinity }) {
   // Shortest first: once the way alone costs more than the best, no later one can win.
   const ways = candidates.map((candidate) => {
     const points = tidy(candidate)
+    const lanes = lanesOf(points)
     let way = (points.length - 2) * BEND
-    for (let i = 1; i < points.length; i++)
-      way += Math.abs(points[i].x - points[i - 1].x) + Math.abs(points[i].y - points[i - 1].y)
-    return { points, way }
+    for (const l of lanes) way += l.hi - l.lo - TOGETHER * bundle.along(l)
+    return { points, lanes, way }
   })
-  for (const { points, way } of ways.sort((a, b) => a.way - b.way)) {
+  for (const { points, lanes, way } of ways.sort((a, b) => a.way - b.way)) {
     if (way >= best.score) break
-    const cost = score(points, way, best.score)
+    const cost = score(points, lanes, way, best.score)
     if (cost < best.score) best = { points, score: cost }
   }
   return best
 }
 
-/** `(points, way, limit)` → cost of a route of length `way`; at `limit` it is not looked at further. */
+/** `(points, lanes, way, limit)` → cost of a route of length `way`; at `limit` it is not looked at further. */
 function scorer(from, to, boxes, others) {
   const own = (b) =>
     [from.x, to.x].some((x) => near(x, b.x) || near(x, b.x + b.width)) &&
     [from.y, to.y].some((y) => y > b.y && y < b.y + b.height)
   const walls = boxes.map((box) => ({ box, title: box.title, mine: own(box) }))
-  const drawn = others.map((o) => ({ joined: o.joined, segs: segments(o.points) }))
-  return (points, way, limit) => {
+  const drawn = others.flatMap((o) => lanesOf(o.points).map((l) => ({ ...l, joined: o.joined })))
+  return (points, lanes, way, limit) => {
     const segs = segments(points)
     let cost = way
     for (const [i, s] of segs.entries())
@@ -146,13 +189,14 @@ function scorer(from, to, boxes, others) {
         else if (!title && !(mine && (i === 0 || i === segs.length - 1))) cost += CLOSE
         if (cost >= limit) return cost
       }
-    for (const { joined, segs: theirs } of drawn)
-      for (const s of segs)
-        for (const o of theirs) {
-          if (segmentsCross(s, o)) cost += CROSSING
-          if (!joined) cost += sharedRun(s, o) * SHARED
-          if (cost >= limit) return cost
-        }
+    for (const l of lanes)
+      for (const o of drawn) {
+        if (l.flat !== o.flat) {
+          if (o.at > l.lo + 0.5 && o.at < l.hi - 0.5 && l.at > o.lo + 0.5 && l.at < o.hi - 0.5)
+            cost += CROSSING
+        } else if (!o.joined && Math.abs(l.at - o.at) < LANE - 1) cost += shared(l, o) * SHARED
+        if (cost >= limit) return cost
+      }
     return cost
   }
 }
@@ -186,27 +230,38 @@ export function portRoutes(edges, boxes, routes, direction, { groups = [], quick
     else open.push({ e, from, to })
   }
   const samePort = (a, b) => a.id === b.id && a.port === b.port
-  // Short ways first: the long ones have more room to go around them.
   const reach = ({ from, to }) => Math.abs(from.x - to.x) + Math.abs(from.y - to.y)
-  open.sort((a, b) => reach(a) - reach(b))
-  // The first lines were led before the last ones lay there, so all are led again until none moves.
-  for (let round = 0; round < (quick ? 1 : ROUNDS); round++) {
-    let moved = false
-    for (const { e, from, to } of open) {
-      kept = kept.filter((k) => k.id !== e.id)
-      const others = kept.map((k) => ({
-        points: k.points,
-        joined:
-          k.direct === (e.kind === "direct") &&
-          (samePort(k.ends[0], e.ends[0]) || samePort(k.ends[1], e.ends[1])),
-      }))
-      const points = portRoute(from, to, direction, [...list, ...titles], others)
-      moved ||= JSON.stringify(points) !== JSON.stringify(out.get(e.id))
-      out.set(e.id, points)
-      kept.push({ id: e.id, ends: e.ends, direct: e.kind === "direct", points })
+  const lead = (family, among) => {
+    // The first lines were led before the last ones lay there, so all are led again until none moves.
+    for (let round = 0; round < (quick ? 1 : ROUNDS); round++) {
+      let moved = false
+      for (const { e, from, to } of family) {
+        kept = kept.filter((k) => k.id !== e.id)
+        const others = kept.filter(among).map((k) => {
+          const joined =
+            k.direct === (e.kind === "direct") &&
+            (samePort(k.ends[0], e.ends[0]) || samePort(k.ends[1], e.ends[1]))
+          return { points: k.points, joined }
+        })
+        const points = portRoute(from, to, direction, [...list, ...titles], others)
+        moved ||= JSON.stringify(points) !== JSON.stringify(out.get(e.id))
+        out.set(e.id, points)
+        kept.push({ id: e.id, ends: e.ends, direct: e.kind === "direct", points })
+      }
+      if (!moved) break
     }
-    if (!moved) break
   }
+  // Short ways first: the long ones have more room to go around them.
+  open.sort((a, b) => reach(a) - reach(b))
+  lead(
+    open.filter(({ e }) => e.kind !== "direct"),
+    (k) => !k.direct,
+  )
+  // Direct lines make way for the rest, which lies as it would without them.
+  lead(
+    open.filter(({ e }) => e.kind === "direct"),
+    () => true,
+  )
   return out
 }
 

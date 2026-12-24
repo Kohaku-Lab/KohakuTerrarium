@@ -67,3 +67,37 @@ describe.each(DIRECTIONS)("lines between ports in a drawing that runs %s", (dire
     }
   })
 })
+
+describe("direct lines, which only say who may write to whom", () => {
+  const ids = ["lead", "wall", "x", "y", "ch"]
+  const team = ids.map((id) => ({ id, kind: id === "ch" ? "channel" : "creature" }))
+  const boxes = new Map([
+    ["lead", creature(300, 0)],
+    ["wall", { ...creature(0, 200), width: 800 }],
+    ["x", creature(100, 600)],
+    ["y", creature(340, 600)],
+    ["ch", channel(600, 480)],
+  ])
+  const speaks = { id: "lead-ch", kind: "channel", mode: "send", source: "lead", target: "ch" }
+  const hears = { id: "y-ch", kind: "channel", mode: "listen", source: "y", target: "ch" }
+  const direct = ["wall", "x", "y"].map((id) => ({
+    id: `lead>${id}`,
+    kind: "direct",
+    source: "lead",
+    target: id,
+  }))
+  const drawn = (edges) =>
+    portRoutes(withPorts({ nodes: team, edges }, boxes, "down"), boxes, new Map(), "down")
+
+  it("run together as far as they can and move no other line", () => {
+    const routes = drawn([...direct, speaks, hears])
+    const alone = drawn([speaks, hears])
+    for (const { id } of [speaks, hears]) expect(routes.get(id), id).toEqual(alone.get(id))
+    // Past the wide card both go down one column.
+    const column = (id) => {
+      const points = routes.get(id)
+      return points.slice(1).find((p, i) => p.x === points[i].x && p.y - points[i].y > 200).x
+    }
+    expect(column("lead>x")).toBe(column("lead>y"))
+  })
+})
