@@ -119,7 +119,8 @@ class MCPServerInfo:
 
     config: MCPServerConfig
     tools: list[dict[str, Any]] = field(default_factory=list)
-    status: str = "disconnected"  # also "connecting", "connected", "restarting", "error"
+    # "connecting", "connected", "restarting", "disconnected" or "error"
+    status: str = "disconnected"
     error: str = ""
     instructions: str = ""  # Server instructions from the initialize result
     has_resources: bool = False  # Server declares the resources capability
