@@ -14,6 +14,10 @@ from pathlib import Path
 from typing import Any
 from weakref import WeakKeyDictionary
 
+from kohakuterrarium.core.agent.history.settings import (
+    keep_settings,
+    saved_settings,
+)
 from kohakuterrarium.core.conversation.continuation import (
     keep_branch_views,
     saved_branch_views,
@@ -189,7 +193,7 @@ class SessionEventTee:
         if self._behind:
             self._enqueue(("missed", {}), "missed")
         self._store.subscribe(self._on_event)
-        self._store.subscribe_views(self._on_view)
+        self._store.subscribe_choices(self._on_choice)
         self._store.subscribe_channels(self._on_channels)
         if self._store.channel_ends():
             self._enqueue_channels()
@@ -227,7 +231,7 @@ class SessionEventTee:
     def _follow_no_more(self) -> None:
         self._attached = False
         self._store.unsubscribe(self._on_event)
-        self._store.unsubscribe_views(self._on_view)
+        self._store.unsubscribe_choices(self._on_choice)
         self._store.unsubscribe_channels(self._on_channels)
         if self._artifacts is not None:
             self._store.unsubscribe_artifacts(self._artifacts.note)
@@ -317,18 +321,19 @@ class SessionEventTee:
         except RuntimeError:  # pragma: no cover - loop closed during shutdown
             pass
 
-    def _on_view(self) -> None:
-        """Send which branches are shown, before the events that come after that."""
+    def _on_choice(self) -> None:
+        """Send the shown branches and settings, before the events that come after."""
         with suppress(RuntimeError):  # The loop closed during shutdown.
-            self._loop.call_soon_threadsafe(self._send_view)
+            self._loop.call_soon_threadsafe(self._send_choices)
 
-    def _send_view(self) -> None:
+    def _send_choices(self) -> None:
         if not self._attached or self._store._closed:
             return
-        views = json_safe(saved_branch_views(self._store))
-        if views != self._meta.get(_VIEWS_KEY):
-            self._meta[_VIEWS_KEY] = views
-            body = {"session_id": self._session_id, "meta": {_VIEWS_KEY: views}}
+        choices = json_safe(_choices(self._store))
+        changed = {k: v for k, v in choices.items() if v != self._meta.get(k)}
+        if changed:
+            self._meta |= changed
+            body = {"session_id": self._session_id, "meta": changed}
             self._enqueue(("meta", body), "meta")
 
     def _on_channels(self) -> None:
@@ -834,8 +839,13 @@ async def announce_copy(
 
 
 def _told_meta(store: SessionStore) -> dict[str, Any]:
-    """The metadata of a session, and which branches it shows."""
-    return store.load_meta() | {_VIEWS_KEY: saved_branch_views(store)}
+    """The metadata of a session, and what is chosen for its creatures."""
+    return store.load_meta() | _choices(store)
+
+
+def _choices(store: SessionStore) -> dict[str, Any]:
+    """Which branch each creature shows, and its settings."""
+    return {_VIEWS_KEY: saved_branch_views(store), _SETTINGS_KEY: saved_settings(store)}
 
 
 def _last_event(store: SessionStore, name: str, end: int) -> list[Any]:
@@ -861,8 +871,9 @@ def _continues(store: SessionStore, ends: Mapping[str, list[Any]]) -> bool:
 
 DEFAULT_MIRROR_MAX_OPEN_STORES = 64
 
-# Beside the metadata a tee sends: the branches its session shows of each creature.
+# Beside the metadata a tee sends: the branch shown of each creature, and its settings.
 _VIEWS_KEY = "branch_views"
+_SETTINGS_KEY = "creature_settings"
 
 _TYPES = ("meta", "event", CHANNEL_TYPE, "withdraw", "ends", "part_done")
 
@@ -1125,7 +1136,7 @@ class SessionMirrorWriter:
         if not isinstance(meta, dict):
             return None
         meta = {key: value for key, value in meta.items() if key not in _OWN_META}
-        views = meta.pop(_VIEWS_KEY, None)
+        views, settings = meta.pop(_VIEWS_KEY, None), meta.pop(_SETTINGS_KEY, None)
         # The end of a session whose copy was deleted does not bring it back.
         if body.get("last") and not self.path_of(session_id).exists():
             return None
@@ -1139,6 +1150,7 @@ class SessionMirrorWriter:
             if (team := self._teams.pop(session_id, None)) is not None:
                 _set_team(store, team)
             keep_branch_views(store, views)
+            keep_settings(store, settings)
         except Exception:  # pragma: no cover - mirroring must not affect the source
             logger.exception("session-sync mirror: store_for failed for %s", session_id)
             return None

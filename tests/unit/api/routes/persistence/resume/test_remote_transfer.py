@@ -1,6 +1,8 @@
 """Atomic transfer and controller-mirror boundaries for remote resume."""
 
 import asyncio
+import base64
+import sqlite3
 from contextlib import closing
 from pathlib import Path
 from types import SimpleNamespace
@@ -16,6 +18,7 @@ from kohakuterrarium.api.routes.persistence.resume import remote as remote_mod
 from kohakuterrarium.session.machines import TEAM_KEY
 from kohakuterrarium.session.migrations import ensure_latest_version
 from kohakuterrarium.session.store import SessionStore
+from tests.helpers.other_process import run_elsewhere
 
 
 class _Host:
@@ -227,6 +230,46 @@ async def test_source_close_error_is_404_and_aborts_before_commit(
     assert "source close failed" in error.value.detail
     assert host.calls == ["write_begin", "write_chunk", "write_abort"]
     source.unlink()
+
+
+_WRITE_AND_DIE = """
+import os, sqlite3, sys
+db = sqlite3.connect(sys.argv[1])
+db.execute("PRAGMA wal_autocheckpoint=0")
+db.execute("CREATE TABLE late (x)")
+db.execute("INSERT INTO late VALUES ('in the log only')")
+db.commit()
+os._exit(0)
+"""
+
+
+async def test_what_is_only_in_the_log_is_sent_too(tmp_path):
+    source, sent = tmp_path / "s.kohakutr", bytearray()
+    with closing(SessionStore(source)) as store:
+        store.append_event("a", "user_message", {"content": "one"})
+    run_elsewhere(_WRITE_AND_DIE, source)
+
+    class Host(_Host):
+        async def request(self, *, type, body, **kwargs):
+            if type == "write_begin":
+                return {"transfer_id": "t"}
+            if type == "write_chunk":
+                sent.extend(base64.b64decode(body["bytes_b64"]))
+                return {}
+            raise OSError("enough")
+
+    with pytest.raises(HTTPException):
+        await transfer_mod.push_and_resume_member(
+            host=Host(),
+            request=_request_without_mirror(),
+            path=source,
+            on_node="w1",
+        )
+    arrived = tmp_path / "arrived.db"
+    arrived.write_bytes(sent)
+    with closing(sqlite3.connect(arrived)) as db:
+        assert db.execute("SELECT x FROM late").fetchall() == [("in the log only",)]
+    assert [one.name for one in tmp_path.glob("whole-*")] == []
 
 
 async def test_transport_os_error_is_502_and_source_handle_is_closed(tmp_path):

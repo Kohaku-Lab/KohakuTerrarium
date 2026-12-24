@@ -3,7 +3,9 @@
 from typing import Any
 
 from kohakuterrarium.studio._runtime import as_engine
-from kohakuterrarium.terrarium.creature.ops import agent_toggle_plugin
+from kohakuterrarium.terrarium.creature.modules import (
+    agent_toggle_plugin,
+)
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)

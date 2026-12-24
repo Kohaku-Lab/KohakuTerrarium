@@ -28,7 +28,7 @@ exploration in the parent's conversation blows the budget for the main
 work. Doing it in a sub-agent usually spends a separate budget and returns
 just the summary.
 
-But that budget is now configurable. Sub-agents can have their own
+That budget is configurable. Sub-agents can have their own
 multi-axis runtime budget (turns, tool calls, and optionally walltime),
 let them run unbounded, or make them share the same legacy iteration
 budget as the parent. The builtin inspection helpers are only reminded to
@@ -75,7 +75,8 @@ to `compact.auto`). Shared legacy iteration budgets are resolved at spawn time:
 `budget_allocation` wins, otherwise `budget_inherit: true` reuses the parent's
 budget object if one exists.
 
-Builtin task helpers: `explore` and `critic`. Service presets: `summarize`,
+Builtin task helpers: `explore` and `critic`; `fork` is there by default and
+starts from a snapshot of the parent's context. Service presets: `summarize`,
 `memory_read`, and `memory_write`. kt-biome creatures expose the two task
 helpers. Unavailable builtin names in older configs produce warnings and
 are skipped rather than preventing startup.

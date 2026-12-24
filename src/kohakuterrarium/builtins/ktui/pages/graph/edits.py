@@ -18,7 +18,7 @@ from kohakuterrarium.builtins.ktui.pages.graph.team import LISTEN, SEND, Team
 from kohakuterrarium.builtins.ktui.remote_errors import Unanswered
 from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.studio.catalog.packages.scan import scan_catalog
-from kohakuterrarium.studio.sessions.module_defaults import ask_first
+from kohakuterrarium.studio.sessions.module_defaults import asking_first
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.utils.logging import get_logger
 
@@ -223,14 +223,15 @@ class GraphEdit:
         )
         if name is None:
             return
+        # A KT that this terminal only joined gives it the settings itself.
+        joined = getattr(shell.engine, "keeps_running", False)
         creature = await shell.engine.add_creature(
             config,
             graph=graph_id,
-            io="none",
+            io="hosted",
             name=str(name).strip() or None,
+            **({} if joined else {"settings": asking_first()}),
         )
-        if not getattr(shell.engine, "keeps_running", False):
-            await ask_first(shell.engine, creature.creature_id)
         shell.app.notify(say("added {name}", name=creature.name), "success")
 
     async def _pick_config(self) -> str:

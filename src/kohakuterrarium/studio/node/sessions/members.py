@@ -8,12 +8,11 @@ import kohakuterrarium.studio.sessions.naming as _naming
 from kohakuterrarium.errors import NotFoundError
 from kohakuterrarium.studio.node.sessions.handles import has_session, session_handle
 from kohakuterrarium.studio.sessions.handles import Session
-from kohakuterrarium.studio.sessions.module_defaults import initialize_modules
+from kohakuterrarium.studio.sessions.module_defaults import asking_first
 from kohakuterrarium.studio.sessions.registry import meta_for, session_pwd
 from kohakuterrarium.studio.sessions.store_attach import (
     attach_session_store_for_creature,
 )
-from kohakuterrarium.studio.setup.approvals import gate_defaults
 from kohakuterrarium.terrarium.config import CreatureConfig
 from kohakuterrarium.terrarium.graph.identity import ensure_graph_name_available
 from kohakuterrarium.terrarium.service.node.registry import node_op
@@ -38,7 +37,8 @@ async def add_creature(
         is_privileged=is_privileged,
         start=False,
         pwd=session_pwd(service, session_id),
-        io="none",
+        io="hosted",
+        settings=asking_first() if watched else None,
     )
     creature_id = creature.creature_id
     try:
@@ -50,8 +50,7 @@ async def add_creature(
         ):
             for channel in channels or ():
                 await service.wire_creature(session_id, creature_id, channel, direction)
-        if watched:
-            await initialize_modules(service, creature_id, gate_defaults())
+        await engine.settle(creature_id)
         if start:
             await engine.start(creature_id)
     except BaseException:

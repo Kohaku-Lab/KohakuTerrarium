@@ -36,7 +36,7 @@ class TurnJournalPlugin(BasePlugin):
 
     name = "turn_journal"
 
-    def __init__(self, options: dict[str, Any] | None = None):
+    def __init__(self):
         super().__init__()
         self._ctx: PluginContext | None = None
         self._last_event = 0

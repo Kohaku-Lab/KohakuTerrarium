@@ -9,6 +9,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from kohakuterrarium.terrarium.creature import modules as cm
 from kohakuterrarium.terrarium.creature import ops as co
 from kohakuterrarium.terrarium.graph.topology import ChannelInfo, GraphTopology
 
@@ -38,7 +39,7 @@ class TestNativeToolInventoryBranches:
                 return _Tool()
 
         agent = SimpleNamespace(registry=_Registry(), native_tool_options=None)
-        out = co.agent_native_tool_inventory(agent)
+        out = cm.agent_native_tool_inventory(agent)
         assert out[0]["name"] == "x"
         # Schema generation failed → empty dict, not a crash.
         assert out[0]["option_schema"] == {}
@@ -55,7 +56,7 @@ class TestListPluginsBranches:
         an empty list rather than crashing."""
         pm = SimpleNamespace(list_plugins="not a function", list="also not")
         agent = SimpleNamespace(plugins=pm)
-        assert co.agent_list_plugins(agent) == []
+        assert cm.agent_list_plugins(agent) == []
 
 
 # ---------------------------------------------------------------------------
@@ -78,7 +79,7 @@ class TestGetPluginOptionsBranches:
                 return _Plugin()
 
         agent = SimpleNamespace(plugins=_PM())
-        out = co.agent_get_plugin_options(agent, "p1")
+        out = cm.agent_get_plugin_options(agent, "p1")
         # Schema failed → empty; options still surfaced.
         assert out["schema"] == {}
         assert out["options"] == {"k": "v"}
@@ -127,7 +128,7 @@ class TestTogglePluginLoadPending:
                 loaded.append(True)
 
         agent = SimpleNamespace(plugins=_PM())
-        out = await co.agent_toggle_plugin(agent, "p1")
+        out = await cm.agent_toggle_plugin(agent, "p1")
         assert out["enabled"] is True
         assert loaded == [True]
 
@@ -147,7 +148,7 @@ class TestSetModuleOptionsDispatch:
                 return values
 
         agent = SimpleNamespace(plugin_options=_Helper())
-        out = co.agent_set_module_options(agent, "plugin", "p1", {"k": "v"})
+        out = cm.agent_set_module_options(agent, "plugin", "p1", {"k": "v"})
         assert out == {"k": "v"}
         assert store == {"p1": {"k": "v"}}
 
@@ -160,7 +161,7 @@ class TestSetModuleOptionsDispatch:
                 return values
 
         agent = SimpleNamespace(native_tool_options=_Helper())
-        out = co.agent_set_module_options(agent, "native_tool", "t1", {"a": 1})
+        out = cm.agent_set_module_options(agent, "native_tool", "t1", {"a": 1})
         assert out == {"a": 1}
         assert store == {"t1": {"a": 1}}
 
@@ -173,7 +174,7 @@ class TestSetModuleOptionsDispatch:
                 return values
 
         agent = SimpleNamespace(tool_options=_Helper())
-        out = co.agent_set_module_options(
+        out = cm.agent_set_module_options(
             agent, "tool", "web_search", {"backend": "deepseek"}
         )
         assert out == {"backend": "deepseek"}
@@ -470,7 +471,7 @@ class TestGetModuleOptionsNativeTool:
                 return {"k": "v"}
 
         agent = SimpleNamespace(registry=_Registry(), native_tool_options=_Helper())
-        out = co.agent_get_module_options(agent, "native_tool", "t1")
+        out = cm.agent_get_module_options(agent, "native_tool", "t1")
         assert out["type"] == "native_tool"
         assert out["options"] == {"k": "v"}
 
@@ -484,7 +485,7 @@ class TestGetModuleOptionsNativeTool:
 
         agent = SimpleNamespace(registry=_Registry(), native_tool_options=None)
         with pytest.raises(KeyError):
-            co.agent_get_module_options(agent, "native_tool", "ghost")
+            cm.agent_get_module_options(agent, "native_tool", "ghost")
 
 
 # ---------------------------------------------------------------------------

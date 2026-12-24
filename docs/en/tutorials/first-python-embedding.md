@@ -105,8 +105,8 @@ async def main() -> None:
         async for event in agent.run_stream("Plan a tropical terrarium."):
             if isinstance(event, TextChunk):
                 print(event.text, end="", flush=True)
-            elif isinstance(event, Activity):
-                print(f"\n[{event.kind}] {event.detail}")
+            elif isinstance(event, Activity) and event.kind.startswith("tool_"):
+                print(f"\n[{event.kind}] {event.metadata['tool_name']}")
             elif isinstance(event, TurnEnded):
                 print(f"\n[done: {event.result.status}]")
     finally:
@@ -118,7 +118,8 @@ asyncio.run(main())
 
 `run_stream` yields a typed union (`TextChunk | Activity | TurnEnded`)
 and never raises mid-stream: errors arrive as
-`Activity(kind="processing_error")` and in the final result.
+`Activity(kind="processing_error")` and in the final result. The other
+kinds of activity report sub-agents, token use and the like.
 
 ## Step 4: Give it a tool from a plain function
 
@@ -149,7 +150,8 @@ async def main() -> None:
     try:
         result = await agent.run("Do we have ferns in stock?")
         print(result.text)
-        print(f"[tools used: {[t.detail for t in result.tool_calls]}]")
+        used = [t.metadata["tool_name"] for t in result.tool_calls if t.kind == "tool_start"]
+        print(f"[tools used: {used}]")
     finally:
         await agent.stop()
 
@@ -180,6 +182,7 @@ async def main() -> None:
             "@kt-biome/creatures/general",
             pwd="workdir",                        # the creature's cwd
             session="runs/clerk.kohakutr",        # minted + closed for you
+            io="headless",                        # the script prints the answer
         )
         result = await clerk.run("Summarize the files in this directory.")
         print(result.text)
@@ -226,7 +229,7 @@ from kohakuterrarium import Terrarium
 
 
 async def main() -> None:
-    async with await Terrarium.resume("runs/clerk.kohakutr") as engine:
+    async with await Terrarium.resume("runs/clerk.kohakutr", io="headless") as engine:
         clerk = engine.list_creatures()[0]
         result = await clerk.run("Continue where you left off.")
         print(result.text)
@@ -235,8 +238,8 @@ async def main() -> None:
 asyncio.run(main())
 ```
 
-`Terrarium.resume` rebuilds the topology from the config path recorded
-in the session metadata and re-injects the saved conversation.
+`Terrarium.resume` rebuilds the creatures as the session file holds them,
+with their configs and channels, and puts the saved conversation back.
 `engine.adopt_session(...)` does the same into an engine that is
 already running other graphs.
 

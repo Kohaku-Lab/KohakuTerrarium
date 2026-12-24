@@ -1,0 +1,99 @@
+"""Give work on a session file to a process of its own (blocking).
+
+Python's SQLite and that of KohakuVault do not see each other's locks inside one
+process on Linux and macOS. There one of them cuts or overwrites what the other is
+using. Between processes the locks hold, also beside a session that is running.
+"""
+
+import os
+import pickle
+import sqlite3
+import subprocess
+from collections.abc import Callable, Iterator
+from contextlib import closing, contextmanager, suppress
+from pathlib import Path
+from typing import Any
+
+from kohakuterrarium.session.vault.apart import program
+from kohakuterrarium.utils.interpreter import python_command
+from kohakuterrarium.utils.logging import get_logger
+
+logger = get_logger(__name__)
+
+# On Windows a lock belongs to its handle, and both see it.
+_LOCKS_OF_THE_PROCESS = os.name != "nt"
+Give = Callable[..., Any]
+# How many seconds a file that somebody else has locked is waited for.
+BUSY_SECONDS = 5.0
+
+
+@contextmanager
+def _work() -> Iterator[Give]:
+    """Who takes the orders of ``program.Work``: ``give(order, *values)``."""
+    child = _start() if _LOCKS_OF_THE_PROCESS else None
+    if child is None:
+        with closing(program.Work(BUSY_SECONDS)) as work:
+            yield lambda order, *values: getattr(work, order)(*values)
+        return
+    with child:
+        try:
+            yield lambda order, *values: _ask(child, order, values)
+        except BaseException:
+            child.kill()
+            with suppress(OSError):
+                child.stdin.close()
+            raise
+
+
+def _start() -> subprocess.Popen | None:
+    """The process; None where a program cannot start another one."""
+    command = [*python_command(), "-I", "-S", program.__file__]
+    command.append(str(BUSY_SECONDS))
+    pipe = subprocess.PIPE
+    try:
+        return subprocess.Popen(command, stdin=pipe, stdout=pipe)
+    except (OSError, TypeError, ValueError) as exc:
+        logger.warning("Session file read in this process", error=str(exc))
+        return None
+
+
+def _ask(child: subprocess.Popen, order: str, values: tuple) -> Any:
+    try:
+        pickle.dump((order, values), child.stdin)
+        child.stdin.flush()
+        good, answer = pickle.load(child.stdout)
+    except (EOFError, OSError, pickle.UnpicklingError) as exc:
+        raise sqlite3.OperationalError(
+            f"the process that reads the file ended (exit code {child.poll()})"
+        ) from exc
+    if good:
+        return answer
+    raise answer
+
+
+def run_apart(order: str, *values: Any) -> Any:
+    """Have one order of ``program.Work`` done; its error is raised here."""
+    with _work() as give:
+        return give(order, *(_plain(value) for value in values))
+
+
+def _plain(value: Any) -> Any:
+    return os.fspath(value) if isinstance(value, Path) else value
+
+
+def database_copy(source: Path, target: Path) -> None:
+    """Copy a database as it is at one moment, write-ahead data included."""
+    run_apart("copy", source, target)
+
+
+@contextmanager
+def watched(path: Path) -> Iterator[Callable[[], bool]]:
+    """Tell whether anyone wrote to the database ``path`` since the block began."""
+    with _work() as give:
+        before = give("data_version", str(path))
+        yield lambda: give("data_version", str(path)) != before
+
+
+def connect_private(path: Path, **options: Any) -> sqlite3.Connection:
+    """Open a file here that nothing else opens, such as a copy still being made."""
+    return sqlite3.connect(path, **options)

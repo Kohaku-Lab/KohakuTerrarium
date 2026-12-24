@@ -263,7 +263,7 @@ class TokenAccountant(BasePlugin):
 | `persistent` | 插件 | `contribute_tools`、`contribute_user_commands`、`get_prompt_content`、`on_turn_end` | 默认打开。`/persistent on` 让代理做到任务完成为止：模型用 `wake_later` 安排自己何时醒来；后台工作在运行而没有安排时，由插件唤醒它。见[参考](../reference/builtin-plugins.md#persistent)。 |
 | `permgate` | 插件 | `pre_tool_execute`、`on_load` | 工具调用由用户审批：把确认送到输出汇流排并等待回复。 |
 | `compact.auto` | 插件 | `post_llm_call`、`on_load` | LLM 调用的 token 用量高时触发上下文压缩。 |
-| `ui.apps` | 插件 | `contribute_tools`、`presentation_contribution` | 加入 `show_app`：代理可以在网页界面显示互动的 HTML 应用。见[聊天小工具](chat-widgets.md)。 |
+| `ui.apps` | 插件 | `contribute_tools`、`presentation_contribution` | 加入 `canvas`：聊天旁边的网页、文档、代码与图片。见[聊天小工具](chat-widgets.md)。 |
 | `ui.declarative` | 插件 | `presentation_contribution`、`pre_llm_call` | 行内 UI：代理在回答里写出表格、图表、示意图与控件。见[聊天小工具](chat-widgets.md#行内-ui)。 |
 | `auto-compact` | 插件包 |（无）| 展开为 `compact.auto`。唯一的内置运行时插件包。 |
 
@@ -353,7 +353,7 @@ Slash 命令：
 /plugin toggle tool_guard
 ```
 
-插件只在 agent 启动时加载一次；enable/disable 是运行时的旗标，不是重新加载。重新启用时，管理器会再运行一次 `on_load()`。修改设置后仍然需要重启。
+插件只在 agent 启动时加载一次；enable/disable 是运行时的旗标，不是重新加载。重新启用时，管理器会再运行一次 `on_load()`。选项可以在生物运行时更改，在会话的**设置** → **工具与插件**；改过的配置文件从下次启动起生效。
 
 ## 工具来源与关闭工具
 

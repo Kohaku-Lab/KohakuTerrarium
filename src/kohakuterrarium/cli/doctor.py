@@ -13,6 +13,9 @@ import importlib.util
 from kohakuterrarium import validate
 from kohakuterrarium.cli.open_things import open_things_lines
 from kohakuterrarium.cli.shims import shims_summary
+from kohakuterrarium.cli.words import WORDS, say, told
+from kohakuterrarium.cli.words.layout import cells
+from kohakuterrarium.errors import KTError
 from kohakuterrarium.serving.desktop.webview_probe import (
     describe as describe_native_window,
 )
@@ -27,7 +30,6 @@ from kohakuterrarium.llm.profiles.resolve import (
 from kohakuterrarium.packages.locations import shown_name
 from kohakuterrarium.packages.walk import list_packages
 from kohakuterrarium.utils.config_dir import config_dir
-from kohakuterrarium.utils.counted import counted
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -48,7 +50,9 @@ def _check(label: str, fn) -> tuple[bool, str]:
     """Run one check; return (ok, detail)."""
     try:
         out = fn()
-        return True, str(out) if out is not None else ""
+        return True, say(str(out)) if out is not None else ""
+    except KTError as exc:
+        return False, told(str(exc), WORDS, say)
     except Exception as exc:
         return False, f"{type(exc).__name__}: {exc}"
 
@@ -111,30 +115,33 @@ def doctor_cli(
         probe.unlink()
         return d
 
-    run("config dir writable", _config_dir)
+    run(say("config dir writable"), _config_dir)
 
     run(
-        "installed packages",
-        lambda: ", ".join(shown_name(p["name"]) for p in list_packages()) or "(none)",
+        say("installed packages"),
+        lambda: ", ".join(shown_name(p["name"]) for p in list_packages())
+        or say("(none)"),
     )
 
     # Shim status is informational and never raises for missing installations.
-    run("terminal shims", shims_summary)
-    run("desktop window", describe_native_window)
-    run("compiled packages", _compiled_packages)
+    run(say("terminal shims"), shims_summary)
+    run(say("desktop window"), describe_native_window)
+    run(say("compiled packages"), _compiled_packages)
 
     selector = llm or get_default_model() or None
     if selector or llm is None:
-        untested = "" if ping else "  (not contacted: --ping makes a real request)"
+        name = selector or say("default")
+        note = say("(not contacted: --ping makes a real request)")
+        untested = "" if ping else f"  {note}"
         resolved = run(
-            f"llm resolves ({selector or 'default'})",
+            say("llm resolves ({name})", name=name),
             lambda: validate.llm(selector) + untested,
         )
         backend_type = _package_backend_type(selector) if resolved else ""
         if backend_type:
             run(
-                f"backend status ({backend_type})",
-                lambda: backend_doctor(backend_type) or "no status check",
+                say("backend status ({name})", name=backend_type),
+                lambda: backend_doctor(backend_type) or say("no status check"),
             )
 
     if target:
@@ -143,24 +150,28 @@ def doctor_cli(
             """Validate and summarize the requested creature."""
             report = validate.creature(target)
             warnings.extend(report.warnings)
-            return (
-                f"{report.name} [model={report.model_identifier}, "
-                f"{counted(len(report.tools), 'tool')}, {counted(len(report.plugins), 'plugin')}]"
+            built = "{name} [model={model}, tools: {tools}, plugins: {plugins}]"
+            return say(
+                built,
+                name=report.name,
+                model=report.model_identifier,
+                tools=len(report.tools),
+                plugins=len(report.plugins),
             )
 
-        run(f"creature builds ({target})", _build)
+        run(say("creature builds ({name})", name=target), _build)
 
     if ping:
         run(
-            f"llm ping ({selector or 'default'})",
+            say("llm ping ({name})", name=selector or say("default")),
             lambda: asyncio.run(validate.ping(selector)),
         )
 
-    width = max(len(label) for label, _ok, _d in results)
+    width = max(cells(label) for label, _ok, _d in results)
     all_ok = True
     for label, ok, detail in results:
         mark = "✓" if ok else "✗"
-        line = f" {mark} {label.ljust(width)}"
+        line = f" {mark} {label}{' ' * (width - cells(label))}"
         if detail:
             line += f"  {detail}"
         print(line)
@@ -171,7 +182,7 @@ def doctor_cli(
     print()
     print("\n".join(open_things_lines()))
     print()
-    print("All checks passed." if all_ok else "Some checks FAILED — see above.")
+    print(say("All checks passed." if all_ok else "Some checks FAILED — see above."))
     return 0 if all_ok else 1
 
 

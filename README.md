@@ -110,7 +110,7 @@ A terrarium composes multiple creatures horizontally through channels, lifecycle
 ### 1. Install KohakuTerrarium
 
 > Installed the desktop app (Windows installer or macOS `.dmg`)? The terminal commands
-> `kt`, `kt-cli` and `kt-tui` come with the app but stay off until you flip one switch —
+> `kt`, `kt-ui` and the others come with the app but stay off until you flip one switch —
 > see [Desktop app](#desktop-app) below.
 
 One line, for your user only, no administrator rights and no Python of your own needed (it downloads about 150 MB and uses about 600 MB on disk):
@@ -421,7 +421,7 @@ See [HTTP API](docs/en/reference/http.md), [Serving guide](docs/en/guides/servin
 `kt app` launches the web UI inside a native desktop window (requires `pywebview`).
 
 Installed the desktop app (Windows installer or macOS `.dmg`)? The terminal commands
-`kt`, `kt-cli` and `kt-tui` are off by default. Turn them on with the **Terminal
+`kt`, `kt-ui` and the others are off by default. Turn them on with the **Terminal
 command** switch on the "Set up the desktop app" card shown on first launch, or later
 under **Settings → Desktop → Terminal command**; either one puts the commands on your
 PATH, so open a new terminal afterwards.
@@ -462,7 +462,7 @@ Sessions save to `~/.kohakuterrarium/sessions/` unless disabled.
 ```bash
 kt resume            # pick interactively
 kt resume --last     # resume most recent
-kt resume swe_team   # resume by name prefix
+kt resume "fix the login"   # by title, or a part of it
 ```
 
 The same store powers searchable history:

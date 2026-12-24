@@ -13,14 +13,13 @@ Usage in config.yaml:
     plugins:
       - name: budget_enforcer
         type: custom
-        module: examples.plugins.budget_enforcer
+        module: ./plugins/budget_enforcer.py
         class: BudgetEnforcerPlugin
         options:
           max_tokens: 500000      # Count prompt and completion tokens together.
           warn_at_pct: 80         # Emit one warning before hard exhaustion.
 """
 
-from typing import Any
 
 from kohakuterrarium.modules.plugin.base import BasePlugin, PluginContext
 from kohakuterrarium.utils.logging import get_logger
@@ -34,10 +33,10 @@ class BudgetEnforcerPlugin(BasePlugin):
     name = "budget_enforcer"
     priority = 2  # Budget gating must precede other LLM-call transforms.
 
-    def __init__(self, options: dict[str, Any] | None = None):
-        opts = options or {}
-        self._max_tokens = int(opts.get("max_tokens", 500_000))
-        self._warn_pct = float(opts.get("warn_at_pct", 80)) / 100
+    def __init__(self, max_tokens: int = 500_000, warn_at_pct: float = 80):
+        super().__init__()
+        self._max_tokens = max_tokens
+        self._warn_pct = warn_at_pct / 100
         self._total_input = 0
         self._total_output = 0
         self._warned = False

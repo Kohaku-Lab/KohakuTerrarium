@@ -3,7 +3,7 @@
 from collections.abc import Callable, Iterator, Sequence
 from typing import Any
 
-from kohakuterrarium.session.vault.lenient import is_damaged_value
+from kohakuterrarium.session.vault.lenient import cannot_write, is_damaged_value
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -116,8 +116,8 @@ def read_prefix(
 def write_rows(dst: Any, rows: list[tuple[Any, Any]], *, what: str = "row") -> int:
     """Commit ``rows`` as one ``put_many`` batch; return how many were written.
 
-    A batch that fails as a whole is written row by row, so only the
-    unwritable rows are logged and skipped.
+    A batch that fails as a whole is written row by row, so only the rows that
+    cannot be stored are logged and skipped. A file that cannot be written raises.
     """
     if not rows:
         return 0
@@ -131,6 +131,8 @@ def write_rows(dst: Any, rows: list[tuple[Any, Any]], *, what: str = "row") -> i
                 dst[key] = value
                 written += 1
             except Exception as e:
+                if cannot_write(e):
+                    raise
                 logger.warning(
                     f"Failed to write {what}", key=key_text(key), error=str(e)
                 )

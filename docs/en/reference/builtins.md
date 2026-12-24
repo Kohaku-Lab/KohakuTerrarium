@@ -516,7 +516,7 @@ Inline directives the LLM can emit instead of a tool call. They talk
 to the framework directly (no tool round-trip). Defined under
 `src/kohakuterrarium/commands/`.
 
-Framework commands use the **same syntax family** as tool calls: they follow the creature's configured `tool_format` (bracket / XML / native). The default bracket form with bare-identifier placeholders:
+Framework commands use the **same syntax family** as tool calls: they exist with a text `tool_format` (bracket / XML); a `native` creature uses the tools `info` and `skill`. In the bracket form, with bare-identifier placeholders:
 
 - `[/info]tool_or_subagent[info/]`: Load a tool's, sub-agent's, or procedural skill's documentation on demand.
 - `[/read_job]job_id[read_job/]`: Read output from a background job. Supports `--lines N` and `--offset M` in the body.

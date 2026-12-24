@@ -155,7 +155,7 @@ from kohakuterrarium.testing import (
 llm = ScriptedLLM(["Hello.", "I'll use a tool.", "Done."])
 
 # 進階：用 ScriptEntry 做條件選擇與串流控制。
-# 工具呼叫語法必須符合 parser 的 tool_format（預設 bracket 格式）：
+# 回覆是文字，所以工具呼叫需要 tool_format: bracket 的 agent：
 # [/name]@@arg=value\nbody[name/]
 llm = ScriptedLLM([
     ScriptEntry("I'll search.", match="find"),   # 上一個 user message 含 "find" 時才觸發
@@ -193,7 +193,7 @@ from kohakuterrarium.testing import TestAgentBuilder
 
 env = (
     TestAgentBuilder()
-    .with_llm_script(["[/bash]@@command=echo hi\n[bash/]", "Done."])
+    .with_llm_script(["[/bash]@@command=echo hi\n[bash/]"])
     .with_builtin_tools(["bash", "read"])
     .with_system_prompt("You are a test agent.")
     .with_session("test_session")
@@ -202,15 +202,17 @@ env = (
 
 await env.inject("please echo")
 
-assert env.llm.call_count >= 1
-env.output.assert_text_contains("Done")
+env.output.assert_activity_count("tool_start", 1)
+results = await env.executor.wait_all()
+assert "hi" in next(iter(results.values())).get_text_output()
 ```
 
 `env` 是一個 `TestAgentEnv`，暴露 `llm`、`output`、`controller`、
 `executor`、`registry`、`router`、`session`。`env.inject(text)`
-會跑一回合：推一個 user-input 事件進去、從 scripted LLM
-串流、剖析 tool/command 事件、把工具透過 executor 派發、
-其餘的路由到 `OutputRouter`。要用原始事件就用
+會呼叫模型一次：推一個 user-input 事件進去、從 scripted LLM
+串流、剖析 tool/command 事件、透過 executor 啟動工具、
+其餘的路由到 `OutputRouter`。工具的結果不會送回模型；要跑完整一輪，用
+`Agent.build(config, llm=ScriptedLLM([...]))`。要用原始事件就用
 `env.inject_event(TriggerEvent(...))`。
 
 Builder 方法（見 `testing/agent.py:19`）：
@@ -364,7 +366,7 @@ process 邊界與 signal handling。
   （見 `test_multinode_journey.py`）。
 - 多節點測試與單節點測試放在一起，沒有獨立的 `tests/multinode/`
   目錄。用具描述性的測試函式名標記
-  （`test_full_creature_session_on_subprocess_worker`）。
+  （`test_full_creature_session_on_inprocess_workers`）。
 
 ## Fast vs integration
 

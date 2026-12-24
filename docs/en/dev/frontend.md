@@ -97,7 +97,7 @@ Upstream model recovery uses transient `type: "model_recovery"` frames with
 `source`, `turn_index`, `branch_id`, `request_id`, `request_started_at`,
 `sequence`, and `phase` (`"waiting"`, `"reconnecting"`, or `null`). The
 `session_info.model_recovery` field carries the current snapshot on local and
-remote attach. `chatRecovery.js` rejects stale request/sequence markers and
+remote attach. `features/chat/store/recovery.js` rejects stale request/sequence markers and
 clears at turn end; the chat store gates display by the viewed branch. These
 frames are excluded from the event replay ring and session transcript. They
 describe the model connection, independently of the browser's `wsStatus`.
@@ -209,4 +209,4 @@ inside `:global(...)`, for example
 target component selector.
 
 Vditor and xterm.js have their own theme systems; both watch
-`themeStore.dark` and call their respective theme-switch APIs.
+`theme.dark` (`platform/theme/theme.js`) and call their respective theme-switch APIs.

@@ -20,6 +20,7 @@ import kohakuterrarium.session.run_state as _run_state
 import kohakuterrarium.terrarium.session.autosession as _autosession
 import kohakuterrarium.terrarium.channels.lifecycle as _lifecycle
 import kohakuterrarium.terrarium.channels.channels as _channels
+import kohakuterrarium.terrarium.creature.settling as _settling
 import kohakuterrarium.terrarium.engine.creature_add as _engine_creature_add
 import kohakuterrarium.terrarium.engine.observability as _observability
 import kohakuterrarium.terrarium.graph.checkpoint as _checkpoint
@@ -202,14 +203,17 @@ class Terrarium:
         recipe: "TerrariumConfig | str",
         *,
         pwd: str | None = None,
+        llm: Any = None,
+        io: str = "config",
+        session: "bool | str | Path | SessionStore | None" = None,
         drive_config: Any = None,
         drive_registrations: "tuple[Any, ...] | list[Any] | None" = None,
         drive_store: Any = None,
     ) -> "Terrarium":
         """Build a Terrarium from a recipe.
 
-        Drive configuration belongs to the engine constructor and is never read
-        from the recipe. See :meth:`apply_recipe`.
+        ``llm``, ``io`` and ``session`` are those of :meth:`apply_recipe`. Drive
+        configuration belongs to the engine constructor, never to the recipe.
         """
         engine = cls(
             pwd=pwd,
@@ -217,7 +221,7 @@ class Terrarium:
             drive_registrations=drive_registrations,
             drive_store=drive_store,
         )
-        await engine.apply_recipe(recipe, pwd=pwd)
+        await engine.apply_recipe(recipe, pwd=pwd, llm=llm, io=io, session=session)
         engine._runtime_prompt.attach()
         return engine
 
@@ -422,6 +426,7 @@ class Terrarium:
         _generation: int | None = None,
         _creator: Place | None = None,
         _admit: Callable[[], None] | None = None,
+        settings: "_engine_creature_add.CreatureSettings | None" = None,
     ) -> Creature:
         """Build and insert one creature into the engine.
 
@@ -429,14 +434,16 @@ class Terrarium:
         spawns it (``parent_creature_id``); ``spawn_limit`` lowers how many
         creatures may live below a spawned one. ``fallback_llm`` selects the
         model when neither ``llm`` nor the config does. ``io`` is described at
-        :func:`build_creature`.
+        :func:`build_creature`. ``settings`` (see ``creature.settling``) are given to
+        it before it starts; without ``start`` by :meth:`settle`.
         """
         limits = self.limits_for_new(parent_creature_id)
         if limits is not None and isinstance(config, Creature):
             if getattr(config.agent, "limits", limits) is None:
                 raise ValueError("a creature built without limits cannot join here")
+        settles = start and settings is not None
         with under(limits):
-            return await _engine_creature_add.add_creature(
+            added = await _engine_creature_add.add_creature(
                 self,
                 config,
                 graph=graph,
@@ -444,7 +451,7 @@ class Terrarium:
                 llm=llm,
                 fallback_llm=fallback_llm,
                 pwd=pwd,
-                start=start,
+                start=start and not settles,
                 is_privileged=is_privileged,
                 parent_creature_id=parent_creature_id,
                 spawn_limit=spawn_limit,
@@ -458,9 +465,27 @@ class Terrarium:
                 plugins=plugins,
                 identity_reserved=_identity_reserved,
                 admit=_admit,
+                settings=settings,
                 builder=build_creature,
                 sync_tools=sync_group_tools,
             )
+        if settles:
+            try:
+                await self.settle(added)
+                await self.start(added)
+            except BaseException:
+                await finish_owned(self.remove_creature(added, split=False))
+                raise
+        return added
+
+    async def settle(self, creature: CreatureRef) -> None:
+        """Give an added creature the settings it waits for, and record that it has them."""
+        c = self._creature(creature)
+        if c.unsettled is None:
+            return
+        await _settling.give_settings(c.agent, c.unsettled)
+        c.unsettled = None
+        await _checkpoint.checkpoint(self, c.graph_id)
 
     async def set_spawn_budget(
         self, creature: CreatureRef, **limits: int | float | str
@@ -967,6 +992,7 @@ class Terrarium:
         created_ids: list[str] | None = None,
         io: str = "config",
         on_applied: Callable[[GraphTopology], Awaitable[None]] | None = None,
+        settings: "_engine_creature_add.CreatureSettings | None" = None,
     ) -> GraphTopology:
         """Apply a terrarium recipe into this engine.
 
@@ -974,12 +1000,14 @@ class Terrarium:
         ``created_ids`` collects only creatures added by this call.
         ``on_applied`` runs after the members are in place and before the
         checkpoint; if it raises, the whole application rolls back.
+        ``settings`` are for each creature, which :meth:`settle` gives it: with them
+        the recipe does not start any.
         """
         kwargs = {
             "graph": graph,
             "pwd": pwd if pwd is not None else self._pwd,
             "strict": strict,
-            "start": start,
+            "start": start and settings is None,
             "creature_builder": creature_builder,
             "created_ids": created_ids,
         }
@@ -1003,6 +1031,10 @@ class Terrarium:
             with _checkpoint.suppress(self), under(self.limits_for_new()):
                 topo = await _recipe.apply_recipe(self, recipe, **kwargs)
                 if topo is not None:
+                    for cid in transaction.created_creature_ids if settings else ():
+                        _engine_creature_add.expect_settings(
+                            self._creatures[cid], settings
+                        )
                     previous_store = self._session_stores.get(topo.graph_id)
                     if (
                         previous_store is not None

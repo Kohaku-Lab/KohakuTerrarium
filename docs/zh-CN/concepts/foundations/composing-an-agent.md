@@ -16,12 +16,12 @@ tags:
 所有来自控制器外部的东西，都会以 `TriggerEvent` 的形式进来：
 
 - 用户输入文字 → `TriggerEvent(type="user_input", content=...)`
-- 计时器触发 → `TriggerEvent(type="timer",...)`
+- 计时器触发 → `TriggerEvent(type="timer", ...)`
 - 工具执行完成 → `TriggerEvent(type="tool_complete", job_id=..., content=...)`
-- 子代理返回 → `TriggerEvent(type="sub-agent_output",...)`
-- 频道消息 → `TriggerEvent(type="channel_message",...)`
-- 上下文注入 → `TriggerEvent(type="context_update",...)`
-- 错误 → `TriggerEvent(type="error", stackable=False,...)`
+- 子代理返回 → `TriggerEvent(type="subagent_output", ...)`
+- 频道消息 → `TriggerEvent(type="channel_message", ...)`
+- 上下文注入 → `TriggerEvent(type="context_update", ...)`
+- 错误 → `TriggerEvent(type="error", stackable=False, ...)`
 
 所有事情共享一个信封。控制器不需要为每一种来源各写一条不同的程序路径；它只要问：「我这一轮拿到了哪些事件？」这就是整个架构上的简化。
 

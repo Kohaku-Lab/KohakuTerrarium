@@ -4,6 +4,7 @@ Large payloads are split below the transport frame limit, reassembled in a
 worker staging file, hash-verified, and atomically committed.
 """
 
+import asyncio
 import base64
 import hashlib
 import time
@@ -18,6 +19,7 @@ from kohakuterrarium.laboratory.file_limits import (
     STREAM_CHUNK_BYTES,
 )
 from kohakuterrarium.utils.deferred import deferred_module
+from kohakuterrarium.utils.file.beside import close_beside, open_beside
 from kohakuterrarium.utils.logging import get_logger
 
 aiofiles = deferred_module("aiofiles")
@@ -116,11 +118,16 @@ async def stream_write_path(
 ) -> dict[str, Any]:
     """Hash and transfer a local file in bounded chunks through one open handle.
 
+    The file may be a session that this process has open.
+
     ``modified`` is the time in nanoseconds the file gets on the other machine.
     """
     async with AsyncExitStack() as resources:
         try:
-            stream = await resources.enter_async_context(aiofiles.open(source, "rb"))
+            handle = await asyncio.to_thread(open_beside, source)
+            resources.callback(close_beside, source, handle)
+            opened = aiofiles.open(handle, "rb", closefd=False)
+            stream = await resources.enter_async_context(opened)
         except OSError as exc:
             raise FileTransferSourceError(str(exc)) from exc
         checksum = hashlib.sha256()

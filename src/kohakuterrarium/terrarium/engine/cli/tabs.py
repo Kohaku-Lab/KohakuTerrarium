@@ -226,5 +226,4 @@ async def _send_to_channel_tab(
             target=active_tab,
         )
         return
-    tui.add_user_message(text, target=active_tab)
     await channel.send(ChannelMessage(sender="human", content=text))

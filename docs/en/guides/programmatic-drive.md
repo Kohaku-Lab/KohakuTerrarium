@@ -23,11 +23,10 @@ If you only want the concept, read
 `/goal`, that is a composition on top of everything here — see
 [Goal](goal.md).
 
-## Enabling the runtime
+## The runtime of an engine
 
-A Terrarium has no Drive machinery unless you pass a `drive_config`.
-Enablement is explicit dependency injection: the config plus a concrete,
-non-empty list of registrations.
+Every `Terrarium` has a Drive runtime, with the kinds `generic` and `goal`.
+`drive_config` tunes it, `drive_registrations` chooses the kinds:
 
 ```python
 import asyncio
@@ -42,24 +41,20 @@ from kohakuterrarium.terrarium.drive.config import (
 async def main():
     async with Terrarium(
         session_dir="runs/",                       # autosession: Drives persist
-        drive_config=DriveRuntimeConfig(enabled=True),
-        drive_registrations=default_registrations(),  # == [GenericDriveRegistration()]
+        drive_config=DriveRuntimeConfig(max_active_per_creature=2),
+        drive_registrations=default_registrations(),  # generic and goal, as without it
     ) as engine:
-        assert engine.drives is not None           # the runtime is live
+        assert engine.drives is not None
         ...
 
 asyncio.run(main())
 ```
 
-Rules the constructor enforces:
-
-- **`drive_config=None` (the default) means no Drive runtime.** The
-  engine builds no manager, tools, prompt, or dispatcher, and
-  `engine.drives` is `None`.
-- **`enabled=True` with no registrations fails validation.** The
-  low-level engine never scans packages or invents an enable set. You
-  pass `default_registrations()` (the generic kind) explicitly, or your
-  own instances.
+- **`DriveRuntimeConfig(enabled=False)` leaves the runtime out**: no
+  manager, tools, prompt, or dispatcher, and `engine.drives` is `None`.
+- **An empty `drive_registrations=[]` is an error** while the runtime is
+  enabled. The engine never scans packages: a kind of a package is an
+  instance you pass.
 - Registrations are collision-checked (duplicate `name` or conflicting
   `kind` is a hard error) before any creature starts.
 - Every convenience constructor forwards the same three arguments:
