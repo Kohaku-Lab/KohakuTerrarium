@@ -462,6 +462,7 @@ async def _same_place_whatever_runs(shell: KtuiShell, app: App) -> None:
         return rows[y - 1 - ("#review" in rows[y - 1])].rpartition("│ ")[2].strip()
 
     out = shell.focused.output
+    helper = next(e.output for e in shell.entries.values() if e is not shell.focused)
     for columns in (80, 99, 100, 120, 159, 160, 200):
         await resize(columns)
         before = box()
@@ -475,17 +476,27 @@ async def _same_place_whatever_runs(shell: KtuiShell, app: App) -> None:
         await out.on_processing_start()
         md = {"job_id": f"w{columns}", "task": "look around", "background": True}
         out.on_activity_with_metadata("subagent_start", "[agent_scout[1]] look", md)
+        moth = {**md, "job_id": f"m{columns}"}
+        helper.on_activity_with_metadata("subagent_start", "[agent_moth[1]] look", moth)
         shell.refresh()
-        await _until(lambda: "kohakUwUing · 1 running" in screen(), "both said")
-        assert box() == before and "1 running" in said(), (columns, "during")
-        assert ("▾ ◆ scout" in screen()) == (columns >= 160), columns
+        # all that runs stands in one place: the third column where there is one, and beside
+        # it only what the creature on screen does
+        wide = columns >= 160
+        await _until(lambda: "kohakUwUing" in screen(), "the turn")
+        await _until(lambda: wide or "kohakUwUing · 2 running" in screen(), "both said")
+        assert box() == before and ("2 running" in said()) != wide, (columns, "during")
+        assert ("▾ ◆ scout" in screen() and "▾ ◆ moth" in screen()) == wide, columns
+        listed = [row.partition("│")[0] for row in app.screen()] if rail else []
+        for name, there in (("◆ scout", rail), ("◆ moth", rail and not wide)):
+            assert any(name in row for row in listed) == there, (columns, name)
         await out.on_processing_end()
         shell.refresh()
         await _until(lambda: "kohakUwUing" not in screen(), "the turn over")
-        assert box() == before and said().startswith("1 running"), columns
+        assert box() == before and said().startswith("2 running") != wide, columns
         out.on_activity_with_metadata("subagent_done", "[agent_scout[1]] seen", md)
+        helper.on_activity_with_metadata("subagent_done", "[agent_moth[1]] seen", moth)
         shell.refresh()
-        await _until(lambda: "1 running" not in screen(), "nothing runs")
+        await _until(lambda: " running" not in screen(), "nothing runs")
         assert box() == before and not said().replace("│", ""), (columns, "after")
 
     def top() -> str:
@@ -1493,6 +1504,38 @@ class TestKtuiWorkflow:
             await _until(lambda: "waiting" not in screen(), "the row cleared")
             await _until(lambda: "fix 2 files y12211" in screen(), "the draft kept")
             app.inject(*[{"key": "backspace"}] * 20)
+
+            # with nothing typed the oldest one that waits follows an answer by itself; what
+            # is pressed before it was seen is lost
+            monkeypatch.setattr(interactions, "UNSEEN_SECONDS", 600)
+            row = [approval(f"row-{n}", f"Allow tool: row{n}?") for n in range(1, 5)]
+            await _until(lambda: "! 4 waiting" in screen(), "four waiting")
+            await _settled()
+            app.inject({"key": "f2"})
+            await _until(lambda: "row1?  (solo) · 1 of 4" in screen(), "the first")
+            app.inject({"key": "enter"})
+            await _until(lambda: "row2?  (solo) · 2 of 4" in screen(), "the second")
+            assert "› ✗  Deny" in screen()
+            app.inject({"key": "down"}, {"key": "enter"}, {"text": "y"})
+            app.sync()
+            await asyncio.sleep(0.1)
+            assert "› ✗  Deny" in screen() and [r.done() for r in row] == [
+                True,
+                *[False] * 3,
+            ]
+            # that one is answered elsewhere: the keys are the input's again
+            router.submit_reply(UIReply(event_id="row-2", action_id="deny"))
+            await _until(lambda: "✗  Deny" not in screen(), "the input")
+            monkeypatch.setattr(interactions, "UNSEEN_SECONDS", 0)
+            await _settled()
+            app.inject({"key": "f2"})
+            await _until(lambda: "row3?  (solo) · 2 of 3" in screen(), "the third")
+            app.inject({"key": "enter"})
+            await _until(lambda: "row4?  (solo) · 3 of 3" in screen(), "the last")
+            app.inject({"key": "enter"})
+            replies = await asyncio.wait_for(asyncio.gather(*row), 10)
+            assert {reply.action_id for reply in replies} == {"deny"}
+            await _until(lambda: "waiting" not in screen(), "nothing waits")
 
             # answered by another client (the web UI): the card and the waiting item go away
             other = OutputEvent(

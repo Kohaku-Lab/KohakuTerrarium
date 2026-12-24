@@ -141,7 +141,9 @@ class Chrome:
         full = shell.mode == "fullscreen"
         if self.tabs is None or not shell.entries:
             return
-        self.live.keep(full, data.at_work(shell, full))
+        panes = self._panels(shell.size[0]) if self.page == CHAT else {}
+        beside = full and not panes.get(SIDE, {"collapsed": True})["collapsed"]
+        self.live.keep(full, data.at_work(shell, full and not beside))
         self.lay_out()
         if not full:
             return
@@ -153,8 +155,8 @@ class Chrome:
             self.pages.refresh()
             return
         columns = shell.size[0]
-        rail = self._panels(columns).get(RAIL)
-        self.rail.refresh(columns, rail["width"] if rail else columns)
+        rail = panes.get(RAIL)
+        self.rail.refresh(columns, rail["width"] if rail else columns, beside)
         self.side.refresh()
 
     def _page_tabs(self) -> list[dict]:
