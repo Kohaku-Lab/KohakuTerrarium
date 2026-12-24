@@ -8,7 +8,7 @@
     </div>
   </div>
   <div v-else class="kt-ext-contribution kt-v2" :class="inline ? 'min-w-0' : 'h-full w-full overflow-auto'" :data-ext="key">
-    <p v-if="madeForOther" class="m-0 mb-3 flex items-start gap-2 text-[12px] text-warm-500" data-test="ext-made-for-other">
+    <p v-if="madeForOther" class="m-0 mb-3 flex items-start gap-2 text-[12px] text-warm-500" :class="{ 'px-3 pt-3': contribution.kind !== 'settings' }" data-test="ext-made-for-other">
       <span class="i-carbon-information mt-0.5 shrink-0" />
       <span>
         {{ t("extensions.madeForOther", { pkg, version: findPackage(pkg).version }) }}
