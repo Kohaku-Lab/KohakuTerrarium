@@ -19,6 +19,7 @@ import {
   findRow,
   isMine,
   messageId,
+  saidAt,
 } from "@/features/room/model/rows"
 import { useRoomMembers } from "@/features/room/model/useRoomMembers"
 import { useNotificationsStore } from "@/features/attention/store/notifications"
@@ -145,10 +146,13 @@ export function provideRoom({ ctx, tabKey, touch, lands = true }) {
     async (landing) => {
       if (!landing) return
       chat.landing = null
-      const { tab, message, answerTo: asked } = landing
-      if (!message && !asked) return
+      const { tab, message, answerTo: asked, said } = landing
+      if (!message && !asked && !said) return
       const now = ++trip
-      const rowOf = (all) => (message ? findRow(all, message) : answerTo(all, asked))
+      const rowOf = (all) => {
+        if (said) return saidAt(all, said)
+        return message ? findRow(all, message) : answerTo(all, asked)
+      }
       const row = await viewport
         .openAt(() => rowOf(chat.messagesByTab[tab] || []))
         .catch(() => null)
