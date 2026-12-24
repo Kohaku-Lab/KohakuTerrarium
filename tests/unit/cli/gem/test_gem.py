@@ -56,6 +56,18 @@ def test_without_a_folder_it_is_said_to_see_the_whole_kt(server, capsys, tmp_pat
     assert f"looks_after: {tmp_path}" in out and "whole KT" not in out
 
 
+def test_a_new_gem_without_a_model_is_not_called_ready(server, capsys, monkeypatch):
+    _, answers = server
+    answers["/api/gems"] = (200, WHOLE)
+    monkeypatch.setattr(gem_module, "usable_model", lambda: "")
+    assert _run("new", "Ruby") == 0
+    assert "kt setup" in capsys.readouterr().out
+    monkeypatch.setattr(gem_module, "usable_model", lambda: "own/small")
+    assert _run("new", "Ruby") == 0
+    out = capsys.readouterr().out
+    assert "kt setup" not in out and "kt gem connect Ruby" in out
+
+
 def test_new_set_and_work(server, capsys, tmp_path, monkeypatch):
     asked, answers = server
     monkeypatch.chdir(tmp_path)

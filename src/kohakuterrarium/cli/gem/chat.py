@@ -12,7 +12,8 @@ import httpx
 
 from kohakuterrarium.cli.parser.gem import KINDS
 from kohakuterrarium.cli.gem.server import Refused, ask
-from kohakuterrarium.studio.setup.texts import system_language
+from kohakuterrarium.cli.gem.words import say
+from kohakuterrarium.utils.language import system_language
 
 LOOK_EVERY_S = 2
 
@@ -25,31 +26,33 @@ def connect(server: httpx.Client, args: argparse.Namespace) -> dict[str, Any]:
             "No installed package brings a chat app. For Discord and Telegram: kt install @kt-biome"
         )
     app = _choose(apps, args.app)
-    for number, step in enumerate(app["steps"], 1):
+    steps = app.get("steps_i18n", {}).get(system_language()) or app["steps"]
+    for number, step in enumerate(steps, 1):
         _tell(f"{number}. {_plain(step)}")
     if sys.stdin.isatty():
-        token = getpass.getpass("Token (it is not shown): ")
+        token = getpass.getpass(say("Token (it is not shown): "))
     else:
         token = sys.stdin.readline()
     body = {"app": app["name"], "token": token.strip(), "language": system_language()}
     link = ask(server, "POST", f"/{args.gem}/chat/links", json=body)
-    _tell(f"\n{link['name']} is connected.")
+    name = link["name"]
+    _tell("\n" + say("{name} is connected.", name=name))
     for problem in link["problems"]:
         _tell(f"! {problem}")
     if pair := link["pair"]:
         if pair["url"]:
-            _tell(f"Open this link and press Start: {pair['url']}")
+            _tell(say("Open this link and press Start: {url}", url=pair["url"]))
         else:
-            _tell(f"Send this to {link['name']}, so that it knows you: {pair['code']}")
+            known = "Send this to {name}, so that it knows you: {code}"
+            _tell(say(known, name=name, code=pair["code"]))
     if link["invite_url"]:
-        _tell(f"To have it in a server or group, open: {link['invite_url']}")
-    if link["pair"]:
-        _tell("Waiting for it; ctrl+c leaves, and it works all the same.")
-    elif not link["places"]:
-        _tell(
-            f"Then write to {link['name']}: a direct message, or @{link['name']} "
-            "in a channel. Waiting for it; ctrl+c leaves, and it works all the same."
-        )
+        invite = "To have it in a server or group, open: {url}"
+        _tell(say(invite, url=link["invite_url"]))
+    if not link["pair"] and not link["places"]:
+        write = "Then write to {name}: a direct message, or @{name} in a channel."
+        _tell(say(write, name=name))
+    if link["pair"] or not link["places"]:
+        _tell(say("Waiting for it; ctrl+c leaves, and it works all the same."))
     try:
         while not link["places"]:
             time.sleep(LOOK_EVERY_S)
@@ -111,11 +114,23 @@ def _choose(apps: list[dict[str, Any]], name: str | None) -> dict[str, Any]:
     if name is None:
         if len(apps) == 1:
             return apps[0]
-        raise Refused(f"Choose the chat app with --app: {names}")
+        if not sys.stdin.isatty():
+            raise Refused(f"Choose the chat app with --app: {names}")
+        name = _asked(apps)
     for app in apps:
         if name.casefold() in (app["name"].casefold(), app["title"].casefold()):
             return app
     raise Refused(f"No chat app {name!r}. There are: {names}")
+
+
+def _asked(apps: list[dict[str, Any]]) -> str:
+    """The app the user picks, by its number or its name."""
+    for number, app in enumerate(apps, 1):
+        _tell(f"{number}. {app['title']}")
+    print(f"{say('Chat app')} [1]: ", end="", file=sys.stderr, flush=True)
+    said = sys.stdin.readline().strip() or "1"
+    numbered = said.isdecimal() and 1 <= int(said) <= len(apps)
+    return apps[int(said) - 1]["name"] if numbered else said
 
 
 def _change_of(args: argparse.Namespace) -> dict[str, Any]:

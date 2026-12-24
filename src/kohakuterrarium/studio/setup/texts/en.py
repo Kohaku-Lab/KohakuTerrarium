@@ -193,6 +193,8 @@ TEXTS: dict[str, str] = {
     "tutorial.remove": "Delete the practice folder",
     "ktui.after.own_folder.title": "Work in a folder of your own",
     "ktui.after.own_folder.detail": "Start a session there and say what you need.",
+    "ktui.after.gem.title": "Have a Gem look after it all",
+    "ktui.after.gem.detail": "A creature that wakes by itself and writes to you, in Discord or Telegram too: `kt gem new Ruby`.",
     "ktui.after.phone.title": "Use KT from your phone",
     "ktui.after.phone.detail": "The phone reaches a KT that runs as a server: `kt serve start`, then `kt serve tunnel`. Sessions go on there when you leave.",
     "ktui.after.more.title": "Find more creatures",

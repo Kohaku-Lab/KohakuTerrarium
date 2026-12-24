@@ -194,6 +194,20 @@ WORDS = {
         "KT 밖의 에이전트(Claude Code, Codex 등)를 이 세션에 초대, 초대한 목록",
         "einen Agenten außerhalb von KT (Claude Code, Codex, …) in diese Sitzung einladen; wer schon da ist",
     ),
+    "a creature that looks after your whole KT by itself": (
+        "自己照看你整個 KT 的生物",
+        "自己照看你整个 KT 的生物",
+        "KT 全体を自分で見守るクリーチャー",
+        "KT 전체를 스스로 돌보는 크리처",
+        "eine Kreatur, die von selbst nach deinem ganzen KT sieht",
+    ),
+    'A Gem is a creature that looks after your whole KT. It wakes by itself, at least once a day, and tells you what is worth knowing, in Discord or Telegram too.\n\nSet one up in a terminal. The first line makes it, the second talks with it here, the third links a chat app:\n\n```\nkt gem new Ruby --for "keep my projects tidy"\nkt gem open Ruby\nkt gem connect Ruby\n```': (
+        'Gem 是照看你整個 KT 的生物。牠會自己醒來，至少一天一次，把值得知道的事告訴你，也能在 Discord 或 Telegram 說。\n\n在終端機裡設定。第一行建立牠，第二行在這裡和牠聊天，第三行連接聊天軟體：\n\n```\nkt gem new Ruby --for "整理我的專案"\nkt gem open Ruby\nkt gem connect Ruby\n```',
+        'Gem 是照看你整个 KT 的生物。它会自己醒来，至少一天一次，把值得知道的事告诉你，也能在 Discord 或 Telegram 说。\n\n在终端里设置。第一行创建它，第二行在这里和它聊天，第三行连接聊天软件：\n\n```\nkt gem new Ruby --for "整理我的项目"\nkt gem open Ruby\nkt gem connect Ruby\n```',
+        'Gem は KT 全体を見守るクリーチャーです。少なくとも 1 日 1 回は自分で目を覚まし、知っておくとよいことを Discord や Telegram でも知らせます。\n\nターミナルで設定します。1 行目で作り、2 行目でここで話し、3 行目でチャットアプリをつなぎます:\n\n```\nkt gem new Ruby --for "プロジェクトを整理"\nkt gem open Ruby\nkt gem connect Ruby\n```',
+        'Gem은 KT 전체를 돌보는 크리처입니다. 적어도 하루에 한 번 스스로 깨어나 알아 둘 만한 것을 Discord나 Telegram으로도 알려 줍니다.\n\n터미널에서 설정하세요. 첫 줄은 만들고, 둘째 줄은 여기서 대화하고, 셋째 줄은 채팅 앱을 연결합니다:\n\n```\nkt gem new Ruby --for "내 프로젝트 정리"\nkt gem open Ruby\nkt gem connect Ruby\n```',
+        'Ein Gem ist eine Kreatur, die nach deinem ganzen KT sieht. Es wacht von selbst auf, mindestens einmal am Tag, und sagt dir, was wissenswert ist, auch in Discord oder Telegram.\n\nRichte es in einem Terminal ein. Die erste Zeile legt es an, die zweite öffnet das Gespräch hier, die dritte verbindet eine Chat-App:\n\n```\nkt gem new Ruby --for "halte meine Projekte in Ordnung"\nkt gem open Ruby\nkt gem connect Ruby\n```',
+    ),
     "title this session": (
         "為這個工作階段命名",
         "为这个会话命名",

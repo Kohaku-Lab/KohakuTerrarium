@@ -23,7 +23,7 @@ if TYPE_CHECKING:
 ACT, NEXT, LEAVE = "act", "next", "leave"
 START, CONNECT, STAY = "start", "connect", "stay"
 # the ways on after the last lesson, in their order
-_AFTER = ("own_folder", "phone", "more")
+_AFTER = ("own_folder", "gem", "phone", "more")
 # how often a lesson looks whether it happened
 CHECK_SECONDS = 0.5
 

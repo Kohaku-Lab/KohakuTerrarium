@@ -16,6 +16,7 @@ import httpx
 from kohakuterrarium.cli.gem.chat import chat, connect, say_chat
 from kohakuterrarium.cli.gem.server import Refused, as_json, ask, headers
 from kohakuterrarium.cli.serve_on_demand import ensure_server
+from kohakuterrarium.studio.setup.readiness import usable_model
 from kohakuterrarium.utils.deferred import deferred
 
 attach_cli = deferred("kohakuterrarium.terrarium.engine.cli.ktui_remote:attach_cli")
@@ -164,6 +165,25 @@ def _say_gem(gem: dict) -> str:
     return text + (f"\n  last wake failed: {gem['error']}" if gem["error"] else "")
 
 
+def _say_new(gem: dict) -> str:
+    """The new Gem, and what can be done with it next."""
+    name = f'"{gem["name"]}"' if " " in gem["name"] else gem["name"]
+    lines = [_say_gem(gem), ""]
+    if not (gem["model"] or gem["creature"] or usable_model()):
+        lines += [
+            "It cannot work yet: no model is connected. Connect one, then wake it:",
+            "  kt setup",
+            f"  kt gem wake {name}",
+        ]
+    lines += [
+        f"Talk with it:                kt gem open {name}",
+        f"In Discord or Telegram too:  kt gem connect {name}",
+        "It lives in the KT server, which runs in the background now. After a restart of",
+        "the computer it sleeps until KT runs again: kt serve start",
+    ]
+    return "\n".join(lines)
+
+
 def _say_whole(gem: dict) -> str:
     lines = [_say_gem(gem)]
     for key in ("purpose", "creature", "model"):
@@ -200,8 +220,8 @@ def _say_work(items: list) -> str:
 
 _SAY = {
     "list": lambda gems: "\n".join(map(_say_gem, gems))
-    or "No Gem yet. Set one up: kt gem new <name> --for '...' --folder <path>",
-    "new": _say_gem,
+    or "No Gem yet. Set one up: kt gem new <name> --for '...'",
+    "new": _say_new,
     "show": _say_whole,
     "wake": _say_gem,
     "rest": _say_gem,
