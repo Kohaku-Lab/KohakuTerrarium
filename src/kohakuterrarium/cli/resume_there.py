@@ -1,7 +1,8 @@
-"""``kt resume`` of a session that another machine has.
+"""A saved session that goes on in a running KT, where ktui shows it like ``kt attach``.
+Leaving ktui leaves the session running.
 
-The running KT, which the machine is connected to, has it go on there, and ktui shows it
-like ``kt attach``. Leaving ktui leaves the session running.
+``kt resume`` does it for a session that another machine has (``resume_there``), ktui for
+the one it shows, to let agents outside KT into it (``go_on_in_server``).
 """
 
 import sys
@@ -12,9 +13,11 @@ from urllib.parse import quote
 from kohakuterrarium.cli.missing_pictures import NotRepaired, ask_about
 from kohakuterrarium.cli.session_file import called, session_dir
 from kohakuterrarium.cli.words import reason, say
+from kohakuterrarium.session.files import normalize_session_stem
 from kohakuterrarium.session.machines import HOST_NODE
 from kohakuterrarium.terrarium.engine.cli.ktui_support import (
     ktui_unavailable,
+    request_session,
     typed_session,
 )
 from kohakuterrarium.utils.console import is_terminal
@@ -29,6 +32,7 @@ httpx = deferred_module("httpx")
 _servers = deferred_module("kohakuterrarium.builtins.ktui.servers")
 _reach = deferred_module("kohakuterrarium.studio.persistence.listed.reach")
 attach_cli = deferred("kohakuterrarium.terrarium.engine.cli.ktui_remote:attach_cli")
+server_for_daemon = deferred("kohakuterrarium.cli.entry.daemon:server_for_daemon")
 read_session_meta = deferred(
     "kohakuterrarium.session.readonly.metadata:read_session_meta"
 )
@@ -77,6 +81,27 @@ def resume_there(
     return 1
 
 
+def go_on_in_server(path: str, llm: str | None = None) -> int:
+    """Have the server in the background resume the session at ``path``, and show it with
+    the agents outside KT; where that fails, ktui goes on with it here and says why."""
+    print(say("The session goes on in the KT server…"), file=sys.stderr)
+    try:
+        url, note = server_for_daemon()
+        name = normalize_session_stem(Path(path))
+        with _servers.ask(url, None) as http:
+            session_id = _resumed(http, name, {}, None)
+            if llm and (refused := _use_model(http, session_id, llm)):
+                print(say("Error: {error}", error=reason(refused)), file=sys.stderr)
+    except (_NotResumed, NotRepaired, EOFError, RuntimeError, httpx.HTTPError) as exc:
+        why = say("The KT server did not take it: {error}", error=reason(exc))
+        print(why, file=sys.stderr)
+        request_session(path, why)
+        return 1
+    if note:
+        print(note)
+    return attach_cli(session_id, url, invites=True)
+
+
 def _best(row: "Row", found: "list[Reached]") -> "Reached | None":
     """The KT that has a machine of ``row``, else one that had it, else any for workers."""
     hosts = [one for one in found if one.has_machines]
@@ -120,7 +145,10 @@ def _go_on(
     print(say(resuming, session=name, machine=machine), file=sys.stderr)
     try:
         with _servers.ask(url, None) as http:
-            session_id = _resumed(http, row, pwd, missing_images)
+            body: dict[str, Any] = {"pwd": _whole(pwd)} if pwd else {}
+            if len(row.parts) == 1:
+                body["on_node"] = row.machines[0]
+            session_id = _resumed(http, row.names[0], body, missing_images)
             if llm and (refused := _use_model(http, session_id, llm)):
                 print(say("Error: {error}", error=reason(refused)), file=sys.stderr)
     except (NotRepaired, KeyboardInterrupt, EOFError) as exc:
@@ -136,15 +164,16 @@ def _go_on(
 
 def _resumed(
     http: Any,
-    row: "Row",
-    pwd: str | None,
+    name: str,
+    body: dict[str, Any],
     missing_images: "MissingImagesPolicy | None",
 ) -> str:
-    """Have the server resume the session, asking what it needs; the id it runs under."""
-    body: dict[str, Any] = {"pwd": _whole(pwd)} if pwd else {}
-    if len(row.parts) == 1:
-        body["on_node"] = row.machines[0]
-    path = f"/api/sessions/{quote(row.names[0], safe='')}/resume"
+    """Have the server resume the session ``name``, asking what it needs; the id it runs
+    under."""
+    path, asks_folder = (
+        f"/api/sessions/{quote(name, safe='')}/resume",
+        "pwd" not in body,
+    )
     while True:
         answer = http.post(path, json=body)
         if answer.is_success:
@@ -161,7 +190,7 @@ def _resumed(
                     known[member] = confirmation
                     if confirmation is None:
                         del known[member]
-            case "workspace_replacement_required" | "unresolved" if not pwd:
+            case "workspace_replacement_required" | "unresolved" if asks_folder:
                 if not _replace_folders(http, path, body):
                     raise _NotResumed(_servers.refusal(answer))
             case _:
@@ -240,4 +269,4 @@ def _use_model(http: Any, session_id: str, model: str) -> str:
     return ""
 
 
-__all__ = ["resume_there"]
+__all__ = ["go_on_in_server", "resume_there"]

@@ -51,15 +51,19 @@ async def attach_ktui(
     session_id: str,
     creature: str | None = None,
     renderer: str | None = None,
+    invites: bool = False,
 ) -> int:
     """Runs ktui on ``session_id`` until the user leaves; the session stays in the server.
 
-    A creature that went on in another session leads there.
+    A creature that went on in another session leads there. ``invites``: begins with the
+    list of agents outside KT.
     """
     following: tuple[str, str | None, str] | None = (session_id, creature, "")
     jumped = False
     while following:
-        code, left, following = await _attach_once(url, *following, renderer, jumped)
+        code, left, following = await _attach_once(
+            url, *following, renderer, jumped, invites and not jumped
+        )
         jumped = True
     if code == 0:
         print(f"\n{left}")
@@ -73,6 +77,7 @@ async def _attach_once(
     draft: str,
     renderer: str | None,
     jumped: bool,
+    invites: bool,
 ) -> tuple[int, str, tuple[str, str, str] | None]:
     """One session: the exit code, what is said on leaving it, and where to go on
     (session, creature, draft). ``jumped``: from another session, shown before."""
@@ -131,6 +136,8 @@ async def _attach_once(
     shell.chrome.capture()
     link = asyncio.get_running_loop().create_task(session.run())
     asked = asyncio.create_task(Managers(shell, session).follow())
+    if invites:
+        shell.spawn(_open_guests(shell))
     try:
         await shell.run()
     finally:
@@ -145,6 +152,11 @@ async def _attach_once(
             print()
     left = shell.stopped or attach_note(url, session.session_id)
     return 0, left, shell.next_attach
+
+
+async def _open_guests(shell: KtuiShell) -> None:
+    await shell.mounted.wait()
+    await shell.guests.open()
 
 
 @contextmanager
@@ -302,6 +314,7 @@ def attach_cli(
     url: str | None = None,
     creature: str | None = None,
     renderer: str | None = None,
+    invites: bool = False,
 ) -> int:
     if reason := ktui_unavailable():
         print(reason, file=sys.stderr)
@@ -314,7 +327,7 @@ def attach_cli(
         if not chosen:
             return 1
         await asyncio.to_thread(require_scripted_server, chosen[0])
-        return await attach_ktui(*chosen, creature, renderer)
+        return await attach_ktui(*chosen, creature, renderer, invites)
 
     try:
         return asyncio.run(main())
