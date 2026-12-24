@@ -117,7 +117,8 @@ describe("MarkdownRenderer streaming", () => {
     expect(find("ul")).toBe(list)
     expect(find("img")).toBe(picture)
     expect(find(".code-block")).toBe(code)
-    expect(tail.isConnected && tail.firstChild).toBe(words)
+    expect(wrapper.element.contains(tail)).toBe(true)
+    expect(tail.firstChild).toBe(words)
     expect(tail.innerHTML).toBe("The last words <strong>stay</strong>")
     expect(wrapper.element.lastElementChild.textContent).toBe("and more")
 

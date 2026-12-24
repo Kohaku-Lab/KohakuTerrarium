@@ -1,8 +1,8 @@
 /**
  * Markdown that is still being written, as the HTML of each of its top-level blocks.
  *
- * Only the last block can still change when text is added, so those before it are rendered
- * once and the next call parses from the last one on. Where a block begins and ends is what
+ * Only the last block can still change when text is added, and a list before it, which goes
+ * on when a "2" gets its dot. Those before are rendered once; the next call parses from there. Where a block begins and ends is what
  * the parser itself says. Link definitions (`[ref]: url`) reach every block, so a text that
  * has them is rendered whole each time.
  */
@@ -55,11 +55,12 @@ export function createBlockRenderer(md, finish = (html) => html) {
       return groups(md.parse(text, whole)).map((block) => draw(block, whole))
     }
     const drawn = blocks.map((block) => draw(block, env))
-    const line = blocks.at(-1)?.[0].map?.[0]
+    const open = /_list_open$/.test(blocks.at(-2)?.[0].type) ? 2 : 1
+    const line = blocks.at(-open)?.[0].map?.[0]
     if (!line) return [...kept, ...drawn]
     settled = text.slice(0, settled.length + offsetOf(rest, line))
-    kept = [...kept, ...drawn.slice(0, -1)]
-    return [...kept, drawn.at(-1)]
+    kept = [...kept, ...drawn.slice(0, -open)]
+    return [...kept, ...drawn.slice(-open)]
   }
 
   return { render, reset }
