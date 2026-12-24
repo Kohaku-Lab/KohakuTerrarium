@@ -1,12 +1,12 @@
 <template>
   <SettingsRow :title="t(`computer.place.${place.id}`)" :hint="t(`computer.place.${place.id}.hint`)" :status="status" :tone="tone" :data-place="place.id">
-    <el-popconfirm v-if="place.status === 'ready' && place.installs" :title="t(place.walled ? 'computer.clear.confirm' : 'computer.clear.confirm.open')" width="280" @confirm="$emit('clear')">
+    <el-popconfirm v-if="place.status === 'ready' && place.installs" :title="t(place.keeps === false ? 'computer.clear.confirm.open' : 'computer.clear.confirm')" width="280" @confirm="$emit('clear')">
       <template #reference>
         <KButton size="sm" variant="ghost" :disabled="busy" data-action="clear">{{ t("computer.clear") }}</KButton>
       </template>
     </el-popconfirm>
     <KButton v-if="place.status === 'can_set_up'" size="sm" variant="primary" :disabled="busy" data-action="set-up" @click="$emit('set-up')">{{ t("computer.setUp") }}</KButton>
-    <KButton v-if="place.status === 'ready' && place.reason" size="sm" :disabled="busy" data-action="set-up-again" @click="$emit('set-up')">{{ t("computer.setUpAgain") }}</KButton>
+    <KButton v-if="place.status === 'ready' && place.reason" size="sm" :disabled="busy" data-action="set-up-again" @click="$emit('set-up')">{{ t(place.installs ? "computer.setUpAgain" : "computer.setUp") }}</KButton>
     <el-switch v-if="place.status === 'ready' || place.chosen" :model-value="place.chosen" :disabled="busy" :aria-label="t(`computer.place.${place.id}`)" @change="$emit('choose', $event)" />
   </SettingsRow>
 </template>

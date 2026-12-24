@@ -65,8 +65,13 @@ over what changes; their files stay.
 
 `linux.direct` gives programs only a few variables of KohakuTerrarium's environment, so
 that they see no keys. It cannot keep a desk from the network and refuses instead.
-Words are read there by tesseract, or by `shared/reader.py` when its two networks lie in
-`/opt/kt-reader` and Python has numpy and onnxruntime.
+It works without being set up. `set_up` brings what reads words well: onnxruntime for this
+Python and the two networks of `shared/reader.py`, in fixed versions with their SHA-256
+(`shared/reader_package.py`, as for `windows.background`), into `computer/desks/reader` of
+the config folder, without root. A desk that is open uses it from the next start of its
+session. Until then, and where there is no onnxruntime (another C library than glibc 2.28
+or newer, a Python it is not made for), tesseract reads if it is installed. What needs a
+system package is named with its command in the state of the place.
 
 ## The Android phones
 

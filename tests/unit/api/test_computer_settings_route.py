@@ -56,6 +56,7 @@ async def test_choosing_a_place_is_all_there_is_to_it(place, http):
         "chosen": True,
         "walled": True,
         "installs": True,
+        "keeps": True,
         "shared": False,
         "licensed": False,
         "status": READY,

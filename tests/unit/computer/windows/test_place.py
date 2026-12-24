@@ -1,10 +1,8 @@
 """The place ``windows.background``: getting the driver, and desks that only run."""
 
 import asyncio
-import io
 import json
 import sys
-import zipfile
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -18,10 +16,12 @@ from kohakuterrarium.computer.places.protocol import (
     Desk,
     PlaceState,
 )
+from kohakuterrarium.computer.shared import reader_package
 from kohakuterrarium.computer.shared.connection import HandConnection
-from kohakuterrarium.computer.windows import package, reader
+from kohakuterrarium.computer.windows import package
 from kohakuterrarium.computer.windows import place as module
 from kohakuterrarium.computer.windows.place import WindowsPlace
+from tests.helpers.fake_reader import serve_wheels, write_package, write_reader
 
 # Answers like the hand, without any window.
 HAND = """
@@ -46,17 +46,6 @@ PNG = (
 )
 
 
-WHEELS = {
-    "cua_driver": ["cua_driver/__init__.py"],
-    "onnxruntime": ["onnxruntime/__init__.py"],
-    "rapidocr": [
-        "rapidocr/main.py",
-        *(f"rapidocr/models/{name}" for name in (reader.FINDS, reader.READS)),
-        "rapidocr-3.dist-info/licenses/LICENSE",
-    ],
-}
-
-
 @pytest.fixture
 def broken():
     """The packages that cannot be fetched."""
@@ -74,21 +63,10 @@ def place(tmp_path, monkeypatch, started, broken):
         module, "sys", SimpleNamespace(platform="win32", executable=sys.executable)
     )
     monkeypatch.setattr(package.platform, "machine", lambda: "AMD64")
-    monkeypatch.setattr(reader, "sys", SimpleNamespace(version_info=(3, 13)))
+    here = SimpleNamespace(platform="win32", version_info=(3, 13))
+    monkeypatch.setattr(reader_package, "sys", here)
 
-    async def fetch(url, target, checksum, progress):
-        name = url.rpartition("/")[2].partition("-")[0]
-        if name in broken:
-            raise PlaceUnavailableError(f"could not get {url}")
-        packed = io.BytesIO()
-        with zipfile.ZipFile(packed, "w") as archive:
-            for path in WHEELS[name]:
-                archive.writestr(path, "")
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_bytes(packed.getvalue())
-        progress(31_000_000)
-
-    monkeypatch.setattr(package, "fetch_file", fetch)
+    serve_wheels(monkeypatch, broken)
 
     async def start(folder: Path, environment):
         started.append((folder, environment))
@@ -190,46 +168,14 @@ class CuaDriver:
     async def call_tool(self, *args, **values):
         return self
 """
-# Finds nothing in any picture.
-RUNTIME = """
-import numpy
-from types import SimpleNamespace
-
-def disable_telemetry_events():
-    pass
-
-class SessionOptions:
-    def add_session_config_entry(self, *args):
-        pass
-
-class InferenceSession:
-    def __init__(self, *args, **values):
-        pass
-
-    def get_inputs(self):
-        return [SimpleNamespace(name="x")]
-
-    def get_modelmeta(self):
-        return SimpleNamespace(custom_metadata_map={"character": "a"})
-
-    def run(self, names, given):
-        return [numpy.zeros_like(given["x"][:, :1])]
-"""
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="the hand runs on Windows")
 async def test_the_real_hand_answers_its_first_reading(tmp_path):
     """On Windows, a library loaded while a thread waits for the input never loads."""
     place, desk = WindowsPlace(tmp_path / "windows"), Desk("s", "reader", tmp_path)
-    for package_path, name, code in (
-        (place.package.path, "cua_driver", DRIVER),
-        (place.reader.path, "onnxruntime", RUNTIME),
-    ):
-        (package_path / name).mkdir(parents=True)
-        (package_path / name / "__init__.py").write_text(code, encoding="utf-8")
-    place.reader.networks.mkdir()
-    for name in (reader.FINDS, reader.READS):
-        (place.reader.networks / name).write_bytes(b"")
+    write_package(place.package.path, "cua_driver", DRIVER)
+    write_reader(place.reader)
     try:
         screen = await asyncio.wait_for(place.open(desk), 30)
         assert await asyncio.wait_for(screen.words(), 10) == []
