@@ -14,10 +14,12 @@ from fastapi import FastAPI
 
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.routes.identity.browser import router
+from kohakuterrarium.browser.kept.folder import KeptFolder, folder_of
 from kohakuterrarium.studio.node import operations
 from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.terrarium.creature.modules import agent_toggle_plugin
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
+from kohakuterrarium.utils.file.lock import FileLock
 from tests.helpers.browser_site import FixtureSite, browsers_env
 from tests.helpers.waiting import wait_until
 from tests.integration.test_browser import LIMIT_S, Creature, StepLLM, within
@@ -35,9 +37,13 @@ input:
   type: none
 output:
   type: stdout
+tools:
+  - name: web_fetch
 {more}"""
 NAMED = "plugins:\n  - name: browser\n"
 FRESH = NAMED + "    options: {fresh: true}\n"
+DRAWN = """<p id=p>Loading</p><script>
+setTimeout(() => { p.textContent = "Drawn a moment later" }, 700)</script>"""
 LINKS = '<title>Site</title><a href="/other" target="_blank" rel="noopener">Other</a>'
 
 
@@ -60,13 +66,14 @@ def site():
     def welcome(handler) -> None:
         known = "member=yes" in (handler.headers.get("Cookie") or "")
         body = f"<title>Home</title><p>{'Welcome back' if known else 'Who is it'}</p>"
+        body += DRAWN if handler.path == "/drawn" else ""
         handler.send_response(200)
         handler.send_header("Content-Type", "text/html")
         handler.send_header("Content-Length", str(len(body)))
         handler.end_headers()
         handler.wfile.write(body.encode())
 
-    site.routes["/home"] = welcome
+    site.routes["/home"] = site.routes["/drawn"] = welcome
     site.html("/login", LINKS, **{"Set-Cookie": "member=yes; Max-Age=90000"})
     site.html("/other", "<title>Other</title>")
     yield site
@@ -114,8 +121,8 @@ async def has_browser(creature: Creature) -> bool:
 
 
 async def test_the_user_opens_the_browser(site, tmp_path, monkeypatch):
-    """closed, only who names it has it → opened for the creatures that run → one signs
-    in, another is known there, the third starts empty → a window without an opener is
+    """closed, only who names it has it, and an address is read all the same → opened for the creatures that run → another
+    KT has the logins open, and then not → one signs in, another is known there, the third starts empty → a window without an opener is
     the asker's → one gets a sandbox and leaves the shared browser → KT restarts and the
     login is there → it is forgotten → one creature keeps the browser by hand, closed
     for the others → and after a restart too."""
@@ -137,8 +144,20 @@ async def test_the_user_opens_the_browser(site, tmp_path, monkeypatch):
     assert (before["open"], before["logins"]["used"]) == (False, False)
     assert [await has_browser(one) for one in (plain, named)] == [False, True]
 
+    # Reading an address needs no switch, also when the page draws its text by itself.
+    drawn = await plain.call("web_fetch", url=site.url("/drawn"))
+    assert "Drawn a moment later" in drawn and "Who is it" in drawn
+
     assert (await house.ask("PUT", open=True))["open"] is True
     assert await has_browser(plain)
+
+    # While another KohakuTerrarium has the logins open, a browser without them serves.
+    lock = FileLock(KeptFolder(folder_of(house.engine.data_dir)).lock)
+    lock.acquire()
+    assert "Who is it" in await named.call("browser_navigate", url=site.url("/home"))
+    assert (await house.ask("GET"))["logins"]["used"] is False
+    await named.call("browser_tabs", action="close_browser")
+    lock.release()
 
     # One signs in; the other works in the same browser and is known there.
     signed_in = await plain.call("browser_navigate", url=site.url("/login"))
@@ -146,6 +165,9 @@ async def test_the_user_opens_the_browser(site, tmp_path, monkeypatch):
         "browser_navigate", url=site.url("/home")
     ), signed_in
     assert "Who is it" in await fresh.call("browser_navigate", url=site.url("/home"))
+    # The one page read for an address is nobody's: it has none of the logins.
+    drawn = await named.call("web_fetch", url=site.url("/drawn"))
+    assert "Drawn a moment later" in drawn and "Who is it" in drawn
     pids = [
         (await one.agent.plugins.get_plugin("browser").session.process_ids())[0]
         for one in (plain, named, fresh)
