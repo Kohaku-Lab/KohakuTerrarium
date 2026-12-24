@@ -18,6 +18,7 @@ beforeEach(() => {
     clear: () => storage.clear(),
   })
   _resetHostsStorageForTests()
+  sessionStorage.clear()
   setActivePinia(createPinia())
 })
 
@@ -366,4 +367,30 @@ describe("hosts store — getter contracts", () => {
     store.setActive(id)
     expect(store.activeToken).toBe("")
   })
+})
+
+it("stays on its server over a reload when another window chose another one", () => {
+  const here = useHostsStore()
+  const far = here.addHost({ name: "Far", url: "http://far" })
+  here.stay()
+  const saved = JSON.parse(localStorage.getItem("kt.hosts.v1"))
+  localStorage.setItem("kt.hosts.v1", JSON.stringify({ ...saved, activeHostId: far }))
+  setActivePinia(createPinia())
+  expect(useHostsStore().isSameOrigin).toBe(true)
+  // A window that opens now starts on the one chosen last.
+  sessionStorage.clear()
+  setActivePinia(createPinia())
+  expect(useHostsStore().activeHostId).toBe(far)
+})
+
+it("keeps what another window saved when this one changes something of its own", () => {
+  const here = useHostsStore()
+  const home = here.addHost({ name: "Home", url: "http://home" })
+  // The other window has its own copy of the list.
+  setActivePinia(createPinia())
+  const there = useHostsStore()
+  there.addHost({ name: "Far", url: "http://far", token: "t" })
+  here.updateHost(home, { name: "House" })
+  setActivePinia(createPinia())
+  expect(useHostsStore().hosts.map((host) => host.name)).toEqual(["House", "Far"])
 })

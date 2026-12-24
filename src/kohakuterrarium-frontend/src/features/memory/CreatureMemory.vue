@@ -9,14 +9,14 @@
           <div class="text-warm-500">{{ t("memory.empty") }}</div>
           <div class="mt-1 kt-text-caption leading-relaxed">{{ t("memory.emptyHint", { name: creature }) }}</div>
         </div>
-        <MemoryNote v-for="note in own" :key="note.name" :note="note" :write="write" :can-share="hasTeam" :can-keep="!!keptFor" />
+        <MemoryNote v-for="note in own" :key="`${creature}:${note.name}`" :note="note" :write="write" :can-share="hasTeam" :can-keep="!!keptFor" />
         <template v-if="team.length">
           <div class="mt-1.5 kt-text-micro text-warm-500" :title="t('memory.team.hint')" data-test="memory-team">{{ t("memory.team.title") }}</div>
-          <MemoryNote v-for="note in team" :key="`team:${note.name}`" :note="note" :write="write" :can-keep="!!keptFor" />
+          <MemoryNote v-for="note in team" :key="`team:${creature}:${note.name}`" :note="note" :write="write" :can-keep="!!keptFor" />
         </template>
         <template v-if="kept.length">
           <div class="mt-1.5 kt-text-micro text-warm-500" :title="t('memory.kept.hint')" data-test="memory-kept">{{ keptTitle }}</div>
-          <MemoryNote v-for="note in kept" :key="`kept:${note.name}`" :note="note" :write="write" :can-share="hasTeam" />
+          <MemoryNote v-for="note in kept" :key="`kept:${creature}:${note.name}`" :note="note" :write="write" :can-share="hasTeam" />
           <div v-if="keptFor?.path" class="kt-text-micro leading-relaxed text-warm-500" data-test="memory-files">
             {{ t("memory.kept.files") }} <span class="font-mono break-all select-all">{{ keptFor.path }}</span>
           </div>
@@ -84,13 +84,16 @@ const error = computed(() => failed.value || entry.value?.error || "")
 /** Save or delete a note: the newer one that stopped it, null when done, undefined on an error. */
 async function write(note) {
   failed.value = ""
+  const { session, creature } = props
+  const isShown = () => props.session === session && props.creature === creature
   const before = notes.value.find((known) => known.name === note.name && known.where === note.where)
   try {
-    const newer = await memory.write(props.session, props.creature, note)
+    const newer = await memory.write(session, creature, note)
+    if (!isShown()) return undefined
     if (!newer) deleted.value = note.text === null ? before : null
     return newer
   } catch (err) {
-    failed.value = props.away ? t("memory.notSaved", { machine: props.away }) : err?.response?.data?.detail || err?.message || String(err)
+    if (isShown()) failed.value = props.away ? t("memory.notSaved", { machine: props.away }) : err?.response?.data?.detail || err?.message || String(err)
     return undefined
   }
 }
