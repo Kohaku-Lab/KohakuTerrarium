@@ -893,7 +893,7 @@ export default {
     "touch.drive.none": "このセッションにドライブはありません。",
     "touch.drive.new": "新しいドライブ",
     "touch.drive.about": "ドライブは、達成するまでクリーチャーが取り組み続けることです。",
-    "touch.drive.off": "ここではドライブがオフです。「設定 → ふるまい」でオンにできます。",
+    "touch.drive.off": "ここではドライブがオフです。「設定 → 動作」でオンにできます。",
     "touch.drive.goesOn": "自分で続ける",
     "touch.drive.goesOn.on": "できるようになりしだい次のターンに進みます",
     "touch.drive.goesOn.off": "続けさせるたびに 1 ターン進みます",
