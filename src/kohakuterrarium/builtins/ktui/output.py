@@ -21,6 +21,7 @@ from kohakuterrarium.builtins.ktui.format import (
     one_line,
     parse_detail,
     page_line,
+    stop_line,
     trigger_line,
     written_by,
 )
@@ -452,7 +453,7 @@ class KtuiOutput(BaseOutputModule):
             case "interrupt":
                 view.traces.interrupted()
                 view.render("close_open", "interrupted")
-                view.render("notice", say("○ interrupted"), "attention", None)
+                view.render("notice", stop_line(md), "attention", None)
             case "command_result":
                 view.render("markdown_notice", f"/{_command(md)}", detail, False)
             case "command_error":

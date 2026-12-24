@@ -2860,6 +2860,14 @@ class TestCoreIntegration:
             ]
         )
         agent = creature.agent
+        stopped = []
+
+        def with_metadata(kind, detail, metadata):
+            recorder.on_activity(kind, detail)
+            if kind == "interrupt":
+                stopped.append(metadata["stopped_by"])
+
+        recorder.on_activity_with_metadata = with_metadata
         block = _BlockingTool()
         stop_task = StopTaskTool()
         bgboom = _BackgroundRaisingTool()
@@ -2932,6 +2940,9 @@ class TestCoreIntegration:
             assert agent._processing_task is None
             # An interrupt activity was surfaced to the output router.
             assert len(recorder.activities_of_type("interrupt")) >= 1
+            # The stopped turn says so once; the input dropped before it began and
+            # "Send now" say nothing.
+            assert stopped == ["user"]
             # Only one LLM call happened — the blocked turn never looped.
             assert agent.llm.call_count == 1
 

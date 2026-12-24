@@ -143,6 +143,11 @@ def trigger_line(data: dict, name: str = "") -> str:
     return f"⚡ {name or say('trigger')}: {said}"
 
 
+def stop_line(data: dict) -> str:
+    """That a turn ended before its end, and that the user stopped it."""
+    return say("○ Stopped by you" if data.get("stopped_by") else "○ interrupted")
+
+
 def page_line(data: dict) -> str:
     """The line of what a page sent to the creature."""
     said = one_line(data.get("content", ""), 100)

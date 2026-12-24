@@ -162,9 +162,7 @@ class ExternalTurnMixin:
             await turn_task
         except asyncio.CancelledError:
             logger.info("External turn cancelled")
-            self.output_router.notify_activity(
-                "interrupt", "[system] Processing interrupted"
-            )
+            self._tell_interrupted()
         except Exception as e:
             error_type = type(e).__name__
             self._record_rerun_execution_error(primary, e)
@@ -185,9 +183,7 @@ class ExternalTurnMixin:
             env.withdrawn for env in getattr(self, "_active_event_run", None) or []
         ):
             primary.context["interrupted_by_user"] = True
-            self.output_router.notify_activity(
-                "interrupt", "[system] Processing interrupted"
-            )
+            self._tell_interrupted()
         await self._finalize_processing(primary, controller, list(self._last_turn_text))
 
     async def _drive_external_turn(self, inputs: list[ExternalInput]) -> None:

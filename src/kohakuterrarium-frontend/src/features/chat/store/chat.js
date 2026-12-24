@@ -699,6 +699,7 @@ const LOGGED_ACTIVITIES = new Set([
   "page_message",
   "drive_turn",
   "context_cleared",
+  "interrupt",
   "processing_error",
   "assistant_reasoning",
   "token_usage",
@@ -1974,6 +1975,9 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
     } else if (t === "activity:drive_turn") {
       cur = null
       pushKeyed(_driveTurnMessage(evt, stableId("drv_"), ""), evt)
+    } else if (t === "activity:interrupt" && evt.stopped_by) {
+      cur = null
+      pushKeyed({ id: stableId("stop_"), role: "stopped", timestamp: "" }, evt)
     } else if (t === "activity:page_message") {
       cur = null
       pushKeyed(_pageMessage(evt, stableId("h_"), ""), evt)
@@ -4691,6 +4695,9 @@ const _chatStoreOptions = {
         if (source && confirmed.length) {
           this._queuedFollowUpByTab[source] = { ids: confirmed, holding: false }
         }
+        const rows = this.messagesByTab[source]
+        if (data.stopped_by && rows && !onScreen && this._frameMatchesViewedBranch(source, data))
+          rows.push({ id: "stop_" + Date.now(), role: "stopped", timestamp: "" })
         this._promoteQueuedMessages(source)
         return
       }

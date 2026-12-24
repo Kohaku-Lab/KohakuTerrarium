@@ -281,6 +281,25 @@ def test_a_recorded_compaction_stands_behind_the_reply_it_ended_in(app):
     assert sorted(places, key=shown.index) == places
 
 
+def test_a_recorded_stop_of_the_user_stands_behind_what_was_said_until_then(app):
+    lines = Lines(app, inline=False)
+    events = [
+        {"type": "user_input", "content": "first"},
+        {"type": "text_chunk", "content": "Half an ans"},
+        {"type": "activity:interrupt", "stopped_by": "user"},
+        {"type": "processing_end"},
+        {"type": "user_input", "content": "second"},
+        {"type": "text_chunk", "content": "Cut by a machine"},
+        {"type": "activity:interrupt"},
+        {"type": "processing_end"},
+    ]
+    replay(lines.view, events, dividers=False)
+    shown = lines.screen()
+    places = ["Half an ans", "Stopped by you", "second"]
+    assert [shown.count(place) for place in places] == [1, 1, 1]
+    assert sorted(places, key=shown.index) == places
+
+
 def test_a_told_line_stays_in_the_chat_and_never_cuts_a_running_reply(app):
     view = CreatureView(app, "c", "coder")
     view.set_focused(True)

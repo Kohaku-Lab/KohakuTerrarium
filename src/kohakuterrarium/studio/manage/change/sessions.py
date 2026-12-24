@@ -11,7 +11,7 @@ from kohakuterrarium.studio.sessions import lifecycle
 async def interrupt(
     service: Any, reach: Reach, target: Target, args: dict[str, Any]
 ) -> str:
-    await service.interrupt(target.creature.creature_id)
+    await service.interrupt(target.creature.creature_id, by_user=False)
     return f"{target.creature.name} has stopped its turn and can be written to."
 
 

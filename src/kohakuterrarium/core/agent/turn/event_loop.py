@@ -636,9 +636,7 @@ class AgentEventLoopMixin:
             await loop_task
         except asyncio.CancelledError:
             logger.info("Processing cancelled by interrupt")
-            self.output_router.notify_activity(
-                "interrupt", "[system] Processing interrupted"
-            )
+            self._tell_interrupted()
         except Exception as e:
             failed = True
             error_type = type(e).__name__
@@ -671,9 +669,7 @@ class AgentEventLoopMixin:
             try:
                 await self._processing_task
             except asyncio.CancelledError:
-                self.output_router.notify_activity(
-                    "interrupt", "[system] Processing interrupted"
-                )
+                self._tell_interrupted()
             finally:
                 self._processing_task = None
         if self._interrupt_requested and not any(

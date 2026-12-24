@@ -196,7 +196,8 @@ class LivingGem:
         try:
             if creature is not None:
                 await asyncio.wait_for(
-                    self._service.interrupt(creature.creature_id), STOP_PATIENCE_S
+                    self._service.interrupt(creature.creature_id, by_user=False),
+                    STOP_PATIENCE_S,
                 )
             if creature is None or creature.agent._processing_lock.locked():
                 raise TimeoutError

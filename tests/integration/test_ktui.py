@@ -1370,9 +1370,9 @@ class TestKtuiWorkflow:
             app.inject({"text": "x"}, {"key": "backspace"}, {"key": "esc"})
             await asyncio.sleep(0.2)
             assert "esc again stops solo" in "\n".join(app.screen())
-            assert shell.is_busy(shell.focused) and "○ interrupted" not in _seen(app)
+            assert shell.is_busy(shell.focused) and "○ Stopped by you" not in _seen(app)
             app.inject({"key": "esc"})
-            await _until(lambda: "○ interrupted" in _seen(app), "the interrupt")
+            await _until(lambda: "○ Stopped by you" in _seen(app), "the interrupt")
             await _until(lambda: not shell.is_busy(shell.focused), "the idle prompt")
 
             # an approval is only announced: what is typed, pasted or repeated stays in the
