@@ -15,8 +15,9 @@ The package manager alone updates `kt`, and on Linux the desktop app: `installed
 launcher (`src/kohakuterrarium/launcher/package_install.py`). The desktop app from winget and from the
 cask is the file of the release and updates itself: the cask says `auto_updates`, and winget reads the
 version the setup writes. When only the release in the home folder is newer, winget still offers the
-newer app around it. No package has a script of ours that runs at install or removal, and none touches
-`~/.kohakuterrarium`.
+newer app around it. No package touches `~/.kohakuterrarium`, and none has a script of ours that runs at
+install. On Linux `before-removal.sh` runs when the package is removed, not on an update: it ends the
+server and the workers in the background, which save their sessions, and names a KT that is still open.
 
 ## Where things lie
 

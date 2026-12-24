@@ -23,6 +23,7 @@ from kohakuterrarium.cli.uninstall.desktop import window_files
 from kohakuterrarium.cli.uninstall.fetched import Fetched, fetched, size_of
 from kohakuterrarium.cli.uninstall.later import remove_later
 from kohakuterrarium.cli.uninstall.logins import forget_logins
+from kohakuterrarium.cli.uninstall.open import still_open
 from kohakuterrarium.cli.uninstall.own import (
     is_desktop_app,
     is_inside,
@@ -260,6 +261,9 @@ def self_uninstall_cli(args: argparse.Namespace) -> int:
         say("A service of the system still starts KT. An administrator removes it:"),
         services,
     )
+    if pids := still_open():
+        text = "KT is still open (process {pids}). It goes on until it is closed."
+        print(say(text, pids=", ".join(map(str, pids))))
     _listed(say("Last step, which removes KohakuTerrarium itself:"), last)
     if not last:
         print(say("KohakuTerrarium is removed."))

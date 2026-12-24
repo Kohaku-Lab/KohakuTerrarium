@@ -193,7 +193,9 @@ class UserUnits:
         path, link = self._file(name), self._link(name)
         link.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(
-            f"[Unit]\nDescription=KohakuTerrarium {what}\n\n"
+            f"[Unit]\nDescription=KohakuTerrarium {what}\n"
+            # without KT there is nothing to start, and nothing to try again
+            f"ConditionPathExists={command[0].replace('%', '%%')}\n\n"
             f"[Service]\nExecStart={line}\nRestart=on-failure\nRestartSec=5\n\n"
             "[Install]\nWantedBy=default.target\n",
             encoding="utf-8",

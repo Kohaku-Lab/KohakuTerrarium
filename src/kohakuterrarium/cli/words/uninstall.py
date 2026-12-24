@@ -204,6 +204,13 @@ WORDS: dict[str, tuple[str, ...]] = {
         "KohakuTerrarium을 제거했습니다.",
         "KohakuTerrarium ist entfernt.",
     ),
+    "KT is still open (process {pids}). It goes on until it is closed.": (
+        "還有開著的 KT（處理程序 {pids}），它會繼續執行，直到你關掉它。",
+        "还有开着的 KT（进程 {pids}），它会继续运行，直到你关掉它。",
+        "まだ開いている KT があります (プロセス {pids})。閉じるまで動き続けます。",
+        "아직 열려 있는 KT가 있습니다(프로세스 {pids}). 닫을 때까지 계속 실행됩니다.",
+        "KT ist noch geöffnet (Prozess {pids}). Es läuft weiter, bis es geschlossen wird.",
+    ),
     "Another KT is still installed:": (
         "這台電腦還裝著另一個 KT：",
         "这台电脑还装着另一个 KT：",

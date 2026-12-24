@@ -7,6 +7,7 @@ everything that looks for them, lists them and deletes them is real.
 import json
 import os
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -153,6 +154,18 @@ def test_somebody_removes_kt_and_comes_back(
     _lay(link, {"one.json": "{}"})
     assert _kt("self-uninstall", "--purge", "--yes") == 0
     assert not home.exists() and not link.exists()
+
+
+def test_a_kt_that_is_open_in_a_terminal_goes_on_and_is_named(home, tmp_path, capsys):
+    kt = tmp_path / "kt"
+    kt.write_text("print(flush=True); input()", encoding="utf-8")
+    pipes = {"stdin": subprocess.PIPE, "stdout": subprocess.PIPE}
+    with subprocess.Popen([sys.executable, str(kt), "run"], **pipes) as running:
+        running.stdout.readline()
+        assert _kt("self-uninstall", "--yes") == 0
+        assert str(running.pid) in capsys.readouterr().out
+        assert running.poll() is None
+        running.communicate(b"\n")
 
 
 @pytest.fixture

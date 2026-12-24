@@ -7,8 +7,9 @@
 
 Both hold their Python, the launcher and the release unpacked and compiled, and
 ``installed-by.json``, which makes the launcher run exactly this release and leave updates
-to the package manager (``launcher/package_install.py``). They have no install scripts, so
-nothing outside their own files is touched, least of all ``~/.kohakuterrarium``.
+to the package manager (``launcher/package_install.py``). Their one script, ``before-removal.sh``,
+ends the server in the background when the package is removed; no file outside their own is
+touched, least of all in ``~/.kohakuterrarium``.
 
 Usage, on Linux with dpkg-deb and rpmbuild, on the processor the packages are for::
 
@@ -32,6 +33,7 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[2]
 TAURI_CONF = REPO_ROOT / "packaging/desktop/src-tauri/tauri.conf.json"
 MARK = "installed-by.json"
+BEFORE_REMOVAL = Path(__file__).with_name("before-removal.sh")
 HOMEPAGE = "https://terrarium.kohaku-lab.org"
 MAINTAINER = "Kohaku-Lab <https://github.com/Kohaku-Lab/KohakuTerrarium/issues>"
 GLIBC = "2.28"  # GLIBC_FLOOR in scripts/build_release_tree.py
@@ -200,6 +202,11 @@ def tidy(root: Path) -> None:
         path.chmod(0o755 if runs else 0o644)
 
 
+def before_removal(package: Package) -> str:
+    """The script that dpkg and rpm run before they delete the files of ``package``."""
+    return BEFORE_REMOVAL.read_text(encoding="utf-8").replace("@HOME@", package.home)
+
+
 def files_of(root: Path) -> list[Path]:
     return [path for path in root.rglob("*") if path.is_file() or path.is_symlink()]
 
@@ -237,6 +244,8 @@ def build_deb(package: Package, root: Path, version: str, arch: str, out: Path) 
             for path in files
         )
     )
+    (control / "prerm").write_text(before_removal(package))
+    (control / "prerm").chmod(0o755)
     target = out / package.deb_file.format(version=version, arch=DEB_ARCH[arch])
     run("dpkg-deb", "--root-owner-group", "-Zxz", "--build", root, target)
     shutil.rmtree(control)
@@ -261,6 +270,8 @@ AutoReqProv: no
 {description}
 %install
 cp -a {root}/. %{{buildroot}}/
+%preun
+{before_removal}
 %files
 %defattr(-,root,root,-)
 {files}
@@ -285,6 +296,7 @@ def build_rpm(package: Package, root: Path, version: str, arch: str, out: Path) 
         homepage=HOMEPAGE,
         relations="\n".join(relations),
         root=root,
+        before_removal=before_removal(package).replace("%", "%%"),
         files="\n".join(
             [f"/usr/lib/{package.home}"]
             + [f'"/{path.relative_to(root)}"' for path in outside]
