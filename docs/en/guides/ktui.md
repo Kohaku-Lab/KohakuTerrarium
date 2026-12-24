@@ -64,7 +64,7 @@ than 15 minutes.
 | Key | Does |
 | --- | --- |
 | `enter` | Send. While a turn runs, the message is queued. |
-| `ctrl+s`, `ctrl+enter` | Send now, ahead of the running turn. |
+| `ctrl+s`, `ctrl+enter` | Send now, ahead of the running turn. What is queued goes on waiting. `ctrl+s` in an empty input sends the last queued message now. |
 | `ctrl+x` | Cancel the last queued message. One that says "not sent" (KT stopped before a turn took it) goes back into the input. |
 | `shift+enter`, `alt+enter` | New line. |
 | `↑` | What you sent before. `ctrl+r` searches it. |
@@ -167,7 +167,7 @@ Besides the [commands every interface has](../reference/builtins.md#user-command
 
 ## Language
 
-ktui speaks [the language of the computer](../reference/builtins.md#user-commands). To choose another one, open **Look** → **Language** on the
+ktui speaks [the language of the computer](../reference/builtins.md#user-commands). To choose another one, open **Appearance** → **Language** on the
 Settings page: English, 繁體中文, 简体中文, 日本語, Deutsch or 한국어. The whole screen changes at once, and a
 thing has the same name as on the web page.
 

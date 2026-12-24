@@ -26,8 +26,15 @@ export function timeUnderDay(value, now = new Date()) {
   return dateText(date, { month: "short", day: "numeric", ...year })
 }
 
-/** Rows under Today, Yesterday and Earlier, in their order: `[{ id, title, rows }]`. */
+/**
+ * Rows under Today, Yesterday and Earlier, in their order: `[{ id, title, rows }]`; all under
+ * one heading when they are sorted by how well they fit a search.
+ */
 export function daySections(rows, sort, t, now = new Date()) {
+  if (sort === "relevance") {
+    const best = rows.map((row) => ({ row, when: whenLabel(row.lastActive, t, now) }))
+    return best.length ? [{ id: "best", title: t("history.bestMatch"), rows: best }] : []
+  }
   const names = {
     today: "history.today",
     yesterday: "sessions.yesterday",

@@ -7,6 +7,7 @@ from typing import Any
 
 from kohakuterrarium.errors import NotFoundError
 from kohakuterrarium.session.pearls.read import version_detail
+from kohakuterrarium.session.pearls.record import PICTURES
 from kohakuterrarium.session.pearls.shelf import (
     pearl_of_file,
     pearl_stamp,
@@ -76,7 +77,7 @@ async def pearl_text_of(
     asked = path, creature, pearl_id, version_id
     pearl, version = await asyncio.to_thread(version_of_file, *asked)
     content = b""
-    if pearl["kind"] != "image":
+    if pearl["kind"] not in PICTURES:
         content = await _bytes_of(await _source(service, path, version))
     return version_detail(pearl, version, content)
 

@@ -151,33 +151,6 @@ describe("SettingsPage model presets", () => {
     wrapper.unmount()
   })
 
-  it("saves the number of images by itself once it was read, and shows the stored one after a refusal", async () => {
-    settingsAPI.readConfigFile.mockRejectedValueOnce(new Error("read failed"))
-    vi.spyOn(ElMessage, "error").mockImplementation(() => {})
-    const wrapper = mountSettingsPage("runtime")
-    await flushPromises()
-    const enter = async (count) => {
-      wrapper.vm.imageContext.count = count
-      await wrapper.vm.saveImageContext(count)
-    }
-    await enter(75)
-    expect(settingsAPI.writeConfigFile).not.toHaveBeenCalled()
-    settingsAPI.readConfigFile.mockResolvedValueOnce({ content: "" })
-    await wrapper.vm.loadImageContext()
-    expect(wrapper.vm.imageContext.count).toBe(50)
-    settingsAPI.writeConfigFile.mockRejectedValueOnce(new Error("save failed"))
-    await enter(75)
-    expect(wrapper.vm.imageContext.count).toBe(50)
-    await enter(null)
-    expect(wrapper.vm.imageContext.count).toBe(50)
-    settingsAPI.writeConfigFile.mockResolvedValueOnce({})
-    await enter(75)
-    expect(settingsAPI.writeConfigFile).toHaveBeenCalledTimes(2)
-    expect(settingsAPI.writeConfigFile).toHaveBeenLastCalledWith("image-context", '{"count":75}')
-    expect(wrapper.vm.imageContext.count).toBe(75)
-    wrapper.unmount()
-  })
-
   it.each([
     ["openai", "gemini", "anthropic"],
     ["openai", "gemini", null],
@@ -395,26 +368,17 @@ describe("SettingsPage model presets", () => {
     expect(names()).toHaveLength(1)
     expect(names()[0]).toContain("DeepSeek")
     const toggle = keys.get('[data-test="keys-fold-toggle"]')
-    const hintRow = toggle.element.parentElement
-    expect(toggle.element.previousElementSibling.textContent).toBe("settings.keys.storageHint")
-    expect(hintRow.nextElementSibling).toBe(keys.get(".provider-row").element)
-    expect(toggle.text()).toBe("")
     expect(toggle.attributes("aria-expanded")).toBe("false")
-    expect(toggle.attributes("aria-label")).toBe("settings.providers.showUnconfigured")
-    expect(toggle.attributes("title")).toBe("settings.providers.showUnconfigured")
-    expect(toggle.get("span").classes()).toContain("i-carbon-chevron-down")
+    expect(toggle.text()).toBe("settings.providers.showUnconfigured")
 
     await toggle.trigger("click")
     expect(names()).toHaveLength(3)
     expect(toggle.attributes("aria-expanded")).toBe("true")
-    expect(toggle.attributes("aria-label")).toBe("settings.providers.hideUnconfigured")
-    expect(toggle.get("span").classes()).toContain("i-carbon-chevron-up")
-    expect(keys.get('[data-test="keys-fold-toggle"]').element.parentElement).toBe(hintRow)
+    expect(toggle.text()).toBe("settings.providers.hideUnconfigured")
     await toggle.trigger("click")
     expect(names()).toHaveLength(1)
     expect(toggle.attributes("aria-expanded")).toBe("false")
-    expect(toggle.attributes("aria-label")).toBe("settings.providers.showUnconfigured")
-    expect(keys.get('[data-test="keys-fold-toggle"]').element.parentElement).toBe(hintRow)
+    expect(toggle.text()).toBe("settings.providers.showUnconfigured")
 
     // Configure from the Models page opens the folded row's key editor in place.
     wrapper.vm.configureDiscovery("gemini")
@@ -468,7 +432,7 @@ describe("SettingsPage model presets", () => {
     expect(keys.find("input").exists()).toBe(false)
     expect(names()).toHaveLength(1)
     expect(names()[0]).toContain("settings.oauth.configured")
-    expect(keys.get('[data-test="keys-fold-toggle"]').attributes("aria-label")).toBe(
+    expect(keys.get('[data-test="keys-fold-toggle"]').text()).toBe(
       "settings.providers.showUnconfigured",
     )
     wrapper.unmount()

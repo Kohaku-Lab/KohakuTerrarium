@@ -5,13 +5,8 @@ import { useRemoteAccessStore } from "@/features/settings/remote/remoteAccess"
 import { useServerStartStore } from "@/features/settings/startup/serverStart"
 import { registerBuiltinSections } from "@/features/settings/store/settingsSectionRegistry"
 import { hasDesktopHost } from "@/platform/desktop/hostBridge"
-import { lazyView } from "@/platform/pageVersion/lazyView"
 
 const mayChangeHost = () => useAuthStore().mayChangeHost
-
-const ComputerSection = lazyView(() => import("@/features/settings/computer/ComputerSection.vue"), {
-  prefetch: false,
-})
 
 /** Built-in sections; SettingsPage renders each by id. Icon classes live here so the icon scan sees them. */
 const BUILTIN_SECTIONS = [
@@ -54,8 +49,8 @@ const BUILTIN_SECTIONS = [
     labelKey: "settings.section.remote",
     descriptionKey: "settings.desc.remote",
     icon: "i-carbon-qr-code",
-    group: "general",
-    order: 40,
+    group: "account",
+    order: 10,
     visible: () => {
       const remote = useRemoteAccessStore()
       return remote.relevant && (!!remote.self.device || !useAuthStore().refusedForGood)
@@ -86,7 +81,7 @@ const BUILTIN_SECTIONS = [
     labelKey: "settings.tabs.mcp",
     descriptionKey: "settings.desc.mcp",
     icon: "i-carbon-connect",
-    group: "ai",
+    group: "agents",
     order: 30,
     visible: mayChangeHost,
   },
@@ -106,7 +101,6 @@ const BUILTIN_SECTIONS = [
     icon: "i-carbon-bot",
     group: "agents",
     order: 10,
-    visible: mayChangeHost,
   },
   {
     id: "computer",
@@ -114,9 +108,8 @@ const BUILTIN_SECTIONS = [
     descriptionKey: "computer.desc",
     icon: "i-carbon-cursor-1",
     group: "agents",
-    order: 30,
+    order: 40,
     visible: mayChangeHost,
-    component: ComputerSection,
   },
   {
     id: "account",
@@ -124,8 +117,7 @@ const BUILTIN_SECTIONS = [
     descriptionKey: "settings.desc.account",
     icon: "i-carbon-user",
     group: "account",
-    order: 10,
-    scope: "node",
+    order: 30,
   },
   {
     id: "sites",
@@ -151,7 +143,6 @@ const BUILTIN_SECTIONS = [
     icon: "i-carbon-folder",
     group: "system",
     order: 20,
-    width: "wide",
   },
   {
     id: "audit",

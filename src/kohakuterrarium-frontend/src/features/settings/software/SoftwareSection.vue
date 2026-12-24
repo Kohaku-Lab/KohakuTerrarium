@@ -4,12 +4,12 @@
       <VersionCard :update="update" :diagnostics="diagnostics" />
       <UpdateLine class="kt-v2-card min-h-11 !px-5 tight:!px-3" />
       <template v-if="auth.mayChangeHost">
-        <template v-if="!update.state.package && !update.state.container">
-          <UpdateSettingsGroup :update="update" />
-          <AdvancedUpdateGroup :update="update" />
-        </template>
-        <LogFilesGroup />
-        <DetailsGroup data-place="details" :data="diagnostics" :loading="loading" :error="diagnosticsError" @reload="reload" />
+        <UpdateSettingsGroup v-if="update.managed.value" :update="update" />
+        <DiagnosticsActions :data="diagnostics" :error="diagnosticsError" />
+        <SettingsFold v-if="update.managed.value || diagnostics" :inside="[update.managed.value && t('software.updates.title'), t('software.install')]" :places="['update-source']">
+          <AdvancedUpdateGroup v-if="update.managed.value" :update="update" />
+          <DetailsGroup v-if="diagnostics" :data="diagnostics" />
+        </SettingsFold>
       </template>
     </div>
   </SectionShell>
@@ -20,9 +20,10 @@ import { ref } from "vue"
 
 import UpdateLine from "@/features/shell/update/UpdateLine.vue"
 import SectionShell from "@/features/session/settings/SectionShell.vue"
+import SettingsFold from "@/features/settings/layout/SettingsFold.vue"
 import AdvancedUpdateGroup from "@/features/settings/software/AdvancedUpdateGroup.vue"
 import DetailsGroup from "@/features/settings/software/DetailsGroup.vue"
-import LogFilesGroup from "@/features/settings/software/LogFilesGroup.vue"
+import DiagnosticsActions from "@/features/settings/software/DiagnosticsActions.vue"
 import UpdateSettingsGroup from "@/features/settings/software/UpdateSettingsGroup.vue"
 import VersionCard from "@/features/settings/software/VersionCard.vue"
 import { useAppUpdate } from "@/features/shell/update/useAppUpdate"
@@ -34,20 +35,15 @@ const { t } = useI18n()
 const auth = useAuthStore()
 const update = useAppUpdate()
 const diagnostics = ref(null)
-const loading = ref(false)
 const diagnosticsError = ref("")
 
-async function reload() {
-  loading.value = true
-  diagnosticsError.value = ""
+async function load() {
   try {
     diagnostics.value = await configAPI.getDiagnostics()
   } catch (err) {
     diagnosticsError.value = err?.response?.data?.detail || err?.message || t("software.loadFailed")
-  } finally {
-    loading.value = false
   }
 }
 
-reload()
+load()
 </script>

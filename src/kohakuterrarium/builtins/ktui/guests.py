@@ -4,7 +4,6 @@ come in through the KT server.
 """
 
 import asyncio
-import time
 from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
@@ -30,10 +29,11 @@ RECORD_ROWS, RECORD_WIDTH = 5, 160
 HERE = "here (enter: look, write, take out)"
 INVITED = "invitations (enter: take back)"
 NO_SERVER = (
-    "An agent outside KT joins through a KT server, and this session runs in ktui itself.\n\n"
-    "Start one there with `kt ui --daemon <creature>`. A saved session can be opened in the web "
-    "page of `kt serve`; `kt attach` then shows it here."
+    "An agent outside KT joins through the KT server. Let this session go on there?"
 )
+STAYS = "After /exit it keeps running, and `kt attach` comes back to it."
+STOPS = "What a creature does right now is stopped."
+NOT_SAVED = "This session is not saved, so it cannot go on there: start it with `kt ui --daemon <creature>`."
 KINDS = (
     {
         "label": "Normal",
@@ -56,19 +56,48 @@ WHOLE_KT = {
 }
 
 
+LATER = (
+    "{name} has not been listening since {since} and reads this when it looks again."
+)
+NOW = "To have it read now, tell it in its own program: read KT."
+LATER_BUSY = "{name} has been busy since {since} and reads this when it is done."
+
+
 def guest_of(creature: Any) -> dict[str, Any] | None:
     """Last contact and whether it waits, for a creature whose agent runs outside KT."""
     return getattr(creature, "guest", None)
 
 
 def presence(guest: dict[str, Any]) -> str:
-    """In a few words: whether a message reaches it at once."""
+    """In a few words: whether a message reaches it at once, else since when not."""
     if guest.get("waiting"):
         return say("waits for messages")
-    minutes = int((time.time() - (guest.get("last_seen") or time.time())) / 60)
-    return (
-        say("seen {minutes}m ago", minutes=minutes) if minutes else say("seen just now")
-    )
+    said = "busy since {since}" if guest.get("works") else "not listening since {since}"
+    return say(said, since=_since(guest))
+
+
+def _since(guest: dict[str, Any]) -> str:
+    since = datetime.fromtimestamp(guest.get("deaf_since") or guest["last_seen"])
+    today = since.date() == datetime.now().date()
+    return f"{since:%H:%M}" if today else f"{since:%Y-%m-%d %H:%M}"
+
+
+def reads_later(guest: dict[str, Any], name: str) -> str:
+    """When it reads what it was just sent; empty while it listens."""
+    if guest.get("waiting"):
+        return ""
+    said = LATER_BUSY if guest.get("works") else LATER
+    return say(said, name=name, since=_since(guest))
+
+
+def unheard_words(creature: Any) -> str:
+    """:func:`reads_later` for a creature that has words of the user it has not read, and
+    what the user can do."""
+    guest = guest_of(creature)
+    if not guest or not guest.get("unheard"):
+        return ""
+    said = reads_later(guest, creature.name)
+    return said if not said or guest.get("works") else f"{said} {say(NOW)}"
 
 
 class Guests:
@@ -79,9 +108,7 @@ class Guests:
         """The kinds of invitation, then who was invited."""
         shell = self.shell
         if not getattr(shell.engine, "keeps_running", False):
-            close = [{"id": "close", "label": say("Close")}]
-            title = say("Invite an agent outside KT")
-            await shell.panel(Card(title=title, body=say(NO_SERVER), actions=close))
+            await self._offer_server()
             return
         try:
             listed = await shell.engine.guests(everywhere=True)
@@ -103,6 +130,23 @@ class Guests:
         except RemoteError as exc:
             logger.warning("guests not changed", error=str(exc))
             shell.app.notify(one_line(exc.detail, 120), "error")
+
+    async def _offer_server(self) -> None:
+        """This session runs in ktui itself: let it go on where agents can join it."""
+        shell = self.shell
+        store = getattr(shell.focused.agent, "session_store", None)
+        lines, actions = [NO_SERVER], [{"id": "close", "label": say("Close")}]
+        if store is None:
+            lines = [NOT_SAVED]
+        else:
+            actions.insert(0, {"id": "server", "label": say("Go on there")})
+            busy = any(shell.is_busy(entry) for entry in shell.entries.values())
+            lines += [STAYS, STOPS] if busy else [STAYS]
+        title, body = say("Invite an agent outside KT"), " ".join(map(say, lines))
+        chosen = await shell.panel(Card(title=title, body=body, actions=actions))
+        if chosen == "server":
+            shell.next_in_server = str(store.path)
+            shell.exit()
 
     async def _look_at(self, guest: dict[str, Any]) -> None:
         """One of them: where it is, what it did, and what can be done with it."""
@@ -137,10 +181,11 @@ class Guests:
                 )
                 if text and str(text).strip():
                     await engine.write_outside(guest["guest_id"], str(text))
-                    told = (
-                        "{name} has it" if guest["waiting"] else "{name} reads it later"
-                    )
-                    shell.app.notify(say(told, name=guest["name"]), "success")
+                    if later := reads_later(guest, guest["name"]):
+                        shell.app.notify(later, "warning")
+                    else:
+                        said = say("{name} has it", name=guest["name"])
+                        shell.app.notify(said, "success")
 
     async def _take_out(self, row: dict[str, Any]) -> None:
         shell, name, manages = self.shell, row.get("name"), row.get("whole_kt")

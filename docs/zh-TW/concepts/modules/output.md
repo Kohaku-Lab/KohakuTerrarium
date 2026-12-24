@@ -12,7 +12,7 @@ tags:
 ## 它是什麼
 
 **輸出 (output)** 模組是生物回應其世界的方式。它接收控制器送出的所有內容：
-來自 LLM 的文字 chunk、工具開始 / 完成事件、活動通知、token 使用量更新，
+來自 LLM 的文字 chunk、工具開始 / 完成事件、活動通知、Token 使用量更新，
 並把每一種內容路由到正確的 sink。
 
 sink 可以不只一個。生物可以同時輸出到 stdout、串流到 TTS、推送到 Discord，
@@ -70,7 +70,7 @@ sink 可以不只一個。生物可以同時輸出到 stdout、串流到 TTS、�
 
 ## 不要被它框住
 
-沒有輸出的生物也是合理的：有些 trigger 只會造成副作用（寫檔、寄 email）。
+沒有輸出的生物也是合理的：有些觸發器只會造成副作用（寫檔、寄 email）。
 反過來說，輸出也可以是完整模組：一個 Python 模組甚至可以決定執行一個
 迷你 agent，來選擇每個 chunk 應該如何格式化。這聽起來很誇張，而且通常也
 確實如此，但它是可行的。
@@ -78,5 +78,5 @@ sink 可以不只一個。生物可以同時輸出到 stdout、串流到 TTS、�
 ## 另見
 
 - [控制器](controller.md)：真正餵資料給 router 的地方。
-- [reference/builtins.md：Outputs](../../reference/builtins.md)：內建列表。
-- [guides/custom-modules.md](../../guides/custom-modules.md)：如何撰寫你自己的模組。
+- [內建功能參考：輸出](../../reference/builtins.md)：內建列表。
+- [自訂模組](../../guides/custom-modules.md)：如何撰寫你自己的模組。

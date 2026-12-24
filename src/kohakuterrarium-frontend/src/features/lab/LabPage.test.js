@@ -190,10 +190,10 @@ describe("LabPage on a desktop", () => {
   it("leaves out the session a Gem lives in, running or saved, and holds back until it knows them", async () => {
     const conversations = useConversationsStore()
     const kept_by = { kind: "gem", id: "ruby" }
-    sessionApi.list.mockResolvedValue({
-      sessions: [...SAVED, { name: "ruby_1", agents: ["a"], kept_by }],
-      total: 22,
-    })
+    const ruby = { name: "ruby_1", agents: ["a"], kept_by }
+    sessionApi.list.mockImplementation(async ({ gems = true }) =>
+      gems ? { sessions: [...SAVED, ruby], total: 22 } : { sessions: SAVED, total: 21 },
+    )
     const { w } = await mountLab({ graphs: [graph("g1", "alpha"), graph("g2", "ruby")] })
     expect(w.find("[data-test='lab-tile-g2']").exists()).toBe(true)
     conversations.rows = [{ id: "c2", runtime_id: "g2", is_live: true, kept_by }]

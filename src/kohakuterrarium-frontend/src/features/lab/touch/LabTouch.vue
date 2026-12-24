@@ -50,7 +50,7 @@
           <span class="block truncate text-[13px] leading-[18px] text-warm-600 dark:text-warm-400">{{ savedLine(r) }}</span>
           <span v-if="recent.resuming.value === r.key && resumeNote(t, r.key)" class="block text-[13px] leading-[18px] text-warm-600 dark:text-warm-400" role="status" data-test="lab-resume-note">{{ resumeNote(t, r.key) }}</span>
         </button>
-        <button v-if="r.damage !== 'unreadable'" type="button" class="shrink-0 min-h-11 px-4 text-sm whitespace-nowrap text-iolite dark:text-iolite-light" :class="recent.resuming.value && recent.resuming.value !== r.key ? 'opacity-50' : ''" :disabled="!!recent.resuming.value" data-test="lab-resume" @click="recent.resume(r)">{{ recent.resuming.value === r.key ? resumeLabel(t, recent.resuming.value) : t("common.resume") }}</button>
+        <button v-if="r.damage !== 'unreadable'" type="button" class="shrink-0 min-h-11 px-4 text-sm whitespace-nowrap text-iolite dark:text-iolite-light" :class="recent.resuming.value && recent.resuming.value !== r.key ? 'opacity-50' : ''" :disabled="!!recent.resuming.value" :aria-label="`${t('common.resume')}: ${recentHeadline(r)}`" data-test="lab-resume" @click="recent.resume(r)">{{ recent.resuming.value === r.key ? resumeLabel(t, recent.resuming.value) : t("common.resume") }}</button>
       </div>
       <button v-if="settled && recent.rows.value.length" type="button" class="kt-v2-line w-full min-h-14 flex items-center gap-3 px-4 border-x-0 border-t-0 border-b text-left active:bg-warm-200/60 dark:active:bg-warm-800" data-test="lab-all" @click="openHistory('')">
         <span class="i-carbon-recently-viewed text-[17px] text-warm-500 shrink-0" />
@@ -94,7 +94,7 @@ import { asksOf } from "@/features/shell/waiting/asks"
 import ConnectLine from "@/features/setup/ConnectLine.vue"
 import LabStart from "@/features/setup/LabStart.vue"
 import BrandMark from "@/features/shell/macro/BrandMark.vue"
-import { whenLabel } from "@/features/history/list/historyRows"
+import { machineText, whenLabel } from "@/features/history/list/historyRows"
 import { useIndexReading } from "@/features/history/list/useIndexReading"
 import { useProjectsStore } from "@/features/shell/store/projects"
 import TouchHeader from "@/features/shell/touch/TouchHeader.vue"
@@ -176,11 +176,11 @@ const extensionGroups = computed(() => [...railGroups.entries()].map(([id, group
 /** Every saved session, or those of one project. */
 const openHistory = (project) => go({ kind: "saved-sessions", id: "saved-sessions", project })
 
-/** Under a saved session: its title, where it stands or comes from, and when it was last active. */
+/** Under a saved session: its title, its machine when that is another one, where it stands or comes from, and when it was last active. */
 function savedLine(r) {
   const state = r.status === "away" ? t("lab.history.status.away") : ""
   const origin = r.keptFrom ? t("machine.copy.chip", { machine: r.keptFrom }) : ""
-  return [recentTitle(r), state, origin, whenLabel(r.lastActive, t)].filter(Boolean).join(" · ")
+  return [recentTitle(r), machineText(r, t), state, origin, whenLabel(r.lastActive, t)].filter(Boolean).join(" · ")
 }
 
 /** A long call is read here; anything else is answered where it was asked. */

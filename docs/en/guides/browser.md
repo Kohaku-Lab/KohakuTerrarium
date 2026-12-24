@@ -389,7 +389,8 @@ read on the page: then the card has words only.
   tap to click and move the finger to scroll. Hold it still for a moment and lift it for a
   right click, or move it then to drag.
 - **Take over.** From the moment the creature works in the browser until its turn ends, the
-  picture says what it does now and shows **Take over**. That ends a list of actions before
+  picture says what it does now. The button **Take over** is always above the picture, also
+  while the creature rests. It ends a list of actions before
   its next action; the next call waits until you press **Give back**. After three minutes without input the
   panel offers the return, after five it happens by itself, and ten seconds after you
   close the panel. When the creature ended its turn while you had the browser, **Give back**

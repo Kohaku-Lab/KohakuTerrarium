@@ -8,7 +8,7 @@ from collections.abc import Mapping
 from typing import Any, Protocol
 
 from kohakuterrarium.llm.cost import call_cost, media_cost
-from kohakuterrarium.llm.media.made import Made
+from kohakuterrarium.llm.media.made import MediaMade
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -212,6 +212,6 @@ def observe_usage(llm: Any, usage: Mapping[str, Any]) -> None:
         pass
 
 
-def observe_made(provider: str, made: Made) -> None:
+def observe_made(provider: str, made: MediaMade) -> None:
     """Emit the cost of the pictures or videos of one request."""
     metrics.observe_tokens(provider, made.model, cost=media_cost(made, provider))

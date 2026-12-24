@@ -11,15 +11,14 @@ from typing import Any
 
 from kohakuterrarium.llm.media.reference import image_mime
 from kohakuterrarium.llm.message import ContentPart, ImagePart, TextPart
-
-_FOLDER = "kohakuterrarium-mcp"
+from kohakuterrarium.utils.file.temp import user_temp_folder
 
 NOTHING = "(no output)"
 
 
 def kept_file(data: bytes, kind: str) -> Path:
     """Write ``data`` to a new file of its type, for tools that read files."""
-    folder = Path(tempfile.gettempdir()) / _FOLDER
+    folder = user_temp_folder("mcp")
     folder.mkdir(parents=True, exist_ok=True)
     ending = mimetypes.guess_extension(kind.partition(";")[0]) or ".bin"
     with tempfile.NamedTemporaryFile(
@@ -86,4 +85,4 @@ def _binary(data: str, kind: str, source: str) -> str | ImagePart:
     return f"[{kind or 'binary data'}, {len(raw)} bytes, saved to {path.as_posix()}]"
 
 
-__all__ = ["NOTHING", "answer_of", "contents_of", "kept_file"]
+__all__ = ["NOTHING", "answer_of", "contents_of"]

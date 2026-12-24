@@ -11,6 +11,7 @@ _EXPORTS = {
     "CallEnd": "kohakuterrarium.modules.plugin.calls",
     "StopTurn": "kohakuterrarium.modules.plugin.calls",
     "CreatureInfo": "kohakuterrarium.modules.plugin.creature",
+    "MemoryNote": "kohakuterrarium.modules.plugin.creature",
     "PluginManager": "kohakuterrarium.modules.plugin.manager.manager",
     "PluginOptionError": "kohakuterrarium.modules.plugin.option_validation",
     "validate_plugin_options": "kohakuterrarium.modules.plugin.option_validation",

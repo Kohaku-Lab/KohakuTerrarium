@@ -171,7 +171,8 @@ def file_note_text(note: dict) -> str:
             return (
                 f"This session could not be saved: {note.get('error') or ''}. KT keeps "
                 "trying by itself. If the session or KT is closed before that works, the latest "
-                "messages are lost."
+                "messages are kept in another folder if there is room, and are back when "
+                "KT opens the session again."
             )
         case "picture_left_out":
             count, said = note["count"], note.get("said")

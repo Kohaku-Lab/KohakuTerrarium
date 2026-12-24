@@ -7,6 +7,7 @@ API; keep their stream handling in one place.
 from typing import Any
 
 from kohakuterrarium.llm.responses.messages import MESSAGE_PHASES, ResponsesMessages
+from kohakuterrarium.llm.responses.sealed import SEALED_REASONING, OutputLayout
 from kohakuterrarium.llm.stream.segments import TurnSegmentsBuilder
 
 
@@ -43,6 +44,7 @@ class ResponsesReasoningCollector:
         self.summary = ""
         self.segments = TurnSegmentsBuilder()
         self._messages = ResponsesMessages()
+        self._layout = OutputLayout()
         self._seen_reasoning_item_ids: set[str] = set()
 
     @property
@@ -52,6 +54,7 @@ class ResponsesReasoningCollector:
     def consume(self, event: Any) -> None:
         """Fold one Responses stream event into the collector."""
         self._messages.consume(event)
+        self._layout.consume(event)
         match getattr(event, "type", ""):
             case "response.reasoning_text.delta":
                 piece = getattr(event, "delta", None)
@@ -148,4 +151,6 @@ class ResponsesReasoningCollector:
             packed["reasoning_summary"] = self.summary
         if phases := self._messages.phases():
             packed[MESSAGE_PHASES] = phases
+        if layout := self._layout.items():
+            packed[SEALED_REASONING] = layout
         return self.segments.inject_into(packed)

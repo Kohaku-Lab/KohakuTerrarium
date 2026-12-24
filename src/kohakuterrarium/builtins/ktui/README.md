@@ -44,7 +44,7 @@ every creature of a running engine, rendered inline (scrollback), hybrid or full
 | `words/` | What ktui says in the six languages of the web page: `say(sentence)` with the English sentence as key, `many` for one or several, one table of sentences per part of the screen (`engine` holds kohakutui's own); a sentence also in `command_words` is taken from there |
 | `forms.py` | `Forms`: several fields at once (a page in full screen, one prompt at a time inline); a value that is not taken stays, with the reason under it |
 | `config_edit.py` | Providers (also what happens while one does not answer), models and MCP servers: add, edit, delete |
-| `guests.py` | `Guests`: `/invite`, agents outside KT (Symbionts), in any open session or managing the whole KT: who is here, where and what each did last, writing to one, taking one out, the line that lets one join |
+| `guests.py` | `Guests`: `/invite`, agents outside KT (Symbionts), in any open session or managing the whole KT: who is here, where and what each did last, writing to one, taking one out, the line that lets one join; a session that runs in ktui itself goes on in the KT server for it |
 | `asked/` | A question as ktui shows it (`card`: dialog, answers, remarks, the next version; `lines`: the lines a remark can be about) and `managers`: what every Gems and Symbiont asks the user, read from the server into the same queue as the questions of creatures |
 | `sign_in.py` | `/login`, provider keys and the Codex sign-in card (esc cancels it) |
 | `sessions.py` | The saved sessions, those of other machines included (`/resume`, the launcher), `/rename`, `/export` |
@@ -121,7 +121,9 @@ The engine launcher is `terrarium/engine/cli/ktui.py`; `kt attach` is `terrarium
   KT's asyncio loop, so outputs, input and dialogs share one loop and need no locks.
 - **Busy input**: Enter while the agent works queues the message with a `pending_id`
   (shown greyed until KT claims it, ctrl+x cancels the newest); ctrl+enter or ctrl+s (for
-  terminals that send ctrl+enter as a plain enter) interrupts first.
+  terminals that send ctrl+enter as a plain enter) interrupts first and sends that message
+  alone, what was queued before goes on waiting. ctrl+s in an empty input does the same with
+  the newest queued one.
 - **Several creatures**: every creature draws into its own document; the focused one is
   shown, the others count unread. `@name msg` sends one message, `/focus name`, the board, a
   tab or the rail switches; inline, the switched-to document's recent lines not yet in
@@ -273,7 +275,7 @@ The engine launcher is `terrarium/engine/cli/ktui.py`; `kt attach` is `terrarium
 | `alt+x` | while the service of a model does not answer: stop trying |
 | **Writing** | |
 | `enter` | send; while a turn runs: queue |
-| `ctrl+s` | send now, ahead of the running turn (ctrl+enter) |
+| `ctrl+s` | send now, ahead of the running turn (ctrl+enter); in an empty input the last queued message |
 | `shift+enter` | new line (alt+enter, or \ then enter) |
 | `ctrl+x` | cancel the last queued message; one that was not sent goes back into the input |
 | `/` | commands (in an empty input) |

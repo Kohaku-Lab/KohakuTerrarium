@@ -9,14 +9,15 @@ from kohakuterrarium.utils.near_words import close_to
 
 sandbox_profile = deferred_module("kohakuterrarium.modules.sandbox.profile")
 
-_BOTH_SCOPES = """
+# What a creature may write under ``controller:`` as well as beside it.
+CONTROLLER_KEYS = frozenset("""
 llm llm_profile model provider variation_selections variation auth_mode api_key_env
 base_url temperature max_tokens reasoning_effort service_tier extra_body retry_policy
-tool_doc_mode background_jobs mcp_tool_listing include_tools_in_prompt
+outage tool_doc_mode background_jobs mcp_tool_listing include_tools_in_prompt
 include_hints_in_prompt max_messages ephemeral pwd_guard sanitize_orphan_tool_calls
 tool_format
-""".split()
-CREATURE_KEYS = frozenset(_BOTH_SCOPES) | frozenset("""
+""".split())
+CREATURE_KEYS = CONTROLLER_KEYS | frozenset("""
 name version description controller system_prompt system_prompt_file
 prompt_context_files input triggers tools subagents fork_enabled output compact
 startup_trigger termination max_iterations default_plugins session_key mcp_servers
@@ -29,7 +30,7 @@ _COMPACT_KEYS = frozenset(
     " compact_model".split()
 )
 _BLOCK_KEYS = {
-    "controller": frozenset(_BOTH_SCOPES),
+    "controller": CONTROLLER_KEYS,
     "input": frozenset({"type", "module", "class", "prompt", "options", "name"}),
     "output": frozenset(
         "type module class controller_direct named_outputs options name".split()

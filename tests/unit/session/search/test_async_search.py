@@ -15,6 +15,7 @@ from kohakuterrarium.session.search.async_search import (
     live_history_for_store,
 )
 from kohakuterrarium.session.search.embedding import BaseEmbedder, NullEmbedder
+from kohakuterrarium.session.search.index_files import index_file
 from kohakuterrarium.session.search.results import HistoryFilter
 from kohakuterrarium.session.search.write_lock import IndexWriteLock
 from kohakuterrarium.session.store import SessionStore
@@ -236,7 +237,7 @@ async def test_a_search_answers_while_another_process_writes_the_index(
     await search(memory, None, mode="fts")
     monkeypatch.setattr(write_lock, "WRITE_WAIT", 0.05)
     await store.run(store.append_event, "bob", "user_input", {"content": "new needle"})
-    with IndexWriteLock(store.path):
+    with IndexWriteLock(str(index_file(store.path))):
         hits, notice = await search(memory, None, mode="fts")
     assert len(hits) == 2 and "oldest 2 of 3 events" in notice
     hits, notice = await search(memory, None, mode="fts")

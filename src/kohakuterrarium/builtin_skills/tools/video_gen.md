@@ -14,7 +14,8 @@ Submits a video generation job and returns the result when it completes.
 | Arg | Type | Req | Description |
 | --- | --- | --- | --- |
 | prompt | string | yes | What to produce |
-| input_image | string | no | Image to start from: public URL, local path, artifact URL, or `latest` |
+| title | string | no | Its short name, also of its file |
+| input_image | string | no | Image to start from: public URL, local path, id of an image you made, artifact URL, or `latest` |
 | duration | integer | no | Seconds, 1 to 15 |
 | aspect_ratio | string | no | A ratio such as `16:9`, `9:16`, `1:1` |
 | resolution | string | no | `480p`, `720p` or `1080p` |

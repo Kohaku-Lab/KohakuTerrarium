@@ -236,7 +236,7 @@ Swap to `xml` or `native` via [`tool_format`](creatures.md) if preferred. The se
 You don't need to wire each MCP tool individually; the meta-tool approach keeps the controller's tool list compact.
 
 Pictures in a result are shown to the model and in the chat. Sound and other files are saved, and the
-model is told where. Text over 64 KB is cut for the model, and the whole of it is saved for it
+model is told where. Text over 96 KB is cut for the model, and the whole of it is saved for it
 to read on. A server that says its tools have changed is asked for them again.
 
 ## Reading resources

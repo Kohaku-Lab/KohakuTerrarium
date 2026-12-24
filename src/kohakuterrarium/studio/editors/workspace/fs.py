@@ -10,8 +10,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from kohakuterrarium.core.config.words import in_all_languages
-from kohakuterrarium.packages.install import changes_on_update
+from kohakuterrarium.packages.installed.record import changes_on_update
 from kohakuterrarium.packages.locations import read_link
 from kohakuterrarium.packages.resolve import resolve_any_path
 from kohakuterrarium.packages.walk import package_snapshot
@@ -23,7 +22,7 @@ from kohakuterrarium.studio.catalog.packages.scan import (
 from kohakuterrarium.studio.editors import creatures_crud, modules_crud
 from kohakuterrarium.studio.editors.codegen.module_class import (
     class_of_module,
-    classes_of,
+    loadable_names,
 )
 from kohakuterrarium.studio.editors.workspace import wiring as workspace_wiring
 from kohakuterrarium.studio.editors.utils_paths import (
@@ -45,7 +44,10 @@ from kohakuterrarium.studio.editors.workspace.manifest import (
 )
 from kohakuterrarium.studio.editors.workspace.package import make_package
 from kohakuterrarium.studio.editors.yaml.creature import load_creature_file
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
+
+in_all_languages = deferred("kohakuterrarium.core.config.words:in_all_languages")
 
 logger = get_logger(__name__)
 
@@ -349,6 +351,7 @@ class LocalWorkspace:
         name: str,
         template: str | None,
         plug_into: list[str] | None = None,
+        description: str = "",
     ) -> dict:
         missing = [
             c
@@ -357,7 +360,9 @@ class LocalWorkspace:
         ]
         if missing:
             raise FileNotFoundError(", ".join(missing))
-        modules_crud.scaffold_module(self.module_kind_dir(kind), kind, name, template)
+        modules_crud.scaffold_module(
+            self.module_kind_dir(kind), kind, name, template, description
+        )
         if plug_into:
             self.plug_module(kind, name, plug_into)
         return self.load_module(kind, name)
@@ -484,7 +489,7 @@ class LocalWorkspace:
 
 
 def _class_names(path: Path) -> set[str]:
-    return {klass.name for klass in classes_of(path.read_text(encoding="utf-8"))}
+    return loadable_names(path.read_text(encoding="utf-8"))
 
 
 def _find_config_file(creature_dir: Path) -> Path | None:

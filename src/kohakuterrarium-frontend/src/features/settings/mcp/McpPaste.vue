@@ -1,6 +1,6 @@
 <template>
   <div class="flex flex-col gap-2">
-    <label class="kt-text-body text-warm-500 block" for="mcp-paste">{{ t("settings.mcp.paste") }}</label>
+    <label :class="LABEL" for="mcp-paste">{{ t("settings.mcp.paste") }}</label>
     <el-input id="mcp-paste" v-model="text" data-control="mcp.paste" type="textarea" class="font-mono" :autosize="{ minRows: 3, maxRows: 14 }" :placeholder="EXAMPLE" spellcheck="false" />
     <p v-if="wrong" class="m-0 kt-text-caption text-coral whitespace-pre-line" role="alert" data-test="mcp-paste-wrong">{{ wrong }}</p>
     <template v-if="found && blanks.length">
@@ -12,7 +12,7 @@
     </template>
     <p v-if="found && replaced.length" class="m-0 kt-text-caption text-amber-shadow dark:text-amber-light" role="status">{{ t("settings.mcp.replaces", { names: replaced.join(", ") }) }}</p>
     <div>
-      <el-button type="primary" size="small" :disabled="!text.trim()" :loading="busy" data-control="mcp.addPasted" @click="go">{{ t("settings.mcp.addPasted") }}</el-button>
+      <KButton variant="primary" size="sm" :disabled="busy || !text.trim()" data-control="mcp.addPasted" @click="go">{{ t("settings.mcp.addPasted") }}</KButton>
     </div>
   </div>
 </template>
@@ -20,6 +20,8 @@
 <script setup>
 import { computed, ref, watch } from "vue"
 
+import KButton from "@/design/ActionButton.vue"
+import { LABEL } from "@/features/accounts/hosts/fields/styles"
 import { settingsAPI } from "@/platform/api/api"
 import { useI18n } from "@/platform/i18n/i18n"
 

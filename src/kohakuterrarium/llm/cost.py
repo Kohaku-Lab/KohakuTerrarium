@@ -15,7 +15,7 @@ from collections.abc import Mapping
 from datetime import datetime
 from typing import Any
 
-from kohakuterrarium.llm.media.made import Made
+from kohakuterrarium.llm.media.made import MediaMade
 from kohakuterrarium.llm.presets.media_prices import media_price_of
 from kohakuterrarium.llm.presets.prices import Rates, price_of
 from kohakuterrarium.llm.profiles.backends import is_subscription
@@ -113,7 +113,7 @@ def _shape(
     }
 
 
-def media_cost(made: Made, provider: str) -> dict[str, float]:
+def media_cost(made: MediaMade, provider: str) -> dict[str, float]:
     """What pictures or videos cost; the dollars a service names itself are believed."""
     covered, count = is_subscription(provider), made.pictures + made.videos
     dollars, price = made.told_dollars, media_price_of(made.model)

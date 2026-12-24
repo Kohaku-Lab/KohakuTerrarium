@@ -315,8 +315,8 @@ class RemoteAgent:
         if sent.get("waiting"):
             self.session.input_waits(machine)
 
-    def interrupt(self, *, send_now: bool = False) -> None:
-        self.session.spawn(self._stop({"send_now": True} if send_now else None))
+    def interrupt(self, *, send_now: bool | str = False) -> None:
+        self.session.spawn(self._stop({"send_now": send_now} if send_now else None))
 
     async def _stop(self, body: dict | None) -> None:
         with self.session.line.doing(say("the stop is on its way")):
@@ -578,6 +578,14 @@ class RemoteCreature:
         self.absence = absence_in(info)
         # how many may live below it; None from a server that does not say
         self.growth = info.get("spawn")
+
+    @property
+    def hearing(self) -> tuple:
+        """Of an agent outside KT: whether it hears a message now, and what it has not read."""
+        facts = self.guest or {}
+        return tuple(
+            facts.get(k) for k in ("waiting", "works", "deaf_since", "unheard")
+        )
 
     def left(self, away: Absence | None) -> None:
         """Its session does not run in the server now: it is ``away``, or stopped."""

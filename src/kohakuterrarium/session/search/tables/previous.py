@@ -89,8 +89,11 @@ class PreviousIndex:
         """``(text rows, vector rows)`` still stored."""
         if not self.exists:
             return 0, 0
-        vectors = sum(self._vectors(size).count() for size in self.dimensions)
-        return self._texts().count(), vectors
+        return self._texts().count(), self.vector_count()
+
+    def vector_count(self) -> int:
+        """How many vectors are still stored."""
+        return sum(self._vectors(size).count() for size in self.dimensions)
 
     def agents(self) -> Iterable[str]:
         """Names of the agents its rows were recorded for."""

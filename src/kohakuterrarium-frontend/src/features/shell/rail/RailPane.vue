@@ -1,6 +1,6 @@
 <template>
-  <div class="relative h-full shrink-0" :style="{ width: (isCollapsed ? COLLAPSED_RAIL_WIDTH : width) + 'px' }">
-    <nav v-if="isCollapsed" class="kt-rail-pane h-full flex flex-col items-center gap-1 py-3 border-r border-warm-200 dark:border-warm-700 bg-[var(--kt-shell-rail)] dark:bg-warm-800/40 overflow-x-hidden overflow-y-auto scrollbar-none" data-test="rail-collapsed">
+  <div class="relative h-full shrink-0" :style="shownWidth">
+    <nav v-if="isCollapsed" data-region :aria-label="t('keys.rail')" class="kt-rail-pane h-full flex flex-col items-center gap-1 py-3 border-r border-warm-200 dark:border-warm-700 bg-[var(--kt-shell-rail)] dark:bg-warm-800/40 overflow-x-hidden overflow-y-auto scrollbar-none" data-test="rail-collapsed">
       <button class="shrink-0 rounded-full" :title="t('shell.rail.expand')" @click="toggleCollapsed">
         <BrandMark class="w-7 h-7 rounded-full" />
       </button>
@@ -11,14 +11,14 @@
       <button class="shrink-0 w-8 h-8 flex items-center justify-center rounded-md hover:text-warm-800 dark:hover:text-warm-200 hover:bg-warm-300/50 dark:hover:bg-warm-700/50" :class="railView === 'running' ? 'text-iolite' : 'text-warm-600 dark:text-warm-500'" :title="t(railView === 'running' ? 'lab.rail.running' : 'lab.rail.projects.title')" data-test="rail-strip-projects" @click="toggleCollapsed"><span :class="railView === 'running' ? 'i-carbon-activity' : 'i-carbon-folders'" /></button>
       <button v-if="waiting.all.value.length" class="shrink-0 w-8 h-8 flex items-center justify-center rounded-md hover:bg-warm-300/50 dark:hover:bg-warm-700/50" :class="waiting.items.value.length ? 'text-amber' : 'text-warm-600 dark:text-warm-500'" :title="waitLine(waiting.all.value[0], '', t)" :aria-label="t('question.list')" data-test="rail-strip-waiting" @click="openWaiting"><span :class="waiting.items.value.length ? 'i-carbon-warning-alt' : 'i-carbon-help'" /></button>
       <button v-if="update.running && !update.open" class="shrink-0 w-8 h-8 flex items-center justify-center rounded-md text-iolite hover:bg-warm-300/50 dark:hover:bg-warm-700/50" :title="t('software.progress.line', { percent: update.percent })" data-test="rail-strip-update" @click="update.open = true"><span class="i-carbon-upgrade" /></button>
-      <button v-for="item in STRIP" :key="item.id" class="shrink-0 w-8 h-8 flex items-center justify-center rounded-md hover:bg-warm-300/50 dark:hover:bg-warm-700/50" :class="stripActive(item) ? 'text-iolite' : 'text-warm-600 dark:text-warm-500 hover:text-warm-800 dark:hover:text-warm-200'" :title="t(item.label)" @click="item.app ? goTo(item.app) : openShellTab(item.tab)"><span :class="item.icon" /></button>
+      <button v-for="item in STRIP" :key="item.id" class="shrink-0 w-8 h-8 flex items-center justify-center rounded-md hover:bg-warm-300/50 dark:hover:bg-warm-700/50" :aria-current="stripActive(item) ? 'page' : undefined" :class="stripActive(item) ? 'text-iolite' : 'text-warm-600 dark:text-warm-500 hover:text-warm-800 dark:hover:text-warm-200'" :title="t(item.label)" @click="item.app ? goTo(item.app) : openShellTab(item.tab)"><span :class="item.icon" /></button>
       <span class="flex-1" />
       <DesktopStatusChip icon-only class="w-8 h-8 rounded-md text-warm-600 dark:text-warm-500 hover:bg-warm-300/50 dark:hover:bg-warm-700/50" />
       <button class="shrink-0 w-8 h-8 flex items-center justify-center rounded-md text-warm-600 dark:text-warm-500 hover:text-warm-800 dark:hover:text-warm-200 hover:bg-warm-300/50 dark:hover:bg-warm-700/50" :title="t('shell.quick.settings')" @click="openShellTab({ kind: 'settings', id: 'settings' })"><span class="i-carbon-settings" /></button>
       <button class="shrink-0 w-8 h-8 flex items-center justify-center rounded-md text-warm-600 dark:text-warm-400 hover:text-warm-800 dark:hover:text-warm-200" :title="theme.dark ? t('shell.rail.themeToLight') : t('shell.rail.themeToDark')" @click="theme.toggle()"><span :class="theme.dark ? 'i-carbon-sun' : 'i-carbon-moon'" /></button>
       <button class="shrink-0 kt-text-micro uppercase tracking-wider text-warm-600 dark:text-warm-400 hover:text-warm-800 dark:hover:text-warm-200 py-1" :title="t('shell.rail.cycleLocale')" @click="cycleLocale">{{ locale.current ?? "en" }}</button>
     </nav>
-    <nav v-else class="kt-rail-pane h-full flex flex-col border-r border-warm-200 dark:border-warm-700 bg-[var(--kt-shell-rail)] dark:bg-warm-800/40 overflow-hidden">
+    <nav v-else data-region :aria-label="t('keys.rail')" class="kt-rail-pane h-full flex flex-col border-r border-warm-200 dark:border-warm-700 bg-[var(--kt-shell-rail)] dark:bg-warm-800/40 overflow-hidden">
       <!-- Brand + cluster pill + command palette trigger -->
       <div class="relative flex shrink-0 items-center gap-2 px-3 py-3">
         <BrandMark class="round-left w-7 h-7 rounded-full shrink-0" />
@@ -56,7 +56,7 @@
       <!-- Footer -->
       <div class="mx-3 shrink-0 border-t border-warm-200 dark:border-warm-700" />
       <div class="flex shrink-0 items-center gap-1 px-1.5 pt-1.5">
-        <button class="flex-1 min-w-0 flex items-center gap-2 px-1.5 py-1 rounded-md kt-text-body text-left hover:bg-warm-300/50 dark:hover:bg-warm-700/50" :class="tabs.activeId === 'settings' && !inStudio ? 'text-warm-800 dark:text-warm-200 font-medium' : 'text-warm-600 dark:text-warm-400'" data-test="rail-settings" @click="openShellTab({ kind: 'settings', id: 'settings' })"><span class="i-carbon-settings shrink-0" />{{ t("shell.quick.settings") }}<AuditCount class="ml-auto" /></button>
+        <button class="flex-1 min-w-0 flex items-center gap-2 px-1.5 py-1 rounded-md kt-text-body text-left hover:bg-warm-300/50 dark:hover:bg-warm-700/50" :class="tabs.activeId === 'settings' && !inStudio ? 'text-warm-800 dark:text-warm-200 font-medium' : 'text-warm-600 dark:text-warm-400'" :aria-current="tabs.activeId === 'settings' && !inStudio ? 'page' : undefined" data-test="rail-settings" @click="openShellTab({ kind: 'settings', id: 'settings' })"><span class="i-carbon-settings shrink-0" />{{ t("shell.quick.settings") }}<AuditCount class="ml-auto" /></button>
         <DesktopStatusChip icon-only class="w-7 h-7 rounded-md text-warm-600 dark:text-warm-400 hover:bg-warm-300/50 dark:hover:bg-warm-700/50" />
         <button v-if="auth.isAdmin" class="w-7 h-7 flex items-center justify-center rounded-md text-warm-600 dark:text-warm-400 hover:bg-warm-300/50 dark:hover:bg-warm-700/50" :title="t('shell.quick.admin')" data-test="rail-admin" @click="openShellTab({ kind: 'admin', id: 'admin' })"><span class="i-carbon-user-admin" /></button>
       </div>
@@ -75,7 +75,7 @@
     <NewSessionDialog v-if="newOpen" @close="newOpen = false" />
 
     <!-- Drag handle — 4px column on the right edge for resize. -->
-    <div v-if="!isCollapsed" class="absolute top-0 right-0 h-full w-[4px] cursor-col-resize hover:bg-iolite/30" :class="dragging ? 'bg-iolite/50' : ''" :title="t('shell.rail.resize')" @pointerdown="startDrag" @dblclick="resetWidth" />
+    <div v-if="!isCollapsed" class="absolute top-0 right-0 h-full w-[4px] cursor-col-resize hover:bg-iolite/30 focus-visible:bg-iolite-mark focus-visible:outline-none" :class="dragging ? 'bg-iolite/50' : ''" :title="t('shell.rail.resize')" :aria-label="t('grip.width', { name: t('keys.rail') })" :aria-description="t('grip.hint')" data-test="rail-grip" v-bind="grip" />
   </div>
 </template>
 
@@ -120,7 +120,12 @@ const goTo = useGoToApp()
 const { appMode } = useAppMode()
 const { railView, setRailView } = useRailView()
 const { t } = useI18n()
-const { width, collapsed: isCollapsed, dragging, startDrag, resetWidth, toggleCollapsed } = useRailWidth()
+const { width, collapsed: isCollapsed, dragging, grip, toggleCollapsed } = useRailWidth()
+// Wider with larger text, never narrower than it was dragged to.
+const shownWidth = computed(() => {
+  const px = isCollapsed.value ? COLLAPSED_RAIL_WIDTH : width.value
+  return { width: `${px}px`, minWidth: `${px / 16}rem` }
+})
 const waiting = useWaiting()
 const inStudio = computed(() => appMode.value === "studio")
 const popoverOpen = ref(false)

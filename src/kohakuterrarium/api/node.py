@@ -41,6 +41,9 @@ from kohakuterrarium.utils.logging import get_level_name
 open_saved = deferred(
     "kohakuterrarium.api.routes.persistence.resume.managers:open_saved"
 )
+bring_for_manager = deferred(
+    "kohakuterrarium.api.routes.catalog.bring:bring_for_manager"
+)
 was_doing = deferred("kohakuterrarium.studio.node.ended:was_doing")
 
 operations.load()
@@ -116,7 +119,7 @@ def make_node(
     node.parts = PartKeeper(node.service, node.mirror)
     node.service.group.learn = partial(learn_sessions, node.service)
     node.service.group.stop_session = partial(stop_returned, node.service)
-    managed = ManagedAfar(node.service, open_saved)
+    managed = ManagedAfar(node.service, open_saved, bring_for_manager)
     node.service.group.managers = managed
     node.managers.answer, node.mirror.on_event = managed.answer, managed.happened
     # The metadata is found through the service, which the Terrarium cannot import.

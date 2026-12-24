@@ -394,12 +394,26 @@ WORDS = {
         "{name}에게 전달됨",
         "{name} hat es",
     ),
-    "{name} reads it later": (
-        "{name} 之後會讀到",
-        "{name} 之后会读到",
-        "{name} は後で読みます",
-        "{name}이(가) 나중에 읽습니다",
-        "{name} liest es später",
+    "{name} has not been listening since {since} and reads this when it looks again.": (
+        "{name} 從 {since} 起沒在聽，下次查看時才會讀到。",
+        "{name} 从 {since} 起没在听，下次查看时才会读到。",
+        "{name} は {since} から待機しておらず、次に確認したときに読みます。",
+        "{name}은(는) {since}부터 듣고 있지 않으며, 다음에 확인할 때 읽습니다.",
+        "{name} hört seit {since} nicht zu und liest das, wenn er wieder nachsieht.",
+    ),
+    "To have it read now, tell it in its own program: read KT.": (
+        "要它現在讀，就到它自己的程式裡說：看一下 KT。",
+        "要它现在读，就到它自己的程序里说：看一下 KT。",
+        "今読ませるには、そのプログラムで「KT を見て」と伝えてください。",
+        "지금 읽게 하려면 그 프로그램에서 ‘KT 확인해’라고 말하세요.",
+        "Soll er es jetzt lesen, sag ihm in seinem Programm: Lies KT.",
+    ),
+    "{name} has been busy since {since} and reads this when it is done.": (
+        "{name} 從 {since} 起在忙，做完就會讀。",
+        "{name} 从 {since} 起在忙，做完就会读。",
+        "{name} は {since} から作業中で、終わったら読みます。",
+        "{name}은(는) {since}부터 작업 중이며, 끝나면 읽습니다.",
+        "{name} ist seit {since} beschäftigt und liest das, sobald er fertig ist.",
     ),
     "in this session": (
         "在這個工作階段",
@@ -457,6 +471,13 @@ WORDS = {
         "나: {text}",
         "du: {text}",
     ),
+    "{name} writes to you · {where} to switch to it": (
+        "{name} 寫給你 · {where} 切過去",
+        "{name} 写给你 · {where} 切过去",
+        "{name} からメッセージ · {where} で切り替え",
+        "{name}이(가) 메시지를 보냄 · {where}로 전환",
+        "{name} schreibt dir · {where}, um zu wechseln",
+    ),
     "{name} writes to you: {text} · /invite, then enter on it, to answer": (
         "{name} 寫給你：{text} · 要回覆，輸入 /invite 再選它",
         "{name} 写给你：{text} · 要回复，输入 /invite 再选它",
@@ -464,17 +485,40 @@ WORDS = {
         "{name}이(가) 나에게: {text} · 답하려면 /invite에서 선택하세요",
         "{name} schreibt dir: {text} · zum Antworten /invite und dort auswählen",
     ),
-    "An agent outside KT joins through a KT server, and this session runs in ktui itself.\n\nStart one there with `kt ui --daemon <creature>`. A saved session can be opened in the web page of `kt serve`; `kt attach` then shows it here.": (
-        "KT 外的 agent 要透過 KT 伺服器加入，而這個工作階段直接在 ktui 裡執行。\n\n"
-        "用 `kt ui --daemon <生物>` 在伺服器裡啟動一個。儲存的工作階段可以在 `kt serve` 的網頁裡開啟，再用 `kt attach` 顯示在這裡。",
-        "KT 外的 Agent 要通过 KT 服务器加入，而这个会话直接在 ktui 里运行。\n\n"
-        "用 `kt ui --daemon <生物>` 在服务器里启动一个。保存的会话可以在 `kt serve` 的网页里打开，再用 `kt attach` 显示在这里。",
-        "KT の外のエージェントは KT サーバーを通して参加しますが、このセッションは ktui の中で動いています。\n\n"
-        "`kt ui --daemon <クリーチャー>` でサーバーに開始してください。保存済みのセッションは `kt serve` の Web 画面で開き、`kt attach` でここに表示できます。",
-        "KT 밖의 에이전트는 KT 서버를 통해 들어오는데, 이 세션은 ktui 안에서 직접 실행 중입니다.\n\n"
-        "`kt ui --daemon <크리처>`로 서버에서 시작하세요. 저장된 세션은 `kt serve`의 웹 화면에서 열 수 있고, `kt attach`로 여기에 표시할 수 있습니다.",
-        "Ein Agent außerhalb von KT kommt über einen KT-Server dazu, und diese Sitzung läuft in ktui selbst.\n\n"
-        "Starte dort eine mit `kt ui --daemon <Kreatur>`. Eine gespeicherte Sitzung öffnest du auf der Webseite von `kt serve`; `kt attach` zeigt sie dann hier.",
+    "An agent outside KT joins through the KT server. Let this session go on there?": (
+        "KT 外的 agent 要透過 KT 伺服器加入。讓這個工作階段在那裡繼續嗎？",
+        "KT 外的 Agent 要通过 KT 服务器加入。让这个会话在那里继续吗？",
+        "KT の外のエージェントは KT サーバーを通して参加します。このセッションをそこで続けますか？",
+        "KT 밖의 에이전트는 KT 서버를 통해 들어옵니다. 이 세션을 그곳에서 이어갈까요?",
+        "Ein Agent außerhalb von KT kommt über den KT-Server dazu. Soll diese Sitzung dort weitergehen?",
+    ),
+    "After /exit it keeps running, and `kt attach` comes back to it.": (
+        "用 /exit 離開後它會繼續執行，用 `kt attach` 回來。",
+        "用 /exit 离开后它会继续运行，用 `kt attach` 回来。",
+        "/exit で離れても動き続け、`kt attach` で戻れます。",
+        "/exit로 나가도 계속 실행되며 `kt attach`로 돌아옵니다.",
+        "Nach /exit läuft sie weiter, und `kt attach` führt zurück.",
+    ),
+    "What a creature does right now is stopped.": (
+        "生物現在正在做的事會停下來。",
+        "生物现在正在做的事会停下来。",
+        "クリーチャーが今していることは止まります。",
+        "크리처가 지금 하는 일은 중단됩니다.",
+        "Was eine Kreatur gerade tut, wird angehalten.",
+    ),
+    "This session is not saved, so it cannot go on there: start it with `kt ui --daemon <creature>`.": (
+        "這個工作階段沒有儲存，所以不能在那裡繼續：請用 `kt ui --daemon <生物>` 啟動。",
+        "这个会话没有保存，所以不能在那里继续：请用 `kt ui --daemon <生物>` 启动。",
+        "このセッションは保存されていないため、そこで続けられません。`kt ui --daemon <クリーチャー>` で開始してください。",
+        "이 세션은 저장되지 않아 그곳에서 이어갈 수 없습니다. `kt ui --daemon <크리처>`로 시작하세요.",
+        "Diese Sitzung ist nicht gespeichert und kann dort nicht weitergehen: Starte sie mit `kt ui --daemon <Kreatur>`.",
+    ),
+    "Go on there": (
+        "在那裡繼續",
+        "在那里继续",
+        "そこで続ける",
+        "그곳에서 이어가기",
+        "Dort weitermachen",
     ),
     "Normal": ("一般", "普通", "通常", "일반", "Normal"),
     "talks with every creature, adds and manages its own": (
@@ -507,19 +551,19 @@ WORDS = {
         "메시지를 기다리는 중",
         "wartet auf Nachrichten",
     ),
-    "seen {minutes}m ago": (
-        "{minutes} 分鐘前還在",
-        "{minutes} 分钟前还在",
-        "{minutes} 分前に接続",
-        "{minutes}분 전 접속",
-        "vor {minutes} min gesehen",
+    "not listening since {since}": (
+        "從 {since} 起沒在聽",
+        "从 {since} 起没在听",
+        "{since} から待機していません",
+        "{since}부터 듣고 있지 않음",
+        "hört seit {since} nicht zu",
     ),
-    "seen just now": (
-        "剛剛還在",
-        "刚刚还在",
-        "たった今接続",
-        "방금 접속",
-        "gerade eben gesehen",
+    "busy since {since}": (
+        "從 {since} 起在忙",
+        "从 {since} 起在忙",
+        "{since} から作業中",
+        "{since}부터 작업 중",
+        "beschäftigt seit {since}",
     ),
     "Invite an agent outside KT": (
         "邀請 KT 外的 agent",

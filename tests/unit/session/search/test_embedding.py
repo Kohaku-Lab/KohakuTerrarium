@@ -32,6 +32,7 @@ from kohakuterrarium.session.search.embedding import (
     session_embedding,
     list_embedding_presets,
 )
+from kohakuterrarium.session.search.index import HistoryIndex
 
 # ── _resolve_preset ───────────────────────────────────────────────
 
@@ -444,24 +445,23 @@ def test_saved_empty_api_embedding_model_uses_default():
 class TestSessionEmbedding:
     @staticmethod
     def _store(state):
-        return SimpleNamespace(state=state)
+        return SimpleNamespace(state=state, path="no-such-session.kohakutr")
 
-    def test_what_the_vectors_were_made_with_comes_first(self):
+    def test_the_config_of_the_creature_comes_first(self):
         config = SimpleNamespace(history={"embedding": {"provider": "y"}})
         store = self._store({"embedding_config": {"provider": "x"}})
-        assert session_embedding(store, config) == {"provider": "x"}
-        assert session_embedding(self._store({}), config) == {"provider": "y"}
+        assert session_embedding(store, config) == {"provider": "y"}
+        assert session_embedding(store) == {"provider": "x"}
 
-    def test_the_key_of_the_config_goes_only_to_its_own_service(self):
+    def test_no_file_keeps_the_key_of_the_config(self, tmp_path):
         own = {"provider": "api", "base_url": "http://a", "api_key": "k"}
         config = SimpleNamespace(history={"embedding": own})
         kept = kept_embedding(config)
         assert "api_key" not in kept
-        store = self._store({"embedding_config": kept})
-        assert session_embedding(store, config) == own
-        other = {"provider": "api", "base_url": "http://b"}
-        store = self._store({"embedding_config": other})
-        assert session_embedding(store, config) == other
+        history = HistoryIndex(str(tmp_path / "s.search"))
+        history.remember_model(own)
+        assert history.model == kept
+        history.close()
 
     def test_without_any_settings_the_provider_is_chosen(self):
         assert session_embedding(self._store({})) == {"provider": "auto"}

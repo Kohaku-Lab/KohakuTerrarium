@@ -1,6 +1,6 @@
 ---
 title: 驅力與 /goal
-summary: 交給生物一個驅力：一件會跨越許多輪持續進行、直到達成目標的事。/goal 命令、誰可以修改驅力、何時算完成、預算，以及停止或當機之後會怎樣。
+summary: 交給生物一件要做好幾輪、做到達成目標為止的事。/goal 指令怎麼用、誰能修改、什麼時候算完成、額度，以及中途停下之後怎麼辦。
 tags:
   - guides
   - goal
@@ -9,51 +9,44 @@ tags:
 
 # 驅力與 /goal
 
-驅力（Drive）是生物會跨越許多輪持續進行、直到達成目標的事。在任何生物的聊天裡輸入：
+驅力（Drive）是生物會一輪接一輪做下去、直到達成目標的事。在任何生物的聊天裡輸入：
 
 ```text
 /goal set autonomy=continue_when_ready 讓這個資料夾的測試全部通過
 ```
 
-沒有 `autonomy=continue_when_ready` 時，它做一輪就等待 `/goal resume`。
+沒有寫 `autonomy=continue_when_ready` 時，它只做一輪，然後等你輸入 `/goal resume`。
 
-`/goal` 不需要設定：在網頁、桌面應用程式、ktui、`kt run` 與你自己的
-`Terrarium` 裡都是開啟的。它是建在通用 [Drive](../concepts/multi-agent/drive.md)
-執行期之上的組合：`GoalPlugin`（`kohakuterrarium.builtins.plugins.goal`）加上
-這個命令，`GoalDriveRegistration`（`kohakuterrarium.terrarium.drive.goal`）加上
-叫 `goal` 的 Drive 種類。`/goal` 所做的一切也都能透過
-[programmatic 指南](programmatic-drive.md)裡的 Drive 工具和 API 做到。
+`/goal` 不用先設定，在網頁、桌面應用程式、ktui、`kt run` 和你自己的 `Terrarium` 裡都能用。它是一個內建外掛（`GoalPlugin`），背後用的是一般的[驅力](../concepts/multi-agent/drive.md)，種類叫 `goal`。`/goal` 能做的事，用[工具和 API](programmatic-drive.md) 也都能做。
 
 ## 在哪裡設定
 
 | 要做的事 | 網頁、桌面應用程式 | ktui | 命令列、檔案 |
 |---|---|---|---|
-| 在這個 KT 允不允許有目標的驅力 | 設定 → **生物執行** → **驅力種類** → `goal` | | `kt config drive set registration:goal off` |
+| 在這個 KT 允不允許有目標的驅力 | 設定 → **行為** → **進階** → **驅力** → `goal` | | `kt config drive set registration:goal off` |
 | 拿掉一隻生物的 `/goal` | 工作階段的 **設定** → **工具與外掛** → **外掛** → `goal` | `/plugin` → `goal` | 生物設定的 `plugins:` |
 | 開始一個驅力 | 在聊天裡輸入 `/goal <objective>`，或 **驅力** → **新增驅力** | `/goal <objective>`，或在工作頁（`alt+3`）按 `n` | |
 | 暫停、修改或結束 | **驅力** | 工作 | `kt drive` |
 
-## 兩個獨立開關
+<a id="兩個獨立開關"></a>
 
-有目標的驅力靠 **兩個分離的開關**，兩個都是開啟的。關掉一個不影響另一個。
+## 兩個開關
 
-| 開關 | 它是什麼 | 在哪裡切換 |
+這種驅力有**兩個開關**，預設都打開，關掉一個不影響另一個。
+
+| 開關 | 管什麼 | 在哪裡切換 |
 |---|---|---|
-| `goal` **註冊項** | 確定性的 `kind="goal"` 策略：schema、感知 autonomy 的就緒、投影、終態驗證器。 | [Drive 設定](../reference/configuration.md#drive-設定-drive-settingsyaml)；在 Python 裡是不含它的 `Terrarium(drive_registrations=[...])`。 |
-| `GoalPlugin` | 內建外掛，貢獻 `/goal` 命令和一段說明這種驅力的簡短 prompt。 | 外掛面板（`/plugin`、工作階段的設定），或生物 `plugins:` 裡的 `enabled: false`。不在 `Terrarium` 裡的單獨 `Agent` 啟動時沒有它。 |
+| `goal` **註冊項** | 這個 KT 能不能執行有目標的驅力。 | [驅力設定](../reference/configuration.md#drive-設定-drive-settingsyaml)；在 Python 裡是不含它的 `Terrarium(drive_registrations=[...])`。 |
+| `GoalPlugin` | 這隻生物有沒有 `/goal` 指令，和一段說明這種驅力的簡短提示詞。 | 外掛面板（`/plugin`、工作階段的設定），或在生物的 `plugins:` 裡寫 `enabled: false`。不在 `Terrarium` 裡、單獨執行的 `Agent` 沒有它。 |
 
-- **註冊項被停用** → `drive_create(kind="goal")` 和 `/goal set` 會帶著
-  清晰的訊息 fail closed；store 裡已有的任何 Drive 記錄保持可檢視。
-- **外掛被停用** → `/goal` 從每份命令清單裡消失；先前建立的 Drive
-  在（仍啟用的）註冊項下繼續執行，可透過通用 Drive 介面管理。
+- **關掉註冊項**：不能再建立這種驅力，`drive_create(kind="goal")` 和 `/goal set` 會說明原因。已經有的還看得到。
+- **關掉外掛**：`/goal` 從指令清單裡消失。先前建立的驅力會繼續，可以在**驅力**頁或用工具管理。
 
-這個分離是刻意的：執行期可執行的策略（註冊項）是一個 operator/設定的
-決定，而 `/goal` 的 UX 是一個按生物的外掛決定。一個是*這個節點可以
-執行哪些 kind*；另一個是*這隻生物是否提供斜線命令*。
+要整個 KT 都不執行這種驅力，關註冊項；只是不想讓某隻生物有這個指令，關它的外掛。
 
 ## 關掉它
 
-對這個 KT 的一切，在設定裡，或在設定所寫的檔案裡：
+對整個 KT，在設定裡關，或寫在設定檔裡：
 
 ```yaml
 # ~/.kohakuterrarium/drive-settings.yaml
@@ -82,7 +75,9 @@ async with Terrarium(drive_registrations=[GenericDriveRegistration()]) as engine
     creature = await engine.add_creature("@kt-biome/creatures/general")
 ```
 
-## `/goal` 命令集
+<a id="goal-命令集"></a>
+
+## `/goal` 的所有指令
 
 ```text
 /goal set [autonomy=continue_when_ready] [policy=user_confirm] [criteria=a;b] <objective>
@@ -91,38 +86,21 @@ async with Terrarium(drive_registrations=[GenericDriveRegistration()]) as engine
 /goal pause  [id]
 /goal resume [id]
 /goal cancel [id]
-/goal complete [id]         # 使用者權威的完成
+/goal complete [id]         # 由你宣告完成
 /goal assign <id> <creature>
 ```
 
-`/goal` 總是以 **已認證使用者** 這個 actor 行動——絕不以外掛或生物
-的身份——並從受信的命令上下文解析出 `TerrariumService` 和聚焦的生物。它
-從不從命令文字接受一個 actor 字串，也不存自己的任何狀態：每次 `show` /
-`list` 都讀取即時 Drive 狀態。`/goal set` 不帶顯式 id 時作用於該生物最近
-一個活躍的 Drive；給一個 id 來消歧。
+`/goal` 是用你的身分做事，不是外掛或生物的身分。它自己不存任何東西，每次 `show` 和 `list` 看到的都是現在的狀態。不寫 id 時，指的是這隻生物最近的那一個；要指定別的就寫 id。`/goal set` 一定會建立新的。
 
-`/goal set` 預設 `autonomy=manual`：生物現在推進一個回合，之後由
-`/goal resume` 喚醒下一個回合。傳 `autonomy=continue_when_ready` 得到一個
-自行持續的 Drive。`/goal list` 列出聚焦生物所在圖裡的所有存活 Drive 並標出
-各自的受派者，所以派給其他生物的 Drive 也看得見。`/goal resume` 讓一個
-paused / waiting / blocked 的 Drive 繼續並給它一個回合；對一個活躍的 manual
-Drive 它就只是喚醒。加上 id，它也能把一個已取消的 Drive 連同原有的一切重新
-開始。在仍有其他存活 Drive 時設定新 Drive 會把那些 Drive 報告
-出來；每隻生物的活躍 Drive 上限由執行期強制執行，到達上限時命令會提示你
-先暫停或取消一個。
+`/goal set` 預設是 `autonomy=manual`：生物現在做一輪，之後每次 `/goal resume` 再做一輪。寫 `autonomy=continue_when_ready` 時，它會自己一直做下去。`/goal list` 列出同一張圖裡所有還沒結束的驅力，也寫出交給了誰，所以交給其他生物的也看得到。`/goal resume` 讓暫停、等待或受阻的驅力繼續，並馬上做一輪；加上 id，也能重新開始已取消的，原來的內容都還在。已經有其他驅力時，建立新的會順便告訴你。每隻生物能同時進行的數量有上限，到了時會請你先暫停或取消一個。
 
-暫停、卡住或取消的 Drive，不論是誰停下的，都可以由你、受派的生物、團隊裡在它
-上面的生物，以及特權生物讓它繼續。Drive 那一列會寫出是誰、在什麼時候做的，歷史
-保留每一次變更，你也隨時可以再暫停它。若是生物讓你停下的 Drive 繼續，它的聊天裡
-會有一張卡片告訴你，系統也會請它說明原因。
+暫停、受阻或取消的驅力，不論是誰停下的，你、負責它的生物、團隊裡在它上面的生物，以及特權生物都能讓它繼續。那一列會寫出是誰、什麼時候做的，每次變更都留在歷史裡，你也隨時可以再暫停。如果生物讓你停下的驅力繼續，聊天裡會有一張卡片告訴你，KT 也會請它說明原因。
 
-命令只是 UI。它呼叫 Python、HTTP、web 面板和通用 Drive 工具所呼叫的同一批
-`TerrariumService` 方法，所以一個透過 `/goal` 建立的 Drive 和用任何其他
-方式建立的都完全相同。
+用 `/goal`、Python、HTTP、網頁或工具建立的驅力都一樣，沒有差別。
 
 ## GoalSpec
 
-`goal` 是一個 Drive kind，不是對 Drive 的重新定義。它的 `spec` 是：
+`goal` 是驅力的一個種類。它的 `spec` 是：
 
 ```python
 {
@@ -139,130 +117,99 @@ Drive 它就只是喚醒。加上 id，它也能把一個已取消的 Drive 連�
 }
 ```
 
-只有 `objective` 是必填的；其他一切都保守地取預設（`manual` autonomy、
-`self_propose` 完成、無預算）。Drive 核心從不解析目標或判斷標準——那是
-生物的活。生物每回合收到的投影告訴它這是一份*持續的承諾，而不是讓它
-發明一個新目標*，要帶證據報告實質進度，並帶證據*提議*完成而不是斷言它。
+只有 `objective` 必填，其他不寫就用預設：`manual`、`self_propose`、沒有額度限制。KT 不會去理解目標或判斷標準，那是生物的事。每一輪都會提醒生物：這是同一件要持續做的事，不要自己另訂目標；進度要有根據，做完時要拿出證據。
 
-### autonomy 驅動續跑（並沒有 GoalRunner）
+<a id="autonomy-驅動續跑並沒有-goalrunner"></a>
 
-- `manual` —— Drive 每次喚醒被推進一次然後等待；一個被授權的 actor 必須
-  再次喚醒它（`/goal resume`、介面上的「繼續」，或某個依賴變就緒）。
-- `continue_when_ready` —— 每次回合落定後註冊項的就緒重新武裝，於是通用
-  Drive 分發器發出下一個普通 Drive 事件。續跑是分發器對就緒的反應，
-  **而不是** 一個特殊的代理迴圈。
+### 誰決定要不要做下一輪
 
-Drive 變成 `waiting` 時就停下來。定期掃描只在設了 `not_before` 或 `dependency_ids` 而且條件
-滿足時喚醒它；沒有這些條件時它會一直等。等的結果到了，受派者可以用目前的 revision 呼叫
-`drive_transition(status="active")`，之後的投遞照既有的 autonomy 與預算規則。已經用掉第一次
-機會的 manual Drive，還需要 `/goal resume` 這類喚醒才會有下一次投遞。
+- `manual`：每叫一次做一輪，然後等著。要用 `/goal resume` 或介面上的**繼續**再叫它，或等它依賴的事完成。
+- `continue_when_ready`：一輪結束後，KT 會自己再交給它下一輪。
 
-`continue_when_ready` 本身不會越過 `waiting`。
-[`registrations.goal.unconditional_wake`](../reference/configuration.md#drive-設定-drive-settingsyaml)
-可以讓 Drive 不需要條件也自動醒來。
+驅力變成等待（`waiting`）時就停下來。只有設定了 `not_before` 或 `dependency_ids`，而且時間到了或依賴的事完成了，KT 才會叫醒它；沒有設定的話就一直等。等的東西到了時，負責的生物可以自己用 `drive_transition(status="active")` 讓它繼續。`manual` 的驅力如果已經做過那一輪，還要再用 `/goal resume` 叫一次。
 
-## 所有權
+`continue_when_ready` 不會跳過等待。要讓驅力沒有這些條件也自己醒來，用 [`registrations.goal.unconditional_wake`](../reference/configuration.md#drive-設定-drive-settingsyaml)。
 
-誰擁有一個 Drive（以及誰可以完全管理它）取決於建立路徑。所有權不是指派：
-受指派者推進工作，也能讓停下的 Drive 繼續；owner 控制記錄。
+<a id="所有權"></a>
 
-| 建立路徑 | 預設 owner | 預設受指派者 | 誰可以完全管理它 |
+## 驅力是誰的
+
+看是誰建立的。擁有者可以修改和取消驅力；負責做的生物可以回報進度，也能讓停下的驅力繼續。
+
+| 怎麼建立 | 擁有者 | 負責的生物 | 誰能完全管理 |
 |---|---|---|---|
-| 人類 `/goal set ...` | 已認證使用者 | 聚焦的生物 | 使用者 / 管理員；受指派者可報告 + 提議 |
-| Web / TUI Drive 表單 | 已認證使用者 | 所選生物 | 使用者 / 管理員；受指派者可報告 + 提議 |
-| 生物呼叫 `drive_create(kind="goal")` | 那隻生物 | 那隻生物 | 那隻生物 / 管理員 |
-| 特權 `group_drive` 建立 | 圖或所選 actor | 所選圖成員 | 特權圖權限 / 管理員 |
-| 應用 Python / API | 提供的 service / user actor | 顯式 | owner / 能力策略 |
+| 你輸入 `/goal set ...` | 你 | 現在聊天的生物 | 你和管理員；負責的生物可以回報，也可以提出完成 |
+| 網頁或 ktui 的表單 | 你 | 你選的生物 | 你和管理員；負責的生物可以回報，也可以提出完成 |
+| 生物呼叫 `drive_create(kind="goal")` | 那隻生物 | 那隻生物 | 那隻生物和管理員 |
+| 特權生物用 `group_drive` 建立 | 圖，或指定的對象 | 圖裡選定的生物 | 圖裡的特權生物和管理員 |
+| 你的程式用 Python 或 API 建立 | 呼叫時給的身分 | 呼叫時指定 | 擁有者，或依權限規則 |
 
-因為一個使用者擁有的 Drive 被指派給*另一個* actor（那隻生物），
-`/goal set` 和 `/goal assign` 是圖權限操作。本地 operator 主控台為這兩個
-動詞提供一次顯式的、經稽核的 operator 提升；其他每個動詞（`show` /
-`list` / `pause` / `resume` / `cancel` / `complete`）都以普通使用者 owner
-身份執行，不需要提升。
+把你的驅力交給一隻生物，等於替整張圖做決定，所以 `/goal set` 和 `/goal assign` 需要操作這個 KT 的人的權限，而且會留下紀錄。其他指令只要驅力是你的就能用。
 
-## 完成是權威的，依策略而定
+<a id="完成是權威的依策略而定"></a>
 
-`/goal complete`（以及任何完成）走一個 **提議**，而 `goal` 註冊項的
-`completion_policy` 決定什麼使它定案：
+## 怎樣才算完成
 
-- **`self_propose`** —— 一個被授權的提議被直接接受。生物判斷目標達成
-  時可以完成它自己的 Drive。
-- **`user_confirm`** —— 由你決定。生物提議完成後，Drive 就等著：不再有新的
-  回合，網頁上會出現這個提議，可以**接受**或**退回**。退回後 Drive 會停在
-  blocked，直到有人讓它繼續。`/goal complete` 也能完成它。
-- **`verifier`** —— 提議必須攜帶非空證據；一個無證據的完成被拒絕。
+完成都要先**提出**，`/goal complete` 也一樣。能不能定案，看 `completion_policy`：
 
-生態瓶從不判斷目標是否真的達成。它只套用一個被授權、滿足策略的提議
-所贏得的轉換。
+- **`self_propose`**：提出就算完成。生物覺得目標達成時，可以自己結束。
+- **`user_confirm`**：只有你說完成才算。生物提出完成後就停下來等你，網頁上會出現這個提議，按**接受**或**退回**；也可以輸入 `/goal complete`。退回後驅力會變成受阻，要有人讓它繼續。想自己把關就用這個。
+- **`verifier`**：提出時一定要附證據，沒有就不接受。
 
-## 沒有進展的 Drive 會越等越久
+KT 不會判斷目標是不是真的達成，只檢查提出的人能不能提、有沒有照規則。暫停中的驅力也可以直接完成，不必先繼續。
 
-用 `continue_when_ready` 時，一個回合結束，下一個就開始。一個回合除了 Drive 工具
-沒有用任何工具，而且說的話少於 1000 個字元，就算沒有進展。連續兩個這樣的回合之後，
-Drive 會等一分鐘才有下一個，然後是兩分鐘、四分鐘，最多一小時。網頁會顯示何時繼續。
-生物有了別的回合（例如你的訊息或計時器），或你更改、喚醒這個 Drive 時，它會立刻繼續；
-只要有一個回合做了事，等待就結束。
+## 沒有進展時會越等越久
 
-## 預算會暫停，絕不完成
+用 `continue_when_ready` 時，一輪結束，下一輪就開始。除了驅力的工具什麼工具都沒用，說的話又少於 1000 個字，這一輪就算沒有進展。連續兩輪這樣之後，KT 會等一分鐘才開始下一輪，再來是兩分鐘、四分鐘，最多一小時。網頁上看得到什麼時候繼續。
 
-一個 Drive 的 `budgets` 限定 `continue_when_ready` autonomy 在必須停下
-報到之前跑多遠。回合、工具呼叫與秒數只算 Drive 自己開始的回合。當一個預算耗盡時：
+你傳了訊息、計時器到了，或你改了、叫醒了這個驅力，它就馬上繼續。只要有一輪做了事，就不用再等。
 
-- 就緒停止重新武裝，帶一個可觀察的原因，如 `turn budget exhausted (3/3)`；
-- 生物被引導去 **提議一次 pause 或 block**；
-- Drive **絕不** 因為某個預算跑光而被標為 `completed`。
+<a id="預算會暫停絕不完成"></a>
 
-預算耗盡是「停下來問」，不是成功。這是貫穿整個 Drive 執行期的硬規則。
+## 額度用完是暫停，不是完成
 
-## 中斷會暫停 Drive
+`budgets` 限制 `continue_when_ready` 在停下來問你之前能做多少。只算驅力自己開始的那幾輪，以及其中的工具呼叫和秒數。用完時：
 
-停就是停。當使用者中斷一個由 Drive 投遞啟動的回合時，執行期以
-`user_interrupted` 為原因確認該投遞，並把 Drive 移到 `paused`，狀態原因
-相同。因此一個 `continue_when_ready` Drive **不會** 在下一次就緒掃描時
-重新武裝，而排在被中斷回合後面、尚未執行的投遞也以同樣方式落定而不是
-重試。
+- 不再有下一輪，並寫明原因，例如 `turn budget exhausted (3/3)`；
+- KT 會請生物**提出暫停或受阻**；
+- 驅力**絕不會**因為額度用完就算完成。
 
-這個暫停持續到你回來為止。你傳給該生物的下一則訊息（或一次編輯、重新
-生成）會復原 Drive，並在該回合之後重新投遞，所以停掉一次回覆不會讓 Drive
-悄悄終止。想讓它保持停止，請自己用 `/goal pause` 暫停：你的下一則訊息
-不會結束顯式暫停。`/goal resume`（或通用 Drive 介面上的喚醒）同樣可以復原它。
-每個介面都會在對話記錄裡標出由 Drive 觸發的回合的開始，帶上
-Drive id 和投遞原因，所以一個並非由使用者輸入開始的回合從不會悄無聲息。
+額度用完的意思是「停下來問你」，不是做成了。
 
-## 復原是誠實的
+<a id="中斷會暫停-drive"></a>
 
-一個 Drive 是持久的，所以一隻生物可能在追求途中被打斷（一次停止、一次
-崩潰）。重啟後，在通過 [還原屏障](../concepts/multi-agent/drive.md)
-之後，仍然活躍的 Drive 會作為一個復原事件回來，其指導是明確的：
+## 按停止會暫停驅力
 
-> 先前的一次嘗試可能已經執行了副作用。在重複任何副作用之前檢視當前的
-> 世界。
+生物正在做驅力的一輪時，你按了停止，驅力就會暫停，原因記為 `user_interrupted`。它**不會**過一會兒又自己開始，已經排隊的下一輪也一起取消。
 
-框架從不告訴生物盲目重放，也從不軟化這個警告。如果一個 Drive 步驟有絕不能
-重複施加的外部效果，做它的工具應當用它自己的冪等鍵——投遞上下文為此暴露了
-`delivery_id`。投遞是
-[至少一次，不是恰好一次](../concepts/multi-agent/drive.md)。
+你下一次傳訊息給那隻生物（或編輯、重新產生）時，驅力會在那一輪之後繼續，所以停掉一次回答，不會讓它從此沒了下文。想讓它一直停著，請用 `/goal pause`；這樣暫停的，要你自己用 `/goal resume` 才會繼續。每次因為驅力而開始的一輪，聊天裡都會標出來，寫明是哪個驅力、為什麼。
 
-## 沒有 GoalPlugin 時
+<a id="復原是誠實的"></a>
 
-因為 `/goal` 只是一個便利，一個已啟用 `goal` 註冊項但沒啟用外掛的使用者
-仍然可以：
+## 做到一半被打斷
 
-- 透過 Python / API / CLI / web 建立一個 `goal`（或 `generic`）Drive；
+驅力存在工作階段裡，做到一半可能會遇到停止或當機。重新啟動後，KT [確認狀態](../concepts/multi-agent/drive.md)之後，還在進行的驅力會繼續，並告訴生物：
+
+> 先前那一次可能已經做了一部分。再做一次之前，先看看現在是什麼情況。
+
+KT 不會叫生物直接重做一次。如果某個步驟絕對不能做兩次（例如付款），那個工具要自己記得做過沒有，可以用每次附上的 `delivery_id` 來分辨。同一輪[至少會送到一次，但可能不只一次](../concepts/multi-agent/drive.md)。
+
+<a id="沒有-goalplugin-時"></a>
+
+## 關掉外掛之後
+
+沒有 `/goal` 指令，但 `goal` 註冊項還開著時，仍然可以：
+
+- 用 Python、API、命令列或網頁建立 `goal`（或 `generic`）驅力；
 - 讓生物自己呼叫 `drive_create(kind="goal")`；
-- 讓生物透過通用 `drive_*` 工具管理它自己擁有的 Drive；
-- 透過通用 Drive 介面檢視和管理被授權的 Drive。
+- 讓生物用 `drive_*` 工具管理自己的驅力；
+- 在**驅力**頁檢視和管理。
 
-`/goal` 是疊在上面的選用語法和 UX——不是能力邊界。
+`/goal` 只是比較方便的寫法。
 
 ## 延伸閱讀
 
-- [Drive 概念](../concepts/multi-agent/drive.md)：`/goal` 組合於其上的
-  執行期。
-- [Programmatic Drive](programmatic-drive.md)：`/goal` 在底層呼叫的通用
-  工具和 service API。
-- 內建實作：`kohakuterrarium.terrarium.drive.goal` 裡的
-  `GoalDriveRegistration` 與 GoalSpec 輔助函式；
-  `kohakuterrarium.builtins.plugins.goal` 裡的 `GoalPlugin` 與 `/goal` 命令。
-- [設定參考](../reference/configuration.md)：在 `drive-settings.yaml` 裡
-  啟用註冊項。
+- [驅力的概念](../concepts/multi-agent/drive.md)：驅力怎麼運作。
+- [從 Python 使用驅力](programmatic-drive.md)：工具和 API。
+- 原始碼：`kohakuterrarium.terrarium.drive.goal` 裡的 `GoalDriveRegistration`，和 `kohakuterrarium.builtins.plugins.goal` 裡的 `GoalPlugin`。
+- [設定檔參考](../reference/configuration.md)：在 `drive-settings.yaml` 裡打開或關掉註冊項。

@@ -90,7 +90,7 @@ async def test_a_pasted_server_with_bad_manners_is_used_by_a_running_creature(tm
         assert "did thing_77" in said, "a server that ended starts again"
         assert work.name in said
         assert len(said) < len(odd_mcp_server.LONG)
-        [kept] = re.findall(r"Full output saved to ([^;]+);", said)
+        [kept] = re.findall(r"All of it is in ([^:]+(?::/[^:]+)?): ", said)
         assert Path(kept).read_text("utf-8") == odd_mcp_server.LONG
 
         await wait_until(

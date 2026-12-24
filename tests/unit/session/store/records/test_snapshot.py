@@ -2,6 +2,8 @@ import sqlite3
 from contextlib import closing
 from pathlib import Path
 
+import pytest
+
 from kohakuterrarium.session.store.fork import perform_fork
 from kohakuterrarium.session.store.records.snapshot import (
     clear_checkpoints,
@@ -162,24 +164,66 @@ def test_every_row_a_checkpoint_writes_is_known_as_one(tmp_path: Path) -> None:
         store.close()
 
 
-def test_a_fork_records_that_its_checkpoints_are_gone(tmp_path: Path) -> None:
+# Two turns: ids 1 to 3 and 4 to 6, and the end of the second at 7.
+_TURNS = [
+    (1, "user_message"),
+    (1, "assistant_message"),
+    (1, "token_usage"),
+    (2, "user_message"),
+    (2, "assistant_message"),
+    (2, "background_result"),
+    (2, "token_usage"),
+]
+
+
+@pytest.mark.parametrize(
+    ("at", "kinds", "kept"),
+    [
+        pytest.param(7, {}, ["u1", "a1", "u2", "a2"], id="at the end"),
+        pytest.param(6, {}, ["u1", "a1", "u2", "a2"], id="only counts come later"),
+        pytest.param(5, {}, ["u1", "a1"], id="within the second turn"),
+        pytest.param(3, {}, ["u1", "a1"], id="after the first turn"),
+        pytest.param(1, {}, None, id="within the first turn"),
+        pytest.param(5, {5: "compact_complete"}, None, id="before a compaction"),
+        pytest.param(5, {5: "context_cleared"}, None, id="before a clear"),
+    ],
+)
+def test_a_fork_takes_along_what_was_saved_up_to_it(
+    tmp_path: Path, at: int, kinds: dict[int, str], kept: list[str] | None
+) -> None:
     source = SessionStore(tmp_path / "s.kohakutr")
     child_path = tmp_path / "child.kohakutr"
+    rows = [(1, "user"), (1, "assistant"), (2, "user"), (2, "assistant")]
+    messages = [
+        {
+            "role": role,
+            "content": f"{role[0]}{turn}",
+            "metadata": {"turn_index": turn, "branch_id": 1} if role == "user" else {},
+        }
+        for turn, role in rows
+    ]
     try:
-        source.init_meta("s", "agent", "", "", ["alice", "bob"])
-        _save_checkpoint(source, "alice")
-        source.append_event("bob", "user_message", {"content": "b1"})
-        source.flush()
-        perform_fork(source, str(child_path), at_event_id=2).close()
-        assert holds_checkpoints(source, "alice")
+        source.init_meta("s", "agent", "", "", ["alice"])
+        for place, (turn, kind) in enumerate(_TURNS):
+            source.append_event(
+                "alice", kinds.get(place, kind), {}, turn_index=turn, branch_id=1
+            )
+        source.save_branch_snapshot(
+            "alice",
+            messages,
+            branch={"turn_index": 2, "branch_id": 1, "parent_branch_path": [(1, 1)]},
+            watermark=7,
+        )
+        perform_fork(source, str(child_path), at_event_id=at).close()
+        assert len(load_records(source, "alice")) == 1
     finally:
         source.close()
     child = SessionStore(child_path)
     try:
         assert records_checkpoints(child, "alice")
-        assert not holds_checkpoints(child, "alice")
-        assert not records_checkpoints(child, "bob")
-        assert child.state.get("alice:snapshot_event_id") is None
-        assert child.state.get("alice:snapshot_branch") is None
+        found = load_records(child, "alice")
+        said = [[m["content"] for m in one["messages"]] for one in found]
+        assert said == ([kept] if kept else [])
+        assert all(record["watermark"] <= at for record in found)
     finally:
         child.close()

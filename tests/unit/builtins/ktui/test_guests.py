@@ -106,11 +106,13 @@ async def _until(check):
     raise AssertionError("never happened")
 
 
-async def test_a_session_without_a_server_says_what_is_needed():
+async def test_a_session_that_is_not_saved_is_not_offered_to_the_server():
     shell = _Shell("close", engine=SimpleNamespace())
+    shell.focused = SimpleNamespace(agent=None)
     await shell.guests.open()
     (card,) = shell.asked
     assert "kt ui --daemon" in card.body
+    assert [action["id"] for action in card.actions] == ["close"]
 
 
 async def test_the_list_has_both_kinds_and_who_was_invited():
@@ -200,8 +202,10 @@ async def test_what_the_server_refuses_is_said():
     assert shell.asked == []
 
 
-def test_when_it_was_seen():
-    now = time.time()
-    assert mod.presence({"last_seen": now, "waiting": True}) == "waits for messages"
-    assert mod.presence({"last_seen": now, "waiting": False}) == "seen just now"
-    assert mod.presence({"last_seen": now - 190, "waiting": False}) == "seen 3m ago"
+def test_since_when_it_does_not_listen():
+    since = time.mktime((2026, 1, 5, 9, 7, 0, 0, 0, -1))
+    deaf = {"last_seen": 0, "waiting": False, "deaf_since": since}
+    assert mod.presence({**deaf, "waiting": True}) == "waits for messages"
+    assert mod.presence(deaf) == "not listening since 2026-01-05 09:07"
+    assert mod.presence({**deaf, "works": True}) == "busy since 2026-01-05 09:07"
+    assert mod.presence({**deaf, "deaf_since": time.time()}).count("-") == 0

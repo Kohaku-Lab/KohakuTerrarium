@@ -4,16 +4,13 @@ These tools let agents interact with external MCP servers without
 injecting MCP tools directly into the agent's tool list.
 """
 
-import asyncio
 import json
 from dataclasses import replace
 from typing import Any
 
 from kohakuterrarium.builtins.tool_catalog import register_builtin
-from kohakuterrarium.core.agent.mcp import inject_mcp_tools_into_prompt
 from kohakuterrarium.core.mcp_registry import load_global_mcp_servers
 from kohakuterrarium.errors import MCPError, MCPToolError
-from kohakuterrarium.mcp.answers import kept_file
 from kohakuterrarium.mcp.client import (
     MCPClientManager,
     MCPServerConfig,
@@ -40,9 +37,6 @@ pydantic = deferred_module("pydantic")
 
 logger = get_logger(__name__)
 
-# Bytes of text that the model gets of one answer; a longer one is kept in a file.
-ANSWER_BYTES = 64 * 1024
-
 _DISCOVERY_HINT = (
     "Use mcp_list(server=<name>) for tools, mcp_list(query=<words>) to search, "
     "or mcp_list(server=<name>, tool=<tool>) to inspect one."
@@ -67,16 +61,10 @@ def _refresh_mcp_prompt(context: Any) -> None:
     if agent is None:
         return
     refresh = getattr(agent, "_inject_mcp_tools_into_prompt", None)
-    if callable(refresh):
-        try:
-            refresh()
-        except Exception as e:
-            logger.warning("Failed to refresh MCP prompt", error=str(e))
-        return
-    if not callable(getattr(agent, "set_system_prompt_section", None)):
+    if not callable(refresh):
         return
     try:
-        inject_mcp_tools_into_prompt(agent)
+        refresh()
     except Exception as e:
         logger.warning("Failed to refresh MCP prompt", error=str(e))
 
@@ -129,21 +117,6 @@ def _not_ready(server: dict[str, Any]) -> str:
     said = "Still starting; its tools come as soon as it answers."
     wrote = str(server.get("wrote") or "").splitlines()
     return f"{said} It wrote last: {one_line(wrote[-1])}" if wrote else said
-
-
-async def _answered(answer: Any, limit: int) -> ToolResult:
-    """The result with an answer of a server; text over ``limit`` is kept whole in a file."""
-    parts = (
-        [answer]
-        if isinstance(answer, str)
-        else [one.text for one in answer if one.type == "text"]
-    )
-    whole = "\n".join(parts).encode("utf-8")
-    metadata = {}
-    if limit and len(whole) > limit:
-        path = await asyncio.to_thread(kept_file, whole, "text/plain")
-        metadata["raw_output_path"] = str(path)
-    return ToolResult(output=answer, exit_code=0, metadata=metadata)
 
 
 def _resource_error(action: str, exc: Exception, **fields: Any) -> ToolResult:
@@ -407,7 +380,6 @@ class MCPCallTool(BaseTool):
     """Call a tool on a connected MCP server."""
 
     needs_context = True
-    printed_limit = ANSWER_BYTES
 
     @property
     def tool_name(self) -> str:
@@ -475,7 +447,7 @@ class MCPCallTool(BaseTool):
 
         try:
             result = await mgr.call_tool(server, tool, tool_args)
-            return await _answered(result, self.output_limit)
+            return ToolResult(output=result, exit_code=0)
         except (ValueError, MCPToolError) as e:
             return ToolResult(error=str(e))
         except Exception as e:
@@ -568,7 +540,6 @@ class MCPReadResourceTool(BaseTool):
 
     changes_nothing = True
     needs_context = True
-    printed_limit = ANSWER_BYTES
 
     @property
     def tool_name(self) -> str:
@@ -624,7 +595,7 @@ class MCPReadResourceTool(BaseTool):
             content = await mgr.read_resource(server, uri)
         except Exception as e:
             return _resource_error("read", e, server=server, uri=uri)
-        return await _answered(content, self.output_limit)
+        return ToolResult(output=content, exit_code=0)
 
 
 @register_builtin("mcp_connect")

@@ -8,6 +8,7 @@ from kohakuterrarium.builtins.tools.ask.outside import ask_from_outside
 from kohakuterrarium.builtins.tools.ask.shown import Shelf
 from kohakuterrarium.core.turn import ReplyCapture
 from kohakuterrarium.errors import InvalidRequestError, KTError, NotFoundError
+from kohakuterrarium.external.hearing import WAIT_AT_MOST, Hearing
 from kohakuterrarium.studio._runtime import as_engine
 from kohakuterrarium.studio.manage import letters
 from kohakuterrarium.studio.manage.caller import Caller, Outcome, Reach
@@ -25,7 +26,6 @@ from kohakuterrarium.studio.symbionts.messages import as_message, is_own
 from kohakuterrarium.studio.symbionts.questions import SymbiontDesk
 from kohakuterrarium.studio.symbionts.record import Symbiont, SymbiontFolder
 from kohakuterrarium.studio.symbionts.tools import tools
-from kohakuterrarium.terrarium.guest.requests import WAIT_AT_MOST
 from kohakuterrarium.terrarium.guest.seat import LEAVES_AFTER as AWAY_AFTER
 from kohakuterrarium.terrarium.guest.talk import NO_TEXT, answer_text
 from kohakuterrarium.utils.clock import Clock
@@ -38,7 +38,7 @@ AGAIN_AFTER_ERROR_S = 60
 #: Contact is written to disk this often at most.
 _SAVE_EVERY_S = 60
 #: The news after which a creature gives no answer any more.
-_ENDS = frozenset({"ended", "failed", "interrupted", "stopped", "gone"})
+_ENDS = frozenset({"ended", "failed", "interrupted", "cut_off", "stopped", "gone"})
 
 
 class _Asked(NamedTuple):
@@ -74,7 +74,7 @@ class LivingSymbiont:
         self._changed = asyncio.Event()
         self._arrived = asyncio.Event()
         self._gone = False
-        self._waiting = 0
+        self.hearing = Hearing(clock.now, symbiont.state.last_seen)
         self._saved_at = 0.0
         self._loop_task: asyncio.Task | None = None
         self._answers: set[asyncio.Task] = set()
@@ -132,7 +132,7 @@ class LivingSymbiont:
     @property
     def is_waiting(self) -> bool:
         """Whether a message reaches it at once."""
-        return self._waiting > 0
+        return self.hearing.now
 
     @property
     def is_here(self) -> bool:
@@ -233,28 +233,41 @@ class LivingSymbiont:
         timeout = min(float(body.get("timeout") or 0.0), WAIT_AT_MOST)
         loop = asyncio.get_running_loop()
         deadline = loop.time() + timeout
-        self._waiting += 1
-        try:
+        name, stays = str(body.get("name") or ""), bool(body.get("stays"))
+        with self.hearing.listening(name, stays=stays) as this:
             while True:
                 arrived = self._arrived
                 if self._gone:
                     raise SymbiontGoneError
+                if this.gone:
+                    return {"messages": [], "cursor": cursor}
                 found = [e for e in self.folder.timeline.after(seq) if not is_own(e)]
                 if any(e.get("wake") for e in found) or timeout <= 0:
-                    return {
-                        "messages": [as_message(e, self.name) for e in found],
-                        "cursor": self.cursor(),
-                    }
+                    this.news, after = bool(found), self.cursor()
+                    if (
+                        not body.get("peek")
+                        and after["seq"] > self.symbiont.state.heard
+                    ):
+                        self.symbiont.state.heard = after["seq"]
+                        self.save()
+                    messages = [as_message(e, self.name) for e in found]
+                    return {"messages": messages, "cursor": after}
                 left = deadline - loop.time()
                 if left <= 0:
+                    this.full = timeout >= WAIT_AT_MOST
                     # What wakes nobody stays unread for the next request.
                     return {"messages": [], "cursor": cursor}
                 try:
                     await asyncio.wait_for(arrived.wait(), left)
                 except asyncio.TimeoutError:
                     continue
-        finally:
-            self._waiting -= 1
+
+    async def _hang_up(self, body: dict[str, Any]) -> dict[str, Any]:
+        """End the ``wait`` with this ``name``, whose client is gone."""
+        self.hearing.hung_up(str(body["name"]))
+        self._arrived.set()
+        self._arrived = asyncio.Event()
+        return {}
 
     async def _read(self, body: dict[str, Any]) -> dict[str, Any]:
         """Its own timeline, or with ``at`` what was said in a session."""
@@ -476,6 +489,7 @@ _VERBS: dict[str, _Handler] = {
     "send": LivingSymbiont._send,
     "ask_user": LivingSymbiont._ask_user,
     "wait": LivingSymbiont._wait,
+    "hang_up": LivingSymbiont._hang_up,
     "read": LivingSymbiont._read,
     "listen": LivingSymbiont._listen,
     "decide": LivingSymbiont._decide,

@@ -1,9 +1,11 @@
 """What becomes of the session file of ``kt run`` when the run ends."""
 
+import time
 from copy import deepcopy
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, TextIO
 
+from kohakuterrarium.cli.kept_aside import tell_unsaved
 from kohakuterrarium.cli.session_file import session_dir, shown_title
 from kohakuterrarium.core.events import EventType
 from kohakuterrarium.terrarium.engine.cli.ktui_support import resume_note
@@ -43,12 +45,15 @@ class RunEnd:
         self._notes = notes
         self._path: Path | None = None
         self._title = ""
+        self._since = time.time()
         self._graph: Any = None
 
     async def __aenter__(self) -> "RunEnd":
         return self
 
     async def __aexit__(self, *_exc: object) -> None:
+        if tell_unsaved(self._since, self._notes):
+            return
         if self._path is not None and not remove_unused(self._path):
             self._announce()
 
@@ -71,7 +76,8 @@ class RunEnd:
         try:
             unused = removable and await self._looks_unused(engine, graph_id, store)
         finally:
-            if not unused:
+            # What waits for the file may still be saved until the store closes.
+            if not unused and store.unsaved_since is None:
                 self._announce()
                 self._path = None
 

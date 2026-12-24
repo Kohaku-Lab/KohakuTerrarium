@@ -28,8 +28,8 @@ config under `tools:` by bare name.
 **`bash`**: Run a shell command. Uses `bash` by default on every platform
 (Git Bash on Windows). Pass `type="..."` to select another supported shell:
 `bash`, `zsh`, `sh`, `fish`, `pwsh`, or `powershell`. Captures stdout and
-stderr; of more than 32 KB come the beginning, the end and the file that holds
-everything (`max_output` sets another size). Direct execution.
+stderr; of more than 32 KB (about 8,000 tokens) come the beginning, the end and the
+file that holds everything (`max_output` sets another size). Direct execution.
 
 - Args: `command` (required), `type` (shell, default `bash`),
   `timeout` (seconds).
@@ -218,9 +218,10 @@ Codex-backed creatures unless opted out with `disable_provider_tools:
 ordinary tool: the result carries the image and the session store persists
 the generated file into the session artifacts dir.
 
-- Args: `prompt`; `transparent_background`; for edits either
-  `referenced_image_paths` (up to 5 local files) or
-  `num_last_images_to_include` (1-5 recent conversation images); `gif`
+- Args: `prompt`; `title`, which also names the file; `pearl`, the image to
+  change, whose next version the result is; `transparent_background`; images to
+  work from (5 in all) as `referenced_image_paths` (local files or ids of images)
+  and `num_last_images_to_include` (recent conversation images); `gif`
   (`frame_count`, `frame_duration_ms`) when the tool option `gif: true` is set.
 - Size, quality and the still-image format are chosen by the backend.
 - A Codex backend with its own `base_url` / `api_key` (a private or enterprise
@@ -494,7 +495,7 @@ and if that is none of the six, the language of the region; else it is English.
 | `/fork [event_id] [--name name]` | | Copy the session into a new `.kohakutr` file. The current one does not change. |
 | `/btw <question>` | | Ask a side question with the context of the conversation. Neither question nor answer enters it. |
 | `/btw --continue\|--open\|--stop <job_id>` | | Go on with a side question (`--continue <job_id> <question>`), show it again, or stop it. |
-| `/memory [name]` | `/scratchpad`, `/pad` | Show or change the memory: `set <name> <text>`, `share <name>`, `keep <name>`, `delete <name>`, `clear`. |
+| `/memory [name]` | `/scratchpad`, `/pad` | Show or change the memory: `set <name> <text>`, `share <name>`, `keep <name>`, `delete <name>`, `clear`, `from <project>` (the notes of a project whose folder was renamed). |
 | `/plugin [list\|enable\|disable\|toggle] [name]` | `/plugins` | List plugins or switch them. |
 | `/module [list\|enable\|disable\|set\|edit\|reset] [name]` | `/modules`, `/mod` | Plugins and tools with their options: list, switch, change. |
 | `/tool_options [tool] [option=value]` | `/tool-options`, `/tooloptions` | Show or change the options of tools the provider runs, for this session. `--reset` clears them. |

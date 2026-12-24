@@ -7,6 +7,9 @@ import { inject, provide } from "vue"
 export const MESSAGE_ACTIONS_KEY = "ktMessageActions"
 // Where the chat around the messages provides droppedReference.
 export const DROPPED_REFERENCE = "ktDroppedReference"
+// Where the page around a chat provides {offered(), busy, from({turn, branch, agent})}: to go on
+// from an answer in a new session.
+export const CONTINUE_APART = "ktContinueApart"
 
 export function provideMessageActions(actions) {
   provide(MESSAGE_ACTIONS_KEY, actions)

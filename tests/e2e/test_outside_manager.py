@@ -9,13 +9,13 @@ Needs the built page, Playwright and a Chromium, as ``test_page.py``.
 """
 
 import re
-import subprocess
-import sys
+from functools import partial
 
 import pytest
 
 from tests.e2e._kt import Kt
-from tests.helpers.outside_agent import CLIENT, Machine
+from tests.helpers.outside_agent import Machine
+from tests.helpers.outside_agent import kt_link as kt_link_of
 from tests.helpers.waiting import wait_until_sync
 
 pytestmark = pytest.mark.timeout(240)
@@ -32,19 +32,7 @@ def test_an_outside_agent_changes_a_session_and_shows_how_to_delete(tmp_path, br
     kt = Kt(tmp_path / "home", ["Done."])
     agent, errors = Machine(tmp_path / "agent"), []
 
-    def kt_link(*words: str) -> str:
-        done = subprocess.run(
-            [sys.executable, CLIENT, *words],
-            cwd=agent.folder,
-            env=agent.env,
-            stdin=subprocess.DEVNULL,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-            encoding="utf-8",
-            timeout=60,
-        )
-        assert done.returncode == 0, done.stdout
-        return done.stdout
+    kt_link = partial(kt_link_of, agent)
 
     with kt.serve() as server:
         server.http.post("/api/setup/approvals", json={"choice": "free"})

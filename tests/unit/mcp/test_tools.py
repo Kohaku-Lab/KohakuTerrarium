@@ -14,6 +14,7 @@ import pytest
 from mcp.types import ReadResourceResult
 from pydantic import ValidationError
 
+from kohakuterrarium.core.agent.mcp import inject_mcp_tools_into_prompt
 from kohakuterrarium.errors import MCPConnectionError
 from kohakuterrarium.llm.tools.schemas import _BUILTIN_SCHEMAS
 from kohakuterrarium.mcp.client import FIRST_START_SECONDS
@@ -1129,6 +1130,9 @@ class _PromptAgent:
         self.config = types.SimpleNamespace(mcp_tool_listing=mode)
         self._managed_prompt_sections = {}
         self.calls = []
+
+    def _inject_mcp_tools_into_prompt(self):
+        inject_mcp_tools_into_prompt(self)
 
     def set_system_prompt_section(self, owner, content):
         self.calls.append((owner, content))

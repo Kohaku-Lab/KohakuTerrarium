@@ -1,7 +1,7 @@
 """A page on the canvas, written as models write pages, in the real page of KT.
 
 It shows a picture of the working folder, keeps what it stores, copies, leads to
-the web only through a question, says what it cannot load and loads it once the user
+the web in a tab of its own, says what it cannot load and loads it once the user
 allows it, wears the look of KT when it asks for it, and is still whole as a downloaded file without KT.
 """
 
@@ -109,6 +109,9 @@ def test_a_page_works_as_models_write_it(tmp_path, browser):
                 body="18 degrees", headers={"Access-Control-Allow-Origin": "*"}
             ),
         )
+        context.route(
+            "https://example.org/more", lambda route: route.fulfill(body="more")
+        )
         page = context.new_page()
         page.goto(f"{server.url}/?open=pearl/{at}")
         frame = page.frame_locator("[data-test=app-frame-iframe]")
@@ -158,10 +161,10 @@ def test_a_page_works_as_models_write_it(tmp_path, browser):
             lambda: page.evaluate("navigator.clipboard.readText()") == "the total",
             what="the copied text",
         )
-        frame.locator("a").click()
-        asked = page.locator(".el-message-box")
-        asked.get_by_text("https://example.org/more").wait_for(timeout=SHOWN)
-        page.keyboard.press("Escape")
+        with context.expect_page() as opened:
+            frame.locator("a").click()
+        opened.value.wait_for_url("https://example.org/more")
+        opened.value.close()
 
         def is_kept():
             newest = server.get(f"/api/pearls/{at}")["pearl"]["versions"][-1]

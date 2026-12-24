@@ -76,9 +76,16 @@ def client(lists):
     set_service(None)
 
 
+def _told(ws) -> dict:
+    """The next message that says something; a slow computer sends signs of life first."""
+    while (frame := ws.receive_json())["type"] == "alive":
+        continue
+    return frame
+
+
 def _watch(ws, *names):
     ws.send_json({"watch": list(names)})
-    return ws.receive_json()
+    return _told(ws)
 
 
 class TestWatching:
@@ -94,7 +101,7 @@ class TestWatching:
         with client.websocket_connect(URL) as ws:
             for text in ("not json", "[]", '{"watch": "fast"}'):
                 ws.send_text(text)
-                assert ws.receive_json() == {"type": "watching", "kinds": []}
+                assert _told(ws) == {"type": "watching", "kinds": []}
             assert _watch(ws, "fast")["kinds"] == ["fast"]
 
     def test_the_number_of_kinds_is_capped(self, client, lists, monkeypatch):
@@ -123,7 +130,7 @@ class TestChanges:
                 lists.values["fast"] += 1
                 time.sleep(0.002)
             # The list itself is not in it.
-            assert ws.receive_json() == {"type": "changed", "kinds": ["fast"]}
+            assert _told(ws) == {"type": "changed", "kinds": ["fast"]}
             assert ws.receive_json() == {"type": "alive"}
 
     def test_a_list_that_starts_failing_is_reported_once(
@@ -134,7 +141,7 @@ class TestChanges:
         with client.websocket_connect(URL) as ws:
             _watch(ws, "one:g1")
             lists.values["one:g1"] = HTTPException(404, "gone")
-            assert ws.receive_json() == {"type": "changed", "kinds": ["one:g1"]}
+            assert _told(ws) == {"type": "changed", "kinds": ["one:g1"]}
             assert ws.receive_json() == {"type": "alive"}
 
     def test_a_list_that_cannot_be_read_is_reported_until_it_can(self, client, lists):
@@ -142,7 +149,7 @@ class TestChanges:
             _watch(ws, "fast")
             lists.values["fast"] = RuntimeError("worker gone")
             for _ in range(3):
-                assert ws.receive_json() == {"type": "changed", "kinds": ["fast"]}
+                assert _told(ws) == {"type": "changed", "kinds": ["fast"]}
 
     def test_a_change_made_before_a_kind_is_added_again_is_not_lost(
         self, client, lists, monkeypatch
@@ -152,7 +159,7 @@ class TestChanges:
             _watch(ws, "fast")
             lists.values["fast"] = 1
             assert _watch(ws, "fast", "slow")["kinds"] == ["fast", "slow"]
-            assert ws.receive_json() == {"type": "changed", "kinds": ["fast"]}
+            assert _told(ws) == {"type": "changed", "kinds": ["fast"]}
 
     def test_a_reading_that_hangs_holds_up_no_other_kind(
         self, client, lists, monkeypatch
@@ -163,11 +170,11 @@ class TestChanges:
         with client.websocket_connect(URL) as ws:
             assert _watch(ws, "slow", "fast") == {"type": "watching", "kinds": ["fast"]}
             lists.values["fast"] = 1
-            assert ws.receive_json() == {"type": "changed", "kinds": ["fast"]}
+            assert _told(ws) == {"type": "changed", "kinds": ["fast"]}
             assert ws.receive_json() == {"type": "alive"}
             assert lists.reads.count("slow") == 1
             lists.held.clear()
-            assert ws.receive_json() == {"type": "watching", "kinds": ["slow", "fast"]}
+            assert _told(ws) == {"type": "watching", "kinds": ["slow", "fast"]}
 
 
 class TestNews:
@@ -191,7 +198,7 @@ class TestNews:
                 time.sleep(0.01)
             lists.held.clear()
             # Nobody looked at the other list, which has nothing to do with sessions.
-            assert ws.receive_json() == {"type": "changed", "kinds": ["slow"]}
+            assert _told(ws) == {"type": "changed", "kinds": ["slow"]}
             assert lists.reads.count("slow") < 5 and lists.reads.count("fast") == 1
         assert time.monotonic() - began < 15
         assert directory.on_change == directory.on_start == []
@@ -287,8 +294,8 @@ class TestRemoteAccess:
                 _watch(other, "remote_access")
                 client.portal.call(app.state.remote_access.close)
                 changed = {"type": "changed", "kinds": ["remote_access"]}
-                assert page.receive_json() == changed
-                assert other.receive_json() == changed
+                assert _told(page) == changed
+                assert _told(other) == changed
 
 
 @pytest.fixture
@@ -318,7 +325,7 @@ class TestAccounts:
                 session_id = made.json()["session_id"]
                 heard = set()
                 while heard != set(kinds):
-                    frame = hers.receive_json()
+                    frame = _told(hers)
                     assert frame["type"] == "changed", (frame, heard)
                     assert session_id not in str(frame)
                     heard |= set(frame["kinds"])

@@ -336,6 +336,20 @@ async def _handed_in_there(shop, word):
     assert "no test yet" not in shop.said_to(shop.far())
 
 
+async def _cut_off_there(shop, word):
+    """Who was at work when its machine ended is back and waits; that is told."""
+    await shop.gem("kt_send", to=word, text="take your time")
+    await wait_until(lambda: shop.far().turn_status()["state"] == "running")
+    await shop.cluster.stop_worker("w1")
+    shop.from_now()
+    await shop.cluster.start_worker("w1")
+    await shop.woken("helper was at work when KT ended on its machine")
+    shop.from_now()
+    await shop.gem("kt_send", to=word, text="go on now")
+    await shop.woken("Work finished: 42.")
+    assert "was at work" not in " ".join(shop.minds.read[shop._read :])
+
+
 async def _resumed_there(shop, word):
     """What ended with its machine, or was stopped, is brought back there by words."""
     service = shop.cluster.service
@@ -345,8 +359,9 @@ async def _resumed_there(shop, word):
     assert "The message waits" in said, said
     shop.from_now()
     await shop.cluster.start_worker("w1")
-    await shop.woken("ended with KT on its machine")
-    # It is on its way back already; words that arrive meanwhile wait for that.
+    # It comes back by itself, with the words that waited; nobody is told that it ended.
+    await shop.woken("Work finished: 42.")
+    assert "on its machine" not in " ".join(shop.minds.read[shop._read :])
     said = await shop.gem("kt_send", to=word, text="the second one")
     assert f"in {word}" in said, said
     shop.only_there(word)
@@ -362,6 +377,7 @@ async def _resumed_there(shop, word):
     assert "has it" in said, said
     shop.only_there(word)
     await shop.woken(word, "Work finished: 42.")
+    await _cut_off_there(shop, word)
 
     # A question outlives the end of its session; the answer brings that back.
     await shop.asks_before_tools(False)

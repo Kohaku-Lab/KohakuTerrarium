@@ -26,4 +26,4 @@ Reads one resource from a connected MCP server and returns its text or picture.
 ## Limits
 
 - Other binary contents are saved to a file, and the result says where.
-- Text over 64 KB is cut; the whole text is saved, and the result says where.
+- Text over 96 KB is cut; the whole text is saved, and the result says where.

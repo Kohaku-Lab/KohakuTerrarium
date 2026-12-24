@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.core.memory.kept.folder import KeptFolder
+from kohakuterrarium.core.memory.kept.former import FormerProject, former_projects
 from kohakuterrarium.core.memory.kept.place import Place, place_of
 from kohakuterrarium.core.memory.model import KEPT, USER, NoteChange, check_name
 from kohakuterrarium.core.memory.shared import Make, SharedNotes
@@ -50,6 +51,33 @@ class KeptNotes(SharedNotes):
     def get(self, name: str) -> NoteChange | None:
         return self._current.get(name)
 
+    def unread(self) -> list[str]:
+        """Files in the folder that could not be read as notes."""
+        return self._folder.unread() if self._folder is not None else []
+
+    async def former(self) -> list[FormerProject]:
+        """Projects whose folder is gone and whose notes may be meant for this one."""
+        if self._current or self.place is None or self._account_dir() is not None:
+            return []
+        working_dir = Path(self._agent.executor._working_dir)
+        return await asyncio.to_thread(former_projects, self.place, working_dir)
+
+    async def take_over(self, folder: str) -> bool:
+        """Go on with the notes of the former project at ``folder``.
+
+        KT remembers that the folder was moved here, also for its sessions.
+        """
+        one = next((o for o in await self.former() if o.folder == folder), None)
+        if one is None:
+            return False
+        await asyncio.to_thread(one.moved_to, Path(self._agent.executor._working_dir))
+        self._placed_for = None
+        await self.refresh()
+        return True
+
+    def _account_dir(self) -> Any:
+        return getattr(self._agent, "account_dir", None)
+
     async def refresh(self) -> None:
         """Read what changed in the folder; clients hear of what others changed."""
         async with self._lock:
@@ -71,7 +99,7 @@ class KeptNotes(SharedNotes):
     async def _place(self) -> KeptFolder:
         """The folder that belongs to the account and to where the creature works."""
         working_dir = Path(self._agent.executor._working_dir)
-        now = working_dir, getattr(self._agent, "account_dir", None)
+        now = working_dir, self._account_dir()
         if self._folder is None or now != self._placed_for:
             place = await asyncio.to_thread(place_of, self._agent, working_dir)
             if self.place is None or place.path != self.place.path:

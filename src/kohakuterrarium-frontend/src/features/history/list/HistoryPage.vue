@@ -12,6 +12,12 @@
             <el-option v-for="s in cluster.sites" :key="s.nodeId" :value="s.nodeId" :label="machineName(s.nodeId, t)" />
           </el-select>
         </label>
+        <button type="button" :class="GHOST" data-test="history-import" @click="importFile()">
+          <span class="i-carbon-document-import" /><span class="history-word">{{ t("history.openFile") }}</span>
+        </button>
+        <button type="button" :class="[GHOST, choosing ? '!border-iolite !text-iolite' : '']" :aria-pressed="choosing" data-test="history-choose" @click="choosing = !choosing">
+          <span class="i-carbon-checkbox-checked" /><span class="history-word">{{ t("history.choose") }}</span>
+        </button>
         <button type="button" :class="GHOST" :disabled="loading" :title="t('lab.history.refresh')" data-test="history-refresh" @click="fetchSessions(true)"><span class="i-carbon-renew" :class="loading ? 'animate-spin' : ''" /></button>
       </header>
 
@@ -21,17 +27,32 @@
           <input v-model="search" class="flex-1 min-w-0 bg-transparent border-none outline-none kt-text-body text-warm-800 dark:text-warm-100 placeholder:text-warm-500" :placeholder="t('history.search')" :title="t('sessions.searchPlaceholder')" data-test="history-search" data-control="history.search" @keydown.escape="search = ''" />
         </div>
         <div class="kt-v2-edge flex rounded-lg border overflow-hidden kt-text-body" role="radiogroup" :aria-label="t('sessions.sortBy')">
-          <button v-for="o in SORTS" :key="o.value" type="button" role="radio" :aria-checked="sort === o.value" class="h-8 px-3" :class="sort === o.value ? 'bg-iolite text-white' : 'text-warm-600 dark:text-warm-300 hover:bg-warm-200/60 dark:hover:bg-warm-800'" :data-test="`history-sort-${o.value}`" @click="sort = o.value">{{ t(o.label) }}</button>
+          <button v-for="o in sorts" :key="o.value" type="button" role="radio" :aria-checked="sort === o.value" class="h-8 px-3" :class="sort === o.value ? 'bg-iolite text-white' : 'text-warm-600 dark:text-warm-300 hover:bg-warm-200/60 dark:hover:bg-warm-800'" :data-test="`history-sort-${o.value}`" @click="sort = o.value">{{ t(o.label) }}</button>
         </div>
         <el-select v-model="project" :placeholder="t('lab.history.allProjects')" size="small" placement="bottom-end" class="history-project !w-44" :aria-label="t('lab.history.project')" data-test="history-project">
           <el-option value="" :label="t('lab.history.allProjects')" />
           <el-option v-for="p in projectOptions" :key="p.id" :value="p.id" :label="p.name" />
           <el-option :value="NO_PROJECT" :label="t('lab.history.noProject')" />
         </el-select>
+        <el-select v-model="month" :placeholder="t('history.anyTime')" size="small" placement="bottom-end" class="history-project !w-36" :aria-label="t('history.month')" data-test="history-month">
+          <el-option value="" :label="t('history.anyTime')" />
+          <el-option v-for="m in months" :key="m.value" :value="m.value" :label="m.label" />
+        </el-select>
+        <el-select v-if="creatures.length > 1 || creature" v-model="creature" filterable :placeholder="t('history.anyCreature')" size="small" placement="bottom-end" class="history-project !w-40" :aria-label="t('history.creature')" data-test="history-creature">
+          <el-option value="" :label="t('history.anyCreature')" />
+          <el-option v-for="c in creatures" :key="c.name" :value="c.name" :label="c.name" />
+        </el-select>
         <button type="button" :class="[GHOST, grouped ? '!border-iolite !text-iolite' : '']" :aria-pressed="grouped" data-test="history-group" @click="grouped = !grouped">
           <span class="i-carbon-folders" /><span class="history-word">{{ t("lab.history.groupByProject") }}</span>
         </button>
       </div>
+
+      <div v-if="choosing" class="flex items-center gap-2 flex-wrap kt-text-body text-warm-700 dark:text-warm-200" data-test="history-choosing">
+        <label class="flex items-center gap-2 cursor-pointer select-none"><input type="checkbox" :class="BOX" :checked="all" :indeterminate="chosen.length > 0 && !all" data-test="history-choose-all" @change="toggleAll" />{{ t("history.chosen", { n: chosen.length }) }}</label>
+        <button type="button" :class="GHOST" :disabled="!chosen.length || !!deleting" data-test="history-delete-chosen" @click="deleteChosen()"><span :class="deleting ? 'i-carbon-renew animate-spin' : 'i-carbon-trash-can text-coral'" />{{ deleting ? `${deleting.done + 1} / ${deleting.total}` : t("common.delete") }}</button>
+        <button type="button" :class="GHOST" :disabled="!!deleting" data-test="history-choose-end" @click="choosing = false">{{ t("history.chooseEnd") }}</button>
+      </div>
+      <p v-if="unread" class="m-0 flex items-center gap-1.5 kt-text-caption text-warm-500 tabular-nums" role="status" data-test="history-unread"><span v-if="reading" class="i-carbon-circle-dash animate-spin" />{{ t(reading ? "history.searchingOn" : "history.notSearched", { n: unread }) }}</p>
 
       <div v-if="error" class="kt-v2-card p-6 text-center flex flex-col items-center gap-2" role="alert">
         <span class="kt-text-body text-warm-700 dark:text-warm-200">{{ t("sessions.failedTitle") }}</span>
@@ -40,8 +61,10 @@
       </div>
       <div v-else-if="loading && !rows.length" class="kt-v2-card p-8 text-center kt-text-body text-warm-500 tabular-nums" data-test="history-loading">{{ line }}</div>
       <div v-else-if="!rows.length" class="kt-v2-card p-8 text-center flex flex-col gap-1" data-test="history-empty">
-        <span class="kt-text-body text-warm-600 dark:text-warm-300">{{ filtered ? t("sessions.noMatch", { query: search }) : project ? t("lab.history.projectEmpty") : t("sessions.noSaved") }}</span>
-        <span v-if="!filtered && !project" class="kt-text-caption text-warm-500">{{ t("sessions.noSavedHint") }}</span>
+        <span class="kt-text-body text-warm-600 dark:text-warm-300">{{ reading ? line : filtered ? t("sessions.noMatch", { query: search }) : narrowed ? t("history.noneHere") : project ? t("lab.history.projectEmpty") : t("sessions.noSaved") }}</span>
+        <span v-if="filtered && !reading && !unread" class="kt-text-caption text-warm-500" data-test="history-covers">{{ t("find.covers") }}</span>
+        <button v-if="narrowed || (filtered && project)" type="button" class="self-center kt-tap-around kt-text-body text-iolite dark:text-iolite-light hover:underline" data-test="history-everywhere" @click="everywhere">{{ t("history.everywhere") }}</button>
+        <span v-if="!filtered && !project && !narrowed" class="kt-text-caption text-warm-500">{{ t("sessions.noSavedHint") }}</span>
       </div>
 
       <ul v-else class="history-list kt-v2-card !p-0 overflow-hidden" :class="loading ? 'opacity-60' : ''">
@@ -52,13 +75,14 @@
             <span class="font-mono text-warm-500">{{ head.rows.length }}</span>
           </li>
           <li v-else class="kt-v2-line border-b last:border-b-0 history-row grid items-center gap-x-3 px-4 py-2.5 hover:bg-warm-200/60 dark:hover:bg-warm-800/40" :data-test="`history-row-${r.key}`">
-            <span v-if="r.damage" class="i-carbon-warning-alt mx-0.5" :class="r.damage === 'unreadable' ? 'text-coral' : 'text-amber'" />
-            <button v-else type="button" class="w-5 h-5 flex items-center justify-center rounded text-warm-500 hover:text-iolite hover:bg-iolite/10" :aria-expanded="expanded.has(r.key)" :title="expanded.has(r.key) ? t('lab.history.hideQuote') : t('lab.history.showQuote')" data-test="history-expand" @click="toggle(r.key)">
+            <input v-if="choosing" type="checkbox" :class="BOX" class="mx-0.5" :checked="isChosen(r)" :aria-label="r.label" data-test="history-pick" @change="pick(r)" />
+            <span v-else-if="r.damage" class="i-carbon-warning-alt mx-0.5" :class="r.damage === 'unreadable' ? 'text-coral' : 'text-amber'" />
+            <button v-else type="button" class="w-5 h-5 flex items-center justify-center rounded text-warm-500 hover:text-iolite hover:bg-iolite/10" :aria-expanded="expanded.has(r.key)" :title="expanded.has(r.key) ? t('lab.history.hideQuote') : t('lab.history.showQuote')" :aria-describedby="`history-label-${r.key}`" data-test="history-expand" @click="toggle(r.key)">
               <span :class="expanded.has(r.key) ? 'i-carbon-chevron-down' : 'i-carbon-chevron-right'" />
             </button>
             <div class="min-w-0">
               <div class="history-head flex items-center gap-x-2 gap-y-0.5 min-w-0">
-                <span class="history-label kt-text-body font-medium text-warm-800 dark:text-warm-100" :title="r.label" data-test="history-label">{{ r.label }}</span>
+                <span :id="`history-label-${r.key}`" class="history-label kt-text-body font-medium text-warm-800 dark:text-warm-100" :title="r.label" data-test="history-label">{{ r.label }}</span>
                 <span v-if="r.status && !r.damage" class="shrink-0 kt-text-micro px-1.5 rounded flex items-center gap-1" :class="STATUS_CHIP[r.status]" :title="r.status === 'running' ? '' : t(`lab.history.status.${r.status}Hint`)" :data-test="`history-status-${r.status}`"
                   ><span class="shrink-0 w-1.5 h-1.5 rounded-full bg-current" /><span class="truncate max-w-40">{{ r.status === "away" && awayOn(r) ? t("lab.history.status.awayOn", { machine: awayOn(r) }) : t(`lab.history.status.${r.status}`) }}</span></span
                 >
@@ -71,6 +95,7 @@
                 <span v-if="r.forks" class="shrink-0 kt-text-micro px-1.5 rounded bg-aquamarine/10 text-aquamarine-shadow dark:text-aquamarine-light">{{ t("lab.history.forks", { n: r.forks }) }}</span>
               </div>
               <p v-if="r.damage" class="m-0 kt-text-caption" :class="r.damage === 'unreadable' ? 'text-coral-shadow dark:text-coral-light' : 'text-amber-shadow dark:text-amber-light'" data-test="history-damage">{{ t(`history.damage.${r.damage}`) }}</p>
+              <SaidHere v-else-if="r.said" class="kt-text-caption text-warm-600 dark:text-warm-300 line-clamp-2" :text="r.said" :search="search" />
               <div v-else-if="r.line || r.failed" class="kt-text-caption text-warm-600 dark:text-warm-300 truncate" :title="r.line" data-test="history-line">
                 {{ r.line }}<span v-if="r.line === r.summary && r.summaryFrom" class="kt-text-caption text-warm-400"> · {{ t(`lab.history.summary.${r.summaryFrom}`) }}</span
                 ><span v-if="r.failed" class="text-coral" data-test="history-failed">{{ r.line ? " · " : "" }}{{ t("history.failed") }}</span>
@@ -91,17 +116,17 @@
               <p v-if="resuming === r.key && resumeNote(t, r.key)" class="m-0 mt-1 kt-text-caption text-warm-500" role="status" data-test="history-resume-note">{{ resumeNote(t, r.key) }}</p>
             </div>
             <span class="history-when kt-text-caption text-warm-500 tabular-nums" data-test="history-when" :title="r.lastActive">{{ whenLabel(r.lastActive, t) }}</span>
-            <div class="history-actions flex items-center gap-1.5">
+            <div v-if="!choosing" class="history-actions flex items-center gap-1.5">
               <button v-if="r.damage" type="button" :class="GHOST" :title="t('history.damage.download')" data-test="history-download" @click="act('download', r)">
                 <span class="i-carbon-download" /><span class="history-word">{{ t("history.damage.download") }}</span>
               </button>
-              <button v-else type="button" :class="GHOST" data-test="history-view" @click="act('view', r)">
+              <button v-else type="button" :class="GHOST" :aria-label="`${t('common.view')}: ${r.label}`" data-test="history-view" @click="act('view', r)">
                 <span class="i-carbon-view" /><span class="history-word">{{ t("common.view") }}</span>
               </button>
-              <button v-if="r.damage !== 'unreadable'" type="button" class="h-8 px-3 rounded-lg kt-text-body bg-iolite text-white enabled:hover:bg-iolite-shadow flex items-center justify-center gap-1.5" :class="resuming && resuming !== r.key ? 'opacity-50' : ''" :disabled="!!resuming" data-test="history-resume" @click="act('resume', r)"><span :class="resuming === r.key ? 'i-carbon-renew animate-spin' : r.live ? 'i-carbon-chat' : 'i-carbon-play'" />{{ resuming === r.key ? resumeLabel(t, resuming) : t(r.live ? "common.open" : "common.resume") }}</button>
+              <button v-if="r.damage !== 'unreadable'" type="button" class="h-8 px-3 rounded-lg kt-text-body bg-iolite text-white enabled:hover:bg-iolite-shadow flex items-center justify-center gap-1.5" :class="resuming && resuming !== r.key ? 'opacity-50' : ''" :disabled="!!resuming" data-test="history-resume" :aria-describedby="`history-label-${r.key}`" @click="act('resume', r)"><span :class="resuming === r.key ? 'i-carbon-renew animate-spin' : r.live ? 'i-carbon-chat' : 'i-carbon-play'" />{{ resuming === r.key ? resumeLabel(t, resuming) : t(r.live ? "common.open" : "common.resume") }}</button>
               <button v-if="r.damage" type="button" :class="GHOST" data-test="history-delete" @click="act('delete', r)"><span class="i-carbon-trash-can text-coral" />{{ t("common.delete") }}</button>
               <el-dropdown v-else trigger="click" :persistent="false" @command="(command) => act(command, r)">
-                <button type="button" :class="GHOST" :title="t('common.more')" :data-control="`history.more:${r.key}`" data-test="history-more"><span class="i-carbon-overflow-menu-horizontal" /></button>
+                <button type="button" :class="GHOST" :title="t('common.more')" :aria-label="`${t('common.more')}: ${r.label}`" :data-control="`history.more:${r.key}`" data-test="history-more"><span class="i-carbon-overflow-menu-horizontal" /></button>
                 <template #dropdown>
                   <el-dropdown-menu>
                     <el-dropdown-item command="resumeInspector" :disabled="!!resuming"><span class="i-carbon-radar mr-1" />{{ t(r.live ? "lab.history.openInspector" : "lab.history.resumeInspector") }}</el-dropdown-item>
@@ -110,6 +135,7 @@
                     <el-dropdown-item command="regenerate"><span class="i-carbon-magic-wand mr-1" />{{ t("lab.history.regenerate") }}</el-dropdown-item>
                     <el-dropdown-item command="buildEmbeddings" :disabled="r.hasVectorIndex"><span class="i-carbon-machine-learning-model mr-1" />{{ t("sessions.buildEmbeddings") }}</el-dropdown-item>
                     <el-dropdown-item command="rebuildEmbeddings" :disabled="!r.hasVectorIndex"><span class="i-carbon-renew mr-1" />{{ t("sessions.rebuildEmbeddings") }}</el-dropdown-item>
+                    <el-dropdown-item v-for="(one, i) in EXPORTS" :key="one.id" :divided="!i" :command="one.id"><span :class="one.icon" class="mr-1" />{{ t(one.text) }}</el-dropdown-item>
                     <el-dropdown-item divided command="delete" data-control="history.delete"><span class="i-carbon-trash-can mr-1 text-coral" />{{ t("common.delete") }}</el-dropdown-item>
                   </el-dropdown-menu>
                 </template>
@@ -141,26 +167,31 @@ import ReturnFailed from "@/features/cluster/away/ReturnFailed.vue"
 import { machineName } from "@/features/cluster/machineName"
 import { useClusterStore } from "@/features/cluster/store/cluster"
 import HistoryQuote from "@/features/history/list/HistoryQuote.vue"
+import { EXPORTS } from "@/features/history/list/exports"
 import KeptFromChip from "@/features/history/list/KeptFromChip.vue"
 import { awayOn, groupByProject, machineText, whenLabel } from "@/features/history/list/historyRows"
+import SaidHere from "@/features/history/list/SaidHere.vue"
 import { useIndexReading } from "@/features/history/list/useIndexReading"
-import { PAGE, SORTS, useSavedSessions } from "@/features/history/list/useSavedSessions"
+import { PAGE, useSavedSessions } from "@/features/history/list/useSavedSessions"
 import { NO_PROJECT } from "@/features/shell/store/projects"
 import { resumeLabel, resumeNote } from "@/platform/api/resumeProgress"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /**
- * Every saved session on the desktop: search, sort, then view its history or resume it
+ * Every saved session on the desktop: search, sort, narrow it to a project, a month or a
+ * creature, then view its history or resume it
  * (on the machine it last ran on unless another is picked), or open it when it runs
  * already. Each row shows the name, status, one-line summary and shape; its chevron
  * quotes the latest exchanges, and one that did not come back after a restart says
- * why. Also renames, edits or regenerates the summary, builds search indexes and
- * deletes. One whose file is damaged says so and offers its file and its deletion
+ * why; one found by what was said in it shows that place. Also renames, edits or
+ * regenerates the summary, builds search indexes, exports, takes in a session file and
+ * deletes, several at once too. One whose file is damaged says so and offers its file and its deletion
  * instead. A project filter and a grouping by project live on the tab, so the
  * sidebar's "Show all" lands filtered and a reload keeps both.
  */
 const props = defineProps({ tab: { type: Object, default: null } })
 const GHOST = "kt-v2-edge kt-v2-panel h-8 px-2.5 rounded-lg border kt-text-body text-warm-700 dark:text-warm-200 hover:border-iolite/50 flex items-center justify-center gap-1.5 disabled:opacity-50"
+const BOX = "shrink-0 w-4 h-4 rounded border-warm-300 dark:border-warm-600 accent-iolite cursor-pointer"
 const STATUS_CHIP = {
   running: "bg-aquamarine/10 text-aquamarine-shadow dark:text-aquamarine-light",
   crashed: "bg-coral/10 text-coral-shadow dark:text-coral-light",
@@ -171,7 +202,9 @@ const STATUS_CHIP = {
 
 const { t } = useI18n()
 const cluster = useClusterStore()
-const { rows, total, offset, loading, error, search, sort, project, projectOptions, grouped, resumeOn, resuming, embeddings, filtered, fetchSessions, page, takeoverOf, act } = useSavedSessions(() => props.tab)
+const { rows, total, offset, loading, error, search, sort, sorts, unread, reading, narrowing, chosen: choice, importFile, project, projectOptions, grouped, resumeOn, resuming, embeddings, filtered, fetchSessions, page, takeoverOf, act } = useSavedSessions(() => props.tab)
+const { month, creature, months, creatures, narrowed } = narrowing
+const { choosing, chosen, all, deleting, isChosen, toggle: pick, toggleAll, remove: deleteChosen } = choice
 const { line } = useIndexReading(() => loading.value)
 
 const expanded = ref(new Set())
@@ -179,6 +212,11 @@ const entries = computed(() => {
   if (!grouped.value) return rows.value.map((row) => ({ key: row.key, row }))
   return groupByProject(rows.value).flatMap((head) => [{ key: `head:${head.id}`, head }, ...head.rows.map((row) => ({ key: row.key, row }))])
 })
+
+function everywhere() {
+  narrowing.clear()
+  project.value = ""
+}
 
 /** The config unless the label says it, the size of a team, the turns, the machines it is on. */
 function factsOf(row) {

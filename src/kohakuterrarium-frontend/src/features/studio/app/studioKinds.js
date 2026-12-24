@@ -41,28 +41,6 @@ export function workspaceModules(summary) {
 
 export const TERRARIUM_ICON = "i-carbon-network-4"
 
-function yamlScalar(v) {
-  return /^[\w@./-]+$/.test(String(v)) ? String(v) : JSON.stringify(v)
-}
-
-function yamlMap(entry, indent, first = indent) {
-  return Object.entries(entry)
-    .map(([k, v], i) => `${i ? indent : first}${k}: ${yamlScalar(v)}`)
-    .join("\n")
-}
-
-/**
- * The creature-config YAML that plugs a module in: a list entry for tools,
- * sub-agents, plugins and triggers; `input:` for an input; a named output.
- */
-export function wiringSnippet(kind, name, entry) {
-  if (!entry) return ""
-  if (kind === "inputs") return `input:\n${yamlMap(entry, "  ")}`
-  if (kind === "outputs")
-    return `output:\n  named_outputs:\n    ${name}:\n${yamlMap(entry, "      ")}`
-  return `${kind}:\n${yamlMap(entry, "    ", "  - ")}`
-}
-
 /** A short label for a workspace: the local project, a package ref, or the folder name. */
 export function workspaceLabel(summary, t) {
   if (!summary) return ""

@@ -157,6 +157,8 @@ it("says what a wake cost: money first, and what came from the cache apart", asy
       entry(1, { cost: paid }),
       entry(2, { cost: covered }),
       entry(3),
+      // It only had pictures made, which cost money and no tokens.
+      entry(5, { tokens: { in: 0, cached: 0, out: 0 }, cost: paid }),
       wake(4, 300, { tokens, cost: paid }),
     ],
     more: false,
@@ -164,13 +166,14 @@ it("says what a wake cost: money first, and what came from the cache apart", asy
   await open()
   for (const more of wrapper.findAll('[data-test="diary-more"], [data-test="diary-quiet-more"]'))
     await more.trigger("click")
-  const [api, subscription, unknown, quiet] = wrapper
+  const [api, subscription, unknown, pictures, quiet] = wrapper
     .findAll('[data-test="diary-cost"]')
     .map((one) => one.text())
   const read = "287.7K in (256.2K of it cached), 16.8K out"
   expect(api).toBe(`1 min · $0.25 · ${read}`)
   expect(subscription).toBe(`1 min · Part of your subscription · $0.25 if paid by API · ${read}`)
   expect(unknown).toBe(`1 min · ${read}`)
+  expect(pictures).toBe("1 min · $0.25")
   expect(quiet).toBe(api)
 })
 

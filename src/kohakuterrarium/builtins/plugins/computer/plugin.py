@@ -19,7 +19,7 @@ from kohakuterrarium.builtins.tools.computer.do import ComputerDoTool
 from kohakuterrarium.builtins.tools.computer.look import ComputerLookTool
 from kohakuterrarium.computer.access import COMPUTER_SERVICE
 from kohakuterrarium.computer.errors import PlaceUnavailableError
-from kohakuterrarium.computer.places.protocol import Desk, Place, usual_key
+from kohakuterrarium.computer.places.protocol import Desk, Place, steps_of, usual_key
 from kohakuterrarium.computer.settings import load_settings
 from kohakuterrarium.llm.model_registry import sees_pictures
 from kohakuterrarium.modules.plugin.base import (
@@ -84,7 +84,7 @@ class ComputerPlugin(BasePlugin):
         self._loose = ""
         self._tools: list[BaseTool] = [
             ComputerLookTool(self.places),
-            ComputerDoTool(self.places),
+            ComputerDoTool(self.places, kinds=self._steps),
         ]
 
     # ── what a tool or a panel asks ──────────────────────────────────
@@ -105,6 +105,9 @@ class ComputerPlugin(BasePlugin):
         chosen = self.options.get("places") or load_settings().places
         known = self.known() if chosen else {}
         return tuple(place for place in chosen if place in known)
+
+    def _steps(self) -> frozenset[str]:
+        return steps_of(self.known(), self.places())
 
     def session(self, place: str = "") -> "ComputerSession":
         places = self.places()
@@ -179,7 +182,12 @@ class ComputerPlugin(BasePlugin):
             self._pictures.began(place, kwargs.get("job_id"))
         return None
 
+    async def on_compact_end(self, summary: str, messages_removed: int) -> None:
+        self._forget_pictures()
+
     async def on_turn_end(self, event: Any, interrupted: bool) -> None:
+        # between two turns the conversation may be edited, cleared or branched
+        self._forget_pictures()
         used = {place: session for (place, _), session in self._sessions.items()}
         await self._pictures.turn_ended(self._context, used.get)
         for session in () if interrupted else self._sessions.values():
@@ -192,6 +200,10 @@ class ComputerPlugin(BasePlugin):
         for session in self._sessions.values():
             session.round = self._answers
             session.control.on_return(None)
+
+    def _forget_pictures(self) -> None:
+        for session in self._sessions.values():
+            session.whole = None
 
     # ── the desks ────────────────────────────────────────────────────
 

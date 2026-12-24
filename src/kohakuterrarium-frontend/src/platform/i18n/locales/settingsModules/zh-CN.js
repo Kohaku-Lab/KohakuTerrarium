@@ -1,6 +1,6 @@
 export default {
   "settings.section.modules": "工具与插件",
-  "settings.desc.modules": "只用于新的会话。生物自己的配置优先，已有的会话不会改变。",
+  "settings.desc.modules": "工具和插件在新的会话里怎么运作。生物自己有设置时，以它的为准。",
   "settings.modules.sessionHint": "编辑所选生物在这个会话里的配置。修改会跟着会话保存。",
   "settings.modules.tools": "工具",
   "settings.modules.plugins": "插件",
