@@ -19,7 +19,6 @@ from kohakuterrarium.laboratory.node.host import HostNode
 from kohakuterrarium.laboratory.node.settings import runs_separate
 from kohakuterrarium.studio.hooks import register_group_hooks
 from kohakuterrarium.studio.node import operations
-from kohakuterrarium.studio.node.ended import was_doing
 from kohakuterrarium.studio.node.sessions.known import keep_facts
 from kohakuterrarium.studio.sessions.cluster.known_machines import KnownMachines
 from kohakuterrarium.studio.sessions.cluster.saved_teams import SavedTeams
@@ -30,8 +29,11 @@ from kohakuterrarium.studio.sessions.registry import get_session_meta
 from kohakuterrarium.studio.sessions.rejoined import learn_sessions, stop_returned
 from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.terrarium.multi_node.service import MultiNodeTerrariumService
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.limits import Limits
 from kohakuterrarium.utils.logging import get_level_name
+
+was_doing = deferred("kohakuterrarium.studio.node.ended:was_doing")
 
 operations.load()
 

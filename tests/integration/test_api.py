@@ -59,7 +59,6 @@ from kohakuterrarium.api import deps
 from kohakuterrarium.api.app import create_app
 from kohakuterrarium.api.deps import get_service_legacy, set_service
 from kohakuterrarium.llm.openai.provider import OpenAIProvider
-from kohakuterrarium.session.files import normalize_session_stem
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.readonly.candidate import read_metadata_candidate
@@ -3777,8 +3776,7 @@ terrarium:
                 asked.setattr("builtins.input", lambda _: "0")
                 with redirect_stdout(said):
                     resolve_session(None)
-                rows = re.findall(r"^  \d+\. (\S+)", said.getvalue(), re.M)
-            return {normalize_session_stem(Path(row)) for row in rows}
+                return set(re.findall(r"(\S+)  \d{4}-\d\d-\d\d ", said.getvalue()))
 
         apart = listed()
         [dave_file] = listed(search="walrus")

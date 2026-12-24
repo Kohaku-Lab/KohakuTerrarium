@@ -522,7 +522,7 @@ tags:
 | `GET /api/lab/status` | Return lab mode, bind address, and the workers of the caller or `account`. | `?account` |
 | `GET /api/node` | Whether the process that runs the creatures is ready, busy or stopped. |  |
 | `POST /api/node/restart` | Close the sessions, and bring them back in a new process. |  |
-| `POST /api/node/start` | Start the process again after it ended too often. |  |
+| `POST /api/node/start` | Start a stopped process now, before its next try. |  |
 | `GET /api/nodes` | List this computer and the connected workers with best-effort creature counts. |  |
 | `POST /api/nodes/{node_id}/deploy/creature` | Copy a local creature workspace to a worker and return its remote path. | `{workspace_path*}` |
 | `GET /api/nodes/{node_id}/status` | Return one node's status, creature count, and optional Drive state. |  |
