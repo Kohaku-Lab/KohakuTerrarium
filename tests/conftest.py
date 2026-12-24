@@ -424,7 +424,7 @@ def _default_isolated_config_dir(tmp_path, monkeypatch):
 
 
 @pytest.fixture(autouse=True)
-def _creatures_in_this_process(request, monkeypatch):
+def _creatures_in_this_process(request, tmp_path, monkeypatch):
     """Creatures run where a test can reach them; a server of the e2e tier runs as shipped."""
     if _E2E_DIR in Path(request.node.path).parents:
         monkeypatch.delenv("KT_NODE_PROCESS", raising=False)
