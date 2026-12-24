@@ -280,9 +280,14 @@ async def test_an_address_that_wants_a_key_or_a_name_says_so_and_goes_on(server)
 async def test_a_stopped_server_is_told_from_a_missing_network(server):
     with fake_model_server() as gone:
         url = gone.base_url
-    problem = _problem(await _run("server", base_url=url))
+    problem = _problem(await _run("server", "ollama", base_url=url))
     assert problem["id"] == "server_down"
     assert problem["title"]["values"]["host"] == url.split("/")[2]
+    # what to start, and nothing of the raw error
+    commands = [a["command"] for a in problem["actions"] if "command" in a]
+    assert commands == ["ollama serve"]
+    assert "ollama serve" in problem["cause"]["text"]
+    assert not problem["detail"]
 
 
 @pytest.mark.parametrize(

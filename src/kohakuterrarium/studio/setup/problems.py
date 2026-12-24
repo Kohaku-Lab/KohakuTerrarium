@@ -8,6 +8,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
+from urllib.parse import urlsplit
 from urllib.request import getproxies
 
 from kohakuterrarium.errors import (
@@ -15,7 +16,8 @@ from kohakuterrarium.errors import (
     LLMNotConfiguredError,
     UnusableResponseError,
 )
-from kohakuterrarium.llm.endpoint import is_local_endpoint
+from kohakuterrarium.llm.discovery import NothingAnswers
+from kohakuterrarium.llm.endpoint import is_local_endpoint, is_this_computer
 from kohakuterrarium.llm.profiles import companies as providers
 from kohakuterrarium.llm.recovery.errors import NO_CREDIT, SPENT, provider_error_text
 from kohakuterrarium.llm.recovery.outage import told_time
@@ -26,6 +28,7 @@ from kohakuterrarium.llm.recovery.refusal import (
     stated_refusal,
 )
 from kohakuterrarium.studio.setup.known_programs import PROGRAMS
+from kohakuterrarium.studio.setup.known_servers import PORTS, START
 from kohakuterrarium.studio.setup.texts import message, text
 
 _DETAIL_LIMIT = 600
@@ -158,7 +161,12 @@ def explain(
             actions = [_explained("certificate"), "retry", "other_way"]
         case "server_down":
             values = {"host": host}
-            actions = ["retry", "edit_address", "other_way"]
+            server = _server(provider, base_url)
+            cause = f"cause_{server}" if server else "cause"
+            start = START.get(server)
+            ways = [action("copy_command", command=start)] if start else []
+            actions = ["retry", *ways, "edit_address", "other_way"]
+            detail = ""
         case "model_unavailable":
             values = {"model": model}
             actions = ["choose_model", "other_way"]
@@ -190,6 +198,8 @@ def _name(
     status = next((s for s in map(_status, chain) if s), 0)
     if any(isinstance(e, ConfigError) for e in chain):
         return "config_damaged"
+    if any(isinstance(e, NothingAnswers) for e in chain):
+        return "server_down"
     if stated := next(filter(None, map(stated_refusal, chain)), None):
         if stated["kind"] == "sign_in":
             return "signed_out" if stated.get("command") else "sign_in_expired"
@@ -285,6 +295,15 @@ def program_actions(provider: str) -> list[Any]:
 
 def _has(raw: str, markers: tuple[str, ...]) -> bool:
     return any(marker in raw for marker in markers)
+
+
+def _server(provider: str, base_url: str) -> str:
+    """What has to be started at ``base_url``: a program setup knows, ``remote`` for
+    a server on another computer, or empty."""
+    if not is_this_computer(base_url):
+        return "remote"
+    server = provider if provider in START else PORTS.get(urlsplit(base_url).port)
+    return server or ""
 
 
 def _host(base_url: str) -> str:

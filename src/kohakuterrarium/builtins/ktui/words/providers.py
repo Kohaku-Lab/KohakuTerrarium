@@ -798,6 +798,13 @@ WORDS = {
         "제공자에 연결할 수 없습니다. 다시 시도하세요.",
         "Der Anbieter ist nicht erreichbar. Versuch es noch einmal.",
     ),
+    "Nothing answers at the address of this provider. Start its model server, then try again.": (
+        "這個供應商的位址沒有回應。請先啟動它的模型伺服器，再試一次。",
+        "这个供应商的地址没有响应。请先启动它的模型服务器，再试一次。",
+        "このプロバイダーのアドレスから応答がありません。モデルサーバーを起動してから、もう一度試してください。",
+        "이 제공자의 주소에서 응답이 없습니다. 모델 서버를 시작한 뒤 다시 시도하세요.",
+        "Unter der Adresse dieses Anbieters antwortet nichts. Starte seinen Modellserver und versuch es noch einmal.",
+    ),
     "The provider returned an invalid model list.": (
         "供應商傳回的模型清單無效。",
         "供应商返回的模型列表无效。",

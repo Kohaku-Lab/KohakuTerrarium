@@ -19,7 +19,7 @@ from kohakuterrarium.llm.codex.auth import (
 from kohakuterrarium.llm.codex.claims import account_id_from_id_token
 from kohakuterrarium.llm.codex.effort import CODEX_CLIENT_MODES
 from kohakuterrarium.llm.codex.image.budget import CODEX_BASE_URL
-from kohakuterrarium.llm.endpoint import is_local_endpoint
+from kohakuterrarium.llm.endpoint import is_local_endpoint, is_near, listens
 from kohakuterrarium.llm.grok.auth import GrokTokens
 from kohakuterrarium.llm.model_registry import (
     _BACKGROUND_TASKS,
@@ -50,6 +50,15 @@ class ModelDiscoveryError(ValueError):
     def __init__(self, message: str, status: int = 502):
         super().__init__(message)
         self.status = status
+
+
+class NothingAnswers(ModelDiscoveryError):
+    """No server listens at an address on this computer or in its network."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            "Nothing answers at the address of this provider. Start its model server, then try again."
+        )
 
 
 class _CatalogUnauthorized(ModelDiscoveryError):
@@ -683,6 +692,8 @@ async def discover_models(
         base_url, headers = await _catalog_connection(
             backend, kind, base_url.rstrip("/")
         )
+        if transport is None and is_near(base_url) and not await listens(base_url):
+            raise NothingAnswers()
         # Start the models.dev download concurrently with the catalog read
         # so the ~3 s cold registry fetch overlaps the provider round trip
         # instead of running after it. The flag threads a user-initiated
