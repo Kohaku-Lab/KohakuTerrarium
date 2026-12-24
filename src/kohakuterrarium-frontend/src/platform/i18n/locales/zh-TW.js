@@ -594,7 +594,7 @@ export default {
   "chat.processingWaitingBg": "KohakUwUing...（等待 {n} 個背景任務）",
   "chat.row.serverRestarted": "伺服器重新啟動了，生物會接著做下去。",
   "chat.unsent": "未傳送",
-  "chat.unsentHint": "KT 在這則訊息被處理之前停止了。請傳送它，或收回它。",
+  "chat.unsentHint": "這則訊息還沒有送到生物那裡。請傳送它，或收回它。",
   "chat.unsentSend": "傳送這則訊息",
   "chat.queued": "排隊中",
   "chat.waitingResult": "{name} 的結果",

@@ -527,7 +527,7 @@ export default {
   "chat.row.serverRestarted": "サーバーが再起動しました。クリーチャーは続きから作業します。",
   "chat.unsent": "未送信",
   "chat.unsentHint":
-    "このメッセージが処理される前に KT が停止しました。送信するか、取り消してください。",
+    "このメッセージはクリーチャーに届いていません。送信するか、取り消してください。",
   "chat.unsentSend": "このメッセージを送信",
   "chat.queued": "待機中",
   "chat.waitingResult": "{name} の結果",
