@@ -120,6 +120,19 @@ async def test_a_model_without_eyes_gets_words_and_is_told_once(access):
     assert "takes no pictures" not in told(second)
 
 
+async def test_steps_are_told_as_done_where_no_words_can_be_read():
+    access = Access(sees=False)
+    await access.session().look()
+    access.place.desktop.wordless = "tesseract is not installed"
+    said = told(await call(ComputerDoTool(), access, steps=[CLICK]))
+    assert "1 step done" in said and "tesseract is not installed" in said
+    said = told(await call(ComputerLookTool(), access))
+    assert "Screen " in said and "tesseract is not installed" in said
+    on_text = [{"do": "click", "text": "Save"}]
+    said = told(await call(ComputerDoTool(), access, steps=on_text))
+    assert said.startswith("Stopped at step 1: tesseract is not installed")
+
+
 async def test_a_row_is_told_from_left_to_right_with_what_cannot_be_read():
     access = Access(sees=False)
     await access.session().look()

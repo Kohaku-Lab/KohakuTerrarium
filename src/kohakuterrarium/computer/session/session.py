@@ -10,6 +10,7 @@ from kohakuterrarium.computer.desks import note_owner, note_used, remove_desk
 from kohakuterrarium.computer.errors import (
     ComputerError,
     PlaceUnavailableError,
+    ScreenError,
     ScreenLostError,
 )
 from kohakuterrarium.computer.pictures import opened, share_different
@@ -113,7 +114,7 @@ class ComputerSession:
             else:
                 part = checked_region(region, screen.size)
             look = await self._look(screen, part, words)
-            look.note = screen.note
+            look.note = " ".join(filter(None, (screen.note, look.note)))
             return look
 
     async def do(
@@ -256,17 +257,21 @@ class ComputerSession:
             self._shown = await screen.picture()
 
     async def _look(self, screen: Screen, region: Region | None, words: bool) -> Look:
+        """What is there now; where no words can be read, the note says why."""
         picture = await screen.picture(region)
         if region is None:
             self._shown = picture
-        return Look(
-            picture,
-            screen.size,
-            region,
-            await screen.windows(),
-            in_reading_order(await screen.words(region)) if words else None,
-            others=(await screen.others() if isinstance(screen, SharedScreen) else []),
-        )
+        look = Look(picture, screen.size, region, await screen.windows())
+        if words:
+            try:
+                look.words = in_reading_order(await screen.words(region))
+            except ScreenLostError:
+                raise
+            except ScreenError as exc:
+                look.note = f"No words were read: {exc}."
+        if isinstance(screen, SharedScreen):
+            look.others = await screen.others()
+        return look
 
     def _still_the_same(self, screen: Screen) -> Callable[[dict[str, Any]], Any]:
         """Refuse a first point where the screen no longer looks as the creature saw it."""

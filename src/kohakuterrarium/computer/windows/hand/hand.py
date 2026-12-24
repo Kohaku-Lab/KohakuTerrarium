@@ -35,7 +35,10 @@ REFUSED = {
     "scroll bar, or keys such as pagedown",
 }
 REFUSED_ELSE = "this program does not take that in the background"
-NO_WORDS = "this place cannot read words; look at the picture"
+NO_WORDS = (
+    "what reads words was missing when this desk started; if it was set up since, it "
+    "works from the next start of the session. Until then look at the picture"
+)
 UNCLEAR = (
     "the program gave no answer, and nothing is seen to have changed; it may still "
     "have happened, so look before you do it again"

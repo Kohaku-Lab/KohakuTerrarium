@@ -219,3 +219,22 @@ async def test_an_input_nobody_knows_about_is_told_as_that(session, place):
         client.say(type="input", step={"do": "key", "keys": "a"})
         await client.until(lambda frame: frame["type"] == "missed")
     assert missed(client) == [True]
+
+
+async def test_a_button_the_user_left_pressed_is_let_go_before_the_creature_goes_on(
+    session, place, monkeypatch
+):
+    monkeypatch.setattr(control, "OFFER_AFTER_S", 0.1)
+    monkeypatch.setattr(control, "RETURN_AFTER_S", 0.4)
+    let_go_before = []
+    await session.look()
+    place.desktop.on["click"] = lambda desktop, _: let_go_before.append(desktop.let_go)
+    async with opened(session) as client:
+        client.say(type="take")
+        await client.until(state(holder="user"))
+        client.say(type="input", step={"do": "down", "x": 1, "y": 2})
+        working = asyncio.create_task(session.do([{"do": "click", "x": 5, "y": 5}]))
+        async with asyncio.timeout(5):
+            await working
+    assert place.desktop.kinds() == ["down", "click"]
+    assert let_go_before == [1]

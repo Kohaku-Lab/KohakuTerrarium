@@ -52,7 +52,9 @@ A place that is set up keeps working after an update of KohakuTerrarium. When so
 newer can be had for it, such as better reading of words, its row says so and has a
 button **Set up again**. The same button tries a download again that did not work. Your
 desktops stay; a Docker desktop that exists already keeps what it has, new ones get the
-newer parts. In WSL the desktops that run end first, and their files stay.
+newer parts. In WSL the desktops that run end first, and their files stay. A creature
+that is working in Windows programs at that moment reads words once its session
+was stopped and started again.
 
 On a desktop or phone of its own the creature may do everything, `sudo` on Linux included.
 Only what holds up the place itself stays closed: it is not root on the phone, and a
@@ -100,7 +102,8 @@ When something does not get through, the creature is told so and what to use ins
 - **Your windows.** You see its windows on the task bar and can use them yourself.
 
 The second screen on Linux is not apart: programs there reach your files, as in a
-terminal, and it cannot be kept from the network.
+terminal, and it cannot be kept from the network. For the creature to read words
+there, install the package `tesseract-ocr`.
 
 In a setup with several machines the page has a choice of the machine; each has
 places of its own.
