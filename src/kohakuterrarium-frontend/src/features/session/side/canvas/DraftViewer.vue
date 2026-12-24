@@ -1,9 +1,9 @@
 <template>
   <div class="h-full min-h-0 flex flex-col" data-test="pearl-draft">
-    <div v-if="draft.kind === 'doc'" ref="page" class="flex-1 min-h-0 overflow-auto" @scroll="onScroll">
+    <div v-if="draft.kind === 'doc'" ref="page" :style="textZoom('canvas')" class="flex-1 min-h-0 overflow-auto" @scroll="onScroll">
       <div class="pearl-doc md-document max-w-3xl mx-auto px-5 py-4 text-sm text-warm-800 dark:text-warm-200"><MarkdownRenderer :content="draft.text" :can-pin="false" /></div>
     </div>
-    <div v-else class="flex-1 min-h-0"><CodeFileView ref="code" :text="draft.text" :language="language" @scroll="onScroll" /></div>
+    <div v-else class="flex-1 min-h-0"><CodeFileView ref="code" :style="textZoom('canvas')" :text="draft.text" :language="language" @scroll="onScroll" /></div>
   </div>
 </template>
 
@@ -13,6 +13,7 @@ import { computed, nextTick, onMounted, ref, watch } from "vue"
 import { MarkdownRenderer } from "@kohakuterrarium/chat-ui"
 import { pearlLanguage } from "@/features/canvas/cards/pearlText"
 import CodeFileView from "@/features/session/side/file/CodeFileView.vue"
+import { textZoom } from "@/platform/textSize/sizes"
 
 /**
  * A pearl while its creature still writes it: a document as it reads, anything

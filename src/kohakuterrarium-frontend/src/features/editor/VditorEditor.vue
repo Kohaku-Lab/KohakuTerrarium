@@ -1,5 +1,5 @@
 <template>
-  <div ref="editorEl" class="h-full w-full overflow-hidden" @input.capture="onInput" @keydown.capture="onKeydown" @click.capture="onClick" />
+  <div ref="editorEl" class="h-full w-full overflow-hidden" :style="{ '--kt-editor-text': textSize }" @input.capture="onInput" @keydown.capture="onKeydown" @click.capture="onClick" />
 </template>
 
 <script setup>
@@ -13,6 +13,8 @@ const props = defineProps({
   buffer: { type: Object, default: null },
   content: { type: String, default: "" },
   filePath: { type: String, default: "" },
+  // How much larger than usual the text is.
+  textSize: { type: Number, default: 1 },
 })
 
 const emit = defineEmits(["edit", "change", "save"])
@@ -157,7 +159,7 @@ onBeforeUnmount(() => {
 .vditor-ir pre.vditor-reset,
 .vditor-sv pre.vditor-reset,
 .vditor-wysiwyg pre.vditor-reset {
-  font-size: 13px !important;
+  font-size: calc(13px * var(--kt-editor-text, 1)) !important;
   line-height: 1.5 !important;
   padding: 8px 16px !important;
   word-wrap: break-word !important;

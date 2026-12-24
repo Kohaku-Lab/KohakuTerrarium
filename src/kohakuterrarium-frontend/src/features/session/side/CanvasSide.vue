@@ -1,5 +1,5 @@
 <template>
-  <div class="h-full flex flex-col min-h-0" data-test="v2-side-canvas">
+  <div v-text-place="'canvas'" class="h-full flex flex-col min-h-0" data-test="v2-side-canvas">
     <header class="canvas-bar kt-v2-line">
       <button v-if="active" type="button" class="canvas-title" :title="active.name" :aria-expanded="menu === 'entries'" data-test="canvas-title" @click="toggle('entries')">
         <span :class="active.icon" class="shrink-0 text-warm-500" />
@@ -15,6 +15,7 @@
       <button v-if="canPoint" type="button" class="canvas-btn canvas-point" :class="{ 'canvas-btn-on': pointing }" :title="t('pearl.point.title')" :aria-label="t('pearl.point.title')" :aria-pressed="pointing" data-test="canvas-point" @click="togglePointing">
         <span class="i-carbon-touch-1" /><span class="canvas-point-text">{{ t("pearl.point.title") }}</span>
       </button>
+      <TextSizeButton v-if="hasText" place="canvas" class="w-7 h-7 rounded-md text-warm-500 hover:bg-warm-500/14" />
       <button v-if="canEdit" type="button" class="canvas-btn" :title="t('pearl.edit')" :aria-label="t('pearl.edit')" data-test="canvas-edit" @click="edit"><span class="i-carbon-edit" /></button>
       <button v-if="hasSource" type="button" class="canvas-btn" :class="{ 'canvas-btn-on': source }" :title="sourceLabel" :aria-label="sourceLabel" :aria-pressed="source" data-test="canvas-source" @click="toggleSource"><span class="i-carbon-code" /></button>
       <button v-if="actions.length" type="button" class="canvas-btn" :title="t('pearl.more')" :aria-label="t('pearl.more')" :aria-expanded="menu === 'more'" data-test="canvas-more" @click="toggle('more')"><span class="i-carbon-overflow-menu-horizontal" /></button>
@@ -44,6 +45,7 @@
 <script setup>
 import { onBeforeUnmount, onMounted } from "vue"
 
+import TextSizeButton from "@/design/textSize/TextSizeButton.vue"
 import { formatBytes } from "@/features/chat/composer/chatAttachments"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { useV2T } from "@/features/session/model/v2Strings"
@@ -56,6 +58,7 @@ import PointingBar from "@/features/session/side/canvas/PointingBar.vue"
 import PearlViewer from "@/features/session/side/canvas/PearlViewer.vue"
 import { useCanvasView } from "@/features/session/side/canvas/useCanvasView"
 import { useI18n } from "@/platform/i18n/i18n"
+import { vTextPlace } from "@/platform/textSize/textPlace"
 
 /**
  * The canvas beside the chat: one header line (what is open, its version,
@@ -65,7 +68,7 @@ import { useI18n } from "@/platform/i18n/i18n"
 const ctx = useSessionV2()
 const { t } = useI18n()
 const v2t = useV2T()
-const { canvas, viewer, menu, source, comparing, restoring, active, version, older, editing, canEdit, edit, canPoint, pointing, pointsAt, togglePointing, pointed, hasSource, sourceLabel, actions, lists, listEvents, toggle, toggleSource, restore } = useCanvasView()
+const { canvas, viewer, menu, source, comparing, restoring, active, version, older, editing, canEdit, edit, canPoint, pointing, pointsAt, togglePointing, pointed, hasSource, hasText, sourceLabel, actions, lists, listEvents, toggle, toggleSource, restore } = useCanvasView()
 
 function onKeydown(event) {
   if (event.key !== "Escape" || !menu.value) return

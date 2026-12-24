@@ -1,5 +1,5 @@
 <template>
-  <div class="h-full flex flex-col min-h-0" data-test="v2-side-file">
+  <div v-text-place="'fileText'" class="h-full flex flex-col min-h-0" data-test="v2-side-file">
     <div v-if="!bare" class="shrink-0 flex items-center gap-1 px-2 h-9 border-b kt-v2-line text-[11px] text-warm-500">
       <button v-if="payload.back" class="kt-file-btn" :title="t('side.file.back')" data-test="file-back" @click="ctx.openSide(payload.back.kind, payload.back.payload)"><span class="i-carbon-chevron-left" /></button>
       <span class="min-w-0 truncate font-mono px-1" dir="rtl" :title="isArtifact ? label : fullPath"
@@ -7,6 +7,7 @@
       >
       <span v-if="lineLabel" class="shrink-0 rounded-full px-1.5 bg-amber/15 text-amber-shadow dark:text-amber-light font-mono text-[10px]" data-test="file-line">{{ lineLabel }}</span>
       <span class="flex-1" />
+      <TextSizeButton v-if="isText" place="fileText" class="w-7 h-6 rounded text-sm hover:bg-warm-500/14" />
       <button v-if="canToggle" class="kt-file-btn" :class="{ 'text-iolite': source }" :title="source ? t('side.file.preview') : t('side.file.source')" data-test="file-source" @click="toggleSource"><span :class="source ? 'i-carbon-view' : 'i-carbon-code'" /></button>
       <button class="kt-file-btn" :title="t('side.file.copyPath')" data-test="file-copy" @click="copyPath"><span :class="copied ? 'i-carbon-checkmark text-sage' : 'i-carbon-copy'" /></button>
       <button v-if="canDownload" class="kt-file-btn" :title="t('side.canvas.download')" data-test="file-download" @click="download"><span class="i-carbon-download" /></button>
@@ -21,12 +22,12 @@
       </div>
       <div v-else-if="loading && !text && !url" class="h-full flex items-center justify-center text-xs text-warm-400">{{ tGlobal("chat.file.loading") }}</div>
       <div v-else-if="view === 'code' && text" class="h-full flex flex-col">
-        <OldLines v-if="oldLines" :text="oldLines" @close="oldLines = ''" />
-        <CodeFileView class="flex-1 min-h-0" :text="text.content" :language="text.language" :line="place?.from ?? null" :end-line="place?.to ?? null" :wrap="wrap" :asks="ctx.phone.value ? 'tap' : 'mark'" :chosen="chosen" @mark="mark = $event" @tap="$emit('tap', $event)">
+        <OldLines v-if="oldLines" :style="textZoom('fileText')" :text="oldLines" @close="oldLines = ''" />
+        <CodeFileView class="flex-1 min-h-0" :style="textZoom('fileText')" :text="text.content" :language="text.language" :line="place?.from ?? null" :end-line="place?.to ?? null" :wrap="wrap" :asks="ctx.phone.value ? 'tap' : 'mark'" :chosen="chosen" @mark="mark = $event" @tap="$emit('tap', $event)">
           <template #mark><AskAboutButton @ask="about.ask(fileAt(mark))" @say="about.say(fileAt(mark), $event)" /></template>
         </CodeFileView>
       </div>
-      <div v-else-if="view === 'markdown' && text" class="md-document h-full overflow-auto px-5 py-4 text-sm text-warm-800 dark:text-warm-200" data-test="file-markdown"><MarkdownRenderer :content="text.content" /></div>
+      <div v-else-if="view === 'markdown' && text" class="md-document h-full overflow-auto px-5 py-4 text-sm text-warm-800 dark:text-warm-200" :style="textZoom('fileText')" data-test="file-markdown"><MarkdownRenderer :content="text.content" /></div>
       <AppFrame v-else-if="view === 'html' && text" :key="text.modified" :html="text.content" :title="name" fill />
       <template v-else-if="url || kind === 'binary'">
         <div v-if="kind === 'image'" class="h-full overflow-auto flex p-4 bg-warm-100 dark:bg-warm-950"><img :src="url" :alt="name" class="m-auto rounded shadow-sm cursor-zoom-in" :class="actualSize ? 'max-w-none cursor-zoom-out' : 'max-w-full max-h-full object-contain'" data-test="file-image" @click="actualSize = !actualSize" /></div>
@@ -46,6 +47,7 @@
 import { computed, onActivated, onBeforeUnmount, onDeactivated, ref, shallowRef, watch } from "vue"
 
 import { MarkdownRenderer } from "@kohakuterrarium/chat-ui"
+import TextSizeButton from "@/design/textSize/TextSizeButton.vue"
 import { findPlace, quoteText } from "@/features/canvas/pointing/fileReference"
 import AppFrame from "@/features/chat/widgets/app/AppFrame.vue"
 import { readablePath } from "@/features/chat/widgets/ktui/fileSource"
@@ -67,6 +69,8 @@ import { useEditorStore } from "@/features/editor/store/editor"
 import { THIS_SERVER, filesAt } from "@/features/session/model/files/filesAt"
 import { useI18n } from "@/platform/i18n/i18n"
 import { downloadWorkspaceFile, fileErrorText, imageUrl, readWorkspaceBlob, readWorkspaceText } from "@/platform/api/workspaceFiles"
+import { textZoom } from "@/platform/textSize/sizes"
+import { vTextPlace } from "@/platform/textSize/textPlace"
 
 /**
  * One file named in the conversation, read-only beside the chat. `payload`:
@@ -255,7 +259,10 @@ async function download() {
   }
 }
 
-defineExpose({ canToggle, source, toggleSource, copyPath, copied, download, load, fullPath, place, fileAt, isCode: computed(() => view.value === "code" && !!text.value), canDownload })
+// What is shown has letters of a size of its own.
+const isText = computed(() => !!text.value && ["code", "markdown"].includes(view.value))
+
+defineExpose({ canToggle, source, toggleSource, copyPath, copied, download, load, fullPath, place, fileAt, isCode: computed(() => view.value === "code" && !!text.value), isText, canDownload })
 
 function openInWorkspace() {
   editor.openFile(text.value.path, machine.value)

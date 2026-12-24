@@ -29,6 +29,10 @@
         </SettingsRow>
       </SettingsGroup>
 
+      <SettingsGroup data-place="text-size" :title="t('textSize.places')" :description="isCompact ? t('textSize.placesHint') : `${t('textSize.placesHint')} ${t('textSize.keys')}`">
+        <SettingsRow v-for="(_, place) in TEXT_PLACES" :key="place" :title="t(`textSize.place.${place}`)" inline><TextSizeSteps :place="place" /></SettingsRow>
+      </SettingsGroup>
+
       <SettingsGroup data-place="open-file" :title="t('settings.workspace.title')">
         <SettingsRow data-test="settings-open-file" :title="t('settings.workspace.openFile')" :hint="t('settings.workspace.openFileHint')" inline>
           <el-switch :model-value="tellsOpenFile" @change="tellsOpenFile = $event" />
@@ -41,6 +45,7 @@
 <script setup>
 import { computed } from "vue"
 
+import TextSizeSteps from "@/design/textSize/TextSizeSteps.vue"
 import { tellsOpenFile } from "@/features/session/model/files/reference/tellsOpenFile"
 import SectionShell from "@/features/session/settings/SectionShell.vue"
 import SettingsGroup from "@/design/settings/SettingsGroup.vue"
@@ -50,6 +55,7 @@ import { useDensity } from "@/platform/device/useDensity"
 import { LOCALE_DISPLAY_NAMES, SUPPORTED_LOCALES, useLocaleStore } from "@/platform/i18n/locale"
 import { DEFAULT_DESKTOP_ZOOM, DEFAULT_MOBILE_ZOOM, MAX_UI_ZOOM, MIN_UI_ZOOM, READING_SIZES, useThemeStore } from "@/platform/theme/theme"
 import { useI18n } from "@/platform/i18n/i18n"
+import { TEXT_PLACES } from "@/platform/textSize/places"
 
 const ZOOM_STEP = 0.05
 

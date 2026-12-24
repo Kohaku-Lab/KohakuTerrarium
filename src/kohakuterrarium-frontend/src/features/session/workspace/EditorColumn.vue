@@ -1,5 +1,5 @@
 <template>
-  <main class="h-full min-w-0 min-h-0 flex flex-col bg-white dark:bg-warm-950" data-test="v2-editor-column">
+  <main v-text-place="'fileText'" class="h-full min-w-0 min-h-0 flex flex-col bg-white dark:bg-warm-950" data-test="v2-editor-column">
     <div class="h-9 shrink-0 flex items-center gap-0.5 px-2 border-b kt-v2-line overflow-x-auto scrollbar-none" @wheel="wheelAlong">
       <button v-for="path in editor.openFilePaths" :key="path" class="group flex items-center gap-1.5 h-7 px-2.5 rounded-md text-xs shrink-0 max-w-48" :class="!activeDiff && editor.activeFilePath === path ? 'bg-warm-100 dark:bg-warm-800 text-warm-800 dark:text-warm-100' : 'text-warm-500 hover:text-warm-800 dark:hover:text-warm-200'" :title="path" @click="selectFile(path)">
         <span v-if="editor.openFiles[path]?.dirty" class="w-1.5 h-1.5 rounded-full bg-amber shrink-0" />
@@ -19,6 +19,7 @@
         <button class="h-6 px-2.5 rounded text-[11px] bg-iolite text-white disabled:opacity-40 shrink-0" :disabled="!editor.activeFile.dirty" @click="editor.saveFile(editor.activeFilePath)">{{ t("ws.save") }}</button>
       </template>
       <span v-else-if="currentDiff" class="text-[11px] text-warm-400 font-mono truncate max-w-72" :title="currentDiff.path">{{ currentDiff.path }}</span>
+      <TextSizeButton v-if="currentDiff || editor.activeFile" place="fileText" class="w-7 h-7 rounded-md text-sm text-warm-500 hover:text-warm-800 dark:hover:text-warm-200" />
     </div>
 
     <div v-if="!activeDiff && editor.activeFile?.saveError" class="kt-v2-line shrink-0 flex items-center gap-2 px-3 py-1.5 border-b text-xs text-coral" role="alert">
@@ -31,15 +32,15 @@
       <button class="shrink-0 hover:underline" @click="editor.revertFile(editor.activeFilePath)">{{ t("ws.reload") }}</button>
     </div>
     <ChangeBar v-if="showsCode && (marks.length || undoProblem)" :key="editor.activeFilePath" :marks="marks" :current="openMark" :problem="undoProblem" @pick="goTo" @problem="undoProblem = $event" />
-    <OldLines v-if="oldLines" :text="oldLines" @close="oldLines = ''" />
+    <OldLines v-if="oldLines" :style="textZoom('fileText')" :text="oldLines" @close="oldLines = ''" />
     <div class="flex-1 min-h-0">
-      <DiffView v-if="currentDiff" :original="currentDiff.old" :modified="currentDiff.new" :language="languageOf(currentDiff.path)" @ask="askDiff">
+      <DiffView v-if="currentDiff" :text-size="textSize('fileText')" :original="currentDiff.old" :modified="currentDiff.new" :language="languageOf(currentDiff.path)" @ask="askDiff">
         <template #mark="{ mark: part }"><AskAboutButton :keys="ASK_KEYS" @ask="askDiff(part)" @say="sayDiff(part, $event)" /></template>
       </DiffView>
       <template v-else-if="editor.activeFile">
-        <FileViewHost v-if="activeView" :key="activeView.key" :view="activeView" :path="editor.activeFilePath" :content="editor.activeFile.content" :language="editor.activeFile.language || languageOf(editor.activeFilePath)" />
-        <VditorEditor v-else-if="isMarkdown && richMarkdown" ref="richEl" :buffer="editor.activeFile" :file-path="editor.activeFilePath" :content="editor.activeFile.content" @edit="onEdit" @change="onChange" @save="onSave" />
-        <MonacoEditor v-else ref="codeEl" :buffer="editor.activeFile" :file-path="editor.activeFilePath" :content="editor.activeFile.content" :language="editor.activeFile.language || languageOf(editor.activeFilePath)" :place="place" :changes="marks" :change="openMark" @edit="onEdit" @change="onChange" @save="onSave" @mark="mark = $event" @ask="ask" @pick="openMark = openMark === $event ? '' : $event">
+        <FileViewHost v-if="activeView" :key="activeView.key" :style="textZoom('fileText')" :view="activeView" :path="editor.activeFilePath" :content="editor.activeFile.content" :language="editor.activeFile.language || languageOf(editor.activeFilePath)" />
+        <VditorEditor v-else-if="isMarkdown && richMarkdown" ref="richEl" :text-size="textSize('fileText')" :buffer="editor.activeFile" :file-path="editor.activeFilePath" :content="editor.activeFile.content" @edit="onEdit" @change="onChange" @save="onSave" />
+        <MonacoEditor v-else ref="codeEl" :text-size="textSize('fileText')" :buffer="editor.activeFile" :file-path="editor.activeFilePath" :content="editor.activeFile.content" :language="editor.activeFile.language || languageOf(editor.activeFilePath)" :place="place" :changes="marks" :change="openMark" @edit="onEdit" @change="onChange" @save="onSave" @mark="mark = $event" @ask="ask" @pick="openMark = openMark === $event ? '' : $event">
           <template #mark><AskAboutButton :keys="ASK_KEYS" @ask="ask" @say="say" /></template>
           <template #change><ChangeStrip v-if="shownMark" :key="openMark" :mark="shownMark" @close="openMark = ''" @problem="undoProblem = $event" /></template>
         </MonacoEditor>
@@ -57,6 +58,7 @@ import { ElMessageBox } from "element-plus"
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch } from "vue"
 
 import { wheelAlong } from "@/design/dom/wheelAlong"
+import TextSizeButton from "@/design/textSize/TextSizeButton.vue"
 import { findPlace } from "@/features/canvas/pointing/fileReference"
 import MonacoEditor from "@/features/editor/MonacoEditor.vue"
 import { VditorEditor } from "@/features/editor/lazyVditor"
@@ -80,6 +82,8 @@ import { defaultFileView, fileViewsFor } from "@/ext/kinds/fileViews"
 import { useEditorStore } from "@/features/editor/store/editor"
 import { displayAccelerator } from "@/platform/desktop/accelerator"
 import { readWorkspaceText } from "@/platform/api/workspaceFiles"
+import { textSize, textZoom } from "@/platform/textSize/sizes"
+import { vTextPlace } from "@/platform/textSize/textPlace"
 
 /**
  * The workspace editor: open-file tabs of the session's editor store,

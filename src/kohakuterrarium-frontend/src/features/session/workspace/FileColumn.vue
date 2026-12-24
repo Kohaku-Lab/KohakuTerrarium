@@ -1,15 +1,16 @@
 <template>
-  <aside class="h-full min-h-0 flex flex-col" data-test="v2-file-column">
+  <aside v-text-place="'files'" class="h-full min-h-0 flex flex-col" data-test="v2-file-column">
     <header class="h-9 shrink-0 flex items-center gap-2 px-3 border-b kt-v2-line">
       <span class="i-carbon-folder text-warm-500" />
       <span class="text-xs font-medium text-warm-600 dark:text-warm-300 truncate flex-1" :title="root">{{ rootName }}</span>
       <button v-if="root" class="i-carbon-add text-base text-warm-400 hover:text-warm-700 dark:hover:text-warm-200" :title="t('ws.file.add')" :aria-label="t('ws.file.add')" aria-haspopup="menu" data-test="v2-file-add" @click="treeEl?.openMenu($event)" />
+      <TextSizeButton place="files" class="text-sm text-warm-400 hover:text-warm-700 dark:hover:text-warm-200" />
       <button class="i-carbon-renew text-sm text-warm-400 hover:text-warm-700 dark:hover:text-warm-200" :title="t('ws.refresh')" @click="refreshAll" />
       <button class="i-carbon-side-panel-close text-sm text-warm-400 hover:text-warm-700 dark:hover:text-warm-200" :title="t('ws.hideFiles')" @click="$emit('collapse')" />
     </header>
 
     <div class="flex-1 min-h-0">
-      <FileTreeView ref="treeEl" :root="root" :node="node" :editable="!!root" :changed="fileMarks.changed" @select="$emit('open-file', $event)" />
+      <FileTreeView ref="treeEl" :style="textZoom('files')" :root="root" :node="node" :editable="!!root" :changed="fileMarks.changed" @select="$emit('open-file', $event)" />
     </div>
 
     <section class="shrink-0 border-t kt-v2-line flex flex-col" :class="touchedOpen ? 'max-h-[45%] min-h-32' : ''">
@@ -18,7 +19,7 @@
         <span class="flex-1 text-left">{{ t("ws.touched") }}</span>
         <span v-if="touchedOpen" class="font-mono normal-case">{{ touchedCount }}</span>
       </button>
-      <div v-if="touchedOpen" class="flex-1 min-h-0 overflow-y-auto px-2 pb-2 text-[11px]">
+      <div v-if="touchedOpen" class="flex-1 min-h-0 overflow-y-auto px-2 pb-2 text-[11px]" :style="textZoom('files')">
         <div v-if="!touchedCount" class="text-warm-400 text-center py-4">{{ t("ws.touchedEmpty") }}</div>
         <template v-for="action in TOUCHED_ACTIONS" :key="action">
           <div v-if="touched[action].length" class="mb-2">
@@ -39,6 +40,7 @@
 <script setup>
 import { computed, ref, shallowRef, toRaw } from "vue"
 
+import TextSizeButton from "@/design/textSize/TextSizeButton.vue"
 import { useFileMarks } from "@/features/session/model/changes/fileMarks"
 import { useSettled } from "@/features/session/model/changes/useSettled"
 import { TOUCHED_ACTIONS, collectTouched, shortPath } from "@/features/session/model/workspace/touchedFiles"
@@ -49,6 +51,8 @@ import FileTreeView from "@/features/session/workspace/FileTreeView.vue"
 import { useEditorStore } from "@/features/editor/store/editor"
 import { THIS_SERVER } from "@/features/session/model/files/filesAt"
 import { readLocalPref, writeLocalPref } from "@/platform/prefs/uiPrefs"
+import { textZoom } from "@/platform/textSize/sizes"
+import { vTextPlace } from "@/platform/textSize/textPlace"
 
 /**
  * Workspace files: the lazy tree of the session's working directory and
