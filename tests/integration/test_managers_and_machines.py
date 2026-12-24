@@ -6,9 +6,11 @@ worker, the files and the resume are the real ones; the models are scripted.
 
 import asyncio
 import re
+from contextlib import asynccontextmanager
 
 import pytest
 
+from kohakuterrarium.session.pearls.record import new_version
 from kohakuterrarium.studio.gems.host.host import GemHost
 from kohakuterrarium.studio.manage.caller import Reach
 from kohakuterrarium.studio.persistence.session_index import close_session_index
@@ -93,6 +95,18 @@ class _Shop:
     def from_now(self) -> None:
         self._read = len(self.minds.read)
 
+    @asynccontextmanager
+    async def away(self):
+        """The connection to the worker is lost meanwhile; what it runs goes on."""
+        nodes = self.cluster.service.connected_nodes
+        await self.cluster.host.block_client("w1")
+        await wait_until(lambda: "w1" not in nodes())
+        try:
+            yield
+        finally:
+            self.cluster.host.unblock_client("w1")
+        await wait_until(lambda: "w1" in nodes(), timeout=30)
+
     def only_there(self, word: str) -> None:
         """The session runs once, on the worker, and nothing of it here."""
         assert [g.graph_id for g in self.there.list_graphs()] == [word]
@@ -117,6 +131,7 @@ async def test_a_session_on_a_worker_is_managed_like_one_here(
             await _changed(shop, word, helper)
             await _outside_agent(shop, word)
             await _machine_away(shop, word)
+            await _done_once_it_is_back(shop, word, helper)
             await _resumed_there(shop, word)
         finally:
             await shop.close()
@@ -133,8 +148,12 @@ async def _written_to(shop, word):
     await shop.woken("helper", "Work finished: 42.")
     assert "[direct from Ruby]" in shop.said_to(shop.far())
     assert "count them" in shop.said_to(shop.far())
+    kept = {"media_type": "text/html"}
+    page = new_version("map", "page", "A map", "pearls/map.html", **kept)
+    shop.far().agent.session_store.append_event("helper", "pearl_version", page)
     looked = await shop.gem("kt_look", at=word)
     assert "helper (on w1): completed" in looked and "Work finished: 42." in looked
+    assert 'Made 1 in all, listed on [Pearls](/?open=pearls): "A map" (page)' in looked
 
     await shop.asks_before_tools(False)
     shop.from_now()
@@ -178,6 +197,10 @@ async def _changed(shop, word, helper):
     said = await shop.gem("kt_change", action="remove_creature", at=second)
     assert "second has left" in said, said
     assert [c.name for c in shop.there.list_creatures()] == ["helper"]
+    args = '{"model": "openai/gpt-5.4-nano"}'
+    said = await shop.gem("kt_change", action="model", at=f"{word}/helper", args=args)
+    assert "now uses openai/gpt-5.4-nano" in said, said
+    assert shop.far().agent.llm_identifier() == "openai/gpt-5.4-nano"
     args = '{"name": "Counting"}'
     said = await shop.gem("kt_change", action="rename", at=word, args=args)
     assert 'now called "Counting"' in said, said
@@ -227,26 +250,48 @@ async def _outside_agent(shop, word):
 
 async def _machine_away(shop, word):
     """While the machine is away words wait, and nothing begins a second copy here."""
-    await shop.cluster.host.block_client("w1")
-    await wait_until(lambda: "w1" not in shop.cluster.service.connected_nodes())
-    assert "Counting on w1, which is away" in await shop.gem("kt_look")
-    looked = await shop.gem("kt_look", at=word)
-    assert "What was known last" in looked and "Work finished: 42." in looked
-    said = await shop.gem("kt_change", action="interrupt", at=word)
-    assert "w1, which is away now" in said, said
-    shop.from_now()
-    said = await shop.gem("kt_send", to=word, text="when you are back")
-    assert "is on w1, which is away now. The message waits" in said, said
-    assert "a message waits for it" in await shop.gem("kt_look")
-    shop.only_there(word)
-    assert "when you are back" not in shop.said_to(shop.far())
-
-    shop.cluster.host.unblock_client("w1")
+    async with shop.away():
+        assert "Counting on w1, which is away" in await shop.gem("kt_look")
+        looked = await shop.gem("kt_look", at=word)
+        assert "What was known last" in looked and "Work finished: 42." in looked
+        said = await shop.gem("kt_change", action="interrupt", at=word)
+        assert "w1, which is away now" in said, said
+        shop.from_now()
+        said = await shop.gem("kt_send", to=word, text="when you are back")
+        assert "is on w1, which is away now. The message waits" in said, said
+        assert "a message waits for it" in await shop.gem("kt_look")
+        shop.only_there(word)
+        assert "when you are back" not in shop.said_to(shop.far())
     await wait_until(
         lambda: "when you are back" in shop.said_to(shop.far()), timeout=30
     )
     await shop.woken("Counting", "Work finished: 42.")
     shop.only_there(word)
+
+
+async def _done_once_it_is_back(shop, word, helper):
+    """Removing a creature and stopping are kept for the machine that is away."""
+    args = f'{{"with": "{helper}", "name": "third"}}'.replace("\\", "\\\\")
+    said = await shop.gem("kt_change", action="add_creature", at=word, args=args)
+    assert "third has joined" in said, said
+    async with shop.away():
+        third = f"{word}/third"
+        said = await shop.gem("kt_change", action="remove_creature", at=third)
+        assert "w1" in said, said
+        assert "third" not in await shop.gem("kt_look", at=word)
+    await wait_until(
+        lambda: [c.name for c in shop.there.list_creatures()] == ["Counting"]
+    )
+
+    async with shop.away():
+        said = await shop.gem("kt_change", action="stop", at=word)
+        assert f"{word} stops on w1 once that is back" in said, said
+        assert word not in await shop.gem("kt_look")
+    await wait_until(lambda: shop.there.list_graphs() == [])
+    assert "has it" in await shop.gem("kt_send", to=word, text="go on")
+    shop.only_there(word)
+    await wait_until(lambda: "go on" in shop.said_to(shop.far()))
+    await wait_until(lambda: "Work finished: 42." in shop.said_to(shop.far()))
 
 
 async def _resumed_there(shop, word):
