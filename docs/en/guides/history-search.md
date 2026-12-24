@@ -117,7 +117,8 @@ unsupported archive formats are refused before index replacement.
 
 A verified logical SQLite backup includes prior indexes and committed WAL
 data; the index beside the session is copied to a `.search` file next to it. Rebuild
-updates the existing database in place. If maintenance fails
+updates the existing database in place. A session of an older format is converted first:
+its file stays as it is and is the backup, and the command names the new file. If maintenance fails
 after updates start, the indexes and embedding configuration may be
 inconsistent. **Keep the Session offline until a rebuild succeeds or the
 backup is restored.** Resume and ordinary search do not guarantee detection
