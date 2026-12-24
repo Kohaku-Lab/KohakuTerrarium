@@ -373,7 +373,7 @@ class BaseLLMProvider:
             logger.warning(
                 "provider_added_tools_refused",
                 model=self.config.model,
-                error=provider_error_text(exc)[:300],
+                error=own_words(exc)[:300],
             )
             remember_refusal(self._endpoint())
             raise AddedToolsRefused from exc
