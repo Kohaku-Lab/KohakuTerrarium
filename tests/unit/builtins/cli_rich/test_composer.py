@@ -37,6 +37,7 @@ MARKED = "\x1b[200~a\rb\x1b[201~"
         (["one\rtwo\r"], [], "one\ntwo\n"),
         (["one\rtw", "o\r"], [], "one\ntwo\n"),
         ([("one\r", "two\rthree")], [], "one\ntwo\nthree"),
+        (["one\rtwo", 1.0, "\r"], ["one\ntwo"], ""),
         ([("one\r", "\r")], ["one"], ""),
         (["hel", "lo\r"], ["hello"], ""),
         ([MARKED], [], "a\nb"),
@@ -51,6 +52,7 @@ MARKED = "\x1b[200~a\rb\x1b[201~"
         "its last line ends too",
         "it comes in pieces",
         "a piece ends with a line",
+        "enter pressed after it",
         "enter held down",
         "the end of a word came late",
         "marked paste",
@@ -61,9 +63,10 @@ MARKED = "\x1b[200~a\rb\x1b[201~"
 async def test_enter_sends_unless_it_is_a_line_of_a_paste(
     reads, sent, draft, monkeypatch
 ):
-    """Of a tuple, the second piece arrives while the box waits for it."""
+    """A number is a pause; of a tuple, the second piece arrives while the box waits."""
     said: list[str] = []
     later: list[str] = []
+    now = 0.0
     box = composer.Composer(
         on_submit=said.append, on_focus_next=lambda: said.append("focus") or True
     )
@@ -75,12 +78,15 @@ async def test_enter_sends_unless_it_is_a_line_of_a_paste(
             if later:
                 pipe.send_text(later.pop())
 
-        clock = SimpleNamespace(monotonic=lambda: 0.0, sleep=wait)
+        clock = SimpleNamespace(monotonic=lambda: now, sleep=wait)
         monkeypatch.setattr(pasting, "time", clock)
         keys.after_key_press += lambda _: keys.input_queue or taken.set()
         running = asyncio.create_task(app.run_async())
         for piece in reads:
             taken.clear()
+            if isinstance(piece, float):
+                now += piece
+                continue
             if isinstance(piece, tuple):
                 piece, behind = piece
                 later.append(behind)
