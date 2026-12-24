@@ -7,10 +7,14 @@ import sys
 from pathlib import Path
 
 from kohakuterrarium.browser.errors import BrowserLaunchError
+from kohakuterrarium.utils.logging import get_logger
+
+logger = get_logger(__name__)
 
 CLOSE_S = 5.0
 # A program that cannot show a window has ended by then.
 START_S = 1.0
+SET_UP_S = 30.0
 START_PAGE = "about:blank"
 # The logins are stored in the way the browser reads them when it is driven.
 _ARGS = (
@@ -66,6 +70,7 @@ async def open_window(
     if not has_screen():
         raise BrowserLaunchError("this computer has no screen to show a window on")
     profile.mkdir(parents=True, exist_ok=True)
+    await asyncio.to_thread(_let_sandbox_read, program)
     arguments = [str(program), f"--user-data-dir={profile}", *_ARGS]
     if own and sys.platform.startswith("linux"):
         # its sandbox needs rights that only an installed package gets
@@ -84,6 +89,25 @@ async def open_window(
     if not window.open():
         raise BrowserLaunchError("the browser ended before it showed a window")
     return window
+
+
+def _let_sandbox_read(program: Path) -> None:
+    """Let the sandbox of an unpacked Chromium read its folder; its own set-up does it.
+
+    Without that its window opens on Windows and never loads a page.
+    """
+    set_up = program.with_name("setup.exe")
+    if sys.platform != "win32" or not set_up.is_file():
+        return
+    try:
+        subprocess.run(
+            [str(set_up), f"--configure-browser-in-directory={program.parent}"],
+            capture_output=True,
+            timeout=SET_UP_S,
+            creationflags=subprocess.CREATE_NO_WINDOW,
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        logger.warning("The browser's folder was not prepared", error=str(exc))
 
 
 def _ask_windows(pid: int) -> None:
