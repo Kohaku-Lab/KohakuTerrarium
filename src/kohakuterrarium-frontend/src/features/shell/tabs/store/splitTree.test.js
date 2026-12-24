@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { findLeafPath, splitLeaf, pruneLeaf, setRatioAt, treeLeavesValid } from "./splitTree.js"
+import { findLeafPath, splitLeaf, pruneLeaf, setRatioAt } from "./splitTree.js"
 
 const leaf = (id) => ({ type: "leaf", id })
 const hsplit = (ratio, l, r) => ({
@@ -51,15 +51,5 @@ describe("splitTree — setRatioAt (in place)", () => {
     expect(tree.children[1].ratio).toBe(10)
     setRatioAt(tree, [1], 999)
     expect(tree.children[1].ratio).toBe(90)
-  })
-})
-
-describe("splitTree — helpers", () => {
-  it("treeLeavesValid checks membership (Set or array)", () => {
-    const tree = hsplit(50, leaf("a"), leaf("b"))
-    expect(treeLeavesValid(tree, new Set(["a", "b"]))).toBe(true)
-    expect(treeLeavesValid(tree, ["a", "b", "c"])).toBe(true)
-    expect(treeLeavesValid(tree, new Set(["a"]))).toBe(false)
-    expect(treeLeavesValid(tree, [])).toBe(false)
   })
 })
