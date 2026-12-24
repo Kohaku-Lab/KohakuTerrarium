@@ -128,13 +128,13 @@ def saved_name(session: str) -> str:
     if session in map(normalize_session_stem, files):
         return session
     wanted, titled, shown = _plain(session), [], []
-    for path in files:
-        if (saved := read_entry_from_disk(path)) is None:
-            continue
-        if wanted == _plain(saved.title):
-            titled.append(normalize_session_stem(path))
-        elif not saved.title.strip() and wanted == _plain(saved.shown):
-            shown.append(normalize_session_stem(path))
+    for row in listed(files, files):
+        parts = [saved for part in row.parts if (saved := read_entry_from_disk(part))]
+        about = next((one for one in parts if one.shown), None)
+        said = (about.shown, one_line(about.shown, 60)) if about else ()
+        if wanted in map(_plain, said):
+            same = titled if about.title.strip() else shown
+            same.append(normalize_session_stem(row.path))
     found = titled or shown
     return found[0] if len(found) == 1 else ""
 

@@ -68,6 +68,19 @@ def test_a_session_says_what_it_is_about_who_and_how_far_then_when(
     }
 
 
+def test_a_team_and_a_long_name_are_found_as_the_list_shows_them(monkeypatch, tmp_path):
+    monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path))
+    team = [{"on_node": "_host", "sid": "s-a"}, {"on_node": "w1", "sid": "s-b"}]
+    both = {"name": "Limiter bug", "cluster_members": team}
+    _session(tmp_path, "s-a", meta=both)
+    _session(tmp_path, "s-b", meta=both, age=60)
+    _session(tmp_path, "s-long", [("user", "why does the limiter drop calls " * 4)])
+
+    called = {entry.name for entry in saved_sessions()}
+    assert len(called) == 2
+    assert {saved_name(name) for name in called} == {"s-a", "s-long"}
+
+
 def test_no_folder_and_an_unreadable_file(monkeypatch, tmp_path):
     monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path / "none"))
     assert saved_sessions() == []
