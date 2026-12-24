@@ -14,6 +14,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+import kohakuterrarium.session.run_state as run_state
 from kohakuterrarium.errors import error_text
 from kohakuterrarium.laboratory._internal.app.app import AppMessage
 from kohakuterrarium.laboratory.adapters.file_scopes import resolve_in_scope
@@ -307,7 +308,15 @@ class TerrariumSessionAdapter:
             }
         if path and (store is None or session_key(store.path) != session_key(path)):
             raise ValueError("session_path does not match the live graph")
-        removed = await unload_session_graph(self._engine, graph_id)
+        # Unloading stops every creature; that must not read as the user stopping them.
+        if store is not None:
+            run_state.freeze(store)
+        try:
+            removed = await unload_session_graph(self._engine, graph_id)
+        except BaseException:
+            if store is not None:
+                run_state.thaw(store)
+            raise
         if self._session_attacher is not None:
             self._session_attacher.end_graph(graph_id)
         if store is not None:

@@ -1724,8 +1724,17 @@ class TestWorkerSessionResume:
         assert "not_delivered" not in str(back.agent.conversation_history)
 
         # Without one machine the others resume, and that one follows when it is there.
-        await lifecycle.stop_session(service, graph_id)
-        await cluster.stop_worker("w3")
+        # Its process ends before the host has the last thing it recorded.
+        send = SessionEventTee._send_item
+
+        async def not_of_w3(self, wire_type, body):
+            on_w3 = self._node is workers["w3"][0]
+            await (_never_sent if on_w3 else send)(self, wire_type, body)
+
+        with monkeypatch.context() as unsent:
+            unsent.setattr(SessionEventTee, "_send_item", not_of_w3)
+            await lifecycle.stop_session(service, graph_id)
+            await cluster.stop_worker("w3")
         await wait_until(lambda: "w3" not in service.connected_nodes())
         async with httpx.AsyncClient(transport=transport, base_url="http://kt") as http:
             named = await http.post(
@@ -1751,6 +1760,7 @@ class TestWorkerSessionResume:
                 assert (missing["creature_id"], missing["home_node"]) == (bravo, "w3")
         await cluster.start_worker("w3")
         await wait_until(lambda: cluster_groups(service) == team, timeout=15)
+        # The session was stopped, not its creature: that one runs with it again.
         assert workers["w3"][1].get_creature(bravo).is_running
 
     async def _same_recipe_twice(self, cluster, tmp_path, monkeypatch):
