@@ -379,7 +379,7 @@ CHANGES = {
         {"tray": "on", "keep_awake": "never", "shortcut": "Ctrl+Alt+K"},
         {"keep_awake": "always"},
     ),
-    "node": ({"process": "separate"}, {"process": "elsewhere"}),
+    "node": ({"process": "same"}, {"process": "elsewhere"}),
     "updates": (
         {"at_start": "manual", "stay_on": "3.0.1", "source": "https://mirror.example"},
         {"source": "http://mirror.example"},
@@ -398,7 +398,10 @@ CHANGES = {
 }
 
 
-async def test_a_change_tells_the_old_value_and_the_call_it_gives_undoes_it(tmp_path):
+async def test_a_change_tells_the_old_value_and_the_call_it_gives_undoes_it(
+    tmp_path, monkeypatch
+):
+    monkeypatch.delenv("KT_NODE_PROCESS", raising=False)
     here = _here(tmp_path)
     assert set(CHANGES) == {entry.id for entry in ENTRIES if entry.write}
     approvals.choose(True)
