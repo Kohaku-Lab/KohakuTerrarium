@@ -275,7 +275,7 @@ async def test_only_a_pressed_yes_lets_the_listed_calls_run_once(tmp_path):
     remark = {"place": "a.txt:1", "text": "say two"}
     assert talk.press(first.id, "submit", remarks=[remark]) == "accepted"
     second = await talk.asked("Put it in now?")
-    assert "1. a.txt:1: say two" in talk.heard()
+    assert "- a.txt:1: say two" in talk.heard()
     assert [one.id for one in talk.questions()] == [second.id]
     assert second.id == f"{first.id.split('-')[0]}-2"
     await talk.rests()

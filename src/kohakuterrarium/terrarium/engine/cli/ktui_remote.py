@@ -12,6 +12,7 @@ import sys
 
 from kohakuterrarium.builtins.ktui.config import KtuiConfig
 from kohakuterrarium.builtins.ktui.launcher import pick_running
+from kohakuterrarium.builtins.ktui.managers import Managers
 from kohakuterrarium.builtins.ktui.notices import LINK, UNTIL_REPLACED, tell_about
 from kohakuterrarium.builtins.ktui.remote import RemoteError, RemoteSession
 from kohakuterrarium.builtins.ktui.remote_errors import NotRunning
@@ -120,11 +121,13 @@ async def _attach_once(
     show_in(shell, session)
     shell.chrome.capture()
     link = asyncio.get_running_loop().create_task(session.run())
+    asked = asyncio.create_task(Managers(shell, session).follow())
     try:
         await shell.run()
     finally:
         shell.chrome.release()
         link.cancel()
+        asked.cancel()
         await session.close()
     if shell.next_attach:
         keep_full_screen(shell.mode == "fullscreen")
