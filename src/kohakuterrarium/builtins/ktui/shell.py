@@ -43,6 +43,7 @@ from kohakuterrarium.builtins.ktui.updates import notice as update_notice
 from kohakuterrarium.builtins.ktui.sessions import Sessions
 from kohakuterrarium.builtins.ktui.setup.setup import Setup
 from kohakuterrarium.builtins.ktui.splits import Splits
+from kohakuterrarium.builtins.ktui.starting import Starting
 from kohakuterrarium.builtins.ktui.sign_in import SignIn
 from kohakuterrarium.builtins.ktui.tool_bodies import MediaPlace
 from kohakuterrarium.builtins.ktui.settings import Settings
@@ -108,6 +109,7 @@ class KtuiShell(ShellInput):
         self.messages = MessageActions(self)
         self.composing = ComposerHelper(self)
         self.sessions = Sessions(self)
+        self.starting = Starting(self)
         self.forms = Forms(self)
         self.config_edit = ConfigEdit(self)
         self.sign_in = SignIn(self)
@@ -118,7 +120,7 @@ class KtuiShell(ShellInput):
         # the session of the same server to attach to after this one, the creature to show
         # and what stands in the input box there
         self.next_attach: tuple[str, str, str] | None = None
-        # the creature setup chose: the launcher starts it after this session ends
+        # the creature or team setup or /new chose: the launcher starts it after this session
         self.next_creature: str | None = None
         # where that creature works; empty: where ktui was started
         self.next_folder = ""

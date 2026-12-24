@@ -16,6 +16,7 @@ from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.resume.target import SUCCESSOR_KEY
 from kohakuterrarium.studio.sessions import index_hooks
 from kohakuterrarium.studio.sessions.live.registry import live_sessions
+from kohakuterrarium.studio.sessions.live.starting import file_made, store_opened
 from kohakuterrarium.studio.sessions.registry import registry_for
 from kohakuterrarium.terrarium.session.observers import observe_session_stores
 from kohakuterrarium.utils.logging import get_logger
@@ -89,10 +90,14 @@ def mark_live(engine: Any, graph_id: str, store: Any) -> dict | None:
     return live_sessions().add(
         path,
         session_id=graph_id,
-        session_dir=str(getattr(engine, "_session_dir", None) or Path(path).parent),
+        session_dir=_session_dir_of(engine, path),
         boot_id=run_state.BOOT_ID,
         server=run_state.SERVER_KEY,
     )
+
+
+def _session_dir_of(engine: Any, path: str | Path) -> str:
+    return str(getattr(engine, "_session_dir", None) or Path(path).parent)
 
 
 def track(engine: Any) -> None:
@@ -107,10 +112,14 @@ def track(engine: Any) -> None:
     if listener is None:
         hosted: set[str] = set()
 
+        def opening(graph_id: str, path: Path) -> None:
+            file_made(graph_id, path, _session_dir_of(engine, path))
+
         def listener(graph_id: str, store: Any) -> None:
             mark_live(engine, graph_id, store)
             if (path := _store_path(store)) is not None:
                 hosted.add(path)
+                store_opened(store.path)
 
         def emptied(graph_id: str, store: Any) -> None:
             untrack_store(store)
@@ -124,7 +133,9 @@ def track(engine: Any) -> None:
             hosted.difference_update([path for path in hosted - held if _settled(path)])
 
         setattr(engine, _LISTENER_ATTR, listener)
-        stores = observe_session_stores(engine, listener, saved=saved, emptied=emptied)
+        stores = observe_session_stores(
+            engine, listener, opening=opening, saved=saved, emptied=emptied
+        )
     stores = observe_session_stores(engine, listener)
     for graph_id, store in list(stores.items()):
         listener(graph_id, store)

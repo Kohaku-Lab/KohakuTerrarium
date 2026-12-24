@@ -13,6 +13,8 @@ CREATE_SUSPENDED = 0x4
 _KILL_ON_CLOSE = 0x2000
 _MAY_LEAVE = 0x800
 _ACCOUNTING = 1
+_PROCESS_LIST = 3
+_MOST_PROCESSES = 4096
 _NEWS_PORT = 7
 _EXTENDED_LIMITS = 9
 _NEW_PROCESS = 6
@@ -56,6 +58,14 @@ class _Accounting(ctypes.Structure):
     ]
 
 
+class _Processes(ctypes.Structure):
+    _fields_ = [
+        ("Assigned", wintypes.DWORD),
+        ("Listed", wintypes.DWORD),
+        ("Ids", ctypes.c_size_t * _MOST_PROCESSES),
+    ]
+
+
 class _NewsPort(ctypes.Structure):
     _fields_ = [("Key", ctypes.c_void_p), ("Port", wintypes.HANDLE)]
 
@@ -81,6 +91,7 @@ def _kernel32() -> Any:
     )
     kernel.AssignProcessToJobObject.argtypes = (handle, handle)
     kernel.TerminateJobObject.argtypes = (handle, wintypes.UINT)
+    kernel.TerminateProcess.argtypes = (handle, wintypes.UINT)
     kernel.IsProcessInJob.argtypes = (handle, handle, ctypes.c_void_p)
     kernel.CreateIoCompletionPort.argtypes = (
         *(handle, handle, ctypes.c_size_t),
@@ -161,6 +172,27 @@ class ProcessJob:
     def terminate(self) -> None:
         """End every process of the job."""
         _kernel32().TerminateJobObject(self._handle, 1)
+
+    def processes(self) -> set[int]:
+        """The ids of the processes of the job that have not ended."""
+        found = _Processes()
+        _kernel32().QueryInformationJobObject(
+            *(self._handle, _PROCESS_LIST, ctypes.byref(found), ctypes.sizeof(found)),
+            None,
+        )
+        return set(found.Ids[: found.Listed])
+
+    def end(self, pid: int) -> None:
+        """End the process ``pid`` if it is one of the job."""
+        kernel = _kernel32()
+        process = kernel.OpenProcess(_JOB_ACCESS, False, pid)
+        if not process:
+            return
+        ours = wintypes.BOOL()
+        kernel.IsProcessInJob(process, self._handle, ctypes.byref(ours))
+        if ours:
+            kernel.TerminateProcess(process, 1)
+        kernel.CloseHandle(process)
 
     def running(self) -> int:
         """How many processes of the job have not ended."""

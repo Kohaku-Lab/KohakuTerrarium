@@ -115,7 +115,7 @@ class GemPlaces:
                 await self._read_on()
                 times += self._tell_results()
             except Exception:  # noqa: BLE001 - the next look may do better
-                logger.exception("What a Gem said was not read", gem=self._gem.name)
+                logger.exception("What a Gems said was not read", gem=self._gem.name)
             await self._clock.wait_until(min(times), self._changed)
 
     async def _read_on(self) -> None:

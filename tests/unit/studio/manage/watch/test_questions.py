@@ -7,7 +7,9 @@ import pytest
 from kohakuterrarium.studio.manage.caller import Reach
 from kohakuterrarium.studio.persistence.session_index import close_session_index
 from kohakuterrarium.studio.symbionts.host import SymbiontHost
-from kohakuterrarium.terrarium.creature.ops import agent_toggle_plugin
+from kohakuterrarium.terrarium.creature.modules import (
+    agent_toggle_plugin,
+)
 from kohakuterrarium.terrarium.service.direct import question_of, send_direct
 from kohakuterrarium.terrarium.tools.spawn import GroupAddNodeTool
 

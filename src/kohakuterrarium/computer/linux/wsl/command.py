@@ -3,6 +3,7 @@
 import os
 import shutil
 from collections.abc import Callable, Mapping
+from pathlib import Path
 
 from kohakuterrarium.computer.commands import run_command
 from kohakuterrarium.computer.errors import PlaceUnavailableError
@@ -19,9 +20,11 @@ def wsl_program() -> str | None:
     return shutil.which("wsl.exe")
 
 
-def wsl_environment() -> dict[str, str]:
-    """The environment that makes ``wsl.exe`` itself write UTF-8."""
-    return {**os.environ, "WSL_UTF8": "1"}
+def wsl_environment(temp: Path | None = None) -> dict[str, str]:
+    """The environment that makes ``wsl.exe`` itself write UTF-8; ``temp`` is where it
+    keeps what it downloads."""
+    given = {**os.environ, "WSL_UTF8": "1"}
+    return given if temp is None else {**given, "TMP": str(temp), "TEMP": str(temp)}
 
 
 def inside(distribution: str, *command: str, **variables: str) -> list[str]:
@@ -44,6 +47,7 @@ async def wsl(
     *arguments: str,
     timeout: float | None = ASK_S,
     on_line: Callable[[str], None] | None = None,
+    temp: Path | None = None,
 ) -> str:
     """Run ``wsl.exe`` with ``arguments`` and return its output."""
     program = wsl_program()
@@ -55,7 +59,7 @@ async def wsl(
         failure=WslError,
         timeout=timeout,
         on_line=on_line,
-        env=wsl_environment(),
+        env=wsl_environment(temp),
     )
 
 

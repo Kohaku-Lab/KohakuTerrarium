@@ -69,9 +69,10 @@ ROUTES: dict[tuple[str, str], dict] = {
     },
     ("GET", "/search/status"): {},
     ("GET", "/search"): {"params": {"q": "marker", "mode": "fts"}},
+    ("POST", "/search/prepare"): {},
     ("POST", "/search/build"): {"json": {}},
     ("WS", "/search/build"): {},
-    # Former names of the four routes above.
+    # Former names of the routes above, without prepare.
     ("GET", "/memory/status"): {},
     ("GET", "/memory/search"): {"params": {"q": "marker", "mode": "fts"}},
     ("POST", "/memory/build"): {"json": {}},
@@ -477,6 +478,7 @@ def test_only_these_modules_know_the_folder_of_the_whole_server():
         if "_session_dir()" in path.read_text(encoding="utf-8")
     }
     assert knowing == {
+        "auth/first_admin.py",
         "auth/namespace.py",
         "boot_restore.py",
         "deps.py",

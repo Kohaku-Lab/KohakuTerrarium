@@ -279,9 +279,13 @@ worker 在掛上 store 的當下，也會安裝一個
    的 APP 訊息（snapshot 是 type `meta`、每次 append 是
    type `event`）泵送給主機。
 4. 每次圖檢查點之後，傳送有變動的 `meta` key，這樣之後加入的
-   成員和頻道在 resume 時也會回來。
+   成員和頻道在 resume 時也會回來。為生物選擇的內容（模型、插件、
+   工具及其選項、提示詞修改、所顯示的分支）一儲存就會送出。
 5. 送出每一則頻道訊息（type `channel`），編號與 worker 檔案裡的相
    同。送出前先詢問鏡像已有什麼。
+6. 送出每個已結束的子代理的對話（type `runs` 和 `run_piece`），一次
+   一小塊，而且只在沒有其他內容等待時送出。中斷的傳輸會從停下的地
+   方繼續。
 
 主機執行一個 **`SessionMirrorWriter`**，接收這些訊息並寫進
 自己的 session 目錄下的**鏡像 store**

@@ -1,11 +1,25 @@
 """Sub-agent run metadata and conversations."""
 
 import time
-from collections.abc import Callable
-from typing import Any
+from collections.abc import Callable, Collection
+from pathlib import Path
+from typing import Any, NamedTuple
 
 from kohakuterrarium.session.store.events.counters import restore_subagent_counters
 from kohakuterrarium.session.vault.io import key_text, read_values, scan_keys
+
+
+class RunKey(NamedTuple):
+    """What names one run in a session."""
+
+    parent: str
+    name: str
+    run: int
+
+    @property
+    def prefix(self) -> str:
+        """What the keys of its rows begin with."""
+        return f"{self.parent}:{self.name}:{self.run}"
 
 
 class SubagentRecordsMixin:
@@ -16,6 +30,17 @@ class SubagentRecordsMixin:
 
     def _init_subagents(self) -> None:
         self._subagent_runs: dict[str, int] = {}
+        # Told the key of each run that was saved.
+        self._run_subscribers: list[Callable[[RunKey], None]] = []
+
+    def subscribe_runs(self, callback: Callable[[RunKey], None]) -> None:
+        """Have ``callback`` told of each run saved from now on, on the saving thread."""
+        self._run_subscribers.append(callback)
+
+    def unsubscribe_runs(self, callback: Callable[[RunKey], None]) -> None:
+        """Remove a callback; one that is not registered is no error."""
+        if callback in self._run_subscribers:
+            self._run_subscribers.remove(callback)
 
     def _restore_subagent_counters(self) -> None:
         restore_subagent_counters(self.subagents, self._subagent_runs)
@@ -55,6 +80,35 @@ class SubagentRecordsMixin:
         if conv_json is not None:
             self.subagents[f"{prefix}:conversation"] = conv_json
         self.subagents[f"{prefix}:meta"] = meta
+        for told in tuple(self._run_subscribers):
+            told(RunKey(parent, name, run))
+
+    def keep_subagent(
+        self, key: RunKey, meta: dict, conversation: Path | None = None
+    ) -> None:
+        """Save a run of another machine, its conversation from a file of JSON text.
+
+        The file is never whole in memory.
+        """
+        if conversation is not None:
+            with conversation.open("rb") as file:
+                self.subagents.put_file(f"{key.prefix}:conversation", file)
+        self.subagents[f"{key.prefix}:meta"] = meta
+
+    def subagent_metas(self, keys: Collection[RunKey]) -> dict[RunKey, dict]:
+        """The metadata of those of ``keys`` that are saved here."""
+        rows = {f"{key.prefix}:meta": key for key in keys}
+        found = read_values(self.subagents, list(rows), what="sub-agent run")
+        return {rows[key_text(row)]: meta for row, meta in found}
+
+    def subagent_keys(self) -> list[RunKey]:
+        """Every run saved here, in key order."""
+        found = []
+        for key in map(key_text, scan_keys(self.subagents)):
+            parts = key.removesuffix(":meta").rsplit(":", 2)
+            if key.endswith(":meta") and len(parts) == 3 and parts[2].isdecimal():
+                found.append(RunKey(parts[0], parts[1], int(parts[2])))
+        return found
 
     def load_subagent_meta(self, parent: str, name: str, run: int) -> dict | None:
         """Load sub-agent run metadata."""
@@ -77,38 +131,21 @@ class SubagentRecordsMixin:
         self, *, parent: str | None = None, name: str | None = None
     ) -> list[dict[str, Any]]:
         """Return persisted sub-agent run metadata in key order."""
-        wanted: list[str] = []
-        identities: dict[str, tuple[str, str, int]] = {}
-        for key in map(key_text, scan_keys(self.subagents)):
-            if not key.endswith(":meta"):
-                continue
-            identity = key[: -len(":meta")].rsplit(":", 2)
-            if len(identity) != 3:
-                continue
-            entry_parent, entry_name, run_text = identity
-            try:
-                run = int(run_text)
-            except ValueError:
-                continue
-            if parent is not None and entry_parent != parent:
-                continue
-            if name is not None and entry_name != name:
-                continue
-            wanted.append(key)
-            identities[key] = (entry_parent, entry_name, run)
-        rows: list[dict[str, Any]] = []
-        for key, meta in read_values(self.subagents, wanted, what="sub-agent run"):
-            entry_parent, entry_name, run = identities[key]
-            rows.append(
-                {
-                    "parent": entry_parent,
-                    "name": entry_name,
-                    "run": run,
-                    "job_id": meta.get("job_id") if isinstance(meta, dict) else None,
-                    "meta": meta,
-                }
-            )
-        return rows
+        keys = [
+            key
+            for key in self.subagent_keys()
+            if parent in (None, key.parent) and name in (None, key.name)
+        ]
+        return [
+            {
+                "parent": key.parent,
+                "name": key.name,
+                "run": key.run,
+                "job_id": meta.get("job_id") if isinstance(meta, dict) else None,
+                "meta": meta,
+            }
+            for key, meta in self.subagent_metas(keys).items()
+        ]
 
     def find_subagent_run(
         self, job_id: str, *, parent: str | None = None

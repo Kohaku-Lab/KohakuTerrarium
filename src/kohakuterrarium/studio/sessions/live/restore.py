@@ -33,6 +33,7 @@ from kohakuterrarium.studio.sessions.live.run_classes import (
     read_run_classes,
     read_waiting_inputs,
 )
+from kohakuterrarium.studio.sessions.live.unfinished import remove_unfinished
 from kohakuterrarium.studio.sessions.registry import release_stale_store
 from kohakuterrarium.utils.file.lock import FileLock, FileLockBusy
 from kohakuterrarium.utils.logging import get_logger
@@ -78,7 +79,7 @@ async def restore_row(
         registry.remove(path)
         return {"path": path, "status": "missing"}
     boot = run_state.BOOT_ID
-    registry.update(path, claimed_by=boot, coming=boot, failed=None)
+    registry.update(path, claimed_by=boot, coming=boot, starting=None, failed=None)
     try:
         if refusal_for is not None:
             session_dir = row.get("session_dir") or ""
@@ -124,7 +125,7 @@ async def restore_row(
     }
 
 
-def _hosted_by_another_server(row: dict) -> bool:
+def hosted_by_another_server(row: dict) -> bool:
     """Whether ``row`` belongs to a different server sharing this config dir."""
     server = row.get("server")
     return bool(server and run_state.SERVER_KEY and server != run_state.SERVER_KEY)
@@ -201,6 +202,20 @@ def drop_merged(rows: list[dict]) -> tuple[list[dict], list[dict]]:
     return kept, outcomes
 
 
+async def _cleared_up(row: dict) -> bool:
+    """Whether a session whose start was cut off is not to be opened: its row goes then."""
+    start = row.get("starting")
+    if not start:
+        return False
+    again = not start["comes_back"]
+    removed = await asyncio.to_thread(
+        remove_unfinished, row["path"], even_recorded=again
+    )
+    if removed or again:
+        live_sessions().remove(row["path"])
+    return removed or again
+
+
 async def restore_live_sessions(
     service_for_dir: ServiceForDir,
     refusal_for: RefusalFor | None = None,
@@ -220,11 +235,14 @@ async def restore_live_sessions(
         row
         for row in (registry.rows() if rows is None else rows)
         if run_state.BOOT_ID not in (row.get("claimed_by"), row.get("boot_id"))
-        and not _hosted_by_another_server(row)
+        and not hosted_by_another_server(row)
     ]
     left, outcomes = await asyncio.to_thread(drop_merged, left)
     for row in left:
         if _held_elsewhere(row["path"]):
+            continue
+        if await _cleared_up(row):
+            outcomes.append({"path": row["path"], "status": "never_started"})
             continue
         try:
             target = await _target_of(row["path"])

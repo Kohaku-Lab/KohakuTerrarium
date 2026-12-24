@@ -19,6 +19,7 @@ from kohakuterrarium.modules.user_command.base import UserCommandResult
 from kohakuterrarium.session.readonly.live import LiveReadView
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.testing.llm import ScriptedLLM
+from kohakuterrarium.terrarium.creature import modules as cm
 from kohakuterrarium.terrarium.creature import ops as co
 from tests.helpers.loop_witness import LoopWitness
 
@@ -156,14 +157,14 @@ class _Helper:
 class TestNativeToolOptions:
     def test_inventory_none(self):
         ag = SimpleNamespace(registry=None, native_tool_options=None)
-        assert co.agent_native_tool_inventory(ag) == []
+        assert cm.agent_native_tool_inventory(ag) == []
 
     def test_inventory_lists_provider_native(self):
         ag = SimpleNamespace(
             registry=_Registry({"x": _Tool()}),
             native_tool_options=_Helper({"x": {"k": "v"}}),
         )
-        out = co.agent_native_tool_inventory(ag)
+        out = cm.agent_native_tool_inventory(ag)
         assert out[0]["name"] == "x"
         assert out[0]["values"] == {"k": "v"}
 
@@ -175,26 +176,26 @@ class TestNativeToolOptions:
             registry=_Registry({"y": _NonNative()}),
             native_tool_options=_Helper(),
         )
-        assert co.agent_native_tool_inventory(ag) == []
+        assert cm.agent_native_tool_inventory(ag) == []
 
     def test_get_native_tool_options(self):
         ag = SimpleNamespace(native_tool_options=_Helper({"x": {"a": 1}}))
-        assert co.agent_get_native_tool_options(ag) == {"x": {"a": 1}}
+        assert cm.agent_get_native_tool_options(ag) == {"x": {"a": 1}}
 
     def test_get_native_options_missing_helper(self):
         ag = SimpleNamespace(native_tool_options=None)
-        assert co.agent_get_native_tool_options(ag) == {}
+        assert cm.agent_get_native_tool_options(ag) == {}
 
     def test_set_native_tool_options(self):
         h = _Helper()
         ag = SimpleNamespace(native_tool_options=h)
-        co.agent_set_native_tool_options(ag, "x", {"k": "v"})
+        cm.agent_set_native_tool_options(ag, "x", {"k": "v"})
         assert h.data == {"x": {"k": "v"}}
 
     def test_set_native_options_missing_helper_raises(self):
         ag = SimpleNamespace(native_tool_options=None)
         with pytest.raises(ValueError):
-            co.agent_set_native_tool_options(ag, "x", {})
+            cm.agent_set_native_tool_options(ag, "x", {})
 
 
 # ── plugins ────────────────────────────────────────────────────
@@ -254,11 +255,11 @@ class _PMgr:
 class TestPlugins:
     def test_list_plugins_none(self):
         ag = SimpleNamespace(plugin_manager=None, plugins=None)
-        assert co.agent_list_plugins(ag) == []
+        assert cm.agent_list_plugins(ag) == []
 
     def test_list_plugins_objects(self):
         ag = SimpleNamespace(plugins=_PMgr({"p1": _Plugin("p1")}))
-        out = co.agent_list_plugins(ag)
+        out = cm.agent_list_plugins(ag)
         assert out[0]["name"] == "p1"
 
     def test_list_plugins_dict_entries(self):
@@ -267,59 +268,59 @@ class TestPlugins:
                 return [{"name": "x", "enabled": True}]
 
         ag = SimpleNamespace(plugins=_D())
-        assert co.agent_list_plugins(ag) == [{"name": "x", "enabled": True}]
+        assert cm.agent_list_plugins(ag) == [{"name": "x", "enabled": True}]
 
     def test_plugin_inventory_none(self):
         ag = SimpleNamespace(plugins=None)
-        assert co.agent_plugin_inventory(ag) == []
+        assert cm.agent_plugin_inventory(ag) == []
 
     def test_plugin_inventory_filled(self):
         ag = SimpleNamespace(plugins=_PMgr({"p1": _Plugin("p1")}))
-        out = co.agent_plugin_inventory(ag)
+        out = cm.agent_plugin_inventory(ag)
         assert out[0]["name"] == "p1"
 
     def test_get_plugin_options_unknown_raises(self):
         ag = SimpleNamespace(plugins=_PMgr())
         with pytest.raises(KeyError):
-            co.agent_get_plugin_options(ag, "ghost")
+            cm.agent_get_plugin_options(ag, "ghost")
 
     def test_get_plugin_options_no_pm(self):
         ag = SimpleNamespace(plugins=None)
         with pytest.raises(KeyError):
-            co.agent_get_plugin_options(ag, "x")
+            cm.agent_get_plugin_options(ag, "x")
 
     def test_get_plugin_options_filled(self):
         ag = SimpleNamespace(plugins=_PMgr({"p1": _Plugin("p1", options={"k": "v"})}))
-        out = co.agent_get_plugin_options(ag, "p1")
+        out = cm.agent_get_plugin_options(ag, "p1")
         assert out["name"] == "p1"
         assert out["options"] == {"k": "v"}
 
     def test_set_plugin_options_no_helper(self):
         ag = SimpleNamespace(plugin_options=None)
         with pytest.raises(ValueError):
-            co.agent_set_plugin_options(ag, "x", {})
+            cm.agent_set_plugin_options(ag, "x", {})
 
     def test_set_plugin_options(self):
         h = _Helper()
         ag = SimpleNamespace(plugin_options=h)
-        co.agent_set_plugin_options(ag, "x", {"k": "v"})
+        cm.agent_set_plugin_options(ag, "x", {"k": "v"})
         assert h.data == {"x": {"k": "v"}}
 
     async def test_toggle_plugin_no_pm(self):
         ag = SimpleNamespace(plugins=None)
         with pytest.raises(ValueError):
-            await co.agent_toggle_plugin(ag, "x")
+            await cm.agent_toggle_plugin(ag, "x")
 
     async def test_toggle_plugin_disable(self):
         ag = SimpleNamespace(plugins=_PMgr({"p1": _Plugin("p1")}))
-        out = await co.agent_toggle_plugin(ag, "p1")
+        out = await cm.agent_toggle_plugin(ag, "p1")
         assert out["enabled"] is False
 
     async def test_toggle_plugin_enable(self):
         pm = _PMgr({"p1": _Plugin("p1")})
         pm.disable("p1")
         ag = SimpleNamespace(plugins=pm)
-        out = await co.agent_toggle_plugin(ag, "p1")
+        out = await cm.agent_toggle_plugin(ag, "p1")
         assert out["enabled"] is True
 
     async def test_toggle_plugin_unknown_raises(self):
@@ -329,7 +330,7 @@ class TestPlugins:
         name) and returned ``{"enabled": True}`` regardless."""
         ag = SimpleNamespace(plugins=_PMgr({"p1": _Plugin("p1")}))
         with pytest.raises(KeyError):
-            await co.agent_toggle_plugin(ag, "ghost")
+            await cm.agent_toggle_plugin(ag, "ghost")
 
     async def test_toggle_plugin_explicit_target_is_idempotent(self):
         """Regression guard for B-e2e-2: an explicit ``enabled`` target
@@ -339,11 +340,11 @@ class TestPlugins:
         pm = _PMgr({"p1": _Plugin("p1")})
         pm.disable("p1")
         ag = SimpleNamespace(plugins=pm)
-        out = await co.agent_toggle_plugin(ag, "p1", enabled=False)
+        out = await cm.agent_toggle_plugin(ag, "p1", enabled=False)
         assert out["enabled"] is False
         assert pm.is_enabled("p1") is False
         # And an explicit enable target turns it on.
-        out = await co.agent_toggle_plugin(ag, "p1", enabled=True)
+        out = await cm.agent_toggle_plugin(ag, "p1", enabled=True)
         assert out["enabled"] is True
         assert pm.is_enabled("p1") is True
 
@@ -354,11 +355,11 @@ class TestPlugins:
 class TestModuleCatalog:
     def test_list_modules_empty(self):
         ag = SimpleNamespace(registry=None, native_tool_options=None, plugins=None)
-        assert co.agent_list_modules(ag) == []
+        assert cm.agent_list_modules(ag) == []
 
     def test_get_module_options_plugin(self):
         ag = SimpleNamespace(plugins=_PMgr({"p1": _Plugin("p1")}))
-        out = co.agent_get_module_options(ag, "plugin", "p1")
+        out = cm.agent_get_module_options(ag, "plugin", "p1")
         assert out["type"] == "plugin"
 
     def test_get_module_options_native_tool(self):
@@ -366,46 +367,46 @@ class TestModuleCatalog:
             registry=_Registry({"t1": _Tool()}),
             native_tool_options=_Helper({"t1": {"k": "v"}}),
         )
-        out = co.agent_get_module_options(ag, "native_tool", "t1")
+        out = cm.agent_get_module_options(ag, "native_tool", "t1")
         assert out["options"] == {"k": "v"}
 
     def test_get_module_options_unknown_tool_raises(self):
         ag = SimpleNamespace(registry=_Registry({}), native_tool_options=_Helper())
         with pytest.raises(KeyError):
-            co.agent_get_module_options(ag, "native_tool", "ghost")
+            cm.agent_get_module_options(ag, "native_tool", "ghost")
 
     def test_get_module_options_unknown_type_raises(self):
         ag = SimpleNamespace()
         with pytest.raises(ValueError):
-            co.agent_get_module_options(ag, "garbage", "x")
+            cm.agent_get_module_options(ag, "garbage", "x")
 
     def test_set_module_options_unknown_type_raises(self):
         ag = SimpleNamespace()
         with pytest.raises(ValueError):
-            co.agent_set_module_options(ag, "garbage", "x", {})
+            cm.agent_set_module_options(ag, "garbage", "x", {})
 
     async def test_toggle_module_turns_a_tool_off_and_on(self, tmp_path):
         agent = await _tool_agent(tmp_path)
-        out = await co.agent_toggle_module(agent, "tool", "probe")
+        out = await cm.agent_toggle_module(agent, "tool", "probe")
         assert out == {"name": "probe", "enabled": False, "warning": ""}
         assert agent.is_tool_enabled("probe") is False
-        out = await co.agent_toggle_module(agent, "tool", "probe")
+        out = await cm.agent_toggle_module(agent, "tool", "probe")
         assert out["enabled"] is True and agent.is_tool_enabled("probe")
 
     async def test_toggle_module_native_tool_checks_the_kind(self, tmp_path):
         agent = await _tool_agent(tmp_path)
         with pytest.raises(KeyError):
-            await co.agent_toggle_module(agent, "native_tool", "probe")
+            await cm.agent_toggle_module(agent, "native_tool", "probe")
         with pytest.raises(KeyError):
-            await co.agent_toggle_module(agent, "tool", "hosted")
-        out = await co.agent_toggle_module(agent, "native_tool", "hosted")
+            await cm.agent_toggle_module(agent, "tool", "hosted")
+        out = await cm.agent_toggle_module(agent, "native_tool", "hosted")
         assert out["enabled"] is False
         assert agent.disabled_tools == frozenset({"hosted"})
 
     async def test_list_modules_carries_tool_origin_and_state(self, tmp_path):
         agent = await _tool_agent(tmp_path)
         agent.set_tool_enabled("probe", False)
-        rows = {(m["type"], m["name"]): m for m in co.agent_list_modules(agent)}
+        rows = {(m["type"], m["name"]): m for m in cm.agent_list_modules(agent)}
         probe = rows[("tool", "probe")]
         assert probe["enabled"] is False
         assert probe["origin"] == {
@@ -420,13 +421,13 @@ class TestModuleCatalog:
 
     async def test_toggle_module_plugin_dispatches(self):
         ag = SimpleNamespace(plugins=_PMgr({"p1": _Plugin("p1")}))
-        out = await co.agent_toggle_module(ag, "plugin", "p1")
+        out = await cm.agent_toggle_module(ag, "plugin", "p1")
         assert "enabled" in out
 
     async def test_toggle_module_unknown_raises(self):
         ag = SimpleNamespace()
         with pytest.raises(ValueError):
-            await co.agent_toggle_module(ag, "garbage", "x")
+            await cm.agent_toggle_module(ag, "garbage", "x")
 
 
 class _Probe(BaseTool):

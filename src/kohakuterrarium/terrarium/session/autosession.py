@@ -199,12 +199,20 @@ class MintedSession:
             delete_store_files(Path(self.store.path))
 
 
+def announce_opening(engine: "Terrarium", graph_id: str, path: Path) -> None:
+    """Tell who follows the sessions of ``engine`` that a graph gets a new file."""
+    if isinstance(engine._session_stores, ObservingSessionStores):
+        engine._session_stores.announce_opening(graph_id, path)
+
+
 async def mint_off_loop(
     engine: "Terrarium", graph_id: str, path: Path, **meta: Any
 ) -> MintedSession:
     """:func:`mint_store` on a thread; the caller attaches or discards the result."""
     replaces = engine._session_stores.get(graph_id)
     created = not path.exists()
+    if created:
+        announce_opening(engine, graph_id, path)
     store = await open_owned_store(mint_store, engine, graph_id, path=path, **meta)
     return MintedSession(store, created, replaces)
 

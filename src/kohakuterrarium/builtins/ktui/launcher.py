@@ -23,8 +23,8 @@ from kohakuterrarium.builtins.ktui.servers import (
     stop_session,
 )
 from kohakuterrarium.builtins.ktui.sessions import recent_sessions
+from kohakuterrarium.builtins.ktui.starting import runnables
 from kohakuterrarium.builtins.ktui.words import many, say, tell
-from kohakuterrarium.cli.select.select import enumerate_runnables
 from kohakuterrarium.computer.desks import delete_desks_of
 from kohakuterrarium.session.files import normalize_session_stem
 from kohakuterrarium.session.store import SessionStore
@@ -68,26 +68,15 @@ def _running_items(url: str, sessions: list[dict]) -> list[dict]:
 
 
 def _runnable_items() -> list[dict]:
-    try:
-        groups = enumerate_runnables()
-    except Exception as exc:
-        logger.debug("catalog not read", error=str(exc))
-        return []
-    items = []
-    several = len(groups) > 1
-    for group in groups:
-        for r in group.items():
-            source = f"{group.source} · " if several and group.source else ""
-            icon = "▦" if r.kind == "terrarium" else "●"
-            items.append(
-                {
-                    "label": f"{icon} {r.name}",
-                    "detail": one_line(source + (r.description or r.ref), 60),
-                    "value": f"run:{r.ref}",
-                    "group": say("start something new"),
-                }
-            )
-    return items
+    return [
+        {
+            "label": f"{e.icon} {e.name}",
+            "detail": one_line(e.about, 60),
+            "value": f"run:{e.action.partition(':')[2]}",
+            "group": say("start something new"),
+        }
+        for e in runnables()
+    ]
 
 
 async def _picker(app: App, items: list[dict], title: str) -> str | None:

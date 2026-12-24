@@ -10,7 +10,10 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.computer.windows.hand.console import at_console_of
-from kohakuterrarium.computer.windows.hand.leaving import with_what_they_started
+from kohakuterrarium.computer.windows.hand.leaving import (
+    with_their_launchers,
+    with_what_they_started,
+)
 
 OUTPUT_BYTES = 20_000
 ASK_EVERY_S = 0.1
@@ -65,6 +68,7 @@ def _end(api, child: subprocess.Popen) -> None:
     open_now = inside & {api.process_of(window) for window in api.windows()}
     child.kill()
     child.wait()
-    stay = with_what_they_started(api, open_now - {child.pid})
+    open_now = with_their_launchers(api, open_now - {child.pid})
+    stay = with_what_they_started(api, open_now)
     for process in inside - stay - {child.pid}:
         api.end(process)

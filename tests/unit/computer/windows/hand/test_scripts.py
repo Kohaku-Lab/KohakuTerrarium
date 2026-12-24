@@ -9,15 +9,16 @@ import pytest
 from kohakuterrarium.computer.windows.hand.api import WindowsApi
 from kohakuterrarium.computer.windows.hand.scripts import run_script
 
-# A program at the console of the script, one apart from it, and a helper.
+# A program at the console of the script, one apart from it, and a helper. Each says itself
+# who it is: in a venv it runs below a launcher, which would take it along.
 OPENS = """
 import subprocess, sys, time
 from pathlib import Path
 OWN_HIDDEN_CONSOLE = 0x08000000
 for name, flags in (("program", 0), ("apart", OWN_HIDDEN_CONSOLE), ("helper", 0)):
-    code = "import time; time.sleep(60)"
-    made = subprocess.Popen([sys.executable, "-c", code], creationflags=flags)
-    Path(name).write_text(str(made.pid))
+    code = "import os, sys, time; open(sys.argv[1], 'w').write(str(os.getpid()))"
+    code += "; time.sleep(60)"
+    subprocess.Popen([sys.executable, "-c", code, name], creationflags=flags)
 time.sleep(60)
 """
 

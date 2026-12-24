@@ -3,8 +3,8 @@
 WORDS: dict[str, tuple[str, ...]] = {
     # kt setup
     "Connect a model. Asks in a terminal; with --source it asks nothing.": (
-        "接上模型。在終端機裡會一步步問你；加上 --source 就不問。",
-        "接上模型。在终端里会一步步问你；加上 --source 就不问。",
+        "連接模型。在終端機裡會一步步問你；加上 --source 就不問。",
+        "连接模型。在终端里会一步步问你；加上 --source 就不问。",
         "モデルに接続します。ターミナルでは順に質問します。--source を付けると質問しません。",
         "모델을 연결합니다. 터미널에서는 차례로 묻고, --source를 붙이면 묻지 않습니다.",
         "Ein Modell verbinden. Im Terminal mit Fragen, mit --source ohne.",
@@ -73,8 +73,8 @@ WORDS: dict[str, tuple[str, ...]] = {
         "fünf kurze Lektionen in einem Übungsordner; ohne Modell als Demo",
     ),
     "only say whether a model is connected": (
-        "只說有沒有接上模型",
-        "只说有没有接上模型",
+        "只說有沒有連接模型",
+        "只说有没有连接模型",
         "モデルに接続済みかどうかだけを表示",
         "모델이 연결되어 있는지만 표시",
         "nur sagen, ob ein Modell verbunden ist",
@@ -222,12 +222,12 @@ WORDS: dict[str, tuple[str, ...]] = {
         "웹 화면 없이(KT 개발자용)",
         "Ohne Weboberfläche (für Entwickler von KT)",
     ),
-    "End a KT that goes on without a window because a Gem lives in it": (
-        "結束因為有 Gem 而沒有視窗仍繼續執行的 KT",
-        "结束因为有 Gem 而没有窗口仍继续运行的 KT",
-        "Gem がいるためにウィンドウなしで動き続けている KT を終了する",
-        "Gem이 살고 있어 창 없이 계속 실행 중인 KT를 종료",
-        "Ein KT beenden, das ohne Fenster weiterläuft, weil ein Gem darin lebt",
+    "End a KT that goes on without a window because a Gems lives in it": (
+        "結束因為有 Gems 而沒有視窗仍繼續執行的 KT",
+        "结束因为有 Gems 而没有窗口仍继续运行的 KT",
+        "Gems がいるためにウィンドウなしで動き続けている KT を終了する",
+        "Gems가 살고 있어 창 없이 계속 실행 중인 KT를 종료",
+        "Ein KT beenden, das ohne Fenster weiterläuft, weil ein Gems darin lebt",
     ),
     "The port the window uses": (
         "視窗使用的連接埠",

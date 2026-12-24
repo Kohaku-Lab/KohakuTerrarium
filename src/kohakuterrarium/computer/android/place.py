@@ -155,6 +155,7 @@ class AndroidPlace:
         await asyncio.to_thread(self.files.remove, desk_id)
 
     async def clear(self) -> None:
+        self._work.forget()
         for name in await asyncio.to_thread(self.files.names):
             await self.remove(name)
         await self._end(BASE)

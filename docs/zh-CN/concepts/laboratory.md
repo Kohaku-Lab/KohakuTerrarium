@@ -282,9 +282,13 @@ KohakuVault 的 SQLite 文件），就在托管它的那个工作节点上。
    的 APP 消息（snapshot 用 type `meta`，每次 append 用 type
    `event`）发送给主机。
 4. 每次图检查点之后，发送有变化的 `meta` 键，这样之后加入的成
-   员和频道在 resume 时也会回来。
+   员和频道在 resume 时也会回来。为生物选择的内容（模型、插件、工
+   具及其选项、提示词修改、所显示的分支）一保存就会发送。
 5. 发送每一条频道消息（type `channel`），编号与工作节点文件里的相
    同。发送前先询问镜像已有什么。
+6. 发送每个已结束的子代理的对话（type `runs` 和 `run_piece`），一次
+   一小块，而且只在没有其他内容等待时发送。中断的传输会从停下的地
+   方继续。
 
 主机运行一个 **`SessionMirrorWriter`**，接收这些消息并把它们
 写入它自己 session 目录下的一个 **mirror store**

@@ -1,0 +1,103 @@
+"""The programs that run, and which of them have a window. Importing this works on
+every system."""
+
+import ctypes
+from collections.abc import Iterator
+from ctypes import wintypes
+
+_CLOAKED = 14
+_ALL_PROCESSES = 0x2
+_NO_HANDLE = 2**64 - 1
+_MAY_ASK = 0x1000
+_LONGEST_PATH = 32_768
+
+
+class _Process(ctypes.Structure):
+    _fields_ = [
+        *(("size", wintypes.DWORD), ("used", wintypes.DWORD)),
+        *(("id", wintypes.DWORD), ("heap", ctypes.c_size_t)),
+        *(("module", wintypes.DWORD), ("threads", wintypes.DWORD)),
+        *(("parent", wintypes.DWORD), ("priority", wintypes.LONG)),
+        *(("flags", wintypes.DWORD), ("name", wintypes.WCHAR * 260)),
+    ]
+
+
+class Programs:
+    """What Windows tells about programs and their windows."""
+
+    def __init__(self) -> None:
+        self._user = ctypes.WinDLL("user32", use_last_error=True)
+        self._kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+        self._composer = ctypes.WinDLL("dwmapi")
+        kernel = self._kernel
+        kernel.CreateToolhelp32Snapshot.restype = wintypes.HANDLE
+        for one in (kernel.Process32FirstW, kernel.Process32NextW):
+            one.argtypes = [wintypes.HANDLE, ctypes.POINTER(_Process)]
+        kernel.OpenProcess.restype = wintypes.HANDLE
+        kernel.QueryFullProcessImageNameW.argtypes = [
+            *(wintypes.HANDLE, wintypes.DWORD, wintypes.LPWSTR),
+            ctypes.POINTER(wintypes.DWORD),
+        ]
+        kernel.CloseHandle.argtypes = [wintypes.HANDLE]
+        kernel.GetConsoleWindow.restype = wintypes.HWND
+
+    def parents(self) -> dict[int, int]:
+        """Every process with the one that started it."""
+        return {entry.id: entry.parent for entry in self._listed()}
+
+    def names(self) -> dict[int, str]:
+        """Every process with the name of its program."""
+        return {entry.id: entry.name for entry in self._listed()}
+
+    def path(self, process: int) -> str:
+        """The file of the program that runs as ``process``; empty when not told."""
+        handle = self._kernel.OpenProcess(_MAY_ASK, False, process)
+        if not handle:
+            return ""
+        text = ctypes.create_unicode_buffer(_LONGEST_PATH)
+        size = wintypes.DWORD(len(text))
+        self._kernel.QueryFullProcessImageNameW(handle, 0, text, ctypes.byref(size))
+        self._kernel.CloseHandle(handle)
+        return text.value
+
+    def _listed(self) -> Iterator[_Process]:
+        entry = _Process(ctypes.sizeof(_Process))
+        snapshot = self._kernel.CreateToolhelp32Snapshot(_ALL_PROCESSES, 0)
+        if snapshot in (None, _NO_HANDLE):
+            raise ctypes.WinError(ctypes.get_last_error())
+        try:
+            more = self._kernel.Process32FirstW(snapshot, ctypes.byref(entry))
+            while more:
+                yield entry
+                more = self._kernel.Process32NextW(snapshot, ctypes.byref(entry))
+        finally:
+            self._kernel.CloseHandle(snapshot)
+
+    def windows(self) -> Iterator[int]:
+        """The visible windows of all programs, the front one first."""
+        found: list[int] = []
+        kind = ctypes.WINFUNCTYPE(ctypes.c_bool, wintypes.HWND, wintypes.LPARAM)
+
+        def take(window: int, _: int) -> bool:
+            if self._user.IsWindowVisible(window) and not self._cloaked(window):
+                found.append(window)
+            return True
+
+        self._user.EnumWindows(kind(take), 0)
+        return iter(found)
+
+    def process_of(self, window: int) -> int:
+        number = wintypes.DWORD()
+        self._user.GetWindowThreadProcessId(window, ctypes.byref(number))
+        return number.value
+
+    def own_console(self) -> int:
+        """The window of the console this process is at, or 0."""
+        return self._kernel.GetConsoleWindow() or 0
+
+    def _cloaked(self, window: int) -> bool:
+        hidden = wintypes.DWORD()
+        self._composer.DwmGetWindowAttribute(
+            window, _CLOAKED, ctypes.byref(hidden), ctypes.sizeof(hidden)
+        )
+        return bool(hidden.value)

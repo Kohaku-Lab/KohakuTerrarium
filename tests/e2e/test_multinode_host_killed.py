@@ -14,14 +14,21 @@ ended meanwhile stays ended, whichever machine starts first, until it is resumed
 
 A machine is off while its host starts again: what ran there, alone or in a team, is
 away as before, and there again with its machine, each creature at what it was doing.
+
+A session is still starting on a machine when that machine, or the host, is ended. It is
+in the list under its name, and its creatures ask and are set up as before.
 """
 
 import re
 import time
+from concurrent.futures import ThreadPoolExecutor
 
+import httpx
 import pytest
 
+from kohakuterrarium.session.store import SessionStore
 from tests.e2e._kt import Kt, Server, free_port
+from tests.helpers.slow_start import SlowCreature
 from tests.helpers.waiting import wait_until_sync
 
 pytestmark = pytest.mark.timeout(300)
@@ -512,3 +519,130 @@ def test_who_is_away_is_the_same_after_the_host_was_ended(tmp_path):
             )
             since = team_of(server, tom)["lea"]["away_since"]
             assert was_here - 60 < since < time.time()
+
+
+def test_a_start_that_was_cut_is_what_it_would_have_been(tmp_path):
+    """A team is starting on a worker that is ended, then a creature as the host is.
+
+    The team is in the list under its name, to be opened again. All of them ask before
+    they change something, and keep what the user switched meanwhile.
+    """
+    host, bay = (Kt(tmp_path / name, ["Noted."] * 40) for name in ("host", "bay"))
+    door, port = f"127.0.0.1:{free_port()}", free_port()
+    late = SlowCreature(tmp_path / "late", "late")
+    team = tmp_path / "team"
+    team.mkdir()
+    (team / "terrarium.yaml").write_text(
+        "terrarium: {name: duo, creatures: ["
+        f'{{name: first, base_config: "{_creature(bay, "first")}"}}, '
+        f'{{name: second, base_config: "{late.folder.as_posix()}"}}]}}\n'.replace(
+            "\\", "/"
+        ),
+        encoding="utf-8",
+    )
+    of_bay = {"pwd": str(bay.work), "on_node": "bay", "watched": True}
+
+    def join():
+        address = ("--host", f"ws://{door}", "--token", TOKEN, "--name", "bay")
+        return bay.start("lab-client", *address)
+
+    def here(server: Server, count: int) -> None:
+        def connected() -> bool:
+            return len(server.get("/api/lab/status")["clients"]) == count
+
+        wait_until_sync(connected, what=f"{count} machines", timeout=60)
+
+    def order(server: Server, kind: str, body: dict) -> int:
+        """The status of a start; 0 when there was no answer."""
+        try:
+            url = f"/api/sessions/active/{kind}"
+            return server.http.post(url, json=of_bay | body).status_code
+        except httpx.HTTPError:
+            return 0
+
+    def switched(server: Server, session: dict) -> dict[str, tuple[bool, bool]]:
+        """Of each creature, whether it asks and whether it has goals."""
+        found = {}
+        for one in session["creatures"]:
+            at = f"/api/sessions/{session['session_id']}/creatures"
+            rows = server.get(f"{at}/{one['creature_id']}/modules")["modules"]
+            on = {
+                row["name"]: row["enabled"] for row in rows if row["type"] == "plugin"
+            }
+            found[one["name"]] = (on["permgate"], on["goal"])
+        return found
+
+    def kept_here(session_id: str) -> str:
+        """The plugins that are on for the first of the team, in the host's copy."""
+        (copy,) = host.sessions(f"{session_id}.kohakutr")
+        store = SessionStore.open_readonly(copy)
+        try:
+            return store.state.get("first:plugin_selection") or "goal"
+        finally:
+            store.close(update_status=False)
+
+    with ThreadPoolExecutor(1) as pool:
+        with host.serve(*OPTIONS, door, port=port) as server:
+            with join() as worker:
+                here(server, 1)
+                server.post("/api/setup/approvals", {"choice": "ask"})
+                body = {"config_path": str(team), "name": "Later"}
+                told = pool.submit(order, server, "terrarium", body)
+                wait_until_sync(late.is_halfway, what="the start", timeout=60)
+                worker.kill()
+                assert told.result(60) == 502
+            late.let_go()
+            with join() as worker:
+                here(server, 1)
+                (row,) = server.get("/api/sessions", refresh="true")["sessions"]
+                opened = server.post(
+                    f"/api/sessions/{row['name']}/resume", {"on_node": "bay"}
+                )["session"]
+                assert opened["name"] == "Later"
+                assert switched(server, opened) == {
+                    "first": (True, True),
+                    "second": (True, True),
+                }
+
+                # Switched by hand, and the machine is ended before anything else is said.
+                sid = opened["session_id"]
+                first = opened["creatures"][0]["creature_id"]
+                at = f"/api/sessions/{sid}/creatures/{first}/modules/plugin/goal/toggle"
+                server.post(at, {})
+                assert switched(server, opened)["first"] == (True, False)
+                wait_until_sync(lambda: "goal" not in kept_here(sid), what="the copy")
+                worker.kill()
+                here(server, 0)
+            with join():
+                here(server, 1)
+                opened = server.post(f"/api/sessions/{sid}/resume", {"on_node": "bay"})
+                assert switched(server, opened["session"]) == {
+                    "first": (True, False),
+                    "second": (True, True),
+                }
+
+        with join():
+            with host.serve(*OPTIONS, door, port=port) as server:
+                here(server, 1)
+                late.hold()
+                body = {"config_path": str(late.folder), "name": "Alone"}
+                told = pool.submit(order, server, "creature", body)
+                wait_until_sync(late.is_halfway, what="the start", timeout=60)
+                server.kill()
+                assert told.result(60) == 0
+            with host.serve(*OPTIONS, door, port=port) as server:
+                here(server, 1)
+
+                def alone(is_running: bool) -> dict | None:
+                    for one in server.get("/api/sessions/active"):
+                        if one["name"] != "Alone":
+                            continue
+                        shown = server.get(f"/api/sessions/active/{one['session_id']}")
+                        if shown["creatures"][0]["running"] is is_running:
+                            return shown
+                    return None
+
+                wait_until_sync(lambda: alone(False), what="the session", timeout=60)
+                late.let_go()
+                wait_until_sync(lambda: alone(True), what="its creature", timeout=60)
+                assert switched(server, alone(True)) == {"Alone": (True, True)}

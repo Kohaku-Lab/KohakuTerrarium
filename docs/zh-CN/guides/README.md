@@ -34,7 +34,7 @@ tags:
 - [Studio](studio.md)：目录、身份、会话、存储与编辑器的管理层。
 - [Goal](goal.md)：`/goal` 作为 Drive 之上的选用组合——注册项与插件开关、命令集、完成语义。
 - [Drive 身份恢复](drive-identity-recovery.md)：停止会话时 Drive 保留什么，以及超时后怎么再停止一次。
-- [Gem](gems.md)：照看你整个 KT、会自己醒来的生物。
+- [Gems](gems.md)：照看你整个 KT、会自己醒来的生物。
 
 ## 存续
 

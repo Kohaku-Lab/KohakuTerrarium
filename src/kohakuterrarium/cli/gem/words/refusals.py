@@ -1,33 +1,33 @@
-"""Why a command of ``kt gem`` was not carried out."""
+"""Why a command of ``kt gems`` was not carried out."""
 
 WORDS = {
-    "This Gem lives in another KT that is running now": (
-        "這隻 Gem 在另一個正在執行的 KT 裡",
-        "这只 Gem 在另一个正在运行的 KT 里",
-        "この Gem は今動いている別の KT にいます",
-        "이 Gem은 지금 실행 중인 다른 KT에 있습니다",
-        "Dieses Gem lebt in einem anderen KT, das gerade läuft",
+    "This Gems lives in another KT that is running now": (
+        "這隻 Gems 在另一個正在執行的 KT 裡",
+        "这只 Gems 在另一个正在运行的 KT 里",
+        "この Gems は今動いている別の KT にいます",
+        "이 Gems는 지금 실행 중인 다른 KT에 있습니다",
+        "Dieses Gems lebt in einem anderen KT, das gerade läuft",
     ),
-    "There is no Gem '{name}'": (
-        "沒有叫「{name}」的 Gem",
-        "没有叫“{name}”的 Gem",
-        "「{name}」という Gem はいません",
-        "'{name}'(이)라는 Gem이 없습니다",
-        "Es gibt kein Gem „{name}“",
+    "There is no Gems called '{name}'": (
+        "沒有叫「{name}」的 Gems",
+        "没有叫“{name}”的 Gems",
+        "「{name}」という Gems はいません",
+        "'{name}'(이)라는 Gems가 없습니다",
+        "Es gibt kein Gems „{name}“",
     ),
-    "A Gem needs a name of 1 to {most} letters": (
-        "Gem 的名字要有 1 到 {most} 個字",
-        "Gem 的名字要有 1 到 {most} 个字",
-        "Gem の名前は 1〜{most} 文字です",
-        "Gem의 이름은 1~{most}자여야 합니다",
-        "Ein Gem braucht einen Namen mit 1 bis {most} Zeichen",
+    "A Gems needs a name of 1 to {most} letters": (
+        "Gems 的名字要有 1 到 {most} 個字",
+        "Gems 的名字要有 1 到 {most} 个字",
+        "Gems の名前は 1〜{most} 文字です",
+        "Gems의 이름은 1~{most}자여야 합니다",
+        "Ein Gems braucht einen Namen mit 1 bis {most} Zeichen",
     ),
-    "There is a Gem called '{name}' already": (
-        "已經有一隻 Gem 叫「{name}」",
-        "已经有一只 Gem 叫“{name}”",
-        "「{name}」という Gem はもういます",
-        "'{name}'(이)라는 Gem이 이미 있습니다",
-        "Es gibt schon ein Gem namens „{name}“",
+    "There is a Gems called '{name}' already": (
+        "已經有一隻 Gems 叫「{name}」",
+        "已经有一只 Gems 叫“{name}”",
+        "「{name}」という Gems はもういます",
+        "'{name}'(이)라는 Gems가 이미 있습니다",
+        "Es gibt schon ein Gems namens „{name}“",
     ),
     "Somebody called '{name}' looks after KT already": (
         "已經有叫「{name}」的在照顧 KT",

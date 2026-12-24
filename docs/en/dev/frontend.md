@@ -75,7 +75,7 @@ src/kohakuterrarium-frontend/src/
 component draws what, and each loads on first use:
 
 - `TABS`: a whole page of the session.
-- `WIDGETS`: a floating widget of the dock; pinned, it fills the side view.
+- `WIDGETS`: a window of the dock, which lies over the chat; pinned, it stands in the side view.
 - `SIDES`: a view beside the chat.
 
 `provideSessionV2` gives every part the session's context (`features/session/model/sessionContext.js`): the instance, the

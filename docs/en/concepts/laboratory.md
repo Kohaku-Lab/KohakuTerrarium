@@ -306,9 +306,14 @@ At the moment the worker attaches the store, it also installs a
    `terrarium.session.sync` (type `meta` for the snapshot, type
    `event` for each append), addressed to the host.
 4. Sends the `meta` keys that changed after each graph checkpoint, so
-   members and channels added later come back on resume.
+   members and channels added later come back on resume. What is chosen
+   for a creature (its model, plugins, tools, their options, prompt
+   edits, the branch it shows) is sent as soon as it is saved.
 5. Sends every channel message (type `channel`) under the number it
    has in the worker's file. It first asks what the mirror has.
+6. Sends the conversation of each sub-agent that has ended (types
+   `runs` and `run_piece`), one small piece at a time and only while
+   nothing else waits. A broken transfer goes on where it stopped.
 
 The host runs a **`SessionMirrorWriter`** that receives those
 messages and writes them into a **mirror store** under its own session

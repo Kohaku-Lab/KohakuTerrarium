@@ -1,5 +1,6 @@
 """Unit tests for :mod:`kohakuterrarium.builtins.ktui.output`."""
 
+from contextlib import nullcontext
 from types import SimpleNamespace
 
 import pytest
@@ -10,9 +11,18 @@ from kohakuterrarium.builtins.ktui.spent import Usage
 from kohakuterrarium.builtins.ktui.view_state import Job
 
 
+def _shell():
+    return SimpleNamespace(
+        app=SimpleNamespace(batch=nullcontext),
+        chrome=SimpleNamespace(chatting=True),
+        refresh=lambda: None,
+    )
+
+
 class _View:
     def __init__(self):
-        self.jobs = {"bash_6ebd80": object(), "read_fbce44": object(), "keep_1": 1}
+        names = ("bash_6ebd80", "read_fbce44", "keep_1")
+        self.jobs = {name: Job(name, name, "tool") for name in names}
         self.rendered = []
         self.usage = Usage()
 
@@ -36,7 +46,7 @@ def test_background_results_clear_every_delivered_job_and_show_counts():
             "jobs": [{"job_id": "bash_6ebd80"}, {"job_id": "read_fbce44"}],
         },
     )
-    assert view.jobs == {"keep_1": 1}
+    assert list(view.jobs) == ["keep_1"]
     assert view.rendered == [
         (
             "notice",
@@ -115,8 +125,7 @@ async def test_a_lost_connection_counts_no_money_twice(shown, anew):
     view.usage.add({"prompt_tokens": 1000, "cost_usd": 0.5})
     running = {"job_id": "agent_explore_1", "total_tokens": 9, "cost_usd": 0.25}
     view.usage.report(running)
-    shell = SimpleNamespace(chrome=SimpleNamespace(chatting=True), refresh=lambda: None)
-    output = KtuiOutput(shell, view)
+    output = KtuiOutput(_shell(), view)
     output.agent = SimpleNamespace(processing=False)
     events = [
         {"type": "user_input", "content": "hello", "turn_index": 1, "event_id": 1},
@@ -142,7 +151,7 @@ async def test_a_lost_connection_counts_no_money_twice(shown, anew):
 async def test_resumed_history_shows_the_selected_version(agent, shown, version):
     view = _View()
     view.usage = SimpleNamespace()
-    output = KtuiOutput(SimpleNamespace(refresh=lambda: None), view, agent)
+    output = KtuiOutput(_shell(), view, agent)
     events = [
         {
             "type": "user_input",
@@ -161,7 +170,7 @@ async def test_resumed_history_shows_the_selected_version(agent, shown, version)
 async def test_resumed_history_shows_how_a_turn_failed():
     view = _View()
     view.usage = SimpleNamespace()
-    output = KtuiOutput(SimpleNamespace(refresh=lambda: None), view, None)
+    output = KtuiOutput(_shell(), view, None)
     events = [
         {"type": "user_input", "content": "go"},
         {"type": "text", "content": "trying"},

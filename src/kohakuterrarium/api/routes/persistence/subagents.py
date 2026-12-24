@@ -1,5 +1,7 @@
 """Read-only persisted sub-agent conversation endpoints."""
 
+import asyncio
+from contextlib import suppress
 from functools import partial
 from pathlib import Path
 from typing import Any
@@ -69,7 +71,12 @@ async def get_session_subagent_conversation(
     async def ask(name: str, path: Path) -> dict[str, Any]:
         read = partial(read_view, path, view, args)
         asked = {"view": view, "args": args}
-        return await read_part(service, name, "sessions.view", asked, read)
+        found = await read_part(service, name, "sessions.view", asked, read)
+        if not found["messages"] and path.exists():
+            # A machine that resumed the session was not given the conversation.
+            with suppress(NotFoundError):
+                return await asyncio.to_thread(read)
+        return found
 
     try:
         if len(members) == 1:

@@ -3,8 +3,10 @@
 import asyncio
 import contextlib
 import os
+import shutil
 import signal
 import socket
+import subprocess
 import sys
 
 import pytest
@@ -209,3 +211,23 @@ class TestTerminateProcessTree:
         assert process.terminated is True
         assert process.killed is True
         assert process.returncode == -9
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="the consoles of Windows")
+async def test_the_ssh_of_windows_does_not_wait_in_a_hidden_console(tmp_path):
+    """It asks for the passphrase of a key where nobody sees it, without an end."""
+    ssh_keygen = shutil.which("ssh-keygen", path=r"C:\Windows\System32\OpenSSH")
+    if ssh_keygen is None:
+        pytest.skip("Windows has no OpenSSH here")
+    key = str(tmp_path / "key")
+    make = [ssh_keygen, "-q", "-t", "ed25519", "-N", "a secret", "-f", key]
+    await asyncio.to_thread(subprocess.run, make, check=True)
+    process = await shell_utils.start_process_tree(
+        *(ssh_keygen, "-y", "-f", key),
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    try:
+        assert await asyncio.wait_for(process.wait(), 20) != 0
+    finally:
+        await shell_utils.terminate_process_tree(process)

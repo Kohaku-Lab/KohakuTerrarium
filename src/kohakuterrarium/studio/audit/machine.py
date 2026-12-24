@@ -1,5 +1,6 @@
 """What one machine leaves open whichever creatures run: its packages and defaults."""
 
+from kohakuterrarium.packages.bundled import is_as_brought
 from kohakuterrarium.packages.install import untried_note
 from kohakuterrarium.packages.walk import list_packages
 from kohakuterrarium.studio.audit.finding import OWNER, Finding
@@ -18,9 +19,14 @@ def machine_findings() -> list[Finding]:
     )
     for finding, listed in lists:
         if listed:
-            items = tuple({"label": name} for name in listed)
+            items = tuple(_package(name) for name in listed)
             found.append(Finding(finding, OWNER, items=items, fix="library"))
     return found
+
+
+def _package(name: str) -> dict[str, str | bool]:
+    """``brought``: it came with KohakuTerrarium and is unchanged; no page counts it as new."""
+    return {"label": name, **({"brought": True} if is_as_brought(name) else {})}
 
 
 __all__ = ["machine_findings"]

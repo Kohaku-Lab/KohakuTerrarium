@@ -54,6 +54,16 @@ class Transcript(Node):
         self._pending.insert(index - self._printed, (node, turns))
         return node
 
+    def replace(self, node: Node, spec: Component) -> Node | None:
+        """A cell in the place of the finished ``node``; None when scrollback has that."""
+        for at, (one, turns) in enumerate(self._pending):
+            if one is node:
+                with self.app.batch():
+                    fresh = self.insert(spec, self._printed + at, turns)
+                    self.discard(node)
+                return fresh
+        return None
+
     def place_of(self, node_id: int) -> int | None:
         """Where a cell stands; None when scrollback has a part of the document."""
         if self.printing or self._printed:

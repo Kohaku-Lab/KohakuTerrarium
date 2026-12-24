@@ -3,9 +3,11 @@
 import asyncio
 import contextlib
 import os
+import re
 import signal
 import subprocess
 import sys
+from collections.abc import Awaitable, Callable, Coroutine, Mapping
 from typing import Any
 from weakref import WeakKeyDictionary
 
@@ -20,6 +22,11 @@ logger = get_logger(__name__)
 
 # The job of each command started here (Windows), until the command is forgotten.
 _jobs: WeakKeyDictionary[Any, ProcessJob] = WeakKeyDictionary()
+
+_NO_INPUT = (
+    "[Commands have no input: a program that waits for some gets the end of it at "
+    "once. Put the answer into the command.]"
+)
 
 
 def windows_process_kwargs() -> dict[str, Any]:
@@ -46,29 +53,81 @@ def windows_process_kwargs() -> dict[str, Any]:
 async def start_process_tree(*argv: str, **options: Any) -> asyncio.subprocess.Process:
     """Start a program whose whole tree ``terminate_process_tree`` can end.
 
-    It gets a job of its own on Windows and a session of its own elsewhere. What it
-    leaves running when it ends by itself goes on. Cancelled meanwhile, it ends too.
+    It gets a job of its own on Windows and a session of its own elsewhere, and
+    without ``stdin`` an empty input, never the one of KT itself. What it leaves
+    running when it ends by itself goes on. Cancelled meanwhile, it ends too.
     """
+    if options.get("stdin") is None:
+        options["stdin"] = subprocess.DEVNULL
     if sys.platform == "win32":
         options |= windows_process_kwargs()
-        options["creationflags"] |= CREATE_SUSPENDED
+        options["env"] = _never_asking(options.get("env") or os.environ)
+        starting = _in_job(asyncio.create_subprocess_exec, argv, options)
     else:
         options["start_new_session"] = True
-    starting = asyncio.ensure_future(_start(argv, options))
+        starting = asyncio.create_subprocess_exec(*argv, **options)
+    return await finish_start(starting, terminate_process_tree)
+
+
+def _never_asking(env: Mapping[str, str]) -> dict[str, str]:
+    """``env`` in which ssh asks a program that does not exist, not a hidden console.
+
+    It then goes on without a password, or fails. Keys and agents work as before.
+    """
+    return {"SSH_ASKPASS": "no-input", "SSH_ASKPASS_REQUIRE": "force", **env}
+
+
+def job_of(process: asyncio.subprocess.Process) -> ProcessJob | None:
+    """Windows: the job of a command started here, until the command has been ended."""
+    return _jobs.get(process)
+
+
+async def start_shell_in_job(
+    line: str, options: dict[str, Any]
+) -> asyncio.subprocess.Process:
+    """Windows: start a shell line in KT's own console, and in a job of its own."""
+    return await _in_job(asyncio.create_subprocess_shell, (line,), options)
+
+
+async def finish_start(
+    starting: Coroutine[Any, Any, asyncio.subprocess.Process],
+    end: Callable[[asyncio.subprocess.Process], Awaitable[None]],
+) -> asyncio.subprocess.Process:
+    """The process that is starting; cancelled meanwhile, it is ended first."""
+    task = asyncio.ensure_future(starting)
     try:
-        return await asyncio.shield(starting)
+        return await asyncio.shield(task)
     except asyncio.CancelledError:
         with contextlib.suppress(OSError):
-            await terminate_process_tree(await starting)
+            await end(await task)
         raise
 
 
-async def _start(
-    argv: tuple[str, ...], options: dict[str, Any]
+def with_input_note(command: str, output: str, exit_code: int) -> str:
+    """The output, with a word on the missing input where that may explain it.
+
+    That is output which ends in a question, and none at all from a command that
+    failed or that is a program without arguments (``python``, ``cat``). A command
+    with an input of its own (``|``, ``<``) gets none.
+    """
+    if "|" in command or "<" in command:
+        return output
+    if output.strip():
+        asked = re.search(r"[?:>)\]] \s*\Z", output)
+        return f"{output}\n{_NO_INPUT}" if asked else output
+    last = re.split(r"&&|[;\n]", command.strip())[-1].split()
+    return _NO_INPUT if exit_code or len(last) == 1 else output
+
+
+async def _in_job(
+    create: Callable[..., Awaitable[asyncio.subprocess.Process]],
+    argv: tuple[str, ...],
+    options: dict[str, Any],
 ) -> asyncio.subprocess.Process:
-    process = await asyncio.create_subprocess_exec(*argv, **options)
-    if sys.platform != "win32":
-        return process
+    options["creationflags"] = options.get("creationflags", 0) | CREATE_SUSPENDED
+    # Python takes NUL for a terminal, and its newer prompt never sees the end.
+    options["env"] = {"PYTHON_BASIC_REPL": "1", **(options.get("env") or os.environ)}
+    process = await create(*argv, **options)
     try:
         job = resume_in_job(process.pid)
     except OSError:

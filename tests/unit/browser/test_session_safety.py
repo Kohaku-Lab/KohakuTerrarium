@@ -34,6 +34,7 @@ from tests.helpers.browser_driver import ScriptedDialog, ScriptedDownload, Scrip
 from tests.unit.browser.test_session import PAGE, made, make  # noqa: F401
 
 SECRET = "Sx9f2kq-hunter-77"
+CLICK_E2 = {"kind": "click", "ref": "e2"}
 WRAPPED = re.compile(r"<page_content [^>]*>.*?\n</page_content>", re.DOTALL)
 
 
@@ -1035,21 +1036,33 @@ class TestConcurrency:
         loop.set_exception_handler(None)
         assert not [c for c in seen if "never retrieved" in str(c.get("message"))]
 
-    async def test_a_dialog_during_wait_seconds_is_pending(self, made):
+    @pytest.mark.parametrize("opens", ["while read", "once read", "in the wait"])
+    async def test_a_dialog_that_opens_around_a_wait_is_pending(self, made, opens):
         session, driver = made
         await session.snapshot()
         page = driver.browser.page
 
-        async def later():
-            await asyncio.sleep(0.05)
-            page.open_dialog(ScriptedDialog("confirm", "Leave?"))
+        def confirm():
+            return page.open_dialog(ScriptedDialog("confirm", "Leave?"))
 
-        task = asyncio.create_task(later())
-        start = time.perf_counter()
-        result = await session.act([{"kind": "wait", "seconds": 5}])
-        await task
-        assert time.perf_counter() - start < 1
+        async def read(**_):
+            page.handlers.pop("snapshot")
+            if opens == "while read":
+                await confirm().answered
+            elif opens == "once read":
+                confirm()
+            else:
+                asyncio.get_running_loop().call_later(0.05, confirm)
+            return PAGE
+
+        page.handlers["snapshot"] = read
+        result = await session.act([{"kind": "wait", "seconds": 5}, CLICK_E2])
         assert "1. wait 5 s: dialog pending" in result.text
+        assert "2. click e2: not executed" in result.text
+        assert result.text.count("Leave?") == 1 and not result.is_error
+        assert "click" not in page.names()
+        done = await session.act([{"kind": "dialog"}, CLICK_E2])
+        assert not done.is_error and "click" in page.names()
 
 
 class TestChainedDialogs:

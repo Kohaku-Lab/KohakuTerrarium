@@ -50,11 +50,12 @@ def _bearer_app(token: str) -> Any:
     return app
 
 
-def closed_loopback_port() -> int:
-    """Return a loopback port that nothing listens on."""
+@contextmanager
+def refused_loopback_port() -> Iterator[int]:
+    """A loopback port that refuses connections; nobody else gets it meanwhile."""
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
-        return sock.getsockname()[1]
+        yield sock.getsockname()[1]
 
 
 @contextmanager

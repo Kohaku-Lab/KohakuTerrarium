@@ -4,7 +4,6 @@ The deletion of a copy on another machine is a note in the session folder until
 that machine has done it, so it also happens after a restart of this computer.
 """
 
-import os
 from collections.abc import Collection
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -20,6 +19,7 @@ from kohakuterrarium.session.store.records.artifacts import artifacts_folder
 from kohakuterrarium.session.sync import SAVED_PATHS_FILE
 from kohakuterrarium.studio.persistence.artifact_use import (
     count_files,
+    has_files,
     is_shared,
     shown_elsewhere,
 )
@@ -138,11 +138,11 @@ def delete_saved(
     if artifacts and copies and shared is None:
         shared = is_shared(targets)
     also = artifacts and bool(copies) and not shared
-    folders = [folder for p in targets if _any(folder := artifacts_folder(p))]
+    folders = [folder for p in targets if has_files(folder := artifacts_folder(p))]
     files = delete_session_files(
         session_name, session_dir, artifacts=artifacts, shared=shared
     )
-    left = any(_any(folder) for folder in folders)
+    left = any(has_files(folder) for folder in folders)
     noted = [
         _noted(WorkerCopy(copy.node, copy.session_ids, also), session_dir)
         for copy in (copies if files else ())
@@ -152,10 +152,6 @@ def delete_saved(
         "none" if not folders else "kept" if left else "deleted",
         tuple(noted),
     )
-
-
-def _any(folder: Path) -> bool:
-    return any(files for _root, _folders, files in os.walk(folder))
 
 
 def _noted(copy: WorkerCopy, session_dir: Path) -> WorkerCopy:

@@ -149,6 +149,7 @@ LATER: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "kohakuterrarium.studio.node.sessions.searching": (
         (
             "sessions.build_search_index",
+            "sessions.prepare_search",
             "sessions.search_history",
             "sessions.search_status",
         ),
