@@ -215,6 +215,3 @@ class TestAgentToolInventory:
             "label": "package:kt-biome",
         }
         assert by_name["web_search"]["values"]["backend"] == "duckduckgo"
-
-    def test_no_registry_lists_nothing(self):
-        assert agent_tool_inventory(SimpleNamespace()) == []

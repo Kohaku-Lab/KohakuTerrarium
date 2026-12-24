@@ -5,11 +5,12 @@ import json
 from collections.abc import Awaitable
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
 from kohakuterrarium.api.content_headers import untrusted_content_headers
 from kohakuterrarium.api.deps import get_service
+from kohakuterrarium.api.file_answer import file_answer
 from kohakuterrarium.api.routes.sessions_v2._helpers import (
     machine_of,
     place_to_read,
@@ -19,7 +20,8 @@ from kohakuterrarium.api.session_folders import SessionFolders, get_session_fold
 from kohakuterrarium.errors import InvalidRequestError, NotFoundError
 from kohakuterrarium.session.history.branch_paths import InvalidBranchViewError
 from kohakuterrarium.session.machines import HOST_NODE
-from kohakuterrarium.studio.persistence.kept_copy import kept_copies
+from kohakuterrarium.studio.persistence.artifact_source import pearl_source
+from kohakuterrarium.studio.persistence.kept_copy import KeptCopy, kept_copies
 from kohakuterrarium.terrarium.multi_node.record import record_of
 from kohakuterrarium.terrarium.multi_node.routing import creature_graph_id
 from kohakuterrarium.terrarium.service.service import TerrariumService
@@ -87,7 +89,13 @@ def _branch_view(raw: str | None) -> dict | None:
 
 async def _read(service: TerrariumService, session_id: str, creature_id: str, op, **kw):
     """Read pearls where the creature lives, or here while its machine is away."""
-    cid, copy = await place_to_read(service, session_id, creature_id)
+    place = await place_to_read(service, session_id, creature_id)
+    return await _read_at(service, *place, op, **kw)
+
+
+async def _read_at(
+    service: TerrariumService, cid: str, copy: KeptCopy | None, op: str, **kw
+) -> dict:
     if copy is not None:
         return await _answer(getattr(copy, op)(**kw))
     return await _answer(getattr(service, op)(cid, **kw))
@@ -180,21 +188,25 @@ async def read_pearl_content(
     creature_id: str,
     pearl_id: str,
     version_id: str,
+    request: Request,
     service: TerrariumService = Depends(get_service),
 ):
-    """The version's content file. It never changes, so browsers may keep it."""
-    found = await _read(
-        service,
-        session_id,
-        creature_id,
-        "read_pearl_content",
-        pearl_id=pearl_id,
-        version_id=version_id,
-    )
-    media_type = found["media_type"]
-    headers = untrusted_content_headers(media_type)
-    headers["Cache-Control"] = "private, max-age=31536000, immutable"
-    return Response(content=found["content"], media_type=media_type, headers=headers)
+    """The version's content file. It never changes, so browsers may keep it.
+
+    That of a connected machine is read from the copy here, or in pieces from there.
+    """
+    named = {"pearl_id": pearl_id, "version_id": version_id}
+    cid, copy = await place_to_read(service, session_id, creature_id)
+    source = None if copy else await _answer(pearl_source(service, cid, **named))
+    if source is not None:
+        answer = file_answer(source, request.headers)
+    else:
+        found = await _read_at(service, cid, copy, "read_pearl_content", **named)
+        media_type = found["media_type"]
+        headers = untrusted_content_headers(media_type)
+        answer = Response(found["content"], media_type=media_type, headers=headers)
+    answer.headers["Cache-Control"] = "private, max-age=31536000, immutable"
+    return answer
 
 
 @router.post(_VERSION + "/restore")

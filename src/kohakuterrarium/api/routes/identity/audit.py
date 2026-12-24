@@ -85,8 +85,8 @@ def account_findings(users: list[User]) -> list[Finding]:
 
 
 def remote_findings(overview: dict[str, Any]) -> list[Finding]:
-    """The open address for other devices, the website that was refused last, and paired
-    devices that nobody uses, from an overview of :class:`RemoteAccess`."""
+    """What is open for devices and agents, the website that was refused last, and unused
+    devices, from an overview of :class:`RemoteAccess`."""
     devices = overview["devices"]
     found = []
     if overview["address"]:
@@ -96,6 +96,11 @@ def remote_findings(overview: dict[str, Any]) -> list[Finding]:
         values = {"address": overview["address"], "devices": str(paired)}
         kind = "reach.home" if at_home else "reach.tunnel"
         found.append(Finding(kind, OWNER, values, fix="remote"))
+    agents = overview["agents"]
+    if agents["address"]:
+        count = sum(agent["is_here"] for agent in agents["agents"])
+        values = {"address": agents["address"], "agents": str(count)}
+        found.append(Finding("reach.agents", OWNER, values, fix="remote"))
     refused = overview["pages"]["refused"]
     if refused:
         values = {"page": refused["name"], "count": str(refused["count"])}

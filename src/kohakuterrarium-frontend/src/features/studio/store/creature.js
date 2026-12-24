@@ -34,9 +34,16 @@ function withNamedEntries(data) {
   const config = data?.config
   if (!config) return data
   const lists = {}
-  for (const key of ["tools", "subagents", "plugins"]) {
+  for (const [key, field] of Object.entries({
+    tools: "name",
+    subagents: "name",
+    plugins: "name",
+    triggers: "type",
+  })) {
     if (!Array.isArray(config[key])) continue
-    lists[key] = config[key].map((entry) => (typeof entry === "string" ? { name: entry } : entry))
+    lists[key] = config[key].map((entry) =>
+      typeof entry === "string" ? { [field]: entry } : entry,
+    )
   }
   return { ...data, config: { ...config, ...lists } }
 }

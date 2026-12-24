@@ -247,10 +247,10 @@ WORDS = {
     "Rich CLI model picker (opens on `/model` with no args):": (
         "Rich CLI 모델 선택(인수 없이 `/model`로 열기):"
     ),
-    "Move through preset list": "프리셋 목록에서 이동",
+    "Move through the models": "모델 목록에서 이동",
     "Cycle variation option on the hovered row": "선택한 줄의 변형 옵션 바꾸기",
     "Switch which variation group is being cycled": "바꿀 변형 그룹 전환",
-    "Apply selected preset + variations": "선택한 프리셋과 변형 적용",
+    "Apply the selected model + variations": "선택한 모델과 변형 적용",
     "Cancel": "취소",
     "TUI model picker (opens on `/model` with no args or F3):": (
         "TUI 모델 선택(인수 없이 `/model` 또는 F3로 열기):"

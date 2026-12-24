@@ -19,7 +19,7 @@ def models_cli(provider: str, save: str | None = None) -> int:
         if match is None:
             raise ValueError(f"Model not found in the provider catalog: {save}")
         preset, created = save_discovered_model(provider, match)
-        print(f"{'Saved' if created else 'Existing preset:'} {provider}/{preset.name}")
+        print(f"{'Saved' if created else 'Already there:'} {provider}/{preset.name}")
         return 0
     except ValueError as exc:
         print(str(exc))

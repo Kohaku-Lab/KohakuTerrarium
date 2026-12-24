@@ -28,7 +28,7 @@ Legend:
 |---|---|---|
 | `kt config provider list/add/edit/delete/outage` | Settings → **Providers** | ✅ |
 | `kt config llm list/show/add/edit/delete` | Settings → **Models** | ✅ |
-| `kt config llm default <name>` | Settings → Models → preset editor → **Set as default** | ✅ |
+| `kt config llm default <name>` | Settings → Models → **Default model** | ✅ |
 | `kt model list/show/default` | Settings → **Models** (aliases of `config llm *`) | ✅ |
 | `kt config key list/set` | Settings → Providers → inline key field | ✅ |
 | `kt config key delete` | Settings → Providers → **···** beside the key → **Delete API key** | ✅ |

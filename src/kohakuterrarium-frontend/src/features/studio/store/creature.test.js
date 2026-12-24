@@ -82,6 +82,7 @@ describe("creature store — load + derived", () => {
       tools: ["read"],
       subagents: ["explore", { name: "critic" }],
       plugins: ["budget"],
+      triggers: ["timer"],
     }
     creatureAPI.load.mockResolvedValueOnce({
       ...FIXTURE,
@@ -93,6 +94,7 @@ describe("creature store — load + derived", () => {
     expect(s.isWired("tool", "read")).toBe(true)
     expect(s.isWired("subagent", "explore")).toBe(true)
     expect(s.isWired("plugin", "budget")).toBe(true)
+    expect(s.triggers).toEqual([{ type: "timer" }])
     s.patchEntry("subagent", "explore", "model", "m")
     expect(s.subagents).toEqual([{ name: "explore", model: "m" }, { name: "critic" }])
     s.removeModule("plugin", "budget")

@@ -14,7 +14,7 @@ from kohakuterrarium.llm.dialect import configured_api_dialect, validate_api_dia
 from kohakuterrarium.llm.demo.profile import is_demo
 from kohakuterrarium.llm.profiles import login_consent
 from kohakuterrarium.llm.profiles.api_keys import PROVIDER_KEY_MAP as PROVIDER_KEY_MAP
-from kohakuterrarium.llm.profiles.api_keys import backend_api_key, get_api_key
+from kohakuterrarium.llm.profiles.api_keys import get_api_key, usable_key
 from kohakuterrarium.llm.profiles.api_keys import list_api_keys as list_api_keys
 from kohakuterrarium.llm.profiles.api_keys import save_api_key as save_api_key
 from kohakuterrarium.llm.profiles.backend_registry import (
@@ -57,9 +57,11 @@ from kohakuterrarium.llm.presets.drafts import (
     draft_with_matches,
     matching_presets,
 )
+from kohakuterrarium.llm.presets.changes import changes_of
 from kohakuterrarium.llm.presets.store import (
     model_settings,
     load_presets,
+    shipped_preset,
 )
 from kohakuterrarium.llm.presets.store import preset_from_data as _preset_from_data
 from kohakuterrarium.llm.presets.store import (
@@ -132,8 +134,10 @@ def _with_builtin_reasoning(
     is_user: bool | None = None,
 ) -> LLMPreset:
     """Backfill built-in reasoning groups onto a user preset that defines none."""
-    if backend is None or any(
-        g in preset.variation_groups for g in ("reasoning", "thinking")
+    if (
+        backend is None
+        or preset.changes is not None
+        or any(g in preset.variation_groups for g in ("reasoning", "thinking"))
     ):
         return preset
     if is_user is False or (
@@ -357,7 +361,7 @@ def _store_with(
         backends[backend.name] = backend
     presets = load_presets(include_remote=False)
     if preset is not None:
-        presets[(preset.provider, preset.name)] = preset
+        _put(presets, preset)
     settings = {**model_settings(), "default_model": identifier}
     return _serialize_user_data(presets, backends, **settings)
 
@@ -418,20 +422,29 @@ def create_preset(
     return preset, True
 
 
+def _put(presets: dict[tuple[str, str], LLMPreset], preset: LLMPreset) -> None:
+    """Take ``preset`` into the user's own: a shipped model only by what differs."""
+    key = (preset.provider, preset.name)
+    shipped = shipped_preset(*key)
+    changes = changes_of(shipped, preset) if shipped else None
+    if shipped and changes is None:
+        presets.pop(key, None)
+        return
+    presets[key] = replace(preset, changes=changes)
+
+
 def _write_profile(
     profile: LLMProfile | LLMPreset, *, preserve_api_dialect: bool = False
 ) -> None:
     presets = load_presets(include_remote=False)
     key = (profile.provider, profile.name)
-    existing_preset = presets.get(key)
+    existing_preset = presets.get(key) or shipped_preset(*key)
     previous_dialect = None
     if profile.api_dialect is None and (
         preserve_api_dialect or isinstance(profile, LLMProfile)
     ):
         if existing_preset is not None:
             previous_dialect = existing_preset.api_dialect
-        else:
-            previous_dialect = get_all_presets().get(key, {}).get("api_dialect")
     if isinstance(profile, LLMPreset):
         preset = (
             replace(profile, api_dialect=previous_dialect)
@@ -485,7 +498,7 @@ def _write_profile(
     backends = load_backends(include_remote=False)
     if preset.provider not in backends:
         raise ValueError(f"Provider not found: {preset.provider}")
-    presets[(preset.provider, preset.name)] = preset
+    _put(presets, preset)
     _save_yaml(
         _serialize_user_data(
             presets,
@@ -828,7 +841,9 @@ def _is_available(
     if backend and backend.backend_type == "codex":
         if backend.base_url:
             # A custom Responses endpoint uses API-key auth instead of OAuth.
-            return bool(backend_api_key(provider_name, backend.api_key_env))
+            return bool(
+                usable_key(provider_name, backend.api_key_env, backend.base_url)
+            )
         # The built-in Codex endpoint requires a cached OAuth token.
         return CodexTokens.load() is not None
     if provider_name == "codex":
@@ -841,7 +856,9 @@ def _is_available(
         descriptor = package_backend(backend.backend_type)
         if descriptor is not None and descriptor.manages_own_credentials:
             return True
-        return bool(backend_api_key(provider_name, backend.api_key_env))
+        # A package decides itself whether its server needs a key.
+        address = backend.base_url if descriptor is None else ""
+        return bool(usable_key(provider_name, backend.api_key_env, address))
     if provider_name in PROVIDER_KEY_MAP:
         return bool(get_api_key(provider_name))
     return False
@@ -896,6 +913,8 @@ def list_all() -> list[dict[str, Any]]:
             "variation_groups": deepcopy(preset.variation_groups if preset else {}),
             "selected_variations": dict(profile.selected_variations or {}),
             "background": bool(preset and preset.background),
+            # whether KT or a package ships a model of this name, also under a changed one
+            "built_in": (profile.provider, profile.name) in catalog,
         }
 
     catalog = get_all_presets()
@@ -916,7 +935,8 @@ def list_all() -> list[dict[str, Any]]:
         if profile is not None:
             result.append(_entry(profile, preset, "preset"))
 
-    default = _default_model(_available)
+    # The default may name variations; the model it means is the part before them.
+    default = _default_model(_available).split("@", 1)[0]
     default_provider, default_bare = _split_provider_prefix(default)
     for entry in result:
         is_default = False

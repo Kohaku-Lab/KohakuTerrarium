@@ -537,8 +537,8 @@ answer" 結束。worker 傳來的任何內容都算動靜，所以慢速線路�
 - 如果之後沒有人說過話，對話就直接接著 worker 做的內容繼續，前面有同樣的一行。
 - 每次離線都有自己的一行和分支，每個生物也各有自己的。只執行團隊一部分的 worker，只帶回它
   自己那些生物的對話。
-- 圖片和珍珠會一起帶回來。生物改過的檔案留在那個 worker 的資料夾裡，分支結尾有一條說明告訴生物
-  這件事。它的 drive、記憶和子代理在這期間的對話留在那個 worker 的檔案裡。
+- 圖片和珍珠會一起帶回來，子代理的對話稍後也會跟上。生物改過的檔案留在那個 worker 的資料夾裡，分支結尾有一條說明告訴生物
+  這件事。它的 drive 和記憶在這期間的變化留在那個 worker 的檔案裡。
 
 如果 session 在這期間與別的合併或分開了，就沒有一個可以加上分支的對話。這時它會成為一個以 worker
 命名的已儲存 session（`會議記錄 (worker-1)`）；KohakuTerrarium 版本較舊的 worker 也是如此。
@@ -598,7 +598,7 @@ ssh gpu-box "kt lab-client --host ws://laptop.tailnet:8100 \
 # 在主機上
 curl http://localhost:8001/api/lab/status          # 連線中的 worker，以及離線的
 curl http://localhost:8001/api/runtime/graph \
-  | jq '.graphs[].creatures[] | {name, home_node}' # 每隻生物和牠的機器
+  | jq '.graphs[].creatures[] | {name, home_node}' # 每隻生物和它的機器
 ```
 
 如果一個 worker 已連線但看不到它的生物：

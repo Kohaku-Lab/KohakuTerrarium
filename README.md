@@ -592,7 +592,6 @@ Copyright 2024-2026 Shih-Ying Yeh (KohakuBlueLeaf) and contributors.
 ## Community
 - QQ: 1097666427
 - Discord: https://discord.gg/xWYrkyvJ2s
-- Forum: https://linux.do/
 
 ## FAQ
 
@@ -648,4 +647,3 @@ Use `kt run --log-level DEBUG` for detailed logs. Resume or inspect prior work w
 **Where can I get help?**
 - QQ Group: 1097666427
 - Discord: https://discord.gg/xWYrkyvJ2s
-- Forum: https://linux.do/

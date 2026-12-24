@@ -9,6 +9,8 @@ from typing import Any
 from kohakuterrarium.errors import ConfigError
 from kohakuterrarium.llm.catalog_endpoints import CATALOG_ENDPOINTS
 from kohakuterrarium.llm.dialect import validate_api_dialect
+from kohakuterrarium.llm.presets.catalog import get_all_presets
+from kohakuterrarium.llm.presets.changes import REMOVED, is_changes, with_changes
 from kohakuterrarium.llm.profiles.backends import (
     editing_profiles,
     load_backends,
@@ -30,6 +32,12 @@ def preset_from_data(name: str, data: dict[str, Any], provider: str = "") -> LLM
     if not preset.provider:
         preset.provider = _legacy_provider_from_data(data)
     return preset
+
+
+def shipped_preset(provider: str, name: str) -> LLMPreset | None:
+    """The model ``name`` as KT or a package ships it, whatever the user changed."""
+    data = get_all_presets().get((provider, name))
+    return None if data is None else preset_from_data(name, data, provider)
 
 
 # Workers cache host-published presets so synchronous provider construction needs no I/O.
@@ -100,6 +108,12 @@ def _presets_from_section(
                 _unreadable_entry(f"{section}.{key}")
             continue
         for name, body in entry.items():
+            if isinstance(name, str) and isinstance(body, dict) and is_changes(body):
+                # Differences to a model that is not shipped (now) stay in the file.
+                shipped = shipped_preset(key, name)
+                if shipped is not None:
+                    presets[(key, name)] = with_changes(shipped, body)
+                continue
             if (
                 not isinstance(name, str)
                 or not name
@@ -237,7 +251,7 @@ _SECTIONS = {
 }
 _BACKEND_KEYS = {field.name for field in fields(LLMBackend)} - {"name"} | {"provider"}
 _PRESET_KEYS = {field.name for field in fields(LLMPreset)} - {"name", "folded_from"}
-_PRESET_KEYS |= {"backend"}
+_PRESET_KEYS |= {"backend", REMOVED}
 _PRESET_DEFAULTS = {
     field.name: field.default
     for field in fields(LLMPreset)
@@ -249,7 +263,9 @@ def _keep_unknown(data: dict[str, Any], written: dict[str, Any]) -> None:
     """Take over what ``written`` holds beside the settings KT knows.
 
     A default that KT filled in for an entry of ``written`` is not added to it.
+    Differences to a model that is not shipped now stay as well.
     """
+    _keep_waiting_changes(data, written.get("presets"))
     data.update({k: v for k, v in written.items() if k not in _SECTIONS})
     backends = written.get("backends") or written.get("providers")
     _keep_fields(data.get("backends"), backends, _BACKEND_KEYS)
@@ -265,6 +281,16 @@ def _keep_unknown(data: dict[str, Any], written: dict[str, Any]) -> None:
             for mine in nested.values():
                 if mine.get(key, {}).get("model") == bucket["model"]:
                     _keep_fields(mine, {key: bucket}, _PRESET_KEYS | _BACKEND_KEYS)
+
+
+def _keep_waiting_changes(data: dict[str, Any], written: Any) -> None:
+    for provider, bucket in (written if isinstance(written, dict) else {}).items():
+        for name, body in (bucket if isinstance(bucket, dict) else {}).items():
+            if not isinstance(body, dict) or not is_changes(body):
+                continue
+            if (provider, name) not in get_all_presets():
+                kept = data.setdefault("presets", {}).setdefault(provider, {})
+                kept.setdefault(name, body)
 
 
 def _keep_fields(entries: Any, written: Any, known: set[str]) -> None:

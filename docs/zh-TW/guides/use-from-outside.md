@@ -1,6 +1,6 @@
 ---
 title: 在外面使用
-summary: 用手機或平板使用電腦上的 KT。開關會打開一個有檢查的入口，掃描 QR code 配對裝置，並在電腦上允許它。
+summary: 用手機或平板使用電腦上的 KT，或讓 ChatGPT 這類 agent 使用電腦。開關會打開一個有檢查的入口，掃描 QR code 配對裝置，並在電腦上允許它。
 tags:
   - guides
   - deployment
@@ -9,7 +9,7 @@ tags:
 
 # 在外面使用
 
-這一頁說明怎麼在手機、平板或另一台電腦上使用你的 KT，以及怎麼再關掉。生物仍在這台電腦上執行；要讓生物也在第二台電腦上執行，請看 [Laboratory](laboratory.md)。
+這一頁說明怎麼在手機、平板或另一台電腦上使用你的 KT，以及怎麼[讓 ChatGPT 這類 agent 使用這台電腦](#讓-agent-使用這台電腦)。生物仍在這台電腦上執行；要讓生物也在第二台電腦上執行，請看 [Laboratory](laboratory.md)。
 
 電腦上的開關會為其他裝置打開一個網址。用手機掃描 QR code、核對數字，再允許手機。整個過程不需要密碼。
 
@@ -23,6 +23,7 @@ tags:
 | 選擇另一種連線方式 | 設定 → **在外面使用** | | `kt serve tunnel --way <way>` |
 | 允許新的裝置 | 電腦上的詢問 | | `kt serve tunnel` 的詢問 |
 | 查看與移除裝置 | 設定 → **在外面使用** → **已配對的裝置** | | `kt serve tunnel status`、`kt serve tunnel remove <id>` |
+| 讓 ChatGPT 這類 agent 進來、看它做了什麼、移除它 | 設定 → **在外面使用** → **agent** | | [`kt mcp-serve`](mcp-server.md) |
 
 ## 開啟
 
@@ -101,6 +102,47 @@ ngrok 的免費方案每月有上限（20,000 個請求和 1 GB），第一次�
 
 清單會顯示每台裝置，以及它上次使用的時間。**移除** 會讓它立刻斷線。裝置會一直保持配對，直到你移除它；90 天沒有使用的會標示出來。在裝置上使用 **設定 → 在外面使用 → 解除配對** 也有相同效果。
 
+## 讓 agent 使用這台電腦
+
+ChatGPT、Claude、Claude Code，和其他支援 MCP 的 agent，都能在這台電腦的資料夾裡工作：讀寫檔案、執行指令。全部都在 **設定 → 在外面使用 → agent**，不需要終端機。
+
+1. 選一個或多個資料夾。agent 執行的指令也碰得到電腦的其他地方；資料夾是它工作的位置，不是圍牆。
+2. 選 agent 怎麼連到這台電腦，也就是[連線方式](#連線方式)裡能從網際網路連進來的那幾種。這裡沒有家中網路，因為登入需要加密的網址。
+3. 按 **開啟**。頁面會顯示網址，和 ChatGPT、Claude 等 agent 的步驟。
+4. agent 會打開一個有數字的頁面，電腦也會顯示同一個數字並詢問，按 **允許**。每個 agent 只要一次。
+
+按下 **開啟** 或 **顯示步驟** 後的 15 分鐘內，詢問會自動跳出來；之後則列在同一個頁面上。一個請求最多等十分鐘。
+
+| agent | 怎麼進來 |
+|---|---|
+| ChatGPT、claude.ai | 照頁面上的步驟貼上網址，再按允許 |
+| Claude Code | `claude mcp add --transport http kt <網址>`，再用 `/mcp` 登入 |
+| 不會登入的 agent | **其他 → 產生網址**：專用、含鑰匙的網址。拿到這個網址的人就進得來 |
+
+**臨時網址**每次都不同。KT 結束或連線中斷後，要在 ChatGPT 或 Claude 裡移除 KT、用新網址重新加入，再允許一次。用你自己的網域或 ngrok 時，重新啟動後會自動再開啟，不會再問。
+
+**OpenAI 的通道**只給 ChatGPT 用，沒有公開網址。這是實驗功能：用 OpenAI 的程式和替身服務試過，還沒有用真的帳號試過。
+
+1. 在 OpenAI 平台建立一條[通道](https://platform.openai.com/settings/organization/tunnels)，和一把有通道 **Read**、**Use** 權限的[金鑰](https://platform.openai.com/settings/organization/api-keys)。
+2. 下載 [tunnel-client](https://github.com/openai/tunnel-client/releases/latest) 並解壓縮。KT 不會代為下載。
+3. 選 **OpenAI 的通道**，填通道的代號、金鑰，和程式的位置。KT 把金鑰存在設定資料夾，不會再顯示。然後按 **開啟**。
+4. 在 ChatGPT 的 **Connection** 選 **Tunnel**，不用貼網址。
+
+這裡沒有登入，所以也不會詢問：在 OpenAI 能使用這條通道的人就進得來。ChatGPT 和其他 agent 一樣有自己的一列；**移除** 也會關閉通道。頁面和 `kt mcp-serve` 不要同時用同一條通道，否則 OpenAI 會把每個請求隨意送到其中一邊。
+
+每個允許過的 agent 自己一列，看得到上次使用的時間。**詳情** 列出 KT 啟動後最近的 50 次呼叫，還有兩個開關：
+
+| 開關 | agent 得到什麼 |
+|---|---|
+| **使用螢幕** | 在[電腦操作](computer-use.md)選的地方有自己的桌面 |
+| **管理 KT** | 整個 KT，和管理 KT 的[共生者](symbionts.md)一樣：工作階段、生物，和它們的問題 |
+
+改了之後，要在 ChatGPT 或 Claude 裡重新整理 KT 的工具，它們不會自己看。**移除** 會立刻把一個 agent 擋在外面，要再允許才能回來。**關閉** 會擋住所有 agent，並結束它們啟動的指令。
+
+手機和 agent 是分開的：兩邊各自開啟和關閉。它們可以用同一種連線方式、共用網址，也可以各用一種。agent 碰不到 KT 自己的頁面；只開給 agent 的網址，配對過的手機也進不來。
+
+[`kt mcp-serve`](mcp-server.md) 在終端機裡做同樣的事，不需要 KT 伺服器。兩者用同一份資料夾清單，也可以同時開著，各有自己的網址；同一個固定網址則由先開啟的那一個使用。
+
 ## 其他 KohakuTerrarium 的網頁
 
 一個 KT 的網頁可以使用另一個 KT：在它的伺服器清單中按 **新增伺服器**。如果網頁來自網際網路，例如 `https://kt.example.com`，而你要新增的 KT 沒有登入，那個 KT 會等你允許這個網頁後才回應。否則你開啟的任何網站都能使用你的電腦。自己網路上的網頁不需要任何步驟。
@@ -123,6 +165,18 @@ ngrok 的免費方案每月有上限（20,000 個請求和 1 GB），第一次�
 - 沒有配對的裝置不管要求哪個路徑，都只會得到配對頁面。
 - 顯示 QR code 前，KT 會像陌生人一樣連到自己的網址，之後每 30 分鐘再試一次。如果進得去，就會關閉網址。
 - KT 只儲存裝置密鑰的雜湊值。
+
+## 前面再加一道 Cloudflare 的登入
+
+用自己的網域時，可以讓 Cloudflare 先要求登入，才看得到 KT（Cloudflare Access，屬於 Zero Trust）。這不是必要的：KT 自己會檢查每個請求。
+
+1. 先在 KT 開啟這個網址。
+2. 到 [dash.cloudflare.com](https://dash.cloudflare.com) 打開 **Zero Trust**。第一次要取團隊名稱並選方案；免費方案也會要你填付款資料，但不收費。
+3. **Access controls → Applications → Create new application → Self-hosted and private → Add public hostname**，選 KT 的網址。
+4. 新增一條規則，動作選 **Allow**，對象選 **Emails**，填你自己的信箱。
+5. 也給 agent 用的話，再打開這個應用程式：**Edit → Destinations → Manage public paths**，加入 `/agents/*` 和 `/.well-known/*`。這些路徑只由 KT 檢查；有數字的那個頁面仍在登入後面。
+
+KT 檢查自己的網址時認得 Cloudflare 的登入，會讓網址繼續開著。
 
 ## 自己架設的通道
 

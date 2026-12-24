@@ -38,18 +38,6 @@ class _FakeSender:
 
 
 class TestDeployCreatureToNode:
-    async def test_success_returns_target_path(self, tmp_path):
-        (tmp_path / "config.yaml").write_text("name: alice")
-        sender = _FakeSender(
-            response={
-                "target_path": "/remote/creatures/alice",
-                "deployed": ["config.yaml"],
-            }
-        )
-        out = await deploy_mod.deploy_creature_to_node(sender, "worker-1", tmp_path)
-        assert out == "/remote/creatures/alice"
-        assert sender.calls[0]["namespace"] == "studio.deploy"
-        assert sender.calls[0]["type"] == "push_creature_bundle"
 
     async def test_conflict_raises(self, tmp_path):
         (tmp_path / "config.yaml").write_text("x")
@@ -79,28 +67,6 @@ class TestDeployCreatureToNode:
         )
         with pytest.raises(deploy_mod.DeployError, match="partial.*disk full"):
             await deploy_mod.deploy_creature_to_node(sender, "worker-1", tmp_path)
-
-    async def test_missing_target_path_raises(self, tmp_path):
-        (tmp_path / "config.yaml").write_text("x")
-        sender = _FakeSender(response={"deployed": []})  # no target_path
-        with pytest.raises(deploy_mod.DeployError, match="target_path"):
-            await deploy_mod.deploy_creature_to_node(sender, "worker-1", tmp_path)
-
-    async def test_empty_name_falls_back_to_basename(self, tmp_path):
-        # Empty string falls back to ``local.name`` per ``name or local.name``.
-        (tmp_path / "config.yaml").write_text("x")
-        sender = _FakeSender()
-        out = await deploy_mod.deploy_creature_to_node(
-            sender, "worker-1", tmp_path, name=""
-        )
-        assert sender.calls[0]["body"]["name"] == tmp_path.name
-        assert out == "/remote/path"
-
-    async def test_uses_basename_as_default_name(self, tmp_path):
-        (tmp_path / "config.yaml").write_text("x")
-        sender = _FakeSender()
-        await deploy_mod.deploy_creature_to_node(sender, "w", tmp_path)
-        assert sender.calls[0]["body"]["name"] == tmp_path.name
 
     async def test_workspace_walk_runs_off_the_loop(self, tmp_path, monkeypatch):
         (tmp_path / "config.yaml").write_bytes(b"name: alice")

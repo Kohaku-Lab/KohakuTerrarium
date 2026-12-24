@@ -1,5 +1,5 @@
 <template>
-  <SettingsGroup data-place="other-pages" v-if="pages?.offered" :title="t('remote.pages.title')" :description="t('remote.pages.hint')" data-test="remote-pages">
+  <SettingsGroup v-if="pages?.offered" data-place="other-pages" :title="t('remote.pages.title')" :description="t('remote.pages.hint')" data-test="remote-pages">
     <SettingsRow v-if="asks" :title="t('remote.ask.waits', { name: asks.page })">
       <KButton size="sm" variant="primary" data-action="answer-page" @click="remote.postpone(null)">{{ t("remote.ask.answer") }}</KButton>
     </SettingsRow>

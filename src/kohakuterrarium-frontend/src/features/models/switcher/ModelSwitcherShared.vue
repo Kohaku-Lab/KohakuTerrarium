@@ -14,11 +14,13 @@
     <button type="button" class="model-pill" :class="{ 'is-disabled': !canPickModel }" :disabled="!canPickModel" :title="currentModel" @click="popoverVisible = !popoverVisible">
       <span v-if="loading && !models.length" class="text-warm-400 kt-text-caption">{{ t("switcher.loadingModels") }}</span>
       <template v-else>
-        <span class="font-mono kt-text-caption truncate max-w-[18rem]">{{ currentLabel || t("switcher.noModel") }}</span>
-        <span v-if="currentVariationSummary" class="model-pill-variation kt-text-micro text-warm-400 shrink-0">
-          {{ currentVariationSummary }}
+        <span class="flex items-center gap-x-2 min-w-0" :class="ctx.setting && 'flex-wrap'">
+          <span class="font-mono kt-text-caption truncate max-w-[18rem]">{{ currentLabel || toValue(ctx.noModel) || t("switcher.noModel") }}</span>
+          <span v-if="currentVariationSummary" class="model-pill-variation kt-text-micro text-warm-400 shrink-0">
+            {{ currentVariationSummary }}
+          </span>
         </span>
-        <el-icon class="shrink-0 text-warm-400"><ArrowDown /></el-icon>
+        <el-icon class="shrink-0 ml-auto text-warm-400"><ArrowDown /></el-icon>
       </template>
     </button>
     <el-drawer v-model="popoverVisible" :direction="drawerDirection" :with-header="false" :size="drawerSize" :modal="true" :close-on-click-modal="true" :destroy-on-close="false" append-to-body class="model-switcher-drawer">
@@ -35,7 +37,7 @@
             <div :id="`${uid}-providers-label`" class="model-switcher-heading">{{ t("switcher.provider") }}</div>
             <div role="tablist" :aria-labelledby="`${uid}-providers-label`" class="provider-tabs scrollbar-none" data-test="model-provider-tabs" @keydown="moveTabFocus">
               <button v-for="(provider, index) in providerOptions" :key="provider.name" type="button" role="tab" :aria-selected="draftProvider === provider.name" :aria-controls="`${uid}-list`" :tabindex="providerTabIndex(provider.name, index)" :title="provider.name" class="provider-tab" :class="{ 'is-active': draftProvider === provider.name, 'is-unavailable': !provider.available }" @click="selectProvider(provider.name)">
-                <span class="truncate">{{ provider.name }}</span>
+                <span class="truncate">{{ provider.label }}</span>
                 <span v-if="!provider.discoverable" class="provider-tab-count">{{ provider.count }}</span>
               </button>
             </div>
@@ -96,7 +98,7 @@
           </div>
         </div>
 
-        <div v-if="draftPresetData && !contextClash && !ctx.setting" class="flex flex-col gap-1 pt-2 border-t border-warm-100 dark:border-warm-800" data-test="model-context">
+        <div v-if="draftPresetData && !contextClash && !ctx.noContext" class="flex flex-col gap-1 pt-2 border-t border-warm-100 dark:border-warm-800" data-test="model-context">
           <div class="flex items-center gap-1.5 flex-wrap">
             <span class="kt-text-micro uppercase tracking-wide text-warm-400 mr-1">{{ t("switcher.context") }}</span>
             <el-input :model-value="contextInput" size="small" class="context-input" clearable :placeholder="contextPlaceholder ? t('switcher.presetDefaultIs', { size: contextPlaceholder }) : t('switcher.presetDefault')" :aria-label="t('switcher.contextLength')" data-test="model-context-input" @update:model-value="contextDraft.edit" />
@@ -106,9 +108,11 @@
             <span v-if="contextInvalid" class="text-coral" role="alert">{{ t("switcher.contextInvalid") }}</span>
             <span v-else-if="contextExceeds" class="text-amber" role="status" data-test="model-context-warning">{{ t("switcher.contextOver", { size: formatContext(contextWindow) }) }}</span>
             <span v-else-if="contextWindow" class="text-warm-400">{{ t("switcher.contextWindow", { size: formatContext(contextWindow) }) }}</span>
-            <span v-if="!contextInvalid && !contextPinned" class="text-warm-400"> {{ t("switcher.contextHint") }}</span>
+            <span v-if="!contextInvalid && !contextPinned" class="text-warm-400"> {{ t(ctx.setting ? "switcher.contextHintNew" : "switcher.contextHint") }}</span>
           </div>
         </div>
+
+        <el-checkbox v-if="saveForNew" v-model="alsoForNew" class="self-start !h-auto max-md:min-h-9" data-test="model-for-new">{{ t("switcher.alsoForNew") }}</el-checkbox>
 
         <!-- Footer: selector preview + actions -->
         <div class="flex flex-col sm:flex-row sm:items-center gap-2 pt-2 border-t border-warm-100 dark:border-warm-800">
@@ -120,7 +124,7 @@
           </div>
           <div class="flex items-center gap-2 justify-end shrink-0">
             <el-button size="small" @click="popoverVisible = false">{{ t("common.cancel") }}</el-button>
-            <el-button size="small" type="primary" :disabled="!canPickModel || applying || !draftSelector || (!needsUpdate && isCurrent(draftSelector)) || contextInvalid || draftPresetData?.provider_missing || (showCatalog && !catalogBackend.available)" :loading="applying" @click="applySelection">{{ buttonLabel }}</el-button>
+            <el-button size="small" type="primary" :disabled="applying || !canApply" :loading="applying" @click="applySelection">{{ buttonLabel }}</el-button>
           </div>
         </div>
       </div>
@@ -130,11 +134,13 @@
 
 <script setup>
 import { computed, ref, reactive, toValue, useId, watch, onMounted, onUnmounted } from "vue"
-import { ElButton, ElDrawer, ElIcon, ElInput, ElMessage, ElOption, ElSelect } from "element-plus"
+import { ElButton, ElCheckbox, ElDrawer, ElIcon, ElInput, ElMessage, ElOption, ElSelect } from "element-plus"
 import { ArrowDown } from "@element-plus/icons-vue"
 
 import { useContextDraft } from "@/features/models/inventory/useContextDraft"
 import { modelName } from "@/features/models/inventory/modelName"
+import { byFamily } from "@/features/models/inventory/modelOrder"
+import { providerName } from "@/features/models/inventory/providerName"
 import { useDensity } from "@/platform/device/useDensity"
 import { formatContext, takeContext, withContext } from "@/features/models/inventory/contextLength"
 import { useSharedT } from "@/platform/i18n/sharedT"
@@ -179,7 +185,7 @@ const drawerSize = computed(() => (isCompact.value ? "85%" : "min(640px, 90vw)")
 const draftProvider = ref("")
 const draftPreset = ref("")
 const draftSelections = reactive({})
-const catalog = useSwitcherCatalog(ctx.inventory, popoverVisible, draftProvider)
+const catalog = useSwitcherCatalog(ctx.inventory, popoverVisible, draftProvider, Boolean(ctx.setting))
 const catalogLimit = ref(50)
 watch([draftProvider, searchQuery, popoverVisible], () => {
   catalogLimit.value = 50
@@ -238,9 +244,11 @@ const providerOptions = computed(() => {
   for (const backend of catalog.providers.value) {
     if (rowSelectable(backend, access.value)) map.set(backend.name, { name: backend.name, available: backend.available, discoverable: true })
   }
-  return Array.from(map.values()).sort((a, b) => {
+  const own = new Set(catalog.providers.value.filter((backend) => backend.built_in === false).map((backend) => backend.name))
+  const labelled = Array.from(map.values(), (entry) => ({ ...entry, label: providerName(entry.name, !own.has(entry.name)) }))
+  return labelled.sort((a, b) => {
     if (a.available !== b.available) return a.available ? -1 : 1
-    return a.name.localeCompare(b.name)
+    return a.label.localeCompare(b.label)
   })
 })
 
@@ -252,16 +260,16 @@ function providerTabIndex(name, index) {
 
 const filteredPresets = computed(() => {
   const query = searchQuery.value.trim().toLowerCase()
-  return selectableModels.value
+  const found = selectableModels.value
     .filter((m) => (m.provider || m.login_provider) === draftProvider.value)
     .filter((m) => {
       if (!query) return true
       return `${m.name} ${m.model} ${draftProvider.value}`.toLowerCase().includes(query)
     })
-    .sort((a, b) => {
-      if (a.available !== b.available) return a.available ? -1 : 1
-      return a.name.localeCompare(b.name)
-    })
+  return byFamily(found).sort((a, b) => {
+    if (a.available !== b.available) return a.available ? -1 : 1
+    return Number(b.source === "user") - Number(a.source === "user")
+  })
 })
 
 // Look up the draft preset's full record so the variation panel can
@@ -524,8 +532,20 @@ function onPickTarget(target) {
   ctx.selectTarget(target)
 }
 
+// A tick in the picker of a creature: the model also becomes the one new creatures start with.
+const saveForNew = computed(() => toValue(ctx.saveForNew) || null)
+const alsoForNew = ref(false)
+const switches = computed(() => needsUpdate.value || !isCurrent(draftSelector.value))
+const canApply = computed(() => {
+  if (!canPickModel.value || !draftSelector.value || contextInvalid.value || draftPresetData.value?.provider_missing) return false
+  if (showCatalog.value && !catalogBackend.value.available) return false
+  return switches.value || (!!saveForNew.value && alsoForNew.value)
+})
+
 const buttonLabel = computed(() => {
+  if (!switches.value && alsoForNew.value) return t("common.save")
   if (needsUpdate.value) return t("switcher.updateSwitch")
+  if (ctx.setting) return t("switcher.use")
   return needsSave.value ? t("switcher.saveSwitch") : t("switcher.switch")
 })
 
@@ -573,7 +593,8 @@ async function updateCatalogSelection(row) {
 
 async function applySelection() {
   const modelName = draftSelector.value
-  if (!canPickModel.value || applying.value || !modelName || (!needsUpdate.value && isCurrent(modelName)) || contextInvalid.value || draftPresetData.value?.provider_missing || (showCatalog.value && !catalogBackend.value.available)) return
+  if (applying.value || !canApply.value) return
+  const keep = alsoForNew.value && saveForNew.value
   const target = selectedTarget.value
   const wasTerrarium = isTerrarium.value
   applying.value = true
@@ -583,10 +604,13 @@ async function applySelection() {
     // The host context owns the route/session/target resolution and state
     // update; it returns the canonical ``provider/name[@variations]`` the
     // backend accepted so the pill matches what ``/model`` would show.
-    const canonical = await ctx.switchModel({ target, selector: modelName })
-    const label = wasTerrarium ? t("switcher.switchedTarget", { target, model: canonical }) : t("switcher.switched", { model: canonical })
-    // A host that keeps a setting says itself what was saved.
-    if (!ctx.setting) ElMessage.success(label)
+    if (switches.value) {
+      const canonical = await ctx.switchModel({ target, selector: modelName })
+      const label = wasTerrarium ? t("switcher.switchedTarget", { target, model: canonical }) : t("switcher.switched", { model: canonical })
+      // A host that keeps a setting says itself what was saved.
+      if (!ctx.setting) ElMessage.success(label)
+    }
+    if (keep) await keepForNew(keep, modelName)
     popoverVisible.value = false
   } catch (err) {
     ElMessage.error(t("switcher.switchFailed", { error: err?.response?.data?.detail || err?.message || err }))
@@ -595,10 +619,20 @@ async function applySelection() {
   }
 }
 
+async function keepForNew(save, selector) {
+  try {
+    ElMessage.success(t("switcher.savedForNew", { model: await save(selector) }))
+    await refreshModels()
+  } catch (err) {
+    ElMessage.error(t("switcher.newNotSaved", { error: err?.response?.data?.detail || err?.message || err }))
+  }
+}
+
 let selectionVersion = 0
 watch([activeInstanceId, selectedTarget, popoverVisible, draftProvider, showSaved, selectedId, draftSelector], () => selectionVersion++, { flush: "sync" })
 watch(popoverVisible, (open) => {
   if (!open) return
+  alsoForNew.value = false
   resetDraftFromCurrent()
   revalidateIfStale().then(() => reconcileDraft())
 })

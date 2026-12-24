@@ -142,6 +142,17 @@ def test_a_person_works_with_the_kt_command(tmp_path, market_address):
     assert done.returncode == 1
     assert (done.stdout + done.stderr).count("sideways") == 1, done.stderr
 
+    # A slip in the config is told with its file and place by both commands.
+    config = broken / "config.yaml"
+    config.write_text("name: broken\ntriggers: [timer, channel]\ntols: [read]\n")
+    for ask in (("run", str(broken), "--task", "Hi"), ("doctor", str(broken))):
+        done = kt.run(*ask)
+        there = done.stdout + done.stderr
+        assert done.returncode == 1 and "Traceback" not in there
+        assert str(config) in there and "triggers[1]" in there
+    config.write_text("name: broken\ntriggers: [timer]\ntols: [read]\n")
+    assert "`tools`" in said("doctor", str(broken))
+
     # A creature with an input of its own shows its errors there too.
     (broken / "config.yaml").write_text(
         "name: broken\ninput: {type: custom, module: ./gone.py, class: Gone}\n"

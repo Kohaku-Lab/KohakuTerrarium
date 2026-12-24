@@ -586,7 +586,6 @@ Copyright 2024-2026 Shih-Ying Yeh (KohakuBlueLeaf) and contributors.
 ## 社区
 - QQ 群：1097666427
 - Discord：https://discord.gg/xWYrkyvJ2s
-- 论坛：https://linux.do/
 
 ## FAQ
 
@@ -642,4 +641,3 @@ Codex OAuth、OpenAI/OpenRouter 风格的提供商、Anthropic 原生、Google G
 **去哪里求助？**
 - QQ 群：1097666427
 - Discord：https://discord.gg/xWYrkyvJ2s
-- 论坛：https://linux.do/

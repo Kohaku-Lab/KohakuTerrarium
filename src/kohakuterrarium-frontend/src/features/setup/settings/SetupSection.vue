@@ -24,7 +24,7 @@
 
       <SettingsGroup data-place="learn" :title="t('setup.learn')">
         <SettingsRow :title="view.texts.tutorial_title.text" :hint="view.texts.tutorial.text">
-          <KButton data-test="setup-tutorial" :disabled="busy" @click="run(() => openTutorial())">{{ t("setup.startTutorial") }}</KButton>
+          <KButton data-test="setup-tutorial" data-control="lessons.begin" :disabled="busy" @click="run(() => openTutorial())">{{ t("setup.startTutorial") }}</KButton>
         </SettingsRow>
         <SettingsRow v-if="view.connected" :title="view.texts.demo_title.text" :hint="view.texts.demo.text">
           <KButton data-test="setup-start-demo" :disabled="busy" @click="run(() => openTutorial({ demo: true }))">{{ t("setup.startDemo") }}</KButton>

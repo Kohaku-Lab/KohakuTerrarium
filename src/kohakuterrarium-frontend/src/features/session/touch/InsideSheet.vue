@@ -119,7 +119,7 @@ const live = useGraphLiveStore()
 const conversations = useConversationsStore()
 const { store: drives } = useSessionDrives(ctx)
 const { activeContext } = useContextFill(ctx)
-const title = useSessionTitle({ target: () => ctx.instanceId.value, given: () => [ctx.instance.value?.config_name, ctx.instance.value?.creatures?.[0]?.name] })
+const title = useSessionTitle({ target: () => ctx.instanceId.value, given: () => [ctx.instance.value?.config_name] })
 
 const name = title.name
 const rows = computed(() => stripTabs(ctx.instance.value, chat, waitersOf(asks.value)))

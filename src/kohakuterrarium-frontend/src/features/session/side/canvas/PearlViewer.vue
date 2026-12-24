@@ -64,7 +64,9 @@ const ctx = useSessionV2()
 const canvas = useSessionCanvas()
 const { t } = useI18n()
 const frame = ref(null)
-const error = ref("")
+const failed = ref("")
+const away = computed(() => canvas.awayFrom(props.pearl))
+const error = computed(() => failed.value && (away.value ? t("machine.away", { machine: away.value }) : failed.value))
 // The links and pictures of a document lead to the files its creature sees.
 provideConversationFiles(ctx, () => props.tab, { inSide: true })
 const textOf = (detail) => detail.text ?? detail.html
@@ -90,25 +92,24 @@ function release(value) {
   for (const detail of [value?.detail, value?.other]) if (detail?.url?.startsWith("blob:")) URL.revokeObjectURL(detail.url)
 }
 
-watch(
-  () => [props.version.version_id, props.compare ? props.pearl.latest.version_id : "", !!error.value && canvas.awayFrom(props.pearl)],
-  async ([, against]) => {
-    const mine = ++request
-    const { version } = props
-    try {
-      const [detail, other] = await Promise.all([load(version), against ? load(props.pearl.latest) : null])
-      const next = { version, detail, other }
-      if (mine !== request) return release(next)
-      release(shown.value)
-      shown.value = next
-      error.value = ""
-    } catch (err) {
-      const machine = canvas.awayFrom(props.pearl)
-      if (mine === request) error.value = machine ? t("machine.away", { machine }) : err?.response?.data?.detail || err?.message || String(err)
-    }
-  },
-  { immediate: true },
-)
+const against = () => (props.compare ? props.pearl.latest.version_id : "")
+async function show() {
+  const mine = ++request
+  const { version } = props
+  failed.value = ""
+  try {
+    const [detail, other] = await Promise.all([load(version), against() ? load(props.pearl.latest) : null])
+    const next = { version, detail, other }
+    if (mine !== request) return release(next)
+    release(shown.value)
+    shown.value = next
+  } catch (err) {
+    if (mine === request) failed.value = err?.response?.data?.detail || err?.message || String(err)
+  }
+}
+// A list read again brings the same versions: only one that failed is loaded anew.
+watch([() => props.version.version_id, against], show, { immediate: true })
+watch([away, () => props.version], () => !away.value && failed.value && show())
 onBeforeUnmount(() => {
   request++
   release(shown.value)

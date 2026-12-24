@@ -81,6 +81,7 @@ ROUTES = {
     "/api/lab/pairing-tokens": "machines",
     "/api/node/restart": "node",
     "/api/node/start": "node",
+    "/api/remote-access/agents": "agents",
     "/api/remote-access/close": "ways",
     "/api/remote-access/code": "ways",
     "/api/remote-access/devices": "devices",
@@ -203,6 +204,7 @@ async def test_the_list_tells_every_value_and_the_way_to_it(tmp_path):
     assert unknown == {
         "account",
         "machines",
+        "agents",
         "ways",
         "devices",
         "public-requests",
@@ -236,6 +238,13 @@ async def test_what_only_the_server_knows(tmp_path):
             "address": "http://10.0.0.2:8443",
             "devices": ["phone"],
             "public": False,
+            "agents": {
+                "state": "open",
+                "way": "ngrok",
+                "address": "https://a.example/agents/mcp",
+                "names": ["ChatGPT"],
+                "folders": ["/work/site"],
+            },
         },
         logins=[{"title": "No login", "meaning": "m", "level": "others"}],
     )
@@ -243,6 +252,9 @@ async def test_what_only_the_server_knows(tmp_path):
     assert "ann, administrator" in text and "not known" not in text
     assert "this computer and attic; away: cellar" in text
     assert "open over home network, address http://10.0.0.2:8443" in text
+    agents = await show(here, "agents")
+    assert "https://a.example/agents/mcp; ChatGPT" in agents
+    assert "folder: /work/site" in agents
     assert (
         "accounts required (2; new ones: invite), host token set, admin token not"
         in (text)
@@ -347,11 +359,12 @@ def test_every_entry_says_whether_a_manager_changes_it():
     assert {e.id for e in ENTRIES if e.by_user == ACCESS} == {
         *("account", "logins", "subscriptions", "keys", "first-model", "config-files"),
         *("own-providers", "package-providers", "chat-apps", "outside-agents"),
-        *("ways", "devices", "public-requests", "machines", "audit"),
+        *("ways", "devices", "agents", "public-requests", "machines", "audit"),
     }
     nothing = {e.id for e in ENTRIES if e.by_user.startswith(NOTHING)}
     assert nothing == {
-        *("usage", "details", "spent", "server", "version", "learn", "sessions")
+        *("usage", "details", "spent", "server", "version", "learn", "sessions"),
+        "pearls",
     }
 
 

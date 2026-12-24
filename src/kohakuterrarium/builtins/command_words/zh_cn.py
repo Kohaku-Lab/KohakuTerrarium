@@ -243,10 +243,10 @@ WORDS = {
     "Rich CLI model picker (opens on `/model` with no args):": (
         "Rich CLI 模型选择（输入不带参数的 `/model` 打开）："
     ),
-    "Move through preset list": "在预设列表中移动",
+    "Move through the models": "在模型列表中移动",
     "Cycle variation option on the hovered row": "切换所在行的变体选项",
     "Switch which variation group is being cycled": "换另一组变体",
-    "Apply selected preset + variations": "应用选中的预设与变体",
+    "Apply the selected model + variations": "应用选中的模型与变体",
     "Cancel": "取消",
     "TUI model picker (opens on `/model` with no args or F3):": (
         "TUI 模型选择（输入不带参数的 `/model` 或按 F3 打开）："

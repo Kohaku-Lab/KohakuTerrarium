@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import threading
 from contextlib import asynccontextmanager
 from dataclasses import replace
 
@@ -14,13 +15,16 @@ from kohakuterrarium.laboratory.adapters.terrarium.group import NAMESPACE
 from kohakuterrarium.laboratory.node.host import HostNode
 from kohakuterrarium.modules.tool.base import ToolContext
 from kohakuterrarium.terrarium import Terrarium
+from kohakuterrarium.terrarium.creature import model_names
 from kohakuterrarium.terrarium.creature.authority import CommandAuthority
 from kohakuterrarium.terrarium.graph.manifest import capture_manifest
+from kohakuterrarium.terrarium.multi_node.absent import expect_back
 from kohakuterrarium.terrarium.multi_node.group.joined import joined_context
 from kohakuterrarium.terrarium.multi_node.record import awaited_graphs
 from kohakuterrarium.terrarium.multi_node.replication import forget_graphs
 from kohakuterrarium.terrarium.multi_node.routing import may_return
 from kohakuterrarium.terrarium.runtime_prompt import build_runtime_graph_section
+from kohakuterrarium.terrarium.service.dto import creature_to_info
 from kohakuterrarium.terrarium.service.open_folders import OpenFolders
 from kohakuterrarium.terrarium.spawn.budget import Place, spawn_limit
 from kohakuterrarium.terrarium.tools.context import machine_links
@@ -363,13 +367,43 @@ async def settled(service):
     await service.group.kin.settled()
 
 
-async def end_process_of_w1(service, engines):
-    """w1 comes back as another process, which runs nothing yet."""
+@pytest.fixture
+def slow_list(monkeypatch):
+    """Starts a list; a machine with a creature looks up a name until it has ended."""
+    asked, go_on = threading.Event(), threading.Event()
+    find = model_names.find_model_name
+
+    def find_slowly_once(request):
+        if not asked.is_set():
+            asked.set()
+            go_on.wait(60)
+        return find(request)
+
+    async def start(service):
+        monkeypatch.setattr(model_names, "find_model_name", find_slowly_once)
+        asking = asyncio.create_task(service.list_creatures())
+        asking.add_done_callback(lambda _: go_on.set())
+        await wait_until(asked.is_set)
+        return asking
+
+    start.finish = go_on.set
+    return start
+
+
+async def end_process_of_w1(service, engines, *, silent=False):
+    """w1 comes back as another process, which runs nothing yet.
+
+    What a ``silent`` one runs is heard after a list of the other machine.
+    """
     await service.leave()
     for one in list(engines["w1"].list_creatures()):
         await engines["w1"].remove_creature(one.creature_id)
     service._record.processes["w1"] = "the one before"
     await service.come_back()
+    if silent:
+        service.wire.moving.clear()
+        await service.list_creatures(nodes=("w2",))
+        service.wire.moving.set()
     await settled(service)
 
 
@@ -417,12 +451,39 @@ async def test_a_team_waits_for_a_child_of_a_worker_that_was_started_again(scout
         assert not service._cluster_links
 
 
-async def test_a_child_waits_for_its_creator_of_a_worker_that_was_started_again(scout):
+async def test_a_list_keeps_a_creature_that_was_started_since_it_was_asked(slow_list):
+    async with lead_on_w1() as (service, engines, _lead):
+        asking = await slow_list(service)
+        assert not await service.service_for("w2").list_creatures()
+        new = await engines["w2"].add_creature(AgentConfig(name="new"), start=False)
+        service.take_in(creature_to_info(new), "w2")
+        slow_list.finish()
+        assert new.creature_id in {one.creature_id for one in await asking}
+
+
+async def test_a_list_leaves_out_a_member_expected_back_since_it_was_asked(slow_list):
+    async with lead_on_w1() as (service, _engines, lead):
+        far = replace(creature_to_info(lead), creature_id="far", graph_id="far")
+        asking = await slow_list(service)
+        assert expect_back(service, "far", [far], "w2", ("w1", lead.graph_id))
+        slow_list.finish()
+        assert [one.creature_id for one in await asking] == [lead.creature_id]
+
+
+@pytest.mark.parametrize("lists", ["in order", "an older one last", "w2 before w1"])
+async def test_a_child_waits_for_its_creator_of_a_worker_that_was_started_again(
+    scout, slow_list, lists
+):
     async with lead_on_w1() as (service, engines, lead):
-        child = await child_of(engines, lead, "w2", scout, name="far")
+        late = lists == "an older one last"
+        older = await slow_list(service) if late else None
+        child = await child_of(engines, lead, "w2", scout, name="far", spawn_limit=0)
         [link] = service._cluster_links
-        await end_process_of_w1(service, engines)
+        told = build_runtime_graph_section(engines["w2"], child)
+        await end_process_of_w1(service, engines, silent=lists == "w2 before w1")
+        assert older is None or older.done()
         assert machine_links(engines["w2"], child.graph_id) == {"w1": []}
+        assert build_runtime_graph_section(engines["w2"], child) == told
         assert child.parent_creature_id == lead.creature_id
         await resume_on_w1(engines, lead, None)
         await settled(service)

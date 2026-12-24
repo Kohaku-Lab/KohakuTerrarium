@@ -581,6 +581,12 @@ job 不存在时返回 404。
 | `POST /api/gems/{gem_id}/chat/links` | 连接机器人：`app`、`token`、`language`。不行时是 400，并用一句话说明该按哪里。 |
 | `POST /api/gems/{gem_id}/chat/links/{link_id}/check` · `DELETE /api/gems/{gem_id}/chat/links/{link_id}` | 再问一次应用并重新连接；或移除机器人与它的 token。 |
 | `PATCH \| DELETE /api/gems/{gem_id}/chat/links/{link_id}/places/{place_id}` | 修改 `kind`（`mine`、`group`）、`everybody`、`people`（`{id: 名字}`）、`collect_seconds`（`null`：`mine` 为 2，`group` 为 10）、`shows_typing`；或忘掉这个地点。 |
+| `GET /api/looks` | 账户替 Gems 做的图，`{looks, limits}`：`id`（用在 `look`）、`name`、`color`、`pictures`、`loops`、`version`，以及文件的大小限制。 |
+| `POST /api/looks/drafts` | 开始做一个。内容是放好图的 zip 文件，或空的。每次回答都是整份草稿：`id`、`parts`（每张图的 `file`、`fault`、`notes`）、`missing`、`unused`、`look`。`fault`（`code`、`text`）说明 zip 文件为什么不能用。 |
+| `PUT \| DELETE /api/looks/drafts/{draft}/{part}` | 把内容当成其中一张图（`still`、`work`、`wait`、`idle`、`sleep`、`face`；`?name=` 是文件名），或把它拿掉。 |
+| `POST /api/looks` | 留下草稿：`{draft, name}`。 |
+| `GET /api/looks/{look}/{picture}.webp` | 一组图或草稿里的一张，由 KT 重新画过。 |
+| `DELETE /api/looks/{look}` | 删除；`gems` 是每只用过它的 Gems 换成的新图。 |
 
 ---
 

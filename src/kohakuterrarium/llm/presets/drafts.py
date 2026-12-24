@@ -747,7 +747,7 @@ def catalog_rows(provider: str, models: list[Any]) -> list[dict[str, Any]]:
         }
         if len(matches) > 1:
             row["preset_choices"] = matches
-        elif saved_names:
+        elif saved_names and saved[(provider, saved_names[0])].changes is None:
             refreshed = _latest_preset(draft, latest)
             if refreshed is not None:
                 row["latest_preset"] = refreshed

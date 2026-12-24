@@ -1,4 +1,4 @@
-"""Behavior tests for Grok CLI billing normalization and live fetch."""
+"""What the Grok CLI login has used, read from its billing endpoint."""
 
 import asyncio
 import json
@@ -9,8 +9,8 @@ import httpx
 import pytest
 
 from kohakuterrarium.llm.grok import auth as grok_auth
-from kohakuterrarium.llm.profiles import login_consent
 from kohakuterrarium.llm.grok.auth import GROK_CLI_SOURCE, OPENCODE_SOURCE, GrokToken
+from kohakuterrarium.llm.profiles import login_consent
 from kohakuterrarium.studio.identity.grok import account as grok_account
 from tests.helpers.loop_witness import LoopWitness
 
@@ -32,7 +32,13 @@ LIVE_FIXTURE = {
     }
 }
 
-END_EPOCH = datetime.fromisoformat("2026-09-28T15:08:17.982351+00:00").timestamp()
+
+WEEKLY = {"type": "USAGE_PERIOD_TYPE_WEEKLY"}
+LIMIT = {"monthlyLimit": {"val": 100}, "used": {"val": 25}}
+
+
+def _epoch(when: str) -> float:
+    return datetime.fromisoformat(when).replace(tzinfo=timezone.utc).timestamp()
 
 
 def _token(source=GROK_CLI_SOURCE, access="access-canary", expires_at=9e12):
@@ -49,23 +55,25 @@ def _token(source=GROK_CLI_SOURCE, access="access-canary", expires_at=9e12):
     )
 
 
-class TestParseBilling:
-    def test_live_fixture_normalizes_weekly_window_and_raw_balance(self):
-        parsed = grok_account.parse_billing(LIVE_FIXTURE)
-
-        assert parsed == {
-            "window": {
-                "period": "weekly",
-                "used_percent": 1.0,
-                "resets_at": END_EPOCH,
-            },
-            "products": [{"name": "GrokBuild", "used_percent": 1.0}],
-            "prepaid_balance": 0,
-        }
-
-    def test_monthly_period_is_not_relabeled_weekly(self):
-        body = {
-            "config": {
+@pytest.mark.parametrize(
+    "body, window, products, prepaid",
+    [
+        pytest.param(
+            LIVE_FIXTURE,
+            ("weekly", 1.0, _epoch("2026-09-28T15:08:17.982351")),
+            [("GrokBuild", 1.0)],
+            0,
+            id="live",
+        ),
+        pytest.param(
+            {"result": LIVE_FIXTURE},
+            ("weekly", 1.0, _epoch("2026-09-28T15:08:17.982351")),
+            [("GrokBuild", 1.0)],
+            0,
+            id="wrapped",
+        ),
+        pytest.param(
+            {
                 "creditUsagePercent": 12.5,
                 "prepaidBalance": {"val": 3.25},
                 "currentPeriod": {
@@ -74,95 +82,32 @@ class TestParseBilling:
                 },
                 "productUsage": [
                     {"product": "Grok", "usagePercent": 140},
-                    {"product": "Skipped"},
+                    {"product": "No number"},
+                    {"product": "Bad", "usagePercent": True},
+                    {"product": "Zero", "usagePercent": 0},
+                    {"product": "  ", "usagePercent": 1},
                 ],
-            }
-        }
-
-        parsed = grok_account.parse_billing(body)
-
-        assert parsed["window"]["period"] == "monthly"
-        assert parsed["window"]["used_percent"] == 12.5
-        assert (
-            parsed["window"]["resets_at"]
-            == datetime(2026, 10, 1, tzinfo=timezone.utc).timestamp()
-        )
-        assert parsed["products"] == [{"name": "Grok", "used_percent": 140.0}]
-        assert parsed["prepaid_balance"] == 3.25
-
-    def test_legacy_monthly_limit_ratio_when_percent_is_absent(self):
-        parsed = grok_account.parse_billing(
-            {
-                "config": {
-                    "monthlyLimit": {"val": 100},
-                    "used": {"val": 25},
-                    "billingPeriodEnd": "2026-10-01T00:00:00Z",
-                }
-            }
-        )
-
-        assert parsed == {
-            "window": {
-                "period": "monthly",
-                "used_percent": 25.0,
-                "resets_at": datetime(2026, 10, 1, tzinfo=timezone.utc).timestamp(),
             },
-            "products": [],
-            "prepaid_balance": None,
-        }
-
-    def test_explicit_percent_zero_wins_over_legacy_ratio(self):
-        parsed = grok_account.parse_billing(
-            {
-                "creditUsagePercent": 0,
-                "monthlyLimit": {"val": 100},
-                "used": {"val": 25},
-            }
-        )
-
-        assert parsed["window"]["period"] == "unknown"
-        assert parsed["window"]["used_percent"] == 0.0
-
-    def test_weekly_metadata_with_invalid_percent_is_not_relabeled_monthly(self):
-        assert (
-            grok_account.parse_billing(
-                {
-                    "creditUsagePercent": "bad",
-                    "currentPeriod": {
-                        "type": "USAGE_PERIOD_TYPE_WEEKLY",
-                        "end": "2026-09-28T15:08:17Z",
-                    },
-                    "monthlyLimit": {"val": 100},
-                    "used": {"val": 25},
-                }
-            )
-            is None
-        )
-
-    @pytest.mark.parametrize(
-        "body",
-        [
-            {"monthlyLimit": {"val": 100}, "used": {"val": "25"}},
-            {"monthlyLimit": {"val": 100}, "used": {"val": True}},
-            {"monthlyLimit": {"val": 0}, "used": {"val": 0}},
-            {"monthlyLimit": {"val": -10}, "used": {"val": 1}},
-            {"monthlyLimit": {"val": 100}, "used": {"val": -1}},
-            {"monthlyLimit": {"val": 100}},
-            {"used": {"val": 25}},
-            {"monthlyLimit": {"val": math.inf}, "used": {"val": 1}},
-            {"monthlyLimit": {"val": 1e-300}, "used": {"val": 1e300}},
-            {
-                "creditUsagePercent": None,
-                "monthlyLimit": {"val": 100},
-                "used": {"val": 25},
-            },
-        ],
-    )
-    def test_partial_or_invalid_legacy_ratio_is_no_data(self, body):
-        assert grok_account.parse_billing(body) is None
-
-    def test_unknown_period_and_naive_iso_are_safe(self):
-        parsed = grok_account.parse_billing(
+            ("monthly", 12.5, _epoch("2026-10-01T00:00:00")),
+            [("Grok", 140.0), ("Zero", 0.0)],
+            3.25,
+            id="monthly",
+        ),
+        pytest.param(
+            {"config": {**LIMIT, "billingPeriodEnd": "2026-10-01T00:00:00Z"}},
+            ("monthly", 25.0, _epoch("2026-10-01T00:00:00")),
+            [],
+            None,
+            id="only a limit and what was used",
+        ),
+        pytest.param(
+            {"creditUsagePercent": 0, **LIMIT},
+            ("unknown", 0.0, None),
+            [],
+            None,
+            id="a percentage of zero is one",
+        ),
+        pytest.param(
             {
                 "creditUsagePercent": 4,
                 "prepaidBalance": 8,
@@ -170,187 +115,128 @@ class TestParseBilling:
                     "type": "USAGE_PERIOD_TYPE_CUSTOM",
                     "end": "2026-09-28T15:08:17",
                 },
-                "productUsage": [{"product": "  ", "usagePercent": 1}],
-            }
-        )
-
-        assert parsed["window"]["period"] == "unknown"
-        assert (
-            parsed["window"]["resets_at"]
-            == datetime(2026, 9, 28, 15, 8, 17, tzinfo=timezone.utc).timestamp()
-        )
-        assert parsed["products"] == []
-        assert parsed["prepaid_balance"] == 8
-
-    def test_huge_int_does_not_raise(self):
-        assert grok_account.parse_billing({"creditUsagePercent": 10**10000}) is None
-
-    def test_negative_usage_and_credits_are_rejected(self):
-        assert grok_account.parse_billing({"creditUsagePercent": -1}) is None
-        assert (
-            grok_account.parse_billing(
-                {"creditUsagePercent": 1, "prepaidBalance": -0.5}
-            )
-            is None
-        )
-        assert (
-            grok_account.parse_billing(
-                {"creditUsagePercent": 1, "prepaidBalance": {"val": -1}}
-            )
-            is None
-        )
-
-    def test_invalid_optional_balance_does_not_erase_valid_quota(self):
-        parsed = grok_account.parse_billing(
+            },
+            ("unknown", 4.0, _epoch("2026-09-28T15:08:17")),
+            [],
+            8,
+            id="a period nobody knows",
+        ),
+        pytest.param(
             {
                 "creditUsagePercent": 7,
                 "prepaidBalance": {"note": "unparsed"},
-                "currentPeriod": {"type": "USAGE_PERIOD_TYPE_WEEKLY"},
-            }
-        )
-
-        assert parsed["window"]["used_percent"] == 7.0
-        assert parsed["window"]["period"] == "weekly"
-        assert parsed["prepaid_balance"] is None
-
-    def test_result_wrapper_config_is_unwrapped(self):
-        parsed = grok_account.parse_billing(
-            {"result": {"config": LIVE_FIXTURE["config"]}}
-        )
-
-        assert parsed["window"]["period"] == "weekly"
-        assert parsed["window"]["used_percent"] == 1.0
-        assert parsed["prepaid_balance"] == 0
-
-    @pytest.mark.parametrize(
-        "body",
-        [
-            None,
-            [],
-            "not-json-object",
-            {"config": {"prepaidBalance": {"val": 1}}},
-            {
-                "creditUsagePercent": True,
-                "currentPeriod": {"end": "2026-01-01T00:00:00Z"},
+                "currentPeriod": WEEKLY,
             },
-            {"creditUsagePercent": None},
-            {"creditUsagePercent": "1"},
-            {"creditUsagePercent": math.nan},
-            {"creditUsagePercent": math.inf},
-            {"creditUsagePercent": 1, "currentPeriod": {"end": "not-a-date"}},
-            {"creditUsagePercent": 1, "prepaidBalance": {"val": True}},
-            {"creditUsagePercent": 1, "prepaidBalance": {"val": None}},
-        ],
+            ("weekly", 7.0, None),
+            [],
+            None,
+            id="a balance that cannot be read",
+        ),
+    ],
+)
+def test_what_is_read_of_an_answer(body, window, products, prepaid):
+    assert grok_account.parse_billing(body) == {
+        "window": dict(zip(("period", "used_percent", "resets_at"), window)),
+        "products": [{"name": name, "used_percent": used} for name, used in products],
+        "prepaid_balance": prepaid,
+    }
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"monthlyLimit": {"val": 100}, "used": {"val": "25"}},
+        {"monthlyLimit": {"val": 100}, "used": {"val": True}},
+        {"monthlyLimit": {"val": 0}, "used": {"val": 0}},
+        {"monthlyLimit": {"val": -10}, "used": {"val": 1}},
+        {"monthlyLimit": {"val": 100}, "used": {"val": -1}},
+        {"monthlyLimit": {"val": 100}},
+        {"used": {"val": 25}},
+        {"monthlyLimit": {"val": math.inf}, "used": {"val": 1}},
+        {"monthlyLimit": {"val": 1e-300}, "used": {"val": 1e300}},
+        {
+            "creditUsagePercent": None,
+            "monthlyLimit": {"val": 100},
+            "used": {"val": 25},
+        },
+        None,
+        [],
+        "not-json-object",
+        {"config": {"prepaidBalance": {"val": 1}}},
+        {
+            "creditUsagePercent": True,
+            "currentPeriod": {"end": "2026-01-01T00:00:00Z"},
+        },
+        {"creditUsagePercent": None},
+        {"creditUsagePercent": "1"},
+        {"creditUsagePercent": math.nan},
+        {"creditUsagePercent": math.inf},
+        {"creditUsagePercent": 1, "currentPeriod": {"end": "not-a-date"}},
+        {"creditUsagePercent": 1, "prepaidBalance": {"val": True}},
+        {"creditUsagePercent": 1, "prepaidBalance": {"val": None}},
+        {"creditUsagePercent": "bad", "currentPeriod": WEEKLY, **LIMIT},
+        {"creditUsagePercent": 10**400},
+        {"creditUsagePercent": -1},
+        {"creditUsagePercent": 1, "prepaidBalance": -0.5},
+        {"creditUsagePercent": 1, "prepaidBalance": {"val": -1}},
+    ],
+)
+def test_an_answer_that_makes_no_sense_is_no_data(body):
+    assert grok_account.parse_billing(body) is None
+
+
+async def test_the_token_goes_to_the_one_endpoint_of_its_owner():
+    asked = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        asked.append(request)
+        return httpx.Response(200, json=LIVE_FIXTURE)
+
+    parsed = await grok_account.fetch_billing(
+        _token(), transport=httpx.MockTransport(answer)
     )
-    def test_invalid_body_is_no_data(self, body):
-        assert grok_account.parse_billing(body) is None
-
-    def test_missing_usage_is_not_coerced_to_zero(self):
-        assert (
-            grok_account.parse_billing(
-                {"prepaidBalance": {"val": 0}, "productUsage": []}
-            )
-            is None
-        )
-
-    def test_bool_product_percent_is_skipped_without_zero(self):
-        parsed = grok_account.parse_billing(
-            {
-                "creditUsagePercent": 2,
-                "productUsage": [
-                    {"product": "Bad", "usagePercent": True},
-                    {"product": "Good", "usagePercent": 0},
-                ],
-            }
-        )
-        assert parsed["products"] == [{"name": "Good", "used_percent": 0.0}]
-        assert parsed["prepaid_balance"] is None
+    [request] = asked
+    assert str(request.url) == (
+        "https://cli-chat-proxy.grok.com/v1/billing?format=credits"
+    )
+    sent = {
+        "authorization": "Bearer access-canary",
+        "x-xai-token-auth": "xai-grok-cli",
+        "x-grok-client-version": "1.2.3",
+        "accept": "application/json",
+    }
+    assert {name: request.headers.get(name) for name in sent} == sent
+    assert parsed["window"]["period"] == "weekly"
 
 
-class TestFetchBilling:
-    async def test_sends_bearer_and_owner_headers_to_fixed_endpoint(self):
-        seen = {}
+LEAK = b"{evil.example access-canary"
 
-        def handler(request: httpx.Request) -> httpx.Response:
-            seen["url"] = str(request.url)
-            seen["auth"] = request.headers.get("authorization")
-            seen["token_auth"] = request.headers.get("x-xai-token-auth")
-            seen["version"] = request.headers.get("x-grok-client-version")
-            seen["accept"] = request.headers.get("accept")
-            return httpx.Response(200, json=LIVE_FIXTURE)
 
-        parsed = await grok_account.fetch_billing(
-            _token(), transport=httpx.MockTransport(handler)
-        )
+@pytest.mark.parametrize(
+    "answer, kind",
+    [
+        (httpx.Response(302, headers={"location": "https://evil.example"}), None),
+        (httpx.Response(401, content=LEAK), "auth"),
+        (httpx.Response(403, content=LEAK), "auth"),
+        (httpx.ReadTimeout("evil.example access-canary"), None),
+        (httpx.Response(200, content=LEAK), "no_data"),
+        (httpx.Response(200, json={"config": {"prepaidBalance": 1}}), "no_data"),
+    ],
+)
+async def test_a_failure_has_a_kind_and_tells_no_secret(answer, kind):
+    asked = []
 
-        assert seen == {
-            "url": "https://cli-chat-proxy.grok.com/v1/billing?format=credits",
-            "auth": "Bearer access-canary",
-            "token_auth": "xai-grok-cli",
-            "version": "1.2.3",
-            "accept": "application/json",
-        }
-        assert parsed["window"]["period"] == "weekly"
-        assert parsed["prepaid_balance"] == 0
+    def give(request: httpx.Request) -> httpx.Response:
+        asked.append(str(request.url))
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
 
-    async def test_redirects_are_not_followed(self):
-        def handler(request: httpx.Request) -> httpx.Response:
-            return httpx.Response(
-                302, headers={"location": "https://evil.example/steal"}
-            )
-
-        with pytest.raises(grok_account.GrokBillingError) as exc:
-            await grok_account.fetch_billing(
-                _token(), transport=httpx.MockTransport(handler)
-            )
-        assert exc.value.kind == "unavailable"
-        assert "evil.example" not in str(exc.value)
-        assert "access-canary" not in str(exc.value)
-
-    async def test_http_401_and_403_are_auth_failures(self):
-        async def status(code):
-            transport = httpx.MockTransport(
-                lambda request: httpx.Response(
-                    code, json={"error": "secret-body", "token": "access-canary"}
-                )
-            )
-            with pytest.raises(grok_account.GrokBillingError) as exc:
-                await grok_account.fetch_billing(_token(), transport=transport)
-            assert exc.value.kind == "auth"
-            assert exc.value.status_code == code
-            assert "secret-body" not in str(exc.value)
-            assert "access-canary" not in str(exc.value)
-
-        await status(401)
-        await status(403)
-
-    async def test_timeout_and_transport_errors_are_unavailable(self):
-        def timeout(request: httpx.Request) -> httpx.Response:
-            raise httpx.ReadTimeout("upstream detail access-canary", request=request)
-
-        with pytest.raises(grok_account.GrokBillingError) as exc:
-            await grok_account.fetch_billing(
-                _token(), transport=httpx.MockTransport(timeout), timeout=0.01
-            )
-        assert exc.value.kind == "unavailable"
-        assert "access-canary" not in str(exc.value)
-
-    async def test_malformed_json_is_no_data(self):
-        transport = httpx.MockTransport(
-            lambda request: httpx.Response(200, content=b"{not-json access-canary")
-        )
-        with pytest.raises(grok_account.GrokBillingError) as exc:
-            await grok_account.fetch_billing(_token(), transport=transport)
-        assert exc.value.kind == "no_data"
-        assert "access-canary" not in str(exc.value)
-
-    async def test_valid_json_without_usage_is_no_data(self):
-        transport = httpx.MockTransport(
-            lambda request: httpx.Response(200, json={"config": {"prepaidBalance": 1}})
-        )
-        with pytest.raises(grok_account.GrokBillingError) as exc:
-            await grok_account.fetch_billing(_token(), transport=transport)
-        assert exc.value.kind == "no_data"
+    with pytest.raises(grok_account.GrokBillingError) as failed:
+        await grok_account.fetch_billing(_token(), transport=httpx.MockTransport(give))
+    assert failed.value.kind == (kind or "unavailable")
+    assert len(asked) == 1
+    assert "canary" not in str(failed.value) and "evil" not in str(failed.value)
 
 
 class TestGetUsage:
@@ -362,35 +248,66 @@ class TestGetUsage:
         monkeypatch.setenv("OPENCODE_AUTH_FILE", str(tmp_path / "opencode.json"))
         monkeypatch.setattr(grok_auth, "_read_grok_cli_version", lambda: "")
 
-    async def test_no_login(self, monkeypatch):
-        monkeypatch.setattr(
-            grok_account.GrokTokens, "load_bootstrap_candidates", lambda: []
-        )
-        result = await grok_account.get_usage()
-        assert result == grok_account.empty_usage("not_logged_in")
-
-    async def test_opencode_only_is_unsupported_and_does_not_call_network(
-        self, monkeypatch
+    @pytest.mark.parametrize(
+        "found, refresh, fetch, status, source",
+        [
+            (None, None, None, "not_logged_in", None),
+            (OPENCODE_SOURCE, None, None, "unsupported", OPENCODE_SOURCE),
+            (GROK_CLI_SOURCE, None, None, "auth_expired", GROK_CLI_SOURCE),
+            (
+                GROK_CLI_SOURCE,
+                RuntimeError("access-canary"),
+                None,
+                "unavailable",
+                GROK_CLI_SOURCE,
+            ),
+            (
+                GROK_CLI_SOURCE,
+                grok_auth.GrokAuthError("auth_expired"),
+                None,
+                "auth_expired",
+                GROK_CLI_SOURCE,
+            ),
+            (GROK_CLI_SOURCE, "token", ("auth", 403), "auth_expired", GROK_CLI_SOURCE),
+            (GROK_CLI_SOURCE, "once", ("auth", 401), "auth_expired", GROK_CLI_SOURCE),
+            (
+                GROK_CLI_SOURCE,
+                "token",
+                ("unavailable", None),
+                "unavailable",
+                GROK_CLI_SOURCE,
+            ),
+            (GROK_CLI_SOURCE, "token", ("no_data", None), "no_data", GROK_CLI_SOURCE),
+        ],
+    )
+    async def test_why_there_is_no_usage(
+        self, monkeypatch, found, refresh, fetch, status, source
     ):
+        """``fetch`` is the failure of the request; None where none may be sent."""
+        fetched = []
+
+        async def ensure_fresh_cli(*, force=False):
+            if isinstance(refresh, Exception):
+                raise refresh
+            return _token() if refresh and not (refresh == "once" and force) else None
+
+        async def fetch_billing(active, **_):
+            fetched.append(active.source)
+            kind, code = fetch
+            raise grok_account.GrokBillingError(kind, status_code=code)
+
         monkeypatch.setattr(
             grok_account.GrokTokens,
             "load_bootstrap_candidates",
-            lambda: [_token(OPENCODE_SOURCE, access="opencode-secret")],
+            lambda: [_token(found)] if found else [],
         )
-
-        async def fail_refresh(*, force=False):
-            raise AssertionError("refresh must not run for OpenCode-only")
-
-        async def fail_fetch(*args, **kwargs):
-            raise AssertionError("OpenCode token must not be sent")
-
-        monkeypatch.setattr(grok_account.GrokTokens, "ensure_fresh_cli", fail_refresh)
-        monkeypatch.setattr(grok_account, "fetch_billing", fail_fetch)
-
+        monkeypatch.setattr(
+            grok_account.GrokTokens, "ensure_fresh_cli", ensure_fresh_cli
+        )
+        monkeypatch.setattr(grok_account, "fetch_billing", fetch_billing)
         result = await grok_account.get_usage()
-        assert result["status"] == "unsupported"
-        assert result["credential_source"] == OPENCODE_SOURCE
-        assert "opencode-secret" not in json.dumps(result)
+        assert result == grok_account.empty_usage(status, credential_source=source)
+        assert fetched == ([GROK_CLI_SOURCE] if fetch else [])
 
     async def test_expired_cli_beside_valid_opencode_refreshes_without_sending_opencode(
         self, tmp_path, monkeypatch
@@ -451,48 +368,6 @@ class TestGetUsage:
         assert "opencode-valid-canary" not in dumped
         assert "cli-expired-canary" not in dumped
 
-    async def test_fresh_cli_returns_live_payload(self, monkeypatch):
-        token = _token(expires_at=9e12)
-        monkeypatch.setattr(
-            grok_account.GrokTokens, "load_bootstrap_candidates", lambda: [token]
-        )
-
-        async def no_force(*, force=False):
-            assert force is False
-            return token
-
-        async def fetch(active, **kwargs):
-            assert active.access_token == "access-canary"
-            return grok_account.parse_billing(LIVE_FIXTURE)
-
-        monkeypatch.setattr(grok_account.GrokTokens, "ensure_fresh_cli", no_force)
-        monkeypatch.setattr(grok_account, "fetch_billing", fetch)
-
-        result = await grok_account.get_usage()
-        assert result["status"] == "ok"
-        assert result["source"] == "live"
-        assert result["credential_source"] == GROK_CLI_SOURCE
-        assert isinstance(result["captured_at"], float)
-        assert result["window"]["used_percent"] == 1.0
-        assert result["products"] == [{"name": "GrokBuild", "used_percent": 1.0}]
-        assert result["prepaid_balance"] == 0
-        assert "access-canary" not in json.dumps(result)
-
-    async def test_expired_without_refresh_is_auth_expired(self, monkeypatch):
-        expired = _token(expires_at=1)
-        monkeypatch.setattr(
-            grok_account.GrokTokens, "load_bootstrap_candidates", lambda: [expired]
-        )
-
-        async def refresh(*, force=False):
-            return None
-
-        monkeypatch.setattr(grok_account.GrokTokens, "ensure_fresh_cli", refresh)
-        result = await grok_account.get_usage()
-        assert result["status"] == "auth_expired"
-        assert result["credential_source"] == GROK_CLI_SOURCE
-        assert result["window"] is None
-
     async def test_401_retries_once_with_forced_new_token(self, monkeypatch):
         stale = _token(access="old-token", expires_at=9e12)
         fresh = _token(access="new-token", expires_at=9e12)
@@ -522,104 +397,6 @@ class TestGetUsage:
             ("refresh", True),
             ("fetch", "new-token"),
         ]
-
-    async def test_401_without_new_token_is_auth_expired(self, monkeypatch):
-        stale = _token(expires_at=9e12)
-        monkeypatch.setattr(
-            grok_account.GrokTokens, "load_bootstrap_candidates", lambda: [stale]
-        )
-
-        async def refresh(*, force=False):
-            return None if force else stale
-
-        async def fetch(active, **kwargs):
-            raise grok_account.GrokBillingError("auth", status_code=401)
-
-        monkeypatch.setattr(grok_account.GrokTokens, "ensure_fresh_cli", refresh)
-        monkeypatch.setattr(grok_account, "fetch_billing", fetch)
-        result = await grok_account.get_usage()
-        assert result["status"] == "auth_expired"
-
-    async def test_403_is_auth_expired_without_retry(self, monkeypatch):
-        token = _token()
-        fetches = []
-        monkeypatch.setattr(
-            grok_account.GrokTokens, "load_bootstrap_candidates", lambda: [token]
-        )
-
-        async def refresh(*, force=False):
-            if force:
-                raise AssertionError("403 must not force another refresh")
-            return token
-
-        async def fetch(active, **kwargs):
-            fetches.append(active.access_token)
-            raise grok_account.GrokBillingError("auth", status_code=403)
-
-        monkeypatch.setattr(grok_account.GrokTokens, "ensure_fresh_cli", refresh)
-        monkeypatch.setattr(grok_account, "fetch_billing", fetch)
-        result = await grok_account.get_usage()
-        assert result["status"] == "auth_expired"
-        assert fetches == ["access-canary"]
-
-    async def test_timeout_and_no_data_map_without_leaking(self, monkeypatch):
-        token = _token()
-        monkeypatch.setattr(
-            grok_account.GrokTokens, "load_bootstrap_candidates", lambda: [token]
-        )
-
-        async def refresh(*, force=False):
-            return token
-
-        async def unavailable(active, **kwargs):
-            raise grok_account.GrokBillingError("unavailable")
-
-        monkeypatch.setattr(grok_account.GrokTokens, "ensure_fresh_cli", refresh)
-        monkeypatch.setattr(grok_account, "fetch_billing", unavailable)
-        assert (await grok_account.get_usage())["status"] == "unavailable"
-
-        async def no_data(active, **kwargs):
-            raise grok_account.GrokBillingError("no_data")
-
-        monkeypatch.setattr(grok_account, "fetch_billing", no_data)
-        result = await grok_account.get_usage()
-        assert result == grok_account.empty_usage(
-            "no_data", credential_source=GROK_CLI_SOURCE
-        )
-
-    async def test_refresh_exception_is_redacted_unavailable(self, monkeypatch):
-        token = _token(access="secret-access-canary")
-        monkeypatch.setattr(
-            grok_account.GrokTokens, "load_bootstrap_candidates", lambda: [token]
-        )
-
-        async def boom(*, force=False):
-            raise RuntimeError("secret-access-canary leaked from refresh")
-
-        monkeypatch.setattr(grok_account.GrokTokens, "ensure_fresh_cli", boom)
-
-        result = await grok_account.get_usage()
-
-        assert result["status"] == "unavailable"
-        assert result["credential_source"] == GROK_CLI_SOURCE
-        assert "secret-access-canary" not in json.dumps(result)
-        assert "leaked" not in json.dumps(result)
-
-    async def test_auth_refresh_error_is_auth_expired(self, monkeypatch):
-        token = _token(access="secret-access-canary")
-        monkeypatch.setattr(
-            grok_account.GrokTokens, "load_bootstrap_candidates", lambda: [token]
-        )
-
-        async def expired(*, force=False):
-            raise grok_auth.GrokAuthError("auth_expired")
-
-        monkeypatch.setattr(grok_account.GrokTokens, "ensure_fresh_cli", expired)
-
-        result = await grok_account.get_usage()
-
-        assert result["status"] == "auth_expired"
-        assert "secret-access-canary" not in json.dumps(result)
 
     async def test_cli_discovery_load_stays_off_the_event_loop(self, monkeypatch):
         witness = LoopWitness(asyncio.get_running_loop())

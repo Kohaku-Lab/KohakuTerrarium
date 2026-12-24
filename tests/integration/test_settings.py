@@ -46,7 +46,7 @@ def _done(answer) -> dict:
 
 
 def _provider(client: TestClient) -> None:
-    body = {"name": "acme", "base_url": "http://127.0.0.1:9/v1"}
+    body = {"name": "acme", "base_url": "https://acme.example/v1"}
     _done(client.post(f"{SETTINGS}/backends", json=body))
 
 

@@ -5,10 +5,11 @@
 
 import { measureLayout } from "@/features/graph/model/layout/metrics"
 import { labelDrawing } from "@/features/graph/model/layout/labels"
-import { groupBackdrops } from "@/features/graph/model/layout/place/elk"
+import { groupBackdrops, groupTop } from "@/features/graph/model/layout/place/elk"
 import { followed } from "@/features/graph/model/layout/route/follow"
 import { sameWay, setFree } from "@/features/graph/model/layout/route/free"
 import {
+  CLEAR,
   INSIDE,
   LANE,
   STUB,
@@ -36,6 +37,9 @@ const LEAVE = 150
 /** Between the title of a group and its members: two lines that enter from above, side by side. */
 const HEADROOM = TITLE + STUB + LANE + 2
 
+/** Height of the title of `group`, with the gap down to its members where that is too narrow for a line. */
+const titleHeight = (group) => (groupTop(group) - TITLE < CLEAR ? groupTop(group) : TITLE)
+
 const at = (p, q) => near(p.x, q.x) && near(p.y, q.y)
 
 /** Nodes and titles lines keep off, and the frames of `groups`, along which none runs: the two would read as one. */
@@ -47,7 +51,13 @@ function aroundOf(boxes, groups) {
     { flat: false, at: x, lo: y, hi: y + height },
     { flat: false, at: x + width, lo: y, hi: y + height },
   ])
-  const titles = backdrops.map(({ x, y, width }) => ({ x, y, width, height: TITLE, title: true }))
+  const titles = backdrops.map(({ group, x, y, width }) => ({
+    x,
+    y,
+    width,
+    height: titleHeight(group),
+    title: true,
+  }))
   return { walls: [...boxes.values(), ...titles], frames }
 }
 

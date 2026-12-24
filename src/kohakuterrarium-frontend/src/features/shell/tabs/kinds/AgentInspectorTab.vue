@@ -79,19 +79,21 @@ onUnmounted(() => {
   if (_reloadTimer) clearTimeout(_reloadTimer)
 })
 
+// The list names no creatures, and the chat of this scope needs them.
 async function ensureFeed() {
+  const id = target.value
   let inst = instance.value
-  if (!inst && typeof instances.fetchOne === "function") {
+  if (!inst?.creatures?.length) {
     try {
-      inst = await instances.fetchOne(target.value)
+      inst = await instances.fetchOne(id)
     } catch {
       /* swallow — instance may not exist; UI degrades gracefully */
     }
   }
-  if (inst) {
-    chat.initForInstance(inst)
-  }
+  if (inst?.creatures?.length && !closed && id === target.value) chat.initForInstance(inst)
 }
+let closed = false
+onUnmounted(() => (closed = true))
 onMounted(ensureFeed)
 watch(target, ensureFeed)
 </script>

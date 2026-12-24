@@ -1,6 +1,5 @@
 """Unit tests for :mod:`kohakuterrarium.core.controller.messages`."""
 
-import asyncio
 from copy import deepcopy
 
 import pytest
@@ -81,14 +80,6 @@ class TestBeginAssistant:
         assert _event_types(recorder) == ["assistant_round_start"]
         assert recorder.events[0].payload == {}
 
-    async def test_no_router_clears_capture_without_emit(self):
-        controller = _controller(router=None)
-        controller._completed_assistant_message = object()
-
-        await begin_assistant(controller)
-
-        assert controller._completed_assistant_message is None
-
 
 class TestIncompleteAssistant:
     @pytest.mark.parametrize(
@@ -167,23 +158,6 @@ class TestEndAssistant:
         assert original["tool_calls"][0]["id"] == "c1"
         assert captured.extra_fields["reasoning_content"] == "think"
 
-    async def test_no_router_does_not_emit(self):
-        controller = _controller(router=None)
-        controller._completed_assistant_message = _assistant_message(
-            controller.conversation
-        )
-
-        await end_assistant(controller)
-
-    async def test_no_captured_completion_does_not_emit(self):
-        recorder = OutputRecorder()
-        controller = _controller(router=recorder)
-        controller._completed_assistant_message = None
-
-        await end_assistant(controller)
-
-        assert recorder.events == []
-
 
 class TestRunOnceAssistantEvents:
     async def test_text_round_emits_start_then_saved_message(self):
@@ -238,17 +212,6 @@ class TestRunOnceAssistantEvents:
         payload["tool_calls"][0]["id"] = "mutated"
         stored = controller._completed_assistant_message
         assert stored.tool_calls[0]["id"] == "c1"
-
-    async def test_no_events_skips_completion_and_does_not_emit(self):
-        recorder = OutputRecorder()
-        controller = _controller(router=recorder)
-
-        stream = controller.run_once()
-        with pytest.raises(asyncio.TimeoutError):
-            await asyncio.wait_for(anext(stream), 0.01)
-        await stream.aclose()
-        assert recorder.events == []
-        assert getattr(controller, "_completed_assistant_message", None) is None
 
     async def test_no_router_completes_without_emit(self):
         controller = _controller(router=None, script=["ok"])

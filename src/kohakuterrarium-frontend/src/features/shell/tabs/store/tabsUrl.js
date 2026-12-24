@@ -18,6 +18,7 @@ const SINGLETONS = new Set([
   "catalog",
   "settings",
   "saved-sessions",
+  "pearls",
   "stats",
   "graph",
   "gem",

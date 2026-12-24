@@ -461,22 +461,22 @@ class SettingsOverlay:
                 self._flash = f"{row['name']}: built-in, cannot delete"
                 return
             own = presets_of(row["name"])
-            more = f" Its presets: {', '.join(own)}" if own else ""
+            more = f" Its models: {', '.join(own)}" if own else ""
             self._confirm = ConfirmState(
                 message=f"Delete provider {row['name']}?{more}",
                 action="delete_provider",
                 context={"name": row["name"]},
-                also="Yes, and its presets too" if own else "",
+                also="Yes, and its models too" if own else "",
             )
             self.mode = "confirm"
             return
         if self.tab == "Models":
             if not row.get("user_defined"):
-                self._flash = f"{row['name']}: built-in preset, cannot delete"
+                self._flash = f"{row['name']}: built-in model, cannot delete"
                 return
             identifier = f"{row.get('provider', '')}/{row['name']}".lstrip("/")
             self._confirm = ConfirmState(
-                message=f"Delete preset {identifier}?",
+                message=f"Delete model {identifier}?",
                 action="delete_preset",
                 context={"name": row["name"], "provider": row.get("provider", "")},
             )
@@ -735,7 +735,7 @@ class SettingsOverlay:
                 identifier = (
                     f"{state.context.get('provider', '')}/{state.context['name']}"
                 ).lstrip("/")
-                self._flash = f"Deleted preset: {identifier}"
+                self._flash = f"Deleted model: {identifier}"
                 self._refresh_tab("Models")
             elif state.action == "delete_mcp":
                 servers = load_servers()

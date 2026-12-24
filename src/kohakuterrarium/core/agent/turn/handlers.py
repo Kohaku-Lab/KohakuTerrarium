@@ -127,6 +127,8 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
         startup_trigger = self.config.startup_trigger
         if not startup_trigger:
             return
+        if not isinstance(startup_trigger, dict):
+            startup_trigger = {"prompt": str(startup_trigger)}
 
         logger.info("Firing startup trigger")
         event = TriggerEvent(

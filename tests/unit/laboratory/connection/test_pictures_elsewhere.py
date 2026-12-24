@@ -5,6 +5,7 @@ import base64
 import hashlib
 import os
 from contextlib import asynccontextmanager
+from io import BytesIO
 from types import SimpleNamespace
 from urllib.parse import urlencode
 
@@ -25,6 +26,7 @@ from kohakuterrarium.api.routes.persistence.resume import (
     artifacts as resume_artifacts,
 )
 from kohakuterrarium.api.routes.persistence.resume import resume
+from kohakuterrarium.api.routes.sessions_v2.creatures import pearls
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.core.tools.output import artifact_served_url
 from kohakuterrarium.errors import KTError
@@ -49,6 +51,7 @@ from kohakuterrarium.studio.attach.workspace.machine import NodeFiles
 from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.terrarium.multi_node.service import MultiNodeTerrariumService
+from tests.helpers.host_and_worker import host_and_worker
 from tests.helpers.lab_sockets import laboratory
 from tests.helpers.waiting import wait_until
 
@@ -202,6 +205,53 @@ async def test_the_page_shows_a_picture_at_once_and_while_its_machine_is_away(
 
 async def _never(self, name):
     raise ConnectionError("held up")
+
+
+async def test_a_kept_picture_holds_nothing_up_and_comes_only_once(
+    tmp_path, monkeypatch
+):
+    async with host_and_worker(tmp_path, monkeypatch) as one:
+        app = FastAPI()
+        app.dependency_overrides[get_service] = lambda: one.service
+        app.include_router(pearls.router, prefix="/sessions")
+        transport = httpx.ASGITransport(app=app)
+        session = await lifecycle.start_creature(
+            one.service, config=AgentConfig(name="alpha"), on_node="w1"
+        )
+        creature_id = session.creatures[0]["creature_id"]
+        base = f"/sessions/{session.session_id}/creatures/{creature_id}/pearls"
+        drawn = BytesIO()
+        noise = os.urandom(1000 * 700 * 3)
+        Image.frombytes("RGB", (1000, 700), noise).save(drawn, "PNG")
+        store = one.engine._session_stores[session.session_id]
+        async with httpx.AsyncClient(transport=transport, base_url="http://kt") as http:
+            with monkeypatch.context() as held_up:
+                held_up.setattr(ArtifactTee, "_send_file", _never)
+                store.write_artifact("made/large.png", drawn.getvalue())
+                made = {"kind": "image", "title": "x", "artifact": "made/large.png"}
+                pearl = (await http.post(base, json=made)).json()
+                [listed] = (await http.get(base)).json()["pearls"]
+                [version] = listed["versions"]
+                at = f"{base}/{pearl['pearl_id']}/versions/{version['version_id']}"
+                one.wire.pace = (16384, 0.01)
+                before = one.wire.carried
+                large = asyncio.create_task(http.get(f"{at}/content"))
+                await wait_until(lambda: one.wire.carried > before + 100_000)
+                small = asyncio.create_task(http.get(base))
+                await asyncio.wait({large, small}, return_when="FIRST_COMPLETED")
+                assert small.done() and not large.done()
+                answer = await large
+                assert answer.content == drawn.getvalue()
+                assert answer.headers["content-type"] == "image/png"
+                assert "immutable" in answer.headers["cache-control"]
+            one.wire.pace = (65536, 0.0)
+            store.write_artifact("made/small.png", PIXEL)
+            copies = one.service.mirror.folder / f"{session.session_id}.artifacts"
+            arrived = [copies / "made" / "small.png", copies / version["artifact"]]
+            await wait_until(lambda: all(p.exists() for p in arrived), timeout=30)
+            before = one.wire.carried
+            assert (await http.get(f"{at}/content")).content == drawn.getvalue()
+            assert one.wire.carried < before + len(drawn.getvalue()) / 2
 
 
 async def test_pictures_go_along_when_the_session_goes_on_elsewhere(

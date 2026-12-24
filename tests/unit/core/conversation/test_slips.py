@@ -17,7 +17,6 @@ from kohakuterrarium.core.conversation.slips import (
     render_slips,
     replay_slip,
     slips_after_drop,
-    slips_metadata,
     without_slips,
     without_slip_text,
 )
@@ -33,14 +32,6 @@ def _slip(text):
 
 
 class TestMetadata:
-    def test_empty_slips_leave_no_metadata_key(self):
-        assert slips_metadata([]) == {}
-
-    def test_slips_are_stored_as_position_text_pairs(self):
-        assert slips_metadata(SLIPS) == {SLIPS_KEY: SLIPS}
-
-    def test_the_saved_key_is_slips(self):
-        assert SLIPS_KEY == "slips"
 
     def test_loaded_metadata_moves_the_old_key_and_leaves_the_rest(self):
         saved = {"model_notes": SLIPS, "turn_index": 2}

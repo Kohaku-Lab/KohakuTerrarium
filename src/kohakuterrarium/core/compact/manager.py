@@ -3,10 +3,14 @@
 import asyncio
 import time
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, fields
 from typing import Any
 
-from kohakuterrarium.errors import ConversationSealedError, HistoryMutationConflictError
+from kohakuterrarium.errors import (
+    ConfigError,
+    ConversationSealedError,
+    HistoryMutationConflictError,
+)
 from kohakuterrarium.core.asyncio_compat import cancellation_requested
 from kohakuterrarium.core.compact.branch import (
     capture_compact_metadata,
@@ -29,6 +33,12 @@ from kohakuterrarium.core.compact.text import (
 from kohakuterrarium.core.compact.window import mandatory_tokens, request_tokens
 from kohakuterrarium.core.compact.writing import SummaryWriting
 from kohakuterrarium.core.compact.arguments import after_compact
+from kohakuterrarium.core.config.check.wording import (
+    A_MAPPING,
+    A_NUMBER,
+    is_number,
+    wrong_kind,
+)
 from kohakuterrarium.core.jobs.single_flight import (
     SingleFlightDispatch,
     SingleFlightLease,
@@ -93,6 +103,30 @@ class CompactConfig:
     def aims_at(self) -> int:
         """The prompt size a compaction works towards."""
         return int(min(self.max_tokens, self.at_most or self.max_tokens) * self.target)
+
+
+def compact_config(stated: Any, window: int = DEFAULT_MAX_TOKENS) -> CompactConfig:
+    """The ``compact:`` block of a creature; an empty key keeps its default.
+
+    ``window`` is the context size of the model. Raises ConfigError for a limit that
+    is no number, unless compaction is off.
+    """
+    if stated and not isinstance(stated, dict):
+        example = "compact: {threshold: 0.8}"
+        raise ConfigError(wrong_kind("compact", stated, A_MAPPING, example))
+    known = {field.name for field in fields(CompactConfig)}
+    given = {k: v for k, v in (stated or {}).items() if k in known and v is not None}
+    if is_number(window):
+        given = {"max_tokens": window, **given}
+    config = CompactConfig(**given)
+    if config.enabled:
+        for key in ("max_tokens", "at_most", "threshold"):
+            value = getattr(config, key)
+            if not is_number(value) and (value or key != "at_most"):
+                example = f"{key}: {0.8 if key == 'threshold' else 100000}"
+                wrong = wrong_kind(f"compact.{key}", value, A_NUMBER, example)
+                raise ConfigError(wrong)
+    return config
 
 
 class CompactManager:

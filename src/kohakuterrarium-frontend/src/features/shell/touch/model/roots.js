@@ -7,6 +7,7 @@ export const ROOTS = Object.freeze([
     label: "lab.history.title",
     icon: "i-carbon-recently-viewed",
   },
+  { id: "pearls", kind: "pearls", label: "pearl.list.title", icon: "i-carbon-paint-brush" },
   { id: "catalog", kind: "catalog", label: "lab.library.title", icon: "i-carbon-catalog" },
   { id: "settings", kind: "settings", label: "common.settings", icon: "i-carbon-settings" },
 ])

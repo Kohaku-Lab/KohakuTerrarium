@@ -5,10 +5,10 @@ from kohakuterrarium.studio.gems.record.model import Gem
 _IDEAS = {
     "branch": """\
 - Changes you thought of yourself go to a branch of their own, `gem/{slug}`, in a git
-  worktree next to the project, never into the files the user works in. Where there is no
-  git, change a copy next to the project. When a change is ready and checked, tell the
-  user what it does and where it is. What the user asked you for goes where the user
-  wants it.""",
+  worktree in {changes}, never into the files the user works in and never next to them.
+  Where there is no git, change a copy there. When a change is ready and checked, tell
+  the user what it does and how they take it over. What the user asked you for goes where
+  the user wants it.""",
     "in_place": """\
 - Changes you thought of yourself may go straight into the project. Look at the state of
   the files first, keep each change small, and tell the user what you changed.""",
@@ -108,10 +108,11 @@ More: info("gems:life"), info("gems:change").
 """
 
 
-def prompt(gem: Gem, *, everywhere: bool = True) -> str:
+def prompt(gem: Gem, changes: str, *, everywhere: bool = True) -> str:
     """The section of the system prompt of ``gem``.
 
-    ``everywhere`` is false when its account is kept to some folders.
+    ``changes`` is the folder for work on ideas of its own. ``everywhere`` is false
+    when its account is kept to some folders.
     """
     slug = "-".join(gem.name.lower().split()) or gem.id
     places = "\n".join(f"- {place}" for place in gem.looks_after)
@@ -123,7 +124,7 @@ def prompt(gem: Gem, *, everywhere: bool = True) -> str:
             files=_FILES if everywhere else _ACCOUNT_FILES,
             places=_ATTENTION.format(places=places) if places else "",
         ),
-        ideas=_IDEAS[gem.settings.own_ideas].format(slug=slug),
+        ideas=_IDEAS[gem.settings.own_ideas].format(slug=slug, changes=changes),
     ).strip()
 
 

@@ -244,6 +244,13 @@ tags:
 | `POST /api/gems/{gem_id}/work` |  | `{what, state, note, wake}` |
 | `DELETE /api/gems/{gem_id}/work/{item_id}` |  |  |
 | `PATCH /api/gems/{gem_id}/work/{item_id}` |  | `{what, state, note, wake}` |
+| `GET /api/looks` | The looks, and the limits for the files of a new one. |  |
+| `POST /api/looks` | Make a look of a draft. | `{draft*, name*}` |
+| `POST /api/looks/drafts` | Begin a look; the body is a zip file with its pictures, or empty. |  |
+| `DELETE /api/looks/drafts/{draft}/{part}` |  |  |
+| `PUT /api/looks/drafts/{draft}/{part}` | Take the body as one picture of a draft; `name` is that of its file. | `?name` |
+| `DELETE /api/looks/{look}` | Remove a look; `gems` names the new one of each Gems that had it. |  |
+| `GET /api/looks/{look}/{picture}.webp` | One picture of a look or a draft: `still`, `face` or the sheet of a loop. |  |
 
 ## 共生者
 
@@ -402,7 +409,7 @@ tags:
 | `GET /api/settings/config-files` | List whitelisted configuration files without blocking the event loop. |  |
 | `GET /api/settings/config-files/{name}/content` | Read one whitelisted configuration file through the I/O executor. |  |
 | `PUT /api/settings/config-files/{name}/content` | Admin-gated write of one whitelisted configuration file. | `{content*, sha256_expected}` |
-| `GET /api/settings/default-model` | Return the configured default model profile name. |  |
+| `GET /api/settings/default-model` | The default model with its options, and whether it has one that is unknown. |  |
 | `POST /api/settings/default-model` | Persist the default model, resolving the request to `provider/name`. | `{name*}` |
 | `GET /api/settings/drives` | Return availability, enablement, and load status for the target node. | `?node` |
 | `PUT /api/settings/drives` | Persist validated settings under an explicit optimistic precondition. | `?node` `{settings*, expected_revision, expected_exists}` |
@@ -499,6 +506,16 @@ tags:
 | Route | Purpose | Takes |
 |---|---|---|
 | `GET /api/remote-access` | The switch, the code to scan, a device that waits, and the allowed devices. |  |
+| `POST /api/remote-access/agents/close` | Shut every agent out; paired devices keep an address they use as well. |  |
+| `POST /api/remote-access/agents/expect` | The user adds an agent now: the pages ask by themselves when it comes. |  |
+| `POST /api/remote-access/agents/folders` | Let agents start in a folder. | `{path*}` |
+| `DELETE /api/remote-access/agents/folders/{name}` | Take a folder off the list and end what agents run in it; its files stay. |  |
+| `POST /api/remote-access/agents/keys` | Make an address with a key for an agent that cannot sign in. | `{name}` |
+| `POST /api/remote-access/agents/open` | Start opening a way for agents; the status tells how it goes. | `{way*}` |
+| `POST /api/remote-access/agents/requests/{request_id}` | Allow or refuse an agent that waits. | `{allow*}` |
+| `DELETE /api/remote-access/agents/{agent_id}` | Shut one agent out; to come back it has to be allowed again. |  |
+| `PATCH /api/remote-access/agents/{agent_id}` | Give an agent a screen or the whole KT, or take it back. | `{screen, manage}` |
+| `GET /api/remote-access/agents/{agent_id}/address` | The address of an agent with a key; whoever knows it is that agent. |  |
 | `POST /api/remote-access/close` | Close the tunnel and the entrance; every device is cut off. |  |
 | `POST /api/remote-access/code` | Show a code for one more device. |  |
 | `DELETE /api/remote-access/devices/{device_id}` | Forget a device and end what it has open. |  |
@@ -511,7 +528,7 @@ tags:
 | `POST /api/remote-access/ways/{way_id}/download` | Get the program a way needs; asked for only after the user agreed. |  |
 | `POST /api/remote-access/ways/{way_id}/login` | Open the login page of the company a fixed address belongs to. |  |
 | `DELETE /api/remote-access/ways/{way_id}/setup` | Forget a fixed address here; it stays in the user's account. |  |
-| `POST /api/remote-access/ways/{way_id}/setup` | Take what the user typed for a fixed address; a key is never returned. | `{name, key}` |
+| `POST /api/remote-access/ways/{way_id}/setup` | Take what the user typed for a fixed address; a key is never returned. | `{name, key, program}` |
 
 ## 機器
 

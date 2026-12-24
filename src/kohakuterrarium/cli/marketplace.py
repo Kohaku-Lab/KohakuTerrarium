@@ -13,12 +13,14 @@ needed for that.
 
 import json
 import sys
+import time
 
 from kohakuterrarium.cli.words import say
 from kohakuterrarium.cli.words.layout import cells
 from kohakuterrarium.packages.marketplace import marketplace
 from kohakuterrarium.packages.marketplace.types import (
     MarketplaceError,
+    MarketplaceSource,
     MarketplaceUnavailableError,
 )
 
@@ -84,8 +86,35 @@ def refresh_cli(args) -> int:  # noqa: ARG001
     except MarketplaceUnavailableError as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 1
-    print(f"Refreshed.  {len(entries)} package(s) across all sources.")
+    silent = marketplace.unanswered_sources()
+    for source, why in silent:
+        _tell_silent(source, why)
+    if len(silent) < len(marketplace.list_sources()):
+        print(say("Refreshed. Packages in all sources: {count}", count=len(entries)))
+    else:
+        print(
+            say(
+                "No source answered. Packages in stored lists: {count}",
+                count=len(entries),
+            )
+        )
     return 0
+
+
+def _tell_silent(source: MarketplaceSource, why: str) -> None:
+    """Say that ``source`` did not answer and how old the list is that stands in."""
+    at = marketplace.stored_at(source)
+    if at is None:
+        said = say(
+            "{source} did not answer, and no list of it is stored.", source=source.alias
+        )
+    else:
+        said = say(
+            "{source} did not answer. Its stored list of {time} is used.",
+            source=source.alias,
+            time=time.strftime("%Y-%m-%d %H:%M", time.localtime(at)),
+        )
+    print(f"{said} ({why})", file=sys.stderr)
 
 
 def search_cli(args) -> int:

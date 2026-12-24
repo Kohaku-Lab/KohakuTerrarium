@@ -1,8 +1,4 @@
-"""Unit tests for :mod:`kohakuterrarium.studio.identity.llm.profiles`.
-
-Most functions are thin wrappers over ``kohakuterrarium.llm.profiles.resolve``.
-We focus on pure helpers and the input-validation logic.
-"""
+"""Saving presets: nothing of the user's is replaced, lost or guessed."""
 
 import asyncio
 import multiprocessing
@@ -13,7 +9,8 @@ from fastapi import HTTPException
 from kohakuterrarium.api.routes.identity.llm import ProfileRequest, create_profile
 from kohakuterrarium.llm.discovery import DiscoveredModel
 from kohakuterrarium.llm.presets.drafts import catalog_rows
-from kohakuterrarium.llm.profiles.resolve import list_all
+from kohakuterrarium.llm.profiles.resolve import list_all, save_profile
+from kohakuterrarium.llm.profiles.types import LLMPreset
 from kohakuterrarium.llm.presets.store import load_presets
 from kohakuterrarium.llm.profiles.backends import load_yaml_store, save_yaml_store
 
@@ -26,54 +23,31 @@ from kohakuterrarium.studio.identity.llm.profiles import (
 )
 
 
-class TestSplitIdentifier:
-    def test_bare_name(self):
-        assert split_identifier("gpt-4o") == ("", "gpt-4o")
-
-    def test_qualified(self):
-        assert split_identifier("openai/gpt-4o") == ("openai", "gpt-4o")
-
-    def test_multi_slash(self):
-        # Only the first slash splits; rest stays in the name.
-        assert split_identifier("a/b/c") == ("a", "b/c")
-
-
-class TestSaveProfileRecord:
-    def test_missing_name_raises(self):
-        with pytest.raises(ValueError, match="required"):
-            save_profile_record("", "model", "provider")
-
-    def test_missing_model_raises(self):
-        with pytest.raises(ValueError, match="required"):
-            save_profile_record("name", "", "provider")
-
-    def test_missing_provider_raises(self):
-        with pytest.raises(ValueError, match="required"):
-            save_profile_record("name", "model", "")
-
-    def test_unknown_provider_raises(self, monkeypatch):
-        from kohakuterrarium.studio.identity.llm import profiles as mod
-
-        monkeypatch.setattr(mod, "load_backends", lambda: {})
-        with pytest.raises(ValueError, match="Provider not found"):
-            save_profile_record("name", "model", "ghost")
+@pytest.mark.parametrize(
+    "identifier, parts",
+    [
+        ("gpt-4o", ("", "gpt-4o")),
+        ("openai/gpt-4o", ("openai", "gpt-4o")),
+        ("a/b/c", ("a", "b/c")),
+    ],
+)
+def test_the_provider_ends_at_the_first_slash(identifier, parts):
+    assert split_identifier(identifier) == parts
 
 
-class TestGetProfileForIdentifier:
-    def test_delegates_to_split_then_lookup(self, monkeypatch):
-        from kohakuterrarium.studio.identity.llm import profiles as mod
-
-        calls = {}
-
-        def fake_get_profile(bare, provider):
-            calls["bare"] = bare
-            calls["provider"] = provider
-            return "found"
-
-        monkeypatch.setattr(mod, "get_profile", fake_get_profile)
-        out = get_profile_for_identifier("openai/gpt-4o")
-        assert out == "found"
-        assert calls == {"bare": "gpt-4o", "provider": "openai"}
+@pytest.mark.parametrize(
+    "name, model, provider, words",
+    [
+        ("", "m", "openai", "required"),
+        ("n", "", "openai", "required"),
+        ("n", "m", "", "required"),
+        ("n", "m", "ghost", "Provider not found"),
+    ],
+)
+def test_a_preset_that_leads_nowhere_is_not_saved(name, model, provider, words):
+    with pytest.raises(ValueError, match=words):
+        save_profile_record(name, model, provider)
+    assert load_presets() == {}
 
 
 def _concurrent_catalog_writer(gate, index):
@@ -144,9 +118,6 @@ class TestContextWindowOnSave:
 
     def test_editor_save_keeps_the_stored_retry_policy(self):
         """The route cannot send retry_policy, so a re-save must keep it."""
-        from kohakuterrarium.llm.profiles.resolve import save_profile
-        from kohakuterrarium.llm.profiles.types import LLMPreset
-
         save_profile(
             LLMPreset(
                 "retrying",

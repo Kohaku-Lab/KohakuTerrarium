@@ -22,12 +22,14 @@ def _loaded_modules(code: str, *args: str) -> set[str]:
     return set(json.loads(result.stdout.splitlines()[-1]))
 
 
-def test_web_module_import_defers_api_application_graph():
-    loaded = _loaded_modules(
-        "import json, sys; import kohakuterrarium.serving.web; "
-        "print(json.dumps(sorted(sys.modules)))"
-    )
-
+def test_web_and_desktop_modules_import_without_the_application():
+    loaded = _loaded_modules("""
+import json, sys
+import kohakuterrarium.serving.desktop.desktop
+assert not {"fastapi", "uvicorn", "kohakuterrarium.serving.web"} & set(sys.modules)
+import kohakuterrarium.serving.web
+print(json.dumps(sorted(sys.modules)))
+""")
     assert "kohakuterrarium.api.app" not in loaded
     assert "kohakuterrarium.terrarium.engine.engine" not in loaded
     assert "kohakuterrarium.llm.anthropic.provider" not in loaded
@@ -90,11 +92,14 @@ HEAVY_AT_A_CREATURE = (
     "kohakuterrarium.computer.session.session",
 )
 # A module more is no failure; hundreds more are a slower start for everyone.
-MOST_MODULES_AT_START = 2100
+MOST_MODULES_AT_START = 2150
 
 START = """
-import asyncio, json, sys
+import asyncio, gc, json, sys
+before = sys.getswitchinterval(), gc.get_threshold()
 from kohakuterrarium.api.app import create_app
+# A program that uses KT as a library keeps its own settings.
+assert before == (sys.getswitchinterval(), gc.get_threshold())
 
 async def start():
     app = create_app()

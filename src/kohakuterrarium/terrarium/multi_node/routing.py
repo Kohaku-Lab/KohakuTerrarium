@@ -198,13 +198,15 @@ async def list_creatures_fanout(
     known = {
         one for entries in service._creature_name_cache.values() for one in entries
     }
+    record = service._record
+    this = record.ask()
     answers = await asyncio.gather(
         *(svc.list_creatures() for _, svc in asked),
         return_exceptions=True,
     )
     # A worker that left while it was asked is known to the record alone.
     answered = [
-        (node_id, resp)
+        (node_id, record.current(node_id, this, resp))
         for (node_id, svc), resp in zip(asked, answers)
         if service._remotes.get(node_id) is svc
     ]
@@ -222,7 +224,6 @@ async def list_creatures_fanout(
         for node_id, resp in answered
         if not isinstance(resp, BaseException)
     }
-    record = service._record
     linked = set(service._cluster_links)
     group = getattr(service, "group", None)
     for node_id in reported.keys() & record.left.keys() if group else ():

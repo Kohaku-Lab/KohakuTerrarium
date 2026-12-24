@@ -33,9 +33,28 @@ class GemFolder:
     def save(self, gem: Gem) -> None:
         write_json(self.path / GEM_FILE, gem.to_dict())
 
+    @property
+    def home(self) -> Path:
+        """The working folder of a Gem whose user named no other."""
+        return self.path / "home"
+
+    @property
+    def changes(self) -> Path:
+        """Where it works on ideas of its own, away from the files of the user."""
+        return self.path / "changes"
+
     def delete(self) -> None:
-        """Remove every file; the lock must have been released."""
-        shutil.rmtree(self.path, ignore_errors=True)
+        """Remove every file but its ``changes``; the lock must have been released."""
+        if not (self.changes.is_dir() and any(self.changes.iterdir())):
+            shutil.rmtree(self.path, ignore_errors=True)
+            return
+        for one in self.path.iterdir():
+            if one == self.changes:
+                continue
+            if one.is_dir():
+                shutil.rmtree(one, ignore_errors=True)
+            else:
+                one.unlink(missing_ok=True)
 
 
 __all__ = ["GemFolder"]
