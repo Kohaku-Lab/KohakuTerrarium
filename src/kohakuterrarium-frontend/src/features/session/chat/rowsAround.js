@@ -153,6 +153,7 @@ export function createRowsAround({ messages, rows, view, end, ahead, slow, moved
   }
 
   async function tidy() {
+    resting = null
     const el = view()
     if (!el) return
     const { first, last } = far(el)
@@ -174,5 +175,10 @@ export function createRowsAround({ messages, rows, view, end, ahead, slow, moved
     resting = setTimeout(tidy, REST_MS)
   }
 
-  return { follow, hidesEnd, indexOf, makeRoom, putBack, scrolled, showAround, stop }
+  /** Messages came at the end: a reader who rests above keeps no more rows for them. */
+  function arrived() {
+    if (view()) resting ??= setTimeout(tidy, REST_MS)
+  }
+
+  return { arrived, follow, hidesEnd, indexOf, makeRoom, putBack, scrolled, showAround, stop }
 }

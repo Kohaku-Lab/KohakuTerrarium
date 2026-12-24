@@ -349,6 +349,10 @@ export function useTranscriptViewport({
     moved: remember,
     idle: nextIdle,
   })
+  watch(
+    () => messages.value.length,
+    (now, before) => now > before && around.arrived(),
+  )
 
   // The line at the top of the view while reading above the tail, kept for a width change to restore.
   let readingAnchor = null

@@ -145,5 +145,19 @@ it("keeps a reader far up at their row, with only the rows around it, and leads 
   expect(mounted().at(-1)).toBe(500)
   expect(viewport.isNearBottom.value).toBe(true)
   expect(el.scrollTop).toBe(el.scrollHeight - VIEW)
+
+  // Who rests a little above the end gets no endless page from those who go on writing.
+  await scroll(-900, 1)
+  await pass()
+  const resting = inView()
+  for (let i = 501; i < 1100; i += 1) {
+    chat.messagesByTab.long.push(message(i))
+    if (i % 25 === 0) await pass(1000)
+  }
+  await pass()
+  expect(inView()).toBe(resting)
+  expect(rows(el).length).toBeLessThan(350)
+  await scroll(300, 20)
+  expect(Number(inView().slice(1))).toBe(Number(resting.slice(1)) + 60)
   wrapper.unmount()
 })
