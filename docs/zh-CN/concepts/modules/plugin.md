@@ -75,9 +75,9 @@ hook 之外还有两个扩展点：
 
 - **安全护栏**。 用 `pre_tool_execute` plugin 拒绝危险指令。
 - **Token 记帐**。 用 `post_llm_call` 统计 token 并写进外部储存。
-- **无缝记忆**。 用 `pre_llm_call` 对历史事件做 embedding lookup，把相关上下文插到前面；本质上就是不透过工具调用，直接对 session history 做 RAG。
+- **无缝记忆**。 用 `pre_llm_call` 对历史事件做 embedding lookup，把相关上下文加在最后；本质上就是不透过工具调用，直接对 session history 做 RAG。
 - **智慧护栏**。 用 `pre_tool_execute` plugin 跑一个小型的 *nested Agent*，判断某个动作能不能做。plugin 是 Python，Agent 也是 Python，所以这是合法的。参见 [patterns](../patterns.md)。
-- **Prompt 组合**。 用 plugin 的 `get_prompt_content` 注入由生物的记忆或 session metadata 动态推导出的指示。
+- **Prompt 组合**。 用 plugin 的 `get_prompt_content` 注入由生物的记忆或 session metadata 动态推导出的指示。指示改变时，模型会在最新消息旁读到新的。
 
 ## 不要被边界绑住
 

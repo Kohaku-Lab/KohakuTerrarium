@@ -158,14 +158,15 @@ Turn drivers (see [Turn results & events](#turn-results--events)):
   `commands=True` reads text that starts with `/` as a slash command.
 - `agent.run_stream(content, *, timeout=None, source="programmatic", commands=False) -> AsyncIterator[TurnEvent]`
 
-Runtime extension (each refreshes the live system prompt):
+Runtime extension (the model knows of each from its next request on):
 
 - `agent.add_tool(tool, origin=None)`: registry + executor + prompt in one call; idempotent on `tool_name` (a re-add replaces the tool and its origin). `origin` is a `ToolOrigin` and defaults to `runtime`.
 - `agent.set_tool_enabled(name, enabled) -> bool`: turn a tool off or on for this agent (hidden from the model, refused when called, saved with the session); returns whether the state changed. An unregistered name raises `NotFoundError`. Read with `agent.is_tool_enabled(name)` and `agent.disabled_tools`.
 - `await agent.add_plugin(plugin, *, enabled=True)`: fires the plugin's `on_load` even when added after `start()`.
 - `agent.add_subagent(config)`: register a `SubAgentConfig`; the model can call it from the next turn. A config of the same name is replaced.
 - `agent.remove_subagent(name) -> bool`: withdraw a sub-agent; its running jobs finish. Returns whether it was registered.
-- `agent.refresh_system_prompt()`: recompute the aggregated prompt by hand.
+- `agent.refresh_system_prompt()`: compose the prompt from what holds now. Once a request has carried the prompt, the model reads the difference beside its newest message, and the prompt itself changes with the next compaction.
+- `agent.get_system_prompt() -> str`: the prompt that holds now. `agent.prompt_changes() -> list[str]` names the parts that the sent prompt does not have yet.
 
 Other runtime controls:
 

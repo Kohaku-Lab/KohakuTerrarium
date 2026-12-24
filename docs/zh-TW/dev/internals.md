@@ -99,7 +99,7 @@ Resume 時，觸發器的狀態會從 session store 的 `state[agent:triggers]`�
 
 ### 1.6 提示詞組裝
 
-`prompt/aggregator.py:aggregate_system_prompt` 組出最終的 system prompt：先是 `system.md`，用 `render_template_safe` 渲染（未定義的變數變成空字串），再加上這隻生物真的用得到的框架段落。關於頻道與團隊的文字來自 `terrarium/runtime_prompt.py`，圖變更時會重寫。
+`prompt/aggregator.py:aggregate_system_prompt` 組出最終的 system prompt：先是 `system.md`，用 `render_template_safe` 渲染（未定義的變數變成空字串），再加上這隻生物真的用得到的框架段落。關於頻道與團隊的文字來自 `terrarium/runtime_prompt.py`，圖變更時重新組合；已讀過提示詞的模型會得知差異。
 
 各段之間以雙換行串接。`system.md` **絕不**能放工具清單、工具呼叫語法、或完整工具說明：那些要嘛是自動組進來，要嘛用 `info` 框架指令按需載入。
 

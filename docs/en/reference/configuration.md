@@ -254,6 +254,11 @@ when switching to a target that rejects plaintext reasoning, use `false`.
 Programmatic `with_model()` preserves `extra_body`, so update the setting
 when the new model has different capabilities.
 
+OpenAI does not cache the top-level `instructions` of a Responses request from GPT-6.2
+on. For these models KT sends the system prompt as the first `developer` message of the
+input, where it is cached like the rest. With a ChatGPT subscription (`codex` without an
+API key) it stays in `instructions`.
+
 ### Responses WebSocket transport
 
 The `openai` and `codex` providers enable Responses WebSocket transport with

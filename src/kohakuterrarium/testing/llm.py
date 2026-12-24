@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from typing import Any, AsyncIterator
 
 from kohakuterrarium.llm.base import ChatResponse
+from kohakuterrarium.llm.cache_lifetime import UNSTATED
 from kohakuterrarium.llm.message import Message
 from kohakuterrarium.llm.media.reference import (
     current_media_session_path,
@@ -43,10 +44,22 @@ class ScriptedLLM:
 
         self.call_count: int = 0
         self.call_log: list[list[dict[str, Any]]] = []
+        # The names in the tool list of each call, in the order they were sent.
+        self.tool_log: list[list[str]] = []
+        # Set to 0 for a provider whose cache never lasts until the next request.
+        self.cache_seconds: float = UNSTATED
+        # Whether a message may bring tools (see ``BaseLLMProvider``).
+        self.adds_tools: bool = False
         # Provider-style usage of the most recent call; empty when unscripted.
         self.last_usage: dict[str, int] = {}
         # Match-gated retries must advance through duplicate match entries.
         self._used_indices: set[int] = set()
+
+    def cache_lifetime(self) -> float:
+        return self.cache_seconds
+
+    def takes_added_tools(self) -> bool:
+        return self.adds_tools
 
     def _normalize_messages(
         self,
@@ -110,6 +123,7 @@ class ScriptedLLM:
     ) -> AsyncIterator[str]:
         normalized = self._normalize_messages(messages)
         self.call_log.append(normalized)
+        self.tool_log.append([tool.name for tool in kwargs.get("tools") or ()])
         entry = self._find_entry(normalized)
         self.call_count += 1
         self.last_usage = dict(entry.usage) if entry.usage else {}

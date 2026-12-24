@@ -1,0 +1,314 @@
+"""Compose the system prompt, send it once, and tell its later changes.
+
+Before each model request ``settle_system_prompt`` compares what the conversation
+says the model knows with what holds now. The difference becomes one slip beside the
+newest message; the sent prompt and tool list stay as they are. They are built anew
+when nothing was sent yet, after a compaction or a clear, for another model, for a
+change the provider cannot take as an addition, and once the provider's cache is cold.
+"""
+
+import time
+from typing import Any
+
+from kohakuterrarium.core.agent.mcp import sync_mcp_prompt_section
+from kohakuterrarium.core.agent.prompt.change import (
+    PromptChange,
+    names_turned_off,
+    section_change,
+)
+from kohakuterrarium.core.agent.prompt.tools import (
+    add_tool_change,
+    sent_schemas,
+    tool_marks,
+)
+from kohakuterrarium.core.conversation.pinned import has_picture
+from kohakuterrarium.core.conversation.sent_prompt import (
+    SentPrompt,
+    Told,
+    drop_changes,
+    forget_sent_prompt,
+    keep_sent_prompt,
+    section_marks,
+    sent_prompt,
+    told_prompt,
+)
+from kohakuterrarium.core.slips.model import Slip
+from kohakuterrarium.llm.base import ToolSchema
+from kohakuterrarium.llm.cache_lifetime import UNSTATED
+from kohakuterrarium.llm.message import Message
+from kohakuterrarium.prompt.aggregator import plugin_sections
+from kohakuterrarium.prompt.sections import (
+    MANAGED,
+    PLUGIN,
+    WHOLE,
+    Section,
+    by_heading,
+    compose,
+    digest,
+)
+from kohakuterrarium.utils.limits import limits_of, under
+from kohakuterrarium.utils.logging import get_logger
+
+logger = get_logger(__name__)
+
+PIN_SECTION = "pin:"
+
+
+def model_identity(llm: Any) -> str:
+    """What a provider's cache belongs to: the kind of provider, its address, the model."""
+    base = getattr(llm, "base_url", "") or ""
+    return f"{type(llm).__name__}|{base}|{getattr(llm, 'model', '') or ''}"
+
+
+class AgentPromptMixin:
+    """The system prompt of ``Agent`` and everything the model hears of it."""
+
+    config: Any
+    controller: Any
+    llm: Any
+    plugins: Any
+
+    def _init_prompt_state(self) -> None:
+        self._system_prompt_override: str | None = None
+        self._system_prompt_appends: list[str] = []
+        self._managed_prompt_sections: dict[str, str] = {}
+        # What holds now, whether or not the model has read it.
+        self._prompt_sections: list[Section] = []
+        # The tool list of the sent prompt, by the id of that prompt.
+        self._sent_schemas: tuple[str, list[ToolSchema]] = ("", [])
+        # What the next request tells the model.
+        self._prompt_addition: Slip | None = None
+
+    # ── what holds ───────────────────────────────────────────────
+
+    def set_system_prompt_section(self, owner: str, content: str) -> None:
+        """Set a prompt section that ``owner`` manages; an empty one removes it.
+
+        Once the model has read the prompt it hears of the change with its next
+        request, and the prompt itself has it from the next build on.
+        """
+        if content:
+            self._managed_prompt_sections[owner] = content
+        else:
+            self._managed_prompt_sections.pop(owner, None)
+        self.refresh_system_prompt()
+
+    def refresh_system_prompt(self) -> None:
+        """Compose what holds now, or once when ``one_prompt_refresh`` ends.
+
+        A prompt that no request carried yet is replaced at once; for a sent one
+        the model is told the difference with its next request.
+        """
+        if self._prompt_refresh_holds:
+            self._prompt_refresh_pending = True
+            self._prompt_tool_key = None
+            return
+        self._rebuild_system_prompt()
+
+    def _rebuild_system_prompt(self) -> None:
+        sync_mcp_prompt_section(self)
+        self._prompt_sections = self._current_sections()
+        self._controller_config.system_prompt = compose(self._prompt_sections)
+        self._prompt_refresh_pending = False
+        self._prompt_tool_key = self._visible_tool_key()
+        message = self._system_message()
+        if message is not None and self._sent_prompt(message) is None:
+            self._write_system_prompt(message)
+
+    def _current_sections(self) -> list[Section]:
+        if self._system_prompt_override is not None:
+            sections = [Section(WHOLE, self._system_prompt_override)]
+        else:
+            sections = self._build_prompt_sections()
+        return sections + self.added_sections()
+
+    def added_sections(self) -> list[Section]:
+        """The sections that owners manage, then what ``update_system_prompt`` added."""
+        managed = [
+            section
+            for owner, content in self._managed_prompt_sections.items()
+            for section in by_heading(f"{MANAGED}{owner}", content)
+        ]
+        return managed + [
+            Section(f"append:{index}", content)
+            for index, content in enumerate(self._system_prompt_appends)
+        ]
+
+    def get_system_prompt(self) -> str:
+        """The system prompt that holds now, changes the model hears of beside it included."""
+        if self._prompt_sections:
+            return compose(self._prompt_sections)
+        message = self._system_message()
+        content = message.content if message is not None else ""
+        return content if isinstance(content, str) else ""
+
+    def prompt_changes(self) -> list[str]:
+        """The names of the parts that the sent prompt itself does not have as they are now."""
+        record = self._sent_prompt(self._system_message())
+        if record is None:
+            return []
+        sections = self._told_sections()
+        marks = {key: mark for key, mark, _ in record.sections}
+        changed = [one.label for one in sections if marks.get(one.key) != one.digest]
+        present = {one.key for one in sections}
+        return changed + [
+            label for key, _, label in record.sections if key not in present
+        ]
+
+    def follow_working_folder(self) -> None:
+        """Compose again when the prompt tells of another folder than the present one."""
+        told = getattr(self, "_prompt_folder", None)
+        if told is not None and told != str(self.executor._working_dir):
+            self.refresh_system_prompt()
+
+    def follow_plugin_prompts(self) -> None:
+        """Compose again when a plugin's ``get_prompt_content`` gives another text now."""
+        if self._system_prompt_override is not None or not self.plugins:
+            return
+        composed = [one for one in self._prompt_sections if one.key.startswith(PLUGIN)]
+        with under(limits_of(self)):
+            now = plugin_sections(self.plugins, self._prompt_plugin_context())
+        if now != composed:
+            self.refresh_system_prompt()
+
+    # ── what was sent ────────────────────────────────────────────
+
+    def _system_message(self) -> Message | None:
+        conversation = getattr(getattr(self, "controller", None), "conversation", None)
+        get_system = getattr(conversation, "get_system_message", None)
+        return get_system() if callable(get_system) else None
+
+    def _sent_prompt(self, message: Message | None) -> SentPrompt | None:
+        """The record of what the requests of this conversation carry."""
+        return sent_prompt(message)
+
+    def _sent_sections(self) -> list[Section]:
+        """The sections a request carries, without the pins."""
+        return self._prompt_sections
+
+    def _write_system_prompt(self, message: Message) -> None:
+        message.content = compose(self._sent_sections())
+
+    def renew_system_prompt(self) -> None:
+        """Build the prompt anew for the next request; the model's context is new anyway."""
+        conversation = self.controller.conversation
+        forget_sent_prompt(conversation.get_messages())
+        self.refresh_system_prompt()
+
+    def open_system_prompt(self) -> None:
+        """Settle the prompt when it was built anew since this request was prepared."""
+        if self._sent_prompt(self._system_message()) is None:
+            self.settle_system_prompt()
+
+    def settle_system_prompt(self) -> None:
+        """Decide what the next request carries: the sent prompt and an addition, or a new one."""
+        self._prompt_addition = None
+        message = self._system_message()
+        if message is None:
+            return
+        messages = self.controller.conversation.get_messages()
+        now = time.time()
+        live = self._live_schemas()
+        record = self._sent_prompt(message)
+        if record is not None:
+            drop_changes(messages, record.id)
+            change = self._change_since(
+                record, told_prompt(messages, record), live, now
+            )
+            if change is not None:
+                if change:
+                    self._prompt_addition = change.slip(record, self._named_off())
+                keep_sent_prompt(message, record.later(now))
+                return
+            logger.debug("System prompt built anew", agent_name=self.config.name)
+            self.renew_system_prompt()
+        forget_sent_prompt(messages)
+        self._write_system_prompt(message)
+        record = SentPrompt(
+            text=digest(message.content),
+            model=model_identity(self.llm),
+            at=now,
+            sections=section_marks(self._told_sections()),
+            tools=tool_marks(live),
+            native=self._native_names(),
+            pins=self.controller.pinned.hold(),
+        )
+        self._sent_schemas = (record.id, live)
+        keep_sent_prompt(message, record)
+
+    def _change_since(
+        self, record: SentPrompt, told: Told, live: list[ToolSchema], now: float
+    ) -> PromptChange | None:
+        """What the model has not heard; None when the prompt has to be built anew."""
+        if record.model != model_identity(self.llm):
+            return None
+        if record.native != self._native_names():
+            return None
+        pins = self.controller.pinned
+        if not pins.holds:
+            pins.hold(record.pins)
+        if pins.other_pictures():
+            return None
+        if self._sent_schemas[0] != record.id:
+            schemas = sent_schemas(record, told, self._registered_schemas())
+            if schemas is None:
+                return None
+            self._sent_schemas = (record.id, schemas)
+        change = section_change(self._told_sections(), record, told)
+        add_tool_change(change, live, self._sent_schemas[1], told)
+        if change.replaced or (change.tools and not _takes_tools(self.llm)):
+            return None
+        cold = now - record.at > self._cache_lifetime()
+        return None if cold and (change or told.changes) else change
+
+    def _told_sections(self) -> list[Section]:
+        """The sections and text pins whose changes the model hears of."""
+        pins = [
+            Section(f"{PIN_SECTION}{key}", message.get_text_content())
+            for key, message in self.controller.pinned.pinned()
+            if not has_picture(message)
+        ]
+        return [*self._sent_sections(), *pins]
+
+    def _named_off(self) -> set[str]:
+        """The tools that a section already names as turned off."""
+        if not names_turned_off(self._sent_sections()):
+            return set()
+        return set(self.registry.disabled_tools)
+
+    def _cache_lifetime(self) -> float:
+        lifetime = getattr(self.llm, "cache_lifetime", None)
+        return lifetime() if callable(lifetime) else UNSTATED
+
+    # ── the tools of a request ───────────────────────────────────
+
+    def _registered_schemas(self) -> list[ToolSchema]:
+        return self.controller.registered_tool_schemas()
+
+    def _live_schemas(self) -> list[ToolSchema]:
+        """The native schemas of the tools the model may call now."""
+        return self.controller.live_tool_schemas()
+
+    def _native_names(self) -> list[str]:
+        """The tools that run at the provider."""
+        return [tool.tool_name for tool in self.controller._get_provider_native_tools()]
+
+    def request_tools(self) -> list[ToolSchema]:
+        """The tool list of the next request: the one the conversation was sent with."""
+        record = self._sent_prompt(self._system_message())
+        if record is None or self._sent_schemas[0] != record.id:
+            return self._live_schemas()
+        return self._sent_schemas[1]
+
+    def was_offered(self, name: str) -> bool:
+        """Whether the model has a schema of the tool ``name``, callable or not."""
+        record = self._sent_prompt(self._system_message())
+        if record is None:
+            return False
+        told = told_prompt(self.controller.conversation.get_messages(), record)
+        return name in told.tools or any(name == sent for sent, _ in record.tools)
+
+
+def _takes_tools(llm: Any) -> bool:
+    takes = getattr(llm, "takes_added_tools", None)
+    return bool(takes()) if callable(takes) else False

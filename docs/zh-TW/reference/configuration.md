@@ -178,6 +178,8 @@ Responses 傳輸（`codex` 用 HTTP 或 WebSocket，`openai` 設了 `websocket_m
 
 這項設定不會打開模型的思考、不會補回缺少的推理，也不會把推理摘要或加密狀態變成純文字。它在送出請求前移除，不影響 Chat Completions 的推理處理，包括退回 HTTP 時。把它設在目標 preset 上；換到不接受純文字推理的目標時用 `false`。程式中的 `with_model()` 會保留 `extra_body`，所以新模型的能力不同時要更新這項設定。
 
+從 GPT-6.2 起，OpenAI 不快取 Responses 請求頂層的 `instructions`。對這些模型，KT 把 system prompt 當作 input 的第一則 `developer` 訊息送出，它在那裡和其餘內容一樣會被快取。使用 ChatGPT 訂閱（沒有 API key 的 `codex`）時，它仍在 `instructions` 裡。
+
 ### Responses WebSocket 傳輸
 
 `openai` 與 `codex` provider 用 `extra_body.websocket_mode: true` 打開 Responses WebSocket 傳輸。連線資源與存活檢查用 `extra_body.websocket_connection_options` 設定，值是字典或 `null`：

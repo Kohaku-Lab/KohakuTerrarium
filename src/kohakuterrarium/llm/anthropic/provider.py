@@ -11,8 +11,10 @@ from typing import Any, AsyncIterator
 from kohakuterrarium.llm.anthropic.binding import (
     is_binding_refusal,
     tolerate_stale_thinking,
+    with_beta,
 )
 from kohakuterrarium.llm.anthropic.format import (
+    ADDED_TOOLS_BETA,
     ANTHROPIC_KNOWN_BODY_FIELDS,
     INTERNAL_EXTRA_KEYS,
     KT_CONTENT_KEY,
@@ -36,8 +38,13 @@ from kohakuterrarium.llm.anthropic.images import (
     prepare_anthropic_images,
     prepare_anthropic_request,
 )
-from kohakuterrarium.llm.anthropic.models import fit_thinking, model_accepts_sampling
+from kohakuterrarium.llm.anthropic.models import (
+    fit_thinking,
+    model_accepts_sampling,
+    takes_system_between,
+)
 from kohakuterrarium.llm.anthropic.outcome import TRUNCATED, ensure_usable
+from kohakuterrarium.llm.cache_lifetime import anthropic_lifetime
 from kohakuterrarium.llm.profiles.api_keys import backend_api_key, get_api_key
 from kohakuterrarium.llm.base import (
     BaseLLMProvider,
@@ -148,6 +155,14 @@ class AnthropicProvider(SdkClientMixin, BaseLLMProvider):
             model=model,
             base_url=self.base_url,
             auth_as_bearer=self.auth_as_bearer,
+        )
+
+    def cache_lifetime(self) -> float:
+        return anthropic_lifetime(self.extra_body)
+
+    def _can_add_tools(self) -> bool:
+        return is_anthropic_api_endpoint(self.base_url) and takes_system_between(
+            self.config.model
         )
 
     def _new_client(self) -> Any:
@@ -604,6 +619,10 @@ class AnthropicProvider(SdkClientMixin, BaseLLMProvider):
             )
         if merged_extra:
             create_kwargs["extra_body"] = merged_extra
+        if any(m["role"] == "system" for m in create_kwargs["messages"]):
+            create_kwargs = with_beta(
+                create_kwargs, self._extra_headers, ADDED_TOOLS_BETA
+            )
         if create_kwargs["model"] == self._stale_thinking_model:
             create_kwargs = tolerate_stale_thinking(create_kwargs, self._extra_headers)
         create_kwargs, self._last_request_measure = prepare_anthropic_request(

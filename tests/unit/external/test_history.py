@@ -97,6 +97,26 @@ class TestPromptRefresh:
         assert len(creature.prompts) == 1
         assert creature.prompts[0].endswith("## Working with the group")
 
+    async def test_a_later_change_comes_with_a_message_until_a_compaction(self):
+        async def compacts(creature, inputs):
+            await creature.host.emit_activity("compact_done", {"id": "c1"})
+
+        creature, _ = build(turns=[[("text", "a")], [("text", "b")], [compacts]])
+        async with creature:
+            await creature.run("one")
+            opened = creature.host.system_prompt()
+            creature.set_system_prompt_section("runtime-graph", "## The group\n\nADA")
+            await creature.run("two")
+            told = creature.received[-1][0].text
+            assert "ADA" in told and told.endswith("two")
+            assert creature.host.system_prompt() == opened and creature.prompts == []
+            await creature.run("three")
+            assert creature.received[-1][0].text == "three"
+            await creature.run("four")
+            assert creature.received[-1][0].text == "four"
+            assert creature.prompts == [creature.host.system_prompt()]
+            assert "ADA" in creature.prompts[0]
+
     async def test_undeclared_system_prompt_is_not_notified(self):
         creature, _ = build(Plain)
         async with creature:

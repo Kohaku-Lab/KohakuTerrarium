@@ -277,8 +277,7 @@ class GemSession:
             plugins = agent.plugins
             if plugins.get_plugin(name) and plugins.is_enabled(name) != wanted:
                 await agent_toggle_plugin(agent, name, wanted)
-        system = agent.controller.conversation.get_system_message()
-        if system is None or self._desk.prompt() not in str(system.content):
+        if self._desk.prompt() not in agent.get_system_prompt():
             agent.refresh_system_prompt()
 
     def _folder(self) -> str:
