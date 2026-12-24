@@ -32,6 +32,30 @@ def end_script(script: int, command: list[str], with_window: set[int]) -> bool:
     return True
 
 
+def waits_for_window(script: int, with_window: set[int]) -> bool:
+    """Whether all that ``script`` still waits for are programs with a window."""
+    above = {process: numbers[0] for process, numbers in _all_numbers()}
+    below: dict[int, list[int]] = {}
+    for process, parent in above.items():
+        below.setdefault(parent, []).append(process)
+    ends, left = [], [script]
+    while left:
+        process = left.pop()
+        if process in with_window or not below.get(process):
+            ends.append(process)
+        else:
+            left += below[process]
+    shown = [process for process in ends if process in with_window]
+    others = set(ends) - set(shown)
+    return bool(shown) and others <= readers_of(list(others), shown)
+
+
+def _all_numbers() -> list[tuple[int, list[int]]]:
+    listed = [int(path.name) for path in PROC.glob("[0-9]*")]
+    said = [(process, _numbers(process)) for process in listed]
+    return [(process, numbers) for process, numbers in said if numbers]
+
+
 def readers_of(processes: list[int], staying: list[int]) -> set[int]:
     """Those of ``processes`` that read what ``staying`` say, also through others."""
     found: set[int] = set()

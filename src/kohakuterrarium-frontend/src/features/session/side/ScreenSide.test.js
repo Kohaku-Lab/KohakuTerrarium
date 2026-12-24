@@ -180,6 +180,8 @@ describe("ScreenSide", () => {
     expect(sent().map((one) => one.step.do)).toEqual(["down", "up"])
     await say(state({ holder: "user", in_passing: true }))
     expect(part("screen-held").exists()).toBe(false)
+    // while the creature rests too, the screen can be taken for longer than one click
+    expect(part("[data-action='take']").exists()).toBe(true)
     await say(state({ holder: "user", in_passing: true, waiting: true }))
     expect(part("screen-held").text()).toContain("alice waits")
 
@@ -209,7 +211,7 @@ describe("ScreenSide", () => {
     expect(sent().at(-1)).toEqual({ type: "give_back" })
   })
 
-  it("opens the screen used last, and offers to take over until that turn ends", async () => {
+  it("opens the screen used last, and says that the creature is at work until that turn ends", async () => {
     const call = (name, args = {}) => ({ role: "assistant", parts: [{ type: "tool", name, args }] })
     const user = { role: "user" }
     const both = ["linux.docker", "linux.wsl", "browser"]
@@ -233,6 +235,7 @@ describe("ScreenSide", () => {
     expect(sent().map((one) => one.type)).toEqual(["input", "take"])
     await say(state({ place: "browser", holder: "user" }))
     expect(part("screen-busy").exists()).toBe(false)
+    expect(part("[data-action='take']").exists()).toBe(false)
     await say(state({ place: "browser" }))
     // the next turn has not come here yet
     session.chat.messagesByTab.root.push(user)

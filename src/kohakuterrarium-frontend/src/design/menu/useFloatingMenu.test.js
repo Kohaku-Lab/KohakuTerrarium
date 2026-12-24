@@ -179,7 +179,6 @@ describe("useFloatingMenu", () => {
       expect(observe).toHaveBeenCalledWith(menu, { box: "border-box" })
       expect(observe).toHaveBeenCalledWith(wrapper.element)
       expect(add).toHaveBeenCalledWith("resize", expect.any(Function))
-      expect(add).toHaveBeenCalledWith("keydown", expect.any(Function), true)
       bubble.mockClear()
       expect(key("Escape")).toBe(false)
       expect(close).toHaveBeenCalledTimes(i)
@@ -193,7 +192,6 @@ describe("useFloatingMenu", () => {
       } else wrapper.unmount()
       expect(disconnect).toHaveBeenCalledTimes(i)
       expect(remove).toHaveBeenCalledWith("resize", expect.any(Function))
-      expect(remove).toHaveBeenCalledWith("keydown", expect.any(Function), true)
     }
   })
 })

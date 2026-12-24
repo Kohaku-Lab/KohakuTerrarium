@@ -5,14 +5,20 @@ from copy import deepcopy
 from pathlib import Path
 from threading import local
 
+from kohakuterrarium.errors import PackageError
+from kohakuterrarium.packages.installed.needed import named_in
 from kohakuterrarium.packages.locations import LINK_SUFFIX
 from kohakuterrarium.packages.locations import LOCAL_PROJECT_NAME
 from kohakuterrarium.packages.locations import _packages_dir
 from kohakuterrarium.packages.locations import get_package_root
+from kohakuterrarium.packages.locations import is_leftover
 from kohakuterrarium.packages.locations import missing_links
 from kohakuterrarium.packages.locations import read_link
 from kohakuterrarium.packages.manifest import _load_manifest
 from kohakuterrarium.utils.file.look import once
+from kohakuterrarium.utils.logging import get_logger
+
+logger = get_logger(__name__)
 
 _PACKAGE_SNAPSHOT = local()
 
@@ -67,22 +73,45 @@ def _conventional_entries(root: Path, kind: str, marker: tuple[str, ...]) -> lis
     ]
 
 
+def manifest_entry_rel_path(entry, kind: str) -> str | None:
+    """Normalize supported manifest entry forms to a relative path.
+
+    Entries may provide an explicit path, a name resolved under the conventional
+    kind directory, or a bare string interpreted as either form. Malformed entries
+    return ``None`` so one bad declaration cannot invalidate the entire catalog.
+    """
+    if isinstance(entry, dict):
+        rel = entry.get("path")
+        if isinstance(rel, str) and rel:
+            return rel
+        entry_name = entry.get("name")
+        if isinstance(entry_name, str) and entry_name:
+            return f"{kind}/{entry_name}"
+        return None
+    if isinstance(entry, str) and entry:
+        return entry if "/" in entry else f"{kind}/{entry}"
+    return None
+
+
 def _local_project_record() -> dict | None:
     """The local project as a package record, or None until it exists."""
     root = get_package_root(LOCAL_PROJECT_NAME)
     if root is None:
         return None
-    manifest = _load_manifest(root)
-    record = _package_record(LOCAL_PROJECT_NAME, root, manifest, editable=True)
+    record = _package_record(LOCAL_PROJECT_NAME, root, editable=True)
     record["local"] = True
     return record
 
 
-def _package_record(
-    name: str, pkg_dir: Path, manifest: dict, *, editable: bool
-) -> dict:
+def _package_record(name: str, pkg_dir: Path, *, editable: bool) -> dict:
     """What a package has. Without a list of them in the manifest, every folder below
     ``creatures/`` and ``terrariums/`` counts."""
+    problem = ""
+    try:
+        manifest = _load_manifest(pkg_dir)
+    except PackageError as error:
+        manifest, problem = {}, str(error)
+        logger.warning("A package cannot be read", package=name, error=problem)
     creatures = manifest.get("creatures") or _conventional_entries(
         pkg_dir, "creatures", ("config.yaml", "config.yml")
     )
@@ -90,6 +119,8 @@ def _package_record(
         pkg_dir, "terrariums", ("terrarium.yaml", "terrarium.yml")
     )
     return {
+        # Why its manifest cannot be read; what is in its folders is known all the same.
+        "problem": problem,
         # The install-dir name is the identity every lookup keys on; ``manifest_name`` is display only.
         "name": name,
         "manifest_name": manifest.get("name", name),
@@ -99,10 +130,12 @@ def _package_record(
         "path": str(pkg_dir),
         "editable": editable,
         "local": False,
+        "needs": [one.name for one in named_in(manifest)],
         "creatures": creatures,
         "terrariums": terrariums,
         "tools": manifest.get("tools") or [],
         "plugins": manifest.get("plugins") or [],
+        "subagents": manifest.get("subagents") or [],
         "llm_presets": manifest.get("llm_presets") or [],
         "io": manifest.get("io") or [],
         "triggers": manifest.get("triggers") or [],
@@ -182,6 +215,8 @@ def _list_installed() -> list[dict]:
                 continue
             pkg_dir = link_target
             editable = True
+        elif is_leftover(entry.name):
+            continue
         elif entry.is_dir() or entry.is_symlink():
             name = entry.name
             pkg_dir = entry.resolve() if entry.is_symlink() else entry
@@ -193,9 +228,7 @@ def _list_installed() -> list[dict]:
             continue
         seen.add(name)
 
-        results.append(
-            _package_record(name, pkg_dir, _load_manifest(pkg_dir), editable=editable)
-        )
+        results.append(_package_record(name, pkg_dir, editable=editable))
     return results
 
 

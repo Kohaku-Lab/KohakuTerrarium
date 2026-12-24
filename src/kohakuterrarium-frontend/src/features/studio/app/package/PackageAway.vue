@@ -6,6 +6,7 @@
       <span class="i-carbon-copy text-warm-500 shrink-0" />
     </button>
     <p class="kt-text-caption text-warm-500">{{ t("studioApp.away.page") }}</p>
+    <p v-if="brings.length" class="kt-text-caption text-warm-500" data-test="package-brings">{{ t("studioApp.away.brings", { names: brings.join(", ") }) }}</p>
     <p v-if="needs.length" class="kt-text-caption text-amber-shadow dark:text-amber-light" data-test="package-needs">{{ t("studioApp.away.needs", { names: needs.join(", ") }) }}</p>
   </div>
 </template>
@@ -17,10 +18,11 @@ import { ElMessage } from "element-plus"
 import { useCopy } from "@/platform/clipboard/useCopy"
 import { useI18n } from "@/platform/i18n/i18n"
 
-/** How the package in the folder `root` gets to another computer, and what else it needs there. */
+/** How the package in the folder `root` gets to another computer, which packages come with it, and what else it needs there. */
 const props = defineProps({
   root: { type: String, required: true },
   needs: { type: Array, default: () => [] },
+  brings: { type: Array, default: () => [] },
 })
 
 const { t } = useI18n()

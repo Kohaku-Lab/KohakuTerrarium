@@ -218,7 +218,7 @@ class _Runtime:
 
         async def store_run(function, *args, **kwargs):
             if (
-                asyncio.current_task() is manager._compact_task
+                manager.is_compacting
                 and manager._compact_count == 1
                 and not self.flush_seen
             ):
@@ -285,7 +285,7 @@ class _Runtime:
                 await _wait(asyncio.shield(completion))
             case "start_compact" | "cancel_before_entry":
                 assert self.manager.trigger_compact()
-                self.compact_task = self.manager._compact_task
+                self.compact_task = self.manager._round.task
                 self.tasks.append(self.compact_task)
                 if action == "cancel_before_entry":
                     await self.manager.cancel()

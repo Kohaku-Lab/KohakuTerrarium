@@ -1,7 +1,6 @@
 // Texts about a setting that a Gem or an outside agent changed.
 export default {
   en: {
-    "settings.changed.approvals": "Ask before changes",
     "settings.changed.defaultModel": "Default model",
     "settings.changed.system": "As the system",
     "settings.changed.on": "on",
@@ -10,7 +9,6 @@ export default {
     "settings.changed.absent": "not installed",
   },
   "zh-TW": {
-    "settings.changed.approvals": "更動前先詢問",
     "settings.changed.defaultModel": "預設模型",
     "settings.changed.system": "跟隨系統",
     "settings.changed.on": "開",
@@ -19,7 +17,6 @@ export default {
     "settings.changed.absent": "未安裝",
   },
   "zh-CN": {
-    "settings.changed.approvals": "更改前先询问",
     "settings.changed.defaultModel": "默认模型",
     "settings.changed.system": "跟随系统",
     "settings.changed.on": "开",
@@ -28,7 +25,6 @@ export default {
     "settings.changed.absent": "未安装",
   },
   ja: {
-    "settings.changed.approvals": "変更の前に確認する",
     "settings.changed.defaultModel": "既定のモデル",
     "settings.changed.system": "システムに合わせる",
     "settings.changed.on": "オン",
@@ -37,7 +33,6 @@ export default {
     "settings.changed.absent": "未インストール",
   },
   ko: {
-    "settings.changed.approvals": "변경 전에 묻기",
     "settings.changed.defaultModel": "기본 모델",
     "settings.changed.system": "시스템 설정에 따름",
     "settings.changed.on": "켬",
@@ -46,7 +41,6 @@ export default {
     "settings.changed.absent": "설치되지 않음",
   },
   de: {
-    "settings.changed.approvals": "Vor Änderungen fragen",
     "settings.changed.defaultModel": "Standardmodell",
     "settings.changed.system": "Wie das System",
     "settings.changed.on": "an",

@@ -267,6 +267,14 @@ are shown as paragraphs of one text. To the ChatGPT subscription, OpenAI and Azu
 OpenAI each goes back as its own message with its `phase` (`commentary` or
 `final_answer`); other endpoints get the text without it.
 
+The same three hand over the reasoning of an answer encrypted
+(`reasoning.encrypted_content`). KT saves it with the answer and sends it back in its
+place, so that a request that tells everything again, after a restart, on a new
+connection or in a fork, has the same conversation as the one the service held. A
+service that cannot read it, because it was made with another account, gets the
+conversation without it. What hosted tools of the provider put out, such as a web
+search, is not sent again.
+
 This setting does not enable model thinking, reconstruct missing reasoning,
 or convert reasoning summaries or encrypted state into plaintext. It is
 removed before sending a request and does not change Chat Completions
@@ -279,6 +287,12 @@ OpenAI does not cache the top-level `instructions` of a Responses request from G
 on. For these models KT sends the system prompt as the first `developer` message of the
 input, where it is cached like the rest. With a ChatGPT subscription (`codex` without an
 API key) it stays in `instructions`.
+
+A session that goes on after a restart, in another process, from an imported file or in a
+fork sends the same bytes from the beginning as before, under the same
+`prompt_cache_key`; a creature that joins or leaves a graph keeps its key too. Whether the
+provider still has them cached is up to the provider: it forgets them after a time, and
+another of its machines may not have them.
 
 ### Responses WebSocket transport
 
@@ -480,7 +494,7 @@ List of tool entries. Each entry is a dict or a shorthand string
 | `class` | str | (none) | Class to instantiate for `custom`/`package`. YAML key is `class`; stored on the `class_name` dataclass attribute. |
 | `doc_mode` | str | the creature's `tool_doc_mode` | `brief`, `standard` or `full`, for this tool alone. |
 | `doc` | str | — | No effect. An older config that sets it loads with a warning. Documentation of your own for a tool goes into `prompts/tools/<name>.md` of the creature's folder. |
-| `options` | dict | `{}` | Tool-specific options. For builtins, top-level keys such as `timeout`, `background_after`, `max_output`, `working_dir`, `env`, and `notify_controller_on_background_complete` are mapped into `ToolConfig`; `working_dir` is the folder in which the commands of `bash` and `python` run: a relative one lies in the creature's working directory, `~` and variables are expanded, and one that is not a folder stops the creature from loading with a message; `background_after` (default 60 seconds, 0 = off) is when `bash` or `python` without a `timeout` moves to the background; `timeout` is 60 seconds and `max_output` 262144 bytes by default, for `bash` and `python` 32768 (the beginning and the end); remaining keys stay in `config.extra`. |
+| `options` | dict | `{}` | Tool-specific options. For builtins, top-level keys such as `timeout`, `background_after`, `max_output`, `working_dir`, `env`, and `notify_controller_on_background_complete` are mapped into `ToolConfig`; `working_dir` is the folder in which the commands of `bash` and `python` run: a relative one lies in the creature's working directory, `~` and variables are expanded, and one that is not a folder stops the creature from loading with a message; `background_after` (default 60 seconds, 0 = off) is when `bash` or `python` without a `timeout` moves to the background; `timeout` is 60 seconds by default; `max_output` is how many bytes of an answer the creature gets, 0 for all of it: 98304 by default (about 25,000 tokens; text with more tokens per byte, such as Chinese or numbers, is cut sooner), and 32768 for `bash` and `python`, of which the beginning and the end are given; a cut answer names the file with all of it; remaining keys stay in `config.extra`. |
 
 Tool types:
 
@@ -512,7 +526,7 @@ tools:
 |---|---|---|---|
 | `name` | str | (none) | Sub-agent identifier. |
 | `type` | str | `"builtin"` | `builtin`, `custom`, `package`. |
-| `module` | str | (none) | For `custom`/`package`. |
+| `module` | str | (none) | For `custom`/`package`. Left out with `package`, the manifest of an installed package says where `name` is. |
 | `config` | str | (none) | Named config object inside the module (e.g. `MY_AGENT_CONFIG`). YAML key is `config`; stored on the `config_name` dataclass attribute. |
 | `description` | str | (none) | Description used in the parent's prompt. |
 | `tools` | list[str] | preset's, else `[]` | Tools this sub-agent is allowed to use. `[]` gives a built-in one no tools. |
@@ -654,12 +668,12 @@ setup tool via a `tools` entry with `type: trigger, name: add_schedule`
 | Field | Type | Default | Description |
 |---|---|---|---|
 | `enabled` | bool | `true` | Enable automatic compaction. When false, manual `/compact` remains available. |
-| `max_tokens` | int | the model's `max_context` | The size of the window that the shares below refer to. |
+| `max_tokens` | int | the model's `max_context` | The size of the window that the shares below refer to. A number written here also holds after a switch to another model, unless that has a smaller window. |
 | `threshold` | float | `0.8` | Fraction of `max_tokens` at which compaction starts. |
 | `at_most` | int | none | Compaction starts at this many tokens already, when the share of the window is larger. `target` is then a share of this number. |
 | `target` | float | `0.5` | Target fraction after compaction; recent turns remain verbatim when they fit. |
 | `keep_recent_turns` | int | `8` | Turns preserved verbatim. |
-| `cooldown_seconds` | float | `30` | Shortest time between two automatic compactions. |
+| `cooldown_seconds` | float | `30` | Shortest time between two automatic compactions. After one that came to nothing it doubles with each further failure, up to ten minutes. |
 | `compact_model` | str | the setting | Model that writes the summary. Without it the **Model for compaction** of Settings (`compact_model:` in `llm_profiles.yaml`), else the creature's own; `inherit` is always the creature's own. |
 
 ### Output wiring
@@ -893,7 +907,7 @@ spawns are generation 1. At 0 a creature has no `group_add_node`.
 - `limit`: the number for this creature alone, in place of the rule. A
   privileged creature has no limit and ignores it.
 
-The values of the whole KT are in Settings (web: Creature runtime; `kt ui`: Spawned
+The values of the whole KT are in Settings (web: Behaviour; `kt ui`: Spawned
 creatures) and in [`kt config spawn`](cli.md#kt-config-spawn), stored in
 `~/.kohakuterrarium/spawn.json`:
 
@@ -910,7 +924,7 @@ the rule gives. See
 ## Node process (`node.json`)
 
 A server (`kt web`, `kt serve`, `kt app`) runs its creatures in a process of their own or
-in itself. Choose in Settings (Creature runtime → Where creatures run), with
+in itself. Choose in Settings (Behaviour → Advanced → Where creatures run), with
 [`kt config node`](cli.md#kt-config-node) or in `~/.kohakuterrarium/node.json`:
 
 ```json
@@ -954,7 +968,7 @@ the folders told with [`kt config moved`](cli.md#kt-config-moved):
 Each process of KT that has something to log makes a file in `~/.kohakuterrarium/logs/`.
 Programs that run for a while (servers, workers, sessions in a terminal) delete old ones in
 the background, half a minute after their start and then once a day. Change the number in
-Settings (web: Software; `kt ui`: Log files), with [`kt config logs`](cli.md#kt-config-logs)
+Settings (web: Files; `kt ui`: Log files), with [`kt config logs`](cli.md#kt-config-logs)
 or in `~/.kohakuterrarium/logs.json`:
 
 ```json
@@ -983,6 +997,7 @@ terrarium:
     - name: str
       base_config: str   # legacy alias: `config:`
       privileged: bool   # default false
+      parent: str        # the member that created it
       channels:
         listen: [str]
         can_send: [str]
@@ -992,6 +1007,8 @@ terrarium:
   channels:
     <name>:
       description: str
+      creator: str       # the member it belongs to
+      closed: bool       # default false
     # or shorthand: string = description:
     # <name>: "description"
 ```
@@ -1028,6 +1045,8 @@ Creature entry fields (also accepts any AgentConfig field inline, e.g.
 | `name` | str | (none) | Creature name. |
 | `base_config` (or `config`) | str | (none) | Config path (agent config). |
 | `privileged` | bool | `false` | Make this member a [privileged node](../concepts/multi-agent/privileged-node.md). Without it the member manages only the creatures it spawns. |
+| `parent` | str | (none) | The member this one belongs to, as if that one had spawned it: it manages this member and those below it. `root` names the root. What `spawn` leaves open follows that member's [limits](#spawn-limits). |
+| `generation` | int | counted from `parent` | The place in the line of creators, from which the limit of creatures below it is counted: 1 for a member without a parent or below a privileged one. |
 | `channels.listen` | list[str] | `[]` | Channels the creature consumes. |
 | `channels.can_send` | list[str] | `[]` | Channels the creature can publish to. A privileged creature can publish to every channel. |
 | `output_log` | bool | `false` | Keep what the creature says and does lately in memory, for programs that use KT as a library: [`creature.get_log_entries()` and `creature.get_log_text()`](python.md). It is kept where the creature runs, and starts empty after a resume. |
@@ -1035,8 +1054,9 @@ Creature entry fields (also accepts any AgentConfig field inline, e.g.
 | `output_wiring` | list | `[]` | Framework-level auto-delivery of this creature's turn-end output to other creatures. See [Output wiring](#output-wiring) for the entry shape. |
 
 A recipe also runs when it names something its team does not have: a channel in
-`listen` or `can_send` that is neither declared nor the name of a member, or an
-`output_wiring` target that no creature is called. A line above the chat, `kt run`,
+`listen` or `can_send` that is neither declared nor the name of a member, an
+`output_wiring` target that no creature is called, or a `parent` or `creator` that is no
+member. A line above the chat, `kt run`,
 `kt ui` and `kt doctor <recipe>` say so, as they do for a key that looks misspelled
 and for a `name` under `root:`, which is always called `root`.
 
@@ -1045,6 +1065,8 @@ Channel entry fields:
 | Field | Type | Default | Description |
 |---|---|---|---|
 | `description` | str | `""` | Documented in the channel topology prompt. |
+| `creator` | str | (none) | The member the channel belongs to. That member and those above it may change, close and delete it. Without one it belongs to the privileged creatures. |
+| `closed` | bool | `false` | Only its creator, those above it and privileged creatures add members. |
 
 All graph channels are broadcast: every listener receives every send.
 A legacy `type:` key is still parsed but ignored at the engine layer;
@@ -1156,10 +1178,10 @@ dependency conditions still gate the transition; `paused` and delivery readiness
 are unaffected. Readiness callbacks continue receiving active records, even if
 their own delivery condition is not yet satisfied.
 
-Settings → Creature runtime shows **Auto-wake without conditions** on each registration
-card. **Save** persists the choice; **Apply** publishes a new running registry
-snapshot without a restart when only this policy changes. Disabling a registration
-or changing runtime tuning follows the general restart rules.
+Settings → Behaviour → Advanced → Drives has **Begins by itself** for each kind that is on.
+The choice is saved at once, and a new running registry snapshot is published without a
+restart when only this policy changes. Disabling a registration or changing runtime tuning
+follows the general restart rules.
 
 For an explicitly constructed engine, configure the registration before passing it
 to `Terrarium(drive_registrations=[registration])`:
@@ -1180,7 +1202,8 @@ a new snapshot; changing an instance alone does not alter a running snapshot.
 
 Persisting settings and applying them to a running engine are **two
 distinct operations**, so a UI can never pass off "saved for next start"
-as "running now":
+as "running now". The web page does both after every change, and says when a change waits
+for the next start:
 
 - **Save** validates and atomically writes the file
   (`save_settings`). It is optimistic-concurrency protected by a
@@ -1537,7 +1560,7 @@ To add a new transport implementation in code, create a `BaseLLMProvider`
 subclass under `src/kohakuterrarium/llm/`, implement `_stream_chat()` and
 `_complete_chat()` using KohakuTerrarium's OpenAI-shaped internal message
 dicts, add the backend type to `validate_backend_type()`, and extend
-`bootstrap/llm.py` so resolved `LLMProfile.backend_type` instantiates it.
+`llm/create.py` so resolved `LLMProfile.backend_type` instantiates it.
 Keep provider-specific request/response conversion at that boundary; do not
 change controller or conversation storage for one provider.
 
@@ -1654,6 +1677,7 @@ python_dependencies:
 | `terrariums` | list | `[{name, path?, description?}]`: terrarium configs, under `terrariums/<name>/` unless `path` says otherwise. |
 | `tools` | list | `[{name, module, class}]`: contributed tool classes. |
 | `plugins` | list | `[{name, module, class}]`: contributed plugins. |
+| `subagents` | list | `[{name, module, config?}]`: contributed sub-agents. `config` names the `SubAgentConfig` in the module; without it, it is the one called `name`, or the only one there. |
 | `io` | list | `[{name, module, class}]`: contributed input/output modules resolved by package name. |
 | `triggers` | list | `[{name, module, class}]`: contributed trigger classes. |
 | `chat_apps` | list | `[{name, title?, module, class}]`: [chat apps](../guides/custom-modules.md#chat-apps) through which a Gems is reached. |
@@ -1669,6 +1693,7 @@ python_dependencies:
 | `llm_presets` | list | `[{name, provider, model, ...}]`: contributed LLM presets, with the fields of a preset in [LLM profiles](#llm-profiles-kohakuterrariumllm_profilesyaml). |
 | `python_dependencies` | list[str] | Pip requirement strings. |
 
+`class` names a class, a function with `@kohakuterrarium.tool` above it, or an object that the module has ready.
 An entry may write `class_name` for `class`, except under `chat_apps`.
 
 Install modes:

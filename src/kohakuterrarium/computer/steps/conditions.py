@@ -74,8 +74,12 @@ class Judge:
                     return not there, seen
                 await asyncio.sleep(ASK_EVERY_S)
         if "file" in condition:
-            holds = await self._screen.exists(condition["file"])
-            return holds, "" if holds else f"{condition['file']} does not exist"
+            path, inside = condition["file"], condition.get("inside", "")
+            if await self._screen.exists(path, inside):
+                return True, ""
+            if inside and await self._screen.exists(path):
+                return False, f"{path} does not have {inside!r} in it"
+            return False, f"{path} does not exist"
         if "still" in condition:
             first = await self._screen.picture(region, pointer=False)
             await asyncio.sleep(condition["still"] / 1000)

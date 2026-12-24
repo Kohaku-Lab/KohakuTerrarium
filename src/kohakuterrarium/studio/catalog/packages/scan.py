@@ -19,7 +19,7 @@ import yaml
 from kohakuterrarium.core.config.load import load_agent_config
 from kohakuterrarium.packages.resolve import package_ref as _package_ref
 from kohakuterrarium.packages.resolve import package_root_map
-from kohakuterrarium.packages.walk import list_packages
+from kohakuterrarium.packages.walk import list_packages, manifest_entry_rel_path
 from kohakuterrarium.utils.file.look import one_look
 
 # Repeated dashboard discovery should not reparse every YAML file. A short TTL
@@ -67,26 +67,6 @@ class CatalogEntry:
         if self.type == "terrarium":
             d["creatures"] = list(self.creatures)
         return d
-
-
-def manifest_entry_rel_path(entry, kind: str) -> str | None:
-    """Normalize supported manifest entry forms to a relative path.
-
-    Entries may provide an explicit path, a name resolved under the conventional
-    kind directory, or a bare string interpreted as either form. Malformed entries
-    return ``None`` so one bad declaration cannot invalidate the entire catalog.
-    """
-    if isinstance(entry, dict):
-        rel = entry.get("path")
-        if isinstance(rel, str) and rel:
-            return rel
-        entry_name = entry.get("name")
-        if isinstance(entry_name, str) and entry_name:
-            return f"{kind}/{entry_name}"
-        return None
-    if isinstance(entry, str) and entry:
-        return entry if "/" in entry else f"{kind}/{entry}"
-    return None
 
 
 def manifest_entry_description(entry) -> str:

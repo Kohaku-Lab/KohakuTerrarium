@@ -194,13 +194,6 @@ WORDS: dict[str, tuple[str, ...]] = {
         "{path}이(가) 없습니다.",
         "Unter {path} gibt es nichts.",
     ),
-    "Package not installed: {name}. Run: {command} (marketplace) or kt install <url-or-path>": (
-        "還沒有安裝 {name}。先執行：{command}",
-        "还没有安装 {name}。先执行：{command}",
-        "{name} はまだインストールされていません。先に実行してください: {command}",
-        "{name}이(가) 아직 설치되어 있지 않습니다. 먼저 실행하세요: {command}",
-        "{name} ist noch nicht installiert. Führe zuerst aus: {command}",
-    ),
     "{name} is a link to {folder}, which is not there. If that folder was moved, tell KT where it is: {command}": (
         "{name} 是連到 {folder} 的連結，但那個資料夾不在了。如果是搬走了，請告訴 KT 新位置：{command}",
         "{name} 是连到 {folder} 的链接，但那个文件夹不在了。如果是搬走了，请告诉 KT 新位置：{command}",
@@ -441,6 +434,20 @@ WORDS: dict[str, tuple[str, ...]] = {
         "使えるモデル: {command}",
         "쓸 수 있는 모델: {command}",
         "Seine Modelle: {command}",
+    ),
+    "{session} could not be saved completely. The rest is kept in {file} and goes into the session when KT opens it again.": (
+        "{session} 沒有完整儲存。其餘內容保留在 {file}，KT 下次開啟這個工作階段時會放回去。",
+        "{session} 没有完整保存。其余内容保留在 {file}，KT 下次打开这个会话时会放回去。",
+        "{session} を完全には保存できませんでした。残りは {file} にあり、KT が次にこのセッションを開くときに戻されます。",
+        "{session}을(를) 완전히 저장하지 못했습니다. 나머지는 {file}에 있으며 KT가 이 세션을 다시 열 때 들어갑니다.",
+        "{session} konnte nicht vollständig gespeichert werden. Der Rest liegt in {file} und kommt in die Sitzung, wenn KT sie wieder öffnet.",
+    ),
+    "{session} could not be saved, and no other place took its latest messages. They are lost.": (
+        "{session} 無法儲存，最近的訊息也沒有其他地方可放，已經遺失。",
+        "{session} 无法保存，最近的消息也没有其他地方可放，已经丢失。",
+        "{session} を保存できず、最近のメッセージを置ける場所もほかにありませんでした。失われました。",
+        "{session}을(를) 저장하지 못했고 최근 메시지를 둘 다른 곳도 없었습니다. 사라졌습니다.",
+        "{session} konnte nicht gespeichert werden, und kein anderer Ort nahm die letzten Nachrichten auf. Sie sind verloren.",
     ),
     "Make one the default: {command}": (
         "設為預設：{command}",

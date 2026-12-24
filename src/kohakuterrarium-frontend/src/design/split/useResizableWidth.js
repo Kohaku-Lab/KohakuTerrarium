@@ -2,11 +2,12 @@
  * A panel width the user drags with a grip, kept within [min, max] and
  * remembered under `key`. `edge` is the side of the panel the grip sits on:
  * "right" grows the panel as the pointer moves right, "left" as it moves
- * left. `reset` restores `initial`.
+ * left. `reset` restores `initial`. `grip` holds the attributes and listeners of the grip.
  */
 
-import { onBeforeUnmount, ref } from "vue"
+import { computed, onBeforeUnmount, ref } from "vue"
 
+import { sideGrip } from "@/design/split/gripKeys"
 import { readLocalPref, writeLocalPref } from "@/platform/prefs/uiPrefs"
 
 export function useResizableWidth({ key, min, max, initial, edge = "right" }) {
@@ -53,5 +54,15 @@ export function useResizableWidth({ key, min, max, initial, edge = "right" }) {
 
   onBeforeUnmount(() => stopDrag())
 
-  return { width, dragging, startDrag, reset }
+  function set(size) {
+    width.value = clamp(size)
+    save()
+  }
+  const grip = computed(() => ({
+    ...sideGrip({ now: width.value, min, max, grows: edge, set, reset }),
+    onPointerdown: startDrag,
+    onDblclick: reset,
+  }))
+
+  return { width, dragging, startDrag, reset, grip }
 }

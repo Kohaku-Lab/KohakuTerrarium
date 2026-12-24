@@ -125,6 +125,8 @@ class Mind(ScriptedLLM):
             self._minds.held = False
         if self._minds.others_hold and "Your life as a Gems" not in str(messages[0]):
             await self._minds.others_hold.wait()
+        if "take your time" in _last_user(messages):
+            await asyncio.Event().wait()
         async for chunk in super().chat(messages, **kwargs):
             yield chunk
 

@@ -60,6 +60,7 @@ SCRIPT = [
         "response": _ask(title="Which name?", options=["Fern", "Ivy"]),
     },
     {"match": 'picked "Ivy"', "response": "Ivy it is."},
+    {"match": "git version", "response": "The menu is in."},
     {"response": "I am ready."},
 ]
 CREATURE = """name: maple
@@ -149,7 +150,7 @@ def test_a_person_changes_and_takes_what_a_creature_hands_in(tmp_path, browser):
         # The command it listed runs, and nobody is asked for it.
         ran = page.get_by_role("button").filter(has_text="bash")
         ran.filter(has_text="git --version").first.wait_for(timeout=SHOWN)
-        page.get_by_text("I am ready.").last.wait_for(timeout=SHOWN)
+        page.get_by_text("The menu is in.").first.wait_for(timeout=SHOWN)
         assert page.locator("[data-test=rail-nav-waiting]").count() == 0
 
         composer.fill("Name it")

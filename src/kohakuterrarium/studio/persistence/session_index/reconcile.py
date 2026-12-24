@@ -20,7 +20,7 @@ from typing import Any, NamedTuple
 
 from kohakuterrarium.session.errors import SessionNotReadyError
 from kohakuterrarium.session.files import lasting_path
-from kohakuterrarium.session.machines import workers_of
+from kohakuterrarium.session.machines import MIRROR_FOLDER, workers_of
 from kohakuterrarium.session.readonly.conversation import said_with
 from kohakuterrarium.session.readonly.view import SessionReadView
 from kohakuterrarium.session.repair.check import is_damaged
@@ -32,10 +32,18 @@ from kohakuterrarium.session.repair.damage import (
 )
 from kohakuterrarium.session.repair.mark import mark_of, wal_bytes
 from kohakuterrarium.session.repair.words import UNREADABLE
+from kohakuterrarium.session.search.index_files import (
+    has_vectors_beside,
+    index_files,
+    remove_index,
+)
+from kohakuterrarium.session.search.tables.previous_keys import DIMENSIONS_KEY
+from kohakuterrarium.session.search.tables.stored_vectors import STATE_TABLE
 from kohakuterrarium.session.search.tables.stored_vectors import TABLE as VECTORS
 from kohakuterrarium.session.search.tables.stored_vectors import has_vectors
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.joined.names import is_fork_of_2_x
+from kohakuterrarium.session.store.lifecycle.version import archive_family
 from kohakuterrarium.studio.persistence.session_index.entry import (
     SessionIndexEntry,
     _max_mtime_with_wal,
@@ -143,8 +151,13 @@ def _events_of(reader: SessionReadView, agent: str) -> Iterator[Any]:
     return (event for _, event in reader.items("events", prefix=f"{agent}:e"))
 
 
-def _has_vector_index(reader: SessionReadView) -> bool:
-    return has_vectors(partial(reader.get, VECTORS))
+def _has_vector_index(reader: SessionReadView, path: Path) -> bool:
+    """Whether there are vectors, in the file, in that of KT 2.2 or beside it."""
+    return (
+        has_vectors(partial(reader.get, VECTORS))
+        or bool(reader.get(STATE_TABLE, DIMENSIONS_KEY))
+        or has_vectors_beside(path)
+    )
 
 
 def read_entry_from_disk(path: Path) -> SessionIndexEntry | None:
@@ -184,7 +197,7 @@ def read_entry_from_disk(path: Path) -> SessionIndexEntry | None:
                 path=path,
                 meta=meta,
                 preview=preview,
-                has_vector_index=_has_vector_index(reader),
+                has_vector_index=_has_vector_index(reader, path),
                 file_mtime=pre_mtime,
                 file_size=pre_size,
                 exchange=_listing_exchange(conversation, meta),
@@ -346,6 +359,9 @@ def _reconcile(
     gone = in_index - on_disk.keys()
     for fname in gone:
         index._delete_if_unchanged(fname, revision)
+        for path in (session_dir / fname, session_dir / MIRROR_FOLDER / fname):
+            if index_files(path) and not any(archive_family(path)):
+                remove_index(path)
 
     # WAL-aware mtimes invalidate active sessions before checkpointing updates
     # the main file, keeping preview, status, and activity metadata current.

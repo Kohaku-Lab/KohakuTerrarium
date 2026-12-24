@@ -199,6 +199,11 @@ class _Reader:
         return points
 
     def _condition(self, value: Any, where: str) -> dict[str, Any]:
+        inside = ""
+        if isinstance(value, dict) and isinstance(value.get("file"), str):
+            # what a file must have in it, not what stands on the screen
+            value = dict(value)
+            inside = value.pop("text", "")
         try:
             given = one_condition(
                 value, kinds=CONDITIONS, flags=("changed", "still"), extra=("region",)
@@ -220,6 +225,8 @@ class _Reader:
         else:
             self.faults.append(f"{where}: {name} must be text")
             self.form = FORM
+        if inside and name == "file":
+            read["inside"] = str(inside)
         if given.get("region") not in EMPTY:
             read["region"] = self.region(given["region"], f"{where}.region")
         return read

@@ -7,6 +7,7 @@ from typing import Any
 
 from kohakuterrarium.errors import InvalidRequestError
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.studio.persistence.known_as import file_name_of, title_in
 from kohakuterrarium.studio.persistence.viewer.events import build_events_payload
 from kohakuterrarium.studio.persistence.viewer.exchanges import build_exchanges_payload
 from kohakuterrarium.studio.persistence.viewer.export import build_export
@@ -34,6 +35,7 @@ class View:
 
 def _export(store: SessionStore, name: str, *, format: str, agent: str | None) -> dict:
     content_type, body = build_export(store, name, format, agent)
+    name = file_name_of(title_in(store), name)
     return {"name": name, "content_type": content_type, "body": body}
 
 

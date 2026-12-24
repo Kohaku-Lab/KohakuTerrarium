@@ -218,6 +218,9 @@ class TestControlOps:
             now = {"creature_id": "alice", "send_now": True}
             assert await adapter._dispatch(_msg("interrupt", now)) == {}
             assert state["send_now"] is True
+            one = {"creature_id": "alice", "send_now": "m1"}
+            assert await adapter._dispatch(_msg("interrupt", one)) == {}
+            assert state["send_now"] == "m1"
         finally:
             await adapter._engine.shutdown()
 

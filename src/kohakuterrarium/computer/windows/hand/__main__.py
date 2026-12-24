@@ -92,7 +92,8 @@ async def main() -> None:
     api.bind_children()
     driver = await Driver.start()
     stop, requests = threading.Event(), asyncio.Queue()
-    arrivals, user = Arrivals(api), UserWatch(api)
+    user = UserWatch(api)
+    arrivals = Arrivals(api, untouched_s=user.untouched_s)
     desk = WindowsDesk(api, arrivals, Documents(WindowTabs()))
     read = WordReader(Path(networks)).lines
     script = partial(run_script, api)
@@ -104,7 +105,7 @@ async def main() -> None:
     quiet |= {"opener": Opener(desk, arrivals, entrances, stop)}
     hand = Hand(desk, user, driver, script, stop, arrivals, read, **quiet)
     keep_looking(
-        arrivals.look, FrontGuard(api, desk).look, user.look, closely=desk.is_at_work
+        user.look, arrivals.look, FrontGuard(api, desk).look, closely=desk.is_at_work
     )
     # apart from the others, as a program may be slow to answer
     keep_looking(desk.meet_new)

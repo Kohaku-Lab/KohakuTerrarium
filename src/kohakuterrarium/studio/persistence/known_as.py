@@ -18,6 +18,8 @@ logger = get_logger(__name__)
 NAMING_KEYS = ("name", "summary", "terrarium_name", "agents", "viewer_default_agent")
 
 _RANDOM_END = re.compile(r"(?:[_-](?:fork-)?[0-9a-f]{6,})+\Z")
+_NOT_IN_FILE_NAMES = re.compile(r'[<>:"/\\|?*\x00-\x1f\x7f]+')
+_LONGEST_FILE_NAME = 80
 _NO_CREATURE = {"graph", "members", "creature"}
 
 
@@ -44,6 +46,19 @@ def creature_in(session_id: str) -> str:
     return "" if found in _NO_CREATURE else found
 
 
+def title_in(store: SessionStore) -> str:
+    """The ``title`` of :func:`known_as` for an open session, or "" when it has none."""
+    meta = store.load_meta()
+    title = str(meta.get("name") or "") or saved_summary(meta)["text"]
+    return " ".join((title or first_said_in(store, meta)).split())
+
+
+def file_name_of(title: str, name: str) -> str:
+    """``title`` as the name of a file without its ending, else ``name``."""
+    words = _NOT_IN_FILE_NAMES.sub(" ", title)[:_LONGEST_FILE_NAME]
+    return " ".join(words.split()).strip(" .") or name
+
+
 def _first_words(path: Path, meta: dict[str, Any]) -> str:
     store = SessionStore.open_readonly(path, snapshot=True)
     try:
@@ -52,4 +67,4 @@ def _first_words(path: Path, meta: dict[str, Any]) -> str:
         store.close(update_status=False)
 
 
-__all__ = ["NAMING_KEYS", "creature_in", "known_as"]
+__all__ = ["NAMING_KEYS", "creature_in", "file_name_of", "known_as", "title_in"]

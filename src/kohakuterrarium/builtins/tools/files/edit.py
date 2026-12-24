@@ -89,6 +89,11 @@ def parse_unified_diff(diff_text: str) -> list[DiffHunk]:
         if current is None:
             if line.startswith(("--- ", "+++ ", "diff --git ", "index ")) or not line:
                 continue
+            if line.startswith("*** Begin Patch"):
+                raise DiffParseError(
+                    "This is not a unified diff. Write hunks that begin with "
+                    "@@ -line,count +line,count @@, or give `old` and `new`"
+                )
             raise DiffParseError("Unexpected content before hunk header")
         if not line and index == len(lines) - 1:
             continue
@@ -281,8 +286,14 @@ class EditTool(BaseTool):
             )
 
         has_diff = bool(args.get("diff"))
-        has_old = "old" in args
+        # Some models send every argument, the unused ones empty.
+        has_old = "old" in args and not (has_diff and not args["old"])
 
+        if has_old and "new" not in args:
+            return ToolResult(
+                error="Nothing was changed: `new` is missing. Give the text to put in "
+                'place of `old`, or "" to delete it.'
+            )
         if has_old:
             return await self._execute_search_replace(path, args, context)
         if has_diff:

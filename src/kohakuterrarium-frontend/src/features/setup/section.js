@@ -14,7 +14,7 @@ export function registerSetupSection() {
     descriptionKey: "setup.sectionDesc",
     icon: "i-carbon-education",
     group: "system",
-    order: 5,
+    order: 40,
     component: SetupSection,
     visible: () => useAuthStore().mayChangeHost,
   })

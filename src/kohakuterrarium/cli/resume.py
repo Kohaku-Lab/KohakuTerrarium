@@ -12,8 +12,10 @@ a terminal, no mode and ``plain`` read the lines of standard input instead (see
 import asyncio
 import os
 import sys
+import time
 from typing import TYPE_CHECKING, Literal
 
+from kohakuterrarium.cli.kept_aside import tell_unsaved
 from kohakuterrarium.cli.leaving import Leaving
 from kohakuterrarium.cli.missing_pictures import NotRepaired, ask_about
 from kohakuterrarium.cli.piped_input import PipedRun, stdin_is_piped
@@ -172,6 +174,7 @@ def resume_cli(
         print(say("Resume cancelled."))
         return 0
 
+    since = time.time()
     try:
         check_picked_model(llm)
         result = asyncio.run(_run(path, resolved_pwd, llm, io_mode, missing_images))
@@ -183,10 +186,11 @@ def resume_cli(
     except Exception as exc:
         print(say("Error: {error}", error=reason(exc)), file=sys.stderr)
         return 1
-    if result == 0 and path.exists():
+    notes = sys.stderr if _reads_lines(io_mode) else sys.stdout
+    if not tell_unsaved(since, notes) and result == 0 and path.exists():
         title, shown = _title(path), shown_title(path)
         note = resume_note(path, session_dir(), title, shown)
-        print(f"\n{note}", file=sys.stderr if _reads_lines(io_mode) else sys.stdout)
+        print(f"\n{note}", file=notes)
     # ktui's /resume picked another session: resume it now, in the same surface
     following = take_next_session()
     if following:

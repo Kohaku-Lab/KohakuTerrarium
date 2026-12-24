@@ -1,6 +1,6 @@
 ---
 title: Your first package
-summary: One folder with a tool, a plugin that has a setting, and a creature that uses both. Install it, change it, try again.
+summary: One folder with a tool, a plugin that has a setting, a skill, and a creature that uses them. Install it, change it, try again.
 tags:
   - tutorials
   - package
@@ -13,7 +13,7 @@ tags:
 projects or other people should use them. Copying files next to every creature does not scale.
 
 **End state:** a package `shopkit` with a tool, a plugin that watches the calls of the tool
-and has a setting, and a creature that uses both. It is installed, and you know what to do
+and has a setting, a skill, and a creature that uses them. It is installed, and you know what to do
 after a change.
 
 **Prerequisites:** a model is connected (`kt setup`), and you have seen
@@ -27,11 +27,14 @@ shopkit/
   shopkit/
     tools/reserve.py
     plugins/order_limit.py
+  skills/
+    plant-care/SKILL.md
   creatures/
     clerk/
       config.yaml
       prompts/system.md
   tests/test_clerk.py
+  .gitignore
 ```
 
 `kt extension new shopkit` writes all these files, exactly as they stand here, and says how to
@@ -62,6 +65,10 @@ plugins:
   - name: order_limit
     module: shopkit.plugins.order_limit
     class: OrderLimit
+
+skills:
+  - name: plant-care
+    path: skills/plant-care
 ```
 
 `module` is the dotted Python name, not a path: `shopkit.tools.reserve` is the file
@@ -102,6 +109,20 @@ What the model should read goes into `output`; what went wrong goes into `error`
 The model waits for the result before it goes on. A tool that works for minutes sets
 `execution_mode = ExecutionMode.BACKGROUND` instead: the turn goes on without it, and the
 result comes as a later message.
+
+A tool without settings can be a function. Its arguments come from the type hints, its
+description from the first line of the docstring, and the manifest names it as it names a class,
+`class: reserve`:
+
+```python
+import kohakuterrarium as kt
+
+
+@kt.tool
+def reserve(item: str, quantity: int) -> str:
+    """Put plants aside for the customer."""
+    return f"Reserved {quantity} x {item}."
+```
 
 ## Step 4: The plugin and its setting
 
@@ -144,7 +165,30 @@ class OrderLimit(BasePlugin):
 - The hook reads `self.options` at each call, so a value that is changed while the creature
   runs counts from the next call.
 
-## Step 5: The creature
+## Step 5: A skill
+
+A tool does something; a skill says how something is done. It is a folder with a `SKILL.md`,
+here `shopkit/skills/plant-care/`:
+
+`shopkit/skills/plant-care/SKILL.md`:
+
+```markdown
+---
+name: plant-care
+description: How our plants are kept alive. Use it when a customer asks about care.
+---
+
+- Fern: half shade; water it when the soil feels dry.
+- Moss: shade; spray it every second day, with rain water if there is any.
+
+End with the offer to put plants aside.
+```
+
+Of a skill the model always sees the name and the `description`, so write there when to use
+it. The rest is read when it is needed. Other files in the folder, such as a table or a
+script, can be named in the text by their path from it.
+
+## Step 6: The creature
 
 `shopkit/creatures/clerk/config.yaml`:
 
@@ -162,10 +206,15 @@ plugins:
     type: package
     options:
       most: 2
+
+skills:
+  - plant-care
 ```
 
 `type: package` means: look for this name in the manifests of the installed packages. Without
 it a tool is looked for among the built-in ones.
+
+The skills of a package are off until a creature names them under `skills:`.
 
 `shopkit/creatures/clerk/prompts/system.md`:
 
@@ -174,17 +223,18 @@ You are the clerk of a plant shop. Reserve what the customer asks for, and say
 plainly what could not be reserved.
 ```
 
-## Step 6: Install and try
+## Step 7: Install and try
 
 In the folder that holds `shopkit/`:
 
 ```bash
+kt validate ./shopkit
 kt install -e ./shopkit
-kt doctor @shopkit/creatures/clerk
 ```
 
-`-e` uses the folder where it is, so your changes count without another install. `kt doctor`
-builds the creature without asking a model and says what is wrong with it.
+`kt validate` loads every part and builds the creature, without a model and without an install.
+Each fault is one line with the file and the line it is in. `-e` uses the folder where it is, so
+your changes count without another install.
 
 ```bash
 kt run @shopkit/creatures/clerk --task "Please reserve three ferns."
@@ -200,7 +250,7 @@ For a conversation in the browser:
 kt ui @shopkit/creatures/clerk
 ```
 
-## Step 7: Test it without a model
+## Step 8: Test it without a model
 
 `shopkit/tests/test_clerk.py`:
 
@@ -236,23 +286,35 @@ python -m pip install pytest
 python -m pytest shopkit
 ```
 
-## Step 8: Change it and try again
+The last file keeps out of Git what Python writes beside your code:
+
+`shopkit/.gitignore`:
+
+```text
+__pycache__/
+*.pyc
+```
+
+## Step 9: Change it and try again
 
 Set `most: 4` in the config and run the command again. What has to start anew depends on what you changed:
 
 | Changed | Counts from |
 |---|---|
 | `config.yaml`, the prompt | the next session with this creature |
-| Python code, `kohaku.yaml` | the next start of KT's process: with `kt run` the next command; for a server `kt serve restart`; in the app and in a server with creatures in their own process also Settings → **Creature runtime** → **Restart the creatures** |
+| Python code, `kohaku.yaml` | the next start of KT's process: with `kt run` the next command; for a server `kt serve restart`; in the app and in a server with creatures in their own process also Settings → **Behaviour** → **Restart the creatures** |
 | a setting in **Tools & Plugins** | the next call, for this session |
 
 Without `-e`, `kt install` makes a copy: install again after each change.
 
 ## When something is wrong
 
+`kt validate ./shopkit` names it, with file and line.
+
 | You read | What it is |
 |---|---|
 | `Unknown built-in tool: 'reserve'; the package 'shopkit' has one of that name …` | `type: package` is missing |
+| `` `reserve` in … is no tool; `class` names … `` | `class` in the manifest names something else, such as a function without `@kohakuterrarium.tool` |
 | `No installed package has a tool 'reserv'; did you mean 'reserve'?` | the name in the config is not the one in the manifest |
 | `There is no Python module 'shopkit.tool' in …` | `module` in the manifest does not fit the folders |
 | `shopkit.tools.reserve needs the Python module 'rapidfuzz', which is not installed …` | a library is missing; see below |

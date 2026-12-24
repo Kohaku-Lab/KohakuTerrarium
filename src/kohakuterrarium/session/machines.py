@@ -3,6 +3,8 @@
 from collections.abc import Mapping, MutableMapping
 from typing import Any
 
+from kohakuterrarium.utils.config_dir import MIRRORED_SESSIONS
+
 HOST_NODE = "_host"
 NODE_KEY = _NOW = "on_node"
 _BEFORE = "former_nodes"
@@ -11,7 +13,7 @@ _ENDS = "former_ends"
 HIDDEN_PEARLS = "hidden_pearls"
 
 # Beside the own sessions of a host: its copies of those that other machines run.
-MIRROR_FOLDER = "mirror"
+MIRROR_FOLDER = MIRRORED_SESSIONS
 
 # What only the host says about its saved sessions.
 MACHINE_KEYS = (_NOW, _BEFORE, _ENDS, HIDDEN_PEARLS)

@@ -1,5 +1,5 @@
 <template>
-  <div class="kt-v2 kt-v2-canvas fixed inset-0 z-[1900] overflow-y-auto flex kt-safe [--kt-safe-pad:1rem]" role="dialog" aria-modal="true" :aria-label="title" :data-test="`gate-${kind}`">
+  <div ref="cardEl" class="kt-v2 kt-v2-canvas fixed inset-0 z-[1900] overflow-y-auto flex kt-safe [--kt-safe-pad:1rem]" role="dialog" aria-modal="true" :aria-label="title" :data-test="`gate-${kind}`">
     <section class="kt-tap m-auto max-sm:mt-[6vh] w-full max-w-[26rem] flex flex-col gap-5">
       <header class="flex flex-col items-center gap-3 text-center">
         <span class="w-12 h-12 rounded-2xl flex items-center justify-center bg-iolite/12 text-iolite dark:text-iolite-light"><span :class="ICONS[kind] || 'i-carbon-warning-alt'" class="text-2xl" /></span>
@@ -28,6 +28,7 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
 
+import { useLayer } from "@/design/layer/useLayer"
 import LoginPane from "@/features/accounts/auth/LoginPane.vue"
 import { HINT, LINK, PRIMARY, TOKEN_COMMAND } from "@/features/accounts/hosts/fields/styles"
 import PageCode from "@/features/accounts/hosts/fields/PageCode.vue"
@@ -43,6 +44,8 @@ const ICONS = { page: "i-carbon-connect", token: "i-carbon-password", login: "i-
 const RETRY_MS = 5000
 
 const { t } = useI18n()
+const cardEl = ref(null)
+useLayer(cardEl)
 const { hostName, hostProblem } = useHostWords()
 const auth = useAuthStore()
 const hosts = useHostsStore()

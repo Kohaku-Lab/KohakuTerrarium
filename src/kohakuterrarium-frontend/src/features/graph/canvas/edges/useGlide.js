@@ -3,13 +3,13 @@
 import { computed, onBeforeUnmount, shallowRef, watch } from "vue"
 
 import { glideOf } from "@/features/graph/model/layout/route/glide"
+import { lessMotion } from "@/platform/device/motion"
 
 const DURATION_MS = 150
 /** A line that goes no farther than this, and than the node it follows, is simply there. */
 const NEAR = 24
 
 const between = (p, q) => Math.max(Math.abs(p.x - q.x), Math.abs(p.y - q.y))
-const calm = () => window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches
 const eased = (t) => 1 - (1 - t) ** 3
 
 /**
@@ -46,7 +46,7 @@ export function useGlide(points, direction) {
     const glide = glideOf(drawn.value || before, now, direction())
     if (!glide) return stop()
     if (!drawn.value) {
-      if (glide.far <= NEAR + Math.max(...moved) || calm()) return
+      if (glide.far <= NEAR + Math.max(...moved) || lessMotion()) return
       until = performance.now() + DURATION_MS
     }
     run(glide)

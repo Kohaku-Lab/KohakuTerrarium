@@ -61,8 +61,8 @@ WORDS = {
     "List running jobs for the focused creature": (
         "Laufende Aufgaben der ausgewählten Kreatur auflisten"
     ),
-    "Show or change the memory: [name] | set <name> <text> | share <name> | keep <name> | delete <name> | clear": (
-        "Gedächtnis anzeigen oder ändern: [Name] | set <Name> <Text> | share <Name> | keep <Name> | delete <Name> | clear"
+    "Show or change the memory: [name] | set <name> <text> | share <name> | keep <name> | delete <name> | clear | from <project>": (
+        "Gedächtnis anzeigen oder ändern: [Name] | set <Name> <Text> | share <Name> | keep <Name> | delete <Name> | clear | from <Projekt>"
     ),
     "<name>": "<Name>",
     "<text>": "<Text>",
@@ -307,6 +307,13 @@ WORDS = {
     ),
     # /memory
     "The memory is empty": "Das Gedächtnis ist leer",
+    "There is no former project '{name}' here": "Es gibt hier kein früheres Projekt „{name}“",
+    "{name} had {n} kept notes, and its folder is gone. If it is this project "
+    "under its former name: /memory from {name}": (
+        "{name} hatte {n} dauerhafte Notizen, und sein Ordner ist weg. Falls es dieses Projekt unter seinem früheren Namen ist: /memory from {name}"
+    ),
+    "[{n} characters in all: /memory {name}]": "[{n} Zeichen insgesamt: /memory {name}]",
+    "Not read, too large or no text: {files}": "Nicht gelesen, zu groß oder kein Text: {files}",
     "There is no note '{name}'": "Es gibt keine Notiz „{name}“",
     "What should '{name}' say?": "Was soll in „{name}“ stehen?",
     "Not done: '{name}' says something else already:\n{text}": (
@@ -334,7 +341,7 @@ WORDS = {
     "kept": "dauerhaft",
     "you": "du",
     "sub-agent {name}": "Subagent {name}",
-    "someone outside KT": "jemand außerhalb von KT",
+    "someone who opened its file": "jemand, der ihre Datei geöffnet hat",
     "a program": "ein Programm",
     # /model
     "Current model: {name}": "Aktuelles Modell: {name}",

@@ -73,6 +73,14 @@
   cursor: pointer;
 }
 
+/* A button that is only a picture has it in its middle, not on a line of text. */
+.kt-chat-composer__shell button:has(> [class*="i-carbon-"]:only-child) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+
 .kt-chat-composer__shell button:disabled,
 .kt-chat-composer__chip button:disabled {
   cursor: not-allowed;
@@ -82,6 +90,17 @@
 /* A press on it goes to the shell, which leaves the focus in the text field. */
 .kt-chat-composer__shell > .kt-chat-composer__primary:disabled {
   pointer-events: none;
+}
+
+/* What is attached stands before the text to the eye, and is reached after it. */
+.kt-chat-composer__shell:not(.is-stacked)
+  > :is(
+    .kt-chat-composer__action--attach,
+    .kt-chat-composer__action--more,
+    .kt-chat-composer__action--file,
+    .kt-chat-composer__action--image
+  ) {
+  order: -1;
 }
 
 /* With a toolbar the textarea takes the first row; every control shares the row below it. */

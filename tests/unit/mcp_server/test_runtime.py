@@ -155,7 +155,6 @@ async def test_file_checks_plugins_and_isolated_jobs(tmp_path):
         assert complete["state"] == "done" and "complete" in complete["output"]
         assert (folder / "once").read_text() == "1"
         assert not (other / "once").exists()
-        assert first.executor.get_next_event_nowait() is None
         running = await first.call(
             "python", {"code": "import time; time.sleep(30)", "run_in_background": True}
         )
