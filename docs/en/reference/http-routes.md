@@ -244,6 +244,7 @@ server shows the types.
 | `POST /api/gems/{gem_id}/rest` |  | `{until, end}` |
 | `GET /api/gems/{gem_id}/results` |  | `?limit` |
 | `POST /api/gems/{gem_id}/results/{result_id}/opened` |  |  |
+| `GET /api/gems/{gem_id}/used` | Tokens and money of the last `days`, with the sessions it started. |  |
 | `POST /api/gems/{gem_id}/wake` |  |  |
 | `GET /api/gems/{gem_id}/work` |  |  |
 | `POST /api/gems/{gem_id}/work` |  | `{what, state, note, wake}` |

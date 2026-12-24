@@ -19,6 +19,8 @@ export function useGem(id) {
   const more = ref(false)
   const work = ref([])
   const results = ref([])
+  // What it used in the last days; null until that is known.
+  const used = ref(null)
   const loaded = ref(false)
   const error = ref("")
   // Removed, here or by somebody else.
@@ -68,6 +70,11 @@ export function useGem(id) {
     }
   }
 
+  /** Ask for its use; what is shown stays when there is no answer. */
+  async function count() {
+    used.value = await gemsAPI.used(id).catch(() => used.value)
+  }
+
   async function loadOlder() {
     const page = await gemsAPI.diary(id, { limit: PAGE, before: entries.value.at(-1)?.seq })
     // What a second press brought is there already.
@@ -112,8 +119,13 @@ export function useGem(id) {
   useVisibilityInterval(load, LOOK_MS, { immediate: true })
   watch(
     () => gems.byId(id)?.state,
-    (now, before) => before && now !== before && load(),
+    (now, before) => {
+      if (!before || now === before) return
+      load()
+      if (before === "working") count()
+    },
   )
+  count()
   // Its picture was deleted, and it got another one.
   watch(
     () => gems.byId(id)?.look,
@@ -126,6 +138,7 @@ export function useGem(id) {
     more,
     work,
     results,
+    used,
     unopened,
     loaded,
     error,

@@ -245,6 +245,7 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
         self._answered_events = 0
         self._last_turn_text = []
         self._turn_stopped = ""
+        self._turn_worked = False
         # Fresh turn — forget the previous turn's backgrounded jobs so the
         # output-wiring guard only defers on work THIS turn spawns.
         self._turn_dispatched_bg = set()
@@ -390,8 +391,9 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
 
         fault: Exception | None = None
         self.executor.begin_answer()
+        round_events = controller.run_once()
         try:
-            async for parse_event in controller.run_once():
+            async for parse_event in round_events:
                 if self._interrupt_requested:
                     controller.keep_stopped_answer()
                     break
@@ -435,6 +437,9 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
             if exc is not controller.model_fault:
                 raise
             fault = exc
+        finally:
+            await round_events.aclose()
+            self._emit_lost_usage(controller)
 
         return _TurnResult(
             handles=handles,

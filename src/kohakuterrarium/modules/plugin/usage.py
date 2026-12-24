@@ -1,10 +1,12 @@
-"""Count the tokens of a plugin's own model requests in the session."""
+"""Count the tokens of model requests made beside a conversation."""
 
 import uuid
 from collections.abc import Mapping
 from typing import Any
 
-from kohakuterrarium.llm.cost import call_cost
+from kohakuterrarium.core.metrics_hook import observe_usage
+from kohakuterrarium.llm.cost import call_cost, identity, selector_of
+from kohakuterrarium.llm.usage import take_lost_usage
 
 _COUNTS = (
     "prompt_tokens",
@@ -13,6 +15,27 @@ _COUNTS = (
     "reasoning_tokens",
     "total_tokens",
 )
+
+
+def usage_row(role: str, usage: Mapping[str, Any], llm: Any = None) -> dict[str, Any]:
+    """The report on ``usage`` of the model ``llm`` by ``role``; empty without tokens."""
+    counts = {name: int(usage.get(name) or 0) for name in _COUNTS}
+    if not any(counts.values()):
+        return {}
+    if not counts["total_tokens"]:
+        counts["total_tokens"] = counts["prompt_tokens"] + counts["completion_tokens"]
+    row = {"subagent": role, "job_id": f"usage_{uuid.uuid4().hex}", **counts}
+    if llm is not None:
+        row |= {"llm_name": selector_of(llm), "model": identity(llm)[1]}
+        observe_usage(llm, usage)
+    return row | call_cost(llm, usage)
+
+
+def last_rows(role: str, llm: Any) -> list[dict[str, Any]]:
+    """The reports on the last answer of ``llm`` and on the requests that gave none."""
+    last = getattr(llm, "last_usage", None)
+    used = [*take_lost_usage(llm), *([last] if isinstance(last, Mapping) else [])]
+    return [row for usage in used if (row := usage_row(role, usage, llm))]
 
 
 def record_usage(
@@ -24,21 +47,21 @@ def record_usage(
     counts as what fills the agent's own context. ``llm`` is the model asked;
     without it the cost of the tokens stays unknown.
     """
-    counts = {name: int(usage.get(name) or 0) for name in _COUNTS}
+    if row := usage_row(role, usage, llm):
+        record_row(agent, row)
+
+
+def record_row(agent: Any, row: dict[str, Any]) -> None:
+    """Add one report of :func:`usage_row` to the session totals of ``agent``."""
     router = getattr(agent, "output_router", None)
-    if router is None or not any(counts.values()):
+    if router is None:
         return
-    if not counts["total_tokens"]:
-        counts["total_tokens"] = counts["prompt_tokens"] + counts["completion_tokens"]
     checker = getattr(agent, "_termination_checker", None)
     if checker is not None:
-        checker.count_tokens(counts)
-    counts |= call_cost(llm, usage)
+        checker.count_tokens(row)
     router.notify_activity(
-        "subagent_token_update",
-        f"[{role}]",
-        metadata={"subagent": role, "job_id": f"usage_{uuid.uuid4().hex}", **counts},
+        "subagent_token_update", f"[{row['subagent']}]", metadata=row
     )
 
 
-__all__ = ["record_usage"]
+__all__ = ["last_rows", "record_row", "record_usage", "usage_row"]

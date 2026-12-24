@@ -90,6 +90,7 @@ class LivingGem:
             self._changed.set,
             self._saw,
         )
+        self.reach = reach
         self.session = GemSession(
             service, gem, self.desk, reach, folder.home, clock, loading
         )

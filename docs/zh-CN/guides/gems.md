@@ -35,6 +35,7 @@ Gems 住在 KT server 里（`kt serve`、`kt web` 或桌面应用）。server �
 | 设置一只 Gems | 侧边栏的 **Gems** 那一行 → **设置一只** | `/gems` 告诉你怎么做 | `kt gems new [name] --for "<what>"` |
 | 看它的日记与清单 | 它那一行 → **日记**、**清单** | | `kt gems diary <name>`、`kt gems work <name>` |
 | 和它聊天 | 它那一行 → **聊天** | | `kt gems open <name>` |
+| 看它最近几天用了多少 | 它那一行，在名字下面：包含它开的会话 | | `kt usage` 看所有会话 |
 | 叫醒它，或让它今天休息 | 它那一行 → **现在醒来**、**今天休息** | | `kt gems wake <name>`、`kt gems rest <name>` |
 | 改样子、模型、节奏、时间或安静时段 | 它那一行 → **设置** | | `kt gems set <name> <key>=<value>` |
 | 从聊天软件联系它 | 它那一行 → **设置** → **聊天软件** | | `kt gems connect <name>`、`kt gems chat <name>` |

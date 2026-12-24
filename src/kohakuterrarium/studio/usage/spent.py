@@ -47,6 +47,7 @@ class Session:
 
     name: str
     title: str
+    started_by: str = ""
 
 
 @dataclass
@@ -110,8 +111,9 @@ def spent(session_dirs: Iterable[Path], now: datetime, days: int = 7) -> Spent:
             )
             out.unread += 1
             continue
-        session = Session(row["name"], row.get("title") or row.get("preview") or "")
-        out.rows += [(session, used) for used in _new(found, start, marks)]
+        title = row.get("title") or row.get("preview") or ""
+        session = Session(row["name"], title, found.started_by)
+        out.rows += [(session, used) for used in _new(found.rows, start, marks)]
     return out
 
 

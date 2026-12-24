@@ -19,7 +19,9 @@ what was spent, knowing what spends it, and setting limits.
 | Tokens and estimated cost of an open session | The session's Settings → **Cost**, or **Status** → **Usage** | In full screen (`ctrl+t`): Settings (`alt+5`) → **Cost** | |
 | Tokens and estimated cost by model, since KT started | **Lab** → **Open stats** → **Tokens** | | |
 | Tokens per turn of a saved session | **History** → **View** → **Cost** | | |
-| What is left of a Codex or Grok subscription | Settings → **Account** | | |
+| What all sessions used in the last days | | | `kt usage`, `kt usage 30` |
+| What a [Gems](gems.md) used, with the sessions it started | Its page, below its name | | |
+| What is left of a Codex or Grok subscription | Settings → **Account** | | `kt usage` |
 | A cheaper model | [Models and keys](models-and-keys.md) | `/model` | `kt model default <name>` |
 | A cheaper model for compaction | Settings → **Models** → **Model for compaction** | In full screen: Settings → **Model for compaction** | |
 | Who writes the session summaries | Settings → **Creature runtime** → **Session summaries** | | |
@@ -37,12 +39,14 @@ tiers. An endpoint that reports the dollars itself, such as OpenRouter, is belie
 - **A model without a known price** is named as such, with its tokens. They are in no amount.
 - **Older sessions**, recorded without a cost, are estimated from their tokens.
 
-KT has no page that adds up all sessions. Ask a [Gems](gems.md), or an outside agent that manages this
-KT: it can tell what was used today and in the last days, by session, creature and model, and what is
-left of a Codex or Grok subscription.
+`kt usage` adds up all sessions of the last days, by day, model, purpose, creature and session. A [Gems](gems.md),
+or an outside agent that manages this KT, tells you the same when you ask.
 
-Sub-agents are counted: in the totals, and in a row of their own. Compactions are counted at the price of the
-model that wrote them. Pictures, videos and the one-line session summaries are not in the amounts. The bill of your provider is what counts.
+Sub-agents, session summaries and web searches by a model are counted: in the totals, and in a row of their own.
+Compactions are counted at the price of the model that wrote them. So are requests that broke off or were stopped, as
+far as the provider told their tokens: Anthropic tells the input at the start, OpenAI-style services and Codex tell
+everything only at the end. Not in the amounts are pictures, videos, embeddings by an API, and what a provider did
+not tell. The bill of your provider is what counts.
 
 A provider of your own that a flat plan pays for: add `subscription: true` to its entry under `backends:` in
 [`llm_profiles.yaml`](../reference/configuration.md).
@@ -51,10 +55,19 @@ A provider of your own that a flat plan pays for: add `subscription: true` to it
 
 - **Every turn** sends the conversation so far. A long conversation costs more per turn than a short one.
 - **Sub-agents** and **spawned creatures** have conversations of their own.
-- **Compaction** asks a model for a summary when the context fills up.
-- **Session summaries**, the one line in History, take one short call after the first turn, every few
-  turns, and after a compaction. With **First prompt**, **Compaction summary** or **Off** there is no call.
-- **[Gems](gems.md)** wake by themselves at least once a day, and **triggers** start turns without you.
+- **A web search** with the Codex or DeepSeek backend is one request to that model.
+
+Without being asked:
+
+| What | When | How often at most |
+|---|---|---|
+| **[Gems](gems.md)** | They wake at the times of their rhythm, at a time they chose, and for news of sessions | The rhythm, plus `calm_wakes_per_hour` (6) for news |
+| **Timers and schedules** | At their times | Once per time; an interval counts from the end of the last turn |
+| **[Goals](goal.md)** with `continue_when_ready` | When their last turn ends | One turn after another; after two that got nothing done the pause grows from a minute to an hour |
+| **[Creatures wired in a circle](terrariums.md#creatures-wired-in-a-circle)** | At every turn end of the other | Until one has nothing to say; from the third round on both are told of the circle |
+| **Compaction** | When the context fills up | Once in 30 seconds; after failures the pause grows to 10 minutes |
+| **Session summaries**, the one line in History | After the first turn, every 5 turns, and after a compaction | One short call each. With **First prompt**, **Compaction summary** or **Off** there is none |
+| **Tries after a fault** of the model's service | While it is away | The number of tries of the creature's settings, with growing pauses |
 
 ## Spend less
 

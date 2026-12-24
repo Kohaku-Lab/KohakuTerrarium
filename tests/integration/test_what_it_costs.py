@@ -1,0 +1,284 @@
+"""Integration test for what KT spends without being asked, and what it tells of it.
+
+The models are scripted and write down what every call took, also one that breaks. What
+the session, its report and ``kt usage`` say is held against that bill.
+"""
+
+import argparse
+import asyncio
+import re
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+import pytest
+import yaml
+
+from kohakuterrarium.cli.usage import usage_cli
+from kohakuterrarium.core.output_wiring import OutputWiringEntry
+from kohakuterrarium.errors import KTError
+from kohakuterrarium.studio.identity.session_summary import save_settings
+from kohakuterrarium.studio.persistence.session_index import close_session_index
+from kohakuterrarium.studio.sessions.summary import tracking
+from kohakuterrarium.studio.usage.spent import spent
+from kohakuterrarium.terrarium import Terrarium
+from kohakuterrarium.terrarium.drive.goal import build_goal_spec
+from kohakuterrarium.terrarium.drive.models import ActorRef, DriveStatus
+from kohakuterrarium.terrarium.drive.requests import CreateDriveRequest, DrivePatch
+from kohakuterrarium.terrarium.service.service import LocalTerrariumService
+from kohakuterrarium.testing.clock import FakeClock
+from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
+from kohakuterrarium.testing.llm_seam import install_llm_seam
+from tests.helpers.gem_life import call
+from tests.helpers.waiting import wait_until
+
+pytestmark = pytest.mark.timeout(120)
+
+USER = ActorRef("user", "alice")
+
+
+class Bill:
+    """What all scripted models answer, and the tokens each call took."""
+
+    def __init__(self) -> None:
+        self.calls: list[tuple[int, int]] = []
+        # What is answered to a message that holds the words.
+        self.answers: dict[str, str] = {}
+        # So many calls from now on break after their answer.
+        self.breaks = 0
+
+    @property
+    def tokens(self) -> int:
+        return sum(map(sum, self.calls))
+
+    def entry(self, last: str) -> ScriptEntry:
+        text = next((a for words, a in self.answers.items() if words in last), "Fine.")
+        sent, got = 1000 + 7 * len(self.calls), 10
+        self.calls.append((sent, got))
+        broken = self.breaks > 0
+        self.breaks -= broken
+        usage = {"prompt_tokens": sent, "completion_tokens": got}
+        usage["total_tokens"] = sent + got
+        return ScriptEntry(text, usage=usage, breaks=broken)
+
+
+class Mind(ScriptedLLM):
+    provider_name, model = "openai", "gpt-6-sol"
+
+    def __init__(self, bill: Bill) -> None:
+        super().__init__()
+        self._bill = bill
+
+    def _find_entry(self, messages: list[dict]) -> ScriptEntry:
+        return self._bill.entry(self._last_user(messages))
+
+
+@pytest.fixture
+def bill(monkeypatch):
+    bill = Bill()
+    install_llm_seam(monkeypatch, lambda: Mind(bill))
+    yield bill
+    close_session_index()
+
+
+def _creature(folder: Path, name: str, **more) -> str:
+    config = {
+        "name": name,
+        "system_prompt": f"You are {name}.",
+        "tool_format": "bracket",
+        "input": {"type": "none"},
+        "output": {"type": "none"},
+        **more,
+    }
+    (folder / name).mkdir()
+    (folder / name / "config.yaml").write_text(yaml.safe_dump(config), "utf-8")
+    return str(folder / name)
+
+
+async def test_every_call_of_a_session_counts_once(bill, tmp_path, monkeypatch, capsys):
+    sessions = tmp_path / "sessions"
+    monkeypatch.setenv("KT_SESSION_DIR", str(sessions))
+    monkeypatch.setenv("KT_SESSION_SUMMARY_SOURCE", "llm")
+    save_settings({"model": "openai/gpt-6-sol"})
+    explore = [{"name": "explore", "type": "builtin"}]
+    compact = {"keep_recent_turns": 1}
+    config = _creature(tmp_path, "ann", subagents=explore, compact=compact)
+    async with Terrarium(session_dir=str(sessions)) as engine:
+        tracking.track(engine)
+        ann = await engine.add_creature(config, pwd=str(tmp_path))
+        clock = ann.agent.outage.clock = FakeClock(1_700_000_000.0)
+        hook = tracking.hook_of(ann.agent.session_store)
+
+        # The model breaks off in its answer, and is asked again.
+        bill.breaks = 1
+        turn = asyncio.create_task(ann.agent.run("hello"))
+        await wait_until(lambda: (ann.turn_status() or {}).get("outage"), timeout=20)
+
+        async def settled() -> None:
+            await asyncio.sleep(0.02)
+            await wait_until(lambda: clock.waiters or turn.done(), timeout=20)
+
+        await clock.advance(300, settled)
+        assert (await turn).ok
+        assert len(bill.calls) >= 2
+
+        # A sub-agent works for it.
+        look = call("explore", "count the files", run_in_background="false")
+        bill.answers = {"look around": look}
+        assert (await ann.agent.run("look around")).ok
+
+        # Its conversation is compacted; the first try breaks.
+        bill.answers = {}
+        await hook.idle()
+        bill.breaks = 1
+        for _ in range(2):
+            assert ann.agent.compact_manager.trigger_compact()
+            await ann.agent.compact_manager.wait_for_current()
+        assert (await ann.agent.run("and now?")).ok
+        await hook.idle()
+
+    now = datetime.now().astimezone()
+    found = spent([sessions], now)
+    assert found.total().tokens == bill.tokens
+    assert found.total().cost["cost_usd"] > 0
+    what = dict(found.by(lambda _, used: used.what))
+    assert what.keys() == {"", "explore", "compaction", "session_summary"}
+
+    async def asked(days: str) -> int:
+        return await asyncio.to_thread(usage_cli, argparse.Namespace(days=days))
+
+    assert await asked("") == 0
+    page = capsys.readouterr().out
+    assert re.search(r"^- session summaries: \S+ in", page, re.M)
+    assert re.search(r"^- sub-agent explore: \S+ in", page, re.M)
+    assert await asked("zebra") == 2
+
+
+async def test_creatures_wired_in_a_circle_come_to_rest(bill, tmp_path):
+    async with Terrarium(session_dir=str(tmp_path / "sessions")) as engine:
+        ann = await engine.add_creature(_creature(tmp_path, "ann"))
+        bob = await engine.add_creature(_creature(tmp_path, "bob"), graph=ann.graph_id)
+        await engine.wire_output(ann, OutputWiringEntry(to=bob.creature_id))
+        await engine.wire_output(bob, OutputWiringEntry(to=ann.creature_id))
+
+        async def rested() -> int:
+            """How often the model was asked once nobody wakes anybody any more."""
+            for _ in range(60):
+                asked = len(bill.calls)
+                await asyncio.sleep(0.3)
+                if len(bill.calls) == asked:
+                    return asked
+            raise AssertionError("they go on waking each other")
+
+        # Both only say that all is fine, again and again.
+        await ann.agent.run("start")
+        asked = await rested()
+        assert 5 <= asked <= 8
+        # Work that goes on is not cut off: each answer says something new.
+        numbers = iter(range(100))
+        bill.entry_of, bill.entry = bill.entry, lambda last: _counting(
+            bill, last, numbers
+        )
+        await ann.agent.run("again")
+        await wait_until(lambda: len(bill.calls) >= asked + 14, timeout=20)
+        bill.entry = lambda last: _silent(bill, last)
+        await rested()
+
+
+def _counting(bill: Bill, last: str, numbers) -> ScriptEntry:
+    entry = bill.entry_of(last)
+    entry.response = f"Step {next(numbers)} is done."
+    return entry
+
+
+def _silent(bill: Bill, last: str) -> ScriptEntry:
+    entry = bill.entry_of(last)
+    entry.response = ""
+    return entry
+
+
+async def test_a_goal_without_work_waits_and_the_user_ends_it(bill, tmp_path):
+    async with Terrarium(session_dir=str(tmp_path / "sessions")) as engine:
+        service = LocalTerrariumService(engine)
+        ann = await engine.add_creature(_creature(tmp_path, "ann"))
+        made = await service.create_drive(
+            CreateDriveRequest(
+                kind="goal",
+                title="Watch the build",
+                scope_type="graph",
+                scope_id=ann.graph_id,
+                owner=USER,
+                owner_scope="actor",
+                created_by=USER,
+                spec=build_goal_spec(
+                    "Watch the build",
+                    autonomy="continue_when_ready",
+                    completion_policy="user_confirm",
+                ),
+                assignee_creature_id=ann.creature_id,
+            ),
+            graph_id=ann.graph_id,
+            actor=USER,
+            operator=True,
+        )
+        goal = made.record.drive_id
+
+        async def view():
+            return await service.get_drive(goal, actor=USER, is_privileged=True)
+
+        async def turns() -> int:
+            rows = await service.list_drive_deliveries(goal)
+            return sum(row.state == "acknowledged" for row in rows)
+
+        async def rests_after(least: int) -> int:
+            """The number of its turns once it waits for a time."""
+            for _ in range(600):
+                seen = await view()
+                if seen.goes_on_at and await turns() >= least:
+                    break
+                await asyncio.sleep(0.02)
+            assert seen.goes_on_at, "it does not rest"
+            wait = datetime.fromisoformat(seen.goes_on_at) - datetime.now(timezone.utc)
+            assert timedelta(seconds=30) < wait <= timedelta(seconds=60)
+            return await turns()
+
+        # Two turns with nothing done, then it waits; the user's message rouses it.
+        assert await rests_after(2) == 2
+        assert (await ann.agent.run("the build is red")).ok
+        assert await rests_after(4) == 4
+
+        # The creature says it is done: the goal waits for the user, without turns.
+        bill.answers = {
+            "finish it": call(
+                "drive_transition", drive_id=goal, status="completed", reason="green"
+            )
+        }
+
+        async def proposed():
+            assert (await ann.agent.run("finish it")).ok
+            seen, before = await view(), await turns()
+            assert seen.pending_proposal_id
+            assert seen.record.status is DriveStatus.ACTIVE
+            await asyncio.sleep(0.2)
+            assert await turns() == before
+            return seen
+
+        # The user wants more of it, so it goes on.
+        record, before = (await proposed()).record, await turns()
+        await service.update_drive(
+            goal,
+            DrivePatch(title="Watch the next build too"),
+            expected_revision=record.revision,
+            actor=USER,
+            is_privileged=True,
+        )
+        assert await rests_after(before + 2) == before + 2
+        seen = await proposed()
+        creature = ActorRef("creature", ann.creature_id)
+        with pytest.raises(KTError):
+            await service.approve_drive_proposal(
+                seen.pending_proposal_id, actor=creature, is_privileged=True
+            )
+        done = await service.approve_drive_proposal(
+            seen.pending_proposal_id, actor=USER, is_privileged=True
+        )
+        assert done.record.status is DriveStatus.COMPLETED

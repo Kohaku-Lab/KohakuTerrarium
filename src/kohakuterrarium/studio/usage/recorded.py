@@ -1,7 +1,7 @@
 """The recorded token use of one session file, each token once."""
 
 import os
-from dataclasses import astuple, dataclass
+from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
@@ -18,6 +18,8 @@ from kohakuterrarium.studio.persistence.viewer.rollups import (
 )
 
 _CHILD = frozenset({"subagent_token_usage", "subagent_result"})
+# The shape in which the index keeps what a file used.
+_LAYOUT = 2
 
 
 @dataclass(frozen=True, slots=True)
@@ -35,6 +37,8 @@ class Used:
     cached: int
     cost: tuple[float, ...]
     mark: tuple[Any, ...]
+    # The sub-agent or helper that used them, "compaction", or empty for the answers.
+    what: str = ""
 
     @property
     def costs(self) -> dict[str, float]:
@@ -44,6 +48,12 @@ class Used:
 def _number(event: dict[str, Any], *names: str) -> int:
     value = next((event[name] for name in names if event.get(name)), 0)
     return int(value) if isinstance(value, (int, float)) else 0
+
+
+def _what(kind: Any, event: dict[str, Any]) -> str:
+    if kind in _CHILD:
+        return str(event.get("name") or "?")
+    return "compaction" if kind in COMPACTION_ENDS else ""
 
 
 def _used(event: dict[str, Any], creature: str) -> Used:
@@ -62,6 +72,7 @@ def _used(event: dict[str, Any], creature: str) -> Used:
         cached=_number(event, "cached_tokens", "tokens_cached"),
         cost=tuple(cost.get(name, 0) for name in COST_FIELDS),
         mark=(at, kind, job, tokens_in, tokens_out),
+        what=_what(kind, event),
     )
 
 
@@ -111,6 +122,23 @@ def recorded(store: SessionStore) -> list[Used]:
     return rows
 
 
+@dataclass(frozen=True)
+class Recorded:
+    """What a session file used, and the id of the Gems or agent that started it."""
+
+    rows: list[Used]
+    started_by: str = ""
+
+
+def _unpacked(kept: dict[str, Any]) -> Recorded:
+    """What :func:`recorded_in` left in the index."""
+    rows = [
+        Used(**{**row, "cost": tuple(row["cost"]), "mark": tuple(row["mark"])})
+        for row in kept["rows"]
+    ]
+    return Recorded(rows, kept["started_by"])
+
+
 def _state_of(path: Path) -> tuple[int, ...]:
     """What changes when the file does, also while its writer is at work."""
     state = []
@@ -124,22 +152,23 @@ def _state_of(path: Path) -> tuple[int, ...]:
     return tuple(state)
 
 
-def recorded_in(path: Path, index: SessionIndex) -> list[Used]:
+def recorded_in(path: Path, index: SessionIndex) -> Recorded:
     """:func:`recorded` of a session file, read again only when it has changed.
 
     ``index`` keeps it, for this KT, whose prices are in it.
     """
-    state = [__version__, *_state_of(path)]
+    state = [__version__, _LAYOUT, *_state_of(path)]
     kept = index.known_use(path.name)
     if kept is not None and kept.get("state") == state:
-        return [Used(*row[:-2], tuple(row[-2]), tuple(row[-1])) for row in kept["rows"]]
+        return _unpacked(kept)
     store = SessionStore.open_readonly(path, snapshot=True)
     try:
-        rows = recorded(store)
+        manager = store.meta.get("started_by") or {}
+        found = Recorded(recorded(store), str(manager.get("id") or ""))
     finally:
         store.close(update_status=False)
-    index.keep_use(path.name, {"state": state, "rows": [astuple(row) for row in rows]})
-    return rows
+    index.keep_use(path.name, {"state": state, **asdict(found)})
+    return found
 
 
-__all__ = ["Used", "counting", "recorded", "recorded_in"]
+__all__ = ["Recorded", "Used", "counting", "recorded", "recorded_in"]
