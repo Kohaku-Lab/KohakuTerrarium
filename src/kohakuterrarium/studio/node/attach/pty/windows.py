@@ -10,6 +10,10 @@ from concurrent.futures import ThreadPoolExecutor
 
 from starlette.websockets import WebSocket, WebSocketDisconnect
 
+from kohakuterrarium.builtins.tools.subprocess.shell_utils import (
+    start_process_tree,
+    terminate_process_tree,
+)
 from kohakuterrarium.studio.node.attach.pty.console_host import console_host_of
 from kohakuterrarium.studio.node.attach.pty.router import _find_shell
 from kohakuterrarium.utils.logging import get_logger
@@ -190,7 +194,7 @@ async def pipe_session(websocket: WebSocket, cwd: str) -> None:
     """Bridge a shell through plain subprocess pipes when ConPTY is unavailable."""
     shell = _find_shell()
     logger.warning("Using pipe session (no PTY)", shell=shell)
-    proc = await asyncio.create_subprocess_exec(
+    proc = await start_process_tree(
         shell,
         stdin=asyncio.subprocess.PIPE,
         stdout=asyncio.subprocess.PIPE,
@@ -217,11 +221,7 @@ async def pipe_session(websocket: WebSocket, cwd: str) -> None:
             pass
 
     async def end() -> None:
-        try:
-            proc.terminate()
-        except ProcessLookupError:
-            pass
-        await proc.wait()
+        await terminate_process_tree(proc)
 
     await _until_one_ends(read_out(), write_in(), end)
 
