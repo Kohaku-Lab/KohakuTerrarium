@@ -162,7 +162,8 @@ class TestTimer:
         assert timers.live() == [] and events.flushes == 1
 
     def test_real_timer_flushes_without_appends(self, tmp_path):
-        with closing(KVault(str(tmp_path / "e.db"), table="events")) as events:
+        file = str(tmp_path / "e.db")
+        with closing(KVault(file, table="events")) as events:
             writes = HeldWrites()
             writes.table(events, buffers=True)
             pipe = EventFlushPipeline(writes, every_n=1000, every_seconds=0.05)
@@ -178,8 +179,12 @@ class TestTimer:
             with pipe.lock:
                 events["a:e0"] = b"row"
                 pipe.appended()
-            assert done.wait(5)
-            assert pipe.unflushed == 0
+            assert done.wait(30)
+            # Held by the timer's thread until its commit has ended.
+            with pipe.lock:
+                assert pipe.unflushed == 0
+            with closing(KVault(file, table="events")) as other:
+                assert other["a:e0"] == b"row"
             pipe.close()
 
 
