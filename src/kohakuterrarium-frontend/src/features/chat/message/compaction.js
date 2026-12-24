@@ -48,6 +48,19 @@ export function runningRow(rows, round) {
   return running.findLast((row) => row.round === round) || running.at(-1) || null
 }
 
+/** Note on the events of a creature that compacts nothing now that no start of them runs. */
+export function noneRuns(events) {
+  for (const event of events) if (event?.type === "compact_start") event.over = true
+}
+
+/** End the rows whose compaction went away without a word, as when KT was killed. */
+export function endLeftOpen(rows) {
+  for (const row of rows) {
+    if (row.role !== "compact" || !row.over || row.status !== "running") continue
+    Object.assign(row, { status: "skipped", reason: "cancelled" })
+  }
+}
+
 /** The row a start or an end belongs to, or null for a new one. A skipped row keeps its place: the next try has the same round. */
 export function rowFor(rows, round, status) {
   const open = runningRow(rows, round)

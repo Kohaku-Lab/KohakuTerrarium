@@ -458,12 +458,12 @@ subagents:
 | 字段 | 类型 | 默认 | 说明 |
 |---|---|---|---|
 | `enabled` | bool | `true` | 打开自动压缩；关闭后仍可手动运行 `/compact`。 |
-| `max_tokens` | int | 模型的 `max_context` | 窗口大小，下面的比例都以它计算。 |
+| `max_tokens` | int | 模型的 `max_context` | 窗口大小，下面的比例都以它计算。写在这里的数字在换模型之后仍然有效，除非新模型的窗口更小。 |
 | `threshold` | float | `0.8` | 达到 `max_tokens` 多少比例时启动压缩。 |
 | `at_most` | int | 无 | 这个 Token 数小于窗口比例时，到这个数就开始压缩；`target` 也改以它计算比例。 |
 | `target` | float | `0.5` | 压缩后的目标比例；预算允许时近期轮次仍原样保留。 |
 | `keep_recent_turns` | int | `8` | 原样保留的轮次数。 |
-| `cooldown_seconds` | float | `30` | 两次自动压缩之间最短隔几秒。 |
+| `cooldown_seconds` | float | `30` | 两次自动压缩之间最短隔几秒。没有结果的压缩之后，每多失败一次就加倍，最长十分钟。 |
 | `compact_model` | str | 设置里的 | 撰写摘要的模型。没有写时用设置里**压缩用的模型**（`llm_profiles.yaml` 的 `compact_model:`），再没有就用生物自己的；`inherit` 一律是生物自己的。 |
 
 ### 输出接线

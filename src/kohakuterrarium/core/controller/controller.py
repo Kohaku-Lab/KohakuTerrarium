@@ -23,7 +23,7 @@ from kohakuterrarium.commands.read import (
     ReadCommand,
     WaitCommand,
 )
-from kohakuterrarium.core.compact.window import context_head, record_prompt_usage
+from kohakuterrarium.core.compact.window import note_request, record_prompt_usage
 from kohakuterrarium.core.controller.metrics import time_llm_call
 from kohakuterrarium.core.controller.drafts import CallReports
 from kohakuterrarium.core.controller.recovery import chat_with_recovery
@@ -942,7 +942,7 @@ class Controller:
             await self.fit_context()
         if self.before_send is not None:
             self.before_send()
-        prompt_head = context_head(self.conversation)
+        note_request(self)
         messages = self.pinned.apply(
             self.conversation.to_messages(
                 slips=True, known_names=self.registry.known_names()
@@ -996,9 +996,7 @@ class Controller:
                 ),
             )
 
-        record_prompt_usage(
-            self, prompt_head, self._completed_assistant_message, self._last_usage
-        )
+        record_prompt_usage(self, self._completed_assistant_message, self._last_usage)
 
         # Post hooks run after conversation append because rewrites must update
         # the canonical assistant message rather than only the streamed copy.

@@ -33,7 +33,7 @@ from kohakuterrarium.errors import (
     LLMNotConfiguredError,
     UnusableResponseError,
 )
-from kohakuterrarium.core.compact.manager import compact_config
+from kohakuterrarium.core.compact.config import compact_config
 from kohakuterrarium.core.config.check.wording import told_with
 from kohakuterrarium.core.config.load import AgentConfig, load_agent_config
 from kohakuterrarium.external.assembly import ExternalCreature
