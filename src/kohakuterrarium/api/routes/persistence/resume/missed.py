@@ -4,6 +4,7 @@ from collections.abc import Collection, Iterator, Mapping
 from contextlib import contextmanager
 from typing import TYPE_CHECKING, Any
 
+from kohakuterrarium.studio.persistence.one_resume import DeletedMeanwhileError
 from kohakuterrarium.terrarium.multi_node.record import (
     HOST_NODE,
     record_of,
@@ -38,6 +39,12 @@ def failed_member(error: BaseException) -> "ClusterMember | None":
     return None
 
 
+def deleted_keys(error: BaseException) -> frozenset[str]:
+    """The session files whose deletion ended a resume, none for another error."""
+    cause = error.__cause__
+    return cause.keys if isinstance(cause, DeletedMeanwhileError) else frozenset()
+
+
 def still_saved(
     service: Any, missed: Mapping[Place, Exception]
 ) -> dict[Place, Exception]:
@@ -67,4 +74,10 @@ def keep_in_team(
     teams_changed(service)
 
 
-__all__ = ["failed_member", "keep_in_team", "resuming", "still_saved"]
+__all__ = [
+    "deleted_keys",
+    "failed_member",
+    "keep_in_team",
+    "resuming",
+    "still_saved",
+]

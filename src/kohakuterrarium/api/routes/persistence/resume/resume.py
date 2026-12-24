@@ -71,6 +71,7 @@ from kohakuterrarium.api.routes.persistence.resume.limits import (
     limit_resume,
 )
 from kohakuterrarium.api.routes.persistence.resume.missed import (
+    deleted_keys,
     failed_member,
     keep_in_team,
     still_saved,
@@ -99,7 +100,7 @@ from kohakuterrarium.api.routes.persistence.resume.response import (
 from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
 from kohakuterrarium.api.work_folders import WorkFolders, get_work_folders
 from kohakuterrarium.errors import error_text
-from kohakuterrarium.session.files import same_session
+from kohakuterrarium.session.files import same_session, session_key
 from kohakuterrarium.session.readonly.ends import saved_event_ends
 from kohakuterrarium.session.readonly.models import saved_models
 from kohakuterrarium.session.unanswered import cut_short
@@ -630,14 +631,17 @@ async def _rejoin_team(
     session_dir = service.mirror.folder.parent
     path = await asyncio.to_thread(canonical_resume_path, path, session_dir)
     request, graph_id = ResumeRequest(), normalize_session_stem(path)
+    cut_place = (HOST_NODE, graph_id)
     members = await asyncio.to_thread(_read_saved_cluster_members, path) or []
     if len(members) < 2:
         node = cut_off_on(service, graph_id)
         if node is None:
             return {}
-        request = ResumeRequest(on_node=node)
+        request, cut_place = ResumeRequest(on_node=node), (node, graph_id)
     given_up = record_of(service).returns.given_up & {place_of(o) for o in members}
     missed: dict[Place, Exception] = {}
+    files = await asyncio.to_thread(_files_by_key, members, session_dir)
+    files = files or {session_key(path): (cut_place, path)}
     while True:
         try:
             await when_open(
@@ -656,6 +660,21 @@ async def _rejoin_team(
             )
             break
         except Exception as exc:  # noqa: BLE001 - told for each member it kept away
+            if keys := deleted_keys(exc):
+                asked = [one for key, one in files.items() if key in keys]
+                async with one_resume(*(file for _place, file in asked)):
+                    # A deletion that failed leaves a session that did not come back.
+                    missed |= {place: exc for place, file in asked if file.exists()}
+                left = [
+                    file
+                    for place, file in files.values()
+                    if place not in missed and file.exists()
+                ]
+                if not left:
+                    break
+                if path not in left:
+                    path, graph_id = left[0], normalize_session_stem(left[0])
+                continue
             member = failed_member(exc)
             if member is None or place_of(member) in missed:
                 if len(members) < 2:
@@ -671,6 +690,21 @@ async def _rejoin_team(
         places = {(node, graph) for graph, node in running.values()}
         keep_in_team(service, missed.keys() | given_up, places)
     return missed
+
+
+def _files_by_key(
+    members: list[ClusterMember], session_dir: Path
+) -> dict[str, tuple[Place, Path]]:
+    """Where each member that is saved ran, and its file (requires blocking)."""
+    files = {
+        place_of(one): resolve_session_path_in(one.file or one.sid, session_dir)
+        for one in members
+    }
+    return {
+        session_key(path): (one, path)
+        for one, path in files.items()
+        if path is not None
+    }
 
 
 async def _still_missing(

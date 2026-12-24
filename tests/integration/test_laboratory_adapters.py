@@ -35,6 +35,7 @@ from contextlib import asynccontextmanager, nullcontext
 from functools import partial
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import AsyncMock
 
 import httpx
 import pytest
@@ -1521,9 +1522,9 @@ class TestWorkerSessionResume:
         async with _worker_cluster(
             tmp_path, monkeypatch, "w1", autosession=False
         ) as cluster:
-            await self._come_back(cluster, monkeypatch)
+            await self._come_back(cluster, monkeypatch, tmp_path)
 
-    async def _come_back(self, cluster, monkeypatch):
+    async def _come_back(self, cluster, monkeypatch, tmp_path):
         started = await lifecycle.start_creature(
             cluster.service, config=AgentConfig(name="alpha"), on_node="w1"
         )
@@ -1751,6 +1752,36 @@ class TestWorkerSessionResume:
             await host_nodes.take_in(cluster.service, "w1")
             assert engine().list_graphs() == []
             assert (await http.get("/sessions/open")).json() == []
+
+            # A deletion that fails leaves a session that says why it is not back.
+            await all_have_it(ask(on_node="w1"))
+            await both_down()
+            hold()
+            await cluster.start_worker("w1")
+            await asyncio.wait_for(held.wait(), 10)
+            with monkeypatch.context() as broken:
+                in_use = AsyncMock(side_effect=PermissionError("in use"))
+                broken.setattr(saved_sessions, "delete_team", in_use)
+                deleted = await http.delete(f"/sessions/{graph_id}")
+            assert deleted.status_code == 409, deleted.text
+            await asyncio.wait_for(tried_out(), 5)
+            answer = await http.post(retry, json={"path": (await failed())["path"]})
+            assert answer.json()["status"] == "restored"
+
+            # Deleted while it is being sent, it is gone, here and there, for good.
+            await all_have_it(ask())
+            await both_down()
+            hold()
+            await cluster.start_worker("w1")
+            await asyncio.wait_for(held.wait(), 10)
+            page = ask(on_node="w1")
+            deleted = await asyncio.wait_for(http.delete(f"/sessions/{graph_id}"), 10)
+            assert deleted.status_code == 200, deleted.text
+            go_on.set()
+            assert (await page).status_code in (404, 409)
+            await host_nodes.take_in(cluster.service, "w1")
+            assert engine().list_graphs() == [] and await failed() is None
+            assert not list(tmp_path.rglob(f"{graph_id}*.kohakutr"))
 
             # One of this computer that an older KT saved: the first converts the file.
             here = await lifecycle.start_creature(

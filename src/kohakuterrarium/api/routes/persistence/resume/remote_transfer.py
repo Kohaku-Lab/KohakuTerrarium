@@ -25,6 +25,10 @@ from kohakuterrarium.session.run_sync.leave_out import (
     without_runs,
 )
 from kohakuterrarium.session.sync import SessionMirrorWriter
+from kohakuterrarium.studio.persistence.one_resume import (
+    DeletedMeanwhileError,
+    giving_way,
+)
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 from kohakuterrarium.terrarium.service.limited import addressed, require_limits_known
 from kohakuterrarium.terrarium.service.node.calls import NodeLink, hear_job
@@ -133,11 +137,11 @@ async def push_and_resume_member(
     ``cut`` names the machine that may have been answering in it. With ``goes_on`` a
     turn that ended with the worker's last process goes on without being asked to.
     Meanwhile nobody opens the file: raises :class:`SessionLockedError` when somebody
-    has it open.
+    has it open. A deletion of the session, or of one resumed with it, ends this: 409.
     """
     saved_id = normalize_session_stem(path)
     with held_as_it_is(path):
-        return await _push(
+        sending = _push(
             host,
             request,
             path,
@@ -159,6 +163,10 @@ async def push_and_resume_member(
             },
             member_id,
         )
+        try:
+            return await giving_way(sending)
+        except DeletedMeanwhileError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
 
 
 async def _push(

@@ -3507,10 +3507,11 @@ async def _drive_spawned_team(host, w1, cfg, tmp_path, bugs: _BugLog):
     adopt, deleted = Terrarium.adopt_session, []
 
     async def delete_one_meanwhile(*args, **kwargs):
-        if not deleted:
-            deleted.append(None)
-            rr = await host.http.delete(f"/api/sessions/{quiet}", timeout=60)
-            bugs.check("33 delete one of them", rr.status_code == 200, rr.text[:300])
+        """The user deletes one just while its machine builds it."""
+        if not deleted and quiet in str((args, kwargs)):
+            url = f"/api/sessions/{quiet}"
+            deleted.append(asyncio.create_task(host.http.delete(url, timeout=60)))
+            await asyncio.wait_for(asyncio.Event().wait(), 30)
         return await adopt(*args, **kwargs)
 
     meanwhile = patch.object(Terrarium, "adopt_session", delete_one_meanwhile)
@@ -3525,6 +3526,8 @@ async def _drive_spawned_team(host, w1, cfg, tmp_path, bugs: _BugLog):
                 and [one.graph_id for one in w3.engine.list_creatures()] == [far],
                 "the child that is left is back",
             )
+            rr = await deleted[0]
+            bugs.check("33 delete one of them", rr.status_code == 200, rr.text[:300])
             await resume(far, "w3")
             [back] = w3.engine.list_creatures()
             links = get_service()._cluster_links

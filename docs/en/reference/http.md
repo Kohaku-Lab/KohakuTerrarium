@@ -344,7 +344,8 @@ Delete a session. Accepts stem or full filename. With `?artifacts=true` its
 pictures, videos and other files are deleted too, unless another saved session
 may show them; by default they stay. The copies on every machine that ran the
 session are deleted as well, with their files under the same rule: at once, or when
-the machine is back.
+the machine is back. A session that is just coming back to its machine is deleted all
+the same: its return ends first.
 
 Response: `{"status": "deleted", "name", "files", "artifacts", "node",
 "node_waits"}`. `artifacts` is `none` (there were none), `kept` or `deleted`;
