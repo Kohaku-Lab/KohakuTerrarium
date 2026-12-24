@@ -61,6 +61,7 @@ class Everywhere:
                 self.take(await asyncio.to_thread(load_prefs))
         settings = await asyncio.to_thread(_settings)
         if self._settings not in (None, settings):
+            await self.shell.kept.load()
             self.shell.chrome.pages.settings.reload()
         self._settings = settings
 

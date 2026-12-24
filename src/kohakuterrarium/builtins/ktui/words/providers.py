@@ -3,7 +3,6 @@
 WORDS = {
     # the lists
     "providers": ("供應商", "供应商", "プロバイダー", "제공자", "Anbieter"),
-    "built in": ("內建", "内置", "内蔵", "내장", "ab Werk"),
     "+ add a provider": (
         "+ 新增供應商",
         "+ 添加供应商",

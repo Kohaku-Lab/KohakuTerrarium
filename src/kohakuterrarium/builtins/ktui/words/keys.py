@@ -1,7 +1,6 @@
 """The keys: what the last line, the notices and the list of all keys say."""
 
 WORDS = {
-    "API keys": ("API 金鑰", "API 密钥", "API キー", "API 키", "API-Schlüssel"),
     "F2 to answer": (
         "按 F2 回答",
         "按 F2 回答",

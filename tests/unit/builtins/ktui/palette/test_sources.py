@@ -3,6 +3,8 @@
 from types import SimpleNamespace
 
 import kohakuterrarium.builtins.ktui.palette.sources as sources
+from kohakuterrarium.builtins.ktui.kept import Kept
+from kohakuterrarium.builtins.ktui.settings import Settings
 from kohakuterrarium.builtins.ktui.view_state import Job
 from kohakuterrarium.terrarium.graph.topology import ChannelInfo
 
@@ -48,7 +50,7 @@ def _shell(mode="fullscreen"):
     module = {"type": "plugin", "name": "repeat_guard", "enabled": True}
     modules = SimpleNamespace(loaded={"id-coder": [module, {**module, "type": "tool"}]})
     listed = SimpleNamespace(presets=PRESETS, lists={})
-    return SimpleNamespace(
+    shell = SimpleNamespace(
         mode=mode,
         models=SimpleNamespace(listed=lambda entry: listed, called=str),
         engine=SimpleNamespace(get_graph=lambda gid: graph),
@@ -63,6 +65,8 @@ def _shell(mode="fullscreen"):
             pages=SimpleNamespace(settings=SimpleNamespace(modules=modules)),
         ),
     )
+    shell.kept, shell.settings = Kept(shell), Settings(shell)
+    return shell
 
 
 def test_the_order_with_no_words():
@@ -121,7 +125,13 @@ def test_a_command_that_needs_more_is_filled_in_not_run():
 def test_inline_has_no_pages():
     listed = sources.entries(_shell(mode="inline"))
     assert not [e for e in listed if e.action.startswith("page:")]
-    assert "settings:keys" in [e.action for e in listed]
+    actions = [e.action for e in listed]
+    assert "settings:providers" in actions and "settings:creatures" in actions
+
+
+def test_a_setting_is_gone_to_by_its_own_name():
+    [found] = [e for e in sources.entries(_shell()) if e.name == "Log files"]
+    assert found.action == "settings:KT itself/logs:"
 
 
 def test_a_source_that_fails_leaves_the_others():

@@ -13,6 +13,7 @@ from kohakuterrarium.builtins.ktui.config_edit import (
     model_rows,
 )
 from kohakuterrarium.builtins.ktui.forms import Forms
+from kohakuterrarium.llm.profiles.outage import outage_policy
 from kohakuterrarium.llm.profiles.removal import delete_backend
 from kohakuterrarium.llm.profiles.resolve import (
     load_backends,
@@ -21,6 +22,7 @@ from kohakuterrarium.llm.profiles.resolve import (
     save_profile,
 )
 from kohakuterrarium.llm.profiles.types import LLMBackend, LLMPreset
+from kohakuterrarium.llm.recovery.outage import OutagePolicy
 from kohakuterrarium.mcp.transports import MCP_TRANSPORT_CHOICES
 
 
@@ -295,3 +297,15 @@ async def test_a_provider_without_presets_is_a_plain_question():
     await ConfigEdit(shell).act("provider:relay")
     assert shell.panel.await_args_list[1].args[0].question == "Delete provider relay?"
     assert "relay" not in load_backends()
+
+
+async def test_what_a_creature_does_while_a_provider_is_silent():
+    tries = ({"tries": "-1", "first_wait": "soon"}, {"tries": "0", "first_wait": "90"})
+    shell = SimpleNamespace(panel=AsyncMock(return_value="outage"), app=Mock())
+    shell.forms = _Tries(*tries)
+    await ConfigEdit(shell).act("provider:openai")
+    assert len(shell.forms.wrong) == 1
+    assert outage_policy("openai") == OutagePolicy(tries=0, first_wait=90)
+    shell.forms = _Tries({"enabled": "off"})
+    await ConfigEdit(shell).act("provider:openai")
+    assert not outage_policy("openai").enabled

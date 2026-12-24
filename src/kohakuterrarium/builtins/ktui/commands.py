@@ -28,7 +28,10 @@ LOCAL_COMMANDS = [
         "desc": "creatures, sub-agents, jobs and approvals (↓ from the input)",
     },
     {"name": "focus", "args": "<name>", "desc": "show another creature"},
-    {"name": "config", "desc": "settings: display, models, keys, providers, MCP"},
+    {
+        "name": "config",
+        "desc": "settings: display, models, creatures, providers, MCP, KT itself",
+    },
     {"name": "theme", "desc": "colour theme (remembered)"},
     {"name": "renderer", "desc": "inline · hybrid · fullscreen (remembered)"},
     {"name": "logs", "desc": "the newest log lines, warnings and stray output"},
