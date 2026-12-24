@@ -1,5 +1,5 @@
 <template>
-  <div class="history-page kt-tap kt-v2 kt-v2-canvas h-full overflow-y-auto" data-test="history">
+  <div class="history-page kt-tap kt-v2 kt-v2-canvas h-full overflow-y-auto" data-test="history" @keydown.escape="choosing = false">
     <div class="max-w-5xl mx-auto px-4 sm:px-6 py-5 flex flex-col gap-3">
       <header class="flex items-center gap-3 flex-wrap">
         <h1 class="kt-text-title font-semibold text-warm-800 dark:text-warm-100">{{ t("lab.history.title") }}</h1>
@@ -47,9 +47,9 @@
         </button>
       </div>
 
-      <div v-if="choosing" class="flex items-center gap-2 flex-wrap kt-text-body text-warm-700 dark:text-warm-200" data-test="history-choosing">
-        <label class="flex items-center gap-2 cursor-pointer select-none"><input type="checkbox" :class="BOX" :checked="all" :indeterminate="chosen.length > 0 && !all" data-test="history-choose-all" @change="toggleAll" />{{ t("history.chosen", { n: chosen.length }) }}</label>
-        <button type="button" :class="GHOST" :disabled="!chosen.length || !!deleting" data-test="history-delete-chosen" @click="deleteChosen()"><span :class="deleting ? 'i-carbon-renew animate-spin' : 'i-carbon-trash-can text-coral'" />{{ deleting ? `${deleting.done + 1} / ${deleting.total}` : t("common.delete") }}</button>
+      <div v-if="choosing" class="kt-v2-edge kt-v2-panel sticky top-0 z-10 rounded-lg border shadow-md pl-4 pr-2 py-2 flex items-center gap-2 kt-text-body text-warm-700 dark:text-warm-200" role="toolbar" :aria-label="t('history.choose')" data-test="history-choosing">
+        <label class="flex-1 min-w-0 flex items-center gap-3 cursor-pointer select-none tabular-nums"><input type="checkbox" :class="BOX" :checked="all" :indeterminate="chosen.length > 0 && !all" data-test="history-choose-all" @change="toggleAll" />{{ t("history.chosen", { n: chosen.length }) }}</label>
+        <button type="button" :class="GHOST" :disabled="!chosen.length || !!deleting" data-test="history-delete-chosen" @click="deleteChosen()"><span :class="deleting ? 'i-carbon-renew animate-spin' : 'i-carbon-trash-can text-coral'" />{{ deleting ? `${deleting.done} / ${deleting.total}` : t("common.delete") }}</button>
         <button type="button" :class="GHOST" :disabled="!!deleting" data-test="history-choose-end" @click="choosing = false">{{ t("history.chooseEnd") }}</button>
       </div>
       <p v-if="unread" class="m-0 flex items-center gap-1.5 kt-text-caption text-warm-500 tabular-nums" role="status" data-test="history-unread"><span v-if="reading" class="i-carbon-circle-dash animate-spin" />{{ t(reading ? "history.searchingOn" : "history.notSearched", { n: unread }) }}</p>
@@ -74,13 +74,13 @@
             <span class="truncate font-medium">{{ head.id ? head.name || head.id : t("lab.history.noProject") }}</span>
             <span class="font-mono text-warm-500">{{ head.rows.length }}</span>
           </li>
-          <li v-else class="kt-v2-line border-b last:border-b-0 history-row grid items-center gap-x-3 px-4 py-2.5 hover:bg-warm-200/60 dark:hover:bg-warm-800/40" :data-test="`history-row-${r.key}`">
-            <input v-if="choosing" type="checkbox" :class="BOX" class="mx-0.5" :checked="isChosen(r)" :aria-label="r.label" data-test="history-pick" @change="pick(r)" />
+          <li v-else class="kt-v2-line border-b last:border-b-0 history-row grid items-center gap-x-3 px-4 py-2.5 hover:bg-warm-200/60 dark:hover:bg-warm-800/40" :class="choosing ? ['cursor-pointer select-none', isChosen(r) ? 'bg-iolite/10 dark:bg-iolite/20' : ''] : ''" :data-test="`history-row-${r.key}`" @click="choosing && pick(r, $event.shiftKey)">
+            <input v-if="choosing" type="checkbox" :class="BOX" class="mx-0.5" :checked="isChosen(r)" :aria-label="r.label" data-test="history-pick" @click.stop="pick(r, $event.shiftKey)" />
             <span v-else-if="r.damage" class="i-carbon-warning-alt mx-0.5" :class="r.damage === 'unreadable' ? 'text-coral' : 'text-amber'" />
             <button v-else type="button" class="w-5 h-5 flex items-center justify-center rounded text-warm-500 hover:text-iolite hover:bg-iolite/10" :aria-expanded="expanded.has(r.key)" :title="expanded.has(r.key) ? t('lab.history.hideQuote') : t('lab.history.showQuote')" :aria-describedby="`history-label-${r.key}`" data-test="history-expand" @click="toggle(r.key)">
               <span :class="expanded.has(r.key) ? 'i-carbon-chevron-down' : 'i-carbon-chevron-right'" />
             </button>
-            <div class="min-w-0">
+            <div class="min-w-0" :class="choosing ? 'pointer-events-none' : ''">
               <div class="history-head flex items-center gap-x-2 gap-y-0.5 min-w-0">
                 <span :id="`history-label-${r.key}`" class="history-label kt-text-body font-medium text-warm-800 dark:text-warm-100" :title="r.label" data-test="history-label">{{ r.label }}</span>
                 <span v-if="r.status && !r.damage" class="shrink-0 kt-text-micro px-1.5 rounded flex items-center gap-1" :class="STATUS_CHIP[r.status]" :title="r.status === 'running' ? '' : t(`lab.history.status.${r.status}Hint`)" :data-test="`history-status-${r.status}`"

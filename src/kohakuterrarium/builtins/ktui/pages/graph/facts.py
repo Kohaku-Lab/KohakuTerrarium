@@ -18,6 +18,7 @@ from kohakuterrarium.builtins.ktui.spent import money
 from kohakuterrarium.builtins.ktui.words import many, say
 from kohakuterrarium.core.memory.model import SESSION
 from kohakuterrarium.llm.cost import add_cost, no_cost
+from kohakuterrarium.session.machines import HOST_NODE
 
 if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.shell import KtuiShell
@@ -120,6 +121,7 @@ def brief(shell: "KtuiShell", team: Team, at: Spot) -> list[str]:
         elif guest_of(entry.creature) is not None:
             parts.append(say(OUTSIDE))
         else:
+            parts += [say("on {machine}", machine=on) for _, on in _machine(entry)]
             parts.append(_model(usage.model)[0])
             parts += [say("context {pct}%", pct=pct)] if pct is not None else []
             parts.append(
@@ -162,15 +164,18 @@ def _creature(shell: "KtuiShell", team: Team, cid: str) -> Rows:
     if (away := absence_of(entry.creature)) is not None:
         rows = [(say("state"), str(away)), (say("machine"), away.machine)]
         rows += [(say("then"), away.later)] if away.later else []
+        rows += [(say("reason"), away.failed)] if away.failed else []
         return rows + _wired(team, cid) + _origin(shell, team, cid)
     if guest_of(entry.creature) is not None:
         rows = [(say("state"), state(shell, entry)[2]), (say("agent"), say(OUTSIDE))]
+        rows += _machine(entry)
         return rows + _wired(team, cid) + _origin(shell, team, cid)
     usage = entry.view.usage
     model, provider = _model(usage.model)
     cost = usage.whole_cost()
     rows = [
         (say("state"), state(shell, entry)[2]),
+        *_machine(entry),
         (say("model"), model),
         (say("provider"), provider),
         (say("context"), usage.context_words() or EMPTY),
@@ -193,6 +198,12 @@ def _creature(shell: "KtuiShell", team: Team, cid: str) -> Rows:
             )
         )
     return rows + _wired(team, cid) + _origin(shell, team, cid)
+
+
+def _machine(entry: Any) -> Rows:
+    """Where it runs, when that is not the server itself."""
+    home = getattr(entry.creature, "home", HOST_NODE)
+    return [] if home == HOST_NODE else [(say("machine"), home)]
 
 
 def _wired(team: Team, cid: str) -> Rows:

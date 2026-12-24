@@ -7,7 +7,7 @@ host answers workers, which get the logins their creatures use and nothing else.
 import asyncio
 from typing import Any
 
-from kohakuterrarium.errors import LLMNotConfiguredError, error_text
+from kohakuterrarium.errors import ConflictError, LLMNotConfiguredError, error_text
 from kohakuterrarium.laboratory._internal.app.app import AppMessage
 from kohakuterrarium.laboratory._internal.protocol import HOST_NODE_ID
 from kohakuterrarium.laboratory.adapters.studio.lending import (
@@ -36,7 +36,12 @@ from kohakuterrarium.studio.identity.grok.subscription import (
     get_status as grok_get_status,
     get_usage as grok_get_usage,
 )
-from kohakuterrarium.studio.identity.mcp.servers import load_servers
+from kohakuterrarium.studio.identity.mcp.record import MCPServerRequest
+from kohakuterrarium.studio.identity.mcp.servers import (
+    delete_server,
+    load_servers,
+    upsert_server,
+)
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
 
@@ -48,6 +53,10 @@ codex_get_usage = deferred(
     "kohakuterrarium.studio.identity.codex.oauth:get_usage_async"
 )
 codex_login_async = deferred("kohakuterrarium.studio.identity.codex.oauth:login_async")
+
+listed_mcp_servers = deferred("kohakuterrarium.studio.identity.mcp.managed:listed")
+change_mcp_server = deferred("kohakuterrarium.studio.identity.mcp.managed:change")
+try_mcp_server = deferred("kohakuterrarium.studio.identity.mcp.managed:try_server")
 
 logger = get_logger(__name__)
 
@@ -80,6 +89,8 @@ class StudioIdentityAdapter:
             return {"error": {"kind": "not_found", "message": error_text(e)}}
         except (LookupError,) as e:
             return {"error": {"kind": "not_found", "message": error_text(e)}}
+        except ConflictError as e:
+            return {"error": {"kind": "changed", "message": str(e)}}
         except ValueError as e:
             return {"error": {"kind": "invalid", "message": str(e)}}
         except Exception as e:  # pragma: no cover - defensive
@@ -111,7 +122,19 @@ class StudioIdentityAdapter:
             case "get_mcp_server":
                 return self._op_get_mcp_server(msg.body)
             case "list_mcp_servers":
-                return {"servers": load_servers()}
+                return {"servers": listed_mcp_servers()}
+            case "save_mcp_server":
+                server = MCPServerRequest(**msg.body["server"]).model_dump()
+                upsert_server(server)
+                return {"status": "saved", "name": server["name"]}
+            case "change_mcp_server":
+                given = {key: msg.body[key] for key in ("name", "changes", "based_on")}
+                saved = change_mcp_server(**given)
+                return {"status": "saved", "name": saved["name"], "server": saved}
+            case "remove_mcp_server":
+                return self._op_remove_mcp_server(msg.body)
+            case "test_mcp_server":
+                return await try_mcp_server(msg.body["name"], msg.body.get("changes"))
             case "get_codex_token":
                 self._check_lent(msg, CODEX)
                 return await self._op_get_codex_token()
@@ -241,6 +264,12 @@ class StudioIdentityAdapter:
             idempotency_key=body.get("idempotency_key") or None,
             credit_id=body.get("credit_id") or None,
         )
+
+    def _op_remove_mcp_server(self, body: dict[str, Any]) -> dict[str, Any]:
+        name = str(body.get("name") or "")
+        if not delete_server(name):
+            raise LookupError(f"MCP server not found: {name}")
+        return {"status": "removed", "name": name}
 
     def _op_get_mcp_server(self, body: dict[str, Any]) -> dict[str, Any]:
         name = body.get("name")

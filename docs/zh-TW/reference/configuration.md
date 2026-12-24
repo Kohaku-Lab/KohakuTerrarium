@@ -37,6 +37,7 @@ tags:
 | `name` | str | 資料夾的名稱 | 否 | 生物名稱。生態瓶的成員必須有名稱。 |
 | `description` | str | `""` | 否 | 顯示在生物的清單裡。 |
 | `version` | str | `"1.0"` | 否 | 資訊用。 |
+| `look` | str | 隨機 | 否 | 生物一開始的[形象](../guides/settings.md#生物的圖片)：`aquamarine`、`black-jade`、`celestite`、`coral`、`fluorite`、`iolite`、`jade`、`kohaku`、`kt`、`lapis`、`moss-agate`、`obsidian`、`onyx`、`opal`、`rubellite`、`sapphire`、`shell`、`sunstone`、`taaffeite`，或你自己做的圖的 id（`own-…`）。在工作階段裡換過的優先。 |
 | `base_config` | str | `null` | 否 | 從哪一隻生物改起（`@package/path`、`creatures/<name>`，或相對路徑）。 |
 | `controller` | dict | `{}` | 否 | LLM/控制器區塊。見 [控制器](#controller-區塊)。 |
 | `system_prompt` | str | `"You are a helpful assistant."` | 否 | 行內系統提示詞。 |
@@ -344,7 +345,7 @@ tools:
 |---|---|---|---|
 | `name` | str |（無）| 子代理識別字。 |
 | `type` | str | `"builtin"` | `builtin`、`custom`、`package`。 |
-| `module` | str |（無）| 給 `custom`/`package` 用。 |
+| `module` | str |（無）| 給 `custom`/`package` 用。 用 `package` 而不寫它時，由已安裝套件的 manifest 說明 `name` 在哪裡。 |
 | `config` | str |（無）| 模組裡具名的 config 物件 (例如 `MY_AGENT_CONFIG`)。YAML key 是 `config`；存到 dataclass 屬性 `config_name`。 |
 | `description` | str |（無）| 父代理提示詞裡用到的描述。 |
 | `tools` | list[str] | preset 的值，否則 `[]` | 子代理被允許使用的工具。對內建子代理寫 `[]` 表示沒有工具。 |
@@ -528,6 +529,7 @@ output_wiring:
 | `command` | str |（無）| stdio 執行檔。 |
 | `args` | list[str] | `[]` | stdio 參數。 |
 | `env` | dict[str,str] | `{}` | stdio 環境變數。 |
+| `cwd` | str | 工作資料夾 | stdio 伺服器執行的資料夾；相對路徑從工作資料夾算起。 |
 | `url` | str |（無）| `streamable_http`、`http` 或 `sse` transport 的 URL。 |
 | `headers` | dict[str,str] | `{}` | 送到 `url` 的 HTTP header，例如 `Authorization`。 |
 | `connect_timeout` | float | 不限 | 連線最多花幾秒。 |
@@ -721,6 +723,7 @@ KT 的每個程序有東西要記錄時，會在 `~/.kohakuterrarium/logs/` 裡�
 
 由 `kohakuterrarium.terrarium.config.load_terrarium_config` 載入。
 
+<!-- kt-docs: not run: the fields and their types -->
 ```yaml
 terrarium:
   name: str
@@ -731,6 +734,7 @@ terrarium:
     - name: str
       base_config: str   # 舊別名：`config:`
       privileged: bool   # 預設 false
+      parent: str        # 建立它的成員
       channels:
         listen: [str]
         can_send: [str]
@@ -740,6 +744,8 @@ terrarium:
   channels:
     <name>:
       description: str
+      creator: str       # 它屬於哪個成員
+      closed: bool       # 預設 false
     # 或簡寫，字串就是 description：
     # <name>: "description"
 ```
@@ -772,19 +778,23 @@ terrarium:
 | `name` | str |（無）| 生物名稱。 |
 | `base_config` (或 `config`) | str |（無）| Config 路徑 (agent config)。 |
 | `privileged` | bool | `false` | 讓這個成員成為[特權節點](../concepts/multi-agent/privileged-node.md)。沒有它，成員只能管理自己衍生的生物。 |
+| `parent` | str |（無）| 這個成員屬於誰，就像是由對方衍生的一樣：對方能管理它和它底下的生物。`root` 指的是 root。`spawn` 沒寫的部分沿用對方的上限。 |
+| `generation` | int | 從 `parent` 算出 | 在建立者這條線上的第幾代，底下能有幾隻生物由它算出：沒有 `parent`，或 `parent` 是特權生物時是 1。 |
 | `channels.listen` | list[str] | `[]` | 生物消費的頻道。 |
 | `channels.can_send` | list[str] | `[]` | 生物能發佈的頻道。特權生物能發佈到每一條頻道。 |
 | `output_log` | bool | `false` | 把生物最近說的和做的留在記憶體裡，給把 KT 當成函式庫使用的程式讀：[`creature.get_log_entries()` 與 `creature.get_log_text()`](python.md)。記錄留在生物執行的地方，恢復之後從空的開始。 |
 | `output_log_size` | int | `100` | 記錄保留幾筆，超過時最舊的先丟掉。一筆是一段文字或一個活動，例如一次工具呼叫。 |
 | `output_wiring` | list | `[]` | 框架層級把這隻生物輪次結束的輸出自動送給其他生物。條目形狀見 [輸出接線](#輸出接線)。 |
 
-配方寫了團隊裡沒有的東西時仍然會執行：`listen` 或 `can_send` 裡的頻道既沒有宣告、也不是成員的名稱，或 `output_wiring` 的目標不是任何生物的名稱。對話上方的一行字、`kt run`、`kt ui` 和 `kt doctor <recipe>` 都會說出來；看起來寫錯的鍵，以及 `root:` 底下的 `name`（root 永遠叫做 `root`）也一樣。
+配方寫了團隊裡沒有的東西時仍然會執行：`listen` 或 `can_send` 裡的頻道既沒有宣告、也不是成員的名稱，`output_wiring` 的目標不是任何生物的名稱，或 `parent`、`creator` 寫的不是成員。對話上方的一行字、`kt run`、`kt ui` 和 `kt doctor <recipe>` 都會說出來；看起來寫錯的鍵，以及 `root:` 底下的 `name`（root 永遠叫做 `root`）也一樣。
 
 頻道條目欄位：
 
 | 欄位 | 型別 | 預設 | 說明 |
 |---|---|---|---|
 | `description` | str | `""` | 會寫在頻道拓樸提示詞裡。 |
+| `creator` | str |（無）| 頻道屬於哪個成員。這個成員和它上面的生物可以修改、關閉、刪除它。沒寫時屬於特權生物。 |
+| `closed` | bool | `false` | 只有建立者、它上面的生物和特權生物能加入成員。 |
 
 所有圖頻道都是廣播：每個監聽者都收到每一次 send。
 舊的 `type:` 欄位仍會被解析，但引擎層直接忽略；新設定請省略它。
@@ -884,10 +894,12 @@ registrations:                    # 省略：這兩項；寫出：只有寫到�
 自己建立引擎時，先設定註冊項，再傳給 `Terrarium(drive_registrations=[registration])`：
 
 ```python
+from kohakuterrarium.terrarium.drive.config import default_registrations
 from kohakuterrarium.terrarium.drive.registration.options import (
     apply_registration_wake_policy,
 )
 
+registration = default_registrations()[0]
 apply_registration_wake_policy(registration, unconditional_wake=True)
 ```
 
@@ -1146,10 +1158,10 @@ presets:
 全域 MCP registry。除了自己的 `mcp_servers:` 之外，每隻生物都會得到這些 server。
 
 ```yaml
-- name: sqlite
+- name: git
   transport: stdio
-  command: mcp-server-sqlite
-  args: ["/path/to/db"]
+  command: uvx
+  args: ["mcp-server-git"]
   env: {}
 - name: web_api
   transport: streamable_http
@@ -1166,6 +1178,7 @@ presets:
 | `command` | str |（無）| stdio 執行檔。 |
 | `args` | list[str] | `[]` | stdio 參數。 |
 | `env` | dict[str,str] | `{}` | stdio 環境變數。 |
+| `cwd` | str | 工作資料夾 | stdio 伺服器執行的資料夾；相對路徑從工作資料夾算起。 |
 | `url` | str |（無）| `streamable_http`、`http` 或 `sse` transport 的 URL。 |
 | `headers` | dict[str,str] | `{}` | 送到 `url` 的 HTTP header，例如 `Authorization`。 |
 | `connect_timeout` | float | 不限 | 連線最多花幾秒。 |
@@ -1239,6 +1252,7 @@ python_dependencies:
 | `terrariums` | list | `[{name, path?, description?}]`：生態瓶 config，沒寫 `path` 時在 `terrariums/<name>/` 下。 |
 | `tools` | list | `[{name, module, class}]`：提供的工具類別。 |
 | `plugins` | list | `[{name, module, class}]`：提供的外掛。 |
+| `subagents` | list | `[{name, module, config?}]`：提供的子代理。`config` 是模組裡 `SubAgentConfig` 的名稱；沒有寫時，用名稱和 `name` 相同的，或模組裡唯一的一個。 |
 | `io` | list | `[{name, module, class}]`：提供的輸入／輸出模組，以套件名稱解析。 |
 | `triggers` | list | `[{name, module, class}]`：提供的觸發器類別。 |
 | `chat_apps` | list | `[{name, title?, module, class}]`：用來聯絡 Gems 的[聊天應用](../guides/custom-modules.md#聊天應用)。 |
@@ -1254,6 +1268,7 @@ python_dependencies:
 | `llm_presets` | list | `[{name, provider, model, ...}]`：提供的 LLM preset，欄位與 [LLM profile](#llm-profile-kohakuterrariumllm_profilesyaml) 的 preset 相同。 |
 | `python_dependencies` | list[str] | Pip requirement 字串。 |
 
+`class` 可以是類別、上面有 `@kohakuterrarium.tool` 的函式，或模組裡已經做好的物件。
 條目裡的 `class` 也可以寫成 `class_name`，`chat_apps` 除外。
 
 安裝模式：

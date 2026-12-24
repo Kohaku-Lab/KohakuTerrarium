@@ -15,6 +15,7 @@ from kohakuterrarium.builtins.command_words.turn_error import (
     said_error,
     said_subagent_error,
 )
+from kohakuterrarium.builtins.ktui.absence import absence_of
 from kohakuterrarium.builtins.ktui.asked.card import REPLACED
 from kohakuterrarium.builtins.ktui.call_ends import plain_end
 from kohakuterrarium.builtins.ktui.drawn import JOB_ENDS, Call, Recorded
@@ -39,6 +40,7 @@ from kohakuterrarium.builtins.ktui.turns import (
     RESUME_TURNS,
     Part,
     in_background,
+    is_open,
     part_of,
     shown_branches,
 )
@@ -95,6 +97,8 @@ class KtuiOutput(BaseOutputModule):
         # messages that wait for a turn in a server, by their id, and the ids of those shown
         self._held: dict[str, Any] = {}
         self._shown: set[str] = set()
+        # whether it said something in this turn
+        self._wrote = False
 
     # -- base contract --------------------------------------------------
 
@@ -109,6 +113,7 @@ class KtuiOutput(BaseOutputModule):
 
     async def write_stream(self, chunk: str) -> None:
         if chunk:
+            self._wrote = True
             self.view.render("text", chunk)
 
     async def catch_up(self, text: str) -> None:
@@ -125,7 +130,7 @@ class KtuiOutput(BaseOutputModule):
     async def on_processing_start(self) -> None:
         on_the_way = getattr(self.agent, "on_the_way", frozenset())
         self._take_held(self._held.keys() - self.view.waiting_ids - on_the_way)
-        self.view.processing = True
+        self.view.processing, self._wrote = True, False
         self.view.turn_began = time.monotonic()
         self.view.turn_starts()
         self.view.render("status_on")
@@ -138,7 +143,12 @@ class KtuiOutput(BaseOutputModule):
         self.view.render("close_open", say("no result"))
         self.view.turn_ends()
         self.shell.refresh()
-        self.shell.turn_finished(self.view)
+        self.shell.turn_finished(self.view, self._wrote)
+
+    def on_away(self) -> None:
+        """The machine of the creature left: its turn is neither shown running nor ended."""
+        self.view.processing = False
+        self.view.render("status_off")
 
     async def on_widget(self, event: OutputEvent) -> None:
         """kt.ui widgets a tool opened are drawn by ``tool_widgets``; the legacy kinds (cards,
@@ -220,9 +230,10 @@ class KtuiOutput(BaseOutputModule):
                 events,
                 branch_view=shown_branches(self.agent),
                 last_turns=RESUME_TURNS,
-                running=getattr(self.agent, "processing", False),
+                running=is_open(self.agent),
                 background=in_background(self.agent, self.view.jobs),
             )
+        self.follow_machine()
         self._count_unshown()
         self.shell.refresh()
 
@@ -236,10 +247,10 @@ class KtuiOutput(BaseOutputModule):
 
     def on_saved(self, part: Part) -> None:
         """Draws the last turns of a session that was resumed."""
-        running = getattr(self.agent, "processing", False)
         beside = in_background(self.agent, self.view.jobs)
         with self.shell.app.batch():
-            draw(self.view, part, True, running, beside)
+            draw(self.view, part, True, is_open(self.agent), beside)
+        self.follow_machine()
         self._count_unshown()
         self.shell.refresh()
 
@@ -258,7 +269,7 @@ class KtuiOutput(BaseOutputModule):
         """The history read again after the link was gone: draws what is new. True when
         all of it was drawn, since the transcript showed something else."""
         self.show_open()
-        view, running = self.view, self.agent.processing
+        view, running = self.view, is_open(self.agent)
         before = view.usage
         known = {
             "model": before.model,
@@ -297,9 +308,19 @@ class KtuiOutput(BaseOutputModule):
         self._ended_meanwhile(recorded.calls)
         for job_id in beside & view.jobs.keys():
             self._to_background(job_id)
+        self.follow_machine()
         self._questions(events)
         self.shell.refresh()
         return False
+
+    def follow_machine(self) -> None:
+        """The creature's calls stand still while its machine is away."""
+        view, away = self.view, absence_of(self.agent)
+        machine, since = (away.machine, away.since) if away else ("", 0.0)
+        for job in view.jobs.values():
+            if job.away != machine:
+                job.leaves(machine, since)
+                view.tell_wait(job)
 
     def _ended_meanwhile(self, calls: list[Call]) -> None:
         """Ends the jobs that the recorded ``calls`` have an end of, and what waited for
@@ -311,7 +332,7 @@ class KtuiOutput(BaseOutputModule):
         for job in view.jobs.values():
             if job.holder in ended:
                 job.now(waiting_for="", holder="")
-                view.render("tool_waits", job.job_id, "")
+                view.tell_wait(job)
 
     def _questions(self, events: list[dict]) -> None:
         """What was asked while the link was away is asked here, and what was answered or
@@ -327,7 +348,7 @@ class KtuiOutput(BaseOutputModule):
                 )
                 self.on_widget_close(close)
             elif event.get("type") == "widget" and data.get("interactive"):
-                asked[question] = data
+                asked[question] = {**data, "asked_at": event.get("ts")}
         for question, data in asked.items():
             kind = LEGACY_KINDS.get(str(data.get("renderer")))
             if kind is not None and not self.shell.interactions.sent(question):
@@ -335,7 +356,10 @@ class KtuiOutput(BaseOutputModule):
                     type=kind,
                     id=question,
                     interactive=True,
-                    payload=dict(data.get("spec") or {}),
+                    payload={
+                        "asked_at": data["asked_at"],
+                        **(data.get("spec") or {}),
+                    },
                 )
                 self.shell.spawn(self.emit(ask))
 
@@ -469,7 +493,7 @@ class KtuiOutput(BaseOutputModule):
                 if job is not None:
                     holder = str(md.get("waiting_for") or "")
                     job.now(waiting_for=_waited_for(md), holder=holder)
-                    view.render("tool_waits", job_id, job.waiting_for)
+                    view.tell_wait(job)
             case "background_result":
                 delivered = md.get("jobs") or [{"job_id": job_id}]
                 for entry in delivered:

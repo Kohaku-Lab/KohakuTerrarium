@@ -37,10 +37,10 @@ every creature of a running engine, rendered inline (scrollback), hybrid or full
 | `frame/ground.py` | What the terminal is asked before the UI takes it: its background, which the theme `auto` follows, and whether it draws lines two columns wide |
 | `frame/look.py` | Where the theme's layers are used; violet behind something means it has the keys |
 | `frame/widths.py` | Which widths have room for what; the only place that knows the limits |
-| `pages/graph/` | The Graph page (`graph`): who is on which channel (`team`) as a matrix (`picture`) and in words (`facts`), its changes and their undo (`edits`), how far a creature's team may grow (`growth`) |
+| `pages/graph/` | The Graph page (`graph`): who is on which channel (`team`) as a matrix (`picture`) and in words (`facts`), its changes and their undo (`edits`), what is asked before a creature is added, its machine included (`adding`), how far a creature's team may grow (`growth`) |
 | `pages/work/` | The Work page (`work`): its list (`items`), what is shown of an entry (`detail`, `output`, `goals`, `memory`) |
 | `pages/debug/` | The Debug page (`debug`): logs (and an attached local server's log), events, prompt and trace as lists of records (`records`), the one the list is on in full beside it |
-| `pages/settings/` | The Settings page (`settings`): its sections (`sections`, `facts`), their rows (`rows`), plugins and tools with their options (`modules`, `options`; local or in a server) |
+| `pages/settings/` | The Settings page (`settings`): its sections (`sections`, `facts`), their rows (`rows`), plugins and tools with their options (`modules`, `options`; local or in a server), described by `builtins/module_words/` |
 | `words/` | What ktui says in the six languages of the web page: `say(sentence)` with the English sentence as key, `many` for one or several, one table of sentences per part of the screen (`engine` holds kohakutui's own); a sentence also in `command_words` is taken from there |
 | `forms.py` | `Forms`: several fields at once (a page in full screen, one prompt at a time inline); a value that is not taken stays, with the reason under it |
 | `config_edit.py` | Providers (also what happens while one does not answer), models and MCP servers: add, edit, delete |
@@ -61,6 +61,7 @@ every creature of a running engine, rendered inline (scrollback), hybrid or full
 | `tool_bodies.py` | File edits as diffs, images in tool results |
 | `splits.py` | `Splits`: one notice for creatures that go on in a session of their own; `@name` leads there from an attached session |
 | `remote.py` | `RemoteSession`: a session in a KT server over REST and the chat socket; frames into `KtuiOutput`; reconnect |
+| `remote_adding.py` | Adding a creature to a session in a server: what its machines offer, and starting it on one of them |
 | `remote_drives.py` | Drives of a session in a server through its drive routes, shaped like the local drive service; `drive_service` picks one |
 | `remote_files.py` | The files on the server's computer: `@` completion there, and attached files brought there |
 | `remote_frames.py` | `FrameDispatch`: the chat socket's frames as output calls |
@@ -280,7 +281,7 @@ The engine launcher is `terrarium/engine/cli/ktui.py`; `kt attach` is `terrarium
 | `ctrl+x` | cancel the last queued message; one that was not sent goes back into the input |
 | `/` | commands (in an empty input) |
 | `@` | name a file (the creature is told where it is) or a creature |
-| `!` | run a shell command in the creature's folder, on its computer |
+| `!` | run a shell command in the creature's folder |
 | `ctrl+r` | search what was sent before |
 | `ctrl+g` | write the message in $EDITOR |
 | `alt+v` | attach the picture on the clipboard (a file: /attach) |

@@ -8,6 +8,7 @@ from kohakuterrarium.core.tools.switch import (
 )
 from kohakuterrarium.core.agent.tools.gate import prompt_is_stale
 from kohakuterrarium.core.agent.history.settings import keep_setting
+from kohakuterrarium.core.agent.missing_keys import saved_options
 from kohakuterrarium.modules.tool.runtime_options import validate_tool_options
 from kohakuterrarium.utils.logging import get_logger
 
@@ -215,14 +216,14 @@ class ToolOptions:
                 raw = store.state.get(self._state_key())
             except (KeyError, TypeError):
                 raw = None
-            if isinstance(raw, dict):
-                return raw
             if isinstance(raw, str):
                 try:
-                    parsed = json.loads(raw)
+                    raw = json.loads(raw)
                 except ValueError:
                     return {}
-                return parsed if isinstance(parsed, dict) else {}
+                raw = raw if isinstance(raw, dict) else {}
+            if isinstance(raw, dict):
+                return saved_options(self._agent, raw)
         session = getattr(self._agent, "session", None)
         extra = getattr(session, "extra", None) if session is not None else None
         raw = extra.get(TOOL_OPTIONS_STATE_SUFFIX) if isinstance(extra, dict) else None

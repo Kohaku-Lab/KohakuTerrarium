@@ -580,29 +580,26 @@ async def exercise_two_job_trace(tmp_path, monkeypatch, trace, *, resume=False):
             request = str(provider.last_messages)
             assert "BRANCH_A" not in request and "BRANCH_B" in request
             for index, job in enumerate(state.jobs):
-                told = request.count(f"TWO_RESULT_{index}")
-                assert told == (not job.cancelled), f"job {index} outcome: {request}"
-            stopped = sum(job.cancelled for job in state.jobs)
-            assert request.count(STOPPED_ANSWER) == stopped, request
-            restored_results = [
-                (m.metadata.get("job_id"), m.content)
-                for m in restored.controller.conversation.get_messages()
-                if m.role == "tool" and m.metadata.get("job_id") in runtime.jobs
-            ]
-            expected_results = [
-                (
-                    runtime.jobs[index],
-                    (
-                        STOPPED_ANSWER
-                        if state.jobs[index].cancelled
-                        else f"TWO_RESULT_{index}"
-                    ),
+                marker = (
+                    f"[Tool {runtime.jobs[index]} cancelled]"
+                    if job.cancelled
+                    else f"TWO_RESULT_{index}"
                 )
-                for index in range(2)
-            ]
-            assert (
-                restored_results == expected_results
-            ), "restored tool results and ownership"
+                assert (
+                    request.count(marker) == 1
+                ), f"resumed job {index} outcome: {request}"
+            messages = restored.controller.conversation.get_messages()
+            for index, job in enumerate(runtime.jobs):
+                marker = (
+                    f"[Tool {job} cancelled]"
+                    if state.jobs[index].cancelled
+                    else f"TWO_RESULT_{index}"
+                )
+                [told] = [m for m in messages if marker in str(m.content)]
+                owned = {told.metadata.get("job_id")}.union(
+                    told.metadata.get("job_ids") or ()
+                )
+                assert job in owned, "restored tool results and ownership"
         finally:
             await restored.stop()
             store.close()

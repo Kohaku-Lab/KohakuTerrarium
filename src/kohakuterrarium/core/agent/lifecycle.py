@@ -521,9 +521,9 @@ class AgentLifecycleMixin:
                 )
             ending = Ending(job_id, "interrupted", AGENT_STOPPED)
             meta = direct_jobs.get(job_id) or {}
+            self._tell_ended(ending)
             if meta.get("tool_call_id"):
                 self._answer_stopped_call(meta, ending)
-            self._tell_ended(ending)
             logger.info(
                 "Finalized in-flight job on stop",
                 job_id=job_id,

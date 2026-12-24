@@ -7,7 +7,7 @@ tags: [mcp]
 
 # mcp_read_resource
 
-Reads one resource from a connected MCP server and returns its text.
+Reads one resource from a connected MCP server and returns its text or picture.
 
 ## Arguments
 
@@ -25,4 +25,5 @@ Reads one resource from a connected MCP server and returns its text.
 
 ## Limits
 
-- Binary contents are reported by type and size only.
+- Other binary contents are saved to a file, and the result says where.
+- Text over 96 KB is cut; the whole text is saved, and the result says where.

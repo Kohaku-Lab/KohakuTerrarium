@@ -3,7 +3,9 @@
     <button type="button" class="kt-v2-card w-full min-h-11 px-4 py-3 flex items-center gap-3 text-left cursor-pointer" :aria-expanded="open" data-settings-fold @click="open = !open">
       <span class="flex-1 min-w-0">
         <span class="block kt-text-body font-medium text-warm-800 dark:text-warm-100">{{ title || t("software.advanced.title") }}</span>
-        <span class="block mt-0.5 kt-text-caption text-warm-500">{{ inside.filter(Boolean).join(" · ") }}</span>
+        <span class="mt-0.5 flex flex-wrap gap-x-4 kt-text-caption text-warm-500"
+          ><span v-for="name in inside.filter(Boolean)" :key="name">{{ name }}</span></span
+        >
       </span>
       <span class="shrink-0 text-warm-500" :class="open ? 'i-carbon-chevron-up' : 'i-carbon-chevron-down'" aria-hidden="true" />
     </button>

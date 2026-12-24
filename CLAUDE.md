@@ -1,887 +1,242 @@
 # KohakuTerrarium
 
-A universal agent framework for building any type of fully self-driven agent system.
+A Python framework for building any kind of agent system: SWE agents, conversational bots, monitoring systems, and teams of them. The name reflects how it lets you build self-contained agent ecosystems.
 
-## Project Overview
-
-KohakuTerrarium is a Python framework that enables building any kind of agent system - from SWE agents like Claude Code to conversational bots like Neuro-sama to autonomous monitoring systems. The name "Terrarium" reflects how the framework allows you to build different self-contained agent ecosystems.
+This file holds the rules and the ideas one must know before changing code. What a folder contains is in its own `README.md`; the map is [`src/kohakuterrarium/README.md`](src/kohakuterrarium/README.md), how things run is `docs/en/dev/internals.md`.
 
 ## Code Conventions
 
 ### File Organization
-- Source code: `src/kohakuterrarium/`
-- Frontend (Vue 3): `src/kohakuterrarium-frontend/`
-- Creature templates: `creatures/`
-- Terrarium templates: `terrariums/`
-- Examples: `examples/` (agent-apps, terrariums, plugins, code)
-- Documentation: `docs/` (en, zh-CN, zh-TW)
+- Source code: `src/kohakuterrarium/`; frontend (Vue 3): `src/kohakuterrarium-frontend/`
+- Agents, terrariums, plugins and Python code to copy from: `examples/`
+- Documentation: `docs/` in three languages (en, zh-CN, zh-TW)
 - File size is capped by AST statements (imports and docstrings excluded): over 500 warns, keep it only for one large coherent unit; over 1000 fails (`tests/unit/test_file_sizes.py`)
-- Highly modularized - one responsibility per module; a family of files sharing a prefix is a sub-package with the prefix dropped, and a class too large for one file is a pseudo-class package (mixins per concern, each owning its state via `_init_<part>_state()`, assembled in one module; see `session/store/README.md` and `core/agent/README.md`)
+- One responsibility per module; a family of files sharing a prefix is a sub-package with the prefix dropped, and a class too large for one file is a pseudo-class package (mixins per concern, each owning its state via `_init_<part>_state()`, assembled in one module; see `session/store/README.md` and `core/agent/README.md`)
+- A package that changes its layout changes its `README.md` in the same commit
 
 ### Coding style rules
 
-Comment + code + docstring are all for **WHAT**. *How* and *why* live in docs
-(`plans/`, `docs/`) — not in the source.
+Comment + code + docstring are all for **WHAT**. *How* and *why* live in `docs/`, not in the source.
 
 1. NO memo/noting/editorial comments (existing code may still violate this; new code must not)
 2. A comment says what the code itself cannot say clearly
 3. A docstring says what the class or function is *for*, so a reader can place it
-4. Soft limits: inline comment blocks ≤ 2 lines, docstrings ≤ 14 lines.
-   Not hard rules — exceeding one needs a reason, and "this is rationale"
-   is not one (move it to a doc).
-
-A local `PostToolUse` hook flags violations after each Python edit:
-`.claude/hooks/comment_density.py`, wired in `.claude/settings.json`. Both live
-under the gitignored `.claude/`, so the hook is **per-developer, not team-wide** —
-a fresh clone will not have it. To adopt it, copy those two files, or run
-`python .claude/hooks/comment_density.py` over a file with
-`{"tool_input":{"file_path":"<abs path>"}}` on stdin. It only ever advises;
-it exits 0 and blocks nothing.
+4. Soft limits: inline comment blocks ≤ 2 lines, docstrings ≤ 14 lines. Exceeding one needs a reason, and "this is rationale" is not one (move it to a doc)
 
 ### Import Rules
-1. No imports inside functions (except optional dep and lazy import to avoid long init time)
-2. Import grouping order:
-   - Built-in modules
-   - Third-party packages
-   - KohakuTerrarium modules
-3. Import ordering within groups:
-   - `import` statements before `from` imports
-   - Shorter paths before longer paths (by dot count)
-   - Alphabetical order (a-z)
+1. No imports inside functions (except optional dependencies). What only one path of a module needs and is slow to load is named at the top with `deferred("package.module:name")` (`utils/deferred.py`)
+2. Groups in this order: built-in modules, third-party packages, KohakuTerrarium modules
+3. Within a group: `import` before `from`, shorter paths before longer ones (by dot count), then a-z
+4. Imports go one way, from the upper packages to the lower ones, without cycles (`docs/en/dev/dependency-graph.md`)
 
 ### Python Style
-- Target: Python 3.10+ (CI runs 3.12 through 3.14)
-- Use modern type hints: `list`, `tuple`, `dict`, `X | None` (NOT `List`, `Tuple`, `Dict`, `Optional`, `Union`)
+- Python 3.10+ (CI runs 3.12 through 3.14); modern type hints: `list`, `tuple`, `dict`, `X | None` (NOT `List`, `Tuple`, `Dict`, `Optional`, `Union`)
 - Prefer `match-case` over deeply nested `if-elif-else`
-- Full asyncio throughout (mark sync modules as "require blocking" or "can be to_thread")
-- Practical dependencies allowed (pydantic, httpx, rich, etc.)
+- Full asyncio throughout; mark sync modules as "require blocking" or "can be to_thread"
+- Practical dependencies are allowed (pydantic, httpx, rich, etc.)
+- Errors a caller may handle derive from `kohakuterrarium.errors.KTError`
 
 ### Frontend Style
 - Vue 3 + Vite, JavaScript only (no TypeScript)
+- A file belongs to the feature whose subject it is about (`src/kohakuterrarium-frontend/README.md`)
 - Text sizes only by role: `kt-text-body`, `-caption`, `-micro`, ... (`docs/en/dev/frontend.md`, "Sizes of text")
 - Run `npm run format:check` and `npm run build` before committing
 
 ### Development Setup
-- Use `uv pip install -e ".[dev]"` for editable install
-- **Never use `sys.path.insert` hacks** in examples or tests - always rely on proper package install
-- Examples and tests should import from `kohakuterrarium.*` directly
+- `uv pip install -e ".[dev]"` for an editable install
+- **Never use `sys.path.insert` hacks** in examples or tests; they import from `kohakuterrarium.*`
 
 ### Logging (No print!)
-- **Avoid naive `print()` in library code** - use structured logging
-- Use custom logger based on `logging` module (NOT loguru)
-- Format: `[HH:MM:SS] [module.name] [LEVEL] message`
-- Color coding: DEBUG=gray, INFO=green, WARNING=yellow, ERROR=red
+- No `print()` in library code: `get_logger(__name__)` from `utils/logging.py` (built on `logging`, NOT loguru), format `[HH:MM:SS] [module.name] [LEVEL] message`
 - **Avoid reserved LogRecord attributes** in extra kwargs: `name`, `msg`, `args`, `levelname`, `levelno`, `pathname`, `filename`, `module`, `lineno`, `funcName`, `created`, `msecs`, `relativeCreated`, `thread`, `threadName`, `process`, `processName`, `message`
-- Exception: Test suites (`tests/`) can use simpler output
+- Test suites can use simpler output
 
 ### Post-impl tasks
-1. Verify all your impl follow the rules (ESPECIALLY in-function import!)
+1. Verify that all of it follows the rules (ESPECIALLY in-function imports)
 2. `black src/ tests/` and `ruff check src/ tests/`
-3. Ensure new stuff has corresponding tests in the right tier (see "Test
-   suite" below): the journey that uses it is extended first; a unit test
-   only for cases a journey cannot reach
-4. Logically separated git commits and push (user may explicitly say "draft"; if so, don't push)
+3. New behaviour has a test in the right tier (see "Test suite"): the journey that uses it is extended first
+4. Logically separated git commits and push (the user may say "draft"; then don't push)
 
 ### Audit loop (multi-step impl work: REQUIRED)
 
-For any task larger than a one-file change, do NOT stop at "tests
-pass." Run this loop until it converges:
+For any task larger than a one-file change, "tests pass" is not the end. The order is: write all of it, read all of it, then test once.
 
-1. **Implement** the slice.
-2. **Extend the journey** that uses what you changed. Add a unit test
-   only for cases the journey cannot reach, and name the fault each one
-   catches.
-3. **Run the affected tests** once the slice is finished: the journeys
-   and unit tests of what changed, frontend vitest included. The whole
-   suite is for a merge or a push. Lint too (`black`, `ruff`,
-   `prettier`).
-4. **Audit** the diff with a critical eye, in three categories:
-   - **Clear bugs:** typos, wrong field names, off-by-ones,
-     `await` missing on async calls, dead branches.
-   - **Integrity bugs:** invariants you broke: state that's
-     supposed to be in sync now drifts, two writers race a single
-     dict, a cache outlives the thing it caches.
-   - **Behavior bugs:** the code does what's typed but the wrong
-     thing for the spec: wrong default, silently-swallowed
-     error, condition gates the wrong branch.
-5. **If you find any bug the tests didn't catch:** first augment
-   the test so it *would* have caught it, confirm the augmented
-   test fails on the unfixed code, then fix the bug. Tests that
-   miss real bugs are evidence the test suite is the bug; patching
-   tests first prevents the same blind spot next time.
-6. **Loop** to step 3. Stop only when the audit finds nothing AND
-   every test is green.
+1. **Implement** the whole change, not a slice at a time.
+2. **Extend the journey** that uses what you changed. Add a unit test only for cases the journey cannot reach, and name the fault each one catches.
+3. **Audit** the whole diff with a critical eye:
+   - **Clear bugs:** typos, wrong field names, off-by-ones, a missing `await`, dead branches.
+   - **Integrity bugs:** state that should be in sync drifts, two writers race one dict, a cache outlives what it caches.
+   - **Behavior bugs:** the code does what is typed but the wrong thing for the spec: wrong default, swallowed error, a condition that gates the wrong branch.
+4. **Run the affected tests once**, frontend vitest included, and lint (`black`, `ruff`, `prettier`). Repair all failures together, then rerun only those that failed. The whole suite is for a merge or a push.
+5. **A bug the tests didn't catch** gets a test that would have, before or with its repair.
 
-This loop is the difference between "I wrote code and tests passed"
-and "I delivered working code." Treat the loop as part of the
-definition-of-done, not optional polish.
+Done means: the audit finds nothing more AND the affected tests are green. Do not run tests after every small edit.
 
 ### Test suite (three tiers)
 
 `tests/README.md` is the full spec; the summary:
 
-- **`tests/e2e/`: a user's whole session, from the outside** (HTTP, WebSocket,
-  the `kt` command, a real page). Runs in CI on Linux. A new feature a user can
-  see is added to a journey here or in integration first.
-- **`tests/integration/`: one workflow of one folder**, driven the way its real
-  consumer drives it, from start to end in one function.
-- **`tests/unit/`: only where a journey cannot reach well**: logic with many
-  cases, data that could be lost, security, wire formats, races. There is no
-  coverage target and no rule of one test file per source file.
+- **`tests/e2e/`: a user's whole session, from the outside** (HTTP, WebSocket, the `kt` command, a real page). A new feature a user can see is added to a journey here or in integration first.
+- **`tests/integration/`: one workflow of one folder**, driven the way its real consumer drives it, from start to end in one function.
+- **`tests/unit/`: only where a journey cannot reach well**: logic with many cases, data that could be lost, security, wire formats, races. There is no coverage target and no rule of one test file per source file.
 
-Before writing a test, name the fault in KT it would catch. If you cannot, do
-not write it. Cases that differ in one value are one parametrized table. Test a
-behaviour once, at the layer where it can break.
+Before writing a test, name the fault in KT it would catch. If you cannot, do not write it. Cases that differ in one value are one parametrized table. Test a behaviour once, at the layer where it can break. A further step of the same story goes into its journey; a different story is a test of its own.
 
-Not allowed in a new test: asserting private names (`obj._x`), asserting that a
-stand-in was called, shape checks alone, the words of a text, real waiting time.
-A refactor that forces a test to change shows that the test checked the code and
-not the behaviour: rewrite it against the behaviour, or delete it.
+Not allowed in a new test: asserting private names (`obj._x`), asserting that a stand-in was called, shape checks alone, the words of a text, real waiting time. A refactor that forces a test to change shows that the test checked the code and not the behaviour: rewrite it against the behaviour, or delete it.
 
-Tier discipline: **behavior asserts, not shape asserts** (every mutation
-test observes the side effect); **real collaborators, not mocks** (the
-only seam is the LLM: `kohakuterrarium.testing.llm.ScriptedLLM`, wired by
-`kohakuterrarium.testing.llm_seam`. `tests/conftest.py` applies it to every
-test: all provider factories in `LLM_FACTORY_TARGETS` return `ScriptedLLM`,
-constructing a real provider raises, non-loopback network is blocked, and
-HOME / CODEX_HOME / KT_CONFIG_DIR are tmp. Inject `llm=` where you can;
-tests that build provider classes against fake transports opt out with
-`@pytest.mark.real_llm_provider` or a scoped `with real_llm_providers():`);
-**a further step of the same story goes into its journey**, a different
-story is a test of its own.
+**Real collaborators, not mocks.** The only seam is the LLM: `kohakuterrarium.testing.llm.ScriptedLLM`. `tests/conftest.py` puts it in place of every provider factory, makes building a real provider raise, blocks the network beyond this computer, and gives every test its own HOME and `KT_CONFIG_DIR`. Inject `llm=` where you can; tests of provider classes opt out with `@pytest.mark.real_llm_provider`.
 
-Unit + integration run in CI on the OS × Python matrix described under
-"CI Matrix", e2e in two Linux jobs. Locally, run the e2e files of what you
-changed; before shipping a change of the multi-node / Studio / serving stack,
-the whole tier.
+CI (`.github/workflows/ci.yml`) must be green before a PR is reviewed; its jobs and the local pre-flight commands are in [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 ## Core Architecture Concepts (CRITICAL)
 
-### The four-layer hierarchy
+### The layers
 
 ```
-User <-> Studio (management framework)
-              |
-              v  catalog / identity / sessions / persistence / editors / attach
-         +-----------+
-         | Terrarium |  <-- runtime engine: graph topology, channels,
-         +-----------+      hot-plug, output wiring, session bookkeeping.
-              |             No LLM, no reasoning loop. Owns structure.
-              v
-         | creature | creature | ... |  <-- the agent framework runs here
+User <-> web page, desktop app, terminal (kt, ktui), editor
               |
               v
-         | controller + LLM + tools + triggers + sub-agents + plugins + I/O |
+         Studio       management: catalog, identity, sessions, persistence, editors, attach
+              |
+              v
+         Terrarium    runtime engine: graph topology, channels, hot-plug, output wiring,
+              |        session bookkeeping. No LLM, no reasoning loop. Owns structure.
+              v
+         creature | creature | ...    the agent framework runs here:
+                                      controller + LLM + tools + triggers + sub-agents + plugins + I/O
 ```
 
-**Studio** (`src/kohakuterrarium/studio/`): the management framework above the
-engine. Six namespaces: `catalog`, `identity`, `sessions`, `persistence`,
-`editors`, `attach`. The web dashboard, desktop app, and `kt` CLI are all
-adapters over Studio. Studio is *not* a UI; it's the shared Python surface UIs
-delegate to.
+- **Studio** (`studio/`) is the shared Python surface that the page, the app and the command are adapters over. It is not a UI. Policy about sessions, settings and packages goes here, never into a route or a command. Code that touches an engine or a live agent lives in `studio/node/` and is asked through the `TerrariumService`, so that it also works for a creature on another machine.
+- **Terrarium** (`terrarium/engine/engine.py`) hosts every creature of its process: which creatures share a connected component, which channels exist, where each turn-end output goes, which session store backs which graph.
+- **Creature**: (1) a config, a folder with `config.yaml` + `system.md`; (2) at runtime a `Creature` handle (`terrarium/creature/host.py`) around a live `Agent`, with `graph_id`, `is_privileged`, its channels and its parent.
 
-**Terrarium** (`src/kohakuterrarium/terrarium/engine/engine.py`): the runtime engine
-that hosts every running creature in the process. It runs no LLM and has no
-reasoning loop; those live in the creatures it hosts. What it owns is
-*structure*: which creatures share a connected component, which channels
-exist between them, where each turn-end output is delivered, which session
-store backs which graph, and the bookkeeping that follows when the topology
-changes (auto-merge / auto-split, session lineage). One engine per process;
-multiple disconnected graphs may coexist inside it.
+**Two composition levels, never mixed:**
+- VERTICAL, inside a creature: controller → sub-agents (private; their result goes to the controller, never to the user)
+- HORIZONTAL, in a graph: creature ↔ creature through channels and output wiring (peers, opaque to each other)
 
-**Creature**: dual concept. (1) Config: a folder with `agent.yaml` +
-`system.md` defining an agent. (2) Runtime: a `Creature` handle
-(`terrarium/creature/host.py`) wrapping a live `Agent` with engine-side
-metadata (`graph_id`, `is_privileged`, `listen_channels`, `send_channels`,
-`parent_creature_id`). Same agent config can run privileged in one terrarium
-and unprivileged in another. Sub-agents inside a creature are VERTICAL
-hierarchy (internal delegation, invisible to outside).
+A graph is not a tree. Creatures may be equals; never route by who gave the work. What needs the user's answer or decision (a question, a choice, finished work) goes to the user through the one tool `ask`.
 
-**Privileged node**: a creature that may change its whole graph with the
-[group tools](#privileged-tools-and-the-group_-surface), except other privileged
-nodes; an ordinary creature changes only the team below it. A creature the user
-adds (web, CLI, API, `add_creature` without a parent) is privileged; one spawned
-by a creature is NOT and gets a limited budget; a recipe states it with `root:`
-or `privileged: true`, and its other members are ordinary. There is no "root"
-beyond that: `root:` only makes a privileged node with the user-facing wiring.
+### Graphs and sessions
 
-**Two composition levels (never mix them):**
-- VERTICAL (inside creature): controller → sub-agents (private, hierarchical)
-- HORIZONTAL (terrarium graph): creature ↔ creature via channels (peer, opaque)
+Topology changes at runtime, and each graph has one session store:
+- Adding a creature puts it into a graph (default: one of its own); removing one may split the graph.
+- Connecting across graphs merges them, their environments and their session stores; disconnecting may split them, and each side gets a copy of the store. Lineage is kept (`parent_session_ids`, `merged_at`, `split_at`).
+- Resume brings back the creatures, configs, channels and wiring the session was saved with (the live graph manifest in its metadata), not the recipe file as it is now.
+- Mutations go through the pure functions of `terrarium/graph/topology.py` → environment → session coordination → an `EngineEvent`.
+- Channels are broadcast: every listener receives every send. `type:` of an older channel declaration is ignored.
 
-### Dynamic graph + session interaction
+### Privileged nodes and the `group_*` tools
 
-Topology can change at runtime. The engine keeps it consistent:
-- Add a creature → joins a specific graph (default: fresh singleton).
-- Remove a creature → may auto-split the graph if it was a bridge.
-- Connect across graphs → auto-merge graphs, union environments, merge
-  session stores into one (with `parent_session_ids` recording lineage).
-- Disconnect / remove channel → may auto-split, allocate fresh environments
-  per side, duplicate session store into each side.
-- Each graph has one session store. Resume brings back the creatures, configs,
-  channels and wiring the session was saved with (the live graph manifest in its
-  metadata), not the recipe file as it is now; lineage metadata
-  (`parent_session_ids`, `merged_at`, `split_at`) survives too.
+A creature the user adds is privileged; one spawned by a creature is not; a recipe says it with `root:` or `privileged: true`. There is no other "root". Every creature has `send_channel`, `group_send`, `group_status`, `group_add_node`, `group_remove_node`, `group_control_node`, `group_channel` and `group_wire`. The flag decides on what they act, not which exist:
 
-### Privileged tools and the `group_*` surface
+- An ordinary creature acts on its own team: itself, those it spawned and those they spawned (`terrarium/graph/ownership.py`).
+- A privileged one acts on the whole graph, but does not remove, stop, pause or kill another privileged one; only the user does.
+- Every rule is a function in `terrarium/tools/permission.py`; a tool never decides by itself.
+- A team may grow to `spawn.first` (default 16) living creatures below one of the first generation, each further generation `spawn.ratio` (default 0.5) times as many (`terrarium/spawn/budget.py`). A privileged creature has no limit.
+- `group_add_node` with `machine` starts the child on a connected worker, never on the host for a creature of a worker.
+- A removed creature's children and channels go to its creator.
 
-Every creature has `send_channel`, `group_send`, `group_status`,
-`group_add_node`, `group_remove_node`, `group_control_node` (start, stop, pause,
-resume, kill), `group_channel` and `group_wire`. The flag decides on what they act,
-not which exist:
+### Machines
 
-- An ordinary creature acts on its own team: itself, the creatures it spawned
-  and the ones they spawned (`terrarium/graph/ownership.py`).
-- A privileged one acts on the whole graph, but does not remove, stop, pause or
-  kill another privileged one; only the user does.
-- Every rule is a function in `terrarium/tools/permission.py`; a tool never
-  decides by itself.
-- How far a team may grow (`terrarium/spawn/budget.py`): a creature of the first
-  generation may have `spawn.first` (default 16) living creatures below it, each
-  further generation `spawn.ratio` (default 0.5) times as many: 16, 8, 4, 2, 1, 0;
-  at 0 there is no `group_add_node`. A privileged creature has no limit;
-  `spawn.limit` sets the number of one creature.
-- `group_add_node` with `machine` starts the child on a connected worker, never on the
-  host for a creature of a worker (`terrarium/tools/spawn_elsewhere.py`). The host checks
-  the rules and counts the creatures of all machines (`terrarium/multi_node/group/spawns.py`).
-- A channel has a creator and may be closed. A removed creature's children and
-  channels go to its creator.
+A host and its workers form a laboratory (`laboratory/`). A graph may have creatures on several of them. The host keeps a copy of every session; when a worker is away its creatures are shown as away and come back with it. A new operation on a creature must work across that line: write it as an operation of `studio/node/`, never against an engine found locally.
 
-Mutations go through topology pure functions (`terrarium/graph/topology.py`) →
-environment updates → session coordination → emit `EngineEvent`. Creator,
-generation, spawn limits, channel owner, closed and `max_creatures` live in the live graph
-manifest and survive resume, merge and split.
+### When a model service does not answer
 
-### Channels are broadcast-only at the graph layer
+A creature waits and asks again by itself (`core/outage.py`), and so do its sub-agents; the user sees the wait and can end it. Code around a turn must not treat such a wait as a hang or a failure.
 
-All terrarium graph channels are broadcast: every listener receives every
-send. The `type:` field in older `terrarium.yaml` channel declarations is
-ignored at the engine layer; new configs should omit it. The
-`SubAgentChannel` queue primitive in `core/channel.py` still exists but is
-internal to creature ↔ sub-agent plumbing, not user-facing.
+### Plugins before framework features
 
-### Built-in plugins (cross-cutting concerns are NOT framework features)
+`sandbox` (files, network, subprocess), `budget`, `permgate` (asking before a call) and `compact.auto` are ordinary plugins on `pre_tool_execute` + `runtime_services` hooks; the tool executor knows nothing of them. Policies that cut across tools belong there. When you design something new, ask first whether it could be a plugin; usually it should.
 
-Four cross-cutting concerns ship as ordinary plugins, not framework code:
-- `sandbox`: capability gating (filesystem / network / subprocess)
-- `budget`: turn / tool-call / walltime accounting
-- `permgate`: interactive user approval for tool calls
-- `compact.auto`: trigger context compaction on high token use
+Hooks (`modules/plugin/`): pre-hooks may change the input or block (`PluginBlockError` becomes the tool result), post-hooks may change the output; they run one after the other by priority, and `None` keeps the value. Callbacks only notify.
 
-The framework's tool executor knows nothing about any of these. They use
-`pre_tool_execute` + `runtime_services` hooks like any other plugin. This
-is the canonical example of where the framework / plugin boundary lives:
-security, resource limits, and user gating are all *cross-cutting policies*,
-not framework features. When designing new functionality, ask first whether
-it could be a plugin instead; usually it should.
+### Python API
 
-### Python API surface (post-2.0 redesign)
+- `await Agent.build(config, llm=, tools=, …)` takes a path, an `@pkg/...` ref or an `AgentConfig`; `await agent.run(msg)` returns a `TurnResult`, `agent.run_stream(msg)` yields `TextChunk` / `Activity` / `TurnEnded`; `run_forever()` is the autonomous loop.
+- `Terrarium(session_dir=...)` keeps one session per graph by itself; `add_creature(session=...)` chooses otherwise.
+- `@kohakuterrarium.tool` turns a function into a tool; `kohakuterrarium.packages.ensure()` installs; `kohakuterrarium.validate` checks before a run.
+- `compose/` (`>>`, `&`, `|`, `*`) is for user code; nothing inside the framework imports it.
 
-The programmatic entry points (see `examples/code/`):
-- `await Agent.build(config, llm=, tools=, strict=True, …)`: canonical
-  constructor; accepts a path, `@pkg/...` ref, or `AgentConfig`.
-- Typed turns: `await agent.run(msg)` returns a `TurnResult`;
-  `agent.run_stream(msg)` yields typed events (`TextChunk` / `Activity` /
-  `TurnEnded`). The autonomous input-driven main loop is `run_forever()`;
-  `run()` is no longer the loop.
-- Strict-by-default typed errors: everything derives from
-  `kohakuterrarium.errors.KTError` (subclasses also inherit the builtin
-  exception the failure historically raised).
-- Engine-owned sessions: `Terrarium(session_dir=...)` turns on autosession
-  (one store per graph); `add_creature(session=...)` takes a path / `True` /
-  `False` / `SessionStore`, so there is no manual store + attach ceremony.
-- `@kohakuterrarium.tool` (`kt.tool`) wraps a plain function into a tool;
-  pass instances via `tools=` to `Agent.build` / `add_creature`.
-- `kohakuterrarium.packages` is a lazy public façade: `packages.ensure()`
-  is the idempotent install, plus resolve / list / manifest helpers.
-- Pre-flight validation: `kohakuterrarium.validate` (`config` / `llm` /
-  `creature` / `ping`) raises typed errors loudly; `kt doctor` is the CLI
-  wrapper over the same functions.
+## Runtime rules
 
-## Architecture Overview
+### Events and turns
 
-### Key Design Principle: Controller as Orchestrator
+Everything reaches a creature as a `TriggerEvent` (`core/events.py`): user input, timers, channel messages, results of tools and sub-agents. It is queued at once and enters the conversation at the next boundary, never in the middle of running text. One turn runs at a time.
 
-**The controller's role is to dispatch tasks, not to do heavy work itself.**
+The controller orchestrates: its outputs are short, long work goes to sub-agents.
 
-- Controller outputs should be SHORT: tool calls, sub-agent dispatches, status updates
-- Long work goes to sub-agents; their results come back to the controller, which gives the user the answer
-- This keeps controller lightweight, fast, and focused on decision-making
+### Tool execution (MUST FOLLOW)
 
-### Five Major Systems
-1. **Input** - Explicit input that triggers the agent (user request, ASR, group chat message)
-2. **Trigger** - Automatic system that triggers agent (timers, events, conditions, composites)
-3. **Controller** - Main LLM that **orchestrates** - dispatches tasks, makes decisions
-4. **Tool Calling** - Background execution of tools/sub-agents (non-blocking)
-5. **Output** - Final output routing (stdout, file, TTS stream, API)
+1. A tool starts the moment its call is complete in the stream (`asyncio.create_task`), while the model goes on writing. NEVER queue tools until the model finishes, NEVER block the stream for one.
+2. Calls of one answer run in parallel. Only direct calls of tools with `is_concurrency_safe = False` (`bash`, `edit`, `write`, ...) keep the order they have in the answer (`core/jobs/call_order.py`); safe ones do not wait for them.
+3. The turn waits for direct calls and gives all results back as one event. A tool that names no `execution_mode` is direct. One with `supports_background` goes to the background when the model asks for it (`run_in_background`) and tells its result later; `moves_to_background` first shows how it started.
 
-### Unified Event Model
+### A sent prompt stays
 
-Everything flows through `TriggerEvent` (defined in `core/events.py`):
-- Input completion → TriggerEvent
-- Timer/condition triggers → TriggerEvent
-- Tool completion → TriggerEvent
-- Sub-agent output → TriggerEvent
+Once a request has gone out, its system prompt, pins and tool list stay byte for byte, because a change throws away the provider's cache of the whole conversation. What changed since is told as one slip beside the newest message; the prompt is built anew after a compaction or a clear, for another model and for `update_system_prompt(replace=True)`. So NEVER write to the system message: change a section (`set_system_prompt_section`, a plugin or tool contribution) and call `refresh_system_prompt()`. A `pre_llm_call` hook adds at the end.
 
-Stackable events can be batched when occurring simultaneously.
+### Memory
 
-### Key Concepts
-- **Sub-agents**: Nested agents with own controller + tools
-  - Their result goes to the parent controller, never directly to the user
-- **Skills**: Procedural knowledge ("how to do something")
-- **Tools**: Executable functions with documentation ("how to call, what happens")
-- **First-citizen memory**: Folder with txt/md files, read-write (some can be protected)
-- **Plugins**: Hook-based extension layer (pre/post around tool calls, LLM calls, sub-agent runs, etc.)
+Every creature has the tool `memory`: named notes that come back word for word after compaction (`core/memory/`). `search_history` searches the record of the session, which is something else.
 
-### Tool Execution Modes
-1. **Direct/Blocking**: Complete all jobs, return results
-2. **Background**: Periodic status updates, context refresh
-3. **Stateful**: Multi-turn interaction (like Python generators with yield)
+### Sessions
 
-## Configuration Format
+A session is one `.kohakutr` file (SQLite through KohakuVault): an append-only event log, the conversation, sub-agents, channels, state of plugins. The format is version 4 (`session/store/lifecycle/version.py`). A file of an older format is converted into a new one beside it and stays untouched. The order in which rows are written is a promise (`session/README.md`, "The life of a row").
 
-- **JSON/YAML/TOML**: Overall setup (controller, input, trigger, tools, output modules)
-- **Markdown**: System prompts with Jinja-like templating
-- **Call syntax**: Configurable format (short, easy to parse, state-machine friendly)
+### Browser and screens
 
-## Project Structure
+`browser/` and `computer/` know nothing of agents, tools or `core/`; the plugins `browser` and `computer` connect them. The logins of an account live in one kept browser that its sessions share, each seeing only its own tabs (`browser/README.md`, "The kept browser"). A new kind of screen implements the source protocol of `screen/`.
 
-```
-src/kohakuterrarium/
-├── core/                     # Runtime engine
-│   ├── agent/                # Agent pseudo-class package (see agent/README.md):
-│   │                         #   assembly.py builds Agent from mixins; __init__ is a lazy
-│   │                         #   facade. construct, extensions, startup, session, lifecycle,
-│   │                         #   model, workspace, mcp + turn/ (run, drive, interrupt,
-│   │                         #   event_loop, handlers, mid_turn, input, pre_dispatch,
-│   │                         #   budget_recovery), prompt/ (mixin, change, tools), tools/ (dispatch, gate, ...),
-│   │                         #   history/ (messages, message_history, selection, compact)
-│   ├── turn.py               # TurnResult / TextChunk / Activity / TurnEnded: typed turn events
-│   ├── controller/           # Controller: LLM conversation loop + event queue
-│   │                         #   (controller, context, messages, metrics, plugins, recovery)
-│   ├── conversation/         # Context management (multimodal aware): conversation, elide,
-│   │                         #   sanitize, snapshot, branch, continuation, pinned, ...
-│   ├── compact/              # Non-blocking context compaction (manager = when, round = one from
-│   │                         #   start to end, window, splice, writing, branch; see README.md)
-│   ├── config/               # load (parsing), types (AgentConfig, ...), merge, serde, resolve
-│   ├── jobs/                 # Background job runner: executor, job, label,
-│   │                         #   backgroundify (mid-flight direct→background promotion)
-│   ├── tools/                # Tool-call plumbing: dispatch, output (normalization),
-│   │                         #   gate, native_validation, provider_tools, execution_context
-│   ├── constants.py          # Shared constants
-│   ├── channel.py            # Channel primitives (SubAgentChannel, AgentChannel)
-│   ├── events.py             # TriggerEvent + related event types
-│   ├── budget.py             # Shared budget primitives for agent / sub-agent loops
-│   ├── metrics_hook.py       # Process-wide metrics observation hook
-│   ├── loader.py             # Custom module loading from paths
-│   ├── output_wiring.py      # Turn-end output wiring hook (routes to creature sinks)
-│   ├── registry.py           # Per-agent module registration
-│   ├── scratchpad.py         # Agent scratchpad state
-│   ├── session.py            # Session reference (keyed shared state)
-│   ├── environment.py        # Environment isolation for multi-agent
-│   ├── termination.py        # Termination conditions
-│   └── trigger_manager.py    # Runtime trigger management
-│
-├── bootstrap/                # Agent initialization factories
-│   ├── agent_init.py         # Component initialization (AgentInitMixin)
-│   ├── llm.py                # LLM provider creation
-│   ├── tools.py              # Tool loading and registration
-│   ├── triggers.py           # Trigger module creation
-│   ├── subagents.py          # Sub-agent config loading
-│   ├── io.py                 # Input/output module creation
-│   └── plugins.py            # Plugin manager initialization
-│
-├── cli/                      # `kt` entry-point subcommands
-│   ├── __init__.py           # main(): argparse + dispatch (+ _aliases, _config_layers,
-│   │                         #   _aio_entrypoint)
-│   ├── run.py                # kt run               : creature / recipe execution via the engine
-│   ├── resume.py             # kt resume            : session resumption
-│   ├── serve.py              # kt serve             : web API + frontend
-│   ├── doctor.py             # kt doctor            : pre-flight env + config validation
-│   ├── auth.py               # kt login             : provider authentication
-│   ├── config/               # kt config            : settings (LLM profiles, MCP registry,
-│   │                         #   defaults, …) (config, prompts)
-│   ├── identity/             # settings backends (llm / keys / mcp / codex / settings / backend)
-│   ├── extension/            # kt extension         : plugin/extension management
-│   ├── memory.py             # kt embedding / search: session memory
-│   ├── model.py              # kt model             : profile management
-│   ├── packages.py           # kt list/info/install/uninstall/edit
-│   ├── marketplace.py        # kt marketplace list/add/remove/refresh/search/info
-│   ├── admin/                # admin-token / user administration (admin, qr)
-│   ├── service.py            # multi-node service runner (+ lab_client.py)
-│   ├── self_update.py        # launcher-managed self-update
-│   └── version.py            # kt version
-│
-├── modules/                  # Plugin API for devs (extension protocols)
-│   ├── input/                # Produces TriggerEvent(type="user_input")
-│   ├── trigger/              # Produces TriggerEvent(type=...)
-│   ├── tool/                 # On complete → TriggerEvent(type="tool_complete");
-│   │                         #   function.py = @kohakuterrarium.tool function adapter
-│   │                         #   doc_mode.py = brief / standard / full tier resolution
-│   ├── output/               # State-machine router + output modules
-│   │                         #   router/ (router, state, parsing, multi, interactive, widgets),
-│   │                         #   widgets/ (service, legacy)
-│   ├── subagent/             # Sub-agent lifecycle management
-│   │   ├── base.py           # SubAgent class (conversation loop)
-│   │   ├── result.py         # SubAgentResult, SubAgentJob, framework hints
-│   │   ├── manager.py        # SubAgentManager (spawn, cancel, cleanup)
-│   │   ├── live.py           # LiveChildrenMixin: read / message running sub-agents
-│   │   └── config.py         # SubAgentConfig dataclass
-│   ├── user_command/         # User slash command protocol
-│   └── plugin/               # Plugin protocol: pre/post hooks + callbacks
-│       ├── base.py           # BasePlugin, PluginContext, PluginBlockError
-│       └── manager/          # manager.py = PluginManager (hooks run linearly by priority),
-│                             #   commands.py = plugin command registration
-│
-├── builtins/                 # Built-in implementations
-│   ├── tool_catalog.py       # Global builtin tool lookup (deferred loaders)
-│   ├── subagent_catalog.py   # Global builtin sub-agent lookup
-│   ├── plugin_catalog.py     # Global builtin plugin lookup
-│   ├── tools/                # ~30 general tool classes, families as sub-packages:
-│   │                         # files/ (read, write, edit, multi_edit, glob, grep, tree),
-│   │                         # bash/, notebook/ (read, edit), web/ (fetch, search),
-│   │                         # media/ (image_gen, video_gen), canvas/ (pages, docs, code, images),
-│   │                         # ask/ (questions and work handed in to the user);
-│   │                         # singles: python, info, scratchpad_tool,
-│   │                         # send_message, stop_task, search_history, skill, …
-│   │                         #: group_* terrarium tools live in terrarium/tools/
-│   ├── subagents/            # Built-in sub-agent configs
-│   │                         # (critic, explore, fork, summarize,
-│   │                         #  memory_read, memory_write)
-│   ├── plugins/              # Built-in plugins (sandbox, budget, permgate, compact, persistent, ...)
-│   ├── inputs/               # cli, none
-│   ├── outputs/              # stdout, tts, none
-│   ├── user_commands/        # Slash commands (branch, channels, clear, compact, edit,
-│   │                         # env, exit, fork, help, jobs, model, module, plugin,
-│   │                         # regen, registry, scratchpad, …)
-│   ├── command_words/        # What those commands say, in the six languages of the web page
-│   ├── cli_rich/             # Rich-based CLI UI (default `kt run` frontend)
-│   │                         #: app/ (RichCLIApp + output, multi, pickers, drive parts), runtime,
-│   │                         #   input, output, composer, completer, live_region, blocks/,
-│   │                         #   dialogs/ (settings/, drive/, module_picker/, ...)
-│   └── tui/                  # Textual-based alternative TUI
-│       ├── app.py            # AgentTUI Textual app
-│       ├── input.py          # TUIInput module
-│       ├── output.py         # TUIOutput module
-│       ├── session.py        # TUISession shared state
-│       └── widgets/          # Widget subpackage (blocks, messages, panels, input, modals)
-│
-├── builtin_skills/           # Markdown skill manifests for on-demand tool/subagent docs
-│   ├── tools/                # One .md per built-in tool
-│   └── subagents/            # One .md per built-in sub-agent
-│
-├── llm/                      # LLM abstraction
-│   ├── base.py               # LLMProvider protocol
-│   ├── message.py            # Message types (multimodal-aware ContentPart, etc.)
-│   ├── litellm_provider.py   # LiteLLM provider (optional dep)
-│   ├── deferred_provider.py  # Placeholder provider for "no model configured yet"
-│   ├── openai/               # OpenAI-compatible provider (also OpenRouter):
-│   │                         #   provider, helpers, sanitize, tool_calls, ws
-│   ├── anthropic/            # Native Anthropic Messages API provider (official SDK):
-│   │                         #   provider, format, pairing, cache, images
-│   ├── codex/                # Codex OAuth provider (ChatGPT-subscription):
-│   │                         #   provider, ws, stream, auth, format, rate_limits,
-│   │                         #   web_search, presets, claims, image/{budget,gen}
-│   ├── grok/                 # Grok subscription provider + xAI image/video clients
-│   ├── responses/            # Responses-API transport shared by openai + codex:
-│   │                         #   ws (previous_response_id continuation), ws_options,
-│   │                         #   ws_recovery, reasoning, tools
-│   ├── stream/               # Streaming-turn helpers: segments, tool_progress, replay
-│   ├── recovery/             # errors, context_repair, request_budget, status
-│   ├── media/                # Image preparation, media references, artifact resolution
-│   ├── tools/                # Native tool schema builders (build) + schemas
-│   ├── presets/              # 50+ model presets (catalog, pure data), aliases,
-│   │                         #   groups, packages, store
-│   └── profiles/             # resolve (profile resolution), types (LLMBackend /
-│                             #   LLMPreset / LLMProfile), variations, backends,
-│                             #   backend_registry, api_keys
-│
-├── prompt/                   # Prompt assembly and templating
-│   ├── aggregator.py         # Gated composition of every framework section
-│   ├── sections.py           # Section: one keyed part of a prompt, compose()
-│   ├── framework_hints.py    # Six canonical, overrideable prose blocks
-│   ├── loader.py             # Loads prompt files / inline strings
-│   ├── tool_contributions.py # Tool-supplied prompt guidance fragments
-│   ├── skill_loader.py       # On-demand built-in skill loading
-│   └── template.py           # Jinja-like templating
-│
-├── parsing/                  # Stream parsing (state machine over LLM output)
-│   ├── state_machine.py      # StreamParser: extracts tool calls / commands / text
-│   ├── patterns.py           # Marker regexes
-│   ├── events.py             # ToolCallEvent, CommandEvent, TextEvent, …
-│   └── format.py             # ToolCallFormat enum (bracket, xml)
-│
-├── commands/                 # Framework commands (##info##, ##read##)
-│
-├── session/                  # Session persistence (KohakuVault-backed)
-│   ├── store/                # SessionStore pseudo-class package (see store/README.md):
-│   │                         #   assembly.py + lifecycle/ events/ records/ + meta, derived, fork,
-│   │                         #   identity, token_views (key/branch index, artifacts, rollup, snapshot)
-│   ├── vault/                # Native KohakuVault access: handles, io, read
-│   ├── occupancy/            # Session-file admission: gate, registry, family, mutation
-│   ├── readonly/             # metadata, view, reader (SessionReader), candidate
-│   ├── history/              # replay, paging, records, selection, raw, assistant, branch_paths
-│   ├── resume/               # Resume agent/terrarium from .kohakutr: resume, async_flow, build, ...
-│   ├── memory/               # SessionMemory FTS5 + vector search (index), embedding providers
-│   ├── output/               # SessionOutput: captures events via OutputModule (+ activity, widgets)
-│   ├── attach/               # Attach/detach a store to a live agent (agent, service, compat)
-│   ├── session.py            # Async wrapper around a running agent + SessionStore
-│   ├── sync.py               # Event mirroring across the Laboratory layer
-│   ├── run_state.py          # Crash-tolerant run records per process boot
-│   └── errors.py             # Session-level exceptions (+ migrations/)
-│
-├── serving/                  # Web/desktop launch glue (no service manager: Studio/Terrarium
-│   │                         #   own lifecycle; AgentSession / KohakuManager are gone)
-│   ├── web.py                # Static web frontend serving (`kt web`)
-│   ├── desktop/              # `kt app` pywebview shell: desktop (window + server child), server
-│   │                         #   (child entry), links (external links), webview_probe (Linux
-│   │                         #   backend check), chrome / titlebar / attention (native chrome)
-│   ├── tunnel/               # Tunnel programs for api/remote_access: owner process, cloudflared
-│   │                         #   (release fingerprints, download, both addresses), ngrok
-│   └── process_metrics.py    # Process-wide metrics aggregator (canonical subscriber)
-│
-├── terrarium/                # Terrarium runtime engine (multi-agent graphs)
-│   ├── engine/               # Terrarium engine: graph/session lifecycle, add/remove
-│   │                         #   creatures, connect/disconnect, subscribe, output wiring
-│   │                         #   (engine, creature_add, observability) + cli/ (tui, rich,
-│   │                         #   commands, tabs, output: engine launchers)
-│   ├── creature/             # host (Creature: chat(), inject_input(), graph metadata),
-│   │                         #   handle (CreatureHandle), ids, ops (agent-touching helpers
-│   │                         #   shared with studio.sessions), host_resources
-│   ├── graph/                # topology (pure-data graph/channel model + merge/split deltas),
-│   │                         #   snapshot (runtime snapshot/replay), leftovers, manifest,
-│   │                         #   checkpoint, identity, identity_engine, ownership (who
-│   │                         #   spawned whom, whose channel)
-│   ├── spawn/                # budget: how many creatures may live below one
-│   ├── events.py             # EngineEvent / EventKind / EventFilter observable surface
-│   ├── channels/             # Channel layer for the engine (channels) + lifecycle
-│   ├── session/              # Engine-owned session persistence: autosession (session_dir),
-│   │                         #   coord (merge/split across graphs), event_copy, successor,
-│   │                         #   unload, observers
-│   ├── recipe/               # Apply a TerrariumConfig recipe to an engine: loader, apply,
-│   │                         #   discard, identity, transaction, remote
-│   ├── resume/               # Engine-level resume: adopt a saved session (resume, manifest,
-│   │                         #   workspace)
-│   ├── root.py               # assign_root: privileged-node promotion + root wiring
-│   ├── runtime_prompt.py     # Keeps creature system prompts in sync with the group
-│   ├── tools/                # group_* tool surface: group (registration), permission (who
-│   │                         #   may do what), spawn, lifecycle, channel, send, status,
-│   │                         #   wire + base, deliver, common, hooks, context
-│   ├── multi_node/           # Multi-node service: service, cluster fold, routing,
-│   │                         #   replication, channels, runtime_options (lab-host mode); group/ = the group tools
-│   │                         #   across machines
-│   ├── service/              # TerrariumService: runtime abstraction Studio depends on
-│   │                         #   (service, remote via Lab APP calls, dto, wire, history,
-│   │                         #   subagent, local_command, command_inventory)
-│   ├── wiring/               # Output-wiring helpers (wiring) + output resolver
-│   ├── drive/                # Drive runtime resource (see drive/README.md)
-│   ├── observer.py           # ChannelObserver for non-destructive monitoring
-│   ├── output_log.py         # Capture and log creature output
-│   └── config.py             # Terrarium config loading + topology prompt
-│
-├── studio/                   # Management framework above the engine (see studio/README.md)
-│   ├── studio.py             # Studio facade: catalog / identity / sessions / persistence /
-│   │                         #   editors / attach namespaces
-│   ├── catalog/  identity/   # packages (+ packages/), creatures, modules; settings, API keys,
-│   │                         #   llm/, codex/, grok/, mcp/, drive_settings/
-│   ├── sessions/             # live sessions: creature/ (chat, command, ctl, model, ...),
-│   │                         #   drives/, memory/, cluster/, lifecycle, registry, topology
-│   ├── persistence/          # saved sessions: store, fork, history, resume, artifacts, viewer
-│   ├── editors/              # creature / module editing: codegen/, workspace/, yaml/, CRUD
-│   ├── attach/               # attach policies, I/O streams, pty/, workspace/
-│   ├── node/                 # what runs where the creature lives; code that touches an engine
-│   ├── manage/               # the operations (kt_look, kt_start, kt_send, ...) and news of
-│   │                         #   whoever manages a whole KT: gems/ and symbionts/; know/ = the
-│   │                         #   documentation and every group of settings, for their user
-│   ├── gems/                 # Gems: creatures that wake by themselves and look after KT
-│   └── symbionts/            # agents outside KT that manage it through kt-link
-│
-├── stickers/                 # sticker packs: reading, finding one by a mood, KT's own to download
-│
-├── link/                     # client of kt-link: an outside agent joins a session or KT
-│
-├── laboratory/               # Network layer between a host and its workers (see README.md):
-│   │                         #   node/ (HostNode: engine, service and workers of one host),
-│   │                         #   adapters/, delivery/, _internal/ (transport, host, client, door)
-│
-├── api/                      # FastAPI HTTP API (in-package)
-│   ├── app.py                # FastAPI factory + middleware
-│   ├── lifespan.py           # What a server starts and stops, one path for every mode
-│   ├── node.py               # make_node(): the HostNode of one account or of the server
-│   ├── main.py               # CLI entry point (default port 8001)
-│   ├── deps.py               # Dependency injection (the service of the caller's account)
-│   ├── schemas.py            # Pydantic request/response models
-│   ├── routes/               # REST endpoints grouped by Studio namespace (catalog/,
-│   │                         #   identity/, sessions_v2/, persistence/, attach/, plus
-│   │                         #   app_update, health, metrics, runtime_graph, lab_*)
-│   ├── remote_access/        # Use from other devices: guarded entrance port, QR pairing,
-│   │                         #   self-check, ways in (see remote_access/README.md)
-│   ├── ws/                   # WebSocket handlers (io, files, logs, daemon_logs,
-│   │                         #   observer, pty, runtime_graph, trace, memory_build)
-│   └── auth/                 # Four-layer auth: capabilities, L2 host token
-│                             # middleware, L3 admin Depends, L4 user accounts +
-│                             # one HostNode each (scopes.py), worker tokens.
-│                             # Strictly API-server-scoped; nothing
-│                             # below api/ imports from here (dep-graph guard).
-│
-├── compose/                  # Pythonic agent-composition algebra
-│   ├── core.py               # BaseRunnable + Sequence/Product/Fallback/Retry/Router
-│   ├── form.py               # Typed answers of .returns()
-│   ├── record.py             # .trace(): the record of a run
-│   └── agent.py              # AgentRunnable, AgentFactory (engine-backed)
-│   # Operators: a >> b (sequence), a & b (parallel), a | b (fallback), a * N (retry)
-│   # Imported by user code only: nothing inside the framework imports it.
-│
-├── screen/                   # A creature's desktop or browser, live for the user: control
-│                             #   (who has it), steps (what goes on), panel, source protocol
-│
-├── mcp/                      # Model Context Protocol client integration
-│   ├── client.py             # MCPClientManager, MCPServerConfig, MCPServerInfo
-│   └── tools.py              # Six meta-tools: mcp_list / mcp_call / mcp_{list_resources,read_resource,connect,disconnect}
-│   # MCP tools are NOT injected into the agent's tool list: the agent calls them
-│   # via the meta-tools, keeping the system prompt small even with many MCP servers.
-│
-├── testing/                  # Test infrastructure
-│   ├── llm.py                # ScriptedLLM: deterministic mock (+ fake_llm_provider.py)
-│   ├── output.py             # OutputRecorder: capture for assertions
-│   ├── events.py             # EventRecorder: timing assertions
-│   ├── agent.py              # TestAgentBuilder: test harness
-│   └── terrarium.py          # Engine test helpers (+ subprocess_seam.py)
-│
-├── utils/                    # Shared utilities (logging, async helpers, config_dir,
-│                             #   mobile_sandbox) + file/ (guard, ignore, lock, walk, path),
-│                             #   install/ (what a KT says that is not whole)
-│
-├── packages/                 # Package install / resolve / git-backend / marketplace
-│   ├── __init__.py           # Lazy public façade (PEP 562): packages.ensure(),
-│   │                         #   install / resolve / list re-exports for user code
-│   ├── install.py            # install / update / uninstall + ensure() idempotent install
-│   ├── manifest.py           # kohaku.yaml parsing + python_dependencies installer
-│   ├── locations.py          # packages_dir() (honours KT_CONFIG_DIR) + .link helpers
-│   ├── resolve.py            # @<pkg>/<sub/path> → absolute Path (installed packages)
-│   ├── slots/                # Extra manifest slots (skills / commands / prompts)
-│   ├── walk.py               # list_packages (installed scan)
-│   ├── git_backend.py        # native git + dulwich fallback (Android)
-│   └── marketplace/          # TerrariumMarket resolver (fetch + cache + search);
-│                             #   types.py = frozen dataclasses + typed errors
-├── launcher/                 # Runtime manager for packaged apps: versioned release trees +
-│                             # self-update.  `sidecar.py` is the headless entry the Tauri
-│                             # shell runs; `interpreter_mode.py` lets the Briefcase stub act
-│                             # as `python`.  STRICT BOUNDARY: launcher/*.py imports nothing
-│                             # from kohakuterrarium.<not launcher> (android.py excepted).
-│                             # See plans/1.5.0-roadmap/06-app-update/ and plans/desktop-app/.
-├── errors.py                 # Typed exception hierarchy: KTError base; bottom of the
-│                             #   dep graph (imports nothing from kohakuterrarium)
-├── validate.py               # kt.validate.config/llm/creature/ping: pre-flight checks
-│                             #   that raise typed errors; `kt doctor` wraps these
-├── doors.py                  # Console commands; an install that is not whole is told here
-├── __briefcase__.py          # Briefcase desktop entry: delegates to launcher.main
-├── app_icons/                # Icons of the apps, made by packaging/icons/make_icons.py
-└── web_dist/                 # Built Vue frontend (output of `npm run build`)
-```
+## Prompt System Design (MUST FOLLOW)
 
-## Major Systems
+Two payloads reach the model each turn: the system prompt and the native tool schemas (`llm/tools/build.py`). For a creature with 20 tools the schemas are the larger half.
 
-1. **Agent runtime** (`core/`): Turn-based LLM controller, async non-blocking tool execution, unified TriggerEvent queue, sub-agent dispatch.
-2. **Multi-agent orchestration** (`terrarium/`): The `Terrarium` runtime engine. Channels between creatures, hot-plug with auto merge/split, the `group_*` management tools for each creature's own team, privileged nodes for the whole graph.
-3. **Session persistence** (`session/`): `.kohakutr` files via KohakuVault (SQLite). Append-only event log + conversation snapshots + sub-agent capture + channel history + scratchpad. Resume via `kt resume`. Listing + search are backed by a sidecar SQLite cache at `<session_dir>/.kt-index.kvault` (`studio/persistence/session_index/`): one file open + FTS5 BM25 query for the whole list endpoint regardless of session count; incremental reconcile via `(mtime,size)` fingerprint diff so unchanged files skip the per-session SQLite open.
-4. **Memory** (`session/memory/index.py` + `session/memory/embedding.py`): FTS5 + vector search over recorded events. Embedding via model2vec / sentence-transformer / API providers.
-5. **HTTP API + Web dashboard** (`api/` + `src/kohakuterrarium-frontend/`): FastAPI REST + WebSocket. Vue 3 frontend served from `web_dist/`. Multi-tab chat, tool accordion, session resume.
-6. **Plugin system** (`modules/plugin/`): Pre/post hooks around tool execution, LLM calls, sub-agent runs, plus fire-and-forget callbacks. `PluginBlockError` in a `pre_tool_execute` becomes the tool result. All plugins run linearly by priority.
-7. **MCP integration** (`mcp/`): Stdio + HTTP transport. Tools indirected through four meta-tools instead of mirrored, which keeps the agent's prompt small.
-8. **Compose algebra** (`compose/`): `>>` sequence, `&` parallel, `|` fallback, `*` retry. User-facing only; framework does not depend on it.
-9. **Package system** (`packages/` + `kt install` / `kt uninstall`): Sharing creature / terrarium / plugin bundles.  Marketplace integration (`packages/marketplace/marketplace.py` + `kt marketplace …` + `/api/catalog/marketplace/*`) resolves `@<name>` install specs against [TerrariumMarket](https://github.com/Kohaku-Lab/TerrariumMarket) (default source; user-configurable list at `~/.kohakuterrarium/marketplace-sources.json`).  Cache at `~/.kohakuterrarium/marketplace/cache.json` (1h TTL, ETag-revalidated, `KT_MARKETPLACE_CACHE_TTL` overridable, `KT_MARKETPLACE_SOURCES` env override).  Frontend Settings → Extensions tab is now a two-pane Catalog view (Browse + Installed) backed by `features/catalog/store/marketplace.js` + `features/catalog/store/marketplaceApi.js`.
-10. **Desktop packaging** (`packaging/desktop/`, a Tauri 2 shell): Windows / macOS installers that bundle a real interpreter, the launcher and one release tree and run the Python backend as a sidecar behind a per-launch token (`api/auth/launch_token.py`). The page talks to either shell (pywebview or Tauri) only through `platform/desktop/hostBridge.js`. `__briefcase__.py` + Briefcase remain for Android; see `packaging/desktop/README.md`.
-11. **Auth** (`api/auth/`): four optional layers stacked at the API server: L1 host selection (frontend), L2 host token (middleware), L3 admin token (FastAPI Depends on config-mutating routes), L4 user accounts (sqlite + one `HostNode` per account, `api/auth/scopes.py`). Defaults to OFF; see `plans/1.5.0-roadmap/03-frontend-backend-connection/` + `docs/{en,zh-CN,zh-TW}/guides/authentication.md`.
+`prompt/aggregator.py` composes the prompt from **gated** sections: **a block whose subject does not exist is not emitted**, because it teaches the model something false. The sections and their gates are in `docs/en/concepts/impl-notes/prompt-aggregation.md`; two that are often missed: `## Available Functions` appears only when `tool_format` is not `native`, and the group sections (`terrarium/runtime_prompt.py`) cost a creature alone in its graph nothing.
 
-## Auth invariant (CRITICAL)
-
-**Auth lives entirely in `src/kohakuterrarium/api/auth/`.  Nothing
-below `api/` knows about users / tokens / hosts.**  When L4 (multi-user)
-is on, per-user isolation is achieved by routing each authenticated
-request to the `HostNode` of its account (engine, workers, session folder);
-the engine itself stays single-tenant.  CLI / TUI / `kt run` paths construct a
-`Terrarium` directly and run unauthenticated; only the FastAPI server
-multiplexes.
-
-A dep-graph guard enforces `from kohakuterrarium.api.auth.*` cannot
-appear outside `src/kohakuterrarium/api/`.  This isolation parallels
-the launcher's strict-isolation rule.
-
-## Plugin System
-
-`modules/plugin/` defines two extension patterns:
-
-- **Pre/post hooks**: wrap framework methods. Pre-hooks can transform input or block (`PluginBlockError`); post-hooks can transform output. Hooks are linear (not nested) by priority. Returning `None` keeps the value unchanged.
-- **Callbacks**: fire-and-forget notifications.
-
-Plugin context (`PluginContext`) exposes: `agent_name`, `working_dir`, `session_id`, `model`, `switch_model()`, `inject_event()`, plus plugin-scoped `get_state()` / `set_state()` persisted to the session store.
-
-Loaded by `bootstrap/plugins.py`. Manager calls live in `core/agent/turn/handlers.py` (pre-LLM) and `core/agent/tools/dispatch.py` (pre/post tool, pre/post sub-agent).
-
-## MCP Integration
-
-`mcp/client.py` owns per-server `ClientSession`s for stdio and streamable-HTTP MCP servers. `MCPClientManager` is attached to `Agent._mcp_manager` when the agent config declares `mcp_servers`. The `mcp` SDK is a deferred import inside `connect()`, so frameworks without it installed start fine.
-
-The agent does **not** see MCP tools as native tools. Instead, six meta-tools (`mcp_list`, `mcp_call`, `mcp_list_resources`, `mcp_read_resource`, `mcp_connect`, `mcp_disconnect`) route to the manager. This keeps the system prompt short regardless of how many MCP servers the user attaches, and contains MCP failures to a single tool call.
-
-## Compose Algebra
-
-Pythonic operators over engine-backed creatures and arbitrary callables. Lives in `compose/`:
-
-```python
-pipeline = explorer >> (planner & critic) >> writer
-result = await (pipeline | fallback) * 3
-```
-
-| Op | Combinator | Semantics |
-|----|------------|-----------|
-| `a >> b` | `Sequence` | Run `a`, pipe output to `b`. |
-| `a & b` | `Product`  | Run concurrently, return tuple. |
-| `a \| b` | `Fallback` | Try `a`; on exception, run `b` with the original input. |
-| `a * N`  | `Retry`    | Retry `a` up to `N` times. |
-
-Pure async combinators with zero framework coupling beyond `terrarium/`. Nothing inside the framework imports `compose/`.
-
-## Prompt System Design (CRITICAL - MUST FOLLOW)
-
-### System Prompt Aggregation
-
-Two payloads reach the model each turn: the assembled system prompt and the
-native tool schemas. For a 20-callable creature the schemas are the larger half,
-so prompt-size work that ignores `llm/tools/build.py` is optimizing the smaller one.
-
-`prompt/aggregator.py` composes the prompt from **gated** sections. The rule:
-**a block whose subject does not exist is not emitted.** An inapplicable block
-is worse than a missing one — it teaches the model something false.
-
-1. **Base prompt from system.md** — always. Personality and domain judgment only.
-1b. **`## Presenting your answer`** — only when a plugin returns a part from
-   `BasePlugin.presentation_contribution()` (inline UI while a client draws
-   `kt.ui`, pages, documents and images while `canvas` is visible). Framework opening
-   and closing lines around the parts; `prompt_renderers` refreshes it.
-2. **`## Available Functions`** — only when `tool_format != "native"` or
-   `tool_doc_mode == "full"`. Native providers already carry the inventory.
-3. **`## Function Documentation`** — only for tools resolved to `full`.
-4. **`## Tool guidance`** — `BaseTool.prompt_contribution()`, cache-stable order.
-5. **Plugin contributions** — `modules/plugin/manager/manager.py`.
-6. **`## Skills`** — byte-budgeted procedural-skill index.
-7. **`## Working with the group`** / **`## Your place in the group`** (what changes with
-   each channel or wire) / **`## Your team`** — injected by
-   `terrarium/runtime_prompt.py` only when the creature is on channels or wires /
-   shares its graph with others. A solo creature costs zero bytes for them; what the
-   descriptions of the group tools say is not repeated there.
-8. **`## Untrusted content`**, **`## Calling functions`** (text formats only),
-   **`## Output format`** (text formats only), **`## Execution model`**.
-
-### A Sent Prompt Stays
-
-Once a request has gone out, its system prompt, pins and tool list stay byte for byte,
-because a change would throw away the provider's cache of the whole conversation.
-`core/agent/prompt/` tells what changed since as one slip beside the newest message, and
-builds the prompt anew after a compaction or a clear, for another model and for
-`update_system_prompt(replace=True)`. So never write
-to the system message: change a section (`set_system_prompt_section`, a plugin or tool
-contribution) and call `refresh_system_prompt()`; what a plugin's `get_prompt_content`
-returns is compared before each request without that. A `pre_llm_call` hook adds at the end.
-
-### Documentation tiers
-
-`tool_doc_mode` is `brief` | `standard` (default) | `full`, overridable per tool
-with `doc_mode` on a `tools:` entry. Files in `builtin_skills/` split at
-`## Reference`: above it is the **usage** tier that `full` inlines, below it is
-reachable only through `info`, in every mode. Plugins serve their own topics
-through `info("<doc_prefix>:<topic>")` (`BasePlugin.doc_prefix` / `doc_topic`);
-`ui.declarative` keeps its less common components there as `ui:<name>`.
-
-### What Goes Where
+**Documentation tiers:** `tool_doc_mode` is `brief` | `standard` (default) | `full`, per tool with `doc_mode`. A file in `builtin_skills/` splits at `## Reference`: what is above it `full` puts into the prompt, what is below is reachable only through `info`. A plugin serves topics of its own with `info("<doc_prefix>:<topic>")`.
 
 | Content | Location |
 |---------|----------|
-| Agent personality / role / domain judgment | `system.md` |
+| Personality, role, domain judgment | `system.md` |
 | What is true about the runtime (dispatch, channels, graph) | framework blocks |
 | Tool name + one-line description (≤160 chars): what it does, then a "Use it when/to …" trigger, then optionally "Not for X - use Y" | tool class, mirrored in the doc frontmatter |
 | Argument tables, behavior, limits | `builtin_skills/<tool>.md` above `## Reference` |
 | Output formats, edge cases, worked failures | below `## Reference` |
 | A procedure for a task | a skill, not a creature prompt |
 
-### NEVER Do These
+1. **NEVER put a tool list or call syntax in system.md or a tool doc.** Both are generated from the active format.
+2. **NEVER repeat framework semantics per tool.** `run_in_background` appears only on tools that declare `supports_background`; the isolation of sub-agents is stated once in `## Execution model`.
+3. **NEVER hardcode a tool description**: it equals its doc frontmatter (`tests/unit/test_tool_doc_shape.py`).
+4. **NEVER add a framework section without asserting its gate in both directions.**
+5. **NEVER introduce a tool by its prohibitions.** Text that only says when a tool is *allowed* ("only when", "sparingly") teaches the model that not calling it is safest. Lead with a positive trigger; a "Not for X - use Y" comes last and names one wrong use.
 
-1. **NEVER put a tool list in system.md** — it is auto-aggregated or carried as schema.
-2. **NEVER put tool call syntax in system.md or a tool doc** — examples are
-   generated from the active format, and native creatures get none.
-3. **NEVER repeat framework semantics per tool** — `run_in_background` appears
-   only on tools declaring `supports_background`; sub-agent isolation is stated
-   once in `## Execution model`.
-4. **NEVER hardcode a tool description** — it must equal its doc frontmatter;
-   `tests/unit/test_tool_doc_shape.py` enforces that.
-5. **NEVER add a framework section without asserting its gate in both
-   directions** — present when true, absent when false.
-6. **NEVER introduce a tool by its prohibitions** — every description and
-   guidance block leads with a positive trigger ("Use it when …", "Dispatch it
-   to …"). A "Not for X - use Y" clause is optional, comes last, and names one
-   specific wrong use and the tool to use instead. Text that only says when a
-   tool is *allowed* ("only when", "sparingly", "do not use unless") teaches
-   the model that not calling it is safest.
+`tests/integration/test_prompt_budget.py` fails when the framework payload of the reference creature exceeds its target.
 
-### Budget
+## Server rules
 
-`tests/integration/test_prompt_budget.py` fails the build if the framework
-payload for the reference creature exceeds its target, and
-`tests/unit/test_tool_doc_shape.py` enforces the tier caps and the
-schema ⟷ doc bijection. Design detail lives in `plans/sys-prompt-opt/`.
+- **Auth lives entirely in `api/auth/`** and defaults to off. Nothing below `api/` knows about users, tokens or hosts; a guard test enforces it. With accounts on, each request goes to the `HostNode` (engine, workers, session folder) of its account; the engine stays single-tenant. `api/account_mode.py` switches a running server between the two. `kt run` and the terminal UIs use a `Terrarium` directly, without auth.
+- A module of `api/routes/` declares the `Router` of `api/routing.py`, not FastAPI's `APIRouter`: its routes are analysed at their first request, not at the start of the server.
+- What a server starts and stops, and in which order, is in `api/lifespan.py`, one path for every mode.
+- Console commands start in `doors.py`, which needs only the standard library, so that an install that is not whole is told in sentences.
+- `launcher/` imports nothing from the rest of `kohakuterrarium` (`android.py` excepted): it must run when the rest does not.
+- MCP servers a creature uses (`mcp/`) are reached through meta-tools (`mcp_list`, `mcp_call`, ...), never injected as tools of their own; KT as an MCP server is `mcp_server/`.
 
-## Tool Execution Design (CRITICAL - MUST FOLLOW)
+## Where things are
 
-### Async Non-Blocking Execution
+Everything below is in `src/kohakuterrarium/`. Each package describes itself in its `README.md`.
 
-Tool execution follows this flow:
-1. **During LLM streaming**: When `##tool##` block detected, start tool immediately via `asyncio.create_task()`
-2. **Don't block streaming**: LLM continues outputting while tools run in background
-3. **Parallel execution**: Multiple tools run simultaneously
-4. **After streaming ends**: Wait for all direct tools with `asyncio.gather()`
-5. **Batch results**: Combine all results into single event for controller
+| Package | What it is |
+|---|---|
+| `core/`, `bootstrap/` | the runtime of one creature (agent, controller, jobs, conversation, compaction, config), and what assembles it |
+| `modules/`, `builtins/`, `builtin_skills/` | the protocols (input, trigger, tool, output, sub-agent, plugin, command), what ships with KT, its docs for the model |
+| `llm/`, `parsing/`, `prompt/`, `skills/`, `commands/` | providers and presets, the stream parser, prompt assembly, skills, commands of the text formats |
+| `session/` | session files: store, history, resume, search, migrations |
+| `terrarium/`, `laboratory/` | the engine with graphs, channels, recipes, Drives; the line between machines |
+| `studio/` | management; also Gems (`gems/`: creatures that wake by themselves), Symbionts (`symbionts/`: outside agents that manage KT) and chat apps (`chat/`) |
+| `api/`, `cli/`, `serving/`, `link/` | the server, the command `kt`, web and desktop launch, the client an outside agent uses |
+| `browser/`, `computer/`, `screen/` | screens a creature works on, live for the user |
+| `packages/`, `external/`, `mcp/`, `mcp_server/` | packages and marketplace, creatures run by other programs, MCP in both directions |
+| `looks/`, `stickers/` | pictures of creatures, sticker packs |
+| `launcher/`, `testing/`, `utils/` | versions and updates of packaged apps, test doubles, shared leaves |
 
-### NEVER Do These
-
-1. **NEVER queue tools until LLM finishes**: start immediately when detected
-2. **NEVER execute tools sequentially**: run in parallel with `gather()`
-3. **NEVER block LLM output for tool execution**: they run concurrently
-
-### Tool Execution Modes
-
-- **Direct/Blocking**: All jobs complete before returning (default for SWE agents)
-- **Background**: Periodic status updates, context refresh
-- **Stateful**: Multi-turn interaction (sub-agents)
-
-## Session System
-
-Sessions store everything in a `.kohakutr` file (SQLite via KohakuVault):
-- Conversation snapshots (raw message dicts via msgpack, preserves tool_calls)
-- Append-only event log (every text chunk, tool call, trigger, token usage)
-- Sub-agent conversation capture (saved before destruction)
-- Channel message history
-- Scratchpad state
-- Plugin-scoped state (`plugin:<name>:<key>`)
-
-Resume rebuilds the agent from config and injects the saved conversation.
-
-Key files: `session/store/`, `session/output/output.py`, `session/resume/resume.py`, `session/history/replay.py`.
-
-## CI Matrix
-
-CI is defined in `.github/workflows/ci.yml`. PRs are not reviewed until CI is green on the contributor's fork. It runs on every pull request to `main`, on every push to `main`, once a day on a schedule, and by hand; a new push to a pull request cancels that pull request's older run. The jobs:
-
-- **Matrix choice** (`plan`): `scripts/ci_matrix.py` picks the systems and Python versions of the `test` and `desktop-shell` jobs
-- **Lint** (`lint`): `ruff check src/ tests/` + `black --check src/ tests/` (Python 3.13)
-- **Tests** (`test`): `pytest tests/unit/` (without the two guard files below) then `pytest tests/integration/`, with kt-biome installed. Linux on Python 3.12, 3.13 and 3.14; Windows on 3.12 and 3.13 (pythonnet has no 3.14 wheel); macOS on 3.13 only for pull requests and pushes, and on 3.12, 3.13 and 3.14 in the scheduled and manual runs. Python 3.10 / 3.11 still install via `requires-python = ">=3.10"` but are supported best-effort; CI does not validate them.
-- **End to end** (`test-e2e`, Linux, Python 3.13): `pytest tests/e2e/` in two jobs, one machine (with the built frontend and Chromium, `KT_TEST_REQUIRE_BROWSER=1`) and several machines (the files with `multinode` or `cross_node` in their name).
-- **Browser** (`test-browser`, Linux, Python 3.13): installs `.[dev,browser-use]` plus Chromium with its system libraries (`playwright install --with-deps chromium`) and runs `pytest tests/unit/browser/ tests/integration/test_browser.py` with `KT_TEST_REQUIRE_BROWSER=1`, so a skip for want of Chromium fails the job (the `test` matrix installs no Chromium, so those tests skip there)
-- **File-size guards** (`test-format-guards`, Python 3.13): `pytest tests/unit/test_file_sizes.py`
-- **Dependency-graph guard** (`test-dep-graph`, Python 3.13): `pytest tests/unit/test_dep_graph_lint.py`
-- **Desktop shell** (`desktop-shell`): `cargo fmt --check`, `cargo clippy` and the tests in `packaging/desktop/src-tauri/`, with and without the `source-dev` feature, on Windows, Linux x64 and Linux arm64; macOS is added except on a pull request that leaves the shell alone
-- **Frontend** (`frontend-check`, Node 24): in `src/kohakuterrarium-frontend/`, `npm ci` + `npm run format:check` + `npm run test:desktop-dev` + selected vitest groups (not the whole suite) + `npm run build`, plus a check that the build output landed in `src/kohakuterrarium/web_dist/`
-- **VS Code extension** (`vscode-extension-check`, Node 24): in `extensions/vscode/`, format check, tests, the package with a build of the web page in it, and a check of what it holds
-- **Wheel build** (`package-check`, Python 3.13): build the frontend and the wheel, install it into a clean venv, run `--help` of `kt`, `kt app`, `kt-cli` and `kt-tui`, and `kt shims status`
-
-Local pre-flight commands and the contribution policy are in [`CONTRIBUTING.md`](CONTRIBUTING.md).
+The desktop shell is `packaging/desktop/` (Tauri 2), the VS Code extension `extensions/vscode/`.

@@ -430,6 +430,35 @@ WORDS = {
         "#{name} entfernt",
     ),
     # creatures
+    "{name} runs on {machine} in a session of its own: {why}": (
+        "{name} 在 {machine} 上自己的工作階段裡執行：{why}",
+        "{name} 在 {machine} 上自己的会话里运行：{why}",
+        "{name} は {machine} で別のセッションとして動いています：{why}",
+        "{name}은(는) {machine}에서 따로 된 세션으로 실행 중입니다: {why}",
+        "{name} läuft auf {machine} in einer eigenen Sitzung: {why}",
+    ),
+    "Where it runs": (
+        "在哪裡執行",
+        "在哪里运行",
+        "実行する場所",
+        "실행할 곳",
+        "Wo sie läuft",
+    ),
+    "the server": ("伺服器", "服务器", "サーバー", "서버", "der Server"),
+    "Its folder on {machine}": (
+        "它在 {machine} 上的資料夾",
+        "它在 {machine} 上的文件夹",
+        "{machine} での作業フォルダー",
+        "{machine}에서 쓸 폴더",
+        "Ihr Ordner auf {machine}",
+    ),
+    "brought from the server": (
+        "從伺服器帶過去",
+        "从服务器带过去",
+        "サーバーから送られるもの",
+        "서버에서 가져감",
+        "kommt vom Server mit",
+    ),
     "Name (empty: the config's)": (
         "名稱（留空：使用設定檔的）",
         "名称（留空：使用配置的）",

@@ -1,10 +1,10 @@
 <template>
   <SettingsGroup data-place="first-model" data-test="providers-show">
     <SettingsRow :title="view?.connected ? t('setup.connected') : view ? t('setup.notConnected') : t('setup.connect')" :hint="view?.connected ? nameOfModel(view.model) || view.defaults.creature_text.text : t('connect.providers')" :status="error" tone="error">
-      <KButton :variant="view && !view.connected ? 'primary' : undefined" data-test="setup-again" @click="connectModel({ show: true })">{{ t(view?.connected ? "connect.another" : "setup.connect") }}</KButton>
+      <KButton size="sm" :variant="view && !view.connected ? 'primary' : undefined" data-test="setup-again" @click="connectModel({ show: true })">{{ t(view?.connected ? "connect.another" : "setup.connect") }}</KButton>
     </SettingsRow>
     <SettingsRow v-for="login in view?.logins || []" :key="login.source" :title="login.title.text" :hint="login.source === 'codex-cli' ? `${login.path} · ${t('setup.loginKept')}` : login.path">
-      <KButton :data-test="`setup-withdraw-${login.source}`" :disabled="busy" @click="withdraw(login.source)">{{ t("setup.withdraw") }}</KButton>
+      <KButton size="sm" :data-test="`setup-withdraw-${login.source}`" :disabled="busy" @click="withdraw(login.source)">{{ t("setup.withdraw") }}</KButton>
     </SettingsRow>
   </SettingsGroup>
 </template>

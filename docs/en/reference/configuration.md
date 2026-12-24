@@ -53,6 +53,7 @@ order: `config.yaml` → `config.yml` → `config.json` → `config.toml`.
 | `name` | str | the folder's name | no | Creature name. A member of a terrarium needs one. |
 | `description` | str | `""` | no | Shown in the lists of creatures. |
 | `version` | str | `"1.0"` | no | Informational. |
+| `look` | str | at random | no | The [picture](../guides/settings.md#the-pictures-of-creatures) the creature starts with: `aquamarine`, `black-jade`, `celestite`, `coral`, `fluorite`, `iolite`, `jade`, `kohaku`, `kt`, `lapis`, `moss-agate`, `obsidian`, `onyx`, `opal`, `rubellite`, `sapphire`, `shell`, `sunstone`, `taaffeite`, or the id of one of your own (`own-…`). A look chosen in the session goes before. |
 | `base_config` | str | `null` | no | Parent config to inherit from (`@package/path`, `creatures/<name>`, or relative). |
 | `controller` | dict | `{}` | no | LLM/controller block. See [Controller](#controller-block). |
 | `system_prompt` | str | `"You are a helpful assistant."` | no | Inline system prompt. |
@@ -526,7 +527,7 @@ tools:
 |---|---|---|---|
 | `name` | str | (none) | Sub-agent identifier. |
 | `type` | str | `"builtin"` | `builtin`, `custom`, `package`. |
-| `module` | str | (none) | For `custom`/`package`. |
+| `module` | str | (none) | For `custom`/`package`. Left out with `package`, the manifest of an installed package says where `name` is. |
 | `config` | str | (none) | Named config object inside the module (e.g. `MY_AGENT_CONFIG`). YAML key is `config`; stored on the `config_name` dataclass attribute. |
 | `description` | str | (none) | Description used in the parent's prompt. |
 | `tools` | list[str] | preset's, else `[]` | Tools this sub-agent is allowed to use. `[]` gives a built-in one no tools. |
@@ -764,7 +765,8 @@ same `name` goes before.
 | `transport` | `stdio` \| `streamable_http` \| `http` \| `sse` | `stdio` | Transport. `streamable_http` is preferred for modern HTTP MCP; `http`/`sse` are legacy SSE aliases. |
 | `command` | str | (none) | stdio executable. |
 | `args` | list[str] | `[]` | stdio args. |
-| `env` | dict[str,str] | `{}` | stdio env. |
+| `env` | dict[str,str] | `{}` | stdio env, added to that of KT without its keys. |
+| `cwd` | str | working folder | Folder a stdio server runs in; a relative one starts at the working folder. |
 | `url` | str | (none) | URL for `streamable_http`, `http`, or `sse` transports. |
 | `headers` | dict[str,str] | `{}` | HTTP headers sent to `url`, such as `Authorization`. |
 | `connect_timeout` | float | no limit | Seconds that connecting may take. |
@@ -987,6 +989,7 @@ or in `~/.kohakuterrarium/logs.json`:
 
 Loaded by `kohakuterrarium.terrarium.config.load_terrarium_config`.
 
+<!-- kt-docs: not run: the fields and their types -->
 ```yaml
 terrarium:
   name: str
@@ -997,6 +1000,7 @@ terrarium:
     - name: str
       base_config: str   # legacy alias: `config:`
       privileged: bool   # default false
+      parent: str        # the member that created it
       channels:
         listen: [str]
         can_send: [str]
@@ -1006,6 +1010,8 @@ terrarium:
   channels:
     <name>:
       description: str
+      creator: str       # the member it belongs to
+      closed: bool       # default false
     # or shorthand: string = description:
     # <name>: "description"
 ```
@@ -1042,6 +1048,8 @@ Creature entry fields (also accepts any AgentConfig field inline, e.g.
 | `name` | str | (none) | Creature name. |
 | `base_config` (or `config`) | str | (none) | Config path (agent config). |
 | `privileged` | bool | `false` | Make this member a [privileged node](../concepts/multi-agent/privileged-node.md). Without it the member manages only the creatures it spawns. |
+| `parent` | str | (none) | The member this one belongs to, as if that one had spawned it: it manages this member and those below it. `root` names the root. What `spawn` leaves open follows that member's [limits](#spawn-limits). |
+| `generation` | int | counted from `parent` | The place in the line of creators, from which the limit of creatures below it is counted: 1 for a member without a parent or below a privileged one. |
 | `channels.listen` | list[str] | `[]` | Channels the creature consumes. |
 | `channels.can_send` | list[str] | `[]` | Channels the creature can publish to. A privileged creature can publish to every channel. |
 | `output_log` | bool | `false` | Keep what the creature says and does lately in memory, for programs that use KT as a library: [`creature.get_log_entries()` and `creature.get_log_text()`](python.md). It is kept where the creature runs, and starts empty after a resume. |
@@ -1049,8 +1057,9 @@ Creature entry fields (also accepts any AgentConfig field inline, e.g.
 | `output_wiring` | list | `[]` | Framework-level auto-delivery of this creature's turn-end output to other creatures. See [Output wiring](#output-wiring) for the entry shape. |
 
 A recipe also runs when it names something its team does not have: a channel in
-`listen` or `can_send` that is neither declared nor the name of a member, or an
-`output_wiring` target that no creature is called. A line above the chat, `kt run`,
+`listen` or `can_send` that is neither declared nor the name of a member, an
+`output_wiring` target that no creature is called, or a `parent` or `creator` that is no
+member. A line above the chat, `kt run`,
 `kt ui` and `kt doctor <recipe>` say so, as they do for a key that looks misspelled
 and for a `name` under `root:`, which is always called `root`.
 
@@ -1059,6 +1068,8 @@ Channel entry fields:
 | Field | Type | Default | Description |
 |---|---|---|---|
 | `description` | str | `""` | Documented in the channel topology prompt. |
+| `creator` | str | (none) | The member the channel belongs to. That member and those above it may change, close and delete it. Without one it belongs to the privileged creatures. |
+| `closed` | bool | `false` | Only its creator, those above it and privileged creatures add members. |
 
 All graph channels are broadcast: every listener receives every send.
 A legacy `type:` key is still parsed but ignored at the engine layer;
@@ -1179,10 +1190,12 @@ For an explicitly constructed engine, configure the registration before passing 
 to `Terrarium(drive_registrations=[registration])`:
 
 ```python
+from kohakuterrarium.terrarium.drive.config import default_registrations
 from kohakuterrarium.terrarium.drive.registration.options import (
     apply_registration_wake_policy,
 )
 
+registration = default_registrations()[0]
 apply_registration_wake_policy(registration, unconditional_wake=True)
 ```
 
@@ -1576,10 +1589,10 @@ Global MCP registry. Every creature gets these servers, beside those of its own
 [`mcp_servers:`](#mcp-servers-in-agent-config).
 
 ```yaml
-- name: sqlite
+- name: git
   transport: stdio
-  command: mcp-server-sqlite
-  args: ["/path/to/db"]
+  command: uvx
+  args: ["mcp-server-git"]
   env: {}
 - name: web_api
   transport: streamable_http
@@ -1595,7 +1608,8 @@ Fields:
 | `transport` | `stdio` \| `streamable_http` \| `http` \| `sse` | `stdio` | Transport. `streamable_http` is preferred for modern HTTP MCP; `http`/`sse` are legacy SSE aliases. |
 | `command` | str | (none) | stdio executable. |
 | `args` | list[str] | `[]` | stdio args. |
-| `env` | dict[str,str] | `{}` | stdio env. |
+| `env` | dict[str,str] | `{}` | stdio env, added to that of KT without its keys. |
+| `cwd` | str | working folder | Folder a stdio server runs in; a relative one starts at the working folder. |
 | `url` | str | (none) | URL for `streamable_http`, `http`, or `sse` transports. |
 | `headers` | dict[str,str] | `{}` | HTTP headers sent to `url`, such as `Authorization`. |
 | `connect_timeout` | float | no limit | Seconds that connecting may take. |
@@ -1669,6 +1683,7 @@ python_dependencies:
 | `terrariums` | list | `[{name, path?, description?}]`: terrarium configs, under `terrariums/<name>/` unless `path` says otherwise. |
 | `tools` | list | `[{name, module, class}]`: contributed tool classes. |
 | `plugins` | list | `[{name, module, class}]`: contributed plugins. |
+| `subagents` | list | `[{name, module, config?}]`: contributed sub-agents. `config` names the `SubAgentConfig` in the module; without it, it is the one called `name`, or the only one there. |
 | `io` | list | `[{name, module, class}]`: contributed input/output modules resolved by package name. |
 | `triggers` | list | `[{name, module, class}]`: contributed trigger classes. |
 | `chat_apps` | list | `[{name, title?, module, class}]`: [chat apps](../guides/custom-modules.md#chat-apps) through which a Gems is reached. |
@@ -1684,6 +1699,7 @@ python_dependencies:
 | `llm_presets` | list | `[{name, provider, model, ...}]`: contributed LLM presets, with the fields of a preset in [LLM profiles](#llm-profiles-kohakuterrariumllm_profilesyaml). |
 | `python_dependencies` | list[str] | Pip requirement strings. |
 
+`class` names a class, a function with `@kohakuterrarium.tool` above it, or an object that the module has ready.
 An entry may write `class_name` for `class`, except under `chat_apps`.
 
 Install modes:

@@ -318,6 +318,7 @@ def prepare_raw_prefix_for_target(
             ),
             branch_view=prefix.branch_view,
             include_metadata=True,
+            as_told=True,
         )
     )
     persisted_messages = dicts_to_messages(messages)

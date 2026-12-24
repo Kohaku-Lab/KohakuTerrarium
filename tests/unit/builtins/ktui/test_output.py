@@ -8,6 +8,7 @@ import pytest
 from kohakuterrarium.builtins.ktui.drawn import Drawn
 from kohakuterrarium.builtins.ktui.output import KtuiOutput
 from kohakuterrarium.builtins.ktui.spent import Usage
+from kohakuterrarium.builtins.ktui.view import CreatureView
 from kohakuterrarium.builtins.ktui.view_state import Job
 from kohakuterrarium.modules.output.router.router import OutputRouter
 from kohakuterrarium.testing.output import OutputRecorder
@@ -23,6 +24,8 @@ def _shell():
 
 
 class _View:
+    tell_wait = CreatureView.tell_wait
+
     def __init__(self):
         names = ("bash_6ebd80", "read_fbce44", "keep_1")
         self.jobs = {name: Job(name, name, "tool") for name in names}

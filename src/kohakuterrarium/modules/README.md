@@ -1,61 +1,25 @@
-# modules/ (Plugin Protocols)
+# modules/
 
-The modules directory defines the plugin protocols that all framework components
-implement. Each subdirectory provides a base protocol (interface), an abstract
-base class with common logic, and any built-in variants.
+What an extension implements: for each kind of part a protocol, a base class with the common
+work, and what belongs to that kind alone. The built-in parts are in `../builtins/`.
 
-## Subdirectories
+| Folder | What is in it |
+| --- | --- |
+| `tool/` | `BaseTool` (`execute()`, `tool_name`, `description`), `ToolContext`, `ToolResult`, `ToolConfig`, `ExecutionMode`; `@tool` for a plain function; see `tool/README.md` |
+| `trigger/` | `BaseTrigger` (`wait_for_trigger()` gives the next event), timers, schedules, channels; see `trigger/README.md` |
+| `input/` | `InputModule`, `BaseInputModule`: `start()`, `stop()`, `get_input()`; see `input/README.md` |
+| `output/` | `OutputModule`, `BaseOutputModule`, `OutputRouter`; see `output/README.md` |
+| `subagent/` | `SubAgentConfig`, `SubAgent`, `SubAgentManager`; see `subagent/README.md` |
+| `plugin/` | `BasePlugin` and the manager that calls its hooks |
+| `user_command/` | slash commands; see `user_command/README.md` |
+| `chat_app/` | what an app such as Discord or Telegram gives KT so that people can talk through it |
+| `sandbox/` | what a creature may do: profiles, their intersection, violations |
+| `ui_owner.py` | how a module talks to the page it brought along |
 
-### tool/ (`base.py`)
+## How a tool runs
 
-Defines the tool protocol that all tools implement.
-
-| Class           | Purpose                                                                       |
-| --------------- | ----------------------------------------------------------------------------- |
-| `BaseTool`      | Abstract base class with `execute()`, `tool_name`, `description`              |
-| `ToolContext`   | Injected context (session with channels/scratchpad, working dir, memory path) |
-| `ToolResult`    | Return type with output, exit_code, error, metadata                           |
-| `ToolConfig`    | Per-tool config (timeout, max_output, working_dir, env)                       |
-| `ToolInfo`      | Name + one-line description pair for prompt aggregation                       |
-| `ExecutionMode` | Enum: `DIRECT`, `BACKGROUND`, `STATEFUL`                                      |
-
-Tools opt into context injection with `needs_context = True`.
-
-### trigger/ (`base.py`, `timer.py`, `context.py`, `channel.py`)
-
-Automatic event generators that fire without user input.
-
-| Class                  | File         | Purpose                                                         |
-| ---------------------- | ------------ | --------------------------------------------------------------- |
-| `BaseTrigger`          | `base.py`    | Abstract trigger with `start()`, `stop()`, `wait_for_trigger()` |
-| `TimerTrigger`         | `timer.py`   | Fire at fixed intervals (supports `immediate` flag)             |
-| `ContextUpdateTrigger` | `context.py` | Fire when external context changes                              |
-| `ChannelTrigger`       | `channel.py` | Fire when a named channel receives a message                    |
-
-### subagent/ (`config.py`, `manager.py`, `base.py`)
-
-Sub-agent lifecycle management.
-
-| Class                              | File                         | Purpose                                                    |
-| ---------------------------------- | ---------------------------- | ---------------------------------------------------------- |
-| `SubAgentConfig`                   | `config.py`                  | Full config: tools, prompt, output routing, limits         |
-| `SubAgentManager`                  | `manager.py`                 | Spawn, track, and collect results from sub-agents          |
-| `SubAgent`                         | `base.py`                    | Single-run sub-agent execution                             |
-
-### input/ (`base.py`)
-
-Input modules receive external input and produce `TriggerEvent`s.
-
-- `InputModule`: Protocol with `start()`, `stop()`, `get_input()`
-- `BaseInputModule`: ABC with running-state management
-
-### output/ (`base.py`, `router.py`)
-
-Output modules deliver agent output to destinations.
-
-- `OutputModule`: Protocol with `write()`, `write_stream()`, `flush()`
-- `BaseOutputModule`: ABC with common lifecycle hooks
-- `OutputRouter` (`router.py`): Sends text to every output, named blocks
-  (`[/output_name]...[output_name/]`) to theirs, and typed events to all.
-- `MultiOutputRouter` (`router.py`): Router variant that dispatches to multiple
-  output modules simultaneously.
+`execution_mode` says it. `DIRECT`, the default, waits for the result within the turn.
+`BACKGROUND` lets the turn go on, and the result comes as an event. `STATEFUL` is for a tool
+that stays open over several turns. Calls of one answer run at the same time; a tool with
+`is_concurrency_safe = False` runs in the order the model wrote the calls. What else a tool
+author has to know is in `../core/tools/README.md`.

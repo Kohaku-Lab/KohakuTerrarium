@@ -1,5 +1,5 @@
 <template>
-  <section data-place="version" class="kt-v2-card p-5 tight:p-3 flex flex-col gap-4" data-test="software-version-card">
+  <section data-place="version" class="kt-v2-card p-4 flex flex-col gap-4" data-test="software-version-card">
     <div class="flex items-center gap-4 min-w-0">
       <BrandMark class="w-14 h-14 tight:w-11 tight:h-11 rounded-full shrink-0" />
       <div class="flex-1 min-w-0">
@@ -17,7 +17,7 @@
     <div v-if="auth.mayChangeHost" class="kt-v2-line border-t pt-3 flex items-center gap-3 flex-wrap" :data-status="update.status.value">
       <span :class="[statusIcon, statusTone]" class="kt-text-title shrink-0" />
       <div class="flex-1 min-w-48">
-        <div class="kt-text-body font-medium text-warm-800 dark:text-warm-100">{{ statusText }}</div>
+        <div class="kt-text-body text-warm-800 dark:text-warm-100" :class="update.managed.value && 'font-medium'">{{ statusText }}</div>
         <div v-if="checkedText" class="kt-text-caption text-warm-500">{{ checkedText }}</div>
       </div>
       <div v-if="update.managed.value" class="flex items-center gap-2 flex-wrap">

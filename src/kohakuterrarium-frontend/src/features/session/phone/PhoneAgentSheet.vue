@@ -1,5 +1,5 @@
 <template>
-  <AppSheet :depth="ctx.sheetDepth.value" :close-label="t('close')" test-id="phone-agent-sheet" @close="ctx.closeSheet()" @back="ctx.backSheet()">
+  <AppSheet :title="name" :depth="ctx.sheetDepth.value" :close-label="t('close')" test-id="phone-agent-sheet" @close="ctx.closeSheet()" @back="ctx.backSheet()">
     <template #title>
       <span class="flex-1 min-w-0 flex items-center gap-2">
         <CreatureMark :state="row?.state || 'stopped'" />
@@ -33,6 +33,10 @@
           <span class="text-warm-500">{{ t("phone.tokens") }}</span>
           <span class="font-mono text-warm-700 dark:text-warm-200">{{ formatTokens(row.tokens) }}</span>
         </div>
+        <button v-if="creature && ctx.canChangeLook(creature)" type="button" class="kt-v2-line border-x-0 border-t-0 w-full min-h-12 flex items-center justify-between gap-3 py-2 border-b text-left" data-test="phone-agent-look" @click="ctx.changeLook(creature)">
+          <span class="text-warm-500">{{ it("looks.change") }}</span>
+          <span class="flex items-center gap-1"><LookFace :id="creature.look" :size="30" /><span class="i-carbon-chevron-right text-warm-400 shrink-0" /></span>
+        </button>
         <button type="button" class="kt-v2-line border-x-0 border-t-0 w-full min-h-12 flex items-center justify-between gap-3 py-2.5 border-b text-left text-warm-500" data-test="phone-agent-links" @click="ctx.openSheet('links', { kind: 'creature', id: row.id })">{{ it("touch.graph.links") }}<span class="i-carbon-chevron-right text-warm-400 shrink-0" /></button>
         <div class="flex items-center justify-between gap-3 py-2.5">
           <span class="text-warm-500">{{ t("phone.job") }}</span>
@@ -61,6 +65,7 @@ import CreatureMark from "@/design/CreatureMark.vue"
 import GuestMark from "@/design/GuestMark.vue"
 import ReturnFailed from "@/features/cluster/away/ReturnFailed.vue"
 import { useMachineTexts } from "@/features/cluster/away/useMachineTexts"
+import LookFace from "@/features/looks/figure/LookFace.vue"
 import { useModelNames } from "@/features/models/inventory/useModelNames"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { agentRows, STATE_TONE } from "@/features/session/model/status/statusModel"
@@ -69,7 +74,7 @@ import { useV2T } from "@/features/session/model/v2Strings"
 import { terrariumAPI } from "@/platform/api/api"
 import { useI18n } from "@/platform/i18n/i18n"
 
-/** One agent on a phone: status, model (opens the model sheet), tokens and job; start or stop it, or open its chat. */
+/** One agent on a phone: status, model (opens the model sheet), tokens, look and job; start or stop it, or open its chat. */
 const nameOfModel = useModelNames()
 const props = defineProps({ name: { type: String, required: true } })
 
@@ -97,6 +102,8 @@ const row = computed(
       rootName: chat._rootSourceName,
     }).find((r) => r.name === props.name) || null,
 )
+
+const creature = computed(() => ctx.instance.value?.creatures?.find((one) => one.name === props.name))
 
 async function lifecycle(verb) {
   if (busy.value) return

@@ -31,6 +31,13 @@ from kohakuterrarium.session.history.branch_paths import (  # noqa: F401 - re-ex
 )
 from kohakuterrarium.session.history.selection import SelectionCompatibility
 from kohakuterrarium.session.history.subagent_calls import as_function_calls
+from kohakuterrarium.session.history.told import (
+    JOB_TOLD,
+    in_call_order,
+    place_ahead,
+    told_message,
+    told_once,
+)
 from kohakuterrarium.session.store.events.digest import REWOUND_EVENT
 from kohakuterrarium.session.store.events.duplicates import (  # noqa: F401 - re-exported
     dedupe_adjacent_duplicate_events,
@@ -409,13 +416,15 @@ def replay_conversation(
     *,
     branch_view: dict[int, int] | None = None,
     include_metadata: bool = False,
+    as_told: bool = False,
 ) -> list[dict[str, Any]]:
     """Rebuild an OpenAI-shape message list from the event log.
 
     Events are branch-filtered and emitted in provider-ready message order.
     Consecutive text chunks coalesce, tool announcements pair with tool results,
     system prompts remain ordered, and compaction ranges become one summary.
-    Unknown observability events are ignored.
+    Unknown observability events are ignored. ``as_told`` gives the results of
+    jobs in the words and at the places the model had them, not the plain ones.
     """
     events_list = as_function_calls(dedupe_adjacent_duplicate_events(events))
     parent_paths = index_parent_paths(events_list)
@@ -469,6 +478,9 @@ def replay_conversation(
     turn_starts: dict[Any, int] = {}
     # Each message the user wrote: what holds it, and where it begins there.
     written: list[tuple[dict[str, Any] | None, int]] = []
+    # Where the messages since the last run begin, and the words that a job runs.
+    begun = 0
+    running: set[int] = set()
 
     def _flush_text() -> None:
         nonlocal merge_image
@@ -542,6 +554,8 @@ def replay_conversation(
             replaced_rules,
         )
     }
+    if as_told:
+        events_list = told_once(events_list, eligible_ids)
     for evt in project_assistant_rounds(events_list, eligible_ids):
         etype = evt.get("type", "")
         eid = evt.get("event_id")
@@ -602,7 +616,7 @@ def replay_conversation(
             "plugin_hook_timing",
             "processing_start",
             "processing_complete",
-        ):
+        ) or (etype == JOB_TOLD and not as_told):
             continue
 
         # Structural events delimit streamed assistant text.
@@ -625,6 +639,17 @@ def replay_conversation(
             messages.append(message)
             written.append((message, 0))
             turn_starts.setdefault(evt.get("turn_index"), len(messages) - 1)
+        elif etype == "processing_end":
+            begun = len(messages)
+        elif etype == JOB_TOLD:
+            message = told_message(evt, include_metadata)
+            if evt["running"]:
+                running.add(id(message))
+            at = place_ahead(messages, begun) if evt.get("ahead") else len(messages)
+            for turn, start in turn_starts.items():
+                turn_starts[turn] = start + (start >= at)
+            injected_at += injected_at >= at
+            messages.insert(at, message)
         elif etype == REWOUND_EVENT:
             _rewind(messages, turn_starts, evt)
             injected_at = -1
@@ -724,6 +749,8 @@ def replay_conversation(
         merge_image = etype == "assistant_image"
 
     _flush_text()
+    if as_told:
+        in_call_order(messages, running)
     return messages
 
 

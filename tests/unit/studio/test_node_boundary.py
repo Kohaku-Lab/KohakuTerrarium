@@ -11,6 +11,7 @@ import kohakuterrarium
 
 SOURCE = Path(kohakuterrarium.__file__).parent
 ACQUIRE = {"as_engine", "host_engine_or_none", "get_engine"}
+NAMES_ONE = {"request", "payload", "block", "one"}
 INTERNALS = {"_creatures", "_topology", "_environments", "_session_stores"}
 SERVICES = {"service", "svc", "here", "runtime", "local"}
 
@@ -65,8 +66,8 @@ def _reaches(node: ast.AST) -> bool:
             return _name(node.func) in ACQUIRE
         case ast.Attribute(value=ast.Name(id="self")):
             return False
-        # The browser a device asked with, not a creature's agent.
-        case ast.Attribute(value=ast.Name(id="request"), attr="agent"):
+        # The browser of a request, and the name of an agent in a row or a body.
+        case ast.Attribute(value=ast.Name(id=name), attr="agent") if name in NAMES_ONE:
             return False
         case ast.Attribute():
             of_service = node.attr == "engine" and _name(node.value) in SERVICES

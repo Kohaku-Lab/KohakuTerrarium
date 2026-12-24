@@ -154,6 +154,21 @@ def restore(creature: "Creature", generation: int) -> None:
     creature.generation, creature.spawn = generation, configured(creature)
 
 
+def in_line(stated: SpawnConfig, above: SpawnConfig) -> SpawnConfig:
+    """``stated`` with ``first`` and ``ratio`` of the creator where it leaves them open."""
+    return replace(
+        stated,
+        first=above.first if stated.first is None else stated.first,
+        ratio=above.ratio if stated.ratio is None else stated.ratio,
+    )
+
+
+def follow_line(creature: "Creature", above: SpawnConfig) -> bool:
+    """Take the open limits of ``creature`` from its creator; whether any changed."""
+    before, creature.spawn = creature.spawn, in_line(creature.spawn, above)
+    return creature.spawn != before
+
+
 def room_below(engine: "Terrarium", creature: "Creature") -> Room:
     """How full the team of ``creature`` is."""
     line = _line(engine, creature)

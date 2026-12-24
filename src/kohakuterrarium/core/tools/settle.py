@@ -54,6 +54,7 @@ _YES = frozenset({"true", "yes", "on", "1"})
 _NO = frozenset({"false", "no", "off", "0"})
 _NOTHING = frozenset({"", "null", "none", "undefined"})
 _NUMBER = re.compile(r"[+-]?(\d{1,3}(,\d{3})+|\d+)(\.\d*)?|[+-]?\.\d+")
+_FENCED = re.compile(r"```[\w-]*[ \t]*\n(.*?)\n?[ \t]*```", re.S)
 _NAMES = re.compile(r"[^\s,\[\]{}\"']+(\s*,\s*[^\s,\[\]{}\"']+)+\s*,?")
 _QUOTES = ('""', "''", "``", "“”", "‘’")
 _PATHS = frozenset({"path", "pwd", "config_path"})
@@ -396,10 +397,15 @@ _READ: dict[str, Callable[[Any], tuple[Any] | None]] = {
 
 def _from_json(given: Any, kind: type) -> tuple[Any] | None:
     """``given`` read as JSON or as Python writes it, when that is a ``kind``."""
-    if not isinstance(given, str) or given.strip()[:1] not in ("[", "{"):
+    if not isinstance(given, str):
+        return None
+    bare = given.strip()
+    if fenced := _FENCED.fullmatch(bare):
+        bare = fenced[1].strip()
+    if bare[:1] not in ("[", "{"):
         return None
     # An XML attribute can hold the quotes of JSON only as entities.
-    for text in (given.strip(), html.unescape(given.strip())):
+    for text in (bare, html.unescape(bare)):
         for read in (json.loads, ast.literal_eval):
             try:
                 value = read(text)

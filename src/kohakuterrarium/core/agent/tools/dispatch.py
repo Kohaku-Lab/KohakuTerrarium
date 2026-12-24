@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from kohakuterrarium.core.agent.tools.runtime_tools import AgentRuntimeToolsMixin
+from kohakuterrarium.core.agent.tools.told import record_told
 from kohakuterrarium.core.asyncio_compat import request_cancellation
 from kohakuterrarium.core.jobs.backgroundify import BackgroundifyHandle, PromotionResult
 from kohakuterrarium.core.controller.controller import Controller
@@ -198,13 +199,14 @@ class AgentToolsMixin(AgentRuntimeToolsMixin):
             and tool_call_id
             and controller.conversation.unanswered_tool_call(tool_call_id) is not None
         ):
-            controller.conversation.append(
+            word = controller.conversation.append(
                 "tool",
                 self._goes_on(job_id),
                 tool_call_id=tool_call_id,
                 name=self._called_name(job_id),
                 metadata={"job_id": job_id, "tool_result_phase": "final"},
             )
+            record_told(self, word, running=[job_id])
 
         if hasattr(self, "plugins") and self.plugins:
             asyncio.create_task(
@@ -456,26 +458,30 @@ class AgentToolsMixin(AgentRuntimeToolsMixin):
     ) -> None:
         """Add the end of each call as the ``tool`` message its provider expects."""
         for ending in endings:
-            controller.conversation.append(
+            message = controller.conversation.append(
                 "tool",
                 ending.told(),
                 tool_call_id=tool_call_ids.get(ending.job_id, ending.job_id),
                 name=self._called_name(ending.job_id),
                 metadata={"job_id": ending.job_id, "tool_result_phase": "final"},
             )
+            if ending.stopped or ending.job_id.startswith("agent_"):
+                record_told(self, message, jobs=[ending.job_id])
 
     def _add_results(self, controller: Controller, endings: list[Ending]) -> None:
         """Add the ends of calls of a text format, which has no message of their own."""
-        controller.conversation.append(
+        jobs = [ending.job_id for ending in endings]
+        message = controller.conversation.append(
             "user",
             join_user_contents([ending.block() for ending in endings])[0],
             metadata={
                 "origin_known": False,
                 "kind": TOOL_FEEDBACK_KIND,
-                "job_ids": [ending.job_id for ending in endings],
+                "job_ids": jobs,
                 "tool_result_phase": "final",
             },
         )
+        record_told(self, message, jobs=jobs)
 
 
 @dataclass(frozen=True, slots=True)

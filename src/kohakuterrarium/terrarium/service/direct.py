@@ -8,6 +8,7 @@ from kohakuterrarium.core.turn import ReplyCapture
 from kohakuterrarium.errors import InvalidRequestError, NotFoundError
 from kohakuterrarium.modules.output.event import ACTION_TIMEOUT, UIReply
 from kohakuterrarium.modules.output.questions.model import (
+    NO,
     is_proposal,
     split_version_id,
 )
@@ -139,6 +140,12 @@ def answer_approval(question: Question, allow: bool, *, user: str) -> None:
         raise NotFoundError("The approval has been given or closed already")
 
 
+def decline_question(question: Question) -> None:
+    """The user's "no, or not now", which begins no turn of a creature that goes on."""
+    if not _submit(question, NO, {}, None):
+        raise NotFoundError("The question has been answered or closed already")
+
+
 async def close_question(question: Question, *, user: str) -> bool:
     """End a question as if its time had run out; whether it was still open."""
     if _submit(question, ACTION_TIMEOUT, {}, user):
@@ -165,7 +172,7 @@ def _choice(question: Question, text: str) -> str:
     raise InvalidRequestError(f"Answer with one of: {names}")
 
 
-def _submit(question: Question, action: str, values: dict, user: str) -> bool:
+def _submit(question: Question, action: str, values: dict, user: str | None) -> bool:
     reply = UIReply(event_id=question.id, action_id=action, values=values, user=user)
     accepted, _status = question.creature.agent.output_router.submit_reply_with_status(
         reply
@@ -178,6 +185,7 @@ __all__ = [
     "answer_approval",
     "answer_question",
     "close_question",
+    "decline_question",
     "open_questions_of",
     "question_of",
     "send_direct",

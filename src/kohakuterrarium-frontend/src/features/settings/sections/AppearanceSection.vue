@@ -17,7 +17,7 @@
           <el-switch v-model="looksShown" />
         </SettingsRow>
         <SettingsRow v-if="looksShown" data-test="settings-looks-size" :title="t('looks.size')" :hint="t('looks.sizeHint')">
-          <el-segmented v-model="chatSize" :options="sizeOptions" size="small" />
+          <Segments v-model="chatSize" :options="sizeOptions" :label="t('looks.size')" />
         </SettingsRow>
       </SettingsGroup>
 
@@ -31,14 +31,14 @@
           <KButton v-else size="sm" variant="ghost" :disabled="zoom === defaultZoom" @click="setZoom(defaultZoom)">{{ t("common.reset") }}</KButton>
         </SettingsRow>
         <SettingsRow :title="t('settings.prefs.readingSize')">
-          <el-segmented :model-value="theme.readingSize" :options="readingSizeOptions" size="small" @change="theme.setReadingSize" />
+          <Segments :model-value="theme.readingSize" :options="readingSizeOptions" :label="t('settings.prefs.readingSize')" @update:model-value="theme.setReadingSize" />
         </SettingsRow>
         <SettingsRow data-test="settings-layout" :title="t('density.layout')" :hint="t('density.layoutHint')">
-          <el-segmented :model-value="layout" :options="layoutOptions" size="small" @change="setOverride" />
+          <Segments :model-value="layout" :options="layoutOptions" :label="t('density.layout')" @update:model-value="setOverride" />
         </SettingsRow>
       </SettingsGroup>
 
-      <section v-if="overlays.size" class="flex flex-col gap-3" data-place="overlays">
+      <section v-if="overlays.size" class="flex flex-col gap-0.5" data-place="overlays">
         <h3 class="m-0 kt-text-micro uppercase tracking-wider text-warm-500">{{ t("overlays.section.title") }}</h3>
         <OverlaysSettings />
       </section>
@@ -58,6 +58,7 @@
 <script setup>
 import { computed } from "vue"
 
+import Segments from "@/design/choice/Segments.vue"
 import TextSizeSteps from "@/design/textSize/TextSizeSteps.vue"
 import { CHAT_SIZES, chatSize, looksShown } from "@/features/looks/store/shown"
 import SectionShell from "@/features/session/settings/SectionShell.vue"
@@ -85,10 +86,10 @@ const { isCompact, override, setOverride } = useDensity()
 
 const localeOptions = SUPPORTED_LOCALES.map((value) => ({ value, label: LOCALE_DISPLAY_NAMES[value] || value }))
 const LAYOUTS = ["auto", "compact", "desktop"]
-const layoutOptions = computed(() => LAYOUTS.map((value) => ({ value, label: t(`density.${value}`) })))
+const layoutOptions = computed(() => LAYOUTS.map((value) => ({ id: value, label: t(`density.${value}`) })))
 const layout = computed(() => (LAYOUTS.includes(override.value) ? override.value : "desktop"))
-const sizeOptions = computed(() => CHAT_SIZES.map((value) => ({ value, label: t(`looks.size.${value}`) })))
-const readingSizeOptions = computed(() => READING_SIZES.map((value) => ({ value, label: t(`settings.prefs.readingSize.${value}`) })))
+const sizeOptions = computed(() => CHAT_SIZES.map((value) => ({ id: value, label: t(`looks.size.${value}`) })))
+const readingSizeOptions = computed(() => READING_SIZES.map((value) => ({ id: value, label: t(`settings.prefs.readingSize.${value}`) })))
 
 // Zoom is kept per device class; the row shows the one this screen uses.
 const zoom = computed(() => (isCompact.value ? theme.mobileZoom : theme.desktopZoom))

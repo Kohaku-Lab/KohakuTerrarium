@@ -38,6 +38,8 @@ from kohakuterrarium.llm.profiles.resolve import (
     load_backends,
     save_backend,
 )
+from kohakuterrarium.packages.installed.newer import newer_packages
+from kohakuterrarium.packages.walk import list_packages
 from kohakuterrarium.studio.identity.llm import _Unset
 from kohakuterrarium.studio.identity.llm.uses import uses_elsewhere
 from kohakuterrarium.utils.config_dir import saved_sessions_dir
@@ -78,11 +80,38 @@ def list_backend_types() -> list[dict[str, Any]]:
     return rows
 
 
+def _behind(backend_types: set[str]) -> dict[str, dict[str, Any]]:
+    """Of the packages that provide ``backend_types`` those that are behind: the version
+    ``installed``, the newer ``version``, and whether it is ``linked``."""
+    providing = {
+        descriptor.package
+        for descriptor in map(package_backend, backend_types)
+        if descriptor is not None
+    }
+    packages = (
+        [p for p in list_packages() if p["name"] in providing] if providing else []
+    )
+    newer = newer_packages(packages)
+    return {
+        package["name"]: {
+            "installed": str(package["version"]),
+            "version": newer[package["name"]].version,
+            "linked": not newer[package["name"]].command,
+        }
+        for package in packages
+        if package["name"] in newer
+    }
+
+
 def list_backends() -> list[dict[str, Any]]:
-    """Return built-in and user-configured backends as Studio records."""
+    """Return built-in and user-configured backends as Studio records.
+
+    ``newer`` is what :func:`_behind` says of the package a backend comes from.
+    """
     rows = []
     package_records = package_provider_records()
     backends = load_backends()
+    behind = _behind({backend.backend_type for backend in backends.values()})
     for name, backend in backends.items():
         descriptor = package_backend(backend.backend_type)
         if backend == package_records.get(name):
@@ -111,6 +140,7 @@ def list_backends() -> list[dict[str, Any]]:
                 "built_in": source == "builtin",
                 "source": source,
                 "package": descriptor.package if descriptor else "",
+                "newer": behind.get(descriptor.package) if descriptor else None,
                 "credentials": descriptor.credentials if descriptor else "api_key",
                 "exclusive_to": exclusive_to(backend.backend_type),
                 "has_token": backend_api_key(name, backend.api_key_env)

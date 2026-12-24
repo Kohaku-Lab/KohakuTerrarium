@@ -1,7 +1,7 @@
 <template>
   <div class="h-full w-full flex overflow-hidden bg-warm-50 dark:bg-warm-950" data-test="touch-shell">
     <TouchList v-if="two" :page="list" class="shrink-0 w-[var(--kt-list-column)]"><TouchNav v-show="!keyboard.isOpen.value" :current="current" @go="go" /></TouchList>
-    <div class="flex-1 min-w-0 flex flex-col overflow-hidden" role="main" data-test="touch-main">
+    <div ref="mainEl" class="flex-1 min-w-0 flex flex-col overflow-hidden" role="main" :aria-label="main || !two ? title : null" data-test="touch-main">
       <TouchHeader v-if="main && !hasOwnHeader" v-show="!cramped" :title="title" :root="!!root || alone" @back="back" />
       <!-- A flex column: the page takes its height with `flex-1`. -->
       <div v-if="main || !two" class="flex-1 min-h-0 flex flex-col overflow-hidden"><TabContent /></div>
@@ -17,7 +17,7 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, provide, watch } from "vue"
+import { computed, onBeforeUnmount, provide, ref, watch } from "vue"
 
 import BrandMark from "@/features/shell/macro/BrandMark.vue"
 import TabContent from "@/features/shell/tabs/strip/TabContent.vue"
@@ -39,6 +39,7 @@ import { useTouchBack } from "@/features/shell/touch/navigation/useTouchBack"
 import { useTouchNav } from "@/features/shell/touch/navigation/useTouchNav"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { useI18n } from "@/platform/i18n/i18n"
+import { enterTapped } from "@/platform/keyboard/focus/regions"
 
 /**
  * The phone's shell: one page at a time under one header, the main pages
@@ -87,5 +88,12 @@ useTouchNav()
 watch(
   () => tabs.activeId,
   () => (waiting.open.value = false),
+)
+// Whoever listens to the page goes on in the one that a tap opened.
+const mainEl = ref(null)
+watch(
+  () => tabs.activeId,
+  () => enterTapped(mainEl.value),
+  { flush: "post" },
 )
 </script>

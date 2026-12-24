@@ -90,10 +90,10 @@ class TestSettleArguments:
         assert settle_arguments(args, self.SCHEMA) == (args, "")
 
     def test_values_of_the_wanted_type_are_read_and_the_given_args_kept(self):
-        args = {"rows": " [1, 2] ", "spec": "{}", "text": "[1]"}
+        args = {"rows": "```json\n[1, 2]\n```", "spec": " {} ", "text": "[1]"}
         decoded, _ = settle_arguments(args, self.SCHEMA)
         assert decoded == {"rows": [1, 2], "spec": {}, "text": "[1]"}
-        assert args["rows"] == " [1, 2] "
+        assert args["rows"].startswith("```json")
 
     def test_the_body_of_a_tool_that_takes_one_is_not_read_as_json(self):
         schema = {"properties": {"rows": {"type": "array"}, "content": {}}}

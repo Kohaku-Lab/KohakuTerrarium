@@ -4,6 +4,11 @@ import os
 import subprocess
 from pathlib import Path
 
+from kohakuterrarium import launcher
+from kohakuterrarium.launcher.paths import runtime_dir
+
+_REMOVAL = Path(launcher.__file__).with_name("removal.ps1").read_text(encoding="utf-8")
+
 
 def _quoted(paths: list[Path]) -> str:
     return ",".join("'" + str(path).replace("'", "''") + "'" for path in paths)
@@ -11,12 +16,14 @@ def _quoted(paths: list[Path]) -> str:
 
 def remove_later(paths: list[Path], when_empty: list[Path]) -> None:
     """Delete ``paths`` once this process and its parent (the launcher) are gone, then
-    those of the folders ``when_empty`` that have nothing in them, in that order."""
+    those of the folders ``when_empty`` that have nothing in them, in that order.
+
+    What an open KT still uses waits in the runtime folder for the next sign-in."""
     pids = ",".join(str(p) for p in {os.getpid(), os.getppid()})
+    beside = runtime_dir()
     script = (
         f"Wait-Process -Id {pids} -ErrorAction SilentlyContinue; Start-Sleep -Seconds 2; "
-        f"foreach ($p in @({_quoted(paths)})) "
-        "{ Remove-Item -LiteralPath $p -Recurse -Force -ErrorAction SilentlyContinue }; "
+        f"{_REMOVAL}\n$null = Remove-All @({_quoted(paths)}) {_quoted([beside])}; "
         f"foreach ($p in @({_quoted(when_empty)})) "
         "{ if ((Test-Path -LiteralPath $p) -and -not (Get-ChildItem -LiteralPath $p -Force)) "
         "{ Remove-Item -LiteralPath $p -Force -ErrorAction SilentlyContinue } }"

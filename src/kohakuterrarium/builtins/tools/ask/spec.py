@@ -2,6 +2,7 @@
 
 import contextlib
 import json
+import re
 from collections.abc import Callable
 from typing import Any
 
@@ -27,6 +28,7 @@ from kohakuterrarium.modules.output.questions.model import (
 from kohakuterrarium.parsing import ToolCallEvent
 
 _TEXTS = ("text", "yes", "undo", "until")
+_SAID = ("title", "text", "yes")
 
 
 async def question_event(
@@ -49,6 +51,35 @@ async def question_event(
         interactive=True,
         id=version_id(question_id, number),
         payload=spec,
+    )
+
+
+_GIT_WORDS = re.compile(
+    r"\b(?:un)?(?:commit|merg|push)\w*"
+    r"|提交|合併|合并|推送|コミット|マージ|プッシュ|커밋|병합|푸시",
+    re.IGNORECASE,
+)
+
+
+def left_out(args: dict[str, Any]) -> str:
+    """What the asker may have forgotten in the work it hands in, "" for nothing.
+
+    It shows a diff or speaks of a commit, a merge or a push, and lists no command.
+    """
+    show, options = _entries(args.get("show")), _entries(args.get("options"))
+    handed_in = args.get("yes") and not options
+    if not handed_in or _entries(args.get("then")):
+        return ""
+    if args.get("then") is None and any(map(is_diff, show)):
+        # That is refused with a reason of its own.
+        return ""
+    says = any(_GIT_WORDS.search(str(args.get(name) or "")) for name in _SAID)
+    if not says and not any(map(is_diff, show)):
+        return ""
+    return (
+        "Not shown yet: a yes to this runs nothing, since `then` lists no command. "
+        "Ask again with the commands that commit and merge the work, or as it is if "
+        "the user does that."
     )
 
 
@@ -193,4 +224,4 @@ def _line(raw: Any) -> str:
     return " ".join(str(raw or "").split())[:MAX_TITLE]
 
 
-__all__ = ["question_event", "title_of"]
+__all__ = ["left_out", "question_event", "title_of"]

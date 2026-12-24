@@ -1,13 +1,13 @@
 <template>
-  <div class="space-y-3" data-test="overlays-settings">
+  <div class="space-y-2" data-test="overlays-settings">
     <p class="kt-text-caption text-warm-500">{{ t("overlays.description") }}</p>
     <section v-if="pets.length" class="kt-v2-card space-y-3 p-4" :aria-label="t('overlays.pet.title')" data-test="pet-selection">
-      <h3 class="kt-text-body font-semibold">{{ t("overlays.pet.title") }}</h3>
+      <h3 class="kt-text-body font-medium">{{ t("overlays.pet.title") }}</h3>
       <p class="kt-text-caption text-warm-500">{{ t("overlays.pet.hint") }}</p>
       <div class="flex flex-wrap items-end gap-4">
         <label class="flex min-w-48 flex-1 flex-col gap-2 kt-text-body"
           >{{ t("overlays.pet.type") }}
-          <select :value="choice.selected || ''" class="min-h-10 rounded border border-warm-300 bg-transparent px-3 dark:border-warm-600" data-test="pet-type" @change="selectPet($event.target.value)">
+          <select :value="choice.selected || ''" class="input-field min-h-10" data-test="pet-type" @change="selectPet($event.target.value)">
             <option v-if="!pets.some((o) => o.key === choice.selected)" :value="choice.selected || ''" disabled>{{ t("overlays.pet.unavailable") }}</option>
             <option v-for="pet in pets" :key="pet.key" :value="pet.key">{{ pet.label }}</option>
           </select>
@@ -35,7 +35,7 @@
         {{ windowFailure(overlay.key) }} <button type="button" class="underline" @click="retryOverlayWindow(overlay.key)">{{ t("overlays.retryDesktop") }}</button>
       </p>
       <details v-if="settingsFor(overlay)" class="mt-3 border-t border-warm-200 pt-3 dark:border-warm-700" data-test="overlay-settings" @toggle="(event) => (expanded[overlay.key] = event.target.open)">
-        <summary class="cursor-pointer kt-text-body">{{ settingsFor(overlay).label }}</summary>
+        <FoldSummary class="kt-text-body">{{ settingsFor(overlay).label }}</FoldSummary>
         <component :is="settingsFor(overlay).component" v-if="expanded[overlay.key]" :active="true" />
       </details>
     </div>
@@ -46,6 +46,7 @@
 <script setup>
 import { computed, reactive } from "vue"
 
+import FoldSummary from "@/design/text/FoldSummary.vue"
 import { isOverlayVisible, isWindowAllowed, overlays, resetOverlay, setWindowAllowed, toggleOverlay, isPetOverlay, petSelection, selectPet, showOverlay, hideOverlay } from "@/ext/overlay/overlays"
 import { resetNativeOverlay, retryOverlayWindow, wantsWindow, windowFailure } from "@/ext/overlay/overlayWindows"
 import { windowPreference } from "@/ext/overlay/overlays"

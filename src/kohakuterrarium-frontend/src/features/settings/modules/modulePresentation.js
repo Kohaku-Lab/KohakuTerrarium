@@ -59,7 +59,11 @@ export function modulePresentation(module, values, t) {
             (spec.values || []).map((value) => [
               value,
               known
-                ? translated(t, `settings.moduleValue.${value}`, spec.labels?.[value] || value)
+                ? translated(
+                    t,
+                    `${prefix}.${key}.value.${value}`,
+                    translated(t, `settings.moduleValue.${value}`, spec.labels?.[value] || value),
+                  )
                 : spec.labels?.[value] || value,
             ]),
           ),

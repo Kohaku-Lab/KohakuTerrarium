@@ -144,7 +144,14 @@ def add_config_subparser(subparsers):
     mcp_sub = mcp_parser.add_subparsers(dest="config_mcp_command")
     mcp_sub.add_parser("list", help="List MCP servers")
     m_add = mcp_sub.add_parser("add", help="Add or update an MCP server")
-    m_add.add_argument("name", nargs="?", default=None)
+    m_add.add_argument(
+        "words",
+        nargs=argparse.REMAINDER,
+        metavar="[NAME] COMMAND | URL | JSON",
+        help="what the README of the server gives; without it, kt asks",
+    )
+    m_test = mcp_sub.add_parser("test", help="Start an MCP server once")
+    m_test.add_argument("name")
     m_edit = mcp_sub.add_parser("edit", help="Edit an existing MCP server")
     m_edit.add_argument("name")
     m_del = mcp_sub.add_parser("delete", help="Delete an MCP server")

@@ -37,6 +37,7 @@ tags:
 | `name` | str | 文件夹的名称 | 否 | 生物名称。生态瓶的成员必须有名称。 |
 | `description` | str | `""` | 否 | 显示在生物的列表里。 |
 | `version` | str | `"1.0"` | 否 | 信息用。 |
+| `look` | str | 随机 | 否 | 生物一开始的[形象](../guides/settings.md#生物的图片)：`aquamarine`、`black-jade`、`celestite`、`coral`、`fluorite`、`iolite`、`jade`、`kohaku`、`kt`、`lapis`、`moss-agate`、`obsidian`、`onyx`、`opal`、`rubellite`、`sapphire`、`shell`、`sunstone`、`taaffeite`，或你自己做的图的 id（`own-…`）。在会话里换过的优先。 |
 | `base_config` | str | `null` | 否 | 从哪一只生物改起（`@package/path`、`creatures/<name>`，或相对路径）。 |
 | `controller` | dict | `{}` | 否 | LLM/控制器块。见 [控制器](#controller-块)。 |
 | `system_prompt` | str | `"You are a helpful assistant."` | 否 | 行内系统提示词。 |
@@ -344,7 +345,7 @@ tools:
 |---|---|---|---|
 | `name` | str |（无）| 子代理识别字。 |
 | `type` | str | `"builtin"` | `builtin`、`custom`、`package`。 |
-| `module` | str |（无）| 给 `custom`/`package` 用。 |
+| `module` | str |（无）| 给 `custom`/`package` 用。 用 `package` 而不写它时，由已安装包的清单说明 `name` 在哪里。 |
 | `config` | str |（无）| 模块里具名的 config 对象 (例如 `MY_AGENT_CONFIG`)。YAML key 是 `config`；存到 dataclass 属性 `config_name`。 |
 | `description` | str |（无）| 父代理提示词里用到的描述。 |
 | `tools` | list[str] | preset 的值，否则 `[]` | 子代理被允许使用的工具。对内置子代理写 `[]` 表示没有工具。 |
@@ -528,6 +529,7 @@ output_wiring:
 | `command` | str |（无）| stdio 运行文件。 |
 | `args` | list[str] | `[]` | stdio 参数。 |
 | `env` | dict[str,str] | `{}` | stdio 环境变量。 |
+| `cwd` | str | 工作文件夹 | stdio 服务器运行的文件夹；相对路径从工作文件夹算起。 |
 | `url` | str |（无）| `streamable_http`、`http` 或 `sse` transport 的 URL。 |
 | `headers` | dict[str,str] | `{}` | 发到 `url` 的 HTTP header，例如 `Authorization`。 |
 | `connect_timeout` | float | 不限 | 连接最多花几秒。 |
@@ -721,6 +723,7 @@ KT 的每个进程有东西要记录时，会在 `~/.kohakuterrarium/logs/` 里�
 
 由 `kohakuterrarium.terrarium.config.load_terrarium_config` 加载。
 
+<!-- kt-docs: not run: the fields and their types -->
 ```yaml
 terrarium:
   name: str
@@ -731,6 +734,7 @@ terrarium:
     - name: str
       base_config: str   # 旧别名：`config:`
       privileged: bool   # 默认 false
+      parent: str        # 创建它的成员
       channels:
         listen: [str]
         can_send: [str]
@@ -740,6 +744,8 @@ terrarium:
   channels:
     <name>:
       description: str
+      creator: str       # 它属于哪个成员
+      closed: bool       # 默认 false
     # 或简写，字符串就是 description：
     # <name>: "description"
 ```
@@ -772,19 +778,23 @@ terrarium:
 | `name` | str |（无）| 生物名称。 |
 | `base_config` (或 `config`) | str |（无）| Config 路径 (Agent config)。 |
 | `privileged` | bool | `false` | 让这个成员成为[特权节点](../concepts/multi-agent/privileged-node.md)。没有它，成员只能管理自己派生的生物。 |
+| `parent` | str |（无）| 这个成员属于谁，就像是由对方派生的一样：对方能管理它和它下面的生物。`root` 指的是 root。`spawn` 没写的部分沿用对方的上限。 |
+| `generation` | int | 从 `parent` 算出 | 在创建者这条线上的第几代，下面能有几只生物由它算出：没有 `parent`，或 `parent` 是特权生物时是 1。 |
 | `channels.listen` | list[str] | `[]` | 生物消费的频道。 |
 | `channels.can_send` | list[str] | `[]` | 生物能发布的频道。特权生物能发布到每一条频道。 |
 | `output_log` | bool | `false` | 把生物最近说的和做的留在内存里，给把 KT 当成库使用的程序读：[`creature.get_log_entries()` 与 `creature.get_log_text()`](python.md)。记录留在生物运行的地方，恢复之后从空的开始。 |
 | `output_log_size` | int | `100` | 记录保留几条，超过时最旧的先丢掉。一条是一段文字或一个活动，例如一次工具调用。 |
 | `output_wiring` | list | `[]` | 框架层级把这只生物轮次结束的输出自动送给其他生物。条目形状见 [输出接线](#输出接线)。 |
 
-配方写了团队里没有的东西时仍然会运行：`listen` 或 `can_send` 里的频道既没有声明、也不是成员的名称，或 `output_wiring` 的目标不是任何生物的名称。对话上方的一行字、`kt run`、`kt ui` 和 `kt doctor <recipe>` 都会说出来；看起来写错的键，以及 `root:` 底下的 `name`（root 永远叫做 `root`）也一样。
+配方写了团队里没有的东西时仍然会运行：`listen` 或 `can_send` 里的频道既没有声明、也不是成员的名称，`output_wiring` 的目标不是任何生物的名称，或 `parent`、`creator` 写的不是成员。对话上方的一行字、`kt run`、`kt ui` 和 `kt doctor <recipe>` 都会说出来；看起来写错的键，以及 `root:` 底下的 `name`（root 永远叫做 `root`）也一样。
 
 频道条目字段：
 
 | 字段 | 类型 | 默认 | 说明 |
 |---|---|---|---|
 | `description` | str | `""` | 会写在频道拓扑提示词里。 |
+| `creator` | str |（无）| 频道属于哪个成员。这个成员和它上面的生物可以修改、关闭、删除它。没写时属于特权生物。 |
+| `closed` | bool | `false` | 只有创建者、它上面的生物和特权生物能加入成员。 |
 
 所有图频道都是广播：每个监听者都收到每一次 send。
 旧的 `type:` 字段仍会被解析，但引擎层直接忽略；新设置请省略它。
@@ -884,10 +894,12 @@ registrations:                    # 省略：这两项；写出：只有写到�
 自己创建引擎时，先设置注册项，再传给 `Terrarium(drive_registrations=[registration])`：
 
 ```python
+from kohakuterrarium.terrarium.drive.config import default_registrations
 from kohakuterrarium.terrarium.drive.registration.options import (
     apply_registration_wake_policy,
 )
 
+registration = default_registrations()[0]
 apply_registration_wake_policy(registration, unconditional_wake=True)
 ```
 
@@ -1146,10 +1158,10 @@ presets:
 全局 MCP registry。除了自己的 `mcp_servers:` 之外，每只生物都会得到这些 server。
 
 ```yaml
-- name: sqlite
+- name: git
   transport: stdio
-  command: mcp-server-sqlite
-  args: ["/path/to/db"]
+  command: uvx
+  args: ["mcp-server-git"]
   env: {}
 - name: web_api
   transport: streamable_http
@@ -1166,6 +1178,7 @@ presets:
 | `command` | str |（无）| stdio 运行文件。 |
 | `args` | list[str] | `[]` | stdio 参数。 |
 | `env` | dict[str,str] | `{}` | stdio 环境变量。 |
+| `cwd` | str | 工作文件夹 | stdio 服务器运行的文件夹；相对路径从工作文件夹算起。 |
 | `url` | str |（无）| `streamable_http`、`http` 或 `sse` transport 的 URL。 |
 | `headers` | dict[str,str] | `{}` | 发到 `url` 的 HTTP header，例如 `Authorization`。 |
 | `connect_timeout` | float | 不限 | 连接最多花几秒。 |
@@ -1239,6 +1252,7 @@ python_dependencies:
 | `terrariums` | list | `[{name, path?, description?}]`：生态瓶 config，没写 `path` 时在 `terrariums/<name>/` 下。 |
 | `tools` | list | `[{name, module, class}]`：提供的工具类。 |
 | `plugins` | list | `[{name, module, class}]`：提供的插件。 |
+| `subagents` | list | `[{name, module, config?}]`：提供的子代理。`config` 是模块里 `SubAgentConfig` 的名称；没有写时，用名称和 `name` 相同的，或模块里唯一的一个。 |
 | `io` | list | `[{name, module, class}]`：提供的输入／输出模块，以包名称解析。 |
 | `triggers` | list | `[{name, module, class}]`：提供的触发器类。 |
 | `chat_apps` | list | `[{name, title?, module, class}]`：用来联系 Gems 的[聊天应用](../guides/custom-modules.md#聊天应用)。 |
@@ -1254,6 +1268,7 @@ python_dependencies:
 | `llm_presets` | list | `[{name, provider, model, ...}]`：提供的 LLM preset，字段与 [LLM profile](#llm-profile-kohakuterrariumllm_profilesyaml) 的 preset 相同。 |
 | `python_dependencies` | list[str] | Pip requirement 字符串。 |
 
+`class` 可以是类、上面有 `@kohakuterrarium.tool` 的函数，或模块里已经做好的对象。
 条目里的 `class` 也可以写成 `class_name`，`chat_apps` 除外。
 
 安装模式：
