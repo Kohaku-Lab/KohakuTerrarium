@@ -41,11 +41,8 @@ class Relations:
         """What the session at ``path`` records by its metadata."""
         fork = (meta.get("lineage") or {}).get("fork") or {}
         made = [
-            *(
-                one if isinstance(one, dict) else {"session_id": one}
-                for one in meta.get("forked_children") or ()
-            ),
-            *((meta.get(SUCCESSOR_KEY) or {}).get("targets") or ()),
+            *_rows(meta.get("forked_children"), "session_id"),
+            *_rows((meta.get(SUCCESSOR_KEY) or {}).get("targets"), "session_id"),
         ]
         copies = tuple(Path(one["path"]) for one in made if one.get("path"))
         return cls(
@@ -58,7 +55,7 @@ class Relations:
             _known(
                 *(one.get("session_id") for one in made),
                 *map(normalize_session_stem, copies),
-                *(one.get("sid") for one in meta.get("cluster_members") or ()),
+                *(one.get("sid") for one in _rows(meta.get("cluster_members"), "sid")),
             ),
             copies,
         )
@@ -84,6 +81,11 @@ class Relations:
     @property
     def related(self) -> frozenset[str]:
         return (self.parents | self.others) - self.names
+
+
+def _rows(saved: Any, name: str) -> list[dict[str, Any]]:
+    """The rows of a saved list; one that is only text is its ``name``."""
+    return [one if isinstance(one, dict) else {name: one} for one in saved or ()]
 
 
 def _known(*names: Any) -> frozenset[str]:
