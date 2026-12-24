@@ -27,6 +27,7 @@ vi.mock("element-plus", () => ({ ElMessage: toast }))
 import LabRecentPanel from "./LabRecentPanel.vue"
 import { RECENT_LIMIT, useRecentSessions } from "@/features/lab/composables/useRecentSessions"
 import { useHostsStore } from "@/platform/hosts/hosts"
+import { useConversationsStore } from "@/features/shell/store/conversations"
 import { useSessionDeleteStore } from "@/features/shell/store/sessionDelete"
 import { useSessionRenameStore } from "@/features/shell/store/sessionRename"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
@@ -92,7 +93,7 @@ describe("LabRecentPanel", () => {
     const w = mountPanel()
     await flushPromises()
     expect(api.list).toHaveBeenCalledWith({ limit: RECENT_LIMIT, sort: "last_active" })
-    expect(w.find("[data-test='lab-recent']").text()).toContain("40")
+    expect(w.get("[data-test='lab-recent-count']").text()).toBe("2")
     const row = w.find("[data-test='lab-recent-saved_ab12']")
     expect(row.find("[data-test='lab-recent-headline']").text()).toBe("Triaging CI")
     expect(row.find("[data-test='lab-recent-title']").text()).toBe("Nightly triage")
@@ -105,6 +106,16 @@ describe("LabRecentPanel", () => {
     for (const hidden of ["general", "agentCount", "turns", "plain_cd34", "saved_ab12"]) {
       expect(w.find("[data-test='lab-recent']").text()).not.toContain(hidden)
     }
+  })
+
+  it("counts the rows it lists, without the session that runs beside it", async () => {
+    useConversationsStore().rows = [
+      { id: "p", is_live: true, runtime_id: "g1", saved_name: "plain_cd34" },
+    ]
+    const w = mountPanel()
+    await flushPromises()
+    expect(w.find("[data-test='lab-recent-plain_cd34']").exists()).toBe(false)
+    expect(w.get("[data-test='lab-recent-count']").text()).toBe("1")
   })
 
   it("shows the new name of a session that was renamed elsewhere in the window", async () => {
@@ -258,7 +269,7 @@ describe("LabRecentPanel", () => {
       sessions: [{ name: "plain_cd34", terrarium_name: "plain", agents: ["a"] }],
     })
     await flushPromises()
-    expect(w.find("[data-test='lab-recent']").text()).toContain("39")
+    expect(w.get("[data-test='lab-recent-count']").text()).toBe("1")
     expect(w.find("[data-test='lab-recent-plain_cd34']").exists()).toBe(true)
   })
 

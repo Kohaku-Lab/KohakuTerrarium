@@ -8,8 +8,9 @@
       <button type="button" class="block w-full min-w-0 text-left disabled:cursor-wait" :title="shownName" :disabled="resuming" @click.stop="onRowClick">
         <InlineName :defer-click="!instance.is_live" class="block kt-text-body truncate text-warm-800 dark:text-warm-200" :value="shownName" :disabled="!sessionTitle.canRename.value" :rename="sessionTitle.rename" @activate="onRowClick" @editing="editingName = $event" />
         <span v-if="resuming" class="block truncate kt-text-micro text-warm-500" data-test="rail-resuming">{{ resumeLabel(t, instance.saved_name) }}</span>
-        <span v-if="turnState && !asks.length" class="flex items-center gap-2 kt-text-micro" :class="statusColor" data-test="rail-turn">
-          <span class="truncate" :title="turnState === 'outage' ? t('outage.state') : undefined">{{ turnState === "idle" && rested ? rested : t(statusKey) }}</span>
+        <!-- One line: the time wraps out of it when the state needs the room. -->
+        <span v-if="turnState && !asks.length" class="flex flex-wrap gap-x-2 h-[1lh] overflow-hidden kt-text-micro" :class="statusColor" data-test="rail-turn">
+          <span class="max-w-full truncate" :title="turnState === 'outage' ? t('outage.state') : undefined">{{ turnState === "idle" && rested ? rested : t(statusKey) }}</span>
           <span v-if="elapsed" class="shrink-0 tabular-nums" data-test="rail-turn-elapsed">{{ elapsed }}</span>
           <span v-else-if="rested && turnState !== 'idle'" class="shrink-0 text-warm-500" data-test="rail-turn-ended">{{ rested }}</span>
         </span>

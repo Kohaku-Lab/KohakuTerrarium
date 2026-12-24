@@ -15,11 +15,12 @@ const READ_MS = 5 * 60000
 // What a line has room for beside the amount.
 const NAMED = ["pictures", "videos", "unpriced", "unpricedMedia"]
 
-/** `at` the way one says it: the time today, "yesterday", the day of this week, a date. */
+/** `at` the way one says it: "today" for all of it, the time today, "yesterday", the day of this week, a date. */
 export function sinceWords(at, locale, now = Date.now()) {
   const midnight = (ms) => new Date(ms).setHours(0, 0, 0, 0)
   const days = Math.round((midnight(now) - midnight(at)) / DAY)
-  if (days === 1) return new Intl.RelativeTimeFormat(locale, { numeric: "auto" }).format(-1, "day")
+  if (days === 1 || at === midnight(now))
+    return new Intl.RelativeTimeFormat(locale, { numeric: "auto" }).format(-days, "day")
   if (!days) return dateText(new Date(at), CLOCK, locale)
   const shown = days < 7 ? { weekday: "long" } : { month: "long", day: "numeric" }
   return dateText(new Date(at), shown, locale)

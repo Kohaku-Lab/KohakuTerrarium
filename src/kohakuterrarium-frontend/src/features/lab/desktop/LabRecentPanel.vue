@@ -5,14 +5,14 @@
       <div class="flex flex-col items-center gap-1 py-2">
         <button type="button" class="w-8 h-8 rounded-md flex items-center justify-center text-warm-500 hover:text-warm-800 dark:hover:text-warm-200 hover:bg-warm-200/60 dark:hover:bg-warm-700/50" :title="t('lab.recentPanel.expand')" data-test="lab-recent-collapse" @click="toggle"><span class="i-carbon-side-panel-open" /></button>
         <button type="button" class="w-8 h-8 rounded-md flex flex-col items-center justify-center text-warm-500 hover:text-iolite hover:bg-warm-200/60 dark:hover:bg-warm-700/50" :title="t('lab.recent')" @click="toggle">
-          <span class="i-carbon-recently-viewed" /><span v-if="recent.total.value" class="kt-text-micro font-mono leading-none mt-0.5">{{ recent.total.value }}</span>
+          <span class="i-carbon-recently-viewed" /><span v-if="rested.length" class="kt-text-micro font-mono leading-none mt-0.5">{{ rested.length }}</span>
         </button>
       </div>
     </template>
     <template v-else>
       <header class="h-10 shrink-0 flex items-center gap-2 pl-3.5 pr-1.5">
         <h2 class="flex-1 flex items-center gap-1.5 kt-text-micro font-semibold uppercase tracking-wider text-warm-500">
-          {{ t("lab.recent") }}<span v-if="recent.total.value" class="font-mono font-normal tracking-normal text-warm-400">{{ recent.total.value }}</span>
+          {{ t("lab.recent") }}<span v-if="rested.length" class="font-mono font-normal tracking-normal text-warm-400" data-test="lab-recent-count">{{ rested.length }}</span>
         </h2>
         <button type="button" class="kt-text-body text-iolite dark:text-iolite-light hover:underline" data-test="lab-recent-all" @click="recent.openHistory()">{{ t("lab.history.openAll") }}</button>
         <button type="button" class="w-7 h-7 rounded-md flex items-center justify-center text-warm-400 hover:text-warm-700 dark:hover:text-warm-200 hover:bg-warm-200/60 dark:hover:bg-warm-700/50" :title="t('lab.recentPanel.collapse')" data-test="lab-recent-collapse" @click="toggle"><span class="i-carbon-side-panel-close" /></button>

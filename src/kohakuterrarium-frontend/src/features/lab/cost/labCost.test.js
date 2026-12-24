@@ -42,6 +42,7 @@ describe("since when the Lab counts", () => {
   })
 
   it.each([
+    [new Date(2026, 11, 21), "today"],
     [new Date(2026, 11, 20, 23, 59), "yesterday"],
     [new Date(2026, 11, 18, 18, 0), "Friday"],
     [new Date(2026, 11, 14, 9, 0), "December 14"],
