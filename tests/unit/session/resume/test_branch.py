@@ -110,9 +110,20 @@ def test_an_older_snapshot_gets_what_a_replay_gives():
             [event(1, 1), event(2, 2)],
             [1, None, None, 2],
         ),
+        (
+            [user("U1"), user("from bob", kind="inbound_message"), user("U2")],
+            [event(1, 1), event(2, 2)],
+            [1, None, 2],
+        ),
         ([user("U1")], [event(1, 1, "user_input")], [None]),
     ],
-    ids=["event-written-twice", "damaged-entries", "tool-feedback", "only-an-input"],
+    ids=[
+        "event-written-twice",
+        "damaged-entries",
+        "tool-feedback",
+        "of-a-channel",
+        "only-an-input",
+    ],
 )
 def test_each_message_gets_the_event_that_can_be_edited(snapshot, events, numbers):
     filled = backfill_turn_metadata(snapshot, events)

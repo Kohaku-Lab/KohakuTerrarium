@@ -16,7 +16,7 @@ LIVE = {"live": True, "boot_id": "of the desk"}
 CLOSED = {"live": False, "stop_reason": "user"}
 
 
-async def _copy(tmp_path, *, node="desk", ended=False, lifecycle=LIVE, noted=None):
+async def _copy(tmp_path, *, node="desk", ended="", lifecycle=LIVE, noted=None):
     """A copy of a session of ``node`` whose second question has no answer."""
     path = tmp_path / "saved.kohakutr"
     async with Terrarium() as engine:
@@ -33,7 +33,7 @@ async def _copy(tmp_path, *, node="desk", ended=False, lifecycle=LIVE, noted=Non
     store.append_event("scout", "user_message", {"content": "And now?"}, **at)
     store.append_event("scout", "processing_start", {}, **at)
     if ended:
-        store.append_event("scout", "processing_end", {}, **at)
+        store.append_event("scout", ended, {}, **at)
     if noted is not None:
         store.append_event("scout", "file_note", noted)
     store.meta["on_node"] = node
@@ -77,8 +77,14 @@ async def test_a_machine_that_only_passed_it_on_was_not_answering(tmp_path):
 
 @pytest.mark.parametrize(
     "case",
-    [{"ended": True}, {"lifecycle": CLOSED}, {"node": "_host"}],
-    ids=["answered", "closed by the user", "of this computer"],
+    [
+        {"ended": "processing_end"},
+        {"ended": "processing_error"},
+        {"ended": "context_cleared"},
+        {"lifecycle": CLOSED},
+        {"node": "_host"},
+    ],
+    ids=["answered", "failed", "cleared", "closed by the user", "of this computer"],
 )
 async def test_a_question_nobody_was_cut_off_at_has_no_line(tmp_path, case):
     path = await _copy(tmp_path, **case)

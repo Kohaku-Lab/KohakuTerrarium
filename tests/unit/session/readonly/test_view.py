@@ -124,6 +124,17 @@ class TestReads:
             assert reader.load_meta()["agents"] == ["alice", "discovered"]
         assert_idle(session)
 
+    @pytest.mark.parametrize("table", ["meta", "state", "messages"])
+    def test_a_damaged_row_reads_like_an_absent_one(self, session, table):
+        with closing(SessionStore(session)) as store:
+            store.state["whole"] = store.state["broken"] = 1
+        with closing(sqlite3.connect(session)) as db, db:
+            put = f"INSERT OR REPLACE INTO {table} (key, value) VALUES (?, ?)"
+            db.execute(put, (b"broken", b"\x89K\x01\x01"))
+        with SessionReadView(session) as reader:
+            assert reader.get(table, "broken", "DEFAULT") == "DEFAULT"
+        assert_idle(session)
+
     def test_a_missing_file_is_not_created(self, tmp_path):
         path = tmp_path / "missing.kohakutr"
         with pytest.raises(FileNotFoundError):
