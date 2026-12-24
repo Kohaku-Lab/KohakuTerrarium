@@ -1914,13 +1914,17 @@ class TestKtuiWorkflow:
                 "[explore] find the flaky test",
                 {**job, "task": "find the flaky test", "background": True},
             )
-            for tool in ("grep", "read", "grep"):
-                md = {**job, "tool": tool, "detail": "3 matches"}
+            # Two calls of one tool overlap, and the later one ends first.
+            for step, call, tool, detail in (
+                ("start", "c1", "grep", "in a.py"),
+                ("start", "c2", "grep", "in b.py"),
+                ("done", "c2", "grep", "3 matches"),
+                ("start", "c3", "read", "b.py"),
+                ("done", "c3", "read", "40 lines"),
+            ):
+                md = {**job, "tool": tool, "detail": detail, "call": call}
                 out.on_activity_with_metadata(
-                    "subagent_tool_start", f"[explore] {tool}", md
-                )
-                out.on_activity_with_metadata(
-                    "subagent_tool_done", f"[explore] {tool}", md
+                    f"subagent_tool_{step}", f"[explore] {tool}", md
                 )
             app.inject({"key": "ctrl+b"})
             await _until(
@@ -1938,6 +1942,8 @@ class TestKtuiWorkflow:
             await _until(
                 lambda: "e group calls" in "\n".join(app.screen()), "the calls listed"
             )
+            (found,) = [line for line in app.screen() if "3 matches" in line]
+            assert "in b.py" in found
             out.on_activity_with_metadata(
                 "subagent_done",
                 "[explore] done",

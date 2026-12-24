@@ -6,25 +6,29 @@
  * or the host changes.
  */
 
+import { lastingSocket } from "@/platform/ws/lastingSocket"
 import { openSocket } from "@/platform/ws/wsUrl"
 
 const PATH = "/ws/extensions/owner"
-const MAX_BACKOFF_MS = 15000
 
 let _factory = openSocket
-let _socket = null
 let _seq = 0
-let _attempt = 0
-let _timer = null
 const _subs = new Map()
+// What was pushed since the last socket ended is missed.
+let _gap = false
+const _line = lastingSocket(() => _factory(PATH), {
+  opened() {
+    for (const [id, sub] of _subs) _line.send(subscribeMessage(id, sub.params))
+    if (_gap) readAgain()
+    _gap = false
+  },
+  closed: () => (_gap = _subs.size > 0),
+  message: ({ data }) => take(data),
+})
 
 /** Replace the WebSocket constructor; for tests. */
 export function setOwnerSocketFactory(factory) {
   _factory = factory || openSocket
-}
-
-function send(message) {
-  if (_socket && _socket.readyState === 1) _socket.send(JSON.stringify(message))
 }
 
 function subscribeMessage(id, params) {
@@ -37,36 +41,20 @@ function subscribeMessage(id, params) {
   }
 }
 
-function connect() {
-  if (_socket || !_subs.size) return
-  const socket = _factory(PATH)
-  _socket = socket
-  socket.onopen = () => {
-    _attempt = 0
-    for (const [id, sub] of _subs) send(subscribeMessage(id, sub.params))
+/** Every subscriber re-reads its state: pushes were lost. */
+function readAgain() {
+  for (const sub of _subs.values()) sub.onMessage({ type: "overflow" })
+}
+
+function take(raw) {
+  let message
+  try {
+    message = JSON.parse(raw)
+  } catch (_err) {
+    return
   }
-  socket.onmessage = (ev) => {
-    let message
-    try {
-      message = JSON.parse(ev.data)
-    } catch (_err) {
-      return
-    }
-    if (message?.type === "overflow") {
-      // The server dropped pushes; every subscriber re-reads its state.
-      for (const sub of _subs.values()) sub.onMessage(message)
-      return
-    }
-    const sub = _subs.get(message?.id)
-    if (sub) sub.onMessage(message)
-  }
-  socket.onclose = () => {
-    if (_socket !== socket) return
-    _socket = null
-    if (!_subs.size) return
-    const delay = Math.min(MAX_BACKOFF_MS, 500 * 2 ** _attempt++)
-    _timer = setTimeout(connect, delay)
-  }
+  if (message?.type === "overflow") return readAgain()
+  _subs.get(message?.id)?.onMessage(message)
 }
 
 /**
@@ -76,11 +64,11 @@ function connect() {
 export function subscribeOwner(params, onMessage) {
   const id = `s${++_seq}`
   _subs.set(id, { params, onMessage })
-  if (_socket) send(subscribeMessage(id, params))
-  else connect()
+  _line.send(subscribeMessage(id, params))
+  _line.open()
   return () => {
     if (!_subs.delete(id)) return
-    send({ op: "unsubscribe", id })
+    _line.send({ op: "unsubscribe", id })
     if (!_subs.size) closeOwnerSocket()
   }
 }
@@ -88,11 +76,7 @@ export function subscribeOwner(params, onMessage) {
 /** Close the socket and forget every subscription (host switch). */
 export function closeOwnerSocket({ forget = false } = {}) {
   if (forget) _subs.clear()
-  clearTimeout(_timer)
-  _timer = null
-  const socket = _socket
-  _socket = null
-  if (socket) socket.close()
+  _line.close()
 }
 
 export function ownerSubscriptionCount() {

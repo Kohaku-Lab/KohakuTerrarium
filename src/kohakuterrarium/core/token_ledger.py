@@ -8,6 +8,7 @@ those payloads report.
 
 from typing import Any
 
+from kohakuterrarium.core.given.part import given_rules
 from kohakuterrarium.llm.cost import (
     add_cost,
     call_cost,
@@ -17,6 +18,7 @@ from kohakuterrarium.llm.cost import (
     no_cost,
 )
 from kohakuterrarium.llm.profiles.backends import is_subscription
+from kohakuterrarium.llm.room import room_of
 
 TOKEN_FIELDS = ("prompt", "completion", "cached", "total")
 
@@ -190,16 +192,16 @@ def context_window(agent: Any) -> tuple[int, int]:
     cfg = getattr(getattr(agent, "compact_manager", None), "config", None)
     compact_max = _as_int(getattr(cfg, "max_tokens", 0))
     llm = getattr(agent, "llm", None)
-    max_context = _as_int(getattr(llm, "_profile_max_context", 0)) or compact_max
+    max_context = room_of(llm).tokens or compact_max
     compact_at = _as_int(getattr(cfg, "starts_at", 0)) if compact_max else 0
     return max_context, compact_at
 
 
-def context_figures(agent: Any) -> dict[str, int | None]:
+def context_figures(agent: Any) -> dict[str, Any]:
     """The context sizes of ``agent`` that its status and its frames carry.
 
     ``context_limit`` is what its conversation is measured against: ``at_most`` of
-    its compaction where that comes first, else ``max_context``.
+    its compaction where that comes first, else ``max_context``. ``given`` tells what it gets of files, see :func:`given_rules`.
     """
     max_context, compact_at = context_window(agent)
     cfg = getattr(getattr(agent, "compact_manager", None), "config", None)
@@ -209,4 +211,5 @@ def context_figures(agent: Any) -> dict[str, int | None]:
         "context_window": model_context_window(agent),
         "compact_threshold": compact_at,
         "context_limit": compact_at if kept else max_context,
+        "given": given_rules(agent),
     }

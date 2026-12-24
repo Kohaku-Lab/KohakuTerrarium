@@ -5,25 +5,19 @@ from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 
+from kohakuterrarium.core.given.unseen import agent_sees
 from kohakuterrarium.llm.message import ImagePart
-from kohakuterrarium.llm.model_registry import sees_pictures
-from kohakuterrarium.llm.profiles.types import model_identity_for
 from kohakuterrarium.studio.chat.conversation import SYMBOL, symbol_label
 
 # So many new pictures come with one message; the others by their names.
 MOST = 8
 
 
-def sees(agent: Any) -> bool:
-    """Whether the model of a creature takes pictures."""
-    return sees_pictures(model_identity_for(agent.llm).model)
-
-
 def symbol_parts(agent: Any, symbols: Iterable[dict[str, Any]]) -> list[dict[str, Any]]:
     """Each picture that is not in the conversation now, after its name."""
     if not (wanted := {one["key"]: one for one in symbols if one["view"]}):
         return []
-    if not sees(agent):
+    if not agent_sees(agent):
         return []
     known = _in_conversation(agent)
     new = [one for key, one in wanted.items() if f"{SYMBOL}:{key}" not in known]
@@ -57,4 +51,4 @@ def _in_conversation(agent: Any) -> set[str]:
     }
 
 
-__all__ = ["sees", "symbol_parts"]
+__all__ = ["symbol_parts"]

@@ -4,7 +4,7 @@ import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { useSessionRenameStore } from "@/features/shell/store/sessionRename"
 import { getRuntimeScope } from "@/platform/scope/runtimeScope"
 import { agentAPI, sessionAPI, terrariumAPI } from "@/platform/api/api"
-import { createChangePoller } from "@/platform/ws/serverChanges/poller"
+import { TOGETHER_MS, createChangePoller } from "@/platform/ws/serverChanges/poller"
 
 /**
  * Instances store — frontend's mirror of the engine's live sessions.
@@ -246,7 +246,9 @@ export const useInstancesStore = defineStore("instances", {
     startPolling() {
       this._subscribers++
       if (this._pollInterval === null) {
-        this._pollInterval = createChangePoller("active_sessions", () => this.fetchAll(), 5000)
+        this._pollInterval = createChangePoller("active_sessions", () => this.fetchAll(), 5000, {
+          spacing: TOGETHER_MS,
+        })
         this._pollInterval.start()
       }
     },

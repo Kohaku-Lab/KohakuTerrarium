@@ -545,6 +545,8 @@ jobs:
 
 `python_dependencies` 列出的函式庫在那裡也要裝好：檢查之前先執行 `kt install .`。
 
+為 2.2 寫的套件：[從 2.2 到 3.0](from-2-to-3.md) 說明要改什麼，以及怎麼用一個套件同時支援兩個版本。
+
 ## 發佈
 
 1. 把儲存庫推到任何 git 伺服器，並打上版本：`git tag v0.1.0`，再 `git push --tags`。`kohaku.yaml` 裡的 `version:` 寫同一個號碼。

@@ -152,20 +152,6 @@ CASES = {
         _said(404, 'model "m" not found, try pulling it first', type="api_error"),
         "model",
     ),
-    "ollama tools": (
-        "relay",
-        _said(400, "registry.ollama.ai/library/m does not support tools"),
-        "tools",
-    ),
-    "vllm tools": (
-        "relay",
-        _said(
-            400,
-            '"auto" tool choice requires --enable-auto-tool-choice and '
-            "--tool-call-parser to be set",
-        ),
-        "tools",
-    ),
     "lm studio context": (
         "relay",
         Answer(

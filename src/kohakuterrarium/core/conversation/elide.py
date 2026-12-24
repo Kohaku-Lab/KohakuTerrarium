@@ -108,6 +108,10 @@ def estimate_message_tokens(msg: Any) -> int:
     """Conservatively estimate one message's model-visible tokens."""
     total_chars = 0
     total_chars += text_weight(extract_message_text(msg) or "")
+    parts = getattr(msg, "content", None)
+    for part in parts if isinstance(parts, list) else ():
+        for one in (getattr(part, "shown", None) or {}).get("parts", ()):
+            total_chars += text_weight(one.get("text") or "")
     for call in getattr(msg, "tool_calls", None) or []:
         fn = call.get("function") or {}
         args = fn.get("arguments") or ""

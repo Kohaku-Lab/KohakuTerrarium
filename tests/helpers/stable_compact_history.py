@@ -196,6 +196,7 @@ async def exercise_compact_media_history(tmp_path, monkeypatch):
                 for item in requests[-1]["input"]
                 if item.get("role") == "user"
             )
+            assert content.pop(1)["text"].startswith("Attached picture: ")
             assert [part["type"] for part in content] == [
                 "input_text",
                 "input_image",

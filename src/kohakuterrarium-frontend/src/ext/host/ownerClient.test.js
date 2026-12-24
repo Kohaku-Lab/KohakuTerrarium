@@ -109,6 +109,24 @@ describe("owner client", () => {
     expect(socket.readyState).toBe(3)
   })
 
+  it("reads the state again after a gap, in which pushes were missed", async () => {
+    vi.useFakeTimers()
+    let n = 1
+    api.post.mockImplementation(async () => ({ data: { state: { n } } }))
+    const client = createOwnerClient("plugin:counter", ref({ sessionId: "s1", creatureId: "a" }))
+    client.start()
+    await vi.advanceTimersByTimeAsync(0)
+    FakeSocket.all[0].open()
+    n = 2
+    FakeSocket.all[0].close()
+    await vi.advanceTimersByTimeAsync(1000)
+    FakeSocket.all[1].open()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(client.state.value).toEqual({ n: 2 })
+    client.dispose()
+    vi.useRealTimers()
+  })
+
   it("marks an unloaded or out-of-scope owner absent and rejects its calls", async () => {
     api.post.mockRejectedValue(notLoaded())
     const client = createOwnerClient(
@@ -174,7 +192,7 @@ describe("owner client", () => {
       FakeSocket.all[0].open()
       expect(FakeSocket.all[0].sent.map((m) => m.owner)).toEqual(["package:a", "package:b"])
       FakeSocket.all[0].close()
-      vi.advanceTimersByTime(600)
+      vi.advanceTimersByTime(1000)
       FakeSocket.all[1].open()
       expect(FakeSocket.all[1].sent.map((m) => m.owner)).toEqual(["package:a", "package:b"])
       off()
