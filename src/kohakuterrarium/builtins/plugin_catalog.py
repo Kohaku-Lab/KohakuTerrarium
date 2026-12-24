@@ -77,6 +77,10 @@ _DEFAULT_ON: frozenset[str] = frozenset(
     }
 )
 
+# Those of them that a sub-agent has too: the others give tools and commands, or
+# teach what a client draws, and a sub-agent answers its creature only.
+_IN_SUBAGENTS: frozenset[str] = frozenset({"repeat_guard"})
+
 # Those of them that a selection saved by KohakuTerrarium 2 could not name.
 NEW_SINCE_2: frozenset[str] = frozenset({"browser", "computer", "persistent"})
 
@@ -111,6 +115,11 @@ def lookup_plugin(name: str) -> dict[str, str] | None:
 def is_default_on(name: str) -> bool:
     """Whether catalog discovery registers ``name`` enabled."""
     return name in _DEFAULT_ON
+
+
+def in_subagents(name: str) -> bool:
+    """Whether every sub-agent has the default-on plugin ``name``."""
+    return name in _IN_SUBAGENTS
 
 
 def list_catalog_plugins() -> list[dict[str, Any]]:

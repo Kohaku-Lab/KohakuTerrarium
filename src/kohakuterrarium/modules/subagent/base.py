@@ -646,33 +646,15 @@ class SubAgent:
         """Run sub-agent post_llm_call hooks after the assistant message lands."""
         if not self.plugins:
             return output_parts
-        current = "".join(output_parts)
-        usage = getattr(self.llm, "last_usage", {}) or {}
-        base_method = getattr(BasePlugin, "post_llm_call", None)
-        for plugin in self.plugins._applicable_plugins():
-            method = getattr(type(plugin), "post_llm_call", None)
-            if method is None or method is base_method:
-                continue
-            try:
-                rewritten = await plugin.post_llm_call(
-                    messages,
-                    current,
-                    usage,
-                    model=getattr(self.llm, "model", ""),
-                )
-            except Exception as exc:
-                logger.warning(
-                    "Sub-agent post_llm_call failed",
-                    plugin_name=getattr(plugin, "name", "?"),
-                    error=str(exc),
-                    exc_info=True,
-                )
-                continue
-            if isinstance(rewritten, str) and rewritten != current:
-                current = rewritten
-                last = self.conversation.get_last_assistant_message()
-                if last is not None:
-                    last.content = current
+        current, changed_by = await self.plugins.rewrite_answer(
+            messages,
+            "".join(output_parts),
+            getattr(self.llm, "last_usage", {}) or {},
+            getattr(self.llm, "model", ""),
+        )
+        last = self.conversation.get_last_assistant_message()
+        if changed_by and last is not None:
+            last.content = current
         return [current] if current else []
 
     def _accumulate_tokens(self) -> None:

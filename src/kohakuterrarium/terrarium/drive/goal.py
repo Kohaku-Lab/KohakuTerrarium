@@ -147,7 +147,8 @@ _PROMPT = (
     "continuing commitment — never invent a new objective. On a recovery event, "
     "inspect the current world before repeating any side effect. Report material "
     "progress (or blocking) with evidence, and propose completion with evidence "
-    "rather than asserting it. Obey the goal's budgets; exhausting a budget stops "
+    "rather than asserting it; one with `completion_policy: user_confirm` is complete "
+    "only when the user says so with `/goal complete`. Obey the goal's budgets; exhausting a budget stops "
     "continuation without completing or resuming the goal — stop and report the "
     "state so the owner can raise the budget; then it can be woken."
 )

@@ -35,26 +35,20 @@ class BudgetPlugin(BasePlugin):
                 "type": "dict",
                 "default": None,
                 "doc": (
-                    "Turn budget as ``{soft: N, hard: M}``; without hard "
-                    "nothing is blocked, only reminded. YAML may also use the list shape "
-                    "``[soft, hard]``; the UI uses the object form."
+                    "Model calls: {soft: N, hard: M}. At soft the creature is "
+                    "reminded, at hard its tools end. Without hard it is reminded "
+                    "every N."
                 ),
             },
             "walltime_budget": {
                 "type": "dict",
                 "default": None,
-                "doc": (
-                    "Seconds spent in model calls — ``{soft, hard}`` or "
-                    "null to disable."
-                ),
+                "doc": "Seconds spent in model calls: {soft: N, hard: M}.",
             },
             "tool_call_budget": {
                 "type": "dict",
                 "default": None,
-                "doc": (
-                    "Cumulative tool-call budget — ``{soft, hard}`` or "
-                    "null to disable."
-                ),
+                "doc": "Tool calls: {soft: N, hard: M}.",
             },
         }
 
@@ -151,32 +145,27 @@ class BudgetPlugin(BasePlugin):
         budgets = self._budgets
         if budgets is None:
             return None
-        bullets = [
-            _format_axis_bullet(axis)
+        axes = [
+            axis
             for axis in (budgets.turn, budgets.walltime, budgets.tool_call)
             if axis is not None
         ]
-        if not bullets:
+        if not axes:
             return None
         lines = [
-            "## Operating Constraints",
+            "## Your budget",
             "",
-            "You are running with a budget across these axes. The runtime "
-            "tracks usage and injects alarms when you approach a limit.",
+            "Your work is counted, and a note tells you when it reaches a mark:",
             "",
-            *bullets,
-            "",
-            "How to behave inside a budget:",
-            "- Plan so you can wrap up by the soft wall.",
-            "- Prefer fewer, more-targeted tool calls.",
-            "- Soft-wall alarm: stop exploring and prepare the final report.",
-            *(
-                ["- Hard-wall alarm: tools will fail; reply with text only."]
-                if any("hard" in bullet for bullet in bullets)
-                else []
-            ),
-            "- Output is consumed by another agent — be terse and structured.",
+            *(_axis_line(axis) for axis in axes),
         ]
+        if any(axis.hard > 0 for axis in axes):
+            lines += [
+                "",
+                "Plan to be done by the reminder. After it, take only the steps the "
+                "answer needs; at the end your tools stop and you answer in text "
+                "with what you have.",
+            ]
         return "\n".join(lines)
 
     async def pre_llm_call(
@@ -299,37 +288,28 @@ def _reject_non_finite_axis_values(name: str, value: Any) -> None:
             raise PluginOptionError(f"{name} budget {field} must be a finite number")
 
 
-def _format_axis_bullet(axis: BudgetAxis) -> str:
+def _axis_line(axis: BudgetAxis) -> str:
+    unit = _UNITS[axis.name]
     if axis.hard <= 0:
-        return f"- `{axis.name}`: reminder every {axis.soft:g}."
-    soft = f"soft {axis.soft:g}" if axis.soft > 0 else "no soft wall"
-    return f"- `{axis.name}`: {soft}; hard {axis.hard:g}; crash {axis.hard * 1.5:g}."
+        return f"- {unit}: a reminder every {axis.soft:g}"
+    reminder = f"a reminder at {axis.soft:g}, " if axis.soft > 0 else ""
+    return f"- {unit}: {reminder}the end at {axis.hard:g}"
 
 
 def _format_alarm(axis_name: str, state: AlarmState, budgets: BudgetSet | None) -> str:
-    snapshot = budgets.snapshot() if budgets is not None else {}
-    axis = snapshot.get(axis_name, {})
-    used = axis.get("used", "?")
-    hard = axis.get("hard", "?")
-    if not hard:
+    axis = getattr(budgets, axis_name, None)
+    used = f"{axis.used:g}" if axis is not None else "?"
+    unit = _UNITS[axis_name]
+    if axis is None or axis.hard <= 0:
         return (
-            f"[budget {state.value}] Axis `{axis_name}` is at {used:g}. Finish with a "
+            f"[budget] {used} {unit} used. Finish with a "
             "report of what you have, unless one more step settles the task."
         )
+    spent = f"[budget] {used} of {axis.hard:g} {unit} used."
     match state:
         case AlarmState.SOFT:
-            instruction = "Soft wall reached. Stop exploration and start wrapping up."
+            return f"{spent} Take only the steps the answer still needs."
         case AlarmState.HARD:
-            instruction = (
-                "Hard wall reached. Do not call tools; return final text only."
-            )
-        case AlarmState.CRASH:
-            instruction = (
-                "Crash limit reached. Terminate with the best concise answer now."
-            )
+            return f"{spent} Your tools have stopped: answer in text with what you have."
         case _:
-            instruction = "Budget state changed."
-    return (
-        f"[budget {state.value}] Axis `{axis_name}` is at {used}/{hard}. "
-        f"{instruction}"
-    )
+            return f"{spent} Give your answer now, short, without a tool."
