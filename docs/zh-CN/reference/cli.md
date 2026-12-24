@@ -195,6 +195,8 @@ kt attach [session] [--url URL] [--creature NAME] [--mode inline|hybrid|fullscre
 | `--creature` | str |（无）| 先聚焦的生物（没有指定时：root，否则特权生物，否则第一只）。 |
 | `--mode` | `inline\|hybrid\|fullscreen` | 上次记住的 | 这次运行的布局。 |
 
+server 会问来的是谁时，直接在终端里回答：先是 host token，再来是账号与密码。它们只在这次运行期间保留；设置 `KT_HOST_TOKEN` 就不会问 token。连接中断时会怎样，见[别处的服务器](../guides/terminal-commands.md#别处的服务器)。
+
 ### `kt setup`
 
 连接模型。在终端里会提问；加上 `--source` 就不提问，适合脚本。
