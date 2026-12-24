@@ -3,9 +3,9 @@
 import { ElMessage } from "element-plus"
 import { defineStore } from "pinia"
 
-import { createVisibilityInterval } from "@/platform/time/visibilityInterval"
 import { symbiontsAPI } from "@/features/symbionts/api"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
+import { createChangePoller } from "@/platform/ws/serverChanges/poller"
 
 const LOOK_MS = 10000
 
@@ -29,14 +29,16 @@ export const useSymbiontsStore = defineStore("symbionts", {
     byId: (state) => (id) => state.symbionts.find((one) => one.id === id) || null,
   },
   actions: {
+    /** Resolves to `false` when the server gave no answer. */
     async load() {
       try {
         const listed = await symbiontsAPI.list()
         Object.assign(this, { ...listed, missing: false, loaded: true })
       } catch (error) {
-        if (![404, 409].includes(error?.response?.status)) return
+        if (![404, 409].includes(error?.response?.status)) return false
         Object.assign(this, { symbionts: [], invitations: [], missing: true, loaded: true })
       }
+      return true
     },
     /** Answer the version `question` of something the Symbiont `id` asks; a failure is told. */
     async answer(id, question, action, values = {}) {
@@ -50,7 +52,7 @@ export const useSymbiontsStore = defineStore("symbionts", {
     /** Keep the list fresh until the returned function is called. */
     watch() {
       watchers += 1
-      interval ||= createVisibilityInterval(() => this.load(), LOOK_MS, { immediate: true })
+      interval ||= createChangePoller("symbionts", () => this.load(), LOOK_MS, { immediate: true })
       interval.start()
       return () => {
         watchers -= 1

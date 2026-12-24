@@ -3594,7 +3594,9 @@ terrarium:
         kinds = ["active_sessions", "open_sessions", f"session:{session_id}"]
         with client.websocket_connect("/ws/changes") as ws:
             ws.send_json({"watch": kinds})
-            assert ws.receive_json() == {"type": "watching", "kinds": kinds}
+            frame = ws.receive_json()
+            assert (frame["type"], frame["kinds"]) == ("watching", kinds)
+            stamps = frame["stamps"]
             resp = client.post(
                 f"/api/sessions/active/terrariums/{session_id}/rename",
                 json={"name": "renamed team"},
@@ -3604,8 +3606,14 @@ terrarium:
             while heard != set(kinds):
                 frame = ws.receive_json()
                 assert frame["type"] == "changed"
-                assert set(frame) == {"type", "kinds"}
+                assert "renamed team" not in str(frame)
                 heard |= set(frame["kinds"])
+                assert all(stamps[k] != new for k, new in frame["stamps"].items())
+                stamps |= frame["stamps"]
+        # Back after a gap in which nothing happened, it need not read them again.
+        with client.websocket_connect("/ws/changes") as ws:
+            ws.send_json({"watch": kinds})
+            assert ws.receive_json()["stamps"] == stamps
         assert "renamed team" in client.get("/api/sessions/active").text
 
         # Channel-observer WS: subscribing to a real session opens the
