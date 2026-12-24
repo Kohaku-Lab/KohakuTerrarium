@@ -40,7 +40,6 @@ _GLYPH: dict[StatusState, str] = {
     "working": "●",
     "idle": "○",
     "waiting": "⚠",
-    "failed": "✗",
     "stopped": "■",
 }
 
@@ -48,7 +47,6 @@ _STYLE: dict[StatusState, str] = {
     "working": "bold green",
     "idle": "dim",
     "waiting": "bold yellow",
-    "failed": "bold red",
     "stopped": "dim white",
 }
 
@@ -120,7 +118,7 @@ def _partition(
         - every ``waiting`` and ``working`` creature
 
     Collapse-eligible (when budget runs out):
-        - ``idle`` first, then ``stopped`` / ``failed``
+        - ``idle`` first, then ``stopped``
 
     Returns ``(visible, collapsed_idle_count, collapsed_stopped_count)``.
     ``visible`` preserves the input order EXCEPT the focused creature
