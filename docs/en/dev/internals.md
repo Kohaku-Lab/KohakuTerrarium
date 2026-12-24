@@ -55,8 +55,8 @@ creature opted them out.
 
 `await agent.start()` (`core/agent/startup.py`) starts input and output
 modules, wires TUI callbacks if any, starts the trigger manager, wires
-completion callbacks, initializes MCP (connects servers and injects
-tool descriptions into the prompt), initializes `CompactManager`,
+completion callbacks, starts to connect the MCP servers beside itself
+(`core/agent/mcp_start.py`), initializes `CompactManager`,
 loads plugins, publishes session info, and starts the termination
 checker.
 
@@ -452,8 +452,9 @@ HTTP MCP session, calls `session.initialize()`, discovers tools via
 `list_tools`, and caches results into `self._servers[name]`.
 `disconnect(name)` cleans up.
 
-On agent start, after MCP has connected, the agent calls
-`_inject_mcp_tools_into_prompt()`. By default (`mcp_tool_listing:
+Each configured server that has connected registers the meta-tools and
+refreshes the prompt section; the first turn waits for the servers
+(`McpStart.wait`). By default (`mcp_tool_listing:
 compact`) it builds a bounded "Available MCP Tools" block with each
 connected server's name, first instructions line, and discovery
 guidance; `full` lists every server, tool and parameter.

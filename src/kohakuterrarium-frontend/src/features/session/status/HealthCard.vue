@@ -42,7 +42,7 @@ const connectionDot = computed(() => {
   return "bg-coral"
 })
 const connection = computed(() => (chat.wsStatus ? appT(`graph.ws.${chat.wsStatus}`) : "—"))
-const recovering = computed(() => Object.values(chat.modelRecoveryByTab || {}).filter((s) => s?.phase).length)
+const recovering = computed(() => Object.values(chat.modelRecoveryByTab || {}).filter((s) => s?.phase && s.phase !== "mcp").length)
 const pending = computed(() => rosterPending(ctx.instance.value))
 const stopped = computed(() => (ctx.instance.value?.creatures || []).filter((c) => creatureStatus(c) === "stopped").length)
 const jobs = computed(() => Object.keys(chat.runningJobs || {}).length)

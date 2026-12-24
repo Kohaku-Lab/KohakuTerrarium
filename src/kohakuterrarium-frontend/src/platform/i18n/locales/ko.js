@@ -468,6 +468,8 @@ export default {
   "chat.bgResultTool": "백그라운드 도구 결과 도착: {label}",
   "chat.bgResultSubagent": "백그라운드 하위 에이전트 결과 도착: {label}",
   "chat.bgResultMany": "백그라운드 결과 {count}건 도착",
+  "chat.processingMcp": "KohakUwUing... (MCP 서버에 연결 중…)",
+  "chat.processingMcpBg": "KohakUwUing... (MCP 서버에 연결 중… + 백그라운드 {n}개)",
   "chat.processingRecovery": "KohakUwUing... (모델 연결 복구 중…)",
   "chat.processingRecoveryBg": "KohakUwUing... (모델 연결 복구 중… + 백그라운드 {n}개)",
   "chat.processingRetry": "KohakUwUing... (재시도 대기 중…)",

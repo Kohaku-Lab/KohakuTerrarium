@@ -335,6 +335,8 @@ class MCPClientManager:
         if config.name in self._sessions:
             logger.warning("MCP server already connected", server=config.name)
             return self._servers[config.name]
+        # An attempt of that name that is still open gives way to this one.
+        await self._cleanup_connection(config.name, remove_server=False)
 
         observer = _observe(_observer_kind(config.transport))
         connect_task = asyncio.create_task(self._connect_impl(config, observer))
@@ -475,7 +477,8 @@ class MCPClientManager:
             return info
         except BaseException:
             info.status = "error"
-            await self._cleanup_connection(name, remove_server=False)
+            if self._servers.get(name) is info:
+                await self._cleanup_connection(name, remove_server=False)
             raise
 
     async def _open_transport_session(
@@ -488,7 +491,8 @@ class MCPClientManager:
         try:
             await conn.open(name, ctx, client_session_cls)
         except BaseException:
-            self._connections.pop(name, None)
+            if self._connections.get(name) is conn:
+                del self._connections[name]
             await conn.aclose()
             raise
 
@@ -531,10 +535,7 @@ class MCPClientManager:
         Raises ValueError when the server is not connected or does not list
         the tool.
         """
-        session = self._sessions.get(server_name)
-        if not session:
-            raise ValueError(f"MCP server not connected: {server_name}")
-
+        session = self._session_of(server_name)
         info = self._servers.get(server_name)
         if info:
             tool_names = [t["name"] for t in info.tools]
@@ -571,10 +572,17 @@ class MCPClientManager:
 
         return output
 
-    def _resource_session(self, server_name: str) -> Any:
+    def _session_of(self, server_name: str) -> Any:
+        info = self._servers.get(server_name)
+        if info is not None and info.status == "connecting":
+            raise ValueError(f"MCP server is still connecting: {server_name}")
         session = self._sessions.get(server_name)
         if not session:
             raise ValueError(f"MCP server not connected: {server_name}")
+        return session
+
+    def _resource_session(self, server_name: str) -> Any:
+        session = self._session_of(server_name)
         if not self._servers[server_name].has_resources:
             raise ValueError(f"MCP server '{server_name}' does not provide resources")
         return session

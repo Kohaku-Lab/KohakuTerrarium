@@ -77,6 +77,14 @@ kt config mcp delete sqlite
 
 Global servers reach every creature. A server of the same name in the creature's own config takes the place of the global one.
 
+### When they connect
+
+A creature connects to all its servers at the same time, beside its own start: a
+session opens, or comes back after a restart, without waiting for them. The first
+message waits until they answered, at most 20 seconds or the `connect_timeout` of a
+server that is still missing; **Stop** ends the wait. A server that takes longer is
+named to the model as still connecting, and its tools join as soon as it answers.
+
 Registry entries may use `${VAR}` and `${VAR:default}` in `command`, `args`,
 `env`, `url` and `headers`, so a token does not have to live in the file:
 

@@ -564,6 +564,8 @@ export default {
   "chat.bgResultSubagent": "background sub-agent result delivered: {label}",
   "chat.bgResultMany": ({ count }) =>
     `${count} background result${count === 1 ? "" : "s"} delivered`,
+  "chat.processingMcp": "KohakUwUing... (connecting MCP servers…)",
+  "chat.processingMcpBg": "KohakUwUing... (connecting MCP servers… + background jobs: {n})",
   "chat.processingRecovery": "KohakUwUing... (recovering model connection…)",
   "chat.processingRecoveryBg":
     "KohakUwUing... (recovering model connection… + background jobs: {n})",

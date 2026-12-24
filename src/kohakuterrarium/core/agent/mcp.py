@@ -1,5 +1,7 @@
 """Initialize MCP connections and expose their tools to agents."""
 
+import asyncio
+from collections.abc import Callable
 from typing import Any
 
 from kohakuterrarium.builtins.tool_catalog import get_builtin_tool
@@ -19,11 +21,13 @@ from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
-_DEFAULT_MCP_CONNECT_TIMEOUT = 20
 MAX_PROMPT_SERVERS = 20
 
 CALL_TOOLS = ("mcp_list", "mcp_call")
 RESOURCE_TOOLS = ("mcp_list_resources", "mcp_read_resource")
+
+# The states of a server that the prompt names.
+_LISTED = ("connected", "connecting")
 
 
 def register_mcp_tools(agent: Any, names: tuple[str, ...]) -> None:
@@ -44,53 +48,68 @@ def register_mcp_tools(agent: Any, names: tuple[str, ...]) -> None:
 
 
 async def init_mcp(agent: Any) -> None:
-    """Initialize the MCP manager and connect configured servers.
+    """Give ``agent`` an MCP manager and connect its configured servers."""
+    make_mcp_manager(agent)
+    await connect_servers(agent)
 
-    The manager exists even without configured servers so the ``mcp_connect``
-    runtime tool can establish connections later.
+
+def make_mcp_manager(agent: Any) -> None:
+    """Give ``agent`` an MCP manager.
+
+    It exists without configured servers too, so the ``mcp_connect`` runtime tool
+    can establish connections later.
     """
     with under(limits_of(agent)):
         agent._mcp_manager = MCPClientManager()
-    mcp_configs = agent.config.mcp_servers
-    if not mcp_configs:
-        return
 
-    for srv_data in mcp_configs:
-        if not isinstance(srv_data, dict):
-            continue
-        try:
-            config = MCPServerConfig.from_entry(srv_data)
-            if not agent._mcp_manager.may_connect(config):
-                logger.info("MCP server left out: it runs code", server=config.name)
-                continue
-            if config.name:
-                logger.info(
-                    "MCP connecting",
-                    server=config.name,
-                    transport=config.transport,
-                    timeout_seconds=(
-                        config.connect_timeout or _DEFAULT_MCP_CONNECT_TIMEOUT
-                    ),
-                )
-                info = await agent._mcp_manager.connect(config)
-                logger.info(
-                    "MCP connected",
-                    server=config.name,
-                    transport=config.transport,
-                    tools=len(info.tools),
-                )
-        except Exception as e:
-            server_name = srv_data.get("name", "") if isinstance(srv_data, dict) else ""
-            if agent._mcp_manager and server_name:
-                try:
-                    await agent._mcp_manager.disconnect(server_name)
-                except Exception:
-                    pass
-            logger.warning(
-                "Failed to connect MCP server",
-                server=server_name,
-                error=str(e),
-            )
+
+async def connect_servers(
+    agent: Any, settled: Callable[[], None] = lambda: None
+) -> None:
+    """Connect the configured servers of ``agent``, all at the same time.
+
+    ``settled`` runs after each server that connected or failed.
+    """
+    entries = [one for one in agent.config.mcp_servers or () if isinstance(one, dict)]
+
+    async def connect(entry: dict[str, Any]) -> None:
+        await _connect_entry(agent._mcp_manager, entry)
+        settled()
+
+    # An attempt that a later connect or disconnect ended counts as cancelled.
+    await asyncio.gather(*map(connect, entries), return_exceptions=True)
+
+
+async def _connect_entry(manager: MCPClientManager, entry: dict[str, Any]) -> None:
+    """Connect one configured server; a failure leaves it out."""
+    try:
+        config = MCPServerConfig.from_entry(entry)
+        if not manager.may_connect(config):
+            logger.info("MCP server left out: it runs code", server=config.name)
+            return
+        if not config.name:
+            return
+        logger.info(
+            "MCP connecting",
+            server=config.name,
+            transport=config.transport,
+            timeout_seconds=config.connect_timeout,
+        )
+        info = await manager.connect(config)
+        logger.info(
+            "MCP connected",
+            server=config.name,
+            transport=config.transport,
+            tools=len(info.tools),
+        )
+    except Exception as e:
+        server_name = entry.get("name", "")
+        if server_name:
+            try:
+                await manager.disconnect(server_name)
+            except Exception:
+                pass
+        logger.warning("Failed to connect MCP server", server=server_name, error=str(e))
 
 
 def register_tools_for_servers(agent: Any) -> None:
@@ -107,12 +126,12 @@ def register_tools_for_servers(agent: Any) -> None:
 def _mcp_prompt_section(agent: Any) -> tuple[str, str, list[dict[str, Any]]]:
     manager = getattr(agent, "_mcp_manager", None)
     servers = manager.list_servers() if manager else []
-    servers = [server for server in servers if server.get("status") == "connected"]
+    servers = [one for one in servers if one.get("status") in _LISTED]
     if not servers:
         return _mcp_tool_listing_mode(agent), "", servers
     mode = _mcp_tool_listing_mode(agent)
     if mode == "full":
-        section = _render_full(servers)
+        section = _render_full(servers, _available_tool_names(agent))
     else:
         section = _render_compact(servers, _available_tool_names(agent))
     return mode, section, servers
@@ -179,7 +198,10 @@ def _has_tool(available: set[str] | None, name: str) -> bool:
 
 
 def _render_compact(servers: list[dict[str, Any]], available: set[str] | None) -> str:
-    lines = ["\n## Available MCP Tools\n", "Connected servers:"]
+    servers, connecting = _by_status(servers)
+    lines = ["\n## Available MCP Tools\n"]
+    if servers:
+        lines.append("Connected servers:")
     shown = servers[:MAX_PROMPT_SERVERS]
     for srv in shown:
         name = one_line(srv.get("name"), MAX_SERVER_NAME_CHARS) or "unknown"
@@ -192,6 +214,7 @@ def _render_compact(servers: list[dict[str, Any]], available: set[str] | None) -
     if hidden > 0:
         hint = " (use mcp_list to see them)" if _has_tool(available, "mcp_list") else ""
         lines.append(clamp_line(f"- ... and {hidden} more connected servers{hint}"))
+    lines.extend(_connecting_lines(connecting, available))
     guidance = []
     if _has_tool(available, "mcp_list"):
         guidance.append(
@@ -221,7 +244,27 @@ def _render_compact(servers: list[dict[str, Any]], available: set[str] | None) -
     return "\n".join(clamp_line(line) for line in lines)
 
 
-def _render_full(servers: list[dict[str, Any]]) -> str:
+def _by_status(
+    servers: list[dict[str, Any]],
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """The servers that are connected, and those still being connected."""
+    connected = [one for one in servers if one.get("status") != "connecting"]
+    return connected, [one for one in servers if one.get("status") == "connecting"]
+
+
+def _connecting_lines(
+    servers: list[dict[str, Any]], available: set[str] | None
+) -> list[str]:
+    if not servers:
+        return []
+    names = [one_line(one.get("name"), MAX_SERVER_NAME_CHARS) for one in servers]
+    shown = ", ".join(names[:MAX_PROMPT_SERVERS])
+    hint = " (mcp_list shows when they are)" if _has_tool(available, "mcp_list") else ""
+    return [clamp_line(f"Still connecting, not usable yet{hint}: {shown}")]
+
+
+def _render_full(servers: list[dict[str, Any]], available: set[str] | None) -> str:
+    servers, connecting = _by_status(servers)
     lines = ["\n## Available MCP Tools\n"]
     lines.append(
         "Call these with: mcp_call(server=<server>, tool=<tool>, args={...})\n"
@@ -247,6 +290,7 @@ def _render_full(servers: list[dict[str, Any]]) -> str:
                     param_line += f" — {pdesc}"
                 lines.append(param_line)
         lines.append("")
+    lines.extend(_connecting_lines(connecting, available))
 
     return "\n".join(lines)
 

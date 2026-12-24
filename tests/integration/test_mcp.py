@@ -53,7 +53,7 @@ import kohakuterrarium.builtins.tools  # noqa: F401
 from kohakuterrarium.bootstrap import agent_init as _agent_init_mod
 from kohakuterrarium.bootstrap import llm as _bootstrap_llm_mod
 from kohakuterrarium.builtins.tool_catalog import get_builtin_tool
-from kohakuterrarium.core.agent import Agent
+from kohakuterrarium.core.agent import Agent, mcp_start
 from kohakuterrarium.core.agent.mcp import CALL_TOOLS, RESOURCE_TOOLS, init_mcp
 from kohakuterrarium.core.config.load import build_agent_config
 from kohakuterrarium.core.config.types import (
@@ -1070,9 +1070,12 @@ class TestMcpIntegration:
         async with Terrarium() as engine:
             await engine.add_creature(creature)
 
-            # Agent.start ran init_mcp: the real stdio server is connected
-            # and the manager is attached to the live agent.
-            assert agent._mcp_manager is not None
+            # The configured server is connected beside the start.
+            await wait_until(
+                lambda: "- greeter —" in agent.get_system_prompt(),
+                what="the configured MCP server",
+                timeout=45,
+            )
             servers = agent._mcp_manager.list_servers()
             assert [s["name"] for s in servers] == ["greeter"]
             assert sorted(agent.registry.list_tools()) == sorted(
@@ -1127,6 +1130,7 @@ class TestMcpIntegration:
             )
             assert "Hello, Kohaku!" in convo_text
             assert "last greeted: Kohaku" in convo_text
+            await engine.add_channel(creature.graph_id, "news")
             await wait_until(
                 lambda: "CURRENT-GRAPH" not in agent.get_system_prompt(),
                 what="runtime-graph prompt refresh",
@@ -1290,11 +1294,109 @@ class TestMcpIntegration:
                 ),
                 io="headless",
             )
-            assert meta_tools(partial) == ["mcp_call", "mcp_list_resources"]
+            await wait_until(
+                lambda: meta_tools(partial) == ["mcp_call", "mcp_list_resources"],
+                what="the tools of the configured server",
+                timeout=45,
+            )
 
         # Engine __aexit__ stopped the creature; the manager's servers
         # were connected for the whole run.
         assert creature.is_running is False
+
+    @pytest.mark.timeout(90)
+    async def test_first_turn_waits_for_servers_and_goes_on_without_a_late_one(
+        self, monkeypatch, tmp_path
+    ):
+        """A creature is there before its servers are. Its first message waits
+        for them; a server that takes too long is told as connecting, is offered
+        when it answers, and none holds up the end of the creature."""
+        script = tmp_path / "late_server.py"
+        script.write_text(
+            "import pathlib, sys, time\n"
+            "while not pathlib.Path(sys.argv[1]).exists():\n"
+            "    time.sleep(0.05)\n" + _GREETER_SERVER,
+            encoding="utf-8",
+        )
+
+        def server(name):
+            gate = tmp_path / f"{name}.open"
+            entry = {"name": name, "command": sys.executable}
+            return gate, {**entry, "args": [str(script), str(gate)]}
+
+        async def add(engine, name, replies):
+            gate, entry = server(name)
+            creature = await engine.add_creature(
+                AgentConfig(name=name, agent_path=tmp_path, mcp_servers=[entry]),
+                llm=ScriptedLLM(replies),
+                io="headless",
+            )
+            return creature, gate
+
+        def told(creature, call=-1):
+            return creature.agent.llm.call_log[call][0]["content"]
+
+        async with Terrarium() as engine:
+            waits, gate = await add(engine, "waits", ["with it"])
+            turn = asyncio.create_task(waits.run("hello", timeout=60))
+            status = waits.agent.output_router
+            await wait_until(
+                lambda: (status.model_recovery_status or {}).get("phase") == "mcp",
+                what="a turn that waits for its server",
+            )
+            assert waits.agent.llm.call_count == 0
+            gate.touch()
+            assert (await turn).text == "with it"
+            assert "- waits —" in told(waits)
+            assert status.model_recovery_status["phase"] is None
+
+            stopped, _ = await add(engine, "stopped", ["without it"])
+            turn = asyncio.create_task(stopped.run("hello", timeout=60))
+            status = stopped.agent.output_router
+            await wait_until(
+                lambda: (status.model_recovery_status or {}).get("phase") == "mcp",
+                what="a turn to stop",
+            )
+            stopped.agent.interrupt()
+            assert (await turn).text == ""
+            assert (await stopped.run("go on", timeout=60)).text == "without it"
+
+            monkeypatch.setattr(mcp_start, "FIRST_TURN_WAIT_S", 0.0)
+            late, gate = await add(engine, "late", ["without it", "with it"])
+            assert (await late.run("hello", timeout=60)).text == "without it"
+            assert "- late —" not in told(late)
+            assert "Still connecting" in told(late) and ": late" in told(late)
+            context = ToolContext(
+                agent_name="late",
+                session=Session(key="late"),
+                working_dir=tmp_path,
+                agent=late.agent,
+            )
+            call = {"server": "late", "tool": "greet", "args": {"name": "Kohaku"}}
+            mcp_call = get_builtin_tool("mcp_call")
+            early = await mcp_call._execute(call, context=context)
+            assert "still connecting" in early.error
+            gate.touch()
+            await wait_until(
+                lambda: "- late —" in late.agent.get_system_prompt(),
+                what="the late server",
+                timeout=45,
+            )
+            assert (await mcp_call._execute(call, context=context)).output == (
+                "Hello, Kohaku!"
+            )
+            assert (await late.run("again", timeout=60)).text == "with it"
+            assert "Still connecting" not in told(late)
+
+            own, gate = await add(engine, "own", ["mine"])
+            own.agent.update_system_prompt("MY WHOLE PROMPT", replace=True)
+            gate.touch()
+            await wait_until(
+                lambda: "mcp_read_resource" in own.agent.registry.list_tools(),
+                what="the server of a creature with a prompt of its own",
+                timeout=45,
+            )
+            assert own.agent.get_system_prompt() == "MY WHOLE PROMPT"
 
     @pytest.mark.timeout(90)
     async def test_remote_streamable_http_server_with_bearer_token(
@@ -1569,6 +1671,11 @@ class TestMcpIntegration:
                         worker = await engine.add_creature(
                             cfg, session=saved, io="headless", llm=ScriptedLLM(["ok"])
                         )
+                        await wait_until(
+                            lambda: worker.agent._mcp_manager.servers["snapshot"].status
+                            == "connected",
+                            what="the server of the creature",
+                        )
                         assert (
                             await worker.agent._mcp_manager.call_tool(
                                 "snapshot", "echo", {"text": "create"}
@@ -1589,6 +1696,11 @@ class TestMcpIntegration:
                     async with Terrarium() as engine:
                         await engine.adopt_session(str(saved), llm=ScriptedLLM(["ok"]))
                         (worker,) = engine.list_creatures()
+                        await wait_until(
+                            lambda: worker.agent._mcp_manager.servers["snapshot"].status
+                            == "connected",
+                            what="the server of the creature",
+                        )
                         assert (
                             await worker.agent._mcp_manager.call_tool(
                                 "snapshot", "echo", {"text": "resume"}

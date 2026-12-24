@@ -30,7 +30,7 @@ CLI 入口在 `cli/run.py:run_agent_cli()`。它會驗證設定檔路徑、挑�
 
 Registry 初始化有三個階段：接上生物宣告的工具、丟掉當前 provider 不支援的 provider-native 工具，再自動注入該 provider 宣告的 provider-native 工具 (除非生物明確退出)。
 
-`await agent.start()` (`core/agent/startup.py`) 會啟動輸入與輸出模組、在需要時接上 TUI callback、啟動 trigger manager、接完成事件的 callback、初始化 MCP (連線到 server 並把工具描述塞進 prompt)、初始化 `CompactManager`、載入外掛、發布 session info，最後啟動終止條件檢查器。
+`await agent.start()` (`core/agent/startup.py`) 會啟動輸入與輸出模組、在需要時接上 TUI callback、啟動 trigger manager、接完成事件的 callback、開始在旁邊連線 MCP server (`core/agent/mcp_start.py`)、初始化 `CompactManager`、載入外掛、發布 session info，最後啟動終止條件檢查器。
 
 `await agent.run_forever()` (`core/agent/turn/drive.py`) 是自主主迴圈：如果是 resume，就先重播 session 事件、還原觸發器、發出 startup trigger，然後進入迴圈：`event = await input.get_input()` → `_process_event(event)`。(`agent.run(content)` 不是主迴圈，而是有型別的單輪驅動，回傳 `TurnResult`；`run_stream` 是它的串流版本。) `stop()` 會反向拆掉每個東西。代理擁有這些欄位：`llm`、`registry`、`executor`、`session`、`environment`、`subagent_manager`、`output_router`、`controller`、`input`、`trigger_manager`、`compact_manager`、`plugins`。
 
@@ -242,7 +242,7 @@ HTTP route 走 `api/deps.py:get_service()` 與 Studio 的 route / session 模組
 
 `mcp/client.py:MCPClientManager.connect(cfg)` 開一個 stdio 或 HTTP MCP session、呼叫 `session.initialize()`、透過 `list_tools` 探索工具、結果快取到 `self._servers[name]`。`disconnect(name)` 清理。
 
-代理啟動時，MCP 連線完成之後，代理會呼叫 `_inject_mcp_tools_into_prompt()`。預設（`mcp_tool_listing: compact`）會建一段有界的「Available MCP Tools」區塊，只包含每台已連線 server 的名稱、instructions 第一個非空行與探索指引；設為 `full` 則列出每個 server、工具與參數。執行時的 `mcp_connect` / `mcp_disconnect` 會同步重新整理同一區塊。代理透過內建的 `mcp_call(server, tool, args)` meta 工具呼叫 MCP 工具，加上 `mcp_list` / `mcp_connect` / `mcp_disconnect`。`mcp_list_resources(server)` 與 `mcp_read_resource(server, uri)` 經由同一個 session 按需讀取資源。
+每台設定好的 server 連上後，會註冊 meta 工具並重新整理 prompt 區塊；第一個回合會等這些 server（`McpStart.wait`）。預設（`mcp_tool_listing: compact`）會建一段有界的「Available MCP Tools」區塊，只包含每台已連線 server 的名稱、instructions 第一個非空行與探索指引；設為 `full` 則列出每個 server、工具與參數。執行時的 `mcp_connect` / `mcp_disconnect` 會同步重新整理同一區塊。代理透過內建的 `mcp_call(server, tool, args)` meta 工具呼叫 MCP 工具，加上 `mcp_list` / `mcp_connect` / `mcp_disconnect`。`mcp_list_resources(server)` 與 `mcp_read_resource(server, uri)` 經由同一個 session 按需讀取資源。
 
 Transport：`stdio` (子行程走 stdin/stdout) 與 `streamable_http`、`http` / `sse`。
 
