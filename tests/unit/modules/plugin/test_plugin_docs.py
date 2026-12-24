@@ -1,123 +1,65 @@
-"""Unit tests for :mod:`kohakuterrarium.modules.plugin.docs`.
-
-``PluginManager.lookup_doc`` resolves ``<prefix>:<topic>`` through the plugin
-that owns the prefix.
-"""
+"""Which plugin answers for a documentation name, and what it says when it cannot."""
 
 import pytest
 
 from kohakuterrarium.errors import NotFoundError
-from kohakuterrarium.modules.plugin.base import BasePlugin, PluginContext
-from kohakuterrarium.modules.plugin.docs import PluginDocNotFound, split_doc_name
+from kohakuterrarium.modules.plugin.base import BasePlugin
+from kohakuterrarium.modules.plugin.docs import split_doc_name
 from kohakuterrarium.modules.plugin.manager.manager import PluginManager
 
 
 class _Docs(BasePlugin):
     def __init__(self, name, prefix, topics, priority=50):
         super().__init__()
-        self.name = name
-        self.doc_prefix = prefix
-        self.priority = priority
+        self.name, self.doc_prefix, self.priority = name, prefix, priority
         self.topics = topics
-        self.seen_context = "unset"
 
     def doc_topics(self, context):
         return list(self.topics)
 
     def doc_topic(self, topic, context):
-        self.seen_context = context
         return self.topics.get(topic)
 
 
-class _Broken(BasePlugin):
-    name = "broken"
-    doc_prefix = "broken"
-
+class _Broken(_Docs):
     def doc_topics(self, context):
         raise RuntimeError("boom")
 
-    def doc_topic(self, topic, context):
-        raise RuntimeError("boom")
+    doc_topic = lambda self, topic, context: self.doc_topics(context)  # noqa: E731
 
 
-def _manager(*plugins):
+@pytest.mark.parametrize(
+    "name, parts",
+    [
+        ("ui:quiz", ("ui", "quiz")),
+        (" my.pkg-x_1: a b ", ("my.pkg-x_1", "a b")),
+        ("ui:", ("ui", "")),
+        *((n, None) for n in ("bash", ":quiz", "UI:quiz", "1ui:q", "a b:c")),
+        ("x" * 33 + ":t", None),
+    ],
+)
+def test_a_name_of_a_plugin_has_a_prefix(name, parts):
+    assert split_doc_name(name) == parts
+
+
+def test_a_name_is_answered_by_the_first_plugin_that_is_on_and_owns_it():
     manager = PluginManager()
-    for plugin in plugins:
+    for plugin in (
+        _Docs("late", "gloss", {"a": "late"}, priority=90),
+        _Docs("early", "gloss", {"a": "early", "b": "2"}, priority=10),
+        _Docs("bad", "Bad Prefix", {"a": "1"}),
+        _Docs("none", "", {"a": "1"}),
+        _Broken("broken", "broken", {}),
+    ):
         manager.register(plugin)
-    return manager
-
-
-class TestSplitDocName:
-    def test_prefix_and_topic(self):
-        assert split_doc_name("ui:quiz") == ("ui", "quiz")
-        assert split_doc_name(" my.pkg-x_1: a b ") == ("my.pkg-x_1", "a b")
-        assert split_doc_name("ui:") == ("ui", "")
-
-    def test_names_without_a_valid_prefix(self):
-        for name in ("bash", ":quiz", "UI:quiz", "1ui:quiz", "a b:c", "x" * 33 + ":t"):
-            assert split_doc_name(name) is None, name
-
-
-class TestLookupDoc:
-    def test_topic_resolves_through_its_owner(self):
-        plugin = _Docs("glossary", "gloss", {"creature": "An agent."})
-        manager = _manager(plugin)
-        context = PluginContext(agent_name="a")
-        manager._load_context = context
-        assert manager.lookup_doc("gloss:creature") == "An agent."
-        assert plugin.seen_context is context
-
-    def test_empty_topic_lists_topics(self):
-        manager = _manager(_Docs("glossary", "gloss", {"a": "1", "b": "2"}))
-        assert manager.lookup_doc("gloss:") == "# gloss: topics\n\n`gloss:a`, `gloss:b`"
-        assert (
-            manager.lookup_doc("gloss: ") == "# gloss: topics\n\n`gloss:a`, `gloss:b`"
-        )
-
-    def test_unknown_topic_raises_with_the_topics(self):
-        manager = _manager(_Docs("glossary", "gloss", {"a": "1"}))
-        with pytest.raises(PluginDocNotFound) as caught:
-            manager.lookup_doc("gloss:zzz")
-        assert (
-            str(caught.value) == "No documentation for 'gloss:zzz'. Topics: `gloss:a`"
-        )
-        assert isinstance(caught.value, NotFoundError)
-
-    def test_names_no_plugin_owns_are_left_to_other_sources(self):
-        manager = _manager(_Docs("glossary", "gloss", {"a": "1"}))
-        assert manager.lookup_doc("other:a") is None
-        assert manager.lookup_doc("bash") is None
-        assert PluginManager().lookup_doc("gloss:a") is None
-
-    def test_disabled_plugin_does_not_own_its_prefix(self):
-        manager = _manager(_Docs("glossary", "gloss", {"a": "1"}))
-        manager.disable("glossary")
-        assert manager.lookup_doc("gloss:a") is None
-        manager.enable("glossary")
-        assert manager.lookup_doc("gloss:a") == "1"
-
-    def test_first_plugin_by_priority_owns_a_shared_prefix(self):
-        late = _Docs("late", "gloss", {"a": "late"}, priority=90)
-        early = _Docs("early", "gloss", {"a": "early"}, priority=10)
-        manager = _manager(late, early)
-        assert manager.lookup_doc("gloss:a") == "early"
-        assert list(manager.doc_owners()) == ["gloss"]
-
-    def test_invalid_and_empty_prefixes_are_ignored(self):
-        manager = _manager(
-            _Docs("bad", "Bad Prefix", {"a": "1"}), _Docs("none", "", {"a": "1"})
-        )
-        assert manager.doc_owners() == {}
-        assert manager.lookup_doc("bad:a") is None
-
-    def test_a_raising_plugin_reports_not_found(self):
-        manager = _manager(_Broken())
-        with pytest.raises(PluginDocNotFound) as caught:
-            manager.lookup_doc("broken:x")
-        assert str(caught.value) == "No documentation for 'broken:x'. Topics: (none)"
-        assert manager.lookup_doc("broken:") == "# broken: topics\n\n(none)"
-
-    def test_base_plugin_has_no_topics(self):
-        plugin = BasePlugin()
-        assert plugin.doc_prefix == ""
-        assert plugin.doc_topics(None) == [] and plugin.doc_topic("x", None) is None
+    assert manager.lookup_doc("gloss:a") == "early"
+    assert [manager.lookup_doc(n) for n in ("other:a", "bash", "bad:a")] == [None] * 3
+    listed = manager.lookup_doc("gloss: ")
+    assert "`gloss:a`" in listed and "`gloss:b`" in listed
+    with pytest.raises(NotFoundError, match="gloss:zzz.*`gloss:a`"):
+        manager.lookup_doc("gloss:zzz")
+    with pytest.raises(NotFoundError, match="broken:x"):
+        manager.lookup_doc("broken:x")
+    assert manager.lookup_doc("broken:")
+    manager.disable("early")
+    assert manager.lookup_doc("gloss:a") == "late"

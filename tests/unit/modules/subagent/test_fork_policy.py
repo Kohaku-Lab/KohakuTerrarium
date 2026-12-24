@@ -1,21 +1,22 @@
 """Every sub-agent keeps the parent's policy without sharing its plugin lifecycle."""
 
-import logging
 import asyncio
+import logging
 from types import SimpleNamespace
 
 import pytest
 
 from kohakuterrarium import Agent
+from kohakuterrarium.builtins.plugin_catalog import resolve_plugin_specs
+from kohakuterrarium.builtins.plugins.budget.plugin import BudgetPlugin
+from kohakuterrarium.builtins.plugins.permgate.plugin import PermGatePlugin
+from kohakuterrarium.builtins.plugins.sandbox.plugin import SandboxPlugin
+from kohakuterrarium.builtins.tools.files.read import ReadTool
+from kohakuterrarium.builtins.tools.files.write import WriteTool
 from kohakuterrarium.core.config.load import AgentConfig
 from kohakuterrarium.core.conversation.context_snapshot import capture_context
 from kohakuterrarium.core.conversation.conversation import Conversation
 from kohakuterrarium.core.registry import Registry
-from kohakuterrarium.testing.llm import ScriptedLLM
-from kohakuterrarium.utils.file.guard import FileReadState
-from kohakuterrarium.builtins.plugin_catalog import resolve_plugin_specs
-from kohakuterrarium.builtins.tools.files.read import ReadTool
-from kohakuterrarium.builtins.tools.files.write import WriteTool
 from kohakuterrarium.modules.plugin.base import (
     BasePlugin,
     PluginBlockError,
@@ -26,9 +27,8 @@ from kohakuterrarium.modules.subagent.config import SubAgentConfig
 from kohakuterrarium.modules.subagent.fork_policy import ForkToolPolicy
 from kohakuterrarium.modules.subagent.manager import SubAgentManager
 from kohakuterrarium.modules.tool.base import ToolContext
-from kohakuterrarium.builtins.plugins.budget.plugin import BudgetPlugin
-from kohakuterrarium.builtins.plugins.permgate.plugin import PermGatePlugin
-from kohakuterrarium.builtins.plugins.sandbox.plugin import SandboxPlugin
+from kohakuterrarium.testing.llm import ScriptedLLM
+from kohakuterrarium.utils.file.guard import FileReadState
 
 
 class ForkableScript(ScriptedLLM):

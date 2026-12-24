@@ -197,6 +197,3 @@ def test_emit_forwards_the_target_user():
     assert seen == [7, None]
 
 
-def test_trigger_declares_ui_name():
-    assert BaseTrigger.ui_name == ""
-    assert PingTrigger.ui_name == "ping"

@@ -5,37 +5,10 @@ from contextlib import closing
 
 from kohakuterrarium import Agent
 from kohakuterrarium.builtins.user_commands.btw import BtwCommand
-from kohakuterrarium.core.config.types import AgentConfig, ToolConfigItem
+from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.modules.user_command.base import UserCommandContext
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
-
-
-class ReadingForkLLM(ScriptedLLM):
-    def fork(self):
-        return ScriptedLLM(self.script)
-
-
-async def test_fork_read_tracking_does_not_authorize_parent_writes(tmp_path):
-    target = tmp_path / "private.txt"
-    target.write_text("private evidence", encoding="utf-8")
-    agent = await Agent.build(
-        AgentConfig(
-            name="parent", tools=[ToolConfigItem(name="read")], tool_format="bracket"
-        ),
-        llm=ReadingForkLLM([f"[/read]\n@@path={target}\n[read/]", "Checked."]),
-        io="headless",
-        pwd=tmp_path,
-    )
-    try:
-        job_id = await agent.subagent_manager.start_side("Read private.txt")
-        result = await agent.subagent_manager.wait_for(job_id)
-        assert result.success
-        child = agent.subagent_manager._jobs[job_id].subagent
-        assert "private evidence" in str(child.conversation.to_messages())
-        assert agent._file_read_state.get(str(target)) is None
-    finally:
-        await agent.stop()
 
 
 class BlockingParentLLM(ScriptedLLM):

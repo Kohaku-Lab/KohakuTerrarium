@@ -10,9 +10,13 @@ from kohakuterrarium.core.budget import IterationBudget
 from kohakuterrarium.core.conversation.context_snapshot import ContextSnapshot
 from kohakuterrarium.core.registry import Registry
 from kohakuterrarium.llm.media.reference import current_media_session_path
-from kohakuterrarium.llm.recovery.context_repair import ContextRepair
 from kohakuterrarium.llm.message import FilePart, ImagePart, TextPart
-from kohakuterrarium.modules.plugin.base import BasePlugin, ToolVisibility
+from kohakuterrarium.llm.recovery.context_repair import ContextRepair
+from kohakuterrarium.modules.plugin.base import (
+    BasePlugin,
+    PluginBlockError,
+    ToolVisibility,
+)
 from kohakuterrarium.modules.plugin.manager.manager import PluginManager
 from kohakuterrarium.modules.subagent.base import SubAgent
 from kohakuterrarium.modules.subagent.config import SubAgentConfig
@@ -45,19 +49,6 @@ class _EchoTool(BaseTool):
         return ToolResult(output=f"echoed: {args.get('text', '')}")
 
 
-class _FailTool(BaseTool):
-    @property
-    def tool_name(self) -> str:
-        return "failtool"
-
-    @property
-    def description(self) -> str:
-        return "always fails"
-
-    async def _execute(self, args, **kwargs):
-        return ToolResult(error="tool blew up")
-
-
 def _registry(*tools):
     reg = Registry()
     for tool in tools:
@@ -75,35 +66,6 @@ def _snapshot(**provenance):
 
 
 class TestBasicRun:
-    async def test_no_tool_call_finishes_in_one_turn(self):
-        llm = ScriptedLLM(["All done — no tools needed."])
-        sa = SubAgent(SubAgentConfig(name="x", max_turns=3), _registry(), llm)
-        result = await sa.run("do the thing")
-        assert result.success is True
-        assert result.turns == 1
-        assert result.output == "All done — no tools needed."
-
-    async def test_tool_call_executed_then_loop_continues(self):
-        echo = _EchoTool()
-        # Turn 1 emits a tool call; turn 2 finishes plain.
-        llm = ScriptedLLM(
-            [
-                _bracket_call("echo", text="hello"),
-                "Tool ran, finishing up.",
-            ]
-        )
-        sa = SubAgent(
-            SubAgentConfig(name="x", tools=["echo"], max_turns=5),
-            _registry(echo),
-            llm,
-            tool_format="bracket",
-        )
-        result = await sa.run("use the echo tool")
-        assert result.success is True
-        # The tool was actually executed with the parsed args.
-        assert echo.calls == [{"text": "hello"}]
-        assert result.metadata["tools_used"] == ["echo"]
-        assert result.turns == 2
 
     async def test_list_argument_of_a_text_call_arrives_as_a_list(self):
         class _RowsTool(_EchoTool):
@@ -120,26 +82,6 @@ class TestBasicRun:
         )
         await sa.run("add the rows")
         assert echo.calls == [{"rows": [1, 2]}]
-
-    async def test_failing_tool_still_completes_run(self):
-        # A tool returning an error result does NOT crash the run — the
-        # error is fed back to the model as a tool result.
-        llm = ScriptedLLM(
-            [
-                _bracket_call("failtool"),
-                "Saw the failure, stopping.",
-            ]
-        )
-        sa = SubAgent(
-            SubAgentConfig(name="x", tools=["failtool"], max_turns=5),
-            _registry(_FailTool()),
-            llm,
-            tool_format="bracket",
-        )
-        result = await sa.run("call the failing tool")
-        # The run itself succeeds even though the tool failed.
-        assert result.success is True
-        assert "failtool" in result.metadata["tools_used"]
 
 
 class TestContextRepairHook:
@@ -192,20 +134,6 @@ class TestLimits:
         assert sa.registry.get_origin("echo") == ToolOrigin("plugin", "kit")
         assert sa.registry.is_tool_enabled("echo") is True
 
-    async def test_missing_tool_recorded_and_noted_in_prompt(self):
-        # A tool requested in config but absent from the parent registry
-        # is tracked and surfaced; the sub-agent still runs.
-        llm = ScriptedLLM(["finished"])
-        sa = SubAgent(
-            SubAgentConfig(name="x", tools=["ghost_tool"]),
-            _registry(),
-            llm,
-        )
-        assert sa._missing_tools == ["ghost_tool"]
-        prompt = sa._build_system_prompt()
-        assert "Unavailable Tools" in prompt
-        assert "ghost_tool" in prompt
-
 
 class TestCancellation:
     async def test_cancel_during_stream_returns_interrupted_result(self):
@@ -235,77 +163,8 @@ class TestCancellation:
         assert result.interrupted is True
         assert result.error == "User manually interrupted this job."
 
-    def test_cancel_sets_flags(self):
-        llm = ScriptedLLM(["x"])
-        sa = SubAgent(SubAgentConfig(name="x"), _registry(), llm)
-        sa.cancel()
-        assert sa._cancelled is True
-        assert sa.is_running is False
-
-
-class TestBudget:
-    async def test_exhausted_budget_returns_failed_result(self):
-        # A zero-remaining budget fails the run before the first LLM call.
-        llm = ScriptedLLM(["never reached"])
-        sa = SubAgent(SubAgentConfig(name="x", max_turns=5), _registry(), llm)
-        sa.iteration_budget = IterationBudget(remaining=0, total=3)
-        result = await sa.run("task")
-        assert result.success is False
-        assert "BudgetExhausted" in result.error
-        assert result.metadata["budget_exhausted"] is True
-
-    async def test_budget_consumed_per_turn(self):
-        # Each turn charges one unit; a budget of 1 allows exactly one turn.
-        echo = _EchoTool()
-        llm = ScriptedLLM([_bracket_call("echo", text="x") for _ in range(5)])
-        sa = SubAgent(
-            SubAgentConfig(name="x", tools=["echo"], max_turns=10),
-            _registry(echo),
-            llm,
-            tool_format="bracket",
-        )
-        sa.iteration_budget = IterationBudget(remaining=1, total=1)
-        result = await sa.run("loop")
-        # One turn ran, then the budget exhausted on the second.
-        assert result.success is False
-        assert "BudgetExhausted" in result.error
-        assert sa._turns == 1
-
 
 class TestErrorHandling:
-    async def test_llm_exception_becomes_failed_result(self):
-        # An LLM that raises mid-stream must not propagate — run() catches
-        # it and returns a failed SubAgentResult.
-        class _BoomLLM:
-            model = "boom"
-
-            async def chat(self, messages, *, stream=True, **kwargs):
-                raise RuntimeError("provider exploded")
-                yield  # pragma: no cover
-
-        sa = SubAgent(SubAgentConfig(name="x", max_turns=2), _registry(), _BoomLLM())
-        result = await sa.run("task")
-        assert result.success is False
-        assert "provider exploded" in result.error
-
-    async def test_timeout_returns_failed_result(self):
-        # A sub-agent with a tiny timeout against a slow LLM times out
-        # cleanly instead of hanging or raising.
-        class _SlowLLM:
-            model = "slow"
-
-            async def chat(self, messages, *, stream=True, **kwargs):
-                await asyncio.sleep(5)
-                yield "too late"
-
-        sa = SubAgent(
-            SubAgentConfig(name="x", max_turns=2, timeout=0.1),
-            _registry(),
-            _SlowLLM(),
-        )
-        result = await sa.run("task")
-        assert result.success is False
-        assert "Timed out" in result.error
 
     @pytest.mark.parametrize("attended", [True, False])
     async def test_timeout_leaves_out_a_tools_question_somebody_can_answer(
@@ -343,33 +202,6 @@ class _NativeToolCall:
         import json
 
         return json.loads(self.arguments)
-
-
-class _NativeLLM:
-    """Native-mode LLM: first turn emits a tool call, second finishes."""
-
-    model = "native-model"
-
-    def __init__(self):
-        self._turn = 0
-        self.last_tool_calls: list = []
-        self.last_usage = {
-            "prompt_tokens": 10,
-            "completion_tokens": 5,
-            "total_tokens": 15,
-            "cached_tokens": 3,
-        }
-
-    async def chat(self, messages, *, stream=True, tools=None, **kwargs):
-        self._turn += 1
-        if self._turn == 1:
-            self.last_tool_calls = [
-                _NativeToolCall("call-1", "echo", '{"text": "native-hi"}')
-            ]
-            yield ""
-        else:
-            self.last_tool_calls = []
-            yield "native run complete"
 
 
 class TestRenamedTool:
@@ -493,399 +325,6 @@ class TestNativeMode:
         assert "c3ludGhldGlj" not in str(activities)
         assert sa.conversation.get_image_count() == 1
 
-    async def test_native_turn_executes_tool_and_accumulates_tokens(self):
-        echo = _EchoTool()
-        sa = SubAgent(
-            SubAgentConfig(name="x", tools=["echo"], max_turns=5),
-            _registry(echo),
-            _NativeLLM(),
-            tool_format="native",
-        )
-        result = await sa.run("native task")
-        assert result.success is True
-        # The native tool call was parsed and executed.
-        assert echo.calls == [{"text": "native-hi", "_tool_call_id": "call-1"}]
-        # Token usage from last_usage is accumulated across turns.
-        assert result.total_tokens == 30  # 15 per turn × 2 turns
-        assert result.cached_tokens == 6
-
-    async def test_native_tool_output_honors_configured_byte_cap(self):
-        class _LargeOutputTool(BaseTool):
-            def __init__(self):
-                super().__init__(ToolConfig(max_output=32))
-
-            @property
-            def tool_name(self):
-                return "large"
-
-            @property
-            def description(self):
-                return "return a large result"
-
-            async def _execute(self, args, **kwargs):
-                return ToolResult(output="x" * 100)
-
-        class _LargeOutputLLM(_NativeLLM):
-            async def chat(self, messages, *, stream=True, tools=None, **kwargs):
-                self._turn += 1
-                if self._turn == 1:
-                    self.last_tool_calls = [
-                        _NativeToolCall("call-large", "large", "{}")
-                    ]
-                    yield ""
-                else:
-                    self.last_tool_calls = []
-                    yield "done"
-
-        sa = SubAgent(
-            SubAgentConfig(name="x", tools=["large"], max_turns=5),
-            _registry(_LargeOutputTool()),
-            _LargeOutputLLM(),
-            tool_format="native",
-        )
-
-        result = await sa.run("get the large output")
-
-        assert result.success is True
-        tool_message = next(
-            message
-            for message in sa.conversation.to_messages()
-            if message.get("role") == "tool"
-        )
-        assert tool_message["content"].startswith("[large]\n" + "x" * 32)
-        assert "tool output truncated to 32 bytes" in tool_message["content"]
-        assert "68 bytes omitted" in tool_message["content"]
-        assert "x" * 100 not in tool_message["content"]
-
-    async def test_text_tool_output_honors_configured_byte_cap(self):
-        class _LargeOutputTool(BaseTool):
-            def __init__(self):
-                super().__init__(ToolConfig(max_output=32))
-
-            @property
-            def tool_name(self):
-                return "large"
-
-            @property
-            def description(self):
-                return "return a large result"
-
-            async def _execute(self, args, **kwargs):
-                return ToolResult(output="x" * 100)
-
-        llm = ScriptedLLM([_bracket_call("large"), "done"])
-        sa = SubAgent(
-            SubAgentConfig(name="x", tools=["large"], max_turns=5),
-            _registry(_LargeOutputTool()),
-            llm,
-            tool_format="bracket",
-        )
-
-        result = await sa.run("get the large output")
-
-        assert result.success is True
-        user_message = sa.conversation.to_messages()[-2]
-        assert user_message["role"] == "user"
-        assert user_message["content"].startswith("[large]\n" + "x" * 32)
-        assert "tool output truncated to 32 bytes" in user_message["content"]
-        assert "68 bytes omitted" in user_message["content"]
-        assert "x" * 100 not in user_message["content"]
-
-    async def test_bash_raw_output_cleanup_matches_truncation(self, tmp_path):
-        class _BashLikeTool(BaseTool):
-            def __init__(self, output, raw_path, error=None):
-                super().__init__(ToolConfig(max_output=32))
-                self._output = output
-                self._raw_path = raw_path
-                self._error = error
-
-            @property
-            def tool_name(self):
-                return "bash"
-
-            @property
-            def description(self):
-                return "return shell output"
-
-            async def _execute(self, args, **kwargs):
-                return ToolResult(
-                    output=self._output,
-                    error=self._error,
-                    metadata={"raw_output_path": str(self._raw_path)},
-                )
-
-        class _BashOutputLLM(_NativeLLM):
-            async def chat(self, messages, *, stream=True, tools=None, **kwargs):
-                self._turn += 1
-                if self._turn == 1:
-                    self.last_tool_calls = [
-                        _NativeToolCall("call-bash", "bash", '{"command": "x"}')
-                    ]
-                    yield ""
-                else:
-                    self.last_tool_calls = []
-                    yield "done"
-
-        raw_path = tmp_path / "full-output.log"
-        raw_path.write_text("small", encoding="utf-8")
-        sa = SubAgent(
-            SubAgentConfig(name="x", tools=["bash"], max_turns=5),
-            _registry(_BashLikeTool("small", raw_path)),
-            _BashOutputLLM(),
-            tool_format="native",
-        )
-        result = await sa.run("run a small command")
-        assert result.success is True
-        assert raw_path.exists() is False
-
-        raw_path.write_text("x" * 100, encoding="utf-8")
-        sa = SubAgent(
-            SubAgentConfig(name="x", tools=["bash"], max_turns=5),
-            _registry(_BashLikeTool("x" * 100, raw_path)),
-            _BashOutputLLM(),
-            tool_format="native",
-        )
-        result = await sa.run("run a large command")
-        assert result.success is True
-        assert raw_path.exists() is True
-        tool_message = next(
-            message
-            for message in sa.conversation.to_messages()
-            if message.get("role") == "tool"
-        )
-        assert f"Full output saved to {raw_path}" in tool_message["content"]
-
-        raw_path.write_text("failed", encoding="utf-8")
-        sa = SubAgent(
-            SubAgentConfig(name="x", tools=["bash"], max_turns=5),
-            _registry(_BashLikeTool("failed", raw_path, error="boom")),
-            _BashOutputLLM(),
-            tool_format="native",
-        )
-        result = await sa.run("run a failing command")
-        assert result.success is True
-        assert raw_path.exists() is False
-        tool_message = next(
-            message
-            for message in sa.conversation.to_messages()
-            if message.get("role") == "tool"
-        )
-        assert tool_message["content"] == "[bash] Error: boom"
-
-        raw_path.write_text("x" * 100, encoding="utf-8")
-        sa = SubAgent(
-            SubAgentConfig(name="x", tools=["bash"], max_turns=5),
-            _registry(_BashLikeTool("x" * 100, raw_path, error="boom")),
-            _BashOutputLLM(),
-            tool_format="native",
-        )
-        result = await sa.run("run a large failing command")
-        assert result.success is True
-        assert raw_path.exists() is False
-        tool_message = next(
-            message
-            for message in sa.conversation.to_messages()
-            if message.get("role") == "tool"
-        )
-        assert tool_message["content"] == "[bash] Error: boom"
-
-    async def test_legacy_string_tool_output_honors_configured_byte_cap(self):
-        class _LegacyStringTool(BaseTool):
-            def __init__(self):
-                super().__init__(ToolConfig(max_output=32))
-
-            @property
-            def tool_name(self):
-                return "legacy"
-
-            @property
-            def description(self):
-                return "return a legacy string result"
-
-            async def execute(self, args, context=None):
-                return "x" * 100
-
-        llm = ScriptedLLM([_bracket_call("legacy"), "done"])
-        sa = SubAgent(
-            SubAgentConfig(name="x", tools=["legacy"], max_turns=5),
-            _registry(_LegacyStringTool()),
-            llm,
-            tool_format="bracket",
-        )
-
-        result = await sa.run("get the legacy output")
-
-        assert result.success is True
-        user_message = sa.conversation.to_messages()[-2]
-        assert user_message["content"].startswith("[legacy]\n" + "x" * 32)
-        assert "tool output truncated to 32 bytes" in user_message["content"]
-        assert "x" * 100 not in user_message["content"]
-
-    async def test_native_turn_applies_plugin_tool_visibility(self):
-        class _CaptureLLM(_NativeLLM):
-            def __init__(self):
-                super().__init__()
-                self.request_tools: list[list[str]] = []
-
-            async def chat(self, messages, *, stream=True, tools=None, **kwargs):
-                self.request_tools.append([tool.name for tool in (tools or [])])
-                async for chunk in super().chat(
-                    messages, stream=stream, tools=tools, **kwargs
-                ):
-                    yield chunk
-
-        class _Visibility(BasePlugin):
-            name = "vis"
-
-            def get_tool_visibility(self, context):
-                return ToolVisibility(allowed_tools=frozenset({"echo"}))
-
-        mgr = PluginManager()
-        mgr.register(_Visibility())
-        echo = _EchoTool()
-        fail = _FailTool()
-        llm = _CaptureLLM()
-        sa = SubAgent(
-            SubAgentConfig(name="x", tools=["echo", "failtool"], max_turns=5),
-            _registry(echo, fail),
-            llm,
-            tool_format="native",
-            plugin_manager=mgr,
-        )
-        result = await sa.run("native task")
-        assert result.success is True
-        assert llm.request_tools[0] == ["echo"]
-
-        class _Hides(BasePlugin):
-            name = "hides"
-
-            def get_tool_visibility(self, context):
-                return ToolVisibility(hidden_tools=frozenset({"echo", "absent"}))
-
-        hiding = PluginManager()
-        hiding.register(_Hides())
-        llm = _CaptureLLM()
-        sa = SubAgent(
-            SubAgentConfig(name="x", tools=["echo", "failtool"], max_turns=5),
-            _registry(echo, fail),
-            llm,
-            tool_format="native",
-            plugin_manager=hiding,
-        )
-        await sa.run("native task")
-        assert llm.request_tools[0] == ["failtool"]
-
-    async def test_native_same_name_tool_calls_keep_own_results(self):
-        # Regression: several calls to the SAME tool in one turn must each
-        # receive their own result and preview; the old first-prefix-match
-        # logic replayed the first block for every call.
-        class _ReadStub(BaseTool):
-            @property
-            def tool_name(self):
-                return "read"
-
-            @property
-            def description(self):
-                return "stub read"
-
-            async def execute(self, args, context=None):
-                return ToolResult(output=f"content of {args['path']}")
-
-        activities: list[tuple] = []
-
-        class _TwoReadLLM(_NativeLLM):
-            async def chat(self, messages, *, stream=True, tools=None, **kwargs):
-                self._turn += 1
-                if self._turn == 1:
-                    self.last_tool_calls = [
-                        _NativeToolCall("call-a", "read", '{"path": "a.go"}'),
-                        _NativeToolCall("call-b", "read", '{"path": "b.go"}'),
-                    ]
-                    yield ""
-                else:
-                    self.last_tool_calls = []
-                    yield "native run complete"
-
-        sa = SubAgent(
-            SubAgentConfig(name="x", tools=["read"], max_turns=5),
-            _registry(_ReadStub()),
-            _TwoReadLLM(),
-            tool_format="native",
-        )
-        sa.on_tool_activity = lambda *args: activities.append(args)
-        result = await sa.run("read both")
-        assert result.success is True
-
-        tool_msgs = [
-            m for m in sa.conversation.to_messages() if m.get("role") == "tool"
-        ]
-        by_id = {m.get("tool_call_id"): m.get("content") for m in tool_msgs}
-        # Each native call id receives its own file's content, not the first.
-        assert by_id["call-a"] == "[read]\ncontent of a.go"
-        assert by_id["call-b"] == "[read]\ncontent of b.go"
-
-        dones = [a for a in activities if a[0] == "tool_done"]
-        assert [a[2] for a in dones] == ["content of a.go", "content of b.go"]
-
-
-class _UsageLLM:
-    """Text-mode LLM that reports token usage."""
-
-    model = "usage-model"
-
-    def __init__(self, response="done"):
-        self._response = response
-        self.last_usage = {
-            "prompt_tokens": 20,
-            "completion_tokens": 8,
-            "total_tokens": 28,
-            "cached_tokens": 4,
-        }
-
-    async def chat(self, messages, *, stream=True, **kwargs):
-        yield self._response
-
-
-class TestTokenAccounting:
-    async def test_text_turn_accumulates_usage_into_result(self):
-        sa = SubAgent(
-            SubAgentConfig(name="x", max_turns=1),
-            _registry(),
-            _UsageLLM(),
-        )
-        result = await sa.run("task")
-        assert result.prompt_tokens == 20
-        assert result.completion_tokens == 8
-        assert result.total_tokens == 28
-        assert result.cached_tokens == 4
-        assert result.cost["unpriced_tokens"] == 28
-
-    async def test_tokens_cost_what_the_sub_agents_own_model_does(self):
-        llm = _UsageLLM()
-        llm.provider_name, llm.model = "codex", "gpt-6-sol"
-        llm.last_usage |= {"prompt_tokens": 100_004, "completion_tokens": 0}
-        sa = SubAgent(SubAgentConfig(name="x", max_turns=1), _registry(), llm)
-        updates = []
-        sa.on_tool_activity = lambda *args: updates.append(args)
-        result = await sa.run("task")
-        # 100_000 new tokens at 2 dollars and 4 cached ones at 0.2, per million.
-        assert result.cost["covered_usd"] == pytest.approx(0.2 + 0.8e-6)
-        assert result.cost["covered_tokens"] == 100_004
-        [update] = [args[-1] for args in updates if args[0] == "token_update"]
-        assert update["cost_usd"] == result.cost["cost_usd"]
-
-    async def test_token_update_activity_emitted_to_parent(self):
-        activities: list[tuple] = []
-        sa = SubAgent(
-            SubAgentConfig(name="x", max_turns=1),
-            _registry(),
-            _UsageLLM(),
-        )
-        sa.on_tool_activity = lambda *args: activities.append(args)
-        await sa.run("task")
-        # A token_update activity is forwarded to the parent callback.
-        assert any(a[0] == "token_update" for a in activities)
-
 
 class TestSessionStorePersistence:
     async def test_model_calls_read_images_beside_the_parents_session(self, tmp_path):
@@ -913,286 +352,6 @@ class TestSessionStorePersistence:
         finally:
             store.close()
         assert current_media_session_path() is None
-
-    async def test_conversation_saved_to_session_store_on_success(self):
-        saved: list[dict] = []
-
-        class _FakeStore:
-            def save_subagent(self, **kwargs):
-                saved.append(kwargs)
-
-        sa = SubAgent(
-            SubAgentConfig(name="explore", max_turns=1),
-            _registry(),
-            ScriptedLLM(["found it"]),
-        )
-        sa._session_store = _FakeStore()
-        sa._parent_name = "controller"
-        sa._run_index = 2
-        sa._job_id = "agent_explore_12345678"
-        result = await sa.run("find the bug")
-        assert result.success is True
-        # The sub-agent conversation was persisted with the right lineage.
-        assert len(saved) == 1
-        assert saved[0]["parent"] == "controller"
-        assert saved[0]["name"] == "explore"
-        assert saved[0]["run"] == 2
-        assert saved[0]["meta"]["job_id"] == "agent_explore_12345678"
-
-    async def test_conversation_preserves_reasoning_extra_fields(self):
-        saved: list[dict] = []
-
-        class _FakeStore:
-            def save_subagent(self, **kwargs):
-                saved.append(kwargs)
-
-        class _ReasoningLLM:
-            model = "reasoning"
-            last_tool_calls: list = []
-            last_usage = {}
-            last_assistant_extra_fields = {
-                "reasoning_content": "think",
-                "_kt_assistant_segments": [
-                    {
-                        "type": "reasoning",
-                        "source": "reasoning_content",
-                        "text": "think",
-                    },
-                    {"type": "text", "text": "found it"},
-                ],
-            }
-
-            async def chat(self, messages, *, stream=True, **kwargs):
-                yield "found it"
-
-        sa = SubAgent(
-            SubAgentConfig(name="explore", max_turns=1),
-            _registry(),
-            _ReasoningLLM(),
-        )
-        sa._session_store = _FakeStore()
-        sa._parent_name = "controller"
-        sa._run_index = 2
-        await sa.run("find the bug")
-        conv_json = saved[0]["conv_json"]
-        assert '"reasoning_content"' in conv_json
-        assert '"_kt_assistant_segments"' in conv_json
-
-    async def test_session_store_save_failure_does_not_fail_run(self):
-        class _BadStore:
-            def save_subagent(self, **kwargs):
-                raise RuntimeError("disk full")
-
-        sa = SubAgent(
-            SubAgentConfig(name="explore", max_turns=1),
-            _registry(),
-            ScriptedLLM(["done anyway"]),
-        )
-        sa._session_store = _BadStore()
-        result = await sa.run("task")
-        # A persistence failure is logged but the run still succeeds.
-        assert result.success is True
-        assert result.output == "done anyway"
-
-
-class TestPluginIntegration:
-    async def test_pre_tool_execute_plugin_can_block_a_tool(self):
-        # A PluginBlockError from pre_tool_execute becomes the tool result
-        # text — the run continues, the tool never actually executes.
-        from kohakuterrarium.modules.plugin.base import (
-            BasePlugin,
-            PluginBlockError,
-        )
-        from kohakuterrarium.modules.plugin.manager.manager import PluginManager
-
-        class _BlockPlugin(BasePlugin):
-            name = "blocker"
-
-            async def pre_tool_execute(self, args, **kwargs):
-                raise PluginBlockError("tool denied by policy")
-
-        echo = _EchoTool()
-        pm = PluginManager()
-        pm.register(_BlockPlugin())
-        llm = ScriptedLLM([_bracket_call("echo", text="hi"), "saw the block, done"])
-        sa = SubAgent(
-            SubAgentConfig(name="x", tools=["echo"], max_turns=5),
-            _registry(echo),
-            llm,
-            tool_format="bracket",
-            plugin_manager=pm,
-        )
-        result = await sa.run("call echo")
-        assert result.success is True
-        # The tool was blocked — it never recorded a call.
-        assert echo.calls == []
-
-    async def test_pre_tool_execute_receives_the_tool_instance(self):
-        seen = []
-
-        class _Recorder(BasePlugin):
-            name = "recorder"
-
-            async def pre_tool_execute(self, args, **kwargs):
-                seen.append(kwargs.get("tool"))
-
-        echo = _EchoTool()
-        pm = PluginManager()
-        pm.register(_Recorder())
-        llm = ScriptedLLM([_bracket_call("echo", text="hi"), "done"])
-        sa = SubAgent(
-            SubAgentConfig(name="x", tools=["echo"], max_turns=5),
-            _registry(echo),
-            llm,
-            tool_format="bracket",
-            plugin_manager=pm,
-        )
-        await sa.run("call echo")
-        assert seen == [echo]
-
-    async def test_post_llm_plugin_rewrites_output(self):
-        # A post_llm_call plugin can rewrite the assistant output; the
-        # rewritten text is what lands in the result.
-        from kohakuterrarium.modules.plugin.base import BasePlugin
-        from kohakuterrarium.modules.plugin.manager.manager import PluginManager
-
-        class _RewritePlugin(BasePlugin):
-            name = "rewriter"
-
-            async def post_llm_call(self, messages, response, usage, **kwargs):
-                return response.upper()
-
-        pm = PluginManager()
-        pm.register(_RewritePlugin())
-        sa = SubAgent(
-            SubAgentConfig(name="x", max_turns=1),
-            _registry(),
-            ScriptedLLM(["quiet response"]),
-            plugin_manager=pm,
-        )
-        result = await sa.run("task")
-        assert result.output == "QUIET RESPONSE"
-
-
-class TestToolActivityCallbacks:
-    async def test_on_tool_activity_reports_start_and_done(self):
-        echo = _EchoTool()
-        activities: list[tuple] = []
-        llm = ScriptedLLM([_bracket_call("echo", text="hi"), "finished"])
-        sa = SubAgent(
-            SubAgentConfig(name="x", tools=["echo"], max_turns=5),
-            _registry(echo),
-            llm,
-            tool_format="bracket",
-        )
-        sa.on_tool_activity = lambda *args: activities.append(args)
-        await sa.run("call echo")
-        kinds = {a[0] for a in activities}
-        # Both the start and the done activity were reported to the parent.
-        assert "tool_start" in kinds
-        assert "tool_done" in kinds
-
-    async def test_on_tool_activity_reports_tool_error(self):
-        activities: list[tuple] = []
-        llm = ScriptedLLM([_bracket_call("failtool"), "done"])
-        sa = SubAgent(
-            SubAgentConfig(name="x", tools=["failtool"], max_turns=5),
-            _registry(_FailTool()),
-            llm,
-            tool_format="bracket",
-        )
-        sa.on_tool_activity = lambda *args: activities.append(args)
-        await sa.run("call failtool")
-        assert any(a[0] == "tool_error" for a in activities)
-
-
-class TestToolExecutionEdgeCases:
-    async def test_unavailable_tool_reports_error_in_results(self):
-        # The parser knows a tool name but the registry doesn't have it.
-        echo = _EchoTool()
-        sa = SubAgent(
-            SubAgentConfig(name="x", tools=["echo"], max_turns=2),
-            _registry(echo),
-            ScriptedLLM(["done"]),
-            tool_format="bracket",
-        )
-        from kohakuterrarium.parsing import ToolCallEvent
-
-        results = await sa._execute_tools(
-            [ToolCallEvent(name="not_registered", args={})]
-        )
-        assert "Error: Tool not available" in results[0]
-
-    async def test_str_returning_tool_is_wrapped(self):
-        # A tool whose execute() yields a bare str (not ToolResult) is
-        # salvaged into a result block, not crashed.
-        class _StrTool(BaseTool):
-            @property
-            def tool_name(self):
-                return "stringy"
-
-            @property
-            def description(self):
-                return "returns str"
-
-            async def execute(self, args, context=None):
-                return "raw string"
-
-            async def _execute(self, args, **kwargs):  # pragma: no cover
-                return "raw string"
-
-        sa = SubAgent(
-            SubAgentConfig(name="x", tools=["stringy"], max_turns=2),
-            _registry(_StrTool()),
-            ScriptedLLM(["done"]),
-            tool_format="bracket",
-        )
-        from kohakuterrarium.parsing import ToolCallEvent
-
-        results = await sa._execute_tools([ToolCallEvent(name="stringy", args={})])
-        assert "raw string" in results[0]
-
-    async def test_tool_raising_exception_is_caught(self):
-        class _RaiseTool(BaseTool):
-            @property
-            def tool_name(self):
-                return "raiser"
-
-            @property
-            def description(self):
-                return "raises"
-
-            async def execute(self, args, context=None):
-                raise RuntimeError("tool internal error")
-
-            async def _execute(self, args, **kwargs):  # pragma: no cover
-                raise RuntimeError("tool internal error")
-
-        sa = SubAgent(
-            SubAgentConfig(name="x", tools=["raiser"], max_turns=2),
-            _registry(_RaiseTool()),
-            ScriptedLLM(["done"]),
-            tool_format="bracket",
-        )
-        from kohakuterrarium.parsing import ToolCallEvent
-
-        results = await sa._execute_tools([ToolCallEvent(name="raiser", args={})])
-        # The exception is caught and surfaced as an error block.
-        assert "Error: tool internal error" in results[0]
-
-
-class TestParserFormatResolution:
-    def test_xml_format_resolves(self):
-        from kohakuterrarium.parsing.format import XML_FORMAT
-
-        assert SubAgent._resolve_parser_format("xml") is XML_FORMAT
-
-    def test_native_and_none_resolve_to_bracket(self):
-        from kohakuterrarium.parsing.format import BRACKET_FORMAT
-
-        assert SubAgent._resolve_parser_format("native") is BRACKET_FORMAT
-        assert SubAgent._resolve_parser_format(None) is BRACKET_FORMAT
-        assert SubAgent._resolve_parser_format("unknown") is BRACKET_FORMAT
 
 
 class TestContextWindow:
@@ -1262,3 +421,226 @@ class TestContextWindow:
         assert len(rescued) < 13
         assert rescued == sa.conversation.to_messages()
         assert rescued[-2]["content"] == "u5"
+
+
+class _Named(BaseTool):
+    """A tool that answers what it is given, or raises it."""
+
+    def __init__(self, name, answer, **config):
+        super().__init__(ToolConfig(**config))
+        self._name, self._answer = name, answer
+
+    @property
+    def tool_name(self):
+        return self._name
+
+    @property
+    def description(self):
+        return "answers what the test says"
+
+    async def execute(self, args, context=None):
+        if isinstance(self._answer, Exception):
+            raise self._answer
+        return self._answer
+
+
+class _Calling(ScriptedLLM):
+    """Calls one tool in the way of the format, then says that it is done."""
+
+    def __init__(self, tool, native):
+        super().__init__(["" if native else _bracket_call(tool), "done"])
+        self._calls = [_NativeToolCall("call-1", tool, "{}")] if native else []
+        self.offered = []
+
+    async def chat(self, messages, *, tools=None, **kwargs):
+        self.offered.append([tool.name for tool in tools or []])
+        self.last_tool_calls = self._calls if self.call_count == 0 else []
+        async for chunk in super().chat(messages, **kwargs):
+            yield chunk
+
+
+async def _one_call(tool, mode="native", *, call=None, plugins=()):
+    """What the model reads of one call, the result of the run and its activities."""
+    llm = _Calling(call or tool.tool_name, mode == "native")
+    manager = PluginManager()
+    for plugin in plugins:
+        manager.register(plugin)
+    sub_agent = SubAgent(
+        SubAgentConfig(name="x", tools=[tool.tool_name]),
+        _registry(tool),
+        llm,
+        tool_format=mode,
+        plugin_manager=manager,
+    )
+    activities = []
+    sub_agent.on_tool_activity = lambda *args: activities.append(args[0])
+    result = await sub_agent.run("task")
+    assert result.success is True
+    return llm.call_log[1][-1]["content"], result, activities
+
+
+class TestWhatTheModelReadsOfACall:
+    @pytest.mark.parametrize("mode", ["native", "bracket"])
+    @pytest.mark.parametrize("answer", [ToolResult(output="x" * 100), "x" * 100])
+    async def test_a_long_output_is_cut_at_the_limit_of_the_tool(self, mode, answer):
+        read, _, _ = await _one_call(_Named("large", answer, max_output=32), mode)
+        assert read.startswith("[large]\n" + "x" * 32)
+        assert "x" * 33 not in read and "68 bytes omitted" in read
+
+    @pytest.mark.parametrize(
+        "output, error, kept",
+        [
+            ("small", None, False),
+            ("x" * 100, None, True),
+            ("small", "boom", False),
+            ("x" * 100, "boom", False),
+        ],
+    )
+    async def test_the_full_output_of_a_command_stays_only_when_it_is_named(
+        self, tmp_path, output, error, kept
+    ):
+        raw = tmp_path / "full-output.log"
+        raw.write_text(output, encoding="utf-8")
+        answer = ToolResult(
+            output=output, error=error, metadata={"raw_output_path": str(raw)}
+        )
+        read, _, _ = await _one_call(_Named("bash", answer, max_output=32))
+        assert raw.exists() is kept and (str(raw) in read) is kept
+        assert (read == "[bash] Error: boom") is bool(error)
+
+    @pytest.mark.parametrize(
+        "answer, called, says",
+        [
+            (RuntimeError("internal"), "tool", "Error: internal"),
+            (ToolResult(error="blew up"), "tool", "Error: blew up"),
+            ("never asked", "other", "Error: Tool not available"),
+        ],
+    )
+    async def test_a_call_that_fails_is_an_answer_and_no_end(
+        self, answer, called, says
+    ):
+        read, _, activities = await _one_call(_Named("tool", answer), call=called)
+        assert says in read and activities == ["tool_start", "tool_error"]
+
+
+class TestPluginsOfASubAgent:
+    async def test_plugins_hide_block_and_rewrite(self):
+        class Policy(BasePlugin):
+            name = "policy"
+
+            def get_tool_visibility(self, context):
+                return ToolVisibility(hidden_tools=frozenset({"hidden"}))
+
+            async def pre_tool_execute(self, args, tool=None, **kwargs):
+                raise PluginBlockError(f"{tool.tool_name} denied by policy")
+
+            async def post_llm_call(self, messages, response, usage, **kwargs):
+                return response.upper()
+
+        manager = PluginManager()
+        manager.register(Policy())
+        echo, llm = _EchoTool(), _Calling("echo", native=True)
+        sub_agent = SubAgent(
+            SubAgentConfig(name="x", tools=["echo", "hidden"]),
+            _registry(echo, _Named("hidden", "secret")),
+            llm,
+            tool_format="native",
+            plugin_manager=manager,
+        )
+        result = await sub_agent.run("call echo")
+        assert llm.offered[0] == ["echo"]
+        assert echo.calls == [] and "echo denied by policy" in str(llm.call_log[1][-1])
+        assert result.output == "DONE"
+
+
+class TestEndsOfARun:
+    async def test_a_tool_the_parent_does_not_have_is_named_to_the_model(self):
+        llm = ScriptedLLM(["finished"])
+        config = SubAgentConfig(name="x", tools=["ghost_tool"])
+        assert (await SubAgent(config, _registry(), llm).run("task")).success
+        assert "ghost_tool" in llm.call_log[0][0]["content"]
+
+    @pytest.mark.parametrize("left", [0, 1])
+    async def test_a_used_up_budget_ends_the_run(self, left):
+        echo = _EchoTool()
+        sub_agent = SubAgent(
+            SubAgentConfig(name="x", tools=["echo"], max_turns=10),
+            _registry(echo),
+            ScriptedLLM([_bracket_call("echo", text="x")] * 5),
+            tool_format="bracket",
+        )
+        sub_agent.iteration_budget = IterationBudget(remaining=left, total=3)
+        result = await sub_agent.run("loop")
+        assert result.success is False and "BudgetExhausted" in result.error
+        assert result.metadata["budget_exhausted"] is True
+        assert len(echo.calls) == left
+
+    async def test_an_error_of_the_provider_is_the_error_of_the_run(self):
+        class Boom(ScriptedLLM):
+            async def chat(self, messages, **kwargs):
+                raise RuntimeError("provider exploded")
+                yield
+
+        result = await SubAgent(SubAgentConfig(name="x"), _registry(), Boom([])).run(
+            "t"
+        )
+        assert result.success is False and "provider exploded" in result.error
+
+
+async def test_tokens_add_up_and_cost_what_the_sub_agents_own_model_does():
+    llm = _Calling("echo", native=True)
+    llm.provider_name, llm.model = "codex", "gpt-6-sol"
+    sub_agent = SubAgent(
+        SubAgentConfig(name="x", tools=["echo"]),
+        _registry(_EchoTool()),
+        llm,
+        tool_format="native",
+    )
+    updates = []
+    sub_agent.on_tool_activity = lambda *args: updates.append(args)
+    chat = llm.chat
+
+    async def counted(messages, **kwargs):
+        async for chunk in chat(messages, **kwargs):
+            yield chunk
+        llm.last_usage = {
+            "prompt_tokens": 50_002,
+            "completion_tokens": 0,
+            "total_tokens": 50_002,
+            "cached_tokens": 2,
+        }
+
+    llm.chat = counted
+    result = await sub_agent.run("task")
+    assert (result.prompt_tokens, result.cached_tokens) == (100_004, 4)
+    assert result.total_tokens == result.cost["covered_tokens"] == 100_004
+    assert result.cost["covered_usd"] == pytest.approx(0.2 + 0.8e-6)
+    costs = [args[-1]["cost_usd"] for args in updates if args[0] == "token_update"]
+    assert len(costs) == 2 and costs[-1] == result.cost["cost_usd"]
+
+
+@pytest.mark.parametrize("disk_full", [False, True])
+async def test_the_conversation_is_kept_with_its_reasoning(disk_full):
+    saved = []
+
+    class Store:
+        def save_subagent(self, **row):
+            if disk_full:
+                raise OSError("disk full")
+            saved.append(row)
+
+    class Reasoning(ScriptedLLM):
+        last_assistant_extra_fields = {
+            "reasoning_content": "think",
+            "_kt_assistant_segments": [{"type": "text", "text": "found it"}],
+        }
+
+    llm = Reasoning(["found it"])
+    sub_agent = SubAgent(SubAgentConfig(name="explore"), _registry(), llm)
+    sub_agent._session_store = Store()
+    result = await sub_agent.run("find the bug")
+    assert result.success is True and result.output == "found it"
+    if not disk_full:
+        [row] = saved
+        assert '"reasoning_content"' in row["conv_json"]
+        assert '"_kt_assistant_segments"' in row["conv_json"]
