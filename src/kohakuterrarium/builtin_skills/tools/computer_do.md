@@ -53,6 +53,7 @@ windows and a picture of the screen afterwards.
 | drag | `path` of two points or more; `button`, `with`, `ms` for the whole way |
 | scroll | `dy` notches down, `dx` right, negative for the other way; `x`, `y`; `with` |
 | key | `keys` such as `ctrl+shift+s`; `count`; `ms` held down |
+| menu | `text` such as `File > Save`, where a menu bar closes when it is clicked; not on every computer |
 | type | `text`, line breaks are Enter; `ms` between characters |
 | wait | `ms`, or `until` a condition with `timeout` seconds (15) |
 | check | `that` condition, with `timeout` seconds (2) |

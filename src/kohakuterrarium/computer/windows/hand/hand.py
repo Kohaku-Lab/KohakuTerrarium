@@ -3,37 +3,35 @@
 import asyncio
 import io
 import threading
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
+from functools import partial
 from pathlib import Path
 from typing import Any
 
-from PIL import Image
+from PIL import Image, ImageChops
 
 from kohakuterrarium.computer.windows.hand.arrivals import Arrivals
 from kohakuterrarium.computer.windows.hand.desk import WindowsDesk, DeskWindow
 from kohakuterrarium.computer.windows.hand.driver import Answer, Driver
+from kohakuterrarium.computer.windows.hand.keys import split_keys
+from kohakuterrarium.computer.windows.hand.menus import MenuError, Menus
+from kohakuterrarium.computer.windows.hand.scrolling import Scrolling
 from kohakuterrarium.computer.windows.hand.user import UserWatch
 
 BACKGROUND = (38, 36, 34)
 PNG_LEVEL = 1
 SCRIPT_S = 60.0
-CLEAR_WITHIN_S, ASK_EVERY_S = 1.5, 0.1
+CLEAR_WITHIN_S, SCROLLED_WITHIN_S, ASK_EVERY_S = 1.5, 0.4, 0.1
 # The pointer moved further than this between press and release: a drag.
 STILL_PIXELS = 4
-MODIFIERS = {
-    **{"ctrl": "ctrl", "control": "ctrl", "shift": "shift", "alt": "alt"},
-    **{"option": "alt", "win": "win", "super": "win", "meta": "win", "cmd": "win"},
-}
-KEYS = {
-    **{"enter": "return", "esc": "escape", "del": "delete", "page_up": "pageup"},
-    **{"page_down": "pagedown", "arrowup": "up", "arrowdown": "down"},
-    **{"arrowleft": "left", "arrowright": "right"},
-}
+# Scrolling changes more of a picture than a caret that blinks.
+SCROLLED_PIXELS = 40
 REFUSED = {
     "key": "a shortcut with Ctrl, Alt, Shift or Win does not reach this program in "
-    "the background; use a button in its window, or a script",
-    "scroll": "this program does not take the mouse wheel in the background; use its "
-    "scroll bar, or keys such as pagedown",
+    "the background, and no menu of it names this one; use a button in its window, or "
+    "a script",
+    "scroll": "the mouse wheel does not reach this program in the background, or there "
+    "is nothing more to scroll; use its scroll bar, or keys such as pagedown",
 }
 REFUSED_ELSE = "this program does not take that in the background"
 NOBODY_LISTENS = (
@@ -78,6 +76,9 @@ class Hand:
         stop: threading.Event,
         arrivals: Arrivals,
         read: Read | None = None,
+        *,
+        menus: Menus,
+        scrolling: Scrolling,
     ) -> None:
         self._desk = desk
         self._arrivals = arrivals
@@ -86,6 +87,8 @@ class Hand:
         self._script = script
         self._stop = stop
         self._read = read
+        self._menus = menus
+        self._scrolling = scrolling
         self._folder = Path.cwd()
         # the window worked in last
         self._at_work: DeskWindow | None = None
@@ -157,6 +160,8 @@ class Hand:
                 await self._scroll(step)
             case "key":
                 await self._key(step["keys"], step.get("count", 1))
+            case "menu":
+                await self._choose_entry(step["text"])
             case "type":
                 window = self._active()
                 pace = min(200, round(step.get("ms", 0)))
@@ -187,7 +192,7 @@ class Hand:
         values: dict[str, Any] = _point_in(window, x, y)
         values |= {"button": button, "count": count}
         if step.get("with"):
-            values["modifier"] = _split(step["with"])[0]
+            values["modifier"] = split_keys(step["with"])[0]
         self._choose(window)
         if button == "left" and count == 1 and "modifier" not in values:
             self._begin(window)
@@ -221,7 +226,7 @@ class Hand:
         values |= {**_point_in(window, x2, y2, "to_"), "button": button}
         values |= {"duration_ms": ms, "steps": min(200, max(2, ms // 16))}
         if step.get("with"):
-            values["modifier"] = _split(step["with"])[0]
+            values["modifier"] = split_keys(step["with"])[0]
         self._choose(window)
         await self._act("drag", "drag", window, **values)
 
@@ -236,10 +241,12 @@ class Hand:
             if amount:
                 direction = back if amount < 0 else on
                 values = {**at, "direction": direction, "amount": abs(amount)}
-                await self._act("scroll", "scroll", window, **values)
+                way = (amount, 0) if back == "left" else (0, amount)
+                otherwise = partial(self._scroll_quietly, window, (x, y), way)
+                await self._act("scroll", "scroll", window, otherwise, **values)
 
     async def _key(self, keys: str, count: int) -> None:
-        held, key = _split(keys)
+        held, key = split_keys(keys)
         if not key:
             raise HandError(f"{keys!r} has no key besides the ones that are held")
         values: dict[str, Any] = {"key": key}
@@ -248,14 +255,55 @@ class Hand:
         for _ in range(count):
             if self._stop.is_set():
                 raise HandError("stopped")
-            await self._act("key", "press_key", self._active(), **values)
+            window = self._active()
+            otherwise = partial(
+                asyncio.to_thread, self._menus.press, window.id, held, key
+            )
+            await self._act("key", "press_key", window, otherwise, **values)
+
+    async def _choose_entry(self, path: str) -> None:
+        window = self._active()
+        self._begin(window)
+        self._fresh.clear()
+        with self._desk.acting_on(self._desk.main_of(window)):
+            try:
+                await asyncio.to_thread(self._menus.choose, window.id, path)
+            except MenuError as exc:
+                raise HandError(str(exc)) from None
+
+    async def _scroll_quietly(
+        self, window: DeskWindow, at: tuple[float, float], way: tuple[int, int]
+    ) -> bool:
+        """Scroll without the driver; ``False`` when nothing is seen to move."""
+        before = await self._driver.picture(window.process, window.id)
+        if before is None:
+            return False
+        for scroll in self._scrolling.ways(
+            window.id, *self._desk.on_screen(window, *at)
+        ):
+            scroll(*way)
+            until = asyncio.get_running_loop().time() + SCROLLED_WITHIN_S
+            while asyncio.get_running_loop().time() < until:
+                await asyncio.sleep(ASK_EVERY_S)
+                now = await self._driver.picture(window.process, window.id)
+                if now is not None and _moved(before, now):
+                    return True
+        return False
 
     def _begin(self, window: DeskWindow) -> None:
         if self._user.works_in(window.id):
             raise UserWorksError(window.title)
         self._at_work = window
 
-    async def _act(self, kind: str, tool: str, window: DeskWindow, **values) -> None:
+    async def _act(
+        self,
+        kind: str,
+        tool: str,
+        window: DeskWindow,
+        otherwise: Callable[[], Awaitable[bool]] | None = None,
+        **values: Any,
+    ) -> None:
+        """Let the driver do it, and ``otherwise`` when it refuses."""
         self._begin(window)
         self._desk.listening.note(window.id)
         if kind in ("key", "type"):
@@ -268,8 +316,9 @@ class Hand:
         self._desk.documents.before(main)
         with self._desk.acting_on(main):
             said = await self._driver.act(tool, window.process, window.id, **values)
+            done = said.refused and otherwise is not None and await otherwise()
         self._desk.documents.after(main)
-        if said.ok:
+        if said.ok or done:
             return
         if said.refused:
             raise HandError(_why(kind, said))
@@ -406,16 +455,11 @@ def _why(kind: str, said: Answer) -> str:
     return f"{REFUSED.get(kind, REFUSED_ELSE)} (the driver says: {said.text})"
 
 
-def _split(keys: str) -> tuple[list[str], str]:
-    """``ctrl+shift+s`` as the held keys and the one that is pressed."""
-    held, pressed = [], ""
-    for name in keys.lower().replace("++", "+plus").split("+"):
-        name = name.strip()
-        if name in MODIFIERS:
-            held.append(MODIFIERS[name])
-        elif name:
-            pressed = KEYS.get(name, name)
-    return held, pressed
+def _moved(before: Image.Image, now: Image.Image) -> bool:
+    if before.size != now.size:
+        return True
+    left, top, right, bottom = ImageChops.difference(before, now).getbbox() or [0] * 4
+    return min(right - left, bottom - top) >= SCROLLED_PIXELS
 
 
 def _packed(image: Image.Image) -> bytes:
