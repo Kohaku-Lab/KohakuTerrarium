@@ -12,7 +12,7 @@
             <ul class="list-none space-y-0.5">
               <li v-for="f in editableFiles" :key="f.path">
                 <button class="w-full text-left kt-text-body px-2 py-1 rounded hover:bg-warm-100 dark:hover:bg-warm-800" :class="{ 'bg-warm-100 dark:bg-warm-800 font-medium': currentFile === f.path }" @click="openFile(f.path)" :title="f.path">
-                  <span class="font-mono truncate block">{{ f.path }}</span>
+                  <PathText class="font-mono" :path="f.path" />
                 </button>
               </li>
             </ul>
@@ -48,6 +48,7 @@
 import { computed, ref, watch } from "vue"
 import { ElMessage } from "element-plus"
 
+import PathText from "@/design/PathText.vue"
 import PackageNote from "@/features/catalog/PackageNote.vue"
 import { copyTexts } from "@/features/catalog/packageCopy"
 import { registryAPI } from "@/platform/api/api"

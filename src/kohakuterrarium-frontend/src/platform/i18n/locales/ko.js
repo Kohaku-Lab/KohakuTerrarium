@@ -69,7 +69,7 @@ export default {
   "sessions.loading": "세션 불러오는 중...",
   "sessions.failedTitle": "세션을 불러오지 못했습니다",
   "sessions.noSaved": "저장된 세션이 없습니다",
-  "sessions.noSavedHint": "인스턴스가 실행되면 세션이 자동으로 저장됩니다.",
+  "sessions.noSavedHint": "KT는 모든 세션을 자동으로 저장합니다. “새 세션”(으)로 시작하세요.",
   "sessions.searchPlaceholder": "이름, 설정, 크리처, 미리보기 내용으로 세션 검색...",
   "sessions.noMatch": '"{query}"와 일치하는 세션이 없습니다',
   "sessions.agentCount": ({ count }) => `크리처 ${count}개`,

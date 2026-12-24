@@ -3,7 +3,7 @@
     <span class="kt-text-body font-medium text-warm-600 dark:text-warm-300">{{ label }}</span>
     <div class="flex items-center gap-2">
       <div class="relative flex-1 min-w-0">
-        <input ref="inputEl" :value="modelValue" class="kt-v2-edge kt-v2-panel h-8 w-full px-3 rounded-lg border font-mono kt-text-body text-warm-800 dark:text-warm-100 placeholder:text-warm-500 focus:outline-none focus:border-iolite" :class="projects?.length ? 'pr-7' : ''" :placeholder="placeholder" spellcheck="false" :data-test="`${testId}-input`" :role="projects ? 'combobox' : undefined" :aria-label="projects ? label : undefined" :aria-autocomplete="projects ? 'list' : undefined" :aria-expanded="projects ? panelVisible : undefined" :aria-controls="panelVisible ? listId : undefined" :aria-activedescendant="activeIndex >= 0 ? optionId(activeIndex) : undefined" @input="onInput" @change="$emit('picked', $event.target.value.trim())" @focus="openProjects" @click="openProjects" @blur="closeProjects" @keydown="onKeydown" />
+        <input ref="inputEl" :value="modelValue" :title="modelValue" class="kt-v2-edge kt-v2-panel h-8 w-full px-3 rounded-lg border font-mono kt-text-body text-warm-800 dark:text-warm-100 placeholder:text-warm-500 focus:outline-none focus:border-iolite" :class="projects?.length ? 'pr-7' : ''" :placeholder="placeholder" spellcheck="false" :data-test="`${testId}-input`" :role="projects ? 'combobox' : undefined" :aria-label="projects ? label : undefined" :aria-autocomplete="projects ? 'list' : undefined" :aria-expanded="projects ? panelVisible : undefined" :aria-controls="panelVisible ? listId : undefined" :aria-activedescendant="activeIndex >= 0 ? optionId(activeIndex) : undefined" @input="onInput" @change="$emit('picked', $event.target.value.trim())" @focus="openProjects" @click="openProjects" @blur="onBlur" @keydown="onKeydown" />
         <button v-if="projects?.length" type="button" class="absolute right-1 top-1/2 -translate-y-1/2 h-6 w-6 flex items-center justify-center rounded text-warm-500 hover:bg-iolite/10 hover:text-warm-700 dark:hover:text-warm-200" :aria-expanded="panelVisible" :aria-controls="panelVisible ? listId : undefined" :aria-label="projectListLabel" :title="projectListLabel" :data-test="`${testId}-projects-toggle`" tabindex="-1" @mousedown.prevent @click="toggleProjects"><span :class="panelVisible ? 'i-carbon-chevron-up' : 'i-carbon-chevron-down'" /></button>
       </div>
       <button type="button" class="kt-v2-edge kt-v2-panel h-8 px-3 rounded-lg border kt-text-body text-warm-700 dark:text-warm-200 hover:border-iolite/50 flex items-center gap-1.5" :data-test="`${testId}-browse`" @click="openBrowser"><span class="i-carbon-folder" />{{ browseLabel }}</button>
@@ -12,7 +12,7 @@
       <ul :id="listId" role="listbox" :aria-label="label" class="m-0 p-0 list-none">
         <li v-for="(project, index) in listItems" :id="optionId(index)" :key="project.id" role="option" :aria-selected="activeIndex < 0 ? project.path === modelValue : index === activeIndex" class="flex items-center gap-2 rounded px-2 py-1 kt-text-caption cursor-pointer hover:bg-iolite/10" :class="{ 'bg-iolite/15': index === activeIndex }" @mousedown.prevent @click="onPick(project.path)">
           <span class="max-w-[50%] shrink-0 truncate" :title="project.name">{{ project.name }}</span>
-          <span class="min-w-0 truncate text-warm-500" :title="project.path">{{ project.path }}</span>
+          <PathText class="text-warm-500" :path="project.path" />
         </li>
       </ul>
     </div>
@@ -21,8 +21,9 @@
 </template>
 
 <script setup>
-import { computed, ref, useId, watch } from "vue"
+import { computed, onMounted, ref, useId, watch } from "vue"
 
+import PathText from "@/design/PathText.vue"
 import DirectoryPickerDialog from "@/design/folders/DirectoryPickerDialog.vue"
 
 /**
@@ -42,6 +43,14 @@ const props = defineProps({
 const emit = defineEmits(["update:modelValue", "picked"])
 
 const inputEl = ref(null)
+
+/** Scrolls a field nobody writes in to the end of its path. */
+function showEnd() {
+  const field = inputEl.value
+  if (field && document.activeElement !== field) field.scrollLeft = field.scrollWidth
+}
+onMounted(showEnd)
+watch([() => props.modelValue, () => props.projects?.length], showEnd, { flush: "post" })
 
 const pickerOpen = ref(false)
 const projectsOpen = ref(false)
@@ -86,6 +95,11 @@ function closeProjects() {
   projectsOpen.value = false
   activeIndex.value = -1
   showAll.value = false
+}
+
+function onBlur() {
+  closeProjects()
+  requestAnimationFrame(showEnd)
 }
 
 function toggleProjects() {

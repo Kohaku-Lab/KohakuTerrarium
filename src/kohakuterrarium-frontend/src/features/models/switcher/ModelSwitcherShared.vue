@@ -910,6 +910,7 @@ html.dark .source-tabs {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+  unicode-bidi: plaintext;
   height: 1.5rem;
   padding: 0 0.625rem;
   border: 0;
@@ -987,6 +988,7 @@ html.dark .source-tab.is-active {
   font-weight: 500;
   white-space: nowrap;
   text-overflow: ellipsis;
+  unicode-bidi: plaintext;
   color: var(--kt-color-warm-500, #8a8480);
 }
 
@@ -1001,6 +1003,7 @@ html.dark .source-tab.is-active {
   line-height: 1.3;
   white-space: nowrap;
   text-overflow: ellipsis;
+  unicode-bidi: plaintext;
   color: inherit;
   cursor: pointer;
   transition: background 0.1s ease;
