@@ -13,6 +13,7 @@ import json
 import threading
 from dataclasses import asdict, dataclass, field
 from http.server import BaseHTTPRequestHandler, HTTPServer
+from socketserver import TCPServer
 from typing import Any
 
 from kohakuterrarium.launcher.log import get_logger
@@ -30,6 +31,14 @@ class ProgressFrame:
     # ``failed`` to stop the splash page.
     status: str | None = None
     extra: dict[str, Any] = field(default_factory=dict)
+
+
+class _LocalServer(HTTPServer):
+    """An HTTP server that does not look up the name of its address."""
+
+    def server_bind(self) -> None:
+        TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
 
 
 class SplashServer:
@@ -132,7 +141,7 @@ class SplashServer:
                 self._emit_cors()
                 self.end_headers()
 
-        self._server = HTTPServer(("127.0.0.1", 0), _Handler)
+        self._server = _LocalServer(("127.0.0.1", 0), _Handler)
         self._thread = threading.Thread(
             target=self._server.serve_forever,
             name="kt-splash-server",

@@ -9,7 +9,7 @@ import sys
 import threading
 import time
 from datetime import datetime, timedelta, timezone
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler
 from urllib.parse import parse_qs
 
 import httpx
@@ -21,6 +21,7 @@ from kohakuterrarium.llm.codex.auth import CodexTokens, refresh_tokens
 from kohakuterrarium.llm.profiles import login_consent
 from kohakuterrarium.utils.file import atomic
 from kohakuterrarium.utils.file.lock import FileLock
+from tests.helpers.local_http import LocalHTTPServer
 
 HOUR = 3600
 ACCOUNT = "acct-1"
@@ -57,7 +58,7 @@ class TokenServer:
             def log_message(self, *args):
                 pass
 
-        self.http = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.http = LocalHTTPServer(("127.0.0.1", 0), Handler)
         self.address = f"http://127.0.0.1:{self.http.server_port}"
         self.url = f"{self.address}/oauth/token"
         threading.Thread(target=self.http.serve_forever, daemon=True).start()
