@@ -205,7 +205,7 @@ class TestAppMessaging:
             # The answer is about that moment: a service registered later is used.
             b.register_app_extension("demo", demo)
             assert await ask("ping") == {"pong": True}
-            with pytest.raises(ServiceNotAvailableError, match="offer demo/other"):
+            with pytest.raises(ServiceNotAvailableError, match="too old for this"):
                 await ask("other")
             assert seen == ["ping", "other"]
         finally:

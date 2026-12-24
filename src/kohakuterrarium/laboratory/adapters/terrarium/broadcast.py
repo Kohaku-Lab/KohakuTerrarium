@@ -17,6 +17,7 @@ from kohakuterrarium.errors import error_text
 from kohakuterrarium.laboratory._internal.app.app import AppMessage, error_kind
 from kohakuterrarium.laboratory._internal.app.heard import while_heard
 from kohakuterrarium.laboratory._internal.client import (
+    OperationUnknownError,
     RequestFailedError,
     RequestRefusedError,
 )
@@ -356,10 +357,9 @@ class TerrariumBroadcastAdapter(SubscribesOthers):
         A peer or host of an older version does not know the question.
         """
         try:
-            answer = await self._ask_peer(peer, "hears", where)
-        except RequestRefusedError:
+            return await self._ask_peer(peer, "hears", where)
+        except (OperationUnknownError, RequestRefusedError):
             return {}
-        return {} if error_kind(answer) == "unknown_type" else answer
 
     async def _ask_peer(self, peer: str, type_: str, body: Any) -> dict[str, Any]:
         request = self._node.request(

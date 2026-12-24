@@ -75,6 +75,23 @@ it("shows each blocked machine once, and unblocks it", async () => {
   expect(row(wrapper, "thrown-out").exists()).toBe(true)
 })
 
+it("says of a machine with a newer KohakuTerrarium that this one has to be updated", async () => {
+  const cluster = useClusterStore()
+  cluster.away = [
+    { nodeId: "left", since: null, sessions: [] },
+    { nodeId: "updated", since: 1, sessions: ["s1"] },
+  ]
+  cluster.newer = ["updated", "never-here"]
+  for (const layout of ["regular", "compact"]) {
+    useDensity().setOverride(layout)
+    const wrapper = await show()
+    const said = (name) => row(wrapper, name).find("[data-test='site-absent-status']").text()
+    expect(said("left")).toBe("away")
+    for (const name of cluster.newer) expect(said(name)).toContain("Update the one here")
+    wrapper.unmount()
+  }
+})
+
 it("shows the machines where no list can be read", async () => {
   useClusterStore().away = [{ nodeId: "left", since: null, sessions: [] }]
   lab.listBlocked.mockRejectedValue(new Error("404"))

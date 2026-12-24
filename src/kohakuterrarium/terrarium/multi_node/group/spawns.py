@@ -15,6 +15,7 @@ from kohakuterrarium.laboratory._internal.client import (
     RequestTimeoutError,
     ServiceNotAvailableError,
 )
+from kohakuterrarium.laboratory._internal.protocol import too_old
 from kohakuterrarium.laboratory.bundle import DeployError, WireFiles, push_bundle
 from kohakuterrarium.terrarium.creature.authority import CommandAuthority
 from kohakuterrarium.terrarium.graph.identity import (
@@ -26,7 +27,6 @@ from kohakuterrarium.terrarium.multi_node.group.changes import (
     ClusterChanges,
     MachineLostError,
     lost,
-    too_old,
 )
 from kohakuterrarium.terrarium.multi_node.group.joined import Member
 from kohakuterrarium.terrarium.multi_node.record import HOST_NODE
@@ -220,8 +220,7 @@ class HostSpawns:
             with typing_as(rights):
                 info = await service.service_for(to).spawn_creature(body)
         except RemoteEngineError as exc:
-            text = too_old(to) if exc.kind == "unknown_type" else _failed(to, exc)
-            raise SpawnRefused(text) from exc
+            raise SpawnRefused(_failed(to, exc)) from exc
         except ServiceNotAvailableError as exc:
             raise SpawnRefused(too_old(to)) from exc
         except (

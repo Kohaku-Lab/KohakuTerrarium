@@ -34,6 +34,7 @@ from kohakuterrarium.terrarium.drive.errors import (
     DriveTransitionError,
 )
 from kohakuterrarium.terrarium.service.node.link import NodeLostError
+from kohakuterrarium.terrarium.service.node.registry import NodeOperationError
 from kohakuterrarium.utils.deferred import deferred
 
 in_all_languages = deferred("kohakuterrarium.core.config.words:in_all_languages")
@@ -87,7 +88,7 @@ def kt_error_status(exc: KTError) -> int:
         return 503
     if isinstance(exc, WorkspaceFileError):
         return _FILE_ERROR_STATUS.get(exc.code, 400)
-    if isinstance(exc, ConflictError):
+    if isinstance(exc, (ConflictError, NodeOperationError)):
         return 409
     if isinstance(exc, ValueError):
         return 400

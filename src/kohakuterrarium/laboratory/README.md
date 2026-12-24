@@ -278,9 +278,14 @@ ClientConfig(
   `ack=True` (5-minute dedupe window).
 - **Mirrored session storage** (host + each client maintain their own
   KohakuVault; sync via the Lab).
-- **Protocol-version handshake.** Lab declares its own semver
-  (`LAB_PROTOCOL_VERSION = "1.0"`) independent of the KT framework
-  version.
+- **Laboratory version, apart from the KohakuTerrarium version**
+  (`LAB_PROTOCOL_VERSION`, `major.minor`). A worker joins a host whose number is
+  its own or higher. The number goes up when a worker comes to need something of
+  the host that older hosts lack, so whoever adds a row to
+  `_internal/app/rights.py` raises it, unless workers do without the answer. A
+  host needs no new number to ask something new of a worker: one that does not
+  know the request says so, which arrives as `OperationUnknownError` (as
+  `NodeOperationError` from a node call) with the sentence of `too_old()`.
 - **Naive bounded-buffer backpressure** (default 1000 envelopes).
 
 ## Error types
@@ -293,7 +298,8 @@ from kohakuterrarium.laboratory import (
 )
 from kohakuterrarium.laboratory._internal.client import (
     AuthFailedError,            # bad token; permanent
-    ProtocolMismatchError,      # incompatible Lab versions; permanent
+    OperationUnknownError,      # that KohakuTerrarium is too old for the request
+    ProtocolMismatchError,      # the host is older than this worker; permanent
     NameConflictError,          # client_name already in use
     InvalidNameError,           # empty, or begins with "_"; permanent
     RequestTimeoutError,        # client.request(...) timed out
