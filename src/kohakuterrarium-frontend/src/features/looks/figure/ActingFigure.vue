@@ -8,14 +8,20 @@
 </template>
 
 <script setup>
-import { onBeforeUnmount, onMounted, ref, watch } from "vue"
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
 
 import { onClock } from "@/features/looks/figure/clock"
 import { watchInView } from "@/features/looks/figure/inView"
+import { followPointer, pointer } from "@/features/looks/figure/pointer"
+import { inBox, touches } from "@/features/looks/figure/shape"
 import { looksMove } from "@/features/looks/store/shown"
 import { createTempo } from "@/features/looks/play/tempo"
+import { createVisit } from "@/features/looks/play/visit"
 
-/** A figure that acts what happens to the creature it stands for, at the pace of `tempo.js`. */
+/**
+ * A figure that acts what happens to the creature it stands for, at the pace of `tempo.js`.
+ * An idle one answers the pointer, which goes through it.
+ */
 const props = defineProps({
   // One of the catalog.
   look: { type: Object, required: true },
@@ -27,6 +33,13 @@ const props = defineProps({
   // What `createStage` returns, where many figures stand together.
   stage: { type: Object, default: null },
 })
+
+const emit = defineEmits([
+  // The pointer has stayed on her, or a tap has met her.
+  "greeted",
+  // The pointer has moved outside of her box, or she no longer looks where it is.
+  "away",
+])
 
 const root = ref(null)
 const box = ref(null)
@@ -68,8 +81,34 @@ function fit({ width, height, columns, ms }, image) {
 
 let shown = -1
 let frame = null
+/** Whether `at` lies on what is drawn of her now. */
+function meets(at) {
+  if (!playing.value) return touches(still.value, at, still.value, { x: 0, y: 0, width: still.value.naturalWidth, height: still.value.naturalHeight })
+  const image = here.get(playing.value)
+  return !!image && touches(sheet.value, at, image, partOf(shown))
+}
+const partOf = (at) => {
+  const { columns } = props.look.loops[playing.value]
+  return { x: (at % columns) * frame.width, y: Math.floor(at / columns) * frame.height, ...frame }
+}
+const visit = createVisit()
+const acts = computed(() => visible.value && looksMove.value && !props.rests)
+function greet() {
+  tempo.greet(performance.now())
+  emit("greeted")
+}
+/** Looks whether the pointer has come to her. */
+function watchPointer(now) {
+  const { at, held, moves } = pointer
+  if (!visit.open(moves)) return
+  const near = !!at && inBox(root.value, at)
+  if (!near) emit("away")
+  if (visit.look(now, moves, near, () => !!at && !held && meets(at))) greet()
+}
+
 function draw(now) {
   tempo.want(props.situation, now)
+  watchPointer(now)
   const at = tempo.at(now)
   const name = at?.action || ""
   const loop = props.look.loops[name]
@@ -87,11 +126,13 @@ function draw(now) {
   const paper = sheet.value.getContext("2d")
   paper.imageSmoothingQuality = "high"
   paper.clearRect(0, 0, width, height)
-  paper.drawImage(here.get(name), (shown % loop.columns) * frame.width, Math.floor(shown / loop.columns) * frame.height, frame.width, frame.height, 0, 0, width, height)
+  const part = partOf(shown)
+  paper.drawImage(here.get(name), part.x, part.y, part.width, part.height, 0, 0, width, height)
 }
 
 function rest() {
   props.stage?.leave(me)
+  emit("away")
   playing.value = ""
   if (still.value) still.value.style.visibility = ""
   if (sheet.value) sheet.value.style.visibility = ""
@@ -102,22 +143,24 @@ watch(
   (look) => {
     here.clear()
     const { stage } = props
-    tempo = createTempo(look.loops, stage ? { ready, may: (name) => stage.may(me, name === "wait"), done: () => stage.leave(me) } : { ready })
+    const places = stage && { may: (name, greeted) => stage.may(me, greeted || name === "wait"), done: () => stage.leave(me) }
+    // What a user has drawn for work means work.
+    const answers = look.id?.startsWith("own-") && { greets: ["idle"] }
+    tempo = createTempo(look.loops, { ready, ...places, ...answers })
   },
   { immediate: true },
 )
-watch(
-  () => visible.value && looksMove.value && !props.rests,
-  (moves, _, onCleanup) => (moves ? onCleanup(onClock(draw)) : rest()),
-  { immediate: true },
-)
+watch(acts, (moves, _, onCleanup) => (moves ? onCleanup(onClock(draw)) : rest()), { immediate: true })
 
-let leave = () => {}
-onMounted(() => (leave = watchInView(root.value, (seen) => (visible.value = seen))))
+const leaves = [followPointer((at) => acts.value && meets(at) && greet())]
+onMounted(() => leaves.push(watchInView(root.value, (seen) => (visible.value = seen))))
 onBeforeUnmount(() => {
-  leave()
+  for (const leave of leaves) leave()
   props.stage?.leave(me)
 })
+
+/** Whether a point of the page lies in the box of a figure that looks where the pointer is. */
+defineExpose({ holds: (at) => acts.value && inBox(root.value, at) })
 </script>
 
 <style scoped>
