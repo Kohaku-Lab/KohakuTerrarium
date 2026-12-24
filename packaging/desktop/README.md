@@ -118,6 +118,14 @@ with the key whose public half is in `tauri.conf.json`. The private half is the
 installers and no updater artifacts. The Python runtime updates separately through
 the launcher.
 
+### Where Windows installs to
+
+`setup.exe` installs into the user's `AppData\Local`, the `.msi` into Program Files. Both keep
+their folder in `HKCU\Software\kohaku\KohakuTerrarium`, and Tauri's `.msi` takes the folder of
+`setup.exe` for its own. The uninstaller of `setup.exe` therefore deletes its values
+(`nsis-hooks.nsh`), and the `.msi` ignores a folder of `setup.exe` without an app in it
+(`msi-folder.wxs`). While `setup.exe` is installed, the `.msi` still installs into its folder.
+
 ### A newer Python
 
 The installers, the terminal runtime and the release trees must have the same minor version of

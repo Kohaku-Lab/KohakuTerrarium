@@ -248,6 +248,7 @@ def self_uninstall_cli(args: argparse.Namespace) -> int:
     )
     if not args.purge:
         print(say("To delete that too: {command}", command="kt self-uninstall --purge"))
+    _listed(say("Another KT is still installed:"), others)
     if not args.yes and not _confirm(f"{say('Go on?')} [y/N] "):
         print(say("Nothing was removed."))
         return 1
@@ -262,7 +263,6 @@ def self_uninstall_cli(args: argparse.Namespace) -> int:
     _listed(say("Last step, which removes KohakuTerrarium itself:"), last)
     if not last:
         print(say("KohakuTerrarium is removed."))
-    _listed(say("Another KT is still installed:"), others)
     return 0
 
 
