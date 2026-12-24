@@ -179,7 +179,7 @@ kt list [--path agents]
 
 ### `kt info`
 
-Print name, description, model, tools, sub-agents, and files for a
+Print name, description, model, tools, sub-agents, plugins, and files for a
 creature config.
 
 ```
@@ -1128,13 +1128,17 @@ kt extension info <name>
 
 ### `kt extension new`
 
-Create the skeleton of a new package.
+Make a small package that works at once, to change into your own: a tool, a plugin with a
+setting, a creature that uses both, and a test. It is the package of
+[Your first package](../tutorials/first-package.md). The command also says the next two: how to
+install it and how to talk to its creature.
 
 ```
 kt extension new <name> [--ui] [--dir .]
 ```
 
-- `--ui`: include a settings section and a side panel for the dashboard.
+- `--ui`: make one for the dashboard instead: a settings section and a side panel
+  ([UI extensions](../guides/ui-extensions.md)).
 - `--dir`: folder to create it in (default: the current one).
 
 ---

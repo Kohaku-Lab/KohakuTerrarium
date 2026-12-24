@@ -104,7 +104,8 @@ def show_agent_info_cli(agent_path: str) -> int:
     info: dict = payload  # type: ignore[assignment]
     rows = [(say(key), info[key]) for key in ("description", "model")]
     print("\n".join([info["name"], *facts(rows)]))
-    for kind, key in (("tools", "tools"), ("sub-agents", "subagents")):
+    parts = (("tools", "tools"), ("sub-agents", "subagents"), ("plugins", "plugins"))
+    for kind, key in parts:
         if info[key]:
             print(f"\n{say(kind)} ({len(info[key])})")
             print("\n".join(f"  - {entry}" for entry in info[key]))

@@ -96,7 +96,7 @@ class TestValidatePackage:
         # No creatures/, no terrariums/, no manifest extension modules.
         _validate_package(tmp_path, "hollow")
         assert len(calls) == 1
-        assert "no creatures" in calls[0].lower()
+        assert str(tmp_path) in calls[0]
 
 
 class TestInstallPythonDeps:

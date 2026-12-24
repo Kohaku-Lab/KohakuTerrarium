@@ -134,6 +134,16 @@ def is_package_name(name: str) -> bool:
     return bool(name.strip(". ")) and not re.search(r"[/\\:]", name)
 
 
+_NEW_NAME = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
+
+
+def checked_new_name(name: str) -> str:
+    """``name`` for a package that is made now; ValueError when it is none."""
+    if not _NEW_NAME.match(name):
+        raise ValueError(f"invalid package name {name!r} (use a-z, 0-9, - and _)")
+    return name
+
+
 def is_entry(name: str) -> bool:
     """Whether ``name`` is something that lies in the packages folder, or a link there.
 

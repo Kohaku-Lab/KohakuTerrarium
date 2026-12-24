@@ -35,6 +35,7 @@ KohakuTerrarium 是一个用于构建真正 Agent 的框架，而不只是 LLM �
 - [第一个自定义工具](tutorials/first-custom-tool.md)
 - [第一个插件](tutorials/first-plugin.md)
 - [第一个包](tutorials/first-package.md)
+- [在 Studio 做第一个包](tutorials/first-package-in-studio.md)
 - [给你的主机加锁](tutorials/locking-down-your-host.md)
 
 ### Guides
