@@ -105,9 +105,11 @@ def test_the_pages_of_the_phone(tmp_path, browser):
         server.post("/api/setup/approvals", {"choice": "free"})
 
         def talk(title: str, words: str) -> str:
+            folder = tmp_path / "projects" / title
+            folder.mkdir(parents=True)
             made = server.post(
                 "/api/sessions/active/creature",
-                {"config_path": str(creature), "pwd": str(kt.work), "name": title},
+                {"config_path": str(creature), "pwd": str(folder), "name": title},
             )
             session, one = made["session_id"], made["creatures"][0]["creature_id"]
             server.post(
@@ -142,18 +144,34 @@ def test_the_pages_of_the_phone(tmp_path, browser):
                 if found := page.evaluate(STICKS_OUT, screen == "finger"):
                     wrong[name] = found
 
-            # The first page: the projects, then a few conversations and the way to all.
+            # The first page: a few projects, then a few conversations, each with the way to all.
             page.goto(server.url)
             look("the first page", "lab-all")
             rows = page.locator("div[data-test^=lab-saved-]:visible")
             assert rows.count() == 5
-            order = [part("lab-graph"), part("lab-projects"), rows.first, rows.last]
+            projects = page.locator("[data-test=lab-project-name]:visible")
+            assert projects.all_inner_texts() == ["Plan", *SAVED[:-4:-1]]
+            order = [
+                *[part("lab-graph"), projects.first, projects.last],
+                *[part("lab-projects"), rows.first, rows.last],
+            ]
             tops = [one.bounding_box()["y"] for one in [*order, part("lab-all")]]
             assert tops == sorted(tops)
             tap("lab-new")
             look("a new session", "new-who-writer")
             page.go_back()
             part("new-session-sheet").wait_for(state="detached", timeout=SHOWN)
+            # A project leads to its own conversations, and its button to a new one in its folder.
+            page.get_by_text(SAVED[-1], exact=True).first.click()
+            headlines = page.locator("[data-test=history-headline]:visible")
+            headlines.first.wait_for(timeout=SHOWN)
+            assert headlines.all_inner_texts() == [SAVED[-1]]
+            page.go_back()
+            tap("lab-project-new")
+            chosen = page.locator("[data-test^=new-where][aria-pressed=true]:visible")
+            chosen.first.wait_for(timeout=SHOWN)
+            assert chosen.all_inner_texts() == ["Plan"]
+            page.goto(server.url)
             tap("lab-all")
             page.get_by_text(SAVED[0]).first.wait_for(timeout=SHOWN)
 
@@ -188,5 +206,11 @@ def test_the_pages_of_the_phone(tmp_path, browser):
         page.wait_for_function(SHOWS_END, arg=307, timeout=SHOWN)
         page.set_viewport_size({"width": 1270, "height": 627})
         page.locator("[data-test=edge-figure][data-up=true]").wait_for(timeout=SHOWN)
+        # The conversations of a project come beside the one that is open.
+        page.get_by_text(SAVED[-1], exact=True).first.click()
+        headlines = page.locator("[data-test=touch-list] [data-test=history-headline]")
+        headlines.first.wait_for(timeout=SHOWN)
+        assert headlines.all_inner_texts() == [SAVED[-1]]
+        assert page.locator("[data-test=touch-main] textarea").is_visible()
         context.close()
     market.close()

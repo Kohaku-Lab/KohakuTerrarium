@@ -11,7 +11,8 @@ const isList = (id) => LISTS.includes(id)
  * What the touch shell shows where. In one column `main` is the active page.
  * In two (`two`) the left holds one of the session lists (`list`) and `main`
  * the active page, or null while a list itself is active. `go` opens a main
- * page from the bar; a list then changes the left and leaves the session open.
+ * page; a list then changes the left and leaves the session open. History may
+ * be asked for one `project`, or with "" for all.
  */
 export function useColumns() {
   const tabs = useTabsStore()
@@ -31,18 +32,19 @@ export function useColumns() {
 
   const main = computed(() => (two.value && isList(tabs.activeId) ? null : tabs.activeTab))
 
-  function go({ id, kind }) {
-    if (!two.value || !isList(id)) return void tabs.openTab({ id, kind })
+  function go({ id, kind, project }) {
+    const page = project === undefined ? { id, kind } : { id, kind, project }
+    if (!two.value || !isList(id)) return void tabs.openTab(page)
     listId.value = id
-    if (!rootOf(tabs.activeId)) return
-    if (tabs.isOpen(lastOpened.value)) tabs.activateTab(lastOpened.value)
-    else tabs.openTab({ id, kind })
+    const beside = rootOf(tabs.activeId) ? lastOpened.value : tabs.activeId
+    if (project !== undefined || !tabs.isOpen(beside)) tabs.openTab(page)
+    if (tabs.isOpen(beside)) tabs.activateTab(beside)
   }
 
   return {
     two,
     main,
-    list: computed(() => ({ id: listId.value, kind: listId.value })),
+    list: computed(() => tabs.byId[listId.value] || { id: listId.value, kind: listId.value }),
     /** The main page the bar marks. */
     current: computed(() => {
       const id = tabs.activeId
