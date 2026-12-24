@@ -27,6 +27,7 @@ from kohakuterrarium.session.repair import mend
 from kohakuterrarium.session.repair.salvage import salvage
 from kohakuterrarium.session.resume.open import open_store_with_migration
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.vault.apart import process
 from kohakuterrarium.session.typed_inputs import left_waiting, take
 from kohakuterrarium.studio.node.attach.event_stream import StreamOutput
 from kohakuterrarium.studio.persistence.import_file import import_session_file
@@ -216,23 +217,32 @@ async def test_a_page_damaged_inside_a_file_is_found_before_anyone_writes(
     assert had[-1] == "the third question" and len(notes) == 1
 
 
-def _hold(path):
-    """Lock ``path`` as another program does; the connection that holds it."""
-    db = sqlite3.connect(path, isolation_level=None)
-    db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
-    db.execute("PRAGMA journal_mode=DELETE")
-    db.execute("BEGIN EXCLUSIVE")
-    return db
+_HOLD = """
+import sqlite3, sys
+db = sqlite3.connect(sys.argv[1], isolation_level=None)
+db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+db.execute("PRAGMA journal_mode=DELETE")
+db.execute("BEGIN EXCLUSIVE")
+print("held", flush=True)
+sys.stdin.read()
+"""
+
+
+@contextmanager
+def _held_by_another_program(path):
+    command, pipe = [sys.executable, "-c", _HOLD, str(path)], subprocess.PIPE
+    with subprocess.Popen(command, stdin=pipe, stdout=pipe) as other:
+        assert other.stdout.readline().strip() == b"held"
+        yield
+        other.stdin.close()
 
 
 async def test_a_file_that_is_locked_is_not_damaged(tmp_path, monkeypatch):
     path = await _new_session(tmp_path, 3)
     new = ensure_latest_version(path)
     await _write(path, "only in the new file")
-    connect = sqlite3.connect
-    with monkeypatch.context() as patched, closing(_hold(new)):
-        at_once = partial(connect, timeout=0)
-        patched.setattr(sqlite3, "connect", at_once)
+    monkeypatch.setattr(process, "BUSY_SECONDS", 0)
+    with _held_by_another_program(new):
         assert not mend.mend_if_broken(new, thorough=True)
         with pytest.raises(sqlite3.OperationalError):
             salvage(new, tmp_path / "left")
@@ -535,11 +545,13 @@ async def test_opening_tells_of_an_older_kt_without_the_list(tmp_path, between):
     assert had[-1] == "written with 2.1"
 
 
-@pytest.mark.parametrize("broken", [False, True])
+@pytest.mark.parametrize("broken", ["", "cut off", "inside"])
 async def test_a_file_of_a_newer_format_can_be_brought_in(tmp_path, broken):
     (tmp_path / "from").mkdir()
     path = await _new_session(tmp_path / "from", 4)
-    if broken:
+    if broken == "inside":
+        _destroy_page(path, "sqlite_autoindex_events_1")
+    if broken == "cut off":
         # The end of the file is missing, as after a download that was cut off.
         path.write_bytes(path.read_bytes()[:-8192])
         path.with_name("s.kohakutr").unlink()
@@ -548,7 +560,7 @@ async def test_a_file_of_a_newer_format_can_be_brought_in(tmp_path, broken):
 
     had, notes = await _write(tmp_path / "to" / f"{name}.kohakutr", "a new question")
     assert [note["kind"] for note in notes] == (["damaged"] if broken else [])
-    assert broken or had == FIRST
+    assert broken == "cut off" or had == FIRST
 
 
 async def test_a_message_that_waited_in_the_old_file_gets_its_turn_once(tmp_path):

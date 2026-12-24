@@ -92,11 +92,9 @@ class MessageShelf:
         with self._lock:
             self._closed = True
             if self._db is not None:
-                if self._hold is not None:
-                    self._hold.release()
+                self._hold.release()
                 self._db.close()
-                if self._hold is not None:
-                    self._hold.close()
+                self._hold.close()
                 self._db = None
 
     def _run(self, order: str, *values: Any, make: bool = False) -> Any:
@@ -106,8 +104,9 @@ class MessageShelf:
                 return None
             try:
                 if self._db is None:
-                    self._db = self._opened()
-                    self._hold = FileHold(self.path)
+                    hold = FileHold(self.path)
+                    self._db, self._hold = self._opened(), hold
+                    hold.take()
                 return self._db.execute(order, values)
             except (OSError, sqlite3.Error) as exc:
                 logger.warning(

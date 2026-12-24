@@ -16,6 +16,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from kohakuvault.errors import KohakuVaultError
+
 from kohakuterrarium.errors import SessionError
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.lifecycle.open import (
@@ -24,6 +26,7 @@ from kohakuterrarium.session.store.lifecycle.open import (
 )
 from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
 from kohakuterrarium.session.store.records.artifacts import artifacts_folder
+from kohakuterrarium.session.vault.whole import require_whole
 from kohakuterrarium.terrarium.graph.topology import TopologyDelta, TopologyState
 from kohakuterrarium.terrarium.session.files import (
     delete_store_files,
@@ -174,8 +177,10 @@ def _discard(item: _Fresh) -> None:
 def _publish(item: _Fresh) -> SessionStore:
     """Give a finished partial file its session name and reopen it (blocking)."""
     partial = partial_path(item.path)
+    item.store.flush()
     item.store.close(update_status=False)
     item.store = None
+    require_whole(partial)
     if artifacts_folder(partial).is_dir():
         os.replace(artifacts_folder(partial), artifacts_folder(item.path))
     os.replace(partial, item.path)
@@ -329,7 +334,7 @@ async def _warm_fresh(
     ]
     try:
         item.store = await open_owned_store(_publish, item)
-    except OSError:
+    except (OSError, KohakuVaultError):
         # The change then copies on its own; a held file only costs the head start.
         logger.warning("Session copy was not published", path=str(path), exc_info=True)
         prepared.fresh.remove(item)
