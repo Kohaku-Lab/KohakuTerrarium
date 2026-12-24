@@ -9,7 +9,7 @@
         <span class="flex-1 min-w-0 break-words text-[15.5px] leading-[21px] text-warm-800 dark:text-warm-100"
           >{{ row.label }}<span v-if="!waits && row.waits" class="block text-[13px] leading-[19px] text-warm-600 dark:text-warm-400">{{ row.waits }}</span></span
         >
-        <button v-for="way in ['send', 'listen']" :key="way" type="button" :class="[TOGGLE, row[way] ? ON : OFF]" :aria-pressed="row[way]" :disabled="!!working || !!row.waits" :data-test="`links-${way}-${row.label}`" @click="setMember(row, way)"><span :class="[row[way] ? 'i-carbon-checkmark' : 'i-carbon-add', working === `${row.key}:${way}` ? 'animate-pulse' : '']" />{{ t(`touch.graph.${way}s`) }}</button>
+        <button v-for="way in ['send', 'listen']" :key="way" type="button" class="kt-choice" :aria-pressed="row[way]" :disabled="!!working || !!row.waits" :data-test="`links-${way}-${row.label}`" @click="setMember(row, way)"><span :class="[row[way] ? 'i-carbon-checkmark' : 'i-carbon-add', working === `${row.key}:${way}` ? 'animate-pulse' : '']" />{{ t(`touch.graph.${way}s`) }}</button>
       </div>
       <template v-if="isCreature && others.length">
         <h3 :class="CAP" class="!pt-4">{{ t("touch.graph.wire") }}</h3>
@@ -18,7 +18,7 @@
           <span class="flex-1 min-w-0 break-words text-[15.5px] leading-[21px] text-warm-800 dark:text-warm-100"
             >→ {{ other.name }}<span v-if="!waits && wireWaits(other)" class="block text-[13px] leading-[19px] text-warm-600 dark:text-warm-400">{{ wireWaits(other) }}</span></span
           >
-          <button type="button" :class="[TOGGLE, wireTo(other) ? ON : OFF]" :aria-pressed="!!wireTo(other)" :disabled="!!working || !!wireWaits(other)" :data-test="`links-wire-${other.name}`" @click="setWire(other)"><span :class="[wireTo(other) ? 'i-carbon-checkmark' : 'i-carbon-add', working === `wire:${other.id}` ? 'animate-pulse' : '']" />{{ t("touch.graph.gets") }}</button>
+          <button type="button" class="kt-choice" :aria-pressed="!!wireTo(other)" :disabled="!!working || !!wireWaits(other)" :data-test="`links-wire-${other.name}`" @click="setWire(other)"><span :class="[wireTo(other) ? 'i-carbon-checkmark' : 'i-carbon-add', working === `wire:${other.id}` ? 'animate-pulse' : '']" />{{ t("touch.graph.gets") }}</button>
         </div>
       </template>
       <template v-if="isCreature">
@@ -75,10 +75,6 @@ const props = defineProps({
   kind: { type: String, required: true },
   id: { type: String, required: true },
 })
-
-const TOGGLE = "shrink-0 h-11 px-3 rounded-full border flex items-center gap-1.5 text-sm whitespace-nowrap disabled:opacity-60"
-const ON = "bg-iolite/12 border-iolite/50 font-semibold text-iolite dark:text-iolite-light"
-const OFF = "kt-v2-line text-warm-600 dark:text-warm-300"
 
 const ctx = useSessionV2()
 const { t } = useI18n()

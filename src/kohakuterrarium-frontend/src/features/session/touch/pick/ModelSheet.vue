@@ -27,11 +27,7 @@
           <ModelRow v-for="r in recents" :key="r.selector" :name="r.name" :detail="r.detail" :busy="going === r.selector" :disabled="!!going" :data-test="`model-recent-${r.name}`" @click="switchTo(r.selector)" />
         </template>
         <h3 :class="CAP">{{ t("touch.model.all") }}</h3>
-        <div class="flex gap-2 overflow-x-auto scrollbar-none px-4 pb-2" data-test="model-providers" @wheel="wheelAlong">
-          <button v-for="p in providers" :key="p.name" type="button" class="h-11 px-4 shrink-0 rounded-full border flex items-center gap-1.5 text-sm whitespace-nowrap" :class="[p.name === provider ? 'bg-iolite/12 border-iolite/60 text-iolite dark:text-iolite-light font-medium' : 'kt-v2-edge text-warm-700 dark:text-warm-200', p.available ? '' : 'opacity-60']" :aria-pressed="p.name === provider" :data-test="`model-provider-${p.name}`" @click="picked = p.name">
-            {{ providerName(p.name, true, p.title) }}<span class="text-xs text-warm-500 dark:text-warm-400">{{ p.count }}</span>
-          </button>
-        </div>
+        <ChoiceRow :model-value="provider" :options="providers.map((p) => ({ id: p.name, label: providerName(p.name, true, p.title), count: p.count, dim: !p.available }))" class="px-4 pb-2" data-test="model-providers" test-id="model-provider" @update:model-value="picked = $event" />
         <ModelRow v-for="m in presets" :key="keyOf(m)" :name="m.name" :detail="about(m)" :current="m === currentEntry" :busy="going === keyOf(m)" :disabled="!!going" :data-test="`model-${m.name}`" @click="use(m)" />
       </template>
       <p v-if="!(searching ? found : presets).length" class="m-0 px-4 py-6 text-center text-sm text-warm-500">{{ t(inventory.initialLoading.value ? "touch.session.loading" : "touch.model.none") }}</p>
@@ -46,8 +42,8 @@
 import { ElMessage } from "element-plus"
 import { computed, onMounted, ref } from "vue"
 
+import ChoiceRow from "@/design/choice/ChoiceRow.vue"
 import AppSheet from "@/design/sheet/AppSheet.vue"
-import { wheelAlong } from "@/design/dom/wheelAlong"
 import { buildSelector, findEntry, parseSelector, presetsFor, providerList, providerOf } from "@/features/session/model/phone/modelPick"
 import { contextOfCreature, modelOfCreature } from "@/features/session/model/phone/phoneModel"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
