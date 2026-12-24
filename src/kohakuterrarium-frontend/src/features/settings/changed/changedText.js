@@ -61,6 +61,7 @@ export const LABELS = {
   "tray.answer_from_notifications": "settings.desktop.notifyActionsTitle",
   "tray.window_material": "settings.desktop.materialTitle",
   "tray.explorer_menu": "settings.desktop.explorerTitle",
+  "at-login.start_at_login": "settings.desktop.autostartTitle",
 }
 
 const VALUES = {

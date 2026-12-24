@@ -17,7 +17,8 @@ from pathlib import Path
 
 import pytest
 
-from kohakuterrarium.serving.at_login.worker import WINDOWLESS
+from kohakuterrarium.serving.at_login.server import ServerStart
+from kohakuterrarium.serving.at_login.worker import LoginStart
 
 ROOT = Path(__file__).resolve().parents[3]
 SCRIPT = ROOT / "packaging" / "desktop" / "stage_runtime.py"
@@ -158,7 +159,8 @@ def test_extraction_places_the_interpreter_directly_under_the_destination(
     stage.extract_python(archive, target)
 
     assert (target / "python.exe").read_bytes() == b"MZ"
-    assert (target / WINDOWLESS[0]).read_bytes() == b"MZ without a window"
+    for start in (LoginStart, ServerStart):
+        assert (target / start.PROGRAM).read_bytes() == b"MZ without a window"
     assert (target / "Lib" / "os.py").is_file()
     assert not (target / "stale.txt").exists()
 

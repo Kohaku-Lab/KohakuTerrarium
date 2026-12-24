@@ -170,7 +170,8 @@ login; the worker runs on.
   yourself applies again when the host restarts, so it is not passed on.
 
 Windows keeps the entry in the `Run` key of your user, where the list of startup
-apps shows it as **KohakuTerrarium worker** (with a pip install, as **pythonw**) and can
+apps shows it as **KohakuTerrarium worker** (as **pythonw** where KT was
+installed with pip into a Python outside of a virtual environment) and can
 switch it off; macOS keeps it in
 `~/Library/LaunchAgents`. Switching it off under Login Items of macOS works too, but
 `status` and Settings still show it as on. Linux keeps it as a systemd unit of your

@@ -22,6 +22,7 @@ tags:
 | 啟動、停止、查看伺服器 | | `kt serve start`、`stop`、`restart`、`status` |
 | 選擇位址與連接埠 | | `kt serve start` 與 `kt web` 的 `--host`、`--port` |
 | 看紀錄 | 工作階段的 **除錯** 頁 | `kt serve logs` |
+| 登入時自動啟動 | 設定 → **啟動** → **登入時啟動**，用手機也可以 | `kt serve at-login on` |
 | 開機時自動啟動 (Linux) | | `kt service install` |
 | 從其他裝置使用 | 設定 → **在外面使用** | `kt serve tunnel` |
 | [讓生物在伺服器裡執行，而不是自己的程序](#讓生物在自己的程序裡執行) | 設定 → **生物執行** → **生物在哪裡執行** | `kt config node set process same` |

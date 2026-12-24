@@ -179,6 +179,7 @@
         <AppearanceSection v-if="section.id === 'appearance'" />
         <NotificationsSection v-if="section.id === 'notifications'" />
         <DesktopAppSettings v-if="section.id === 'desktop'" />
+        <StartupSection v-if="section.id === 'startup'" />
         <RemoteSection v-if="section.id === 'remote'" />
       </template>
     </SettingsLayout>
@@ -222,6 +223,8 @@ import NodeScope from "@/features/cluster/NodeScope.vue"
 import SitesPane from "@/features/settings/sections/SitesPane.vue"
 import { registerBuiltinSettingsSections } from "@/features/settings/builtinSections"
 import RemoteSection from "@/features/settings/remote/RemoteSection.vue"
+import StartupSection from "@/features/settings/startup/StartupSection.vue"
+import { useServerStartStore } from "@/features/settings/startup/serverStart"
 import SessionSummaryPanel from "@/features/settings/sections/SessionSummaryPanel.vue"
 import NodeSettingsPanel from "@/features/settings/NodeSettingsPanel.vue"
 import SpawnSettingsPanel from "@/features/settings/SpawnSettingsPanel.vue"
@@ -250,6 +253,9 @@ const props = defineProps({
 })
 
 registerBuiltinSettingsSections()
+const serverStart = useServerStartStore()
+serverStart.follow()
+onShownAgain(serverStart.follow)
 const places = usePlaces()
 void places.load()
 const isSettings = (entry) => entry.id === "place:settings"

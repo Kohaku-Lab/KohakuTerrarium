@@ -3,7 +3,10 @@
 import ast
 import json
 import os
+import shutil
+import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -73,6 +76,37 @@ def test_the_settings_of_another_worker_do_not_reach_it(folder, monkeypatch):
     _order(folder, code, env={"A": "2"}, without=["KT_CLIENT_NAME"])
     keeper.keep(folder)
     assert (folder / keeper.LOG).read_text(encoding="utf-8").strip() == "None 1 2 True"
+
+
+def test_what_is_listed_like_the_app_goes_on_under_another_name(folder, tmp_path):
+    """The installer of the desktop app ends every program called like the app."""
+    script = folder / "keeper.py"
+    shutil.copyfile(keeper.__file__, script)
+    started = tmp_path / "started"
+    other = tmp_path / ("other.cmd" if os.name == "nt" else "other")
+    lines = (
+        ["@echo off", f'type nul > "{started}"']
+        if os.name == "nt"
+        else ["#!/bin/sh", f'touch "{started}"']
+    )
+    other.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    other.chmod(0o755)
+    code = "raise SystemExit(print('kept here'))"
+    log = folder / keeper.LOG
+
+    _order(folder, code, keeper=str(other))
+    subprocess.run([sys.executable, str(script)], check=True, timeout=60)
+    assert not log.exists()
+    deadline = time.monotonic() + 30
+    while not started.exists() and time.monotonic() < deadline:
+        time.sleep(0.05)
+    assert started.exists()
+
+    for own in ({}, {"keeper": sys.executable}, {"keeper": str(folder / "gone")}):
+        log.unlink(missing_ok=True)
+        _order(folder, code, **own)
+        subprocess.run([sys.executable, str(script)], check=True, timeout=60)
+        assert log.read_text(encoding="utf-8").strip() == "kept here", own
 
 
 def test_a_long_log_is_put_aside(folder, monkeypatch):

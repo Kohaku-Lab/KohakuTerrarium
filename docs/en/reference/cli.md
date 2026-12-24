@@ -878,7 +878,7 @@ kt serve at-login [on | off | status] [flags of start]
 It takes the flags of `start` except `--dev`, `--foreground` and `--lab-token`. `on`
 keeps them, and the `KT_*` variables that say where KT's files are and who may
 reach it. Without a word it tells how it stands. It works for the user, without
-administrator rights: a startup app on Windows, a launch agent on macOS, a systemd unit
+administrator rights: a startup app on Windows, listed as **KohakuTerrarium**, a launch agent on macOS, a systemd unit
 of the user on Linux. After a crash the server starts again; after `kt serve stop` it
 stays stopped until the next login.
 

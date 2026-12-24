@@ -2,6 +2,7 @@ import { useAuditStore } from "@/features/settings/audit/audit"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { useClusterStore } from "@/features/cluster/store/cluster"
 import { useRemoteAccessStore } from "@/features/settings/remote/remoteAccess"
+import { useServerStartStore } from "@/features/settings/startup/serverStart"
 import { registerBuiltinSections } from "@/features/settings/store/settingsSectionRegistry"
 import { hasDesktopHost } from "@/platform/desktop/hostBridge"
 import { lazyView } from "@/platform/pageVersion/lazyView"
@@ -42,6 +43,15 @@ const BUILTIN_SECTIONS = [
     group: "general",
     order: 30,
     visible: () => hasDesktopHost(),
+  },
+  {
+    id: "startup",
+    labelKey: "settings.desktop.sectionStartup",
+    descriptionKey: "settings.startup.desc",
+    icon: "i-carbon-power",
+    group: "general",
+    order: 30,
+    visible: () => useServerStartStore().relevant,
   },
   {
     id: "remote",

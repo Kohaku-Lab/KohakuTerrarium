@@ -24,6 +24,7 @@
       </ul>
       <span v-if="!way" :class="HINT">{{ t("gems.tell.whereHint") }}</span>
     </div>
+    <WithComputer v-if="asksForChat && serverStart.canOffer" v-model="withComputer" class="-mt-1.5" :hint="startHint" />
     <AppStays v-if="way" v-model="withComputer" :way="way" :offers="asksForChat" />
     <slot />
     <div class="flex flex-col gap-1.5">
@@ -41,17 +42,19 @@
 </template>
 
 <script setup>
-import { computed } from "vue"
+import { computed, onMounted } from "vue"
 
 import { NO_QUIET, QUIET } from "@/features/gems/model/draft"
 import { HINT, LABEL } from "@/features/gems/setup/words"
 import AppStays from "@/features/gems/stay/AppStays.vue"
+import WithComputer from "@/features/gems/stay/WithComputer.vue"
 import { useStays } from "@/features/gems/stay/stays"
 import DeviceNotices from "@/features/gems/tell/DeviceNotices.vue"
+import { useServerStartStore } from "@/features/settings/startup/serverStart"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /** Where a result reaches the user and when it may ring. The chat apps of a Gem that lives go into the slot. */
-defineProps({
+const props = defineProps({
   // The Gem does not live yet: ask what is only set up once.
   asksForChat: { type: Boolean, default: false },
 })
@@ -64,6 +67,12 @@ const NAME = "flex-1 min-w-0 kt-text-body text-warm-800 dark:text-warm-100"
 
 const { t } = useI18n()
 const { way } = useStays()
+const serverStart = useServerStartStore()
+const startHint = computed(() => {
+  const { computer } = serverStart.state
+  return computer ? t("gems.stay.serverHintThere", { computer }) : t("gems.stay.serverHint")
+})
+onMounted(() => props.asksForChat && serverStart.follow())
 const hasQuiet = computed(() => draft.value.settings.quiet_from !== draft.value.settings.quiet_to)
 
 function setQuiet(on) {

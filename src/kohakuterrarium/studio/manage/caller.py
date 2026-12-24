@@ -5,6 +5,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Protocol
 
+from kohakuterrarium.serving.running_server import RunningServer
+
 
 @dataclass(frozen=True)
 class Caller:
@@ -23,6 +25,8 @@ class Reach:
     ``owner`` and ``folder`` hold for sessions it starts: whose they are, and where
     they work when no folder is named. ``refuses`` knows paths it may not name,
     ``protects`` those it may not change, and ``server`` tells what only the server knows of its settings.
+    ``own_server`` gives the server itself, None where the account does not run it. It
+    holds a token: nothing of it is told but the state of its start at login.
     """
 
     session_dir: Path
@@ -32,6 +36,7 @@ class Reach:
     refuses: Callable[[str], bool] = lambda path: False
     protects: Callable[[str], bool] = lambda path: False
     server: Callable[[], Mapping[str, Any]] = dict
+    own_server: Callable[[], RunningServer | None] = lambda: None
 
 
 @dataclass(frozen=True)

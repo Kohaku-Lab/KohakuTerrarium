@@ -1,12 +1,18 @@
 """The start at login of the KT server of one config folder."""
 
-import json
 import os
 from collections.abc import Mapping, Sequence
+from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.serving.at_login.entries import SERVER_PREFIX
-from kohakuterrarium.serving.at_login.worker import LoginStart, start_order
+from kohakuterrarium.serving.at_login.keeper import ORDER
+from kohakuterrarium.serving.at_login.worker import (
+    LoginStart,
+    plain_program,
+    start_order,
+)
+from kohakuterrarium.utils.config_dir import config_path
 
 RUN_COMMAND = "__serve-at-login"
 # What tells a server where its files are and who may reach it.
@@ -30,6 +36,7 @@ class ServerStart(LoginStart):
 
     FOLDER = "server-at-login"
     PREFIX = SERVER_PREFIX
+    PROGRAM = "KohakuTerrarium.exe"
 
     @property
     def title(self) -> str:
@@ -44,23 +51,30 @@ class ServerStart(LoginStart):
             for name, value in environment.items()
             if value and (name in _KEPT or name.startswith(_KEPT_GROUPS))
         }
+        if (plain := plain_program()) != order["command"][0]:
+            order["keeper"] = plain
         self.add(order)
+
+    def state(self) -> dict[str, Any]:
+        """Also names the command that lets it outlive a logout, where one is needed."""
+        now = super().state()
+        lasts = self.entries.to_outlive_logout() if now["on"] else ""
+        return {**now, "to_outlive_logout": lasts}
 
     def options(self) -> list[str]:
         """The options it starts with."""
-        command = self._order_now().get("command", [])
+        command = self.order().get("command", [])
         at = command.index(RUN_COMMAND) + 1 if RUN_COMMAND in command else len(command)
         return command[at:]
 
-    def _order_now(self) -> dict[str, Any]:
-        try:
-            return json.loads(self.order_file.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            return {}
+
+def order_path() -> Path:
+    """The file that is there while the server of this config folder starts at login."""
+    return config_path() / ServerStart.FOLDER / ORDER
 
 
 def _whole(path: str) -> str:
     return os.path.abspath(os.path.expanduser(path))
 
 
-__all__ = ["RUN_COMMAND", "ServerStart"]
+__all__ = ["RUN_COMMAND", "ServerStart", "order_path"]

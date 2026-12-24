@@ -62,6 +62,29 @@ NODE = group(
 )
 
 
+def _starts_at_login(here: Any) -> bool:
+    server = here.reach.own_server()
+    return server is not None and server.state()["on"]
+
+
+def _start_at_login(here: Any, new: dict[str, Any]) -> None:
+    server = here.reach.own_server()
+    if server is None or not server.state()["supported"]:
+        raise InvalidRequestError(
+            "No server of this KT can start at login. The desktop app has "
+            "start_at_login in the setting 'tray'."
+        )
+    server.switch(bool(new["start_at_login"]))
+
+
+AT_LOGIN = group(
+    [Value("start_at_login", "on or off", _starts_at_login, switch)],
+    _start_at_login,
+    "It holds from the next login on; KT itself runs on. settings/at-login of kt_look "
+    "says what else it needs.",
+)
+
+
 def _source(given: Any) -> str:
     text = str(given).strip()
     if text.lower() == GITHUB:
@@ -287,4 +310,4 @@ DRIVES = Writer(
     lambda here: _DRIVE_TAKES, _write_drives, "The answer says from when it holds."
 )
 
-__all__ = ["COMPUTER", "DRIVES", "NODE", "UPDATES", "drive_lines"]
+__all__ = ["AT_LOGIN", "COMPUTER", "DRIVES", "NODE", "UPDATES", "drive_lines"]
