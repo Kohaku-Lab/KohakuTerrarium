@@ -35,11 +35,12 @@ from kohakuterrarium.studio.node.attach.widget_frames import (
     handle_widget_frame,
 )
 from kohakuterrarium.studio.node.find import find_addressed
+from kohakuterrarium.studio.node.sessions.reloading import reloaded
 from kohakuterrarium.terrarium.creature.authority import CommandAuthority
 from kohakuterrarium.terrarium.creature.kept_inputs import (
     KeptInput,
     NoClient,
-    run_detached,
+    run_input,
 )
 from kohakuterrarium.terrarium.creature.typed_input import (
     is_typed_command,
@@ -366,6 +367,7 @@ class ChatConnection:
     async def _receive(self) -> None:
         while True:
             frame = await self._port.receive()
+            await reloaded(self._engine, self._creature.graph_id)
             await self._engine.until_restored(self._creature)
             if self._in_place() is not self._creature and await self._comes_again():
                 # Not confirmed, so it is sent on to the creature that came.
@@ -549,7 +551,7 @@ class ChatConnection:
                 kept.entry["viewing"] = viewing
             if way is not None:
                 kept.entry["way"] = way
-        run_detached(self._run_input(kept, content, run))
+        run_input(target, self._run_input(kept, content, run))
 
     async def _run_input(
         self, kept: KeptInput, content: Any, run: Callable[[Any], Awaitable[bool]]

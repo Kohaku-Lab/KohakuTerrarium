@@ -24,6 +24,8 @@ KEPT_FIELDS = ("content", "branch_view", "viewing", "way")
 
 # Input that still runs; it belongs to the engine and outlives its client.
 _running: set[asyncio.Task] = set()
+# Those of each creature, by its identity.
+_running_of: dict[int, set[asyncio.Task]] = {}
 
 
 def run_detached(work: Coroutine[Any, Any, Any]) -> asyncio.Task:
@@ -32,6 +34,26 @@ def run_detached(work: Coroutine[Any, Any, Any]) -> asyncio.Task:
     _running.add(task)
     task.add_done_callback(_running.discard)
     return task
+
+
+def run_input(creature: Any, work: Coroutine[Any, Any, Any]) -> None:
+    """Run the input ``work`` of ``creature``, which :func:`has_input` knows at once."""
+    key, task = id(creature), run_detached(work)
+    _running_of.setdefault(key, set()).add(task)
+
+    def over(_: asyncio.Task) -> None:
+        # Holds the creature, so that its identity is no other's meanwhile.
+        left = _running_of[id(creature)]
+        left.discard(task)
+        if not left:
+            del _running_of[id(creature)]
+
+    task.add_done_callback(over)
+
+
+def has_input(creature: Any) -> bool:
+    """Whether an input of a client is on its way to ``creature`` or runs."""
+    return id(creature) in _running_of
 
 
 class NoClient:
@@ -225,9 +247,11 @@ __all__ = [
     "KeptInput",
     "NoClient",
     "drop_unsent",
+    "has_input",
     "inject_typed",
     "plain_content",
     "run_detached",
+    "run_input",
     "run_kept",
     "send_unsent",
 ]

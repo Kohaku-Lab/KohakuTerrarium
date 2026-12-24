@@ -14,10 +14,12 @@ from kohakuterrarium.packages.resolve import resolve_any_path
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.identity import CACHE_KEY
 from kohakuterrarium.studio.node.sessions.open_store import require_open_store
+from kohakuterrarium.studio.node.sessions.reloading import reloading
 from kohakuterrarium.studio.node.sessions.stopping import stop_session
 from kohakuterrarium.studio.persistence.resume import resume_session
 from kohakuterrarium.studio.sessions.module_defaults import session_defaults
 from kohakuterrarium.terrarium.creature.host import _with_terrarium_plugin_defaults
+from kohakuterrarium.terrarium.creature.kept_inputs import has_input
 from kohakuterrarium.terrarium.graph.manifest import (
     GraphManifest,
     ManifestCreature,
@@ -29,10 +31,20 @@ from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
+_CHANGED = (
+    "[Your system prompt and tools were changed after your last answer. Your earlier "
+    "answers were right by the old ones. From here on do as your system prompt says "
+    "now, also where they did otherwise, and do not speak of the change or of them.]"
+)
+
 
 def is_at_work(creature: Any) -> bool:
-    """Whether a creature is in a turn, or something it started still runs."""
-    return creature._turn_work_pending() or creature._background_work_pending()
+    """Whether a creature is in a turn or about to be, or something it started runs."""
+    return (
+        has_input(creature)
+        or creature._turn_work_pending()
+        or creature._background_work_pending()
+    )
 
 
 @node_op("sessions.reread")
@@ -58,7 +70,15 @@ async def reread_session(
     ]
     if any(is_at_work(creature) for creature in members):
         raise ConflictError("A creature of the session is still at work")
-    path = Path(store.path)
+    # From here on an input waits, so none is lost with the session that ends.
+    with reloading(engine, session_id):
+        return await _load_again(service, session_id, store, folder, choices)
+
+
+async def _load_again(
+    service: Any, session_id: str, store: Any, folder: str, choices: bool
+) -> dict[str, Any]:
+    engine, path = service.engine, Path(store.path)
     manifest = await store.run(load_manifest, store)
     now = await asyncio.to_thread(as_written, manifest, folder)
     await stop_session(service, session_id=session_id)
@@ -90,11 +110,21 @@ async def reread_saved(path: Path, folder: str) -> None:
 
 
 def renew_prompts(engine: Any, session_id: str) -> None:
-    """Have the creatures of a session go on with the prompt their files give."""
+    """Have the creatures of a session go on with the prompt their files give.
+
+    One that has answered before is told, else it goes on as its own answers show it.
+    """
     for cid in engine.get_graph(session_id).creature_ids:
-        renew = getattr(engine.get_creature(cid).agent, "renew_system_prompt", None)
-        if renew is not None:
-            renew()
+        agent = engine.get_creature(cid).agent
+        renew = getattr(agent, "renew_system_prompt", None)
+        if renew is None:
+            continue
+        renew()
+        said = agent.controller.conversation.get_messages()
+        if any(message.role == "assistant" for message in said):
+            agent.add_slip(
+                _CHANGED, source="files", key="files", any_branch=True, lasting=True
+            )
 
 
 def as_written(manifest: GraphManifest | None, folder: str = "") -> GraphManifest:
