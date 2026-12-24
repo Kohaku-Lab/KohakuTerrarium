@@ -28,8 +28,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from kohakuterrarium.cli.installs import kt_commands
-from kohakuterrarium.launcher.package_install import package_install
 from kohakuterrarium.cli.words import say
+from kohakuterrarium.launcher.package_install import package_install
 from kohakuterrarium.launcher.terminal import TERMINAL_ENV
 from kohakuterrarium.utils.interpreter import (
     bundled_runtime,
