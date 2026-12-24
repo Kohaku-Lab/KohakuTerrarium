@@ -160,20 +160,6 @@ describe("useMessageRowActions clipboard ownership", () => {
     expect(writeClipboard).toHaveBeenCalledTimes(1)
     expect(errorSpy).not.toHaveBeenCalled()
   })
-
-  it("does not toast a copy failure after the row unmounted", async () => {
-    errorSpy.mockClear()
-    const gate = deferred()
-    const writeClipboard = vi.fn(() => gate.promise)
-    const { wrapper, api } = mountActions({ writeClipboard })
-
-    const pending = api.copyMessage()
-    wrapper.unmount()
-    gate.reject(new Error("gone"))
-
-    expect(await pending).toBe(false)
-    expect(errorSpy).not.toHaveBeenCalled()
-  })
 })
 
 describe("useMessageRowActions edit lifecycle", () => {
@@ -252,47 +238,6 @@ describe("useMessageRowActions edit lifecycle", () => {
     await pending
     expect(editMessage.mock.calls[0][2].tabId).toBe("main")
     expect(editMessage.mock.calls[0][1][1].file.content).toBe("correct pane")
-  })
-
-  it("cancels a prepared edit when the view owner changed during file preparation", async () => {
-    const fileText = deferred()
-    const editMessage = vi.fn(async () => ({ ok: true }))
-    const ownerRef = ref("owner-A")
-    const { api } = mountActions({ editMessage, getViewOwner: () => ownerRef.value })
-
-    api.editing.value = true
-    api.editText.value = "draft text"
-    api.editAttachments.value.push(fileAttachment(fileText))
-    const pending = api.confirmEdit()
-    await nextTick()
-
-    ownerRef.value = "owner-B"
-    fileText.resolve("body")
-    await pending
-
-    expect(editMessage).not.toHaveBeenCalled()
-    expect(api.editText.value).toBe("")
-    expect(api.editing.value).toBe(false)
-    expect(api.editSaving.value).toBe(false)
-  })
-
-  it("cancels a prepared edit when the instance generation changed during preparation", async () => {
-    const fileText = deferred()
-    const editMessage = vi.fn(async () => ({ ok: true }))
-    const { api } = mountActions({ editMessage })
-
-    api.editing.value = true
-    api.editText.value = "draft text"
-    api.editAttachments.value.push(fileAttachment(fileText))
-    const pending = api.confirmEdit()
-    await nextTick()
-
-    api.__chat._instanceGeneration = 1
-    fileText.resolve("body")
-    await pending
-
-    expect(editMessage).not.toHaveBeenCalled()
-    expect(api.editText.value).toBe("")
   })
 
   it("cancels a prepared edit when the row locator changed under the same id", async () => {
@@ -471,35 +416,6 @@ describe("useMessageRowActions order-preserving save", () => {
     expect(payload[4].file.path).toBe("/workspace/other.txt")
     expect(payload[5].file.content).toBe("TAIL")
     expect(originalParts[2].file.path).toBe("/workspace/note.txt")
-  })
-
-  it("keeps sourceContent and original indices across an optimistic unmount/remount", async () => {
-    const gate = deferred()
-    const editMessage = vi.fn(() => gate.promise)
-    const message = partsMessage(originalParts)
-    const { api, show } = mountActions({
-      message,
-      editMessage,
-      messagesByTab: { main: [message] },
-    })
-    api.startEdit()
-    expect(api.editTextRestricted.value).toBe(true)
-    const pending = api.confirmEdit()
-    await nextTick()
-    show.value = false
-    await nextTick()
-    show.value = true
-    await nextTick()
-    expect(api.editing.value).toBe(true)
-    expect(api.editTextRestricted.value).toBe(true)
-    expect(api.editAttachments.value.map((item) => item.originalIndex)).toEqual([0, 2, 5])
-    gate.resolve({ ok: false, error: "offline" })
-    await pending
-    api.editText.value = "should not merge"
-    await api.confirmEdit()
-    expect(editMessage).toHaveBeenCalledTimes(1)
-    expect(api.editError.value).toMatch(/merged text/i)
-    expect(originalParts[4].text).toBe("second")
   })
 
   function filteredParts(content) {

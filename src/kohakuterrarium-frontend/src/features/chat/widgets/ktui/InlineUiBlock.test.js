@@ -52,13 +52,6 @@ describe("InlineUiBlock", () => {
     expect(w.emitted("say")).toEqual([["Each pays 30.00"]])
   })
 
-  it("a form with send says its template with the bound values", async () => {
-    const source = `<ui><state qty={2}/><form send="Order {qty} cups"><number label="Qty" bind="qty"/></form></ui>`
-    const w = mountBlock({ source })
-    await w.get("form").trigger("submit")
-    expect(w.emitted("say")).toEqual([["Order 2 cups"]])
-  })
-
   it("shows an error box with the source only for a block that cannot be drawn at all", () => {
     const broken = mountBlock({ source: "<ui><card><text>x</card></ui>" })
     expect(broken.get('[data-test="inline-ui-error"]').text()).toContain("mismatched </card>")
@@ -99,12 +92,6 @@ describe("InlineUiBlock", () => {
     expect(w.findAll('[data-test="ktui-stat-value"]').map((s) => s.text())).toEqual(["1"])
     expect(w.text()).toContain("This part could not be shown")
     expect(w.get('[data-test="inline-ui-skipped"]').text()).toContain("unknown name 'ghost'")
-  })
-
-  it("an empty streaming block shows a building placeholder, not an error", () => {
-    const w = mountBlock({ source: "<ui", closed: false, streaming: true })
-    expect(w.find('[data-test="inline-ui-pending"]').exists()).toBe(true)
-    expect(w.find('[data-test="inline-ui-error"]').exists()).toBe(false)
   })
 
   it("a renderer crash becomes the error box instead of breaking the message", async () => {

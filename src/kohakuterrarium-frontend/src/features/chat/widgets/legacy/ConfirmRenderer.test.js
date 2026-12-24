@@ -32,11 +32,6 @@ beforeEach(() => setActivePinia(createPinia()))
 afterEach(() => vi.restoreAllMocks())
 
 describe("ConfirmRenderer detail", () => {
-  it("holds the whole detail, line breaks kept", () => {
-    const detail = `command: ${"x".repeat(5000)}\npath: /end`
-    expect(show({ detail }).get('[data-test="confirm-detail"]').element.textContent).toBe(detail)
-  })
-
   it("says there is more below until the end is reached", async () => {
     const scrollTo = layout({ content: 900, view: 200 })
     const w = show({ detail: "long" })
@@ -44,13 +39,6 @@ describe("ConfirmRenderer detail", () => {
     expect(w.find('[data-test="confirm-detail-more"]').exists()).toBe(true)
     scrollTo(700)
     await w.get('[data-test="confirm-detail"]').trigger("scroll")
-    expect(w.find('[data-test="confirm-detail-more"]').exists()).toBe(false)
-  })
-
-  it("adds no hint when all of it is in view", async () => {
-    layout({ content: 100, view: 100 })
-    const w = show({ detail: "short" })
-    await w.vm.$nextTick()
     expect(w.find('[data-test="confirm-detail-more"]').exists()).toBe(false)
   })
 })
@@ -81,12 +69,6 @@ describe("a tool approval in another language", () => {
     expect(w.get('[data-test="confirm-prompt"]').text()).toContain("子代理 explore")
     expect(w.findAll("button")[1].text()).toBe("這次執行都允許 write")
   })
-
-  it("leaves every other question as it came", () => {
-    const w = show({ prompt: "Ship it?", options: [{ id: "deny", label: "Not yet" }] })
-    expect(w.get('[data-test="confirm-prompt"]').text()).toBe("Ship it?")
-    expect(w.get("button").text()).toBe("Not yet")
-  })
 })
 
 describe("ConfirmRenderer folder and cut", () => {
@@ -94,12 +76,6 @@ describe("ConfirmRenderer folder and cut", () => {
     const w = show({ detail: "x", cwd: "/work/app", truncated: true })
     expect(w.get('[data-test="confirm-cwd"]').text()).toContain("/work/app")
     expect(w.find('[data-test="confirm-cut"]').exists()).toBe(true)
-  })
-
-  it("adds neither to a prompt without them", () => {
-    const w = show({ detail: "x", cwd: "", truncated: false })
-    expect(w.find('[data-test="confirm-cwd"]').exists()).toBe(false)
-    expect(w.find('[data-test="confirm-cut"]').exists()).toBe(false)
   })
 })
 

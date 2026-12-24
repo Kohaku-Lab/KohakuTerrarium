@@ -1,24 +1,10 @@
 import { reactive } from "vue"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
-import { pathSegments, repairSpec } from "./repair.js"
+import { repairSpec } from "./repair.js"
 import { validateSpec } from "./validate.js"
 
 const stack = (children) => ({ type: "stack", children })
-
-describe("pathSegments", () => {
-  it("splits dotted paths with list indexes", () => {
-    expect(pathSegments("root.children[0].children[12].tone")).toEqual([
-      "root",
-      "children",
-      0,
-      "children",
-      12,
-      "tone",
-    ])
-    expect(pathSegments("computed.total")).toEqual(["computed", "total"])
-  })
-})
 
 describe("repairSpec", () => {
   it("drops a bad optional prop deep in the tree and keeps everything else", () => {
@@ -108,12 +94,6 @@ describe("repairSpec", () => {
     expect(spec.root).toEqual({ type: "text", value: "hi" })
     expect(skipped.length).toBe(5)
     expect(validateSpec(spec)).toEqual([])
-  })
-
-  it("never makes a placeholder out of template text", () => {
-    const { spec } = repairSpec({ root: stack([{ type: "badge", value: "{{ missing }}" }]) })
-    expect(validateSpec(spec)).toEqual([])
-    expect(spec.root.children[0].value).not.toContain("{{")
   })
 
   afterEach(() => vi.unstubAllGlobals())

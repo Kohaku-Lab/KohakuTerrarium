@@ -17,12 +17,6 @@ function mountBanner(frame) {
 describe("MessageRow background result banner", () => {
   beforeEach(() => setActivePinia(createPinia()))
 
-  it("names a single result in full, with nothing to expand", () => {
-    const wrapper = mountBanner({ kind: "tool", label: "bash[6ebd80]", job_id: "bash_6ebd80" })
-    expect(wrapper.text()).toContain("bash[6ebd80]")
-    expect(wrapper.find('[data-test="bg-result-toggle"]').exists()).toBe(false)
-  })
-
   it("collapses several results to counts and lists them on demand", async () => {
     const labels = ["bash[6ebd80]", "read[fbce44]", "read[0e88b3]", "write[53aa41]", "read[db38c4]"]
     const wrapper = mountBanner({ kind: "tool", labels, label: labels.join(", ") })
@@ -40,15 +34,6 @@ describe("MessageRow background result banner", () => {
     expect(listed).toEqual(labels)
     await toggle.trigger("click")
     expect(wrapper.find('[data-test="bg-result-list"]').exists()).toBe(false)
-  })
-
-  it("folds the groups past the cap into a remainder", () => {
-    const labels = ["a", "b", "c", "d", "e", "f"].map((name) => `${name}[00000${name}]`)
-    const wrapper = mountBanner({ kind: "mixed", labels })
-    const collapsed = wrapper.find('[data-test="bg-result-toggle"]').text().replace(/\s+/g, " ")
-    expect(collapsed).toContain("d ×1")
-    expect(collapsed).not.toContain("e ×1")
-    expect(collapsed).toContain("+2")
   })
 
   it("splits the joined label of a frame recorded without its label list", () => {

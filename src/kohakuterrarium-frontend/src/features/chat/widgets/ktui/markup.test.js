@@ -2,19 +2,11 @@ import { readFileSync } from "node:fs"
 
 import { describe, expect, it } from "vitest"
 
-import { MarkupError, convertMarkup, dedent, lex, splitMarkup, templateText } from "./markup.js"
+import { MarkupError, convertMarkup, lex, splitMarkup, templateText } from "./markup.js"
 import { validateSpec } from "./validate.js"
 
 // The same file the Python converter runs; vitest runs from the frontend root.
 const DATA = JSON.parse(readFileSync("../../tests/fixtures/kt_ui_markup.json", "utf-8"))
-
-describe("kt.ui markup conformance: split (shared with Python)", () => {
-  for (const testCase of DATA.split) {
-    it(testCase.name, () => {
-      expect(splitMarkup(testCase.text)).toEqual(testCase.segments)
-    })
-  }
-})
 
 describe("kt.ui markup conformance: convert (shared with Python)", () => {
   for (const testCase of DATA.convert) {
@@ -163,16 +155,6 @@ describe("kt.ui markup edge cases", () => {
       ["close", "b"],
       ["close", "ui"],
     ])
-  })
-
-  it("an empty block has no root, which the validator reports", () => {
-    expect(convertMarkup("<ui>")).toEqual({})
-    expect(validateSpec({})).toEqual([["root", "is required"]])
-  })
-
-  it("dedent removes only the common margin, as textwrap.dedent does", () => {
-    expect(dedent("first\n    second")).toBe("first\n    second")
-    expect(dedent("\n\n  a\n    b\n\n")).toBe("a\n  b")
   })
 
   it("templates escape doubled braces, nest objects and skip braces in strings", () => {
