@@ -75,7 +75,7 @@ Drive 下也完全有效。
 
 - [生態瓶](terrarium.md)：橫向多生物圖的執行期引擎。
 - [特權節點](privileged-node.md)：圖中持有群組工具的生物；`root:` 配方關鍵字會把一個節點提升為特權。
-- [動態圖](dynamic-graph.md)：自動合併 / 自動分裂、圖編輯器，以及 recipe 在 resume 時是真理來源的設計。
+- [動態圖](dynamic-graph.md)：自動合併 / 自動分裂、圖編輯器，以及 resume 時重建什麼。
 - [Drive](drive.md)：與 session、頻道並列的選用持久承諾執行期資源；至少一次投遞、所有權邊界、註冊啟用。
 
 ## 延伸閱讀

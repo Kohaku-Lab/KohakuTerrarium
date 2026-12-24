@@ -22,6 +22,7 @@ KohakuTerrarium 默认以无身份验证模式运行，适合桌面应用在 loo
 | 设置或更换管理员令牌 | **管理** → **安全** | `kt admin set-admin-token` |
 | 启用账户 | | `config.toml` 的 `multi_user` |
 | 添加账户、选择它能做什么 | **管理** → **用户** | `kt admin users add`、`trust`、`limit` |
+| 给忘记密码的人设新密码 | | `kt admin users reset-password` |
 | 让别人自己创建账户 | **管理** → **邀请** | `kt admin invitations create` |
 | 让应用连到另一台服务器 | 侧边栏的服务器名称 → **添加服务器** | |
 

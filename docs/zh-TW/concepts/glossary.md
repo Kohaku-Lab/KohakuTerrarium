@@ -122,9 +122,8 @@ dashboard 是它眾多 adapter 之一。完整說明：[Studio](studio.md)。
 把一個全新的 [Terrarium](#terrarium--生態瓶) 引擎填入特定多生物設定的
 YAML 設定檔。引擎本身永遠存在；配方只是「加入這些生物、宣告這些頻道、
 接好這些邊、可選地把一隻提升為 [root](#root--root-關鍵字)」的指令序列。
-配方在 resume 時是真理來源：當一份保存的多生物 session 被開起來時，
-引擎會從 session metadata 裡記的 recipe 路徑重建拓樸，而**不是**用一
-份凍結的圖快照。
+已儲存的工作階段有自己的圖與設定：恢復時不會重新讀取配方，所以配方的
+修改只影響新的工作階段。
 
 ## Graph / 圖
 

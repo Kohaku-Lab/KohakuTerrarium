@@ -203,10 +203,9 @@ The YAML config file that populates a fresh [terrarium](#terrarium)
 engine with a specific multi-creature setup. The engine itself is
 always present; a recipe is a sequence of "add these creatures,
 declare these channels, wire these edges, optionally promote one to
-[root](#root)." Recipes are the source of truth on resume: when
-a saved multi-creature session is reopened, the engine rebuilds the
-topology from the recipe path stored in session metadata, not from a
-frozen snapshot of the live graph.
+[root](#root)." A saved session keeps its own
+graph and configs: resuming it does not read the recipe again, so edits
+of a recipe reach new sessions only.
 
 ## Graph
 

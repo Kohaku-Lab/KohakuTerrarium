@@ -116,7 +116,7 @@ id 在新 store 繼續。
 是記錄鍵時，它屬於該生物；其他鍵或檔案路徑只補上空缺，因此必須在各 session
 之間唯一。只有描述 session 本身的 `meta` 是按名稱複製的。
 
-### 在變更之前先複製（`session/precopy.py`）
+### 在變更之前先複製（`terrarium/session/session_copy.py`）
 
 一個 session 可能有數十 MB，所以 `topology_change` 會在圖變更之前，先在目標
 store 自己的執行緒上複製：
@@ -192,24 +192,21 @@ store 自己的執行緒上複製：
 `apply_split_bookkeeping` 與 `_merge_environment_into` 路徑會對每一對
 受影響的生物 × channel 呼叫它。
 
-### Resume 時 recipe 是真理來源（`terrarium/resume/resume.py`、`terrarium/recipe/loader.py`）
+### 即時圖清單（`terrarium/graph/manifest.py`、`terrarium/resume/`）
 
-`resume_into_engine` **不會**把活動拓樸寫到磁碟再播回。它會讀
-`meta.config_path`（session 建立時記下的 recipe 路徑），並在新的引擎
-上重新套用 recipe：宣告頻道、加入生物、接 listen / send 邊、註冊輸出
-接線、若 recipe 宣告 root 則呼叫 `assign_root_to`。每一隻重建的生物
-之上接著由 `session.resume.async_flow.inject_saved_state_async` 注入保存的狀態（對話、
-記憶、觸發器）。
+`meta["live_graph_manifest"]` 描述整張圖：每隻生物和打包好的 `AgentConfig`、工作目錄、權限與
+建立者，頻道、listen / send 邊、輸出接線，以及血脈。套用 recipe 之後寫一次，之後圖每次變更都再寫。
 
-一個推論：如果保存當下 session 處於*分裂狀態*，resume 會從 recipe 重
-建一張圖。血脈 metadata（`parent_session_ids`、`merged_at`、
-`split_at`）在 resume 後的 store 裡仍然存活，因此稽核軌跡仍可讀，但
-活動拓樸會回到 recipe 的自然形狀。
+`resume_into_engine` 先讀它，照樣重建那張圖；接著由
+`session.resume.async_flow.inject_saved_state_async` 把對話、記憶與觸發器放回每隻生物。recipe 檔案
+不會被讀取。讀不出來的清單是錯誤，不會退回 recipe，否則已移除的生物會再出現。
+
+沒有清單的工作階段會從 `meta.config_path` 或 metadata 裡的設定快照重建，並在那時得到清單。
 
 ## 維持的不變條件
 
-- **連通性 ↔ graph id。** 兩隻生物在同一個圖中，若且唯若它們之間透
-  過頻道連通。永遠如此。
+- **連通性 ↔ graph id。** 兩隻生物在同一個圖中，若且唯若頻道、
+  建立關係或同一個工作階段成員群組把它們連起來。永遠如此。
 - **一圖一 store。** 一個 graph id 至多對應一個 `SessionStore`。跨圖
   的生物不共享 store。
 - **轉換時歷史保留。** 合併把歷史聯集到一個新 store 裡；分裂把來源
@@ -218,8 +215,7 @@ store 自己的執行緒上複製：
   `parent_session_ids` 與 `merged_at` / `split_at` 時間戳。
 - **觸發器物件永遠指向活動頻道。** 任何合併或分裂之後，每一個頻道監
   聽觸發器都對著存活的 environment 拆掉重注入。
-- **拓樸形狀由 recipe 主導。** Resume 時拓樸來自 recipe；session 提
-  供 per-creature 狀態與血脈 metadata，不提供圖結構。
+- **拓樸形狀以工作階段為準。** Resume 時的拓樸與設定來自它的清單，不是 recipe。
 
 ## 它住在程式碼哪裡
 

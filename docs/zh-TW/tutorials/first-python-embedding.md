@@ -229,8 +229,8 @@ async def main() -> None:
 asyncio.run(main())
 ```
 
-`Terrarium.resume` 從 session metadata 記錄的 config path 重建拓樸，
-並回灌已儲存的對話。`engine.adopt_session(...)` 做同樣的事，
+`Terrarium.resume` 照工作階段檔案裡保存的樣子重建生物（含設定與頻道），
+再放回已儲存的對話。`engine.adopt_session(...)` 做同樣的事，
 但對象是一個已經在跑其他圖的引擎。
 
 ## 你學到了什麼

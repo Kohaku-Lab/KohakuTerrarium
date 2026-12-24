@@ -73,7 +73,7 @@ Drive 下也完全有效。
 
 - [生态瓶](terrarium.md)：横向多生物图的运行时引擎。
 - [特权节点](privileged-node.md)：图中持有组工具的生物；`root:` 配方关键字会把一个节点提升为特权。
-- [动态图](dynamic-graph.md)：自动合并 / 自动分裂、图编辑器，以及 recipe 在 resume 时是真理来源的设计。
+- [动态图](dynamic-graph.md)：自动合并 / 自动分裂、图编辑器，以及 resume 时重建什么。
 - [Drive](drive.md)：与 session、频道并列的选用持久承诺运行时资源；至少一次投递、所有权边界、注册启用。
 
 ## 延伸阅读

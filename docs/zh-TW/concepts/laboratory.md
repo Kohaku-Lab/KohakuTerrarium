@@ -393,9 +393,9 @@ Resume 跑的還是同一個 `engine.adopt_session(path)`，只是在
 生物可以在任何節點 resume，worker 的 `_ensure_store_meta`
 （`src/kohakuterrarium/laboratory/adapters/_worker_session.py`）透過
 `pack_agent_config` 擷取完整的 `AgentConfig` 並存在
-`meta["config_snapshot"]` 下。Resume 路徑
-（`session/resume/resume.py::_rebuild_agent`）有 folder 存在時優先用
-`config_path`，否則回退到 `unpack_agent_config(snapshot)`。
+`meta["config_snapshot"]` 下。工作階段的圖清單替每隻生物保存同樣的
+內容，恢復時照它重建。只有沒有清單的工作階段，才在 folder 存在時用
+`config_path`，否則用快照（`session/resume/resume.py::_rebuild_agent`）。
 
 ### 單生物 resume（CF-6 基準）
 

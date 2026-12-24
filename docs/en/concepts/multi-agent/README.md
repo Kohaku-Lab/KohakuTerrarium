@@ -112,8 +112,7 @@ ordinary events. A creature is fully valid with zero Drives.
   that carries the group tools; the `root:` recipe keyword promotes
   one to privileged.
 - [Dynamic graph](dynamic-graph.md): auto-merge / auto-split, the
-  in-graph "graph editor", and how the recipe stays the source of
-  truth on resume.
+  in-graph "graph editor", and what a resume rebuilds.
 - [Drive](drive.md): the optional durable-commitment runtime resource
   beside session and channel; at-least-once delivery, ownership
   boundary, and registration enablement.

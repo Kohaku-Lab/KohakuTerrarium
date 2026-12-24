@@ -71,8 +71,7 @@ HTTP API 序列化 JSON，前端渲染面板，但干活的都是 Studio。
 当用户或 UI 在管理一张图时，Studio 把它叫作**会话**。会话句柄携带：
 
 - `session_id`：即图 id；
-- `kind`：单生物图是 `"creature"`，由配方启动的多生物图是
-  `"terrarium"`；
+- `name`：列表里显示的名字；`has_root`：是否有一只生物是团队的 root；
 - 供 UI 标签页和生物级操作使用的生物摘要；
 - Studio 关心的元数据，如配置路径、工作目录、创建时间。
 

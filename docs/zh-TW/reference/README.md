@@ -20,5 +20,5 @@ tags:
 - [外掛 hook](plugin-hooks.md)：外掛可以註冊的每一個 lifecycle hook、觸發時機、payload 內容。
 - [HTTP API](http.md)：`kt serve` 的 REST 端點與 WebSocket 通道，附 request / response 結構。
 - [HTTP 路由](http-routes.md)：所有路由的清單，以及各自接受的欄位。
-- [2.2 的模組位置](module-layout-2.2.md)（英文）：哪些模組搬到哪裡，外掛、工具與套件的 import 怎麼改。
+- [2.2 的模組位置](../../en/reference/module-layout-2.2.md)（英文）：哪些模組搬到哪裡，外掛、工具與套件的 import 怎麼改。
 - [v1.3.0 發布說明](release-notes-1.3.0.md)：最終 changelog、相容性說明、發布流程與驗證摘要。

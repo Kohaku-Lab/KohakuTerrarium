@@ -238,8 +238,8 @@ async def main() -> None:
 asyncio.run(main())
 ```
 
-`Terrarium.resume` rebuilds the topology from the config path recorded
-in the session metadata and re-injects the saved conversation.
+`Terrarium.resume` rebuilds the creatures as the session file holds them,
+with their configs and channels, and puts the saved conversation back.
 `engine.adopt_session(...)` does the same into an engine that is
 already running other graphs.
 

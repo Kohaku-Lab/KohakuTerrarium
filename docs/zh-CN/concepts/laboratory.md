@@ -398,9 +398,9 @@ Resume 跑的还是它一直跑的那段 `engine.adopt_session(path)`，
 让这些生物能在任何节点上 resume，工作节点的
 `_ensure_store_meta`（`src/kohakuterrarium/laboratory/adapters/_worker_session.py`）
 会通过 `pack_agent_config` 捕获完整的 `AgentConfig` 并把它存
-在 `meta["config_snapshot"]` 下。Resume 路径
-（`session/resume/resume.py::_rebuild_agent`）在文件夹存在时优先用
-`config_path`，否则 fallback 到 `unpack_agent_config(snapshot)`。
+在 `meta["config_snapshot"]` 下。会话的图清单为每只生物保存同样的
+内容，恢复时照它重建。只有没有清单的会话，才在文件夹存在时用
+`config_path`，否则用快照（`session/resume/resume.py::_rebuild_agent`）。
 
 ### 单生物 resume（CF-6 基线）
 

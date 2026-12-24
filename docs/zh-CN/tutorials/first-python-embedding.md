@@ -227,8 +227,8 @@ async def main() -> None:
 asyncio.run(main())
 ```
 
-`Terrarium.resume` 根据会话元数据里记录的配置路径重建拓扑，并重新
-注入保存的对话。`engine.adopt_session(...)` 则是恢复进一个已经在跑
+`Terrarium.resume` 照会话文件里保存的样子重建生物（含配置与频道），
+再放回保存的对话。`engine.adopt_session(...)` 则是恢复进一个已经在跑
 其他图的引擎。
 
 ## 你学到了什么

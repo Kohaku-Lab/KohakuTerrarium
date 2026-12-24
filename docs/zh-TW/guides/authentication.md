@@ -23,6 +23,7 @@ loopback 上執行，作業系統使用者即為信任邊界。其他情境（�
 | 設定或更換管理員權杖 | **管理** → **安全性** | `kt admin set-admin-token` |
 | 啟用帳號 | | `config.toml` 的 `multi_user` |
 | 新增帳號、選擇它能做什麼 | **管理** → **使用者** | `kt admin users add`、`trust`、`limit` |
+| 替忘記密碼的人設新密碼 | | `kt admin users reset-password` |
 | 讓別人自己建立帳號 | **管理** → **邀請** | `kt admin invitations create` |
 | 讓應用程式連到另一台伺服器 | 側邊欄的伺服器名稱 → **新增伺服器** | |
 

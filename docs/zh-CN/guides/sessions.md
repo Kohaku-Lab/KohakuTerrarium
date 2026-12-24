@@ -255,13 +255,12 @@ graph_id = await engine.adopt_session("runs/other.kohakutr")
 
 恢复做的事：
 
-1. 从 `meta` 读设置快照。
-2. 重新加载磁碟上当前的设置 (你后来改的提示词 / 工具会生效)。
-3. 合并：设置快照提供会话身份；当前设置提供运行逻辑。
-4. 重建代理、挂上同一个 `SessionStore`、放回对话快照、重放记忆 / 频道 / 触发器状态。
-5. 控制器全新启动；先前的事件在上下文里。
+1. 读取会话的图：有哪些生物、各自运行用的配置、频道与接线。
+2. 照着它重建生物，挂上同一个 `SessionStore`。
+3. 放回对话、记忆、频道与触发器的状态。
+4. 启动控制器；先前说过的都在上下文里。
 
-也就是说小幅的设置差异没问题 (换 LLM、改提示词)。结构性的差异 (改生物名称、删除一个它正在用的工具) 可能造成重放错误；需要完全一致就把会话钉在原始设置上。
+会话沿用自己的配置。改了生物的 `config.yaml`、提示词或 `terrarium.yaml`，之后新开的会话会用到，已保存的不会。在会话里切换的东西（模型、插件、工具）会跟着它保存。
 
 ### 恢复后的 id
 
@@ -402,7 +401,7 @@ await engine.apply_recipe("@kt-biome/terrariums/swe_team", session="runs/team.ko
 - `await engine.adopt_session(store_or_path, *, pwd=None, llm=None)`：
   恢复进运行中的引擎；返回新的 `graph_id`。
 
-恢复从会话 metadata 记录的设置路径（含 `@pkg` 参照）重建拓扑，每个代理使用自己的工作目录；不会对你的进程做 `os.chdir`。目录失效时怎么替换，见 [CLI 恢复](#cli-恢复)。
+恢复会重建会话保存的图，每只生物使用自己的工作目录；不会对你的进程做 `os.chdir`。目录失效时怎么替换，见 [CLI 恢复](#cli-恢复)。
 
 文件存不下 Python 对象。如果 creature 的模型、工具或插件是以对象传入的（`llm=provider`、`tools=[...]`），重新打开后会用它设置里的模型，也没有那些工具和插件；`NotRestoredWarning` 会说明少了什么。在 `resume` 传入 `llm=` 可以重新给所有 creature 一个模型，其他的用 `creature.agent.add_tool(...)` 和 `await creature.agent.add_plugin(...)` 加回来。
 
@@ -540,7 +539,7 @@ kt run @kt-biome/creatures/swe --no-session
 - **恢复时说有历史图片无法使用。** 应用与终端在打开对话前检查本机 `file://` 参照与会话产物参照。放回文件后重试就能保留图片；所有报告的参照都能安全替换时，也可以确认换成文字注记。Lab worker 检查自己的文件系统。终端脚本可以选 `--missing-images=ignore|warn|error`；Python 调用端可以把同样的 `missing_images=` 传给 `Terrarium.resume`、`adopt_session` 或 `Studio.resume`。Python 默认是 `warn`：历史不变，下一次模型请求若需要那张图仍可能失败。`ignore` 略过检查；`error` 在接入会话前抛出 `MissingResumeImagesError`，例外带有 `report`，含数量与每一个参照。`inspect_resume_images(path)` 不启动代理也能返回这份报告。两者都在 `kohakuterrarium.session.resume.images`。
 - **恢复之后有图片不见了。** 在一只闲置、有持久化会话的生物上运行 `/repair-images`，再用 `/repair-images --apply <confirmation>`（或网页上的确认）确认预览。它只替换可识别、已完成的较早轮次里缺少的原图或会话产物。上下文或文件有变动时需要重新预览。修复会保存当前分支的上下文；记录的事件与其他分支保持完整。被中断、未完成或无法识别的轮次里的图片，请放回或重新附上，不要自动替换。
 - **压缩跑不完 / OOM。** 摘要由生物自己的重模型撰写。在设置 → **模型**选一个便宜的**压缩用的模型**。
-- **恢复时报 `tool not registered`。** 生物设置变了 (某个工具被删除)，但对话还引用着它。手动编辑 `config.yaml` 把工具加回去，或开新的会话。
+- **改了生物的配置，恢复的会话却看不到。** 会话沿用开始时的配置。要用改过的配置，请开新的会话。
 - **`kt resume` 找不到我刚刚还看到的会话。** KT 在 `~/.kohakuterrarium/sessions/` 里用标题或文件名找会话。文件搬走的话，传完整路径。
 - **复制会话后产生的图片不见了。** 旁边的 `<session>.artifacts/` 目录也要一起复制，不只 `.kohakutr` 文件。
 - **`.kohakutr` 文件很大。** 事件日志只会附加；长会话会长大。封存旧的，或把工作拆成多个会话。压缩会缩小活跃的对话，但完整事件历史会留着供搜索。

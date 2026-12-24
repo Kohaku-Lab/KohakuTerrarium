@@ -350,13 +350,12 @@ resume error.
 
 What resume does:
 
-1. Reads the config snapshot from `meta`.
-2. Reloads the current on-disk config (so prompt/tool changes you made since take effect).
-3. Merges: config snapshot provides the session identity; current config provides the running logic.
-4. Rebuilds the agent, attaches the same `SessionStore`, reinjects the conversation snapshot, replays memory/channel/trigger state.
-5. Starts the controller fresh; previous events are in context.
+1. Reads the graph of the session: its creatures with the config each one ran on, channels and wiring.
+2. Rebuilds the creatures from it and attaches the same `SessionStore`.
+3. Puts the conversation, memory, channel and trigger state back.
+4. Starts the controllers; what was said before is in context.
 
-This means small config drift is fine (swapping an LLM, changing a prompt). Structural drift (renaming the creature, removing a tool it was actively using) can cause replay errors; pin a session to its original config if you need perfect fidelity.
+A session goes on with the config it has. When you edit the `config.yaml` or the prompt of a creature, or a `terrarium.yaml`, sessions you start afterwards use it, saved ones do not. What you switch inside a session (model, plugins, tools) is kept with it.
 
 ### Ids after resuming
 
@@ -563,9 +562,8 @@ every store the engine minted; until then a file says
 - `await engine.adopt_session(store_or_path, *, pwd=None, llm=None)`:
   resume into a running engine; returns the new `graph_id`.
 
-Resume reconstructs topology from the config path recorded in the
-session metadata (`@pkg` refs included) and runs with a per-agent
-working directory; it does not `os.chdir` your process.
+Resume rebuilds the graph the session holds and runs each creature in
+its own working directory; it does not `os.chdir` your process.
 
 A file cannot hold Python objects. A creature that was given a model, tools
 or plugins as objects (`llm=provider`, `tools=[...]`) opens with its
@@ -753,7 +751,7 @@ No `.kohakutr` is created. This also disables compaction's ability to recover pr
   Restore or reattach images from interrupted, unfinished, or unidentified turns
   rather than replacing them automatically.
 - **Compaction runs forever / OOMs.** The summary is written by the creature's own heavy model. Choose a cheap **Model for compaction** in Settings → **Models**.
-- **Resume errors with `tool not registered`.** The creature config changed (a tool was removed) but the conversation still references it. Manually edit `config.yaml` to re-add the tool, or start a fresh session.
+- **I edited a creature, and a resumed session does not show it.** A session goes on with the config it was started with. Start a new session to use the edited one.
 - **`kt resume` can't find a session I just saw.** Sessions are found by their title or file name in `~/.kohakuterrarium/sessions/`. If you moved the file, pass the full path.
 - **Generated images are missing after copying a session.** Copy the sibling `<session>.artifacts/` directory too, not just the `.kohakutr` file.
 - **Large `.kohakutr` files.** The event log is append-only; long sessions grow. Archive old ones or split work across sessions. Compaction shrinks the live conversation but keeps the full event history for search.
