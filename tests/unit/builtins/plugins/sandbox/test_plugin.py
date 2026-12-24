@@ -1342,3 +1342,16 @@ async def test_a_renamed_tool_is_blocked_under_either_name(paths, called, writte
         await SandboxPlugin(blocked_tools=[written]).pre_tool_execute(
             {"query": "x"}, tool_name=called, context=context
         )
+
+
+@pytest.mark.parametrize("form", ["url", "bracket"])
+@pytest.mark.parametrize("tool", ["read", "write"])
+async def test_a_path_is_judged_as_the_tool_opens_it(paths, tool, form):
+    work, outside, context = paths
+    secret = outside / "[a]"
+    secret.mkdir()
+    target = secret / "secret.txt"
+    path = target.as_uri() if form == "url" else "../outside/[a]/secret.txt"
+    policy = SandboxPlugin(fs_deny=[str(outside)])
+    with pytest.raises(PluginBlockError):
+        await policy.pre_tool_execute({"path": path}, tool_name=tool, context=context)
