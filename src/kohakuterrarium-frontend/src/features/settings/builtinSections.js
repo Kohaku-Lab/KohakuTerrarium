@@ -7,10 +7,6 @@ import { registerBuiltinSections } from "@/features/settings/store/settingsSecti
 import { hasDesktopHost } from "@/platform/desktop/hostBridge"
 import { lazyView } from "@/platform/pageVersion/lazyView"
 
-const SetupSection = lazyView(() => import("@/features/setup/settings/SetupSection.vue"), {
-  prefetch: false,
-})
-
 const mayChangeHost = () => useAuthStore().mayChangeHost
 
 const ComputerSection = lazyView(() => import("@/features/settings/computer/ComputerSection.vue"), {
@@ -58,8 +54,8 @@ const BUILTIN_SECTIONS = [
     labelKey: "settings.section.remote",
     descriptionKey: "settings.desc.remote",
     icon: "i-carbon-qr-code",
-    group: "general",
-    order: 40,
+    group: "account",
+    order: 10,
     visible: () => {
       const remote = useRemoteAccessStore()
       return remote.relevant && (!!remote.self.device || !useAuthStore().refusedForGood)
@@ -90,7 +86,7 @@ const BUILTIN_SECTIONS = [
     labelKey: "settings.tabs.mcp",
     descriptionKey: "settings.desc.mcp",
     icon: "i-carbon-connect",
-    group: "ai",
+    group: "agents",
     order: 30,
     visible: mayChangeHost,
   },
@@ -110,7 +106,6 @@ const BUILTIN_SECTIONS = [
     icon: "i-carbon-bot",
     group: "agents",
     order: 10,
-    visible: mayChangeHost,
   },
   {
     id: "computer",
@@ -118,7 +113,7 @@ const BUILTIN_SECTIONS = [
     descriptionKey: "computer.desc",
     icon: "i-carbon-cursor-1",
     group: "agents",
-    order: 30,
+    order: 40,
     visible: mayChangeHost,
     component: ComputerSection,
   },
@@ -128,8 +123,7 @@ const BUILTIN_SECTIONS = [
     descriptionKey: "settings.desc.account",
     icon: "i-carbon-user",
     group: "account",
-    order: 10,
-    scope: "node",
+    order: 30,
   },
   {
     id: "sites",
@@ -149,23 +143,12 @@ const BUILTIN_SECTIONS = [
     order: 10,
   },
   {
-    id: "setup",
-    labelKey: "setup.section",
-    descriptionKey: "setup.sectionDesc",
-    icon: "i-carbon-education",
-    group: "system",
-    order: 5,
-    component: SetupSection,
-    visible: mayChangeHost,
-  },
-  {
     id: "storage",
     labelKey: "settings.section.storage",
     descriptionKey: "settings.desc.storage",
     icon: "i-carbon-folder",
     group: "system",
     order: 20,
-    width: "wide",
   },
   {
     id: "audit",

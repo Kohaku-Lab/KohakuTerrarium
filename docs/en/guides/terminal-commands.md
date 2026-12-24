@@ -65,8 +65,8 @@ install with pip (below).
 ```sh
 kt self-update             # the newest release of your channel, installed beside the current one
 kt self-update --rollback  # back to the previous one
-kt self-uninstall          # remove the commands and the runtime; settings and sessions stay
-kt self-uninstall --purge  # remove everything in ~/.kohakuterrarium
+kt self-uninstall          # remove KT; sessions, settings and keys stay
+kt self-uninstall --purge  # remove those too
 ```
 
 `kt-ui` says so when a newer release is out. Updates install side by side and switch over
@@ -81,6 +81,35 @@ pipx install "kohakuterrarium[ktui]"     # or: uv tool install "kohakuterrarium[
 The `ktui` extra brings kohakutui, which `kt-ui` needs; without it `kt-cli` and `kt-tui` run
 the previous front ends. `kt self-update` is for installs the launcher manages: update a pip
 install with pip.
+
+### Remove KT, and come back
+
+`kt self-uninstall` works for every way of installing KT. It lists what goes and what stays, asks once, and
+ends with the one command that removes the program itself when pip, uv, pipx, a package manager or the
+desktop app put it there.
+
+| | `kt self-uninstall` | with `--purge` |
+|---|---|---|
+| The background server, and the start of server and workers at login | goes | goes |
+| The commands KT made, their place on `PATH`, the runtime of the one-line install | goes | goes |
+| What KT downloaded: Chromium, `cloudflared`, what `computer` uses | goes; KT fetches it again when it is needed | goes |
+| Sessions, settings, keys, packages, the logins of the kept browser | stay in `~/.kohakuterrarium` | go |
+| Desktops of creatures | stay | go |
+| Keys and logins in the keychain of the system | stay | go |
+
+Install KT again, in the same way or another, and it goes on with what stayed. Switch the start at login on again
+if you had it.
+
+Run it before `pip uninstall`, `uv tool uninstall`, `apt remove` and the like: those remove the program alone. When
+the program is gone already, install it again and run `kt self-uninstall`, or delete
+`~/.kohakuterrarium/browser/program`, `~/.kohakuterrarium/computer` and
+`~/.kohakuterrarium/remote-access/programs` yourself.
+
+- `apt remove` and `dnf remove` also end the server and the workers in the background. Updates do not.
+- A KT that is open in a terminal goes on until you close it; the command names its process.
+- pip leaves the libraries it installed for KT. In a virtual environment of its own, delete that folder.
+- With another KT on the same computer, what both use stays.
+- A service that `sudo kt service install` made is only named, with the command for an administrator.
 
 ## `kt-ui`
 
@@ -119,6 +148,31 @@ it, and a server started that way stops by itself two minutes after its last ses
 ended. A server older than your install (updated since it started) is restarted when it has
 no sessions. Attached to a server on this machine, the Debug page's Logs view shows its log
 too.
+
+### A server somewhere else
+
+```sh
+kt-ui attach --url https://kt.example.org
+```
+
+opens a session of a KT on another computer. If that KT asks for a host token or an account,
+ktui asks you for it, and keeps the sign-in on this computer, with your API keys. To forget it:
+`/logout` in ktui, or `kt attach --forget --url https://kt.example.org`. When the server does not
+take it any more, ktui forgets it, says so and asks again.
+
+The creature works on the computer of the server, so `@` completes the files there and a `!`
+command runs there, in the folder of the creature; its line names that computer. An account that
+may not run commands is told so. `/attach`, a pasted path and `alt+v` take files of the computer
+you sit at; ktui sends them over with the message.
+
+The page and other terminals may have the same session open. Each shows at once what the others
+send, answer, stop and choose; the text you are still typing is yours alone.
+
+When the line breaks, go on typing. A row above the input says that the connection is lost,
+and how many of your messages the server does not have yet. Messages, answers to approvals,
+clicks in widgets and channel posts wait and go out once, in their order, when the line is back; `ctrl+x` takes the
+last waiting message back into the input. On leaving, ktui prints what never reached the server,
+so that you can copy it.
 
 ### First run
 

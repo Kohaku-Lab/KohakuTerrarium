@@ -289,6 +289,6 @@ resume、恢复）时，才伸手去拿 Drive。一次性任务是一个回合�
 - [频道](../modules/channel.md)：另一个广播投递的运行时资源。
 - [Programmatic Drive](../../guides/programmatic-drive.md)：从 Python 直接
   驱动 Drive 运行时。
-- [Goal](../../guides/goal.md)：`/goal` 作为 Drive 之上的选用组合。
+- [驱力与 /goal](../../guides/goal.md)：`/goal` 作为 Drive 之上的选用组合。
 - [配置参考](../../reference/configuration.md)：`drive-settings.yaml`
   schema 与 `drive_registrations:` manifest 槽位。

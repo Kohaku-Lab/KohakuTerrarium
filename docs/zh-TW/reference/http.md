@@ -194,6 +194,9 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 | `GET {creature}/jobs` | 執行中的作業。 |
 | `POST {creature}/tasks/{job_id}/stop` | 停止一個作業。 |
 | `POST {creature}/promote/{job_id}` | 讓執行中的呼叫改到背景繼續。 |
+| `POST {creature}/shell-lines` | 在生物的資料夾、它所在的機器上執行使用者的一行 shell 指令：`{id, line}`，`id` 由你自己取，同一個 `id` 再來一次不會重跑。傳回 `machine` 與 `folder`。受限的帳號不能用，下面兩個也是。 |
+| `GET {creature}/shell-lines/{id}?after=` | 從第 `after` 個字元起的輸出：`{start, text, cursor, running}`，結束時還有 `code`、`stopped` 或 `error`。會等幾秒，看有沒有新的內容。十分鐘沒有人來問的指令會被結束。 |
+| `DELETE {creature}/shell-lines/{id}` | 結束它和它啟動的一切。 |
 
 ### 執行中生物的設定
 
@@ -230,7 +233,7 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 
 ## 開放了什麼
 
-**設定 → 檢查** 的清單；啟用帳戶時需要管理員角色或管理員權杖。不會因為清單裡的任何一項而拒絕什麼。
+**設定 → 安全檢查** 的清單；啟用帳戶時需要管理員角色或管理員權杖。不會因為清單裡的任何一項而拒絕什麼。
 
 | 路由 | |
 |---|---|
@@ -430,7 +433,7 @@ Side effect：未建索引的事件會索引起來 (冪等)；代理執行中會
 
 #### `GET` / `PUT /api/sessions/{session_id}/creatures/{creature_id}/memory`
 
-生物記憶裡的筆記，新的在前：`{"notes": [{"name", "text", "where", "by", "at", "change_id", "secret", "after_web"}]}`。`by` 是 `creature`、`user`，或舊工作階段留下的 `earlier`；團隊與保留的筆記還可能是 `creature:<name>`，保留的檔案被手動編輯過則是 `outside`；`secret` 是 `masked`（金鑰已被遮住）或 `maybe`（文字裡可能有密碼），`after_web` 表示寫下它之前讀過網路內容。`where` 是 `session`、`team` 或 `kept`。筆記之外，`kept` 說明誰共用保留的筆記、放在哪個資料夾：`{"kind": "project" | "creature" | "folder", "name", "path"}`，不能保留時為 `null`；`team` 為 true 表示 graph 裡有其他生物會看到團隊筆記。
+生物記憶裡的筆記，新的在前：`{"notes": [{"name", "text", "where", "by", "at", "change_id", "secret", "after_web"}]}`。`by` 是 `creature`、`user`，或舊工作階段留下的 `earlier`；團隊與保留的筆記還可能是 `creature:<name>`，保留的檔案被手動編輯過則是 `outside`；`secret` 是 `masked`（金鑰已被遮住）或 `maybe`（文字裡可能有密碼），`after_web` 表示寫下它之前讀過網路內容。`where` 是 `session`、`team` 或 `kept`。筆記之外，`kept` 說明誰共用保留的筆記、放在哪個資料夾：`{"kind": "project" | "creature" | "folder", "name", "path", "unread", "former"}`，不能保留時為 `null`。`unread` 是讀不了的檔名，`former`（`[{"name", "folder", "notes"}]`）是旁邊資料夾已經不在的專案（只在這個專案沒有保留的筆記時），`POST .../memory/take-over` 帶 `{"folder"}` 就接過它的筆記；`team` 為 true 表示 graph 裡有其他生物會看到團隊筆記。
 
 `PUT` 接受 `{"name", "text", "base", "where"}` 並回傳筆記；工作階段的筆記以 `"where": "team"` 或 `"kept"` 儲存就會移過去；`text: null` 刪除該筆記。帶上 `base`（你編輯的那一版的 `change_id`，新筆記用 `""`）時，若筆記在那之後改過就不動它，並放在 `conflict` 回傳；不帶則一律儲存。不能用的名字回 400。`GET` / `PATCH .../scratchpad` 仍以 `{key: value}` 的形式可用。
 
@@ -476,7 +479,7 @@ job 不存在時回傳 404。
 | `GET {base}/{pearl_id}/versions/{version_id}/content` | 內容檔案。內容不會改變，可以快取。 |
 | `POST {base}/{pearl_id}/versions/{version_id}/errors` | `{"errors": [{"message", "line"}]}`，使用者打開的頁面發生的腳本錯誤（`version_id` 可以是 `latest`；行號未知時 `line` 為 0）。生物在下一次請求時讀到。返回 `{"told"}`，較早的版本為 `false`。 |
 | `GET /api/sessions/{session_id}/pearls` | 一次取得工作階段中所有生物的清單：`{"creatures": {"<creature_id>": <同 GET {base}>}}`。幾秒內讀不到的生物不會列出。 |
-| `GET /api/pearls` | 所有已儲存工作階段裡每顆珍珠的最新版本，最近修改的在前：`{"pearls", "sessions", "projects", "total", "cut", "unread"}`。好幾個工作階段裡沒有改過的副本是同一行，`in_sessions` 列出全部；`in_text` 是 `search` 中只有珍珠內文才有的詞，這時 `excerpt` 從找到的地方開始；`title_only` 只搜尋標題。頁面只算讀者看得到的文字。每份內文搜尋前 200,000 字；`cut` 是更長而沒有找到的珍珠數。`projects` 是有珍珠的專案。查詢參數：`search`、`kind`、`project`（id 或 `none`）、`limit`（預設 60，最多 1000）、`offset`，以及先尋找新工作階段檔案的 `refresh`。`unread` 是這次來不及讀取的工作階段數；再請求一次就會接著讀。 |
+| `GET /api/pearls` | 所有已儲存工作階段裡每顆珍珠的最新版本，最近修改的在前：`{"pearls", "sessions", "projects", "total", "cut", "unread"}`。好幾個工作階段裡沒有改過的副本是同一行，`in_sessions` 列出全部；`in_text` 是 `search` 中只有珍珠內文才有的詞，這時 `excerpt` 從找到的地方開始；標題有這些詞的在前，完整的詞排在詞的一部分之前；`title_only` 只搜尋標題。頁面只算讀者看得到的文字。每份內文搜尋前 200,000 字；`cut` 是更長而沒有找到的珍珠數。`projects` 是有珍珠的專案。查詢參數：`search`、`kind`、`project`（id 或 `none`）、`limit`（預設 60，最多 1000）、`offset`，以及先尋找新工作階段檔案的 `refresh`。`unread` 是這次來不及讀取的工作階段數；再請求一次就會接著讀。 |
 | `GET /api/pearls/{session_name}/{creature_name}/{pearl_id}` | 一顆珍珠，用 `GET /api/pearls` 中該列的 `session` 和 `creature` 指定，不論工作階段是否在執行，也不會啟動任何東西。`{"creature", "pearl", "state", "running", "machine", "away", "session"}`：`pearl` 帶有版本，格式同下方的 `GET {base}`；`state` 是網頁保存的狀態；`running` 是可用於執行中路由的 `{session, creature}`，沒在執行時為 `null`；`away` 表示擁有工作階段的 `machine` 不在線；`session` 是它的列。 |
 | `GET /api/pearls/{session_name}/{creature_name}/{pearl_id}/versions/{version_id}`、`…/content` | 一個版本與它的內容檔，同下方的 `GET {base}/{pearl_id}/versions/{version_id}`。 |
 | `POST /api/pearls/{session_name}/{creature_name}/{pearl_id}/versions` | 加上使用者的版本：`{"based_on", "content", "title"}`。執行中的生物會自己加入；否則寫進已儲存的工作階段（在擁有它的機器上），生物會在下一則訊息時知道。回傳該生物的清單。已有更新的版本時為 `409`，機器不在線時為 `503`，另一個程式正開著工作階段時為 `423`。 |
@@ -758,17 +761,17 @@ Response：`{"current": {...}, "parent": str|null, "roots": [...], "directories"
 - Query 參數：`path` (必填)、`session` 與 `creature` (選填，須一起提供)。
 - Response：`{"path", "content", "size", "modified", "language"}`。
 
-提供 `session` 與 `creature` 時，讀取範圍限於該生物：`path` 可以相對於其工作目錄，
-也可以是該工作階段的 artifact URL；範圍外的路徑（經由 `..`、連結、網路共用或 URL）以 `outside` 拒絕，
-超過 2 MB 的文字以 `too_large` 拒絕。生物只在發出請求的使用者自己的 engine 中尋找，
+提供 `session` 與 `creature` 時，讀的是該生物所指的檔案：`path` 可以相對於其工作目錄，
+也可以是該工作階段的 artifact URL；也可以在工作目錄之外，只要呼叫者能讀那裡的檔案。
+工作目錄以外的網路共用以 `outside` 拒絕，URL 以 `invalid` 拒絕，超過 2 MB 的文字以 `too_large` 拒絕。生物只在發出請求的使用者自己的 engine 中尋找，
 檔案在執行該生物的機器上讀取。
 
 ### `GET /api/files/raw`
 
-傳回檔案的原始位元組與 media type。Query 參數、範圍與錯誤同 `GET /api/files/read`，限定範圍時上限為 32 MB，
+傳回檔案的原始位元組與 media type。Query 參數與錯誤同 `GET /api/files/read`，生物的檔案上限為 32 MB，
 帶 `download=true` 時沒有上限。
 回應帶有 `X-Content-Type-Options: nosniff`；HTML、SVG、XML 另帶沙箱化的 `Content-Security-Policy`，
-限定範圍時 HTML 以 `text/plain` 傳回。
+生物的 HTML 以 `text/plain` 傳回。
 
 - `conversation` 與 `speaker` 指出顯示該檔案的 session 和生物，檔案便在該 session 所在的機器上
   讀取；那台機器沒有連線時傳回 `503`，code 為 `away`。
@@ -1142,7 +1145,9 @@ Response：`{"status": "removed", "name"}`。
   `input_cancel` 會收回它。
 - `{"type": "ui_reply", "event_id", "action_id", "values"?}`：回答問題或核准。回答是 `ui_reply_ack`，`status` 為 `accepted`、`superseded`（已在別處回答）或 `unknown`（已經沒有人在等這個回答）。
 - `client_hello`（`{renderers: {...}}`）、`widget_msg`、`widget_state` 與 `inline_ui_state`：用戶端能畫哪些
-  [小工具](../guides/chat-widgets.md)，以及裡面發生的事。
+  [小工具](../guides/chat-widgets.md)，以及裡面發生的事。帶著你自己取的 `confirm` 時，`widget_msg` 不管來幾次都只算一次，
+  而且每一則都會得到帶著同一個 `confirm` 與 `status` 的 `widget_ack`。
+- `{"type": "ping"}`：回答是 `{"type": "pong"}`。手機斷線一陣子之後，留著的連線可能已經傳不了任何東西，這樣就能發現。
 
 連線會在你已經接上生物之後才打開：這時再讀取歷史，兩者之間就不會漏掉任何東西。如果某台機器三秒沒有回應，連線會先打開，之後才送來
 `{"type": "attached"}`：收到時再讀一次歷史。

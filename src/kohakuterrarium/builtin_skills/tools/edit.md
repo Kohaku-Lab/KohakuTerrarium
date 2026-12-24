@@ -25,6 +25,7 @@ Applies either a unified diff or a single exact search/replace to one file.
 - Diff mode is the only editing path available under text tool-call formats,
   where arguments cannot carry arrays.
 - Requires a prior `read`; re-read after any external modification.
+- Encoding and line endings of the file stay; write `\n` in `old`, `new` and `diff`.
 
 ## Limits
 

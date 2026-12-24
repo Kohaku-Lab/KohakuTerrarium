@@ -33,6 +33,12 @@ async def follow_news(session: "RemoteSession") -> None:
                         await ws.send(json.dumps({"watch": [f"session:{watched}"]}))
                     if json.loads(await ws.recv()).get("type") == "changed":
                         await session.spawn(session.follow_members())
-        except (OSError, ConnectionClosed, InvalidHandshake, ValueError) as exc:
+        except (
+            OSError,
+            asyncio.TimeoutError,
+            ConnectionClosed,
+            InvalidHandshake,
+            ValueError,
+        ) as exc:
             logger.debug("no news from the server", error=str(exc))
         await asyncio.sleep(AGAIN_SECONDS)

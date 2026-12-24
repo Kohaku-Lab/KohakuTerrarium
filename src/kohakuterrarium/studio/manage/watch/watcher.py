@@ -267,6 +267,8 @@ class Watcher:
             heard.due = None
             try:
                 view = await self._view_of(path)
+                if view is None and heard.far and heard.runs:
+                    view = await self._view_if_back(path)
             except ConflictError:
                 heard.due = self._now() + ASK_AGAIN_S
                 continue
@@ -286,6 +288,16 @@ class Watcher:
             self._service, only=[path], exchanges=1, limit=quote, sure=True
         )
         return found[0] if found else None
+
+    async def _view_if_back(self, path: str) -> SessionView | None:
+        """What :meth:`_view_of` tells once no machine is to bring the session back.
+
+        Raises ``ConflictError`` as long as one is, or nobody can tell.
+        """
+        if link.reaches_others(self._engine):
+            if await link.is_coming(self._engine, path):
+                raise ConflictError("the session is on its way back")
+        return await self._view_of(path)
 
     async def _ungate_elsewhere(self, path: str) -> None:
         """Have nothing wait for an approval in a session of its own on a worker."""

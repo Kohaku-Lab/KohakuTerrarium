@@ -1,10 +1,10 @@
 """Atomic or policy-driven multi-edit tool for ordered search/replace edits."""
 
-from pathlib import Path
+import asyncio
 from typing import Any
 
 from kohakuterrarium.builtins.tools.files.edit import (
-    build_result_diff,
+    brief_diff,
     check_edit_guards,
     write_edited,
 )
@@ -17,10 +17,10 @@ from kohakuterrarium.modules.tool.base import (
     ToolResult,
     resolve_tool_path,
 )
-from kohakuterrarium.utils.deferred import deferred_module
+from kohakuterrarium.utils.file.closest import lines_with, not_there
+from kohakuterrarium.utils.file.listing import shown_path
+from kohakuterrarium.utils.file.text_form import plain_lines, read_form
 from kohakuterrarium.utils.logging import get_logger
-
-aiofiles = deferred_module("aiofiles")
 
 logger = get_logger(__name__)
 
@@ -65,66 +65,48 @@ def _validate_edits(edits: Any) -> list[dict[str, Any]]:
             raise ValueError(f"edit[{i}].old must not be empty")
         if not isinstance(replace_all, bool):
             raise ValueError(f"edit[{i}].replace_all must be a boolean")
-        normalized.append({"old": old, "new": new, "replace_all": replace_all})
+        normalized.append(
+            {
+                "old": plain_lines(old),
+                "new": plain_lines(new),
+                "replace_all": replace_all,
+            }
+        )
     return normalized
 
 
 def _apply_single_edit(
-    content: str, edit: dict[str, Any], index: int
-) -> tuple[str, str, int]:
+    content: str, original: str, edit: dict[str, Any], index: int
+) -> tuple[str, str]:
+    """The text after one edit, and what is worth saying about it."""
     old = edit["old"]
     new = edit["new"]
     replace_all = edit["replace_all"]
 
     count = content.count(old)
     if count == 0:
-        raise MultiEditFailure(index, "old not found in file after prior edits")
+        if old in original:
+            reason = "old was in the file until an edit before this one changed it."
+            raise MultiEditFailure(index, reason)
+        raise MultiEditFailure(index, not_there(content, old))
     if count > 1 and not replace_all:
         raise MultiEditFailure(
             index,
-            f"found {count} occurrences of old; set replace_all=true or provide more context",
+            f"old is there {count} times (lines {lines_with(content, old)}). Add lines "
+            "around it so that it fits one place, or set replace_all=true.",
         )
 
-    if replace_all:
-        updated = content.replace(old, new)
-        replaced = count
-    else:
-        updated = content.replace(old, new, 1)
-        replaced = 1
-
-    if updated == content:
-        return updated, "ok: no change (old equals new)", 0
-    noun = "replacement" if replaced == 1 else "replacements"
-    return updated, f"ok: {replaced} {noun}", replaced
+    updated = content.replace(old, new) if replace_all else content.replace(old, new, 1)
+    if old == new:
+        return updated, "no change (old equals new)"
+    return updated, f"{count} replacements" if count > 1 else ""
 
 
-def _build_output(
-    file_path: Path,
-    mode: str,
-    statuses: list[str],
-    original: str,
-    final_content: str,
-    applied: int,
-    failed: int,
-    skipped: int,
-    file_changed: bool,
-) -> str:
-    header = []
-    if file_changed:
-        header.append(f"Edited {file_path}")
-    else:
-        header.append(f"No changes made to {file_path}")
-    header.append(f"mode: {mode}")
-    header.append(f"applied: {applied}")
-    header.append(f"failed: {failed}")
-    header.append(f"skipped: {skipped}")
-    header.append("")
-    header.extend(statuses)
-
-    diff_text = build_result_diff(file_path, original, final_content)
-    if diff_text:
-        header.extend(["", diff_text])
-    return "\n".join(header)
+def _answer(path: str, notes: list[str], original: str, final: str) -> str:
+    """What the model reads: remarks on single edits, then the changed places."""
+    head = f"Edited {path}" if final != original else f"No changes made to {path}"
+    diff = brief_diff(original, final)
+    return "\n".join([head, *notes, *(["", diff] if diff else [])])
 
 
 @register_builtin("multi_edit")
@@ -181,83 +163,47 @@ class MultiEditTool(BaseTool):
             return ToolResult(error=f"Not a file: {path}")
 
         try:
-            async with aiofiles.open(file_path, "r", encoding="utf-8") as f:
-                original = await f.read()
+            original, form = await asyncio.to_thread(read_form, file_path)
 
             current = original
-            statuses: list[str] = []
-            applied = 0
-            failed = 0
-            skipped = 0
-            encountered_failure = False
-
+            notes: list[str] = []
+            failed: list[str] = []
             for i, edit in enumerate(edits):
-                if mode == "partial" and encountered_failure:
-                    statuses.append(f"edit[{i}]: skipped")
-                    skipped += 1
-                    continue
-
                 try:
-                    current, status, replaced = _apply_single_edit(current, edit, i)
-                    statuses.append(f"edit[{i}]: {status}")
-                    if replaced >= 0:
-                        applied += 1
+                    current, note = await asyncio.to_thread(
+                        _apply_single_edit, current, original, edit, i
+                    )
                 except MultiEditFailure as e:
-                    encountered_failure = True
-                    failed += 1
-                    statuses.append(f"edit[{e.index}]: error: {e.reason}")
-                    if mode == "strict":
-                        for j in range(i + 1, len(edits)):
-                            statuses.append(f"edit[{j}]: skipped")
-                            skipped += 1
-                        output = _build_output(
-                            file_path,
-                            mode,
-                            statuses,
-                            original,
-                            original,
-                            applied,
-                            failed,
-                            skipped,
-                            file_changed=False,
+                    failed.append(f"edit[{i}]: {e.reason}")
+                    if mode != "partial":
+                        # Of a strict call every edit that fails is named at once.
+                        continue
+                    if i + 1 < len(edits):
+                        failed.append(
+                            f"The {len(edits) - i - 1} after it were not tried."
                         )
-                        return ToolResult(
-                            output=output,
-                            error=(
-                                f"multi_edit failed in strict mode at edit[{e.index}] "
-                                "(file unchanged)"
-                            ),
-                        )
-                    if mode == "partial":
-                        for j in range(i + 1, len(edits)):
-                            statuses.append(f"edit[{j}]: skipped")
-                            skipped += 1
-                        break
+                    break
+                if note:
+                    notes.append(f"edit[{i}]: {note}")
+
+            if failed and mode == "strict":
+                return ToolResult(error="\n".join(["Nothing was changed.", *failed]))
 
             file_changed = current != original
             metadata = {}
             if file_changed:
-                change = await write_edited(file_path, original, current, context)
+                change = await write_edited(file_path, original, current, form, context)
                 metadata["change"] = change
 
-            output = _build_output(
-                file_path,
-                mode,
-                statuses,
-                original,
-                current,
-                applied,
-                failed,
-                skipped,
-                file_changed=file_changed,
-            )
+            folder = context.working_dir if context else None
+            output = _answer(shown_path(file_path, folder), notes, original, current)
             if file_changed:
                 output += package_note(file_path)
 
             if failed:
                 return ToolResult(
                     output=output,
-                    error=f"multi_edit completed with {failed} failed edit(s)",
+                    error="Not all edits were made.\n" + "\n".join(failed),
                     metadata=metadata,
                 )
 

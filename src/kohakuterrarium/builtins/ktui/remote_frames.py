@@ -8,10 +8,21 @@ from collections.abc import Awaitable, Callable
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.builtins.ktui.file_note import file_note_line
+from kohakuterrarium.builtins.ktui.remote_outbox import (
+    BLOCK_STATE,
+    CANCEL,
+    CLICK,
+    INPUT,
+    REPLY,
+    STATE,
+    Outbox,
+)
 from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.core.memory.model import CHANGED_EVENT
 from kohakuterrarium.modules.output.event import OutputEvent
 from kohakuterrarium.session.file_note import AWAY, FILE_NOTE
+from kohakuterrarium.studio.node.attach.input_ops import INPUT_TAKEN
+from kohakuterrarium.studio.node.attach.widget_frames import CONFIRMS
 from kohakuterrarium.terrarium.events import EngineEvent, EventKind
 from kohakuterrarium.utils.logging import get_logger
 
@@ -20,6 +31,8 @@ if TYPE_CHECKING:
 
 logger = get_logger(__name__)
 
+# the frames of widgets, by what their answer calls them
+OF_WIDGETS = {"message": CLICK, "state": STATE, "inline_ui_state": BLOCK_STATE}
 # frame fields that are not activity metadata
 FRAME_KEYS = {"type", "activity_type", "name", "detail", "id", "source", "ts"}
 
@@ -42,8 +55,10 @@ class FrameDispatch:
     refresh_creatures: Any
     follow_members: Any
     read_again: Any
+    history: Any
 
     def __init__(self) -> None:
+        self.outbox = Outbox()
         # draws the conversation of a creature that is new here
         self.on_join: Callable[[RemoteCreature], Awaitable[Any]] | None = None
         # what creatures did that are not drawn yet, by name
@@ -93,6 +108,22 @@ class FrameDispatch:
             said = say("your answer did not arrive: {text}", text=typed)
         self.on_state("warning", said)
 
+    def _click_settled(self, frame: dict) -> None:
+        """Says it when a click in a widget came too late or was one too many."""
+        status = frame.get("status")
+        if frame.get("kind") == "message" and status in ("unknown", "rate_limited"):
+            said = say("reply not taken ({status})", status=status)
+            self.on_state("warning", said)
+
+    async def _too_late(self, frame: dict) -> None:
+        """A message was not taken back: says so and draws it, if the creature had it."""
+        creature = self._by_name(str(frame.get("source", "")))
+        events = await self.history(creature, anew=False) if creature else ()
+        if any(event.get("pending_id") == frame.get("event_id") for event in events):
+            said = say("too late: the creature already took it")
+            self.on_state("warning", said)
+            self.read_again()
+
     async def _look_for(self, name: str) -> None:
         """Read who is in the session; frames of one that is not are dropped."""
         try:
@@ -115,8 +146,33 @@ class FrameDispatch:
         finally:
             self._early.pop(name, None)
 
+    def _arrived(self, kind: str, frame: dict) -> None:
+        """Lets go of what this frame shows the server has."""
+        event_id = frame.get("event_id")
+        match kind:
+            case "input_taken":
+                self.outbox.answer(INPUT, frame.get("id"))
+            case "user_input" | "input_queued" | "input_waits" | "error":
+                self.outbox.answer(INPUT, frame.get("pending_id") or event_id)
+            case "ui_reply_ack":
+                self.outbox.answer(REPLY, event_id)
+            case "input_cancel_ack":
+                self.outbox.answer(CANCEL, event_id)
+            case "widget_ack":
+                about = OF_WIDGETS.get(str(frame.get("kind")), "")
+                self.outbox.answer(about, frame.get(CONFIRMS))
+            case "activity":
+                waiting = frame.get("waiting") or ()
+                self.outbox.known({str(one.get("id")) for one in waiting})
+
     async def dispatch(self, frame: dict) -> None:
         kind = str(frame.get("type", ""))
+        self._arrived(kind, frame)
+        if kind == "user_input":
+            known = self.outbox.shown(frame.get("pending_id"))
+            frame.setdefault("content", known)
+        if kind == INPUT_TAKEN:
+            return
         if kind == "channel_message":
             self._channel_message(frame)
             return
@@ -125,6 +181,13 @@ class FrameDispatch:
             return
         if kind == "ui_reply_ack":
             self._answer_settled(frame)
+            return
+        if kind == "widget_ack":
+            self._click_settled(frame)
+            return
+        if kind == "input_cancel_ack":
+            if frame.get("status") == "already_sent":
+                self.spawn(self._too_late(frame))
             return
         refused = str(frame.get("event_id") or "") if kind == "error" else ""
         if refused:
@@ -155,6 +218,8 @@ class FrameDispatch:
             agent._turn_index, agent._branch_id = turn, branch
             if kind != "user_input" and hasattr(out, "view"):
                 out.view.adopt_turn(turn)
+            if kind == "processing_start" and agent.begins(turn, branch):
+                await out.on_rerun(turn)
         if kind in ("processing_start", "processing_end") or (
             frame.get("activity_type") == CHANGED_EVENT
         ):

@@ -33,6 +33,11 @@ class View(Protocol):
     def away(self) -> bool:
         """Whether the connection is gone for now and being made again."""
 
+    @property
+    def slow(self) -> bool:
+        """Whether the usual way of getting live pictures fails here, and a slower one
+        gives them."""
+
     async def view(
         self,
         *,

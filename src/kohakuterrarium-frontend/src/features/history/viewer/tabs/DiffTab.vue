@@ -3,12 +3,12 @@
     <!-- Picker row -->
     <div class="flex flex-wrap items-center gap-2 kt-text-caption">
       <span class="text-warm-400">{{ t("sessionViewer.diff.pickOther") }}:</span>
-      <el-select v-model="otherName" filterable size="small" :placeholder="t('sessionViewer.diff.pickOther')" :loading="listLoading" style="min-width: 220px">
+      <el-select :aria-label="t('sessionViewer.diff.pickOther')" v-model="otherName" filterable size="small" :placeholder="t('sessionViewer.diff.pickOther')" :loading="listLoading" style="min-width: 220px">
         <el-option v-for="s in otherChoices" :key="s.name" :value="s.name" :label="s.name" />
       </el-select>
       <span v-if="agents.length > 1" class="text-warm-400 ml-2">{{ t("sessionViewer.diff.agent") }}:</span>
       <el-select v-if="agents.length > 1" v-model="agent" size="small" clearable style="width: 140px">
-        <el-option v-for="a in agents" :key="a" :value="a" :label="a" />
+        <el-option v-for="a in agents" :key="a" :value="a" :label="detail.labelOf(a)" />
       </el-select>
       <el-button size="small" type="primary" :loading="loading" :disabled="!otherName" @click="run">{{ t("sessionViewer.diff.run") }}</el-button>
     </div>

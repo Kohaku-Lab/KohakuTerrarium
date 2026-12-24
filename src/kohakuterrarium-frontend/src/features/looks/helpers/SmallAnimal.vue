@@ -29,6 +29,7 @@ function draw(now) {
   let cell = 0
   while (left >= ms[cell]) left -= ms[cell++]
   if (root.value) root.value.style.backgroundPositionX = `${(cell / (ms.length - 1)) * 100}%`
+  return now + ms[cell] - left
 }
 watchEffect((onCleanup) => !props.still && visible.value && looksMove.value && onCleanup(onClock(draw)))
 

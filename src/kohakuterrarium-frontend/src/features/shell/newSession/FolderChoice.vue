@@ -6,7 +6,7 @@
 <script setup>
 import { useOnce } from "@/design/dom/useOnce"
 import { DirectoryPicker } from "@/design/dialog/laterDialogs"
-import { FolderSheet } from "@/features/shell/touch/lazyParts"
+import { FolderSheet } from "@/features/shell/newSession/lazySheets"
 import { useDensity } from "@/platform/device/useDensity"
 
 /** Choose a folder of machine `node`: a dialog, on a phone a sheet. `pick` gives the path. */

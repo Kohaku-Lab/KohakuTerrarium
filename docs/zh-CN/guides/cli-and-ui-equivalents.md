@@ -33,14 +33,14 @@ KohakuTerrarium 的 `kt` CLI 和 网页界面是同一个引擎的两种界面�
 | `kt login <openai/anthropic/...>` | 设置 → 供应商 → 内联密钥字段（这些供应商使用 API 密钥，无 OAuth） | ✅ |
 | `kt config mcp list/add/delete` | 设置 → **MCP 服务器** | ✅ |
 | `kt config mcp edit` | 设置 → MCP 服务器 → 行 **编辑** 按钮 → 弹窗 | ✅ |
-| `kt config spawn show/set` | 设置 → **生物运行** → 生成生物的空间 | ✅ |
-| `kt config node show/set` | 设置 → **生物运行** → 生物在哪里运行 | ✅ |
-| `kt config logs show/set` | 设置 → **软件** → 日志文件 | ✅ |
+| `kt config spawn show/set` | 设置 → **行为** → 生物能生成多少生物 | ✅ |
+| `kt config node show/set` | 设置 → **行为** → **高级** → 生物在哪里运行 | ✅ |
+| `kt config logs show/set` | 设置 → **文件** → 日志文件 | ✅ |
 | `kt config moved` | **资源库** → **已安装**会标出文件夹不在了的链接包 | 只有命令行 |
-| `kt config show / path` | 设置 → **存储** → 文件表 | ✅ |
-| `kt config edit <name>` | 设置 → 存储 → 行 **编辑** | ✅ |
-| `kt setup` | 设置 → **设置与导览** | ✅ |
-| `kt config drive` | 设置 → 生物运行 → **驱力种类** | ✅ |
+| `kt config show / path` | 设置 → **文件** → 文件表 | ✅ |
+| `kt config edit <name>` | 设置 → 文件 → 行 **编辑** | ✅ |
+| `kt setup` | 设置 → **认识 KT** | ✅ |
+| `kt config drive` | 设置 → 行为 → **高级** → **驱力** | ✅ |
 
 ## 会话（Sessions）
 
@@ -77,23 +77,23 @@ KohakuTerrarium 的 `kt` CLI 和 网页界面是同一个引擎的两种界面�
 
 | `kt` 命令 | UI 入口 | 状态 |
 |---|---|---|
-| `kt self-update` | 设置 → **软件** | ✅ |
-| `kt self-update --channel/--feed-url/--pin` | 设置 → 软件 → 发布来源 | ✅ |
-| `kt self-update --check-only / --dry-run` | 设置 → 软件 → **检查更新** | ⚠️（无 dry-run UI；罕见到保持 CLI-only） |
-| `kt self-uninstall` | 没有：用于一行命令的安装 | 🔧 |
+| `kt self-update` | 设置 → **版本与更新** | ✅ |
+| `kt self-update --channel/--feed-url/--pin` | 设置 → 版本与更新 → 发布来源 | ✅ |
+| `kt self-update --check-only / --dry-run` | 设置 → 版本与更新 → **检查更新** | ⚠️（无 dry-run UI；罕见到保持 CLI-only） |
+| `kt self-uninstall` | 没有：它会结束显示页面的服务器 | 🔧 |
 
 ## 关于 / 诊断
 
 | `kt` 命令 | UI 入口 | 状态 |
 |---|---|---|
-| `kt --version --verbose` | 设置 → **软件** → 详细信息 | ✅ |
-| `kt serve logs --follow --lines` | 设置 → 软件 → **查看服务器日志** | ✅ |
-| `kt serve status` | 设置 → 软件 → 详细信息 | ✅ |
+| `kt --version --verbose` | 设置 → **版本与更新** → 详细信息 | ✅ |
+| `kt serve logs --follow --lines` | 设置 → 版本与更新 → **查看日志** | ✅ |
+| `kt serve status` | 设置 → 版本与更新 → 详细信息 | ✅ |
 | `kt serve start/stop/restart` | 应用 **本身就是** 守护进程；隐式运行 | ✅ |
-| `kt doctor` | 设置 → **检查** 列出对外开放和不问就运行的事；模型与文件夹的检查只在 CLI | ⚠️ |
+| `kt doctor` | 设置 → **安全检查** 列出对外开放和不问就运行的事；模型与文件夹的检查只在 CLI | ⚠️ |
 | `kt serve at-login` | 设置 → **启动** | ✅ |
-| `kt serve tunnel` | 设置 → **在外面使用** | ✅ |
-| `kt mcp-serve` | 设置 → 在外面使用 → **agent** | ✅ |
+| `kt serve tunnel` | 设置 → **手机与远程** | ✅ |
+| `kt mcp-serve` | 设置 → 手机与远程 → **agent** | ✅ |
 | `kt shims` | 设置 → 桌面应用 → **终端命令** | ✅ |
 
 ## Lab / 多节点

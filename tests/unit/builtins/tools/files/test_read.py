@@ -12,7 +12,11 @@ from kohakuterrarium.builtins.tools.files.read import (
     ReadTool,
     encode_page,
 )
-from kohakuterrarium.modules.tool.base import ToolConfig, ToolContext
+from kohakuterrarium.modules.tool.base import (
+    DEFAULT_MAX_OUTPUT,
+    ToolConfig,
+    ToolContext,
+)
 from kohakuterrarium.utils.file.guard import PathBoundaryGuard
 
 
@@ -136,12 +140,12 @@ class TestReadDefaultLineGuard:
 
         assert result.success is True
         lines = result.output.splitlines()
-        assert len(lines) == MAX_DEFAULT_LINES + 2  # body + 2-line notice
-        assert (
-            f"showing lines 1-{MAX_DEFAULT_LINES} of {MAX_DEFAULT_LINES + 500}"
-            in result.output
-        )
-        assert "Use offset/limit to read more." in result.output
+        assert lines[MAX_DEFAULT_LINES - 1].endswith(f"line {MAX_DEFAULT_LINES - 1}")
+        assert lines[MAX_DEFAULT_LINES:] == [
+            "",
+            f"(Showing lines 1-{MAX_DEFAULT_LINES} of {MAX_DEFAULT_LINES + 500}; "
+            f"offset={MAX_DEFAULT_LINES + 1} goes on.)",
+        ]
 
     async def test_small_file_full_read_has_no_notice(self, tmp_path):
         path = tmp_path / "small.txt"
@@ -151,7 +155,7 @@ class TestReadDefaultLineGuard:
         result = await ReadTool().execute({"path": str(path)}, context=ctx)
 
         assert result.success is True
-        assert "showing lines" not in result.output
+        assert "Showing lines" not in result.output
         assert len(result.output.splitlines()) == 100
 
     async def test_explicit_limit_keeps_existing_notice_format(self, tmp_path):
@@ -164,8 +168,7 @@ class TestReadDefaultLineGuard:
         )
 
         assert result.success is True
-        assert "showing lines 1-500 of 3000" in result.output
-        assert "Use offset/limit to read more." not in result.output
+        assert "Showing lines 1-500 of 3000; offset=501 goes on." in result.output
 
     async def test_explicit_offset_plus_limit_navigates_beyond_default(self, tmp_path):
         path = tmp_path / "big.txt"
@@ -178,14 +181,11 @@ class TestReadDefaultLineGuard:
 
         assert result.success is True
         assert (
-            f"showing lines {MAX_DEFAULT_LINES + 1}-{MAX_DEFAULT_LINES + 100} of 3000"
+            f"Showing lines {MAX_DEFAULT_LINES}-{MAX_DEFAULT_LINES + 99} of 3000"
             in result.output
         )
 
     async def test_byte_cap_aligned_with_executor_max_output(self, tmp_path):
-        # A file under the default line guard but over the byte cap must
-        # truncate at 256 * 1024 bytes (aligned with the executor's
-        # max_output default).
         path = tmp_path / "wide.txt"
         path.write_text(
             "\n".join(f"row {i} " + "x" * 400 for i in range(1000)),
@@ -196,5 +196,5 @@ class TestReadDefaultLineGuard:
         result = await ReadTool().execute({"path": str(path)}, context=ctx)
 
         assert result.success is True
-        assert "truncated at 262144 bytes" in result.output
-        assert "Use offset/limit to read specific sections." in result.output
+        assert len(result.output.encode()) <= DEFAULT_MAX_OUTPUT
+        assert "of 1000; offset=" in result.output

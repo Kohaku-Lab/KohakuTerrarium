@@ -22,17 +22,19 @@ from kohakuterrarium.api.app import create_app
 from kohakuterrarium.bootstrap import agent_init, llm as bootstrap_llm
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.core.conversation.continuation import persist_branch_view
-from kohakuterrarium.core.slips.saved import saved_rows
+from kohakuterrarium.core.slips.saved import drop_slips, saved_rows
 from kohakuterrarium.llm.base import NativeToolCall
 from kohakuterrarium.llm.media.reference import DELETED_PICTURE
 from kohakuterrarium.session.artifact_sync import receive
 from kohakuterrarium.session.pearls.record import new_version
 from kohakuterrarium.session.pearls.shelf import pearls_of_file
+from kohakuterrarium.session.pearls.told import NOTED_BY
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.node.sessions.stopping import stop_session
 from kohakuterrarium.studio.persistence import kept_copy
 from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.studio.sessions.deleting import delete_session
+from kohakuterrarium.studio.sessions.pearls.copies import writer_of
 from kohakuterrarium.terrarium import LocalTerrariumService, Terrarium
 from kohakuterrarium.terrarium.creature.host import Creature
 from kohakuterrarium.testing.llm import ScriptedLLM
@@ -201,6 +203,12 @@ def test_the_copies_of_a_fork_are_one_card_until_one_is_changed(client, tmp_path
     assert cards(search="wren") == [("Board", 1), ("Novel", 1)]
     assert listed["pearls"][0]["excerpt"] == "One wren flew"
     assert (cards(search="zebra"), listed["cut"]) == ([], 0)
+    # The title counts before the text, and a word before a part of one.
+    for title, content in (("Wren", "x"), ("Notes", "wrens"), ("Bird", "awren")):
+        asked = {"kind": "doc", "title": title, "content": content}
+        assert client.post(f"{base}/pearls", json=asked).status_code == 200
+    nearest = ["Wren", "Notes", "Board", "Novel", "Bird"]
+    assert [title for title, _ in cards(refresh=True, search="wren")] == nearest
     # What stands behind the bound is not found, and the answer says that it may be there.
     log = {"kind": "code", "title": "Log", "content": "tick " * 50_000 + "magpie"}
     assert client.post(f"{base}/pearls", json=log).status_code == 200
@@ -761,11 +769,12 @@ async def test_what_a_machine_did_meanwhile_arrives_though_its_session_was_not_r
             found = await http.get("/api/pearls", params={"refresh": True})
             return sorted(row["title"] for row in found.json()["pearls"])
 
-        async def delete(title: str) -> None:
+        async def delete(title: str) -> str:
             rows = (await http.get("/api/pearls")).json()["pearls"]
             (row,) = [row for row in rows if row["title"] == title]
             place = f"{session}/far/{row['pearl_id']}"
             assert (await http.delete(f"/api/pearls/{place}")).json()["node_waits"]
+            return row["pearl_id"]
 
         async def resume(node: str) -> httpx.Response:
             asked = {"pwd": str(tmp_path), "on_node": node}
@@ -773,7 +782,7 @@ async def test_what_a_machine_did_meanwhile_arrives_though_its_session_was_not_r
 
         await wait_until_true(titles, ["Kept", "Old"])
         await one.leave()
-        await delete("Old")
+        old = await delete("Old")
         with monkeypatch.context() as broken:
             broken.setattr(Creature, "start", _does_not_start)
             with pytest.raises(RuntimeError, match="does not start"):
@@ -789,6 +798,9 @@ async def test_what_a_machine_did_meanwhile_arrives_though_its_session_was_not_r
         # Moved for good, the creature there knows of the deletion, and so does this copy.
         await one.leave()
         await delete("Kept")
+        # The machine left between the record of the first one and the word to its creature.
+        async with writer_of(here, one.service.mirror, (session,)) as copy:
+            await copy.run(drop_slips, copy, "far", old, NOTED_BY)
         moved = await resume("w2")
         assert moved.status_code == 200, moved.text
         (creature,) = second.list_creatures()
@@ -798,7 +810,7 @@ async def test_what_a_machine_did_meanwhile_arrives_though_its_session_was_not_r
             creature.agent.waiting_slip("canvas", pearl_id)
             for pearl_id in found["deleted"]
         ]
-        # It had not heard of the first deletion yet, so that news moved along with it.
+        # It had not heard of the first deletion yet either.
         told = [slip.text for slip in waiting if slip]
         assert len(told) == 2
         assert all(any(name in text for text in told) for name in ("Old", "Kept"))

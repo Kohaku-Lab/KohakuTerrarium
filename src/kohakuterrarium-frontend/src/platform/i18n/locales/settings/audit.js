@@ -1,7 +1,7 @@
 /** The words of the audit page: a finding's title and meaning, and its button. */
 export default {
   en: {
-    "audit.section": "Check",
+    "audit.section": "Security check",
     "audit.desc":
       "What this KohakuTerrarium leaves open. It only tells you; nothing here is blocked.",
     "audit.noneForOthers": "Nothing is open to other people.",
@@ -46,7 +46,7 @@ export default {
     "audit.level.chosen": "Follows from your settings",
     "audit.reach.page_refused.title": "Refused: requests of the website {page} ({count})",
     "audit.reach.page_refused.meaning":
-      "It is the website that was refused last since KohakuTerrarium started. If it is yours, allow it with a code under Use from outside.",
+      "It is the website that was refused last since KohakuTerrarium started. If it is yours, allow it with a code under Phone and remote.",
     "audit.reach.public_allowed.title":
       "Requests from the internet and of websites are answered without a login",
     "audit.reach.public_allowed.meaning":
@@ -86,7 +86,7 @@ export default {
       "A web page the creature visits could then control KohakuTerrarium. Turn allow_host_api off in the options of the browser plugin.",
   },
   "zh-TW": {
-    "audit.section": "檢查",
+    "audit.section": "安全檢查",
     "audit.desc": "這台 KohakuTerrarium 現在開放的事。它只告訴你，不會擋任何事。",
     "audit.noneForOthers": "沒有開放給別人。",
     "audit.level.others": "別人碰得到",
@@ -129,7 +129,7 @@ export default {
     "audit.level.chosen": "依照你的設定",
     "audit.reach.page_refused.title": "已拒絕：網站 {page} 的請求（{count} 個）",
     "audit.reach.page_refused.meaning":
-      "這是 KohakuTerrarium 啟動後最近一次被拒絕的網站。如果是你自己的，請在「在外面使用」用代碼允許它。",
+      "這是 KohakuTerrarium 啟動後最近一次被拒絕的網站。如果是你自己的，請在「手機與遠端」用代碼允許它。",
     "audit.reach.public_allowed.title": "來自網際網路和其他網站的請求不用登入就會得到回應",
     "audit.reach.public_allowed.meaning":
       "你選了「我自己有擋」。你的通道或代理放進來的人，以及這台電腦的瀏覽器裡開著的網站，都能在這裡執行指令。",
@@ -146,7 +146,7 @@ export default {
       "在 {address}，機器要有通行碼才進得來。之後生物可以在那裡執行，帶著它們的對話和需要的模型登入。別台機器上現在有 {creatures} 隻生物；關掉後它們會在那邊繼續。",
     "audit.lab.unencrypted.title": "沒有加密就連上的機器",
     "audit.lab.unencrypted.meaning":
-      "中間網路上的其他人讀得到傳輸的內容：實驗室的 token、對話和模型登入資訊。在 VPN 裡則沒有影響。",
+      "中間網路上的其他人讀得到傳輸的內容：實驗室的權杖、對話和模型登入資訊。在 VPN 裡則沒有影響。",
     "audit.approvals.off.title": "新的工作階段裡，生物要改東西時不會先問",
     "audit.approvals.off.meaning": "它們會直接改檔案、執行指令，不會先問你。",
     "audit.creatures.free.title": "這些正在跑的生物不問就改東西",
@@ -167,7 +167,7 @@ export default {
       "生物看的網頁可能因此控制 KohakuTerrarium。可以在瀏覽器外掛的選項裡關掉 allow_host_api。",
   },
   "zh-CN": {
-    "audit.section": "检查",
+    "audit.section": "安全检查",
     "audit.desc": "这台 KohakuTerrarium 现在开放的内容。它只告诉你，不会拦截任何事。",
     "audit.noneForOthers": "没有开放给别人。",
     "audit.level.others": "别人能接触到",
@@ -194,9 +194,9 @@ export default {
     "audit.reach.tunnel.title": "隧道开着：从互联网能连到这台电脑",
     "audit.reach.tunnel.meaning":
       "在 {address}，只有配对过的设备进得来（目前 {devices} 台）。它们能做你在这里能做的所有事，也包括终端。",
-    "audit.reach.agents.title": "外面的 agent 能使用这台电脑",
+    "audit.reach.agents.title": "外面的 Agent 能使用这台电脑",
     "audit.reach.agents.meaning":
-      "在 {address}，只有你允许过的 agent 进得来（目前 {agents} 个）。它们能在这台电脑上修改文件、执行命令。",
+      "在 {address}，只有你允许过的 Agent 进得来（目前 {agents} 个）。它们能在这台电脑上修改文件、执行命令。",
     "audit.reach.home.title": "你自己网络里配对过的设备能使用这台电脑",
     "audit.reach.home.meaning":
       "在 {address}，只有配对过的设备进得来（目前 {devices} 台）。它们能做你在这里能做的所有事，也包括终端。",
@@ -210,7 +210,7 @@ export default {
     "audit.level.chosen": "依照你的设置",
     "audit.reach.page_refused.title": "已拒绝：网站 {page} 的请求（{count} 个）",
     "audit.reach.page_refused.meaning":
-      "这是 KohakuTerrarium 启动后最近一次被拒绝的网站。如果是你自己的，请在“在外面使用”用代码允许它。",
+      "这是 KohakuTerrarium 启动后最近一次被拒绝的网站。如果是你自己的，请在“手机与远程”用代码允许它。",
     "audit.reach.public_allowed.title": "来自互联网和其他网站的请求不用登录就会得到回应",
     "audit.reach.public_allowed.meaning":
       "你选了“我自己有保护”。你的隧道或代理放进来的人，以及这台电脑的浏览器里开着的网站，都能在这里执行命令。",
@@ -227,7 +227,7 @@ export default {
       "在 {address}，机器要有通行码才进得来。之后生物可以在那里运行，带着它们的对话和需要的模型登录。别的机器上现在有 {creatures} 只生物；关掉后它们会在那边继续。",
     "audit.lab.unencrypted.title": "没有加密就连上的机器",
     "audit.lab.unencrypted.meaning":
-      "中间网络上的其他人能读到传输的内容：实验室的 token、对话和模型登录信息。在 VPN 里则没有影响。",
+      "中间网络上的其他人能读到传输的内容：实验室的令牌、对话和模型登录信息。在 VPN 里则没有影响。",
     "audit.approvals.off.title": "新的会话里，生物要改动时不会先问",
     "audit.approvals.off.meaning": "它们会直接修改文件、执行命令，不会先问你。",
     "audit.creatures.free.title": "这些正在运行的生物不问就改动",
@@ -248,7 +248,7 @@ export default {
       "生物浏览的网页可能因此控制 KohakuTerrarium。可以在浏览器插件的选项里关掉 allow_host_api。",
   },
   ja: {
-    "audit.section": "チェック",
+    "audit.section": "セキュリティチェック",
     "audit.desc":
       "この KohakuTerrarium が今開放しているものです。お知らせするだけで、何も止めません。",
     "audit.noneForOthers": "ほかの人に開放されているものはありません。",
@@ -296,7 +296,7 @@ export default {
     "audit.level.chosen": "設定どおりの状態です",
     "audit.reach.page_refused.title": "拒否しました: サイト {page} のリクエスト（{count} 件）",
     "audit.reach.page_refused.meaning":
-      "KohakuTerrarium の起動後、最後に拒否されたサイトです。自分のサイトなら「外出先で使う」でコードを使って許可してください。",
+      "KohakuTerrarium の起動後、最後に拒否されたサイトです。自分のサイトなら「スマホとリモート」でコードを使って許可してください。",
     "audit.reach.public_allowed.title":
       "インターネットやほかのサイトからのリクエストにログインなしで応答します",
     "audit.reach.public_allowed.meaning":
@@ -339,7 +339,7 @@ export default {
       "クリーチャーが見る Web ページから KohakuTerrarium を操作されるおそれがあります。ブラウザープラグインのオプションで allow_host_api をオフにできます。",
   },
   ko: {
-    "audit.section": "점검",
+    "audit.section": "보안 점검",
     "audit.desc":
       "이 KohakuTerrarium이 지금 열어 둔 것입니다. 알려 주기만 하며 아무것도 막지 않습니다.",
     "audit.noneForOthers": "다른 사람에게 열린 것이 없습니다.",
@@ -383,7 +383,7 @@ export default {
     "audit.level.chosen": "설정에 따른 상태",
     "audit.reach.page_refused.title": "거부함: {page} 사이트의 요청 ({count}건)",
     "audit.reach.page_refused.meaning":
-      "KohakuTerrarium이 시작된 뒤 마지막으로 거부된 사이트입니다. 내 사이트라면 ‘밖에서 사용’에서 코드로 허용하세요.",
+      "KohakuTerrarium이 시작된 뒤 마지막으로 거부된 사이트입니다. 내 사이트라면 ‘휴대폰과 원격’에서 코드로 허용하세요.",
     "audit.reach.public_allowed.title":
       "인터넷과 다른 웹사이트에서 온 요청에 로그인 없이 응답합니다",
     "audit.reach.public_allowed.meaning":
@@ -425,7 +425,7 @@ export default {
       "크리처가 방문한 웹 페이지가 KohakuTerrarium을 조작할 수 있습니다. 브라우저 플러그인 옵션에서 allow_host_api를 끌 수 있습니다.",
   },
   de: {
-    "audit.section": "Prüfen",
+    "audit.section": "Sicherheitscheck",
     "audit.desc":
       "Was dieses KohakuTerrarium offen lässt. Es wird nur angezeigt, nichts wird gesperrt.",
     "audit.noneForOthers": "Für andere ist nichts offen.",
@@ -472,7 +472,7 @@ export default {
     "audit.level.chosen": "Folgt aus deinen Einstellungen",
     "audit.reach.page_refused.title": "Abgelehnt: Anfragen der Website {page} ({count})",
     "audit.reach.page_refused.meaning":
-      "Es ist die Website, die seit dem Start von KohakuTerrarium zuletzt abgelehnt wurde. Ist es deine, erlaube sie unter „Von außen nutzen“ mit einem Code.",
+      "Es ist die Website, die seit dem Start von KohakuTerrarium zuletzt abgelehnt wurde. Ist es deine, erlaube sie unter „Handy und Fernzugriff“ mit einem Code.",
     "audit.reach.public_allowed.title":
       "Anfragen aus dem Internet und von Websites werden ohne Anmeldung beantwortet",
     "audit.reach.public_allowed.meaning":

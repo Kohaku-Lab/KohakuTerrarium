@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 from kohakuterrarium.api import deps
 from kohakuterrarium.api.app import create_app
 from kohakuterrarium.session.migrations import ensure_latest_version
-from kohakuterrarium.session.migrations.v4.copying import building_name
+from kohakuterrarium.session.building import building_name
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.records.artifacts import artifacts_folder
 from kohakuterrarium.terrarium import LocalTerrariumService, Terrarium

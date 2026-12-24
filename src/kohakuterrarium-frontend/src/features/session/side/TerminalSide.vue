@@ -2,7 +2,7 @@
   <div class="h-full flex flex-col min-h-0" data-test="v2-side-terminal">
     <div class="shrink-0 flex items-center gap-2 px-3 h-9 border-b kt-v2-line kt-text-caption text-warm-500">
       <span class="i-carbon-terminal" />
-      <el-select v-if="targets.length > 1" v-model="target" size="small" class="!w-40" :teleported="true">
+      <el-select :aria-label="t('side.terminal.title')" v-if="targets.length > 1" v-model="target" size="small" class="!w-40" :teleported="true">
         <el-option v-for="name in targets" :key="name" :label="name" :value="name" />
       </el-select>
       <span v-else class="font-medium text-warm-700 dark:text-warm-200">{{ target }}</span>
@@ -10,7 +10,7 @@
       <span class="w-1.5 h-1.5 rounded-full" :class="dotClass" :title="t(`side.terminal.state.${state}`)" />
       <span v-if="state === 'connecting'" class="text-warm-500">{{ t("side.terminal.state.connecting") }}</span>
       <span class="flex-1" />
-      <button v-if="state === 'closed' && path" class="kt-v2-b h-6 px-2 rounded border text-warm-700 dark:text-warm-200 hover:bg-warm-100 dark:hover:bg-warm-800" @click="hostEl?.connect()">{{ t("side.terminal.connect") }}</button>
+      <button v-if="state === 'closed' && path" class="kt-v2-b h-6 px-2 rounded border text-warm-700 dark:text-warm-200 hover:bg-warm-200/60 dark:hover:bg-warm-800" @click="hostEl?.connect()">{{ t("side.terminal.connect") }}</button>
     </div>
     <div v-if="!path" class="flex-1 flex items-center justify-center px-4 text-center kt-text-caption text-warm-500">{{ t(access.isOpen("terminal") ? "side.terminal.none" : "side.terminal.limited") }}</div>
     <XtermHost v-else ref="hostEl" class="flex-1" :path="path" :disconnected-label="t('side.terminal.disconnected')" @state="state = $event" />

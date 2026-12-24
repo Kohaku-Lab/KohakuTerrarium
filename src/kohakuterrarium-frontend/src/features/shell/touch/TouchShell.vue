@@ -1,7 +1,7 @@
 <template>
   <div class="h-full w-full flex overflow-hidden bg-warm-50 dark:bg-warm-950" data-test="touch-shell">
     <TouchList v-if="two" :page="list" class="shrink-0 w-[var(--kt-list-column)]"><TouchNav v-show="!keyboard.isOpen.value" :current="current" @go="go" /></TouchList>
-    <div class="flex-1 min-w-0 flex flex-col overflow-hidden" data-test="touch-main">
+    <div class="flex-1 min-w-0 flex flex-col overflow-hidden" role="main" data-test="touch-main">
       <TouchHeader v-if="main && !hasOwnHeader" v-show="!cramped" :title="title" :root="!!root || alone" @back="back" />
       <!-- A flex column: the page takes its height with `flex-1`. -->
       <div v-if="main || !two" class="flex-1 min-h-0 flex flex-col overflow-hidden"><TabContent /></div>
@@ -24,9 +24,11 @@ import TabContent from "@/features/shell/tabs/strip/TabContent.vue"
 import TouchHeader from "@/features/shell/touch/TouchHeader.vue"
 import TouchList from "@/features/shell/touch/TouchList.vue"
 import TouchNav from "@/features/shell/touch/TouchNav.vue"
+import { HEADER_PILL } from "@/features/shell/touch/headerPill"
 import { GO } from "@/features/shell/touch/inList"
 import { rootOf } from "@/features/shell/touch/model/roots"
 import { useColumns } from "@/features/shell/touch/useColumns"
+import WaitingPill from "@/features/shell/waiting/WaitingPill.vue"
 import WaitingSheet from "@/features/shell/waiting/WaitingSheet.vue"
 import { useWaiting } from "@/features/shell/waiting/useWaiting"
 import { tabTitle } from "@/features/shell/tabs/kinds/tabTitle"
@@ -55,6 +57,7 @@ const waiting = useWaiting()
 const { back, alone } = useTouchBack()
 const { two, main, list, current, go } = useColumns()
 provide(GO, go)
+provide(HEADER_PILL, WaitingPill)
 
 const root = computed(() => rootOf(tabs.activeId))
 const SESSION_KINDS = ["attach", "inspector", "session-viewer"]

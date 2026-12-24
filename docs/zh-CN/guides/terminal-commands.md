@@ -61,8 +61,8 @@ PATH 里；不在的话，安装程序会在你的 shell 启动文件加上一�
 ```sh
 kt self-update             # 你的频道里最新的版本，装在当前版本的旁边
 kt self-update --rollback  # 回到上一个版本
-kt self-uninstall          # 删除命令与运行环境，设置与会话会留下
-kt self-uninstall --purge  # 删除 ~/.kohakuterrarium 里的所有内容
+kt self-uninstall          # 卸载 KT，会话、设置与密钥会留下
+kt self-uninstall --purge  # 连这些也删除
 ```
 
 有新版本时，`kt-ui` 会告诉你。新旧版本并排安装，一次切换过去。
@@ -75,6 +75,29 @@ pipx install "kohakuterrarium[ktui]"     # 或：uv tool install "kohakuterrariu
 
 `ktui` 这个可选包会带来 `kt-ui` 需要的 kohakutui；没有它时，`kt-cli` 与 `kt-tui` 会运行较早的前端。
 `kt self-update` 只用于启动器管理的安装；用 pip 安装的请用 pip 更新。
+
+### 卸载 KT，以后再回来
+
+不管 KT 是怎么安装的，都用 `kt self-uninstall`。它会列出要删除和要留下的东西，问你一次；如果程序本身是 pip、uv、pipx、包管理器或桌面应用装的，最后会告诉你删除程序的那一行命令。
+
+| | `kt self-uninstall` | 加上 `--purge` |
+|---|---|---|
+| 后台服务器，以及服务器与 worker 的登录启动 | 删除 | 删除 |
+| KT 做的命令、它们在 `PATH` 里的位置、一行安装的运行环境 | 删除 | 删除 |
+| KT 下载的东西：Chromium、`cloudflared`、`computer` 用的程序 | 删除；需要时 KT 会再下载 | 删除 |
+| 会话、设置、密钥、包、保留浏览器的登录 | 留在 `~/.kohakuterrarium` | 删除 |
+| 生物的桌面 | 留下 | 删除 |
+| 系统密钥链里的密钥与登录 | 留下 | 删除 |
+
+再装一次 KT，用同样或别的方式都行，它会接着用留下的东西。原本有登录启动的话，请再打开一次。
+
+请在 `pip uninstall`、`uv tool uninstall`、`apt remove` 之类的命令之前运行：那些只删除程序。程序已经删掉的话，再装一次并运行 `kt self-uninstall`，或自己删除 `~/.kohakuterrarium/browser/program`、`~/.kohakuterrarium/computer` 和 `~/.kohakuterrarium/remote-access/programs`。
+
+- `apt remove` 和 `dnf remove` 也会结束后台的服务器与 worker，更新时不会。
+- 开在终端里的 KT 会继续运行，直到你关掉它；命令会写出它的进程编号。
+- pip 会留下它为 KT 安装的库。KT 有自己的虚拟环境时，删除那个文件夹即可。
+- 同一台电脑上还有别的 KT 时，两者共用的东西会留下。
+- `sudo kt service install` 建立的服务只会列出来，并附上给管理员的命令。
 
 ## `kt-ui`
 
@@ -109,6 +132,25 @@ kt-ui --daemon @kt-biome/creatures/general
 后台服务器就是 `kt serve` 运行的那一个。没有服务器时，`--daemon` 会启动一个，并在最后一个会话结束两分钟后自行
 停止。服务器比当前安装的版本旧时（启动之后更新过），会在没有会话时重新启动。连着这台机器上的服务器时，调试
 页面的日志也会显示服务器的日志。
+
+### 别处的服务器
+
+```sh
+kt-ui attach --url https://kt.example.org
+```
+
+会打开另一台电脑上的 KT 里的会话。那个 KT 要求 host token 或账号时，ktui 会问你，并把登录和
+API 密钥一起记在这台电脑上。要忘记它：在 ktui 里用 `/logout`，或运行 `kt attach --forget --url https://kt.example.org`。
+服务器不再接受时，ktui 会忘记它、说明原因，再问一次。
+
+生物在服务器那台电脑上工作，所以 `@` 补全的是那里的文件，`!` 命令也在那里、在生物的文件夹运行，那一行会写出是哪台电脑。
+不能运行命令的账号会看到说明。`/attach`、粘贴的路径和 `alt+v` 用的是你面前这台电脑的文件，ktui 会随消息一起发过去。
+
+网页和其他终端可以同时打开同一个会话。别人发送、回答、停止和选择的，每一边都会马上显示；还没发送的文字只有你自己有。
+
+连接中断时可以继续输入。输入框上方有一行会说连接中断了，还有几条消息没有到服务器。消息、对询问的回答、小工具里的点击和频道里的发言
+都会等着，连接恢复后按顺序发出，每条只发一次；`ctrl+x` 把最后一条等着的消息拿回输入框。离开时，ktui 会打印始终没有
+到达服务器的内容，方便你复制。
 
 ### 第一次运行
 

@@ -1,5 +1,7 @@
 /** Where the pointer is, for figures that let it go through them. */
 
+import { stir } from "@/features/looks/figure/clock"
+
 const TAP_MS = 300
 const TAP_PX = 10
 const CONTROLS =
@@ -14,6 +16,7 @@ function goes(at, held = false) {
   pointer.at = at
   pointer.held = held
   pointer.moves++
+  stir()
 }
 function moved({ pointerType, buttons, clientX: x, clientY: y }) {
   if (pointerType !== "touch") goes({ x, y }, buttons > 0)

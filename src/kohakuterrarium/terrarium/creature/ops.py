@@ -388,6 +388,11 @@ def agent_live_job_ids(agent: Any) -> set[str]:
     return live
 
 
+def agent_background_job_ids(agent: Any) -> set[str]:
+    """The live jobs that the turn does not wait for."""
+    return agent_live_job_ids(agent) - set(getattr(agent, "_direct_job_meta", {}))
+
+
 def chat_history_for(engine: Terrarium, creature_id: str) -> dict[str, Any]:
     creature = engine.get_creature(creature_id)
     agent = creature.agent
@@ -690,6 +695,7 @@ def normalize_command_args(args: str | dict[str, Any] | None) -> str:
 __all__ = [
     "agent_env",
     "agent_execute_command",
+    "agent_background_job_ids",
     "agent_live_job_ids",
     "agent_get_module_options",
     "agent_get_native_tool_options",

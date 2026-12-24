@@ -9,6 +9,7 @@ run as a worker-thread open/search/close unit.
 """
 
 import asyncio
+import re
 import time
 from collections.abc import Sequence
 from contextlib import ExitStack
@@ -22,6 +23,7 @@ from kohakuterrarium.errors import (
     SessionNotFoundError,
 )
 from kohakuterrarium.session.files import normalize_session_stem
+from kohakuterrarium.session.history.speaker import said_in
 from kohakuterrarium.session.search.results import HistoryFilter, keywords_only
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.sessions.search.build import (
@@ -31,11 +33,15 @@ from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
 
+# What the index puts before the text of a call, a result or a channel message.
+_MARK = re.compile(r"^\[(?:trigger|tool|result|subagent|subagent result):[^\]\n]*\] ?")
+
 create_embedder = deferred("kohakuterrarium.session.search.embedding:create_embedder")
 session_embedding = deferred(
     "kohakuterrarium.session.search.embedding:session_embedding"
 )
 HistoryIndex = deferred("kohakuterrarium.session.search.index:HistoryIndex")
+saved_history = deferred("kohakuterrarium.session.search.saved:saved_history")
 live_history_for_store = deferred(
     "kohakuterrarium.session.search.async_search:live_history_for_store"
 )
@@ -119,12 +125,16 @@ def _search_session_sync(
                 store = live_store
                 store.flush_or_hold()
             else:
-                store = SessionStore(path)
+                store = SessionStore.open_readonly(path)
                 # Close owned SQLite handles promptly so Windows can delete stopped sessions;
                 # a live creature retains ownership of its shared SessionStore.
                 stack.callback(store.close, update_status=False)
 
-            history = HistoryIndex(str(path), store=store)
+            history = (
+                HistoryIndex(str(path), store=store)
+                if live_store
+                else saved_history(path, store)
+            )
             stack.callback(history.close)
             names = store.load_meta().get("agents", [])
             reading = None if wait is None else _index_saved(history, names, wait)
@@ -215,12 +225,22 @@ def _encode_saved(history: Any, seconds: float) -> tuple[int, int] | None:
 
 def _prepare_saved(path: Path, seconds: float) -> tuple[int, int] | None:
     with ExitStack() as stack:
-        store = SessionStore(path)
+        store = SessionStore.open_readonly(path)
         stack.callback(store.close, update_status=False)
-        history = HistoryIndex(str(path), store=store)
+        history = saved_history(path, store)
         stack.callback(history.close)
         names = store.load_meta().get("agents", [])
         return _index_saved(history, names, seconds)
+
+
+def found_text(row: Any) -> str:
+    """The text of a found row for a reader: without the marks the index and the
+    delivery put before it."""
+    text = _MARK.sub("", row.content, count=1)
+    if row.block_type in ("user", "channel", "trigger"):
+        said = said_in(text)
+        return said.text or said.by or text
+    return f"{row.tool_name}: {text}" if row.tool_name else text
 
 
 def _search_response(
@@ -234,7 +254,7 @@ def _search_response(
         "count": len(results),
         "results": [
             {
-                "content": r.content,
+                "content": found_text(r),
                 "round": r.round_num,
                 "block": r.block_num,
                 "agent": r.agent,
@@ -266,8 +286,8 @@ async def prepare_search(
 ) -> dict[str, int]:
     """Bring the search index of a session on; ``{done, total}`` events, or empty.
 
-    That of a running session is completed in the background. That of a saved one
-    only comes on during the call, so that its file is free in between.
+    That of a running session is completed in the background. That of a saved one,
+    which is kept beside its file, only comes on during the call.
     """
     path = Path(path)
     if not path.exists():

@@ -4,6 +4,7 @@ together, or wait together, are one cell that opens to them. Mixed into ``Creatu
 owns the document, the queued input (``_queued``) and the focus.
 """
 
+import re
 from collections import Counter
 from collections.abc import Iterable
 from dataclasses import dataclass, field
@@ -25,6 +26,11 @@ WAITING_ROWS = 6
 LINE_MAX = 100
 # kinds of waiting events that are words of another creature
 MESSAGES = ("message", "wire", "channel")
+_NOTE = re.compile(
+    r"(?P<line>^|\n)\[Note: the sender (?:finished this turn without a written answer"
+    r"|did not finish this turn\. It (?P<how>failed|was stopped|was interrupted)"
+    r"(?:: (?P<why>[^\n]*?))?)\.?\]\s*$"
+)
 
 
 @dataclass(frozen=True)
@@ -59,6 +65,24 @@ def answered_line(sender: str, text: str) -> str:
     return one_line(f"↳ {sender}: {text}", LINE_MAX)
 
 
+def readable_note(text: str) -> str:
+    """``text`` with what KT added about its sender's turn in the language of the reader."""
+    note = _NOTE.search(text)
+    if not note:
+        return text
+    why = note["why"] or ""
+    match note["how"]:
+        case None:
+            told = say("(finished without a written answer)")
+        case "failed":
+            told = say("(did not finish: {why})", why=why)
+        case "was stopped":
+            told = say("(was stopped: {why})", why=why)
+        case _:
+            told = say("(was interrupted)")
+    return text[: note.start()] + note["line"] + told
+
+
 def _answered(data: dict) -> tuple[str, str]:
     quote = data.get("quote") or {}
     return str(quote.get("sender", "") or ""), str(quote.get("text", "") or "")
@@ -71,7 +95,7 @@ def inbound_of(data: dict) -> Inbound:
         text = content_display_text(data.get("content", ""))
         sender = str(data.get("sender", "") or "")
         return Inbound(sender, channel, text, *_answered(data))
-    text = str(data.get("content_preview", "") or "")
+    text = readable_note(str(data.get("content_preview", "") or ""))
     return Inbound(str(data.get("from", "") or ""), "", text)
 
 

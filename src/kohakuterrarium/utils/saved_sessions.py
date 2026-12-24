@@ -15,7 +15,15 @@ def any_saved_session() -> bool:
         folders += [user / "sessions" for user in (root / "users").iterdir()]
     except OSError:
         pass
-    return any(next(folder.glob("*.kohakutr*"), None) is not None for folder in folders)
+    return any(map(_has_session, folders))
+
+
+def _has_session(folder: Path) -> bool:
+    try:
+        with os.scandir(folder) as entries:
+            return any(".kohakutr" in entry.name for entry in entries)
+    except OSError:
+        return False
 
 
 __all__ = ["any_saved_session"]

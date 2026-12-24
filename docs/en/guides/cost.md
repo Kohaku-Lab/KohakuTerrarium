@@ -19,10 +19,10 @@ what was spent, knowing what spends it, and setting limits.
 | Tokens and estimated cost of an open session | The session's Settings → **Cost**, or **Status** → **Usage** | In full screen (`ctrl+t`): Settings (`alt+5`) → **Cost** | |
 | Tokens and estimated cost by model, since KT started | **Lab** → **Open stats** → **Tokens** | | |
 | Tokens per turn of a saved session | **History** → **View** → **Cost** | | |
-| What is left of a Codex or Grok subscription | Settings → **Account** | | |
+| What is left of a Codex or Grok subscription | Settings → **Providers** | | |
 | A cheaper model | [Models and keys](models-and-keys.md) | `/model` | `kt model default <name>` |
 | A cheaper model for compaction | Settings → **Models** → **Model for compaction** | In full screen: Settings → **Model for compaction** | |
-| Who writes the session summaries | Settings → **Creature runtime** → **Session summaries** | | |
+| Who writes the session summaries | Settings → **Behaviour** → **Advanced** → **Session summaries** | | |
 | Stop a creature at a limit | The session's Settings → **Tools & Plugins** → **Plugins** → `budget` | `/plugin` → `budget` | [`budget`](../reference/builtin-plugins.md#budget) under `plugins:` |
 
 ## How the cost is worked out

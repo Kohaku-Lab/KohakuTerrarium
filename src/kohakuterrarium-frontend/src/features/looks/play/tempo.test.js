@@ -57,3 +57,40 @@ it.each([
 ])("stands still for %s when it has no loop for that", (situation, loops) => {
   expect(begins([[0, situation]], 30, loops)).toEqual([])
 })
+
+it.each([
+  ["works", [[0, "busy"]]],
+  ["is idle", [[0, "idle"]]],
+  ["sleeps", [[0, "sleep"]]],
+  [
+    "stops, asks and goes on",
+    [
+      [0, "busy"],
+      [3, "idle"],
+      [20, "wait"],
+      [30, "busy"],
+    ],
+  ],
+])("says when to look again, neither too late nor too often: one that %s", (_, script) => {
+  const tempo = createTempo(ALL, { random: () => 0 })
+  let due = 0
+  let shown = ""
+  let changes = 0
+  let looks = 0
+  for (let now = 0; now <= 60_000; now += 10) {
+    const news = script.find(([at]) => at * 1000 === now)
+    tempo.want(script.findLast(([at]) => at * 1000 <= now)[1], now)
+    const at = tempo.at(now)
+    const shows = at ? `${at.action}:${at.frame}` : ""
+    if (shows !== shown) {
+      expect(!!news || now >= due).toBe(true)
+      changes++
+    }
+    shown = shows
+    if (!news && now < due) continue
+    due = tempo.next(now)
+    looks++
+  }
+  expect(changes).toBeGreaterThan(3)
+  expect(looks).toBeLessThan(changes * 1.2 + 5)
+})

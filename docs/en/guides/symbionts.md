@@ -24,14 +24,14 @@ the other harness. A symbiont was started by you or somebody else and belongs to
 |---|---|---|---|
 | Invite an agent into a session | **+** in the list of agents → **Outside agent**, or the graph → **Add** → **Invite an agent** | `/invite`, or `i` on the Graph page | `kt link invite` |
 | Invite one to manage the whole KT | The first step of setting up a [Gems](gems.md) → **Invite an agent to manage KT** | `/invite` → **The whole KT** | `kt link invite --kt` |
-| See who was invited | The invitation window → **Invited** | `/invite` | `kt link list` |
-| Take one out | The invitation window → **Remove** | `/invite`, then `enter` on it | `kt link remove <name>` |
+| See who is here, where, and what each did last | The invitation window → **Invited** | `/invite`, or `i` on the Graph page | `kt link list` |
+| Take one out | The invitation window → **Remove** | `/invite`, `enter` on it → **Take it out** | `kt link remove <name>` |
 
 ## Invite one
 
 KT must run as a server (`kt serve`, or the desktop app).
 
-In the web UI, open the graph of the session and choose **Add**, then **Invite an agent**; in the chat, press **+** in the list of agents and choose **Outside agent**. In ktui, type `/invite`, or press `i` on the Graph page; ktui has to be attached to the server (`kt attach`, or `kt ui --daemon <creature>`). Or in a terminal:
+In the web UI, open the graph of the session and choose **Add**, then **Invite an agent**; in the chat, press **+** in the list of agents and choose **Outside agent**. In ktui, type `/invite`, or press `i` on the Graph page; the agent comes in through the KT server, so when the session runs in ktui itself, ktui offers to let it go on in the server, which it starts. Or in a terminal:
 
 ```
 kt link invite                  # rights of a normal creature
@@ -51,7 +51,7 @@ reach: open KT at that address before you invite, or use `kt link invite --at ht
 A machine without KT needs only Python; the text also says how the agent gets the program there.
 
 To teach the agent the command for good, save the output of `kt-link skill` where it keeps its
-skills. The first `kt-link join` also tells it how to find this text.
+skills. It is not needed for one visit: `kt-link join` prints what the agent has to know for its place.
 
 Codex needs two things. Its sandbox has no network, so let the command out with one line in
 `~/.codex/rules/default.rules`:
@@ -159,7 +159,7 @@ and then with `kt-link wait --for 0`.
 
 With `kt-link ask user` an agent asks you, or hands in work for your yes, with the same
 [card](proposals.md) as a creature. It stands in the chat of the session or on the page of the
-agent, and in **For you to decide**. The answer comes to it through `kt-link wait`.
+agent, and in **For you to decide**; `kt attach` shows both kinds too, under the name of the agent, and says when one that manages KT writes to you; to answer it, choose it in `/invite` → **Write to it**. The answer comes to it through `kt-link wait`.
 
 ```
 kt-link ask user "Which colour?" --option "blue: as in the logo" --option "red"

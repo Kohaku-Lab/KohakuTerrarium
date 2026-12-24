@@ -191,6 +191,9 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 | `GET {creature}/jobs` | 运行中的作业。 |
 | `POST {creature}/tasks/{job_id}/stop` | 停止一个作业。 |
 | `POST {creature}/promote/{job_id}` | 让运行中的调用改到后台继续。 |
+| `POST {creature}/shell-lines` | 在生物的文件夹、它所在的机器上运行用户的一行 shell 命令：`{id, line}`，`id` 由你自己取，同一个 `id` 再来一次不会重跑。返回 `machine` 与 `folder`。受限的账号不能用，下面两个也是。 |
+| `GET {creature}/shell-lines/{id}?after=` | 从第 `after` 个字符起的输出：`{start, text, cursor, running}`，结束时还有 `code`、`stopped` 或 `error`。会等几秒，看有没有新的内容。十分钟没有人来问的命令会被结束。 |
+| `DELETE {creature}/shell-lines/{id}` | 结束它和它启动的一切。 |
 
 ### 运行中生物的设置
 
@@ -227,7 +230,7 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 
 ## 开放了什么
 
-**设置 → 检查** 的清单；启用账户时需要管理员角色或管理员令牌。不会因为清单里的任何一项而拒绝什么。
+**设置 → 安全检查** 的清单；启用账户时需要管理员角色或管理员令牌。不会因为清单里的任何一项而拒绝什么。
 
 | 路由 | |
 |---|---|
@@ -427,7 +430,7 @@ Side effect：未建索引的事件会索引起来 (幂等)；代理执行中会
 
 #### `GET` / `PUT /api/sessions/{session_id}/creatures/{creature_id}/memory`
 
-生物记忆里的笔记，新的在前：`{"notes": [{"name", "text", "where", "by", "at", "change_id", "secret", "after_web"}]}`。`by` 是 `creature`、`user`，或旧会话留下的 `earlier`；团队与保留的笔记还可能是 `creature:<name>`，保留的文件被手动编辑过则是 `outside`；`secret` 是 `masked`（密钥已被遮住）或 `maybe`（文本里可能有密码），`after_web` 表示写下它之前读过网络内容。`where` 是 `session`、`team` 或 `kept`。笔记之外，`kept` 说明谁共用保留的笔记、放在哪个文件夹：`{"kind": "project" | "creature" | "folder", "name", "path"}`，不能保留时为 `null`；`team` 为 true 表示 graph 里有其他生物会看到团队笔记。
+生物记忆里的笔记，新的在前：`{"notes": [{"name", "text", "where", "by", "at", "change_id", "secret", "after_web"}]}`。`by` 是 `creature`、`user`，或旧会话留下的 `earlier`；团队与保留的笔记还可能是 `creature:<name>`，保留的文件被手动编辑过则是 `outside`；`secret` 是 `masked`（密钥已被遮住）或 `maybe`（文本里可能有密码），`after_web` 表示写下它之前读过网络内容。`where` 是 `session`、`team` 或 `kept`。笔记之外，`kept` 说明谁共用保留的笔记、放在哪个文件夹：`{"kind": "project" | "creature" | "folder", "name", "path", "unread", "former"}`，不能保留时为 `null`。`unread` 是读不了的文件名，`former`（`[{"name", "folder", "notes"}]`）是旁边文件夹已经不在的项目（只在这个项目没有保留的笔记时），`POST .../memory/take-over` 带 `{"folder"}` 就接过它的笔记；`team` 为 true 表示 graph 里有其他生物会看到团队笔记。
 
 `PUT` 接受 `{"name", "text", "base", "where"}` 并返回笔记；会话的笔记以 `"where": "team"` 或 `"kept"` 保存就会移过去；`text: null` 删除该笔记。带上 `base`（你编辑的那一版的 `change_id`，新笔记用 `""`）时，若笔记在那之后改过就不动它，并放在 `conflict` 返回；不带则一律保存。不能用的名字返回 400。`GET` / `PATCH .../scratchpad` 仍以 `{key: value}` 的形式可用。
 
@@ -473,7 +476,7 @@ job 不存在时返回 404。
 | `GET {base}/{pearl_id}/versions/{version_id}/content` | 内容文件。内容不会改变，可以缓存。 |
 | `POST {base}/{pearl_id}/versions/{version_id}/errors` | `{"errors": [{"message", "line"}]}`，用户打开的页面发生的脚本错误（`version_id` 可以是 `latest`；行号未知时 `line` 为 0）。生物在下一次请求时读到。返回 `{"told"}`，较早的版本为 `false`。 |
 | `GET /api/sessions/{session_id}/pearls` | 一次取得会话中所有生物的列表：`{"creatures": {"<creature_id>": <同 GET {base}>}}`。几秒内读不到的生物不会列出。 |
-| `GET /api/pearls` | 所有已保存会话里每颗珍珠的最新版本，最近修改的在前：`{"pearls", "sessions", "projects", "total", "cut", "unread"}`。好几个会话里没有改过的副本是同一行，`in_sessions` 列出全部；`in_text` 是 `search` 中只有珍珠内容才有的词，这时 `excerpt` 从找到的地方开始；`title_only` 只搜索标题。页面只算读者看得到的文字。每份内容搜索前 200,000 字；`cut` 是更长而没有找到的珍珠数。`projects` 是有珍珠的项目。查询参数：`search`、`kind`、`project`（id 或 `none`）、`limit`（默认 60，最多 1000）、`offset`，以及先查找新会话文件的 `refresh`。`unread` 是这次来不及读取的会话数；再请求一次就会接着读。 |
+| `GET /api/pearls` | 所有已保存会话里每颗珍珠的最新版本，最近修改的在前：`{"pearls", "sessions", "projects", "total", "cut", "unread"}`。好几个会话里没有改过的副本是同一行，`in_sessions` 列出全部；`in_text` 是 `search` 中只有珍珠内容才有的词，这时 `excerpt` 从找到的地方开始；标题有这些词的在前，完整的词排在词的一部分之前；`title_only` 只搜索标题。页面只算读者看得到的文字。每份内容搜索前 200,000 字；`cut` 是更长而没有找到的珍珠数。`projects` 是有珍珠的项目。查询参数：`search`、`kind`、`project`（id 或 `none`）、`limit`（默认 60，最多 1000）、`offset`，以及先查找新会话文件的 `refresh`。`unread` 是这次来不及读取的会话数；再请求一次就会接着读。 |
 | `GET /api/pearls/{session_name}/{creature_name}/{pearl_id}` | 一颗珍珠，用 `GET /api/pearls` 中该行的 `session` 和 `creature` 指定，不论会话是否在运行，也不会启动任何东西。`{"creature", "pearl", "state", "running", "machine", "away", "session"}`：`pearl` 带有版本，格式同下方的 `GET {base}`；`state` 是网页保存的状态；`running` 是可用于运行中路由的 `{session, creature}`，没在运行时为 `null`；`away` 表示拥有会话的 `machine` 不在线；`session` 是它的行。 |
 | `GET /api/pearls/{session_name}/{creature_name}/{pearl_id}/versions/{version_id}`、`…/content` | 一个版本与它的内容文件，同下方的 `GET {base}/{pearl_id}/versions/{version_id}`。 |
 | `POST /api/pearls/{session_name}/{creature_name}/{pearl_id}/versions` | 加上用户的版本：`{"based_on", "content", "title"}`。运行中的生物会自己加入；否则写进已保存的会话（在拥有它的机器上），生物会在下一条消息时知道。返回该生物的列表。已有更新的版本时为 `409`，机器不在线时为 `503`，另一个程序正开着会话时为 `423`。 |
@@ -755,17 +758,17 @@ Response：`{"current": {...}, "parent": str|null, "roots": [...], "directories"
 - Query 参数：`path` (必填)、`session` 与 `creature` (可选，须同时提供)。
 - Response：`{"path", "content", "size", "modified", "language"}`。
 
-提供 `session` 与 `creature` 时，读取范围限于该生物：`path` 可以相对于其工作目录，
-也可以是该会话的 artifact URL；范围外的路径（经由 `..`、链接、网络共享或 URL）以 `outside` 拒绝，
-超过 2 MB 的文本以 `too_large` 拒绝。生物只在发出请求的用户自己的 engine 中查找，
+提供 `session` 与 `creature` 时，读的是该生物所指的文件：`path` 可以相对于其工作目录，
+也可以是该会话的 artifact URL；也可以在工作目录之外，只要调用者能读那里的文件。
+工作目录以外的网络共享以 `outside` 拒绝，URL 以 `invalid` 拒绝，超过 2 MB 的文本以 `too_large` 拒绝。生物只在发出请求的用户自己的 engine 中查找，
 文件在运行该生物的机器上读取。
 
 ### `GET /api/files/raw`
 
-返回文件的原始字节与 media type。Query 参数、范围与错误同 `GET /api/files/read`，限定范围时上限为 32 MB，
+返回文件的原始字节与 media type。Query 参数与错误同 `GET /api/files/read`，生物的文件上限为 32 MB，
 带 `download=true` 时没有上限。
 响应带有 `X-Content-Type-Options: nosniff`；HTML、SVG、XML 另带沙箱化的 `Content-Security-Policy`，
-限定范围时 HTML 以 `text/plain` 返回。
+生物的 HTML 以 `text/plain` 返回。
 
 - `conversation` 与 `speaker` 指出显示该文件的 session 和生物，文件便在该 session 所在的机器上
   读取；那台机器没有连接时返回 `503`，code 为 `away`。
@@ -1139,7 +1142,9 @@ Response：`{"status": "removed", "name"}`。
   `input_cancel` 会收回它。
 - `{"type": "ui_reply", "event_id", "action_id", "values"?}`：回答问题或审批。回答是 `ui_reply_ack`，`status` 为 `accepted`、`superseded`（已在别处回答）或 `unknown`（已经没有人在等这个回答）。
 - `client_hello`（`{renderers: {...}}`）、`widget_msg`、`widget_state` 与 `inline_ui_state`：客户端能画哪些
-  [小工具](../guides/chat-widgets.md)，以及里面发生的事。
+  [小工具](../guides/chat-widgets.md)，以及里面发生的事。带着你自己取的 `confirm` 时，`widget_msg` 不管来几次都只算一次，
+  而且每一条都会得到带着同一个 `confirm` 与 `status` 的 `widget_ack`。
+- `{"type": "ping"}`：回答是 `{"type": "pong"}`。手机断网一阵子之后，留着的连接可能已经传不了任何东西，这样就能发现。
 
 连接会在你已经接上生物之后才打开：这时再读取历史，两者之间就不会漏掉任何东西。如果某台机器三秒没有回应，连接会先打开，之后才送来
 `{"type": "attached"}`：收到时再读一次历史。

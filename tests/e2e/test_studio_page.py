@@ -1,7 +1,7 @@
 """E2E journey: a person changes a creature of an installed package in their own copy.
 
 They open the package in Studio, start to change its creature, read there that an update
-would replace their changes, and take a copy. What they had typed is in the copy, which
+keeps their changes, and take a copy. What they had typed is in the copy, which
 they save and can choose for a new session. They copy a tool of it too, and on a phone,
 in the files of the Library, the creature once more. The package stays as installed.
 
@@ -35,6 +35,15 @@ def _read(file):
         return ""
 
 
+def _renamed(path, new) -> bool:
+    """Whether ``path`` has its new name; Windows refuses while somebody reads it."""
+    try:
+        path.rename(new)
+    except PermissionError:
+        return False
+    return True
+
+
 def test_a_creature_of_a_package_is_changed_in_a_copy(tmp_path, browser):
     kt = Kt(tmp_path / "home", [{"response": "Nothing to do."}])
     package = tmp_path / "home" / "kt" / "packages" / "crew"
@@ -59,9 +68,7 @@ def test_a_creature_of_a_package_is_changed_in_a_copy(tmp_path, browser):
         page.locator("[data-test=studio-ws-pkg-crew]").click()
         page.get_by_text("helper", exact=True).first.click(timeout=SHOWN)
         note = page.locator("[data-test=package-note]")
-        note.get_by_text("An update of the package replaces your changes").wait_for(
-            timeout=SHOWN
-        )
+        note.get_by_text("An update keeps your changes").wait_for(timeout=SHOWN)
 
         # In a narrow window the middle column stays wide enough to work in.
         page.set_viewport_size({"width": 768, "height": 860})
@@ -86,7 +93,9 @@ def test_a_creature_of_a_package_is_changed_in_a_copy(tmp_path, browser):
 
         # A save the disk refuses is said, and nothing typed is lost.
         config, kept = mine / "config.yaml", mine / "kept"
-        config.rename(kept)
+        wait_until_sync(
+            lambda: _renamed(config, kept), what="the file, let go by the server"
+        )
         config.mkdir()
         about.fill("Helps us all.")
         save = page.get_by_role("button", name="Save", exact=True)

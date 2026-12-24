@@ -123,9 +123,10 @@ class AccountMode:
 
     async def end_restore(self) -> None:
         """Bring back no more sessions."""
-        task = getattr(self._state, "restore_task", None)
-        if task is not None:
-            await _end(task)
+        for name in ("restore_task", "away_task"):
+            task = getattr(self._state, name, None)
+            if task is not None:
+                await _end(task)
 
     async def _unfollow(self) -> None:
         tasks, self._following = self._following, []

@@ -18,7 +18,7 @@
       <span v-if="view.isSample" class="px-1.5 rounded bg-amber/15 text-amber-shadow dark:text-amber-light">{{ t("graph.summary.sample") }}</span>
       <span v-if="live.error" class="text-coral truncate">{{ live.error }}</span>
       <span class="flex-1" />
-      <span class="hidden xl:inline [@media(pointer:coarse)]:!hidden shrink-0">{{ t("graph.summary.keys") }}</span>
+      <span class="hidden xl:inline [@media(pointer:coarse)]:!hidden min-w-0 truncate">{{ t("graph.summary.keys") }}</span>
     </footer>
 
     <GraphContextMenu v-if="menu" :x="menu.x" :y="menu.y" :flip-y="menu.flipY" :align="menu.align" :title="menu.title" :items="menu.items" @pick="onMenuPick" @close="menu = null" />
@@ -43,7 +43,7 @@ import GraphInvite from "@/features/graph/toolbar/GraphInvite.vue"
 import GraphQuickAdd from "@/features/graph/toolbar/GraphQuickAdd.vue"
 import GraphToolbar from "@/features/graph/toolbar/GraphToolbar.vue"
 import NewSession from "@/features/shell/newSession/NewSession.vue"
-import { asksUser } from "@/features/graph/model/data/model"
+import { asksUser } from "@/features/session/model/creatureStatus"
 import { useGraphActions } from "@/features/graph/live/useGraphActions"
 import { useDensity } from "@/platform/device/useDensity"
 import { actionMenuItems, isActionMenuId, runActionMenuId } from "@/ext/kinds/actions"
@@ -149,7 +149,8 @@ function showFound() {
 }
 
 function askToStop(session, at) {
-  canvasEl.value?.showCard(at, { request: sessionStopRequest(view, actions, t, session) })
+  const request = sessionStopRequest(view, actions, t, session)
+  if (request) canvasEl.value?.showCard(at, { request })
 }
 
 function requestDelete(at = null) {

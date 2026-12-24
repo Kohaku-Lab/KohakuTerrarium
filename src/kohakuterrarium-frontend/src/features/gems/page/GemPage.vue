@@ -4,7 +4,7 @@
       <div v-if="gem" class="flex items-center gap-3 flex-wrap">
         <GemFace :look="gem.look" :state="gem.state" :size="44" :figure="72" :class="{ 'mt-4': looksShown }" />
         <div class="flex-1 min-w-40">
-          <h1 v-if="!isCompact" class="m-0 truncate kt-text-emphasis leading-[22px] font-semibold text-warm-800 dark:text-warm-100">{{ gem.name }}</h1>
+          <h1 v-if="!isCompact" class="m-0 truncate kt-text-emphasis leading-[1.375rem] font-semibold text-warm-800 dark:text-warm-100">{{ gem.name }}</h1>
           <p class="m-0 kt-text-body" :class="gem.state === 'working' ? 'text-aquamarine-shadow dark:text-aquamarine-light' : 'text-warm-600 dark:text-warm-400'" data-test="gem-state">{{ stateText }}</p>
         </div>
         <div v-if="gem.state !== 'elsewhere'" class="flex items-center gap-1 tight:w-full tight:flex-wrap">
@@ -26,12 +26,12 @@
         </p>
         <p v-if="gem?.state === 'elsewhere'" class="m-0 kt-text-body text-warm-600 dark:text-warm-400">{{ t("gems.page.elsewhere") }}</p>
         <template v-else-if="gem">
-          <GemDiary v-if="view === 'diary'" class="max-w-2xl" :entries="entries" :more="more" :working="gem.state === 'working'" :loaded="loaded" :unopened="seenNow" @open="openSession" @file="fetchFile" @older="loadOlder" />
-          <GemWork v-else-if="view === 'list'" :items="work" v-on="onWork" />
+          <GemDiary v-if="view === 'diary'" class="max-w-2xl" :entries="entries" :more="more" :working="gem.state === 'working'" :loaded="loaded" :unopened="seenNow" @open="openSession" @file="fetchFile" @older="loadOlder" @watch="talk" />
+          <GemWork v-else-if="view === 'list'" :items="work" :soon="soon" v-on="onWork" />
           <GemSettings v-else-if="gem.settings" :gem="gem" :begin-chat="beginChat" @chat-begun="beginChat = false" @save="(draft) => act(gemsAPI.change(id, draft))" @remove="remove" />
         </template>
       </main>
-      <aside v-if="!oneColumn && gem && view === 'diary'" class="kt-v2-panel kt-v2-edge w-72 shrink-0 border-l overflow-y-auto px-4 py-5"><GemWork :items="work" v-on="onWork" /></aside>
+      <aside v-if="!oneColumn && gem && view === 'diary'" class="kt-v2-panel kt-v2-edge w-72 shrink-0 border-l overflow-y-auto px-4 py-5"><GemWork :items="work" :soon="soon" v-on="onWork" /></aside>
     </div>
   </div>
 </template>
@@ -47,7 +47,8 @@ import { useNodeProcessStore } from "@/features/cluster/store/nodeProcess"
 import GemDiary from "@/features/gems/diary/GemDiary.vue"
 import GemFace from "@/features/gems/face/GemFace.vue"
 import { looksShown } from "@/features/looks/store/shown"
-import { nameOf, troubleText, whyText } from "@/features/gems/model/diary"
+import { nameOf, troubleText } from "@/features/gems/model/diary"
+import { whyText } from "@/features/gems/model/why"
 import { whenNext } from "@/features/gems/model/times"
 import { LINK } from "@/features/gems/setup/words"
 import { connectModel } from "@/features/setup/state"
@@ -109,6 +110,9 @@ const stateText = computed(() => {
   if (state === "resting") return t("gems.page.resting", { when })
   return t("gems.page.next", { when, why: whyText(next.why, t) })
 })
+
+// A new entry of the list wakes it, unless it rests.
+const soon = computed(() => ["working", "waiting"].includes(gem.value?.state) && !node.isStopped)
 
 watch(gone, () => emit("gone"))
 

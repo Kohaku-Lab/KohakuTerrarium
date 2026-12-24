@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 from kohakuvault import KohakuVaultError
 
+from kohakuterrarium.session.building import ABANDONED_SECONDS
 from kohakuterrarium.session.migrations import MIGRATORS, ensure_latest_version
 import kohakuterrarium.session.migrations.v4.migrate as migrate_module
 from kohakuterrarium.session.migrations.v4 import conversations, copying
@@ -357,7 +358,7 @@ def test_only_long_abandoned_copies_are_cleared(tmp_path):
     recent = tmp_path / ".other.migrating"
     for path in (stale, stale_wal, recent):
         path.write_bytes(b"partial")
-    old = time.time() - copying.ABANDONED_SECONDS - 60
+    old = time.time() - ABANDONED_SECONDS - 60
     os.utime(stale, (old, old))
     os.utime(stale_wal, (old, old))
     migrate_v2(str(source), str(tmp_path / "s.kohakutr-v4"))

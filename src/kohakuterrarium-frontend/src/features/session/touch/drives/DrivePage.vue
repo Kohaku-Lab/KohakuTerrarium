@@ -51,6 +51,7 @@
 import { computed, ref, watch } from "vue"
 
 import DriveDetail from "@/features/drives/DriveDetail.vue"
+import { creatureNames } from "@/features/session/model/creatureNames"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { useSessionDrives } from "@/features/session/model/useSessionDrives"
 import { assigneeName, driveSteps, driveTroubles, statusLook } from "@/features/session/touch/drives/driveModel"
@@ -58,7 +59,7 @@ import TouchPage from "@/features/shell/touch/TouchPage.vue"
 import { useDriveActions } from "@/features/drives/store/useDriveActions"
 import { useDriveText } from "@/features/drives/store/useDriveText"
 import { useNow } from "@/platform/time/useNow"
-import { actorLabel, TONE_TEXT } from "@/features/drives/store/driveStatus"
+import { TONE_TEXT } from "@/features/drives/store/driveStatus"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /** One drive (`payload.driveId`): how it stands, who has it, its progress, and what the user may do with it; the raw record is under Details. */
@@ -83,13 +84,13 @@ const record = computed(() => store.records[driveId.value] || null)
 const detail = computed(() => (store.selectedId === driveId.value ? store.detail : null))
 const proposal = computed(() => store.pendingProposals[driveId.value] || null)
 const creatures = computed(() => ctx.instance.value?.creatures || [])
-const names = computed(() => new Map(creatures.value.map((c) => [c.creature_id, c.name])))
+const names = computed(() => creatureNames(ctx.instance.value))
 const change = computed(() => words.change(record.value, names.value, now.value))
 const look = computed(() => statusLook(record.value.status))
 const troubles = computed(() => driveTroubles(record.value, store.deliveryFlags[driveId.value]))
 const progress = computed(() => detail.value?.progress || [])
 const steps = computed(() => driveSteps(record.value, proposal.value))
-const facts = computed(() => [["assignee", assigneeName(record.value, creatures.value) || t("touch.drive.nobody")], ["owner", actorLabel(record.value.owner)], ["kind", record.value.kind], ...(record.value.priority ? [["priority", record.value.priority]] : [])])
+const facts = computed(() => [["assignee", assigneeName(record.value, names.value) || t("touch.drive.nobody")], ["owner", words.who(record.value.owner, names.value)], ["kind", record.value.kind], ...(record.value.priority ? [["priority", record.value.priority]] : [])])
 
 const RUN = {
   approve: () => actions.onVerifyTerminal(true),

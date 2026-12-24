@@ -44,6 +44,7 @@ from kohakuterrarium.browser.protocol import (
 from kohakuterrarium.browser.proxy import EgressRecord
 from kohakuterrarium.browser.refs import frame_prefix
 from kohakuterrarium.browser.results import format_blocked
+from kohakuterrarium.browser.shown.tidy import tidy
 
 Call = Callable[[Callable[[], Awaitable[Any]], float, str], Awaitable[Any]]
 Redact = Callable[[str], str]
@@ -59,9 +60,10 @@ class Observation:
     """One read of a page.
 
     ``raw`` is the parse of the snapshot text (refs intact, used to judge
-    refs) and ``fresh`` its ref fingerprints; ``nodes`` is the cleaned tree
-    that results are rendered from. When the raw text was cut,
-    ``cut_from`` is its full length and ``raw_chars`` the length kept.
+    refs) and ``fresh`` its ref fingerprints; ``nodes`` is the cleaned tree in
+    which controls are looked for, ``shown`` the same in the fewer lines of a
+    result. When the raw text was cut, ``cut_from`` is its full length and
+    ``raw_chars`` the length kept. ``pdf`` is whether the tab shows a PDF.
     ``boxes`` maps refs to ``x,y,w,h`` when the read asked for boxes; the
     trees never carry them. ``frame_docs`` maps the ref prefix of an
     iframe's content (``f2``) to that frame's document id.
@@ -72,6 +74,7 @@ class Observation:
     title: str
     raw: list[snap.Node]
     nodes: list[snap.Node]
+    shown: list[snap.Node] = field(default_factory=list)
     passwords: tuple[str, ...] = ()
     dropped: int = 0
     note: str = ""
@@ -80,6 +83,7 @@ class Observation:
     raw_chars: int = 0
     boxes: dict[str, str] = field(default_factory=dict)
     frame_docs: dict[str, Any] = field(default_factory=dict)
+    pdf: bool = False
 
     @property
     def origin(self) -> str:
@@ -158,9 +162,11 @@ def _process(
     outcome = apply_probe(raw, ProbeResult.merge(results))
     nodes = withhold_field_values(outcome.nodes) if withhold else outcome.nodes
     nodes = _mark_frames(nodes, origins)
+    nodes = snap.clean(nodes)
     return {
         "raw": raw,
-        "nodes": snap.clean(nodes),
+        "nodes": nodes,
+        "shown": tidy(nodes),
         "passwords": outcome.passwords,
         "dropped": outcome.dropped,
         "fresh": snap.fingerprints(raw),

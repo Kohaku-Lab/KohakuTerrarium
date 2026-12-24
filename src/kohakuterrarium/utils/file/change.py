@@ -15,6 +15,8 @@ from difflib import SequenceMatcher
 from pathlib import Path
 from typing import Any
 
+from kohakuterrarium.utils.file.encoding import has_other_bytes
+
 MAX_KEPT_BYTES = 256 * 1024
 # Texts with more changed lines than this are kept as one hunk.
 _MAX_COMPARED = 4000
@@ -41,6 +43,8 @@ def text_digest(text: str) -> str:
 
 def text_change(path: str | Path, before: str | None, after: str) -> dict[str, Any]:
     """The change of ``path`` from ``before`` to ``after``; None means no file."""
+    if has_other_bytes((before or "") + after):
+        return lost_change(path, "text")
     change: dict[str, Any] = {"id": uuid.uuid4().hex[:12], "path": str(path)}
     if before is None:
         lines = len(split_lines(after))

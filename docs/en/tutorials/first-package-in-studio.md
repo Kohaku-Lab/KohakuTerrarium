@@ -81,17 +81,18 @@ list of workspaces.
 
 ## Step 6: On the other computer
 
-Take the folder `plant-shop` there, or push it to a git address. Then, in the page of that
-KT, **Library** → **Install from source** with the folder or the address, or in a terminal:
+Take the folder `plant-shop` there, as a folder or a zip file, or push it to a git address. Then, in the page of that
+KT, **Library** → **Install from source** with the folder, the zip file or the address, or in a terminal:
 
 ```bash
 kt install ./plant-shop
 kt ui @plant-shop/creatures/clerk
 ```
 
-Does the creature use another package, such as `kt-biome`? Then the page says so when the
-package is made, and its `README.md` says it too: install that one there as well. A Python
-library that your tool imports goes into `kohaku.yaml`:
+Does the creature use another package, such as `kt-biome`? KT puts it into `kohaku.yaml`, and
+it is installed along with yours. One that exists only on your computer cannot come along: the
+page names it when the package is made, and the `README.md` too. A Python library that your
+tool imports goes into `kohaku.yaml`:
 
 ```yaml
 python_dependencies:
@@ -102,5 +103,6 @@ python_dependencies:
 
 - [First Package](first-package.md): the same by hand, with a plugin that has a setting and a
   test.
+- [Share a package](sharing-a-package.md): versions, updates and the marketplace.
 - [Packages](../guides/packages.md): what else a package can hold, and how to publish it.
 - [Creatures](../guides/creatures.md): everything a creature's config can say.

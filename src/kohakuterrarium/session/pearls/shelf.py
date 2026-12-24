@@ -84,7 +84,7 @@ def _read(path: Path, read: Callable[[SessionStore, Path], _T]) -> _T:
     """Read the session at ``path`` through the store that writes it, or its file."""
     if (asked := _ask_running(path, read)) is not None:
         return asked.result()
-    store = SessionStore.open_readonly(path)
+    store = SessionStore.open_readonly(path, snapshot=True)
     try:
         return read(store, path)
     finally:
@@ -135,6 +135,7 @@ def _row(folder: Path, creature: str, pearl: dict[str, Any]) -> dict[str, Any]:
         "title": pearl["title"],
         "creature": creature,
         "latest": newest["number"],
+        "version_id": newest["version_id"],
         "made_at": newest["made_at"],
         "made_by": pearl["versions"][0].get("made_by"),
         "media_type": newest.get("media_type"),

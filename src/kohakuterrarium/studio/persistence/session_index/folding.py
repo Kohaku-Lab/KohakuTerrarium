@@ -19,7 +19,7 @@ SCORE = "_fts_score"
 
 _PART_KEYS = ("name", "node_id", "agents", "status", "lifecycle", "merged_into")
 # What a list says about the talk of a session: all of it is that of one creature.
-_TALK = ("preview", "last_user", "last_reply", "turn_count")
+_TALK = ("last_user", "last_reply", "turn_count")
 _SUMMARY = ("summary", "summary_source")
 _ORIGIN = ("node_id", "pwd", "config_path", "config_type", "created_at")
 
@@ -50,6 +50,33 @@ def fold(rows: Iterable[Row], every: Iterable[Row]) -> list[Row]:
             where = places.get(home) or [_place_of(row)]
             listed[home] = {**shown, **score, PLACES: where}
     return list(listed.values())
+
+
+def with_forks(rows: list[Row]) -> list[Row]:
+    """``rows``, each with the forks that name it beside those it records itself.
+
+    A session in an older format records none, for its file stays as it was.
+    """
+    made: dict[str, dict[str, frozenset[str]]] = {}
+    for row in rows:
+        parent = str(row.get("parent_session_id") or "")
+        if parent and not row.get("kept_from"):
+            names = _names(row)
+            child = min(names - {row["name"]}, default=row["name"])
+            made.setdefault(parent, {})[child] = names
+    if not made:
+        return rows
+    out = []
+    for row in rows:
+        known = list(row.get("forked_children") or ())
+        found = {k: v for name in _names(row) for k, v in made.get(name, {}).items()}
+        more = [child for child, names in found.items() if names.isdisjoint(known)]
+        out.append({**row, "forked_children": known + more} if more else row)
+    return out
+
+
+def _names(row: Row) -> frozenset[str]:
+    return frozenset(((row.get("kin") or {}).get("names") or ())) | {row["name"]}
 
 
 def fold_words(found: Iterable[Iterable[Row]], every: Iterable[Row]) -> list[Row]:
@@ -153,6 +180,7 @@ def _one_row(parts: list[Row]) -> Row:
         **{key: talk.get(key) for key in _TALK},
         **{key: told.get(key) for key in _SUMMARY},
         "title": next((one["title"] for one in parts if one.get("title")), ""),
+        "preview": next((one["preview"] for one in parts if one.get("preview")), ""),
         "agents": _union(parts, "agents"),
         "creatures": [name for one in parts for name in one.get("creatures") or ()],
         "owners": _union(parts, "owners"),
@@ -214,5 +242,6 @@ __all__ = [
     "merged_under",
     "nodes_of",
     "places_of",
+    "with_forks",
     "with_stop_reasons",
 ]

@@ -34,6 +34,17 @@ class DefaultTimeout(float):
     """A time limit nobody asked for; an asked-for limit is an ordinary number."""
 
 
+class DefaultMaxOutput(int):
+    """An output limit nobody asked for, in bytes; it also holds for tokens.
+
+    An asked-for limit is an ordinary number.
+    """
+
+
+# About 25,000 tokens of English.
+DEFAULT_MAX_OUTPUT = DefaultMaxOutput(96 * 1024)
+
+
 @dataclass
 class ToolConfig:
     """Configure execution limits, environment, and background notification."""
@@ -42,7 +53,7 @@ class ToolConfig:
     # Seconds after which a call without a time limit of its own moves to the
     # background; 0 keeps it in its turn, where the default limit ends it.
     background_after: float = 60.0
-    max_output: int = 256 * 1024
+    max_output: int = DEFAULT_MAX_OUTPUT
     working_dir: str | None = None
     env: dict[str, str] = field(default_factory=dict)
     notify_controller_on_background_complete: bool = True
@@ -77,6 +88,8 @@ class ToolContext:
     job_id: str = ""
     # a tool whose command writes to a file tells which one, so its output can be read live
     report_output_file: Callable[[Path], None] | None = None
+    # and which process runs it
+    report_process: Callable[[Any], None] | None = None
 
     @property
     def channels(self) -> Any:
@@ -323,6 +336,10 @@ class BaseTool(UIOwnerMixin):
     # A call that takes long goes on in the background instead of being ended.
     moves_to_background: bool = False
 
+    # The result is what a command printed: without a configured limit, the beginning
+    # and the end of a long one, together this many bytes.
+    printed_limit: ClassVar[int] = 0
+
     # How inline media in results is transported and shown; a result may
     # override it through ``ToolResult.metadata["media_policy"]``.
     media_policy: MediaPolicy = MediaPolicy()
@@ -381,6 +398,14 @@ class BaseTool(UIOwnerMixin):
             or not isinstance(self.config.timeout, DefaultTimeout)
             or self.config.background_after <= 0
         )
+
+    @property
+    def output_limit(self) -> int:
+        """Bytes of text that a result may hold; 0 for any number."""
+        limit = self.config.max_output
+        if self.printed_limit and isinstance(limit, DefaultMaxOutput):
+            return DefaultMaxOutput(self.printed_limit)
+        return limit
 
     def only_reads(self, args: dict[str, Any]) -> bool:
         """Whether this call changes nothing, for a tool whose other calls do.

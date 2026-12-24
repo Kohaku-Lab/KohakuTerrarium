@@ -37,6 +37,14 @@ html.dark .kt-graph-surface {
   box-shadow: none;
   outline: none;
 }
+.kt-graph-surface .kt-graph-canvas:focus-visible {
+  outline: 2px solid var(--kg-mark-iolite);
+  outline-offset: -2px;
+}
+.kt-graph-surface .vue-flow__node:focus-visible > :first-child {
+  outline: 2px solid var(--kg-mark-iolite);
+  outline-offset: 3px;
+}
 
 .kt-graph-surface .vue-flow__controls {
   box-shadow: none;
@@ -85,6 +93,20 @@ html.dark .kt-graph-surface .vue-flow__controls-button:hover {
 @media (pointer: coarse) {
   .kt-graph-toolbar select.kt-graph-select {
     width: 7.5rem;
+  }
+}
+/* The same on an iPad across, beside the list of sessions. */
+@media (pointer: coarse) {
+  @container (min-width: 860px) and (max-width: 920px) {
+    .kt-graph-toolbar > div {
+      column-gap: 0.375rem;
+    }
+    .kt-graph-toolbar select.kt-graph-select {
+      width: 6.75rem;
+    }
+    .kt-graph-toolbar .kt-graph-toolbar-search {
+      min-width: 5.5rem;
+    }
   }
 }
 @container (max-width: 1080px) {

@@ -50,15 +50,6 @@ export const driveSettingsAPI = {
   },
 
   /**
-   * Validate a candidate settings mapping without persisting. Resolves to
-   * ``{ok: true}`` or rejects with the typed validation error (HTTP 400).
-   */
-  async validate(settings, node = "_host") {
-    const { data } = await api.post(`${PREFIX}/validate`, { settings }, nodeParams(node))
-    return data
-  },
-
-  /**
    * Persist validated settings (admin-gated, optimistic-concurrency checked).
    * A stale ``expected_revision`` rejects with HTTP 409 and nothing is written.
    * Returns ``{ok, revision, durability}``.

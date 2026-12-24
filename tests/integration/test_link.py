@@ -120,6 +120,8 @@ class TestLink:
             assert not re.search(r"^ {4}kt-link|`kt-link", skill, re.MULTILINE)
             code, said = await agent.run(*line.split(), "--name", "claude")
             assert code == 0 and "You are claude" in said and "(normal)" in said
+            # It is told at once how to talk here, and nothing of managing the whole KT.
+            assert "ask NAME" in said and "kt_set" not in said
             assert "claude  normal  ada  seen 0 min ago" in (await user("list"))[1]
 
             # It is a member everybody sees, marked as a guest.
@@ -154,7 +156,7 @@ class TestLink:
             await answers(graph_id, "submit", remarks=[remark])
             said = (await agent.run("wait", "--for", "30"))[1]
             assert f'[answer to {fix_id} "The fix is ready"]' in said
-            assert "1. fix.diff:1: say why" in said
+            assert "- fix.diff:1: say why" in said
             again = ("--id", fix_id, "--show", "fix.diff", "--for", "30")
             waiting = asyncio.create_task(agent.run("ask", "user", *again))
             await wait_until(

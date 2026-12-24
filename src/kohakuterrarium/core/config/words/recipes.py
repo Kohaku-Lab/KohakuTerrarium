@@ -44,8 +44,8 @@ WORDS: dict[str, tuple[str, ...]] = {
         "`root.name` hat keine Wirkung: Die Wurzel heißt immer `root`",
     ),
     "Terrarium recipe contains duplicate logical creature name(s): {names}. Logical creature names must be unique within one recipe.": (
-        "這份配方裡有好幾個生物同名：{names}。同一份配方裡，每個生物的名稱都要不同。",
-        "这份配方里有好几个生物同名：{names}。同一份配方里，每个生物的名称都要不同。",
+        "這份配方裡有好幾隻生物同名：{names}。同一份配方裡，每隻生物的名稱都要不同。",
+        "这份配方里有好几只生物同名：{names}。同一份配方里，每只生物的名称都要不同。",
         "このレシピには同じ名前のクリーチャーが複数あります: {names}。一つのレシピの中では、名前はすべて違っていなければなりません。",
         "이 레시피에 이름이 같은 크리처가 여럿 있습니다: {names}. 한 레시피 안에서는 이름이 모두 달라야 합니다.",
         "Mehrere Kreaturen des Rezepts heißen gleich: {names}. In einem Rezept braucht jede ihren eigenen Namen.",
@@ -58,8 +58,8 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Das Rezept hat `root:`, also darf keine andere Kreatur 'root' heißen",
     ),
     "Terrarium recipe contains duplicate creature name alias(es): {names}. Display and configured names must be unique within one graph.": (
-        "團隊裡有好幾個生物用到同一個名稱：{names}。每個生物的名稱都要不同。",
-        "团队里有好几个生物用到同一个名称：{names}。每个生物的名称都要不同。",
+        "團隊裡有好幾隻生物用到同一個名稱：{names}。每隻生物的名稱都要不同。",
+        "团队里有好几只生物用到同一个名称：{names}。每只生物的名称都要不同。",
         "チームの複数のクリーチャーが同じ名前を使っています: {names}。名前はすべて違っていなければなりません。",
         "팀의 여러 크리처가 같은 이름을 씁니다: {names}. 이름은 모두 달라야 합니다.",
         "Mehrere Kreaturen des Teams haben denselben Namen: {names}. Jede braucht ihren eigenen.",

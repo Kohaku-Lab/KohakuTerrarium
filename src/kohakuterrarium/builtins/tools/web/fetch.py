@@ -11,7 +11,6 @@ from kohakuterrarium.builtins.tools.web.deepseek import (
     DeepSeekWebClient,
     DeepSeekWebError,
     DeepSeekWebTransientError,
-    bounded_text,
     integer_argument,
     validate_url,
 )
@@ -23,6 +22,7 @@ from kohakuterrarium.builtins.tools.web.page.markdown import (
     page_text,
     whole_page,
 )
+from kohakuterrarium.core.tools.output_size import beginning
 from kohakuterrarium.llm.recovery.service import service_refusal
 from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
 from kohakuterrarium.utils.deferred import deferred_module
@@ -43,6 +43,8 @@ _BY_STATUS = {
     451: "blocked",
 }
 MAX_CONTENT_SIZE = 100_000  # Bound fetched pages before adding them to context.
+# Of the answer, room for the remark on how to go on.
+_REMARK_BYTES = 200
 
 
 @register_builtin("web_fetch")
@@ -114,6 +116,10 @@ class WebFetchTool(BaseTool):
             limit = integer_argument(
                 args.get("max_length", MAX_CONTENT_SIZE), "max_length", MAX_CONTENT_SIZE
             )
+            offset = args.get("offset") or 0
+            if str(offset) != "0":
+                offset = integer_argument(offset, "offset")
+            offset = int(offset)
         except DeepSeekWebError as exc:
             return ToolResult(error=str(exc))
         if "://" not in url:
@@ -145,10 +151,11 @@ class WebFetchTool(BaseTool):
         content = result.get_text_output()
         metadata.update(
             content_chars=len(content),
-            truncated=len(content) > limit,
             duration_ms=round((time.monotonic() - started) * 1000, 1),
         )
-        result.output = bounded_text(content, limit)
+        part, end = _part_of(content, offset, limit, self.output_limit)
+        result.output = part
+        metadata["truncated"] = end < len(content)
         result.metadata = {**metadata, "session_metadata": dict(metadata)}
         return result
 
@@ -178,6 +185,23 @@ class WebFetchTool(BaseTool):
             if text := whole_page(answer.text):
                 return reading.done("httpx", text)
         return ToolResult(error=reading.why())
+
+
+def _part_of(page: str, offset: int, limit: int, most: int) -> tuple[str, int]:
+    """``limit`` characters of ``page`` from ``offset`` on, and where they end.
+
+    ``most`` is what the answer may hold; 0 for any size.
+    """
+    if offset and offset >= len(page):
+        none = f"[The page has {len(page)} characters, none from offset {offset} on.]"
+        return none, len(page)
+    part = page[offset : offset + limit]
+    if most:
+        part = beginning(part, most - min(_REMARK_BYTES, most // 4), most)
+    end = offset + len(part)
+    if end < len(page):
+        part += f"\n[Characters {offset}-{end} of {len(page)}; offset={end} goes on.]"
+    return part, end
 
 
 class _Reading:

@@ -1,6 +1,6 @@
 <template>
   <SettingsGroup data-place="agents-folders" :title="t('remote.agents.folders.title')" :description="t('remote.agents.folders.hint')" data-test="agents-folders">
-    <button v-for="folder in shown" :key="folder.path" type="button" role="checkbox" :aria-checked="Boolean(folder.id)" class="w-full px-4 py-2.5 flex items-start gap-3 text-left bg-transparent border-none cursor-pointer hover:bg-warm-100/60 dark:hover:bg-warm-800/40 disabled:cursor-default" :disabled="remote.busy" :data-folder="folder.path" :data-control="`agents.folder:${folder.path}`" @click="toggle(folder)">
+    <button v-for="folder in shown" :key="folder.path" type="button" role="checkbox" :aria-checked="Boolean(folder.id)" class="w-full px-4 py-2.5 flex items-start gap-3 text-left bg-transparent border-none cursor-pointer hover:bg-warm-200/60 dark:hover:bg-warm-800/40 disabled:cursor-default" :disabled="remote.busy" :data-folder="folder.path" :data-control="`agents.folder:${folder.path}`" @click="toggle(folder)">
       <span class="mt-0.5 shrink-0 kt-text-emphasis" :class="folder.id ? 'i-carbon-checkbox-checked-filled text-iolite dark:text-iolite-light' : 'i-carbon-checkbox text-warm-400'" />
       <span class="flex-1 min-w-0">
         <span class="block kt-text-body text-warm-800 dark:text-warm-100 break-words">{{ folder.name }}</span>
@@ -8,7 +8,7 @@
         <span v-if="folder.there === false" class="block kt-text-caption text-amber-shadow dark:text-amber-light">{{ t("remote.agents.folders.gone") }}</span>
       </span>
     </button>
-    <button type="button" class="w-full px-4 py-2.5 flex items-center gap-3 text-left bg-transparent border-none cursor-pointer kt-text-body text-warm-600 dark:text-warm-300 hover:bg-warm-100/60 dark:hover:bg-warm-800/40" data-control="agents.folder-other" data-action="other-folder" @click="picking = true"><span class="i-carbon-add shrink-0 kt-text-emphasis" />{{ t("remote.agents.folders.other") }}</button>
+    <button type="button" class="w-full px-4 py-2.5 flex items-center gap-3 text-left bg-transparent border-none cursor-pointer kt-text-body text-warm-600 dark:text-warm-300 hover:bg-warm-200/60 dark:hover:bg-warm-800/40" data-control="agents.folder-other" data-action="other-folder" @click="picking = true"><span class="i-carbon-add shrink-0 kt-text-emphasis" />{{ t("remote.agents.folders.other") }}</button>
     <DirectoryPickerDialog v-if="picking" v-model="picking" @pick="remote.addFolder($event)" />
   </SettingsGroup>
 </template>

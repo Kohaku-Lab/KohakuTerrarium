@@ -29,7 +29,7 @@ import { useV2T } from "@/features/session/model/v2Strings"
 import SectionShell from "@/features/session/settings/SectionShell.vue"
 import SettingsGroup from "@/design/settings/SettingsGroup.vue"
 import SettingsRow from "@/design/settings/SettingsRow.vue"
-import { onShownAgain } from "@/features/session/settings/useSectionTarget"
+import { onShownAgain } from "@/design/settings/useSectionLoad"
 import { registryAPI } from "@/platform/api/api"
 
 /** Installed packages (creatures, terrariums, tools, plugins), grouped by type. */

@@ -30,7 +30,7 @@ function answer(item, id, values) {
 }
 
 watch(
-  () => items.value.length,
+  () => items.value.length + waiting.unsent.value.length,
   (n) => n || close(),
 )
 </script>

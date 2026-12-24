@@ -1,11 +1,11 @@
 <template>
   <TouchSession v-if="isCompact" :machine="machine" :session-name="sessionName" @stop="$emit('stop')" />
   <div v-else class="kt-v2 kt-v2-canvas h-full flex flex-col overflow-hidden" data-test="session-v2">
-    <div class="kt-pane shrink-0"><SessionBar @stop="$emit('stop')" /></div>
+    <div class="kt-pane shrink-0" data-region><SessionBar @stop="$emit('stop')" /></div>
     <MachineNotice v-if="machine" strip :machine="machine" :session-name="sessionName" />
     <SplitNotice />
     <ConfigNotes />
-    <div class="flex-1 min-h-0 relative overflow-hidden">
+    <div class="flex-1 min-h-0 relative overflow-hidden" data-region>
       <KeepAlive :include="kept">
         <component :is="current" :key="ctx.tab.value" class="absolute inset-0" />
       </KeepAlive>
@@ -26,11 +26,11 @@ import { provideSessionQuestions } from "@/features/session/model/questions"
 import { TABS } from "@/features/session/model/registry"
 import { useEditorLink } from "@/features/session/model/editor/useEditorLink"
 import { createSessionV2, provideSessionV2 } from "@/features/session/model/sessionContext"
-import { awayInstance } from "@/features/session/model/sessionModel"
+import { awayInstance } from "@/features/session/model/creatures"
 import { useSessionCommands } from "@/features/session/model/useSessionCommands"
 import { useUnseenWork } from "@/features/session/model/useUnseenWork"
 import { firstMessageOf } from "@/features/shell/newSession/firstMessage"
-import { TouchSession } from "@/features/shell/touch/lazyParts"
+import { TouchSession } from "@/features/session/lazyTouch"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { useDensity } from "@/platform/device/useDensity"
 import { useChatStore } from "@/features/chat/store/chat"

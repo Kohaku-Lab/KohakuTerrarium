@@ -183,7 +183,7 @@ def _may_run_again(service: "MultiNodeTerrariumService", part: Part) -> bool:
         return False
     machine = part["machine"]
     away = machine == HOST_NODE or machine not in service._remotes
-    return away or _place(part) in service._record.awaited
+    return away or _place(part) in service._record.not_whole
 
 
 def _as_before(part: Part, before: Part | None) -> Part:

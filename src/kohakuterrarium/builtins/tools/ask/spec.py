@@ -2,6 +2,7 @@
 
 import contextlib
 import json
+from collections.abc import Callable
 from typing import Any
 
 from kohakuterrarium.builtins.plugins.permgate.arguments import (
@@ -121,7 +122,7 @@ async def _options(raw: Any, shelf: Shelf, question_id: str) -> list[dict[str, A
 
 
 def _calls(raw: Any, shelf: Shelf) -> list[dict[str, str]]:
-    entries = [str(one) for one in _entries(raw)]
+    entries = _entries(raw)
     if len(entries) > MAX_CALLS:
         raise ValueError(f"`then` takes up to {MAX_CALLS} calls")
     registry = getattr(shelf.agent, "registry", None)
@@ -132,9 +133,43 @@ def _calls(raw: Any, shelf: Shelf) -> list[dict[str, str]]:
 
     cwd = str(getattr(shelf.context, "working_dir", "") or "")
     return [
-        read_call(one, cwd, current_call, lambda args: describe_args(shown_args(args)))
+        read_call(
+            _written(one, current_call),
+            cwd,
+            current_call,
+            lambda args: describe_args(shown_args(args)),
+        )
         for one in entries
     ]
+
+
+def _written(entry: Any, is_call: Callable[[str, dict[str, Any]], Any]) -> str:
+    """An entry of ``then`` as text, also when it is given as an object.
+
+    Raises ``ValueError`` for an object that is no whole call of a tool there is.
+    """
+    if isinstance(entry, str):
+        return entry
+    rest = dict(entry) if isinstance(entry, dict) else {}
+    if rest.keys() == {"command"} and isinstance(rest["command"], str):
+        return rest["command"]
+    tool = rest.pop("tool", None) or rest.pop("name", None)
+    if inner := rest.keys() & {"args", "arguments"}:
+        args = rest.pop(inner.pop())
+        # What stands beside the arguments would be lost.
+        args = None if rest else args
+    else:
+        args = rest
+    if isinstance(args, str):
+        with contextlib.suppress(ValueError):
+            args = json.loads(args)
+    if isinstance(tool, str) and isinstance(args, dict) and is_call(tool, args):
+        return f"{tool} {json.dumps(args)}"
+    raise ValueError(
+        f"an entry of `then` cannot be read: {json.dumps(entry, default=str)}. Give a "
+        'command, "git merge x", or a tool you have and its arguments, '
+        '{"tool": "write", "args": {"path": "a.txt", "content": "..."}}'
+    )
 
 
 def _entries(raw: Any) -> list[Any]:

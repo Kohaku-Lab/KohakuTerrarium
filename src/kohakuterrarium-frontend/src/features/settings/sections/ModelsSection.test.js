@@ -10,6 +10,7 @@ vi.mock("@/platform/api/api", async (original) => ({
   settingsAPI: {
     getDefaultModel: async () => ({ default_model: server.standard }),
     getCompactModel: async () => ({ compact_model: server.compaction }),
+    lookAtBackend: async () => null,
     setDefaultModel: async (name) => ({ default_model: (server.standard = name) }),
     saveProfile: async (payload) => {
       const { create_only, ...profile } = payload

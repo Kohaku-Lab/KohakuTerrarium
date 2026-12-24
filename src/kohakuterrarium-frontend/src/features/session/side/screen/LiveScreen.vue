@@ -5,8 +5,9 @@
       <span class="flex-1" />
       <KButton v-if="seen && usable && isCompact" size="sm" icon="i-carbon-keyboard" :aria-label="t('side.screen.keyboard')" @click="viewEl?.focus()" />
       <KButton v-if="mine" size="sm" variant="primary" data-action="give-back" @click="send({ type: 'give_back' })">{{ t("side.screen.giveBack") }}</KButton>
+      <KButton v-else-if="seen && name && !typing" size="sm" :variant="atWork ? 'primary' : undefined" data-action="take" @click="take">{{ t("side.screen.take") }}</KButton>
     </div>
-    <WorkWindowLine v-if="seen && screen.window" :title="screen.window.title" :users="screen.window.users" :job-id="jobId" class="shrink-0 px-3 py-1 border-b kt-v2-line" />
+    <div v-if="seen && screen.window && $slots.window" class="shrink-0 px-3 py-1 border-b kt-v2-line"><slot name="window" :window="screen.window" /></div>
     <div v-if="mine" class="shrink-0 flex items-center gap-2 px-3 py-1.5 kt-text-caption bg-amber/10 text-amber-shadow dark:text-amber-light" role="status" data-test="screen-held">
       <span class="flex-1 min-w-0">{{ heldText }}</span>
       <KButton v-if="screen.returns_in != null" size="sm" data-action="keep" @click="send({ type: 'keep' })">{{ t("side.screen.keep") }}</KButton>
@@ -24,8 +25,9 @@
     <p v-if="readable" class="shrink-0 m-0 px-3 py-1.5 kt-text-caption bg-amber/10 text-amber-shadow dark:text-amber-light" role="status" data-test="screen-open-line">{{ t("side.screen.page.openLine") }}</p>
     <template v-if="seen">
       <p v-for="card in cards" :key="card.program" class="shrink-0 m-0 px-3 py-1.5 kt-text-caption bg-amber/10 text-amber-shadow dark:text-amber-light" role="status" data-test="screen-card">{{ t("side.screen.card", card) }}</p>
+      <p v-if="screen.slow" class="shrink-0 m-0 px-3 py-1.5 kt-text-caption text-warm-500" role="status" data-test="screen-slow">{{ t("side.screen.slow") }}</p>
     </template>
-    <ScreenView v-if="seen" ref="viewEl" :live="live" :size="screen.size" :usable="usable" :held="held" :touched="screen.place === 'android'" :label="t('side.screen.keyboard')" @step="input" @fit="fit" @typing="typing = $event">
+    <ScreenView v-if="seen" ref="viewEl" :live="live" :size="screen.size" :usable="usable" :held="held" :touched="screen.place === 'android'" :name="t('side.screen.title')" :label="t('side.screen.keyboard')" @step="input" @fit="fit" @typing="typing = $event">
       <PageAsks :dialog="screen.dialog" :field="screen.field" :files="screen.files" :handing="handing" :usable="usable" @step="input" @hand="hand" />
       <template v-if="isCompact && !typing" #below>
         <div class="flex items-center gap-3">
@@ -33,13 +35,11 @@
             <p v-if="atWork" class="m-0 pt-2 kt-text-body text-warm-800 dark:text-warm-100" data-test="screen-doing">{{ doingText }}</p>
             <p v-if="before" class="m-0 pt-1 truncate kt-text-caption text-warm-500" data-test="screen-before">{{ before }}</p>
           </div>
-          <KButton v-if="atWork" class="shrink-0 mt-2" size="sm" variant="primary" data-action="take" @click="take">{{ t("side.screen.take") }}</KButton>
         </div>
       </template>
       <Transition name="kt-screen-take">
-        <div v-if="atWork && !isCompact" class="absolute bottom-4 left-1/2 -translate-x-1/2 max-w-[90%] flex items-center gap-2.5 kt-text-caption text-warm-700 dark:text-warm-200 kt-v2-float kt-v2-edge rounded-lg border shadow-md pl-3 pr-1.5 py-1.5" data-test="screen-busy">
+        <div v-if="atWork && !isCompact" class="absolute bottom-4 left-1/2 -translate-x-1/2 max-w-[90%] flex items-center gap-2.5 kt-text-caption text-warm-700 dark:text-warm-200 kt-v2-float kt-v2-edge rounded-lg border shadow-md px-3 py-1.5" data-test="screen-busy">
           <span class="min-w-0 truncate">{{ doingText }}</span>
-          <KButton size="sm" variant="primary" data-action="take" @click="take">{{ t("side.screen.take") }}</KButton>
         </div>
       </Transition>
     </ScreenView>
@@ -69,7 +69,6 @@ import { computed, ref, watch } from "vue"
 
 import KButton from "@/design/ActionButton.vue"
 import { useFileLinks } from "@/features/chat/markdown/fileLinks"
-import WorkWindowLine from "@/features/chat/tools/WorkWindowLine.vue"
 import { useV2T } from "@/features/session/model/v2Strings"
 import PageAsks from "@/features/session/side/screen/PageAsks.vue"
 import PageBar from "@/features/session/side/screen/PageBar.vue"
@@ -85,18 +84,19 @@ const SEAT_CLOSED = /^the second Windows seat is not /
  * One screen, live: a desktop or a browser of the creature `name`, which `stream`
  * (`useScreenStream`) brings. One that does not run starts when it is shown first. Mouse and
  * keyboard on the picture work at once; while the creature is in the middle of a list of steps, the
- * user takes over first. That is offered as long as it is `working` here, also between two lists.
+ * user takes over first. The button for it is always there, whether the creature works or rests;
+ * `working` says that it is in a turn here, also between two lists.
  * `blocked` says why there is nothing to show, `place` which screen is meant before it is there. A
  * screen opened from a card of an earlier turn shows its `kept` picture and starts nothing, unless
  * it runs; "" when there is none. On a small display the words about the creature stand under the
  * picture. `addressFirst`: an empty browser waits for an address. Slots: `head` at the start of the
- * top line, `ways` beside the buttons that try again.
+ * top line, `window` a line about the window of the user's desktop the creature works in, `ways`
+ * beside the buttons that try again.
  */
 const props = defineProps({
   stream: { type: Object, required: true },
   name: { type: String, default: "" },
   place: { type: String, default: "" },
-  jobId: { type: String, default: "" },
   working: { type: Boolean, default: false },
   addressFirst: { type: Boolean, default: false },
   blocked: { type: String, default: "" },

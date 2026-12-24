@@ -5,6 +5,7 @@ import uvicorn
 from kohakuterrarium.api.app import create_app
 from kohakuterrarium.serving.ending import REQUESTS_SECONDS
 from kohakuterrarium.serving.interpreter import tune_server_interpreter
+from kohakuterrarium.serving.page_socket import PageSocket
 from kohakuterrarium.serving.web import _resolve_config_dirs, server_address_lines
 from kohakuterrarium.utils.fd_limit import raise_fd_limit
 from kohakuterrarium.utils.logging import configure_utf8_stdio
@@ -43,5 +44,6 @@ if __name__ == "__main__":
         host=args.host,
         port=args.port,
         reload=args.reload,
+        ws=PageSocket,
         timeout_graceful_shutdown=REQUESTS_SECONDS,
     )

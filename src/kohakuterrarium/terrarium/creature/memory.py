@@ -37,25 +37,48 @@ def agent_patch_scratchpad(
 def agent_memory(agent: Any) -> dict[str, Any]:
     """The notes of the live branch, the team and the kept ones, the newest first.
 
-    ``kept`` tells whom the kept notes are shared with and where they lie, None
-    when there are none; ``team`` whether others would see a team note.
+    ``kept`` tells whom the kept notes are shared with, where they lie and which
+    files there are ``unread``; None when there are none. ``team`` says whether
+    others would see a team note.
     """
     kept, team = kept_of(agent), team_of(agent)
     notes = [*reversed(agent.scratchpad.notes.current().values())]
     for shared in shared_places(agent).values():
         notes += reversed(shared.current().values())
+    place = None
+    if kept is not None and kept.place:
+        place = {**kept.place.to_dict(), "unread": kept.unread()}
     return {
         "notes": [note.to_dict() for note in notes],
-        "kept": kept.place.to_dict() if kept is not None and kept.place else None,
+        "kept": place,
         "team": team is not None and team.shared(),
     }
 
 
 async def read_memory(agent: Any) -> dict[str, Any]:
-    """:func:`agent_memory` with the kept notes as they are on disk now."""
-    if (kept := kept_of(agent)) is not None:
-        await kept.refresh()
-    return agent_memory(agent)
+    """:func:`agent_memory` with the kept notes as they are on disk now.
+
+    ``former`` in ``kept`` has the projects whose folder is gone and whose notes
+    may be meant for this one, while this one has none.
+    """
+    if (kept := kept_of(agent)) is None:
+        return agent_memory(agent)
+    await kept.refresh()
+    memory = agent_memory(agent)
+    if memory["kept"]:
+        memory["kept"]["former"] = [one.to_dict() for one in await kept.former()]
+    return memory
+
+
+async def agent_take_memory_over(agent: Any, folder: str) -> dict[str, Any]:
+    """Go on with the kept notes of the project that lay in ``folder``."""
+    kept = kept_of(agent)
+    if kept is None:
+        raise ValueError("The memory of this creature is off")
+    await kept.refresh()
+    if not await kept.take_over(folder):
+        raise ValueError(f"No kept notes of a project that was at {folder}")
+    return await read_memory(agent)
 
 
 async def agent_change_memory(

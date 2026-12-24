@@ -25,14 +25,20 @@ def project_key(path: str | Path) -> str:
     is the folder itself. The key can be used as a folder name, and stays the same
     when the project went to another computer together with KT.
     """
-    root = first_at(str(_project_root(Path(os.path.realpath(path)))))
+    return key_of(project_root(path))
+
+
+def key_of(root: Path) -> str:
+    """The key of the project whose folder is ``root``."""
+    root = first_at(str(root))
     digest = hashlib.sha256(spelled(root).encode("utf-8", "surrogatepass"))
     name = _UNSAFE.sub("-", root.name).strip("-.")[:_NAME_LENGTH] or "root"
     return f"{name}-{digest.hexdigest()[:_HASH_LENGTH]}"
 
 
-def _project_root(folder: Path) -> Path:
-    """The main checkout around ``folder``, a bare repository, or ``folder``."""
+def project_root(path: str | Path) -> Path:
+    """The main checkout around ``path``, a bare repository, or ``path`` (blocking)."""
+    folder = Path(os.path.realpath(path))
     try:
         repo = find_repo(folder)
     except (git.GitViewError, OSError):
@@ -45,4 +51,4 @@ def _project_root(folder: Path) -> Path:
     return common.parent if common.name == ".git" else common
 
 
-__all__ = ["project_key"]
+__all__ = ["key_of", "project_key", "project_root"]

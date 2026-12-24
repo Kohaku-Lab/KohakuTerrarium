@@ -149,6 +149,19 @@ class TestIndexing:
         assert memory._index.head["revision"] == 3
         assert len(memory.search("part", k=10)) == 3
 
+    def test_long_events_are_read_about_once(self, open_memory):
+        read = []
+
+        class Rows(list):
+            def __getitem__(self, wanted):
+                found = super().__getitem__(wanted)
+                read.extend(found if isinstance(wanted, slice) else [found])
+                return found
+
+        rows = Rows(say(f"needle {i} " + "x " * 5_000) for i in range(300))
+        assert open_memory().index_events("alice", rows) >= 300
+        assert len(read) < 3 * len(rows)
+
     def test_an_interrupted_step_is_not_searchable_and_is_done_again(
         self, open_memory, monkeypatch
     ):

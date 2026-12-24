@@ -92,9 +92,3 @@ export function parseActor(actor) {
   if (idx < 0) return { kind: "", identity: actor }
   return { kind: actor.slice(0, idx), identity: actor.slice(idx + 1) }
 }
-
-/** Short human owner/assignee label. */
-export function actorLabel(actor) {
-  const { identity } = parseActor(actor)
-  return identity || "—"
-}

@@ -57,6 +57,9 @@ with tables:
 - `history_blocks`: SQLite FTS5 index over events (keyword search).
 - `history_vectors`: vectors of the same blocks (optional).
 - `memory_state`: how far both have been built.
+  A running session and `kt embedding` keep these three tables here. A search of a
+  saved session writes to `.kt-search/<session>.kohakutr.search` beside it instead,
+  and uses the vectors of the session file again.
 - `*.artifacts/` sibling directory: binary outputs such as generated
   images, stored next to the `.kohakutr` file rather than inside SQLite.
 
@@ -139,6 +142,11 @@ it locked, the conversation goes on in memory: messages are shown and answered, 
 one line in the chat says what is wrong. KT tries again every second and then writes
 everything. Only what was said since is lost if the session or KT is closed before that. A locked file
 holds up the first message for about five seconds, the ones after it not at all.
+
+The same holds for a session folder on a drive that is pulled out or drops off the
+network: the conversation goes on, and everything is written once the drive is back.
+When KT starts while the drive is not there, the sessions that ran wait with the
+reason and come back by themselves once it is connected.
 
 The source stays for KohakuTerrarium 2.x. That is why the name ends in `-v4` and
 not in `.v4`: 2.2 refuses a session with a `.vN` file it does not know. The new

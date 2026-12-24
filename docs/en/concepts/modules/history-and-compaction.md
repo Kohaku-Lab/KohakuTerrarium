@@ -130,7 +130,17 @@ projects instead, and a path names a folder of your own. The Memory panel
 shows where the folder is. You may open, edit, copy or delete the files by hand.
 
 - Kept notes come at the start of a session and after a summary, behind the
-  session's own, and take half of the space at most.
+  session's own, and take half of the space at most. What you wrote comes
+  first, then the newest; a long note gives way to short ones. The others are
+  listed with their first line and the day of their last change, and
+  `read` with `find` looks for words in all of them.
+- After the creature writes a kept note, it is told which others speak of the
+  same, or still have a name it has just replaced, and corrects or deletes what
+  is out of date.
+- When a project's folder is renamed, its notes stay under the former name. While
+  the new one has none, the Memory panel and `/memory` offer them, and
+  `/memory from <project>` takes them over.
+- A file that is larger than 1 MB, or no text, is left out; the panel names it.
 - When another session, or you, change a kept note, a running creature is
   told with its next request.
 - Nobody writes over words they have not seen: of two sessions that change

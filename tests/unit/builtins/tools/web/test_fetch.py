@@ -1,6 +1,7 @@
 """Fetch backend selection, bounded content, and fallback boundaries."""
 
 import asyncio
+import re
 
 import httpx
 import pytest
@@ -35,16 +36,20 @@ def fetch_http(monkeypatch):
     return install
 
 
-async def test_deepseek_fetch_truncates_and_records_provenance(fetch_http):
+async def test_a_long_page_is_read_on_and_its_source_recorded(fetch_http):
     fetch_http(
         lambda request: httpx.Response(
             200, json={"title": "Article", "content": "# Page\n" + "x" * 200}
         )
     )
     tool = WebFetchTool(ToolConfig(extra={"backend": "deepseek"}))
-    result = await tool._execute({"url": "example.com", "max_length": 30})
+    call = {"url": "example.com", "max_length": 30}
+    result = await tool.execute(call)
     assert result.success
-    assert len(result.output) == 30 and result.output.endswith("[truncated]")
+    assert result.output.splitlines()[:2] == ["# Page", "x" * 23]
+    further = int(re.search(r"offset=(\d+) goes on", result.output)[1])
+    rest = await tool.execute({**call, "offset": further, "max_length": 1000})
+    assert rest.output.splitlines()[0] == "x" * 177
     assert result.metadata["session_metadata"]["title"] == "Article"
     assert result.metadata["session_metadata"]["backend"] == "deepseek"
     assert result.metadata["url"] == "https://example.com"
@@ -99,6 +104,22 @@ async def test_a_page_is_read_by_the_first_way_that_shows_it(
     assert result.metadata["requested_backend"] == "auto"
     assert result.metadata["backend"] == backend
     assert len(opened) == browsers
+
+
+async def test_the_error_page_of_a_site_is_not_the_page(fetch_http):
+    """The reader service gives the menus of a site around its "not found"."""
+    menus = "[Home](https://example.com/home)\n" * 300
+
+    def handle(request):
+        if request.url.host != "r.jina.ai":
+            return httpx.Response(404)
+        head = "Title: Gone\n\nWarning: Target URL returned error 404: Not Found\n\n"
+        return httpx.Response(200, text=head + menus)
+
+    fetch_http(handle)
+    result = await WebFetchTool()._execute({"url": "https://example.com/old"})
+    assert not result.success and "404" in result.error
+    assert len(result.error) < 600
 
 
 async def test_a_page_that_no_way_reads_says_what_each_met(fetch_http):

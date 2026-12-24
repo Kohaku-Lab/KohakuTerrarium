@@ -8,7 +8,7 @@ A look is the small dragon girl that stands for a creature or a Gems and acts ou
 | `store/`    | the set (`catalog.js`, fetched after the first screen), what the account has made (`madeLooks.js`), the switch and the sizes (`shown.js`)                           |
 | `own/`      | where a user makes one for a Gems: `useMaker.js` holds the draft, `example/` is what `scripts/looks/example.py` makes                                               |
 | `play/`     | what a figure acts (`situation.js`), when it plays which loop (`tempo.js`), when it notices the pointer (`visit.js`), how many of a crowd move at once (`stage.js`) |
-| `figure/`   | the figure itself, the face for small places, the one clock all of them move by                                                                                     |
+| `figure/`   | the figure itself, the face for small places, the clock all of them move by; it sleeps until a picture is due                                                       |
 | `chat/`     | the figure leaning on the composer                                                                                                                                  |
 | `graph/`    | the figure on or in a card of the graph                                                                                                                             |
 | `helpers/`  | an axolotl for each sub-agent, a fish for each command in the background                                                                                            |

@@ -50,9 +50,9 @@ If you want a guided first walk-through, go to [Tutorials](../tutorials/README.m
 - [Studio](studio.md): manage running sessions and saved state through the `Studio` class.
 - [Composition](composition.md): `>>`, `&`, `|`, `*` pipelines from Python.
 - [Programmatic Usage](programmatic-usage.md): embedding `Terrarium`, `Studio`, `Creature`, and lower-level `Agent` objects.
-- [Programmatic Drive](programmatic-drive.md): the runtime behind goals and other long-lasting work, from Python: create/administer Drives, propose completion, sidecar persistence, resume.
+- [Programmatic Drive](programmatic-drive.md): the runtime behind long-lasting work, from Python: create/administer Drives, propose completion, sidecar persistence, resume.
 - [Drive identity recovery](drive-identity-recovery.md): what Drives keep when a session is stopped, and stopping it again after a timeout.
-- [Goal](goal.md): `/goal`: a piece of work a creature keeps at over many turns until it is reached.
+- [Drives and /goal](goal.md): a piece of work a creature keeps at over many turns until its goal is reached.
 - [Gems](gems.md): creatures that look after your whole KT and wake by themselves.
 
 ## Persist and search

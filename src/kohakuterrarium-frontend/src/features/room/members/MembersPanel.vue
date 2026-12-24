@@ -1,5 +1,5 @@
 <template>
-  <aside class="kt-v2-panel kt-v2-edge h-full shrink-0 flex flex-col" :class="inside ? '' : 'border-l'" :style="inside ? null : { width: `${width}px`, maxWidth: 'max(15rem, 45%)' }" data-test="channel-members">
+  <aside class="kt-v2-panel kt-v2-edge h-full shrink-0 flex flex-col" :class="inside ? '' : 'border-l'" :style="inside ? null : { width: `${width}px`, maxWidth: 'max(15rem, 45%)' }" :data-region="inside ? null : ''" :aria-label="t('members.title')" data-test="channel-members">
     <div v-if="!inside" class="kt-v2-grip -left-[5px]" :class="{ 'is-dragging': dragging }" data-test="channel-members-grip" @pointerdown="startDrag" @dblclick="reset" />
     <p v-if="inside && people.about.value" class="shrink-0 px-3.5 pt-2.5 kt-text-caption leading-normal text-warm-500 [overflow-wrap:anywhere]">{{ people.about.value }}</p>
     <header v-if="!inside" class="kt-v2-line shrink-0 flex items-start gap-2 pl-3.5 pr-2 py-2.5 border-b">
@@ -14,7 +14,7 @@
       <div ref="menuEl" class="kt-v2-float kt-v2-edge absolute min-w-48 max-w-72 p-1 rounded-xl border shadow-lg kt-text-body" role="menu" data-test="member-menu" @click.stop @contextmenu.prevent.stop>
         <template v-for="action in actions" :key="action.id">
           <div v-if="action.line" class="kt-v2-line border-t my-1" />
-          <button type="button" role="menuitem" class="w-full min-h-8 flex items-center gap-2.5 px-2.5 rounded-lg border-0 bg-transparent text-left hover:bg-warm-100 dark:hover:bg-warm-800" :class="action.danger ? 'text-coral-shadow dark:text-coral-light' : 'text-warm-800 dark:text-warm-100'" :data-test="`member-act-${action.id}`" @click="run(action)">
+          <button type="button" role="menuitem" class="w-full min-h-8 flex items-center gap-2.5 px-2.5 rounded-lg border-0 bg-transparent text-left hover:bg-warm-200/60 dark:hover:bg-warm-800" :class="action.danger ? 'text-coral-shadow dark:text-coral-light' : 'text-warm-800 dark:text-warm-100'" :data-test="`member-act-${action.id}`" @click="run(action)">
             <span class="flex-1 truncate">{{ action.label }}</span
             ><span v-if="action.on" class="i-carbon-checkmark text-iolite dark:text-iolite-light" />
           </button>

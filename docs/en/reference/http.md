@@ -232,6 +232,9 @@ Cut the conversation off at a message without answering. Returns
 | `GET {creature}/jobs` | The running jobs. |
 | `POST {creature}/tasks/{job_id}/stop` | Stop a job. |
 | `POST {creature}/promote/{job_id}` | Let a running call go on in the background. |
+| `POST {creature}/shell-lines` | Run a shell line of the user in the creature's folder, on its machine: `{id, line}`, with an `id` of your own; the same `id` again runs nothing. Returns `machine` and `folder`. Not for limited accounts, like the two below. |
+| `GET {creature}/shell-lines/{id}?after=` | Its output from character `after` on: `{start, text, cursor, running}`, at the end also `code`, `stopped` or `error`. Waits some seconds for something new. A line that nobody asks for during ten minutes is ended. |
+| `DELETE {creature}/shell-lines/{id}` | End it and what it started. |
 
 ### Settings of a running creature
 
@@ -270,7 +273,7 @@ do it; with accounts it takes the admin role or the admin token. `lang` is `en`,
 
 ## What is open
 
-The list of **Settings → Check**; with accounts it takes the admin role or the admin
+The list of **Settings → Security check**; with accounts it takes the admin role or the admin
 token. Nothing is refused because of a finding.
 
 | Route | |
@@ -548,9 +551,11 @@ note also `creature:<name>`, and `outside` when a kept note's file was edited by
 `masked` when a key was replaced and `maybe` when the text may hold a password; `after_web` says it was written after
 content from the web was read. `where` is `session`, `team` or `kept`. Beside the
 notes, `kept` says who shares the kept ones and in which folder they lie:
-`{"kind": "project" | "creature" | "folder", "name", "path"}`, or `null` when
-nothing can be kept; `team` is true while others in the graph would see a team
-note.
+`{"kind": "project" | "creature" | "folder", "name", "path", "unread",
+"former"}`, or `null` when nothing can be kept. `unread` names files that are no
+readable note, `former` (`[{"name", "folder", "notes"}]`) projects beside this one whose folder
+is gone, while this one has no kept notes; `POST .../memory/take-over` with
+`{"folder"}` gives it theirs. `team` is true while others in the graph would see a team note.
 
 `PUT` takes `{"name", "text", "base", "where"}` and returns the notes; a note of
 the session saved with `"where": "team"` or `"kept"` moves there; `text: null`
@@ -602,7 +607,7 @@ Every change is a version, kept in the session. `{base}` stands for
 | `GET {base}/{pearl_id}/versions/{version_id}/content` | The content file. It never changes, so it may be cached. |
 | `POST {base}/{pearl_id}/versions/{version_id}/errors` | `{"errors": [{"message", "line"}]}`, script errors of a page the user has open (`version_id` may be `latest`; `line` 0 when unknown). The creature reads them with its next request. Returns `{"told"}`, `false` for an earlier version. |
 | `GET /api/sessions/{session_id}/pearls` | The lists of all creatures of the session at once: `{"creatures": {"<creature_id>": <as GET {base}>}}`. A creature that cannot be read within a few seconds is left out. |
-| `GET /api/pearls` | The newest version of every pearl of all saved sessions, changed last first: `{"pearls", "sessions", "projects", "total", "cut", "unread"}`. Unchanged copies in several sessions are one row, whose `in_sessions` names them all; `in_text` has the words of `search` that only the pearl's text holds, and `excerpt` then begins where they stand; `title_only` searches just the titles. Of a page the words count that a reader sees. The first 200,000 characters of a text are searched; `cut` counts the longer ones that were not found. `projects` are those with pearls. Query `search`, `kind`, `project` (an id, or `none`), `limit` (default 60, at most 1000), `offset`, and `refresh`, which looks for new session files first. `unread` counts the sessions that did not fit into the time of this answer; asking again goes on with them. |
+| `GET /api/pearls` | The newest version of every pearl of all saved sessions, changed last first: `{"pearls", "sessions", "projects", "total", "cut", "unread"}`. Unchanged copies in several sessions are one row, whose `in_sessions` names them all; `in_text` has the words of `search` that only the pearl's text holds, and `excerpt` then begins where they stand; those with the words in the title come first, and a word before a part of one; `title_only` searches just the titles. Of a page the words count that a reader sees. The first 200,000 characters of a text are searched; `cut` counts the longer ones that were not found. `projects` are those with pearls. Query `search`, `kind`, `project` (an id, or `none`), `limit` (default 60, at most 1000), `offset`, and `refresh`, which looks for new session files first. `unread` counts the sessions that did not fit into the time of this answer; asking again goes on with them. |
 | `GET /api/pearls/{session_name}/{creature_name}/{pearl_id}` | One pearl by the `session` and `creature` of its row in `GET /api/pearls`, whether the session runs or not; nothing is started. `{"creature", "pearl", "state", "running", "machine", "away", "session"}`: `pearl` with its versions as in `GET {base}` below, `state` what a page keeps, `running` the `{session, creature}` to use the live routes with or `null`, `away` whether `machine`, which owns the session, is not connected, and `session` its row. |
 | `GET /api/pearls/{session_name}/{creature_name}/{pearl_id}/versions/{version_id}`, `…/content` | One version and its content file, as `GET {base}/{pearl_id}/versions/{version_id}` below. |
 | `POST /api/pearls/{session_name}/{creature_name}/{pearl_id}/versions` | Append the user's version: `{"based_on", "content", "title"}`. A running creature adds it itself; else it is written into the saved session, on the machine that owns it, and the creature learns of it with the next message. Returns the creature's list. `409` when a newer version exists, `503` while the machine is away, `423` while another program has the session open. |
@@ -919,18 +924,19 @@ Read a text file.
 - Query params: `path` (required), `session` and `creature` (optional, together).
 - Response: `{"path", "content", "size", "modified", "language"}`.
 
-With `session` and `creature` the read is confined to that creature: `path` may
-be relative to its working directory, or be an artifact URL of its session, and
-anything outside (through `..`, links, network shares or URLs) is refused as
-`outside`, and a text over 2 MB as `too_large`. The creature is looked up in the
+With `session` and `creature` the file is one that this creature names: `path` may
+be relative to its working directory, or be an artifact URL of its session. It may
+lie outside that directory, as far as the caller may read files there. A network
+share outside it is refused as `outside`, a URL as `invalid`, and a text over 2 MB
+as `too_large`. The creature is looked up in the
 requesting user's own engine, and the file is read on the machine that runs it.
 
 ### `GET /api/files/raw`
 
-A file's bytes with its media type. Same query params, confinement and errors as
-`GET /api/files/read`, with a 32 MB limit when confined, unless `download=true`. Responses carry
+A file's bytes with its media type. Same query params and errors as
+`GET /api/files/read`, with a 32 MB limit for a file of a creature, unless `download=true`. Responses carry
 `X-Content-Type-Options: nosniff`; HTML, SVG and XML also carry a sandboxing
-`Content-Security-Policy`, and a confined read returns HTML as `text/plain`.
+`Content-Security-Policy`, and HTML of a creature is returned as `text/plain`.
 
 - `conversation` and `speaker` name the session and creature that show the file. It
   is then read on the machine of that session; `503` with the code `away` when that
@@ -1375,7 +1381,11 @@ From the client:
   `superseded` (answered elsewhere) or `unknown` (nobody waits for it any more).
 - `client_hello` (`{renderers: {...}}`), `widget_msg`, `widget_state` and
   `inline_ui_state`: which [widgets](../guides/chat-widgets.md) the client draws,
-  and what happens in them.
+  and what happens in them. With a `confirm` of your own a `widget_msg` is taken once, however
+  often it comes, and each of them is answered by a `widget_ack` with the same `confirm` and a
+  `status`.
+- `{"type": "ping"}`: answered with `{"type": "pong"}`. A phone that lost its network
+  for a while keeps a connection that carries nothing any more; this finds out.
 
 The connection opens once you are attached: read the history then, and nothing is
 missing between the two. When a machine does not answer for three seconds, the connection

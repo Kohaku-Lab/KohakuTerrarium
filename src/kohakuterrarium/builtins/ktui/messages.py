@@ -14,13 +14,16 @@ Switching versions redraws the whole transcript on the chosen branch.
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.builtins.ktui.absence import absence_of
+from kohakuterrarium.builtins.ktui.drawn import Recorded
 from kohakuterrarium.builtins.ktui.notices import EDIT, tell_about
+from kohakuterrarium.builtins.ktui.remote_errors import RemoteError
 from kohakuterrarium.builtins.ktui.replay import draw, draw_above
 from kohakuterrarium.builtins.ktui.spent import Usage
 from kohakuterrarium.builtins.ktui.turns import (
     ALL_TURNS,
     RESUME_TURNS,
     current_part,
+    in_background,
     part_beside,
     shown_branches,
     versions_at,
@@ -103,7 +106,8 @@ class MessageActions:
             if view.begins is not None and view.above() is not None:
                 part = await part_beside(entry.agent, turns=more, before=view.begins)
                 if part.events:
-                    await draw_above(view, part)
+                    beside = in_background(entry.agent, view.jobs)
+                    await draw_above(view, part, beside)
                     self.shell.refresh()
                     return
             await _fresh(entry.agent)
@@ -157,7 +161,33 @@ class MessageActions:
         if entry is None or not text.strip():
             tell_about(self.shell.app, EDIT, say("edit cancelled"))
             return True
+        self.shell.spawn(self._rerun_edited(entry, turn, text))
+        return True
+
+    def _edit_again(self, entry: "Entry", turn: int, text: str) -> None:
+        """What was edited did not go out: it is in the input again, still being edited."""
+        shell, cid = self.shell, entry.creature.creature_id
+        if (
+            self.editing is not None
+            or cid != shell.focus_id
+            or shell.composing.has_draft
+        ):
+            shell.back_to_input(text)
+            return
+        shell.composing.begin_edit()
+        self.editing = (cid, turn)
+        shell.composing.set_text(text)
+        tell_about(
+            shell.app, EDIT, say("not sent: the server does not answer"), "warning"
+        )
+        shell.refresh()
+
+    async def _rerun_edited(self, entry: "Entry", turn: int, text: str) -> None:
         agent = entry.agent
+        reached = getattr(agent, "reached", None)
+        if reached is not None and not await reached():
+            self._edit_again(entry, turn, text)
+            return
         await _fresh(agent)
         self._redraw(entry, until=(turn, False))
         await self._run(
@@ -167,7 +197,6 @@ class MessageActions:
                 0, text, turn_index=turn, branch_view=shown_branches(agent) or None
             ),
         )
-        return True
 
     async def retry(self, entry: "Entry", turn: int) -> None:
         agent = entry.agent
@@ -180,6 +209,21 @@ class MessageActions:
                 turn_index=turn, branch_view=shown_branches(agent) or None
             ),
         )
+
+    async def rerun_elsewhere(self, entry: "Entry", turn: int) -> None:
+        """Another client has ``turn`` answered again: the transcript up to its message,
+        or inline that message as it is now."""
+        agent, until = entry.agent, (turn, True)
+        await _fresh(agent)
+        if self.shell.mode == "fullscreen":
+            self._redraw(entry, until=until)
+            return
+        recorded = Recorded(Usage())
+        draw(recorded, current_part(agent, turns=1, until=until))
+        said = [args for method, args in recorded.calls if method == "user_message"]
+        for text, *_ in said[-1:]:
+            entry.view.render("user_message", text, None, turn)
+        self.shell.refresh()
 
     async def switch(self, entry: "Entry", turn: int, step: int) -> None:
         agent = entry.agent
@@ -215,7 +259,8 @@ class MessageActions:
         part = current_part(entry.agent, turns=turns, until=until)
         with self.shell.app.batch():
             view.reset(self.shell.chrome.chatting)
-            draw(view, part, running=running)
+            beside = in_background(entry.agent, view.jobs)
+            draw(view, part, running=running, background=beside)
         # What was used stays; what fills the context is that of the branch.
         if used.tokens_in or used.tokens_out:
             used.last_prompt = view.usage.last_prompt
@@ -232,7 +277,8 @@ class MessageActions:
             await coro
         except Exception as exc:
             logger.warning("ktui rerun failed", error=str(exc), exc_info=True)
-            failed = f"{type(exc).__name__}: {exc}"
+            told = isinstance(exc, RemoteError)
+            failed = str(exc) if told else f"{type(exc).__name__}: {exc}"
         finally:
             shell._sending[cid] = max(0, shell._sending.get(cid, 1) - 1)
         # the new version is the one shown now: drop the choices from this turn on

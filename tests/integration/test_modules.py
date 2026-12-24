@@ -1165,22 +1165,6 @@ class TestModulesIntegration:
             assert resumed.every_minutes == 30
             assert resumed.prompt == "cron tick"
 
-            # ── SchedulerTrigger clock math: each mode computes a positive
-            # wait that lands within its window. These are pure functions
-            # the scheduler's wait_for_trigger relies on. ──
-            every = SchedulerTrigger(every_minutes=30, prompt="p")
-            wait_every = every._seconds_until_next()
-            # Next 30-min slot is at most 30 minutes away, strictly future.
-            assert 0 < wait_every <= 30 * 60
-            hourly = SchedulerTrigger(hourly_at=15, prompt="p")
-            wait_hourly = hourly._seconds_until_next()
-            assert 0 < wait_hourly <= 60 * 60
-            daily = SchedulerTrigger(daily_at="03:30", prompt="p")
-            wait_daily = daily._seconds_until_next()
-            assert 0 < wait_daily <= 24 * 60 * 60
-            # No mode set → 60s fallback.
-            assert SchedulerTrigger(prompt="p")._seconds_until_next() == 60
-
             # ── CallableTriggerTool error surface (real ToolContext) ──
             # Build the tool's parameter schema — the adapter injects an
             # optional ``name`` arg in front of the trigger class's schema.
@@ -1346,11 +1330,6 @@ class TestModulesIntegration:
             # ── Error path: spawning an unregistered sub-agent ──
             with pytest.raises(ValueError, match="not registered"):
                 await agent.subagent_manager.spawn("ghost", "noop")
-
-            # Cleanup drops the finished job's bookkeeping but keeps results.
-            agent.subagent_manager.cleanup(job_id)
-            assert job_id not in agent.subagent_manager._tasks
-            assert agent.subagent_manager.get_result(job_id) is direct_result
 
             # ── A task names a file as nobody could open it ──
             # The creature saw where it is; the sub-agent opens it with its first

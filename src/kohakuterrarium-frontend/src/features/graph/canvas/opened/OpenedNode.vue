@@ -1,12 +1,12 @@
 <template>
-  <section class="kt-graph-opened nodrag nopan nowheel" data-test="graph-opened" @click.stop @dblclick.stop @contextmenu.stop>
+  <section class="kt-graph-opened nodrag nopan nowheel" role="document" tabindex="-1" :aria-label="item.name" data-test="graph-opened" @keydown.esc="leave" @click.stop @dblclick.stop @contextmenu.stop>
     <div class="flex items-center gap-1 h-9 [@media(pointer:coarse)]:h-11 px-2 border-y border-warm-200 dark:border-warm-700 shrink-0" role="tablist">
       <button v-for="entry in TABS" :key="entry.id" role="tab" class="px-2.5 h-7 rounded kt-text-caption flex items-center gap-1.5" :class="tab === entry.id ? 'bg-iolite/12 text-iolite-shadow dark:text-iolite-light font-medium' : 'text-warm-500 hover:text-warm-800 dark:hover:text-warm-200'" :aria-selected="tab === entry.id" :data-test="`graph-opened-${entry.id}`" @click="show(entry.id)"><span :class="entry.icon" />{{ t(`graph.dock.${entry.id}`) }}</button>
       <span class="flex-1" />
       <TextSizeButton class="w-7 h-7 rounded text-warm-400 hover:text-warm-700 dark:hover:text-warm-200" :place="PLACES[tab]" />
       <button class="w-7 h-7 rounded shrink-0 inline-flex items-center justify-center text-warm-400 hover:text-warm-700 dark:hover:text-warm-200" :title="t('graph.dock.close')" data-test="graph-opened-close" @click="close"><span class="i-carbon-close" /></button>
     </div>
-    <NodeChat v-if="chatShown" v-show="tab === 'chat'" class="flex-1 min-h-0" :session-id="item.sessionId" :creature="kind === 'creature' ? item : null" :channel="kind === 'channel' ? item : null" :sample="view.isSample" :box="view.opened[nodeId]" />
+    <div v-if="chatShown" v-show="tab === 'chat'" class="flex-1 min-h-0 flex flex-col"><component :is="nodeConversation" class="flex-1 min-h-0" :session-id="item.sessionId" :creature="kind === 'creature' ? item : null" :channel="kind === 'channel' ? item : null" :sample="view.isSample" :box="view.opened[nodeId]" /></div>
     <div v-if="tab === 'details'" v-text-place="PLACES.details" class="flex-1 min-h-0 overflow-y-auto p-3" :style="textZoom(PLACES.details)" @click.capture="before = view.selection" @click="onDetails">
       <ConfirmCard v-if="request" :key="request.title" class="mb-3" :request="request" @cancel="ask(null)" @done="ask(null)" />
       <CreatureDetails v-if="kind === 'creature'" :view="view" :actions="actions" :creature="item" @open-chat="show('chat')" @confirm="ask" />
@@ -25,7 +25,7 @@ import { holdPointer } from "@/design/dom/holdPointer"
 import TextSizeButton from "@/design/textSize/TextSizeButton.vue"
 import GraphSlots from "@/ext/kinds/GraphSlots.vue"
 import { toCanvas } from "@/features/graph/canvas/opened/toCanvas"
-import NodeChat from "@/features/graph/canvas/opened/NodeChat.vue"
+import { nodeConversation } from "@/features/graph/canvas/opened/nodeConversation"
 import ChannelDetails from "@/features/graph/details/ChannelDetails.vue"
 import ConfirmCard from "@/features/graph/details/ConfirmCard.vue"
 import CreatureDetails from "@/features/graph/details/CreatureDetails.vue"
@@ -59,6 +59,12 @@ watch(tab, (now) => (chatShown.value ||= now === "chat"), { immediate: true })
 function close(event) {
   toCanvas(event.target)
   view.closeNode(props.nodeId)
+}
+
+/** Esc goes back to the head of the node, unless something in here had a use for it. */
+function leave(event) {
+  const from = event.currentTarget
+  setTimeout(() => event.defaultPrevented || toCanvas(from))
 }
 
 const show = (id) => view.openNode(props.nodeId, props.kind, id)

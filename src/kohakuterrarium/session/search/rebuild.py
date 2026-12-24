@@ -19,7 +19,7 @@ from kohakuterrarium.session.search.embedding import (
 from kohakuterrarium.session.search.index import HistoryIndex
 from kohakuterrarium.session.search.source_events import sourced_events
 from kohakuterrarium.session.search.tables import keywords as keyword_table
-from kohakuterrarium.session.search.tables.vectors import TABLE as VECTORS
+from kohakuterrarium.session.search.tables.stored_vectors import TABLE as VECTORS
 from kohakuterrarium.session.search.tables.vectors import VectorTable
 from kohakuterrarium.session.occupancy.gate import occupied, resource_gate
 from kohakuterrarium.session.occupancy.registry import live_store_for

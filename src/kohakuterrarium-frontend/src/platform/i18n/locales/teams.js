@@ -12,7 +12,7 @@ export default {
     "graph.team.giveMore": "Give room for {n} more",
     "graph.team.fullHint": ({ used }) =>
       `${used === 1 ? "1 creature lives" : `${used} creatures live`} below it, as many as may. It cannot spawn another one until one is removed or you give it more room.`,
-    "settings.spawn.title": "Room for spawned creatures",
+    "settings.spawn.title": "How many creatures a creature may add",
     "settings.spawn.hint":
       "A creature you add spawns as many as it likes. These limits are for the creatures it spawns. They count every creature alive below one, whoever spawned it.",
     "settings.spawn.first": "Below each of the first generation",
@@ -29,16 +29,16 @@ export default {
     "graph.team.addedByUser": "由你或配方加入",
     "graph.team.livingBelow": "底下活著的生物：{n}，最多",
     "graph.team.unlimited": "不限",
-    "graph.team.first": "它生成的每隻生物底下最多",
+    "graph.team.first": "它衍生的每隻生物底下最多",
     "graph.team.ratio": "之後每一代是上一代的",
     "graph.team.livingFree": "底下活著的生物：{n}，不限",
     "graph.team.full": "滿了：{used}/{limit}",
     "graph.team.giveMore": "再給 {n} 隻的空間",
     "graph.team.fullHint":
-      "它底下已有 {used} 隻活著的生物，到達上限。移除一隻或多給空間後，它才能再生成。",
-    "settings.spawn.title": "生成生物的空間",
+      "它底下已有 {used} 隻活著的生物，到達上限。移除一隻或多給空間後，它才能再衍生。",
+    "settings.spawn.title": "生物能衍生多少生物",
     "settings.spawn.hint":
-      "你加入的生物想生成多少都可以。這些上限是給它生成的生物的，計算底下所有活著的生物，不論由誰生成。",
+      "你加入的生物想衍生多少都可以。這些上限是給它衍生的生物的，計算底下所有活著的生物，不論由誰衍生。",
     "settings.spawn.first": "第一代每隻底下最多",
     "settings.spawn.ratio": "之後每一代是上一代的",
     "settings.spawn.series": "依世代：{list}",
@@ -53,24 +53,24 @@ export default {
     "graph.team.addedByUser": "由你或配方加入",
     "graph.team.livingBelow": "下面活着的生物：{n}，最多",
     "graph.team.unlimited": "不限",
-    "graph.team.first": "它生成的每个生物下面最多",
+    "graph.team.first": "它派生的每只生物下面最多",
     "graph.team.ratio": "之后每一代是上一代的",
     "graph.team.livingFree": "下面活着的生物：{n}，不限",
     "graph.team.full": "满了：{used}/{limit}",
-    "graph.team.giveMore": "再给 {n} 个的空间",
+    "graph.team.giveMore": "再给 {n} 只的空间",
     "graph.team.fullHint":
-      "它下面已有 {used} 个活着的生物，到达上限。移除一个或多给空间后，它才能再生成。",
-    "settings.spawn.title": "生成生物的空间",
+      "它下面已有 {used} 只活着的生物，到达上限。移除一只或多给空间后，它才能再派生。",
+    "settings.spawn.title": "生物能派生多少生物",
     "settings.spawn.hint":
-      "你加入的生物想生成多少都可以。这些上限是给它生成的生物的，计算下面所有活着的生物，不论由谁生成。",
-    "settings.spawn.first": "第一代每个下面最多",
+      "你加入的生物想派生多少都可以。这些上限是给它派生的生物的，计算下面所有活着的生物，不论由谁派生。",
+    "settings.spawn.first": "第一代每只下面最多",
     "settings.spawn.ratio": "之后每一代是上一代的",
     "settings.spawn.series": "按世代：{list}",
     "settings.spawn.saved": "已保存",
     "graph.team.closed": "关闭：只有创建者的团队与特权生物能加入成员",
-    "graph.team.keep": "保留它创建的 {n} 个生物",
-    "graph.team.keepFor": "保留它创建的 {n} 个生物，交给 {name}",
-    "graph.team.removeAll": "下面的 {n} 个生物也一起移除",
+    "graph.team.keep": "保留它创建的 {n} 只生物",
+    "graph.team.keepFor": "保留它创建的 {n} 只生物，交给 {name}",
+    "graph.team.removeAll": "下面的 {n} 只生物也一起移除",
   },
   ja: {
     "graph.team.madeBy": "{name} が作成",
@@ -84,7 +84,7 @@ export default {
     "graph.team.giveMore": "あと {n} 体分の空きを追加",
     "graph.team.fullHint":
       "配下で {used} 体が動いていて、上限に達しています。1 体取り除くか空きを増やすまで、新しく生成できません。",
-    "settings.spawn.title": "生成できるクリーチャーの数",
+    "settings.spawn.title": "クリーチャーが増やせるクリーチャーの数",
     "settings.spawn.hint":
       "あなたが追加したクリーチャーは好きなだけ生成できます。この上限は、そこから生成されたクリーチャーのものです。誰が生成したかに関係なく、配下で動いているすべてを数えます。",
     "settings.spawn.first": "第 1 世代それぞれの配下の上限",
@@ -108,7 +108,7 @@ export default {
     "graph.team.giveMore": "{n}개 자리 더 주기",
     "graph.team.fullHint":
       "아래에 크리처 {used}개가 살아 있어 한도에 도달했습니다. 하나를 제거하거나 자리를 더 주어야 새로 생성할 수 있습니다.",
-    "settings.spawn.title": "크리처를 생성할 수 있는 자리",
+    "settings.spawn.title": "크리처가 늘릴 수 있는 크리처 수",
     "settings.spawn.hint":
       "직접 추가한 크리처는 원하는 만큼 생성할 수 있습니다. 이 한도는 그 크리처가 생성한 크리처에 적용되며, 누가 생성했든 아래에 살아 있는 크리처를 모두 셉니다.",
     "settings.spawn.first": "첫 세대마다 아래에 둘 수 있는 최대 수",
@@ -132,7 +132,7 @@ export default {
     "graph.team.giveMore": "Platz für {n} mehr geben",
     "graph.team.fullHint": ({ used }) =>
       `Darunter ${used === 1 ? "lebt 1 Kreatur" : `leben ${used} Kreaturen`}, mehr dürfen es nicht sein. Sie kann erst wieder eine erzeugen, wenn eine entfernt wird oder du mehr Platz gibst.`,
-    "settings.spawn.title": "Platz für erzeugte Kreaturen",
+    "settings.spawn.title": "Wie viele Kreaturen eine Kreatur dazuholen darf",
     "settings.spawn.hint":
       "Eine Kreatur, die du hinzufügst, erzeugt so viele, wie sie will. Diese Grenzen gelten für die Kreaturen, die sie erzeugt. Gezählt wird jede lebende Kreatur darunter, egal wer sie erzeugt hat.",
     "settings.spawn.first": "Unter jeder der ersten Generation höchstens",

@@ -13,12 +13,12 @@ from kohakuterrarium.builtins.command_words.turn_error import said_service_error
 from kohakuterrarium.cli.session_file import resolve_session
 from kohakuterrarium.cli.words import say
 from kohakuterrarium.session.search.embedding import BaseEmbedder, create_embedder
-from kohakuterrarium.session.search.index import HistoryIndex
 from kohakuterrarium.session.search.rebuild import (
     inspect_index,
     rebuild_history_index,
 )
 from kohakuterrarium.session.search.results import HistoryFilter
+from kohakuterrarium.session.search.saved import saved_history
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.sessions.search.build import build_index
 from kohakuterrarium.utils.console import is_terminal
@@ -199,7 +199,7 @@ def search_cli(
     history = None
     try:
         wanted = HistoryFilter.of(agent=agent, types=types, tool=tool)
-        history = HistoryIndex(str(path), store=store)
+        history = saved_history(path, store)
         if mode != "fts" and not history.has_vectors:
             if mode != "auto":
                 print(

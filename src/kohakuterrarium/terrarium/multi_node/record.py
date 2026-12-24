@@ -111,6 +111,8 @@ class HostRecord:
     unended: dict[Subscription, str | None] = field(default_factory=dict)
     # Graphs in a team that their workers, started again, do not run yet.
     awaited: set[tuple[str, str]] = field(default_factory=set)
+    # Graphs that a resume is starting on a worker: what it lists of them is not whole.
+    adopting: set[tuple[str, str]] = field(default_factory=set)
     # Workers from before this host started that did not say yet what they run.
     unseen: set[str] = field(default_factory=set)
     # What is to come back by itself, and what failed to.
@@ -149,6 +151,11 @@ class HostRecord:
             yield
         finally:
             self.gathering.discard(mark)
+
+    @property
+    def not_whole(self) -> set[tuple[str, str]]:
+        """The graphs that their workers do not run yet, or only a part of."""
+        return self.awaited | self.adopting
 
     def is_rejoining(self, place: tuple[str, str]) -> bool:
         """Whether a graph of a team is just being brought back, and did not fail to."""
@@ -193,13 +200,17 @@ class HostRecord:
         asked: Asked,
         answer: "tuple[CreatureInfo, ...] | BaseException",
     ) -> "tuple[CreatureInfo, ...] | BaseException":
-        """What a node runs by its answer and by what is known since it was asked."""
+        """What a node runs by its answer and by what is known since it was asked.
+
+        A graph that a resume is still starting there does not run yet.
+        """
         now = self.creatures.get(node_id, ())
         if self.answered.get(node_id, 0) > asked.number:
             return now
         if isinstance(answer, BaseException):
             return answer
         self.answered[node_id] = asked.number
+        answer = tuple(o for o in answer if (node_id, o.graph_id) not in self.adopting)
         before = {o.creature_id for o in answer} | set(asked.known.get(node_id, ()))
         # One that is away is only expected there.
         others = before | self.away.keys()
@@ -325,7 +336,7 @@ class HostRecord:
         return (
             node != HOST_NODE
             and graph not in reports.get(node, (graph,))
-            and (node, graph) not in self.awaited
+            and (node, graph) not in self.not_whole
         )
 
     def holder(self, one: str) -> str | None:
@@ -596,6 +607,7 @@ def resumed_on(
     if record is None:
         return
     record.resumed[graph_id] = Resumed(node_id, known)
+    record.adopting.discard((node_id, graph_id))
     process = record.processes.get(node_id, "")
     record.removed_creatures.resumed(graph_id, node_id, process)
     record.away = {one: at for one, at in record.away.items() if at[1] != graph_id}

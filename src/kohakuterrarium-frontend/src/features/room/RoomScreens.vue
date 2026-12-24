@@ -11,7 +11,7 @@ import ScreenCard from "@/features/chat/tools/screen/ScreenCard.vue"
 import { placeOf, useScreenLink, worksAtScreen } from "@/features/chat/tools/screen/screenLink"
 import { useRoom } from "@/features/room/model/room"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
-import { isCreatureBusy } from "@/features/session/model/sessionModel"
+import { isCreatureBusy } from "@/features/session/model/creatures"
 
 /** The screens that creatures of the room work at in their running turns, at the end of the room. */
 const emit = defineEmits(["shown"])

@@ -18,6 +18,11 @@ from kohakuterrarium.core.output_wiring import OutputWiringEntry
 from kohakuterrarium.llm.profiles.api_keys import save_api_key
 from kohakuterrarium.llm.profiles.resolve import save_backend, save_profile
 from kohakuterrarium.llm.profiles.types import LLMBackend, LLMPreset
+from kohakuterrarium.session import run_state
+from kohakuterrarium.studio.sessions.live.run_classes import (
+    apply_run_classes,
+    read_run_classes,
+)
 from kohakuterrarium.utils.refusal import TITLES, Refusal, told_apart
 from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.testing.llm_seam import real_llm_providers
@@ -111,6 +116,65 @@ CASES = {
         ),
         "model",
     ),
+    "deepseek credit": ("relay", _said(402, "Insufficient Balance"), "credit"),
+    "kimi credit": (
+        "relay",
+        _said(
+            429,
+            "Account balance is insufficient",
+            type="exceeded_current_quota_error",
+        ),
+        "credit",
+    ),
+    "glm credit": (
+        "relay",
+        _said(
+            429,
+            "Insufficient balance or no resource package. Please recharge.",
+            code="1113",
+        ),
+        "credit",
+    ),
+    "kimi key": (
+        "relay",
+        _said(401, "Invalid Authentication", type="invalid_authentication_error"),
+        "key",
+    ),
+    "glm model": (
+        "relay",
+        _said(400, "Unknown Model, please check the model code.", code="1211"),
+        "model",
+    ),
+    "ollama model": (
+        "relay",
+        _said(404, 'model "m" not found, try pulling it first', type="api_error"),
+        "model",
+    ),
+    "ollama tools": (
+        "relay",
+        _said(400, "registry.ollama.ai/library/m does not support tools"),
+        "tools",
+    ),
+    "vllm tools": (
+        "relay",
+        _said(
+            400,
+            '"auto" tool choice requires --enable-auto-tool-choice and '
+            "--tool-call-parser to be set",
+        ),
+        "tools",
+    ),
+    "lm studio context": (
+        "relay",
+        Answer(
+            status=400,
+            body={
+                "error": "The number of tokens to keep from the initial prompt is "
+                "greater than the context length."
+            },
+        ),
+        "context",
+    ),
     "country": (
         "relay",
         _said(403, "Not supported", code="unsupported_country_region_territory"),
@@ -185,8 +249,10 @@ async def test_every_refusal_is_told_by_what_it_means(tmp_path):
             for name, (provider, answer, kind, *until) in CASES.items():
                 creature = by_provider[provider]
                 asked = len(server.chats)
-                server.script.append(answer)
+                # A summary that would make room is refused in the same way.
+                server.script += [answer] * (9 if kind == "context" else 1)
                 result = await creature.agent.run(name, raise_on_error=False)
+                server.script.clear()
                 told = result.error_details.get("refusal") or {}
                 assert (result.status, told.get("kind")) == ("error", kind), name
                 assert (told["provider"], told["own"]) == (provider, True), name
@@ -260,7 +326,8 @@ async def test_a_team_hears_of_a_refusal_and_goes_on_after_the_repair(tmp_path):
             alice.agent.switch_model("relay/m")
             result = await alice.agent.run("next", raise_on_error=False)
             assert result.error_details["refusal"]["kind"] == "address"
-            await wait_until(lambda: len(server.chats) == before + 1, timeout=20)
+            # Hers and the one of bob, who is told of it.
+            await wait_until(lambda: len(server.chats) == before + 2, timeout=20)
             await rests(bob, "completed")
             save_backend(LLMBackend(**backend, base_url=server.base_url))
             asked = len(server.chats)
@@ -279,6 +346,55 @@ async def test_a_team_hears_of_a_refusal_and_goes_on_after_the_repair(tmp_path):
             server.script += [_said(402, "Insufficient credits."), Answer("I see.")]
             assert (await alice.agent.run("look")).text == "I see."
             assert "The account at relay has no credit left" in _texts(server.chats[-1])
+
+
+async def test_a_refused_turn_is_still_known_after_a_restart_and_goes_on(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setattr(run_state, "BOOT_ID", run_state.BOOT_ID)
+    with real_llm_providers(), fake_model_server() as server:
+        save_backend(
+            LLMBackend(name="relay", backend_type="openai", base_url=server.base_url)
+        )
+        save_profile(LLMPreset(name="m", provider="relay", model="m"))
+        save_api_key("relay", "right")
+        config = tmp_path / "alice"
+        config.mkdir()
+        (config / "config.yaml").write_text(
+            yaml.safe_dump({"name": "alice", "controller": {"llm": "relay/m"}}), "utf-8"
+        )
+        engine = Terrarium(session_dir=tmp_path / "sessions")
+        alice = await engine.add_creature(str(config), pwd=str(tmp_path))
+        path = engine._session_stores[alice.graph_id].path
+        server.script += [_said(402, "Insufficient credits.")]
+        await alice.agent.run("write the plan", raise_on_error=False)
+        failed = alice.turn_status()
+        assert (failed["state"], failed["cut_off"]) == ("failed", True)
+
+        for boot in ("second", "third"):
+            await engine.shutdown()
+            monkeypatch.setattr(run_state, "BOOT_ID", boot)
+            engine = Terrarium(session_dir=tmp_path / "sessions")
+            await engine.adopt_session(path)
+            (alice,) = engine.list_creatures()
+            classes = read_run_classes(path)
+            assert classes == {"alice": "idle"}
+            await apply_run_classes(engine, alice.graph_id, classes, nudge=True)
+            back = alice.turn_status()
+            assert (back["state"], back["cut_off"]) == ("failed", True)
+            for at in ("started_at", "ended_at"):
+                moved = datetime.fromisoformat(back[at]) - datetime.fromisoformat(
+                    failed[at]
+                )
+                assert abs(moved) < timedelta(seconds=5)
+
+        server.script += [Answer("The plan.")]
+        assert alice.go_on()
+        await wait_until(
+            lambda: alice.turn_status()["state"] == "completed", timeout=20
+        )
+        assert "write the plan" in _texts(server.chats[-1])
+        await engine.shutdown()
 
 
 def test_what_a_model_reads_is_found_again_by_the_page_and_the_terminals():

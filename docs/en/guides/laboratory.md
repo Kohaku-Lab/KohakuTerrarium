@@ -92,7 +92,7 @@ another name, takes another account, or makes a command that also
   address when it finds nothing at `127.0.0.1`.
 
 With user accounts only an administrator sees the switch and may change it. Settings →
-**Check** lists an address that is open in your network, with a button that closes it.
+**Security check** lists an address that is open in your network, with a button that closes it.
 
 A KT started with `--mode lab-host` is open as its flags say until it starts without
 them, and the page shows no switch.
@@ -491,7 +491,7 @@ cfg = AgentConfig(
     system_prompt="You are a tiny SWE agent.",
     input=InputConfig(type="cli"),
     output=OutputConfig(type="stdout"),
-    llm_profile="openai/gpt-5.4-mini",
+    llm_profile="openai/gpt-6-luna",
 )
 info = await service.add_creature(cfg, on_node="worker-gpu-1")
 ```

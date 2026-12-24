@@ -71,7 +71,7 @@ async def look(
     if search:
         return Outcome(await asyncio.to_thread(_saved, reach, search, None, own))
     match at:
-        case "" | "running":
+        case "" | "running" | "sessions":
             views, unknown = await _others(service, caller)
             return Outcome(_running(views) + unknown)
         case "waiting":
@@ -358,7 +358,8 @@ def _made(pearls: dict[str, Any]) -> list[str]:
 def _exchange_lines(exchanges: list[dict[str, Any]]) -> list[str]:
     lines = []
     for exchange in exchanges:
-        lines.append(f"> {cut(exchange['user'], EXCHANGE)}")
+        by = f"{exchange['by'] or 'event'}: " if "by" in exchange else ""
+        lines.append(f"> {by}{cut(exchange['user'], EXCHANGE)}")
         lines.append(exchange["reply"] or "(no answer yet)")
     return lines
 

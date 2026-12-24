@@ -366,6 +366,15 @@ class TestRetryDelay:
             ({"retry-after-ms": "1500", "retry-after": "10"}, 1.5),
             ({"retry-after-ms": "invalid", "retry-after": "10"}, 10.0),
             ({"retry-after": "0.5"}, 0.5),
+            (
+                {
+                    "x-ratelimit-remaining-tokens": "0",
+                    "x-ratelimit-reset-tokens": "7.5s",
+                    "x-ratelimit-remaining-requests": "9",
+                    "x-ratelimit-reset-requests": "1m",
+                },
+                7.5,
+            ),
             ({"retry-after": "60"}, 60.0),
             ({"retry-after": "invalid"}, 4.0),
             ({"retry-after": "0"}, 4.0),

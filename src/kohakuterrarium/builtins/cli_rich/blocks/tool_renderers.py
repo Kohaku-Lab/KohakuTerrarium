@@ -66,7 +66,9 @@ def _render_syntax(body: str, lexer: str) -> RenderableType:
 
 def render_diff(body: str, max_lines: int) -> RenderableType:
     """edit / multi_edit / patch: unified diff with gutter + highlight."""
-    return render_unified_diff(body, max_lines=max_lines)
+    first = body.partition("\n")[0]
+    name = first.removeprefix("Edited ") if first.startswith("Edited ") else ""
+    return render_unified_diff(body, max_lines=max_lines, default_filename=name)
 
 
 def render_bash(body: str, max_lines: int) -> RenderableType:

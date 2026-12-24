@@ -12,12 +12,15 @@ import asyncio
 
 import pytest
 
+from kohakuterrarium.laboratory._internal import host as host_module
 from kohakuterrarium.laboratory._internal.client import ClientConnector
 from kohakuterrarium.laboratory._internal.host import HostEngine
+from kohakuterrarium.laboratory._internal.transport import inproc
 from kohakuterrarium.laboratory._internal.transport.inproc import (
     InProcTransport,
 )
 from kohakuterrarium.laboratory.config import ClientConfig, HostConfig
+from tests.helpers.waiting import wait_until
 
 
 @pytest.fixture(autouse=True)
@@ -129,18 +132,21 @@ class TestMalformedMidStream:
 
 
 class TestHeartbeatLoop:
-    async def test_client_heartbeat_keeps_membership_alive(self, _reset_inproc):
-        # A tight heartbeat interval well under the host's timeout: the
-        # client's heartbeat pump must keep it in the membership set
-        # past the point a silent client would have been reaped.
+    async def test_client_heartbeat_keeps_membership_alive(self, monkeypatch):
+        """The clock goes on by three times what a silent client is given."""
+        now = [1000.0]
+        for module in (host_module, inproc):
+            monkeypatch.setattr(module, "awake", lambda: now[0])
         host, client = await _start_pair(
-            port=24, heartbeat_interval=0.05, heartbeat_timeout=0.4
+            port=24, heartbeat_interval=0.02, heartbeat_timeout=0.4
         )
         try:
-            assert "w1" in host.alive_clients()
-            # Wait longer than the heartbeat timeout — only the pump
-            # keeps it alive.
-            await asyncio.sleep(0.6)
+            just_heard = host.patience_with("w1")
+            for _ in range(4):
+                now[0] += 0.3
+                await wait_until(
+                    lambda: host.patience_with("w1") == just_heard, what="a heartbeat"
+                )
             assert "w1" in host.alive_clients()
             assert client.is_connected
         finally:

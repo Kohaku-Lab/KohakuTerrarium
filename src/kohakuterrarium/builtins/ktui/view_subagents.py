@@ -11,6 +11,7 @@ from kohakutui.ui import Cell, Markdown, Node, Text
 from kohakuterrarium.builtins.command_words.turn_error import said_service_error
 from kohakuterrarium.builtins.ktui.call_ends import plain_end
 from kohakuterrarium.builtins.ktui.format import BATCH_TITLE, one_line
+from kohakuterrarium.builtins.ktui.view_state import Job
 from kohakuterrarium.builtins.ktui.words import say
 
 
@@ -49,6 +50,17 @@ class SubagentCells:
         )
         self._cells[job_id] = self.doc.add(spec)
         self._children[job_id] = []
+
+    def _subagent_runs(
+        self, job_id: str, name: str, task: str, background: bool, began: float | None
+    ) -> None:
+        """A sub-agent of the history that has not ended."""
+        self._known_job(Job(job_id, name, "subagent", task, background), began)
+        if job_id not in self.traces.items:
+            self.traces.start(job_id, name, task, background)
+        self._subagent_start(job_id, name, task, False)
+        if background:
+            self._promote(job_id, name)
 
     def _subagent_tool(
         self, job_id: str, activity: str, tool: str, detail: str

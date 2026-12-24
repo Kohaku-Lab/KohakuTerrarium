@@ -28,7 +28,7 @@ from rich.cells import cell_len
 
 from kohakuterrarium.builtins.kt_ui.spec import SpecError, validate_spec
 from kohakuterrarium.builtins.command_words.outage import outage_line
-from kohakuterrarium.builtins.ktui.asked import shown_message
+from kohakuterrarium.builtins.ktui.asked.card import shown_message
 from kohakuterrarium.builtins.command_words.turn_error import said_service_error
 from kohakuterrarium.builtins.ktui.above import Above, PlaceAbove
 from kohakuterrarium.builtins.ktui.call_ends import plain_end
@@ -82,7 +82,7 @@ LIVE_ONLY = {"status_on", "compact_start", "args_progress"}
 FREEZE_ON = {
     "divider", "user_message", "text", "notice", "markdown_notice", "error", "card",
     "status_on", "compact_start", "tool_start", "subagent_start", "inbound",
-    "command_start",
+    "command_start", "tool_runs", "subagent_runs",
 }  # fmt: skip
 
 
@@ -151,6 +151,8 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells, TimeL
         self._progress: dict[str, Node] = {}
         self._question: Node | None = None
         self._queued: dict[str, tuple[str, Node | None]] = {}
+        # those of them that the server is not known to have
+        self._unsent: set[str] = set()
         self._init_inbound()
         self._init_commands()
         self._init_times()
@@ -195,6 +197,12 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells, TimeL
             if job.kind == "tool" and (job.background or job.took() >= WORTH_LISTING):
                 self.finished.append(job)
         return job
+
+    def _known_job(self, job: Job, began: float | None) -> None:
+        """A job that the history tells of, running since ``began``."""
+        if began is not None:
+            job.started -= max(0.0, time.time() - began)
+        self.jobs.setdefault(job.job_id, job)
 
     # -- dispatch -------------------------------------------------------
 
@@ -335,6 +343,11 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells, TimeL
         self._at(None, None)
         self.begins = None
         self._turn = None
+
+    def show_calls(self, collapse_tools: bool, batch_size: int) -> None:
+        """How the tool calls that are still to come are drawn."""
+        self.collapse_tools, self.batch_size = collapse_tools, batch_size
+        self._runs.size = batch_size
 
     def heading(self) -> str | None:
         """The line with its name if it is still to be written, for ``show_document``: it
@@ -557,23 +570,39 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells, TimeL
     # -- queued input ---------------------------------------------------
 
     def queue(self, pending_id: str, text: str) -> None:
-        self._queue_remove(pending_id)
+        """Shows a message as waiting; one that stands there keeps its place."""
+        if pending_id in self._queued:
+            self._queued[pending_id] = (text, self._queued[pending_id][1])
+            self.mark_sent(pending_id)
+            return
         self._queued[pending_id] = (text, None)
         if self.focused:
             self._queue_add(pending_id, text)
 
-    def _queue_add(self, pending_id: str, text: str) -> None:
-        row = Text(
-            say(
-                "  queued · {text}  (ctrl+x cancels the last)",
-                text=one_line(shown_message(text), 70),
-            ),
-            tone="faint",
+    def mark_sent(self, pending_id: str, sent: bool = True) -> None:
+        """Whether the server has a message that stands in the queue."""
+        if pending_id not in self._queued:
+            return
+        (self._unsent.discard if sent else self._unsent.add)(pending_id)
+        text, node = self._queued[pending_id]
+        if node is not None:
+            node.update(value=self._queue_line(pending_id, text))
+
+    def _queue_line(self, pending_id: str, text: str) -> str:
+        said = (
+            "  not sent yet · {text}  (ctrl+x cancels the last)"
+            if pending_id in self._unsent
+            else "  queued · {text}  (ctrl+x cancels the last)"
         )
+        return say(said, text=one_line(shown_message(text), 70))
+
+    def _queue_add(self, pending_id: str, text: str) -> None:
+        row = Text(self._queue_line(pending_id, text), tone="faint")
         node = self.app.live.add(row) if self.focused else None
         self._queued[pending_id] = (text, node)
 
     def _queue_remove(self, pending_id: str) -> None:
+        self._unsent.discard(pending_id)
         _, node = self._queued.pop(pending_id, ("", None))
         if node is not None:
             node.remove()
@@ -630,18 +659,33 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells, TimeL
         )
         self._cells[job_id] = self._runs.parent(job_id).add(spec)
 
+    def _tool_runs(
+        self,
+        job_id: str,
+        name: str,
+        detail: str,
+        background: bool,
+        began: float | None,
+        args: Any,
+    ) -> None:
+        """A call of the history that has not ended."""
+        self._known_job(Job(job_id, name, "tool", detail, background, args=args), began)
+        self._tool_start(job_id, name, detail, False)
+        if background:
+            self._promote(job_id, name)
+
     def _tool_waits(self, job_id: str, waiting_for: str) -> None:
         """The call waits for another job, or goes on when ``waiting_for`` is empty."""
         cell = self._cells.get(job_id)
         if cell is not None:
-            note = say("waiting for {name}", name=waiting_for) if waiting_for else ""
+            note = say("waiting for {name}", name=waiting_for) if waiting_for else None
             cell.update(summary=note)
 
     def _tool_asks(self, job_id: str, asks: bool) -> None:
         """The call waits for the user, or goes on."""
         cell = self._cells.get(job_id)
         if cell is not None:
-            cell.update(summary=say("waiting for your answer") if asks else "")
+            cell.update(summary=say("waiting for your answer") if asks else None)
 
     def _tool_end(
         self,
