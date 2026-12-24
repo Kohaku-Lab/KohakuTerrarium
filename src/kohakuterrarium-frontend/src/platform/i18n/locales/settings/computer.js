@@ -8,10 +8,11 @@ export default {
     "browser.open": "Creatures have a browser",
     "browser.open.hint":
       "Applies to every creature, those that run too. A creature can be set otherwise in its plugin “browser”.",
-    "browser.open.missing": "There is no browser yet, so creatures do not have one. Get it below.",
+    "browser.open.missing": "Not ready yet, so creatures cannot use it. Press the button below.",
     "browser.program": "Browser program",
     "browser.program.here": "{name} is here.",
-    "browser.program.system": "{name} of this computer is used.",
+    "browser.program.system":
+      "The program {name} of this computer is used, apart from your own tabs and logins.",
     "browser.program.none": "There is no browser here yet.",
     "browser.program.driver": "{name} is here. What drives it is still missing, {size} MB.",
     "browser.program.notHere": "There is no browser for this kind of computer.",
@@ -22,14 +23,14 @@ export default {
     "browser.program.newer": "A newer one is there.",
     "browser.program.update": "Update",
     "browser.program.goOn": "Go on",
-    "browser.program.setUp": "Set up ({size} MB)",
+    "browser.program.setUp": "Install ({size} MB)",
     "browser.program.download": "Download Chromium ({size} MB)",
     "browser.program.remove": "Delete Chromium",
-    "browser.logins": "Logins",
+    "browser.logins": "Logins to websites",
     "browser.logins.hint":
-      "What you sign in to here, all creatures with the browser are signed in to, and it stays so after a restart. It is kept on this computer, apart from your own browser. The window opens on the computer KohakuTerrarium runs on, and “Sign in here” shows the browser on this page; tick “Stay signed in” where a website offers it.",
-    "browser.logins.signIn": "Sign in to websites",
-    "browser.logins.here": "Sign in here",
+      "For websites that ask for an account. Sign in once here, and all creatures with the browser are signed in, also after a restart. It is kept on this computer, apart from your own browser. “Open a window to sign in” does so on the computer KohakuTerrarium runs on, “Sign in on this page” shows the browser here; tick “Stay signed in” where a website offers it.",
+    "browser.logins.signIn": "Open a window to sign in",
+    "browser.logins.here": "Sign in on this page",
     "browser.logins.hereDone": "Done",
     "browser.logins.open":
       "The window is open. Creatures wait with the browser until it is closed.",
@@ -44,7 +45,7 @@ export default {
     "browser.logins.empty.confirm": "Forget all logins and everything websites stored here?",
     "computer.places.title": "Where creatures work",
     "computer.places.hint":
-      "Every creature may use the places that are on. With several, the first one turned on is the usual one.",
+      "A screen on which creatures use programs with mouse and keyboard. Every creature may use the places that are on. With several, the first one turned on is the usual one.",
     "computer.place.linux.docker.hint":
       "Every creature gets a desktop in a container, apart from your files. Needs Docker.",
     "computer.place.linux.wsl.hint":
@@ -131,10 +132,10 @@ export default {
     "browser.open": "生物可以用瀏覽器",
     "browser.open.hint":
       "對所有生物有效，正在執行的也是。個別生物可以在它的外掛「browser」裡另外設定。",
-    "browser.open.missing": "這裡還沒有瀏覽器，所以生物還不能用。請在下面取得。",
+    "browser.open.missing": "還沒準備好，生物還不能用。請按下面的按鈕。",
     "browser.program": "瀏覽器程式",
     "browser.program.here": "{name} 已經準備好了。",
-    "browser.program.system": "使用這台電腦上的 {name}。",
+    "browser.program.system": "使用這台電腦上的 {name} 程式，跟你自己的分頁和登入分開。",
     "browser.program.none": "這裡還沒有瀏覽器。",
     "browser.program.driver": "這裡有 {name}，還缺操作它的元件，{size} MB。",
     "browser.program.notHere": "這種電腦沒有可用的瀏覽器。",
@@ -144,14 +145,14 @@ export default {
     "browser.program.newer": "有較新的版本。",
     "browser.program.update": "更新",
     "browser.program.goOn": "繼續",
-    "browser.program.setUp": "設定（{size} MB）",
+    "browser.program.setUp": "安裝（{size} MB）",
     "browser.program.download": "下載 Chromium（{size} MB）",
     "browser.program.remove": "刪除 Chromium",
-    "browser.logins": "登入",
+    "browser.logins": "網站的登入",
     "browser.logins.hint":
-      "在這裡登入的網站，所有用瀏覽器的生物都是登入狀態，重新啟動後也一樣。登入資料存在這台電腦上，與你自己的瀏覽器分開。視窗會開在執行 KohakuTerrarium 的電腦上，按「在這裡登入」則直接在這一頁操作；網站有「保持登入」時請勾選。",
-    "browser.logins.signIn": "登入網站",
-    "browser.logins.here": "在這裡登入",
+      "給需要帳號的網站用。你在這裡登入一次，所有用瀏覽器的生物就都是登入狀態，重新啟動後也一樣。登入資料存在這台電腦上，與你自己的瀏覽器分開。「開視窗登入」會在執行 KohakuTerrarium 的電腦上開一個視窗，「在這一頁登入」則直接在這裡操作；網站有「保持登入」時請勾選。",
+    "browser.logins.signIn": "開視窗登入",
+    "browser.logins.here": "在這一頁登入",
     "browser.logins.hereDone": "好了",
     "browser.logins.open": "視窗已經開啟。關閉之前，生物暫時不能用瀏覽器。",
     "browser.logins.done": "好了，關閉視窗",
@@ -164,7 +165,8 @@ export default {
     "browser.logins.empty": "清空",
     "browser.logins.empty.confirm": "要忘記所有登入，以及網站存在這裡的所有資料嗎？",
     "computer.places.title": "生物在哪裡工作",
-    "computer.places.hint": "開啟的地方所有生物都能用。開了好幾個時，平常用最先開的那個。",
+    "computer.places.hint":
+      "生物在這裡有螢幕，用滑鼠和鍵盤操作程式。開啟的地方所有生物都能用。開了好幾個時，平常用最先開的那個。",
     "computer.place.linux.docker.hint":
       "每隻生物在容器裡有自己的桌面，與你的檔案分開。需要 Docker。",
     "computer.place.linux.wsl.hint":
@@ -248,10 +250,10 @@ export default {
     "browser.open": "生物可以用浏览器",
     "browser.open.hint":
       "对所有生物有效，正在运行的也是。个别生物可以在它的插件“browser”里另外设置。",
-    "browser.open.missing": "这里还没有浏览器，所以生物还不能用。请在下面获取。",
+    "browser.open.missing": "还没准备好，生物还不能用。请按下面的按钮。",
     "browser.program": "浏览器程序",
     "browser.program.here": "{name} 已经准备好了。",
-    "browser.program.system": "使用这台电脑上的 {name}。",
+    "browser.program.system": "使用这台电脑上的 {name} 程序，跟你自己的标签页和登录分开。",
     "browser.program.none": "这里还没有浏览器。",
     "browser.program.driver": "这里有 {name}，还缺操作它的组件，{size} MB。",
     "browser.program.notHere": "这种电脑没有可用的浏览器。",
@@ -261,14 +263,14 @@ export default {
     "browser.program.newer": "有较新的版本。",
     "browser.program.update": "更新",
     "browser.program.goOn": "继续",
-    "browser.program.setUp": "设置（{size} MB）",
+    "browser.program.setUp": "安装（{size} MB）",
     "browser.program.download": "下载 Chromium（{size} MB）",
     "browser.program.remove": "删除 Chromium",
-    "browser.logins": "登录",
+    "browser.logins": "网站的登录",
     "browser.logins.hint":
-      "在这里登录的网站，所有用浏览器的生物都是登录状态，重新启动后也一样。登录数据存在这台电脑上，与你自己的浏览器分开。窗口会开在运行 KohakuTerrarium 的电脑上，按“在这里登录”则直接在这一页操作；网站有“保持登录”时请勾选。",
-    "browser.logins.signIn": "登录网站",
-    "browser.logins.here": "在这里登录",
+      "给需要账号的网站用。你在这里登录一次，所有用浏览器的生物就都是登录状态，重新启动后也一样。登录数据存在这台电脑上，与你自己的浏览器分开。“开窗口登录”会在运行 KohakuTerrarium 的电脑上开一个窗口，“在这一页登录”则直接在这里操作；网站有“保持登录”时请勾选。",
+    "browser.logins.signIn": "开窗口登录",
+    "browser.logins.here": "在这一页登录",
     "browser.logins.hereDone": "好了",
     "browser.logins.open": "窗口已经打开。关闭之前，生物暂时不能用浏览器。",
     "browser.logins.done": "好了，关闭窗口",
@@ -281,7 +283,8 @@ export default {
     "browser.logins.empty": "清空",
     "browser.logins.empty.confirm": "要忘记所有登录，以及网站存在这里的所有数据吗？",
     "computer.places.title": "生物在哪里工作",
-    "computer.places.hint": "开启的地方所有生物都能用。开了好几个时，平常用最先开的那个。",
+    "computer.places.hint":
+      "生物在这里有屏幕，用鼠标和键盘操作程序。开启的地方所有生物都能用。开了好几个时，平常用最先开的那个。",
     "computer.place.linux.docker.hint":
       "每只生物在容器里有自己的桌面，与你的文件分开。需要 Docker。",
     "computer.place.linux.wsl.hint":
@@ -366,10 +369,11 @@ export default {
     "browser.open.hint":
       "実行中のものも含め、すべてのクリーチャーに適用されます。個別の設定はそのクリーチャーのプラグイン「browser」で変えられます。",
     "browser.open.missing":
-      "まだブラウザーがないため、クリーチャーは使えません。下で入手してください。",
+      "まだ準備ができていないため、クリーチャーは使えません。下のボタンを押してください。",
     "browser.program": "ブラウザーのプログラム",
     "browser.program.here": "{name} の準備ができています。",
-    "browser.program.system": "このコンピューターの {name} を使います。",
+    "browser.program.system":
+      "このコンピューターの {name} を使います。あなたのタブやログインとは別です。",
     "browser.program.none": "まだブラウザーがありません。",
     "browser.program.driver": "{name} があります。動かす部品がまだありません（{size} MB）。",
     "browser.program.notHere": "この種類のコンピューターで使えるブラウザーはありません。",
@@ -380,14 +384,14 @@ export default {
     "browser.program.newer": "新しい版があります。",
     "browser.program.update": "更新",
     "browser.program.goOn": "続ける",
-    "browser.program.setUp": "セットアップ（{size} MB）",
+    "browser.program.setUp": "インストール（{size} MB）",
     "browser.program.download": "Chromium をダウンロード（{size} MB）",
     "browser.program.remove": "Chromium を削除",
-    "browser.logins": "ログイン",
+    "browser.logins": "サイトへのログイン",
     "browser.logins.hint":
-      "ここでログインしたサイトには、ブラウザーを使うすべてのクリーチャーがログイン済みになり、再起動後も続きます。データはこのコンピューターに、あなたのブラウザーとは別に保存されます。ウィンドウは KohakuTerrarium が動いているコンピューターで開き、「ここでログイン」ならこのページで操作できます。サイトに「ログインしたままにする」があれば選んでください。",
-    "browser.logins.signIn": "サイトにログイン",
-    "browser.logins.here": "ここでログイン",
+      "アカウントが必要なサイトのためのものです。ここで一度ログインすると、ブラウザーを使うすべてのクリーチャーがログイン済みになり、再起動後も続きます。データはこのコンピューターに、あなたのブラウザーとは別に保存されます。「ウィンドウでログイン」は KohakuTerrarium が動いているコンピューターでウィンドウを開き、「このページでログイン」ならここで操作できます。サイトに「ログインしたままにする」があれば選んでください。",
+    "browser.logins.signIn": "ウィンドウでログイン",
+    "browser.logins.here": "このページでログイン",
     "browser.logins.hereDone": "完了",
     "browser.logins.open":
       "ウィンドウが開いています。閉じるまで、クリーチャーはブラウザーを使えません。",
@@ -403,7 +407,7 @@ export default {
       "すべてのログインと、サイトがここに保存したデータを消しますか？",
     "computer.places.title": "クリーチャーが作業する場所",
     "computer.places.hint":
-      "オンの場所はすべてのクリーチャーが使えます。複数ある場合は、最初にオンにした場所が普段使われます。",
+      "クリーチャーがマウスとキーボードでプログラムを使う画面です。オンの場所はすべてのクリーチャーが使えます。複数ある場合は、最初にオンにした場所が普段使われます。",
     "computer.place.linux.docker.hint":
       "クリーチャーごとにコンテナ内のデスクトップを用意し、あなたのファイルとは分けます。Docker が必要です。",
     "computer.place.linux.wsl.hint":
@@ -495,10 +499,10 @@ export default {
     "browser.open": "크리처가 브라우저를 사용",
     "browser.open.hint":
       "실행 중인 크리처를 포함해 모두에게 적용됩니다. 크리처마다 플러그인 “browser”에서 다르게 정할 수 있습니다.",
-    "browser.open.missing": "아직 브라우저가 없어 크리처가 쓸 수 없습니다. 아래에서 받으세요.",
+    "browser.open.missing": "아직 준비되지 않아 크리처가 쓸 수 없습니다. 아래 버튼을 누르세요.",
     "browser.program": "브라우저 프로그램",
     "browser.program.here": "{name} 준비됨.",
-    "browser.program.system": "이 컴퓨터의 {name}을(를) 사용합니다.",
+    "browser.program.system": "이 컴퓨터의 {name} 프로그램을 쓰며, 내 탭과 로그인과는 분리됩니다.",
     "browser.program.none": "아직 브라우저가 없습니다.",
     "browser.program.driver":
       "{name}이(가) 있습니다. 움직이는 구성 요소가 아직 없습니다({size} MB).",
@@ -513,11 +517,11 @@ export default {
     "browser.program.setUp": "설치({size} MB)",
     "browser.program.download": "Chromium 다운로드({size} MB)",
     "browser.program.remove": "Chromium 삭제",
-    "browser.logins": "로그인",
+    "browser.logins": "웹사이트 로그인",
     "browser.logins.hint":
-      "여기서 로그인한 사이트에는 브라우저를 쓰는 모든 크리처가 로그인된 상태가 되며, 다시 시작해도 유지됩니다. 정보는 평소에 쓰는 브라우저와 별도로 이 컴퓨터에 보관됩니다. 창은 KohakuTerrarium이 실행되는 컴퓨터에서 열리고, “여기에서 로그인”을 누르면 이 페이지에서 바로 할 수 있습니다. 사이트에 “로그인 상태 유지”가 있으면 선택하세요.",
-    "browser.logins.signIn": "웹사이트에 로그인",
-    "browser.logins.here": "여기에서 로그인",
+      "계정이 필요한 웹사이트를 위한 것입니다. 여기서 한 번 로그인하면 브라우저를 쓰는 모든 크리처가 로그인된 상태가 되며, 다시 시작해도 유지됩니다. 정보는 평소에 쓰는 브라우저와 별도로 이 컴퓨터에 보관됩니다. “창에서 로그인”은 KohakuTerrarium이 실행되는 컴퓨터에서 창을 열고, “이 페이지에서 로그인”은 여기에서 바로 할 수 있습니다. 사이트에 “로그인 상태 유지”가 있으면 선택하세요.",
+    "browser.logins.signIn": "창에서 로그인",
+    "browser.logins.here": "이 페이지에서 로그인",
     "browser.logins.hereDone": "완료",
     "browser.logins.open": "창이 열려 있습니다. 닫을 때까지 크리처는 브라우저를 쓸 수 없습니다.",
     "browser.logins.done": "완료, 창 닫기",
@@ -531,7 +535,7 @@ export default {
     "browser.logins.empty.confirm": "모든 로그인과 웹사이트가 여기에 저장한 데이터를 지울까요?",
     "computer.places.title": "크리처가 작업하는 곳",
     "computer.places.hint":
-      "켜진 곳은 모든 크리처가 쓸 수 있습니다. 여러 곳이면 가장 먼저 켠 곳을 평소에 씁니다.",
+      "크리처가 마우스와 키보드로 프로그램을 쓰는 화면입니다. 켜진 곳은 모든 크리처가 쓸 수 있습니다. 여러 곳이면 가장 먼저 켠 곳을 평소에 씁니다.",
     "computer.place.linux.docker.hint":
       "크리처마다 컨테이너 안에 데스크톱을 두고 내 파일과 분리합니다. Docker가 필요합니다.",
     "computer.place.linux.wsl.hint":
@@ -621,10 +625,11 @@ export default {
     "browser.open.hint":
       "Gilt für jede Kreatur, auch für laufende. Für eine einzelne lässt es sich in ihrem Plugin „browser“ anders einstellen.",
     "browser.open.missing":
-      "Es gibt noch keinen Browser, darum haben Kreaturen keinen. Hol ihn unten.",
+      "Noch nicht bereit, darum können Kreaturen ihn nicht benutzen. Drück unten den Knopf.",
     "browser.program": "Browserprogramm",
     "browser.program.here": "{name} ist da.",
-    "browser.program.system": "{name} von diesem Computer wird benutzt.",
+    "browser.program.system":
+      "Das Programm {name} dieses Computers wird benutzt, getrennt von deinen eigenen Tabs und Anmeldungen.",
     "browser.program.none": "Hier gibt es noch keinen Browser.",
     "browser.program.driver": "{name} ist da. Was ihn steuert, fehlt noch, {size} MB.",
     "browser.program.notHere": "Für diese Art Computer gibt es keinen Browser.",
@@ -636,14 +641,14 @@ export default {
     "browser.program.newer": "Es gibt eine neuere Version.",
     "browser.program.update": "Aktualisieren",
     "browser.program.goOn": "Weitermachen",
-    "browser.program.setUp": "Einrichten ({size} MB)",
+    "browser.program.setUp": "Installieren ({size} MB)",
     "browser.program.download": "Chromium herunterladen ({size} MB)",
     "browser.program.remove": "Chromium löschen",
-    "browser.logins": "Anmeldungen",
+    "browser.logins": "Anmeldungen bei Websites",
     "browser.logins.hint":
-      "Wo du dich hier anmeldest, sind alle Kreaturen mit dem Browser angemeldet, auch nach einem Neustart. Es bleibt auf diesem Computer, getrennt von deinem eigenen Browser. Das Fenster öffnet sich auf dem Computer, auf dem KohakuTerrarium läuft, „Hier anmelden“ zeigt den Browser auf dieser Seite; wähle „Angemeldet bleiben“, wo eine Website es anbietet.",
-    "browser.logins.signIn": "Bei Websites anmelden",
-    "browser.logins.here": "Hier anmelden",
+      "Für Websites, die ein Konto verlangen. Melde dich hier einmal an, dann sind alle Kreaturen mit dem Browser angemeldet, auch nach einem Neustart. Es bleibt auf diesem Computer, getrennt von deinem eigenen Browser. „In einem Fenster anmelden“ öffnet eines auf dem Computer, auf dem KohakuTerrarium läuft, „Auf dieser Seite anmelden“ zeigt den Browser hier; wähle „Angemeldet bleiben“, wo eine Website es anbietet.",
+    "browser.logins.signIn": "In einem Fenster anmelden",
+    "browser.logins.here": "Auf dieser Seite anmelden",
     "browser.logins.hereDone": "Fertig",
     "browser.logins.open":
       "Das Fenster ist offen. Bis es zu ist, warten Kreaturen mit dem Browser.",
@@ -659,7 +664,7 @@ export default {
       "Alle Anmeldungen und alles, was Websites hier gespeichert haben, vergessen?",
     "computer.places.title": "Wo Kreaturen arbeiten",
     "computer.places.hint":
-      "Jede Kreatur darf die eingeschalteten Orte benutzen. Bei mehreren ist der zuerst eingeschaltete der übliche.",
+      "Ein Bildschirm, auf dem Kreaturen Programme mit Maus und Tastatur benutzen. Jede Kreatur darf die eingeschalteten Orte benutzen. Bei mehreren ist der zuerst eingeschaltete der übliche.",
     "computer.place.linux.docker.hint":
       "Jede Kreatur bekommt einen Desktop in einem Container, getrennt von deinen Dateien. Braucht Docker.",
     "computer.place.linux.wsl.hint":

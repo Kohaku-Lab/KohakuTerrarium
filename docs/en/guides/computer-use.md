@@ -159,7 +159,8 @@ plugins:
 As soon as a creature of the session has a computer, the chat has **Screen** at its
 bottom right, and a phone has it at the end of the strip above the composer. It opens
 the screen beside the chat and starts the desktop if it does not run. The button with a
-screen on a `computer_do` or `computer_look` row leads there too. Several screens are tabs.
+screen on a `computer_do` or `computer_look` row leads there too. Several screens are tabs;
+the one used last in the conversation is shown first.
 
 While the creature works there, the conversation shows a card with the screen as it is and
 what the creature does; a click opens the view. When the turn is over, the last picture
@@ -171,13 +172,14 @@ always the present one.
 
 Click or type in the picture and it goes to the desktop at once. Until five seconds
 after your last input the creature leaves the screen to you, and it is told that you
-worked there.
+worked there. A list of steps that waited for you meanwhile is not done: the creature gets
+the screen as you left it and decides anew. On a touch screen, tap to click and move the
+finger to scroll; hold it still for a moment to drag.
 
 What the creature did last is one line below the picture, without the text it typed.
 
-While the creature is in the middle of a list of steps, the picture says what it does now and
-shows **Take over**
-instead. It ends that list and gives you mouse and keyboard; the creature is told so and
+From the moment the creature works there until its turn ends, the picture says what it does now
+and shows **Take over**. It ends the list of steps that runs and gives you mouse and keyboard; the creature is told so and
 its next list waits until you press **Give back**. After three minutes without input the
 panel offers the return, after five it happens by itself. When you close the panel it
 happens after ten seconds.

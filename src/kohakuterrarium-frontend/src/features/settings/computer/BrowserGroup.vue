@@ -19,10 +19,10 @@
       </el-popconfirm>
       <KButton v-if="logins.signing_in" size="sm" variant="primary" :disabled="busy" data-action="signed-in" @click="run(() => browserAPI.signedIn(node))">{{ t("browser.logins.done") }}</KButton>
       <KButton v-else-if="ready && logins.window" size="sm" :disabled="busy" data-action="sign-in" @click="run(() => browserAPI.signIn(node))">{{ t("browser.logins.signIn") }}</KButton>
-      <KButton v-if="ready && !logins.signing_in" size="sm" :aria-pressed="here" data-action="sign-in-here" @click="here = !here">{{ t(here ? "browser.logins.hereDone" : "browser.logins.here") }}</KButton>
+      <KButton v-if="ready && !logins.signing_in && !here" size="sm" data-action="sign-in-here" @click="here = true">{{ t("browser.logins.here") }}</KButton>
     </SettingsRow>
   </SettingsGroup>
-  <SignInHere v-if="here && ready && !logins.signing_in" :key="node" :node="node" />
+  <SignInHere v-if="here && ready && !logins.signing_in" :key="node" :node="node" @done="here = false" />
 </template>
 
 <script setup>

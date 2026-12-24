@@ -109,8 +109,9 @@ describe("the browser in the settings", () => {
     await press("sign-in-here")
     expect(shown().map((one) => one.path)).toEqual(["/ws/settings/browser/sign-in"])
     expect(wrapper.find("[data-test='sign-in-here']").exists()).toBe(true)
-    await press("sign-in-here")
+    await press("signed-in-here")
     expect(shown()[0].closed).toBe(true)
+    expect(actions()).toContain("sign-in-here")
   })
 
   it("is fetched with one press, goes on after a break, signs in and forgets", async () => {

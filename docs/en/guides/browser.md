@@ -68,11 +68,11 @@ and `playwright install chromium`. There is no browser for Android.
 Creatures share one browser with one kept profile, each with its own tabs. Where one
 creature signs in, the others are signed in too, and it stays so after a restart.
 
-- **Sign in to websites** opens a window of that browser on the computer
+- **Open a window to sign in** opens a window of that browser on the computer
   KohakuTerrarium runs on. Sign in there and close it; creatures wait with the
   browser meanwhile. Tick "stay signed in" where a website offers it: a login that
   a website keeps only until the browser closes ends with the window.
-- **Sign in here** shows a tab of that browser on the settings page instead, also from a
+- **Sign in on this page** shows a tab of that browser on the settings page instead, also from a
   phone and for another machine. Work in it as in the live view below, then press **Done**;
   creatures go on with the browser meanwhile.
 - **Empty it** forgets every login and everything websites stored there.
@@ -363,7 +363,8 @@ sub-agents queue on the browser one at a time.
 
 As soon as a creature of the session has a browser, the chat has **Screen** at its bottom
 right, and a phone has it at the end of the strip above the composer. It shows the browser
-live beside the chat, with its tabs and address, and starts it if it does not run.
+live beside the chat, with its tabs and address, and starts it if it does not run. With
+several screens, the one used last in the conversation is shown.
 
 While the creature works there, the conversation shows a card with the screen as it is
 and what the creature does; a click opens the view. When the turn is over, the last picture
@@ -372,16 +373,20 @@ read on the page: then the card has words only.
 
 - **Work in it.** Click, type, scroll, open an address or a tab: it goes to the page at
   once. Until five seconds after your last input the creature leaves the browser to you,
-  and it is told that you worked there.
-- **Take over.** While the creature is in the middle of a list of actions, the picture
-  says what it does now and shows **Take over**. That ends the list before its next action;
-  the next call waits until you press **Give back**. After three minutes without input the
+  and it is told that you worked there. A list of actions that waited for you meanwhile is
+  not done: the creature gets the page as you left it and decides anew. On a touch screen,
+  tap to click and move the finger to scroll; hold it still for a moment to drag.
+- **Take over.** From the moment the creature works in the browser until its turn ends, the
+  picture says what it does now and shows **Take over**. That ends a list of actions before
+  its next action; the next call waits until you press **Give back**. After three minutes without input the
   panel offers the return, after five it happens by itself, and ten seconds after you
   close the panel.
 - **What a picture does not show** stands beside it: a dialog of the page, and the choices
   of a list you clicked. When the page wants a file, you choose it from the device you sit
   at, also when the browser runs on another machine. The copy the browser gets is deleted
   when it closes.
+- **Downloads.** A file you or the creature download is saved in
+  `browser-downloads/` of the creature's working directory; a line under the address says where.
 - **Search.** Words in the address line open DuckDuckGo, the engine `web_search` starts
   with. An address is opened as it is.
 - **What it did** is one line below the picture. It names the field that was typed into,
@@ -836,7 +841,7 @@ kt run examples/agent-apps/web_tester --llm <model>
   the button under **Settings > Computer and browser**, or point `executable_path` or
   `channel` at an installed Chromium-based browser.
 - **"the user is signing in to websites in the browser right now".** The window opened
-  by **Sign in to websites** is still open. Close it, or press **Done** on the page.
+  by **Open a window to sign in** is still open. Close it, or press **Done** on the page.
 - **"a browser window with the kept logins is still open on this computer".** Close
   that window first; two browsers on one profile would damage it.
 - **"the browser needs the Proactor event loop on Windows".** Playwright starts
