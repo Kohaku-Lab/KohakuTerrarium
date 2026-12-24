@@ -66,9 +66,35 @@ def _cut(text: str) -> tuple[str, int | None]:
 
 
 def _as_text(value: Any) -> str:
-    if isinstance(value, (dict, list)):
-        return json.dumps(value, ensure_ascii=False, indent=2, default=str)
-    return str(value)
+    if not isinstance(value, (dict, list)):
+        return str(value)
+    text = json.dumps(value, ensure_ascii=False, indent=2, default=str)
+    return _nested(value) if "\\" in text else text
+
+
+def _nested(value: Any) -> str:
+    """A value of several parts with its texts as they are, not as JSON writes them."""
+    match value:
+        case dict() | list() if not value:
+            return json.dumps(value)
+        case dict():
+            parts = [
+                (str(key).replace("\n", "\\n") + ":", one) for key, one in value.items()
+            ]
+        case list():
+            parts = [(f"{n}.", one) for n, one in enumerate(value, 1)]
+        case str():
+            return value
+        case _:
+            return json.dumps(value, ensure_ascii=False, default=str)
+    return "\n".join(_part(name, one) for name, one in parts)
+
+
+def _part(name: str, value: Any) -> str:
+    text = _nested(value)
+    if value and ("\n" in text or isinstance(value, (dict, list))):
+        return f"{name}\n{indent(text, '  ', lambda line: True)}"
+    return f"{name} {text}"
 
 
 def _visible(text: str) -> str:

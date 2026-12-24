@@ -39,6 +39,23 @@ def test_arguments_are_one_per_line_and_long_ones_are_indented():
     )
 
 
+def test_the_edits_of_a_file_are_shown_as_they_are_written_to_it():
+    edits = [{"old": "a\n", "new": "b\\d\n2. x"}, {"old": "path: c", "new": ""}]
+    assert detail_of({"edits": edits}).split("\n") == [
+        "edits:",
+        "  1.",
+        "    old:",
+        "      a",
+        "    ",
+        "    new:",
+        "      b\\d",
+        "      2. x",
+        "  2.",
+        "    old: path: c",
+        "    new: ",
+    ]
+
+
 def test_a_value_or_name_cannot_pass_for_another_argument():
     lines = detail_of({"command": "x\n\ny", "a\nb": 1}).split("\n")
     assert lines == ["command:", "  x", "  ", "  y", "a\\nb: 1"]
