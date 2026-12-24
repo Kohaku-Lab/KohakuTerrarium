@@ -14,8 +14,8 @@
 
     <div class="flex items-stretch gap-2">
       <!-- Lane labels -->
-      <div class="flex flex-col justify-between py-0 kt-text-micro text-warm-400 select-none shrink-0 w-10" aria-hidden="true">
-        <span v-for="lane in TIMELINE_LANES" :key="lane" class="h-4 leading-4">{{ t(`sessionViewer.trace.timeline.lane.${lane}`) }}</span>
+      <div class="flex flex-col justify-between py-0 kt-text-micro text-warm-400 select-none shrink-0 w-16" aria-hidden="true">
+        <span v-for="lane in TIMELINE_LANES" :key="lane" class="h-4 leading-4 truncate">{{ t(`sessionViewer.trace.timeline.lane.${lane}`) }}</span>
       </div>
 
       <!-- Track -->
@@ -44,7 +44,7 @@
 
     <!-- Minimap: full-domain overview with viewport highlight -->
     <div v-if="model" class="flex items-stretch gap-2 mt-1.5">
-      <div class="w-10 shrink-0" aria-hidden="true" />
+      <div class="w-16 shrink-0" aria-hidden="true" />
       <div ref="minimapEl" class="relative flex-1 min-w-0 rounded bg-warm-50 dark:bg-warm-800/40 overflow-hidden touch-none select-none" :class="viewport ? 'cursor-pointer' : ''" :style="{ height: `${TIMELINE_LANES.length * 4}px` }" :title="t('sessionViewer.trace.timeline.minimapHint')" @pointerdown="onMinimapPointerDown" @pointermove="onMinimapPointerMove" @pointerup="onMinimapPointerUp" @pointercancel="minimapDragging = false">
         <div v-for="b in minimapBuckets" :key="b.key" class="absolute" :class="bucketClass(b)" :style="minimapBucketStyle(b)" />
         <!-- committed focus range, in full-domain coordinates -->

@@ -12,7 +12,7 @@
         </el-select>
         <span>{{ t("serverLogs.lines") }}</span>
         <el-input-number v-model="lines" :min="50" :max="5000" size="small" :controls="false" style="width: 100px" @change="reconnect" />
-        <span class="ml-auto text-warm-400 kt-text-caption" :class="connected ? 'text-iolite' : 'text-amber-shadow dark:text-amber-light'">
+        <span class="ml-auto kt-text-caption" :class="connected ? 'text-iolite' : 'text-amber-shadow dark:text-amber-light'">
           {{ connected ? t("serverLogs.connected") : t("serverLogs.disconnected") }}
         </span>
       </div>

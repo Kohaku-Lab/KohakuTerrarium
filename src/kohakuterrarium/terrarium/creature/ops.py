@@ -44,11 +44,10 @@ from kohakuterrarium.session.resume.staged import sent_name
 from kohakuterrarium.terrarium.service.command_inventory import build_command_inventory
 from kohakuterrarium.terrarium.service.open_folders import OpenFolders
 from kohakuterrarium.terrarium.session.reading import readable_store
-from kohakuterrarium.terrarium.session.split_name import SPLIT_NAME_KEY
+from kohakuterrarium.terrarium.session.shown_name import shown_name
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.events import EngineEvent, EventKind
 from kohakuterrarium.terrarium.graph.topology import GraphTopology
-from kohakuterrarium.terrarium.multi_node.cluster import leading_name
 from kohakuterrarium.utils.deferred import deferred, deferred_module
 from kohakuterrarium.utils.language import DEFAULT
 from kohakuterrarium.utils.logging import get_logger
@@ -530,17 +529,6 @@ def saved_session_name(engine: Terrarium, graph_id: str) -> str:
     return Path(name).stem
 
 
-def _split_name(engine: Terrarium, graph_id: str) -> str:
-    """What a graph split off a named session is called, or ""."""
-    store = engine._session_stores.get(graph_id)
-    try:
-        made = store.meta.get(SPLIT_NAME_KEY) if store is not None else None
-        return str(store.meta.get("name") or "") if made else ""
-    except Exception as exc:  # noqa: BLE001 - its creatures have names too
-        logger.debug("session name unreadable", graph_id=graph_id, error=str(exc))
-        return ""
-
-
 def _graph_to_dict(
     engine: Terrarium,
     graph: GraphTopology,
@@ -551,9 +539,7 @@ def _graph_to_dict(
     return {
         "graph_id": graph.graph_id,
         "kind": meta.get("kind") or ("terrarium" if len(creatures) > 1 else "creature"),
-        "name": meta.get("name")
-        or _split_name(engine, graph.graph_id)
-        or leading_name({"graph_id": graph.graph_id, "creatures": creatures}),
+        "name": shown_name(engine, graph.graph_id, meta.get("name", "")),
         "created_at": meta.get("created_at", ""),
         "config_path": meta.get("config_path", ""),
         "pwd": meta.get("pwd", ""),

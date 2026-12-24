@@ -23,7 +23,6 @@ from kohakuterrarium.core.config.load import AgentConfig
 from kohakuterrarium.core.config.serde import pack_agent_config
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.sessions import lifecycle
-from kohakuterrarium.studio.sessions.handles import Session
 from kohakuterrarium.terrarium.drive.config import DriveRuntimeConfig
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.graph.manifest import MANIFEST_KEY
@@ -92,22 +91,25 @@ def _write_workspace_session(path: Path, valid_pwd: Path, missing_pwd: Path) -> 
 async def test_a_long_resume_tells_how_far_it_is_and_how_it_ended(
     tmp_path, monkeypatch, failure, status
 ):
-    """Asked for again it is the same resume; one that wants another place waits."""
+    """Asked for again it is the same resume; who wants another folder gets its session."""
     _write_workspace_session(tmp_path / "big.kohakutr", tmp_path, tmp_path)
     monkeypatch.setattr(coordinator_mod, "GRACE_SECONDS", 0.05)
     release, resumes = asyncio.Event(), []
+    resume = here_mod.studio_resume
 
-    async def slow(_service, path, **_options):
+    async def slow(service, path, **options):
         resumes.append(path.name)
         await asyncio.to_thread(report_progress, "migrating", 3, 9)
         await release.wait()
         if failure:
             raise failure
-        creatures = [{"creature_id": "c", "name": "alice"}]
-        return Session("sid-big", "big", creatures=creatures)
+        return await resume(service, path, **options)
 
     monkeypatch.setattr(here_mod, "studio_resume", slow)
-    app = _app(tmp_path, LocalTerrariumService(Terrarium()))
+    engine = Terrarium()
+    service = LocalTerrariumService(engine)
+    app = _app(tmp_path, service)
+    app.dependency_overrides[get_present_service] = lambda: service
     url = "/sessions/big/resume"
     async with AsyncClient(
         transport=ASGITransport(app=app), base_url="http://test"
@@ -119,8 +121,9 @@ async def test_a_long_resume_tells_how_far_it_is_and_how_it_ended(
         assert shown == ["running", "migrating", 3, 9]
         again = await client.post(url, params={"wait": "false"})
         assert again.json()["operation"] == running["operation"]
-        elsewhere = await client.post(url, json={"pwd": str(tmp_path)})
-        assert elsewhere.status_code == 409
+        if not failure:
+            other = {"pwd": str(tmp_path / "other"), "missing_images": "error"}
+            elsewhere = asyncio.create_task(client.post(url, json=other))
         read = {"operation": running["operation"]}
         assert (await client.post(url, params=read)).status_code == 202
 
@@ -134,10 +137,16 @@ async def test_a_long_resume_tells_how_far_it_is_and_how_it_ended(
             if failure:
                 assert str(failure) in ended.json()["detail"]
             else:
-                assert ended.json()["instance_id"] == "sid-big"
+                [graph] = engine.list_graphs()
+                assert ended.json()["instance_id"] == graph.graph_id
+        if not failure:
+            second = (await elsewhere).json()
+            assert second["already_running"] is True
+            assert second["instance_id"] == graph.graph_id
         assert len(resumes) == 1
         unknown = await client.post(url, params={"operation": "nope"})
         assert unknown.status_code == 404
+    await engine.shutdown()
 
 
 async def test_a_session_that_runs_is_the_answer_as_it_is(tmp_path):

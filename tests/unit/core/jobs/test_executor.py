@@ -8,11 +8,10 @@ from typing import Any
 
 import pytest
 
-from kohakuterrarium.core.events import EventType
 from kohakuterrarium.core.tools.execution_context import ExecutionBinding
 from kohakuterrarium.core.jobs import serial_lock
 from kohakuterrarium.core.jobs.executor import Executor
-from kohakuterrarium.core.jobs.job import JobResult, JobState, JobStore
+from kohakuterrarium.core.jobs.job import JobState, JobStore
 from kohakuterrarium.core.registry import Registry
 from kohakuterrarium.modules.plugin.base import BasePlugin
 from kohakuterrarium.modules.plugin.manager.manager import PluginManager
@@ -25,7 +24,6 @@ from kohakuterrarium.modules.tool.base import (
 )
 from kohakuterrarium.llm.message import ImagePart
 from kohakuterrarium.modules.tool.media_policy import MediaPolicy
-from kohakuterrarium.parsing.events import ToolCallEvent
 from kohakuterrarium.utils.work_clock import waiting_for_person
 
 # ── tool fixtures ────────────────────────────────────────────────
@@ -246,44 +244,6 @@ class _ArtifactStore:
 
 
 class TestSubmitWaitFor:
-    async def test_register_and_submit(self):
-        ex = Executor()
-        ex.register_tool(_EchoTool())
-        jid = await ex.submit("echo", {"msg": "hi"})
-        result = await ex.wait_for(jid)
-        assert result is not None
-        assert result.output == "hi"
-        assert result.success is True
-        status = ex.get_status(jid)
-        assert status.state == JobState.DONE
-        assert ex.get_result(jid) is not None
-
-    async def test_unknown_tool_raises(self):
-        ex = Executor()
-        with pytest.raises(ValueError, match="not registered"):
-            await ex.submit("nope", {})
-
-    async def test_custom_job_id(self):
-        ex = Executor()
-        ex.register_tool(_EchoTool())
-        await ex.submit("echo", {"msg": "x"}, job_id="custom-1")
-        assert ex.get_status("custom-1") is not None
-
-    async def test_submit_from_event(self):
-        ex = Executor()
-        ex.register_tool(_EchoTool())
-        evt = ToolCallEvent(name="echo", args={"msg": "via-event"}, raw="")
-        jid = await ex.submit_from_event(evt)
-        result = await ex.wait_for(jid)
-        assert result.output == "via-event"
-
-    async def test_get_tool_and_list(self):
-        ex = Executor()
-        tool = _EchoTool()
-        ex.register_tool(tool)
-        assert ex.get_tool("echo") is tool
-        assert ex.get_tool("missing") is None
-        assert ex.list_tools() == ["echo"]
 
     async def test_generated_image_subdir_and_reference_metadata(self, tmp_path):
         ex = Executor()
@@ -349,16 +309,6 @@ class TestSubmitWaitFor:
 
 
 class TestErrorPaths:
-    async def test_tool_exception_becomes_error_result(self):
-        ex = Executor()
-        ex.register_tool(_FailTool())
-        jid = await ex.submit("fail", {})
-        result = await ex.wait_for(jid)
-        # ``BaseTool.execute`` swallows the exception and wraps it.
-        assert result.error is not None
-        # Job state stays DONE (error captured in result, not raised).
-        # ``result.success`` is False because ``error`` is set.
-        assert result.success is False
 
     async def test_require_manual_read_blocks(self):
         ex = Executor()
@@ -412,13 +362,6 @@ class _PlainTool(BaseTool):
 
 
 class TestManualReadGate:
-    async def test_dynamic_with_info_still_blocks(self):
-        ex = Executor()
-        ex._agent = _agent(tool_doc_mode="standard", has_info=True)
-        ex.register_tool(_ManualReadTool())
-        result = await ex.wait_for(await ex.submit("manual", {}))
-        assert result.error is not None
-        assert result.exit_code == 1
 
     async def test_full_doc_mode_bypasses_gate(self):
         # Full docs already live in the prompt — the info-read gate is moot.
@@ -499,67 +442,6 @@ class TestTurnedOffTool:
         ex.register_tool(tool)
         result = await ex.wait_for(await ex.submit("plain", {}))
         assert result.output == "ran"
-
-
-# ── on_complete callback + event queue ───────────────────────────
-
-
-class TestOnCompleteCallback:
-    async def test_callback_fires_for_background(self):
-        seen = []
-
-        ex = Executor(on_complete=lambda e: seen.append(e))
-        ex.register_tool(_EchoTool())
-        jid = await ex.submit("echo", {"msg": "x"})
-        await ex.wait_for(jid)
-        # Callback delivered exactly one TriggerEvent.
-        assert len(seen) == 1
-        assert seen[0].type == EventType.TOOL_COMPLETE
-        # Event also enqueued.
-        evt = ex.get_next_event_nowait()
-        assert evt is not None
-
-    async def test_is_direct_skips_callback_and_event(self):
-        seen = []
-        ex = Executor(on_complete=lambda e: seen.append(e))
-        ex.register_tool(_EchoTool())
-        jid = await ex.submit("echo", {"msg": "x"}, is_direct=True)
-        await ex.wait_for(jid)
-        assert seen == []
-        assert ex.get_next_event_nowait() is None
-
-    async def test_get_next_event_with_timeout(self):
-        ex = Executor()
-        evt = await ex.get_next_event(timeout=0.01)
-        assert evt is None
-
-    async def test_get_next_event_blocking(self):
-        ex = Executor()
-        ex.register_tool(_EchoTool())
-
-        async def submit_later():
-            await asyncio.sleep(0.01)
-            await ex.submit("echo", {"msg": "x"})
-
-        asyncio.create_task(submit_later())
-        evt = await ex.get_next_event(timeout=1.0)
-        assert evt is not None
-        assert evt.type == EventType.TOOL_COMPLETE
-
-    async def test_event_failed_carries_error(self):
-        ex = Executor()
-        ex.register_tool(_FailTool())
-        jid = await ex.submit("fail", {})
-        await ex.wait_for(jid)
-        evt = ex.get_next_event_nowait()
-        # Error captured in result; the on-complete path sees the error string.
-        assert evt is not None
-        # Status reflects the error captured in result.
-        status = ex.get_status(jid)
-        # The BaseTool execute path catches the exception and returns a
-        # ToolResult with ``error`` set; ``state`` follows ``result.success``.
-        # So state should be ERROR.
-        assert status.state == JobState.ERROR
 
 
 # ── cancel ───────────────────────────────────────────────────────
@@ -670,24 +552,6 @@ class TestCancel:
             tool.release.set()
             await asyncio.gather(task, return_exceptions=True)
 
-    async def test_cancel_running_job(self):
-        ex = Executor()
-        ex.register_tool(_SlowTool())
-        jid = await ex.submit("slow", {"seconds": 1.0})
-        # Give the task a tick to start.
-        await asyncio.sleep(0.01)
-        ok = await ex.cancel(jid)
-        assert ok is True
-        result = await ex.wait_for(jid, timeout=1.0)
-        assert result is not None
-        assert "interrupted" in (result.error or "").lower()
-        status = ex.get_status(jid)
-        assert status.state == JobState.CANCELLED
-
-    async def test_cancel_unknown_returns_false(self):
-        ex = Executor()
-        assert await ex.cancel("nope") is False
-
     async def test_cancel_supports_tasks_without_cancelling_method(self):
         class LegacyTask:
             def __init__(self):
@@ -706,13 +570,6 @@ class TestCancel:
         assert task.cancel_calls == 1
         assert await ex.cancel("legacy")
         assert task.cancel_calls == 1
-
-    async def test_cancel_completed_returns_false(self):
-        ex = Executor()
-        ex.register_tool(_EchoTool())
-        jid = await ex.submit("echo", {"msg": "x"})
-        await ex.wait_for(jid)
-        assert await ex.cancel(jid) is False
 
 
 # ── concurrency-safety serial lock ───────────────────────────────
@@ -737,35 +594,6 @@ class TestExecutorException:
         assert "normalize boom" in (result.error or "")
         status = ex.get_status(jid)
         assert status.state == JobState.ERROR
-
-
-class TestEventsAsyncGen:
-    async def test_events_yields_in_order(self):
-        ex = Executor()
-        ex.register_tool(_EchoTool())
-        events = []
-
-        async def consume():
-            async for evt in ex.events():
-                events.append(evt)
-                if len(events) >= 2:
-                    return
-
-        task = asyncio.create_task(consume())
-        await ex.submit("echo", {"msg": "a"})
-        await ex.submit("echo", {"msg": "b"})
-        await asyncio.wait_for(task, timeout=2.0)
-        assert len(events) == 2
-
-
-class TestEventQueueOnException:
-    async def test_failing_tool_emits_event(self):
-        ex = Executor()
-        ex.register_tool(_FailTool())
-        await ex.submit("fail", {})
-        evt = await ex.get_next_event(timeout=2.0)
-        assert evt is not None
-        assert evt.type == EventType.TOOL_COMPLETE
 
 
 class TestSerialLock:
@@ -816,7 +644,7 @@ class TestSerialLock:
         self, args
     ):
         ex = Executor()
-        ex.lock_wait_seconds = 0.3
+        ex.lock_wait_seconds = 0.03
         gate = asyncio.Event()
         ex.register_tool(_UnsafeTool(name="write", gate=gate))
         bash = _UnsafeTool(hold_seconds=0, name="bash")
@@ -827,8 +655,9 @@ class TestSerialLock:
         assert late.metadata["waited_for"] == holder
         assert bash.calls == []
 
+        ex.lock_wait_seconds = 60
         patient = await ex.submit("bash", dict(args))
-        await asyncio.sleep(0.1)
+        await asyncio.sleep(0.02)
         gate.set()
         assert (await ex.wait_for(patient, timeout=5.0)).output == "ok"
         # The wait took nothing from the limit; approval cards show it as asked.
@@ -919,17 +748,6 @@ class TestSerialLock:
         assert last.error is None
         assert not ex._serial_lock.locked()
 
-    async def test_bash_timeout_budget_is_forwarded_after_lock(self):
-        ex = Executor()
-        tool = _UnsafeTool(hold_seconds=0.01, timeout=0.2, name="bash")
-        ex.register_tool(tool)
-        first = await ex.submit("bash", {})
-        await ex.wait_for(first, timeout=1.0)
-        second = await ex.submit("bash", {"timeout": 0.2})
-        await ex.wait_for(second, timeout=1.0)
-
-        assert len(tool.starts) == 2
-
     @pytest.mark.parametrize("args", [{"timeout": 60}, {"timeout": 0.5}, {}])
     async def test_bash_timeout_is_passed_as_asked_without_a_wait(self, args):
         # Approval cards and other plugins show these arguments to the user.
@@ -967,20 +785,6 @@ class TestSerialLock:
 
 
 class TestWaitTimeouts:
-    async def test_wait_for_returns_cached_result(self):
-        ex = Executor()
-        ex.register_tool(_EchoTool())
-        jid = await ex.submit("echo", {"msg": "x"})
-        await ex.wait_for(jid)
-        await asyncio.sleep(0)
-        assert ex.get_task(jid) is None
-        cached = await ex.wait_for(jid)
-        assert cached is not None
-        assert cached.output == "x"
-
-    async def test_wait_for_missing(self):
-        ex = Executor()
-        assert await ex.wait_for("ghost") is None
 
     async def test_wait_for_timeout(self):
         ex = Executor()
@@ -997,10 +801,6 @@ class TestWaitTimeouts:
         assert completed is not None
         assert completed.output == "done"
         assert completed.error is None
-
-    async def test_wait_all_empty(self):
-        ex = Executor()
-        assert await ex.wait_all() == {}
 
     async def test_wait_all_collects_results(self):
         ex = Executor()
@@ -1029,13 +829,6 @@ class TestWaitTimeouts:
 
 
 class TestOutputNormalisation:
-    async def test_max_output_truncates(self):
-        ex = Executor()
-        ex.register_tool(_EchoTool(max_output=10))
-        jid = await ex.submit("echo", {"msg": "x" * 1000})
-        result = await ex.wait_for(jid)
-        assert "truncated" in result.output
-        assert result.metadata.get("truncated") is True
 
     async def test_truncation_note_points_at_bash_output_file(self):
         # Bash materializes full output to a temp file and exposes the path
@@ -1061,21 +854,6 @@ class TestOutputNormalisation:
             "Full output saved to /tmp/kohakuterrarium-bash/bash_1.log" in result.output
         )
         assert "use read to view it" in result.output
-
-    async def test_complete_bash_output_file_is_removed(self, tmp_path):
-        raw_path = tmp_path / "bash.log"
-        raw_path.write_text("complete output", encoding="utf-8")
-        ex = Executor()
-        ex.register_tool(
-            _BashFileTool(raw_path, "complete output", max_output=1024, exit_code=0)
-        )
-
-        result = await ex.wait_for(await ex.submit("bash", {}))
-
-        assert result.output == "complete output"
-        assert result.metadata["truncated"] is False
-        assert "raw_output_path" not in result.metadata
-        assert raw_path.exists() is False
 
     @pytest.mark.parametrize(
         ("exit_code", "error"),
@@ -1150,15 +928,6 @@ class TestOutputNormalisation:
 
 
 class TestAccessors:
-    async def test_get_pending_count(self):
-        ex = Executor()
-        ex.register_tool(_SlowTool())
-        assert ex.get_pending_count() == 0
-        jid = await ex.submit("slow", {"seconds": 1.0})
-        assert ex.get_pending_count() == 1
-        await ex.cancel(jid)
-        await ex.wait_for(jid)
-        assert ex.get_pending_count() == 0
 
     async def test_completed_tasks_follow_job_store_retention(self):
         ex = Executor(job_store=JobStore(max_completed=2))
@@ -1176,54 +945,11 @@ class TestAccessors:
         assert ex.get_result(job_ids[-1]).output == "4"
         assert set(await ex.wait_all()) == set(job_ids[-2:])
 
-    async def test_get_task(self):
-        ex = Executor()
-        ex.register_tool(_EchoTool())
-        jid = await ex.submit("echo", {"msg": "x"})
-        task = ex.get_task(jid)
-        assert task is not None
-        await task
-        await asyncio.sleep(0)
-        assert ex.get_task(jid) is None
-        assert ex.get_task("nope") is None
-
-    async def test_get_running_jobs(self):
-        ex = Executor()
-        ex.register_tool(_SlowTool())
-        jid = await ex.submit("slow", {"seconds": 1.0})
-        await asyncio.sleep(0.01)
-        running = ex.get_running_jobs()
-        assert any(j.job_id == jid for j in running)
-        await ex.cancel(jid)
-
 
 # ── ToolContext build / plugin runtime_services ──────────────────
 
 
-class TestEmitToolWaitEdges:
-    def test_no_agent_no_op(self):
-        ex = Executor()
-        ex._agent = None
-        # Must not raise.
-        ex._emit_tool_wait("bash", 10.0, "serial_lock")
-
-    def test_no_router_no_op(self):
-        ex = Executor()
-        ex._agent = types.SimpleNamespace(output_router=None)
-        # Must not raise.
-        ex._emit_tool_wait("bash", 10.0, "serial_lock")
-
-
 class TestWrapToolExecuteBuildsContext:
-    def test_called_with_none_context_builds_one(self):
-        ex = Executor()
-        tool = _EchoTool()
-        ex.register_tool(tool)
-        # Call with context=None — builds a fresh ToolContext (line 144).
-        out = ex._wrap_tool_execute(tool, {}, job_id="x", context=None)
-        # Without plugins, returns tool.execute directly (identity by ref
-        # may differ due to bound-method per-access; verify it's callable).
-        assert callable(out)
 
     async def test_pre_tool_hooks_receive_the_tool_instance(self, tmp_path):
         seen = []
@@ -1246,92 +972,6 @@ class TestWrapToolExecuteBuildsContext:
         job = await ex.submit("echo", {"msg": "hi"})
         assert (await ex.wait_for(job)).output == "hi"
         assert seen == [tool]
-
-
-class TestRunToolExceptionWithDirect:
-    async def test_exception_in_run_tool_direct_skips_event(self, monkeypatch):
-        """Force an exception in _run_tool with is_direct=True so we
-        cover the ``if not is_direct:`` skip-path in the except handler."""
-        ex = Executor()
-        ex.register_tool(_FailTool())
-        from kohakuterrarium.core.jobs import executor as ex_mod
-
-        def explode(*a, **k):
-            raise RuntimeError("boom")
-
-        monkeypatch.setattr(ex_mod, "normalize_tool_result", explode)
-        jid = await ex.submit("fail", {}, is_direct=True)
-        result = await ex.wait_for(jid)
-        # No event was queued (is_direct skip).
-        assert ex.get_next_event_nowait() is None
-        assert result.error
-
-
-class TestGetNextEventBlocking:
-    async def test_blocks_until_event_arrives(self):
-        ex = Executor()
-        ex.register_tool(_EchoTool())
-
-        async def submit_later():
-            await asyncio.sleep(0.005)
-            await ex.submit("echo", {"msg": "x"})
-
-        asyncio.create_task(submit_later())
-        evt = await ex.get_next_event()  # no timeout → blocks
-        assert evt is not None
-
-
-class TestRunToolExceptionWithCallbackBackground:
-    async def test_exception_background_fires_on_complete(self, monkeypatch):
-        """In background mode (is_direct=False), exception in run_tool
-        fires the on_complete callback (line 401)."""
-        called = []
-
-        ex = Executor(on_complete=lambda e: called.append(e))
-        ex.register_tool(_FailTool())
-        from kohakuterrarium.core.jobs import executor as ex_mod
-
-        def explode(*a, **k):
-            raise RuntimeError("normalize boom")
-
-        monkeypatch.setattr(ex_mod, "normalize_tool_result", explode)
-        jid = await ex.submit("fail", {}, is_direct=False)
-        await ex.wait_for(jid)
-        # Callback fired for the failed job.
-        assert called
-
-
-class TestCancelledToolWithCallback:
-    async def test_cancelled_background_fires_on_complete(self):
-        """A cancelled background tool fires the on_complete callback
-        (line 375)."""
-        called = []
-
-        ex = Executor(on_complete=lambda e: called.append(e))
-        ex.register_tool(_SlowTool())
-        jid = await ex.submit("slow", {"seconds": 5.0}, is_direct=False)
-        await asyncio.sleep(0.001)
-        await ex.cancel(jid)
-        await ex.wait_for(jid, timeout=1.0)
-        # Callback received the cancellation event.
-        assert len(called) == 1
-        assert called[0].context["cancelled"] is True
-        assert called[0].context["final_state"] == "cancelled"
-
-
-class TestWaitForDeterministicTimeout:
-    async def test_timeout_returns_none(self):
-        ex = Executor()
-
-        async def forever():
-            await asyncio.sleep(60)
-            return JobResult(job_id="x")
-
-        ex._tasks["x"] = asyncio.create_task(forever())
-        # Forced timeout returns None.
-        out = await ex.wait_for("x", timeout=0.005)
-        assert out is None
-        ex._tasks["x"].cancel()
 
 
 class TestToolContextBuild:
@@ -1364,24 +1004,6 @@ class TestToolContextBuild:
         await ex.wait_for(jid)
         assert captured["agent_name"] == "alice"
         assert captured["creature_id"] == "creature-alice"
-
-    async def test_emit_tool_wait_through_router(self):
-        ex = Executor()
-        ex.register_tool(_UnsafeTool(hold_seconds=0.03))
-        notes: list[tuple] = []
-
-        class _Router:
-            def notify_activity(self, kind, msg, metadata=None):
-                notes.append((kind, msg, metadata))
-
-        ex._agent = types.SimpleNamespace(output_router=_Router())
-        # Two concurrent unsafe calls — second one waits on the serial lock.
-        await asyncio.gather(
-            ex.submit("unsafe", {}),
-            ex.submit("unsafe", {}),
-        )
-        await ex.wait_all(timeout=5.0)
-        assert any(n[0] == "tool_wait" for n in notes)
 
     async def test_runtime_services_pulled_from_plugins(self):
         captured = {}

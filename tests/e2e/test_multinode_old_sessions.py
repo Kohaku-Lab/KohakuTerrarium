@@ -3,7 +3,8 @@
 A host and a worker are real ``kt`` processes; the only seam is the model. The session
 runs on the worker and is only ever opened through the host, which has a copy of it.
 It was saved by an older KT and is continued. Then a part of the file on the worker is
-destroyed, and later a part of the copy.
+destroyed, and later a part of the copy. After each restart it comes back by itself: the
+user either opens it at once, while that is under way, or waits for it.
 """
 
 import sqlite3
@@ -14,6 +15,7 @@ from uuid import uuid4
 import pytest
 
 from tests.e2e._kt import Kt, Server, free_port, wait_until_free
+from tests.helpers.one_conversation import assert_one_conversation
 from tests.helpers.waiting import wait_until_sync
 
 pytestmark = pytest.mark.timeout(300)
@@ -33,7 +35,8 @@ def _destroy_part(path: Path, name: str) -> None:
         file.write(b"\xff" * size)
 
 
-def test_an_old_and_then_a_damaged_session_on_a_worker(tmp_path):
+@pytest.mark.parametrize("opened_by", ["the user", "itself"])
+def test_an_old_and_then_a_damaged_session_on_a_worker(tmp_path, opened_by):
     host = Kt(tmp_path / "host", ["OK"])
     laptop = Kt(tmp_path / "laptop", ["An answer."] * 40)
     config = laptop.home / "alice"
@@ -75,9 +78,18 @@ def test_an_old_and_then_a_damaged_session_on_a_worker(tmp_path):
         )
 
     def go_on(server: Server) -> None:
-        """Open the session on the laptop; the first try has to succeed."""
+        """Open the session on the laptop, or let it open; the first try has to succeed."""
         nonlocal place
         connected(server)
+        if opened_by == "itself":
+            path = f"/api/sessions/active/{place[0]}"
+            wait_until_sync(
+                lambda: server.http.get(path).status_code == 200,
+                what="the session to come back",
+                timeout=60,
+            )
+            place = (place[0], server.get(path)["creatures"][0]["creature_id"])
+            return
         resumed = server.http.post(
             f"/api/sessions/{place[0]}/resume", json={"on_node": "laptop"}
         )
@@ -131,3 +143,5 @@ def test_an_old_and_then_a_damaged_session_on_a_worker(tmp_path):
         kinds = [e["kind"] for e in events if e["type"] == "file_note"]
         assert kinds == ["damaged"]
         assert len(server.get("/api/sessions", refresh="true")["sessions"]) == 1
+    for kt in (host, laptop):
+        assert_one_conversation(["one", "two", "three", "four", "five"], kt.home)

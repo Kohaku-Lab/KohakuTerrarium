@@ -9,13 +9,19 @@ from typing import TYPE_CHECKING, Any
 from kohakuterrarium.errors import KTError
 from kohakuterrarium.llm.media.reference import session_media_path
 from kohakuterrarium.session.files import lasting_path
-from kohakuterrarium.studio.chat.conversation import Conversation, Said, TurnOver
+from kohakuterrarium.studio.chat.conversation import (
+    Conversation,
+    HasRead,
+    Said,
+    TurnOver,
+)
 from kohakuterrarium.studio.chat.door import ChatDoor
 from kohakuterrarium.studio.chat.record import MINE, Heard, Link, Place
+from kohakuterrarium.studio.gems.places.deeds import carry_out
 from kohakuterrarium.studio.gems.places.pictures import sees, symbol_parts
 from kohakuterrarium.studio.gems.rhythm.times import local, zone_of
-from kohakuterrarium.studio.gems.talk.places import places_prompt
-from kohakuterrarium.studio.manage.caller import Outcome, Reach
+from kohakuterrarium.studio.gems.talk.ways import way_of, ways_page
+from kohakuterrarium.studio.manage.caller import Outcome, Post, Reach
 from kohakuterrarium.studio.manage.letters import LETTER_CHARS
 from kohakuterrarium.terrarium.session.event_copy import comparable_event
 from kohakuterrarium.utils.logging import get_logger
@@ -50,6 +56,8 @@ class GemPlaces:
         self._reach = reach
         # Groups where somebody has asked the Gem and it has not read that yet.
         self._asked_from: set[str] = set()
+        # The emoji it put on a message of the user in this turn.
+        self._put = ""
         self.door = ChatDoor(gem.folder.path / "chat", self, clock)
         self._changed = asyncio.Event()
         self._task: asyncio.Task | None = None
@@ -169,9 +177,15 @@ class GemPlaces:
             or (ts == after and known and comparable_event(event) not in known)
         ]
 
-    def _pass_on(self, found: Said | TurnOver, session: Path, *, live: bool) -> None:
+    def _pass_on(
+        self, found: Said | HasRead | TurnOver, session: Path, *, live: bool
+    ) -> None:
         """``live``: it has happened in this process, so a stop was the user's."""
+        if isinstance(found, HasRead):
+            self.door.inbox.read()
+            return
         if isinstance(found, TurnOver):
+            self._put = ""
             if found.stopped and not live:
                 self.door.inbox.cut()
             else:
@@ -179,8 +193,15 @@ class GemPlaces:
             return
         key, again, _ = found.key.partition(AGAIN)
         came_from = key.removeprefix("chat:").rpartition("/")[0] if key else ""
+        if found.by_user:
+            # The place of the user's last words; empty for KT.
+            self.door.record.position["user_in"] = came_from
         if key:
             self.door.inbox.began(key)
+        is_put = self._put and _bare(found.text) == self._put
+        if is_put and not (found.by_user or found.files):
+            # The reaction has said it.
+            return
         if not again:
             self.door.say(
                 found.text,
@@ -270,16 +291,21 @@ class GemPlaces:
         key, content = heard.key, self._content(heard, creature.agent)
         if heard.begun:
             key, content = f"{key}{AGAIN}{heard.tries}", GO_ON
-        turn = asyncio.create_task(self._turn(creature.agent, content, key, heard))
+        way = way_of(self.door, place)
+        turn = asyncio.create_task(self._turn(creature.agent, content, key, heard, way))
         self._turns.add(turn)
         turn.add_done_callback(self._turns.discard)
         return True
 
-    async def _turn(self, agent: Any, content: Any, key: str, heard: Heard) -> None:
+    async def _turn(
+        self, agent: Any, content: Any, key: str, heard: Heard, way: dict[str, Any]
+    ) -> None:
         """Give the creature the user's words, like those typed in KT."""
         inbox = self.door.inbox
         try:
-            ran = await agent.inject_input(content, source="chat", pending_id=key)
+            ran = await agent.inject_input(
+                content, source="chat", pending_id=key, way=way
+            )
         except Exception as exc:  # noqa: BLE001 - what was not taken is given again
             logger.warning("A turn from a chat app failed", error=str(exc))
             await self._read_on()
@@ -290,6 +316,7 @@ class GemPlaces:
             inbox.done(heard)
 
     def _letter(self, place: Place, heard: Heard) -> None:
+        place.has_read(heard.messages[-1]["id"])
         lines = [
             f"{message['author']}{' (to you)' if message['to_bot'] else ''}: "
             f"{self._words(message)}"
@@ -304,7 +331,7 @@ class GemPlaces:
                 "wake": True,
                 "place": place.address,
                 "session": place.address,
-                "title": f"{link.app} {place.where}".strip(),
+                "title": f"{link.title} {place.where}".strip(),
                 "path": "",
                 "creature": ", ".join(names),
                 "text": "\n".join(lines)[-LETTER_CHARS:],
@@ -364,38 +391,41 @@ class GemPlaces:
 
     # For the tools and words of the Gem
 
-    def prompt(self) -> str:
-        return places_prompt(self.door.record)
+    def page(self) -> str:
+        """Every way it is reached, with what is possible there."""
+        return ways_page(self.door)
 
-    def post(self, address: str, text: str, files: list[str]) -> Outcome | None:
-        """Write to the place ``address``; ``None`` when there is none."""
-        place = self.door.find(address)
+    def ways(self, news: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """The ways of the letters among ``news`` that came from a place."""
+        found = [self.door.find(e["place"]) for e in news if e.get("place")]
+        places = {place.key: place for place in found if place is not None}
+        return [way_of(self.door, place) for place in places.values()]
+
+    async def post(self, address: str, post: Post) -> Outcome | None:
+        """Do something in the place ``address``, or in the one where the user is.
+
+        ``None`` when there is no such place.
+        """
+        await self._read_on()
+        if address != "user":
+            place = self.door.find(address)
+        else:
+            user_in = self.door.record.position.get("user_in")
+            place = self.door.last_of_mine()
+            if user_in:
+                place = self.door.record.place(user_in) or place
+            if place is None or user_in == "":
+                return Outcome(
+                    "Your user is in KT, where an answer is text, files and inline UI. "
+                    "To do it in a chat place, name that place.",
+                    failed=True,
+                )
         if place is None:
             return None
-        number = f"{time.time_ns():x}"
-        self.door.say(text, source=f"post:{number}", to=[place.key], files=files)
-        problem = self.door.problem_of(place)
-        did = {"do": "wrote", "session": place.address, "text": text}
-        if problem:
-            return Outcome(f"It waits: {problem.text}", did=did)
-        return Outcome(f"{place.address} gets it.", did=did)
-
-    def react(self, address: str, emoji: str) -> Outcome:
-        """Put an emoji on the last message of ``address``, or of the user."""
-        mine = address == "user"
-        place = self.door.last_of_mine() if mine else self.door.find(address)
-        if place is None or not place.heard:
-            return Outcome(f"{address} has no message to react to.", failed=True)
-        if emoji.isascii() and not self.door.symbols.can_write(place, emoji):
-            return Outcome(
-                f"There is no emoji {emoji} there; use one as a character, like 👍.",
-                failed=True,
-            )
-        self.door.react(place, emoji)
-        return Outcome(
-            f"{emoji} is on the last message of {address}. When that says it all, end "
-            "your turn without a word."
-        )
+        outcome = await carry_out(self.door, place, post)
+        if post.react and place.kind == MINE and not outcome.failed:
+            self._put = _bare(post.react)
+        return outcome
 
 
 def _symbols(message: dict[str, Any]) -> list[dict[str, Any]]:
@@ -410,6 +440,11 @@ def _explained(message: dict[str, Any], *, seeing: bool) -> str:
         if about and not (seeing and symbol["view"]):
             text = text.replace(token, f"{token} ({about})", 1)
     return text
+
+
+def _bare(emoji: str) -> str:
+    """An emoji without the sign that asks for its coloured form."""
+    return emoji.replace("\ufe0f", "").strip()
 
 
 def _source(result: dict[str, Any]) -> str:

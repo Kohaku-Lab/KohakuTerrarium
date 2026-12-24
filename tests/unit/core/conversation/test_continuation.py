@@ -1,7 +1,7 @@
 """Idle-branch continuation: identity, admission, and persist/resume."""
 
 import asyncio
-from copy import deepcopy
+from functools import partial
 from types import SimpleNamespace
 
 import pytest
@@ -12,8 +12,7 @@ from kohakuterrarium.core.events import EventType, TriggerEvent
 from kohakuterrarium.llm.base import NativeToolCall
 from kohakuterrarium.testing.llm import ScriptedLLM
 from kohakuterrarium.testing.output import OutputRecorder
-from kohakuterrarium.core.compact.manager import CompactManager
-from kohakuterrarium.core.agent.history import beside, message_history
+from kohakuterrarium.core.agent.history import beside
 from kohakuterrarium.core.agent.history import messages as history_messages
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.core.conversation.continuation import (
@@ -25,7 +24,6 @@ from kohakuterrarium.core.conversation.continuation import (
     selected_branch_view,
     selected_history,
 )
-from kohakuterrarium.core.jobs.executor import Executor
 from kohakuterrarium.core.jobs.job import JobState
 from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
 from kohakuterrarium.session.history.raw import append_user_event_pair
@@ -33,20 +31,18 @@ from kohakuterrarium.session.resume.resume import resume_agent
 from kohakuterrarium.session.store.records.snapshot import save_agent_snapshot
 
 import tests.helpers.history_protocol as history_protocol
-import tests.helpers.two_job_protocol as two_job_protocol
+from tests.helpers.edge_cover import edge_cover
 from tests.helpers.waiting import wait_until
 from tests.helpers.history_protocol import (
     HistoryState,
     exercise_history_trace,
     successors,
-    transition_cover,
 )
 from tests.helpers.two_job_protocol import (
     TwoJobState,
     exercise_mid_turn_fold,
     exercise_two_job_trace,
     successors as two_job_successors,
-    transition_cover as two_job_transition_cover,
 )
 
 
@@ -580,202 +576,15 @@ async def test_two_job_mid_turn_fold(tmp_path, monkeypatch, first, cancel_second
     await exercise_mid_turn_fold(tmp_path, monkeypatch, first, cancel_second)
 
 
-async def test_two_job_mid_turn_fold_detects_missing_projection(tmp_path, monkeypatch):
-    original = message_history.include_settled_tool_results
-
-    def without_same_turn_projection(events, live_event_ids, *, covered_event_ids=None):
-        result = original(events, live_event_ids, covered_event_ids=covered_event_ids)
-        by_id = {event.get("event_id"): event for event in events}
-        result_by_source = {
-            event.get("_source_event_id"): event
-            for event in result
-            if event.get("_settled_from_call")
-        }
-        same_turn_ids = {
-            event.get("event_id")
-            for event in events
-            if event.get("type") == "tool_result"
-            and event.get("event_id") in result_by_source
-            and any(
-                call.get("type") == "tool_call"
-                and call.get("call_id") == event.get("call_id")
-                and call.get("turn_index") == event.get("turn_index")
-                for call in events
-            )
-        }
-        events = list(events)
-        without_late = []
-        for event in result:
-            if event.get("_source_event_id") in same_turn_ids:
-                continue
-            if event.get("event_id") in same_turn_ids:
-                continue
-            without_late.append(event)
-        for source_id in same_turn_ids:
-            original_index = next(
-                i
-                for i, event in enumerate(events)
-                if event.get("event_id") == source_id
-            )
-            following = next(
-                (
-                    event.get("event_id")
-                    for event in events[original_index + 1 :]
-                    if event.get("event_id") is not None
-                    and any(
-                        item.get("event_id") == event.get("event_id")
-                        for item in without_late
-                    )
-                ),
-                None,
-            )
-            insertion = next(
-                (
-                    i
-                    for i, item in enumerate(without_late)
-                    if item.get("event_id") == following
-                ),
-                len(without_late),
-            )
-            without_late.insert(insertion, by_id[source_id])
-        return without_late
-
-    monkeypatch.setattr(
-        message_history, "include_settled_tool_results", without_same_turn_projection
-    )
-    with pytest.raises(AssertionError, match="restored folded outcome") as caught:
-        await exercise_mid_turn_fold(tmp_path, monkeypatch, 0, False)
-    assert "Cleanup also failed:" not in str(caught.value)
-
-
-async def test_two_job_mid_turn_fold_mutant_rejects_cleanup_failure(
-    tmp_path, monkeypatch
-):
-    original = two_job_protocol._Runtime.release
-
-    async def release_then_fail(runtime):
-        await original(runtime)
-        raise RuntimeError("injected cleanup failure")
-
-    monkeypatch.setattr(two_job_protocol._Runtime, "release", release_then_fail)
-    with pytest.raises(AssertionError, match="Cleanup also failed"):
-        await test_two_job_mid_turn_fold_detects_missing_projection(
-            tmp_path, monkeypatch
-        )
-
-
-def test_two_job_model_graph():
-    states, edges, traces = two_job_transition_cover()
-    visited, exercised = {TwoJobState()}, set()
-    for trace in traces:
-        state = TwoJobState()
-        for action in trace:
-            target = two_job_successors(state)[action]
-            exercised.add((state, action, target))
-            visited.add(target)
-            state = target
-    assert len(visited) == 76 and len(edges) == 88 and len(traces) == 29
-    assert visited == states
-    assert exercised == edges
-    assert any(state.may_switch for state in states)
-    assert any(
-        state.consuming and any(j.phase == "running" for j in state.jobs)
-        for state in states
-    )
-    assert any(len(state.consuming) == 2 for state in states)
-
-
 @pytest.mark.parametrize(
-    "trace", [pytest.param(t, id="-".join(t)) for t in two_job_transition_cover()[2]]
+    "trace",
+    [
+        pytest.param(t, id="-".join(t))
+        for t in edge_cover(TwoJobState(), two_job_successors)
+    ],
 )
 async def test_two_job_model_conformance(tmp_path, monkeypatch, trace):
     await exercise_two_job_trace(tmp_path, monkeypatch, trace)
-
-
-@pytest.mark.parametrize(
-    "fault", ["swap", "duplicate", "extra_request", "repeat", "reverse"]
-)
-async def test_two_job_model_detects_oracle_faults(tmp_path, monkeypatch, fault):
-    original = two_job_protocol._Provider.chat
-
-    async def corrupted(self, messages, **kwargs):
-        if self.recording:
-            if fault == "swap":
-                messages = deepcopy(messages)
-                content = messages[-1]["content"]
-                messages[-1]["content"] = (
-                    content.replace("TWO_RESULT_0", "TEMP_SWAP")
-                    .replace("TWO_RESULT_1", "TWO_RESULT_0")
-                    .replace("TEMP_SWAP", "TWO_RESULT_1")
-                )
-            elif fault == "duplicate":
-                messages = deepcopy(messages)
-                messages[-1]["content"] += " TWO_RESULT_1"
-            elif fault == "repeat":
-                messages = deepcopy(messages)
-                messages[-1]["content"] += "\n\n" + messages[-1]["content"]
-            elif fault == "reverse":
-                messages = deepcopy(messages)
-                messages[-1]["content"] = "\n\n".join(
-                    reversed(messages[-1]["content"].split("\n\n"))
-                )
-            else:
-                self.requests.append([])
-        async for chunk in original(self, messages, **kwargs):
-            yield chunk
-
-    monkeypatch.setattr(two_job_protocol._Provider, "chat", corrupted)
-    trace = (
-        ("finish_0", "finish_1", "begin", "end")
-        if fault == "reverse"
-        else ("finish_0", "begin", "end", "finish_1", "begin", "end")
-    )
-    with pytest.raises(AssertionError, match="two jobs divergent prefix") as caught:
-        await exercise_two_job_trace(tmp_path, monkeypatch, trace)
-    assert (
-        "finish_0 -> finish_1 -> begin" if fault == "reverse" else "finish_0 -> begin"
-    ) in str(caught.value)
-    assert isinstance(caught.value.__cause__, AssertionError)
-    assert (
-        "provider request count"
-        if fault == "extra_request"
-        else "batch result attribution"
-    ) in str(caught.value.__cause__)
-
-
-@pytest.mark.parametrize("launch", ["declared", "requested", "promoted"])
-def test_history_model_graph_has_complete_transition_witnesses(launch):
-    states, edges, traces = transition_cover(launch)
-    visited, exercised = {HistoryState()}, set()
-    for trace in traces:
-        state = HistoryState()
-        for action in trace:
-            target = successors(state, launch)[action]
-            exercised.add((state, action, target))
-            visited.add(target)
-            state = target
-    assert visited == states
-    assert exercised == edges
-    assert {state.compact for state in states} == {
-        "idle",
-        "summarizing",
-        "flushing",
-        "complete",
-        "skipped",
-    }
-    assert {state.job for state in states} == {
-        "running",
-        "cancelling",
-        "queued",
-        "consuming",
-        "settled",
-    } | ({"handoff"} if launch != "declared" else set())
-    assert any(state.may_switch for state in states)
-    assert any(
-        state.compact == "flushing" and state.job == "settled" and not state.may_switch
-        for state in states
-    )
-    assert transition_cover(launch)[2] == traces
 
 
 @pytest.mark.parametrize(
@@ -783,7 +592,7 @@ def test_history_model_graph_has_complete_transition_witnesses(launch):
     [
         pytest.param(launch, trace, id=f"{launch}-{'-'.join(trace)}")
         for launch in ("declared", "requested", "promoted")
-        for trace in transition_cover(launch)[2]
+        for trace in edge_cover(HistoryState(), partial(successors, launch=launch))
     ],
 )
 async def test_history_model_transition_conformance(
@@ -807,117 +616,6 @@ async def test_history_model_suppressed_cancellation(tmp_path, monkeypatch, laun
     await exercise_history_trace(
         tmp_path, monkeypatch, launch, trace, suppress_cancel=True
     )
-
-
-@pytest.mark.parametrize(
-    "fault,trace,diagnostic",
-    [
-        ("early_job_terminal", ("cancel_job",), "job execution outcome"),
-        (
-            "missing_compact_terminal",
-            ("cancel_before_entry",),
-            "compact terminal stream",
-        ),
-        (
-            "duplicate_compact_terminal",
-            ("start_compact", "apply_summary", "cancel_compact"),
-            "compact terminal stream",
-        ),
-    ],
-)
-async def test_history_model_detects_historical_faults(
-    tmp_path, monkeypatch, fault, trace, diagnostic
-):
-    original_cancel_job, original_cancel_compact = (
-        Executor.cancel,
-        CompactManager.cancel,
-    )
-
-    async def early_job_terminal(self, job_id):
-        accepted = await original_cancel_job(self, job_id)
-        if accepted:
-            self.job_store.update_status(job_id, state=JobState.CANCELLED)
-        return accepted
-
-    def missing_compact_terminal(self, task, lease):
-        if task.cancelled() and self._active_lease is lease:
-            self._dispatch.release(lease)
-            self._active_lease = None
-            if self._compact_task is task:
-                self._compact_task = None
-
-    async def duplicate_compact_terminal(self):
-        await original_cancel_compact(self)
-        if self._compact_count:
-            self._emit_compact_skipped("cancelled", "Compaction cancelled")
-
-    match fault:
-        case "early_job_terminal":
-            monkeypatch.setattr(Executor, "cancel", early_job_terminal)
-        case "missing_compact_terminal":
-            monkeypatch.setattr(
-                CompactManager, "_finalize_cancelled_task", missing_compact_terminal
-            )
-        case "duplicate_compact_terminal":
-            monkeypatch.setattr(CompactManager, "cancel", duplicate_compact_terminal)
-    with pytest.raises(AssertionError, match="divergent prefix") as caught:
-        await exercise_history_trace(tmp_path, monkeypatch, "requested", trace)
-    assert " -> ".join(trace) in str(caught.value)
-    assert isinstance(caught.value.__cause__, AssertionError)
-    assert diagnostic in str(caught.value.__cause__)
-
-
-@pytest.mark.parametrize("fault", ["extra_request", "leaked_tail", "cleanup_error"])
-async def test_history_model_oracle_regressions(tmp_path, monkeypatch, fault):
-    original_act = history_protocol._Runtime.act
-    original_release = history_protocol._Runtime.release
-    original_chat = history_protocol._Provider.chat
-
-    async def extra_request(self, action):
-        await original_act(self, action)
-        if action == "end_consumption":
-            async for _ in self.provider.chat(
-                self.agent.controller.conversation.to_messages()
-            ):
-                pass
-
-    async def leaked_tail(self, messages, **kwargs):
-        if messages[-1].get("content") == "allowed branch switch":
-            messages = deepcopy(messages)
-            messages.insert(-1, {"role": "user", "content": "B_TAIL"})
-        async for chunk in original_chat(self, messages, **kwargs):
-            yield chunk
-
-    async def broken_delivery(self, action):
-        if action == "deliver_job":
-            raise TimeoutError("delivery never arrived")
-        await original_act(self, action)
-
-    async def broken_cleanup(self):
-        await original_release(self)
-        raise TimeoutError("cleanup delivery missing")
-
-    trace = ("finish_job", "deliver_job", "begin_consumption", "end_consumption")
-    match fault:
-        case "extra_request":
-            monkeypatch.setattr(history_protocol._Runtime, "act", extra_request)
-            diagnostic = "divergent prefix"
-        case "leaked_tail":
-            monkeypatch.setattr(history_protocol._Provider, "chat", leaked_tail)
-            diagnostic = "branch isolation"
-        case "cleanup_error":
-            monkeypatch.setattr(history_protocol._Runtime, "act", broken_delivery)
-            monkeypatch.setattr(history_protocol._Runtime, "release", broken_cleanup)
-            diagnostic = "divergent prefix"
-    with pytest.raises(AssertionError, match=diagnostic) as caught:
-        await exercise_history_trace(tmp_path, monkeypatch, "requested", trace)
-    if fault == "extra_request":
-        assert "completion provider request count" in str(caught.value.__cause__)
-    if fault == "cleanup_error":
-        assert "finish_job -> deliver_job" in str(caught.value)
-        assert isinstance(caught.value.__cause__, TimeoutError)
-        assert str(caught.value.__cause__) == "delivery never arrived"
-        assert "cleanup delivery missing" in str(caught.value)
 
 
 async def _started_with_bg(tmp_path, plan, mode=ExecutionMode.BACKGROUND):

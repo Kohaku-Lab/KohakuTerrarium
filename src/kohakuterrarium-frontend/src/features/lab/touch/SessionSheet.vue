@@ -1,5 +1,5 @@
 <template>
-  <AppSheet :title="title.label.value || digest?.title || session.name" test-id="lab-session-sheet" @close="$emit('close')">
+  <AppSheet :title="session.name" test-id="lab-session-sheet" @close="$emit('close')">
     <p class="m-0 px-4 py-3 text-[15px] leading-6 whitespace-pre-wrap break-words" :class="digest?.summary ? 'text-warm-800 dark:text-warm-100' : 'text-warm-500'" data-test="lab-sheet-summary">{{ digest?.summary || t("lab.session.noSummary") }}</p>
     <template v-if="session.savedName">
       <button type="button" class="kt-v2-line w-full min-h-11 flex items-center gap-2 px-4 border-x-0 border-b-0 border-t text-left text-sm text-warm-700 dark:text-warm-200 active:bg-warm-200/60 dark:active:bg-warm-800" :aria-expanded="quoteOpen" data-test="lab-sheet-quote" @click="quoteOpen = !quoteOpen"><span :class="quoteOpen ? 'i-carbon-chevron-down' : 'i-carbon-chevron-right'" class="text-warm-400" />{{ quoteOpen ? t("lab.history.hideQuote") : t("lab.history.showQuote") }}</button>

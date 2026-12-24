@@ -1,0 +1,43 @@
+"""What the last run of a saved session left, where the session is resumed.
+
+Each creature's run record and what was typed and waited are rows of the ``state`` table,
+which every copy of the session has.
+"""
+
+from collections.abc import Collection
+from pathlib import Path
+
+from kohakuterrarium.session.readonly.ends import has_more_than, saved_event_ends
+from kohakuterrarium.session.resume.target import current_file
+from kohakuterrarium.session.run_state import RUN_PREFIX, is_open
+from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.vault.io import key_text, scan_keys
+
+
+def ended_with(copy: str | Path, ran_in: str | Path) -> bool:
+    """Whether ``copy`` ends where the session ended that ran in the file ``ran_in``.
+
+    False when it went on elsewhere since. Reads both files.
+    """
+    ran_in = current_file(ran_in)
+    ends = saved_event_ends(ran_in) if ran_in.is_file() else None
+    return ends is not None and not has_more_than(copy, ends)
+
+
+def leave_open_turns(path: str | Path) -> Collection[str]:
+    """Have a saved session not count the turns as cut off that another machine may end.
+
+    Returns the creatures that had one. Requires blocking.
+    """
+    store = SessionStore(path)
+    try:
+        rows = map(key_text, scan_keys(store.state, RUN_PREFIX))
+        turns = [key for key in rows if is_open(store.state.get(key))]
+        for key in turns:
+            store.state.delete(key)
+    finally:
+        store.close(update_status=False)
+    return [key.removeprefix(RUN_PREFIX) for key in turns]
+
+
+__all__ = ["ended_with", "leave_open_turns"]

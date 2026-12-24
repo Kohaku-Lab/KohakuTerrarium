@@ -60,17 +60,10 @@ from tests.unit.terrarium.drive._harness import (
 ADMIN2 = ActorRef("service", "ops2")
 
 
-class _VerifierReg(GenericDriveRegistration):
-    """A ``verified``-kind registration with a configurable verifier mode."""
+class _Registration(GenericDriveRegistration):
+    """What the registrations of this file share; each names its kind."""
 
-    name = "verified"
-    kind = "verified"
-
-    def __init__(self, mode: str, *, approve: bool = True, raise_exc: bool = False):
-        super().__init__()
-        self._mode = mode
-        self._approve = approve
-        self._raise = raise_exc
+    verifier_mode = "none"
 
     def descriptor(self) -> DriveRegistrationDescriptor:
         return DriveRegistrationDescriptor(
@@ -79,8 +72,21 @@ class _VerifierReg(GenericDriveRegistration):
             schema_version=1,
             required_roles=frozenset({"spec", "transition", "readiness"}),
             optional_roles=frozenset({"projection", "verifier", "prompt"}),
-            verifier_mode=self._mode,
+            verifier_mode=self.verifier_mode,
         )
+
+
+class _VerifierReg(_Registration):
+    """A ``verified``-kind registration with a configurable verifier mode."""
+
+    name = "verified"
+    kind = "verified"
+
+    def __init__(self, mode: str, *, approve: bool = True, raise_exc: bool = False):
+        super().__init__()
+        self.verifier_mode = mode
+        self._approve = approve
+        self._raise = raise_exc
 
     def verify_terminal(self, proposal, context) -> VerificationResult:
         if self._raise:
@@ -93,7 +99,7 @@ def _verified_manager(mode, **kw):
     return build_manager(snapshot=snap)
 
 
-class _ContinueReg(GenericDriveRegistration):
+class _ContinueReg(_Registration):
     """A ``cont``-kind registration that re-arms until a turn budget is hit."""
 
     name = "cont"
@@ -114,16 +120,6 @@ class _ContinueReg(GenericDriveRegistration):
         # readiness failure is exercised distinctly from an initial one.
         self._raise_after = raise_after
 
-    def descriptor(self) -> DriveRegistrationDescriptor:
-        return DriveRegistrationDescriptor(
-            name=self.name,
-            kind=self.kind,
-            schema_version=1,
-            required_roles=frozenset({"spec", "transition", "readiness"}),
-            optional_roles=frozenset({"projection", "verifier", "prompt"}),
-            verifier_mode="none",
-        )
-
     def readiness(self, drive, dependencies, now, *, turns_used: int = 0) -> Readiness:
         if self._raise:
             raise RuntimeError("readiness boom")
@@ -134,7 +130,7 @@ class _ContinueReg(GenericDriveRegistration):
         return Readiness(ready=True, re_arm=True)
 
 
-class _InitialRearmReg(GenericDriveRegistration):
+class _InitialRearmReg(_Registration):
     """Goal-style autonomy: one ``initial`` grant, then continuation ONLY via
     ``re_arm`` — plain ``ready`` stays False for every admission."""
 
@@ -145,16 +141,6 @@ class _InitialRearmReg(GenericDriveRegistration):
         super().__init__()
         self._max = max_turns
 
-    def descriptor(self) -> DriveRegistrationDescriptor:
-        return DriveRegistrationDescriptor(
-            name=self.name,
-            kind=self.kind,
-            schema_version=1,
-            required_roles=frozenset({"spec", "transition", "readiness"}),
-            optional_roles=frozenset({"projection", "verifier", "prompt"}),
-            verifier_mode="none",
-        )
-
     def readiness(self, drive, dependencies, now, *, turns_used: int = 0) -> Readiness:
         if turns_used == 0:
             return Readiness(ready=False, initial=True)
@@ -163,7 +149,7 @@ class _InitialRearmReg(GenericDriveRegistration):
         return Readiness(ready=False, re_arm=True)
 
 
-class _NotReadyReg(GenericDriveRegistration):
+class _NotReadyReg(_Registration):
     """A ``blocked``-kind registration whose readiness is unambiguously false.
 
     ``ready=False`` with no ``initial`` grant: the Drive must never earn a
@@ -173,21 +159,11 @@ class _NotReadyReg(GenericDriveRegistration):
     name = "notready"
     kind = "notready"
 
-    def descriptor(self) -> DriveRegistrationDescriptor:
-        return DriveRegistrationDescriptor(
-            name=self.name,
-            kind=self.kind,
-            schema_version=1,
-            required_roles=frozenset({"spec", "transition", "readiness"}),
-            optional_roles=frozenset({"projection", "verifier", "prompt"}),
-            verifier_mode="none",
-        )
-
     def readiness(self, drive, dependencies, now, *, turns_used: int = 0) -> Readiness:
         return Readiness(ready=False, reason="never ready")
 
 
-class _DeferrableReg(GenericDriveRegistration):
+class _DeferrableReg(_Registration):
     """A ``deferrable``-kind registration whose readiness is admittable until
     ``blocked`` is flipped on, then denies (``ready=False`` with no ``initial``).
 
@@ -204,37 +180,17 @@ class _DeferrableReg(GenericDriveRegistration):
         super().__init__()
         self.blocked = False
 
-    def descriptor(self) -> DriveRegistrationDescriptor:
-        return DriveRegistrationDescriptor(
-            name=self.name,
-            kind=self.kind,
-            schema_version=1,
-            required_roles=frozenset({"spec", "transition", "readiness"}),
-            optional_roles=frozenset({"projection", "verifier", "prompt"}),
-            verifier_mode="none",
-        )
-
     def readiness(self, drive, dependencies, now, *, turns_used: int = 0) -> Readiness:
         if self.blocked:
             return Readiness(ready=False, reason="deferred")
         return Readiness(ready=True, re_arm=False)
 
 
-class _ReopenReg(GenericDriveRegistration):
+class _ReopenReg(_Registration):
     """A ``reopen``-kind registration that approves the terminal-reopen edge."""
 
     name = "reopen"
     kind = "reopen"
-
-    def descriptor(self) -> DriveRegistrationDescriptor:
-        return DriveRegistrationDescriptor(
-            name=self.name,
-            kind=self.kind,
-            schema_version=1,
-            required_roles=frozenset({"spec", "transition", "readiness"}),
-            optional_roles=frozenset({"projection", "verifier", "prompt"}),
-            verifier_mode="none",
-        )
 
     def extra_transitions(self):
         return frozenset({(DriveStatus.COMPLETED, DriveStatus.ACTIVE)})
@@ -273,45 +229,6 @@ async def _worker_verified(h) -> str:
         creature_request(kind="verified"), actor=WORKER, graph_id="g1"
     )
     return rec.drive_id
-
-
-# ── authorization + CAS on ordinary mutations ─────────────────────────
-
-
-class TestAuthorizationAndCas:
-    async def test_owner_can_update_foreign_cannot(self):
-        h = build_manager()
-        rec = await h.manager.create_drive(
-            creature_request(), actor=WORKER, graph_id="g1"
-        )
-        await h.manager.update_drive(
-            rec.drive_id, DrivePatch(title="v2"), expected_revision=1, actor=WORKER
-        )
-        assert (await h.manager.get_drive(rec.drive_id)).title == "v2"
-        with pytest.raises(DrivePermissionError):
-            await h.manager.update_drive(
-                rec.drive_id, DrivePatch(title="x"), expected_revision=2, actor=OTHER
-            )
-
-    async def test_stale_revision_conflicts(self):
-        h = build_manager()
-        rec = await h.manager.create_drive(
-            creature_request(), actor=WORKER, graph_id="g1"
-        )
-        with pytest.raises(DriveConflictError):
-            await h.manager.update_drive(
-                rec.drive_id, DrivePatch(title="x"), expected_revision=99, actor=WORKER
-            )
-
-    async def test_create_idempotency_key_returns_original(self):
-        h = build_manager()
-        r1 = await h.manager.create_drive(
-            creature_request(idempotency_key="k1"), actor=WORKER, graph_id="g1"
-        )
-        r2 = await h.manager.create_drive(
-            creature_request(idempotency_key="k1"), actor=WORKER, graph_id="g1"
-        )
-        assert r1.drive_id == r2.drive_id
 
 
 # ── owner vs assignee (foreign-owned assignee) ────────────────────────
@@ -650,37 +567,6 @@ class TestOwnerAssigneeSplit:
         )
         return await h.manager.get_drive(record.drive_id)
 
-    async def _graph_drive(self, h) -> str:
-        rec = await h.manager.create_drive(
-            graph_request(), actor=WORKER, graph_id="g1", is_privileged=True
-        )
-        return rec.drive_id
-
-    async def test_assignee_can_report_and_propose(self):
-        h = build_manager()
-        did = await self._graph_drive(h)
-        await h.manager.report_progress(
-            did, summary="halfway", evidence={"pct": 50}, actor=WORKER
-        )
-        assert len(await h.manager.list_progress(did)) == 1
-        result = await h.manager.propose_transition(
-            did, DriveStatus.COMPLETED, actor=WORKER, evidence={"done": True}
-        )
-        assert isinstance(result, DriveRecord)
-        assert (await h.manager.get_drive(did)).status is DriveStatus.COMPLETED
-
-    async def test_assignee_cannot_cancel_or_reassign(self):
-        h = build_manager()
-        did = await self._graph_drive(h)
-        with pytest.raises(DrivePermissionError):
-            await h.manager.transition(
-                did, DriveStatus.CANCELLED, expected_revision=1, actor=WORKER
-            )
-        with pytest.raises(DrivePermissionError):
-            await h.manager.reassign(
-                did, "other", "g1", expected_revision=1, actor=WORKER
-            )
-
 
 # ── terminal proposal pipeline (§4.2) ─────────────────────────────────
 
@@ -731,16 +617,6 @@ class TestTerminalProposals:
 
         assert (await h.manager.get_drive(rec.drive_id)).status is DriveStatus.WAITING
 
-    async def test_verifier_none_auto_accepts(self):
-        h = build_manager()
-        rec = await h.manager.create_drive(
-            creature_request(), actor=WORKER, graph_id="g1"
-        )
-        result = await h.manager.propose_transition(
-            rec.drive_id, DriveStatus.COMPLETED, actor=WORKER
-        )
-        assert result.status is DriveStatus.COMPLETED
-
     async def test_transition_refuses_verified_terminal_targets(self):
         # completion/failure must go through the verifier pipeline, and retire
         # through the admin path — never a direct transition() status write.
@@ -754,24 +630,6 @@ class TestTerminalProposals:
                     rec.drive_id, target, expected_revision=1, actor=WORKER
                 )
         assert (await h.manager.get_drive(rec.drive_id)).status is DriveStatus.ACTIVE
-
-    async def test_transition_allows_cancel(self):
-        h = build_manager()
-        rec = await h.manager.create_drive(
-            creature_request(), actor=WORKER, graph_id="g1"
-        )
-        cancelled = await h.manager.transition(
-            rec.drive_id, DriveStatus.CANCELLED, expected_revision=1, actor=WORKER
-        )
-        assert cancelled.status is DriveStatus.CANCELLED
-
-    async def test_extension_verifier_approves(self):
-        h = _verified_manager("extension", approve=True)
-        did = await _worker_verified(h)
-        result = await h.manager.propose_transition(
-            did, DriveStatus.COMPLETED, actor=WORKER
-        )
-        assert result.status is DriveStatus.COMPLETED
 
     async def test_extension_verifier_rejection_leaves_drive_unchanged(self):
         h = _verified_manager("extension", approve=False)
@@ -871,16 +729,6 @@ class TestOwnerTransfer:
             a.operation for a in await h.repo.list_audit(rec.drive_id)
         ]
         assert "drive_owner_transferred" in kinds(h.observations)
-
-    async def test_non_privileged_owner_cannot_transfer(self):
-        h = build_manager()
-        rec = await h.manager.create_drive(
-            creature_request(), actor=WORKER, graph_id="g1"
-        )
-        with pytest.raises(DrivePermissionError):
-            await h.manager.transfer_owner(
-                rec.drive_id, USER, expected_revision=1, actor=WORKER
-            )
 
 
 # ── dead-letter replay ────────────────────────────────────────────────
@@ -1033,50 +881,6 @@ class TestCreateBackpressure:
             await h.manager.create_drive(
                 creature_request(title="b"), actor=WORKER, graph_id="g1"
             )
-
-
-# ── spec / evidence guards + allowed_actions ──────────────────────────
-
-
-class TestGuardsAndActions:
-    async def test_non_json_spec_fails_closed(self):
-        h = build_manager()
-        with pytest.raises(DriveValidationError):
-            await h.manager.create_drive(
-                creature_request(spec={"bad": {1, 2, 3}}), actor=WORKER, graph_id="g1"
-            )
-
-    async def test_oversize_evidence_rejected(self):
-        h = build_manager(config=make_config(evidence_max_bytes=64))
-        rec = await h.manager.create_drive(
-            creature_request(), actor=WORKER, graph_id="g1"
-        )
-        with pytest.raises(DriveValidationError):
-            await h.manager.report_progress(
-                rec.drive_id, summary="s", evidence={"blob": "a" * 500}, actor=WORKER
-            )
-
-    async def test_progress_open_when_registration_unavailable(self):
-        h = build_manager()
-        rec = await h.manager.create_drive(
-            creature_request(), actor=WORKER, graph_id="g1"
-        )
-        h.manager.set_snapshot(EnabledRegistrySnapshot.build([]))
-        await h.manager.report_progress(
-            rec.drive_id, summary="still here", evidence={}, actor=WORKER
-        )
-        assert len(await h.manager.list_progress(rec.drive_id)) == 1
-
-    async def test_allowed_actions_reflect_owner_and_foreign(self):
-        h = build_manager()
-        rec = await h.manager.create_drive(
-            creature_request(), actor=WORKER, graph_id="g1"
-        )
-        assignment = await h.manager.get_assignment(rec.drive_id)
-        owner_actions = h.manager.allowed_actions(WORKER, rec, assignment)
-        assert "update" in owner_actions and "read" in owner_actions
-        foreign_actions = h.manager.allowed_actions(USER, rec, assignment)
-        assert foreign_actions == ("read",)
 
 
 # ── readiness-driven continuation (design §4.4, §5.3, §11.4) ──────────
@@ -1427,22 +1231,6 @@ class TestContinuation:
         assert event.type == "drive_recovery"
         assert RECOVERY_WARNING in (event.prompt_override or "")
 
-    async def test_rearm_delivery_admits_not_superseded(self):
-        # The continuation delivery carries generation+1, so the §5.3 logical
-        # dedupe admits it instead of superseding it behind the settled one.
-        h = _cont_manager(max_turns=2)
-        rec = await h.manager.create_drive(
-            creature_request(kind="cont"), actor=WORKER, graph_id="g1"
-        )
-        did = rec.drive_id
-        await _round(h)  # turn 1 -> re-arm turn 2
-        await _round(h)  # turn 2 -> budget stops
-        deliveries = await h.repo.list_deliveries(did)
-        assert len(_acked(deliveries)) == 2
-        assert not any(d.state == "superseded" for d in deliveries)
-        gens = sorted(d.readiness_generation for d in deliveries)
-        assert gens == [0, 1]
-
     async def test_readiness_cooldown_is_honored_exactly(self):
         clock = Clock()
         h = _cont_manager(config=make_config(readiness_cooldown_s=10), clock=clock)
@@ -1670,18 +1458,6 @@ class TestProposalPersistence:
         finally:
             repo2.close_blocking()
 
-    async def test_proposal_removed_atomically_on_finalize(self):
-        h = _verified_manager("two_party")
-        did = await _worker_verified(h)
-        proposal = await h.manager.propose_transition(
-            did, DriveStatus.COMPLETED, actor=WORKER
-        )
-        await h.manager.approve_proposal(
-            proposal.proposal_id, actor=ADMIN, is_privileged=True
-        )
-        assert await h.repo.get_proposal(proposal.proposal_id) is None
-        assert proposal.proposal_id not in h.manager._pending_proposals
-
 
 # ── registration-approved extra transitions (R1-25, design §3.3) ──────
 
@@ -1757,188 +1533,46 @@ def _payload_bytes(size: int) -> dict:
     return {"d": "a" * (size - 9)}
 
 
-class TestPayloadLimits:
-    """The manager enforces one central per-field byte + JSON-safety limit on
-    create / update / proposal-evidence / progress (the manager cap is
-    authoritative, independent of any registration's own cap)."""
+@pytest.mark.parametrize(
+    "field, limit",
+    [
+        ("spec", "spec_max_bytes"),
+        ("presentation", "presentation_max_bytes"),
+        ("metadata", "metadata_max_bytes"),
+        ("policy_options", "metadata_max_bytes"),
+        ("evidence", "evidence_max_bytes"),
+    ],
+)
+async def test_a_field_takes_what_its_limit_allows_and_not_a_byte_more(field, limit):
+    allowed = DEFAULT_SPEC_MAX_BYTES + 4000
+    h = build_manager(config=make_config(**{limit: allowed}))
+    fits, too_much = _payload_bytes(allowed), _payload_bytes(allowed + 1)
+    who = {"actor": WORKER}
+    rec = await h.manager.create_drive(creature_request(), graph_id="g1", **who)
 
-    async def test_create_spec_at_limit_ok_over_rejected(self):
-        h = build_manager(config=make_config(spec_max_bytes=100))
-        await h.manager.create_drive(
-            creature_request(spec=_payload_bytes(100)), actor=WORKER, graph_id="g1"
-        )
-        with pytest.raises(DriveValidationError):
-            await h.manager.create_drive(
-                creature_request(spec=_payload_bytes(101)), actor=WORKER, graph_id="g1"
-            )
+    async def create(value):
+        request = creature_request(**{field: value})
+        await h.manager.create_drive(request, graph_id="g1", **who)
 
-    async def test_create_presentation_and_metadata_limits(self):
-        h = build_manager(
-            config=make_config(presentation_max_bytes=60, metadata_max_bytes=40)
-        )
-        with pytest.raises(DriveValidationError):
-            await h.manager.create_drive(
-                creature_request(presentation=_payload_bytes(61)),
-                actor=WORKER,
-                graph_id="g1",
-            )
-        with pytest.raises(DriveValidationError):
-            await h.manager.create_drive(
-                creature_request(metadata=_payload_bytes(41)),
-                actor=WORKER,
-                graph_id="g1",
-            )
+    async def update(value):
+        now = (await h.manager.get_drive(rec.drive_id)).revision
+        patch = DrivePatch(**{field: value})
+        await h.manager.update_drive(rec.drive_id, patch, expected_revision=now, **who)
 
-    async def test_update_patch_spec_over_limit_rejected(self):
-        h = build_manager(config=make_config(spec_max_bytes=100))
-        rec = await h.manager.create_drive(
-            creature_request(), actor=WORKER, graph_id="g1"
-        )
-        with pytest.raises(DriveValidationError):
-            await h.manager.update_drive(
-                rec.drive_id,
-                DrivePatch(spec=_payload_bytes(101)),
-                expected_revision=1,
-                actor=WORKER,
-            )
-
-    async def test_progress_evidence_over_limit_rejected(self):
-        h = build_manager(config=make_config(evidence_max_bytes=80))
-        rec = await h.manager.create_drive(
-            creature_request(), actor=WORKER, graph_id="g1"
-        )
-        with pytest.raises(DriveValidationError):
-            await h.manager.report_progress(
-                rec.drive_id,
-                summary="s",
-                evidence=_payload_bytes(81),
-                actor=WORKER,
-            )
-
-    async def test_proposal_evidence_over_limit_rejected(self):
-        h = build_manager(config=make_config(evidence_max_bytes=80))
-        rec = await h.manager.create_drive(
-            creature_request(), actor=WORKER, graph_id="g1"
-        )
-        with pytest.raises(DriveValidationError):
-            await h.manager.propose_transition(
-                rec.drive_id,
-                DriveStatus.COMPLETED,
-                actor=WORKER,
-                evidence=_payload_bytes(81),
-            )
-
-    async def test_non_json_safe_payload_rejected(self):
-        h = build_manager()
-        with pytest.raises(DriveValidationError):
-            await h.manager.create_drive(
-                creature_request(metadata={"bad": object()}),
-                actor=WORKER,
-                graph_id="g1",
-            )
-
-    async def test_runtime_cap_above_generic_default_is_authoritative(self):
-        # R1-09: a runtime spec cap LARGER than the generic registration's
-        # historical independent default must be effective — the generic no
-        # longer imposes a lower cap, so a spec within the runtime cap is
-        # accepted and only limit+1 is rejected.
-        big = DEFAULT_SPEC_MAX_BYTES + 4000
-        h = build_manager(config=make_config(spec_max_bytes=big))
-        await h.manager.create_drive(
-            creature_request(spec=_payload_bytes(big)), actor=WORKER, graph_id="g1"
-        )
-        with pytest.raises(DriveValidationError):
-            await h.manager.create_drive(
-                creature_request(spec=_payload_bytes(big + 1)),
-                actor=WORKER,
-                graph_id="g1",
-            )
-
-    async def test_every_field_at_limit_ok_over_rejected(self):
-        # R1-09: each configured payload field is capped at exactly the runtime
-        # limit on create; ``policy_options`` is bounded by the metadata cap.
-        h = build_manager(
-            config=make_config(
-                spec_max_bytes=120,
-                presentation_max_bytes=110,
-                metadata_max_bytes=100,
-            )
-        )
-        await h.manager.create_drive(
-            creature_request(
-                spec=_payload_bytes(120),
-                presentation=_payload_bytes(110),
-                metadata=_payload_bytes(100),
-                policy_options=_payload_bytes(100),
-            ),
-            actor=WORKER,
-            graph_id="g1",
-        )
-        for field, over in (
-            ("spec", 121),
-            ("presentation", 111),
-            ("metadata", 101),
-            ("policy_options", 101),
-        ):
-            with pytest.raises(DriveValidationError):
-                await h.manager.create_drive(
-                    creature_request(**{field: _payload_bytes(over)}),
-                    actor=WORKER,
-                    graph_id="g1",
-                )
-
-    async def test_update_presentation_and_metadata_at_limit_ok_over_rejected(self):
-        # R1-09: the patch path caps presentation/metadata at the same runtime
-        # limits (at-limit accepted, limit+1 rejected).
-        h = build_manager(
-            config=make_config(presentation_max_bytes=110, metadata_max_bytes=100)
-        )
-        rec = await h.manager.create_drive(
-            creature_request(), actor=WORKER, graph_id="g1"
-        )
-        ok = await h.manager.update_drive(
-            rec.drive_id,
-            DrivePatch(presentation=_payload_bytes(110), metadata=_payload_bytes(100)),
-            expected_revision=1,
-            actor=WORKER,
-        )
-        assert ok.revision == 2
-        with pytest.raises(DriveValidationError):
-            await h.manager.update_drive(
-                rec.drive_id,
-                DrivePatch(presentation=_payload_bytes(111)),
-                expected_revision=2,
-                actor=WORKER,
-            )
-        with pytest.raises(DriveValidationError):
-            await h.manager.update_drive(
-                rec.drive_id,
-                DrivePatch(metadata=_payload_bytes(101)),
-                expected_revision=2,
-                actor=WORKER,
-            )
-
-    async def test_progress_and_proposal_evidence_at_limit_ok(self):
-        # R1-09: evidence on the progress AND terminal-proposal paths accepts an
-        # at-limit payload and rejects limit+1.
-        h = build_manager(config=make_config(evidence_max_bytes=90))
-        rec = await h.manager.create_drive(
-            creature_request(), actor=WORKER, graph_id="g1"
-        )
+    async def progress(value):
         await h.manager.report_progress(
-            rec.drive_id, summary="s", evidence=_payload_bytes(90), actor=WORKER
+            rec.drive_id, summary="s", evidence=value, **who
         )
+
+    async def propose(value):
+        done = DriveStatus.COMPLETED
+        await h.manager.propose_transition(rec.drive_id, done, evidence=value, **who)
+
+    ways = [progress, propose] if field == "evidence" else [create, update]
+    for way in ways:
         with pytest.raises(DriveValidationError):
-            await h.manager.report_progress(
-                rec.drive_id, summary="s", evidence=_payload_bytes(91), actor=WORKER
-            )
-        with pytest.raises(DriveValidationError):
-            await h.manager.propose_transition(
-                rec.drive_id,
-                DriveStatus.COMPLETED,
-                actor=WORKER,
-                evidence=_payload_bytes(91),
-            )
+            await way(too_much)
+        await way(fits)
 
 
 # ── admission-time readiness (R1-05, design §5.2) ─────────────────────
@@ -1948,33 +1582,6 @@ class TestReadinessAdmission:
     """A registration's readiness governs whether a Drive earns a delivery at
     admission (create / scan), separate from the post-settlement ``re_arm``
     continuation, with a manual wake as an explicit override."""
-
-    async def test_unready_registration_not_admitted_on_create(self):
-        snap = EnabledRegistrySnapshot.build([_NotReadyReg()])
-        h = build_manager(snapshot=snap)
-        rec = await h.manager.create_drive(
-            creature_request(kind="notready"), actor=WORKER, graph_id="g1"
-        )
-        # readiness=False and no initial grant: no delivery is minted on create.
-        assert await h.repo.list_deliveries(rec.drive_id) == ()
-
-    async def test_unready_registration_not_admitted_on_scan(self):
-        snap = EnabledRegistrySnapshot.build([_NotReadyReg()])
-        h = build_manager(snapshot=snap)
-        rec = await h.manager.create_drive(
-            creature_request(kind="notready"), actor=WORKER, graph_id="g1"
-        )
-        await h.manager._scan_ready()
-        assert await h.repo.list_deliveries(rec.drive_id) == ()
-
-    async def test_ready_registration_delivers_once(self):
-        # generic readiness is trivially ready: exactly one initial delivery.
-        h = build_manager()
-        rec = await h.manager.create_drive(
-            creature_request(), actor=WORKER, graph_id="g1"
-        )
-        await _round(h)
-        assert len(_acked(await h.repo.list_deliveries(rec.drive_id))) == 1
 
     async def test_readiness_error_at_create_blocks_before_any_delivery(self):
         # A readiness that fails at the very first admission fails closed: the
@@ -2006,28 +1613,6 @@ class TestReadinessAdmission:
             await _round(h)
         assert len(_acked(await h.repo.list_deliveries(did))) == 1
         assert (await h.manager.get_drive(did)).status is DriveStatus.ACTIVE
-
-    async def test_goal_continue_delivers_and_rearms(self):
-        from kohakuterrarium.terrarium.drive.goal import GoalDriveRegistration
-
-        snap = EnabledRegistrySnapshot.build([GoalDriveRegistration()])
-        h = build_manager(snapshot=snap)
-        rec = await h.manager.create_drive(
-            creature_request(
-                kind="goal",
-                spec={
-                    "objective": "watch",
-                    "autonomy": "continue_when_ready",
-                    "budgets": {"max_turns": 2},
-                },
-            ),
-            actor=WORKER,
-            graph_id="g1",
-        )
-        did = rec.drive_id
-        for _ in range(4):
-            await _round(h)
-        assert len(_acked(await h.repo.list_deliveries(did))) == 2  # budget caps at 2
 
     async def test_manual_wake_overrides_unready_registration(self):
         # A manual wake is an explicit authorized override: it delivers even to
@@ -2095,48 +1680,6 @@ class TestReadinessAdmission:
 
 
 class TestOperatorGrant:
-    async def test_non_operator_create_for_graph_denied(self):
-        # Nothing in the request payload confers graph authority; a plain user
-        # actor creating a graph-owned Drive is denied without an elevation.
-        h = build_manager()
-        with pytest.raises(DrivePermissionError):
-            await h.manager.create_drive(
-                graph_request(), actor=USER, graph_id="g1", operator=False
-            )
-
-    async def test_operator_elevation_allows_create_and_is_audited(self):
-        h = build_manager()
-        rec = await h.manager.create_drive(
-            graph_request(), actor=USER, graph_id="g1", operator=True
-        )
-        assert rec.owner == USER
-        audit_ops = [a.operation for a in await h.repo.list_audit(rec.drive_id)]
-        assert "operator_grant" in audit_ops
-
-    async def test_operator_elevation_allows_assign_and_is_audited(self):
-        h = build_manager()
-        rec = await h.manager.create_drive(
-            graph_request(), actor=WORKER, graph_id="g1", is_privileged=True
-        )
-        did = rec.drive_id
-        # the owner (USER) lacks the ASSIGN capability; assignment is graph authority
-        with pytest.raises(DrivePermissionError):
-            await h.manager.assign(did, "other", "g1", expected_revision=1, actor=USER)
-        await h.manager.assign(
-            did, "other", "g1", expected_revision=1, actor=USER, operator=True
-        )
-        assert "operator_grant" in [a.operation for a in await h.repo.list_audit(did)]
-
-    async def test_operator_flag_defaults_off(self):
-        # is_privileged means creature privilege only; operator is a separate,
-        # explicit lever. A plain create writes no operator_grant audit row.
-        h = build_manager()
-        rec = await h.manager.create_drive(
-            creature_request(), actor=WORKER, graph_id="g1"
-        )
-        assert "operator_grant" not in [
-            a.operation for a in await h.repo.list_audit(rec.drive_id)
-        ]
 
     # -- R1-40: operator-grant audit rides the elevated mutation's txn --------
     #

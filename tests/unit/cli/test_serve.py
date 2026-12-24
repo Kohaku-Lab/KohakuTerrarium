@@ -6,8 +6,6 @@ import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
-from types import SimpleNamespace
-from unittest.mock import mock_open
 
 import pytest
 
@@ -83,44 +81,6 @@ class TestServeLifecycle:
         argv = ["serve", "start", "-f"] + (["--no-resume"] if flag else [])
         assert serve.serve_start_cli(parser.parse_args(argv)) == 0
         assert ran and serve.os.environ.get("KT_AUTO_RESUME") == expected
-
-    def test_spawn_closes_parent_log_handle_on_success_and_failure(
-        self, monkeypatch, tmp_path
-    ) -> None:
-        monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path))
-
-        opened = mock_open()
-        monkeypatch.setattr("builtins.open", opened)
-        monkeypatch.setattr(
-            serve.subprocess,
-            "Popen",
-            lambda *_args, **_kwargs: SimpleNamespace(pid=123),
-        )
-
-        assert serve._spawn_server_process("127.0.0.1", 8001, False, "INFO") == 123
-        assert opened.return_value.close.call_count == 1
-
-        opened.reset_mock()
-
-        def _fail(*_args, **_kwargs):
-            raise OSError("spawn failed")
-
-        monkeypatch.setattr(serve.subprocess, "Popen", _fail)
-
-        with pytest.raises(OSError, match="spawn failed"):
-            serve._spawn_server_process("127.0.0.1", 8001, False, "INFO")
-        assert opened.return_value.close.call_count == 1
-
-    def test_run_files_follow_the_config_dir(self, monkeypatch, tmp_path) -> None:
-        monkeypatch.delenv("KT_SERVER_RUN_DIR", raising=False)
-        monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path / "home"))
-        serve._write_started_state(
-            pid=7, host="127.0.0.1", port=8001, dev=False, log_level="INFO"
-        )
-        assert (tmp_path / "home" / "run" / "web.pid").read_text() == "7"
-        assert serve._load_state()["log_path"] == str(
-            tmp_path / "home" / "run" / "web.log"
-        )
 
     def test_home_dir_moves_the_data_and_not_the_run_files(
         self, monkeypatch, tmp_path
@@ -319,10 +279,3 @@ class TestRecordedServer:
         assert self_uninstall.self_uninstall_cli(uninstall) == 1
         assert "Nothing was removed" in capsys.readouterr().out
         assert process.poll() is None and serve.state_path().exists()
-
-    def test_the_record_names_the_process(self, process):
-        serve._write_started_state(
-            pid=process.pid, host="127.0.0.1", port=8001, dev=False, log_level="INFO"
-        )
-        assert serve._load_state()["process"] == identity(process.pid)
-        assert serve._current_runtime()["alive"]

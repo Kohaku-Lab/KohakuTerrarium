@@ -7,17 +7,14 @@ paired at, until somebody removes it. Methods read and write a small file and bl
 
 import asyncio
 import hashlib
-import json
 import secrets
 import time
 from collections.abc import Callable
-from contextlib import suppress
 from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 
 from kohakuterrarium.api._io_executor import run_in_io_executor
-from kohakuterrarium.mcp_server.records import write_json
-from kohakuterrarium.utils.file.lock import FileLock, FileLockBusy
+from kohakuterrarium.api.remote_access.shared_file import SharedFile
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -27,7 +24,6 @@ UNUSED_DAYS = 90
 _UNUSED_SECONDS = UNUSED_DAYS * 24 * 3600
 # How stale the stored time of last use may be.
 TOUCH_SECONDS = 3600
-_LOCK_SECONDS = 5
 
 
 @dataclass(frozen=True)
@@ -51,8 +47,8 @@ class DeviceStore:
 
     def __init__(self, path: Path, clock: Callable[[], float] = time.time) -> None:
         self._path = path
+        self._file = SharedFile(path)
         self._clock = clock
-        self._stamp: tuple[int, int, int] | None = None
         self._devices: dict[str, Device] = {}
 
     def all(self) -> list[Device]:
@@ -112,40 +108,20 @@ class DeviceStore:
 
     def _load(self) -> None:
         try:
-            stat = self._path.stat()
-        except FileNotFoundError:
-            self._stamp, self._devices = None, {}
-            return
-        # Every write makes a new file; two within one clock tick differ in its number.
-        stamp = (stat.st_mtime_ns, stat.st_size, stat.st_ino)
-        if stamp == self._stamp:
-            return
-        try:
-            rows = json.loads(self._path.read_text(encoding="utf-8"))["devices"]
-            self._devices = {row["id"]: Device(**row) for row in rows}
+            content = self._file.news()
+            if content is not None:
+                rows = content["devices"] if content else []
+                self._devices = {row["id"]: Device(**row) for row in rows}
         except (ValueError, KeyError, TypeError) as exc:
             # Nobody gets in with a list that makes no sense.
             logger.warning("The list of paired devices is damaged", error=str(exc))
             self._devices = {}
-        self._stamp = stamp
 
     def _change(self, edit: Callable[[dict[str, Device]], object]) -> None:
-        lock = FileLock(self._path.with_suffix(".lock"))
-        deadline = time.monotonic() + _LOCK_SECONDS
-        while not lock.held:
-            with suppress(FileLockBusy):
-                lock.acquire()
-                break
-            if time.monotonic() > deadline:
-                raise TimeoutError("the list of paired devices is locked")
-            time.sleep(0.02)
-        with lock:
-            self._load()
+        with self._file.changing():
             devices = {device.id: device for device in self.all()}
             edit(devices)
-            rows = [asdict(device) for device in devices.values()]
-            write_json(self._path, {"version": 1, "devices": rows})
-            self._stamp = None
+            self._file.write({"devices": [asdict(d) for d in devices.values()]})
             self._load()
 
 

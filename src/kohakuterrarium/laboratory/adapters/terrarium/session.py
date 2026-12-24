@@ -8,17 +8,19 @@ import asyncio
 import os
 import shutil
 import time
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Iterator
+from contextlib import contextmanager
 from dataclasses import replace
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from kohakuterrarium.errors import error_text
+from kohakuterrarium.errors import ConflictError, error_text
 from kohakuterrarium.laboratory._internal.app.app import AppMessage
 from kohakuterrarium.laboratory.adapters.file_scopes import resolve_in_scope
 from kohakuterrarium.laboratory.protocols import LabRegistrar
 from kohakuterrarium.session.files import same_session, session_key
+from kohakuterrarium.session.last_run import ended_with, leave_open_turns
 from kohakuterrarium.session.occupancy.family import acquire_family
 from kohakuterrarium.session.occupancy.mutation import (
     await_mutation,
@@ -34,10 +36,17 @@ from kohakuterrarium.session.store.fork import new_child_id
 from kohakuterrarium.session.store.identity import new_conversation_id
 from kohakuterrarium.session.store.owners import add_owners
 from kohakuterrarium.session.unanswered import note_unanswered
-from kohakuterrarium.studio.sessions.naming import name_in_meta
+from kohakuterrarium.studio.sessions.live.run_classes import (
+    apply_run_classes,
+    read_killed_jobs,
+    read_run_classes,
+    read_waiting_inputs,
+)
+from kohakuterrarium.terrarium.drive.store.migration import drive_sidecar_family
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.graph.manifest import MANIFEST_KEY, parse_manifest
 from kohakuterrarium.terrarium.session.observers import ObservingSessionStores
+from kohakuterrarium.terrarium.session.shown_name import name_in_meta
 from kohakuterrarium.terrarium.session.unload import unload_session_graph
 from kohakuterrarium.terrarium.resume.workspace import (
     preflight_session_workspaces,
@@ -77,8 +86,32 @@ def _transfer_path(engine: Terrarium, raw_path: object) -> Path:
 
 
 def _transfer_family(path: Path) -> list[Path]:
-    """Explicit SQLite family for a transferred ``.kohakutr`` file."""
-    return [path, Path(f"{path}-wal"), Path(f"{path}-shm")]
+    """Explicit SQLite family for a transferred ``.kohakutr`` file and its Drives."""
+    drives = map(Path, drive_sidecar_family(path))
+    return [path, Path(f"{path}-wal"), Path(f"{path}-shm"), *drives]
+
+
+def _last_run(
+    copy: Path, ran_in: Path | None, cut: dict[str, Any] | None
+) -> dict[str, Any]:
+    """What the creatures of ``copy`` were doing when its session last ran.
+
+    ``ran_in`` is the file it ran in when this program ended: its unfinished jobs ended
+    with it. Nothing when that cannot be read. Requires blocking.
+    """
+    try:
+        if cut:
+            leave_open_turns(copy)
+        found = {
+            "classes": read_run_classes(copy),
+            "inputs": read_waiting_inputs(copy),
+        }
+        if ran_in is not None and ended_with(copy, ran_in):
+            found["jobs"] = read_killed_jobs(copy)
+        return found
+    except Exception as exc:  # noqa: BLE001 - the session resumes without it
+        logger.warning("last run of a session unreadable", error=str(exc))
+        return {"classes": {}}
 
 
 def _remove_staging(engine: Terrarium, path: Path) -> None:
@@ -126,6 +159,8 @@ class TerrariumSessionAdapter:
         self._resume_tokens: dict[str, tuple[str, str, float]] = {}
         # Resume token → job, while the job runs.
         self._resuming: dict[str, str] = {}
+        # The session ids that are being adopted.
+        self._adopting: set[str] = set()
         lab_node.register_app_extension(self.NAMESPACE, self._dispatch)
         logger.info("lab adapter registered", namespace=self.NAMESPACE)
 
@@ -567,16 +602,40 @@ class TerrariumSessionAdapter:
             self._resuming[resume_token] = job.job_id
         return {"job": job.snapshot()}
 
+    @contextmanager
+    def _only_one(self, graph_id: str | None) -> Iterator[None]:
+        """Refuse a session that runs here already: a second copy would part from it."""
+        if graph_id is None:
+            yield
+            return
+        if graph_id in self._engine._topology.graphs or graph_id in self._adopting:
+            raise ConflictError(f"Session {graph_id} runs on this machine already")
+        self._adopting.add(graph_id)
+        try:
+            yield
+        finally:
+            self._adopting.discard(graph_id)
+
     async def _adopt(self, local: Path, body: dict[str, Any]) -> dict[str, Any]:
-        """Run the session of ``local`` here, as ``body`` asks for it."""
+        """Run the session of ``local`` here, as ``body`` asks for it.
+
+        Each creature is put back to what it was doing. What ended with this program goes
+        on by itself with ``goes_on``, else when the user says so.
+        """
         if self._prepare_model is not None:
             for selector in dict.fromkeys(body.get("models") or ()):
                 await self._prepare_model(selector)
         if self._prepare_compactions is not None:
             await self._prepare_compactions()
+        attacher, cut = self._session_attacher, body.get("cut")
+        ran_in = attacher.left_in(body.get("graph_id")) if attacher else None
+        left = await asyncio.to_thread(_last_run, local, ran_in, cut)
         ids = self._engine._recipe_identities
         try:
-            with ids.avoiding(body.get("taken_ids", [])):
+            with (
+                self._only_one(body.get("graph_id")),
+                ids.avoiding(body.get("taken_ids", [])),
+            ):
                 sid = await self._engine.adopt_session(
                     local,
                     pwd=body.get("pwd_override"),
@@ -594,8 +653,12 @@ class TerrariumSessionAdapter:
         if resume_token is not None:
             self._remember_resume_token(resume_token, sid, local)
         store = getattr(self._engine, "_session_stores", {}).get(sid)
-        if store is not None and (cut := body.get("cut")):
+        if store is not None and cut:
             note_unanswered(store, machine=cut["machine"], waits=cut["waits"])
+        goes_on = bool(body.get("goes_on")) and "jobs" in left
+        await apply_run_classes(
+            self._engine, sid, **left, nudge=goes_on, send_inputs=goes_on
+        )
         meta = store.load_meta() if store is not None else {}
         creatures = [
             {

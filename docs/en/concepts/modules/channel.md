@@ -85,8 +85,9 @@ watch traffic without participating in it.
 - **Non-destructive debugging.** Subscribe to the engine event
   stream to snoop on channel traffic without participating as a
   listener.
-- **Cross-creature rendezvous.** Two creatures that each listen on the
-  same shared channel can take turns handling items.
+- **One message, several listeners.** Two creatures that listen on the
+  same channel both get each message. To hand a task to one of them, use
+  a channel that only this one listens on.
 
 ## Channels vs. output wiring
 

@@ -5593,6 +5593,18 @@ class TestCoreIntegration:
             )
             assert "received the attachment without text" in _assistant_text(agent)
 
+            # An event of an app that is no message of the user keeps its picture.
+            app_llm = ScriptedLLM(["saw the sticker"])
+            agent.llm = agent.controller.llm = app_llm
+            sticker = ImagePart(url="https://example.invalid/sticker.png")
+            await agent.inject_event(
+                TriggerEvent(
+                    type="app_message", content=[TextPart(text="a sticker"), sticker]
+                )
+            )
+            said = app_llm.call_log[-1][-1]["content"]
+            assert "a sticker" in str(said) and sticker.to_dict() in said
+
             # --- inline-file user input through inject_input -----------
             # Browser-style text uploads are materialized once for the live
             # session. The provider sees both their content and the stable

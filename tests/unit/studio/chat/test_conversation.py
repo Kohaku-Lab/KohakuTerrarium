@@ -4,6 +4,7 @@ import pytest
 
 from kohakuterrarium.studio.chat.conversation import (
     Conversation,
+    HasRead,
     Said,
     TurnOver,
     pictures_of,
@@ -49,11 +50,12 @@ def test_a_turn_with_the_user():
     rows = [_user("hi", "k"), START, *_round("I look.", True), *_round("Done."), END]
     said = Conversation().read(_events(*rows))
     assert said[0] == Said(1, "hi", by_user=True, key="k")
-    assert [(s.text, s.quiet) for s in said[1:3]] == [
+    assert said[1] == HasRead(3)
+    assert [(s.text, s.quiet) for s in said[2:4]] == [
         ("I look.", True),
         ("Done.", False),
     ]
-    assert said[3] == TurnOver(len(rows), failed=False)
+    assert said[4:] == [TurnOver(len(rows), failed=False)]
 
 
 def _done(*jobs):
@@ -212,7 +214,7 @@ def test_pictures_go_with_the_answer():
 def test_pictures_without_a_word_and_in_an_own_wake():
     made = _tool("generated_images/cat.png")
     rows = [_user("a cat"), START, *_round("", True), made, END]
-    said = Conversation().read(_events(*rows))
+    said = [s for s in Conversation().read(_events(*rows)) if isinstance(s, Said)]
     assert (said[1].text, said[1].files) == ("", ("/a/generated_images/cat.png",))
     rows = [WAKE, START, *_round("", True), made, END, _user("hi"), *_round("Yes"), END]
     said = [s for s in Conversation().read(_events(*rows)) if isinstance(s, Said)]

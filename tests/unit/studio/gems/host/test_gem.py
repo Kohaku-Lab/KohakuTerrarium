@@ -2,6 +2,7 @@
 
 import asyncio
 import shutil
+from pathlib import Path
 from collections import deque
 
 import pytest
@@ -418,6 +419,11 @@ async def test_with_limits_it_starts_work_and_comes_back(life, ruby):
     assert worker.agent.registry.get_tool("bash") is None
     own = ruby.session.creature.creature_id
     await life.end()
+    (life.folder / "work").mkdir()
+    life.reach = {
+        "folder": str(life.folder / "work"),
+        "protects": lambda path: "work" not in Path(path).parts,
+    }
     await life.begin()
     life.engine.set_limits(Limits(folders))
     start = life.clock.now()
@@ -426,6 +432,9 @@ async def test_with_limits_it_starts_work_and_comes_back(life, ruby):
     assert life.wakes(start)[-1]["outcome"] == "done"
     creature = life.ruby.session.creature
     assert creature.creature_id == own and creature.agent.limits is not None
+    # Its own folder is closed to it: it works on its ideas in that of the account.
+    words = str(creature.agent.controller.conversation.get_system_message().content)
+    assert str(life.folder / "work" / ".gems" / "ruby") in words
 
 
 async def test_a_wake_that_changed_a_file_did_not_do_nothing(life, tmp_path):

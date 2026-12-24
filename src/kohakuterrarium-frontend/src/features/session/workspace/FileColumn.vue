@@ -3,7 +3,7 @@
     <header class="h-9 shrink-0 flex items-center gap-2 px-3 border-b kt-v2-line">
       <span class="i-carbon-folder text-warm-500" />
       <span class="kt-text-body font-medium text-warm-600 dark:text-warm-300 truncate flex-1" :title="root">{{ rootName }}</span>
-      <button v-if="root" class="i-carbon-add kt-text-emphasis text-warm-400 hover:text-warm-700 dark:hover:text-warm-200" :title="t('ws.file.add')" :aria-label="t('ws.file.add')" aria-haspopup="menu" data-test="v2-file-add" @click="treeEl?.openMenu($event)" />
+      <button v-if="root" class="i-carbon-add kt-text-body text-warm-400 hover:text-warm-700 dark:hover:text-warm-200" :title="t('ws.file.add')" :aria-label="t('ws.file.add')" aria-haspopup="menu" data-test="v2-file-add" @click="treeEl?.openMenu($event)" />
       <TextSizeButton place="files" class="kt-text-body text-warm-400 hover:text-warm-700 dark:hover:text-warm-200" />
       <button class="i-carbon-renew kt-text-body text-warm-400 hover:text-warm-700 dark:hover:text-warm-200" :title="t('ws.refresh')" @click="refreshAll" />
       <button class="i-carbon-side-panel-close kt-text-body text-warm-400 hover:text-warm-700 dark:hover:text-warm-200" :title="t('ws.hideFiles')" @click="$emit('collapse')" />

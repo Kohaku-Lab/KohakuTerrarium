@@ -70,18 +70,23 @@ TOOL_SPECS: tuple[dict[str, Any], ...] = (
             "properties": {
                 "to": _text(
                     "session, session/creature, session/#channel, a question id, "
-                    "a chat app's channel, or 'user'."
+                    "a chat place, or 'user' (default)."
                 ),
                 "text": _TEXT,
-                "reply_to": _text("Id of a message, from kt_look."),
+                "reply_to": _text(
+                    "First words of a chat message, or id of a channel one."
+                ),
                 "files": {
                     "type": "array",
                     "items": _TEXT,
-                    "description": "Full paths, to 'user' or chat apps.",
+                    "description": "Full paths, to 'user' or a chat place.",
                 },
-                "react": _text("Emoji for their last chat message."),
+                "react": _text("Emoji on their last chat message."),
+                "act": {
+                    "type": "object",
+                    "description": "Action of a chat place: {name: {arguments}}.",
+                },
             },
-            "required": ["to"],
         },
     },
     {
@@ -158,9 +163,8 @@ TOOL_SPECS: tuple[dict[str, Any], ...] = (
     {
         "name": "kt_work",
         "description": (
-            "Keep your list and choose when you wake. Use it when you take something "
-            "on, change it or finish it, and to set your next time. No arguments: "
-            "shows the list."
+            "Keep the list the user sees and choose when you wake. Use it when you take "
+            "something on, change or finish it, or set your next time. Empty: shows it."
         ),
         "parameters": {
             "type": "object",

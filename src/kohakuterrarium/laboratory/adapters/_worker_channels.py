@@ -1,12 +1,14 @@
 """Give the controller's copies the channel messages they were made without."""
 
 import asyncio
+import time
 from collections.abc import Callable, Iterable, Mapping
 from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.laboratory.protocols import LabNode
 from kohakuterrarium.session.channel_sync import message_mark
+from kohakuterrarium.session.errors import SessionNotReadyError
 from kohakuterrarium.session.files import newest_sessions, normalize_session_stem
 from kohakuterrarium.session.readonly.view import SessionReadView
 from kohakuterrarium.session.resume.staged import STAGING_FOLDER, sent_name
@@ -19,6 +21,9 @@ logger = get_logger(__name__)
 
 # Per channel, its messages with the number each has in the copy.
 Channels = dict[str, list[tuple[int, dict[str, Any]]]]
+
+# How long a file may take that somebody here is still opening.
+_OPENING_SECONDS = 30.0
 
 
 async def fill_channels(
@@ -82,20 +87,29 @@ def files_with(table: str, places: Iterable[Path]) -> dict[str, list[Path]]:
         folders = [place, *(one for one in place.iterdir() if one.is_dir())]
         for folder in folders if place.name == STAGING_FOLDER else [place]:
             for path in newest_sessions(folder):
-                if has_rows(path, table):
+                if _has_rows(path, table):
                     session_id = normalize_session_stem(Path(sent_name(path)))
                     found.setdefault(session_id, []).append(path)
     return found
 
 
-def has_rows(path: Path, table: str) -> bool:
-    """Whether the session at ``path`` has anything in ``table``; no if unreadable."""
-    try:
-        with SessionReadView(path) as view:
-            return view.has_rows(table)
-    except Exception as exc:
-        logger.debug("session file not read", path=str(path), error=str(exc))
-        return False
+def _has_rows(path: Path, table: str) -> bool:
+    """Whether the session at ``path`` has anything in ``table``; no if unreadable.
+
+    A file that is still being opened here is waited for. Requires blocking.
+    """
+    until = time.monotonic() + _OPENING_SECONDS
+    while True:
+        try:
+            with SessionReadView(path) as view:
+                return view.has_rows(table)
+        except SessionNotReadyError:
+            if time.monotonic() > until:
+                raise
+            time.sleep(0.05)
+        except Exception as exc:
+            logger.warning("session file not read", path=str(path), error=str(exc))
+            return False
 
 
 def _channels_of(paths: Iterable[Path]) -> tuple[Channels, bool]:
@@ -142,4 +156,4 @@ def _is_whole(
     return end == rows[-1][0] + 1 and last == known[-1]
 
 
-__all__ = ["files_with", "fill_channels", "has_rows"]
+__all__ = ["files_with", "fill_channels"]

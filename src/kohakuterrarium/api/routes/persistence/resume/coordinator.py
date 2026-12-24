@@ -69,6 +69,7 @@ class ResumeFlight:
 
     operation: str
     intent: str
+    in_turn: bool = False
     task: asyncio.Task[object] | None = None
     phase: str = "starting"
     done: int | None = None
@@ -110,17 +111,26 @@ class ResumeCoordinator:
         resume: Callable[[], Awaitable[T]],
         *,
         intent: str = "",
+        in_turn: bool = False,
     ) -> ResumeFlight:
-        """Return the session's running operation, starting it when there is none."""
+        """Return the session's running operation, starting it when there is none.
+
+        One with another ``intent`` is refused, unless both are ``in_turn``: such
+        operations wait for each other themselves.
+        """
         loop = asyncio.get_running_loop()
         key = (loop, session_key)
         current = self._in_flight.get(key)
+        if in_turn and current is not None and current.in_turn:
+            if current.intent != intent:
+                key = (loop, f"{session_key}:{intent}")
+                current = self._in_flight.get(key)
         if current is not None:
             if current.intent != intent:
                 raise RuntimeError("conflicting resume request is already in progress")
             return current
         self._forget_expired()
-        flight = ResumeFlight(operation=uuid4().hex, intent=intent)
+        flight = ResumeFlight(operation=uuid4().hex, intent=intent, in_turn=in_turn)
         with progress_sink(flight.report):
             flight.task = asyncio.create_task(resume())
         self._in_flight[key] = flight

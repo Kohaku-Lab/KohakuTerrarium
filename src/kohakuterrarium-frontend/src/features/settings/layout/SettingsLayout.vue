@@ -36,7 +36,7 @@
       </el-input>
       <template v-for="group in shown" :key="group.id">
         <div class="px-3 pt-3 pb-1 kt-text-micro uppercase tracking-wider text-warm-400">{{ groupLabel(group) }}</div>
-        <button v-for="section in group.sections" :key="section.id" type="button" class="min-h-9 px-3 py-1.5 rounded-lg flex items-center gap-2.5 kt-text-body text-left transition-colors" :class="section.id === modelValue ? 'bg-iolite/10 text-iolite dark:text-iolite-light font-medium' : 'text-warm-600 dark:text-warm-300 hover:bg-warm-200/60 dark:hover:bg-warm-800'" :aria-current="section.id === modelValue ? 'page' : undefined" :data-section="section.id" @click="pick(section.id)">
+        <button v-for="section in group.sections" :key="section.id" type="button" class="shrink-0 min-h-9 px-3 py-1.5 rounded-lg flex items-center gap-2.5 kt-text-body text-left transition-colors" :class="section.id === modelValue ? 'bg-iolite/10 text-iolite dark:text-iolite-light font-medium' : 'text-warm-600 dark:text-warm-300 hover:bg-warm-200/60 dark:hover:bg-warm-800'" :aria-current="section.id === modelValue ? 'page' : undefined" :data-section="section.id" @click="pick(section.id)">
           <span :class="section.icon" class="shrink-0" />
           <span class="flex-1 min-w-0">{{ sectionLabel(section) }}</span>
           <span v-if="badgeOf(section)" class="w-1.5 h-1.5 rounded-full bg-amber shrink-0" :data-badge="section.id" />

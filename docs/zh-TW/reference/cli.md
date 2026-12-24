@@ -50,7 +50,7 @@ Positional：
 | `--session` | path | 自動 | 工作階段檔；絕對路徑或放在 `~/.kohakuterrarium/sessions/` 下的名字。 |
 | `--no-session` | flag |（無）| 完全不做持久化。 |
 | `--llm` | str |（無）| 覆寫 LLM profile，recipe 的每隻生物都適用 (例如 `codex/gpt-6-sol`、`anthropic/claude-opus-4.7`)。接受 variation selector，見 [configuration 參考](configuration.md#variation-selector)。 |
-| `--mode` | `cli\|plain\|tui\|ktui\|none` | 設定的 I/O | `cli`：在捲動區裡的 rich CLI。`tui`：全螢幕 TUI，recipe 的每隻生物與每條頻道各有一個分頁。`ktui`：`kt ui` 的前端。`plain`：輸入一行行的文字、輸出純文字，不管設定檔寫什麼輸入與輸出；recipe 則由 root（或第一隻生物）對話。不給這個旗標或給 `none` 時不掛任何介面，由生物自己設定的輸入與輸出驅動，bot 與監聽器需要這樣。recipe 裡的生物同樣使用自己設定的輸入，讀終端機的輸入除外。不給旗標、在終端機裡、且沒有任何成員帶觸發器、啟動提示或這樣的輸入時，由 root（或第一隻生物）接收輸入的文字，除非牠自己的 `input` 不是終端機類；要看整個團隊就給模式。`none` 從不讀終端機。在終端機裡，`/exit` 或輸入結束會結束執行；沒有終端機時見下文。 |
+| `--mode` | `cli\|plain\|tui\|ktui\|none` | 設定的 I/O | `cli`：在捲動區裡的 rich CLI。`tui`：全螢幕 TUI，recipe 的每隻生物與每條頻道各有一個分頁。`ktui`：`kt ui` 的前端。`plain`：輸入一行行的文字、輸出純文字，不管設定檔寫什麼輸入與輸出；recipe 則由 root（或第一隻生物）對話。不給這個旗標或給 `none` 時不掛任何介面，由生物自己設定的輸入與輸出驅動，bot 與監聽器需要這樣。recipe 裡的生物同樣使用自己設定的輸入，讀終端機的輸入除外。不給旗標、在終端機裡、且沒有任何成員帶觸發器、啟動提示或這樣的輸入時，由 root（或第一隻生物）接收輸入的文字，除非它自己的 `input` 不是終端機類；要看整個團隊就給模式。`none` 從不讀終端機。在終端機裡，`/exit` 或輸入結束會結束執行；沒有終端機時見下文。 |
 | `--add` | 路徑或套件參照 |（無）| 在同一個圖裡多加一隻生物；和使用者加入的其他生物一樣是特權。可重複。 |
 | `--channel` | str |（無）| 建立共享頻道，圖裡每隻生物都 listen 也都能送。可重複。 |
 | `--task` | str |（無）| 讓一隻生物處理這段輸入，工作完成後結束。見下文。 |
@@ -697,7 +697,7 @@ kt web [flags]
 |---|---|---|---|
 | `--host` | str | `127.0.0.1` | 綁定 host。 |
 | `--port` | int | `8001` | 綁定 port。被佔用會自動遞增。 |
-| `--dev` | flag |（無）| 只起 API (前端自己用 `vite dev` 起)。 |
+| `--dev` | flag |（無）| 不需要先 build 前端（另外執行 `vite dev`）。 |
 | `--log-level` | 同 `kt run` | | |
 
 ### `kt app`
@@ -728,7 +728,7 @@ kt serve start [flags]
 |---|---|---|---|
 | `--host` | str | `127.0.0.1` | 綁定 host。 |
 | `--port` | int | `8001` | 綁定 port。 |
-| `--dev` | flag |（無）| 只起 API，同 `kt web`。 |
+| `--dev` | flag |（無）| 同 `kt web`。 |
 | `--log-level` | 同 `kt run` | | |
 | `-f`、`--foreground` | flag |（無）| 在這個終端機裡執行，不 detach。`status` 與 `stop` 也找得到它。 |
 | `--no-resume` | flag |（無）| 不還原 server 上次停止時正在執行的工作階段。 |
@@ -992,11 +992,11 @@ kt mcp logout <name> [--agent <path>]
 | 指令 | 說明 |
 |---|---|
 | `kt mcp-serve setup [flags]` | 問答式設定，或用 `--non-interactive` 搭配下列旗標。 |
-| `kt mcp-serve start [--wait 30]` | `--wait`：等待公開位址回應的秒數。會把目前目錄註冊為工作區。 |
-| `kt mcp-serve restart [--wait 30]` | 套用變更後的設定。 |
+| `kt mcp-serve start [--temporary] [--download] [--wait 30]` | 把目前目錄註冊為工作區，並以已儲存的設定啟動；沒有設定或加上 `--temporary` 時，使用 Cloudflare 的臨時網址。`--download`：不詢問就下載它需要的 `cloudflared`。`--wait`：等待公開位址回應的秒數（預設 30，臨時網址為 120）。 |
+| `kt mcp-serve restart [--download] [--wait 30]` | 套用變更後的設定。臨時網址會換成新的。 |
 | `kt mcp-serve stop` | |
 | `kt mcp-serve status` | |
-| `kt mcp-serve url [--configured]` | 連線 URL。`--configured`：下次啟動會使用的 URL。 |
+| `kt mcp-serve url [--configured]` | 連線 URL。`--configured`：下次啟動會使用的 URL。`openai` 模式下顯示要在 ChatGPT 中選擇的通道。 |
 | `kt mcp-serve rotate` | 換新密鑰；端點必須已停止。 |
 | `kt mcp-serve workspace add <name> <path>` | 註冊資料夾。 |
 | `kt mcp-serve workspace list` | |
@@ -1010,11 +1010,12 @@ kt mcp logout <name> [--agent <path>]
 | 旗標 | 說明 |
 |---|---|
 | `--non-interactive` | 不詢問；沒給的值沿用已儲存的設定。 |
-| `--mode` | `ngrok`、`cloudflare` 或 `external`（HTTPS 入口由你自己維護）。 |
-| `--origin` | 公開的 HTTPS 位址，不含路徑。 |
+| `--mode` | `cloudflare-quick`（臨時網址，適合先試試）、`ngrok`、`cloudflare-fixed` 或 `cloudflare`（你自己的網域）、`openai`（OpenAI 自己的通道，供 ChatGPT 使用）或 `external`（HTTPS 入口由你自己維護）。 |
+| `--origin` | 公開的 HTTPS 位址，不含路徑。`cloudflare-quick` 與 `openai` 模式不使用。 |
 | `--port` | 本機 port。 |
 | `--ngrok-bin`、`--ngrok-config`、`--clear-ngrok-config` | ngrok 程式與設定檔。 |
 | `--cloudflared-bin`、`--cloudflare-tunnel-id`、`--cloudflare-credentials` | Cloudflare tunnel。 |
+| `--tunnel-client-bin`、`--openai-tunnel-id`、`--openai-key-file` | OpenAI 的通道：它的程式、ID，以及只放金鑰的檔案。 |
 | `--probe-proxy`、`--clear-probe-proxy` | 檢查公開位址時使用的本機 HTTP proxy。 |
 | `--config`、`--clear-config` | 列出要提供的工具與委派目標的 YAML 檔。 |
 

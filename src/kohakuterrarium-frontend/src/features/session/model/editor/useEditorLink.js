@@ -15,6 +15,7 @@ import { THIS_SERVER } from "@/features/session/model/files/filesAt"
 import { useAskAbout } from "@/features/session/model/files/reference/useAskAbout"
 import { fullPath, pathKey } from "@/features/session/touch/files/changes"
 import { askEditor, onEditor, tellEditor } from "@/platform/desktop/vscode/editor"
+import { focusAgain } from "@/platform/desktop/vscode/focusAgain"
 import { editorAsk, editorFile } from "@/platform/desktop/vscode/inbox"
 import { besideEditor } from "@/platform/hosts/besideEditor"
 import { useI18n } from "@/platform/i18n/i18n"
@@ -52,12 +53,17 @@ export function useEditorLink(ctx) {
       editorAsk.value = null
       const { file, say } = asked
       const said = { ...file, machine: THIS_SERVER, ...(file.lines ? quoteOf(file) : {}) }
-      if (!say) return void about.ask(said)
+      if (!say) return void askAndStay(said)
       const words = t(`reference.${say.what}Said`)
       void about.say(said, say.about ? `${words}\n${say.about}` : words)
     },
     { immediate: true, flush: "post" },
   )
+
+  async function askAndStay(said) {
+    const column = await about.ask(said)
+    focusAgain(() => column.actions.value?.focus())
+  }
 
   const stops = [
     onEditor("text", (file) => ctx.focused.value && texts.set(keyOf(file.path), file)),

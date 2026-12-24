@@ -327,7 +327,10 @@ function onContextMenu(event) {
   text-align: end;
 }
 .room-answered .room-more {
+  max-width: 100%;
   min-height: 0;
+  overflow-wrap: anywhere;
+  text-align: inherit;
   font-size: inherit;
 }
 .room-unheard {

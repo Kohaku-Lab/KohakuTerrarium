@@ -4,10 +4,10 @@
     <div class="kt-graph-head h-full flex items-center gap-1.5 pl-3 pr-2">
       <span class="i-carbon-flow-stream shrink-0" :class="lod === 'far' ? 'text-lg' : 'text-sm'" />
       <span data-words class="font-mono font-semibold truncate" :class="lod === 'far' ? 'text-xl' : 'text-xs'">{{ ch.name }}</span>
-      <span v-if="ch.closed && lod !== 'far'" class="i-carbon-locked text-[11px] opacity-80 shrink-0" :title="t('graph.team.closed')" />
+      <span v-if="ch.closed && lod !== 'far'" class="i-carbon-locked kt-graph-text-line opacity-80 shrink-0" :title="t('graph.team.closed')" />
       <span class="flex-1" />
       <GraphSlots v-if="lod !== 'far'" variant="badge" kind="channel" :item="ch" />
-      <span v-if="lod !== 'far' && ch.messageCount" class="text-[10px] font-mono opacity-80 shrink-0" :title="t('graph.channel.summary', { senders: ch.senders.length, listeners: ch.listeners.length, messages: ch.messageCount })">{{ ch.messageCount }}</span>
+      <span v-if="lod !== 'far' && ch.messageCount" class="kt-graph-text-line font-mono opacity-80 shrink-0" :title="t('graph.channel.summary', { senders: ch.senders.length, listeners: ch.listeners.length, messages: ch.messageCount })">{{ ch.messageCount }}</span>
       <button v-if="lod !== 'far'" class="nodrag kt-graph-more kt-graph-more--on-fill" :title="t('graph.menu.more')" @click.stop="openMenu($event, id)"><span class="i-carbon-overflow-menu-horizontal" /></button>
     </div>
     <OpenedNode v-if="data.open" class="kt-graph-channel-body" :node-id="id" kind="channel" :item="ch" />

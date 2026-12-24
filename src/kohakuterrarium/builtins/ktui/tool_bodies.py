@@ -87,7 +87,7 @@ def tool_summary(
     if name == "canvas" and _made_pearl(args, output):
         if place is not None and place.server:
             return say("to see it: {url}", url=place.server)
-        return say("to see it: {command}, then Library → Pearls", command="kt serve")
+        return say("to see it: {command}, then Pearls", command="kt serve")
     if name in SENDS and isinstance(args, dict) and args.get("message"):
         message, note = str(args["message"]), _sent(output).get("note")
         if note:

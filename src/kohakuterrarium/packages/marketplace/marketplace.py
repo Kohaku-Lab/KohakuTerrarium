@@ -55,6 +55,7 @@ __all__ = [
     *("MarketplaceEntry", "MarketplaceSource", "MarketplaceVersion"),
     *("add_source", "remove_source", "reset_sources", "list_sources"),
     *("fetch_marketplace", "fetch_marketplace_sync", "invalidate_cache"),
+    "stored_at",
     "unanswered_sources",
     *("search", "search_sync", "resolve", "resolve_sync"),
     *("fits", "tried_with", "untried_note"),
@@ -478,6 +479,12 @@ async def fetch_marketplace(*, force: bool = False) -> list[MarketplaceEntry]:
 def unanswered_sources() -> list[tuple[MarketplaceSource, str]]:
     """The configured sources that did not answer when last asked, each with why."""
     return [(s, _unanswered[s.url]) for s in list_sources() if s.url in _unanswered]
+
+
+def stored_at(source: MarketplaceSource) -> float | None:
+    """When the stored list of ``source`` was last confirmed by it, if there is one."""
+    entry = _load_disk_cache().get(source.url)
+    return entry.fetched_at if entry is not None else None
 
 
 def _project(

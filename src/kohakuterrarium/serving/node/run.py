@@ -55,6 +55,18 @@ def _engine(order: NodeOrder) -> Terrarium:
     )
 
 
+async def _join(
+    link: ReportingNode, client: ClientConnector, coming: asyncio.Task | None
+) -> None:
+    """Connect to the host, once the sessions of ``coming`` had time to come back."""
+    if coming is not None:
+        # Whoever looked at a session finds it again, and not a missing one.
+        await asyncio.wait({coming}, timeout=BRING_BACK_SECONDS)
+    await client.start()
+    await link.reporter.report()
+    link.reporter.start()
+
+
 async def run_node(order: NodeOrder, ends: asyncio.Event) -> None:
     """Run the creatures of one account until ``ends`` is set."""
     get_aggregator()
@@ -82,6 +94,8 @@ async def run_node(order: NodeOrder, ends: asyncio.Event) -> None:
     know_peers(engine, order.has_peers)
     shelf = MessageShelf(Path(order.session_dir) / HOST_SHELF)
     coming: asyncio.Task | None = None
+    joining: asyncio.Task | None = None
+    ending: asyncio.Task | None = None
     following = asyncio.create_task(follow_settings(engine))
     try:
         # What waits goes before anything a creature says once it is back.
@@ -93,16 +107,21 @@ async def run_node(order: NodeOrder, ends: asyncio.Event) -> None:
                 left_out=order.left_out,
                 nudge=order.why != AFTER_CRASH,
             )
-        if coming is not None and order.why != FRESH:
-            # Whoever looked at a session finds it again, and not a missing one.
-            await asyncio.wait({coming}, timeout=BRING_BACK_SECONDS)
-        await client.start()
-        await link.reporter.report()
-        link.reporter.start()
-        await ends.wait()
+        joining = asyncio.create_task(
+            _join(link, client, None if order.why == FRESH else coming)
+        )
+        ending = asyncio.create_task(ends.wait())
+        await asyncio.wait({joining, ending}, return_when=asyncio.FIRST_COMPLETED)
+        if joining.done():
+            joining.result()
+        await ending
     finally:
         logger.info("node process ends")
         following.cancel()
+        for task in (joining, ending):
+            if task is not None:
+                task.cancel()
+                await asyncio.gather(task, return_exceptions=True)
         await Hosts.stop_all(engine)
         await link.reporter.stop()
         if coming is not None:

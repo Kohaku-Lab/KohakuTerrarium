@@ -5,7 +5,7 @@
       <span class="flex items-center gap-3 px-3.5 py-2.5">
         <SessionJar :creatures="session.creatures" />
         <span class="flex-1 min-w-0">
-          <span class="block truncate text-[15.5px] leading-[21px] font-semibold text-warm-800 dark:text-warm-100">{{ titleOf(session) }}</span>
+          <span class="block truncate text-[15.5px] leading-[21px] font-semibold text-warm-800 dark:text-warm-100">{{ session.name }}</span>
           <span class="block truncate text-[13px] leading-[18px] text-warm-600 dark:text-warm-400">{{ under(session) }}</span>
         </span>
       </span>
@@ -20,7 +20,7 @@ import { computed, onBeforeUnmount, onMounted } from "vue"
 import { buildSessions } from "@/features/lab/model/labSessions"
 import LabMiniGraph from "@/features/lab/shared/LabMiniGraph.vue"
 import SessionJar from "@/features/lab/touch/SessionJar.vue"
-import { useConversationsStore } from "@/features/shell/store/conversations"
+import { useSessionNames } from "@/features/shell/store/useSessionNames"
 import { useGraphLiveStore } from "@/features/graph/store/live"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { useI18n } from "@/platform/i18n/i18n"
@@ -29,13 +29,12 @@ import { useI18n } from "@/platform/i18n/i18n"
 const { t } = useI18n()
 const live = useGraphLiveStore()
 const tabs = useTabsStore()
-const conversations = useConversationsStore()
-const sessions = computed(() => buildSessions(live.model))
+const { nameOf } = useSessionNames()
+const sessions = computed(() => buildSessions(live.model, (id, name) => nameOf(id, { given: [name] }) || name))
 const under = (session) => {
   const names = session.creatures.map((c) => c.name).join(", ")
-  return names === titleOf(session) ? session.creatures[0].model : names
+  return names === session.name ? session.creatures[0].model : names
 }
-const titleOf = (session) => conversations.liveRows.find((row) => row.runtime_id === session.id)?.title || session.name
 
 onMounted(() => live.acquire())
 onBeforeUnmount(() => live.release())
