@@ -33,7 +33,7 @@
           <template #leaf="slotProps"><slot name="leaf" v-bind="slotProps" /></template>
         </SplitTreeNode>
       </div>
-      <div class="layout-split__handle shrink-0" :class="handleClass" :style="{ background: dragging ? 'var(--kg-mark-iolite)' : '' }" @pointerdown.prevent="onPointerDown" />
+      <div class="layout-split__handle shrink-0" :class="handleClass" :style="{ background: dragging ? 'var(--kg-mark-iolite)' : '' }" :aria-label="t(node.direction === 'horizontal' ? 'grip.left' : 'grip.upper')" :aria-description="t('grip.hint')" v-bind="grip" @pointerdown.prevent="onPointerDown" />
       <div class="overflow-hidden" :style="secondStyle">
         <SplitTreeNode :node="node.children[1]" :path="[...path, 1]" :on-set-ratio="onSetRatio">
           <template #leaf="slotProps"><slot name="leaf" v-bind="slotProps" /></template>
@@ -45,6 +45,7 @@
 
 <script setup>
 import { useSplitResize } from "@/design/split/useSplitResize"
+import { useI18n } from "@/platform/i18n/i18n"
 
 // Named for recursive self-reference (Vue resolves the SFC by filename
 // for recursion, but the explicit name is the documented, safe form).
@@ -62,7 +63,8 @@ const props = defineProps({
 // Vue reuses the same SplitTreeNode instance when a leaf becomes a
 // split (setup does not re-run), so a frozen value would apply the
 // wrong axis. See ``useSplitResize`` doc-comment for the full hazard.
-const { containerEl, dragging, firstStyle, secondStyle, handleClass, onPointerDown } = useSplitResize({
+const { t } = useI18n()
+const { containerEl, dragging, grip, firstStyle, secondStyle, handleClass, onPointerDown } = useSplitResize({
   getNode: () => props.node,
   onChange: (ratio) => props.onSetRatio?.(props.path, ratio),
 })

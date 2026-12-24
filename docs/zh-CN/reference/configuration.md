@@ -37,6 +37,7 @@ tags:
 | `name` | str | 文件夹的名称 | 否 | 生物名称。生态瓶的成员必须有名称。 |
 | `description` | str | `""` | 否 | 显示在生物的列表里。 |
 | `version` | str | `"1.0"` | 否 | 信息用。 |
+| `look` | str | 随机 | 否 | 生物一开始的[形象](../guides/settings.md#生物的图片)：`aquamarine`、`black-jade`、`celestite`、`coral`、`fluorite`、`iolite`、`jade`、`kohaku`、`kt`、`lapis`、`moss-agate`、`obsidian`、`onyx`、`opal`、`rubellite`、`sapphire`、`shell`、`sunstone`、`taaffeite`，或你自己做的图的 id（`own-…`）。在会话里换过的优先。 |
 | `base_config` | str | `null` | 否 | 从哪一只生物改起（`@package/path`、`creatures/<name>`，或相对路径）。 |
 | `controller` | dict | `{}` | 否 | LLM/控制器块。见 [控制器](#controller-块)。 |
 | `system_prompt` | str | `"You are a helpful assistant."` | 否 | 行内系统提示词。 |
@@ -344,7 +345,7 @@ tools:
 |---|---|---|---|
 | `name` | str |（无）| 子代理识别字。 |
 | `type` | str | `"builtin"` | `builtin`、`custom`、`package`。 |
-| `module` | str |（无）| 给 `custom`/`package` 用。 |
+| `module` | str |（无）| 给 `custom`/`package` 用。 用 `package` 而不写它时，由已安装包的清单说明 `name` 在哪里。 |
 | `config` | str |（无）| 模块里具名的 config 对象 (例如 `MY_AGENT_CONFIG`)。YAML key 是 `config`；存到 dataclass 属性 `config_name`。 |
 | `description` | str |（无）| 父代理提示词里用到的描述。 |
 | `tools` | list[str] | preset 的值，否则 `[]` | 子代理被允许使用的工具。对内置子代理写 `[]` 表示没有工具。 |
@@ -528,6 +529,7 @@ output_wiring:
 | `command` | str |（无）| stdio 运行文件。 |
 | `args` | list[str] | `[]` | stdio 参数。 |
 | `env` | dict[str,str] | `{}` | stdio 环境变量。 |
+| `cwd` | str | 工作文件夹 | stdio 服务器运行的文件夹；相对路径从工作文件夹算起。 |
 | `url` | str |（无）| `streamable_http`、`http` 或 `sse` transport 的 URL。 |
 | `headers` | dict[str,str] | `{}` | 发到 `url` 的 HTTP header，例如 `Authorization`。 |
 | `connect_timeout` | float | 不限 | 连接最多花几秒。 |
@@ -1173,6 +1175,7 @@ presets:
 | `command` | str |（无）| stdio 运行文件。 |
 | `args` | list[str] | `[]` | stdio 参数。 |
 | `env` | dict[str,str] | `{}` | stdio 环境变量。 |
+| `cwd` | str | 工作文件夹 | stdio 服务器运行的文件夹；相对路径从工作文件夹算起。 |
 | `url` | str |（无）| `streamable_http`、`http` 或 `sse` transport 的 URL。 |
 | `headers` | dict[str,str] | `{}` | 发到 `url` 的 HTTP header，例如 `Authorization`。 |
 | `connect_timeout` | float | 不限 | 连接最多花几秒。 |
@@ -1246,6 +1249,7 @@ python_dependencies:
 | `terrariums` | list | `[{name, path?, description?}]`：生态瓶 config，没写 `path` 时在 `terrariums/<name>/` 下。 |
 | `tools` | list | `[{name, module, class}]`：提供的工具类。 |
 | `plugins` | list | `[{name, module, class}]`：提供的插件。 |
+| `subagents` | list | `[{name, module, config?}]`：提供的子代理。`config` 是模块里 `SubAgentConfig` 的名称；没有写时，用名称和 `name` 相同的，或模块里唯一的一个。 |
 | `io` | list | `[{name, module, class}]`：提供的输入／输出模块，以包名称解析。 |
 | `triggers` | list | `[{name, module, class}]`：提供的触发器类。 |
 | `chat_apps` | list | `[{name, title?, module, class}]`：用来联系 Gems 的[聊天应用](../guides/custom-modules.md#聊天应用)。 |
@@ -1261,6 +1265,7 @@ python_dependencies:
 | `llm_presets` | list | `[{name, provider, model, ...}]`：提供的 LLM preset，字段与 [LLM profile](#llm-profile-kohakuterrariumllm_profilesyaml) 的 preset 相同。 |
 | `python_dependencies` | list[str] | Pip requirement 字符串。 |
 
+`class` 可以是类、上面有 `@kohakuterrarium.tool` 的函数，或模块里已经做好的对象。
 条目里的 `class` 也可以写成 `class_name`，`chat_apps` 除外。
 
 安装模式：

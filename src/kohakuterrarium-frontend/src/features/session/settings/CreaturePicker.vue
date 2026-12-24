@@ -16,7 +16,7 @@ import { computed } from "vue"
 import { creatureNames } from "@/features/session/model/settings/settingsModel"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { useV2T } from "@/features/session/model/v2Strings"
-import StudioLink from "@/features/studio/app/StudioLink.vue"
+import { StudioLink } from "@/features/shell/rail/useOpenStudio"
 
 /** Which creature a per-creature settings section edits, when there are several, and the way to its files. */
 const props = defineProps({ modelValue: { type: String, default: null } })

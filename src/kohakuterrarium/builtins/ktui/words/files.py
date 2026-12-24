@@ -169,12 +169,12 @@ WORDS = {
         "이 턴은 끝나기 전에 끊겼습니다.",
         "Dieser Zug brach ab, bevor er fertig war.",
     ),
-    "This session could not be saved: {error}. KT keeps trying by itself. If the session or KT is closed before that works, the latest messages are lost.": (
-        "這個工作階段無法儲存：{error}。KT 會自動重試；若在成功之前關閉這個工作階段或 KT，最近的對話會遺失。",
-        "这个会话无法保存：{error}。KT 会自动重试；如果在成功之前关闭这个会话或 KT，最近的对话会丢失。",
-        "このセッションを保存できませんでした：{error}。KT は自動で再試行します。成功する前にこのセッションか KT を終了すると、最近の会話は失われます。",
-        "이 세션을 저장할 수 없습니다: {error}. KT가 자동으로 다시 시도합니다. 성공하기 전에 이 세션이나 KT를 닫으면 최근 대화가 사라집니다.",
-        "Diese Sitzung konnte nicht gespeichert werden: {error}. KT versucht es von selbst weiter. Wird die Sitzung oder KT vorher beendet, gehen die letzten Nachrichten verloren.",
+    "This session could not be saved: {error}. KT keeps trying by itself. If the session or KT is closed before that works, the latest messages are kept in another folder if there is room, and are back when KT opens the session again.": (
+        "這個工作階段無法儲存：{error}。KT 會自動重試；若在成功之前關閉這個工作階段或 KT，只要還有空間，最近的對話會放在另一個資料夾，下次開啟這個工作階段時就會回來。",
+        "这个会话无法保存：{error}。KT 会自动重试；如果在成功之前关闭这个会话或 KT，只要还有空间，最近的对话会放在另一个文件夹，下次打开这个会话时就会回来。",
+        "このセッションを保存できませんでした：{error}。KT は自動で再試行します。成功する前にこのセッションか KT を終了すると、空きがあれば最近の会話は別のフォルダーに置かれ、次にこのセッションを開くと戻ります。",
+        "이 세션을 저장할 수 없습니다: {error}. KT가 자동으로 다시 시도합니다. 성공하기 전에 이 세션이나 KT를 닫으면 공간이 있는 한 최근 대화를 다른 폴더에 두었다가 이 세션을 다시 열 때 되돌립니다.",
+        "Diese Sitzung konnte nicht gespeichert werden: {error}. KT versucht es von selbst weiter. Wird die Sitzung oder KT vorher beendet, liegen die letzten Nachrichten in einem anderen Ordner, sofern dort Platz ist, und sind wieder da, wenn KT die Sitzung öffnet.",
     ),
     "This session is saved again.": (
         "這個工作階段又能儲存了。",

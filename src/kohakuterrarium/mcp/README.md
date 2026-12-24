@@ -48,7 +48,12 @@ refresh tokens ([SDK #2270](https://github.com/modelcontextprotocol/python-sdk/i
 | File          | Responsibility                                                                                                                                        |
 | ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `__init__.py` | Package docstring                                                                                                                                     |
-| `client.py`   | `MCPClientManager`, `MCPServerConfig`, `MCPServerInfo`: `MCPServerConfig.from_entry` (the one constructor for registry / `mcp_servers` entries; expands `${VAR}`), per-server `ClientSession`, tool discovery, lock-protected connect/disconnect, tool dispatch |
+| `client.py`   | `MCPClientManager`: one connection per server, its tools, calls, pictures and long answers; `MCPServerInfo`; how long a first start may take |
+| `entry/`      | What a user writes: `server` (`MCPServerConfig`, expands `${VAR}`), `shapes` (lists and the mappings of other programs), `pasted` (what a README gives) |
+| `connect/`    | How a connection is made: `owner` (the task that holds it), `program` (environment, folder, last words of a stdio server), `ways` (the two transports over HTTP, one after the other) |
+| `answers.py`  | A result as text, pictures and saved files |
+| `parameters.py` | The parameters of a tool as lines for the model |
+| `refused.py`  | A failure as one of KT's known reasons, for the chat |
 | `diagnose.py` | `HandshakeObserver` (fail fast on an HTTP error or refused connection during the handshake), `explain_failure` / `explain_timeout`: one typed `MCPError` naming the root cause |
 | `listing.py`  | Bounded text helpers, pagination bounds, server-instruction caps, and casefold keyword ranking for `mcp_list`                                                   |
 | `transports.py` | `MCP_TRANSPORT_NAMES` / `MCP_TRANSPORT_CHOICES` / `MCPTransportName`: the transport list the API, `kt config mcp`, rich CLI, ktui and web UI share; `normalize_mcp_transport`, `parse_transport`, `choice_for_transport` |
@@ -56,8 +61,8 @@ refresh tokens ([SDK #2270](https://github.com/modelcontextprotocol/python-sdk/i
 
 ## Dependency direction
 
-Imported by: `core/agent.py` (conditionally; `Agent._init_mcp` creates and
-attaches a manager when the config has `mcp_servers`), `builtins/tool_catalog`
+Imported by: `core/agent/mcp.py` and `core/agent/mcp_start.py` (which follows the servers of the
+settings from turn to turn), `studio/identity/mcp/`, `builtins/tool_catalog`
 (via `tools.py` at import time).
 
 Imports: `mcp` SDK (optional runtime dep), `builtins.tool_catalog`
@@ -93,6 +98,6 @@ servers need the dep.
 
 ## See also
 
-- `../core/agent.py`: `_init_mcp` (attaches the manager when configured)
+- `../core/agent/mcp.py`: attaches the manager
 - `../builtins/tools/`: meta-tools live alongside other builtins once
   `tools.py` is imported

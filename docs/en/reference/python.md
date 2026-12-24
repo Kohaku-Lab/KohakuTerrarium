@@ -193,7 +193,7 @@ Turn drivers (see [Turn results & events](#turn-results--events)):
   `commands=True` reads text that starts with `/` as a slash command. A command
   that needs no turn gives an empty result.
 - `agent.run_stream(content, *, timeout=None, source="programmatic", commands=False) -> AsyncIterator[TurnEvent]`
-- `await agent.run_until_settled(content, *, timeout=None, idle_timeout=None, on_wait=None, wait_notice_every=None, enough=None, source="programmatic", raise_on_error=True) -> TurnResult`:
+- `await agent.run_until_settled(content, *, timeout=None, idle_timeout=None, on_wait=None, wait_notice_every=None, enough=None, source="programmatic", raise_on_error=True, commands=False) -> TurnResult`:
   the turn, and every later turn that its background work brings back.
   `await agent.wait_until_settled(...)` waits without sending anything, and
   `agent.settled` says whether nothing is left. `enough`, asked every few seconds while
@@ -900,6 +900,10 @@ on the first problem; `kt doctor` is the CLI wrapper.
 - `await validate.terrarium(path, *, llm_binding=None) -> TeamReport`: the same
   for the whole team of a recipe, wired as it would run. `TeamReport`: `name`,
   `config_path`, `creatures` (a `ValidationReport` each), `channels`, `warnings`.
+- `validate.package(path=".") -> Checked`: a package folder with all that it lists, its
+  creatures and its recipes; it need not be installed, and its code is imported. Raises a
+  `PackageError` with one line for each fault. `Checked`: `name`, `parts` (how many of each
+  kind), `faults`, `warnings` (each with `file`, `line`, `text`).
 - `await validate.ping(selector_or_provider=None, *, timeout=30.0) -> str`:
   makes one minimal LLM round-trip and returns the reply text.
 - `await validate.answers(selector, *, timeout=20.0) -> str`: sends one short request and

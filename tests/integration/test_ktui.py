@@ -228,13 +228,14 @@ async def _work_handed_in(shell: KtuiShell, app: App, folder: Path, url: str) ->
     await _type(app, "mend it")
     await _until(lambda: "mended, and I go on" in screen(), "it goes on")
     await _until(lambda: "it goes on without the answer" in screen(), "its notice")
-    (folder / "lamp.diff").write_text("changed since", encoding="utf-8")
+    (folder / "lamp.diff").unlink()
     await _settled()
     app.inject({"key": "f2"})
     await _until(lambda: "2 In my own words" in screen(), "the answers by key")
     app.inject({"key": "esc"}, {"key": "alt+3"})
     await _until(lambda: "bright light" in screen(), "the file as it was handed in")
     assert "echo lamp" in screen() and "Take the new lamp?" in screen()
+    assert "lamp.diff is gone" in screen()
     # What a manager says to it stands there, and it stays open for the user.
 
     async def remark() -> None:
@@ -759,7 +760,7 @@ async def _until(
 
 
 async def _settled() -> None:
-    """F2 opens a question only after it was there for a moment."""
+    """A question that F2 opens takes keys at once only after it was there for a moment."""
     await asyncio.sleep(interactions.SETTLE_SECONDS + 0.05)
 
 
@@ -1503,18 +1504,29 @@ class TestKtuiWorkflow:
                 )
                 return asyncio.create_task(router.emit_and_wait(event, timeout_s=60))
 
-            app.inject({"text": "fix"})
+            # F2 opens one that only just came up too; what is pressed with it is lost
             monkeypatch.setattr(interactions, "SETTLE_SECONDS", 600)
+            with monkeypatch.context() as unseen:
+                unseen.setattr(interactions, "UNSEEN_SECONDS", 600)
+                early = approval("ask-0", "Allow tool: glob?")
+                await _until(lambda: "F2 to answer" in screen(), "the first approval")
+                app.inject({"key": "f2"})
+                await _until(lambda: "› ✗  Deny" in screen(), "its dialog at once")
+                app.inject({"key": "down"}, {"key": "enter"}, {"text": "y"})
+                app.sync()
+                await asyncio.sleep(0.1)
+                assert "› ✗  Deny" in screen() and not early.done()
+                router.submit_reply(UIReply(event_id="ask-0", action_id="deny"))
+                await _until(lambda: "✗  Deny" not in screen(), "the input")
+            app.inject({"text": "fix"})
             answer = approval("ask-1", "Allow tool: bash?")
             app.inject({"text": " 2 files y1"})
             await _until(lambda: "F2 to answer" in screen(), "the announced approval")
             app.inject({"text": "22"})
             await _until(lambda: "fix 2 files y122" in screen(), "the draft")
             assert "rm -rf build" in screen() and "! 1 waiting" in screen()
-            app.inject({"key": "f2"})
-            await asyncio.sleep(0.1)
             assert not answer.done(), "nothing answers an approval by itself"
-            assert "Deny" not in screen(), "F2 as it came up is not taken for it"
+            assert "✗  Deny" not in screen(), "it is only announced"
             monkeypatch.setattr(interactions, "SETTLE_SECONDS", 0.1)
             await _settled()
             app.inject({"key": "f2"})
@@ -2710,6 +2722,7 @@ class TestKtuiWorkflow:
             ScriptEntry(_handed_in(tmp_path), match="mend it"),
             ScriptEntry("mended, and I go on"),
             ScriptEntry("then I leave it out", match="without the lamp"),
+            ScriptEntry("bob is greeted", match="Say hello to bob."),
             ScriptEntry("said while away", match="meanwhile"),
             ending,
             still := ScriptEntry("still at it " * 12, "take long", 0.3),
@@ -2740,6 +2753,13 @@ class TestKtuiWorkflow:
             "compact:\n  keep_recent_turn: 8\n"
             "tools:\n  - name: ask\n    type: builtin\n"
             "  - name: bash\n    type: builtin\n",
+            encoding="utf-8",
+        )
+        skill = creature / "prompts" / "skills" / "greet" / "SKILL.md"
+        skill.parent.mkdir(parents=True)
+        skill.write_text(
+            "---\nname: greet\ndescription: Greet somebody\n"
+            "disable-model-invocation: true\n---\nSay hello to $0.\n",
             encoding="utf-8",
         )
         provider = LocalHTTPServer(("127.0.0.1", 0), _ModelList)
@@ -2878,6 +2898,18 @@ class TestKtuiWorkflow:
         await _until(lambda: "F1 lists every key" in screen(), "ktui's own help")
         await _type(app, "/jobs")
         await _until(lambda: "No running jobs" in screen(), "one run in the server")
+        # a skill of the creature is in the list, and the server puts in its instructions
+        app.inject({"key": "ctrl+k"})
+        await _until(lambda: shell.palette.covers, "the palette")
+        app.inject({"text": "/greet"})
+        await _until(
+            lambda: [e.name for e in shell.palette.shown[:1]] == ["/greet"], "the skill"
+        )
+        app.inject({"key": "esc"})
+        await _until(lambda: not shell.palette.covers, "the chat below it")
+        await _type(app, "/greet bob")
+        await _until(lambda: "bob is greeted" in screen(), "the skill at work")
+        assert screen().count("/greet bob") == 1 and "Say hello" not in screen()
 
         # /export writes the whole conversation, read from the server: the chosen version
         saved = tmp_path / "attached.md"

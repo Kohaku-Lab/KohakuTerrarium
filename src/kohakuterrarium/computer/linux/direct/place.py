@@ -50,6 +50,8 @@ SIZE_MB = 110
 FIRST_DISPLAY = 70
 END_S = 5.0
 SAID_CHARS = 400
+# A desk may use every processor and gives way to the programs of the user.
+GIVING_WAY = ("nice", "-n", "10")
 
 
 class DirectPlace:
@@ -134,7 +136,7 @@ class DirectPlace:
         variables = _assigned(self._environment(home))
         try:
             return await LinuxScreen.connect(
-                ["env", "-i", *variables, "sh", str(SYSTEM / "hand.sh")]
+                [*GIVING_WAY, "env", "-i", *variables, "sh", str(SYSTEM / "hand.sh")]
             )
         except ScreenLostError as exc:
             if _is_running(home):
@@ -170,7 +172,7 @@ class DirectPlace:
         (run / "display").write_text(str(_free_display()), encoding="utf-8")
         with open(run / "log", "wb") as log:
             process = await asyncio.create_subprocess_exec(
-                *("sh", str(SYSTEM / "desktop.sh")),
+                *(*GIVING_WAY, "sh", str(SYSTEM / "desktop.sh")),
                 env=self._environment(home),
                 stdin=subprocess.DEVNULL,
                 stdout=subprocess.DEVNULL,

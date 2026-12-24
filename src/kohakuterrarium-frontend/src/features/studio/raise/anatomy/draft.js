@@ -72,6 +72,14 @@ export function withDraft(effective, saved, draft) {
     ),
     subagents: list("subagents"),
     plugins: list("plugins"),
+    plugin_options: {
+      ...all.plugin_options,
+      ...Object.fromEntries(
+        (config.plugins || [])
+          .filter((one) => one?.name)
+          .map((one) => [one.name, one.options || {}]),
+      ),
+    },
     mcp_servers: list("mcp_servers"),
     triggers:
       known && same(before.triggers, config.triggers)

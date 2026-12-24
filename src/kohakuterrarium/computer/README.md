@@ -220,7 +220,12 @@ python-xlib, because nothing else of KohakuTerrarium is in the desktop.
   (`builtins/tools/computer/pictures.py`). A new turn, a compaction and a
   `computer_look` without a region start with a whole picture; a sub-agent and an agent
   outside always get whole ones. Every picture is sent again with each later request, so
-  one has 200 KB at most.
+  one has 200 KB at most, and old ones leave the request, thirty at a time
+  (`core/conversation/old_pictures.py`); the last five looks and the newest whole
+  picture stay, and the saved session has them all.
+- A Linux desk may use every processor and gives way: a container has an eighth of the
+  usual share, the others run with `nice`. This counts among the programs of one Linux;
+  Windows does not see it inside its virtual machine.
 - A list ends at a failed step, wait or check, at an unexpected window, and when
   the user takes over. Lists written in the same answer after it are not done.
 - A click on a text is resolved to a point in `steps/reading.py`, so a screen gets

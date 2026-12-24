@@ -11,10 +11,12 @@ from fastapi import Depends, HTTPException
 
 from kohakuterrarium.api.auth import User, get_optional_user
 from kohakuterrarium.api.deps import get_service, resolve_request_session_dir
+from kohakuterrarium.api.json_response import json_response
 from kohakuterrarium.api.routes.persistence._executor import (
     run_in_persistence_executor,
 )
 from kohakuterrarium.api.routes.persistence.kept import kept_names
+from kohakuterrarium.api.routes.persistence.open_list import OpenList, open_list_of
 from kohakuterrarium.api.routes.persistence.resume.coordinator import (
     conversation_coordination_key,
     detachable,
@@ -596,17 +598,51 @@ async def open_session_rows(
     return rows
 
 
+def shared_open_list(
+    service: TerrariumService, folders: SessionFolders, user_id: int | None
+) -> OpenList:
+    """The list that all windows of the caller share."""
+    seen = tuple((str(folder), owner) for folder, owner in folders.listed())
+    return open_list_of(service, (seen, user_id))
+
+
+async def refreshed_open_list(
+    service: TerrariumService,
+    folders: SessionFolders,
+    user_id: int | None,
+    *,
+    within: float = 0.0,
+) -> OpenList:
+    """That list as it is now, or was ``within`` so many seconds."""
+    kept = shared_open_list(service, folders, user_id)
+    await kept.refresh(
+        lambda: open_session_rows(service, folders, user_id), within=within
+    )
+    return kept
+
+
 @router.get("/open")
 async def list_open_sessions(
     folders: SessionFolders = Depends(get_session_folders),
     service: TerrariumService = Depends(get_service),
     user: User | None = Depends(get_optional_user),
     running: bool = False,
-) -> list[dict[str, Any]]:
+    since: str | None = None,
+    told: bool = False,
+):
     """Return conversations that are live or not explicitly ended by the user.
 
     ``running=true`` gives only the live ones, also while the saved ones are still
-    being read after a start.
+    being read after a start. With ``since``, the ``mark`` of an earlier answer or
+    empty, the answer is ``{mark, whole, rows, gone}``: only the rows that differ, all
+    of them (``whole``) for a mark that is not known. ``told`` is for who heard of a
+    change by the change socket: what that saw is not read again.
     """
     user_id = user.id if user is not None else None
-    return await open_session_rows(service, folders, user_id, running=running)
+    if since is None or running:
+        rows = await open_session_rows(service, folders, user_id, running=running)
+        return await json_response(rows)
+    kept = shared_open_list(service, folders, user_id)
+    if not (told and since and kept.is_behind(since)):
+        await refreshed_open_list(service, folders, user_id)
+    return await json_response(kept.since(since))

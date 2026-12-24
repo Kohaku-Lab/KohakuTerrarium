@@ -31,6 +31,7 @@ import { useStudioWorkspaceStore } from "@/features/studio/store/workspace"
 import { moduleAPI } from "@/features/studio/api/api"
 import { useI18n } from "@/platform/i18n/i18n"
 
+import { habitText } from "@/features/studio/creature/habits"
 import PoolGroup from "./PoolGroup.vue"
 import PoolItem from "./PoolItem.vue"
 
@@ -128,7 +129,7 @@ const all = computed(() => [
   {
     key: "plugins",
     label: t("studio.module.kinds.plugins"),
-    items: filter(catalog.plugins),
+    items: filter(catalog.plugins.map((one) => ({ ...one, description: habitText(one, null, t) }))),
     wired: wiredPlugins.value,
     emptyHint: t("studio.creature.pool.noPlugins"),
     itemIcon: "i-carbon-plug",

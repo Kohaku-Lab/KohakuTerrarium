@@ -9,11 +9,13 @@ from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 
-from PIL import Image, UnidentifiedImageError
-
 from kohakuterrarium.builtins.tools.media.svg import draw_svg
 from kohakuterrarium.llm.media.artifacts import resolve_artifact_url
 from kohakuterrarium.session.pearls.book import pearl_book
+from kohakuterrarium.utils.deferred import deferred_module
+
+PIL = deferred_module("PIL")
+Image = deferred_module("PIL.Image")
 
 MAX_INPUT_BYTES = 20 * 1024 * 1024
 MAX_INPUT_SIDE = 2048
@@ -28,6 +30,20 @@ _PEARL = re.compile(r"[ip]_[0-9a-f]{12,16}(?:@v?\d+)?")
 
 class ImageInputError(ValueError):
     """An input image that cannot be sent; the message is for the model."""
+
+
+def size_of(parts: Iterable[Any]) -> str:
+    """The pixels of the first inline picture, as "1024x1536"; empty when unreadable."""
+    for part in parts:
+        head, _, encoded = getattr(part, "url", "").partition(";base64,")
+        if not head.startswith("data:image/"):
+            continue
+        try:
+            with Image.open(io.BytesIO(base64.b64decode(encoded))) as picture:
+                return "{}x{}".format(*picture.size)
+        except (OSError, ValueError, Image.DecompressionBombError):
+            return ""
+    return ""
 
 
 def png_url(data: bytes) -> str:
@@ -80,7 +96,7 @@ def data_url(data: bytes, name: str) -> str:
                 buffer = io.BytesIO()
                 resized.save(buffer, format="PNG")
                 data, fmt = buffer.getvalue(), "PNG"
-    except (UnidentifiedImageError, OSError, SyntaxError) as exc:
+    except (PIL.UnidentifiedImageError, OSError, SyntaxError) as exc:
         raise ImageInputError(f"not a readable image: {name}") from exc
     return f"data:{_MIME[fmt]};base64,{base64.b64encode(data).decode('ascii')}"
 

@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any, Protocol, runtime_checkable
 
 from kohakuterrarium.core.config.load import load_agent_config
+from kohakuterrarium.packages.walk import manifest_entry_rel_path
 from kohakuterrarium.studio.catalog.catalog_sources import (
     MANIFEST_KEYS,
     classify_io,
@@ -17,7 +18,6 @@ from kohakuterrarium.studio.catalog.catalog_sources import (
     package_entries,
     workspace_manifest_entries,
 )
-from kohakuterrarium.studio.catalog.packages.scan import manifest_entry_rel_path
 from kohakuterrarium.studio.editors.codegen.module_class import (
     class_description,
     class_of_module,
@@ -126,7 +126,10 @@ def _told_facts(cfg_path: Path, cfg: Any) -> dict:
             }
             for t in cfg.triggers
         ],
-        "plugins": [str(p.get("name") or "") for p in cfg.plugins if p.get("name")],
+        "plugins": [str(p["name"]) for p in cfg.plugins if p.get("name")],
+        "plugin_options": {
+            str(p["name"]): p.get("options") or {} for p in cfg.plugins if p.get("name")
+        },
         "mcp_servers": [str(m.get("name") or "") for m in cfg.mcp_servers],
         "remembers": bool(cfg.memory.get("enabled", True)),
         "compacts": bool((cfg.compact or {}).get("enabled", True)),

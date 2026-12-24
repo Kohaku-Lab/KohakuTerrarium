@@ -1,4 +1,7 @@
-"""Which class of a file is the module: the one rule for the form, the check and a copy."""
+"""Which class of a file is the module: the one rule for the form, the check and a copy.
+
+A function with ``@kohakuterrarium.tool`` above it stands for a class too.
+"""
 
 import ast
 
@@ -11,30 +14,54 @@ _BASES = {
 }
 
 
-def classes_of(source: str) -> list[ast.ClassDef]:
-    """The module-level classes; none for a file that Python cannot parse."""
+def _body(source: str) -> list[ast.stmt]:
     try:
-        body = ast.parse(source).body
+        return ast.parse(source).body
     except (SyntaxError, ValueError):
         return []
-    return [node for node in body if isinstance(node, ast.ClassDef)]
+
+
+def classes_of(source: str) -> list[ast.ClassDef]:
+    """The module-level classes; none for a file that Python cannot parse."""
+    return [node for node in _body(source) if isinstance(node, ast.ClassDef)]
+
+
+def _name(node: ast.expr) -> str:
+    return node.attr if isinstance(node, ast.Attribute) else getattr(node, "id", "")
+
+
+def tool_functions(source: str) -> list[str]:
+    """The module-level functions that ``@tool`` or ``@kohakuterrarium.tool`` makes tools."""
+    return [
+        node.name
+        for node in _body(source)
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+        and any(
+            _name(one.func if isinstance(one, ast.Call) else one) == "tool"
+            for one in node.decorator_list
+        )
+    ]
+
+
+def loadable_names(source: str) -> set[str]:
+    """What ``class`` of a config or manifest can name in this file."""
+    return {klass.name for klass in classes_of(source)} | set(tool_functions(source))
 
 
 def _bases(klass: ast.ClassDef) -> set[str]:
-    return {
-        base.attr if isinstance(base, ast.Attribute) else getattr(base, "id", "")
-        for base in klass.bases
-    }
+    return {_name(base) for base in klass.bases}
 
 
 def class_of_module(source: str, kind: str, *named: str | None) -> str | None:
     """The class that is the module of ``kind``.
 
     The first of ``named`` that the file has: what the manifest says. Without one, the
-    first class with the base of the kind, else the first that is no other kind of module.
+    first class with the base of the kind, else a function made a tool, else the first
+    class that is no other kind of module.
     """
     classes = classes_of(source)
-    names = {klass.name for klass in classes}
+    functions = tool_functions(source) if kind == "tools" else []
+    names = {klass.name for klass in classes} | set(functions)
     for name in named:
         if name in names:
             return name
@@ -42,11 +69,19 @@ def class_of_module(source: str, kind: str, *named: str | None) -> str | None:
     others = set(_BASES.values()) - {base} if base else set()
     own = [klass for klass in classes if base in _bases(klass)]
     open_ = [klass for klass in classes if not _bases(klass) & others]
-    return next((klass.name for klass in [*own, *open_, *classes]), None)
+    found = [one.name for one in own] + functions
+    found += [one.name for one in [*open_, *classes]]
+    return found[0] if found else None
 
 
 def class_description(source: str, name: str) -> str:
-    """The ``description`` that the class ``name`` states as plain text, else ""."""
+    """What the class or tool function ``name`` says of itself as plain text, else ""."""
+    for node in _body(source):
+        if (
+            isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+            and node.name == name
+        ):
+            return (ast.get_docstring(node) or "").split("\n\n")[0].replace("\n", " ")
     klass = next((one for one in classes_of(source) if one.name == name), None)
     for node in klass.body if klass else []:
         match node:
@@ -62,4 +97,10 @@ def class_description(source: str, name: str) -> str:
     return ""
 
 
-__all__ = ["class_description", "class_of_module", "classes_of"]
+__all__ = [
+    "class_description",
+    "class_of_module",
+    "classes_of",
+    "loadable_names",
+    "tool_functions",
+]

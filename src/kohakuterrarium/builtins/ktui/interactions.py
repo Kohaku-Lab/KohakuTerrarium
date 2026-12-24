@@ -2,8 +2,9 @@
 
 An interactive event (``confirm``, ``ask_text``, ``selection``, a replyable ``card``) is
 announced by a notice above the input, which keeps the keys and the draft. F2 (or its entry in
-the board, inline in the active row) opens the announced one as a dialog at the input; esc or
-"Later" closes that again with the agent still waiting. alt+j announces the next one.
+the board, inline in the active row) opens the announced one as a dialog at the input; one that
+only just came up takes no key for a moment. Esc or "Later" closes the dialog again with the
+agent still waiting. alt+j announces the next one.
 
 After an answer the oldest one that waits opens by itself, unless a message is begun in the
 input; for a moment it takes no key. So does one that arrives shortly after the answer, unless
@@ -48,9 +49,9 @@ if TYPE_CHECKING:
 
 logger = get_logger(__name__)
 
-# F2 this soon after the announced item changed by itself was meant for the one before
+# F2 this soon after the announced item changed by itself may be meant for the one before
 SETTLE_SECONDS = 0.5
-# a key this soon after a question opened by itself was meant for the one before
+# a key this soon after a question opened that nobody saw coming is not for it
 UNSEEN_SECONDS = 0.3
 # a question that arrives this soon after an answer follows it like one that waited
 FOLLOWS_SECONDS = 2.0
@@ -434,10 +435,9 @@ class Interactions:
             return
         if self.current is None:
             self.app.notify(say("nothing is waiting for you"), "info")
-        elif time.monotonic() - self._changed < SETTLE_SECONDS:
-            self.app.notify(say("that one just came up · F2 again opens it"), "info")
         else:
-            self.open(self.current)
+            fresh = time.monotonic() - self._changed < SETTLE_SECONDS
+            self.open(self.current, UNSEEN_SECONDS if fresh else 0.0)
 
     def open(self, pending: Pending | None, unseen: float = 0.0) -> None:
         """Opens ``pending``'s dialog in place of the open one; for ``unseen`` seconds it

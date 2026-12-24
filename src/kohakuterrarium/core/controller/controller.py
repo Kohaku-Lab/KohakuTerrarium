@@ -60,12 +60,13 @@ from kohakuterrarium.core.registry import Registry
 from kohakuterrarium.core.tools.gate import visible_catalog
 from kohakuterrarium.core.tools.native_calls import read_native_calls
 from kohakuterrarium.core.tools.output import materialize_image_part
-from kohakuterrarium.core.tools.text_arguments import body_arguments, decode_tool_call
+from kohakuterrarium.core.tools.settle import body_arguments, settled_call
 from kohakuterrarium.llm.base import LLMProvider
 from kohakuterrarium.llm.message import (
     ContentPart,
     FilePart,
     ImagePart,
+    Message,
     TextPart,
     content_part_from_dict,
 )
@@ -254,6 +255,8 @@ class Controller:
         self.before_llm_request: Callable[[], Awaitable[None]] | None = None
         # Called once the messages of a request are settled, after any compaction.
         self.before_send: Callable[[], None] | None = None
+        # Hears of each message with the ends of jobs that joins the conversation.
+        self.record_told: Callable[..., None] | None = None
         # The tool list of the next request; without it, that of the visible catalog.
         self.request_tools: Callable[[], list[ToolSchema]] | None = None
         # Awaited before each LLM request so a context over the window is compacted.
@@ -541,19 +544,14 @@ class Controller:
                 tool_name=call.name,
                 tool_args=call.arguments[:100],
             )
-            name, call_args = self.registry.current_call(
-                call.name, {**call.args, "_tool_call_id": call.id}
+            kind = SubAgentCallEvent if call.name in known_subagents else ToolCallEvent
+            event = kind(
+                name=call.name,
+                args={**call.args, "_tool_call_id": call.id},
+                raw=call.arguments,
+                fault=call.fault,
             )
-            is_subagent = call.name in known_subagents
-            kind = SubAgentCallEvent if is_subagent else ToolCallEvent
-            pending_native_events.append(
-                kind(
-                    name=call.name if is_subagent else name,
-                    args=call_args,
-                    raw=call.arguments,
-                    fault=call.fault,
-                )
-            )
+            pending_native_events.append(settled_call(event, self.registry))
         if calls:
             append_kwargs["tool_calls"] = [call.announced() for call in calls]
 
@@ -642,7 +640,9 @@ class Controller:
                             elif isinstance(event, ToolCallEvent):
                                 calls += 1
                                 reports.finish()
-                                yield decode_tool_call(event, self.registry)
+                                yield settled_call(event, self.registry)
+                            elif isinstance(event, SubAgentCallEvent):
+                                yield settled_call(event, self.registry)
                             else:
                                 yield event
                         await self._report_open_call(reports, progress, calls)
@@ -658,8 +658,8 @@ class Controller:
                     text, result_event = await self._execute_command_inline(event)
                     assistant_content += text
                     yield result_event
-                elif isinstance(event, ToolCallEvent):
-                    yield decode_tool_call(event, self.registry)
+                elif isinstance(event, ToolCallEvent | SubAgentCallEvent):
+                    yield settled_call(event, self.registry)
                 else:
                     yield event
 
@@ -970,12 +970,17 @@ class Controller:
         await begin_assistant(self)
 
         if self._is_native_mode:
-            async for event in self._run_native_completion(messages, tool_schemas):
-                yield event
+            native = self._run_native_completion(messages, tool_schemas)
+            async with aclosing(native) as events:
+                async for event in events:
+                    yield event
         else:
-            async for event in self._run_text_completion(messages):
-                yield event
-            self._log_token_usage()
+            try:
+                async with aclosing(self._run_text_completion(messages)) as events:
+                    async for event in events:
+                        yield event
+            finally:
+                self._log_token_usage()
             structured = self._collect_structured_assistant_parts()
             self._open_answer = self._last_assistant_content
             for part in structured:
@@ -1049,11 +1054,12 @@ class Controller:
         if skip_empty:
             return True
         if apart:
-            self.conversation.append(
+            told = self.conversation.append(
                 "user",
                 user_content,
                 metadata={"origin_known": False, **tool_feedback_metadata(results)},
             )
+            self._record_results(told, results, ahead=True)
             events, user_content = others, said
         msg = self.conversation.append(
             "user",
@@ -1065,7 +1071,24 @@ class Controller:
         if all(e.type == EventType.TOOL_COMPLETE for e in events):
             msg.metadata.update(tool_feedback_metadata(events))
         msg.metadata.update(origin)
+        if results and not apart:
+            self._record_results(msg, results)
         return True
+
+    def _record_results(
+        self, message: Message, results: list[TriggerEvent], *, ahead: bool = False
+    ) -> None:
+        if self.record_told is None:
+            return
+        # The results of one round of calls in the text come as one event.
+        named = [event.context for event in results if "jobs" in event.context]
+        jobs = [e.job_id for e in results if e.job_id and "jobs" not in e.context]
+        self.record_told(
+            message,
+            jobs=[*jobs, *(job for one in named for job in one["jobs"])],
+            running=[job for one in named for job in one.get("running", ())],
+            ahead=ahead,
+        )
 
     def register_command(
         self, command_name: str, cmd: Command, override: bool = False

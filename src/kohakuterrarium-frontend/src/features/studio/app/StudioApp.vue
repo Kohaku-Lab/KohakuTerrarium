@@ -11,8 +11,8 @@
         {{ t("studioApp.ws.opening") }}
       </template>
     </div>
-    <StudioOverview v-else-if="route.view === 'overview'" />
-    <StudioCreaturePage v-else-if="route.view === 'creature'" :key="`c:${route.name}`" :creature-name-prop="route.name" />
+    <StudioStart v-else-if="route.view === 'overview'" />
+    <RaisePage v-else-if="route.view === 'creature'" :key="`c:${route.name}`" :creature-name-prop="route.name" />
     <StudioModulePage v-else-if="route.view === 'module'" :key="`m:${route.kind}:${route.name}`" :module-kind-prop="route.kind" :module-name-prop="route.name" />
     <StudioCreate v-else-if="route.view === 'new'" :key="`n:${route.kind || ''}:${route.mode || ''}:${route.into || ''}`" :kind="route.kind || null" :starter="route.starter || null" :mode="route.mode || 'starter'" :into="route.into || ''" />
   </div>
@@ -22,10 +22,10 @@
 import { onMounted, provide, ref } from "vue"
 
 import StudioCreate from "@/features/studio/app/create/StudioCreate.vue"
-import StudioOverview from "@/features/studio/app/StudioOverview.vue"
+import StudioStart from "@/features/studio/start/StudioStart.vue"
 import { goStudio, useStudioRoute } from "@/features/studio/app/useStudioRoute"
 import { useStudioWorkspace } from "@/features/studio/app/useStudioWorkspace"
-import StudioCreaturePage from "@/features/studio/pages/StudioCreaturePage.vue"
+import RaisePage from "@/features/studio/raise/RaisePage.vue"
 import StudioModulePage from "@/features/studio/pages/StudioModulePage.vue"
 import { STUDIO_NAV_INJECT_KEY } from "@/features/studio/store/useStudioNav"
 import { useI18n } from "@/platform/i18n/i18n"

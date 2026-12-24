@@ -12,6 +12,7 @@ from pathlib import Path
 from kohakuterrarium.cli.nearby import refs_of, tell_meant
 from kohakuterrarium.cli.words import reason, say
 from kohakuterrarium.cli.words.layout import facts
+from kohakuterrarium.packages.installed.newer import Newer, newer_packages
 from kohakuterrarium.packages.installed.report import Report
 from kohakuterrarium.packages.locations import (
     is_local_project,
@@ -48,15 +49,22 @@ def _refused(text: object) -> None:
     print(say("Error: {error}", error=reason(text)))
 
 
+def _newer_line(newer: Newer) -> str:
+    return say(newer.sentence, version=newer.version, command=newer.command)
+
+
 def list_cli(agents_path: str = "agents") -> int:
     """List installed packages and available agents/terrariums."""
     packages = list_installed_packages()
+    newer = newer_packages(packages)
     if packages:
         print(say("Packages"))
         for pkg in packages:
             linked = pkg["editable"] and not is_local_project(pkg["name"])
             editable_tag = f" ({say('used where it is')})" if linked else ""
             print(f"  {shown_name(pkg['name'])} v{pkg['version']}{editable_tag}")
+            if ahead := newer.get(pkg["name"]):
+                print(f"    {_newer_line(ahead)}")
             print(f"    {pkg['path']}")
             if pkg["description"]:
                 print(f"    {pkg['description']}")

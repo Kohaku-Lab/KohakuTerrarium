@@ -2,7 +2,7 @@
   <LayerHost v-for="(layer, i) in ctx.layers.value" :key="layer.id" :z="BASE_Z + i" :covered="ctx.layers.value.slice(i + 1).some((over) => over.page)" :depth="layer.trail?.length || 1">
     <Teleport v-if="layer.page" to="body">
       <component :is="ownPage(layer)" v-if="ownPage(layer)" v-bind="layer.page === 'side' ? { payload: layer.payload } : {}" @back="ctx.closeSide()" />
-      <TouchPage v-else :title="titleOf(layer)" :scroll="false" :test-id="layer.page === 'side' ? 'phone-side' : `phone-tab-${layer.kind}`" @back="ctx.closeSide()">
+      <TouchPage v-else :title="titleOf(layer)" :scroll="false" :pill-except="layer.kind === 'question' ? (item) => item.key === layer.payload.id : null" :test-id="layer.page === 'side' ? 'phone-side' : `phone-tab-${layer.kind}`" @back="ctx.closeSide()">
         <component :is="pageOf(layer)" v-if="pageOf(layer)" v-bind="layer.page === 'side' ? { payload: layer.payload, mode: 'side' } : {}" class="flex-1 min-h-0" />
       </TouchPage>
     </Teleport>
@@ -31,6 +31,9 @@ import AppSheet from "@/design/sheet/AppSheet.vue"
 import MembersSheet from "@/features/room/members/MembersSheet.vue"
 import AddDialog from "@/features/session/add/AddDialog.vue"
 import { SIDES, TABS, WIDGETS } from "@/features/session/model/registry"
+import { isOpenQuestion } from "@/features/chat/widgets/widgetModel"
+import { creatureNameFor } from "@/features/session/model/creatureKeys"
+import { findQuestion } from "@/features/session/model/questions"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { useV2T } from "@/features/session/model/v2Strings"
 import { baseName } from "@/features/session/model/workspace/languageOf"
@@ -41,6 +44,7 @@ import LinksSheet from "@/features/session/touch/graph/LinksSheet.vue"
 import ModelSheet from "@/features/session/touch/pick/ModelSheet.vue"
 import { TOUCH_PAGES, TOUCH_TABS, TOUCH_WIDGETS } from "@/features/session/touch/registry"
 import TouchPage from "@/features/shell/touch/TouchPage.vue"
+import { useI18n } from "@/platform/i18n/i18n"
 import { dockPanelComponent, dockPanelTitle } from "@/ext/kinds/dockPanels"
 
 /**
@@ -55,6 +59,7 @@ const BASE_Z = 1900
 
 const ctx = useSessionV2()
 const t = useV2T()
+const { t: said } = useI18n()
 
 const shown = (layer) => layer.trail[layer.trail.length - 1]
 const ownPage = ({ page, kind }) => (page === "tab" ? TOUCH_TABS : TOUCH_PAGES)[kind]
@@ -66,9 +71,18 @@ function pageOf({ page, kind, payload }) {
   return kind === "widget" ? widgetOf(payload.id) : SIDES[kind]
 }
 
+/** Who asks, as in the lists of what waits; once it is answered, whose question it was. */
+function questionTitle(id) {
+  const found = findQuestion(ctx.chat, id)
+  if (!found) return t("side.question.title")
+  const who = creatureNameFor(found.tab, ctx.chat._rootSourceName)
+  return isOpenQuestion(found.message) ? `${who} ${said("touch.ask.asksYou")}` : `${who} · ${t("side.question.title")}`
+}
+
 function titleOf({ page, kind, payload }) {
   if (page === "tab") return t(`tab.${kind}`)
   if (kind === "widget") return widgetTitle(payload.id)
+  if (kind === "question") return questionTitle(payload.id)
   return (kind === "file" && baseName(payload.path)) || t(`side.${kind}.title`)
 }
 </script>

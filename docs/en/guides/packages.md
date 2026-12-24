@@ -63,6 +63,10 @@ plugins:
     module: my_pack.plugins.my_guard
     class: MyGuard
 
+subagents:
+  - name: mapper               # a SubAgentConfig in the module
+    module: my_pack.subagents.mapper
+
 io:
   - name: mail_input
     module: my_pack.io.mail
@@ -382,6 +386,22 @@ kt install ./my-pack -e
 
 Writes `~/.kohakuterrarium/packages/my-pack.link` pointing at the source directory. Edits in the source are visible immediately, with no re-install needed. Great for iterating during development.
 
+### When something newer is there
+
+Once a day at most, while KT runs, it asks whether your packages are behind: the marketplace for its
+own, the repository for one from a git address. Without an answer nothing is said, and nothing is
+installed by itself. A package that is behind shows it where you meet it:
+
+- **Library** → **Installed**: "0.4.8 is there" in its row, with **Update** beside it.
+- The list of models of a chat and **Settings** → **Models**, at a provider that comes from the
+  package. When it cannot show the provider's own list of models yet, the line says that the newer
+  one can.
+- `kt list` and `kt doctor`, with the command that brings it; **Settings** → **Packages** in ktui.
+
+`kt list` asks nobody and says what is known. For a linked folder (`-e`) KT names the version that is
+out and offers no update, for the folder is yours. One you installed at an exact version says it too;
+**Update** in its row then takes the newest one.
+
 ### Files you changed
 
 **An update keeps them.** A file that the new version did not change stays as you left it. When
@@ -535,6 +555,45 @@ kt edit @my-pack/creatures/researcher
 ```
 
 Opens `config.yaml` in `$EDITOR` (falls back to `$VISUAL`, then `nano`; Notepad on Windows). For editable installs this edits the source; for regular installs it edits the copy under `~/.kohakuterrarium/packages/`.
+
+## Checking a package
+
+`kt validate` checks a whole package before anybody installs it: that `kohaku.yaml` can be
+read, that each part it lists loads and is what it should be, and that every creature and recipe
+can be built. It asks no model and needs no key.
+
+```bash
+kt validate              # the package in this folder
+kt validate ./my-pack
+```
+
+```text
+kohaku.yaml:14: Class 'MyTol' not found in package my_pack.tools.my_tool; did you mean 'MyTool'?
+creatures/researcher/config.yaml:6: Unknown built-in tool: 'raed'
+my-pack: faults: 2
+```
+
+Each fault is one line, and the exit code is `1`. What works but may surprise, such as a
+skill without a `description`, is a line with `note:` and changes no exit code. The code of
+the package is imported, so check only what you would also install. In a CI:
+
+```yaml
+# .github/workflows/check.yml
+on: [push, pull_request]
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install kohakuterrarium
+      - run: kt validate
+```
+
+A library named in `python_dependencies` has to be installed there as well: `kt install .`
+before the check does that.
 
 ## Publishing
 

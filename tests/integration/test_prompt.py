@@ -329,12 +329,12 @@ class TestPromptIntegration:
             # embedded. The static-mode-only header must be absent, and
             # the SAFETY section heading from read.md must not be inlined.
             assert "## Function Documentation" not in system_prompt
-            assert "Returns text with `line->content` numbering" not in system_prompt
+            assert "Returns text with the number of each line" not in system_prompt
             assert "## Reference" not in system_prompt
 
             # 3a. Before the turn, the conversation has only the system
             # message — no read docs anywhere.
-            assert "Returns text with `line->content` numbering" not in (
+            assert "Returns text with the number of each line" not in (
                 _conversation_text(agent)
             )
 
@@ -345,7 +345,7 @@ class TestPromptIntegration:
             convo = _conversation_text(agent)
             # The full doc body (not just the one-line description) is now
             # in the conversation, delivered on demand.
-            assert "Returns text with `line->content` numbering" in convo
+            assert "Returns text with the number of each line" in convo
             # ``info`` delivers both tiers in one round-trip, including the
             # reference material no prompt mode inlines.
             assert "## Reference" in convo

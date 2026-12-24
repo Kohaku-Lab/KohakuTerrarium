@@ -207,7 +207,7 @@ export default {
   "settings.desc.providers": "模型從哪裡來：你的訂閱和 API 金鑰，以及用掉了多少。",
   "settings.desc.models": "生物使用的模型，以及其他可以選擇的模型。",
   "settings.desc.mcp":
-    "MCP 伺服器讓生物多一些工具，例如你的行事曆或資料庫。新加的從下一個工作階段開始能用。",
+    "MCP 伺服器讓生物多一些工具，例如你的行事曆或資料庫。新加的從下一則訊息開始能用。",
   "settings.desc.runtime": "生物什麼時候先問你、知不知道你在看什麼，以及能衍生多少生物。",
   "settings.desc.account": "誰能登入這個 KohakuTerrarium。",
   "settings.desc.sites": "其他電腦，上面的生物和這裡的一起工作。",
@@ -630,9 +630,6 @@ export default {
   "chat.queueEdit": "編輯排隊中的訊息",
   "chat.queueCancel": "取消排隊中的訊息",
 
-  "chat.cumulativeInputTokens": "累計輸入 Token",
-  "chat.cachedInputTokens": "快取輸入 Token",
-  "chat.cumulativeOutputTokens": "累計輸出 Token",
   "chat.contextTitle": "上下文：{current} / {limit}",
 
   "modelSwitcher.metadataUnconfirmed": "模型已切換，但無法確認更新後的設定：{message}",
@@ -1099,6 +1096,8 @@ export default {
   "shell.stats.storage": "儲存",
   "shell.stats.savedSessions": "已儲存的工作階段",
   "shell.stats.sessionData": "工作階段資料",
+  "shell.stats.oldFiles": "舊的工作階段檔",
+  "shell.stats.searchIndexes": "搜尋索引",
   "shell.stats.generatedMedia": "生成媒體",
   "shell.stats.totalOnDisk": "磁碟總量",
   "shell.stats.oldest": "最舊",

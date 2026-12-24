@@ -25,6 +25,7 @@ import { useStudioWorkspaceStore } from "@/features/studio/store/workspace"
 import { useI18n } from "@/platform/i18n/i18n"
 
 import ModuleSlotRow from "./ModuleSlotRow.vue"
+import { habitText } from "@/features/studio/creature/habits"
 import SectionCard from "./SectionCard.vue"
 
 const { t } = useI18n()
@@ -136,6 +137,7 @@ function ownOf(slot) {
 }
 
 function descriptionOf(slot) {
+  if (slot.kind === "plugin" && !ownOf(slot)) return habitText(catalog.pluginByName(slot.name), (entryFor(slot) || {}).options || props.effective?.plugin_options?.[slot.name], t)
   const known = { tool: catalog.toolByName, subagent: catalog.subagentByName, trigger: catalog.triggerByName, plugin: catalog.pluginByName }[slot.kind]
   return ownOf(slot)?.description || (props.effective?.own_tools || []).find((one) => one.name === slot.name)?.description || known?.(slot.name)?.description || ""
 }

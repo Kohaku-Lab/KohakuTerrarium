@@ -26,7 +26,12 @@ right in your files, it just does. The card says what is new, what is uncertain 
   message. A bare "no" starts no turn: it reads that with your next message.
 
 **For you to decide** in the left column lists what is open in every session; what somebody stands still
-for comes first. The row is there while something is open.
+for comes first, then the newest. The row is there while something is open.
+
+What was handed in long ago may be out of date. The list says so: **Already in main** when the branch it goes
+into holds all of the change by now, whoever merged it and however, and **is gone** when the branch or a file
+does not exist any more. **Not needed** ends such a card there and then: it is the "no" of the card, starts no
+turn and does not start a session that sleeps.
 
 Gems and outside agents that manage KT can answer plain questions for you. What is handed in for a yes is
 always yours to decide: what they say to it stands on the card under their name, and the card stays open.
@@ -35,7 +40,7 @@ always yours to decide: what they say to it stands on the card under their name,
 
 | To do | Web page, desktop app | ktui, terminal |
 |---|---|---|
-| See all that waits for you, in every session | **For you to decide** in the left column | |
+| See all that waits for you, in every session | **For you to decide** in the left column | How many wait stands beside each session in the list of `kt` and `/resume`; open one to answer |
 | Answer one | The card in the chat, beside it or in that list; that of an agent managing KT also on its page | The card in the chat; that of a [Gems](gems.md) or an agent managing KT beside any session opened with `kt attach` |
 | Say whether creatures ask before they change something | See [Asking before changes](asking-before-changes.md) | The same page |
 

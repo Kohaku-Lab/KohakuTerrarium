@@ -23,7 +23,11 @@ from kohakuterrarium.modules.trigger.universal import list_universal_trigger_cla
 from kohakuterrarium.packages.walk import get_package_modules, list_packages
 from kohakuterrarium.studio.editors.codegen.module_class import class_description
 
-_EXTENSION_MODULE_TYPES = ("tools", "plugins", "llm_presets", "drive_registrations")
+_EXTENSION_MODULE_TYPES = (
+    *("tools", "plugins", "subagents", "triggers", "io", "skills", "commands"),
+    *("user_commands", "chat_apps", "stickers", "llm_backends", "llm_presets"),
+    "drive_registrations",
+)
 
 # Keep Drive registration metadata static so lightweight catalog and CLI calls do
 # not import the Terrarium engine. Tests pin these records to the authoritative

@@ -175,7 +175,7 @@ except kt.errors.KTError as e:
 
 - `await agent.run(content, *, timeout=None, source="programmatic", raise_on_error=True, commands=False) -> TurnResult`：`commands=True` 會把 `/` 開頭的文字當成斜線指令。不需要輪次的指令得到空的結果。
 - `agent.run_stream(content, *, timeout=None, source="programmatic", commands=False) -> AsyncIterator[TurnEvent]`
-- `await agent.run_until_settled(content, *, timeout=None, idle_timeout=None, on_wait=None, wait_notice_every=None, enough=None, source="programmatic", raise_on_error=True) -> TurnResult`：
+- `await agent.run_until_settled(content, *, timeout=None, idle_timeout=None, on_wait=None, wait_notice_every=None, enough=None, source="programmatic", raise_on_error=True, commands=False) -> TurnResult`：
   這一輪，以及它的背景工作之後帶回來的每一輪。`await agent.wait_until_settled(...)` 只等待、不送出內容；
   `agent.settled` 表示是否沒有剩下的事。只剩背景工作時，每隔幾秒會呼叫一次 `enough`，回傳 `True` 就不再等。
 - `await agent.run_event(event, *, timeout=None, raise_on_error=False) -> TurnResult`：由一個 `TriggerEvent` 開始的輪次。
@@ -813,6 +813,9 @@ async with await agent("@kt-biome/creatures/swe", llm="default") as swe:
 - `await validate.terrarium(path, *, llm_binding=None) -> TeamReport`：
   對配方的整個團隊做同樣的檢查，接線與實際執行時相同。`TeamReport`：`name`、
   `config_path`、`creatures`（每個成員一份 `ValidationReport`）、`channels`、`warnings`。
+- `validate.package(path=".") -> Checked`：套件資料夾，連同它列出的每個部分、生物和配方；
+  不必先安裝，程式碼會被匯入。有錯誤時拋出 `PackageError`，每個錯誤一行。`Checked`：`name`、
+  `parts`（每種各有幾個）、`faults`、`warnings`（各有 `file`、`line`、`text`）。
 - `await validate.ping(selector_or_provider=None, *, timeout=30.0) -> str`：
   跑一次最小的 LLM 來回；回傳回覆文字。
 - `await validate.answers(selector, *, timeout=20.0) -> str`：送出一個短請求，回傳最先收到的文字；

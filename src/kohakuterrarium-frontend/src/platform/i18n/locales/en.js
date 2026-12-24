@@ -206,7 +206,7 @@ export default {
     "Where models come from: your subscriptions and API keys, and how much of them is used.",
   "settings.desc.models": "The model your creatures use, and every other one you can choose.",
   "settings.desc.mcp":
-    "MCP servers give creatures more tools, for example your calendar or a database. A new one works from the next session.",
+    "MCP servers give creatures more tools, for example your calendar or a database. A new one works from the next message.",
   "settings.desc.runtime":
     "When creatures ask you, what they know of your screen, and how large their teams may grow.",
   "settings.desc.account": "Who can sign in to this KohakuTerrarium.",
@@ -647,9 +647,6 @@ export default {
   "chat.toolBatchHeader": ({ count }) => `${count} tool call${count === 1 ? "" : "s"}`,
   "chat.toolBatchExpand": "Expand tool calls",
   "chat.toolBatchCollapse": "Collapse tool calls",
-  "chat.cumulativeInputTokens": "Cumulative input tokens",
-  "chat.cachedInputTokens": "Cached input tokens",
-  "chat.cumulativeOutputTokens": "Cumulative output tokens",
   "chat.contextTitle": "Context: {current} / {limit}",
 
   "modelSwitcher.metadataUnconfirmed":
@@ -1171,6 +1168,8 @@ export default {
   "shell.stats.storage": "Storage",
   "shell.stats.savedSessions": "Saved sessions",
   "shell.stats.sessionData": "Session data",
+  "shell.stats.oldFiles": "Old session files",
+  "shell.stats.searchIndexes": "Search indexes",
   "shell.stats.generatedMedia": "Generated media",
   "shell.stats.totalOnDisk": "Total on disk",
   "shell.stats.oldest": "Oldest",

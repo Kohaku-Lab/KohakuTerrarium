@@ -672,6 +672,20 @@ WORDS = {
         "구독에 포함됨({shown})",
         "Teil deines Abos ({shown})",
     ),
+    "price unknown for {n} picture or video": (
+        "{n} 個圖片或影片的價格不明",
+        "{n} 个图片或视频的价格未知",
+        "画像か動画 {n} 件の価格は不明",
+        "이미지나 동영상 {n}개의 가격을 알 수 없음",
+        "Preis für {n} Bild oder Video unbekannt",
+    ),
+    "price unknown for {n} pictures and videos": (
+        "{n} 個圖片和影片的價格不明",
+        "{n} 个图片和视频的价格未知",
+        "画像と動画 {n} 件の価格は不明",
+        "이미지와 동영상 {n}개의 가격을 알 수 없음",
+        "Preis für {n} Bilder und Videos unbekannt",
+    ),
     "price unknown for {count} tokens": (
         "{count} Token 的價格不明",
         "{count} Token 的价格未知",
@@ -1210,13 +1224,6 @@ WORDS = {
         "あなたを待っているものはありません",
         "기다리는 것이 없습니다",
         "nichts wartet auf dich",
-    ),
-    "that one just came up · F2 again opens it": (
-        "這一項剛剛出現 · 再按一次 F2 開啟",
-        "这一项刚刚出现 · 再按一次 F2 打开",
-        "これは今出たばかりです · もう一度 F2 で開く",
-        "방금 나타난 항목입니다 · F2를 다시 눌러 여세요",
-        "das kam gerade erst · F2 noch einmal öffnet es",
     ),
     "… {n} more line": (
         "… 還有 {n} 行",

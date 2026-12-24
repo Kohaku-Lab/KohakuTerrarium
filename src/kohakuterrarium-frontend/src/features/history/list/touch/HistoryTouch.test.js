@@ -7,6 +7,7 @@ const api = vi.hoisted(() => ({
   choices: vi.fn(async () => ({ oldest: "", creatures: [{ name: "lead" }, { name: "bob" }] })),
   listOpen: vi.fn(async () => []),
   delete: vi.fn(),
+  deleteSeveral: vi.fn(),
   setTitle: vi.fn(),
 }))
 const messages = vi.hoisted(() => ({
@@ -314,10 +315,10 @@ describe("order and filter", () => {
     for (const key of ["s0", "s2"])
       await row(key).get('[data-test="history-open"]').trigger("click")
     messages.confirm.mockResolvedValueOnce()
-    api.delete.mockResolvedValue({})
+    api.deleteSeveral.mockResolvedValue({ deleted: ["s0", "s2"], failed: [] })
     api.list.mockResolvedValue({ sessions: many(1, 1), total: 1 })
     await press("history-delete-chosen")
-    expect(api.delete.mock.calls.map(([name]) => name)).toEqual(["s0", "s2"])
+    expect(api.deleteSeveral.mock.calls.map(([names]) => names)).toEqual([["s0", "s2"]])
     expect(w.find('[data-test="history-choosing"]').exists()).toBe(false)
     expect(w.findAll('[data-test="history-open"]')).toHaveLength(1)
   })

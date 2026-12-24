@@ -4,6 +4,7 @@
  * descends from. A part that has neither says `empty`.
  */
 
+import { habitText } from "@/features/studio/creature/habits"
 import { listText } from "@/platform/i18n/listText"
 
 export const PARTS = Object.freeze([
@@ -56,9 +57,6 @@ export function everyText(seconds, t) {
   const n = s / size
   return n === 1 ? t(`raise.every.${unit}`) : t(`raise.every.${unit}s`, { n })
 }
-
-const firstSentence = (text) =>
-  /^.*?[.;](?=\s|$)/s.exec(text || "")?.[0].replace(/;$/, ".") || text || ""
 
 function names(list, t) {
   const known = list.filter(Boolean)
@@ -153,13 +151,12 @@ function remembers({ effective, t }) {
 }
 
 function habits({ effective, pluginOf, t }) {
-  return {
-    lines: (effective.plugins || []).map((name) => ({
-      label: name,
-      text: firstSentence(pluginOf(name)?.description),
-    })),
-    empty: t("raise.habits.none"),
-  }
+  const options = effective.plugin_options || {}
+  const lines = (effective.plugins || []).filter(Boolean).map((name) => {
+    const text = habitText(pluginOf(name), options[name], t)
+    return text ? { text } : { label: name, text: "" }
+  })
+  return { lines, empty: t("raise.habits.none") }
 }
 
 function team({ teams, path, t }) {

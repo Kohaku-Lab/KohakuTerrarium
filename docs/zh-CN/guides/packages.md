@@ -71,6 +71,10 @@ plugins:
     module: my_pack.plugins.my_guard
     class: MyGuard
 
+subagents:
+  - name: mapper               # a SubAgentConfig in the module
+    module: my_pack.subagents.mapper
+
 io:
   - name: mail_input
     module: my_pack.io.mail
@@ -323,6 +327,19 @@ kt install ./my-pack -e
 写一个指向源目录的 `~/.kohakuterrarium/packages/my-pack.link`。源里的
 修改立即可见，不需要重装。开发迭代时非常好用。
 
+### 有新版的时候
+
+KT 运行时，最多一天一次会查你的包是不是落后了：市场的包问市场，从 git 网址装的问它的仓库。
+问不到就什么都不说，也不会自己安装。落后的包会在你用到它的地方说出来：
+
+- **资源库** → **已安装**：那一行写着“已经有 0.4.8”，旁边就是**更新**。
+- 聊天的模型列表与 **设置** → **模型**，在这个包带来的供应商那里。如果现在的版本还不能列出供应商自己的模型列表，
+  那一行会说新版可以。
+- `kt list` 与 `kt doctor`，附上取得新版的命令；ktui 在 **设置** → **软件包**。
+
+`kt list` 不会去问任何人，只说已经知道的。链接的文件夹（`-e`）只说出已发布的版本，不提供更新，因为那是你自己的文件夹。
+指定版本安装的包也会说；这时按那一行的 **更新** 就会换成最新版。
+
 ### 你改过的文件
 
 **更新会保留它们。** 新版本没动到的文件，维持你改过的样子。两边都改了的，用新版本的，你的那份放到 `~/.kohakuterrarium/package-changes/<包>/<时间>/`，更新时会告诉你文件夹在哪里。盖过去重新安装也一样；卸载后，你改过的文件也留在那里。
@@ -477,6 +494,40 @@ kt edit @my-pack/creatures/researcher
 用 `$EDITOR` 打开 `config.yaml`（回退到 `$VISUAL`，再到 `nano`；Windows 上是记事本）。
 可编辑安装改的是源；普通安装改的是
 `~/.kohakuterrarium/packages/` 下的副本。
+
+## 检查包
+
+`kt validate` 在别人安装之前检查整个包：`kohaku.yaml` 能不能读、列出的每个部分能不能加载而且种类正确、每只生物和每份配方能不能组装。它不调用模型，也不需要密钥。
+
+```bash
+kt validate              # 当前文件夹里的包
+kt validate ./my-pack
+```
+
+```text
+kohaku.yaml:14: my_pack.tools.my_tool 里没有 MyTol；你是不是要写 MyTool？
+creatures/researcher/config.yaml:6: 没有“raed”这个内置工具
+my-pack：2 个错误
+```
+
+每个错误一行，退出码是 `1`。能用但可能出乎意料的事，例如技能没有 `description`，会以“提醒：”列出，不影响退出码。包的代码会被导入，所以只检查你也愿意安装的包。在 CI 里：
+
+```yaml
+# .github/workflows/check.yml
+on: [push, pull_request]
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install kohakuterrarium
+      - run: kt validate
+```
+
+`python_dependencies` 列出的库在那里也要装好：检查之前先执行 `kt install .`。
 
 ## 发布
 
