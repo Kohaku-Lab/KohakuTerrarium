@@ -4,29 +4,11 @@ param([string] $Action)
 $python = $env:KT_APP_PYTHON
 $app = if ($python) { Split-Path -Parent $python.TrimEnd('\') }
 
-if ($env:KT_REMOVE_REST) { . ([scriptblock]::Create([IO.File]::ReadAllText($env:KT_REMOVE_REST))) }
+. ([scriptblock]::Create([IO.File]::ReadAllText($env:KT_REMOVAL)))
 
-# Writes to KT_NOTE_FILE what a person has open that runs in the app's Python, a line each. Left out are the
-# server, workers and the app's window, which the uninstaller ends itself, and all that one of these or an open one started.
-function Write-Open {
-    $all = @{}
-    Get-CimInstance Win32_Process | ForEach-Object { $all[[int] $_.ProcessId] = $_ }
-    $ours = @($all.Values | Where-Object { $_.ExecutablePath -and $_.ExecutablePath.StartsWith($python, 'OrdinalIgnoreCase') })
-    $ended = @($all.Values | Where-Object { $_.ExecutablePath -eq (Join-Path $app 'kohakuterrarium.exe') })
-    $ended += @($ours | Where-Object { $_.CommandLine -match '__run-server|\\(server-)?at-login\\keeper\.py' })
-    $lines = foreach ($one in $ours) {
-        if ($one.ProcessId -in $ended.ProcessId) { continue }
-        $from, $seen = [int] $one.ParentProcessId, @([int] $one.ProcessId)
-        while ($all[$from] -and $from -notin $seen -and $from -notin $ours.ProcessId -and $from -notin $ended.ProcessId) {
-            $seen += $from
-            $from = [int] $all[$from].ParentProcessId
-        }
-        if ($from -in $ours.ProcessId -or $from -in $ended.ProcessId) { continue }
-        $words = if ($one.CommandLine -match '-m kohakuterrarium(?:\.launcher)?\s*(.*)$') { "kt $($Matches[1])".Trim() } else { $one.Name }
-        if ($words.Length -gt 60) { $words = $words.Substring(0, 57) + '...' }
-        "$words  (process $($one.ProcessId))"
-    }
-    @($lines | Select-Object -First 6) -join "`r`n" | Set-Content -NoNewline -Encoding Unicode -LiteralPath $env:KT_NOTE_FILE
+# Writes LINES to KT_NOTE_FILE, where the uninstaller reads them.
+function Write-Note([string[]] $Lines) {
+    $Lines -join "`r`n" | Set-Content -NoNewline -Encoding Unicode -LiteralPath $env:KT_NOTE_FILE
 }
 
 # Ends the workers and the server that a login started from the app's Python; their command lines go to KT_WORKERS_FILE.
@@ -130,12 +112,12 @@ function Remove-Releases {
 }
 
 switch ($Action) {
-    'open' { Write-Open }
+    'open' { Write-Note (Get-Open $python) }
     'before' { Stop-Workers }
     'leave' { Invoke-SelfUninstall }
     'before-install' { Stop-Workers; Remove-OtherPython }
     'removed' {
         Remove-Starts; Remove-Commands; Remove-KnownFolder; Remove-FileTypes
-        @(Remove-Programs; Remove-Releases) -join "`r`n" | Set-Content -NoNewline -Encoding Unicode -LiteralPath $env:KT_NOTE_FILE
+        Write-Note @(Remove-Programs; Remove-Releases)
     }
 }

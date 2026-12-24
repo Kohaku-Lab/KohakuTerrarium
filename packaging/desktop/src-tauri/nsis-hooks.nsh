@@ -6,8 +6,8 @@
 !macro KT_RUN ACTION
   InitPluginsDir
   File "/oname=$PLUGINSDIR\kt-installer.ps1" "${KT_HOOKS}\installer.ps1"
-  File "/oname=$PLUGINSDIR\kt-remove-rest.ps1" "${KT_HOOKS}\..\..\..\src\kohakuterrarium\launcher\remove_rest.ps1"
-  System::Call 'kernel32::SetEnvironmentVariable(t "KT_REMOVE_REST", t "$PLUGINSDIR\kt-remove-rest.ps1")'
+  File "/oname=$PLUGINSDIR\kt-removal.ps1" "${KT_HOOKS}\..\..\..\src\kohakuterrarium\launcher\removal.ps1"
+  System::Call 'kernel32::SetEnvironmentVariable(t "KT_REMOVAL", t "$PLUGINSDIR\kt-removal.ps1")'
   System::Call 'kernel32::SetEnvironmentVariable(t "KT_NOTE_FILE", t "$PLUGINSDIR\kt-note.txt")'
   System::Call 'kernel32::SetEnvironmentVariable(t "KT_INSTALLER", t "$PLUGINSDIR\kt-installer.ps1")'
   System::Call 'kernel32::SetEnvironmentVariable(t "KT_APP_PYTHON", t "$INSTDIR\python\")'
