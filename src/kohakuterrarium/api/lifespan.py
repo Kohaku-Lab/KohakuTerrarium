@@ -27,6 +27,7 @@ from kohakuterrarium.laboratory.node.settings import load_settings, runs_separat
 from kohakuterrarium.packages.libraries.restore import bring_back
 from kohakuterrarium.serving.loop_watchdog import LoopWatchdog
 from kohakuterrarium.serving.process_metrics import get_aggregator
+from kohakuterrarium.studio.persistence.moved import follow_home
 from kohakuterrarium.studio.persistence.session_index import (
     close_session_index,
     get_session_index_default,
@@ -80,6 +81,10 @@ async def _start(app: FastAPI, parts: _Parts) -> None:
     parts.stops_with("texts for others", speaks_from("server"))
     # The first event of the first turn counts too.
     get_aggregator()
+    try:
+        await asyncio.to_thread(follow_home)
+    except Exception:  # A record that cannot be followed is no reason not to start.
+        logger.exception("what KT kept was not followed to its new place")
     parts.stops_with("session index", _read_index(Path(_session_dir())))
     # creatures that start meanwhile wait for it
     libraries = asyncio.create_task(asyncio.to_thread(bring_back))
