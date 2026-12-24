@@ -68,6 +68,7 @@ import TurnNotices from "@/features/session/chat/TurnNotices.vue"
 import JumpToLatest from "@/features/session/chat/JumpToLatest.vue"
 import { addReference } from "@/features/canvas/pointing/fileReference"
 import { DROPPED_REFERENCE } from "@/features/chat/message/messageActions"
+import { openModel } from "@/features/session/chat/slash/commandPages"
 import { useOutage } from "@/features/session/chat/outage/useOutage"
 import { useNamedFiles } from "@/features/session/chat/mention/useNamedFiles"
 import { commandPages } from "@/features/session/chat/slash/commandPages"
@@ -212,7 +213,12 @@ const asked = computed(() => !room.channel.value && !away.value && (viewport.mes
 // On a phone an approval has its own line in the transcript.
 const answeredBelow = (message) => !!slots.above && !away.value && isOpenPrompt(message) && !!approvalOf(message)
 const askedBelow = computed(() => (viewport.messages.value || []).some(answeredBelow))
-const outage = useOutage(ctx.instance, tabKey, () => chat)
+const outage = useOutage(
+  ctx.instance,
+  tabKey,
+  () => chat,
+  (tab) => openModel(ctx, tab),
+)
 const showProcessing = computed(() => !!outage.line.value || !!room.workingLine.value || !!recovery.value || (!askedBelow.value && (runningJobs.value > 0 || streaming.value)))
 const processingLabel = computed(() => {
   if (room.channel.value) return room.workingLine.value
