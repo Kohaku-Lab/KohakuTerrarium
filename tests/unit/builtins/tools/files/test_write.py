@@ -46,7 +46,9 @@ class TestWriteToolAtomicReplace:
         )
         expected = reference.read_bytes()
         assert result.error is None
-        assert f", {len(expected)} bytes)" in result.output
+        assert f", {len(expected)} bytes" in result.output
+        # The fault: an existing file is emptied and nobody notices.
+        assert ("had 8 bytes" in result.output) == existing
         assert path.read_bytes() == expected
 
     async def test_success_replaces_content_and_removes_temp_file(self, tmp_path):

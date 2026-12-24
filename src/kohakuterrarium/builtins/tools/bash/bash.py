@@ -24,6 +24,7 @@ from kohakuterrarium.modules.tool.base import (
     refusal_metadata,
 )
 from kohakuterrarium.modules.tool.folder import command_place
+from kohakuterrarium.utils.command_output import CONSOLE, decode_output
 from kohakuterrarium.utils.file.atomic import remove_file
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.mobile_sandbox import (
@@ -125,12 +126,12 @@ def _is_bundled_busybox(resolved_exe: str | None) -> bool:
     return name == "busybox" or name == "libbusybox.so"
 
 
-def _create_output_file() -> tuple[Path, Any]:
+def _create_output_file(name: str = "bash") -> tuple[Path, Any]:
     output_dir = Path(tempfile.gettempdir()) / "kohakuterrarium-bash"
     output_dir.mkdir(parents=True, exist_ok=True)
     handle = tempfile.NamedTemporaryFile(
         mode="w+b",
-        prefix="bash_",
+        prefix=f"{name}_",
         suffix=".log",
         dir=output_dir,
         delete=False,
@@ -138,8 +139,14 @@ def _create_output_file() -> tuple[Path, Any]:
     return Path(handle.name), handle
 
 
-def _read_output_file(path: Path) -> str:
-    return path.read_text(encoding="utf-8", errors="replace")
+def _printed(data: bytes, windows: str = CONSOLE) -> str:
+    """What a command wrote, as text with plain line ends."""
+    text = decode_output(data, windows)
+    return text.replace("\r\n", "\n").replace("\r", "\n")
+
+
+def _read_output_file(path: Path, windows: str = CONSOLE) -> str:
+    return _printed(path.read_bytes(), windows)
 
 
 def _has_output(path: Path | None) -> bool:
@@ -230,6 +237,7 @@ class ShellTool(BaseTool):
     is_concurrency_safe = False
     supports_background = True
     moves_to_background = True
+    printed_limit = 32 * 1024
 
     def __init__(self, config: ToolConfig | None = None):
         super().__init__(config)
@@ -255,10 +263,9 @@ class ShellTool(BaseTool):
         return (
             "Use `read` not cat/head/tail, `glob` not find/ls, `grep` not "
             "grep/rg, `write` and `multi_edit` not sed/awk/heredocs. "
-            "Until it exits, a bash call holds back other bash and edits, in the "
-            "background too; after 60 s they are refused. Set "
-            "`allow_concurrent=true` for servers and independent commands like "
-            "`git log`."
+            "Start a server with `run_in_background=true` and go on beside it. Any "
+            "other bash call holds back the next bash and edits until it exits; set "
+            "`allow_concurrent=true` for independent commands."
         )
 
     def get_parameters_schema(self) -> dict:
@@ -287,7 +294,7 @@ class ShellTool(BaseTool):
                     "type": "boolean",
                     "description": (
                         "True skips the shared bash/write/edit lock for this call. "
-                        "Use only for independent work. Background calls lock by default."
+                        "Use only for independent work."
                     ),
                 },
             },
@@ -373,9 +380,7 @@ class ShellTool(BaseTool):
                     max_output_bytes=self.config.max_output or None,
                     **place,
                 )
-                output = (result.get("stdout", b"") + result.get("stderr", b"")).decode(
-                    "utf-8", errors="replace"
-                )
+                output = _printed(result.get("stdout", b"") + result.get("stderr", b""))
                 exit_code = int(result.get("returncode") or 0)
                 if result.get("timed_out"):
                     return ToolResult(

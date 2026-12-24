@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.builtins.tools.files.binary import is_not_text
+from kohakuterrarium.builtins.tools.files.closest import instead_of
 from kohakuterrarium.builtins.tools.files.missing import file_not_found
 from kohakuterrarium.builtins.tools.files.packaged import package_note
 from kohakuterrarium.builtins.tools.registry import register_builtin
@@ -306,9 +307,7 @@ class EditTool(BaseTool):
             count = original.count(old)
             if count == 0:
                 return ToolResult(
-                    error="old not found in file. "
-                    "Make sure it matches the file content exactly "
-                    "(including whitespace and indentation)."
+                    error=f"old not found in file. {instead_of(original, old, new)}"
                 )
 
             if count > 1 and not replace_all:

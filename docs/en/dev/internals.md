@@ -131,8 +131,10 @@ Three modes:
 
 - **Direct**: awaited in the same turn. Results batch into the next
   controller feedback event.
-- **Background**: `run_in_background=true` in the tool's result. The
-  task keeps running; completion emits a future `tool_complete` event.
+- **Background**: `run_in_background=true` in the call. The task keeps
+  running; completion emits a future `tool_complete` event. A command
+  (`moves_to_background`) first stays `Executor.start_seconds` in its turn, so
+  that the model reads how it started.
 - **Stateful**: sub-agents and similar long-running handles. Results
   are stored in `jobs` and retrieved with the `wait` framework command.
 

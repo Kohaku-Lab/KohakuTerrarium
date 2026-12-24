@@ -641,15 +641,18 @@ class SubAgentManager(SideConversationMixin, LiveChildrenMixin):
             await asyncio.gather(*pending, return_exceptions=True)
         return len(pending)
 
-    async def cancel(self, job_id: str) -> bool:
-        """Request cooperative cancellation and cancel the backing task."""
+    async def cancel(self, job_id: str, reason: str = "") -> bool:
+        """Request cooperative cancellation and cancel the backing task.
+
+        ``reason`` is what its result says when the user did not ask for it.
+        """
         task = self._tasks.get(job_id)
         if task is None or task.done():
             return False
 
         job = self._jobs.get(job_id)
         if job and hasattr(job, "subagent"):
-            job.subagent.cancel()
+            job.subagent.cancel(reason)
 
         request_cancellation(task)
         logger.debug("Cancelled sub-agent", job_id=job_id)

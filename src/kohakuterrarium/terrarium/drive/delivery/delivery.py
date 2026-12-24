@@ -11,6 +11,7 @@ exhausted attempts dead-letter the delivery and normally block its drive.
 """
 
 import asyncio
+import json
 from collections.abc import Awaitable, Callable
 from dataclasses import replace
 from datetime import datetime
@@ -66,6 +67,8 @@ RECOVERY_WARNING = (
 
 # Dispatcher shutdown releases claims that have not reached physical admission.
 _CLAIMED_STATE = "claimed"
+# How much of a spec the event of a drive carries.
+_SPEC_CHARS = 4000
 _QUEUED_STATES = frozenset({"pending", "retry_wait", _CLAIMED_STATE})
 
 
@@ -546,6 +549,8 @@ class DriveDispatcher(DeliveryFailureMixin):
             # cannot overwrite framework-owned identity fields.
             "drive": projected,
         }
+        if not prompt_override and record is not None:
+            prompt_override = _work_of(record)
         if reason == "recovery":
             prompt_override = (
                 RECOVERY_WARNING
@@ -599,6 +604,17 @@ def _held_by_another(
         and assignment.lease_expires_at > now
         and assignment.lease_owner != owner
     )
+
+
+def _work_of(record: DriveRecord) -> str:
+    """What a creature reads of a drive whose kind has no text of its own."""
+    lines = [f"Drive {record.drive_id} is yours to work on: {record.title}"]
+    if record.spec:
+        spec = json.dumps(record.spec, ensure_ascii=False, indent=1, default=str)
+        if len(spec) > _SPEC_CHARS:
+            spec = spec[:_SPEC_CHARS] + "\n... (drive_status shows all of it)"
+        lines.append(spec)
+    return "\n".join(lines)
 
 
 def _schedule_item(

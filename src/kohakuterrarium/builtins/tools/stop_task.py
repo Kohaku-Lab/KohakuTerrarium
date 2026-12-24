@@ -1,8 +1,10 @@
 """Cancel direct, tool, or sub-agent jobs by identifier."""
 
+import asyncio
 from typing import Any
 
 from kohakuterrarium.builtins.tools.registry import register_builtin
+from kohakuterrarium.core.jobs.job import CREATURE_STOPPED
 from kohakuterrarium.modules.tool.base import (
     BaseTool,
     ExecutionMode,
@@ -12,6 +14,9 @@ from kohakuterrarium.modules.tool.base import (
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
+
+# Seconds a call waits for the job to end, everything it started included.
+END_SECONDS = 5.0
 
 
 @register_builtin("stop_task")
@@ -59,37 +64,32 @@ class StopTaskTool(BaseTool):
             return ToolResult(error="Agent context required", exit_code=1)
 
         agent = context.agent
-
+        manager = getattr(agent, "subagent_manager", None)
+        task = agent.executor.get_task(job_id) or (manager and manager.get_task(job_id))
         # Direct jobs must finalize interruption state before other registries are tried.
-        if agent._interrupt_direct_job(job_id):
-            logger.info("Direct task cancellation requested", job_id=job_id)
-            return ToolResult(
-                output=f"Cancellation requested for task: {job_id}", exit_code=0
-            )
+        # The creature reads here that the job ended, so its end starts no turn.
+        agent.executor.stopped_because(job_id, CREATURE_STOPPED)
+        if not agent._interrupt_direct_job(job_id):
+            agent._end_quietly(job_id)
+            if not await agent.executor.cancel(job_id):
+                if manager is None or not await manager.cancel(
+                    job_id, CREATURE_STOPPED
+                ):
+                    return self._not_running(agent, job_id)
+        logger.info("Task cancellation requested", job_id=job_id)
+        if task is not None:
+            await asyncio.wait({task}, timeout=END_SECONDS)
+        if task is not None and not task.done():
+            return ToolResult(output=f"{job_id} is still ending.", exit_code=0)
+        return ToolResult(output=f"Stopped {job_id}.", exit_code=0)
 
-        cancelled = await agent.executor.cancel(job_id)
-        if cancelled:
-            logger.info("Tool task cancellation requested", job_id=job_id)
-            return ToolResult(
-                output=f"Cancellation requested for tool: {job_id}", exit_code=0
-            )
-
-        if hasattr(agent, "subagent_manager") and agent.subagent_manager:
-            cancelled = await agent.subagent_manager.cancel(job_id)
-            if cancelled:
-                logger.info("Sub-agent cancellation requested", job_id=job_id)
-                return ToolResult(
-                    output=f"Cancellation requested for sub-agent: {job_id}",
-                    exit_code=0,
-                )
-
-        status = agent.executor.get_status(job_id)
-        if not status and hasattr(agent, "subagent_manager") and agent.subagent_manager:
-            status = agent.subagent_manager.get_status(job_id)
-        if status:
-            return ToolResult(
-                output=f"Task {job_id} is already {status.state.value}",
-                exit_code=0,
-            )
-
-        return ToolResult(error=f"Task not found: {job_id}", exit_code=1)
+    def _not_running(self, agent: Any, job_id: str) -> ToolResult:
+        manager = getattr(agent, "subagent_manager", None)
+        status = agent.executor.get_status(job_id) or (
+            manager and manager.get_status(job_id)
+        )
+        if not status:
+            return ToolResult(error=f"Task not found: {job_id}", exit_code=1)
+        return ToolResult(
+            output=f"{job_id} is already {status.state.value}.", exit_code=0
+        )

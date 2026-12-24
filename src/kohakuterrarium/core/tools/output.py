@@ -141,11 +141,17 @@ def normalize_tool_result(
         image_subdir=image_subdir,
         saved_to=result_metadata.get("raw_output_path"),
         media_policy=media_policy,
+        keep_end=prints(tool),
     )
     metadata = merge_tool_metadata(result_metadata, normalized.metadata)
-    if tool.tool_name == "bash" and not normalized.metadata.get("truncated"):
+    if not normalized.metadata.get("truncated"):
         discard_raw_output_file(metadata)
     return normalized, metadata
+
+
+def prints(tool: Any) -> bool:
+    """Whether the results of ``tool`` are what a command printed."""
+    return bool(getattr(tool, "printed_limit", 0))
 
 
 def truncate_text_utf8(
@@ -154,23 +160,27 @@ def truncate_text_utf8(
     *,
     tool_name: str = "",
     saved_to: str | None = None,
+    keep_end: bool = False,
 ) -> tuple[str, dict[str, Any]]:
     """Truncate tool text at a valid UTF-8 boundary.
 
-    The byte limit applies to retained source text; the explanatory truncation note
-    may make the final rendered value slightly larger.
+    With ``keep_end`` the middle goes and not the end. The byte limit applies to
+    retained source text; the explanatory truncation note may make the final
+    rendered value slightly larger.
     """
     raw = text.encode("utf-8")
     original_bytes = len(raw)
     if max_bytes <= 0 or original_bytes <= max_bytes:
         return text, {"truncated": False, "original_text_bytes": original_bytes}
 
-    prefix = raw[:max_bytes].decode("utf-8", errors="ignore")
-    kept_bytes = len(prefix.encode("utf-8"))
+    end_bytes = max_bytes // 2 if keep_end else 0
+    prefix = raw[: max_bytes - end_bytes].decode("utf-8", errors="ignore")
+    end = raw[original_bytes - end_bytes :].decode("utf-8", errors="ignore")
+    kept_bytes = len(prefix.encode("utf-8")) + len(end.encode("utf-8"))
     omitted = max(0, original_bytes - kept_bytes)
     note = _truncation_note(max_bytes, omitted, tool_name=tool_name, saved_to=saved_to)
     return (
-        prefix + note,
+        f"{prefix}{note}\n{end}" if end else prefix + note,
         {
             "truncated": True,
             "original_text_bytes": original_bytes,
@@ -252,6 +262,7 @@ def normalize_tool_output(
     preview_chars: int = TOOL_OUTPUT_PREVIEW_CHARS,
     saved_to: str | None = None,
     media_policy: MediaPolicy | None = None,
+    keep_end: bool = False,
 ) -> NormalizedToolOutput:
     """Normalize and byte-limit a tool result before storage or injection.
 
@@ -270,7 +281,11 @@ def normalize_tool_output(
 
     if isinstance(normalized, str):
         truncated, trunc_meta = truncate_text_utf8(
-            normalized, max_output, tool_name=tool_name, saved_to=saved_to
+            normalized,
+            max_output,
+            tool_name=tool_name,
+            saved_to=saved_to,
+            keep_end=keep_end,
         )
         metadata.update(trunc_meta)
         stats = output_stats(truncated, preview_chars=preview_chars)

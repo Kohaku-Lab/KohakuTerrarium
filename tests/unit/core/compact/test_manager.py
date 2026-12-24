@@ -37,6 +37,7 @@ from kohakuterrarium.core.compact.text import (
     format_messages_for_summary,
     split_for_summary,
 )
+from kohakuterrarium.core.compact.words import without_words, words_in
 from kohakuterrarium.core.compact.writing import MAX_SUMMARY_SPLITS
 from kohakuterrarium.core.conversation.conversation import Conversation
 from kohakuterrarium.core.conversation.elide import estimate_messages_tokens
@@ -775,7 +776,8 @@ class TestRunCompact:
         await mgr._run_compact()
         text = conv.get_messages()[1].content
         assert "K10000" in text and "K11999" not in text
-        assert text_tokens(text.split("Nothing.")[1]) <= 500
+        assert text_tokens(without_words(text).split("Nothing.")[1]) <= 500
+        assert words_in(conv.get_messages()[1:2])[-1].startswith("u")
 
     async def test_summary_failure_preserves_context(self):
         conv = _build_conversation(n_user=10)
@@ -1229,9 +1231,9 @@ class TestSpliceSafety:
         conv._messages[2].extra_fields = {"reasoning": {"signature": "original"}}
         captured = []
 
-        def record_summary_input(messages):
+        def record_summary_input(messages, calls=None):
             captured.extend(messages)
-            return format_messages_for_summary(messages)
+            return format_messages_for_summary(messages, calls)
 
         monkeypatch.setattr(
             compact_text, "format_messages_for_summary", record_summary_input

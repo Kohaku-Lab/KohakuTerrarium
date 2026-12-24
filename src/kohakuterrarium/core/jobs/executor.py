@@ -24,6 +24,7 @@ from kohakuterrarium.core.jobs.job import (
     generate_job_id,
 )
 from kohakuterrarium.core.jobs.label import call_subject
+from kohakuterrarium.core.jobs.output import output_so_far
 from kohakuterrarium.core.jobs.serial_lock import LockedCall, SerialLock
 from kohakuterrarium.core.tools.gate import tool_turned_off_message
 from kohakuterrarium.core.tools.output import normalize_tool_result, with_note
@@ -73,6 +74,10 @@ class Executor(ExecutorContextMixin):
         self._serial_lock = SerialLock(self._show_lock_wait)
         # Seconds a call waits for that lock before it answers that it did not start.
         self.lock_wait_seconds = 60.0
+        # Seconds a call started for the background stays in its turn, so that the
+        # model reads what it printed first, or how it ended at once.
+        self.start_seconds = 3.0
+        self._stop_reasons: dict[str, str] = {}
         # Given a job id, returns what moves that job to the background, or
         # ``None`` when the job has to end within its turn.
         self.background_mover: Callable[[str], Callable[[], Any] | None] | None = None
@@ -115,11 +120,14 @@ class Executor(ExecutorContextMixin):
         args: dict[str, Any],
         job_id: str | None = None,
         is_direct: bool = False,
+        beside: bool = False,
     ) -> str:
         """Submit a tool for execution and return its job id.
 
         ``is_direct`` skips the completion callback and event queue, for tools
-        the processing loop awaits itself. Raises ValueError for an unknown tool.
+        the processing loop awaits itself. ``beside`` moves such a call to the
+        background once it has started, where other calls do not wait for it.
+        Raises ValueError for an unknown tool.
         """
         tool = self._tools.get(tool_name)
         if tool is None:
@@ -140,7 +148,9 @@ class Executor(ExecutorContextMixin):
         )
         self.job_store.register(status)
 
-        task = asyncio.create_task(self._run_tool(job_id, tool, args, is_direct))
+        task = asyncio.create_task(
+            self._run_tool(job_id, tool, args, is_direct, beside)
+        )
         self._tasks[job_id] = task
         task.add_done_callback(
             lambda completed, jid=job_id, direct=is_direct: self._finalize_task(
@@ -153,10 +163,12 @@ class Executor(ExecutorContextMixin):
         return job_id
 
     async def submit_from_event(
-        self, event: ToolCallEvent, is_direct: bool = False
+        self, event: ToolCallEvent, is_direct: bool = False, beside: bool = False
     ) -> str:
         """Submit a parsed tool-call event and return its job id."""
-        return await self.submit(event.name, event.args, is_direct=is_direct)
+        return await self.submit(
+            event.name, event.args, is_direct=is_direct, beside=beside
+        )
 
     def _set_output_file(self, job_id: str, path: Path) -> None:
         status = self.job_store.get_status(job_id)
@@ -219,13 +231,20 @@ class Executor(ExecutorContextMixin):
         )
 
     def background_note(self, job_id: str) -> str:
-        """Where the output of a job that goes on is, and which calls wait for it."""
+        """What a job that goes on has printed, and which calls wait for it."""
         note = ""
         status = self.job_store.get_status(job_id)
-        if status is not None and status.output_file is not None:
-            note += f" Its output so far: {status.output_file}."
         holder = self._serial_lock.holder
-        if holder is not None and holder.job_id == job_id:
+        if status is not None and status.waiting_for:
+            note += (
+                f" It has not started: it waits for {holder or status.waiting_for}, "
+                "which holds the lock that bash, write and edit calls share."
+            )
+        elif status is not None and status.output_file is not None:
+            so_far = output_so_far(status)
+            printed = f":\n{so_far}\n" if so_far else " is empty."
+            note += f" Its output so far ({status.output_file}){printed}"
+        if holder is not None and holder.job_id == job_id and not holder.beside:
             note += (
                 " Until it ends it holds the lock that bash, write and edit calls "
                 f'share: stop it with stop_task(job_id="{job_id}"), or pass '
@@ -282,12 +301,28 @@ class Executor(ExecutorContextMixin):
             return None
         return self.background_mover(job_id)
 
+    def _starter_of(
+        self, job_id: str, call: LockedCall | None
+    ) -> Callable[[], Any] | None:
+        """What lets the turn and the other calls go on beside a call that has started."""
+        move = self.background_mover(job_id) if self.background_mover else None
+        if move is None:
+            return None
+
+        def start() -> None:
+            if call is not None:
+                self._serial_lock.give_up(call)
+            move()
+
+        return start
+
     async def _run_tool(
         self,
         job_id: str,
         tool: Tool,
         args: dict[str, Any],
         is_direct: bool = False,
+        beside: bool = False,
     ) -> JobResult:
         """Run a tool and update status."""
         try:
@@ -328,12 +363,18 @@ class Executor(ExecutorContextMixin):
             allow_concurrent = (
                 str(args.get("allow_concurrent", "")).strip().lower() == "true"
             )
+            call = None
+            if needs_lock and not allow_concurrent:
+                about = call_subject(args)
+                call = LockedCall(job_id, tool.tool_name, about, beside=beside)
+            start = self._starter_of(job_id, call) if beside else None
             # Session images a tool reads are in the folder of the agent's own session.
             store = getattr(context.agent, "session_store", None)
             with (
                 store_media_scope(store),
                 under(self.limits),
                 noting_outside_paths() as notes,
+                self._moving_to_background(start, self.start_seconds),
             ):
                 move = self._mover_of(job_id, tool, args)
                 context.open_ended = move is not None
@@ -350,8 +391,7 @@ class Executor(ExecutorContextMixin):
                     )
                 if timeout_error is not None:
                     result = ToolResult(error=timeout_error)
-                elif needs_lock and not allow_concurrent:
-                    call = LockedCall(job_id, tool.tool_name, call_subject(args))
+                elif call is not None:
                     result = await self._run_locked(call, args, execute)
                 else:
                     result = await execute(args)
@@ -360,11 +400,10 @@ class Executor(ExecutorContextMixin):
             made_of = None
             if isinstance(result.metadata, dict):
                 made_of = result.metadata.pop(MADE_OF, None)
-            max_output = tool.config.max_output if isinstance(tool, BaseTool) else 0
             normalized, metadata = normalize_tool_result(
                 tool,
                 result,
-                max_output=max_output,
+                max_output=tool.output_limit if isinstance(tool, BaseTool) else 0,
                 job_id=job_id,
                 artifact_store=self._artifact_store,
             )
@@ -408,7 +447,7 @@ class Executor(ExecutorContextMixin):
             return job_result
 
         except asyncio.CancelledError as cancelled:
-            error_msg = USER_STOPPED
+            error_msg = self._stop_reasons.pop(job_id, USER_STOPPED)
             if isinstance(cancelled, NobodyAnsweredError):
                 error_msg = f"This call was stopped: {cancelled}"
             logger.info("Tool cancelled", job_id=job_id, reason=error_msg)
@@ -493,10 +532,12 @@ class Executor(ExecutorContextMixin):
         """Release completed tasks and record cancellation before coroutine entry."""
         if self._tasks.get(job_id) is task:
             self._tasks.pop(job_id, None)
+        if not task.cancelled():
+            self._stop_reasons.pop(job_id, None)
         if not task.cancelled() or self.job_store.get_result(job_id) is not None:
             return
 
-        error_msg = USER_STOPPED
+        error_msg = self._stop_reasons.pop(job_id, USER_STOPPED)
         self.job_store.update_status(
             job_id,
             state=JobState.CANCELLED,
@@ -562,6 +603,12 @@ class Executor(ExecutorContextMixin):
             if pending:
                 logger.warning("Wait all timed out")
         return self._retained_results()
+
+    def stopped_because(self, job_id: str, reason: str) -> None:
+        """Note what the result of a running job says once it is cancelled."""
+        task = self._tasks.get(job_id)
+        if task is not None and not task.done():
+            self._stop_reasons[job_id] = reason
 
     async def cancel(self, job_id: str) -> bool:
         """Request cancellation without waiting for execution or result delivery.

@@ -21,14 +21,17 @@ KohakuTerrarium 随附的所有内置工具、子代理、输入、输出、用�
 
 ### Shell 与脚本
 
- **`bash`**：执行 shell 命令。所有平台默认使用 `bash`（Windows 上使用 Git Bash）。可通过 `type="..."` 选择其他 shell：`bash`、`zsh`、`sh`、`fish`、`pwsh` 或 `powershell`。会捕获 stdout 与 stderr，并在达到上限时截断。直接执行。
+ **`bash`**：执行 shell 命令。所有平台默认使用 `bash`（Windows 上使用 Git Bash）。可通过 `type="..."` 选择其他 shell：`bash`、`zsh`、`sh`、`fish`、`pwsh` 或 `powershell`。会捕获 stdout 与 stderr；超过 32 KB 时给出开头、结尾，以及存有完整输出的文件（用 `max_output` 可改大小）。直接执行。
 
 - 参数：`command`（必填）、`type`（shell，默认 `bash`）、`timeout`（秒）、
   `allow_concurrent`（不等一次一个的锁）。
 - 没给 `timeout` 时，执行超过 60 秒的命令会转到后台继续跑，结果在之后的回合送达；给了
   `timeout` 则到时结束。子代理、`background_jobs: false`、外部 agent 与 `kt mcp-serve`
   没有后台可转，这种命令在 60 秒后结束。
-- `bash`、`write`、`edit`、`multi_edit`、`notebook_edit` 一次只执行一个，在后台的命令也算。
+- `run_in_background=true` 用来启动服务器或耗时的命令：约三秒后回合继续，并得到它目前的输出、
+  输出文件与任务 id。`python` 也一样。
+- `bash`、`write`、`edit`、`multi_edit`、`notebook_edit` 一次只执行一个。自己转到后台的命令仍然算；
+  用 `run_in_background=true` 启动的命令只算到它启动为止。
   等了 60 秒还轮不到的调用不会开始（等待不计入它的 `timeout`），并回答它在等哪个任务；生物可以继续等、用
   `stop_task` 停掉它，或加上 `allow_concurrent=true` 重来。等待期间，网页与终端界面会显示在等哪个任务。
 
@@ -212,7 +215,7 @@ Chromium，来自页面的文字放在标记为不可信的 `page_content` 元�
 
 - 参数：`name`、`arguments`、`query`、`offset`（默认 0）、`limit`（默认 10，最大 50）。
 
- **`stop_task`**：依 id 取消正在执行的后台作业。移除 trigger 用 `delete_trigger`。直接执行。
+ **`stop_task`**：依 id 取消正在执行的后台作业。作业结束后才回答，之后不会再有它的消息。移除 trigger 用 `delete_trigger`。直接执行。
 
 - 参数：`job_id`（必填，由启动它的调用返回）。
 

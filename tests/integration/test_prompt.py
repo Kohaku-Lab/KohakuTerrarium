@@ -295,7 +295,7 @@ class TestPromptIntegration:
             assert "## Calling functions" in system_prompt
             assert "[/function_name" in system_prompt
             assert "[/info]" in system_prompt
-            assert "returns no result and gives you no extra turn" in system_prompt
+            assert "Background work reports once" in system_prompt
             assert "server, watcher, or daemon" in system_prompt
             assert "controller round" not in system_prompt
             # The builtin ``fork`` sub-agent and ``bash`` are both visible.

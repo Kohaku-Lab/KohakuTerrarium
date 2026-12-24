@@ -56,11 +56,12 @@ def builtin_schema(kind: str) -> dict:
                 {
                     "name": "max_output",
                     "type_hint": "int",
-                    "default": 65536,
+                    "default": 262144,
                     "required": False,
                     "description": (
                         "Central UTF-8 byte cap for tool text output/text parts. "
-                        "0 = unlimited."
+                        "Left alone, bash and python return 32768 bytes: the "
+                        "beginning and the end. 0 = unlimited."
                     ),
                 },
                 {

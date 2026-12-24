@@ -97,7 +97,8 @@ class WriteTool(BaseTool):
             file_path.parent.mkdir(parents=True, exist_ok=True)
 
             exists = file_path.exists()
-            existing_mode = stat.S_IMODE(file_path.stat().st_mode) if exists else None
+            before = file_path.stat() if exists else None
+            existing_mode = stat.S_IMODE(before.st_mode) if before else None
 
             temp_path = file_path.parent / f".kt-write-{secrets.token_hex(12)}.tmp"
             async with aiofiles.open(temp_path, "x", encoding="utf-8") as f:
@@ -127,7 +128,8 @@ class WriteTool(BaseTool):
                     str(file_path), mtime_ns, False, time.time()
                 )
 
-            said = f"{action} {file_path} ({lines} lines, {bytes_written} bytes)"
+            had = f"; it had {before.st_size} bytes" if before else ""
+            said = f"{action} {file_path} ({lines} lines, {bytes_written} bytes{had})"
             if not exists:
                 said += other_files(path, file_path, context)
             return ToolResult(

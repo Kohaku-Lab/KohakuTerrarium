@@ -6,10 +6,13 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.core.jobs.job import JobStatus, JobStore
+from kohakuterrarium.utils.command_output import decode_output
 
 # one read brings at most this much, from the end
 LINES = 2000
 READ_BYTES = 1_000_000
+# characters of a running job's output that its creature reads when it goes on without it
+SO_FAR_CHARS = 1500
 
 
 def job_output(
@@ -32,7 +35,7 @@ def job_output(
     start, data = found or _from_result(store, job_id, after)
     return {
         "job_id": job_id,
-        "text": data.decode("utf-8", errors="replace"),
+        "text": decode_output(data),
         "start": start,
         "cursor": start + len(data),
         "live": live,
@@ -41,6 +44,23 @@ def job_output(
         "error": status.error,
         "duration": status.duration,
     }
+
+
+def output_so_far(status: JobStatus) -> str | None:
+    """The end of what a running job's command has written; None without a file."""
+    if status.output_file is None:
+        return None
+    try:
+        with status.output_file.open("rb") as file:
+            size = file.seek(0, os.SEEK_END)
+            start = max(0, size - 4 * SO_FAR_CHARS)
+            file.seek(start)
+            data = file.read(size - start)
+    except OSError:
+        return None
+    data = data[: len(data) - _unfinished(data)]
+    text = decode_output(data[data.find(b"\n") + 1 :] if start else data).strip()
+    return text if len(text) <= SO_FAR_CHARS else "…" + text[-SO_FAR_CHARS:]
 
 
 def _from_file(

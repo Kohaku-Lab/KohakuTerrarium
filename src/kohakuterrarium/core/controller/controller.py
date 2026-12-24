@@ -222,6 +222,9 @@ class Controller:
 
         # Token usage tracking
         self._last_usage: dict[str, int] = {}
+        # The jobs the conversation lists as running, and the message before that list.
+        self._jobs_told: set[str] = set()
+        self._jobs_told_after: Any = None
 
         # The parent agent attaches this after construction so generated binary
         # content shares the graph's session lifecycle.
@@ -451,7 +454,7 @@ class Controller:
         self, events: list[TriggerEvent]
     ) -> tuple[str | list[ContentPart], str]:
         """Build user content; combined_text is only for empty-input detection."""
-        job = self.job_store.format_context() if self.config.include_job_status else ""
+        job = self._job_list(events) if self.config.include_job_status else ""
         content = self._format_events_for_context(events)
         if isinstance(content, str):
             combined = "\n\n".join([job, content] if job else [content])
@@ -459,6 +462,24 @@ class Controller:
         parts: list[ContentPart] = ([TextPart(text=job)] if job else []) + list(content)
         combined = "\n\n".join(p.text for p in parts if isinstance(p, TextPart))
         return parts, combined
+
+    def _job_list(self, events: list[TriggerEvent]) -> str:
+        """The running jobs, where the conversation does not name each of them yet.
+
+        Whoever says something new gets the list as it is then.
+        """
+        running = {job.job_id for job in self.job_store.get_running_jobs()}
+        messages = self.conversation.get_messages()
+        kept = any(message is self._jobs_told_after for message in reversed(messages))
+        if (
+            running <= self._jobs_told
+            and kept
+            and all(event.type == EventType.TOOL_COMPLETE for event in events)
+        ):
+            return ""
+        self._jobs_told = running
+        self._jobs_told_after = messages[-1] if messages else None
+        return self.job_store.format_context()
 
     def _chat_with_recovery(
         self, messages: list[dict], **kwargs: Any

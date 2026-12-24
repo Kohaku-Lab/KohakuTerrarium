@@ -86,6 +86,14 @@ class TestTruncateUtf8:
         assert "use read to view it" in out
         assert "offset/limit" not in out
 
+    def test_a_printed_output_keeps_its_end(self):
+        # The fault: the error at the end of a long build log is cut off.
+        text = "first line\n" + "x" * 5000 + "\nlast: 3 failed 池"
+        out, meta = truncate_text_utf8(text, 400, saved_to="all.log", keep_end=True)
+        assert out.startswith("first line") and out.endswith("3 failed 池")
+        assert "all.log" in out and len(out) < 900
+        assert meta["omitted_text_bytes"] == len(text.encode()) - 400
+
     def test_multibyte_safe_decode(self):
         # 3-byte chars — split position cannot fall mid-character.
         text = "日本語" * 10

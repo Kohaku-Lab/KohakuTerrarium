@@ -61,7 +61,7 @@ tools:
 | --- | --- | --- |
 | 1 | 生物的基礎 prompt | 一律 |
 | 2 | `## Presenting your answer` | 有外掛透過 `presentation_contribution()` 回傳內容 |
-| 3 | `## Available Functions` | `tool_format != "native"` 或 `tool_doc_mode == "full"` |
+| 3 | `## Available Functions` | `tool_format != "native"` |
 | 4 | `## Function Documentation` | 有工具的層級為 `full` |
 | 5 | `## Tool guidance` | 有工具回傳 `prompt_contribution()` |
 | 6 | 外掛貢獻 | 已註冊的外掛回傳內容 |
@@ -94,7 +94,7 @@ tools:
 
 `llm/tools/build.py` 只陳述一次框架語意，而不是每個工具各說一次：
 
-- `run_in_background` 只出現在宣告了 `supports_background` 的工具上。直接呼叫後才發現很慢的情況，由執行中的轉背景（`core/jobs/backgroundify.py`）處理。
+- `run_in_background` 只出現在宣告了 `supports_background` 的工具上。直接呼叫後才發現很慢的情況，由執行中的轉背景（`core/jobs/backgroundify.py`）處理；為背景啟動的指令也走這條路，啟動後才轉，所以模型讀得到它最初的輸出。
 - 子代理的上下文隔離寫在 `## Execution model`，不在每個 `task` 參數裡重複。
 - 工具的 `description` 上限是 160 個字元；有容易混淆的相近工具時，帶有「Not for …」一句。它是永遠載入的一層，也是模型據以選擇的欄位。
 
@@ -109,8 +109,8 @@ tools:
 | 工具結果在下一次呼叫模型時送達；呼叫紀律的那一句 | 一律（只要該區段存在） |
 | 子代理預設在背景執行 | 有可見的子代理 |
 | 接受 `run_in_background` 的工具 | 有宣告 `supports_background` 的可見工具 |
-| 背景工作不會多給一個回合；不要輪詢或重複做 | 上面兩者之一 |
-| 伺服器、監看程式與常駐程式可能永遠不會結束 | 有可在背景執行的可見工具 |
+| 背景工作只回報一次；說明啟動了什麼，不要輪詢或重複做 | 上面兩者之一 |
+| 伺服器、監看程式與常駐程式可能永遠不會結束；要在背景啟動 | 有可在背景執行的可見工具 |
 | 子代理呼叫的上下文是隔離的 | 有可見的子代理 |
 
 `framework.execution_model` 的覆寫是原樣的文字。它取代以上所有部分，也不會再依各部分的條件拆開。

@@ -4,6 +4,7 @@ from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.builtins.plugins.permgate import refusal
 from kohakuterrarium.core.jobs.job import (
     AGENT_STOPPED,
+    CREATURE_STOPPED,
     FINAL_STATE_LABELS,
     USER_STOPPED,
 )
@@ -15,6 +16,7 @@ _REFUSED = {
 }
 _STOPPED = {
     AGENT_STOPPED: "Stopped together with its creature.",
+    CREATURE_STOPPED: "Stopped by the creature.",
     USER_STOPPED: "Stopped by you.",
 }
 

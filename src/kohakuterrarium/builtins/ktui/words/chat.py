@@ -935,6 +935,13 @@ WORDS = {
         "크리처와 함께 멈췄습니다.",
         "Zusammen mit seiner Kreatur gestoppt.",
     ),
+    "Stopped by the creature.": (
+        "由生物停止。",
+        "由生物停止。",
+        "クリーチャーが停止しました。",
+        "크리처가 멈췄습니다.",
+        "Von der Kreatur gestoppt.",
+    ),
     "Stopped by you.": (
         "由你停止。",
         "由你停止。",

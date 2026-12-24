@@ -315,7 +315,7 @@ def prompt_sections(
     if registry and include_tools and "{{ tools }}" not in base_prompt:
         # Native providers already receive name + description as schema; a
         # second copy in prose is pure duplication.
-        if not is_native or tool_doc_mode == DOC_MODE_FULL:
+        if not is_native:
             parts += _build_tools_list(registry, visibility)
 
         parts += _build_inline_tool_docs(registry, tool_doc_mode, visibility)

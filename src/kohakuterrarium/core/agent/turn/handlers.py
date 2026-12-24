@@ -19,6 +19,7 @@ from kohakuterrarium.core.agent.tools.dispatch import (
 from kohakuterrarium.core.tools.dispatch import (
     ToolDispatchBlocked,
     failed_tool_task,
+    starts_beside,
     tool_background_handle,
 )
 from kohakuterrarium.core.jobs.backgroundify import BackgroundifyHandle, backgroundify
@@ -469,12 +470,17 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
         run_bg = parse_event.args.pop("run_in_background", False)
         if vetoed is not None or not self.config.background_jobs:
             run_bg = False
+        tool = self.executor.get_tool(parse_event.name)
+        # Such a call stays in its turn until it has started, then moves itself.
+        beside = bool(run_bg) and starts_beside(tool)
+        if beside:
+            run_bg = False
 
         # Nothing below yields before the start is announced, so the session log
         # queues the call ahead of the tool's first step.
         await self._flush_output()
         job_id, task, is_direct = (
-            await self._start_tool_async(parse_event)
+            await self._start_tool_async(parse_event, beside=beside)
             if vetoed is None
             else failed_tool_task(parse_event.name, vetoed)
         )
@@ -491,7 +497,6 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
         # during the wait) was submitted is_direct=True, so the executor
         # stays silent and the handle is the only completion path.
         executor_delivers_completion = not is_direct
-        tool = self.executor.get_tool(parse_event.name)
         notify_controller_on_background_complete = True
         if tool is not None and hasattr(tool, "config"):
             notify_controller_on_background_complete = bool(

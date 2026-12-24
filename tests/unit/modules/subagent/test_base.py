@@ -670,7 +670,8 @@ class TestNativeMode:
             for message in sa.conversation.to_messages()
             if message.get("role") == "tool"
         )
-        assert tool_message["content"] == "[bash] Error: boom"
+        assert "boom" in tool_message["content"]
+        assert "failed" in tool_message["content"]
 
         raw_path.write_text("x" * 100, encoding="utf-8")
         sa = SubAgent(
@@ -681,13 +682,14 @@ class TestNativeMode:
         )
         result = await sa.run("run a large failing command")
         assert result.success is True
-        assert raw_path.exists() is False
+        assert raw_path.exists() is True
         tool_message = next(
             message
             for message in sa.conversation.to_messages()
             if message.get("role") == "tool"
         )
-        assert tool_message["content"] == "[bash] Error: boom"
+        assert "boom" in tool_message["content"]
+        assert str(raw_path) in tool_message["content"]
 
     async def test_legacy_string_tool_output_honors_configured_byte_cap(self):
         class _LegacyStringTool(BaseTool):

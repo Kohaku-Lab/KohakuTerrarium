@@ -1128,7 +1128,7 @@ class TestStudioIntegration:
                 match="start the sleeper",
             ),
             ScriptEntry("Rerunning the sleeper.", match="were killed"),
-            ScriptEntry("Continuing the task.", match="server restarted"),
+            ScriptEntry("Continuing the task.", match="runs you, restarted"),
             "OK",
         ]
         workspace_root = isolated_paths["tmp_path"] / "workspace"

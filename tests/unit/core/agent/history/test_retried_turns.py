@@ -388,7 +388,10 @@ async def test_a_summary_before_the_answer_stays(tmp_path, store, way):
         held = live(turns)[:-1]
         await retry(turns, **WAYS[way](turns))
         assert live(turns) == [*held, ("assistant", "again")]
-        assert held[0][1].endswith("THE SUMMARY")
+        assert "THE SUMMARY" in held[0][1]
+        # Each message of the user stands in one place.
+        assert [str(held).count(text) for text in ("'hi'", "- hi")] == [0, 1], held
+        assert str(held).count("question") == 1, held
         assert saved(store) == live(turns)
 
 

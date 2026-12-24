@@ -8,6 +8,11 @@ do not depend on it from elsewhere.
 from itertools import islice, takewhile
 from typing import Any
 
+from kohakuterrarium.core.compact.words import (
+    answer_of_user,
+    summaries_without_words,
+    tool_calls_of,
+)
 from kohakuterrarium.core.conversation.context_snapshot import capture_context
 from kohakuterrarium.core.conversation.conversation import Conversation
 from kohakuterrarium.core.conversation.slips import (
@@ -17,6 +22,7 @@ from kohakuterrarium.core.conversation.slips import (
     summary_slips,
 )
 from kohakuterrarium.core.conversation.text_size import text_tokens
+from kohakuterrarium.core.jobs.label import call_subject
 from kohakuterrarium.core.memory.compaction import without_notes
 from kohakuterrarium.llm.message import content_display_text
 
@@ -116,13 +122,14 @@ def _shortened(text: str) -> str:
     )
 
 
-def format_messages_for_summary(messages: list) -> str:
+def format_messages_for_summary(messages: list, calls: dict | None = None) -> str:
     """Format messages into text for the summarization prompt.
 
     Handles every ``msg.content`` shape :func:`extract_message_text`
     does; very long tool results are truncated. Slips meant for it are included.
+    ``calls`` are the tool calls that the results answer.
     """
-    parts = []
+    parts, calls = [], tool_calls_of(messages) if calls is None else calls
     for msg in messages:
         role = msg.role
         slips = summary_slips((getattr(msg, "metadata", None) or {}).get(SLIPS_KEY))
@@ -131,12 +138,16 @@ def format_messages_for_summary(messages: list) -> str:
         else:
             content = extract_message_text(msg)
 
-        if role == "tool":
+        if answer := answer_of_user(msg, calls):
+            role, content = "user", answer
+        elif role == "tool":
+            name, args = calls.get(getattr(msg, "tool_call_id", None), ("", {}))
+            role = " ".join(filter(None, ("tool", name, call_subject(args))))
             content = _shortened(content)
 
         if content:
             parts.append(f"[{role}]: {content}")
-        if slips and role != "user":
+        if slips and msg.role != "user":
             parts.append(f"[user]: {slips_message(slips)['content']}")
 
     return "\n\n".join(parts)
@@ -144,14 +155,13 @@ def format_messages_for_summary(messages: list) -> str:
 
 def summary_input(messages: list) -> str:
     """The text of detached ``messages`` a summary is written from (blocking)."""
-    parts = []
+    parts, calls = [], tool_calls_of(messages)
     for start in range(0, len(messages), _SLICE):
         piece = Conversation()
-        piece._messages = without_notes(messages[start : start + _SLICE])
-        snapshot = capture_context(piece, provider_safe=False)
-        parts.append(
-            format_messages_for_summary(snapshot.conversation().get_messages())
-        )
+        part = without_notes(messages[start : start + _SLICE])
+        piece._messages = summaries_without_words(part)
+        shown = capture_context(piece, provider_safe=False).conversation()
+        parts.append(format_messages_for_summary(shown.get_messages(), calls))
     return "\n\n".join(part for part in parts if part)
 
 

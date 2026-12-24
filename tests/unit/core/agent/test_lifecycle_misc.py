@@ -271,12 +271,12 @@ class TestAgentLifecycle:
         if slot == "stale_owner":
             expected.append(
                 "[job running in background as job job. "
-                "The result will arrive as a separate message.]"
+                "The result will arrive as a separate message when it ends.]"
             )
         elif first == "collector" and slot == "open":
             expected.append(
                 "[job running in background as job job. "
-                "The result will arrive as a separate message.]"
+                "The result will arrive as a separate message when it ends.]"
             )
         elif first == "stop" and slot == "open":
             expected.append("Agent stopped while this job was still running.")

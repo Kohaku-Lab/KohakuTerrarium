@@ -154,6 +154,8 @@ FINAL_STATE_LABELS = {
 AGENT_STOPPED = "Agent stopped while this job was still running."
 # The error of a job that the user stopped.
 USER_STOPPED = "User manually interrupted this job."
+# The error of a job that its creature stopped with ``stop_task``.
+CREATURE_STOPPED = "The creature stopped this job."
 
 
 def failed_final_state(

@@ -48,15 +48,13 @@ from kohakuterrarium.core.conversation.continuation import (
     require_switch_admissible,
     select_branch,
 )
-from kohakuterrarium.core.compact.branch import (
-    compact_source_path_from_event,
-    is_summary_message,
-)
+from kohakuterrarium.core.compact.branch import compact_source_path_from_event
 from kohakuterrarium.core.events import EventType, TriggerEvent
 from kohakuterrarium.core.conversation.locator import (
     INBOUND_KIND,
     feedback_jobs,
     is_answerable_message,
+    is_summary_message,
     is_user_turn_message,
     joined_answer,
     place_in_turn,

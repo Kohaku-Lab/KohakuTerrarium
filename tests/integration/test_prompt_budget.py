@@ -169,10 +169,7 @@ class TestPromptBudget:
 
             assert any(schema.name == "bash" for schema in schemas)
             assert "allow_concurrent=true" in prompt
-            assert (
-                "a bash call holds back other bash and edits, in the background too"
-                in prompt
-            )
+            assert "bash call holds back the next bash" in prompt
             if "## Tool guidance" in prompt:
                 section = prompt.split("## Tool guidance", 1)[1].split("\n## ", 1)[0]
                 assert len(section) <= MAX_TOOL_GUIDANCE_CHARS

@@ -38,6 +38,14 @@ class AgentRuntimeToolsMixin:
             return bool(meta["notify_controller_on_background_complete"])
         return bool(self._bg_controller_notify.get(job_id, True))
 
+    def _end_quietly(self, job_id: str) -> None:
+        """Keep the end of a background job that the creature stops out of its turns."""
+        if job_id in self._bg_controller_notify:
+            self._bg_controller_notify[job_id] = False
+        if meta := self._direct_job_meta.get(job_id):
+            meta["notify_controller_on_background_complete"] = False
+        self._turn_dispatched_bg.discard(job_id)
+
     def _notify_command_result(self, parse_event: CommandResultEvent) -> None:
         """Route command results to activity log (not user-facing output)."""
         activity = "command_error" if parse_event.error else "command_done"

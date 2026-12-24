@@ -11,12 +11,18 @@ SHOW_AFTER_SECONDS = 1.0
 
 @dataclass(eq=False)
 class LockedCall:
-    """A call that holds the lock or waits for it; ``about`` is its command or file."""
+    """A call that holds the lock or waits for it; ``about`` is its command or file.
+
+    ``beside`` marks one that only has to start in its turn: it gives the lock up once
+    it runs in the background.
+    """
 
     job_id: str
     tool_name: str
     about: str = ""
     since: float = 0.0
+    beside: bool = False
+    started: bool = False
 
     def __str__(self) -> str:
         about = f": {self.about}" if self.about else ""
@@ -52,6 +58,8 @@ class SerialLock:
         showing = asyncio.create_task(self._show(call))
         try:
             await asyncio.wait_for(take(), seconds)
+            if call.started:
+                self.release(call)
             return True
         except asyncio.TimeoutError:
             return False
@@ -69,6 +77,11 @@ class SerialLock:
         if self.holder is call:
             self.holder = None
             self._lock.release()
+
+    def give_up(self, call: LockedCall) -> None:
+        """Let the others go on beside ``call``, now or as soon as it had its turn."""
+        call.started = True
+        self.release(call)
 
     def _now_held_by(self, call: LockedCall) -> None:
         call.since = time.monotonic()

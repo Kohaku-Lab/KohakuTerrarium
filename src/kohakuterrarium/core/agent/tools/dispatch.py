@@ -44,16 +44,20 @@ class AgentToolsMixin(AgentRuntimeToolsMixin):
     """Provide tool execution, result handling, and background job management."""
 
     async def _start_tool_async(
-        self, tool_call: ToolCallEvent
+        self, tool_call: ToolCallEvent, beside: bool = False
     ) -> tuple[str, asyncio.Task, bool]:
         """Start a tool asynchronously and return its ID, task, and wait mode.
 
+        One ``beside`` the turn moves to the background once it has started.
         A call to a tool that the model may not use now is a job that has failed.
         """
         if (refusal := self._call_refusal(tool_call.name)) is not None:
             return failed_tool_task(tool_call.name, refusal)
         return await start_tool_task(
-            self.executor, tool_call, foreground=not self.config.background_jobs
+            self.executor,
+            tool_call,
+            foreground=not self.config.background_jobs,
+            beside=beside,
         )
 
     async def _wait_handles(
@@ -178,7 +182,7 @@ class AgentToolsMixin(AgentRuntimeToolsMixin):
             controller.conversation.append(
                 "tool",
                 f"[{tool_name} running in background as job {job_id}. "
-                "The result will arrive as a separate message."
+                "The result will arrive as a separate message when it ends."
                 f"{self.executor.background_note(job_id)}]",
                 tool_call_id=tool_call_id,
                 name=tool_name,

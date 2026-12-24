@@ -1153,7 +1153,7 @@ class TestMovingToBackground:
         ex.background_mover = lambda job_id: lambda: moved.append(job_id)
         return ex, moved
 
-    async def test_a_call_without_a_limit_moves_and_goes_on(self):
+    async def test_a_call_without_a_limit_moves_and_goes_on(self, tmp_path):
         tool = _LongTool(ToolConfig(background_after=0.03))
         ex, moved = self._executor(tool)
         job_id = await ex.submit("bash", {})
@@ -1161,8 +1161,11 @@ class TestMovingToBackground:
         assert moved == [job_id] and tool.active == 1
         assert f'stop_task(job_id="{job_id}")' in ex.background_note(job_id)
         assert ex.background_note("another") == ""
-        ex._set_output_file(job_id, Path("out.log"))
-        assert "Its output so far: out.log." in ex.background_note(job_id)
+        printed = tmp_path / "out.log"
+        printed.write_bytes(b"x" * 9000 + b"\nready on 8765\n")
+        ex._set_output_file(job_id, printed)
+        note = ex.background_note(job_id)
+        assert str(printed) in note and "ready on 8765" in note and len(note) < 2500
         assert (await ex.wait_for(job_id, timeout=5.0)).output == "ok"
         assert "lock" not in ex.background_note(job_id)
         assert tool.open_ended == [True] and moved == [job_id]

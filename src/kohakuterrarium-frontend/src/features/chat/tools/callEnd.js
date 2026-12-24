@@ -8,6 +8,7 @@ const REFUSED = [
 ]
 const STOPPED = {
   "Agent stopped while this job was still running.": "chat.call.stoppedWithCreature",
+  "The creature stopped this job.": "chat.call.stoppedByCreature",
   "User manually interrupted this job.": "chat.call.stoppedByYou",
 }
 

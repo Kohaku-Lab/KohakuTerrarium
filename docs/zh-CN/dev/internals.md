@@ -63,7 +63,7 @@ Executor (`core/jobs/executor.py`) 把 `{job_id: asyncio.Task}` 存起来，并�
 三种模式：
 
 - **Direct**：在同一回合 await 完成。结果会批次塞进下一个控制器反馈事件。
-- **Background**：工具结果中设 `run_in_background=true`。Task 继续跑，完成时发出未来的 `tool_complete` 事件。
+- **Background**：调用时设 `run_in_background=true`。Task 继续跑，完成时发出未来的 `tool_complete` 事件。命令（`moves_to_background`）会先在回合里停留 `Executor.start_seconds`，让模型读到它怎么启动的。
 - **Stateful**：子代理这类长期存在的 handle。结果会存在 `jobs` 里，用 `wait` 框架命令取回。
 
 不变条件 (在 `core/agent/turn/handlers.py` 与 `core/jobs/executor.py` 里强制)：

@@ -32,6 +32,7 @@ from kohakuterrarium.core.compact.text import (
     what_follows,
 )
 from kohakuterrarium.core.compact.window import mandatory_tokens, request_tokens
+from kohakuterrarium.core.compact.words import with_words, words_in
 from kohakuterrarium.core.compact.writing import SummaryWriting
 from kohakuterrarium.core.compact.arguments import after_compact
 from kohakuterrarium.core.config.check.limits import compact_mistakes
@@ -522,6 +523,17 @@ class CompactManager:
             summary = await asyncio.to_thread(
                 carry_over, earlier_summary(captured), summary, self._carried_tokens()
             )
+            keeps_user = (
+                boundary > preferred_boundary
+                or (latest_user_index(messages) or boundary) < boundary
+            )
+            summarized = list(captured)
+            if keeps_user and (kept := latest_user_index(messages[:boundary])):
+                del summarized[kept - 1 : kept]
+            words = await asyncio.to_thread(words_in, summarized)
+            summary = await asyncio.to_thread(
+                with_words, summary, words, self._carried_tokens()
+            )
 
             # The summarizer ran for a while — /clear, attach, or an
             # edit flow may have REPLACED the controller's conversation
@@ -559,8 +571,7 @@ class CompactManager:
                 noted.text,
                 expected_last=compact_messages[-1],
                 expected_content=captured,
-                retain_latest_user=boundary > preferred_boundary
-                or (latest_user_index(messages) or boundary) < boundary,
+                retain_latest_user=keeps_user,
                 source_path=source_path,
                 result_event_ids=set(metadata["compact_result_event_ids"]),
                 notes_chars=noted.added,
@@ -716,7 +727,7 @@ class CompactManager:
             target_tokens=self.config.aims_at,
             prompt_tokens=self._prompt_tokens(),
             summary_tokens=self._summary_max_tokens()
-            + self._carried_tokens()
+            + 2 * self._carried_tokens()
             + notes_reserve(self._agent, self.config.max_tokens),
         )
 
@@ -730,7 +741,10 @@ class CompactManager:
         return max(512, min(16_384, max_context // 16))
 
     def _carried_tokens(self) -> int:
-        """The most that facts of the summary before may add behind a new one."""
+        """The most that facts of the summary before may add behind a new one.
+
+        The user's own messages behind it may take as much again.
+        """
         return self._summary_max_tokens() // 4
 
     async def _summarize(self, text: str) -> str:

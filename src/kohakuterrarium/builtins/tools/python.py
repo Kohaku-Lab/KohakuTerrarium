@@ -10,11 +10,17 @@ import io
 import os
 import sys
 import traceback
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.builtins.tools.bash.bash import (
+    _create_output_file,
     _format_timeout,
+    _has_output,
+    _printed,
+    _read_output_file,
+    _remove_output_file,
     _subprocess_runner,
     _wait_timeout,
 )
@@ -25,6 +31,7 @@ from kohakuterrarium.builtins.tools.subprocess.shell_utils import (
 )
 from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
 from kohakuterrarium.modules.tool.folder import command_place
+from kohakuterrarium.utils.command_output import SYSTEM
 from kohakuterrarium.utils.interpreter import python_command
 from kohakuterrarium.utils.timeouts import resolve_timeout_arg
 from kohakuterrarium.utils.logging import get_logger
@@ -40,6 +47,7 @@ class PythonTool(BaseTool):
     runs_code = True
     supports_background = True
     moves_to_background = True
+    printed_limit = 32 * 1024
 
     needs_context = True
 
@@ -107,62 +115,74 @@ class PythonTool(BaseTool):
                     max_output_bytes=self.config.max_output or None,
                     **place,
                 )
-                output = (result.get("stdout", b"") + result.get("stderr", b"")).decode(
-                    "utf-8", errors="replace"
+                output = _printed(
+                    result.get("stdout", b"") + result.get("stderr", b""), SYSTEM
                 )
                 exit_code = int(result.get("returncode") or 0)
                 if result.get("timed_out"):
-                    return ToolResult(
-                        error=(
-                            "Python execution timed out after "
-                            f"{_format_timeout(timeout)}"
-                        ),
-                        exit_code=-1,
-                        metadata={"timeout": timeout},
-                    )
+                    exit_code = None
+                metadata: dict[str, Any] = {"timeout": timeout}
             else:
-                process = await start_process_tree(
-                    *python_cmd,
-                    stdout=asyncio.subprocess.PIPE,
-                    stderr=asyncio.subprocess.STDOUT,
-                    cwd=cwd,
-                    env=env,
+                report = getattr(context, "report_output_file", None)
+                output, exit_code, path = await self._run_to_file(
+                    python_cmd, cwd, env, timeout, report
                 )
+                metadata = {"timeout": timeout, "raw_output_path": str(path)}
 
-                try:
-                    stdout, _ = await asyncio.wait_for(
-                        process.communicate(),
-                        timeout=_wait_timeout(timeout),
-                    )
-                except asyncio.TimeoutError:
-                    await terminate_process_tree(process)
-                    return ToolResult(
-                        error=(
-                            "Python execution timed out after "
-                            f"{_format_timeout(timeout)}"
-                        ),
-                        exit_code=-1,
-                        metadata={"timeout": timeout},
-                    )
-                except asyncio.CancelledError:
-                    await terminate_process_tree(process)
-                    raise
-
-                output = stdout.decode("utf-8", errors="replace") if stdout else ""
-                exit_code = process.returncode or 0
-
+            if exit_code is None:
+                error = f"Python execution timed out after {_format_timeout(timeout)}"
+                return ToolResult(
+                    output=output, error=error, exit_code=-1, metadata=metadata
+                )
             return ToolResult(
                 output=output,
                 exit_code=exit_code,
                 error=(
                     None if exit_code == 0 else f"Python exited with code {exit_code}"
                 ),
-                metadata={"timeout": timeout},
+                metadata=metadata,
             )
 
         except Exception as e:
             logger.error("Python execution failed", error=str(e))
             return ToolResult(error=str(e))
+
+    async def _run_to_file(
+        self,
+        command: list[str],
+        cwd: str,
+        env: dict[str, str] | None,
+        timeout: float,
+        report: Callable[[Path], None] | None,
+    ) -> tuple[str, int | None, Path]:
+        """Run ``command`` into a file: its output, exit code (None: timed out), file."""
+        path, handle = _create_output_file("python")
+        if report is not None:
+            report(path)
+        try:
+            with handle:
+                process = await start_process_tree(
+                    *command,
+                    stdout=handle,
+                    stderr=asyncio.subprocess.STDOUT,
+                    cwd=cwd,
+                    env=env,
+                )
+            exit_code = None
+            try:
+                await asyncio.wait_for(process.wait(), _wait_timeout(timeout))
+                exit_code = process.returncode or 0
+            except asyncio.TimeoutError:
+                await terminate_process_tree(process)
+            except asyncio.CancelledError:
+                await terminate_process_tree(process)
+                raise
+            return _read_output_file(path, SYSTEM), exit_code, path
+        except BaseException:
+            # what a stopped run had printed stays readable through its job
+            if report is None or not _has_output(path):
+                _remove_output_file(path)
+            raise
 
     async def _execute_in_process(
         self, code: str, cwd: str, timeout: float

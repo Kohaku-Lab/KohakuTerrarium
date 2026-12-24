@@ -8,6 +8,7 @@ from kohakuterrarium.builtins.tools.files.edit import (
     check_edit_guards,
     write_edited,
 )
+from kohakuterrarium.builtins.tools.files.closest import instead_of
 from kohakuterrarium.builtins.tools.files.missing import file_not_found
 from kohakuterrarium.builtins.tools.files.packaged import package_note
 from kohakuterrarium.builtins.tools.registry import register_builtin
@@ -78,7 +79,7 @@ def _apply_single_edit(
 
     count = content.count(old)
     if count == 0:
-        raise MultiEditFailure(index, "old not found in file after prior edits")
+        raise MultiEditFailure(index, f"old not found. {instead_of(content, old, new)}")
     if count > 1 and not replace_all:
         raise MultiEditFailure(
             index,
@@ -207,6 +208,8 @@ class MultiEditTool(BaseTool):
                     failed += 1
                     statuses.append(f"edit[{e.index}]: error: {e.reason}")
                     if mode == "strict":
+                        fitted = f"fits, not applied because of edit[{e.index}]"
+                        statuses[:-1] = [f"edit[{j}]: {fitted}" for j in range(i)]
                         for j in range(i + 1, len(edits)):
                             statuses.append(f"edit[{j}]: skipped")
                             skipped += 1
@@ -216,7 +219,7 @@ class MultiEditTool(BaseTool):
                             statuses,
                             original,
                             original,
-                            applied,
+                            0,
                             failed,
                             skipped,
                             file_changed=False,

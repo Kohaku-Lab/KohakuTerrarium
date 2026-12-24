@@ -141,7 +141,7 @@ class TestExecutionModelParts:
             assert part in with_bg and part not in without
 
     def test_background_work_paragraph_follows_either_subject(self):
-        para = "Starting background work returns no result"
+        para = "Background work reports once"
         assert para in execution_model("xml", subagents=True, background_tools=False)
         assert para in execution_model("xml", subagents=False, background_tools=True)
         assert para not in execution_model(
@@ -160,7 +160,7 @@ class TestExecutionModelParts:
             "native", subagents=True, background_tools=False, background_subagents=False
         )
         assert "context-isolated" in out
-        for part in ("Sub-agents run in the background", "Starting background work"):
+        for part in ("Sub-agents run in the background", "Background work reports"):
             assert part not in out
             assert part in execution_model(
                 "native", subagents=True, background_tools=False
