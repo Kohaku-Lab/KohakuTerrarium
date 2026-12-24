@@ -712,6 +712,11 @@ function onOpenDrives() {
   outline: 2px solid var(--el-color-primary);
   outline-offset: 6px;
 }
+.settings-page .provider-row[data-place].kt-place-shown {
+  outline-offset: -2px;
+  margin-inline: -0.6rem;
+  padding-inline: 0.6rem;
+}
 </style>
 
 <style scoped>

@@ -53,7 +53,7 @@
                 </template>
               </div>
             </template>
-            <MarkdownRenderer v-else :content="ended || tc.result" :origin="markdownOrigin" />
+            <MarkdownRenderer v-else :content="refusedChild || ended || tc.result" :origin="markdownOrigin" />
           </div>
         </div>
         <div v-else-if="tc.status === 'interrupted'" class="px-3 py-2 kt-text-caption text-amber dark:text-amber-light bg-amber/6 dark:bg-amber/10">{{ t("chat.call.interrupted") }}</div>
@@ -137,6 +137,7 @@ import { builtinToolBody } from "./bodies/builtinToolBodies.js"
 import { isMediaPinned } from "./pinnedMedia.js"
 import { toolName } from "./chatToolGrouping.js"
 import { plainEnd } from "./callEnd.js"
+import { saidInResult } from "@/features/chat/message/row/refusal.js"
 import { toolArgPieces } from "./toolArgs.js"
 import { dragToolImageOut } from "./toolImageDrag.js"
 import { MediaImage } from "@/features/chat/markdown/MediaPreview.js"
@@ -290,6 +291,8 @@ const ended = computed(() => {
   const plain = props.tc.status === "error" || props.tc.status === "interrupted" ? plainEnd(props.tc.result) : null
   return plain ? t(plain.key, plain.values) : ""
 })
+
+const refusedChild = computed(() => (props.tc.kind === "subagent" && props.tc.status === "error" ? saidInResult(t, props.tc.result) : ""))
 
 const statusIcon = computed(() => {
   if (away.value) return { icon: "\u25cb", class: "text-warm-500" }
