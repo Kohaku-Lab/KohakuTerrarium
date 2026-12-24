@@ -847,6 +847,35 @@ class TestB2CaptureAndReplay:
         assert ("user_message", ("question to bob",)) in called
         assert ("text", ("bob's reply",)) in called
 
+    async def test_what_waits_to_be_written_does_not_follow_to_the_next_page(
+        self, capsys
+    ):
+        """Output waits until the terminal is free; the user may have gone on by then."""
+        app, _, _, _ = self._build()
+        app.committer.remember("c2", "text", "bob's reply")
+        app.app = SimpleNamespace(invalidate=lambda: None)
+        app.committer.text("alice's answer")
+        app.set_focus("c2")
+        written = ""
+        for _ in range(200):
+            await asyncio.sleep(0.005)
+            written += capsys.readouterr().out
+            if "bob's reply" in written:
+                break
+        assert "alice's answer" not in written
+        _, cleared, page = written.partition("\x1b[2J")
+        assert cleared and page.index("bob") < page.index("bob's reply")
+
+        app.set_focus("c1")
+        await asyncio.sleep(0.05)
+        assert "alice's answer" in capsys.readouterr().out
+
+    def test_a_card_is_drawn(self, capsys):
+        app, _, _, _ = self._build()
+        app.on_card_event({"title": "Report", "body": "All is well."})
+        out = capsys.readouterr().out
+        assert "Report" in out and "All is well." in out
+
     def test_redraw_does_not_double_capture(self):
         app, _, _, _ = self._build()
         app.committer.set_capture_target("c2")
