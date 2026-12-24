@@ -14,6 +14,7 @@ vi.mock("@/platform/api/api", async (original) => {
   return { ...actual, terrariumAPI: { ...actual.terrariumAPI, ...input } }
 })
 import { terrariumAPI } from "@/platform/api/api"
+import { serverSilent } from "@/platform/ws/serverSilent"
 
 const LOST = { code: 1012, reason: "node lost" }
 
@@ -78,7 +79,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
-  chat._cancelReconnect()
+  chat._cleanup()
   vi.useRealTimers()
   vi.unstubAllGlobals()
 })
@@ -197,6 +198,23 @@ describe("chat of a session whose machine leaves", () => {
     expect(chat._loadHistory.mock.calls.map(([tab]) => tab).sort()).toEqual(["alice", "bob", "ren"])
     expect(chat.processingByTab).toEqual({ alice: false, bob: true })
     expect(Object.keys(chat.runningJobs)).toEqual(["j2"])
+  })
+
+  it("takes a new socket when the server answers after a silence, whatever became of the old one", async () => {
+    connect()
+    const old = last()
+    old.onopen()
+    serverSilent.value = true
+    await nextTick()
+    expect(sockets).toHaveLength(1)
+    serverSilent.value = false
+    await nextTick()
+    expect(untilNext()).toBeLessThanOrEqual(1000)
+    last().onopen()
+    // The old one says only now that it is gone.
+    old.onclose({ code: 1006, reason: "" })
+    expect(untilNext()).toBe(null)
+    expect(chat.wsStatus).toBe("open")
   })
 
   it("reconnects no more once the session is left", async () => {
