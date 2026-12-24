@@ -6,7 +6,8 @@ filename; search-row values store the same filename to avoid a separate row-ID
 mapping.
 
 The index is long-lived and tolerates concurrent processes through
-KohakuVault's WAL and busy retries. Entry updates are last-writer-wins.
+KohakuVault's WAL and busy retries. Entry updates are last-writer-wins, and each
+index leaves a mark after a write, by which the others know to read the rows again.
 """
 
 from collections.abc import Iterable, Iterator
@@ -17,6 +18,7 @@ from functools import cache
 from pathlib import Path
 from threading import Event, RLock
 from typing import Any
+from uuid import uuid4
 
 from kohakuvault import KVault, TextVault
 
@@ -27,7 +29,7 @@ from kohakuterrarium.session.files import (
 )
 from kohakuterrarium.session.machines import MIRROR_FOLDER
 from kohakuterrarium.session.vault.handles import dispose, let_go
-from kohakuterrarium.session.vault.io import read_prefix
+from kohakuterrarium.session.vault.io import read_prefix, scan_keys
 from kohakuterrarium.session.vault.pages import PAGE_SIZE, shrink_pages
 from kohakuterrarium.session.search.query import typing_expressions
 from kohakuterrarium.studio.persistence.session_index.entry import (
@@ -60,6 +62,8 @@ logger = get_logger(__name__)
 
 
 _ABSENT = object()
+# The key of the mark of one open index in ``meta``: how often it wrote.
+_WRITER = b"writer:"
 _FOLDERS = ("pwd", "config_path")
 
 
@@ -171,12 +175,15 @@ class SessionIndex:
         self._pearl_texts.enable_auto_pack()
         self._use = KVault(self._path, table="token_use", page_size=PAGE_SIZE)
         self._use.enable_auto_pack()
-        # The rows of ``entries`` by filename. What another process writes there is
-        # missing: the next look at the files finds that they changed.
+        self._mark, self._writes = _WRITER + uuid4().hex.encode(), 0
+        # The marks of the other indexes when ``_known`` was read.
+        self._others: dict[bytes, int] = {}
+        # The rows of ``entries`` by filename, see ``_see_others``.
         self._known: dict[str, dict[str, Any]] | None = None
         # The counts of ``location_counts`` and the revision they are of.
         self._counted: tuple[int, dict[tuple[str, str], tuple[int, str]]] | None = None
         self._stamp_schema()
+        self._drop_marks()
         self._hold.take()
 
     @property
@@ -324,6 +331,7 @@ class SessionIndex:
             self.ready()
             try:
                 self._upsert(entry)
+                self._leave_mark()
             except Exception as error:
                 self._doubted = is_cut_off(error, self._path)
                 raise
@@ -364,9 +372,35 @@ class SessionIndex:
             if self.fingerprint(other) is not None:
                 self.delete(other)
 
+    def _drop_marks(self) -> None:
+        """Forget the marks there are; an index that is open just reads once more."""
+        try:
+            for key in scan_keys(self._meta, _WRITER):
+                self._meta.delete(key)
+        except Exception as exc:  # noqa: BLE001 - they only take a little room
+            logger.info("marks of the session index stay", error=str(exc))
+
+    def _leave_mark(self) -> None:
+        """Tell the indexes of other processes that rows changed; after the write."""
+        self._writes += 1
+        self._meta.put(self._mark, self._writes)
+
+    def _see_others(self) -> None:
+        """Have the rows read again when another process wrote since they were."""
+        try:
+            marks = dict(read_prefix(self._meta, _WRITER, what="index mark"))
+        except Exception as exc:  # noqa: BLE001 - what is known stays good to show
+            logger.info("marks of the session index not read", error=str(exc))
+            return
+        marks.pop(self._mark, None)
+        if marks != self._others:
+            self._others, self._known = marks, None
+            self._revision += 1
+
     def _scan_revision(self) -> int:
         """Return the process-local mutation watermark for a directory scan."""
         with self._write_lock:
+            self._see_others()
             return self._revision
 
     def _mark_changed(self, filename: str) -> None:
@@ -424,6 +458,7 @@ class SessionIndex:
                         exc_info=True,
                     )
             self._entries.delete(filename)
+            self._leave_mark()
             return True
 
     def clear(self) -> None:
@@ -449,6 +484,7 @@ class SessionIndex:
                 logger.warning(
                     "clear pearls and token use failed", error=str(exc), exc_info=True
                 )
+            self._leave_mark()
 
     def get(self, filename: str) -> dict[str, Any] | None:
         entry = self._kept().get(filename)
@@ -465,7 +501,10 @@ class SessionIndex:
             return list(self._kept())
 
     def _kept(self) -> dict[str, dict[str, Any]]:
-        """The stored rows by filename, read from the table once; not to be changed."""
+        """The stored rows by filename, read from the table once; not to be changed.
+
+        Who needs what other processes wrote calls :meth:`_see_others` before.
+        """
         if (known := self._known) is None:
             with self._write_lock:
                 known = self._known = {
@@ -481,6 +520,7 @@ class SessionIndex:
         Folders of this computer are where they are after a move of KT.
         """
         with self._write_lock:
+            self._see_others()
             kept = with_forks(list(self._kept().values()))
         moved, now = has_moved(), cache(now_at)
         for entry in map(dict, kept):
@@ -535,6 +575,7 @@ class SessionIndex:
         One pass over the entry table; project grouping folds these pairs.
         """
         with self._write_lock:
+            self._see_others()
             revision = self._revision
             # Where a moved folder is can change without a change of the rows.
             if self._counted is None or self._counted[0] != revision or has_moved():
