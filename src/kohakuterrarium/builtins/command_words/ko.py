@@ -408,6 +408,10 @@ WORDS = {
     "Failed to list triggers: {error}": "트리거를 나열할 수 없습니다: {error}",
     "No active triggers.": "활성 트리거가 없습니다.",
     "Active triggers ({n}):": "활성 트리거({n}):",
+    "timer": "타이머",
+    "schedule": "예약",
+    "channel": "채널",
+    "context change": "컨텍스트 변경",
     # /unsent
     "{n} message was not sent: {first}": "보내지 않은 메시지 {n}개: {first}",
     "{n} messages were not sent: {first}, …": "보내지 않은 메시지 {n}개: {first}, …",

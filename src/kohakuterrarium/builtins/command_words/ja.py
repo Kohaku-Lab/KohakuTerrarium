@@ -414,6 +414,10 @@ WORDS = {
     "Failed to list triggers: {error}": "トリガーを一覧できません：{error}",
     "No active triggers.": "有効なトリガーはありません。",
     "Active triggers ({n}):": "有効なトリガー（{n}）：",
+    "timer": "タイマー",
+    "schedule": "スケジュール",
+    "channel": "チャンネル",
+    "context change": "コンテキストの変化",
     # /unsent
     "{n} message was not sent: {first}": "未送信のメッセージが {n} 件あります：{first}",
     "{n} messages were not sent: {first}, …": "未送信のメッセージが {n} 件あります：{first}、…",

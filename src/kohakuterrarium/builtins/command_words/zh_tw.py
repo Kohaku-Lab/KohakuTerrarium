@@ -402,6 +402,10 @@ WORDS = {
     "Failed to list triggers: {error}": "無法列出觸發器：{error}",
     "No active triggers.": "沒有作用中的觸發器。",
     "Active triggers ({n}):": "作用中的觸發器（{n}）：",
+    "timer": "計時器",
+    "schedule": "排程",
+    "channel": "頻道",
+    "context change": "情境變化",
     # /unsent
     "{n} message was not sent: {first}": "有 {n} 則訊息未傳送：{first}",
     "{n} messages were not sent: {first}, …": "有 {n} 則訊息未傳送：{first}、…",
