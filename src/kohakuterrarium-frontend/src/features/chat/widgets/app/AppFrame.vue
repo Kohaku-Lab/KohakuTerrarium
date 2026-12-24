@@ -52,10 +52,11 @@
 
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
-import { ElDialog, ElMessageBox } from "element-plus"
+import { ElDialog } from "element-plus"
 
 import api from "@/platform/api/api"
 import { inEditor, tellEditor } from "@/platform/desktop/vscode/editor"
+import { openExternal } from "@/platform/links/openLinks"
 import { useWindowBack } from "@/platform/navigation/windowBack"
 import { useI18n } from "@/platform/i18n/i18n"
 import { useMediaResolver } from "@/features/chat/markdown/mediaResolver"
@@ -204,14 +205,7 @@ const bridge = createAppBridge({
   onPointed: (place) => {
     if (props.pointing) emit("pointed", place)
   },
-  openLink: async (url) => {
-    try {
-      await ElMessageBox.confirm(url, t("app.openLinkTitle"), { confirmButtonText: t("app.open"), cancelButtonText: t("app.cancel") })
-      globalThis.open?.(url, "_blank", "noopener,noreferrer")
-    } catch {
-      /* dismissed */
-    }
-  },
+  openLink: openExternal,
 })
 
 function showFailure(failure) {

@@ -10,6 +10,19 @@ from kohakuterrarium.llm.profiles.types import LLMBackend
 from kohakuterrarium.studio.setup.problems import problem
 
 _ENDPOINTS = ("/chat/completions", "/completions", "/responses", "/models")
+_VERSION = re.compile(r"/v\d+[a-z]*\d*(/|$)")
+# Where the OpenAI-style API of a service is that does not begin at /v1.
+_PATHS = {
+    "api.z.ai": "/api/paas/v4",
+    "open.bigmodel.cn": "/api/paas/v4",
+    "dashscope.aliyuncs.com": "/compatible-mode/v1",
+    "dashscope-intl.aliyuncs.com": "/compatible-mode/v1",
+    "dashscope-us.aliyuncs.com": "/compatible-mode/v1",
+    "openrouter.ai": "/api/v1",
+    "api.groq.com": "/openai/v1",
+    "api.fireworks.ai": "/inference/v1",
+    "generativelanguage.googleapis.com": "/v1beta/openai",
+}
 _ANTHROPIC = ("/v1/messages", "/v1/models", "/messages", "/v1")
 
 
@@ -52,6 +65,28 @@ def normalize(address: str, api: str = "openai") -> str:
     return f"{url.scheme}://{url.netloc}{path or '/v1'}"
 
 
+def places(address: str, api: str = "openai") -> list[str]:
+    """The base URLs that ``address`` may mean, the likeliest first.
+
+    Raises:
+        SetupProblem: It is no web address, or it carries a login.
+    """
+    typed = normalize(address, api)
+    if api == "anthropic":
+        return [typed]
+    url = urlsplit(typed)
+    root = f"{url.scheme}://{url.netloc}"
+    found = [typed]
+    if known := _PATHS.get((url.hostname or "").lower()):
+        if url.path == "/v1":
+            found.insert(0, root + known)
+    if not _VERSION.search(url.path):
+        found.append(f"{typed}/v1")
+    if url.path == "/v1" and "/v1" not in address:
+        found.append(root)
+    return found
+
+
 def backend_for(base_url: str, name: str = "", kind: str = "openai") -> LLMBackend:
     """The configured provider at ``base_url``, or a new one named after it."""
     known = load_backends()
@@ -71,4 +106,4 @@ def backend_for(base_url: str, name: str = "", kind: str = "openai") -> LLMBacke
     return LLMBackend(name=free, backend_type=kind, base_url=base_url)
 
 
-__all__ = ["NO_KEY", "api_of", "backend_for", "is_near", "normalize"]
+__all__ = ["NO_KEY", "api_of", "backend_for", "is_near", "normalize", "places"]

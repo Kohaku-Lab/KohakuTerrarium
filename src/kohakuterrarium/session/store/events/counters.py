@@ -29,8 +29,8 @@ class EventIdCounters:
     """Persisted event-id state read at open.
 
     ``exact`` is the highest persisted id when the clean-close marker matches
-    the watermark, else ``None`` (a scan is needed). ``floor`` is the watermark:
-    new ids must be assigned above it.
+    the watermark and no later event is there, else ``None`` (a scan is needed).
+    ``floor`` is the watermark: new ids must be assigned above it.
     """
 
     exact: int | None
@@ -55,17 +55,34 @@ def restore_event_counters(
 ) -> EventIdCounters:
     """Restore per-agent event sequences and read the persisted id counters.
 
-    ``event_seq`` is updated in place from ``{agent}:e{seq}`` keys; event
-    values are never read here.
+    ``event_seq`` is updated in place from ``{agent}:e{seq}`` keys. Of the values
+    only the last one of each namespace is read.
     """
     _restore_event_seq_from_keys(events, event_seq)
     if state is None:
         return EventIdCounters(None, 0)
     watermark = _read_counter(state, MAX_EVENT_ID_KEY)
     exact = _read_counter(state, EXACT_EVENT_ID_KEY)
-    if watermark is not None and exact == watermark:
+    # A kill can leave events that were committed before the watermark that covers them.
+    if (
+        watermark is not None
+        and exact == watermark
+        and _ends_by(events, event_seq, exact)
+    ):
         return EventIdCounters(exact, watermark)
     return EventIdCounters(None, watermark or 0)
+
+
+def _ends_by(events: KVault, event_seq: dict[str, int], exact: int) -> bool:
+    """Whether the last event of every namespace has an id up to ``exact``."""
+    keys = [f"{agent}:e{following - 1:06d}" for agent, following in event_seq.items()]
+    try:
+        last = events.get_many(keys, None)
+    except Exception as e:
+        logger.warning("Last events unreadable", error=str(e))
+        return False
+    ids = [event.get("event_id") for event in last if isinstance(event, dict)]
+    return all(one <= exact for one in ids if isinstance(one, int))
 
 
 def _restore_event_seq_from_keys(events: KVault, event_seq: dict[str, int]) -> None:

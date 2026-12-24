@@ -993,7 +993,7 @@ kt serve tunnel [--way <way>] [--home-dir PATH] [status | close | remove <id> | 
 | `forget <way>` | Forget the setup of `cloudflare-fixed` or `ngrok` and its devices. What was created in your account at the company stays there. |
 | `page [<address>]` | Print a code that lets the page of another KT use this one, and ask about it. With the address of that page, also a link that opens it with the code. Only for a KT without a login. |
 | `allow-public`, `refuse-public` | Let requests from the internet reach a KT without a login, because your own tunnel or proxy checks who gets in; and undo that. |
-| `--way` | How devices reach this computer. `home`: the home network. `cloudflare-quick`: a temporary address on the internet through Cloudflare (experimental); asks before it downloads `cloudflared`. `cloudflare-fixed`: a name of your own domain at Cloudflare. `ngrok`: the address of your ngrok account. The last two ask for their setup the first time. |
+| `--way` | How devices reach this computer. `home`: the home network. `cloudflare-quick`: a temporary address on the internet through Cloudflare (experimental); downloads `cloudflared` if it is not there. `cloudflare-fixed`: a name of your own domain at Cloudflare. `ngrok`: the address of your ngrok account. The last two ask for their setup the first time. |
 | `--home-dir` | Config folder of the server, when it was started with `--home-dir`. |
 
 ---
@@ -1084,8 +1084,8 @@ Every command takes `--home-dir PATH`: the folder of the server, when it was sta
 |---|---|
 | `kt admin set-host-token` | Generate and save a host token. |
 | `kt admin rotate-host-token` | Replace it; existing clients lose access. |
-| `kt admin show-host-token --yes` | Print it. `--yes` confirms that you want it in clear text. |
-| `kt admin show-host-qr [--url URL] --yes` | QR code that pairs a phone with this host. `--url` is the address the phone should use (default: this machine's LAN address, port `8001` or that of `KT_SERVE_PORT`). |
+| `kt admin show-host-token` | Print it. |
+| `kt admin show-host-qr [--url URL]` | QR code that pairs a phone with this host. Everybody who sees the screen can connect. `--url` is the address the phone should use (default: this machine's LAN address, port `8001` or that of `KT_SERVE_PORT`). |
 | `kt admin set-admin-token` | Generate and save an admin token. |
 | `kt admin users list` | |
 | `kt admin users add <username> [--role user\|admin] [--limited] [--folder PATH]` | Default role: `user`. The account is trusted: everything works, and in effect it can read everything on the host. With `--limited` it has its own work folder and each `--folder`, and no commands. `'<machine>: <path>'` names a folder of a connected machine. |
@@ -1209,8 +1209,8 @@ Offer KT's tools to other programs as an authenticated MCP server. See
 | Command | Notes |
 |---|---|
 | `kt mcp-serve setup [flags]` | Questions and answers, or the flags below with `--non-interactive`. |
-| `kt mcp-serve start [--temporary] [--download] [--wait SECONDS]` | Registers the current folder as a workspace and starts the saved setup; without one, or with `--temporary`, at a temporary Cloudflare address. `--download`: get `cloudflared` for it without asking. `--wait`: seconds to wait until the public address answers (1 to 120). Without it, a fixed address that fails a few checks ends the wait, at most 30 seconds; a temporary address gets 120. Exits with 1 when the address does not answer, also when the server runs on this computer. |
-| `kt mcp-serve restart [--download] [--wait SECONDS]` | Applies changed settings. A temporary address becomes a new one. |
+| `kt mcp-serve start [--temporary] [--wait SECONDS]` | Registers the current folder as a workspace and starts the saved setup; without one, or with `--temporary`, at a temporary Cloudflare address. It downloads `cloudflared` for that if it is not there. `--wait`: seconds to wait until the public address answers (1 to 120). Without it, a fixed address that fails a few checks ends the wait, at most 30 seconds; a temporary address gets 120. Exits with 1 when the address does not answer, also when the server runs on this computer. |
+| `kt mcp-serve restart [--wait SECONDS]` | Applies changed settings. A temporary address becomes a new one. |
 | `kt mcp-serve stop` | |
 | `kt mcp-serve status` | |
 | `kt mcp-serve url [--configured]` | The connection URL. `--configured`: the one the next start will use. In the `openai` mode, the tunnel to choose in ChatGPT. |

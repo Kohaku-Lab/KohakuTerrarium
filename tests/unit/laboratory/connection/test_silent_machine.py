@@ -11,6 +11,7 @@ from fastapi import HTTPException
 
 from kohakuterrarium.api.routes.sessions_v2.creatures.chat import creature_history
 from kohakuterrarium.core.config.types import AgentConfig
+from kohakuterrarium.laboratory._internal import host as host_module
 from kohakuterrarium.laboratory._internal.app.heard import NodeSilentError
 from kohakuterrarium.laboratory._internal.transport import ws
 from kohakuterrarium.laboratory._internal.transport.ws import WebSocketTransport
@@ -20,6 +21,7 @@ from kohakuterrarium.laboratory.adapters.terrarium.runtime import (
 )
 from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.terrarium.multi_node.service import MultiNodeTerrariumService
+from kohakuterrarium.utils.clock import AwakeTime, elapsed
 from tests.helpers.lab_sockets import Heard, Wire, join, laboratory
 
 pytestmark = pytest.mark.timeout(60)
@@ -113,3 +115,19 @@ async def test_a_slow_answer_is_waited_for_while_the_machine_is_heard():
             assert heard.messages[0].type == "chat_history"
         finally:
             await w1.stop()
+
+
+async def test_nobody_is_lost_over_a_sleep(monkeypatch):
+    """Both ends wake at the same moment; neither was silent for that long."""
+    slept, lost = [0.0], []
+    awake = AwakeTime(lambda: elapsed() + slept[0])
+    for module in (ws, host_module):
+        monkeypatch.setattr(module, "awake", awake)
+    async with laboratory("w1", beat=2.0, lost_after=8.0) as (host, w1):
+        host.on_node_disconnect(lost.append)
+        slept[0] = 8 * 3600.0
+        for _ in range(6):
+            assert host.patience_with("w1") > 0
+            await asyncio.sleep(0.1)
+        assert host.alive_clients() == {"w1"} and lost == []
+        assert w1.is_connected

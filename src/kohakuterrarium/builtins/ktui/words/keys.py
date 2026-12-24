@@ -1,7 +1,6 @@
 """The keys: what the last line, the notices and the list of all keys say."""
 
 WORDS = {
-    "API keys": ("API 金鑰", "API 密钥", "API キー", "API 키", "API-Schlüssel"),
     "F2 to answer": (
         "按 F2 回答",
         "按 F2 回答",
@@ -596,6 +595,13 @@ WORDS = {
         "下書きを消す。なければすぐ停止。待機中に2回：終了",
         "초안 지우기, 없으면 즉시 중지. 대기 중 두 번: 나가기",
         "Entwurf leeren, sonst sofort stoppen; zweimal im Leerlauf: beenden",
+    ),
+    "leave (in an empty input)": (
+        "離開（輸入框是空的時候）",
+        "离开（输入框是空的时候）",
+        "終了（入力欄が空のとき）",
+        "나가기(입력란이 비어 있을 때)",
+        "beenden (bei leerer Eingabe)",
     ),
     "these keys (? in an empty input, /keys)": (
         "這份按鍵清單（空的輸入框按 ?，或 /keys）",

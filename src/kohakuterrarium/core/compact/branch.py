@@ -17,6 +17,7 @@ from kohakuterrarium.core.compact.splice import (
     is_real_user_message,
     latest_user_index,
 )
+from kohakuterrarium.core.conversation.locator import is_summary_message
 from kohakuterrarium.core.memory.compaction import NOTES_CHARS
 from kohakuterrarium.session.store.records.snapshot import snapshot_tag
 from kohakuterrarium.utils.logging import get_logger
@@ -221,15 +222,6 @@ def summary_source_path(
             return None
         deps |= open_turn
     return deps or None
-
-
-def is_summary_message(msg: Any) -> bool:
-    """Identify both metadata-tagged and legacy compact summaries."""
-    return bool(_message_metadata(msg).get("compact_summary")) or (
-        getattr(msg, "role", None) == "assistant"
-        and isinstance(getattr(msg, "content", None), str)
-        and msg.content.startswith("[Previous context summary (compact round ")
-    )
 
 
 def _result_ids(metadata: Mapping[str, Any]) -> set[int]:

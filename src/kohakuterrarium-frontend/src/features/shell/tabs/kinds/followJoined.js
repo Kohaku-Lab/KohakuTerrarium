@@ -46,4 +46,5 @@ export function followJoined(tab, before, loaded) {
   const chat = useChatStore(loaded.id)
   if (place && moves) chat.openTab(place)
   chat.takeKeptMessages()
+  chat.takeKeptAnswers()
 }

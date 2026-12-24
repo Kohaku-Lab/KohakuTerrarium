@@ -28,7 +28,8 @@ import WhoPart from "@/features/gems/setup/WhoPart.vue"
 import TellPart from "@/features/gems/tell/TellPart.vue"
 import ChatApps from "@/features/gems/tell/chat/ChatApps.vue"
 import { useChoices } from "@/features/gems/setup/useChoices"
-import { HINT, reachText } from "@/features/gems/setup/words"
+import { reachText } from "@/features/gems/setup/reach"
+import { HINT } from "@/features/gems/setup/words"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /** The setup of a Gem that lives, all parts on one page; what is changed holds from its next wake on. */

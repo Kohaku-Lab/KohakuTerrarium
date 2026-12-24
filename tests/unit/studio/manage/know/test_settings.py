@@ -37,7 +37,10 @@ from kohakuterrarium.utils.file.scope import FolderScope
 from tests.helpers.login_starts import use_system
 
 FRONTEND = Path(kohakuterrarium.__file__).parents[1] / "kohakuterrarium-frontend/src"
-SECTIONS = FRONTEND / "features/settings/builtinSections.js"
+SECTIONS = (
+    FRONTEND / "features/settings/builtinSections.js",
+    FRONTEND / "features/setup/section.js",
+)
 CHANGED = FRONTEND / "features/settings/changed/changedText.js"
 # Their values are named by what the user calls them: a plugin, a package, a server.
 NAMED_BY_THINGS = {
@@ -181,9 +184,13 @@ def _here(tmp_path, *, user_id=None, **server):
 
 
 def test_every_section_and_card_of_the_page_has_an_entry():
-    sections = set(
-        re.findall(r'^    id: "([a-z-]+)"', SECTIONS.read_text("utf-8"), re.M)
-    )
+    sections = {
+        section
+        for file in SECTIONS
+        for section in re.findall(
+            r'^    id: "([a-z-]+)"', file.read_text("utf-8"), re.M
+        )
+    }
     in_page = {
         tuple(entry.page.split("/")[1:]): entry
         for entry in ENTRIES

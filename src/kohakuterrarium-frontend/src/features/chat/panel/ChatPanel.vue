@@ -53,13 +53,14 @@ import { h, inject, provide } from "vue"
 
 import StatusDot from "@/design/StatusDot.vue"
 import ChatMessage from "@/features/chat/message/ChatMessage.vue"
-import { ChatTranscriptSection } from "@kohakuterrarium/chat-ui"
+import ChatTranscriptSection from "@/features/chat/message/row/ChatTranscriptSection"
 import { chatViewState, isTailRenderBudgetFull, useChatRenderWindow, CHAT_RENDER_EXPAND_MESSAGE_LIMIT, CHAT_RENDER_EXPAND_UNIT_BUDGET, CHAT_RENDER_MESSAGE_LIMIT, CHAT_RENDER_UNIT_BUDGET } from "@/features/chat/transcript/chatRenderWindow"
 import { createChatHistoryExpander, captureSemanticAnchor, CHAT_AUTO_EXPAND_TOP_PX, EMPTY_BATCH } from "@/features/chat/transcript/chatHistoryExpand"
 import { createChatScrollScheduler } from "@/features/chat/transcript/chatScrollScheduler"
 import { useModelNames } from "@/features/models/inventory/useModelNames"
 import SiteChip from "@/features/cluster/SiteChip.vue"
 import { useDensity } from "@/platform/device/useDensity"
+import { isUpKey, isWriting } from "@/features/session/chat/readerGesture"
 import { useAwayMedia } from "@/features/session/model/files/awayMedia"
 import { creatureNameFor } from "@/features/session/model/creatureKeys"
 import { createBrowserMediaResolver, provideMediaResolver } from "@/features/chat/markdown/mediaResolver"
@@ -352,7 +353,7 @@ function onMessagesWheel(event) {
   }
 }
 function onMessagesKeydown(event) {
-  if (["ArrowUp", "PageUp", "Home"].includes(event.key)) {
+  if (isUpKey(event) && !isWriting(event.target)) {
     historyExpander.cancelInitialFill(true)
     nudgeHistoryAtTop()
   }

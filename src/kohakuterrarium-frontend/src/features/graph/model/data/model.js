@@ -24,18 +24,8 @@
 
 import { absenceOf } from "@/features/cluster/away/absent"
 import { countTeams } from "@/features/graph/model/data/spawn"
-
-export const HOST_SITE = "_host"
-
-/**
- * Whether `channel` is a creature's direct channel. The server's `direct`
- * flag decides; without one (an older server), a name shared with a creature
- * in `creatureNames` does.
- */
-export function isDirectChannel(channel, creatureNames) {
-  if (typeof channel?.direct === "boolean") return channel.direct
-  return creatureNames.has(channel?.name)
-}
+import { isDirectChannel } from "@/features/session/model/sessionChannels"
+import { HOST_SITE, sortHosts } from "@/features/cluster/hosts"
 
 export function channelNodeId(sessionId, name) {
   return `ch:${sessionId}:${name}`
@@ -59,9 +49,6 @@ export function creatureStatus(raw) {
   if (raw.is_processing || raw.helpers?.subagents || raw.helpers?.commands) return "busy"
   return "idle"
 }
-
-/** Whether a creature of the model waits for the user. */
-export const asksUser = ({ asks, status }) => !!asks && (status === "busy" || status === "idle")
 
 function normalizeCreature(raw, sessionId, sessionHost, hasRoot) {
   return {
@@ -298,16 +285,6 @@ export function buildGraphModel(snapshot) {
     hosts: sortHosts([...new Set(creatures.map((c) => c.hostId))]),
     memberToSession,
   }
-}
-
-/** Host first, then workers alphabetically. */
-export function sortHosts(ids) {
-  return [...ids].sort((a, b) => {
-    if (a === b) return 0
-    if (a === HOST_SITE) return -1
-    if (b === HOST_SITE) return 1
-    return a.localeCompare(b)
-  })
 }
 
 /** Index lookups the views need repeatedly. */

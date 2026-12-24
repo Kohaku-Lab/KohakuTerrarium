@@ -38,7 +38,7 @@
 
       <AwayRows :rows="recent.rows.value" />
 
-      <LabProjects @open="openHistory($event.id)" @new="$emit('new', { pwd: $event.path })" />
+      <LabProjects @open="openHistory($event.id)" @new="$emit('new', { pwd: $event.path })"><slot name="projects" /></LabProjects>
 
       <LabCap v-if="!settled || saved.length || !recent.rows.value.length" :title="t('lab.recent')" />
       <p v-if="!settled || (!saved.length && !recent.rows.value.length)" class="m-0 px-4 pb-4 text-[13px] text-warm-500 tabular-nums [text-wrap:balance]">{{ recent.loading.value || !settled ? line : t(recent.error.value ? "sessions.failedTitle" : "sessions.noSaved") }}</p>

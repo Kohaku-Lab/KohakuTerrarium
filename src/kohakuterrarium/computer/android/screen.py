@@ -76,6 +76,7 @@ class PhoneScreen:
         self._seen: bytes | None = None
         self._stream = PhoneView(running)
         self._stream_from = 0.0
+        self.slow = False
         self._ended = False
         # whether a connection ended while the finger or a key was down
         self._cut = False
@@ -128,10 +129,12 @@ class PhoneScreen:
                     fresh=fresh, fit=fit, quality=quality, wait=wait
                 )
                 self._size = _turned(self._size, self._stream.turned)
+                self.slow = False
                 return jpeg
             except CallError as exc:
                 logger.debug("The phone gives pictures one by one", reason=str(exc))
                 self._stream_from = now() + WITHOUT_STREAM_S
+                self.slow = True
 
         async def look() -> bytes | None:
             raw = await self._pixels()

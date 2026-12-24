@@ -153,7 +153,7 @@ class WebFetchTool(BaseTool):
             content_chars=len(content),
             duration_ms=round((time.monotonic() - started) * 1000, 1),
         )
-        part, end = _part_of(content, offset, limit, self.config.max_output)
+        part, end = _part_of(content, offset, limit, self.output_limit)
         result.output = part
         metadata["truncated"] = end < len(content)
         result.metadata = {**metadata, "session_metadata": dict(metadata)}

@@ -21,12 +21,14 @@ KohakuTerrarium 随附的所有内置工具、子代理、输入、输出、用�
 
 ### Shell 与脚本
 
- **`bash`**：执行 shell 命令。所有平台默认使用 `bash`（Windows 上使用 Git Bash）。可通过 `type="..."` 选择其他 shell：`bash`、`zsh`、`sh`、`fish`、`pwsh` 或 `powershell`。会捕获 stdout 与 stderr；输出很长时给出开头与较长的结尾，并写明存有全部内容的文件（`max_output`）。直接执行。
+ **`bash`**：执行 shell 命令。所有平台默认使用 `bash`（Windows 上使用 Git Bash）。可通过 `type="..."` 选择其他 shell：`bash`、`zsh`、`sh`、`fish`、`pwsh` 或 `powershell`。会捕获 stdout 与 stderr；超过 32 KB 时给出开头、结尾，以及存有完整输出的文件（用 `max_output` 可改大小）。直接执行。
 
 - 参数：`command`（必填）、`type`（shell，默认 `bash`）、`timeout`（秒）。
 - 没给 `timeout` 时，执行超过 60 秒的命令会转到后台继续跑，结果在之后的回合送达；给了
   `timeout` 则到时结束。子代理、`background_jobs: false`、外部 agent 与 `kt mcp-serve`
   没有后台可转，这种命令在 60 秒后结束。
+- `run_in_background=true` 用来启动服务器或耗时的命令：约三秒后回合继续，并得到它目前的输出、
+  输出文件与任务 id。`python` 也一样。
 - 同一次回答里的 `bash`、`write`、`edit`、`multi_edit`、`notebook_edit` 按写下的顺序执行；等待不计入
   `timeout`，期间网页与终端界面会显示在等哪个任务。在后台执行的不会挡住其他调用。
 
@@ -204,7 +206,7 @@ Chromium，来自页面的文字放在标记为不可信的 `page_content` 元�
 
 - 参数：`name`、`arguments`、`query`、`offset`（默认 0）、`limit`（默认 10，最大 50）。
 
- **`stop_task`**：依 id 取消正在执行的后台作业。移除 trigger 用 `delete_trigger`。直接执行。
+ **`stop_task`**：依 id 取消正在执行的后台作业。作业结束后才回答，之后不会再有它的消息。移除 trigger 用 `delete_trigger`。直接执行。
 
 - 参数：`job_id`（必填，由启动它的调用返回）。
 
@@ -227,7 +229,7 @@ Chromium，来自页面的文字放在标记为不可信的 `page_content` 元�
 
  **`add_schedule`**（包装 `SchedulerTrigger`）：与时钟对齐的调度。
 
-- 参数：`prompt`（必填）；`every_minutes`、`daily_at`（HH:MM）、`hourly_at`（0-59）三者必须且只能择一。
+- 参数：`prompt`（必填）；`every_minutes`、`daily_at`（HH:MM）、`hourly_at`（0-59）三者必须且只能择一。电脑睡过去的时间，醒来后会补一次。
 
 ### 组工具（图编辑器）
 

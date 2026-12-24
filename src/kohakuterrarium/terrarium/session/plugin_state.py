@@ -18,10 +18,12 @@ def copy_plugin_state(
 ) -> None:
     """Replace each moving creature's state with its source values.
 
-    ``previous`` maps a name to the one its state has in ``source``.
+    ``previous`` maps a name to the one its state has in ``source``. The others are
+    still copied when that of one creature cannot be; then the failure is raised.
     """
     if source is destination:
         return
+    failed: Exception | None = None
     for name in names:
         prefix = plugin_state_prefix(name)
         try:
@@ -39,7 +41,8 @@ def copy_plugin_state(
                 destination.state.put_many(list(rows.items()))
             for key in stale:
                 destination.state.delete(key)
-        except Exception:
+        except Exception as exc:
+            failed = exc
             logger.warning(
                 "Failed to migrate creature plugin state",
                 creature=name,
@@ -47,3 +50,5 @@ def copy_plugin_state(
                 destination=str(destination.path),
                 exc_info=True,
             )
+    if failed is not None:
+        raise failed

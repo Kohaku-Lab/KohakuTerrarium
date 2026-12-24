@@ -17,6 +17,7 @@ from kohakuterrarium.errors import (
     NotFoundError,
 )
 from kohakuterrarium.session.files import lasting_path, version_in_name
+from kohakuterrarium.utils.file.atomic import write_atomic
 from kohakuterrarium.utils.file.path import real_path
 
 # The small file that stays where the user deleted an artifact ends its name so. It
@@ -157,7 +158,7 @@ def write_artifact_bytes(artifacts_dir: Path, filename: str, data: bytes) -> Pat
     path = artifact_target(artifacts_dir, filename)
     path.parent.mkdir(parents=True, exist_ok=True)
     with _marking:
-        path.write_bytes(data)
+        write_atomic(path, data)
         _mark_of(path).unlink(missing_ok=True)
     return path
 

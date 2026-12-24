@@ -13,7 +13,7 @@ import { reasonOf } from "@/platform/api/refusals"
 import { createChangePoller } from "@/platform/ws/serverChanges/poller"
 
 const POLL_MS = 4000
-const NOBODY = { can_manage: false, at_computer: false, device: null }
+const NOBODY = { can_manage: false, can_answer: false, at_computer: false, device: null }
 
 export const useRemoteAccessStore = defineStore("remoteAccess", () => {
   const self = ref(NOBODY)
@@ -32,6 +32,9 @@ export const useRemoteAccessStore = defineStore("remoteAccess", () => {
   const relevant = computed(
     () => self.value.at_computer || self.value.can_manage || Boolean(self.value.device),
   )
+
+  /** Whether this page may let a device or agent in; an older server tells only where it is. */
+  const mayAnswer = computed(() => self.value.can_answer ?? self.value.at_computer)
 
   function take(next) {
     status.value = next
@@ -123,6 +126,7 @@ export const useRemoteAccessStore = defineStore("remoteAccess", () => {
     postponed,
     answering,
     relevant,
+    mayAnswer,
     start,
     stop,
     refresh,

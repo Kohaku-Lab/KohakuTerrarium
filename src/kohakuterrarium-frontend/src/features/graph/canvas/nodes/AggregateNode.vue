@@ -28,7 +28,8 @@ import { computed, inject } from "vue"
 import { Handle, Position } from "@vue-flow/core"
 
 import SiteChip from "@/features/cluster/SiteChip.vue"
-import { ASKS_FRAME, groupIcon, groupTitle, statusKey, statusStyle } from "@/features/graph/graphTheme"
+import { groupIcon, groupTitle } from "@/features/graph/graphTheme"
+import { ASKS_FRAME, statusKey, statusStyle } from "@/features/session/model/creatureStatus"
 import { useI18n } from "@/platform/i18n/i18n"
 
 const props = defineProps({

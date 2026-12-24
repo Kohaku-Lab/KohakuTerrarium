@@ -147,8 +147,9 @@ class SessionReadMixin:
 
     def _read_target(self, url: Any) -> str:
         if not isinstance(url, str) or not url.strip():
-            raise ActionSpecError("url must be a non-empty http or https URL")
+            raise ActionSpecError("url must be a non-empty URL")
         url = url.strip()
+        self._secrets.learn_login(url)
         decision = self.policy.check_url(url)
         if not decision:
             raise NavigationBlockedError(

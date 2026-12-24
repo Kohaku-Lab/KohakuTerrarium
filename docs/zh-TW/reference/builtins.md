@@ -24,12 +24,14 @@ KohakuTerrarium 隨附的所有內建工具、子代理、輸入、輸出、使�
 
 ### Shell 與腳本
 
-**`bash`**：執行 shell 命令。所有平台預設使用 `bash`（Windows 上使用 Git Bash）。可透過 `type="..."` 選擇其他 shell：`bash`、`zsh`、`sh`、`fish`、`pwsh` 或 `powershell`。會擷取 stdout 與 stderr；輸出很長時給出開頭與較長的結尾，並寫明存有全部內容的檔案（`max_output`）。直接執行。
+**`bash`**：執行 shell 命令。所有平台預設使用 `bash`（Windows 上使用 Git Bash）。可透過 `type="..."` 選擇其他 shell：`bash`、`zsh`、`sh`、`fish`、`pwsh` 或 `powershell`。會擷取 stdout 與 stderr；超過 32 KB 時給出開頭、結尾，以及存有完整輸出的檔案（用 `max_output` 可改大小）。直接執行。
 
 - 參數：`command`（必填）、`type`（shell，預設 `bash`）、`timeout`（秒）。
 - 沒給 `timeout` 時，執行超過 60 秒的指令會轉到背景繼續跑，結果在之後的回合送達；給了
   `timeout` 則到時結束。子代理、`background_jobs: false`、外部 agent 與 `kt mcp-serve`
   沒有背景可轉，這種指令在 60 秒後結束。
+- `run_in_background=true` 用來啟動伺服器或耗時的指令：約三秒後回合繼續，並得到它目前的輸出、
+  輸出檔案與工作 id。`python` 也一樣。
 - 同一次回答裡的 `bash`、`write`、`edit`、`multi_edit`、`notebook_edit` 按寫下的順序執行；等待不算進
   `timeout`，期間網頁與終端介面會顯示在等哪個工作。在背景執行的不會擋住其他呼叫。
 
@@ -207,7 +209,7 @@ JSON 結果（在 10000 個字元處截斷；`path` 把完整結果寫入檔案�
 
 - 參數：`name`、`arguments`、`query`、`offset`（預設 0）、`limit`（預設 10，最大 50）。
 
-**`stop_task`**：依 id 取消正在執行的背景工作。移除 trigger 用 `delete_trigger`。直接執行。
+**`stop_task`**：依 id 取消正在執行的背景工作。工作結束後才回答，之後不會再有它的訊息。移除 trigger 用 `delete_trigger`。直接執行。
 
 - 參數：`job_id`（必填，由啟動它的呼叫回傳）。
 
@@ -230,7 +232,7 @@ JSON 結果（在 10000 個字元處截斷；`path` 把完整結果寫入檔案�
 
 **`add_schedule`**（包裝 `SchedulerTrigger`）：對齊時鐘的排程。
 
-- 參數：`prompt`（必填）；`every_minutes`、`daily_at`（HH:MM）、`hourly_at`（0-59）三者必須且只能擇一。
+- 參數：`prompt`（必填）；`every_minutes`、`daily_at`（HH:MM）、`hourly_at`（0-59）三者必須且只能擇一。電腦睡過去的時間，醒來後會補一次。
 
 ### 群組工具（圖編輯器）
 

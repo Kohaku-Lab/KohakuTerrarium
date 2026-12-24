@@ -113,6 +113,10 @@ from kohakuterrarium.session.resume.resume import detect_session_type, resume_ag
 from kohakuterrarium.session.store.events import branch_index as _branch_index_mod
 from kohakuterrarium.studio.node.attach.event_stream import StreamOutput
 from kohakuterrarium.studio.node.attach.widget_frames import handle_widget_frame
+from kohakuterrarium.studio.persistence.session_index.reconcile import (
+    read_entry_from_disk,
+)
+from kohakuterrarium.studio.persistence.viewer.paths import all_session_files
 from kohakuterrarium.modules.output.widgets.service import WidgetMessage
 from kohakuterrarium.session.store.lifecycle.version import (
     FORMAT_VERSION,
@@ -1630,9 +1634,10 @@ class TestSessionIntegration:
                 assert native_pair[1]["tool_call_id"] == "echo-1"
                 assert "echoed: retained result" in native_pair[1]["content"]
             expected_context = initial_context
+            # Opening a file reads the last event, for its id.
             historical_keys = {
                 f"plain:e{index:06d}"
-                for index in range(clean_store._event_seq["plain"])
+                for index in range(clean_store._event_seq["plain"] - 1)
             }
             full_reads = []
             get_events = SessionStore.get_events
@@ -1722,7 +1727,9 @@ class TestSessionIntegration:
                         await continued.stop()
                         historical_keys.update(
                             f"plain:e{index:06d}"
-                            for index in range(continuation_store._event_seq["plain"])
+                            for index in range(
+                                continuation_store._event_seq["plain"] - 1
+                            )
                         )
                         continuation_store.close(update_status=False)
                 if next_turn < 4:
@@ -2098,6 +2105,7 @@ class TestSessionIntegration:
         # already covers them, so no duplicate blocks land.
         assert fts_memory.index_events("seeker", events) == 0
         # FTS-only memory reports no vector index.
+        assert not read_entry_from_disk(session_path).has_vector_index
         fts_stats = fts_memory.get_stats()
         assert fts_stats["has_vectors"] is False
         assert fts_stats["vec_blocks"] == 0
@@ -2143,6 +2151,8 @@ class TestSessionIntegration:
         vector_count = sem_memory.get_stats()["vec_blocks"]
         sem_memory.close()
         fts_memory.close()
+        # The list of saved sessions offers to build the vectors again.
+        assert read_entry_from_disk(session_path).has_vector_index
         reopened_mem = HistoryIndex(str(session_path))
         try:
             assert reopened_mem.has_vectors
@@ -2530,28 +2540,19 @@ class TestSessionIntegration:
 
         # A mutate callable that RAISES is wrapped into a RuntimeError —
         # the partial child file is cleaned up, not left half-written.
+        listed_meanwhile = []
+
         def boom(event: dict) -> dict:
+            listed_meanwhile.extend(all_session_files(tmp_path))
             raise RuntimeError("mutator blew up")
 
         boom_path = tmp_path / "brancher-boom.kohakutr.v2"
-        original_unlink = Path.unlink
-        cleanup_paths = []
-
-        def guarded_unlink(path, *args, **kwargs):
-            if path == boom_path:
-                admission = try_fast(path, eligible=True)
-                if admission.lease is not None:
-                    admission.lease.finish(source_released=True)
-                assert admission.reason == "legacy_enrolled"
-                cleanup_paths.append(path)
-            return original_unlink(path, *args, **kwargs)
-
-        with monkeypatch.context() as cleanup:
-            cleanup.setattr(Path, "unlink", guarded_unlink)
-            with pytest.raises(RuntimeError, match="mutate callable raised"):
-                store.fork(str(boom_path), at_event_id=fork_point_id, mutate=boom)
-        assert cleanup_paths == [boom_path]
-        assert not boom_path.exists()  # partial output removed
+        before = sorted(tmp_path.iterdir())
+        with pytest.raises(RuntimeError, match="mutate callable raised"):
+            store.fork(str(boom_path), at_event_id=fork_point_id, mutate=boom)
+        # Half a fork is no session, also when KT ends in the middle of it.
+        assert session_path in listed_meanwhile and boom_path not in listed_meanwhile
+        assert sorted(tmp_path.iterdir()) == before
 
         # A mutate callable that returns a NON-dict is a TypeError, and
         # again leaves no partial file behind.
@@ -3056,31 +3057,24 @@ class TestSessionIntegration:
         snap_v1.close()
 
         partial_path = path_for_version(snap_v1_path, 2)
-        original_flush, original_unlink = SessionStore.flush, Path.unlink
-        cleanup_paths = []
+        original_flush, listed_meanwhile = SessionStore.flush, []
 
         def failed_flush(store):
-            if Path(store.path) == partial_path:
+            if store.meta.get("migrated_from"):
+                listed_meanwhile.extend(all_session_files(tmp_path))
                 raise OSError("migration output failure")
             return original_flush(store)
 
-        def guarded_unlink(path, *args, **kwargs):
-            if path == partial_path:
-                admission = try_fast(path, eligible=True)
-                if admission.lease is not None:
-                    admission.lease.finish(source_released=True)
-                assert admission.reason == "legacy_enrolled"
-                cleanup_paths.append(path)
-            return original_unlink(path, *args, **kwargs)
-
+        before = snap_v1_path.read_bytes()
         with monkeypatch.context() as cleanup:
             cleanup.setattr(SessionStore, "flush", failed_flush)
-            cleanup.setattr(Path, "unlink", guarded_unlink)
             with pytest.raises(RuntimeError, match="migration output failure"):
                 ensure_latest_version(snap_v1_path)
-        assert cleanup_paths == [partial_path]
-        assert snap_v1_path.exists() and not partial_path.exists()
+        # A kill at that point would not leave half a session as the newest file.
+        assert snap_v1_path in listed_meanwhile and partial_path not in listed_meanwhile
+        assert not partial_path.exists() and not list(tmp_path.glob(".*.migrating*"))
         snap_migrated_path = ensure_latest_version(snap_v1_path)
+        assert snap_v1_path.read_bytes() == before
         assert snap_migrated_path == path_for_version(snap_v1_path, 4)
         snap_migrated = SessionStore(str(snap_migrated_path))
         try:

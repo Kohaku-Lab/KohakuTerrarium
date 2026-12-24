@@ -178,7 +178,7 @@ def normalize_tool_result(
 
 def most_output(tool: Any) -> int:
     """How much output of ``tool`` its caller gets; 0 for all of it."""
-    return tool.config.max_output if isinstance(tool, BaseTool) else DEFAULT_MAX_OUTPUT
+    return tool.output_limit if isinstance(tool, BaseTool) else DEFAULT_MAX_OUTPUT
 
 
 def truncate_text_utf8(

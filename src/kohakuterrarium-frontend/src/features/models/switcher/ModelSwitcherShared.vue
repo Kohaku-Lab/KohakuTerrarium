@@ -23,11 +23,11 @@
         <el-icon class="shrink-0 ml-auto text-warm-400"><ArrowDown /></el-icon>
       </template>
     </button>
-    <el-drawer v-model="popoverVisible" :direction="drawerDirection" :with-header="false" :size="drawerSize" :modal="true" :close-on-click-modal="true" :destroy-on-close="false" append-to-body class="model-switcher-drawer">
+    <el-drawer v-model="popoverVisible" :direction="drawerDirection" :with-header="false" :size="drawerSize" :modal="true" :close-on-click-modal="true" :destroy-on-close="false" append-to-body class="model-switcher-drawer" @open-auto-focus="startList">
       <div class="model-switcher-body flex flex-col gap-3 p-3 h-full overflow-hidden">
         <!-- Search -->
         <div class="flex items-center gap-2">
-          <el-input v-model="searchQuery" size="small" :placeholder="t('switcher.search')" clearable @keydown.esc="popoverVisible = false" />
+          <el-input ref="searchField" v-model="searchQuery" size="small" :placeholder="t('switcher.search')" clearable @keydown.esc="popoverVisible = false" @keydown="enterRows($event, list)" />
           <el-button size="small" :title="showCatalog ? t('switcher.refreshFrom', { provider: draftProvider }) : t('switcher.refreshSaved')" :loading="refreshing || catalogBusy" @click="refreshInventory">{{ t("switcher.refresh") }}</el-button>
         </div>
 
@@ -49,13 +49,13 @@
               <button type="button" role="tab" :aria-selected="showSaved" :aria-controls="`${uid}-list`" :tabindex="showSaved ? 0 : -1" :title="t('switcher.savedPresets')" class="source-tab" :class="{ 'is-active': showSaved }" @click="showSaved = true">{{ t("switcher.savedPresets") }}</button>
             </div>
             <div v-else class="model-switcher-heading">{{ t("switcher.savedPresets") }}</div>
-            <div :id="`${uid}-list`" :key="[draftProvider, showCatalog].join('/')" :role="catalogBackend ? 'tabpanel' : 'region'" :aria-label="t(showCatalog ? 'switcher.providerModels' : 'switcher.savedPresets')" class="min-h-0 flex-1 overflow-y-auto">
+            <div :id="`${uid}-list`" ref="list" :key="[draftProvider, showCatalog].join('/')" :role="catalogBackend ? 'tabpanel' : 'region'" :aria-label="t(showCatalog ? 'switcher.providerModels' : 'switcher.savedPresets')" class="min-h-0 flex-1 overflow-y-auto" @keydown="moveInRows($event, list, { leave: focusSearch, apply: applySelection })">
               <div v-if="providersError" class="text-warm-500 kt-text-caption p-2" role="status">{{ providersError }}</div>
               <div v-if="inventoryError" class="text-coral kt-text-caption p-2" role="alert">{{ t("switcher.savedFailed", { error: inventoryError }) }}</div>
               <template v-if="showCatalog">
                 <div v-if="!catalogBackend.available && filteredCatalog.length" class="text-warm-500 kt-text-caption p-2">{{ t("switcher.configureProvider") }}</div>
                 <template v-for="row in filteredCatalog.slice(0, catalogLimit)" :key="row.id">
-                  <button type="button" class="model-row" :class="{ 'is-active': selectedId === row.id }" @click="row.stalePreset ? refreshCatalogSelection() : (selectedId = row.id)">
+                  <button type="button" :tabindex="row.id === tabStop ? 0 : -1" class="model-row" :class="{ 'is-active': selectedId === row.id }" @click="row.stalePreset ? refreshCatalogSelection() : (selectedId = row.id)">
                     <span class="font-medium kt-text-body truncate">{{ row.preset?.model && row.preset.model !== row.id ? row.preset.name : row.name || row.id }}</span>
                     <span v-if="row.stalePreset" class="kt-text-micro text-warm-500">{{ t("switcher.refreshPreset") }}</span>
                     <span v-else-if="row.preset?.model && row.preset.model !== row.id" class="kt-text-micro text-warm-400 font-mono truncate">{{ row.preset.model }}</span>
@@ -72,7 +72,7 @@
                 </div>
               </template>
               <template v-else>
-                <button v-for="preset in filteredPresets" :key="preset.name" type="button" class="model-row" :class="{ 'is-active': draftPreset === preset.name, 'is-unavailable': !preset.available }" @click="selectPreset(preset.name)">
+                <button v-for="preset in filteredPresets" :key="preset.name" type="button" :tabindex="preset.name === tabStop ? 0 : -1" class="model-row" :class="{ 'is-active': draftPreset === preset.name, 'is-unavailable': !preset.available }" @click="selectPreset(preset.name)">
                   <div class="flex items-center gap-2 w-full">
                     <span class="font-medium kt-text-body truncate">{{ preset.name }}</span>
                     <span v-if="preset.is_default" class="kt-text-micro px-1 rounded bg-iolite/20 text-iolite uppercase shrink-0">{{ t("switcher.default") }}</span>
@@ -133,7 +133,7 @@
 </template>
 
 <script setup>
-import { computed, ref, reactive, toValue, useId, watch, onMounted, onUnmounted } from "vue"
+import { computed, nextTick, ref, reactive, toValue, useId, watch, onMounted, onUnmounted } from "vue"
 import { ElButton, ElCheckbox, ElDrawer, ElIcon, ElInput, ElMessage, ElOption, ElSelect } from "element-plus"
 import { ArrowDown } from "@element-plus/icons-vue"
 
@@ -148,6 +148,7 @@ import { rowSelectable, selectableRows } from "@/features/models/inventory/model
 
 import { useModelSwitcherContext } from "./modelSwitcherContext"
 import { moveTabFocus } from "@/features/shell/tabs/strip/tabFocus"
+import { enterRows, moveInRows, showChosen } from "./rowKeys"
 import { useSwitcherCatalog } from "./useSwitcherCatalog"
 
 // The model picker. Which instance it is for, how a switch is sent and which
@@ -172,6 +173,8 @@ const uid = `model-switcher-${useId()}`
 const applying = ref(false)
 const popoverVisible = ref(false)
 const searchQuery = ref("")
+const searchField = ref(null)
+const list = ref(null)
 
 // Mobile → bottom drawer (full-bleed sheet).  Desktop → right-side
 // drawer (sized to fit common widths without dominating the screen).
@@ -270,6 +273,24 @@ const filteredPresets = computed(() => {
     if (a.available !== b.available) return a.available ? -1 : 1
     return Number(b.source === "user") - Number(a.source === "user")
   })
+})
+
+// The one row of the list that Tab reaches: the chosen one, or the first.
+const tabStop = computed(() => {
+  const names = showCatalog.value ? filteredCatalog.value.slice(0, catalogLimit.value).map((row) => row.id) : filteredPresets.value.map((m) => m.name)
+  const chosen = showCatalog.value ? selectedId.value : draftPreset.value
+  return names.includes(chosen) ? chosen : names[0]
+})
+
+// A search without a match in the list shown goes on to the saved models that match.
+watch([searchQuery, catalogBusy], () => {
+  if (!searchQuery.value.trim() || catalogBusy.value || (showCatalog.value ? filteredCatalog : filteredPresets).value.length) return
+  const query = searchQuery.value.trim().toLowerCase()
+  const holds = (name) => selectableModels.value.some((m) => providerOf(m) === name && `${m.name} ${m.model} ${name}`.toLowerCase().includes(query))
+  const provider = [draftProvider.value, ...providerOptions.value.map((p) => p.name)].find(holds)
+  if (!provider) return
+  selectProvider(provider)
+  showSaved.value = true
 })
 
 // Look up the draft preset's full record so the variation panel can
@@ -633,9 +654,19 @@ watch([activeInstanceId, selectedTarget, popoverVisible, draftProvider, showSave
 watch(popoverVisible, (open) => {
   if (!open) return
   alsoForNew.value = false
+  searchQuery.value = ""
   resetDraftFromCurrent()
   revalidateIfStale().then(() => reconcileDraft())
 })
+const focusSearch = () => searchField.value?.input?.focus({ preventScroll: true })
+// The drawer first takes the focus itself, one tick after this event.
+async function startList() {
+  await nextTick()
+  await nextTick()
+  showChosen(list.value)
+  if (!isCompact.value) focusSearch()
+}
+watch([popoverVisible, draftProvider, showCatalog, () => models.value.length], ([open]) => open && showChosen(list.value), { flush: "post" })
 
 watch(currentModel, () => {
   if (!popoverVisible.value) resetDraftFromCurrent()

@@ -183,27 +183,23 @@ class TestReadEntryFromDisk:
             )
             store.events[key] = invalid_json
             store.meta["optional"] = invalid_json
-            store.state["vec_dimensions"] = invalid_json
             store.append_event("alice", "user_input", {"content": "still readable"})
             store.flush()
             entry = read_entry_from_disk(path)
             assert entry is not None
             assert entry.preview == "still readable"
-            assert entry.has_vector_index is False
 
     def test_index_read_does_not_write_live_session_wal(self, session_dir):
         path = session_dir / "live.kohakutr"
         with closing(SessionStore(path)) as store:
             store.init_meta("sid", "agent", "", "", ["alice"])
             store.append_event("alice", "user_input", {"content": "WAL-only input"})
-            store.state["vec_dimensions"] = 384
             store.flush()
             wal = Path(str(path) + "-wal")
             before = (path.read_bytes(), wal.read_bytes(), wal.stat().st_mtime_ns)
             entry = read_entry_from_disk(path)
             assert entry is not None
             assert entry.preview == "WAL-only input"
-            assert entry.has_vector_index
             assert (
                 path.read_bytes(),
                 wal.read_bytes(),

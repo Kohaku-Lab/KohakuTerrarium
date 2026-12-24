@@ -63,15 +63,16 @@ async def test_a_long_answer_is_cut_and_the_rest_is_found(tmp_path):
         ]
     )
 
-    async def asked(text: str) -> dict[str, str]:
+    async def asked(text: str, settled: bool = True) -> dict[str, str]:
         """The answers to the calls of one turn, by the name of the tool."""
         await creature.agent.run(text, timeout=90)
-        await creature.agent.wait_until_settled()
-        users = [[str(one["content"]) for one in call] for call in llm.call_log]
+        if settled:
+            await creature.agent.wait_until_settled()
         turn, begins = next(
-            (call, said.index(text))
-            for call, said in zip(reversed(llm.call_log), reversed(users))
-            if text in said
+            (call, at)
+            for call in reversed(llm.call_log)
+            for at, one in enumerate(call)
+            if one["role"] == "user" and text in str(one["content"])
         )
         said = [one for one in turn[begins:] if one["role"] == "tool"]
         return {one["name"]: one["content"] for one in said}
@@ -115,9 +116,30 @@ async def test_a_long_answer_is_cut_and_the_rest_is_found(tmp_path):
                 match="go on reading",
                 calls=[("read", {"path": "long.txt", "offset": goes_on, "limit": 1})],
             ),
+            ScriptEntry(
+                match="serve it",
+                calls=[
+                    (
+                        "bash",
+                        {"command": "echo up; sleep 60", "run_in_background": True},
+                    )
+                ],
+            ),
             ScriptEntry("Seen."),
         ]
         rest = await asked("and the rest")
         assert f"第 {int(at) - 1} 列：水面下" in rest["read"]
         assert "step 20000" in rest["grep"]
         assert lines[goes_on - 1] in (await asked("go on reading"))["read"]
+
+        # So is what a command has written that still runs.
+        creature.agent.executor.start_seconds = 0.5
+        serving = (await asked("serve it", settled=False))["bash"]
+        file = re.search(r"Its output so far \((.+?)\)", serving)[1]
+        llm.script += [
+            ScriptEntry(match="how is it", calls=[("read", {"path": file})]),
+            ScriptEntry("Seen."),
+        ]
+        assert (
+            (await asked("how is it", settled=False))["read"].rstrip().endswith("\tup")
+        )

@@ -20,6 +20,7 @@ from kohakuterrarium.llm.recovery.errors import (
     SPENT,
     ErrorClass,
     classify_openai_error,
+    duration,
     error_payload,
     names_passing_fault,
     provider_error_text,
@@ -32,7 +33,7 @@ _GROWTH = (1, 2, 4, 10, 20)
 _LONGEST_TOLD_S = 31 * 24 * 3600.0
 # A turn is not held open longer than this for a time that a service tells.
 LONGEST_WAIT_S = 6 * 3600.0
-_LIMITS = {"tries": (0, 10_000), "first_wait": (0.0, 24 * 3600.0)}
+LIMITS = {"tries": (0, 10_000), "first_wait": (0.0, 24 * 3600.0)}
 
 # By module, so that nothing is imported that has not raised an error yet.
 _TRANSPORT_ERRORS = {
@@ -61,8 +62,6 @@ _TOLD = re.compile(
 _DATE = re.compile(
     r"(\d{4}-\d\d-\d\d)(?:T| at | )(\d\d:\d\d(?::\d\d)?)(?:\.\d+)?\s*(?:Z|UTC|\+00:00)"
 )
-_PART = re.compile(r"(\d+(?:\.\d+)?)\s*(ms|h|m|s)", re.IGNORECASE)
-_UNIT_S = {"ms": 0.001, "s": 1.0, "m": 60.0, "h": 3600.0}
 
 
 @dataclass(frozen=True)
@@ -108,9 +107,9 @@ def outage_fields(value: Any) -> dict[str, Any]:
         if key == "enabled" and isinstance(given, bool):
             fields[key] = given
             continue
-        if key not in _LIMITS:
+        if key not in LIMITS:
             raise ConfigError(f"outage.{key}: known are enabled, tries, first_wait")
-        low, high = _LIMITS[key]
+        low, high = LIMITS[key]
         kinds = int if key == "tries" else (int, float)
         if isinstance(given, bool) or not isinstance(given, kinds):
             raise ConfigError(f"outage.{key}: {given!r} is not a number")
@@ -194,10 +193,10 @@ def told_time(exc: BaseException, now: float) -> float | None:
         waits.append(_date(_get(_get(payload, "metadata"), "resets_at"), now))
         details = _get(payload, "details")
         for detail in details if isinstance(details, list) else ():
-            waits.append(_duration(str(_get(detail, "retryDelay") or "")))
+            waits.append(duration(str(_get(detail, "retryDelay") or "")))
     said = provider_error_text(exc)
     if told := _TOLD.search(said):
-        waits.append(_duration(told[1]))
+        waits.append(duration(told[1]))
     if any(word in said.lower() for word in _QUOTA):
         waits.append(_date(said, now))
     for wait in waits:
@@ -227,14 +226,6 @@ def _date(text: Any, now: float) -> float | None:
     return at.replace(tzinfo=timezone.utc).timestamp() - now if at else None
 
 
-def _duration(text: str) -> float | None:
-    """Seconds in ``6m0s``, ``1.5s`` or ``20ms``."""
-    parts = _PART.findall(text)
-    if not parts:
-        return None
-    return sum(float(number) * _UNIT_S[unit.lower()] for number, unit in parts)
-
-
 class Turns:
     """Gives everybody who waits for the same service a second of their own."""
 
@@ -252,6 +243,7 @@ class Turns:
 
 
 __all__ = [
+    "LIMITS",
     "LONGEST_WAIT_S",
     "OutagePolicy",
     "PassingFault",

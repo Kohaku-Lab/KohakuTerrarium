@@ -4,22 +4,11 @@
  * tells who waits and the start of the question. Pure functions.
  */
 
-import { isOpenQuestion } from "@/features/chat/widgets/widgetModel"
 import { withQuestionsBeside } from "@/features/chat/store/questions"
 import { goesOn } from "@/features/questions/model"
 import { creatureNameFor } from "@/features/session/model/creatureKeys"
-import { otherMachine } from "@/features/session/model/sessionModel"
-
-const PROMPTS = new Set(["confirm", "ask_text", "selection", "card"])
-
-/** Whether `message` is a question that still waits for its answer. */
-export function isOpenPrompt(message) {
-  return !!message && PROMPTS.has(message.uiEventType) && isOpenQuestion(message)
-}
-
-/** Whether the turn stands still until `message` is answered; a card only offers something, and some questions are left open. */
-export const holdsTurn = (message) =>
-  isOpenPrompt(message) && message.uiEventType !== "card" && !goesOn(message)
+import { otherMachine } from "@/features/session/model/creatures"
+import { isOpenPrompt } from "@/features/questions/open"
 
 /** Whether the creature of `item` goes on without its answer. */
 export const isPatient = (item) =>
@@ -46,11 +35,18 @@ export const openCount = (items) =>
  * from `chatOf(scope)`), then who waits in the other sessions of `rows`.
  * What a creature asks whose machine is away can be answered only later, and is left out.
  * An item without its `message` has what the server says of it as `asked`.
- * A row read before `settledAt(waiterKey)` is out of date for that creature.
+ * A row read before `settledAt(waiterKey)` is out of date for that creature; one that is
+ * `answered(waiterKey)` has an answer of this page on its way.
  * Questions whose creature goes on come last, also those of sessions that do not run:
  * such an item has its `row`.
  */
-export function waitingItems({ targets, rows, chatOf, settledAt = () => 0 }) {
+export function waitingItems({
+  targets,
+  rows,
+  chatOf,
+  settledAt = () => 0,
+  answered = () => false,
+}) {
   const items = []
   const later = []
   const askedBy = (sessionId, who) =>
@@ -105,7 +101,10 @@ export function waitingItems({ targets, rows, chatOf, settledAt = () => 0 }) {
       })
     }
   }
-  return [...items.filter((item) => !isPatient(item)), ...items.filter(isPatient)]
+  const open = items.filter(
+    ({ message, sessionId, who }) => message || !answered(waiterKey(sessionId, who)),
+  )
+  return [...open.filter((item) => !isPatient(item)), ...open.filter(isPatient)]
 }
 
 /** `items` by session, each `{id, items}`, in the order of its first item. */

@@ -24,12 +24,11 @@ from kohakuterrarium.browser.launch import (
     Candidate,
     LaunchPlan,
 )
-from kohakuterrarium.browser.options import BrowserOptions
+from kohakuterrarium.browser.policy import ReachNow
 from kohakuterrarium.browser.processes import kill_tree
 from kohakuterrarium.browser.profiles import claim_profile
 from kohakuterrarium.browser.program.here import CHROMIUM, NAMES, PROGRAM
 from kohakuterrarium.browser.protocol import Driver, EventSink, PageDriver
-from kohakuterrarium.browser.proxy import FilteringProxy
 from kohakuterrarium.utils.file.lock import FileLock, FileLockBusy
 
 SIGNING_IN = (
@@ -86,9 +85,11 @@ class KeptBrowser:
 
     # ── for sessions ─────────────────────────────────────────────────
 
-    async def lease(self, plan: LaunchPlan, sink: EventSink) -> tuple[Lease, Run]:
+    async def lease(
+        self, plan: LaunchPlan, sink: EventSink, reach: ReachNow | None = None
+    ) -> tuple[Lease, Run]:
         """A part in the running browser, which is started when none runs."""
-        joining = self._keep(self._join(plan, sink))
+        joining = self._keep(self._join(plan, sink, reach))
         try:
             return await asyncio.shield(joining)
         except asyncio.CancelledError:
@@ -99,7 +100,9 @@ class KeptBrowser:
         if not joining.cancelled() and joining.exception() is None:
             self._keep(joining.result()[0].close_context())
 
-    async def _join(self, plan: LaunchPlan, sink: EventSink) -> tuple[Lease, Run]:
+    async def _join(
+        self, plan: LaunchPlan, sink: EventSink, reach: ReachNow | None
+    ) -> tuple[Lease, Run]:
         async with self._turn:
             if self.signing_in:
                 raise BrowserUnavailableError(SIGNING_IN)
@@ -107,7 +110,9 @@ class KeptBrowser:
                 await self._end()
                 self._run = await self._start(plan.viewport, plan.timeout_s)
             run = self._run
-            lease = Lease(run, sink, plan.viewport, self._left)
+            lease = Lease(run, sink, plan.viewport, self._left, reach)
+            if not run.reach().own_servers:
+                await run.proxy.rejudge()
             if len(run.leases) == 1 and not run.shown:
                 for page in run.routing.unowned():
                     run.routing.give(page, sink)
@@ -219,7 +224,7 @@ class KeptBrowser:
     ) -> KeptWindow:
         """A window of a browser of its own, which starts empty and leaves nothing."""
         program, path = self._program()
-        run = Run(program, None, FilteringProxy(BrowserOptions().network_policy()))
+        run = Run(program, None)
         async with around():
             try:
                 await self._launch(run, path, None, LAUNCH_TIMEOUT_S, bounds)
@@ -266,8 +271,7 @@ class KeptBrowser:
         program, path = self._program()
         profile = self.folder.profile(program)
         await self._take_folder(profile)
-        proxy = FilteringProxy(BrowserOptions().network_policy())
-        run = Run(program, viewport, proxy)
+        run = Run(program, viewport)
         try:
             run.claim = await claim_profile(str(profile))
             await self._launch(run, path, profile, timeout_s, bounds)

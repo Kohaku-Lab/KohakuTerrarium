@@ -99,6 +99,15 @@ class TestTruncateUtf8:
         shown = cut.split("\n... [")[0].split("\n")
         assert text.split("\n")[goes_on - 1].startswith(shown[-1])
 
+    def test_a_printed_output_keeps_its_end(self):
+        # The fault: the error at the end of a long build log is cut off.
+        text = "first line\n" + "x" * 5000 + "\nlast: 3 failed 池"
+        out, meta = truncate_text_utf8(text, 400, tool_name="bash", saved_to="all.log")
+        assert out.startswith("first line") and out.endswith("3 failed 池")
+        assert "all.log" in out and len(out) < 900
+        kept = len(text.encode()) - meta["omitted_text_bytes"]
+        assert 390 < kept <= 400
+
     def test_multibyte_safe_decode(self):
         # 3-byte chars — split position cannot fall mid-character.
         text = "日本語" * 10

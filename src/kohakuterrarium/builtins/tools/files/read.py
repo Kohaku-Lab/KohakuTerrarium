@@ -186,7 +186,7 @@ class ReadTool(BaseTool):
             return ToolResult(error=not_text(file_path))
 
         first = max(offset, 1)
-        most = self.config.max_output
+        most = self.output_limit
         if "max_output_bytes" in self.config.extra:
             most = int(self.config.extra["max_output_bytes"])
         try:

@@ -758,17 +758,17 @@ Response：`{"current": {...}, "parent": str|null, "roots": [...], "directories"
 - Query 參數：`path` (必填)、`session` 與 `creature` (選填，須一起提供)。
 - Response：`{"path", "content", "size", "modified", "language"}`。
 
-提供 `session` 與 `creature` 時，讀取範圍限於該生物：`path` 可以相對於其工作目錄，
-也可以是該工作階段的 artifact URL；範圍外的路徑（經由 `..`、連結、網路共用或 URL）以 `outside` 拒絕，
-超過 2 MB 的文字以 `too_large` 拒絕。生物只在發出請求的使用者自己的 engine 中尋找，
+提供 `session` 與 `creature` 時，讀的是該生物所指的檔案：`path` 可以相對於其工作目錄，
+也可以是該工作階段的 artifact URL；也可以在工作目錄之外，只要呼叫者能讀那裡的檔案。
+工作目錄以外的網路共用以 `outside` 拒絕，URL 以 `invalid` 拒絕，超過 2 MB 的文字以 `too_large` 拒絕。生物只在發出請求的使用者自己的 engine 中尋找，
 檔案在執行該生物的機器上讀取。
 
 ### `GET /api/files/raw`
 
-傳回檔案的原始位元組與 media type。Query 參數、範圍與錯誤同 `GET /api/files/read`，限定範圍時上限為 32 MB，
+傳回檔案的原始位元組與 media type。Query 參數與錯誤同 `GET /api/files/read`，生物的檔案上限為 32 MB，
 帶 `download=true` 時沒有上限。
 回應帶有 `X-Content-Type-Options: nosniff`；HTML、SVG、XML 另帶沙箱化的 `Content-Security-Policy`，
-限定範圍時 HTML 以 `text/plain` 傳回。
+生物的 HTML 以 `text/plain` 傳回。
 
 - `conversation` 與 `speaker` 指出顯示該檔案的 session 和生物，檔案便在該 session 所在的機器上
   讀取；那台機器沒有連線時傳回 `503`，code 為 `away`。
@@ -1143,6 +1143,7 @@ Response：`{"status": "removed", "name"}`。
 - `{"type": "ui_reply", "event_id", "action_id", "values"?}`：回答問題或核准。回答是 `ui_reply_ack`，`status` 為 `accepted`、`superseded`（已在別處回答）或 `unknown`（已經沒有人在等這個回答）。
 - `client_hello`（`{renderers: {...}}`）、`widget_msg`、`widget_state` 與 `inline_ui_state`：用戶端能畫哪些
   [小工具](../guides/chat-widgets.md)，以及裡面發生的事。
+- `{"type": "ping"}`：回答是 `{"type": "pong"}`。手機斷線一陣子之後，留著的連線可能已經傳不了任何東西，這樣就能發現。
 
 連線會在你已經接上生物之後才打開：這時再讀取歷史，兩者之間就不會漏掉任何東西。如果某台機器三秒沒有回應，連線會先打開，之後才送來
 `{"type": "attached"}`：收到時再讀一次歷史。

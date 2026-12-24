@@ -11,14 +11,14 @@ from kohakuterrarium.core.agent.history.raw_history import (
     prepare_raw_prefix_for_target,
 )
 from kohakuterrarium.core.agent.turn.inbound import JOINED_EVENTS
-from kohakuterrarium.core.compact.branch import (
-    compact_source_path_from_event,
-    is_summary_message,
-)
+from kohakuterrarium.core.compact.branch import compact_source_path_from_event
 from kohakuterrarium.core.compact.splice import REATTACHED
 from kohakuterrarium.core.conversation.branch import build_branch_conversation
 from kohakuterrarium.core.conversation.continuation import normalize_branch_view
-from kohakuterrarium.core.conversation.locator import is_answerable_message
+from kohakuterrarium.core.conversation.locator import (
+    is_answerable_message,
+    is_summary_message,
+)
 from kohakuterrarium.core.conversation.snapshot import (
     replay_context,
     replayed_compact_state,

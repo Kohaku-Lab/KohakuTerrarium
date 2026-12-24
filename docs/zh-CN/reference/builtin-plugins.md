@@ -532,7 +532,7 @@ slash 命令 `/computer` 列出保留的桌面，`/computer reset` 让这只生�
 | `block_hosts` | list[str] | `[]` | 页面永远不能连到的主机；最先检查。这里的 IP 地址也会挡下解析到它的主机名称。 |
 | `allow_loopback` | bool | true | 允许 loopback 地址（本机开发服务器）。 |
 | `allow_private` | bool | true | 允许私有、电信级 NAT 与 IPv6 unique-local 地址。 |
-| `allow_host_api` | bool | false | 允许本机上的 KohakuTerrarium 服务器（API、多节点、MCP）。 |
+| `allow_host_api` | bool | true | 允许本机上的 KohakuTerrarium 服务器（API、多节点、MCP）。 |
 | `secrets` | dict | `{}` | 密钥名称，各自对应 `{env: VAR_NAME, origins: [...]}`（非空的 `scheme://host[:port]` 列表），供 `type` 动作使用；只会输入到这些来源，值会从结果中遮蔽。 |
 | `nav_timeout_s` | float | 30 | 导览超时秒数。 |
 | `action_timeout_s` | float | 5 | 每个动作的超时秒数；`browser_act` 的一个动作超过 60 秒算卡住，若（此值 + 10 秒）的三倍更长则取后者。 |
@@ -550,7 +550,8 @@ slash 命令 `/computer` 列出保留的桌面，`/computer reset` 让这只生�
   所有进程一起被强制结束。
 - **网络。** 所有流量都经过会话拥有的过滤代理，每一跳、每个子资源、弹出窗口与
   WebSocket 都会被判断。loopback 与私有地址默认放行，可用 option 关闭；本机上
-  KohakuTerrarium 自己的服务器埠默认拒绝（`allow_host_api` 可放行）；link-local 地址
+  KohakuTerrarium 自己的服务器端口默认放行，关闭 `allow_host_api` 或启用没有
+  `host_api: allow` 的 sandbox 时拒绝；link-local 地址
   （含云端 metadata）一律拒绝。
 - **sandbox。** 代理依宿主此刻发布的 sandbox `network_policy` 服务判定每条新连接；
   只要还有连接开着，每 2 秒重新判定已开的连接（每次浏览器调用时也立刻判定），

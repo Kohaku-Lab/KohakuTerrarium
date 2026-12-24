@@ -6,6 +6,8 @@ from contextlib import asynccontextmanager
 from contextvars import ContextVar
 from typing import TYPE_CHECKING, Any
 
+from kohakuterrarium.utils.file.look import one_look
+
 if TYPE_CHECKING:
     from kohakuterrarium.screen.source import Source
 
@@ -22,7 +24,7 @@ _read: ContextVar[dict[int, list[str]] | None] = ContextVar(
 async def screens_read(creatures: Iterable[Any]) -> AsyncIterator[None]:
     """Inside the block :func:`screens_of` reads no settings for ``creatures``."""
     agents = [getattr(creature, "agent", None) for creature in creatures]
-    found = await asyncio.to_thread(lambda: {id(one): _look(one) for one in agents})
+    found = await asyncio.to_thread(_look_together, agents)
     token = _read.set(found)
     try:
         yield
@@ -34,6 +36,11 @@ def screens_of(agent: Any) -> list[str]:
     """The places a creature works at with mouse and keyboard, and its browser."""
     found = (_read.get() or {}).get(id(agent))
     return _look(agent) if found is None else list(found)
+
+
+def _look_together(agents: list[Any]) -> dict[int, list[str]]:
+    with one_look():
+        return {id(agent): _look(agent) for agent in agents}
 
 
 def _look(agent: Any) -> list[str]:

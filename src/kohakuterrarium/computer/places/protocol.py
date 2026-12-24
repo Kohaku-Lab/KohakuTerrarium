@@ -188,6 +188,11 @@ class Screen(Protocol):
         ...
 
     @property
+    def slow(self) -> bool:
+        """Whether ``view`` has to get its pictures in a slower way than usual."""
+        ...
+
+    @property
     def note(self) -> str:
         """What the creature should know of this very desk: shown with a look, and after
         steps when it is new."""

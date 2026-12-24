@@ -2,7 +2,7 @@
 
 import { changeCounts } from "@/features/chat/tools/change/changeHunks"
 import { startsTurn } from "@/features/chat/message/answers"
-import { fullPath, pathKey } from "@/features/session/touch/files/changes"
+import { fullPath, pathKey } from "@/features/session/model/files/paths"
 import { toolCommand } from "@/features/session/model/workspace/touchedFiles"
 
 const COMMANDS = new Set(["bash", "python"])

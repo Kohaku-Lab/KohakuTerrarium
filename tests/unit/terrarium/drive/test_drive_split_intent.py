@@ -3,6 +3,7 @@
 import pytest
 
 from kohakuterrarium.terrarium.drive.split_intent import (
+    journaled_split,
     recover_split_intents,
     write_split_intent,
 )
@@ -56,3 +57,22 @@ async def test_split_intent_recovers_exact_repository_paths_and_cancels_deleted_
     assert await recover_split_intents(tmp_path) == 0
     assert not cancelled.exists()
     assert not deleted_repo.exists()
+
+
+@pytest.mark.asyncio
+async def test_a_split_that_is_carried_out_is_no_rest_of_a_crash(tmp_path):
+    """Another KT that starts a session in the folder meanwhile wrote the old rows over
+    the new ones, or failed because the intent went away under it."""
+    session, repo = tmp_path / "a.kohakutr", tmp_path / "a.db"
+    session.touch()
+    source = str(tmp_path / "source.kohakutr.drives")
+    split = (source, {"a": str(repo)}, {"a": str(session)}, {"a": _empty_payload()})
+    with journaled_split(*split):
+        assert await recover_split_intents(tmp_path) == 0
+        assert not repo.exists()
+    assert [path.name for path in tmp_path.iterdir()] == [session.name]
+
+    with pytest.raises(OSError), journaled_split(*split):
+        raise OSError("the disk is full")
+    assert await recover_split_intents(tmp_path) == 1
+    assert repo.exists()

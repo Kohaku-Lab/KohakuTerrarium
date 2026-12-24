@@ -78,7 +78,7 @@ let instances = 0
 <script setup>
 import { getActivePinia } from "pinia"
 import { computed, ref } from "vue"
-import { ElButton, ElMessageBox } from "element-plus"
+import { ElButton } from "element-plus"
 // The same file markdown math uses, so one copy is loaded.
 import katex from "katex/dist/katex.js"
 
@@ -86,6 +86,7 @@ import { translate, useI18n } from "@/platform/i18n/i18n"
 
 import AppFrame from "@/features/chat/widgets/app/AppFrame.vue"
 import { useCopy } from "@/platform/clipboard/useCopy"
+import { openExternal } from "@/platform/links/openLinks"
 import { findWidgetRenderer } from "@/ext/kinds/widgets.js"
 import { BUILTIN_KEY } from "@/features/chat/widgets/builtin.js"
 import { useKtUi } from "./context.js"
@@ -195,13 +196,7 @@ function optionClass(opt) {
   return { "ktui-quiz-right": value === String(props.node.answer), "ktui-quiz-wrong": value === choice.value && !isRight.value }
 }
 
-async function openLink() {
-  if (!linkOk.value) return
-  try {
-    await ElMessageBox.confirm(href.value, t("chat.inlineUi.openLink"), { confirmButtonText: t("chat.inlineUi.open"), cancelButtonText: t("chat.inlineUi.cancel") })
-    globalThis.open?.(href.value, "_blank", "noopener,noreferrer")
-  } catch {
-    /* dismissed */
-  }
+function openLink() {
+  if (linkOk.value) openExternal(href.value)
 }
 </script>
