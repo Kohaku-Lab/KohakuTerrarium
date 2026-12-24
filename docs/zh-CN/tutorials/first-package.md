@@ -61,7 +61,7 @@ plugins:
 `shopkit/shopkit/tools/reserve.py`：
 
 ```python
-from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
+from kohakuterrarium.modules.tool.base import BaseTool, ToolResult
 
 STOCK = {"fern": 8, "moss": 12}
 
@@ -69,7 +69,6 @@ STOCK = {"fern": 8, "moss": 12}
 class ReserveTool(BaseTool):
     tool_name = "reserve"
     description = "Reserve plants for a customer."
-    execution_mode = ExecutionMode.DIRECT
     parameters = {
         "type": "object",
         "properties": {
@@ -89,7 +88,7 @@ class ReserveTool(BaseTool):
 
 要给模型读的放进 `output`，出错的原因放进 `error`。
 
-`DIRECT` 表示模型会等到结果出来才继续。少了这一行，工具会在后台执行：回合先结束，结果稍后才以另一条消息送来，适合要跑好几分钟的工作。
+模型会等到结果出来才继续。要跑好几分钟的工具请设 `execution_mode = ExecutionMode.BACKGROUND`：回合不等它，结果稍后以另一条消息送来。
 
 ## 第 4 步：插件和它的设置
 
