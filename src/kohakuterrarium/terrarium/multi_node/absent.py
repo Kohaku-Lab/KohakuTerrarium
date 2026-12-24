@@ -34,6 +34,7 @@ def known_row(info: "CreatureInfo", node: str) -> dict[str, Any]:
         "capabilities": normalize_capabilities(info.capabilities),
         "turn": info.turn,
         "guest": info.guest,
+        "screens": list(info.screens),
     }
 
 

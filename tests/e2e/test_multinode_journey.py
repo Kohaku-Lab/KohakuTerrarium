@@ -94,6 +94,7 @@ def _write_creature_config(
     *,
     subagents: list[str] | None = None,
     extra_tools: list[str] | None = None,
+    plugins: list[str] | None = None,
 ) -> Path:
     """Write a realistic on-disk creature config dir."""
     cdir = root / f"creature_{name}"
@@ -116,6 +117,8 @@ def _write_creature_config(
         text += "subagents:\n"
         for sa in subagents:
             text += f"  - name: {sa}\n    type: builtin\n"
+    if plugins:
+        text += "plugins:\n" + "".join(f"  - name: {one}\n" for one in plugins)
     (cdir / "config.yaml").write_text(text, encoding="utf-8")
     return cdir
 
@@ -402,6 +405,7 @@ class TestMultinodeJourney:
             "alpha",
             "You are alpha.",
             extra_tools=["send_message"],
+            plugins=["browser"],
         )
         cfg_bravo = _write_creature_config(tmp_path, "bravo", "You are bravo.")
         bugs = _BugLog()
@@ -754,6 +758,11 @@ async def _drive_journey(
             bugs.check(
                 "B3: session GET creature dict carries non-empty llm_name field",
                 bool(sess_creature.get("llm_name")),
+                f"creature dict: {sess_creature!r}",
+            )
+            bugs.check(
+                "3a the page hears which screens a worker's creature has",
+                sess_creature.get("screens") == ["browser"],
                 f"creature dict: {sess_creature!r}",
             )
             model_str = str(sess_creature.get("model") or "")
