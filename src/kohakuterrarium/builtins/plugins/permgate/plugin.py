@@ -42,6 +42,17 @@ _NEVER_ASK = {
 }
 
 
+def _only_reads(tool: Any, args: dict | None) -> bool:
+    """Whether ``tool`` says clearly that a call with ``args`` changes nothing."""
+    if args is None or not isinstance(tool, BaseTool):
+        return False
+    try:
+        return tool.only_reads(args) is True
+    except Exception as e:
+        logger.warning("A tool cannot tell what its call does", error=str(e))
+        return False
+
+
 class PermGatePlugin(BasePlugin):
     """Block risky tool calls until the user explicitly approves."""
 
@@ -80,7 +91,7 @@ class PermGatePlugin(BasePlugin):
                 "type": "bool",
                 "default": False,
                 "doc": (
-                    "Do not ask about tools that change nothing: reading, "
+                    "Do not ask about calls that change nothing: reading, "
                     "searching, memory and messages. A tool named in "
                     "gated_tools is asked about all the same."
                 ),
@@ -174,8 +185,10 @@ class PermGatePlugin(BasePlugin):
                 agent_name=context.agent_name,
             )
 
-    def _gates_tool(self, tool_name: str, tool: Any = None) -> bool:
-        """Return whether a tool requires interactive approval.
+    def _gates_tool(
+        self, tool_name: str, tool: Any = None, args: dict | None = None
+    ) -> bool:
+        """Return whether a tool, or its call with ``args``, requires approval.
 
         ``tool`` is None for a call that another harness runs under the name of
         the built-in tool it resembles.
@@ -189,12 +202,16 @@ class PermGatePlugin(BasePlugin):
             return False
         if not self._skip_unchanging:
             return True
+        if _only_reads(tool, args):
+            return False
         tool = tool or get_builtin_tool(tool_name)
         return not getattr(tool, "changes_nothing", False)
 
-    def _asks_about(self, tool_name: str, tool: Any = None) -> bool:
+    def _asks_about(
+        self, tool_name: str, tool: Any = None, args: dict | None = None
+    ) -> bool:
         """Whether this call needs an answer that nobody has given yet."""
-        if not tool_name or not self._gates_tool(tool_name, tool):
+        if not tool_name or not self._gates_tool(tool_name, tool, args):
             return False
         if tool_name in self._session_approvals:
             return False
@@ -210,7 +227,7 @@ class PermGatePlugin(BasePlugin):
     ) -> str | None:
         """The tool to ask about before this call: its own, or one it stands for."""
         name = current_tool_name(tool_name)
-        if self._asks_about(name, tool):
+        if self._asks_about(name, tool, args):
             return name
         others = tool.stands_for(args) if isinstance(tool, BaseTool) else ()
         return next((other for other in others if self._asks_about(other)), None)

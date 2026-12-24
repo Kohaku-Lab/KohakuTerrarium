@@ -34,7 +34,7 @@ KohakuTerrarium 每个可扩展的介面都是一个 Python 协议。你实作�
 - 选用：工具必须与其他不安全的工具依序运行时，标记 `is_concurrency_safe = False`
 - 选用：以 `media_policy = MediaPolicy(...)` 说明结果里的图片、视频、音频如何存放与显示
 - 选用：覆盖 `get_full_documentation()`（由 `info` 框架命令加载）
-- 如果调用只读取、与用户或队伍对话、或只记代理自己的笔记，设 `changes_nothing = True`；审批（开了 `skip_unchanging` 的 `permgate`）便不会询问它
+- 如果调用只读取、与用户或队伍对话、或只记代理自己的笔记，设 `changes_nothing = True`；审批（开了 `skip_unchanging` 的 `permgate`）便不会询问它。工具只有一部分调用如此时，覆写 `only_reads(args)`，对那些调用返回 `True`
 - 设 `shows_draft = True` 并实现 `draft(arguments)`，客户端便能在模型还在写调用时显示已写出的内容（例如 `canvas`）
 
 最小工具：

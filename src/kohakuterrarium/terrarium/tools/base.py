@@ -40,10 +40,6 @@ class GroupTool(BaseTool):
         done = await link.act(gctx.caller, self.tool_name, args) if link else None
         return done or await self._run(gctx, args)
 
-    def only_reads(self, args: dict[str, Any]) -> bool:
-        """Whether the call changes nothing, so that it waits for no change."""
-        return False
-
     async def _run(self, gctx: GroupContext, args: dict[str, Any]) -> ToolResult:
         """Do the work for a caller resolved in its live graph."""
         raise NotImplementedError
