@@ -30,6 +30,8 @@ class TestTextBounds:
     def test_first_nonempty_line_skips_blanks_and_clamps(self):
         assert first_nonempty_line("") == ""
         assert first_nonempty_line(" \n\t") == ""
+        assert first_nonempty_line("# Files\n\nReads files.") == "Reads files."
+        assert first_nonempty_line("# Files\n---") == "Files"
         assert first_nonempty_line("\n  first   line \nsecond") == "first line"
         long = first_nonempty_line("x" * 500, 120)
         assert len(long) == 120
@@ -48,9 +50,9 @@ class TestTextBounds:
 
 class TestParsePage:
     def test_defaults_and_clamps(self):
-        assert parse_page({}) == (0, 10)
+        assert parse_page({}) == (0, 50)
         assert parse_page({"offset": 10, "limit": 50}) == (10, 50)
-        assert parse_page({"offset": -5, "limit": 999}) == (0, 50)
+        assert parse_page({"offset": -5, "limit": 999}) == (0, 200)
         assert parse_page({"offset": "20", "limit": "3"}) == (20, 3)
         assert parse_page({"offset": "bad", "limit": 0}) == (0, 1)
 
@@ -106,7 +108,11 @@ class TestSearchTools:
         ]
         assert len(search_tools(servers, "CAFÉ straße")) == 1
         assert len(search_tools(servers, "café read straße")) == 1
-        assert search_tools(servers, "café missing") == []
+        assert search_tools(servers, "missing") == []
+
+    def test_a_sentence_finds_the_tools_with_the_most_of_its_words(self):
+        hits = search_tools(self._servers(), "how do I sum up the numbers in files?")
+        assert [h.tool["name"] for h in hits][:2] == ["add", "read_file"]
 
     def test_exact_name_ranks_first_and_ties_keep_manager_order(self):
         hits = search_tools(self._servers(), "read")

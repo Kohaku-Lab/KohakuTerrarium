@@ -467,7 +467,7 @@ SECTIONS = (
     Section(
         "mcp",
         "MCP servers",
-        "Tool servers new sessions can use.",
+        "Servers with tools for every creature.",
         YOUR_KT,
         _mcp,
         listed="mcp",

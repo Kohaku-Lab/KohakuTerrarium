@@ -648,6 +648,7 @@ job 不存在时返回 404。
 | `GET /api/gems/options` | 节奏、可用的时间写法与默认设置。 |
 | `GET \| PATCH \| DELETE /api/gems/{gem_id}` | 读取（含所有设置）、修改给出的字段，或移除。会话留着。 |
 | `POST /api/gems/{gem_id}/open` | 加载它的会话；返回可对话的 `session_id` 与 `creature_id`。 |
+| `GET /api/gems/{gem_id}/used` | 最近七天的 `days`、`tokens` 与费用：它自己的会话和它开的会话。 |
 | `POST /api/gems/{gem_id}/wake` | 立刻叫醒。 |
 | `POST /api/gems/{gem_id}/rest` | 休息到第二天早上或 `until`；`end: true` 结束休息。 |
 | `GET /api/gems/{gem_id}/diary` | 每次醒来的记录，最新的在前。Query：`limit`、`before`。 |
@@ -722,7 +723,8 @@ Body 与语义：
 - detail/响应形状是 service 的 `DriveView` 序列化（record + assignment
   + 派生的 `availability`/`durability` + 按 actor 限定的
   `allowed_actions`）。`pending_proposal_id` 是正在等待审批的终态
-  提案，没有则为 null。`status_change` 是 `{"what", "by", "at"}`：什么给了
+  提案，没有则为 null。`goes_on_at` 是最近几个回合没有进展的 Drive 何时继续，
+  没有则为 null。`status_change` 是 `{"what", "by", "at"}`：什么给了
   Drive 目前的状态（`resumed`、`restarted`、`paused`、`interrupted`、
   `cancelled`……）、actor 与时间；较早写下的记录没有它，为 null。
 - `propose` 在策略立即接受时返回更新后的 detail，或在需要验证器/另一个
@@ -1091,7 +1093,14 @@ KT 几天后删除[自己的日志](configuration.md#日志文件-logsjson)：`{
 
 #### `GET /api/settings/mcp`
 
-`{"servers": [...]}`：按存储的原样返回每个条目，`${VAR}` 标记不展开。
+`{"servers": [...]}`：按存储的原样返回每个条目，`${VAR}` 标记不展开。这条和下面的路由都接受 `node`，
+即一台已连接电脑的名称，指的就是那台电脑的服务器。
+
+#### `POST /api/settings/mcp/read`
+
+读懂服务器的 README 给其他程序的内容。body 为 `{"text"}`；response 为
+`{"servers": [...], "blanks": [{"server", "field", "key", "value"}]}`，`blanks` 是留给用户填的地方。
+不会保存任何东西。文字里没有服务器时返回 400。
 
 #### `POST /api/settings/mcp`
 
@@ -1104,7 +1113,7 @@ body 为 `MCPServerPatch`（`MCPServerRequest` 中除 `name` 外的任意字段�
 
 #### `POST /api/settings/mcp/{name}/test`
 
-连接、列出工具、断开。Response 为 `MCPTestResult`：`{"ok", "error", "tool_count", "elapsed_ms"}`；失败时 `ok: false`。KT 知道原因时，`error` 的第一行说明那是什么意思（`sandbox (MCP) does not let KT in without a valid sign-in.`），接着是细节（例如 `MCP server sandbox: HTTP 401 Unauthorized from http://host/mcp; check the headers/token`）。
+连接、列出工具、断开。可选的 body 和 `PATCH` 的字段相同，只试用而不保存。没有 `connect_timeout` 时，程序有三分钟，地址有 20 秒。Response 为 `MCPTestResult`：`{"ok", "error", "tool_count", "tools", "elapsed_ms"}`；失败时 `ok: false`。KT 知道原因时，`error` 的第一行说明那是什么意思（`sandbox (MCP) does not let KT in without a valid sign-in.`），接着是细节（例如 `MCP server sandbox: HTTP 401 Unauthorized from http://host/mcp; check the headers/token`）。
 
 #### `DELETE /api/settings/mcp/{name}`
 

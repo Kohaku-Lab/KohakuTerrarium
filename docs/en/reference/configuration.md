@@ -765,7 +765,8 @@ same `name` goes before.
 | `transport` | `stdio` \| `streamable_http` \| `http` \| `sse` | `stdio` | Transport. `streamable_http` is preferred for modern HTTP MCP; `http`/`sse` are legacy SSE aliases. |
 | `command` | str | (none) | stdio executable. |
 | `args` | list[str] | `[]` | stdio args. |
-| `env` | dict[str,str] | `{}` | stdio env. |
+| `env` | dict[str,str] | `{}` | stdio env, added to that of KT without its keys. |
+| `cwd` | str | working folder | Folder a stdio server runs in; a relative one starts at the working folder. |
 | `url` | str | (none) | URL for `streamable_http`, `http`, or `sse` transports. |
 | `headers` | dict[str,str] | `{}` | HTTP headers sent to `url`, such as `Authorization`. |
 | `connect_timeout` | float | no limit | Seconds that connecting may take. |
@@ -1604,7 +1605,8 @@ Fields:
 | `transport` | `stdio` \| `streamable_http` \| `http` \| `sse` | `stdio` | Transport. `streamable_http` is preferred for modern HTTP MCP; `http`/`sse` are legacy SSE aliases. |
 | `command` | str | (none) | stdio executable. |
 | `args` | list[str] | `[]` | stdio args. |
-| `env` | dict[str,str] | `{}` | stdio env. |
+| `env` | dict[str,str] | `{}` | stdio env, added to that of KT without its keys. |
+| `cwd` | str | working folder | Folder a stdio server runs in; a relative one starts at the working folder. |
 | `url` | str | (none) | URL for `streamable_http`, `http`, or `sse` transports. |
 | `headers` | dict[str,str] | `{}` | HTTP headers sent to `url`, such as `Authorization`. |
 | `connect_timeout` | float | no limit | Seconds that connecting may take. |

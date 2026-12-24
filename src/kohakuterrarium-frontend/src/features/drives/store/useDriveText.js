@@ -29,10 +29,20 @@ export function useDriveText() {
     return `${t(`change.${what}`, { who: who(by, names) })} · ${relativeTime(at, locale.value, now)}`
   }
 
+  /** When a drive goes on whose last turns got nothing done; "" for any other. */
+  function goesOn(record, now) {
+    const at = Date.parse(record.goes_on_at || "")
+    if (!(at > now)) return ""
+    // Less than a minute reads as a minute, not as "now".
+    const when = new Date(Math.max(at, now + 60_000)).toISOString()
+    return t("goesOn", { when: relativeTime(when, locale.value, now) })
+  }
+
   return {
     t,
     who,
     change,
+    goesOn,
     word,
     status: (value) => word("status", value),
     availability: (value) => word("availability", value),
