@@ -5,7 +5,6 @@ run for real against ``tmp_path``. Every test asserts the on-disk
 result: a copied tree, a ``.link`` pointer, or a clean removal.
 """
 
-import os
 from pathlib import Path
 
 import pytest
