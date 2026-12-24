@@ -178,6 +178,11 @@ def test_a_trigger_class_says_which_option_it_needs(tmp_path):
             "interval",
         ),
         ("triggers: [{type: channel}]", "triggers[0]", "channel"),
+        (
+            "triggers: [{type: timer, name: tick}, {type: context, name: tick}]",
+            "name",
+            "tick",
+        ),
         ("mcp_servers: [files]", "mcp_servers[0]", "command"),
         ("plugins: {budget: {}}", "plugins", "[budget]"),
         ("tools: [{name: read, doc: a.md}]", "tools[0].doc", "prompts/tools/read.md"),

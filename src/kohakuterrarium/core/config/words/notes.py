@@ -36,6 +36,13 @@ WORDS: dict[str, tuple[str, ...]] = {
         "`{key}`은(는) 효과가 없습니다. 텍스트를 크리처 폴더의 `{path}`에 넣으세요",
         "`{key}` hat keine Wirkung; leg den Text in `{path}` im Ordner der Kreatur ab",
     ),
+    "More than one trigger has the `name` '{name}'; only the last of them runs, so give each its own": (
+        "不只一個觸發器的 `name` 是「{name}」；只有最後一個會運作，請各取不同的名稱",
+        "不止一个触发器的 `name` 是“{name}”；只有最后一个会运作，请各取不同的名称",
+        "`name` が「{name}」のトリガーが複数あります。動くのは最後の一つだけなので、別々の名前を付けてください",
+        "`name`이 '{name}'인 트리거가 여러 개입니다. 마지막 것만 작동하니 서로 다른 이름을 붙이세요",
+        "Mehrere Trigger haben den `name` '{name}'; nur der letzte läuft, gib jedem einen eigenen",
+    ),
     "`mcp_servers` is not a list, so it adds no server": (
         "`mcp_servers` 不是清單，所以沒有加入任何伺服器",
         "`mcp_servers` 不是列表，所以没有加入任何服务器",

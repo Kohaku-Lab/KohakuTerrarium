@@ -385,12 +385,15 @@ subagents:
 | 字段 | 类型 | 默认 | 说明 |
 |---|---|---|---|
 | `type` | str |（无）| `timer`、`context`、`channel`、`custom`、`package`。 |
+| `name` | str |（无）| 触发器的名称，也是它的 id。同一份列表里的名称不能重复。 |
 | `module` | str |（无）| 给 `custom`/`package` 用。 |
 | `class` | str |（无）| 要 instantiate 的类。YAML key 是 `class`；存到 dataclass 属性 `class_name`。 |
 | `prompt` | str |（无）| 触发器触发时注入的默认 prompt。 |
 | `options` | dict | `{}` | 触发器专属选项。 |
 
 条目可以只写名称：`triggers: [timer]`，已安装的包提供的触发器也可以。`channel`、`custom` 和 `package` 只写名称不够。
+
+没有写 `name` 时，KT 用类型和类组成 id：`timer_builtin`，第二个是 `timer_builtin_2`。列表里有两个条目的 `name` 相同时，只有最后一个会运作；`kt doctor` 和日志会说出来。
 
 各类型常见选项：
 

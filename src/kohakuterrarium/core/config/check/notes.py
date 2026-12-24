@@ -4,7 +4,7 @@ import difflib
 from collections.abc import Iterable, Iterator
 from typing import Any
 
-from kohakuterrarium.core.config.check.wording import is_number
+from kohakuterrarium.core.config.check.wording import is_name, is_number
 
 # Close enough to be the same word with a slip in it.
 _CLOSE = 0.8
@@ -75,6 +75,17 @@ def slips(place: str, block: Any, known: Iterable[str]) -> Iterator[str]:
             yield f"`{where}` is a key KT does not know; did you mean `{meant}`?"
 
 
+def shared_names(names: Iterable[Any]) -> Iterator[str]:
+    """A sentence for each name that more than one trigger of a list has."""
+    given = [name for name in names if name and is_name(name)]
+    for name in dict.fromkeys(given):
+        if given.count(name) > 1:
+            yield (
+                f"More than one trigger has the `name` '{name}'; only the last of "
+                "them runs, so give each its own"
+            )
+
+
 def _entries(data: dict[str, Any], key: str) -> Iterator[tuple[str, Any]]:
     value = data.get(key)
     for i, entry in enumerate(value if isinstance(value, list) else ()):
@@ -122,6 +133,11 @@ def creature_notes(data: dict[str, Any], servers: Iterable[str] = ()) -> list[st
             )
     for place, entry in _entries(data, "triggers"):
         notes += _trigger_notes(place, entry)
+    notes += shared_names(
+        entry.get("name")
+        for _, entry in _entries(data, "triggers")
+        if isinstance(entry, dict)
+    )
     notes += _compact_notes(data.get("compact"))
     for key in _NAMES:
         if (value := data.get(key)) and isinstance(value, dict):

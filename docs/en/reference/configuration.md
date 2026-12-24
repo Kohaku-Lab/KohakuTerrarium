@@ -560,6 +560,7 @@ Sub-agent option fields also include runtime and shared-budget controls:
 | Field | Type | Default | Description |
 |---|---|---|---|
 | `type` | str | (none) | `timer`, `context`, `channel`, `custom`, `package`. |
+| `name` | str | (none) | What the trigger is called, and its id. Two triggers of one list need different names. |
 | `module` | str | (none) | For `custom`/`package`. |
 | `class` | str | (none) | Class to instantiate. YAML key is `class`; stored on the `class_name` dataclass attribute. |
 | `prompt` | str | (none) | Default prompt injection when the trigger fires. |
@@ -567,6 +568,10 @@ Sub-agent option fields also include runtime and shared-budget controls:
 
 An entry may be a name alone: `triggers: [timer]`. A trigger of an installed package
 works this way too. `channel`, `custom` and `package` need more than their name.
+
+Without a `name`, KT makes the id from the type and the class: `timer_builtin`, then
+`timer_builtin_2` for the second one. When two entries of a list have the same `name`,
+only the last of them runs; `kt doctor` and the log say so.
 
 Common per-type options:
 

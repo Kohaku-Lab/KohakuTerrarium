@@ -385,12 +385,15 @@ subagents:
 | 欄位 | 型別 | 預設 | 說明 |
 |---|---|---|---|
 | `type` | str |（無）| `timer`、`context`、`channel`、`custom`、`package`。 |
+| `name` | str |（無）| 觸發器的名稱，也是它的 id。同一份清單裡的名稱不能重複。 |
 | `module` | str |（無）| 給 `custom`/`package` 用。 |
 | `class` | str |（無）| 要 instantiate 的類別。YAML key 是 `class`；存到 dataclass 屬性 `class_name`。 |
 | `prompt` | str |（無）| 觸發器觸發時注入的預設 prompt。 |
 | `options` | dict | `{}` | 觸發器專屬選項。 |
 
 條目可以只寫名稱：`triggers: [timer]`，已安裝的套件提供的觸發器也可以。`channel`、`custom` 和 `package` 只寫名稱不夠。
+
+沒有寫 `name` 時，KT 用型別和類別組成 id：`timer_builtin`，第二個是 `timer_builtin_2`。清單裡有兩個條目的 `name` 相同時，只有最後一個會運作；`kt doctor` 和日誌會說出來。
 
 各型別常見選項：
 
