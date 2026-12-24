@@ -252,11 +252,6 @@ class ComposerHelper:
         draft = self.drafts.get(self._conversation(), "")
         return bool(self._completed) and draft.endswith(self._completed)
 
-    def unlist(self) -> None:
-        """Closes the list of completions; the draft stays."""
-        self._completed = ""
-        self.shell.composer.update(suggestions=[])
-
     def clear(self) -> None:
         """Empties the input; ↑ brings the text back."""
         self.shell.palette.close()
@@ -285,6 +280,10 @@ class ComposerHelper:
             return False
         if "complete" in value:
             self._complete(value["complete"] or {})
+        elif "dismissed" in value:
+            if value["dismissed"] == "suggestions":
+                self._completed = ""
+                self.shell.keys.refresh()
         elif "detach" in value:
             index = int(value["detach"] or 0)
             if 0 <= index < len(self.files):

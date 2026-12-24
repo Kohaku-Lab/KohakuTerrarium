@@ -89,6 +89,7 @@ from kohakuterrarium.studio.setup.tutorial import run as tutorial
 from kohakuterrarium.terrarium.spawn.budget import spawn_limit
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 from kohakuterrarium.testing.llm_seam import real_llm_providers
+from kohakuterrarium.utils import log_files
 from kohakuterrarium.utils.language import LANGUAGES, prefer
 from tests.helpers.fake_model_server import fake_model_server
 from tests.helpers.local_http import LocalHTTPServer
@@ -215,6 +216,7 @@ async def _work_handed_in(shell: KtuiShell, app: App, folder: Path, url: str) ->
     await _until(lambda: "mended, and I go on" in screen(), "it goes on")
     await _until(lambda: "it goes on without the answer" in screen(), "its notice")
     (folder / "lamp.diff").write_text("changed since", encoding="utf-8")
+    await _settled()
     app.inject({"key": "f2"})
     await _until(lambda: "2 In my own words" in screen(), "the answers by key")
     app.inject({"key": "esc"}, {"key": "alt+3"})
@@ -1889,7 +1891,8 @@ class TestKtuiWorkflow:
                 "the input box back after the board",
             )
 
-            # /config: one categorised picker; focus the options, change the value, apply
+            # /config: one categorised list; enter asks for the new value, or switches, and
+            # the list is back
             await _type(app, "/config")
             await _until(
                 lambda: any("Settings" in line for line in app.screen()), "/config"
@@ -1899,11 +1902,36 @@ class TestKtuiWorkflow:
                 assert section in screen, screen
             app.inject({"text": "tool calls"})
             await asyncio.sleep(0.3)
-            # → focuses the setting's options, ↓ picks the next value, enter applies
-            app.inject({"key": "right"}, {"key": "down"}, {"key": "enter"})
+            app.inject({"key": "enter"})
+            await _until(lambda: "high lists every" in _page_text(app), "its options")
+            app.inject({"key": "down"}, {"key": "enter"})
             await _until(
                 lambda: KtuiConfig.load().verbosity == "high", "the saved verbosity"
             )
+            await _until(lambda: "type to filter" in _page_text(app), "the list again")
+            app.inject({"text": "bell"}, {"key": "enter"})
+            await _until(lambda: "off · a bell with" in _page_text(app), "switched off")
+            assert not KtuiConfig.load().attention["bell"]
+            app.inject({"key": "enter"})
+            await _until(lambda: "on · a bell with" in _page_text(app), "and on")
+            # every group is there in another language too
+            app.inject({"text": "language"}, {"key": "enter"})
+            await _until(lambda: "auto follows" in _page_text(app), "the languages")
+            app.inject({"text": "繁體"}, {"key": "enter"})
+            await _until(lambda: "你的模型" in _page_text(app), "all in Chinese")
+            app.inject({"key": "enter"})
+            await _until(lambda: "日本語" in _page_text(app), "the languages again")
+            app.inject({"text": "English"}, {"key": "enter"})
+            await _until(lambda: "type to filter" in _page_text(app), "in English")
+            # a value that is refused is asked for again, with what was typed
+            app.inject({"text": "log files"}, {"key": "enter"})
+            await _until(lambda: "0 keeps all" in _page_text(app), "the days")
+            app.inject({"text": "2x"}, {"key": "enter"})
+            await _until(lambda: "not saved: Days" in _page_text(app), "why not")
+            await _until(lambda: "› 2x" in _page_text(app), "what was typed")
+            app.inject({"key": "backspace"}, {"text": "0"}, {"key": "enter"})
+            await _until(lambda: log_files.load_settings().keep_days == 20, "saved")
+            await _until(lambda: "message solo" in _page_text(app), "the input back")
 
             await _type(app, "/config")
             await _until(

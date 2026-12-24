@@ -590,13 +590,6 @@ WORDS = {
         "ein Ton zu jeder Mitteilung",
     ),
     # /config
-    "Settings · ←→ change · enter apply": (
-        "設定 · ←→ 更改 · enter 套用",
-        "设置 · ←→ 更改 · enter 应用",
-        "設定 · ←→ 変更 · enter 適用",
-        "설정 · ←→ 변경 · enter 적용",
-        "Einstellungen · ←→ ändern · enter anwenden",
-    ),
     "type to filter settings": (
         "輸入以篩選設定",
         "输入以筛选设置",
