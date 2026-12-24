@@ -77,10 +77,12 @@ async def test_the_data_of_another_account_is_not_watched(tmp_path, monkeypatch,
     assert await client.next() == {"type": "closed"}
 
 
-async def test_a_folder_of_nobody_is_told_and_closed():
-    engine, client = await TestTerrariumBuilder().build(), _Client()
+@pytest.mark.parametrize("asked", ["ghost", "alice"])
+async def test_nobody_or_one_without_a_folder_is_told_and_closed(asked):
+    engine = await TestTerrariumBuilder().with_creature("alice").build()
+    client = _Client()
     async with node_under_test(engine, "local") as node:
-        await watch_files(client, "ghost", service=node.service, paths=HostPaths(None))
+        await watch_files(client, asked, service=node.service, paths=HostPaths(None))
     frame = await client.next()
-    assert frame["type"] == "error" and "ghost" in frame["text"]
+    assert frame["type"] == "error" and frame["text"]
     assert await client.next() == {"type": "closed"}

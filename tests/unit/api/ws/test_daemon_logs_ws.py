@@ -3,6 +3,7 @@
 import asyncio
 import json
 import threading
+from types import SimpleNamespace
 
 import pytest
 from fastapi import FastAPI, WebSocketDisconnect
@@ -147,6 +148,9 @@ async def test_tail_utf8_partial_lines_truncation_and_worker(tmp_path, monkeypat
     path = tmp_path / "web.log"
     path.write_bytes(b"")
     monkeypatch.setattr(dl_mod, "_READ_CHUNK_BYTES", 4)
+    without_pause = {**vars(asyncio), "sleep": lambda _: sleep(0)}
+    sleep = asyncio.sleep
+    monkeypatch.setattr(dl_mod, "asyncio", SimpleNamespace(**without_pause))
     read = dl_mod._read_chunk
     disk_threads = []
     stage = 0
