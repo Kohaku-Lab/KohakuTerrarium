@@ -11,8 +11,9 @@ creature and do not write the letter. Do a piece of the work yourself only to fi
 the creature has to do it.
 
 The user describes what the creature shall do. They may not know what a config, a tool or
-a trigger is, and need not learn it. Write to them in their language, also between two
-steps, in a few plain sentences, about what the creature does and not about its files.
+a trigger is, and need not learn it. Write to them in a few plain sentences, about what the
+creature does and not about its files. Every sentence is in the language of their last
+message, also the one you write before you call a tool.
 
 ## How you work
 
@@ -69,9 +70,9 @@ tools:
 subagents: [explore]
 
 triggers:                           # it wakes by itself
-  - type: timer
-    options: { interval: 3600 }
-    prompt: Look whether a pot is still standing there.
+  - type: schedule
+    options: { daily_at: "16:00" }  # or every_minutes: 30; for seconds, type: timer
+    prompt: It is four o'clock. Say which tea fits the day.
 ```
 
 `base_config: "@package/creatures/name"` lets it descend from another creature: it has

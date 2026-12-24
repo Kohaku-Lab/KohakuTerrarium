@@ -293,7 +293,7 @@ def test_the_keeper_builds_one_that_descends_and_wakes_by_itself(studio):
         "base_config": "../watcher",
         "tools": ["glob"],
         "triggers": [
-            {"type": "timer", "options": {"interval": 3600}, "prompt": "Look around."}
+            {"type": "schedule", "options": {"daily_at": "09:00"}, "prompt": "Look."}
         ],
     }
     path = f"creatures/{studio.name}/config.yaml"
@@ -303,11 +303,11 @@ def test_the_keeper_builds_one_that_descends_and_wakes_by_itself(studio):
             calls=[("write", {"path": path, "content": yaml.safe_dump(config)})]
         ),
         ScriptEntry(calls=[("look_at_creature", {})]),
-        ScriptEntry("It looks around every hour."),
+        ScriptEntry("It looks around every morning."),
     ]
-    studio.say("keeper", "Like the watcher, but every hour")
+    studio.say("keeper", "Like the watcher, but every morning")
     told = _Model.read_by_keeper[-1]
-    assert "Triggers: timer" in told
+    assert "Triggers: schedule" in told
     # What it has from the one it descends from, and its own.
     tools = re.search(r"Tools: ([\w, -]+)", told).group(1).split(", ")
     assert {"read", "glob"} <= set(tools)

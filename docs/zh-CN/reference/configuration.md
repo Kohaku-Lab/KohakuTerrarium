@@ -434,24 +434,25 @@ subagents:
 
 | 字段 | 类型 | 默认 | 说明 |
 |---|---|---|---|
-| `type` | str |（无）| `timer`、`context`、`channel`、`custom`、`package`。 |
+| `type` | str |（无）| `timer`、`schedule`、`context`、`channel`、`custom`、`package`。 |
 | `name` | str |（无）| 触发器的名称，也是它的 id。子层 config 依它取代继承来的触发器。没有 `module` 的 `type: package` 用已安装包里这个名称的触发器。同一份列表里的名称不能重复。 |
 | `module` | str |（无）| 给 `custom`/`package` 用。 |
 | `class` | str |（无）| 要使用的类。在 Python 里，这个字段叫 `class_name`。 |
 | `prompt` | str |（无）| 触发器触发时注入的默认提示词。 |
 | `options` | dict | `{}` | 触发器专属选项。 |
 
-条目可以只写名称：`triggers: [timer]`，已安装的包提供的触发器也可以。`channel`、`custom` 和 `package` 只写名称不够。
+条目可以只写名称：`triggers: [timer]`，已安装的包提供的触发器也可以。`schedule`、`channel`、`custom` 和 `package` 只写名称不够。
 
 没有写 `name` 时，KT 用类型和类组成 id：`timer_builtin`，第二个是 `timer_builtin_2`。列表里有两个条目的 `name` 相同时，只有最后一个会运作；`kt doctor`、对话上方的一行字和日志都会说出来。
 
 各类型常见选项：
 
 - `timer`：`interval` (秒，默认 `60`)、`immediate` (bool，默认 `false`)。
+- `schedule`：`daily_at`（`"HH:MM"`，24 小时制）、`hourly_at`（第几分，`0` 到 `59`）、`every_minutes`（`1` 到 `1440`，从午夜算起）三者择一。
 - `context`：上下文改变时触发，会等 `debounce_ms`（int，默认 `100`）毫秒没有新的变化才触发。
 - `channel`：`channel` (名称)、`filter_sender` (选用)。
 
-要在固定的钟点运行，请在 `tools` 条目里用 `type: trigger, name: add_schedule` 让生物有这个工具 (见 [工具](#工具))，不要写在 `triggers:` list 里。
+要让生物自己定时间，在 `tools` 条目里用 `type: trigger, name: add_schedule` 给它这个工具 (见 [工具](#工具))。
 
 ### 压缩
 

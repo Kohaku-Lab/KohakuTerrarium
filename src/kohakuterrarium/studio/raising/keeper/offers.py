@@ -7,7 +7,6 @@ from kohakuterrarium.llm.profiles.resolve import get_default_model, list_all
 from kohakuterrarium.studio.catalog.builtins import (
     list_builtin_subagent_entries,
     list_builtin_tool_entries,
-    list_universal_trigger_entries,
 )
 from kohakuterrarium.studio.catalog.catalog_sources import (
     dedupe_preserve_order,
@@ -16,10 +15,22 @@ from kohakuterrarium.studio.catalog.catalog_sources import (
 )
 from kohakuterrarium.studio.editors.workspace.fs import LocalWorkspace
 
+# What wakes a creature by itself, as its config writes it.
+_WAKES = (
+    ("timer", "every so many seconds; options: interval"),
+    (
+        "schedule",
+        "by the clock; options, one of: daily_at ('09:00'), hourly_at (minute "
+        "0 to 59), every_minutes",
+    ),
+    ("channel", "a message in a channel of its team; options: channel, filter_sender"),
+    ("context", "its context changed; options: debounce_ms"),
+    ("custom", "a trigger of its own; module and class, as for a tool"),
+)
 _BUILTIN: dict[str, Callable[[], list[dict]]] = {
     "tools": list_builtin_tool_entries,
     "subagents": list_builtin_subagent_entries,
-    "triggers": list_universal_trigger_entries,
+    "triggers": lambda: [{"name": f"type: {k}", "description": v} for k, v in _WAKES],
     "plugins": lambda: [],
 }
 KINDS = (*_BUILTIN, "creatures", "models")

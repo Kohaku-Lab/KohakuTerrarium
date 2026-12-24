@@ -54,6 +54,7 @@ _LIST_KEYS = {
 }
 _TRIGGER_KEYS = {
     "timer": {"interval", "immediate"},
+    "schedule": {"daily_at", "hourly_at", "every_minutes"},
     "context": {"debounce_ms"},
     "channel": {"channel", "filter_sender"},
 }

@@ -303,6 +303,9 @@ triggers:
   - type: timer
     options: { interval: 300 }
     prompt: "Check for pending tasks."
+  - type: schedule
+    options: { daily_at: "09:00" }
+    prompt: "Say what is planned for today."
   - type: channel
     options: { channel: alerts }
   - type: context
@@ -310,7 +313,7 @@ triggers:
     prompt: "Context changed; re-plan if needed."
 ```
 
-可以用的種類：`timer`、`context`、`channel`、`custom`、`package`。觸發時，`prompt` 的內容會送給生物。要在固定的鐘點執行，讓生物有 `add_schedule` 工具，見[怎麼加工具？](#怎麼加工具)和[內建功能參考](../reference/builtins.md#可安裝的-trigger以-type-trigger-形式暴露為工具)。
+可以用的種類：`timer`、`schedule`、`context`、`channel`、`custom`、`package`。觸發時，`prompt` 的內容會送給生物。`schedule` 按鐘點觸發：`daily_at`、`hourly_at` 或 `every_minutes`。要讓生物自己訂時間，給它 `add_schedule` 工具，見[怎麼加工具？](#怎麼加工具)和[內建功能參考](../reference/builtins.md#可安裝的-trigger以-type-trigger-形式暴露為工具)。
 
 ## 怎麼設定壓縮？
 

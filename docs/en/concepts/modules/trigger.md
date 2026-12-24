@@ -52,14 +52,14 @@ answered the last firing, so a slow turn does not pile up ticks.
 Built-in trigger types:
 
 - **`timer`**: fires every N seconds.
+- **`schedule`**: fires by the clock: daily, hourly or every N minutes.
 - **`context`**: fires after debounced context updates.
 - **`channel`**: listens on a named channel; fires on message.
 - **`custom` / `package`**: your own trigger classes loaded from a
   module.
 
-A clock-aligned scheduler is also shipped as the universal
-`SchedulerTrigger`, but it is exposed as the setup tool `add_schedule`
-rather than as a config-time `triggers:` type.
+The class behind `schedule`, `SchedulerTrigger`, is also the setup tool
+`add_schedule`, with which a creature sets its own times.
 
 Common `TriggerEvent` types on the receiving side: `user_input`
 (from input modules), `timer`, `channel_message` (from a channel
