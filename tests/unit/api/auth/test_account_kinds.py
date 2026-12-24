@@ -673,7 +673,9 @@ class TestSockets:
         with TestClient(app):
             for path in (*self.LOGS, self.PTY):
                 assert self._status(_as(app, ANN), path) == 403
-                assert self._status(_as(app, TESS), path) == 101
+                # The log of the server tells what everybody does.
+                whole = path == "/ws/daemon/logs"
+                assert self._status(_as(app, TESS), path) == (403 if whole else 101)
                 assert self._status(_as(app, BOSS), path) == 101
 
     def test_the_terminal_of_a_creature_stays_closed_behind_the_route(self, host):

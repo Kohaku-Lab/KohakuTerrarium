@@ -13,11 +13,12 @@ from kohakuterrarium.builtins.cli_rich.dialogs.drive.format import (
 )
 from kohakuterrarium.builtins.ktui.format import one_line
 from kohakuterrarium.builtins.ktui.pages.work.detail import Detail, when
-from kohakuterrarium.builtins.ktui.remote_drives import drive_service
+from kohakuterrarium.builtins.ktui.remote_drives import drive_service, finish, go_on
 from kohakuterrarium.builtins.ktui.words import reason_of, say
 from kohakuterrarium.terrarium.drive.goal import build_goal_spec
 from kohakuterrarium.terrarium.drive.models import ActorRef, DriveStatus
 from kohakuterrarium.terrarium.drive.requests import CreateDriveRequest, DrivePatch
+from kohakuterrarium.terrarium.drive.standing import standing_word, stop_text
 from kohakuterrarium.terrarium.drive.status_change import actor_text
 from kohakuterrarium.utils.logging import get_logger
 
@@ -35,6 +36,12 @@ TARGETS = {
     "resume": DriveStatus.ACTIVE,
     "restart": DriveStatus.ACTIVE,
     "cancel": DriveStatus.CANCELLED,
+}
+# What is asked for by the budget that is used up.
+MORE = {
+    "turns": "How many more runs",
+    "tool_calls": "How many more tool calls",
+    "time": "How many more minutes",
 }
 
 
@@ -106,6 +113,13 @@ class Goals:
         items = [
             {"label": say(a["label"]), "value": a["id"]} for a in enabled_actions(row)
         ]
+        if (stopped := row["stopped"]) and "transition" in row["allowed_actions"]:
+            onward = "give it more…" if stopped["limit"] else "let it go on"
+            items = [
+                {"label": say(onward), "value": "go_on"},
+                {"label": say("it is done"), "value": "finish"},
+                *(item for item in items if item["value"] not in ("resume", "wake")),
+            ]
         if row["status"] not in TERMINAL_STATUSES:
             items.append({"label": say("edit the objective"), "value": "edit"})
             items.append({"label": say("assign to…"), "value": "assign"})
@@ -157,6 +171,11 @@ class Goals:
             if not action:
                 raise ValueError(say("it can be neither paused nor resumed now"))
         match action:
+            case "go_on":
+                return await self._go_on(view)
+            case "finish":
+                await finish(service, record.drive_id)
+                return say("drive: {status}", status=say("completed"))
             case "edit":
                 return await self._edit(record, known)
             case "progress":
@@ -204,6 +223,26 @@ class Goals:
         await service.transition_drive(record.drive_id, TARGETS[action], **known)
         return say("drive: {status}", status=say(TARGETS[action].value))
 
+    async def _go_on(self, view: Any) -> str:
+        """Its next turn; a used-up budget first gets as much again as it had."""
+        stopped, more = view.stopped or {}, None
+        if limit := stopped.get("limit"):
+            unit = 60 if stopped["reason"] == "time" else 1
+            field = {
+                "name": "more",
+                "label": say(MORE[stopped["reason"]]),
+                "value": f"{max(1, limit // unit):.0f}",
+            }
+            values = await self.shell.forms.ask(stop_text(stopped, say), [field])
+            given = str((values or {}).get("more") or "").strip()
+            if not given:
+                return ""
+            if not given.isdecimal() or not int(given):
+                raise ValueError(say("a number is needed here"))
+            more = int(given) * unit
+        await go_on(self.service, view.record.drive_id, more)
+        return say("drive: it goes on")
+
     async def _edit(self, record: Any, known: dict) -> str:
         spec = dict(record.spec or {})
         before = str(spec.get("objective") or record.title)
@@ -240,7 +279,8 @@ class GoalDetail(Detail):
         entry = self.shell.entries.get(cid)
         name = entry.view.name if entry else cid
         who = say("for {name}", name=name) if cid else say("for nobody yet")
-        parts = [say(str(self.row["status"])), who]
+        stopped = stop_text(self.row["stopped"], say)
+        parts = [stopped or say(standing_word(self.row)), who]
         if wake:
             parts.append(say("next look {wake}", wake=wake))
         return " · ".join(parts)
@@ -302,6 +342,8 @@ def _body(view: Any, progress: list, deliveries: list, history: list[str]) -> li
     ]
     if record.status_reason:
         fields.append({"label": say("reason"), "value": str(record.status_reason)})
+    if view.stopped and view.stopped["last"]:
+        fields.append({"label": say("last result"), "value": view.stopped["last"]})
     if fields:
         parts.append(KV(fields=fields))
     notes = [f"{when(p.created_at)}  {p.summary}" for p in progress[-SHOWN:]]

@@ -108,4 +108,5 @@ async function save() {
     saving.value = false
   }
 }
+defineExpose({ begin })
 </script>

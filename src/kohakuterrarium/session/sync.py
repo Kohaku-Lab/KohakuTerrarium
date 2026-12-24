@@ -61,6 +61,7 @@ from kohakuterrarium.session.output.text_buffer import (
     cut_off_texts,
     record_cut_off_texts,
 )
+from kohakuterrarium.session.named import NAME_BY_KEY, named_by_user
 from kohakuterrarium.session.path_list import PathList
 from kohakuterrarium.session.run_state import LIFECYCLE_KEY, read_lifecycle, stop_reason
 from kohakuterrarium.session.state_sync.receive import StateReceiver
@@ -1237,6 +1238,9 @@ class SessionMirrorWriter:
                 store.meta.setdefault("on_node", sender)
             if (team := self._teams.pop(session_id, None)) is not None:
                 _set_team(store, team)
+            if named_by_user(store.meta) and not named_by_user(meta):
+                # A person gave it that name here, while its machine knew nothing of it.
+                meta = {k: v for k, v in meta.items() if k not in ("name", NAME_BY_KEY)}
             keep_branch_views(store, views)
             keep_settings(store, settings)
         except Exception:  # pragma: no cover - mirroring must not affect the source

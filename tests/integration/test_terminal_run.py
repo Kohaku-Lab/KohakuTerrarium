@@ -314,18 +314,27 @@ async def test_a_message_typed_before_leaving_is_there_after_the_resume(
         await screen.type("/exit")
         assert await finish_within(running, "leaving", 20) == 0
 
+    # A killed process leaves the call of a job without its end.
+    store = SessionStore(session)
+    left = {"name": "explore", "job_id": "agent_explore_1", "task": "look at the pears"}
+    store.append_event("alone", "subagent_call", {**left, "background": True})
+    store.close(update_status=False)
+
     with surface(monkeypatch) as screen:
         resumed = asyncio.create_task(resume._run(session, None, None, io_mode))
         await screen.shows("Tell me a story", "And the pears?")
         if "Four pears." not in screen.text():
             await screen.type("/unsent send")
         await screen.shows("Four pears.")
+        await screen.type("What else?")
+        await screen.shows("Nothing more to say.")
         await screen.type("/exit")
         assert await finish_within(resumed, "leaving", 20) == 0
+    assert str(llm.call_log[-1]).count("sub-agent `explore` (look at the pears)") == 1
 
     store = SessionStore.open_readonly(session)
     said = [
         e["content"] for e in store.get_events("alone") if e["type"] == "user_input"
     ]
     store.close(update_status=False)
-    assert said == ["Tell me a story", "And the pears?"]
+    assert said == ["Tell me a story", "And the pears?", "What else?"]

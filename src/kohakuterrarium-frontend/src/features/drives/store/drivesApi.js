@@ -106,6 +106,19 @@ export const drivesAPI = {
     return data
   },
 
+  /** Give a drive that stopped its next turn; `more` is added to a used-up budget. */
+  async goOn(sessionId, driveId, more = null) {
+    const url = `${base(sessionId)}/${encodeURIComponent(driveId)}/go-on`
+    const { data } = await api.post(url, { more })
+    return data
+  },
+
+  /** End a drive as done, also one that waits for this approval. */
+  async finish(sessionId, driveId) {
+    const { data } = await api.post(`${base(sessionId)}/${encodeURIComponent(driveId)}/finish`)
+    return data
+  },
+
   async setOwner(sessionId, driveId, { newOwner, expectedRevision }) {
     const body = {
       new_owner: newOwner,

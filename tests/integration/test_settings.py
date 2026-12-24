@@ -165,18 +165,18 @@ def test_the_settings_of_the_terminal_are_those_of_the_page(
         assert file in kt("config", topic, "list")
     kt("config", "path", "nothing", ends=1)
 
-    # An MCP server, asked for line by line; a mistake saves nothing.
-    typed = ("files", "stdio", "mcp-files", '["--root", "/data"]', '{"A": "1"}')
+    # An MCP server, with nothing pasted asked for line by line; a mistake saves nothing.
+    typed = ("", "files", "stdio", "mcp-files", '["--root", "/data"]', '{"A": "1"}')
     kt("config", "mcp", "add", answers=(*typed, "", "", "4.5"))
     assert servers()["files"]["args"] == ["--root", "/data"]
     kt(
         "config",
         "mcp",
         "add",
-        answers=("bad", "stdio", "x", "[1", "", "", "", ""),
+        answers=("", "bad", "stdio", "x", "[1", "", "", "", ""),
         ends=1,
     )
-    kt("config", "mcp", "add", answers=("bad", "carrier-pigeon"), ends=1)
+    kt("config", "mcp", "add", answers=("", "bad", "carrier-pigeon"), ends=1)
     assert set(servers()) == {"files"}
     # Editing with empty answers keeps what was there.
     kt("config", "mcp", "edit", "files", answers=("", "", "mcp-files-2") + ("",) * 5)

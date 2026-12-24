@@ -300,6 +300,7 @@ function _mapSession(data) {
     creature_id: c.creature_id || c.agent_id || "",
     status: absenceOf(c) ? "away" : c.running ? "running" : "idle",
     running: !!c.running,
+    running_since: c.running_since || null,
     ...absenceOf(c),
     // Its last turn ended with its process and waits to be continued.
     turn_cut_off: !!c.turn?.cut_off,
@@ -340,6 +341,7 @@ function _mapSession(data) {
     type: ch.type || "broadcast",
     description: ch.description || "",
     direct: ch.direct,
+    former_names: ch.former_names || [],
     // Who joined and left it, oldest first.
     attendance: ch.attendance || [],
     message_count: ch.qsize || ch.message_count || 0,

@@ -1606,6 +1606,7 @@ class TestStudioIntegration:
                 "creator": None,
                 "closed": False,
                 "attendance": [],
+                "former_names": [],
             }
             from kohakuterrarium.studio.sessions import topology as _topology
 
@@ -1753,6 +1754,10 @@ class TestStudioIntegration:
                 "covered_usd": 0,
                 "covered_tokens": 0,
                 "unpriced_tokens": 1370,
+                "pictures": 0,
+                "videos": 0,
+                "covered_media": 0,
+                "unpriced_media": 0,
             }
             assert by_name["worker"]["context_tokens"] == 800
             assert by_name["lead"]["token_usage"]["total"] == 0

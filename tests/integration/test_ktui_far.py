@@ -466,7 +466,8 @@ async def _story(
     ]
     assert "two.txt" in str(parts[1:])
     (report,) = [Path(p) for p in paths if p.endswith("report.pdf")]
-    assert (there / report).read_bytes() == b"%PDF-1.4 from here"
+    kept = httpx.get(f"{url}{report.as_posix()}", headers={"X-KT-Host-Token": TOKEN})
+    assert kept.content == b"%PDF-1.4 from here"
     assert any(p["type"] == "image_url" for p in parts)
     assert road.brought - before < len(picture), "the picture came back over the line"
 

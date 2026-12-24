@@ -80,6 +80,7 @@ class _FakeAgent(AgentToolsMixin, AgentCallEndsMixin, AgentEventLoopMixin):
         self._interrupt_finalizers = set()
         self._interrupt_fence_wakeup = asyncio.Event()
         self._bg_controller_notify = {}
+        self._turn_dispatched_bg = set()
         self._termination_checker = None
         self._running = True
 

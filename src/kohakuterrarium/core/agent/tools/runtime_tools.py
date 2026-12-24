@@ -232,6 +232,7 @@ class AgentRuntimeToolsMixin:
         job_id = getattr(event, "job_id", "")
         cleared = job_id in getattr(self, "_cleared_job_ids", set())
         if not self._running and not cleared:
+            self._clear_direct_job_tracking(job_id)
             return
         self._end_call(job_id, event)
         is_subagent = job_id.startswith("agent_")
@@ -342,10 +343,8 @@ class AgentRuntimeToolsMixin:
             # its turn is being discarded, so drop instead of enqueue.
             self._clear_direct_job_tracking(job_id)
             return
-        if hasattr(self, "_job_spawn_turn"):
-            self._job_spawn_turn.pop(job_id, None)
-        if self._should_notify_controller_on_background_complete(job_id):
+        reports = self._should_notify_controller_on_background_complete(job_id)
+        self._clear_direct_job_tracking(job_id)
+        if reports:
             stamp_pending_id(event)
             self._event_inbox.put(EventEnvelope(event))
-        else:
-            self._bg_controller_notify.pop(job_id, None)

@@ -1,6 +1,7 @@
 """What to say of a tool or plugin that a config names and nobody has."""
 
-from collections.abc import Iterable
+import inspect
+from collections.abc import Iterable, Mapping
 from typing import Any
 
 from kohakuterrarium.builtins.plugin_catalog import list_catalog_plugins
@@ -97,3 +98,25 @@ def misnamed_hooks(plugin: Any) -> list[str]:
                 f"KT{did_you_mean(name, known)}"
             )
     return said
+
+
+def unknown_options(plugin: BasePlugin, options: Mapping[str, Any]) -> list[str]:
+    """A sentence for each option that ``plugin`` took without having it.
+
+    A plugin of somebody else that declares no options is believed to know its own.
+    """
+    schema = type(plugin).option_schema() or {}
+    if not schema and not type(plugin).__module__.startswith("kohakuterrarium."):
+        return []
+    named = (
+        name
+        for name, given in inspect.signature(type(plugin)).parameters.items()
+        if given.kind is not given.VAR_KEYWORD
+    )
+    known = {*schema, *named}
+    return [
+        f"The plugin '{plugin.name}' has no option `{name}`; it changes nothing"
+        f"{did_you_mean(name, sorted(schema))}"
+        for name, value in options.items()
+        if name not in known and plugin.current_options({name: value}) == {name: value}
+    ]

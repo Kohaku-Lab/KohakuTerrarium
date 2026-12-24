@@ -14,6 +14,7 @@ import pytest
 
 from kohakuterrarium import Agent, Terrarium, errors, validate
 from kohakuterrarium.cli.extension.scaffold import scaffold_package
+from kohakuterrarium.core.config.words import in_all_languages
 from kohakuterrarium.core.turn import Activity
 from kohakuterrarium.modules.plugin.base import BasePlugin
 from kohakuterrarium.packages.install import install_package
@@ -344,6 +345,58 @@ async def test_a_part_that_cannot_be_used_says_what_to_do(package, wrong):
         await Agent.build(CLERK, llm=ScriptedLLM(["ok"]), io="headless")
     for part in named:
         assert part in str(caught.value)
+
+
+async def test_parts_for_an_older_kt_are_left_out_by_name(package):
+    """A tool, a plugin and a trigger that import what this KT has elsewhere or no more:
+    the creature starts and works without them, also when it is built strictly."""
+    moved = "kohakuterrarium.builtins.tools.search_memory"
+    gone = "kohakuterrarium.modules.subagent.interactive"
+    _change(
+        package,
+        TOOL,
+        "from kohakuterrarium",
+        f"from {moved} import SearchMemoryTool\nfrom kohakuterrarium",
+    )
+    _change(
+        package,
+        PLUGIN,
+        "from kohakuterrarium",
+        "from kohakuterrarium.utils.async_utils import to_thread\nfrom kohakuterrarium",
+    )
+    (package / "shopkit/watch.py").write_text(f"import {gone}\n", "utf-8")
+    _change(
+        package,
+        CONFIG,
+        "tools:\n",
+        "triggers:\n  - {name: watch, type: package, module: shopkit.watch, class: Watch}"
+        "\n\ntools:\n  - glob\n",
+    )
+
+    agent = await Agent.build(CLERK, llm=ScriptedLLM(["Hello."]), io="headless")
+    await agent.start()
+    try:
+        assert (await agent.run("Hello?")).text == "Hello."
+    finally:
+        await agent.stop()
+    assert "glob" in agent.registry.list_tools()
+    assert "reserve" not in agent.registry.list_tools()
+    assert agent.plugins.get_plugin("order_limit") is None
+
+    told = {
+        part: [note for note in agent.config_notes if part in note]
+        for part in (moved, "kohakuterrarium.utils.async_utils.to_thread", gone)
+    }
+    for part, notes in told.items():
+        assert notes, (part, agent.config_notes)
+        for note in notes:
+            assert "python_dependencies" not in note
+            german = in_all_languages(note)["de"]
+            assert part in german and "Failed" not in german
+    assert "kohakuterrarium.builtins.tools.search_history" in told[moved][0]
+
+    with pytest.raises(errors.PackageError, match=re.escape(moved)):
+        validate.package(package)
 
 
 # What the tool does instead of returning a ToolResult -> what the model reads of it.
