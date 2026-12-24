@@ -11,6 +11,7 @@ from urllib.parse import quote, urlparse
 
 from kohakuterrarium.api.auth.config import load_auth_config
 from kohakuterrarium.cli.qr_terminal import print_qr
+from kohakuterrarium.utils.config_dir import with_home
 
 
 def show_host_qr(url: str, yes: bool) -> int:
@@ -39,7 +40,7 @@ def show_host_qr(url: str, yes: bool) -> int:
     cfg = load_auth_config()
     if not cfg.host_token:
         print(
-            "(host_token is not set; run ``kt admin set-host-token`` first)",
+            f"(host_token is not set; run: {with_home('kt admin set-host-token')})",
             file=sys.stderr,
         )
         return 1

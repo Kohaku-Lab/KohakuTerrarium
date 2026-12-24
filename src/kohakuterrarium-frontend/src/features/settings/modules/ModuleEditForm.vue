@@ -40,10 +40,10 @@
             <summary class="cursor-pointer">{{ layout.availabilityLabel }}</summary>
             <div v-for="notice in unavailableNotices(entry)" :key="notice.reason" class="mt-2 pl-3 border-l kt-v2-line">
               <p class="font-medium">{{ notice.labels.join(" / ") }}</p>
-              <p class="mt-1 break-words">{{ notice.reason }}</p>
+              <p class="mt-1 break-words whitespace-pre-line">{{ notice.reason }}</p>
             </div>
           </details>
-          <p v-for="(reason, value) in entry.ui.availability ? {} : entry.ui.disabledValues || entry.spec?.disabled_values || {}" :key="`${entry.key}-${value}`" class="kt-text-micro text-warm-400">{{ entry.ui.labels?.[value] || value }} {{ layout.unavailable || "unavailable" }}: {{ reason }}</p>
+          <p v-for="(reason, value) in entry.ui.availability ? {} : entry.ui.disabledValues || entry.spec?.disabled_values || {}" :key="`${entry.key}-${value}`" class="kt-text-micro text-warm-400 whitespace-pre-line">{{ entry.ui.labels?.[value] || value }} {{ layout.unavailable || "unavailable" }}: {{ reason }}</p>
         </div>
       </div>
     </component>

@@ -102,6 +102,16 @@ def test_a_worker_started_by_hand_hears_of_it_once(system, started):
     assert login_note("gpu") == ""
 
 
+@pytest.mark.parametrize("folder", ["gpu", "other"])
+def test_the_offer_names_the_folder_of_the_worker(
+    system, monkeypatch, tmp_path, folder
+):
+    monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path / "w" / folder))
+    note = login_note("gpu", home_given=True)
+    assert (f'--home-dir "{tmp_path / "w"}"' in note) is (folder == "gpu")
+    assert ("kt service install" in note) is (folder == "gpu")
+
+
 async def test_the_offer_comes_after_a_join_in_a_terminal(
     system, tmp_path, monkeypatch, capsys
 ):

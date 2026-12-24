@@ -103,6 +103,14 @@ def _section(sections: list[tuple[str, str]], entry: Entry) -> str | None:
     return None
 
 
+def _introductions(text: str, name: str) -> str:
+    """What the headings of the groups above ``name`` say before their first part."""
+    parts = re.split(r"^#{2,6} (.*)$", text, flags=re.MULTILINE)
+    above = {name.rsplit(" ", n)[0] for n in range(1, name.count(" "))}
+    said = zip(parts[1::2], parts[2::2], strict=True)
+    return "\n".join(body for heading, body in said if above & _named(heading))
+
+
 def _missing(text: str) -> list[str]:
     sections = _sections(text)
     missing = []
@@ -119,6 +127,7 @@ def _missing(text: str) -> list[str]:
         headed = any(set(entry.names) & _named(heading) for heading, _ in sections)
         if not headed and name.rpartition(" ")[2] not in words:
             missing.append(f"{name}: not mentioned")
+        section += _introductions(text, name)
         absent = entry.flags - set(FLAG.findall(section))
         missing += [f"{name}: {flag} not mentioned" for flag in sorted(absent)]
         missing += [

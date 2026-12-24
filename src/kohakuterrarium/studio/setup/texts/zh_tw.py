@@ -148,6 +148,7 @@ TEXTS: dict[str, str] = {
     "view.not_ready.detail": "管理這台伺服器的人還沒連接模型，請向對方詢問。",
     "view.admin_first.title": "這台伺服器還沒有管理員",
     "view.admin_first.detail": "這台伺服器使用帳號。請在伺服器上建立第一個管理員：kt admin users add {example} --role admin",
+    "view.own_home": "把 FOLDER 換成這台伺服器啟動時用的資料夾。",
     "view.sign_in.title": "請先登入",
     "view.sign_in.detail": "這台伺服器需要帳號。",
     "view.admin_token.title": "需要管理權杖",

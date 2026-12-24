@@ -38,7 +38,8 @@ def _ruby(folder: Path) -> Path:
     creature = folder / "ruby"
     creature.mkdir()
     (creature / "config.yaml").write_text(
-        "name: ruby\nsystem_prompt: You help.\ntools: []\n", encoding="utf-8"
+        "name: ruby\nsystem_prompt: You help.\ntools: [{name: web_search}]\n",
+        encoding="utf-8",
     )
     return creature
 
@@ -58,6 +59,30 @@ def _says(server, name: str, text: str) -> str:
     [creature] = server.get(f"/api/sessions/active/{session}/creatures")
     chat = f"/api/sessions/{session}/creatures/{creature['creature_id']}/chat"
     return server.post(chat, {"message": text})["response"]
+
+
+def _unusable_searches(server, name: str) -> dict[str, dict]:
+    """What the page is told of the web searches that lack a key or a login."""
+    session = _running(server)[name]["session_id"]
+    [creature] = server.get(f"/api/sessions/active/{session}/creatures")
+    path = f"/api/sessions/{session}/creatures/{creature['creature_id']}/modules"
+    [tool] = [m for m in server.get(path)["modules"] if m["name"] == "web_search"]
+    return tool["schema"]["backend"]
+
+
+def _gives_a_key_as_told(server, kt, name: str) -> None:
+    """The page hears the command, not the folder; with the folder it works anywhere."""
+    told = _unusable_searches(server, name)
+    assert "kt login codex --home-dir FOLDER" in told["disabled_values"]["codex"]
+    assert str(kt.home) not in str(told).replace("\\\\", "\\")
+    command = told["disabled_reasons"]["deepseek"]["command"]
+    assert command.endswith(" --home-dir FOLDER")
+    folder = kt.env.pop("KT_CONFIG_DIR")
+    _, *words = command.removesuffix("FOLDER").split()
+    made = kt.run(*words, folder, "not-a-key")
+    kt.env["KT_CONFIG_DIR"] = folder
+    assert made.returncode == 0, made.stderr
+    assert "deepseek" not in _unusable_searches(server, name)["disabled_values"]
 
 
 def _drives(server, name: str) -> list[tuple[str, str]]:
@@ -165,6 +190,7 @@ def test_accounts_are_switched_on_and_off_again(tmp_path, browser, process):
         for name in ("first", "second"):
             _start(server, kt, creature, name)
         drive = {"kind": "generic", "title": "watch deploy", "spec": {}}
+        _gives_a_key_as_told(server, kt, "first")
         session = _running(server)["first"]["session_id"]
         server.post(f"/api/sessions/{session}/drives", drive)
         assert _drives(server, "first") == [("watch deploy", "active")]
@@ -260,7 +286,12 @@ def test_who_works_already_is_made_administrator(tmp_path, process):
         _start(server, kt, creature, "own")
         own = _running(server)["own"]["session_id"]
         assert set(_running(server)) == {"own"}
-        made = kt.run("admin", "users", "grant", "mira")
+        # The line of the console works in a terminal that knows nothing of the folder.
+        *_, told = (row for row in server.said().splitlines() if COMMAND in row)
+        where = told.partition(COMMAND)[2].split()
+        folder = kt.env.pop("KT_CONFIG_DIR")
+        made = kt.run("admin", "users", "grant", "mira", *where)
+        kt.env["KT_CONFIG_DIR"] = folder
         assert made.returncode == 0, made.stderr
         wait_until_sync(
             lambda: {"one", "other"} <= set(_running(server))

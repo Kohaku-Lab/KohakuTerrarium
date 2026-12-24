@@ -15,6 +15,7 @@ from kohakuterrarium.builtins.tools.web.deepseek import (
     render_search,
 )
 from kohakuterrarium.builtins.tools.registry import register_builtin
+from kohakuterrarium.builtins.tools.web.missing import DEEPSEEK_KEY, unusable
 from kohakuterrarium.builtins.tools.web.search_deepseek_response import (
     _deepseek_has_partial_output,
     _deepseek_incomplete_reason,
@@ -36,7 +37,7 @@ from kohakuterrarium.builtins.tools.web.search_types import (
     SearchBackendUnavailable,
     SearchResponse,
 )
-from kohakuterrarium.llm.profiles.api_keys import get_api_key, has_api_key
+from kohakuterrarium.llm.profiles.api_keys import get_api_key
 from kohakuterrarium.llm.codex.image.budget import CODEX_HOST
 from kohakuterrarium.llm.codex.web_search import (
     CODEX_SEARCH_MODELS,
@@ -44,9 +45,9 @@ from kohakuterrarium.llm.codex.web_search import (
     CodexSearchOperationalError,
     CodexSearchUnavailable,
     CodexSubscriptionSearchBackend,
-    codex_search_available,
 )
 from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
+from kohakuterrarium.utils.config_dir import to_run
 from kohakuterrarium.utils.deferred import deferred_module
 from kohakuterrarium.utils.logging import get_logger
 
@@ -127,9 +128,7 @@ class DeepSeekSearchBackend:
             )
         key = get_api_key("deepseek")
         if not key:
-            raise SearchBackendUnavailable(
-                "DeepSeek API key is not configured. Run: kt config key set deepseek"
-            )
+            raise SearchBackendUnavailable(str(DEEPSEEK_KEY))
         preference = f" Prefer results relevant to region {region}." if region else ""
         prompt = (
             f"Search the web for: {query}.{preference} "
@@ -159,7 +158,7 @@ class DeepSeekSearchBackend:
         if response.status_code in {401, 403}:
             raise SearchBackendUnavailable(
                 "DeepSeek authentication failed. Update the key with: "
-                "kt config key set deepseek"
+                + to_run(DEEPSEEK_KEY.command)
             )
         if response.status_code >= 400:
             raise SearchBackendUnavailable(
@@ -245,22 +244,12 @@ class WebSearchTool(BaseTool):
         )
 
     def runtime_option_schema(self) -> dict[str, dict[str, Any]]:
-        disabled: dict[str, str] = {}
-        if not has_api_key("deepseek"):
-            disabled["deepseek"] = (
-                "DeepSeek API key is not configured. Run: " "kt config key set deepseek"
-            )
-            disabled["deepseek_api"] = disabled["deepseek"]
-        if not codex_search_available():
-            disabled["codex"] = (
-                "Codex subscription is not connected. Run: kt login codex"
-            )
         return {
             "backend": {
                 "type": "enum",
                 "values": ["duckduckgo", "codex", "deepseek", "deepseek_api"],
                 "default": "duckduckgo",
-                "disabled_values": disabled,
+                **unusable(deepseek=("deepseek", "deepseek_api"), codex=("codex",)),
                 "labels": {
                     "deepseek_api": "DeepSeek Search (direct)",
                     "deepseek": "DeepSeek Responses (legacy)",

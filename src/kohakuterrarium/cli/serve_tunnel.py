@@ -13,7 +13,7 @@ from kohakuterrarium.cli.qr_terminal import print_qr
 from kohakuterrarium.cli.words import say
 from kohakuterrarium.cli.words.layout import facts, wrapped
 from kohakuterrarium.utils.host_api import ports as announced_ports
-from kohakuterrarium.utils.config_dir import config_dir
+from kohakuterrarium.utils.config_dir import config_dir, with_home
 from kohakuterrarium.utils.remote_control_key import sign_request
 
 _BASE = "/api/remote-access"
@@ -33,10 +33,10 @@ _REOPENING = ("cloudflare_fixed", "ngrok")
 REASONS = {
     "desktop_only": "the desktop app answers no page but its own window",
     "download_failed": "the program could not be downloaded",
-    "failed": "it failed; see `kt serve logs`",
+    "failed": "it failed; see `{command}`",
     "fingerprint_wrong": "the program is not the published one, so it was deleted",
     "key_invalid": "this does not look like an ngrok key",
-    "key_refused": "ngrok did not accept the key; run `kt serve tunnel forget ngrok`",
+    "key_refused": "ngrok did not accept the key; run `{command}`",
     "login_failed": "the login at Cloudflare was not finished",
     "name_invalid": "this is not a name like kt.example.com",
     "name_taken": "your domain already uses this name; choose another one",
@@ -46,7 +46,7 @@ REASONS = {
     "ngrok_refused": "ngrok refused; see the code at https://ngrok.com/docs/errors",
     "no_network": "this computer is not on a network",
     "not_needed": "this KT has a login or is protected by you, so no page needs a code",
-    "not_open": "it is not open; run `kt serve tunnel` first",
+    "not_open": "it is not open; run `{command}` first",
     "not_supported": "there is no cloudflared for this computer",
     "not_protected": "KT could get in without pairing, so it was closed at once",
     "entrance_stopped": "the entrance stopped",
@@ -54,11 +54,17 @@ REASONS = {
     "page_invalid": "this is not an address like https://kt.example.com",
     "program_missing": "its program is not on this computer",
     "request_over": "the device no longer waits",
-    "setup_failed": "the setup failed; see `kt serve logs`",
+    "setup_failed": "the setup failed; see `{command}`",
     "tunnel_ended": "the tunnel program ended",
-    "tunnel_failed": "the tunnel gave no address; see `kt serve logs`",
+    "tunnel_failed": "the tunnel gave no address; see `{command}`",
     "unreachable": "KT could not reach its own address",
     "wrong_domain": "the login at Cloudflare is for another domain",
+}
+
+# The commands that a reason names; the others name the log.
+_COMMANDS = {
+    "key_refused": "kt serve tunnel forget ngrok",
+    "not_open": "kt serve tunnel",
 }
 
 
@@ -116,7 +122,7 @@ def serve_tunnel_cli(args: argparse.Namespace, url: str | None) -> int:
         found = _find_server(url)
         if found is None:
             stopped = "KT is not running. Start it: {command}"
-            print(say(stopped, command="kt serve start"))
+            print(say(stopped, command=with_home("kt serve start")))
             return 1
         server, status = found
         match args.tunnel_action:
@@ -138,7 +144,7 @@ def serve_tunnel_cli(args: argparse.Namespace, url: str | None) -> int:
                 )
                 yours = "Your own tunnel or proxy decides who gets in. Undo: {command}"
                 print(say(open_now))
-                print(say(yours, command="kt serve tunnel refuse-public"))
+                print(say(yours, command=with_home("kt serve tunnel refuse-public")))
             case "refuse-public":
                 server.ask("POST", "/public", {"allow": False})
                 refused = (
@@ -158,7 +164,7 @@ def serve_tunnel_cli(args: argparse.Namespace, url: str | None) -> int:
         return 1
     except KeyboardInterrupt:
         still = "\nStill open. Close it with: {command}"
-        print(say(still, command="kt serve tunnel close"))
+        print(say(still, command=with_home("kt serve tunnel close")))
     return 0
 
 
@@ -189,9 +195,14 @@ def _open_and_pair(server: _Server, status: dict[str, Any], way: str) -> int:
         return 0
     if not _wait_and_ask(server, lambda now: now["code"]):
         return 1
-    print(say("Allowed. See it with: {command}", command="kt serve tunnel status"))
+    print(
+        say(
+            "Allowed. See it with: {command}",
+            command=with_home("kt serve tunnel status"),
+        )
+    )
     stays = "It stays open until KT stops, or until: {command}"
-    print(say(stays, command="kt serve tunnel close"))
+    print(say(stays, command=with_home("kt serve tunnel close")))
     if way in _REOPENING:
         print(say("When KT starts again, it opens by itself."))
     return 0
@@ -218,7 +229,7 @@ def _allow_page(server: _Server, page: str) -> int:
     if not _wait_and_ask(server, lambda now: now["pages"]["code"]):
         return 1
     allowed = "Allowed, in that browser. See it with: {command}"
-    print(say(allowed, command="kt serve tunnel status"))
+    print(say(allowed, command=with_home("kt serve tunnel status")))
     return 0
 
 
@@ -312,7 +323,9 @@ def _way_id(name: str) -> str:
 
 
 def _reason(reason: str | None, detail: str = "") -> str:
-    said = say(REASONS[reason]) if reason in REASONS else reason or ""
+    command = with_home(_COMMANDS.get(reason, "kt serve logs"))
+    known = reason in REASONS
+    said = say(REASONS[reason], command=command) if known else reason or ""
     return f"{said} ({detail})" if said and detail else said
 
 
@@ -384,12 +397,14 @@ def _print_status(status: dict[str, Any]) -> None:
         )
         checked = "If something else checks who gets in: {command}"
         print(say(refused, name=name))
-        print(say(checked, command="kt serve tunnel allow-public"))
+        print(say(checked, command=with_home("kt serve tunnel allow-public")))
     page = status["pages"]["refused"]
     if page:
         refused = "Refused: {count} requests of the website {page}."
         print(say(refused, count=page["count"], page=page["name"]))
-        print(say("If it is yours: {command}", command="kt serve tunnel page"))
+        print(
+            say("If it is yours: {command}", command=with_home("kt serve tunnel page"))
+        )
 
 
 __all__ = ["serve_tunnel_cli"]

@@ -217,6 +217,7 @@ kt setup --check [--json]
 - `--if-needed`：KT 已經設定過或用過時，什麼都不做。
 - `--json`：以 JSON 印出結果。
 - `--forget NAME`：不再使用另一個程式的登入。
+- `--home-dir`: 伺服器的資料夾，如果它啟動時另外指定了（`--home-dir` 或 `KT_CONFIG_DIR`）。
 - `--lang`：`en`、`zh-TW`、`zh-CN`、`ja`、`ko` 或 `de`。預設為系統語言。
 
 儲存之前，KT 會送一個簡短的請求給模型；沒有得到回答，就什麼都不改。結束代碼：`0` 已連接，`1` 失敗或離開，`2` 缺少資訊。
@@ -226,12 +227,13 @@ kt setup --check [--json]
 檢查環境：設定目錄、已安裝套件、終端機指令、桌面視窗支援、預設模型。全部通過時結束碼才是 `0`。檢查之後會列出現在開放的事，和 **設定 → 檢查** 是同一份清單：讀取這台電腦上正在執行的伺服器；沒有伺服器時，只看這台電腦本身。這份清單不影響結束碼。
 
 ```
-kt doctor [target] [--llm NAME] [--ping]
+kt doctor [target] [--llm NAME] [--ping] [--home-dir PATH]
 ```
 
 - `target`：要以嚴格檢查建構的生物資料夾或套件參照。沒有意義的子代理欄位，以及 KT 沒有的內建子代理，以 `!` 列出，不算失敗。
 - `--llm`：改檢查這個模型，而不是預設模型。
 - `--ping`：另外進行一次真實（會計費）的模型呼叫。
+- `--home-dir`: 伺服器的資料夾，如果它啟動時另外指定了（`--home-dir` 或 `KT_CONFIG_DIR`）。
 
 ### `kt open`
 
@@ -246,9 +248,9 @@ kt open <path>...
 邀請在 KT 外面執行的 agent（Claude Code、Codex 等）進入執行中伺服器的一個工作階段，或管理整個 KT。見[共生者](../guides/symbionts.md)。
 
 ```
-kt link invite [--privileged] [--at URL] [--session NAME | --kt] [--url URL]
-kt link list [--session NAME | --kt] [--url URL]
-kt link remove NAME [--session NAME | --kt] [--url URL]
+kt link invite [--privileged] [--at URL] [--session NAME | --kt] [--url URL] [--home-dir PATH]
+kt link list [--session NAME | --kt] [--url URL] [--home-dir PATH]
+kt link remove NAME [--session NAME | --kt] [--url URL] [--home-dir PATH]
 ```
 
 - `invite`：印出要交給代理的那一行。代碼只能用一次，10 分鐘內有效。
@@ -259,6 +261,7 @@ kt link remove NAME [--session NAME | --kt] [--url URL]
 - `--session`：工作階段的 id 或名稱；開著好幾個時，`invite` 需要它。
 - `--kt`：不是一個工作階段，而是整個 KT：代理和 Gems 一樣管理它。
 - `--url`：要詢問的 KT 伺服器；預設是這台機器上 `kt serve` 啟動的那個。
+- `--home-dir`: 伺服器的資料夾，如果它啟動時另外指定了（`--home-dir` 或 `KT_CONFIG_DIR`）。
 
 代理自己用的是 `kt-link`（`kt link` 後面接 `join`、`who`、`send`、`ask`、`wait`、`read` 等是同一個程式）；
 `kt-link --help` 列出它的指令。
@@ -350,6 +353,8 @@ kt marketplace {list | add | remove | reset | refresh | search | info}
 ---
 
 ## 設定：`kt config`
+
+每個指令都接受 `--home-dir PATH`：伺服器的資料夾，如果它啟動時另外指定了（`--home-dir` 或 `KT_CONFIG_DIR`）。
 
 ### `kt config show`
 
@@ -548,11 +553,12 @@ kt config drive {show | registrations | set <field> <value> | apply}
 對某個 provider 做驗證。
 
 ```
-kt login <provider> [--device-auth]
+kt login <provider> [--device-auth] [--home-dir PATH]
 ```
 
 - 沒有 `base_url` 的 `codex` backend：在這台電腦的瀏覽器中用 ChatGPT 登入，完成後回到 `127.0.0.1` 的 1455 或 1457 埠。透過 SSH、沒有桌面，或兩個埠都被占用時，會印出一個網址和一個代碼，可在任何裝置上輸入；`--device-auth` 直接使用代碼。Token 存在 `~/.kohakuterrarium/codex-auth.json`。設定了 `base_url`（自訂的 OpenAI Responses 端點）時改為詢問 API key。
 - API-key backend：遮罩提示輸入，存到 `~/.kohakuterrarium/api_keys.yaml`。
+- `--home-dir`: 伺服器的資料夾，如果它啟動時另外指定了（`--home-dir` 或 `KT_CONFIG_DIR`）。
 
 ---
 
@@ -736,12 +742,13 @@ kt serve start [flags]
 伺服器儲存工作階段後結束；有生物在工作時，指令會寫出它們的名字。超過 `--timeout` 秒，伺服器不管在做什麼都會被結束。
 
 ```
-kt serve stop [--timeout 30]
+kt serve stop [--timeout 30] [--home-dir PATH]
 ```
 
 | 旗標 | 型別 | 預設 | 說明 |
 |---|---|---|---|
 | `--timeout` | float | `30` | 有序結束可以用的秒數。 |
+| `--home-dir` | path | `~/.kohakuterrarium` | 伺服器的資料夾，如果它啟動時另外指定了（`--home-dir` 或 `KT_CONFIG_DIR`）。 |
 
 #### `kt serve restart`
 
@@ -754,6 +761,12 @@ kt serve restart [--timeout 30] [flags of start]
 #### `kt serve status`
 
 印出伺服器是否在執行，以及位址、行程編號、版本、git commit 與記錄檔。上一個伺服器沒有收尾就結束時會說明，並以 1 結束。
+
+```
+kt serve status [--home-dir PATH]
+```
+
+- `--home-dir`: 伺服器的資料夾，如果它啟動時另外指定了（`--home-dir` 或 `KT_CONFIG_DIR`）。
 
 #### `kt serve at-login`
 
@@ -772,13 +785,14 @@ kt serve at-login [on | off | status] [start 的旗標]
 讀 `~/.kohakuterrarium/run/web.log`。
 
 ```
-kt serve logs [--follow] [--lines 80]
+kt serve logs [--follow] [--lines 80] [--home-dir PATH]
 ```
 
 | 旗標 | 型別 | 預設 | 說明 |
 |---|---|---|---|
 | `--follow` | flag |（無）| Tail log。 |
 | `--lines` | int | `80` | 一開始印的行數。 |
+| `--home-dir` | path | `~/.kohakuterrarium` | 伺服器的資料夾，如果它啟動時另外指定了（`--home-dir` 或 `KT_CONFIG_DIR`）。 |
 
 #### `kt serve tunnel`
 
@@ -869,6 +883,8 @@ kt service {install | uninstall | status | edit} {--host | --client | --all} [fl
 ### `kt admin`
 
 Web server 的存取 token、使用者帳號與邀請。見[驗證](../guides/authentication.md)。
+
+每個指令都接受 `--home-dir PATH`：伺服器的資料夾，如果它啟動時另外指定了（`--home-dir` 或 `KT_CONFIG_DIR`）。
 
 | 指令 | 說明 |
 |---|---|
