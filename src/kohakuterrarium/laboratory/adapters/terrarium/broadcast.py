@@ -7,7 +7,7 @@ but are marked so the persistence hook does not broadcast them again.
 
 import asyncio
 import time
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
@@ -407,6 +407,23 @@ class TerrariumBroadcastAdapter(SubscribesOthers):
             if not subs:
                 self._subs.pop((graph_id, channel), None)
 
+    def _note_hearers(
+        self,
+        peer: str,
+        graph_id: str,
+        channel: str,
+        now_in: Collection[str],
+        not_in: Collection[str],
+    ) -> None:
+        """Know which graphs of a peer hear a channel, and which do not any more.
+
+        An older host names none.
+        """
+        self._hearers.note(graph_id, channel, peer, now_in, not_in)
+        key = (graph_id, channel, peer)
+        if graphs := {*self._heard_in.get(key, ()), *now_in} - set(not_in):
+            self._heard_in[key] = graphs
+
     def _follow(self, peer: str, graph_id: str, channel: str, heard_in: str) -> None:
         """Send what waits for ``heard_in`` to ``peer``, where it was resumed."""
         listened = self._hearers.only_in(graph_id, channel, heard_in) | {
@@ -438,18 +455,28 @@ class TerrariumBroadcastAdapter(SubscribesOthers):
     def _drop_target(self, key: tuple[str, str, str], graph_id: str | None) -> bool:
         """Stop feeding ``graph_id``; return whether other graphs still are.
 
-        ``None`` drops every graph.
+        Those it became by a merge or a split are. ``None`` drops every graph.
         """
-        remaining = {
-            target: recorded
-            for target, recorded in self._targets.pop(key, {}).items()
-            if graph_id is not None
-            and target != graph_id
-            and self._fed(target, recorded, key[2]) - {graph_id}
-        }
+        remaining: dict[str | None, frozenset[str]] = {}
+        for target, recorded in self._targets.pop(key, {}).items():
+            others = self._fed(target, recorded, key[2]) - {graph_id}
+            if graph_id is None or not others:
+                continue
+            if target != graph_id:
+                remaining[target] = recorded
+            else:
+                remaining |= {one: self._members(one) for one in others}
         if remaining:
             self._targets[key] = remaining
         return bool(remaining)
+
+    def _became_others(self, key: Key) -> list[str]:
+        """The graphs that heard a channel of a peer and merged or split since."""
+        return [
+            target
+            for target, recorded in self._targets.get(key, {}).items()
+            if (now := self._fed(target, recorded, key[2])) and target not in now
+        ]
 
     async def subscribe_remote(
         self,
@@ -479,6 +506,7 @@ class TerrariumBroadcastAdapter(SubscribesOthers):
                     "graph_id": graph_id,
                     "channel": channel,
                     "heard_in": target_graph_id,
+                    "not_in": self._became_others(key),
                 },
                 timeout=self.REQUEST_TIMEOUT,
             )
@@ -498,14 +526,19 @@ class TerrariumBroadcastAdapter(SubscribesOthers):
         target_graph_id: str | None = None,
     ) -> None:
         """Stop feeding one local graph, and the subscription with the last one."""
-        if self._drop_target((peer_node, graph_id, channel), target_graph_id):
-            return
+        body: dict[str, Any] = {"graph_id": graph_id, "channel": channel}
+        key = (peer_node, graph_id, channel)
+        others = self._drop_target(key, target_graph_id)
+        if others:
+            now_in = (self._fed(*one, channel) for one in self._targets[key].items())
+            body["now_in"] = sorted(set().union(*now_in))
+            body["not_in"] = [target_graph_id]
         try:
             await self._node.request(
                 to_node=peer_node,
                 namespace=self.NAMESPACE,
-                type="unsubscribe",
-                body={"graph_id": graph_id, "channel": channel},
+                type="heard_in" if others else "unsubscribe",
+                body=body,
                 timeout=self.REQUEST_TIMEOUT,
             )
         except Exception:
@@ -516,6 +549,8 @@ class TerrariumBroadcastAdapter(SubscribesOthers):
                 graph_id=graph_id,
                 channel=channel,
             )
+        if others:
+            return
         subs = self._my_subs.get((graph_id, channel))
         if subs is not None:
             subs.discard(peer_node)
@@ -548,12 +583,17 @@ class TerrariumBroadcastAdapter(SubscribesOthers):
                 self._heard_of[graph_id, channel] = self._members(graph_id)
                 self._follow_own(*subscriber)
                 heard_in = msg.body.get("heard_in")
-                self._hearers.note(graph_id, channel, msg.sender_node, heard_in)
+                now_in = [heard_in] if heard_in else []
+                self._note_hearers(*subscriber, now_in, msg.body.get("not_in") or ())
                 if heard_in:
                     self._follow(*subscriber, heard_in)
-                    key = (graph_id, channel, msg.sender_node)
-                    self._heard_in.setdefault(key, set()).add(heard_in)
                 return {"subscribed": True}
+            case "heard_in":
+                body = msg.body
+                where = (msg.sender_node, body["graph_id"], body["channel"])
+                if msg.sender_node in self._subs.get(where[1:], ()):
+                    self._note_hearers(*where, body["now_in"], body["not_in"])
+                return {"noted": True}
             case "unsubscribe":
                 self._unsubscribe(
                     msg.sender_node, msg.body["graph_id"], msg.body["channel"]

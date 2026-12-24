@@ -254,7 +254,7 @@ async def _hear_no_more(
     """Drop the graphs of a machine that do not hear a channel others there hear.
 
     The machine follows a graph that merged or split by its old id: that one is only
-    forgotten here.
+    forgotten here when the machine cannot be told.
     """
     hear, known = {part["graph_id"] for part in hears}, hearing(service, key)
     if not hear <= known:
@@ -268,10 +268,10 @@ async def _hear_no_more(
     waits = any(one.subscription == key for one in service._record.unheard)
     subscribed = not waits and hear <= service._cross_subs.get(key, frozenset())
     for graph_id in sorted(known - hear):
-        if graph_id not in runs:
-            stop_hearing(service, key, graph_id)
-        elif subscribed:
+        if subscribed:
             await unsubscribe(service, key, graph_id)
+        elif graph_id not in runs:
+            stop_hearing(service, key, graph_id)
 
 
 def _cut_links(service: "MultiNodeTerrariumService", settled: Settled) -> None:
