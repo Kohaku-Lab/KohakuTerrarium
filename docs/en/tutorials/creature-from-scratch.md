@@ -113,7 +113,7 @@ triggers:
 
 Start a new session, type nothing and wait a minute.
 
-A line "Triggered by timer_builtin" appears in the conversation (the name of the built-in timer). Then it reads `hours.txt` as before and speaks.
+A line "Triggered by timer" appears in the conversation. Then it reads `hours.txt` as before and speaks.
 
 Only one thing changed: who starts it. `system_prompt`, the tool and the way it works are the same.
 
