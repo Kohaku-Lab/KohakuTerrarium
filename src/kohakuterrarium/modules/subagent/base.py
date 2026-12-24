@@ -62,6 +62,7 @@ from kohakuterrarium.modules.subagent.result import (  # noqa: F401
     SubAgentResult,
     build_subagent_framework_hints,
 )
+from kohakuterrarium.modules.tool.base import BaseTool
 from kohakuterrarium.modules.tool.media_policy import resolve_media_policy
 from kohakuterrarium.parsing import ParserConfig, StreamParser, TextEvent, ToolCallEvent
 from kohakuterrarium.parsing.format import BRACKET_FORMAT, XML_FORMAT, ToolCallFormat
