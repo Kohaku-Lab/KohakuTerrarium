@@ -19,8 +19,8 @@ from kohakuterrarium.browser.actions.kinds import (
     CONDITIONS,
     FIELDS,
     KINDS,
+    FORM,
     LONG_LIST_S,
-    MAX_ACTIONS,
     MAX_TEXT_CHARS,
     MODIFIERS,
     REF_PATTERN,
@@ -33,10 +33,19 @@ from kohakuterrarium.browser.actions.kinds import (
     Control,
 )
 from kohakuterrarium.browser.errors import ActionSpecError
+from kohakuterrarium.utils.steps.conditions import ConditionError, one_condition
+from kohakuterrarium.utils.steps.words import (
+    BROWSER,
+    KIND_WORDS,
+    WordsError,
+    browser_keys,
+    own_list,
+    own_words,
+)
 
 _PAIRS = (("x", "y"), ("to_x", "to_y"), ("dx", "dy"))
 _OWN_KIND = {"checked": "check", "accept": "dialog"}
-_FIRST_OF = {"wait": ("until", "text", "text_gone", "seconds")}
+_WAITS_FOR = ("until", "text", "text_gone")
 _FENCE = re.compile(r"```[A-Za-z]*\s*(.*?)```", re.DOTALL)
 
 
@@ -79,9 +88,9 @@ def _settle(where: str, kind: str, item: dict[str, Any]) -> None:
 
     A given ``ref`` / ``to`` wins over its coordinates and ``ref`` over ``role``
     and ``name``, which win over coordinates too; ``secret`` wins over ``text``,
-    a target over scroll offsets, and ``wait`` takes the first of ``until``,
-    ``text``, ``text_gone``, ``seconds``. A coordinate pair is dropped only
-    when both are 0. A real value on another kind's field is an error.
+    and a target over scroll offsets. The ``seconds`` of a ``wait`` for something
+    are the longest it may take. A coordinate pair is dropped only when both are
+    0. A real value on another kind's field is an error.
     """
     if _given(item, "ref"):
         for key in CALLED:
@@ -96,11 +105,10 @@ def _settle(where: str, kind: str, item: dict[str, Any]) -> None:
         item.pop("dy", None)
     if kind == "type" and _given(item, "secret"):
         item.pop("text", None)
-    order = _FIRST_OF.get(kind, ())
-    first = next((key for key in order if _given(item, key)), None)
-    for key in order:
-        if key != first:
-            item.pop(key, None)
+    if kind == "wait" and any(_given(item, key) for key in _WAITS_FOR):
+        seconds = item.pop("seconds", None)
+        if not _given(item, "timeout") and seconds is not None:
+            item["timeout"] = seconds
     for a, b in _PAIRS:
         if not _given(item, a) and not _given(item, b):
             item.pop(a, None)
@@ -154,19 +162,17 @@ def _items(value: Any) -> list[Any]:
     if isinstance(value, str):
         value = _load_text(value)
     if isinstance(value, Mapping):
-        if "kind" not in value and "action" not in value and "actions" in value:
-            return _items(value["actions"])
+        inner = own_list(value, BROWSER)
+        if "actions" in inner and not any(
+            word in value for word in KIND_WORDS[BROWSER]
+        ):
+            return _items(inner["actions"])
         value = [value]
     if not isinstance(value, (list, tuple)):
         raise ActionSpecError("actions must be a list of action objects")
     if not value:
         raise ActionSpecError("actions is empty; give at least one action")
     return list(value)
-
-
-def _count(actions: Sequence[Action]) -> int:
-    """How many actions are written, those inside a ``repeat`` included."""
-    return sum(1 + _count(action.steps) for action in actions)
 
 
 def parse_actions(
@@ -177,12 +183,14 @@ def parse_actions(
     ``files`` is the batch-level file list ``upload`` indexes into;
     ``secrets``, when given, lists the secret names ``type`` may use.
     """
-    actions = _parse_list(_items(value), "actions", len(files), secrets)
-    if (count := _count(actions)) > MAX_ACTIONS:
-        raise ActionSpecError(
-            f"at most {MAX_ACTIONS} actions per call, got {count}; split the batch"
-        )
-    return actions
+    return _parse_list(_items(value), "actions", len(files), secrets)
+
+
+def all_kinds(actions: Sequence[Action]) -> set[str]:
+    """Every kind in ``actions``, those inside a ``repeat`` included."""
+    return {action.kind for action in actions}.union(
+        *(all_kinds(action.steps) for action in actions)
+    )
 
 
 def _parse_list(
@@ -207,9 +215,11 @@ def _parse_one(
     file_count: int,
     secrets: Sequence[str] | None,
 ) -> Action:
+    try:
+        item = own_words(item, BROWSER)
+    except WordsError as exc:
+        raise _fail(where, None, str(exc)) from None
     kind = item.pop("kind", None)
-    if kind is None:
-        kind = item.pop("action", None)
     if not isinstance(kind, str) or not kind:
         raise _fail(where, None, f"missing 'kind'; one of {', '.join(KINDS)}")
     if kind not in FIELDS:
@@ -222,6 +232,8 @@ def _parse_one(
     reader = _Reader(where, kind, item)
     values: dict[str, Any] = {"index": index, "kind": kind}
     match kind:
+        case "open":
+            values["url"] = reader.text("url", required=True)
         case "click":
             values.update(_click(reader))
         case "type":
@@ -233,7 +245,7 @@ def _parse_one(
             values.update(reader.target())
             values["checked"] = reader.boolean("checked", True)
         case "press":
-            values["key"] = reader.text("key", required=True, limit=64)
+            values["key"] = browser_keys(reader.text("key", required=True, limit=64))
             values.update(reader.target(required=False))
         case "hover":
             values.update(reader.point_or_target())
@@ -298,12 +310,14 @@ def _scroll(reader: "_Reader") -> dict[str, Any]:
 def _wait(reader: "_Reader") -> dict[str, Any]:
     if "seconds" in reader.item:
         return {"seconds": reader.number("seconds", 0, WAIT_MAX_S)}
-    if "until" in reader.item:
+    given = [key for key in _WAITS_FOR if key in reader.item]
+    if len(given) > 1:
+        raise reader.fail(f"it waits for {' and '.join(given)}; {FORM}")
+    if given == ["until"]:
         until = reader.condition("until")
-    elif "text" in reader.item or "text_gone" in reader.item:
-        gone = "text_gone" in reader.item
-        key = "text_gone" if gone else "text"
-        until = Condition(text=reader.text(key, required=True), gone=gone)
+    elif given:
+        gone = given == ["text_gone"]
+        until = Condition(text=reader.text(given[0], required=True), gone=gone)
     else:
         raise reader.fail(
             "wait needs 'until', 'text', 'text_gone' or 'seconds' above 0; set one of them"
@@ -380,15 +394,17 @@ class _Reader:
         unknown = sorted(str(key) for key in value if key not in CALLED)
         if unknown:
             raise self.fail(f"{at} has no {unknown[0]!r}; it takes {', '.join(CALLED)}")
-        role, name = value.get("role") or "", value.get("name") or ""
-        if not isinstance(role, str) or not isinstance(name, str):
-            raise self.fail("fields 'role' and 'name' must be strings")
-        role, name = role.strip().lower(), " ".join(name.split())
+        said = [value.get(key) or "" for key in ("role", "name", "row")]
+        if not all(isinstance(part, str) for part in said):
+            raise self.fail("fields 'role', 'name' and 'row' must be strings")
+        role, name, row = (" ".join(part.split()) for part in said)
+        row = row.rstrip("…").rstrip()
         if not role and not name:
-            raise self.fail("'nth' goes with 'role' and 'name'")
+            alone = "row" if row else "nth"
+            raise self.fail(f"{alone!r} goes with 'role' and 'name'")
         if len(name) > MAX_TEXT_CHARS:
             raise self.fail(f"field 'name' is longer than {MAX_TEXT_CHARS} characters")
-        return Control(role, name, self.whole("nth", value.get("nth")))
+        return Control(role.lower(), name, self.whole("nth", value.get("nth")), row)
 
     def whole(self, key: str, value: Any) -> int | None:
         """A count from 1; ``None`` when not given."""
@@ -404,24 +420,16 @@ class _Reader:
 
     def condition(self, key: str) -> Condition:
         """One condition: ``{"text": "Saved"}``, ``{"control_gone": {"name": "Next"}}``."""
-        value = self.item[key]
-        if isinstance(value, str) and value.lstrip().startswith("{"):
-            value = _load_text(value)
-        if isinstance(value, str):
-            value = {"text": value}
-        if not isinstance(value, Mapping):
-            raise self.fail(f"field {key!r} must be one of {', '.join(CONDITIONS)}")
-        given = {name: part for name, part in value.items() if not _empty(part)}
-        if given and set(given) <= set(CALLED):
-            given = {"control": given}
-        if len(given) != 1 or not set(given) <= set(CONDITIONS):
-            raise self.fail(f"field {key!r} must be one of {', '.join(CONDITIONS)}")
-        ((name, part),) = given.items()
+        try:
+            read = one_condition(self.item[key], kinds=CONDITIONS)
+        except ConditionError as exc:
+            raise self.fail(f"field {key!r}: {exc}; {FORM}") from None
+        ((name, part),) = read.items()
         gone = name.endswith("_gone")
         if name.startswith("control"):
             return Condition(control=self.control(part, f"{key}.{name}"), gone=gone)
         if not isinstance(part, str):
-            raise self.fail(f"{key}.{name} must be a string")
+            raise self.fail(f"{key}.{name} must be a string; {FORM}")
         return Condition(text=part, gone=gone)
 
     def point_or_ref(self, ref: str, x: str, y: str) -> dict[str, Any]:

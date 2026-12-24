@@ -535,7 +535,7 @@ slash 指令 `/computer` 列出保留的桌面，`/computer reset` 讓這隻生�
 | `allow_host_api` | bool | false | 允許本機上的 KohakuTerrarium 伺服器（API、多節點、MCP）。 |
 | `secrets` | dict | `{}` | 密鑰名稱，各自對應 `{env: VAR_NAME, origins: [...]}`（非空的 `scheme://host[:port]` 清單），供 `type` 動作使用；只會輸入到這些來源，值會從結果中遮蔽。 |
 | `nav_timeout_s` | float | 30 | 導覽逾時秒數。 |
-| `action_timeout_s` | float | 5 | 每個動作的逾時秒數；一批 `browser_act` 最多 60 秒，若（此值 + 10 秒）的三倍更長則取後者。 |
+| `action_timeout_s` | float | 5 | 每個動作的逾時秒數；`browser_act` 的一個動作超過 60 秒算卡住，若（此值 + 10 秒）的三倍更長則取後者。 |
 | `snapshot_max_chars` | int | 20000 | 快照長度上限（1000–1000000）。 |
 | `idle_close_s` | float | 600 | 閒置這麼多秒後關閉瀏覽器；下一次呼叫會啟動新的。 |
 

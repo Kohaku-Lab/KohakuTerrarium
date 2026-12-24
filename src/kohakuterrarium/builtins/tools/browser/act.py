@@ -2,7 +2,9 @@
 
 from typing import Any
 
-from kohakuterrarium.browser.actions.kinds import BUTTONS, CONDITIONS, KINDS
+from kohakuterrarium.browser.actions.kinds import CONDITIONS, KINDS
+from kohakuterrarium.browser.actions.parse import all_kinds, parse_actions
+from kohakuterrarium.browser.errors import ActionSpecError
 from kohakuterrarium.builtins.tools.browser.common import (
     BODY_ARG,
     TAB_ARG,
@@ -15,8 +17,66 @@ from kohakuterrarium.builtins.tools.browser.common import (
 )
 from kohakuterrarium.builtins.tools.registry import register_builtin
 from kohakuterrarium.modules.tool.base import ToolContext
+from kohakuterrarium.utils.steps.words import BROWSER, own_list
 
 FILES_ARG = "files"
+NAVIGATE_TOOL = "browser_navigate"
+
+# The fields of an action by type, those of one purpose side by side.
+_TYPES = {
+    "url": "string",
+    "ref": "string",
+    "role": "string",
+    "name": "string",
+    "row": "string",
+    "nth": "integer",
+    "text": "string",
+    "secret": "string",
+    "submit": "boolean",
+    "slowly": "boolean",
+    "values": ["string"],
+    "checked": "boolean",
+    "key": "string",
+    "x": "number",
+    "y": "number",
+    "button": "string",
+    "double": "boolean",
+    "modifiers": ["string"],
+    "dx": "number",
+    "dy": "number",
+    "to": "string",
+    "to_x": "number",
+    "to_y": "number",
+    "files": ["integer"],
+    "seconds": "number",
+    "until": "object",
+    "steps": ["object"],
+    "times": "integer",
+    "accept": "boolean",
+}
+_NOTES = {
+    "values": "shown labels, not HTML values",
+    "until": 'e.g. {"text_gone": "Wait"}; or '
+    + ", ".join(kind for kind in CONDITIONS if kind != "text_gone"),
+}
+
+
+def _listed(args: dict[str, Any]) -> Any:
+    """The actions as they were sent, from the argument or the body of the call."""
+    actions = args.get("actions")
+    return args.get(BODY_ARG) if actions is None or actions == "" else actions
+
+
+def _fields() -> dict[str, Any]:
+    fields: dict[str, Any] = {}
+    for name, kind in _TYPES.items():
+        if isinstance(kind, list):
+            fields[name] = {"type": "array", "items": {"type": kind[0]}}
+        else:
+            fields[name] = {"type": kind}
+        if name in _NOTES:
+            fields[name]["description"] = _NOTES[name]
+    return fields
 
 
 @register_builtin("browser_act")
@@ -39,8 +99,8 @@ class BrowserActTool(BrowserTool):
     @property
     def description(self) -> str:
         return (
-            "Run a batch of browser actions by ref. Use it to interact with a page; "
-            "returns statuses and what changed."
+            "Do a list of actions in the browser. Use it to work on pages: put the "
+            "steps of one intent in one call; returns what became of each and what changed."
         )
 
     def get_parameters_schema(self) -> dict[str, Any]:
@@ -50,53 +110,15 @@ class BrowserActTool(BrowserTool):
                 "actions": {
                     "type": "array",
                     "description": (
-                        "Stops at the first failure. Unused fields: "
+                        "Ends at a failure. role+name also find controls not seen "
+                        "yet; row (text beside it) or nth picks one. Unused: "
                         '"", 0, [], {}, false'
                     ),
                     "items": {
                         "type": "object",
                         "properties": {
                             "kind": {"type": "string", "enum": list(KINDS)},
-                            "ref": {"type": "string"},
-                            "role": {"type": "string"},
-                            "name": {"type": "string"},
-                            "nth": {"type": "integer"},
-                            "text": {"type": "string"},
-                            "secret": {"type": "string"},
-                            "submit": {"type": "boolean"},
-                            "slowly": {"type": "boolean"},
-                            "values": {
-                                "type": "array",
-                                "items": {"type": "string"},
-                                "description": (
-                                    "visible option labels, not HTML value attributes"
-                                ),
-                            },
-                            "checked": {"type": "boolean"},
-                            "key": {"type": "string"},
-                            "x": {"type": "number"},
-                            "y": {"type": "number"},
-                            "button": {"type": "string", "enum": list(BUTTONS)},
-                            "double": {"type": "boolean"},
-                            "modifiers": {
-                                "type": "array",
-                                "items": {"type": "string"},
-                            },
-                            "dx": {"type": "number"},
-                            "dy": {"type": "number"},
-                            "to": {"type": "string"},
-                            "to_x": {"type": "number"},
-                            "to_y": {"type": "number"},
-                            "files": {"type": "array", "items": {"type": "integer"}},
-                            "seconds": {"type": "number"},
-                            "until": {
-                                "type": "object",
-                                "description": "One of " + ", ".join(CONDITIONS),
-                            },
-                            "timeout": {"type": "number"},
-                            "steps": {"type": "array", "items": {"type": "object"}},
-                            "times": {"type": "integer"},
-                            "accept": {"type": "boolean"},
+                            **_fields(),
                         },
                         "required": ["kind"],
                     },
@@ -104,17 +126,28 @@ class BrowserActTool(BrowserTool):
                 FILES_ARG: {
                     "type": "array",
                     "items": {"type": "string"},
-                    "description": "Paths for upload; [] = none",
+                    "description": "Paths for upload",
                 },
                 TAB_ARG: tab_schema(),
             },
             "required": ["actions"],
         }
 
+    def stands_for(self, args: dict[str, Any]) -> tuple[str, ...]:
+        given = own_list(args, BROWSER)
+        try:
+            files = files_list(given.get(FILES_ARG))
+            actions = parse_actions(_listed(given), files=files)
+        except (ActionSpecError, ArgumentError):
+            # such a call does nothing
+            return ()
+        return (NAVIGATE_TOOL,) if "open" in all_kinds(actions) else ()
+
+    def call_for(self, args: dict[str, Any], context: ToolContext | None) -> dict:
+        return super().call_for(own_list(args, BROWSER), context)
+
     def parse(self, args: dict[str, Any], context: ToolContext | None) -> dict:
-        actions = args.get("actions")
-        if actions is None or actions == "":
-            actions = args.get(BODY_ARG)
+        actions = _listed(args)
         if actions is None or actions == "":
             raise ArgumentError(
                 'actions is required: a list of action objects, e.g. [{"kind": '

@@ -1,6 +1,6 @@
 ---
 name: computer_do
-description: 'Do a list of mouse, keyboard, wait, check and script steps on your computer. Use it to work on the screen; it returns a new picture.'
+description: 'Do a list of steps on the screen of your computer. Use it to work there: put the steps of one intent in one call; returns a new picture.'
 category: builtin
 tags: [computer, screen]
 ---

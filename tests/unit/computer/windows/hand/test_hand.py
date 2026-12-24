@@ -13,7 +13,7 @@ from kohakuterrarium.computer.windows.hand.hand import (
     HandError,
     UserWorksError,
 )
-from kohakuterrarium.computer.windows.hand.user import UserWatch
+from kohakuterrarium.computer.windows.hand.user import FrontGuard, UserWatch
 from tests.helpers.fake_windows import (
     LOST,
     REFUSED,
@@ -51,7 +51,7 @@ def hand(api, driver):
     arrivals = Arrivals(api)
     desk = desk_of(api, arrivals)
     hand = Hand(desk, user, driver, script, threading.Event(), arrivals)
-    hand.user = user
+    hand.user, hand.desk = user, desk
     hand.ran = ran
     return hand
 
@@ -192,6 +192,28 @@ async def test_what_does_not_work_says_so_and_what_else_to_do(
     driver.on[tool] = lambda: api.open(9, "Hint", (200, 100, 50, 50))
     with pytest.raises(HandError, match=words):
         await step(hand, **wanted)
+
+
+async def test_text_goes_where_it_went_before_the_window_gave_the_front_back(
+    hand, api, driver
+):
+    where = []
+    driver.on["type_text"] = lambda: where.append(api.listens(2))
+    guard = FrontGuard(api, hand.desk)
+    guard.look()
+    await step(hand, do="click", x=60, y=40)
+    # the click chose another part, and the program came to the front with it
+    api.parts[2], api.may_set_front = 21, 0
+    api.raise_front(2)
+    guard.look()
+    assert api.front_window == 1 and not api.listens(2)
+    await step(hand, do="type", text="a")
+    assert where == [21]
+    api.parts.clear()
+    api.gone_parts.add(21)
+    with pytest.raises(HandError, match="click"):
+        await step(hand, do="type", text="b")
+    assert where == [21]
 
 
 async def test_keys_text_and_wheel_reach_the_window_on_top(hand, driver):

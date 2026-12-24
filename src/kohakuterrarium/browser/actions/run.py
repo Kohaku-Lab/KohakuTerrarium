@@ -5,6 +5,7 @@ from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import replace
 from typing import Any, Protocol
 
+from kohakuterrarium.browser.actions.cover import raise_covered
 from kohakuterrarium.browser.actions.find import (
     LOOK_AGAIN_S,
     Finder,
@@ -27,6 +28,7 @@ from kohakuterrarium.browser.actions.report import (
     BatchReport,
     Outcome,
 )
+from kohakuterrarium.browser.actions.tick import tick
 from kohakuterrarium.browser.errors import (
     ActionFailedError,
     DialogOpenedError,
@@ -40,8 +42,9 @@ from kohakuterrarium.browser.protocol import PageDriver
 from kohakuterrarium.browser.tasks import discard
 from kohakuterrarium.errors import KTError
 
-BATCH_MIN_S = 60.0
-BATCH_SLOW_ACTIONS = 3
+# An action that has not ended after this long hangs, whatever it waits for.
+HUNG_S = 60.0
+HUNG_SLOW_ACTIONS = 3
 SLOW_KEY_S = 0.05
 # How long a text that a round may have brought is looked for.
 TEXT_NOW_S = 0.3
@@ -56,6 +59,7 @@ class ActionContext(Finder, Protocol):
 
     page: PageDriver
     timeout: float
+    nav_timeout: float
     files: Sequence[str]
 
     def require_no_dialog(self) -> None:
@@ -69,8 +73,24 @@ class ActionContext(Finder, Protocol):
         """
         ...
 
-    async def check_ref(self, ref: str) -> None:
-        """Raise ``ActionFailedError`` unless ``ref`` is known, unchanged and on the page."""
+    async def check_ref(self, ref: str) -> str:
+        """The ref to act on: ``ref``, or the one its control has on the page as it is now.
+
+        ``ActionFailedError`` when it is not known, names something else, or no control
+        is surely the same.
+        """
+        ...
+
+    async def on_page(self, ref: str) -> bool:
+        """Whether an element with this ref is there now."""
+        ...
+
+    async def cover_of(self, ref: str) -> str:
+        """What lies over the element where it would be clicked; empty for nothing."""
+        ...
+
+    async def open(self, url: str) -> str:
+        """Load an address the way ``browser_navigate`` does; what is to be said of it."""
         ...
 
     async def call(
@@ -99,13 +119,9 @@ class ActionContext(Finder, Protocol):
         ...
 
 
-def batch_deadline_s(action_timeout: float, actions: Sequence[Action] = ()) -> float:
-    """Seconds ``actions`` may take: more for slow timeouts, repeats and long waits."""
-    limit = max(BATCH_MIN_S, BATCH_SLOW_ACTIONS * (action_timeout + WAIT_MAX_S))
-    if any(action.kind == "repeat" for action in actions):
-        return max(limit, LONG_LIST_S)
-    waits = sum(action.timeout or 0 for action in actions)
-    return max(limit, min(limit + waits, LONG_LIST_S))
+def hung_after_s(action_timeout: float) -> float:
+    """Seconds after which an action hangs, besides the time it asked for itself."""
+    return max(HUNG_S, HUNG_SLOW_ACTIONS * (action_timeout + WAIT_MAX_S))
 
 
 class _Stopped(Exception):
@@ -126,17 +142,18 @@ class _Stopped(Exception):
 
 
 async def run_batch(
-    actions: Sequence[Action], ctx: ActionContext, deadline_s: float | None = None
+    actions: Sequence[Action],
+    ctx: ActionContext,
+    hung_s: float | None = None,
+    list_s: float = LONG_LIST_S,
 ) -> BatchReport:
     """Run ``actions`` in order; stop at the first failure or interrupting dialog.
 
     An action whose main-frame navigation the network policy blocked is a
-    failure too, and so is the action running when the batch has taken
-    ``deadline_s`` (default :func:`batch_deadline_s`).
+    failure too, and so is one that has not ended after ``hung_s`` (default
+    :func:`hung_after_s`) or that runs when the list has taken ``list_s``.
     """
-    if deadline_s is None:
-        deadline_s = batch_deadline_s(ctx.timeout, actions)
-    batch = _Batch(ctx, deadline_s)
+    batch = _Batch(ctx, hung_after_s(ctx.timeout) if hung_s is None else hung_s, list_s)
     outcomes: list[Outcome] = []
     stop: _Stopped | None = None
     for action in actions:
@@ -154,12 +171,12 @@ async def run_batch(
 
 
 class _Batch:
-    """The actions of one call, done before ``limit`` seconds are over."""
+    """The actions of one call; each has its own time, and all of them have ``list_s``."""
 
-    def __init__(self, ctx: ActionContext, limit: float) -> None:
+    def __init__(self, ctx: ActionContext, hung_s: float, list_s: float) -> None:
         self._ctx = ctx
-        self._limit = limit
-        self._deadline = asyncio.get_running_loop().time() + limit
+        self._hung_s, self._list_s = hung_s, list_s
+        self._end = asyncio.get_running_loop().time() + list_s
 
     async def do(self, action: Action, top: int, where: str) -> str:
         """Do one action, the ``top``-th of the call or inside that; its short report."""
@@ -216,7 +233,7 @@ class _Batch:
     ) -> Any:
         """Run ``operation`` before the deadline; every failure ends the batch."""
         try:
-            return await self._by_deadline(operation)
+            return await self._by_deadline(operation, action)
         except DialogOpenedError as exc:
             raise _Stopped(PENDING, str(exc)) from exc
         except (DriverDisconnectedError, PageClosedError) as exc:
@@ -232,15 +249,19 @@ class _Batch:
                 not_there=isinstance(exc, NotThereError),
             ) from exc
 
-    async def _by_deadline(self, operation: Callable[[], Awaitable[Any]]) -> Any:
-        remaining = self._deadline - asyncio.get_running_loop().time()
+    async def _by_deadline(
+        self, operation: Callable[[], Awaitable[Any]], action: Action
+    ) -> Any:
+        remaining = self._end - asyncio.get_running_loop().time()
         if remaining <= 0:
             raise ActionFailedError(
-                f"not started: the batch reached its {self._limit:g} s time limit"
+                f"not started: the list has run for {self._list_s:g} s, which is its limit"
             )
+        opens = self._ctx.nav_timeout if action.kind == "open" else 0
+        own = self._hung_s + opens + (action.timeout or 0)
         task = asyncio.ensure_future(operation())
         try:
-            done, _ = await asyncio.wait({task}, timeout=remaining)
+            done, _ = await asyncio.wait({task}, timeout=min(own, remaining))
         except asyncio.CancelledError:
             discard(task)
             raise
@@ -248,8 +269,10 @@ class _Batch:
             return task.result()
         discard(task)
         await asyncio.wait({task})
+        if own < remaining:
+            raise ActionFailedError(f"it hung: it had not ended after {own:g} s")
         raise ActionFailedError(
-            f"the batch reached its {self._limit:g} s time limit while this action ran"
+            f"the list reached its limit of {self._list_s:g} s while this action ran"
         )
 
 
@@ -274,12 +297,26 @@ async def execute(action: Action, ctx: ActionContext) -> str:
     """Carry out one action; returns a short detail for the report."""
     if action.kind == "dialog":
         return await ctx.answer_dialog(action.accept, action.text)
+    if action.kind == "open":
+        return await ctx.open(action.url)
     if action.control is not None:
-        action = replace(action, ref=await _found(action.control, ctx))
-    else:
-        for ref in (action.ref, action.to):
-            if ref is not None:
-                await ctx.check_ref(ref)
+        return await _do(replace(action, ref=await _found(action.control, ctx)), ctx)
+    now = {
+        field: await ctx.check_ref(ref)
+        for field, ref in (("ref", action.ref), ("to", action.to))
+        if ref is not None
+    }
+    again = [
+        f"{'found' if field == 'ref' else 'its end found'} again as {ref}"
+        for field, ref in now.items()
+        if ref != getattr(action, field)
+    ]
+    said = await _do(replace(action, **now), ctx)
+    return "; ".join([*again, *([said] if said else [])])
+
+
+async def _do(action: Action, ctx: ActionContext) -> str:
+    """Carry out one action whose refs are on the page now."""
     page, t = ctx.page, ctx.timeout
     match action.kind:
         case "click":
@@ -293,7 +330,7 @@ async def execute(action: Action, ctx: ActionContext) -> str:
             if action.ref is None:
                 await ctx.call(lambda: page.click_at(action.x, action.y, **options), t)
             else:
-                await ctx.call(lambda: page.click(action.ref, **options), t)
+                await _reach(action.ref, ctx, lambda: page.click(action.ref, **options))
             return ""
         case "type":
             return await _type_text(action, ctx)
@@ -303,8 +340,7 @@ async def execute(action: Action, ctx: ActionContext) -> str:
             )
             return f"{len(chosen)} option{'' if len(chosen) == 1 else 's'} selected"
         case "check":
-            await ctx.call(lambda: page.set_checked(action.ref, action.checked, t), t)
-            return "checked" if action.checked else "unchecked"
+            return await tick(action.ref, action.checked, ctx)
         case "press":
             await ctx.call(lambda: page.press(action.ref, action.key, t), t)
             return ""
@@ -312,7 +348,7 @@ async def execute(action: Action, ctx: ActionContext) -> str:
             await ctx.call(lambda: page.hover_at(action.x, action.y, t), t)
             return ""
         case "hover":
-            await ctx.call(lambda: page.hover(action.ref, t), t)
+            await _reach(action.ref, ctx, lambda: page.hover(action.ref, t))
             return ""
         case "scroll":
             if action.ref is not None:
@@ -331,6 +367,17 @@ async def execute(action: Action, ctx: ActionContext) -> str:
         case "upload":
             return await _upload(action, ctx)
     return await _wait_action(action, ctx)
+
+
+async def _reach(
+    ref: str, ctx: ActionContext, operation: Callable[[], Awaitable[Any]]
+) -> None:
+    """Do what needs the pointer on ``ref``; when it cannot get there, say what is over it."""
+    try:
+        await ctx.call(operation, ctx.timeout)
+    except DriverTimeoutError as exc:
+        await raise_covered(ref, ctx)
+        raise exc
 
 
 async def _found(control: Control, ctx: ActionContext) -> str:

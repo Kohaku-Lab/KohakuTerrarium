@@ -277,6 +277,8 @@ The **agent-facing layer** turns pages into text for a model:
 | `results`, `images` | result wording and the untrusted wrapper; screenshot sizing |
 | `actions/kinds`, `actions/parse` | the actions of `browser_act` and their fields; reading them, including the neutral "not given" values a strict native tool call fills in, which nested action items need |
 | `actions/find` | the one control called by a role and a name, or the answer why there is none or more than one |
+| `actions/stand` | where a control stands on a page, and whether one of a page drawn anew is surely the same: role, name, the whole text of its rows, address and frame |
+| `actions/tick`, `actions/cover` | ticking a box on a page that draws it anew; what lies over a control that could not be clicked |
 | `actions/run`, `actions/report` | doing the list, its repeats and conditions; the status lines |
 | `session/observing`, `navigation`, `acting`, `capture`, `tab_ops` | the `BrowserResult`-returning operations |
 
