@@ -845,7 +845,8 @@ class SessionMirrorWriter:
         # Per open store, the events that wait to be written, in order.
         self._waiting: WeakKeyDictionary[SessionStore, deque] = WeakKeyDictionary()
         self._artifacts = ArtifactReceiver(
-            lambda session_id: artifacts_folder(self.path_of(session_id))
+            lambda session_id: artifacts_folder(self.path_of(session_id)),
+            self.store_for,
         )
         lab_node.register_app_extension(NAMESPACE, self._dispatch)
 
