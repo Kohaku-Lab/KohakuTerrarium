@@ -7,6 +7,7 @@ is implemented by the sibling ``creature_*.py`` modules.
 
 from contextlib import suppress
 from dataclasses import asdict, replace
+from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.core.config.serde import pack_agent_config, stringify_paths
@@ -28,6 +29,7 @@ from kohakuterrarium.studio.node.sessions.here import (
     session_of_creature,
     successor_here,
 )
+from kohakuterrarium.studio.persistence.one_resume import one_resume
 from kohakuterrarium.studio.sessions import remote_meta, remote_terrarium
 from kohakuterrarium.studio.sessions.cluster import fold as cluster_fold
 from kohakuterrarium.studio.sessions.handles import (  # noqa: F401 — re-exports
@@ -72,7 +74,7 @@ from kohakuterrarium.terrarium.config import CreatureConfig, TerrariumConfig
 from kohakuterrarium.terrarium.graph.topology import successor
 from kohakuterrarium.terrarium.multi_node.claims import ids_taken
 from kohakuterrarium.terrarium.multi_node.cluster import session_scope
-from kohakuterrarium.terrarium.multi_node.record import record_of
+from kohakuterrarium.terrarium.multi_node.record import is_being_resumed, record_of
 from kohakuterrarium.terrarium.multi_node.replication import forget_graphs
 from kohakuterrarium.terrarium.multi_node.routing import unheard_creature
 from kohakuterrarium.terrarium.multi_node.service import MultiNodeTerrariumService
@@ -573,7 +575,17 @@ async def _present_session(service: "TerrariumService", session_id: str) -> Sess
 async def rename_session(
     service: "TerrariumService", session_id: str, name: str
 ) -> Session:
-    """Change the display name of a session; a creature alone in it takes it too."""
+    """Change the display name of a session; a creature alone in it takes it too.
+
+    One that is just being resumed gets the name once it runs.
+    """
+    async with one_resume(*_being_resumed(service, session_id)):
+        return await _rename_session_now(service, session_id, name)
+
+
+async def _rename_session_now(
+    service: "TerrariumService", session_id: str, name: str
+) -> Session:
     name = (name or "").strip()
     if not name:
         raise ValueError("name must not be empty")
@@ -595,8 +607,18 @@ async def rename_creature(
 ) -> dict:
     """Rename a creature and return its status; a solo one's session goes with it.
 
-    The name of its machine follows when a teammate on another one has it already.
+    The name of its machine follows when a teammate on another one has it already. One
+    whose session is just being resumed gets the name once it runs.
     """
+    async with one_resume(
+        *_being_resumed(service, _missed_graph(service, creature_id))
+    ):
+        return await _rename_creature_now(service, creature_id, name)
+
+
+async def _rename_creature_now(
+    service: "TerrariumService", creature_id: str, name: str
+) -> dict:
     if is_creature_here(service, creature_id):
         name = free_in_team(service, creature_id, (name or "").strip())
         return await ask_here(
@@ -648,6 +670,31 @@ def keep_session(service: "TerrariumService", session_id: str) -> bool:
 
 
 async def _stop_session(
+    service, session_id: str, *, end_conversation: bool
+) -> list[dict[str, str]]:
+    """Stop a session with its team, once none of it is being resumed any more."""
+    async with one_resume(*_being_resumed(service, session_id)):
+        return await _stop_now(service, session_id, end_conversation=end_conversation)
+
+
+def _missed_graph(service, creature_id: str) -> str:
+    """The session that is to bring a creature back, empty when none is."""
+    if not isinstance(service, MultiNodeTerrariumService):
+        return ""
+    return record_of(service).returns.graph_of(creature_id)
+
+
+def _being_resumed(service, session_id: str) -> list[Path]:
+    """The files of the session and its team that a machine is just getting."""
+    if not isinstance(service, MultiNodeTerrariumService):
+        return []
+    team = record_of(service).team_of(service, session_id)
+    return [
+        service.mirror.path_of(one) for one in team if is_being_resumed(service, one)
+    ]
+
+
+async def _stop_now(
     service, session_id: str, *, end_conversation: bool
 ) -> list[dict[str, str]]:
     team = session_scope(service, session_id)

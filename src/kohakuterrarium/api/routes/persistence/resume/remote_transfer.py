@@ -26,7 +26,7 @@ from kohakuterrarium.session.run_sync.leave_out import (
 )
 from kohakuterrarium.session.sync import SessionMirrorWriter
 from kohakuterrarium.studio.persistence.one_resume import (
-    DeletedMeanwhileError,
+    GaveWayError,
     giving_way,
 )
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
@@ -165,7 +165,7 @@ async def push_and_resume_member(
         )
         try:
             return await giving_way(sending)
-        except DeletedMeanwhileError as exc:
+        except GaveWayError as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from exc
 
 

@@ -2,7 +2,8 @@
 
 The page, a program, an agent that manages KT and the return after a restart all take
 their turn here. Who comes second hears how far the first is and then finds the
-session running. A deletion comes before them all: a resume gives way to it.
+session running. A deletion comes before them all: a resume gives way to it, and a
+return by itself also to a user who does not want that one back.
 """
 
 import asyncio
@@ -25,8 +26,11 @@ T = TypeVar("T")
 CLEAR_UP_SECONDS = 60.0
 
 
-class DeletedMeanwhileError(RuntimeError):
-    """A resume ended because the session files of ``keys`` are being deleted."""
+class GaveWayError(RuntimeError):
+    """A resume ended because the session files of ``keys`` are being deleted.
+
+    One by itself also because they are to stay as they are.
+    """
 
     def __init__(self, keys: frozenset[str]) -> None:
         super().__init__("The session was deleted meanwhile")
@@ -40,9 +44,11 @@ class FileResumes:
         self._turn = asyncio.Lock()
         self._listeners: list[Callable[..., None]] = []
         self._last: dict[str, Any] | None = None
-        # How many deletions want it, and what the resume that holds it does now.
+        # How many deletions want it, and whether it is not to come back by itself.
         self.deletions = 0
-        self.steps: set[asyncio.Task] = set()
+        self.stays = False
+        # What the resume that holds it does now, and whether that goes by itself.
+        self.steps: dict[asyncio.Task, bool] = {}
 
     @property
     def busy(self) -> bool:
@@ -70,6 +76,7 @@ class FileResumes:
         await self._turn.acquire()
 
     def give_back(self) -> None:
+        self.stays = False
         self._turn.release()
 
     @contextmanager
@@ -90,15 +97,22 @@ class _Turn:
     files: dict[str, FileResumes] = field(default_factory=dict)
     over: bool = False
 
-    def wanted_gone(self) -> frozenset[str]:
-        """The files of it that are being deleted."""
-        return frozenset(key for key, one in self.files.items() if one.deletions)
+    def unwanted(self) -> frozenset[str]:
+        """The files of it that this resume is not to bring back any more."""
+        by_itself = _by_itself.get()
+        return frozenset(
+            key
+            for key, one in self.files.items()
+            if one.deletions or (by_itself and one.stays)
+        )
 
 
 # By session file, for as long as one resumes it or waits for that.
 _files: WeakValueDictionary[str, FileResumes] = WeakValueDictionary()
 # The turns that the running code is a part of.
 _mine: ContextVar[tuple[_Turn, ...]] = ContextVar("resume_turns", default=())
+# Whether nobody asked for what the running code resumes.
+_by_itself: ContextVar[bool] = ContextVar("resume_by_itself", default=False)
 
 
 @asynccontextmanager
@@ -141,33 +155,52 @@ def _as_mine(files: dict[str, FileResumes]) -> Iterator[None]:
         _mine.reset(before)
 
 
+@contextmanager
+def by_itself() -> Iterator[None]:
+    """What is resumed here gives way to :func:`leave_as_it_is` as well."""
+    before = _by_itself.set(True)
+    try:
+        yield
+    finally:
+        _by_itself.reset(before)
+
+
+def leave_as_it_is(path: str | Path) -> None:
+    """End the return by itself of a session; who resumes it by hand goes on."""
+    if (file := _files.get(session_key(path))) is None:
+        return
+    file.stays = True
+    for step in [one for one, alone in file.steps.items() if alone]:
+        step.cancel()
+
+
 async def giving_way(work: Coroutine[Any, Any, T]) -> T:
-    """Do a step of a resume that ends when one of its sessions is to be deleted.
+    """Do a step of a resume that ends when one of its sessions is not wanted.
 
     ``work`` is cancelled then and clears up after itself; raises
-    :class:`DeletedMeanwhileError`.
+    :class:`GaveWayError`.
     """
     turns = [turn for turn in _mine.get() if not turn.over]
     files = [one for turn in turns for one in turn.files.values()]
 
-    def wanted_gone() -> frozenset[str]:
-        return frozenset().union(*(turn.wanted_gone() for turn in turns))
+    def unwanted() -> frozenset[str]:
+        return frozenset().union(*(turn.unwanted() for turn in turns))
 
-    if gone := wanted_gone():
+    if gone := unwanted():
         work.close()
-        raise DeletedMeanwhileError(gone)
+        raise GaveWayError(gone)
     step = asyncio.ensure_future(work)
     for one in files:
-        one.steps.add(step)
+        one.steps[step] = _by_itself.get()
     try:
         return await step
     except asyncio.CancelledError:
-        if step.cancelled() and (gone := wanted_gone()):
-            raise DeletedMeanwhileError(gone) from None
+        if step.cancelled() and (gone := unwanted()):
+            raise GaveWayError(gone) from None
         raise
     finally:
         for one in files:
-            one.steps.discard(step)
+            one.steps.pop(step, None)
 
 
 @asynccontextmanager
@@ -203,9 +236,11 @@ async def one_deletion(*paths: str | Path) -> AsyncIterator[None]:
 
 
 __all__ = [
-    "DeletedMeanwhileError",
     "FileResumes",
+    "GaveWayError",
+    "by_itself",
     "giving_way",
+    "leave_as_it_is",
     "one_deletion",
     "one_resume",
 ]

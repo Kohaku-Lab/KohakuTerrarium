@@ -28,6 +28,7 @@ from kohakuterrarium.api.routes.persistence.resume.coordinator import (
 from kohakuterrarium.studio.node.sessions.here import ask_here, directory_of
 from kohakuterrarium.studio.sessions.live import live_sessions, path_key
 from kohakuterrarium.studio.sessions.live.restore import restore_row
+from kohakuterrarium.terrarium.multi_node.record import record_of
 from kohakuterrarium.terrarium.multi_node.returns import Place
 
 router = APIRouter()
@@ -110,6 +111,8 @@ async def retry_restore(
         if (place := _on_a_worker(service, target.path)) is None:
             return await _retry_restore(target, request)
         why = await try_now(service, place)
+        if place in record_of(service).returns.given_up:
+            return {"path": target.path, "status": "dismissed"}
         if why is None:
             return {"path": target.path, "status": "restored", "session_id": place[1]}
         return {"path": target.path, "status": "failed", "error": why.error}

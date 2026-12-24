@@ -70,12 +70,14 @@ class Returns:
         *,
         may_pass: bool,
         again: bool = False,
-    ) -> FailedReturn:
-        """Note why a graph did not come back.
+    ) -> FailedReturn | None:
+        """Note why a graph did not come back, but for one that was dismissed.
 
         With ``may_pass`` it is tried later, ``again`` when this was such a try already:
         each wait is longer, and after the last one nothing is tried any more.
         """
+        if place in self.given_up:
+            return None
         before = self.failed.get(place)
         tries = before.tries + 1 if again and before is not None else 1
         now = time.time()
@@ -109,6 +111,14 @@ class Returns:
             for info in why.creatures
         )
 
+    def graph_of(self, creature_id: str) -> str:
+        """The graph that is to bring a creature back, empty when none is."""
+        had = {**self.had, **{one: why.creatures for one, why in self.failed.items()}}
+        for (_node, graph_id), creatures in had.items():
+            if any(info.creature_id == creature_id for info in creatures):
+                return graph_id
+        return ""
+
     def settle(self, places: Iterable[Place]) -> None:
         """Forget all of graphs that run again."""
         for place in set(places) & self._places():
@@ -131,7 +141,8 @@ class Returns:
         """Know again what :meth:`of` gave."""
         self.cut_off |= held.cut_off
         self.given_up |= held.given_up
-        self.failed = {**held.failed, **self.failed}
+        failed = {**held.failed, **self.failed}
+        self.failed = {o: why for o, why in failed.items() if o not in self.given_up}
 
     async def due(self, node: str) -> list[Place]:
         """Wait until graphs of a worker are to be tried again; gives them."""

@@ -4,7 +4,7 @@ from collections.abc import Collection, Iterator, Mapping
 from contextlib import contextmanager
 from typing import TYPE_CHECKING, Any
 
-from kohakuterrarium.studio.persistence.one_resume import DeletedMeanwhileError
+from kohakuterrarium.studio.persistence.one_resume import GaveWayError
 from kohakuterrarium.terrarium.multi_node.record import (
     HOST_NODE,
     record_of,
@@ -39,10 +39,10 @@ def failed_member(error: BaseException) -> "ClusterMember | None":
     return None
 
 
-def deleted_keys(error: BaseException) -> frozenset[str]:
-    """The session files whose deletion ended a resume, none for another error."""
+def unwanted_keys(error: BaseException) -> frozenset[str]:
+    """The session files that a resume gave way for, none for another error."""
     cause = error.__cause__
-    return cause.keys if isinstance(cause, DeletedMeanwhileError) else frozenset()
+    return cause.keys if isinstance(cause, GaveWayError) else frozenset()
 
 
 def still_saved(
@@ -75,7 +75,7 @@ def keep_in_team(
 
 
 __all__ = [
-    "deleted_keys",
+    "unwanted_keys",
     "failed_member",
     "keep_in_team",
     "resuming",

@@ -1556,24 +1556,24 @@ class TestWorkerSessionResume:
             await cluster.stop_worker("w1")
             await cluster.restart_host()
 
-        # Every resume sends the file: the first one is held there.
+        # Every resume sends the file: one of them, the first if not said, is held there.
         send, sent = remote_transfer.stream_write_path, []
         held, go_on = asyncio.Event(), asyncio.Event()
 
         async def send_when_told(*args, **kwargs):
             sent.append(args)
-            if len(sent) == 1:
+            if len(sent) == go_on.at:
                 held.set()
                 await go_on.wait()
             if len(sent) <= go_on.fails:
                 raise ConnectionError("the machine is gone")
             return await send(*args, **kwargs)
 
-        def hold(*, fails=0):
+        def hold(*, fails=0, at=1):
             sent.clear()
             held.clear()
             go_on.clear()
-            go_on.fails = fails
+            go_on.fails, go_on.at = fails, at
 
         monkeypatch.setattr(remote_transfer, "stream_write_path", send_when_told)
         transport = httpx.ASGITransport(app=cluster.app)
@@ -1702,6 +1702,43 @@ class TestWorkerSessionResume:
             await all_have_it(ask(on_node="w1"))
             await say("seven")
 
+            # Dismissed while it is tried again, that ends and nothing more is said.
+            await both_down()
+            hold(fails=1, at=2)
+            await cluster.start_worker("w1")
+            await asyncio.wait_for(held.wait(), 10)
+            gone = {"path": (await failed())["path"]}
+            await http.post("/sessions/restore-state/dismiss", json=gone)
+            go_on.set()
+            await asyncio.sleep(0.2)
+            await host_nodes.take_in(cluster.service, "w1")
+            assert len(sent) == 2 and engine().list_graphs() == []
+            assert await failed() is None
+            await all_have_it(ask(on_node="w1"))
+            await say("eight")
+
+            # Named while it comes back, it has that name; so has its creature.
+            [alpha] = [one["creature_id"] for one in started.creatures]
+            of_creature = f"/active/agents/{alpha}/rename"
+            for method, url, body in (
+                ("PUT", f"/sessions/{graph_id}/title", {"title": "Harbour"}),
+                ("POST", of_creature, {"name": "pilot"}),
+            ):
+                await both_down()
+                hold()
+                await cluster.start_worker("w1")
+                await asyncio.wait_for(held.wait(), 10)
+                naming = asyncio.create_task(http.request(method, url, json=body))
+                await asyncio.sleep(0.2)
+                go_on.set()
+                named = await naming
+                assert named.status_code == 200, named.text
+                await all_have_it(ask())
+                [row] = (await http.get("/sessions/open")).json()
+                assert row["config_name"] == [*body.values()][0]
+            assert [one.name for one in engine().list_creatures()] == ["pilot"]
+            assert (await http.post(of_creature, json={"name": "alpha"})).is_success
+
             # A copy that nobody can read holds up neither the host nor its machine.
             await both_down()
             await cluster.stop_host()
@@ -1718,7 +1755,7 @@ class TestWorkerSessionResume:
             await cluster.start_worker("w1")
             await wait_until(lambda: engine().list_graphs(), timeout=5)
             await all_have_it(ask())
-            await say("eight")
+            await say("nine")
 
             # Stopped while it comes back, it is stopped.
             await both_down()
@@ -1734,7 +1771,7 @@ class TestWorkerSessionResume:
             await host_nodes.take_in(cluster.service, "w1")
             assert engine().list_graphs() == []
             await all_have_it(ask(on_node="w1"))
-            await say("nine")
+            await say("ten")
 
             # Ended while it comes back, it does not run on.
             await both_down()

@@ -22,6 +22,10 @@ from kohakuterrarium.laboratory.passing import may_pass
 from kohakuterrarium.session.files import same_session
 from kohakuterrarium.session.machines import TEAM_KEY
 from kohakuterrarium.session.readonly.metadata import read_session_meta
+from kohakuterrarium.studio.persistence.one_resume import (
+    by_itself,
+    leave_as_it_is,
+)
 from kohakuterrarium.studio.persistence.store import resolve_session_path_in
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 from kohakuterrarium.studio.sessions.cluster.fold import absent_members
@@ -176,7 +180,8 @@ async def bring_back(
         return
     try:
         folders = await asyncio.to_thread(_folders[service])
-        missed = await _rejoin[0](service, path, folders)
+        with by_itself():
+            missed = await _rejoin[0](service, path, folders)
     except Exception as exc:  # noqa: BLE001 - a background step ends here
         missed = {place or (HOST_NODE, normalize_session_stem(path)): exc}
     for missing, exc in missed.items():
@@ -330,8 +335,12 @@ async def try_now(service: Any, place: Place) -> FailedReturn | None:
 
 
 def leave_to_user(service: Any, place: Place) -> None:
-    """Try a session no more by itself and forget why it did not come back."""
+    """Try a session no more by itself and forget why it did not come back.
+
+    A try that runs ends; the others of its team go on.
+    """
     record_of(service).returns.dismiss(place)
+    leave_as_it_is(service.mirror.path_of(place[1]))
     teams_changed(service)
 
 
