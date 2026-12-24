@@ -22,6 +22,7 @@ from kohakuterrarium.computer.shared.connection import HandConnection
 from kohakuterrarium.computer.windows import package
 from kohakuterrarium.computer.windows import place as module
 from kohakuterrarium.computer.windows.place import WindowsPlace
+from kohakuterrarium.modules.sandbox.services import FolderLimits
 from tests.helpers.fake_reader import serve_wheels, write_package, write_reader
 
 # Answers like the hand, without any window.
@@ -252,3 +253,18 @@ async def test_the_real_hand_answers_its_first_reading(tmp_path):
         assert await asyncio.wait_for(screen.words(), 10) == []
     finally:
         await place.stop(desk)
+
+
+@pytest.mark.parametrize(
+    ("limits", "why"),
+    [
+        (FolderLimits(network=False), "from the network"),
+        (FolderLimits(confined=True), "what programs write"),
+    ],
+)
+async def test_what_it_cannot_hold_is_refused_before_it_starts(
+    place, started, limits, why
+):
+    with pytest.raises(PlaceUnavailableError, match=why):
+        await place.open(Desk("s1", "alice", limits=limits))
+    assert started == []

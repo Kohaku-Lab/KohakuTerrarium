@@ -65,21 +65,25 @@ class ChildExecutor(Executor):
     def _build_tool_context(self, asker: str = "") -> ToolContext:
         """The creature's context for a call of the sub-agent.
 
-        What the sub-agent's plugins offer is there where the creature's offer nothing.
+        What the sub-agent's plugins offer is there where the creature's offer nothing;
+        a guard of its own offers what holds to the creature's guard too.
         """
         if self._host is None:
             context, services = super()._build_tool_context(asker), {}
         else:
             context = self._host._build_tool_context()
             services = context.runtime_services
-        own = self._plugins.collect_runtime_services(context) if self._plugins else {}
+        own, joined = {}, {}
+        if self._plugins:
+            own = self._plugins.collect_runtime_services(context, joining=False)
+            joined = self._plugins.collect_runtime_services(context, joining=True)
         return replace(
             context,
             agent_name=self._name if self._forked else context.agent_name,
             subagent=self._name,
             file_read_state=self._file_read_state,
             known_files=self._known_files,
-            runtime_services={**own, **services},
+            runtime_services={**own, **services, **joined},
         )
 
     def _emit_tool_wait(self, tool_name: str, wait_ms: float, reason: str) -> None:

@@ -170,9 +170,14 @@ class WindowsPlace:
             await self.reader.get(runtime, report)
 
     async def open(self, desk: Desk) -> WindowsScreen:
-        if not desk.network:
+        if not desk.online:
             raise PlaceUnavailableError(
                 f"{self.id} cannot keep programs from the network; another place can"
+            )
+        if desk.limits.confined:
+            raise PlaceUnavailableError(
+                f"{self.id} cannot hold what programs write, which the sandbox requires; "
+                "another place can"
             )
         name = self.desk_id(desk)
         async with self._changing:

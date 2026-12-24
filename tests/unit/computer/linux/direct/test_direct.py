@@ -10,6 +10,8 @@ from types import SimpleNamespace
 import pytest
 from PIL import Image
 
+from kohakuterrarium.builtins.plugins.sandbox import plugin as sandbox
+from kohakuterrarium.builtins.plugins.sandbox.plugin import SandboxPlugin
 from kohakuterrarium.computer.errors import PlaceUnavailableError
 from kohakuterrarium.computer.linux.direct import place as place_module
 from kohakuterrarium.computer.linux.direct.place import PROGRAMS, DirectPlace
@@ -151,6 +153,16 @@ async def test_a_desk_without_network_is_refused_not_given_one(linux, tmp_path):
     with pytest.raises(PlaceUnavailableError, match="cannot keep a desktop from"):
         await DirectPlace(tmp_path).open(Desk("s1", "alice", network=False))
     assert list(tmp_path.iterdir()) == []
+
+
+async def test_a_desk_that_no_rule_can_hold_is_refused_when_one_must(
+    linux, monkeypatch, tmp_path
+):
+    monkeypatch.setattr(sandbox, "confinement_backend", lambda: None)
+    rules = SandboxPlugin(os_enforce="require")
+    desk = Desk("s1", "alice", folder=tmp_path, programs=rules)
+    with pytest.raises(PlaceUnavailableError, match="kernel sandbox"):
+        await DirectPlace(tmp_path / "desks").open(desk)
 
 
 async def _a_view_waits_for_the_screen(viewer, session):
