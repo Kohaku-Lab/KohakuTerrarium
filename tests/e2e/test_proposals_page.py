@@ -3,7 +3,9 @@
 They look at the diff beside the chat, mark a line, get the next version with what is
 new in it. An agent from outside that manages the KT leaves a remark on it, and the
 person still says yes: the listed command runs without another question. A second
-question is still in the list after the server was restarted, and is answered from there.
+question is still in the list after the server was restarted, and is answered from there
+on a phone, where its page opens each time and leaves with the answer. One that holds the
+creature up is answered on the phone in the conversation itself.
 
 Needs the built page, Playwright and a Chromium, as ``test_page.py``.
 """
@@ -60,6 +62,11 @@ SCRIPT = [
         "response": _ask(title="Which name?", options=["Fern", "Ivy"]),
     },
     {"match": 'picked "Ivy"', "response": "Ivy it is."},
+    {
+        "match": "Pick a pot",
+        "response": _ask(title="Which pot?", options=["Clay", "Tin"], wait=True),
+    },
+    {"match": 'picked "Clay"', "response": "Clay holds it."},
     {"response": "I am ready."},
 ]
 CREATURE = """name: maple
@@ -90,11 +97,41 @@ def _manager_says(server, words: str) -> str:
 
 
 def _press(button) -> None:
-    """Answer; buttons do nothing for a moment after a question came."""
+    """Press until it is gone; buttons do nothing for a moment after a page or a question came."""
     button.wait_for(timeout=SHOWN)
     while button.is_visible():
         button.click()
         button.page.wait_for_timeout(200)
+
+
+def _answers_on_a_phone(page, url: str) -> None:
+    """Answer the question in the list, then one that holds the creature up."""
+    whole = page.locator("[data-test=phone-side]")
+    waiting = page.locator("[data-test^=waiting-row]:visible").first
+    back = page.locator("[data-test=touch-session-header] [data-test=touch-back]")
+    page.goto(url)
+    for _ in range(2):
+        waiting.click(timeout=SHOWN)
+        title = whole.locator("[data-test=touch-title]")
+        title.wait_for(timeout=SHOWN)
+        assert title.inner_text().startswith("maple ")
+        assert whole.locator("[data-test=waiting-pill]").count() == 0
+        _press(whole.locator("[data-test=touch-back]"))
+        _press(back)
+    waiting.click(timeout=SHOWN)
+    _press(whole.locator("[data-test=question-option-2]"))
+    page.get_by_text("Ivy it is.").first.wait_for(timeout=SHOWN)
+
+    page.locator("[data-test=v2-composer-area] textarea").fill("Pick a pot")
+    page.get_by_role("button", name="Send message").click()
+    clay = page.locator("[data-test=question-option-1]:visible")
+    clay.wait_for(timeout=SHOWN)
+    _press(back)
+    waiting.click(timeout=SHOWN)
+    clay.wait_for(timeout=SHOWN)
+    assert whole.count() == 0
+    _press(clay)
+    page.get_by_text("Clay holds it.").first.wait_for(timeout=SHOWN)
 
 
 def test_a_person_changes_and_takes_what_a_creature_hands_in(tmp_path, browser):
@@ -164,8 +201,16 @@ def test_a_person_changes_and_takes_what_a_creature_hands_in(tmp_path, browser):
         whole = page.locator("[data-test=question-view]")
         page.goto(f"{server.url}/?open=waiting")
         page.get_by_text("Which name?").first.click(timeout=SHOWN)
-        _press(whole.locator("[data-test=question-option-2]"))
-        page.get_by_text("Ivy it is.").first.wait_for(timeout=SHOWN)
+        whole.locator("[data-test=question-option-2]").wait_for(timeout=SHOWN)
+        phone = browser.new_page(
+            viewport={"width": 390, "height": 844},
+            locale="en-US",
+            has_touch=True,
+            is_mobile=True,
+        )
+        phone.on("pageerror", lambda error: errors.append(str(error)))
+        _answers_on_a_phone(phone, server.url)
+        page.get_by_text("Clay holds it.").first.wait_for(timeout=SHOWN)
         page.locator("[data-test=rail-nav-waiting]").wait_for(
             state="detached", timeout=SHOWN
         )
