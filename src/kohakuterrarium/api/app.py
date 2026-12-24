@@ -127,6 +127,7 @@ from kohakuterrarium.api.routes.identity import ui_prefs as identity_ui_prefs
 from kohakuterrarium.api.routes.persistence import artifacts as persistence_artifacts
 from kohakuterrarium.api.routes.persistence import fork as persistence_fork
 from kohakuterrarium.api.routes.persistence import history as persistence_history
+from kohakuterrarium.api.routes.persistence import imported as persistence_imported
 from kohakuterrarium.api.routes.persistence import (
     search_index as persistence_search_index,
 )
@@ -400,6 +401,9 @@ def create_app(
     )
     app.include_router(
         persistence_fork.router, prefix="/api/sessions", tags=["sessions"]
+    )
+    app.include_router(
+        persistence_imported.router, prefix="/api/sessions", tags=["sessions"]
     )
     app.include_router(
         persistence_history.router, prefix="/api/sessions", tags=["sessions"]

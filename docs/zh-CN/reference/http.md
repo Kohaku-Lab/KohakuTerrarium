@@ -248,7 +248,11 @@ Query 参数：
 |---|---|---|---|
 | `limit` | int | `20` | 最多返回几个。 |
 | `offset` | int | `0` | 跳过 N 个。 |
-| `search` | str |（无）| 依名字、config、代理、preview 过滤 (不分大小写)。 |
+| `search` | str |（无）| 标题、摘要、路径、生物和说过的话里的字。 |
+| `read` | bool | `false` | 配合 `search`：花大约一秒，读还没有搜索过的会话里说过的话。 |
+| `after`、`before` | str |（无）| ISO 时间：最后活动在 `after` 当时或之后、`before` 之前。 |
+| `creature` | str |（无）| 只列有这个名字的生物的会话。 |
+| `gems` | bool | `true` | `false` 会略过 Gems 自己住的会话。 |
 | `refresh` | bool | `false` | 强制重建索引。 |
 | `project` | str | （无） | 只列这个项目 id 的会话（见 [项目](#项目-projects)）；`none` = 没有工作文件夹的会话。 |
 
@@ -276,6 +280,31 @@ Side effect：索引在第一次请求或 30 秒过后会重建。
 
 每一行还带 `"project": {"id", "name"}`（该会话所属的项目，见 [项目](#项目-projects)）
 或 `null`。启用多用户验证时，列表只读取当前用户自己的会话目录。
+
+有 `search` 时，回应带有 `unread`：还有几个会话说过的话没有读过；用 `read=true` 再问，直到它是 0。因为说过的话而找到的行带有 `said`：`{"text", "agent", "turn"}`，也就是那个地方，否则是 `null`。
+
+### `GET /api/sessions/choices`
+
+列表可以缩小到哪些范围：`{"oldest": "<ISO 时间>" 或 null, "creatures": [{"name", "count"}]}`，出现在最多会话的生物排在前面。
+
+### `POST /api/sessions/import`
+
+存下别人给你的会话。Body 就是文件本身：会话文件，或 `GET .../file?whole=true` 做出的 zip。Query：`name`，文件原本的名字。
+
+- Response：`{"name"}`，新的会话。
+- 状态码：`200`、`400`（文件不是会话）。
+
+### `GET /api/sessions/{session_name}/file`
+
+以单个文件取得会话，运行中也可以；损坏的文件照原样提供。加上 `whole=true` 时以标题命名，图片和其他文件会一起放进 zip。
+
+### `POST /api/sessions/{session_name}/fork`
+
+把会话到某一处为止的内容复制成新的会话。
+
+- Body：`at_turn`，配合 `agent`（默认是主要生物）和 `branch`（那一轮有多个版本时选哪一个）；或 `at_event_id`。可另加 `name` 和 `mutate`（`{"kind", "args"}`）。
+- Response：`{"session_id", "fork_point", "path", "name"}`；用 `name` 打开新的会话。
+- 状态码：`200`、`400`（没有这个位置）、`404`、`409`（有工作正跨过那一处）。
 
 ### `GET /api/sessions/open`
 
