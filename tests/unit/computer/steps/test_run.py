@@ -251,3 +251,7 @@ async def test_text_without_an_effect_is_in_the_report_and_ends_nothing(desktop)
     report = await go(desktop, CLICK, {"do": "type", "text": "a"}, KEY)
     assert desktop.kinds() == ["click", "type", "key"]
     assert (report.stopped, report.notes) == ("", ["2 type: nothing changed"])
+    # a repeat says it once and not in every round
+    desktop.on["key"] = lambda *_: {"text": "nothing changed"}
+    report = await go(desktop, {"do": "repeat", "times": 3, "steps": [KEY]})
+    assert report.notes == ["1.1.1 key: nothing changed", "1 repeat: 3 rounds"]

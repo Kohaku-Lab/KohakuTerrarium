@@ -28,6 +28,12 @@ class FakeKeyboard:
     def __exit__(self, *_exc) -> None:
         self._devices.said.append("as before")
 
+    def make_plain(self):
+        self._devices.said.append("plain")
+
+    def moved_on(self):
+        pass
+
     def stroke(self, char):
         return ("key", char) if self.takes_keys and char.isascii() else None
 
@@ -65,7 +71,7 @@ class FakeDevices:
         self.arrives(char)
 
     def code_of(self, name):
-        return {"ctrl": 1, "s": 2, "enter": 3, "plus": 4}.get(name, 0)
+        return {"ctrl": 1, "s": 2, "enter": 3, "plus": 4, "shift": 5}.get(name, 0)
 
 
 @pytest.fixture
@@ -197,6 +203,18 @@ def test_text_that_had_no_effect_is_told(seat):
     assert hand.do(do="type", text="  \n", ms=0)["note"] is None
 
 
+def test_a_key_for_a_letter_goes_past_the_input_method(seat):
+    hand, _, devices, _ = seat
+    for keys in ("s", "shift+s"):
+        devices.said.clear()
+        hand.do(do="key", keys=keys)
+        assert devices.said[:2] == ["letters", "plain"]
+        assert devices.said[-1] == "as before"
+    devices.said.clear()
+    hand.do(do="key", keys="ctrl+s")
+    assert "plain" not in devices.said
+
+
 def test_text_goes_without_keys_where_they_would_mean_something_else(seat):
     hand, _, devices, _ = seat
     devices.letters.takes_keys = False
@@ -207,3 +225,22 @@ def test_text_goes_without_keys_where_they_would_mean_something_else(seat):
     typed = [said for said in devices.said if said in ("a", "s")]
     assert typed == ["a", "s"]
     assert not [said for said in devices.said if said[0] == "key"]
+
+
+def test_keys_that_are_drawn_late_do_not_pass_for_the_text_after_them(seat):
+    hand, _, devices, _ = seat
+    program = Image.new("RGB", (600, 500), "white")
+    waiting, looks = [], []
+
+    def drawn_at_every_second_look(box):
+        looks.append(box)
+        if waiting and len(looks) % 2 == 0:
+            x = 10 * len(looks)
+            waiting.pop(0)
+            program.paste("black", (x, 0, x + 6, 9))
+        return program.crop((0, 0, *box[2:]))
+
+    hand._eyes = Eyes(devices, None, drawn_at_every_second_look)
+    devices.arrives = lambda what: isinstance(what, tuple) and waiting.append(what)
+    note = hand.do(do="type", text="ab琥珀", ms=0)["note"]
+    assert note is not None and "'琥珀'" in note["text"]

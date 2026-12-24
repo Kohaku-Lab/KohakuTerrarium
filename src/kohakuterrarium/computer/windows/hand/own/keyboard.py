@@ -95,22 +95,23 @@ class Keyboard:
         part = self._listener(window)
         if not part:
             return False
-        waiting = 0
+        waiting, before = 0, None
         for sign in text:
             stroke = None if sign in _AS_KEYS else self._letters.stroke_in(part, sign)
-            if (ms and waiting) or waiting == _AT_ONCE:
+            # a character would overtake keys, and keys meet what the next one holds
+            alone = sign in _AS_KEYS or bool(stroke and stroke.held)
+            kind = alone or stroke is None
+            if ms or alone or kind != before or waiting == _AT_ONCE:
                 waiting = self._took_all(part, waiting)
-            if sign in _AS_KEYS or (stroke is not None and stroke.held):
-                # the keys before this one are not to meet what it holds
-                waiting = self._took_all(part, waiting)
+            before = kind
             if sign in _AS_KEYS:
                 self.press(window, [], _AS_KEYS[sign])
                 part = self._listener(window) or part
-            elif stroke is None:
-                self._send(part, sign)
-                waiting += 1
-            elif not stroke.held or not self._stroke_holding(part, stroke):
+            elif stroke is not None and not stroke.held:
                 self._post(part, stroke.code, stroke.place)
+                waiting += 1
+            elif stroke is None or not self._stroke_holding(part, stroke):
+                self._send(part, sign)
                 waiting += 1
             time.sleep(ms / 1000)
         self._took_all(part, waiting)

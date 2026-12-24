@@ -343,16 +343,11 @@ class FakeKeyboard:
     told: list[tuple[Any, ...]] = field(default_factory=list)
     deaf: set[int] = field(default_factory=set)
     losing: set[int] = field(default_factory=set)
-    # windows in which the driver only believes that a key arrived
-    needed: set[int] = field(default_factory=set)
     # whether all windows are of one program, with one state of the keys
     one_program: bool = False
 
     def shared_with(self, window):
         return self.api.front() if self.one_program else 0
-
-    def is_needed(self, window):
-        return window in self.needed
 
     def press(self, window, held, key):
         if window not in self.deaf:
@@ -360,8 +355,9 @@ class FakeKeyboard:
         return window not in self.deaf
 
     def type(self, window, text, ms=0):
-        if window not in self.deaf | self.losing:
+        if window not in self.deaf:
             self.told.append((window, text))
+        if window not in self.deaf | self.losing:
             self.api.there[window].colour = "green"
         return window not in self.deaf
 

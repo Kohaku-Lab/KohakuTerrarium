@@ -19,6 +19,8 @@ MOVE_STEP_S = 0.008
 
 # How long a window has to show what was typed.
 SEEN_S, LOOK_EVERY_S = 0.6, 0.04
+# A window that stays the same as long as this has drawn what it got.
+DRAWN_S = 0.12
 # A letter changes more than a caret that blinks.
 WRITTEN_PIXELS = 4
 SHOWN_CHARS = 20
@@ -27,8 +29,8 @@ NOT_SEEN = (
     "text went, and click where it is to go before you type it again"
 )
 NOT_TAKEN = (
-    "nothing in the window in front is seen to have changed from {text!r}, which could "
-    "not be typed with keys. Some programs take nothing but keys: put the text on the "
+    "nothing in the window in front is seen to have changed from {text!r}, which went "
+    "as text and not with keys. Some programs take nothing but keys: put the text on the "
     "clipboard with a `run` step (Set-Clipboard) and paste it with ctrl+v. If it was "
     "not in a text field, click there first"
 )
@@ -150,13 +152,19 @@ class SeatHand:
                 self._turn_wheel(step.get("dx", 0), step.get("dy", 0))
                 self._release(with_keys)
             case "key":
-                for _ in range(step.get("count", 1)):
-                    self._go_on()
-                    pressed = self._press(step["keys"])
-                    time.sleep(max(CLICK_MS, step.get("ms", 0)) / 1000)
-                    self._release(pressed)
+                with self._devices.letters as letters:
+                    if gives_letter(step["keys"]):
+                        letters.make_plain()
+                    for _ in range(step.get("count", 1)):
+                        self._go_on()
+                        pressed = self._press(step["keys"])
+                        time.sleep(max(CLICK_MS, step.get("ms", 0)) / 1000)
+                        self._release(pressed)
             case "keys_down":
-                self._press(step["keys"])
+                with self._devices.letters as letters:
+                    if gives_letter(step["keys"]):
+                        letters.make_plain()
+                    self._press(step["keys"])
             case "keys_up":
                 self._release([self._code(name) for name in split(step["keys"])])
             case "type":
@@ -232,6 +240,7 @@ class SeatHand:
                     self._end(piece)
                     piece = None
                     self._release(self._press("enter" if char == "\n" else "tab"))
+                    letters.moved_on()
                     time.sleep(gap_ms / 1000)
                     continue
                 stroke = None if self._held_keys else letters.stroke(char)
@@ -240,7 +249,8 @@ class SeatHand:
                     self._end(piece)
                     piece = None
                 if piece is None and by_key not in seen and not char.isspace():
-                    piece = seen[by_key] = Piece(by_key, self._front_picture())
+                    before = self._still_picture() if seen else self._front_picture()
+                    piece = seen[by_key] = Piece(by_key, before)
                 if piece is not None:
                     piece.text += char
                 if stroke is not None:
@@ -259,6 +269,17 @@ class SeatHand:
             if time.monotonic() > until:
                 return
             time.sleep(0 if piece.was_seen else LOOK_EVERY_S)
+
+    def _still_picture(self) -> Image.Image:
+        """The window in front once it has drawn what was typed, or after a moment."""
+        until = time.monotonic() + SEEN_S
+        now = self._front_picture()
+        while time.monotonic() < until:
+            time.sleep(DRAWN_S)
+            before, now = now, self._front_picture()
+            if not written(before, now):
+                break
+        return now
 
     def _front_picture(self) -> Image.Image:
         """What the window in front shows, the whole seat when there is none."""
@@ -309,6 +330,12 @@ def written(before: Image.Image, now: Image.Image) -> bool:
         return True
     box = ImageChops.difference(before, now).getbbox()
     return box is not None and min(box[2] - box[0], box[3] - box[1]) >= WRITTEN_PIXELS
+
+
+def gives_letter(keys: str) -> bool:
+    """Whether an input method would take these keys for a word of its own."""
+    *held, key = split(keys)
+    return len(key) == 1 and set(held) <= {"shift"}
 
 
 def split(combo: str) -> list[str]:
