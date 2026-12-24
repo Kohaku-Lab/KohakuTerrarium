@@ -29,11 +29,11 @@ const TOUCH = "kt-v2-line min-h-14 gap-3 px-4 py-2 border-x-0 border-t-0 border-
 
 const store = useSymbiontsStore()
 const tabs = useTabsStore()
-const { t } = useI18n()
+const { t, locale } = useI18n()
 
 const says = (one) => {
   if (one.questions?.length) return t("touch.ask.asksYou")
-  return one.unread ? t("symbionts.unread", { n: one.unread }) : presenceText(one, t)
+  return one.unread ? t("symbionts.unread", { n: one.unread }) : presenceText(one, t, locale.value)
 }
 const tone = (one) => (one.unread || one.questions?.length ? "text-sage-ink" : "text-warm-600 dark:text-warm-400")
 

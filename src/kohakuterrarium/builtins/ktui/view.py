@@ -147,6 +147,8 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells, TimeL
         self._row = row or LiveRow(app)
         # the wait for its model's service, as the creature's ``outage`` tells it
         self.outage: dict[str, Any] | None = None
+        # a sentence that stands below the conversation, and its row while it is shown
+        self._standing: tuple[str, Any] = ("", None)
         self._compacting: Node | None = None
         self._progress: dict[str, Node] = {}
         self._question: Node | None = None
@@ -237,6 +239,7 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells, TimeL
         if not focused:
             self._leave()
             self.focused = False
+            self.stand(self._standing[0])
             self.doc.set_printing(False)
             return
 
@@ -253,6 +256,7 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells, TimeL
         if self.processing:
             self._status_on()
         self._draw_outage()
+        self.stand(self._standing[0])
 
     def _reply_turn(self, turn: tuple[int, int] | None) -> None:
         self._next_turn = turn
@@ -552,6 +556,17 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells, TimeL
             self._row.start()
         elif not self.processing:
             self._row.stop()
+
+    def stand(self, words: str) -> None:
+        """Shows ``words`` below the conversation until others or none are given."""
+        said, node = self._standing
+        if said == words and (node is not None) == bool(words and self.focused):
+            return
+        if node is not None:
+            node.remove()
+        shown = words and self.focused
+        row = self.app.live.add(Text(words, tone="attention")) if shown else None
+        self._standing = (words, row)
 
     def _args_progress(self, name: str, chars: int) -> None:
         self._row.say(

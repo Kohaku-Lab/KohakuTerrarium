@@ -34,7 +34,7 @@ from kohakuterrarium.builtins.ktui.everywhere import Everywhere
 from kohakuterrarium.builtins.ktui.forms import Forms
 from kohakuterrarium.builtins.ktui.frame.look import paint
 from kohakuterrarium.builtins.ktui.frame.widths import is_narrow
-from kohakuterrarium.builtins.ktui.guests import Guests
+from kohakuterrarium.builtins.ktui.guests import Guests, guest_of, unheard_words
 from kohakuterrarium.builtins.ktui.interactions import Interactions
 from kohakuterrarium.builtins.ktui.kept import Kept
 from kohakuterrarium.builtins.ktui.keys.driver import Keys
@@ -365,20 +365,21 @@ class KtuiShell(ShellInput):
         view.set_focused(True, f"── {view.name} ──")
         self.refresh()
 
-    def turn_finished(self, view: CreatureView) -> None:
+    def turn_finished(self, view: CreatureView, wrote: bool = True) -> None:
+        entry = self.entries.get(view.creature_id)
+        outside = entry is not None and guest_of(entry.creature) is not None
+        if outside and not wrote:
+            # Something reached it. What it does with that is not known here.
+            return
         self.attention.turn_done(view.name)
-        if (entry := self.entries.get(view.creature_id)) is not None:
+        if entry is not None:
             self.setup.turn_finished(entry.agent)
         if not view.focused:
             where = "alt+↑↓" if self.mode == "fullscreen" else "↓"
-            self.app.notify(
-                say(
-                    "{name} finished · {where} to switch to it",
-                    name=view.name,
-                    where=where,
-                ),
-                "info",
-            )
+            told = "{name} finished · {where} to switch to it"
+            if outside:
+                told = "{name} writes to you · {where} to switch to it"
+            self.app.notify(say(told, name=view.name, where=where), "info")
         elif self.chrome.page != CHAT:
             self.app.notify(say("{name} finished", name=view.name), "info")
 
@@ -738,6 +739,8 @@ class KtuiShell(ShellInput):
         if away != self._away:
             self._away = away
             self.interactions.machines_changed()
+        for entry in self.entries.values():
+            entry.view.stand(unheard_words(entry.creature))
         self.chrome.refresh()
         self.keys.refresh()
         self.attention.update()
