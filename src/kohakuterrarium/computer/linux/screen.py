@@ -6,15 +6,15 @@ from typing import Any
 from kohakuterrarium.computer.places.protocol import Features, Region, Window, Words
 from kohakuterrarium.computer.shared.connection import HandConnection
 from kohakuterrarium.computer.shared.words import words_of
-from kohakuterrarium.computer.steps.kinds import KINDS
+from kohakuterrarium.computer.steps.kinds import OF_A_DESKTOP
 
 OWN_LINUX = Features(
-    steps=frozenset(KINDS),
+    steps=OF_A_DESKTOP,
     about="a Linux desktop of your own; `sudo apt-get install` works there, and "
     "`/work` is the project folder, if the user lets you have it",
 )
 USERS_LINUX = Features(
-    steps=frozenset(KINDS),
+    steps=OF_A_DESKTOP,
     about="a screen of your own on the user's Linux computer, with its programs and "
     "files; the project folder has the path it always has",
     walled=False,

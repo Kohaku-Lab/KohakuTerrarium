@@ -242,6 +242,22 @@ class WindowsApi(Programs):
         dialog = self._user.GetParent(button)
         return bool(self._user.PostMessageW(dialog, _COMMAND, number, button))
 
+    def parts_at(self, window: int, x: float, y: float) -> list[int]:
+        """The visible parts of a window at a point of the monitors, smallest first."""
+        found: list[tuple[int, int]] = []
+
+        def take(part: int, _: int) -> bool:
+            if self._user.IsWindowVisible(part) and self._covers(part, x, y):
+                box = wintypes.RECT()
+                self._user.GetWindowRect(part, ctypes.byref(box))
+                size = (box.right - box.left) * (box.bottom - box.top)
+                found.append((size, part))
+            return True
+
+        kind = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+        self._user.EnumChildWindows(window, kind(take), 0)
+        return [part for _, part in sorted(found)]
+
     def flash(self, window: int) -> None:
         """Let the button in the task bar blink until the user goes there."""
         about = _Flash(ctypes.sizeof(_Flash), window, _FLASH_UNTIL_SEEN)
