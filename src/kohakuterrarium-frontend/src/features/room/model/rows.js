@@ -166,12 +166,55 @@ export function answerTo(rows, id) {
 const squeezed = (text) => plain(text).replace(/\s+/g, "")
 const PROBE_CHARS = 40
 
-/** Where turn `turn` says `text`, else where that turn begins, or null. `rows` are a creature's own chat. */
-export function saidAt(rows, { turn, text }) {
-  const ofTurn = rows.filter((row) => row.turnIndex === turn)
-  const probe = squeezed(text).slice(0, PROBE_CHARS)
-  const says = (row) => squeezed(rowText(row) || textOf(row)).includes(probe)
-  return (probe && ofTurn.find(says)) || ofTurn[0] || null
+/**
+ * The first characters of a found `text` by which its place is known again, without spaces. The
+ * search writes the name of the `tool` before the words of a call or a result.
+ */
+export function probeOf(text, tool = "") {
+  const words = String(text || "")
+  const from = tool && words.startsWith(`${tool}: `) ? tool.length + 2 : 0
+  return squeezed(words.slice(from)).slice(0, PROBE_CHARS)
+}
+
+const shownOf = (value) => (typeof value === "string" ? value : JSON.stringify(value ?? ""))
+
+/** How much of a call the found `text` tells, 0 to 1: its result, or the values it was called with. */
+function shareOf({ args, result }, { tool, text }) {
+  const probe = probeOf(text, tool)
+  if (probe && squeezed(shownOf(result)).includes(probe)) return 1
+  const said = squeezed(text)
+  const values = Object.values(args || {}).map((value) => probeOf(shownOf(value)))
+  return values.filter((value) => said.includes(value)).length / (values.length || 1)
+}
+
+/** The call of `tool` in `row` that `text` tells most of, `{ call, share }`; without a call share -1. */
+export function callOf(row, { tool, text }) {
+  let best = { call: null, share: -1 }
+  for (const call of row.parts || []) {
+    if (call.type !== "tool" || call.name !== tool) continue
+    const share = shareOf(call, { tool, text })
+    if (share > best.share) best = { call, share }
+  }
+  return best
+}
+
+/**
+ * Where turn `turn` says `text` or calls `tool`, else where that turn begins, or null. `rows` are
+ * a creature's own chat; with `more` above them, a turn whose beginning is not there is not
+ * settled yet. Rows of a history without turn numbers are found by their text alone.
+ */
+export function saidAt(rows, { turn, text, tool = "" }, more = false) {
+  const numbered = turn != null && rows.some((row) => row.turnIndex != null)
+  const among = numbered ? rows.filter((row) => row.turnIndex === turn) : rows
+  const probe = probeOf(text, tool)
+  const share = (row) => callOf(row, { tool, text }).share
+  const says = (row) =>
+    tool ? share(row) === 1 : squeezed(rowText(row) || textOf(row)).includes(probe)
+  const found = probe && among.find(says)
+  if (found || !numbered) return found || null
+  if (more && !rows.some((row) => row.turnIndex != null && row.turnIndex < turn)) return null
+  const calling = tool ? among.filter((row) => share(row) >= 0) : []
+  return calling.sort((a, b) => share(b) - share(a))[0] || among[0] || null
 }
 
 /** The row of `rows` with message id `id`, or null. */

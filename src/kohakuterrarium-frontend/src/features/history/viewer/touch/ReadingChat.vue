@@ -17,6 +17,7 @@ import ChatMessage from "@/features/chat/message/ChatMessage.vue"
 import { createBrowserMediaResolver, provideMediaResolver } from "@/features/chat/markdown/mediaResolver"
 import { useChatStore } from "@/features/chat/store/chat"
 import { useSessionDetailStore } from "@/features/history/store/sessionDetail"
+import { useLanding } from "@/features/history/viewer/useLanding"
 import JumpToLatest from "@/features/session/chat/JumpToLatest.vue"
 import { useTranscriptViewport } from "@/features/session/chat/useTranscriptViewport"
 import { useAwayMedia } from "@/features/session/model/files/awayMedia"
@@ -31,7 +32,7 @@ import ChatTranscriptSection from "@/features/chat/message/row/ChatTranscriptSec
 /**
  * What was said in a saved session, drawn as the chat of a phone draws it:
  * the messages, and every creature and channel in the strip below. Nothing
- * can be sent, and a question nobody answered says so. `scope` names the
+ * can be sent, and a question nobody answered says so. It opens at the place Find names. `scope` names the
  * chat store the messages were loaded into.
  */
 const props = defineProps({ scope: { type: String, required: true } })
@@ -45,6 +46,7 @@ provideMediaResolver(createBrowserMediaResolver(() => ({ session: chat._instance
 
 const tabKey = computed(() => chat.activeTab || null)
 const viewport = useTranscriptViewport({ chat, tabKey, instanceId: computed(() => props.scope) })
+useLanding({ chat, tabKey, openAt: viewport.openAt, viewportEl: viewport.viewportEl, hasOlder: viewport.hasOlderHistory })
 const page = computed(() => (tabKey.value ? chat.historyPageByTab?.[tabKey.value] : null))
 const empty = computed(() => !!page.value?.initialized && !viewport.messages.value.length && !page.value.hasOlder)
 watch(empty, (now) => now && viewport.detach())

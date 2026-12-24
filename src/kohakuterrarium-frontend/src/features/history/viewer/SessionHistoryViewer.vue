@@ -175,7 +175,8 @@ function ensureTabs(tabs) {
   // Nothing runs here that could answer again.
   chat.capabilitiesByTab = Object.fromEntries(tabs.map((tab) => [tab, { history_edit: false }]))
   chat.messagesByTab = Object.fromEntries(tabs.map((tab) => [tab, chat.messagesByTab[tab] || []]))
-  if (!chat.activeTab || !tabs.includes(chat.activeTab)) chat.activeTab = tabs[0] || null
+  const wanted = [chat.landing?.tab, chat.activeTab, tabs[0]]
+  chat.activeTab = wanted.find((tab) => tabs.includes(tab)) || null
 }
 
 async function loadTarget(tab) {

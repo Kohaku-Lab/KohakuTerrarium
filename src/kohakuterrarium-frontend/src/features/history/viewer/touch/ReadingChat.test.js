@@ -54,6 +54,9 @@ beforeEach(() => localStorage.clear())
 afterEach(() => {
   compact.value = true
   wrapper?.unmount()
+  delete Element.prototype.scrollIntoView
+  delete Range.prototype.getBoundingClientRect
+  vi.unstubAllGlobals()
   vi.restoreAllMocks()
 })
 
@@ -104,6 +107,44 @@ it("shows a question nobody answered without a way to answer it", async () => {
   expect(question.text()).toContain("Go on?")
   expect(question.text()).toContain("Not answered")
   expect(question.get("[inert]").text()).toContain("Yes")
+})
+
+it.each([
+  ["phone", true],
+  ["desktop", false],
+])("opens at the place that Find named, reading back for it (%s)", async (_, isCompact) => {
+  compact.value = isCompact
+  const shown = []
+  vi.stubGlobal("CSS", { escape: (text) => text.replace(/[^\w-]/g, "\\$&") })
+  Range.prototype.getBoundingClientRect = () => new DOMRect()
+  Element.prototype.scrollIntoView = function () {
+    shown.push(this.textContent || this.nextElementSibling?.textContent)
+  }
+  const pinia = createPinia()
+  setActivePinia(pinia)
+  useSessionDetailStore().name = "team"
+  const index = { meta: {}, targets: ["lead", "coder"] }
+  vi.spyOn(sessionAPI, "getHistoryIndex").mockResolvedValue(index)
+  const row = (n) => ({ role: "user", content: `question ${n}`, _history_key: `s${n}` })
+  const from = (start, older) => {
+    const at = page([start, start + 1].map(row))
+    Object.assign(at.history_page, {
+      before: `s${start}`,
+      after: `s${start + 1}`,
+      has_older: older,
+    })
+    return at
+  }
+  vi.spyOn(sessionAPI, "getHistoryPage").mockImplementation(
+    async (_name, _tab, { before }) =>
+      ({ s5: from(3, true), s3: from(1, false) })[before] || from(5, true),
+  )
+  const chat = useChatStore("session:team")
+  chat.landing = { tab: "coder", said: { turn: null, text: "question 2", words: ["question"] } }
+  wrapper = mount(SessionHistoryViewer, { attachTo: document.body, global: { plugins: [pinia] } })
+  await vi.waitFor(() => expect(shown.at(-1)).toContain("question 2"))
+  expect(chat.activeTab).toBe("coder")
+  expect(chat.landing).toBeNull()
 })
 
 it("offers no second answer on the desktop either", async () => {

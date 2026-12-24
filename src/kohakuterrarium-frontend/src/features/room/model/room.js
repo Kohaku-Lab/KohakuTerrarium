@@ -150,7 +150,7 @@ export function provideRoom({ ctx, tabKey, touch, lands = true }) {
       if (!message && !asked && !said) return
       const now = ++trip
       const rowOf = (all) => {
-        if (said) return saidAt(all, said)
+        if (said) return saidAt(all, said, viewport.hasOlderHistory.value)
         return message ? findRow(all, message) : answerTo(all, asked)
       }
       const row = await viewport

@@ -60,6 +60,8 @@ import { createChatScrollScheduler } from "@/features/chat/transcript/chatScroll
 import { useModelNames } from "@/features/models/inventory/useModelNames"
 import SiteChip from "@/features/cluster/SiteChip.vue"
 import { useDensity } from "@/platform/device/useDensity"
+import { useLanding } from "@/features/history/viewer/useLanding"
+import { createRowsAround } from "@/features/session/chat/rowsAround"
 import { isUpKey, isWriting } from "@/features/session/chat/readerGesture"
 import { useAwayMedia } from "@/features/session/model/files/awayMedia"
 import { creatureNameFor } from "@/features/session/model/creatureKeys"
@@ -68,7 +70,7 @@ import { useChatStore } from "@/features/chat/store/chat"
 import { wheelAlong } from "@/design/dom/wheelAlong"
 import { useI18n } from "@/platform/i18n/i18n"
 
-/** A saved conversation to read, with a tab for each creature and channel; the open session's is `ChatColumn`. */
+/** A saved conversation to read, with a tab for each creature and channel; the open session's is `ChatColumn`. It opens at the place Find names. */
 const props = defineProps({
   instance: { type: Object, required: true },
   emptyTitle: { type: String, default: "" },
@@ -199,7 +201,8 @@ function getScrollKey(instanceId = props.instance?.id || chat._instanceId, tab =
 // source-key/instance/mutation generation; this guards the viewport
 // continuation (no stale scroll/replay) against those same transitions.
 let readingEpoch = 0
-const { enterHistoryAt, expandHistory, isHistoryMode, leaveHistory: _leaveHistory, restoreHistory, windowMessages, windowStart } = useChatRenderWindow(viewMessages, () => getScrollKey(), windowStarts)
+const rows = useChatRenderWindow(viewMessages, () => getScrollKey(), windowStarts)
+const { enterHistoryAt, expandHistory, isHistoryMode, leaveHistory: _leaveHistory, restoreHistory, windowMessages, windowStart } = rows
 const leaveHistory = () => {
   readingEpoch += 1
   historyExpander.cancelIdleExpand()
@@ -309,10 +312,21 @@ async function loadHistoryDetail(key) {
 }
 
 let lastObservedScrollTop = 0
+// The rows mounted around a place above the end, which follow the reader down to it.
+const around = createRowsAround({
+  messages: viewMessages,
+  rows,
+  view: () => (isHistoryMode.value ? messagesEl.value : null),
+  end: (el) => el.scrollHeight,
+  ahead: () => 2 * (messagesEl.value?.clientHeight || 0),
+  slow: () => false,
+  moved: (el) => (lastObservedScrollTop = el.scrollTop),
+  idle: { run: (work) => setTimeout(work, 50), stop: clearTimeout },
+})
 function updateNearBottom() {
   const el = messagesEl.value
   if (!el) return
-  isNearBottom.value = el.scrollHeight - el.scrollTop - el.clientHeight < 80
+  isNearBottom.value = !around.hidesEnd() && el.scrollHeight - el.scrollTop - el.clientHeight < 80
   lastObservedScrollTop = el.scrollTop
 }
 
@@ -394,6 +408,7 @@ function onMessagesScroll() {
     } else if (el && scrolledUp) {
       historyExpander.maybeExpandAtTop(el.scrollTop)
     }
+    if (around.hidesEnd()) around.scrolled()
     scrolledUp = false
     saveScrollPosition()
   })
@@ -407,6 +422,37 @@ function scrollToBottom() {
   updateNearBottom()
   saveScrollPosition()
 }
+
+/** Bring the row `find()` returns into view, reading older pages until there is one; null without. */
+async function openAt(find) {
+  const context = getScrollKey()
+  historyExpander.cancelInitialFill(true)
+  forceScrollOnNextMessageUpdate.value = false
+  let refused = 0
+  let row = find()
+  while (!row && hasOlderHistory.value && refused < 3) {
+    const page = await chat.prefetchOlderHistory(viewActiveTab.value)
+    if (isPanelDisposed || getScrollKey() !== context) return null
+    const applied = !page?.discarded && chat.materializeOlderHistory(viewActiveTab.value)?.applied
+    refused = applied ? 0 : refused + 1
+    row = find()
+  }
+  if (!row) return null
+  readingEpoch += 1
+  scrollScheduler.suppress()
+  isNearBottom.value = false
+  around.stop()
+  around.showAround(viewMessages.value.findIndex((message) => message.id === row.id))
+  const show = () => messagesEl.value?.querySelector(`[data-message-id="${CSS.escape(String(row.id))}"]`)?.scrollIntoView?.({ block: "start" })
+  await nextTick()
+  show()
+  await around.makeRoom(String(row.id))
+  if (isPanelDisposed || getScrollKey() !== context) return null
+  show()
+  around.follow()
+  return row
+}
+useLanding({ chat, tabKey: viewActiveTab, openAt, viewportEl: messagesEl, hasOlder: hasOlderHistory })
 
 const scrollScheduler = createChatScrollScheduler({
   afterDomCommit: nextTick,
@@ -450,6 +496,7 @@ watch(
     readingEpoch += 1
     historyExpander.cancelInitialFill()
     scrolledUp = false
+    around.stop()
     scrollScheduler.invalidate()
     scrollScheduler.resume()
     historyExpander.cancelIdleExpand()
@@ -487,6 +534,7 @@ onUnmounted(() => {
   readingEpoch += 1
   scrollScheduler.dispose()
   historyExpander.dispose()
+  around.stop()
   if (scrollStateFrame !== null) cancelAnimationFrame(scrollStateFrame)
 })
 </script>

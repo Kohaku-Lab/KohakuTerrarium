@@ -1,10 +1,11 @@
 <template>
   <div class="h-full min-h-0 overflow-hidden">
+    <!-- Kept with its results for who comes back from one of them. -->
+    <KeepAlive><FindTab v-if="detail.activeTab === 'find'" /></KeepAlive>
     <OverviewTab v-if="detail.activeTab === 'overview'" />
     <TraceTab v-else-if="detail.activeTab === 'trace'" />
     <ConvTab v-else-if="detail.activeTab === 'conv'" />
     <CostTab v-else-if="detail.activeTab === 'cost'" />
-    <FindTab v-else-if="detail.activeTab === 'find'" />
     <DiffTab v-else-if="detail.activeTab === 'diff'" />
     <DrivesTab v-else-if="detail.activeTab === 'drives'" />
   </div>
