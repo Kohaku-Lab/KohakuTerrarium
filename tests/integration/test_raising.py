@@ -385,6 +385,12 @@ def test_a_session_becomes_a_creature_and_a_team(studio):
     saved = studio.ask("POST", path, status=201, name="scouts")
     studio.ask("POST", path, status=409, name="scouts")
     studio.ask("POST", path, status=201, name="scouts", replace=True)
+    # It is offered under that name now, and its file names its neighbours.
+    found = studio.ask("GET", f"/studio/raise/sessions/{sid}")
+    assert (found["name"], found["there"]) == ("scouts", True)
+    recipe = Path(saved["path"], "terrarium.yaml").read_text(encoding="utf-8")
+    [member] = yaml.safe_load(recipe)["terrarium"]["creatures"]
+    assert member["base_config"] == "../../creatures/scout"
     again = studio.ask("POST", "/sessions/active/terrariums", config_path=saved["path"])
     # A team that came from the recipe is saved over it.
     found = studio.ask("GET", f"/studio/raise/sessions/{again['terrarium_id']}")
