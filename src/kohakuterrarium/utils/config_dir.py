@@ -118,6 +118,10 @@ def server_run_dir() -> Path:
     return coerce_fs_path(explicit) if explicit else config_path() / "run"
 
 
+# In the folder of the saved sessions: a host's copies of those other machines run.
+MIRRORED_SESSIONS = "mirror"
+
+
 def saved_sessions_dir() -> Path:
     """Return where sessions are saved; ``KT_SESSION_DIR`` names another place."""
     explicit = os.environ.get("KT_SESSION_DIR")
@@ -140,6 +144,7 @@ def config_subdir(*parts: str) -> Path:
 
 
 __all__ = [
+    "MIRRORED_SESSIONS",
     "config_dir",
     "config_subdir",
     "for_reader",

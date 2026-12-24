@@ -1,5 +1,6 @@
 """What to say of a tool or plugin that a config names and nobody has."""
 
+from collections.abc import Iterable
 from typing import Any
 
 from kohakuterrarium.builtins.plugin_catalog import list_catalog_plugins
@@ -16,6 +17,11 @@ _HOOK_PREFIXES = ("pre_", "post_")
 def _unfinished(kind: str, name: str) -> str:
     """The sentence about a package that lists ``name`` but not where it is."""
     package, entry = declared_by(f"{kind}s", name) or ("", {})
+    return unfinished_entry(package, kind, entry) if package else ""
+
+
+def unfinished_entry(package: str, kind: str, entry: dict[str, Any]) -> str:
+    """The same about one ``entry`` of a manifest, or an empty text."""
     missing = [
         f"`{key}`"
         for key, given in (
@@ -24,9 +30,25 @@ def _unfinished(kind: str, name: str) -> str:
         )
         if not given
     ]
-    if not package or not missing:
+    if not missing:
         return ""
-    return f"The package '{package}' lists the {kind} '{name}' without {', '.join(missing)}"
+    return (
+        f"The package '{package}' lists the {kind} '{entry.get('name')}' without "
+        f"{', '.join(missing)}"
+    )
+
+
+def no_package_subagent(name: str) -> str:
+    """Why an entry with ``type: package`` finds no sub-agent."""
+    return (
+        f"No installed package has a sub-agent '{name}'"
+        f"{did_you_mean(name, declared_names('subagents'))}"
+    )
+
+
+def no_package_skill(name: str, known: Iterable[str]) -> str:
+    """Why a name under ``skills:`` turns nothing on."""
+    return f"No installed package has a skill '{name}'{did_you_mean(name, known)}"
 
 
 def no_package_tool(name: str) -> str:

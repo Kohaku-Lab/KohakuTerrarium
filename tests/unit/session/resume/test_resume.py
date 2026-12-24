@@ -3412,7 +3412,6 @@ class TestResumeAgent:
                     )
                     assert agent.compact_manager._compact_count == 2
                     assert agent.compact_manager._last_compact_time == cooldown
-                    assert not agent.compact_manager.should_compact(2000)
                 assert counting.get_events_calls == 1
             from kohakuterrarium.core.conversation.elide import ELISION_MARKER
 

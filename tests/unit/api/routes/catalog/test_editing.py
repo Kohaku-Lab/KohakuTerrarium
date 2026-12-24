@@ -32,6 +32,8 @@ BAD = "%2e%2e%2fescape.md"
         ("PUT modules/tools/ghost/doc content=x", 404, "not_found"),
         ("GET modules/plugins/ghost/wiring", 404, "not_found"),
         ("POST modules/triggers/ghost/check a=1", 404, "not_found"),
+        ("POST modules/tools/ghost/try a=1", 404, "not_found"),
+        ("POST modules/tools/.bad/try a=1", 400, "invalid_name"),
         ("POST modules/tools/tool/plug creatures=['ghost']", 404, "not_found"),
         ("GET modules/tools/.bad", 400, "invalid_name"),
         ("GET modules/tools/.bad/doc", 400, "invalid_name"),
@@ -149,7 +151,11 @@ async def test_a_module_that_does_not_load_or_cannot_be_changed_by_a_form(shelf)
     ill = await ask("POST", "/modules/triggers/tick/check")
     assert ill["errors"][0]["code"] == "wrong_type"
 
-    await ask("POST", "/modules/tools", 201, name="tool")
+    said = 'Reads """notes""" in C:\\new and says "so"'
+    made = await ask("POST", "/modules/tools", 201, name="tool", description=said)
+    assert made["form"]["description"] == said
+    tried = await ask("POST", "/modules/tools/tool/try", args={"text": "hi"})
+    assert (tried["ok"], tried["output"]) == (True, "hi")
     file = shelf.root / "modules" / "tools" / "tool.py"
     file.write_text("# no class here\n", encoding="utf-8")
     form = {"class_name": "Tool", "tool_name": "tool", "description": "d"}

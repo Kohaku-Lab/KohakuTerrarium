@@ -23,7 +23,7 @@ from kohakuterrarium.commands.read import (
     ReadCommand,
     WaitCommand,
 )
-from kohakuterrarium.core.compact.window import context_head, record_prompt_usage
+from kohakuterrarium.core.compact.window import note_request, record_prompt_usage
 from kohakuterrarium.core.controller.metrics import time_llm_call
 from kohakuterrarium.core.controller.drafts import CallReports
 from kohakuterrarium.core.controller.recovery import chat_with_recovery
@@ -60,7 +60,7 @@ from kohakuterrarium.core.registry import Registry
 from kohakuterrarium.core.tools.gate import visible_catalog
 from kohakuterrarium.core.tools.native_calls import read_native_calls
 from kohakuterrarium.core.tools.output import materialize_image_part
-from kohakuterrarium.core.tools.text_arguments import body_arguments, decode_tool_call
+from kohakuterrarium.core.tools.settle import body_arguments, settled_call
 from kohakuterrarium.llm.base import LLMProvider
 from kohakuterrarium.llm.message import (
     ContentPart,
@@ -244,6 +244,9 @@ class Controller:
 
         # The agent injects optional collaborators after all modules are built.
         self.plugins: Any = None
+
+        # Makes what reads an attached file for a creature that has no read tool.
+        self.make_file_reader: Callable[[], Any] | None = None
 
         # Post-LLM rewrites use the same router as streamed output so attached
         # consumers observe a coherent assistant turn.
@@ -541,19 +544,14 @@ class Controller:
                 tool_name=call.name,
                 tool_args=call.arguments[:100],
             )
-            name, call_args = self.registry.current_call(
-                call.name, {**call.args, "_tool_call_id": call.id}
+            kind = SubAgentCallEvent if call.name in known_subagents else ToolCallEvent
+            event = kind(
+                name=call.name,
+                args={**call.args, "_tool_call_id": call.id},
+                raw=call.arguments,
+                fault=call.fault,
             )
-            is_subagent = call.name in known_subagents
-            kind = SubAgentCallEvent if is_subagent else ToolCallEvent
-            pending_native_events.append(
-                kind(
-                    name=call.name if is_subagent else name,
-                    args=call_args,
-                    raw=call.arguments,
-                    fault=call.fault,
-                )
-            )
+            pending_native_events.append(settled_call(event, self.registry))
         if calls:
             append_kwargs["tool_calls"] = [call.announced() for call in calls]
 
@@ -642,7 +640,9 @@ class Controller:
                             elif isinstance(event, ToolCallEvent):
                                 calls += 1
                                 reports.finish()
-                                yield decode_tool_call(event, self.registry)
+                                yield settled_call(event, self.registry)
+                            elif isinstance(event, SubAgentCallEvent):
+                                yield settled_call(event, self.registry)
                             else:
                                 yield event
                         await self._report_open_call(reports, progress, calls)
@@ -658,8 +658,8 @@ class Controller:
                     text, result_event = await self._execute_command_inline(event)
                     assistant_content += text
                     yield result_event
-                elif isinstance(event, ToolCallEvent):
-                    yield decode_tool_call(event, self.registry)
+                elif isinstance(event, ToolCallEvent | SubAgentCallEvent):
+                    yield settled_call(event, self.registry)
                 else:
                     yield event
 
@@ -779,10 +779,10 @@ class Controller:
             ]
 
         tool = self.registry.get_tool("read") if self.registry else None
+        if tool is None and self.make_file_reader is not None:
+            tool = self.make_file_reader()
         if tool is None:
-            from kohakuterrarium.builtins.tools.files.read import ReadTool
-
-            tool = ReadTool()
+            return [TextPart(text=f"Attached file: {label}\nPath: {path}")]
         if self.executor:
             context = self.executor._build_tool_context()
         else:
@@ -942,7 +942,7 @@ class Controller:
             await self.fit_context()
         if self.before_send is not None:
             self.before_send()
-        prompt_head = context_head(self.conversation)
+        note_request(self)
         messages = self.pinned.apply(
             self.conversation.to_messages(
                 slips=True, known_names=self.registry.known_names()
@@ -996,9 +996,7 @@ class Controller:
                 ),
             )
 
-        record_prompt_usage(
-            self, prompt_head, self._completed_assistant_message, self._last_usage
-        )
+        record_prompt_usage(self, self._completed_assistant_message, self._last_usage)
 
         # Post hooks run after conversation append because rewrites must update
         # the canonical assistant message rather than only the streamed copy.

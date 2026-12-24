@@ -31,6 +31,19 @@ def _channel_gaps(config: TerrariumConfig, channels: Iterable[str]) -> Iterator[
                     )
 
 
+def _creator_gaps(config: TerrariumConfig) -> Iterator[str]:
+    known = [member.name for member in config.creatures]
+    known += ["root"] if config.root is not None else []
+    named = [(f"creatures.{one.name}.parent", one.parent) for one in config.creatures]
+    named += [(f"channels.{one.name}.creator", one.creator) for one in config.channels]
+    for key, name in named:
+        if name and name not in known:
+            yield (
+                f"`{key}` names the creature {name!r}, which the recipe does not "
+                f"declare{_hint(name, known)}"
+            )
+
+
 def _wire_gaps(
     added: list[Creature],
     team: list[Creature],
@@ -69,6 +82,7 @@ def note_gaps(
         f"{config.place}: {gap}" if config.place else gap
         for gap in (
             *_channel_gaps(config, graph.channels),
+            *_creator_gaps(config),
             *_wire_gaps(added, team, resolver),
         )
     ]

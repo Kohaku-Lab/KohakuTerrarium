@@ -1,25 +1,22 @@
 <template>
   <div class="border border-transparent hover:border-warm-200 dark:hover:border-warm-800 rounded transition-colors">
     <!-- Compact row -->
-    <div :class="['group flex items-center gap-2 px-2 py-1.5 rounded cursor-default', expanded && !inherited ? 'bg-warm-100/60 dark:bg-warm-800/60' : 'hover:bg-warm-200/60 dark:hover:bg-warm-800/60']" @mouseenter="$emit('hover')" @mouseleave="$emit('leave')">
+    <div :class="['group flex items-center gap-2 px-2 py-1.5 rounded cursor-default', expanded && !inherited ? 'bg-warm-100/60 dark:bg-warm-800/60' : 'hover:bg-warm-200/60 dark:hover:bg-warm-800/60']">
       <button v-if="!inherited" class="shrink-0 w-4 h-4 inline-flex items-center justify-center text-warm-500 hover:text-warm-700 dark:hover:text-warm-300" :title="expanded ? t('studio.creature.modules.collapse') : t('studio.creature.modules.expand')" @click.stop="expanded = !expanded">
         <div :class="[expanded ? 'i-carbon-chevron-down' : 'i-carbon-chevron-right', 'kt-text-caption']" />
       </button>
       <span v-else class="shrink-0 w-4" aria-hidden="true" />
 
-      <span :class="['shrink-0 kt-text-micro font-mono uppercase tracking-wider px-1.5 py-0.5 rounded', kindBadgeClass]">
-        {{ kind }}
-      </span>
-      <div :class="[kindIcon, 'kt-text-body text-warm-500 shrink-0']" />
-      <span class="flex-1 kt-text-body font-mono text-warm-800 dark:text-warm-200 truncate">
-        {{ name }}
-      </span>
+      <div :class="[kindIcon, 'kt-text-body shrink-0', kindInk]" :title="t(`studioApp.kind.${kind}s.noun`)" />
+      <span class="shrink-0 max-w-[45%] kt-text-body font-mono text-warm-800 dark:text-warm-200 truncate" :title="name">{{ name }}</span>
+      <span class="flex-1 min-w-0 kt-text-caption text-warm-500 truncate" :title="description">{{ description }}</span>
 
       <span v-if="inherited" class="kt-text-micro font-medium px-1.5 py-0.5 rounded bg-warm-200/60 dark:bg-warm-800/60 text-warm-500" :title="t('studio.creature.modules.inheritedFrom')">{{ t("studio.creature.modules.inherited") }}</span>
-      <span v-else-if="type !== 'builtin' && type !== 'trigger'" class="kt-text-micro font-medium px-1.5 py-0.5 rounded bg-amber/20 text-[var(--kg-ink-amber)]">
+      <span v-else-if="!own && type !== 'builtin' && type !== 'trigger'" class="kt-text-micro font-medium px-1.5 py-0.5 rounded bg-amber/20 text-[var(--kg-ink-amber)]">
         {{ type }}
       </span>
 
+      <button v-if="own" type="button" class="shrink-0 px-1.5 kt-text-caption text-iolite dark:text-iolite-light hover:underline" :data-test="`slot-open-${name}`" @click.stop="$emit('open')">{{ t("studioApp.creature.openModule") }}</button>
       <button v-if="!inherited" class="w-9 h-9 sm:w-6 sm:h-6 inline-flex items-center justify-center rounded text-warm-500 hover:bg-coral/20 hover:text-coral hover-only-action" :title="t('studio.creature.modules.remove')" @click.stop="$emit('remove')">
         <div class="i-carbon-close kt-text-emphasis sm:kt-text-body" />
       </button>
@@ -31,7 +28,7 @@
     <!-- Expanded panel -->
     <div v-if="expanded && !inherited" class="ml-4 mr-1 mb-1 border-l-2 border-iolite/30 pl-3 py-2 flex flex-col gap-2">
       <!-- Custom-type: module + class inputs -->
-      <div v-if="type === 'custom' || type === 'package'" class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+      <div v-if="!own && (type === 'custom' || type === 'package')" class="grid grid-cols-1 sm:grid-cols-2 gap-2">
         <KField :label="t('studio.moduleOptions.module')">
           <KInput :model-value="entry.module || ''" placeholder="./custom/my_tool.py" @update:model-value="emitTopLevel('module', $event || undefined)" />
         </KField>
@@ -92,9 +89,12 @@ const props = defineProps({
   type: { type: String, default: "builtin" },
   inherited: { type: Boolean, default: false },
   entry: { type: Object, default: () => ({}) },
+  description: { type: String, default: "" },
+  /** Whether it is a module of this workspace. */
+  own: { type: Boolean, default: false },
 })
 
-const emit = defineEmits(["hover", "leave", "remove", "patch", "override"])
+const emit = defineEmits(["open", "remove", "patch", "override"])
 
 const expanded = ref(false)
 
@@ -232,18 +232,11 @@ const kindIcon = computed(() => {
   }
 })
 
-const kindBadgeClass = computed(() => {
-  switch (props.kind) {
-    case "tool":
-      return "bg-aquamarine/15 text-[var(--kg-ink-aquamarine)]"
-    case "subagent":
-      return "bg-iolite/15 text-iolite dark:text-iolite-light"
-    case "trigger":
-      return "bg-amber/15 text-[var(--kg-ink-amber)]"
-    case "plugin":
-      return "bg-taaffeite/15 text-[var(--kg-ink-taaffeite)]"
-    default:
-      return "bg-warm-200/60 dark:bg-warm-800/60 text-warm-600 dark:text-warm-300"
-  }
-})
+const KIND_INKS = {
+  tool: "text-[var(--kg-ink-aquamarine)]",
+  subagent: "text-iolite dark:text-iolite-light",
+  trigger: "text-[var(--kg-ink-amber)]",
+  plugin: "text-[var(--kg-ink-taaffeite)]",
+}
+const kindInk = computed(() => KIND_INKS[props.kind] || "text-warm-500")
 </script>

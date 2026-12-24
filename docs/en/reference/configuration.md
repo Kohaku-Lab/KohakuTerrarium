@@ -526,7 +526,7 @@ tools:
 |---|---|---|---|
 | `name` | str | (none) | Sub-agent identifier. |
 | `type` | str | `"builtin"` | `builtin`, `custom`, `package`. |
-| `module` | str | (none) | For `custom`/`package`. |
+| `module` | str | (none) | For `custom`/`package`. Left out with `package`, the manifest of an installed package says where `name` is. |
 | `config` | str | (none) | Named config object inside the module (e.g. `MY_AGENT_CONFIG`). YAML key is `config`; stored on the `config_name` dataclass attribute. |
 | `description` | str | (none) | Description used in the parent's prompt. |
 | `tools` | list[str] | preset's, else `[]` | Tools this sub-agent is allowed to use. `[]` gives a built-in one no tools. |
@@ -668,12 +668,12 @@ setup tool via a `tools` entry with `type: trigger, name: add_schedule`
 | Field | Type | Default | Description |
 |---|---|---|---|
 | `enabled` | bool | `true` | Enable automatic compaction. When false, manual `/compact` remains available. |
-| `max_tokens` | int | the model's `max_context` | The size of the window that the shares below refer to. |
+| `max_tokens` | int | the model's `max_context` | The size of the window that the shares below refer to. A number written here also holds after a switch to another model, unless that has a smaller window. |
 | `threshold` | float | `0.8` | Fraction of `max_tokens` at which compaction starts. |
 | `at_most` | int | none | Compaction starts at this many tokens already, when the share of the window is larger. `target` is then a share of this number. |
 | `target` | float | `0.5` | Target fraction after compaction; recent turns remain verbatim when they fit. |
 | `keep_recent_turns` | int | `8` | Turns preserved verbatim. |
-| `cooldown_seconds` | float | `30` | Shortest time between two automatic compactions. |
+| `cooldown_seconds` | float | `30` | Shortest time between two automatic compactions. After one that came to nothing it doubles with each further failure, up to ten minutes. |
 | `compact_model` | str | the setting | Model that writes the summary. Without it the **Model for compaction** of Settings (`compact_model:` in `llm_profiles.yaml`), else the creature's own; `inherit` is always the creature's own. |
 
 ### Output wiring
@@ -997,6 +997,7 @@ terrarium:
     - name: str
       base_config: str   # legacy alias: `config:`
       privileged: bool   # default false
+      parent: str        # the member that created it
       channels:
         listen: [str]
         can_send: [str]
@@ -1006,6 +1007,8 @@ terrarium:
   channels:
     <name>:
       description: str
+      creator: str       # the member it belongs to
+      closed: bool       # default false
     # or shorthand: string = description:
     # <name>: "description"
 ```
@@ -1042,6 +1045,8 @@ Creature entry fields (also accepts any AgentConfig field inline, e.g.
 | `name` | str | (none) | Creature name. |
 | `base_config` (or `config`) | str | (none) | Config path (agent config). |
 | `privileged` | bool | `false` | Make this member a [privileged node](../concepts/multi-agent/privileged-node.md). Without it the member manages only the creatures it spawns. |
+| `parent` | str | (none) | The member this one belongs to, as if that one had spawned it: it manages this member and those below it. `root` names the root. What `spawn` leaves open follows that member's [limits](#spawn-limits). |
+| `generation` | int | counted from `parent` | The place in the line of creators, from which the limit of creatures below it is counted: 1 for a member without a parent or below a privileged one. |
 | `channels.listen` | list[str] | `[]` | Channels the creature consumes. |
 | `channels.can_send` | list[str] | `[]` | Channels the creature can publish to. A privileged creature can publish to every channel. |
 | `output_log` | bool | `false` | Keep what the creature says and does lately in memory, for programs that use KT as a library: [`creature.get_log_entries()` and `creature.get_log_text()`](python.md). It is kept where the creature runs, and starts empty after a resume. |
@@ -1049,8 +1054,9 @@ Creature entry fields (also accepts any AgentConfig field inline, e.g.
 | `output_wiring` | list | `[]` | Framework-level auto-delivery of this creature's turn-end output to other creatures. See [Output wiring](#output-wiring) for the entry shape. |
 
 A recipe also runs when it names something its team does not have: a channel in
-`listen` or `can_send` that is neither declared nor the name of a member, or an
-`output_wiring` target that no creature is called. A line above the chat, `kt run`,
+`listen` or `can_send` that is neither declared nor the name of a member, an
+`output_wiring` target that no creature is called, or a `parent` or `creator` that is no
+member. A line above the chat, `kt run`,
 `kt ui` and `kt doctor <recipe>` say so, as they do for a key that looks misspelled
 and for a `name` under `root:`, which is always called `root`.
 
@@ -1059,6 +1065,8 @@ Channel entry fields:
 | Field | Type | Default | Description |
 |---|---|---|---|
 | `description` | str | `""` | Documented in the channel topology prompt. |
+| `creator` | str | (none) | The member the channel belongs to. That member and those above it may change, close and delete it. Without one it belongs to the privileged creatures. |
+| `closed` | bool | `false` | Only its creator, those above it and privileged creatures add members. |
 
 All graph channels are broadcast: every listener receives every send.
 A legacy `type:` key is still parsed but ignored at the engine layer;
@@ -1552,7 +1560,7 @@ To add a new transport implementation in code, create a `BaseLLMProvider`
 subclass under `src/kohakuterrarium/llm/`, implement `_stream_chat()` and
 `_complete_chat()` using KohakuTerrarium's OpenAI-shaped internal message
 dicts, add the backend type to `validate_backend_type()`, and extend
-`bootstrap/llm.py` so resolved `LLMProfile.backend_type` instantiates it.
+`llm/create.py` so resolved `LLMProfile.backend_type` instantiates it.
 Keep provider-specific request/response conversion at that boundary; do not
 change controller or conversation storage for one provider.
 
@@ -1669,6 +1677,7 @@ python_dependencies:
 | `terrariums` | list | `[{name, path?, description?}]`: terrarium configs, under `terrariums/<name>/` unless `path` says otherwise. |
 | `tools` | list | `[{name, module, class}]`: contributed tool classes. |
 | `plugins` | list | `[{name, module, class}]`: contributed plugins. |
+| `subagents` | list | `[{name, module, config?}]`: contributed sub-agents. `config` names the `SubAgentConfig` in the module; without it, it is the one called `name`, or the only one there. |
 | `io` | list | `[{name, module, class}]`: contributed input/output modules resolved by package name. |
 | `triggers` | list | `[{name, module, class}]`: contributed trigger classes. |
 | `chat_apps` | list | `[{name, title?, module, class}]`: [chat apps](../guides/custom-modules.md#chat-apps) through which a Gems is reached. |
@@ -1684,6 +1693,7 @@ python_dependencies:
 | `llm_presets` | list | `[{name, provider, model, ...}]`: contributed LLM presets, with the fields of a preset in [LLM profiles](#llm-profiles-kohakuterrariumllm_profilesyaml). |
 | `python_dependencies` | list[str] | Pip requirement strings. |
 
+`class` names a class, a function with `@kohakuterrarium.tool` above it, or an object that the module has ready.
 An entry may write `class_name` for `class`, except under `chat_apps`.
 
 Install modes:

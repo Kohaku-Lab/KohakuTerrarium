@@ -6,7 +6,9 @@ import io
 import shutil
 import subprocess
 import sys
-from contextlib import closing, contextmanager
+import tempfile
+import time
+from contextlib import ExitStack, closing, contextmanager
 from functools import partial
 from pathlib import Path
 
@@ -14,11 +16,14 @@ import pytest
 from kohakutui import App
 
 from kohakuterrarium import Terrarium
+from kohakuterrarium.cli.kept_aside import tell_unsaved
 from kohakuterrarium.builtins.ktui import KtuiConfig, KtuiShell
 from kohakuterrarium.errors import ComputerRefusedError, SessionLockedError
+from kohakuterrarium.laboratory.delivery.shelf import HOST_SHELF, MessageShelf
 from kohakuterrarium.session.search.async_search import live_history_for_store
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.node.attach.event_stream import StreamOutput
+from kohakuterrarium.studio.persistence.kept_aside import bring_back_kept
 from kohakuterrarium.studio.persistence.session_index import (
     get_session_index_default,
     push_index_update,
@@ -220,6 +225,9 @@ async def test_a_drive_that_goes_away_and_comes_back(tmp_path):
         assert await _found(store, "before")
         index = await asyncio.to_thread(get_session_index_default, folder)
         assert index.get(path.name)
+        shelf = MessageShelf(folder / HOST_SHELF)
+        shelf.put("notes", {"words": "before"})
+        store.write_artifact("before.txt", b"before")
 
         with drive_away(folder):
             for words in ("meanwhile", "and again"):
@@ -227,6 +235,9 @@ async def test_a_drive_that_goes_away_and_comes_back(tmp_path):
             with pytest.raises(ComputerRefusedError) as refused:
                 await asyncio.to_thread(get_session_index_default, folder)
             assert str(folder) in str(refused.value)
+            shelf.put("notes", {"words": "meanwhile"})
+            with pytest.raises(ComputerRefusedError):
+                store.write_artifact("later.txt", b"later")
         # Nobody says anything more, and then the process is killed.
         whole = [*("before", "one"), *("meanwhile", "two"), *("and again", "three")]
         await wait_until(
@@ -243,11 +254,93 @@ async def test_a_drive_that_goes_away_and_comes_back(tmp_path):
         assert await _found(store, "and again")
         await _say(creature, "after")
         assert _on_disk(path) == [*whole, "after", "four"]
+        shelf.put("notes", {"words": "after"})
+        kept = [one.message["words"] for one in shelf.everything("notes")]
+        assert kept == ["before", "after"]
+        shelf.close()
+        assert store.write_artifact("after.txt", b"after").read_bytes() == b"after"
         index = await asyncio.to_thread(get_session_index_default, folder)
         await asyncio.to_thread(push_index_update, store, index)
         assert index.get(path.name)
         with pytest.raises(SessionLockedError):
             SessionStore(path, writer_lock=True)
+
+
+@contextmanager
+def _away(path):
+    with drive_away(Path(path).parent):
+        yield
+
+
+@pytest.mark.parametrize("cannot_write", [_locked, _full, _away])
+@pytest.mark.parametrize("home_works", [True, False], ids=["home", "temporary"])
+async def test_what_waits_when_kt_is_closed_is_there_at_the_next_start(
+    tmp_path, monkeypatch, capsys, cannot_write, home_works
+):
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path / "temporary"))
+    (tmp_path / "temporary").mkdir()
+    answers, began = ["one", "two", "three", "four"], time.time() - 2
+    with ExitStack() as trouble:
+        async with Terrarium(session_dir=tmp_path / "sessions") as engine:
+            creature = await engine.add_creature(
+                _alice(tmp_path), llm=ScriptedLLM(answers)
+            )
+            path = Path(engine._session_stores[creature.graph_id].path)
+            await _say(creature, "before")
+            trouble.enter_context(cannot_write(path))
+            for words in ("meanwhile", "and again"):
+                await _say(creature, words)
+            if not home_works:
+                (tmp_path / "no folder").write_text("")
+                no_home = tmp_path / "no folder" / "home"
+                monkeypatch.setenv("KT_CONFIG_DIR", str(no_home))
+        assert tell_unsaved(began)
+        told = capsys.readouterr().out
+        assert str(path) in told
+        assert (str(tmp_path / "temporary") in told) is not home_works
+        bring_back_kept()
+    assert _on_disk(path) == ["before", "one"]
+    (tmp_path / "no folder").unlink(missing_ok=True)
+
+    bring_back_kept()
+    whole = ["before", "one", "meanwhile", "two", "and again", "three"]
+    assert _on_disk(path) == whole
+    assert not tell_unsaved(began)
+    async with Terrarium() as engine:
+        await engine.adopt_session(str(path), llm=ScriptedLLM(["four"]))
+        [creature] = engine.list_creatures()
+        messages = creature.agent.controller.conversation.get_messages()
+        assert [m.content for m in messages if m.role != "system"] == whole
+        await _say(creature, "after")
+    assert _on_disk(path) == [*whole, "after", "four"]
+
+
+async def test_a_session_that_went_on_elsewhere_keeps_what_it_has(tmp_path):
+    copy = tmp_path / "copy.kohakutr"
+    async with Terrarium(session_dir=tmp_path / "sessions") as engine:
+        creature = await engine.add_creature(
+            _alice(tmp_path), llm=ScriptedLLM(["one", "two"])
+        )
+        path = Path(engine._session_stores[creature.graph_id].path)
+        await _say(creature, "before")
+    shutil.copy(path, copy)
+    with ExitStack() as trouble:
+        async with Terrarium() as engine:
+            await engine.adopt_session(str(path), llm=ScriptedLLM(["two"]))
+            [creature] = engine.list_creatures()
+            trouble.enter_context(_full(path))
+            await _say(creature, "meanwhile")
+    # Another home, or a copy put back, went on from the same place.
+    async with Terrarium() as engine:
+        await engine.adopt_session(str(copy), llm=ScriptedLLM(["2", "3"]))
+        [creature] = engine.list_creatures()
+        for words in ("elsewhere", "and on"):
+            await _say(creature, words)
+    shutil.copy(copy, path)
+    went_on = _on_disk(copy)
+    bring_back_kept()
+    assert _on_disk(path) == went_on
+    assert "elsewhere" in went_on and "meanwhile" not in went_on
 
 
 async def test_a_second_time_is_told_again(tmp_path):

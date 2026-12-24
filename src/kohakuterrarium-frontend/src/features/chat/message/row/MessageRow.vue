@@ -208,6 +208,9 @@
       <button v-if="canRerun" class="msg-action-btn" :title="t('chat.row.regenerate')" :aria-label="t('chat.row.regenerateLabel')" :disabled="branchOperationBusy" :aria-busy="branchOperationBusy" @click="regenerate">
         <span class="i-carbon-renew kt-text-body" />
       </button>
+      <button v-if="canContinueApart" class="msg-action-btn" :title="t('chat.row.apart')" :aria-label="t('chat.row.apart')" :disabled="apart.busy.value" :aria-busy="apart.busy.value" data-test="continue-apart" @click="continueApart">
+        <span class="i-carbon-branch kt-text-body" />
+      </button>
       <ActionButtons v-if="message.role === 'assistant'" target="message" role="assistant" :context="actionContext" button-class="msg-action-btn" />
     </div>
   </div>
@@ -289,10 +292,11 @@ import { useCodePin } from "@/features/chat/markdown/codePin.js"
 import MarkdownRenderer from "@/features/chat/markdown/MarkdownRenderer.vue"
 import { MediaImage } from "@/features/chat/markdown/MediaPreview.js"
 import { isSticker, useStickers } from "@/features/chat/markdown/stickers"
-import { useMessageActions } from "@/features/chat/message/messageActions.js"
+import { CONTINUE_APART, useMessageActions } from "@/features/chat/message/messageActions.js"
 import { contentToText, useMessageRowActions } from "@/features/chat/message/useMessageRowActions.js"
 import ActionButtons from "@/ext/kinds/ActionButtons.vue"
 import MessageDecorators from "@/ext/kinds/MessageDecorators.vue"
+import { creatureNameFor } from "@/features/session/model/creatureKeys"
 import { useCanvasStore } from "@/features/canvas/store/canvas"
 import { useChatStore } from "@/features/chat/store/chat"
 import { MAX_BANNER_GROUPS, deliveryGroups, deliveryLabels } from "@/features/chat/message/backgroundResult"
@@ -457,6 +461,9 @@ const historyEditSupported = computed(() => chat.historyEditSupported?.(messageT
 // The machine that the creature of this conversation is on, while that is away: nothing reruns or is answered then.
 const awayAt = computed(() => chat.machineAwayAt?.(messageTab.value) || "")
 const canRerun = computed(() => historyEditSupported.value && !awayAt.value)
+const apart = inject(CONTINUE_APART, null)
+const canContinueApart = computed(() => Boolean(apart?.offered() && props.message.turnIndex && !messageTab.value?.startsWith("ch:")))
+const continueApart = () => apart.from({ turn: props.message.turnIndex, branch: props.message.branchId, agent: creatureNameFor(messageTab.value, chat._rootSourceName) })
 const noteSettled = computed(() => isSettled(chat.messagesByTab[messageTab.value], props.messageIdx))
 const answerAgain = (turnIndex) => chat.regenerateLastResponse({ turnIndex, tabId: messageTab.value })
 const uiAddress = computed(() => ({ tab: messageTab.value, turn: props.message.turnIndex, branch: props.message.branchId }))

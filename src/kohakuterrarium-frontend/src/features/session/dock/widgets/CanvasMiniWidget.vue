@@ -7,7 +7,7 @@
     <div class="grid gap-2" :class="mode === 'side' ? 'grid-cols-3' : 'grid-cols-2'">
       <button v-for="entry in canvas.entries.value" :key="entry.key" class="flex flex-col min-w-0 rounded-lg border kt-v2-line overflow-hidden text-left hover:border-iolite/60 transition-colors" :class="canvas.active.value?.key === entry.key ? 'ring-1 ring-iolite/50' : ''" :title="entry.name" data-test="canvas-mini-entry" @click="open(entry)">
         <div class="h-20 w-full flex items-center justify-center bg-warm-100 dark:bg-warm-800 overflow-hidden">
-          <PearlPicture v-if="entry.pearl?.kind === 'image'" class="w-full h-full object-cover" :pearl="entry.pearl" />
+          <PearlPicture v-if="entry.pearl?.kind === 'image'" class="max-h-full max-w-full" :pearl="entry.pearl" />
           <img v-else-if="entry.local?.type === 'image'" :src="entry.local.content" :alt="entry.name" class="w-full h-full object-cover" loading="lazy" />
           <span v-else-if="!entry.local || entry.local.type === 'widget'" :class="entry.icon" class="text-2xl text-warm-400" data-test="canvas-mini-widget" />
           <pre v-else class="self-start flex-1 min-w-0 m-1.5 max-h-[4lh] kt-text-micro leading-snug font-mono text-warm-500 overflow-hidden whitespace-pre">{{ head(entry.local) }}</pre>

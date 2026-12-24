@@ -10,18 +10,14 @@ from functools import partial
 from pathlib import Path
 from typing import Any, Callable
 
-from kohakuterrarium.session.migrations import ensure_latest_version
 from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.session.store.lifecycle.version import (
-    FORMAT_VERSION,
-    detect_format_version,
-)
+from kohakuterrarium.studio.persistence.session_index.refresh import list_again
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
 
 create_embedder = deferred("kohakuterrarium.session.search.embedding:create_embedder")
-HistoryIndex = deferred("kohakuterrarium.session.search.index:HistoryIndex")
-saved_stats = deferred("kohakuterrarium.session.search.saved:saved_stats")
+history_beside = deferred("kohakuterrarium.session.search.beside:history_beside")
+index_stats = deferred("kohakuterrarium.session.search.beside:index_stats")
 
 logger = get_logger(__name__)
 
@@ -49,23 +45,18 @@ def index_status(path: Path) -> dict[str, Any]:
     """
     store = SessionStore.open_readonly(path)
     try:
-        return _status(store, saved_stats(path, store))
+        return _status(store, index_stats(path, store))
     finally:
         store.close(update_status=False)
 
 
 def index_status_of(store: SessionStore) -> dict[str, Any]:
     """:func:`index_status` of the open store of a running session."""
-    # Without an embedder no model is loaded only to read counters.
-    history = HistoryIndex(str(store.path), embedder=None, store=store)
-    try:
-        return _status(store, history.get_stats())
-    finally:
-        history.close()
+    return _status(store, index_stats(store.path, store))
 
 
 def _status(store: SessionStore, stats: dict[str, Any]) -> dict[str, Any]:
-    saved = store.state.get("embedding_config", None)
+    saved = stats["model"] or store.state.get("embedding_config", None)
     saved = saved if isinstance(saved, dict) else {}
     vec_blocks = int(stats.get("vec_blocks") or 0)
     return {
@@ -124,11 +115,8 @@ def build_index(
     embedder ctor (matches the lazy-init behaviour in
     :mod:`session.embedding`).
 
-    A session of an older format is converted first, as when it is opened to go on;
-    its old file stays as it is.
+    The index is a file beside the session, whose own file is only read.
     """
-    if detect_format_version(path) < FORMAT_VERSION:
-        path = ensure_latest_version(path)
 
     def emit(phase: str, percent: int, agent: str = "", **extra: Any) -> None:
         if progress is None:
@@ -148,7 +136,7 @@ def build_index(
             )
 
     emit("scan", 0, blocks_indexed=0, blocks_total=0)
-    store = SessionStore(path)
+    store = SessionStore.open_readonly(path)
     try:
         meta = store.load_meta()
         agents = list(meta.get("agents", []))
@@ -177,7 +165,7 @@ def build_index(
         if dimensions:
             embed_config["dimensions"] = dimensions
         embedder = create_embedder(embed_config)
-        history = HistoryIndex(str(path), embedder=embedder, store=store)
+        history = history_beside(path, store, embedder)
         try:
             # A forced build starts from the first event.
             if force:
@@ -210,16 +198,10 @@ def build_index(
                 info["blocks"] for info in indexed_per_agent.values()
             )
             if total_blocks_indexed > 0:
-                try:
-                    store.state["embedding_config"] = {
-                        "provider": resolved_provider,
-                        "model": model,
-                        "dimensions": dimensions,
-                    }
-                except Exception as e:  # pragma: no cover - state vault corruption
-                    logger.warning("embedding_config persist failed", error=str(e))
+                history.remember_model(embed_config)
 
             stats = history.get_stats()
+            list_again(path)
             emit(
                 "write",
                 100,

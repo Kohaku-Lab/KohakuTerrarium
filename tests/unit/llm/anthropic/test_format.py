@@ -419,7 +419,7 @@ class TestUserContent:
         artifacts = session_dir / "sid9.artifacts"
         artifacts.mkdir(parents=True)
         (artifacts / "p.png").write_bytes(b"PNGDATA")
-        monkeypatch.setattr(artifact_resolve, "_session_dir", lambda: session_dir)
+        monkeypatch.setattr(artifact_resolve, "saved_sessions_dir", lambda: session_dir)
         out = user_content(
             [
                 {

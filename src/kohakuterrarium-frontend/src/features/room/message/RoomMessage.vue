@@ -22,6 +22,7 @@
       </div>
       <span v-if="pull" class="room-pull" :style="{ opacity: Math.min(1, -pull / 52) }" aria-hidden="true"><span class="i-carbon-reply" /></span>
     </div>
+    <button v-if="touch" type="button" class="room-touch-acts" :aria-label="it('said.message')" aria-haspopup="dialog" data-test="room-message-more" @click="room.openMenu(message)"><span class="i-carbon-overflow-menu-horizontal" /></button>
     <div v-if="unheard" class="room-unheard" data-test="room-unheard">{{ t("room.unheard") }}</div>
     <div v-if="room && message.answeredBy?.length" class="room-answered" data-test="room-answered">
       {{ t("room.answered") }}
@@ -56,7 +57,7 @@ import { listText } from "@/platform/i18n/listText"
  * One message of a channel: the user's on the right in the colour of the chat,
  * a creature's across the column under its name. The time stands over it after
  * a pause; what can be done with it comes on hover and right click, on a touch
- * screen by holding it and by pulling it left.
+ * screen by holding it and by pulling it left, or by a button that shows once a key or a screen reader is on it.
  */
 const props = defineProps({
   message: { type: Object, required: true },
@@ -66,7 +67,7 @@ const props = defineProps({
 })
 
 const t = useV2T()
-const { locale } = useI18n()
+const { locale, t: it } = useI18n()
 const room = useRoom()
 const stickers = useStickers()
 const touch = computed(() => !!room?.touch.value)
@@ -104,6 +105,25 @@ function onContextMenu(event) {
 </script>
 
 <style scoped>
+.room-touch-acts {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  z-index: 1;
+  width: 2.75rem;
+  height: 2.75rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 0.75rem;
+  background: var(--kg-card);
+  color: var(--kg-text);
+}
+.room-touch-acts:not(:focus-visible) {
+  opacity: 0;
+  pointer-events: none;
+}
 .room-row {
   --room-gutter: 2.375rem;
   position: relative;

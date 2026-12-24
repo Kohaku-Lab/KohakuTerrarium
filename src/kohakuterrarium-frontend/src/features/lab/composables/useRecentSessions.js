@@ -54,11 +54,14 @@ export function useRecentSessions(refreshKey) {
     loading.value = true
     error.value = ""
     try {
-      const data = await sessionAPI.list({ limit: RECENT_LIMIT, sort: "last_active" })
+      const data = await sessionAPI.list({
+        limit: RECENT_LIMIT,
+        sort: "last_active",
+        gems: false,
+      })
       if (mine !== request) return
-      const listed = data?.sessions || []
-      sessions.value = listed.filter((s) => !s.kept_by)
-      total.value = (data?.total ?? listed.length) - (listed.length - sessions.value.length)
+      sessions.value = data?.sessions || []
+      total.value = data?.total ?? sessions.value.length
     } catch (err) {
       if (mine === request) error.value = err?.response?.data?.detail || err?.message || String(err)
     } finally {

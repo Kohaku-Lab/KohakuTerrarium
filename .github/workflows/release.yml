@@ -624,7 +624,7 @@ jobs:
             version=$(python -c "import json;print(json.load(open('../../../../tauri.conf.json'))['version'])")
             archive="KohakuTerrarium_${version}_aarch64.app.tar.gz"
             tar -czf "${archive}" KohakuTerrarium.app
-            tauri signer sign -k "${TAURI_SIGNING_PRIVATE_KEY}" "${archive}"
+            tauri signer sign -k "${TAURI_SIGNING_PRIVATE_KEY}" --app-version "${version}" "${archive}"
           fi
 
       - name: Install and self-check (Windows MSI)

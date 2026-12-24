@@ -50,6 +50,7 @@ import {
 } from "@/features/chat/transcript/readingAnchor"
 import { createReaderGesture, isUpKey, isWriting } from "@/features/session/chat/readerGesture"
 import { createRowsAround, placeOf } from "@/features/session/chat/rowsAround"
+import { smoothScroll } from "@/platform/device/motion"
 
 const NEAR_BOTTOM_PX = 80
 // A reader who scrolls up is at the end again only this close to it (a bounce at the end returns there).
@@ -784,7 +785,7 @@ export function useTranscriptViewport({
    * Bring message `id` into view, widening the render window when it lies above it;
    * `block` is the edge of the view it goes to, `behavior` how.
    */
-  async function scrollToMessage(id, { block = "center", behavior = "smooth" } = {}) {
+  async function scrollToMessage(id, { block = "center", behavior = smoothScroll() } = {}) {
     const index = messages.value.findIndex((m) => m.id === id)
     if (index < 0) return
     scrollScheduler.suppress()

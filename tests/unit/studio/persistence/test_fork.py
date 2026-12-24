@@ -113,8 +113,10 @@ async def test_cancelled_fork_open_closes_unclaimed_store(tmp_path, monkeypatch)
     vaults = []
     pipelines = []
 
+    opened = SessionStore.open_to_read
+
     def gated_open(*args, **kwargs):
-        store = SessionStore(*args, **kwargs)
+        store = opened(*args, **kwargs)
         vaults.append(weakref.ref(store.events))
         pipelines.append(store._flush)
         entered.set()
@@ -122,7 +124,7 @@ async def test_cancelled_fork_open_closes_unclaimed_store(tmp_path, monkeypatch)
         returned.set()
         return store
 
-    monkeypatch.setattr(fork_mod, "SessionStore", gated_open)
+    monkeypatch.setattr(SessionStore, "open_to_read", gated_open)
     task = asyncio.create_task(
         fork_mod.fork_session_handler(
             path, at_event_id=eid, mutate_kind=None, mutate_args=None, name="cancelled"
@@ -147,3 +149,25 @@ async def test_cancelled_fork_open_closes_unclaimed_store(tmp_path, monkeypatch)
             vault = ref()
             if vault is not None:
                 await asyncio.to_thread(vault.close)
+
+
+@pytest.mark.parametrize(
+    "asked, kept",
+    [
+        ({"at_turn": 1, "branch": 1}, ["one"]),
+        ({"at_turn": 1, "branch": 2}, ["one", "two"]),
+        ({"at_turn": 1}, ["one", "two"]),
+        ({"at_turn": 2, "agent": "alice"}, ["one", "two", "three"]),
+    ],
+)
+async def test_a_fork_behind_a_turn_ends_with_the_version_shown(tmp_path, asked, kept):
+    path = tmp_path / "parent.kohakutr"
+    with contextlib.closing(SessionStore(str(path))) as store:
+        store.init_meta("p", "agent", "/p", "/w", ["alice"])
+        for said, turn, branch in (("one", 1, 1), ("two", 1, 2), ("three", 2, 1)):
+            at = {"turn_index": turn, "branch_id": branch}
+            store.append_event("alice", "text", {"content": said}, **at)
+    made = await fork_mod.fork_session_handler(path, **asked)
+    with contextlib.closing(SessionStore(made["path"])) as store:
+        events = [event for _, event in store.get_all_events()]
+    assert [one["content"] for one in events if one["type"] == "text"] == kept

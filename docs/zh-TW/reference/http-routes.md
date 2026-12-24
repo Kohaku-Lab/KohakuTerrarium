@@ -173,7 +173,7 @@ tags:
 | Route | Purpose | Takes |
 |---|---|---|
 | `GET /api/sessions` | List indexed sessions with search, sorting, facets, and pagination. | `?limit, offset, search, refresh, full_rescan, sort, order, status, config_type, node_id, project` |
-| `GET /api/sessions/disk-usage` | Return the session, retained-artifact and total disk usage of the caller's folders. |  |
+| `GET /api/sessions/disk-usage` | What the caller's saved sessions take on the disk: files in use, old files, search, media. |  |
 | `GET /api/sessions/left-files` | The files that sessions left behind and no saved session shows any more. |  |
 | `POST /api/sessions/left-files/delete` | Delete the left files of these `ids`; returns the list, and `kept` ids. | `{ids*}` |
 | `GET /api/sessions/old-files` | The files of an older format whose sessions go on in a newer file beside them. |  |
@@ -342,8 +342,9 @@ tags:
 | `GET /api/catalog/marketplace/sources` | Configured source list (in lookup order). |  |
 | `POST /api/catalog/marketplace/sources` |  | `{url*, alias}` |
 | `GET /api/catalog/models` | Load profile availability without blocking the event loop on config reads. |  |
+| `POST /api/catalog/modules/tools/{name}/try` | Call the saved tool once; `{ok, output, error, line, seconds}`. | `{args, pwd}` |
 | `GET /api/catalog/modules/{kind}` |  |  |
-| `POST /api/catalog/modules/{kind}` |  | `{name*, template, plug_into}` |
+| `POST /api/catalog/modules/{kind}` |  | `{name*, template, description, plug_into}` |
 | `DELETE /api/catalog/modules/{kind}/{name}` |  | `?confirm` |
 | `GET /api/catalog/modules/{kind}/{name}` |  |  |
 | `PUT /api/catalog/modules/{kind}/{name}` |  | `{mode, form, execute_body, raw_source}` |
@@ -669,7 +670,7 @@ tags:
 | `POST /api/persistence/resume/{session_name}/resume` | Resume a session once, for all who ask for it. | `?wait, operation` `{on_node, members, pwd, workspace_overrides, member_workspace_overrides, member_pwd_overrides, image_repair_confirmation, member_image_repair_confirmations}` |
 | `POST /api/persistence/resume/{session_name}/resume/preflight` | Inspect local session workspaces without creating a runtime. | `{on_node, members, pwd, workspace_overrides, member_workspace_overrides, member_pwd_overrides}` |
 | `GET /api/persistence/saved` | List indexed sessions with search, sorting, facets, and pagination. | `?limit, offset, search, refresh, full_rescan, sort, order, status, config_type, node_id, project` |
-| `GET /api/persistence/saved/disk-usage` | Return the session, retained-artifact and total disk usage of the caller's folders. |  |
+| `GET /api/persistence/saved/disk-usage` | What the caller's saved sessions take on the disk: files in use, old files, search, media. |  |
 | `GET /api/persistence/saved/left-files` | The files that sessions left behind and no saved session shows any more. |  |
 | `POST /api/persistence/saved/left-files/delete` | Delete the left files of these `ids`; returns the list, and `kept` ids. | `{ids*}` |
 | `GET /api/persistence/saved/old-files` | The files of an older format whose sessions go on in a newer file beside them. |  |
@@ -719,8 +720,9 @@ tags:
 | `GET /api/studio/creatures/{name}/prompts/{rel}` |  |  |
 | `PUT /api/studio/creatures/{name}/prompts/{rel}` |  | `{content*}` |
 | `POST /api/studio/module_schema` |  | `{kind*, name, type, module, class_name}` |
+| `POST /api/studio/modules/tools/{name}/try` | Call the saved tool once; `{ok, output, error, line, seconds}`. | `{args, pwd}` |
 | `GET /api/studio/modules/{kind}` |  |  |
-| `POST /api/studio/modules/{kind}` |  | `{name*, template, plug_into}` |
+| `POST /api/studio/modules/{kind}` |  | `{name*, template, description, plug_into}` |
 | `DELETE /api/studio/modules/{kind}/{name}` |  | `?confirm` |
 | `GET /api/studio/modules/{kind}/{name}` |  |  |
 | `PUT /api/studio/modules/{kind}/{name}` |  | `{mode, form, execute_body, raw_source}` |

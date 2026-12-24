@@ -10,6 +10,7 @@ from kohakuterrarium.errors import NotFoundError
 from kohakuterrarium.session.machines import HIDDEN_PEARLS
 from kohakuterrarium.session.pearls.read import (
     deletions,
+    ever_deleted,
     every_pearl,
     hidden_pearls,
     recorded_version,
@@ -200,6 +201,8 @@ def untold_deletions(store: Any, agent: str) -> list[dict[str, Any]]:
     No slip about them waits either: a session may move to another machine, or end,
     between the record and its slip.
     """
+    if not ever_deleted(store):
+        return []
     left = {record["pearl_id"]: record for record in deletions(store, agent)}
     for row in saved_rows(store, agent):
         if tells_deletion(row):

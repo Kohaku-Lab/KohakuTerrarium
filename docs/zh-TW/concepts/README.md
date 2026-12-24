@@ -1,6 +1,6 @@
 ---
 title: 核心概念
-summary: 生物、生態瓶、頻道、觸發器、外掛與 compose 代數的心智模型。
+summary: 生物、生態瓶、頻道、觸發器和外掛是什麼，為什麼這樣設計。
 tags:
   - concepts
   - overview
@@ -8,100 +8,119 @@ tags:
 
 # 核心概念
 
-概念文件教的是心智模型。它不是參考：欄位名稱、函式簽名、指令都放在[參考](../reference/README.md)裡。
-它也不是使用指南：一步一步的做法放在[使用指南](../guides/README.md)裡。
+這裡說明 KT 的各個部分是什麼、為什麼**是這個樣子**。要查欄位和指令，看[參考](../reference/README.md)；要照著步驟做，看[使用指南](../guides/README.md)。
 
-概念文件的目的是讓你理解**這個框架為什麼是現在這個樣子**。讀完之後，你應該能夠看著一份從來沒看過的設定檔，大致猜到它想幹嘛，而不必先回頭查所有欄位。
+讀完之後，你看到一份沒見過的設定檔，也能大致猜到它要做什麼。
 
-## 讀的順序
+<a id="讀的順序"></a>
 
-這些文件不必依序讀。挑一條符合你來意的路。
+## 先看哪些
 
-### 評估的人（20 分鐘）
+不用從頭讀到尾，選一條適合你的。
 
-你想知道這個框架是什麼、適不適合你。
+<a id="評估的人20-分鐘"></a>
+
+### 想知道這是什麼（20 分鐘）
+
+KT 是什麼，適不適合你。
 
 1. [為什麼是 KohakuTerrarium](foundations/why-kohakuterrarium.md)
 2. [什麼是 agent](foundations/what-is-an-agent.md)
-3. [組合一個 agent](foundations/composing-an-agent.md)
-4. [邊界](boundaries.md)
+3. [組合 agent](foundations/composing-an-agent.md)
+4. [適用範圍](boundaries.md)
 
-### 建造的人（1 小時）
+<a id="建造的人1-小時"></a>
 
-你想做一隻 `kt-biome` 裡沒有的生物。
+### 想自己做一隻生物（1 小時）
 
-1. 上面那條路
-2. [模組總覽](modules/README.md)，再視需要讀各模組的文件
+`kt-biome` 裡沒有你要的。
+
+1. 上面那幾篇
+2. [模組](modules/README.md)，用到哪個再看哪個
 3. [Agent 作為 Python 物件](python-native/agent-as-python-object.md)
-4. [模式](patterns.md)
+4. [用法模式](patterns.md)
 5. [組合代數](python-native/composition-algebra.md)（想用程式把 agent 串起來時）
 
-### 使用多隻生物的人
+<a id="使用多隻生物的人"></a>
 
-你想讓一組生物一起工作。
+### 想讓好幾隻生物一起工作
 
-1. 從建造的那條路開始。
-2. [多代理總覽](multi-agent/README.md)
+讓一組生物合作。
+
+1. 先看上面「想自己做一隻生物」的幾篇。
+2. [多代理系統](multi-agent/README.md)
 3. [生態瓶](multi-agent/terrarium.md)
 4. [特權節點](multi-agent/privileged-node.md)
-5. [動態圖](multi-agent/dynamic-graph.md)（團隊的形狀在執行中會變時）
-6. [頻道](modules/channel.md)（它們所依靠的基本元件）
-7. [Drive](multi-agent/drive.md)（選用的持久承諾，由引擎以事件送達）
+5. [動態圖](multi-agent/dynamic-graph.md)（執行中會增加或減少成員時）
+6. [頻道](modules/channel.md)（它們怎麼互相說話）
+7. [驅力](multi-agent/drive.md)（要做好幾輪的事）
 
-### 嵌入或做介面的人
+<a id="嵌入或做介面的人"></a>
 
-你想在自己的 Python 行程、服務或介面裡托管 KohakuTerrarium。
+### 想放進自己的程式或介面
 
-1. [生態瓶](multi-agent/terrarium.md)：執行期引擎與圖模型。
-2. [Studio](studio.md)：引擎之上的管理層。
-3. [Agent 作為 Python 物件](python-native/agent-as-python-object.md)：較底層的生物內部。
-4. [工作階段與環境](modules/session-and-environment.md)：生物的私有狀態與圖共用的狀態。
+在自己的 Python 程式、服務或介面裡執行 KT。
 
-### 跨機器部署
+1. [生態瓶](multi-agent/terrarium.md)：執行生物的引擎。
+2. [Studio](studio.md)：引擎上面的管理層。
+3. [Agent 作為 Python 物件](python-native/agent-as-python-object.md)：一隻生物在程式裡是什麼。
+4. [工作階段與環境](modules/session-and-environment.md)：哪些是自己的，哪些是大家共用的。
 
-你想讓生物執行在和網頁介面不同的機器上（GPU 伺服器、sandbox VM、雲端節點）。
+<a id="跨機器部署"></a>
 
-1. [生態瓶](multi-agent/terrarium.md)：Lab 包覆的引擎。
-2. [Studio](studio.md)：Lab 在單機與多節點之間保持一致的管理表面。
-3. [Laboratory](laboratory.md)：線路協定、session 同步、resume、identity 模型。
-4. 操作手冊：[guides/laboratory.md](../guides/laboratory.md)。
+### 想用好幾台機器
 
-### 貢獻者 / 深入閱讀
+網頁在一台，生物在另一台（GPU 伺服器、虛擬機、雲端）。
 
-你想改框架本身。
+1. [生態瓶](multi-agent/terrarium.md)：每台機器上執行生物的引擎。
+2. [Studio](studio.md)：一台或好幾台，管理方式都一樣。
+3. [多台機器怎麼連在一起](laboratory.md)：機器之間怎麼連線、怎麼同步和恢復工作階段。
+4. 怎麼設定：[使用多台機器](../guides/laboratory.md)。
 
-1. 基礎裡的全部文件。
+<a id="貢獻者--深入閱讀"></a>
+
+### 想改 KT 本身
+
+或想知道得更深。
+
+1. 「基礎」裡的全部文件。
 2. 每一份模組文件。
 3. [實作筆記](impl-notes/README.md)裡的每一篇。
-4. 接著是開發區的 [`dev/internals.md`](../dev/internals.md)。
+4. 再看開發文件的[內部結構](../dev/internals.md)。
 
-## 結構
+<a id="結構"></a>
+
+## 有哪些文件
 
 ```
 concepts/
-├── foundations/         為什麼這個框架存在；什麼是 agent；如何組合一隻。
-├── modules/             每個生物模組一份文件。
-├── python-native/       Agent 作為 Python 值；compose 代數。
-├── multi-agent/         Terrarium 引擎 + 特權節點 + 動態圖。
-├── studio.md            Terrarium 之上的管理層。
-├── laboratory.md        跨多台機器的網路層。
-├── impl-notes/          值得教學的特定實作選擇。
-├── patterns.md          模組組合後浮現的典型用法。
-├── boundaries.md        抽象是預設，不是鐵律。
-└── glossary.md          白話的一段式定義。
+├── foundations/         為什麼有這個框架；什麼是 agent；怎麼組成一隻。
+├── modules/             每個部分一篇。
+├── python-native/       agent 就是 Python 物件；組合代數。
+├── multi-agent/         生態瓶、特權節點、會變動的圖。
+├── studio.md            引擎上面的管理層。
+├── laboratory.md        怎麼用好幾台機器。
+├── impl-notes/          某些部分是怎麼寫出來的。
+├── patterns.md          把各部分組合起來的常見用法。
+├── boundaries.md        什麼時候不必照這套做法。
+└── glossary.md          每個詞用一段話說明。
 ```
 
-讀到一半被某個詞卡住時，[詞彙表](glossary.md)查得最快。
+遇到不懂的詞，查[詞彙表](glossary.md)最快。
 
-## 概念文件盡量做到的事
+<a id="概念文件盡量做到的事"></a>
 
-- **推導，而不是列清單。** 每個模組都有它存在的理由。
-- **沒有哪個模組是必要的。** 每份文件最後都有「不要被它框住」。
-- **對粗糙的地方誠實。** 框架還在實驗的地方，文件會說明並連到 [ROADMAP](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/ROADMAP.md)。
-- **教學，而不是編目。** 目錄見[參考](../reference/README.md)。
+## 這些文件怎麼寫
 
-## 另見
+- **說明理由。** 每個部分為什麼需要，都會說清楚。
+- **沒有哪個部分是一定要的。** 每篇最後都說明什麼時候可以不用它。
+- **還不成熟的地方直接說。** 並連到 [ROADMAP](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/ROADMAP.md)。
+- **不列清單。** 清單在[參考](../reference/README.md)。
 
-- [使用指南](../guides/README.md)：任務導向的做法。
-- [參考](../reference/README.md)：指令、API、欄位的完整查詢。
-- [開發](../dev/README.md)：給貢獻者的內部說明。
+<a id="另見"></a>
+
+## 延伸閱讀
+
+- [使用指南](../guides/README.md)：怎麼完成某件事。
+- [參考](../reference/README.md)：指令、API 和欄位。
+- [開發](../dev/README.md)：給一起開發的人。

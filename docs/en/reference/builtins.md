@@ -218,9 +218,10 @@ Codex-backed creatures unless opted out with `disable_provider_tools:
 ordinary tool: the result carries the image and the session store persists
 the generated file into the session artifacts dir.
 
-- Args: `prompt`; `transparent_background`; for edits either
-  `referenced_image_paths` (up to 5 local files) or
-  `num_last_images_to_include` (1-5 recent conversation images); `gif`
+- Args: `prompt`; `title`, which also names the file; `pearl`, the image to
+  change, whose next version the result is; `transparent_background`; images to
+  work from (5 in all) as `referenced_image_paths` (local files or ids of images)
+  and `num_last_images_to_include` (recent conversation images); `gif`
   (`frame_count`, `frame_duration_ms`) when the tool option `gif: true` is set.
 - Size, quality and the still-image format are chosen by the backend.
 - A Codex backend with its own `base_url` / `api_key` (a private or enterprise

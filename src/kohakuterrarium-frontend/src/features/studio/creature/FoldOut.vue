@@ -1,12 +1,12 @@
 <template>
   <div class="rounded-lg border border-warm-200 dark:border-warm-800 bg-white dark:bg-warm-900 overflow-hidden">
-    <button class="w-full px-4 py-2 flex items-center gap-2 text-left hover:bg-warm-50 dark:hover:bg-warm-800/60 transition-colors" @click="open = !open">
+    <button type="button" :aria-expanded="open" class="w-full px-4 py-2 flex items-center gap-2 text-left hover:bg-warm-50 dark:hover:bg-warm-800/60 transition-colors" @click="open = !open">
       <div :class="[open ? 'i-carbon-chevron-down' : 'i-carbon-chevron-right', 'kt-text-body text-warm-500 shrink-0']" />
       <div v-if="icon" :class="[icon, 'kt-text-body text-iolite dark:text-iolite-light shrink-0']" />
       <span class="flex-1 kt-text-body font-medium text-warm-800 dark:text-warm-200">
         {{ title }}
       </span>
-      <span v-if="count != null" class="kt-text-caption text-warm-500 tabular-nums"> ({{ count }}) </span>
+      <span v-if="count" class="kt-text-caption text-warm-500 tabular-nums">{{ count }}</span>
     </button>
     <div v-if="open" class="px-4 pb-3 pt-1">
       <slot />
@@ -21,7 +21,6 @@ defineProps({
   title: { type: String, required: true },
   icon: { type: String, default: "" },
   count: { type: Number, default: null },
-  defaultOpen: { type: Boolean, default: false },
 })
 
 const open = ref(false)

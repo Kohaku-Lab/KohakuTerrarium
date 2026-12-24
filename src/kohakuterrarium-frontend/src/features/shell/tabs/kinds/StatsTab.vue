@@ -20,6 +20,8 @@
         <div v-else class="grid grid-cols-3 lt-lg:grid-cols-2 narrow:grid-cols-2 gap-4">
           <Metric :label="t('shell.stats.savedSessions')" :value="String(disk.count ?? 0)" />
           <Metric :label="t('shell.stats.sessionData')" :value="formatBytes(disk.session_bytes ?? 0)" />
+          <Metric v-if="disk.old_bytes" :label="t('shell.stats.oldFiles')" :value="formatBytes(disk.old_bytes)" />
+          <Metric v-if="disk.search_bytes" :label="t('shell.stats.searchIndexes')" :value="formatBytes(disk.search_bytes)" />
           <Metric :label="t('shell.stats.generatedMedia')" :value="formatBytes(disk.artifacts_bytes ?? 0)" />
           <Metric :label="t('shell.stats.totalOnDisk')" :value="formatBytes(disk.total_bytes ?? 0)" />
           <Metric :label="t('shell.stats.oldest')" :value="formatRelative(disk.oldest_at)" />

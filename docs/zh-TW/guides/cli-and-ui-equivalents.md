@@ -17,7 +17,7 @@ KohakuTerrarium 的 `kt` CLI 和 網頁介面是同一個引擎的兩種介面�
 
 - ✅：已在 UI 提供，無須離開桌面 app。
 - ⚠️：部分支援；UI 涵蓋常用路徑，少數邊緣場景仍需 CLI（見 *備註*）。
-- 🔧：刻意保持 CLI-only（部署 / 維運）。UI 刻意不暴露。
+- 🔧：只有命令列有（部署、維運用），網頁不提供。
 
 ## 身份 / 設定
 
@@ -119,6 +119,6 @@ KohakuTerrarium 的 `kt` CLI 和 網頁介面是同一個引擎的兩種介面�
 ## 另請參閱
 
 - [前端版面](frontend-layout.md)：工作階段的各個頁面，以及可以在聊天旁邊打開的內容。
-- [App update](app-update.md)：完整更新流程內部細節。
-- [Serving 指南](serving.md)：daemon 的串接方式。
+- [應用更新](app-update.md)：完整更新流程內部細節。
+- [用伺服器提供 KT](serving.md)：daemon 的串接方式。
 - [`kt --help`](../reference/cli.md)：終端機側參考。

@@ -345,11 +345,11 @@ class FakeKeyboard:
     losing: set[int] = field(default_factory=set)
     # windows in which the driver only believes that a key arrived
     needed: set[int] = field(default_factory=set)
-    # the front window of the user that shares its keys with others
-    user_types_in: int = 0
+    # whether all windows are of one program, with one state of the keys
+    one_program: bool = False
 
-    def meets_user(self, window):
-        return self.user_types_in
+    def shared_with(self, window):
+        return self.api.front() if self.one_program else 0
 
     def is_needed(self, window):
         return window in self.needed

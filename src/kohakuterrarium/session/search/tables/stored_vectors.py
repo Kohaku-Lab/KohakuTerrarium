@@ -4,7 +4,11 @@ from collections.abc import Callable
 from typing import Any
 
 TABLE = "history_vectors"
+# How far an index is built; a session of 2.2 names the size of its vectors there.
+STATE_TABLE = "memory_state"
 ACTIVE_KEY = "active"
+# The embedding settings the vectors were made with last.
+MODEL_KEY = "embedding"
 
 
 def space_row(key: str) -> str:
@@ -19,4 +23,11 @@ def has_vectors(get: Callable[[str], Any]) -> bool:
     return isinstance(space, dict) and bool(space.get("vectors"))
 
 
-__all__ = ["ACTIVE_KEY", "TABLE", "has_vectors", "space_row"]
+__all__ = [
+    "ACTIVE_KEY",
+    "MODEL_KEY",
+    "STATE_TABLE",
+    "TABLE",
+    "has_vectors",
+    "space_row",
+]

@@ -139,6 +139,12 @@ class WriteTool(BaseTool):
         if msg:
             return ToolResult(error=msg)
 
+        if "content" not in args and file_path.exists():
+            return ToolResult(
+                error=f"Nothing was written: `content` is missing, and {path} has text. "
+                'Give the whole new text, or "" to empty the file.'
+            )
+
         temp_path: Path | None = None
         try:
             file_path.parent.mkdir(parents=True, exist_ok=True)

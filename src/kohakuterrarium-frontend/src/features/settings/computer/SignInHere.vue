@@ -16,6 +16,7 @@ import KButton from "@/design/ActionButton.vue"
 import LiveScreen from "@/features/session/side/screen/LiveScreen.vue"
 import { signInPath, useScreenStream } from "@/features/session/side/screen/useScreenStream"
 import { useI18n } from "@/platform/i18n/i18n"
+import { smoothScroll } from "@/platform/device/motion"
 
 /** The browser that keeps the logins on `node`, live, to sign in to websites on this page; `done` when the user is. */
 const props = defineProps({ node: { type: String, required: true } })
@@ -25,5 +26,5 @@ const { t } = useI18n()
 const rootEl = ref(null)
 const stream = useScreenStream(ref(signInPath(props.node)))
 // It opens below its button, mostly beyond the edge of the window.
-onMounted(() => rootEl.value.scrollIntoView?.({ block: "nearest", behavior: "smooth" }))
+onMounted(() => rootEl.value.scrollIntoView?.({ block: "nearest", behavior: smoothScroll() }))
 </script>

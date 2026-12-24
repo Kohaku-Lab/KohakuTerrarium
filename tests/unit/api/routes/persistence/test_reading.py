@@ -226,7 +226,7 @@ def test_an_export_is_a_file_of_its_kind(folder):
     ):
         answer = client.get(f"/sessions/s/export{asked}")
         assert answer.headers["content-type"].startswith(kind)
-        assert f'filename="{name}"' in answer.headers["content-disposition"]
+        assert answer.headers["content-disposition"].endswith(f"''{name}")
         assert "hi" in answer.text
 
 

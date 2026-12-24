@@ -15,12 +15,20 @@ it("opens the session it came from, one that came from it and one joined with it
     nodes: [
       { id: "before", is_parent_stub: true },
       { id: "here", is_focus: true },
-      { id: "after", is_child_stub: true, fork_point: 9, fork_turn: 2 },
+      {
+        id: "child-id",
+        name: "after",
+        title: "Tides",
+        is_child_stub: true,
+        fork_point: 9,
+        fork_turn: 2,
+      },
       { id: "joined", is_merged_stub: true, row: { name: "joined", title: "Ferry times" } },
     ],
   }
   const open = vi.spyOn(useTabsStore(), "openTab").mockReturnValue()
   const [parent, child, joined] = mount(SessionTreePane).findAll("button")
+  expect(child.text()).toContain("Tides")
   expect(child.text()).toContain("at turn 2")
   await parent.trigger("click")
   await child.trigger("click")
