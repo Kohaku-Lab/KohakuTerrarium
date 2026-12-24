@@ -95,7 +95,8 @@ class LegacyWidgetsMixin:
 
     def _init_legacy(self) -> None:
         self.pending_replies: dict[str, asyncio.Future[UIReply]] = {}
-        self.closed_interactions: dict[str, None] = {}
+        # Each closed one with the reply that closed it, if one did.
+        self.closed_interactions: dict[str, UIReply | None] = {}
 
     async def emit_legacy(self, event: OutputEvent) -> None:
         """Record a legacy-kind event as a widget and deliver it to every output."""
@@ -208,7 +209,12 @@ class LegacyWidgetsMixin:
                 self.pending_replies.pop(event.id, None)
 
     def submit_legacy_reply(self, reply: UIReply) -> tuple[bool, str]:
-        """Deliver a reply with ``accepted``, ``unknown`` or ``superseded`` status."""
+        """Deliver a reply with ``accepted``, ``unknown`` or ``superseded`` status.
+
+        The reply that was accepted is so again when its client sends it once more.
+        """
+        if reply.timestamp and self.closed_interactions.get(reply.event_id) == reply:
+            return (True, "accepted")
         future = self.pending_replies.get(reply.event_id)
         if future is None:
             self.close_abandoned(reply.event_id)
@@ -226,6 +232,7 @@ class LegacyWidgetsMixin:
             values=reply.values,
             by=reply.user,
         )
+        self.closed_interactions[reply.event_id] = reply
         return (True, "accepted")
 
     def close_abandoned(self, event_id: str) -> bool:

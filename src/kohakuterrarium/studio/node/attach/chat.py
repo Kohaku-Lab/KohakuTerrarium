@@ -23,6 +23,7 @@ from kohakuterrarium.studio.node.attach.event_stream import (
 from kohakuterrarium.studio.node.attach.input_ops import (
     CONFIRMS_INPUT,
     INPUT_TAKEN,
+    KNOWS_CONTENT,
     _handle_pending_op,
     _normalize_input_content,
     _process_input,
@@ -479,6 +480,8 @@ class ChatConnection:
             self._own_inputs.clear()
         self._own_inputs.add(pending_id)
         self._log.append(shown)
+        if data.get(KNOWS_CONTENT) and isinstance(content, list):
+            shown = {key: shown[key] for key in shown if key != "content"}
         self._sink.put_nowait(shown)
         viewing = data.get("viewing")
         viewing = viewing if isinstance(viewing, dict) else None
