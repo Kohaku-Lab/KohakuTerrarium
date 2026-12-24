@@ -1,7 +1,7 @@
 import { ElMessage } from "element-plus"
 import { computed, effectScope, reactive, ref, shallowRef, watch } from "vue"
 
-import { tabKeyFor } from "@/features/session/model/creatureKeys"
+import { creatureNameFor, tabKeyFor } from "@/features/session/model/creatureKeys"
 import { isPatient, waiterKey, waitingItems } from "@/features/shell/waiting/model"
 import {
   askingTargets,
@@ -44,12 +44,24 @@ function create() {
   }
   read()
 
+  // Who has an answer of this page that waits for a connection.
+  const answered = computed(() => {
+    const keys = new Set()
+    for (const id of Object.keys(finished.value)) {
+      const chat = useChatStore(id)
+      for (const tab of Object.values(chat.answersOut || {}))
+        keys.add(waiterKey(chat._instanceGraphId || id, creatureNameFor(tab, chat._rootSourceName)))
+    }
+    return keys
+  })
+
   const list = (rows) =>
     waitingItems({
       targets: targets.value,
       rows,
       chatOf: useChatStore,
       settledAt: (key) => settled.get(key) || 0,
+      answered: (key) => answered.value.has(key),
     })
   const all = computed(() => list(conversations.rows))
   const items = computed(() => all.value.filter((item) => !isPatient(item)))

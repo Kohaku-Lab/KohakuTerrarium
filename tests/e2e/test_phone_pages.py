@@ -203,7 +203,7 @@ def test_the_pages_of_the_phone(tmp_path, browser):
                 look(name, mark)
 
             if screen == "finger":
-                # Without a network the page says so soon, and what is written stays.
+                # Without a network the page says so soon; what is written waits for it.
                 page.goto(f"{server.url}/?open=history")
                 tap("touch-nav-dashboard")
                 tap("lab-headline")
@@ -216,12 +216,10 @@ def test_the_pages_of_the_phone(tmp_path, browser):
                 part("server-silent").wait_for(timeout=SHOWN)
                 words.fill("Count the jars")
                 send.click()
-                assert words.input_value() == "Count the jars"
+                part("queue-awaits-link").wait_for(timeout=SHOWN)
                 context.set_offline(False)
                 part("server-silent").wait_for(state="detached", timeout=SHOWN)
                 page.clock.fast_forward(2_000)
-                part("strip").wait_for(timeout=SHOWN)
-                send.click()
                 page.wait_for_function(IN_VIEW, arg="Jar 59 is full", timeout=SHOWN)
                 gone = f"(words) => !({IN_VIEW})(words)"
                 page.wait_for_function(gone, arg="Write the plan", timeout=SHOWN)

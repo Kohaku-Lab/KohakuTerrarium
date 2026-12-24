@@ -524,6 +524,8 @@ export default {
   "app.cancel": "취소",
   "chat.processingWaitingBg": "KohakUwUing... (백그라운드 {n}개 대기 중)",
   "chat.row.serverRestarted": "서버가 다시 시작되었습니다. 크리처가 이어서 진행합니다.",
+  "chat.awaitsLink": "연결되면 보냄",
+  "chat.awaitsLinkHint": "KT가 지금 응답하지 않습니다. 응답하는 대로 자동으로 보냅니다.",
   "chat.unsent": "보내지 않음",
   "chat.unsentHint": "이 메시지는 크리처에게 전달되지 않았습니다. 보내거나 거둬들이세요.",
   "chat.unsentSend": "이 메시지 보내기",

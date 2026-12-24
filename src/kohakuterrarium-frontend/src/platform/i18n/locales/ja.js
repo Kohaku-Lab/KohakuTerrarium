@@ -534,6 +534,8 @@ export default {
   "app.cancel": "キャンセル",
   "chat.processingWaitingBg": "KohakUwUing... (バックグラウンド{n}件を待機中)",
   "chat.row.serverRestarted": "サーバーが再起動しました。クリーチャーは続きから作業します。",
+  "chat.awaitsLink": "接続後に送信",
+  "chat.awaitsLinkHint": "KT は今応答していません。応答があり次第、自動で送信します。",
   "chat.unsent": "未送信",
   "chat.unsentHint":
     "このメッセージはクリーチャーに届いていません。送信するか、取り消してください。",

@@ -629,6 +629,8 @@ export default {
   "app.cancel": "Cancel",
   "chat.processingWaitingBg": "KohakUwUing... (waiting on background jobs: {n})",
   "chat.row.serverRestarted": "The server restarted. The creature goes on from there.",
+  "chat.awaitsLink": "sent when connected",
+  "chat.awaitsLinkHint": "KT does not answer now. This is sent by itself as soon as it does.",
   "chat.unsent": "not sent",
   "chat.unsentHint": "This message has not reached the creature. Send it, or take it back.",
   "chat.unsentSend": "Send this message",

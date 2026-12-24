@@ -7,16 +7,31 @@
  * page is visible and something is watched. It carries no content.
  */
 
+import { watch } from "vue"
+
 import { watchRuntimeScope } from "@/platform/scope/runtimeScope"
 import { SERVER_BACK } from "@/platform/pageVersion/pageVersion"
-import { doubtServer, lookAgain, trustServer } from "@/platform/ws/serverSilent"
+import {
+  checkLinks,
+  doubtServer,
+  heardServer,
+  linkChecks,
+  lookAgain,
+  restServer,
+  trustServer,
+} from "@/platform/ws/serverSilent"
 import { openSocket } from "@/platform/ws/wsUrl"
 
 const PATH = "/ws/changes"
 const RETRY_MIN_MS = 1000
 const RETRY_MAX_MS = 30000
-/** The server speaks at least every 20 s; longer silence means a dead link. */
-export const SILENCE_MS = 50000
+/** The server speaks at least every 20 s; after longer silence it is asked. */
+const QUIET_MS = 25000
+const ANSWER_MS = 5000
+/** A socket silent for this long is dead. */
+export const SILENCE_MS = QUIET_MS + ANSWER_MS
+// One that spoke just now needs no question.
+const FRESH_MS = 3000
 
 /** @type {Map<string, Set<{watching: () => void, changed: () => void, down: () => void}>>} */
 const subscribers = new Map()
@@ -27,8 +42,9 @@ let lost = false
 let retryMs = RETRY_MIN_MS
 let retryTimer = null
 let silenceTimer = null
+let heardAt = 0
 let sendQueued = false
-let stopScopeWatch = null
+let stopWatches = null
 
 const visible = () => document.visibilityState === "visible"
 
@@ -39,12 +55,34 @@ function tell(kinds, event) {
 
 function armSilenceTimer(current) {
   clearTimeout(silenceTimer)
-  silenceTimer = setTimeout(() => current.close(), SILENCE_MS)
+  heardAt = Date.now()
+  silenceTimer = setTimeout(() => ask(current), QUIET_MS)
+}
+
+/** Name the watched kinds again: a socket that works answers. */
+function ask(current) {
+  clearTimeout(silenceTimer)
+  sendWatched()
+  silenceTimer = setTimeout(() => lose(current), ANSWER_MS)
+}
+
+/** A dead socket tells of its end late or never, so it counts as closed now. */
+function lose(current) {
+  if (current !== socket) return
+  drop(current)
+  current.close()
+  doubtServer()
+  scheduleRetry()
+}
+
+function onLinkCheck() {
+  if (open && Date.now() - heardAt > FRESH_MS) ask(socket)
 }
 
 function onMessage(current, raw) {
   if (current !== socket) return
   armSilenceTimer(current)
+  heardServer()
   let message
   try {
     message = JSON.parse(raw)
@@ -95,12 +133,7 @@ function connect() {
     sendWatched()
   }
   current.onmessage = (event) => onMessage(current, event.data)
-  current.onclose = () => {
-    if (current !== socket) return
-    drop(current)
-    doubtServer()
-    scheduleRetry()
-  }
+  current.onclose = () => lose(current)
 }
 
 function scheduleRetry() {
@@ -113,7 +146,7 @@ function disconnect() {
   clearTimeout(retryTimer)
   retryTimer = null
   retryMs = RETRY_MIN_MS
-  trustServer()
+  restServer()
   const current = socket
   if (!current) return
   drop(current)
@@ -141,15 +174,17 @@ function queueWatched() {
 }
 
 function onVisibility() {
-  if (visible()) connect()
-  else disconnect()
+  if (!visible()) return disconnect()
+  connect()
+  checkLinks()
 }
 
 // A socket that lost its network may stay open and silent.
 function onNetwork() {
   if (!visible()) return
-  if (navigator.onLine) lookAgain()
-  else doubtServer()
+  if (!navigator.onLine) return doubtServer()
+  lookAgain()
+  checkLinks()
 }
 
 function onScope() {
@@ -163,7 +198,11 @@ export function watchKind(kind, subscriber) {
     document.addEventListener("visibilitychange", onVisibility)
     window.addEventListener("offline", onNetwork)
     window.addEventListener("online", onNetwork)
-    stopScopeWatch = watchRuntimeScope(onScope, { flush: "sync" })
+    const stops = [
+      watchRuntimeScope(onScope, { flush: "sync" }),
+      watch(linkChecks, onLinkCheck, { flush: "sync" }),
+    ]
+    stopWatches = () => stops.forEach((stop) => stop())
   }
   const known = subscribers.get(kind)
   if (known) known.add(subscriber)
@@ -179,8 +218,8 @@ export function watchKind(kind, subscriber) {
       document.removeEventListener("visibilitychange", onVisibility)
       window.removeEventListener("offline", onNetwork)
       window.removeEventListener("online", onNetwork)
-      stopScopeWatch?.()
-      stopScopeWatch = null
+      stopWatches?.()
+      stopWatches = null
     }
     queueWatched()
   }

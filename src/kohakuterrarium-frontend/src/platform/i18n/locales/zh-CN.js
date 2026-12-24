@@ -610,6 +610,8 @@ export default {
   "app.cancel": "取消",
   "chat.processingWaitingBg": "KohakUwUing...（等待 {n} 个后台任务）",
   "chat.row.serverRestarted": "服务器重启了，生物会接着做下去。",
+  "chat.awaitsLink": "连上后送出",
+  "chat.awaitsLinkHint": "KT 现在没有回应。它一有回应，这里就会自动送出。",
   "chat.unsent": "未发送",
   "chat.unsentHint": "这条消息还没有送到生物那里。请发送它，或收回它。",
   "chat.unsentSend": "发送这条消息",

@@ -95,9 +95,15 @@ it("holds what is said before the first connection and sends it once, in order",
   await chat.send("three", { tab: "alice" })
   open()
   await vi.waitFor(() => expect(carried(last())).toEqual(["one", "two", "three"]))
-  // From here on a lost connection is told.
+  // Also after a connection that worked; until the next one it can be taken back.
   lose()
-  await expect(chat.send("four", { tab: "alice" })).rejects.toThrow("not connected")
+  await chat.send("four", { tab: "alice" })
+  await chat.send("five", { tab: "alice" })
+  const waiting = queue().slice(-2)
+  expect(waiting).toMatchObject([{ content: "four", awaitsLink: true }, { content: "five" }])
+  expect(await chat.cancelQueuedMessage("alice", waiting[1].eventId)).toBe(true)
+  open()
+  await vi.waitFor(() => expect(carried(last()).at(-1)).toBe("four"))
 })
 
 describe("a message whose connection ends before the server answers it", () => {
@@ -299,5 +305,40 @@ describe("a change of a queued message whose connection is gone", () => {
     back()
     expect(asked(type)).toEqual([])
     expect(await outcome()).toBe(false)
+  })
+})
+
+describe("an answer given without a connection", () => {
+  const question = () => ({
+    id: "w1",
+    role: "ui_event",
+    eventId: "ev_1",
+    interactive: true,
+    payload: { prompt: "Which colour?" },
+  })
+  const answers = (socket) =>
+    socket.send.mock.calls
+      .map(([frame]) => JSON.parse(frame))
+      .filter((frame) => frame.type === "ui_reply")
+  const answerWithoutConnection = () => {
+    chat.messagesByTab.alice = [question()]
+    last().readyState = 3
+    last().onclose({ code: 1006, reason: "" })
+    expect(chat.submitUIReply("alice", "ev_1", "submit", { text: "Green" })).toBe(true)
+    expect(chat.answersOut).toEqual({ ev_1: "alice" })
+  }
+
+  it.each([
+    ["is sent once over the next one", {}, 1],
+    ["is not sent when the question was answered elsewhere", { replied: true }, 0],
+    ["is not sent when the question is withdrawn", { superseded: true }, 0],
+  ])("%s", (_, meanwhile, times) => {
+    answerWithoutConnection()
+    vi.advanceTimersByTime(10_000)
+    // The history of the new connection takes the place of what this page showed.
+    chat.messagesByTab.alice = [{ ...question(), ...meanwhile }]
+    open()
+    expect(answers(last())).toHaveLength(times)
+    expect(chat.answersOut).toEqual({})
   })
 })

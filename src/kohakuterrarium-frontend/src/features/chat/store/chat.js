@@ -1,5 +1,5 @@
 import { ElMessage } from "element-plus"
-import { effectScope, getCurrentInstance, markRaw, shallowReactive, toRaw, watch } from "vue"
+import { getCurrentInstance, markRaw, shallowReactive, toRaw, watch } from "vue"
 import { snapshotContent } from "@/features/chat/message/contentSnapshot"
 import { extractReasoning, mergeReasoningSegments } from "@/features/chat/message/chatReasoning"
 import { readSummary, rowFor, runningRow, writerOf } from "@/features/chat/message/compaction"
@@ -13,6 +13,7 @@ import { guestWordsActions } from "./guestWords"
 import { queueChangeActions } from "./queueChanges"
 import { secondTabActions } from "./secondTab"
 import { shownTabActions } from "./shownTabs"
+import { answerActions } from "./answers"
 import { unansweredActions } from "./unanswered"
 import { ackLiveWidget, closeAllLiveWidgets, closeLiveWidget, openLiveWidget } from "./liveWidgets"
 
@@ -97,7 +98,8 @@ import { readLocalJsonPref, writeLocalJsonPref } from "@/platform/prefs/uiPrefs"
 import { asShown, isRestartNote, RESTARTED } from "@/features/chat/store/inbound/inboundMessage"
 import { syncQueuedMessages } from "@/features/chat/store/inbound/waitingEvents"
 import { nextToolDraft } from "@/features/chat/tools/toolDraft"
-import { serverSilent } from "@/platform/ws/serverSilent"
+import { doubtServer, linkChecks, serverSilent } from "@/platform/ws/serverSilent"
+import { watchSocket } from "@/platform/ws/socketWatch"
 import { openSocket } from "@/platform/ws/wsUrl"
 
 const BRANCH_RESYNC_DELAY_MS = 350
@@ -2635,6 +2637,10 @@ const _chatStoreOptions = {
     _machineWatchStop: null,
     /** @type {boolean} No connection was open yet since the session was opened here. */
     awaitsFirstConnection: false,
+    /** @type {ReturnType<typeof watchSocket> | null} Finds out that the connection is dead. */
+    _socketWatch: null,
+    /** @type {(() => void) | null} */
+    _silenceWatchStop: null,
     /** Whether the creature's machine spoke over the present connection. */
     _chatHeard: false,
     /** @type {number | null} Timer that asks again for the messages that wait. */
@@ -2658,6 +2664,8 @@ const _chatStoreOptions = {
     queuedMessagesByTab: {},
     // Open questions of turns that are not loaded, as messages.
     questionsBesideByTab: {},
+    /** @type {Object<string, string>} Answers that wait for a connection: question → tab. */
+    answersOut: {},
     // Events the backend holds for the next round of a tab's creature; see
     // ``features/chat/store/inbound/waitingEvents.js``. Never part of the transcript.
     waitingByTab: {},
@@ -2918,6 +2926,7 @@ const _chatStoreOptions = {
     ...guestWordsActions,
     ...awayActions,
     ...unansweredActions,
+    ...answerActions,
     isWorkspaceMovePending(runtimeId) {
       return useConversationsStore().isPwdChangePending(
         runtimeId,
@@ -3316,12 +3325,14 @@ const _chatStoreOptions = {
       }
       const connected = this._ws?.readyState === WebSocket.OPEN
       const away = !!this.awayByTab[tab] || this._isOffSocket(tab)
-      const held = !connected && !away && !this.machineMissing && this.awaitsFirstConnection
-      if (!tab.startsWith("ch:") && !connected && !held && !away && !this.machineMissing) {
+      const linked = connected && !serverSilent.value
+      const waits = !linked && !this.awaitsFirstConnection && this.keepsTrying()
+      const held = !linked && !away && !this.machineMissing && (waits || this.awaitsFirstConnection)
+      if (!tab.startsWith("ch:") && !linked && !held && !away && !this.machineMissing) {
         throw Error("Chat is not connected")
       }
 
-      if (connected && !away && !slashCommand && this._answerByTyping(tab, text))
+      if ((linked || held) && !away && !slashCommand && this._answerByTyping(tab, text))
         return { handled: "answer" }
 
       const now = Date.now()
@@ -3364,14 +3375,15 @@ const _chatStoreOptions = {
       payload.by = useShellKind().byFinger.value ? "phone" : "page"
       // The server answers a command that has no route of its own from here.
       if (slashCommand) payload.language = useLocaleStore().locale
-      if ((!connected && !held) || away) {
+      if ((!linked && !held) || away) {
         const post = () => this._sendWithoutChat(tab, msg, payload)
         return sendUnder(eventId, place, contentParts, post)
       }
       // From here on `_unanswered` sends it again.
       forgetUnsure(place)
 
-      if (this.processingByTab[tab]) {
+      if (waits || this.processingByTab[tab]) {
+        if (waits) msg.awaitsLink = true
         // Don't put in main chat — hold in this tab's queue, shown
         // above the input box. The queue is per-tab so a busy stream
         // on tab A never surfaces a "queued" banner on tab B (Bug 3).
@@ -3386,6 +3398,7 @@ const _chatStoreOptions = {
       this._sendInput(tab, payload)
       _rememberSentInput(this, eventId)
       this._capturePendingBranchPath(target, payload.branch_view)
+      if (waits) return
       // Flip processing optimistically — the backend's
       // processing_start event will confirm it; this ensures the
       // indicator and interrupt button appear immediately on the
@@ -3579,6 +3592,8 @@ const _chatStoreOptions = {
           console.warn("Failed to parse WS message:", err)
           return
         }
+        watching.heard()
+        if (data.type === "pong") return
         this._noteAnswer(data)
         if (data.type !== "error") {
           this._reconnectDelay = RECONNECT_MS
@@ -3591,10 +3606,23 @@ const _chatStoreOptions = {
         if (waiting) waiting.push(data)
         else this._onMessage(data)
       }
-      const silence = markRaw(effectScope(true))
+      const watching = markRaw(
+        watchSocket(ws, {
+          busy: () => Object.values(this.processingByTab).some(Boolean),
+          lost: (doubted) => {
+            if (!autoReconnect || ws !== this._ws) return
+            if (doubted) doubtServer({ now: true })
+            ws.onclose()
+          },
+        }),
+      )
+      this._socketWatch = watching
+      this._silenceWatchStop ??= markRaw(
+        watch(serverSilent, (silent) => silent && this._holdUnanswered()),
+      )
       let lost = false
       ws.onclose = (event) => {
-        silence.stop()
+        watching.stop()
         if (lost || generation !== this._instanceGeneration || ws !== this._ws) return
         lost = true
         this.wsStatus = "reconnecting"
@@ -3607,6 +3635,7 @@ const _chatStoreOptions = {
         this.toolArgsProgressByTab = {}
         this.toolDraftByTab = {}
         this._releaseBranchOperations()
+        this._keepAnswers()
         if (event?.reason === "node lost") this._notifyWorkerDisconnect()
         if (!autoReconnect) {
           this.wsStatus = "closed"
@@ -3630,7 +3659,8 @@ const _chatStoreOptions = {
         }
         this._reconnectTimer = setTimeout(again, delay)
         if (this.awayMachine) this._restWhileAway()
-        this._machineWatchStop = markRaw(
+        const stopChecks = watch(linkChecks, again)
+        const stopMachine = markRaw(
           watch(
             () => [this.machineMissing, this.awayMachine, this.ownNodeReady, useAuthStore().gate],
             ([missing, away, ready, gate]) => {
@@ -3640,13 +3670,11 @@ const _chatStoreOptions = {
             },
           ),
         )
+        this._machineWatchStop = markRaw(() => {
+          stopChecks()
+          stopMachine()
+        })
       }
-      // A socket that outlived a silence of the server may be dead without telling.
-      silence.run(() =>
-        watch(serverSilent, (silent) => {
-          if (!silent && autoReconnect && ws === this._ws) ws.onclose()
-        }),
-      )
       ws.onerror = () => {
         if (generation !== this._instanceGeneration || ws !== this._ws) return
         // onclose fires after this; reconnect is scheduled there.
@@ -3697,6 +3725,8 @@ const _chatStoreOptions = {
         this._wsBuffer = []
       }
       this._askQueueAgain()
+      // A message that comes before the answer would leave what was asked to the background.
+      this._sendAnswersAgain()
       this._sendUnanswered()
       void this._reviewWaiting()
     },
@@ -4214,6 +4244,7 @@ const _chatStoreOptions = {
       const tab = source || ""
       const list = this.messagesByTab[tab] || []
       const target = list.find((m) => m.role === "ui_event" && m.eventId === data.event_id)
+      this._settleAnswer(data.event_id)
       if (target) _answerAcked(target, data.event_id, data.status)
     },
 
@@ -4316,6 +4347,7 @@ const _chatStoreOptions = {
       const target = this._findWidgetMessage(source || "", data.event_id)
       if (!target) return
       const kind = data.kind || "message"
+      if (kind === "message") this._settleAnswer(data.event_id)
       if (target.role === "widget") {
         target.lastAck = { kind, status: data.status || "" }
         if (kind === "state") this._forgetOwnWidgetState(source || "", data.event_id)
@@ -4370,51 +4402,6 @@ const _chatStoreOptions = {
         protocol: 1,
         renderers: helloRenderers(),
       })
-    },
-
-    /**
-     * Phase B: send a UIReply over the chat WS.
-     *
-     * Optimistically marks the message replied so the UI clears
-     * immediately. The ``ui_reply_ack`` from the server confirms
-     * (status: accepted / superseded / unknown).
-     */
-    submitUIReply(tab, eventId, actionId, values) {
-      if (!this._ws || this._ws.readyState !== WebSocket.OPEN) return false
-      if (this.machineAwayAt(tab)) return false
-      const target = this._findWidgetMessage(tab, eventId)
-      if (target?.viaWidget) {
-        if (!this.submitWidgetMessage(tab, eventId, actionId, values || {})) return false
-        target.replied = true
-        target.repliedActionId = actionId
-        target.repliedValues = values || null
-        return true
-      }
-      try {
-        this._ws.send(
-          JSON.stringify({
-            type: "ui_reply",
-            // Route to the creature that raised the prompt — a sibling
-            // that isn't the WS-bound creature would otherwise hang its
-            // tool forever waiting on a reply delivered to the wrong
-            // router (UXI-09). Mirrors the input frame's ``target``.
-            target: tab,
-            event_id: eventId,
-            action_id: actionId,
-            values: values || {},
-            ts: Date.now() / 1000,
-          }),
-        )
-      } catch (err) {
-        console.error("submitUIReply failed:", err)
-        return false
-      }
-      if (target) {
-        target.replied = true
-        target.repliedActionId = actionId
-        target.repliedValues = values || null
-      }
-      return true
     },
 
     /** Take over the backend's list of events that wait for ``source``. */
@@ -6809,9 +6796,11 @@ const _chatStoreOptions = {
       const queue = this.queuedMessagesByTab[source] || []
       const queuedIndex = this._inputEchoMatch(queue, data, true)
       const row = queue[queuedIndex]
-      if (row && (!(row.waitsFor || row.unsent) || this.processingByTab[source])) {
+      const waited = row?.waitsFor || row?.unsent || row?.awaitsLink
+      if (row && (!waited || this.processingByTab[source])) {
         Object.assign(row, normalized, { _inputEchoConfirmed: true })
         delete row.waitsFor
+        delete row.awaitsLink
         delete row.unsent
         return
       }
@@ -7407,6 +7396,10 @@ const _chatStoreOptions = {
       this._machineLeftTold = false
       this._helloWatchStop?.()
       this._helloWatchStop = null
+      this._silenceWatchStop?.()
+      this._silenceWatchStop = null
+      this._socketWatch?.stop()
+      this._socketWatch = null
       closeAllLiveWidgets(this)
       this._clearOwnWidgetStates()
       this._clearInlineUiTimers()
