@@ -9,7 +9,7 @@ import httpx
 import pytest
 
 from kohakuterrarium.testing import mcp_http
-from kohakuterrarium.testing.mcp_http import bearer_mcp_server, closed_loopback_port
+from kohakuterrarium.testing.mcp_http import bearer_mcp_server, refused_loopback_port
 
 _INIT = {
     "jsonrpc": "2.0",
@@ -102,7 +102,7 @@ def test_stalled_shutdown_raises_a_clear_error(monkeypatch):
         release.set()
 
 
-def test_closed_loopback_port_refuses_connections():
-    port = closed_loopback_port()
-    with pytest.raises((httpx.ConnectError, httpx.ConnectTimeout)):
-        httpx.get(f"http://127.0.0.1:{port}/", timeout=5)
+def test_refused_loopback_port_refuses_connections():
+    with refused_loopback_port() as port:
+        with pytest.raises((httpx.ConnectError, httpx.ConnectTimeout)):
+            httpx.get(f"http://127.0.0.1:{port}/", timeout=5)
