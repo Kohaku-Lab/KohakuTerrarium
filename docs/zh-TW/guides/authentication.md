@@ -371,6 +371,11 @@ kt serve start --host 0.0.0.0
 把連結 ``<KT 的位址>/#invite=<權杖>`` 傳給每位家庭成員，打開後就能取名字、設密碼。
 在管理頁面建立的邀請會直接顯示成這條連結。
 
+坐在伺服器那台電腦前的人，或持有主機權杖或管理員權杖的人，可以在網頁上建立第一個管理員。
+如果你自己的代理沒有表明自己是代理（沒有 `X-Forwarded-For` 之類的標頭），每個訪客看起來都像坐在
+那台電腦前：請在把代理開放給別人之前先建立第一個管理員，或設定主機權杖並加上
+`loopback_bypass = false`。
+
 ## 把現有單一使用者主機遷移到多使用者
 
 要求帳號時，第一個管理員擁有原本就在的東西：工作階段、Gems、Symbiont 與機器。檔案留在原處；再把帳號關掉時，所有人又都能使用它們。
@@ -381,6 +386,9 @@ kt serve start --host 0.0.0.0
 kt admin migrate --from-shared-state --to-user NAME --dry-run   # 只說會搬什麼
 kt admin migrate --from-shared-state --to-user NAME
 ```
+
+請先停止 KT：開著的工作階段不會被搬走，指令會說是哪些。原本在執行的工作階段、Gems 與 Symbiont，
+會在 KT 再次啟動時於新位置恢復。
 
 ## 加密原語
 

@@ -291,12 +291,11 @@ kt admin migrate --from-shared-state --to-user operator --dry-run
 # (shows what would move; safe, no changes)
 
 kt admin migrate --from-shared-state --to-user operator
-# moves <config_dir>/ui_prefs.json + <config_dir>/sessions/*.kohakutr
+# moves the preferences of the page, the projects and the sessions
 # into users/<operator-id>/
 ```
 
-Run this once before any other user starts using the host so their
-empty namespace isn't accidentally seeded with your data.
+Stop the server first: a session that is open is not moved.
 
 ---
 

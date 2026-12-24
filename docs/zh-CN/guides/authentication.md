@@ -370,6 +370,11 @@ kt serve start --host 0.0.0.0
 把链接 ``<KT 的地址>/#invite=<令牌>`` 发给每位家庭成员，打开后就能取名字、设密码。
 在管理页面创建的邀请会直接显示成这条链接。
 
+坐在服务器那台电脑前的人，或持有主机令牌或管理员令牌的人，可以在网页上创建第一个管理员。
+如果你自己的代理没有表明自己是代理（没有 `X-Forwarded-For` 之类的头），每个访客看起来都像坐在
+那台电脑前：请在把代理开放给别人之前先创建第一个管理员，或设置主机令牌并加上
+`loopback_bypass = false`。
+
 ## 把现有单用户主机迁移到多用户
 
 要求账号时，第一个管理员拥有原本就在的东西：会话、Gems、Symbiont 与机器。文件留在原处；再把账号关掉时，所有人又都能使用它们。
@@ -380,6 +385,9 @@ kt serve start --host 0.0.0.0
 kt admin migrate --from-shared-state --to-user NAME --dry-run   # 只说会搬什么
 kt admin migrate --from-shared-state --to-user NAME
 ```
+
+请先停止 KT：开着的会话不会被搬走，命令会说是哪些。原本在运行的会话、Gems 与 Symbiont，
+会在 KT 再次启动时于新位置恢复。
 
 ## 加密原语
 
