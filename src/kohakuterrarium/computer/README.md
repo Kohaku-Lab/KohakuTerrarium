@@ -54,6 +54,10 @@ run with an empty environment, because the one WSL gives names the user's own
 desktop, where a program would then open its window. WSL is no wall against a
 program that attacks the Linux kernel.
 
+A desk in Docker or WSL has a sound output that nobody hears (PulseAudio with a null
+sink, `/run/kt/sound`): without one, programs such as MuseScore do not play. A recording
+of the source `default` has what is played.
+
 `linux.docker` makes new desks of the image of this version, or else of the newest one
 there is; a desk keeps its image. `system/reader.sh` is the last stage of the image and
 the last step in WSL, so the desktop is there when only the reader of words cannot be
@@ -178,7 +182,8 @@ picture is put together from the windows of the desk alone.
 - **Without an effect.** `shared/effect.py` compares the window before and after `type`
   and `key`, here and on a Linux desktop; when nothing changed the creature gets a
   sentence, and the list goes on. On Linux `linux/hand/method.py` switches fcitx or ibus
-  to plain letters while keys are pressed.
+  to plain letters while keys are pressed. A phone is asked before `type` whether a text
+  field listens; one that was just tapped gets 0.6 seconds for it.
 - **Words** are read from the picture of the desk by `shared/reader.py`, in the hand.
   Setting up fetches onnxruntime (MIT) for this Python and the two PP-OCRv6 networks
   (Apache 2.0) with fixed checksums; numpy comes with KohakuTerrarium. When they cannot
