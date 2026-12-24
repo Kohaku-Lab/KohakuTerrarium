@@ -69,15 +69,6 @@ def market(monkeypatch, origin):
     return listed
 
 
-def _folder(parent, name):
-    """A package that is no repository, with work of its user in it."""
-    folder = parent / name
-    folder.mkdir(parents=True)
-    (folder / "kohaku.yaml").write_text(f"name: {name}\nversion: 1.0\n")
-    (folder / "work.py").write_text("my work")
-    return folder
-
-
 def _leftovers(packages):
     return [
         p.name for p in packages.iterdir() if ".tmp-" in p.name or ".bak-" in p.name
@@ -194,37 +185,41 @@ def test_a_failed_replacement_leaves_the_working_install(
     assert not _leftovers(packages)
 
 
+def _package_at(folder, name):
+    folder.mkdir(parents=True)
+    (folder / "kohaku.yaml").write_text(f"name: {name}\nversion: '1.0'\n")
+    (folder / "work.py").write_text("my work")
+    return folder
+
+
 def test_a_failed_clone_leaves_the_linked_package(packages, tmp_path):
-    source = _folder(tmp_path, "walker")
+    source = _package_at(tmp_path / "walker", "walker")
     install_package(str(source), editable=True)
-    with pytest.raises(RuntimeError):
-        install_package((tmp_path / "absent" / "walker.git").as_posix())
+    with pytest.raises(Exception, match="(?i)clone|repository"):
+        install_package((tmp_path / "gone" / "walker.git").as_uri())
     assert locations.get_package_root("walker") == source.resolve()
 
 
 @pytest.mark.parametrize("editable", [True, False])
-def test_a_package_made_in_the_packages_folder_is_kept(packages, editable):
-    made = _folder(packages, "mine")
-    assert install_package(str(made), editable=editable) == "mine"
-    assert (made / "work.py").read_text() == "my work"
-    assert locations.get_package_root("mine") == made.resolve()
-
-    inner = _folder(packages / "outer", "inner")
-    install_package(str(inner), editable=editable, name_override="outer")
-    kept = locations.get_package_root("outer") / "work.py"
-    assert kept.read_text() == "my work"
+@pytest.mark.parametrize("part", ["", "inner"])
+def test_a_package_made_in_the_packages_folder_is_kept(packages, editable, part):
+    source = _package_at(packages / "mine" / part, part or "mine")
+    install_package(str(source), editable=editable, name_override="mine")
+    assert (locations.get_package_root("mine") / "work.py").read_text() == "my work"
 
 
 @pytest.mark.parametrize("named", [".", "..", "./mine", "absolute", ""])
 def test_only_what_lies_in_the_packages_folder_is_uninstalled(
     packages, tmp_path, monkeypatch, named
 ):
-    installed, mine = _folder(packages, "walker"), _folder(tmp_path, "mine")
+    installed = _package_at(packages / "walker", "walker")
+    mine = _package_at(tmp_path / "mine", "mine")
     monkeypatch.chdir(tmp_path)
-    try:
+    if named:
         assert not uninstall_package(str(mine) if named == "absolute" else named)
-    except PackageError:
-        assert named == "", "the local project"
+    else:
+        with pytest.raises(PackageError, match="local project"):
+            uninstall_package(named)
     assert (mine / "work.py").is_file() and (installed / "work.py").is_file()
 
 

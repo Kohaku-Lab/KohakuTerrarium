@@ -1,4 +1,4 @@
-"""Unit tests for ``llm/profiles/backend_registry.py`` — package-declared backend types."""
+"""Model providers that a package brings: their entry, their class, their creature."""
 
 import pytest
 
@@ -18,7 +18,6 @@ from kohakuterrarium.llm.profiles.backend_registry import (
     package_backends,
 )
 from kohakuterrarium.llm.profiles.types import LLMBackend
-
 from tests.unit._fakes.package_backend import (
     HARNESS_SOURCE,
     echo_backend,
@@ -27,327 +26,181 @@ from tests.unit._fakes.package_backend import (
     kt_home,  # noqa: F401
 )
 
+PLAIN = {"name": "e", "module": "m", "class": "C"}
 
-class TestDescriptorFromManifest:
-    def test_valid_entry_keeps_every_field(self):
-        d = PackageBackendDescriptor.from_manifest(
-            "pkg",
+
+def _read(entry):
+    return PackageBackendDescriptor.from_manifest("bad-pkg", entry)
+
+
+@pytest.mark.parametrize(
+    "entry, read",
+    [
+        (
+            PLAIN,
             {
-                "name": "echo",
-                "module": "m",
-                "class": "C",
-                "display_name": "Echo",
-                "description": "d",
-                "credentials": "external",
-                "provider_native_tools": ["img"],
+                "class_name": "C",
+                "credentials": "api_key",
+                "manages_own_credentials": False,
+                "by_subscription": False,
+                "is_bound": False,
+                "exclusive_to": None,
             },
-        )
-        assert (d.name, d.module, d.class_name, d.package) == ("echo", "m", "C", "pkg")
-        assert d.display_name == "Echo" and d.credentials == "external"
-        assert d.provider_native_tools == ("img",)
-        assert d.manages_own_credentials is True
-
-    def test_class_name_alias_and_default_credentials(self):
-        d = PackageBackendDescriptor.from_manifest(
-            "pkg", {"name": "echo", "module": "m", "class_name": "C"}
-        )
-        assert d.class_name == "C"
-        assert d.credentials == "api_key"
-        assert d.manages_own_credentials is False
-
-    @pytest.mark.parametrize(
-        "entry, needle",
-        [
-            ({"module": "m", "class": "C"}, "'name'"),
-            ({"name": "e", "class": "C"}, "'module'"),
-            ({"name": "e", "module": "m"}, "'class'"),
-            ({"name": "e", "module": "m", "class": "C", "credentials": "x"}, "x"),
-            (
-                {"name": "e", "module": "m", "class": "C", "subscription": "yes"},
-                "subscription",
-            ),
-            (
-                {
-                    "name": "e",
-                    "module": "m",
-                    "class": "C",
-                    "provider_native_tools": "t",
-                },
-                "provider_native_tools",
-            ),
-        ],
+        ),
+        ({"name": "e", "module": "m", "class_name": "C"}, {"class_name": "C"}),
+        (
+            {**PLAIN, "credentials": "external", "provider_native_tools": ["img"]},
+            {
+                "manages_own_credentials": True,
+                "by_subscription": True,
+                "provider_native_tools": ("img",),
+            },
+        ),
+        (
+            {**PLAIN, "credentials": "external", "subscription": False},
+            {"by_subscription": False},
+        ),
+        ({**PLAIN, "subscription": True}, {"by_subscription": True}),
+        ({**PLAIN, "creature_class": "H"}, {"creature_class": "m:H", "is_bound": True}),
+        (
+            {"name": "h", "creature_class": "other.mod:H"},
+            {"creature_class": "other.mod:H", "module": "", "class_name": ""},
+        ),
+        (
+            {**PLAIN, "exclusive_models": False, "locked_creature": False},
+            {"is_bound": False, "exclusive_to": None},
+        ),
+        (
+            {"name": "h", "creature_class": "m:H", "exclusive_models": True},
+            {"exclusive_to": "m:H", "locked_creature": False},
+        ),
+    ],
+)
+def test_an_entry_of_a_manifest(entry, read):
+    found = _read(entry)
+    assert {name: getattr(found, name) for name in read} == read
+    assert found.to_backend() == LLMBackend(
+        name=entry["name"],
+        backend_type=entry["name"],
+        provider_name=entry["name"],
+        provider_native_tools=entry.get("provider_native_tools", []),
     )
-    def test_bad_entry_raises_config_error_naming_package(self, entry, needle):
-        with pytest.raises(ConfigError) as exc:
-            PackageBackendDescriptor.from_manifest("bad-pkg", entry)
-        assert "bad-pkg" in str(exc.value) and needle in str(exc.value)
 
-    @pytest.mark.parametrize(
-        ("said", "covered"),
-        [
-            ({}, False),
-            ({"credentials": "external"}, True),
-            ({"credentials": "external", "subscription": False}, False),
-            ({"subscription": True}, True),
-        ],
-    )
-    def test_a_login_of_its_own_is_a_subscription_unless_it_says_so(
-        self, said, covered
+
+@pytest.mark.parametrize(
+    "entry, words",
+    [
+        ({"module": "m", "class": "C"}, "'name'"),
+        ({"name": "e", "class": "C"}, "'module'"),
+        ({"name": "e", "module": "m"}, "'class'"),
+        ({**PLAIN, "credentials": "odd"}, "odd"),
+        ({**PLAIN, "subscription": "yes"}, "subscription"),
+        ({**PLAIN, "provider_native_tools": "t"}, "provider_native_tools"),
+        ({"name": "h", "creature_class": "H"}, "creature_class"),
+        ({"name": "h", "creature_class": "a:b:c"}, "creature_class"),
+        ({"name": "h", "creature_class": "m:H", "class": "C"}, "'module'"),
+        (
+            {"name": "h", "creature_class": "m:H", "model_discovery": True},
+            "model_discovery",
+        ),
+        ({**PLAIN, "exclusive_models": True}, "exclusive_models.*creature_class"),
+        ({**PLAIN, "locked_creature": True}, "locked_creature.*creature_class"),
+        (
+            {"name": "h", "creature_class": "m:H", "locked_creature": "yes"},
+            "locked_creature must be true or false",
+        ),
+    ],
+)
+def test_a_bad_entry_names_its_package(entry, words):
+    with pytest.raises(ConfigError, match=words) as refused:
+        _read(entry)
+    assert "bad-pkg" in str(refused.value)
+
+
+def test_bad_entries_and_shared_names_cost_only_themselves(kt_home):  # noqa: F811
+    assert package_backends() == {} and package_backend("echo") is None
+    broken = {"name": "broken", "module": "m"}
+    own = [echo_backend("openai"), broken, echo_backend()]
+    install_backend_package(kt_home, "a", own)
+    assert set(package_backends()) == {"echo"}, "no package replaces a type of KT"
+    install_backend_package(kt_home, "b", [echo_backend(), echo_backend("other")])
+    assert set(package_backends()) == {"other"}
+    with pytest.raises(ConfigError, match="'a'.*'b'|a.*b"):
+        package_backend("echo")
+
+
+def test_the_code_of_a_package_runs_when_its_class_is_needed(kt_home):  # noqa: F811
+    broken = "raise RuntimeError('imported')\n"
+    install_backend_package(kt_home, "boom", [echo_backend()], source=broken)
+    assert package_backend("echo").package == "boom"
+    with pytest.raises(PackageBackendError, match="boom.*imported"):
+        load_backend_class("echo")
+
+
+DOCTORS = """
+class Plain:
+    @classmethod
+    def from_profile(cls, profile): return cls()
+
+class Bad(Plain):
+    @classmethod
+    def doctor(cls): raise RuntimeError("not logged in")
+
+class NoFactory: pass
+"""
+
+
+def test_the_class_of_a_provider_and_its_own_check(kt_home):  # noqa: F811
+    install_backend_package(kt_home, "p", [echo_backend()])
+    names = ("Plain", "Bad", "NoFactory", "Nope")
+    entries = [{"name": n, "module": "{module}", "class": n} for n in names]
+    install_backend_package(kt_home, "q", entries, source=DOCTORS)
+    assert load_backend_class("echo").__name__ == "EchoProvider"
+    assert backend_doctor("echo") == "echo ready"
+    assert backend_doctor("Plain") is None
+    with pytest.raises(RuntimeError, match="not logged in"):
+        backend_doctor("Bad")
+    for name, words in (
+        ("ghost", "No installed package"),
+        ("Nope", "Class not found"),
+        ("NoFactory", "from_profile"),
     ):
-        entry = {"name": "e", "module": "m", "class": "C", **said}
-        descriptor = PackageBackendDescriptor.from_manifest("pkg", entry)
-        assert descriptor.by_subscription is covered
-
-    def test_to_backend_is_a_self_named_provider_record(self):
-        d = PackageBackendDescriptor.from_manifest(
-            "pkg",
-            {
-                "name": "echo",
-                "module": "m",
-                "class": "C",
-                "provider_native_tools": ["t"],
-            },
-        )
-        assert d.to_backend() == LLMBackend(
-            name="echo",
-            backend_type="echo",
-            provider_name="echo",
-            provider_native_tools=["t"],
-        )
+        with pytest.raises(PackageBackendError, match=words):
+            load_backend_class(name)
 
 
-class TestPackageBackends:
-    def test_no_packages_means_no_backends(self, kt_home):
-        assert package_backends() == {}
-        assert package_backend("echo") is None
-
-    def test_scan_does_not_import_the_module(self, kt_home):
-        install_backend_package(
-            kt_home, "boom", [echo_backend()], source="raise RuntimeError('imported')\n"
-        )
-        assert package_backend("echo").package == "boom"
-        with pytest.raises(PackageBackendError) as exc:
-            load_backend_class("echo")
-        assert "boom" in str(exc.value) and "imported" in str(exc.value)
-
-    def test_builtin_type_name_is_skipped(self, kt_home):
-        install_backend_package(kt_home, "p", [echo_backend("openai"), echo_backend()])
-        assert set(package_backends()) == {"echo"}
-        assert package_backend("openai") is None
-
-    def test_malformed_entry_skipped_others_kept(self, kt_home):
-        install_backend_package(
-            kt_home, "p", [{"name": "broken", "module": "m"}, echo_backend()]
-        )
-        assert set(package_backends()) == {"echo"}
-
-    def test_collision_blocks_only_the_clashing_name(self, kt_home):
-        install_backend_package(kt_home, "a", [echo_backend()])
-        install_backend_package(kt_home, "b", [echo_backend(), echo_backend("other")])
-        assert set(package_backends()) == {"other"}
-        assert package_backend("other").package == "b"
-        with pytest.raises(ConfigError) as exc:
-            package_backend("echo")
-        assert "a" in str(exc.value) and "b" in str(exc.value)
+def test_a_provider_bound_to_a_creature_class(kt_home):  # noqa: F811
+    install_backend_package(kt_home, "p", [echo_backend()])
+    assert not any_bound_backend()
+    ensure_unbound("echo")
+    with pytest.raises(PackageBackendError, match="binds"):
+        load_creature_class("echo")
+    # such a provider is made by its creature: it needs no from_profile
+    source = HARNESS_SOURCE.replace("def from_profile", "def _no_factory")
+    module = install_harness_package(kt_home, source=source)
+    assert any_bound_backend() and bound_backend("ghost") is None
+    assert bound_backend("fakeh").package == "harness-pkg"
+    assert load_creature_class("fakeh").__module__ == module
+    assert load_backend_class("fakeh").__name__ == "HarnessProvider"
+    with pytest.raises(ExternalBackendBindingError, match="a summary model") as error:
+        ensure_unbound("fakeh", "a summary model")
+    assert isinstance(error.value, ValueError)
+    assert exclusive_to("fakeh") is None and locked_backends() == {}
 
 
-class TestLoadBackendClass:
-    def test_returns_the_provider_class(self, kt_home):
-        install_backend_package(kt_home, "p", [echo_backend()])
-        cls = load_backend_class("echo")
-        assert cls.__name__ == "EchoProvider"
-        assert callable(cls.from_profile)
-
-    def test_unknown_backend(self, kt_home):
-        with pytest.raises(PackageBackendError, match="No installed package"):
-            load_backend_class("ghost")
-
-    def test_missing_class(self, kt_home):
-        install_backend_package(
-            kt_home, "p", [{"name": "x", "module": "{module}", "class": "Nope"}]
-        )
-        with pytest.raises(PackageBackendError, match="Class not found"):
-            load_backend_class("x")
-
-    def test_class_without_from_profile(self, kt_home):
-        install_backend_package(
-            kt_home, "p", [{"name": "x", "module": "{module}", "class": "NoFactory"}]
-        )
-        with pytest.raises(PackageBackendError, match="from_profile"):
-            load_backend_class("x")
+def test_what_a_package_keeps_for_its_own_creature(kt_home):  # noqa: F811
+    install_backend_package(kt_home, "p", [echo_backend()])
+    install_harness_package(kt_home, exclusive_models=True, locked_creature=True)
+    assert exclusive_to("fakeh") == package_backend("fakeh").creature_class
+    assert [exclusive_to(name) for name in ("echo", "openai", "")] == [None] * 3
+    assert list(locked_backends()) == ["fakeh"]
 
 
-class TestBackendDoctor:
-    def test_returns_the_status_line(self, kt_home):
-        install_backend_package(kt_home, "p", [echo_backend()])
-        assert backend_doctor("echo") == "echo ready"
-
-    def test_class_without_doctor_returns_none(self, kt_home):
-        source = (
-            "class Plain:\n"
-            "    @classmethod\n"
-            "    def from_profile(cls, profile):\n"
-            "        return cls()\n"
-        )
-        install_backend_package(
-            kt_home,
-            "p",
-            [{"name": "x", "module": "{module}", "class": "Plain"}],
-            source=source,
-        )
-        assert backend_doctor("x") is None
-
-    def test_failing_check_propagates(self, kt_home):
-        source = (
-            "class Bad:\n"
-            "    @classmethod\n"
-            "    def from_profile(cls, profile):\n"
-            "        return cls()\n"
-            "    @classmethod\n"
-            "    def doctor(cls):\n"
-            "        raise RuntimeError('not logged in')\n"
-        )
-        install_backend_package(
-            kt_home,
-            "p",
-            [{"name": "x", "module": "{module}", "class": "Bad"}],
-            source=source,
-        )
-        with pytest.raises(RuntimeError, match="not logged in"):
-            backend_doctor("x")
-
-
-class TestCreatureBinding:
-    """``creature_class`` binds a backend to an external creature class."""
-
-    def test_forms_of_creature_class(self):
-        bare = PackageBackendDescriptor.from_manifest(
-            "pkg", {"name": "h", "module": "m", "class": "C", "creature_class": "H"}
-        )
-        assert bare.creature_class == "m:H" and bare.is_bound
-        full = PackageBackendDescriptor.from_manifest(
-            "pkg", {"name": "h", "creature_class": "other.mod:H"}
-        )
-        assert full.creature_class == "other.mod:H"
-        assert (full.module, full.class_name) == ("", "")
-        plain = PackageBackendDescriptor.from_manifest(
-            "pkg", {"name": "h", "module": "m", "class": "C"}
-        )
-        assert not plain.is_bound
-
-    @pytest.mark.parametrize(
-        "entry, needle",
-        [
-            ({"name": "h", "creature_class": "H"}, "creature_class"),
-            ({"name": "h", "creature_class": "a:b:c"}, "creature_class"),
-            ({"name": "h", "creature_class": "m:H", "class": "C"}, "'module'"),
-            (
-                {"name": "h", "creature_class": "m:H", "model_discovery": True},
-                "model_discovery",
-            ),
-        ],
-    )
-    def test_bad_binding_entries(self, entry, needle):
-        with pytest.raises(ConfigError, match=needle):
-            PackageBackendDescriptor.from_manifest("pkg", entry)
-
-    def test_load_creature_class_and_bound_lookup(self, kt_home):
-        module = install_harness_package(kt_home)
-        assert any_bound_backend()
-        assert bound_backend("fakeh").package == "harness-pkg"
-        cls = load_creature_class("fakeh")
-        assert cls.__module__ == module and cls.__name__ == "FakeHarness"
-        assert bound_backend("ghost") is None
-
-    def test_unbound_backend_has_no_creature_class(self, kt_home):
-        install_backend_package(kt_home, "p", [echo_backend()])
-        assert not any_bound_backend()
-        with pytest.raises(PackageBackendError, match="binds"):
-            load_creature_class("echo")
-        ensure_unbound("echo")
-
-    def test_ensure_unbound_refuses_a_bound_backend(self, kt_home):
-        install_harness_package(kt_home)
-        with pytest.raises(ExternalBackendBindingError) as info:
-            ensure_unbound("fakeh", "a summary model")
-        assert "a summary model" in str(info.value)
-        assert isinstance(info.value, ValueError)
-
-    def test_bound_provider_class_needs_no_from_profile(self, kt_home):
-        source = HARNESS_SOURCE.replace("def from_profile", "def _no_factory")
-        install_harness_package(kt_home, source=source)
-        assert load_backend_class("fakeh").__name__ == "HarnessProvider"
-
-    def test_doctor_uses_the_creature_class_without_a_provider(self, kt_home):
-        source = HARNESS_SOURCE.replace(
-            "class FakeHarness(ScriptedExternalCreature):",
-            "class FakeHarness(ScriptedExternalCreature):\n"
-            "    @classmethod\n    def doctor(cls):\n        return 'creature ready'\n",
-        )
-        install_harness_package(kt_home, source=source, with_provider=False)
-        with pytest.raises(PackageBackendError, match="no provider class"):
-            load_backend_class("fakeh")
-        assert backend_doctor("fakeh") == "creature ready"
-
-
-class TestSelectionFlags:
-    """``exclusive_models`` / ``locked_creature`` restrict model selection."""
-
-    def test_flags_default_to_false(self):
-        d = PackageBackendDescriptor.from_manifest(
-            "pkg", {"name": "h", "creature_class": "m:H"}
-        )
-        assert (d.exclusive_models, d.locked_creature) == (False, False)
-        assert d.exclusive_to is None
-
-    def test_flags_are_read_and_exclusive_to_names_the_class(self):
-        d = PackageBackendDescriptor.from_manifest(
-            "pkg",
-            {
-                "name": "h",
-                "creature_class": "m:H",
-                "exclusive_models": True,
-                "locked_creature": True,
-            },
-        )
-        assert (d.exclusive_models, d.locked_creature) == (True, True)
-        assert d.exclusive_to == "m:H"
-
-    @pytest.mark.parametrize("flag", ["exclusive_models", "locked_creature"])
-    def test_a_flag_needs_a_creature_class(self, flag):
-        entry = {"name": "h", "module": "m", "class": "C", flag: True}
-        with pytest.raises(ConfigError, match=f"{flag}.*creature_class"):
-            PackageBackendDescriptor.from_manifest("pkg", entry)
-
-    @pytest.mark.parametrize("flag", ["exclusive_models", "locked_creature"])
-    def test_a_flag_must_be_a_boolean(self, flag):
-        entry = {"name": "h", "creature_class": "m:H", flag: "yes"}
-        with pytest.raises(ConfigError, match=f"{flag} must be true or false"):
-            PackageBackendDescriptor.from_manifest("pkg", entry)
-
-    def test_false_flags_need_no_creature_class(self):
-        d = PackageBackendDescriptor.from_manifest(
-            "pkg",
-            {
-                "name": "e",
-                "module": "m",
-                "class": "C",
-                "exclusive_models": False,
-                "locked_creature": False,
-            },
-        )
-        assert not d.is_bound and d.exclusive_to is None
-
-    def test_installed_flags_reach_the_lookups(self, kt_home):
-        install_harness_package(kt_home, exclusive_models=True, locked_creature=True)
-        install_backend_package(kt_home, "p", [echo_backend()])
-        assert exclusive_to("fakeh") == package_backend("fakeh").creature_class
-        assert exclusive_to("echo") is None
-        assert exclusive_to("openai") is None
-        assert exclusive_to("") is None
-        assert list(locked_backends()) == ["fakeh"]
-
-    def test_unflagged_bound_backend_restricts_nothing(self, kt_home):
-        install_harness_package(kt_home)
-        assert exclusive_to("fakeh") is None
-        assert locked_backends() == {}
+def test_a_creature_class_can_check_itself(kt_home):  # noqa: F811
+    head = "class FakeHarness(ScriptedExternalCreature):"
+    check = "\n    @classmethod\n    def doctor(cls):\n        return 'ready'\n"
+    source = HARNESS_SOURCE.replace(head, head + check)
+    install_harness_package(kt_home, source=source, with_provider=False)
+    with pytest.raises(PackageBackendError, match="no provider class"):
+        load_backend_class("fakeh")
+    assert backend_doctor("fakeh") == "ready"

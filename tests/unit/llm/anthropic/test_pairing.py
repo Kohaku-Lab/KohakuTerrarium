@@ -1,7 +1,8 @@
-"""fix_anthropic_tool_block_pairing: every tool_use ends up with exactly one
-tool_result in the immediately following user message."""
+"""``llm/anthropic/pairing.py``: one result directly behind every tool call."""
 
-import collections
+from copy import deepcopy
+
+import pytest
 
 from kohakuterrarium.llm.anthropic.pairing import (
     SYNTHETIC_TOOL_RESULT_TEXT,
@@ -9,177 +10,92 @@ from kohakuterrarium.llm.anthropic.pairing import (
 )
 
 
-def _use(tid, name="bash"):
-    return {
-        "role": "assistant",
-        "content": [{"type": "tool_use", "id": tid, "name": name, "input": {}}],
-    }
+def text(words):
+    return {"type": "text", "text": words}
 
 
-def _result(tid, text):
-    return {"type": "tool_result", "tool_use_id": tid, "content": text}
+def use(name):
+    return {"type": "tool_use", "id": name, "name": f"tool-{name}", "input": {}}
 
 
-def _result_ids(messages):
-    return [
-        block["tool_use_id"]
-        for msg in messages
-        if msg.get("role") == "user" and isinstance(msg.get("content"), list)
-        for block in msg["content"]
-        if isinstance(block, dict) and block.get("type") == "tool_result"
-    ]
+def result(name, content="out"):
+    return {"type": "tool_result", "tool_use_id": name, "content": content}
 
 
-class TestDuplicateResults:
-    def test_repeated_results_collapse_to_one_beside_the_tool_use(self):
-        messages = [
-            {"role": "user", "content": "start"},
-            _use("call_x"),
-            {"role": "user", "content": [_result("call_x", "out")]},
-            {"role": "assistant", "content": "later turn"},
-            {"role": "user", "content": [_result("call_x", "out")]},
-            {"role": "assistant", "content": "another turn"},
-            {
-                "role": "user",
-                "content": [_result("call_x", "out"), {"type": "text", "text": "hi"}],
-            },
-        ]
-
-        fixed = fix_anthropic_tool_block_pairing(messages)
-
-        assert collections.Counter(_result_ids(fixed)) == {"call_x": 1}
-        use_at = next(
-            i
-            for i, m in enumerate(fixed)
-            if m["role"] == "assistant" and isinstance(m["content"], list)
-        )
-        assert _result_ids([fixed[use_at + 1]]) == ["call_x"]
-        assert {"type": "text", "text": "hi"} in fixed[-1]["content"]
-
-    def test_user_message_left_empty_by_duplicate_removal_is_dropped(self):
-        messages = [
-            _use("call_y"),
-            {"role": "user", "content": [_result("call_y", "first")]},
-            {"role": "assistant", "content": "turn"},
-            {"role": "user", "content": [_result("call_y", "again")]},
-        ]
-
-        fixed = fix_anthropic_tool_block_pairing(messages)
-
-        assert collections.Counter(_result_ids(fixed)) == {"call_y": 1}
-        assert all(m.get("content") != [] for m in fixed)
-
-    def test_each_of_several_uses_keeps_exactly_one_result(self):
-        messages = [
-            {
-                "role": "assistant",
-                "content": [
-                    {"type": "tool_use", "id": "a", "name": "read", "input": {}},
-                    {"type": "tool_use", "id": "b", "name": "grep", "input": {}},
-                ],
-            },
-            {"role": "user", "content": [_result("a", "A"), _result("b", "B")]},
-            {"role": "assistant", "content": "turn"},
-            {"role": "user", "content": [_result("b", "B"), _result("a", "A")]},
-        ]
-
-        fixed = fix_anthropic_tool_block_pairing(messages)
-
-        assert collections.Counter(_result_ids(fixed)) == {"a": 1, "b": 1}
+def missing(name):
+    content = f"[tool-{name}] {SYNTHETIC_TOOL_RESULT_TEXT}"
+    return {**result(name, content), "is_error": True}
 
 
-class TestDuplicateToolUses:
-    def test_repeated_tool_use_is_dropped_and_not_paired_twice(self):
-        messages = [
-            _use("dup"),
-            {"role": "user", "content": [_result("dup", "out")]},
-            {"role": "assistant", "content": "middle"},
-            _use("dup"),
-            {"role": "user", "content": [_result("dup", "out")]},
-            {"role": "user", "content": "next question"},
-        ]
-
-        fixed = fix_anthropic_tool_block_pairing(messages)
-
-        use_ids = [
-            b["id"]
-            for m in fixed
-            if m["role"] == "assistant" and isinstance(m["content"], list)
-            for b in m["content"]
-            if b.get("type") == "tool_use"
-        ]
-        assert use_ids == ["dup"]
-        assert collections.Counter(_result_ids(fixed)) == {"dup": 1}
-        assert fixed[-1] == {"role": "user", "content": "next question"}
-
-    def test_repeat_keeps_other_blocks_of_the_assistant_message(self):
-        messages = [
-            _use("dup"),
-            {"role": "user", "content": [_result("dup", "out")]},
-            {
-                "role": "assistant",
-                "content": [
-                    {"type": "text", "text": "thinking aloud"},
-                    {"type": "tool_use", "id": "dup", "name": "bash", "input": {}},
-                    {"type": "tool_use", "id": "fresh", "name": "read", "input": {}},
-                ],
-            },
-            {
-                "role": "user",
-                "content": [_result("dup", "out"), _result("fresh", "new")],
-            },
-        ]
-
-        fixed = fix_anthropic_tool_block_pairing(messages)
-
-        repeat = fixed[2]
-        assert [b.get("id") or b.get("text") for b in repeat["content"]] == [
-            "thinking aloud",
-            "fresh",
-        ]
-        assert _result_ids([fixed[3]]) == ["fresh"]
-        assert collections.Counter(_result_ids(fixed)) == {"dup": 1, "fresh": 1}
-
-    def test_same_tool_use_twice_in_one_message_is_paired_once(self):
-        messages = [
-            {
-                "role": "assistant",
-                "content": [
-                    {"type": "tool_use", "id": "twin", "name": "bash", "input": {}},
-                    {"type": "tool_use", "id": "twin", "name": "bash", "input": {}},
-                ],
-            },
-            {"role": "user", "content": [_result("twin", "out")]},
-        ]
-
-        fixed = fix_anthropic_tool_block_pairing(messages)
-
-        assert [b["id"] for b in fixed[0]["content"]] == ["twin"]
-        assert _result_ids(fixed) == ["twin"]
+def user(*content):
+    return {"role": "user", "content": list(content)}
 
 
-class TestExistingPairingBehaviour:
-    def test_matching_result_kept_once(self):
-        messages = [_use("c1"), {"role": "user", "content": [_result("c1", "ok")]}]
+def assistant(*content):
+    return {"role": "assistant", "content": list(content)}
 
-        fixed = fix_anthropic_tool_block_pairing(messages)
 
-        assert _result_ids(fixed) == ["c1"]
-        assert fixed[1]["content"][0]["content"] == "ok"
+ASK = {"role": "user", "content": "what about Y?"}
+SAY = {"role": "assistant", "content": "a turn"}
 
-    def test_missing_result_is_synthesised(self):
-        fixed = fix_anthropic_tool_block_pairing([_use("c2")])
+PAIRS = {
+    "nothing": ([], []),
+    "whole pairs": (
+        [assistant(use("a")), user(result("a")), assistant(use("b")), user(result("b"))]
+        + [assistant(text("done"))],
+        [assistant(use("a")), user(result("a")), assistant(use("b")), user(result("b"))]
+        + [assistant(text("done"))],
+    ),
+    "one of two results is missing": (
+        [assistant(use("a"), use("b")), user(result("a"))],
+        [assistant(use("a"), use("b")), user(result("a"), missing("b"))],
+    ),
+    "the call is the last thing": (
+        [assistant(use("a"))],
+        [assistant(use("a")), user(missing("a"))],
+    ),
+    "the result stands behind words of the user": (
+        [assistant(use("a")), ASK, user(result("a"))],
+        [assistant(use("a")), user(result("a")), ASK],
+    ),
+    "a result without a call": (
+        [user(result("ghost")), user(text("hi"), result("ghost")), SAY],
+        [user(text("hi")), SAY],
+    ),
+    "a result that comes three times": (
+        [ASK, assistant(use("a")), user(result("a")), SAY, user(result("a")), SAY]
+        + [user(result("a"), text("hi"))],
+        [ASK, assistant(use("a")), user(result("a")), SAY, SAY, user(text("hi"))],
+    ),
+    "two results that come twice": (
+        [assistant(use("a"), use("b")), user(result("a"), result("b")), SAY]
+        + [user(result("b"), result("a"))],
+        [assistant(use("a"), use("b")), user(result("a"), result("b")), SAY],
+    ),
+    "a call that comes twice": (
+        [assistant(use("a")), user(result("a")), SAY]
+        + [assistant(use("a")), user(result("a")), ASK],
+        [assistant(use("a")), user(result("a")), SAY, ASK],
+    ),
+    "a call that comes twice beside a new one": (
+        [assistant(use("a")), user(result("a"))]
+        + [assistant(text("I look"), use("a"), use("b"))]
+        + [user(result("a"), result("b", "new"))],
+        [assistant(use("a")), user(result("a"))]
+        + [assistant(text("I look"), use("b")), user(result("b", "new"))],
+    ),
+    "a call twice in one message": (
+        [assistant(use("a"), use("a")), user(result("a"))],
+        [assistant(use("a")), user(result("a"))],
+    ),
+}
 
-        assert _result_ids(fixed) == ["c2"]
-        assert SYNTHETIC_TOOL_RESULT_TEXT in fixed[1]["content"][0]["content"]
 
-    def test_orphan_result_before_any_use_is_dropped(self):
-        messages = [
-            {"role": "user", "content": [_result("ghost", "x")]},
-            {"role": "user", "content": "hello"},
-        ]
-
-        fixed = fix_anthropic_tool_block_pairing(messages)
-
-        assert _result_ids(fixed) == []
-        assert fixed == [{"role": "user", "content": "hello"}]
+@pytest.mark.parametrize("case", PAIRS)
+def test_every_call_has_its_one_result(case):
+    held, sent = PAIRS[case]
+    before = deepcopy(held)
+    fixed = fix_anthropic_tool_block_pairing(held)
+    assert fixed == sent
+    assert fix_anthropic_tool_block_pairing(fixed) == sent
+    assert held == before

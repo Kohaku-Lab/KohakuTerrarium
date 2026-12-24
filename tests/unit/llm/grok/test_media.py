@@ -1,213 +1,109 @@
-"""Tests for authenticated xAI media HTTP requests."""
+"""``llm/grok/media.py``: requests for pictures and videos, and what may be fetched."""
 
 import httpx
 import pytest
 
 from kohakuterrarium.llm.grok.auth import GrokToken
 from kohakuterrarium.llm.grok.media import GrokMediaClient, GrokMediaError
+from tests.unit.llm.grok.conftest import CLI, OPENCODE, RENEWED
 
 
-@pytest.fixture(autouse=True)
-def _disable_real_cli_refresh(monkeypatch):
-    async def no_refresh(*, force=False):
-        return None
+def media(respond):
+    return GrokMediaClient(transport=httpx.MockTransport(respond))
 
-    monkeypatch.setattr(
-        "kohakuterrarium.llm.grok.media.GrokTokens.ensure_fresh_cli",
-        no_refresh,
+
+async def test_the_server_of_media_is_not_told_what_the_chat_server_is(logins):
+    logins.found, seen = [CLI], []
+
+    def respond(request):
+        seen.append(request)
+        return httpx.Response(200, json={"request_id": "req-1"})
+
+    ask = {"model": "grok-imagine-video-1.5", "prompt": "cat"}
+    await media(respond).request_json(
+        "POST", "videos/generations", payload=ask, operation="video generation"
     )
+    [request] = seen
+    assert request.url == "https://api.x.ai/v1/videos/generations"
+    sent = {name for name in CLI.extra_headers if name in request.headers}
+    assert sent == {"X-XAI-Token-Auth"}
 
 
-class TestGrokMediaClient:
-    @pytest.mark.asyncio
-    async def test_chat_proxy_headers_are_not_sent_to_media_api(self, monkeypatch):
-        token = GrokToken(
-            access_token="secret",
-            source="grok-cli",
-            extra_headers={
-                "X-XAI-Token-Auth": "xai-grok-cli",
-                "x-authenticateresponse": "authenticate-response",
-                "x-grok-client-identifier": "grok-shell",
-                "x-grok-client-mode": "interactive",
-                "x-grok-client-version": "1.0.5",
-            },
-        )
-        monkeypatch.setattr(
-            "kohakuterrarium.llm.grok.media.GrokTokens.load_candidates",
-            lambda: [token],
-        )
-        seen_headers = None
+@pytest.mark.parametrize(
+    ("token", "renewed", "used"),
+    # A request that belongs to a login stays with it.
+    [(CLI, RENEWED, "renewed"), (None, None, "of-opencode")],
+)
+async def test_a_refused_login_gives_way_to_the_next(logins, token, renewed, used):
+    logins.found, logins.renewed, seen = [CLI, OPENCODE], renewed, []
 
-        def handler(request: httpx.Request) -> httpx.Response:
-            nonlocal seen_headers
-            seen_headers = request.headers
-            return httpx.Response(200, json={"request_id": "req-1"})
+    def respond(request):
+        seen.append(request.headers["Authorization"])
+        if len(seen) == 1:
+            return httpx.Response(401, json={"error": "expired"})
+        return httpx.Response(200, json={"id": "req-1"})
 
-        client = GrokMediaClient(transport=httpx.MockTransport(handler))
+    response = await media(respond).request_json(
+        "GET", "videos/req-1", token=token, operation="video polling"
+    )
+    assert response.data == {"id": "req-1"}
+    assert response.token.access_token == used
+    assert seen == ["Bearer of-cli", f"Bearer {used}"]
+    assert logins.forced == 1
 
-        await client.request_json(
+
+async def test_an_error_names_the_request_and_not_the_login_or_the_words(logins):
+    logins.found = [GrokToken(access_token="secret-canary", source="grok-cli")]
+    error = {"code": "invalid_argument", "message": "secret-canary invalid"}
+    refusal = httpx.Response(
+        400, json={"error": error}, headers={"x-request-id": "req-safe-1"}
+    )
+    with pytest.raises(GrokMediaError) as caught:
+        await media(lambda _request: refusal).request_json(
             "POST",
             "videos/generations",
-            payload={"model": "grok-imagine-video-1.5", "prompt": "cat"},
+            payload={"prompt": "private prompt"},
             operation="video generation",
         )
+    told = str(caught.value)
+    assert "canary" not in told and "private" not in told
+    for part in ("HTTP 400", "code=invalid_argument", "request_id=req-safe-1"):
+        assert part in told
 
-        assert seen_headers is not None
-        assert seen_headers["X-XAI-Token-Auth"] == "xai-grok-cli"
-        assert "x-authenticateresponse" not in seen_headers
-        assert "x-grok-client-identifier" not in seen_headers
-        assert "x-grok-client-mode" not in seen_headers
-        assert "x-grok-client-version" not in seen_headers
 
-    @pytest.mark.asyncio
-    async def test_auth_rejection_uses_next_source_without_leaking_tokens(
-        self, monkeypatch
-    ):
-        tokens = [
-            GrokToken(access_token="first-secret", source="grok-cli"),
-            GrokToken(access_token="second-secret", source="opencode"),
-        ]
-        monkeypatch.setattr(
-            "kohakuterrarium.llm.grok.media.GrokTokens.load_candidates",
-            lambda: tokens,
-        )
-        seen = []
+async def test_requests_that_belong_together_share_one_connection_that_is_closed():
+    class Transport(httpx.AsyncBaseTransport):
+        closed = 0
 
-        def handler(request: httpx.Request) -> httpx.Response:
-            seen.append((request.url.path, request.headers["Authorization"]))
-            if request.headers["Authorization"] == "Bearer first-secret":
-                return httpx.Response(401, json={"error": {"message": "secret"}})
-            return httpx.Response(200, json={"models": [{"id": "image-model"}]})
-
-        client = GrokMediaClient(transport=httpx.MockTransport(handler))
-
-        response = await client.request_json(
-            "GET", "images/generations", operation="image generation"
-        )
-        assert response.data == {"models": [{"id": "image-model"}]}
-        assert [auth for _, auth in seen] == [
-            "Bearer first-secret",
-            "Bearer second-secret",
-        ]
-
-    @pytest.mark.asyncio
-    async def test_auth_rejection_refreshes_cli_and_retries_once(self, monkeypatch):
-        original = GrokToken(access_token="old", source="grok-cli")
-        refreshed = GrokToken(access_token="new", source="grok-cli")
-        candidates = [original]
-        monkeypatch.setattr(
-            "kohakuterrarium.llm.grok.media.GrokTokens.load_candidates",
-            lambda: candidates,
-        )
-        refresh_calls = []
-
-        async def refresh(*, force=False):
-            refresh_calls.append(force)
-            if force:
-                candidates[0] = refreshed
-                return refreshed
-            return original
-
-        monkeypatch.setattr(
-            "kohakuterrarium.llm.grok.media.GrokTokens.ensure_fresh_cli",
-            refresh,
-        )
-        seen = []
-
-        def handler(request: httpx.Request) -> httpx.Response:
-            authorization = request.headers["Authorization"]
-            seen.append(authorization)
-            if authorization == "Bearer old":
-                return httpx.Response(401, json={"error": "expired"})
-            return httpx.Response(200, json={"id": "req-1"})
-
-        client = GrokMediaClient(transport=httpx.MockTransport(handler))
-
-        response = await client.request_json(
-            "GET", "videos/req-1", token=original, operation="video polling"
-        )
-
-        assert response.token.access_token == "new"
-        assert seen == ["Bearer old", "Bearer new"]
-        assert refresh_calls == [False, True]
-
-    @pytest.mark.asyncio
-    async def test_error_is_redacted(self, monkeypatch):
-        token = GrokToken(access_token="secret-canary", source="grok-cli")
-        monkeypatch.setattr(
-            "kohakuterrarium.llm.grok.media.GrokTokens.load_candidates",
-            lambda: [token],
-        )
-
-        def handler(request: httpx.Request) -> httpx.Response:
-            return httpx.Response(
-                400,
-                json={
-                    "error": {
-                        "code": "invalid_argument",
-                        "message": "secret-canary invalid",
-                    }
-                },
-                headers={"x-request-id": "req-safe-1"},
-            )
-
-        client = GrokMediaClient(transport=httpx.MockTransport(handler))
-
-        with pytest.raises(GrokMediaError) as exc_info:
-            await client.request_json(
-                "POST",
-                "videos/generations",
-                payload={"prompt": "private prompt"},
-                operation="video generation",
-            )
-        assert "secret-canary" not in str(exc_info.value)
-        assert "HTTP 400" in str(exc_info.value)
-        assert "code=invalid_argument" in str(exc_info.value)
-        assert "request_id=req-safe-1" in str(exc_info.value)
-
-    @pytest.mark.asyncio
-    async def test_request_session_reuses_one_isolated_http_client(self):
-        token = GrokToken(
-            access_token="secret",
-            source="test",
-            base_url="https://chat.invalid/v1",
-            media_base_url="https://api.x.ai/v1",
-        )
-        seen = []
-
-        def handler(request: httpx.Request) -> httpx.Response:
-            seen.append(request.url.path)
+        async def handle_async_request(self, request):
+            assert not self.closed
             return httpx.Response(200, json={"ok": True})
 
-        client = GrokMediaClient(transport=httpx.MockTransport(handler))
-        async with client.request_session() as session:
-            active = session._client
-            assert active is not None
-            for path in ("videos/generations", "videos/req-1"):
-                await session.request_json(
-                    "GET", path, token=token, operation="video polling"
-                )
-                assert session._client is active
-        assert active.is_closed
-        assert seen == ["/v1/videos/generations", "/v1/videos/req-1"]
+        async def aclose(self):
+            Transport.closed += 1
 
-    @pytest.mark.asyncio
-    async def test_download_rejects_non_xai_host(self):
-        client = GrokMediaClient()
+    client = GrokMediaClient(transport=Transport())
+    async with client.request_session() as session:
+        for path in ("videos/generations", "videos/req-1"):
+            await session.request_json("GET", path, token=OPENCODE, operation="video")
+    assert Transport.closed == 1
 
-        with pytest.raises(GrokMediaError, match="media download"):
-            await client.download_bytes(
-                "https://attacker.example/video.mp4", max_bytes=1024
-            )
 
-    @pytest.mark.asyncio
-    async def test_download_is_bounded_even_without_content_length(self):
-        def handler(request: httpx.Request) -> httpx.Response:
-            return httpx.Response(
-                200, content=b"12345", headers={"content-type": "video/mp4"}
-            )
+@pytest.mark.parametrize(
+    ("url", "size", "asked"),
+    [
+        ("https://attacker.example/video.mp4", 1, 0),
+        ("https://vidgen.x.ai/video.mp4", 5, 1),
+    ],
+)
+async def test_only_files_of_xai_and_only_so_many_bytes(url, size, asked):
+    seen = []
 
-        client = GrokMediaClient(transport=httpx.MockTransport(handler))
+    def respond(request):
+        seen.append(request)
+        body = httpx.ByteStream(b"x" * size)  # Without a content length.
+        return httpx.Response(200, stream=body, headers={"content-type": "video/mp4"})
 
-        with pytest.raises(GrokMediaError, match="media download"):
-            await client.download_bytes("https://vidgen.x.ai/video.mp4", max_bytes=4)
+    with pytest.raises(GrokMediaError, match="media download"):
+        await media(respond).download_bytes(url, max_bytes=4)
+    assert len(seen) == asked

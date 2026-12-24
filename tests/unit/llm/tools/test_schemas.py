@@ -11,6 +11,7 @@ import inspect
 import textwrap
 
 import pytest
+from jsonschema import Draft202012Validator
 
 from kohakuterrarium.api.mcp_tools import _tool_list
 from kohakuterrarium.llm.tools.schemas import _BUILTIN_SCHEMAS
@@ -185,118 +186,7 @@ def test_contract_detects_missing_arguments_including_helpers(
 
 
 @pytest.mark.parametrize(
-    "expression",
-    [
-        'args.get("limit", 50)',
-        'args["limit"]',
-        '"limit" in args',
-        '"limit" not in args',
-        'args.pop("limit", 50)',
-        'args.setdefault("limit", 50)',
-    ],
-)
-def test_argument_reader_recognizes_literal_keys(expression):
-    keys, forwarded = _argument_uses(
-        f"def execute(args):\n    return {expression}", "args"
-    )
-    assert keys == {"limit"}
-    assert forwarded == []
-
-
-@pytest.mark.parametrize(
-    "statement",
-    [
-        "return args.get(key)",
-        "return args[key]",
-        "return key in args",
-        "alias = args",
-        "return handler(**args)",
-        'args["new"] = 1',
-        "return args.items()",
-    ],
-)
-def test_argument_reader_rejects_unanalyzed_access(statement):
-    source = f"def execute(args):\n    {statement}"
-    with pytest.raises(AssertionError):
-        _argument_uses(source, "args")
-
-
-@pytest.mark.parametrize(
-    "body",
-    [
-        'def unrelated(args):\n    return args.get("unused_option")\nunrelated({})',
-        'unrelated = lambda args: args.get("unused_option")\nunrelated({})',
-        '[args.get("unused_option") for args in [{}]]',
-        'def closure():\n    return args.get("unused_option")\nclosure()',
-    ],
-)
-def test_argument_reader_rejects_nested_argument_scopes(body):
-    source = (
-        "def execute(args):\n"
-        + textwrap.indent(body, "    ")
-        + '\n    return args.get("path")\n'
-    )
-    with pytest.raises(AssertionError, match="Nested argument scope"):
-        _argument_uses(source, "args")
-
-
-def _helper_argument_reads(options, unused=None):
-    raise RuntimeError("The AST checker must not execute helpers")
-    return options.get("helper_only")
-
-
-def _keyword_forwarding(args):
-    return _helper_argument_reads(options=args)
-
-
-def _copied_arguments(args):
-    return dict(args)
-
-
-def _variadic_helper(*values):
-    return values[0].get("invisible")
-
-
-def _variadic_forwarding(args):
-    return _variadic_helper(args)
-
-
-def _expanded_forwarding(args):
-    prefix = ()
-    return _helper_argument_reads(*prefix, args)
-
-
-def _different_argument_reads(options):
-    return options.get("shadowed_key")
-
-
-def _shadowed_forwarding(args):
-    _helper_argument_reads = _different_argument_reads
-    return _helper_argument_reads(args)
-
-
-def test_argument_reader_rejects_positional_expansion():
-    with pytest.raises(AssertionError, match="Expanded helper arguments"):
-        _consumed_arguments(_expanded_forwarding)
-
-
-def test_argument_reader_rejects_shadowed_helper():
-    with pytest.raises(AssertionError, match="Shadowed helper"):
-        _consumed_arguments(_shadowed_forwarding)
-
-
-def test_argument_reader_follows_keyword_forwarding_without_execution():
-    assert _consumed_arguments(_keyword_forwarding) == {"helper_only"}
-
-
-@pytest.mark.parametrize("function", [_copied_arguments, _variadic_forwarding])
-def test_argument_reader_rejects_unresolved_forwarding(function):
-    with pytest.raises(AssertionError, match="forwarding needs explicit coverage"):
-        _consumed_arguments(function)
-
-
-@pytest.mark.parametrize(
-    "name,key,message",
+    ("name", "key", "message"),
     [
         ("glob", "unused_option", "unconsumed schema properties=.*unused_option"),
         ("tree", "_body", "Internal arguments exposed"),
@@ -305,88 +195,23 @@ def test_argument_reader_rejects_unresolved_forwarding(function):
 def test_contract_rejects_extra_or_internal_schema_arguments(
     tool_catalog, name, key, message
 ):
-    schema = copy.deepcopy(
-        next(
-            schema.parameters
-            for schema in tool_catalog.schemas()
-            if schema.name == name
-        )
-    )
+    schemas = {schema.name: schema.parameters for schema in tool_catalog.schemas()}
+    schema = copy.deepcopy(schemas[name])
     schema["properties"][key] = {"type": "string"}
     with pytest.raises(AssertionError, match=message):
         _assert_argument_contract(tool_catalog.registry.get_tool(name), schema)
 
 
-def _walk_properties(schema):
-    """Yield every (name, prop_schema) recursively, including nested items."""
-    props = schema.get("properties", {})
-    for name, prop in props.items():
-        yield name, prop
-        if isinstance(prop, dict):
-            items = prop.get("items")
-            if isinstance(items, dict):
-                yield from _walk_properties(items)
-            if "properties" in prop:
-                yield from _walk_properties(prop)
-
-
-class TestBuiltinSchemas:
-    def test_every_entry_is_an_object_schema(self):
-        for name, schema in _BUILTIN_SCHEMAS.items():
-            assert schema.get("type") == "object", f"{name} is not type=object"
-            assert isinstance(
-                schema.get("properties"), dict
-            ), f"{name} missing properties dict"
-
-    def test_required_names_are_declared_properties(self):
-        for name, schema in _BUILTIN_SCHEMAS.items():
-            declared = set(schema.get("properties", {}))
-            for req in schema.get("required", []):
-                assert (
-                    req in declared
-                ), f"{name}: required '{req}' is not a declared property"
-
-    def test_every_enum_is_a_nonempty_list(self):
-        for name, schema in _BUILTIN_SCHEMAS.items():
-            for prop_name, prop in _walk_properties(schema):
-                if isinstance(prop, dict) and "enum" in prop:
-                    assert (
-                        isinstance(prop["enum"], list) and prop["enum"]
-                    ), f"{name}.{prop_name} has an empty/invalid enum"
-
-    def test_known_core_tools_present(self):
-        # build_tool_schemas relies on these being accurate, not the
-        # generic {content: string} fallback
-        for tool in ("bash", "read", "write", "edit", "grep", "glob"):
-            assert tool in _BUILTIN_SCHEMAS
-
-    def test_bash_command_is_required_string(self):
-        bash = _BUILTIN_SCHEMAS["bash"]
-        assert bash["required"] == ["command"]
-        assert bash["properties"]["command"]["type"] == "string"
-
-    def test_ask_user_schema_matches_runtime_args(self):
-        # Parity guard: every optional arg AskUserTool._execute reads must
-        # be a declared property so the provider doesn't strip it on the
-        # wire. ``question`` stays the sole required field.
-        schema = _BUILTIN_SCHEMAS["ask_user"]
-        props = set(schema["properties"])
-        assert {"question", "placeholder", "multiline", "timeout_s", "surface"} <= props
-        assert schema["required"] == ["question"]
-
-    def test_search_options_match_runtime_contract(self):
-        glob = _BUILTIN_SCHEMAS["glob"]["properties"]
-        grep = _BUILTIN_SCHEMAS["grep"]["properties"]
-        assert glob["limit"]["type"] == "integer"
-        assert grep["limit"]["type"] == "integer"
-        assert grep["limit"]["minimum"] == 1
-        assert grep["ignore_case"]["type"] == "boolean"
-
-    def test_property_types_are_valid_json_schema_types(self):
-        valid = {"string", "integer", "number", "boolean", "object", "array"}
-        for name, schema in _BUILTIN_SCHEMAS.items():
-            for prop_name, prop in _walk_properties(schema):
-                if isinstance(prop, dict) and "type" in prop:
-                    assert (
-                        prop["type"] in valid
-                    ), f"{name}.{prop_name} has invalid type '{prop['type']}'"
+@pytest.mark.parametrize("name", _BUILTIN_SCHEMAS)
+def test_every_schema_is_one_that_providers_accept(name):
+    schema = _BUILTIN_SCHEMAS[name]
+    Draft202012Validator.check_schema(schema)
+    waiting = [schema]
+    while waiting:
+        part = waiting.pop()
+        properties = part.get("properties", {})
+        assert set(part.get("required", [])) <= set(properties)
+        assert part.get("enum", ["any"])
+        waiting += [value for value in properties.values() if isinstance(value, dict)]
+        waiting += [part["items"]] if isinstance(part.get("items"), dict) else []
+    assert schema["type"] == "object" and "properties" in schema

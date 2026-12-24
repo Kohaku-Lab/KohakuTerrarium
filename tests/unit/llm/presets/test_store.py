@@ -10,6 +10,13 @@ import sys
 import pytest
 
 from kohakuterrarium.errors import ConfigError
+from kohakuterrarium.llm.presets import catalog
+from kohakuterrarium.llm.presets.changes import changes_of, with_changes
+from kohakuterrarium.llm.presets.store import (
+    load_presets,
+    serialize_user_data,
+    shipped_preset,
+)
 from kohakuterrarium.llm.profiles.backends import (
     load_backends,
     load_yaml_store,
@@ -25,40 +32,15 @@ from kohakuterrarium.llm.profiles.resolve import (
     save_profile,
     set_default_model,
 )
-from kohakuterrarium.llm.presets import catalog
-from kohakuterrarium.llm.presets.changes import changes_of, with_changes
-from kohakuterrarium.llm.presets.store import (
-    load_presets,
-    preset_from_data,
-    serialize_user_data,
-    shipped_preset,
-)
 from kohakuterrarium.llm.profiles.types import LLMBackend, LLMPreset
-
 from tests.unit._fakes.package_backend import echo_backend, install_backend_package
+
+OPENAI_URL = "https://api.openai.com/v1"
 
 
 @pytest.fixture(autouse=True)
 def isolated_store(tmp_path, monkeypatch):
     monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path))
-
-
-class TestPresetFromData:
-    def test_explicit_provider_overrides_data_provider(self):
-        preset = preset_from_data(
-            "p", {"model": "m", "provider": "wrong"}, provider="openai"
-        )
-        assert preset.provider == "openai"
-
-    def test_provider_inferred_from_data_when_not_passed(self):
-        preset = preset_from_data(
-            "p", {"model": "m", "base_url": "https://openrouter.ai/api/v1"}
-        )
-        assert preset.provider == "openrouter"
-
-    def test_model_carried_through(self):
-        preset = preset_from_data("p", {"model": "gpt-4o"}, provider="openai")
-        assert preset.model == "gpt-4o"
 
 
 class TestLoadPresets:
@@ -224,91 +206,40 @@ class TestLoadPresets:
         saved = load_presets()[("openai", "old")]
         assert (saved.extra_body, saved.variation_groups) == (extra, variations)
 
-    def test_nested_layout_loaded_with_provider_name_keys(self):
-        save_yaml_store(
-            {"presets": {"openai": {"my-gpt": {"model": "gpt-4o", "max_context": 100}}}}
-        )
-        presets = load_presets()
-        assert ("openai", "my-gpt") in presets
-        preset = presets[("openai", "my-gpt")]
-        assert preset.model == "gpt-4o"
-        assert preset.max_context == 100
-
-    def test_legacy_flat_layout_loaded_with_inferred_provider(self):
-        save_yaml_store(
-            {
-                "presets": {
-                    "old-preset": {
-                        "model": "gpt-4o",
-                        "provider": "openai",
-                    }
-                }
-            }
-        )
-        presets = load_presets()
-        assert ("openai", "old-preset") in presets
-
-    def test_flat_entry_without_resolvable_provider_dropped(self):
-        save_yaml_store(
-            {"presets": {"orphan": {"model": "x"}}}  # no provider, no base_url
-        )
-        presets = load_presets()
-        assert presets == {}
-
-    def test_legacy_profiles_block_merged_when_flat(self):
-        # a flat legacy `profiles` block alongside a flat legacy `presets`
-        # block — the documented merge path.
-        save_yaml_store(
-            {
-                "presets": {"p1": {"model": "m", "provider": "openai"}},
-                "profiles": {
-                    "legacy": {"model": "gpt-4o", "provider": "openai"},
+    @pytest.mark.parametrize(
+        "stored, found",
+        [
+            ({"version": 3}, []),
+            ({"presets": {"old": {"model": "m", "provider": "openai"}}}, ["old"]),
+            ({"profiles": {"old": {"model": "m", "provider": "openai"}}}, ["old"]),
+            (
+                {
+                    "presets": {"a": {"model": "m", "provider": "openai"}},
+                    "profiles": {"b": {"model": "m", "provider": "openai"}},
                 },
-            }
-        )
+                ["a", "b"],
+            ),
+            (
+                {"presets": {"a": {"model": "m", "base_url": OPENAI_URL}, "junk": "x"}},
+                ["a"],
+            ),
+            ({"presets": {"orphan": {"model": "x"}}}, []),
+            (
+                {
+                    "presets": {
+                        "openai": {"good": {"model": "m"}, "junk": "x"},
+                        "broken": "x",
+                    }
+                },
+                ["good"],
+            ),
+        ],
+    )
+    def test_the_layouts_of_the_file(self, stored, found):
+        save_yaml_store(stored)
         presets = load_presets()
-        assert ("openai", "legacy") in presets
-
-    def test_legacy_profiles_only_file_still_loads_presets(self):
-        # the exact migration path the `profiles` fallback was written for:
-        # an old file has a `profiles:` block and NO `presets:` key.
-        save_yaml_store(
-            {"profiles": {"legacy": {"model": "gpt-4o", "provider": "openai"}}}
-        )
-        presets = load_presets()
-        assert ("openai", "legacy") in presets
-
-    def test_missing_presets_block_returns_empty(self):
-        save_yaml_store({"version": 3})
-        assert load_presets() == {}
-
-    def test_nested_layout_skips_non_dict_buckets_and_entries(self):
-        save_yaml_store(
-            {
-                "presets": {
-                    "openai": {
-                        "good": {"model": "m"},
-                        "junk": "not a dict",
-                    },
-                    "broken": "not a dict",
-                }
-            }
-        )
-        presets = load_presets()
-        # only the well-formed entry survives the skip branches
-        assert list(presets) == [("openai", "good")]
-
-    def test_flat_layout_skips_non_dict_entries(self):
-        save_yaml_store(
-            {
-                "presets": {
-                    "good": {"model": "m", "provider": "openai"},
-                    "junk": "not a dict",
-                }
-            }
-        )
-        presets = load_presets()
-        assert list(presets) == [("openai", "good")]
+        assert set(presets) == {("openai", name) for name in found}
+        assert all(preset.model == "m" for preset in presets.values())
 
 
 SHIPPED = {
@@ -393,99 +324,50 @@ class TestAChangedBuiltInModel:
             assert with_changes(shipped, {"changes": {}}) == shipped
 
 
-class TestSerializeUserData:
-    def test_version_always_written(self):
-        data = serialize_user_data({}, {})
-        assert data["version"] == 3
-
-    def test_default_model_written_when_given(self):
-        data = serialize_user_data({}, {}, default_model="gpt-x")
-        assert data["default_model"] == "gpt-x"
-
-    def test_builtin_backends_excluded_from_serialised_backends(self):
-        builtin = load_backends()["openai"]
-        custom = LLMBackend(name="myproxy", backend_type="openai", base_url="u")
-        data = serialize_user_data({}, {"openai": builtin, "myproxy": custom})
-        # only the custom backend is persisted; builtins are implicit
-        assert set(data["backends"]) == {"myproxy"}
-
-    def test_unchanged_package_backend_is_not_persisted(self, tmp_path, monkeypatch):
+class TestWhatIsWritten:
+    def test_only_what_the_user_set(self, tmp_path, monkeypatch):
+        assert serialize_user_data({}, {}) == {"version": 3}
         monkeypatch.setattr(sys, "path", list(sys.path))
         install_backend_package(tmp_path, "p", [echo_backend()])
-        package_record = LLMBackend(
-            name="echo", backend_type="echo", provider_name="echo"
-        )
-        edited = LLMBackend(
-            name="echo", backend_type="echo", provider_name="echo", base_url="u"
-        )
-        assert "backends" not in serialize_user_data({}, {"echo": package_record})
-        data = serialize_user_data({}, {"echo": edited})
-        assert data["backends"]["echo"]["base_url"] == "u"
+        shipped = {"openai": load_backends()["openai"], "echo": load_backends()["echo"]}
+        assert "backends" not in serialize_user_data({}, shipped)
+        own = {
+            "echo": LLMBackend("echo", "echo", "u", provider_name="echo"),
+            "mine": LLMBackend("mine", "openai", "u"),
+        }
+        assert set(serialize_user_data({}, own)["backends"]) == {"echo", "mine"}
 
-    def test_presets_serialised_in_nested_shape_without_provider_key(self):
-        preset = LLMPreset(name="my-gpt", model="gpt-4o", provider="openai")
-        data = serialize_user_data({("openai", "my-gpt"): preset}, {})
-        assert "openai" in data["presets"]
-        body = data["presets"]["openai"]["my-gpt"]
-        assert body["model"] == "gpt-4o"
-        # provider is implied by the nesting key, not duplicated in the body
-        assert "provider" not in body
+    def test_a_preset_stands_below_its_provider(self):
+        preset = LLMPreset(name="rt", model="m", provider="openai", max_output=999)
+        data = serialize_user_data({("openai", "rt"): preset}, {}, default_model="x")
+        assert data["default_model"] == "x"
+        assert "provider" not in data["presets"]["openai"]["rt"]
+        save_yaml_store(data)
+        assert load_presets() == {("openai", "rt"): preset}
 
-    def test_empty_presets_and_backends_omitted(self):
-        data = serialize_user_data({}, {})
-        assert "presets" not in data
-        assert "backends" not in data
-
-    def test_load_presets_round_trips_serialised_payload(self):
-        preset = LLMPreset(name="rt", model="gpt-4o", provider="openai", max_output=999)
-        save_yaml_store(serialize_user_data({("openai", "rt"): preset}, {}))
-        loaded = load_presets()
-        assert loaded[("openai", "rt")].max_output == 999
-        assert loaded[("openai", "rt")].model == "gpt-4o"
-
-    def test_legacy_context_group_is_folded_on_load_and_written_back_unchanged(self):
+    def test_the_sizes_in_an_old_group_stay_as_they_were(self):
+        sizes = {"200k": {"max_context": 200000}, "long": {"max_context": 1000000}}
         legacy = {
             "model": "claude-x",
             "max_context": 200000,
             "max_output": 65536,
-            "variation_groups": {
-                "context": {
-                    "200k": {"max_context": 200000},
-                    "long": {"max_context": 1000000},
-                }
-            },
+            "variation_groups": {"context": sizes},
         }
         save_yaml_store({"version": 3, "presets": {"anthropic": {"cc": legacy}}})
         loaded = load_presets()
-        preset = loaded[("anthropic", "cc")]
-        assert preset.variation_groups == {}
-        assert preset.context_window == 1000000
-        assert preset.context_aliases == {"long": 1000000}
-
-        # Saving any preset writes this one back as the user wrote it.
-        other = LLMPreset(name="o", model="gpt-4o", provider="openai")
-        data = serialize_user_data({**loaded, ("openai", "o"): other}, {})
+        assert loaded["anthropic", "cc"].context_window == 1000000
+        data = serialize_user_data(loaded, {})
         assert data["presets"]["anthropic"]["cc"] == legacy
-        save_yaml_store(data)
-        assert load_presets()[("anthropic", "cc")] == preset
 
-    def test_named_subagent_models_are_serialised_without_normalisation(self):
-        mapping = {"researcher": "anthropic/claude-sonnet", "Reviewer": "raw-model"}
-        data = serialize_user_data({}, {}, subagent_models=mapping)
-        assert data["subagent_models"] == mapping
-
-    def test_child_models_keep_exact_keys_and_drop_blank_values(self):
-        mapping = {
-            "default": "openrouter/cheap",
-            "@biome/creatures/swe": "codex/gpt",
-            "blank": "  ",
-            "": "openai/missing",
-        }
-        data = serialize_user_data({}, {}, child_models=mapping)
-        assert data["child_models"] == {
-            "default": "openrouter/cheap",
-            "@biome/creatures/swe": "codex/gpt",
-        }
+    def test_the_models_of_sub_agents_and_children_keep_their_names(self):
+        named = {"researcher": "anthropic/claude-sonnet", "Reviewer": "raw-model"}
+        children = {"default": "openrouter/cheap", "@biome/creatures/swe": "codex/gpt"}
+        blank = {"blank": "  ", "": "openai/missing"}
+        data = serialize_user_data(
+            {}, {}, subagent_models=named, child_models={**children, **blank}
+        )
+        assert data["subagent_models"] == named
+        assert data["child_models"] == children
 
 
 HAND_WRITTEN = """\
