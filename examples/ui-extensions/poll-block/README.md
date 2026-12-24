@@ -12,6 +12,7 @@ kt serve
 Add the plugin to a creature's `config.yaml`, start it in the web page and tell it to ask
 you something with a poll:
 
+<!-- kt-docs: not run: the package of this folder -->
 ```yaml
 plugins:
   - name: poll_block

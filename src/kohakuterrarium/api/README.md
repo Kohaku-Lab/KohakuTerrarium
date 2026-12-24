@@ -7,9 +7,8 @@ FastAPI HTTP + WebSocket server for KohakuTerrarium.
 Exposes the :class:`Terrarium` engine and the studio sessions modules
 over HTTP / WebSocket so web frontends, desktop apps, and automation
 tools can drive creatures without importing the Python package. Thin
-translation only; all state lives in `terrarium/` (the engine) and
-the studio session caches, shared across requests via a singleton
-engine.
+translation only; all state lives in the `HostNode` of the caller's
+account, or in the one node of a server without accounts.
 
 ## Files
 
@@ -22,6 +21,11 @@ engine.
 | `node.py`     | `make_node()`: a `HostNode` (engine, service, workers) for one account, or for a server without accounts                      |
 | `lifespan.py` | What a server starts and stops, in one order: nodes, the address for workers, restored sessions, Gems, remote access          |
 | `routing.py` | `Router` and `Api`: every module of `routes/` declares a `Router`, whose routes FastAPI analyses at their first request, not at the start |
+| `account_mode.py` | What depends on accounts, and turning them on or off while the server runs |
+| `auth/` | Host token, admin token, accounts and their nodes; see `auth/README.md` |
+| `remote_access/` | Use from other devices: entrance, pairing, ways to it; see `remote_access/README.md` |
+| `machines/` | Letting other machines join |
+| `ext/` | What a package needs for routes of its own |
 | `schemas.py`  | Pydantic request/response models (`TerrariumCreate`, `AgentChat`, `ChannelSend`, `FileWrite`, ...)                            |
 | `routes/`     | REST endpoints (one file per resource); see `routes/README.md`                                                                |
 | `ws/`         | WebSocket handlers for streaming events; see `ws/README.md`                                                                   |

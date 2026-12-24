@@ -18,7 +18,9 @@ _llm_list_cli = deferred("kohakuterrarium.cli.identity.llm:list_cli")
 _llm_show_cli = deferred("kohakuterrarium.cli.identity.llm:show_cli")
 _logs_set_cli = deferred("kohakuterrarium.cli.identity.logs:set_cli")
 _logs_show_cli = deferred("kohakuterrarium.cli.identity.logs:show_cli")
-_mcp_add_cli = deferred("kohakuterrarium.cli.identity.mcp:add_or_update_cli")
+_mcp_add_cli = deferred("kohakuterrarium.cli.identity.mcp:add_cli")
+_mcp_edit_cli = deferred("kohakuterrarium.cli.identity.mcp:add_or_update_cli")
+_mcp_test_cli = deferred("kohakuterrarium.cli.identity.mcp:test_cli")
 _mcp_delete_cli = deferred("kohakuterrarium.cli.identity.mcp:delete_cli")
 _mcp_list_cli = deferred("kohakuterrarium.cli.identity.mcp:list_cli")
 _moved_cli = deferred("kohakuterrarium.cli.identity.moved:moved_cli")
@@ -103,8 +105,12 @@ def _dispatch_mcp(args):
     match sub:
         case "list":
             return _mcp_list_cli()
-        case "add" | "edit":
-            return _mcp_add_cli(name)
+        case "add":
+            return _mcp_add_cli(args.words)
+        case "edit":
+            return _mcp_edit_cli(name)
+        case "test":
+            return _mcp_test_cli(name)
         case "delete":
             return _mcp_delete_cli(name) if name else (print("name required") or 1)
     print("Usage: kt config mcp")

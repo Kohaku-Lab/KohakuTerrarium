@@ -211,9 +211,7 @@ class OpenAIProvider(SdkClientMixin, BaseLLMProvider):
         """
         if self._websocket_mode or not is_near(self.base_url):
             return self._timeout
-        return Timeout(
-            max(self._timeout, NEAR_PATIENCE_S), connect=NEAR_CONNECT_S
-        )
+        return Timeout(max(self._timeout, NEAR_PATIENCE_S), connect=NEAR_CONNECT_S)
 
     def prepare_client(self) -> None:
         """Also import the part of the SDK that the first request goes through."""
@@ -616,7 +614,7 @@ class OpenAIProvider(SdkClientMixin, BaseLLMProvider):
             create_kwargs["messages"],
         )
 
-        self._last_usage = {}
+        self._begin_usage()
         tool_call_stream = ToolCallAccumulator()
         pending_calls = tool_call_stream.calls
         progress = ToolCallProgress()

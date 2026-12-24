@@ -59,6 +59,7 @@ from kohakuterrarium.terrarium.resume.workspace import (
 from kohakuterrarium.terrarium.service.limited import received
 from kohakuterrarium.terrarium.service.node.jobs import jobs_of
 from kohakuterrarium.terrarium.service.node.registry import NodeOperation
+from kohakuterrarium.terrarium.guest.seat import seat_who_asks
 from kohakuterrarium.utils.file.path import real_path
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.progress import progress_sink
@@ -676,6 +677,7 @@ class TerrariumSessionAdapter:
             for creature in self._engine.list_creatures()
             if getattr(creature, "graph_id", None) == sid
         ]
+        await seat_who_asks(self._engine, sid)
         # Path validity must be evaluated here; the controller cannot stat the
         # worker's filesystem.
         saved_pwd = str(meta.get("pwd", "") or "")

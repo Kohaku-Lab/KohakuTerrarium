@@ -23,6 +23,9 @@ from kohakuterrarium.builtins.ktui.words import (
     said_by_server,
     say,
 )
+from kohakuterrarium.builtins.module_words import ModuleWords
+from kohakuterrarium.builtins.plugin_catalog import list_catalog_plugins
+from kohakuterrarium.builtins.tool_catalog import list_builtin_tools
 from kohakuterrarium.cli.gem.words import refused
 from kohakuterrarium.core.compact.shown import SKIPPED
 from kohakuterrarium.laboratory.node.apart.words import STOPPED_UNTIL
@@ -107,6 +110,19 @@ def test_a_sentence_has_one_translation():
     """The later of two tables would take the words of the first without a sign."""
     found = Counter(english for table in TABLES for english in table.WORDS)
     assert [english for english, times in found.items() if times > 1] == []
+
+
+@pytest.mark.parametrize("lang", [one for one in OFFERED if one != "en"])
+def test_every_built_in_tool_and_plugin_is_described_in_the_language(lang):
+    built_in = [("tool", name) for name in list_builtin_tools()]
+    built_in += [("plugin", one["name"]) for one in list_catalog_plugins()]
+    left = []
+    for kind, name in built_in:
+        module = {"type": kind, "name": name, "description": "as the code says"}
+        english = ModuleWords(module, "en").about
+        if ModuleWords(module, lang).about in ("as the code says", english):
+            left.append(f"{kind} {name}")
+    assert not left
 
 
 def test_the_line_speaks_the_language_and_keeps_the_keys():

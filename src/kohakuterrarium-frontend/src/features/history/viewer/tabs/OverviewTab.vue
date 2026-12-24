@@ -99,6 +99,7 @@
 import { computed, h } from "vue"
 import { useRoute, useRouter } from "vue-router"
 
+import { formatTokens } from "@/design/format/usage"
 import { plainLine } from "@/features/chat/message/plainText"
 import { exportSession } from "@/features/history/list/exports"
 import MergedSessions from "@/features/history/viewer/MergedSessions.vue"
@@ -153,13 +154,6 @@ function formatDate(iso) {
   } catch {
     return iso
   }
-}
-
-function formatTokens(n) {
-  const v = Number(n || 0)
-  if (v >= 1_000_000) return `${(v / 1_000_000).toFixed(2)}M`
-  if (v >= 1_000) return `${(v / 1_000).toFixed(1)}k`
-  return v.toString()
 }
 
 function openTurn(ht) {

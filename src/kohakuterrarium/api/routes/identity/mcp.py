@@ -1,7 +1,10 @@
-"""Manage, probe, and inspect usage of registered MCP servers."""
+"""Manage, probe, and inspect usage of registered MCP servers.
+
+Everything takes ``node`` for a connected machine, whose creatures use the servers of
+that machine; without it this one is meant.
+"""
 
 import asyncio
-import time
 from typing import Any, Literal
 from urllib.parse import urlsplit
 
@@ -10,30 +13,25 @@ from pydantic import BaseModel
 
 from kohakuterrarium.api.auth import verify_admin_token
 from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
+from kohakuterrarium.api.deps import get_service
+from kohakuterrarium.api.routes.identity.node_routing import (
+    call_node_identity,
+    is_host_target,
+)
 from kohakuterrarium.api.routing import Router
-from kohakuterrarium.errors import MCPError
-from kohakuterrarium.mcp.client import (
-    DEFAULT_MCP_CONNECT_TIMEOUT,
-    MCPClientManager,
-    MCPServerConfig,
-)
+from kohakuterrarium.errors import ConflictError, MCPError
+from kohakuterrarium.mcp.client import FIRST_START_SECONDS
+from kohakuterrarium.mcp.entry.pasted import read_pasted
+from kohakuterrarium.studio.identity.mcp.managed import change, listed, try_server
 from kohakuterrarium.studio.identity.mcp.record import MCPServerPatch, MCPServerRequest
-from kohakuterrarium.studio.identity.mcp.servers import (
-    delete_server,
-    find_server,
-    load_servers,
-    upsert_server,
-)
+from kohakuterrarium.studio.identity.mcp.servers import delete_server, upsert_server
 from kohakuterrarium.studio.identity.mcp.usage import find_creatures_using_server
-from kohakuterrarium.utils.deferred import deferred
-
-said_no = deferred("kohakuterrarium.mcp.refused:said_no")
-Refusal = deferred("kohakuterrarium.utils.refusal:Refusal")
-leaf_exceptions = deferred("kohakuterrarium.mcp.diagnose:leaf_exceptions")
+from kohakuterrarium.terrarium.service.service import TerrariumService
 
 router = Router()
 
-_PROBE_GRACE_SECONDS = 5.0
+# How much longer the host waits than the try on the other machine may take.
+_WAY_SECONDS = 15.0
 # The fields of a server that never hold a key.
 _WITHOUT_KEYS = ("name", "transport", "command", "connect_timeout", "probe_timeout")
 
@@ -49,11 +47,12 @@ class MCPServerEdit(MCPServerPatch):
 
 
 class MCPTestResult(BaseModel):
-    """Report MCP connectivity, advertised tool count, and probe duration."""
+    """Report MCP connectivity, the advertised tools, and probe duration."""
 
     ok: bool
     error: str | None = None
     tool_count: int | None = None
+    tools: list[str] = []
     elapsed_ms: int | None = None
 
 
@@ -65,53 +64,100 @@ class CreatureRef(BaseModel):
     path: str
 
 
+class PastedText(BaseModel):
+    """What the README of a server gives to paste."""
+
+    text: str
+
+
 @router.get("/mcp")
-async def list_mcp_servers(paths: HostPaths = Depends(get_host_paths)):
+async def list_mcp_servers(
+    node: str = "",
+    paths: HostPaths = Depends(get_host_paths),
+    service: TerrariumService = Depends(get_service),
+):
     """Return all registered MCP server configurations.
 
     ``probe_timeout`` on each row is the longest its test route can take, in seconds.
     An account that is no administrator's gets them without what signs in to them.
     """
-    rows = [_row(server) for server in load_servers()]
+    if is_host_target(node):
+        rows = listed()
+    else:
+        there = await call_node_identity(service, node, "list_mcp_servers")
+        rows = there["servers"]
     return {"servers": rows if paths.everything else [_without_keys(r) for r in rows]}
 
 
 @router.post("/mcp", dependencies=[Depends(verify_admin_token)])
-async def add_mcp_server(req: MCPServerRequest):
+async def add_mcp_server(
+    req: MCPServerRequest,
+    node: str = "",
+    service: TerrariumService = Depends(get_service),
+):
     """Validate and persist a complete MCP server registration."""
+    server = req.model_dump()
+    if not is_host_target(node):
+        body = {"server": server}
+        return await call_node_identity(service, node, "save_mcp_server", body)
     try:
-        upsert_server(req.model_dump())
+        upsert_server(server)
     except ValueError as e:
         raise HTTPException(400, str(e)) from e
     return {"status": "saved", "name": req.name}
 
 
+@router.post("/mcp/read", dependencies=[Depends(verify_admin_token)])
+async def read_pasted_servers(body: PastedText) -> dict[str, Any]:
+    """The servers that a pasted text describes; nothing is saved.
+
+    The text is JSON for Claude, Cursor or VS Code, TOML of Codex, a command or an
+    address. ``blanks`` are the places where it leaves something to fill in.
+    """
+    try:
+        return read_pasted(body.text).to_dict()
+    except MCPError as e:
+        raise HTTPException(400, str(e)) from e
+
+
 @router.patch("/mcp/{name}", dependencies=[Depends(verify_admin_token)])
-async def patch_mcp_server(name: str, body: MCPServerEdit):
+async def patch_mcp_server(
+    name: str,
+    body: MCPServerEdit,
+    node: str = "",
+    service: TerrariumService = Depends(get_service),
+):
     """Overlay explicitly supplied fields onto an existing MCP server.
 
     Unknown servers return 404, invalid merged configurations 400, and a server that
     changed since ``based_on`` was read 409.
     """
-    existing = find_server(name)
-    if existing is None:
-        raise HTTPException(404, f"MCP server not found: {name}")
-    if body.based_on is not None and body.based_on != _row(existing):
-        raise HTTPException(409, f"MCP server changed since it was read: {name}")
-    patch = body.model_dump(exclude_unset=True, exclude={"based_on"})
-    merged = {**existing, **patch}
-    # The path identity is authoritative even if model behavior changes later.
-    merged["name"] = name
+    given = {
+        "name": name,
+        "changes": body.model_dump(exclude_unset=True, exclude={"based_on"}),
+        "based_on": body.based_on,
+    }
+    if not is_host_target(node):
+        return await call_node_identity(service, node, "change_mcp_server", given)
     try:
-        upsert_server(merged)
+        server = change(**given)
+    except LookupError as e:
+        raise HTTPException(404, str(e)) from e
+    except ConflictError as e:
+        raise HTTPException(409, str(e)) from e
     except ValueError as e:
         raise HTTPException(400, str(e)) from e
-    return {"status": "saved", "name": name, "server": merged}
+    return {"status": "saved", "name": name, "server": server}
 
 
 @router.delete("/mcp/{name}", dependencies=[Depends(verify_admin_token)])
-async def remove_mcp_server(name: str):
+async def remove_mcp_server(
+    name: str, node: str = "", service: TerrariumService = Depends(get_service)
+):
     """Delete a registered MCP server by immutable name."""
+    if not is_host_target(node):
+        body = {"name": name}
+        return await call_node_identity(service, node, "remove_mcp_server", body)
     if not delete_server(name):
         raise HTTPException(404, f"MCP server not found: {name}")
     return {"status": "removed", "name": name}
@@ -122,41 +168,34 @@ async def remove_mcp_server(name: str):
     response_model=MCPTestResult,
     dependencies=[Depends(verify_admin_token)],
 )
-async def test_mcp_server(name: str) -> MCPTestResult:
+async def test_mcp_server(
+    name: str,
+    body: MCPServerPatch | None = None,
+    node: str = "",
+    service: TerrariumService = Depends(get_service),
+) -> MCPTestResult:
     """Connect, list advertised tools, and disconnect.
 
-    The connect uses the server's ``connect_timeout`` (20 seconds when
-    unset). Failures are returned as ``ok=False`` with the root cause
-    rather than as server errors.
+    ``body`` holds changes of the server that are not saved. The connect uses the
+    server's ``connect_timeout``; without one an address has 20 seconds and a program
+    three minutes, because it may download itself first. Failures are returned as
+    ``ok=False`` with the root cause rather than as server errors.
     """
-    server = find_server(name)
-    if server is None:
-        raise HTTPException(404, f"MCP server not found: {name}")
-    limit = _probe_limit(server)
-    start = time.monotonic()
+    changes = body.model_dump(exclude_unset=True) if body is not None else {}
+    if not is_host_target(node):
+        patience = await _patience_there(service, node, name, changes)
+        result = await call_node_identity(
+            service,
+            node,
+            "test_mcp_server",
+            {"name": name, "changes": changes},
+            timeout=patience,
+        )
+        return MCPTestResult(**result)
     try:
-        result = await asyncio.wait_for(_probe_server(server), timeout=limit)
-    except MCPError as e:
-        return MCPTestResult(
-            ok=False,
-            error=said_no(name, e),
-            elapsed_ms=int((time.monotonic() - start) * 1000),
-        )
-    except asyncio.TimeoutError:
-        late = Refusal("away", f"{name} (MCP)").plain()
-        return MCPTestResult(
-            ok=False,
-            error=f"{late}\nprobe timed out after {limit:g}s",
-            elapsed_ms=int((time.monotonic() - start) * 1000),
-        )
-    except Exception as e:
-        return MCPTestResult(
-            ok=False,
-            error=_probe_error_text(e),
-            elapsed_ms=int((time.monotonic() - start) * 1000),
-        )
-    elapsed = int((time.monotonic() - start) * 1000)
-    return MCPTestResult(ok=True, tool_count=result["tool_count"], elapsed_ms=elapsed)
+        return MCPTestResult(**await try_server(name, changes))
+    except LookupError as e:
+        raise HTTPException(404, str(e)) from e
 
 
 @router.get("/mcp/{name}/usage", response_model=list[CreatureRef])
@@ -170,28 +209,14 @@ async def mcp_server_usage(name: str) -> list[CreatureRef]:
     return [CreatureRef(**r) for r in refs]
 
 
-async def _probe_server(server: dict[str, Any]) -> dict[str, Any]:
-    """Connect to a registry entry and return its advertised tool count.
-
-    ``${VAR}`` markers are expanded for the connection only, and shutdown
-    is attempted for every outcome.
-    """
-    cfg = MCPServerConfig.from_entry(server)
-    cfg.connect_timeout = _probe_timeout(server)
-    mgr = MCPClientManager()
-    try:
-        info = await mgr.connect(cfg)
-        return {"tool_count": len(info.tools or [])}
-    finally:
-        try:
-            await mgr.shutdown()
-        except Exception:  # pragma: no cover - defensive
-            pass
-
-
-def _row(server: dict[str, Any]) -> dict[str, Any]:
-    """A server as the list shows it."""
-    return {**server, "probe_timeout": _probe_limit(server)}
+async def _patience_there(
+    service: TerrariumService, node: str, name: str, changes: dict[str, Any]
+) -> float:
+    """How long to wait for a try on another machine."""
+    there = await call_node_identity(service, node, "list_mcp_servers")
+    saved = [s.get("probe_timeout") for s in there["servers"] if s.get("name") == name]
+    known = [*saved, changes.get("connect_timeout"), FIRST_START_SECONDS]
+    return max(float(one or 0) for one in known) + _WAY_SECONDS
 
 
 def _without_keys(row: dict[str, Any]) -> dict[str, Any]:
@@ -203,27 +228,3 @@ def _without_keys(row: dict[str, Any]) -> dict[str, Any]:
     host = address.netloc.rpartition("@")[2]
     shown = {key: row[key] for key in _WITHOUT_KEYS if key in row}
     return {**shown, "url": f"{address.scheme}://{host}" if host else ""}
-
-
-def _probe_timeout(server: dict[str, Any]) -> float:
-    """Return the entry's positive ``connect_timeout`` or the default."""
-    try:
-        value = float(server.get("connect_timeout") or 0)
-    except (TypeError, ValueError):
-        value = 0.0
-    return value if value > 0 else float(DEFAULT_MCP_CONNECT_TIMEOUT)
-
-
-def _probe_limit(server: dict[str, Any]) -> float:
-    """Return how long the test route waits on this entry before giving up."""
-    return _probe_timeout(server) + _PROBE_GRACE_SECONDS
-
-
-def _probe_error_text(error: BaseException) -> str:
-    """Render a probe failure as its root cause, typed MCP errors verbatim."""
-    if isinstance(error, MCPError):
-        return str(error)
-    root = leaf_exceptions(error)[0]
-    if isinstance(root, MCPError):
-        return str(root)
-    return f"{type(root).__name__}: {root}" if str(root) else type(root).__name__

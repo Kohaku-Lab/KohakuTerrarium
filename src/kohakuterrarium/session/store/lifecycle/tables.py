@@ -8,12 +8,20 @@ from kohakuvault import KVault
 
 from kohakuterrarium.session.store.events.path_codec import coded_events, writes_nodes
 from kohakuterrarium.session.store.lifecycle.table_policy import TablePolicy
+from kohakuterrarium.session.store.records.secret_rows import (
+    MOVED_KEY,
+    SettingsTable,
+    WatchedSettingsTable,
+    move_secrets,
+)
 from kohakuterrarium.session.store.records.storage import ConversationTable
 from kohakuterrarium.session.vault.held import HeldWrites
 from kohakuterrarium.session.vault.lenient import LenientTable
 from kohakuterrarium.session.vault.pages import PAGE_SIZE
 from kohakuterrarium.session.vault.read import open_read_table_or_absent
-from kohakuterrarium.session.vault.watched import WatchedTable
+from kohakuterrarium.utils.logging import get_logger
+
+logger = get_logger(__name__)
 
 # Open order; each table is assigned as soon as it opens so a failed open
 # can release the ones before it.
@@ -76,8 +84,8 @@ def open_store_tables(
             table = getattr(store, name)
             held = writes.table(table, name, buffers=name == "events")
             setattr(store, name, held)
-    store.meta = LenientTable(store.meta)
-    store.state = WatchedTable(store.state, store.tell_state)
+    store.meta = SettingsTable(store.meta)
+    store.state = WatchedSettingsTable(store.state, store.tell_state)
     store.messages = LenientTable(store.messages)
     store.events = coded_events(
         store.events,
@@ -87,3 +95,12 @@ def open_store_tables(
     store.conversation = ConversationTable(
         LenientTable(store.conversation), store.messages, store.meta
     )
+
+
+def clean_settings(store: Any) -> None:
+    """Take the secrets out of the settings that an earlier KT wrote into the file."""
+    try:
+        if move_secrets(store.meta.raw, store.state.raw):
+            store.meta[MOVED_KEY] = True
+    except Exception as exc:
+        logger.warning("Settings of a session not cleaned", error=str(exc))

@@ -3,6 +3,7 @@
 from collections.abc import Mapping
 from typing import Any
 
+from kohakuterrarium.core.config.secrets.marks import as_variables
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.terrarium.config import CreatureConfig
 from kohakuterrarium.terrarium.creature.naming import saved_first_name
@@ -29,8 +30,8 @@ def written_recipe(
 
     ``own`` holds what each creature is without the recipe, by id
     (:func:`~kohakuterrarium.terrarium.recipe.written.own.own_configs`); an entry
-    says only what differs from it. Conversations, memory, looks, machines and
-    working folders are no part of a recipe.
+    says only what differs from it, and ``${NAME}`` for a secret. Conversations,
+    memory, looks, machines and working folders are no part of a recipe.
     """
     called = _member_names(manifest)
     known_as = _known_as(manifest, called)
@@ -58,7 +59,7 @@ def written_recipe(
     recipe["creatures"] = creatures
     if channels:
         recipe["channels"] = channels
-    return {"terrarium": literally(recipe)}
+    return {"terrarium": as_variables(literally(recipe))}
 
 
 def _member_names(manifest: GraphManifest) -> dict[str, str]:

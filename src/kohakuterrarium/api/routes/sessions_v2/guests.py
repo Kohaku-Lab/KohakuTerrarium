@@ -32,7 +32,9 @@ class InvitationPayload(BaseModel):
 
 def _links_of(conn: Request, session: OpenSession, user: User | None) -> list[Link]:
     owners = owned_ids(get_auth_config(conn), user)
-    return LinkKeys().of_session(session.graph_id, session.session_name, owners)
+    return LinkKeys().of_session(
+        session.graph_id, session.session_name, owners, session.known_guests
+    )
 
 
 async def _open(service: TerrariumService, session_id: str) -> OpenSession:

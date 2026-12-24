@@ -176,6 +176,27 @@ WORDS = {
         "{model}은(는) 실행되는 곳에서 도구 호출을 받지 않아 KT가 호출을 텍스트로 쓰게 합니다. 도구 호출을 받는 모델보다는 잘 작동하지 않습니다.",
         "{model} nimmt dort, wo es läuft, keine Werkzeugaufrufe an. KT lässt es sie deshalb als Text schreiben. Das geht weniger gut als mit einem Modell, das sie annimmt.",
     ),
+    "This creature works without {key}, which is not on the computer it runs on: write it into {file}, then open the session again.": (
+        "這隻生物現在沒有 {key} 可用，因為它執行所在的電腦上沒有這個值：把它寫進 {file}，再重新開啟工作階段。",
+        "这只生物现在没有 {key} 可用，因为它运行所在的电脑上没有这个值：把它写进 {file}，再重新打开会话。",
+        "このクリーチャーは {key} なしで動いています。動いているコンピューターにその値がありません。{file} に書いてから、セッションを開き直してください。",
+        "이 크리처는 {key} 없이 작동합니다. 실행 중인 컴퓨터에 그 값이 없습니다. {file}에 적은 뒤 세션을 다시 여세요.",
+        "Diese Kreatur arbeitet ohne {key}, das auf ihrem Computer nicht vorhanden ist: Trag es in {file} ein und öffne die Sitzung dann neu.",
+    ),
+    "This creature works without {key}, which is not on the computer it runs on: give it there with “{command}”, then open the session again.": (
+        "這隻生物現在沒有 {key} 可用，因為它執行所在的電腦上沒有這個值：在那裡用「{command}」輸入，再重新開啟工作階段。",
+        "这只生物现在没有 {key} 可用，因为它运行所在的电脑上没有这个值：在那里用“{command}”输入，再重新打开会话。",
+        "このクリーチャーは {key} なしで動いています。動いているコンピューターにその値がありません。そこで「{command}」で入力してから、セッションを開き直してください。",
+        "이 크리처는 {key} 없이 작동합니다. 실행 중인 컴퓨터에 그 값이 없습니다. 그 컴퓨터에서 ‘{command}’로 입력한 뒤 세션을 다시 여세요.",
+        "Diese Kreatur arbeitet ohne {key}, das auf ihrem Computer nicht vorhanden ist: Gib es dort mit „{command}“ ein und öffne die Sitzung dann neu.",
+    ),
+    "This creature works without {key}, which is not on the computer it runs on: give it again in the options of “{options}”.": (
+        "這隻生物現在沒有 {key} 可用，因為它執行所在的電腦上沒有這個值：在「{options}」的選項裡再填一次。",
+        "这只生物现在没有 {key} 可用，因为它运行所在的电脑上没有这个值：在“{options}”的选项里再填一次。",
+        "このクリーチャーは {key} なしで動いています。動いているコンピューターにその値がありません。「{options}」のオプションでもう一度入力してください。",
+        "이 크리처는 {key} 없이 작동합니다. 실행 중인 컴퓨터에 그 값이 없습니다. ‘{options}’의 옵션에서 다시 입력하세요.",
+        "Diese Kreatur arbeitet ohne {key}, das auf ihrem Computer nicht vorhanden ist: Gib es in den Optionen von „{options}“ noch einmal ein.",
+    ),
     "The plugin “{plugin}” failed in {hook}, so it did nothing there.": (
         "外掛「{plugin}」在 {hook} 出錯，所以沒有起作用。",
         "插件“{plugin}”在 {hook} 出错，所以没有起作用。",

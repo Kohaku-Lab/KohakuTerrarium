@@ -5,6 +5,7 @@
       <span class="flex-1 kt-text-micro text-warm-500 tabular-nums">{{ group.models.length || "" }}</span>
       <button v-if="group.listed && group.models.length" type="button" class="btn-icon !w-7 !h-7" :title="t('settings.models.add')" :aria-label="t('settings.models.add')" data-provider-add @click="emit('add', group.name)"><span class="i-carbon-add" /></button>
     </header>
+    <OlderPackage v-if="group.newer" :provider="group" class="mb-1.5" />
     <div class="kt-v2-card divide-y divide-[var(--v2-line)] overflow-hidden">
       <ModelRow v-for="model in shown" :key="presetKey(model)" :model="model" :uses="usesOf(model)" @open="emit('open', model)" @use="(kind) => emit('use', kind, model)" @duplicate="emit('duplicate', model)" @remove="emit('remove', model)" />
       <div v-if="!group.models.length" class="px-4 py-1.5 min-h-11 flex items-center gap-3" data-no-model>
@@ -21,6 +22,7 @@ import { computed, ref } from "vue"
 
 import KButton from "@/design/ActionButton.vue"
 import ModelRow from "@/features/settings/models/list/ModelRow.vue"
+import OlderPackage from "@/features/models/inventory/OlderPackage.vue"
 import { fold } from "@/features/models/inventory/modelOrder"
 import { presetKey } from "@/features/settings/models/presetModel"
 import { useI18n } from "@/platform/i18n/i18n"

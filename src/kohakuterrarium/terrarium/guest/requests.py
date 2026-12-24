@@ -9,7 +9,7 @@ from kohakuterrarium.external.types import is_guest
 from kohakuterrarium.terrarium.creature.naming import graph_members
 from kohakuterrarium.terrarium.creature.ops import wire_creature_on_engine
 from kohakuterrarium.terrarium.guest.record import next_messages
-from kohakuterrarium.terrarium.guest.seat import hear_channels, leave, record_of
+from kohakuterrarium.terrarium.guest.seat import give_up, hear_channels, record_of
 from kohakuterrarium.terrarium.guest.talk import (
     ask_user,
     find_channel,
@@ -172,7 +172,7 @@ def _follow_folder(engine: "Terrarium", guest: "Creature") -> None:
 
 async def _leave(engine: "Terrarium", guest: "Creature", body: dict) -> dict[str, Any]:
     guest.agent.output_router.widgets.questions.cancel_all()
-    await leave(engine, guest)
+    await give_up(engine, guest)
     return {"left": True}
 
 

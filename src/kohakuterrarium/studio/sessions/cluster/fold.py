@@ -18,7 +18,7 @@ from kohakuterrarium.studio.node.sessions.here import creatures_here, is_session
 from kohakuterrarium.studio.sessions.cluster.members import saved_id, saved_member
 from kohakuterrarium.studio.sessions.handles import SessionListing
 from kohakuterrarium.studio.sessions.registry import meta_for
-from kohakuterrarium.studio.sessions.remote_meta import is_away, own_name
+from kohakuterrarium.studio.sessions.remote_meta import is_missing, own_name
 from kohakuterrarium.terrarium.multi_node.absent import absent_rows, known_row
 from kohakuterrarium.terrarium.multi_node.cluster import cluster_groups, groups_of
 from kohakuterrarium.terrarium.multi_node.record import record_of
@@ -56,7 +56,9 @@ def home_member(service: "TerrariumService", session_id: str) -> str:
         return here
     known = meta_for(service)
     there = [
-        sid for sid in members if sid in known and not is_away(service, known[sid])
+        sid
+        for sid in members
+        if sid in known and not is_missing(service, sid, known[sid])
     ]
     began = {sid: str(known[sid].get("created_at") or "~") for sid in there}
     return min(there, key=lambda sid: (began[sid], sid), default=session_id)
@@ -152,7 +154,7 @@ def fold_session_creatures(
 
     ``None`` when ``primary_sid`` is not the primary of a cluster in
     ``service._cluster_links``. Those of this computer come first; members on
-    workers that are away are left out.
+    workers that are away, or do not run them again yet, are left out.
     """
     members = cluster_groups(service).get(primary_sid)
     if not members or len(members) < 2:
@@ -161,7 +163,7 @@ def fold_session_creatures(
     seen = {creature["creature_id"] for creature in creatures}
     for sid in sorted(members):
         meta = meta_registry.get(sid)
-        if meta is None or not meta.get("on_node") or is_away(service, meta):
+        if meta is None or not meta.get("on_node") or is_missing(service, sid, meta):
             continue
         for creature in worker_creatures(service, sid, meta):
             if creature["creature_id"] not in seen:

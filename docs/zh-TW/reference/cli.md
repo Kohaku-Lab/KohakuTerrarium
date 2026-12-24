@@ -95,6 +95,7 @@ kt run @kt-biome/creatures/swe --llm anthropic/claude-sonnet-5.6 \
   只在連接埠上等候、沒有人連上、什麼都沒輸出，stderr 就會寫出它的名字，執行以 `0` 結束，伺服器也一起結束。
   加上 `--task-background-wait inf` 就連它也等，直到你停下它。其他不會自己結束的指令
   （例如監看檔案的）一律會等。
+- 以 `/` 開頭的輸入是指令或技能，和聊天裡一樣：`--task "/release 1.2"`。指令的輸出寫到 stdout。在 Git Bash 裡要先設 `MSYS_NO_PATHCONV=1`，否則 `/release` 會被改成路徑。
 - stdout 只輸出最後一段有內容的回覆。錯誤與工作階段提示輸出到 stderr。生物設定的輸入與
   預設輸出不會掛載。
 - 結束碼：`0` 執行完成；`1` 執行失敗（或生物無法啟動，包括模型沒有憑證）；
@@ -142,7 +143,7 @@ Positional：
 
 ### `kt list`
 
-列已安裝的套件與本地 agent。
+列已安裝的套件與本地 agent。落後的套件多一行，寫著新的版本與取得它的指令（[有新版的時候](../guides/packages.md#有新版的時候)）。
 
 ```
 kt list [--path agents]
@@ -241,7 +242,7 @@ kt setup --check [--json]
 
 檢查環境：設定目錄、已安裝套件、KT 自己的函式庫、終端機指令、桌面視窗支援、預設模型。全部通過時結束碼才是 `0`。檢查之後會列出現在開放的事，和 **設定 → 安全檢查** 是同一份清單：讀取這台電腦上正在執行的伺服器；沒有伺服器時，只看這台電腦本身。這份清單不影響結束碼。
 
-KT 的函式庫如果缺少、版本不合或少了檔案，會列出是哪一個，以及修復這份安裝的那一個指令。`PATH` 上有不只一個 KT 時，會全部列出並附上各自的移除指令；`kt --version` 也會列出。
+KT 的函式庫如果缺少、版本不合或少了檔案，會列出是哪一個，以及修復這份安裝的那一個指令。`PATH` 上有不只一個 KT 時，會全部列出並附上各自的移除指令；`kt --version` 也會列出。落後的套件以 `!` 列出。
 
 ```
 kt doctor [target] [--llm NAME] [--ping] [--home-dir PATH]
@@ -514,7 +515,7 @@ kt config llm default [name]
 
 #### `kt config key set`
 
-把 API key 存到 `~/.kohakuterrarium/api_keys.yaml`。沒給 `value` 時會遮罩提示輸入。這台電腦上執行中的 KT 會在下一輪採用。
+把 API key 存到 `~/.kohakuterrarium/api_keys.yaml`。沒給 `value` 時會遮罩提示輸入。這台電腦上執行中的 KT 會在下一輪採用。`<provider>` 也可以是對話裡那一行給出的名稱（如 `session-key:…`），用來補上[工作階段缺少的金鑰](../guides/sessions.md#工作階段裡的金鑰和密碼)。
 
 ```
 kt config key set <provider> [value]
@@ -537,7 +538,8 @@ kt config key delete <provider>
 管理全域 MCP server 目錄 (`~/.kohakuterrarium/mcp_servers.yaml`)。
 
 - `list`：顯示檔案路徑與 server 清單。
-- `add [name]`：會一項一項問：transport（`stdio`、`streamable_http` 或 `sse`；也接受 `sse` 的舊名稱 `http`）、command、args、env、URL、headers 和連線時限。args、env 和 headers 用 JSON 寫。不認識的 transport 會被拒絕，並列出可以用的。
+- `test <name>`：把伺服器啟動一次並列出它的工具，或說明為什麼不能用。
+- `add [name] [指令 | URL | JSON]`：伺服器的 README 給的內容，例如 `kt config mcp add npx -y @playwright/mcp@latest`（[看得懂哪些](../guides/mcp.md#貼上-readme-給的內容)）。沒有給時，`kt` 會請你貼上。直接按 Enter 就一項一項問：transport（`stdio`、`streamable_http` 或 `sse`；也接受 `sse` 的舊名稱 `http`）、command、args、env、URL、headers 和連線時限。args、env 和 headers 用 JSON 寫。不認識的 transport 會被拒絕，並列出可以用的。
 - `edit <name>`：互動式編輯。
 - `delete <name>`：移除條目。
 
@@ -626,6 +628,17 @@ kt model list [--all]
 kt model default <name>
 kt model show <name>
 ```
+
+---
+
+## 用量與費用：`kt usage`
+
+```bash
+kt usage [days]
+```
+
+這台電腦的工作階段最近幾天（預設 7 天，包含今天）用了多少 token、花了多少錢：總計，以及依日期、模型、用途、
+生物與工作階段分開。下面列出 KT 已登入的訂閱還剩多少。見[費用](../guides/cost.md)。
 
 ---
 

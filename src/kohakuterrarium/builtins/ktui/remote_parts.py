@@ -9,6 +9,7 @@ from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any
 from urllib.parse import quote
 
+from kohakuterrarium.builtins.ktui.format import said_at
 from kohakuterrarium.builtins.ktui.remote_line import TRY_SECONDS
 from kohakuterrarium.core.channel import generate_message_id
 from kohakuterrarium.terrarium.service.dto import SentToChannel
@@ -28,7 +29,9 @@ class RemoteTriggers:
         infos = []
         for row in rows:
             try:
-                created = datetime.fromisoformat(str(row.get("created_at")))
+                created = datetime.fromisoformat(
+                    str(row.get("created_at"))
+                ).astimezone()
             except ValueError:
                 created = datetime.now()
             infos.append(
@@ -110,7 +113,7 @@ class RemoteChannel:
                 sender=str(m.get("sender", "")),
                 content=m.get("content", ""),
                 message_id=str(m.get("message_id", "") or ""),
-                timestamp=m.get("timestamp"),
+                timestamp=said_at(m),
                 quote=m.get("quote"),
             )
             for m in history

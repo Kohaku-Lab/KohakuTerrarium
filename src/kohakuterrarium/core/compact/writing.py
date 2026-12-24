@@ -17,11 +17,14 @@ from kohakuterrarium.core.compact.text import (
 )
 from kohakuterrarium.core.conversation.slips import without_slip_text
 from kohakuterrarium.core.conversation.text_size import text_tokens
+from kohakuterrarium.core.metrics_hook import observe_usage
 from kohakuterrarium.errors import LLMError
-from kohakuterrarium.llm.cost import add_cost, call_cost, identity
+from kohakuterrarium.llm.cost import add_cost, call_cost, identity, selector_of
 from kohakuterrarium.llm.profiles.compact_model import compact_model_for
 from kohakuterrarium.llm.recovery.errors import ErrorClass, classify_openai_error
 from kohakuterrarium.llm.room import room_of
+from kohakuterrarium.llm.stream.closing import closed_after
+from kohakuterrarium.llm.usage import take_lost_usage
 from kohakuterrarium.utils.deferred import deferred, deferred_module
 from kohakuterrarium.utils.logging import get_logger
 
@@ -63,13 +66,9 @@ class Writer:
 
 def own_writer(llm: Any, answer: int, window: int) -> Writer:
     """The creature's own model, for a context of ``window`` tokens."""
-    provider, model = identity(llm)
-    chosen = getattr(llm, "_model_identity", None)
-    name = getattr(chosen, "preset", None) or model
-    name = f"{provider}/{name}" if provider and name else name
     # One that refuses nothing would silently leave out what is too long.
     room = summary_input_tokens(window, answer) if room_of(llm).small else 0
-    return Writer(llm, name, answer, room, window)
+    return Writer(llm, selector_of(llm), answer, room, window)
 
 
 async def chosen_writer(name: str, answer: int, window: int, own: Any) -> Writer:
@@ -207,8 +206,10 @@ class SummaryWriting:
         result = ""
         before = getattr(writer.llm, "last_usage", None)
         try:
-            async for chunk in writer.llm.chat(messages, stream=True, max_tokens=most):
-                result += chunk
+            answer = writer.llm.chat(messages, stream=True, max_tokens=most)
+            async with closed_after(answer):
+                async for chunk in answer:
+                    result += chunk
         finally:
             self._count_request(writer.llm, before)
         if getattr(writer.llm, "answer_was_cut", False) is True:
@@ -220,8 +221,13 @@ class SummaryWriting:
     def _count_request(self, llm: Any, before: Any) -> None:
         """Count what the provider reported since ``before``, its usage until then."""
         usage = getattr(llm, "last_usage", None)
-        if usage is before or not isinstance(usage, Mapping) or not usage:
-            return
+        if usage is not before and isinstance(usage, Mapping) and usage:
+            self._count(llm, usage)
+        for lost in take_lost_usage(llm):
+            self._count(llm, lost)
+
+    def _count(self, llm: Any, usage: Mapping[str, Any]) -> None:
+        observe_usage(llm, usage)
         for name in COUNTS:
             self.used[name] = self.used.get(name, 0) + int(usage.get(name) or 0)
         self.used["total_tokens"] = (

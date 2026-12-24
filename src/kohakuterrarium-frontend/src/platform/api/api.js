@@ -134,9 +134,13 @@ async function followOperation(config, onStatus) {
   return response
 }
 
-/** Requests whose work may outlast one response: same shape as ``api.post`` / ``api.delete``. */
+/**
+ * Requests whose work may outlast one response: same shape as ``api.post`` / ``api.delete``.
+ * ``onStatus`` hears how far a post is.
+ */
 export const detached = {
-  post: (url, data, config = {}) => followOperation({ ...config, method: "post", url, data }),
+  post: (url, data, config = {}, onStatus) =>
+    followOperation({ ...config, method: "post", url, data }, onStatus),
   delete: (url, config = {}) => followOperation({ ...config, method: "delete", url }),
 }
 
@@ -1079,9 +1083,19 @@ export const sessionAPI = {
     return data
   },
 
-  /** Conversations that are still open, whether live or dormant; `running` gives the live ones. */
-  async listOpen({ running = false } = {}) {
-    const { data } = await api.get("/sessions/open", running ? { params: { running } } : undefined)
+  /**
+   * Conversations that are still open, whether live or dormant; `running` gives the live ones.
+   * With the mark `since` the answer is what changed, `{mark, whole, rows, gone}`, or of an older
+   * server the whole list. `told`: the change feed has said that something did.
+   */
+  async listOpen(ask = {}) {
+    const { data } = await api.get("/sessions/open", { params: ask })
+    return data
+  },
+
+  /** `{open, projects, recent}`: what a page that begins reads of the session files. */
+  async sidebar() {
+    const { data } = await api.get("/sidebar")
     return data
   },
 
@@ -1404,6 +1418,22 @@ export const sessionAPI = {
     return data
   },
 
+  /** What deleting several sessions in one go concerns. */
+  async describeDeletions(names) {
+    const { data } = await api.post("/sessions/deletion", { names })
+    return data
+  },
+
+  /**
+   * Delete several sessions as `delete` does; answers which are gone and which `failed`.
+   * `onStatus` gets the running operation, with its `done` of `total` once it knows them.
+   */
+  async deleteSeveral(names, { artifacts = false } = {}, onStatus) {
+    const body = { names, artifacts }
+    const { data } = await detached.post("/sessions/delete", body, {}, onStatus)
+    return data
+  },
+
   /** What deleting a session concerns: its other files, its pearls, its machine. */
   async describeDeletion(sessionName) {
     const { data } = await api.get(`/sessions/${sessionName}/deletion`, { params: { team: true } })
@@ -1419,6 +1449,18 @@ export const sessionAPI = {
   /** Name a session; empty clears the name. */
   async setTitle(sessionName, title) {
     const { data } = await api.put(`/sessions/${sessionName}/title`, { title })
+    return data
+  },
+
+  /** What became of the work its open proposals hand in: `{[id]: {in} | {gone}}`. */
+  async questionsSince(sessionName) {
+    const { data } = await api.get(`/sessions/${sessionName}/questions/since`)
+    return data.since
+  },
+
+  /** Say "no, or not now" to an open question; the session is not started for it. */
+  async declineQuestion(sessionName, id) {
+    const { data } = await api.post(`/sessions/${sessionName}/questions/${id}/decline`)
     return data
   },
 
@@ -1798,16 +1840,21 @@ export const settingsAPI = {
     return data
   },
   // MCP server management
-  async listMCP() {
-    const { data } = await api.get("/settings/mcp")
+  async listMCP(node = "_host") {
+    const { data } = await api.get("/settings/mcp", _nodeQuery(node))
     return data
   },
-  async addMCP(server) {
-    const { data } = await api.post("/settings/mcp", server)
+  /** The servers a pasted text describes, and the places it leaves open; saves nothing. */
+  async readMCP(text) {
+    const { data } = await api.post("/settings/mcp/read", { text })
     return data
   },
-  async removeMCP(name) {
-    const { data } = await api.delete(`/settings/mcp/${name}`)
+  async addMCP(server, node = "_host") {
+    const { data } = await api.post("/settings/mcp", server, _nodeQuery(node))
+    return data
+  },
+  async removeMCP(name, node = "_host") {
+    const { data } = await api.delete(`/settings/mcp/${encodeURIComponent(name)}`, _nodeQuery(node))
     return data
   },
   /**
@@ -1817,18 +1864,22 @@ export const settingsAPI = {
    * @param {string} name
    * @param {object} patch
    */
-  async patchMCP(name, patch) {
-    const { data } = await api.patch(`/settings/mcp/${name}`, patch)
+  async patchMCP(name, patch, node = "_host") {
+    const target = `/settings/mcp/${encodeURIComponent(name)}`
+    const { data } = await api.patch(target, patch, _nodeQuery(node))
     return data
   },
   /**
    * Probe an MCP server: connect, list_tools, disconnect.
-   * ``probeTimeout`` is the server row's ``probe_timeout`` in seconds.
-   * @returns {Promise<{ok: boolean, error: string|null, tool_count: number|null, elapsed_ms: number|null}>}
+   * ``probeTimeout`` is the server row's ``probe_timeout`` in seconds; ``changes`` are
+   * tried without being saved.
+   * @returns {Promise<{ok: boolean, error: string|null, tool_count: number|null, tools: string[], elapsed_ms: number|null}>}
    */
-  async testMCP(name, probeTimeout = null) {
-    const { data } = await api.post(`/settings/mcp/${name}/test`, undefined, {
-      timeout: mcpProbeTimeout(probeTimeout),
+  async testMCP(name, probeTimeout = null, { node = "_host", changes } = {}) {
+    const there = _nodeQuery(node)
+    const { data } = await api.post(`/settings/mcp/${encodeURIComponent(name)}/test`, changes, {
+      ...there,
+      timeout: mcpProbeTimeout(probeTimeout) + (there ? nodeProxiedTimeout(2) : 0),
     })
     return data
   },

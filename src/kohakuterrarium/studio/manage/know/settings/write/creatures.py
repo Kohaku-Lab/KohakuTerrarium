@@ -63,7 +63,7 @@ def _config_of(name: str, reach: Any) -> Path:
 
 def _is_closed(path: str) -> bool:
     steps = path.split(".")
-    return bool(_CLOSED & set(steps)) or names_secret(path)
+    return bool(_CLOSED & set(steps)) or any(map(names_secret, steps))
 
 
 def _flat(value: Any, path: str = "") -> dict[str, Any]:

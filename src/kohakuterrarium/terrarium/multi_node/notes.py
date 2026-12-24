@@ -65,7 +65,7 @@ class Notes(Generic[N]):
         for key, (note, number) in list(self._notes.items()):
             if number is not None and self._line is not None:
                 if self._line.is_gone(number):
-                    del self._notes[key]
+                    self._notes.pop(key, None)
                     continue
             found.append(note)
         return found

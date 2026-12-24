@@ -215,6 +215,10 @@ async def test_a_desk_is_created_once_and_started_again(fake, tmp_path):
     create = fake.last("create")
     assert f"type=bind,source={tmp_path},target=/work" in create
     assert create[create.index("--network") + 1] == "bridge"
+    # beside other containers it gives way, and alone it may use every processor
+    shares = ("--cpu-shares", "128")
+    assert create[create.index(shares[0]) + 1] == shares[1]
+    assert "--cpus" not in create
     # nothing of the desktop is reachable from the network of this computer
     assert not {"-p", "--publish", "-P", "--privileged"} & set(create)
     zone = next(arg for arg in create if arg.startswith("TZ="))
@@ -226,6 +230,7 @@ async def test_a_desk_is_created_once_and_started_again(fake, tmp_path):
     await docker_place.stop(desk)
     await docker_place.open(desk)
     assert "create" not in fake.verbs()
+    assert fake.last("update")[1:] == (*shares, name)
     # the program is copied before each start, so an update reaches old desktops
     assert fake.verbs().index("cp") < fake.verbs().index("start")
 
