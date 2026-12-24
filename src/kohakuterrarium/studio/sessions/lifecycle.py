@@ -800,8 +800,8 @@ async def add_creature(
 
     The creature joins the session's member group, so it stays in the
     session until removed. ``is_privileged`` None makes it privileged, as any
-    creature the user adds. A team gets it at its :func:`cluster_fold.home_member`.
-    ``sent`` as in :func:`start_creature`.
+    creature the user adds. ``sent`` as in :func:`start_creature`. A team gets it at
+    its :func:`cluster_fold.home_member`.
     """
     session_id = cluster_fold.home_member(service, session_id)
     if is_session_here(service, session_id):

@@ -2,19 +2,13 @@ import { flushPromises, mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
-const { browseDirectories, makeFolder, pickFolderNative } = vi.hoisted(() => ({
+const { browseDirectories, makeFolder, pickFolderNative, at } = vi.hoisted(() => ({
+  at: vi.fn(),
   browseDirectories: vi.fn(),
   makeFolder: vi.fn(),
   pickFolderNative: vi.fn(),
 }))
-const made = []
-vi.mock("@/platform/api/api", () => ({
-  filesAPI: {
-    browseDirectories,
-    makeFolder,
-    at: (node) => ({ makeFolder: async (path) => made.push([node, path]) }),
-  },
-}))
+vi.mock("@/platform/api/api", () => ({ filesAPI: { browseDirectories, makeFolder, at } }))
 vi.mock("@/platform/desktop/hostBridge", () => ({ pickFolderNative }))
 vi.mock("@/platform/i18n/i18n", () => ({ useI18n: () => ({ t: (key) => key }) }))
 
@@ -115,6 +109,20 @@ describe("DirectoryPickerDialog on another machine", () => {
     )
     const wrapper = await openThere()
     expect(pickFolderNative).not.toHaveBeenCalled()
+    at.mockImplementation((node) => ({
+      makeFolder: async (made) =>
+        (there[made] = folderListing(`${made} on ${node}`, "/worker/old")),
+    }))
+    await wrapper.get("[data-testid=picker-new-folder]").trigger("click")
+    await wrapper.get("[data-testid=picker-folder-name]").setValue("new")
+    await wrapper.get("[data-testid=picker-make-folder]").trigger("click")
+    await flushPromises()
+    expect(wrapper.get("[data-testid=picker-path]").attributes("title")).toBe(
+      "/worker/old/new on worker-1",
+    )
+    expect(makeFolder).not.toHaveBeenCalled()
+    await button(wrapper, "up").trigger("click")
+    await flushPromises()
     await entry(wrapper, "/worker/old/src").trigger("click")
     await button(wrapper, "selectHighlighted").trigger("click")
     expect(wrapper.emitted("pick")).toEqual([["/worker/old/src"]])
@@ -129,22 +137,6 @@ describe("DirectoryPickerDialog on another machine", () => {
     if (by === "enter") await input.trigger("keyup.enter")
     else await button(wrapper, "selectHighlighted").trigger("click")
     expect(wrapper.emitted("pick")).toEqual([["/worker/new"]])
-  })
-
-  it("makes a new folder on that machine", async () => {
-    browseDirectories.mockImplementation(async (path) => ({
-      current: { name: path, path },
-      parent: "/worker",
-      directories: [],
-    }))
-    const wrapper = mountPicker({ onNode: "worker-1", initialPath: "/worker/old" })
-    await wrapper.setProps({ modelValue: true })
-    await flushPromises()
-    await wrapper.get('[data-testid="picker-new-folder"]').trigger("click")
-    await wrapper.get('[data-testid="picker-folder-name"]').setValue("new")
-    await wrapper.get('[data-testid="picker-make-folder"]').trigger("click")
-    await flushPromises()
-    expect(made).toEqual([["worker-1", "/worker/old/new"]])
   })
 })
 

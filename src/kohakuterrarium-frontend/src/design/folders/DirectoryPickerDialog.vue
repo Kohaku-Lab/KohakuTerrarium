@@ -120,8 +120,6 @@ const remote = computed(() => Boolean(props.onNode && props.onNode !== "_host"))
 const title = computed(() => [t("studio.picker.title"), ...(remote.value ? [props.onNode] : [])].join(" · "))
 
 const localOpen = ref(false)
-/** The other machine did not list its folders: the path is typed. */
-const unlisted = ref(false)
 const loading = ref(false)
 const showLoading = ref(false)
 const error = ref("")
@@ -131,6 +129,8 @@ const roots = ref([])
 const directories = ref([])
 const selectedPath = ref("")
 const blocked = ref([])
+// Whether that machine does not list its folders, and the path is only typed.
+const unlisted = ref(false)
 
 // The path in the bar while it is typed, and the name of a folder to make.
 const typing = ref(false)
@@ -204,7 +204,7 @@ async function open() {
   roots.value = []
   directories.value = []
   selectedPath.value = ""
-  unlisted.value = typing.value = naming.value = false
+  typing.value = naming.value = unlisted.value = false
   typed.value = ""
   blocked.value = []
   let listed = initial ? await browseTo(initial) : false
