@@ -53,7 +53,8 @@ class Menus:
         there = self._calls.entries(window)
         if not there:
             raise MenuError(
-                "this program draws its menu by itself, if it has one; click on it"
+                "this program draws its menu by itself, if it has one; click on it and then "
+                "on the entry, or press the shortcut of the entry"
             )
         above, found = "the menu bar", None
         for name in (part.strip() for part in path.split(BETWEEN)):

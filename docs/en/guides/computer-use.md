@@ -90,36 +90,41 @@ the programs are downloaded after you accept it.
 
 ### Windows programs in the background
 
-The creature opens programs of your Windows. Their windows open behind yours, and the driver [cua-driver](https://github.com/trycua/cua) sends them clicks and
-keys directly. Your mouse, your keyboard and the window you are in stay yours.
+The creature opens programs of your Windows. Their windows open behind yours, and
+KohakuTerrarium sends them clicks and keys directly, partly through
+[cua-driver](https://github.com/trycua/cua). Your mouse, your keyboard and the window you
+are in stay yours.
 
-| Works | Mostly does not work |
+| Works | Does not work |
 | --- | --- |
-| Clicks, straight drags, typing, single keys | Shortcuts that no menu names |
-| In programs with an ordinary Windows menu bar: its menus and the shortcuts written in them | Menus a program draws itself, except by clicks |
-| Scrolling in ordinary lists and text fields | The mouse wheel in other programs |
-| Dialogs, buttons, tool bars | Curved drags in one stroke |
+| Clicks, straight drags, typing, keys and shortcuts of a program | Shortcuts of Windows itself, such as Win+R |
+| Menus, dialogs, buttons, tool bars | Curved drags in one stroke |
+| The mouse wheel in most programs | Keys in some apps from the Store, such as Calculator |
 | Reading words in Latin, Chinese and Japanese letters | Reading Korean and Russian |
 
-VS Code, Obsidian and other programs that are a browser underneath have an entrance for
-developers. When the creature starts such a program, KohakuTerrarium opens that entrance
-for itself alone, and everything in the program then works. What was tried:
+What was tried:
 
 | Program | What works |
 | --- | --- |
-| VS Code, Obsidian, started by the creature | clicks, typing, shortcuts, wheel, menus |
-| The same, already running | clicks and menus; typing and shortcuts do not |
-| Notepad, Notepad++ | clicks, typing, menus and their shortcuts, wheel |
-| Paint, Calculator, File Explorer | clicks; in Paint also drawing and menus |
-| LibreOffice | clicks, typing, wheel; saving by its button; no menus and no shortcuts |
-| Chrome, Edge | clicks only; for websites use the [browser](browser.md) |
-| Windows Terminal | no typing; a creature runs commands with its own tools |
+| Notepad, Notepad++, LibreOffice Writer | clicks, typing, shortcuts, wheel, menus |
+| VS Code, Obsidian | the same, also when they were already running |
+| Chrome, Edge | the same, and page dialogs in KohakuTerrarium's own browser |
+| Paint | clicks, drawing, shortcuts, wheel, menus |
+| File Explorer | clicks, shortcuts, renaming |
+| Windows Terminal | typing, Enter, arrow keys, Ctrl+C |
+| Calculator | its buttons; no keys |
 | Discord, Slack, Microsoft Office | not tested |
 
-If VS Code or Obsidian is already running, a file the creature opens lands there. It then
-asks you to close the program, or changes the file with a script. When the session stops,
-VS Code closes and shows unsaved text again at its next start. When KohakuTerrarium is cut
-off in the middle of its work, the program goes on with everything in it.
+**Websites** open in KohakuTerrarium's own browser when the creature has the
+[browser](browser.md). You sign in there yourself with **Sign in to websites** in
+**Settings > Computer and browser**. When the creature has no browser, or KohakuTerrarium's
+own cannot open, your browser opens instead, with your logins; so does it when you ask for
+a window you have open.
+
+If VS Code or Obsidian is already running, a file the creature opens lands there. When the
+session stops, VS Code closes and shows unsaved text again at its next start. When
+KohakuTerrarium is cut off in the middle of its work, the program goes on with everything
+in it.
 
 Reading words needs Microsoft's Visual C++ runtime, which most computers have. Where it is
 missing, the row in the settings links to Microsoft's installer; all else works without it.

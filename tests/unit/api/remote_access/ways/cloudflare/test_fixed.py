@@ -138,6 +138,18 @@ async def test_names_that_do_not_work_say_why_and_can_be_chosen_again(make, tmp_
     assert len(list((tmp_path / "cloudflare").glob("kohakuterrarium-*"))) == 1
 
 
+async def test_a_try_without_network_loses_neither_tunnel_nor_name(make, tmp_path):
+    """Fault: the known tunnel was forgotten, and its name was refused as taken."""
+    remote = make()
+    await _log_in(remote, tmp_path)
+    assert (await _choose(remote, "kt.example.com")) is None
+    await remote.forget_setup(WAY)
+    (tmp_path / "refuse").touch()
+    assert (await _choose(remote, "kt.example.com"))["reason"] == "setup_failed"
+    (tmp_path / "refuse").unlink()
+    assert (await _choose(make(), "kt.example.com")) is None
+
+
 async def test_a_login_that_is_given_up_can_be_started_again(make, tmp_path):
     remote = make()
     (tmp_path / "refuse").touch()
