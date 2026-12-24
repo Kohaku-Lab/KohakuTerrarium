@@ -49,7 +49,7 @@ Positional：
 | `--log-stderr` | `auto\|on\|off` | `auto` | 把日誌也顯示在終端機（stderr）；日誌一定會寫進 `~/.kohakuterrarium/logs/` 裡的檔案。`auto` = 給了 `--log-level`，而且 `--mode` 不是 `cli`、`tui`、`ktui` 時顯示；沒給 `--log-level` 就只顯示錯誤，而執行任務、輸入文字或用管線傳入文字時連錯誤的日誌也不顯示，因為執行本身會印出錯誤。`on` = 永遠顯示；`off` = 永不。需要在 stderr 看到完整日誌的服務，用 `--log-stderr on` 啟動。 |
 | `--session` | path | 自動 | 要寫入的工作階段檔；相對路徑從目前資料夾算起。不給路徑時，在工作階段資料夾裡建一個新檔。 |
 | `--no-session` | flag |（無）| 完全不做持久化。 |
-| `--llm` | str |（無）| 覆寫 LLM profile，recipe 的每隻生物都適用 (例如 `codex/gpt-6-sol`、`anthropic/claude-opus-4.7`)。接受 variation selector，見 [configuration 參考](configuration.md#variation-selector)。 |
+| `--llm` | str |（無）| 覆寫 LLM profile，recipe 的每隻生物都適用 (例如 `codex/gpt-6.2-sol`、`anthropic/claude-opus-5.6`)。接受 variation selector，見 [configuration 參考](configuration.md#variation-selector)。 |
 | `--mode` | `cli\|plain\|tui\|ktui\|none` | 設定的 I/O | `cli`：在捲動區裡的 rich CLI。`tui`：全螢幕 TUI，recipe 的每隻生物與每條頻道各有一個分頁。`ktui`：`kt ui` 的前端。`plain`：輸入一行行的文字、輸出純文字，不管設定檔寫什麼輸入與輸出；recipe 則由 root（或第一隻生物）對話。不給這個旗標或給 `none` 時不掛任何介面，由生物自己設定的輸入與輸出驅動，bot 與監聽器需要這樣。recipe 裡的生物同樣使用自己設定的輸入，讀終端機的輸入除外。不給旗標、在終端機裡、且沒有任何成員帶觸發器、啟動提示或這樣的輸入時，由 root（或第一隻生物）接收輸入的文字，除非它自己的 `input` 不是終端機類；要看整個團隊就給模式。`none` 從不讀終端機。在終端機裡，`/exit` 或輸入結束會結束執行；沒有終端機時見下文。 |
 | `--add` | 路徑或套件參照 |（無）| 在同一個圖裡多加一隻生物；和使用者加入的其他生物一樣是特權。可重複。 |
 | `--channel` | str |（無）| 建立共享頻道，圖裡每隻生物都 listen 也都能送。可重複。 |
@@ -453,7 +453,7 @@ kt config provider delete <name> [--presets | --no-presets]
 
 #### `kt config llm show`
 
-印出完整 preset：name、provider、backend type、model、`max_context` / `max_output`、base URL、`api_key_env`、temperature、reasoning effort、service tier、目前的 variation selection (若有)、preset 宣告的 variation group 與對應 selector 範例 (例如 `anthropic/claude-opus-4.7@reasoning=xhigh`)，以及 `extra_body`。
+印出完整 preset：name、provider、backend type、model、`max_context` / `max_output`、base URL、`api_key_env`、temperature、reasoning effort、service tier、目前的 variation selection (若有)、preset 宣告的 variation group 與對應 selector 範例 (例如 `anthropic/claude-opus-5.6@reasoning=xhigh`)，以及 `extra_body`。
 
 ```
 kt config llm show <name>

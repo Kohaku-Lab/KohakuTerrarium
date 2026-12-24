@@ -60,7 +60,7 @@ logger = get_logger(__name__)
 
 # Defaults for auto-compaction.
 # max_tokens is the model's context window size. Set this to match
-# the model you are using (e.g. 272000 for gpt-5.4, 1000000 for Gemini 3).
+# the model you are using (e.g. 1050000 for gpt-6.2-sol, 200000 for Claude Haiku 4.5).
 # threshold triggers compaction when prompt_tokens reaches this fraction
 # of max_tokens. If context somehow exceeds max_tokens, emergency truncation.
 DEFAULT_MAX_TOKENS = 256_000

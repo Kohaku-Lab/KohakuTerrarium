@@ -13,13 +13,14 @@ from typing import Any
 from prompt_toolkit.completion import Completer, Completion
 from prompt_toolkit.document import Document
 
-from kohakuterrarium.llm.presets.catalog import iter_all_presets
+from kohakuterrarium.llm.presets.catalog import is_offered, iter_all_presets
 
 
 def _model_completions(prefix: str, agent: Any | None = None) -> list[tuple[str, str]]:
     """Suggest provider-qualified model profiles, also matching bare names."""
     out: list[tuple[str, str]] = []
-    for provider, name, data in iter_all_presets():
+    offered = sorted(iter_all_presets(), key=lambda one: not is_offered(one[2]))
+    for provider, name, data in offered:
         identifier = f"{provider}/{name}"
         if not (identifier.startswith(prefix) or name.startswith(prefix)):
             continue

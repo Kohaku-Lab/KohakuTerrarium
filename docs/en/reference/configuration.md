@@ -100,7 +100,7 @@ All fields may also be set at the top level for backward compatibility.
 
 | Field | Type | Default | Description |
 |---|---|---|---|
-| `llm` | str | `""` | Profile reference in `~/.kohakuterrarium/llm_profiles.yaml` (e.g. `codex/gpt-6-sol`, `anthropic/claude-opus-4.7`). May carry an inline variation selector, e.g. `anthropic/claude-opus-4.7@reasoning=xhigh`. `llm_profile` is another name of it. |
+| `llm` | str | `""` | Profile reference in `~/.kohakuterrarium/llm_profiles.yaml` (e.g. `codex/gpt-6.2-sol`, `anthropic/claude-opus-5.6`). May carry an inline variation selector, e.g. `anthropic/claude-opus-5.6@reasoning=xhigh`. `llm_profile` is another name of it. |
 | `model` | str | `""` | Inline model id if `llm` unset. Also accepts a `name@group=option` selector. |
 | `provider` | str | `""` | Disambiguator when `model` is set and the same model id is bound to multiple backends (e.g. `openai` vs `openrouter`). |
 | `variation_selections` | dict[str,str] | `{}` | Per-group variation overrides, `{group_name: option_name}`. See [Variation selector](#variation-selector). |
@@ -117,7 +117,7 @@ All fields may also be set at the top level for backward compatibility.
 | `extra_body` | dict | `{}` | Deep-merged onto the resolved preset's `extra_body` (which may already carry variation patches). |
 | `tool_doc_mode`, `background_jobs`, `mcp_tool_listing`, `include_tools_in_prompt`, `include_hints_in_prompt`, `max_messages`, `ephemeral`, `tool_format`, `sanitize_orphan_tool_calls`, `pwd_guard` | | | Mirror top-level fields. |
 
-Canonical model identifiers are `provider/name[@group=option,...]`. The runtime stores and surfaces this full identifier (for `/model`, session-info events, and UI display), so a round-trip like `/model openai/gpt-5.4@reasoning=high` is stable.
+Canonical model identifiers are `provider/name[@group=option,...]`. The runtime stores and surfaces this full identifier (for `/model`, session-info events, and UI display), so a round-trip like `/model openai/gpt-6.2-sol@reasoning=high` is stable.
 
 Resolution order per turn (see `llm/profiles/resolve.py:resolve_controller_llm`):
 
@@ -138,9 +138,9 @@ on the controller.
 Shorthand forms (usable in `--llm`, `controller.llm`, or `controller.model`):
 
 ```text
-anthropic/claude-opus-4.7@reasoning=xhigh                 # one group = option
-codex/gpt-6-sol@reasoning=xhigh,speed=fast      # multiple groups, comma-separated
-anthropic/claude-opus-4.7@xhigh                           # bare option; auto-resolves
+anthropic/claude-opus-5.6@reasoning=xhigh                 # one group = option
+codex/gpt-6.2-sol@reasoning=xhigh,speed=fast      # multiple groups, comma-separated
+anthropic/claude-opus-5.6@xhigh                           # bare option; auto-resolves
                                                 # to the single matching group
                                                 # (fails if ambiguous)
 ```
@@ -149,7 +149,7 @@ Explicit form (preferred when the selector is assembled in config):
 
 ```yaml
 controller:
-  llm: anthropic/claude-opus-4.7
+  llm: anthropic/claude-opus-5.6
   variation_selections:
     reasoning: xhigh
   # or, single-option shorthand:
@@ -174,8 +174,8 @@ the provider. The size is a whole number of tokens or `<n>k` / `<n>m`
 result is whole: `1.5m`). It combines with other groups:
 
 ```text
-codex/gpt-6.1-sol@reasoning=high,context=500k
-codex/gpt-6.1-sol@context=500000                # same budget
+codex/gpt-6.2-sol@reasoning=high,context=500k
+codex/gpt-6.2-sol@context=500000                # same budget
 ```
 
 The canonical identifier writes the size in its shortest form
@@ -201,13 +201,14 @@ different path:
 
 | Provider | Canonical path | Notes |
 |---|---|---|
-| Codex (ChatGPT-OAuth) | top-level `reasoning_effort`, `service_tier` | GPT-6 Sol effort: `low\|medium\|high\|xhigh\|max`. Fast mode: use the `speed=fast` variation on `codex/gpt-6-sol`, which maps to `service_tier: priority`. Setting `service_tier: fast` literally is rejected by the OpenAI API. |
-| OpenAI direct (`-api` presets) | `extra_body.reasoning.effort` | Full scale `none\|low\|medium\|high\|xhigh`. |
-| OpenRouter (`-or` presets) | `extra_body.reasoning.effort` | Each model has its own scale out of `none\|minimal\|low\|medium\|high\|xhigh\|max`; a preset made in the model picker offers what OpenRouter reports for the model. |
+| Codex (ChatGPT-OAuth) | top-level `reasoning_effort`, `service_tier` | Effort: `low\|medium\|high\|xhigh\|max`. Fast mode: use the `speed=fast` variation on `codex/gpt-6.2-sol`, which maps to `service_tier: priority`. Setting `service_tier: fast` literally is rejected by the OpenAI API. |
+| OpenAI direct | `extra_body.reasoning.effort` | Full scale `none\|low\|medium\|high\|xhigh\|max`. |
+| OpenRouter | `extra_body.reasoning.effort` | Each model has its own scale out of `none\|minimal\|low\|medium\|high\|xhigh\|max`; a preset made in the model picker offers what OpenRouter reports for the model. |
 | Anthropic direct | `extra_body.output_config.effort` | Compat endpoint silently drops top-level `reasoning_effort` / `service_tier`. Every Claude preset from Opus 4.7, Sonnet 5 and Haiku 5.5 on: `low\|medium\|high\|xhigh\|max`. Haiku 4.5 uses the older `thinking.budget_tokens`. |
-| Gemini direct | `extra_body.google.thinking_config.thinking_level` | `LOW\|MEDIUM\|HIGH` (Pro) or `MINIMAL\|LOW\|MEDIUM\|HIGH` (Flash / Flash-Lite). |
+| Gemini direct | `extra_body.extra_body.google.thinking_config.thinking_level` | `MINIMAL` to `XHIGH`; each model has its own scale. |
+| DeepSeek, Qwen, MiniMax | `extra_body.reasoning_effort` | Each model has its own scale. |
 
-Anthropic-via-OpenRouter (`claude-*-or`) presets ship with
+Anthropic-via-OpenRouter presets ship with
 `extra_body.cache_control: {type: ephemeral}` pre-set; your inline
 `controller.extra_body` is deep-merged over it and can disable or replace
 it.
@@ -1222,13 +1223,13 @@ compact_model: <preset name>   # optional: model for compaction
 # Optional exact sub-agent name → default model selector mapping.
 subagent_models:
   explore: openrouter/mimo-v2.6-pro
-  worker: codex/gpt-6-sol
+  worker: codex/gpt-6.2-sol
 
 # Optional defaults for creatures spawned by group_add_node.
 # Keys are normalized @pkg/... refs; default is global.
 child_models:
   default: openrouter/mimo-v2.6-pro
-  "@kt-biome/creatures/swe": codex/gpt-6-sol
+  "@kt-biome/creatures/swe": codex/gpt-6.2-sol
 
 backends:
   <provider-name>:
@@ -1276,7 +1277,7 @@ as a whole.
 ```yaml
 presets:
   openai:
-    gpt-5.5:
+    gpt-6.2-sol:
       changes:
         max_context: 200000
         extra_body: {reasoning: {effort: low}}
@@ -1322,7 +1323,7 @@ backends:
 presets:
   gateway:
     Gemini:
-      model: google-ai-studio/gemini-4-argon
+      model: google-ai-studio/gemini-4-carbon
       api_dialect: gemini
     Other:
       model: other-model
@@ -1494,8 +1495,8 @@ backends:
 
 presets:
   minimax-anthropic:
-    minimax-m2.7:
-      model: MiniMax-M2.7
+    minimax-m4:
+      model: MiniMax-M4
       max_context: 200000
       max_output: 2048
 ```

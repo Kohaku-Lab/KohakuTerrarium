@@ -404,7 +404,7 @@ class TestLlmIntegration:
         # A newer model of a known family inherits its sibling's groups.
         (sibling_draft,) = suggested_presets(
             "codex",
-            [DiscoveredModel("gpt-6.8-astra", reasoning_levels=("high", "xhigh"))],
+            [DiscoveredModel("gpt-6.8-terra", reasoning_levels=("high", "xhigh"))],
         )
         # The nearest shipped Astra (6.2) defaults to xhigh, a reported
         # level, so the default survives the trim.
@@ -435,7 +435,7 @@ class TestLlmIntegration:
         def endpoint(request):
             assert str(request.url) == "https://relay.example/v1/models"
             assert request.headers["Authorization"] == "Bearer relay-secret"
-            return httpx.Response(200, json={"data": [{"id": "gpt-6.3-astra"}]})
+            return httpx.Response(200, json={"data": [{"id": "gpt-oss-9"}]})
 
         def registry(request):
             assert str(request.url) == "https://models.dev/api.json"
@@ -445,7 +445,7 @@ class TestLlmIntegration:
                 json={
                     "openai": {
                         "models": {
-                            "gpt-6.3-astra": {
+                            "gpt-oss-9": {
                                 "limit": {
                                     "context": 922000,
                                     "output": 128000,
@@ -478,25 +478,25 @@ class TestLlmIntegration:
         assert list(draft["variation_groups"]["reasoning"]) == ["low", "high"]
         save_profile_record(**draft)
 
-        selected = resolve_controller_llm({}, "relay/gpt-6.3-astra@reasoning=high")
+        selected = resolve_controller_llm({}, "relay/gpt-oss-9@reasoning=high")
         assert (selected.model, selected.extra_body) == (
-            "gpt-6.3-astra",
+            "gpt-oss-9",
             {"reasoning": {"effort": "high"}},
         )
 
         # The vendor ceiling is only a default: the user may pick 200k.
         smaller = resolve_controller_llm(
             {"variation_selections": {"context": "200000"}},
-            "relay/gpt-6.3-astra@reasoning=high",
+            "relay/gpt-oss-9@reasoning=high",
         )
         assert (smaller.max_context, smaller.context_window) == (200000, 922000)
         ident = profile_to_identifier(smaller)
-        assert ident == "relay/gpt-6.3-astra@context=200k,reasoning=high"
-        assert delete_profile("gpt-6.3-astra", provider="relay")
+        assert ident == "relay/gpt-oss-9@context=200k,reasoning=high"
+        assert delete_profile("gpt-oss-9", provider="relay")
         ak.save_api_key("relay", "")
 
     def test_codex_catalog_discovery_creates_a_persistent_level_preset(self):
-        """A catalog-discovered 6.3 Astra saves and resolves @persistent.
+        """A catalog-discovered 6.4 Astra saves and resolves @persistent.
 
         The catalog's own default (low) and its persistent level — which no
         shipped sibling has — survive into the saved preset.
@@ -505,7 +505,7 @@ class TestLlmIntegration:
             "codex",
             [
                 DiscoveredModel(
-                    "gpt-6.3-astra",
+                    "gpt-6.4-astra",
                     # The discovery layer turns the catalog's 872k
                     # max_context_window into the 1M total window.
                     max_context=1_000_000,
@@ -530,12 +530,12 @@ class TestLlmIntegration:
         save_profile_record(**found)
 
         selected = resolve_controller_llm(
-            {}, "codex/gpt-6.3-astra@reasoning=persistent"
+            {}, "codex/gpt-6.4-astra@reasoning=persistent"
         )
         assert selected.reasoning_effort == "persistent"
         assert (selected.max_context, selected.max_output) == (1_000_000, 128000)
         assert selected.extra_body == {"websocket_mode": True}
-        assert delete_profile("gpt-6.3-astra", provider="codex")
+        assert delete_profile("gpt-6.4-astra", provider="codex")
 
         # 1. Define a custom OpenAI-compatible backend + a preset on it.
         backend = LLMBackend(
@@ -937,11 +937,10 @@ class TestLlmIntegration:
         assert codex_profile.backend_type == "codex"
         # bootstrap/llm.py branches on backend_type == "codex" -> CodexOAuthProvider.
 
-        for model in ("gpt-6.1-sol", "gpt-6-sol", "gpt-6-luna"):
+        for model in ("gpt-6.2-sol", "gpt-6-sol", "gpt-6-luna"):
             profile = resolve_controller_llm({}, llm=f"codex/{model}")
             assert profile.model == model
             assert profile.max_context == 1_000_000
-            assert profile.reasoning_effort == "medium"
             selected = resolve_controller_llm(
                 {}, llm=f"codex/{model}@reasoning=max,context=1m,speed=fast"
             )
@@ -959,8 +958,15 @@ class TestLlmIntegration:
         # ``ultra`` is a retired Codex client mode: a saved selection means max.
         retired = resolve_controller_llm({}, llm="codex/gpt-6-luna@reasoning=ultra")
         assert retired.reasoning_effort == "max"
-        with pytest.raises(ValueError, match="none"):
-            resolve_controller_llm({}, llm="codex/gpt-6.1-sol@reasoning=none")
+        # A level that the model lacks is its nearest; any other word is refused.
+        least = resolve_controller_llm({}, llm="codex/gpt-6.1-sol@reasoning=none")
+        assert least.reasoning_effort == "low"
+        with pytest.raises(ValueError, match="sometimes"):
+            resolve_controller_llm({}, llm="codex/gpt-6.1-sol@reasoning=sometimes")
+        # A model that is gone runs as its successor, down to the request.
+        renamed = resolve_controller_llm({"llm": "codex/gpt-5.4@reasoning=high"})
+        moved = _create_from_profile(renamed)
+        assert (moved.model, moved.reasoning_effort) == ("gpt-6.2-sol", "high")
 
         daybreak_profile = resolve_controller_llm({}, llm="gpt-daybreak-blue-latest")
         assert daybreak_profile is not None

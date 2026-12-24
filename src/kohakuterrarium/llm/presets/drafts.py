@@ -15,14 +15,15 @@ from typing import Any
 from kohakuterrarium.llm.catalog_endpoints import catalog_kind
 from kohakuterrarium.llm.presets.catalog import get_all_presets
 from kohakuterrarium.llm.presets.groups import (
-    _ANTHROPIC_EFFORT_47_GROUP,
-    _GEMINI_THINKING_GROUP_WITH_MINIMAL,
-    _GPT6_REASONING_GROUP,
-    _GROK_EFFORT_GROUP,
-    _OPENAI_56_REASONING_GROUP,
-    _OR_REASONING_GROUP_TOP,
+    CLAUDE_EFFORTS,
+    CODEX_EFFORTS,
+    GEMINI_LEVELS,
+    GROK_EFFORTS,
+    OPENAI_EFFORTS,
+    PLAIN_EFFORTS,
     REASONING_GROUPS,
     REASONING_ORDER,
+    ROUTER_EFFORTS,
 )
 from kohakuterrarium.llm.presets.store import load_presets
 from kohakuterrarium.llm.profiles.backend_registry import exclusive_to
@@ -87,14 +88,16 @@ _ANTHROPIC_ENDPOINT = "https://api.anthropic.com"
 # Per backend kind: the group name and the built-in group whose request field
 # a reported level is written to.
 _KIND_TEMPLATES: dict[str, tuple[str, dict[str, dict[str, Any]]]] = {
-    "codex": ("reasoning", _GPT6_REASONING_GROUP),
-    "openai": ("reasoning", _OPENAI_56_REASONING_GROUP),
-    "openrouter": ("reasoning", _OR_REASONING_GROUP_TOP),
-    "gemini": ("thinking", _GEMINI_THINKING_GROUP_WITH_MINIMAL),
-    "anthropic": ("reasoning", _ANTHROPIC_EFFORT_47_GROUP),
-    "grok": ("reasoning", _GROK_EFFORT_GROUP),
-    "deepseek": ("reasoning", {"high": {"extra_body.reasoning_effort": "high"}}),
-    "opencode-go": ("reasoning", {"high": {"extra_body.reasoning_effort": "high"}}),
+    "codex": ("reasoning", CODEX_EFFORTS),
+    "openai": ("reasoning", OPENAI_EFFORTS),
+    "openrouter": ("reasoning", ROUTER_EFFORTS),
+    "gemini": ("thinking", GEMINI_LEVELS),
+    "anthropic": ("reasoning", CLAUDE_EFFORTS),
+    "grok": ("reasoning", GROK_EFFORTS),
+    "deepseek": ("reasoning", PLAIN_EFFORTS),
+    "opencode-go": ("reasoning", PLAIN_EFFORTS),
+    "qwen": ("reasoning", PLAIN_EFFORTS),
+    "minimax": ("reasoning", PLAIN_EFFORTS),
 }
 
 
