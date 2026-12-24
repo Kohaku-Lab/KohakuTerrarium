@@ -22,7 +22,8 @@ class SentPrompt:
     """The system prompt, tools and pins of the requests of one conversation.
 
     ``sections`` holds ``[key, digest, label]`` and ``tools`` ``[name, digest]``.
-    ``at`` is the time of the newest request and ``model`` what answered it.
+    ``at`` is the time of the newest request and ``model`` what answered it. ``room`` is
+    the context of a small one that its server told, 0 otherwise.
     """
 
     text: str
@@ -32,6 +33,7 @@ class SentPrompt:
     tools: list[list[str]] = field(default_factory=list)
     native: list[str] = field(default_factory=list)
     pins: list[dict[str, Any]] = field(default_factory=list)
+    room: int = 0
     id: str = field(default_factory=lambda: uuid.uuid4().hex[:12])
 
     def later(self, at: float) -> "SentPrompt":

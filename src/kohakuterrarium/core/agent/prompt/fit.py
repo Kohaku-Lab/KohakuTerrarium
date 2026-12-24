@@ -26,6 +26,8 @@ from kohakuterrarium.utils.logging import get_logger
 logger = get_logger(__name__)
 
 INFO = "info"
+# What a creature needs most when little fits: to read up, and to keep notes.
+_ALWAYS = (INFO, "memory")
 # The parts of a prompt that are about one tool, whose name follows.
 _OF_A_TOOL = ("guidance:", "function:", "doc:")
 # Of a token budget, the bytes of the index of skills: a sixteenth of the context.
@@ -122,8 +124,8 @@ def _with_fewer_tools(
 def _in_order(agent: Any, names: Iterable[str]) -> tuple[list[str], list[list[str]]]:
     """The names of tools with the most needed ones first, and those KT adds in groups.
 
-    First come the ones that the model asked for, ``info``, the tools of the creature
-    in the order of its configuration, and its sub-agents.
+    First come the ones that the model asked for, ``info`` and ``memory``, the tools of
+    the creature in the order of its configuration, and its sub-agents.
     """
     registry = agent.registry
     configured = [str(getattr(one, "name", one)) for one in agent.config.tools]
@@ -131,7 +133,7 @@ def _in_order(agent: Any, names: Iterable[str]) -> tuple[list[str], list[list[st
     subagents = registry.list_subagents()
     own, families = [], {}
     for name in names:
-        if registry.was_asked_for(name) or name == INFO:
+        if registry.was_asked_for(name) or name in _ALWAYS:
             own.append((0, name))
         elif name in places:
             own.append((1 + places[name], name))

@@ -37,7 +37,8 @@ from kohakuterrarium.core.slips.model import Slip
 from kohakuterrarium.llm.base import ToolSchema
 from kohakuterrarium.llm.cache_lifetime import UNSTATED
 from kohakuterrarium.llm.message import Message
-from kohakuterrarium.llm.room import Room, room_of
+from kohakuterrarium.llm.room import ROOMY, Room, room_of
+from kohakuterrarium.llm.served import Served
 from kohakuterrarium.prompt.aggregator import plugin_sections
 from kohakuterrarium.prompt.sections import (
     MANAGED,
@@ -54,6 +55,8 @@ from kohakuterrarium.utils.logging import get_logger
 logger = get_logger(__name__)
 
 PIN_SECTION = "pin:"
+# A server may be given more context meanwhile.
+_ROOM_HOLDS_S = 24 * 3600.0
 
 
 def model_identity(llm: Any) -> str:
@@ -87,7 +90,9 @@ class AgentPromptMixin:
         # The context that the prompt was composed for.
         self._prompt_room = Room()
         # The notes about the server of the model that the user has read.
-        self.told_of_model: set[tuple[Any, ...]] = set()
+        self.told_of_model: set[Any] = set()
+        # What the server of the model told of it before this turn.
+        self.model_server: Served | None = None
         # What the next request tells the model.
         self._prompt_addition: Slip | None = None
 
@@ -187,6 +192,16 @@ class AgentPromptMixin:
         if room.small or before.small:
             self.refresh_system_prompt()
 
+    def _recall_room(self, record: SentPrompt | None) -> None:
+        """Take the context that a silent server told in a refusal before KT was started."""
+        llm = self.llm
+        if record is None or not record.room or getattr(llm, "told_window", 0):
+            return
+        llm.told_window = record.room
+        old = time.time() - record.at > _ROOM_HOLDS_S
+        if old or model_identity(llm) != record.model:
+            llm.told_window = 0
+
     def renew_for_room(self) -> bool:
         """Build a sent prompt anew when its model turned out to have a small context."""
         before = self._prompt_room
@@ -247,6 +262,7 @@ class AgentPromptMixin:
         message = self._system_message()
         if message is None:
             return
+        self._recall_room(self._sent_prompt(message))
         self.follow_room()
         self.follow_prompt_sources()
         messages = self.controller.conversation.get_messages()
@@ -278,6 +294,7 @@ class AgentPromptMixin:
             tools=tool_marks(live),
             native=self._native_names(),
             pins=self.controller.pinned.hold(),
+            room=told if (told := getattr(self.llm, "told_window", 0)) < ROOMY else 0,
         )
         self._sent_schemas = (record.id, live)
         keep_sent_prompt(message, record)

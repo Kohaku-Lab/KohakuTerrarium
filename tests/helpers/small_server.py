@@ -133,7 +133,7 @@ class SmallServer:
                 if self.loaded:
                     row["loaded_context_length"] = self.room
                 return 200, {"object": "list", "data": [row]}
-        if path == "/v1/chat/completions":
+        if path in ("/v1/chat/completions", "/v1/messages"):
             return None
         if self.kind == "lmstudio":
             return 200, {"error": f"Unexpected endpoint or method. (GET {path})"}
@@ -145,7 +145,11 @@ class SmallServer:
         self.loaded = True
         if body.get("tools") and not self.calls_tools:
             return self._refuse(*self._no_tools())
-        size = request_tokens(body)
+        # In the Messages API the instructions stand beside the messages, and vLLM keeps
+        # room for the longest answer that the request allows.
+        size = request_tokens(body) + tokens_of(body.get("system") or "")
+        if "system" in body and self.kind == "vllm":
+            size += body["max_tokens"]
         messages, lost = body["messages"], 0
         if size > self.room:
             if self.kind != "ollama":
@@ -213,6 +217,31 @@ class SmallServer:
         return 400, {"error": {"message": said, "type": "invalid_request_error"}}
 
 
+def _as_message(answer: Answer, fake: SmallServer) -> str:
+    """The events of the Messages API for an ``answer`` that is only text."""
+    usage = {"input_tokens": fake.seen[-1].tokens, "output_tokens": 0}
+    message = {"id": "m", "type": "message", "role": "assistant", "content": []}
+    message |= {"model": fake.name, "stop_reason": None, "usage": usage}
+    text = {"type": "text_delta", "text": answer.text}
+    events: list[Body] = [
+        {"type": "message_start", "message": message},
+        {
+            "type": "content_block_start",
+            "index": 0,
+            "content_block": {"type": "text", "text": ""},
+        },
+        {"type": "content_block_delta", "index": 0, "delta": text},
+        {"type": "content_block_stop", "index": 0},
+        {
+            "type": "message_delta",
+            "delta": {"stop_reason": "end_turn"},
+            "usage": {"output_tokens": tokens_of(answer.text)},
+        },
+        {"type": "message_stop"},
+    ]
+    return "".join(f"event: {e['type']}\ndata: {json.dumps(e)}\n\n" for e in events)
+
+
 class _Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
@@ -238,6 +267,9 @@ class _Handler(BaseHTTPRequestHandler):
             fake._here -= 1
         if not isinstance(answer, Answer):
             self._send(*answer)
+            return
+        if self.path == "/v1/messages":
+            self._send(200, _as_message(answer, fake))
             return
         rows = answer.lines(fake.name)
         used = fake.seen[-1].tokens

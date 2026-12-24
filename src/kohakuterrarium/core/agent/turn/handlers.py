@@ -6,7 +6,7 @@ import json
 from kohakuterrarium.errors import AgentNotRunningError
 from kohakuterrarium.core.agent.model_room import (
     follow_model_server,
-    tell_calls_as_text,
+    tell_what_was_missing,
 )
 from kohakuterrarium.core.agent.turn.mid_turn import AgentMidTurnMixin
 from kohakuterrarium.core.agent.turn.output_wiring import (
@@ -317,7 +317,7 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
                 begun = [*begun, *round_result.text_output] if goes_on else []
                 continue
             tries.answered()
-            tell_calls_as_text(self)
+            tell_what_was_missing(self)
             _add_round(said, round_result, goes_on=bool(begun))
             # Track the final round's text separately for output-wiring
             # emission (REPLACE each iteration — we want only the last round).

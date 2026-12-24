@@ -169,6 +169,13 @@ WORDS = {
         "{model}은(는) 컨텍스트를 {most} 토큰까지 가질 수 있지만 {program}이(가) 주는 것은 {room}뿐입니다. 들어가지 않는 것은 KT가 빼므로 이 크리처가 한 번에 아는 것이 줄어듭니다. 늘리는 설정: {setting}",
         "{program} gibt {model} nur {room} der {most} Token Kontext, die es haben kann. Was nicht hineinpasst, lässt KT weg; die Kreatur weiß also weniger auf einmal. Damit bekommt es mehr: {setting}",
     ),
+    "This is about {size} tokens, and {program} gives {model} only {room}. It leaves out the rest without saying so, so the model has not read everything. A long text is better kept in a file, which the creature reads in parts.": (
+        "這次大約有 {size} Token，而 {program} 只給 {model} {room}。多出來的部分它不說一聲就省略，所以模型沒有讀到全部。長的文字放進檔案比較好，生物會分段讀。",
+        "这次大约有 {size} Token，而 {program} 只给 {model} {room}。多出来的部分它不说一声就省略，所以模型没有读到全部。长的文字放进文件比较好，生物会分段读。",
+        "今回は約 {size} トークンありますが、{program} が {model} に与えるのは {room} だけです。残りは何も言わずに省かれるため、モデルはすべてを読んでいません。長い文章はファイルに入れておくと、クリーチャーが分けて読みます。",
+        "이번에는 약 {size} 토큰인데 {program}이(가) {model}에 주는 것은 {room}뿐입니다. 나머지는 아무 말 없이 빠지므로 모델이 전부 읽지는 못했습니다. 긴 글은 파일에 두는 편이 좋습니다. 크리처가 나누어 읽습니다.",
+        "Das sind etwa {size} Token, und {program} gibt {model} nur {room}. Den Rest lässt es weg, ohne es zu sagen; das Modell hat also nicht alles gelesen. Ein langer Text gehört besser in eine Datei, die die Kreatur in Teilen liest.",
+    ),
     "{model} takes no tool calls where it runs, so KT has it write them as text. That works less well than with a model that takes them.": (
         "{model} 在它執行的地方不接受工具呼叫，所以 KT 讓它用文字寫出呼叫。效果比不上能直接呼叫工具的模型。",
         "{model} 在它运行的地方不接受工具调用，所以 KT 让它用文字写出调用。效果比不上能直接调用工具的模型。",
