@@ -794,6 +794,13 @@ WORDS = {
         "세션에 남은 크리처가 없습니다",
         "in der Sitzung ist keine Kreatur mehr",
     ),
+    "not sent: {text}": (
+        "沒有送出：{text}",
+        "没有发出：{text}",
+        "送信していません：{text}",
+        "보내지 않음: {text}",
+        "nicht gesendet: {text}",
+    ),
     "your answer did not arrive: {text}": (
         "你的回答沒有送達：{text}",
         "你的回答没有送达：{text}",
