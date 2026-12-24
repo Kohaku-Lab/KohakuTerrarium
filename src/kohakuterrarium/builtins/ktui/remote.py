@@ -31,6 +31,7 @@ from websockets.exceptions import ConnectionClosed, InvalidHandshake, InvalidSta
 from kohakuterrarium.builtins.ktui.absence import (
     Absence,
     absence_of,
+    is_missed,
     session_away,
 )
 from kohakuterrarium.builtins.ktui.app_pass import AppPass
@@ -74,6 +75,7 @@ HISTORY_LIMIT = 400
 MEDIA_MAX_BYTES = 8 * 1024 * 1024
 RETRY_PAUSES = (1.0, 2.0, 4.0, 5.0)
 POLL_SECONDS = 5.0
+SELDOM_SECONDS = 60.0
 # a file goes to the server in pieces of so many bytes
 UPLOAD_PIECE = 64 * 1024
 
@@ -118,6 +120,9 @@ class RemoteSession(FrameDispatch):
         self._rejoining = False
         self._refreshing = asyncio.Lock()
         self._rejoin_wanted = False
+        # whether the server says when the session changed, and when it was looked at last
+        self.hears = False
+        self._looked_at = 0.0
         # whether the server runs the session
         self.running = True
         # set by the launcher: told about errors; told the state of the line (no text: fine);
@@ -356,7 +361,16 @@ class RemoteSession(FrameDispatch):
         await asyncio.gather(agent.load_commands(), agent.load_state())
 
     async def _members(self) -> list[dict]:
-        """The creatures of the session; of the one it is part of once a merge ended it."""
+        """The creatures of the session; of the one it is part of once a merge ended it.
+        The session goes by the id of a part that runs now."""
+        listed = await self._listed()
+        missed = {info.get("graph_id") for info in listed if is_missed(info)}
+        there = {info.get("graph_id") for info in listed} - missed - {None}
+        if self.session_id in missed and there:
+            self.session_id = str(min(there))
+        return listed
+
+    async def _listed(self) -> list[dict]:
         path = "/api/sessions/active"
         try:
             return await self.get(f"{path}/{self.session_id}/creatures") or []
@@ -776,16 +790,24 @@ class RemoteSession(FrameDispatch):
         """Reads who is in the session; that it does not run is told by the reading."""
         await self._while_the_line_holds(self.refresh_creatures())
 
+    async def look(self) -> None:
+        """Reads who is in the session and what each creature has set, made elsewhere too."""
+        self._looked_at = asyncio.get_running_loop().time()
+        await self._quiet(self.follow_members())
+        await asyncio.gather(
+            *(c.agent.load_state() for c in self._present()), return_exceptions=True
+        )
+
     async def _poll(self) -> None:
-        """Creatures joining or leaving, model and folder changes made elsewhere."""
+        """Looks on every beat, or seldom while the server says what changed.
+
+        Notes, folders and variables set elsewhere between two turns are not told.
+        """
         while not self._closed:
             await asyncio.sleep(POLL_SECONDS)
-            if self.connected:
-                await self._quiet(self.follow_members())
-                await asyncio.gather(
-                    *(c.agent.load_state() for c in self._present()),
-                    return_exceptions=True,
-                )
+            silent = asyncio.get_running_loop().time() - self._looked_at
+            if self.connected and (not self.hears or silent >= SELDOM_SECONDS):
+                await self.look()
 
     async def drop(self) -> None:
         """Closes the socket as a network drop would (it is opened again)."""

@@ -30,7 +30,12 @@ export const addApi = {
     return data
   },
   async startThere(body) {
-    const { data } = await detached.post("/sessions/active/creature", { ...body, watched: true })
+    const { data } = await detached.post("/sessions/active/creature", {
+      ...body,
+      // it names the creature, not the session it joins
+      name_suggested: true,
+      watched: true,
+    })
     return data
   },
   async join(sid, from, creature, channel, direction) {

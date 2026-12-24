@@ -651,6 +651,7 @@ job 不存在時回傳 404。
 | `GET /api/gems/options` | 節奏、可用的時間寫法與預設設定。 |
 | `GET \| PATCH \| DELETE /api/gems/{gem_id}` | 讀取（含所有設定）、修改給出的欄位，或移除。工作階段留著。 |
 | `POST /api/gems/{gem_id}/open` | 載入它的工作階段；回傳可對話的 `session_id` 與 `creature_id`。 |
+| `GET /api/gems/{gem_id}/used` | 最近七天的 `days`、`tokens` 與費用：它自己的工作階段和它開的工作階段。 |
 | `POST /api/gems/{gem_id}/wake` | 立刻叫醒。 |
 | `POST /api/gems/{gem_id}/rest` | 休息到隔天早上或 `until`；`end: true` 結束休息。 |
 | `GET /api/gems/{gem_id}/diary` | 每次醒來的記錄，最新的在前。Query：`limit`、`before`。 |
@@ -725,7 +726,8 @@ Body 與語義：
 - detail/回應形狀是 service 的 `DriveView` 序列化（record + assignment
   + 衍生的 `availability`/`durability` + 按 actor 限定的
   `allowed_actions`）。`pending_proposal_id` 是正在等待審批的終態
-  提案，沒有則為 null。`status_change` 是 `{"what", "by", "at"}`：什麼給了
+  提案，沒有則為 null。`goes_on_at` 是最近幾個回合沒有進展的 Drive 何時繼續，
+  沒有則為 null。`status_change` 是 `{"what", "by", "at"}`：什麼給了
   Drive 目前的狀態（`resumed`、`restarted`、`paused`、`interrupted`、
   `cancelled`……）、actor 與時間；較早寫下的記錄沒有它，為 null。
 - `propose` 在策略立即接受時回傳更新後的 detail，或在需要驗證器/另一個
@@ -1094,7 +1096,14 @@ KT 幾天後刪除[自己的日誌](configuration.md#記錄檔-logsjson)：`{"ke
 
 #### `GET /api/settings/mcp`
 
-`{"servers": [...]}`：依儲存的原樣回傳每個條目，`${VAR}` 標記不展開。
+`{"servers": [...]}`：依儲存的原樣回傳每個條目，`${VAR}` 標記不展開。這條和下面的路由都接受 `node`，
+即一台已連線電腦的名稱，指的就是那台電腦的伺服器。
+
+#### `POST /api/settings/mcp/read`
+
+讀懂伺服器的 README 給其他程式的內容。body 為 `{"text"}`；response 為
+`{"servers": [...], "blanks": [{"server", "field", "key", "value"}]}`，`blanks` 是留給使用者填的地方。
+不會儲存任何東西。文字裡沒有伺服器時回傳 400。
 
 #### `POST /api/settings/mcp`
 
@@ -1107,7 +1116,7 @@ body 為 `MCPServerPatch`（`MCPServerRequest` 中除 `name` 外的任意欄位�
 
 #### `POST /api/settings/mcp/{name}/test`
 
-連線、列出工具、中斷。Response 為 `MCPTestResult`：`{"ok", "error", "tool_count", "elapsed_ms"}`；失敗時 `ok: false`。KT 知道原因時，`error` 的第一行說明那是什麼意思（`sandbox (MCP) does not let KT in without a valid sign-in.`），接著是細節（例如 `MCP server sandbox: HTTP 401 Unauthorized from http://host/mcp; check the headers/token`）。
+連線、列出工具、中斷。可選的 body 和 `PATCH` 的欄位相同，只試用而不儲存。沒有 `connect_timeout` 時，程式有三分鐘，網址有 20 秒。Response 為 `MCPTestResult`：`{"ok", "error", "tool_count", "tools", "elapsed_ms"}`；失敗時 `ok: false`。KT 知道原因時，`error` 的第一行說明那是什麼意思（`sandbox (MCP) does not let KT in without a valid sign-in.`），接著是細節（例如 `MCP server sandbox: HTTP 401 Unauthorized from http://host/mcp; check the headers/token`）。
 
 #### `DELETE /api/settings/mcp/{name}`
 
@@ -1197,7 +1206,8 @@ Response：`{"status": "removed", "name"}`。
 伺服器送出：
 
 - 首先是頻道裡已有的訊息（`history: true`），接著每隻生物各一個 `activity_type: "session_info"` 的 `activity`：模型、上下文
-  大小、Token、`capabilities`，以及正在等待的內容。
+  大小、Token、`capabilities`、正在等待的內容，以及 `given`：模型會收到檔案的哪些部分，即 `pictures`（看不看得到圖片）、
+  `whole_text`、`lines`、`line_chars`（文字在這麼多位元組、行數、每行字元以內給全文）和 `read_bytes`（超過就只告訴它位置）。
 - `user_input`：一則訊息，也包含其他用戶端送的。`input_queued`：它在等執行中的這一輪。`input_waits`：它在等離線的機器。
 - `processing_start`、`text`（回答的一段）、`processing_end`、`idle`。
 - `activity`：工具呼叫、結果、Token 等；見[事件型別](#事件型別)。
@@ -1245,13 +1255,14 @@ Response：`{"status": "removed", "name"}`。
 
 ### `WS /ws/changes`
 
-告知頁面所顯示的某個清單已變化，頁面隨後重新請求對應的一般路由，不必輪詢。不傳送任何內容。
+告知頁面所顯示的某個清單已變化，頁面隨後重新請求對應的一般路由，不必輪詢。不傳送內容，只有每個清單的戳記；連線中斷後，
+戳記與先前相同的清單不必重新讀取。
 
 - 送入：`{watch: [kind, ...]}`，取代目前關注的集合。kind 有
   `runtime_graph`、`active_sessions`、`open_sessions`、`projects`、`metrics`、
-  `session:<id>`、`drives:<id>`、`pearl:<session>/<creature>/<pearl>`（以儲存的名稱，各自編碼）、`prefs`（為使用者的每個瀏覽器設定的值）、`settings`（整個 KT 的設定）、`returns`（其他機器上沒能恢復的工作階段）、`packages`（已安裝的套件）。未知的 kind 不會出現在回應中。
-- 送出：開始關注後傳送 `{type: "watching", kinds}`，讀取較慢的清單加入時會再傳送一次；有變化時傳送
-  `{type: "changed", kinds}`；20 秒沒有其他訊框時傳送 `{type: "alive"}`。清單每 4 秒讀取一次；任何一台機器上的
+  `session:<id>`、`drives:<id>`、`pearl:<session>/<creature>/<pearl>`（以儲存的名稱，各自編碼）、`prefs`（為使用者的每個瀏覽器設定的值）、`settings`（整個 KT 的設定）、`returns`（其他機器上沒能恢復的工作階段）、`packages`（已安裝的套件）、`node`、`nodes`、`remote_access`、`joining`、`gems`、`symbionts`、`gem:<id>` 和 `symbiont:<id>`（該頁面所顯示的內容）。未知的 kind 不會出現在回應中。
+- 送出：開始關注後傳送 `{type: "watching", kinds, stamps}`，讀取較慢的清單加入時會再傳送一次；有變化時傳送
+  `{type: "changed", kinds, stamps}`（`stamps`：`{kind: 文字}`）；20 秒沒有其他訊框時傳送 `{type: "alive"}`。清單每 4 秒讀取一次；任何一台機器上的
   輪次開始、詢問使用者、繼續或結束時，也會讀取 `open_sessions` 和 `session:<id>`，最多每半秒一次。
 - 清單以連線使用者的身分讀取，存取範圍與各路由相同。
 
@@ -1276,12 +1287,12 @@ Response：`{"status": "removed", "name"}`。
 - `{"type": "line", "source", "ts", "level", "module", "text"}`：串流。
 - `{"type": "error", "text"}`。
 
-先重播每個檔案的最後 ~200 行，再開始串流新行。會跟隨最近三個節點程序的檔案，所以當掉的那個最後寫了什麼也看得到。檔案在寫下第一行時才建立，在那之前只送 `meta`。
+先重播每個檔案的最後 ~200 行，再開始串流新行。會跟隨最近三個節點程序的檔案，所以當掉的那個最後寫了什麼也看得到。檔案在寫下第一行時才建立，在那之前只送 `meta`。有帳號時，伺服器的日誌行只送給管理員。
 
 ### `WS /ws/daemon/logs`
 
 背景伺服器的日誌，和 `kt serve logs --follow` 顯示的相同：`{"line"}`。查詢參數：`lines`（500，最多 5000）、`follow`
-（true）、`level`（`INFO`）。受限帳號不能使用。
+（true）、`level`（`INFO`）。有帳號時只有管理員能用。
 
 ### `WS /ws/app/update`
 

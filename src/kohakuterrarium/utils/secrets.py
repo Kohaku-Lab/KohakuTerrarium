@@ -55,13 +55,18 @@ def _mask(match: re.Match[str]) -> str:
     return f"{text[:_KEEP]}...[masked]"
 
 
+def mask_keys(text: str) -> str:
+    """``text`` with everything masked that has the shape of a known kind of key."""
+    return _CERTAIN.sub(_mask, text)
+
+
 def mask_secrets(text: str) -> tuple[str, str]:
     """Return ``text`` with every certain key masked, and what was found.
 
     The second value is ``"masked"`` when a key was replaced, ``"maybe"`` when
     something only looks like a password and stays as it is, else ``""``.
     """
-    masked = _CERTAIN.sub(_mask, text)
+    masked = mask_keys(text)
     if masked != text:
         return masked, MASKED
     return text, find_secret(text)
@@ -72,4 +77,4 @@ def find_secret(text: str) -> str:
     return MAYBE if _CERTAIN.search(text) or _POSSIBLE.search(text) else ""
 
 
-__all__ = ["MASKED", "MAYBE", "find_secret", "hide_logins", "mask_secrets"]
+__all__ = ["MASKED", "MAYBE", "find_secret", "hide_logins", "mask_keys", "mask_secrets"]

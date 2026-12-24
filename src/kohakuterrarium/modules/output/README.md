@@ -1,20 +1,13 @@
 # modules/output/
 
-Output module protocol, base class, and output routing state machine. Output
-modules handle the final delivery of agent output to destinations (terminal,
-TTS, TUI, API). The `OutputRouter` is a state machine that receives parse
-events from the streaming parser and routes text to the correct output module,
-suppressing tool blocks and dispatching named output targets.
+Where the output of an agent goes. `OutputRouter` takes what the parser finds in the stream
+and typed events, and hands both to the output modules of the creature: text to the default
+one, `[/output_name]...[output_name/]` to the one of that name, tool calls to none.
 
-## Files
-
-| File          | Description                                                                                                     |
-| ------------- | --------------------------------------------------------------------------------------------------------------- |
-| `__init__.py` | Re-exports protocol, base class, router, and state enum                                                         |
-| `base.py`     | `OutputModule` protocol (`write`, `write_stream`, `flush`) and `BaseOutputModule` ABC                           |
-| `router.py`   | `OutputRouter` (single-output state machine), `MultiOutputRouter`, `OutputState` enum, `CompletedOutput` record |
-
-## Dependencies
-
-- `kohakuterrarium.parsing` (ParseEvent types: TextEvent, ToolCallEvent, BlockStartEvent, etc.)
-- `kohakuterrarium.utils.logging`
+| Path | What it holds |
+| --- | --- |
+| `base.py` | `OutputModule` (`write`, `write_stream`, `flush`) and `BaseOutputModule` |
+| `event.py` | the typed events of the output bus and the answers of clients |
+| `router/` | `router` (`OutputRouter`), `state` (`OutputState`), `parsing`, `multi` (several outputs at once), `interactive` (questions and approvals), `turn` (whether the creature is in a turn), `widgets` |
+| `questions/` | what `ask` puts to the user: its versions, answers, and those still open |
+| `widgets/` | widgets a tool or plugin shows, and their older form |

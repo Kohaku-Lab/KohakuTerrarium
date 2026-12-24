@@ -340,6 +340,10 @@ class DriveDelivery:
     last_error: str | None = None
     # Why an acknowledged row settled, when the turn did not simply finish.
     ack_reason: str | None = None
+    # What the settled turn took, and whether it got nothing done.
+    tool_calls: int = 0
+    took_s: float = 0.0
+    idle: bool = False
 
     def __post_init__(self) -> None:
         _require_nonempty(self.delivery_id, "delivery_id")

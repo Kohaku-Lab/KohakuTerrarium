@@ -43,7 +43,7 @@ def _is_marked(path: Path, marks: set[object]) -> bool:
     return os.path.normcase(path) in marks or _identity(path) in marks
 
 
-def _share_of(path: Path) -> str:
+def share_of(path: str | Path) -> str:
     """The network folder that holds ``path`` on Windows, empty for one of this disk."""
     drive = os.path.normcase(os.path.splitdrive(path)[0])
     for prefix in ("\\\\?\\", "\\\\.\\"):
@@ -100,7 +100,7 @@ class FolderScope:
         self._above = _marks({parent for path in closed for parent in path.parents})
         given = [*named, *own, *readable]
         self._shares = {
-            _share_of(path) for path in (*_resolved(given), *map(Path, given))
+            share_of(path) for path in (*_resolved(given), *map(Path, given))
         }
         self._readable = _marks(_resolved(readable))
         self._open = _marks(_resolved(own))
@@ -119,7 +119,7 @@ class FolderScope:
             return self._outside
         full = base / path if base else path
         # Windows signs in to a network folder as soon as anything in it is looked at.
-        share = "" if self.everywhere else _share_of(full)
+        share = "" if self.everywhere else share_of(full)
         if share and share not in self._shares:
             return self._outside
         found = [self.refusal_at(place, access) for place in places(full)]
@@ -141,4 +141,4 @@ class FolderScope:
         return self._outside
 
 
-__all__ = ["Access", "FolderScope", "Refusal", "places"]
+__all__ = ["Access", "FolderScope", "Refusal", "places", "share_of"]

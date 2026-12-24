@@ -239,6 +239,7 @@ kt resume --last            # 最近的会话
 kt resume                   # 最近 10 个；按 Enter 选最新的
 kt resume 购物清单         # 用标题，或标题的一部分
 kt resume graph_1a2b        # 用文件名，或文件名的一部分
+kt resume "retry timeout"   # 没有符合的名称时，用你在里面说过的话
 kt resume ~/backup/run.kohakutr
 ```
 
@@ -252,6 +253,7 @@ kt resume ~/backup/run.kohakutr
 
 程序化恢复是同一套 (见[在 Python 里使用会话](#从-python-操作会话))：
 
+<!-- kt-docs: not run: needs two saved sessions -->
 ```python
 from kohakuterrarium import Terrarium
 
@@ -400,6 +402,17 @@ kt resume ~/backups/graph_1a2b3c4d5e6f_7a8b9c0d.kohakutr
 
 <a id="在-python-里使用会话"></a>
 
+### 会话里的密钥和密码
+
+会话文件不保存生物的密钥，所以可以放心复制、导出或附在问题报告里。生物的设置里如果有密钥、密码、带登录信息的网址，或 MCP server 的 `env`、`headers` 的值，文件里写的是 `[kept out of this file]`。重新打开会话时：
+
+- 生物的配置文件里有的值，从那里读取，以现在的内容为准；
+- 其他的值，例如由程序或网页给的，从保存会话的那台电脑的[密钥存储](models-and-keys.md)取回。
+
+两处都没有的电脑上，会话照样能打开。生物会在没有这个值的情况下工作，对话里有一行写出是哪个值、该在哪里填：配置文件、用那一行里的名称执行 `kt config key set`，或插件的选项。
+
+更早的 KT 保存的文件里可能还有这些值。KT 的所有画面和导出都不会带出它们；KT 打开会话继续使用时，会把文件本身清理干净。旧格式留下的原文件，以及在那之前自己复制的文件，里面仍然有这些值。你或生物写在对话里的内容不会被改动。
+
 ## 从 Python 操作会话
 
 ### 创建会话：引擎持有的持久化
@@ -454,19 +467,19 @@ await engine.apply_recipe("@kt-biome/terrariums/swe_team", session="runs/team.ko
 ```python
 from kohakuterrarium import SessionReader
 
-with SessionReader("~/backups/graph_1a2b3c4d5e6f_7a8b9c0d.kohakutr") as r:
+with SessionReader("runs/student-42.kohakutr") as r:
     print(r.meta["status"], r.agents)
 
-    for turn in r.turns():               # live-branch turns, reassembled
+    for turn in r.turns():               # 当前分支的回合，重新组好
         tools = [tc["name"] for tc in turn.tool_calls]
         print(f"[{turn.source}] {turn.user_text!r} -> "
               f"{turn.assistant_text[:60]!r} tools={tools}")
 
-    events = r.events()                  # the raw append-only log
-    convo = r.conversation()             # final snapshot (message dicts)
-    chan = r.channel_messages("tasks")   # one channel's history
+    events = r.events()                  # 原始的、只追加的记录
+    convo = r.conversation()             # 最后的快照（消息 dict）
+    chan = r.channel_messages("tasks")   # 一个频道的历史
 
-    r.index()                            # ad-hoc FTS index, then:
+    r.index()                            # 先建一个 FTS 索引，再：
     hits = r.search("score.json", k=5)
 ```
 

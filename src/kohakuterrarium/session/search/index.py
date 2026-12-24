@@ -12,6 +12,7 @@ from typing import Any
 
 import numpy as np
 
+from kohakuterrarium.core.config.secrets.home import hidden_options
 from kohakuterrarium.core.conversation.continuation import load_persisted_branch_view
 from kohakuterrarium.session.search.block_types import BLOCK_TYPES
 from kohakuterrarium.session.search.blocks import (
@@ -211,6 +212,7 @@ class HistoryIndex:
     def remember_model(self, settings: dict[str, Any]) -> None:
         """Have later searches use these settings; those that name no model are not kept."""
         settings = {key: value for key, value in settings.items() if value}
+        settings = hidden_options(settings)
         if settings.get("provider") in (None, "auto", "none") or settings == self.model:
             return
         with self._writing:

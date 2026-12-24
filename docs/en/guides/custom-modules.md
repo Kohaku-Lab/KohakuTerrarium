@@ -514,9 +514,12 @@ locale and then by key, where `{name}` stands for one of its `values`. Without t
 key the page shows the English sentence.
 
 ```python
-errors_i18n = {"zh-TW": {"token": "不認得這個 token。[在這裡]({page})再複製一次。"}}
+class MyChat(ChatApp):
+    errors_i18n = {"zh-TW": {"token": "不認得這個 token。[在這裡]({page})再複製一次。"}}
 
-raise ChatRefused("The token is wrong.", "Copy it again.", key="token", values={"page": PAGE})
+    async def check(self):
+        page = "https://chat.example.com/bots"
+        raise ChatRefused("The token is wrong.", "Copy it again.", key="token", values={"page": page})
 ```
 
 - `receive()` connects and yields messages. Yield `Connected()` after every new
@@ -557,7 +560,10 @@ there is no picture (`ref=None`).
 from kohakuterrarium.modules.chat_app import ChatSymbol, replace_tokens
 
 wave = ChatSymbol(":wave:", key="emoji/7", ref={"url": "https://chat.example.com/e/7"})
-ChatMessage(..., text="hi :wave:", symbols=(wave,))
+ChatMessage(
+    id="8", place="garden", author_id="u1", author="Eve",
+    text="hi :wave:", at=time.time(), symbols=(wave,),
+)
 ```
 
 - `picture(symbol)` loads from the servers of the app only. Without it KT calls `fetch()`.
@@ -662,7 +668,7 @@ subagents:
           tool_call_budget: [75, 100]
 ```
 
-For a sub-agent that wraps an entire custom agent (e.g. a different framework, or a Python-first implementation), subclass `SubAgent` and implement `async run(input_text) -> SubAgentResult`. See [concepts/modules/sub-agent](../concepts/modules/sub-agent.md).
+To hand work to a different framework or to an agent of your own, write a tool that runs it, or add it as an [external creature](external-creatures.md). See [concepts/modules/sub-agent](../concepts/modules/sub-agent.md).
 
 ## Packaging custom modules
 

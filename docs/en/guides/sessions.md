@@ -288,7 +288,7 @@ On each turn KohakuTerrarium records:
 
 - **Conversation snapshots**: raw message dicts via msgpack, in segments that branches share. Preserves `tool_calls`, multimodal content, and metadata.
 - **Event log**: one entry per chunk, tool call, sub-agent output, trigger fire, channel message, compact, interrupt, or error. This is the canonical history.
-- **Sub-agent conversations**: saved before the sub-agent is destroyed, so you can inspect what it did after the fact.
+- **Sub-agent conversations**: saved while the sub-agent works and when it ends, so you can inspect what it did after the fact.
 - **Memory and channel messages**: per-agent and per-channel.
 - **Job records**: outputs of long-running tools and sub-agents.
 - **Resumable triggers**: any `BaseTrigger` subclass with `resumable: True` serializes to `state` and restores on resume.
@@ -337,6 +337,7 @@ kt resume --last            # most recent session
 kt resume                   # the 10 most recent; Enter takes the newest
 kt resume "Shopping list"  # by title, or a part of it
 kt resume graph_1a2b        # by file name, or a part of it
+kt resume "retry timeout"   # by words you said in it, when no name fits
 kt resume ~/backup/run.kohakutr
 ```
 
@@ -359,6 +360,7 @@ history. Retain referenced successor files when archiving a merged run.
 
 Programmatic resume mirrors this (see [Sessions from Python](#sessions-from-python)):
 
+<!-- kt-docs: not run: needs two saved sessions -->
 ```python
 from kohakuterrarium import Terrarium
 
@@ -602,6 +604,26 @@ kt resume ~/backups/graph_1a2b3c4d5e6f_7a8b9c0d.kohakutr
 Inspect without resuming via `SessionReader` (below); it opens the
 file read-only, so inspection never touches `status` or `last_active`.
 
+### Keys and passwords in a session
+
+A session file does not hold the keys of its creatures, so it can be copied, exported
+or attached to a bug report. Where the settings of a creature have a key, a password,
+a login in an address, or a value of the `env` or `headers` of an MCP server, the file
+has the words `[kept out of this file]`. When the session is opened again:
+
+- a value that the config file of the creature gives is read from there, as it is now;
+- any other value, such as one that a program or the page gave, is taken from the
+  [key store](models-and-keys.md) of the computer it was saved on.
+
+On a computer that has neither, the session opens all the same. The creature then works
+without the value, and a line in the chat names it and says where to give it: the config
+file, `kt config key set` with the name in that line, or the options of the plugin.
+
+A file saved by an earlier KT may still hold such values. Every view and every export of
+KT leaves them out. The file itself is cleaned when KT opens the session to go on with
+it; the untouched file of an older format, and a file you copy by hand before that, still
+have them. What you or a creature wrote in the conversation is never changed.
+
 ## Sessions from Python
 
 ### Creating sessions: engine-owned persistence
@@ -672,7 +694,7 @@ reading never bumps `last_active` or flips `status`:
 ```python
 from kohakuterrarium import SessionReader
 
-with SessionReader("~/backups/graph_1a2b3c4d5e6f_7a8b9c0d.kohakutr") as r:
+with SessionReader("runs/student-42.kohakutr") as r:
     print(r.meta["status"], r.agents)
 
     for turn in r.turns():               # live-branch turns, reassembled
@@ -843,7 +865,7 @@ No `.kohakutr` is created. This also disables compaction's ability to recover pr
 - **`kt resume` can't find a session I just saw.** Sessions are found by their title or file name in `~/.kohakuterrarium/sessions/`. If you moved the file, pass the full path.
 - **Generated images are missing after copying a session.** Copy the sibling `<session>.artifacts/` directory too, not just the `.kohakutr` file.
 - **Large `.kohakutr` files.** The event log is append-only; long sessions grow. Archive old ones or split work across sessions. Compaction shrinks the live conversation but keeps the full event history for search.
-- **Sub-agent output missing from resume.** Sub-agent conversations are saved when the sub-agent completes. If the parent was interrupted mid-sub-agent, the latest snapshot is whatever was persisted at the last checkpoint.
+- **Sub-agent output missing from resume.** A sub-agent is saved when it starts, at most every 15 seconds while it works, and when it ends. If KT was killed meanwhile, you find what it had done until the last of these.
 
 ## See also
 

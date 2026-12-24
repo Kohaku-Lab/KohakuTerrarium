@@ -16,6 +16,7 @@ import {
 import { reduceAttention } from "@/features/attention/store/attention"
 import { useChatStore } from "@/features/chat/store/chat"
 import { useConversationsStore } from "@/features/shell/store/conversations"
+import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 
 import {
   approvalOf,
@@ -98,11 +99,38 @@ describe("what an answer for the session covers", () => {
   it.each([
     [{}, "bash"],
     [{ tool: "browser_act", always: "browser_*" }, "touch.ask.allBrowser"],
+    [{ tool: "group_add_node" }, "touch.ask.allAdding"],
     [{ tool: "mine_a", always: "mine_*" }, "mine_*"],
   ])("is said on that answer alone: %o", (extra, covers) => {
     const [once, always, deny] = words(extra)
     expect(always).toBe(`touch.ask.always ${covers}`)
     expect(`${once} ${deny}`).not.toContain(covers === "bash" ? "browser" : covers)
+  })
+})
+
+describe("what a call does, in words", () => {
+  const t = (key, params = {}) => [key.split(".").at(-1), params.what].filter(Boolean).join(" ")
+  const page = [arg("C:\\r\\menu.html", "path"), arg("<h1>", "content")]
+
+  it.each([
+    ["write", page, "write menu.html", "coder · write menu.html"],
+    ["multi_edit", page, "change menu.html", "coder · change menu.html"],
+    ["bash", [arg("ls -a")], "command", "coder · bash: ls -a"],
+    ["group_add_node", [arg("cook", "name")], "addCreature cook", "coder · addCreature cook"],
+    ["group_add_node", [arg("@b/x", "config_path")], "", "coder · group_add_node: @b/x"],
+    ["mcp_call", [arg("post", "tool")], "", "coder · mcp_call: post"],
+  ])("%s is asked about by what it does", (tool, args, does, line) => {
+    const message = ask("e", args, { tool })
+    const { prompt } = confirmWords(message.payload, t)
+    expect(prompt).toBe(does ? `allowThat ${does}` : "allowTool")
+    expect(waitLine({ who: "coder", message }, "Nightly", t)).toBe(line)
+  })
+
+  it("knows the file from the server's list, and takes no other text for one", () => {
+    const line = (text) =>
+      waitLine({ who: "a", message: null, asked: { tool: "write", text } }, "a", t)
+    expect(line("docs/menu.html")).toBe("write menu.html")
+    expect(line("Dear all")).toBe("write: Dear all")
   })
 })
 
@@ -112,7 +140,7 @@ describe("what is asked, in one line", () => {
 
   it("is the same from the question itself and from the server's list", () => {
     const loaded = { who: "coder", message: ask("e", [arg("\nrm -rf build\nls")]) }
-    expect(askOf(loaded)).toEqual(asked)
+    expect(askOf(loaded)).toMatchObject(asked)
     expect(askOf({ who: "coder", message: null, asked })).toEqual(asked)
     expect(askOf({ who: "coder", message: null })).toBeNull()
   })
@@ -178,6 +206,18 @@ describe("what waits", () => {
       ["g1", "coder", false],
       ["g2", "solo", false],
     ])
+  })
+
+  it("has the newest first of those nobody stands still for", () => {
+    const asked = (id, at) => ({ creature: "solo", id, text: id, asked_at: at })
+    const waits = { creature: "lead", tool: "", text: "held" }
+    const rows = [
+      { ...row("g1", ["lead"]), asks: [waits] },
+      { ...row("g2", []), questions: [asked("q_1-1", 100), asked("q_2-1", 300)] },
+      { ...row("g3", []), questions: [asked("q_3-1", 200)] },
+    ]
+    const items = waitingItems({ targets: [], rows, chatOf })
+    expect(items.map((i) => i.asked.text)).toEqual(["held", "q_2-1", "q_3-1", "q_1-1"])
   })
 
   it("has the server's words for a question whose conversation is not loaded", () => {
@@ -298,6 +338,21 @@ describe("the shared list", () => {
     expect(waiting.items.value).toEqual([])
     await vi.advanceTimersByTimeAsync(2000)
     expect(api.listOpen).toHaveBeenCalled()
+  })
+
+  it("leaves out of the sidebar what holds up the session on the screen, not what may wait", async () => {
+    const asks = [{ creature: "scout", id: "q", text: "Which?", wait: false, asked_at: 60 }]
+    useConversationsStore().rows = [
+      { runtime_id: "g1", is_live: true, waiting: ["coder"], questions: asks, _receivedAt: 5 },
+      { runtime_id: "g2", is_live: true, waiting: ["solo"], _receivedAt: 5 },
+    ]
+    const tabs = useTabsStore()
+    const beside = () => useWaiting().elsewhere.value.map((item) => item.who)
+    expect(beside()).toEqual(expect.arrayContaining(["coder", "scout", "solo"]))
+    tabs.openTab({ kind: "attach", id: "attach:g1", target: "g1" })
+    expect(beside().sort()).toEqual(["scout", "solo"])
+    tabs.openTab({ kind: "inspector", id: "inspect:g1", target: "g1" })
+    expect(beside()).toContain("coder")
   })
 
   it("says so when the answer could not be sent", () => {

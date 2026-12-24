@@ -287,6 +287,8 @@ class TestMessagesThatJoin:
             await turns.settle()
             seen = without_results(last_seen(turns))
             assert len(seen) == 3
+            placed = seen[2].pop(2)
+            assert placed["text"].startswith("Attached picture: ")
             assert [part.get("text") for part in seen[2]] == [
                 f"{FIRST}\n\n",
                 "TASK D",
@@ -298,7 +300,9 @@ class TestMessagesThatJoin:
             assert rebuilt(store) == seen
             await turns.agent.regenerate_last_response()
             await turns.settle()
-            assert without_results(last_seen(turns)) == seen
+            again = without_results(last_seen(turns))
+            assert again[2].pop(2) == placed
+            assert again == seen
             assert rebuilt(store) == seen
 
     async def test_a_result_written_meanwhile_does_not_part_them(self, tmp_path, store):

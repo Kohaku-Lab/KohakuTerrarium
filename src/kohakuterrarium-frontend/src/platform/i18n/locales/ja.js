@@ -540,6 +540,20 @@ export default {
   "chat.clearConfirm":
     "会話コンテキストを消去しますか？ チャット履歴はセッションに保存されたままになります。",
   "chat.attachmentTooLarge": "{name} は {size} で、添付の上限 {limit} を超えています。",
+  "chat.given.picture": "このモデルは画像を見られません。{name} は名前と場所だけが届きます。",
+  "chat.given.sound":
+    "{name}：クリーチャーには名前と場所だけが届き、中身を直接見たり聞いたりはしません。",
+  "chat.given.pages": "{name}：長い PDF では、クリーチャーは必要なページだけを読みます。",
+  "chat.given.rest": "{name}：クリーチャーには冒頭が届き、必要なら続きを読みます。",
+  "chat.given.content": "{name}：クリーチャーには名前と場所が届き、必要なものを自分で開きます。",
+  "chat.given.saved":
+    "{name}：メッセージには大きすぎるため、クリーチャーの「attachments」フォルダーに保存され、クリーチャーが自分で開きます。",
+  "chat.given.folder":
+    "{name} はフォルダーです。中のファイルを添付するか、メッセージにパスを書いてください。",
+  "chat.given.noRoom":
+    "{name} はチャンネルには大きすぎます。クリーチャー 1 体に渡すか、メッセージにパスを書いてください。",
+  "chat.given.notSaved":
+    "接続が切れているため {name} を保存できませんでした。メッセージは残っています。つながったらもう一度送ってください。",
   "chat.attachmentNotImage": "{name} は認識できる画像ではありません。",
   "chat.disconnected": "切断されました。再接続しています…",
   "chat.queueShowMore": "ほか {count} 件が待機中",
@@ -557,9 +571,6 @@ export default {
   "chat.toolBatchExpand": "ツールの呼び出しを開く",
   "chat.toolBatchCollapse": "ツールの呼び出しを折りたたむ",
 
-  "chat.cumulativeInputTokens": "累計入力トークン",
-  "chat.cachedInputTokens": "キャッシュ済み入力トークン",
-  "chat.cumulativeOutputTokens": "累計出力トークン",
   "chat.contextTitle": "コンテキスト: {current} / {limit}",
   "chat.skillInstructions": "スキルの指示",
 
@@ -1012,13 +1023,14 @@ export default {
   "studio.creature.validation.title": ({ count }) =>
     `${count} 件の検証エラー — 保存前に修正してください`,
 
-  "studio.picker.title": "ワークスペースフォルダーを選択",
+  "studio.picker.title": "フォルダーを選択",
   "studio.picker.up": "上へ",
   "studio.picker.open": "{name} を開く",
   "studio.picker.roots": "場所",
   "studio.picker.chooseRoot": "どこから探すかを選択",
   "studio.picker.allowedRoots": "ここから探す",
   "studio.picker.selectHighlighted": "選択中のフォルダーを使用",
+  "studio.picker.use": "{name} を使う",
   "studio.picker.loading": "フォルダーを読み込み中…",
   "studio.picker.noRoots": "開始できるフォルダーがありません。",
   "studio.picker.noSubdirs": "この中にフォルダーはありません。",
@@ -1266,7 +1278,7 @@ export default {
   "settings.desc.providers": "モデルの入手元。サブスクリプションと API キー、その使用量。",
   "settings.desc.models": "クリーチャーが使うモデルと、選べるほかのモデル。",
   "settings.desc.mcp":
-    "MCP サーバーは、カレンダーやデータベースなどのツールをクリーチャーに足します。追加したものは次のセッションから使えます。",
+    "MCP サーバーは、カレンダーやデータベースなどのツールをクリーチャーに足します。追加したものは次のメッセージから使えます。",
   "settings.desc.runtime":
     "クリーチャーがいつ確認するか、画面について何を知るか、チームがどこまで増えてよいか。",
   "settings.desc.account": "この KohakuTerrarium に誰がログインできるか。",
@@ -1585,16 +1597,16 @@ export default {
   "lab.new.run": "{name} を実行",
   "lab.studio.open": "{name} を Studio で開く",
   "lab.studio.edit": "Studio で変更",
-  "lab.new.mode.creature": "設定から",
+  "lab.new.mode.creature": "クリーチャー 1 体",
   "lab.new.mode.creature.hint": "1 体のクリーチャーで始めます。あとから仲間を増やせます",
-  "lab.new.mode.terrarium": "レシピから",
+  "lab.new.mode.terrarium": "チーム",
   "lab.new.mode.terrarium.hint": "つながった複数のクリーチャーで始めます",
   "lab.new.name": "名前",
   "lab.new.reroll": "別の名前にする",
   "lab.new.pwd": "作業フォルダー",
   "lab.new.browse": "選ぶ…",
-  "lab.new.config": "クリーチャーの設定",
-  "lab.new.recipe": "レシピ",
+  "lab.new.config": "クリーチャー",
+  "lab.new.recipe": "チーム",
   "lab.new.localConfig": "またはローカルの設定フォルダーか @package のパス",
   "lab.new.localRecipe": "またはローカルのレシピフォルダーか @package のパス",
   "lab.new.openAfter": "そのあと開くもの",
@@ -1648,14 +1660,14 @@ export default {
   "lab.history.openAll": "すべての履歴",
   "lab.restore.restoring": "サーバー再起動後、{n} 件のセッションを復元しています…",
   "lab.restore.failed": "{n} 件のセッションを復元できませんでした",
-  "lab.restore.killed":
-    "再起動で {n} 件のバックグラウンドジョブが終了しました。クリーチャーには伝えてあります",
+  "lab.restore.killed": "再起動で {n} 件の作業が中断しました。クリーチャーには伝えてあります",
   "lab.restore.retry": "再試行",
   "lab.restore.dismiss": "閉じる",
   "lab.restore.retried": "セッションを復元しました",
   "lab.title": "ラボ",
   "lab.running": "実行中",
   "lab.recent": "最近",
+  "lab.recentPanel.allRunning": "すべて実行中で、左側に表示されています。",
   "lab.nothingRunning": "実行中のものはありません",
   "lab.count.workingWord": "体作業中",
   "lab.count.creatures": "{n} 体のクリーチャー",

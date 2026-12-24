@@ -204,7 +204,7 @@
       <section class="card p-5">
         <div class="flex flex-wrap items-baseline justify-between gap-x-3 mb-3">
           <h2 class="kt-text-micro uppercase tracking-wider text-warm-500">{{ t("shell.stats.tokens") }}</h2>
-          <span class="kt-text-micro text-warm-400">{{ t("shell.stats.tokensSinceUptime", { uptime: fmtUptime(metrics.uptime_s) }) }}</span>
+          <span class="kt-text-micro text-warm-400">{{ t("shell.stats.tokensSinceUptime", { uptime: fmtUptime(uptime) }) }}</span>
         </div>
         <div v-if="tokenRows.length === 0" class="text-warm-400 italic kt-text-caption py-3">{{ t("shell.stats.tokensEmpty") }}</div>
         <div v-else class="overflow-x-auto">
@@ -265,7 +265,10 @@ import CostAmount from "@/platform/cost/CostAmount.vue"
 import CostShort from "@/platform/cost/CostShort.vue"
 import { useDensity } from "@/platform/device/useDensity"
 import { useI18n } from "@/platform/i18n/i18n"
-import { createVisibilityInterval } from "@/platform/time/useVisibilityInterval"
+import { useNow } from "@/platform/time/useNow"
+import { createChangePoller } from "@/platform/ws/serverChanges/poller"
+
+const LOOK_MS = 5000
 
 const { t } = useI18n()
 const { isCompact } = useDensity()
@@ -438,13 +441,19 @@ const terrariumCount = computed(() => instances.list.filter((i) => i.type === "t
 
 // ── Process metrics ─────────────────────────────────────────────
 const metrics = ref({})
+const metricsAt = ref(0)
+const now = useNow(LOOK_MS)
+const uptime = computed(() => metrics.value.uptime_s && Math.floor(metrics.value.uptime_s + Math.max(0, now.value - metricsAt.value) / 1000))
 
 async function loadMetrics() {
   try {
     metrics.value = await statsAPI.metrics()
+    metricsAt.value = Date.now()
+    return true
   } catch {
     // Soft-fail — keep stale data if a poll fails so the UI doesn't
     // flicker between numbers and "Loading…" on a transient blip.
+    return false
   }
 }
 
@@ -487,28 +496,22 @@ const latencyRows = computed(() => {
 const tokenRows = computed(() => {
   const tokens = metrics.value?.counters?.tokens_total || {}
   const grouped = {}
+  const rowOf = (provider, model) => (grouped[`${provider}/${model}`] ??= { label: `${provider}/${model}`, prompt: 0, completion: 0, cache_read: 0, cache_write: 0 })
   for (const [labels, count] of Object.entries(tokens)) {
     const [provider, model, kind] = labels.split("|")
-    const key = `${provider}/${model}`
-    grouped[key] = grouped[key] || {
-      label: key,
-      prompt: 0,
-      completion: 0,
-      cache_read: 0,
-      cache_write: 0,
-    }
-    if (kind in grouped[key]) grouped[key][kind] = count
+    const row = rowOf(provider, model)
+    if (kind in row) row[kind] = count
   }
   const costs = {}
   for (const [labels, value] of Object.entries(metrics.value?.counters?.cost_total || {})) {
     const [provider, model, field] = labels.split("|")
-    const key = `${provider}/${model}`
+    const key = rowOf(provider, model).label
     costs[key] = { ...costs[key], [field]: value }
   }
   for (const row of Object.values(grouped)) {
     row.cost = costIn(costs[row.label], row.prompt + row.completion)
     // Without any known price there is no amount to show.
-    if (row.cost.unpriced_tokens && !row.cost.cost_usd) row.cost.cost_usd = null
+    if ((row.cost.unpriced_tokens || row.cost.unpriced_media) && !row.cost.cost_usd) row.cost.cost_usd = null
   }
   return Object.values(grouped).sort((a, b) => b.prompt + b.completion - (a.prompt + a.completion))
 })
@@ -540,7 +543,7 @@ function fmtUptime(seconds) {
 // ── Lifecycle ───────────────────────────────────────────────────
 const loading = computed(() => diskLoading.value || providersLoading.value || mcpLoading.value || sessionStatsLoading.value || workspaceLoading.value)
 
-let refreshTimer = null
+const pollers = [createChangePoller("metrics", loadMetrics, LOOK_MS), createChangePoller("open_sessions", loadSessionStats, LOOK_MS)]
 
 async function refreshAll() {
   await Promise.all([loadDisk(), loadSessionStats(), loadProviders(), loadMcp(), loadWorkspace(), loadServerInfo(), loadMetrics(), instances.fetchAll()])
@@ -548,19 +551,13 @@ async function refreshAll() {
 
 onMounted(() => {
   refreshAll()
-  // Auto-refresh: process metrics + instances + sessionStats every
-  // 5 s. Disk is pure stat — refresh on the same cadence so the
-  // numbers stay live without a manual click. The async tick body
-  // makes the interval skip overlaps while a slow round is pending,
-  // and pauses entirely while the tab is hidden.
-  refreshTimer = createVisibilityInterval(async () => {
-    await Promise.all([instances.fetchAll(), loadSessionStats(), loadMetrics()])
-  }, 5000)
-  refreshTimer.start()
+  instances.startPolling()
+  for (const poller of pollers) poller.start()
 })
 
 onUnmounted(() => {
-  if (refreshTimer) refreshTimer.stop()
+  instances.stopPolling()
+  for (const poller of pollers) poller.stop()
 })
 
 // ── Formatting helpers ──────────────────────────────────────────

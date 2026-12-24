@@ -142,7 +142,7 @@ describe("createMarkdownMediaResolver", () => {
     expect(resolver.resolveImage).toHaveBeenCalledTimes(1)
     const first = root.querySelector("img")
     expect(first.getAttribute("src")).toBe("vscode-webview://spool/pic")
-    // Streaming appends text: ``v-html`` recreates the subtree, so the swapped
+    // Streaming appends text: a render may recreate the subtree, so the swapped
     // node is gone but the raw reference is unchanged. No second Host prepare and
     // no release — the lease is reused and replayed onto the fresh node.
     root.innerHTML = `<p>more streamed text</p><p><img src="${ARTIFACT}" alt="pic"></p>`

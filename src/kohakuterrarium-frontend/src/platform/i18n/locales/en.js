@@ -206,7 +206,7 @@ export default {
     "Where models come from: your subscriptions and API keys, and how much of them is used.",
   "settings.desc.models": "The model your creatures use, and every other one you can choose.",
   "settings.desc.mcp":
-    "MCP servers give creatures more tools, for example your calendar or a database. A new one works from the next session.",
+    "MCP servers give creatures more tools, for example your calendar or a database. A new one works from the next message.",
   "settings.desc.runtime":
     "When creatures ask you, what they know of your screen, and how large their teams may grow.",
   "settings.desc.account": "Who can sign in to this KohakuTerrarium.",
@@ -628,6 +628,20 @@ export default {
   "chat.clearConfirm": "Clear conversation context? Chat history will be preserved in the session.",
   "chat.attachmentTooLarge": ({ name, size, limit }) =>
     `${name} is ${size}, over the ${limit} attachment limit.`,
+  "chat.given.picture": "This model does not see pictures: it gets the name and place of {name}.",
+  "chat.given.sound":
+    "{name}: the creature gets its name and place; it does not see or hear it by itself.",
+  "chat.given.pages": "{name}: of a long PDF the creature reads the pages it needs.",
+  "chat.given.rest": "{name}: the creature gets the beginning and reads on where it needs to.",
+  "chat.given.content": "{name}: the creature gets its name and place, and opens what it needs.",
+  "chat.given.saved":
+    "{name}: too large for the message, so it is saved in the creature's folder “attachments”; the creature opens what it needs.",
+  "chat.given.folder":
+    "{name} is a folder. Attach the files in it, or write its path in the message.",
+  "chat.given.noRoom":
+    "{name} is too large for a channel. Give it to one creature, or write its path in the message.",
+  "chat.given.notSaved":
+    "{name} could not be saved while the connection is away. Your message is still here: send it again when it is back.",
   "chat.attachmentNotImage": ({ name }) => `${name} is not a recognised image.`,
   "chat.disconnected": "Disconnected — reconnecting…",
   "chat.queueShowMore": ({ count }) => `+${count} more queued`,
@@ -647,9 +661,6 @@ export default {
   "chat.toolBatchHeader": ({ count }) => `${count} tool call${count === 1 ? "" : "s"}`,
   "chat.toolBatchExpand": "Expand tool calls",
   "chat.toolBatchCollapse": "Collapse tool calls",
-  "chat.cumulativeInputTokens": "Cumulative input tokens",
-  "chat.cachedInputTokens": "Cached input tokens",
-  "chat.cumulativeOutputTokens": "Cumulative output tokens",
   "chat.contextTitle": "Context: {current} / {limit}",
 
   "modelSwitcher.metadataUnconfirmed":
@@ -862,13 +873,14 @@ export default {
   "studio.creature.validation.title": ({ count }) =>
     `${count} validation ${count === 1 ? "error" : "errors"} — fix before saving`,
 
-  "studio.picker.title": "Pick workspace folder",
+  "studio.picker.title": "Choose a folder",
   "studio.picker.up": "Up",
   "studio.picker.open": "Open {name}",
   "studio.picker.roots": "Places",
   "studio.picker.chooseRoot": "Choose where to look",
   "studio.picker.allowedRoots": "Start from",
   "studio.picker.selectHighlighted": "Select highlighted folder",
+  "studio.picker.use": "Use {name}",
   "studio.picker.loading": "Loading folders…",
   "studio.picker.noRoots": "There is no folder to start from.",
   "studio.picker.noSubdirs": "There are no folders in here.",

@@ -84,6 +84,7 @@ tags:
 - [應用程式更新](app-update.md)：桌面應用程式與一行安裝怎麼更新自己。
 - [前端版面](frontend-layout.md)：網頁介面裡，一個工作階段有哪些頁面。
 - [同時看兩個對話](multi-chat.md)：在第一個對話旁邊打開第二個。
+- [把檔案交給生物](giving-files.md)：圖片、文件和其他檔案，模型各會收到什麼。
 - [並排顯示分頁](split-tabs.md)：把好幾個分頁並排。
 - [網頁聊天的斜線指令](web-chat-slash-commands.md)
 - [命令列與網頁對照](cli-and-ui-equivalents.md)：每個 `kt` 指令在網頁上的位置。

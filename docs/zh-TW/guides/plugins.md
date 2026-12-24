@@ -157,6 +157,28 @@ class ToolGuard(BasePlugin):
 `contribute_tools()` 回傳屬於這個外掛的工具實例，每個外掛實例只呼叫一次。外掛載入或啟用時，這些工具加入 registry、executor 與系統提示詞；停用或移除時離開；再次啟用會恢復同一批實例。
 
 ```python
+from kohakuterrarium.modules.tool.base import BaseTool, ToolResult
+
+
+class ShowAppTool(BaseTool):
+    tool_name = "show_app"
+    description = "Show a web app to the user."
+    parameters = {
+        "type": "object",
+        "properties": {"host": {"type": "string", "description": "Where the app is."}},
+        "required": ["host"],
+    }
+
+    def __init__(self, allowed_hosts: list[str]):
+        super().__init__()
+        self.allowed_hosts = allowed_hosts
+
+    async def _execute(self, args: dict, **kwargs) -> ToolResult:
+        if args["host"] not in self.allowed_hosts:
+            return ToolResult(error=f"{args['host']} is not one of the allowed hosts")
+        return ToolResult(output=f"https://{args['host']}/")
+
+
 class AppsPlugin(BasePlugin):
     name = "apps"
 
@@ -208,8 +230,16 @@ class GlossaryPlugin(BasePlugin):
 每次請求都會送出固定訊息，所以內容要短；對話進行中時，已送出請求的固定訊息保持原樣：文字的固定訊息新增、改變或移除時，模型在最新一則訊息旁邊讀到，固定訊息本身在下一次壓縮時才改變。帶圖片的固定訊息有改變時會重新建立系統提示詞。
 
 ```python
+from kohakuterrarium.llm.message import ImagePart, TextPart
+from kohakuterrarium.modules.plugin.base import PluginContext
+
+
 class Persona(BasePlugin):
     name = "persona"
+
+    def __init__(self, picture: str):
+        super().__init__()
+        self.picture = picture          # 網址或 data: URL
 
     async def on_load(self, context: PluginContext) -> None:
         self.ctx = context
@@ -218,7 +248,7 @@ class Persona(BasePlugin):
         self.ctx.pin_message(
             "persona",
             "user",
-            [TextPart(text="This is your appearance."), ImagePart(url=data_url)],
+            [TextPart(text="This is your appearance."), ImagePart(url=self.picture)],
         )
 ```
 
@@ -275,12 +305,14 @@ plugins:
 class TokenAccountant(BasePlugin):
     name = "token_accountant"
 
+    def __init__(self):
+        super().__init__()
+        self.tokens = {"in": 0, "out": 0, "cached": 0}
+
     async def post_llm_call(self, messages, response, usage, **kwargs):
-        my_db.record(
-            tokens_in=usage.get("prompt_tokens"),
-            tokens_out=usage.get("completion_tokens"),
-            cached=usage.get("cached_tokens", 0),
-        )
+        self.tokens["in"] += usage.get("prompt_tokens", 0)
+        self.tokens["out"] += usage.get("completion_tokens", 0)
+        self.tokens["cached"] += usage.get("cached_tokens", 0)
         return None   # 不改寫回應
 ```
 
@@ -445,6 +477,7 @@ Sandbox 用兩個 hook：
 
 放進套件：
 
+<!-- kt-docs: not run: a package of your own -->
 ```yaml
 # my-pack/kohaku.yaml
 name: my-pack
@@ -456,11 +489,12 @@ plugins:
 
 使用者在自己的生物中啟用它：
 
+<!-- kt-docs: not run: a package of your own -->
 ```yaml
 plugins:
   - name: tool_guard
     type: package
-    options: { deny_patterns: [...] }
+    options: { deny_patterns: ["rm -rf /"] }
 ```
 
 詳見 [套件](packages.md)。

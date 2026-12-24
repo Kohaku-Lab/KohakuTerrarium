@@ -72,7 +72,7 @@ it("says at a provider that its package is behind, and that a list of models is 
     global: { plugins: [ElementPlus] },
   })
   const line = (at) => list.find(`${at} [data-test=older-package]`)
-  expect(line("[data-provider=bare]").text()).toContain("0.4.8 can show the list of models")
+  expect(line("[data-provider=bare]").text()).toContain("0.4.8 is there")
   expect(line("[data-provider=listing]").text()).toContain("0.4.8 of kt-listing is there")
   expect(line("[data-provider=listing]").find("button").exists()).toBe(true)
   expect(line("[data-locked-provider=mine]").text()).toContain("your own folder")

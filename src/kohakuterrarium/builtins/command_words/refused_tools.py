@@ -27,8 +27,10 @@ _LESS = "Give it less at once."
 _CHOOSE = "Another service can be chosen in the options of {tool}."
 _CHECK_URL = "Check the address."
 _OPEN = "Open the page yourself and paste here what matters."
-_MCP_COMMAND = (
-    "Check its command in the MCP settings. Run by hand, it shows what is wrong."
+_MCP_COMMAND = "Check its command in the MCP settings."
+_MCP_STARTING = (
+    "Its first start may still be downloading it. Try again in a moment, or give it "
+    "more seconds in the MCP settings."
 )
 _MCP_ADDRESS = "Check that it runs, and its address in the MCP settings."
 _MCP_SIGN_IN = "Give it a valid token in the MCP settings."
@@ -61,6 +63,7 @@ _HELP = {
 _MCP_HELP = {
     "program": _MCP_COMMAND,
     "ended": _MCP_COMMAND,
+    "starting": _MCP_STARTING,
     "no_server": _MCP_ADDRESS,
     "unreached": _MCP_ADDRESS,
     "away": _MCP_ADDRESS,
@@ -201,6 +204,20 @@ _WORDS = {
         "{service} 프로그램이 시작하자마자 끝났습니다",
         "Das Programm von {service} hat sich gleich wieder beendet",
     ),
+    TITLES["starting"]: (
+        "{service} 還沒有回應",
+        "{service} 还没有回应",
+        "{service} はまだ応答していません",
+        "{service}이(가) 아직 응답하지 않았습니다",
+        "{service} hat noch nicht geantwortet",
+    ),
+    _MCP_STARTING: (
+        "第一次啟動時可能還在下載。過一會兒再試，或到 MCP 設定給它更多秒數。",
+        "第一次启动时可能还在下载。过一会儿再试，或到 MCP 设置给它更多秒数。",
+        "初回の起動ではまだダウンロード中かもしれません。少し待ってもう一度試すか、MCP 設定で秒数を増やしてください。",
+        "처음 시작할 때는 아직 내려받는 중일 수 있습니다. 잠시 뒤 다시 시도하거나 MCP 설정에서 시간을 늘리세요.",
+        "Beim ersten Start wird es vielleicht noch heruntergeladen. Versuche es gleich noch einmal, oder gib ihm in den MCP-Einstellungen mehr Sekunden.",
+    ),
     TITLES["no_server"]: (
         "{service} 的網址上回應的不是 MCP 伺服器",
         "{service} 的地址上回应的不是 MCP 服务器",
@@ -307,11 +324,11 @@ _WORDS = {
         "Öffne die Seite selbst und füge hier ein, was wichtig ist.",
     ),
     _MCP_COMMAND: (
-        "到 MCP 設定檢查它的指令。自己執行一次就會看到哪裡不對。",
-        "到 MCP 设置检查它的命令。自己运行一次就会看到哪里不对。",
-        "MCP の設定でコマンドを確かめてください。手で実行すると原因がわかります。",
-        "MCP 설정에서 명령을 확인하세요. 직접 실행해 보면 무엇이 문제인지 나옵니다.",
-        "Prüfe den Befehl in den MCP-Einstellungen. Von Hand ausgeführt zeigt er, was nicht stimmt.",
+        "到 MCP 設定檢查它的指令。",
+        "到 MCP 设置检查它的命令。",
+        "MCP の設定でコマンドを確かめてください。",
+        "MCP 설정에서 명령을 확인하세요.",
+        "Prüfe den Befehl in den MCP-Einstellungen.",
     ),
     _MCP_ADDRESS: (
         "確認它正在執行，並到 MCP 設定檢查它的網址。",

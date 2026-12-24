@@ -79,6 +79,22 @@ class TestExtractUsage:
         assert out["cached_tokens"] == 7
         assert out["cache_write_tokens"] == 3
 
+    @pytest.mark.parametrize(
+        ("reported", "counts"),
+        [
+            # Reasoning that a service counts in the total alone is charged too.
+            ({"completion_tokens": 5, "total_tokens": 90}, (10, 80, 0)),
+            ({"completion_tokens": 5, "cached_tokens": 8}, (10, 5, 8)),
+            ({"completion_tokens": 5, "prompt_cache_hit_tokens": 6}, (10, 5, 6)),
+        ],
+    )
+    @pytest.mark.parametrize("as_dict", [True, False])
+    def test_what_services_count_in_their_own_way(self, reported, counts, as_dict):
+        usage = {"prompt_tokens": 10, "total_tokens": 15, **reported}
+        out = extract_usage(usage if as_dict else CompletionUsage(**usage))
+        names = ("prompt_tokens", "completion_tokens", "cached_tokens")
+        assert tuple(out[name] for name in names) == counts
+
     def test_none_token_fields_coerced_to_zero(self):
         out = extract_usage(_Usage(prompt=None, completion=None, total=None))
         assert out["prompt_tokens"] == 0

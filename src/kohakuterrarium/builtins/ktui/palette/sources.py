@@ -19,6 +19,8 @@ from kohakuterrarium.builtins.ktui.pages.settings.sections import (
 )
 from kohakuterrarium.builtins.ktui.palette.entry import COMMAND, Entry
 from kohakuterrarium.builtins.ktui.words import say
+from kohakuterrarium.builtins.module_words import ModuleWords
+from kohakuterrarium.utils.language import system_language
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -160,8 +162,9 @@ def commands(shell: "KtuiShell") -> list[Entry]:
             about=f"{c['args']} · {c['desc']}" if c.get("args") else c["desc"],
             kind=COMMAND,
             action=f"{'fill' if c.get('args') else COMMAND}:{c['name']}",
+            words=c["also"],
         )
-        for c in command_list(shell.focused, remote)
+        for c in command_list(shell.focused, remote, alone=not shell.multi)
     ] + [
         Entry(
             name=f"/{c['name']}",
@@ -226,7 +229,7 @@ def plugins(shell: "KtuiShell") -> list[Entry]:
         if module["type"] != "plugin":
             continue
         on = bool(module.get("enabled"))
-        about = one_line(module.get("description") or "", 120)
+        about = one_line(ModuleWords(module, system_language()).about, 120)
         out.append(
             Entry(
                 name=str(module["name"]),

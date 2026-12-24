@@ -34,10 +34,12 @@ import { isTraceErrorEvent } from "@/features/history/viewer/trace/traceErrors"
 import { matchesSearch, parseSearchTerms } from "@/features/history/viewer/trace/traceSearch"
 import { disposeEventStreamStore, useEphemeralEventStreamStore } from "@/features/history/store/eventStream"
 import CostShort from "@/platform/cost/CostShort.vue"
+import { useTokenWords } from "@/platform/cost/tokenWords"
 import { useI18n } from "@/platform/i18n/i18n"
 import { smoothScroll } from "@/platform/device/motion"
 
 const { t } = useI18n()
+const tokenWords = useTokenWords()
 
 const props = defineProps({
   turn: { type: Object, required: true },
@@ -86,8 +88,7 @@ const tokenStr = computed(() => {
   const tout = Number(props.turn.tokens_out || 0)
   const cached = Number(props.turn.tokens_cached || 0)
   if (!tin && !tout && !cached) return ""
-  const shown = { in: formatTokens(tin), out: formatTokens(tout), cached: formatTokens(cached) }
-  return t(cached ? "sessionViewer.tokens.inOutCached" : "sessionViewer.tokens.inOut", shown)
+  return tokenWords({ in: tin, cached, out: tout })
 })
 
 const subagentCount = computed(() => (props.turn.subagent_breakdown || []).length)
@@ -204,13 +205,6 @@ watch(
     emit("jumped", { event: null })
   },
 )
-
-function formatTokens(n) {
-  const v = Number(n || 0)
-  if (v >= 1_000_000) return `${(v / 1_000_000).toFixed(1)}M`
-  if (v >= 1_000) return `${(v / 1_000).toFixed(1)}k`
-  return String(v)
-}
 
 function loadMore() {
   stream.loadMore()

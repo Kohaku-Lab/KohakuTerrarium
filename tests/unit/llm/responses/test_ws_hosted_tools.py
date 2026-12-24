@@ -391,7 +391,7 @@ async def test_inherited_subagent_runs_on_its_own_connection():
 
     async def worker_turn():
         job_id = await manager.spawn("worker", "go", background=True)
-        assert manager._jobs[job_id].subagent.llm is not parent
+        assert manager.get_live_subagent(job_id).llm is not parent
         result = await manager.wait_for(job_id, timeout=10)
         assert result is not None and result.success, result
 

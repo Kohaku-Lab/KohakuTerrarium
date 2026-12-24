@@ -459,9 +459,12 @@ class MyChat(ChatApp):
 `ChatRefused` 也可以用使用者的語言說話：`key` 指到 `errors_i18n` 裡的句子（先依語言，再依 key），`{名稱}` 換成 `values` 裡的值；沒有那個語言或 key 時，頁面顯示英文的那一句。
 
 ```python
-errors_i18n = {"zh-TW": {"token": "不認得這個 token。[在這裡]({page})再複製一次。"}}
+class MyChat(ChatApp):
+    errors_i18n = {"zh-TW": {"token": "不認得這個 token。[在這裡]({page})再複製一次。"}}
 
-raise ChatRefused("The token is wrong.", "Copy it again.", key="token", values={"page": PAGE})
+    async def check(self):
+        page = "https://chat.example.com/bots"
+        raise ChatRefused("The token is wrong.", "Copy it again.", key="token", values={"page": page})
 ```
 
 - `receive()` 建立連線並產出訊息。每次新連線後先產出 `Connected()`，KT 會用 `history()`
@@ -494,7 +497,10 @@ raise ChatRefused("The token is wrong.", "Copy it again.", key="token", values={
 from kohakuterrarium.modules.chat_app import ChatSymbol, replace_tokens
 
 wave = ChatSymbol(":wave:", key="emoji/7", ref={"url": "https://chat.example.com/e/7"})
-ChatMessage(..., text="hi :wave:", symbols=(wave,))
+ChatMessage(
+    id="8", place="garden", author_id="u1", author="Eve",
+    text="hi :wave:", at=time.time(), symbols=(wave,),
+)
 ```
 
 - `picture(symbol)` 只從該應用自己的伺服器讀取。沒有寫的話 KT 會呼叫 `fetch()`。
@@ -593,7 +599,7 @@ subagents:
           tool_call_budget: [75, 100]
 ```
 
-子代理裡面要跑的是別的框架或你自己寫的 agent 時，就繼承 `SubAgent` 實作 `async run(input_text) -> SubAgentResult`。見 [子代理](../concepts/modules/sub-agent.md)。
+要把工作交給別的框架或你自己寫的 agent 時，寫一個執行它的工具，或把它加成[外部生物](external-creatures.md)。見 [子代理](../concepts/modules/sub-agent.md)。
 
 ## 打包自訂模組
 

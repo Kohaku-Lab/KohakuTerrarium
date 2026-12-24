@@ -31,11 +31,11 @@ class _Client:
         self.calls = []
         self.picture = PNG
 
-    async def generate(self, prompt, **options):
+    async def generate(self, prompt, told=None, **options):
         self.calls.append(("generate", prompt, options))
         return [ImagePart(url=self.picture)]
 
-    async def edit(self, prompt, images, **options):
+    async def edit(self, prompt, images, told=None, **options):
         self.calls.append(("edit", prompt, images, options))
         return [ImagePart(url=self.picture)]
 

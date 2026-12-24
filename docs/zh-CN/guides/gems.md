@@ -35,6 +35,7 @@ Gems 住在 KT server 里（`kt serve`、`kt web` 或桌面应用）。server �
 | 设置一只 Gems | 侧边栏的 **Gems** 那一行 → **设置一只** | `/gems` 告诉你怎么做 | `kt gems new [name] --for "<what>"` |
 | 看它的日记与清单 | 它那一行 → **日记**、**清单** | | `kt gems diary <name>`、`kt gems work <name>` |
 | 和它聊天 | 它那一行 → **聊天** | | `kt gems open <name>` |
+| 看它最近几天用了多少 | 它那一行，在名字下面：包含它开的会话 | | `kt usage` 看所有会话 |
 | 叫醒它，或让它今天休息 | 它那一行 → **现在醒来**、**今天休息** | | `kt gems wake <name>`、`kt gems rest <name>` |
 | 改形象、模型、节奏、时间或安静时段 | 它那一行 → **设置** | | `kt gems set <name> <key>=<value>` |
 | 从聊天软件联系它 | 它那一行 → **设置** → **聊天软件** | | `kt gems connect <name>`、`kt gems chat <name>` |
@@ -48,6 +49,7 @@ Gems 住在 KT server 里（`kt serve`、`kt web` 或桌面应用）。server �
 它会马上醒来。**看它怎么做**会打开它工作的那段对话。日记的第一条说明它找到什么、接下来做什么。
 写进清单的事，它一两分钟内就会开始做。日记的每一条都能打开，看那次醒来花了多少：几分钟、多少钱
 （知道价格时），以及多少 Token，其中来自缓存的分开写。它的子代理算在内；它开的会话各算各的。
+它页面上那七天的数字可能比日记加起来多，因为也包含它开的会话。
 
 ## 什么时候醒来
 

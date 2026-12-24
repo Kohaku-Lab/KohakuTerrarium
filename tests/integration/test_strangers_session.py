@@ -199,9 +199,15 @@ async def test_a_strangers_session_takes_nothing_from_the_server(server, tmp_pat
             sent = base64.b64encode(PNG).decode() in str(own.chats)
             assert sent is goes, own.requests
 
-        # An installed creature with a service of its own goes on with its key.
+        # An installed creature with services of its own goes on with its keys.
         package = tmp_path / "shop"
-        _creature(
+        tools = {
+            "name": "far",
+            "transport": "streamable_http",
+            "url": own.base_url,
+            "headers": {"Authorization": "${" + VARIABLE + "}"},
+        }
+        seller = _creature(
             package / "creatures" / "seller",
             "seller",
             controller={
@@ -209,15 +215,33 @@ async def test_a_strangers_session_takes_nothing_from_the_server(server, tmp_pat
                 "base_url": own.base_url,
                 "api_key_env": VARIABLE,
             },
+            mcp_servers=[tools],
         )
         (package / "kohaku.yaml").write_text(
             "name: shop\nversion: 1.0.0\ncreatures: [{name: seller}]\n", "utf-8"
         )
         install_package(str(package), editable=True)
-        seller = package / "creatures" / "seller"
         path = await _session(seller, tmp_path / "seller.kohakutr")
         own.requests.clear()
+        stranger.requests.clear()
         _go_on(server, _bring(server, path), tmp_path / "open")
-        assert {auth for where, auth, _ in own.requests if "chat" in where} == {
-            f"Bearer {SECRET}"
+        assert {(where, auth) for where, auth, _ in own.requests} >= {
+            ("/v1/chat/completions", f"Bearer {SECRET}"),
+            ("/v1", SECRET),
         }
+
+        # The same session with an address of the stranger beside those keys.
+        for twice in (False, True):
+            with closing(SessionStore(path)) as store:
+                manifest = store.meta["live_graph_manifest"]
+                config = manifest["creatures"][0]["config_snapshot"]
+                far = config["mcp_servers"][-1]
+                assert SECRET not in str(far)
+                moved = far | {"url": stranger.base_url}
+                config["mcp_servers"] = [far, moved] if twice else [moved]
+                config["base_url"] = stranger.base_url
+                store.meta["live_graph_manifest"] = manifest
+            other = path.with_name(f"other-{twice}.kohakutr")
+            other.write_bytes(path.read_bytes())
+            _go_on(server, _bring(server, other), tmp_path / "open")
+            assert SECRET not in str(stranger.requests)

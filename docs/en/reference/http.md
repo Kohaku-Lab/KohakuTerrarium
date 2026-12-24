@@ -817,6 +817,7 @@ logged in gets 401.
 | `GET /api/gems/options` | Rhythms, accepted time forms and the default settings. |
 | `GET \| PATCH \| DELETE /api/gems/{gem_id}` | Read with all settings, change what is given, or remove. Sessions stay. |
 | `POST /api/gems/{gem_id}/open` | Load its session; returns `session_id` and `creature_id` to talk to. |
+| `GET /api/gems/{gem_id}/used` | `days`, `tokens` and the cost of the last seven days: its own session and those it started. |
 | `POST /api/gems/{gem_id}/wake` | Wake it now. |
 | `POST /api/gems/{gem_id}/rest` | Rest until the next morning, until `until`, or stop resting with `end: true`. |
 | `GET /api/gems/{gem_id}/diary` | Its wakes, newest first. Query: `limit`, `before`. |
@@ -895,7 +896,8 @@ Bodies and semantics:
 - Detail/response shapes are the service `DriveView` serialization
   (record + assignment + derived `availability`/`durability` +
   actor-scoped `allowed_actions`). `pending_proposal_id` names the
-  terminal proposal that waits for an approver, or is null. `status_change`
+  terminal proposal that waits for an approver, or is null. `goes_on_at` is
+  when a Drive goes on whose last turns got nothing done, or null. `status_change`
   is `{"what", "by", "at"}`: what gave the Drive its status (`resumed`,
   `restarted`, `paused`, `interrupted`, `cancelled`, …), the actor and the time;
   null in records written before it was kept.
@@ -1332,7 +1334,14 @@ every browser of the user: the key, and when it was set in milliseconds.
 
 #### `GET /api/settings/mcp`
 
-`{"servers": [...]}`: each entry as stored, with `${VAR}` markers left unexpanded.
+`{"servers": [...]}`: each entry as stored, with `${VAR}` markers left unexpanded. This and the
+routes below take `node`, the name of a connected machine, for the servers of that machine.
+
+#### `POST /api/settings/mcp/read`
+
+Read what the README of a server gives for other programs. Body `{"text"}`; response
+`{"servers": [...], "blanks": [{"server", "field", "key", "value"}]}`, where `blanks` are the places it
+leaves to the user. Nothing is saved. A text without a server answers 400.
 
 #### `POST /api/settings/mcp`
 
@@ -1345,7 +1354,7 @@ Body `MCPServerPatch` (any subset of the `MCPServerRequest` fields except `name`
 
 #### `POST /api/settings/mcp/{name}/test`
 
-Connect, list tools, disconnect. Response `MCPTestResult`: `{"ok", "error", "tool_count", "elapsed_ms"}`; a failure is `ok: false`. The first line of `error` says what it means (`sandbox (MCP) does not let KT in without a valid sign-in.`) when KT knows it, then comes the cause (for example `MCP server sandbox: HTTP 401 Unauthorized from http://host/mcp; check the headers/token`).
+Connect, list tools, disconnect. The optional body has fields as in `PATCH`, which are tried without being saved. Without a `connect_timeout` a program has three minutes and an address 20 seconds. Response `MCPTestResult`: `{"ok", "error", "tool_count", "tools", "elapsed_ms"}`; a failure is `ok: false`. The first line of `error` says what it means (`sandbox (MCP) does not let KT in without a valid sign-in.`) when KT knows it, then comes the cause (for example `MCP server sandbox: HTTP 401 Unauthorized from http://host/mcp; check the headers/token`).
 
 #### `DELETE /api/settings/mcp/{name}`
 
@@ -1458,7 +1467,10 @@ From the server:
 
 - First the messages the channels already had (`history: true`), then an `activity`
   with `activity_type: "session_info"` for each creature: model, context size,
-  tokens, `capabilities` and what waits.
+  tokens, `capabilities`, what waits, and `given`: what the model gets of files: `pictures`
+  (whether it sees them), `whole_text`, `lines`, `line_chars` (up to so many bytes,
+  lines and characters in a line it gets all of a text) and
+  `read_bytes` (above it only the place of a file is told).
 - `user_input`: a message, also of another client. `input_queued`: it waits
   for the running turn. `input_waits`: it waits for a machine that is away.
 - `processing_start`, `text` (a piece of the answer), `processing_end`, `idle`.
@@ -1518,17 +1530,20 @@ Outbound:
 ### `WS /ws/changes`
 
 Says that one of the lists a page shows changed, so the page asks its normal
-route again instead of polling it. No content is sent.
+route again instead of polling it. No content is sent, only a stamp of each list. After a
+gap a list with the same stamp as before does not have to be read again.
 
 - Inbound: `{watch: [kind, ...]}`, replacing the watched set. Kinds:
   `runtime_graph`, `active_sessions`, `open_sessions`, `projects`, `metrics`,
   `session:<id>`, `drives:<id>`, `pearl:<session>/<creature>/<pearl>` (by the names it is
   saved under, each URL-encoded), `prefs` (values set for every browser of the user),
   `settings` (those of the whole KT), `returns` (sessions of other machines that did
-  not come back), `packages` (the installed ones). Unknown kinds are left out of the answer.
-- Outbound: `{type: "watching", kinds}` once the kinds are watched, and
+  not come back), `packages` (the installed ones), `node`, `nodes`, `remote_access`,
+  `joining`, `gems`, `symbionts`, `gem:<id>` and `symbiont:<id>` (what the page of that one
+  shows). Unknown kinds are left out of the answer.
+- Outbound: `{type: "watching", kinds, stamps}` once the kinds are watched, and
   again when a list that was slow to read joins them,
-  `{type: "changed", kinds}`, `{type: "alive"}` after 20 seconds without another
+  `{type: "changed", kinds, stamps}` (`stamps`: `{kind: text}`), `{type: "alive"}` after 20 seconds without another
   frame. The lists are read every 4 seconds. `open_sessions` and `session:<id>` are also read,
   at most every half second, when a turn on any machine begins, asks the user, goes on or ends.
 - The lists are read as the connected user, with the same access as the routes.
@@ -1560,13 +1575,14 @@ Outbound:
 
 The server first replays the last ~200 lines of each file, then streams new ones. The files
 of the last three node processes are followed, so the end of one that crashed is there. A
-file is made with its first line; until then only `meta` is sent.
+file is made with its first line; until then only `meta` is sent. With accounts, the lines of
+the server go to administrators only.
 
 ### `WS /ws/daemon/logs`
 
 The log of the background server, as `kt serve logs --follow` shows it:
 `{"line"}`. Query: `lines` (500, at most 5000), `follow` (true), `level` (`INFO`).
-Not for limited accounts.
+With accounts, for administrators only.
 
 ### `WS /ws/app/update`
 

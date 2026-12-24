@@ -31,6 +31,7 @@ from kohakuterrarium.session.store.joined.names import (
     has_messages,
     resolve_joined,
 )
+from kohakuterrarium.session.store.records.secret_rows import SettingsTable
 from kohakuterrarium.session.store.records.storage import ConversationTable
 from kohakuterrarium.session.vault.handles import dispose
 from kohakuterrarium.session.vault.io import key_text, read_values, scan_keys
@@ -56,6 +57,7 @@ _TABLES = frozenset(
     }
 )
 _LENIENT = frozenset({"meta", "state", "messages"})
+_SETTINGS = frozenset({"meta", "state"})
 _PATHS = "event_paths"
 
 
@@ -109,7 +111,8 @@ class SessionReadView:
                 raise FileNotFoundError(f"Session is gone: {self._source}") from exc
             self._handles[table] = opened
             if table in _LENIENT and self._handles[table] is not None:
-                self._handles[table] = LenientTable(self._handles[table])
+                kind = SettingsTable if table in _SETTINGS else LenientTable
+                self._handles[table] = kind(self._handles[table])
             if table == "events" and self._handles[table] is not None:
                 self._handles[table] = self._with_paths(self._handles[table])
                 joined = self._joined_names()

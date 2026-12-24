@@ -15,9 +15,10 @@ from kohakuterrarium.core.agent.turn.inbound import (
 )
 from kohakuterrarium.core.agent.turn.mid_turn import _to_serializable_content
 from kohakuterrarium.core.agent.turn.output_wiring import TurnEnding
-from kohakuterrarium.core.agent.turn.pictures import keep_waiting_pictures
+from kohakuterrarium.core.given.files import keep_waiting_given
 from kohakuterrarium.core.agent.turn.startup_output import StartupOutput, output_turn
 from kohakuterrarium.core.asyncio_compat import cancellation_requested
+from kohakuterrarium.core.controller.command_answers import CommandAnswers
 from kohakuterrarium.core.controller.context import declare_message_origin
 from kohakuterrarium.core.agent.tools.runtime_tools import _make_job_label
 from kohakuterrarium.core.event_inbox import (
@@ -91,8 +92,7 @@ class AgentEventLoopMixin:
         # Live chat reply captures this agent still writes into.
         self._reply_captures: set[ReplyCapture] = set()
         self._bg_dispatch_acks: dict[str, str] = {}
-        self._commands_answered: list[str] = []
-        self._command_answers_given: set[tuple[str, str]] = set()
+        self._command_answers = CommandAnswers()
         # The single infinite event queue + its one consumer (queue-first
         # event system — see ``core/event_inbox.py`` + this module).
         self._event_inbox = EventInbox()
@@ -167,12 +167,13 @@ class AgentEventLoopMixin:
         active.append(capture)
         self.output_router.add_secondary(capture)
 
-    def _attach_folded_capture(self, capture: Any) -> None:
+    def _attach_folded_capture(self, capture: Any, *, joins: bool = True) -> None:
         if not isinstance(capture, ReplyCapture):
             return
         self._track_reply_capture(capture)
         capture.mark_queued()
-        self._join_active_turn(capture)
+        if joins:
+            self._join_active_turn(capture)
 
     def _attach_claimed_capture(self, capture: Any) -> None:
         if not isinstance(capture, ReplyCapture):
@@ -205,7 +206,7 @@ class AgentEventLoopMixin:
                 # scheduling hops; a fixed number of yields lets them share a turn.
                 for _ in range(0 if follows else _COALESCE_HOPS):
                     await asyncio.sleep(0)
-                await self._keep_waiting_pictures()
+                await self._keep_waiting_given()
                 if not self._running:
                     break
                 if not self._consumer_resume.is_set():
@@ -234,6 +235,7 @@ class AgentEventLoopMixin:
                 except Exception as e:
                     logger.error("Turn crashed in event consumer", exc_info=True)
                     self._record_rerun_execution_error(run[0].event, e)
+                    self._resolve_run(run, status="error")
                     self._reject_run(run, status="error")
                 turn_ended = True
         except asyncio.CancelledError:
@@ -246,8 +248,8 @@ class AgentEventLoopMixin:
         """Show that the creature waits for a model's service, or no longer does."""
         self.output_router.notify_activity(OUTAGE_ACTIVITY, "", {"outage": told})
 
-    async def _keep_waiting_pictures(self) -> None:
-        await keep_waiting_pictures(self._event_inbox, self.session_store)
+    async def _keep_waiting_given(self) -> None:
+        await keep_waiting_given(self._event_inbox, self.session_store)
 
     async def _run_turn_for_batch(self, run: list[EventEnvelope]) -> None:
         """Run ONE turn for a stackable run and resolve its futures.
@@ -381,13 +383,13 @@ class AgentEventLoopMixin:
 
     async def _take_late_arrivals(self, events: list[TriggerEvent]) -> None:
         """Add what arrived while the turn was opening to its first model call."""
-        await self._keep_waiting_pictures()
+        await self._keep_waiting_given()
         while claimed := self._claim_foldable():
             self._join_claimed(claimed)
             late = [env.event for env in claimed]
             events.extend(late)
             await self._show_claimed(late)
-            await self._keep_waiting_pictures()
+            await self._keep_waiting_given()
 
     def _resolve_run(
         self, run: list[EventEnvelope], *, status: str, interrupted: bool = False

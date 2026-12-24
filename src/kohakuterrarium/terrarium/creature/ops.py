@@ -119,7 +119,7 @@ def agent_triggers(agent: Any) -> list[dict[str, Any]]:
             "trigger_id": info.trigger_id,
             "trigger_type": info.trigger_type,
             "running": info.running,
-            "created_at": info.created_at.isoformat(),
+            "created_at": info.created_at.astimezone().isoformat(),
         }
         for info in tm.list()
     ]
@@ -534,6 +534,14 @@ def saved_session_name(engine: Terrarium, graph_id: str) -> str:
     return Path(name).stem
 
 
+def _known_guests(engine: Terrarium, graph_id: str) -> list[str]:
+    """The agents outside KT that have a place in the graph, also those away."""
+    store = engine._session_stores.get(graph_id)
+    if store is None or getattr(store, "_closed", False):
+        return []
+    return list(store.guests_noted())
+
+
 def _graph_to_dict(
     engine: Terrarium,
     graph: GraphTopology,
@@ -550,6 +558,7 @@ def _graph_to_dict(
         "pwd": meta.get("pwd", ""),
         "has_root": bool(meta.get("has_root", False)),
         "session_name": saved_session_name(engine, graph.graph_id),
+        "known_guests": _known_guests(engine, graph.graph_id),
         "creatures": creatures,
         "channels": _channels_for_graph(engine, graph),
         "output_edges": _output_edges_for_graph(engine, graph, creatures),

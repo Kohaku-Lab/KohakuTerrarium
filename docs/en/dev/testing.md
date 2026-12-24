@@ -41,10 +41,11 @@ if you cannot, do not write it.
 - **Behavior asserts, not shape asserts.** Every mutation test
   observes the side effect, not just the return shape.
 - **Real collaborators, not mocks.** The only seam is the LLM:
-  use `kohakuterrarium.testing.llm.ScriptedLLM`, monkeypatched at
-  **both** `bootstrap.llm.create_llm_provider` and
-  `bootstrap.agent_init.create_llm_provider`. Everything else is
-  real (real session store, real engine, real lab clients).
+  `tests/conftest.py` applies `kohakuterrarium.testing.llm_seam` to every
+  test, so that every way to a provider (`LLM_FACTORY_TARGETS`) gives a
+  `ScriptedLLM`. Pass `llm=` where you can; a test of the provider classes
+  themselves is marked `@pytest.mark.real_llm_provider`. Everything else is
+  real (session store, engine, lab clients).
 - **A further step of the same story goes into its journey.** A
   different story is a test of its own, so that one failure does not
   hide the rest.
@@ -53,36 +54,10 @@ if you cannot, do not write it.
 
 ## Audit loop (required for multi-step impl work)
 
-For any task larger than a one-file change, do **not** stop at
-"tests pass." Run this loop until it converges:
-
-1. **Implement** the slice.
-2. **Extend the journey** that uses what you changed. Add a unit test
-   only for cases the journey cannot reach, and name the fault each one
-   catches.
-3. **Execute the full test suite** for the affected tiers
-   (unit/integration/e2e + frontend vitest). Lint too (`black`,
-   `ruff`, `prettier`).
-4. **Audit** the diff with a critical eye, in three categories:
-   - **Clear bugs:** typos, wrong field names, off-by-ones,
-     `await` missing on async calls, dead branches.
-   - **Integrity bugs:** invariants you broke: state that's
-     supposed to be in sync now drifts, two writers race a single
-     dict, a cache outlives the thing it caches.
-   - **Behavior bugs:** the code does what's typed but the wrong
-     thing for the spec: wrong default, silently-swallowed error,
-     condition gates the wrong branch.
-5. **If you find any bug the tests didn't catch:** first augment
-   the test so it *would* have caught it, confirm the augmented
-   test fails on the unfixed code, then fix the bug. Tests that
-   miss real bugs are evidence the test suite is the bug; patching
-   tests first prevents the same blind spot next time.
-6. **Loop** to step 3. Stop only when the audit finds nothing AND
-   every test is green.
-
-This loop is the difference between "I wrote code and tests
-passed" and "I delivered working code." Treat the loop as part of
-the definition-of-done, not optional polish.
+For any task larger than a one-file change, passing tests are not the end:
+extend the journey, run the affected tests, read the whole diff for faults, and
+when one turns up make a test fail on it before you repair it. Go round until
+the reading finds nothing. [CLAUDE.md](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/CLAUDE.md) has the steps.
 
 ## Running tests
 
@@ -96,9 +71,9 @@ pytest -x                                 # stop at first failure
 pytest --no-header -q                     # quieter output
 ```
 
-Tests should run in full asyncio. Use `pytest-asyncio` (`@pytest.mark.asyncio`)
-for async test functions. Avoid `asyncio.run()` inside a test; let
-the plugin own the loop.
+An `async def test_…` needs no mark: `pyproject.toml` sets
+`asyncio_mode = "auto"`. Avoid `asyncio.run()` inside a test; the plugin owns
+the loop.
 
 ## Browser-backed tests
 
@@ -175,7 +150,7 @@ llm = ScriptedLLM([
 ])
 ```
 
-`ScriptEntry` (`testing/llm.py:12`) fields:
+`ScriptEntry` (`testing/llm.py`) fields:
 
 - `response: str`: full text, may include framework-format tool calls.
 - `match: str | None`: if set, only this entry if the last user
@@ -183,6 +158,11 @@ llm = ScriptedLLM([
 - `delay_per_chunk: float`: seconds between chunk yields.
 - `breaks: bool`: the connection breaks after the response.
 - `chunk_size: int`: characters per yield (default 10).
+- `calls`: the tools the model calls, `("name", {"argument": value})`; for an
+  agent with native tool calls.
+- `usage: dict | None`: the token counts the call reports.
+- `find: str | None`: a pattern; what its group finds in the last user message
+  takes the place of `{found}` in the response.
 
 After a run, inspect:
 
@@ -228,7 +208,7 @@ back to the model; for a whole turn use `Agent.build(config, llm=ScriptedLLM([..
 For raw events use
 `env.inject_event(TriggerEvent(...))`.
 
-Builder methods (see `testing/agent.py:19`):
+Builder methods (see `testing/agent.py`):
 
 - `with_llm_script(list)` / `with_llm(ScriptedLLM)`
 - `with_output(OutputRecorder)`
@@ -298,11 +278,9 @@ the text content.
   which writes to a module-level registry; if tests leak session
   keys, use distinct `with_session(...)` keys or clear in a
   `yield`-style fixture.
-- **No real network.** If something wants to hit an HTTP endpoint, mock
-  it at the transport layer or skip the test.
-- **Async marks.** Decorate async tests with `@pytest.mark.asyncio`
-  and set `asyncio_mode = "auto"` in `pyproject.toml` if you want
-  implicit marking.
+- **No real network.** `tests/conftest.py` blocks every address outside this
+  computer. Answer an HTTP request with a server on loopback or a transport
+  of the client.
 
 ## Where to add tests
 
@@ -348,16 +326,16 @@ meaningful. Three patterns:
 
 When testing a worker-side adapter or `IdentityCache`, use a tiny
 fake that implements `LabSender` / `LabRegistrar`. Example:
-`tests/unit/laboratory/test_worker_session.py` builds a
-`_FakeEngine` + `_RecordingNode` and drives the attacher directly.
-No Lab transport is started; these are sub-millisecond.
+`tests/unit/laboratory/test_worker_session_snapshot.py`
+drives the attacher of a real engine with a `_RecordingNode` in place of the
+line to the host.
 
 ### Integration: `InProcTransport`
 
 For workflows that span the actual Lab dispatch logic
 (handshake → APP request → response), use `InProcTransport` from
 `laboratory/_internal/transport/inproc.py`. It implements the
-same `LabTransport` Protocol as the WebSocket transport but
+same `Transport` Protocol as the WebSocket transport but
 keeps everything in one event loop. See
 `tests/unit/laboratory/test_client_host.py::_start_host` for
 the canonical setup helper.
@@ -365,9 +343,7 @@ the canonical setup helper.
 ### E2E: `RealLabWorker`
 
 The journey tier uses `tests/e2e/_lab_harness.RealLabWorker`. It
-spins up a real `ClientConnector` with the full ten-adapter
-stack (runtime, events, attach, pty, broadcast, output-wire,
-files, deploy, session, identity-cache, catalog, identity)
+is the worker of `kt lab-client`, with all its adapters,
 against a real `HostEngine` on a real WebSocket transport.
 Despite "real lab," it shares the test's event loop, so
 breakpoints work.
@@ -397,9 +373,8 @@ Conventions:
   example, the controller's feedback loop with a real executor and
   real tools. They can touch the filesystem and use real session
   stores, but should still finish in single-digit seconds.
-- **Manual / slow tests** (real LLM calls, long-running agents) do not
-  belong in the default suite. Mark them with
-  `@pytest.mark.slow` or put them in `tests/manual/`.
+- **Measurements** and runs against real services do not belong in the suite.
+  They are scripts in `tests/manual/`.
 
 ## Linting and formatting
 
