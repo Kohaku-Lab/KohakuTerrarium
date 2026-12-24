@@ -47,6 +47,7 @@ desktop app and of the VS Code extension.
   happens every 8 to 18 seconds.
 - Work is done: a glad act when it took 20 seconds or more, else a nod; nothing when the user stopped it.
   A failure: a sorry act, again every 15 to 40 seconds. A look without such an act bobs or slumps.
+- An act of one picture that is wider than the room beside her moves over by what would not fit.
 - Idle: the still picture; every 15 to 40 seconds `idle`, an idle act or a move of her nature, never
   the same twice in a row.
 - Three minutes without anything, stopped or away: `sleep`. A Gems sleeps in its quiet hours, not by day.

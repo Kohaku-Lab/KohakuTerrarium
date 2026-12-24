@@ -34,6 +34,8 @@ const props = defineProps({
   // The act its creature has chosen for the time in which nothing happens.
   holds: { type: String, default: "" },
   size: { type: Number, default: 112 },
+  // The px free to the right of her, for an act that is wider than she is.
+  free: { type: Number, default: Infinity },
   // Out of sight for a while: what it plays goes on where it was.
   rests: { type: Boolean, default: false },
   // What `createStage` returns, where many figures stand together.
@@ -90,6 +92,8 @@ function fit({ width, height, columns, ms }, image) {
   const { style } = sheet.value
   style.width = `${width * 100}%`
   style.height = `${height * 100}%`
+  const over = ms.length === 1 ? ((width - 1) / 2) * props.size - props.free : 0
+  style.left = over > 0 ? `calc(50% - ${over}px)` : ""
   const frame = { width: image.width / columns, height: image.height / Math.ceil(ms.length / columns) }
   const sharp = Math.min(1, (sheet.value.getBoundingClientRect().width * devicePixelRatio) / frame.width)
   const [across, up] = [frame.width, frame.height].map((px) => Math.ceil(px * sharp))

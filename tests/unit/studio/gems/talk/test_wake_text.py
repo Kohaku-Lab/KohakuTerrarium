@@ -31,7 +31,7 @@ def test_a_quiet_wake_has_only_what_applies():
 
 
 def test_what_goes_on_is_told_where_it_is_known():
-    text = _text(around=("Ada: idle", "No saved session fits."))
+    text = _text(around=("Ada: idle", "- none"))
     assert "What runs now:\nAda: idle\n" in text
     assert "What runs now" not in _text()
 

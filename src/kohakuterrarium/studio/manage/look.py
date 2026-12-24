@@ -116,8 +116,8 @@ async def glance(
     """What runs now, and the saved sessions that something happened in after ``since``."""
     views, unknown = await _others(service, caller)
     own = session_name(service, caller.home) if caller.home else ""
-    saved = await asyncio.to_thread(_saved, reach, "", None, own, since)
-    return _running(views) + unknown, saved
+    saved = await asyncio.to_thread(_saved_lines, reach, "", None, own, since)
+    return _running(views) + unknown, "\n".join(saved) or "- none"
 
 
 def cut(text: Any, limit: int = LINE) -> str:
@@ -375,13 +375,18 @@ def _exchange_lines(exchanges: list[dict[str, Any]]) -> list[str]:
     return lines
 
 
-def _saved(
+def _saved(reach: Reach, search: str, project: str | None, own: str) -> str:
+    lines = _saved_lines(reach, search, project, own)
+    return "\n".join(lines) or "No saved session fits."
+
+
+def _saved_lines(
     reach: Reach,
     search: str,
     project: str | None,
     own: str,
     since: float | None = None,
-) -> str:
+) -> list[str]:
     """The saved sessions that fit, without ``own``, the one the caller lives in.
 
     With ``since`` only those that something happened in after it.
@@ -407,7 +412,7 @@ def _saved(
         lines.append(f'{row["name"]} "{title}"{where} {when}: {about}')
     if (more := page.total - passed - len(lines)) > 0:
         lines.append(f"({more} more; search for words to find them)")
-    return "\n".join(lines) or "No saved session fits."
+    return lines
 
 
 def _local_minute(stamp: str) -> str:

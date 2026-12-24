@@ -57,7 +57,8 @@ async def test_a_saved_session_is_read_without_running_it(desk):
     caller, now = Caller("gem", "ruby", "Ruby"), datetime.now().timestamp()
     for since, listed in ((now - 3600, True), (now + 3600, False)):
         runs, new = await desk.manage.glance(caller, since)
-        assert runs == "No session is running." and (session_id in new) is listed
+        assert runs == "No session is running."
+        assert session_id in new if listed else new == "- none"
 
 
 async def test_saved_sessions_are_listed_without_its_own_and_in_local_time(desk):
