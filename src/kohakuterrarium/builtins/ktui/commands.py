@@ -17,6 +17,7 @@ from kohakuterrarium.builtins.ktui.pages.settings.sections import (
     PLUGINS,
 )
 from kohakuterrarium.builtins.ktui.servers import stop_session
+from kohakuterrarium.builtins.ktui.stickers import send_sticker
 from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.modules.user_command.base import parse_slash_command
 from kohakuterrarium.terrarium.engine.cli.commands import _engine_command_context
@@ -36,6 +37,7 @@ LOCAL_COMMANDS = [
         "args": "<path>",
         "desc": "attach a file to the next message",
     },
+    {"name": "sticker", "args": "[words]", "desc": "send a sticker"},
     {"name": "copy", "desc": "copy the last reply to the clipboard"},
     {"name": "keys", "desc": "every key (also ? or F1)"},
     {
@@ -178,6 +180,9 @@ async def run_command(shell: Any, text: str, echo: bool = True) -> None:
             return
         case "attach":
             shell.composing.attach(args)
+            return
+        case "sticker":
+            await send_sticker(shell, args.strip())
             return
         case "help" | "h" | "?":
             shown = help_text(entry, remote)

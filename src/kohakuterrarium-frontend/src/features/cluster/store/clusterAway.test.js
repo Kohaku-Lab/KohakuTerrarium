@@ -54,6 +54,15 @@ describe("cluster store: machines that are not there", () => {
     expect(cluster.awayOf("old", "attic")).toEqual({ nodeId: "attic", since: null })
   })
 
+  it("names the machines that are too new to join, not those that are connected", async () => {
+    nodesAPI.list.mockResolvedValue(nodes(["lab-pc", "online"]))
+    const newer = [{ node_id: "desk" }, { node_id: "lab-pc" }]
+    nodesAPI.labStatus.mockResolvedValue({ ...status(["lab-pc"]), newer })
+    const cluster = useClusterStore()
+    await cluster.hydrate()
+    expect(cluster.newer).toEqual(["desk"])
+  })
+
   it("waits for no machine with a session whose creatures were removed", async () => {
     const cluster = await lab(
       ["lab-pc"],
@@ -81,6 +90,22 @@ describe("cluster store: machines that are not there", () => {
   it("does not call a machine away that is connected again", async () => {
     const cluster = await lab(["desk", "lab-pc"], [DESK])
     expect(cluster.away).toEqual([])
+    expect(cluster.awayOf("g1", "desk")).toBeNull()
+  })
+
+  it("keeps a session with its machine that is back until it runs there again", async () => {
+    const cluster = await lab(["lab-pc"], [DESK])
+    const before = cluster.awayKey
+    nodesAPI.labStatus.mockResolvedValue({
+      ...status(["desk", "lab-pc"], []),
+      returning: [{ node_id: "desk", sessions: ["g1"] }],
+    })
+    await cluster.refreshAway()
+    expect(cluster.awayOf("g1", "desk")).toMatchObject({ nodeId: "desk", returning: true })
+    expect(cluster.away).toEqual([])
+    expect(cluster.awayKey).not.toBe(before)
+    nodesAPI.labStatus.mockResolvedValue(status(["desk", "lab-pc"], []))
+    await cluster.refreshAway()
     expect(cluster.awayOf("g1", "desk")).toBeNull()
   })
 

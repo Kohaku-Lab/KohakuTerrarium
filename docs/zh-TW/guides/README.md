@@ -19,6 +19,7 @@ tags:
 - [模型與金鑰](models-and-keys.md)：連接供應商、存放金鑰或登入、選擇模型。
 - [改東西前先詢問](asking-before-changes.md)：生物在執行指令或改檔案之前要不要先問你。
 - [應用程式的設定](settings.md)：主題、語言、通知、記錄檔、資料夾，以及哪些東西對外開放。
+- [備份與搬家](back-up-and-move.md)：複製 KT、換新電腦，以及換了位置的資料夾。
 - [費用](cost.md)：一個工作階段花了多少，以及怎麼少花一點。
 - [終端機指令](terminal-commands.md)：一行指令安裝、`kt-ui` 與它的啟動畫面、關掉終端機後仍繼續的工作階段。
 - [終端機介面](ktui.md)：ktui 的頁面、按鍵與指令。
@@ -57,6 +58,7 @@ tags:
 
 - [畫布](canvas.md)：查看、比較與保存生物做出來的網頁、文件、程式碼與圖片。
 - [提案](proposals.md)：回答生物的問題，看它交出來的東西，指出要改的地方。
+- [貼圖](stickers.md)：傳送貼圖、讓 Gems 用貼圖回答，以及製作自己的貼圖包。
 - [聊天小工具](chat-widgets.md)：行內 UI、生物怎麼使用 `canvas`，以及套件的小工具渲染器。
 - [UI 擴充](ui-extensions.md)：在網頁介面加入自己的分頁、面板與渲染器。
 - [套件](packages.md)：透過 `kt install` 安裝、`kohaku.yaml` manifest、`@pkg/` 參照、發佈自己的套件。

@@ -7,6 +7,7 @@ for the features ktui uses rather than a version, so any source checkout that ha
 
 import importlib
 import re
+import sys
 from inspect import signature
 from operator import attrgetter
 from pathlib import Path
@@ -14,9 +15,11 @@ from types import ModuleType
 
 from kohakuterrarium.session.machines import MIRROR_FOLDER
 from kohakuterrarium.utils.deferred import deferred
+from kohakuterrarium.utils.install.words import say as say_install
 from kohakuterrarium.utils.language import system_language
 from kohakuterrarium.utils.switches import RENDERER
 
+add_command = deferred("kohakuterrarium.utils.install.kind:add_command")
 Say = deferred("kohakuterrarium.builtins.command_words:Say")
 normalize_session_stem = deferred(
     "kohakuterrarium.session.files:normalize_session_stem"
@@ -24,10 +27,6 @@ normalize_session_stem = deferred(
 
 # what ktui uses of kohakutui: names, and parameters of ``App``
 REQUIRED = ("Matrix", "Frame", "Heatmap", "App.open_url", "App(report_keys)")
-INSTALL = (
-    'pip install -U "kohakuterrarium[ktui]", or KohakuTUI from source: '
-    "pip install -e <path to KohakuTUI>."
-)
 
 
 def _has(module: ModuleType, name: str) -> bool:
@@ -40,19 +39,26 @@ def _has(module: ModuleType, name: str) -> bool:
 
 
 def ktui_unavailable() -> str | None:
-    """Why ktui cannot run here, or None when it can."""
+    """Why ``--mode ktui`` cannot run here, or None when it can."""
     try:
         module = importlib.import_module("kohakutui")
     except ImportError:
-        return f"ktui needs kohakutui, which is not installed: {INSTALL}"
-    missing = [name for name in REQUIRED if not _has(module, name)]
-    if missing:
-        version = getattr(module, "__version__", "?")
-        return (
-            f"ktui needs a newer kohakutui than the installed {version} "
-            f"(it has no {', '.join(missing)}): {INSTALL}"
+        needed = (
+            "The terminal UI needs kohakutui, which is not installed. Install it with:"
         )
-    return None
+        return f"{say_install(needed)}\n  {add_command('kohakutui', 'ktui')}"
+    return ktui_too_old(module)
+
+
+def ktui_too_old(module: ModuleType | None = None) -> str | None:
+    """Why the kohakutui that is installed cannot run ktui; None without one."""
+    module = module or sys.modules.get("kohakutui")
+    if module is None or all(_has(module, name) for name in REQUIRED):
+        return None
+    needed = "The terminal UI needs a newer kohakutui than {version}. Install it with:"
+    version = getattr(module, "__version__", "?")
+    command = add_command("kohakutui", "ktui")
+    return f"{say_install(needed, version=version)}\n  {command}"
 
 
 # A title that every shell takes between double quotes as it is written.
@@ -160,6 +166,7 @@ __all__ = [
     "resume_note",
     "typed_session",
     "keep_full_screen",
+    "ktui_too_old",
     "ktui_unavailable",
     "request_creature",
     "request_session",

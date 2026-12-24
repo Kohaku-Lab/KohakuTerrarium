@@ -4,7 +4,6 @@ import asyncio
 import shutil
 import sqlite3
 from pathlib import Path
-from collections import deque
 
 import pytest
 
@@ -27,7 +26,7 @@ from kohakuterrarium.studio.sessions.summary.tracking import hook_of
 from kohakuterrarium.studio.setup import approvals
 from kohakuterrarium.studio.setup.flow import SetupFlow
 from kohakuterrarium.terrarium.guest.seat import take_seat
-from kohakuterrarium.terrarium.service.direct import question_of
+from kohakuterrarium.terrarium.service.direct import question_of, send_direct
 from kohakuterrarium.utils.config_dir import config_dir
 from kohakuterrarium.utils.file.scope import FolderScope
 from kohakuterrarium.utils.language import prefer
@@ -61,7 +60,7 @@ async def test_the_gem_of_kt_makes_a_page_while_nobody_looks(life):
 
 async def test_its_chat_says_why_it_woke(life, ruby):
     agent, frames = ruby.session.creature.agent, asyncio.Queue()
-    agent.output_router.add_secondary(StreamOutput("web", frames, deque()))
+    agent.output_router.add_secondary(StreamOutput("web", frames))
     ruby.wake_now()
     await life.settled()
     live = [frames.get_nowait() for _ in range(frames.qsize())]
@@ -179,8 +178,9 @@ async def test_what_the_user_gives_it_wakes_it_once_but_not_out_of_a_rest(life, 
     assert GIVEN in life.wakes(resting)[0]["reasons"]
 
 
+@pytest.mark.parametrize("restart", [False, True], ids=["running", "restarted"])
 @pytest.mark.parametrize("opening", ["not yet", "opening"])
-async def test_a_rest_stops_a_wake_that_has_only_begun(life, ruby, opening):
+async def test_a_rest_stops_a_wake_that_has_only_begun(life, ruby, opening, restart):
     read = len(life.minds.read)
     agent = ruby.session.creature.agent
     ruby.hear({"kind": "message", "wake": True, "title": "", "text": "help"} | WHO)
@@ -194,9 +194,12 @@ async def test_a_rest_stops_a_wake_that_has_only_begun(life, ruby, opening):
     assert life.minds.read[read:] == [], "its model was never asked"
     assert life.wakes()[-1]["outcome"] == "interrupted"
     assert ruby.state() == "resting"
-    ruby.wake_now()
+    if restart:
+        await life.end()
+        await life.begin()
+    life.ruby.wake_now()
     await life.settled()
-    assert '> "help"' in life.minds.read[-1], "what it was not told is not lost"
+    assert life.minds.given.count('> "help"') == 1, "neither lost nor told twice"
 
 
 WHO = {"session": "s", "creature": "Friend", "path": ""}
@@ -314,6 +317,33 @@ async def test_talking_to_the_user_is_no_wake_and_none_begins_meanwhile(life, ru
     await chat
     await life.pass_time(60)
     assert len(life.wakes(start)) == 1
+
+
+async def test_who_writes_to_it_has_seen_what_rang(life, ruby):
+    """Results that wait for the night's end stay new; a creature's letter opens none."""
+    results, creature = ruby.folder.results, ruby.session.creature
+    for text in ("one", "two", "three"):
+        await ruby.desk.call("kt_send", {"to": "user", "text": text})
+    ruby.gem.settings.quiet_from, ruby.gem.settings.quiet_to = "00:00", "23:59"
+    await ruby.desk.call("kt_send", {"to": "user", "text": "for later"})
+    ruby.gem.settings.quiet_from = ruby.gem.settings.quiet_to = "00:00"
+    send_direct(creature, "help me", sender="helper", kind="group_send")
+    await life.settled()
+    assert not any(one["opened"] for one in results)
+    await creature.agent.run("thank you")
+    assert [bool(one["opened"]) for one in results] == [True, True, True, False]
+    await ruby.desk.call("kt_send", {"to": "user", "text": "four"})
+    assert results.newest(1)[0]["ring_at"] == life.clock.now()
+
+
+async def test_what_the_user_gave_it_is_answered_at_once(life, ruby):
+    for text in ("one", "two", "three"):
+        await ruby.desk.call("kt_send", {"to": "user", "text": text})
+    life.minds.gem[:] = [call("kt_send", to="user", text="It is fixed."), "Done."]
+    await ruby.set_work(None, {"what": "fix the typo"})
+    await life.pass_time(3 * 60)
+    (told,) = ruby.folder.results.newest(1)
+    assert told["text"] == "It is fixed." and told["ring_at"] <= life.clock.now()
 
 
 async def test_an_unknown_creature_is_said_and_can_be_corrected(life):

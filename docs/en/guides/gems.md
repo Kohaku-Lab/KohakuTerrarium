@@ -105,7 +105,7 @@ minutes after the first tries, unless you switched waiting off for that
 Changes it thought of itself go to a branch `gem/<name>`. It works on them in its own
 folder, `gems/<id>/changes`, so nothing new appears next to your projects; with an
 account that is kept to its folder, in `.gems/<id>` there. This is an instruction
-in its prompt, not a lock.
+in its prompt, not a lock. When you have taken a change over, it removes the branch.
 
 ## Ask it about KT
 
@@ -290,6 +290,7 @@ Places, who is heard and `kt gems chat` work as in Discord. What differs:
 | `own_ideas` | `branch` | `in_place`: its own changes may go into the project directly. |
 | `worker` | a general one | Creature of the sessions it starts without naming one. |
 | `app_notices` | `on` | `off`: results ring in no app, only in the chat apps. |
+| `stickers` | `on` | It may end an answer with a [sticker](stickers.md) when KT has some. `off`: never. |
 | `quiet_from`, `quiet_to` | `22:00`, `08:00` | Results do not ring in this time. The same time twice: no quiet hours. |
 | `unanswered_minutes` | 30 | When an open question closes; 0 leaves it open. |
 | `compact_at` | 200000 | Its conversation is compacted at this many tokens, because every wake reads all of it again. A model that holds less compacts earlier. 0: only when its model needs it. |
@@ -299,7 +300,7 @@ Places, who is heard and `kt gems chat` work as in Discord. What differs:
 | `merge_minutes` | 15 | Times this close together are one wake. |
 | `retry_minutes` | `5,30,120` | Pauses after failed wakes. |
 | `longest_turn_hours` | 12 | A longer turn is stopped and tried again. |
-| `unopened_results` | 3 | With this many unread results, new ones wait for the evening. |
+| `unopened_results` | 3 | With this many unread results, new ones wait for the evening, unless you gave it the task. Writing to it counts as having read them. |
 | `keep_done_days` | 14 | How long finished entries stay in the list. |
 | `quote_chars` | 600 | How much of a session's answer it reads when it wakes. |
 

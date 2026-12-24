@@ -442,6 +442,7 @@ onBeforeUnmount(() => {
   display: block;
   overflow: hidden;
   text-overflow: ellipsis;
+  unicode-bidi: plaintext;
   white-space: nowrap;
 }
 .pearl-tile-words button {
@@ -492,6 +493,7 @@ onBeforeUnmount(() => {
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
+  unicode-bidi: plaintext;
   white-space: nowrap;
 }
 .pearl-tile-words .pearl-tile-project {

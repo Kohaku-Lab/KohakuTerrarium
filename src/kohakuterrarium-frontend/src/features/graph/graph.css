@@ -711,6 +711,7 @@ html.dark .kt-graph-more:hover {
   max-width: 7.5rem;
   overflow: hidden;
   text-overflow: ellipsis;
+  unicode-bidi: plaintext;
   white-space: nowrap;
   padding: 0 0.35rem;
   border-radius: 999px;

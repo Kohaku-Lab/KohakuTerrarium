@@ -310,7 +310,8 @@ on it and nobody's words are lost.
 
 `canvas(action="read", pearl=<id>, version=<n>)` returns one version, by
 default the newest; without `pearl` it lists all pearls of the session. Other
-creatures of the session can read a pearl, its maker changes it. After context
+creatures of the session can read a pearl; its maker, the creature that spawned the
+maker and a privileged creature change it, also once the maker has left. After context
 compaction the content in old calls is shortened; `read` returns it.
 
 ### Former names

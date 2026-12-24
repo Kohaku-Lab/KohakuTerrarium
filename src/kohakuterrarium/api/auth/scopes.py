@@ -22,6 +22,7 @@ from kohakuterrarium.api.auth.db import connection
 from kohakuterrarium.api.auth.models import User
 from kohakuterrarium.api.auth.users import get_user_by_id
 from kohakuterrarium.api.node import make_node
+from kohakuterrarium.errors import ConflictError
 from kohakuterrarium.laboratory.node.host import HostNode
 from kohakuterrarium.studio.sessions.live import live_sessions
 from kohakuterrarium.terrarium.creature.authority import CommandAuthority
@@ -98,6 +99,10 @@ def user_is_limited(user_id: int | None) -> bool:
     return user is None or user.limited
 
 
+class AccountShutError(ConflictError, LookupError):
+    """There is no node for an account that was deleted or is not active."""
+
+
 def _is_open(socket: Any) -> bool:
     ended = WebSocketState.DISCONNECTED
     return ended not in (socket.client_state, socket.application_state)
@@ -116,6 +121,7 @@ class Scopes:
         limits_resolver: Callable[[int | None], Limits] | None = None,
         rights_resolver: Callable[..., CommandAuthority | None] | None = None,
         folders_resolver: Callable[[int | None], Any] | None = None,
+        shut_resolver: Callable[[int], bool] | None = None,
     ) -> None:
         self._max_active = max(1, int(max_active))
         # Gives each engine a Drive configuration of its own.
@@ -130,6 +136,8 @@ class Scopes:
         self._rights_resolver = rights_resolver
         # The folders of an account for sessions that come back by themselves.
         self._folders_resolver = folders_resolver
+        # Decides whether an account gets no node any more.
+        self._shut_resolver = shut_resolver
         # The event loop the engines run in, once the app has started.
         self.loop: asyncio.AbstractEventLoop | None = None
         self._nodes: dict[str, HostNode] = {}
@@ -156,6 +164,9 @@ class Scopes:
         either. Both are refreshed on every call, so a change applies to the running
         engine. The node of an account that the caller says is limited now is
         replaced, which stops its creatures.
+
+        Raises :class:`AccountShutError` instead of making one for an account that is
+        shut, also when the caller has read the account before that.
         """
         key = self._key(user_id)
         host_resources = self._host_resources_for(user_id, is_admin)
@@ -163,16 +174,21 @@ class Scopes:
         retired: HostNode | None = None
         with self._lock:
             live = self._nodes.get(key)
-            if limited and live is not None and not live.is_limited:
-                retired, live = self._take_locked(key), None
-            if live is not None:
+            replaced = bool(limited and live is not None and not live.is_limited)
+            if live is not None and not replaced:
                 # Moved to the end, so that the order breaks a tie of the clock.
                 del self._last_used[key]
                 self._last_used[key] = self._monotonic()
                 live.set_rights(host_resources, limits)
                 live.wake()
                 return live
-            if retired is None and len(self._nodes) >= self._max_active:
+            # Read under the lock of evict: a change that is written later evicts.
+            if user_id is not None and self._shut_resolver is not None:
+                if self._shut_resolver(user_id):
+                    raise AccountShutError("This account is not active.")
+            if replaced:
+                retired = self._take_locked(key)
+            elif len(self._nodes) >= self._max_active:
                 retired = self._take_oldest_idle_locked()
             node = self._nodes[key] = self._make(user_id, host_resources, limits)
             self._last_used[key] = self._monotonic()
@@ -356,6 +372,7 @@ class Scopes:
 
 
 __all__ = [
+    "AccountShutError",
     "Scopes",
     "_user_session_dir",
     "is_shut",

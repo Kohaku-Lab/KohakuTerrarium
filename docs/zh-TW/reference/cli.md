@@ -151,7 +151,7 @@ kt list [--path agents]
 
 ### `kt info`
 
-印出生物 config 的名稱、描述、模型、工具、子代理、檔案。
+印出生物 config 的名稱、描述、模型、工具、子代理、外掛、檔案。
 
 ```
 kt info <agent_path>
@@ -232,7 +232,9 @@ kt setup --check [--json]
 
 ### `kt doctor`
 
-檢查環境：設定目錄、已安裝套件、終端機指令、桌面視窗支援、預設模型。全部通過時結束碼才是 `0`。檢查之後會列出現在開放的事，和 **設定 → 檢查** 是同一份清單：讀取這台電腦上正在執行的伺服器；沒有伺服器時，只看這台電腦本身。這份清單不影響結束碼。
+檢查環境：設定目錄、已安裝套件、KT 自己的函式庫、終端機指令、桌面視窗支援、預設模型。全部通過時結束碼才是 `0`。檢查之後會列出現在開放的事，和 **設定 → 檢查** 是同一份清單：讀取這台電腦上正在執行的伺服器；沒有伺服器時，只看這台電腦本身。這份清單不影響結束碼。
+
+KT 的函式庫如果缺少、版本不合或少了檔案，會列出是哪一個，以及修復這份安裝的那一個指令。`PATH` 上有不只一個 KT 時，會全部列出並附上各自的移除指令；`kt --version` 也會列出。
 
 ```
 kt doctor [target] [--llm NAME] [--ping] [--home-dir PATH]
@@ -541,6 +543,14 @@ kt config node {show | set process <same|separate|default> | set idle_minutes <�
 
 ```
 kt config logs {show | set keep_days <天數|default>}
+```
+
+### `kt config moved`
+
+告訴 KT 一個搬走的資料夾現在在哪裡，讓提到舊位置的工作階段、專案、保存的記憶、連結的套件和 MCP 伺服器都找得到它（[備份與搬家](../guides/back-up-and-move.md)）。舊位置可以是另一種系統的路徑。不帶參數會列出告訴過的；兩次都寫舊位置就會忘記它。執行中的 KT 會立刻跟上。
+
+```
+kt config moved [<舊資料夾> <新資料夾>]
 ```
 
 ### `kt config drive`
@@ -976,13 +986,13 @@ kt extension info <name>
 
 ### `kt extension new`
 
-建立新套件的骨架。
+建立一個馬上能用的小套件，讓你改成自己的：一個工具、一個有設定的外掛、一隻兩者都用的生物，和一個測試。內容就是[第一個套件](../tutorials/first-package.md)裡的那一個。指令也會說接下來的兩步：怎麼安裝，怎麼和它的生物說話。
 
 ```
 kt extension new <name> [--ui] [--dir .]
 ```
 
-- `--ui`：包含 dashboard 的設定區段與側邊面板。
+- `--ui`：改為建立網頁介面用的套件：一個設定區段和一個側邊面板（[UI 擴充](../guides/ui-extensions.md)）。
 - `--dir`：要建立在哪個資料夾（預設為目前目錄）。
 
 ---

@@ -25,6 +25,10 @@ in the list of what runs which node brings a session back (only in `required` mo
 `optional` the sessions stay with callers without a login), `api/managers/keeper.py` and
 `api/link/door.py` do the same for the others. With accounts off, all is as before.
 
+`login_tries.py` makes the next login with a name wait after five wrong passwords in a
+row, longer each time up to a minute. It counts by name, whether the account exists or
+not, in memory; the 401 and the 429 of `POST /login` carry `wait_seconds`.
+
 `public_requests.py` refuses requests from the internet while neither a host token nor
 required accounts are set (`refuse_public_without_login`). `entrance_mark.py` names the
 paired device of a request that came through the entrance of `api/remote_access`; such a
@@ -54,6 +58,10 @@ identity off to `Scopes.get_or_create(user.id)` and then operates
 on the service of the returned node exactly as the standalone code path
 operates on its single one.  The engine itself never sees
 the user.
+
+An account that was deleted or is not active gets no node: `Scopes` reads that
+when it is about to make one, under the lock that also stops one, so a caller that
+read the accounts earlier cannot bring its creatures back.
 
 This isolation has two payoffs:
 

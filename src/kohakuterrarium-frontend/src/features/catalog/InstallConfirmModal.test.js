@@ -16,9 +16,9 @@ const stubs = {
   "el-button": { template: "<button @click=\"$emit('click')\"><slot /></button>" },
 }
 const version = (tag, fits, framework = "") => ({ tag, fits, framework, yanked: false })
-const open = (versions) =>
+const open = (versions, onNode = "_host") =>
   mount(InstallConfirmModal, {
-    props: { open: true, pkg: { name: "demo", framework: "<3", versions } },
+    props: { open: true, onNode, pkg: { name: "demo", framework: "<3", versions } },
     global: { stubs },
   })
 const press = async (w) => {
@@ -34,18 +34,23 @@ describe("InstallConfirmModal", () => {
     expect(w.find("select").element.value).toBe("v2")
     expect(w.text()).not.toContain("untried")
     await press(w)
-    expect(install).toHaveBeenLastCalledWith("@demo")
+    expect(install).toHaveBeenLastCalledWith("@demo", { onNode: "_host" })
     await w.setProps({ pkg: { ...w.props("pkg") } })
     await w.find("select").setValue("v3")
     expect(w.text()).toContain("library.confirm.untried >=9")
     await press(w)
-    expect(install).toHaveBeenLastCalledWith("@demo@v3")
+    expect(install).toHaveBeenLastCalledWith("@demo@v3", { onNode: "_host" })
+  })
+
+  it("installs on the machine whose packages are shown", async () => {
+    await press(open([version("v2", true)], "desk"))
+    expect(install).toHaveBeenLastCalledWith("@demo", { onNode: "desk" })
   })
 
   it("still installs when no version fits, with the package's range in the note", async () => {
     const w = open([version("v3", false)])
     expect(w.text()).toContain("library.confirm.untried <3")
     await press(w)
-    expect(install).toHaveBeenLastCalledWith("@demo")
+    expect(install).toHaveBeenLastCalledWith("@demo", { onNode: "_host" })
   })
 })

@@ -130,7 +130,8 @@ canvas**: it is shown there, but is not a pearl and has no versions. **Remove fr
 ## Where pearls are kept
 
 Pearls are kept in the [session](sessions.md), each creature's with that creature. Other creatures of the
-session can read them; only the creature that made one, and you, change it. A fork has its own copies, and
+session can read them. You can change every one, a creature its own and those of the creatures it spawned, and a
+privileged creature those of the whole team; the maker then reads what was changed. A fork has its own copies, and
 deleting the session deletes its pearls. To keep one apart from the session, use **Download**.
 
 The page **Pearls** lists the pearls of every session, running or not and on every machine, and finds

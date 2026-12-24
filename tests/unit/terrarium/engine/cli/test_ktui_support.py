@@ -20,12 +20,14 @@ class TestKtuiUnavailable:
         )
         monkeypatch.setitem(sys.modules, "kohakutui", old)
         why = ktui_unavailable()
-        assert "0.2.0" in why and "no Frame, App.open_url, App(report_keys)" in why
-        assert "pip install" in why
+        assert "0.2.0" in why
+        assert "install" in why.splitlines()[-1]
 
     def test_none_at_all_says_how_to_get_it(self, monkeypatch):
         monkeypatch.setitem(sys.modules, "kohakutui", None)
-        assert "pip install" in ktui_unavailable()
+        why = ktui_unavailable()
+        assert "not installed" in why
+        assert "kohakutui" in why.splitlines()[-1]
 
 
 class TestResumeNote:

@@ -376,6 +376,8 @@ kt resume --last
 
 ## 複製或封存工作階段
 
+整個 KT，包括專案、Gems 和設定：[備份與搬家](back-up-and-move.md)。
+
 ```bash
 # 備份
 cp ~/.kohakuterrarium/sessions/graph_1a2b3c4d5e6f_7a8b9c0d.kohakutr* ~/backups/   # with its Drives (.drives)

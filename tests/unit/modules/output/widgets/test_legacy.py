@@ -1,7 +1,6 @@
 """Legacy UI kinds as widgets: widget-path delivery, replies and helpers."""
 
 import asyncio
-from collections import deque
 from types import SimpleNamespace
 
 import pytest
@@ -25,7 +24,7 @@ CARD = {"title": "Deploy?", "actions": [{"id": "yes", "label": "Yes"}]}
 
 def _web() -> tuple[OutputRouter, StreamOutput, asyncio.Queue]:
     queue: asyncio.Queue = asyncio.Queue()
-    web = StreamOutput("web", queue, deque(maxlen=50))
+    web = StreamOutput("web", queue)
     return OutputRouter(web), web, queue
 
 

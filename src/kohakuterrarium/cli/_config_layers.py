@@ -51,7 +51,7 @@ _BUILTIN_DEFAULTS: dict[str, dict[str, Any]] = {
         "home_dir": "",
         "session_dir": "",
         "heartbeat_interval": 5.0,
-        "log_level": "INFO",
+        "log_level": "",
     },
     "all": {
         "http": {"host": "0.0.0.0", "port": 8001},

@@ -12,6 +12,9 @@ Tauri shell ── spawns ──> python/python(.exe) -m kohakuterrarium.launche
  shell/index.html        http://127.0.0.1:<port>/?kt_launch=<token>  (cookie-gated)
 ```
 
+The shell starts Python before it makes the window, so both load at the same time;
+progress and errors wait until the loading page is there to show them.
+
 After either initial startup or backend restart, the main window opens `/healthz`
 on the backend first and starts the token exchange from there. This also covers
 restarting from the loading shell's failure page. A redirect that starts on the

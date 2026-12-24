@@ -1,5 +1,6 @@
 """``browser_act``: run an ordered batch of page actions and report what changed."""
 
+import json
 from typing import Any
 
 from kohakuterrarium.browser.actions.kinds import CONDITIONS, KINDS
@@ -67,6 +68,16 @@ def _listed(args: dict[str, Any]) -> Any:
     return args.get(BODY_ARG) if actions is None or actions == "" else actions
 
 
+def _read(value: Any) -> Any:
+    """A list of actions that came as JSON text, as a list; anything else as it is."""
+    if not isinstance(value, str) or not value.lstrip().startswith("["):
+        return value
+    try:
+        return json.loads(value)
+    except ValueError:
+        return value
+
+
 def _fields() -> dict[str, Any]:
     fields: dict[str, Any] = {}
     for name, kind in _TYPES.items():
@@ -132,6 +143,11 @@ class BrowserActTool(BrowserTool):
             },
             "required": ["actions"],
         }
+
+    def explained(self, args: dict[str, Any], context: Any) -> dict[str, Any]:
+        lists = {"actions", "steps", BODY_ARG}
+        read = {key: _read(v) if key in lists else v for key, v in args.items()}
+        return super().explained(read, context)
 
     def stands_for(self, args: dict[str, Any]) -> tuple[str, ...]:
         given = own_list(args, BROWSER)

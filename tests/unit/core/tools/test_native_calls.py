@@ -2,6 +2,7 @@
 
 import json
 
+from kohakuterrarium.core.conversation.calls import sendable_calls
 from kohakuterrarium.core.conversation.conversation import Conversation
 from kohakuterrarium.core.registry import Registry
 from kohakuterrarium.core.tools.native_calls import read_native_calls
@@ -43,3 +44,30 @@ def test_the_provider_state_names_repaired_calls_like_the_message():
     assert set(state["_kt_tool_call_extra"]) == set(ids)
     assert [ref["call_id"] for ref in state["_kt_assistant_segments"]] == ids
     assert blocks[1]["id"] == "a"
+
+    # The same answer as an older KT saved it, after a round with the same id.
+    raw = [
+        {"id": c.id, "function": {"name": c.name, "arguments": c.arguments}}
+        for c in calls
+    ]
+    result = {"role": "tool", "tool_call_id": "a"}
+    round_before = [
+        {"role": "assistant", "content": "", "tool_calls": [old]},
+        {**result, "content": "zero"},
+    ]
+    saved = [
+        *round_before,
+        {"role": "assistant", "content": "", "tool_calls": raw, **fields},
+        {**result, "content": "one"},
+        {**result, "content": "two"},
+        {**result, "content": "of no call"},
+    ]
+    sent = sendable_calls(saved, ())
+    assert sent[:2] == round_before
+    _, _, message, *results = sent
+    assert [r["content"] for r in results] == ["one", "two"]
+    ids = [r["tool_call_id"] for r in results]
+    assert len({"a", *ids}) == 3
+    parts = assistant_message(message)["content"]
+    assert [b["id"] for b in parts if b["type"] == "tool_use"] == ids
+    assert sendable_calls(saved, ()) == sent
