@@ -138,7 +138,7 @@ afterEach(() => {
 
 async function mountLab(snapshot = SNAPSHOT) {
   const live = useGraphLiveStore()
-  useConversationsStore().asked = true
+  useConversationsStore().runningKnown = true
   wrapper = mount(LabPage, { attachTo: document.body })
   live.snapshot = snapshot
   live.loading = false
@@ -193,7 +193,7 @@ describe("LabPage on a desktop", () => {
     expect(w.find("[data-test='lab-recent-saved_ab12']").exists()).toBe(true)
     expect(w.find("[data-test='lab-recent-ruby_1']").exists()).toBe(false)
     expect(w.find("[data-test='lab-recent']").text()).toContain("21")
-    conversations.asked = false
+    conversations.runningKnown = false
     await flushPromises()
     expect(w.find("[data-test='lab-tile-g1']").exists()).toBe(false)
     expect(w.find("[data-test='lab-empty']").exists()).toBe(false)
@@ -547,11 +547,11 @@ describe("LabPage on a phone", () => {
   it("shows no session before the server said who waits, so that no row moves under a finger", async () => {
     const { w } = await mountLab()
     const conversations = useConversationsStore()
-    conversations.asked = false
+    conversations.runningKnown = false
     await flushPromises()
     expect(w.find("[data-test='lab-loading']").exists()).toBe(true)
     expect(w.find("[data-test='lab-session-g1']").exists()).toBe(false)
-    conversations.asked = true
+    conversations.runningKnown = true
     await flushPromises()
     expect(w.find("[data-test='lab-loading']").exists()).toBe(false)
     expect(w.find("[data-test='lab-session-g1']").exists()).toBe(true)

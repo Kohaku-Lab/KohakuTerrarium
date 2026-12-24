@@ -41,7 +41,7 @@ tags:
 | `POST /api/sessions/active/{session_id}/end` | Explicitly end a conversation and remove its runtime. | `?wait, operation` |
 | `POST /api/sessions/active/{session_id}/keep` | Take back that a session stops or ends once its machine is back. |  |
 | `POST /api/sessions/active/{session_id}/recipes` |  | `?wait, operation` `{config_path*}` |
-| `GET /api/sessions/open` | Return conversations that are live or not explicitly ended by the user. |  |
+| `GET /api/sessions/open` | Return conversations that are live or not explicitly ended by the user. | `?running` |
 | `POST /api/sessions/open/{conversation_id}/end` | End a live or dormant conversation without implicitly resuming it. | `?wait, operation` |
 | `GET /api/sessions/restore-state` |  |  |
 | `POST /api/sessions/restore-state/dismiss` |  | `{path*}` |
