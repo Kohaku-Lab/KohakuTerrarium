@@ -1,5 +1,5 @@
 <template>
-  <div class="kt-tap h-full min-h-24 w-full flex flex-col items-center justify-center gap-3 p-4 text-center text-sm text-warm-600 dark:text-warm-300" role="alert" data-test="missing-part">
+  <div class="kt-tap h-full min-h-24 w-full flex flex-col items-center justify-center gap-3 p-4 text-center kt-text-body text-warm-600 dark:text-warm-300" role="alert" data-test="missing-part">
     <p>{{ losing ? t("update.unsaved", { what: losing }) : pageIsOld ? t("update.partOld") : t("update.partFailed") }}</p>
     <div class="flex items-center gap-2">
       <button class="btn-primary" data-test="missing-part-reload" @click="reload">{{ losing ? t("update.reloadAnyway") : t("update.reload") }}</button>

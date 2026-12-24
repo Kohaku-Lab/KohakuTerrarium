@@ -9,27 +9,15 @@
     "Consolas NF", "CaskaydiaCove NF", "JetBrainsMono NF", "FiraCode NF", "Hack NF",
     "JetBrains Mono", "Fira Code", "Consolas", monospace;
 
-  /* ════ Semantic size scale — SINGLE SOURCE OF TRUTH ════
-   *
-   * Every chrome surface (rail items, header titles, settings tabs,
-   * chat tab strip, bottom tab labels, etc.) must derive its
-   * font-size from one of these vars — NOT from a one-off
-   * ``text-[Npx]`` or ``text-sm`` literal.  That way bumping a tier
-   * once changes every site consistently AND the user's zoom
-   * preference (CSS ``zoom`` on ``<html>``) scales them uniformly.
-   *
-   * Tier names map to semantic roles, not visual sizes — pick by
-   * what the text DOES, not by what looks right at one viewport.
-   *
-   * The mobile @media block below redefines a subset so chrome on
-   * touch viewports gets readable defaults without per-component
-   * overrides.
-   */
-  --kt-fs-micro: max(11px, 0.6875rem); /* badge counter / superscript */
-  --kt-fs-caption: 0.75rem; /* section header (ATTACHED / QUICK), tab labels */
-  --kt-fs-body: 0.875rem; /* default body / rail item / chat tab / header title */
-  --kt-fs-emphasis: 1rem; /* prominent body */
-  --kt-fs-title: 1.125rem; /* card title */
+  /* The sizes of text by role: what the text does decides, not how large it should look.
+     Markup takes them through the classes `kt-text-<role>` (uno.config.js), styles
+     through these variables. Touch screens have their own numbers below. */
+  --kt-fs-micro: 0.75rem; /* counts, headings in capitals */
+  --kt-fs-caption: 0.8125rem; /* the line under a name, values, hints */
+  --kt-fs-code: 0.84375rem;
+  --kt-fs-body: 0.875rem; /* names, rows, tabs, buttons, fields */
+  --kt-fs-emphasis: 1rem; /* reading text */
+  --kt-fs-title: 1.125rem; /* title of a page or a section */
   --kt-fs-h2: 1.25rem;
   --kt-fs-h1: 1.5rem;
   --kt-chat-code-size: 0.875em;
@@ -106,6 +94,7 @@ html.dark[data-kt-material] .kt-rail-pane {
   :root {
     --kt-fs-micro: 0.75rem;
     --kt-fs-caption: 0.85rem;
+    --kt-fs-code: 0.875rem;
     --kt-fs-body: 1rem;
     --kt-fs-emphasis: 1.05rem;
     --kt-fs-title: 1.2rem;
@@ -114,16 +103,26 @@ html.dark[data-kt-material] .kt-rail-pane {
   }
 }
 
-/* Element Plus in the sizes of the page's own words and buttons, at every reading size. */
-:root {
-  --el-font-size-extra-small: max(11px, 0.75rem);
-  --el-font-size-small: max(11px, 0.8125rem);
-  --el-font-size-base: 0.875rem;
-  --el-font-size-medium: 1rem;
-  --el-font-size-large: 1.125rem;
+/* Element Plus takes the same sizes, and its controls the heights of the page's own. */
+html:root {
   --el-component-size-small: 1.75rem;
   --el-component-size: 2rem;
   --el-component-size-large: 2.5rem;
+  --el-font-size-extra-small: var(--kt-fs-caption);
+  --el-font-size-small: var(--kt-fs-body);
+  --el-font-size-base: var(--kt-fs-body);
+  --el-font-size-medium: var(--kt-fs-emphasis);
+  --el-font-size-large: var(--kt-fs-title);
+}
+html
+  :is(
+    .el-select--small .el-select__wrapper,
+    .el-input--small,
+    .el-button--small,
+    .el-dropdown-menu--small .el-dropdown-menu__item,
+    .el-radio-button--small .el-radio-button__inner
+  ) {
+  font-size: var(--kt-fs-body);
 }
 
 /* The default is 16px; "smaller" is the compact 14px scale. */
@@ -272,41 +271,6 @@ body {
     padding-right: 0.85rem !important;
     font-size: var(--kt-fs-body) !important;
   }
-}
-
-/* ===== Semantic size utility classes ================================
- *
- * Use these in markup INSTEAD OF ``text-sm`` / ``text-xs`` /
- * ``text-[Npx]`` whenever the element belongs to a chrome surface
- * (rail, header, tab strip, etc.).  This guarantees every site that
- * wants "rail-item body text" gets THE SAME size, and a future tier
- * tweak (mobile bump, density preset) reaches all of them in one
- * place.
- *
- * Component-internal text (chat message bubbles, code blocks,
- * etc.) can stay on UnoCSS classes — they aren't part of the
- * cross-surface "alignment" concern.
- */
-.kt-text-micro {
-  font-size: var(--kt-fs-micro);
-}
-.kt-text-caption {
-  font-size: var(--kt-fs-caption);
-}
-.kt-text-body {
-  font-size: var(--kt-fs-body);
-}
-.kt-text-emphasis {
-  font-size: var(--kt-fs-emphasis);
-}
-.kt-text-title {
-  font-size: var(--kt-fs-title);
-}
-.kt-text-h2 {
-  font-size: var(--kt-fs-h2);
-}
-.kt-text-h1 {
-  font-size: var(--kt-fs-h1);
 }
 
 /* ===== ``scrollbar-none`` utility ==================================
@@ -477,12 +441,6 @@ body {
 }
 .el-tag {
   --el-tag-font-size: var(--el-font-size-extra-small);
-}
-:is(.el-input--small, .el-button--small) {
-  font-size: var(--el-font-size-extra-small);
-}
-.el-select--small .el-select__wrapper {
-  font-size: var(--el-font-size-extra-small);
 }
 .el-button.el-button--large {
   --el-button-size: var(--el-component-size-large);

@@ -1,28 +1,28 @@
 <template>
   <div class="kt-v2-usage h-full min-h-0 overflow-y-auto" data-test="v2-widget-usage">
     <div v-if="contexts.length" class="kt-v2-line px-3 py-3 border-b flex flex-col gap-2">
-      <span class="text-[11px] uppercase tracking-wide text-warm-400">{{ t("status.contextPerAgent") }}</span>
+      <span class="kt-text-micro uppercase tracking-wide text-warm-400">{{ t("status.contextPerAgent") }}</span>
       <ContextBar v-for="row in contexts" :key="row.name" :row="row" :active="row.key === activeContext?.key" />
     </div>
 
-    <div class="px-3 pt-2.5 text-[11px] uppercase tracking-wide text-warm-400">{{ t("status.sessionScope") }}</div>
+    <div class="px-3 pt-2.5 kt-text-micro uppercase tracking-wide text-warm-400">{{ t("status.sessionScope") }}</div>
     <div class="kt-v2-usage-cells kt-v2-line grid grid-cols-4 border-b text-center">
       <div v-for="cell in cells" :key="cell.key" class="py-2.5 flex flex-col gap-0.5">
-        <span class="font-mono text-sm" :class="cell.tone">{{ formatTokens(cell.value) }}</span>
-        <span class="text-[10px] text-warm-400">{{ t(cell.key) }}</span>
+        <span class="font-mono kt-text-body" :class="cell.tone">{{ formatTokens(cell.value) }}</span>
+        <span class="kt-text-micro text-warm-400">{{ t(cell.key) }}</span>
       </div>
     </div>
-    <div v-if="shares.length" class="kt-v2-line px-3 py-2.5 border-b flex justify-between gap-3 text-xs" data-test="usage-cost">
+    <div v-if="shares.length" class="kt-v2-line px-3 py-2.5 border-b flex justify-between gap-3 kt-text-caption" data-test="usage-cost">
       <span class="text-warm-500">{{ t("set.cost.estimate") }}</span>
-      <CostAmount class="text-right text-sm" :cost="totals.cost" />
+      <CostAmount class="text-right kt-text-body" :cost="totals.cost" />
     </div>
 
-    <div v-if="!shares.length" class="px-3 py-6 text-center text-xs text-warm-400">{{ t("widget.usage.empty") }}</div>
+    <div v-if="!shares.length" class="px-3 py-6 text-center kt-text-caption text-warm-400">{{ t("widget.usage.empty") }}</div>
     <div v-for="r in shares" :key="r.key" class="px-3 py-2 flex flex-col gap-1 hover:bg-warm-100 dark:hover:bg-warm-800/60">
-      <div class="flex items-center gap-2 text-xs">
+      <div class="flex items-center gap-2 kt-text-body">
         <span class="truncate flex-1 text-warm-800 dark:text-warm-100 font-medium">{{ r.label }}</span>
-        <span class="font-mono text-warm-500">{{ formatTokens(r.total) }}</span>
-        <span class="font-mono text-[10px] text-warm-400 w-9 text-right">{{ r.pct }}%</span>
+        <span class="font-mono kt-text-caption text-warm-500">{{ formatTokens(r.total) }}</span>
+        <span class="font-mono kt-text-micro text-warm-400 w-9 text-right">{{ r.pct }}%</span>
       </div>
       <div class="h-1 rounded-full bg-warm-100 dark:bg-warm-800 overflow-hidden">
         <div class="h-full rounded-full" :class="r.sub ? 'bg-taaffeite/60' : 'bg-iolite-mark opacity-75'" :style="{ width: `${r.pct}%` }" />

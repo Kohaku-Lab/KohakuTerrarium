@@ -3,23 +3,23 @@
     <header class="shrink-0 flex items-center gap-2 pl-3 pr-1.5" :style="{ height: `${TILE.head}px` }">
       <span v-if="session.counts.busy" class="i-carbon-circle-dash animate-spin text-aquamarine shrink-0" />
       <span v-else class="w-2 h-2 rounded-full shrink-0" :class="statusStyle(session.status).dot" />
-      <span class="flex-1 min-w-0 truncate text-[12px] text-warm-500" :title="name" data-test="lab-tile-name">{{ name }}</span>
-      <span v-if="startedBy" class="shrink-0 max-w-40 truncate text-[10px] px-1.5 rounded bg-taaffeite/10 text-taaffeite-shadow dark:text-taaffeite-light" data-test="lab-tile-started-by">{{ t("symbionts.startedBy", { name: startedBy }) }}</span>
-      <span v-if="session.counts.error" class="shrink-0 text-[10px] px-1.5 rounded bg-coral/10 text-coral-shadow dark:text-coral-light">{{ t("lab.session.errors", { n: session.counts.error }) }}</span>
-      <span class="shrink-0 flex items-center gap-1.5 text-[11px] font-mono text-warm-500" :title="countsTitle" data-test="lab-tile-counts">
-        <span class="flex items-center gap-0.5"><span class="i-carbon-bot text-xs" />{{ session.size }}</span>
+      <span class="flex-1 min-w-0 truncate kt-text-caption text-warm-500" :title="name" data-test="lab-tile-name">{{ name }}</span>
+      <span v-if="startedBy" class="shrink-0 max-w-40 truncate kt-text-micro px-1.5 rounded bg-taaffeite/10 text-taaffeite-shadow dark:text-taaffeite-light" data-test="lab-tile-started-by">{{ t("symbionts.startedBy", { name: startedBy }) }}</span>
+      <span v-if="session.counts.error" class="shrink-0 kt-text-micro px-1.5 rounded bg-coral/10 text-coral-shadow dark:text-coral-light">{{ t("lab.session.errors", { n: session.counts.error }) }}</span>
+      <span class="shrink-0 flex items-center gap-1.5 kt-text-caption font-mono text-warm-500" :title="countsTitle" data-test="lab-tile-counts">
+        <span class="flex items-center gap-0.5"><span class="i-carbon-bot kt-text-body" />{{ session.size }}</span>
         <span v-if="session.counts.busy" class="flex items-center gap-0.5 text-aquamarine-shadow dark:text-aquamarine-light"><span class="w-1.5 h-1.5 rounded-full bg-aquamarine" />{{ session.counts.busy }}</span>
-        <span v-if="session.hosts.length > 1" class="flex items-center gap-0.5"><span class="i-carbon-bare-metal-server text-xs" />{{ session.hosts.length }}</span>
+        <span v-if="session.hosts.length > 1" class="flex items-center gap-0.5"><span class="i-carbon-bare-metal-server kt-text-body" />{{ session.hosts.length }}</span>
       </span>
-      <button type="button" class="shrink-0 h-7 px-2 rounded-md flex items-center gap-1 text-xs text-iolite dark:text-iolite-light hover:bg-iolite/10" :title="t('lab.session.open')" data-test="lab-tile-open" @click.stop="$emit('open', session)"><span class="i-carbon-chat" />{{ t("lab.session.chat") }}</button>
+      <button type="button" class="shrink-0 h-7 px-2 rounded-md flex items-center gap-1 kt-text-body text-iolite dark:text-iolite-light hover:bg-iolite/10" :title="t('lab.session.open')" data-test="lab-tile-open" @click.stop="$emit('open', session)"><span class="i-carbon-chat" />{{ t("lab.session.chat") }}</button>
       <button type="button" class="shrink-0 w-7 h-7 rounded-md flex items-center justify-center text-warm-400 hover:text-warm-700 dark:hover:text-warm-200 hover:bg-warm-100 dark:hover:bg-warm-800" :title="t('lab.session.more')" data-test="lab-tile-more" @click.stop="openMenu(buttonMenuAnchor($event))"><span class="i-carbon-overflow-menu-horizontal" /></button>
     </header>
     <div class="shrink-0 flex items-start gap-1 pl-1.5 pr-3 min-w-0" :style="{ height: `${TILE.summary}px` }" data-test="lab-tile-summary">
       <button v-if="session.savedName" type="button" class="shrink-0 w-5 h-[18px] flex items-center justify-center rounded text-warm-400 hover:text-iolite hover:bg-iolite/10" :aria-expanded="open" :title="open ? t('lab.history.hideQuote') : t('lab.history.showQuote')" data-test="lab-tile-expand" @click.stop="open = !open"><span :class="open ? 'i-carbon-chevron-down' : 'i-carbon-chevron-right'" /></button>
       <span v-else class="shrink-0 w-5" />
-      <WaitingLine v-if="asks.length" :asks="asks" :name="name" class="text-[13px] leading-[18px]" @pick="waiting.show" />
-      <p v-else-if="digest?.summary" class="m-0 min-w-0 text-[13px] leading-[18px] text-warm-800 dark:text-warm-100 break-words line-clamp-2" :title="digest.summary" data-test="lab-tile-text">{{ digest.summary }}</p>
-      <p v-else class="m-0 text-[12px] leading-[18px] text-warm-400">{{ t("lab.session.noSummary") }}</p>
+      <WaitingLine v-if="asks.length" :asks="asks" :name="name" class="kt-text-body leading-[18px]" @pick="waiting.show" />
+      <p v-else-if="digest?.summary" class="m-0 min-w-0 kt-text-body leading-[18px] text-warm-800 dark:text-warm-100 break-words line-clamp-2" :title="digest.summary" data-test="lab-tile-text">{{ digest.summary }}</p>
+      <p v-else class="m-0 kt-text-caption leading-[18px] text-warm-400">{{ t("lab.session.noSummary") }}</p>
     </div>
     <div v-if="open" class="kt-v2-line shrink-0 border-t px-3 py-2.5 cursor-auto" data-test="lab-tile-quote" @click.stop>
       <HistoryQuote :session-key="session.savedName" :limit="2" />

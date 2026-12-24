@@ -8,7 +8,7 @@
     <template v-else>
       <h3 :class="[LABEL, 'm-0! mb-1.5!']">{{ label }}</h3>
       <div class="flex items-center gap-2">
-        <span class="flex-1 min-w-0 text-sm" :class="saved && wrong ? 'text-coral-shadow dark:text-coral-light' : 'text-warm-500'">{{ state }}</span>
+        <span class="flex-1 min-w-0 kt-text-body" :class="saved && wrong ? 'text-coral-shadow dark:text-coral-light' : 'text-warm-500'">{{ state }}</span>
         <button v-if="saved" type="button" :class="LINK" :data-test="`${testId}-forget`" @click="$emit('forget')">{{ t("hosts.token.forget") }}</button>
         <button type="button" :class="SECONDARY" :data-test="`${testId}-change`" @click="changing = true">{{ t(saved ? "hosts.token.change" : "hosts.token.enter") }}</button>
       </div>

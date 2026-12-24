@@ -1,7 +1,7 @@
 <template>
   <div class="drive-settings flex flex-col gap-3">
     <header>
-      <h3 class="kt-text-caption uppercase tracking-wider text-warm-500">{{ t("drive.title") }}</h3>
+      <h3 class="kt-text-micro uppercase tracking-wider text-warm-500">{{ t("drive.title") }}</h3>
       <p class="kt-text-caption text-warm-500 mt-0.5">{{ t("settings.drive.intro") }}</p>
     </header>
 
@@ -11,23 +11,23 @@
       <span v-if="store.node && store.node !== '_host'" class="kt-text-caption text-amber-shadow dark:text-amber-light">{{ t("settings.drive.nodeNote") }}</span>
     </div>
 
-    <div v-if="store.loading" class="text-warm-400 text-sm py-6 text-center">{{ t("settings.drive.loading") }}</div>
+    <div v-if="store.loading" class="text-warm-400 kt-text-body py-6 text-center">{{ t("settings.drive.loading") }}</div>
     <div v-else-if="store.error" class="kt-v2-card p-4 !border-coral/50">
-      <p class="text-sm text-warm-600 dark:text-warm-400">{{ store.error }}</p>
+      <p class="kt-text-body text-warm-600 dark:text-warm-400">{{ store.error }}</p>
       <el-button size="small" class="mt-2" @click="store.load()">{{ t("settings.drive.retry") }}</el-button>
     </div>
 
     <template v-else-if="store.draft">
       <!-- Malformed drive-settings.yaml -->
       <div v-if="store.parseError" class="kt-v2-card p-3 !border-coral/50">
-        <div class="flex items-center gap-2 text-coral-shadow dark:text-coral-light text-sm font-medium"><span class="i-carbon-warning-alt" /> {{ t("settings.drive.parseErrorTitle") }}</div>
+        <div class="flex items-center gap-2 text-coral-shadow dark:text-coral-light kt-text-body font-medium"><span class="i-carbon-warning-alt" /> {{ t("settings.drive.parseErrorTitle") }}</div>
         <p class="kt-text-caption text-warm-500 mt-1 font-mono">{{ store.parseError }}</p>
         <p class="kt-text-caption text-warm-500 mt-1">{{ t("settings.drive.parseErrorHint") }}</p>
       </div>
 
       <!-- Stale-revision conflict (409) -->
       <div v-if="store.conflict" class="kt-v2-card p-3 !border-amber/50">
-        <div class="flex items-center gap-2 text-amber-shadow dark:text-amber-light text-sm font-medium"><span class="i-carbon-warning" /> {{ conflictMessage }}</div>
+        <div class="flex items-center gap-2 text-amber-shadow dark:text-amber-light kt-text-body font-medium"><span class="i-carbon-warning" /> {{ conflictMessage }}</div>
         <p class="kt-text-caption text-warm-500 mt-1">
           {{ t("settings.drive.conflictRevBefore") }} <span class="font-mono">{{ shortRev(store.conflict.serverRevision) }}</span
           >{{ t("settings.drive.conflictRevAfter") }}
@@ -59,7 +59,7 @@
       <div class="kt-v2-card p-4 flex flex-col gap-3">
         <div class="flex items-center justify-between">
           <div>
-            <div class="font-medium text-warm-700 dark:text-warm-300 text-sm">{{ t("settings.drive.runtimeTitle") }}</div>
+            <div class="font-medium text-warm-700 dark:text-warm-300 kt-text-body">{{ t("settings.drive.runtimeTitle") }}</div>
             <div class="kt-text-caption text-warm-500">
               {{ store.runtimeEnabled ? t("settings.drive.runtimeEnabled") : t("settings.drive.runtimeDisabled") }}
             </div>
@@ -124,7 +124,7 @@
       <!-- Registrations -->
       <div class="flex flex-col gap-2">
         <div class="flex items-center justify-between">
-          <div class="font-medium text-warm-700 dark:text-warm-300 text-sm">
+          <div class="font-medium text-warm-700 dark:text-warm-300 kt-text-body">
             {{ t("settings.drive.registrationsTitle") }}
             <span class="kt-text-caption text-warm-500 font-normal"> {{ t("settings.drive.registrationsCount", { enabled: store.enabledCount, available: store.registrationView.length }) }} </span>
           </div>
@@ -156,7 +156,7 @@
 
       <!-- Apply result (explicit applied_live / restart_required / rejected) -->
       <div v-if="store.applyResult" class="kt-v2-card p-3" :class="applyBorder">
-        <div class="flex items-center gap-2 text-sm font-medium" :class="applyText">
+        <div class="flex items-center gap-2 kt-text-body font-medium" :class="applyText">
           <span :class="applyIcon" />
           {{ applyLabel }}
         </div>

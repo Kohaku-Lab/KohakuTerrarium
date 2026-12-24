@@ -198,7 +198,7 @@ onBeforeUnmount(() => {
 }
 /* As large as the text of a chat. */
 .kt-point__text {
-  font-size: 1rem;
+  font-size: var(--kt-fs-emphasis);
   line-height: 1.5;
 }
 .kt-point__wait {
@@ -211,7 +211,7 @@ onBeforeUnmount(() => {
   max-width: calc(100vw - 24px);
   padding: 10px 14px;
   border-radius: 12px;
-  font-size: 0.875rem;
+  font-size: var(--kt-fs-body);
   transform: translateX(-50%);
   pointer-events: auto;
 }

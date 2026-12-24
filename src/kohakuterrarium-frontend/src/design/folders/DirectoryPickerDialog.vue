@@ -8,7 +8,7 @@
       <KButton size="sm" icon="i-carbon-data-base" @click="browseTo(null)">
         {{ t("studio.picker.roots") }}
       </KButton>
-      <div data-testid="picker-path" class="flex-1 min-w-0 px-3 py-1.5 rounded border border-warm-200 dark:border-warm-700 bg-warm-50 dark:bg-warm-900 font-mono text-xs flex items-start" :title="current?.path || ''">
+      <div data-testid="picker-path" class="flex-1 min-w-0 px-3 py-1.5 rounded border border-warm-200 dark:border-warm-700 bg-warm-50 dark:bg-warm-900 font-mono kt-text-caption flex items-start" :title="current?.path || ''">
         <span v-if="pathParts.head" data-testid="picker-path-head" dir="rtl" class="min-w-0 shrink truncate"
           ><bdi dir="ltr">{{ pathParts.head }}</bdi></span
         >
@@ -17,32 +17,32 @@
     </div>
 
     <div v-else class="mb-3">
-      <p class="mb-2 text-xs text-warm-500">
+      <p class="mb-2 kt-text-caption text-warm-500">
         {{ t("workspaceResume.remotePathHint", { node: onNode }) }}
       </p>
-      <input v-model="selectedPath" data-testid="remote-workspace-path" class="w-full rounded border border-warm-300 bg-white px-3 py-2 font-mono text-sm text-warm-800 outline-none focus:border-iolite dark:border-warm-700 dark:bg-warm-900 dark:text-warm-100" :placeholder="t('workspaceResume.remotePathPlaceholder')" @keyup.enter="pick(selectedPath)" />
+      <input v-model="selectedPath" data-testid="remote-workspace-path" class="w-full rounded border border-warm-300 bg-white px-3 py-2 font-mono kt-text-body text-warm-800 outline-none focus:border-iolite dark:border-warm-700 dark:bg-warm-900 dark:text-warm-100" :placeholder="t('workspaceResume.remotePathPlaceholder')" @keyup.enter="pick(selectedPath)" />
     </div>
 
-    <div v-if="error" class="mb-3 px-3 py-2 rounded bg-coral/10 text-coral-shadow dark:text-coral-light text-xs border border-coral/20">
+    <div v-if="error" class="mb-3 px-3 py-2 rounded bg-coral/10 text-coral-shadow dark:text-coral-light kt-text-caption border border-coral/20">
       {{ error }}
     </div>
 
     <div v-if="!remote" class="relative min-h-24" :aria-busy="loading">
       <!-- Roots view -->
       <div v-if="!current" :class="['flex flex-col gap-2 transition-opacity', showLoading && 'opacity-50']">
-        <div class="text-[11px] uppercase tracking-wider text-warm-500 font-medium">
+        <div class="kt-text-micro uppercase tracking-wider text-warm-500 font-medium">
           {{ t("studio.picker.allowedRoots") }}
         </div>
         <button v-for="r in roots" :key="r.path" :disabled="isBlocked(r.path)" :class="['text-left px-3 py-2 rounded border transition-colors', isBlocked(r.path) ? 'opacity-50 cursor-not-allowed border-transparent' : 'border-transparent hover:bg-warm-50 dark:hover:bg-warm-800']" @click="browseTo(r.path)">
           <div class="flex items-start gap-2 min-w-0">
             <div class="i-carbon-folder text-amber shrink-0 mt-0.5" />
             <div class="min-w-0 flex-1">
-              <div data-testid="entry-name" class="font-medium text-sm text-warm-800 dark:text-warm-200 break-words">{{ r.name }}</div>
-              <div data-testid="entry-path" class="text-xs text-warm-500 font-mono truncate">{{ r.path }}</div>
+              <div data-testid="entry-name" class="font-medium kt-text-body text-warm-800 dark:text-warm-200 break-words">{{ r.name }}</div>
+              <div data-testid="entry-path" class="kt-text-caption text-warm-500 font-mono truncate">{{ r.path }}</div>
             </div>
           </div>
         </button>
-        <div v-if="!loading && !roots.length" class="text-sm text-warm-500 py-6 text-center">
+        <div v-if="!loading && !roots.length" class="kt-text-body text-warm-500 py-6 text-center">
           {{ t("studio.picker.noRoots") }}
         </div>
       </div>
@@ -53,19 +53,19 @@
           <div class="flex items-start gap-2 min-w-0">
             <div class="i-carbon-folder text-amber shrink-0 mt-0.5" />
             <div class="min-w-0 flex-1">
-              <div data-testid="entry-name" class="font-medium text-sm text-warm-800 dark:text-warm-200 break-words">{{ d.name }}</div>
-              <div data-testid="entry-path" class="text-xs text-warm-500 font-mono truncate">{{ d.path }}</div>
+              <div data-testid="entry-name" class="font-medium kt-text-body text-warm-800 dark:text-warm-200 break-words">{{ d.name }}</div>
+              <div data-testid="entry-path" class="kt-text-caption text-warm-500 font-mono truncate">{{ d.path }}</div>
             </div>
           </div>
         </button>
-        <div v-if="!loading && !directories.length" class="text-sm text-warm-500 py-6 text-center">
+        <div v-if="!loading && !directories.length" class="kt-text-body text-warm-500 py-6 text-center">
           {{ t("studio.picker.noSubdirs") }}
         </div>
       </div>
 
       <!-- Lies over whatever is listed and lets clicks through, so another folder can still be chosen. -->
       <div v-if="showLoading" role="status" aria-live="polite" data-testid="picker-loading" class="absolute inset-0 flex items-center justify-center pointer-events-none">
-        <span class="flex items-center gap-2 px-3 py-2 rounded-md border border-warm-200 dark:border-warm-700 bg-white dark:bg-warm-900 shadow-sm text-sm text-warm-600 dark:text-warm-300">
+        <span class="flex items-center gap-2 px-3 py-2 rounded-md border border-warm-200 dark:border-warm-700 bg-white dark:bg-warm-900 shadow-sm kt-text-body text-warm-600 dark:text-warm-300">
           <span class="i-carbon-circle-dash animate-spin shrink-0" />
           {{ t("studio.picker.loading") }}
         </span>

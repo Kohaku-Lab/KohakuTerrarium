@@ -1,21 +1,21 @@
 <template>
   <AppSheet full :depth="depth" body-class="flex flex-col" test-id="prompt-sheet" @close="$emit('close')" @back="$emit('back')">
     <template #title>
-      <h2 class="flex-1 min-w-0 py-2 text-[15px] leading-[21px] text-warm-800 dark:text-warm-100 font-normal"><PromptTitle :item="item" wrap /></h2>
+      <h2 class="flex-1 min-w-0 py-2 kt-text-emphasis leading-[21px] text-warm-800 dark:text-warm-100 font-normal"><PromptTitle :item="item" wrap /></h2>
     </template>
     <div v-if="!approval" class="p-4"><UIEventBlock v-if="item.message" :message="item.message" @reply="({ actionId, values }) => $emit('answer', actionId, values)" /></div>
     <template v-else>
-      <p class="kt-v2-line m-0 px-4 py-2.5 border-b text-[13px] leading-5 text-warm-600 dark:text-warm-400 break-words" data-test="prompt-where">
+      <p class="kt-v2-line m-0 px-4 py-2.5 border-b kt-text-caption leading-5 text-warm-600 dark:text-warm-400 break-words" data-test="prompt-where">
         <template v-if="session">{{ session }}<br /></template>
         <template v-if="approval.cwd">{{ t("touch.ask.runsIn", { path: approval.cwd }) }}</template>
       </p>
-      <p v-if="approval.truncated" class="m-0 px-4 pt-3 text-[13px] text-coral-shadow dark:text-coral-light" data-test="prompt-cut">{{ t("interaction.cut") }}</p>
-      <ol class="kt-prompt-lines m-0 py-3 pr-4 list-none font-mono text-[13px] leading-5 text-warm-800 dark:text-warm-100" data-test="prompt-lines">
+      <p v-if="approval.truncated" class="m-0 px-4 pt-3 kt-text-body text-coral-shadow dark:text-coral-light" data-test="prompt-cut">{{ t("interaction.cut") }}</p>
+      <ol class="kt-prompt-lines m-0 py-3 pr-4 list-none font-mono kt-text-body leading-5 text-warm-800 dark:text-warm-100" data-test="prompt-lines">
         <li v-for="(line, i) in approval.lines" :key="i">{{ line || " " }}</li>
       </ol>
-      <p class="m-0 px-4 pb-3 text-center text-[13px] text-warm-500" data-test="prompt-end">{{ t(approval.truncated ? "touch.ask.endCut" : "touch.ask.end") }}</p>
-      <button v-if="approval.always" type="button" class="kt-v2-line shrink-0 min-h-[46px] mt-auto px-4 border-x-0 border-b-0 border-t text-sm text-iolite dark:text-iolite-light" data-test="prompt-always" @click="guard(() => $emit('answer', approval.always))">{{ t(approval.subagent ? "touch.ask.alwaysRun" : "touch.ask.always", { tool: approval.tool }) }}</button>
-      <button v-if="approval.never" type="button" class="kt-v2-line shrink-0 min-h-[46px] px-4 border-x-0 border-b-0 border-t text-sm text-iolite dark:text-iolite-light" data-test="prompt-never" @click="guard(() => $emit('answer', approval.never))">{{ t("touch.ask.never") }}</button>
+      <p class="m-0 px-4 pb-3 text-center kt-text-caption text-warm-500" data-test="prompt-end">{{ t(approval.truncated ? "touch.ask.endCut" : "touch.ask.end") }}</p>
+      <button v-if="approval.always" type="button" class="kt-v2-line shrink-0 min-h-[46px] mt-auto px-4 border-x-0 border-b-0 border-t kt-text-body text-iolite dark:text-iolite-light" data-test="prompt-always" @click="guard(() => $emit('answer', approval.always))">{{ t(approval.subagent ? "touch.ask.alwaysRun" : "touch.ask.always", { tool: approval.tool }) }}</button>
+      <button v-if="approval.never" type="button" class="kt-v2-line shrink-0 min-h-[46px] px-4 border-x-0 border-b-0 border-t kt-text-body text-iolite dark:text-iolite-light" data-test="prompt-never" @click="guard(() => $emit('answer', approval.never))">{{ t("touch.ask.never") }}</button>
     </template>
     <template v-if="approval" #footer>
       <div class="flex gap-2.5">
@@ -47,7 +47,7 @@ const props = defineProps({
 })
 defineEmits(["answer", "close", "back"])
 
-const BUTTON = "kt-v2-b min-h-[46px] px-3 rounded-[11px] text-[15.5px] font-medium flex items-center justify-center whitespace-nowrap"
+const BUTTON = "kt-v2-b min-h-[46px] px-3 rounded-[11px] kt-text-emphasis font-medium flex items-center justify-center whitespace-nowrap"
 
 const { t } = useI18n()
 const { guard } = useSettledTap()

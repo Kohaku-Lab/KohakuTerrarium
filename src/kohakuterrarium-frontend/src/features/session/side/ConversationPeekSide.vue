@@ -1,13 +1,13 @@
 <template>
   <div class="h-full flex flex-col min-h-0" data-test="v2-side-peek">
-    <div class="shrink-0 flex items-center gap-2 px-3 h-9 border-b kt-v2-line text-[12px]">
+    <div class="shrink-0 flex items-center gap-2 px-3 h-9 border-b kt-v2-line kt-text-caption">
       <span v-if="isChannel" class="text-aquamarine font-semibold">#</span>
       <span v-else class="i-carbon-bot text-warm-400" />
       <span class="font-medium text-warm-700 dark:text-warm-200 truncate">{{ label }}</span>
       <span class="flex-1" />
-      <button class="h-6 px-2 rounded text-[11px] text-iolite hover:bg-iolite/10" @click="openInChat">{{ t("side.peek.open") }}</button>
+      <button class="h-6 px-2 rounded kt-text-body text-iolite hover:bg-iolite/10" @click="openInChat">{{ t("side.peek.open") }}</button>
     </div>
-    <div v-if="!isOpen" class="flex-1 flex flex-col items-center justify-center gap-2 text-xs text-warm-400">
+    <div v-if="!isOpen" class="flex-1 flex flex-col items-center justify-center gap-2 kt-text-caption text-warm-400">
       <span>{{ t("side.peek.notOpen") }}</span>
       <button class="text-iolite hover:underline" @click="openInChat">{{ t("side.peek.open") }}</button>
     </div>

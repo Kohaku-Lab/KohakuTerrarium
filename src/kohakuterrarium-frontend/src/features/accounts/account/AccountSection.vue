@@ -22,7 +22,7 @@
 
     <!-- Change password -->
     <div class="kt-v2-card p-4 flex flex-col gap-2">
-      <h4 class="text-[13px] font-medium text-warm-700 dark:text-warm-200">
+      <h4 class="kt-text-body font-medium text-warm-700 dark:text-warm-200">
         {{ t("auth.account.changePassword") }}
       </h4>
       <div class="flex flex-col gap-2 max-w-sm">
@@ -41,7 +41,7 @@
     <!-- API tokens -->
     <div class="kt-v2-card p-4 flex flex-col gap-3">
       <div class="flex items-center justify-between gap-2">
-        <h4 class="text-[13px] font-medium text-warm-700 dark:text-warm-200">
+        <h4 class="kt-text-body font-medium text-warm-700 dark:text-warm-200">
           {{ t("auth.account.tokens") }}
         </h4>
         <el-button size="small" plain @click="loadTokens">
@@ -84,7 +84,7 @@
         <li v-for="tok in tokens" :key="tok.id" class="flex items-center gap-2 px-2 py-1.5 rounded hover:bg-warm-100 dark:hover:bg-warm-800">
           <span class="i-carbon-api text-warm-400 shrink-0" aria-hidden="true" />
           <span class="flex-1 min-w-0">
-            <span class="block truncate text-warm-700 dark:text-warm-300 text-[13px]">{{ tok.name }}</span>
+            <span class="block truncate text-warm-700 dark:text-warm-300 kt-text-body">{{ tok.name }}</span>
             <span class="block kt-text-caption text-warm-400"> {{ t("auth.account.created") }}: {{ formatTs(tok.created_at) }} · {{ t("auth.account.lastUsed") }}: {{ formatTs(tok.last_used_at) }} </span>
           </span>
           <el-button size="small" text type="danger" @click="onRevoke(tok)">

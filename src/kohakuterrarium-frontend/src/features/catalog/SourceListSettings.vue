@@ -1,32 +1,32 @@
 <template>
   <el-dialog v-model="visible" :title="t('library.sources')" width="560px" align-center :close-on-click-modal="true" @close="$emit('close')">
-    <div class="flex flex-col gap-4 text-[13px]">
-      <p class="text-warm-500 text-[12px]">{{ t("library.sources.hint", { file: "registry.yaml" }) }}</p>
+    <div class="flex flex-col gap-4 kt-text-body">
+      <p class="text-warm-500 kt-text-caption">{{ t("library.sources.hint", { file: "registry.yaml" }) }}</p>
 
       <!-- List -->
       <ul class="flex flex-col gap-1.5">
         <li v-for="src in marketplace.sources" :key="src.url" class="flex items-center gap-2 rounded border border-warm-200 dark:border-warm-700 px-2.5 py-1.5">
-          <span class="i-carbon-link text-warm-400 dark:text-warm-500 text-[12px] shrink-0" aria-hidden="true" />
+          <span class="i-carbon-link text-warm-400 dark:text-warm-500 kt-text-body shrink-0" aria-hidden="true" />
           <div class="flex-1 min-w-0">
-            <div class="font-medium text-warm-700 dark:text-warm-300 text-[12px] truncate">{{ src.alias }}</div>
-            <div class="font-mono text-[12px] text-warm-500 truncate">{{ src.url }}</div>
+            <div class="font-medium text-warm-700 dark:text-warm-300 kt-text-body truncate">{{ src.alias }}</div>
+            <div class="font-mono kt-text-caption text-warm-500 truncate">{{ src.url }}</div>
           </div>
           <button v-if="src.alias !== 'default'" type="button" class="btn-icon !w-6 !h-6" :title="t('library.sources.removeOf', { name: src.alias })" @click="onRemove(src)">
-            <span class="i-carbon-trash-can text-[12px]" />
+            <span class="i-carbon-trash-can kt-text-body" />
           </button>
         </li>
-        <li v-if="!marketplace.sources.length" class="text-warm-400 italic text-[12px] py-2 text-center">{{ t("library.sources.none") }}</li>
+        <li v-if="!marketplace.sources.length" class="text-warm-400 italic kt-text-caption py-2 text-center">{{ t("library.sources.none") }}</li>
       </ul>
 
       <!-- Add form -->
       <section class="border-t border-warm-200 dark:border-warm-700 pt-3 flex flex-col gap-2">
-        <label class="text-[12px] uppercase tracking-wider text-warm-500">{{ t("library.sources.add") }}</label>
+        <label class="kt-text-micro uppercase tracking-wider text-warm-500">{{ t("library.sources.add") }}</label>
         <input v-model="form.url" type="url" class="input-field font-mono" placeholder="https://raw.githubusercontent.com/<owner>/<repo>/main/registry.yaml" />
         <input v-model="form.alias" type="text" class="input-field" :placeholder="t('library.sources.alias')" />
-        <p v-if="errorMessage" class="text-coral text-[12px]">{{ errorMessage }}</p>
+        <p v-if="errorMessage" class="text-coral kt-text-caption">{{ errorMessage }}</p>
         <div class="flex items-center justify-end gap-2">
           <el-button size="small" :disabled="!form.url.trim() || busy" :loading="busy" type="primary" @click="onAdd">
-            <span class="i-carbon-add text-[12px] mr-1" />
+            <span class="i-carbon-add kt-text-body mr-1" />
             {{ t("library.sources.addDo") }}
           </el-button>
         </div>

@@ -2,10 +2,10 @@
   <div class="history-page kt-tap kt-v2 kt-v2-canvas h-full overflow-y-auto" data-test="history">
     <div class="max-w-5xl mx-auto px-4 sm:px-6 py-5 flex flex-col gap-3">
       <header class="flex items-center gap-3 flex-wrap">
-        <h1 class="text-lg font-semibold text-warm-800 dark:text-warm-100">{{ t("lab.history.title") }}</h1>
-        <span v-if="total" class="text-xs font-mono text-warm-500">{{ total }}</span>
+        <h1 class="kt-text-title font-semibold text-warm-800 dark:text-warm-100">{{ t("lab.history.title") }}</h1>
+        <span v-if="total" class="kt-text-caption font-mono text-warm-500">{{ total }}</span>
         <span class="flex-1" />
-        <label v-if="cluster.showPickers" class="flex items-center gap-2 text-xs text-warm-500">
+        <label v-if="cluster.showPickers" class="flex items-center gap-2 kt-text-body text-warm-500">
           {{ t("lab.history.resumeOn") }}
           <el-select v-model="resumeOn" :placeholder="t('lab.history.lastRan')" size="small" class="!w-40" data-test="history-resume-on">
             <el-option value="" :label="t('lab.history.lastRan')" />
@@ -18,9 +18,9 @@
       <div class="flex items-center gap-2 flex-wrap">
         <div class="kt-v2-edge kt-v2-card !rounded-lg flex items-center gap-2 px-3 h-9 flex-1 min-w-56">
           <span class="i-carbon-search text-warm-400" />
-          <input v-model="search" class="flex-1 min-w-0 bg-transparent border-none outline-none text-sm text-warm-800 dark:text-warm-100 placeholder:text-warm-500" :placeholder="t('history.search')" :title="t('sessions.searchPlaceholder')" data-test="history-search" @keydown.escape="search = ''" />
+          <input v-model="search" class="flex-1 min-w-0 bg-transparent border-none outline-none kt-text-body text-warm-800 dark:text-warm-100 placeholder:text-warm-500" :placeholder="t('history.search')" :title="t('sessions.searchPlaceholder')" data-test="history-search" @keydown.escape="search = ''" />
         </div>
-        <div class="kt-v2-edge flex rounded-lg border overflow-hidden text-xs" role="radiogroup" :aria-label="t('sessions.sortBy')">
+        <div class="kt-v2-edge flex rounded-lg border overflow-hidden kt-text-body" role="radiogroup" :aria-label="t('sessions.sortBy')">
           <button v-for="o in SORTS" :key="o.value" type="button" role="radio" :aria-checked="sort === o.value" class="h-8 px-3" :class="sort === o.value ? 'bg-iolite text-white' : 'text-warm-600 dark:text-warm-300 hover:bg-warm-100 dark:hover:bg-warm-800'" :data-test="`history-sort-${o.value}`" @click="sort = o.value">{{ t(o.label) }}</button>
         </div>
         <el-select v-model="project" :placeholder="t('lab.history.allProjects')" size="small" class="history-project !w-44" :aria-label="t('lab.history.project')" data-test="history-project">
@@ -34,19 +34,19 @@
       </div>
 
       <div v-if="error" class="kt-v2-card p-6 text-center flex flex-col items-center gap-2" role="alert">
-        <span class="text-sm text-warm-700 dark:text-warm-200">{{ t("sessions.failedTitle") }}</span>
-        <span class="text-xs text-warm-500">{{ error }}</span>
+        <span class="kt-text-body text-warm-700 dark:text-warm-200">{{ t("sessions.failedTitle") }}</span>
+        <span class="kt-text-caption text-warm-500">{{ error }}</span>
         <button type="button" :class="GHOST" @click="fetchSessions(true)"><span class="i-carbon-renew" />{{ t("common.retry") }}</button>
       </div>
-      <div v-else-if="loading && !rows.length" class="kt-v2-card p-8 text-center text-sm text-warm-500 tabular-nums" data-test="history-loading">{{ line }}</div>
+      <div v-else-if="loading && !rows.length" class="kt-v2-card p-8 text-center kt-text-body text-warm-500 tabular-nums" data-test="history-loading">{{ line }}</div>
       <div v-else-if="!rows.length" class="kt-v2-card p-8 text-center flex flex-col gap-1" data-test="history-empty">
-        <span class="text-sm text-warm-600 dark:text-warm-300">{{ filtered ? t("sessions.noMatch", { query: search }) : project ? t("lab.history.projectEmpty") : t("sessions.noSaved") }}</span>
-        <span v-if="!filtered && !project" class="text-xs text-warm-500">{{ t("sessions.noSavedHint") }}</span>
+        <span class="kt-text-body text-warm-600 dark:text-warm-300">{{ filtered ? t("sessions.noMatch", { query: search }) : project ? t("lab.history.projectEmpty") : t("sessions.noSaved") }}</span>
+        <span v-if="!filtered && !project" class="kt-text-caption text-warm-500">{{ t("sessions.noSavedHint") }}</span>
       </div>
 
       <ul v-else class="history-list kt-v2-card !p-0 overflow-hidden" :class="loading ? 'opacity-60' : ''">
         <template v-for="{ key: entryKey, head, row: r } in entries" :key="entryKey">
-          <li v-if="head" class="kt-v2-line border-b flex items-center gap-2 px-4 py-1.5 bg-warm-100/60 dark:bg-warm-800/40 text-[11px] uppercase tracking-wider text-warm-600 dark:text-warm-300" :data-test="`history-group-${head.id || NO_PROJECT}`">
+          <li v-if="head" class="kt-v2-line border-b flex items-center gap-2 px-4 py-1.5 bg-warm-100/60 dark:bg-warm-800/40 kt-text-micro uppercase tracking-wider text-warm-600 dark:text-warm-300" :data-test="`history-group-${head.id || NO_PROJECT}`">
             <span :class="head.id ? 'i-carbon-folder' : 'i-carbon-document-blank'" class="shrink-0" />
             <span class="truncate font-medium">{{ head.id ? head.name || head.id : t("lab.history.noProject") }}</span>
             <span class="font-mono text-warm-500">{{ head.rows.length }}</span>
@@ -57,23 +57,23 @@
             </button>
             <div class="min-w-0">
               <div class="history-head flex items-center gap-x-2 gap-y-0.5 min-w-0">
-                <span class="history-label text-[13px] font-medium text-warm-800 dark:text-warm-100" :title="r.label" data-test="history-label">{{ r.label }}</span>
-                <span v-if="r.status" class="shrink-0 text-[10px] px-1.5 rounded flex items-center gap-1" :class="STATUS_CHIP[r.status]" :title="r.status === 'running' ? '' : t(`lab.history.status.${r.status}Hint`)" :data-test="`history-status-${r.status}`"
+                <span class="history-label kt-text-body font-medium text-warm-800 dark:text-warm-100" :title="r.label" data-test="history-label">{{ r.label }}</span>
+                <span v-if="r.status" class="shrink-0 kt-text-micro px-1.5 rounded flex items-center gap-1" :class="STATUS_CHIP[r.status]" :title="r.status === 'running' ? '' : t(`lab.history.status.${r.status}Hint`)" :data-test="`history-status-${r.status}`"
                   ><span class="shrink-0 w-1.5 h-1.5 rounded-full bg-current" /><span class="truncate max-w-40">{{ r.status === "away" && awayOn(r) ? t("lab.history.status.awayOn", { machine: awayOn(r) }) : t(`lab.history.status.${r.status}`) }}</span></span
                 >
-                <span v-if="r.status === 'running' && awayOn(r)" class="shrink-0 max-w-40 truncate text-[10px] px-1.5 rounded" :class="STATUS_CHIP.away" :title="awayOn(r)" data-test="history-part-away">{{ t("lab.history.status.awayOn", { machine: awayOn(r) }) }}</span>
-                <span v-if="r.gemId" class="shrink-0 text-[10px] px-1.5 rounded bg-iolite/10 text-iolite dark:text-iolite-light" data-test="history-gem">Gems</span>
-                <span v-if="r.startedBy" class="shrink-0 max-w-40 truncate text-[10px] px-1.5 rounded bg-taaffeite/10 text-taaffeite-shadow dark:text-taaffeite-light" data-test="history-started-by">{{ t("symbionts.startedBy", { name: r.startedBy }) }}</span>
-                <span v-if="r.chip" class="history-recipe kt-v2-edge max-w-40 truncate text-[10px] px-1.5 rounded border font-mono text-warm-500" :title="r.chip" data-test="history-chip">{{ r.chip }}</span>
+                <span v-if="r.status === 'running' && awayOn(r)" class="shrink-0 max-w-40 truncate kt-text-micro px-1.5 rounded" :class="STATUS_CHIP.away" :title="awayOn(r)" data-test="history-part-away">{{ t("lab.history.status.awayOn", { machine: awayOn(r) }) }}</span>
+                <span v-if="r.gemId" class="shrink-0 kt-text-micro px-1.5 rounded bg-iolite/10 text-iolite dark:text-iolite-light" data-test="history-gem">Gems</span>
+                <span v-if="r.startedBy" class="shrink-0 max-w-40 truncate kt-text-micro px-1.5 rounded bg-taaffeite/10 text-taaffeite-shadow dark:text-taaffeite-light" data-test="history-started-by">{{ t("symbionts.startedBy", { name: r.startedBy }) }}</span>
+                <span v-if="r.chip" class="history-recipe kt-v2-edge max-w-40 truncate kt-text-micro px-1.5 rounded border font-mono text-warm-500" :title="r.chip" data-test="history-chip">{{ r.chip }}</span>
                 <KeptFromChip v-if="r.keptFrom" :machine="r.keptFrom" />
-                <span v-else-if="r.forkedFrom" class="shrink-0 text-[10px] px-1.5 rounded bg-iolite/10 text-iolite dark:text-iolite-light" :title="r.forkedFrom">{{ t("lab.history.fork") }}</span>
-                <span v-if="r.forks" class="shrink-0 text-[10px] px-1.5 rounded bg-aquamarine/10 text-aquamarine-shadow dark:text-aquamarine-light">{{ t("lab.history.forks", { n: r.forks }) }}</span>
+                <span v-else-if="r.forkedFrom" class="shrink-0 kt-text-micro px-1.5 rounded bg-iolite/10 text-iolite dark:text-iolite-light" :title="r.forkedFrom">{{ t("lab.history.fork") }}</span>
+                <span v-if="r.forks" class="shrink-0 kt-text-micro px-1.5 rounded bg-aquamarine/10 text-aquamarine-shadow dark:text-aquamarine-light">{{ t("lab.history.forks", { n: r.forks }) }}</span>
               </div>
-              <div v-if="r.line || r.failed" class="text-[12px] text-warm-600 dark:text-warm-300 truncate" :title="r.line" data-test="history-line">
-                {{ r.line }}<span v-if="r.line === r.summary && r.summaryFrom" class="text-[11px] text-warm-400"> · {{ t(`lab.history.summary.${r.summaryFrom}`) }}</span
+              <div v-if="r.line || r.failed" class="kt-text-caption text-warm-600 dark:text-warm-300 truncate" :title="r.line" data-test="history-line">
+                {{ r.line }}<span v-if="r.line === r.summary && r.summaryFrom" class="kt-text-caption text-warm-400"> · {{ t(`lab.history.summary.${r.summaryFrom}`) }}</span
                 ><span v-if="r.failed" class="text-coral" data-test="history-failed">{{ r.line ? " · " : "" }}{{ t("history.failed") }}</span>
               </div>
-              <div class="flex items-center gap-1.5 min-w-0 text-[11px] text-warm-500">
+              <div class="flex items-center gap-1.5 min-w-0 kt-text-caption text-warm-500">
                 <span v-for="(fact, i) in factsOf(r)" :key="fact.id" class="shrink-0" :data-test="`history-${fact.id}`"
                   >{{ i ? "· " : "" }}<span :class="fact.id === 'config' ? 'font-mono' : ''">{{ fact.text }}</span></span
                 >
@@ -82,15 +82,15 @@
                 </button>
                 <span v-else-if="r.pwdName" class="font-mono truncate" :title="r.pwd">{{ factsOf(r).length ? "· " : "" }}{{ r.pwdName }}</span>
               </div>
-              <p v-if="takeoverOf(r)" class="m-0 mt-1 text-xs text-warm-500" data-test="history-takeover">{{ takeoverOf(r) }}</p>
-              <p v-if="resuming === r.key && resumeNote(t, r.key)" class="m-0 mt-1 text-xs text-warm-500" role="status" data-test="history-resume-note">{{ resumeNote(t, r.key) }}</p>
+              <p v-if="takeoverOf(r)" class="m-0 mt-1 kt-text-caption text-warm-500" data-test="history-takeover">{{ takeoverOf(r) }}</p>
+              <p v-if="resuming === r.key && resumeNote(t, r.key)" class="m-0 mt-1 kt-text-caption text-warm-500" role="status" data-test="history-resume-note">{{ resumeNote(t, r.key) }}</p>
             </div>
-            <span class="history-when text-[11px] text-warm-500 tabular-nums" data-test="history-when" :title="r.lastActive">{{ whenLabel(r.lastActive, t) }}</span>
+            <span class="history-when kt-text-caption text-warm-500 tabular-nums" data-test="history-when" :title="r.lastActive">{{ whenLabel(r.lastActive, t) }}</span>
             <div class="history-actions flex items-center gap-1.5">
               <button type="button" :class="GHOST" data-test="history-view" @click="act('view', r)">
                 <span class="i-carbon-view" /><span class="history-word">{{ t("common.view") }}</span>
               </button>
-              <button type="button" class="h-8 px-3 rounded-lg text-xs bg-iolite text-white enabled:hover:bg-iolite-shadow flex items-center justify-center gap-1.5" :class="resuming && resuming !== r.key ? 'opacity-50' : ''" :disabled="!!resuming" data-test="history-resume" @click="act('resume', r)"><span :class="resuming === r.key ? 'i-carbon-renew animate-spin' : r.live ? 'i-carbon-chat' : 'i-carbon-play'" />{{ resuming === r.key ? resumeLabel(t, resuming) : t(r.live ? "common.open" : "common.resume") }}</button>
+              <button type="button" class="h-8 px-3 rounded-lg kt-text-body bg-iolite text-white enabled:hover:bg-iolite-shadow flex items-center justify-center gap-1.5" :class="resuming && resuming !== r.key ? 'opacity-50' : ''" :disabled="!!resuming" data-test="history-resume" @click="act('resume', r)"><span :class="resuming === r.key ? 'i-carbon-renew animate-spin' : r.live ? 'i-carbon-chat' : 'i-carbon-play'" />{{ resuming === r.key ? resumeLabel(t, resuming) : t(r.live ? "common.open" : "common.resume") }}</button>
               <el-dropdown trigger="click" @command="(command) => act(command, r)">
                 <button type="button" :class="GHOST" :title="t('common.more')" data-test="history-more"><span class="i-carbon-overflow-menu-horizontal" /></button>
                 <template #dropdown>
@@ -108,13 +108,13 @@
             </div>
             <div v-if="expanded.has(r.key)" class="history-detail mt-2 mb-1 flex flex-col gap-2" data-test="history-detail">
               <HistoryQuote :session-key="r.key" :reload-key="r.lastActive" />
-              <p v-if="r.migratedFrom" class="m-0 text-[11px] text-warm-500">{{ t("lab.history.migrated") }}</p>
+              <p v-if="r.migratedFrom" class="m-0 kt-text-caption text-warm-500">{{ t("lab.history.migrated") }}</p>
             </div>
           </li>
         </template>
       </ul>
 
-      <footer v-if="total > PAGE" class="flex items-center justify-end gap-2 text-xs text-warm-500">
+      <footer v-if="total > PAGE" class="flex items-center justify-end gap-2 kt-text-caption text-warm-500">
         <span>{{ offset + 1 }}–{{ Math.min(offset + PAGE, total) }} / {{ total }}</span>
         <button type="button" :class="GHOST" :disabled="loading || offset === 0" data-test="history-prev" @click="page(-1)"><span class="i-carbon-chevron-left" />{{ t("sessions.prev") }}</button>
         <button type="button" :class="GHOST" :disabled="loading || offset + PAGE >= total" data-test="history-next" @click="page(1)">{{ t("sessions.next") }}<span class="i-carbon-chevron-right" /></button>
@@ -148,7 +148,7 @@ import { useI18n } from "@/platform/i18n/i18n"
  * filtered and a reload keeps both.
  */
 const props = defineProps({ tab: { type: Object, default: null } })
-const GHOST = "kt-v2-edge kt-v2-panel h-8 px-2.5 rounded-lg border text-xs text-warm-700 dark:text-warm-200 hover:border-iolite/50 flex items-center justify-center gap-1.5 disabled:opacity-50"
+const GHOST = "kt-v2-edge kt-v2-panel h-8 px-2.5 rounded-lg border kt-text-body text-warm-700 dark:text-warm-200 hover:border-iolite/50 flex items-center justify-center gap-1.5 disabled:opacity-50"
 const STATUS_CHIP = {
   running: "bg-aquamarine/10 text-aquamarine-shadow dark:text-aquamarine-light",
   crashed: "bg-coral/10 text-coral-shadow dark:text-coral-light",

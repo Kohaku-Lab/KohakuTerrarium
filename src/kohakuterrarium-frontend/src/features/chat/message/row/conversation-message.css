@@ -39,7 +39,7 @@
 .kt-conversation-message {
   box-sizing: border-box;
   color: var(--kt-conversation-text);
-  font-size: 0.875rem;
+  font-size: var(--kt-fs-body);
   line-height: 1.55;
   min-width: 0;
   content-visibility: auto;
@@ -63,7 +63,7 @@
 
 .kt-conversation-author {
   color: var(--kt-conversation-muted);
-  font-size: 0.75rem;
+  font-size: var(--kt-fs-caption);
   margin-bottom: 0.25rem;
 }
 
@@ -97,7 +97,7 @@
 .kt-conversation-reasoning summary {
   color: var(--kt-conversation-accent);
   cursor: pointer;
-  font-size: 0.75rem;
+  font-size: var(--kt-fs-caption);
 }
 
 .kt-conversation-reasoning pre,
@@ -126,7 +126,7 @@
   overflow-y: auto;
   color: var(--kt-conversation-reasoning-text);
   font-family: var(--font-mono);
-  font-size: 0.75rem;
+  font-size: var(--kt-fs-caption);
 }
 
 .kt-conversation-event,
@@ -143,7 +143,7 @@
 
 .kt-conversation-event__header {
   color: var(--kt-conversation-accent);
-  font-size: 0.75rem;
+  font-size: var(--kt-fs-caption);
   font-weight: 600;
   text-transform: capitalize;
 }
@@ -176,7 +176,7 @@
 
 .kt-conversation-event__footer {
   color: var(--kt-conversation-muted);
-  font-size: 0.75rem;
+  font-size: var(--kt-fs-caption);
   font-style: italic;
 }
 
@@ -265,7 +265,7 @@
 
 .kt-conversation-compact__label {
   color: var(--kt-conversation-accent);
-  font-size: 0.75rem;
+  font-size: var(--kt-fs-caption);
   font-weight: 500;
 }
 
@@ -302,7 +302,7 @@
   padding: 0.5rem 0.75rem;
   overflow-y: auto;
   border-top: 1px solid color-mix(in srgb, var(--kt-conversation-accent-tint) 15%, transparent);
-  font-size: 0.75rem;
+  font-size: var(--kt-fs-caption);
 }
 
 @keyframes kt-conversation-pulse {
@@ -316,7 +316,7 @@
   align-items: center;
   gap: 0.75rem;
   color: var(--kt-conversation-muted);
-  font-size: 0.75rem;
+  font-size: var(--kt-fs-caption);
 }
 
 .kt-conversation-divider::before,
@@ -330,7 +330,7 @@
   padding: 0.5rem 0.75rem;
   border-inline-start: 2px solid var(--kt-conversation-border);
   color: var(--kt-conversation-muted);
-  font-size: 0.75rem;
+  font-size: var(--kt-fs-caption);
   line-height: 1.5;
   white-space: pre-line;
 }
@@ -364,13 +364,13 @@
 .kt-conversation-file {
   color: var(--kt-conversation-muted);
   font-family: var(--font-mono);
-  font-size: 0.75rem;
+  font-size: var(--kt-fs-caption);
 }
 
 .kt-conversation-system {
   color: var(--kt-conversation-muted);
   text-align: center;
-  font-size: 0.75rem;
+  font-size: var(--kt-fs-caption);
 }
 
 .kt-conversation-image {
@@ -399,7 +399,7 @@
   display: block;
   padding: 0.5rem 0.65rem;
   color: var(--kt-conversation-muted, #8a8480);
-  font-size: 0.75rem;
+  font-size: var(--kt-fs-caption);
 }
 
 .kt-media-status.is-error {

@@ -1,7 +1,7 @@
 <template>
   <div class="flex flex-col gap-3">
     <div class="flex flex-wrap items-center justify-between gap-2">
-      <p class="flex-[1_1_12rem] text-[12px] text-warm-400">{{ t("admin.invitations.subtitle") }}</p>
+      <p class="flex-[1_1_12rem] kt-text-caption text-warm-400">{{ t("admin.invitations.subtitle") }}</p>
       <div class="flex items-center gap-2">
         <el-button size="small" plain @click="reload">
           <span class="i-carbon-renew mr-1" />
@@ -14,26 +14,26 @@
       </div>
     </div>
 
-    <p v-if="auth.registrationMode === 'admin_only'" class="text-[12px] text-amber-shadow dark:text-amber" data-test="invitations-closed">{{ t("admin.invitations.closed") }}</p>
+    <p v-if="auth.registrationMode === 'admin_only'" class="kt-text-caption text-amber-shadow dark:text-amber" data-test="invitations-closed">{{ t("admin.invitations.closed") }}</p>
 
     <!-- One-time link display -->
     <div v-if="createdLink" class="card p-3 border-l-3 border-l-amber flex flex-col gap-2">
-      <div class="text-[12px] font-medium text-warm-700 dark:text-warm-200">
+      <div class="kt-text-body font-medium text-warm-700 dark:text-warm-200">
         {{ t("admin.invitations.newTitle") }}
       </div>
       <div class="flex items-center gap-2">
-        <code class="flex-1 min-w-0 truncate text-[12px] bg-warm-100 dark:bg-warm-800 rounded px-2 py-1">{{ createdLink }}</code>
+        <code class="flex-1 min-w-0 truncate kt-text-caption bg-warm-100 dark:bg-warm-800 rounded px-2 py-1">{{ createdLink }}</code>
         <el-button size="small" @click="copy(createdLink)">
           <span class="i-carbon-copy mr-1" />
           {{ t("admin.invitations.copyLink") }}
         </el-button>
       </div>
-      <p class="text-[12px] text-warm-400 italic">{{ t("admin.invitations.linkHint") }}</p>
-      <p v-if="onlyHere" class="text-[12px] text-amber-shadow dark:text-amber" data-test="link-only-here">{{ t("admin.invitations.onlyHere") }}</p>
+      <p class="kt-text-caption text-warm-400 italic">{{ t("admin.invitations.linkHint") }}</p>
+      <p v-if="onlyHere" class="kt-text-caption text-amber-shadow dark:text-amber" data-test="link-only-here">{{ t("admin.invitations.onlyHere") }}</p>
     </div>
 
-    <div v-if="admin.loadingInvitations" class="text-[12px] text-warm-400 py-3">{{ t("common.loading") }}</div>
-    <div v-else-if="!admin.invitations.length" class="text-[12px] text-warm-400 italic py-3">
+    <div v-if="admin.loadingInvitations" class="kt-text-caption text-warm-400 py-3">{{ t("common.loading") }}</div>
+    <div v-else-if="!admin.invitations.length" class="kt-text-caption text-warm-400 italic py-3">
       {{ t("admin.invitations.none") }}
     </div>
     <div v-else-if="compact" class="border-0 border-t border-solid border-warm-200 dark:border-warm-700" data-test="invitation-rows">
@@ -44,7 +44,7 @@
     <el-table v-else :data="admin.invitations" size="small" stripe>
       <el-table-column :label="t('admin.invitations.id')" width="70">
         <template #default="{ row }">
-          <span class="text-[12px] text-warm-400">#{{ row.id }}</span>
+          <span class="kt-text-caption text-warm-400">#{{ row.id }}</span>
         </template>
       </el-table-column>
       <el-table-column :label="t('admin.invitations.role')" width="130">
@@ -59,12 +59,12 @@
       </el-table-column>
       <el-table-column :label="t('admin.invitations.expiresAt')" min-width="170">
         <template #default="{ row }">
-          <span class="text-[12px] text-warm-400">{{ row.expires_at ? formatTs(row.expires_at) : t("admin.invitations.noExpiry") }}</span>
+          <span class="kt-text-caption text-warm-400">{{ row.expires_at ? formatTs(row.expires_at) : t("admin.invitations.noExpiry") }}</span>
         </template>
       </el-table-column>
       <el-table-column :label="t('admin.invitations.created')" min-width="170">
         <template #default="{ row }">
-          <span class="text-[12px] text-warm-400">{{ formatTs(row.created_at) }}</span>
+          <span class="kt-text-caption text-warm-400">{{ formatTs(row.created_at) }}</span>
         </template>
       </el-table-column>
       <el-table-column width="90" align="right">
@@ -78,9 +78,9 @@
 
     <!-- Create dialog -->
     <el-dialog v-model="createOpen" :title="t('admin.invitations.create')" width="460px" align-center>
-      <div class="flex flex-col gap-2 text-[13px]">
+      <div class="flex flex-col gap-2 kt-text-body">
         <div>
-          <label class="text-[12px] text-warm-400 block mb-1">{{ t("admin.invitations.role") }}</label>
+          <label class="kt-text-body text-warm-400 block mb-1">{{ t("admin.invitations.role") }}</label>
           <el-select v-model="form.role" size="small" class="w-full">
             <el-option value="user" :label="t('kinds.user')" />
             <el-option value="admin" :label="t('kinds.admin')" />
@@ -88,13 +88,13 @@
         </div>
         <KindChoice v-if="form.role !== 'admin'" v-model="kind" />
         <div>
-          <label class="text-[12px] text-warm-400 block mb-1">
+          <label class="kt-text-body text-warm-400 block mb-1">
             {{ t("admin.invitations.expiresInHours") }}
             <span class="text-warm-400 font-normal">{{ t("admin.invitations.expiresOptional") }}</span>
           </label>
           <input v-model="form.expiresInHours" type="number" min="1" class="input-field font-mono" />
         </div>
-        <p v-if="createError" class="text-[12px] text-coral">{{ createError }}</p>
+        <p v-if="createError" class="kt-text-caption text-coral">{{ createError }}</p>
       </div>
       <template #footer>
         <el-button size="small" @click="createOpen = false">{{ t("common.cancel") }}</el-button>

@@ -1,7 +1,8 @@
 <template>
   <TouchPage :title="t(pick ? 'touch.files.pick' : 'touch.files.title')" :sub="folders.length === 1 ? pathEnd(folders[0].pwd) : ''" :scroll="false" test-id="files-page" @back="$emit('back')">
-    <template v-if="!pick && view === 'changes'" #actions>
-      <button type="button" :class="ACTION" :aria-label="t('touch.files.reload')" data-test="files-reload" @click="reload"><span class="i-carbon-renew text-lg" :class="loading ? 'animate-spin' : ''" /></button>
+    <template #actions>
+      <TextSizeButton place="files" :class="ACTION" class="text-lg" />
+      <button v-if="!pick && view === 'changes'" type="button" :class="ACTION" :aria-label="t('touch.files.reload')" data-test="files-reload" @click="reload"><span class="i-carbon-renew text-lg" :class="loading ? 'animate-spin' : ''" /></button>
     </template>
     <div v-if="!pick" role="tablist" class="shrink-0 grid grid-cols-2 gap-1 mx-3.5 mt-3 p-1 rounded-xl bg-warm-200/60 dark:bg-warm-800/70">
       <button v-for="id in ['changes', 'all']" :key="id" type="button" role="tab" :aria-selected="view === id" class="min-w-0 h-11 px-2 rounded-lg text-[15px] truncate" :class="view === id ? 'kt-v2-panel shadow-sm font-semibold text-warm-800 dark:text-warm-100' : 'text-warm-600 dark:text-warm-400'" :data-test="`files-view-${id}`" @click="view = id">
@@ -9,7 +10,7 @@
       </button>
     </div>
     <FolderBrowser v-if="pick || view === 'all'" class="flex-1 min-h-0" :folders="folders" :editable="!pick" @open="openFile" @changed="reload" />
-    <div v-else class="flex-1 min-h-0 overflow-y-auto overscroll-contain pb-6" data-test="files-changes">
+    <div v-else v-text-place="'files'" :style="textZoom('files')" class="flex-1 min-h-0 overflow-y-auto overscroll-contain pb-6" data-test="files-changes">
       <div v-if="names.length > 1" class="flex gap-2 px-3.5 pt-3 overflow-x-auto scrollbar-none" @wheel="wheelAlong">
         <button v-for="name in ['', ...names]" :key="name" type="button" :aria-pressed="who === name" class="kt-v2-b h-11 px-3.5 shrink-0 max-w-48 truncate border rounded-full text-sm" :class="who === name ? 'bg-iolite/12 border-iolite/50 font-semibold text-iolite dark:text-iolite-light' : 'kt-v2-line text-warm-700 dark:text-warm-300'" :data-test="`files-who-${name || 'all'}`" @click="who = name">{{ name || t("touch.files.everyone") }}</button>
       </div>
@@ -47,6 +48,7 @@
 import { computed, onMounted, ref, watch } from "vue"
 
 import { wheelAlong } from "@/design/dom/wheelAlong"
+import TextSizeButton from "@/design/textSize/TextSizeButton.vue"
 import { tabKeyFor } from "@/features/session/model/creatureKeys"
 import { useAskAbout } from "@/features/session/model/files/reference/useAskAbout"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
@@ -58,6 +60,8 @@ import { useChanges } from "@/features/session/touch/files/useChanges"
 import { pathEnd } from "@/features/shell/waiting/approval"
 import TouchPage from "@/features/shell/touch/TouchPage.vue"
 import { useI18n } from "@/platform/i18n/i18n"
+import { textZoom } from "@/platform/textSize/sizes"
+import { vTextPlace } from "@/platform/textSize/textPlace"
 
 /**
  * The files of a session: what changed since the last commit, first what its

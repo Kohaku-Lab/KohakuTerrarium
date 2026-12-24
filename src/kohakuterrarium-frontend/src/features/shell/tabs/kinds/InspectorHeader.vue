@@ -1,6 +1,6 @@
 <template>
   <header class="px-4 py-2 border-b border-warm-200 dark:border-warm-700 bg-warm-50 dark:bg-warm-950">
-    <div class="flex items-center gap-2 text-sm">
+    <div class="flex items-center gap-2 kt-text-body">
       <span class="w-2 h-2 rounded-full" :class="statusColor" />
       <span class="font-medium text-warm-800 dark:text-warm-200">{{ name }}</span>
       <span class="text-warm-500">·</span>
@@ -8,7 +8,7 @@
       <span class="text-warm-500">·</span>
       <span class="text-warm-600 dark:text-warm-400">{{ statusLabel }}</span>
     </div>
-    <div class="flex items-center gap-3 text-xs text-warm-500 mt-1">
+    <div class="flex items-center gap-3 kt-text-caption text-warm-500 mt-1">
       <span v-if="model" :title="model">{{ nameOfModel(model) }}</span>
       <span v-if="contextPercent > 0">{{ t("shell.watch.context", { n: contextPercent }) }}</span>
       <span v-if="tokenCount > 0">{{ t("shell.watch.tokens", { n: tokenCount.toLocaleString() }) }}</span>

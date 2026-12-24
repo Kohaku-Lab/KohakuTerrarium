@@ -12,10 +12,10 @@
          viewport, which pushed the popover off-screen at zoom > 1.
          Drawer positions relative to the viewport itself. -->
     <button type="button" class="model-pill" :class="{ 'is-disabled': !canPickModel }" :disabled="!canPickModel" :title="currentModel" @click="popoverVisible = !popoverVisible">
-      <span v-if="loading && !models.length" class="text-warm-400 text-[11px]">{{ t("switcher.loadingModels") }}</span>
+      <span v-if="loading && !models.length" class="text-warm-400 kt-text-caption">{{ t("switcher.loadingModels") }}</span>
       <template v-else>
-        <span class="font-mono text-[11px] truncate max-w-[18rem]">{{ currentLabel || t("switcher.noModel") }}</span>
-        <span v-if="currentVariationSummary" class="model-pill-variation text-[10px] text-warm-400 shrink-0">
+        <span class="font-mono kt-text-caption truncate max-w-[18rem]">{{ currentLabel || t("switcher.noModel") }}</span>
+        <span v-if="currentVariationSummary" class="model-pill-variation kt-text-micro text-warm-400 shrink-0">
           {{ currentVariationSummary }}
         </span>
         <el-icon class="shrink-0 text-warm-400"><ArrowDown /></el-icon>
@@ -48,39 +48,39 @@
             </div>
             <div v-else class="model-switcher-heading">{{ t("switcher.savedPresets") }}</div>
             <div :id="`${uid}-list`" :key="[draftProvider, showCatalog].join('/')" :role="catalogBackend ? 'tabpanel' : 'region'" :aria-label="t(showCatalog ? 'switcher.providerModels' : 'switcher.savedPresets')" class="min-h-0 flex-1 overflow-y-auto">
-              <div v-if="providersError" class="text-warm-500 text-[11px] p-2" role="status">{{ providersError }}</div>
-              <div v-if="inventoryError" class="text-coral text-[11px] p-2" role="alert">{{ t("switcher.savedFailed", { error: inventoryError }) }}</div>
+              <div v-if="providersError" class="text-warm-500 kt-text-caption p-2" role="status">{{ providersError }}</div>
+              <div v-if="inventoryError" class="text-coral kt-text-caption p-2" role="alert">{{ t("switcher.savedFailed", { error: inventoryError }) }}</div>
               <template v-if="showCatalog">
-                <div v-if="!catalogBackend.available && filteredCatalog.length" class="text-warm-500 text-[11px] p-2">{{ t("switcher.configureProvider") }}</div>
+                <div v-if="!catalogBackend.available && filteredCatalog.length" class="text-warm-500 kt-text-caption p-2">{{ t("switcher.configureProvider") }}</div>
                 <template v-for="row in filteredCatalog.slice(0, catalogLimit)" :key="row.id">
                   <button type="button" class="model-row" :class="{ 'is-active': selectedId === row.id }" @click="row.stalePreset ? refreshCatalogSelection() : (selectedId = row.id)">
-                    <span class="font-medium text-[12px] truncate">{{ row.preset?.model && row.preset.model !== row.id ? row.preset.name : row.name || row.id }}</span>
-                    <span v-if="row.stalePreset" class="text-[10px] text-warm-500">{{ t("switcher.refreshPreset") }}</span>
-                    <span v-else-if="row.preset?.model && row.preset.model !== row.id" class="text-[10px] text-warm-400 font-mono truncate">{{ row.preset.model }}</span>
-                    <span v-else-if="row.name && row.name !== row.id" class="text-[10px] text-warm-400 font-mono truncate">{{ row.id }}</span>
+                    <span class="font-medium kt-text-body truncate">{{ row.preset?.model && row.preset.model !== row.id ? row.preset.name : row.name || row.id }}</span>
+                    <span v-if="row.stalePreset" class="kt-text-micro text-warm-500">{{ t("switcher.refreshPreset") }}</span>
+                    <span v-else-if="row.preset?.model && row.preset.model !== row.id" class="kt-text-micro text-warm-400 font-mono truncate">{{ row.preset.model }}</span>
+                    <span v-else-if="row.name && row.name !== row.id" class="kt-text-micro text-warm-400 font-mono truncate">{{ row.id }}</span>
                   </button>
                   <div v-if="selectedId === row.id && row.preset_choices?.length" class="px-2 py-1.5 flex items-center flex-wrap gap-1">
-                    <span class="text-[11px] text-warm-500">{{ t("switcher.choosePreset") }}</span>
+                    <span class="kt-text-caption text-warm-500">{{ t("switcher.choosePreset") }}</span>
                     <button v-for="name in row.preset_choices" :key="name" type="button" class="variation-chip" @click="selectSavedAlias(name)">{{ name }}</button>
                   </div>
                 </template>
                 <button v-if="filteredCatalog.length > catalogLimit" type="button" class="variation-chip" @click="catalogLimit += 50">{{ t("switcher.showMore", { count: filteredCatalog.length - catalogLimit }) }}</button>
-                <div v-if="catalogBusy || catalogError || !filteredCatalog.length" class="text-warm-500 text-[11px] p-2" role="status">
+                <div v-if="catalogBusy || catalogError || !filteredCatalog.length" class="text-warm-500 kt-text-caption p-2" role="status">
                   {{ catalogBusy ? t("switcher.loadingProvider") : catalogError || t("switcher.noProviderMatch") }}
                 </div>
               </template>
               <template v-else>
                 <button v-for="preset in filteredPresets" :key="preset.name" type="button" class="model-row" :class="{ 'is-active': draftPreset === preset.name, 'is-unavailable': !preset.available }" @click="selectPreset(preset.name)">
                   <div class="flex items-center gap-2 w-full">
-                    <span class="font-medium text-[12px] truncate">{{ preset.name }}</span>
-                    <span v-if="preset.is_default" class="text-[9px] px-1 rounded bg-iolite/20 text-iolite uppercase shrink-0">{{ t("switcher.default") }}</span>
-                    <span v-if="hasVariations(preset)" class="text-[9px] text-warm-400 shrink-0">{{ t("switcher.options", { count: Object.keys(preset.variation_groups).length }) }}</span>
+                    <span class="font-medium kt-text-body truncate">{{ preset.name }}</span>
+                    <span v-if="preset.is_default" class="kt-text-micro px-1 rounded bg-iolite/20 text-iolite uppercase shrink-0">{{ t("switcher.default") }}</span>
+                    <span v-if="hasVariations(preset)" class="kt-text-micro text-warm-400 shrink-0">{{ t("switcher.options", { count: Object.keys(preset.variation_groups).length }) }}</span>
                   </div>
-                  <div class="text-[10px] text-warm-400 font-mono truncate w-full">
+                  <div class="kt-text-micro text-warm-400 font-mono truncate w-full">
                     {{ preset.model }}<span v-if="preset.provider_missing"> · {{ t("switcher.providerMissing") }}</span>
                   </div>
                 </button>
-                <div v-if="!filteredPresets.length && !inventoryError" class="text-warm-400 text-[11px] italic p-2 text-center">{{ loading ? t("switcher.loadingSaved") : t("switcher.noPresetMatch") }}</div>
+                <div v-if="!filteredPresets.length && !inventoryError" class="text-warm-400 kt-text-caption italic p-2 text-center">{{ loading ? t("switcher.loadingSaved") : t("switcher.noPresetMatch") }}</div>
               </template>
             </div>
           </div>
@@ -98,11 +98,11 @@
 
         <div v-if="draftPresetData && !contextClash && !ctx.setting" class="flex flex-col gap-1 pt-2 border-t border-warm-100 dark:border-warm-800" data-test="model-context">
           <div class="flex items-center gap-1.5 flex-wrap">
-            <span class="text-[10px] uppercase tracking-wide text-warm-400 mr-1">{{ t("switcher.context") }}</span>
+            <span class="kt-text-micro uppercase tracking-wide text-warm-400 mr-1">{{ t("switcher.context") }}</span>
             <el-input :model-value="contextInput" size="small" class="context-input" clearable :placeholder="contextPlaceholder ? t('switcher.presetDefaultIs', { size: contextPlaceholder }) : t('switcher.presetDefault')" :aria-label="t('switcher.contextLength')" data-test="model-context-input" @update:model-value="contextDraft.edit" />
             <button v-for="count in contextSuggestions" :key="count" type="button" class="variation-chip" :class="{ 'is-active': contextPinned && contextValue === count }" :aria-pressed="contextPinned && contextValue === count" :data-context-pick="count" @click="contextDraft.pick(count)">{{ count === contextWindow ? t("switcher.sizeOfModel", { size: formatContext(count) }) : formatContext(count) }}</button>
           </div>
-          <div class="text-[10px]" data-test="model-context-note">
+          <div class="kt-text-micro" data-test="model-context-note">
             <span v-if="contextInvalid" class="text-coral" role="alert">{{ t("switcher.contextInvalid") }}</span>
             <span v-else-if="contextExceeds" class="text-amber" role="status" data-test="model-context-warning">{{ t("switcher.contextOver", { size: formatContext(contextWindow) }) }}</span>
             <span v-else-if="contextWindow" class="text-warm-400">{{ t("switcher.contextWindow", { size: formatContext(contextWindow) }) }}</span>
@@ -113,8 +113,8 @@
         <!-- Footer: selector preview + actions -->
         <div class="flex flex-col sm:flex-row sm:items-center gap-2 pt-2 border-t border-warm-100 dark:border-warm-800">
           <div class="flex-1 min-w-0">
-            <div class="text-[10px] text-warm-400">{{ t("switcher.selector") }}</div>
-            <code class="font-mono text-[11px] text-warm-700 dark:text-warm-300 break-all sm:truncate block">
+            <div class="kt-text-micro text-warm-400">{{ t("switcher.selector") }}</div>
+            <code class="font-mono kt-text-caption text-warm-700 dark:text-warm-300 break-all sm:truncate block">
               {{ draftSelector || "—" }}
             </code>
           </div>
@@ -778,7 +778,7 @@ html.dark .provider-tabs {
   border: 0;
   border-radius: 4px 4px 0 0;
   background: transparent;
-  font-size: 12px;
+  font-size: var(--kt-fs-caption);
   line-height: 1;
   white-space: nowrap;
   text-align: left;
@@ -881,7 +881,7 @@ html.dark .source-tabs {
   border: 0;
   border-radius: 4px;
   background: transparent;
-  font-size: 11px;
+  font-size: var(--kt-fs-caption);
   line-height: 1;
   white-space: nowrap;
   color: #6a645f;
@@ -963,7 +963,7 @@ html.dark .source-tab.is-active {
   border-radius: 4px;
   border: 1px solid color-mix(in srgb, var(--kt-color-warm-500, #8a8480) 30%, transparent);
   background: transparent;
-  font-size: 11px;
+  font-size: var(--kt-fs-caption);
   line-height: 1.3;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -985,12 +985,12 @@ html.dark .source-tab.is-active {
 @media (pointer: coarse) {
   .variation-chip {
     padding: 0.4rem 0.8rem;
-    font-size: 13px;
+    font-size: var(--kt-fs-body);
   }
   .provider-tab,
   .source-tab {
     height: 2.25rem;
-    font-size: 13px;
+    font-size: var(--kt-fs-body);
   }
   .model-row {
     padding: 0.6rem 0.5rem;

@@ -1,7 +1,7 @@
 <template>
   <div class="flex flex-col gap-1.5">
-    <div v-if="!deliveries.length" class="text-[11px] text-warm-400 italic py-2">{{ t("delivery.none") }}</div>
-    <div v-for="d in ordered" :key="d.delivery_id" class="rounded border px-2 py-1.5 text-[11px] flex flex-col gap-1" :class="rowClass(d)">
+    <div v-if="!deliveries.length" class="kt-text-caption text-warm-400 italic py-2">{{ t("delivery.none") }}</div>
+    <div v-for="d in ordered" :key="d.delivery_id" class="rounded border px-2 py-1.5 kt-text-caption flex flex-col gap-1" :class="rowClass(d)">
       <div class="flex items-center gap-2">
         <span :class="[stateDisplay(d.state).icon, stateDisplay(d.state).text, 'shrink-0']" />
         <span class="font-medium" :class="stateDisplay(d.state).text">{{ words.word("delivery", d.state) }}</span>

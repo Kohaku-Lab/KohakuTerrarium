@@ -1,8 +1,8 @@
 <template>
   <div class="flex-1 min-h-0 flex flex-col" data-test="models-section">
     <header class="px-8 pt-6 pb-3 max-md:hidden">
-      <h2 class="kt-section-title text-lg font-semibold text-warm-800 dark:text-warm-100">{{ title }}</h2>
-      <p v-if="hint" class="mt-1 text-sm text-warm-500 leading-relaxed">{{ hint }}</p>
+      <h2 class="kt-section-title kt-text-title font-semibold text-warm-800 dark:text-warm-100">{{ title }}</h2>
+      <p v-if="hint" class="mt-1 kt-text-body text-warm-500 leading-relaxed">{{ hint }}</p>
     </header>
     <div class="models-room flex-1 min-h-0 flex flex-col gap-3" :class="page ? '' : 'px-8 pb-6 max-md:px-3 max-md:pb-3 max-md:pt-3'">
       <CompactModel v-if="!page" :backends="backends" class="shrink-0" />

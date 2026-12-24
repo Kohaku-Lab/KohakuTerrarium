@@ -1,11 +1,11 @@
 <template>
   <section class="rounded-lg border border-warm-200 dark:border-warm-800 bg-white dark:bg-warm-900 p-3 flex flex-col gap-2">
     <header class="flex items-center gap-2">
-      <div class="i-carbon-document-blank text-sm text-iolite dark:text-iolite-light" />
-      <h3 class="text-sm font-semibold text-warm-800 dark:text-warm-200 flex-1">
+      <div class="i-carbon-document-blank kt-text-body text-iolite dark:text-iolite-light" />
+      <h3 class="kt-text-body font-semibold text-warm-800 dark:text-warm-200 flex-1">
         {{ t("studio.module.doc.sectionTitle") }}
       </h3>
-      <span v-if="sidecarPath" class="text-[11px] font-mono text-warm-500 truncate max-w-[220px]" :title="sidecarPath">
+      <span v-if="sidecarPath" class="kt-text-caption font-mono text-warm-500 truncate max-w-[220px]" :title="sidecarPath">
         {{ sidecarPath }}
       </span>
       <KButton size="sm" variant="secondary" icon="i-carbon-edit" @click="$emit('edit')">
@@ -13,20 +13,20 @@
       </KButton>
     </header>
 
-    <div v-if="loading" class="text-xs text-warm-500 italic px-1 py-2">
+    <div v-if="loading" class="kt-text-caption text-warm-500 italic px-1 py-2">
       {{ t("studio.common.loading") }}
     </div>
-    <div v-else-if="error" class="text-xs text-coral px-1 py-2">
+    <div v-else-if="error" class="kt-text-caption text-coral px-1 py-2">
       {{ error }}
     </div>
-    <div v-else-if="!exists" class="text-xs text-warm-500 italic px-1 py-2">
+    <div v-else-if="!exists" class="kt-text-caption text-warm-500 italic px-1 py-2">
       {{ t("studio.module.doc.empty") }}
     </div>
-    <div v-else class="rounded border border-warm-200/80 dark:border-warm-800/80 bg-warm-50 dark:bg-warm-950 px-3 py-2 font-mono text-xs text-warm-700 dark:text-warm-300 max-h-40 overflow-y-auto whitespace-pre-wrap leading-relaxed">
+    <div v-else class="rounded border border-warm-200/80 dark:border-warm-800/80 bg-warm-50 dark:bg-warm-950 px-3 py-2 font-mono kt-text-body text-warm-700 dark:text-warm-300 max-h-40 overflow-y-auto whitespace-pre-wrap leading-relaxed">
       {{ preview }}
     </div>
 
-    <p class="text-[11px] text-warm-500 leading-relaxed">
+    <p class="kt-text-caption text-warm-500 leading-relaxed">
       {{ t("studio.module.doc.hint") }}
     </p>
   </section>

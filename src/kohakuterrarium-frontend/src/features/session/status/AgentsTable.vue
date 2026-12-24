@@ -1,17 +1,17 @@
 <template>
   <StatusSection id="agents" :title="t('status.agents')" icon="i-carbon-bot" :count="rows.length" :empty="!rows.length" :loading="rosterPending(ctx.instance.value)" :empty-label="t('status.none.agents')">
-    <div v-if="error" class="px-4 py-2 text-xs text-coral">{{ error }}</div>
+    <div v-if="error" class="px-4 py-2 kt-text-caption text-coral">{{ error }}</div>
     <div v-if="isCompact" data-test="status-agents-phone">
       <button v-for="row in rows" :key="row.name" type="button" class="kt-v2-line border-x-0 border-t-0 w-full min-h-14 flex items-center gap-3 px-4 py-2 border-b last:border-b-0 text-left active:bg-warm-200/60 dark:active:bg-warm-800" :data-test="`status-agent-${row.name}`" @click="ctx.openSheet('agent', { name: row.name })">
         <CreatureMark :state="row.state" />
         <span class="flex-1 min-w-0">
           <span class="flex items-center gap-1.5 min-w-0">
-            <span class="truncate text-sm font-medium" :class="row.status === 'away' ? 'text-warm-500' : 'text-warm-800 dark:text-warm-100'">{{ row.name }}</span>
+            <span class="truncate kt-text-body font-medium" :class="row.status === 'away' ? 'text-warm-500' : 'text-warm-800 dark:text-warm-100'">{{ row.name }}</span>
             <span v-if="row.privileged" class="i-carbon-security text-iolite shrink-0" />
             <GuestMark v-if="row.guest" />
-            <span v-if="row.status !== 'running'" class="px-1.5 rounded bg-warm-100 dark:bg-warm-800 text-[10px] text-warm-500" :class="row.status === 'away' ? 'min-w-0 truncate' : 'shrink-0'">{{ stateText(row, row.status) }}</span>
+            <span v-if="row.status !== 'running'" class="px-1.5 rounded bg-warm-100 dark:bg-warm-800 kt-text-micro text-warm-500" :class="row.status === 'away' ? 'min-w-0 truncate' : 'shrink-0'">{{ stateText(row, row.status) }}</span>
           </span>
-          <span class="flex items-center gap-2 min-w-0 text-xs text-warm-500">
+          <span class="flex items-center gap-2 min-w-0 kt-text-caption text-warm-500">
             <span class="truncate font-mono">{{ row.guest ? it("guests.mark") : nameOfModel(row.model) || "—" }}</span>
             <span class="shrink-0 font-mono">{{ formatTokens(row.tokens) }}</span>
           </span>
@@ -19,8 +19,8 @@
         <span class="i-carbon-chevron-right text-warm-400 shrink-0" />
       </button>
     </div>
-    <table v-else class="w-full text-xs">
-      <thead class="text-warm-400 text-left">
+    <table v-else class="w-full kt-text-body">
+      <thead class="kt-text-caption text-warm-400 text-left">
         <tr class="border-b kt-v2-line">
           <th class="font-medium px-4 py-2">{{ t("status.col.name") }}</th>
           <th class="font-medium px-2 py-2">{{ t("status.col.status") }}</th>
@@ -33,31 +33,31 @@
       <tbody>
         <template v-for="row in rows" :key="row.name">
           <tr class="border-b last:border-b-0 kt-v2-line hover:bg-warm-50 dark:hover:bg-warm-800/40" :data-test="`status-agent-${row.name}`">
-            <td class="px-4 py-2 w-full max-w-0 min-w-40">
+            <td class="px-4 py-1.5 w-full max-w-0 min-w-40">
               <div class="flex items-center gap-2 min-w-0">
-                <span class="w-3.5 shrink-0 flex justify-center text-sm"><CreatureMark :state="row.state" /></span>
+                <span class="w-3.5 shrink-0 flex justify-center kt-text-body"><CreatureMark :state="row.state" /></span>
                 <span class="font-medium truncate" :class="row.status === 'away' ? 'text-warm-500' : 'text-warm-800 dark:text-warm-100'">{{ row.name }}</span>
                 <span v-if="row.privileged" class="i-carbon-security text-iolite shrink-0" />
                 <GuestMark v-if="row.guest" />
                 <SiteChip :node-id="row.homeNode" />
               </div>
             </td>
-            <td class="px-2 py-2">
-              <span class="px-1.5 py-0.5 rounded inline-block" :class="STATE_TONE[row.state]">{{ stateText(row, row.state) }}</span>
+            <td class="px-2 py-1.5">
+              <span class="px-1.5 py-0.5 rounded inline-block kt-text-caption" :class="STATE_TONE[row.state]">{{ stateText(row, row.state) }}</span>
             </td>
-            <td class="px-2 py-2">
+            <td class="px-2 py-1.5">
               <span v-if="row.guest" class="text-warm-500">{{ it("guests.mark") }}</span>
               <el-select v-else-if="models.length && row.status !== 'away'" :model-value="row.model" size="small" filterable class="w-full" :placeholder="t('status.selectModel')" @change="(m) => switchModel(row, m)">
                 <el-option v-for="m in models" :key="m" :label="m" :value="m" />
               </el-select>
-              <span v-else class="font-mono text-warm-500 truncate">{{ nameOfModel(row.model) || "—" }}</span>
+              <span v-else class="font-mono kt-text-caption text-warm-500 truncate">{{ nameOfModel(row.model) || "—" }}</span>
             </td>
-            <td class="px-2 py-2 text-right font-mono text-warm-600 dark:text-warm-300">{{ formatTokens(row.tokens) }}</td>
-            <td class="px-2 py-2">
+            <td class="kt-text-caption px-2 py-1.5 text-right font-mono text-warm-600 dark:text-warm-300">{{ formatTokens(row.tokens) }}</td>
+            <td class="px-2 py-1.5">
               <span v-if="row.job" class="inline-flex items-center gap-1 text-warm-600 dark:text-warm-300"><span class="i-carbon-circle-dash animate-spin text-aquamarine" />{{ row.job.name }}</span>
               <span v-else class="text-warm-300 dark:text-warm-600">—</span>
             </td>
-            <td class="px-4 py-2">
+            <td class="px-4 py-1.5">
               <div class="flex items-center justify-end gap-1.5">
                 <button v-if="row.action === 'stop'" class="kt-v2-b px-2 py-0.5 rounded border border-coral/30 text-coral hover:bg-coral/10 disabled:opacity-50" :disabled="!!busy[row.name]" @click="lifecycle(row, 'stop')">{{ t("status.stop") }}</button>
                 <button v-else-if="row.action === 'start'" class="kt-v2-b px-2 py-0.5 rounded border border-aquamarine/40 text-aquamarine-shadow dark:text-aquamarine-light hover:bg-aquamarine/10 disabled:opacity-50" :disabled="!!busy[row.name]" @click="lifecycle(row, 'start')">{{ t("status.start") }}</button>

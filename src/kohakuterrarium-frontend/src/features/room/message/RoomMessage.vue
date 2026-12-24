@@ -190,12 +190,12 @@ function onContextMenu(event) {
   min-width: 0;
   margin-bottom: 0.125rem;
   color: var(--kg-text-2);
-  font-size: 0.8125rem;
+  font-size: var(--kt-fs-body);
   font-weight: 600;
   line-height: 1.5;
 }
 .room-row--touch .room-name {
-  font-size: 0.875rem;
+  font-size: var(--kt-fs-body);
 }
 .room-name-face {
   width: 1.25rem;
@@ -236,7 +236,7 @@ function onContextMenu(event) {
   background: none;
   color: var(--kg-ink-iolite);
   font: inherit;
-  font-size: 0.8125rem;
+  font-size: var(--kt-fs-body);
   cursor: pointer;
 }
 .room-more:hover {
@@ -244,7 +244,7 @@ function onContextMenu(event) {
 }
 .room-row--touch .room-more {
   min-height: 2.5rem;
-  font-size: 0.9375rem;
+  font-size: var(--kt-fs-emphasis);
 }
 .room-acts {
   position: absolute;
@@ -260,7 +260,7 @@ function onContextMenu(event) {
   background: var(--v2-float, var(--kg-card));
   box-shadow: 0 2px 8px rgb(0 0 0 / 0.12);
   color: var(--kg-text-2);
-  font-size: 0.75rem;
+  font-size: var(--kt-fs-caption);
   white-space: nowrap;
   opacity: 0;
   pointer-events: none;

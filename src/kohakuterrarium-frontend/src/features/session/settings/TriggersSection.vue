@@ -6,11 +6,11 @@
         <button class="i-carbon-renew text-warm-400 hover:text-warm-700 dark:hover:text-warm-200" :title="t('set.refresh')" @click="reload" />
       </div>
     </template>
-    <div v-if="loading" class="text-sm text-warm-400">{{ t("loading") }}</div>
-    <div v-else-if="!triggers.length" class="rounded-lg border !border-dashed kt-v2-edge px-4 py-8 text-center text-sm text-warm-400">{{ t("set.triggers.empty") }}</div>
+    <div v-if="loading" class="kt-text-body text-warm-400">{{ t("loading") }}</div>
+    <div v-else-if="!triggers.length" class="rounded-lg border !border-dashed kt-v2-edge px-4 py-8 text-center kt-text-body text-warm-400">{{ t("set.triggers.empty") }}</div>
     <SettingsGroup v-else data-test="v2-settings-triggers">
       <SettingsRow v-for="tr in triggers" :key="tr.trigger_id" :title="tr.trigger_type" :hint="`${tr.trigger_id} · ${formatTs(tr.created_at)}`" inline>
-        <span class="inline-flex items-center gap-1.5 text-xs" :class="tr.running ? 'text-aquamarine' : 'text-warm-400'"><span class="w-1.5 h-1.5 rounded-full" :class="tr.running ? 'bg-aquamarine' : 'bg-warm-400'" />{{ tr.running ? t("set.triggers.running") : t("set.triggers.idle") }}</span>
+        <span class="inline-flex items-center gap-1.5 kt-text-caption" :class="tr.running ? 'text-aquamarine' : 'text-warm-400'"><span class="w-1.5 h-1.5 rounded-full" :class="tr.running ? 'bg-aquamarine' : 'bg-warm-400'" />{{ tr.running ? t("set.triggers.running") : t("set.triggers.idle") }}</span>
       </SettingsRow>
     </SettingsGroup>
   </SectionShell>

@@ -1,9 +1,9 @@
 <template>
   <div class="h-full flex flex-col overflow-hidden" data-test="studio-create">
     <header class="kt-v2-line border-b shrink-0 h-12 flex items-center gap-2 px-4">
-      <button type="button" class="h-8 px-2 rounded-lg flex items-center gap-1.5 text-[13px] text-warm-600 dark:text-warm-300 hover:bg-warm-100 dark:hover:bg-warm-800" data-test="create-back" @click="goStudio({ view: 'overview' })"><span class="i-carbon-arrow-left" />{{ t("studioApp.nav.overview") }}</button>
+      <button type="button" class="h-8 px-2 rounded-lg flex items-center gap-1.5 kt-text-body text-warm-600 dark:text-warm-300 hover:bg-warm-100 dark:hover:bg-warm-800" data-test="create-back" @click="goStudio({ view: 'overview' })"><span class="i-carbon-arrow-left" />{{ t("studioApp.nav.overview") }}</button>
       <span class="text-warm-400">/</span>
-      <h1 class="text-[14px] font-semibold text-warm-800 dark:text-warm-100">{{ title }}</h1>
+      <h1 class="kt-text-body font-semibold text-warm-800 dark:text-warm-100">{{ title }}</h1>
     </header>
 
     <div class="flex-1 min-h-0 flex">
@@ -14,15 +14,15 @@
             <div class="grid gap-2 sm:grid-cols-2">
               <button type="button" class="kt-v2-card p-3 text-left hover:border-iolite/60" data-test="create-kind-creatures" @click="pickKind('creatures')">
                 <span class="flex items-center gap-2"
-                  ><span :class="CREATURE_ICON" class="text-iolite" /><span class="text-[13px] font-semibold">{{ t("studioApp.overview.creature") }}</span></span
+                  ><span :class="CREATURE_ICON" class="text-iolite" /><span class="kt-text-body font-semibold">{{ t("studioApp.overview.creature") }}</span></span
                 >
-                <span class="block text-[12px] text-warm-500 mt-1">{{ t("studioApp.overview.creatureHint") }}</span>
+                <span class="block kt-text-caption text-warm-500 mt-1">{{ t("studioApp.overview.creatureHint") }}</span>
               </button>
               <button v-for="k in MODULE_KINDS" :key="k.kind" type="button" class="kt-v2-card p-3 text-left hover:border-iolite/60" :data-test="`create-kind-${k.kind}`" @click="pickKind(k.kind)">
                 <span class="flex items-center gap-2"
-                  ><span :class="[k.icon, k.accent]" /><span class="text-[13px] font-semibold">{{ t(`studioApp.kind.${k.kind}.title`) }}</span></span
+                  ><span :class="[k.icon, k.accent]" /><span class="kt-text-body font-semibold">{{ t(`studioApp.kind.${k.kind}.title`) }}</span></span
                 >
-                <span class="block text-[12px] text-warm-500 mt-1">{{ t(`studioApp.kind.${k.kind}.what`) }}</span>
+                <span class="block kt-text-caption text-warm-500 mt-1">{{ t(`studioApp.kind.${k.kind}.what`) }}</span>
               </button>
             </div>
           </section>
@@ -31,17 +31,17 @@
             <section>
               <div class="flex items-baseline gap-2 mb-2">
                 <h2 :class="H2" class="!mb-0">{{ t("studioApp.create.startFrom") }}</h2>
-                <button v-if="!kind" type="button" class="text-[12px] text-iolite hover:underline" data-test="create-change-kind" @click="kindSel = null">{{ t("studioApp.create.changeKind") }}</button>
+                <button v-if="!kind" type="button" class="kt-text-body text-iolite hover:underline" data-test="create-change-kind" @click="kindSel = null">{{ t("studioApp.create.changeKind") }}</button>
               </div>
-              <div v-if="isCreature" class="kt-v2-edge flex rounded-lg border overflow-hidden text-xs w-fit mb-3" role="radiogroup">
+              <div v-if="isCreature" class="kt-v2-edge flex rounded-lg border overflow-hidden kt-text-caption w-fit mb-3" role="radiogroup">
                 <button v-for="m in MODES" :key="m" type="button" role="radio" :aria-checked="modeSel === m" class="h-7 px-3" :class="modeSel === m ? 'bg-iolite text-white' : 'text-warm-600 dark:text-warm-300 hover:bg-warm-100 dark:hover:bg-warm-800'" :data-test="`create-mode-${m}`" @click="modeSel = m">{{ t(`studioApp.create.mode.${m}`) }}</button>
               </div>
               <div v-if="modeSel === 'starter'" class="flex flex-col gap-1.5" role="radiogroup">
                 <button v-for="s in starters" :key="s.id" type="button" role="radio" :aria-checked="starterSel === s.id" class="kt-v2-b border rounded-lg px-3 py-2 text-left flex items-start gap-2.5 transition-colors" :class="starterSel === s.id ? 'border-iolite bg-iolite/8' : 'kt-v2-line hover:border-iolite/50'" :data-test="`create-starter-${s.id}`" @click="starterSel = s.id">
                   <span class="kt-v2-b mt-1 w-3.5 h-3.5 rounded-full border-2 shrink-0" :class="starterSel === s.id ? 'border-iolite bg-iolite-mark' : 'border-warm-300 dark:border-warm-600'" />
                   <span class="min-w-0">
-                    <span class="block text-[13px] font-medium text-warm-800 dark:text-warm-100">{{ starterText(kindSel, s.id, "label", s.label) }}</span>
-                    <span class="block text-[12px] text-warm-500">{{ starterText(kindSel, s.id, "summary", s.summary) }}</span>
+                    <span class="block kt-text-body font-medium text-warm-800 dark:text-warm-100">{{ starterText(kindSel, s.id, "label", s.label) }}</span>
+                    <span class="block kt-text-caption text-warm-500">{{ starterText(kindSel, s.id, "summary", s.summary) }}</span>
                   </span>
                 </button>
               </div>
@@ -55,7 +55,7 @@
               <label class="flex flex-col gap-1">
                 <span :class="LABEL">{{ t("studioApp.create.name") }}</span>
                 <input v-model.trim="name" :class="INPUT" class="font-mono" spellcheck="false" data-test="create-name" />
-                <span v-if="nameError" class="text-[11px] text-coral" data-test="create-name-error">{{ nameError }}</span>
+                <span v-if="nameError" class="kt-text-caption text-coral" data-test="create-name-error">{{ nameError }}</span>
               </label>
               <template v-if="isCreature && modeSel !== 'fork'">
                 <label class="flex flex-col gap-1">
@@ -76,8 +76,8 @@
               </template>
               <div v-if="!isCreature" class="flex flex-col gap-1" data-test="create-plug">
                 <span :class="LABEL">{{ t("studioApp.create.plugInto") }}</span>
-                <p v-if="!ws.creatures.length" class="text-[12px] text-warm-500">{{ t("studioApp.create.noCreatures") }}</p>
-                <label v-for="c in ws.creatures" :key="c.name" class="flex items-center gap-2 text-[13px] text-warm-700 dark:text-warm-200">
+                <p v-if="!ws.creatures.length" class="kt-text-caption text-warm-500">{{ t("studioApp.create.noCreatures") }}</p>
+                <label v-for="c in ws.creatures" :key="c.name" class="flex items-center gap-2 kt-text-body text-warm-700 dark:text-warm-200">
                   <input v-model="plugInto" type="checkbox" :value="c.name" :data-test="`create-plug-${c.name}`" />
                   <span :class="CREATURE_ICON" class="text-iolite" />{{ c.name }}
                 </label>
@@ -85,8 +85,8 @@
             </section>
 
             <div class="flex items-center gap-3">
-              <button type="button" class="h-9 px-4 rounded-lg text-[13px] bg-iolite text-white hover:bg-iolite-shadow disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1.5" :disabled="!canCreate" data-test="create-submit" @click="create"><span :class="creating ? 'i-carbon-circle-dash animate-spin' : 'i-carbon-add-large'" />{{ t("studioApp.create.submit", { noun }) }}</button>
-              <span v-if="createError" class="text-[12px] text-coral" role="alert" data-test="create-error">{{ createError }}</span>
+              <button type="button" class="h-9 px-4 rounded-lg kt-text-body bg-iolite text-white hover:bg-iolite-shadow disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1.5" :disabled="!canCreate" data-test="create-submit" @click="create"><span :class="creating ? 'i-carbon-circle-dash animate-spin' : 'i-carbon-add-large'" />{{ t("studioApp.create.submit", { noun }) }}</button>
+              <span v-if="createError" class="kt-text-caption text-coral" role="alert" data-test="create-error">{{ createError }}</span>
             </div>
           </template>
         </div>
@@ -119,9 +119,9 @@ const props = defineProps({
   mode: { type: String, default: "starter" },
 })
 
-const H2 = "text-[13px] font-semibold text-warm-800 dark:text-warm-100 mb-2"
-const LABEL = "text-[12px] font-medium text-warm-600 dark:text-warm-300"
-const INPUT = "kt-v2-edge h-8 px-2.5 rounded-lg border bg-[var(--v2-card)] text-[13px] text-warm-800 dark:text-warm-100 outline-none focus:border-iolite"
+const H2 = "kt-text-body font-semibold text-warm-800 dark:text-warm-100 mb-2"
+const LABEL = "kt-text-body font-medium text-warm-600 dark:text-warm-300"
+const INPUT = "kt-v2-edge h-8 px-2.5 rounded-lg border bg-[var(--v2-card)] kt-text-body text-warm-800 dark:text-warm-100 outline-none focus:border-iolite"
 const MODES = ["starter", "extend", "fork"]
 const MODULE_NAME = /^[A-Za-z_][A-Za-z0-9_-]*$/
 const CREATURE_NAME = /^[A-Za-z0-9_][A-Za-z0-9_.-]*$/

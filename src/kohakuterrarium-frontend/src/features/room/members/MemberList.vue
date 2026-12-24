@@ -10,7 +10,7 @@
         <span class="min-w-0 flex-1">
           <span class="flex items-center gap-1 min-w-0"
             ><span class="truncate">{{ member.name }}</span
-            ><span v-if="member.privileged" class="i-carbon-security text-[11px] text-iolite/80 shrink-0" /><GuestMark v-if="member.guest" class="text-[11px]" />
+            ><span v-if="member.privileged" class="i-carbon-security kt-text-caption text-iolite/80 shrink-0" /><GuestMark v-if="member.guest" class="kt-text-caption" />
           </span>
           <small
             ><span :title="member.absence && absentLine(member.absence)" :data-test="member.absence && `member-away-${member.name}`">{{ member.absence ? absentLine(member.absence) : t(`room.mode.${modeOf(member)}`) }}</span
@@ -31,7 +31,7 @@
           ><small
             ><span v-if="other.absence">{{ absentLine(other.absence) }}</span
             ><SiteChip v-if="other.site" class="min-w-0" :node-id="other.site" /></small></span
-        ><GuestMark v-if="other.guest" class="text-[11px]"
+        ><GuestMark v-if="other.guest" class="kt-text-caption"
       /></span>
       <span v-if="people.working.value.has(other.name)" class="room-member__side"><span class="i-carbon-circle-dash animate-spin" /></span>
       <button v-else type="button" class="room-member__side room-member__add" :title="t('room.join', { name: other.name })" :aria-label="t('room.join', { name: other.name })" :data-test="`member-add-${other.name}`" @click="people.join(other.name)"><span class="i-carbon-add" /></button>
@@ -81,13 +81,13 @@ function open(name) {
 <style scoped>
 .room-members {
   padding: 0.375rem 0.5rem 0.75rem;
-  font-size: 0.8125rem;
+  font-size: var(--kt-fs-body);
   color: var(--kg-text);
 }
 .room-members h4 {
   margin: 0.625rem 0.375rem 0.25rem;
   color: var(--kg-muted);
-  font-size: 0.75rem;
+  font-size: var(--kt-fs-caption);
   font-weight: 600;
 }
 .room-members h4 span {
@@ -127,7 +127,7 @@ function open(name) {
   align-items: center;
   gap: 0.125rem 0.375rem;
   color: var(--kg-muted);
-  font-size: 0.75rem;
+  font-size: var(--kt-fs-caption);
 }
 .room-member--out .room-member__who {
   opacity: 0.8;
@@ -164,12 +164,12 @@ function open(name) {
   background: var(--kg-wash-iolite);
 }
 .room-members--touch {
-  font-size: 1rem;
+  font-size: var(--kt-fs-emphasis);
   --room-under: var(--v2-float);
 }
 .room-members--touch h4,
 .room-members--touch .room-member__who small {
-  font-size: 0.8125rem;
+  font-size: var(--kt-fs-body);
 }
 .room-members--touch .room-member__who,
 .room-members--touch .room-member__new {
@@ -182,6 +182,6 @@ function open(name) {
 .room-members--touch .room-member__face {
   width: 2.125rem;
   height: 2.125rem;
-  font-size: 0.875rem;
+  font-size: var(--kt-fs-body);
 }
 </style>

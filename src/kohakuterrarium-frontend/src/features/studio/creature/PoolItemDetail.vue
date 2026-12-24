@@ -1,28 +1,28 @@
 <template>
-  <div class="flex flex-col gap-3 text-sm">
+  <div class="flex flex-col gap-3 kt-text-body">
     <div class="flex items-center gap-2">
-      <div :class="[kindIcon, 'text-lg text-iolite dark:text-iolite-light']" />
+      <div :class="[kindIcon, 'kt-text-title text-iolite dark:text-iolite-light']" />
       <div class="flex-1 min-w-0">
         <div class="font-mono font-semibold text-warm-800 dark:text-warm-200 truncate">
           {{ name }}
         </div>
-        <div class="text-[11px] text-warm-500 uppercase tracking-wider">
+        <div class="kt-text-micro text-warm-500 uppercase tracking-wider">
           {{ kind }}
         </div>
       </div>
-      <span v-if="isWired" class="text-[10px] font-medium px-1.5 py-0.5 rounded bg-iolite/15 text-iolite dark:text-iolite-light">
+      <span v-if="isWired" class="kt-text-micro font-medium px-1.5 py-0.5 rounded bg-iolite/15 text-iolite dark:text-iolite-light">
         {{ t("studio.creature.detail.wired") }}
       </span>
     </div>
 
-    <div v-if="loading" class="text-xs text-warm-500">
+    <div v-if="loading" class="kt-text-caption text-warm-500">
       {{ t("studio.common.loading") }}
     </div>
-    <div v-else-if="!entry" class="text-xs text-warm-500 italic">
+    <div v-else-if="!entry" class="kt-text-caption text-warm-500 italic">
       {{ t("studio.common.empty") }}
     </div>
     <template v-else>
-      <p class="text-sm text-warm-700 dark:text-warm-300 leading-relaxed">
+      <p class="kt-text-body text-warm-700 dark:text-warm-300 leading-relaxed">
         {{ entry.description || t("studio.creature.detail.noDescription") }}
       </p>
 

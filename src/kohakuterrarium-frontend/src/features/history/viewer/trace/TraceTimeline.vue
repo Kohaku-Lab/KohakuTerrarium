@@ -1,7 +1,7 @@
 <template>
   <div class="card p-3">
     <!-- Header: projection modes + domain readout -->
-    <div class="flex items-center gap-2 text-[10px] text-warm-400 mb-1.5">
+    <div class="flex items-center gap-2 kt-text-micro text-warm-400 mb-1.5">
       <div class="flex items-center gap-0.5">
         <button v-for="m in TIMELINE_MODES" :key="m" class="px-1.5 py-0.5 rounded border font-mono" :class="m === mode ? 'border-iolite bg-iolite/10 text-iolite' : 'border-warm-300 dark:border-warm-700 text-warm-500 hover:text-warm-700'" :title="t(`sessionViewer.trace.timeline.modeHint.${m}`)" @click="setMode(m)">{{ t(`sessionViewer.trace.timeline.mode.${m}`) }}</button>
       </div>
@@ -14,20 +14,20 @@
 
     <div class="flex items-stretch gap-2">
       <!-- Lane labels -->
-      <div class="flex flex-col justify-between py-0 text-[9px] text-warm-400 select-none shrink-0 w-16" aria-hidden="true">
+      <div class="flex flex-col justify-between py-0 kt-text-micro text-warm-400 select-none shrink-0 w-16" aria-hidden="true">
         <span v-for="lane in TIMELINE_LANES" :key="lane" class="h-4 leading-4 truncate">{{ t(`sessionViewer.trace.timeline.lane.${lane}`) }}</span>
       </div>
 
       <!-- Track -->
       <div ref="trackEl" class="relative flex-1 min-w-0 rounded bg-warm-50 dark:bg-warm-800/40 overflow-hidden touch-none select-none" :style="{ height: `${TIMELINE_LANES.length * 18}px` }" :class="panning ? 'cursor-grabbing' : 'cursor-crosshair'" tabindex="0" :title="t('sessionViewer.trace.timeline.hint')" @pointerdown="onPointerDown" @pointermove="onPointerMove" @pointerup="onPointerEnd" @pointercancel="onPointerCancel" @pointerleave="onPointerLeave" @dblclick.prevent="resetAll" @contextmenu.prevent @keydown="onKeyDown">
-        <div v-if="!model" class="absolute inset-0 flex items-center justify-center text-[11px] text-warm-400">{{ t("sessionViewer.trace.timeline.empty") }}</div>
+        <div v-if="!model" class="absolute inset-0 flex items-center justify-center kt-text-caption text-warm-400">{{ t("sessionViewer.trace.timeline.empty") }}</div>
         <template v-else>
           <!-- Lane separators -->
           <div v-for="i in TIMELINE_LANES.length - 1" :key="i" class="absolute inset-x-0 border-t border-warm-200/60 dark:border-warm-700/60 pointer-events-none" :style="{ top: `${i * 18}px` }" />
 
           <!-- Turn boundaries -->
           <div v-for="b in visibleBoundaries" :key="b.key" class="absolute top-0 bottom-0 border-l border-dashed border-warm-300 dark:border-warm-600 pointer-events-none" :style="{ left: `${b.x}%` }">
-            <span v-if="showBoundaryLabels" class="absolute top-0 left-0.5 z-1 px-0.5 rounded-sm text-[8px] font-mono bg-warm-50 dark:bg-warm-800 text-warm-500">#{{ b.label }}</span>
+            <span v-if="showBoundaryLabels" class="absolute top-0 left-0.5 z-1 px-0.5 rounded-sm kt-text-micro font-mono bg-warm-50 dark:bg-warm-800 text-warm-500">#{{ b.label }}</span>
           </div>
 
           <!-- Span buckets -->

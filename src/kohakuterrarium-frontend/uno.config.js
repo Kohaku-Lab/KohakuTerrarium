@@ -31,7 +31,22 @@ const WORD_INK = {
 const WORDS = Object.keys(WORD_INK)
 const words = (value) => WORDS.map((name) => `--kt-word-${name}: ${value(name)};`).join(" ")
 
+// The text of the page by role (`--kt-fs-*` in style.css) and the height of its lines.
+const TEXT = {
+  micro: 1.35,
+  caption: 1.45,
+  code: 1.5,
+  body: 1.5,
+  emphasis: 1.5,
+  title: 1.4,
+  h2: 1.35,
+  h1: 1.3,
+}
+
 export default defineConfig({
+  layers: { text: -2 },
+  // Extensions use them too.
+  safelist: Object.keys(TEXT).map((role) => `kt-text-${role}`),
   // Class names also live in .js modules (icon and accent tables), not only in templates.
   // Only such modules are listed: in other code an attribute like font-size="11" reads as a class.
   content: {
@@ -76,6 +91,11 @@ export default defineConfig({
     },
   ],
   rules: [
+    [
+      new RegExp(`^kt-text-(${Object.keys(TEXT).join("|")})$`),
+      ([, role]) => ({ "font-size": `var(--kt-fs-${role})`, "line-height": TEXT[role] }),
+      { layer: "text" },
+    ],
     [/^text-iolite(?:\/(\d+))?$/, ([, percent]) => ({ color: token("ink-iolite", percent) })],
     [
       /^(border(?:-[trbl])?|outline|ring|stroke|fill|accent)-iolite(?:\/(\d+))?$/,
@@ -168,28 +188,28 @@ export default defineConfig({
       "card hover:border-warm-300/80 dark:hover:border-warm-600/60 hover:shadow-sm transition-all cursor-pointer",
     "user-message": "px-3.5 pt-2 pb-3 rounded-xl bg-warm-100 dark:bg-warm-800",
     "btn-primary":
-      "px-4 py-2 rounded-lg bg-iolite text-white hover:bg-iolite-shadow transition-colors font-medium text-sm border-none",
+      "px-4 py-2 rounded-lg bg-iolite text-white hover:bg-iolite-shadow transition-colors font-medium kt-text-body border-none",
     "btn-secondary":
-      "px-4 py-2 rounded-lg bg-warm-100 dark:bg-warm-800 text-warm-700 dark:text-warm-300 hover:bg-warm-200 dark:hover:bg-warm-700 transition-colors font-medium text-sm border border-warm-200/50 dark:border-warm-700/50",
+      "px-4 py-2 rounded-lg bg-warm-100 dark:bg-warm-800 text-warm-700 dark:text-warm-300 hover:bg-warm-200 dark:hover:bg-warm-700 transition-colors font-medium kt-text-body border border-warm-200/50 dark:border-warm-700/50",
     "btn-ghost":
-      "px-2.5 py-1 rounded-lg text-sm text-warm-600 dark:text-warm-300 hover:bg-warm-200/60 dark:hover:bg-warm-700/40 transition-colors disabled:opacity-50 disabled:cursor-not-allowed",
+      "px-2.5 py-1 rounded-lg kt-text-body text-warm-600 dark:text-warm-300 hover:bg-warm-200/60 dark:hover:bg-warm-700/40 transition-colors disabled:opacity-50 disabled:cursor-not-allowed",
     "btn-icon":
       "inline-flex items-center justify-center w-8 h-8 rounded-lg text-warm-600 dark:text-warm-400 hover:bg-warm-200/60 hover:text-warm-700 dark:hover:bg-warm-700/40 dark:hover:text-warm-200 transition-colors disabled:opacity-50 disabled:cursor-not-allowed",
-    "gem-badge": "inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium",
-    chip: "inline-flex items-center px-2 h-6 rounded-full text-[11px] leading-none border border-solid transition-colors cursor-pointer",
+    "gem-badge": "inline-flex items-center px-2 py-0.5 rounded-full kt-text-caption font-medium",
+    chip: "inline-flex items-center px-2 h-6 rounded-full kt-text-caption leading-none border border-solid transition-colors cursor-pointer",
     "chip-warm":
-      "inline-flex items-center px-1.5 py-0.5 rounded-full text-[11px] leading-none border border-solid border-warm-200 dark:border-warm-700 bg-warm-100 dark:bg-warm-800 text-warm-600 dark:text-warm-300",
+      "inline-flex items-center px-1.5 py-0.5 rounded-full kt-text-caption leading-none border border-solid border-warm-200 dark:border-warm-700 bg-warm-100 dark:bg-warm-800 text-warm-600 dark:text-warm-300",
     "chip-iolite":
-      "inline-flex items-center px-1.5 py-0.5 rounded-full text-[11px] leading-none border border-solid border-iolite/40 bg-iolite/10 text-iolite dark:text-iolite-light",
+      "inline-flex items-center px-1.5 py-0.5 rounded-full kt-text-caption leading-none border border-solid border-iolite/40 bg-iolite/10 text-iolite dark:text-iolite-light",
     "chip-aqua":
-      "inline-flex items-center px-1.5 py-0.5 rounded-full text-[11px] leading-none border border-solid border-aquamarine/40 bg-aquamarine/10 text-aquamarine-shadow dark:text-aquamarine-light",
+      "inline-flex items-center px-1.5 py-0.5 rounded-full kt-text-caption leading-none border border-solid border-aquamarine/40 bg-aquamarine/10 text-aquamarine-shadow dark:text-aquamarine-light",
     "chip-amber":
-      "inline-flex items-center px-1.5 py-0.5 rounded-full text-[11px] leading-none border border-solid border-amber/40 bg-amber/10 text-amber-shadow dark:text-amber-light",
+      "inline-flex items-center px-1.5 py-0.5 rounded-full kt-text-caption leading-none border border-solid border-amber/40 bg-amber/10 text-amber-shadow dark:text-amber-light",
     "container-page": "max-w-6xl mx-auto px-4 sm:px-6 py-4 sm:py-6",
-    "section-title": "text-lg font-semibold text-warm-800 dark:text-warm-200 mb-4",
-    "text-body": "text-sm text-warm-800 dark:text-warm-200",
-    "text-secondary": "text-sm text-warm-600 dark:text-warm-400",
+    "section-title": "kt-text-title font-semibold text-warm-800 dark:text-warm-200 mb-4",
+    "text-body": "kt-text-body text-warm-800 dark:text-warm-200",
+    "text-secondary": "kt-text-body text-warm-600 dark:text-warm-400",
     "input-field":
-      "w-full px-3 py-2 rounded-lg bg-[var(--color-bg)] dark:bg-warm-900 border border-warm-200 dark:border-warm-700 text-warm-800 dark:text-warm-200 placeholder:text-warm-500 focus:outline-none focus:border-iolite dark:focus:border-iolite-light transition-colors text-sm",
+      "w-full px-3 py-2 rounded-lg bg-[var(--color-bg)] dark:bg-warm-900 border border-warm-200 dark:border-warm-700 text-warm-800 dark:text-warm-200 placeholder:text-warm-500 focus:outline-none focus:border-iolite dark:focus:border-iolite-light transition-colors kt-text-body",
   },
 })

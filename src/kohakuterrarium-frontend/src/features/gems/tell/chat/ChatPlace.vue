@@ -25,7 +25,7 @@
       <span v-if="!place.everybody" :class="HINT">{{ t("gems.chat.heardHint") }}</span>
     </template>
     <div class="flex flex-wrap items-center gap-x-5 gap-y-1.5" :class="HINT">
-      <label class="flex items-center gap-1.5">{{ t("gems.chat.collect") }}<input type="number" min="0" step="1" class="kt-v2-card kt-v2-b w-16 h-7 px-2 border font-mono text-[12.5px] text-warm-800 dark:text-warm-100 dark:[color-scheme:dark]" :value="place.collect_seconds" data-test="gem-chat-collect" @change="collect($event.target)" />{{ t("gems.chat.seconds") }}</label>
+      <label class="flex items-center gap-1.5">{{ t("gems.chat.collect") }}<input type="number" min="0" step="1" class="kt-v2-card kt-v2-b w-16 h-7 px-2 border font-mono kt-text-body text-warm-800 dark:text-warm-100 dark:[color-scheme:dark]" :value="place.collect_seconds" data-test="gem-chat-collect" @change="collect($event.target)" />{{ t("gems.chat.seconds") }}</label>
       <label class="flex items-center gap-1.5 cursor-pointer"><el-switch size="small" :model-value="place.shows_typing" data-test="gem-chat-typing" @change="$emit('change', { shows_typing: $event })" />{{ t("gems.chat.typing") }}</label>
     </div>
   </div>

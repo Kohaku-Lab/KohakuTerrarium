@@ -53,7 +53,7 @@ onMounted(async () => {
     theme: gemMonacoTheme(theme.dark),
     automaticLayout: true,
     minimap: { enabled: false },
-    fontSize: 13,
+    fontSize: 13.5,
     lineNumbers: props.minimal ? "off" : "on",
     folding: !props.minimal,
     glyphMargin: !props.minimal,
