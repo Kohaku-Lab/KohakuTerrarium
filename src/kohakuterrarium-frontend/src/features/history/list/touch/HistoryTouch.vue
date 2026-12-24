@@ -2,8 +2,8 @@
   <div class="kt-tap kt-v2 kt-v2-canvas h-full flex flex-col overflow-hidden" data-test="history-touch">
     <div v-if="choosing" class="kt-v2-line shrink-0 flex items-center gap-1 pl-4 pr-1 py-2.5 border-b" data-test="history-choosing">
       <label class="flex-1 min-w-0 min-h-11 flex items-center gap-3 text-[15px] text-warm-800 dark:text-warm-100"><input type="checkbox" :class="BOX" :checked="all" :indeterminate="chosenRows.length > 0 && !all" data-test="history-choose-all" @change="toggleAll" />{{ t("history.chosen", { n: chosenRows.length }) }}</label>
-      <button type="button" :class="RETRY" class="!text-coral-shadow dark:!text-coral-light disabled:opacity-50 tabular-nums" :disabled="!chosenRows.length || deleting" data-test="history-delete-chosen" @click="deleteChosen()"><span v-if="deleting" class="i-carbon-circle-dash animate-spin mr-1.5" />{{ t("common.delete") }}</button>
-      <button type="button" :class="RETRY" :disabled="deleting" data-test="history-choose-end" @click="choosing = false">{{ t("history.chooseEnd") }}</button>
+      <button type="button" :class="RETRY" class="!text-coral-shadow dark:!text-coral-light disabled:opacity-50 tabular-nums" :disabled="!chosenRows.length || !!deleting" data-test="history-delete-chosen" @click="deleteChosen()">{{ deleting ? `${deleting.done} / ${deleting.total}` : t("common.delete") }}</button>
+      <button type="button" :class="RETRY" :disabled="!!deleting" data-test="history-choose-end" @click="choosing = false">{{ t("history.chooseEnd") }}</button>
     </div>
     <div v-else class="kt-v2-line shrink-0 flex items-center gap-2 pl-4 pr-1 py-2.5 border-b" role="search">
       <label class="kt-v2-edge kt-v2-card !rounded-xl flex-1 min-w-0 h-11 flex items-center gap-2.5 px-3 border focus-within:!border-iolite">

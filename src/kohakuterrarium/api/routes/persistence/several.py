@@ -16,6 +16,7 @@ from kohakuterrarium.api.routing import Router
 from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
 from kohakuterrarium.studio.sessions.deleting import describe_several, shared_after
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.progress import report_progress
 
 logger = get_logger(__name__)
 
@@ -82,6 +83,7 @@ async def delete_sessions(
         shared = await run_in_persistence_executor(shared_after, list(teams.values()))
     done, failed = [], []
     for (name, (members, folder)), kept in zip(teams.items(), shared, strict=True):
+        report_progress("deleting", len(done) + len(failed), len(teams))
         try:
             done.append(
                 await delete_named(name, members, folder, service, req.artifacts, kept)

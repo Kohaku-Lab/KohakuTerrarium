@@ -11,7 +11,8 @@ import { loadPart } from "@/platform/pageVersion/lazyView"
 export function useChosenSessions(t, rows, read) {
   const choosing = ref(false)
   const kept = ref(new Map())
-  const deleting = ref(false)
+  /** `{ done, total }` while the chosen ones are deleted, else null. */
+  const deleting = ref(null)
   const chosen = computed(() => [...kept.value.values()])
   const isChosen = (row) => kept.value.has(row.key)
   const all = computed(() => rows().length > 0 && rows().every(isChosen))
@@ -49,7 +50,7 @@ export function useChosenSessions(t, rows, read) {
     const left = await deleteSessions(
       t,
       asked.map((row) => ({ name: row.key, label: knownBy(row), live: Boolean(row.live) })),
-      (busy) => (deleting.value = busy),
+      (step) => (deleting.value = step),
     )
     if (!left) return
     const gone = asked.filter((row) => !left.includes(row.key))

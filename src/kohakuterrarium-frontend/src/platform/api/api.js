@@ -134,9 +134,13 @@ async function followOperation(config, onStatus) {
   return response
 }
 
-/** Requests whose work may outlast one response: same shape as ``api.post`` / ``api.delete``. */
+/**
+ * Requests whose work may outlast one response: same shape as ``api.post`` / ``api.delete``.
+ * ``onStatus`` hears how far a post is.
+ */
 export const detached = {
-  post: (url, data, config = {}) => followOperation({ ...config, method: "post", url, data }),
+  post: (url, data, config = {}, onStatus) =>
+    followOperation({ ...config, method: "post", url, data }, onStatus),
   delete: (url, config = {}) => followOperation({ ...config, method: "delete", url }),
 }
 
@@ -1420,9 +1424,13 @@ export const sessionAPI = {
     return data
   },
 
-  /** Delete several sessions as `delete` does; answers which are gone and which `failed`. */
-  async deleteSeveral(names, { artifacts = false } = {}) {
-    const { data } = await detached.post("/sessions/delete", { names, artifacts })
+  /**
+   * Delete several sessions as `delete` does; answers which are gone and which `failed`.
+   * `onStatus` gets the running operation, with its `done` of `total` once it knows them.
+   */
+  async deleteSeveral(names, { artifacts = false } = {}, onStatus) {
+    const body = { names, artifacts }
+    const { data } = await detached.post("/sessions/delete", body, {}, onStatus)
     return data
   },
 
@@ -2079,7 +2087,7 @@ export const extensionsAPI = {
 
 /** Process-wide stats surface (Stats tab). */
 export const statsAPI = {
-  /** @returns {Promise<{count, session_bytes, artifacts_bytes, total_bytes, oldest_at, newest_at, session_dir}>} */
+  /** @returns {Promise<{count, session_bytes, old_bytes, search_bytes, artifacts_bytes, total_bytes, oldest_at, newest_at, session_dir}>} */
   async diskUsage() {
     const { data } = await api.get("/sessions/disk-usage")
     return data

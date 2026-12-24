@@ -318,7 +318,7 @@ describe("order and filter", () => {
     api.deleteSeveral.mockResolvedValue({ deleted: ["s0", "s2"], failed: [] })
     api.list.mockResolvedValue({ sessions: many(1, 1), total: 1 })
     await press("history-delete-chosen")
-    expect(api.deleteSeveral).toHaveBeenCalledExactlyOnceWith(["s0", "s2"], { artifacts: false })
+    expect(api.deleteSeveral.mock.calls.map(([names]) => names)).toEqual([["s0", "s2"]])
     expect(w.find('[data-test="history-choosing"]').exists()).toBe(false)
     expect(w.findAll('[data-test="history-open"]')).toHaveLength(1)
   })

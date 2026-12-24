@@ -71,10 +71,14 @@ describe("deleting several sessions", () => {
     tabs.openTab({ id: "of a", kind: "session-viewer", name: "a" })
     tabs.openTab({ id: "of b", kind: "session-viewer", name: "b" })
     api.describeDeletions.mockResolvedValueOnce({ ...nothing, files: 3, bytes: 10 })
-    api.deleteSeveral.mockResolvedValueOnce({
-      deleted: ["a", "c", "d", "e", "f", "g"],
-      failed: [{ name: "b", error: "in use" }],
-      artifacts: "kept",
+    api.deleteSeveral.mockImplementationOnce(async (_names, _chosen, onStatus) => {
+      onStatus({ phase: "starting", done: null })
+      onStatus({ phase: "deleting", done: 4 })
+      return {
+        deleted: ["a", "c", "d", "e", "f", "g"],
+        failed: [{ name: "b", error: "in use" }],
+        artifacts: "kept",
+      }
     })
     messages.confirm.mockImplementationOnce(async (message) => {
       const question = mount({ render: () => message })
@@ -88,13 +92,15 @@ describe("deleting several sessions", () => {
       expect(part(question, "files").find("input").element.checked).toBe(false)
       question.unmount()
     })
-    const busy = []
-    const left = await deleteSessions(useI18n().t, sessions, (now) => busy.push(now))
+    const steps = []
+    const left = await deleteSessions(useI18n().t, sessions, (step) => steps.push(step?.done))
     expect(left).toEqual(["b"])
-    expect(busy).toEqual([true, false])
+    expect(steps).toEqual([0, 0, 4, undefined])
     expect(messages.confirm).toHaveBeenCalledTimes(1)
     const names = sessions.map((one) => one.name)
-    expect(api.deleteSeveral).toHaveBeenCalledExactlyOnceWith(names, { artifacts: false })
+    expect(api.deleteSeveral.mock.calls.map((call) => call.slice(0, 2))).toEqual([
+      [names, { artifacts: false }],
+    ])
     expect([readTexts("a"), Object.keys(readTexts("b"))]).toEqual([{}, ["pearl:bay:p2"]])
     expect([tabs.byId["of a"], Boolean(tabs.byId["of b"])]).toEqual([undefined, true])
     expect(messages.error).toHaveBeenCalledWith(expect.stringMatching(/Row b.*in use/))

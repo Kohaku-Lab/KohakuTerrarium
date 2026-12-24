@@ -35,7 +35,7 @@ def _snapshot_entry(store: SessionStore, known: dict | None) -> SessionIndexEntr
     # The preview and the exchange come from the same conversation.
     conversation = cache(partial(said_with, store))
     with SessionReadView(store._path) as reader:
-        vectors = _has_vector_index(reader)
+        vectors = _has_vector_index(reader, Path(store._path))
     return SessionIndexEntry.from_meta(
         path=Path(store._path),
         meta=meta,

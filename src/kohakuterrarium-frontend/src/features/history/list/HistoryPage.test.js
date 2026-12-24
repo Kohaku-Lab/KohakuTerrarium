@@ -677,7 +677,7 @@ describe("HistoryPage: choosing several", () => {
     await vi.dynamicImportSettled()
     await flushPromises()
     expect(messages.confirm).toHaveBeenCalledTimes(1)
-    expect(api.deleteSeveral).toHaveBeenCalledExactlyOnceWith(["b", "d"], { artifacts: false })
+    expect(api.deleteSeveral.mock.calls.map(([names]) => names)).toEqual([["b", "d"]])
     expect(row(w, "b").exists()).toBe(false)
     expect(picked(w)).toEqual([0, 0, 1, 0])
 

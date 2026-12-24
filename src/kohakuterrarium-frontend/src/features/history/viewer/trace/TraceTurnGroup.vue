@@ -35,6 +35,7 @@ import { matchesSearch, parseSearchTerms } from "@/features/history/viewer/trace
 import { disposeEventStreamStore, useEphemeralEventStreamStore } from "@/features/history/store/eventStream"
 import CostShort from "@/platform/cost/CostShort.vue"
 import { useI18n } from "@/platform/i18n/i18n"
+import { smoothScroll } from "@/platform/device/motion"
 
 const { t } = useI18n()
 
@@ -189,7 +190,7 @@ watch(
       await nextTick()
       const rows = rootEl.value?.querySelectorAll(`[data-event-id="${target}"]`) ?? []
       const el = [...rows].find((r) => !props.jumpMember || r.dataset.memberSid === props.jumpMember) ?? rows[0]
-      el?.scrollIntoView?.({ behavior: "smooth", block: "center" })
+      el?.scrollIntoView?.({ behavior: smoothScroll(), block: "center" })
       emit("jumped", { event: hit })
       return
     }

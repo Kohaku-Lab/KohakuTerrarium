@@ -49,8 +49,8 @@
 
       <div v-if="choosing" class="kt-v2-edge kt-v2-panel sticky top-0 z-10 rounded-lg border shadow-md pl-4 pr-2 py-2 flex items-center gap-2 kt-text-body text-warm-700 dark:text-warm-200" role="toolbar" :aria-label="t('history.choose')" data-test="history-choosing">
         <label class="flex-1 min-w-0 flex items-center gap-3 cursor-pointer select-none tabular-nums"><input type="checkbox" :class="BOX" :checked="all" :indeterminate="chosen.length > 0 && !all" data-test="history-choose-all" @change="toggleAll" />{{ t("history.chosen", { n: chosen.length }) }}</label>
-        <button type="button" :class="GHOST" :disabled="!chosen.length || deleting" data-test="history-delete-chosen" @click="deleteChosen()"><span :class="deleting ? 'i-carbon-renew animate-spin' : 'i-carbon-trash-can text-coral'" />{{ t("common.delete") }}</button>
-        <button type="button" :class="GHOST" :disabled="deleting" data-test="history-choose-end" @click="choosing = false">{{ t("history.chooseEnd") }}</button>
+        <button type="button" :class="GHOST" :disabled="!chosen.length || !!deleting" data-test="history-delete-chosen" @click="deleteChosen()"><span :class="deleting ? 'i-carbon-renew animate-spin' : 'i-carbon-trash-can text-coral'" />{{ deleting ? `${deleting.done} / ${deleting.total}` : t("common.delete") }}</button>
+        <button type="button" :class="GHOST" :disabled="!!deleting" data-test="history-choose-end" @click="choosing = false">{{ t("history.chooseEnd") }}</button>
       </div>
       <p v-if="unread" class="m-0 flex items-center gap-1.5 kt-text-caption text-warm-500 tabular-nums" role="status" data-test="history-unread"><span v-if="reading" class="i-carbon-circle-dash animate-spin" />{{ t(reading ? "history.searchingOn" : "history.notSearched", { n: unread }) }}</p>
 

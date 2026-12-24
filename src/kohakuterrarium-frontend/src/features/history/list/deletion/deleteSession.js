@@ -51,19 +51,21 @@ export async function deleteSession(t, name, label = name) {
 
 /**
  * Delete several `sessions` (`name`, `label`, `live`) after one question. Resolves to the names that are
- * still there, or null when nothing was done; `onBusy` hears when it begins and ends.
+ * still there, or null when nothing was done; `onStep` gets `{ done, total }` while it goes on, then null.
  */
-export async function deleteSessions(t, sessions, onBusy = () => {}) {
+export async function deleteSessions(t, sessions, onStep = () => {}) {
   if (sessions.length === 1) {
     return (await deleteSession(t, sessions[0].name, sessions[0].label)) ? [] : null
   }
   const chosen = await ask(t, sessions)
   if (!chosen) return null
-  onBusy(true)
+  const total = sessions.length
+  onStep({ done: 0, total })
   try {
     const done = await sessionAPI.deleteSeveral(
       sessions.map((one) => one.name),
       chosen,
+      ({ done }) => onStep({ done: done || 0, total }),
     )
     forgetSaved(done.deleted)
     if (done.deleted.length) ElMessage.success(outcomeOfSeveral(t, done))
@@ -73,7 +75,7 @@ export async function deleteSessions(t, sessions, onBusy = () => {}) {
     tellFailed(t, err)
     return null
   } finally {
-    onBusy(false)
+    onStep(null)
   }
 }
 
