@@ -14,7 +14,7 @@
       </div>
     </div>
     <table v-else class="w-full kt-text-body">
-      <thead class="kt-text-caption text-warm-500 text-left">
+      <thead class="whitespace-nowrap kt-text-caption text-warm-500 text-left">
         <tr class="border-b kt-v2-line">
           <th class="font-medium px-4 py-2">{{ t("status.col.name") }}</th>
           <th class="font-medium px-2 py-2">{{ t("status.col.kind") }}</th>
@@ -34,7 +34,7 @@
           <td class="kt-text-caption px-2 py-1.5 text-right font-mono text-warm-500">{{ chat.getJobElapsed(chat.runningJobs[row.id]) || "—" }}</td>
           <td class="px-4 py-1.5 text-right">
             <span v-if="row.cancelling" class="text-warm-500">{{ t("status.cancelling") }}</span>
-            <button v-else class="kt-v2-b px-2 py-0.5 rounded border border-coral/30 text-coral hover:bg-coral/10" @click="stopJob(row)">{{ t("status.stop") }}</button>
+            <button v-else class="kt-v2-b whitespace-nowrap px-2 py-0.5 rounded border border-coral/30 text-coral hover:bg-coral/10" @click="stopJob(row)">{{ t("status.stop") }}</button>
           </td>
         </tr>
       </tbody>

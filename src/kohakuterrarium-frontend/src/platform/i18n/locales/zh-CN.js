@@ -874,13 +874,14 @@ export default {
 
   "studio.picker.title": "选择工作区文件夹",
   "studio.picker.up": "上一层",
-  "studio.picker.roots": "根目录",
-  "studio.picker.chooseRoot": "选择根目录",
-  "studio.picker.allowedRoots": "允许的根目录",
+  "studio.picker.open": "打开 {name}",
+  "studio.picker.roots": "位置",
+  "studio.picker.chooseRoot": "选择从哪里开始",
+  "studio.picker.allowedRoots": "从这里开始",
   "studio.picker.selectHighlighted": "使用已选中的文件夹",
   "studio.picker.loading": "正在读取文件夹…",
-  "studio.picker.noRoots": "没有可用根目录。",
-  "studio.picker.noSubdirs": "这里没有子目录。",
+  "studio.picker.noRoots": "没有可以开始的文件夹。",
+  "studio.picker.noSubdirs": "这里面没有文件夹。",
 
   // ─── 模块编辑器（Phase 5）────────────────────────────────
   "studio.module.mode.simple": "简单",
@@ -1025,9 +1026,9 @@ export default {
   "shell.rail.closeChat": "关闭对话",
   "shell.rail.openInspector": "打开检视器",
   "shell.rail.closeInspector": "关闭检视器",
-  "shell.rail.detachAll": "分离所有标签页",
+  "shell.rail.detachAll": "关闭它的标签页",
   "shell.rail.endConversation": "结束会话",
-  "shell.rail.endConfirm": "结束这个会话？已保存的历史仍可查看。",
+  "shell.rail.endConfirm": "要结束这个会话吗？之后可以从历史继续。",
   "shell.rail.endError": "无法结束会话",
   "shell.rail.commandPalette": "搜索与命令 (Cmd/Ctrl+K)",
   "shell.rail.themeToLight": "切换为浅色模式",
@@ -1236,6 +1237,7 @@ export default {
   "graph.group.expand": "展开分组",
   "graph.empty.title": "没有可显示的内容",
   "graph.empty.hint": "启动一个会话，或在工具栏选择示例数据。",
+  "graph.empty.drawing": "正在排图…",
   "graph.empty.noChannels": "此会话没有频道。",
   "graph.empty.noWires": "没有输出接线。",
   "graph.layoutFailed": ({ error }) => `布局失败：${error}`,
@@ -1317,7 +1319,7 @@ export default {
   "graph.confirm.removeCreatureBody": ({ name }) =>
     `${name} 会停止并离开会话，其连接一并移除，频道保留。`,
   "graph.confirm.interruptsTurn": "当前回合会被中断。",
-  "graph.confirm.privileged": "这是特权节点；它管理的生物将失去管理者。",
+  "graph.confirm.privileged": "这个生物可以改动整张图。",
   "graph.confirm.removeChannel": ({ name }) => `移除频道 ${name}？`,
   "graph.confirm.removeChannelBody": ({ name, n }) =>
     `${n} 个生物会与 ${name} 断开，历史仍保留在会话文件中。`,

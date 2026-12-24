@@ -706,14 +706,15 @@ export default {
       : `${count} Fehler – vor dem Speichern beheben`,
 
   "studio.picker.title": "Arbeitsbereich-Ordner wählen",
-  "studio.picker.up": "Up",
-  "studio.picker.roots": "Startordner",
-  "studio.picker.chooseRoot": "Startordner wählen",
-  "studio.picker.allowedRoots": "Erlaubte Startordner",
+  "studio.picker.up": "Nach oben",
+  "studio.picker.open": "{name} öffnen",
+  "studio.picker.roots": "Orte",
+  "studio.picker.chooseRoot": "Wähle, wo du suchst",
+  "studio.picker.allowedRoots": "Hier beginnen",
   "studio.picker.selectHighlighted": "Markierten Ordner wählen",
   "studio.picker.loading": "Ordner werden geladen…",
-  "studio.picker.noRoots": "Keine Startordner verfügbar.",
-  "studio.picker.noSubdirs": "Hier gibt es keine Unterordner.",
+  "studio.picker.noRoots": "Es gibt keinen Ordner, um zu beginnen.",
+  "studio.picker.noSubdirs": "Hier sind keine Ordner.",
 
   // ─── Module editor (Phase 5) ────────────────────────────────
   "studio.module.mode.simple": "Formular",
@@ -1186,9 +1187,9 @@ export default {
   "shell.rail.closeChat": "Chat schließen",
   "shell.rail.openInspector": "Inspektor öffnen",
   "shell.rail.closeInspector": "Inspektor schließen",
-  "shell.rail.detachAll": "Alle Tabs lösen",
+  "shell.rail.detachAll": "Ihre Tabs schließen",
   "shell.rail.endConversation": "Sitzung beenden",
-  "shell.rail.endConfirm": "Diese Sitzung beenden? Der gespeicherte Verlauf bleibt erhalten.",
+  "shell.rail.endConfirm": "Diese Sitzung beenden? Du kannst sie später im Verlauf fortsetzen.",
   "shell.rail.endError": "Die Sitzung konnte nicht beendet werden",
   "shell.rail.commandPalette": "Suche und Befehle (Cmd/Strg+K)",
   "shell.rail.themeToLight": "Zum hellen Modus wechseln",
@@ -1396,6 +1397,7 @@ export default {
   "graph.group.expand": "Gruppe ausklappen",
   "graph.empty.title": "Nichts anzuzeigen",
   "graph.empty.hint": "Starte eine Sitzung oder wähle in der Werkzeugleiste Beispieldaten.",
+  "graph.empty.drawing": "Der Graph wird gezeichnet…",
   "graph.empty.noChannels": "Keine Kanäle in dieser Sitzung.",
   "graph.empty.noWires": "Keine Ausgabeverbindungen.",
   "graph.layoutFailed": "Anordnen fehlgeschlagen: {error}",
@@ -1488,8 +1490,7 @@ export default {
   "graph.confirm.removeCreatureBody":
     "{name} stoppt und verlässt die Sitzung, samt Verbindungen; Kanäle bleiben.",
   "graph.confirm.interruptsTurn": "Die laufende Runde wird abgebrochen.",
-  "graph.confirm.privileged":
-    "Das ist ein privilegierter Knoten; die von ihm geführten Kreaturen verlieren ihre Leitung.",
+  "graph.confirm.privileged": "Diese Kreatur darf den ganzen Graphen ändern.",
   "graph.confirm.removeChannel": "Kanal {name} entfernen?",
   "graph.confirm.removeChannelBody": ({ n, name }) =>
     `${n === 1 ? "1 Kreatur wird" : `${n} Kreaturen werden`} von ${name} getrennt. Der Verlauf bleibt in der Sitzungsdatei.`,

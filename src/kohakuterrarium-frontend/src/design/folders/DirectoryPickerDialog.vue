@@ -29,7 +29,7 @@
 
     <div v-if="!remote" class="relative min-h-24" :aria-busy="loading">
       <!-- Roots view -->
-      <div v-if="!current" :class="['flex flex-col gap-2 transition-opacity', showLoading && 'opacity-50']">
+      <div v-if="!current" :class="['flex flex-col gap-2 max-h-96 overflow-y-auto transition-opacity', showLoading && 'opacity-50']">
         <div class="kt-text-micro uppercase tracking-wider text-warm-500 font-medium">
           {{ t("studio.picker.allowedRoots") }}
         </div>
@@ -38,7 +38,7 @@
             <div class="i-carbon-folder text-amber shrink-0 mt-0.5" />
             <div class="min-w-0 flex-1">
               <div data-testid="entry-name" class="font-medium kt-text-body text-warm-800 dark:text-warm-200 break-words">{{ r.name }}</div>
-              <div data-testid="entry-path" class="kt-text-caption text-warm-500 font-mono truncate">{{ r.path }}</div>
+              <div v-if="r.path !== r.name" data-testid="entry-path" class="kt-text-caption text-warm-500 font-mono truncate">{{ r.path }}</div>
             </div>
           </div>
         </button>
@@ -49,15 +49,17 @@
 
       <!-- Directory view -->
       <div v-else :class="['flex flex-col gap-1 max-h-96 overflow-y-auto transition-opacity', showLoading && 'opacity-50']">
-        <button v-for="d in directories" :key="d.path" :disabled="isBlocked(d.path)" :class="['text-left px-3 py-2 rounded border transition-colors', isBlocked(d.path) ? 'opacity-50 cursor-not-allowed border-transparent' : selectedPath === d.path ? 'border-iolite bg-iolite/10 dark:bg-iolite/15' : 'border-transparent hover:bg-warm-50 dark:hover:bg-warm-800']" @click="select(d.path)" @dblclick="browseTo(d.path)">
-          <div class="flex items-start gap-2 min-w-0">
-            <div class="i-carbon-folder text-amber shrink-0 mt-0.5" />
-            <div class="min-w-0 flex-1">
-              <div data-testid="entry-name" class="font-medium kt-text-body text-warm-800 dark:text-warm-200 break-words">{{ d.name }}</div>
-              <div data-testid="entry-path" class="kt-text-caption text-warm-500 font-mono truncate">{{ d.path }}</div>
+        <div v-for="d in directories" :key="d.path" class="relative flex flex-col shrink-0">
+          <button :disabled="isBlocked(d.path)" :class="['text-left pl-3 pr-10 py-2 rounded border transition-colors', isBlocked(d.path) ? 'opacity-50 cursor-not-allowed border-transparent' : selectedPath === d.path ? 'border-iolite bg-iolite/10 dark:bg-iolite/15' : 'border-transparent hover:bg-warm-50 dark:hover:bg-warm-800']" @click="select(d.path)" @dblclick="browseTo(d.path)">
+            <div class="flex items-start gap-2 min-w-0">
+              <div class="i-carbon-folder text-amber shrink-0 mt-0.5" />
+              <div class="min-w-0 flex-1">
+                <div data-testid="entry-name" class="font-medium kt-text-body text-warm-800 dark:text-warm-200 break-words">{{ d.name }}</div>
+              </div>
             </div>
-          </div>
-        </button>
+          </button>
+          <button v-if="!isBlocked(d.path)" type="button" class="absolute right-1 inset-y-1 w-8 flex items-center justify-center rounded text-warm-400 hover:text-iolite hover:bg-iolite/10" :title="t('studio.picker.open', { name: d.name })" :aria-label="t('studio.picker.open', { name: d.name })" data-testid="entry-open" @click="browseTo(d.path)"><span class="i-carbon-chevron-right" aria-hidden="true" /></button>
+        </div>
         <div v-if="!loading && !directories.length" class="kt-text-body text-warm-500 py-6 text-center">
           {{ t("studio.picker.noSubdirs") }}
         </div>

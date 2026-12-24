@@ -13,7 +13,7 @@
       </button>
     </div>
     <table v-else class="w-full kt-text-body">
-      <thead class="kt-text-caption text-warm-500 text-left">
+      <thead class="whitespace-nowrap kt-text-caption text-warm-500 text-left">
         <tr class="border-b kt-v2-line">
           <th class="font-medium px-4 py-2">{{ t("status.col.title") }}</th>
           <th class="font-medium px-2 py-2">{{ t("status.col.status") }}</th>

@@ -12,10 +12,10 @@
     </div>
     <button v-if="view.minimap && nodes.length > 1" class="kt-graph-minimap-hide absolute z-10 w-5 h-5 flex items-center justify-center rounded bg-warm-100/90 dark:bg-warm-800/90 text-warm-500 hover:text-iolite" :title="t('graph.toolbar.hideMinimap')" @click="view.setMinimap(false)"><span class="i-carbon-close kt-text-caption" /></button>
     <div v-if="layoutError" class="absolute top-2 left-1/2 -translate-x-1/2 kt-text-caption px-2 py-1 rounded bg-coral/15 text-coral-shadow dark:text-coral-light">{{ layoutError }}</div>
-    <div v-if="!nodes.length" class="absolute inset-0 flex flex-col items-center justify-center gap-2 kt-text-body text-warm-500 pointer-events-none">
+    <div v-if="!nodes.length && !layoutError" class="absolute inset-0 flex flex-col items-center justify-center gap-2 kt-text-body text-warm-500 pointer-events-none">
       <span class="i-carbon-network-3 text-3xl text-warm-400" />
-      <span>{{ t("graph.empty.title") }}</span>
-      <span class="kt-text-caption text-warm-400">{{ t("graph.empty.hint") }}</span>
+      <span>{{ t(arranging ? "graph.empty.drawing" : "graph.empty.title") }}</span>
+      <span v-if="!arranging && !view.lockedSession" class="kt-text-caption text-warm-400">{{ t("graph.empty.hint") }}</span>
     </div>
   </div>
 </template>
@@ -45,6 +45,8 @@ const props = defineProps({
   nodeTypes: { type: Object, required: true },
   fitSignal: { type: Number, default: 0 },
   layoutError: { type: String, default: "" },
+  // There is something to show; its places are not known yet.
+  arranging: { type: Boolean, default: false },
   connectable: { type: Boolean, default: false },
   // What is selected lies above the rest.
   elevate: { type: Boolean, default: true },

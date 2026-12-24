@@ -872,13 +872,14 @@ export default {
 
   "studio.picker.title": "選擇工作區資料夾",
   "studio.picker.up": "上一層",
-  "studio.picker.roots": "根目錄",
-  "studio.picker.chooseRoot": "選擇根目錄",
-  "studio.picker.allowedRoots": "允許的根目錄",
+  "studio.picker.open": "打開 {name}",
+  "studio.picker.roots": "位置",
+  "studio.picker.chooseRoot": "選擇從哪裡開始",
+  "studio.picker.allowedRoots": "從這裡開始",
   "studio.picker.selectHighlighted": "使用已選取資料夾",
   "studio.picker.loading": "正在讀取資料夾…",
-  "studio.picker.noRoots": "無可用根目錄。",
-  "studio.picker.noSubdirs": "此處沒有子目錄。",
+  "studio.picker.noRoots": "沒有可以開始的資料夾。",
+  "studio.picker.noSubdirs": "這裡面沒有資料夾。",
 
   // ─── 模組編輯器 (Phase 5) ────────────────────────────────
   "studio.module.mode.simple": "簡易",
@@ -1022,9 +1023,9 @@ export default {
   "shell.rail.closeChat": "關閉對話",
   "shell.rail.openInspector": "開啟檢視器",
   "shell.rail.closeInspector": "關閉檢視器",
-  "shell.rail.detachAll": "分離所有分頁",
+  "shell.rail.detachAll": "關閉它的分頁",
   "shell.rail.endConversation": "結束工作階段",
-  "shell.rail.endConfirm": "結束這個工作階段？已儲存的歷史仍可檢視。",
+  "shell.rail.endConfirm": "要結束這個工作階段嗎？之後可以從歷史繼續。",
   "shell.rail.endError": "無法結束工作階段",
   "shell.rail.commandPalette": "搜尋與指令 (Cmd/Ctrl+K)",
   "shell.rail.themeToLight": "切換為淺色模式",
@@ -1235,6 +1236,7 @@ export default {
   "graph.group.expand": "展開群組",
   "graph.empty.title": "沒有可顯示的內容",
   "graph.empty.hint": "啟動一個工作階段，或從工具列選擇範例資料。",
+  "graph.empty.drawing": "正在排圖…",
   "graph.empty.noChannels": "此工作階段沒有頻道。",
   "graph.empty.noWires": "沒有輸出接線。",
   "graph.layoutFailed": ({ error }) => `排版失敗：${error}`,
@@ -1316,7 +1318,7 @@ export default {
   "graph.confirm.removeCreatureBody": ({ name }) =>
     `${name} 會停止並離開工作階段，其連線一併移除，頻道保留。`,
   "graph.confirm.interruptsTurn": "目前的回合會被中斷。",
-  "graph.confirm.privileged": "這是特權節點；它管理的生物將失去管理者。",
+  "graph.confirm.privileged": "這個生物可以改動整張圖。",
   "graph.confirm.removeChannel": ({ name }) => `移除頻道 ${name}？`,
   "graph.confirm.removeChannelBody": ({ name, n }) =>
     `${n} 個生物會與 ${name} 解除連接，歷史仍保留在工作階段檔案中。`,

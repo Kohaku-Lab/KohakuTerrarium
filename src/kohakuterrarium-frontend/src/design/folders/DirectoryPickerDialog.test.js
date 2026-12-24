@@ -363,9 +363,8 @@ describe("DirectoryPickerDialog while a listing is slow", () => {
     expect(name.text()).toBe(longName)
     expect(name.classes()).not.toContain("truncate")
     expect(name.classes()).toContain("break-words")
-    const path = wrapper.get('[data-testid="entry-path"]')
-    expect(path.text()).toBe(full)
-    expect(path.classes()).toContain("truncate")
+    await wrapper.get('[data-testid="entry-open"]').trigger("click")
+    expect(held[full]).toHaveLength(1)
   })
 
   it("keeps a long root name whole too", async () => {
@@ -376,7 +375,6 @@ describe("DirectoryPickerDialog while a listing is slow", () => {
     expect(name.text()).toBe(root)
     expect(name.classes()).not.toContain("truncate")
     expect(name.classes()).toContain("break-words")
-    expect(wrapper.get('[data-testid="entry-path"]').classes()).toContain("truncate")
   })
 
   it("selects the current folder again when the highlighted folder is clicked again", async () => {

@@ -50,10 +50,13 @@ const picture = computed(() => !deleted.value && props.kind === "image" && props
 const older = computed(() => !!version.value && version.value !== pearl.value.latest)
 const detail = computed(() => {
   if (deleted.value) return t("pearl.deleted")
-  const changed = changeText(version.value?.change || props.change, t)
+  const change = version.value?.change || props.change
+  const changed = changeText(change, t)
   if (!version.value) return changed
   const byYou = version.value.made_by === "user" ? t("pearl.byYou") : ""
-  return [changed, byYou, t("pearl.version", { n: version.value.number })].filter(Boolean).join(" · ")
+  // "First version" says its number already.
+  const number = version.value.number === 1 && change?.kind === "made" ? "" : t("pearl.version", { n: version.value.number })
+  return [changed, byYou, number].filter(Boolean).join(" · ")
 })
 </script>
 

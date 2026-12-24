@@ -78,7 +78,7 @@ describe("RailItem endConversation", () => {
 
       expect(browserConfirm).not.toHaveBeenCalled()
       expect(confirm).toHaveBeenCalledWith(
-        "End this session? Its saved history will remain available.",
+        "End this session? You can continue it later from History.",
         "End session",
         expect.objectContaining({
           type: "warning",

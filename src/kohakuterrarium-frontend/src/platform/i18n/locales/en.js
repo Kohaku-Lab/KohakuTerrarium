@@ -907,13 +907,14 @@ export default {
 
   "studio.picker.title": "Pick workspace folder",
   "studio.picker.up": "Up",
-  "studio.picker.roots": "Roots",
-  "studio.picker.chooseRoot": "Choose a root directory",
-  "studio.picker.allowedRoots": "Allowed roots",
+  "studio.picker.open": "Open {name}",
+  "studio.picker.roots": "Places",
+  "studio.picker.chooseRoot": "Choose where to look",
+  "studio.picker.allowedRoots": "Start from",
   "studio.picker.selectHighlighted": "Select highlighted folder",
   "studio.picker.loading": "Loading folders…",
-  "studio.picker.noRoots": "No roots available.",
-  "studio.picker.noSubdirs": "No subdirectories here.",
+  "studio.picker.noRoots": "There is no folder to start from.",
+  "studio.picker.noSubdirs": "There are no folders in here.",
 
   // ─── Module editor (Phase 5) ────────────────────────────────
   "studio.module.mode.simple": "Simple",
@@ -1094,9 +1095,9 @@ export default {
   "shell.rail.closeChat": "Close chat",
   "shell.rail.openInspector": "Open inspector",
   "shell.rail.closeInspector": "Close inspector",
-  "shell.rail.detachAll": "Detach all tabs",
+  "shell.rail.detachAll": "Close its tabs",
   "shell.rail.endConversation": "End session",
-  "shell.rail.endConfirm": "End this session? Its saved history will remain available.",
+  "shell.rail.endConfirm": "End this session? You can continue it later from History.",
   "shell.rail.endError": "Failed to end the session",
   "shell.rail.commandPalette": "Search and commands (Cmd/Ctrl+K)",
   "shell.rail.themeToLight": "Switch to light mode",
@@ -1357,6 +1358,7 @@ export default {
   "graph.group.expand": "Expand group",
   "graph.empty.title": "Nothing to show",
   "graph.empty.hint": "Start a session, or pick sample data from the toolbar.",
+  "graph.empty.drawing": "Drawing the graph…",
   "graph.empty.noChannels": "No channels in this session.",
   "graph.empty.noWires": "No output wiring.",
   "graph.layoutFailed": ({ error }) => `Layout failed: ${error}`,
@@ -1446,8 +1448,7 @@ export default {
   "graph.confirm.removeCreatureBody": ({ name }) =>
     `${name} stops and leaves the session. Its connections go with it; channels stay.`,
   "graph.confirm.interruptsTurn": "Its current turn is interrupted.",
-  "graph.confirm.privileged":
-    "This is a privileged node; the creatures it manages lose their manager.",
+  "graph.confirm.privileged": "This creature may change the whole graph.",
   "graph.confirm.removeChannel": ({ name }) => `Remove channel ${name}?`,
   "graph.confirm.removeChannelBody": ({ name, n }) =>
     `${n === 1 ? "1 creature is" : `${n} creatures are`} unwired from ${name}. Its history stays in the session file.`,
