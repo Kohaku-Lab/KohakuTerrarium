@@ -22,6 +22,7 @@ Lives inside the live region the same way ``ModelPicker`` and
 ``self.module_picker.render(width)`` while ``visible`` is True.
 """
 
+import asyncio
 import json
 from typing import Any, Callable
 
@@ -54,6 +55,8 @@ class ModulePicker:
         self._cursor: dict[str, int] = {}
         self._form: ModuleFormState | None = None
         self._flash: str = ""
+        # Keeps the task that loads a plugin just turned on.
+        self._loading: asyncio.Future | None = None
 
     def open(self, *, edit_target: str = "") -> None:
         """Open the list or directly edit a resolvable module target."""
@@ -268,7 +271,7 @@ class ModulePicker:
                 mgr.disable(entry.name)
                 self._flash = f"Plugin {entry.name!r} disabled"
             elif mgr.enable(entry.name):
-                # Synchronous enable updates inventory before deferred plugin loading.
+                self._loading = asyncio.ensure_future(mgr.load_pending())
                 self._flash = f"Plugin {entry.name!r} enabled"
             else:
                 self._flash = f"Plugin {entry.name!r} not found"

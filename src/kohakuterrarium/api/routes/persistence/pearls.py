@@ -38,6 +38,9 @@ delete_pearl_of = deferred(
 change_pearl_of = deferred(
     "kohakuterrarium.studio.sessions.pearls.changing:change_pearl_of"
 )
+collect_pearls = deferred(
+    "kohakuterrarium.studio.persistence.session_index.pearls.collect:collect_pearls"
+)
 pearl_file_of = deferred("kohakuterrarium.studio.sessions.pearls.reading:pearl_file_of")
 pearl_of = deferred("kohakuterrarium.studio.sessions.pearls.reading:pearl_of")
 pearl_text_of = deferred("kohakuterrarium.studio.sessions.pearls.reading:pearl_text_of")
@@ -81,6 +84,24 @@ def _list_pearls(
             reconcile_guarded(session_dir, index, full_rescan=False)
         parts.append((index, owner))
     return search_pearls(JoinedIndex(*parts), seconds=READ_SECONDS, **asked)
+
+
+async def pearls_shown(folders: SessionFolders) -> Any:
+    """Every pearl of the caller's sessions as they are now, with what its session is called."""
+
+    def read() -> Any:
+        parts = [
+            (get_session_index_default(session_dir), owner)
+            for session_dir, owner in folders.listed()
+        ]
+        shelf = collect_pearls(JoinedIndex(*parts), seconds=READ_SECONDS)
+        names = {
+            name: [row.get(field) for field in ("title", "summary", "pwd")]
+            for name, row in shelf.sessions.items()
+        }
+        return shelf.pearls, names
+
+    return await run_in_persistence_executor(read)
 
 
 @router.get("")

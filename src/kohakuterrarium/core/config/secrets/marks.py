@@ -4,6 +4,7 @@ A mark ends the text it is in: ``[kept out of this file]``, or with the name und
 which the key store of this computer has the text. What stands before it may be shown.
 """
 
+import json
 import re
 from collections.abc import Callable, Mapping
 from typing import Any
@@ -14,6 +15,7 @@ from kohakuterrarium.core.config.secrets.fields import (
     is_open,
     name_in_list,
 )
+from kohakuterrarium.utils.env_interp import KEY_SETTINGS
 
 _MARK = re.compile(
     r"(?P<shown>.*?) ?\[kept out of this file(?:: (?P<name>\S+))?\]", re.S
@@ -85,6 +87,20 @@ def at_place(config: Any, place: Place) -> Any:
     return config
 
 
+def surroundings(config: Any, place: Place) -> str:
+    """What the secret at ``place`` is for, without any secret: its place, the whole
+    entry of ``config`` that it lies in, and the address that the config names."""
+    if not isinstance(config, Mapping) or not place:
+        return ""
+    entry = config.get(place[0])
+    if isinstance(entry, (list, tuple)):
+        named = [name_in_list(one, i) for i, one in enumerate(entry)]
+        entry = [one for one, name in zip(entry, named) if name == place[1]]
+    routes = {key: config.get(key) for key in KEY_SETTINGS}
+    shown = fill(hide({**routes, place[0]: entry}), lambda at, name: None)[0]
+    return json.dumps([place, shown], sort_keys=True, default=str)
+
+
 def put_back(config: Any, marks: Mapping[Place, str]) -> Any:
     """``config`` with the ``marks`` where still nobody gave the secret."""
     if not marks:
@@ -141,4 +157,5 @@ __all__ = [
     "mark",
     "put_back",
     "read_mark",
+    "surroundings",
 ]

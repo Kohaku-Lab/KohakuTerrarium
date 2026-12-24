@@ -920,9 +920,12 @@ class RemoteTerrariumService(
         return unpack_channel_info(body["channel"])
 
     async def rename_channel(self, graph_id: str, old: str, new: str) -> str:
-        raise ChannelRenameError(
-            "remote_node_unsupported", "The session is owned by a remote node"
-        )
+        body = {"graph_id": graph_id, "name": old, "new_name": new}
+        answer = await self._req("rename_channel", body)
+        error = answer.get("error")
+        if error and error.get("kind") == "conflict" and error.get("code"):
+            raise ChannelRenameError(error["code"], error.get("message", ""))
+        return _maybe_raise(answer)["name"]
 
     async def update_channel(
         self,

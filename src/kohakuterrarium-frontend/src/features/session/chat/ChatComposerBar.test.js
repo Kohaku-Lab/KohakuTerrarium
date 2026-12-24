@@ -1,5 +1,6 @@
 import { flushPromises, mount, shallowMount } from "@vue/test-utils"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { createPinia, setActivePinia } from "pinia"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { nextTick, reactive, ref } from "vue"
 
 const density = vi.hoisted(() => ({ compact: false, finger: false }))
@@ -41,6 +42,8 @@ function makeComposer() {
     onInputChanged: vi.fn(),
   }
 }
+
+beforeEach(() => setActivePinia(createPinia()))
 
 describe("ChatComposerBar", () => {
   it("sends a queued message now by interrupting its tab's turn", async () => {

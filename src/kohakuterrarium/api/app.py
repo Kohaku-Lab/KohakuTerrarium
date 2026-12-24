@@ -2,7 +2,7 @@
 
 import logging
 from functools import partial
-from pathlib import Path
+from pathlib import Path, PurePath
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -818,7 +818,8 @@ def _mount_spa(app: FastAPI, static_dir: Path) -> None:
         """Return an existing file only when it resolves beneath ``static_dir``."""
         if not full_path or full_path.startswith("/"):
             return None
-        if ".." in full_path.split("/"):
+        # An absolute one may name a network folder, and looking there signs in to it.
+        if ".." in full_path.split("/") or PurePath(full_path).anchor:
             return None
         candidate = static_dir / full_path
         if not candidate.is_file():

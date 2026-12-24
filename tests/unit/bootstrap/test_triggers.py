@@ -3,6 +3,7 @@
 import textwrap
 
 import pytest
+import yaml
 
 from kohakuterrarium.bootstrap.triggers import create_trigger, init_triggers
 from kohakuterrarium.core.agent import Agent
@@ -31,6 +32,37 @@ class TestCreateTriggerBuiltin:
         assert isinstance(t, ChannelTrigger)
         assert t.channel_name == "chan1"
         assert t.filter_sender == "alice"
+
+
+@pytest.mark.parametrize(
+    ("written", "at"),
+    [
+        ("{daily_at: '09:00'}", {"daily_at": "09:00"}),
+        # YAML makes a number of this one.
+        ("{daily_at: 10:30}", {"daily_at": "10:30"}),
+        ("{hourly_at: 0}", {"hourly_at": 0}),
+        ("{every_minutes: 30}", {"every_minutes": 30}),
+        ("{}", "one of daily_at"),
+        ("{daily_at: '09:00', hourly_at: 5}", "one of daily_at"),
+        ("{daily_at: '25:00'}", "00:00 to 23:59"),
+        ("{daily_at: morning}", "00:00 to 23:59"),
+        ("{hourly_at: 60}", "0 to 59"),
+        ("{every_minutes: 0}", "1 to 1440"),
+        ("{every_minutes: true}", "1 to 1440"),
+    ],
+)
+def test_a_schedule_of_a_config(written, at):
+    """A wrong time must be told, not end the trigger while it runs."""
+    entry = TriggerConfig(
+        type="schedule", options=yaml.safe_load(written), prompt="Look"
+    )
+    if isinstance(at, str):
+        with pytest.raises(ConfigError, match=at):
+            create_trigger(entry, session=None, loader=None)
+        return
+    made = create_trigger(entry, session=None, loader=None).to_resume_dict()
+    given = {key: value for key, value in made.items() if value is not None}
+    assert given == {**at, "prompt": "Look"}
 
 
 # ── create_trigger: custom ──────────────────────────────────────

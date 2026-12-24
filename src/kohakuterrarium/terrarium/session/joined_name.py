@@ -4,10 +4,9 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
+from kohakuterrarium.session.named import NAME_BY_KEY
 from kohakuterrarium.terrarium.session.split_name import SPLIT_NAME_KEY
 
-# The name and who gave it, "user" or "kt"; says nothing of any other name.
-NAME_BY_KEY = "name_by"
 NAME_KEYS = ("name", NAME_BY_KEY, SPLIT_NAME_KEY)
 # The name a session has from another part of its team, and its own one.
 LENT_NAME_KEY = "lent_name"
