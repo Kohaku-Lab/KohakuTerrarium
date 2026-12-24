@@ -12,6 +12,10 @@
       <SiteChip class="ml-auto" :node-id="creature.hostId" />
     </div>
 
+    <ReturnFailed v-if="creature.notBack" :failed="creature.notBack">
+      <p class="m-0 kt-text-caption font-medium text-warm-800 dark:text-warm-100">{{ t("machine.notBackOn", { name: creature.name, machine: creature.hostId }) }}</p>
+    </ReturnFailed>
+
     <p v-if="creature.guest" class="kt-text-caption text-warm-700 dark:text-warm-300">{{ t("guests.markHint") }}</p>
     <dl v-if="creature.guest" class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 kt-text-caption" data-test="creature-guest">
       <dt class="text-warm-500">{{ t("guests.lastSeen") }}</dt>
@@ -77,7 +81,7 @@
       <button v-for="c in children" :key="c.id" class="kt-text-caption text-left hover:underline" @click="view.select('creature', c.id)">↓ {{ c.name }}</button>
     </section>
 
-    <section class="pt-2 border-t border-warm-200 dark:border-warm-700">
+    <section v-if="!creature.notBack" class="pt-2 border-t border-warm-200 dark:border-warm-700">
       <button class="kt-graph-action kt-graph-action--danger" @click="$emit('confirm', creatureDeleteRequest(view, actions, t, creature))"><span class="i-carbon-trash-can" />{{ t("graph.action.removeCreature") }}</button>
     </section>
   </div>
@@ -87,6 +91,7 @@
 import { computed, ref, watch } from "vue"
 
 import { offeredAction } from "@/features/cluster/away/absent"
+import ReturnFailed from "@/features/cluster/away/ReturnFailed.vue"
 import { useMachineTexts } from "@/features/cluster/away/useMachineTexts"
 import SiteChip from "@/features/cluster/SiteChip.vue"
 import { creatureDeleteRequest } from "@/features/graph/details/deleteRequests"

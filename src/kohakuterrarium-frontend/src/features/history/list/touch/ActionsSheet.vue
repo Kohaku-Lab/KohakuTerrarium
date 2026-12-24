@@ -4,6 +4,9 @@
       <div class="text-[13px] leading-[19px] text-warm-600 dark:text-warm-400 [overflow-wrap:anywhere]" data-test="history-about">
         <p v-for="line in about" :key="line" class="m-0">{{ line }}</p>
       </div>
+      <ReturnFailed v-for="why in row.notBack" :key="why.path" touch :failed="why" @done="$emit('read')">
+        <p v-if="why.who" class="m-0 text-[13px] leading-[19px] font-medium text-warm-800 dark:text-warm-100">{{ why.who }}</p>
+      </ReturnFailed>
       <p v-if="note" class="m-0 text-[13px] leading-[19px] text-warm-700 dark:text-warm-200" data-test="history-note">{{ note }}</p>
       <dl v-if="row.lastUser || row.lastReply" class="kt-v2-canvas m-0 px-3 py-2 rounded-[10px] flex flex-col gap-1 text-[13.5px] leading-[19px] text-warm-800 dark:text-warm-100" data-test="history-last">
         <div v-if="row.lastUser" class="line-clamp-2 [overflow-wrap:anywhere]">
@@ -26,6 +29,7 @@ import { computed } from "vue"
 
 import AppSheet from "@/design/sheet/AppSheet.vue"
 import { plainLine } from "@/features/chat/message/plainText"
+import ReturnFailed from "@/features/cluster/away/ReturnFailed.vue"
 import { SHEET_ICON, SHEET_ROW } from "@/features/history/list/touch/look"
 import { machineOf } from "@/features/history/list/historyRows"
 import { momentLabel } from "@/features/cluster/away/useMachineTexts"
@@ -34,16 +38,17 @@ import { resumeLabel } from "@/platform/api/resumeProgress"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /**
- * One saved session opened from its row on a touch screen: what it is, how it
- * ended, its last exchange, and everything that can be done with it as `act`
- * with the entry's name; of a damaged one its file and its deletion. `takeover` says what resuming it elsewhere means.
+ * One saved session opened from its row on a touch screen: what it is, how it ended,
+ * its last exchange, and everything that can be done with it as `act` with the entry's
+ * name; of a damaged one its file and its deletion. `read` asks for the list again.
+ * `takeover` says what resuming it elsewhere means.
  */
 const props = defineProps({
   row: { type: Object, required: true },
   takeover: { type: String, default: "" },
   busy: { type: Boolean, default: false },
 })
-defineEmits(["close", "act"])
+defineEmits(["close", "act", "read"])
 
 const HINTS = ["crashed", "shutdown", "coming", "away"]
 

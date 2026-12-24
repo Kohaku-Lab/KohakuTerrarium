@@ -15,13 +15,10 @@
       </div>
       <div v-if="failed.length" class="px-3 py-2 flex items-center gap-2 text-coral" :class="showKilled ? 'kt-v2-line border-t' : ''"><span class="i-carbon-warning-alt" />{{ t("lab.restore.failed", { n: failed.length }) }}</div>
       <ul v-if="failed.length" class="kt-v2-line border-t">
-        <li v-for="row in failed" :key="row.path" class="flex items-center gap-2 px-3 py-1.5" :data-test="`lab-restore-${row.session_id}`">
-          <div class="min-w-0 flex-1">
-            <div class="font-mono kt-text-caption text-warm-700 dark:text-warm-200 truncate" :title="row.path">{{ fileName(row.path) }}</div>
-            <div class="kt-text-micro text-warm-500 truncate" :title="row.failed">{{ row.failed }}</div>
-          </div>
-          <button type="button" class="shrink-0 h-6 px-2 rounded-md kt-text-body bg-iolite/10 text-iolite dark:text-iolite-light hover:bg-iolite hover:text-white disabled:opacity-50" :disabled="busy === row.path" data-test="lab-restore-retry" @click="retry(row)">{{ t("lab.restore.retry") }}</button>
-          <button type="button" class="shrink-0 h-6 px-2 rounded-md kt-text-body text-warm-500 hover:text-warm-800 dark:hover:text-warm-100" :disabled="busy === row.path" data-test="lab-restore-dismiss" @click="dismiss(row)">{{ t("lab.restore.dismiss") }}</button>
+        <li v-for="row in failed" :key="row.path" class="px-3 py-1.5" :data-test="`lab-restore-${row.session_id}`">
+          <ReturnFailed :failed="{ error: row.failed, againAt: row.again_at ? row.again_at * 1000 : null, path: row.path }" @done="load">
+            <div class="kt-text-caption text-warm-700 dark:text-warm-200 truncate" :class="row.names?.length ? 'font-medium' : 'font-mono'" :title="row.path">{{ nameOf(row) }}</div>
+          </ReturnFailed>
         </li>
       </ul>
     </template>
@@ -30,17 +27,18 @@
 
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from "vue"
-import { ElMessage } from "element-plus"
 
+import ReturnFailed from "@/features/cluster/away/ReturnFailed.vue"
 import { sessionAPI } from "@/platform/api/api"
 import { useI18n } from "@/platform/i18n/i18n"
+import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
 
 /**
  * After a server restart: "restoring N sessions" while the server brings
  * running sessions back, then the tool / sub-agent jobs the restart killed
  * (their creatures were told; Dismiss hides the list in this browser) and any
- * session it could not restore, each with Retry (resume it now) and Dismiss
- * (stop trying). Shows nothing otherwise.
+ * session it could not restore, those of other machines too, each with its reason,
+ * Retry and Dismiss. Shows nothing otherwise.
  */
 const emit = defineEmits(["restored"])
 const POLL_MS = 2000
@@ -48,7 +46,6 @@ const KILLED_SEEN_KEY = "kt.lab.killedJobsSeen"
 
 const { t } = useI18n()
 const state = ref(null)
-const busy = ref("")
 const killedSeen = ref(readKilledSeen())
 let timer = null
 
@@ -91,8 +88,10 @@ function hideKilled() {
   }
 }
 
-function fileName(path) {
-  return String(path || "")
+/** The creatures of a session of another machine with that machine, else the name of its file. */
+function nameOf(row) {
+  if (row.names?.length) return `${row.names.join(", ")} · ${row.node_id}`
+  return String(row.path || "")
     .split(/[\\/]/)
     .pop()
 }
@@ -108,30 +107,7 @@ async function load() {
   else if (state.value) emit("restored")
 }
 
-async function retry(row) {
-  busy.value = row.path
-  try {
-    const outcome = await sessionAPI.retryRestore(row.path)
-    if (outcome?.status === "restored") ElMessage.success(t("lab.restore.retried"))
-    else if (outcome?.error) ElMessage.error(outcome.error)
-  } catch (err) {
-    ElMessage.error(err?.response?.data?.detail || err?.message || String(err))
-  } finally {
-    busy.value = ""
-    await load()
-  }
-}
-
-async function dismiss(row) {
-  busy.value = row.path
-  try {
-    await sessionAPI.dismissRestore(row.path)
-  } finally {
-    busy.value = ""
-    await load()
-  }
-}
-
+useServerChanged(["returns"], load)
 onMounted(load)
 onBeforeUnmount(() => clearTimeout(timer))
 </script>

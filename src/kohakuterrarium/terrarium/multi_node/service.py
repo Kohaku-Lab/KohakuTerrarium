@@ -47,6 +47,7 @@ from kohakuterrarium.terrarium.events import (
     EngineEvent,
     EventFilter,
 )
+from kohakuterrarium.terrarium.multi_node.absent import missed_creature
 from kohakuterrarium.terrarium.multi_node.channel_edits import (
     remove_channel as _cluster_remove_channel,
     update_channel as _cluster_update_channel,
@@ -190,7 +191,12 @@ class MultiNodeTerrariumService(
         self.on_remote: list[Callable[[str], None]] = []
         if self.local is not None:
             self._remotes[HOST_NODE] = self.local
-        self.messages = MessagesToWorkers(host, self._remotes, self._home_for)
+        self.messages = MessagesToWorkers(
+            host,
+            self._remotes,
+            self._home_for,
+            is_missed=self._record.returns.is_missed,
+        )
         # Answers the group tools of a graph on several workers.
         self.group = GroupHost(self)
         self._membership_epoch = 0
@@ -324,9 +330,12 @@ class MultiNodeTerrariumService(
         return dict(self._unanswered)
 
     def place_away(self, session_id: str, name: str) -> tuple[str, str] | None:
-        """Graph and worker of a creature of the session whose worker is away."""
+        """Graph and worker of a creature that the session's team misses."""
         team = self._record.team_of(self, session_id)
-        return self._record.place_away(name, team)
+        if (found := self._record.place_away(name, team)) is not None:
+            return found
+        missed = missed_creature(self, name, session_id)
+        return missed and (missed[0][1], missed[0][0])
 
     def service_for(self, node_id: str) -> TerrariumService:
         """The service of this computer (``"_host"``) or of a connected worker."""

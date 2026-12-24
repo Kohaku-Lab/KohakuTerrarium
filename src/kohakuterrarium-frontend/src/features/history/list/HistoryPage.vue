@@ -84,6 +84,9 @@
                 </button>
                 <span v-else-if="r.pwdName" class="font-mono truncate" :title="r.pwd">{{ factsOf(r).length ? "· " : "" }}{{ r.pwdName }}</span>
               </div>
+              <ReturnFailed v-for="why in r.notBack" :key="why.path" class="mt-1" :failed="why" @done="fetchSessions(false, true)">
+                <p v-if="why.who" class="m-0 kt-text-caption font-medium text-warm-700 dark:text-warm-200">{{ why.who }}</p>
+              </ReturnFailed>
               <p v-if="takeoverOf(r)" class="m-0 mt-1 kt-text-caption text-warm-500" data-test="history-takeover">{{ takeoverOf(r) }}</p>
               <p v-if="resuming === r.key && resumeNote(t, r.key)" class="m-0 mt-1 kt-text-caption text-warm-500" role="status" data-test="history-resume-note">{{ resumeNote(t, r.key) }}</p>
             </div>
@@ -134,6 +137,7 @@
 import { computed, ref } from "vue"
 
 import BuildEmbeddingsModal from "@/features/history/viewer/modals/BuildEmbeddingsModal.vue"
+import ReturnFailed from "@/features/cluster/away/ReturnFailed.vue"
 import { machineName } from "@/features/cluster/machineName"
 import { useClusterStore } from "@/features/cluster/store/cluster"
 import HistoryQuote from "@/features/history/list/HistoryQuote.vue"
@@ -146,14 +150,14 @@ import { resumeLabel, resumeNote } from "@/platform/api/resumeProgress"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /**
- * Every saved session on the desktop: search, sort, then view its
- * history or resume it (on the machine it last ran on unless another is
- * picked), or open it when it runs already. Each row shows the name, status, one-line summary and shape; its
- * chevron quotes the latest exchanges. Also renames, edits or regenerates the
- * summary, builds search indexes and deletes. One whose file is damaged says so and offers
- * its file and its deletion instead. A project filter and a
- * grouping by project live on the tab, so the sidebar's "Show all" lands
- * filtered and a reload keeps both.
+ * Every saved session on the desktop: search, sort, then view its history or resume it
+ * (on the machine it last ran on unless another is picked), or open it when it runs
+ * already. Each row shows the name, status, one-line summary and shape; its chevron
+ * quotes the latest exchanges, and one that did not come back after a restart says
+ * why. Also renames, edits or regenerates the summary, builds search indexes and
+ * deletes. One whose file is damaged says so and offers its file and its deletion
+ * instead. A project filter and a grouping by project live on the tab, so the
+ * sidebar's "Show all" lands filtered and a reload keeps both.
  */
 const props = defineProps({ tab: { type: Object, default: null } })
 const GHOST = "kt-v2-edge kt-v2-panel h-8 px-2.5 rounded-lg border kt-text-body text-warm-700 dark:text-warm-200 hover:border-iolite/50 flex items-center justify-center gap-1.5 disabled:opacity-50"

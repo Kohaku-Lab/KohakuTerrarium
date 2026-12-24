@@ -123,8 +123,9 @@ export const STATE_TONE = {
 /**
  * One row per creature, privileged first: {id, name, key, status, state, model,
  * tokens, job, homeNode, privileged, action, absence}. `action` is its
- * `offeredAction`, `absence` what `absentLine` needs of one that is away. `state` is its `creatureState`; `job` is the newest running job owned
- * by that creature's tab, or null. Store maps are read by chat tab key.
+ * `offeredAction`, `absence` what `absentLine` needs of one that is away. `state` is
+ * its `creatureState`; `job` is the newest running job owned by that creature's tab,
+ * or null. Store maps are read by chat tab key.
  */
 export function agentRows(
   instance,
@@ -165,7 +166,7 @@ export function agentRows(
         privileged: isPrivileged(c),
         guest: !!c.guest,
         action: offeredAction(c, creatureStatus(c)),
-        absence: { awaySince: c.awaySince, held: c.held, silent: c.silent },
+        absence: { awaySince: c.awaySince, held: c.held, silent: c.silent, notBack: c.notBack },
       }
     })
     .sort((a, b) => Number(b.privileged) - Number(a.privileged))

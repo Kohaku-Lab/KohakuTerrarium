@@ -204,11 +204,21 @@ async def worker_workspace_preflight(
             status_code=409,
             detail={
                 "code": "workspace_replacement_required",
+                "message": _missing_folders(result, on_node),
                 "on_node": on_node,
                 **result,
             },
         )
     return result
+
+
+def _missing_folders(result: dict[str, Any], node: str) -> str:
+    """Which folders a worker does not have, in one sentence."""
+    folders = {str(gap.get("saved_pwd") or "") for gap in result.get("gaps") or ()}
+    named = ", ".join(sorted(folders - {""}))
+    if not named:
+        return f"No working folder is known on {node}"
+    return f"The working folder is not there on {node}: {named}"
 
 
 __all__ = [
