@@ -1045,12 +1045,8 @@ describe("rail project drag", () => {
     await flushPromises()
     expect(toast.error).toHaveBeenCalledWith(key)
     if (code === "mixed_workspace_unsupported") {
-      expect(projectMoveMessage((key) => projectDragStrings.en[key], code)).toBe(
-        "This session's creatures work in different folders, so it can't be moved to another project",
-      )
-      expect(projectMoveMessage((key) => projectDragStrings["zh-CN"][key], code)).toBe(
-        "会话中的生物在不同文件夹工作，不能整体移动到其他项目",
-      )
+      for (const words of [projectDragStrings.en, projectDragStrings["zh-CN"]])
+        expect(projectMoveMessage((key) => words[key], code)).toBe(words[`projectDrag.${code}`])
     }
     expect(projects.setSessionOrder).not.toHaveBeenCalled()
     expect(row(w, source.id).exists()).toBe(true)
