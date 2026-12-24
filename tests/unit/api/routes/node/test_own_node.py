@@ -37,7 +37,7 @@ def test_a_stopped_process_says_why_and_starts_again(ask, tmp_path, monkeypatch)
     node = ApartNode(tmp_path, NodeOrder(str(tmp_path)))
     left = (str(tmp_path / "walk.kohakutr"),)
     node.keeper._status = NodeStatus(
-        STOPPED, since=12.4, crashes=3, exit_code=9, left_out=left
+        STOPPED, since=12.4, crashes=3, exit_code=9, left_out=left, next_try=612.4
     )
     client = ask(node)
     assert client.get("/api/node").json() == {
@@ -46,6 +46,7 @@ def test_a_stopped_process_says_why_and_starts_again(ask, tmp_path, monkeypatch)
         "since": 12,
         "crashes": 3,
         "exit_code": 9,
+        "next_try": 612,
         "left_out": ["walk"],
     }
     started = []

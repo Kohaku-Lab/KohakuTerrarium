@@ -1,6 +1,7 @@
 /** The diary as the page shows it: days, and in each the wakes with something in them. */
 
-import { clockTime, dayName } from "@/features/gems/model/times"
+import { dayName } from "@/features/gems/model/times"
+import { clockTime } from "@/platform/time/clockTime"
 
 const isQuiet = (entry) => entry.nothing && !entry.error
 

@@ -444,7 +444,7 @@ async def test_the_approvals_question_comes_once_a_model_answers(
     view["approvals"]["answered"] = False
     shell = _Shell(answer)
     await mod.Setup(shell)._choose_approvals()
-    assert [action["id"] for action in shell.panels[0].actions] == ["ask", "free"]
+    assert [item["value"] for item in shell.panels[0].items] == ["ask", "free"]
     assert approvals.asks() is asks and approvals.answered() is bool(answer)
 
 

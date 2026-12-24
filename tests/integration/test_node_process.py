@@ -30,11 +30,13 @@ from kohakuterrarium.api.ws import changes
 from kohakuterrarium.laboratory._internal.door import Door
 from kohakuterrarium.laboratory._internal.transport.ws import WebSocketTransport
 from kohakuterrarium.laboratory.delivery.shelf import HOST_SHELF, MessageShelf
+from kohakuterrarium.laboratory.node.apart import keeper as keeper_module
 from kohakuterrarium.laboratory.node.parts import NodeParts
 from kohakuterrarium.studio.persistence.session_index import close_session_index
 from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.studio.sessions.live import live_sessions
 from kohakuterrarium.terrarium import Terrarium
+from kohakuterrarium.testing.clock import FakeClock
 from kohakuterrarium.utils.logging import LOG_NAME
 from tests.helpers.lab_sockets import Wire, join
 from tests.helpers.two_workers import read_by
@@ -301,6 +303,16 @@ def _keepers(client):
     return sorted((row["kept_by"] for row in rows), key=bool)
 
 
+def _state_of(client, gem):
+    return client.get(f"/api/gems/{gem}").json().get("state")
+
+
+def _stopped(client):
+    """What the page is told of a process that is stopped, else None."""
+    told = client.get("/api/node").json()
+    return told if told["state"] == "stopped" else None
+
+
 class TestNodeProcessIntegration:
     def test_a_server_whose_creatures_run_beside_it(self, world, tmp_path, monkeypatch):
         monkeypatch.setattr(changes, "BEAT_SECONDS", 20.0)
@@ -493,7 +505,8 @@ class TestNodeProcessIntegration:
             _until(lambda: turn_of(sid).get("cut_off"))
             time.sleep(1)
             assert turn_of(sid)["cut_off"] and get("/api/node")["crashes"] == 1
-            # One log shows the server and what the processes wrote, the ended ones too.
+            # One log shows the server and what the processes wrote, the ended ones too: of
+            # the first one its last lines, of the two after it also how they start.
             with client.websocket_connect("/ws/logs") as ws:
                 frames, shown = [], set()
                 # Of a long log only the last lines come, for the first process not its start.
@@ -513,7 +526,13 @@ class TestNodeProcessIntegration:
             ended = [
                 i for i, one in enumerate(frames) if "process ended" in one["text"]
             ]
-            starts = [i for i, one in enumerate(frames) if "starts" in one["text"]]
+            starts = [
+                i
+                for i, one in enumerate(frames)
+                if "node process starts" in one["text"]
+            ]
+            assert "why=again" in frames[starts[-2]]["text"]
+            assert "creatures" in {one["source"] for one in frames[: starts[-2]]}
             assert frames[ended[-1]]["source"] == "server"
             assert (
                 ended[-1] < starts[-1] and frames[starts[-1]]["source"] == "creatures"
@@ -607,8 +626,10 @@ class TestNodeProcessIntegration:
             assert not file.exists() and not client.get("/api/sessions/active").json()
 
     def test_an_accounts_process_ends_while_nobody_needs_it(
-        self, world, tmp_path, monkeypatch
+        self, world, tmp_path, monkeypatch, caplog
     ):
+        clock = FakeClock(time.time())
+        monkeypatch.setattr(keeper_module, "Clock", lambda: clock)
         monkeypatch.setenv("KT_AUTH_DB", str(tmp_path / "auth.db"))
         settings = {"process": "separate", "idle_minutes": 0.03}
         (tmp_path / "config" / "node.json").write_text(json.dumps(settings), "utf-8")
@@ -689,6 +710,52 @@ class TestNodeProcessIntegration:
             time.sleep(6)
             assert hers.keeper.status.pid == gem
             assert hers.keeper.status.state == "ready"
+
+            # It ends three times in a short time, the last time in a wake of the Gem.
+            assert ben.post("/api/gems", json={"name": "Opal"}).status_code == 200
+            _until(lambda: ben.get("/api/gems/opal/diary").json()["entries"])
+            for n in range(3):
+                _until(lambda: hers.keeper.status.state == "ready")
+                if n == 2:
+                    world(SLOW)
+                    _until(lambda: ann.post("/api/gems/ruby/wake").status_code == 200)
+                    _until(lambda: _state_of(ann, "ruby") == "working")
+                psutil.Process(hers.keeper.status.pid).kill()
+                _until(lambda: ann.get("/api/node").json()["crashes"] == n + 1)
+            stopped = _until(lambda: _stopped(ann))
+            assert stopped["next_try"] == round(clock.now() + 600)
+            ended = [r.was_doing for r in caplog.records if hasattr(r, "was_doing")]
+            assert len(ended) == 3 and "a wake of the Gem Ruby" in ended[-1]
+            asked = ann.get("/api/gems/ruby")
+            again = time.strftime("%H:%M", time.localtime(stopped["next_try"]))
+            assert asked.status_code == 503 and again in asked.json()["detail"]
+            # What another account has goes on, and comes back without her process.
+            world("quiet")
+            (opal,) = (tmp_path / "config" / "users").glob("*/gems/opal/gem.json")
+
+            def lives_in():
+                return json.loads(opal.read_text("utf-8"))["state"]["boot_id"]
+
+            before = lives_in()
+            assert ben.post("/api/node/restart").status_code == 200
+            # Nobody asks for his Gem, and it lives again.
+            _until(lambda: lives_in() != before)
+            assert _stopped(ann)
+
+            # Then KT starts it by itself, and her session and her Gem are back.
+            ann.portal.call(clock.advance, 600, partial(asyncio.sleep, 0.1))
+            _until(lambda: hers.keeper.status.state == "ready")
+            assert ann.get("/api/node").json()["next_try"] is None
+            _until(lambda: len(ann.get("/api/sessions/active").json()) == 2)
+            entries = _until(lambda: ann.get("/api/gems/ruby/diary").json()["entries"])
+            assert entries[0]["outcome"] == "failed"
+            # One quick end more, and it waits for an hour.
+            psutil.Process(hers.keeper.status.pid).kill()
+            assert _until(lambda: _stopped(ann))["next_try"] == round(
+                clock.now() + 3600
+            )
+            assert ann.post("/api/node/start").json()["next_try"] is None
+            _until(lambda: hers.keeper.status.state == "ready")
             ben.close()
         _reset_migration_state_for_tests()
 

@@ -62,7 +62,7 @@ describe("phone Status agents", () => {
     const { wrapper, ctx } = mountInSession(AgentsTable, { tab: "status" })
     expect(wrapper.find("table").exists()).toBe(false)
     const row = wrapper.find("[data-test='status-agent-lead']")
-    expect(row.text()).toContain("codex/gpt-6@reasoning=high")
+    expect(row.text()).toContain("gpt-6@reasoning=high")
     await row.trigger("click")
     expect(ctx.sheet.value).toEqual({ kind: "agent", payload: { name: "lead" } })
   })

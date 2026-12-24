@@ -1,5 +1,6 @@
 /** What was typed and not sent, kept for each conversation of a session. */
 
+import { unsentKeyFor } from "@/features/chat/store/unanswered"
 import { readKept, keepWork } from "@/platform/prefs/keptWork"
 import { readLocalPref, writeLocalPref } from "@/platform/prefs/uiPrefs"
 
@@ -27,8 +28,10 @@ export function moveDrafts(from, to, renamed = {}) {
       : `${key}.`.replace(`.${from}.`, () => `.${to}.`).slice(0, -1)
     if (UNSAVED.test(key)) {
       const there = readKept(next, () => true)
+      const named = (entry) =>
+        key === unsentKeyFor(from) ? { ...entry, tab: renamed[entry.tab] || entry.tab } : entry
       for (const [name, entry] of Object.entries(readKept(key, () => true)))
-        if (!(name in there) && keepWork(next, name, entry)) keepWork(key, name, null)
+        if (!(name in there) && keepWork(next, name, named(entry))) keepWork(key, name, null)
     } else if (!readLocalPref(next)) {
       writeLocalPref(next, readLocalPref(key))
       writeLocalPref(key, null)

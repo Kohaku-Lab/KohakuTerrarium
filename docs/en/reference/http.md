@@ -657,12 +657,13 @@ Requests about creatures wait while their process starts, and get `503` while it
 
 `{"separate": false, "state": "ready"}` when the creatures run in the server. Else
 `state` is `starting`, `ready`, `busy`, `restarting` or `stopped`, with `since` (seconds),
-`crashes`, `exit_code` and `left_out`, the sessions that were not opened again.
+`crashes`, `exit_code`, `left_out`, the sessions that were not opened again, and
+`next_try`, when KT starts a stopped one again (seconds since 1970, else `null`).
 `WS /ws/changes` tells about it as the kind `node`.
 
 ### `POST /api/node/start`, `POST /api/node/restart`
 
-Start a stopped process, or close its sessions and open them in a new one. Both answer
+Start a stopped process now, or close its sessions and open them in a new one. Both answer
 like `GET /api/node`, and `409` when the creatures run in the server.
 
 ### `POST /api/sessions/{session_id}/creatures/{creature_id}/go-on`

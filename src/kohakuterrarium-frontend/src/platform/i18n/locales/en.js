@@ -149,7 +149,6 @@ export default {
   "advanced.description":
     "Raw access to the framework's top-level YAML / JSON config files. Edits are validated before saving and live caches reload immediately.",
   "advanced.colName": "Name",
-  "advanced.colPath": "Path",
   "advanced.colKind": "Kind",
   "advanced.colSize": "Size",
   "advanced.colMtime": "Modified",
@@ -402,12 +401,11 @@ export default {
   "settings.keys.deleted": ({ provider }) => `Deleted API key for ${provider}`,
   "settings.keys.deleteFailed": "Failed to delete key",
   "settings.models.storageHint":
-    "Custom model profiles are stored in ~/.kohakuterrarium/llm_profiles.yaml",
-  "settings.models.deleteConfirm": "Delete this profile?",
-  "settings.models.update": "Update",
-  "settings.models.saved": 'Profile "{name}" saved',
-  "settings.models.saveFailed": "Failed to save profile",
-  "settings.models.deleted": 'Profile "{name}" deleted',
+    "Your own presets are stored in ~/.kohakuterrarium/llm_profiles.yaml",
+  "settings.models.deleteConfirm": "Delete this preset?",
+  "settings.models.saved": 'Preset "{name}" saved',
+  "settings.models.saveFailed": "Failed to save preset",
+  "settings.models.deleted": 'Preset "{name}" deleted',
   "settings.models.setAsDefault": "Set as default",
   "settings.models.setDefaultHint": "Make this preset the default creature model.",
   "settings.models.isDefault": "default",
@@ -614,7 +612,7 @@ export default {
   "chat.processingWaitingBg": "KohakUwUing... (waiting on background jobs: {n})",
   "chat.row.serverRestarted": "The server restarted. The creature goes on from there.",
   "chat.unsent": "not sent",
-  "chat.unsentHint": "KT stopped before a turn took this message. Send it, or take it back.",
+  "chat.unsentHint": "This message has not reached the creature. Send it, or take it back.",
   "chat.unsentSend": "Send this message",
   "chat.queued": "queued",
   "chat.waitingResult": "Result of {name}",
@@ -811,7 +809,7 @@ export default {
   "studio.model.letUserChooseHint":
     "Don't pin a model — the runtime uses the user's default (`kt model default`).",
   "studio.model.letUserChooseShort": "user default",
-  "studio.model.orPick": "Or pick a specific profile",
+  "studio.model.orPick": "Or pick a specific preset",
   "studio.model.userDefault": "default",
   "studio.model.notAvailable": "(unavailable)",
   "studio.model.noMatch": "No matching models.",
@@ -1562,7 +1560,7 @@ export default {
   "graph.toast.createFailed": "Could not create",
   "graph.toast.sendFailed": "Could not post to the channel",
   "settings.drive.intro":
-    "The Drive runtime lets creatures hold long-lived commitments that outlive a single turn. This controls the runtime and which installed Drive registrations are enabled on a machine — the live Drive records are managed in the workspace Drives panel.",
+    "The Drive runtime lets creatures hold long-lived commitments that outlive a single turn. This controls the runtime and which installed kinds of Drives are enabled on a machine — the live Drive records are managed in the workspace Drives panel.",
   "settings.drive.targetNode": "Machine",
   "settings.drive.nodeNote": "Availability + tuning apply to this machine's own config.",
   "settings.drive.loading": "Loading Drive settings…",
@@ -1612,12 +1610,12 @@ export default {
   "settings.drive.field.presentationMaxBytes": "Presentation max bytes",
   "settings.drive.field.metadataMaxBytes": "Metadata max bytes",
   "settings.drive.field.evidenceMaxBytes": "Evidence max bytes",
-  "settings.drive.registrationsTitle": "Registrations",
+  "settings.drive.registrationsTitle": "Kinds of Drives",
   "settings.drive.registrationsCount": "({enabled} enabled / {available} available)",
   "settings.drive.noRegistrations":
-    "No Drive registrations installed on this machine. Install a package that provides one, or enable the builtin generic kind.",
+    "No kinds of Drives installed on this machine. Install a package that provides one, or enable the builtin generic kind.",
   "settings.drive.noEnabledRegistration":
-    "The runtime is enabled but no registration is — saving will be rejected. Enable at least one kind.",
+    "The runtime is enabled but no kind is — saving will be rejected. Enable at least one kind.",
   "settings.drive.pendingDisableBefore": "Disabling",
   "settings.drive.pendingDisableMiddle":
     "may leave active Drive records unservable. Review them in the",
@@ -1641,7 +1639,7 @@ export default {
   "settings.drive.applyResult.restartRequired": "Restart required to apply",
   "settings.drive.applyResult.rejected": "Apply rejected",
   "settings.drive.card.conflictFallback":
-    "Kind is claimed by more than one registration; resolve before enabling.",
+    "This kind is provided more than once; resolve before enabling.",
   "settings.drive.card.loadFailed": "Failed to load on this machine: {error}",
   "settings.drive.card.unknownImportError": "unknown import error",
   "settings.drive.card.promptContribution": "Prompt contribution",
@@ -1650,8 +1648,7 @@ export default {
     "Automatically change waiting Drives to active when no start time or dependencies are set. Off keeps them waiting until explicitly resumed. Delivery still follows this Drive type's rules.",
   "settings.drive.card.autoWakeAria": "Auto-wake {name} without conditions",
   "settings.drive.card.options": "Options",
-  "settings.drive.card.noOptionSchema":
-    "Registration exposes no option schema — edit options as JSON.",
+  "settings.drive.card.noOptionSchema": "This kind describes no options — edit options as JSON.",
   "settings.drive.card.state.enabled": "Enabled",
   "settings.drive.card.state.conflict": "Conflict",
   "settings.drive.card.state.loadError": "Load error",

@@ -122,7 +122,7 @@ describe("ToolCallBlock — sub-agent model identity", () => {
     const canonical = subagentTc()
     canonical.llm_name = "anthropic/worker@reasoning=high"
     canonical.model = "claude-actual"
-    expect(mountBlock(canonical).text()).toContain("anthropic/worker@reasoning=high")
+    expect(mountBlock(canonical).text()).toContain("model: worker@reasoning=high")
 
     const raw = subagentTc()
     raw.model = "raw-worker-model"

@@ -8,7 +8,14 @@ import httpx
 
 
 class Refused(Exception):
-    """The server said no; the text is for the user."""
+    """The server said no; the text is for the user.
+
+    ``problem`` is what a chat app refused: its ``text``, ``key`` and ``values``.
+    """
+
+    def __init__(self, text: str, problem: dict[str, Any] | None = None) -> None:
+        super().__init__(text)
+        self.problem = problem
 
 
 def headers() -> dict[str, str]:
@@ -20,11 +27,13 @@ def ask(server: httpx.Client, method: str, path: str, **more: Any) -> Any:
     response = server.request(method, f"/api/gems{path}", **more)
     if response.is_success:
         return response.json()
+    problem = None
     try:
-        detail = response.json()["detail"]
+        body = response.json()
+        detail, problem = body["detail"], body.get("problem")
     except (KeyError, TypeError, ValueError):
         detail = response.text
-    raise Refused(detail if isinstance(detail, str) else as_json(detail))
+    raise Refused(detail if isinstance(detail, str) else as_json(detail), problem)
 
 
 def typed(name: str) -> str:

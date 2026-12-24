@@ -2,9 +2,12 @@
 
 import os
 
+import pytest
+
 import kohakuterrarium.session.run_state as rs
 from kohakuterrarium.session.resume.target import SUCCESSOR_KEY
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.studio.persistence.resume import resume_session
 from kohakuterrarium.studio.sessions.live import live_sessions
 from kohakuterrarium.studio.sessions.live.restore import (
     _held_elsewhere,
@@ -228,5 +231,39 @@ async def test_a_row_moves_to_the_converted_file(
         assert converted == f"{path}-v4"
         # The old file's row would bring the session back after the user ends it.
         assert [row["path"] for row in live_sessions().rows()] == [str(converted)]
+    finally:
+        await engine.shutdown()
+
+
+@pytest.mark.parametrize("by_hand", [False, True], ids=["two rows", "opened meanwhile"])
+async def test_a_session_that_changes_its_file_comes_back_once_and_is_saved(
+    tmp_path, scripted, creature_dir, monkeypatch, by_hand
+):
+    path = await _saved_creature_session(tmp_path, creature_dir)
+    store_whole(path, 2)
+    registry = live_sessions()
+    if not by_hand:
+        # KT ran in the new format before, and then its file was taken away.
+        folder = str(tmp_path / "sessions")
+        registry.add(f"{path}-v4", session_id="x", session_dir=folder, boot_id="before")
+    monkeypatch.setattr(rs, "BOOT_ID", "next")
+    engine = Terrarium(session_dir=str(tmp_path / "sessions"))
+    service = LocalTerrariumService(engine)
+    rows = registry.rows()
+    try:
+        if by_hand:
+            await resume_session(service, path)
+        outcomes = await restore_live_sessions(lambda _d: service, rows=rows)
+        assert [o["status"] for o in outcomes] == (
+            ["merged"] if by_hand else ["restored", "merged"]
+        )
+        ((session_id, store),) = engine._session_stores.items()
+        assert [row["path"] for row in registry.rows()] == [f"{path}-v4"]
+        (graph,) = engine.list_graphs()
+        (creature_id,) = graph.creature_ids
+        async for _ in service.chat(creature_id, "said after the restart"):
+            pass
+        said = [e.get("content") for e in store.get_events("alpha")]
+        assert graph.graph_id == session_id and "said after the restart" in said
     finally:
         await engine.shutdown()

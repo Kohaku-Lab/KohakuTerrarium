@@ -32,6 +32,12 @@ function endingLabel(resolution, t) {
   return resolution.awayAt ? t("interaction.whenBack", { machine: resolution.awayAt }) : ""
 }
 
+/** How an approval ended: the answer and who gave it, or why there is none. */
+export function decisionLine(widget, t) {
+  const resolution = widget.resolution || {}
+  return resolution.repliedActionId ? answerLine(widget, t) : endingLabel(resolution, t)
+}
+
 /** The one line an approval leaves behind, `{ icon, name, text, ending }`; null for anything else. */
 function foldedApproval(widget, t) {
   const message = { uiEventType: "confirm", payload: widget.spec }

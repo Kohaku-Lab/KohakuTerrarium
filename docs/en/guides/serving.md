@@ -76,7 +76,7 @@ When you close the window, the server stops.
 ```bash
 kt serve start                  # detached daemon
 kt serve start --host 0.0.0.0 --port 8001 --dev --log-level INFO
-kt serve status                 # running/stopped/stale, PID, URL, uptime
+kt serve status                 # whether it runs, address, process id
 kt serve logs --follow          # tail the daemon log
 kt serve logs --lines 200
 kt serve stop                   # ends in order, and is ended after 30 s
@@ -95,7 +95,7 @@ State files, under `KT_CONFIG_DIR` when it is set (`--home-dir` moves the server
 ~/.kohakuterrarium/run/web.log    # stdout + stderr
 ```
 
-`kt serve status` reports `stale` when these files are left over from a server that has ended, for example after a crash or a reboot. `kt serve start`, `stop` and `restart` remove them.
+`kt serve status` says that the last server ended without notice when these files are left over, for example after a crash or a reboot. `kt serve start`, `stop` and `restart` remove them.
 
 The system may have given the old process id to another program by then. `kt serve` compares when the process was created and never ends a program that is not its server. When it cannot tell, `status` reports `unknown`, and `stop`, `start` and `restart` leave the process alone and print its id with the command that ends it.
 
@@ -150,7 +150,7 @@ The server only answers pages, and the creatures of each account run in a proces
 - **It is busy.** A creature that blocks its process for more than 3 seconds shows as busy. Lists show what was known last, and messages are read after the step.
 - **It ends.** KT starts it again and opens its sessions. A turn that was cut off is marked, and goes on only when you press **Continue** (or send a message). A message that was queued behind it is sent.
 - **It ends three times in a row while the same session works.** That session stays closed until you open it, and then shows messages that were still queued as **not sent**; the others come back.
-- **It ends three times within ten minutes without such a session.** It stays stopped until you press **Start again** on the page, or restart KT. Saved sessions stay listed.
+- **It ends three times within ten minutes without such a session.** It is stopped, and KT starts it again after 10 minutes, then after an hour, then every hour, until it runs for ten minutes. The page says when it tries next; **Start again** does it at once. Saved sessions stay listed, and the server's log says what the process was doing each time, such as the session or the Gem it brought back.
 - **You restart it** in Settings (Creature runtime → Restart the creatures). The page stays, and creatures at work go on by themselves, as after a restart of the server.
 
 With [accounts](authentication.md), the process of an account ends after 15 minutes in which nobody needed it ([`idle_minutes`](../reference/configuration.md#node-process-nodejson)), which frees its memory. The next page or request of the account starts it again, with its sessions as they were. It does not end while something in it goes on or may wake up by itself:
@@ -169,8 +169,8 @@ The server and this process each write a log file in `~/.kohakuterrarium/logs/`;
 ## Troubleshooting
 
 - **`kt web` prints "frontend not built".** See the build step above, or use `kt web --dev` and run `vite dev` separately.
-- **`kt serve status` says `stale`.** The server ended without cleaning up (a crash, `kill -9`, a reboot). Run `kt serve start` again; it removes the old files.
-- **`kt serve status` says `unknown`.** The recorded process id is in use, but `kt serve` cannot tell whether that is its server. Follow the printed message: end the process by hand if it is the server, or delete `~/.kohakuterrarium/run/web.json` if it is not.
+- **`kt serve status` says the last server ended without notice.** It could not clean up (a crash, `kill -9`, a reboot). Run `kt serve start` again; it removes the old files.
+- **`kt serve status` says it is not clear whether the server is running.** The recorded process id is in use, but `kt serve` cannot tell whether that is its server. Follow the printed message: end the process by hand if it is the server, or delete `~/.kohakuterrarium/run/web.json` if it is not.
 - **Two instances fighting for port 8001.** `kt web` auto-increments; `kt serve` fails if the configured port is taken. Use `--port`.
 - **Browser doesn't open for `kt web`.** It only prints the URL. Open manually.
 - **Can't reach daemon from another host.** You bound to `127.0.0.1`. Set up a login ([Authentication](authentication.md)), then re-start with `--host 0.0.0.0`. The start message names the address for other devices, and warns while no login is set: anyone who reaches the server can run commands on this computer.

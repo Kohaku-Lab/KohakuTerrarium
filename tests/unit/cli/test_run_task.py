@@ -94,7 +94,7 @@ class TestRunTask:
         out = capsys.readouterr()
         assert code == 0
         assert out.out == "OK\n"
-        assert "Session saved" in out.err
+        assert "saved. To resume:" in out.err
         assert session.exists()
 
     @pytest.mark.parametrize(

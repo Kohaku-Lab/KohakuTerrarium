@@ -95,7 +95,7 @@ export default {
     "add.kind.terrarium.hint": "合併配方中的生物與頻道",
     "add.kind.channel": "頻道",
     "add.kind.channel.hint": "廣播頻道與其成員",
-    "add.kind.guest": "外面的代理",
+    "add.kind.guest": "外面的 agent",
     "add.kind.guest.hint": "邀請 Claude Code、Codex 等",
     "add.name": "名稱",
     "add.namePlaceholder": "例如 reviewer",

@@ -3,6 +3,7 @@
  * machine of its first part is away.
  */
 
+import { useWantedPearl } from "@/features/canvas/store/wantedPearl"
 import { useChatStore } from "@/features/chat/store/chat"
 import { moveDrafts } from "@/features/session/chat/drafts"
 import { creatureNameFor } from "@/features/session/model/creatureKeys"
@@ -14,11 +15,14 @@ import { useTabsStore } from "@/features/shell/tabs/store/tabs"
  */
 function placeIn(loaded, tab, before) {
   const chat = useChatStore(tab.target)
-  const was = creatureNameFor(chat.activeTab, chat._rootSourceName) || tab.config_name || ""
+  const there = before?.creatures || []
+  const lead = (there.find((one) => one.is_lead) || there[0])?.name
+  const read = creatureNameFor(chat.activeTab, chat._rootSourceName)
+  const was = read || lead || tab.config_name || ""
   if (was.startsWith("ch:")) {
     return loaded.channels?.some(({ name }) => `ch:${name}` === was) ? was : null
   }
-  const { creature_id: id } = before?.creatures?.find(({ name }) => name === was) || {}
+  const { creature_id: id } = there.find(({ name }) => name === was) || {}
   const members = loaded.creatures || []
   const member =
     members.find((one) => id && one.creature_id === id) || members.find((one) => one.name === was)
@@ -27,8 +31,8 @@ function placeIn(loaded, tab, before) {
 }
 
 /**
- * Let `tab` show `loaded` where its reader was, with what is typed there; a tab nobody
- * looks at moves no other one.
+ * Let `tab` show `loaded` where its reader was, with what is typed there and the pearl it
+ * was opened for; a tab nobody looks at moves no other one.
  */
 export function followJoined(tab, before, loaded) {
   const tabs = useTabsStore()
@@ -37,6 +41,9 @@ export function followJoined(tab, before, loaded) {
   const { config_name, type } = loaded
   const read = useChatStore(tab.target).activeTab
   moveDrafts(tab.target, loaded.id, place && read ? { [read]: place } : {})
+  useWantedPearl().move(tab.target, loaded.id)
   tabs.followSession(tab.target, loaded.id, { config_name, type, initialTab: place })
-  if (place && moves) useChatStore(loaded.id).openTab(place)
+  const chat = useChatStore(loaded.id)
+  if (place && moves) chat.openTab(place)
+  chat.takeKeptMessages()
 }

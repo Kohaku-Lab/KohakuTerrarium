@@ -93,7 +93,7 @@ async def test_each_line_is_answered_and_the_end_of_the_lines_ends_the_run(
     assert await _run(_creature(tmp_path), session=session) == 0
     out = capsys.readouterr()
     assert out.out == "ONE\nTWO\n"
-    assert "Session saved" in out.err
+    assert "saved. To resume:" in out.err
 
     lines("three\n")
     code = await asyncio.wait_for(resume._run(session, None, None, None), 20)

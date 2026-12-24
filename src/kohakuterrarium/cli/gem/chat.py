@@ -12,7 +12,7 @@ import httpx
 
 from kohakuterrarium.cli.parser.gem import KINDS
 from kohakuterrarium.cli.gem.server import Refused, ask, typed
-from kohakuterrarium.cli.gem.words import linked, say
+from kohakuterrarium.cli.gem.words import linked, problem, say
 from kohakuterrarium.utils.language import system_language
 
 LOOK_EVERY_S = 2
@@ -33,11 +33,14 @@ def connect(server: httpx.Client, args: argparse.Namespace) -> dict[str, Any]:
     else:
         token = sys.stdin.readline()
     body = {"app": app["name"], "token": token.strip(), "language": system_language()}
-    link = ask(server, "POST", f"/{args.gem}/chat/links", json=body)
+    try:
+        link = ask(server, "POST", f"/{args.gem}/chat/links", json=body)
+    except Refused as exc:
+        raise Refused(problem(exc.problem, app) if exc.problem else str(exc)) from exc
     name = link["name"]
     _tell("\n" + say("{name} is connected.", name=name))
-    for problem in link["problems"]:
-        _tell(f"! {_plain(problem['text'])}")
+    for refused in link["problems"]:
+        _tell(f"! {_plain(problem(refused, app))}")
     if pair := link["pair"]:
         if pair["url"]:
             _tell(say("Open this link and press Start: {url}", url=pair["url"]))
@@ -67,17 +70,17 @@ def chat(server: httpx.Client, args: argparse.Namespace) -> dict[str, Any]:
     path = f"/{args.gem}/chat"
     links = ask(server, "GET", path)["links"]
     if args.disconnect:
-        link = _named(links, args.disconnect, "name", "bot")
+        link = _named(links, args.disconnect, "name", _NO_BOT)
         ask(server, "DELETE", f"{path}/links/{link['id']}")
     if args.check:
         for link in links:
             ask(server, "POST", f"{path}/links/{link['id']}/check")
     change = _change_of(args)
     if (change or args.hear or args.ignore or args.forget) and not args.place:
-        raise Refused("Name the place as well: --place NAME")
+        raise Refused(say("Name the place as well: {command}", command="--place NAME"))
     if args.place:
         rows = [{**p, "link": link["id"]} for link in links for p in link["places"]]
-        place = _named(rows, args.place, "address", "place")
+        place = _named(rows, args.place, "address", _NO_PLACE)
         if args.hear or args.ignore:
             change["people"] = _people(place, args.hear, args.ignore)
         where = f"{path}/links/{place['link']}/places/{quote(place['id'], safe='')}"
@@ -90,9 +93,11 @@ def chat(server: httpx.Client, args: argparse.Namespace) -> dict[str, Any]:
 
 def say_chat(answer: dict[str, Any]) -> str:
     lines = []
+    apps = {app["name"]: app for app in answer.get("apps", ())}
     for link in answer["links"]:
+        app = apps.get(link["app"])
         lines.append(f"{link['name']} ({link['app']}): {linked(link['state'])}")
-        lines += [f"  ! {_plain(p['text'])}" for p in link["problems"]]
+        lines += [f"  ! {_plain(problem(p, app))}" for p in link["problems"]]
         for place in link["places"]:
             where = place["address"]
             if place["where"]:
@@ -108,7 +113,7 @@ def say_chat(answer: dict[str, Any]) -> str:
                     "    " + say("wrote there and is not heard: {names}", names=names)
                 )
             if place["problem"]:
-                lines.append(f"    ! {_plain(place['problem']['text'])}")
+                lines.append(f"    ! {_plain(problem(place['problem'], app))}")
     return "\n".join(lines) or say(
         "Not in a chat app yet: {command}",
         command=f"kt gem connect {typed(answer['gem'])}",
@@ -158,22 +163,28 @@ def _people(place: dict[str, Any], hear: str | None, ignore: str | None) -> dict
     people = dict(place["people"])
     if hear:
         rows = [{"id": k, "name": v} for k, v in place["passers_by"].items()]
-        person = _named(rows, hear, "name", "person who wrote there")
+        person = _named(rows, hear, "name", _NOT_THERE)
         people[person["id"]] = person["name"]
     if ignore:
         rows = [{"id": k, "name": v} for k, v in people.items()]
-        del people[_named(rows, ignore, "name", "person who is heard")["id"]]
+        del people[_named(rows, ignore, "name", _NOT_HEARD)["id"]]
     return people
 
 
-def _named(rows: list[dict], name: str, key: str, what: str) -> dict[str, Any]:
+_NO_BOT = "There is no bot '{name}'. There are: {names}"
+_NO_PLACE = "There is no place '{name}'. There are: {names}"
+_NOT_THERE = "Nobody called '{name}' wrote there. Those who did: {names}"
+_NOT_HEARD = "Nobody called '{name}' is heard there. Those who are: {names}"
+
+
+def _named(rows: list[dict], name: str, key: str, missing: str) -> dict[str, Any]:
     """The row called ``name``; a leading ``#`` may be left out."""
     wanted = name.casefold().lstrip("#")
     for row in rows:
         if row[key].casefold().lstrip("#") == wanted:
             return row
-    known = ", ".join(row[key] for row in rows) or "none"
-    raise Refused(f"There is no {what} {name!r}. There are: {known}")
+    known = ", ".join(row[key] for row in rows) or say("none")
+    raise Refused(say(missing, name=name, names=known))
 
 
 def _tell(text: str) -> None:

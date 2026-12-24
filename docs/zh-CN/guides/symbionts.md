@@ -20,8 +20,8 @@ tags:
 
 | 要做的事 | 网页、桌面应用 | ktui | 命令行 |
 |---|---|---|---|
-| 邀请代理进入一个会话 | 代理列表的 **+** → **外面的 Agent**，或关系图 → **添加** → **邀请 Agent** | `/invite`，或在关系图页按 `i` | `kt link invite` |
-| 请代理来管理整个 KT | 设置 [Gem](gems.md) 的第一步 → **请外面的 Agent 来管理 KT** | `/invite` → **The whole KT** | `kt link invite --kt` |
+| 邀请 Agent 进入一个会话 | Agent 列表的 **+** → **外面的 Agent**，或关系图 → **添加** → **邀请 Agent** | `/invite`，或在关系图页按 `i` | `kt link invite` |
+| 请 Agent 来管理整个 KT | 设置 [Gem](gems.md) 的第一步 → **请外面的 Agent（如 Claude Code）来管理 KT** | `/invite` → **The whole KT** | `kt link invite --kt` |
 | 看邀请了谁 | 邀请窗口 → **已邀请** | `/invite` | `kt link list` |
 | 请它离开 | 邀请窗口 → **请它离开** | `/invite`，在它上面按 `enter` | `kt link remove <name>` |
 

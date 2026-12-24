@@ -897,13 +897,6 @@ WORDS = {
         "대화에 전체 표시",
         "Alles im Gespräch zeigen",
     ),
-    "↑↓ choose · enter answers": (
-        "↑↓ 選擇 · enter 回答",
-        "↑↓ 选择 · enter 回答",
-        "↑↓ 選ぶ · enter 答える",
-        "↑↓ 선택 · enter 답변",
-        "↑↓ wählen · enter antwortet",
-    ),
     "woke up: {why}": (
         "醒來：{why}",
         "醒来：{why}",

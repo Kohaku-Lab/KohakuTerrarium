@@ -80,7 +80,7 @@ def creatures(shell: "KtuiShell") -> list[Entry]:
         busy = shell.is_busy(entry)
         new = entry.view.unread
         unread = f" · {say('{n} new', n=new)}" if new else ""
-        what = entry.view.usage.model or "?"
+        what = shell.models.called(entry.view.usage.model) or "?"
         if guest_of(entry.creature) is not None:
             busy, what = False, say("outside KT")
         icon, _, state = resting(entry)

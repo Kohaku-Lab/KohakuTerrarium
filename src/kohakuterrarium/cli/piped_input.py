@@ -20,6 +20,7 @@ if TYPE_CHECKING:
     from kohakuterrarium.terrarium.creature.host import Creature
     from kohakuterrarium.terrarium.engine.engine import Terrarium
 
+said_error = deferred("kohakuterrarium.builtins.command_words.turn_error:said_error")
 open_engine_commands = deferred(
     "kohakuterrarium.terrarium.engine.cli.commands:open_engine_commands"
 )
@@ -75,6 +76,10 @@ class _Notes(BaseOutputModule):
     def on_activity_with_metadata(
         self, activity_type: str, detail: str, metadata: dict[str, Any] | None
     ) -> None:
+        error = str((metadata or {}).get("error", ""))
+        kind, text = said_error("", error)
+        if activity_type == "processing_error" and kind:
+            detail = f"{kind}. {text}"
         self.on_activity(activity_type, detail)
 
     async def emit(self, event: OutputEvent) -> None:

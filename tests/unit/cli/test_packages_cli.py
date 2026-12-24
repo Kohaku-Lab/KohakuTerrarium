@@ -39,7 +39,7 @@ def test_install_names_what_the_package_has(
         for line in capsys.readouterr().out.splitlines()
         if line.strip().startswith("kt ")
     ]
-    assert shown == [*starts, "list"]
+    assert shown == starts
     assert [problem("kt", line, complete=True) for line in shown] == [""] * len(shown)
 
 
@@ -60,7 +60,8 @@ def test_info_takes_a_package_reference(monkeypatch, tmp_path, capsys):
     locations.write_link("demo", tmp_path / "source")
 
     assert packages_cli.show_agent_info_cli("@demo/creatures/alice") == 0
-    assert "Agent: alice" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert out.startswith("alice\n") and "description: helps" in out
 
     assert packages_cli.show_agent_info_cli("@absent/creatures/alice") == 1
     assert "absent" in capsys.readouterr().out

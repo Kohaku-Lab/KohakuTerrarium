@@ -142,7 +142,7 @@ kt-ui @kt-biome/creatures/swe --llm anthropic/claude-opus-5.6
 ```bash
 kt resume --last                # 最近一次
 kt resume                       # 互動式選擇器
-kt resume swe_20240101_1234     # 依名稱前綴
+kt resume 購物清單              # 依標題或檔名
 ```
 
 agent 會根據儲存的設定重建、重播對話、重新註冊可恢復的觸發器，並還原記憶與頻道歷史。完整持久化模型請見[工作階段](sessions.md)。

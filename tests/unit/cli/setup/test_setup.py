@@ -80,11 +80,14 @@ def _setup(*flags: str) -> int:
     return command.setup_cli(args)
 
 
+def _numbers(printed: str, title: str) -> list[str]:
+    rows = [row for row in printed.splitlines() if row.endswith(title)]
+    return [row.strip().split(".")[0] for row in rows]
+
+
 def _number(capsys, title: str) -> str:
     """The number setup prints before ``title``."""
-    printed = capsys.readouterr().out
-    line = next(row for row in printed.splitlines() if row.endswith(title))
-    return line.strip().split(".")[0]
+    return _numbers(capsys.readouterr().out, title)[0]
 
 
 def test_a_wrong_key_is_corrected_in_place_and_the_first_session_opens(
@@ -162,6 +165,29 @@ def test_leaving_saves_nothing_and_says_how_to_continue(
     assert _setup() == 1
     assert "Continue with: kt setup" in capsys.readouterr().out
     assert get_default_model() == "" and opened == []
+
+
+def test_later_can_be_chosen_wherever_setup_asks_how_to_go_on(
+    server, answers, opened, capsys, tmp_path, monkeypatch
+):
+    """Before a model is connected and after it: what is connected stays."""
+    monkeypatch.chdir(tmp_path)
+    assert _setup() == 1
+    printed = capsys.readouterr().out
+    later = _numbers(printed, "Not now")
+    key = _numbers(printed, "Paste an API key")
+    answers += later
+    assert _setup() == 1
+    assert "Continue with: kt setup" in capsys.readouterr().out
+    assert get_default_model() == ""
+
+    answers += [*key, KEY, "1"]
+    assert _setup() == 0
+    printed = capsys.readouterr().out
+    later = _numbers(printed, "Not now")
+    answers += ["y", *key, KEY, later[-1]]
+    assert _setup() == 0
+    assert get_default_model() == "openai/gpt-5.6-sol" and opened == []
 
 
 def test_a_borrowed_login_is_read_when_it_is_picked(server, answers, capsys):

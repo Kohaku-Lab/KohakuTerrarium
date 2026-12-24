@@ -76,8 +76,8 @@ Behaviour:
   following `.link` pointers for editable installs.
 - A session is auto-created under `~/.kohakuterrarium/sessions/` with
   extension `.kohakutr` unless `--no-session` is set.
-- On exit, prints a `kt resume <name>` hint. A session in which nothing happened is
-  not kept, so there is no hint.
+- On exit, prints the command that resumes the session, by its title where it has one. A
+  session in which nothing happened is not kept, so there is no hint.
 - In Rich CLI mode, Ctrl+C interrupts the current turn; when idle, press Ctrl+C twice (or Ctrl+D / `/exit`) to shut down cleanly.
 
 Without a terminal (a script, a scheduled job, a pipe):
@@ -132,7 +132,8 @@ kt resume [session] [flags]
 
 Positional:
 
-- `session`: name prefix, full filename, or full path. Omit for an
+- `session`: title (or what the lists show for a session without one), file name, a
+  part of either, or full path. Omit for an
   interactive picker of the 10 most-recent sessions.
 
 Flags:
@@ -150,7 +151,7 @@ Flags:
 Behaviour:
 
 - `.kohakutr` and legacy `.kt` extensions are accepted and stripped.
-- Prefix matches that are ambiguous trigger a picker.
+- Several sessions that fit, two of the same title for example, are listed to choose from.
 
 ### `kt list`
 
@@ -864,8 +865,8 @@ kt serve restart [--timeout 30] [flags of start]
 
 #### `kt serve status`
 
-Print `running` / `stopped` / `stale` / `unknown`, PID, URL, started_at,
-version, git commit.
+Print whether the server is running, and its address, process id, version, git
+commit and log. After a server that ended without notice it says so, and exits with 1.
 
 #### `kt serve at-login`
 
@@ -1186,7 +1187,7 @@ All of them take `--home-dir <path>` (another config folder), and all except
 
 These commands may drop into interactive prompts:
 
-- `kt resume` with no argument, or ambiguous prefix.
+- `kt resume` with no argument, or when several sessions fit.
 - `kt login`.
 - Every `... add` subcommand under `kt config`.
 - `kt config key set` with no value.

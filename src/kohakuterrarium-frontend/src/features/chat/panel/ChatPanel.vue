@@ -31,7 +31,7 @@
 
       <div v-if="activeTokens > 0 || (!isCompact && viewModelDisplay) || (!props.instance?.id && viewModelDisplay) || readOnly" class="flex items-center gap-2 px-2 py-2 -mb-px text-[10px] text-warm-400 font-mono">
         <template v-if="(!isCompact || !props.instance?.id || readOnly) && viewModelDisplay">
-          <span class="text-warm-500">{{ viewModelDisplay }}</span>
+          <span class="text-warm-500" :title="viewModelDisplay">{{ nameOfModel(viewModelDisplay) }}</span>
           <span v-if="activeTokens > 0" class="text-warm-300 dark:text-warm-600">|</span>
         </template>
         <template v-if="activeTokens > 0">
@@ -132,6 +132,7 @@ import { createChatScrollScheduler } from "@/features/chat/transcript/chatScroll
 import SlashCommandMenu from "@/features/chat/composer/slash/SlashCommandMenu.vue"
 import { toolArgsProgressLabel } from "@/features/chat/tools/toolArgsProgress"
 import { isOpenQuestion } from "@/features/chat/widgets/widgetModel"
+import { useModelNames } from "@/features/models/inventory/useModelNames"
 import ModelSwitcher from "@/features/models/switcher/ModelSwitcher.vue"
 import SiteChip from "@/features/cluster/SiteChip.vue"
 import { useDensity } from "@/platform/device/useDensity"
@@ -229,6 +230,7 @@ const viewModelInfo = computed(() => {
     compactThreshold: info.compactThreshold || chat.sessionInfo.compactThreshold || 0,
   }
 })
+const nameOfModel = useModelNames()
 const viewModelDisplay = computed(() => viewModelInfo.value.llmName || viewModelInfo.value.model || "")
 const isFocusedGroup = computed(() => !!(props.groupId && chat.focusedGroupId === props.groupId))
 

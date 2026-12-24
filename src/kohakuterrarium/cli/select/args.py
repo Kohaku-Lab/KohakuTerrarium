@@ -18,6 +18,8 @@ flag.
 import argparse
 import sys
 
+from kohakuterrarium.cli.parser.base import Parser
+
 _LOG_LEVELS = ["DEBUG", "INFO", "WARNING", "ERROR"]
 
 
@@ -28,16 +30,16 @@ def add_run_like_args(parser: argparse.ArgumentParser) -> None:
         nargs="?",
         default=None,
         help=(
-            "Creature folder, recipe folder, or @pkg/... reference. "
-            "Omit to choose interactively from a startup picker."
+            "A creature folder, a recipe folder, or @package/creatures/name; "
+            "without it you choose from a list"
         ),
     )
     parser.add_argument(
         "--llm",
         default=None,
         help=(
-            "Override LLM profile "
-            "(e.g., codex/gpt-6-sol, gemini, anthropic/claude-sonnet-5.6)"
+            "The model to use, for example codex/gpt-6-sol, gemini or "
+            "anthropic/claude-sonnet-5.6"
         ),
     )
     session_group = parser.add_mutually_exclusive_group()
@@ -47,28 +49,28 @@ def add_run_like_args(parser: argparse.ArgumentParser) -> None:
         const="__auto__",
         default="__auto__",
         help=(
-            "Session file path (default: auto in ~/.kohakuterrarium/sessions/). "
-            "Use --no-session to disable."
+            "Save the session in this file (default: a new one in "
+            "~/.kohakuterrarium/sessions/)"
         ),
     )
     session_group.add_argument(
         "--no-session",
         action="store_true",
-        help="Disable session persistence",
+        help="Do not save the session",
     )
     parser.add_argument(
         "--log-level",
         choices=_LOG_LEVELS,
         default="INFO",
-        help="Logging level",
+        help="How much goes into the log",
     )
     parser.add_argument(
         "--log-stderr",
         choices=["auto", "on", "off"],
         default="auto",
         help=(
-            "Mirror logs to stderr. auto=off for cli/tui (the surface owns "
-            "the terminal), on=always, off=never"
+            "Print the log in the terminal too. auto: only when ktui does "
+            "not own the terminal"
         ),
     )
     parser.add_argument(
@@ -78,8 +80,8 @@ def add_run_like_args(parser: argparse.ArgumentParser) -> None:
         metavar="CONFIG",
         dest="add_creatures",
         help=(
-            "Spawn an additional privileged creature into the same graph at "
-            "startup. Accepts a path or @pkg/creatures/<name>. Repeatable."
+            "Start one more creature in the same session, like the first one. "
+            "May be repeated."
         ),
     )
     parser.add_argument(
@@ -89,8 +91,8 @@ def add_run_like_args(parser: argparse.ArgumentParser) -> None:
         metavar="NAME",
         dest="add_channels",
         help=(
-            "Create a shared channel wiring every creature in the graph as "
-            "listener + sender. Repeatable."
+            "Make a channel in which all creatures of the session read and "
+            "write. May be repeated."
         ),
     )
 
@@ -100,7 +102,7 @@ def add_missing_images_arg(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--missing-images",
         choices=("ignore", "warn", "error"),
-        help="Override the interactive check for unavailable historical images",
+        help="What to do when pictures of the conversation are gone, without asking",
     )
 
 
@@ -113,9 +115,11 @@ def add_resume_like_args(parser: argparse.ArgumentParser) -> None:
         "query",
         nargs="?",
         default=None,
-        help="Session name/prefix, full path, or omit to list recent sessions.",
+        help="Title, name or path of the session; without it the recent ones are listed",
     )
-    parser.add_argument("--pwd", default=None, help="Override working directory")
+    parser.add_argument(
+        "--pwd", default=None, help="Work in this folder instead of the one it had"
+    )
     add_missing_images_arg(parser)
     parser.add_argument(
         "--last",
@@ -126,32 +130,41 @@ def add_resume_like_args(parser: argparse.ArgumentParser) -> None:
         "--llm",
         default=None,
         help=(
-            "Override LLM profile "
-            "(e.g., codex/gpt-6-sol, gemini, anthropic/claude-sonnet-5.6)"
+            "The model to use, for example codex/gpt-6-sol, gemini or "
+            "anthropic/claude-sonnet-5.6"
         ),
     )
     parser.add_argument(
         "--log-level",
         choices=_LOG_LEVELS,
         default="INFO",
-        help="Logging level",
+        help="How much goes into the log",
     )
     parser.add_argument(
         "--log-stderr",
         choices=["auto", "on", "off"],
         default="auto",
         help=(
-            "Mirror logs to stderr. auto=off for cli/tui (the surface owns "
-            "the terminal), on=always, off=never"
+            "Print the log in the terminal too. auto: only when ktui does "
+            "not own the terminal"
         ),
     )
 
 
 def add_attach_args(parser: argparse.ArgumentParser) -> None:
     """``kt attach`` / ``kt-ui attach``: a session running in a KT server."""
-    parser.add_argument("session", nargs="?", default=None, help="Running session id")
-    parser.add_argument("--url", default=None, help="KT server (default: kt serve's)")
-    parser.add_argument("--creature", default=None, help="Creature to focus first")
+    parser.add_argument(
+        "session",
+        nargs="?",
+        default=None,
+        help="Id of the running session; without it you choose",
+    )
+    parser.add_argument(
+        "--url",
+        default=None,
+        help="Address of the KT server (default: the one of kt serve)",
+    )
+    parser.add_argument("--creature", default=None, help="Show this creature first")
 
 
 def parse_standalone_args(
@@ -165,19 +178,19 @@ def parse_standalone_args(
     """
     argv = sys.argv[1:] if argv is None else argv
     if argv and argv[0] == "resume":
-        parser = argparse.ArgumentParser(
+        parser = Parser(
             prog=f"{prog} resume",
-            description="Resume a saved KohakuTerrarium session.",
+            description="Go on with a saved session.",
         )
         add_resume_like_args(parser)
         ns = parser.parse_args(argv[1:])
         ns.resume = True
         return ns
-    parser = argparse.ArgumentParser(
+    parser = Parser(
         prog=prog,
         description=(
-            "KohakuTerrarium interactive shell. Omit the creature to pick one "
-            "from an interactive list, or `resume <query>` to resume a session."
+            "Talk to a creature in the terminal. Without one you choose from a "
+            "list; `resume` goes on with a saved session."
         ),
     )
     add_run_like_args(parser)

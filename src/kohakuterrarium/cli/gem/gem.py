@@ -85,30 +85,26 @@ def _set(server: httpx.Client, args: argparse.Namespace) -> dict:
     for pair in args.values:
         key, sign, text = pair.partition("=")
         if not sign:
-            raise Refused(f"{pair!r} is not key=value")
+            raise Refused(say("'{pair}' is not key=value", pair=pair))
         if key == "looks_after":
             about[key] = [os.path.abspath(p) for p in text.split(",") if p]
         elif key in known:
             settings[key] = _value(text, known[key])
         else:
             about[key] = text
-    unknown = set(about) - {
-        "name",
-        "creature",
-        "model",
-        "color",
-        "purpose",
-        "looks_after",
-    }
-    if unknown:
-        raise Refused(f"No setting {', '.join(sorted(unknown))}")
+    if unknown := ", ".join(sorted(set(about) - set(_ABOUT))):
+        there = "There is no setting '{name}'. There are: {names}"
+        raise Refused(say(there, name=unknown, names=", ".join((*_ABOUT, *known))))
     return ask(server, "PATCH", f"/{args.gem}", json={**about, "settings": settings})
+
+
+_ABOUT = ("name", "creature", "model", "color", "purpose", "looks_after")
 
 
 def _switch(text: str) -> bool:
     word = text.strip().lower()
     if word not in _SWITCH:
-        raise Refused(f"{text!r} is not on or off")
+        raise Refused(say("'{value}' is not on or off", value=text))
     return _SWITCH[word]
 
 
@@ -124,7 +120,7 @@ def _value(text: str, default: Any) -> Any:
             number = float(text)
             return int(number) if number.is_integer() else number
     except ValueError as exc:
-        raise Refused(f"{text!r} is not a number") from exc
+        raise Refused(say("'{value}' is not a number", value=text)) from exc
     return text
 
 
@@ -235,14 +231,27 @@ def _say_list(gems: list[dict]) -> str:
 
 
 def _say_whole(gem: dict) -> str:
-    lines = [_say_gem(gem)]
-    for key in ("purpose", "creature", "model"):
-        lines.append(f"  {key}: {gem[key] or '(default)'}")
-    lines.append(
-        f"  looks_after: {', '.join(gem['looks_after']) or '(the whole KT alike)'}"
+    shown = {key: gem[key] or say("(default)") for key in _ABOUT[1:-1] if key in gem}
+    everything = say("(the whole KT alike)")
+    shown["looks_after"] = ",".join(gem["looks_after"]) or everything
+    shown |= {key: _typed(value) for key, value in gem["settings"].items()}
+    how = f"kt gem set {typed(gem['name'])} key=value"
+    return "\n".join(
+        [
+            _say_gem(gem),
+            *(f"  {key}={value}" for key, value in shown.items()),
+            say("To change something of it: {command}", command=how),
+        ]
     )
-    lines += [f"  {key} = {value}" for key, value in gem["settings"].items()]
-    return "\n".join(lines)
+
+
+def _typed(value: Any) -> str:
+    """A setting as ``kt gem set`` takes it."""
+    if value in (None, "", []):
+        return say("(default)")
+    if isinstance(value, bool):
+        return "on" if value else "off"
+    return ",".join(map(str, value)) if isinstance(value, list) else str(value)
 
 
 def _say_diary(page: dict) -> str:

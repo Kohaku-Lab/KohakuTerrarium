@@ -92,7 +92,8 @@ def write_json(path: Path, value: Any) -> None:
 def read_json(path: Path) -> Any:
     """The JSON of ``path``; ``None`` when it is missing or cannot be read."""
     try:
-        return json.loads(path.read_text(encoding="utf-8"))
+        with open_to_read(path, encoding="utf-8") as file:
+            return json.load(file)
     except (OSError, ValueError):
         return None
 

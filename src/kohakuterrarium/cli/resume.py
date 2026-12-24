@@ -15,7 +15,8 @@ from typing import TYPE_CHECKING, Literal
 
 from kohakuterrarium.cli.piped_input import PipedRun, stdin_is_piped
 from kohakuterrarium.cli.resume_progress import progress_line
-from kohakuterrarium.cli.session_file import resolve_session, session_dir
+from kohakuterrarium.cli.session_file import resolve_session, session_dir, shown_title
+from kohakuterrarium.cli.words import say
 from kohakuterrarium.studio.hooks import register_group_hooks
 from kohakuterrarium.utils.deferred import deferred, deferred_module
 from kohakuterrarium.utils.fd_limit import raise_fd_limit
@@ -111,34 +112,36 @@ def resume_cli(
     path = resolve_session(query, last=last)
     if path is None:
         if query:
-            print(f"No session found matching: {query}")
+            print(say("No session chosen for: {query}", query=query))
         else:
-            print("No sessions found in ~/.kohakuterrarium/sessions/")
+            empty = "No session chosen. The saved ones are in {folder}"
+            print(say(empty, folder=session_dir()))
         return 1
 
     try:
         path = resolve_resume_path(path)
     except Exception as exc:
-        print(f"Error: {exc}")
+        print(say("Error: {error}", error=exc))
         return 1
     mark_startup("session_found", surface=io_mode or "tui")
     resolved_pwd = _resolve_missing_pwd(path, pwd_override)
     if resolved_pwd is False:
-        print("Resume cancelled.")
+        print(say("Resume cancelled."))
         return 0
 
     try:
         result = asyncio.run(_run(path, resolved_pwd, llm, io_mode, missing_images))
     except KeyboardInterrupt:
-        print("\nInterrupted")
+        print(say("\nInterrupted"))
         return 0
     except Exception as exc:
-        print(f"Error: {exc}")
+        print(say("Error: {error}", error=exc))
         return 1
     if result is None:
         return 0
     if result == 0 and path.exists():
-        note = resume_note(io_mode, path, session_dir(), _title(path))
+        title, shown = _title(path), shown_title(path)
+        note = resume_note(io_mode, path, session_dir(), title, shown)
         print(f"\n{note}", file=sys.stderr if _reads_lines(io_mode) else sys.stdout)
     # ktui's /resume picked another session: resume it now, in the same surface
     following = take_next_session()
@@ -173,18 +176,19 @@ def _resolve_missing_pwd(path, pwd_override: str | None) -> str | None | Literal
     if not saved or os.path.isdir(saved):
         return pwd_override
     if not sys.stdin.isatty():
-        print(
-            f"Saved working dir missing: {saved}; cannot resume without an explicit --pwd"
+        gone = (
+            "The folder of this session is gone: {path}. Name another one with --pwd."
         )
+        print(say(gone, path=saved))
         return False
-    print(f"Saved working dir no longer exists: {saved}")
+    print(say("The folder of this session is gone: {path}", path=saved))
     while True:
-        entered = input("New working dir (empty = cancel): ").strip()
+        entered = input(say("Go on in which folder? (Enter leaves) ")).strip()
         if not entered:
             return False
         if os.path.isdir(entered):
             return entered
-        print(f"Not a directory: {entered}")
+        print(say("This is not a folder: {path}", path=entered))
 
 
 async def _run(
@@ -224,25 +228,24 @@ async def _run(
             if not report.confirmation or not all(
                 issue.image.repairable for issue in report.issues
             ):
-                print("Restore the unavailable files before resuming.", file=sys.stderr)
-                if input(
-                    "Check again after restoring the files? [y/N] "
-                ).strip().lower() in {"y", "yes"}:
+                restore = "Put the missing files back before going on."
+                print(say(restore), file=sys.stderr)
+                if _agreed("Look again? [y/N] "):
                     confirmation = None
                     continue
-                print("Resume cancelled.")
+                print(say("Resume cancelled."))
                 return None
-            if input(
-                "Replace the missing images with text notes and resume? [y/N] "
-            ).strip().lower() not in {"y", "yes"}:
-                print("Resume cancelled.")
+            if not _agreed(
+                "Put a note in place of the missing pictures and go on? [y/N] "
+            ):
+                print(say("Resume cancelled."))
                 return None
             confirmation = report.confirmation
     async with engine:
         mark_startup("engine_entered", surface=surface)
         graph_id = next(iter(engine._topology.graphs.keys()), None)
         if graph_id is None:
-            print("Resume produced no graphs; session is empty.")
+            print(say("This session is empty."))
             return 1
         store = engine._session_stores[graph_id]
         focus = _pick_focus(engine, graph_id)
@@ -264,6 +267,10 @@ async def _run(
         else:
             await run_engine_with_tui(engine, focus, store)
         return 0
+
+
+def _agreed(question: str) -> bool:
+    return input(say(question)).strip().lower() in {"y", "yes"}
 
 
 def _inputs_left(path) -> dict[str, list[dict]]:

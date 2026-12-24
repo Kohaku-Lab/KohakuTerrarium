@@ -93,7 +93,7 @@ WORDS = {
     "full screen": ("全螢幕", "全屏", "全画面", "전체 화면", "Vollbild"),
     "go to…": ("前往…", "前往…", "移動…", "이동…", "wohin…"),
     "invite agent": (
-        "邀請代理",
+        "邀請 agent",
         "邀请 Agent",
         "エージェントを招待",
         "에이전트 초대",
@@ -318,7 +318,7 @@ WORDS = {
         "eine Kreatur hinzufügen",
     ),
     "invite an agent outside KT; who was invited": (
-        "邀請 KT 外的代理；看邀請過誰",
+        "邀請 KT 外的 agent；看邀請過誰",
         "邀请 KT 外的 Agent；看邀请过谁",
         "KT の外のエージェントを招待。招待した相手",
         "KT 밖의 에이전트 초대, 초대한 목록",

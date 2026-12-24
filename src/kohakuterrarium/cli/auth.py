@@ -2,6 +2,7 @@
 
 from kohakuterrarium.cli.identity.codex import login_cli as _codex_login
 from kohakuterrarium.cli.identity.keys import login_with_api_key
+from kohakuterrarium.cli.words import say
 from kohakuterrarium.llm.profiles.backend_registry import package_backend
 from kohakuterrarium.llm.profiles.backends import load_backends
 from kohakuterrarium.studio.identity.llm.backends import get_backend
@@ -14,8 +15,9 @@ def login_cli(provider: str, device_auth: bool = False) -> int:
     """
     backend = get_backend(provider)
     if backend is None:
-        print(f"Unknown provider: {provider}")
-        print(f"Known providers: {', '.join(sorted(load_backends()))}")
+        known = ", ".join(sorted(load_backends()))
+        unknown = "There is no provider '{name}'. There are: {names}"
+        print(say(unknown, name=provider, names=known))
         return 1
     # Codex uses OAuth only for the default endpoint; a custom base URL selects
     # API-key authentication consistently across bootstrap and UI availability.
@@ -24,8 +26,12 @@ def login_cli(provider: str, device_auth: bool = False) -> int:
     descriptor = package_backend(backend.backend_type)
     if descriptor is not None and descriptor.manages_own_credentials:
         print(
-            f"Provider {provider!r} (package {descriptor.package!r}) manages its "
-            "own login; KohakuTerrarium stores no credentials for it."
+            say(
+                "{name} is signed in to through its package {package}; "
+                "KT keeps no key for it.",
+                name=provider,
+                package=descriptor.package,
+            )
         )
         return 1
     return login_with_api_key(provider, backend.api_key_env)

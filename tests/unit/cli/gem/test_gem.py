@@ -60,12 +60,12 @@ def test_without_a_folder_it_is_said_to_see_the_whole_kt(server, capsys, tmp_pat
     assert not asked[-1][2].get("looks_after")
     answers["/api/gems/ruby"] = (200, WHOLE)
     assert _run("show", "ruby") == 0
-    assert "looks_after: (the whole KT alike)" in capsys.readouterr().out
+    assert "looks_after=(the whole KT alike)" in capsys.readouterr().out
     named = {**WHOLE, "looks_after": [str(tmp_path)]}
     answers["/api/gems/ruby"] = (200, named)
     assert _run("show", "ruby") == 0
     out = capsys.readouterr().out
-    assert f"looks_after: {tmp_path}" in out and "whole KT" not in out
+    assert f"looks_after={tmp_path}" in out and "whole KT" not in out
 
 
 def test_a_new_gem_without_a_model_is_not_called_ready(server, capsys, monkeypatch):

@@ -28,13 +28,13 @@
       </AccountRow>
     </div>
     <el-table v-else :data="admin.users" size="small" stripe>
-      <el-table-column :label="t('admin.users.username')" min-width="140">
+      <el-table-column :label="t('admin.users.username')" min-width="130">
         <template #default="{ row }">
           <span class="font-mono">{{ row.username }}</span>
           <el-tag v-if="row.id === selfId" size="small" effect="plain" class="ml-1">{{ t("admin.users.you") }}</el-tag>
         </template>
       </el-table-column>
-      <el-table-column :label="t('admin.users.role')" width="140">
+      <el-table-column :label="t('admin.users.role')" width="130">
         <template #default="{ row }">
           <el-select :model-value="row.role" size="small" @change="(v) => onRole(row, v)">
             <el-option value="user" :label="t('kinds.user')" />
@@ -42,7 +42,7 @@
           </el-select>
         </template>
       </el-table-column>
-      <el-table-column :label="t('kinds.column')" min-width="190">
+      <el-table-column :label="t('kinds.column')" min-width="170">
         <template #default="{ row }">
           <KindLabel v-if="row.role === 'admin'" :account="row" />
           <button v-else type="button" class="flex items-start gap-1 rounded hover:text-iolite" :title="t('kinds.edit', { username: row.username })" :data-test="`kind-edit-${row.username}`" @click="edited = row">
@@ -56,17 +56,17 @@
           <el-switch :model-value="row.is_active" @change="(v) => onActive(row, v)" />
         </template>
       </el-table-column>
-      <el-table-column :label="t('admin.users.created')" width="160">
+      <el-table-column :label="t('admin.users.created')" width="150">
         <template #default="{ row }">
           <span class="text-[12px] text-warm-400">{{ formatTs(row.created_at) }}</span>
         </template>
       </el-table-column>
-      <el-table-column :label="t('admin.users.lastLogin')" width="160">
+      <el-table-column :label="t('admin.users.lastLogin')" width="150">
         <template #default="{ row }">
           <span class="text-[12px] text-warm-400">{{ formatTs(row.last_login_at) }}</span>
         </template>
       </el-table-column>
-      <el-table-column :label="t('admin.users.actions')" width="90" align="right">
+      <el-table-column :label="t('admin.users.actions')" width="90" align="right" fixed="right">
         <template #default="{ row }">
           <el-button size="small" text type="danger" @click="onDelete(row)">
             {{ t("admin.users.delete") }}

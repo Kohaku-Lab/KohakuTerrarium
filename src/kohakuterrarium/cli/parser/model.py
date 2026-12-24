@@ -83,17 +83,17 @@ def add_doctor_subparser(subparsers) -> None:
         "target",
         nargs="?",
         default=None,
-        help="Optional creature config folder or @pkg/... ref to dry-run build",
+        help="Also check this creature: a folder, or @package/creatures/name",
     )
     p.add_argument(
         "--llm",
         default=None,
-        help="Model selector to validate (defaults to the configured default)",
+        help="The model to check (default: your default model)",
     )
     p.add_argument(
         "--ping",
         action="store_true",
-        help="Also make one real (billed) LLM round-trip",
+        help="Also ask the model one real question (it may cost a little)",
     )
 
 
@@ -101,8 +101,8 @@ def add_login(subparsers: Any) -> None:
     parser = subparsers.add_parser("login", help="Authenticate with a provider")
     parser.add_argument(
         "provider",
-        help="Provider name, e.g. codex, openai, anthropic, openrouter "
-        "('kt config key list' shows all)",
+        help="The provider, for example codex, openai, anthropic or openrouter "
+        "(kt config key list shows all)",
     )
     add_device_auth(parser)
 

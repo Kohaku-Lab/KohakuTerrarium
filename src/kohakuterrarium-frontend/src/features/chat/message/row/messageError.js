@@ -1,14 +1,36 @@
 /** What the box of a failed or stopped turn says, in the language of `t`. */
 
+// How the server begins these errors (llm/deferred_provider.py).
+const NO_USABLE_MODEL = "This creature has no usable model yet"
+const NO_MODEL_CHOSEN = "No LLM model configured and no default model set"
+
+/** Why a turn found no model ("" when none was ever chosen); null for any other error. */
+export function noModelReason(content) {
+  if (typeof content !== "string" || !content.startsWith(NO_USABLE_MODEL)) return null
+  const reason = content
+    .slice(NO_USABLE_MODEL.length)
+    .split(". Once ")[0]
+    .replace(/^[:\s]+/, "")
+  return reason.startsWith(NO_MODEL_CHOSEN) ? "" : reason
+}
+
+/** What to do without a model, for somebody who may connect one or not. */
+export function noModelText(t, mayConnect) {
+  return t(mayConnect ? "chat.noModel.text" : "chat.noModel.ask")
+}
+
 /** The headline: "Stopped", "Error", or the name of the error the server gave. */
 export function errorTitle(t, message) {
   if (message.stopped) return t("chat.row.stopped")
+  if (noModelReason(message.content) !== null) return t("chat.noModel.title")
   const type = message.errorType
   return !type || type === "Error" ? t("chat.row.error") : type
 }
 
 /** Why a turn was stopped, or "" when only the server's own sentence says it. */
 export function stopReason(t, message) {
+  const reason = noModelReason(message.content)
+  if (reason !== null) return [noModelText(t, true), reason].filter(Boolean).join("\n")
   const parts = message.stopParts
   if (!parts?.code) return ""
   const key = `chat.stopped.${parts.code}`

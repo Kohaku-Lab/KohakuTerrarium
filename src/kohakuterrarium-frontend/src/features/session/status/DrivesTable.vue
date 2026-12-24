@@ -1,5 +1,5 @@
 <template>
-  <StatusSection id="drives" :title="t('status.drives')" icon="i-carbon-task" :count="rows.length" :empty="!rows.length || !store.loaded" :loading="!store.loaded && !store.error" :empty-label="store.loaded ? t('status.none.drives') : store.error">
+  <StatusSection id="drives" :title="t('status.drives')" icon="i-carbon-task" :count="rows.length" :empty="!rows.length || !store.loaded" :loading="!store.loaded && !store.error" :empty-label="none">
     <template #actions><NewDrive /></template>
     <div v-if="isCompact">
       <button v-for="row in rows" :key="row.drive_id" type="button" class="kt-v2-line border-x-0 border-t-0 w-full min-h-14 flex items-center gap-3 px-4 py-2 border-b last:border-b-0 text-left active:bg-warm-200/60 dark:active:bg-warm-800" :data-test="`status-drive-${row.drive_id}`" @click="ctx.openSide('drive', { driveId: row.drive_id })">
@@ -43,6 +43,7 @@ import { computed } from "vue"
 
 import NewDrive from "@/features/session/drives/NewDrive.vue"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
+import { machinesAway } from "@/features/session/model/widgets/machinesAway"
 import { useSessionDrives } from "@/features/session/model/useSessionDrives"
 import { useV2T } from "@/features/session/model/v2Strings"
 import StatusSection from "@/features/session/status/StatusSection.vue"
@@ -67,6 +68,12 @@ function assigneeName(id) {
   if (!id) return t("status.unassigned")
   return names.value.get(id) || id
 }
+
+const away = machinesAway(ctx.chat)
+const none = computed(() => {
+  if (away.value) return t("widget.drives.away", { machine: away.value })
+  return store.loaded ? t("status.none.drives") : store.error
+})
 
 const changed = (row) => words.change(row, names.value, now.value)
 </script>

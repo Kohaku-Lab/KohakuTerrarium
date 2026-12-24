@@ -19,6 +19,7 @@ from kohakuterrarium.builtins.cli_rich.blocks.message import AssistantMessageBlo
 from kohakuterrarium.builtins.cli_rich.blocks.tool import ToolCallBlock
 from kohakuterrarium.builtins.cli_rich.live_region import render_to_ansi
 from kohakuterrarium.builtins.cli_rich.runtime import spawn
+from kohakuterrarium.builtins.command_words.turn_error import said_error
 from kohakuterrarium.builtins.cli_rich.theme import COLOR_USER, ICON_USER
 from kohakuterrarium.builtins.outputs.stdout import _write_safe
 from kohakuterrarium.llm.message import content_display_text
@@ -393,9 +394,9 @@ class SessionReplay:
 
         if etype == "processing_error":
             self._flush_text_buffer()
-            label = escape(str(data.get("error_type") or "Error"))
-            error = escape(str(data.get("error", "")))
-            self._committer.text(f"[red]✗ {label}:[/red] {error}")
+            kind, error = data.get("error_type") or "Error", data.get("error", "")
+            label, text = map(escape, said_error(str(kind), str(error)))
+            self._committer.text(f"[red]✗ {label}:[/red] {text}")
             return
 
     def _flush_text_buffer(self) -> None:

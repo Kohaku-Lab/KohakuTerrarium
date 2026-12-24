@@ -146,7 +146,6 @@ export default {
   "advanced.description":
     "フレームワークの YAML / JSON 設定ファイルへの直接アクセス。保存前にパースを検証し、ライブキャッシュを再読み込みします。",
   "advanced.colName": "名前",
-  "advanced.colPath": "パス",
   "advanced.colKind": "種類",
   "advanced.colSize": "サイズ",
   "advanced.colMtime": "更新日時",
@@ -188,7 +187,7 @@ export default {
   "serverLogs.clear": "クリア",
   "serverLogs.download": "ダウンロード",
   "settings.tabs.providers": "プロバイダー",
-  "settings.tabs.models": "カスタムモデル",
+  "settings.tabs.models": "モデル",
   "settings.tabs.mcp": "MCP サーバー",
   "settings.tabs.account": "アカウント",
   "settings.prefs.attentionHint": "入力が必要なときや応答が完了したときの通知方法を選択します。",
@@ -306,13 +305,12 @@ export default {
   "settings.keys.deleted": ({ provider }) => `${provider} の API キーを削除しました`,
   "settings.keys.deleteFailed": "API キーの削除に失敗しました",
   "settings.models.storageHint":
-    "カスタムモデルの設定は ~/.kohakuterrarium/llm_profiles.yaml に保存されます",
-  "settings.models.deleteConfirm": "このプロファイルを削除しますか？",
+    "自分のプリセットは ~/.kohakuterrarium/llm_profiles.yaml に保存されます",
+  "settings.models.deleteConfirm": "このプリセットを削除しますか？",
 
-  "settings.models.update": "更新",
-  "settings.models.saved": "プロファイル「{name}」を保存しました",
-  "settings.models.saveFailed": "プロファイルの保存に失敗しました",
-  "settings.models.deleted": "プロファイル「{name}」を削除しました",
+  "settings.models.saved": "プリセット「{name}」を保存しました",
+  "settings.models.saveFailed": "プリセットの保存に失敗しました",
+  "settings.models.deleted": "プリセット「{name}」を削除しました",
   "settings.models.setAsDefault": "既定に設定",
   "settings.models.setDefaultHint": "このプリセットを既定のクリーチャーモデルにします。",
   "settings.models.isDefault": "既定",
@@ -527,7 +525,7 @@ export default {
   "chat.row.serverRestarted": "サーバーが再起動しました。クリーチャーは続きから作業します。",
   "chat.unsent": "未送信",
   "chat.unsentHint":
-    "このメッセージが処理される前に KT が停止しました。送信するか、取り消してください。",
+    "このメッセージはクリーチャーに届いていません。送信するか、取り消してください。",
   "chat.unsentSend": "このメッセージを送信",
   "chat.queued": "待機中",
   "chat.waitingResult": "{name} の結果",
@@ -800,7 +798,7 @@ export default {
   "graph.toast.createFailed": "作成できませんでした",
   "graph.toast.sendFailed": "チャンネルに投稿できませんでした",
   "settings.drive.intro":
-    "ドライブは、一回のターンを超えて続く約束をクリーチャーに持たせます。ここでは、その実行環境と、マシンごとに有効にするドライブの登録を管理します。動いているドライブは、ワークスペースのドライブパネルで管理します。",
+    "ドライブは、一回のターンを超えて続く約束をクリーチャーに持たせます。ここでは、その実行環境と、マシンごとに有効にするドライブの種類を管理します。動いているドライブは、ワークスペースのドライブパネルで管理します。",
   "settings.drive.targetNode": "マシン",
   "settings.drive.nodeNote": "有効・無効と調整は、このマシン自身の設定に適用されます。",
   "settings.drive.loading": "ドライブの設定を読み込み中…",
@@ -851,13 +849,13 @@ export default {
   "settings.drive.field.presentationMaxBytes": "表示データの最大バイト数",
   "settings.drive.field.metadataMaxBytes": "メタデータの最大バイト数",
   "settings.drive.field.evidenceMaxBytes": "証拠の最大バイト数",
-  "settings.drive.registrationsTitle": "登録",
+  "settings.drive.registrationsTitle": "ドライブの種類",
   "settings.drive.registrationsCount": "（有効 {enabled} / 利用可能 {available}）",
   "settings.drive.noRegistrations":
-    "このマシンにはドライブの登録がありません。登録を含むパッケージをインストールするか、内蔵の generic を有効にしてください。",
+    "このマシンにはドライブの種類がありません。種類を含むパッケージをインストールするか、内蔵の generic を有効にしてください。",
   "settings.drive.noEnabledRegistration":
-    "実行環境は有効ですが、登録が一つも有効になっていません。このままでは保存できません。少なくとも一つ有効にしてください。",
-  "settings.drive.pendingDisableBefore": "無効にする登録:",
+    "実行環境は有効ですが、種類が一つも有効になっていません。このままでは保存できません。少なくとも一つ有効にしてください。",
+  "settings.drive.pendingDisableBefore": "無効にする種類:",
   "settings.drive.pendingDisableMiddle":
     "— 動作中のドライブを処理できなくなることがあります。適用の前に確認してください:",
   "settings.drive.drivesPanelLink": "ドライブパネル",
@@ -883,7 +881,7 @@ export default {
   "settings.drive.applyResult.restartRequired": "適用には再起動が必要です",
   "settings.drive.applyResult.rejected": "適用できませんでした",
   "settings.drive.card.conflictFallback":
-    "この種類は複数の登録が使っています。有効にする前に解決してください。",
+    "この種類は複数の場所から提供されています。有効にする前に解決してください。",
   "settings.drive.card.loadFailed": "このマシンで読み込めませんでした: {error}",
   "settings.drive.card.unknownImportError": "不明なインポートエラー",
   "settings.drive.card.promptContribution": "プロンプトへの追加",
@@ -893,7 +891,7 @@ export default {
   "settings.drive.card.autoWakeAria": "{name} を条件なしで自動的に再開",
   "settings.drive.card.options": "オプション",
   "settings.drive.card.noOptionSchema":
-    "この登録にはオプションの定義がありません。JSON で編集してください。",
+    "この種類にはオプションの定義がありません。JSON で編集してください。",
   "settings.drive.card.state.enabled": "有効",
   "settings.drive.card.state.conflict": "競合",
   "settings.drive.card.state.loadError": "読み込みエラー",
@@ -1051,7 +1049,7 @@ export default {
   "studio.model.letUserChooseHint":
     "モデルを固定しません。実行時にはユーザーの既定値（`kt model default`）を使います。",
   "studio.model.letUserChooseShort": "ユーザーの既定値",
-  "studio.model.orPick": "または特定のプロファイルを選択",
+  "studio.model.orPick": "または特定のプリセットを選択",
   "studio.model.userDefault": "default",
   "studio.model.notAvailable": "（利用不可）",
   "studio.model.noMatch": "一致するモデルはありません。",

@@ -196,13 +196,13 @@ class Settings:
         return [
             {
                 "label": say("Session model"),
-                "detail": entry.view.usage.model or "?",
+                "detail": self.shell.models.called(entry.view.usage.model) or "?",
                 "value": "model:session",
                 "group": "models",
             },
             {
                 "label": say("Default model"),
-                "detail": f"{default or say('(none)')} · {say('for new sessions')}",
+                "detail": f"{self.shell.models.called(default) or say('(none)')} · {say('for new sessions')}",
                 "value": "model:default",
                 "group": "models",
             },

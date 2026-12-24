@@ -79,7 +79,8 @@ async def test_reads_of_a_silent_machine_end_soon_and_name_it(tmp_path):
 async def test_a_closing_end_waits_for_what_has_not_left_yet(monkeypatch):
     """The short wait for the goodbye of a silent machine is not for a slow line."""
     monkeypatch.setattr(ws, "GOODBYE_SECONDS", 0.05)
-    transport, message = WebSocketTransport(), os.urandom(4_000_000)
+    monkeypatch.setattr(ws, "UNSENT_SECONDS", 40)
+    transport, message = WebSocketTransport(), os.urandom(2_000_000)
     server = await transport.serve("127.0.0.1:0")
     async with Wire(SimpleNamespace(_server=server)) as wire:
         wire.pace = (400_000, 0.02)
@@ -87,7 +88,7 @@ async def test_a_closing_end_waits_for_what_has_not_left_yet(monkeypatch):
         receiver = await anext(server.connections())
         # Else the system takes the whole message over at once.
         line = sender._ws.transport.get_extra_info("socket")
-        line.setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, 1)
+        line.setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, 16_384)
         sending = asyncio.create_task(sender.send_frame(message))
         await asyncio.sleep(0.05)
         closing = asyncio.create_task(sender.close())

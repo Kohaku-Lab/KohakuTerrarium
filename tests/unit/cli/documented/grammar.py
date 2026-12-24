@@ -23,12 +23,7 @@ def subcommands(parser: argparse.ArgumentParser) -> dict[str, argparse.ArgumentP
     """The commands below ``parser`` by name, aliases included, hidden ones left out."""
     for action in parser._actions:
         if isinstance(action, argparse._SubParsersAction):
-            hidden = {
-                choice.dest
-                for choice in action._choices_actions
-                if choice.help == argparse.SUPPRESS
-            }
-            return {k: v for k, v in action.choices.items() if k not in hidden}
+            return {k: v for k, v in action.choices.items() if k[:2] != "__"}
     return {}
 
 
@@ -40,7 +35,7 @@ def refusal(parse: Callable[[list[str]], object], argv: list[str]) -> str:
             parse(argv)
     except SystemExit as stop:
         if stop.code:
-            return err.getvalue().strip().splitlines()[-1]
+            return " ".join(err.getvalue().split())
     return ""
 
 

@@ -15,7 +15,7 @@ import math
 import sys
 import time
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, TextIO
 from uuid import uuid4
 
 from kohakuterrarium.cli.parser.run import TASK_BACKGROUND_WAIT
@@ -29,12 +29,14 @@ from kohakuterrarium.cli.piped_input import (
 from kohakuterrarium.cli.recipe_terminal import let_person_talk, person_at_terminal
 from kohakuterrarium.cli.run_end import RunEnd
 from kohakuterrarium.cli.session_file import session_dir
+from kohakuterrarium.cli.words import say, session as sentences, told
 from kohakuterrarium.core.config.load import load_agent_config
 from kohakuterrarium.external.types import is_guest
 from kohakuterrarium.llm.profiles.resolve import choose_login_of
 from kohakuterrarium.packages.resolve import resolve_any_path
 from kohakuterrarium.studio.hooks import register_group_hooks
 from kohakuterrarium.terrarium.creature.naming import as_member, record_key, root_id
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.fd_limit import raise_fd_limit
 from kohakuterrarium.utils.logging import (
     configure_utf8_stdio,
@@ -48,6 +50,8 @@ from kohakuterrarium.terrarium.engine.cli.terminal_input import (
     reads_terminal,
     replace_input,
 )
+
+said_error = deferred("kohakuterrarium.builtins.command_words.turn_error:said_error")
 
 logger = get_logger(__name__)
 
@@ -140,10 +144,10 @@ def run_agent_cli(
     try:
         path = resolve_any_path(agent_path)
     except (FileNotFoundError, ValueError) as exc:
-        print(f"Error: {exc}")
+        _print_error(exc)
         return 1
     if not path.exists():
-        print(f"Error: path not found: {agent_path}")
+        print(say("There is nothing at {path}.", path=agent_path))
         return 1
     if task is not None:
         refusal = _task_refusal(task, str(path), io_mode)
@@ -173,12 +177,17 @@ def run_agent_cli(
         if task is not None:
             print("Interrupted", file=sys.stderr)
             return TASK_INTERRUPTED
-        print("\nInterrupted")
+        print(say("\nInterrupted"))
         return 0
     except Exception as exc:
-        print(f"Error: {exc}", file=sys.stderr if task is not None else sys.stdout)
+        _print_error(exc, sys.stderr if task is not None else sys.stdout)
         logger.warning("kt run failed", error=str(exc), exc_info=True)
         return 1
+
+
+def _print_error(reason: object, to: TextIO | None = None) -> None:
+    said = told(str(reason), sentences.WORDS, say)
+    print(say("Error: {error}", error=said), file=to)
 
 
 def _task_refusal(task: str, path: str, io_mode: str | None) -> str:
@@ -230,7 +239,8 @@ async def _run_task(
         print(result.text)
     if result.ok:
         return 0
-    print(f"Error: {result.error or result.status}", file=sys.stderr)
+    kind, text = said_error("", str(result.error or result.status))
+    _print_error(f"{kind}. {text}" if kind else text, sys.stderr)
     return TASK_TIMED_OUT if result.status == "timeout" else TASK_FAILED
 
 
@@ -257,10 +267,10 @@ def resolve_then_run(
     if agent_path is None:
         if not (sys.stdin.isatty() and sys.stdout.isatty()):
             print(
-                "kt-cli / kt-tui need an interactive terminal to pick a creature.\n"
-                "Pass a creature or recipe explicitly "
-                "(e.g. `kt-cli @kt-biome/creatures/general`),\n"
-                "or run a configured creature headless with `kt run <path>`."
+                say(
+                    "Choosing from a list needs a terminal. Name the creature: {command}",
+                    command="kt run @kt-biome/creatures/general",
+                )
             )
             return 2
         agent_path = pick_runnable(io_mode)

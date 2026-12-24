@@ -194,10 +194,11 @@ it("says that it sleeps while the process of the creatures is stopped", async ()
   await open()
   const why = { response: { status: 503, data: { detail: "The part of KohakuTerrarium" } } }
   for (const one of ["get", "diary", "work", "results"]) gems[one].mockRejectedValue(why)
-  useNodeProcessStore().status = { separate: true, state: "stopped" }
+  const at = new Date(2026, 0, 5, 14, 20).getTime() / 1000
+  useNodeProcessStore().status = { separate: true, state: "stopped", next_try: at }
   await part("gem-wake").trigger("click")
   await flushPromises()
-  expect(part("gem-state").text()).toContain("process that runs your creatures")
+  expect(part("gem-state").text()).toContain("tries again at 14:20")
   expect(part("gem-state").text()).not.toContain("Next")
   expect(wrapper.find('[role="alert"]').exists()).toBe(false)
   for (const one of ["gem-wake", "gem-rest", "gem-talk"])

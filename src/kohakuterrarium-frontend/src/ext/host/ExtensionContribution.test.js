@@ -10,6 +10,7 @@ import { closeOwnerSocket, setOwnerSocketFactory } from "@/ext/host/ownerSocket"
 import { useOwner } from "@/ext/sdk/index"
 import { contributionComponents, extState, runtime } from "@/ext/host/state"
 import { SCOPE_INJECT_KEY } from "@/platform/scope/useScope"
+import { useChatStore } from "@/features/chat/store/chat"
 import { useInstancesStore } from "@/features/shell/store/instances"
 import api from "@/platform/api/api"
 
@@ -55,6 +56,23 @@ describe("ExtensionContribution", () => {
       session_id: "graph_1",
       creature_id: "alice",
     })
+  })
+
+  it("shows a panel again by itself once the machine of its creature is back", async () => {
+    const lost = { response: { status: 404, data: { detail: { error: "owner_not_loaded" } } } }
+    api.post.mockRejectedValue(lost)
+    contributionComponents.set("ext:alpha/p", { template: "<div class='real'>panel</div>" })
+    const chat = useChatStore("graph_1")
+    chat.activeTab = "alice"
+    chat.awayByTab = { alice: "desk" }
+    const wrapper = mountIn({ kind: "panel", id: "p", label: "P", owner: "plugin:counter" })
+    await flushPromises()
+    expect(wrapper.find("[data-test=ext-owner-absent]").text()).toContain("desk")
+
+    api.post.mockResolvedValue({ data: { state: {} } })
+    chat.awayByTab = {}
+    await flushPromises()
+    expect(wrapper.find(".real").exists()).toBe(true)
   })
 
   it("says above a page that it was made for another version, and leaves the page there", async () => {
