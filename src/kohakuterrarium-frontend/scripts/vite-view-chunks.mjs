@@ -47,9 +47,12 @@ const SOON_ROOTS = [
 ]
 
 /** The pages one tap away from the first screen, which open without the code of a session. */
-const PAGE_ROOTS = ["SettingsTab", "CatalogTab", "SavedSessionsTab"].map(
-  (name) => `/src/features/shell/tabs/kinds/${name}.vue`,
-)
+const PAGE_ROOTS = [
+  "shell/tabs/kinds/SettingsTab",
+  "shell/tabs/kinds/CatalogTab",
+  "shell/tabs/kinds/SavedSessionsTab",
+  "canvas/everywhere/PearlsPage",
+].map((path) => `/src/features/${path}.vue`)
 
 const DIALOGS = ["/src/design/dialog/laterDialogs.js"]
 

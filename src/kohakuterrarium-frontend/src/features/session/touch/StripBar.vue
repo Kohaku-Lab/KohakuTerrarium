@@ -13,6 +13,7 @@
       <span v-else class="flex-1 min-w-0 truncate">{{ t("touch.session.noJobs") }}</span>
     </button>
     <StripTabs v-else :tabs="tabs" :top="top" @pick="(row) => chat.openTab(row.key)" @hold="about" />
+    <button v-if="hasScreen" type="button" class="shrink-0 w-12 flex items-center justify-center text-lg text-warm-600 dark:text-warm-400 active:bg-warm-200/60 dark:active:bg-warm-800" :aria-label="vt('side.screen.title')" data-test="strip-screen" @click="ctx.openSide('screen')"><span class="i-carbon-screen" /></button>
   </div>
 </template>
 
@@ -22,17 +23,21 @@ import { computed } from "vue"
 import { toolName } from "@/features/chat/tools/chatToolGrouping"
 import SessionJar from "@/features/lab/touch/SessionJar.vue"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
+import { screensOf } from "@/features/session/model/sessionModel"
+import { useV2T } from "@/features/session/model/v2Strings"
 import { elapsedLabel } from "@/features/session/model/widgets/widgetData"
 import StripTabs from "@/features/session/touch/StripTabs.vue"
 import { insideStatus } from "@/features/session/touch/model/inside"
 import { shownJob, stripTabs } from "@/features/session/touch/model/strip"
+import { useAccessStore } from "@/platform/hosts/access"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /**
  * The strip over a phone's composer: the session in its jar, which opens all
  * that is inside it, then every conversation as a tab hanging from the chat.
  * A session with one conversation shows its running job instead. A held tab
- * tells about the creature. Touching it leaves the keyboard open. `top` draws
+ * tells about the creature. A creature with a screen adds the way to it at the
+ * end. Touching the strip leaves the keyboard open. `top` draws
  * it for a phone on its side, where it stands in the header.
  */
 const props = defineProps({ waiting: { type: Array, default: () => [] }, top: { type: Boolean, default: false } })
@@ -40,9 +45,12 @@ const props = defineProps({ waiting: { type: Array, default: () => [] }, top: { 
 const ctx = useSessionV2()
 const chat = ctx.chat
 const { t } = useI18n()
+const vt = useV2T()
+const access = useAccessStore()
 
 const tabs = computed(() => stripTabs(ctx.instance.value, chat, props.waiting))
 const creatures = computed(() => tabs.value.filter((row) => row.kind === "creature").map((row) => ({ id: row.key, name: row.name, status: insideStatus(row.creature, row.busy) })))
+const hasScreen = computed(() => access.isOpen("screen") && screensOf(ctx.instance.value).length > 0)
 const jobCount = computed(() => Object.keys(chat.runningJobs || {}).length)
 const job = computed(() => shownJob(chat.runningJobs))
 // `_jobTick` is the chat store's 1 s clock while jobs run.

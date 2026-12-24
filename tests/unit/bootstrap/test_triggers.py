@@ -38,8 +38,6 @@ class TestCreateTriggerBuiltin:
 
 class TestCreateTriggerCustom:
 
-    # ── create_trigger: bare-name fallback to package lookup ────────
-
     def test_a_class_with_options_still_gets_the_prompt(self, tmp_path):
         """The prompt goes to the class by name, the settings into ``options``."""
         (tmp_path / "trig.py").write_text(

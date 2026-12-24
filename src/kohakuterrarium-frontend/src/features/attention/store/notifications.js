@@ -4,6 +4,7 @@
  * - push({level, title, body, actions}) adds one. Auto-dismisses
  *   after timeoutMs (default 6s). Level: info | warn | error | ok.
  *   actions: [{label, run}], the buttons of the toast; each closes it.
+ *   onClose() runs once when the toast goes, after the action that closed it.
  * - dismiss(id) removes a toast (but keeps it in history).
  */
 
@@ -25,6 +26,7 @@ export const useNotificationsStore = defineStore("notifications", () => {
     body = "",
     actions = [],
     timeoutMs = DEFAULT_TIMEOUT,
+    onClose = null,
   } = {}) {
     const id = `n${nextId++}`
     const entry = {
@@ -33,6 +35,7 @@ export const useNotificationsStore = defineStore("notifications", () => {
       title,
       body,
       actions,
+      onClose,
       ts: new Date().toISOString(),
     }
     toasts.value = [...toasts.value, entry]
@@ -44,7 +47,10 @@ export const useNotificationsStore = defineStore("notifications", () => {
   }
 
   function dismiss(id) {
-    toasts.value = toasts.value.filter((t) => t.id !== id)
+    const toast = toasts.value.find((t) => t.id === id)
+    if (!toast) return
+    toasts.value = toasts.value.filter((t) => t !== toast)
+    toast.onClose?.()
   }
 
   function clearHistory() {

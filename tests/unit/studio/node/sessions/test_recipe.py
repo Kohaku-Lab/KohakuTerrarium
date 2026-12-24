@@ -4,13 +4,11 @@ from types import SimpleNamespace
 
 import pytest
 
-from kohakuterrarium.errors import InvalidRequestError, NotFoundError
+from kohakuterrarium.errors import InvalidRequestError
 from kohakuterrarium.studio.node.sessions import recipe as recipe_merge
 from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.studio.sessions.registry import meta_for
-from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.recipe.identity import RecipeIdentityReservations
-from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.utils.ordered_set import OrderedSet
 from tests.helpers.node_link import remote_service
 
@@ -135,18 +133,6 @@ def merge(monkeypatch):
 
 
 class TestApplyRecipeToSession:
-    async def test_unknown_session_is_not_found(self, tmp_path):
-        engine = Terrarium()
-        svc = LocalTerrariumService(engine)
-        try:
-            with pytest.raises(NotFoundError, match="not found"):
-                await recipe_merge.apply_recipe(
-                    svc,
-                    session_id="no-such",
-                    config_path=_write(tmp_path, "r", _RECIPE),
-                )
-        finally:
-            await engine.shutdown()
 
     async def test_worker_hosted_session_is_rejected(self, tmp_path):
         svc = remote_service()

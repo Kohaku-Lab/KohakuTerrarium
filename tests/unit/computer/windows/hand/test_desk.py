@@ -2,8 +2,7 @@
 
 import pytest
 
-from kohakuterrarium.computer.windows.hand.desk import WindowsDesk
-from tests.helpers.fake_windows import USERS, FakeApi
+from tests.helpers.fake_windows import USERS, FakeApi, desk_of
 
 
 @pytest.fixture
@@ -16,14 +15,14 @@ def api():
 
 def test_only_programs_of_the_desk_are_there(api):
     api.open(2, "Paint", (150, 80, 400, 300))
-    (window,) = WindowsDesk(api).windows()
+    (window,) = desk_of(api).windows()
     # counted from the corner of the desk, not of the monitor
     assert (window.title, window.x, window.y) == ("Paint", 50, 30)
 
 
 def test_a_new_window_goes_behind_the_users_and_into_the_desk(api):
     api.open(2, "Paint", (2000, -90, 5000, 300))
-    desk = WindowsDesk(api)
+    desk = desk_of(api)
     desk.windows()
     assert api.order == [1, 2] and api.front_window == 1
     assert api.there[2].box == (100, 50, 1000, 300)
@@ -33,7 +32,7 @@ def test_a_new_window_goes_behind_the_users_and_into_the_desk(api):
 
 
 def test_the_order_is_the_creatures_and_a_dialog_stays_on_its_window(api):
-    desk = WindowsDesk(api)
+    desk = desk_of(api)
     api.open(2, "Paint", (100, 50, 400, 300))
     api.open(3, "Notes", (100, 50, 400, 300))
     assert [w.id for w in desk.windows()] == [2, 3]
@@ -48,7 +47,7 @@ def test_the_order_is_the_creatures_and_a_dialog_stays_on_its_window(api):
 
 
 def test_a_minimised_window_can_be_seen_again(api):
-    desk = WindowsDesk(api)
+    desk = desk_of(api)
     api.open(2, "Paint", (100, 50, 400, 300))
     desk.windows()
     api.there[2].minimised = True
@@ -61,7 +60,7 @@ def test_a_window_of_the_user_is_drawn_smaller_and_never_moved(api):
     api.open(5, "Krita", (1000, 0, 2000, 1000), USERS, minimised=True)
     api.open(6, "Brushes", (1500, 100, 200, 100), USERS, owner=5)
     api.open(7, "Program Manager", (0, 0, 9, 9), USERS, furniture=True)
-    desk = WindowsDesk(api)
+    desk = desk_of(api)
     assert desk.others() == [(5, "Krita"), (1, "Bank")]
     assert [window.id for window in desk.windows()] == [2]
 

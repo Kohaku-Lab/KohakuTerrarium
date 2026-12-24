@@ -90,9 +90,11 @@ class Mutation:
 class DriveTransaction(Protocol):
     """One atomic unit of work. Reads see committed state; :meth:`apply`
     stages a :class:`Mutation`; nothing persists until :meth:`commit`.
-    ``changed`` says whether one was staged."""
+    ``changed`` says whether one was staged, and ``written`` which rows it wrote,
+    None when they are not known one by one."""
 
     changed: bool
+    written: set[str] | None
 
     async def begin(self) -> None: ...
     async def commit(self) -> None: ...

@@ -4,7 +4,6 @@ Both work without a terminal: the full-screen TUI on a driver of Textual that
 draws nothing, the inline CLI on a pipe and a sheet of paper.
 """
 
-import asyncio
 import html
 import io
 import re
@@ -160,11 +159,9 @@ class Inline:
                 ) from None
 
     async def type(self, text: str) -> None:
+        """The line and its Enter in one piece, as a program that was busy reads them."""
         self.turn_page()
-        self._pipe.send_text(text)
-        # Enter right behind the letters would count as a paste of several lines.
-        await asyncio.sleep(0.05)
-        self._pipe.send_text("\r")
+        self._pipe.send_text(f"{text}\r")
 
     def press(self, keys: str) -> None:
         self._pipe.send_text(keys)

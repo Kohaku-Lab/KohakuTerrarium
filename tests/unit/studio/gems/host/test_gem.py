@@ -2,6 +2,7 @@
 
 import asyncio
 import shutil
+from pathlib import Path
 from collections import deque
 
 import pytest
@@ -208,6 +209,21 @@ async def test_news_of_a_failed_wake_is_told_again_but_does_not_hurry(life, ruby
     assert 'Friend writes to you > "help"' in life.minds.read[-1]
     await life.pass_time(HOUR)
     assert len(life.wakes(start)) == 2
+
+
+async def test_a_wake_outlasts_a_silent_service(life, ruby):
+    """The time without an answer is none of the longest time a turn may take."""
+    ruby.session.creature.agent.outage.own = {"tries": 0}
+    ruby.gem.settings.longest_turn_hours = 1
+    life.minds.silent = True
+    start = life.clock.now()
+    ruby.wake_now()
+    await life.pass_time(5 * HOUR)
+    assert ruby.state() == "working" and life.wakes(start) == []
+    life.minds.silent = False
+    await life.pass_time(15 * 60)
+    (wake,) = life.wakes(start)
+    assert wake["outcome"] == "done" and wake["ended"] - start > 5 * HOUR
 
 
 async def test_talking_to_the_user_is_no_wake_and_none_begins_meanwhile(life, ruby):
@@ -418,6 +434,11 @@ async def test_with_limits_it_starts_work_and_comes_back(life, ruby):
     assert worker.agent.registry.get_tool("bash") is None
     own = ruby.session.creature.creature_id
     await life.end()
+    (life.folder / "work").mkdir()
+    life.reach = {
+        "folder": str(life.folder / "work"),
+        "protects": lambda path: "work" not in Path(path).parts,
+    }
     await life.begin()
     life.engine.set_limits(Limits(folders))
     start = life.clock.now()
@@ -426,6 +447,9 @@ async def test_with_limits_it_starts_work_and_comes_back(life, ruby):
     assert life.wakes(start)[-1]["outcome"] == "done"
     creature = life.ruby.session.creature
     assert creature.creature_id == own and creature.agent.limits is not None
+    # Its own folder is closed to it: it works on its ideas in that of the account.
+    words = str(creature.agent.controller.conversation.get_system_message().content)
+    assert str(life.folder / "work" / ".gems" / "ruby") in words
 
 
 async def test_a_wake_that_changed_a_file_did_not_do_nothing(life, tmp_path):

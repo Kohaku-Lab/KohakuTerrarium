@@ -1,5 +1,5 @@
 <template>
-  <div class="kt-graph-hub relative h-full w-full flex items-center justify-center gap-1 px-2 text-[11px] font-semibold transition-opacity" :class="data.dimmed ? 'opacity-25' : ''" :title="t('graph.flow.hubHint')">
+  <div class="kt-graph-hub relative h-full w-full flex items-center justify-center gap-1 px-2 kt-graph-text-line font-semibold transition-opacity" :class="data.dimmed ? 'opacity-25' : ''" :title="t('graph.flow.hubHint')">
     <Handle id="in" type="target" :position="Position.Top" class="kt-graph-port kt-graph-port--hidden" :connectable="false" />
     <Handle id="out" type="source" :position="Position.Bottom" class="kt-graph-port kt-graph-port--hidden" :connectable="false" />
     <span class="i-carbon-security shrink-0" />

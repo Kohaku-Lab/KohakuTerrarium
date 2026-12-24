@@ -132,6 +132,10 @@ async def _remote_access(caller: Caller, _: str) -> Any:
     return caller.websocket.app.state.remote_access.version
 
 
+async def _joining(caller: Caller, _: str) -> Any:
+    return caller.websocket.app.state.joining.overview()
+
+
 async def _prefs(caller: Caller, _: str) -> Any:
     """What was set for every browser of the user; not what one of them chose."""
     prefs = await run_in_io_executor(load_prefs, caller.user_id)
@@ -170,6 +174,7 @@ KINDS: dict[str, Kind] = {
     "metrics": Kind(_metrics, beats=2),
     "projects": Kind(_projects, beats=7),
     "remote_access": Kind(_remote_access),
+    "joining": Kind(_joining),
     "node": Kind(_node, news=True),
     "prefs": Kind(_prefs),
     "settings": Kind(_settings),

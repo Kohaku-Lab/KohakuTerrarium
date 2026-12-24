@@ -10,12 +10,9 @@ from typing import Any
 from kohakuterrarium.laboratory._internal.client import RequestFailedError
 from kohakuterrarium.laboratory.delivery.pace import last_to
 from kohakuterrarium.session.following import Follower, NotTakenError
+from kohakuterrarium.session.state_sync.shelves import Kept, Shelf
 from kohakuterrarium.session.state_sync.values import MOST_BYTES, digest, to_text
 from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.session.store.records.state_rows import (
-    keys_for_copy,
-    rows_for_copy,
-)
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -24,12 +21,12 @@ logger = get_logger(__name__)
 _JOIN_SECONDS = 1.0
 
 Read = Callable[[Callable[[SessionStore], Any]], Awaitable[Any]]
-# Whether each row is there, and those that can be read.
-Kept = tuple[dict[str, bool], dict[str, Any]]
+# Noted in place of a row when any may have changed.
+EVERY = None
 
 
 class StateTee(Follower):
-    """Sends each row of the ``state`` table that belongs to a copy of the session.
+    """Sends each row of a ``shelf`` that belongs to a copy of the session.
 
     ``read`` calls a function with the session's store. ``free`` is waited for before
     each piece, so that the records go first. Only the last value of a row is sent,
@@ -38,6 +35,7 @@ class StateTee(Follower):
 
     def __init__(
         self,
+        shelf: Shelf,
         session_id: str,
         read: Read,
         node: Any,
@@ -46,6 +44,7 @@ class StateTee(Follower):
         *,
         free: Callable[[], Awaitable[None]],
     ) -> None:
+        self._shelf = shelf
         self._read = read
         self._free = free
         self._at_close: Kept | None = None
@@ -56,11 +55,14 @@ class StateTee(Follower):
         self._sent_at = -_JOIN_SECONDS
         self._ends = asyncio.Event()
         self._last = last_to(node, target)
-        super().__init__(session_id, node, namespace, target, what="kept state")
+        super().__init__(session_id, node, namespace, target, what=shelf.what)
 
     def closing(self, store: SessionStore) -> None:
         """Note the rows of a store that closes, whose file is not opened again."""
-        self._at_close = _kept(store)
+        try:
+            self._at_close = self._shelf.read(store, None)
+        except Exception as exc:
+            self._not_there(exc)
 
     async def finish(self) -> bool:
         self._ends.set()
@@ -69,14 +71,16 @@ class StateTee(Follower):
     async def _bring(self, named: set[str] | None) -> bool:
         if named is not None:
             await self._join()
+            if EVERY in named:
+                named = None
         await self._free()
         try:
             there, rows = self._at_close or await self._read(
-                partial(_kept, named=named)
+                partial(self._shelf.read, named=named)
             )
             if named is not None and not all(there.values()):
                 named = None
-                there, rows = await self._read(_kept)
+                there, rows = await self._read(partial(self._shelf.read, named=None))
         except Exception as exc:
             self._not_there(exc)
             return False
@@ -86,7 +90,7 @@ class StateTee(Follower):
                 marks = {key: mark for key, (_, mark) in texts.items()}
                 # Rows that cannot be sent stay in the copy as they are.
                 unsent = sorted(there.keys() - marks.keys())
-                answer = await self._ask("state", marks=marks, unsent=unsent)
+                answer = await self._ask(self._shelf.type, marks=marks, unsent=unsent)
                 if answer["lacks"] is None:
                     raise NotTakenError(self._session_id)
                 lacks = set(answer["lacks"])
@@ -105,6 +109,7 @@ class StateTee(Follower):
     def _not_there(self, exc: Exception) -> None:
         logger.warning(
             "kept state not in the controller's copy",
+            what=self._what,
             session_id=self._session_id,
             error=str(exc),
         )
@@ -143,7 +148,7 @@ class StateTee(Follower):
         async def send(room: int) -> tuple[int, dict[str, Any]]:
             data = text[at : at + room]
             body = {**about, "offset": at, "data": data}
-            return len(data), await self._ask("state_piece", **body)
+            return len(data), await self._ask(self._shelf.piece_type, **body)
 
         at = 0
         while True:
@@ -157,8 +162,4 @@ class StateTee(Follower):
             at = answer["held"]
 
 
-def _kept(store: SessionStore, named: set[str] | None = None) -> Kept:
-    return keys_for_copy(store, named=named), rows_for_copy(store, named)
-
-
-__all__ = ["StateTee"]
+__all__ = ["EVERY", "StateTee"]

@@ -1,9 +1,12 @@
-"""The user's part of a screen: the live picture, and mouse and keyboard on request.
+"""The user's part of a screen: the live picture, and mouse and keyboard on it.
+
+The user's input goes to the screen at once, unless the creature is in the middle of
+a list of steps: then the user takes over first, which ends that list.
 
 Frames to the panel are ``{"type": "state", …}`` and ``{"type": "frame",
 "jpeg": bytes}``, and ``{"type": "missed", "sent": bool}`` when an input of the
-user did not reach the screen, or may not have. The panel sends ``start``, ``take``, ``give_back``, ``keep``
-and ``{"type": "input", "step": {…}}``.
+user did not reach the screen, or may not have. The panel sends ``start``, ``take``,
+``give_back``, ``keep`` and ``{"type": "input", "step": {…}}``.
 """
 
 import asyncio
@@ -109,14 +112,27 @@ class Panel:
                 control.give_back()
             case "keep":
                 control.touch()
-            case "input" if control.holder == USER and self._session.running:
-                control.touch()
+            case "input" if self._session.running and self._usable:
                 await self._input(message.get("step"))
+
+    @property
+    def _usable(self) -> bool:
+        return self._session.control.holder == USER or not self._session.doing
+
+    def _count(self, step: dict[str, Any]) -> None:
+        """Note what the user does; a pointer that only passes over takes nothing."""
+        control = self._session.control
+        if step["do"] == "move" and control.holder != USER:
+            return
+        control.use()
+        if step["do"] in ("down", "up"):
+            control.pressed = step["do"] == "down"
 
     async def _input(self, step: Any) -> None:
         viewer = await self._connected()
         try:
             for one in checked_steps(step, viewer.size, INPUTS):
+                self._count(one)
                 await self._perform(viewer, one)
         except StepUnsureError:
             await self._send({"type": "missed", "sent": True})
@@ -159,6 +175,7 @@ class Panel:
             "type": "state",
             "place": self._session.place.id,
             "running": self._session.running,
+            "doing": self._session.doing,
             "window": asdict(at_work) if (at_work := self._session.at_work) else None,
             # the screen may be turned while the creature does not look
             "size": list((self._viewer or self._session).size or ()),

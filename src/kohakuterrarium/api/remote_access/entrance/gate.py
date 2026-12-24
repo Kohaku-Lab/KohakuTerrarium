@@ -71,6 +71,8 @@ class EntranceGate:
         # Unset until the way is known: then nobody is let in.
         self.address: Address | None = None
         self.pairing_open = False
+        # Unset while the address is open for agents only: a device is then a stranger.
+        self.for_devices = True
         # Set while the address closes: nobody gets in any more, paired or not.
         self.closing = False
 
@@ -85,7 +87,8 @@ class EntranceGate:
             await Response(status_code=503)(scope, receive, send)
             return
         headers = Headers(scope=scope)
-        device = self._device_of(headers) if self._is_for_here(headers) else None
+        known = self.for_devices and self.is_for_here(headers)
+        device = self._device_of(headers) if known else None
         if device is None:
             await self._answer_stranger(scope, receive, send, headers)
             return
@@ -100,7 +103,7 @@ class EntranceGate:
             device.id, self._app, self._scope_for_app(scope, device), receive, send
         )
 
-    def _is_for_here(self, headers: Headers) -> bool:
+    def is_for_here(self, headers: Headers) -> bool:
         """Whether the request names this entrance's own address."""
         hosts = headers.getlist("host")
         return (
@@ -135,7 +138,7 @@ class EntranceGate:
             and scope["type"] == "http"
             and scope["method"] == "POST"
             and self.pairing_open
-            and self._is_for_here(headers)
+            and self.is_for_here(headers)
             and self._is_own_page(headers)
         ):
             body = await read_small_json(Request(scope, receive))
@@ -150,7 +153,7 @@ class EntranceGate:
             scope["type"] == "http"
             and scope["method"] == "GET"
             and "text/html" in headers.get("accept", "")
-            and self._is_for_here(headers)
+            and self.is_for_here(headers)
         )
         if wants_page:
             answer = Response(PAGE, 401, PAGE_HEADERS)

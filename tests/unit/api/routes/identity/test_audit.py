@@ -1,6 +1,7 @@
 """``/api/audit``: login facts, who may read it, and its buttons."""
 
 from datetime import datetime
+from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
@@ -73,7 +74,10 @@ def test_an_open_address_counts_only_the_devices_that_get_in_there(
         remote = client.app.state.remote_access
         ids = [f["id"] for f in client.get("/api/audit").json()["findings"]]
         assert finding not in ids
-        remote._state, remote._way, remote._origin = "open", way, address
+        opening = SimpleNamespace(
+            way=SimpleNamespace(id=way), state="open", origin=address, audiences=[]
+        )
+        remote._phones.use(opening)
         for name, place in [("iPhone", "https://a.example"), ("iPad", "home")]:
             remote.devices.add(name, place)
         remote.devices.add("old phone", "https://gone.example")

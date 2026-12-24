@@ -29,6 +29,20 @@ WORDS: dict[str, tuple[str, ...]] = {
         "{address}에는 페어링한 기기만 들어올 수 있습니다(현재 {devices}대). 각 기기는 터미널을 포함해 여기서 할 수 있는 모든 일을 할 수 있습니다.",
         "Unter {address} kommen nur gekoppelte Geräte herein (bisher {devices}). Jedes davon kann alles, was du hier kannst, auch das Terminal benutzen.",
     ),
+    "Agents elsewhere can use this computer": (
+        "外面的 agent 能使用這台電腦",
+        "外面的 agent 能使用这台电脑",
+        "外部のエージェントがこのコンピューターを使えます",
+        "외부 에이전트가 이 컴퓨터를 사용할 수 있습니다",
+        "Agenten von außen können diesen Computer benutzen",
+    ),
+    "Only agents you allowed get in at {address} ({agents} so far). They can change files and run commands on this computer.": (
+        "在 {address}，只有你允許過的 agent 進得來（目前 {agents} 個）。它們能在這台電腦上修改檔案、執行指令。",
+        "在 {address}，只有你允许过的 agent 进得来（目前 {agents} 个）。它们能在这台电脑上修改文件、执行命令。",
+        "{address} に入れるのは許可したエージェントだけです（現在 {agents} 件）。このコンピューターでファイルの変更とコマンドの実行ができます。",
+        "{address}에는 허용한 에이전트만 들어올 수 있습니다(현재 {agents}개). 이 컴퓨터에서 파일을 고치고 명령을 실행할 수 있습니다.",
+        "Unter {address} kommen nur Agenten herein, die du erlaubt hast (bisher {agents}). Sie können auf diesem Computer Dateien ändern und Befehle ausführen.",
+    ),
     "Paired devices on your own network can use this computer": (
         "你自己網路裡配對過的裝置能使用這台電腦",
         "你自己网络里配对过的设备能使用这台电脑",
@@ -42,6 +56,20 @@ WORDS: dict[str, tuple[str, ...]] = {
         "{address} に入れるのはペアリングした端末だけです（現在 {devices} 台）。どの端末も、ターミナルを含めてここでできることをすべて行えます。",
         "{address}에는 페어링한 기기만 들어올 수 있습니다(현재 {devices}대). 각 기기는 터미널을 포함해 여기서 할 수 있는 모든 일을 할 수 있습니다.",
         "Unter {address} kommen nur gekoppelte Geräte herein (bisher {devices}). Jedes davon kann alles, was du hier kannst, auch das Terminal benutzen.",
+    ),
+    "Other machines can join at an address on your network": (
+        "別台機器可以從你網路上的一個位址加入",
+        "别的机器可以从你网络上的一个地址加入",
+        "ほかのマシンが、自分のネットワーク上のアドレスから参加できます",
+        "다른 컴퓨터가 네트워크의 주소로 참여할 수 있습니다",
+        "Andere Maschinen können unter einer Adresse in deinem Netzwerk beitreten",
+    ),
+    "At {address} a machine gets in only with the pass code. Creatures can then run there, with their conversations and the model logins they need. Creatures on other machines now: {creatures}; they go on there when you switch this off.": (
+        "在 {address}，機器要有通行碼才進得來。之後生物可以在那裡執行，帶著它們的對話和需要的模型登入。別台機器上現在有 {creatures} 隻生物；關掉後它們會在那邊繼續。",
+        "在 {address}，机器要有通行码才进得来。之后生物可以在那里运行，带着它们的对话和需要的模型登录。别的机器上现在有 {creatures} 只生物；关掉后它们会在那边继续。",
+        "{address} に入れるのは、パスコードを持つマシンだけです。そこでクリーチャーが、会話と必要なモデルのログイン情報を使って動けるようになります。今ほかのマシンにいるクリーチャー：{creatures}。オフにしてもそこで動き続けます。",
+        "{address}에는 통행 코드가 있는 컴퓨터만 들어올 수 있습니다. 그러면 크리처가 대화와 필요한 모델 로그인을 가지고 그곳에서 실행될 수 있습니다. 지금 다른 컴퓨터에 있는 크리처: {creatures}. 꺼도 그곳에서 계속 실행됩니다.",
+        "Unter {address} kommt eine Maschine nur mit dem Zugangscode herein. Kreaturen können dann dort laufen, mit ihren Gesprächen und den Modell-Anmeldungen, die sie brauchen. Kreaturen auf anderen Maschinen jetzt: {creatures}; sie machen dort weiter, wenn du das ausschaltest.",
     ),
     "Paired devices not used for {days} days": (
         "{days} 天沒有用過的配對裝置",

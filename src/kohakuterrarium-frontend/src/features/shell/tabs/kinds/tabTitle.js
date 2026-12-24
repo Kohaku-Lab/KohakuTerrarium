@@ -17,6 +17,8 @@ export function tabTitle(tab, t) {
       return tab.config_name || tab.name || "session"
     case "saved-sessions":
       return t("lab.history.title")
+    case "pearls":
+      return t("pearl.list.title")
     case "studio-editor":
       if (tab.entityKind === "creature") return `${tab.entity} · ${t("shell.tab.suffix.creature")}`
       if (tab.entityKind === "module") return `${tab.entity} · ${t("shell.tab.suffix.module")}`

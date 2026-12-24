@@ -1,13 +1,14 @@
 <template>
   <div ref="rootEl" class="relative flex flex-col items-end gap-2" data-test="v2-dock">
     <div v-if="moreOpen" class="kt-v2-float kt-v2-edge absolute bottom-full right-0 z-10 mb-2 rounded-lg border shadow-lg py-1 w-52 overflow-y-auto" :style="{ maxHeight: `${room}px` }" data-test="v2-dock-more-menu">
-      <button v-for="item in more" :key="item.id" class="w-full flex items-center gap-2 px-3 py-1.5 kt-text-body text-left text-warm-700 dark:text-warm-200 hover:bg-warm-100 dark:hover:bg-warm-800" :data-test="`v2-more-${item.id}`" @click="openMore(item)"><span :class="item.icon" />{{ item.title || t(item.target === "side" ? `side.${item.id}.title` : `widget.${item.id}.title`) }}</button>
+      <button v-for="item in more" :key="item.id" class="w-full flex items-center gap-2 px-3 py-1.5 kt-text-body text-left text-warm-700 dark:text-warm-200 hover:bg-warm-100 dark:hover:bg-warm-800" :data-test="`v2-more-${item.id}`" @click="openMore(item)"><span :class="item.icon" />{{ item.title || titleOf(item) }}</button>
     </div>
 
     <div class="kt-v2-float kt-v2-edge flex items-center gap-0.5 rounded-full border shadow-sm p-0.5">
       <template v-if="expanded">
-        <button v-for="item in items" :key="item.id" class="h-7 px-2 rounded-full flex items-center gap-1 kt-text-body hover:bg-warm-100 dark:hover:bg-warm-800" :class="isActive(item.id) ? 'text-iolite bg-iolite/10' : 'text-warm-600 dark:text-warm-300'" :title="item.title || t(`widget.${item.id}.title`)" :data-test="`v2-dock-${item.id}`" @click="pick(item.id)">
-          <span :class="item.icon" /><span class="font-mono">{{ item.label ?? item.count }}</span>
+        <button v-for="item in items" :key="item.id" class="h-7 px-2 rounded-full flex items-center gap-1 kt-text-body hover:bg-warm-100 dark:hover:bg-warm-800" :class="isActive(item) ? 'text-iolite bg-iolite/10' : 'text-warm-600 dark:text-warm-300'" :title="item.title || titleOf(item)" :data-test="`v2-dock-${item.id}`" @click="pick(item)">
+          <span :class="item.icon" /><span v-if="item.target === 'side'">{{ titleOf(item) }}</span
+          ><span v-else class="font-mono">{{ item.label ?? item.count }}</span>
         </button>
         <button class="h-7 px-2 rounded-full flex items-center kt-text-body hover:bg-warm-100 dark:hover:bg-warm-800" :class="moreOpen ? 'text-iolite' : 'text-warm-500'" :title="t('dock.more')" ref="moreEl" data-test="v2-dock-more" @click="toggleMore"><span class="i-carbon-overflow-menu-horizontal" /></button>
         <button class="h-7 w-7 rounded-full flex items-center justify-center text-warm-400 hover:bg-warm-100 dark:hover:bg-warm-800" :title="t('dock.collapse')" @click="setExpanded(false)"><span class="i-carbon-chevron-right" /></button>
@@ -26,7 +27,7 @@ import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref }
 
 import { useSessionCanvas } from "@/features/session/model/canvas/sessionCanvas"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
-import { dockItems, moreItems } from "@/features/session/model/sessionModel"
+import { dockItems, moreItems, screensOf } from "@/features/session/model/sessionModel"
 import { formatTokens } from "@/features/session/model/status/statusModel"
 import { useContextFill, useUsage } from "@/features/session/model/status/useUsage"
 import { useSessionDrives } from "@/features/session/model/useSessionDrives"
@@ -63,9 +64,12 @@ const room = ref(0)
 const panels = computed(() => dockPanelList().map((panel) => ({ id: panel.key, icon: panel.icon, label: "", title: panel.label, target: "widget", button: panel.button })))
 const extensionItems = computed(() => panels.value.filter((panel) => panel.button))
 const driveCount = computed(() => (drives.loaded ? drives.order.length : 0))
+const screens = computed(() => (access.isOpen("screen") ? screensOf(ctx.instance.value).length : 0))
+const titleOf = (item) => t(`${item.target === "side" ? "side" : "widget"}.${item.id}.title`)
 const items = computed(() => [...builtinItems.value, ...extensionItems.value])
 const builtinItems = computed(() =>
   dockItems({
+    screens: screens.value,
     drives: driveCount.value,
     jobs: Object.keys(ctx.chat.runningJobs || {}).length,
     artifacts: canvas.entries.value.length,
@@ -76,16 +80,20 @@ const builtinItems = computed(() =>
     },
   }),
 )
-const more = computed(() => [...moreItems({ drives: driveCount.value }).filter((item) => access.isOpen(item.id)), ...panels.value.filter((panel) => !panel.button)])
+const more = computed(() => [...moreItems({ drives: driveCount.value, screens: screens.value }).filter((item) => access.isOpen(item.id)), ...panels.value.filter((panel) => !panel.button)])
 const total = computed(() => builtinItems.value.reduce((sum, i) => sum + (i.count || 0), 0))
 
-function isActive(id) {
-  return ctx.widget.value === id || (ctx.side.value?.kind === "widget" && ctx.side.value.payload?.id === id)
+function isActive({ id, target }) {
+  const side = ctx.side.value
+  if (target === "side") return side?.kind === id
+  return ctx.widget.value === id || (side?.kind === "widget" && side.payload?.id === id)
 }
 
-// The button of a pinned window closes it, like the one of an open window.
-function pick(id) {
-  if (ctx.widget.value !== id && isActive(id)) ctx.closeSide()
+// The button of what stands beside the chat closes it, like the one of an open window.
+function pick(item) {
+  const { id, target } = item
+  if (ctx.widget.value !== id && isActive(item)) ctx.closeSide()
+  else if (target === "side") ctx.openSide(id)
   else ctx.openWidget(id)
 }
 

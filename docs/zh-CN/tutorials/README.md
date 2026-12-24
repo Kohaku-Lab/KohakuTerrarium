@@ -15,7 +15,7 @@ tags:
 
 ## 开始
 
-- [第一只生物](first-creature.md)：编写一个最小 Agent，理解配置结构。
+- [第一只生物](first-creature.md)：拿一只现成的生物来运行，再改成自己的。
 - [第一个生态瓶（Terrarium）](first-terrarium.md)：连接两只生物，并配置 Channel。
 - [第一个 Python 嵌入](first-python-embedding.md)：在 Python 代码中运行 Agent。
 - [第一个自定义工具](first-custom-tool.md)：编写自己的 Tool 类。

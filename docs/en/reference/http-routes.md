@@ -23,14 +23,14 @@ server shows the types.
 |---|---|---|
 | `GET /api/sessions/active` | Return every active session in the unified shape. |  |
 | `GET /api/sessions/active/agents` | Return single-creature sessions in the legacy agent shape. |  |
-| `POST /api/sessions/active/agents` |  | `?wait, operation` `{config_path*, llm, pwd, name, on_node, watched}` |
+| `POST /api/sessions/active/agents` |  | `?wait, operation` `{config_path*, llm, pwd, name, name_suggested, on_node, watched}` |
 | `DELETE /api/sessions/active/agents/{creature_id}` |  | `?wait, operation` |
 | `GET /api/sessions/active/agents/{creature_id}` | Return a graph or creature identifier in the legacy agent shape. |  |
 | `POST /api/sessions/active/agents/{creature_id}/rename` |  | `{name*}` |
-| `POST /api/sessions/active/creature` | Start a single-creature session on the host or a selected worker. | `?wait, operation` `{config_path*, llm, pwd, name, on_node, watched}` |
-| `POST /api/sessions/active/terrarium` | Start the complete recipe on the explicitly selected runtime node. | `?wait, operation` `{config_path*, llm, pwd, name, on_node, watched}` |
+| `POST /api/sessions/active/creature` | Start a single-creature session on the host or a selected worker. | `?wait, operation` `{config_path*, llm, pwd, name, name_suggested, on_node, watched}` |
+| `POST /api/sessions/active/terrarium` | Start the complete recipe on the explicitly selected runtime node. | `?wait, operation` `{config_path*, llm, pwd, name, name_suggested, on_node, watched}` |
 | `GET /api/sessions/active/terrariums` | Return multi-creature sessions in the legacy terrarium shape. |  |
-| `POST /api/sessions/active/terrariums` |  | `?wait, operation` `{config_path*, llm, pwd, name, on_node, watched}` |
+| `POST /api/sessions/active/terrariums` |  | `?wait, operation` `{config_path*, llm, pwd, name, name_suggested, on_node, watched}` |
 | `DELETE /api/sessions/active/terrariums/{session_id}` |  | `?wait, operation` |
 | `GET /api/sessions/active/terrariums/{session_id}` | Return a graph or creature identifier in the legacy terrarium shape. |  |
 | `POST /api/sessions/active/terrariums/{session_id}/rename` |  | `{name*}` |
@@ -85,11 +85,11 @@ server shows the types.
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/diff` | Return one changed file's hunks; `path` is relative to the repository. | `?path*, old_path, root, context` |
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/env` | The environment of the creature's machine; not for limited accounts. |  |
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/events/{event_id}` | Lazy single-event fetch: full tool/subagent output on expand. |  |
-| `POST /api/sessions/{session_id}/creatures/{creature_id}/go-on` | Have a creature go on with the turn that a crash cut off. |  |
+| `POST /api/sessions/{session_id}/creatures/{creature_id}/go-on` | Have a creature go on with a turn that a crash or a silent service cut off. |  |
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/history` | Return one bounded history page for a creature or channel tab. | `?since_event_id, paged, stream, limit, before, after, history_id, shared_paths, around` |
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/history/detail` | Retrieve a full history record identified by an opaque detail token. | `?stream*, ref*, history_id*` |
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/input` | The inputs that wait until the creature's machine is back, oldest first. |  |
-| `POST /api/sessions/{session_id}/creatures/{creature_id}/input` | Give a creature an input; `waiting` tells the entry when its machine is away. | `{content*, event_id*, branch_view}` |
+| `POST /api/sessions/{session_id}/creatures/{creature_id}/input` | Give a creature an input; `waiting` tells the entry when its machine is away. | `{content*, event_id*, branch_view, by}` |
 | `DELETE /api/sessions/{session_id}/creatures/{creature_id}/input/{event_id}` | Withdraw an input that waits; `withdrawn` is false when it is on its way. |  |
 | `POST /api/sessions/{session_id}/creatures/{creature_id}/interrupt` |  | `{send_now}` |
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/jobs` |  |  |
@@ -105,6 +105,7 @@ server shows the types.
 | `POST /api/sessions/{session_id}/creatures/{creature_id}/modules/{module_type}/{name}/toggle` |  |  |
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/native-tool-options` |  |  |
 | `PUT /api/sessions/{session_id}/creatures/{creature_id}/native-tool-options` |  | `{tool*, values}` |
+| `POST /api/sessions/{session_id}/creatures/{creature_id}/outage` | End the wait of a creature for the service of its model. | `{stop}` |
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/pearls` | The creature's pearls with their versions, on the given or selected branch. | `?branch_view` |
 | `POST /api/sessions/{session_id}/creatures/{creature_id}/pearls` | Keep text or a picture as a pearl; returns the pearls and its `pearl_id`. | `{kind*, title, content, artifact}` |
 | `DELETE /api/sessions/{session_id}/creatures/{creature_id}/pearls/{pearl_id}` | Delete a pearl with every version; returns the pearls left. |  |
@@ -190,7 +191,7 @@ server shows the types.
 | `GET /api/sessions/{session_name}/history/{target}` | Return one bounded history page for an agent, root, or channel target. | `?paged, stream, limit, before, after, history_id, shared_paths, around` |
 | `GET /api/sessions/{session_name}/history/{target}/detail` | Retrieve the full value for a saved or live-store history preview. | `?stream*, ref*, history_id*` |
 | `PUT /api/sessions/{session_name}/project` |  | `{project_id*}` |
-| `POST /api/sessions/{session_name}/resume` | Share one canonical in-flight resume and reject conflicting intents. | `?wait, operation` `{on_node, members, pwd, workspace_overrides, member_workspace_overrides, member_pwd_overrides, image_repair_confirmation, member_image_repair_confirmations}` |
+| `POST /api/sessions/{session_name}/resume` | Resume a session once, for all who ask for it. | `?wait, operation` `{on_node, members, pwd, workspace_overrides, member_workspace_overrides, member_pwd_overrides, image_repair_confirmation, member_image_repair_confirmations}` |
 | `POST /api/sessions/{session_name}/resume/preflight` | Inspect local session workspaces without creating a runtime. | `{on_node, members, pwd, workspace_overrides, member_workspace_overrides, member_pwd_overrides}` |
 | `GET /api/sessions/{session_name}/search` | Search a session's history by keywords or meaning. | `?q*, mode, k, agent, type, tool, wait` |
 | `POST /api/sessions/{session_name}/search/build` | Validate a build request and return its progress WebSocket path. | `{embedder, model, dimensions, force}` |
@@ -393,6 +394,7 @@ server shows the types.
 | `POST /api/settings/backends` | Validate and persist an LLM backend record. | `{name*, backend_type, base_url, api_key_env, provider_name, provider_native_tools, api_dialect, parallel}` |
 | `DELETE /api/settings/backends/{name}` | Delete a user's LLM backend, with `presets` its presets too. | `?presets` |
 | `POST /api/settings/backends/{name}/models` | Read the named host provider's catalog without saving presets. | `?refresh, revalidate` |
+| `PUT /api/settings/backends/{name}/outage` | Change how a provider that does not answer is asked again. | `{enabled, tries, first_wait}` |
 | `POST /api/settings/codex-login` | Run the Codex OAuth flow on the targeted node. | `?node` |
 | `POST /api/settings/codex-login-stream` | Run a Codex sign-in as a line-delimited JSON event stream. | `?node, way` |
 | `POST /api/settings/codex-reset-consume` | Redeem a Codex reset credit on the targeted node. | `?node` `{idempotency_key, credit_id}` |
@@ -410,7 +412,7 @@ server shows the types.
 | `GET /api/settings/config-files` | List whitelisted configuration files without blocking the event loop. |  |
 | `GET /api/settings/config-files/{name}/content` | Read one whitelisted configuration file through the I/O executor. |  |
 | `PUT /api/settings/config-files/{name}/content` | Admin-gated write of one whitelisted configuration file. | `{content*, sha256_expected}` |
-| `GET /api/settings/default-model` | Return the configured default model profile name. |  |
+| `GET /api/settings/default-model` | The default model with its options, and whether it has one that is unknown. |  |
 | `POST /api/settings/default-model` | Persist the default model, resolving the request to `provider/name`. | `{name*}` |
 | `GET /api/settings/drives` | Return availability, enablement, and load status for the target node. | `?node` |
 | `PUT /api/settings/drives` | Persist validated settings under an explicit optimistic precondition. | `?node` `{settings*, expected_revision, expected_exists}` |
@@ -507,6 +509,16 @@ server shows the types.
 | Route | Purpose | Takes |
 |---|---|---|
 | `GET /api/remote-access` | The switch, the code to scan, a device that waits, and the allowed devices. |  |
+| `POST /api/remote-access/agents/close` | Shut every agent out; paired devices keep an address they use as well. |  |
+| `POST /api/remote-access/agents/expect` | The user adds an agent now: the pages ask by themselves when it comes. |  |
+| `POST /api/remote-access/agents/folders` | Let agents start in a folder. | `{path*}` |
+| `DELETE /api/remote-access/agents/folders/{name}` | Take a folder off the list and end what agents run in it; its files stay. |  |
+| `POST /api/remote-access/agents/keys` | Make an address with a key for an agent that cannot sign in. | `{name}` |
+| `POST /api/remote-access/agents/open` | Start opening a way for agents; the status tells how it goes. | `{way*}` |
+| `POST /api/remote-access/agents/requests/{request_id}` | Allow or refuse an agent that waits. | `{allow*}` |
+| `DELETE /api/remote-access/agents/{agent_id}` | Shut one agent out; to come back it has to be allowed again. |  |
+| `PATCH /api/remote-access/agents/{agent_id}` | Give an agent a screen or the whole KT, or take it back. | `{screen, manage}` |
+| `GET /api/remote-access/agents/{agent_id}/address` | The address of an agent with a key; whoever knows it is that agent. |  |
 | `POST /api/remote-access/close` | Close the tunnel and the entrance; every device is cut off. |  |
 | `POST /api/remote-access/code` | Show a code for one more device. |  |
 | `DELETE /api/remote-access/devices/{device_id}` | Forget a device and end what it has open. |  |
@@ -519,7 +531,7 @@ server shows the types.
 | `POST /api/remote-access/ways/{way_id}/download` | Get the program a way needs; asked for only after the user agreed. |  |
 | `POST /api/remote-access/ways/{way_id}/login` | Open the login page of the company a fixed address belongs to. |  |
 | `DELETE /api/remote-access/ways/{way_id}/setup` | Forget a fixed address here; it stays in the user's account. |  |
-| `POST /api/remote-access/ways/{way_id}/setup` | Take what the user typed for a fixed address; a key is never returned. | `{name, key}` |
+| `POST /api/remote-access/ways/{way_id}/setup` | Take what the user typed for a fixed address; a key is never returned. | `{name, key, program}` |
 
 ## Machines
 
@@ -531,6 +543,9 @@ server shows the types.
 | `PUT /api/lab/clients/{node_id}/at-login` | Switch it on a connected worker, which runs on; returns what holds then. | `?account` `{on*}` |
 | `POST /api/lab/clients/{node_id}/block` | Keep out the machine of worker `node_id`, under any name; evict it if connected. | `?account` `{reason}` |
 | `POST /api/lab/clients/{node_id}/disconnect` | Evict a connected client without preventing a later reconnect. | `?account` |
+| `GET /api/lab/joining` | Whether other machines may join, where, what is in the way, and who is here. |  |
+| `PUT /api/lab/joining` | Open, close or move the address for other machines; it holds at once. | `{on, place, port, address}` |
+| `GET /api/lab/joining/token` | The token the caller's machines join with, for the command on the page. |  |
 | `POST /api/lab/pairing-tokens/rotate` | Install a fresh token for new joins, for the caller or for `account`. | `?account` |
 | `GET /api/lab/status` | Return lab mode, bind address, and the workers of the caller or `account`. | `?account` |
 | `GET /api/node` | Whether the process that runs the creatures is ready, busy or stopped. |  |
@@ -618,7 +633,7 @@ server shows the types.
 | `GET /api/persistence/history/{session_name}/history` | Return session metadata and available read-only history targets. |  |
 | `GET /api/persistence/history/{session_name}/history/{target}` | Return one bounded history page for an agent, root, or channel target. | `?paged, stream, limit, before, after, history_id, shared_paths, around` |
 | `GET /api/persistence/history/{session_name}/history/{target}/detail` | Retrieve the full value for a saved or live-store history preview. | `?stream*, ref*, history_id*` |
-| `POST /api/persistence/resume/{session_name}/resume` | Share one canonical in-flight resume and reject conflicting intents. | `?wait, operation` `{on_node, members, pwd, workspace_overrides, member_workspace_overrides, member_pwd_overrides, image_repair_confirmation, member_image_repair_confirmations}` |
+| `POST /api/persistence/resume/{session_name}/resume` | Resume a session once, for all who ask for it. | `?wait, operation` `{on_node, members, pwd, workspace_overrides, member_workspace_overrides, member_pwd_overrides, image_repair_confirmation, member_image_repair_confirmations}` |
 | `POST /api/persistence/resume/{session_name}/resume/preflight` | Inspect local session workspaces without creating a runtime. | `{on_node, members, pwd, workspace_overrides, member_workspace_overrides, member_pwd_overrides}` |
 | `GET /api/persistence/saved` | List indexed sessions with search, sorting, facets, and pagination. | `?limit, offset, search, refresh, full_rescan, sort, order, status, config_type, node_id, project` |
 | `GET /api/persistence/saved/disk-usage` | Return separate session, retained-artifact, and total disk usage. |  |
@@ -699,6 +714,6 @@ server shows the types.
 
 | Route | Purpose | Takes |
 |---|---|---|
-| `GET /api/pearls` | The newest version of each pearl, those changed last first. | `?search, kind, limit, offset, refresh` |
+| `GET /api/pearls` | The newest version of each pearl, those changed last first. | `?search, title_only, kind, project, limit, offset, refresh` |
 | `DELETE /api/pearls/{session_name}/{creature}/{pearl_id}` | Delete a pearl with every version, by the names its row in the list has. |  |
 | `GET /api/pearls/{session_name}/{creature}/{pearl_id}` | The newest version as this computer has it saved, by the names of its row. |  |

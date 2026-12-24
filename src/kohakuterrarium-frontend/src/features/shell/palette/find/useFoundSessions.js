@@ -1,7 +1,6 @@
 /**
  * Saved and running sessions for the search of the shell, by the same request as History: the
- * latest ones, and those that answer `text()`. A reply that comes after a newer question, or
- * from another server, is dropped.
+ * latest ones, and those that answer `text()`. What another server said is not shown.
  */
 
 import { computed, ref, watch } from "vue"
@@ -9,6 +8,7 @@ import { computed, ref, watch } from "vue"
 import { historyRow, liveOf, whenLabel } from "@/features/history/list/historyRows"
 import { openSaved } from "@/features/history/list/openSaved"
 import { useConversationsStore } from "@/features/shell/store/conversations"
+import { useAsked } from "@/features/shell/palette/find/useAsked"
 import { setAppMode } from "@/features/shell/rail/useAppMode"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { sessionAPI } from "@/platform/api/api"
@@ -17,17 +17,14 @@ import { useI18n } from "@/platform/i18n/i18n"
 
 const RECENT = 5
 const FOUND = 8
-const PAUSE_MS = 200
 
 export function useFoundSessions(isOpen, text) {
   const { t } = useI18n()
   const conversations = useConversationsStore()
   const recent = ref({ scope: null, sessions: [], total: 0 })
-  const found = ref({ text: "", sessions: [], total: 0 })
-  const looking = ref(false)
-  const failed = ref(false)
-  let asked = 0
-  let timer = null
+  const { found, looking, failed, again } = useAsked(isOpen, text, (search) =>
+    sessionAPI.list({ search, limit: FOUND }),
+  )
 
   /** Whether this server has said what it has saved. */
   const known = computed(() => recent.value.scope === getRuntimeScope())
@@ -48,21 +45,7 @@ export function useFoundSessions(isOpen, text) {
     await readRecent()
     if (!isOpen() || !recent.value.sessions.some(isLive)) return
     await readRecent(true)
-    if (isOpen() && text() && found.value.text === text()) await search(text())
-  }
-
-  async function search(wanted) {
-    const mine = ++asked
-    try {
-      const answer = await sessionAPI.list({ search: wanted, limit: FOUND })
-      if (mine !== asked) return
-      found.value = { text: wanted, sessions: answer?.sessions || [], total: answer?.total || 0 }
-      failed.value = false
-    } catch {
-      if (mine === asked) failed.value = true
-    } finally {
-      if (mine === asked) looking.value = false
-    }
+    await again()
   }
 
   watch(
@@ -72,19 +55,6 @@ export function useFoundSessions(isOpen, text) {
     },
     { immediate: true },
   )
-  watch(
-    () => (isOpen() ? text() : ""),
-    (wanted) => {
-      asked += 1
-      clearTimeout(timer)
-      failed.value = false
-      looking.value = Boolean(wanted)
-      if (wanted) timer = setTimeout(() => search(wanted), PAUSE_MS)
-      else found.value = { text: "", sessions: [], total: 0 }
-    },
-    { immediate: true },
-  )
-
   function entryOf(session) {
     const row = historyRow(session)
     const live = liveOf(session, conversations.liveBySavedName)
@@ -108,7 +78,7 @@ export function useFoundSessions(isOpen, text) {
     }
   }
 
-  const allOf = ({ text: search, total }) => ({
+  const allOf = (search, total) => ({
     id: "session:all",
     icon: "i-carbon-recently-viewed",
     label: t("find.all", { n: total }),
@@ -132,8 +102,9 @@ export function useFoundSessions(isOpen, text) {
         .map(entryOf),
     ),
     found: computed(() => {
-      const { sessions, total } = found.value
-      return [...sessions.map(entryOf), ...(total > sessions.length ? [allOf(found.value)] : [])]
+      const { sessions = [], total = 0 } = found.value.answer || {}
+      const all = total > sessions.length ? [allOf(found.value.text, total)] : []
+      return [...sessions.map(entryOf), ...all]
     }),
   }
 }

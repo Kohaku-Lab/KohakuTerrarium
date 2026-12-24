@@ -1,9 +1,10 @@
-"""E2E journey: a Gem shows a person in the page how to add their own provider.
+"""E2E journey: a Gems shows a person in the page where to begin and how to add a provider.
 
-The person asks "how do I add my own provider?" in the chat of the Gem. The Gem, a real
-one with a scripted model, looks at what the page has and points at one control after the
-other. The person does what the frame is around, against a model server of the test. In
-the end KT, in a process of its own and without a script, gets an answer from that model.
+The person asks in the chat of the Gems where to begin, which frames the lessons, and
+"how do I add my own provider?". The Gems, a real one with a scripted model, looks at
+what the page has and points at one control after the other. The person does what the
+frame is around, against a model server of the test. In the end KT, in a process of its
+own and without a script, gets an answer from that model.
 
 Needs the built page, Playwright and a Chromium, as ``test_page.py``.
 """
@@ -36,17 +37,21 @@ STEPS = [
 ]
 
 
-def _point() -> str:
-    steps = [{"control": name, "text": text} for name, text, _ in STEPS]
+BEGIN = [("lessons.begin", "Begin with these lessons.", None)]
+
+
+def _point(guide) -> str:
+    steps = [{"control": name, "text": text} for name, text, _ in guide]
     return f"[/kt_point]\n@@steps={json.dumps(steps)}\n[kt_point/]"
 
 
 SCRIPT = [
+    {"match": "I am new here, where do I begin", "response": _point(BEGIN)},
     {
         "match": "how do I add my own provider",
         "response": "[/kt_look]\n@@at=page\n[kt_look/]",
     },
-    {"match": "The user looks at KT on a computer", "response": _point()},
+    {"match": "The user looks at KT on a computer", "response": _point(STEPS)},
     {"match": "It is shown now", "response": "I have marked where to press."},
     {"response": "Nothing to do."},
 ]
@@ -88,10 +93,18 @@ def test_a_gem_shows_how_to_add_a_provider(tmp_path, browser):
             lambda: page.title() and reports,
             what="the page to say where the user is",
         )
-        page.locator("textarea:visible").last.fill("how do I add my own provider?")
-        page.get_by_role("button", name="Send message", exact=True).click()
-
         note = page.locator("[data-test=point-note]")
+        _ask(page, "I am new here, where do I begin?")
+        note.get_by_text(BEGIN[0][1], exact=True).wait_for(timeout=SHOWN)
+        _is_framed(page, page.locator("[data-control='lessons.begin']:visible"))
+        page.locator("[data-test=point-end]").or_(
+            page.locator("[data-test=point-next]")
+        ).first.click()
+        note.wait_for(state="hidden", timeout=SHOWN)
+
+        page.goto(f"{server.url}/?open=gems")
+        page.locator("[data-test=gem-talk]").click(timeout=SHOWN)
+        _ask(page, "how do I add my own provider?")
         note.wait_for(timeout=SHOWN)
         words = next(json.loads(r)["words"] for r in reports if '"words"' in r)
         for name, text, value in STEPS:
@@ -130,6 +143,11 @@ def test_a_gem_shows_how_to_add_a_provider(tmp_path, browser):
             "small-model"
         ], said
     assert errors == []
+
+
+def _ask(page, question) -> None:
+    page.locator("textarea:visible").last.fill(question)
+    page.get_by_role("button", name="Send message", exact=True).click()
 
 
 def _is_framed(page, control) -> None:

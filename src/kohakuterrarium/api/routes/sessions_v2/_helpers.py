@@ -5,10 +5,8 @@ from fastapi import HTTPException
 from kohakuterrarium.studio.attach.session_creature import earlier_names
 from kohakuterrarium.studio.persistence.kept_copy import KeptCopy, kept_copy
 from kohakuterrarium.terrarium.multi_node.cluster import session_scope
-from kohakuterrarium.terrarium.multi_node.record import record_of
 from kohakuterrarium.terrarium.multi_node.routing import (
     creatures_in,
-    graph_homes,
     unheard_creature,
 )
 from kohakuterrarium.terrarium.multi_node.service import MultiNodeTerrariumService
@@ -102,24 +100,6 @@ async def resolve_creature_id(
     raise HTTPException(404, f"creature {name_or_id!r} not found")
 
 
-def part_there(service: TerrariumService, session_id: str) -> str:
-    """The session, or a part of its team that is there while its machine is away.
-
-    Raises ``404`` naming the machine when none is.
-    """
-    record, homes = record_of(service), graph_homes(service)
-    machine = None if session_id in homes else record.holder(session_id)
-    if machine is None:
-        return session_id
-    team = sorted(record.team_of(service, session_id))
-    there = next(
-        (one for one in team if one in homes or record.holder(one) is None), None
-    )
-    if there is None:
-        raise HTTPException(404, f"machine {machine!r} is not connected")
-    return there
-
-
 async def place_to_read(
     service: TerrariumService, session_id: str, name: str
 ) -> tuple[str, KeptCopy | None]:
@@ -135,7 +115,6 @@ async def place_to_read(
 
 __all__ = [
     "machine_of",
-    "part_there",
     "place_to_read",
     "resolve_connect_target_id",
     "resolve_creature_id",

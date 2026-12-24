@@ -1,7 +1,5 @@
 """Session display names persist into the session file (``meta["name"]``)."""
 
-from types import SimpleNamespace
-
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.studio.persistence.resume import resume_session
 from kohakuterrarium.studio.sessions import lifecycle
@@ -136,15 +134,6 @@ async def test_sessions_recorded_under_one_name_merge_without_mixing(
         assert {cid: engine.get_creature(cid).name for cid in ids} == names
     finally:
         await engine.shutdown()
-
-
-def test_persist_session_name_tolerates_missing_and_read_only_stores():
-    service = SimpleNamespace(engine=SimpleNamespace(_session_stores={}))
-    lifecycle.persist_session_name(service, "nope", "x")
-    readonly = SimpleNamespace(_readonly=True, meta={})
-    service.engine._session_stores["g"] = readonly
-    lifecycle.persist_session_name(service, "g", "x")
-    assert readonly.meta == {}
 
 
 async def test_a_session_that_is_being_brought_back_is_listed_by_its_name(

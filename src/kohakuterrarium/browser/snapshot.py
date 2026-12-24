@@ -70,6 +70,9 @@ CONTAINER_ROLES = frozenset(
     }
 )
 STATE_ATTRS = frozenset({"checked", "expanded", "pressed", "selected"})
+BOX_ROLES = frozenset(
+    {"checkbox", "menuitemcheckbox", "menuitemradio", "radio", "switch"}
+)
 BOUNDARY_ROLES = frozenset({"alertdialog", "dialog", "document", "iframe"})
 SCOPE_ROLES = BOUNDARY_ROLES | {"article", "grid", "row", "table", "treegrid"}
 FOLD_ROLES = frozenset({"listitem", "paragraph"})
@@ -78,7 +81,7 @@ MAX_DEPTH = 200
 SUMMARY_CHARS = 60
 
 _ROLE = re.compile(r"[^\s\"'\[\]:]+")
-_ATTR = re.compile(r" \[([^\]=\s]+)(?:=([^\]]*))?\]")
+_ATTR = re.compile(r" \[(not checked|[^\]=\s]+)(?:=([^\]]*))?\]")
 _DQ_ESCAPE = re.compile(r"\\(x[0-9a-fA-F]{2}|u[0-9a-fA-F]{4}|.)")
 _DQ_SIMPLE = {
     "\\": "\\",
@@ -413,13 +416,33 @@ def keeps_ref(node: Node) -> bool:
     return node.role in CONTAINER_ROLES and bool(node.name)
 
 
-def prune_refs(nodes: list[Node]) -> list[Node]:
-    """Keep refs only where ``keeps_ref`` says a model can use them."""
+def _opens(node: Node, place: int, parent: str) -> bool:
+    """The title line of a group that a click opens and closes (``<summary>``)."""
+    named = node.role == "generic" and bool(node.name)
+    return named and place == 0 and parent == "group"
+
+
+def prune_refs(nodes: list[Node], parent: str = "") -> list[Node]:
+    """Keep refs where ``keeps_ref`` says a model can use them, and on a group's title."""
+    out = []
+    for place, node in enumerate(nodes):
+        keep = keeps_ref(node) or _opens(node, place, parent)
+        attrs = node.attrs if keep else tuple(a for a in node.attrs if a[0] != "ref")
+        children = prune_refs(node.children, node.role)
+        out.append(replace(node, attrs=attrs, children=children))
+    return out
+
+
+def mark_clear(nodes: list[Node]) -> list[Node]:
+    """Put ``[not checked]`` on every box, radio button and switch that is not ticked."""
     out = []
     for node in nodes:
-        keep = keeps_ref(node)
-        attrs = node.attrs if keep else tuple(a for a in node.attrs if a[0] != "ref")
-        out.append(replace(node, attrs=attrs, children=prune_refs(node.children)))
+        attrs = node.attrs
+        if node.role in BOX_ROLES and not node.has_attr("checked"):
+            states = tuple(a for a in attrs if a[0] != "ref")
+            refs = tuple(a for a in attrs if a[0] == "ref")
+            attrs = (*states, ("not checked", None), *refs)
+        out.append(replace(node, attrs=attrs, children=mark_clear(node.children)))
     return out
 
 
@@ -502,6 +525,7 @@ def clean(nodes: list[Node]) -> list[Node]:
     nodes = drop_aria_hidden(nodes)
     nodes = prune_refs(nodes)
     nodes = strip_noise(nodes)
+    nodes = mark_clear(nodes)
     nodes = drop_label_echo(nodes)
     return collapse_wrappers(nodes)
 

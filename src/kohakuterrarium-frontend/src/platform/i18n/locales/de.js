@@ -876,7 +876,6 @@ export default {
   "studio.module.hooks.group.other": "Sonstige",
 
   // ─── Cluster (lab-host Multi-Node-Oberfläche) ────────────────────
-  "cluster.pill.hostOnly": "LAB · nur Host",
   "cluster.pill.sites": ({ n }) => `LAB · ${n} ${n === 1 ? "Maschine" : "Maschinen"}`,
   "cluster.pill.tooltip": ({ n }) =>
     `${n} ${n === 1 ? "Maschine" : "Maschinen"} verbunden — klicken für Details`,
@@ -892,7 +891,6 @@ export default {
     `${site} ist nicht verbunden. Der Chat geht weiter, sobald sie zurück ist.`,
   "cluster.graphEditor.crossSiteEdge": "Maschinenübergreifender Kanal via terrarium.broadcast",
   "cluster.settings.title": "Maschinen",
-  "cluster.settings.empty": "Ohne den Modus lab-host kann keine andere Maschine beitreten.",
   "cluster.settings.headers.site": "Maschine",
   "cluster.settings.headers.status": "Status",
   "cluster.settings.headers.creatures": "Kreaturen",
@@ -909,23 +907,10 @@ export default {
   "cluster.settings.isBlocked": "Gesperrt",
   "cluster.settings.unblock": "Entsperren",
   "cluster.settings.unblocked": "{node} entsperrt",
-  "cluster.settings.spawnClient": "Client starten…",
-  "cluster.settings.rotateToken": "Kopplungs-Token erneuern",
-  "cluster.settings.rotateConfirm":
-    "Das Kopplungs-Token erneuern? Neue Maschinen brauchen das neue Token; bestehende Verbindungen bleiben.",
-  "cluster.settings.tokenRotated":
-    "Kopplungs-Token erneuert – gib den neuen Wert nur auf sicherem Weg weiter.",
-  "cluster.wizard.title": "Labor-Client starten",
-  "cluster.wizard.description":
-    "Führe den Befehl unten in einem Terminal der Maschine aus, die beitreten soll. Von hier aus wird dort nichts ausgeführt.",
   "cluster.wizard.hostUrl": "Host-URL (ws://…)",
-  "cluster.wizard.token": "Kopplungs-Token",
-  "cluster.wizard.tokenPlaceholder": "Das frisch erneuerte Token einfügen",
-  "cluster.wizard.tokenHint": "Füge es nie in einen Chat ein und lege es in keinem Repository ab.",
   "cluster.wizard.encrypted": "Diese Verbindung ist verschlüsselt.",
   "cluster.wizard.unencrypted":
     "Diese Verbindung ist nicht verschlüsselt: Andere im Netz dazwischen können Token, Gespräche und Modell-Anmeldungen mitlesen. Im eigenen Netz oder in einem VPN ist das in Ordnung, sonst nimm eine wss://-Adresse.",
-  "cluster.wizard.workerName": "Name der Maschine",
   "cluster.wizard.command": "Befehl",
   "cluster.wizard.copy": "Kopieren",
   "cluster.wizard.copied": "Befehl kopiert",
@@ -1054,6 +1039,8 @@ export default {
   "chat.bgResultSubagent": "Ergebnis eines Hintergrund-Sub-Agenten eingetroffen: {label}",
   "chat.bgResultMany": ({ count }) =>
     `${count} ${count === 1 ? "Hintergrundergebnis" : "Hintergrundergebnisse"} eingetroffen`,
+  "chat.processingMcp": "KohakUwUing... (verbindet MCP-Server…)",
+  "chat.processingMcpBg": "KohakUwUing... (verbindet MCP-Server… + {n} im Hintergrund)",
   "chat.processingRecovery": "KohakUwUing... (Verbindung zum Modell wird wiederhergestellt…)",
   "chat.processingRecoveryBg":
     "KohakUwUing... (Verbindung zum Modell wird wiederhergestellt… + {n} im Hintergrund)",
@@ -1123,10 +1110,10 @@ export default {
   "settings.desc.runtime":
     "Wie Sitzungen zusammengefasst werden und welche Drives Kreaturen haben dürfen.",
   "settings.desc.account": "Dein Konto und die Nutzung bei den Anbietern.",
-  "settings.desc.sites": "Maschinen, die mit diesem Labor verbunden sind.",
+  "settings.desc.sites": "Andere Computer, deren Kreaturen mit denen hier zusammenarbeiten.",
   "settings.desc.software": "Version, Updates, Installation und Diagnose.",
   "settings.desc.storage": "Was KohakuTerrarium auf der Festplatte ablegt.",
-  "settings.nav.search": "Einstellungen durchsuchen",
+  "settings.nav.search": "Einstellung suchen",
   "settings.nav.empty": "Keine passenden Einstellungen.",
   "settings.appearance.look": "Aussehen",
   "settings.appearance.display": "Anzeige",
@@ -1564,6 +1551,7 @@ export default {
   "graph.toolbar.channelHubs": "Kanäle als Knoten",
   "graph.toolbar.channelInline": "Kanäle als Linien",
   "graph.toolbar.search": "Kreatur oder Kanal suchen",
+  "graph.toolbar.searchShort": "Suchen",
   "graph.toolbar.focusHint": "Blendet alles außerhalb der Umgebung der Auswahl ab",
   "graph.toolbar.focus": "Fokus",
   "graph.toolbar.sampleHint": "Den Graph mit erzeugten Beispieldaten ansehen",
@@ -1571,6 +1559,8 @@ export default {
   "graph.toolbar.sample": "Beispiel: {name}",
   "graph.toolbar.relayout": "Neu anordnen (verwirft verschobene Positionen)",
   "graph.toolbar.fit": "Einpassen",
+  "graph.note.fits": "Die Ansicht ist schon eingepasst",
+  "graph.note.arranged": "Alles liegt schon an seinem Platz",
   "graph.toolbar.hideMinimap":
     "Übersichtskarte ausblenden (»Anzeige« in der Leiste holt sie zurück)",
   "graph.toolbar.add": "Hinzufügen",
@@ -1724,10 +1714,10 @@ export default {
   "lab.rail.studio": "Studio",
   "lab.rail.lab": "Labor",
   "lab.rail.turn.running": "Läuft",
-  "lab.rail.turn.waiting": "Wartet auf Bestätigung",
-  "lab.rail.turn.completed": "Runde abgeschlossen",
-  "lab.rail.turn.failed": "Runde fehlgeschlagen",
-  "lab.rail.turn.stopped": "Runde gestoppt",
+  "lab.rail.turn.waiting": "Wartet auf dich",
+  "lab.rail.turn.completed": "Fertig",
+  "lab.rail.turn.failed": "Fehlgeschlagen",
+  "lab.rail.turn.stopped": "Gestoppt",
   "lab.rail.turn.interrupted": "Unterbrochen",
   "lab.rail.turn.idle": "Untätig",
   "lab.rail.turn.actions": "Sitzungsaktionen",

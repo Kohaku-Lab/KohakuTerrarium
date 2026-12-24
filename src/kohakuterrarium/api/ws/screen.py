@@ -3,8 +3,8 @@
 The desktop runs on the node that hosts the creature. Wire format:
 
     Server → Client: { "type": "state", "running": true, "size": [1280, 800],
-                       "holder": "creature" | "user", "waiting": false,
-                       "returns_in": 90 }
+                       "doing": false, "holder": "creature" | "user",
+                       "in_passing": false, "waiting": false, "returns_in": 90 }
     Server → Client: { "type": "frame", "jpeg": "<base64>" }
     Server → Client: { "type": "error", "data": "..." }
     Client → Server: { "type": "start" | "take" | "give_back" | "keep" }

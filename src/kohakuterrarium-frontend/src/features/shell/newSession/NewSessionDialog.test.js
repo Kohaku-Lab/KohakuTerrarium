@@ -101,6 +101,7 @@ describe("NewSessionDialog: creature", () => {
       configPath: "@pkg/creatures/general",
       pwd: "/host",
       name: "random-creature",
+      nameSuggested: true,
       attachMode: "chat",
       onNode: "_host",
     })

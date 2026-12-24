@@ -195,7 +195,10 @@ const enSidebar = [
 
 const zhTWSidebar = [
   { text: "總覽", items: sidebarStructure.overview },
-  { text: "教學", items: sidebarStructure.tutorials },
+  {
+    text: "教學",
+    items: sidebarStructure.tutorials.toSpliced(2, 0, "tutorials/thinking-in-modules.md"),
+  },
   { text: "使用指南", items: sidebarStructure.guides },
   {
     text: "核心概念",

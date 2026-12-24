@@ -406,6 +406,14 @@ kt config provider add [name]
 kt config provider edit <name>
 ```
 
+#### `kt config provider outage`
+
+```
+kt config provider outage [name] [on | off | default] [--tries N] [--first-wait SECONDS]
+```
+
+供应商的[服务没有响应时](configuration.md#服务没有响应时)，生物怎么做。不给名称时列出你能用的供应商，只给名称时显示那一个。`--tries 0` 表示没有上限，`default` 回到默认值。修改从下一次出问题时开始生效，运行中的生物也一样。
+
 #### `kt config provider delete`
 
 ```
@@ -699,7 +707,7 @@ kt web [flags]
 |---|---|---|---|
 | `--host` | str | `127.0.0.1` | 绑定 host。 |
 | `--port` | int | `8001` | 绑定 port。被占用会自动递增。 |
-| `--dev` | flag | （无） | 只起 API (前端自己用 `vite dev` 起)。 |
+| `--dev` | flag | （无） | 不需要先 build 前端（另外执行 `vite dev`）。 |
 | `--log-level` | 同 `kt run` | | |
 
 ### `kt app`
@@ -730,7 +738,7 @@ kt serve start [flags]
 |---|---|---|---|
 | `--host` | str | `127.0.0.1` | 绑定 host。 |
 | `--port` | int | `8001` | 绑定 port。 |
-| `--dev` | flag | （无） | 只起 API，同 `kt web`。 |
+| `--dev` | flag | （无） | 同 `kt web`。 |
 | `--log-level` | 同 `kt run` | | |
 | `-f`、`--foreground` | flag | （无） | 在这个终端里运行，不 detach。`status` 与 `stop` 也找得到它。 |
 | `--no-resume` | flag | （无） | 不恢复 server 上次停止时正在运行的会话。 |
@@ -844,14 +852,14 @@ kt host [flags]
 把这台机器以 worker 身份连到 lab host，在前台运行。
 
 ```
-kt lab-client --host <ws-url> --token <token> --name <worker> [flags]
+kt lab-client --host <ws-url> --token <token> [flags]
 ```
 
 | 旗标 | 型别 | 默认 | 说明 |
 |---|---|---|---|
 | `--host` | URL |（无）| host 的 `--lab-bind` 地址，例如 `ws://192.168.1.10:8100`。 |
 | `--token` | str |（无）| host 的 `--lab-token`。 |
-| `--name` | str |（无）| 这个 worker 的名称，在 host 上必须唯一。 |
+| `--name` | str | 这台电脑的名称 | 这个 worker 的名称，在 host 上必须唯一。 |
 | `--home-dir` | path | `~/.kohakuterrarium` | 这个 worker 的配置目录：密钥、OAuth token、profile、会话。 |
 | `--session-dir` | path | `<home-dir>/sessions` | 会话文件的位置。 |
 | `--heartbeat-interval` | 秒 | `5.0` | 心跳间隔。 |
@@ -994,11 +1002,11 @@ kt mcp logout <name> [--agent <path>]
 | 指令 | 说明 |
 |---|---|
 | `kt mcp-serve setup [flags]` | 问答式配置，或用 `--non-interactive` 搭配下列旗标。 |
-| `kt mcp-serve start [--wait 30]` | `--wait`：等待公开地址响应的秒数。会把当前目录注册为工作区。 |
-| `kt mcp-serve restart [--wait 30]` | 应用变更后的配置。 |
+| `kt mcp-serve start [--temporary] [--download] [--wait 30]` | 把当前目录注册为工作区，并以已保存的配置启动；没有配置或加上 `--temporary` 时，使用 Cloudflare 的临时网址。`--download`：不询问就下载它需要的 `cloudflared`。`--wait`：等待公开地址响应的秒数（默认 30，临时网址为 120）。 |
+| `kt mcp-serve restart [--download] [--wait 30]` | 应用变更后的配置。临时网址会换成新的。 |
 | `kt mcp-serve stop` | |
 | `kt mcp-serve status` | |
-| `kt mcp-serve url [--configured]` | 连接 URL。`--configured`：下次启动会使用的 URL。 |
+| `kt mcp-serve url [--configured]` | 连接 URL。`--configured`：下次启动会使用的 URL。`openai` 模式下显示要在 ChatGPT 中选择的隧道。 |
 | `kt mcp-serve rotate` | 换新密钥；端点必须已停止。 |
 | `kt mcp-serve workspace add <name> <path>` | 注册目录。 |
 | `kt mcp-serve workspace list` | |
@@ -1012,11 +1020,12 @@ kt mcp logout <name> [--agent <path>]
 | 旗标 | 说明 |
 |---|---|
 | `--non-interactive` | 不询问；没给的值沿用已保存的配置。 |
-| `--mode` | `ngrok`、`cloudflare` 或 `external`（HTTPS 入口由你自己维护）。 |
-| `--origin` | 公开的 HTTPS 地址，不含路径。 |
+| `--mode` | `cloudflare-quick`（临时网址，适合先试试）、`ngrok`、`cloudflare-fixed` 或 `cloudflare`（你自己的域名）、`openai`（OpenAI 自己的隧道，供 ChatGPT 使用）或 `external`（HTTPS 入口由你自己维护）。 |
+| `--origin` | 公开的 HTTPS 地址，不含路径。`cloudflare-quick` 与 `openai` 模式不使用。 |
 | `--port` | 本地 port。 |
 | `--ngrok-bin`、`--ngrok-config`、`--clear-ngrok-config` | ngrok 程序与配置文件。 |
 | `--cloudflared-bin`、`--cloudflare-tunnel-id`、`--cloudflare-credentials` | Cloudflare tunnel。 |
+| `--tunnel-client-bin`、`--openai-tunnel-id`、`--openai-key-file` | OpenAI 的隧道：它的程序、ID，以及只放密钥的文件。 |
 | `--probe-proxy`、`--clear-probe-proxy` | 检查公开地址时使用的本地 HTTP proxy。 |
 | `--config`、`--clear-config` | 列出要提供的工具与委派目标的 YAML 文件。 |
 

@@ -55,6 +55,23 @@ class Outcome:
     did: dict[str, Any] | None = field(default=None)
 
 
+@dataclass(frozen=True)
+class Post:
+    """What is done in a chat place. ``act`` holds arguments by the action's name."""
+
+    text: str = ""
+    files: list[str] = field(default_factory=list)
+    react: str = ""
+    # Words of the message that ``react`` or ``text`` is for; empty: the last one.
+    reply_to: str = ""
+    act: dict[str, dict[str, Any]] = field(default_factory=dict)
+
+    @property
+    def only_chat(self) -> bool:
+        """Whether it holds something that only a chat place can have."""
+        return bool(self.react or self.reply_to or self.act)
+
+
 class Book(Protocol):
     """The manager's own side: its list, its user, and what it hears about."""
 
@@ -64,11 +81,11 @@ class Book(Protocol):
     def tell(self, text: str, files: list[str]) -> Outcome:
         """Tell the user a result."""
 
-    def post(self, address: str, text: str, files: list[str]) -> Outcome | None:
-        """Write to a chat app; ``None`` when no place there has this address."""
+    async def post(self, address: str, post: Post) -> Outcome | None:
+        """Write to a chat place, or to the one the user is in for ``user``.
 
-    def react(self, address: str, emoji: str) -> Outcome:
-        """Put an emoji on the last message heard from the user or a chat app."""
+        ``None`` when no place has this address.
+        """
 
     def follow(self, session_path: str, *, always: bool) -> bool:
         """Hear from this session: until its next end, or as long as it exists.
@@ -79,5 +96,8 @@ class Book(Protocol):
     def unfollow(self, session_path: str) -> None:
         """Hear nothing more from it; the caller itself has stopped it."""
 
+    def saw(self, session_path: str, creatures: list[str]) -> None:
+        """It has just read the last answers of these creatures of a session."""
 
-__all__ = ["Book", "Caller", "Outcome", "Reach"]
+
+__all__ = ["Book", "Caller", "Outcome", "Post", "Reach"]

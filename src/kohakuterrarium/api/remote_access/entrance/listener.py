@@ -7,8 +7,8 @@ from collections.abc import Generator
 from contextlib import contextmanager
 
 import uvicorn
+from starlette.types import ASGIApp
 
-from kohakuterrarium.api.remote_access.entrance.gate import EntranceGate
 from kohakuterrarium.utils.host_api import announce, withdraw
 
 _START_SECONDS = 10
@@ -44,16 +44,15 @@ def _bind(host: str, port: int) -> socket.socket:
 
 
 class Listener:
-    """Serves a gate on one address until it is stopped or fails."""
+    """Serves an entrance on one address until it is stopped or fails."""
 
-    def __init__(self, gate: EntranceGate, host: str, port: int) -> None:
-        self.gate = gate
+    def __init__(self, app: ASGIApp, host: str, port: int) -> None:
         self._socket = _bind(host, port)
         self.host = host
         self.port: int = self._socket.getsockname()[1]
         self._server = _Server(
             uvicorn.Config(
-                gate,
+                app,
                 lifespan="off",
                 access_log=False,
                 log_config=None,

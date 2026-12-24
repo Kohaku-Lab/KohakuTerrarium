@@ -203,6 +203,8 @@ async with Terrarium() as engine:
 
 跨圖的 `connect()` 會合併兩個圖：environment 取聯集，掛著的 session store 合併成一份（`parent_session_ids` 記下血脈），新的 listener 會被注入 `ChannelTrigger`。`disconnect()` 可能把圖拆回兩邊、並把 parent session 複製到兩側。參考 [`examples/code/terrarium_hotplug.py`](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/examples/code/terrarium_hotplug.py)。
 
+合併後的工作階段保留使用者取的名稱。兩邊都沒有或都有時，沿用 `into` 所指生物的工作階段名稱；沒有給 `into` 時，沿用生物較多的那個，再看哪個較早開始。
+
 頻道接線、群組訊息和 output wiring 等路由操作只會在呼叫者目前的邏輯圖內解析目標。請優先使用精確的執行期生物 ID；顯示名稱或設定名稱只有在圖內唯一時才會被接受，歧義、過期或屬於其他圖的目標都會被拒絕。這些操作不會隱式合併彼此斷開的圖；請先用精確端點呼叫 `connect()`。
 
 同樣的 mutation 也開放給圖中的生物透過群組工具呼叫：`group_add_node`、`group_remove_node`、`group_control_node`、`group_channel`、`group_wire`。生物用它們演化自己的團隊，特權節點則演化整張圖。團隊能長多大有上限，見[特權節點](../concepts/multi-agent/privileged-node.md#團隊可以長多大)。

@@ -1,7 +1,8 @@
 <template>
   <div class="kt-lab-tile kt-v2-card !rounded-lg flex flex-col overflow-hidden text-left cursor-pointer select-none" :class="session.status === 'error' ? 'kt-lab-tile--error' : ''" role="button" tabindex="0" :aria-label="digest?.summary || name" :data-test="`lab-tile-${session.id}`" @click="$emit('focus', session.id)" @keydown.enter.self="$emit('focus', session.id)" @contextmenu.prevent.stop="openMenu(contextMenuAnchor($event))">
     <header class="shrink-0 flex items-center gap-2 pl-3 pr-1.5" :style="{ height: `${TILE.head}px` }">
-      <span v-if="session.counts.busy" class="i-carbon-circle-dash animate-spin text-aquamarine shrink-0" />
+      <CreatureMark v-if="session.outage" state="outage" />
+      <span v-else-if="session.counts.busy" class="i-carbon-circle-dash animate-spin text-aquamarine shrink-0" />
       <span v-else class="w-2 h-2 rounded-full shrink-0" :class="statusStyle(session.status).dot" />
       <span class="flex-1 min-w-0 truncate kt-text-caption text-warm-500" :title="name" data-test="lab-tile-name">{{ name }}</span>
       <span v-if="startedBy" class="shrink-0 max-w-40 truncate kt-text-micro px-1.5 rounded bg-taaffeite/10 text-taaffeite-shadow dark:text-taaffeite-light" data-test="lab-tile-started-by">{{ t("symbionts.startedBy", { name: startedBy }) }}</span>
@@ -33,6 +34,7 @@
 <script setup>
 import { computed, ref, toRef } from "vue"
 
+import CreatureMark from "@/design/CreatureMark.vue"
 import { statusStyle } from "@/features/graph/graphTheme"
 import { TILE } from "@/features/lab/model/labSessions"
 import LabMiniGraph from "@/features/lab/shared/LabMiniGraph.vue"
@@ -66,7 +68,7 @@ const { t } = useI18n()
 const open = ref(false)
 const graphEl = ref(null)
 const near = useNearView(graphEl, toRef(props, "scroller"))
-const name = computed(() => props.digest?.title || props.session.name)
+const name = computed(() => props.session.name)
 const conversations = useConversationsStore()
 const startedBy = computed(() => conversations.liveRows.find((row) => row.runtime_id === props.session.id)?.started_by || "")
 const waiting = useWaiting()

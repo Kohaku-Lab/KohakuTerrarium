@@ -165,7 +165,7 @@ stands for `/api/sessions/wiring/{session_id}/creatures/{creature_id}`.
 | `POST {topology}/channels/{channel}/send` | Send a message. Body: [`ChannelSend`](#channelsend). Returns `{"message_id", "status": "sent"}`. `held_for` names machines that are away and get it when they are back, `not_delivered_to` those it did not reach. |
 | `POST {topology}/creatures/{creature_id}/wire` | Let a creature listen to a channel or send on it. Body: [`WireChannel`](#wirechannel). |
 | `DELETE {topology}/creatures/{creature_id}/wire` | Take that back, with the same body. |
-| `POST {topology}/connect` | Connect two creatures: `{sender, receiver, channel?}`. Creatures of two sessions make one session of them. |
+| `POST {topology}/connect` | Connect two creatures: `{sender, receiver, channel?}`. Creatures of two sessions make one session of them, which is called like the receiver's; a name that a person gave goes before one KT made. |
 | `POST {topology}/disconnect` | Cut the connection, with the same body. |
 | `POST /api/sessions/topology/{a_session_id}/merge/{b_session_id}` | Make one session of two. Query: `channel`, an existing channel to use; with `creature` (one of session b) and `direction` (`send` or `listen`) only that creature is put on the channel of session a, and only that way. Without `creature` a creature of each session is connected. Returns `{"session_id", "merged"}`. |
 | `GET \| POST {wiring}/outputs` | The [output wires](../guides/terrariums.md#output-wiring) of a creature, or a new one: `{to, with_content?, prompt?, prompt_format?, allow_self_trigger?}`. |
@@ -582,7 +582,7 @@ Every change is a version, kept in the session. `{base}` stands for
 | `GET {base}/{pearl_id}/versions/{version_id}/content` | The content file. It never changes, so it may be cached. |
 | `POST {base}/{pearl_id}/versions/{version_id}/errors` | `{"errors": [{"message", "line"}]}`, script errors of a page the user has open (`version_id` may be `latest`; `line` 0 when unknown). The creature reads them with its next request. Returns `{"told"}`, `false` for an earlier version. |
 | `GET /api/sessions/{session_id}/pearls` | The lists of all creatures of the session at once: `{"creatures": {"<creature_id>": <as GET {base}>}}`. A creature that cannot be read within a few seconds is left out. |
-| `GET /api/pearls` | The newest version of every pearl of all saved sessions, changed last first: `{"pearls", "sessions", "total", "unread"}`. Query `search`, `kind`, `limit` (default 60, at most 1000), `offset`, and `refresh`, which looks for new session files first. `unread` counts the sessions that did not fit into the time of this answer; asking again goes on with them. |
+| `GET /api/pearls` | The newest version of every pearl of all saved sessions, changed last first: `{"pearls", "sessions", "projects", "total", "cut", "unread"}`. Unchanged copies in several sessions are one row, whose `in_sessions` names them all; `in_text` has the words of `search` that only the pearl's text holds, and `excerpt` then begins where they stand; `title_only` searches just the titles. Of a page the words count that a reader sees. The first 200,000 characters of a text are searched; `cut` counts the longer ones that were not found. `projects` are those with pearls. Query `search`, `kind`, `project` (an id, or `none`), `limit` (default 60, at most 1000), `offset`, and `refresh`, which looks for new session files first. `unread` counts the sessions that did not fit into the time of this answer; asking again goes on with them. |
 | `GET /api/pearls/{session_name}/{creature_name}/{pearl_id}` | The newest version of a pearl as this computer has it saved, by the `session` and `creature` of its row in `GET /api/pearls`: the fields of one version, with `kind`, `number` and `artifact`. |
 | `DELETE /api/pearls/{session_name}/{creature_name}/{pearl_id}` | Delete it by those names, whether the session runs or not. Returns `node` and `node_waits`: when true, the machines in `node` are away or did not answer, and delete it from their copies once they are back. |
 | `POST {base}/{pearl_id}/versions/{version_id}/restore` | Append that version as the newest one; returns the updated list. `409` when it already is the newest. |
@@ -679,6 +679,15 @@ like `GET /api/node`, and `409` when the creatures run in the server.
 
 Have a creature go on with the turn that was cut off (its turn status has
 `"cut_off": true`). Response: `{"going": bool}`, `false` when there is none.
+
+### `POST /api/sessions/{session_id}/creatures/{creature_id}/outage`
+
+End the wait of a creature whose model's service does not answer. Body `{"stop": bool}`:
+`false` (the default) asks the service now, `true` gives up. Response: `{"waited": bool}`,
+`false` when nothing waited. During the wait the creature's `turn` has
+`"outage": {"service", "at", "try", "of", "who"}`: the time of the next try, its number,
+how many there are (0: no end) and the sub-agent that waits, or an empty text. The chat socket sends the
+same as a `service_outage` frame, with `null` when the wait is over.
 
 ## Gems
 
@@ -1066,6 +1075,16 @@ Return metadata for every provider-native built-in tool:
   `base_url`, `api_key_env`, `provider_name`, `provider_native_tools`).
 - Response: `{"status": "saved", "name"}`.
 
+#### `PUT /api/settings/backends/{name}/outage`
+
+Changes what happens [while the service of a provider does not
+answer](configuration.md#while-a-service-does-not-answer). Admin.
+
+- Body: any of `enabled`, `tries` (0 has no end) and `first_wait` (seconds); `{}` brings the
+  defaults back.
+- Response: `{"name", "outage": {"enabled", "tries", "first_wait"}}`. Each row of
+  `GET /api/settings/backends` has the same `outage`.
+
 #### `DELETE /api/settings/backends/{name}`
 
 Deletes a provider of the user and its key. Built-in backends cannot be
@@ -1444,6 +1463,7 @@ Pydantic models used in request and response bodies.
 | `pwd` | str \| None | no | The working directory; without it `workdir` of the server. |
 | `name` | str \| None | no | |
 | `on_node` | str \| None | no | The machine; without it the server's own. |
+| `name_suggested` | bool | no | `false`. The client made up `name`, nobody typed it. |
 | `watched` | bool | no | `false`. A person sees the session and can be asked. |
 
 ### `CreatureAdd`

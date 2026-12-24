@@ -23,7 +23,7 @@ and the window you are in are not used.
 | Choose where creatures work | Settings → **Computer use** | | |
 | Internet and project folder of new desktops | Settings → **Computer use** → **New desktops** | | |
 | Give one creature its own place | **Studio** → the creature | | `computer` under `plugins:` in its config |
-| Watch the screen, take over | The screen button on a card, or **More** → **Screen** | | |
+| Watch the screen, work at it | **Screen** at the bottom right of the chat, or the screen button on a card | | |
 | See the desktops that are kept | Settings → **Computer use** | `/computer list` | |
 | Delete a desktop | Settings → **Computer use** | `/computer delete <id>` | |
 | Start a creature's desktop over | `/computer reset` in the chat | `/computer reset` | |
@@ -130,16 +130,23 @@ plugins:
       places: [linux.docker]     # or linux.wsl, linux.direct, android, windows.background
 ```
 
-## Watch and take over
+## Watch and work at the screen
 
-The button with a screen on a `computer_do` or `computer_look` card opens the
-screen beside the chat. The menu **More** has it as **Screen**, and a phone has it
-among the tools of the session.
+As soon as a creature of the session has a computer, the chat has **Screen** at its
+bottom right, and a phone has it at the end of the strip above the composer. It opens
+the screen beside the chat and starts the desktop if it does not run. The button with a
+screen on a `computer_do` or `computer_look` card leads there too. Several screens are
+tabs.
 
-**Take over** gives you mouse and keyboard. The list of steps the creature was
-doing ends there and it is told so; its next one waits until you press **Give
-back**. After three minutes without input the panel offers the return, after five
-it happens by itself. When you close the panel it happens after ten seconds.
+Click or type in the picture and it goes to the desktop at once. Until five seconds
+after your last input the creature leaves the screen to you, and it is told that you
+worked there.
+
+While the creature is in the middle of a list of steps, the picture shows **Take over**
+instead. It ends that list and gives you mouse and keyboard; the creature is told so and
+its next list waits until you press **Give back**. After three minutes without input the
+panel offers the return, after five it happens by itself. When you close the panel it
+happens after ten seconds.
 
 When you stop a creature while a script of its runs, or the script runs out of time, the
 script ends and the programs it opened stay open, with what is not saved in them.
@@ -150,8 +157,8 @@ A desktop keeps its programs and files, also when it is stopped.
 
 When Docker, WSL or the machine is shut down, the desktop stops with it. The creature
 is told, and its next call starts the desktop again: files and installed programs are
-still there, programs that were open are not. An open screen panel starts nothing by
-itself.
+still there, programs that were open are not. A screen that is open
+meanwhile offers to start it.
 
 A phone that is stopped falls asleep and wakes with its programs open. When the computer
 is shut down while it runs, it starts anew, with its files and apps.

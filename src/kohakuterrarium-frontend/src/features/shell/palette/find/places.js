@@ -47,8 +47,8 @@ export function usePlaces() {
       openTab({ kind: "dashboard", id: "dashboard" }),
     ),
     page("history", "i-carbon-recently-viewed", t("lab.history.title"), ["history"]),
+    page("pearls", "i-carbon-paint-brush", t("pearl.list.title"), ["pearls"]),
     page("library", "i-carbon-catalog", t("lab.library.title"), ["library"]),
-    page("pearls", "i-carbon-paint-brush", t("library.tab.pearls"), ["library", "pearls"]),
     entry(
       "graph",
       "i-carbon-network-3",

@@ -7,7 +7,7 @@ import { setAppMode } from "@/features/shell/rail/useAppMode"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { lazyView } from "@/platform/pageVersion/lazyView"
 
-export { goStudio } from "@/features/studio/app/useStudioRoute"
+export { goStudio, useStudioRoute } from "@/features/studio/app/useStudioRoute"
 export { useStudioWorkspace } from "@/features/studio/app/useStudioWorkspace"
 
 export const StudioApp = lazyView(() => import("@/features/studio/app/StudioApp.vue"), {

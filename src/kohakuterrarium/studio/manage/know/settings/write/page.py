@@ -143,7 +143,8 @@ DISPLAY = _group(
         "phone_zoom": ("kt-mobile-zoom", f"on a phone: {_ZOOM}", _zoom),
         "text_size": (
             "kt-reading-size",
-            "of conversations: smaller, default or larger",
+            "of all text of the page, with its buttons: smaller, default or larger. For "
+            "the chat, the files or another place alone see settings/text-size",
             one_of("smaller", "default", "larger"),
         ),
     }

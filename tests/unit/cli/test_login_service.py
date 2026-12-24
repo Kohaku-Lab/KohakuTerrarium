@@ -134,8 +134,9 @@ async def test_the_offer_comes_after_a_join_in_a_terminal(
 
 
 async def test_an_installed_worker_joins_and_an_uninstalled_one_leaves(
-    system, tmp_path, monkeypatch
+    tmp_path, monkeypatch
 ):
+    use_system(monkeypatch, sys.platform if sys.platform in SYSTEMS else "darwin")
     monkeypatch.setenv("KT_CLIENT_NAME", "another")
     async with open_host(tmp_path / "sessions") as (address, host, tokens):
         words = ("--name", "gpu", "--home-dir", str(tmp_path / "工作 區"))

@@ -175,7 +175,7 @@ ENTRIES = (
     Entry(
         "chat-apps",
         "gems",
-        "Talking to Gems from a chat app such as Discord.",
+        "Talking to Gems from a chat app on a phone or computer.",
         _chat_apps,
         "gems",
         more=_links,
@@ -202,6 +202,16 @@ ENTRIES = (
         host=False,
         words=("history", "old", "resume", "export"),
         by_user=SESSIONS,
+    ),
+    Entry(
+        "pearls",
+        "pearls",
+        "What the creatures made: pages, documents, code and pictures, of every session.",
+        lambda here: "all are listed there, newest first; one opens in its session",
+        "canvas",
+        host=False,
+        words=("canvas", "made", "document", "picture", "file"),
+        by_user=f"{NOTHING} The page also searches them and deletes one.",
     ),
     Entry(
         "spent",

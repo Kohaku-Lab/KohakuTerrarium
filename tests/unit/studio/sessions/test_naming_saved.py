@@ -2,7 +2,7 @@
 
 import pytest
 
-from kohakuterrarium.studio.sessions.naming import name_in_meta
+from kohakuterrarium.terrarium.session.shown_name import name_in_meta
 
 
 @pytest.mark.parametrize(

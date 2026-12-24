@@ -39,7 +39,8 @@ SECTIONS = FRONTEND / "features/settings/builtinSections.js"
 CHANGED = FRONTEND / "features/settings/changed/changedText.js"
 # Their values are named by what the user calls them: a plugin, a package, a server.
 NAMED_BY_THINGS = {
-    *("modules", "packages", "mcp", "marketplaces", "drives", "creatures", "gems")
+    *("modules", "packages", "mcp", "marketplaces", "drives", "creatures", "gems"),
+    "service-outage",
 }
 CARD = re.compile(r'(?<!:)\bdata-place="([^"]+)"')
 IDS = [entry.id for entry in ENTRIES]
@@ -77,9 +78,11 @@ ROUTES = {
     "/api/audit/ask": "audit",
     "/api/audit/forget": "audit",
     "/api/lab/clients": "machines",
-    "/api/lab/pairing-tokens": "machines",
+    "/api/lab/joining": "machines-join",
+    "/api/lab/pairing-tokens": "machines-join",
     "/api/node/restart": "node",
     "/api/node/start": "node",
+    "/api/remote-access/agents": "agents",
     "/api/remote-access/close": "ways",
     "/api/remote-access/code": "ways",
     "/api/remote-access/devices": "devices",
@@ -202,6 +205,8 @@ async def test_the_list_tells_every_value_and_the_way_to_it(tmp_path):
     assert unknown == {
         "account",
         "machines",
+        "machines-join",
+        "agents",
         "ways",
         "devices",
         "public-requests",
@@ -228,6 +233,14 @@ async def test_what_only_the_server_knows(tmp_path):
             "takes": True,
             "connected": [{"name": "attic", "version": "3.0", "private": False}],
             "away": ["cellar"],
+            "switch": {
+                "state": "waiting",
+                "reason": "port_in_use",
+                "detail": "",
+                "given": False,
+                "address": None,
+                "creatures": 3,
+            },
         },
         remote={
             "state": "open",
@@ -235,6 +248,13 @@ async def test_what_only_the_server_knows(tmp_path):
             "address": "http://10.0.0.2:8443",
             "devices": ["phone"],
             "public": False,
+            "agents": {
+                "state": "open",
+                "way": "ngrok",
+                "address": "https://a.example/agents/mcp",
+                "names": ["ChatGPT"],
+                "folders": ["/work/site"],
+            },
         },
         logins=[{"title": "No login", "meaning": "m", "level": "others"}],
     )
@@ -242,6 +262,9 @@ async def test_what_only_the_server_knows(tmp_path):
     assert "ann, administrator" in text and "not known" not in text
     assert "this computer and attic; away: cellar" in text
     assert "open over home network, address http://10.0.0.2:8443" in text
+    agents = await show(here, "agents")
+    assert "https://a.example/agents/mcp; ChatGPT" in agents
+    assert "folder: /work/site" in agents
     assert (
         "accounts required (2; new ones: invite), host token set, admin token not"
         in (text)
@@ -249,6 +272,10 @@ async def test_what_only_the_server_knows(tmp_path):
     machines = await show(here, "machines")
     assert "attic: connected, KT 3.0, connection not encrypted" in machines
     assert "(/?open=settings/sites/machines)" in machines
+    switch = await show(here, "machines-join")
+    assert "(/?open=settings/sites/machines-join)" in switch
+    assert "nobody can join now: another program uses its port" in switch
+    assert "machine.switch" in switch and "machines now: 3" in switch
     assert "No login: m" in await show(here, "audit")
 
 
@@ -346,11 +373,13 @@ def test_every_entry_says_whether_a_manager_changes_it():
     assert {e.id for e in ENTRIES if e.by_user == ACCESS} == {
         *("account", "logins", "subscriptions", "keys", "first-model", "config-files"),
         *("own-providers", "package-providers", "chat-apps", "outside-agents"),
-        *("ways", "devices", "public-requests", "machines", "audit"),
+        *("ways", "devices", "agents", "public-requests", "audit"),
+        *("machines", "machines-join"),
     }
     nothing = {e.id for e in ENTRIES if e.by_user.startswith(NOTHING)}
     assert nothing == {
-        *("usage", "details", "spent", "server", "version", "learn", "sessions")
+        *("usage", "details", "spent", "server", "version", "learn", "sessions"),
+        "pearls",
     }
 
 
@@ -382,6 +411,10 @@ CHANGES = {
     "spawn": ({"first": 4, "ratio": 0.25}, {"ratio": "x"}),
     "image-context": ({"count": 7}, {"count": 0}),
     "session-summary": ({"source": "off"}, {"source": "tea"}),
+    "service-outage": (
+        {"acme": {"tries": 0, "first_wait": 60}},
+        {"acme": {"tries": -1}},
+    ),
     "models": (None, {"default": "no/such"}),
     "compaction-model": ({"model": "acme/cheap"}, {"model": "no/such"}),
     "modules": ({"name": "permgate", "on": False}, {"name": "nothing", "on": True}),

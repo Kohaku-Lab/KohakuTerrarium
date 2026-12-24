@@ -7,7 +7,7 @@
           <h1 v-if="!isCompact" class="text-2xl font-bold text-warm-800 dark:text-warm-200">{{ t("shell.stats.title") }}</h1>
           <p class="kt-text-body text-warm-500 mt-1">{{ t("shell.stats.subtitle") }}</p>
         </div>
-        <button class="kt-text-body px-3 py-1.5 rounded border border-warm-300 dark:border-warm-700 hover:border-iolite hover:text-iolite text-warm-600 dark:text-warm-400 flex items-center gap-1.5" :disabled="loading" @click="refreshAll">
+        <button class="shrink-0 whitespace-nowrap kt-text-body px-3 py-1.5 rounded border border-warm-300 dark:border-warm-700 hover:border-iolite hover:text-iolite text-warm-600 dark:text-warm-400 flex items-center gap-1.5" :disabled="loading" @click="refreshAll">
           <span class="i-carbon-renew" :class="loading ? 'animate-spin' : ''" />
           {{ t("shell.stats.refresh") }}
         </button>
@@ -44,21 +44,23 @@
           <div class="mt-4 grid grid-cols-1 lg:grid-cols-3 gap-6 kt-text-caption">
             <div>
               <div class="kt-text-micro uppercase tracking-wider text-warm-500 mb-1.5">{{ t("shell.stats.byType") }}</div>
-              <ul class="space-y-1">
+              <ul v-if="hasAny(sessionStats.by_config_type)" class="space-y-1">
                 <li v-for="(n, k) in sessionStats.by_config_type" :key="k" class="flex items-center justify-between">
                   <span class="text-warm-700 dark:text-warm-300">{{ typeLabel(k) || t("shell.stats.unknown") }}</span>
                   <span class="font-mono text-warm-500">{{ n }}</span>
                 </li>
               </ul>
+              <div v-else class="text-warm-400 italic">{{ t("shell.stats.noData") }}</div>
             </div>
             <div>
               <div class="kt-text-micro uppercase tracking-wider text-warm-500 mb-1.5">{{ t("shell.stats.byStatus") }}</div>
-              <ul class="space-y-1">
+              <ul v-if="hasAny(sessionStats.by_status)" class="space-y-1">
                 <li v-for="(n, k) in sessionStats.by_status" :key="k" class="flex items-center justify-between">
                   <span class="text-warm-700 dark:text-warm-300">{{ savedStatus(k) }}</span>
                   <span class="font-mono text-warm-500">{{ n }}</span>
                 </li>
               </ul>
+              <div v-else class="text-warm-400 italic">{{ t("shell.stats.noData") }}</div>
             </div>
             <div>
               <div class="kt-text-micro uppercase tracking-wider text-warm-500 mb-1.5">{{ t("shell.stats.topAgents") }}</div>
@@ -614,4 +616,6 @@ const PROVIDER_STATES = ["ok", "warning", "error", "unconfigured"]
 function stateLabel(state) {
   return PROVIDER_STATES.includes(state) ? t(`shell.stats.state.${state}`) : state
 }
+
+const hasAny = (counts) => Object.keys(counts ?? {}).length > 0
 </script>

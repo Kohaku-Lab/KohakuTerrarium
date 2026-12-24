@@ -22,18 +22,18 @@ To open this KT in the browser of another computer, with the creatures staying h
 
 | To do | Web page, desktop app | ktui | Command line |
 |---|---|---|---|
-| Let other machines join | | | `kt serve start --mode lab-host` on the first machine |
-| Join a machine | Settings → **Machines** → **Spawn client…** writes the command | | `kt lab-client` on the second machine |
+| Let other machines join | Settings → **Machines** → **Let other machines join** | | `kt serve start --mode lab-host` on the first machine |
+| Join a machine | Settings → **Machines** → **Copy command** | | `kt lab-client` on the second machine |
 | Start a creature on it | **New session** → **Run on** | | |
 | Give it its own keys | Settings → **Providers** → **Manage on** | | `kt login` on that machine, with its `KT_CONFIG_DIR` |
 | Disconnect or block it | Settings → **Machines** → the machine's menu | | |
 | Let a blocked machine join again | Settings → **Machines** → its row → **Unblock** | | |
 
-**Machines**, **Run on** and **Manage on** appear on a server that runs with `--mode lab-host`.
+**Run on** and **Manage on** appear while other machines may join, or while one that did is away.
 
 ## When to use it
 
-Use lab-host mode when:
+Let other machines join when:
 
 - You want to run creatures on a different machine than the one
   serving the UI (a GPU box, a sandbox VM, a cloud node).
@@ -48,7 +48,52 @@ Use lab-host mode when:
 For everything else (single-user, single-machine), stay on
 `kt serve` / `kt web` / `kt app`; they're simpler.
 
-## Boot the host
+## Let machines join, from the page
+
+Settings → **Machines** → **Let other machines join** opens an address where other
+computers join this KT. It is off until you switch it on, works at once without a
+restart, and touches no running session.
+
+| Choice | Where KT listens |
+|---|---|
+| **In my home network** (recommended) | At the address of this computer in its network, which KT finds by itself. The connection is [not encrypted](#encryption-between-the-machines). |
+| **Only on this computer** | At `127.0.0.1`: for another KT on this computer, or behind your own proxy or tunnel. |
+
+**More** holds the port (8100), an address of your own and a new pass code. The own
+address may be:
+
+- an IP address of this computer, when it has several: KT listens there,
+- a name of this computer: KT listens where it would without it, and the command names it,
+- the `ws://` or `wss://` address of your proxy or tunnel: only the command names it.
+
+**Add a machine** → **Copy command** gives one line for the terminal of the other
+computer, with address and pass code in it. KT must be installed there. The machine is
+named after that computer; **Name and start…** sets another name, or makes a command
+that also [starts it when you log in](#start-a-worker-when-you-log-in).
+
+- **Switching it off** disconnects the machines. Their creatures go on there, and the
+  page says beforehand how many there are. The machines show as away until you switch
+  it on again and they come back by themselves.
+- **After a restart** of KT it is open again if it was on.
+- **When the address of this computer changes** KT opens at the new one and the page
+  shows it. A machine that joined at the old address needs the command once more;
+  the name of this computer as own address, or a fixed address in the router, avoids that.
+- **When it cannot open**, because another program has the port or there is no network,
+  the page says so in one sentence, and KT tries again by itself.
+- **Nothing happens on the other computer?** The firewall of this one may block the port.
+  Windows asks on the first use; allow it for private networks.
+- **WSL and Docker on this computer** have a `127.0.0.1` of their own, so the command for
+  that address does not work there. With Docker Desktop, keep **Only on this computer**
+  and put `host.docker.internal` in as own address. For WSL, choose
+  **In my home network**.
+
+With user accounts only an administrator sees the switch and may change it. Settings →
+**Check** lists an address that is open in your network, with a button that closes it.
+
+A KT started with `--mode lab-host` is open as its flags say until it starts without
+them, and the page shows no switch.
+
+## Boot the host from the command line
 
 ```bash
 # Foreground (recommended while you're setting up)
@@ -107,7 +152,7 @@ Flags:
   traverses WebSocket-aware proxies unchanged.
 - `--token`: must match the host's `--lab-token`.
 - `--name`: the node id the host knows this worker by. Must be
-  unique among connected workers.
+  unique among connected workers. Without it, the name of that computer.
 - `--home-dir`: **per-worker** config home. Give each worker its
   own directory so their `api_keys.yaml`, Codex OAuth tokens, and
   session files don't collide. This is the only sound way to use
@@ -568,8 +613,11 @@ again by itself. Until then the host remembers what it runs:
   sender is told when the receiver was removed or no longer listens. `group_status` shows a creature how many of its messages
   wait, and for whom.
 - The list of saved sessions marks what ran there as `machine away`. Once the
-  worker is back they are running again, or, if its process was killed, `cut
-  off`.
+  worker is back they are running again. If its process was killed while the host
+  ran on, they are `cut off`, and you resume the ones you want. If the host was
+  down too, as after a power cut, they come back by themselves like those of the
+  host: a creature that was in the middle of a turn goes on, and one you had
+  stopped stays stopped. `kt serve start --no-resume` turns both off.
 
 A worker can also hang, or its network can go silent without closing the
 connection. After about one and a half heartbeats without a sign of life

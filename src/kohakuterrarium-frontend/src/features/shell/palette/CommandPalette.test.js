@@ -3,11 +3,16 @@ import ElementPlus from "element-plus"
 import { createPinia, setActivePinia } from "pinia"
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest"
 
-const { list, gems } = vi.hoisted(() => ({ list: vi.fn(), gems: {} }))
+const { list, everywhere, gems } = vi.hoisted(() => ({
+  list: vi.fn(),
+  everywhere: vi.fn(),
+  gems: {},
+}))
 vi.mock("@/platform/api/api", async (original) => {
   const api = await original()
   return { ...api, sessionAPI: { ...api.sessionAPI, list } }
 })
+vi.mock("@/features/canvas/store/pearlsApi", () => ({ pearlsAPI: { everywhere } }))
 vi.mock("@/features/gems/api", () => ({ gemsAPI: gems }))
 vi.mock("@/features/setup/setupApi", () => ({ setupAPI: { view: async () => ownerView() } }))
 
@@ -55,6 +60,7 @@ beforeEach(() => {
   setup.view = null
   Object.assign(gems, fakeGemsAPI())
   list.mockReset().mockResolvedValue(page([]))
+  everywhere.mockReset().mockResolvedValue({ pearls: [], sessions: {}, total: 0 })
   palette = usePaletteStore()
   wrapper = mount(CommandPalette, { attachTo: document.body, global: { plugins: [ElementPlus] } })
 })
@@ -117,7 +123,29 @@ it("finds sessions by what was said and hands the rest to History", async () => 
   await settle()
   const tabs = useTabsStore()
   expect(tabs.activeId).toBe("saved-sessions")
-  expect(tabs.takeHistorySearch("saved-sessions")).toBe("the budget")
+  expect(tabs.takeSearch("saved-sessions")).toBe("the budget")
+})
+
+it("finds pearls by title below everything else, and the rest on their page", async () => {
+  list.mockResolvedValue(page(["library"]))
+  const pearl = { pearl_id: "p1", same_as: "x", session: "s1", kind: "doc", title: "Library plan" }
+  const sessions = { s1: { name: "s1", title: "Reading", project: { id: "p", name: "books" } } }
+  everywhere.mockResolvedValue({ pearls: [pearl], sessions, total: 9 })
+  palette.openPalette("library")
+  await settle(300)
+  expect(everywhere.mock.lastCall[0]).toMatchObject({ search: "library", title_only: true })
+  expect(rows()[0]).not.toMatch(/^(session|pearl):/)
+  expect(rows().slice(-3)).toEqual(["session:library", "pearl:x", "pearl:all"])
+  for (const word of ["Library plan", "Document", "books", "Reading"])
+    expect(row("pearl:x").textContent).toContain(word)
+  row("pearl:all").click()
+  await settle()
+  const tabs = useTabsStore()
+  expect([tabs.activeId, tabs.takeSearch("pearls")]).toEqual(["pearls", "library"])
+  // A sign asks for one kind, and no sign stands for pearls.
+  palette.openPalette("#library")
+  await settle(300)
+  expect(rows()).toEqual(["session:library"])
 })
 
 it("finds what a team that runs said since it was last listed", async () => {

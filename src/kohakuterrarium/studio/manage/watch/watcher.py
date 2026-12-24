@@ -25,6 +25,8 @@ from kohakuterrarium.utils.logging import get_logger
 logger = get_logger(__name__)
 
 HOUR_S = 3600
+# A turn says that it ends a moment before its creature rests.
+SHORTEST_PAUSE_S = 1
 ALWAYS, ONCE = "always", "once"
 _TOUCHES = frozenset({"processing_end", "processing_error", "widget"})
 
@@ -170,7 +172,8 @@ class Watcher:
             heard.news_at.popleft()
         over = max(0, len(heard.news_at) - int(settings.calm_wakes_per_hour) + 1)
         longest = max(settings.collect_seconds, settings.longest_collect_seconds)
-        return min(settings.collect_seconds * 2 ** min(over, 20), longest)
+        pause = min(settings.collect_seconds * 2 ** min(over, 20), longest)
+        return max(pause, SHORTEST_PAUSE_S)
 
     def own_sessions(self) -> list[str]:
         """The running sessions that are its own: its home and those it started."""
@@ -207,6 +210,11 @@ class Watcher:
             heard.due = None
             news += self._read_one(path, heard)
         return news
+
+    def read_now(self, path: str) -> list[dict[str, Any]]:
+        """The news of one session it hears from, without waiting for its pause."""
+        heard = self._heard.get(lasting_path(path))
+        return self._read_one(lasting_path(path), heard) if heard is not None else []
 
     def _read_one(self, path: str, heard: _Heard) -> list[dict[str, Any]]:
         session_id = self._session_of(path)

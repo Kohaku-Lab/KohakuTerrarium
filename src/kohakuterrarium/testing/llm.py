@@ -15,13 +15,15 @@ from kohakuterrarium.llm.media.reference import (
 @dataclass
 class ScriptEntry:
     """Configure one response, optional user-text match, stream timing, and the
-    provider usage (``prompt_tokens`` / ``completion_tokens`` / …) the call reports."""
+    provider usage (``prompt_tokens`` / ``completion_tokens`` / …) the call reports.
+    With ``breaks`` the connection breaks after the response."""
 
     response: str
     match: str | None = None
     delay_per_chunk: float = 0
     chunk_size: int = 10
     usage: dict[str, int] | None = None
+    breaks: bool = False
 
 
 class ScriptedLLM:
@@ -120,6 +122,8 @@ class ScriptedLLM:
             yield chunk
             if entry.delay_per_chunk > 0:
                 await asyncio.sleep(entry.delay_per_chunk)
+        if entry.breaks:
+            raise ConnectionError("The connection to the scripted model broke.")
 
     async def close(self) -> None:
         """Satisfy the production provider lifecycle contract."""

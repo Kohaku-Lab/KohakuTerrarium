@@ -18,9 +18,11 @@ concerns stay at the top level.
 | `jobs/`               | `executor` (background tool runner), `job` (`JobStore`, `JobState`), `label`, `single_flight`, `backgroundify` (`BackgroundifyHandle`: direct→background promotion) |
 | `tools/`              | `dispatch` (pre-dispatch policy), `output` (normalization), `gate`, `native_validation`, `provider_tools`, `execution_context` |
 | `known_files/`        | `record` (`KnownFiles`: files a conversation named, also after compaction), `reading` (paths in text), `handover` (the line about files below a task or message) |
+| `ways.py`             | By which way a message came, told to the creature when it changes                                        |
 | `events.py`           | `TriggerEvent`, `EventType`, constructors (`create_tool_complete_event`, …)                              |
 | `event_inbox.py`      | Unbounded single-consumer ingress queue for agent events                                                 |
 | `pending_input.py`    | Stable identities and edit/cancel helpers for queued input                                               |
+| `outage.py`           | `OutageDesk`: the waits of a creature and its sub-agents while a model's service does not answer: told, ended, given up |
 | `turn.py`             | `TurnResult` / `TextChunk` / `Activity` / `TurnEnded`: typed turn events + capture                       |
 | `channel.py`          | `AgentChannel`, `ChannelMessage`, `ChannelRegistry`: named pub/sub channels                              |
 | `session.py`          | `Session`: keyed shared state registry (channels, scratchpad, TUI, extras)                               |

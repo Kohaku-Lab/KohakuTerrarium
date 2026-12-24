@@ -51,8 +51,11 @@ watch(
 onBeforeUnmount(() => cancelAnimationFrame(frame))
 
 function act(toast, action) {
-  notifications.dismiss(toast.id)
-  action.run()
+  try {
+    action.run()
+  } finally {
+    notifications.dismiss(toast.id)
+  }
 }
 
 function levelBorder(l) {

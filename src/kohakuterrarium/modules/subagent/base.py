@@ -3,6 +3,7 @@
 import asyncio
 from collections.abc import Callable
 from contextlib import AbstractContextManager
+from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
@@ -25,6 +26,7 @@ from kohakuterrarium.llm.media.reference import session_media_scope, store_media
 from kohakuterrarium.core.jobs.executor import Executor
 from kohakuterrarium.core.jobs.job import USER_STOPPED
 from kohakuterrarium.core.known_files.handover import task_note, with_note
+from kohakuterrarium.core.outage import GO_ON_TEXT, OutageDesk, Tries
 from kohakuterrarium.core.registry import Registry
 from kohakuterrarium.core.tools.output import (
     discard_raw_output_file,
@@ -35,6 +37,7 @@ from kohakuterrarium.core.tools.text_arguments import body_arguments, decode_too
 from kohakuterrarium.llm.base import LLMProvider
 from kohakuterrarium.llm.cost import add_cost, call_cost, no_cost
 from kohakuterrarium.llm.message import ContentPart, ImagePart, TextPart
+from kohakuterrarium.llm.recovery.outage import passing_fault
 from kohakuterrarium.llm.stream.closing import closed_after
 from kohakuterrarium.llm.tools.build import build_tool_schemas
 from kohakuterrarium.modules.plugin.base import (
@@ -65,6 +68,14 @@ from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.work_clock import within
 
 logger = get_logger(__name__)
+
+
+@dataclass
+class _BrokenAnswer:
+    """What a model had said when its service failed."""
+
+    text: str
+    output: list[str]
 
 
 class SubAgent:
@@ -143,6 +154,8 @@ class SubAgent:
 
         # Messages are admitted between turns without changing task completion semantics.
         self._inbox: asyncio.Queue = asyncio.Queue()
+        self._tries: Tries | None = None
+        self._broken_answer: _BrokenAnswer | None = None
 
         self._total_tokens = 0
         self._prompt_tokens = 0
@@ -369,9 +382,7 @@ class SubAgent:
             )
 
             with self._media_scope():
-                tool_calls, turn_output = await self._run_single_turn(
-                    native_tool_schemas
-                )
+                tool_calls, turn_output = await self._ask_model(native_tool_schemas)
             output_parts.extend(turn_output)
             if self.on_checkpoint:
                 self.on_checkpoint()
@@ -443,6 +454,31 @@ class SubAgent:
             return ""
         return working_folder_line(folder)
 
+    async def _ask_model(
+        self, native_tool_schemas: Any
+    ) -> tuple[list[ToolCallEvent], list[str]]:
+        """One model turn, which waits while the model's service does not answer."""
+        said: list[str] = []
+        while not self._cancelled:
+            try:
+                tool_calls, output = await self._run_single_turn(native_tool_schemas)
+            except Exception as exc:
+                broken, self._broken_answer = self._broken_answer, None
+                if broken is None or self._tries is None:
+                    raise
+                if await self._tries.again(exc, self.llm) is None:
+                    raise
+                if broken.text.strip():
+                    self.conversation.append("assistant", broken.text)
+                    self.conversation.append("user", GO_ON_TEXT)
+                    said += broken.output
+                self._drain_inbox_into_conversation()
+                continue
+            if self._tries is not None:
+                self._tries.answered()
+            return tool_calls, [*said, *output]
+        return [], said
+
     async def _run_single_turn(
         self, native_tool_schemas: Any
     ) -> tuple[list[ToolCallEvent], list[str]]:
@@ -489,13 +525,17 @@ class SubAgent:
         tool_calls: list[ToolCallEvent] = []
 
         stream = self.llm.chat(messages, stream=True, tools=tool_schemas or None)
-        async with closed_after(stream):
-            async for chunk in stream:
-                if self._cancelled:
-                    break
-                assistant_content += chunk
-                if chunk:
-                    output_parts.append(chunk)
+        try:
+            async with closed_after(stream):
+                async for chunk in stream:
+                    if self._cancelled:
+                        break
+                    assistant_content += chunk
+                    if chunk:
+                        output_parts.append(chunk)
+        except Exception:
+            self._broken_answer = _BrokenAnswer(assistant_content, output_parts)
+            raise
 
         native_calls = (
             self.llm.last_tool_calls if hasattr(self.llm, "last_tool_calls") else []
@@ -546,16 +586,22 @@ class SubAgent:
         output_parts: list[str] = []
         tool_calls: list[ToolCallEvent] = []
 
-        async with closed_after(self.llm.chat(messages, stream=True)) as stream:
-            async for chunk in stream:
-                if self._cancelled:
-                    break
-                assistant_content += chunk
-                for event in self._parser.feed(chunk):
-                    if isinstance(event, ToolCallEvent):
-                        tool_calls.append(decode_tool_call(event, self.registry))
-                    elif isinstance(event, TextEvent):
-                        output_parts.append(event.text)
+        try:
+            async with closed_after(self.llm.chat(messages, stream=True)) as stream:
+                async for chunk in stream:
+                    if self._cancelled:
+                        break
+                    assistant_content += chunk
+                    for event in self._parser.feed(chunk):
+                        if isinstance(event, ToolCallEvent):
+                            tool_calls.append(decode_tool_call(event, self.registry))
+                        elif isinstance(event, TextEvent):
+                            output_parts.append(event.text)
+        except Exception as exc:
+            # Calls that were written out in full are run; the next request waits.
+            if not tool_calls or passing_fault(exc) is None:
+                self._broken_answer = _BrokenAnswer(assistant_content, output_parts)
+                raise
 
         for event in self._parser.flush():
             if isinstance(event, ToolCallEvent):
@@ -1042,6 +1088,12 @@ class SubAgent:
         if content:
             content = with_note(content, task_note(content, self.known_files))
             self._inbox.put_nowait({"role": "user", "content": content})
+            if self._tries is not None:
+                self._tries.wake()
+
+    def wait_at(self, desk: OutageDesk | None) -> None:
+        """Wait for silent services at the ``desk`` of the creature it works for."""
+        self._tries = desk.tries(self.config.name) if desk is not None else None
 
     def _drain_inbox_into_conversation(self) -> int:
         """Append queued inbox messages as user turns and return their count."""
@@ -1073,6 +1125,8 @@ class SubAgent:
             self.cancel_reason = reason
         self._cancelled = True
         self._running = False
+        if self._tries is not None:
+            self._tries.wake()
         logger.info("Sub-agent cancel requested", subagent_name=self.config.name)
 
     @property

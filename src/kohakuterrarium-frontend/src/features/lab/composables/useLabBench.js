@@ -12,6 +12,7 @@ import { activeSessionIds } from "@/features/lab/model/labActivity"
 import { buildSessions } from "@/features/lab/model/labSessions"
 import { createVisibilityInterval } from "@/platform/time/useVisibilityInterval"
 import { useConversationsStore } from "@/features/shell/store/conversations"
+import { useSessionNames } from "@/features/shell/store/useSessionNames"
 import { useGraphLiveStore } from "@/features/graph/store/live"
 
 const TICK_MS = 2000
@@ -19,6 +20,8 @@ const TICK_MS = 2000
 export function useLabBench() {
   const live = useGraphLiveStore()
   const conversations = useConversationsStore()
+  const { nameOf } = useSessionNames()
+  const called = (id, name) => nameOf(id, { given: [name] }) || name
   const now = ref(Date.now())
   let ticker = null
 
@@ -26,7 +29,7 @@ export function useLabBench() {
     // Who keeps a session stands in the list of conversations.
     if (!conversations.runningKnown) return []
     // One that waits for its machine is listed with that machine.
-    return buildSessions(live.model).filter(
+    return buildSessions(live.model, called).filter(
       (s) => s.status !== "away" && !conversations.keptRuntimeIds.has(s.id),
     )
   })

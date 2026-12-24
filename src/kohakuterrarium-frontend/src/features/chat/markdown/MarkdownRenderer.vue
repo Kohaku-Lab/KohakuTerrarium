@@ -558,6 +558,8 @@ html.dark .md-content code {
 }
 .md-content .code-header {
   display: flex;
+  flex-wrap: wrap;
+  row-gap: 0.3em;
   align-items: center;
   justify-content: space-between;
   padding: 0.35em 0.8em;
@@ -567,6 +569,7 @@ html.dark .md-content code {
   font-family: var(--font-mono);
 }
 .md-content .code-lang {
+  margin-right: 0.8em;
   text-transform: lowercase;
   letter-spacing: 0.02em;
 }
@@ -582,6 +585,7 @@ html.dark .md-content code {
   padding: 0.15em 0.6em;
   border-radius: 4px;
   font-size: inherit;
+  white-space: nowrap;
   cursor: pointer;
   font-family: inherit;
   transition:

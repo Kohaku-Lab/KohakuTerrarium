@@ -8,6 +8,7 @@ from typing import Any
 
 from kohakuterrarium.builtins.plugins.gems.specs import TOOL_NAMES, TOOL_SPECS, TOPICS
 from kohakuterrarium.builtins.plugins.gems.tool import GemTool
+from kohakuterrarium.builtins.tools.info import InfoTool
 from kohakuterrarium.modules.plugin.base import (
     BasePlugin,
     PluginContext,
@@ -16,6 +17,8 @@ from kohakuterrarium.modules.plugin.base import (
 from kohakuterrarium.modules.tool.base import BaseTool
 
 DESK_KEY = "gems.desk"
+# The topic about the chat places, which differ from Gems to Gems.
+WAYS = "ways"
 # A Gem never waits for an answer, wakes by its own clock, and works on whole
 # sessions where these tools work on one graph.
 REPLACED_TOOLS = frozenset(
@@ -46,6 +49,8 @@ class GemsPlugin(BasePlugin):
         super().__init__()
         self._context: PluginContext | None = None
         self._tools = [GemTool(self, spec) for spec in TOOL_SPECS]
+        # For a creature that has none; it reads the topics of this plugin.
+        self._info = InfoTool()
 
     async def on_load(self, context: PluginContext) -> None:
         self._context = context
@@ -58,21 +63,29 @@ class GemsPlugin(BasePlugin):
         return desk if desk is not None and desk.belongs_to(agent) else None
 
     def contribute_tools(self) -> list[BaseTool]:
-        return list(self._tools)
+        return [*self._tools, self._info]
 
     def get_prompt_content(self, context: PluginContext) -> str | None:
         desk = self.desk(context)
         return desk.prompt() if desk is not None else None
 
     def get_tool_visibility(self, context: PluginContext) -> ToolVisibility | None:
-        hidden = REPLACED_TOOLS if self.desk(context) is not None else TOOL_NAMES
-        return ToolVisibility(hidden_tools=hidden)
+        if self.desk(context) is not None:
+            return ToolVisibility(hidden_tools=REPLACED_TOOLS)
+        registry = getattr(context.host_agent, "registry", None)
+        brought = registry is not None and registry.get_tool("info") is self._info
+        return ToolVisibility(
+            hidden_tools=TOOL_NAMES | {"info"} if brought else TOOL_NAMES
+        )
 
     def doc_topics(self, context: PluginContext | None) -> list[str]:
-        return list(TOPICS) if self.desk(context) is not None else []
+        return [*TOPICS, WAYS] if self.desk(context) is not None else []
 
     def doc_topic(self, topic: str, context: PluginContext | None) -> str | None:
-        return TOPICS.get(topic) if self.desk(context) is not None else None
+        desk = self.desk(context)
+        if desk is None:
+            return None
+        return desk.ways() if topic == WAYS else TOPICS.get(topic)
 
 
 __all__ = ["DESK_KEY", "REPLACED_TOOLS", "GemsPlugin"]
