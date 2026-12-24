@@ -9,6 +9,7 @@
     </header>
 
     <div class="flex-1 min-h-0 overflow-y-auto px-4 sm:px-5 py-5 flex flex-col gap-6 [&>*]:shrink-0">
+      <slot />
       <ValidationBanner v-if="store.validationErrors.length" :errors="store.validationErrors" />
       <ValidationBanner v-if="store.validationWarnings.length" :errors="store.validationWarnings" warning />
 

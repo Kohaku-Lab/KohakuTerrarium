@@ -12,14 +12,18 @@
     <slot name="note" />
 
     <div ref="body" class="flex-1 min-h-0 flex flex-col">
-      <div v-if="narrow" class="kt-v2-line shrink-0 px-3 py-2 flex items-center gap-2 border-b">
-        <Segments :options="tabs" :model-value="tab" :label="t('raise.what')" test-id="raise-tab" class="flex-1 [&>button]:flex-1" @update:model-value="pick" />
-        <slot v-if="tab !== 'parts'" :name="`${side}-tools`" />
+      <div v-if="narrow" class="kt-v2-line shrink-0 px-3 py-2 flex flex-col gap-2 border-b">
+        <Segments :options="tabs" :model-value="tab" :label="t('raise.what')" test-id="raise-tab" class="!w-full [&>button]:flex-1" @update:model-value="pick">
+          <template #after="{ option }"><SideMark :mark="marks[option.id]" /></template>
+        </Segments>
+        <div v-if="tab !== 'parts'" class="flex items-center gap-1 min-w-0 empty:hidden"><slot :name="`${side}-tools`" /></div>
       </div>
       <div class="flex-1 min-h-0 flex">
         <main v-show="!narrow || tab !== 'parts'" class="min-w-0 min-h-0 flex flex-col" :class="wide ? 'flex-[2_1_0]' : 'flex-1'">
           <div v-if="!narrow" class="shrink-0 h-12 px-3 flex items-center gap-2 min-w-0">
-            <Segments :options="sides" :model-value="side" :label="t('raise.what')" test-id="raise-side" @update:model-value="$emit('update:side', $event)" />
+            <Segments :options="sides" :model-value="side" :label="t('raise.what')" test-id="raise-side" @update:model-value="$emit('update:side', $event)">
+              <template #after="{ option }"><SideMark :mark="marks[option.id]" /></template>
+            </Segments>
             <span class="flex-1" />
             <slot :name="`${side}-tools`" />
           </div>
@@ -44,6 +48,7 @@ import Segments from "@/design/choice/Segments.vue"
 import { useNarrow } from "@/design/split/useNarrow"
 import { useResizableWidth } from "@/design/split/useResizableWidth"
 import { CREATURE_ICON } from "@/features/studio/app/studioKinds"
+import SideMark from "@/features/studio/raise/frame/SideMark.vue"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /**
@@ -59,6 +64,8 @@ const props = defineProps({
   /** "try" or "build". */
   side: { type: String, default: "build" },
   wide: { type: Boolean, default: false },
+  /** For each conversation "busy", "asks" (it waits for the user) or "". */
+  marks: { type: Object, default: () => ({}) },
 })
 const emit = defineEmits(["update:side", "back"])
 

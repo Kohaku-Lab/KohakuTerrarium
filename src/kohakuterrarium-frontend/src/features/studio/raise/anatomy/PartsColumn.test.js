@@ -6,7 +6,8 @@ import PartsColumn from "./PartsColumn.vue"
 
 const part = (id, lead) => ({ id, icon: "", title: id, lead, lines: [], from: "", empty: "" })
 const shown = (does) => [part("who", "Reads mail"), part("does", does)]
-const marked = (w) => w.findAll("[data-fresh]").map((one) => one.attributes("data-test"))
+const marked = (w) =>
+  w.findAll("[data-fresh]").map((one) => one.attributes("data-test").replace("row", "part"))
 
 describe("PartsColumn", () => {
   beforeEach(() => setActivePinia(createPinia()))

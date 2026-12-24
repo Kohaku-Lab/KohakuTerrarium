@@ -14,19 +14,21 @@
         <button type="button" class="shrink-0 text-iolite dark:text-iolite-light hover:underline" data-test="files-take" @click="$emit('take-files')">{{ t("raise.takeFiles") }}</button>
       </div>
 
-      <PartOpen v-if="opened" class="flex-1 min-h-0" :part="opened" @close="$emit('open', '')" @team="$emit('run-team', $event)" />
+      <PartOpen v-if="opened" class="flex-1 min-h-0" :part="opened" @close="$emit('open', '')" @team="$emit('run-team', $event)">
+        <PartChange v-if="changes.has(opened.id)" :id="opened.id" :before="was.find((one) => one.id === opened.id)" :now="opened" :texts="changes.get(opened.id)" :busy="busy === opened.id" @take-back="takeBack(opened.id)" />
+      </PartOpen>
       <div v-else class="flex-1 min-h-0 overflow-y-auto">
         <PackageNote v-if="ws.summary?.package" :pkg="ws.summary.package" class="m-3">
           <KButton size="sm" variant="secondary" icon="i-carbon-copy" :disabled="copying || store.saving" data-test="creature-copy" @click="$emit('copy')">{{ t(copyTexts(ws.summary.package).button) }}</KButton>
         </PackageNote>
         <ValidationBanner v-if="store.validationErrors.length" class="m-3" :errors="store.validationErrors" />
-        <PartsColumn :parts="parts" :unsaved="unsaved" :creature="store.name" @open="$emit('open', $event)" />
+        <PartsColumn :parts="parts" :unsaved="unsaved" :changes="changes" :before="was" :busy="busy" :creature="store.name" @open="$emit('open', $event)" @take-back="takeBack" />
       </div>
 
       <footer v-if="store.dirty" class="kt-v2-line shrink-0 px-4 py-2.5 flex items-center gap-2 border-t" data-test="raise-unsaved">
         <span class="flex-1 min-w-0 kt-text-caption text-warm-500 truncate">{{ t("studio.frame.unsaved") }}</span>
         <KButton variant="secondary" :disabled="store.saving" @click="$emit('discard')">{{ t("studio.frame.discard") }}</KButton>
-        <KButton variant="primary" :icon="store.saving ? 'i-carbon-circle-dash animate-spin' : ''" :disabled="store.saving" title="Ctrl/Cmd-S" data-test="raise-save" @click="$emit('save')">{{ store.saving ? t("studio.frame.saving") : t("studio.frame.save") }}</KButton>
+        <KButton variant="primary" :icon="store.saving ? 'i-carbon-circle-dash animate-spin' : ''" :disabled="store.saving" title="Ctrl/Cmd-S" data-test="raise-save" @click="save()">{{ store.saving ? t("studio.frame.saving") : t("studio.frame.save") }}</KButton>
       </footer>
     </template>
   </div>
@@ -41,8 +43,10 @@ import KButton from "@/features/studio/common/KButton.vue"
 import RefusalLine from "@/features/studio/common/RefusalLine.vue"
 import RunningNote from "@/features/studio/common/RunningNote.vue"
 import ValidationBanner from "@/features/studio/creature/ValidationBanner.vue"
+import PartChange from "@/features/studio/raise/anatomy/PartChange.vue"
 import PartOpen from "@/features/studio/raise/anatomy/PartOpen.vue"
 import PartsColumn from "@/features/studio/raise/anatomy/PartsColumn.vue"
+import { useChanges } from "@/features/studio/raise/anatomy/useChanges"
 import { useParts } from "@/features/studio/raise/anatomy/useParts"
 import { useStudioCreatureStore } from "@/features/studio/store/creature"
 import { useStudioWorkspaceStore } from "@/features/studio/store/workspace"
@@ -56,12 +60,21 @@ const props = defineProps({
   /** The files were changed elsewhere while there are changes here. */
   differs: { type: Boolean, default: false },
   copying: { type: Boolean, default: false },
+  /** Another one for every state the keeper began to work on, "" without one. */
+  beforeId: { type: String, default: "" },
+  /** Writes the creature; answers whether that worked. */
+  save: { type: Function, required: true },
 })
-defineEmits(["open", "retry", "take-files", "copy", "run-team", "save", "discard"])
+defineEmits(["open", "retry", "take-files", "copy", "run-team", "discard"])
 
 const { t } = useI18n()
 const ws = useStudioWorkspaceStore()
 const store = useStudioCreatureStore()
-const { parts, unsaved } = useParts()
+const { parts, unsaved, told } = useParts()
+const { before, changes, busy, takeBack } = useChanges(
+  () => props.beforeId,
+  () => props.save(),
+)
+const was = computed(() => (before.value ? told(before.value) : []))
 const opened = computed(() => parts.value.find((one) => one.id === props.part))
 </script>

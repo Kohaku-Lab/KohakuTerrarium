@@ -16,20 +16,21 @@ export function useParts() {
   const catalog = useStudioCatalogStore()
   const ws = useStudioWorkspaceStore()
 
-  const parts = computed(() => {
-    if (!creature.draft) return []
+  /** The words for `{ config, prompts }`, which the open creature is, was or shall be. */
+  function told({ config, prompts }) {
     return describe({
       t,
       path: creature.saved?.path,
-      config: creature.config,
-      prompt: creature.systemPromptText,
-      effective: withDraft(creature.effective, creature.saved?.config, creature.config),
+      config,
+      prompt: prompts?.[config.system_prompt_file] ?? config.system_prompt ?? "",
+      effective: withDraft(creature.effective, creature.saved?.config, config),
       models: catalog.models,
       teams: ws.summary?.terrariums || [],
       own: workspaceModules(ws.summary),
       pluginOf: catalog.pluginByName,
     })
-  })
+  }
+  const parts = computed(() => (creature.draft ? told(creature.draft) : []))
   const unsaved = computed(() => unsavedParts(creature.saved, creature.draft))
-  return { parts, unsaved }
+  return { parts, unsaved, told }
 }

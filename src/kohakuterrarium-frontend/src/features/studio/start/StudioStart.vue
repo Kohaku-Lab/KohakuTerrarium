@@ -3,12 +3,11 @@
     <div class="max-w-4xl mx-auto px-4 sm:px-8 pt-[clamp(1.5rem,9vh,6rem)] pb-12 flex flex-col gap-10">
       <section>
         <h1 class="kt-text-h2 font-semibold text-warm-800 dark:text-warm-100 mb-4">{{ t("raise.start.title") }}</h1>
-        <slot name="note" />
-        <SentenceBox v-model="sentence" :busy="busy" @begin="$emit('begin', $event)" @empty="$emit('empty')" @copy="goStudio({ view: 'new', kind: 'creatures', mode: 'fork' })" />
+        <SentenceBox v-model="sentence" :busy="busy" @begin="begin" @empty="begin('')" @copy="goStudio({ view: 'new', kind: 'creatures', mode: 'fork' })" />
         <p v-if="refusal" class="mt-2 kt-text-body text-coral" role="alert" data-test="studio-refusal">{{ refusal }}</p>
       </section>
 
-      <OwnThings v-if="ws.creatures.length || teams.length || parts.length" :creatures="ws.creatures" :teams="teams" :parts="parts" @creature="goStudio({ view: 'creature', name: folderOf($event) })" @team="$emit('team', $event)" @part="goStudio({ view: 'module', kind: $event.kind, name: $event.name })" />
+      <OwnThings v-if="ws.creatures.length || teams.length || parts.length" :creatures="ws.creatures" :teams="teams" :parts="parts" @creature="goStudio({ view: 'creature', name: folderOf($event) })" @team="running = $event.ref" @part="goStudio({ view: 'module', kind: $event.kind, name: $event.name })" />
 
       <div class="flex flex-col gap-6">
         <MakePart />
@@ -19,17 +18,21 @@
         </div>
       </div>
     </div>
+    <NewSessionDialog v-if="running" mode="terrarium" :initial-config="running" @started="(started) => started.opened && setAppMode('terrarium')" @close="running = ''" />
   </div>
 </template>
 
 <script setup>
-import { computed } from "vue"
+import { computed, ref } from "vue"
 import { ElMessage } from "element-plus"
 
 import PathText from "@/design/PathText.vue"
+import NewSessionDialog from "@/features/shell/newSession/NewSessionDialog.vue"
+import { setAppMode } from "@/features/shell/rail/useAppMode"
 import ElsewhereSection from "@/features/studio/app/package/ElsewhereSection.vue"
 import { folderOf, workspaceModules } from "@/features/studio/app/studioKinds"
 import { goStudio } from "@/features/studio/app/useStudioRoute"
+import { beginWith } from "@/features/studio/raise/beginWith"
 import MakePart from "@/features/studio/start/MakePart.vue"
 import OwnThings from "@/features/studio/start/OwnThings.vue"
 import SentenceBox from "@/features/studio/start/SentenceBox.vue"
@@ -39,19 +42,35 @@ import { useCopy } from "@/platform/clipboard/useCopy"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /** The first page of Studio: one sentence that begins a creature, and what is there already. */
-defineProps({
-  /** A creature is being made of the sentence. */
-  busy: { type: Boolean, default: false },
-  /** Why none could be made. */
-  refusal: { type: String, default: "" },
-})
-defineEmits(["begin", "empty", "team"])
-
 const { t } = useI18n()
 const { copy } = useCopy()
 const ws = useStudioWorkspaceStore()
 
 const teams = computed(() => ws.summary?.terrariums || [])
+/** A creature is being made. */
+const busy = ref(false)
+/** Why none could be made. */
+const refusal = ref("")
+/** The team that shall run. */
+const running = ref("")
+
+/** Make a creature and open it; the keeper builds what the sentence says. */
+async function begin(said) {
+  if (busy.value) return
+  busy.value = true
+  refusal.value = ""
+  try {
+    const name = await beginWith(said, t)
+    if (said) sentence.value = ""
+    void ws.refresh().catch(() => {})
+    goStudio({ view: "creature", name })
+  } catch (err) {
+    refusal.value = err?.message || String(err)
+  } finally {
+    busy.value = false
+  }
+}
+
 const parts = computed(() => workspaceModules(ws.summary))
 
 async function copyRoot() {
