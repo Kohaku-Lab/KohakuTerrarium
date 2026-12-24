@@ -1,6 +1,7 @@
 """Manage workspace creatures and prompt files without blocking the event loop."""
 
 import asyncio
+from collections.abc import Callable
 from contextlib import suppress
 from pathlib import Path
 from typing import Any
@@ -9,7 +10,7 @@ from fastapi import Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
-from kohakuterrarium.api.deps import get_service
+from kohakuterrarium.api.deps import get_service_factory
 from kohakuterrarium.api.routes.catalog._deps import (
     get_workspace,
     get_workspace_to_read,
@@ -19,7 +20,7 @@ from kohakuterrarium.api.routing import Router
 from kohakuterrarium.errors import PackageError
 from kohakuterrarium.packages.resolve import resolve_any_path
 from kohakuterrarium.studio.editors.starters import UnknownStarterError
-from kohakuterrarium.studio.editors.utils_paths import UnsafePath
+from kohakuterrarium.studio.editors.utils_paths import UnsafePath, sanitize_name
 from kohakuterrarium.studio.editors.workspace.manifest import Workspace
 from kohakuterrarium.studio.editors.yaml.creature import InvalidConfig
 from kohakuterrarium.studio.node.sessions.here import ask_here
@@ -184,7 +185,7 @@ async def delete_creature(
     name: str,
     confirm: bool = Query(False),
     ws: Workspace = Depends(get_workspace),
-    service: Any = Depends(get_service),
+    service: Callable[[], Any] = Depends(get_service_factory),
 ):
     if not confirm:
         raise HTTPException(
@@ -195,10 +196,6 @@ async def delete_creature(
             },
         )
     try:
-        # A server without an engine here has loaded nothing of it.
-        with suppress(KeyError):
-            at = {"folder": str(ws.creatures_dir / name), "workspace": ws.root}
-            await ask_here(service, "raising.forget", at=at)
         await asyncio.to_thread(ws.delete_creature, name)
     except FileNotFoundError:
         raise HTTPException(
@@ -210,6 +207,10 @@ async def delete_creature(
         )
     except ValueError as e:
         raise HTTPException(400, detail={"code": "invalid_name", "message": str(e)})
+    at = {"folder": str(ws.creatures_dir / sanitize_name(name)), "workspace": ws.root}
+    # A server without an engine here has loaded nothing of it.
+    with suppress(KeyError):
+        await ask_here(service(), "raising.forget", at=at)
     return {"ok": True}
 
 
