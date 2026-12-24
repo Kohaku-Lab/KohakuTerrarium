@@ -162,6 +162,8 @@ asyncio.run(main())
 
 目标：单生物工作目录 + 可恢复的会话文件，零持久化仪式。
 
+先在脚本旁边建一个文件夹 `workdir`，放一个文件进去。
+
 ```python
 import asyncio
 

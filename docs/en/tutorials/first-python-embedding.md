@@ -170,6 +170,8 @@ prompt refreshes so the controller actually sees them.
 Goal: per-creature working directory + a resumable session file, with
 zero persistence ceremony.
 
+Create a folder `workdir` next to the script and put a file in it.
+
 ```python
 import asyncio
 

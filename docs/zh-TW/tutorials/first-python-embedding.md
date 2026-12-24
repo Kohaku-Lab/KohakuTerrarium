@@ -164,6 +164,8 @@ agent 加能力（`agent.add_tool(...)`、`await agent.add_plugin(...)`），
 目標：每隻生物自己的工作目錄 + 一個可恢復的 session 檔，
 完全沒有持久化儀式。
 
+先在腳本旁邊建一個資料夾 `workdir`，放一個檔案進去。
+
 ```python
 import asyncio
 
