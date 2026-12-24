@@ -498,22 +498,24 @@ def perform_fork(
             raise FileExistsError(target)
         place(building, target)
 
-    # Parent metadata provides the reverse edge for lineage traversal.
-    try:
-        _record_child_in_parent(
-            source.meta,
-            child_session_id=child_session_id,
-            child_path=str(target),
-            at_event_id=at_event_id,
-            created_at=created_at,
-            turn=fork_turn,
-        )
-    except Exception as e:
-        logger.warning(
-            "Fork could not update parent forked_children",
-            parent_path=source.path,
-            error=str(e),
-        )
+    # A file of an older format belongs to the KT that wrote it; the child names it.
+    version = parent_meta.get("format_version", FORMAT_VERSION)
+    if version == FORMAT_VERSION and not source.read_only:
+        try:
+            _record_child_in_parent(
+                source.meta,
+                child_session_id=child_session_id,
+                child_path=str(target),
+                at_event_id=at_event_id,
+                created_at=created_at,
+                turn=fork_turn,
+            )
+        except Exception as e:
+            logger.warning(
+                "Fork could not update parent forked_children",
+                parent_path=source.path,
+                error=str(e),
+            )
 
     logger.info(
         "Session forked",
