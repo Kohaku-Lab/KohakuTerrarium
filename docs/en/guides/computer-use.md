@@ -72,6 +72,10 @@ On a desktop or phone of its own the creature may do everything, `sudo` on Linux
 Only what holds up the place itself stays closed: it is not root on the phone, and a
 Docker or WSL desktop cannot mount drives or create devices.
 
+The `sandbox` plugin limits the creature's other tools, not what it does on a screen or in
+a script there. To keep it apart from your computer, give it a desktop or phone of its
+own and leave the places that use your own programs off.
+
 ### Android phones
 
 An installed Android SDK is used if it has the emulator, `adb` and the Android 16
