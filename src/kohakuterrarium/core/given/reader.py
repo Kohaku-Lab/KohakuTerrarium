@@ -98,16 +98,20 @@ class GivenFiles:
         self._controller = controller
         self._shelf: _Shelf | None = None
         self._allowed: set[str] = set()
-        # Where each given picture is, by its address.
-        self._pictures: dict[str, str] = {}
+        # Where each given picture is, by its address and the place told before.
+        self._pictures: dict[tuple[str, str | None], str] = {}
 
     async def settle(self, messages: Iterable[Message]) -> None:
-        """Keep with each file part what the model gets of it from now on."""
+        """Keep with each file and given picture what the model gets of it from now on."""
         for message in messages:
             if isinstance(message.content, list):
                 for part in message.content:
                     if isinstance(part, FilePart):
                         await self.shown(part)
+                    elif isinstance(part, ImagePart) and _is_given_picture(
+                        part.url or ""
+                    ):
+                        part.place = await self._find(part) or None
 
     async def resolved(self, messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
         """``messages`` with what the model gets in the place of each file part, and the
@@ -152,14 +156,19 @@ class GivenFiles:
         """The name and place of a given picture; nothing for any other."""
         if not _is_given_picture(part.url):
             return []
-        if (place := self._pictures.get(part.url)) is None:
-            store = self._controller.session_store
-            place = await asyncio.to_thread(picture_place, part, store)
-            self._pictures[part.url] = place
-        if not place:
+        if not (place := await self._find(part)):
             return []
         self._allow(place)
         return [_text(picture_text(part, place))]
+
+    async def _find(self, part: ImagePart) -> str:
+        """The place told for a picture, as long as it is there; else where it is now."""
+        key = (part.url, part.place)
+        if (place := self._pictures.get(key)) is None:
+            store = self._controller.session_store
+            place = await asyncio.to_thread(picture_place, part, store)
+            self._pictures[key] = place
+        return place
 
     def named(self, part: FilePart) -> str:
         """A file by its name and place, for a harness that opens it itself (blocking)."""

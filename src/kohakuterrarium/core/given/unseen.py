@@ -32,7 +32,12 @@ def llm_hears(llm: Any) -> dict[str, str]:
 
 
 def picture_place(part: ImagePart, store: Any) -> str:
-    """The file of a picture that a creature may open; empty without one (blocking)."""
+    """The file of a picture that a creature may open; empty without one (blocking).
+
+    The place it was told before stays, also in a copy of the session.
+    """
+    if part.place and Path(part.place).is_file():
+        return part.place
     session = getattr(store, "path", None)
     if session is None:
         return ""

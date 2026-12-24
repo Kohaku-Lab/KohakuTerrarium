@@ -22,7 +22,6 @@ from kohakuterrarium.llm.media.reference import (
 from kohakuterrarium.llm.message import FilePart, ImagePart, content_part_from_dict
 from kohakuterrarium.session.store.records.artifacts import (
     DELETED_SUFFIX,
-    artifacts_folder,
     write_artifact_bytes,
 )
 from kohakuterrarium.session.store.records.mentions import mentioned
@@ -74,6 +73,7 @@ def _given_as(address: str) -> tuple[str, str, str] | None:
 def own_copy(address: str, session_path: Path, *, unchanged: bool = False) -> Path:
     """The creature's own copy of the given file at ``address`` (blocking).
 
+    It is in the session that has the given file, so a fork beside it opens the same.
     With ``unchanged`` it is one that nobody has changed. A file that was not kept
     here as a given one is its own copy. Raises as :func:`session_media_path` does.
     """
@@ -82,7 +82,7 @@ def own_copy(address: str, session_path: Path, *, unchanged: bool = False) -> Pa
         return path
     _, digest, name = given
     folder = f"{COPIES}/{digest[:_COPY_DIGITS]}"
-    artifacts = artifacts_folder(session_path)
+    artifacts = path.parents[2]
     raw = None
     for number in count(1):
         called = f"{folder}/{_numbered(name, number)}"
