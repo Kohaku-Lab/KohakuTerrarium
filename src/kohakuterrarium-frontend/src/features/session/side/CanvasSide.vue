@@ -1,7 +1,14 @@
 <template>
   <div v-text-place="hasText && 'canvas'" class="h-full flex flex-col min-h-0" data-test="v2-side-canvas">
     <header class="canvas-bar kt-v2-line">
-      <button v-if="active" type="button" class="canvas-title" :title="active.name" :aria-expanded="menu === 'entries'" data-test="canvas-title" @click="toggle('entries')">
+      <template v-if="alone">
+        <span :class="active.icon" class="shrink-0 ml-1.5 mr-1 text-warm-500" />
+        <span class="canvas-title-text"
+          ><b>{{ active.name }}</b></span
+        >
+        <span class="canvas-title-text canvas-about ml-1.5" :title="alone.about.value" data-test="canvas-about">{{ alone.about.value }}</span>
+      </template>
+      <button v-else-if="active" type="button" class="canvas-title" :title="active.name" :aria-expanded="menu === 'entries'" data-test="canvas-title" @click="toggle('entries')">
         <span :class="active.icon" class="shrink-0 text-warm-500" />
         <span class="canvas-title-text"
           ><b>{{ active.name }}</b></span
@@ -19,12 +26,17 @@
       <button v-if="canEdit" type="button" class="canvas-btn" :title="t('pearl.edit')" :aria-label="t('pearl.edit')" data-test="canvas-edit" @click="edit"><span class="i-carbon-edit" /></button>
       <button v-if="hasSource" type="button" class="canvas-btn" :class="{ 'canvas-btn-on': source }" :title="sourceLabel" :aria-label="sourceLabel" :aria-pressed="source" data-test="canvas-source" @click="toggleSource"><span class="i-carbon-code" /></button>
       <button v-if="actions.length" type="button" class="canvas-btn" :title="t('pearl.more')" :aria-label="t('pearl.more')" :aria-expanded="menu === 'more'" data-test="canvas-more" @click="toggle('more')"><span class="i-carbon-overflow-menu-horizontal" /></button>
-      <button type="button" class="canvas-btn" :title="t('pearl.close')" :aria-label="t('pearl.close')" data-test="v2-side-close" @click="ctx.closeSide()"><span class="i-carbon-close" /></button>
+      <button v-if="alone" type="button" class="canvas-btn canvas-session" :disabled="alone.opening.value" :title="t('pearl.openSession')" :aria-label="t('pearl.openSession')" data-test="canvas-session" @click="alone.openSession()">
+        <span class="i-carbon-chat" /><span class="canvas-point-text">{{ t(alone.opening.value ? "pearl.list.opening" : "pearl.openSession") }}</span>
+      </button>
+      <button v-else-if="active?.pearl" type="button" class="canvas-btn" :title="t('pearl.alone')" :aria-label="t('pearl.alone')" data-test="canvas-alone" @click="canvas.openAlone(active.pearl)"><span class="i-carbon-launch" /></button>
+      <button v-if="!alone" type="button" class="canvas-btn" :title="t('pearl.close')" :aria-label="t('pearl.close')" data-test="v2-side-close" @click="canvas.ctx.closeSide()"><span class="i-carbon-close" /></button>
       <template v-if="menu">
         <div class="fixed inset-0 z-20" data-test="canvas-menu-backdrop" @click="menu = ''" />
         <div class="kt-v2-float kt-v2-edge canvas-pop" :class="menu === 'more' ? 'right-2' : 'left-2'"><CanvasLists v-bind="lists" v-on="listEvents" /></div>
       </template>
     </header>
+    <p v-if="alone?.away.value" class="canvas-away" role="status" data-test="canvas-away">{{ t("pearl.awayCopy", { machine: alone.away.value }) }}</p>
     <PearlNotice v-if="older" :version="version" :comparing="comparing" :restorable="canvas.canRestore(active.pearl)" :busy="restoring" @compare="comparing = !comparing" @latest="canvas.select(active.key)" @restore="restore" />
     <PointingBar v-if="pointing" :kind="pointsAt" @cancel="pointing = false" />
 
@@ -35,7 +47,7 @@
     </div>
     <div v-else class="flex-1 min-h-0">
       <PearlEditor v-if="editing" :key="active.key" :pearl="active.pearl" />
-      <PearlViewer v-else-if="active.pearl" :key="active.key" ref="viewer" :pearl="active.pearl" :version="version" :tab="canvas.tabOf(active.pearl.creature)" :source="source" :compare="comparing && older" :pointing="pointing" @pointed="pointed" />
+      <PearlViewer v-else-if="active.pearl" :key="active.key" ref="viewer" :pearl="active.pearl" :version="version" :source="source" :compare="comparing && older" :pointing="pointing" @pointed="pointed" />
       <DraftViewer v-else-if="active.draft" :key="`${active.key}:${active.draft.index}`" :draft="active.draft" />
       <ArtifactViewer v-else :key="active.key" ref="viewer" :artifact="active.local" :source="source" />
     </div>
@@ -47,7 +59,6 @@ import { onBeforeUnmount, onMounted } from "vue"
 
 import TextSizeButton from "@/design/textSize/TextSizeButton.vue"
 import { formatBytes } from "@/features/chat/composer/chatAttachments"
-import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { useV2T } from "@/features/session/model/v2Strings"
 import ArtifactViewer from "@/features/session/side/canvas/ArtifactViewer.vue"
 import CanvasLists from "@/features/session/side/canvas/CanvasLists.vue"
@@ -61,14 +72,15 @@ import { useI18n } from "@/platform/i18n/i18n"
 import { vTextPlace } from "@/platform/textSize/textPlace"
 
 /**
- * The canvas beside the chat: one header line (what is open, its version,
- * point, edit, source, more), the notice above an earlier version, and the open entry
- * at full size, or its editor.
+ * The canvas beside the chat, or on a page of its own: one header line (what is open, its
+ * version, point, edit, source, more), the notice above an earlier version, and the open
+ * entry at full size, or its editor.
  */
-const ctx = useSessionV2()
 const { t } = useI18n()
 const v2t = useV2T()
 const { canvas, viewer, menu, source, comparing, restoring, active, version, older, editing, canEdit, edit, canPoint, pointing, pointsAt, togglePointing, pointed, hasSource, hasText, sourceLabel, actions, lists, listEvents, toggle, toggleSource, restore } = useCanvasView()
+// What a page of its own adds, or null beside a conversation.
+const { alone } = canvas
 
 function onKeydown(event) {
   if (event.key !== "Escape" || !menu.value) return
@@ -117,6 +129,19 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown, true))
 .canvas-title-text > b {
   font-weight: 500;
 }
+.canvas-about {
+  flex-shrink: 4;
+  color: var(--color-text-muted, #7a7570);
+  font-size: var(--kt-fs-caption);
+}
+.canvas-away {
+  flex: none;
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  background: var(--kg-wash-amber);
+  color: var(--kg-ink-amber);
+  font-size: var(--kt-fs-body);
+}
 .canvas-title:hover,
 .canvas-version:hover,
 .canvas-btn:hover {
@@ -158,7 +183,8 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown, true))
 .canvas-bar {
   container-type: inline-size;
 }
-.canvas-point {
+.canvas-point,
+.canvas-session {
   grid-auto-flow: column;
   gap: 0.375rem;
 }
@@ -168,7 +194,8 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown, true))
   white-space: nowrap;
 }
 @container (min-width: 34rem) {
-  .canvas-point {
+  .canvas-point,
+  .canvas-session {
     width: auto;
     padding: 0 0.5rem;
   }

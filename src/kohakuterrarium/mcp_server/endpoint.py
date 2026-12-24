@@ -108,6 +108,11 @@ class Endpoint(BaseModel):
         """The URL for the client; None while there is no public address."""
         return self.public_origin and self.public_origin + "/mcp/" + self.secret
 
+    @property
+    def place(self) -> str | None:
+        """What leads here: the address, or the ID of the tunnel at OpenAI."""
+        return self.openai_tunnel_id if self.tunnel == "openai" else self.public_origin
+
     def serialized(self):
         excluded = set()
         if self.probe_proxy is None:

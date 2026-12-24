@@ -141,6 +141,7 @@ def test_a_person_lets_another_machine_join(tmp_path, browser):
         said.get_by_text(re.compile("^1 creature runs on other machines")).wait_for(
             timeout=SHOWN
         )
+        assert "_host" not in page.evaluate("() => document.body.innerText")
         _looks(page, "joined")
 
         toggle.click()

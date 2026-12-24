@@ -32,6 +32,7 @@ from kohakuterrarium.studio.catalog.packages.packages import (
 )
 from kohakuterrarium.studio.catalog.packages.scan import scan_catalog
 from kohakuterrarium.utils.deferred import deferred
+from kohakuterrarium.utils.file.atomic import write_user_file
 from kohakuterrarium.utils.logging import get_logger
 
 _open_workspace = deferred(
@@ -232,10 +233,7 @@ def _write_file_sync(name: str, rel_path: str, body: FileWrite) -> dict:
         actual = hashlib.sha256(target.read_bytes()).hexdigest()
         if actual != body.sha256_expected:
             raise HTTPException(409, "file changed externally since you opened it")
-    target.parent.mkdir(parents=True, exist_ok=True)
-    tmp = target.with_suffix(target.suffix + ".kt-tmp")
-    tmp.write_bytes(new_bytes)
-    tmp.replace(target)
+    write_user_file(target, new_bytes)
     return {
         "status": "ok",
         "path": rel_path,

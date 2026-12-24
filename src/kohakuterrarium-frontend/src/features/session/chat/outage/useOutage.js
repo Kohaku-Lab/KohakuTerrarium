@@ -10,9 +10,9 @@ import { useI18n } from "@/platform/i18n/i18n"
 /**
  * While the service of a model does not answer the creature of `tabKey`: the
  * `line` that says when it is asked again, "" otherwise, and the `actions`
- * beside it, to ask now or to give up.
+ * beside it, to ask now, to give another model by `changeModel(tab)`, or to give up.
  */
-export function useOutage(instance, tabKey, chat) {
+export function useOutage(instance, tabKey, chat, changeModel) {
   const { t, locale } = useI18n()
   const told = computed(() => toValue(chat)?.outageByTab?.[toValue(tabKey)] || null)
 
@@ -38,6 +38,7 @@ export function useOutage(instance, tabKey, chat) {
 
   const actions = computed(() => [
     { label: t("outage.now"), run: () => tell(false) },
+    { label: t("outage.model"), run: () => changeModel(toValue(tabKey)) },
     { label: t("outage.stop"), run: () => tell(true) },
   ])
   return { line, actions }

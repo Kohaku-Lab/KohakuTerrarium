@@ -89,6 +89,15 @@ class Keeper:
         """The same, and true until the first look has told."""
         return not self._has_looked or self.has_any()
 
+    def may_come(self) -> bool:
+        """Whether some of them are not at work yet since the server, or a node, started."""
+        return not self._has_looked
+
+    def _look_again(self) -> None:
+        """Look at once for those of a node process that has started."""
+        self._has_looked = False
+        self.look()
+
     def look(self) -> None:
         """Look at the accounts at once."""
         self._look.set()
@@ -126,7 +135,7 @@ class Keeper:
         await self._part_from(name)
         self._asked[name] = service
         if (directory := directory_of(service)) is not None:
-            directory.on_start.append(self.look)
+            directory.on_start.append(self._look_again)
 
     async def _part_from(self, name: str, *, closed: bool = False) -> None:
         """Stop them on the node that was asked last.

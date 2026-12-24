@@ -14,7 +14,6 @@ of this module doesn't know which is running.
 """
 
 import json
-import os
 import shutil
 import time
 import uuid
@@ -35,6 +34,7 @@ from kohakuterrarium.packages.manifest import _force_rmtree
 from kohakuterrarium.packages.manifest import _install_python_deps
 from kohakuterrarium.packages.manifest import _load_manifest
 from kohakuterrarium.packages.manifest import _validate_package
+from kohakuterrarium.utils.file.atomic import replace_file
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -516,7 +516,7 @@ def _swap_in_clone(url: str, target: Path, name: str, *, ref: str) -> None:
     Guarantees: if the clone or manifest validation fails, ``target``
     is left untouched and the user's existing install keeps working.
     Only after a clean validated clone do we touch ``target``.  The
-    swap uses two ``os.replace`` calls so the window where ``target``
+    swap uses two ``replace_file`` calls so the window where ``target``
     doesn't exist is just one filesystem op wide.
     """
     suffix = uuid.uuid4().hex[:8]
@@ -536,7 +536,7 @@ def _swap_in_clone(url: str, target: Path, name: str, *, ref: str) -> None:
     # on the old install), we never touch ``target`` — clean up the
     # validated staging clone so it doesn't leak.
     try:
-        os.replace(target, backup)
+        replace_file(target, backup)
     except OSError:
         if staging.exists():
             _force_rmtree(staging)
@@ -545,9 +545,9 @@ def _swap_in_clone(url: str, target: Path, name: str, *, ref: str) -> None:
     # Move new into place.  If THIS fails, restore the old install
     # from backup so the user keeps something working.
     try:
-        os.replace(staging, target)
+        replace_file(staging, target)
     except OSError:
-        os.replace(backup, target)
+        replace_file(backup, target)
         if staging.exists():
             _force_rmtree(staging)
         raise

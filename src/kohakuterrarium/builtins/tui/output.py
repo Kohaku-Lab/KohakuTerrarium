@@ -534,7 +534,9 @@ class TUIOutput(TUIKtUiMixin, BaseOutputModule):
             case "processing_error":
                 error_type = metadata.get("error_type", "Error")
                 error_msg = metadata.get("error", rest)
-                said = said_error(error_type, str(error_msg))
+                said = said_error(
+                    error_type, str(error_msg), returns_at=metadata.get("returns_at")
+                )
                 self._tui.add_error_block(*said, target=t)
             case "service_outage" if metadata["outage"]:
                 self._tui.add_system_notice(

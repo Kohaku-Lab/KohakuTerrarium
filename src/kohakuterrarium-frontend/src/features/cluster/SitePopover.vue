@@ -9,7 +9,7 @@
     <ul class="max-h-72 overflow-y-auto kt-text-caption">
       <li v-for="site in cluster.sites" :key="site.nodeId" class="px-3 py-2 flex items-center gap-2 border-b border-warm-100 dark:border-warm-800 last:border-b-0">
         <span class="inline-block w-2 h-2 rounded-full" :class="machineStatus(site).dot" />
-        <span class="font-medium text-warm-700 dark:text-warm-200 truncate">{{ site.isHost ? t("cluster.site.host") : site.nodeId }}</span>
+        <span class="font-medium text-warm-700 dark:text-warm-200 truncate">{{ machineName(site.nodeId, t) }}</span>
         <span class="ml-auto flex items-center gap-1 kt-text-micro text-warm-400">
           <span v-if="site.creatures !== null">{{ t("cluster.site.creatureCount", { n: site.creatures }) }}</span>
           <span :class="machineStatus(site).text">{{ t(machineStatus(site).label) }}</span>
@@ -29,6 +29,7 @@
 
 <script setup>
 import { useMachineTexts } from "@/features/cluster/away/useMachineTexts"
+import { machineName } from "@/features/cluster/machineName"
 import { machineStatus } from "@/features/cluster/machineStatus"
 import { useClusterStore } from "@/features/cluster/store/cluster"
 import { useI18n } from "@/platform/i18n/i18n"

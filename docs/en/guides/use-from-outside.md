@@ -104,13 +104,14 @@ does not download it. In a terminal: `kt serve tunnel --way ngrok`.
 2. Leave the address empty to use the free one of your account, or enter one of a paid plan.
 
 The free plan of ngrok has a monthly limit (20,000 requests and 1 GB) and shows a notice
-before the first visit. If `kt mcp-serve` already uses the same ngrok address, only one of
-the two can be open.
+before the first visit.
 
 For both fixed addresses:
 
 - One that was open opens again by itself when KT starts, and when the connection was lost.
   **Close** ends that.
+- If `kt mcp-serve` has the same address open, both say so; see
+  [One address, two programs](mcp-server.md#one-address-two-programs).
 - When two KT servers share a config folder, only one of them has the address open. The other
   one takes over when the first one stops.
 - Everything passes through the company, which can read it.
@@ -180,14 +181,16 @@ it was tried with OpenAI's program and a stand-in for its service, not with a re
    and a [key](https://platform.openai.com/settings/organization/api-keys) with the tunnel rights
    **Read** and **Use**.
 2. Download [tunnel-client](https://github.com/openai/tunnel-client/releases/latest) and unpack
-   it. KT does not download it.
+   it. KT does not download it. On a Mac, start it once in a terminal: macOS may first ask whether
+   it may run.
 3. Choose **OpenAI's tunnel** and enter the ID of the tunnel, the key and where the program lies.
    KT keeps the key in its config folder and does not show it again. Then press **Open**.
 4. In ChatGPT, choose **Tunnel** under **Connection** instead of pasting an address.
 
 Nobody signs in there, so there is no question: whoever may use the tunnel at OpenAI gets in.
-ChatGPT has a row like every agent; **Remove** also closes the tunnel. Do not use one tunnel for
-the page and for `kt mcp-serve` at the same time: OpenAI then sends each request to either of them.
+ChatGPT has a row like every agent; **Remove** also closes the tunnel. Give the
+page and `kt mcp-serve` a tunnel each: with one for both, OpenAI may send a request to
+[either of them](mcp-server.md#one-address-two-programs), and both say so.
 
 Each allowed agent has a row with its last use. **Details** lists its last 50 calls since KT
 started, and has two switches:

@@ -123,18 +123,18 @@ def fork_creature(creatures_dir: Path, name: str, source: Path) -> Path:
 def save_creature(creatures_dir: Path, name: str, body: dict) -> Path:
     """Merge a creature config and write any supplied prompt files.
 
-    Prompt paths are resolved within the creature directory. The creature
+    Nothing is written when a prompt path leaves the creature directory. The creature
     directory is returned after persistence.
     """
     name = sanitize_name(name)
     creature_dir = creatures_dir / name
+    prompts = {
+        ensure_in_root(creature_dir, rel): content
+        for rel, content in (body.get("prompts") or {}).items()
+    }
     creature_dir.mkdir(parents=True, exist_ok=True)
-    cfg_path = creature_dir / "config.yaml"
-    config = body.get("config") or {}
-    save_creature_merged(cfg_path, config)
-    prompts = body.get("prompts") or {}
-    for rel, content in prompts.items():
-        target = ensure_in_root(creature_dir, rel)
+    save_creature_merged(creature_dir / "config.yaml", body.get("config") or {})
+    for target, content in prompts.items():
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(content, encoding="utf-8")
     return creature_dir

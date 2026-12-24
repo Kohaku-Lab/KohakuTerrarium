@@ -712,7 +712,7 @@ kt web [flags]
 
 ### `kt app`
 
-跑原生桌面版本 (需要 pywebview)。
+在桌面窗口里打开 KT（需要 pywebview：`pip install "kohakuterrarium[desktop]"`）。
 
 ```
 kt app [--port 8001] [--log-level ...]
@@ -918,7 +918,7 @@ Web server 的访问 token、用户账号与邀请。见[认证](../guides/authe
 
 ### `kt self-update`
 
-更新由 launcher 管理的安装（安装脚本或桌面 app）。用 pip 安装的请用 pip 更新。见 [App update](../guides/app-update.md)。
+更新由 launcher 管理的安装（安装脚本或桌面 app）。用 pip 安装的请用 pip 更新。用[包管理器](../guides/package-managers.md)安装的，它会列出该运行的命令，并以 2 退出。见 [App update](../guides/app-update.md)。
 
 ```
 kt self-update [flags]

@@ -1,6 +1,7 @@
 /**
  * Places of the app that a link names: `/?open=settings/models`,
- * `/?open=settings/setup/approvals`, `/?open=library/installed`, `/?open=guide/cost`.
+ * `/?open=settings/setup/approvals`, `/?open=library/installed`, `/?open=guide/cost`,
+ * `/?open=pearl/<session>/<creature>/<pearl>`, which is also the address while that is shown.
  *
  * A click on such a link in the app goes there without loading the page again; opened in
  * a new window the app starts there. With `&point=ID` a manager's guide begins there.
@@ -8,6 +9,7 @@
  * opens nothing.
  */
 
+import { readPearlTab } from "@/features/canvas/alone/pearlTab"
 import { useGemsStore } from "@/features/gems/store/gems"
 import { takeGuide } from "@/features/pointing/wanted"
 import { openSettingsPage, openSettingsSection } from "@/features/settings/store/settingsNav"
@@ -22,6 +24,8 @@ const POINT = "point"
 const PLAIN = /^[a-z0-9][a-z0-9.-]{0,63}$/
 const LIBRARY = ["browse", "installed", "modules"]
 
+const pearlAt = ([, ...names]) => readPearlTab(`pearl:${names.join("/")}`)
+
 /** The place a link of this page names, as its parts; null for every other link. */
 export function placeOf(href, base = window.location.href) {
   let url
@@ -32,6 +36,7 @@ export function placeOf(href, base = window.location.href) {
   }
   if (url.origin !== new URL(base).origin || url.pathname !== "/") return null
   const parts = (url.searchParams.get(PARAM) || "").split("/")
+  if (parts[0] === "pearl") return pearlAt(parts) && parts
   return parts.every((part) => PLAIN.test(part)) ? parts : null
 }
 
@@ -59,6 +64,11 @@ const PLACES = {
       : tabs.openTab({ kind: "catalog", id: "catalog", view: LIBRARY.includes(view) ? view : "" }),
   history: (tabs) => tabs.openTab({ kind: "saved-sessions", id: "saved-sessions" }),
   pearls: (tabs) => tabs.openTab({ kind: "pearls", id: "pearls" }),
+  /** One pearl by itself, by the parts of its tab. */
+  pearl: (tabs, ...names) => {
+    const { kind, id } = pearlAt(["pearl", ...names])
+    tabs.openTab({ kind, id })
+  },
   gems: () => useGemsStore().openFirst(),
   admin: (tabs) => tabs.openTab({ kind: "admin", id: "admin" }),
   studio: () => {},

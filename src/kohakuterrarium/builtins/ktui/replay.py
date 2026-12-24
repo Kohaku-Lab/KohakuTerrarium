@@ -273,7 +273,9 @@ class _Replay:
             case "processing_error":
                 self.flush_text()
                 kind = data.get("error_type") or say("Error")
-                said = said_error(kind, str(data.get("error", "")), "/setup")
+                said = said_error(
+                    kind, str(data.get("error", "")), "/setup", data.get("returns_at")
+                )
                 view.render("error", ": ".join(said))
             case "compact_complete":
                 round_num = int(data.get("round", 0) or 0)

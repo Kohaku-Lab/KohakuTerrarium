@@ -25,6 +25,16 @@
         <KButton size="sm" :disabled="update.busy.value" data-action="check" @click="update.checkNow()"><span v-if="update.busy.value" class="i-carbon-renew animate-spin" />{{ t("software.action.check") }}</KButton>
         <KButton v-if="update.canRollback.value" size="sm" variant="ghost" data-action="rollback" @click="update.rollBack()">{{ t("software.action.rollback", { version: update.previous.value.version }) }}</KButton>
       </div>
+      <KButton v-else-if="update.state.package && auth.mayChangeHost" size="sm" :disabled="update.busy.value" data-action="check" @click="update.checkNow()"><span v-if="update.busy.value" class="i-carbon-renew animate-spin" />{{ t("software.action.check") }}</KButton>
+    </div>
+
+    <div v-if="update.state.package" class="flex flex-col gap-2" data-package>
+      <p class="kt-text-caption text-warm-500">{{ t("software.package.updates", { manager: update.state.package.manager }) }}</p>
+      <CommandLine :command="update.state.package.update" />
+      <p v-if="update.state.package.add_source" class="kt-text-caption text-warm-500" data-add-source>
+        {{ t("software.package.noSource", { manager: update.state.package.manager }) }}
+        <a class="text-iolite dark:text-iolite-light hover:underline" :href="update.state.package.add_source" target="_blank" rel="noopener">{{ t("software.package.addSource") }}</a>
+      </p>
     </div>
   </section>
 </template>
@@ -34,6 +44,7 @@ import { computed } from "vue"
 
 import BrandMark from "@/features/shell/macro/BrandMark.vue"
 import KButton from "@/design/ActionButton.vue"
+import CommandLine from "@/features/accounts/hosts/fields/CommandLine.vue"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { dateText } from "@/platform/time/dateText"
 import { useI18n } from "@/platform/i18n/i18n"

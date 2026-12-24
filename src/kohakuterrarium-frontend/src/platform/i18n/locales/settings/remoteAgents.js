@@ -22,6 +22,8 @@ export default {
     "remote.setup.tunnel.do": "Save",
     "remote.reason.tunnel_client_missing":
       "tunnel-client is not on this computer. Get it from github.com/openai/tunnel-client.",
+    "remote.reason.tunnel_client_silent":
+      "tunnel-client did not answer. Start it once in a terminal to see why; macOS may first ask whether it may run.",
     "remote.reason.tunnel_id_invalid": "This is not the ID of a tunnel. It begins with tunnel_.",
     "remote.reason.openai_key_invalid": "This does not look like an OpenAI key.",
     "remote.reason.program_not_found": "There is no such program. Enter the whole path.",
@@ -122,6 +124,8 @@ export default {
     "remote.setup.tunnel.do": "儲存",
     "remote.reason.tunnel_client_missing":
       "這台電腦沒有 tunnel-client，請到 github.com/openai/tunnel-client 下載。",
+    "remote.reason.tunnel_client_silent":
+      "tunnel-client 沒有回應。請在終端機執行一次看看原因；macOS 可能要你先允許它執行。",
     "remote.reason.tunnel_id_invalid": "這不是通道的代號，它以 tunnel_ 開頭。",
     "remote.reason.openai_key_invalid": "這看起來不是 OpenAI 的金鑰。",
     "remote.reason.program_not_found": "找不到這個程式，請填完整路徑。",
@@ -214,6 +218,8 @@ export default {
     "remote.setup.tunnel.do": "保存",
     "remote.reason.tunnel_client_missing":
       "这台电脑没有 tunnel-client，请到 github.com/openai/tunnel-client 下载。",
+    "remote.reason.tunnel_client_silent":
+      "tunnel-client 没有回应。请在终端里运行一次看看原因；macOS 可能要你先允许它运行。",
     "remote.reason.tunnel_id_invalid": "这不是隧道的代号，它以 tunnel_ 开头。",
     "remote.reason.openai_key_invalid": "这看起来不是 OpenAI 的密钥。",
     "remote.reason.program_not_found": "找不到这个程序，请填完整路径。",
@@ -308,6 +314,8 @@ export default {
     "remote.setup.tunnel.do": "保存",
     "remote.reason.tunnel_client_missing":
       "このパソコンに tunnel-client がありません。github.com/openai/tunnel-client から入手してください。",
+    "remote.reason.tunnel_client_silent":
+      "tunnel-client が応答しませんでした。ターミナルで一度起動して理由を確かめてください。macOS では、先に実行の許可が必要なことがあります。",
     "remote.reason.tunnel_id_invalid": "トンネルの ID ではありません。tunnel_ で始まります。",
     "remote.reason.openai_key_invalid": "OpenAI のキーではないようです。",
     "remote.reason.program_not_found": "そのプログラムはありません。完全なパスを入力してください。",
@@ -415,6 +423,8 @@ export default {
     "remote.setup.tunnel.do": "저장",
     "remote.reason.tunnel_client_missing":
       "이 컴퓨터에 tunnel-client가 없습니다. github.com/openai/tunnel-client 에서 받으세요.",
+    "remote.reason.tunnel_client_silent":
+      "tunnel-client가 응답하지 않았습니다. 터미널에서 한 번 실행해 이유를 확인하세요. macOS에서는 먼저 실행을 허용해야 할 수 있습니다.",
     "remote.reason.tunnel_id_invalid": "터널 ID가 아닙니다. tunnel_ 로 시작합니다.",
     "remote.reason.openai_key_invalid": "OpenAI 키가 아닌 것 같습니다.",
     "remote.reason.program_not_found": "그런 프로그램이 없습니다. 전체 경로를 입력하세요.",
@@ -519,6 +529,8 @@ export default {
     "remote.setup.tunnel.do": "Speichern",
     "remote.reason.tunnel_client_missing":
       "tunnel-client ist nicht auf diesem Computer. Du bekommst es bei github.com/openai/tunnel-client.",
+    "remote.reason.tunnel_client_silent":
+      "tunnel-client hat nicht geantwortet. Starte es einmal in einem Terminal, um den Grund zu sehen; macOS fragt vielleicht erst, ob es laufen darf.",
     "remote.reason.tunnel_id_invalid": "Das ist keine ID eines Tunnels. Sie beginnt mit tunnel_.",
     "remote.reason.openai_key_invalid": "Das sieht nicht nach einem Schlüssel von OpenAI aus.",
     "remote.reason.program_not_found": "Dieses Programm gibt es nicht. Gib den ganzen Pfad ein.",

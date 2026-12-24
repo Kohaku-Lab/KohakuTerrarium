@@ -32,26 +32,13 @@ def _session_file(path):
     connection.close()
 
 
-def test_a_local_session_file_is_imported_and_named(sessions, tmp_path):
+@pytest.mark.parametrize("address", ["127.0.0.1", "203.0.113.9"])
+def test_a_session_file_is_imported_and_named(sessions, tmp_path, address):
     source = tmp_path / "shared.kohakutr"
     _session_file(source)
-
-    response = _client().post("/api/app/open-session", json={"path": str(source)})
-
-    assert response.status_code == 200
-    assert response.json() == {"session_name": "shared"}
+    answer = _client(address).post("/api/app/open-session", json={"path": str(source)})
+    assert answer.json() == {"session_name": "shared"}
     assert (sessions / "shared.kohakutr").is_file()
-
-
-def test_it_works_from_another_machine(sessions, tmp_path):
-    source = tmp_path / "shared.kohakutr"
-    _session_file(source)
-
-    response = _client("203.0.113.9").post(
-        "/api/app/open-session", json={"path": str(source)}
-    )
-
-    assert response.json() == {"session_name": "shared"}
 
 
 def test_a_bad_file_is_a_client_error(sessions, tmp_path):
@@ -86,5 +73,3 @@ async def test_the_session_copy_runs_off_the_loop(sessions, tmp_path, monkeypatc
 
     assert witness.never_blocked
     assert response.status_code == 200
-    assert response.json() == {"session_name": "shared"}
-    assert (sessions / "shared.kohakutr").is_file()

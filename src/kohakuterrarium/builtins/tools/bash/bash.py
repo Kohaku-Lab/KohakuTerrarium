@@ -23,6 +23,7 @@ from kohakuterrarium.modules.tool.base import (
     ToolResult,
     refusal_metadata,
 )
+from kohakuterrarium.utils.file.atomic import remove_file
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.mobile_sandbox import (
     bundled_sh_command,
@@ -148,7 +149,7 @@ def _remove_output_file(path: Path | None) -> None:
     if path is None:
         return
     try:
-        path.unlink(missing_ok=True)
+        remove_file(path)
     except OSError as e:
         logger.warning(
             "Failed to remove unused Bash output file",
