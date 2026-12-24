@@ -127,6 +127,9 @@ Python; the builds stop when they differ. Change together:
 The Windows installer removes the `python/` folder of an app that had another minor version. The
 launcher runs only releases for its own Python (`runs_here` in `launcher/tree_ops.py`).
 
+Not tried with another Python: macOS, arm64, the app that updates itself over the network, the
+Linux desktop packages, and the release workflow. Try them before such a release.
+
 ## Linux
 
 Releases carry a `.deb`, an `.rpm` and an `.AppImage` for x64 and arm64 (the arm64 ones are

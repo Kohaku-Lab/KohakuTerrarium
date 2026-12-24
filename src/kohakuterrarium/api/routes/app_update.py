@@ -28,6 +28,7 @@ if TYPE_CHECKING:
 
 _launcher_settings = deferred_module("kohakuterrarium.launcher.settings")
 feeds = deferred_module("kohakuterrarium.launcher.feeds")
+package_installs = deferred_module("kohakuterrarium.launcher.package_install")
 current_platform_tag = deferred("kohakuterrarium.launcher.feeds:current_platform_tag")
 current_py_abi_tag = deferred("kohakuterrarium.launcher.feeds:current_py_abi_tag")
 fetch_manifest = deferred("kohakuterrarium.launcher.feeds:fetch_manifest")
@@ -186,7 +187,8 @@ async def delete_old_copies(request: Request, chosen: ChosenCopies) -> dict[str,
 @router.post("/feeds/probe")
 async def post_feeds_probe(request: Request) -> dict[str, Any]:
     """Fetch the channel manifest and list compatible releases newest first; for a
-    package those for every Python, as it brings its own."""
+    package those for every Python, as it brings its own. ``reinstall`` is the newest
+    version when only a new installation, from ``site``, brings the Python it needs."""
     _wrapper_mode_only(request)
     cfg = _launcher_settings.load()
     package = package_install()
@@ -198,24 +200,27 @@ async def post_feeds_probe(request: Request) -> dict[str, Any]:
         manifest = await asyncio.to_thread(fetch_manifest, cfg, force_refresh=True)
     except feeds.FeedError as e:
         raise HTTPException(502, f"feed probe failed: {e}") from e
+    reinstall = None
     if package is None:
         try:
             feeds.pick_target(manifest, cfg, platform_tag=plat, py_abi_tag=abi)
         except feeds.OtherPythonError as e:
-            raise HTTPException(409, str(e)) from e
+            reinstall = e.version
         except feeds.FeedError:
             pass  # nothing for this system: the list is empty
     releases = list_available_releases(
         manifest, platform_tag=plat, py_abi_tag=None if package else abi
     )
-    latest = releases[0]["version"] if releases else None
+    latest = reinstall or (releases[0]["version"] if releases else None)
     return {
         "channel": cfg.channel,
         "feed": _launcher_settings.to_public_dict(cfg)["feed"],
         "platform": plat,
         "py_abi": abi,
         "latest_version": latest,
-        "update_available": _update_available(cfg, latest),
+        "update_available": reinstall is None and _update_available(cfg, latest),
+        "reinstall": reinstall,
+        "site": package_installs.SITE,
         "releases": releases,
     }
 

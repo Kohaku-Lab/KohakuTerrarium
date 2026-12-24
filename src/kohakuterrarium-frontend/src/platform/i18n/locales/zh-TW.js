@@ -242,6 +242,9 @@ export default {
   "software.build": "建置 {id}",
   "software.status.current": "已是最新版本",
   "software.status.available": "有新版本 {version}",
+  "software.status.reinstall": "新版本 {version} 需要重新安裝",
+  "software.reinstall.how":
+    "它需要更新的 Python，而更新無法帶來 Python。請從網站直接安裝在現有的 KT 上面；工作階段、設定和套件都會保留。",
   "software.status.unmanaged":
     "KT 不會自己更新這個安裝。請用當初安裝的方式更新，例如 pip install -U kohakuterrarium。",
   "software.package.updates": "KT 是用 {manager} 安裝的，也由它更新：",

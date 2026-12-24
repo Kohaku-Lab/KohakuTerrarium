@@ -32,6 +32,14 @@ class FeedError(RuntimeError):
 class OtherPythonError(FeedError):
     """The release exists for this system, but not for the Python that runs here."""
 
+    def __init__(self, version: str) -> None:
+        super().__init__(
+            f"KohakuTerrarium {version} needs another Python than the one installed "
+            f"here. Install it from {SITE} over this one: sessions, settings and "
+            "packages stay."
+        )
+        self.version = version
+
 
 @dataclass
 class ReleaseTarget:
@@ -216,11 +224,7 @@ def _pick_artifact(release: dict, plat: str, abi: str) -> dict:
         if art.get("platform") == plat and art.get("py_abi") == abi:
             return art
     if any(art.get("platform") == plat for art in artifacts):
-        raise OtherPythonError(
-            f"KohakuTerrarium {release.get('version')} needs another Python than the "
-            f"one installed here. Install it from {SITE} over this one: sessions, "
-            "settings and packages stay."
-        )
+        raise OtherPythonError(str(release.get("version")))
     raise FeedError(
         f"no artifact for platform={plat!r} py_abi={abi!r} in version {release.get('version')!r}"
     )

@@ -4,7 +4,7 @@ import { flushPromises, mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
 import { expect, it, vi } from "vitest"
 
-const server = vi.hoisted(() => ({ state: {} }))
+const server = vi.hoisted(() => ({ state: {}, probe: {} }))
 vi.mock("@/platform/ws/serverChanges/feed", () => ({ watchKind: () => () => {} }))
 vi.mock("@/platform/api/api", async (original) => ({
   ...(await original()),
@@ -14,7 +14,7 @@ vi.mock("@/platform/api/api", async (original) => ({
 vi.mock("@/features/shell/update/appUpdateApi", () => ({
   appUpdateAPI: {
     getState: async () => server.state,
-    probeFeed: async () => ({ latest_version: "3.1.0", update_available: true }),
+    probeFeed: async () => server.probe,
   },
 }))
 
@@ -38,6 +38,7 @@ it.each([
   ],
 ])("shows how %s gets the newer version", async (_, installed, shown) => {
   server.state = { ...launcher, package: installed }
+  server.probe = { latest_version: "3.1.0", update_available: true }
   setActivePinia(createPinia())
   const stubs = ["ElInputNumber", "ElSelect", "ElSegmented", "ElSwitch"]
   const page = mount(SoftwareSection, { global: { stubs } })
@@ -49,5 +50,20 @@ it.each([
   expect(command.exists() && command.text()).toBe(shown.command && update)
   const adding = page.find("[data-add-source] [data-test='command']")
   expect(adding.exists() && adding.text()).toBe(shown.source && source)
+  page.unmount()
+})
+
+it("sends to the website when only a new installation brings the newest version", async () => {
+  const site = "https://example.invalid"
+  server.state = { ...launcher, package: null }
+  server.probe = { latest_version: "3.0.0", update_available: false, reinstall: "3.5.0", site }
+  setActivePinia(createPinia())
+  const stubs = ["ElInputNumber", "ElSelect", "ElSegmented", "ElSwitch"]
+  const page = mount(SoftwareSection, { global: { stubs } })
+  await flushPromises()
+  expect(page.find("[data-status]").attributes("data-status")).toBe("reinstall")
+  expect(page.find("[data-status]").text()).toContain("3.5.0")
+  expect(page.find("[data-reinstall] a").attributes("href")).toBe(site)
+  expect(page.find("[data-action='update']").exists()).toBe(false)
   page.unmount()
 })

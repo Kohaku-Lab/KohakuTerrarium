@@ -48,6 +48,7 @@ from kohakuterrarium.launcher import paths as _paths
 from kohakuterrarium.launcher import settings as _settings
 from kohakuterrarium.launcher import tree_ops as _tree
 from kohakuterrarium.launcher import update_runner as _runner
+from kohakuterrarium.utils.language import prefer
 
 # ── urlopen fake: routes URLs to in-memory payloads ────────────────
 
@@ -297,8 +298,22 @@ class TestLauncherJourney:
         assert _boot.prepare([]).version == "2.0.0"
         assert _runner.run_update().ok is False
         with TestClient(app) as client:
-            answer = client.post("/api/app/feeds/probe")
-            assert answer.status_code == 409 and "3.5.0" in answer.json()["detail"]
+            probe = client.post("/api/app/feeds/probe").json()
+            assert (probe["reinstall"], probe["update_available"]) == ("3.5.0", False)
+            assert probe["latest_version"] == "3.5.0"
+        asked = argparse.Namespace(
+            check_only=False,
+            dry_run=False,
+            rollback=False,
+            channel=None,
+            feed_url=None,
+            pin=None,
+        )
+        prefer("de")
+        assert self_update_cli(asked) == 1
+        prefer(None)
+        said = capsys.readouterr().out
+        assert "3.5.0 braucht" in said and probe["site"] in said
         monkeypatch.setattr(
             _paths, "_candidate_bundled_release_dirs", lambda: [bundled]
         )
