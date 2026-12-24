@@ -42,7 +42,7 @@ tags:
 | `POST /api/sessions/active/{session_id}/end` | Explicitly end a conversation and remove its runtime. | `?wait, operation` |
 | `POST /api/sessions/active/{session_id}/keep` | Take back that a session stops or ends once its machine is back. |  |
 | `POST /api/sessions/active/{session_id}/recipes` |  | `?wait, operation` `{config_path*, watched}` |
-| `GET /api/sessions/open` | Return conversations that are live or not explicitly ended by the user. | `?running` |
+| `GET /api/sessions/open` | Return conversations that are live or not explicitly ended by the user. | `?running, since, told` |
 | `POST /api/sessions/open/{conversation_id}/end` | End a live or dormant conversation without implicitly resuming it. | `?wait, operation` |
 | `GET /api/sessions/restore-state` |  |  |
 | `POST /api/sessions/restore-state/dismiss` |  | `{path*}` |
@@ -169,6 +169,8 @@ tags:
 | Route | Purpose | Takes |
 |---|---|---|
 | `GET /api/sessions` | List indexed sessions with search, sorting, facets, and pagination. | `?limit, offset, search, refresh, full_rescan, sort, order, status, config_type, node_id, project` |
+| `POST /api/sessions/delete` | Delete these sessions one after the other, as `DELETE /{session_name}` does. | `?wait, operation` `{names*, artifacts}` |
+| `POST /api/sessions/deletion` | What deleting these sessions concerns, each with its parts on all machines. | `{names*}` |
 | `GET /api/sessions/disk-usage` | Return the session, retained-artifact and total disk usage of the caller's folders. |  |
 | `GET /api/sessions/left-files` | The files that sessions left behind and no saved session shows any more. |  |
 | `POST /api/sessions/left-files/delete` | Delete the left files of these `ids`; returns the list, and `kept` ids. | `{ids*}` |
@@ -404,6 +406,7 @@ tags:
 | `GET /api/settings/backends` | Return all configured LLM backends, and the file they and the presets are in. |  |
 | `POST /api/settings/backends` | Validate and persist an LLM backend record. | `{name*, backend_type, base_url, api_key_env, provider_name, provider_native_tools, api_dialect, parallel}` |
 | `DELETE /api/settings/backends/{name}` | Delete a user's LLM backend, with `presets` its presets too. | `?presets` |
+| `POST /api/settings/backends/{name}/look` | Say whether the address, the key and a model of a provider are right. | `?lang` `{model}` |
 | `POST /api/settings/backends/{name}/models` | Read the named host provider's catalog without saving presets. | `?refresh, revalidate` |
 | `PUT /api/settings/backends/{name}/outage` | Change how a provider that does not answer is asked again. | `{enabled, tries, first_wait}` |
 | `GET /api/settings/browser` | The switch, the state of the program, and what is kept of logins. | `?node` |
@@ -751,3 +754,9 @@ tags:
 | `GET /api/pearls/{session_name}/{creature}/{pearl_id}/versions/{version_id}` | One version; a page comes with its source, data and saved state. |  |
 | `GET /api/pearls/{session_name}/{creature}/{pearl_id}/versions/{version_id}/content` | The version's content file. |  |
 | `POST /api/pearls/{session_name}/{creature}/{pearl_id}/versions/{version_id}/restore` | Append an earlier version as the newest one; returns the updated pearls. |  |
+
+## `/api/sidebar`
+
+| Route | Purpose | Takes |
+|---|---|---|
+| `GET /api/sidebar` | `{open, projects, recent}`. | `?recent` |

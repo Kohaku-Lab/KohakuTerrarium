@@ -1,6 +1,12 @@
 <template>
   <div class="kt-tap kt-v2 kt-v2-canvas h-full flex flex-col overflow-hidden" data-test="history-touch">
-    <div class="kt-v2-line shrink-0 flex items-center gap-2 pl-4 pr-1 py-2.5 border-b" role="search">
+    <div v-if="choosing" class="kt-v2-line shrink-0 flex items-center gap-1 px-1 py-2.5 border-b" role="toolbar" :aria-label="t('history.choose')" data-test="history-chosen">
+      <button type="button" :class="HEAD" :aria-label="t('common.cancel')" :disabled="deleting" data-test="history-choose-stop" @click="choice.stop()"><span class="i-carbon-close" /></button>
+      <span class="flex-1 min-w-0 truncate text-[15.5px] font-medium text-warm-800 dark:text-warm-100 tabular-nums" role="status" data-test="history-chosen-count">{{ t("history.chosen", { n: chosen.size }) }}</span>
+      <button type="button" :class="RETRY" :aria-pressed="choice.allShown.value" data-test="history-choose-all" @click="choice.toggleAll()">{{ t("history.chooseAll") }}</button>
+      <button type="button" :class="HEAD" class="disabled:opacity-40" :aria-label="t('common.delete')" :disabled="!chosen.size || deleting" data-test="history-delete-chosen" @click="removeChosen"><span :class="deleting ? 'i-carbon-circle-dash animate-spin' : 'i-carbon-trash-can text-coral'" /></button>
+    </div>
+    <div v-else class="kt-v2-line shrink-0 flex items-center gap-2 pl-4 pr-1 py-2.5 border-b" role="search">
       <label class="kt-v2-edge kt-v2-card !rounded-xl flex-1 min-w-0 h-11 flex items-center gap-2.5 px-3 border focus-within:!border-iolite">
         <span class="i-carbon-search shrink-0 text-lg text-warm-500" />
         <input v-model="search" type="search" enterkeyhint="search" autocapitalize="off" autocomplete="off" spellcheck="false" class="flex-1 min-w-0 h-full bg-transparent border-none outline-none text-base text-warm-800 dark:text-warm-100 placeholder:text-warm-500" :placeholder="hint" :aria-label="hint" data-test="history-search" data-control="history.search" @keydown.enter="$event.target.blur()" @keydown.escape="search = ''" />
@@ -27,7 +33,7 @@
 
       <section v-for="section in sections" :key="section.id" :aria-label="section.title">
         <h2 class="m-0 px-4 pt-3.5 pb-1 text-[13px] font-semibold tracking-[0.03em] text-warm-600 dark:text-warm-400 truncate" data-test="history-heading">{{ section.title }}</h2>
-        <HistoryRow v-for="{ row, when } in section.rows" :key="row.key" :row="row" :when="when" :asks="asksOfRow(row)" :project="!grouped && !project" :resuming="resuming === row.key" :current="isOpen(row)" @open="open(row)" @more="chosenKey = row.key" />
+        <HistoryRow v-for="{ row, when } in section.rows" :key="row.key" :row="row" :when="when" :asks="asksOfRow(row)" :project="!grouped && !project" :resuming="resuming === row.key" :current="isOpen(row)" :chosen="choosing ? chosen.has(row.key) : null" @open="choosing ? choice.toggle(row) : open(row)" @more="chosenKey = row.key" />
       </section>
 
       <div class="min-h-3" data-test="history-foot">
@@ -39,8 +45,8 @@
       </div>
     </div>
 
-    <FilterSheet v-if="filtering" v-model:sort="sort" v-model:project="project" v-model:resume-on="resumeOn" v-model:grouped="grouped" :projects="projectOptions" :unassigned="projects.unassigned.session_count" :all="everything" :sites="cluster.showPickers ? cluster.sites : []" @close="filtering = false" @refresh="refresh" />
-    <ActionsSheet v-if="chosen" :row="chosen" :takeover="takeoverOf(chosen)" :busy="!!resuming" @close="chosenKey = ''" @act="run" @read="fetchSessions(false, true)" />
+    <FilterSheet v-if="filtering" v-model:sort="sort" v-model:project="project" v-model:resume-on="resumeOn" v-model:grouped="grouped" :projects="projectOptions" :unassigned="projects.unassigned.session_count" :all="everything" :sites="cluster.showPickers ? cluster.sites : []" @close="filtering = false" @refresh="refresh" @choose="choose" />
+    <ActionsSheet v-if="asked" :row="asked" :takeover="takeoverOf(asked)" :busy="!!resuming" @close="chosenKey = ''" @act="run" @read="fetchSessions(false, true)" />
     <BuildEmbeddingsModal v-if="embeddings.row" v-model="embeddings.open" :session-name="embeddings.row.key" :rebuild="embeddings.rebuild" @completed="fetchSessions(true)" />
   </div>
 </template>
@@ -65,12 +71,14 @@ import { asksOf } from "@/features/shell/waiting/asks"
 import { useWaiting } from "@/features/shell/waiting/useWaiting"
 import { useShellKind } from "@/platform/device/useShellKind"
 import { useI18n } from "@/platform/i18n/i18n"
+import { useBackClose } from "@/platform/navigation/useBackClose"
 
 /**
  * Every saved session on a phone or tablet: one line to search with the sheet
  * of order and filter beside it, then the sessions under the day they were
  * last active, or under their project. A tap opens the chat of a running one, what can be
- * done with a damaged one, and the reading view of any other; the rest is behind the three dots. The
+ * done with a damaged one, and the reading view of any other; the rest is behind the three dots,
+ * also picking several to delete them after one question, where a tap picks. The
  * list grows at its end, is read again when pulled down, and is found as it
  * was left.
  */
@@ -78,6 +86,7 @@ const props = defineProps({ tab: { type: Object, default: null } })
 
 const AHEAD = 600
 const NOTE = "m-0 px-4 py-6 text-center text-sm text-warm-600 dark:text-warm-400"
+const HEAD = "shrink-0 w-11 h-11 rounded-xl border-0 bg-transparent flex items-center justify-center text-[19px] text-warm-600 dark:text-warm-400 active:bg-warm-200/60 dark:active:bg-warm-800"
 const RETRY = "shrink-0 min-h-11 px-3 border-0 bg-transparent text-sm font-medium text-iolite dark:text-iolite-light"
 
 const { t, locale } = useI18n()
@@ -91,7 +100,9 @@ const places = useHistoryPlaceStore()
 // One who comes with something to search for begins with that.
 const place = props.tab?.search ? null : places.returnTo(props.tab?.project || "")
 const list = useSavedSessions(() => props.tab, { endless: true, place })
-const { rows, total, loading, adding, error, moreError, hasMore, search, sort, project, projectOptions, grouped, resumeOn, resuming, embeddings, filtered, fetchSessions, more, takeoverOf, view, resume, act } = list
+const { rows, total, loading, adding, error, moreError, hasMore, search, sort, project, projectOptions, grouped, resumeOn, resuming, embeddings, filtered, fetchSessions, more, takeoverOf, view, resume, act, choice, deleting, removeChosen } = list
+const { choosing, chosen } = choice
+useBackClose(choice.stop, choosing)
 const { line } = useIndexReading(() => loading.value)
 
 const scroller = ref(null)
@@ -99,7 +110,7 @@ const filtering = ref(false)
 const chosenKey = ref("")
 const everything = ref(null)
 
-const chosen = computed(() => rows.value.find((row) => row.key === chosenKey.value) || null)
+const asked = computed(() => rows.value.find((row) => row.key === chosenKey.value) || null)
 const sections = computed(() => {
   // Dates are written in the language of the page.
   void locale.value
@@ -128,11 +139,16 @@ function open(row) {
 }
 
 async function run(command) {
-  const row = chosen.value
+  const row = asked.value
   // The sheet shows how far a resume is; anything else is done without it.
   if (command.startsWith("resume")) await resume(row, command === "resume" ? "chat" : "both")
   else act(command, row)
   chosenKey.value = ""
+}
+
+function choose() {
+  filtering.value = false
+  choice.start()
 }
 
 function refresh() {

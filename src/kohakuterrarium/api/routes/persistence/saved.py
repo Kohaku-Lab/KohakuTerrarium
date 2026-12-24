@@ -327,7 +327,7 @@ async def saved_rows(
     return found
 
 
-async def _names(
+async def session_names(
     session_name: str,
     team: bool,
     session_dir: Path,
@@ -389,7 +389,7 @@ async def describe_deletion(
     With ``team`` that of its parts on all machines together.
     """
     session_dir = await run_in_persistence_executor(folders.folder_of, session_name)
-    names = await _names(session_name, team, session_dir, service, folders)
+    names = await session_names(session_name, team, session_dir, service, folders)
     found = await describe_team(
         service, names, session_dir, run=run_in_persistence_executor
     )
@@ -418,14 +418,31 @@ async def delete_session(
     the list shows as one row, are deleted too. A resume that still goes on is ended.
     """
     session_dir = await run_in_persistence_executor(folders.folder_of, session_name)
-    names = await _names(session_name, team, session_dir, service, folders)
+    names = await session_names(session_name, team, session_dir, service, folders)
+    return await delete_named(session_name, names, session_dir, service, artifacts)
+
+
+async def delete_named(
+    session_name: str,
+    names: list[str],
+    session_dir: Path,
+    service: Any,
+    artifacts: bool,
+    shared: bool | None = None,
+) -> dict[str, Any]:
+    """Delete the sessions ``names``, listed as ``session_name``, after their resumes.
+
+    ``shared`` says that another session may show their files, when that is known.
+    """
     files = await run_in_persistence_executor(
         lambda: [
             p for name in names for p in all_versions_for_session(name, session_dir)
         ]
     )
     async with one_deletion(*files):
-        return await _delete(session_name, names, session_dir, service, artifacts)
+        return await _delete(
+            session_name, names, session_dir, service, artifacts, shared
+        )
 
 
 async def _delete(
@@ -434,6 +451,7 @@ async def _delete(
     session_dir: Path,
     service: Any,
     artifacts: bool,
+    shared: bool | None,
 ) -> dict[str, Any]:
     """Delete the sessions ``names``, which nobody resumes meanwhile."""
     for name in names:
@@ -444,6 +462,7 @@ async def _delete(
             names,
             session_dir,
             artifacts=artifacts,
+            shared=shared,
             run=run_in_persistence_executor,
         )
     except (HTTPException, NodeLostError, NodeStoppedError, RequestTimeoutError):

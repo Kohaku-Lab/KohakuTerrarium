@@ -9,6 +9,7 @@ import {
   renameSession,
 } from "@/features/history/list/sessionLabelActions"
 import { openSaved } from "@/features/history/list/openSaved"
+import { useChosenRows } from "@/features/history/list/useChosenRows"
 import { useComingBack } from "@/features/history/list/useComingBack"
 import { useResumeSession } from "@/features/history/list/useResumeSession"
 import { useConversationsStore } from "@/features/shell/store/conversations"
@@ -32,7 +33,7 @@ export const SORTS = [
 
 /**
  * Every saved session, as the History of either shell lists it: search, sort,
- * project filter, grouping, and what can be done with a row. `tab` gives the
+ * project filter, grouping, what can be done with a row or with several. `tab` gives the
  * History tab, which keeps the filter and the grouping.
  *
  * The list comes in pages (`page`) or, when `endless`, grows at its end
@@ -78,6 +79,8 @@ export function useSavedSessions(tab, { endless = false, place = null } = {}) {
       return { ...row, live, status, failed: row.failed && !busy }
     }),
   )
+  const choice = useChosenRows(() => rows.value)
+  const deleting = ref(false)
   const filtered = computed(() => !!search.value.trim())
   const size = computed(() => (endless && grouped.value ? WHOLE : PAGE))
   const hasMore = computed(() => endless && read.value < total.value)
@@ -225,6 +228,24 @@ export function useSavedSessions(tab, { endless = false, place = null } = {}) {
     if (await deleteSession(t, row.key, knownBy(row))) await fetchSessions(true)
   }
 
+  /** Delete the picked rows after one question; those that could not be stay picked. */
+  async function removeChosen() {
+    const picked = [...choice.chosen.value.values()].map((row) => ({
+      name: row.key,
+      label: knownBy(row),
+      live: Boolean(row.live),
+    }))
+    if (!picked.length || deleting.value) return
+    const { deleteSessions } = await loadPart(
+      () => import("@/features/history/list/deletion/deleteSession"),
+    )
+    const left = await deleteSessions(t, picked, (busy) => (deleting.value = busy))
+    if (!left) return
+    choice.keep(left)
+    await fetchSessions(true)
+    if (!endless && !rows.value.length && offset.value) await page(-1)
+  }
+
   async function relabel(saving) {
     if (await saving) await fetchSessions(true)
   }
@@ -239,6 +260,7 @@ export function useSavedSessions(tab, { endless = false, place = null } = {}) {
     if (command === "resume") return resume(row)
     if (command === "resumeInspector") return resume(row, "both")
     if (command === "delete") return remove(row)
+    if (command === "choose") return choice.start(row)
     if (command === "download") return downloadUrl(sessionAPI.fileUrl(row.key), "")
     if (command === "rename") {
       return relabel(renameSession(t, row.key, row.labelFrom === "title" ? row.label : ""))
@@ -300,6 +322,9 @@ export function useSavedSessions(tab, { endless = false, place = null } = {}) {
     view: openSaved,
     resume,
     act,
+    choice,
+    deleting,
+    removeChosen,
     leave,
   }
 }

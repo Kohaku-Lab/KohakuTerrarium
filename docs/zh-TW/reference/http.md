@@ -292,11 +292,23 @@ Gems 自己住的工作階段是 `{"kind": "gem", "id"}`，其他是 `null`；`G
 `creature`、`id`、`tool` 與 `subagent`（不是工具核准時為空），以及 `text`，即呼叫或問題的第一行，
 最多 200 個字元）。所列是該生物最早的一個未答問題，`count` 是它未答問題的總數。
 
+加上 `?since=<mark>` 時，回答是 `{"mark", "whole", "rows", "gone"}`：帶有該 `mark` 的那次回答之後有變化的列，以及已經不在的每一列的 `id`。`mark` 為空或無法辨識時是完整清單（`whole` 為真）。`?told=true` 供剛從 `/ws/changes` 得知變化的一方使用：清單可以和那則通知一樣新。
+
+### `GET /api/sidebar`
+
+網頁側欄顯示的內容，一次回答：`{"open", "projects", "recent"}`，分別與 `GET /api/sessions/open?since=`、`GET /api/projects` 以及 `GET /api/sessions` 最新的 `?recent=`（12）列相同。`projects` 無法讀取時是 `null`。
+
 ### `DELETE /api/sessions/{session_name}`
 
 刪掉一個工作階段。接受 stem 或完整檔名。加上 `?artifacts=true` 時，圖片、影片與其他檔案也會刪除，除非另一個已儲存的工作階段可能還要顯示它們；預設保留。每台執行過該工作階段的機器上的副本也會刪除，其檔案遵循同一規則：立即刪除，或在該機器回來後刪除。正在恢復到其機器上的工作階段同樣會刪除：先結束恢復，再刪除。
 
 Response：`{"status": "deleted", "name", "files", "artifacts", "node", "node_waits"}`。`artifacts` 是 `none`（沒有這類檔案）、`kept` 或 `deleted`；`node` 是有副本的機器名稱，多台以逗號分隔（沒有則為空）；`node_waits` 為真時，只列出尚未刪除副本的機器。
+
+### `POST /api/sessions/delete`
+
+一次刪除多個工作階段：`{"names": [...], "artifacts": false}`。每一個都按 `DELETE /api/sessions/{session_name}?team=true` 的方式刪除；其中一個刪不掉，不影響其他的。幾個工作階段都顯示的圖片，不會為了同時被刪除的工作階段而保留。
+
+Response：`{"deleted": [名稱], "failed": [{"name", "error"}], "artifacts", "desks_left", "node", "node_waits"}`。`POST /api/sessions/deletion`（`{"names": [...]}`）回答刪除前的確認：把 `GET /api/sessions/{session_name}/deletion` 的內容加總，其中 `files` 與 `bytes` 只計算會被刪除的檔案，`shown_elsewhere` 表示還有其他檔案會保留。
 
 ### `GET /api/sessions/{session_name}/deletion`
 

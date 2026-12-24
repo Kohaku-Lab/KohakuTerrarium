@@ -21,6 +21,9 @@ export default {
     "history.damage.unreadable": "The file is damaged and cannot be opened.",
     "history.damage.repairable": "The file is damaged. Resuming recovers what can still be read.",
     "history.damage.download": "Download the file",
+    "history.choose": "Choose several",
+    "history.chosen": "{n} chosen",
+    "history.chooseAll": "All shown",
   },
   "zh-TW": {
     "history.today": "今天",
@@ -43,6 +46,9 @@ export default {
     "history.damage.unreadable": "檔案已損壞，無法開啟。",
     "history.damage.repairable": "檔案已損壞。恢復時會救回還能讀到的內容。",
     "history.damage.download": "下載檔案",
+    "history.choose": "選取多個",
+    "history.chosen": "已選 {n} 個",
+    "history.chooseAll": "目前顯示的全部",
   },
   "zh-CN": {
     "history.today": "今天",
@@ -65,6 +71,9 @@ export default {
     "history.damage.unreadable": "文件已损坏，无法打开。",
     "history.damage.repairable": "文件已损坏。恢复时会救回还能读到的内容。",
     "history.damage.download": "下载文件",
+    "history.choose": "选择多个",
+    "history.chosen": "已选 {n} 个",
+    "history.chooseAll": "当前显示的全部",
   },
   ja: {
     "history.today": "今日",
@@ -89,6 +98,9 @@ export default {
     "history.damage.repairable":
       "ファイルが壊れています。再開すると、まだ読める内容が復元されます。",
     "history.damage.download": "ファイルをダウンロード",
+    "history.choose": "複数選択",
+    "history.chosen": "{n} 件を選択中",
+    "history.chooseAll": "表示中をすべて",
   },
   ko: {
     "history.today": "오늘",
@@ -112,6 +124,9 @@ export default {
     "history.damage.repairable":
       "파일이 손상되었습니다. 재개하면 아직 읽을 수 있는 내용을 복구합니다.",
     "history.damage.download": "파일 다운로드",
+    "history.choose": "여러 개 선택",
+    "history.chosen": "{n}개 선택됨",
+    "history.chooseAll": "표시된 항목 모두",
   },
   de: {
     "history.today": "Heute",
@@ -136,5 +151,8 @@ export default {
     "history.damage.repairable":
       "Die Datei ist beschädigt. Beim Fortsetzen wird gerettet, was noch lesbar ist.",
     "history.damage.download": "Datei herunterladen",
+    "history.choose": "Mehrere auswählen",
+    "history.chosen": "{n} ausgewählt",
+    "history.chooseAll": "Alle angezeigten",
   },
 }

@@ -1,6 +1,6 @@
 <template>
-  <div class="kt-v2-line min-h-14 flex items-center border-b" :class="current ? 'bg-iolite/12 dark:bg-iolite/25' : ''" :data-test="`history-row-${row.key}`">
-    <button type="button" class="flex-1 min-w-0 min-h-14 flex items-center gap-3 pl-4 py-2 border-0 bg-transparent text-left select-none active:bg-warm-200/60 dark:active:bg-warm-800" :aria-current="current ? 'page' : undefined" data-test="history-open" @click="onClick" @contextmenu.prevent="onHold" @pointerdown="onDown" @pointermove="press.onPointerMove" @pointerup="press.onPointerUp" @pointercancel="press.onPointerCancel">
+  <div class="kt-v2-line min-h-14 flex items-center border-b" :class="current || chosen ? 'bg-iolite/12 dark:bg-iolite/25' : ''" :data-test="`history-row-${row.key}`">
+    <button type="button" class="flex-1 min-w-0 min-h-14 flex items-center gap-3 pl-4 py-2 border-0 bg-transparent text-left select-none active:bg-warm-200/60 dark:active:bg-warm-800" :aria-current="current ? 'page' : undefined" :role="picks ? 'checkbox' : undefined" :aria-checked="picks ? chosen : undefined" data-test="history-open" @click="onClick" @contextmenu.prevent="onHold" @pointerdown="onDown" @pointermove="press.onPointerMove" @pointerup="press.onPointerUp" @pointercancel="press.onPointerCancel">
       <SessionJar :creatures="creatures" :waiting="waits" />
       <span class="flex-1 min-w-0">
         <span class="text-[15.5px] leading-[21px] text-warm-800 dark:text-warm-100 line-clamp-2 [overflow-wrap:anywhere]" data-test="history-headline">{{ headline }}</span>
@@ -27,7 +27,8 @@
         <span v-if="resuming && resumeNote(t, row.key)" class="block text-[13px] leading-[18px] text-warm-600 dark:text-warm-400" role="status" data-test="history-resume-note">{{ resumeNote(t, row.key) }}</span>
       </span>
     </button>
-    <button type="button" class="shrink-0 w-12 h-11 flex items-center justify-center border-0 bg-transparent text-warm-500 active:text-iolite" :aria-label="t('history.actionsOf', { name: headline })" aria-haspopup="dialog" :data-control="`history.more:${row.key}`" data-test="history-more" @click="$emit('more')"><span class="i-carbon-overflow-menu-horizontal text-lg" /></button>
+    <span v-if="picks" class="shrink-0 w-12 h-11 flex items-center justify-center text-xl" :class="chosen ? 'text-iolite dark:text-iolite-light' : 'text-warm-500'" aria-hidden="true" @click="$emit('open')"><span :class="chosen ? 'i-carbon-checkmark-filled' : 'i-carbon-radio-button'" /></span>
+    <button v-else type="button" class="shrink-0 w-12 h-11 flex items-center justify-center border-0 bg-transparent text-warm-500 active:text-iolite" :aria-label="t('history.actionsOf', { name: headline })" aria-haspopup="dialog" :data-control="`history.more:${row.key}`" data-test="history-more" @click="$emit('more')"><span class="i-carbon-overflow-menu-horizontal text-lg" /></button>
   </div>
 </template>
 
@@ -48,7 +49,8 @@ import { useLongPress } from "@/platform/navigation/useLongPress"
  * One saved session: what it is about, or its name and what was asked first, then what it waits for or where it
  * stands, when, on which other machine, its name and its project. Where one line is too
  * short for all, the state goes under the rest. A damaged file is said instead of both. A tap emits
- * `open`; the three dots and a held finger `more`.
+ * `open`; the three dots and a held finger `more`. While several are picked `chosen` is true or false, and
+ * a mark takes the place of the dots.
  */
 const props = defineProps({
   row: { type: Object, required: true },
@@ -57,10 +59,12 @@ const props = defineProps({
   project: { type: Boolean, default: true },
   resuming: { type: Boolean, default: false },
   current: { type: Boolean, default: false },
+  chosen: { type: Boolean, default: null },
 })
 const emit = defineEmits(["open", "more"])
 
 const { t } = useI18n()
+const picks = computed(() => props.chosen !== null)
 const headline = computed(() => recentHeadline(props.row))
 const creatures = computed(() => creaturesOf(props.row))
 const waits = computed(() => props.asks.map((ask) => ask.who))
@@ -73,7 +77,7 @@ const parts = computed(() => {
 
 let held = false
 function onHold() {
-  if (held) return
+  if (held || picks.value) return
   held = true
   emit("more")
 }

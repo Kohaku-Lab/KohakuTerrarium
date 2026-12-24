@@ -8,6 +8,7 @@ const api = vi.hoisted(() => ({
   preflightResume: vi.fn(),
   resume: vi.fn(),
   delete: vi.fn(),
+  deleteSeveral: vi.fn(),
   getExchanges: vi.fn(),
   setTitle: vi.fn(),
   setSummaryText: vi.fn(),
@@ -607,9 +608,48 @@ describe("HistoryPage: row actions", () => {
     await row(w, "saved").find('[data-cmd="delete"]').trigger("click")
     await vi.dynamicImportSettled()
     await flushPromises()
-    expect(messages.confirm.mock.lastCall[0].props).toMatchObject({ label: "Saved team" })
+    expect(messages.confirm.mock.lastCall[0].props.sessions).toEqual([
+      { name: "saved", label: "Saved team" },
+    ])
     expect(api.delete).toHaveBeenCalledWith("saved", { artifacts: false })
     expect(api.list).toHaveBeenLastCalledWith(expect.objectContaining({ refresh: true }))
+  })
+})
+
+describe("HistoryPage: choosing several", () => {
+  const some = (...names) => ({ sessions: names.map((name) => ({ name })), total: names.length })
+  const picked = (w) =>
+    w.findAll('[data-test="history-tick"]').map((box) => Number(box.element.checked))
+
+  it("picks a range, deletes it after one question, and keeps picked what stayed", async () => {
+    api.list.mockResolvedValue(some("a", "b", "c", "d", "e"))
+    const w = mountPage()
+    await flushPromises()
+    expect(picked(w)).toEqual([])
+    await w.find('[data-test="history-choose"]').trigger("click")
+    const boxes = w.findAll('[data-test="history-tick"]')
+    await boxes[1].trigger("click")
+    await boxes[3].trigger("click", { shiftKey: true })
+    expect(picked(w)).toEqual([0, 1, 1, 1, 0])
+    await boxes[2].trigger("click")
+    expect(picked(w)).toEqual([0, 1, 0, 1, 0])
+
+    messages.confirm.mockResolvedValueOnce()
+    api.deleteSeveral.mockResolvedValueOnce({
+      deleted: ["b"],
+      failed: [{ name: "d", error: "in use" }],
+    })
+    api.list.mockResolvedValue(some("a", "c", "d", "e"))
+    await w.find('[data-test="history-delete-chosen"]').trigger("click")
+    await vi.dynamicImportSettled()
+    await flushPromises()
+    expect(messages.confirm).toHaveBeenCalledTimes(1)
+    expect(api.deleteSeveral).toHaveBeenCalledExactlyOnceWith(["b", "d"], { artifacts: false })
+    expect(row(w, "b").exists()).toBe(false)
+    expect(picked(w)).toEqual([0, 0, 1, 0])
+
+    await w.find('[data-test="history"]').trigger("keydown", { key: "Escape" })
+    expect(picked(w)).toEqual([])
   })
 })
 

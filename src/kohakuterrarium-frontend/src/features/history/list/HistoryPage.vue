@@ -1,5 +1,5 @@
 <template>
-  <div class="history-page kt-tap kt-v2 kt-v2-canvas h-full overflow-y-auto" data-test="history">
+  <div class="history-page kt-tap kt-v2 kt-v2-canvas h-full overflow-y-auto" data-test="history" @keydown.escape="choice.stop()">
     <div class="max-w-5xl mx-auto px-4 sm:px-6 py-5 flex flex-col gap-3">
       <header class="flex items-center gap-3 flex-wrap">
         <h1 class="kt-text-title font-semibold text-warm-800 dark:text-warm-100">{{ t("lab.history.title") }}</h1>
@@ -31,6 +31,19 @@
         <button type="button" :class="[GHOST, grouped ? '!border-iolite !text-iolite' : '']" :aria-pressed="grouped" data-test="history-group" @click="grouped = !grouped">
           <span class="i-carbon-folders" /><span class="history-word">{{ t("lab.history.groupByProject") }}</span>
         </button>
+        <button type="button" :class="[GHOST, choosing ? '!border-iolite !text-iolite' : '']" :aria-pressed="choosing" :title="t('history.choose')" data-test="history-choose" data-control="history.choose" @click="choosing ? choice.stop() : choice.start()">
+          <span class="i-carbon-list-checked" /><span class="history-word">{{ t("history.choose") }}</span>
+        </button>
+      </div>
+
+      <div v-if="choosing" class="history-chosen kt-v2-edge kt-v2-panel sticky top-0 z-10 rounded-lg border shadow-md flex items-center gap-3 pl-4 pr-2 py-2 kt-text-body" role="toolbar" :aria-label="t('history.choose')" data-test="history-chosen">
+        <label class="inline-flex items-center gap-3 cursor-pointer select-none text-warm-700 dark:text-warm-200">
+          <input type="checkbox" :class="TICK" :checked="choice.allShown.value" :indeterminate="chosen.size > 0 && !choice.allShown.value" data-test="history-choose-all" @change="choice.toggleAll()" />
+          {{ t("history.chooseAll") }}
+        </label>
+        <span class="flex-1 min-w-0 truncate text-right text-warm-600 dark:text-warm-300 tabular-nums" role="status" data-test="history-chosen-count">{{ t("history.chosen", { n: chosen.size }) }}</span>
+        <button type="button" :class="GHOST" :disabled="!chosen.size || deleting" data-test="history-delete-chosen" @click="removeChosen"><span :class="deleting ? 'i-carbon-renew animate-spin' : 'i-carbon-trash-can text-coral'" />{{ t("common.delete") }}</button>
+        <button type="button" :class="GHOST" :disabled="deleting" data-test="history-choose-stop" @click="choice.stop()">{{ t("common.cancel") }}</button>
       </div>
 
       <div v-if="error" class="kt-v2-card p-6 text-center flex flex-col items-center gap-2" role="alert">
@@ -51,12 +64,13 @@
             <span class="truncate font-medium">{{ head.id ? head.name || head.id : t("lab.history.noProject") }}</span>
             <span class="font-mono text-warm-500">{{ head.rows.length }}</span>
           </li>
-          <li v-else class="kt-v2-line border-b last:border-b-0 history-row grid items-center gap-x-3 px-4 py-2.5 hover:bg-warm-200/60 dark:hover:bg-warm-800/40" :data-test="`history-row-${r.key}`">
-            <span v-if="r.damage" class="i-carbon-warning-alt mx-0.5" :class="r.damage === 'unreadable' ? 'text-coral' : 'text-amber'" />
+          <li v-else class="kt-v2-line border-b last:border-b-0 history-row grid items-center gap-x-3 px-4 py-2.5 hover:bg-warm-200/60 dark:hover:bg-warm-800/40" :class="choosing ? ['cursor-pointer select-none', chosen.has(r.key) ? 'bg-iolite/10 dark:bg-iolite/20' : ''] : ''" :data-test="`history-row-${r.key}`" @click="choosing && choice.toggle(r, $event.shiftKey)">
+            <input v-if="choosing" type="checkbox" :class="TICK" class="mx-0.5" :checked="chosen.has(r.key)" :aria-label="r.label" data-test="history-tick" @click.stop="choice.toggle(r, $event.shiftKey)" />
+            <span v-else-if="r.damage" class="i-carbon-warning-alt mx-0.5" :class="r.damage === 'unreadable' ? 'text-coral' : 'text-amber'" />
             <button v-else type="button" class="w-5 h-5 flex items-center justify-center rounded text-warm-500 hover:text-iolite hover:bg-iolite/10" :aria-expanded="expanded.has(r.key)" :title="expanded.has(r.key) ? t('lab.history.hideQuote') : t('lab.history.showQuote')" data-test="history-expand" @click="toggle(r.key)">
               <span :class="expanded.has(r.key) ? 'i-carbon-chevron-down' : 'i-carbon-chevron-right'" />
             </button>
-            <div class="min-w-0">
+            <div class="min-w-0" :class="choosing ? 'pointer-events-none' : ''">
               <div class="history-head flex items-center gap-x-2 gap-y-0.5 min-w-0">
                 <span class="history-label kt-text-body font-medium text-warm-800 dark:text-warm-100" :title="r.label" data-test="history-label">{{ r.label }}</span>
                 <span v-if="r.status && !r.damage" class="shrink-0 kt-text-micro px-1.5 rounded flex items-center gap-1" :class="STATUS_CHIP[r.status]" :title="r.status === 'running' ? '' : t(`lab.history.status.${r.status}Hint`)" :data-test="`history-status-${r.status}`"
@@ -91,7 +105,7 @@
               <p v-if="resuming === r.key && resumeNote(t, r.key)" class="m-0 mt-1 kt-text-caption text-warm-500" role="status" data-test="history-resume-note">{{ resumeNote(t, r.key) }}</p>
             </div>
             <span class="history-when kt-text-caption text-warm-500 tabular-nums" data-test="history-when" :title="r.lastActive">{{ whenLabel(r.lastActive, t) }}</span>
-            <div class="history-actions flex items-center gap-1.5">
+            <div v-if="!choosing" class="history-actions flex items-center gap-1.5">
               <button v-if="r.damage" type="button" :class="GHOST" :title="t('history.damage.download')" data-test="history-download" @click="act('download', r)">
                 <span class="i-carbon-download" /><span class="history-word">{{ t("history.damage.download") }}</span>
               </button>
@@ -156,11 +170,13 @@ import { useI18n } from "@/platform/i18n/i18n"
  * quotes the latest exchanges, and one that did not come back after a restart says
  * why. Also renames, edits or regenerates the summary, builds search indexes and
  * deletes. One whose file is damaged says so and offers its file and its deletion
- * instead. A project filter and a grouping by project live on the tab, so the
+ * instead. Several can be picked, over pages and searches too, and deleted after one
+ * question; Shift picks all between two. A project filter and a grouping by project live on the tab, so the
  * sidebar's "Show all" lands filtered and a reload keeps both.
  */
 const props = defineProps({ tab: { type: Object, default: null } })
 const GHOST = "kt-v2-edge kt-v2-panel h-8 px-2.5 rounded-lg border kt-text-body text-warm-700 dark:text-warm-200 hover:border-iolite/50 flex items-center justify-center gap-1.5 disabled:opacity-50"
+const TICK = "shrink-0 w-4 h-4 accent-iolite cursor-pointer"
 const STATUS_CHIP = {
   running: "bg-aquamarine/10 text-aquamarine-shadow dark:text-aquamarine-light",
   crashed: "bg-coral/10 text-coral-shadow dark:text-coral-light",
@@ -171,7 +187,8 @@ const STATUS_CHIP = {
 
 const { t } = useI18n()
 const cluster = useClusterStore()
-const { rows, total, offset, loading, error, search, sort, project, projectOptions, grouped, resumeOn, resuming, embeddings, filtered, fetchSessions, page, takeoverOf, act } = useSavedSessions(() => props.tab)
+const { rows, total, offset, loading, error, search, sort, project, projectOptions, grouped, resumeOn, resuming, embeddings, filtered, fetchSessions, page, takeoverOf, act, choice, deleting, removeChosen } = useSavedSessions(() => props.tab)
+const { choosing, chosen } = choice
 const { line } = useIndexReading(() => loading.value)
 
 const expanded = ref(new Set())

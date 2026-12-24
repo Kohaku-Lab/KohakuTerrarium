@@ -2,7 +2,12 @@ import { flushPromises, mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
-const api = vi.hoisted(() => ({ delete: vi.fn(), describeDeletion: vi.fn() }))
+const api = vi.hoisted(() => ({
+  delete: vi.fn(),
+  describeDeletion: vi.fn(),
+  deleteSeveral: vi.fn(),
+  describeDeletions: vi.fn(),
+}))
 const messages = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), confirm: vi.fn() }))
 vi.mock("@/platform/api/api", () => ({ sessionAPI: api }))
 vi.mock("element-plus", () => ({
@@ -13,7 +18,7 @@ vi.mock("element-plus", () => ({
 import { useI18n } from "@/platform/i18n/i18n"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { keepText, readTexts } from "@/features/canvas/waiting/waitingTexts"
-import { deleteSession } from "./deleteSession"
+import { deleteSession, deleteSessions } from "./deleteSession"
 
 const nothing = {
   files: 0,
@@ -44,6 +49,62 @@ beforeEach(() => {
   setActivePinia(createPinia())
   vi.clearAllMocks()
   api.delete.mockResolvedValue({ status: "deleted", artifacts: "none", node_waits: false })
+})
+
+describe("deleting several sessions", () => {
+  const sessions = ["a", "b", "c", "d", "e", "f", "g"].map((name) => ({
+    name,
+    label: `Row ${name}`,
+  }))
+  sessions[1].live = true
+
+  it("asks once for all, and leaves what could not be deleted as it was", async () => {
+    keepText("a", "pearl:bay:p1", {
+      basedOn: "v1",
+      title: "Shopping",
+      content: "flour",
+      waits: true,
+    })
+    keepText("b", "pearl:bay:p2", { basedOn: "v1", title: "Letter", content: "Dear", waits: true })
+    const tabs = useTabsStore()
+    tabs.openTab({ id: "of a", kind: "session-viewer", name: "a" })
+    tabs.openTab({ id: "of b", kind: "session-viewer", name: "b" })
+    api.describeDeletions.mockResolvedValueOnce({ ...nothing, files: 3, bytes: 10 })
+    api.deleteSeveral.mockResolvedValueOnce({
+      deleted: ["a", "c", "d", "e", "f", "g"],
+      failed: [{ name: "b", error: "in use" }],
+      artifacts: "kept",
+    })
+    messages.confirm.mockImplementationOnce(async (message) => {
+      const question = mount({ render: () => message })
+      await flushPromises()
+      expect(question.text()).toContain("Delete these 7 sessions?")
+      expect(part(question, "names").text()).toContain("Row e")
+      expect(part(question, "names").text()).toContain("2 more")
+      expect(part(question, "running").text()).toContain("One of them")
+      expect(part(question, "unsaved").text()).toMatch(/Shopping.*Letter/)
+      expect(part(question, "files").text()).toContain("(3, 10 B)")
+      expect(part(question, "files").find("input").element.checked).toBe(false)
+      question.unmount()
+    })
+    const busy = []
+    const left = await deleteSessions(useI18n().t, sessions, (now) => busy.push(now))
+    expect(left).toEqual(["b"])
+    expect(busy).toEqual([true, false])
+    expect(messages.confirm).toHaveBeenCalledTimes(1)
+    const names = sessions.map((one) => one.name)
+    expect(api.deleteSeveral).toHaveBeenCalledExactlyOnceWith(names, { artifacts: false })
+    expect([readTexts("a"), Object.keys(readTexts("b"))]).toEqual([{}, ["pearl:bay:p2"]])
+    expect([tabs.byId["of a"], Boolean(tabs.byId["of b"])]).toEqual([undefined, true])
+    expect(messages.error).toHaveBeenCalledWith(expect.stringMatching(/Row b.*in use/))
+  })
+
+  it("deletes none when the question is closed", async () => {
+    api.describeDeletions.mockResolvedValue(nothing)
+    messages.confirm.mockRejectedValueOnce(new Error("cancel"))
+    expect(await deleteSessions(useI18n().t, sessions)).toBe(null)
+    expect(api.deleteSeveral).not.toHaveBeenCalled()
+  })
 })
 
 describe("deleting a session", () => {

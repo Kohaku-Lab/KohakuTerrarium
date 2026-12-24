@@ -1378,6 +1378,18 @@ export const sessionAPI = {
     return data
   },
 
+  /** What deleting several sessions in one go concerns. */
+  async describeDeletions(names) {
+    const { data } = await api.post("/sessions/deletion", { names })
+    return data
+  },
+
+  /** Delete several sessions as `delete` does; answers which are gone and which `failed`. */
+  async deleteSeveral(names, { artifacts = false } = {}) {
+    const { data } = await detached.post("/sessions/delete", { names, artifacts })
+    return data
+  },
+
   /** What deleting a session concerns: its other files, its pearls, its machine. */
   async describeDeletion(sessionName) {
     const { data } = await api.get(`/sessions/${sessionName}/deletion`, { params: { team: true } })

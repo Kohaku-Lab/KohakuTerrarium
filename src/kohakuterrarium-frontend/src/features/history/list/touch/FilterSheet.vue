@@ -24,6 +24,10 @@
       <span class="flex-1 min-w-0">{{ t("history.byProject") }}</span>
       <span class="shrink-0 text-sm text-warm-600 dark:text-warm-400">{{ t(grouped ? "history.on" : "history.off") }}</span>
     </button>
+    <button type="button" :class="SHEET_ROW" data-test="history-choose" @click="$emit('choose')">
+      <span :class="SHEET_ICON" class="i-carbon-list-checked" />
+      <span class="flex-1 min-w-0">{{ t("history.choose") }}</span>
+    </button>
     <button type="button" :class="SHEET_ROW" data-test="history-refresh" @click="$emit('refresh')">
       <span :class="SHEET_ICON" class="i-carbon-renew" />
       <span class="flex-1 min-w-0">{{ t("lab.history.refresh") }}</span>
@@ -56,7 +60,7 @@ const sort = defineModel("sort", { type: String, required: true })
 const project = defineModel("project", { type: String, required: true })
 const resumeOn = defineModel("resumeOn", { type: String, required: true })
 const grouped = defineModel("grouped", { type: Boolean, required: true })
-const emit = defineEmits(["close", "refresh"])
+const emit = defineEmits(["close", "refresh", "choose"])
 
 const { t } = useI18n()
 const machines = computed(() => [

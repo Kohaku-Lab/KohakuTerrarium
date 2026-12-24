@@ -340,6 +340,17 @@ from the user, and `asks`, the question of each: `creature`, `id`, `tool` and
 the call or of the question, at most 200 characters. It is the oldest open
 question of that creature; `count` is how many it has.
 
+With `?since=<mark>` the answer is `{"mark", "whole", "rows", "gone"}`: the rows that
+changed since the answer with that `mark`, and the `id` of each that is gone. For an empty
+or unknown mark it is the whole list (`whole` is true). `?told=true` is for who was just
+told of a change by `/ws/changes`: the list may be as old as that news.
+
+### `GET /api/sidebar`
+
+What the sidebar of the web page shows, in one answer: `{"open", "projects", "recent"}`,
+as `GET /api/sessions/open?since=`, `GET /api/projects` and the `?recent=` (12) newest rows of
+`GET /api/sessions` give it. `projects` is `null` when it cannot be read.
+
 ### `DELETE /api/sessions/{session_name}`
 
 Delete a session. Accepts stem or full filename. With `?artifacts=true` its
@@ -353,6 +364,19 @@ Response: `{"status": "deleted", "name", "files", "artifacts", "node",
 "node_waits"}`. `artifacts` is `none` (there were none), `kept` or `deleted`;
 `node` names the machines with a copy, separated by commas (empty without one).
 With `node_waits` it names those that still have to delete theirs.
+
+### `POST /api/sessions/delete`
+
+Delete several sessions in one go: `{"names": [...], "artifacts": false}`. Each is
+deleted as by `DELETE /api/sessions/{session_name}?team=true`; one that cannot be
+deleted does not stop the others. Of pictures that several of them show, none is kept
+for a session that is deleted with it.
+
+Response: `{"deleted": [names], "failed": [{"name", "error"}], "artifacts",
+"desks_left", "node", "node_waits"}`. `POST /api/sessions/deletion` with
+`{"names": [...]}` answers the question before it: the sums of what
+`GET /api/sessions/{session_name}/deletion` gives, where `files` and `bytes` count
+only what goes and `shown_elsewhere` says that there are more files, which stay.
 
 ### `GET /api/sessions/{session_name}/deletion`
 
