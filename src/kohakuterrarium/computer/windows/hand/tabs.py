@@ -2,6 +2,8 @@
 tabs of its own answers for a screen reader. Importing this works on every system."""
 
 import ctypes
+import re
+import threading
 from collections.abc import Callable
 from concurrent.futures import Future, ThreadPoolExecutor
 from concurrent.futures import TimeoutError as TooSlow
@@ -18,13 +20,17 @@ _SERVER, _MANY_THREADS = 0x1, 0x0
 _AUTOMATION = "ff48dba4-60ef-4201-aa87-54103eef594e"
 _IUIAUTOMATION = "30cbe57d-d9d0-452a-ab13-7ac5ac4825ee"
 _BELOW = 4
-_KIND, _TAB, _BUTTON = 30003, 50019, 50000
+_KIND, _TAB, _BUTTON, _TEXT = 30003, 50019, 50000, 50020
+_FRAMEWORK = 30024
+# Programs made with these have tabs for documents; others also for pages of settings.
+_WITH_DOCUMENTS = ("XAML", "Chrome")
+_FILE = re.compile(r"\.\w{1,5}\b")
 _INVOKE, _SELECTION = 10000, 10010
-_NUMBER = 3
+_NUMBER, _STRING = 3, 8
 # Places in the tables of functions of the interfaces.
 _RELEASE = 2
 _FROM_WINDOW, _CONDITION = 6, 23
-_IDENTITY, _FIND_ALL, _PATTERN, _NAME = 4, 6, 16, 23
+_IDENTITY, _FIND_ALL, _PROPERTY, _PATTERN, _NAME = 4, 6, 10, 16, 23
 _COUNT, _ITEM = 3, 4
 _DO, _IS_SELECTED = 3, 6
 
@@ -69,7 +75,7 @@ class _Object:
 
 
 class WindowTabs:
-    """The tabs with a button of their own to close them, in the windows of programs.
+    """The tabs for documents in the windows of programs.
 
     All calls run in one thread, and a program that does not answer is given up.
     """
@@ -77,6 +83,7 @@ class WindowTabs:
     def __init__(self) -> None:
         self._worker = ThreadPoolExecutor(1, initializer=self._start)
         self._running: Future | None = None
+        self._one_at_a_time = threading.Lock()
         self._automation = _Object(ctypes.c_void_p())
 
     def read(self, window: int) -> list[Document] | None:
@@ -84,20 +91,22 @@ class WindowTabs:
         return self._answer(ANSWER_S, None, self._read, window)
 
     def close(self, window: int, document: Document) -> bool:
-        """Press the button of this very tab; ``False`` when it is not there any more."""
+        """Press the button of this very tab; ``False`` when it is not there any more,
+        or has no button, as one with unsaved text or behind another has in Notepad."""
         return self._answer(CLOSE_ANSWER_S, False, self._close, window, document)
 
     def _answer(
         self, limit: float, otherwise: Any, ask: Callable[..., Any], *values: Any
     ) -> Any:
         """What ``ask`` returns; ``otherwise`` when a program keeps the thread waiting."""
-        if self._running is not None and not self._running.done():
-            return otherwise
-        self._running = self._worker.submit(ask, *values)
-        try:
-            return self._running.result(limit)
-        except (OSError, TooSlow):
-            return otherwise
+        with self._one_at_a_time:
+            if self._running is not None and not self._running.done():
+                return otherwise
+            self._running = self._worker.submit(ask, *values)
+            try:
+                return self._running.result(limit)
+            except (OSError, TooSlow):
+                return otherwise
 
     def _start(self) -> None:
         self._ole = ctypes.OleDLL("ole32")
@@ -114,21 +123,44 @@ class WindowTabs:
         return [document for document, _ in self._found(window)]
 
     def _close(self, window: int, document: Document) -> bool:
-        for there, button in self._found(window):
+        for there, buttons in self._found(window):
             if (there.key, there.name) == (document.key, document.name):
-                button.get(_PATTERN, ctypes.c_int(_INVOKE)).call(_DO)
+                if len(buttons) != 1:
+                    return False
+                buttons[0].get(_PATTERN, ctypes.c_int(_INVOKE)).call(_DO)
                 return True
         return False
 
-    def _found(self, window: int) -> list[tuple[Document, _Object]]:
+    def _found(self, window: int) -> list[tuple[Document, list[_Object]]]:
+        """The tabs with the buttons in them; none when they are pages of settings."""
         root = self._automation.get(_FROM_WINDOW, wintypes.HWND(window))
-        found = []
-        for tab in self._below(root, _TAB):
-            buttons = self._below(tab, _BUTTON)
-            if len(buttons) == 1:
-                document = Document(self._key(tab), self._name(tab), _is_chosen(tab))
-                found.append((document, buttons[0]))
-        return found
+        tabs = self._below(root, _TAB)
+        found = [
+            (
+                Document(self._key(tab), self._label(tab), _is_chosen(tab)),
+                self._below(tab, _BUTTON),
+            )
+            for tab in tabs
+        ]
+        for_documents = any(
+            buttons
+            or _FILE.search(document.name)
+            or self._framework(tab) in _WITH_DOCUMENTS
+            for tab, (document, buttons) in zip(tabs, found)
+        )
+        return found if for_documents else []
+
+    def _label(self, tab: _Object) -> str:
+        """The text on a tab; its name can also say whether it is saved."""
+        texts = self._below(tab, _TEXT)
+        return self._name(texts[0]) if len(texts) == 1 else self._name(tab)
+
+    def _framework(self, element: _Object) -> str:
+        said = _Variant()
+        element.call(_PROPERTY, ctypes.c_int(_FRAMEWORK), ctypes.pointer(said))
+        text = ctypes.wstring_at(said.number) if said.kind == _STRING else ""
+        self._automatic.VariantClear(ctypes.byref(said))
+        return text
 
     def _below(self, element: _Object, kind: int) -> list[_Object]:
         wanted = _Variant(_NUMBER, number=kind)

@@ -1,5 +1,7 @@
 """The end of a desk: programs close, and nothing of the user is lost with them."""
 
+from dataclasses import replace
+
 import pytest
 
 from kohakuterrarium.computer.windows.hand import leaving
@@ -38,9 +40,9 @@ def test_a_program_that_asks_about_unsaved_work_stays_open(api):
     assert sorted(api.flashed) == [2, 902] and 3 not in api.there
 
 
-MINE = Document((9, 3), "notes.txt", chosen=True)
+MINE = Document((9, 3), "notes", chosen=True)
 THEIRS = Document((9, 1), "diary.txt")
-SAME_NAME = Document((9, 2), "notes.txt")
+SAME_NAME = Document((9, 2), "notes")
 
 
 @pytest.fixture
@@ -58,6 +60,22 @@ def notepad(api):
     return desk, tabs
 
 
+def settle(desk):
+    """Two looks that see the same tabs."""
+    desk.meet_new()
+    desk.meet_new()
+
+
+def test_an_old_tab_of_the_same_name_that_is_there_first_is_not_taken(api, notepad):
+    desk, tabs = notepad
+    tabs.there[5] = [THEIRS, replace(SAME_NAME, chosen=True)]
+    desk.meet_new()
+    tabs.there[5] = [THEIRS, SAME_NAME, MINE]
+    settle(desk)
+    leaving.close_programs(api, desk)
+    assert tabs.there[5] == [THEIRS, SAME_NAME]
+
+
 @pytest.mark.parametrize("process", [20, OURS])
 def test_only_the_creatures_own_tab_closes_beside_tabs_of_the_user(
     api, notepad, process
@@ -65,6 +83,7 @@ def test_only_the_creatures_own_tab_closes_beside_tabs_of_the_user(
     desk, tabs = notepad
     api.there[5].process = process
     api.files[process] = "C:/Notepad.exe"
+    desk.windows()
     (window,) = desk.windows()
     # it is told as one of the user, and stays where it is
     assert window.users and api.there[5].box == (0, 0, 800, 600)
@@ -73,10 +92,23 @@ def test_only_the_creatures_own_tab_closes_beside_tabs_of_the_user(
     assert OURS in api.running or process != OURS
 
 
+def test_old_tabs_that_come_late_during_a_step_stay_the_users(api, notepad):
+    desk, tabs = notepad
+    tabs.there[5] = [THEIRS]
+    desk.meet_new()
+    desk.documents.before(5)
+    tabs.there[5] = [THEIRS, SAME_NAME, MINE]
+    desk.documents.after(5)
+    settle(desk)
+    leaving.close_programs(api, desk)
+    assert tabs.there[5] == [THEIRS, SAME_NAME]
+
+
 def test_a_tab_the_user_opens_between_two_steps_is_theirs(api, notepad):
     desk, tabs = notepad
     tabs.there[5] = [MINE]
     desk.windows()
+    assert not desk.windows()[0].users
     letter, second = Document((9, 4), "letter.txt"), Document((9, 5), "second.txt")
     tabs.there[5] += [letter]
     desk.documents.before(5)
@@ -88,7 +120,7 @@ def test_a_tab_the_user_opens_between_two_steps_is_theirs(api, notepad):
 
 def test_a_tab_that_shows_something_else_now_is_not_closed(api, notepad):
     desk, tabs = notepad
-    desk.windows()
+    settle(desk)
     changed = Document(MINE.key, "diary-2.txt")
     tabs.there[5] = [changed]
     leaving.close_programs(api, desk)
@@ -97,8 +129,8 @@ def test_a_tab_that_shows_something_else_now_is_not_closed(api, notepad):
 
 def test_an_own_tab_with_unsaved_text_stays_and_asks_the_user(api, notepad):
     desk, tabs = notepad
-    desk.windows()
-    tabs.unsaved = {"notes.txt"}
+    settle(desk)
+    tabs.unsaved = {"notes"}
     assert leaving.close_programs(api, desk) == ["notes.txt - Notepad"]
     assert api.flashed == [5]
 
@@ -118,7 +150,7 @@ def test_a_window_the_user_may_have_opened_in_an_own_program_stays(api):
 def test_a_program_that_does_not_answer_is_left_alone(api, notepad, met):
     desk, tabs = notepad
     if met:
-        desk.windows()
+        settle(desk)
     tabs.silent = {5}
     leaving.close_programs(api, desk)
     assert 5 in api.there and tabs.there[5] == [THEIRS, SAME_NAME, MINE]

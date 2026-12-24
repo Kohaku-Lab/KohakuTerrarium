@@ -77,6 +77,8 @@ async def main() -> None:
     script = partial(run_script, api)
     hand = Hand(desk, user, driver, script, stop, arrivals, read)
     keep_looking(arrivals.look, FrontGuard(api, desk).look, user.look)
+    # apart from the others, as a program may be slow to answer
+    keep_looking(desk.meet_new)
     reader = (asyncio.get_running_loop(), requests, stop)
     threading.Thread(target=_read, args=reader, daemon=True).start()
     left = None

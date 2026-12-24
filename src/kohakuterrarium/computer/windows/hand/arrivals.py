@@ -143,9 +143,9 @@ class Arrivals:
         """Whether the step spoke of the program of the window or of the file in it."""
         path = self._api.path(self._api.program_of(window))
         program = PureWindowsPath(path).stem.lower()
-        title = self._api.title(window).lower()
+        title = self._api.title(window)
         return any(
-            program.startswith(name) if "." not in name else name in title
+            program.startswith(name) if "." not in name else shows(title, name)
             for name in step.names
         )
 
@@ -155,6 +155,14 @@ class Arrivals:
         self._kinds = {w: kind for w, kind in self._kinds.items() if w in there}
         self._came = {w: when for w, when in self._came.items() if w in there}
         self._steps = [step for step in self._steps if now <= step.until]
+
+
+def shows(title: str, name: str) -> bool:
+    """Whether a title or a tab names this file or folder. Windows hides the ending of
+    files it knows, so a file may stand there without it."""
+    title, stem = title.lower(), PureWindowsPath(name).stem
+    parts = {part.strip(" *●") for part in re.split(r" [-–—] ", title)}
+    return name in parts or stem in parts or ("." in name and name in title)
 
 
 def names_in(code: str) -> frozenset[str]:

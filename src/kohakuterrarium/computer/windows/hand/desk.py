@@ -51,6 +51,8 @@ class WindowsDesk:
         self._order: list[int] = []
         # windows of the user on the desk, with their scale
         self._taken: dict[int, float] = {}
+        # own windows that were not put inside the desk yet
+        self._unplaced: set[int] = set()
         left, top, width, height = api.work_area()
         self._corner = left, top
         self.size = min(SIZE[0], width), min(SIZE[1], height)
@@ -84,6 +86,8 @@ class WindowsDesk:
         """The windows of the desk, the lowest first; new ones are put in their place."""
         there = [window for window in self._api.windows() if self.belongs(window)]
         self._order = [window for window in self._order if window in there]
+        self._unplaced &= set(there)
+        self.documents.keep(there)
         for window in reversed(there):
             own = self._api.main_of(window) not in self._taken
             if window not in self._order:
@@ -93,8 +97,7 @@ class WindowsDesk:
             elif own:
                 if self._api.is_minimised(window):
                     self._api.show_behind(window)
-                if self.documents.is_to_meet(window):
-                    self._look_inside(window)
+                self._place(window)
         shown = [w for w in self._order if not self._api.is_minimised(w)]
         found = (self._described(window) for window in shown)
         return [window for window in found if window.width > 0 and window.height > 0]
@@ -139,7 +142,17 @@ class WindowsDesk:
         self._api.show_behind(window)
         # a program with a window may hold work, and does not end with the hand
         self._api.unbind_children()
-        if not self._api.title(window) or self._look_inside(window):
+        self._unplaced.add(window)
+        self._place(window)
+
+    def _place(self, window: int) -> None:
+        """Put a window inside the desk, once it is certain that it holds nothing of
+        the user."""
+        self._look_inside(window)
+        if window not in self._unplaced or self.documents.is_uncertain(window):
+            return
+        self._unplaced.discard(window)
+        if not self._api.title(window) or window in self._taken:
             return
         left, top, width, height = self._api.frame(window)
         x, y = left - self._corner[0], top - self._corner[1]
@@ -150,15 +163,21 @@ class WindowsDesk:
             corner = self._corner[0] + fits_x, self._corner[1] + fits_y
             self._api.put(window, (*corner, fits_width, fits_height))
 
-    def _look_inside(self, window: int) -> bool:
-        """Learn whose the tabs of a new window are; whether some are the user's."""
-        if self._api.owner(window) or not self._arrivals.is_new(window):
-            return False
-        self.documents.meet(window, self._arrivals.names_of(window))
-        if self.documents.holds_others(window):
+    def meet_new(self) -> None:
+        """Learn whose the tabs in new windows are, also while the creature thinks."""
+        for window in self._api.windows():
+            if self.is_own(window):
+                self._meet(window)
+
+    def _meet(self, window: int) -> None:
+        if not self._api.owner(window) and self._arrivals.is_new(window):
+            self.documents.meet(window, self._arrivals.names_of(window))
+
+    def _look_inside(self, window: int) -> None:
+        """A window with tabs of the user in it is treated as one of theirs."""
+        self._meet(window)
+        if window not in self._taken and self.documents.holds_others(window):
             self._draw_only(window)
-            return True
-        return False
 
     def _described(self, window: int) -> DeskWindow:
         left, top, width, height = self._api.frame(window)

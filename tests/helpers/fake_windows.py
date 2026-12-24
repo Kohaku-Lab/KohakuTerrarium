@@ -3,6 +3,7 @@
 import asyncio
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from itertools import count
 from typing import Any
 
 from PIL import Image
@@ -196,7 +197,8 @@ class FakeTabs:
 
 
 def desk_of(api: FakeApi, arrivals: Arrivals | None = None, tabs=None) -> WindowsDesk:
-    documents = Documents(tabs or FakeTabs())
+    # each question comes a second after the one before
+    documents = Documents(tabs or FakeTabs(), count(step=1.0).__next__)
     return WindowsDesk(api, arrivals or Arrivals(api), documents)
 
 
