@@ -240,7 +240,7 @@ metadata 使用端或實際恢復操作，也不提供跨程序安全保證。�
 
 ```bash
 kt resume --last            # 最近的工作階段
-kt resume                   # 互動選擇 (顯示最近 10 個)
+kt resume                   # 最近 10 個；按 Enter 選最新的
 kt resume 購物清單         # 用標題，或標題的一部分
 kt resume graph_1a2b        # 用檔名，或檔名的一部分
 kt resume ~/backup/run.kohakutr

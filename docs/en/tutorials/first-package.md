@@ -67,7 +67,7 @@ plugins:
 `shopkit/shopkit/tools/reserve.py`:
 
 ```python
-from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
+from kohakuterrarium.modules.tool.base import BaseTool, ToolResult
 
 STOCK = {"fern": 8, "moss": 12}
 
@@ -75,7 +75,6 @@ STOCK = {"fern": 8, "moss": 12}
 class ReserveTool(BaseTool):
     tool_name = "reserve"
     description = "Reserve plants for a customer."
-    execution_mode = ExecutionMode.DIRECT
     parameters = {
         "type": "object",
         "properties": {
@@ -95,9 +94,9 @@ class ReserveTool(BaseTool):
 
 What the model should read goes into `output`; what went wrong goes into `error`.
 
-`DIRECT` means that the model waits for the result before it goes on. Without that line a
-tool runs in the background: the turn ends first and the result comes as a later message,
-which fits work of minutes.
+The model waits for the result before it goes on. A tool that works for minutes sets
+`execution_mode = ExecutionMode.BACKGROUND` instead: the turn goes on without it, and the
+result comes as a later message.
 
 ## Step 4: The plugin and its setting
 

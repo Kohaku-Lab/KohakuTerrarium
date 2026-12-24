@@ -21,10 +21,12 @@ from kohakuterrarium.llm.message import (
     FilePart,
     ImagePart,
     TextPart,
+    content_part_from_dict,
     normalize_content_parts,
 )
 from kohakuterrarium.utils.file.atomic import remove_file
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.text import clean_text
 from kohakuterrarium.modules.tool.media_policy import (
     METADATA_KEY as MEDIA_POLICY_KEY,
     MediaPolicy,
@@ -103,6 +105,24 @@ def discard_raw_output_file(metadata: dict[str, Any]) -> None:
             file_path=str(raw_output_path),
             error=str(e),
         )
+
+
+def cut_error(error: str, max_output: int) -> str:
+    """The error of a call as text that UTF-8 can hold, cut like its output."""
+    return truncate_text_utf8(clean_text(str(error)), max_output)[0]
+
+
+def _with_text_items(output: Any) -> Any:
+    """A list a tool gave back, with everything that is no content part as text."""
+    if not isinstance(output, list):
+        return output
+    return [part if _is_part(part) else TextPart(text=str(part)) for part in output]
+
+
+def _is_part(value: Any) -> bool:
+    if isinstance(value, dict):
+        return content_part_from_dict(value) is not None
+    return isinstance(value, (TextPart, ImagePart, FilePart))
 
 
 def with_note(output: Any, note: str) -> Any:
@@ -264,7 +284,7 @@ def normalize_tool_output(
     """
     policy = media_policy or MediaPolicy()
     metadata: dict[str, Any] = {}
-    normalized = normalize_content_parts(output)
+    normalized = normalize_content_parts(_with_text_items(output))
     if normalized is None:
         normalized = ""
 

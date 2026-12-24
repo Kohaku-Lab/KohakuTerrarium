@@ -52,6 +52,7 @@ import { computed, ref } from "vue"
 import MarkdownRenderer from "@/features/chat/markdown/MarkdownRenderer.vue"
 import QuietRow from "@/features/gems/diary/QuietRow.vue"
 import { deeds, nameOf, troubleText, whyText } from "@/features/gems/model/diary"
+import { changeKey } from "@/features/symbionts/model/changeWords"
 import { clockTime } from "@/platform/time/clockTime"
 import { changedText } from "@/features/settings/changed/changedText"
 import { useI18n } from "@/platform/i18n/i18n"
@@ -88,6 +89,10 @@ const KNOWN = ["noted", "finished", "wrote", "answered", "point"]
 function deedText(one) {
   const where = one.title || one.session || ""
   if (KNOWN.includes(one.do)) return t(`gems.did.${one.do}`, { what: one.text || "", where })
+  if (changeKey(one)) {
+    const what = t(`symbionts.${changeKey(one)}`, { ...one, who: one.creature || "" })
+    return where === one.creature ? what : `${where} · ${what}`
+  }
   return t("gems.did.changed", { what: [one.do, one.place].filter(Boolean).join(" "), where })
 }
 </script>

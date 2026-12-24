@@ -56,6 +56,8 @@ class CLIInput(BaseInputModule):
         self._input_closed = False
         # Why reading ended before the end of the input.
         self.read_error = ""
+        # Whether anything but blank lines came in.
+        self.heard = False
         self._command_answer: asyncio.Future[str] | None = None
         self._stopped = asyncio.Event()
         self._asking: asyncio.Task[None] | None = None
@@ -148,6 +150,7 @@ class CLIInput(BaseInputModule):
                 return None
 
             line = line.strip()
+            self.heard = self.heard or bool(line)
             if answer is not None and not answer.done():
                 answer.set_result(line)
                 return await self.get_input()

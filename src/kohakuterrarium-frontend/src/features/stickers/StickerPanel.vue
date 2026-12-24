@@ -45,7 +45,7 @@ import LookFace from "@/features/looks/figure/LookFace.vue"
 import { lookName, lookOf } from "@/features/looks/store/catalog"
 import OfferButton from "@/features/stickers/OfferButton.vue"
 import StickerPicture from "@/features/stickers/StickerPicture.vue"
-import { loadStickers, recentStickers, stickersHere, wordsOf } from "@/features/stickers/store"
+import { loadStickers, mixFigures, recentStickers, stickersHere, wordsOf } from "@/features/stickers/store"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /** Every sticker to choose from: those used last, by word and by who is on it. Emits `pick` with one. */
@@ -78,9 +78,10 @@ const figures = computed(() => {
 })
 
 const texts = computed(() => new Map((shelf.value?.stickers || []).map((one) => [one.key, [...Object.values(one.says), ...one.find, ...one.who.map(nameOf)].join("\n").toLowerCase()])))
+const mixed = computed(() => mixFigures(shelf.value?.stickers || []))
 const found = computed(() => {
   const words = word.value.toLowerCase().split(/\s+/).filter(Boolean)
-  return (shelf.value?.stickers || []).filter((one) => (!who.value || one.who.includes(who.value)) && words.every((part) => texts.value.get(one.key).includes(part)))
+  return mixed.value.filter((one) => (!who.value || one.who.includes(who.value)) && words.every((part) => texts.value.get(one.key).includes(part)))
 })
 const parts = computed(() => {
   if (word.value.trim() || who.value || !recent.value.length) return [{ title: "", stickers: found.value }]

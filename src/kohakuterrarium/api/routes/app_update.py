@@ -22,7 +22,6 @@ from pydantic import BaseModel
 from kohakuterrarium.api.auth.dependencies import require_operator
 from kohakuterrarium.api.routes._local import is_source_development
 from kohakuterrarium.utils.async_utils import end_tasks
-from kohakuterrarium.utils.container import in_container
 from kohakuterrarium.utils.deferred import deferred, deferred_module
 
 if TYPE_CHECKING:
@@ -56,6 +55,7 @@ probe_only = deferred("kohakuterrarium.launcher.update_runner:probe_only")
 rollback = deferred("kohakuterrarium.launcher.update_runner:rollback")
 run_update = deferred("kohakuterrarium.launcher.update_runner:run_update")
 is_newer = deferred("kohakuterrarium.launcher.versions:is_newer")
+in_container = deferred("kohakuterrarium.utils.container:in_container")
 
 router = APIRouter()
 # The WebSocket uses a separate router to preserve its root-level canonical

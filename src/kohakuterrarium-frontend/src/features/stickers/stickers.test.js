@@ -5,7 +5,7 @@ import { h } from "vue"
 
 import AssistantText from "@/features/chat/message/row/AssistantText.vue"
 import MarkdownRenderer from "@/features/chat/markdown/MarkdownRenderer.vue"
-import { loadStickers } from "@/features/stickers/store"
+import { loadStickers, mixFigures } from "@/features/stickers/store"
 import { useStickerMarks } from "@/features/stickers/useStickerMarks"
 
 const http = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }))
@@ -54,4 +54,19 @@ it("draws what the user sent by its exact words, in the chat of a Gems too", asy
   const content = "[sticker: Cat hugs you] [sticker: a hug]"
   const seen = await shown({ look: "kohaku" }, MarkdownRenderer, { content })
   expect(seen).toEqual([[PICTURE], "[sticker: a hug]"])
+})
+
+it("mixes the figures, and every sticker stays", () => {
+  const of = (who, count) => Array.from({ length: count }, (_, i) => ({ key: who + i, who: [who] }))
+  const all = [
+    ...of("kohaku", 5),
+    ...of("kt", 2),
+    ...of("jade", 2),
+    ...of("opal", 1),
+    { key: "x", who: [] },
+  ]
+  const mixed = mixFigures(all)
+  expect(new Set(mixed)).toEqual(new Set(all))
+  expect(mixed).toHaveLength(all.length)
+  expect(mixed.findIndex((one, i) => i && one.who[0] === mixed[i - 1].who[0])).toBe(-1)
 })

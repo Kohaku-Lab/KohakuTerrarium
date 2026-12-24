@@ -67,7 +67,8 @@ def drawn(lines: Iterable[Line]) -> Stack:
     parts = groupby(lines, key=lambda line: line[1])
     return Stack(
         children=[
-            Text("\n".join(text for text, _ in part), tone=tone) for tone, part in parts
+            Text("\n".join(text for text, _ in part), tone=tone, code=True)
+            for tone, part in parts
         ]
     )
 

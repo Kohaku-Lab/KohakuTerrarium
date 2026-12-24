@@ -71,9 +71,9 @@ def resolve_session(
     if not query:
         shown = listed(sessions, sessions, 10)
         print(say("Recent sessions:"))
-        query = _asked(shown, "Number [1-{count}], or a title: ")
+        query = _asked(shown, "Number or title (Enter: 1): ")
         if not query or query.isdigit():
-            return _numbered(shown, query)
+            return _numbered(shown, query or "1") if query is not None else None
 
     matches = _meant(query, sessions)
     if len(matches) < 2:
@@ -82,7 +82,7 @@ def resolve_session(
     if len(rows) < 2:
         return rows[0].path
     print(say("Several sessions fit '{query}':", query=query))
-    return _numbered(rows, _asked(rows, "Number [1-{count}]: "))
+    return _numbered(rows, _asked(rows, "Number [1-{count}]: ") or "")
 
 
 def none_fits(query: str) -> bool:
@@ -138,15 +138,15 @@ def _meant(query: str, sessions: list[Path]) -> list[Path]:
     return called or [file for file in sessions if wanted in shown[file]]
 
 
-def _asked(rows: "list[Row]", question: str) -> str:
-    """What the user answers below the numbered ``rows``; "" without an answer."""
+def _asked(rows: "list[Row]", question: str) -> str | None:
+    """What the user answers below the numbered ``rows``; None for who leaves."""
     for number, row in enumerate(rows, 1):
         print(f"  {number}. {_described(row)}")
     print()
     try:
         return input(say(question, count=len(rows))).strip()
     except (EOFError, KeyboardInterrupt):
-        return ""
+        return None
 
 
 def _numbered(rows: "list[Row]", answer: str) -> Path | None:
