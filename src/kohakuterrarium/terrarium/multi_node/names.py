@@ -45,6 +45,14 @@ def places(service: Any) -> Iterator[Place]:
         yield _place(service, creature)
 
 
+def graph_homes(service: object) -> dict[str, str]:
+    """The connected node that holds each graph, as the nodes reported last."""
+    remotes = getattr(service, "_remotes", {})
+    return {
+        graph: node for graph, node, _creature in places(service) if node in remotes
+    }
+
+
 def is_here(service: Any, *, creature_id: str = "", graph_id: str = "") -> bool:
     """Whether this computer runs the creature or the graph."""
     if (directory := getattr(service, "directory", None)) is not None:
@@ -77,4 +85,4 @@ def _place(service: Any, creature: Any) -> Place:
     return (creature.graph_id, service.node_id, creature.creature_id)
 
 
-__all__ = ["NodeNames", "Place", "is_here", "places"]
+__all__ = ["NodeNames", "Place", "graph_homes", "is_here", "places"]

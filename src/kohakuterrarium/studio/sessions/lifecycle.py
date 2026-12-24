@@ -365,7 +365,8 @@ def list_sessions(service: "TerrariumService") -> list[SessionListing]:
             )
         )
     listings = cluster_fold.fold_session_listings(out, service)
-    if not record_of(service).left:
+    record = record_of(service)
+    if not record.left and not record.returns.failed:
         return listings
     return [
         replace(

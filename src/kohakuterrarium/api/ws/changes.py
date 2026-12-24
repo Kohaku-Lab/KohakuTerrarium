@@ -36,6 +36,7 @@ from kohakuterrarium.api.routes.metrics import read_metrics
 from kohakuterrarium.api.routes.own_node import node_state
 from kohakuterrarium.api.routes.persistence.open_sessions import open_session_rows
 from kohakuterrarium.api.routes.persistence.projects import project_rows
+from kohakuterrarium.api.routes.persistence.restore_state import failed_on_workers
 from kohakuterrarium.api.routes.sessions_v2.active import (
     active_session_row,
     active_session_rows,
@@ -146,6 +147,10 @@ async def _packages(caller: Caller, _: str) -> Any:
     return await run_in_io_executor(packages_fingerprint)
 
 
+async def _returns(caller: Caller, _: str) -> Any:
+    return failed_on_workers(caller.service())
+
+
 @dataclass(frozen=True)
 class Kind:
     """How to read one kind of list, every how many beats, and whether it names a session.
@@ -171,6 +176,7 @@ KINDS: dict[str, Kind] = {
     "projects": Kind(_projects, beats=7),
     "remote_access": Kind(_remote_access),
     "node": Kind(_node, news=True),
+    "returns": Kind(_returns, news=True),
     "prefs": Kind(_prefs),
     "settings": Kind(_settings),
     "packages": Kind(_packages),

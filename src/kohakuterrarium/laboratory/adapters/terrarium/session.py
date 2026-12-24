@@ -18,6 +18,7 @@ from typing import Any
 from kohakuterrarium.errors import ConflictError, error_text
 from kohakuterrarium.laboratory._internal.app.app import AppMessage
 from kohakuterrarium.laboratory.adapters.file_scopes import resolve_in_scope
+from kohakuterrarium.laboratory.passing import may_pass
 from kohakuterrarium.laboratory.protocols import LabRegistrar
 from kohakuterrarium.session.files import same_session, session_key
 from kohakuterrarium.session.last_run import ended_with, leave_open_turns
@@ -185,9 +186,14 @@ class TerrariumSessionAdapter:
             return {"error": {"kind": "not_found", "message": error_text(e)}}
         except ValueError as e:
             return {"error": {"kind": "invalid", "message": str(e)}}
-        except Exception as e:  # pragma: no cover - defensive
-            logger.exception("terrarium.session handler failed: %s", what)
-            return {"error": {"kind": "session", "message": error_text(e)}}
+        except Exception as e:
+            passes = may_pass(e)
+            if passes:
+                logger.warning("not done now", what=what, error=error_text(e))
+            else:
+                logger.exception("terrarium.session handler failed: %s", what)
+            message = error_text(e)
+            return {"error": {"kind": "session", "message": message, "busy": passes}}
 
     async def _handle(self, msg: AppMessage) -> dict[str, Any]:
         match msg.type:

@@ -15,6 +15,7 @@ from kohakuterrarium.laboratory.file_transfer import (
     FileTransferSourceError,
     stream_write_path,
 )
+from kohakuterrarium.laboratory.passing import WorkerBusyError
 from kohakuterrarium.session.migrations.v4.copying import building_name, copy_drives
 from kohakuterrarium.session.resume.held import held_as_it_is
 from kohakuterrarium.session.resume.staged import staged_path
@@ -247,10 +248,11 @@ async def _push(
             kind = error.get("kind") if isinstance(error, dict) else None
             status = 400 if kind in ("invalid", "not_found") else 502
             message = error.get("message", "") if isinstance(error, dict) else ""
+            busy = isinstance(error, dict) and error.get("busy") is True
             raise HTTPException(
                 status_code=status,
                 detail=f"worker {on_node!r} resume failed: {message}",
-            )
+            ) from (WorkerBusyError(message) if busy else None)
         sid = worker_response.get("session_id", "")
         if not isinstance(sid, str) or not sid:
             raise HTTPException(

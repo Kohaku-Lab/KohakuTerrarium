@@ -50,6 +50,7 @@ from kohakuterrarium.api import node as host_nodes
 from kohakuterrarium.api.node import make_node
 from kohakuterrarium.api.routes.persistence import history as persistence_history
 from kohakuterrarium.api.routes.persistence import open_sessions, summary_edit
+from kohakuterrarium.api.routes.persistence import restore_state
 from kohakuterrarium.api.routes.persistence import saved as saved_sessions
 from kohakuterrarium.api.routes.persistence import viewer as persistence_viewer
 from kohakuterrarium.api.routes.persistence.resume import remote_transfer
@@ -125,6 +126,7 @@ from kohakuterrarium.terrarium.creature.host import Creature
 from kohakuterrarium.terrarium.creature.memory import agent_change_memory
 from kohakuterrarium.terrarium.creature.naming import record_key
 from kohakuterrarium.terrarium.graph.manifest import MANIFEST_KEY
+from kohakuterrarium.terrarium.multi_node import returns
 from kohakuterrarium.terrarium.multi_node.cluster import cluster_groups
 from kohakuterrarium.terrarium.session.unload import unload_session_graph
 from kohakuterrarium.terrarium.tools.send import GroupSendTool, SendChannelTool
@@ -653,6 +655,7 @@ async def _worker_cluster(tmp_path, monkeypatch, *names, autosession=True):
 
     await start_host()
     cluster.restart_host = restart_host
+    cluster.start_host, cluster.stop_host = start_host, stop_host
     app = cluster.app = FastAPI()
     app.state.lab_mode = "lab-host"
     app.dependency_overrides[get_service] = lambda: cluster.service
@@ -661,6 +664,7 @@ async def _worker_cluster(tmp_path, monkeypatch, *names, autosession=True):
     app.dependency_overrides[resolve_request_session_dir] = lambda: sessions
     app.include_router(persistence_resume.router, prefix="/sessions")
     app.include_router(open_sessions.router, prefix="/sessions")
+    app.include_router(restore_state.router, prefix="/sessions")
     app.include_router(summary_edit.router, prefix="/sessions")
     app.include_router(saved_sessions.router, prefix="/sessions")
     app.include_router(persistence_history.router, prefix="/sessions")
@@ -1560,11 +1564,11 @@ class TestWorkerSessionResume:
             if len(sent) == 1:
                 held.set()
                 await go_on.wait()
-                if go_on.fails:
-                    raise ConnectionError("the machine is gone")
+            if len(sent) <= go_on.fails:
+                raise ConnectionError("the machine is gone")
             return await send(*args, **kwargs)
 
-        def hold(*, fails=False):
+        def hold(*, fails=0):
             sent.clear()
             held.clear()
             go_on.clear()
@@ -1633,7 +1637,7 @@ class TestWorkerSessionResume:
 
             # A return that fails leaves the session to who asked for it meanwhile.
             await both_down()
-            hold(fails=True)
+            hold(fails=1)
             await cluster.start_worker("w1")
             await asyncio.wait_for(held.wait(), 10)
             page = ask(on_node="w1")
@@ -1641,6 +1645,79 @@ class TestWorkerSessionResume:
             go_on.set()
             await all_have_it(page)
             await say("four")
+
+            async def failed():
+                rows = (await http.get("/sessions/restore-state")).json()["rows"]
+                return rows[0] if rows else None
+
+            async def tried_out():
+                """Wait until it failed and nothing tries it any more."""
+                while (why := await failed()) is None or why["again_at"]:
+                    await asyncio.sleep(0.01)
+
+            # The line to the machine breaks once: it comes back a little later.
+            monkeypatch.setattr(returns, "WAITS", (0.05, 0.05))
+            await both_down()
+            hold(fails=1)
+            go_on.set()
+            await cluster.start_worker("w1")
+            await wait_until(lambda: engine().list_graphs(), timeout=5)
+            await all_have_it(ask())
+            assert len(sent) == 2 and await failed() is None
+            await say("five")
+
+            # It breaks each time: that ends, and the reason waits for the user.
+            await both_down()
+            hold(fails=4)
+            go_on.set()
+            await cluster.start_worker("w1")
+            await wait_until(lambda: len(sent) == 3, timeout=5)
+            await asyncio.wait_for(tried_out(), 5)
+            await asyncio.sleep(0.2)
+            assert len(sent) == 3 and engine().list_graphs() == []
+            why = await failed()
+            assert (why["node_id"], why["names"]) == ("w1", ["alpha"])
+            retry = "/sessions/restore-state/retry"
+            answer = (await http.post(retry, json={"path": why["path"]})).json()
+            assert answer["status"] == "failed" and "gone" in answer["error"]
+            answer = (await http.post(retry, json={"path": why["path"]})).json()
+            assert answer["status"] == "restored" and await failed() is None
+            await all_have_it(ask())
+            await say("six")
+
+            # Dismissed it is not tried any more, also by the next host, and still there.
+            await both_down()
+            hold(fails=3)
+            go_on.set()
+            await cluster.start_worker("w1")
+            await asyncio.wait_for(tried_out(), 5)
+            gone = {"path": (await failed())["path"]}
+            await http.post("/sessions/restore-state/dismiss", json=gone)
+            assert await failed() is None
+            await both_down()
+            await cluster.start_worker("w1")
+            await host_nodes.take_in(cluster.service, "w1")
+            assert len(sent) == 3 and engine().list_graphs() == []
+            await all_have_it(ask(on_node="w1"))
+            await say("seven")
+
+            # A copy that nobody can read holds up neither the host nor its machine.
+            await both_down()
+            await cluster.stop_host()
+            whole = saved().read_bytes()
+            saved().write_bytes(b"broken" * 1000)
+            await cluster.start_host()
+            await cluster.start_worker("w1")
+            await asyncio.wait_for(tried_out(), 5)
+            assert "not a database" in (await failed())["failed"]
+            await cluster.stop_worker("w1")
+            await cluster.stop_host()
+            saved().write_bytes(whole)
+            await cluster.start_host()
+            await cluster.start_worker("w1")
+            await wait_until(lambda: engine().list_graphs(), timeout=5)
+            await all_have_it(ask())
+            await say("eight")
 
             # Stopped while it comes back, it is stopped.
             await both_down()
@@ -1656,7 +1733,7 @@ class TestWorkerSessionResume:
             await host_nodes.take_in(cluster.service, "w1")
             assert engine().list_graphs() == []
             await all_have_it(ask(on_node="w1"))
-            await say("five")
+            await say("nine")
 
             # Ended while it comes back, it does not run on.
             await both_down()

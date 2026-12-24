@@ -4,7 +4,7 @@ The route returns the legacy instance fields plus a full ``Session`` handle.
 """
 
 import asyncio
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from dataclasses import asdict
 from pathlib import Path
 from typing import Any
@@ -50,6 +50,7 @@ from kohakuterrarium.api.routes.persistence.resume.cluster import (
     graph_of,
     home_of,
     members_to_resume,
+    place_of,
     read_saved_cluster_members as _read_saved_cluster_members,
     read_saved_session_id as _read_saved_session_id,
     resume_cluster as _resume_cluster_impl,
@@ -68,6 +69,11 @@ from kohakuterrarium.api.routes.persistence.resume.limits import (
     ResumeFolders,
     ask_for_legacy_folder,
     limit_resume,
+)
+from kohakuterrarium.api.routes.persistence.resume.missed import (
+    failed_member,
+    keep_in_team,
+    still_saved,
 )
 from kohakuterrarium.api.routes.persistence.resume.opening import when_open
 from kohakuterrarium.api.routes.persistence.resume.remote import (
@@ -112,6 +118,7 @@ from kohakuterrarium.terrarium.multi_node.record import (
 from kohakuterrarium.studio.persistence.one_resume import one_resume
 from kohakuterrarium.studio.persistence.store import resolve_session_path_in
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
+from kohakuterrarium.terrarium.multi_node.returns import Place
 from kohakuterrarium.terrarium.service.service import TerrariumService
 
 router = APIRouter()
@@ -387,11 +394,13 @@ async def _resume_session(
     present: TerrariumService | None = None,
     *,
     by_itself: bool = False,
+    left_out: Collection[Place] = (),
 ):
     """Resume a saved session, with those of its team whose machine is connected.
 
     The answer names the creatures that are missing as ``absent``. ``by_itself``:
-    nobody asked for it, so what was stopped or ended stays so. The folders of a
+    nobody asked for it, so what was stopped or ended stays so, and members at
+    ``left_out`` that do not run are not resumed. The folders of a
     session here are checked before ``service_factory`` is called, so an invalid
     resume starts no engine. ``present`` is the service that exists without it.
     """
@@ -439,6 +448,7 @@ async def _resume_session(
                 on_node,
                 chosen,
                 by_itself,
+                left_out,
             )
 
 
@@ -476,6 +486,7 @@ async def _resume_team(
     on_node: str,
     chosen: str | None,
     by_itself: bool,
+    left_out: Collection[Place],
 ) -> dict[str, Any]:
     """Resume those of a team whose machine is connected; the others are expected.
 
@@ -504,6 +515,7 @@ async def _resume_team(
             on_node,
             chosen,
             by_itself,
+            left_out,
             file_of,
         )
 
@@ -522,6 +534,7 @@ async def _resume_who_is_there(
     on_node: str,
     chosen: str | None,
     by_itself: bool,
+    left_out: Collection[Place],
     file_of: Callable[[ClusterMember], Path | None],
 ) -> dict[str, Any]:
     """The part of :func:`_resume_team` while nobody else resumes one of its members."""
@@ -536,6 +549,7 @@ async def _resume_who_is_there(
     notes = record_of(service).removed_creatures
     if by_itself:
         there, absent = await who_returns(service, there, absent, running, file_of)
+        there = [o for o in there if o.sid in running or place_of(o) not in left_out]
         if not there:
             return {}
     elif running:
@@ -607,32 +621,73 @@ def _without(
 @rejoins_teams
 async def _rejoin_team(
     service: TerrariumService, path: Path, work: WorkFolders
-) -> None:
+) -> dict[Place, Exception]:
     """Bring a saved session and those of its team that run or can together again.
 
     One without a team comes back when its machine went down together with this host.
+    A member that fails holds up none of the others; gives those, each with its error.
     """
     session_dir = service.mirror.folder.parent
     path = await asyncio.to_thread(canonical_resume_path, path, session_dir)
-    request = ResumeRequest()
-    if len(await asyncio.to_thread(_read_saved_cluster_members, path) or ()) < 2:
-        node = cut_off_on(service, normalize_session_stem(path))
+    request, graph_id = ResumeRequest(), normalize_session_stem(path)
+    members = await asyncio.to_thread(_read_saved_cluster_members, path) or []
+    if len(members) < 2:
+        node = cut_off_on(service, graph_id)
         if node is None:
-            return
+            return {}
         request = ResumeRequest(on_node=node)
-    await when_open(
-        lambda: _resume_session(
-            normalize_session_stem(path),
-            object(),
-            request,
-            path,
-            session_dir,
-            lambda: service,
-            work,
-            service,
-            by_itself=True,
+    given_up = record_of(service).returns.given_up & {place_of(o) for o in members}
+    missed: dict[Place, Exception] = {}
+    while True:
+        try:
+            await when_open(
+                lambda: _resume_session(
+                    graph_id,
+                    object(),
+                    request,
+                    path,
+                    session_dir,
+                    lambda: service,
+                    work,
+                    service,
+                    by_itself=True,
+                    left_out=missed.keys() | given_up,
+                )
+            )
+            break
+        except Exception as exc:  # noqa: BLE001 - told for each member it kept away
+            member = failed_member(exc)
+            if member is None or place_of(member) in missed:
+                if len(members) < 2:
+                    raise
+                for one in await _still_missing(service, members, session_dir):
+                    if one not in given_up:
+                        missed.setdefault(one, exc)
+                break
+            missed[place_of(member)] = exc
+    missed = still_saved(service, missed)
+    if len(members) > 1:
+        running = await running_members(service, members, session_dir)
+        places = {(node, graph) for graph, node in running.values()}
+        keep_in_team(service, missed.keys() | given_up, places)
+    return missed
+
+
+async def _still_missing(
+    service: TerrariumService, members: list[ClusterMember], session_dir: Path
+) -> list[Place]:
+    """Where the members ran that could be there again and are not."""
+    running = await running_members(service, members, session_dir)
+    missing = []
+    for one in members:
+        if one.sid in running or one.on_node not in (HOST_NODE, *workers_of(service)):
+            continue
+        path = await asyncio.to_thread(
+            resolve_session_path_in, one.file or one.sid, session_dir
         )
-    )
+        if path is None or not await stays_away(service, path, one.on_node):
+            missing.append(place_of(one))
+    return missing
 
 
 async def _resume_present(
