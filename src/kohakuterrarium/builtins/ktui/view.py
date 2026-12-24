@@ -137,6 +137,7 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells):
         self._row = row or LiveRow(app)
         self._compacting: Node | None = None
         self._progress: dict[str, Node] = {}
+        self._question: Node | None = None
         self._queued: dict[str, tuple[str, Node | None]] = {}
         self._init_inbound()
         # cells that finished while a reply was being written: they follow it
@@ -189,6 +190,8 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells):
                 self.on_change()
         if method in FREEZE_ON and self._lingering and self._inline():
             self.freeze_blocks()
+        if method in FREEZE_ON:
+            self._question_passed(method, args, self._inline())
         self.drawn.note(method, args)
         getattr(self, "_" + method)(*args)
 
@@ -286,7 +289,7 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells):
                 self.app.show_document(self.doc)
             self.doc.set_printing(self._inline())
         old.remove()
-        self._assistant = self._reply = self._taken = None
+        self._assistant = self._reply = self._taken = self._question = None
         self._lingering.clear()
         self._lines.clear()
         self._cells.clear()

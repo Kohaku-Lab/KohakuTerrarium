@@ -4,6 +4,7 @@
  */
 
 import { isFilePath, provideUiFiles } from "@/features/chat/widgets/ktui/fileSource"
+import { useAwayMedia } from "@/features/session/model/files/awayMedia"
 import { besideFile } from "@/features/session/model/files/fileKind"
 import {
   createBrowserMediaResolver,
@@ -53,7 +54,7 @@ export function provideFileMedia(scope, from) {
   const { t } = useI18n()
   const files = createUiFiles(scope, t, from)
   provideUiFiles(files)
-  provideMediaResolver(createConversationMedia(files, t, scope))
+  provideMediaResolver(createConversationMedia(files, t, scope, useAwayMedia()))
 }
 
 function decoded(path) {
@@ -67,10 +68,10 @@ function decoded(path) {
 /**
  * The media resolver of a conversation: file paths in Markdown images load
  * through `files`, `file://` ones from the machine of the creature `scope()` names;
- * artifact URLs, data: URLs and web images keep the browser's.
+ * artifact URLs, data: URLs and web images keep the browser's. `away`: see `useAwayMedia`.
  */
-export function createConversationMedia(files, t, scope) {
-  const browser = createBrowserMediaResolver(scope)
+export function createConversationMedia(files, t, scope, away) {
+  const browser = createBrowserMediaResolver(scope, away)
   return {
     ...browser,
     kind: "conversation",

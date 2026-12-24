@@ -284,6 +284,17 @@ async def _slow_download(app, path):
     return seen[-1], sum(len(piece["body"]) for piece in pieces)
 
 
+def _breaks(history):
+    """What was asked for in each turn that is marked as cut off, in the log's order."""
+    asked, found = "", []
+    for event in history["events"]:
+        if event["type"] == "user_input":
+            asked = event["content"]
+        elif event.get("kind") == "cut_off":
+            found.append(asked)
+    return found
+
+
 def _keepers(client):
     """Who keeps each of the open conversations for itself."""
     rows = client.get("/api/sessions/open").json()
@@ -484,11 +495,17 @@ class TestNodeProcessIntegration:
             assert turn_of(sid)["cut_off"] and get("/api/node")["crashes"] == 1
             # One log shows the server and what the processes wrote, the ended ones too.
             with client.websocket_connect("/ws/logs") as ws:
-                frames = []
-                while sum("node process starts" in one["text"] for one in frames) < 3:
+                frames, shown = [], set()
+                # Of a long log only the last lines come, for the first process not its start.
+                while (
+                    len(shown) < 4
+                    or sum("node process starts" in one["text"] for one in frames) < 2
+                ):
                     frame = ws.receive_json()
                     if frame["type"] == "line":
                         frames.append(frame)
+                    else:
+                        shown.add(frame["path"])
             pids = {
                 int(LOG_NAME.fullmatch(path.name)["pid"]) for path in keeper.log_paths
             }
@@ -501,6 +518,8 @@ class TestNodeProcessIntegration:
             assert (
                 ended[-1] < starts[-1] and frames[starts[-1]]["source"] == "creatures"
             )
+            # The place where it broke off is marked in the conversation.
+            assert _breaks(get(f"{creature}/history")) == ["a long story"]
             # It goes on when the user says so, and not before.
             assert client.post(f"{creature}/go-on").json() == {"going": True}
             _until(lambda: "back again" in json.dumps(get(f"{creature}/history")))
@@ -525,6 +544,8 @@ class TestNodeProcessIntegration:
             events = get(f"{creature}/history")["events"]
             kinds = [e["type"] for e in events if e.get("pending_id") == "p7"]
             assert kinds.count("user_input") == 1 and "user_input_injected" not in kinds
+            told = ["a long story", "another story"]
+            assert _breaks({"events": events}) == told
             _until(lambda: [g["id"] for g in get("/api/gems")] == ["ruby"])
             # The server ends with one more message behind a running turn.
             world(SLOW)

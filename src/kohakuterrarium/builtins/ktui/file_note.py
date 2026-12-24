@@ -4,7 +4,7 @@ from collections.abc import Iterator, Mapping
 from typing import Any
 
 from kohakuterrarium.builtins.ktui.words import many, say
-from kohakuterrarium.session.file_note import away_times, other_branch
+from kohakuterrarium.session.file_note import ANSWER_AGAIN, away_times, other_branch
 
 ENTRIES = ("{n} entry of the history", "{n} entries of the history")
 OTHERS = ("{n} other record", "{n} other records")
@@ -27,6 +27,16 @@ def _away(note: Mapping[str, Any]) -> Iterator[str]:
         yield say(words, command=command)
 
 
+def _answering(note: Mapping[str, Any]) -> Iterator[str]:
+    yield say(
+        "{machine} was answering this when it went out of reach.",
+        machine=note["machine"],
+    )
+    if note.get("waits"):
+        yield say("If it finishes, the answer comes when it is back.")
+    yield say("{command} answers again here.", command=ANSWER_AGAIN)
+
+
 def file_note_line(note: Mapping[str, Any]) -> str:
     """What a ``file_note`` says, as the web page says it."""
     match note.get("kind"):
@@ -40,6 +50,8 @@ def file_note_line(note: Mapping[str, Any]) -> str:
             ]
         case "away":
             said = [" ".join(_away(note))]
+        case "answering":
+            said = [" ".join(_answering(note))]
         case "damaged" if note.get("from_old"):
             said = [
                 say(
@@ -54,6 +66,8 @@ def file_note_line(note: Mapping[str, Any]) -> str:
                     "Everything that could still be read is here."
                 )
             ]
+        case "cut_off":
+            said = [say("This turn was cut off before it was done.")]
         case "not_saved":
             said = [
                 say(

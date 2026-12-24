@@ -36,6 +36,7 @@ from kohakuterrarium.session.machines import TEAM_KEY
 from kohakuterrarium.session.readonly.ends import saved_event_ends
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.readonly.models import saved_models
+from kohakuterrarium.session.unanswered import cut_short
 from kohakuterrarium.studio.node.sessions.here import paths_here
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 from kohakuterrarium.studio.sessions.handles import Session
@@ -460,6 +461,9 @@ async def resume_cluster(
             known[member.sid] = await asyncio.to_thread(
                 saved_event_ends, paths[member.sid]
             )
+            cut = await asyncio.to_thread(
+                cut_short, paths[member.sid], member.on_node, workers_of(service)
+            )
             (
                 new_sid,
                 new_meta,
@@ -486,6 +490,7 @@ async def resume_cluster(
                 ),
                 models=models,
                 mirror=service.mirror,
+                cut=cut,
                 bring=bringing_pictures(
                     service, service.mirror, work, paths[member.sid], member.on_node
                 ),

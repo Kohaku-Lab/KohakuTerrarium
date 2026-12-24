@@ -371,6 +371,10 @@ class RemoteTerrariumService(
     async def start_creature(self, creature_id: str) -> None:
         _maybe_raise(await self._req("start_creature", {"creature_id": creature_id}))
 
+    async def undo_start(self, creature_id: str) -> None:
+        """Remove a creature that was just added, with the session made for it."""
+        await self._checked_req("undo_start", {"creature_id": creature_id})
+
     async def stop_creature(self, creature_id: str) -> list[dict[str, str]]:
         _maybe_raise(await self._req("stop_creature", {"creature_id": creature_id}))
         return []

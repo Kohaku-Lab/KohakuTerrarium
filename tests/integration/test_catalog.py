@@ -15,6 +15,7 @@ from fastapi.testclient import TestClient
 from kohakuterrarium.api.app import create_app
 from kohakuterrarium.api.deps import set_service
 from kohakuterrarium.api.routes.catalog import _deps as catalog_deps
+from kohakuterrarium.packages.slots import ui as ui_slot
 from kohakuterrarium.testing.llm import ScriptedLLM
 from kohakuterrarium.testing.llm_seam import install_llm_seam
 from tests.helpers.git_tree import Tree
@@ -227,6 +228,14 @@ def test_a_linked_package_is_seen_everywhere_until_it_goes(
         "packages"
     ]
     assert shown["enabled"] is True and token().status_code == 200
+    # The page says so when its author names other versions of KohakuTerrarium.
+    assert shown["fits"] is True
+    newer = {**MANIFEST, "version": "0.9.9", "framework": ">=1.0,<2.0"}
+    _write(source, {"kohaku.yaml": yaml.safe_dump(newer)})
+    monkeypatch.setattr(ui_slot, "SCAN_WINDOW_SECONDS", 0)
+    [shown] = client.get("/api/extensions/ui").json()["packages"]
+    assert (shown["version"], shown["fits"], shown["enabled"]) == ("0.9.9", False, True)
+    _write(source, {"kohaku.yaml": yaml.safe_dump(MANIFEST)})
     unknown = client.put("/api/extensions/ui/nobody", json={"enabled": True})
     assert unknown.status_code == 404
 

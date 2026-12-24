@@ -199,20 +199,27 @@ class TerrariumRuntimeAdapter:
             if start:
                 await self._engine.start(creature.creature_id)
         except BaseException:
-            graph = self._engine._topology.graphs.get(creature.graph_id)
-            if graph is not None and graph.creature_ids == {creature.creature_id}:
-                self._session_attacher.discard_graph(creature.graph_id)
-            if creature.creature_id in self._engine:
-                await self._engine.remove_creature(creature.creature_id, split=False)
-            names = [record_key(creature)]
-            if await end_failed_session(
-                self._engine,
-                creature.graph_id,
-                [creature.created_session or ""],
-                names,
-            ):
-                await self._session_attacher.withdraw(creature.graph_id, names)
+            await self._undo_add(creature)
             raise
+
+    async def _undo_add(self, creature: Creature) -> None:
+        """Remove a creature that did not start, with the session made for it.
+
+        A session that held anything before stays, here and at the controller.
+        """
+        attacher, graph_id = self._session_attacher, creature.graph_id
+        graph = self._engine._topology.graphs.get(graph_id)
+        alone = graph is not None and graph.creature_ids == {creature.creature_id}
+        if attacher is not None and alone:
+            attacher.discard_graph(graph_id)
+        if creature.creature_id in self._engine:
+            await self._engine.remove_creature(creature.creature_id, split=False)
+        if attacher is None:
+            return
+        names = [record_key(creature)]
+        created = [creature.created_session or ""]
+        if await end_failed_session(self._engine, graph_id, created, names):
+            await attacher.withdraw(graph_id, names)
 
     async def _start_spawned(self, creature: Creature, prepare: Prepare) -> None:
         """Prepare and start a creature, with a session where this worker keeps them."""
@@ -223,7 +230,7 @@ class TerrariumRuntimeAdapter:
             await prepare(creature)
             await self._engine.start(creature.creature_id)
         except BaseException:
-            await self._engine.remove_creature(creature.creature_id, split=False)
+            await self._undo_add(creature)
             raise
 
     async def _prewarm_identity(self, config: Any) -> None:
@@ -506,6 +513,10 @@ class TerrariumRuntimeAdapter:
                 cid = msg.body["creature_id"]
                 self._require_hosted(cid)
                 await self._engine.start(cid)
+                return {}
+
+            case "undo_start":
+                await self._undo_add(self._require_hosted(msg.body["creature_id"]))
                 return {}
 
             case "stop_creature":

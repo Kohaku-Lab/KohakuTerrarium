@@ -12,6 +12,7 @@ from kohakuterrarium.studio.sessions.module_defaults import (
     session_defaults,
 )
 from kohakuterrarium.studio.sessions.registry import meta_for
+from kohakuterrarium.studio.sessions.undone_start import undone_on_failure
 from kohakuterrarium.terrarium.config import load_terrarium_config
 from kohakuterrarium.terrarium.multi_node.claims import choose_for_recipe, claim_ids
 from kohakuterrarium.terrarium.multi_node.routing import ids_elsewhere
@@ -83,7 +84,14 @@ async def start_remote_terrarium(
             models=models,
         )
         registered_ids: list[str] = []
-        try:
+
+        async def undo() -> None:
+            for creature_id in registered_ids:
+                if service._home.get(creature_id) == on_node:
+                    service._home.pop(creature_id, None)
+            await remote_service.discard_recipe(graph.graph_id)
+
+        async with undone_on_failure(undo):
             elsewhere = await ids_elsewhere(service, on_node)
             collisions = [
                 c.creature_id for c in creatures if c.creature_id in elsewhere
@@ -113,18 +121,6 @@ async def start_remote_terrarium(
                 session_name = f"{base_name} #{suffix}"
                 suffix += 1
             created_at = datetime.now(timezone.utc).isoformat()
-        except BaseException:
-            for creature_id in registered_ids:
-                if service._home.get(creature_id) == on_node:
-                    service._home.pop(creature_id, None)
-            try:
-                await _discard_remote_recipe(remote_service, graph.graph_id)
-            except BaseException:
-                logger.exception(
-                    "remote recipe compensation failed",
-                    extra={"graph_id": graph.graph_id},
-                )
-            raise
     await _tell_name(service, on_node, graph.graph_id, session_name)
     meta_for(service)[graph.graph_id] = {
         "session_id": graph.graph_id,
@@ -173,13 +169,3 @@ async def _tell_name(
         await service.node_call("sessions.rename", args, node=on_node)
     except Exception as exc:  # noqa: BLE001 - an older worker goes on without it
         logger.info("the worker does not know the session's name", error=str(exc))
-
-
-async def _discard_remote_recipe(remote_service, graph_id: str) -> None:
-    """Finish the worker-side discard even when the caller is cancelled."""
-    cleanup = asyncio.create_task(remote_service.discard_recipe(graph_id))
-    try:
-        await asyncio.shield(cleanup)
-    except asyncio.CancelledError:
-        await cleanup
-        raise

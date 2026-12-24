@@ -51,6 +51,8 @@ export default defineComponent({
     renderUiEvent: { type: Function, default: null },
     renderContentPart: { type: Function, default: null },
     selectBranch: { type: Function, default: null },
+    // Has the question of a ``file_note`` answered again; the button is shown with it.
+    answerAgain: { type: Function, default: null },
     bare: { type: Boolean, default: false },
   },
   emits: ["reply", "widget-message", "widget-state"],
@@ -65,6 +67,18 @@ export default defineComponent({
       const label = t(key, { count: message.note.messages })
       return h("button", { type: "button", class: "kt-conversation-file-note__go", onClick }, label)
     }
+    const againButton = (message) =>
+      message.note.kind === "answering" && props.answerAgain
+        ? h(
+            "button",
+            {
+              type: "button",
+              class: "kt-conversation-file-note__go",
+              onClick: () => props.answerAgain(message.note.turn),
+            },
+            t("chat.fileNote.answerAgain"),
+          )
+        : null
     const expandedReasoning = reactive(new Set())
     // Which tools of the message are open, where the caller keeps no such list itself.
     const expandedTools = reactive({})
@@ -283,7 +297,12 @@ export default defineComponent({
         ])
       } else if (role === "file_note") {
         content = h("div", { class: "kt-conversation-file-note" }, [
-          h("div", [fileNoteText(t, message.note), branchButton(message)]),
+          h("div", [
+            fileNoteText(t, message.note),
+            " ",
+            branchButton(message),
+            againButton(message),
+          ]),
           message.note.file
             ? h("div", [`${t("chat.fileNote.file")} `, h("code", message.note.file)])
             : null,

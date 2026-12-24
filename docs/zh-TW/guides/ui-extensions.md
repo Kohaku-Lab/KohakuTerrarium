@@ -675,6 +675,8 @@ class PackageUI:
         return {"bots": await context.node.call("bots")}
 ```
 
+如果 `kohaku.yaml` 的 `framework` 沒有包含正在執行的 KohakuTerrarium 版本，套件的頁面上方會有一行說明，並帶你去更新。頁面照常可用。
+
 - 函式的第一個參數是引擎，其餘是關鍵字參數。參數與回傳值都是 JSON 資料。只能呼叫這個模組自己定義的公開函式；沒有的名字是 `NotFoundError`。
 - 30 秒沒有回答就會拋出錯誤。`kohakuterrarium.errors` 的錯誤會原樣到達（在路由裡 `NotFoundError` 是 404、`InvalidRequestError` 是 400、`ConflictError` 是 409）。
 - `node.call(...)` 問的是呼叫者的生物。在有使用者帳戶的主機上，`node.call_all(...)` 問每個帳戶的生物並回傳清單，有一個沒有回答就拋出錯誤。請放在 `require_admin` 之後。

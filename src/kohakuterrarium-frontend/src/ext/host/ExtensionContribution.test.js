@@ -57,6 +57,19 @@ describe("ExtensionContribution", () => {
     })
   })
 
+  it("says above a page that it was made for another version, and leaves the page there", async () => {
+    contributionComponents.set("ext:alpha/s", { template: "<div class='real'>page</div>" })
+    const about = { package: "alpha", version: "0.3.2", contributes: [], handle: {} }
+    const page = { kind: "settings", id: "s", label: "S", owner: "package:alpha" }
+    for (const fits of [true, false]) {
+      extState.packages = [{ ...about, fits }]
+      const wrapper = mountIn(page)
+      await flushPromises()
+      expect(wrapper.find(".real").exists()).toBe(true)
+      expect(wrapper.find("[data-test=ext-made-for-other]").exists()).toBe(!fits)
+    }
+  })
+
   it("shows the panel with owner state once the plugin is loaded", async () => {
     api.post.mockResolvedValue({ data: { state: { turns: 4 } } })
     contributionComponents.set(

@@ -20,7 +20,7 @@
 </template>
 
 <script setup>
-import { computed, ref } from "vue"
+import { computed, ref, watch } from "vue"
 
 import { useMediaResource } from "@/features/chat/markdown/mediaResolver.js"
 import { useI18n } from "@/platform/i18n/i18n"
@@ -38,7 +38,7 @@ const name = computed(() => props.file?.name || "video.mp4")
 // The URL is host-resolved: the browser resolver returns the direct same-origin
 // route (a synchronous no-lease URL), while the VS Code resolver returns the
 // Host-spooled webview URI and exposes the explicit open/save controls.
-const { url, state, error, canOpen, canSave, open, save } = useMediaResource(() => props.file?.path, {
+const { url, state, error, canOpen, canSave, open, save, failed } = useMediaResource(() => props.file?.path, {
   kind: "media",
   name: () => name.value,
 })
@@ -56,5 +56,7 @@ const labels = computed(() => ({
 const playbackError = ref("")
 function onPlaybackError() {
   playbackError.value = labels.value.unavailable
+  void failed()
 }
+watch(url, () => (playbackError.value = ""))
 </script>

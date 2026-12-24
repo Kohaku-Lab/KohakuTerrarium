@@ -11,6 +11,7 @@ from kohakuterrarium.api.ext.policy import (
     dev_overrides,
     slot_enabled,
 )
+from kohakuterrarium.packages.marketplace.marketplace import tried_with
 from kohakuterrarium.packages.slots.ui import get_package_ui, list_package_ui
 from kohakuterrarium.studio.identity import ui_extensions
 
@@ -32,6 +33,7 @@ def _listing() -> dict:
     for slot in list_package_ui():
         record = slot.to_dict()
         record["enabled"] = slot_enabled(slot)
+        record["fits"] = tried_with(slot.framework)
         record["choice"] = choices.get(slot.package)
         record["dev_url"] = dev.get(slot.package, "")
         record["desktop_pet"] = slot.package not in dev and desktop_pet(slot)
@@ -41,7 +43,11 @@ def _listing() -> dict:
 
 @router.get("")
 async def list_ui_extensions(_user=Depends(require_user)) -> dict:
-    """Every installed package's UI contributions and whether each is live."""
+    """Every installed package's UI contributions and whether each is live.
+
+    ``fits`` is false for a package whose author does not name the running version of
+    KohakuTerrarium; its pages work and say so.
+    """
     return await run_in_io_executor(_listing)
 
 
