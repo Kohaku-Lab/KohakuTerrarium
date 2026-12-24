@@ -49,6 +49,13 @@ class Transcript(Node):
             self._pending.insert(0, (node, turns))
         return node
 
+    def discard(self, node: Node) -> None:
+        """Takes a cell that is not finished out again."""
+        node.remove()
+        kept = [entry for entry in self._pending if entry[0] is not node]
+        self._printed -= len(kept) == len(self._pending)
+        self._pending = kept
+
     def take(self, node: Node) -> None:
         """Moves a node from elsewhere (the live region) to the end of the document."""
         node.move(self)

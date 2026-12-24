@@ -60,7 +60,7 @@ import { costIn, sumCosts, sumUsage } from "@/platform/cost/cost"
 import { createHistoryPageController } from "@/features/chat/store/history/pageController"
 import { carriedEvents } from "@/features/chat/store/carry"
 import { backgroundResultFields } from "@/features/chat/message/backgroundResult"
-import { fileNoteText } from "@/features/chat/message/fileNote.js"
+import { fileNoteText, questionIsShown } from "@/features/chat/message/fileNote.js"
 import { conflictCodeText, translate } from "@/platform/i18n/i18n"
 import { extractTextPreview } from "@/features/chat/message/multimodal"
 import { withoutSymbolParts } from "@/features/chat/message/symbolParts"
@@ -2102,6 +2102,8 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
         },
         evt,
       )
+    } else if (t === "file_note" && !questionIsShown(evt, events, branchSelection)) {
+      continue
     } else if (t === "file_note") {
       cur = null
       pushKeyed({ id: stableId("note_"), role: "file_note", note: evt, timestamp: "" }, evt)

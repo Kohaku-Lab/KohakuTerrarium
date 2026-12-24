@@ -16,7 +16,7 @@ Call = tuple[str, tuple]
 ENDS = 24
 STARTS = {"tool_start": "tool", "subagent_start": "subagent"}
 ENDED = {"tool_end": "tool", "subagent_end": "subagent"}
-NOTICES = {"notice", "error", "image", "media", "compact_end", "line"}
+NOTICES = {"notice", "error", "image", "media", "compact_end", "line", "open_question"}
 
 
 @dataclass

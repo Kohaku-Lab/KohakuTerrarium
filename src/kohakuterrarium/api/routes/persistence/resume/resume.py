@@ -93,6 +93,7 @@ from kohakuterrarium.api.work_folders import WorkFolders, get_work_folders
 from kohakuterrarium.errors import error_text
 from kohakuterrarium.session.readonly.ends import saved_event_ends
 from kohakuterrarium.session.readonly.models import saved_models
+from kohakuterrarium.session.unanswered import cut_short
 from kohakuterrarium.terrarium.multi_node.bridges import hear_again
 from kohakuterrarium.terrarium.multi_node.claims import (
     IdClaim,
@@ -741,6 +742,7 @@ async def _resume_with_workers(
     choose = await asyncio.to_thread(choose_for_saved, path)
     models = await asyncio.to_thread(saved_models, path)
     known = await asyncio.to_thread(saved_event_ends, path)
+    cut = await asyncio.to_thread(cut_short, path, on_node, workers_of(service))
     records = {"single": record_before(service, path)}
     (
         sid,
@@ -762,6 +764,7 @@ async def _resume_with_workers(
         ),
         models=models,
         mirror=service.mirror,
+        cut=cut,
         bring=bringing_pictures(service, service.mirror, work, path, on_node),
     )
     try:

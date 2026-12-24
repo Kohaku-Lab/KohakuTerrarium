@@ -29,6 +29,27 @@ WORDS = {
         "{command}(으)로 돌아갑니다.",
         "Zurück mit {command}.",
     ),
+    "{machine} was answering this when it went out of reach.": (
+        "{machine} 正在回答這則訊息時離線了。",
+        "{machine} 正在回答这条消息时离线了。",
+        "{machine} はこのメッセージに回答している途中で接続が切れました。",
+        "{machine}이(가) 이 메시지에 답하는 중에 연결이 끊어졌습니다.",
+        "{machine} war dabei zu antworten, als die Verbindung abbrach.",
+    ),
+    "If it finishes, the answer comes when it is back.": (
+        "如果它答完了，重新連上後答案會出現在這裡。",
+        "如果它答完了，重新连上后答案会出现在这里。",
+        "最後まで回答できていれば、つながり直したときに回答が届きます。",
+        "답을 끝까지 마치면, 다시 연결될 때 그 답이 옵니다.",
+        "Wird sie fertig, kommt die Antwort, sobald sie wieder da ist.",
+    ),
+    "{command} answers again here.": (
+        "輸入 {command} 可在這裡重新回答。",
+        "输入 {command} 可在这里重新回答。",
+        "{command} でここで回答し直します。",
+        "{command}(으)로 여기서 다시 답하게 할 수 있습니다.",
+        "Mit {command} wird hier neu geantwortet.",
+    ),
     "An older version of KT went on in the old file of this session. That part is now the session “{session}”.": (
         "舊版 KT 在這個工作階段的舊檔案裡繼續了對話。那一段現在是工作階段「{session}」。",
         "旧版 KT 在这个会话的旧文件里继续了对话。那一段现在是会话“{session}”。",
