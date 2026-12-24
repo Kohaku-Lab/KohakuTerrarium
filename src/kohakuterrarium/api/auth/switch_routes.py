@@ -3,7 +3,7 @@
 import asyncio
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi import Depends, HTTPException, Request, Response
 from pydantic import Field
 
 import kohakuterrarium.api.auth.users as users_db
@@ -23,12 +23,13 @@ from kohakuterrarium.api.auth.routes import (
     name_refused,
     start_session,
 )
+from kohakuterrarium.api.routing import Router
 from kohakuterrarium.utils import switches
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
-router = APIRouter(dependencies=[Depends(verify_admin_token)])
+router = Router(dependencies=[Depends(verify_admin_token)])
 
 REQUIRED = "required"
 OFF = "off"

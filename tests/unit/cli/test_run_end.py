@@ -198,7 +198,7 @@ def test_a_run_that_fails_before_anything_was_said_leaves_no_file(
     async def fail(engine, host, store):
         raise RuntimeError("the terminal is gone")
 
-    assert _run(monkeypatch, creature, fail) == run.TASK_FAILED
+    assert _run(monkeypatch, creature, fail) == 1
     assert list(sessions.glob("*.kohakutr")) == []
 
 

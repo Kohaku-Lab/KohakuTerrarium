@@ -92,6 +92,7 @@ class SandboxPlugin(BasePlugin):
     # Judges the arguments that other plugins leave, before permgate asks about them.
     priority = 90
     inherit_fork_policy = True
+    guards_calls = True
 
     @classmethod
     def option_schema(cls) -> dict[str, dict[str, Any]]:

@@ -45,6 +45,7 @@ from kohakuterrarium.builtins.ktui.output import KtuiOutput
 from kohakuterrarium.builtins.ktui.palette.palette import Palette
 from kohakuterrarium.builtins.ktui.prompt_history import PromptHistory
 from kohakuterrarium.builtins.ktui.updates import notice as update_notice
+from kohakuterrarium.builtins.ktui.updates import watch_packages
 from kohakuterrarium.builtins.ktui.sessions import Sessions
 from kohakuterrarium.builtins.ktui.setup.setup import Setup
 from kohakuterrarium.builtins.ktui.splits import Splits
@@ -61,7 +62,7 @@ from kohakuterrarium.builtins.ktui.ui.tool_widgets import ToolWidgets
 from kohakuterrarium.builtins.ktui.view import CreatureView
 from kohakuterrarium.builtins.ktui.words import reason_of, say, tell
 from kohakuterrarium.core.token_ledger import context_figures
-from kohakuterrarium.packages.installed.newer import keep_looking
+from kohakuterrarium.packages.installed.newer import updates_for
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.page_links import page_address
 
@@ -416,7 +417,7 @@ class KtuiShell(ShellInput):
                 note = wide_lines(os.environ)
                 self.focused.view.render("notice", f"! {note}", "attention", None)
             self.spawn(update_notice(self.app))
-            self.spawn(keep_looking())
+            self.spawn(watch_packages(self.app))
             self.spawn(self.setup.first_run())
             consumer = asyncio.create_task(self._consume())
             watcher = asyncio.create_task(self._watch_engine())
@@ -448,8 +449,12 @@ class KtuiShell(ShellInput):
 
     def tell_config_notes(self, entry: Entry) -> None:
         """What its config says in vain, below what its transcript shows."""
-        for note in getattr(entry.creature, "config_notes", ()):
+        notes = list(getattr(entry.creature, "config_notes", ()))
+        for note in notes:
             entry.view.render("notice", f"! {said_reason(note)}", "attention", None)
+        for name, new in updates_for(notes).items():
+            there = say(new.sentence, version=new.version, command=new.command)
+            entry.view.render("notice", f"! {name}: {there}", "attention", None)
 
     def exit(self) -> None:
         self._done.set()

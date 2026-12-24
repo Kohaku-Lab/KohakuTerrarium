@@ -514,7 +514,7 @@ class TUISession(TabModelRegistryMixin):
                         else child.tool_name == tool_name
                     ):
                         if error:
-                            child.mark_error(error)
+                            child.mark_error(error, output)
                         else:
                             child.mark_done(output)
                         return

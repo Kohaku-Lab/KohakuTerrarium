@@ -77,7 +77,8 @@ export function useI18n() {
       translateStarterText(localeStore.locale, kind, id, field, fallback),
     driveRegistrationDescription: (kind, fallback = "") =>
       translateDriveRegistrationDescription(localeStore.locale, kind, fallback),
-    slashDescription: (entry) =>
+    /** The description of `entry`, in the language of the page where it has one. */
+    describe: (entry) =>
       translateDescription(localeStore.locale, entry?.description_i18n, entry?.description || ""),
     localeStore,
   }

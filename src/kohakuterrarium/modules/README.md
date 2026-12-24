@@ -12,7 +12,7 @@ work, and what belongs to that kind alone. The built-in parts are in `../builtin
 | `subagent/` | `SubAgentConfig`, `SubAgent`, `SubAgentManager`; see `subagent/README.md` |
 | `plugin/` | `BasePlugin` and the manager that calls its hooks |
 | `user_command/` | slash commands; see `user_command/README.md` |
-| `chat_app/` | what an app such as Discord or Telegram gives KT so that people can talk through it |
+| `chat_app/` | what an app such as Discord, Telegram or QQ gives KT so that people can talk through it |
 | `sandbox/` | what a creature may do: profiles, their intersection, violations |
 | `ui_owner.py` | how a module talks to the page it brought along |
 
@@ -21,4 +21,5 @@ work, and what belongs to that kind alone. The built-in parts are in `../builtin
 `execution_mode` says it. `DIRECT`, the default, waits for the result within the turn.
 `BACKGROUND` lets the turn go on, and the result comes as an event. `STATEFUL` is for a tool
 that stays open over several turns. Calls of one answer run at the same time; a tool with
-`is_concurrency_safe = False` runs in the order the model wrote the calls.
+`is_concurrency_safe = False` runs in the order the model wrote the calls. What else a tool
+author has to know is in `../core/tools/README.md`.

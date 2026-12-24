@@ -36,7 +36,7 @@ const props = defineProps({
 
 defineEmits(["choose", "select-index"])
 
-const { t, slashDescription } = useI18n()
+const { t, describe } = useI18n()
 
 const typeOf = (entry) => entry.type || entry.kind
 const HEADINGS = { command: "chat.slash.commands", skill: "chat.slash.skills", skills: "chat.slash.skills" }
@@ -51,7 +51,7 @@ const visualEntries = computed(() => {
     const group = entry.group || type
     if (group !== shown) items.push({ heading: headingOf(group), key: `heading:${group}` })
     shown = group
-    items.push({ entry, visualIndex, key: `${type}:${entry.name}`, description: slashDescription(entry) })
+    items.push({ entry, visualIndex, key: `${type}:${entry.name}`, description: describe(entry) })
   })
   return items
 })

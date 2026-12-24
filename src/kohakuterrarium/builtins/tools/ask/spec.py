@@ -164,7 +164,9 @@ def _calls(raw: Any, shelf: Shelf) -> list[dict[str, str]]:
         if registry is None or registry.get_tool(name) is None:
             return None
         # As the call itself will arrive, which is compared with this one.
-        call = settled_call(ToolCallEvent(name, args), registry)
+        call = settled_call(
+            ToolCallEvent(name, args), registry, shelf.context.working_dir
+        )
         if call.fault:
             raise ValueError(f"`then`: {call.fault}")
         return call.name, call.args

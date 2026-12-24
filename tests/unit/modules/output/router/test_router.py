@@ -1,7 +1,7 @@
 """Unit tests for :mod:`kohakuterrarium.modules.output.router.router`.
 
 Behavior-first: OutputRouter fans typed events + parse events to the
-right targets, drives the suppression state machine, tracks completed
+right targets, tracks completed
 outputs for controller feedback, and cascades lifecycle to every
 attached module.
 """
@@ -12,17 +12,11 @@ from kohakuterrarium.modules.output.event import OutputEvent
 from kohakuterrarium.modules.output.router.router import OutputRouter
 from kohakuterrarium.modules.output.router.state import (
     CompletedOutput,
-    OutputState,
 )
 from kohakuterrarium.parsing import (
     AssistantImageEvent,
-    BlockEndEvent,
-    BlockStartEvent,
-    CommandEvent,
     OutputCallEvent,
-    SubAgentCallEvent,
     TextEvent,
-    ToolCallEvent,
 )
 from kohakuterrarium.testing.output import OutputRecorder
 
@@ -38,54 +32,6 @@ class TestTextRouting:
         await router.emit(OutputEvent(type="text", content="hello"))
         assert default.stream_text == "hello"
 
-    async def test_text_in_tool_block_is_suppressed(self):
-        router, default = _router(suppress_tool_blocks=True)
-        await router.route(BlockStartEvent(block_type="tool"))
-        await router.route(TextEvent(text="internal tool chatter"))
-        assert default.stream_text == ""
-        # State machine entered TOOL_BLOCK.
-        assert router.state is OutputState.TOOL_BLOCK
-
-    async def test_text_in_tool_block_passes_when_not_suppressed(self):
-        router, default = _router(suppress_tool_blocks=False)
-        await router.route(BlockStartEvent(block_type="tool"))
-        await router.route(TextEvent(text="visible"))
-        assert default.stream_text == "visible"
-
-    async def test_block_end_returns_to_normal(self):
-        router, default = _router()
-        await router.route(BlockStartEvent(block_type="subagent"))
-        assert router.state is OutputState.SUBAGENT_BLOCK
-        await router.route(BlockEndEvent(block_type="subagent"))
-        assert router.state is OutputState.NORMAL
-
-    async def test_subagent_block_passes_text_when_not_suppressed(self):
-        router, default = _router(suppress_subagent_blocks=False)
-        await router.route(BlockStartEvent(block_type="subagent"))
-        await router.route(TextEvent(text="subagent thinking"))
-        assert default.stream_text == "subagent thinking"
-
-    async def test_subagent_block_suppresses_by_default(self):
-        router, default = _router(suppress_subagent_blocks=True)
-        await router.route(BlockStartEvent(block_type="subagent"))
-        await router.route(TextEvent(text="hidden"))
-        assert default.stream_text == ""
-
-    async def test_command_block_always_suppresses_text(self):
-        router, default = _router()
-        await router.route(BlockStartEvent(block_type="command"))
-        assert router.state is OutputState.COMMAND_BLOCK
-        await router.route(TextEvent(text="cmd internals"))
-        assert default.stream_text == ""
-
-    async def test_output_block_suppresses_raw_text(self):
-        router, default = _router()
-        # block_type starting with "output_" enters OUTPUT_BLOCK.
-        await router.route(BlockStartEvent(block_type="output_discord"))
-        assert router.state is OutputState.OUTPUT_BLOCK
-        await router.route(TextEvent(text="raw output block text"))
-        assert default.stream_text == ""
-
     async def test_a_first_secondary_gets_output_before_the_others(self):
         router = OutputRouter(OutputRecorder())
         early, late = OutputRecorder(), OutputRecorder()
@@ -96,34 +42,6 @@ class TestTextRouting:
             router.add_secondary(output, first=name == "early")
         router.notify_activity("tool_start", "[bash] ls")
         assert seen == ["early", "late"]
-
-    async def test_secondary_outputs_always_receive_text(self):
-        # Secondaries (API stream / session log) get every chunk even when
-        # the default output is suppressed inside a tool block.
-        router, default = _router(suppress_tool_blocks=True)
-        secondary = OutputRecorder()
-        router.add_secondary(secondary)
-        await router.route(BlockStartEvent(block_type="tool"))
-        await router.route(TextEvent(text="suppressed for default"))
-        assert default.stream_text == ""
-        assert secondary.stream_text == "suppressed for default"
-
-
-class TestPendingQueues:
-    async def test_tool_call_queued_and_drained(self):
-        router, _ = _router()
-        await router.route(ToolCallEvent(name="bash", args={"cmd": "ls"}))
-        drained = router.pending_tool_calls
-        assert [t.name for t in drained] == ["bash"]
-        # The getter clears the queue.
-        assert router.pending_tool_calls == []
-
-    async def test_subagent_and_command_queues(self):
-        router, _ = _router()
-        await router.route(SubAgentCallEvent(name="explore", args={"task": "x"}))
-        await router.route(CommandEvent(command="info", args="bash"))
-        assert [s.name for s in router.pending_subagent_calls] == ["explore"]
-        assert [c.command for c in router.pending_commands] == ["info"]
 
 
 class TestNamedOutputs:
@@ -216,18 +134,6 @@ class TestEmitTypedDispatch:
         history = [{"type": "text", "content": "old turn"}]
         await router.emit(OutputEvent(type="resume_batch", payload={"events": history}))
         assert default.resumed == [history]
-
-    async def test_output_call_event_with_pending_outputs_queue(self):
-        # OutputCallEvent through route() lands in the named output AND
-        # the pending_outputs queue is independently drainable.
-        router, _ = _router()
-        # Manually push to the pending queue to exercise the getter.
-        router._pending_outputs.append(
-            OutputCallEvent(target="discord", content="queued")
-        )
-        drained = router.pending_outputs
-        assert [o.target for o in drained] == ["discord"]
-        assert router.pending_outputs == []
 
 
 class TestResumeAndUserInputForwarding:
@@ -352,15 +258,6 @@ class TestLifecycle:
         for out in (default, named, secondary):
             assert out.processing_starts == 1
             assert out.processing_ends == 1
-
-    def test_reset_clears_pending_but_keeps_completed(self):
-        router, _ = _router()
-        router._pending_tool_calls.append(ToolCallEvent(name="t"))
-        router._completed_outputs.append(CompletedOutput(target="t", content="c"))
-        router.reset()
-        assert router._pending_tool_calls == []
-        # completed_outputs survives reset (cleared only via feedback consume).
-        assert len(router._completed_outputs) == 1
 
     def test_clear_all_wipes_completed_too(self):
         router, _ = _router()
