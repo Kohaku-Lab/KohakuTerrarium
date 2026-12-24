@@ -15,7 +15,7 @@
       <span v-if="loading && !models.length" class="text-warm-400 kt-text-caption">{{ t("switcher.loadingModels") }}</span>
       <template v-else>
         <span class="flex items-center gap-x-2 min-w-0" :class="ctx.setting && 'flex-wrap'">
-          <span class="font-mono kt-text-caption truncate max-w-[18rem]">{{ currentLabel || toValue(ctx.noModel) || t("switcher.noModel") }}</span>
+          <span class="truncate max-w-[18rem]" :class="currentLabel ? 'font-mono kt-text-caption' : 'kt-text-body'">{{ currentLabel || toValue(ctx.noModel) || t("switcher.noModel") }}</span>
           <span v-if="currentVariationSummary" class="model-pill-variation kt-text-micro text-warm-400 shrink-0">
             {{ currentVariationSummary }}
           </span>
@@ -721,7 +721,7 @@ onUnmounted(() => {
   gap: 0.5rem;
   padding: 0.25rem 0.6rem;
   min-height: 32px;
-  border-radius: 6px;
+  border-radius: 0.5rem;
   border: 1px solid color-mix(in srgb, var(--kt-color-warm-500, #8a8480) 25%, transparent);
   background: transparent;
   color: inherit;
