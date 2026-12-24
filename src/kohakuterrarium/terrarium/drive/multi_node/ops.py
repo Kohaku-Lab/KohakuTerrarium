@@ -25,6 +25,7 @@ from kohakuterrarium.terrarium.drive.multi_node.homes import (
     ROUTE_ACTOR,
     DriveHomeUnavailableError,
     fanout_list_views,
+    read_at_home,
     resolve_delivery_home,
     resolve_drive_home,
     resolve_proposal_home,
@@ -143,9 +144,13 @@ class MultiNodeDriveServiceMixin:
         actor: ActorRef | None = None,
         is_privileged: bool = False,
     ) -> tuple[DriveProgress, ...]:
-        node_id = await resolve_drive_home(self, drive_id, actor=actor or ROUTE_ACTOR)
-        return await self.service_for(node_id).list_drive_progress(
-            drive_id, actor=actor, is_privileged=is_privileged
+        return await read_at_home(
+            self,
+            drive_id,
+            lambda home: home.list_drive_progress(
+                drive_id, actor=actor, is_privileged=is_privileged
+            ),
+            actor=actor or ROUTE_ACTOR,
         )
 
     async def list_drive_deliveries(
@@ -155,9 +160,13 @@ class MultiNodeDriveServiceMixin:
         actor: ActorRef | None = None,
         is_privileged: bool = False,
     ) -> tuple[DriveDelivery, ...]:
-        node_id = await resolve_drive_home(self, drive_id, actor=actor or ROUTE_ACTOR)
-        return await self.service_for(node_id).list_drive_deliveries(
-            drive_id, actor=actor, is_privileged=is_privileged
+        return await read_at_home(
+            self,
+            drive_id,
+            lambda home: home.list_drive_deliveries(
+                drive_id, actor=actor, is_privileged=is_privileged
+            ),
+            actor=actor or ROUTE_ACTOR,
         )
 
     async def list_drive_audit(
@@ -167,9 +176,13 @@ class MultiNodeDriveServiceMixin:
         actor: ActorRef | None = None,
         is_privileged: bool = False,
     ) -> tuple[Any, ...]:
-        node_id = await resolve_drive_home(self, drive_id, actor=actor or ROUTE_ACTOR)
-        return await self.service_for(node_id).list_drive_audit(
-            drive_id, actor=actor, is_privileged=is_privileged
+        return await read_at_home(
+            self,
+            drive_id,
+            lambda home: home.list_drive_audit(
+                drive_id, actor=actor, is_privileged=is_privileged
+            ),
+            actor=actor or ROUTE_ACTOR,
         )
 
     async def drive_runtime_status(self) -> DriveRuntimeStatus:

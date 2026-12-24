@@ -14,13 +14,12 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-import kohakuterrarium.session.run_state as run_state
 from kohakuterrarium.errors import error_text
 from kohakuterrarium.laboratory._internal.app.app import AppMessage
 from kohakuterrarium.laboratory.adapters.file_scopes import resolve_in_scope
 from kohakuterrarium.laboratory.protocols import LabRegistrar
 from kohakuterrarium.session.files import same_session, session_key
-from kohakuterrarium.session.last_run import carry_last_run
+from kohakuterrarium.session.last_run import ended_with, leave_open_turns
 from kohakuterrarium.session.occupancy.family import acquire_family
 from kohakuterrarium.session.occupancy.mutation import (
     await_mutation,
@@ -43,6 +42,7 @@ from kohakuterrarium.studio.sessions.live.run_classes import (
     read_waiting_inputs,
 )
 from kohakuterrarium.studio.sessions.naming import name_in_meta
+from kohakuterrarium.terrarium.drive.store.migration import drive_sidecar_family
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.graph.manifest import MANIFEST_KEY, parse_manifest
 from kohakuterrarium.terrarium.session.observers import ObservingSessionStores
@@ -85,27 +85,32 @@ def _transfer_path(engine: Terrarium, raw_path: object) -> Path:
 
 
 def _transfer_family(path: Path) -> list[Path]:
-    """Explicit SQLite family for a transferred ``.kohakutr`` file."""
-    return [path, Path(f"{path}-wal"), Path(f"{path}-shm")]
+    """Explicit SQLite family for a transferred ``.kohakutr`` file and its Drives."""
+    drives = map(Path, drive_sidecar_family(path))
+    return [path, Path(f"{path}-wal"), Path(f"{path}-shm"), *drives]
 
 
-def _last_run(ran_in: Path, copy: Path) -> dict[str, Any] | None:
-    """What the creatures of ``copy`` were doing when its session ran in ``ran_in``.
+def _last_run(
+    copy: Path, ran_in: Path | None, cut: dict[str, Any] | None
+) -> dict[str, Any]:
+    """What the creatures of ``copy`` were doing when its session last ran.
 
-    None when the session went on elsewhere since, or that cannot be read. Requires
-    blocking.
+    ``ran_in`` is the file it ran in when this program ended: its unfinished jobs ended
+    with it. Nothing when that cannot be read. Requires blocking.
     """
     try:
-        if not carry_last_run(ran_in, copy):
-            return None
-        return {
+        if cut:
+            leave_open_turns(copy)
+        found = {
             "classes": read_run_classes(copy),
-            "jobs": read_killed_jobs(copy),
             "inputs": read_waiting_inputs(copy),
         }
+        if ran_in is not None and ended_with(copy, ran_in):
+            found["jobs"] = read_killed_jobs(copy)
+        return found
     except Exception as exc:  # noqa: BLE001 - the session resumes without it
         logger.warning("last run of a session unreadable", error=str(exc))
-        return None
+        return {"classes": {}}
 
 
 def _remove_staging(engine: Terrarium, path: Path) -> None:
@@ -308,15 +313,7 @@ class TerrariumSessionAdapter:
             }
         if path and (store is None or session_key(store.path) != session_key(path)):
             raise ValueError("session_path does not match the live graph")
-        # Unloading stops every creature; that must not read as the user stopping them.
-        if store is not None:
-            run_state.freeze(store)
-        try:
-            removed = await unload_session_graph(self._engine, graph_id)
-        except BaseException:
-            if store is not None:
-                run_state.thaw(store)
-            raise
+        removed = await unload_session_graph(self._engine, graph_id)
         if self._session_attacher is not None:
             self._session_attacher.end_graph(graph_id)
         if store is not None:
@@ -605,15 +602,17 @@ class TerrariumSessionAdapter:
     async def _adopt(self, local: Path, body: dict[str, Any]) -> dict[str, Any]:
         """Run the session of ``local`` here, as ``body`` asks for it.
 
-        What ran here when this program last ended is put back to what it was doing;
-        with ``goes_on`` it goes on by itself, else when the user says so.
+        Each creature is put back to what it was doing. What ended with this program goes
+        on by itself with ``goes_on``, else when the user says so.
         """
         if self._prepare_model is not None:
             for selector in dict.fromkeys(body.get("models") or ()):
                 await self._prepare_model(selector)
         if self._prepare_compactions is not None:
             await self._prepare_compactions()
-        left = await self._last_run_of(body.get("graph_id"), local)
+        attacher, cut = self._session_attacher, body.get("cut")
+        ran_in = attacher.left_in(body.get("graph_id")) if attacher else None
+        left = await asyncio.to_thread(_last_run, local, ran_in, cut)
         ids = self._engine._recipe_identities
         try:
             with ids.avoiding(body.get("taken_ids", [])):
@@ -634,13 +633,12 @@ class TerrariumSessionAdapter:
         if resume_token is not None:
             self._remember_resume_token(resume_token, sid, local)
         store = getattr(self._engine, "_session_stores", {}).get(sid)
-        if store is not None and (cut := body.get("cut")):
+        if store is not None and cut:
             note_unanswered(store, machine=cut["machine"], waits=cut["waits"])
-        if left is not None:
-            goes_on = bool(body.get("goes_on"))
-            await apply_run_classes(
-                self._engine, sid, **left, nudge=goes_on, send_inputs=goes_on
-            )
+        goes_on = bool(body.get("goes_on")) and "jobs" in left
+        await apply_run_classes(
+            self._engine, sid, **left, nudge=goes_on, send_inputs=goes_on
+        )
         meta = store.load_meta() if store is not None else {}
         creatures = [
             {
@@ -662,15 +660,6 @@ class TerrariumSessionAdapter:
             "creatures": creatures,
             "pwd_exists": (not saved_pwd) or os.path.isdir(saved_pwd),
         }
-
-    async def _last_run_of(
-        self, session_id: str | None, copy: Path
-    ) -> dict[str, Any] | None:
-        attacher = self._session_attacher
-        ran_in = attacher.left_in(session_id) if attacher and session_id else None
-        if ran_in is None:
-            return None
-        return await asyncio.to_thread(_last_run, ran_in, copy)
 
     def _resolve_store(self, session_id: str) -> SessionStore:
         stores = getattr(self._engine, "_session_stores", {}) or {}

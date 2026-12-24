@@ -5,7 +5,6 @@ from typing import Any
 
 from kohakuterrarium.core.agent.history.settings import SETTINGS
 from kohakuterrarium.core.memory.team.board import ROW_PREFIX
-from kohakuterrarium.session.run_state import RUN_PREFIX
 from kohakuterrarium.session.search.tables.previous_keys import is_previous_index_key
 from kohakuterrarium.session.store.events.counters import (
     EXACT_EVENT_ID_KEY,
@@ -15,7 +14,6 @@ from kohakuterrarium.session.store.events.digest_store import is_digest_key
 from kohakuterrarium.session.store.records.plugin_state import is_plugin_row
 from kohakuterrarium.session.store.records.resume_point import POINT_KEY
 from kohakuterrarium.session.store.records.snapshot import CHECKPOINT_STATE
-from kohakuterrarium.session.typed_inputs import TYPED_PREFIX
 from kohakuterrarium.session.vault.io import key_text, read_values, scan_keys
 
 # Rows of a file about itself, which its copy makes for itself.
@@ -28,9 +26,6 @@ _OF_THE_FILE = frozenset(
         "summary:turns",
     }
 )
-# Rows that begin like this: team notes, which a copy reads out of the events, and
-# what a process was doing, which is true on its own machine.
-_OF_ELSEWHERE = (ROW_PREFIX, RUN_PREFIX, TYPED_PREFIX)
 # Rows ``<creature>:<name>``: the choices, which go in order with the events, and what
 # describes the conversations and the damage of one file.
 _NAMES_OF_ELSEWHERE = frozenset(
@@ -46,7 +41,8 @@ def belongs_to_copy(key: str) -> bool:
     """
     if is_plugin_row(key):
         return True
-    if key in _OF_THE_FILE or key.startswith(_OF_ELSEWHERE):
+    # A copy reads the notes of the team out of the events.
+    if key in _OF_THE_FILE or key.startswith(ROW_PREFIX):
         return False
     if is_digest_key(key) or is_previous_index_key(key):
         return False

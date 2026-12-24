@@ -1,50 +1,43 @@
-"""What only the file a session ran in knows of its last run.
+"""What the last run of a saved session left, where the session is resumed.
 
-The copy that another machine keeps has the history. What each creature was doing, what
-was typed and waited, and which killed jobs were told stays in the ``state`` of the file.
+Each creature's run record and what was typed and waited are rows of the ``state`` table,
+which every copy of the session has.
 """
 
+from collections.abc import Collection
 from pathlib import Path
-from typing import Any
 
-from kohakuterrarium.session.job_reaper import REAPED_PREFIX
 from kohakuterrarium.session.readonly.ends import has_more_than, saved_event_ends
 from kohakuterrarium.session.resume.target import current_file
-from kohakuterrarium.session.run_state import RUN_PREFIX
+from kohakuterrarium.session.run_state import RUN_PREFIX, is_open
 from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.session.typed_inputs import TYPED_PREFIX
 from kohakuterrarium.session.vault.io import key_text, scan_keys
 
 
-def carry_last_run(ran_in: str | Path, copy: str | Path) -> bool:
-    """Give ``copy`` what the file ``ran_in`` alone knows (requires blocking).
+def ended_with(copy: str | Path, ran_in: str | Path) -> bool:
+    """Whether ``copy`` ends where the session ended that ran in the file ``ran_in``.
 
-    False, and nothing is changed, when the session went on elsewhere since.
+    False when it went on elsewhere since. Reads both files.
     """
     ran_in = current_file(ran_in)
     ends = saved_event_ends(ran_in) if ran_in.is_file() else None
-    if ends is None or has_more_than(copy, ends):
-        return False
-    rows = _rows_of(ran_in)
-    store = SessionStore(copy)
+    return ends is not None and not has_more_than(copy, ends)
+
+
+def leave_open_turns(path: str | Path) -> Collection[str]:
+    """Have a saved session not count the turns as cut off that another machine may end.
+
+    Returns the creatures that had one. Requires blocking.
+    """
+    store = SessionStore(path)
     try:
-        for key, value in rows.items():
-            store.state[key] = value
+        rows = map(key_text, scan_keys(store.state, RUN_PREFIX))
+        turns = [key for key in rows if is_open(store.state.get(key))]
+        for key in turns:
+            store.state.delete(key)
     finally:
         store.close(update_status=False)
-    return True
+    return [key.removeprefix(RUN_PREFIX) for key in turns]
 
 
-def _rows_of(path: Path) -> dict[str, Any]:
-    store = SessionStore.open_readonly(path)
-    try:
-        return {
-            key_text(key): store.state[key]
-            for prefix in (RUN_PREFIX, TYPED_PREFIX, REAPED_PREFIX)
-            for key in scan_keys(store.state, prefix)
-        }
-    finally:
-        store.close(update_status=False)
-
-
-__all__ = ["carry_last_run"]
+__all__ = ["ended_with", "leave_open_turns"]

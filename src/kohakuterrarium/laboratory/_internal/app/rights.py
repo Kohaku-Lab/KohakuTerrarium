@@ -111,6 +111,8 @@ _TABLE: dict[str, dict[str, dict[str, Rule]]] = {
                 "run_piece",
                 "state",
                 "state_piece",
+                "drives",
+                "drives_piece",
             ),
             always,
         ),

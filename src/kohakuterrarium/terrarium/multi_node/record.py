@@ -481,6 +481,13 @@ def put_back(service: object, held: GraphHeld) -> None:
         record.resumed[held.graph_id] = held.resumed
 
 
+def resumed_at(service: Any, node_id: str) -> list[str]:
+    """The graphs the user resumed last on ``node_id``."""
+    record = getattr(service, "_record", None)
+    resumed = {} if record is None else record.resumed
+    return [graph for graph, one in resumed.items() if one.node == node_id]
+
+
 def resumed_on(
     service: Any, graph_id: str, node_id: str, known: Mapping[str, int] | None = None
 ) -> None:

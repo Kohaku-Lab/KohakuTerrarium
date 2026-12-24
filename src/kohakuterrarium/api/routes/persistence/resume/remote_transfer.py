@@ -15,6 +15,7 @@ from kohakuterrarium.laboratory.file_transfer import (
     FileTransferSourceError,
     stream_write_path,
 )
+from kohakuterrarium.session.migrations.v4.copying import building_name, copy_drives
 from kohakuterrarium.session.resume.staged import staged_path
 from kohakuterrarium.session.run_sync.leave_out import (
     discard,
@@ -27,6 +28,7 @@ from kohakuterrarium.terrarium.service.limited import addressed, require_limits_
 from kohakuterrarium.terrarium.service.node.calls import NodeLink, hear_job
 from kohakuterrarium.terrarium.service.node.jobs import job_result
 from kohakuterrarium.terrarium.service.node.unanswered import told
+from kohakuterrarium.utils.drive_migration_lock import drive_sidecar_path
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -85,6 +87,22 @@ async def _send_file(host: Any, on_node: str, rel: str, path: Path) -> None:
             await asyncio.to_thread(discard, light)
 
 
+async def _send_drives(host: Any, on_node: str, rel: str, path: Path) -> None:
+    """Send the Drives beside a saved session; one whose Drives are damaged goes without."""
+    building = building_name(path)
+    try:
+        drives = await asyncio.to_thread(copy_drives, path, building)
+    except sqlite3.Error as exc:
+        logger.warning("session sent without its drives", error=error_text(exc))
+        drives = None
+    try:
+        if drives is not None:
+            there = drive_sidecar_path(rel)
+            await stream_write_path(host, on_node, "config://", there, drives)
+    finally:
+        await asyncio.to_thread(discard, Path(drive_sidecar_path(building)))
+
+
 async def push_and_resume_member(
     *,
     host,
@@ -126,6 +144,7 @@ async def push_and_resume_member(
     try:
         await _send_file(host, on_node, rel, path)
         transferred = True
+        await _send_drives(host, on_node, rel, path)
         if bring is not None:
             await bring()
         send_large = await send_artifacts(host, on_node, rel, path)
