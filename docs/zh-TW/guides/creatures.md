@@ -287,13 +287,13 @@ termination:
 
 ## Session key
 
-多隻生物可透過設定 `session_key` 共享同一個 `Session`（記憶 + channels）：
+在同一個程式裡用 `Agent.build` 建立的生物，寫了同一個 `session_key` 就共用同一個 `Session`（memory 筆記 + 頻道）：
 
 ```yaml
 session_key: shared_workspace
 ```
 
-預設值是生物的 `name`。在生態瓶中，每隻生物都有自己的私有 `Session` 與共享 `Environment`；見 [concepts/modules/session-and-environment](../concepts/modules/session-and-environment.md)。
+沒有設定時，生物用自己的 `Session`；`kt run`、網頁與應用程式裡的生物不論設定什麼，一律用自己的。在生態瓶中，每隻生物都有自己的私有 `Session` 與共享 `Environment`；見 [concepts/modules/session-and-environment](../concepts/modules/session-and-environment.md)。
 
 ## 框架指令
 

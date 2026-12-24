@@ -13,6 +13,8 @@ LOOK_SECONDS = 30.0
 CHANGE_SECONDS = 180.0
 # A resume may send a whole session there and load a model.
 RESUME_SECONDS = 600.0
+# A start may send a folder there, load a model and start a whole team.
+START_SECONDS = 600.0
 
 _SILENT = (
     "The part of KT that reaches other machines does not answer now, so nothing is "
@@ -41,6 +43,17 @@ async def ask(
     return await host.ask(what, args, seconds)
 
 
+async def machines(engine: Any) -> list[str]:
+    """The other machines that can take a session now; none when nobody can tell."""
+    if not reaches_others(engine):
+        return []
+    try:
+        return await ask(engine, "machines", LOOK_SECONDS)
+    except Exception as exc:  # noqa: BLE001 - what is known of them is told anyway
+        logger.warning("machines not read", error=str(exc))
+        return []
+
+
 async def sessions(engine: Any, *, sure: bool, **asked: Any) -> list[Mapping[str, Any]]:
     """The sessions with a part on another machine; with ``sure`` a silence is an error."""
     if not reaches_others(engine):
@@ -57,8 +70,10 @@ async def sessions(engine: Any, *, sure: bool, **asked: Any) -> list[Mapping[str
 __all__ = [
     "CHANGE_SECONDS",
     "RESUME_SECONDS",
+    "START_SECONDS",
     "ask",
     "host_of",
+    "machines",
     "reaches_others",
     "sessions",
 ]
