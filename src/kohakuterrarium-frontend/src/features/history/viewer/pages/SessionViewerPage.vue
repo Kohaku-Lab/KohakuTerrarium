@@ -118,7 +118,7 @@ const displayName = useSavedSessionTitle(
 provide(SAVED_SESSION_TITLE, displayName)
 
 const { awaySentence } = useMachineTexts()
-const { machine } = useSessionMachine(
+const { machine, savedRow } = useSessionMachine(
   () => sessionName.value,
   () => null,
   () => true,
@@ -127,6 +127,11 @@ const { machine } = useSessionMachine(
 const away = computed(() => (props.live || machine.value?.silent || detail.parts.length ? null : machine.value))
 /** Nothing is saved under this name. */
 const gone = computed(() => !props.live && !away.value && detail.metaStatus === "not-found")
+/** A session that comes back under this name, such as one opened from its file, is read again. */
+watch(
+  () => Boolean(savedRow.value),
+  (listed) => listed && gone.value && detail.load(sessionName.value),
+)
 /** What is not there of a team on several machines. */
 const missing = computed(() =>
   detail.parts

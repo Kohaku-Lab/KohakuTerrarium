@@ -28,6 +28,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
 
 import { useV2T } from "@/features/session/model/v2Strings"
+import { bringCreatures } from "@/features/setup/state"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { configAPI } from "@/platform/api/api"
 import { useAuthStore } from "@/platform/hosts/auth"
@@ -78,8 +79,11 @@ async function load() {
     return
   }
   loading.value = true
+  const list = () => (props.kind === "terrarium" ? configAPI.listTerrariums() : props.onNode ? configAPI.listCreatures({ onNode: props.onNode }) : configAPI.listCreatures())
   try {
-    const data = props.kind === "terrarium" ? await configAPI.listTerrariums() : props.onNode ? await configAPI.listCreatures({ onNode: props.onNode }) : await configAPI.listCreatures()
+    let data = await list()
+    // A link can open this before the first run has shown its own page.
+    if (!data?.length && ["", "_host"].includes(props.onNode) && (await bringCreatures().catch(() => false))) data = await list()
     if (id === request) rows.value = Array.isArray(data) ? data : []
   } catch (err) {
     if (id === request) error.value = err?.response?.data?.detail || err?.message || String(err)
