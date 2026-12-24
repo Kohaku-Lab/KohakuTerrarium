@@ -24,6 +24,8 @@ from kohakuterrarium.utils.file.path import real_path
 DELETED_SUFFIX = ".deleted"
 # Files on their way in, below the artifact folder they belong to.
 INCOMING_FOLDER = ".incoming"
+# Conversations of sub-agents on their way into the session, in the same place.
+INCOMING_RUNS = ".incoming-runs"
 
 _FIRST_RETRY_SECONDS = 0.05
 _LAST_RETRY_SECONDS = 10.0
@@ -43,6 +45,11 @@ def state(path: Path) -> FileState:
     """The state of the file at ``path``."""
     found = path.stat()
     return FileState(found.st_size, found.st_mtime_ns // 1_000_000)
+
+
+def is_incoming(name: str) -> bool:
+    """Whether ``name``, in an artifact folder, is still on its way in."""
+    return name.partition("/")[0] in (INCOMING_FOLDER, INCOMING_RUNS)
 
 
 def carried_name(path: str) -> str:

@@ -267,14 +267,14 @@ function showWanted(ctx, canvas) {
 
 /**
  * Open the canvas again when it was open before a reload, and, except on a phone,
- * for the first entry a creature makes or begins; both only while the side is free. When nothing came of what it began, close it again.
+ * for the first entry a creature makes or begins; both only while the side is free or has a pinned window. When nothing came of what it began, close it again.
  */
 function openWhenFirst(ctx, canvas, ready, phone) {
   const { pearls, entries, settled } = canvas
   let reopen = pearls.open
   let hadEntries = false
   let onlyDrafts = false
-  const free = () => !ctx.side.value
+  const free = () => !ctx.side.value || ctx.side.value.kind === "widget"
 
   watch(
     () => ctx.side.value,

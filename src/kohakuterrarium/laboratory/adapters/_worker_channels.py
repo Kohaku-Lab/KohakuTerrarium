@@ -33,7 +33,8 @@ async def fill_channels(
     if await asyncio.to_thread(done.exists):
         return
     places = (folder, config_dir() / STAGING_FOLDER)
-    for session_id, paths in (await asyncio.to_thread(_talked_in, places)).items():
+    found = await asyncio.to_thread(files_with, "channels", places)
+    for session_id, paths in found.items():
         if runs(session_id):
             continue
         ends, marks = await held_channels(node, session_id)
@@ -72,8 +73,8 @@ async def fill_channels(
     await asyncio.to_thread(done.touch)
 
 
-def _talked_in(places: Iterable[Path]) -> dict[str, list[Path]]:
-    """Per session, its files with channel messages; every resume left one."""
+def files_with(table: str, places: Iterable[Path]) -> dict[str, list[Path]]:
+    """Per session, its files with rows in ``table``; every resume left one."""
     found: dict[str, list[Path]] = {}
     for place in places:
         if not place.is_dir():
@@ -81,16 +82,16 @@ def _talked_in(places: Iterable[Path]) -> dict[str, list[Path]]:
         folders = [place, *(one for one in place.iterdir() if one.is_dir())]
         for folder in folders if place.name == STAGING_FOLDER else [place]:
             for path in newest_sessions(folder):
-                if _has_messages(path):
+                if _has_rows(path, table):
                     session_id = normalize_session_stem(Path(sent_name(path)))
                     found.setdefault(session_id, []).append(path)
     return found
 
 
-def _has_messages(path: Path) -> bool:
+def _has_rows(path: Path, table: str) -> bool:
     try:
         with SessionReadView(path) as view:
-            return next(view.items("channels"), None) is not None
+            return view.has_rows(table)
     except Exception as exc:
         logger.debug("session file not read", path=str(path), error=str(exc))
         return False
@@ -140,4 +141,4 @@ def _is_whole(
     return end == rows[-1][0] + 1 and last == known[-1]
 
 
-__all__ = ["fill_channels"]
+__all__ = ["files_with", "fill_channels"]

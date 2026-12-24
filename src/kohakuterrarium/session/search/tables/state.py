@@ -3,7 +3,7 @@
 from collections.abc import Iterable, Iterator
 from typing import Any
 
-from kohakuterrarium.session.history.branch_paths import _coerce_path
+from kohakuterrarium.session.history.branch_paths import _coerce_path, added_pairs
 from kohakuterrarium.session.store.events.lineage import ROOT, LineageTree
 
 INDEX_VERSION = 1
@@ -56,6 +56,10 @@ class AgentLineage(LineageTree):
             return NO_BRANCH
         raw = event.get("parent_branch_path")
         if raw and raw is self._path:
+            return turn, branch, self._path_node
+        added = added_pairs(raw, self._path) if self._path else None
+        if added is not None:
+            self._path, self._path_node = raw, self.node_for(added, self._path_node)
             return turn, branch, self._path_node
         path = _coerce_path(raw)
         if not path:

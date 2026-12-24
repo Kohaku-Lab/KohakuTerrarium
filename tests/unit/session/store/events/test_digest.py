@@ -313,6 +313,8 @@ def _state(digest: EventDigest) -> tuple:
         digest.apps,
         digest.calls,
         digest.maxima,
+        digest.tally.rows(),
+        digest.tally.usage,
     )
 
 
@@ -389,19 +391,26 @@ def test_open_questions_survive_the_stored_digest(monkeypatch, tmp_path):
 
 def test_events_appended_without_the_digest_are_folded_on_load(monkeypatch, tmp_path):
     monkeypatch.setattr(digest_store, "PERSIST_MIN_EVENTS", 10)
+    monkeypatch.setattr(digest_mod, "CHUNK_ROWS", 4)
+    monkeypatch.setattr(digest_store, "CHUNK_ROWS", 4)
     path = tmp_path / "s.kohakutr"
     store = SessionStore(path)
     _fill(store, turns=10)
     store.persist_digest("a")
     stale = store.state.get(digest_key("a"))["seq"]
-    # An older writer appends rows and never touches the digest.
-    for n in range(5):
-        store.events[f"a:e{stale + n:06d}"] = {
-            "type": "text",
-            "event_id": 10_000 + n,
-            "turn_index": 11,
-            "branch_id": 1,
-        }
+    # An older writer appends rows and never touches the digest; one of them
+    # belongs to the first turn, another is the row before it stored twice.
+    last = store.get_events("a")[-1]
+    rows = [
+        {**last, "event_id": 10_000},
+        {"type": "tool_error", "event_id": 10_001, "turn_index": 1, "branch_id": 1},
+        *(
+            {"type": "text", "event_id": 10_002 + n, "turn_index": 11, "branch_id": 1}
+            for n in range(3)
+        ),
+    ]
+    for n, row in enumerate(rows):
+        store.events[f"a:e{stale + n:06d}"] = row
     store.events.flush_cache()
     store._reset_digest()
     store._event_seq["a"] = stale + 5
@@ -410,6 +419,16 @@ def test_events_appended_without_the_digest_are_folded_on_load(monkeypatch, tmp_
         assert digest.seq == stale + 5
         assert (11, 1) in digest.pairs
         assert digest.max_id == 10_004
+    finally:
+        store.close()
+
+    # What was caught up is saved whole, also where it changed old rows.
+    store = SessionStore(path)
+    try:
+        expected = EventDigest()
+        for seq, event in enumerate(store.get_events("a")):
+            expected.fold(seq, event)
+        assert _state(store.event_digest("a")) == _state(expected)
     finally:
         store.close()
 

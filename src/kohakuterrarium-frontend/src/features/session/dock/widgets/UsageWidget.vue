@@ -6,9 +6,9 @@
     </div>
 
     <div class="px-3 pt-2.5 text-[11px] uppercase tracking-wide text-warm-400">{{ t("status.sessionScope") }}</div>
-    <div class="kt-v2-line grid grid-cols-4 border-b text-center">
+    <div class="kt-v2-line grid grid-cols-4 px-1.5 border-b text-center">
       <div v-for="cell in cells" :key="cell.key" class="py-2.5 flex flex-col gap-0.5">
-        <span class="font-mono text-sm" :class="cell.tone">{{ formatTokens(cell.value) }}</span>
+        <span class="font-mono text-[13px]" :class="cell.tone">{{ formatTokens(cell.value) }}</span>
         <span class="text-[10px] text-warm-400">{{ t(cell.key) }}</span>
       </div>
     </div>

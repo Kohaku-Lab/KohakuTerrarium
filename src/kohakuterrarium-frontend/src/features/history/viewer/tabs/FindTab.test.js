@@ -1,6 +1,6 @@
 import { flushPromises, mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import FindTab from "@/features/history/viewer/tabs/FindTab.vue"
 import { useSessionDetailStore } from "@/features/history/store/sessionDetail"
@@ -22,9 +22,10 @@ const hit = (block_type) => ({
   block: 1,
 })
 
-async function searched(search) {
+async function searched(search, prepare = async () => ({})) {
   vi.spyOn(sessionAPI, "getIndexStatus").mockResolvedValue({ indexed: true })
   vi.spyOn(sessionAPI, "searchHistory").mockImplementation(search)
+  vi.spyOn(sessionAPI, "prepareSearch").mockImplementation(prepare)
   useSessionDetailStore().name = "s1"
   const tab = mount(FindTab, {
     global: {
@@ -84,5 +85,73 @@ describe("FindTab event types", () => {
     await flushPromises()
     expect(tab.text()).toContain("new")
     expect(tab.text()).not.toContain("late")
+  })
+
+  describe("in a long session that is still being read", () => {
+    beforeEach(() => vi.useFakeTimers())
+    afterEach(() => vi.useRealTimers())
+
+    // Reading ends with the third request; ``early`` is found before that.
+    const longSession = (early) => {
+      let asked = 0
+      const reading = () => (asked < 3 ? { done: asked * 100, total: 300 } : null)
+      return [
+        async () => {
+          const left = reading()
+          return left
+            ? { results: early.map(hit), reading: left }
+            : { results: [...early, "tool_result"].map(hit) }
+        },
+        async () => {
+          asked++
+          return reading() || {}
+        },
+      ]
+    }
+
+    it("never says that nothing matches before all is read", async () => {
+      const tab = await searched(...longSession([]))
+      expect(tab.find("[data-test=search-reading]").text()).toContain("33%")
+      expect(tab.text()).not.toContain("No matches")
+      await vi.advanceTimersByTimeAsync(5000)
+      expect(tab.text()).toContain("hit tool_result")
+      expect(tab.find("[data-test=search-reading]").exists()).toBe(false)
+    })
+
+    it("shows what is found so far, and all of it at the end", async () => {
+      const tab = await searched(...longSession(["user"]))
+      expect(tab.text()).toContain("hit user")
+      expect(tab.find("[data-test=search-reading]").exists()).toBe(true)
+      await vi.advanceTimersByTimeAsync(5000)
+      expect(tab.text()).toContain("hit user")
+      expect(tab.text()).toContain("hit tool_result")
+    })
+
+    it("keeps what the words found until the model has seen all", async () => {
+      const answers = [
+        { results: [hit("user")], meaning: { done: 0, total: 4 } },
+        { results: [hit("text")], meaning: { done: 2, total: 4 } },
+        { results: [hit("user"), hit("tool_result")] },
+      ]
+      const tab = await searched(async () => answers.shift())
+      expect(tab.text()).toContain("hit user")
+      expect(tab.find("[data-test=search-reading]").text()).toContain("0%")
+      await vi.advanceTimersByTimeAsync(1000)
+      expect(tab.find("[data-test=search-reading]").text()).toContain("50%")
+      expect(tab.text()).toContain("hit user")
+      expect(tab.text()).not.toContain("hit text")
+      await vi.advanceTimersByTimeAsync(20000)
+      expect(tab.text()).toContain("hit tool_result")
+      expect(tab.find("[data-test=search-reading]").exists()).toBe(false)
+      expect(answers).toEqual([])
+    })
+
+    it("stops asking when the page is left", async () => {
+      const tab = await searched(...longSession([]))
+      tab.unmount()
+      const before = sessionAPI.prepareSearch.mock.calls.length
+      await vi.advanceTimersByTimeAsync(5000)
+      expect(sessionAPI.prepareSearch.mock.calls.length).toBe(before)
+    })
   })
 })

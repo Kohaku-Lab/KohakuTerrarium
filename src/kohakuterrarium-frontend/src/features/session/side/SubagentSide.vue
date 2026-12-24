@@ -71,7 +71,7 @@ const blocks = computed(() => subagentBlocks(messages.value))
 // Running while its job is still in the chat store's running list.
 const running = computed(() => !!(props.payload.jobId && ctx.chat.runningJobs?.[props.payload.jobId]))
 
-// The machine that alone has the transcript, while it is away.
+// The machine of the sub-agent, while it is away; it may not have sent the transcript.
 const away = computed(() => ctx.chat.machineAwayAt?.(props.payload.parent || "root") || "")
 
 // The run as a call of the chat, which knows what it has used.

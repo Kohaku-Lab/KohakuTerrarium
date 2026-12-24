@@ -3,13 +3,15 @@ terminal title while working, a notification and a bell when a turn ends or an a
 while the terminal is in the background)."""
 
 import asyncio
+import tempfile
 import time
 import uuid
-from typing import TYPE_CHECKING
+from typing import IO, TYPE_CHECKING, Any
 
 from kohakuterrarium.builtins.ktui.attach import working_dir
 from kohakuterrarium.builtins.ktui.format import one_line
 from kohakuterrarium.builtins.ktui.words import say
+from kohakuterrarium.builtins.tools.subprocess.terminal import TerminalCommand
 
 if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.shell import Entry, KtuiShell
@@ -18,7 +20,8 @@ SHELL_TIMEOUT = 600.0
 
 
 async def run_shell(shell: "KtuiShell", entry: "Entry", command: str) -> None:
-    """``!command``: runs it in the creature's working directory, output in a tool cell."""
+    """``!command``: runs it in the creature's working directory, output in a tool cell.
+    What the command leaves running when it ends goes on."""
     if not command:
         return
     view = entry.view
@@ -26,30 +29,38 @@ async def run_shell(shell: "KtuiShell", entry: "Entry", command: str) -> None:
     view.render("tool_start", job_id, "!", one_line(command, 80), False)
     shell.refresh()
     started = time.monotonic()
+    out = b""
     try:
-        proc = await asyncio.create_subprocess_shell(
-            command,
-            cwd=str(working_dir(entry.agent)),
-            stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.STDOUT,
-            stdin=asyncio.subprocess.DEVNULL,
-        )
-        try:
-            out, _ = await asyncio.wait_for(proc.communicate(), SHELL_TIMEOUT)
-        except asyncio.TimeoutError:
-            proc.kill()
-            out, error = b"", say(
-                "stopped after {seconds} s", seconds=f"{SHELL_TIMEOUT:.0f}"
-            )
-        else:
-            error = say("exit {code}", code=proc.returncode) if proc.returncode else ""
+        with tempfile.TemporaryFile() as written:
+            error = await _run(command, working_dir(entry.agent), written)
+            written.seek(0)
+            out = written.read()
     except OSError as exc:
-        out, error = b"", str(exc)
+        error = str(exc)
     text = out.decode("utf-8", errors="replace")
     if error and text.strip():
         error = f"{error}\n{text}"
     view.render("tool_end", job_id, "!", text, error, time.monotonic() - started)
     shell.refresh()
+
+
+async def _run(line: str, folder: Any, written: IO[bytes]) -> str:
+    """Runs the line until its shell ends; what went wrong, or nothing."""
+    command = await TerminalCommand.start(
+        line, cwd=str(folder), stdout=written, stderr=asyncio.subprocess.STDOUT
+    )
+    try:
+        code = await asyncio.wait_for(command.process.wait(), SHELL_TIMEOUT)
+    except asyncio.TimeoutError:
+        left = await command.end()
+        error = say("stopped after {seconds} s", seconds=f"{SHELL_TIMEOUT:.0f}")
+        if left:
+            error += " · " + say("still running: {names}", names=", ".join(left))
+        return error
+    except asyncio.CancelledError:
+        await command.end()
+        raise
+    return say("exit {code}", code=code) if code else ""
 
 
 class Attention:

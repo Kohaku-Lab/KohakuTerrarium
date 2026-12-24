@@ -8,6 +8,7 @@ import asyncio
 import contextlib
 import io
 import os
+import sys
 import traceback
 from typing import Any
 
@@ -172,6 +173,7 @@ class PythonTool(BaseTool):
                 "__builtins__": __builtins__,
             }
             previous_cwd = os.getcwd()
+            previous_stdin, sys.stdin = sys.stdin, io.StringIO()
             try:
                 try:
                     os.chdir(cwd)
@@ -200,6 +202,7 @@ class PythonTool(BaseTool):
                 combined = stdout.getvalue() + stderr.getvalue()
                 return combined, 0, None
             finally:
+                sys.stdin = previous_stdin
                 try:
                     os.chdir(previous_cwd)
                 except OSError:

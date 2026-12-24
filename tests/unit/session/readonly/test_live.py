@@ -82,7 +82,7 @@ class TestLiveReadView:
         order = []
         read_slice = LiveReadView._read_slice
 
-        def observed(view, at, end):
+        def observed(view, *where):
             order.append("slice")
             if order.count("slice") == 2:
                 # The creature writes while the reader still has most rows to go.
@@ -90,7 +90,7 @@ class TestLiveReadView:
                     lambda: order.append("write")
                     or store.append_event("alice", "text_chunk", {"content": "new"})
                 )
-            return read_slice(view, at, end)
+            return read_slice(view, *where)
 
         with pytest.MonkeyPatch.context() as patch:
             patch.setattr(LiveReadView, "_read_slice", observed)
