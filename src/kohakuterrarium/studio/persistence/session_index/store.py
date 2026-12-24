@@ -611,6 +611,11 @@ class SessionIndex:
                 counted[names] = count_locations(self.matching(), names)
             return dict(counted[names])
 
+    def any_merged(self, names: Collection[str]) -> bool:
+        """Whether one of ``names`` was merged into another session."""
+        rows = self._kept().values()
+        return any(row.get("merged_into") and row.get("name") in names for row in rows)
+
     def merged_under(self, name: str) -> list[dict[str, Any]]:
         """The sessions that were merged into ``name`` and are listed as that one."""
         return [_strip_internal(row) for row in merged_under(name, self.rows())]

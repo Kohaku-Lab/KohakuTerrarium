@@ -23,7 +23,7 @@ def by_marks(files: Iterable[Path], known: CurrentEntries) -> Marked:
 
     One put away that has a question to the user is seen while it does.
     """
-    marks = marks_now(known.rows)
+    marks = marks_now(known)
 
     def is_away(path: Path) -> bool:
         if normalize_session_stem(path) not in marks.hidden:

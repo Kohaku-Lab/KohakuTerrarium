@@ -5,9 +5,9 @@ flags that are set. A session that the list shows as several parts, one on each
 machine, has its marks under the name of every part.
 """
 
-from collections.abc import Callable, Collection, Iterable, Mapping
+from collections.abc import Collection, Iterable, Mapping
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Protocol
 
 from kohakuterrarium.errors import (
     ConflictError,
@@ -98,17 +98,26 @@ def mark_sessions(
     return update_document(mutate, user_id=user_id)
 
 
-def marks_now(
-    rows: Callable[[], Iterable[Mapping[str, Any]]], user_id: int | None = None
-) -> SessionMarks:
-    """The user's marks for a list of ``rows()``, those of merged sessions moved.
+class Listed(Protocol):
+    """The rows of a list of sessions."""
+
+    def rows(self) -> Iterable[dict[str, Any]]:
+        """All rows as they are stored."""
+
+    def any_merged(self, names: Collection[str]) -> bool:
+        """Whether one of ``names`` was merged into another session."""
+
+
+def marks_now(index: Listed, user_id: int | None = None) -> SessionMarks:
+    """The user's marks for the sessions of ``index``, those of merged ones moved.
 
     A pin goes to the session that it is listed as since, which keeps its own marks.
     """
     marks = session_marks(user_id, strict=False)
     marked = marks.pinned | marks.hidden
-    homes = merged_homes(marked, rows()) if marked else {}
-    if not homes:
+    if not marked or not index.any_merged(marked):
+        return marks
+    if not (homes := merged_homes(marked, index.rows())):
         return marks
 
     def move(document: dict[str, Any]) -> SessionMarks:

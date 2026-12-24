@@ -44,6 +44,10 @@ class JoinedIndex:
         for index, _ in self._parts:
             yield from index.rows()
 
+    def any_merged(self, names: Collection[str]) -> bool:
+        """Whether one of ``names`` was merged into another session."""
+        return any(index.any_merged(names) for index, _ in self._parts)
+
     def matching(self, **query: Any) -> list[dict[str, Any]]:
         """Stored rows of every folder that ``query`` selects and this list shows."""
         return [row for _, row in self.placed(**query)]

@@ -1,5 +1,6 @@
 """The entries of a folder's saved sessions as they are now, for who asks once."""
 
+from collections.abc import Collection
 from functools import cached_property
 from pathlib import Path
 from typing import Any
@@ -51,6 +52,11 @@ class CurrentEntries:
     def rows(self) -> list[dict[str, Any]]:
         """The rows that the index has."""
         return list(self._rows.values())
+
+    def any_merged(self, names: Collection[str]) -> bool:
+        """Whether one of ``names`` was merged into another session."""
+        rows = self._rows.values()
+        return any(row.get("merged_into") and row.get("name") in names for row in rows)
 
     def of(self, file: Path) -> SessionIndexEntry | None:
         """The entry of ``file``; None when the file cannot be read."""

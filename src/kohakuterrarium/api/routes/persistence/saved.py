@@ -281,7 +281,7 @@ def _list_via_index(
         "node_id": node_id,
         "locations": locations,
     }
-    marks = marks_now(index.rows, user_id)
+    marks = marks_now(index, user_id)
     away: frozenset[str] = frozenset()
     hidden = 0
     if running is not None and marks.hidden:

@@ -373,7 +373,7 @@ def _saved(reach: Reach, search: str, project: str | None, own: str) -> str:
     """The saved sessions that fit, without ``own``, the one the caller lives in."""
     index = saved_sessions(reach)
     view, locations = session_scope(index, project, user_id=reach.user_id)
-    marks, query = marks_now(index.rows, reach.user_id), {"locations": locations}
+    marks, query = marks_now(index, reach.user_id), {"locations": locations}
     put_away = 0
     if not search and marks.hidden:
         rows = index.matching(**query)
