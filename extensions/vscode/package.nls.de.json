@@ -1,8 +1,8 @@
 {
   "description": "Mit den Kreaturen von KohakuTerrarium neben dem Code arbeiten: Chat, Graph, Leinwand und Änderungen, die sich zurücknehmen lassen.",
-  "ask": "KohakuTerrarium: Danach fragen",
-  "fix": "KohakuTerrarium: Das beheben",
-  "explain": "KohakuTerrarium: Das erklären",
+  "ask": "Danach fragen",
+  "fix": "Das beheben",
+  "explain": "Das erklären",
   "openTab": "In einem Editor-Tab öffnen",
   "reload": "Neu laden",
   "configure": "Adresse von KohakuTerrarium festlegen",
