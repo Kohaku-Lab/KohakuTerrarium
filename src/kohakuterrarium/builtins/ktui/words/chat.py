@@ -874,6 +874,7 @@ WORDS = {
         "Nie mehr fragen",
     ),
     "Later": ("稍後", "稍后", "あとで", "나중에", "Später"),
+    "later": ("稍後", "稍后", "あとで", "나중에", "später"),
     "Show all of it in the conversation": (
         "在對話裡顯示全部",
         "在对话里显示全部",
