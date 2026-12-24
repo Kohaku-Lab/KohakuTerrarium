@@ -488,7 +488,8 @@ class RichCLIApp(AppPickersMixin, AppOutputMixin, AppMultiCreatureMixin, AppDriv
 
         pending = self._focused_pending_task()
         focused_processing = self._focused_is_processing()
-        if pending and not pending.done():
+        # What is said to others does not end the turn of the creature in view.
+        if pending and not pending.done() and not is_at_name:
             pending.cancel()
             # The engine owns the active turn, so cancelling this wrapper is insufficient.
             if focused_processing:
