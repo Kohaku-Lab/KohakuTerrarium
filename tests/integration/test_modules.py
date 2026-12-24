@@ -1154,15 +1154,14 @@ class TestModulesIntegration:
             new_id = next(iter(new_ids))
             installed = agent.trigger_manager._triggers[new_id]
             assert isinstance(installed, SchedulerTrigger)
-            # Bracket-format args arrive as strings; the tool forwards them
-            # verbatim into the trigger constructor.
-            assert installed.every_minutes == "30"
+            # The number of a text call arrives as a number.
+            assert installed.every_minutes == 30
             assert installed.prompt == "cron tick"
 
             # The installed scheduler's resume-dict round-trips back to an
             # equivalent trigger — the contract session persistence relies on.
             resumed = SchedulerTrigger.from_resume_dict(installed.to_resume_dict())
-            assert resumed.every_minutes == "30"
+            assert resumed.every_minutes == 30
             assert resumed.prompt == "cron tick"
 
             # ── SchedulerTrigger clock math: each mode computes a positive
