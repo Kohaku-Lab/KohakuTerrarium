@@ -5,13 +5,13 @@
 
       <div>
         <label class="block kt-text-micro uppercase tracking-wider text-warm-500 mb-1">{{ t("library.source.label") }}</label>
-        <el-input v-model="source" data-control="source.address" size="small" placeholder="@kt-biome  •  https://github.com/owner/repo.git  •  /path/to/pack" @keydown.enter="onInstall" />
+        <el-input :aria-label="t('library.source.label')" v-model="source" data-control="source.address" size="small" placeholder="@kt-biome  •  https://github.com/owner/repo.git  •  /path/to/pack" @keydown.enter="onInstall" />
         <p class="kt-text-caption text-warm-500 mt-1 font-mono">{{ t("library.source.detected", { kind: detectedKind ? t(`library.source.kind.${detectedKind}`) : "—" }) }}</p>
       </div>
 
       <div>
         <label class="block kt-text-micro uppercase tracking-wider text-warm-500 mb-1">{{ t("library.source.name") }}</label>
-        <el-input v-model="nameOverride" size="small" :placeholder="t('library.source.nameHint')" />
+        <el-input :aria-label="t('library.source.name')" v-model="nameOverride" size="small" :placeholder="t('library.source.nameHint')" />
       </div>
 
       <div v-if="detectedKind === 'path'" class="flex items-center gap-2">

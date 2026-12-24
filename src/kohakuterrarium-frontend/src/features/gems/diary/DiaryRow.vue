@@ -1,8 +1,8 @@
 <template>
   <li class="kt-v2-line border-b last:border-b-0 py-2.5 grid grid-cols-[3.25rem_1fr] gap-x-3" :data-test="quiet ? 'diary-quiet' : 'diary-wake'">
-    <time v-if="!many" class="pt-px font-mono kt-text-body leading-[21px] tabular-nums text-warm-600 dark:text-warm-400">{{ clockTime(entry.started) }}</time>
+    <time v-if="!many" class="pt-px font-mono kt-text-body leading-[1.3125rem] tabular-nums text-warm-600 dark:text-warm-400">{{ clockTime(entry.started) }}</time>
     <QuietRow v-if="quiet" :row="quiet" :class="many ? 'col-span-2' : ''" />
-    <div v-else class="min-w-0 kt-text-body leading-[21px] text-warm-800 dark:text-warm-100 break-words">
+    <div v-else class="min-w-0 kt-text-body leading-[1.3125rem] text-warm-800 dark:text-warm-100 break-words">
       <template v-if="entry.outcome === 'done'">
         <div v-for="one in done.told" :key="one.result" class="font-medium" data-test="diary-told">
           <span v-if="unopened.has(one.result)" class="float-left mr-1.5 px-1.5 rounded-full kt-text-caption font-medium text-sage-ink bg-sage/15">{{ t("gems.diary.new") }}</span>

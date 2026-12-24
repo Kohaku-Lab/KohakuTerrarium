@@ -2,7 +2,7 @@
   <SectionShell :title="t('settings.section.notifications')" :hint="t('settings.prefs.attentionHint')" bare>
     <div class="flex flex-col gap-6" data-test="settings-notifications">
       <SettingsGroup data-place="badges" data-attention-group="in-app" :title="t('settings.prefs.inAppIndicators')" :description="t('settings.prefs.inAppIndicatorsHint')">
-        <template #action><el-switch data-in-app-toggle :model-value="inAppIndicatorsEnabled" @change="setInAppIndicators" /></template>
+        <template #action><el-switch :aria-label="t('settings.prefs.inAppIndicators')" data-in-app-toggle :model-value="inAppIndicatorsEnabled" @change="setInAppIndicators" /></template>
         <SettingsRow v-for="item in inAppAttentionSettings" :key="item.key" :data-attention-setting="item.key" :off="!inAppIndicatorsEnabled" :title="t(item.label)" :hint="t(item.hint)" inline>
           <el-switch :model-value="attentionPrefs.state[item.key]" :disabled="!inAppIndicatorsEnabled" @change="setAttentionPreference(item.key, $event)" />
         </SettingsRow>
@@ -19,7 +19,7 @@
       </SettingsGroup>
 
       <SettingsGroup data-place="sound" data-attention-group="sound" :title="t('settings.prefs.attentionSound')" :description="t('settings.prefs.attentionSoundHint')">
-        <template #action><el-switch data-attention-setting="attentionSound" :model-value="attentionPrefs.state.attentionSound" @change="setAttentionPreference('attentionSound', $event)" /></template>
+        <template #action><el-switch :aria-label="t('settings.prefs.attentionSound')" data-attention-setting="attentionSound" :model-value="attentionPrefs.state.attentionSound" @change="setAttentionPreference('attentionSound', $event)" /></template>
         <SettingsRow v-for="item in soundAttentionSettings" :key="item.key" :data-attention-setting="item.key" :off="!attentionPrefs.state.attentionSound" :title="t(item.label)" :hint="t(item.hint)" inline>
           <el-switch :model-value="attentionPrefs.state[item.key]" :disabled="!attentionPrefs.state.attentionSound" @change="setAttentionPreference(item.key, $event)" />
         </SettingsRow>
@@ -28,7 +28,7 @@
       <SettingsGroup data-place="window-attention" data-attention-group="desktop" :title="t('settings.prefs.desktopAttention')">
         <SettingsRow data-attention-setting="desktopAttention" :title="t('settings.prefs.desktopAttention')" :hint="t('settings.prefs.desktopAttentionHint')" inline>
           <span class="kt-text-micro px-1.5 rounded bg-warm-200/60 dark:bg-warm-800 text-warm-500">{{ t("settings.prefs.desktopOnly") }}</span>
-          <el-switch :model-value="attentionPrefs.state.desktopAttention" @change="setAttentionPreference('desktopAttention', $event)" />
+          <el-switch :aria-label="t('settings.prefs.desktopOnly')" :model-value="attentionPrefs.state.desktopAttention" @change="setAttentionPreference('desktopAttention', $event)" />
         </SettingsRow>
       </SettingsGroup>
     </div>
