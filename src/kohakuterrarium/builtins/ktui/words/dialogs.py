@@ -294,12 +294,12 @@ WORDS = {
         "F1로 모든 키를 볼 수 있습니다.",
         "F1 zeigt alle Tasten.",
     ),
-    "Stop {session_id} in the server, then leave?": (
-        "停止伺服器裡的 {session_id}，然後離開？",
-        "停止服务器里的 {session_id}，然后离开？",
-        "サーバーの {session_id} を停止してから終了しますか？",
-        "서버의 {session_id}을(를) 중지하고 나갈까요?",
-        "{session_id} im Server stoppen und dann beenden?",
+    "A creature is still working. Stop {session_id} in the server, then leave?": (
+        "還有生物正在工作。停止伺服器裡的 {session_id}，然後離開？",
+        "还有生物正在工作。停止服务器里的 {session_id}，然后离开？",
+        "まだ作業中のクリーチャーがいます。サーバーの {session_id} を停止してから終了しますか？",
+        "아직 작업 중인 크리처가 있습니다. 서버의 {session_id}을(를) 중지하고 나갈까요?",
+        "Eine Kreatur arbeitet noch. {session_id} im Server stoppen und dann beenden?",
     ),
     "no reply to copy yet": (
         "還沒有可以複製的回覆",
@@ -714,12 +714,12 @@ WORDS = {
         "{names}은(는) 돌아오면 중지됩니다",
         "{names} stoppt nach der Rückkehr",
     ),
-    "Stop {session_id}? Its creatures stop; it stays saved.": (
-        "停止 {session_id}？它的生物會停止；內容會保留。",
-        "停止 {session_id}？它的生物会停止；内容会保留。",
-        "{session_id} を停止しますか？クリーチャーは止まり、保存内容は残ります。",
-        "{session_id}을(를) 중지할까요? 크리처는 멈추고 내용은 저장된 채로 남습니다.",
-        "{session_id} stoppen? Die Kreaturen halten an; gespeichert bleibt sie.",
+    "A creature is still working. Stop {session_id}? It stays saved.": (
+        "還有生物正在工作。停止 {session_id}？內容會保留。",
+        "还有生物正在工作。停止 {session_id}？内容会保留。",
+        "まだ作業中のクリーチャーがいます。{session_id} を停止しますか？保存内容は残ります。",
+        "아직 작업 중인 크리처가 있습니다. {session_id}을(를) 중지할까요? 내용은 저장된 채로 남습니다.",
+        "Eine Kreatur arbeitet noch. {session_id} stoppen? Gespeichert bleibt sie.",
     ),
     "stopped {session_id}": (
         "已停止 {session_id}",

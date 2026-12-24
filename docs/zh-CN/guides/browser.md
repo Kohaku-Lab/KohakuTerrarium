@@ -222,7 +222,7 @@ ref 只对模型最后一次看到的页面有效。每次批量操作前，会�
 | `block_hosts` | list | `[]` | 页面永远不能访问的主机。先于 `allow_hosts` 检查。 |
 | `allow_loopback` | bool | `true` | 允许 `localhost` 及其他回环地址（本地开发服务器）。 |
 | `allow_private` | bool | `true` | 允许内网地址（10/8、172.16/12、192.168/16、运营商级 NAT、IPv6 唯一本地地址）。 |
-| `allow_host_api` | bool | `false` | 允许本机上的 KohakuTerrarium 服务器：网页界面及其 API、多节点端口、MCP 服务器。 |
+| `allow_host_api` | bool | `true` | 允许本机上的 KohakuTerrarium 服务器：网页界面及其 API、多节点端口、MCP 服务器。 |
 | `secrets` | map | `{}` | 密钥名，各自映射到 `{env: VAR_NAME, origins: [...]}`：存放它的环境变量，以及允许输入它的网页 origin，供 `type` 动作使用。见下文「密钥」。 |
 | `nav_timeout_s` | number | `30` | 导航超时（秒，大于 0，最多 3600）。 |
 | `action_timeout_s` | number | `5` | 每个动作和每次读取页面的超时（秒，大于 0，最多 3600）。`browser_act` 的一个动作超过 60 秒算卡住，若（此值 + 10 秒）的三倍更长则取后者。 |
@@ -242,12 +242,14 @@ ref 只对模型最后一次看到的页面有效。每次批量操作前，会�
 1. 只接受 `http` 和 `https`；
 2. 拒绝 `block_hosts` 中的主机；当 `allow_hosts` 非空时，再拒绝不在其中的主机；
 3. 当 sandbox 插件启用时，询问它（见下文）；
-4. 解析主机名并拒绝特殊地址：关闭 `allow_loopback` 时的回环地址；关闭 `allow_private` 时的内网、运营商级 NAT 和 IPv6 唯一本地地址；本机上 KohakuTerrarium 自己的服务器端口（除非 `allow_host_api`）；以及一律拒绝的链路本地地址（包括云元数据地址 `169.254.169.254`）、未指定地址、组播和保留地址段。嵌在 IPv6 地址里的 IPv4 地址按那个 IPv4 地址判断；
+4. 解析主机名并拒绝特殊地址：关闭 `allow_loopback` 时的回环地址；关闭 `allow_private` 时的内网、运营商级 NAT 和 IPv6 唯一本地地址；本机上 KohakuTerrarium 自己的服务器端口（关闭 `allow_host_api` 或沙箱不放行时）；以及一律拒绝的链路本地地址（包括云元数据地址 `169.254.169.254`）、未指定地址、组播和保留地址段。嵌在 IPv6 地址里的 IPv4 地址按那个 IPv4 地址判断；
 5. 连接到它检查过的那个地址，所以第二次 DNS 应答无法把连接引到别处。
 
-被拦截的请求会收到代理返回的 403，下一次工具结果会在 `Blocked N requests` 下列出它及原因。如果一次导航的主页面（或其重定向链上的任何主机）被拦截，就会变成一个工具错误，写明 URL 和原因。如果 `browser_act` 的某个动作导向被拦截的页面（链接或表单重定向到被拦截的主机），该动作会报告为失败并写明主机与原因，其后的动作不会执行，结果会写 `Navigation blocked` 以及页面没有载入。`browser_navigate` 还会直接拒绝非 web 协议（`file:`、`javascript:`……）和内嵌账号密码的 URL。
+被拦截的请求会收到代理返回的 403，下一次工具结果会在 `Blocked N requests` 下列出它及原因。如果一次导航的主页面（或其重定向链上的任何主机）被拦截，就会变成一个工具错误，写明 URL 和原因。如果 `browser_act` 的某个动作导向被拦截的页面（链接或表单重定向到被拦截的主机），该动作会报告为失败并写明主机与原因，其后的动作不会执行，结果会写 `Navigation blocked` 以及页面没有载入。`browser_navigate` 还会直接拒绝 `javascript:` 之类的协议。
 
-**本地开发服务器。** 打开本地应用不需要任何 option。只有 KohakuTerrarium 自己的服务器保持关闭，让网页无法操控它们；要测试网页界面本身，请设 `allow_host_api: true`。如果想挡住整个互联网，设置 `allow_hosts`：
+**本机文件与带账号密码的网址。** 这台电脑上的 `file:` 网址可以打开，网络共享不行。像 `https://user:password@site.example/` 这样的网址，其中的账号和密码不会出现在工具的回答、实时画面和日志里；那次调用本身仍按生物写的样子留在对话中。装了 sandbox 插件的生物，以及只能用自己文件夹的账号，两种都打不开。
+
+**本地开发服务器。** 打开本地应用不需要任何 option。KohakuTerrarium 自己也可以打开：不能执行命令的生物，仍能在浏览器里按它的按钮。`allow_host_api: false` 会把它关上。装了 sandbox 插件时它是关着的，直到沙箱设了 `host_api: allow`；这样的生物在保留登录的浏览器里工作时，其他生物也不能在那里打开 KohakuTerrarium。如果想挡住整个互联网，设置 `allow_hosts`：
 
 ```yaml
 plugins:
@@ -412,7 +414,7 @@ kt run examples/agent-apps/web_tester --llm <model>
 - **"the user is signing in to websites in the browser right now"。** **开窗口登录**打开的窗口还开着。关掉它，或在页面上按**好了**。
 - **"a browser window with the kept logins is still open on this computer"。** 先关掉那个窗口；两个浏览器用同一份 profile 会损坏它。
 - **"the browser needs the Proactor event loop on Windows"。** Playwright 以子进程方式启动它的驱动，而只有 Proactor 事件循环支持子进程。进程里有东西换成了 selector 循环：最常见的是带 `--reload` 启动的服务器（在 Windows 上，uvicorn 会让重载后的应用跑在 selector 循环上），或者设置了 `WindowsSelectorEventLoopPolicy` 的代码。去掉 `--reload` 启动服务器，或移除那个 policy。
-- **导航被拦截。** 报错会写明 URL 和原因。要访问自己的 KohakuTerrarium 服务器请设 `allow_host_api: true`；主机不在 `allow_hosts` 里就把它加进去；也检查一下 sandbox 的 `network_allowlist`。链路本地地址无法放行。
+- **导航被拦截。** 报错会写明 URL 和原因。自己的 KohakuTerrarium 服务器打不开时，看看 `allow_host_api` 是否关着，或沙箱是否没有 `host_api: allow`；主机不在 `allow_hosts` 里就把它加进去；也检查一下 sandbox 的 `network_allowlist`。链路本地地址无法放行。
 - **每次调用都是 "dialog pending"。** 有一个 `confirm` 或 `prompt` 对话框开着。在 `browser_act` 里用 `dialog` 动作回答它（`accept` 为 true 或 false，prompt 用 `text`）。
 - **"ref eN is no longer on the page" / "now points at a different element"。** 页面在模型上次看过之后变了。重新快照，用新的 ref。
 - **"the browser tools need the browser plugin"。** 有某个 `browser_*` 工具被写在 `tools:` 下，却没有启用插件。改为启用 `browser` 插件，它会带上全部六个工具。

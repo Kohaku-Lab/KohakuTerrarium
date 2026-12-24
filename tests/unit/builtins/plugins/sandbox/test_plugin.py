@@ -772,6 +772,13 @@ class TestWebToolsKeepTheirDecisions:
             ),
             (
                 WebFetchTool(),
+                {"url": "https://kim:tulip@example.com/page"},
+                {"network": "deny"},
+                "SandboxViolation[network]: web_fetch: network access denied "
+                "(https://example.com/page)",
+            ),
+            (
+                WebFetchTool(),
                 {"url": "evil.test/x"},
                 {"network_allowlist": ["example.com"]},
                 "SandboxViolation[network]: web_fetch: host 'evil.test' not "

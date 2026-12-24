@@ -1,6 +1,7 @@
 /**
  * Files named in a conversation, read through the server on behalf of one
- * creature: its working directory and its session's artifacts, nothing else.
+ * creature: on its machine, relative paths in its working directory, and the
+ * artifacts of its session.
  * A `scope` is `{session, creature}`; the server resolves and checks the path.
  * `{machine}` instead stands for any file of that machine, by its whole path.
  */

@@ -397,8 +397,7 @@ exactly like a `surface: app` overlay, so the same component works on every
 host.
 
 - Third-party packages require consent: the user must switch on **Settings → Overlays →
-  Show on the desktop** for that overlay and confirm a prompt that names the
-  package. Until then it stays in the app layer. The host-reviewed built-in
+  Show on the desktop** for that overlay. Until then it stays in the app layer. The host-reviewed built-in
   Virtual Pet can default to desktop presentation; its exact manifest and UI
   digest are checked by the host. Neither option below grants that permission.
 - `windowReady: true` retains the in-app renderer until it calls `ready()`,

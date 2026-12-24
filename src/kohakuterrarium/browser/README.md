@@ -39,7 +39,7 @@ container or VM per tenant, with its own storage quota and egress control).
 ## Ways to use it
 
 The package itself is the **low-level API**: it applies the browser's own
-options and whatever `external_check` the caller passes, and no framework
+options and whatever `external_check` and `reach` the caller passes, and no framework
 policy beyond that.
 
 **A session of your own.** `async with BrowserSession(options) as session:`
@@ -48,6 +48,10 @@ is cancelled and reported as refused, so nothing is written to disk.
 
 **A one-shot read.** `await browser.read_page(url, options)` launches a
 browser, reads, and closes it before returning.
+
+`reach() -> Reach` of a session says what may be opened besides the web: local files and
+addresses with a login (`more`), and the servers of KohakuTerrarium (`own_servers`).
+Without it all of them open. The login of an opened address is left out of every text.
 
 In both, `external_check(host, port) -> reason | None` plugs an outside
 network policy into the session's filtering proxy (the sandbox's
@@ -256,7 +260,9 @@ and runs at most one browser on them.
   their own. A dialog of a page is drawn and answered there.
 - A file lock holds the folder. Another KohakuTerrarium that finds it held gives its
   sessions a browser of their own without the logins, and says so in the next result.
-- One browser has one network policy, the default one. A session with rules of its
+- One browser has one network policy, the default one. Its proxy cannot tell the
+  sessions apart, so the servers of KohakuTerrarium close for everybody while one session
+  may not reach them (`Run.reach`). A session with rules of its
   own (`BrowserOptions.shareable()`, a sandbox that limits hosts) is given a browser
   of its own; one whose rules begin while it shares is put out within seconds.
 

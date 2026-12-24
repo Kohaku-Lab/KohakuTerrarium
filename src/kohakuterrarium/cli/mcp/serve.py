@@ -7,10 +7,9 @@ from pathlib import Path
 
 from kohakuterrarium.cli.mcp.setup import setup_cli, way_in
 from kohakuterrarium.cli.program_download import (
-    agreed_to_download,
     show_progress,
+    tell_download,
 )
-from kohakuterrarium.cli.words import say
 from kohakuterrarium.mcp_server.endpoint import EndpointStore
 from kohakuterrarium.mcp_server.management import manage
 from kohakuterrarium.mcp_server.migration import migrate
@@ -79,49 +78,39 @@ def _how_to_connect(record) -> str:
     return record.url
 
 
-def _have_program(store: EndpointStore, *, allowed: bool, ask: bool) -> bool:
-    """Whether cloudflared is there, after downloading it if the user agrees."""
+def _fetch_program(store: EndpointStore, *, quiet: bool) -> None:
+    """Download cloudflared unless it is there; `quiet`: nothing is printed."""
     program = kept_program(store.home_dir)
     if program.present:
-        return True
+        return
     if not program.available:
         raise RuntimeError(
             "There is no cloudflared for this computer; choose another way: "
             "kt mcp-serve setup"
         )
-    name = f"cloudflared {RELEASE}"
-    unasked = (
-        "Not downloaded. Run this in a terminal to answer, or add --download to agree."
-    )
-    if not allowed:
-        if not ask:
-            raise RuntimeError(f"{name} from {SOURCE} is needed. {unasked}")
-        if not agreed_to_download(name, SOURCE, program.size, say(unasked)):
-            return False
+    if not quiet:
+        tell_download(f"cloudflared {RELEASE}", SOURCE, program.size)
     try:
-        program.download(show_progress if ask else lambda _done, _size: None)
+        program.download((lambda _done, _size: None) if quiet else show_progress)
     except ProgramError as exc:
         raise RuntimeError(f"cloudflared was not downloaded: {exc.reason}") from exc
     finally:
-        if ask:
+        if not quiet:
             print()
-    return True
 
 
-def _ready_to_open(store: EndpointStore, args) -> bool:
-    """Whether what the next start needs is there; asks for what KT can get."""
+def _get_ready_to_open(store: EndpointStore, args) -> None:
+    """Fetch what the next start needs and KT can get."""
     again = args.mcp_serve_command == "restart"
     if is_running(store) and not again:
-        return True
+        return
     temporary = getattr(args, "temporary", False)
     record, _ = next_start(store, temporary=temporary, again=again)
     if record.tunnel != "cloudflare_quick":
-        return True
-    if not _have_program(store, allowed=args.download, ask=not args.json):
-        return False
+        return
+    _fetch_program(store, quiet=args.json)
     if not args.json:
         print("Opening a temporary address; this can take a minute ...", flush=True)
-    return True
 
 
 def _print_connection(store: EndpointStore, *, replaced: bool) -> None:
@@ -195,13 +184,11 @@ def mcp_serve_cli(args) -> int:
             return 0
         folder_note = None
         if command == "start":
-            if not _ready_to_open(store, args):
-                return 1
+            _get_ready_to_open(store, args)
             folder_note = _register_current_folder(store)
             result = start(store, temporary=args.temporary, wait=args.wait)
         elif command == "restart":
-            if not _ready_to_open(store, args):
-                return 1
+            _get_ready_to_open(store, args)
             result = restart(store, wait=args.wait)
         elif command == "stop":
             result = stop(store)

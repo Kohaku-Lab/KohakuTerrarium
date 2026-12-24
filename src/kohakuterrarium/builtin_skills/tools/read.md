@@ -32,7 +32,7 @@ per-page text plus rendered images for PDFs.
 
 - Text in UTF-16 or an old encoding of Windows (Big5, GBK, Shift JIS, cp1252 ...)
   is recognized and named at the end; edits keep the encoding and the line endings.
-- Image formats: png, jpg, jpeg, gif, webp. Convert anything else first.
+- Image formats: png, jpg, jpeg, gif, webp. An svg is read as text. Convert anything else first.
 - Lines longer than 2000 characters are cut with a notice; `limit=1` shows one whole.
 
 ## Reference

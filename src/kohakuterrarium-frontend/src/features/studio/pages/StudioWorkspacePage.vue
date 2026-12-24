@@ -213,25 +213,13 @@ async function onModuleCreated({ kind, name }) {
   await ws.refresh().catch(() => {})
   ElMessage.success(t("studio.newModule.created", { kind, name }))
 
-  // Offer to sync into kohaku.yaml so other creatures can discover
-  // the new module via the catalog. Only prompts when a manifest file
-  // exists (or would be created) in the current workspace — skipped
-  // silently on bare workspaces without kohaku.yaml intent.
-  askManifestSync(kind, name).catch(() => {})
+  // Listed in kohaku.yaml, other creatures and the catalog find it.
+  void listInManifest(kind, name)
 
   openModule(kind, name)
 }
 
-async function askManifestSync(kind, name) {
-  try {
-    await ElMessageBox.confirm(t("studio.newModule.manifestSyncBody", { kind, name }), t("studio.newModule.manifestSyncTitle"), {
-      confirmButtonText: t("studio.newModule.manifestSyncConfirm"),
-      cancelButtonText: t("studio.newModule.manifestSyncCancel"),
-      type: "info",
-    })
-  } catch {
-    return // user declined
-  }
+async function listInManifest(kind, name) {
   try {
     const res = await manifestAPI.sync(kind, name)
     if (res?.added) {

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 
 import {
   bootstrapScript,
@@ -271,8 +271,8 @@ describe("kt.app frame document", () => {
     const frame = { contentWindow: appWindow, clientWidth: 900, clientHeight: 700 }
     const handlers = {}
     const doc = { getElementById: () => frame }
-    const win = { addEventListener: (name, fn) => (handlers[name] = fn), open: () => {} }
-    new Function("document", "window", "confirm", script)(doc, win, () => false)
+    const win = { addEventListener: (name, fn) => (handlers[name] = fn), open: vi.fn() }
+    new Function("document", "window", script)(doc, win)
     handlers.message({
       source: appWindow,
       data: { jsonrpc: "2.0", id: 1, method: "ui/initialize" },
@@ -291,6 +291,10 @@ describe("kt.app frame document", () => {
       data: { jsonrpc: "2.0", id: 2, method: "kt/send", params: { name: "x" } },
     })
     expect(replies[1].error.message).toContain("read-only")
+    const link = (url) => ({ jsonrpc: "2.0", method: "kt/openLink", params: { url } })
+    for (const url of ["javascript:alert(1)", "https://example.org/"])
+      handlers.message({ source: appWindow, data: link(url) })
+    expect(win.open.mock.calls.map(([url]) => url)).toEqual(["https://example.org/"])
     handlers.message({ source: {}, data: { jsonrpc: "2.0", id: 3, method: "ui/initialize" } })
     expect(replies).toHaveLength(2)
     handlers.resize()
@@ -323,11 +327,10 @@ describe("kt.app frame document", () => {
     const deliver = (source, data) => listeners.message.forEach((fn) => fn({ source, data }))
     win.postMessage = (data) => queueMicrotask(() => deliver(win, data))
     for (const script of scripts.slice(0, 2))
-      new Function("window", "document", "ResizeObserver", "confirm", script)(
+      new Function("window", "document", "ResizeObserver", script)(
         win,
         { documentElement: { scrollHeight: 1, style: {} } },
         undefined,
-        () => false,
       )
     await win.kt.ready
     expect(win.kt.viewport).toEqual({ width: 800, height: 600, mode: "tab" })

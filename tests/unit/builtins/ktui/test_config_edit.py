@@ -29,9 +29,8 @@ def _left(work):
     work.close()
 
 
-@pytest.mark.parametrize("confirm", [False, True])
-async def test_catalog_action_respects_confirmation_and_preserves_existing(
-    monkeypatch, confirm
+async def test_a_model_chosen_from_the_catalog_is_saved_and_an_own_one_stays(
+    monkeypatch,
 ):
     async def upstream(self, request):
         assert request.url.path == "/inference/go/v1/models"
@@ -51,7 +50,7 @@ async def test_catalog_action_respects_confirmation_and_preserves_existing(
     monkeypatch.setattr(httpx.AsyncHTTPTransport, "handle_async_request", upstream)
     row = next(r for r in model_rows() if r["label"] == "Browse provider models")
     shell = SimpleNamespace(
-        panel=AsyncMock(side_effect=["opencode-go", "catalog-model", confirm]),
+        panel=AsyncMock(side_effect=["opencode-go", "catalog-model"]),
         app=Mock(),
         spawn=_left,
     )
@@ -62,9 +61,6 @@ async def test_catalog_action_respects_confirmation_and_preserves_existing(
         "catalog-model" in model_item["label"] and "Pretty name" in model_item["label"]
     )
     saved = load_presets().get(("opencode-go", "catalog-model"))
-    if not confirm:
-        assert saved is None
-        return
     assert saved.max_context == 64000
     assert any(
         i["value"] == "cfg:model:opencode-go/catalog-model" for i in model_rows()
@@ -72,7 +68,7 @@ async def test_catalog_action_respects_confirmation_and_preserves_existing(
 
     saved.max_context = 1000
     save_profile(saved)
-    shell.panel.side_effect = ["opencode-go", "catalog-model", True]
+    shell.panel.side_effect = ["opencode-go", "catalog-model"]
     await edit.act(row["value"].removeprefix("cfg:"))
     assert load_presets()[("opencode-go", "catalog-model")].max_context == 1000
 

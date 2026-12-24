@@ -1,4 +1,4 @@
-"""Agents that want to come in: a number to compare, and an answer at the computer.
+"""Agents that want to come in: a number to compare, and an answer of the user.
 
 Several can wait at a time. Only while the user expects one, after opening the address or
 asking for the steps, does a waiting agent come forward by itself on the pages.

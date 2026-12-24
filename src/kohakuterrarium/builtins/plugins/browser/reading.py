@@ -50,7 +50,7 @@ async def read_page_for(
     if refusal is not None:
         raise BrowserUnavailableError(refusal)
     async with BrowserSession(
-        options, driver=driver, external_check=link.check
+        options, driver=driver, external_check=link.check, reach=link.reach
     ) as session:
         await session.require_bundled(restricted(context))
         await session.require_public(restricted(context))

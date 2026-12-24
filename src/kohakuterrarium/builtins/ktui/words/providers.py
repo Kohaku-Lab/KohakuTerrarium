@@ -332,13 +332,6 @@ WORDS = {
         "이름이나 ID로 필터",
         "Nach Name oder ID filtern",
     ),
-    "Add {provider}/{selected} to your models?": (
-        "要把 {provider}/{selected} 加入你的模型嗎？",
-        "要把 {provider}/{selected} 加入你的模型吗？",
-        "{provider}/{selected} を自分のモデルに追加しますか？",
-        "{provider}/{selected}을(를) 내 모델에 추가할까요?",
-        "{provider}/{selected} zu deinen Modellen hinzufügen?",
-    ),
     "Saved {provider}/{name}": (
         "已儲存 {provider}/{name}",
         "已保存 {provider}/{name}",

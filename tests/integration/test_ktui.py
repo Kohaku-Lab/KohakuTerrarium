@@ -2963,6 +2963,11 @@ class TestKtuiWorkflow:
         await _until(lambda: "! bob" in _left(app), "his mark in the list")
         assert shell.is_busy(shell.focused)
         assert shell.focused.view.doc is shown
+        # who works is not stopped without a question
+        await _type(app, "/stop")
+        await _until(lambda: "A creature is still working" in screen(), "the question")
+        app.inject({"key": "esc"})
+        await _until(lambda: "A creature is still" not in screen(), "it goes on")
         still.delay_per_chunk = 0
         await _until(lambda: not shell.is_busy(shell.focused), "alice is done")
         await session.delete(f"{members}/{gone}")
@@ -3116,11 +3121,9 @@ class TestKtuiWorkflow:
 
         # leaving ends a line that still runs, as a stop does
         left = await lines.left_by("stay")
-        # /stop: confirmed, the session stops in the server (it stays saved), ktui leaves;
-        # /exit would have left it running
+        # /stop: nobody works, so the session stops in the server at once (it stays saved)
+        # and ktui leaves; /exit would have left it running
         await _type(app, "/stop")
-        await _until(lambda: "in the server, then leave?" in screen(), "the confirm")
-        app.inject({"key": "y"})
         await asyncio.wait_for(run, 10)
         await lines.ended(left)
         assert not [

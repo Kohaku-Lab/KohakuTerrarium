@@ -42,7 +42,7 @@ cd ./my-project
 kt mcp-serve start
 ```
 
-This opens a temporary address at Cloudflare, registers the folder as a workspace, waits until the address answers, and prints the full URL to paste. The first time, KT asks whether it may download `cloudflared`, Cloudflare's program, from GitHub, and checks its fingerprint; without a terminal, agree to it with `--download`. A `cloudflared` that is installed already is used as it is.
+This opens a temporary address at Cloudflare, registers the folder as a workspace, waits until the address answers, and prints the full URL to paste. The first time, KT downloads `cloudflared`, Cloudflare's program, from GitHub and checks its fingerprint. A `cloudflared` that is installed already is used as it is.
 
 The URL looks like `https://four-random-words-here.trycloudflare.com/mcp/<secret>`. **Address and secret are new at every start**, also after `kt mcp-serve restart`, and when `cloudflared` has to start again by itself. Then replace the URL in ChatGPT; `kt mcp-serve url` shows the present one. Cloudflare does not promise that such an address keeps working.
 
@@ -643,7 +643,7 @@ Configuration options belong to **`setup`**, not `start`:
 | Command | Main options |
 | --- | --- |
 | `setup` | `--mode`, `--origin`, `--port`, `--config`, `--ngrok-bin`, `--ngrok-config`, `--cloudflared-bin`, `--cloudflare-tunnel-id`, `--cloudflare-credentials`, `--tunnel-client-bin`, `--openai-tunnel-id`, `--openai-key-file`, `--probe-proxy`, `--clear-probe-proxy`, `--clear-config`, `--clear-ngrok-config`, `--non-interactive` |
-| `start` / `restart` | `--wait`, which only controls the startup wait; `--download`, to get `cloudflared` for a temporary address without being asked; `start` also `--temporary`. Configuration options are not accepted |
+| `start` / `restart` | `--wait`, which only controls the startup wait; `start` also `--temporary`. Configuration options are not accepted |
 | `url` | `--configured`, to get the URL the next start will use. In `openai` mode it names the tunnel to choose instead |
 | `rotate` | No dedicated options; replaces the secret while the service is stopped, keeping other settings |
 | `workspace add NAME PATH` / `workspace list` / `workspace remove NAME` | `remove` accepts `--force` |

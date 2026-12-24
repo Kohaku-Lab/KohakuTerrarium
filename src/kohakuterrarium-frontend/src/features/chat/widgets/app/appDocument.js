@@ -234,7 +234,7 @@ function answerScript(refusal) {
   return `function answer(m){if(!m||m.jsonrpc!=="2.0")return;
 if(m.method==="ui/initialize"){var r=JSON.parse(JSON.stringify(init));r.viewport=viewport();post({jsonrpc:"2.0",id:m.id,result:r})}
 else if(m.method==="kt/send"){post({jsonrpc:"2.0",id:m.id,error:{message:${scriptJson(refusal)}}})}
-else if(m.method==="kt/openLink"&&/^https?:\\/\\//i.test(String(m.params&&m.params.url))){if(confirm("Open link from the app?\\n"+m.params.url))window.open(m.params.url,"_blank","noopener,noreferrer")}
+else if(m.method==="kt/openLink"&&/^https?:\\/\\//i.test(String(m.params&&m.params.url)))window.open(m.params.url,"_blank","noopener,noreferrer")
 else if(m.id!=null&&m.method){post({jsonrpc:"2.0",id:m.id,error:{message:"unknown method "+m.method}})}}`
 }
 

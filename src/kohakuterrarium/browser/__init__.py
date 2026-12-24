@@ -24,6 +24,7 @@ _EXPORTS = {
     "browser_access": "kohakuterrarium.browser.access",
     "BrowserOptions": "kohakuterrarium.browser.options",
     "BrowserResult": "kohakuterrarium.browser.session",
+    "Reach": "kohakuterrarium.browser.policy",
     "BrowserSession": "kohakuterrarium.browser.session",
     "PageRead": "kohakuterrarium.browser.session.reading",
     "read_page": "kohakuterrarium.browser.read",
