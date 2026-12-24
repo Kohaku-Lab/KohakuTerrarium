@@ -74,7 +74,10 @@ creature signs in, the others are signed in too, and it stays so after a restart
   a website keeps only until the browser closes ends with the window.
 - **Sign in here** shows a tab of that browser on the settings page instead, also from a
   phone and for another machine. Work in it as in the live view below, then press **Done**;
-  creatures go on with the browser meanwhile.
+  creatures go on with the browser meanwhile. The settings then name the websites you
+  signed in to, until KohakuTerrarium restarts. They are recognised by a filled password
+  field that is gone, or by a new login cookie, so one may be missing; nothing you typed
+  is kept.
 - **Empty it** forgets every login and everything websites stored there.
 
 It is not your own browser: KohakuTerrarium never copies logins out of it and never

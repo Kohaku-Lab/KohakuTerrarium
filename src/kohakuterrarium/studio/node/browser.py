@@ -33,6 +33,8 @@ async def read(service: Any) -> dict[str, Any]:
         "used": bool(with_logins),
         "elsewhere": [name for name in with_logins if name != taken],
         "signing_in": kept.signing_in,
+        "signing_in_here": kept.signing_in_here > 0,
+        "signed_in_to": sorted(kept.signed_in_to),
         "window": has_screen(),
     }
     return {"open": settings.browser, "program": asdict(program), "logins": logins}

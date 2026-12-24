@@ -35,6 +35,7 @@ export default {
     "browser.logins.open":
       "The window is open. Creatures wait with the browser until it is closed.",
     "browser.logins.done": "Done, close the window",
+    "browser.logins.signedIn": "Signed in to {sites}.",
     "browser.logins.elsewhere":
       "Logins made in {others} do not count in {name}: sign in again. The old ones stay until you empty them.",
     "browser.program.otherPython":
@@ -194,6 +195,7 @@ export default {
     "browser.logins.hereDone": "好了",
     "browser.logins.open": "視窗已經開啟。關閉之前，生物暫時不能用瀏覽器。",
     "browser.logins.done": "好了，關閉視窗",
+    "browser.logins.signedIn": "已登入 {sites}。",
     "browser.logins.elsewhere":
       "在 {others} 裡的登入，在 {name} 裡不算數，請重新登入。舊的登入會留著，直到你清空。",
     "browser.program.otherPython":
@@ -345,6 +347,7 @@ export default {
     "browser.logins.hereDone": "好了",
     "browser.logins.open": "窗口已经打开。关闭之前，生物暂时不能用浏览器。",
     "browser.logins.done": "好了，关闭窗口",
+    "browser.logins.signedIn": "已登录 {sites}。",
     "browser.logins.elsewhere":
       "在 {others} 里的登录，在 {name} 里不算数，请重新登录。旧的登录会保留，直到你清空。",
     "browser.program.otherPython":
@@ -500,6 +503,7 @@ export default {
     "browser.logins.open":
       "ウィンドウが開いています。閉じるまで、クリーチャーはブラウザーを使えません。",
     "browser.logins.done": "完了、ウィンドウを閉じる",
+    "browser.logins.signedIn": "{sites} にログインしました。",
     "browser.logins.elsewhere":
       "{others} でのログインは {name} では使えません。もう一度ログインしてください。前のログインは空にするまで残ります。",
     "browser.program.otherPython":
@@ -667,6 +671,7 @@ export default {
     "browser.logins.hereDone": "완료",
     "browser.logins.open": "창이 열려 있습니다. 닫을 때까지 크리처는 브라우저를 쓸 수 없습니다.",
     "browser.logins.done": "완료, 창 닫기",
+    "browser.logins.signedIn": "{sites}에 로그인했습니다.",
     "browser.logins.elsewhere":
       "{others}에서 한 로그인은 {name}에서 쓸 수 없으니 다시 로그인하세요. 이전 로그인은 비울 때까지 남아 있습니다.",
     "browser.program.otherPython":
@@ -833,6 +838,7 @@ export default {
     "browser.logins.open":
       "Das Fenster ist offen. Bis es zu ist, warten Kreaturen mit dem Browser.",
     "browser.logins.done": "Fertig, Fenster schließen",
+    "browser.logins.signedIn": "Angemeldet bei {sites}.",
     "browser.logins.elsewhere":
       "Anmeldungen aus {others} gelten in {name} nicht: Melde dich neu an. Die alten bleiben, bis du sie leerst.",
     "browser.program.otherPython":

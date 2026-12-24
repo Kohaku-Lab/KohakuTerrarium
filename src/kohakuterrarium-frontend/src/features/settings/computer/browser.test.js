@@ -109,7 +109,15 @@ describe("the browser in the settings", () => {
     await press("sign-in-here")
     expect(shown().map((one) => one.path)).toEqual(["/ws/settings/browser/sign-in"])
     expect(wrapper.find("[data-test='sign-in-here']").exists()).toBe(true)
+    // the last login is still seen through when the user is done
+    Object.assign(state.logins, { signing_in_here: true, signed_in_to: ["github.com"] })
     await press("signed-in-here")
+    Object.assign(state.logins, {
+      signing_in_here: false,
+      signed_in_to: ["github.com", "shop.test"],
+    })
+    await moved()
+    expect(wrapper.find("[data-test='browser-logins']").text()).toContain("github.com, shop.test")
     expect(shown()[0].closed).toBe(true)
     expect(actions()).toContain("sign-in-here")
   })

@@ -22,6 +22,7 @@ from kohakuterrarium.browser.live.focus import (
     private_js,
 )
 from kohakuterrarium.browser.live.inputs import checked
+from kohakuterrarium.browser.live.logins import FIELDS_JS, LoginSigns, signs_of
 from kohakuterrarium.browser.live.view import LiveView
 from kohakuterrarium.browser.options import BrowserOptions
 from kohakuterrarium.browser.protocol import ChooserDriver
@@ -176,6 +177,29 @@ class SessionLiveMixin:
             url=self._redact(address.geturl()),
             private=asks or self._secrets.redact(text) != text,
         )
+
+    async def login_signs(self) -> LoginSigns | None:
+        """What the page in front shows of a login; ``None`` while it does not answer."""
+        tab = self._tabs.active
+        if tab is None or self._dialogs.pending is not None:
+            return None
+
+        async def cookies() -> list[dict]:
+            return (await tab.page.devtools("Network.getCookies"))["cookies"]
+
+        try:
+            found = await self._call(
+                tab,
+                lambda: tab.page.probe(FIELDS_JS, PROBE_TIMEOUT_S),
+                PROBE_TIMEOUT_S,
+                "it",
+            )
+            named = await self._call(tab, cookies, PROBE_TIMEOUT_S, "it")
+        except BrowserError:
+            return None
+        if found.failed:
+            return None
+        return signs_of(tab.page.url, found.results, named)
 
     def checked(self, step: Any, size: tuple[int, int]) -> list[dict[str, Any]]:
         """An input of the user as steps of a browser."""
