@@ -355,7 +355,8 @@ def _catalog() -> str:
 
 def _projects(reach: Reach) -> str:
     lines = [
-        f"{row['name']}: {row['path']}, {row['session_count']} sessions"
+        f"{row['name']}: {row['path']}{' on ' + row['node'] if row['node'] else ''}, "
+        f"{row['session_count']} sessions"
         for row in projects(reach)
     ]
     return "\n".join(lines) or "No project is known yet."

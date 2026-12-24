@@ -437,12 +437,12 @@ plugins:
 
 ## `ui.declarative`
 
-行内 UI：模型在一般回答里用 `<ui>` 块写出 `kt.ui` 组件（表格、图表、示意图、数据、标签页、输入、按钮）。实现：`src/kohakuterrarium/builtins/plugins/ui_declarative/` 与 `src/kohakuterrarium/builtins/kt_ui/markup.py`。
+行内 UI：模型在一般回答里用 `<ui>` 块写出 `kt.ui` 组件（表格、图表、示意图、数据、标签页、输入、按钮）。实现：`src/kohakuterrarium/builtins/plugins/ui_declarative/` 与 `src/kohakuterrarium/builtins/kt_ui/markup/`。
 
 ### 行为
 
 - 连着的客户端报告 `kt.ui` 时（发送 `client_hello` 后的网页界面、Rich CLI 与 TUI），插件在 `## Presenting your answer` 加入行内组件的部分：各组件何时使用、写法、常用组件的属性与一个示例。较少用的组件（`accordion`、`timeline`、`tree`、`gallery`、`quiz`、`timer`、`html`……）只用一行列出名称；`info("ui:<name>")` 返回它们的属性与示例。模型不能调用 `info` 时，每个组件都会完整写出。无头的生物不会得到这个部分。
-- 无法转换或验证的块会画成错误框；下一次模型请求带一条注记，写明是哪个块与它的错误，并附上错误提到的每个组件的属性（与一个示例）。
+- 块的读法很宽容，一个错误只影响它所在的部分（见[块可以怎么写](../guides/chat-widgets.md#块可以怎么写)）。有部分没有送达用户，或块没有 `</ui>` 时，下一次模型请求会带一条注记说明，并附上相关组件的属性（与一个示例）。
 - 按钮或表单的 `send` 会把文字作为用户的下一条消息发送。
 
 这个插件没有选项（旧的 `default_surface` 选项会被接受并忽略）。见[聊天小工具指南](../guides/chat-widgets.md#行内-ui)。

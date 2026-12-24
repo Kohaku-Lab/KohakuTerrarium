@@ -72,6 +72,11 @@
 .ktui-wrap {
   flex-wrap: wrap;
 }
+@media (max-width: 640px) {
+  .ktui-row {
+    flex-wrap: wrap;
+  }
+}
 .ktui-align-start {
   align-items: flex-start;
 }
@@ -106,6 +111,17 @@
   display: flex;
   flex-direction: column;
   gap: 0.375rem;
+}
+/* A tone marks the edge and the icon; the words keep their colour. */
+.ktui-card-toned {
+  --ktui-callout: var(--kg-mark-sapphire);
+  --ktui-callout-ink: var(--kg-ink-sapphire);
+  border-left: 3px solid var(--ktui-callout);
+}
+.ktui-card-icon {
+  flex: none;
+  align-self: center;
+  color: var(--ktui-callout-ink, inherit);
 }
 .ktui-card-header {
   display: flex;
@@ -187,9 +203,14 @@
 }
 .ktui-kv {
   display: grid;
-  grid-template-columns: max-content 1fr;
+  grid-template-columns: repeat(var(--ktui-kv-columns, 1), max-content minmax(0, 1fr));
   gap: 0.125rem 0.75rem;
   margin: 0;
+}
+@media (max-width: 640px) {
+  .ktui-kv {
+    grid-template-columns: max-content minmax(0, 1fr);
+  }
 }
 .ktui-kv dt {
   font-weight: 600;

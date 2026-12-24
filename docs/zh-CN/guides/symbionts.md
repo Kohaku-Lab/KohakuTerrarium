@@ -123,7 +123,7 @@ Codex 的会话要一直开着：`codex exec` 答完就结束，叫不醒。
 | `kt-link read 'SESSION/#channel'` | 读某个频道说过的话；每条的编号可以用 `send 'SESSION/#channel' "text" --reply '#1a2b3c'` 回复 |
 | `kt-link listen SESSION`、`mute SESSION` | 听或不听某个会话 |
 | `kt-link wait --only SESSION` | 只等那里的消息 |
-| `kt-link spawn CONFIG "task" --name TITLE --project FOLDER` | 开一个会话 |
+| `kt-link spawn CONFIG "task" --name TITLE --project FOLDER` | 开一个会话；加上 `--machine NAME` 就开在另一台已加入的机器上 |
 | `kt-link allow ID`、`deny ID` | 回复一个许可请求 |
 
 `send` 和 `ask` 没有给文字时会从标准输入读。`--json` 输出给程序用。

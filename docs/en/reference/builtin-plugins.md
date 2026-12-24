@@ -584,7 +584,7 @@ and compaction behaviour.
 Inline UI: the model writes `kt.ui` components (tables, charts, diagrams,
 stats, tabs, inputs, buttons) as `<ui>` blocks inside its normal replies.
 Implementation: `src/kohakuterrarium/builtins/plugins/ui_declarative/` and
-`src/kohakuterrarium/builtins/kt_ui/markup.py`.
+`src/kohakuterrarium/builtins/kt_ui/markup/`.
 
 ### Behaviour
 
@@ -597,9 +597,11 @@ Implementation: `src/kohakuterrarium/builtins/plugins/ui_declarative/` and
   `info("ui:<name>")` returns their props and an example. When the model
   cannot call `info`, every component is written out. Headless creatures
   never get the part.
-- A block that fails to convert or validate is drawn as an error box; the
-  next model request carries one note naming the block and its errors, with
-  the props (and an example) of each component the errors name.
+- Blocks are read forgivingly, and a mistake costs only the part it is in (see
+  [What a block may look like](../guides/chat-widgets.md#what-a-block-may-look-like)).
+  When a part did not reach the user, or a block has no `</ui>`, the next model
+  request carries one note that names it, with the props (and an example) of the
+  components concerned.
 - A button or form `send` posts its text as the user's next message.
 
 The plugin has no options (an old `default_surface` option is accepted and

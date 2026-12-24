@@ -114,9 +114,10 @@ def recent_sessions() -> list[dict]:
     ]
 
 
-def _called(path: Path) -> str:
-    saved = read_entry_from_disk(path)
-    return one_line(saved.shown if saved else "", 60) or normalize_session_stem(path)
+def _called(row: Row) -> str:
+    parts = (saved for part in row.parts if (saved := read_entry_from_disk(part)))
+    shown = next(filter(None, (saved.shown for saved in parts)), "")
+    return one_line(shown, 60) or normalize_session_stem(row.path)
 
 
 def saved_name(session: str) -> str:
@@ -209,7 +210,7 @@ class Sessions:
                 shell.app.notify(said, "error")
                 return
             if away := out_of_reach(row, status or {}):
-                name = await asyncio.to_thread(_called, path)
+                name = await asyncio.to_thread(_called, row)
                 shell.app.notify(away_words(say, name, away), "warning", 8)
                 return
             if len(row.parts) == 1:

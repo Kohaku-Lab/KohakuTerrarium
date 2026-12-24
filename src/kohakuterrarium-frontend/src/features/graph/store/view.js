@@ -41,6 +41,7 @@ export const AUTO_COLLAPSE_CREATURES = 24
 const PREFS_KEY = "kt.graph.prefs.v1"
 const POSITIONS_KEY = "kt.graph.positions.v1"
 const SCOPES_KEY = "kt.graph.scopes.v1"
+const OPENED_KEY = "kt.graph.opened.v1"
 
 const _factories = new Map()
 
@@ -104,7 +105,7 @@ function setupView(key) {
   const sample = ref(null)
   const layoutNonce = ref(0)
   // Opened nodes: id → {width, height, tab}.
-  const opened = ref({})
+  const opened = ref(readLocalJsonPref(OPENED_KEY, {})?.[key] || {})
   const viewportAspect = ref(DEFAULT_ASPECT)
   const overrides = ref(readLocalJsonPref(POSITIONS_KEY, {}) || {})
 
@@ -134,6 +135,14 @@ function setupView(key) {
   const model = computed(() => sampleModel.value || live.model)
   const index = computed(() => indexModel(model.value))
   const isSample = computed(() => !!sample.value)
+
+  watch(opened, (now) => {
+    const there = indexModel(live.model)
+    const kept = Object.entries(now).filter(([id]) => there.has(id))
+    const { [key]: _before, ...others } = readLocalJsonPref(OPENED_KEY, {}) || {}
+    const mine = kept.length ? { [key]: Object.fromEntries(kept) } : {}
+    writeLocalJsonPref(OPENED_KEY, { ...others, ...mine })
+  })
 
   const effectiveSessionId = computed(() => {
     const id = sessionId.value
