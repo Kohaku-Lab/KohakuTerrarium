@@ -143,7 +143,7 @@ Besides the [commands every interface has](../reference/builtins.md#user-command
 | `/older`, `/copy` | Load older turns; copy the last reply. |
 | `/logs` | The newest log lines. |
 | `/invite` | Invite an agent from outside KT. |
-| `/gem` | How to set up a [Gem](gems.md), a creature that looks after your whole KT. |
+| `/gems` | How to set up a [Gems](gems.md), a creature that looks after your whole KT. |
 | `/exit` | Leave. A session in a KT server keeps running; `/stop` stops it there. |
 
 ## Language

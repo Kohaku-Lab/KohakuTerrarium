@@ -129,7 +129,7 @@ KT, in groups:
 
 - **Sessions**, running and saved, by title and words, with the same search as History. The last
   line opens History with everything that was found.
-- **Gems** and their chat apps, or the way to a first Gem.
+- **Gems** and their chat apps, or the way to a first Gems.
 - **Settings**, by the words the search in Settings knows, and the **pages** of KT.
 - **Commands**: a new session, the practice session, the pages and tools of the session on screen,
   the running creatures, and the commands of extensions.
@@ -138,7 +138,7 @@ With nothing typed it shows the latest sessions, the Gems and the pages; on a KT
 few things to begin with. A leading sign asks for one kind: `>` commands, `#` sessions, `@` Gems,
 `/` settings and pages.
 
-The search in Settings leads the other way too: what is not a setting (a Gem, Discord, the canvas,
+The search in Settings leads the other way too: what is not a setting (a Gems, Discord, the canvas,
 the graph) is listed under "Elsewhere in KT".
 
 ## Dashboard refresh preference

@@ -319,7 +319,7 @@ Side effects: the index is rebuilt on first request or after 30 seconds.
 
 Each row also has `"project": {"id", "name"}` (the session's project, see
 [Projects](#projects)) or `null`, and `"kept_by": {"kind": "gem", "id"}` for
-the session a [Gem](../guides/gems.md) lives in, else `null`. Under multi-user auth
+the session a [Gems](../guides/gems.md) lives in, else `null`. Under multi-user auth
 the list reads the calling user's session folder only.
 
 ### `GET /api/sessions/open`
@@ -699,7 +699,7 @@ logged in gets 401.
 | `PATCH \| DELETE /api/gems/{gem_id}/work/{item_id}` | Change or remove an entry; an empty `wake` ends its times. |
 | `GET /api/gems/{gem_id}/results` | What it told the user, newest first. |
 | `POST /api/gems/{gem_id}/results/{result_id}/opened` | Mark a result as read. |
-| `GET /api/gems/{gem_id}/chat` | The chat apps that are installed with their steps, and the bots of this Gem with state, problems, places and who is heard. `pair` (`{code, url}`) is set until the owner has sent the code to the bot. |
+| `GET /api/gems/{gem_id}/chat` | The chat apps that are installed with their steps, and the bots of this Gems with state, problems, places and who is heard. `pair` (`{code, url}`) is set until the owner has sent the code to the bot. |
 | `GET /api/gems/{gem_id}/chat/symbols` · `GET /api/gems/{gem_id}/chat/symbols/picture` | The emoji and stickers of its chat apps as `[{token, key}]`, and the picture of one (`key`) as it came. |
 | `POST /api/gems/{gem_id}/chat/links` | Connect a bot: `app`, `token`, `language`. 400 with a sentence that says what to click. |
 | `POST /api/gems/{gem_id}/chat/links/{link_id}/check` · `DELETE /api/gems/{gem_id}/chat/links/{link_id}` | Ask the app again and reconnect; or remove the bot with its token. |
@@ -1177,7 +1177,7 @@ enablement, `401` missing/invalid admin token, `404` unknown component,
 
 #### `GET /api/settings/ui-prefs`
 
-`{"values": {...}}`. `kt.everywhere` holds the values a Gem or an outside agent set for
+`{"values": {...}}`. `kt.everywhere` holds the values a Gems or an outside agent set for
 every browser of the user: the key, and when it was set in milliseconds.
 
 #### `POST /api/settings/ui-prefs`

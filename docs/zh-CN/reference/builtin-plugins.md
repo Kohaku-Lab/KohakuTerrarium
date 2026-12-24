@@ -29,7 +29,7 @@ KohakuTerrarium 附带以下运行时插件。它们在框架里没有任何特�
 | [`ui.view`](#uiview) | 50 | `contribute_tools` | 加入 `adjust_view`：agent 提出视图修改，由用户套用（渲染器 `kt.view`）。默认关闭。 |
 | [`browser`](#browser) | 0 | `contribute_tools`、`runtime_services`、`pre_tool_execute`、`get_prompt_content`、`on_disable` | 由六个 `browser_*` 工具驱动的交互式 Chromium。 |
 | [`computer`](#computer) | 0 | `contribute_tools`、`runtime_services`、`pre_llm_call`、`get_prompt_content`、`get_tool_visibility` | 生物自己的桌面，以 `computer_look` 与 `computer_do` 操作。 |
-| `gems` | 40 | `contribute_tools`、`get_prompt_content`、`get_tool_visibility` | [Gem](../guides/gems.md) 的工具（`kt_*`）与提示词。由 KT server 为 Gem 打开；在其他生物里不增加任何东西。 |
+| `gems` | 40 | `contribute_tools`、`get_prompt_content`、`get_tool_visibility` | [Gems](../guides/gems.md) 的工具（`kt_*`）与提示词。由 KT server 为 Gems 打开；在其他生物里不增加任何东西。 |
 
 `pre_*` hook 由 priority 低的先运行。上面的顺序是默认的注册顺序。
 

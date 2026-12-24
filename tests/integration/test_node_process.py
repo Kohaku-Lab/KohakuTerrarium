@@ -828,7 +828,7 @@ class TestNodeProcessIntegration:
             stopped = _until(lambda: _stopped(ann))
             assert stopped["next_try"] == round(clock.now() + 600)
             ended = [r.was_doing for r in caplog.records if hasattr(r, "was_doing")]
-            assert len(ended) == 3 and "a wake of the Gem Ruby" in ended[-1]
+            assert len(ended) == 3 and "a wake of Ruby (Gems)" in ended[-1]
             asked = ann.get("/api/gems/ruby")
             again = time.strftime("%H:%M", time.localtime(stopped["next_try"]))
             assert asked.status_code == 503 and again in asked.json()["detail"]

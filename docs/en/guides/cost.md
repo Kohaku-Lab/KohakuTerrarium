@@ -37,7 +37,7 @@ tiers. An endpoint that reports the dollars itself, such as OpenRouter, is belie
 - **A model without a known price** is named as such, with its tokens. They are in no amount.
 - **Older sessions**, recorded without a cost, are estimated from their tokens.
 
-KT has no page that adds up all sessions. Ask a [Gem](gems.md), or an outside agent that manages this
+KT has no page that adds up all sessions. Ask a [Gems](gems.md), or an outside agent that manages this
 KT: it can tell what was used today and in the last days, by session, creature and model, and what is
 left of a Codex or Grok subscription.
 

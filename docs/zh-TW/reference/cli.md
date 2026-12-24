@@ -257,7 +257,7 @@ kt link remove NAME [--session NAME | --kt] [--url URL]
 - `--privileged`：代理可以改動整張圖，和你自己加入的生物相同。
 - `--at`：代理在另一台機器時，它連到這個伺服器的位址。
 - `--session`：工作階段的 id 或名稱；只開著一個時不必寫。
-- `--kt`：不是一個工作階段，而是整個 KT：代理和 Gem 一樣管理它。
+- `--kt`：不是一個工作階段，而是整個 KT：代理和 Gems 一樣管理它。
 - `--url`：要詢問的 KT 伺服器；預設是這台機器上 `kt serve` 啟動的那個。
 
 代理自己用的是 `kt-link`（`kt link` 後面接 `join`、`who`、`send`、`ask`、`wait`、`read` 等是同一個程式）；
@@ -407,7 +407,7 @@ kt config provider edit <name>
 kt config provider delete <name> [--presets | --no-presets]
 ```
 
-`--presets` 會一起刪除該 provider 的 preset，`--no-presets` 會保留它們。兩者都沒給時，在終端機裡會列出名稱並詢問，在指令稿裡則保留。保留的 preset 在重新加入同名 provider 後就能繼續使用。指令會說明哪些設定（例如預設模型或某個 Gem）現在沒有可用的模型。
+`--presets` 會一起刪除該 provider 的 preset，`--no-presets` 會保留它們。兩者都沒給時，在終端機裡會列出名稱並詢問，在指令稿裡則保留。保留的 preset 在重新加入同名 provider 後就能繼續使用。指令會說明哪些設定（例如預設模型或某個 Gems）現在沒有可用的模型。
 
 ### `kt config llm` (別名：`kt config model`、`kt config preset`)
 
@@ -649,31 +649,31 @@ kt drive --session <id> [--json] {list | show | create | assign | transition | d
 
 ---
 
-## Gem：`kt gem`
+## Gems：`kt gems`
 
-[Gem](../guides/gems.md) 是照看你整個 KT、會自己醒來的生物。Gem 住在 KT server
+[Gems](../guides/gems.md) 是照看你整個 KT、會自己醒來的生物。Gems 住在 KT server
 裡：每個指令都向執行中的 server 發出，沒有就在背景啟動一個。
 
 ```
-kt gem [--json] {list | new | show | open | wake | rest | diary | work | connect | chat | set | remove}
+kt gems [--json] {list | new | show | open | wake | rest | diary | work | connect | chat | set | remove}
 ```
 
-- `--json`：印出 server 的回答。`<gem>` 是名稱或 id。
+- `--json`：印出 server 的回答。`<name>` 是名稱或 id。
 
 | 子指令 | 形式 | 說明 |
 |---|---|---|
-| `list` | `list` | 所有 Gem 與各自下次醒來的時間。預設子指令。 |
+| `list` | `list` | 所有 Gems 與各自下次醒來的時間。預設子指令。 |
 | `new` | `new <name> [--for TEXT] [--folder PATH] [--model M] [--creature C] [--rhythm day\|patrol\|steady]` | 設定一個新的，它立刻醒來。它看得到整個 KT；`--folder` 是請它特別留意的資料夾，可以給多次。 |
-| `show` | `show <gem>` | 狀態與所有設定。 |
-| `open` | `open <gem>` | 在終端 UI 裡和它說話。 |
-| `wake` | `wake <gem>` | 立刻叫醒，休息中也一樣。 |
-| `rest` | `rest <gem> [--end]` | 休息到隔天早上；`--end` 結束休息。 |
-| `diary` | `diary <gem> [-n N]` | 它做了什麼，最新的在前（預設 10 筆）。 |
-| `work` | `work <gem> [words ...] [--wake WHEN]` | 未完成的清單；帶文字則新增一項。 |
-| `connect` | `connect <gem> [--app APP]` | 一步一步連接聊天應用（例如 Discord）的機器人；在終端機裡會問是哪一個；`--app` 直接指定。見[指南](../guides/gems.md#在-discord-裡)。 |
-| `chat` | `chat <gem> [--place NAME [--kind mine\|group] [--everybody on\|off] [--collect SECONDS] [--typing on\|off] [--hear NAME] [--ignore NAME] [--forget]] [--check] [--disconnect BOT]` | 連到了哪裡、誰會被聽到；加上參數就是修改。 |
-| `set` | `set <gem> <key=value ...>` | 修改設定，見[指南](../guides/gems.md#設定)。 |
-| `remove` | `remove <gem>` | 連同清單與日記一起移除。它的工作階段留著。 |
+| `show` | `show <name>` | 狀態與所有設定。 |
+| `open` | `open <name>` | 在終端 UI 裡和它說話。 |
+| `wake` | `wake <name>` | 立刻叫醒，休息中也一樣。 |
+| `rest` | `rest <name> [--end]` | 休息到隔天早上；`--end` 結束休息。 |
+| `diary` | `diary <name> [-n N]` | 它做了什麼，最新的在前（預設 10 筆）。 |
+| `work` | `work <name> [words ...] [--wake WHEN]` | 未完成的清單；帶文字則新增一項。 |
+| `connect` | `connect <name> [--app APP]` | 一步一步連接聊天應用（例如 Discord）的機器人；在終端機裡會問是哪一個；`--app` 直接指定。見[指南](../guides/gems.md#在-discord-裡)。 |
+| `chat` | `chat <name> [--place NAME [--kind mine\|group] [--everybody on\|off] [--collect SECONDS] [--typing on\|off] [--hear NAME] [--ignore NAME] [--forget]] [--check] [--disconnect BOT]` | 連到了哪裡、誰會被聽到；加上參數就是修改。 |
+| `set` | `set <name> <key=value ...>` | 修改設定，見[指南](../guides/gems.md#設定)。 |
+| `remove` | `remove <name>` | 連同清單與日記一起移除。它的工作階段留著。 |
 
 ---
 
@@ -703,7 +703,7 @@ kt app [--port 8001] [--log-level ...]
 kt app --quit
 ```
 
-- 裡面住著 Gem 時，關閉視窗後 KT 會繼續執行；下一次 `kt app` 會打開它的視窗。見[指南](../guides/desktop-app.md#kt-app-與-gem)。
+- 裡面住著 Gems 時，關閉視窗後 KT 會繼續執行；下一次 `kt app` 會打開它的視窗。見[指南](../guides/desktop-app.md#kt-app-與-gems)。
 - `--quit`：結束沒有視窗的 KT。視窗還開著時不做任何事，並以 1 結束；請在視窗裡結束。
 
 ### `kt serve`

@@ -4,7 +4,7 @@ export default {
     "gems.setup.steps": "Steps",
     "gems.setup.step1": "Who it is",
     "gems.setup.step1About":
-      "A Gem wakes by itself, looks for something useful to do, and does it. It finds nothing quite often. Then it says nothing. Ask it how KT works, or have it change a setting for you.",
+      "Gems wakes by itself, looks for something useful to do, and does it. It finds nothing quite often. Then it says nothing. Ask it how KT works, or have it change a setting for you.",
     "gems.setup.step2": "What it looks after",
     "gems.setup.reach":
       "It sees every session and project of this KT, new ones too, and can read files anywhere on this machine.",
@@ -14,8 +14,8 @@ export default {
     "gems.setup.step3About": "It always wakes again, at least once a day.",
     "gems.setup.name": "Name",
     "gems.setup.creature": "Made from",
-    "gems.setup.ownCreature": "The built-in Gem",
-    "gems.setup.creatureHint": "Any creature can be a Gem. It keeps its own tools and prompt.",
+    "gems.setup.ownCreature": "The built-in Gems",
+    "gems.setup.creatureHint": "Any creature can be a Gems. It keeps its own tools and prompt.",
     "gems.setup.model": "Model",
     "gems.setup.noModel": "No model yet",
     "gems.setup.noModelHint":
@@ -72,7 +72,7 @@ export default {
     "gems.setup.steps": "步驟",
     "gems.setup.step1": "它是誰",
     "gems.setup.step1About":
-      "Gem 會自己醒來，找有用的事，然後去做。常常找不到，那它就不說話。也可以問它 KT 怎麼用，或叫它幫你改設定。",
+      "Gems 會自己醒來，找有用的事，然後去做。常常找不到，那它就不說話。也可以問它 KT 怎麼用，或叫它幫你改設定。",
     "gems.setup.step2": "它顧什麼",
     "gems.setup.reach":
       "這個 KT 的每個工作階段和專案它都看得到，以後新增的也是。這台電腦上任何地方的檔案，它都能讀。",
@@ -82,8 +82,8 @@ export default {
     "gems.setup.step3About": "它永遠會再醒來，每天至少一次。",
     "gems.setup.name": "名字",
     "gems.setup.creature": "以哪個生物為底",
-    "gems.setup.ownCreature": "內建的 Gem",
-    "gems.setup.creatureHint": "任何生物都能當 Gem，工具和提示詞照舊。",
+    "gems.setup.ownCreature": "內建的 Gems",
+    "gems.setup.creatureHint": "任何生物都能當 Gems，工具和提示詞照舊。",
     "gems.setup.model": "模型",
     "gems.setup.noModel": "還沒有模型",
     "gems.setup.noModelHint": "KT 還沒有連接模型。沒有模型，它醒來也做不了事。",
@@ -138,7 +138,7 @@ export default {
     "gems.setup.steps": "步骤",
     "gems.setup.step1": "它是谁",
     "gems.setup.step1About":
-      "Gem 会自己醒来，找有用的事，然后去做。常常找不到，那它就不说话。也可以问它 KT 怎么用，或叫它帮你改设置。",
+      "Gems 会自己醒来，找有用的事，然后去做。常常找不到，那它就不说话。也可以问它 KT 怎么用，或叫它帮你改设置。",
     "gems.setup.step2": "它照看什么",
     "gems.setup.reach":
       "这个 KT 的每个会话和项目它都看得到，以后新增的也是。这台电脑上任何地方的文件，它都能读。",
@@ -148,8 +148,8 @@ export default {
     "gems.setup.step3About": "它永远会再醒来，每天至少一次。",
     "gems.setup.name": "名字",
     "gems.setup.creature": "以哪个生物为底",
-    "gems.setup.ownCreature": "内置的 Gem",
-    "gems.setup.creatureHint": "任何生物都能当 Gem，工具和提示词照旧。",
+    "gems.setup.ownCreature": "内置的 Gems",
+    "gems.setup.creatureHint": "任何生物都能当 Gems，工具和提示词照旧。",
     "gems.setup.model": "模型",
     "gems.setup.noModel": "还没有模型",
     "gems.setup.noModelHint": "KT 还没有连接模型。没有模型，它醒来也做不了事。",
@@ -202,9 +202,9 @@ export default {
   },
   ja: {
     "gems.setup.steps": "ステップ",
-    "gems.setup.step1": "どんな Gem か",
+    "gems.setup.step1": "どんな Gems か",
     "gems.setup.step1About":
-      "Gem は自分で起きて、役に立つことを探し、実行します。何も見つからないこともよくあり、そのときは何も言いません。KT の使い方を聞いたり、設定の変更を頼んだりもできます。",
+      "Gems は自分で起きて、役に立つことを探し、実行します。何も見つからないこともよくあり、そのときは何も言いません。KT の使い方を聞いたり、設定の変更を頼んだりもできます。",
     "gems.setup.step2": "見守るもの",
     "gems.setup.reach":
       "この KT のセッションとプロジェクトは、あとから増えるものも含めてすべて見えます。このコンピューターのファイルは、どこにあっても読めます。",
@@ -214,9 +214,9 @@ export default {
     "gems.setup.step3About": "少なくとも一日に一度は、必ずまた起きます。",
     "gems.setup.name": "名前",
     "gems.setup.creature": "もとになるクリーチャー",
-    "gems.setup.ownCreature": "内蔵の Gem",
+    "gems.setup.ownCreature": "内蔵の Gems",
     "gems.setup.creatureHint":
-      "どのクリーチャーも Gem になれます。ツールとプロンプトはそのままです。",
+      "どのクリーチャーも Gems になれます。ツールとプロンプトはそのままです。",
     "gems.setup.model": "モデル",
     "gems.setup.noModel": "モデルがありません",
     "gems.setup.noModelHint":
@@ -250,7 +250,7 @@ export default {
     "gems.setup.aDay": "一日およそ {usd} ドル",
     "gems.setup.wakes": "一日におよそ {n} 回起きる",
     "gems.setup.costHint":
-      "{model} での見積もりです。Gem が始めるセッションも含みます。上限ではありません。",
+      "{model} での見積もりです。Gems が始めるセッションも含みます。上限ではありません。",
     "gems.setup.costSubscription":
       "サブスクリプションに含まれます。金額は {model} を API で使った場合の見積もりで、始めたセッションの分も含みます。",
     "gems.setup.costUnknown": "このモデルの価格がわからないため、起きる回数だけを示しています。",
@@ -271,9 +271,9 @@ export default {
   },
   ko: {
     "gems.setup.steps": "단계",
-    "gems.setup.step1": "어떤 Gem인가",
+    "gems.setup.step1": "어떤 Gems인가",
     "gems.setup.step1About":
-      "Gem은 스스로 일어나 도움이 될 일을 찾아서 합니다. 찾지 못할 때도 많고, 그럴 때는 아무 말도 하지 않습니다. KT 사용법을 물어보거나 설정을 바꿔 달라고 할 수도 있습니다.",
+      "Gems는 스스로 일어나 도움이 될 일을 찾아서 합니다. 찾지 못할 때도 많고, 그럴 때는 아무 말도 하지 않습니다. KT 사용법을 물어보거나 설정을 바꿔 달라고 할 수도 있습니다.",
     "gems.setup.step2": "돌보는 것",
     "gems.setup.reach":
       "이 KT의 모든 세션과 프로젝트를 볼 수 있고, 나중에 생기는 것도 마찬가지입니다. 이 컴퓨터 어디에 있는 파일이든 읽을 수 있습니다.",
@@ -283,9 +283,9 @@ export default {
     "gems.setup.step3About": "적어도 하루에 한 번은 반드시 다시 일어납니다.",
     "gems.setup.name": "이름",
     "gems.setup.creature": "바탕이 되는 크리처",
-    "gems.setup.ownCreature": "기본 제공 Gem",
+    "gems.setup.ownCreature": "기본 제공 Gems",
     "gems.setup.creatureHint":
-      "어떤 크리처든 Gem이 될 수 있습니다. 도구와 프롬프트는 그대로입니다.",
+      "어떤 크리처든 Gems가 될 수 있습니다. 도구와 프롬프트는 그대로입니다.",
     "gems.setup.model": "모델",
     "gems.setup.noModel": "아직 모델 없음",
     "gems.setup.noModelHint":
@@ -320,9 +320,9 @@ export default {
     "gems.setup.aDay": "하루 약 {usd}달러",
     "gems.setup.wakes": "하루 약 {n}번 일어남",
     "gems.setup.costHint":
-      "{model} 기준 추정치이며 Gem이 시작한 세션도 포함합니다. 한도가 아닙니다.",
+      "{model} 기준 추정치이며 Gems가 시작한 세션도 포함합니다. 한도가 아닙니다.",
     "gems.setup.costSubscription":
-      "구독에 포함됩니다. 금액은 {model} 모델을 API로 쓸 때의 추정치이며 Gem이 시작한 세션도 포함합니다.",
+      "구독에 포함됩니다. 금액은 {model} 모델을 API로 쓸 때의 추정치이며 Gems가 시작한 세션도 포함합니다.",
     "gems.setup.costUnknown": "이 모델의 가격을 알 수 없어 일어나는 횟수만 표시합니다.",
     "gems.setup.dotFixed": "정해진 시간",
     "gems.setup.dotOwn": "스스로 정한 시간 (예)",
@@ -343,7 +343,7 @@ export default {
     "gems.setup.steps": "Schritte",
     "gems.setup.step1": "Wer es ist",
     "gems.setup.step1About":
-      "Ein Gem wacht von selbst auf, sucht etwas Nützliches und tut es. Oft findet es nichts. Dann sagt es auch nichts. Du kannst es auch fragen, wie KT funktioniert, oder es eine Einstellung ändern lassen.",
+      "Ein Gems wacht von selbst auf, sucht etwas Nützliches und tut es. Oft findet es nichts. Dann sagt es auch nichts. Du kannst es auch fragen, wie KT funktioniert, oder es eine Einstellung ändern lassen.",
     "gems.setup.step2": "Worum es sich kümmert",
     "gems.setup.reach":
       "Es sieht jede Sitzung und jedes Projekt dieses KT, auch neue, und kann Dateien überall auf diesem Rechner lesen.",
@@ -353,8 +353,8 @@ export default {
     "gems.setup.step3About": "Es wacht immer wieder auf, mindestens einmal am Tag.",
     "gems.setup.name": "Name",
     "gems.setup.creature": "Gemacht aus",
-    "gems.setup.ownCreature": "Das eingebaute Gem",
-    "gems.setup.creatureHint": "Jede Kreatur kann ein Gem sein. Werkzeuge und Prompt behält sie.",
+    "gems.setup.ownCreature": "Das eingebaute Gems",
+    "gems.setup.creatureHint": "Jede Kreatur kann ein Gems sein. Werkzeuge und Prompt behält sie.",
     "gems.setup.model": "Modell",
     "gems.setup.noModel": "Noch kein Modell",
     "gems.setup.noModelHint":

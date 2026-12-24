@@ -49,7 +49,7 @@ LOCAL_COMMANDS = [
         "name": "invite",
         "desc": "an agent outside KT (Claude Code, Codex, …) into this session; who was",
     },
-    {"name": "gem", "desc": "a creature that looks after your whole KT by itself"},
+    {"name": "gems", "desc": "a creature that looks after your whole KT by itself"},
     {"name": "rename", "args": "<title>", "desc": "title this session"},
     {
         "name": "export",
@@ -201,7 +201,7 @@ async def run_command(shell: Any, text: str, echo: bool = True) -> None:
         case "invite":
             await shell.guests.open()
             return
-        case "gem":
+        case "gems" | "gem":
             await show_how(shell)
             return
         case "older":

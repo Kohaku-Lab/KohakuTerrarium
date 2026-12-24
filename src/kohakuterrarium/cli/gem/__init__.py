@@ -1,1 +1,1 @@
-"""``kt gem``: the Gems of the running KT server."""
+"""``kt gems``: the Gems of the running KT server."""

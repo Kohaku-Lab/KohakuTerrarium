@@ -286,7 +286,7 @@ Side effect：索引在第一次請求或 30 秒過後會重建。
 `id`、`conversation_id`、`runtime_id`、`saved_name`、`config_name`、`type`、
 `status`、`is_live`、`pwd`、`node_id`、`creatures`、`last_active` 與 `project`
 （`{"id", "name"}` 或 `null`，規則與 `GET /api/sessions` 相同），還有 `kept_by`：
-Gem 自己住的工作階段是 `{"kind": "gem", "id"}`，其他是 `null`；`GET /api/sessions` 的列也有。執行中的列另有 `turn`（`state`、
+Gems 自己住的工作階段是 `{"kind": "gem", "id"}`，其他是 `null`；`GET /api/sessions` 的列也有。執行中的列另有 `turn`（`state`、
 `started_at`、`ended_at`、`creature`，以及正在執行的工具或子代理名稱 `job`，沒有時為
 `null`；狀態不明時整個為 `null`）、`waiting`（正在等使用者回答的生物名稱）與 `asks`（各自的問題：
 `creature`、`id`、`tool` 與 `subagent`（不是工具核准時為空），以及 `text`，即呼叫或問題的第一行，
@@ -557,13 +557,13 @@ job 不存在時回傳 404。
 讓生物接著做被中斷的回合（其回合狀態帶有 `"cut_off": true`）。Response：
 `{"going": bool}`，沒有這樣的回合時為 `false`。
 
-## Gem
+## Gems
 
-呼叫者帳號的 [Gem](../guides/gems.md)。開啟帳號時，未登入得到 401。
+呼叫者帳號的 [Gems](../guides/gems.md)。開啟帳號時，未登入得到 401。
 
 | Method + path | 用途 |
 |---|---|
-| `GET /api/gems` | 帳號的所有 Gem：狀態、下次醒來、未完成項目、新結果，以及 `ringing`（`id`、`at`、`text`）：已經到通知時間的未讀結果。 |
+| `GET /api/gems` | 帳號的所有 Gems：狀態、下次醒來、未完成項目、新結果，以及 `ringing`（`id`、`at`、`text`）：已經到通知時間的未讀結果。 |
 | `POST /api/gems` | 新增一個：`name`、`purpose`、`looks_after`、`creature`、`model`、`color`、`settings`。它立刻醒來。 |
 | `GET /api/gems/options` | 節奏、可用的時間寫法與預設設定。 |
 | `GET \| PATCH \| DELETE /api/gems/{gem_id}` | 讀取（含所有設定）、修改給出的欄位，或移除。工作階段留著。 |
@@ -575,7 +575,7 @@ job 不存在時回傳 404。
 | `PATCH \| DELETE /api/gems/{gem_id}/work/{item_id}` | 修改或移除一項；空的 `wake` 取消它的時間。 |
 | `GET /api/gems/{gem_id}/results` | 它告訴使用者的結果，最新的在前。 |
 | `POST /api/gems/{gem_id}/results/{result_id}/opened` | 標記為已讀。 |
-| `GET /api/gems/{gem_id}/chat` | 已安裝的聊天應用與設定步驟，以及這個 Gem 的機器人：狀態、問題、地點、誰會被聽到。擁有者把代碼傳給機器人之前有 `pair`（`{code, url}`）。 |
+| `GET /api/gems/{gem_id}/chat` | 已安裝的聊天應用與設定步驟，以及這個 Gems 的機器人：狀態、問題、地點、誰會被聽到。擁有者把代碼傳給機器人之前有 `pair`（`{code, url}`）。 |
 | `GET /api/gems/{gem_id}/chat/symbols` · `GET /api/gems/{gem_id}/chat/symbols/picture` | 它的聊天應用裡的表情與貼圖（`[{token, key}]`），以及其中一個（`key`）的原圖。 |
 | `POST /api/gems/{gem_id}/chat/links` | 連接機器人：`app`、`token`、`language`。不行時是 400，並用一句話說明該按哪裡。 |
 | `POST /api/gems/{gem_id}/chat/links/{link_id}/check` · `DELETE /api/gems/{gem_id}/chat/links/{link_id}` | 再問一次應用並重新連線；或移除機器人與它的 token。 |
@@ -585,7 +585,7 @@ job 不存在時回傳 404。
 
 ## 共生者
 
-在 KT 外面管理呼叫者帳號的整個 KT 的代理，見[共生者](../guides/symbionts.md#整個-kt)。帳號和 laboratory host 的規則和 Gem 相同。
+在 KT 外面管理呼叫者帳號的整個 KT 的代理，見[共生者](../guides/symbionts.md#整個-kt)。帳號和 laboratory host 的規則和 Gems 相同。
 
 | 方法與路徑 | 用途 |
 |---|---|
@@ -986,7 +986,7 @@ KT 幾天後刪除[自己的記錄檔](configuration.md#記錄檔-logsjson)：`{
 
 #### `GET /api/settings/ui-prefs`
 
-`{"values": {...}}`。`kt.everywhere` 記錄 Gem 或外部代理為使用者的每個瀏覽器設定了哪些值：鍵，以及設定的時間（毫秒）。
+`{"values": {...}}`。`kt.everywhere` 記錄 Gems 或外部代理為使用者的每個瀏覽器設定了哪些值：鍵，以及設定的時間（毫秒）。
 
 #### `POST /api/settings/ui-prefs`
 
@@ -1155,7 +1155,7 @@ Response：`{"status": "removed", "name"}`。
 
 ### `WS /ws/page`
 
-打開著的頁面告訴該帳號的管理者（Gem、外部代理）使用者在哪裡，並顯示它們用 `kt_point` 指出的地方。不含使用者輸入的內容。
+打開著的頁面告訴該帳號的管理者（Gems、外部代理）使用者在哪裡，並顯示它們用 `kt_point` 指出的地方。不含使用者輸入的內容。
 
 - 送入：其中一項改變時 `{type: "here", place, layout, language, visible}`；
   `{type: "answer", ask, controls}` 或 `{type: "answer", ask, shown}`；使用者每走一步

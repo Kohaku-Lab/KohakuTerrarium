@@ -222,12 +222,12 @@ WORDS: dict[str, tuple[str, ...]] = {
         "웹 화면 없이(KT 개발자용)",
         "Ohne Weboberfläche (für Entwickler von KT)",
     ),
-    "End a KT that goes on without a window because a Gem lives in it": (
-        "結束因為有 Gem 而沒有視窗仍繼續執行的 KT",
-        "结束因为有 Gem 而没有窗口仍继续运行的 KT",
-        "Gem がいるためにウィンドウなしで動き続けている KT を終了する",
-        "Gem이 살고 있어 창 없이 계속 실행 중인 KT를 종료",
-        "Ein KT beenden, das ohne Fenster weiterläuft, weil ein Gem darin lebt",
+    "End a KT that goes on without a window because a Gems lives in it": (
+        "結束因為有 Gems 而沒有視窗仍繼續執行的 KT",
+        "结束因为有 Gems 而没有窗口仍继续运行的 KT",
+        "Gems がいるためにウィンドウなしで動き続けている KT を終了する",
+        "Gems가 살고 있어 창 없이 계속 실행 중인 KT를 종료",
+        "Ein KT beenden, das ohne Fenster weiterläuft, weil ein Gems darin lebt",
     ),
     "The port the window uses": (
         "視窗使用的連接埠",

@@ -197,7 +197,7 @@ def add_app(subparsers: Any) -> None:
     parser.add_argument(
         "--quit",
         action="store_true",
-        help="End a KT that goes on without a window because a Gem lives in it",
+        help="End a KT that goes on without a window because a Gems lives in it",
     )
     parser.add_argument(
         "--port", type=int, default=8001, help="The port the window uses"

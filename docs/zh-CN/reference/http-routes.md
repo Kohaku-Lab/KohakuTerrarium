@@ -215,7 +215,7 @@ tags:
 | `GET /api/projects/{project_id}/session-order` | Return or initialize the stored order for a project's saved sessions. |  |
 | `PUT /api/projects/{project_id}/session-order` | Replace the stored order for a project's saved sessions. | `{order*}` |
 
-## Gem
+## Gems
 
 | Route | Purpose | Takes |
 |---|---|---|

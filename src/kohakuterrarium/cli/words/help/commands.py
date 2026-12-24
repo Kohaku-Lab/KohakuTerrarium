@@ -237,10 +237,10 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Drives einer gespeicherten Sitzung ansehen und verwalten",
     ),
     "Creatures that look after your whole KT and wake by themselves": (
-        "Gem：照看整個 KT、會自己醒來的生物",
-        "Gem：照看整个 KT、会自己醒来的生物",
-        "Gem：KT 全体を見守り、自分で目を覚ますクリーチャー",
-        "Gem: KT 전체를 돌보고 스스로 깨어나는 크리처",
+        "Gems：照看整個 KT、會自己醒來的生物",
+        "Gems：照看整个 KT、会自己醒来的生物",
+        "Gems：KT 全体を見守り、自分で目を覚ますクリーチャー",
+        "Gems: KT 전체를 돌보고 스스로 깨어나는 크리처",
         "Gems: Kreaturen, die sich um dein ganzes KT kümmern und von selbst aufwachen",
     ),
     "Manage KohakuTerrarium configuration (providers, presets, keys, MCP)": (

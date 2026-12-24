@@ -147,7 +147,7 @@ KohakuTerrarium 自己运行的环境。在 launcher 管理的安装（桌面应
 除了 `tools`、`plugins` 和 `llm_presets`，包现在还可以提供：
 
 - `io:`：经包解析的输入/输出模块类
-- `chat_apps:`：用来联系 Gem 的聊天应用（[自定义模块](custom-modules.md#聊天应用)）
+- `chat_apps:`：用来联系 Gems 的聊天应用（[自定义模块](custom-modules.md#聊天应用)）
 - `triggers:`：经包解析的触发器类
 - `skills:`：可被生物发现的过程性技能包（`SKILL.md`）
 - `commands:`：控制器的 `##name##` 命令

@@ -883,7 +883,7 @@ async def _lessons(monkeypatch, tmp_path) -> None:
         running = asyncio.create_task(shell.run())
         await next_step("5/5  Sessions", "Finish")
         await _until(lambda: "Use KT from your phone" in screen(), "what comes next")
-        assert "kt gem new Ruby" in screen(), "nothing else leads to a Gem here"
+        assert "kt gems new Ruby" in screen(), "nothing else leads to a Gems here"
         assert setup_state.load().lesson == ""
 
         # on to a model, and to the question how to begin, without the lessons just had
@@ -1531,11 +1531,16 @@ class TestKtuiWorkflow:
             app.inject({"key": "ctrl+k"})
             await asyncio.sleep(0.2)
             app.inject({"text": "gem"})
-            await _until(lambda: "›   /gem " in screen(), "the command found first")
+            await _until(lambda: "›   /gems " in screen(), "the command found first")
             app.inject({"key": "enter"})
-            await _until(lambda: "kt gem connect Ruby" in screen(), "what to type")
+            await _until(lambda: "kt gems connect Ruby" in screen(), "what to type")
             app.inject({"key": "enter"})
             await _until(lambda: "message solo" in screen(), "the input box again")
+            # the former name of the command leads there too
+            await _type(app, "/gem")
+            await _until(lambda: "kt gems connect Ruby" in screen(), "the same card")
+            app.inject({"key": "enter"})
+            await _until(lambda: "message solo" in screen(), "the input box once more")
 
             # bare /model opens the picker (not a printed list); esc leaves the model alone
             before = creature.agent.llm_identifier()

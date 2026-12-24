@@ -1,4 +1,4 @@
-"""``kt gem --help``."""
+"""``kt gems --help``."""
 
 WORDS: dict[str, tuple[str, ...]] = {
     "Print the answer as JSON for programs": (
@@ -9,18 +9,18 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Die Antwort als JSON ausgeben, für Programme",
     ),
     "All Gems, and when each wakes next": (
-        "所有 Gem，以及各自下次什麼時候醒來",
-        "所有 Gem，以及各自下次什么时候醒来",
-        "すべての Gem と、次に目を覚ます時刻",
-        "모든 Gem과 다음에 깨어나는 때",
+        "所有 Gems，以及各自下次什麼時候醒來",
+        "所有 Gems，以及各自下次什么时候醒来",
+        "すべての Gems と、次に目を覚ます時刻",
+        "모든 Gems와 다음에 깨어나는 때",
         "Alle Gems und wann sie das nächste Mal aufwachen",
     ),
-    "Set up a Gem; it wakes at once": (
-        "設定一隻 Gem；它馬上就會醒來",
-        "设置一只 Gem；它马上就会醒来",
-        "Gem を用意する。すぐに目を覚まします",
-        "Gem을 만듭니다. 바로 깨어납니다",
-        "Ein Gem einrichten; es wacht sofort auf",
+    "Set up a Gems; it wakes at once": (
+        "設定一隻 Gems；它馬上就會醒來",
+        "设置一只 Gems；它马上就会醒来",
+        "Gems を用意する。すぐに目を覚まします",
+        "Gems를 만듭니다. 바로 깨어납니다",
+        "Ein Gems einrichten; es wacht sofort auf",
     ),
     "Its state and settings": (
         "它的狀態和設定",
@@ -46,8 +46,8 @@ WORDS: dict[str, tuple[str, ...]] = {
     "Remove it, its list and its diary; sessions stay": (
         "移除它、它的清單和日記；工作階段會留著",
         "移除它、它的列表和日记；会话会留着",
-        "Gem とそのリスト、日記を削除。セッションは残ります",
-        "Gem과 목록, 일기를 제거. 세션은 남습니다",
+        "Gems とそのリスト、日記を削除。セッションは残ります",
+        "Gems와 목록, 일기를 제거. 세션은 남습니다",
         "Es mit Liste und Tagebuch entfernen; Sitzungen bleiben",
     ),
     "Let it rest until the next morning": (

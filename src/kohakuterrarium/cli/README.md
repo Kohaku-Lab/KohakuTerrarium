@@ -28,7 +28,7 @@ constants, its handler in a module here, and one line in `COMMANDS`.
 | `marketplace.py` | `kt marketplace`: list / add / remove / refresh / search / info over marketplace sources                                |
 | `model.py`       | `kt model list/default/show`: compatibility wrapper that delegates to `config_cli`                                      |
 | `history.py`     | `kt history` with its short forms `kt search` / `kt embedding`: search, index, rebuild                                        |
-| `gem/`           | `kt gem`: the Gems of the running KT server over HTTP: set up, wake, rest, diary, list, settings (`gem.py`), chat apps (`chat.py`) |
+| `gem/`           | `kt gems`: the Gems of the running KT server over HTTP: set up, wake, rest, diary, list, settings (`gem.py`), chat apps (`chat.py`) |
 | `serve.py`       | `kt serve start/stop/status`: manage a detached web server process (PID + state files under `~/.kohakuterrarium/run/`)  |
 | `serve_on_demand.py` | The same server started in the background when none runs (`kt-ui --daemon`); it stops itself once unused |
 | `config/`        | `kt config` command group (`config.py`): unified LLM profile / backend / API-key / MCP management (+ interactive `prompts.py`) |

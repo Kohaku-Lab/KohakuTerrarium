@@ -73,7 +73,7 @@ def test_accounts_are_switched_on_and_off_again(tmp_path, browser, process):
         wait_until_sync(
             lambda: server.get(f"{path}/diary")["entries"]
             and server.get(path)["state"] != "working",
-            what="the wake of the Gem to end",
+            what="the wake of the Gems to end",
             timeout=60,
         )
         return gem

@@ -1,4 +1,4 @@
-"""What ``kt gem new`` and ``list`` say of a Gem."""
+"""What ``kt gems new`` and ``list`` say of a Gem."""
 
 WORDS = {
     "{name}: lives in another KT that is running now": (
@@ -99,12 +99,12 @@ WORDS = {
         "KT는 로그인할 때마다 자동으로 시작됩니다.",
         "KT startet bei jeder Anmeldung von selbst.",
     ),
-    "No Gem yet. Set one up: {command}": (
-        "還沒有 Gem。設定一隻：{command}",
-        "还没有 Gem。设置一只：{command}",
-        "まだ Gem がいません。迎えるには: {command}",
-        "아직 Gem이 없습니다. 하나 만드세요: {command}",
-        "Noch kein Gem. Richte eines ein: {command}",
+    "No Gems yet. Set one up: {command}": (
+        "還沒有 Gems。設定一隻：{command}",
+        "还没有 Gems。设置一只：{command}",
+        "まだ Gems がいません。迎えるには: {command}",
+        "아직 Gems가 없습니다. 하나 만드세요: {command}",
+        "Noch kein Gems. Richte eines ein: {command}",
     ),
     "{name} is waking up now.": (
         "{name} 現在醒來了。",

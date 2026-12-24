@@ -138,7 +138,7 @@ KohakuTerrarium 自己所在的環境。在 launcher 管理的安裝（桌面應
 除了 `tools`、`plugins` 與 `llm_presets`，套件現在還可以提供：
 
 - `io:`：由套件解析的輸入 / 輸出模組類別
-- `chat_apps:`：用來聯絡 Gem 的聊天應用（[自訂模組](custom-modules.md#聊天應用)）
+- `chat_apps:`：用來聯絡 Gems 的聊天應用（[自訂模組](custom-modules.md#聊天應用)）
 - `triggers:`：由套件解析的觸發器類別
 - `skills:`：生物可以發現的程序性 skill 包 (`SKILL.md`)
 - `commands:`：控制器的 `##name##` 指令
