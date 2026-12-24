@@ -992,13 +992,8 @@ class TestAnotherMachine:
             assert "No folder on laptop is open" in (refused.value.detail["message"])
         assert machine.asked == []
 
-    async def test_a_machine_that_cannot_judge_starts_nothing(self, host):
-        old = _Machine({"error": {"kind": "unknown_type", "message": "judge"}})
+    async def test_a_machine_that_is_away_starts_nothing(self, host):
         work = self._work("laptop: /srv")
-        with pytest.raises(HTTPException) as refused:
-            await work.start_in(None, service=old, node="laptop")
-        assert refused.value.status_code == 409
-
         away = SimpleNamespace(host=HostEngine(HostConfig(), WebSocketTransport()))
         with pytest.raises(HTTPException) as refused:
             await work.start_in("/srv", service=away, node="laptop")

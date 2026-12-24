@@ -34,6 +34,9 @@ async def lab_status(
     since the epoch), its sessions, as ``removed`` those whose creatures it removes once it is back, and its other
     ``creatures`` with what it does to each then (``stop``, ``kill``, ``pause`` or "").
 
+    ``newer`` lists the machines that could not join because their laboratory is newer
+    than the one of this host, which has to be updated first.
+
     The route performs no worker round trips, so it is safe for frequent
     deployment-dashboard polling.
     """
@@ -46,6 +49,7 @@ async def lab_status(
         "kt_version": __version__,
         "clients": [],
         "away": [],
+        "newer": [],
     }
     if not has_workers(state, service):
         return out
@@ -66,6 +70,10 @@ async def lab_status(
         one
         for one in record_of(service).absent_workers()
         if one["node_id"] not in connected
+    ]
+    out["newer"] = [
+        {"node_id": name, "kt_version": version}
+        for name, version in sorted(host.newer_machines().items())
     ]
     out["client_count"] = len(connected)
     return out

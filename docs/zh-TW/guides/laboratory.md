@@ -169,7 +169,8 @@ token，請重新啟動它。
 主機和 worker 可以執行不同版本的 KohakuTerrarium。只看 laboratory
 版本，它是一個單獨的編號：worker 的可以和主機相同或更低。更高的會被
 拒絕，並顯示 "the host is older than this machine: update
-KohakuTerrarium on the host"。所以更新時先更新主機。`GET
+KohakuTerrarium on the host"。所以更新時先更新主機。因此不能加入的機器，
+會列在主機的設定 → **機器**裡。`GET
 /api/lab/status` 會給出主機和每個已連線 worker 的 `lab_version` 與
 `kt_version`。
 

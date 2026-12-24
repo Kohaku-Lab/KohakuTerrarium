@@ -378,7 +378,7 @@ async def test_a_machine_that_is_too_old_says_what_to_do(files, folders, monkeyp
         await files.upload(folders.work / "a", b"x"),
     ):
         assert (answer.status_code, answer.json()["code"]) == (409, "remote")
-        assert "Update KohakuTerrarium on w1" in answer.json()["detail"]
+        assert "on machine 'w1' is too old" in answer.json()["detail"]
 
 
 @pytest.mark.parametrize("files", ["worker"], indirect=True)

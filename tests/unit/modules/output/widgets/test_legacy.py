@@ -1,8 +1,6 @@
 """Legacy UI kinds as widgets: widget-path delivery, replies and helpers."""
 
 import asyncio
-from collections import deque
-from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
