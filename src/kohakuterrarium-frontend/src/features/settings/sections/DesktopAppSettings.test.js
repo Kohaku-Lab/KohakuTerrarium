@@ -548,13 +548,13 @@ describe("DesktopAppSettings", () => {
     delete window.__TAURI_INTERNALS__
   })
 
-  it("hides the Explorer entries on a platform without them", async () => {
+  it("hides what only Windows has on another platform", async () => {
     shimsApi.status.mockResolvedValue(status({ supported: false }))
     const invoke = vi.fn(async (name) => {
       if (name === "get_backend_status") return { state: "running" }
       if (name === "get_shell_settings") return { keepAwake: "running" }
       if (name === "get_desktop_capabilities") {
-        return { surface: "desktop", protocol: 1, explorerVerbs: false }
+        return { surface: "desktop", protocol: 1, platform: "linux", explorerVerbs: false }
       }
       return true
     })
@@ -562,6 +562,7 @@ describe("DesktopAppSettings", () => {
     const wrapper = mountSettings()
     await flushPromises()
     expect(wrapper.find("[data-setting='explorer-verbs']").exists()).toBe(false)
+    expect(wrapper.find("[data-setting='window-material']").exists()).toBe(false)
     expect(invoke).not.toHaveBeenCalledWith("get_explorer_verbs", expect.anything())
     // Telling the server what the shell has reads the shell again, and then it is quiet.
     const reads = () => invoke.mock.calls.filter(([name]) => name === "get_shell_settings").length

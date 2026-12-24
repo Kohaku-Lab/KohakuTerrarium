@@ -1,4 +1,4 @@
-"""What ``kt app`` says when pywebview, which draws its window, is not installed."""
+"""Whose window ``kt app`` opens: the installed desktop app's, or one that needs pywebview."""
 
 import importlib.metadata
 import importlib.util
@@ -8,8 +8,10 @@ import sys
 import tomllib
 from pathlib import Path
 
+from kohakuterrarium.cli.open_in_app import shell_executable
 from kohakuterrarium.cli.words import say
 from kohakuterrarium.launcher.migration import is_launcher_install
+from kohakuterrarium.launcher.package_install import package_install
 from kohakuterrarium.launcher.paths import terminal_dir
 
 _PACKAGE = "kohakuterrarium"
@@ -60,10 +62,22 @@ def _python() -> str:
     return f'{call}"{sys.executable}"'
 
 
+def _of_the_terminal() -> bool:
+    """Whether the one-line install brought this Python."""
+    return terminal_dir().resolve() in Path(sys.executable).resolve().parents
+
+
+def installed_app() -> Path | None:
+    """The desktop app this KT came with, once it has been started."""
+    if not (is_launcher_install() or package_install()) or _of_the_terminal():
+        return None
+    return shell_executable()
+
+
 def _install_command() -> str:
     """What adds pywebview to this KT; "" when it belongs to the desktop app."""
     if is_launcher_install():
-        if terminal_dir().resolve() not in Path(sys.executable).resolve().parents:
+        if not _of_the_terminal():
             return ""
         return f'{_python()} -m pip install "{_pywebview()}"'
     prefix = Path(sys.prefix)
@@ -96,4 +110,4 @@ def window_missing() -> str | None:
     )
 
 
-__all__ = ["window_missing"]
+__all__ = ["installed_app", "window_missing"]
