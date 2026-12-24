@@ -1,11 +1,11 @@
 /**
  * Fails when index.html loads a chunk that belongs to a lazily opened
  * surface (a session, the screens of only one kind of device, dialogs, the
- * code editor, diagrams, graphs, the terminal, the styles, texts and Element
- * Plus parts of any of them), loads more than the first screen of a desktop or
- * a phone is allowed, does not ask for the shell of both, loads anything from
- * another host, or does not end its stylesheets with the utility classes, which
- * must win over component styles. The code editor may not come with a view
+ * code editor, diagrams, graphs, the terminal, the styles, texts, icons and
+ * Element Plus parts of any of them), loads more than the first screen of a
+ * desktop or a phone is allowed, does not ask for the shell of both, loads
+ * anything from another host, or does not end its stylesheets with the utility
+ * classes, which must win over component styles. The code editor may not come with a view
  * either, only once one opens.
  * Follows static imports from the entry script, so a chunk pulled in by
  * another startup chunk is found too.
@@ -37,6 +37,7 @@ const LAZY = [
   "element-views",
   "styles",
   "texts",
+  "icons",
 ]
 export const MAX_STARTUP_KB = 1400
 const STATIC_IMPORT =
@@ -60,12 +61,14 @@ function loadedWith(dist, files) {
 
 const ASSET = /(?:src|href)="\/(assets\/[^"]+\.(?:js|css))"/
 
-/** The scripts and sheets `index.html` names, each with the kind of screen it is for, or "". */
+/** The scripts and sheets `index.html` loads, each with the kind of screen it is for, or "". */
 function named(dist) {
   const html = readFileSync(join(dist, "index.html"), "utf8")
   return [...html.matchAll(/<[^>]+>/g)].flatMap(([tag]) => {
     const [, file] = ASSET.exec(tag) || []
-    return file ? [{ file, media: /\smedia="([^"]+)"/.exec(tag)?.[1] || "" }] : []
+    return file && !tag.includes(" data-later")
+      ? [{ file, media: /\smedia="([^"]+)"/.exec(tag)?.[1] || "" }]
+      : []
   })
 }
 
