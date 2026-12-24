@@ -549,6 +549,8 @@ export default {
   "chat.bgResultTool": "后台工具结果已送达：{label}",
   "chat.bgResultSubagent": "后台子智能体结果已送达：{label}",
   "chat.bgResultMany": "{count} 个后台结果已送达",
+  "chat.processingMcp": "KohakUwUing... (正在连接 MCP 服务器…)",
+  "chat.processingMcpBg": "KohakUwUing... (正在连接 MCP 服务器… + {n} 个后台任务)",
   "chat.processingRecovery": "KohakUwUing... (模型连接恢复中…)",
   "chat.processingRecoveryBg": "KohakUwUing... (模型连接恢复中… + {n} 个后台任务)",
   "chat.processingRetry": "KohakUwUing... (等待重试…)",

@@ -549,6 +549,8 @@ export default {
   "chat.bgResultTool": "背景工具結果已送達：{label}",
   "chat.bgResultSubagent": "背景子代理結果已送達：{label}",
   "chat.bgResultMany": "{count} 個背景結果已送達",
+  "chat.processingMcp": "KohakUwUing... (正在連接 MCP 伺服器…)",
+  "chat.processingMcpBg": "KohakUwUing... (正在連接 MCP 伺服器… + {n} 個背景任務)",
   "chat.processingRecovery": "KohakUwUing... (模型連線恢復中…)",
   "chat.processingRecoveryBg": "KohakUwUing... (模型連線恢復中… + {n} 個背景任務)",
   "chat.processingRetry": "KohakUwUing... (等待重試…)",

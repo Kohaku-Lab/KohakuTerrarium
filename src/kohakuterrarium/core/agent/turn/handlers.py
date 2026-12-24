@@ -256,6 +256,8 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
         self, controller: Controller, all_round_text: list[str]
     ) -> None:
         """Inner loop: run LLM → dispatch tools → collect feedback → repeat."""
+        if self._mcp_start is not None:
+            await self._mcp_start.wait()
         while True:
             if self._interrupt_requested:
                 self.output_router.notify_activity(

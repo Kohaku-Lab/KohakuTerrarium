@@ -130,6 +130,7 @@ import { chatViewState, isTailRenderBudgetFull, useChatRenderWindow, CHAT_RENDER
 import { createChatHistoryExpander, captureSemanticAnchor, CHAT_AUTO_EXPAND_TOP_PX, EMPTY_BATCH } from "@/features/chat/transcript/chatHistoryExpand"
 import { createChatScrollScheduler } from "@/features/chat/transcript/chatScrollScheduler"
 import SlashCommandMenu from "@/features/chat/composer/slash/SlashCommandMenu.vue"
+import { recoveryLabel } from "@/features/chat/store/recovery"
 import { toolArgsProgressLabel } from "@/features/chat/tools/toolArgsProgress"
 import { isOpenQuestion } from "@/features/chat/widgets/widgetModel"
 import { useModelNames } from "@/features/models/inventory/useModelNames"
@@ -463,10 +464,7 @@ function renderTranscriptMessage(message, context) {
 const kohakuwuingLabel = computed(() => {
   const streaming = !props.groupId || isFocusedGroup.value ? chat.processing && chat.viewingRunningBranch : viewProcessing.value
   const bgCount = viewRunningJobCount.value
-  if (viewModelRecovery.value) {
-    const key = viewModelRecovery.value === "waiting" ? "chat.processingRetry" : "chat.processingRecovery"
-    return t(bgCount ? `${key}Bg` : key, { n: bgCount })
-  }
+  if (viewModelRecovery.value) return recoveryLabel(viewModelRecovery.value, bgCount, t)
   const writing = toolArgsProgressLabel(viewToolArgsProgress.value, t)
   if (writing) return writing
   if (streaming && bgCount) return t("chat.processingStreamingBg", { n: bgCount })
