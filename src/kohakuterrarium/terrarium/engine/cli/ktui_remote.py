@@ -15,7 +15,7 @@ from contextlib import contextmanager
 
 from kohakuterrarium.builtins.ktui.config import KtuiConfig
 from kohakuterrarium.builtins.ktui.launcher import pick_running
-from kohakuterrarium.builtins.ktui.managers import Managers
+from kohakuterrarium.builtins.ktui.asked.managers import Managers
 from kohakuterrarium.builtins.ktui.notices import LINK, UNTIL_REPLACED, tell_about
 from kohakuterrarium.builtins.ktui.remote import RemoteError, RemoteSession
 from kohakuterrarium.builtins.ktui.remote_errors import NotRunning
