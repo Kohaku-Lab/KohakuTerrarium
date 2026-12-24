@@ -20,7 +20,7 @@
         </label>
         <div class="max-h-56 overflow-y-auto flex flex-col gap-0.5 border border-warm-200 dark:border-warm-700 rounded p-1">
           <div v-if="loadingConfigs" class="kt-text-caption text-warm-500 p-2">{{ t("graph.chat.loading") }}</div>
-          <button v-for="cfg in filteredConfigs" :key="cfg.path" type="button" class="text-left px-2 py-1.5 rounded kt-text-body" :class="configPath === cfg.path ? 'bg-iolite/10 text-iolite' : 'hover:bg-warm-100 dark:hover:bg-warm-800'" @click="pickConfig(cfg)">
+          <button v-for="cfg in filteredConfigs" :key="cfg.path" type="button" class="text-left px-2 py-1.5 rounded kt-text-body" :class="configPath === cfg.path ? 'bg-iolite/10 text-iolite' : 'hover:bg-warm-200/60 dark:hover:bg-warm-800'" @click="pickConfig(cfg)">
             <div class="font-medium">{{ cfg.name }}</div>
             <div v-if="cfg.description" class="text-warm-500 truncate">{{ cfg.description }}</div>
           </button>

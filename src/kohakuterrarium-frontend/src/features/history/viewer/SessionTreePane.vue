@@ -12,7 +12,7 @@
       <!-- Parent stub -->
       <div v-if="hasParent" class="flex flex-col gap-0.5">
         <div class="kt-text-micro uppercase tracking-wider text-warm-400">{{ t("sessionViewer.tree.parent") }}</div>
-        <button class="text-left kt-text-body px-2 py-1 rounded hover:bg-warm-100 dark:hover:bg-warm-800 flex items-center gap-1.5 text-warm-700 dark:text-warm-300" @click="goTo(parent.id)">
+        <button class="text-left kt-text-body px-2 py-1 rounded hover:bg-warm-200/60 dark:hover:bg-warm-800 flex items-center gap-1.5 text-warm-700 dark:text-warm-300" @click="goTo(parent.id)">
           <div class="i-carbon-arrow-up text-warm-400" />
           <span class="truncate font-mono">{{ parent.label || parent.id }}</span>
         </button>
@@ -38,7 +38,7 @@
       <!-- Forked children -->
       <div v-if="children.length" class="flex flex-col gap-0.5 ml-2">
         <div class="kt-text-micro uppercase tracking-wider text-warm-400">{{ t("sessionViewer.tree.child") }}</div>
-        <button v-for="c in children" :key="c.id" class="text-left kt-text-body px-2 py-1 rounded hover:bg-warm-100 dark:hover:bg-warm-800 flex flex-col gap-0.5 text-warm-700 dark:text-warm-300" @click="goTo(c.id)">
+        <button v-for="c in children" :key="c.id" class="text-left kt-text-body px-2 py-1 rounded hover:bg-warm-200/60 dark:hover:bg-warm-800 flex flex-col gap-0.5 text-warm-700 dark:text-warm-300" @click="goTo(c.id)">
           <span class="font-mono truncate">{{ c.label || c.id }}</span>
           <span v-if="c.fork_turn != null" class="kt-text-micro text-warm-400">{{ t("sessionViewer.tree.atTurn", { n: c.fork_turn }) }}</span>
         </button>

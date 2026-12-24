@@ -25,7 +25,7 @@
           </thead>
           <tbody>
             <template v-for="site in cluster.sites" :key="site.nodeId">
-              <tr :class="line(site.nodeId)" class="hover:bg-warm-100/50 dark:hover:bg-warm-800/30">
+              <tr :class="line(site.nodeId)" class="hover:bg-warm-200/60 dark:hover:bg-warm-800/30">
                 <td class="py-2 px-3">
                   <SiteChip :node-id="site.nodeId" always-show />
                 </td>

@@ -2,7 +2,7 @@
   <aside ref="panelEl" class="kt-v2-panel kt-v2-edge h-full shrink-0 flex flex-col border-r" :class="[collapsed ? 'w-12' : '', floating ? 'absolute left-0 top-0 z-40 max-w-full shadow-lg' : 'relative']" :style="collapsed ? null : { width: `${width}px` }" data-test="conversation-rail">
     <div v-if="!collapsed" class="kt-v2-grip -right-[5px]" :class="{ 'is-dragging': dragging }" data-test="conversation-rail-grip" @pointerdown="startDrag" />
     <header class="h-10 shrink-0 flex items-center" :class="collapsed ? 'justify-center' : 'justify-end pr-3'">
-      <button class="w-7 h-7 rounded-md flex items-center justify-center text-warm-400 hover:text-warm-700 dark:hover:text-warm-200 hover:bg-warm-100 dark:hover:bg-warm-800" :title="collapsed ? t('rail.expand') : t('rail.collapse')" data-test="conversation-rail-toggle" @click="toggle">
+      <button class="w-7 h-7 rounded-md flex items-center justify-center text-warm-400 hover:text-warm-700 dark:hover:text-warm-200 hover:bg-warm-200/60 dark:hover:bg-warm-800" :title="collapsed ? t('rail.expand') : t('rail.collapse')" data-test="conversation-rail-toggle" @click="toggle">
         <span :class="collapsed ? 'i-carbon-side-panel-open' : 'i-carbon-side-panel-close'" />
       </button>
     </header>
@@ -15,7 +15,7 @@
         </h4>
         <div v-else-if="group.id === 'channels' && group.items.length" class="kt-v2-line mx-1.5 mb-2 border-t" />
         <div v-for="o in group.items" :key="o.creature?.creature_id || o.key" class="kt-v2-rail-row relative" @contextmenu="openMenu(o, contextMenuAnchor($event), $event)" :class="{ 'can-pair': !collapsed && canPair(o), 'can-more': !collapsed && canRemove(o), 'is-beside': !collapsed && o.key === beside }">
-          <button class="kt-v2-rail-pick relative w-full flex items-center rounded-lg kt-text-body transition-colors" :class="[collapsed ? 'h-9 justify-center' : 'min-h-8 gap-2 px-2', !collapsed && underName(o) ? 'py-1' : '', o.key === chat.activeTab ? 'bg-iolite/12 text-iolite-shadow dark:text-iolite-light font-medium' : o.key === beside ? 'bg-warm-200/60 dark:bg-warm-800 text-warm-800 dark:text-warm-100 font-medium' : 'text-warm-600 dark:text-warm-300 hover:bg-warm-100 dark:hover:bg-warm-800']" :title="titleOf(o)" :data-test="`switch-${o.key}`" @click="pick(o, $event)">
+          <button class="kt-v2-rail-pick relative w-full flex items-center rounded-lg kt-text-body transition-colors" :class="[collapsed ? 'h-9 justify-center' : 'min-h-8 gap-2 px-2', !collapsed && underName(o) ? 'py-1' : '', o.key === chat.activeTab ? 'bg-iolite/12 text-iolite-shadow dark:text-iolite-light font-medium' : o.key === beside ? 'bg-warm-200/60 dark:bg-warm-800 text-warm-800 dark:text-warm-100 font-medium' : 'text-warm-600 dark:text-warm-300 hover:bg-warm-200/60 dark:hover:bg-warm-800']" :title="titleOf(o)" :data-test="`switch-${o.key}`" @click="pick(o, $event)">
             <template v-if="collapsed">
               <span class="relative w-7 h-7 flex items-center justify-center kt-text-micro font-semibold" :class="[o.kind === 'channel' ? 'rounded-md' : 'rounded-full uppercase', badgeTone(o)]">
                 <template v-if="o.kind === 'channel'"><span class="opacity-60">#</span>{{ o.name.slice(0, 1) }}</template>

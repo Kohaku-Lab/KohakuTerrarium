@@ -14,7 +14,7 @@
         <div v-if="!groups.length && !loading && !away" class="px-3 py-4 text-center kt-text-caption text-warm-400">{{ t("widget.plugins.empty") }}</div>
         <section v-for="g in groups" :key="g.type" class="mt-1">
           <div class="px-3 py-1 kt-text-micro uppercase tracking-wider text-warm-400">{{ typeLabel(g.type) }} · {{ g.items.length }}</div>
-          <div v-for="m in g.items" :key="`${m.type}:${m.name}`" class="flex items-center gap-2 px-3 py-1.5 hover:bg-warm-100 dark:hover:bg-warm-800/60">
+          <div v-for="m in g.items" :key="`${m.type}:${m.name}`" class="flex items-center gap-2 px-3 py-1.5 hover:bg-warm-200/60 dark:hover:bg-warm-800/60">
             <div class="min-w-0 flex-1">
               <div class="kt-text-body text-warm-800 dark:text-warm-100 truncate font-mono">{{ m.name }}</div>
               <div v-if="m.description" class="kt-text-caption text-warm-500" :class="mode === 'side' ? '' : 'truncate'">{{ m.description }}</div>

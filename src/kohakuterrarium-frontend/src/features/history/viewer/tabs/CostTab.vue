@@ -85,7 +85,7 @@
       <div v-if="topSpenders.length" class="card p-3 flex flex-col gap-2">
         <div class="kt-text-micro uppercase tracking-wider text-warm-400">{{ t("sessionViewer.cost.topSpenders") }}</div>
         <div class="flex flex-col gap-1">
-          <button v-for="ht in topSpenders" :key="ht.turn_index" class="text-left flex items-center gap-2 kt-text-body -mx-2 px-2 py-1.5 rounded hover:bg-warm-100 dark:hover:bg-warm-800" @click="openTurn(ht.turn_index)">
+          <button v-for="ht in topSpenders" :key="ht.turn_index" class="text-left flex items-center gap-2 kt-text-body -mx-2 px-2 py-1.5 rounded hover:bg-warm-200/60 dark:hover:bg-warm-800" @click="openTurn(ht.turn_index)">
             <span class="font-mono text-warm-500 w-12 shrink-0">#{{ ht.turn_index }}</span>
             <span class="flex-1 min-w-0 text-warm-700 dark:text-warm-300">{{ ht.cost_usd != null ? `$${Number(ht.cost_usd).toFixed(3)}` : t("sessionViewer.tokens.count", { n: formatTokens((Number(ht.tokens_in) || 0) + (Number(ht.tokens_out) || 0)) }) }}</span>
             <span class="font-mono text-warm-400 shrink-0 kt-text-caption">{{ t("sessionViewer.tokens.inOutCached", { in: formatTokens(ht.tokens_in), out: formatTokens(ht.tokens_out), cached: formatTokens(ht.tokens_cached || 0) }) }}</span>

@@ -51,7 +51,7 @@ import { packagesAPI } from "@/features/studio/api/api"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /** The open workspace and where else Studio can work: the local project, installed packages, recent folders, any folder. */
-const ROW = "w-full px-3 py-1.5 flex items-center gap-2 text-left kt-text-body text-warm-700 dark:text-warm-200 hover:bg-warm-100 dark:hover:bg-warm-700/50"
+const ROW = "w-full px-3 py-1.5 flex items-center gap-2 text-left kt-text-body text-warm-700 dark:text-warm-200 hover:bg-warm-200/60 dark:hover:bg-warm-700/50"
 const HEAD = "px-3 pt-2 pb-1 kt-text-micro uppercase tracking-wider text-warm-400"
 
 const { t } = useI18n()
