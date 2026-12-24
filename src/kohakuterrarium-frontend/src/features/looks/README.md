@@ -3,16 +3,16 @@
 A look is the small dragon girl that stands for a creature or a Gems and acts out what it is doing.
 `src/kohakuterrarium/looks/` says which there are and gives them out; this folder draws them.
 
-| Folder      | What is in it                                                                                                                             |
-| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| `store/`    | the set (`catalog.js`, fetched after the first screen), what the account has made (`madeLooks.js`), the switch and the sizes (`shown.js`) |
-| `own/`      | where a user makes one for a Gems: `useMaker.js` holds the draft, `example/` is what `scripts/looks/example.py` makes                     |
-| `play/`     | what a figure acts (`situation.js`), when it plays which loop (`tempo.js`), how many of a crowd move at once (`stage.js`)                 |
-| `figure/`   | the figure itself, the face for small places, the one clock all of them move by                                                           |
-| `chat/`     | the figure leaning on the composer                                                                                                        |
-| `graph/`    | the figure on or in a card of the graph                                                                                                   |
-| `helpers/`  | an axolotl for each sub-agent, a fish for each command in the background                                                                  |
-| `pictures/` | what `scripts/looks/build.py` makes of the drawings; never edited by hand                                                                 |
+| Folder      | What is in it                                                                                                                                                       |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `store/`    | the set (`catalog.js`, fetched after the first screen), what the account has made (`madeLooks.js`), the switch and the sizes (`shown.js`)                           |
+| `own/`      | where a user makes one for a Gems: `useMaker.js` holds the draft, `example/` is what `scripts/looks/example.py` makes                                               |
+| `play/`     | what a figure acts (`situation.js`), when it plays which loop (`tempo.js`), when it notices the pointer (`visit.js`), how many of a crowd move at once (`stage.js`) |
+| `figure/`   | the figure itself, the face for small places, the one clock all of them move by                                                                                     |
+| `chat/`     | the figure leaning on the composer                                                                                                                                  |
+| `graph/`    | the figure on or in a card of the graph                                                                                                                             |
+| `helpers/`  | an axolotl for each sub-agent, a fish for each command in the background                                                                                            |
+| `pictures/` | what `scripts/looks/build.py` makes of the drawings; never edited by hand                                                                                           |
 
 ## Pictures
 
@@ -35,14 +35,19 @@ desktop app and of the VS Code extension.
 - Waiting for the user: `wait` at once, again after 20 seconds, then each time twice as late.
 - Idle: the still picture; `idle` once every 15 to 40 seconds.
 - Three minutes without anything, stopped or away: `sleep`.
+- Idle, and the pointer stays on her for 150 ms: one of `idle`, `work` and `busy` at once, another one
+  than the last; `wait` is kept for a question. One that has fallen asleep wakes up, stands still for a
+  moment and moves. It happens once until the pointer has left her box. A tap that meets no control does
+  the same. At work, waiting, stopped or away she does not answer.
 - Out of view, in a hidden tab or with reduced motion asked for: the still picture, and nothing runs.
-- In the graph three move at once; one that waits for the user goes first.
+- In the graph three move at once; one that waits for the user goes first, then the one the pointer is on.
 
 ## Where they stand
 
 - In the chat the figure leans on the composer and the conversation ends above it. It goes below the
-  edge while the reader is further up or the composer is tall. The pointer goes through it.
-- In the graph it is there while its creature works or waits, or while the pointer is on the card. It
+  edge while the reader is further up or the composer is tall. The pointer goes through it: she looks where it is
+  (`figure/pointer.js`) and whether that is on what is drawn of her (`figure/shape.js`).
+- In the graph it is there while its creature works or waits, or while the pointer is on the card or on her. It
   stands on the card where all of it has room, else in the card with its feet on the lower edge.
   Nothing marked `data-words` is covered; what is marked `data-soft` fades while it stands there. It
   never touches the card of another, a port or the end of a line, and is never smaller than 64 px.

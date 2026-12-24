@@ -7,6 +7,7 @@ loads the page again, types while the connection ends, and goes on after the
 server was killed and started once more. Every message arrives, and once; one
 typed into a page that closes while it still connects waits there to be sent.
 A window opened over the conversation moves none of its lines, until it is pinned.
+The creature at the edge answers the pointer and leaves the page under it as it is.
 A message that was sent, and one that waits, is changed and given pictures and files.
 The size of the text of single places stays as they set it.
 A tab in the background goes over to the session its own was joined to. An answer
@@ -256,6 +257,25 @@ def test_a_person_works_in_the_page(tmp_path, browser):
             "list => [list.offsetWidth, list.offsetHeight, list.getBoundingClientRect().top]"
         )
 
+    def the_creature_answers_the_pointer(figure):
+        """Once for each time the pointer comes to it; what is under it gets the pointer."""
+        moves = figure.locator("[data-playing]:not([data-playing=''])")
+        box = figure.locator("[data-playing]").bounding_box()
+        x, y = box["x"] + box["width"] / 2, box["y"] + box["height"] * 0.6
+        page.mouse.move(box["x"] - 200, y)
+        moves.wait_for(state="detached", timeout=SHOWN)
+        page.mouse.move(x, y)
+        moves.wait_for(state="attached", timeout=SOON)
+        assert page.evaluate(
+            "([x, y]) => !!document.elementFromPoint(x, y).closest('.kt-transcript-viewport')",
+            [x, y],
+        )
+        moves.wait_for(state="detached", timeout=SOON)
+        page.mouse.move(x + 4, y)
+        page.wait_for_timeout(600)
+        assert moves.count() == 0
+        page.mouse.move(box["x"] - 200, y)
+
     def a_window_lies_over_the_text():
         """Opened while a person reads further up, and at the end; closed by Esc; pinned."""
         window = page.locator("section[data-test=v2-widget-agents]")
@@ -314,6 +334,7 @@ def test_a_person_works_in_the_page(tmp_path, browser):
         # large letters too.
         last_line_comes_out()
         figure = page.locator("[data-test=edge-figure]:visible").last
+        the_creature_answers_the_pointer(figure)
         tall = figure.bounding_box()["height"]
         letters("larger", 3)
         assert figure.bounding_box()["height"] == pytest.approx(tall, abs=2)
