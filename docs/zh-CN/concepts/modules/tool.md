@@ -28,7 +28,7 @@ tags:
 - 一个 **名称** 与简短描述（自动插入 system prompt）
 - 一份 **args schema**（`parameters`），相容于 JSON Schema
 - 一个非同步 **`execute(args, context)` → `ToolResult`**
-- 一种 **执行模式**：`direct`（预设）、`background` 或 `stateful`
+- 一种 **执行模式**：`direct`（默认）、`background` 或 `stateful`
 - 可选的 **完整文件**（`get_full_documentation()`），透过 `info` 框架命令按需加载
 - 可选的 **prompt 贡献**：一小段提示，在组合好的 system prompt 里出现一次
 - 可选的 **并行信息**：这个工具能不能和其他会改动东西的工具同时执行
@@ -80,7 +80,7 @@ tags:
 
 - **把工具当成消息总线**。 `send_message` 会写入某个频道；另一只生物上的 `ChannelTrigger` 会读取它。两个工具加上一个 trigger，就能重现群聊模式，而不需要新增任何原语。
 - **把工具当成状态控制柄**。 `context.session.scratchpad` 就是典型的 KV API；任何协作中的工具都可以透过它会合。
-- **会安装 trigger 的工具**。 任何通用 trigger 类别（预设为 `TimerTrigger`、`ChannelTrigger`、`SchedulerTrigger`）都能以工具形式暴露：在 `tools:` 下列出 `type: trigger`，就会让 `add_timer` / `watch_channel` / `add_schedule` 出现在工具清单中，而调用它就会把该 trigger 安装到活跃的 `TriggerManager` 上。`group_add_node` 则会把一只新的生物生成到呼叫者的图里。
+- **会安装 trigger 的工具**。 任何通用 trigger 类别（默认为 `TimerTrigger`、`ChannelTrigger`、`SchedulerTrigger`）都能以工具形式暴露：在 `tools:` 下列出 `type: trigger`，就会让 `add_timer` / `watch_channel` / `add_schedule` 出现在工具清单中，而调用它就会把该 trigger 安装到活跃的 `TriggerManager` 上。`group_add_node` 则会把一只新的生物生成到呼叫者的图里。
 - **自带指引的工具**。 工具可以贡献一小段 prompt，说明怎么安全、有效地使用它。这些提示会以固定的顺序放在工具清单与框架提示之间。
 - **其实是 provider 能力的工具**。 对模型来说是工具，对运行时来说不是：provider-native 工具照常注册，由 provider 执行，框架再把它返回的产物存进会话。`image_gen` 则是普通工具，它调用 Codex 的 Images 端点，所以用其他模型时也能用。
 - **包装子代理的工具**。 任何子代理调用本身就是工具形状，因为 LLM 仍然是用名称加参数去调用它。
