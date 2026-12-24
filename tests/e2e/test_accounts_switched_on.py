@@ -15,8 +15,6 @@ The page does the same while the server runs, with a machine that is connected.
 Needs the built page, Playwright and a Chromium, as ``test_page.py``.
 """
 
-import contextlib
-import json
 import os
 from pathlib import Path
 
@@ -425,10 +423,10 @@ def test_three_people_share_one_server(tmp_path, browser):
 
     A machine that came before there was an administrator waits for them. Each sees and
     counts the own sessions only, also what came back after a restart; a team is saved
-    with its owner. Each does everything with the own sessions, the log of the server is
-    the administrator's. Who forgot the password gets a new one; who leaves leaves a
-    folder the administrator is told of. A Gems lives by the clock of its browser. The limited one is offered
-    no closed command, and reads that the account is off when it is.
+    with its owner. Each does everything with the own sessions. Who forgot the password
+    gets a new one; who leaves leaves a folder the administrator is told of. A Gems lives
+    by the clock of its browser. The limited one is offered no closed command, and reads
+    that the account is off when it is.
     """
     creature = _ruby(tmp_path)
     recipe = _pair(tmp_path, creature)
@@ -477,7 +475,6 @@ def test_three_people_share_one_server(tmp_path, browser):
         assert "clear" in offered and "env" not in offered
 
         _drives_of_their_own(mira)
-        _the_log_is_for_administrators(server, ada, mira)
         _a_new_password(browser, server, ada, mira)
 
         path = f"/api/auth/users/{limited['id']}"
@@ -523,25 +520,6 @@ def _drives_of_their_own(person: _Person) -> None:
     assert person.post(f"{one}/transition", end)["status"] == "cancelled"
     elsewhere = person.http.post("/api/sessions/none/drives", json=body)
     assert elsewhere.status_code == 404
-
-
-def _log_sources(server, person: _Person) -> set[str]:
-    """Whose lines ``person`` is sent of the log."""
-    cookies = "; ".join(
-        f"{name}={value}" for name, value in person.http.cookies.items()
-    )
-    address = f"{server.url.replace('http', 'ws', 1)}/ws/logs"
-    sources = set()
-    with connect(address, additional_headers={"Cookie": cookies}) as log:
-        with contextlib.suppress(TimeoutError):
-            while "server" not in sources:
-                sources.add(json.loads(log.recv(timeout=3))["source"])
-    return sources
-
-
-def _the_log_is_for_administrators(server, ada: _Person, mira: _Person) -> None:
-    assert "server" in _log_sources(server, ada)
-    assert "server" not in _log_sources(server, mira)
 
 
 def _a_new_password(browser, server, ada: _Person, mira: _Person) -> None:

@@ -116,6 +116,7 @@ FOR_USERS = {
     "/api/studio/templates/render": "no change",
     "/api/studio/validate/": "no change",
     "/ws/changes": "no change",
+    "/ws/daemon/logs": "no change",
     "/ws/logs": "no change",
     "/ws/runtime/graph": "no change",
     # Where the user is in their own page, for the managers of their account.
