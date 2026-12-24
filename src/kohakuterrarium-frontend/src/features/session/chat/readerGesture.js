@@ -13,7 +13,8 @@ export const isUpKey = (event) =>
   UP_KEYS.includes(event.key) || (event.key === " " && !!event.shiftKey)
 
 const isEndKey = (event) => event.key === "End" || (event.metaKey && event.key === "ArrowDown")
-const isWriting = (target) => !!target.closest?.("input, textarea, [contenteditable=true]")
+/** A field that takes text has the keys, in which they move the caret. */
+export const isWriting = (target) => !!target.closest?.("input, textarea, [contenteditable=true]")
 
 export function createReaderGesture({ toEnd } = {}) {
   let view = null

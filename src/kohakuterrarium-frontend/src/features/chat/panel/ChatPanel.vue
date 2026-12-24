@@ -60,6 +60,7 @@ import { createChatScrollScheduler } from "@/features/chat/transcript/chatScroll
 import { useModelNames } from "@/features/models/inventory/useModelNames"
 import SiteChip from "@/features/cluster/SiteChip.vue"
 import { useDensity } from "@/platform/device/useDensity"
+import { isUpKey, isWriting } from "@/features/session/chat/readerGesture"
 import { useAwayMedia } from "@/features/session/model/files/awayMedia"
 import { creatureNameFor } from "@/features/session/model/creatureKeys"
 import { createBrowserMediaResolver, provideMediaResolver } from "@/features/chat/markdown/mediaResolver"
@@ -352,7 +353,7 @@ function onMessagesWheel(event) {
   }
 }
 function onMessagesKeydown(event) {
-  if (["ArrowUp", "PageUp", "Home"].includes(event.key)) {
+  if (isUpKey(event) && !isWriting(event.target)) {
     historyExpander.cancelInitialFill(true)
     nudgeHistoryAtTop()
   }
