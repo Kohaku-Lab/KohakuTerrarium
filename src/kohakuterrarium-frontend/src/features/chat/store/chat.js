@@ -258,6 +258,8 @@ function _attentionEdgeSummary(data, streamedText) {
   const legacyWidget = data.type === "widget" && legacyKindOf(data.payload?.renderer)
   if (ATTENTION_INTERACTIVE_TYPES.includes(data.type) || legacyWidget) {
     const payload = legacyWidget ? data.payload?.spec || {} : data.payload || {}
+    if (payload.question_id)
+      return _truncateAttentionSummary([payload.title, payload.text].filter(Boolean).join("\n"))
     return _truncateAttentionSummary(
       payload.prompt || payload.body || payload.text || payload.title,
     )

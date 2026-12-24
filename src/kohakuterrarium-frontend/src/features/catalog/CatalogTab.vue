@@ -2,7 +2,7 @@
   <div class="kt-tap kt-pane h-full flex flex-col bg-warm-50 dark:bg-warm-950 overflow-hidden">
     <!-- Header row: tab toggle + search + actions -->
     <div class="flex items-center gap-2 px-3 tight:px-4 pt-3 shrink-0 flex-wrap">
-      <Segments v-model="activeTab" :options="tabs" test-id="library" />
+      <Segments v-model="activeTab" :options="tabs" :label="t('lab.library.title')" test-id="library" />
 
       <div class="relative flex-1 min-w-[12rem] tight:basis-[calc(100%-6.5rem)] tight:order-1">
         <span class="absolute left-2 top-1/2 -translate-y-1/2 i-carbon-search kt-text-body text-warm-400 pointer-events-none" aria-hidden="true" />
