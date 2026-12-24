@@ -77,6 +77,18 @@ class TestWhatOnlyOneProviderTakes:
         reasoning = made["extra_body"]["reasoning"]
         assert (reasoning["mode"], reasoning["effort"]) == ("pro", "max")
 
+    def test_the_levels_and_speeds_of_codex(self):
+        """``ultra`` and ``persistent`` are modes of its own client, not levels."""
+        fastest = {"gpt-6-astra", "gpt-6.2-astra", "gpt-6.1-sol", "gpt-6.2-sol"}
+        tiers = {"normal": {}, "fast": {"service_tier": "priority"}}
+        ultrafast = {"ultrafast": {"service_tier": "ultrafast"}}
+        for _, name in _of("codex"):
+            groups = _groups("codex", name)
+            levels = ["low", "medium", "high", "xhigh", "max"]
+            assert list(groups["reasoning"]) == levels, name
+            expected = {**tiers, **(ultrafast if name in fastest else {})}
+            assert groups.get("speed", tiers) == expected, name
+
     def test_the_websocket(self):
         def on(data):
             return data.get("extra_body", {}).get("websocket_mode") is True
