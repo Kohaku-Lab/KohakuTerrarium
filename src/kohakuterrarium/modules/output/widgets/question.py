@@ -1,5 +1,6 @@
 """The short form of a question that waits for the user, for lists of sessions."""
 
+from itertools import takewhile
 from typing import Any
 
 MAX_TEXT = 200
@@ -8,6 +9,16 @@ MAX_TEXT = 200
 def _first_line(text: Any) -> str:
     lines = (line.strip() for line in str(text or "").splitlines())
     return next((line for line in lines if line), "")[:MAX_TEXT]
+
+
+def _start(value: Any) -> str:
+    """The first line of an argument; of a list of steps the whole first one."""
+    lines = [line for line in str(value or "").splitlines() if line.strip()]
+    if not lines or not lines[0].startswith("- "):
+        return _first_line(value)
+    of_first = takewhile(lambda line: line.startswith("  "), lines[1:])
+    parts = [lines[0][2:].strip(), *(line.strip() for line in of_first)]
+    return ", ".join(parts)[:MAX_TEXT]
 
 
 def summarize_question(widget_id: str, spec: Any, title: str = "") -> dict[str, str]:
@@ -19,9 +30,7 @@ def summarize_question(widget_id: str, spec: Any, title: str = "") -> dict[str, 
     spec = spec if isinstance(spec, dict) else {}
     tool, args = spec.get("tool"), spec.get("args")
     if tool and isinstance(args, list):
-        values = (
-            _first_line(arg.get("value")) for arg in args if isinstance(arg, dict)
-        )
+        values = (_start(arg.get("value")) for arg in args if isinstance(arg, dict))
         return {
             "id": widget_id,
             "tool": str(tool),

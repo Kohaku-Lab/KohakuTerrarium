@@ -33,6 +33,7 @@ Contract (`kohakuterrarium.modules.tool.base`):
 - optionally provide `prompt_contribution()` for a short prompt hint
 - optionally mark `is_concurrency_safe = False` if this tool should be serialized against other unsafe tools
 - set `changes_nothing = True` when a call only reads, talks to the user or the team, or keeps the agent's own notes; approvals (`permgate` with `skip_unchanging`) then let it run without asking. When only some calls of the tool do, override `only_reads(args)` and return `True` for those
+- optionally override `explained(args, context)` when arguments mean something to the model only: the question before the call shows what it returns (`browser_act` adds the name of a control behind its ref). Set `runs_in_folder = False` when the work has nothing to do with the working directory
 - set `shows_draft = True` and override `draft(arguments)` to let clients show what a call writes while the model still writes it (`canvas` does)
 - optionally set `media_policy = MediaPolicy(...)` to say how images / video / audio in results are stored and shown
 - optionally override `get_full_documentation()` (loaded by the `info` framework command)

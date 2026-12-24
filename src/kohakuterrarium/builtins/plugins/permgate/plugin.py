@@ -53,6 +53,17 @@ def _only_reads(tool: Any, args: dict | None) -> bool:
         return False
 
 
+def _explained(tool: Any, args: dict, context: Any) -> dict:
+    """``args`` with what ``tool`` can say of them to the user."""
+    if not isinstance(tool, BaseTool):
+        return args
+    try:
+        return tool.explained(args, context)
+    except Exception as e:
+        logger.warning("A tool cannot explain its call", error=str(e))
+        return args
+
+
 class PermGatePlugin(BasePlugin):
     """Block risky tool calls until the user explicitly approves."""
 
@@ -250,7 +261,10 @@ class PermGatePlugin(BasePlugin):
 
         subagent = kwargs.get("subagent")
         asker = f" (sub-agent {subagent})" if subagent else ""
-        shown = shown_args(args)
+        tool, context = kwargs.get("tool"), kwargs.get("context")
+        shown = shown_args(_explained(tool, args, context))
+        in_folder = getattr(tool, "runs_in_folder", True)
+        folder = getattr(context, "working_dir", "") if in_folder else ""
         event_id = f"permgate_{uuid4().hex[:12]}"
         choice_file = asking.file_for(ctx)
         event = OutputEvent(
@@ -266,7 +280,7 @@ class PermGatePlugin(BasePlugin):
                 "subagent": subagent or "",
                 "job_id": str(kwargs.get("job_id") or ""),
                 "args": shown,
-                "cwd": str(getattr(kwargs.get("context"), "working_dir", "") or ""),
+                "cwd": str(folder or ""),
                 "truncated": any("size" in arg for arg in shown),
                 "options": [
                     {

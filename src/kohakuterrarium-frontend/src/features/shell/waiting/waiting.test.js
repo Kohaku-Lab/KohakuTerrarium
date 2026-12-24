@@ -103,6 +103,12 @@ describe("what is asked, in one line", () => {
     expect(waitLine(item, "coder", t)).toBe("bash: a.md")
   })
 
+  it("has the whole first step of a list", () => {
+    const steps = "- kind: click\n  ref: e5 “Pay now”\n- kind: press\n  key: Enter"
+    const item = { who: "coder", message: ask("e", [arg(steps, "actions")]) }
+    expect(waitLine(item, "coder", t)).toBe("bash: kind: click, ref: e5 “Pay now”")
+  })
+
   it("names who asks only where the name is not shown already", () => {
     const item = { who: "coder", message: null, asked }
     expect(waitLine(item, "Nightly", t)).toBe("coder · bash: rm -rf build")

@@ -53,6 +53,7 @@ class ComputerTool(BaseTool):
     """One computer tool; ``places`` tells how many places its schema offers."""
 
     needs_context = True
+    runs_in_folder = False
     media_policy = MEDIA_POLICY
     arguments: tuple[str, ...] = ()
 

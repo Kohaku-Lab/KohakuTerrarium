@@ -104,13 +104,19 @@ export function pathEnd(path, max = 40) {
   return `…${end}`
 }
 
+/** The first line of an argument; of a list of steps the whole first one. The server's list has the same. */
+function startOf(value) {
+  const lines = value.split("\n").filter((line) => line.trim())
+  if (!lines[0]?.startsWith("- ")) return lines[0]?.trim() || ""
+  const next = lines.findIndex((line, i) => i > 0 && !line.startsWith("  "))
+  const first = next < 0 ? lines : lines.slice(0, next)
+  return first.map((line, i) => (i ? line : line.slice(2)).trim()).join(", ")
+}
+
 /** The first words of a question, for a row. */
 export function promptSummary(message) {
   const approval = approvalOf(message)
-  if (approval) {
-    const lines = message.payload.args.flatMap(({ value }) => value.split("\n"))
-    return lines.find((line) => line.trim())?.trim() || ""
-  }
+  if (approval) return message.payload.args.map(({ value }) => startOf(value)).find(Boolean) || ""
   const payload = message?.payload || {}
   return String(payload.prompt || payload.title || "").split("\n")[0]
 }
